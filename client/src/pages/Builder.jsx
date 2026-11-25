@@ -11,7 +11,7 @@ import {Entries} from "../components/Entries.jsx";
 import {ChoiceList} from "../components/Choices.jsx";
 import {fill, pick, open} from "@shared/engine/decisions.js";
 import {availableOptions, assignArray, STANDARD_ARRAY, classAbilityPriority} from "@shared/engine/randomize.js";
-import {equipmentLines, equipmentTypeChoices, applyStartingEquipment, itemGroupChoices, itemRefName} from "@shared/engine/equipment.js";
+import {equipmentLines, equipmentTypeChoices, applyStartingEquipment, itemGroupChoices, itemRefName, humanizeEquipmentType} from "@shared/engine/equipment.js";
 import {getClassFeature, classKey} from "@shared/engine/data-index.js";
 import {getAnyItem} from "@shared/engine/data-index.js";
 import {randomName, generateBackstory} from "@shared/engine/generators.js";
@@ -333,7 +333,7 @@ function EquipmentLines ({source, sel, setSel, label}) {
 						const choices = equipmentTypeChoices(idx, ctxRuleset(sel), g.equipmentType);
 						const k = `${line.id}:${i}:${gi}`;
 						return <li key={gi}>{g.qty > 1 ? `${g.qty}× ` : ""}<select value={sel.picks[k] || ""} onChange={e => setSel({...sel, picks: {...sel.picks, [k]: e.target.value}})}>
-							<option value="">{t("builder.pickItem")} ({g.equipmentType})</option>
+							<option value="">{t("builder.pickItem")} ({t(`equip.type.${g.equipmentType}`, {fallback: humanizeEquipmentType(g.equipmentType)})}){choices.length ? "" : ` – ${t("builder.noItemOfType")}`}</option>
 							{choices.map(c => <option key={c} value={c}>{getAnyItem(idx, c)?.name || c}</option>)}
 						</select></li>;
 					}
@@ -405,6 +405,13 @@ function SpellsStep ({ctx}) {
 		{sc.classes.map(b => <p key={b.classKey} className="small"><b>{b.className}</b>: {t("sheet.spellDc")} {b.dc}, {t("sheet.spellAttack")} {fmtMod(b.attack)}{b.maxLevel ? `, max level ${b.maxLevel}` : ""}</p>)}
 		<ChoiceList result={result} char={char} onChange={update} filter={c => stepOf(c) === "spells"} poolFilter={() => true} sourcePolicy={ctx.policy} />
 	</>;
+}
+
+// A step must be a component with a fixed identity. An arrow function made inside the render of the
+// builder would be a new component type on every change, and React would then rebuild the step and
+// the text field would lose the focus after each key.
+function DetailsStep ({ctx}) {
+	return <DetailsEditor char={ctx.char} update={ctx.update} result={ctx.result} />;
 }
 
 export function DetailsEditor ({char, update, result}) {
@@ -488,7 +495,7 @@ export function BuilderPage ({id, step: rawStep}) {
 	if (!C.char || !C.result || !opts) return <Spinner label={t("common.loading")} />;
 	if (C.readOnly) return <div className="alert alert-warning">{t("sheet.readOnly")}</div>;
 	const ctx = {id, char: C.char, update: C.update, result: C.result, opts, policy: C.policy};
-	const Step = {class: ClassStep, background: BackgroundStep, species: SpeciesStep, abilities: AbilitiesStep, equipment: EquipmentStep, spells: SpellsStep, details: ({ctx: c}) => <DetailsEditor char={c.char} update={c.update} result={c.result} />, review: ReviewStep}[step] || ClassStep;
+	const Step = {class: ClassStep, background: BackgroundStep, species: SpeciesStep, abilities: AbilitiesStep, equipment: EquipmentStep, spells: SpellsStep, details: DetailsStep, review: ReviewStep}[step] || ClassStep;
 	const ix = STEPS.indexOf(step);
 	return <div className="builder">
 		<nav className="steps" aria-label="Steps">{STEPS.map((s, i) => <a key={s} href={`#/c/${id}/build/${s}`} className={s === step ? "active" : ""}>

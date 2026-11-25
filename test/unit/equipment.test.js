@@ -1,0 +1,44 @@
+import {test, before} from "node:test";
+import assert from "node:assert/strict";
+import {fixtureIndex} from "../helpers.mjs";
+import {equipmentTypeOptions} from "../../shared/engine/items.js";
+import {humanizeEquipmentType} from "../../shared/engine/equipment.js";
+
+let idx;
+before(async () => {
+	({idx} = await fixtureIndex());
+});
+
+test("equipmentType: a gaming set that 5etools keeps in items.json (not in the base items) is offered", () => {
+	// In the 5etools data the gaming sets are normal items, so the lookup must read both lists.
+	assert.ok(!idx.baseitems.has("test dice set|tst"), "the fixture keeps the set only in the items list");
+	const options = equipmentTypeOptions(idx, "2024", "setGaming");
+	assert.ok(options.includes("test dice set|tst"), options.join(", "));
+	assert.ok(options.includes("dice set|tst"), "a gaming set in the base items still counts");
+});
+
+test("equipmentType: the ruleset filter applies to items from items.json too", () => {
+	assert.ok(!equipmentTypeOptions(idx, "2014", "setGaming").includes("test dice set|tst"), "an item of the 2024 rules is hidden in a 2014 build");
+});
+
+test("equipmentType: magic items never fill a placeholder for a plain item", () => {
+	for (const type of ["setGaming", "focusSpellcastingArcane", "weaponMartial", "weaponSimple", "instrumentMusical", "toolArtisan"]) {
+		for (const key of equipmentTypeOptions(idx, "2024", type)) {
+			const it = idx.baseitems.get(key) || idx.items.get(key);
+			assert.ok(!it.rarity || it.rarity === "none", `${type}: ${key} has rarity ${it.rarity}`);
+		}
+	}
+});
+
+test("equipmentType: an unknown placeholder gives no options and does not throw", () => {
+	assert.deepEqual(equipmentTypeOptions(idx, "2024", "nope"), []);
+	assert.deepEqual(equipmentTypeOptions(idx, "2024", "__proto__"), []);
+	assert.deepEqual(equipmentTypeOptions(idx, "2024", "constructor"), []);
+});
+
+test("equipmentType: the label reads as words", () => {
+	assert.equal(humanizeEquipmentType("setGaming"), "Set gaming");
+	assert.equal(humanizeEquipmentType("weaponSimpleMelee"), "Weapon simple melee");
+	assert.equal(humanizeEquipmentType(""), "");
+	assert.equal(humanizeEquipmentType(undefined), "");
+});

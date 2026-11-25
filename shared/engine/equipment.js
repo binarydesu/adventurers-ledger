@@ -51,6 +51,12 @@ export function itemRefName (idx, ref) {
 	return name.replace(/(^|[\s(-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
 }
 
+/** A readable fallback for an equipmentType id: "setGaming" becomes "Set gaming". */
+export function humanizeEquipmentType (type) {
+	const words = String(type ?? "").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+	return words ? words[0].toUpperCase() + words.slice(1) : "";
+}
+
 /** Options for an equipmentType placeholder ("a martial weapon"). */
 export function equipmentTypeChoices (idx, ruleset, equipmentType) {
 	return equipmentTypeOptions(idx, ruleset, equipmentType);

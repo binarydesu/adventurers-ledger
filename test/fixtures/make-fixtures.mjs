@@ -119,6 +119,7 @@ export function fixtureFiles () {
 		itemType: [{abbreviation: "M", source: "TST", name: "Melee Weapon"}],
 	};
 	files["items.json"] = {itemGroup: [{name: "Arcane Focus", source: "TST", type: "SCF|TST", rarity: "none", items: ["Test Orb|TST", "Test Wand|TST"], entries: ["A test focus."]}], item: [
+		{name: "Test Dice Set", source: "TST", edition: "one", type: "GS|TST", rarity: "none", weight: 0, value: 100},
 		{name: "Cloak of Testing", source: "TST", rarity: "uncommon", reqAttune: true, wondrous: true, bonusAc: "+1", bonusSavingThrow: "+1", entries: ["Test cloak."]},
 		{name: "Belt of Test Strength", source: "TST", rarity: "rare", reqAttune: true, wondrous: true, ability: {static: {str: 21}}, entries: ["STR 21."]},
 	]};
