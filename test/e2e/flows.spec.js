@@ -268,6 +268,11 @@ test("list: random entry, the j and k keys, and the Hide button", async () => {
 	await list.getByRole("button", {name: "Show a random entry of the list"}).click();
 	await expect(list.locator(".flist__row--focus")).toHaveCount(1);
 	await expect(list.locator(".flist__detail")).not.toContainText("Click a name");
+	// A click anywhere in a row shows the entry. The action button does not change the shown entry.
+	await rows.nth(2).locator("td").nth(1).click();
+	await expect(rows.nth(2)).toHaveClass(/flist__row--focus/);
+	await rows.nth(3).getByRole("button", {name: /Select/}).click();
+	await expect(rows.nth(2)).toHaveClass(/flist__row--focus/);
 	// j goes down, k goes up, and the detail follows.
 	await list.locator(".flist__name").first().click();
 	await expect(rows.nth(0)).toHaveClass(/flist__row--focus/);
@@ -289,6 +294,21 @@ test("list: random entry, the j and k keys, and the Hide button", async () => {
 	await list.getByRole("button", {name: "Show list"}).click();
 	await expect(list.locator(".flist__table-wrap")).toBeVisible();
 	await page.setViewportSize({width: 1280, height: 720});
+});
+
+test("builder: a chosen tool shows what it does, with a button for the full entry", async () => {
+	await startBuilder("Tooler");
+	await pickFromList("Fighter");
+	await page.locator(".steps a", {hasText: "Background"}).click();
+	await pickFromList("Sentinel");
+	const tool = page.locator(".choice[data-choice='bg:tool:0']");
+	await expect(tool).toBeVisible();
+	await chip(tool, "Test Dice Set").click();
+	await expect(tool.locator(".choice__options")).toContainText("dice for games of chance");
+	await tool.getByRole("button", {name: "Details: Test Dice Set"}).click();
+	await expect(page.getByRole("dialog")).toContainText("dice for games of chance");
+	await page.keyboard.press("Escape");
+	await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("builder details: the name field keeps the focus while the player types", async () => {

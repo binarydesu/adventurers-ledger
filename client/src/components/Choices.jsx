@@ -6,7 +6,7 @@ import {DiceButton, SourceBadge} from "./ui.jsx";
 import {EntityView} from "./EntityView.jsx";
 import {answer, fill} from "@shared/engine/decisions.js";
 import {ABILITIES, summarizeEntries} from "@shared/util.js";
-import {getSubclassFeature} from "@shared/engine/data-index.js";
+import {getAnyItem, getSubclassFeature} from "@shared/engine/data-index.js";
 import {spellLevelLabel} from "../lib/format.js";
 import {FilterList, featColumns, featFilterDefs, featRow, optionalFeatureColumns, optionalFeatureFilterDefs, optionalFeatureRow, spellColumns, spellFilterDefs, spellRow} from "./FilterList.jsx";
 
@@ -127,7 +127,7 @@ function PickChoice ({choice, onSet}) {
 			onSet(next.filter(Boolean));
 		}} aria-label={`${t(choice.labelKey, choice.params)} ${i + 1}`}>
 			<option value="">{"—"}</option>
-			{choice.options.map(o => <option key={o.value} value={o.value} disabled={o.value !== v && slots.includes(o.value)}>{optLabel(o, t)}{o.source ? ` (${o.source})` : ""}</option>)}
+			{choice.options.map(o => <option key={o.value} value={o.value} title={o.summary || undefined} disabled={o.value !== v && slots.includes(o.value)}>{optLabel(o, t)}{o.source ? ` (${o.source})` : ""}</option>)}
 		</select>)}</div>;
 	}
 	return <div className="chips">{choice.options.map(o => {
@@ -220,6 +220,7 @@ function ChoiceHelp ({help}) {
 /** Short texts of the options (for example Magician and Warden of Primal Order). */
 function OptionSummaries ({choice}) {
 	const t = useT();
+	const {idx, setPopover} = useApp();
 	const opts = (choice.options || []).filter(o => o.summary);
 	if (!opts.length) return null;
 	const chosen = new Set((Array.isArray(choice.value) ? choice.value : [choice.value]).map(String));
@@ -227,7 +228,10 @@ function OptionSummaries ({choice}) {
 	const shown = opts.length <= 4 ? opts : opts.filter(o => chosen.has(String(o.value)));
 	if (!shown.length) return null;
 	return <dl className="choice__options">{shown.map(o => <div key={o.value} className={chosen.has(String(o.value)) ? "on" : ""}>
-		<dt>{optLabel(o, t)}</dt><dd>{o.summary}</dd>
+		<dt>{optLabel(o, t)}{o.itemKey ? <button type="button" className="plain-btn" aria-label={`${t("common.details")}: ${o.label}`} onClick={() => {
+			const it = getAnyItem(idx, o.itemKey);
+			if (it) setPopover({kind: "item", entity: it});
+		}}>{"ⓘ"}</button> : null}</dt><dd>{o.summary}</dd>
 	</div>)}</dl>;
 }
 
