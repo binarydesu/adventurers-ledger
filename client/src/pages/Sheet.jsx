@@ -15,6 +15,7 @@ import {d20Expr, cryptoRandInt} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {spellLevelLabel, isConcentration, damageType, coinsText} from "../lib/format.js";
 import {newState} from "@shared/character.js";
+import {CompanionsTab, WildShapePanel, FormHpBox, useMonsterStat} from "../components/Companions.jsx";
 
 const RESTS = {short: ["short", "short1"], long: ["short", "short1", "long"]};
 
@@ -383,6 +384,8 @@ export function SheetPage ({id}) {
 	const [tab, setTab] = useState("main");
 	// Advantage/disadvantage without modifier keys (touch screens); Shift/Ctrl still work with a mouse.
 	const [rollMode, setRollMode] = useState("normal");
+	// The stat block of the active Wild Shape form (AC and speed on the sheet follow the form).
+	const formStat = useMonsterStat(C.char?.state?.wildShape?.form || null).stat;
 
 	useEffect(() => {
 		if (!C.doc) return undefined;
@@ -426,6 +429,7 @@ export function SheetPage ({id}) {
 			s.deathSaves = {success: 0, fail: 0};
 			s.exhaustion = Math.max(0, s.exhaustion - 1);
 			s.concentration = null;
+			s.wildShape = null;
 			for (const [die, total] of Object.entries(sheet.hitDice)) {
 				const regain = char.ruleset === "2024" ? total : Math.max(1, Math.floor(total / 2));
 				s.hitDiceUsed[die] = Math.max(0, (s.hitDiceUsed[die] || 0) - regain);
@@ -445,6 +449,8 @@ export function SheetPage ({id}) {
 	};
 
 	const cur = st.hp.current ?? sheet.hp.max;
+	const form = st.wildShape && formStat ? formStat : null;
+	const formPool = Boolean(st.wildShape?.pool);
 	return <div>
 		<div className="sheet-head">
 			<PortraitPicker src={char.portrait || null} name={char.name} classes={sheet.classes.map(c => c.name).join(" / ")} size={84} onChange={readOnly ? null : url => update({...char, portrait: url})} />
@@ -468,10 +474,10 @@ export function SheetPage ({id}) {
 		</div>
 		{result.pending && !readOnly ? <div className="alert alert-warning no-print">{t("sheet.pendingBanner", {n: result.pending})} <a href={`#/c/${id}/build/review`}>{t("sheet.finish")}</a></div> : null}
 		<div className="stat-row">
-			<div className="stat"><div className="label">{t("sheet.ac")}</div><div className="value">{sheet.ac.value}</div><div className="sub">{sheet.ac.label === "unarmored" ? t("sheet.unarmored") : sheet.ac.label}</div></div>
-			{C.canEditState ? <HpBox char={char} sheet={sheet} setState={setState} t={t} /> : <div className="stat"><div className="label">{t("sheet.hp")}</div><div className="value">{cur} / {sheet.hp.max}</div></div>}
+			<div className="stat"><div className="label">{t("sheet.ac")}</div><div className="value">{form?.ac ?? sheet.ac.value}</div><div className="sub">{form?.ac != null ? st.wildShape.name : sheet.ac.label === "unarmored" ? t("sheet.unarmored") : sheet.ac.label}</div></div>
+			{C.canEditState && formPool ? <FormHpBox char={{...char, state: st}} sheet={sheet} setState={setState} t={t} /> : C.canEditState ? <HpBox char={char} sheet={sheet} setState={setState} t={t} /> :<div className="stat"><div className="label">{t("sheet.hp")}</div><div className="value">{cur} / {sheet.hp.max}</div></div>}
 			<button type="button" className="stat stat--btn" onClick={e => roll({expression: d20Expr(sheet.initiative), label: t("sheet.initiative"), kind: "initiative", mode: modeOf(e)})}><span className="label">{t("sheet.initiative")}</span><span className="value">{fmtMod(sheet.initiative)}</span></button>
-			<div className="stat"><div className="label">{t("sheet.speed")}</div><div className="value">{sheet.speed.walk}</div><div className="sub">{Object.entries(sheet.speed).filter(([k, v]) => k !== "walk" && v).map(([k, v]) => `${k} ${v}`).join(", ") || "ft."}</div></div>
+			<div className="stat"><div className="label">{t("sheet.speed")}</div><div className="value">{form ? form.speed.walk : sheet.speed.walk}</div><div className="sub">{Object.entries(form ? form.speed : sheet.speed).filter(([k, v]) => k !== "walk" && k !== "hover" && v).map(([k, v]) => `${k} ${v}`).join(", ") || "ft."}</div></div>
 			<div className="stat"><div className="label">{t("sheet.pb")}</div><div className="value">{fmtMod(sheet.pb || profBonus(1))}</div></div>
 			<div className="stat"><div className="label">{char.ruleset === "2024" ? t("sheet.inspiration") : t("sheet.inspiration2014")}</div><div className="value"><input type="checkbox" checked={st.inspiration} disabled={!C.canEditState} onChange={e => setState(s => {
 				s.inspiration = e.target.checked;
@@ -490,8 +496,9 @@ export function SheetPage ({id}) {
 		<div className="sheet-grid">
 			<AbilitiesPanel sheet={sheet} roll={roll} t={t} modeOf={modeOf} />
 			<div>
-				<div className="tabs" role="tablist">{["main", "spells", "features", "inventory", "details", "settings"].map(k => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>{t(`sheet.tab.${k}`)}</button>)}</div>
+				<div className="tabs" role="tablist">{["main", "spells", "features", "inventory", "companions", "details", "settings"].map(k => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>{t(`sheet.tab.${k}`)}</button>)}</div>
 				{tab === "main" ? <>
+					<WildShapePanel char={{...char, state: st}} result={result} setState={setState} roll={roll} modeOf={modeOf} canEditState={C.canEditState} />
 					<AttacksPanel sheet={sheet} roll={roll} t={t} modeOf={modeOf} />
 					<ResourcesPanel char={char} sheet={sheet} setState={setState} t={t} />
 					<ConditionsPanel char={char} sheet={sheet} setState={setState} t={t} idx={idx} />
@@ -499,6 +506,7 @@ export function SheetPage ({id}) {
 				{tab === "spells" ? <SpellsTab char={char} sheet={sheet} result={result} setState={setState} roll={roll} t={t} idx={idx} /> : null}
 				{tab === "features" ? <FeaturesTab result={result} t={t} /> : null}
 				{tab === "inventory" ? <InventoryTab char={char} sheet={sheet} update={update} readOnly={readOnly} t={t} idx={idx} /> : null}
+				{tab === "companions" ? <CompanionsTab char={{...char, state: st}} update={update} setState={setState} roll={roll} modeOf={modeOf} readOnly={readOnly} canEditState={C.canEditState} /> : null}
 				{tab === "details" ? (readOnly ? <div className="panel panel__body">{Object.entries(char.details || {}).map(([k, v]) => (v ? <p key={k}><b>{t(`details.${k}`)}:</b> {v}</p> : null))}</div> : <DetailsEditor char={char} update={update} result={result} />) : null}
 				{tab === "settings" && !readOnly ? <SettingsTab char={char} sheet={sheet} update={update} t={t} /> : null}
 			</div>

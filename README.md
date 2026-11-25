@@ -37,6 +37,9 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
 - Character sheet with a play mode: hit points, temporary hit points, conditions, spell slots, resources,
   short and long rests, death saves and dice rolls. Click an ability, save, skill or initiative box to roll.
   On touch screens, a switch sets advantage or disadvantage.
+- Companions (familiar, animal companion, summoned creature, mount) from the bestiary, with their own hit points
+  and compact stat cards. Wild Shape with beast forms that follow the limits table of your class data, a separate
+  hit point pool for the form, and a Revert button.
 - Character picture: click the picture on the sheet to change it. The browser makes the image small and
   removes its metadata before the upload. A character without a picture gets a crest. The name sets its
   colors, and the first class sets its emblem.

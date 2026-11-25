@@ -3,6 +3,7 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
+import {druid2014, druidFeatures, companionMonsters} from "./companion-fixtures.mjs";
 
 const FULL_SLOTS = [
 	[2, 0, 0, 0, 0, 0, 0, 0, 0], [3, 0, 0, 0, 0, 0, 0, 0, 0], [4, 2, 0, 0, 0, 0, 0, 0, 0], [4, 3, 0, 0, 0, 0, 0, 0, 0],
@@ -59,7 +60,7 @@ export const barbarian2014 = {
 
 export function fixtureFiles () {
 	const files = {};
-	files["class/index.json"] = {fighter: "class-fighter.json", wizard: "class-wizard.json", barbarian: "class-barbarian.json"};
+	files["class/index.json"] = {fighter: "class-fighter.json", wizard: "class-wizard.json", barbarian: "class-barbarian.json", druid: "class-druid.json"};
 	files["class/class-fighter.json"] = {
 		// "Brawler" reskins the Fighter for a setting book, like the World of Warcraft classes do.
 		class: [fighter, {name: "Brawler", source: "TSW", reskinOf: ["Fighter|TST"], includeSubclassesFrom: ["Fighter|TST"], _copy: {name: "Fighter", source: "TST"}}],
@@ -69,6 +70,8 @@ export function fixtureFiles () {
 	};
 	files["class/class-wizard.json"] = {class: [wizard], classFeature: ["Spellcasting", "Arcane Recovery", "Ability Score Improvement"].map((n, i) => feature(n, "Wizard", "TST", [1, 1, 4][i]))};
 	files["class/class-barbarian.json"] = {class: [barbarian2014], classFeature: ["Rage", "Unarmored Defense", "Ability Score Improvement", "Extra Attack", "Fast Movement"].map((n, i) => feature(n, "Barbarian", "TS1", [1, 1, 4, 5, 5][i]))};
+
+	files["class/class-druid.json"] = {class: [druid2014], classFeature: druidFeatures};
 
 	files["races.json"] = {
 		race: [
@@ -133,6 +136,7 @@ export function fixtureFiles () {
 	files["bestiary/bestiary-tst.json"] = {monster: [
 		{name: "Test Goblin", source: "TST", size: ["S"], type: "humanoid", ac: [15], hp: {average: 7, formula: "2d6"}, dex: 14, cr: "1/4"},
 		{name: "Test Dragon", source: "TST", size: ["H"], type: {type: "dragon"}, ac: [19], hp: {average: 256, formula: "19d12 + 133"}, dex: 10, cr: {cr: "17"}, initiative: {proficiency: 2}},
+		...companionMonsters,
 	]};
 	files["names.json"] = {name: [{name: "Testling", source: "TST", tables: [{option: "Female", table: [{min: 1, max: 1, result: "Ada"}, {min: 2, max: 2, result: "Bea"}]}, {option: "Male", table: [{min: 1, max: 2, result: "Cid"}]}, {option: "Family", table: [{min: 1, max: 2, result: "Testwood"}]}]}]};
 	files["life.json"] = {lifeClass: [{name: "Fighter", source: "TST", reasons: ["I wanted to test things."]}], lifeBackground: [], lifeTrinket: ["a test trinket"]};

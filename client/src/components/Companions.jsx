@@ -1,0 +1,366 @@
+// Companions (familiar, animal companion, summoned creature, mount) and Wild Shape for the character sheet.
+// The rules are in shared/engine/companions.js. This file only shows them and writes the play state.
+// All text from the data (monster names, entries) is rendered as text, never as HTML.
+import {useEffect, useMemo, useRef, useState} from "react";
+import {get} from "../lib/api.js";
+import {useApp} from "../lib/app.jsx";
+import {useT} from "../i18n/index.js";
+import {Modal, SourceBadge, IntField} from "./ui.jsx";
+import {Entries} from "./Entries.jsx";
+import {ABILITIES, abilityMod, fmtMod, displayName} from "@shared/util.js";
+import {d20Expr} from "@shared/dice.js";
+import {newItemId} from "@shared/engine/equipment.js";
+import {LIMITS} from "@shared/character.js";
+import {
+	COMPANION_ROLES, companionHp, changeCompanionHp, monsterAttacks, multiattackText, wildShapeInfo, wildShapeFilters, formProblems,
+	startWildShape, endWildShape, damageWildShape, healWildShape,
+} from "@shared/engine/companions.js";
+import {damageType} from "../lib/format.js";
+
+// --- Stat blocks: loaded one by one and kept for the session ----------------------------------------
+
+const statCache = new Map();
+
+function loadStat (k) {
+	if (!statCache.has(k)) {
+		statCache.set(k, get(`/api/data/monster?k=${encodeURIComponent(k)}`).then(r => r.monster).catch(e => {
+			statCache.delete(k);
+			throw e;
+		}));
+	}
+	return statCache.get(k);
+}
+
+/** The stat block of the monster with this key: {stat, error}. Both are null while it loads. */
+export function useMonsterStat (k) {
+	const [res, setRes] = useState({k: null, stat: null, error: null});
+	useEffect(() => {
+		if (!k) return undefined;
+		let live = true;
+		loadStat(k).then(stat => live && setRes({k, stat, error: null})).catch(e => live && setRes({k, stat: null, error: e.message}));
+		return () => {
+			live = false;
+		};
+	}, [k]);
+	return res.k === k ? res : {stat: null, error: null};
+}
+
+const SIGN = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
+
+// --- Full entry ---------------------------------------------------------------------------------------
+
+function Section ({title, list}) {
+	if (!list?.length) return null;
+	return <>
+		<h4 className="rd__h rd__h--2">{title}</h4>
+		{list.map((x, i) => <div key={`${x.name}${i}`} className="mon-entry"><b><i>{x.name}.</i></b> <Entries entries={x.entries} ctx={{label: x.name}} /></div>)}
+	</>;
+}
+
+export function MonsterView ({stat, t}) {
+	const meta = [];
+	meta.push([t("comp.ac"), stat.acText || (stat.ac != null ? String(stat.ac) : "—")]);
+	meta.push([t("comp.hp"), `${stat.hp ?? "—"}${stat.hpFormula ? ` (${stat.hpFormula})` : ""}${stat.hpSpecial ? ` ${stat.hpSpecial}` : ""}`]);
+	meta.push([t("comp.speed"), stat.speedText]);
+	if (stat.saves.length) meta.push([t("comp.saves"), stat.saves.map(([k, v]) => `${k.toUpperCase()} ${v}`).join(", ")]);
+	if (stat.skills.length) meta.push([t("comp.skills"), stat.skills.map(([k, v]) => `${displayName(k)} ${v}`).join(", ")]);
+	for (const [key, label] of [["vulnerable", "comp.vulnerable"], ["resist", "comp.resist"], ["immune", "comp.immune"], ["conditionImmune", "comp.conditionImmune"]]) if (stat[key]) meta.push([t(label), stat[key]]);
+	meta.push([t("comp.senses"), [stat.senses, stat.passive != null ? `passive Perception ${stat.passive}` : ""].filter(Boolean).join(", ") || "—"]);
+	if (stat.languages) meta.push([t("comp.languages"), stat.languages]);
+	meta.push([t("comp.cr"), stat.cr ?? "—"]);
+	return <div className="stats">
+		<div className="stats__name"><span>{stat.name}</span><span className="src"><SourceBadge source={stat.source} /></span></div>
+		<div className="stats__sub">{[stat.size, stat.type].filter(Boolean).join(" ")}</div>
+		<dl className="stats__meta">{meta.map(([k, v]) => <div key={k} style={{display: "contents"}}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+		<div className="ability-grid">{ABILITIES.map((a, i) => <div key={a} className="ability-box"><span className="abbr">{t(`abilityShort.${a}`)}</span><div className="score">{stat.abil[i]}</div><div className="mod">{SIGN(abilityMod(stat.abil[i]))}</div></div>)}</div>
+		<Section title={t("comp.traits")} list={stat.traits} />
+		<Section title={t("comp.actions")} list={stat.actions} />
+		<Section title={t("comp.bonusActions")} list={stat.bonus} />
+		<Section title={t("comp.reactions")} list={stat.reactions} />
+		<Section title={t("comp.legendary")} list={stat.legendary} />
+	</div>;
+}
+
+export function MonsterModal ({k, onClose}) {
+	const t = useT();
+	const {stat, error} = useMonsterStat(k);
+	return <Modal title={stat?.name || t("comp.fullEntry")} onClose={onClose} wide>
+		{error ? <div className="alert alert-danger">{t("comp.notFound")}</div> : stat ? <MonsterView stat={stat} t={t} /> : <p className="muted">{t("common.loading")}</p>}
+	</Modal>;
+}
+
+// --- Compact card -------------------------------------------------------------------------------------
+
+/** AC, speed, abilities and the attacks of a monster. `who` is the name used in dice log labels. */
+export function MonsterMini ({stat, roll, who, modeOf, abilities = ABILITIES}) {
+	const t = useT();
+	const attacks = useMemo(() => monsterAttacks(stat), [stat]);
+	const multi = useMemo(() => multiattackText(stat), [stat]);
+	const others = stat.actions.filter(a => !attacks.some(x => x.name === a.name) && !/^multiattack/i.test(a.name)).map(a => a.name);
+	return <div className="mon-mini">
+		<div className="mon-mini__row">
+			<span><b>{t("comp.ac")}</b> {stat.ac ?? "—"}</span>
+			<span><b>{t("comp.speed")}</b> {stat.speedText}</span>
+			<span><b>{t("comp.cr")}</b> {stat.cr ?? "—"}</span>
+		</div>
+		<div className="mon-mini__abil">{abilities.map(a => {
+			const i = ABILITIES.indexOf(a);
+			const mod = abilityMod(stat.abil[i]);
+			return <button key={a} type="button" className="ability-box ability-box--btn" title={t("sheet.rollCheck")} onClick={e => roll({expression: d20Expr(mod), label: `${who}: ${t(`ability.${a}`)} check`, kind: "check", mode: modeOf?.(e)})}>
+				<span className="abbr">{t(`abilityShort.${a}`)}</span><span className="score">{stat.abil[i]}</span><span className="small muted">{SIGN(mod)}</span>
+			</button>;
+		})}</div>
+		{multi ? <p className="small mon-mini__multi">{multi}</p> : null}
+		{attacks.length ? <ul className="list-plain mon-mini__attacks">{attacks.map((a, i) => <li key={`${a.name}${i}`}>
+			<span className="grow"><b>{a.name}</b>{a.reach ? <span className="small muted"> · {a.reach} ft.</span> : null}</span>
+			<button className="rollable" title={t("sheet.toHit")} onClick={e => roll({expression: d20Expr(a.toHit), label: `${who}: ${a.name} attack`, kind: "attack", mode: modeOf?.(e)})}>{SIGN(a.toHit)}</button>
+			{a.damage.map((d, j) => <span key={j}>{j ? " + " : ""}<button className="rollable" onClick={() => roll({expression: d.expr, label: `${who}: ${a.name} damage`, kind: "damage"})}>{d.expr}</button> <span className="small muted">{d.type ? damageType(d.type) : ""}</span></span>)}
+		</li>)}</ul> : null}
+		{others.length ? <p className="small muted">{t("comp.otherActions")}: {others.join(", ")}</p> : null}
+	</div>;
+}
+
+// --- Hit point controls ---------------------------------------------------------------------------------
+
+function AmountButtons ({onDamage, onHeal, onTemp, t, label}) {
+	const [amt, setAmt] = useState("");
+	const go = fn => {
+		const n = Math.max(0, Math.min(9999, Math.trunc(Number(amt) || 0)));
+		if (!n || !fn) return;
+		fn(n);
+		setAmt("");
+	};
+	return <span className="row" style={{gap: 3}}>
+		<input type="number" min={0} max={9999} value={amt} aria-label={label} onChange={e => setAmt(e.target.value)} style={{width: 56}} onKeyDown={e => e.key === "Enter" && go(onDamage)} />
+		<button className="btn btn-xs btn-danger" onClick={() => go(onDamage)}>{t("sheet.damageBtn")}</button>
+		<button className="btn btn-xs btn-success" onClick={() => go(onHeal)}>{t("sheet.healBtn")}</button>
+		{onTemp ? <button className="btn btn-xs" onClick={() => go(onTemp)}>{t("sheet.tempBtn")}</button> : null}
+	</span>;
+}
+
+function HpBar ({cur, max}) {
+	const pct = max ? Math.max(0, Math.min(100, (cur / max) * 100)) : 0;
+	return <div className="hp-bar"><span className={pct <= 25 ? "crit" : pct <= 50 ? "low" : ""} style={{width: `${pct}%`}} /></div>;
+}
+
+// --- Companions tab -------------------------------------------------------------------------------------
+
+function CompanionCard ({comp, char, update, setState, roll, modeOf, readOnly, canEditState, t}) {
+	const st = char.state;
+	const {stat, error} = useMonsterStat(comp.monster);
+	const [full, setFull] = useState(false);
+	const hp = companionHp(st, comp);
+	const edit = patch => update({...char, companions: char.companions.map(c => (c.id === comp.id ? {...c, ...patch} : c))});
+	const hpChange = kind => n => setState(s => {
+		const next = changeCompanionHp(s, comp, kind, n);
+		s.companionHp = next.companionHp;
+	});
+	return <div className="panel companion" data-testid="companion-card">
+		<div className="panel__head">
+			{readOnly ? <h3 className="panel__title">{comp.name || stat?.name || comp.monster}</h3>
+				: <input type="text" className="grow companion__name" maxLength={LIMITS.name} aria-label={t("comp.name")} value={comp.name} onChange={e => edit({name: e.target.value})} />}
+			<span className="pill">{t(`comp.role.${comp.role}`)}</span>
+			{!readOnly ? <button className="plain-btn" aria-label={`${t("common.remove")}: ${comp.name}`} onClick={() => update({...char, companions: char.companions.filter(c => c.id !== comp.id)})}>{"✕"}</button> : null}
+		</div>
+		<div className="panel__body">
+			<div className="row small">
+				<span className="grow muted">{stat ? `${stat.name}${stat.size || stat.type ? ` · ${[stat.size, stat.type].filter(Boolean).join(" ")}` : ""}` : comp.monster}</span>
+				{stat ? <SourceBadge source={stat.source} /> : null}
+				<button className="btn btn-xs" onClick={() => setFull(true)}>{t("comp.fullEntry")}</button>
+			</div>
+			<div className="companion__hp">
+				<b>{t("sheet.hp")}</b> <span data-testid="companion-hp">{hp.current}</span><span className="small muted"> / {hp.max}</span>{hp.temp ? <span className="small"> +{hp.temp}</span> : null}
+				<HpBar cur={hp.current} max={hp.max} />
+				{canEditState ? <AmountButtons t={t} label={`${t("sheet.damageHeal")}: ${comp.name}`} onDamage={hpChange("damage")} onHeal={hpChange("heal")} onTemp={hpChange("temp")} /> : null}
+				{!readOnly ? <label className="row small">{t("comp.hpMax")} <IntField min={0} max={9999} value={comp.hpMax} onCommit={n => edit({hpMax: n})} style={{width: 64}} /></label> : null}
+			</div>
+			{error ? <p className="small muted">{t("comp.notFound")}</p> : stat ? <MonsterMini stat={stat} roll={roll} who={comp.name || stat.name} modeOf={modeOf} /> : <p className="small muted">{t("common.loading")}</p>}
+			{readOnly ? (comp.notes ? <p className="small" style={{whiteSpace: "pre-wrap"}}>{comp.notes}</p> : null)
+				: <textarea rows={2} className="companion__notes" maxLength={LIMITS.companionNotes} placeholder={t("comp.notes")} aria-label={t("comp.notes")} value={comp.notes || ""} onChange={e => edit({notes: e.target.value || null})} />}
+		</div>
+		{full ? <MonsterModal k={comp.monster} onClose={() => setFull(false)} /> : null}
+	</div>;
+}
+
+function AddCompanion ({char, update, t}) {
+	const [q, setQ] = useState("");
+	const [role, setRole] = useState("familiar");
+	const [results, setResults] = useState([]);
+	const [added, setAdded] = useState(null);
+	const timer = useRef(null);
+	useEffect(() => {
+		clearTimeout(timer.current);
+		if (!q.trim()) {
+			setResults([]);
+			return undefined;
+		}
+		timer.current = setTimeout(() => get(`/api/data/monsters?q=${encodeURIComponent(q.trim())}`).then(r => setResults(r.results)).catch(() => {}), 250);
+		return () => clearTimeout(timer.current);
+	}, [q]);
+	const full = char.companions.length >= LIMITS.companions;
+	const add = m => {
+		update({...char, companions: [...char.companions, {id: newItemId(), monster: m.k, name: m.name.slice(0, LIMITS.name), role, hpMax: Math.max(0, Math.min(9999, m.hp ?? 1)), notes: null}]});
+		setAdded(m.name);
+	};
+	return <div className="panel">
+		<div className="panel__head"><h3 className="panel__title">{t("comp.add")}</h3><span className="small muted">{char.companions.length} / {LIMITS.companions}</span></div>
+		<div className="panel__body">
+			<div className="row mb">
+				<select aria-label={t("comp.roleLabel")} value={role} onChange={e => setRole(e.target.value)}>{COMPANION_ROLES.map(r => <option key={r} value={r}>{t(`comp.role.${r}`)}</option>)}</select>
+				<input type="search" className="grow" placeholder={t("comp.search")} aria-label={t("comp.search")} value={q} onChange={e => setQ(e.target.value)} />
+			</div>
+			{full ? <p className="small text-danger">{t("comp.full", {max: LIMITS.companions})}</p> : null}
+			{added ? <p className="small text-success" role="status">{t("comp.added", {name: added})}</p> : null}
+			<ul className="list-plain">{results.map(m => <li key={m.k}>
+				<span className="grow">{m.name} <span className="small muted">{t("comp.cr")} {m.cr ?? "—"} · {m.type || ""}</span></span>
+				<SourceBadge source={m.source} />
+				<button className="btn btn-xs" disabled={full} onClick={() => add(m)}>{t("common.add")}</button>
+			</li>)}</ul>
+		</div>
+	</div>;
+}
+
+export function CompanionsTab ({char, update, setState, roll, modeOf, readOnly, canEditState}) {
+	const t = useT();
+	const list = char.companions || [];
+	return <>
+		{readOnly ? null : <AddCompanion char={{...char, companions: list}} update={update} t={t} />}
+		{list.length ? list.map(c => <CompanionCard key={c.id} comp={c} char={{...char, companions: list}} update={update} setState={setState} roll={roll} modeOf={modeOf} readOnly={readOnly} canEditState={canEditState} t={t} />)
+			: <p className="muted">{t("comp.none")}</p>}
+	</>;
+}
+
+// --- Wild Shape -----------------------------------------------------------------------------------------
+
+const PROBLEM_KEYS = {type: "comp.ws.problem.type", cr: "comp.ws.problem.cr", fly: "comp.ws.problem.fly", swim: "comp.ws.problem.swim"};
+
+function limitText (info, t) {
+	if (!info.limit) return t("comp.ws.noLimits");
+	const l = info.limit;
+	const parts = [t("comp.ws.maxCr", {cr: l.crText})];
+	if (l.noFly) parts.push(t("comp.ws.noFly"));
+	if (l.noSwim) parts.push(t("comp.ws.noSwim"));
+	return t("comp.ws.limits", {level: info.classLevel, limits: parts.join(", ")});
+}
+
+function FormPicker ({info, result, onPick, onClose, t}) {
+	const [q, setQ] = useState("");
+	const [showAll, setShowAll] = useState(false);
+	const [results, setResults] = useState([]);
+	const [chosen, setChosen] = useState(null);
+	const [hpMax, setHpMax] = useState(1);
+	const [pool, setPool] = useState(true);
+	const [spend, setSpend] = useState(true);
+	const resource = result.sheet.resources.find(r => /^wild shape$/i.test(r.name) && !r.unlimited);
+	useEffect(() => {
+		const params = new URLSearchParams();
+		if (q.trim()) params.set("q", q.trim().slice(0, 60));
+		if (!showAll) {
+			const f = wildShapeFilters(info);
+			for (const [k, v] of Object.entries(f)) params.set(k, v === true ? "1" : String(v));
+		} else if (!q.trim()) {
+			setResults([]);
+			return undefined;
+		}
+		const timer = setTimeout(() => get(`/api/data/monsters?${params}`).then(r => setResults(r.results)).catch(() => {}), 200);
+		return () => clearTimeout(timer);
+	}, [q, showAll, info]);
+	const choose = m => {
+		setChosen(m);
+		setHpMax(Math.max(0, Math.min(9999, m.hp ?? 1)));
+	};
+	return <Modal title={t("comp.ws.choose")} onClose={onClose} wide footer={chosen ? <div className="row">
+		<span className="grow"><b>{chosen.name}</b></span>
+		<label className="row small">{t("comp.ws.formHp")} <IntField min={0} max={9999} value={hpMax} onCommit={setHpMax} style={{width: 72}} /></label>
+		<label className="row small"><input type="checkbox" checked={pool} onChange={e => setPool(e.target.checked)} /> {t("comp.ws.pool")}</label>
+		{resource ? <label className="row small"><input type="checkbox" checked={spend} onChange={e => setSpend(e.target.checked)} /> {t("comp.ws.spend")}</label> : null}
+		<button className="btn btn-primary" onClick={() => onPick({m: chosen, hpMax, pool, spend: Boolean(resource) && spend, resource})}>{t("comp.ws.assume")}</button>
+	</div> : null}>
+		<p className="small muted">{limitText(info, t)}</p>
+		<div className="row mb">
+			<input type="search" className="grow" placeholder={t("comp.search")} aria-label={t("comp.search")} value={q} onChange={e => setQ(e.target.value)} />
+			<label className="row small"><input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} /> {t("comp.ws.showAll")}</label>
+		</div>
+		{showAll ? <p className="small muted">{t("comp.ws.showAllHint")}</p> : null}
+		<table className="table"><thead><tr><th>{t("filter.col.name")}</th><th>{t("comp.cr")}</th><th>{t("comp.speed")}</th><th>{t("comp.hp")}</th><th /></tr></thead><tbody>
+			{results.map(m => {
+				const problems = formProblems(m, info);
+				return <tr key={m.k} className={chosen?.k === m.k ? "selected" : ""}>
+					<td>{m.name} <SourceBadge source={m.source} />{problems.map(p => <span key={p} className="pill pill--warn" style={{marginLeft: 4}}>{t(PROBLEM_KEYS[p])}</span>)}</td>
+					<td>{m.cr ?? "—"}</td>
+					<td className="small">{Object.entries(m.speed || {}).map(([k, v]) => (k === "walk" ? `${v}` : `${k} ${v}`)).join(", ") || "—"}</td>
+					<td>{m.hp ?? "—"}</td>
+					<td><button className="btn btn-xs" aria-pressed={chosen?.k === m.k} onClick={() => choose(m)}>{t("common.select")}</button></td>
+				</tr>;
+			})}
+		</tbody></table>
+		{!results.length ? <p className="small muted">{t("comp.ws.noResults")}</p> : null}
+	</Modal>;
+}
+
+/** Wild Shape panel on the Main tab: pick a form while none is active, the form and Revert while one is. */
+export function WildShapePanel ({char, result, setState, roll, modeOf, canEditState}) {
+	const t = useT();
+	const info = useMemo(() => wildShapeInfo(result), [result]);
+	const st = char.state;
+	const ws = st.wildShape;
+	const {stat} = useMonsterStat(ws?.form || null);
+	const [picking, setPicking] = useState(false);
+	if (!info.available && !ws) return null;
+	const own = st.hp.current ?? result.sheet.hp.max;
+	const revert = () => setState(s => {
+		Object.assign(s, endWildShape(s));
+	});
+	const assume = ({m, hpMax, pool, spend, resource}) => {
+		setState(s => {
+			Object.assign(s, startWildShape(s, {form: m.k, name: m.name, hpMax, pool}));
+			if (spend && resource) s.resourcesUsed[resource.id] = Math.min(resource.max, (s.resourcesUsed[resource.id] || 0) + 1);
+		});
+		setPicking(false);
+	};
+	return <div className="panel" data-testid="wild-shape">
+		<div className="panel__head"><h3 className="panel__title">{t("comp.ws.title")}</h3>
+			{ws ? <span className="pill pill--ok">{ws.name}</span> : null}
+		</div>
+		<div className="panel__body">
+			{ws ? <>
+				<div className="row">
+					<span className="grow">{t("comp.ws.active", {name: ws.name})} <span className="small muted">{t("comp.ws.ownHp", {cur: own, max: result.sheet.hp.max})}</span></span>
+					{canEditState ? <button className="btn btn-sm" data-testid="ws-revert" onClick={revert}>{t("comp.ws.revert")}</button> : null}
+				</div>
+				{stat ? <MonsterMini stat={stat} roll={roll} who={ws.name} modeOf={modeOf} abilities={["str", "dex", "con"]} /> : <p className="small muted">{t("common.loading")}</p>}
+				{!ws.pool ? <p className="small muted">{t("comp.ws.noPool")}</p> : null}
+			</> : <>
+				<p className="small muted">{limitText(info, t)}</p>
+				{canEditState ? <button className="btn btn-sm" data-testid="ws-assume" onClick={() => setPicking(true)}>{t("comp.ws.assumeBtn")}</button> : null}
+			</>}
+		</div>
+		{picking ? <FormPicker info={info} result={result} onPick={assume} onClose={() => setPicking(false)} t={t} /> : null}
+	</div>;
+}
+
+/** Replaces the hit point box while a form with its own pool is active. */
+export function FormHpBox ({char, sheet, setState, t}) {
+	const {toast} = useApp();
+	const st = char.state;
+	const ws = st.wildShape;
+	const ownMax = sheet.hp.max;
+	const damage = n => {
+		const r = damageWildShape(st, n, ownMax);
+		setState(s => {
+			Object.assign(s, r.state);
+		});
+		if (r.ended) toast(t("comp.ws.ended", {carried: r.carried}), "info");
+	};
+	return <div className="stat hp-box" data-testid="form-hp-box">
+		<div className="label">{t("comp.ws.formHp")}: {ws.name}</div>
+		<div className="value" data-testid="form-hp">{ws.hp} <span className="small muted">/ {ws.hpMax}</span></div>
+		<HpBar cur={ws.hp} max={ws.hpMax} />
+		<div className="row" style={{justifyContent: "center", marginTop: 3}}>
+			<AmountButtons t={t} label={t("sheet.damageHeal")} onDamage={damage} onHeal={n => setState(s => {
+				Object.assign(s, healWildShape(s, n));
+			})} />
+		</div>
+		<div className="sub">{t("comp.ws.ownHp", {cur: st.hp.current ?? ownMax, max: ownMax})}</div>
+	</div>;
+}

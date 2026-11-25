@@ -14,6 +14,8 @@ export const LIMITS = Object.freeze({
 	poolItems: 200,
 	customModifiers: 100,
 	customResources: 50,
+	companions: 12,
+	companionNotes: 2000,
 	conditions: 30,
 	portraitBytes: 350 * 1024,
 	documentBytes: 1024 * 1024,
@@ -23,7 +25,8 @@ export const LIMITS = Object.freeze({
 const ABILS = ["str", "dex", "con", "int", "wis", "cha"];
 const DETAIL_FIELDS = ["alignment", "age", "height", "weight", "eyes", "skin", "hair", "faith", "appearance", "personality", "ideals", "bonds", "flaws", "backstory", "allies", "notes", "player"];
 const MOD_TARGETS_RE = /^(ac|hp|initiative|speed|attack|damage|spellDc|spellAttack|check|save|passive\.perception|save\.(str|dex|con|int|wis|cha)|skill\.[a-z ]{3,20}|ability\.(str|dex|con|int|wis|cha))$/;
-const PORTRAIT_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
+const COMPANION_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+const PORTRAIT_RE =/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
 
 export class ValidationError extends Error {
 	constructor (msg, path) {
@@ -49,6 +52,7 @@ export function newCharacter ({name = "", ruleset = "2024", sourcePolicy = null}
 		currency: {cp: 0, sp: 0, ep: 0, gp: 0, pp: 0},
 		customModifiers: [],
 		customResources: [],
+		companions: [],
 		details: {},
 		portrait: null,
 		state: newState(),
@@ -56,7 +60,7 @@ export function newCharacter ({name = "", ruleset = "2024", sourcePolicy = null}
 }
 
 export function newState () {
-	return {hp: {current: null, temp: 0}, deathSaves: {success: 0, fail: 0}, hitDiceUsed: {}, slotsUsed: [0, 0, 0, 0, 0, 0, 0, 0, 0], pactUsed: 0, resourcesUsed: {}, conditions: [], exhaustion: 0, concentration: null, inspiration: false};
+	return {hp: {current: null, temp: 0}, deathSaves: {success: 0, fail: 0}, hitDiceUsed: {}, slotsUsed: [0, 0, 0, 0, 0, 0, 0, 0, 0], pactUsed: 0, resourcesUsed: {}, conditions: [], exhaustion: 0, concentration: null, inspiration: false, companionHp: {}, wildShape: null};
 }
 
 export function migrate (doc) {
@@ -219,6 +223,8 @@ export function validateCharacter (input) {
 		return {id: str(r.id, 40, `customResources[${i}].id`, {allowNull: false}), name: str(r.name, LIMITS.name, `customResources[${i}].name`, {allowNull: false}), max: int(r.max, 1, 999, `customResources[${i}].max`, 1), recharge: ["short", "long", "short1", "none"].includes(r.recharge) ? r.recharge : "long"};
 	});
 
+	out.companions = validateCompanions(c.companions);
+
 	out.details = {};
 	if (isObj(c.details)) for (const f of DETAIL_FIELDS) if (c.details[f] != null) out.details[f] = str(c.details[f], ["backstory", "notes", "appearance", "allies"].includes(f) ? LIMITS.text : LIMITS.shortText, `details.${f}`);
 
@@ -268,7 +274,54 @@ export function validateState (s) {
 	out.exhaustion = int(st.exhaustion ?? 0, 0, 10, "state.exhaustion");
 	out.concentration = st.concentration == null ? null : key(st.concentration, "state.concentration");
 	out.inspiration = bool(st.inspiration);
+	if (isObj(st.companionHp)) {
+		const entries = Object.entries(st.companionHp);
+		if (entries.length > LIMITS.companions) throw new ValidationError("too many companions", "state.companionHp");
+		for (const [k, v] of entries) {
+			if (!COMPANION_ID_RE.test(k) || k in Object.prototype || !isObj(v)) continue;
+			out.companionHp[k] = {current: v.current == null ? null : int(v.current, 0, 9999, `state.companionHp.${k}.current`), temp: int(v.temp ?? 0, 0, 9999, `state.companionHp.${k}.temp`)};
+		}
+	}
+	out.wildShape = validateWildShape(st.wildShape);
 	return out;
+}
+
+/** The active Wild Shape form: a monster key, its name and a hit point pool. null when no form is active. */
+function validateWildShape (w) {
+	if (w == null) return null;
+	if (!isObj(w)) throw new ValidationError("invalid form", "state.wildShape");
+	const hpMax = int(w.hpMax, 0, 9999, "state.wildShape.hpMax");
+	return {
+		form: key(str(w.form, LIMITS.key, "state.wildShape.form", {allowNull: false}), "state.wildShape.form"),
+		name: str(w.name ?? "", LIMITS.name, "state.wildShape.name", {allowNull: false}),
+		hp: Math.min(hpMax, int(w.hp, 0, 9999, "state.wildShape.hp")),
+		hpMax,
+		pool: bool(w.pool),
+	};
+}
+
+/** Companions: monsters from the bestiary with their own name and notes. The hit points are play state. */
+function validateCompanions (list) {
+	if (list == null) return [];
+	if (!Array.isArray(list)) throw new ValidationError("must be an array", "companions");
+	if (list.length > LIMITS.companions) throw new ValidationError("too many companions", "companions");
+	const ids = new Set();
+	return list.map((e, i) => {
+		if (!isObj(e)) throw new ValidationError("invalid companion", `companions[${i}]`);
+		const id = str(e.id, 40, `companions[${i}].id`, {allowNull: false});
+		// The id is a key of the play state, so it must not shadow a member of Object.prototype.
+		if (!COMPANION_ID_RE.test(id) || id in Object.prototype) throw new ValidationError("invalid id", `companions[${i}].id`);
+		if (ids.has(id)) throw new ValidationError("duplicate id", `companions[${i}].id`);
+		ids.add(id);
+		return {
+			id,
+			monster: key(str(e.monster, LIMITS.key, `companions[${i}].monster`, {allowNull: false}), `companions[${i}].monster`),
+			name: str(e.name ?? "", LIMITS.name, `companions[${i}].name`, {allowNull: false}),
+			role: ["familiar", "animal", "summoned", "mount", "other"].includes(e.role) ? e.role : "other",
+			hpMax: int(e.hpMax, 0, 9999, `companions[${i}].hpMax`),
+			notes: str(e.notes ?? null, LIMITS.companionNotes, `companions[${i}].notes`),
+		};
+	});
 }
 
 /** Summary shown in rosters and party views (computed client-side, stored for listing). */

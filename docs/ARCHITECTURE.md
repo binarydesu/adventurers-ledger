@@ -22,6 +22,7 @@ the other layers.
 - `copy.js` re-implements the 5etools inheritance rules (`_copy`, `_mod`, `_versions`).
 - `compendium.js` merges all files into one normalized bundle for the client. It adds source metadata,
   edition markers (2014 or 2024) and a monster index for the initiative tracker.
+- `monster-stat.js` makes one small stat block for each monster (companion cards, Wild Shape forms). It copies only known fields and cuts every text to a size limit. The server sends one stat block per request (`/api/data/monster`), never the whole list.
 - `build-process.js` runs the build in a separate process with memory and time limits. Homebrew that breaks
   a build goes into quarantine, and the server keeps the previous bundle.
 
