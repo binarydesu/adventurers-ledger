@@ -6,6 +6,8 @@ import {navigate} from "../lib/router.js";
 import {Confirm, Crest, Icon, IconButton, Spinner} from "../components/ui.jsx";
 import {validateCharacter} from "@shared/character.js";
 import {evaluate} from "@shared/engine/evaluate.js";
+import {exportFoundryActor, isFoundryActor, foundryFileName, FOUNDRY_LIMITS} from "@shared/foundry.js";
+import {importFoundryActor, parseFoundryText} from "@shared/foundry-import.js";
 import {computeSummary} from "../lib/character.js";
 
 export function CharPortrait ({id, has, name, classes, size = 64}) {
@@ -27,9 +29,37 @@ export function downloadJson (filename, data) {
 	}, 0);
 }
 
+/** Save the character as a Foundry VTT actor file (dnd5e system). The picture is not part of it. */
+export function downloadFoundryActor (data, idx) {
+	downloadJson(foundryFileName(data.name), exportFoundryActor(data, evaluate(data, idx), idx));
+}
+
+/** One line for a toast: what an import from Foundry could not match. Null for a file of this app. */
+export function importReportMessage (t, report) {
+	if (!report) return null;
+	const parts = [t("roster.importFoundry")];
+	if (report.unmatched.length) {
+		const names = report.unmatched.slice(0, 5).map(u => `${u.name} (${t(`roster.importFoundryKind.${u.kind}`)})`).join(", ") + (report.unmatched.length > 5 ? ", ..." : "");
+		parts.push(t("roster.importFoundryUnmatched", {n: report.unmatched.length, names}));
+	}
+	if (report.pending) parts.push(t("roster.importFoundryOpen", {n: report.pending}));
+	if (report.notes.includes("scoresFinal")) parts.push(t("roster.importFoundryScores"));
+	return parts.join(" ");
+}
+
+/**
+ * Read a character file: JSON of this app or the actor JSON of Foundry VTT. The file is untrusted.
+ * Returns the saved character. A Foundry file also gives `report`, the list of what the import could not match.
+ */
 export async function importCharacterFile (file, idx) {
+	if (file.size > FOUNDRY_LIMITS.fileBytes) throw new Error("File too large");
+	const raw = parseFoundryText(await file.text());
+	if (isFoundryActor(raw)) {
+		const {char, result, report} = importFoundryActor(raw, idx);
+		const created = await post("/api/characters", {data: char, summary: computeSummary(result, char)});
+		return {...created, report};
+	}
 	if (file.size > 2 * 1024 * 1024) throw new Error("File too large");
-	const raw = JSON.parse(await file.text());
 	const data = validateCharacter(raw.data || raw);
 	const summary = computeSummary(evaluate(data, idx), data);
 	return post("/api/characters", {data, summary});
@@ -56,13 +86,15 @@ export function RosterPage () {
 	return <div>
 		<div className="section-title"><span className="grow">{t("roster.title")}</span>
 			<button className="btn btn-primary" onClick={() => navigate("/new")}><Icon name="plus" size={16} /> {t("roster.new")}</button>
-			<button className="btn" onClick={() => fileRef.current?.click()}><Icon name="upload" size={16} /> {t("roster.importJson")}</button>
+			<button className="btn" title={t("roster.importJsonTip")} onClick={() => fileRef.current?.click()}><Icon name="upload" size={16} /> {t("roster.importJson")}</button>
 			<input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={async e => {
 				const f = e.target.files?.[0];
 				e.target.value = "";
 				if (!f) return;
 				try {
-					await importCharacterFile(f, idx);
+					const res = await importCharacterFile(f, idx);
+					const message = importReportMessage(t, res.report);
+					if (message) toast(message, res.report.unmatched.length || res.report.pending ? "error" : "info");
 					await load();
 				} catch (err) {
 					toast(t("roster.importFailed", {message: err.message}), "error");
@@ -99,6 +131,14 @@ export function RosterPage () {
 						<IconButton icon="download" label={t("roster.exportJson")} onClick={async () => {
 							const full = await get(`/api/characters/${c.id}`);
 							downloadJson(`${(c.name || "character").replace(/[^\w\- ]+/g, "_")}.json`, {app: "adventurers-ledger", data: full.character.data});
+						}} />
+						<IconButton icon="vtt" label={t("roster.exportFoundry")} onClick={async () => {
+							try {
+								const full = await get(`/api/characters/${c.id}`);
+								downloadFoundryActor(full.character.data, idx);
+							} catch (e) {
+								toast(e.message, "error");
+							}
 						}} />
 						<IconButton icon="trash" variant="danger" label={t("common.delete")} onClick={() => setConfirm(c)} />
 					</div>

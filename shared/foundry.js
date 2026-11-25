@@ -1,0 +1,423 @@
+// Foundry VTT export: builds an actor document for the "dnd5e" game system from a character document.
+// Pure functions. No server or client code. Game text comes only from the data index at run time.
+// The mapping and its limits are in docs/FOUNDRY.md. The importer is in foundry-import.js.
+
+import {ABILITIES, SKILLS, stripTags, entKey} from "./util.js";
+import {resolveItem, itemTypeCode, propertyCodes, isArmor, isShield} from "./engine/items.js";
+
+/** The Foundry dnd5e release that the field names follow (Foundry v14). The importer also reads 5.x (Foundry v13) files. */
+export const FOUNDRY_TARGET = Object.freeze({system: "dnd5e", systemVersion: "6.1.1", foundry: "14"});
+/** The module id that holds the flags of this app. Foundry ignores flags of unknown modules. */
+export const FOUNDRY_FLAG = "adventurers-ledger";
+export const FOUNDRY_FORMAT = 1;
+
+export const SKILL_KEYS = Object.freeze({
+	"acrobatics": "acr", "animal handling": "ani", "arcana": "arc", "athletics": "ath", "deception": "dec", "history": "his",
+	"insight": "ins", "intimidation": "itm", "investigation": "inv", "medicine": "med", "nature": "nat", "perception": "prc",
+	"performance": "prf", "persuasion": "per", "religion": "rel", "sleight of hand": "slt", "stealth": "ste", "survival": "sur",
+});
+
+/** Languages with a key in dnd5e. The data uses other names for a few of them. */
+export const LANGUAGE_KEYS = Object.freeze({
+	"common": "common", "draconic": "draconic", "dwarvish": "dwarvish", "elvish": "elvish", "giant": "giant", "gnomish": "gnomish",
+	"goblin": "goblin", "halfling": "halfling", "orc": "orc", "common sign language": "sign", "abyssal": "abyssal", "celestial": "celestial",
+	"deep speech": "deep", "druidic": "druidic", "infernal": "infernal", "sylvan": "sylvan", "undercommon": "undercommon", "thieves' cant": "cant",
+	"aarakocra": "aarakocra", "gith": "gith", "gnoll": "gnoll",
+});
+
+const ARMOR_PROF = Object.freeze({light: "lgt", medium: "med", heavy: "hvy", shield: "shl"});
+const WEAPON_PROP = Object.freeze({A: "amm", AF: "amm", BF: "fir", F: "fin", H: "hvy", L: "lgt", LD: "lod", R: "rch", RLD: "lod", S: "spc", T: "thr", "2H": "two", V: "ver"});
+const SCHOOLS = Object.freeze({A: "abj", C: "con", D: "div", E: "enc", V: "evo", I: "ill", N: "nec", T: "trs"});
+const SIZES = Object.freeze({T: "tiny", S: "sm", M: "med", L: "lg", H: "huge", G: "grg"});
+const DAMAGE_TRAITS = new Set(["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"]);
+const CONDITION_TRAITS = new Set(["blinded", "charmed", "deafened", "diseased", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"]);
+const SENSE_KEYS = new Set(["darkvision", "blindsight", "tremorsense", "truesight"]);
+const CASTER_PROGRESSION = Object.freeze({"full": "full", "1/2": "half", "1/3": "third", "artificer": "artificer", "pact": "pact"});
+
+const IMG_ACTOR = "icons/svg/mystery-man.svg";
+const IMG_ITEM = "icons/svg/item-bag.svg";
+const IMG_SPELL = "icons/svg/book.svg";
+const IMG_FEAT = "icons/svg/aura.svg";
+
+export const FOUNDRY_LIMITS = Object.freeze({fileBytes: 8 * 1024 * 1024, items: 800, descriptionChars: 4000, features: 300});
+
+const lc = s => String(s ?? "").toLowerCase();
+export const slug = s => lc(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "item";
+
+/** Escape text for an HTML field of Foundry. */
+export function escapeHtml (text) {
+	return String(text ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
+}
+
+/** Plain text to HTML: one paragraph per line, so that the importer gets the same lines back. */
+export function textToHtml (text) {
+	const s = String(text ?? "").replace(/\r/g, "");
+	return s ? s.split("\n").map(line => `<p>${escapeHtml(line)}</p>`).join("") : "";
+}
+
+/** 5etools entries to simple HTML. Tags become plain text. Tables and images are left out. */
+export function entriesToHtml (entries, max = FOUNDRY_LIMITS.descriptionChars) {
+	let len = 0;
+	const out = [];
+	const push = html => {
+		if (len >= max) return;
+		out.push(html);
+		len += html.length;
+	};
+	const text = s => escapeHtml(stripTags(String(s)).replace(/\s+/g, " ").trim());
+	const walk = (node, depth) => {
+		if (len >= max || node == null || depth > 6) return;
+		if (typeof node === "string") {
+			const t = text(node);
+			if (t) push(`<p>${t}</p>`);
+			return;
+		}
+		if (Array.isArray(node)) {
+			node.forEach(n => walk(n, depth + 1));
+			return;
+		}
+		if (typeof node !== "object") return;
+		if (node.type === "list") {
+			const rows = (Array.isArray(node.items) ? node.items : []).slice(0, 40).map(it => {
+				if (typeof it === "string") return text(it);
+				const body = [];
+				for (const part of [it?.entry, ...(Array.isArray(it?.entries) ? it.entries : [])]) if (typeof part === "string") body.push(text(part));
+				return `${it?.name ? `<strong>${text(it.name)}</strong> ` : ""}${body.join(" ")}`;
+			}).filter(Boolean);
+			if (rows.length) push(`<ul>${rows.map(r => `<li>${r}</li>`).join("")}</ul>`);
+			return;
+		}
+		if (["table", "image", "gallery", "refClassFeature", "refSubclassFeature", "refOptionalfeature", "statblock", "statblockInline"].includes(node.type)) return;
+		if (node.name && node.type !== "item") push(`<p><strong>${text(node.name)}</strong></p>`);
+		else if (node.name) push(`<p><strong>${text(String(node.name).replace(/[.:]\s*$/, ""))}.</strong> ${typeof node.entry === "string" ? text(node.entry) : ""}</p>`);
+		walk(node.type === "item" && typeof node.entry === "string" ? node.entries : (node.entries ?? node.entry), depth + 1);
+	};
+	walk(entries, 0);
+	return out.join("").slice(0, max);
+}
+
+/** Deterministic 16 character document ids from a text. Foundry wants [A-Za-z0-9]{16}. */
+function makeIds () {
+	const used = new Set();
+	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+	return seed => {
+		for (let salt = 0; ; ++salt) {
+			let h1 = 0xdeadbeef ^ salt;
+			let h2 = 0x41c6ce57 ^ salt;
+			const s = String(seed);
+			for (let i = 0; i < s.length; ++i) {
+				const c = s.charCodeAt(i);
+				h1 = Math.imul(h1 ^ c, 2654435761);
+				h2 = Math.imul(h2 ^ c, 1597334677);
+			}
+			let a = (Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)) >>> 0;
+			let id = "";
+			for (let i = 0; i < 16; ++i) {
+				a = (Math.imul(a ^ (a >>> 15), 2246822507) + 0x9e3779b9 + i) >>> 0;
+				id += alphabet[a % 62];
+			}
+			if (!used.has(id)) {
+				used.add(id);
+				return id;
+			}
+		}
+	};
+}
+
+const gp = cp => Math.round((Number(cp) || 0)) / 100;
+
+function sourceBlock (ent, ruleset) {
+	return {book: String(ent?.source ?? "").slice(0, 80), page: "", custom: "", license: "", rules: ruleset === "2014" ? "2014" : "2024"};
+}
+
+function spellcastingBlock (progression, ability) {
+	return {progression: CASTER_PROGRESSION[progression] || "none", ability: ability || "", preparation: {formula: ""}};
+}
+
+function spellActivation (sp) {
+	const t = Array.isArray(sp.time) ? sp.time[0] : null;
+	const unit = lc(t?.unit);
+	const type = {action: "action", bonus: "bonus", reaction: "reaction", minute: "minute", hour: "hour"}[unit] || "special";
+	return {type, value: Number(t?.number) || 1, condition: typeof t?.condition === "string" ? t.condition.slice(0, 200) : ""};
+}
+
+function spellRange (sp) {
+	const r = sp.range;
+	if (r?.type === "point" && r.distance?.type === "feet") return {value: String(Number(r.distance.amount) || 0), units: "ft", special: ""};
+	if (r?.type === "point" && r.distance?.type === "miles") return {value: String(Number(r.distance.amount) || 0), units: "mi", special: ""};
+	if (r?.type === "point" && r.distance?.type === "touch") return {value: "", units: "touch", special: ""};
+	if (r?.type === "point" && r.distance?.type === "self") return {value: "", units: "self", special: ""};
+	return {value: "", units: "spec", special: ""};
+}
+
+function spellDuration (sp) {
+	const d = Array.isArray(sp.duration) ? sp.duration[0] : null;
+	if (d?.type === "instant") return {value: "", units: "inst"};
+	if (d?.type === "permanent") return {value: "", units: "perm"};
+	if (d?.type === "timed") {
+		const unit = {round: "round", minute: "minute", hour: "hour", day: "day", turn: "turn"}[lc(d.duration?.type)];
+		if (unit) return {value: String(Number(d.duration?.amount) || 1), units: unit};
+	}
+	return {value: "", units: "spec"};
+}
+
+function spellProperties (sp) {
+	const out = [];
+	if (sp.components?.v) out.push("vocal");
+	if (sp.components?.s) out.push("somatic");
+	if (sp.components?.m) out.push("material");
+	if (sp.meta?.ritual) out.push("ritual");
+	if (Array.isArray(sp.duration) && sp.duration.some(d => d?.concentration)) out.push("concentration");
+	return out;
+}
+
+/** The spells of a character: key -> {method, prepared, classKey}. prepared: 0 not prepared, 1 prepared, 2 always prepared. */
+function collectSpells (result) {
+	const spells = new Map();
+	const sc = result.sheet.spellcasting;
+	const set = (key, patch) => {
+		const prev = spells.get(key);
+		spells.set(key, {method: "spell", prepared: 0, classKey: null, ...prev, ...patch, prepared: Math.max(prev?.prepared ?? 0, patch.prepared ?? 0)});
+	};
+	for (const block of sc.classes) {
+		const method = block.progression === "pact" ? "pact" : "spell";
+		for (const id of block.pools) {
+			const pool = result.pools.find(p => p.id === id);
+			if (!pool) continue;
+			const kind = id.split(":").pop();
+			for (const v of pool.value) set(v, {method, classKey: block.classKey, prepared: kind === "cantrips" || kind === "book" ? 0 : 1});
+		}
+		for (const v of block.alwaysPrepared) set(v, {method, classKey: block.classKey, prepared: 2});
+		for (const v of block.bonusKnown) set(v, {method, classKey: block.classKey, prepared: 1});
+	}
+	for (const g of sc.other) {
+		if (spells.has(g.key)) continue;
+		set(g.key, {method: g.kind === "innate" ? "innate" : "spell", prepared: g.kind === "innate" ? 0 : 1});
+	}
+	return spells;
+}
+
+const baseFeatType = f => {
+	const t = f.origin?.type;
+	if (t === "feat") return "feat";
+	if (t === "species") return "race";
+	if (t === "background") return "background";
+	return f.subclass ? "subclass" : "class";
+};
+
+/**
+ * Build a Foundry actor (type "character") for the dnd5e system.
+ * @param {object} char  A valid character document.
+ * @param {object} result  `evaluate(char, idx)` for that document.
+ * @param {object} idx  The data index. All game text comes from it.
+ * @returns {object} A plain JSON object. Foundry reads it with "Import Data" on an actor.
+ */
+export function exportFoundryActor (char, result, idx) {
+	const sheet = result.sheet;
+	const ruleset = char.ruleset === "2014" ? "2014" : "2024";
+	const makeId = makeIds();
+	const items = [];
+	let sort = 0;
+	const add = (type, name, system, flags = {}, img = IMG_ITEM, idSeed = `${type}|${name}`) => {
+		const item = {_id: makeId(idSeed), name: String(name).slice(0, 200), type, img, system, effects: [], folder: null, sort: (sort += 100000), ownership: {default: 0}, flags: {[FOUNDRY_FLAG]: flags}};
+		items.push(item);
+		return item;
+	};
+	const desc = entries => ({value: entriesToHtml(entries), chat: ""});
+
+	// Species, background, classes, subclasses
+	const raceEnt = char.species?.key ? idx.races.get(lc(char.species.key)) : null;
+	let raceItem = null;
+	if (raceEnt && sheet.species) {
+		raceItem = add("race", raceEnt.name, {identifier: slug(raceEnt.name), description: desc(raceEnt.entries), source: sourceBlock(raceEnt, ruleset), type: {value: "humanoid", subtype: ""}, movement: {walk: Number(sheet.speed.walk) || 30, units: "ft"}}, {key: entKey(raceEnt.name, raceEnt.source)}, IMG_FEAT);
+	}
+	const bgEnt = char.background?.key ? idx.backgrounds.get(lc(char.background.key)) : null;
+	let bgItem = null;
+	if (bgEnt && sheet.background) {
+		bgItem = add("background", sheet.background.name, {identifier: slug(sheet.background.name), description: desc(bgEnt.entries), source: sourceBlock(bgEnt, ruleset)}, {key: entKey(bgEnt.name, bgEnt.source)}, IMG_FEAT);
+	}
+	let spentLeft = {...(char.state?.hitDiceUsed || {})};
+	const classItems = [];
+	for (const c of sheet.classes) {
+		const cls = idx.classes.get(c.key);
+		if (!cls) continue;
+		const die = `d${c.hitDie}`;
+		const spent = Math.max(0, Math.min(c.level, Number(spentLeft[die]) || 0));
+		spentLeft = {...spentLeft, [die]: (Number(spentLeft[die]) || 0) - spent};
+		const block = sheet.spellcasting.classes.find(b => b.classKey === c.key);
+		const ability = block?.ability || cls.spellcastingAbility || "";
+		const item = add("class", c.name, {identifier: slug(c.name), levels: c.level, description: {value: "", chat: ""}, source: sourceBlock(cls, ruleset), hd: {denomination: die, spent, additional: ""}, spellcasting: spellcastingBlock(cls.casterProgression, cls.casterProgression ? ability : ""), primaryAbility: {value: [], all: true}}, {key: c.key});
+		classItems.push(item);
+		if (c.subclass) {
+			const sc = idx.subclasses.get(lc(c.subclass.key));
+			const features = result.features.filter(f => f.subclass && f.classKey === c.key);
+			const scAbility = sc?.casterProgression ? ability : "";
+			add("subclass", c.subclass.name, {identifier: slug(sc?.shortName || c.subclass.name), classIdentifier: slug(c.name), description: {value: entriesToHtml(features.map(f => ({name: f.name, entries: f.entries}))), chat: ""}, source: sourceBlock(sc, ruleset), spellcasting: spellcastingBlock(sc?.casterProgression, scAbility)}, {key: c.subclass.key, classKey: c.key}, IMG_FEAT);
+		}
+	}
+
+	// Features and feats. A class feature is a "feat" item of subtype class, species, background or subclass.
+	const seen = new Set();
+	let featureCount = 0;
+	for (const f of result.features) {
+		if (f.hiddenInList || featureCount >= FOUNDRY_LIMITS.features) continue;
+		const type = baseFeatType(f);
+		const sig = `${type}|${lc(f.name)}|${lc(f.source)}`;
+		if (seen.has(sig)) continue;
+		seen.add(sig);
+		++featureCount;
+		const cls = f.classKey ? idx.classes.get(f.classKey) : null;
+		const requirements = type === "class" || type === "subclass" ? [cls?.name, f.origin?.level].filter(v => v != null && v !== "").join(" ") : "";
+		add("feat", f.name, {identifier: slug(f.name), description: desc(f.entries), source: sourceBlock(f, ruleset), type: {value: type === "feat" ? "feat" : type, subtype: ""}, requirements}, {kind: type, source: f.source}, IMG_FEAT, `feat|${sig}`);
+	}
+
+	// Spells
+	for (const [key, info] of collectSpells(result)) {
+		const sp = idx.spells.get(key);
+		if (!sp) continue;
+		const cls = info.classKey ? idx.classes.get(info.classKey) : null;
+		add("spell", sp.name, {
+			identifier: slug(sp.name), description: {value: entriesToHtml([...(sp.entries || []), ...(sp.entriesHigherLevel || [])]), chat: ""}, source: sourceBlock(sp, ruleset),
+			level: Number(sp.level) || 0, school: SCHOOLS[sp.school] || "evo", method: info.method, prepared: info.prepared, properties: spellProperties(sp),
+			activation: spellActivation(sp), range: spellRange(sp), duration: spellDuration(sp),
+			materials: {value: typeof sp.components?.m === "string" ? sp.components.m.slice(0, 500) : String(sp.components?.m?.text ?? "").slice(0, 500), consumed: false, cost: 0, supply: 0},
+			sourceItem: cls ? `class:${slug(cls.name)}` : "",
+		}, {key}, IMG_SPELL);
+	}
+
+	// Inventory
+	for (const entry of char.inventory || []) {
+		const item = resolveItem(idx, entry);
+		if (!item) continue;
+		const code = itemTypeCode(item);
+		const weight = Number(item.weight) || 0;
+		const physical = {
+			description: desc(item.entries), source: sourceBlock(item, ruleset), quantity: Math.max(0, Number(entry.qty) || 0), weight: {value: weight, units: "lb"},
+			price: {value: gp(item.value), denomination: "gp"}, equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), attunement: item.reqAttune ? (entry.attuned ? "attuned" : "required") : "",
+			identifier: slug(item.name),
+		};
+		const magic = item.rarity && item.rarity !== "none" ? ["mgc"] : [];
+		const flags = entry.custom ? {custom: true} : entry.variant ? {variant: entry.variant, base: entry.base} : {ref: entry.ref};
+		if (entry.custom) {
+			add("loot", item.name, {...physical, description: {value: textToHtml(entry.custom.description || ""), chat: ""}, source: {book: "", page: "", custom: "", license: "", rules: ruleset}, type: {value: "gear", subtype: ""}, properties: []}, flags, IMG_ITEM, `item|${entry.id}`);
+		} else if (item.weapon || ["M", "R"].includes(code)) {
+			const props = propertyCodes(item).map(p => WEAPON_PROP[p]).filter(Boolean);
+			const range = String(item.range || "").split("/").map(Number);
+			add("weapon", item.name, {...physical, type: {value: `${item.weaponCategory === "martial" ? "martial" : "simple"}${code === "R" ? "R" : "M"}`, baseItem: slug(item._baseKey ? item._baseKey.split("|")[0] : item.name)}, properties: [...new Set([...props, ...magic])], mastery: Array.isArray(item.mastery) && item.mastery[0] ? lc(String(item.mastery[0]).split("|")[0]) : "", range: {value: Number.isFinite(range[0]) && range[0] > 0 ? range[0] : null, long: Number.isFinite(range[1]) && range[1] > 0 ? range[1] : null, units: "ft"}}, flags, IMG_ITEM, `item|${entry.id}`);
+		} else if (isArmor(item) || isShield(item)) {
+			const kind = isShield(item) ? "shield" : {LA: "light", MA: "medium", HA: "heavy"}[code];
+			add("equipment", item.name, {...physical, type: {value: kind, baseItem: slug(item.name)}, armor: {value: Number(item.ac) || 0, dex: kind === "medium" ? 2 : kind === "heavy" ? 0 : null}, strength: Number(item.strength) || null, properties: [...(item.stealth ? ["stealthDisadvantage"] : []), ...magic]}, flags, IMG_ITEM, `item|${entry.id}`);
+		} else if (["GS", "AT", "INS", "T"].includes(code)) {
+			add("tool", item.name, {...physical, type: {value: {GS: "game", AT: "art", INS: "music", T: ""}[code], baseItem: ""}, properties: magic}, flags, IMG_ITEM, `item|${entry.id}`);
+		} else if (["P", "SC", "A", "AF"].includes(code)) {
+			add("consumable", item.name, {...physical, type: {value: {P: "potion", SC: "scroll", A: "ammo", AF: "ammo"}[code], subtype: ""}, properties: magic}, flags, IMG_ITEM, `item|${entry.id}`);
+		} else {
+			add("loot", item.name, {...physical, type: {value: "gear", subtype: ""}, properties: magic}, flags, IMG_ITEM, `item|${entry.id}`);
+		}
+	}
+
+	// Ability scores, skills, saving throws
+	const abilities = {};
+	for (const ab of ABILITIES) abilities[ab] = {value: sheet.scores[ab], proficient: sheet.saves[ab]?.prof ? 1 : 0};
+	const skills = {};
+	for (const sk of Object.keys(SKILLS)) skills[SKILL_KEYS[sk]] = {value: Math.min(2, Math.max(0, Number(sheet.skills[sk]?.prof) || 0))};
+
+	// Traits
+	const languages = [];
+	const customLanguages = [];
+	for (const l of sheet.proficiencies.languages) (Object.hasOwn(LANGUAGE_KEYS, l) ? languages : customLanguages).push(Object.hasOwn(LANGUAGE_KEYS, l) ? LANGUAGE_KEYS[l] : l);
+	const weaponProf = sheet.proficiencies.weapons.filter(w => w === "simple" || w === "martial").map(w => (w === "simple" ? "sim" : "mar"));
+	const customWeapons = [...sheet.proficiencies.weapons.filter(w => w !== "simple" && w !== "martial"), ...sheet.proficiencies.weaponNames];
+	const armorProf = sheet.proficiencies.armor.map(a => ARMOR_PROF[a]).filter(Boolean);
+	const trait = (list, allowed) => ({value: [...new Set(list.filter(v => allowed.has(v)))], custom: list.filter(v => !allowed.has(v)).join(";").slice(0, 200)});
+
+	const movement = {units: "ft"};
+	for (const k of ["walk", "burrow", "climb", "fly", "swim"]) if (Number(sheet.speed[k]) > 0) movement[k] = Number(sheet.speed[k]);
+	const senses = {units: "ft", special: ""};
+	for (const [k, v] of Object.entries(sheet.senses)) if (SENSE_KEYS.has(k) && Number(v) > 0) senses[k] = Number(v);
+
+	// Spell slots: "value" is what is left. "override" fixes the maximum, so that it needs no class advancement.
+	const spellSlots = {};
+	sheet.spellcasting.slots.slice(0, 9).forEach((n, i) => {
+		const used = Math.min(n, Math.max(0, Number(char.state?.slotsUsed?.[i]) || 0));
+		spellSlots[`spell${i + 1}`] = {value: n - used, override: n > 0 ? n : null};
+	});
+	const pact = sheet.spellcasting.pact;
+	if (pact?.count) spellSlots.pact = {value: Math.max(0, pact.count - (Number(char.state?.pactUsed) || 0)), override: pact.count};
+	else spellSlots.pact = {value: 0, override: null};
+
+	const st = char.state || {};
+	const d = char.details || {};
+	const hpMax = sheet.hp.max;
+	const hpNow = st.hp?.current ?? hpMax;
+	const firstCaster = sheet.spellcasting.classes[0];
+	const hint = {
+		format: FOUNDRY_FORMAT, app: "adventurers-ledger", ruleset,
+		abilities: {method: char.abilities?.method, base: char.abilities?.base, ...(Array.isArray(char.abilities?.rolled) ? {rolled: char.abilities.rolled} : {})},
+		species: char.species?.key ?? null, background: char.background?.key ?? null, backgroundCustomName: char.background?.customName ?? null,
+		levels: char.levels, subclasses: char.subclasses, choices: char.choices, pools: char.pools,
+		customModifiers: char.customModifiers, customResources: char.customResources,
+		details: {allies: d.allies ?? null, notes: d.notes ?? null, player: d.player ?? null},
+	};
+
+	const actor = {
+		_id: makeId(`actor|${char.name}`),
+		name: String(char.name || "Unnamed").slice(0, 200),
+		type: "character",
+		img: IMG_ACTOR,
+		system: {
+			abilities, skills,
+			attributes: {
+				ac: {calc: "flat", flat: sheet.ac.value},
+				hp: {value: Math.max(0, Math.min(hpNow, hpMax)), max: hpMax, temp: Math.max(0, Number(st.hp?.temp) || 0), tempmax: 0},
+				death: {success: Number(st.deathSaves?.success) || 0, failure: Number(st.deathSaves?.fail) || 0},
+				inspiration: Boolean(st.inspiration),
+				exhaustion: Math.max(0, Number(st.exhaustion) || 0),
+				movement, senses,
+				spellcasting: firstCaster?.ability || "",
+				attunement: {max: sheet.attunement.max},
+			},
+			details: {
+				biography: {value: textToHtml(d.backstory || ""), public: ""},
+				alignment: d.alignment || "", ideal: d.ideals || "", bond: d.bonds || "", flaw: d.flaws || "", trait: d.personality || "", appearance: d.appearance || "",
+				age: d.age || "", height: d.height || "", weight: d.weight || "", eyes: d.eyes || "", skin: d.skin || "", hair: d.hair || "", faith: d.faith || "",
+				race: raceItem?._id ?? null, background: bgItem?._id ?? null, originalClass: classItems[0]?._id ?? "",
+				xp: {value: 0},
+			},
+			traits: {
+				size: SIZES[sheet.species?.size] || "med",
+				languages: {value: languages, custom: customLanguages.join(";").slice(0, 200)},
+				weaponProf: {value: weaponProf, custom: [...new Set(customWeapons)].join(";").slice(0, 400), mastery: {value: sheet.masteries.map(slug), bonus: []}},
+				armorProf: {value: armorProf, custom: ""},
+				dr: {value: sheet.resist.filter(v => DAMAGE_TRAITS.has(v)), custom: sheet.resist.filter(v => !DAMAGE_TRAITS.has(v)).join(";").slice(0, 200)},
+				di: {value: sheet.immune.filter(v => DAMAGE_TRAITS.has(v)), custom: sheet.immune.filter(v => !DAMAGE_TRAITS.has(v)).join(";").slice(0, 200)},
+				dv: {value: [], custom: ""},
+				ci: {value: sheet.conditionImmune.filter(v => CONDITION_TRAITS.has(v)), custom: ""},
+			},
+			currency: {pp: char.currency?.pp || 0, gp: char.currency?.gp || 0, ep: char.currency?.ep || 0, sp: char.currency?.sp || 0, cp: char.currency?.cp || 0},
+			spells: spellSlots,
+		},
+		prototypeToken: {name: String(char.name || "Unnamed").slice(0, 200), actorLink: true, disposition: 1},
+		items,
+		effects: [],
+		folder: null,
+		sort: 0,
+		ownership: {default: 0},
+		flags: {[FOUNDRY_FLAG]: hint},
+		_stats: {systemId: FOUNDRY_TARGET.system},
+	};
+	return actor;
+}
+
+/** True for the JSON of a Foundry actor, false for a character file of this app. */
+export function isFoundryActor (raw) {
+	if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return false;
+	if (Object.hasOwn(raw, "app") || Object.hasOwn(raw, "schema")) return false;
+	const system = Object.hasOwn(raw, "system") ? raw.system : null;
+	return typeof raw.type === "string" && system !== null && typeof system === "object" && !Array.isArray(system) && Array.isArray(raw.items);
+}
+
+/** The file name for an exported actor. */
+export function foundryFileName (name) {
+	return `${String(name || "character").replace(/[^\w\- ]+/g, "_").trim() || "character"}.foundry-actor.json`;
+}

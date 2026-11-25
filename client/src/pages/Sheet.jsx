@@ -10,6 +10,7 @@ import {Spinner, SourceBadge, DieIcon, PortraitPicker, IntField} from "../compon
 import {Entries} from "../components/Entries.jsx";
 import {EntityView} from "../components/EntityView.jsx";
 import {DetailsEditor} from "./Builder.jsx";
+import {downloadFoundryActor} from "./Roster.jsx";
 import {ABILITIES, SKILLS, fmtMod, entKey, profBonus, displayName} from "@shared/util.js";
 import {d20Expr, cryptoRandInt} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
@@ -457,6 +458,7 @@ export function SheetPage ({id}) {
 				{!readOnly ? <><button className="btn btn-sm" onClick={() => navigate(`/c/${id}/build`)}>{t("sheet.edit")}</button>
 					<button className="btn btn-sm" onClick={() => navigate(`/c/${id}/levelup`)}>{t("sheet.levelUp")}</button></> : <span className="pill">{t("sheet.readOnly")}</span>}
 				<button className="btn btn-sm" onClick={() => navigate(`/c/${id}/print`)}>{t("sheet.print")}</button>
+				<button className="btn btn-sm" onClick={() => downloadFoundryActor(char, idx)}>{t("sheet.exportFoundry")}</button>
 				{C.canEditState ? <><button className="btn btn-sm" onClick={() => rest("short")}>{t("sheet.shortRest")}</button>
 					<button className="btn btn-sm" onClick={() => rest("long")}>{t("sheet.longRest")}</button></> : null}
 			</div>
