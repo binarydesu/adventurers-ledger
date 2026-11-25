@@ -834,4 +834,13 @@ export default {
 	"sheet.resName": "Resource name",
 	"sheet.resMax": "Maximum uses",
 	"sheet.resRecharge": "Recharge",
+
+	// PDF export of the sheet
+	"pdf.download": "Download PDF",
+	"pdf.failed": "The PDF could not be created.",
+	"pdf.player": "Player",
+	"pdf.save": "Save",
+	"pdf.spellbook": "Spellbook",
+	"pdf.page": "Page {n} of {total}",
+	"pdf.truncated": "The sheet is longer than the PDF allows. Some text is missing.",
 };

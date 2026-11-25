@@ -43,7 +43,7 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
 - Character picture: click the picture on the sheet to change it. The browser makes the image small and
   removes its metadata before the upload. A character without a picture gets a crest. The name sets its
   colors, and the first class sets its emblem.
-- Printable character sheet.
+- Printable character sheet and a PDF download of the sheet (the browser builds the file).
 - Name generator and backstory generator. The tables come from your data (for example
   "This Is Your Life" from Xanathar's Guide to Everything, if your copy contains it).
 

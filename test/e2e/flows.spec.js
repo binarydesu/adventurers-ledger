@@ -677,6 +677,18 @@ test("print view renders", async () => {
 	await expect(page.locator(".print .stats__name").first()).toContainText("Ser Test");
 });
 
+test("print view: Download PDF gives a PDF file with the character", async () => {
+	const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", {name: "Download PDF"}).click()]);
+	expect(download.suggestedFilename()).toBe("Ser-Test.pdf");
+	const {readFile} = await import("node:fs/promises");
+	const bytes = await readFile(await download.path());
+	const text = bytes.toString("latin1");
+	expect(text.startsWith("%PDF-1.4")).toBe(true);
+	expect(text.trimEnd().endsWith("%%EOF")).toBe(true);
+	expect(text).toContain("(Ser Test)");
+	expect(text).toContain("Fighter 5");
+});
+
 test("mobile: pages fit a phone screen", async () => {
 	await page.setViewportSize({width: 390, height: 844});
 	const noSideScroll = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
