@@ -220,6 +220,114 @@ test("builder: after a pick the list folds away, and open decisions are easy to 
 	await expect(page.locator(".chosen-summary")).toBeVisible();
 });
 
+/** Start a blank character in the guided builder. */
+async function startBuilder (name) {
+	await page.goto("/#/new");
+	await page.fill("#nc-name", name);
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await expect(page.locator(".steps")).toBeVisible();
+}
+
+/** Pick a class, species or background from its list. `change` first opens the list again after an earlier pick. */
+async function pickFromList (name, {change = false} = {}) {
+	if (change) await page.getByRole("button", {name: "Change"}).click();
+	await listRow(name).click();
+	await page.getByRole("button", {name: "Select"}).click();
+	await expect(page.locator(".chosen-summary")).toContainText(name);
+}
+
+const skillChoice = () => page.locator(".choice[data-choice='L1:class:skill:0']");
+const chip = (scope, name) => scope.getByRole("button", {name, exact: true});
+
+test("builder: a class change deletes the answers of the old class", async () => {
+	await startBuilder("Switcher");
+	await pickFromList("Fighter");
+	// Both class skill lists offer History and Insight, so an old Answer would match the new list by accident.
+	for (const skill of ["History", "Insight"]) await chip(skillChoice(), skill).click();
+	await expect(chip(skillChoice(), "History")).toHaveAttribute("aria-pressed", "true");
+	await expect(chip(skillChoice(), "Insight")).toHaveAttribute("aria-pressed", "true");
+	await expect(skillChoice()).not.toHaveClass(/missing/);
+	await pickFromList("Wizard", {change: true});
+	await expect(page.locator(".builder > .preview")).toContainText("Wizard 1");
+	await expect(skillChoice()).toHaveClass(/missing/);
+	for (const skill of ["History", "Insight"]) await expect(chip(skillChoice(), skill)).toHaveAttribute("aria-pressed", "false");
+	// The old Answers do not come back when the player returns to the first class.
+	await pickFromList("Fighter", {change: true});
+	await expect(skillChoice()).toHaveClass(/missing/);
+	await expect(chip(skillChoice(), "History")).toHaveAttribute("aria-pressed", "false");
+});
+
+test("builder: the dice button fills one decision and rolls it again", async () => {
+	await startBuilder("Dicer");
+	await pickFromList("Wizard");
+	const dice = () => skillChoice().getByRole("button", {name: /Random/});
+	await expect(skillChoice()).toHaveClass(/missing/);
+	await dice().click();
+	await expect(skillChoice()).not.toHaveClass(/missing/);
+	const pressed = () => skillChoice().locator("button.chip[aria-pressed=true]");
+	await expect(pressed()).toHaveCount(2);
+	// Each roll replaces the Answer and keeps the Decision complete.
+	const seen = new Set();
+	for (let i = 0; i < 6; ++i) {
+		await dice().click();
+		await expect(pressed()).toHaveCount(2);
+		seen.add((await pressed().allTextContents()).sort().join("+"));
+	}
+	expect(seen.size).toBeGreaterThan(1);
+	await expect(skillChoice()).not.toHaveClass(/missing/);
+});
+
+test("builder: a pool fills with the dice button, loses a pick on a click, and is empty after a class round trip", async () => {
+	await startBuilder("Pooler");
+	await pickFromList("Fighter");
+	await page.locator(".steps a", {hasText: "Spells"}).click();
+	const mastery = () => page.locator(".choice", {has: page.locator(".choice__label", {hasText: "Weapon Mastery"})});
+	const count = async () => {
+		const [n, limit] = (await mastery().locator(".pill").textContent()).split("/").map(s => Number(s.trim()));
+		return {n, limit};
+	};
+	await expect(mastery()).toHaveClass(/missing/);
+	await mastery().getByRole("button", {name: /Random/}).click();
+	await expect(mastery()).not.toHaveClass(/missing/);
+	const full = await count();
+	expect(full.limit).toBeGreaterThan(0);
+	expect(full.n).toBe(full.limit);
+	// A click on a chosen weapon removes it, and the pool is open again.
+	await mastery().locator(".chips--reserved .chip.on").first().click();
+	await expect(mastery()).toHaveClass(/missing/);
+	expect((await count()).n).toBe(full.limit - 1);
+	await mastery().getByRole("button", {name: /Random/}).click();
+	await expect(mastery()).not.toHaveClass(/missing/);
+	// The Wizard has no weapon mastery. Back to the Fighter, the pool starts empty.
+	await page.locator(".steps a", {hasText: "Class"}).click();
+	await pickFromList("Wizard", {change: true});
+	await page.locator(".steps a", {hasText: "Spells"}).click();
+	await expect(mastery()).toHaveCount(0);
+	await page.locator(".steps a", {hasText: "Class"}).click();
+	await pickFromList("Fighter", {change: true});
+	await page.locator(".steps a", {hasText: "Spells"}).click();
+	await expect(mastery()).toHaveClass(/missing/);
+	expect((await count()).n).toBe(0);
+});
+
+test("builder: a background change deletes the answers of the old background", async () => {
+	await startBuilder("Backgrounder");
+	await pickFromList("Fighter");
+	await page.locator(".steps a", {hasText: "Background"}).click();
+	await pickFromList("Sentinel");
+	await expect(page.locator(".choice.missing").first()).toBeVisible();
+	// Decide everything at once, then come back to the background step.
+	await page.locator(".steps a", {hasText: "Review"}).click();
+	await page.getByRole("button", {name: /Fill all open decisions randomly/}).click();
+	await expect(page.getByText("Everything is decided")).toBeVisible({timeout: 10_000});
+	await page.locator(".steps a", {hasText: "Background"}).click();
+	await expect(page.locator(".choice").first()).toBeVisible();
+	await expect(page.locator(".choice.missing")).toHaveCount(0);
+	await pickFromList("Custom Background", {change: true});
+	await pickFromList("Sentinel", {change: true});
+	await expect(page.locator(".choice.missing").first()).toBeVisible();
+});
+
 test("equipment: an item group (arcane focus) lets the player pick the item", async () => {
 	await page.goto("/#/new");
 	await page.fill("#nc-name", "Focus Test");
