@@ -11,7 +11,9 @@ import {newId} from "./store.js";
 const scrypt = promisify(crypto.scrypt);
 const SCRYPT = {N: 2 ** 15, r: 8, p: 3, keylen: 32};
 const SCRYPT_OPTS = {N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p, maxmem: 64 * 1024 * 1024};
-export const USERNAME_RE = /^[A-Za-z0-9_.-]{3,32}$/;
+// A stored hash has exactly this shape (a restore checks it before it accepts a hash from a backup file).
+export const PASSHASH_RE = new RegExp(`^scrypt\\$${SCRYPT.N}\\$${SCRYPT.r}\\$${SCRYPT.p}\\$[A-Za-z0-9+/]{22}==\\$[A-Za-z0-9+/]{43}=$`);
+export const USERNAME_RE =/^[A-Za-z0-9_.-]{3,32}$/;
 export const PASSWORD_MIN = 10;
 export const PASSWORD_MAX = 200;
 
