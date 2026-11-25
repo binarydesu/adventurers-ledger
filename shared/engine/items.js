@@ -116,9 +116,7 @@ export function toolOptions (idx, ruleset, category) {
 	return out.sort();
 }
 
-/** Filter base items for an equipment "equipmentType" placeholder (starting equipment). */
-export function equipmentTypeOptions (idx, ruleset, equipmentType) {
-	const pred = {
+const EQUIPMENT_TYPE_TESTS = {
 		weaponSimple: it => it.weaponCategory === "simple",
 		weaponMartial: it => it.weaponCategory === "martial",
 		weaponSimpleMelee: it => it.weaponCategory === "simple" && itemTypeCode(it) === "M",
@@ -131,13 +129,23 @@ export function equipmentTypeOptions (idx, ruleset, equipmentType) {
 		focusSpellcastingArcane: it => itemTypeCode(it) === "SCF" && /arcane|crystal|orb|rod|staff|wand/i.test(it.name),
 		focusSpellcastingDruidic: it => itemTypeCode(it) === "SCF" && /sprig|totem|wooden staff|yew wand|druidic/i.test(it.name),
 		focusSpellcastingHoly: it => itemTypeCode(it) === "SCF" && /amulet|emblem|reliquary|holy/i.test(it.name),
-	}[equipmentType];
+};
+
+/**
+ * Items for an equipment "equipmentType" placeholder (starting equipment).
+ * 5etools keeps some of them in the base items (weapons, tools, focuses) and some in the normal items
+ * (gaming sets), so both lists count. Magic items never count.
+ */
+export function equipmentTypeOptions (idx, ruleset, equipmentType) {
+	// The name comes from game data: an own-property check keeps "constructor" and "__proto__" out.
+	const pred = Object.hasOwn(EQUIPMENT_TYPE_TESTS, equipmentType) ? EQUIPMENT_TYPE_TESTS[equipmentType] : null;
 	if (!pred) return [];
-	const out = [];
-	for (const it of idx.baseitems.values()) {
+	const out = new Set();
+	for (const it of [...idx.baseitems.values(), ...idx.items.values()]) {
+		if (it.rarity && it.rarity !== "none") continue;
 		if (ruleset === "2024" && it.edition === "classic") continue;
 		if (ruleset === "2014" && it.edition === "one") continue;
-		if (pred(it)) out.push(entKey(it.name, it.source));
+		if (pred(it)) out.add(entKey(it.name, it.source));
 	}
-	return out.sort();
+	return [...out].sort();
 }

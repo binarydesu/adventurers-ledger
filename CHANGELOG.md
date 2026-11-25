@@ -13,6 +13,8 @@
 **Fixed**
 
 - A change of species, background or class now deletes every answer and every pool answer of the old pick. Before, a Fighter changed to a Rogue kept the Fighter's skills, and the Rogue's skill list showed them as already picked.
+- The name field and the other text fields of the builder details step lost the focus after each key. The step was rebuilt on every change. Now it keeps its place.
+- Starting equipment that asks for a gaming set showed the raw word "setGaming" and no items. 5etools keeps gaming sets in the normal item list, not in the base items. The builder now reads both lists, skips magic items, and shows a readable name such as "gaming set". A placeholder without any matching item says so.
 - A class change now also deletes the answers of the old subclass, for example its spell choices.
 - A class change no longer deletes the levels and answers of the other classes of a multiclass character.
 - A class change keeps a pool that a feat also feeds, for example weapon masteries from Weapon Master. The pool keeps the answers that still fit the new class.

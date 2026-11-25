@@ -291,6 +291,26 @@ test("list: random entry, the j and k keys, and the Hide button", async () => {
 	await page.setViewportSize({width: 1280, height: 720});
 });
 
+test("builder details: the name field keeps the focus while the player types", async () => {
+	await page.goto("/#/new");
+	await page.fill("#nc-name", "Typist");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await listRow("Wizard").click();
+	await page.getByRole("button", {name: "Select"}).click();
+	await page.locator(".steps a", {hasText: "Details"}).click();
+	const name = page.locator("#d-name");
+	await name.fill("");
+	const text = "Aethelstan Ironwood the Third";
+	await name.pressSequentially(text, {delay: 0});
+	await expect(name).toHaveValue(text);
+	await expect(name).toBeFocused();
+	// The same holds for the other text fields of the step.
+	const age = page.locator("#d-age");
+	await age.pressSequentially("1234567890", {delay: 0});
+	await expect(age).toHaveValue("1234567890");
+	await expect(age).toBeFocused();
+});
+
 test("guided builder shows steps and open decisions", async () => {
 	await page.goto("/#/new");
 	await page.fill("#nc-name", "Guided");
