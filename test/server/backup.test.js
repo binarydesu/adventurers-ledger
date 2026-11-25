@@ -438,6 +438,48 @@ test("a failed write rolls everything back", async () => {
 	await app.store.users.save();
 });
 
+test("party notes and the party treasury survive a restore, and bad ones are refused", async () => {
+	const doc = app.store.parties.get(party.id);
+	const note = {id: "n".repeat(8) + "abcd", date: "2026-11-25", title: "Session 1", text: "The party met a goblin.\nIt waved.", visible: false, createdAt: "2026-11-25T10:00:00.000Z", updatedAt: "2026-11-25T10:00:00.000Z"};
+	const treasury = {coins: {cp: 0, sp: 0, ep: 0, gp: 120, pp: 2}, items: [{id: "i".repeat(8) + "wxyz", name: "Rope", qty: 3, note: "silk", key: null}], history: [{id: "h".repeat(8) + "1234", at: "2026-11-25T10:05:00.000Z", by: "alice", kind: "coins", coins: {gp: 120}}], version: 4};
+	doc.notes = [note];
+	doc.treasury = treasury;
+	await app.store.parties.put(doc);
+	const bundle = (await download(admin, true)).buf;
+	// Lose both after the backup, then restore.
+	delete doc.notes;
+	delete doc.treasury;
+	await app.store.parties.put(doc);
+	const pv = await preview(admin, bundle);
+	assert.equal(pv.status, 200, JSON.stringify(pv.data));
+	assert.equal((await apply(admin, bundle, pv.data.confirm)).status, 200);
+	const back = app.store.parties.get(party.id);
+	assert.deepEqual(back.notes, [note], "the note is back");
+	assert.deepEqual(back.treasury, treasury, "the treasury is back");
+
+	// A forged bundle with a bad note or a bad treasury is refused before anything changes.
+	const forged = mutate => {
+		const b = unpack(bundle);
+		mutate(b.data.parties.find(p => p.id === party.id));
+		return pack(b);
+	};
+	for (const [label, mutate] of [
+		["a note with a control character in the title", p => (p.notes[0].title = "bad\u0000title")],
+		["too many notes", p => (p.notes = Array.from({length: 101}, (_, i) => ({...note, id: `n${String(i).padStart(11, "0")}`})))],
+		["a note id that is no id", p => (p.notes[0].id = "../x")],
+		["a negative coin", p => (p.treasury.coins.gp = -1)],
+		["a coin that is no number", p => (p.treasury.coins.gp = "many")],
+		["a coin type that does not exist", p => (p.treasury.coins.zz = 5)],
+		["an item with quantity 0", p => (p.treasury.items[0].qty = 0)],
+		["too many items", p => (p.treasury.items = Array.from({length: 201}, (_, i) => ({...treasury.items[0], id: `i${String(i).padStart(11, "0")}`})))],
+		["a history with a prototype key", p => (p.treasury.history[0] = JSON.parse("{\"id\":\"hhhhhhhh1234\",\"at\":\"2026-11-25T10:05:00.000Z\",\"__proto__\":{\"x\":1}}"))],
+	]) {
+		const res = await preview(admin, forged(mutate));
+		assert.equal(res.status, 400, label);
+	}
+	assert.equal(({}).x, undefined);
+});
+
 test("the server warns at start-up when an earlier restore did not finish", async () => {
 	const lines = [];
 	const svc = new BackupService({cfg: {storageDir: await tempDir("ledger-bk-marker-")}, store: app.store, auth: app.auth, data: app.data, log: l => lines.push(l)});
