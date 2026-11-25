@@ -671,6 +671,43 @@ test("party notes: the DM adds a note, hides it and shows it", async () => {
 	await expect(page.locator(".party-note", {hasText: "Recap <i>one</i>"}).locator(".pill")).toHaveText("Visible");
 });
 
+test("party treasury: the DM adds coins and loot, and a character claims them", async () => {
+	await page.goto("/#/parties");
+	await page.getByRole("link", {name: "Friday Group"}).click();
+	const code = (await page.locator(".alert", {hasText: "Invite code"}).locator("b").textContent()).trim();
+	await page.goto("/#/parties");
+	await page.fill("#pj-code", code);
+	const serTest = await page.locator("#pj-char option", {hasText: "Ser Test"}).first().getAttribute("value");
+	await page.selectOption("#pj-char", serTest);
+	await page.locator("form", {has: page.locator("#pj-code")}).getByRole("button", {name: "Join party"}).click();
+	const treasury = page.locator(".treasury");
+	await expect(treasury).toBeVisible();
+	const gold = treasury.locator("[data-testid='treasury-gp']");
+	await expect(gold).toHaveText("0");
+	await treasury.getByRole("group", {name: "Coin amounts to add or take out"}).getByLabel("GP amount").fill("50");
+	await treasury.getByRole("button", {name: "Add coins"}).click();
+	await expect(gold).toHaveText("50");
+	await treasury.getByRole("textbox", {name: "Item", exact: true}).fill("Silver chalice");
+	await treasury.getByRole("button", {name: "Add loot"}).click();
+	const row = treasury.locator("tr", {hasText: "Silver chalice"});
+	await expect(row).toBeVisible();
+	await treasury.getByRole("group", {name: "Coin amounts to claim"}).getByLabel("GP amount").fill("20");
+	await treasury.getByRole("button", {name: "Claim coins"}).click();
+	await expect(gold).toHaveText("30");
+	await row.getByRole("button", {name: "Claim", exact: true}).click();
+	await expect(row).toHaveCount(0);
+	await expect(treasury.locator(".treasury__line", {hasText: "took 1 x Silver chalice"})).toBeVisible();
+	await expect(treasury.locator(".treasury__line", {hasText: "took 20 gp"})).toBeVisible();
+	// The claim reached the character document.
+	await page.goto("/#/");
+	await page.locator(".card", {hasText: "Ser Test"}).click();
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	await expect(page.locator("tr", {hasText: "Silver chalice"})).toBeVisible();
+	// A quick build may start with some gold: the 20 gp from the claim are on top of it.
+	const gp = Number(await page.locator("label", {hasText: "GP"}).locator("input").inputValue());
+	expect(gp).toBeGreaterThanOrEqual(20);
+});
+
 test("print view renders", async () => {
 	await page.goto("/#/");
 	await page.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Print"}).click();

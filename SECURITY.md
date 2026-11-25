@@ -38,6 +38,7 @@ The design assumes these actors:
 
 - All changes need the `X-Requested-With` header, a JSON content type, and a matching `Origin` or `Sec-Fetch-Site`. This blocks cross-site request forgery.
 - Every object access checks ownership or party membership. Other users' objects answer "not found".
+- The party treasury changes only through the server. Only the DM edits it. A player claims for their own characters only. The server checks and applies a claim in one step, so two claims for the last item cannot both win. A claim that would break a character limit changes nothing.
 - Request bodies have size limits and a nesting limit. The server removes `__proto__`, `constructor` and `prototype` keys and validates every field.
 - `Object.prototype` is frozen at start-up. This stops prototype pollution even if a future bug allows a write.
 - Rate limits apply to the whole API, to sign-in, dice rolls, image requests and uploads.

@@ -613,3 +613,12 @@ html.night .icon-btn[data-tip]:hover::after, html.night .icon-btn[data-tip]:focu
 .note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .journal__entry textarea, .party-note textarea { width: 100%; box-sizing: border-box; }
 .party-note summary, details > summary.panel__head { cursor: pointer; }
+/* === Party treasury === */
+.treasury__sub { margin: 14px 0 6px; font-size: 14px; }
+.treasury__stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.treasury__actions { white-space: nowrap; display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+.treasury__note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.treasury__history { max-height: 240px; overflow-y: auto; }
+.treasury__line { padding: 2px 0; border-bottom: 1px solid var(--c-border-row); overflow-wrap: anywhere; }
+.treasury__matches { margin-top: 6px; }
+@media (max-width: 520px) { .treasury__stats .stat .value { font-size: 18px; } }
