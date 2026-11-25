@@ -53,6 +53,37 @@ test("damage and healing update hit points", async () => {
 	await page.fill("input[aria-label='Damage / heal']", "5");
 	await page.getByRole("button", {name: "Heal"}).click();
 	await expect(hp).toContainText(`${max} `);
+	// One field takes the sign: -4 is damage, +4 is healing, t3 gives temporary hit points.
+	const field = page.locator("input[aria-label='Damage / heal']");
+	await field.fill("-4");
+	await field.press("Enter");
+	await expect(hp).toContainText(`${max - 4}`);
+	await expect(field).toHaveValue("");
+	await field.fill("+4");
+	await field.press("Enter");
+	await expect(hp).toContainText(`${max} `);
+	await field.fill("t3");
+	await field.press("Enter");
+	await expect(hp).toContainText("+3");
+	await field.fill("-3");
+	await field.press("Enter");
+	await expect(hp).not.toContainText("+3");
+	await expect(hp).toContainText(`${max} `);
+	// Text that is no number marks the field and changes nothing.
+	await field.fill("abc");
+	await field.press("Enter");
+	await expect(field).toHaveAttribute("aria-invalid", "true");
+	await expect(hp).toContainText(`${max} `);
+	await field.fill("");
+});
+
+test("sheet: inspiration is a button that lights up", async () => {
+	const star = page.locator("button.stat--inspiration");
+	await expect(star).toHaveAttribute("aria-pressed", "false");
+	await star.click();
+	await expect(star).toHaveAttribute("aria-pressed", "true");
+	await star.click();
+	await expect(star).toHaveAttribute("aria-pressed", "false");
 });
 
 test("dice rolls appear in the log", async () => {
