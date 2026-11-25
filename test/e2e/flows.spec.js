@@ -376,6 +376,14 @@ test("homebrew: browse the repository and load a file (repository mocked)", asyn
 		await expect(row.getByRole("button", {name: "On this server"})).toBeDisabled();
 		await page.getByRole("tab", {name: /On this server/}).click();
 		await expect(page.locator("table")).toContainText("Practice Magic");
+		// Switch the file off and on again: it stays in the list and keeps its entries.
+		const installed = page.locator("table tr", {hasText: "Practice Magic"});
+		await installed.getByRole("button", {name: "Switch off"}).click();
+		await expect(installed.locator(".tag-off")).toHaveText("Off");
+		await expect(installed).toContainText("1 entries");
+		await installed.getByRole("button", {name: "Switch on"}).click();
+		await expect(installed.locator(".tag-off")).toHaveCount(0);
+		await expect(installed.getByRole("button", {name: "Switch off"})).toBeVisible();
 	} finally {
 		await page.unroute(`${repo}**`);
 	}

@@ -52,7 +52,8 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
 
 - Server-wide content list (like the 5etools block list): the admin blocks or allows whole sources and
   single entries. Blocked content does not go to the browsers. Party settings can only narrow this list.
-- Homebrew import in the 5etools format, from a file or a URL.
+- Homebrew import in the 5etools format, from a file or a URL. You can switch a file off and on again
+  without deleting it.
 - Homebrew browser, like the one on 5etools: search and filter the public 5etools homebrew repository,
   read the details, and load a file (and the files it needs) with one click.
 - Accounts with roles: admin, Dungeon Master (per party) and player.

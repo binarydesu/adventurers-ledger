@@ -230,6 +230,37 @@ test("homebrew uploads are validated and cannot shadow official sources", async 
 	assert.equal((await bob.req("DELETE", `/api/homebrew/${ok.data.homebrew.id}`)).status, 200);
 });
 
+test("homebrew can be switched off and on again without deleting it", async () => {
+	assert.equal((await admin.req("PUT", "/api/admin/settings", {body: {homebrewUploads: "users"}})).status, 200);
+	const brew = {_meta: {sources: [{json: "SwitchBrew", full: "Switch Brew"}]}, feat: [{name: "Switch Feat", source: "SwitchBrew", entries: ["x"]}]};
+	const up = await bob.req("POST", "/api/homebrew", {body: {json: JSON.stringify(brew), name: "Switch Brew"}});
+	assert.equal(up.status, 201);
+	const id = up.data.homebrew.id;
+	const inData = () => (app.data.compendium?.sources || []).some(s => String(s.id).toLowerCase() === "switchbrew");
+	const row = async () => (await alice.req("GET", "/api/homebrew")).data.homebrew.find(b => b.id === id);
+	await app.data.rebuild();
+	assert.ok(inData(), "a new file takes part in the data");
+	assert.equal((await row()).disabled, false);
+
+	assert.equal((await alice.req("PUT", `/api/homebrew/${id}`, {body: {enabled: false}})).status, 403, "only the uploader or an admin may switch it");
+	for (const bad of [{}, {enabled: "no"}, {enabled: null}]) assert.equal((await bob.req("PUT", `/api/homebrew/${id}`, {body: bad})).status, 400, JSON.stringify(bad));
+	assert.equal((await bob.req("PUT", `/api/homebrew/${id}`, {body: {enabled: false}})).status, 200);
+	await app.data.rebuild();
+	assert.ok(!inData(), "a switched off file is not in the data");
+	const off = await row();
+	assert.equal(off.disabled, true);
+	assert.equal(off.count, 1, "the file and its count stay");
+	const clash = await bob.req("POST", "/api/homebrew", {body: {json: JSON.stringify(brew)}});
+	assert.equal(clash.status, 400, "the source id stays reserved while the file is off");
+
+	assert.equal((await admin.req("PUT", `/api/homebrew/${id}`, {body: {enabled: true}})).status, 200);
+	await app.data.rebuild();
+	assert.ok(inData(), "switched on again");
+	assert.equal((await row()).disabled, false);
+	assert.equal((await alice.req("PUT", "/api/homebrew/nope", {body: {enabled: true}})).status, 404);
+	assert.equal((await bob.req("DELETE", `/api/homebrew/${id}`)).status, 200);
+});
+
 test("hostile homebrew cannot pollute prototypes or block the server", async () => {
 	const evil = {_meta: {sources: [{json: "EvilBrew", full: "Evil"}]}, spell: [
 		{name: "Parent", source: "EvilBrew", level: 1, entries: ["a".repeat(60)]},
