@@ -1,0 +1,361 @@
+// Data service: owns the 5etools loader, the compiled compendium, homebrew and the monster index.
+
+import {fork} from "node:child_process";
+import {fileURLToPath} from "node:url";
+import {DataLoader, loaderConfigFromEnv} from "./data/loader.js";
+import {safeJsonParse, DataError} from "./data/sanitize.js";
+import {newId} from "./store.js";
+import {SOURCE_NAMES} from "../shared/source-names.js";
+import {assertAllowedHost as guardAllowedHost} from "./data/net-guard.js";
+
+/** Source ids that are always treated as official, even before any data was loaded. */
+const KNOWN_OFFICIAL = new Set(Object.keys(SOURCE_NAMES).map(s => s.toLowerCase()));
+
+const BREW_PROPS = ["class", "subclass", "classFeature", "subclassFeature", "race", "subrace", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "magicvariant", "monster", "language", "condition"];
+const SOURCE_ID_RE = /^[A-Za-z0-9_\-.:'() ]{1,80}$/;
+
+export class DataService {
+	constructor ({store, cfg, log = console.log}) {
+		this.store = store;
+		this.cfg = cfg;
+		this.log = log;
+		this.compendium = null;
+		this.status = {state: "starting", error: null, builtAt: null, lastRefresh: null};
+		this.building = null;
+		this.rebuildQueued = false;
+		this.loaderCfg = null;
+	}
+
+	/** True when the data source is configured through environment variables (then the UI cannot change it). */
+	get envManaged () {
+		return Boolean(process.env.FIVETOOLS_DIR || process.env.FIVETOOLS_URL);
+	}
+
+	async init () {
+		let lc = null;
+		if (this.envManaged) lc = await loaderConfigFromEnv();
+		else {
+			const ds = this.store.settings.data.dataSource;
+			if (ds?.mode === "url" && ds.url) lc = {url: ds.url, user: ds.user || undefined, pass: ds.pass || undefined, imgUrl: ds.imgUrl || undefined, refreshHours: 24};
+			else if (ds?.mode === "dir" && ds.dir) lc = {dir: ds.dir};
+		}
+		if (!lc) {
+			this.loader = null;
+			this.loaderCfg = null;
+			this.status = {state: "unconfigured", error: null, builtAt: null, lastRefresh: null};
+			return;
+		}
+		this.loaderCfg = {...lc, cacheDir: this.cfg.cacheDir};
+		// The main-thread loader serves images and status; the compendium is built in a worker.
+		this.loader = new DataLoader(this.loaderCfg);
+		await this.rebuild();
+	}
+
+	/** Save a data source chosen in the UI (admin only) and reload. Password is write-only. */
+	async configure ({mode, url, user, pass, dir, imgUrl}) {
+		if (this.envManaged) throw new DataError("The data source is set via environment variables");
+		const prev = this.store.settings.data.dataSource || {};
+		let ds;
+		if (mode === "url") {
+			let u;
+			try {
+				u = new URL(String(url || ""));
+			} catch {
+				throw new DataError("Invalid URL");
+			}
+			if (!["http:", "https:"].includes(u.protocol)) throw new DataError("URL must start with http:// or https://");
+			await assertAllowedHost(u.hostname);
+			if (u.username || u.password) {
+				user = decodeURIComponent(u.username);
+				pass = decodeURIComponent(u.password);
+				u.username = "";
+				u.password = "";
+			}
+			let img = null;
+			if (imgUrl) {
+				try {
+					img = new URL(String(imgUrl));
+				} catch {
+					throw new DataError("Invalid image URL");
+				}
+				if (!["http:", "https:"].includes(img.protocol)) throw new DataError("Image URL must start with http:// or https://");
+				await assertAllowedHost(img.hostname);
+			}
+			ds = {mode: "url", url: u.toString(), user: user ? String(user).slice(0, 200) : null, pass: pass ? String(pass).slice(0, 500) : (user && prev.user === user ? prev.pass : null), imgUrl: img ? img.toString() : null};
+		} else if (mode === "dir") {
+			if (typeof dir !== "string" || !dir.trim() || dir.length > 1000) throw new DataError("Invalid folder");
+			ds = {mode: "dir", dir: dir.trim()};
+		} else throw new DataError("Invalid mode");
+		// Validate before saving: the source must answer with 5etools data.
+		const test = new DataLoader({...(ds.mode === "url" ? {url: ds.url, user: ds.user, pass: ds.pass, imgUrl: ds.imgUrl} : {dir: ds.dir})});
+		const index = await test.loadJson("class/index.json").catch(e => {
+			throw new DataError(`Could not read 5etools data: ${e.message}.${dataSourceHint(e.message)}`);
+		});
+		if (!index || typeof index !== "object") throw new DataError("This does not look like 5etools data");
+		this.store.settings.data.dataSource = ds;
+		await this.store.settings.save();
+		await this.init();
+	}
+
+	publicDataSource () {
+		if (this.envManaged) return {envManaged: true, ...(this.loader?.describe() || {})};
+		const ds = this.store.settings.data.dataSource;
+		if (!ds) return {envManaged: false, configured: false};
+		return {envManaged: false, configured: true, mode: ds.mode, url: ds.url || null, user: ds.user || null, passwordSet: Boolean(ds.pass), dir: ds.dir || null, imgUrl: ds.imgUrl || null};
+	}
+
+	/** Homebrew that takes part in builds (quarantined files are skipped). */
+	activeBrews () {
+		return this.store.homebrew.all().filter(b => !b.quarantined);
+	}
+
+	/**
+	 * (Re)build the compendium. Calls during a running build are merged into one follow-up build,
+	 * so changes made meanwhile (e.g. a new homebrew file) are never lost.
+	 */
+	rebuild ({revalidate = false} = {}) {
+		if (!this.loaderCfg) return Promise.resolve();
+		this.revalidateQueued = this.revalidateQueued || revalidate;
+		if (this.building) {
+			this.rebuildQueued = true;
+			return this.building;
+		}
+		this.building = (async () => {
+			try {
+				do {
+					this.rebuildQueued = false;
+					const rv = this.revalidateQueued;
+					this.revalidateQueued = false;
+					await this.buildOnce(rv);
+				} while (this.rebuildQueued && this.loaderCfg);
+			} finally {
+				this.building = null;
+			}
+		})();
+		return this.building;
+	}
+
+	async buildOnce (revalidate) {
+		this.status.state = this.compendium ? "refreshing" : "loading";
+		let brews = this.activeBrews();
+		try {
+			let out;
+			try {
+				out = await this.runWorker(brews, revalidate);
+			} catch (e) {
+				// A failure while processing data, or a broken time/memory budget, is blamed on homebrew
+				// that has not yet been part of a successful build. Quarantine it and build without it.
+				const suspects = brews.filter(b => !b.verified);
+				if (!(e.resource || e.phase === "process") || !suspects.length) throw e;
+				const trusted = brews.filter(b => b.verified);
+				let guilty = suspects;
+				if (suspects.length > 1 && suspects.length <= 10) {
+					// Test each new file alone, so that one bad upload cannot take other uploads down with it.
+					guilty = [];
+					for (const b of suspects) {
+						try {
+							await this.runWorker([...trusted, b], revalidate);
+						} catch (e2) {
+							if (!(e2.resource || e2.phase === "process")) throw e2;
+							guilty.push(b);
+						}
+					}
+					if (!guilty.length) guilty = suspects; // they only fail together
+				}
+				await this.quarantine(guilty, e.message);
+				brews = brews.filter(b => !guilty.includes(b));
+				out = await this.runWorker(brews, revalidate);
+			}
+			const r = out.result;
+			this.compendium = {...r, gzip: Buffer.from(r.gzip.buffer, r.gzip.byteOffset, r.gzip.byteLength), imagePaths: new Set(r.imagePaths || [])};
+			this.officialSources = new Set(r.sources.filter(src => !src.homebrew).map(src => src.id.toLowerCase()));
+			this.status = {state: "ready", error: null, builtAt: new Date().toISOString(), lastRefresh: new Date().toISOString(), warnings: r.warnings.length};
+			for (const b of brews) {
+				if (b.verified) continue;
+				b.verified = true;
+				await this.store.homebrew.put(b);
+			}
+		} catch (e) {
+			this.status = {...this.status, state: this.compendium ? "ready" : "error", error: e.message};
+			this.log(`[data] build failed: ${e.message}`);
+		}
+	}
+
+	/** Run one build in a child process with a time and memory budget. */
+	runWorker (brews, revalidate) {
+		return new Promise((resolve, reject) => {
+			const child = fork(fileURLToPath(new URL("./data/build-process.js", import.meta.url)), [], {
+				// Explicit flags: never inherit --watch, inspector or test flags from the server process.
+				execArgv: [`--max-old-space-size=${this.cfg.buildMemoryMb}`],
+				serialization: "advanced",
+				stdio: ["ignore", "inherit", "inherit", "ipc"],
+			});
+			let phase = "load";
+			let settled = false;
+			let timer = null;
+			const fail = (message, extra = {}) => Object.assign(new Error(message), {phase, ...extra});
+			const finish = (err, value) => {
+				if (settled) return;
+				settled = true;
+				clearTimeout(timer);
+				if (child.exitCode == null && child.signalCode == null) child.kill("SIGKILL");
+				if (err) reject(err);
+				else resolve(value);
+			};
+			const arm = ms => {
+				clearTimeout(timer);
+				timer = setTimeout(() => finish(fail(`Data build took too long (${phase === "load" ? "loading" : "processing"})`, {resource: true})), ms);
+			};
+			arm(this.cfg.buildLoadTimeoutMs);
+			child.on("message", msg => {
+				if (msg?.type === "log") this.log(`[data] ${String(msg.message).slice(0, 500)}`);
+				else if (msg?.type === "phase") {
+					phase = msg.phase;
+					arm(this.cfg.buildProcessTimeoutMs);
+				} else if (msg?.type === "done" || msg?.type === "error") {
+					if (msg.stats && this.loader) for (const k of Object.keys(this.loader.stats)) this.loader.stats[k] += Number(msg.stats[k]) || 0;
+					if (msg.type === "done") finish(null, msg);
+					else finish(fail(msg.message, {phase: msg.phase}));
+				}
+			});
+			child.on("error", e => finish(fail(`Data build could not run: ${e?.message}`, {resource: true})));
+			child.on("exit", (code, signal) => finish(fail(code === 134 || signal === "SIGABRT" || signal === "SIGTRAP" ? "Data build ran out of memory" : `Data build stopped unexpectedly (${signal || `exit code ${code}`})`, {resource: true})));
+			child.send({loaderCfg: this.loaderCfg, revalidate, contentPolicy: this.store.settings.data.contentPolicy || null, brews: brews.map(b => ({id: b.id, name: b.name, data: b.data}))});
+		});
+	}
+
+	async quarantine (brews, reason) {
+		for (const b of brews) {
+			b.quarantined = {reason: String(reason).slice(0, 300), at: new Date().toISOString()};
+			b.verified = false;
+			await this.store.homebrew.put(b);
+			this.log(`[security] homebrew "${b.name}" (${b.id}) quarantined: ${reason}`);
+		}
+	}
+
+	/** Admin: give a quarantined homebrew file another chance. */
+	async releaseHomebrew (id) {
+		const b = this.store.homebrew.get(id);
+		if (!b) return null;
+		b.quarantined = null;
+		b.verified = false;
+		await this.store.homebrew.put(b);
+		this.rebuild();
+		return b;
+	}
+
+	statusInfo () {
+		return {
+			...this.status,
+			source: this.loader?.describe() || null,
+			stats: this.loader?.stats || null,
+			counts: this.compendium?.counts || null,
+			quarantined: this.store.homebrew.all().filter(b => b.quarantined).length,
+			monsters: this.compendium?.monsterIndex.length || 0,
+			sizeGzip: this.compendium?.gzip.length || 0,
+		};
+	}
+
+	searchMonsters (q, limit = 25) {
+		const idx = this.compendium?.monsterIndex || [];
+		const needle = String(q || "").toLowerCase().trim();
+		if (!needle) return [];
+		const starts = [];
+		const contains = [];
+		for (const m of idx) {
+			const n = m.name.toLowerCase();
+			if (n.startsWith(needle)) starts.push(m);
+			else if (n.includes(needle)) contains.push(m);
+			if (starts.length >= limit) break;
+		}
+		return starts.concat(contains).slice(0, limit);
+	}
+
+	/** Images are served only when the current (policy-filtered) data uses them. */
+	imageAllowed (imgPath) {
+		return Boolean(this.compendium?.imagePaths?.has(imgPath));
+	}
+
+	getMonster (key) {
+		return (this.compendium?.monsterIndex || []).find(m => m.k === String(key).toLowerCase()) || null;
+	}
+
+	isOfficialSource (id) {
+		const key = String(id).toLowerCase();
+		return KNOWN_OFFICIAL.has(key) || Boolean(this.officialSources?.has(key));
+	}
+
+	/**
+	 * Validate an uploaded 5etools homebrew file. Entities must belong to the file's own declared sources,
+	 * which may not shadow official sources. Unknown top-level properties are dropped.
+	 */
+	validateHomebrew (text) {
+		const maxBytes = this.cfg.maxHomebrewMb * 1024 * 1024;
+		const json = safeJsonParse(text, {maxDepth: 40, maxBytes});
+		if (!json || typeof json !== "object" || Array.isArray(json)) throw new DataError("Homebrew must be a JSON object");
+		const sources = json._meta?.sources;
+		if (!Array.isArray(sources) || !sources.length || sources.length > 20) throw new DataError("Homebrew needs _meta.sources (1-20 entries)");
+		const ids = new Set();
+		const metaSources = [];
+		for (const s of sources) {
+			if (!s || typeof s.json !== "string" || !SOURCE_ID_RE.test(s.json)) throw new DataError("Invalid source id in _meta.sources");
+			if (this.isOfficialSource(s.json)) throw new DataError(`Source "${s.json}" collides with an official source`);
+			ids.add(s.json.toLowerCase());
+			metaSources.push({json: s.json, full: String(s.full || s.json).slice(0, 200), abbreviation: String(s.abbreviation || s.json).slice(0, 40), authors: Array.isArray(s.authors) ? s.authors.slice(0, 10).map(a => String(a).slice(0, 80)) : [], version: String(s.version || "").slice(0, 40)});
+		}
+		const clean = {_meta: {sources: metaSources}};
+		let count = 0;
+		for (const prop of BREW_PROPS) {
+			if (!Array.isArray(json[prop])) continue;
+			const list = json[prop].filter(e => e && typeof e === "object" && !Array.isArray(e) && typeof e.name === "string" && e.name.length <= 200 && ids.has(String(e.source || "").toLowerCase()));
+			if (list.length) clean[prop] = list.slice(0, 5000);
+			count += list.length;
+		}
+		if (!count) throw new DataError("No usable entities found (entity sources must match _meta.sources)");
+		return {data: clean, count, sources: metaSources};
+	}
+
+	async addHomebrew ({text, name, userId}) {
+		if (this.store.homebrew.all().length >= 100) throw new DataError("Too many homebrew files (max 100)");
+		const {data, count, sources} = this.validateHomebrew(text);
+		for (const b of this.store.homebrew.all()) {
+			const taken = new Set((b.data?._meta?.sources || []).map(s => s.json.toLowerCase()));
+			const clash = sources.find(s => taken.has(s.json.toLowerCase()));
+			if (clash) throw new DataError(`Source "${clash.json}" is already provided by "${b.name}"`);
+		}
+		const doc = {id: newId(), name: String(name || sources[0].full).slice(0, 120), uploadedBy: userId, uploadedAt: new Date().toISOString(), count, sources, data, verified: false, quarantined: null};
+		await this.store.homebrew.put(doc);
+		this.rebuild();
+		return doc;
+	}
+
+	async removeHomebrew (id) {
+		await this.store.homebrew.delete(id);
+		this.rebuild();
+	}
+}
+
+/**
+ * Data source addresses may point to the local network (a NAS is the usual case), but not to
+ * link-local, unspecified or cloud metadata addresses. The same check runs again on every
+ * connection and redirect (see data/net-guard.js).
+ */
+export async function assertAllowedHost (hostname) {
+	try {
+		await guardAllowedHost(hostname);
+	} catch (e) {
+		throw new DataError(e.message);
+	}
+}
+
+/** A short hint for the admin page, based on the error of the test request. */
+export function dataSourceHint (message) {
+	const m = String(message || "");
+	if (/HTTP 401/.test(m)) return " The site wants a user name and password (Basic Auth), or the ones you entered are wrong.";
+	if (/HTTP 403/.test(m)) return " The site refuses requests from programs. Public 5etools sites do this: use your own copy instead (your self-hosted 5etools address, or a local folder with the 5etools files).";
+	if (/HTTP 404/.test(m)) return " Check the address: it must point to the folder that contains index.html and data/.";
+	if (/ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(m)) return " The host name was not found.";
+	if (/abort|timed? ?out|ETIMEDOUT|ECONNREFUSED|ECONNRESET/i.test(m)) return " The site did not answer. Check the address and the port.";
+	if (/certificate|self[- ]signed|UNABLE_TO_VERIFY|CERT_/i.test(m)) return " The site uses a certificate that is not trusted. Set NODE_EXTRA_CA_CERTS to your certificate authority, or use the http:// address in your home network.";
+	return "";
+}

@@ -1,0 +1,71 @@
+# Changelog
+
+## 0.3.0
+
+**New**
+
+- Homebrew browser, like the one on 5etools. It lists the public 5etools homebrew repository with search, filters and details. "Load" adds a file and the files it needs.
+- Roster: click anywhere on a character card to open the sheet. The actions are icon buttons with a tooltip. On touch screens the label shows under the icon.
+- Builder: after a pick, the class, species or background list folds into one line, with the decisions right below. "Change" opens the list again.
+- Builder: open decisions have an orange "Open" mark. The bottom bar shows how many are open and jumps to them. "Next" first shows the open decisions; a second click goes on.
+- Decisions explain themselves: a short text of the feature, and a short text for each option (for example Magician and Warden).
+- Optional class features say where they come from, that the DM decides, and which standard feature they replace.
+- Starting equipment: item groups such as Druidic Focus, Arcane Focus and Holy Symbol. You pick the item.
+- The equipment step counts as open until you add starting equipment or money.
+- Class, species and background lists work with the keyboard (arrow keys, Home, End, Enter).
+
+**Changed**
+
+- An optional feature that replaces a standard feature now removes it (Tasha's: Favored Foe replaces Favored Enemy, Deft Explorer replaces Natural Explorer, and so on).
+- Source lists (party and admin) wrap into columns and scroll only up and down.
+- On phones, a roll shows as a short message. The dice log no longer covers the bottom bar.
+- Spell lists: the casting time always has a number, and range and time sort like on 5etools.
+- Admin content list: changing between block list and allow list starts with an empty list (after a question). Blocked entries stay in the search results with a "Blocked" mark.
+- Higher contrast for badges and filter chips, and names for all icon buttons and fields.
+
+**Fixed**
+
+- Classes that reskin another class (World of Warcraft book) showed Druidic, Primal Order and Spellcasting as optional features.
+- Starting equipment showed "druidic focus|xphb" and did not add the focus.
+- A double-click on the chosen class, species or background reset its decisions.
+- A change in a second browser tab could overwrite a change from the first tab.
+- Changes made without a connection were lost. Now the app tries again, shows "Not saved yet", and warns before you leave the page.
+- Lists moved under the pointer after the first pick, so a fast second click picked the wrong entry.
+- Level up to 20 hid the new decisions. A page refresh after a level-up also hid them.
+- Ability scores: the number fields changed the value while you typed, the formula field could not be empty, and errors did not say what was wrong.
+- The 2024 custom background showed "[object Object]" in its details.
+- In a list with one pick, "Select" on another entry did nothing.
+- When the server was not reachable, a page refresh showed the sign-in form.
+
+**Security**
+
+- Data source: the address check runs on every connection and every redirect. It also covers IPv4 addresses in IPv6 form and DNS rebinding. The data source password goes only to the data source address, not to a redirect target.
+- Sign-in: a browser that signed in before cannot be locked out by failed attempts from other addresses.
+- Live party updates stop as soon as the session ends (sign-out, password change, disabled account).
+- Pictures of blocked content are no longer served.
+- The admin content list accepts only valid source ids and names.
+
+## 0.2.0
+
+**New**
+
+- Server-wide content list for admins, like the 5etools block list. Block or allow whole sources, or block single entries. Blocked content does not go to the browsers.
+- Custom background. The 2024 rules follow the Dungeon Master's Guide. The 2014 rules follow the Player's Handbook. The custom background is at the top of the background list.
+- Lists like the 5etools list pages for spells, feats, invocations and items. They have search, filters, sortable columns and the full text beside the list.
+- Own dice formula for ability scores, for example `4d6kh3`, `3d6` or `2d6+6`.
+- Character sheet: click an ability, save, skill or initiative box to roll. A switch sets advantage or disadvantage on touch screens.
+- Character sheet: click the picture to change it.
+- Builder: the Back and Next buttons stay at the bottom of the window. On small screens, a summary folds open above the step.
+- Phones and tablets: larger touch targets, 16 px text in input fields, and no sideways scrolling.
+
+**Changed**
+
+- In the 2024 rules, species give no ability score increases. Older species and backgrounds follow the 2024 rules for older material.
+- Skill, size and other rule names start with a capital letter.
+- Level up: the new decisions stay visible after you make them, so you can compare and read them.
+- The random button is larger and has a label.
+- Quick build prefers starting equipment over gold, so the character has armor and weapons.
+
+**Fixed**
+
+- Ability scores: "Roll" together with the class suggestion left the step marked as open.

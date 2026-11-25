@@ -1,0 +1,2012 @@
+// The rules engine: evaluates a character (a list of decisions) against compendium data
+// and returns every derived value plus the choices and selection pools the character still owes.
+// Pure function of (character, data, options) - no I/O, no framework.
+
+import {ABILITIES, SKILLS, abilityMod, profBonus, entKey, parseUid, progressionAt, stripTags, crToPb, STANDARD_ARRAY, POINT_COST, POINT_BUY_BUDGET, displayName, summarizeEntries} from "../util.js";
+import {classKey, subclassKey, getClassFeature, getSubclassFeature, getEntity, flexibleAbility} from "./data-index.js";
+import {makeSourceFilter, fitsRuleset} from "./sources.js";
+import {RESOURCE_COLUMNS, FEATURE_RESOURCES, AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
+import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, toolOptions} from "./items.js";
+
+const lc = s => String(s ?? "").toLowerCase();
+
+/** Sources whose class features belong to this class: its own, and those of the class it reskins. */
+function classOwnSources (cls) {
+	const out = new Set([lc(cls.source)]);
+	for (const r of [...(cls.reskinOf || []), ...(cls._copy ? [`${cls._copy.name}|${cls._copy.source}`] : [])]) {
+		const src = String(r).split("|")[1];
+		if (src) out.add(lc(src));
+	}
+	return out;
+}
+
+/** TCE optional features start with a line such as "3rd-level barbarian optional feature". */
+function withoutOptionalMarker (entries) {
+	if (!Array.isArray(entries)) return entries;
+	return entries.filter((e, i) => !(i === 0 && typeof e === "string" && /^\{@i [^]*optional (class )?feature[^]*\}$/i.test(e.trim())));
+}
+
+/** Names of the standard features that an optional feature replaces (curated, or "This feature replaces the X feature."). */
+function replacedFeatures (feat) {
+	const curated = OPTIONAL_FEATURE_REPLACES[`${lc(feat.name)}|${lc(feat.source)}`];
+	if (curated) return curated;
+	const text = stripTags(JSON.stringify(feat.entries || []));
+	const m = /(?:This feature replaces|which replaces) (?:the )?(?:[\w' ]+?'s )?([A-Z][\w' :-]{2,60}?) feature/.exec(text);
+	return m ? [m[1]] : [];
+}
+
+/** Class keys whose subclasses this class may take. */
+function subclassClassKeys (cls) {
+	const keys = [classKey(cls)];
+	for (const r of cls.includeSubclassesFrom || []) {
+		const [name, source] = String(r).split("|");
+		if (name) keys.push(`${lc(name)}|${lc(source || "PHB")}`);
+	}
+	return [...new Set(keys)];
+}
+const SKILL_LIST = Object.keys(SKILLS);
+const slug = s => lc(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/** Choice ids are stable strings; values are stored in character.choices[id]. */
+export class Evaluation {
+	constructor (char, idx, opts = {}) {
+		this.char = char || {};
+		this.idx = idx;
+		this.opts = opts;
+		this.ruleset = this.char.ruleset === "2014" ? "2014" : "2024";
+		this.allowSource = makeSourceFilter(opts.sourcePolicy || this.char.sourcePolicy);
+		this.choices = [];
+		this.pools = [];
+		this.features = [];
+		this.warnings = [];
+		this.abilityParts = [];
+		this.featQueue = [];
+		this.spellGrants = [];
+		this.prof = {skills: new Map(), saves: new Set(), armor: new Set(), weapons: new Set(), weaponNames: new Set(), weaponFilters: [], tools: new Set(), languages: new Set()};
+		this.resist = new Set();
+		this.immune = new Set();
+		this.conditionImmune = new Set();
+		this.senses = new Map();
+		this.speed = {walk: 30};
+		this.size = null;
+		this.classLevels = new Map(); // classKey -> level
+		this.classOrder = [];
+		this.subclassByClass = new Map();
+		this.optPools = []; // {id, label, types, limit, origin}
+		this.expertiseGrants = []; // {count, from?, origin}
+		this.masteryLimit = 0;
+		this.itemSpells = [];
+		this.innateResources = [];
+		this.hpLevelRolls = [];
+		this.totalLevel = Math.max(0, (this.char.levels || []).length);
+		this.pb = profBonus(Math.max(1, this.totalLevel));
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Choice helpers
+
+	stored (id) {
+		return this.char.choices?.[id];
+	}
+
+	/**
+	 * Register a choice and return its validated value (or null when unset/invalid).
+	 * def: {id, type, labelKey, params?, origin, count?, options?, spec?}
+	 */
+	choose (def) {
+		const raw = this.stored(def.id);
+		let value = null;
+		let missing = true;
+		const optionValues = def.options ? new Set(def.options.map(o => String(o.value))) : null;
+		// Stored values come from documents: only strings and numbers are valid option values.
+		const prim = v => (typeof v === "string" || (typeof v === "number" && Number.isFinite(v)) ? String(v) : null);
+		switch (def.type) {
+			case "pick": {
+				const count = def.count ?? 1;
+				const arr = Array.isArray(raw) ? [...new Set(raw.map(prim))].filter(v => v != null && optionValues.has(v)).slice(0, count) : [];
+				value = arr;
+				missing = arr.length < Math.min(count, def.options.length);
+				break;
+			}
+			case "alt":
+			case "entity": {
+				const v = prim(raw);
+				if (v != null && optionValues.has(v)) {
+					value = def.type === "alt" ? Number(v) : v;
+					missing = false;
+				}
+				break;
+			}
+			case "ability": {
+				const res = validateAbilityValue(def.spec, raw);
+				value = res.value;
+				missing = !res.complete;
+				break;
+			}
+			case "asi": {
+				const res = validateAsiValue(raw, optionValues);
+				value = res.value;
+				missing = !res.complete;
+				break;
+			}
+			default:
+				break;
+		}
+		if (def.optional) missing = false;
+		// A decision without any valid option can never be completed: report it instead of keeping it open.
+		if (def.options && !def.options.length && ["pick", "alt", "entity"].includes(def.type) && !def.optional) {
+			missing = false;
+			this.warn("warn.noOptions", {id: def.id});
+		}
+		this.choices.push({...def, value, missing});
+		return value;
+	}
+
+	warn (key, params) {
+		this.warnings.push({key, params});
+	}
+
+	/** Ruleset fit per entity kind (explicit `edition`, else the edition of the entity's source). */
+	fits (ent, kind) {
+		if (!ent) return false;
+		if (ent.edition === "one") return this.ruleset === "2024";
+		if (ent.edition === "classic") return this.ruleset === "2014";
+		const srcEd = this.idx.sourceById.get(lc(ent.source))?.edition;
+		if (kind === "feat") return this.ruleset === "2024" ? Boolean(ent.category) || srcEd === "2024" : srcEd !== "2024";
+		if (kind === "background") return backgroundFits(this.idx, ent, this.ruleset);
+		if (kind === "optionalfeature") return this.ruleset === "2024" ? !this.reprinted(ent, kind) : srcEd !== "2024";
+		return fitsRuleset(ent, this.ruleset, uid => getEntity(this.idx, kind, parseUid(uid).key));
+	}
+
+	reprinted (ent, kind) {
+		return (ent.reprintedAs || []).some(r => {
+			const uid = typeof r === "string" ? r : r?.uid;
+			const hit = uid ? getEntity(this.idx, kind, parseUid(uid).key) : null;
+			return Boolean(hit) && (hit.edition === "one" || this.idx.sourceById.get(lc(hit.source))?.edition === "2024");
+		});
+	}
+
+	addFeature (ent, origin, extra = {}) {
+		if (!ent) return;
+		this.features.push({name: ent.name, source: ent.source, origin, entries: ent.entries || [], ...extra});
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Grant parsing (5etools proficiency / ability / spell structures)
+
+	skillOptions (from) {
+		return (from || SKILL_LIST).filter(s => SKILLS[s]).map(s => ({value: s, label: displayName(s), labelKey: `skill.${s}`}));
+	}
+
+	languageOptions (kind) {
+		// Several books define the same language with different types (Sylvan is standard in GGR, rare in
+		// XPHB). The core book of the ruleset decides; otherwise the first definition counts.
+		const core = this.ruleset === "2024" ? "xphb" : "phb";
+		const byName = new Map();
+		for (const l of this.idx.languages.values()) {
+			if (!fitsRuleset(l, this.ruleset)) continue;
+			if (!this.allowSource(l.source)) continue;
+			const name = lc(l.name);
+			const prev = byName.get(name);
+			if (!prev || (lc(l.source) === core && lc(prev.source) !== core)) byName.set(name, l);
+		}
+		const out = [];
+		for (const [name, l] of byName) {
+			if (l.type === "secret" || name === "druidic" || name === "thieves' cant") continue;
+			if (kind === "standard" && l.type !== "standard") continue;
+			if (kind === "exotic" && !["exotic", "rare"].includes(l.type)) continue;
+			out.push(name);
+		}
+		return out.sort().map(v => ({value: v, label: byName.get(v)?.name || displayName(v)}));
+	}
+
+	/** Base weapons matching a 5etools filter such as "type=martial weapon;mundane weapon|miscellaneous=mundane". */
+	weaponFilterOptions (filterStr) {
+		const f = {};
+		for (const part of String(filterStr).split("|")) {
+			const [k, v] = part.split("=");
+			if (k && v) f[lc(k).trim()] = v.split(";").map(x => lc(x).trim());
+		}
+		const cats = (f.type || []).map(t => (/martial/.test(t) ? "martial" : /simple/.test(t) ? "simple" : null)).filter(Boolean);
+		const byName = new Map();
+		for (const w of this.idx.baseitems.values()) {
+			if (!isWeapon(w) || !w.weaponCategory) continue;
+			if (cats.length && !cats.includes(lc(w.weaponCategory))) continue;
+			if (!this.allowSource(w.source)) continue;
+			const ed = this.idx.sourceById.get(lc(w.source))?.edition;
+			if (this.ruleset === "2014" ? ed === "2024" : false) continue;
+			const name = lc(w.name);
+			if (!byName.has(name) || (this.ruleset === "2024" && ed === "2024")) byName.set(name, w);
+		}
+		return [...byName.keys()].sort().map(n => ({value: n, label: byName.get(n)?.name || displayName(n)}));
+	}
+
+	toolOptionList (category) {
+		return toolOptions(this.idx, this.ruleset, category).map(v => ({value: v, label: displayName(v)}));
+	}
+
+	addSkill (skill, level = 1) {
+		const cur = this.prof.skills.get(skill) || 0;
+		this.prof.skills.set(skill, Math.max(cur, level));
+	}
+
+	/**
+	 * Apply a 5etools proficiency array (alternatives) of one kind.
+	 * kind: skill | language | tool | weapon | armor | save
+	 */
+	applyProficiencies (kind, arr, idPrefix, origin) {
+		if (!Array.isArray(arr) || !arr.length) return;
+		let obj = arr[0];
+		if (arr.length > 1) {
+			const i = this.choose({id: `${idPrefix}:${kind}:alt`, type: "alt", labelKey: `choice.${kind}.alt`, origin, options: arr.map((a, ix) => ({value: ix, label: describeProfObject(a)}))});
+			if (i == null) return;
+			obj = arr[i];
+		}
+		if (!obj || typeof obj !== "object") return;
+		const grant = v => this.grantProficiency(kind, v);
+		let n = 0;
+		const pick = (labelKey, count, options) => {
+			const id = `${idPrefix}:${kind}:${n++}`;
+			const val = this.choose({id, type: "pick", labelKey, params: {count}, count, options, origin});
+			(val || []).forEach(grant);
+		};
+		for (const [k, v] of Object.entries(obj)) {
+			if (k === "choose") {
+				const from = (v.from || []).map(x => lc(String(x).split("|")[0]));
+				const count = v.count || 1;
+				if (kind === "skill") pick("choice.skills", count, this.skillOptions(from.includes("anyskill") ? null : from));
+				else if (kind === "weapon" && v.fromFilter) pick("choice.weapon", count, this.weaponFilterOptions(v.fromFilter));
+				else pick(`choice.${kind}`, count, from.map(x => ({value: x, label: displayName(x)})));
+			} else if (k === "any" || k === "anySkill") {
+				const count = Number(v) || 1;
+				if (kind === "skill") pick("choice.skills", count, this.skillOptions());
+				else if (kind === "language") pick("choice.language", count, this.languageOptions());
+				else if (kind === "tool") pick("choice.tool", count, this.toolOptionList("any"));
+				else if (kind === "save") pick("choice.save", count, ABILITIES.map(a => ({value: a, label: a})));
+			} else if (k === "all" && kind === "weapon" && v?.fromFilter) {
+				const flt = {};
+				for (const part of String(v.fromFilter).split("|")) {
+					const [fk, fv] = part.split("=");
+					if (fk && fv) flt[lc(fk)] = lc(fv);
+				}
+				this.prof.weaponFilters.push({category: /martial/.test(flt.type || "") ? "martial" : /simple/.test(flt.type || "") ? "simple" : null, property: flt.property || null});
+			} else if (k === "anyStandard") pick("choice.language", Number(v) || 1, this.languageOptions("standard"));
+			else if (k === "anyExotic" || k === "anyRare") pick("choice.language", Number(v) || 1, this.languageOptions("exotic"));
+			else if (k === "anyArtisansTool") pick("choice.tool", Number(v) || 1, this.toolOptionList("artisan"));
+			else if (k === "anyMusicalInstrument") pick("choice.tool", Number(v) || 1, this.toolOptionList("instrument"));
+			else if (k === "anyGamingSet") pick("choice.tool", Number(v) || 1, this.toolOptionList("gaming"));
+			else if (k === "anyTool") pick("choice.tool", Number(v) || 1, this.toolOptionList("any"));
+			else if (k === "other" || k === "anyLanguage") {
+				if (k === "anyLanguage") pick("choice.language", Number(v) || 1, this.languageOptions());
+			} else if (v === true || typeof v === "number") grant(k);
+		}
+	}
+
+	grantProficiency (kind, value) {
+		const v = lc(String(value).split("|")[0]);
+		switch (kind) {
+			case "skill": if (SKILLS[v]) this.addSkill(v); break;
+			case "language": this.prof.languages.add(v); break;
+			case "tool": this.prof.tools.add(v); break;
+			case "armor": this.prof.armor.add(v === "shields" ? "shield" : v); break;
+			case "save": if (ABILITIES.includes(v)) this.prof.saves.add(v); break;
+			case "weapon":
+				if (["simple", "martial", "firearms"].includes(v)) this.prof.weapons.add(v);
+				else this.prof.weaponNames.add(v.replace(/s$/, ""));
+				break;
+			default: break;
+		}
+	}
+
+	/** Combined skill/tool/language picks (e.g. the Skilled feat). */
+	applySkillToolLanguage (arr, idPrefix, origin) {
+		if (!Array.isArray(arr) || !arr.length) return;
+		const obj = arr[0];
+		(obj.choose || []).forEach((ch, i) => {
+			const options = [];
+			for (const f of ch.from || []) {
+				if (f === "anySkill") options.push(...SKILL_LIST.map(s => ({value: `skill:${s}`, label: displayName(s), labelKey: `skill.${s}`})));
+				else if (f === "anyTool") options.push(...this.toolOptionList("any").map(o => ({value: `tool:${o.value}`, label: o.label})));
+				else if (f === "anyLanguage") options.push(...this.languageOptions().map(o => ({value: `language:${o.value}`, label: o.label})));
+			}
+			const count = ch.count || 1;
+			const val = this.choose({id: `${idPrefix}:stl:${i}`, type: "pick", labelKey: "choice.skillToolLanguage", params: {count}, count, options, origin});
+			for (const v of val || []) {
+				const [kind, name] = v.split(/:(.+)/);
+				this.grantProficiency(kind, name);
+			}
+		});
+	}
+
+	/** Ability score increases: `ability` is an array of alternatives. */
+	applyAbility (arr, idPrefix, origin) {
+		if (!Array.isArray(arr) || !arr.length) return;
+		let alt = arr[0];
+		if (arr.length > 1) {
+			const i = this.choose({id: `${idPrefix}:ability:alt`, type: "alt", labelKey: "choice.abilityOption", origin, options: arr.map((a, ix) => ({value: ix, label: describeAbilityAlt(a)}))});
+			if (i == null) return;
+			alt = arr[i];
+		}
+		for (const ab of ABILITIES) {
+			if (typeof alt[ab] === "number") this.abilityParts.push({ability: ab, amount: alt[ab], origin, max: alt.max});
+		}
+		if (alt.choose) {
+			const spec = normaliseAbilitySpec(alt.choose);
+			const val = this.choose({id: `${idPrefix}:ability`, type: "ability", labelKey: "choice.ability", origin, spec, params: {summary: describeAbilityAlt({choose: alt.choose})}});
+			if (val) for (const [ab, amt] of Object.entries(val)) this.abilityParts.push({ability: ab, amount: amt, origin, max: alt.max || alt.choose.max});
+		}
+	}
+
+	applyResistances (arr, idPrefix, origin, target = this.resist) {
+		if (!Array.isArray(arr)) return;
+		arr.forEach((r, i) => {
+			if (typeof r === "string") target.add(lc(r));
+			else if (r?.choose?.from) {
+				const val = this.choose({id: `${idPrefix}:resist:${i}`, type: "pick", labelKey: "choice.resistance", count: r.choose.count || 1, params: {count: r.choose.count || 1}, origin, options: r.choose.from.map(x => ({value: lc(x), label: displayName(x)}))});
+				(val || []).forEach(v => target.add(v));
+			}
+		});
+	}
+
+	applySenses (ent) {
+		if (ent?.darkvision) this.senses.set("darkvision", Math.max(this.senses.get("darkvision") || 0, Number(ent.darkvision) || 0));
+		if (ent?.blindsight) this.senses.set("blindsight", Math.max(this.senses.get("blindsight") || 0, Number(ent.blindsight) || 0));
+		for (const s of ent?.senses || []) {
+			for (const [k, v] of Object.entries(s || {})) {
+				if (typeof v === "number") this.senses.set(lc(k), Math.max(this.senses.get(lc(k)) || 0, v));
+			}
+		}
+	}
+
+	/** Feats granted by species/backgrounds (`feats` arrays). */
+	applyFeatGrants (arr, idPrefix, origin, level) {
+		if (!Array.isArray(arr) || !arr.length) return;
+		const obj = arr[0];
+		let n = 0;
+		for (const [k, v] of Object.entries(obj)) {
+			if (k === "anyFromCategory") {
+				const count = v.count || 1;
+				for (let i = 0; i < count; ++i) this.chooseFeat({id: `${idPrefix}:feat:${n++}`, categories: v.category, origin, level});
+			} else if (k === "any") {
+				for (let i = 0; i < (Number(v) || 1); ++i) this.chooseFeat({id: `${idPrefix}:feat:${n++}`, categories: null, origin, level});
+			} else if (v === true) {
+				const {key} = parseUid(k, "PHB");
+				this.featQueue.push({key, originId: `${idPrefix}:feat:${n++}`, origin, level});
+			}
+		}
+	}
+
+	featOptions (categories) {
+		const out = [];
+		for (const f of this.idx.feats.values()) {
+			if (!this.allowSource(f.source)) continue;
+			if (f._versionOf) continue;
+			if (!this.fits(f, "feat")) continue;
+			if (categories && !categories.includes(f.category)) continue;
+			out.push({value: entKey(f.name, f.source), label: f.name, source: f.source, entity: {kind: "feat", key: entKey(f.name, f.source)}});
+		}
+		return out.sort((a, b) => a.label.localeCompare(b.label));
+	}
+
+	chooseFeat ({id, categories, origin, level}) {
+		const key = this.choose({id, type: "entity", kind: "feat", labelKey: categories ? "choice.featCategory" : "choice.feat", params: {categories: (categories || []).join(", ")}, origin, options: this.featOptions(categories), level});
+		if (key) this.featQueue.push({key, originId: id, origin, level});
+		return key;
+	}
+
+	/** additionalSpells: array of alternative blocks. levelBase: "character" | class level getter */
+	applyAdditionalSpells (arr, idPrefix, origin, {currentLevel, inheritAbility, alwaysPreparedClass, countsAgainstKnown = false} = {}) {
+		if (!Array.isArray(arr) || !arr.length) return;
+		let block = arr[0];
+		if (arr.length > 1) {
+			const i = this.choose({id: `${idPrefix}:spells:alt`, type: "alt", labelKey: "choice.spellOption", origin, options: arr.map((b, ix) => ({value: ix, label: b.name || `Option ${ix + 1}`}))});
+			if (i == null) return;
+			block = arr[i];
+		}
+		let ability = null;
+		if (typeof block.ability === "string" && block.ability !== "inherit") ability = block.ability;
+		else if (block.ability === "inherit") ability = inheritAbility || null;
+		else if (block.ability?.choose) {
+			const v = this.choose({id: `${idPrefix}:spells:ability`, type: "pick", count: 1, params: {count: 1}, labelKey: "choice.spellAbility", origin, options: block.ability.choose.map(a => ({value: a, label: a}))});
+			ability = v?.[0] || null;
+		}
+		const lvl = currentLevel ?? this.totalLevel;
+		const counted = countsAgainstKnown && alwaysPreparedClass;
+		const handleList = (list, kind, lvlKey, uses) => {
+			(Array.isArray(list) ? list : []).forEach((sp, i) => {
+				if (typeof sp === "string") {
+					const {name, source, key} = parseUid(sp, this.ruleset === "2024" ? "XPHB" : "PHB");
+					const ent = this.idx.spells.get(key);
+					this.spellGrants.push({key, name: ent?.name || name, source: ent?.source || source, kind, uses, ability, origin, minLevel: lvlKey, alwaysPreparedClass, cantrip: sp.includes("#c")});
+					if (counted && kind === "known") this.reserveKnown(alwaysPreparedClass, 1);
+				} else if (sp?.choose != null) {
+					const count = sp.count || 1;
+					const filter = String(sp.choose);
+					// Ritual Caster: the spells can only be cast as rituals, so they have no daily uses.
+					const ritualOnly = /components & miscellaneous=[^|]*ritual/i.test(filter);
+					const options = this.spellChoiceOptions(filter);
+					const v = this.choose({id: `${idPrefix}:spells:${kind}:${lvlKey}:${i}`, type: "pick", kind: "spell", count, params: {count, filter}, labelKey: "choice.spell", origin, options});
+					for (const key of v || []) {
+						const s = this.idx.spells.get(key);
+						if (s) this.spellGrants.push({key, name: s.name, source: s.source, kind, uses: ritualOnly ? {ritual: true} : uses, ability, origin, minLevel: lvlKey, alwaysPreparedClass});
+					}
+					if (counted && kind === "known") this.reserveKnown(alwaysPreparedClass, count);
+				} else if (sp?.all != null) {
+					// Every spell matching the filter (e.g. Divine Soul: all cleric spells join the sorcerer list).
+					for (const o of this.spellChoiceOptions(String(sp.all))) this.spellGrants.push({key: o.value, name: o.label, source: o.source, kind, uses, ability, origin, minLevel: lvlKey, alwaysPreparedClass, viaAll: true});
+				}
+			});
+		};
+		// "s1".."s9" keys (expanded lists) are spell levels: the class's slot levels limit them later.
+		const levelOk = k => k === "_" || /^s\d$/.test(k) || Number(k) <= lvl;
+		for (const kind of ["known", "prepared", "expanded"]) {
+			const byLevel = block[kind];
+			if (!byLevel) continue;
+			for (const [k, list] of Object.entries(byLevel)) {
+				if (!levelOk(k)) continue;
+				if (Array.isArray(list)) handleList(list, kind, k);
+				else if (list && typeof list === "object") {
+					for (const [sub, sublist] of Object.entries(list)) handleList(sublist, kind, `${k}${sub === "_" ? "" : `-${sub}`}`);
+				}
+			}
+		}
+		if (block.innate) {
+			for (const [k, byFreq] of Object.entries(block.innate)) {
+				if (!levelOk(k)) continue;
+				if (Array.isArray(byFreq)) {
+					handleList(byFreq, "innate", k, {will: true});
+					continue;
+				}
+				for (const [freq, val] of Object.entries(byFreq || {})) {
+					if (freq === "will" || freq === "ritual") handleList(val, "innate", k, {[freq]: true});
+					else if (val && typeof val === "object") {
+						// "resource": the spell costs points of a class resource (ki, focus) instead of daily uses.
+						for (const [n, list] of Object.entries(val)) handleList(list, "innate", k, {per: freq, count: parseInt(n, 10) || 1, each: String(n).endsWith("e"), resourceName: freq === "resource" ? String(block.resourceName || "").slice(0, 40) || null : undefined});
+					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * Spells matching a 5etools filter such as "level=0|class=Wizard", "level=1|school=E;D",
+	 * "source=EGW;!XGE" or "level=1|components & miscellaneous=ritual". An empty filter matches every spell.
+	 */
+	spellChoiceOptions (filterStr) {
+		const f = {};
+		for (const part of String(filterStr).split("|")) {
+			const ix = part.indexOf("=");
+			if (ix < 1) continue;
+			f[lc(part.slice(0, ix)).trim()] = part.slice(ix + 1).split(";").map(x => lc(x).trim()).filter(Boolean);
+		}
+		const srcYes = (f.source || []).filter(x => !x.startsWith("!"));
+		const srcNo = (f.source || []).filter(x => x.startsWith("!")).map(x => x.slice(1));
+		const misc = f["components & miscellaneous"] || [];
+		const out = [];
+		for (const sp of this.idx.spells.values()) {
+			if (!this.allowSource(sp.source)) continue;
+			if (!this.spellFits(sp)) continue;
+			if (f.level && !f.level.includes(String(sp.level))) continue;
+			if (f.school && !f.school.includes(lc(sp.school))) continue;
+			if (srcYes.length && !srcYes.includes(lc(sp.source))) continue;
+			if (srcNo.includes(lc(sp.source))) continue;
+			if (misc.includes("ritual") && !sp.meta?.ritual) continue;
+			if (misc.includes("concentration") && !(sp.duration || []).some(d => d?.concentration)) continue;
+			if (f.class) {
+				const keys = (sp._classes || []).concat(sp._classVariants || []);
+				const coreSrc = this.ruleset === "2024" ? "xphb" : "phb";
+				const ok = f.class.some(c => (this.idx.classes.has(`${c}|${coreSrc}`) ? keys.includes(`${c}|${coreSrc}`) : keys.some(k => k.startsWith(`${c}|`))));
+				if (!ok) continue;
+			}
+			out.push({value: entKey(sp.name, sp.source), label: sp.name, source: sp.source, entity: {kind: "spell", key: entKey(sp.name, sp.source)}});
+		}
+		return out.sort((a, b) => a.label.localeCompare(b.label));
+	}
+
+	/**
+	 * Spells of the other edition are hidden: 2024 books in 2014 games, and in 2024 games the 2014
+	 * versions of spells that were reprinted in a 2024 book.
+	 */
+	spellFits (sp) {
+		const ed = this.idx.sourceById.get(lc(sp.source))?.edition;
+		if (this.ruleset === "2014") return ed !== "2024";
+		if (ed === "2024") return true;
+		return !spellNames2024(this.idx).has(lc(sp.name));
+	}
+
+	reserveKnown (ck, n) {
+		this.knownReserved = this.knownReserved || new Map();
+		this.knownReserved.set(ck, (this.knownReserved.get(ck) || 0) + n);
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Species
+
+	processSpecies () {
+		const sel = this.char.species || {};
+		const base = sel.key ? this.idx.races.get(lc(sel.key)) : null;
+		if (!base) {
+			this.choices.push({id: "species", type: "species", labelKey: "choice.species", origin: {type: "species"}, missing: true, value: null});
+			return;
+		}
+		let race = base;
+		if (base._hasSubraces) {
+			// The same subrace can be printed in several books (Eladrin: DMG and MTF): offer the newest print.
+			const published = s => this.idx.sourceById.get(lc(s.source))?.published || "";
+			const byName = new Map();
+			for (const s of (this.idx.subracesByBase.get(entKey(base.name, base.source)) || []).filter(x => this.allowSource(x.source))) {
+				const name = lc(s._subraceName || "standard");
+				const prev = byName.get(name);
+				if (!prev || published(s) > published(prev)) byName.set(name, s);
+			}
+			const storedSub = this.stored("species:subrace");
+			for (const s of this.idx.subracesByBase.get(entKey(base.name, base.source)) || []) {
+				if (entKey(s.name, s.source) === storedSub && this.allowSource(s.source)) byName.set(lc(s._subraceName || "standard"), s);
+			}
+			const subs = [...byName.values()];
+			const opts = subs.map(s => ({value: entKey(s.name, s.source), label: s._subraceName || "Standard", source: s.source}));
+			const k = this.choose({id: "species:subrace", type: "entity", kind: "subrace", labelKey: "choice.subrace", origin: {type: "species", name: base.name}, options: opts});
+			if (k) race = this.idx.subraces.get(k) || base;
+		}
+		const versions = this.idx.versionsByBase.get(entKey(base.name, base.source)) || [];
+		if (versions.length) {
+			const opts = versions.map(v => ({value: entKey(v.name, v.source), label: v.name, source: v.source}));
+			const k = this.choose({id: "species:version", type: "entity", kind: "race", labelKey: "choice.speciesVariant", origin: {type: "species", name: base.name}, options: opts, optional: true});
+			if (k) race = this.idx.races.get(k) || race;
+		}
+		this.species = race;
+		const origin = {type: "species", name: race.name};
+		const P = "species";
+
+		const sizes = (race.size || ["M"]).map(String);
+		if (sizes.length > 1) {
+			const v = this.choose({id: `${P}:size`, type: "pick", count: 1, params: {count: 1}, labelKey: "choice.size", origin, options: sizes.map(s => ({value: s, label: {T: "Tiny", S: "Small", M: "Medium", L: "Large", H: "Huge", G: "Gargantuan"}[s] || s, labelKey: `size.${s}`}))});
+			this.size = v?.[0] || sizes[sizes.length - 1];
+		} else this.size = sizes[0];
+
+		if (typeof race.speed === "number") this.speed = {walk: race.speed};
+		else if (race.speed && typeof race.speed === "object") {
+			this.speed = {};
+			for (const [k, v] of Object.entries(race.speed)) {
+				if (typeof v === "number") this.speed[k] = v;
+				else if (v === true) this.speed[k] = "walk";
+				else if (v?.number) this.speed[k] = v.number;
+			}
+			if (!this.speed.walk) this.speed.walk = 30;
+		}
+
+		// 2024: ability increases come from the background. Species from older books lose theirs
+		// (PHB 2024, "Backgrounds and Species from Older Books").
+		if (this.ruleset !== "2024") this.applyAbility(race.ability, P, origin);
+		this.applyProficiencies("skill", race.skillProficiencies, P, origin);
+		this.applyProficiencies("language", race.languageProficiencies, P, origin);
+		this.applyProficiencies("tool", race.toolProficiencies, P, origin);
+		this.applyProficiencies("weapon", race.weaponProficiencies, P, origin);
+		this.applyProficiencies("armor", race.armorProficiencies, P, origin);
+		this.applySkillToolLanguage(race.skillToolLanguageProficiencies, P, origin);
+		this.applyResistances(race.resist, P, origin);
+		this.applyResistances(race.immune, `${P}:imm`, origin, this.immune);
+		this.applyResistances(race.conditionImmune, `${P}:cimm`, origin, this.conditionImmune);
+		this.applySenses(race);
+		this.applyFeatGrants(race.feats, P, origin, 1);
+		this.applyAdditionalSpells(race.additionalSpells, P, origin, {currentLevel: Math.max(1, this.totalLevel)});
+
+		const FLUFF_TRAITS = new Set(["age", "alignment", "size", "languages", "speed", "creature type", "ability score increase", "ability score increases"]);
+		for (const ent of race.entries || []) {
+			if (ent?.name && !FLUFF_TRAITS.has(lc(ent.name))) this.features.push({name: ent.name, source: race.source, origin, entries: ent.entries || [], speciesTrait: true});
+		}
+		// A lineage picked as a spell alternative (e.g. 2024 elf "Drow") also has the other effects of the
+		// matching version entity ("Elf; Drow Lineage": darkvision 120, Wood Elf speed 35).
+		const altC = this.choices.find(c => c.id === `${P}:spells:alt` && !c.missing);
+		const altName = altC && Array.isArray(race.additionalSpells) ? race.additionalSpells[altC.value]?.name : null;
+		if (altName && race === base) {
+			const ver = versions.find(v => lc(v.name).includes(lc(altName)));
+			if (ver) {
+				if (ver.darkvision) this.senses.set("darkvision", Math.max(this.senses.get("darkvision") || 0, Number(ver.darkvision) || 0));
+				const vs = typeof ver.speed === "number" ? ver.speed : ver.speed?.walk;
+				if (typeof vs === "number") this.speed.walk = Math.max(this.speed.walk, vs);
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Background
+
+	/** 2024 rules: every character knows Common plus two standard languages (PHB 2024, step 2). */
+	processCreationLanguages () {
+		if (this.ruleset !== "2024") return;
+		this.prof.languages.add("common");
+		const options = this.languageOptions("standard").filter(o => o.value !== "common");
+		const v = this.choose({id: "origin:languages", type: "pick", count: 2, params: {count: 2}, labelKey: "choice.language", origin: {type: "background", name: "Languages"}, options});
+		(v || []).forEach(l => this.prof.languages.add(l));
+	}
+
+	processBackground () {
+		const key = this.char.background?.key;
+		const bg = key ? this.idx.backgrounds.get(lc(key)) : null;
+		if (!bg) {
+			this.choices.push({id: "background", type: "background", labelKey: "choice.background", origin: {type: "background"}, missing: true, value: null});
+			return;
+		}
+		this.background = bg;
+		const customName = this.char.background?.customName ? String(this.char.background.customName).slice(0, 80) : null;
+		const origin = {type: "background", name: customName || bg.name};
+		const P = "bg";
+		// 2024 rules with a background from an older book: it gives the 2024 ability increases (any three
+		// abilities) and an Origin feat (PHB 2024, "Backgrounds and Species from Older Books").
+		const older2024 = this.ruleset === "2024" && !bg.ability && !bg._custom;
+		this.applyAbility(older2024 ? flexibleAbility(ABILITIES) : bg.ability, P, origin);
+		this.applyProficiencies("skill", bg.skillProficiencies, P, origin);
+		// "skillToolLanguageProficiencies" already contains the language and tool options where both exist.
+		if (!bg.skillToolLanguageProficiencies) {
+			this.applyProficiencies("language", bg.languageProficiencies, P, origin);
+			this.applyProficiencies("tool", bg.toolProficiencies, P, origin);
+		}
+		this.applyProficiencies("weapon", bg.weaponProficiencies, P, origin);
+		this.applyProficiencies("armor", bg.armorProficiencies, P, origin);
+		this.applySkillToolLanguage(bg.skillToolLanguageProficiencies, P, origin);
+		if (older2024 && !bg.feats) this.applyFeatGrants([{anyFromCategory: {category: ["O"], count: 1}}], P, origin, 1);
+		else this.applyFeatGrants(bg.feats, P, origin, 1);
+		// 2014 custom background: the feature of any background.
+		if (bg._custom && this.ruleset === "2014") {
+			const options = [...this.idx.backgrounds.values()]
+				.filter(b => !b._custom && this.allowSource(b.source) && this.fits(b, "background") && (b.entries || []).some(e => e?.data?.isFeature || /^feature/i.test(e?.name || "")))
+				.map(b => ({value: entKey(b.name, b.source), label: b.name, source: b.source, entity: {kind: "background", key: entKey(b.name, b.source)}}))
+				.sort((a, b2) => a.label.localeCompare(b2.label));
+			const pick = this.choose({id: `${P}:featureFrom`, type: "entity", kind: "background", labelKey: "choice.backgroundFeature", origin, options});
+			const src = pick ? this.idx.backgrounds.get(pick) : null;
+			for (const ent of src?.entries || []) {
+				if (ent?.data?.isFeature || (ent?.name && /^feature/i.test(ent.name))) this.features.push({name: ent.name.replace(/^Feature:\s*/i, ""), source: src.source, origin, entries: ent.entries || []});
+			}
+		}
+		this.applyAdditionalSpells(bg.additionalSpells, P, origin, {currentLevel: Math.max(1, this.totalLevel)});
+		if (!bg._custom) {
+			for (const ent of bg.entries || []) {
+				if (ent?.name && /^feature/i.test(ent.name)) this.features.push({name: ent.name.replace(/^Feature:\s*/i, ""), source: bg.source, origin, entries: ent.entries || []});
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Classes and levels
+
+	processLevels () {
+		const levels = Array.isArray(this.char.levels) ? this.char.levels : [];
+		if (!levels.length) this.choices.push({id: "class", type: "class", labelKey: "choice.class", origin: {type: "class"}, missing: true, value: null});
+		const counters = new Map();
+		levels.forEach((L, i) => {
+			const n = i + 1;
+			const cls = this.idx.classes.get(lc(L?.class));
+			if (!cls) {
+				this.warn("warn.unknownClass", {level: n, key: L?.class});
+				return;
+			}
+			const ck = classKey(cls);
+			const cl = (counters.get(ck) || 0) + 1;
+			counters.set(ck, cl);
+			this.classLevels.set(ck, cl);
+			if (!this.classOrder.includes(ck)) this.classOrder.push(ck);
+			const origin = {type: "class", name: cls.name, level: cl, charLevel: n, classKey: ck};
+			const P = `L${n}`;
+
+			// Hit points
+			const faces = cls.hd?.faces || 8;
+			let hp;
+			if (n === 1) hp = faces;
+			else if (Number.isInteger(L.hp) && L.hp >= 1 && L.hp <= faces) hp = L.hp;
+			else hp = Math.floor(faces / 2) + 1;
+			this.hpLevelRolls.push({level: n, classKey: ck, faces, value: hp, rolled: n > 1 && Number.isInteger(L.hp)});
+
+			if (cl === 1) {
+				if (n === 1) this.applyStartingProficiencies(cls, P, origin);
+				else this.applyMulticlass(cls, P, origin);
+			}
+
+			// Class features at this class level. A class that reskins another one (for example the
+			// World of Warcraft "Druid", a copy of the 2024 Druid) has the features of that class as its own.
+			const ownSources = classOwnSources(cls);
+			// An optional feature that the player uses can replace a standard feature of the same level
+			// (Tasha's: Favored Foe replaces Favored Enemy). The standard feature is then left out.
+			const replacedHere = new Set();
+			for (const ref of cls.classFeatures || []) {
+				const uid = typeof ref === "string" ? ref : ref.classFeature;
+				if (Number(String(uid).split("|")[3]) !== cl) continue;
+				const f = getClassFeature(this.idx, uid);
+				if (!f || !(f.isClassFeatureVariant || !ownSources.has(lc(f.source)))) continue;
+				if (Number(this.stored(`${P}:ocf:${slug(f.name)}`)) !== 1) continue;
+				for (const name of replacedFeatures(f)) replacedHere.add(lc(name));
+			}
+			let gainsSubclass = false;
+			for (const ref of cls.classFeatures || []) {
+				const uid = typeof ref === "string" ? ref : ref.classFeature;
+				const feat = getClassFeature(this.idx, uid);
+				const lvl = Number(String(uid).split("|")[3]);
+				if (lvl !== cl) continue;
+				if (typeof ref === "object" && ref.gainSubclassFeature) gainsSubclass = true;
+				if (!feat) {
+					this.warn("warn.missingFeature", {uid});
+					continue;
+				}
+				const own = ownSources.has(lc(feat.source));
+				if (!own && !this.allowSource(feat.source)) continue;
+				if (own && !feat.isClassFeatureVariant && replacedHere.has(lc(feat.name))) continue;
+				// Optional class features (TCE variants, additions from other books) only apply when chosen.
+				if (feat.isClassFeatureVariant || !own) {
+					const replaces = replacedFeatures(feat);
+					const help = {name: feat.name, text: summarizeEntries(withoutOptionalMarker(feat.entries), 260), source: feat.source, replaces: replaces.length ? replaces : null, adds: !replaces.length && lc(feat.source) === "tce", optional: true};
+					const use = this.choose({id: `${P}:ocf:${slug(feat.name)}`, type: "alt", labelKey: "choice.optionalFeature", params: {name: feat.name}, origin, optional: true, help,
+						options: [{value: 0, label: "no", labelKey: "choice.optionalFeature.no"}, {value: 1, label: "yes", labelKey: "choice.optionalFeature.yes"}]});
+					if (use !== 1) continue;
+				}
+				this.addFeature(feat, origin, {classKey: ck});
+				this.handleClassFeature(feat, cls, cl, n, P, origin);
+				this.chooseFeatureOptions(feat, `${P}:fo`, origin, ck, ref => {
+					const sub = getClassFeature(this.idx, ref);
+					if (sub) {
+						this.addFeature(sub, origin, {classKey: ck});
+						this.handleClassFeature(sub, cls, cl, n, P, origin);
+					}
+				});
+			}
+			if (gainsSubclass) this.processSubclass(cls, cl, n, P, origin);
+
+			// Feat progression (2024: Fighting Style, Epic Boon, ...)
+			for (const fp of cls.featProgression || []) {
+				const delta = progressionAt(fp.progression, cl) - progressionAt(fp.progression, cl - 1);
+				for (let j = 0; j < delta; ++j) {
+					this.chooseFeat({id: `${P}:fp:${slug(fp.name)}:${j}`, categories: fp.category, origin: {...origin, feature: fp.name}, level: n});
+				}
+			}
+			// Optional feature pools (invocations, metamagic, maneuvers, ...)
+			for (const op of cls.optionalfeatureProgression || []) this.registerOptPool(op, `${ck}`, cl, {type: "class", name: cls.name, classKey: ck});
+			// Weapon mastery
+			if (cls.itemMasteriesProgression) this.masteryLimit = Math.max(this.masteryLimit, progressionAt(cls.itemMasteriesProgression, cl));
+		});
+		this.totalLevel = levels.length;
+		this.pb = profBonus(Math.max(1, this.totalLevel));
+	}
+
+	applyStartingProficiencies (cls, P, origin) {
+		const sp = cls.startingProficiencies || {};
+		for (const ab of cls.proficiency || []) this.prof.saves.add(ab);
+		if (sp.armorProficiencies) this.applyProficiencies("armor", sp.armorProficiencies, `${P}:class`, origin);
+		else for (const a of sp.armor || []) this.grantProficiency("armor", stripTags(typeof a === "string" ? a : a?.proficiency || ""));
+		if (sp.weaponProficiencies) this.applyProficiencies("weapon", sp.weaponProficiencies, `${P}:class`, origin);
+		else for (const w of sp.weapons || []) this.grantProficiency("weapon", stripTags(typeof w === "string" ? w : w?.proficiency || ""));
+		if (sp.toolProficiencies) this.applyProficiencies("tool", sp.toolProficiencies, `${P}:class`, origin);
+		else for (const t of sp.tools || []) this.grantProficiency("tool", stripTags(String(t)));
+		if (sp.skills) this.applyProficiencies("skill", sp.skills, `${P}:class`, origin);
+	}
+
+	applyMulticlass (cls, P, origin) {
+		const mc = cls.multiclassing || {};
+		if (!this.opts.skipPrereqs) {
+			// Evaluated later once ability scores are known. Both the new class and the class the
+			// character already has must meet their requirements (PHB, multiclassing).
+			this.multiclassChecks = this.multiclassChecks || [];
+			const first = this.idx.classes.get(this.classOrder[0]);
+			if (first && first !== cls && first.multiclassing?.requirements && !this.multiclassChecks.some(x => x.cls === first)) {
+				this.multiclassChecks.push({cls: first, requirements: first.multiclassing.requirements});
+			}
+			if (mc.requirements && !this.multiclassChecks.some(x => x.cls === cls)) this.multiclassChecks.push({cls, requirements: mc.requirements});
+		}
+		const g = mc.proficienciesGained || {};
+		if (g.armorProficiencies) this.applyProficiencies("armor", g.armorProficiencies, `${P}:mc`, origin);
+		else for (const a of g.armor || []) this.grantProficiency("armor", stripTags(typeof a === "string" ? a : a?.proficiency || ""));
+		if (g.weaponProficiencies) this.applyProficiencies("weapon", g.weaponProficiencies, `${P}:mc`, origin);
+		else for (const w of g.weapons || []) this.grantProficiency("weapon", stripTags(typeof w === "string" ? w : w?.proficiency || ""));
+		if (g.toolProficiencies) this.applyProficiencies("tool", g.toolProficiencies, `${P}:mc`, origin);
+		else for (const t of g.tools || []) this.grantProficiency("tool", stripTags(String(t)));
+		if (g.skills) this.applyProficiencies("skill", g.skills, `${P}:mc`, origin);
+	}
+
+	handleClassFeature (feat, cls, cl, n, P, origin) {
+		const name = lc(feat.name);
+		if (name === "ability score improvement") {
+			if (this.ruleset === "2024") {
+				// "the Ability Score Improvement feat or another feat of your choice for which you qualify" (PHB 2024)
+				const categories = ["G", "O"];
+				for (const ck2 of this.classOrder) {
+					const c2 = this.idx.classes.get(ck2);
+					for (const fp of c2?.featProgression || []) {
+						if (progressionAt(fp.progression, this.classLevels.get(ck2) || 0) <= 0) continue;
+						for (const cat of fp.category || []) if (/^FS/.test(cat) && !categories.includes(cat)) categories.push(cat);
+					}
+				}
+				this.chooseFeat({id: `${P}:asi`, categories, origin: {...origin, feature: feat.name}, level: n});
+			} else {
+				const opts = [{value: "asi", label: "asi"}, ...this.featOptions(null)];
+				const v = this.choose({id: `${P}:asi`, type: "asi", labelKey: "choice.asiOrFeat", origin: {...origin, feature: feat.name}, options: opts, level: n});
+				if (v?.mode === "asi") for (const [ab, amt] of Object.entries(v.bonuses)) this.abilityParts.push({ability: ab, amount: amt, origin});
+				else if (v?.mode === "feat") this.featQueue.push({key: v.feat, originId: `${P}:asi`, origin, level: n});
+			}
+		}
+	}
+
+	processSubclass (cls, cl, n, P, origin) {
+		const ck = classKey(cls);
+		// The same subclass can exist in a 2014 and a 2024 book: offer the version of the ruleset.
+		// A reskinned class also offers the subclasses of its base class (includeSubclassesFrom).
+		const byName = new Map();
+		const classKeys = subclassClassKeys(cls);
+		for (const sc of classKeys.flatMap(k => this.idx.subclassesByClass.get(k) || [])) {
+			if (!this.allowSource(sc.source)) continue;
+			const name = lc(sc.name);
+			const ed = this.idx.sourceById.get(lc(sc.source))?.edition;
+			const prev = byName.get(name);
+			const better = prev && (this.ruleset === "2024" ? ed === "2024" : ed !== "2024") && this.idx.sourceById.get(lc(prev.source))?.edition !== ed;
+			if (!prev || better) byName.set(name, sc);
+		}
+		const options = [...byName.values()]
+			.map(sc => ({value: subclassKey(sc), label: sc.name, source: sc.source, entity: {kind: "subclass", key: subclassKey(sc)}}))
+			.sort((a, b) => a.label.localeCompare(b.label));
+		// A stored subclass stays valid even if it was hidden above as a duplicate: it takes the place of its twin.
+		const storedKey = this.char.subclasses?.[ck];
+		if (storedKey && !options.some(o => o.value === storedKey)) {
+			const sc = this.idx.subclasses.get(storedKey);
+			if (sc && classKeys.includes(`${lc(sc.className)}|${lc(sc.classSource || "PHB")}`) && this.allowSource(sc.source)) {
+				const opt = {value: storedKey, label: sc.name, source: sc.source, entity: {kind: "subclass", key: storedKey}};
+				const twin = options.findIndex(o => lc(o.label) === lc(sc.name));
+				if (twin >= 0) options[twin] = opt;
+				else options.push(opt);
+			}
+		}
+		if (!this.subclassByClass.has(ck)) {
+			// Only one open decision per class, even if several subclass levels have passed.
+			this.subclassAsked = this.subclassAsked || new Set();
+			if (this.subclassAsked.has(ck)) return;
+			this.subclassAsked.add(ck);
+			const firstLevel = cl;
+			const stored = this.char.subclasses?.[ck];
+			const valid = options.some(o => o.value === stored);
+			this.choices.push({id: `subclass:${ck}`, type: "entity", kind: "subclass", labelKey: "choice.subclass", params: {cls: cls.name, title: cls.subclassTitle || "Subclass"}, origin, options, value: valid ? stored : null, missing: !valid, level: n, storage: "subclasses"});
+			if (!valid) return;
+			const sc = this.idx.subclasses.get(stored);
+			this.subclassByClass.set(ck, {sc, firstLevel});
+		}
+		const {sc} = this.subclassByClass.get(ck);
+		const scOrigin = {type: "subclass", name: sc.name, className: cls.name, level: cl, charLevel: n, classKey: ck};
+		for (const ref of sc.subclassFeatures || []) {
+			const lvl = Number(String(ref).split("|")[5]);
+			if (lvl !== cl) continue;
+			const f = getSubclassFeature(this.idx, ref);
+			if (!f) {
+				this.warn("warn.missingFeature", {uid: ref});
+				continue;
+			}
+			this.addFeature(f, scOrigin, {classKey: ck, subclass: true});
+			const options = feat => this.chooseFeatureOptions(feat, `${P}:sfo`, scOrigin, ck, ref => {
+				const sf = getSubclassFeature(this.idx, ref) || getClassFeature(this.idx, ref);
+				if (sf) this.features.push({name: sf.name, source: sf.source, origin: scOrigin, entries: sf.entries || [], classKey: ck, subclass: true});
+			});
+			options(f);
+			for (const sub of collectRefs(f.entries, {skipOptions: true})) {
+				const sf = sub.type === "refSubclassFeature" ? getSubclassFeature(this.idx, sub.ref) : getClassFeature(this.idx, sub.ref);
+				if (!sf) continue;
+				this.features.push({name: sf.name, source: sf.source, origin: scOrigin, entries: sf.entries || [], classKey: ck, subclass: true, hiddenInList: true});
+				options(sf);
+			}
+		}
+	}
+
+	/**
+	 * "Choose one of these features" blocks (5etools `options` entries with feature references,
+	 * e.g. 2024 Divine Order, Totem Spirit, Hunter's Prey) become decisions. Option lists of optional
+	 * features (maneuvers, invocations) are handled by their pools instead.
+	 */
+	chooseFeatureOptions (feat, idPrefix, origin, ck, onChosen) {
+		const blocks = [];
+		collectOptionBlocks(feat.entries, blocks);
+		blocks.forEach((b, bi) => {
+			const refs = b.entries.filter(e => e?.type === "refClassFeature" || e?.type === "refSubclassFeature");
+			if (!refs.length || refs.length !== b.entries.length || !(b.count >= 1)) return;
+			const options = refs.map(r => {
+				const ref = r.classFeature || r.subclassFeature;
+				const ent = r.type === "refClassFeature" ? getClassFeature(this.idx, ref) : getSubclassFeature(this.idx, ref);
+				return ent && this.allowSource(ent.source) ? {value: String(ref), label: ent.name, source: ent.source, summary: summarizeEntries(ent.entries, 200)} : null;
+			}).filter(Boolean);
+			const id = `${idPrefix}:${slug(feat.name)}${bi ? `:${bi}` : ""}`;
+			const count = Math.min(b.count, options.length);
+			const help = {name: feat.name, text: summarizeEntries(feat.entries, 220)};
+			const picked = this.choose({id, type: "pick", count, params: {count, name: feat.name}, labelKey: "choice.featureOption", origin: {...origin, feature: feat.name}, options, help});
+			for (const ref of picked || []) onChosen(ref);
+		});
+	}
+
+	/** Called after all levels: subclass-wide data that depends on class level. */
+	processSubclassExtras () {
+		// Class-level spell grants (Hunter's Mark, Divine Smite, Magical Secrets, ...).
+		for (const ck of this.classOrder) {
+			const cls = this.idx.classes.get(ck);
+			if (cls?.additionalSpells) this.applyAdditionalSpells(cls.additionalSpells, `cls:${slug(ck)}`, {type: "class", name: cls.name, classKey: ck}, {currentLevel: this.classLevels.get(ck) || 0, alwaysPreparedClass: ck, inheritAbility: cls.spellcastingAbility, countsAgainstKnown: true});
+		}
+		// Proficiencies that subclasses grant only in their text.
+		for (const [ck, {sc}] of this.subclassByClass) {
+			const clsName = lc(this.idx.classes.get(ck)?.name);
+			const cl = this.classLevels.get(ck) || 0;
+			for (const rule of FEATURE_PROFICIENCIES) {
+				if (!rule.subclass || rule.cls !== clsName || (rule.ruleset && rule.ruleset !== this.ruleset) || cl < (rule.level || 1)) continue;
+				if (lc(rule.subclass) !== lc(sc.name) && lc(rule.subclass) !== lc(sc.shortName)) continue;
+				this.grantRuleProficiencies(rule);
+			}
+		}
+		for (const [ck, {sc}] of this.subclassByClass) {
+			const cl = this.classLevels.get(ck) || 0;
+			const cls = this.idx.classes.get(ck);
+			for (const op of sc.optionalfeatureProgression || []) this.registerOptPool(op, `${ck}|sub`, cl, {type: "subclass", name: sc.name, classKey: ck});
+			if (sc.additionalSpells) this.applyAdditionalSpells(sc.additionalSpells, `sub:${slug(sc.shortName)}`, {type: "subclass", name: sc.name, classKey: ck}, {currentLevel: cl, alwaysPreparedClass: ck, inheritAbility: cls?.spellcastingAbility});
+		}
+	}
+
+	registerOptPool (op, ownerKey, level, origin) {
+		const limit = progressionAt(op.progression, level);
+		if (!limit) return;
+		const id = `opt:${ownerKey}:${slug(op.name)}`;
+		const existing = this.optPools.find(p => p.id === id);
+		if (existing) existing.limit = Math.max(existing.limit, limit);
+		else this.optPools.push({id, name: op.name, types: op.featureType || [], limit, origin});
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Feats
+
+	processFeatQueue () {
+		let guard = 0;
+		while (this.featQueue.length && guard++ < 100) {
+			const q = this.featQueue.shift();
+			const feat = this.idx.feats.get(lc(q.key));
+			if (!feat) {
+				this.warn("warn.unknownFeat", {key: q.key});
+				continue;
+			}
+			const origin = {type: "feat", name: feat.name, from: q.origin, level: q.level};
+			this.addFeature(feat, origin, {feat: true});
+			const P = `feat:${q.originId}`;
+			this.applyAbility(feat.ability, P, origin);
+			this.applyProficiencies("skill", feat.skillProficiencies, P, origin);
+			this.applyProficiencies("language", feat.languageProficiencies, P, origin);
+			this.applyProficiencies("tool", feat.toolProficiencies, P, origin);
+			this.applyProficiencies("weapon", feat.weaponProficiencies, P, origin);
+			this.applyProficiencies("armor", feat.armorProficiencies, P, origin);
+			const abilityChoice = this.choices.find(c => c.id === `${P}:ability` && !c.missing);
+			const chosenAbility = abilityChoice ? Object.keys(abilityChoice.value || {}).find(a => ABILITIES.includes(a)) || null : null;
+			// Resilient: the saving throw belongs to the ability that increases (one decision, not two).
+			if (lc(feat.name) === "resilient") {
+				if (chosenAbility) this.prof.saves.add(chosenAbility);
+			} else this.applyProficiencies("save", feat.savingThrowProficiencies, P, origin);
+			this.applySkillToolLanguage(feat.skillToolLanguageProficiencies, P, origin);
+			this.applyResistances(feat.resist, P, origin);
+			this.applyResistances(feat.immune, `${P}:imm`, origin, this.immune);
+			this.applySenses(feat);
+			for (const ex of feat.expertise || []) {
+				if (ex.anyProficientSkill) this.expertiseGrants.push({count: Number(ex.anyProficientSkill) || 1, origin});
+				for (const [k, v] of Object.entries(ex)) if (v === true && SKILLS[k]) this.addSkill(k, 2);
+			}
+			this.applyAdditionalSpells(feat.additionalSpells, P, origin, {inheritAbility: chosenAbility});
+			for (const op of feat.optionalfeatureProgression || []) this.registerOptPool(op, `feat|${slug(q.originId)}`, Math.max(1, this.totalLevel), origin);
+			if (lc(feat.name) === "weapon master" && this.ruleset === "2024") this.masteryLimit += 1;
+			if (feat.prerequisite) this.checkFeatPrereq(feat, q);
+		}
+	}
+
+	checkFeatPrereq (feat, q) {
+		this.featPrereqChecks = this.featPrereqChecks || [];
+		this.featPrereqChecks.push({feat, q});
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Optional features (pools)
+
+	processOptionalFeatures () {
+		for (const pool of this.optPools) {
+			const options = [];
+			for (const of of this.idx.optionalfeatures.values()) {
+				if (!(of.featureType || []).some(t => pool.types.includes(t))) continue;
+				if (!this.allowSource(of.source)) continue;
+				if (!this.fits(of, "optionalfeature")) continue;
+				options.push({value: entKey(of.name, of.source), label: of.name, source: of.source, entity: {kind: "optionalfeature", key: entKey(of.name, of.source)}});
+			}
+			options.sort((a, b) => a.label.localeCompare(b.label));
+			const selected = this.poolValue(pool.id, options, pool.limit);
+			this.pools.push({id: pool.id, kind: "optionalfeature", labelKey: "pool.optionalfeature", params: {name: pool.name}, limit: pool.limit, options, value: selected, origin: pool.origin});
+			selected.forEach((key, i) => {
+				const of = this.idx.optionalfeatures.get(key);
+				if (!of) return;
+				const origin = {type: "optionalfeature", name: of.name, pool: pool.name, from: pool.origin};
+				this.addFeature(of, origin, {optionalfeature: true});
+				const P = `optf:${slug(key)}`;
+				this.applyAdditionalSpells(of.additionalSpells, P, origin, {});
+				this.applyProficiencies("skill", of.skillProficiencies, P, origin);
+				this.applyProficiencies("weapon", of.weaponProficiencies, P, origin);
+				this.applyProficiencies("armor", of.armorProficiencies, P, origin);
+				this.applySenses(of);
+				for (const op of of.optionalfeatureProgression || []) this.registerOptPool(op, `optf|${i}`, Math.max(1, this.totalLevel), origin);
+			});
+		}
+	}
+
+	/** Validated pool selection from character.pools[id]. */
+	poolValue (id, options, limit) {
+		const raw = this.char.pools?.[id];
+		const allowed = new Set(options.map(o => String(o.value)));
+		const arr = Array.isArray(raw) ? [...new Set(raw.map(String))].filter(v => allowed.has(v)) : [];
+		if (arr.length > limit) this.warn("warn.poolOver", {pool: id, limit});
+		return arr;
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Derived values
+
+	run () {
+		this.processSpecies();
+		this.processBackground();
+		this.processCreationLanguages();
+		this.processLevels();
+		this.processSubclassExtras();
+		this.processFeatQueue();
+		this.processOptionalFeatures();
+		this.processFeatQueue();
+		this.processInventory();
+		this.computeAbilities();
+		this.checkBaseScores();
+		this.checkPrereqs();
+		this.collectNamedEffects();
+		this.computeProficiencyPools();
+		const sheet = this.computeSheet();
+		const poolOpen = p => p.value.length < Math.min(p.limit, p.options.length);
+		const pending = this.choices.filter(c => c.missing).length + this.pools.filter(poolOpen).length;
+		return {
+			ruleset: this.ruleset,
+			sheet,
+			choices: this.choices,
+			pools: this.pools,
+			features: this.features,
+			warnings: this.warnings,
+			pendingChoices: this.choices.filter(c => c.missing).length,
+			pendingPools: this.pools.filter(poolOpen).length,
+			pending,
+		};
+	}
+
+	processInventory () {
+		this.inventory = [];
+		for (const entry of Array.isArray(this.char.inventory) ? this.char.inventory : []) {
+			const item = resolveItem(this.idx, entry);
+			if (!item) {
+				this.warn("warn.unknownItem", {ref: entry?.ref || entry?.base});
+				continue;
+			}
+			this.inventory.push({entry, item, active: itemActive(entry, item)});
+		}
+		this.attunedCount = this.inventory.filter(i => i.entry.attuned && i.item.reqAttune).length;
+		if (this.attunedCount > 3) this.warn("warn.attunement", {count: this.attunedCount});
+		for (const {item, active} of this.inventory) {
+			if (!active) continue;
+			if (Array.isArray(item.resist)) item.resist.forEach(r => typeof r === "string" && this.resist.add(lc(r)));
+			if (item.attachedSpells && Array.isArray(item.attachedSpells)) this.itemSpells.push({item: item.name, spells: item.attachedSpells});
+		}
+	}
+
+	computeAbilities () {
+		const base = this.char.abilities?.base || {};
+		this.scores = {};
+		for (const ab of ABILITIES) {
+			let s = clampInt(base[ab], 1, 30, 10);
+			for (const part of this.abilityParts) {
+				if (part.ability !== ab) continue;
+				const cap = Math.max(part.max || 20, 20);
+				s = Math.min(s + part.amount, Math.max(cap, s));
+			}
+			for (const m of this.customMods(`ability.${ab}`)) s += m;
+			for (const {item, active} of this.inventory) {
+				if (!active || !item.ability) continue;
+				if (item.ability.static?.[ab]) s = Math.max(s, Number(item.ability.static[ab]) || 0);
+				if (typeof item.ability[ab] === "number") s += item.ability[ab];
+			}
+			this.scores[ab] = s;
+		}
+		this.mod = Object.fromEntries(ABILITIES.map(ab => [ab, abilityMod(this.scores[ab])]));
+	}
+
+	/** Base scores must match the chosen generation method; otherwise the step stays open. */
+	checkBaseScores () {
+		const ab = this.char.abilities || {};
+		const base = ABILITIES.map(a => clampInt(ab.base?.[a], 1, 30, 10));
+		const sorted = arr => [...arr].map(Number).sort((x, y) => x - y);
+		const same = (a, b) => a.length === b.length && sorted(a).every((v, i) => v === sorted(b)[i]);
+		let assigned = true;
+		if (ab.method === "standard") assigned = same(base, STANDARD_ARRAY);
+		else if (ab.method === "roll") assigned = Array.isArray(ab.rolled) && ab.rolled.length === 6 && same(base, ab.rolled);
+		else if (ab.method === "pointbuy") {
+			const cost = base.reduce((s, v) => s + (POINT_COST[v] ?? 99), 0);
+			if (cost > POINT_BUY_BUDGET || base.some(v => v < 8 || v > 15)) this.warn("warn.pointBuy", {cost: Math.min(cost, 999), budget: POINT_BUY_BUDGET});
+		}
+		if (!assigned) this.choices.push({id: "abilities", type: "abilities", labelKey: "choice.abilities", origin: {type: "abilities"}, missing: true, value: null});
+	}
+
+	checkPrereqs () {
+		for (const {cls, requirements} of this.multiclassChecks || []) {
+			if (!meetsAbilityReq(requirements, this.scores)) this.warn("warn.multiclassPrereq", {cls: cls.name});
+		}
+		for (const {feat, q} of this.featPrereqChecks || []) {
+			const ok = (feat.prerequisite || []).some(p => this.prereqMet(p, q.level || this.totalLevel));
+			if (!ok) this.warn("warn.featPrereq", {feat: feat.name});
+		}
+	}
+
+	prereqMet (p, level) {
+		if (p.level) {
+			const need = typeof p.level === "number" ? p.level : p.level.level;
+			if (need && level < need) return false;
+		}
+		if (p.ability && !p.ability.some(a => Object.entries(a).every(([ab, v]) => (this.scores?.[ab] ?? 0) >= v))) return false;
+		if (p.spellcasting || p.spellcasting2020 || p.spellcastingFeature) {
+			const caster = this.classOrder.some(ck => this.idx.classes.get(ck)?.casterProgression || this.subclassByClass.get(ck)?.sc?.casterProgression);
+			// 2014 "the ability to cast at least one spell" is also met by species or feat spells.
+			const anySpell = p.spellcasting && this.ruleset === "2014" && this.spellGrants.some(g => g.kind !== "expanded");
+			if (!caster && !anySpell) return false;
+		}
+		if (p.proficiency) {
+			const ok = p.proficiency.some(pr => Object.entries(pr).every(([k, v]) => (k === "armor" ? this.prof.armor.has(lc(v)) : k === "weapon" ? this.prof.weapons.has(lc(v)) : true)));
+			if (!ok) return false;
+		}
+		return true;
+	}
+
+	customMods (target) {
+		return (this.char.customModifiers || []).filter(m => m && m.target === target).map(m => clampInt(m.value, -99, 99, 0));
+	}
+
+	grantRuleProficiencies (rule) {
+		for (const a of rule.armor || []) this.grantProficiency("armor", a);
+		for (const w of rule.weapons || []) this.grantProficiency("weapon", w);
+		for (const w of rule.weaponNames || []) this.prof.weaponNames.add(lc(w));
+		for (const t of rule.tools || []) this.grantProficiency("tool", t);
+		for (const sk of rule.skills || []) this.addSkill(sk, 1);
+		for (const sk of rule.expertise || []) this.addSkill(sk, 2);
+	}
+
+	/** Collect names of all features (class/subclass/species/feat/optional) for curated effect matching. */
+	collectNamedEffects () {
+		this.named = [];
+		for (const f of this.features) {
+			const o = f.origin || {};
+			let origin = "class";
+			if (o.type === "species") origin = "species";
+			else if (o.type === "feat") origin = "feat";
+			else if (o.type === "optionalfeature") origin = "optionalfeature";
+			else if (o.type === "background") origin = "background";
+			const ck = f.classKey || o.classKey || null;
+			const cls = ck ? lc(this.idx.classes.get(ck)?.name) : null;
+			this.named.push({name: f.name, origin, cls, classKey: ck, feature: f});
+		}
+		for (const rule of FEATURE_PROFICIENCIES) {
+			if (!rule.feature || (rule.ruleset && rule.ruleset !== this.ruleset)) continue;
+			if (this.named.some(n => lc(n.name) === lc(rule.feature) && n.origin === "class" && (!rule.cls || rule.cls === n.cls))) this.grantRuleProficiencies(rule);
+		}
+		this.effects = [];
+		for (const rule of FLAT_EFFECTS) {
+			for (const n of this.named) {
+				const originForMatch = n.origin === "optionalfeature" ? "any-opt" : n.origin;
+				if (rule.feature.toLowerCase() !== lc(n.name)) continue;
+				if (rule.ruleset && rule.ruleset !== this.ruleset) continue;
+				const ro = rule.origin || "class";
+				if (ro !== "any" && ro !== n.origin && !(ro === "feat" && originForMatch === "any-opt")) continue;
+				if (rule.cls && rule.cls !== n.cls) continue;
+				this.effects.push({rule, named: n});
+				break;
+			}
+		}
+	}
+
+	computeProficiencyPools () {
+		// Expertise
+		let expertiseCount = 0;
+		const restricted = [];
+		for (const n of this.named) {
+			for (const rule of EXPERTISE_FEATURES) {
+				if (rule.feature.toLowerCase() !== lc(n.name) || n.origin !== "class") continue;
+				if (rule.ruleset && rule.ruleset !== this.ruleset) continue;
+				if (rule.cls && rule.cls !== n.cls) continue;
+				if (rule.from) restricted.push(rule);
+				else expertiseCount += rule.count;
+				break;
+			}
+		}
+		for (const g of this.expertiseGrants) expertiseCount += g.count;
+		const proficientSkills = [...this.prof.skills.keys()];
+		const makePool = (id, limit, from, anySkill = false) => {
+			const opts = (anySkill && from ? from : proficientSkills.filter(s => !from || from.includes(s))).map(s => ({value: s, label: displayName(s), labelKey: `skill.${s}`}));
+			const value = this.poolValue(id, opts, limit);
+			this.pools.push({id, kind: "expertise", labelKey: "pool.expertise", limit, options: opts, value});
+			value.forEach(s => this.addSkill(s, 2));
+		};
+		if (expertiseCount) makePool("expertise", expertiseCount, null);
+		restricted.forEach((r, i) => makePool(`expertise:${slug(r.feature)}:${i}`, r.count, r.from, r.grantsProficiency));
+
+		// Weapon mastery
+		if (this.masteryLimit > 0) {
+			const opts = masteryWeapons(this.idx, this.ruleset)
+				.filter(w => this.isProficientWeapon(w))
+				.map(w => ({value: entKey(w.name, w.source), label: w.name, source: w.source, hint: (w.mastery || []).map(m => String(m).split("|")[0]).join(", ")}));
+			const value = this.poolValue("mastery", opts, this.masteryLimit);
+			this.pools.push({id: "mastery", kind: "mastery", labelKey: "pool.mastery", limit: this.masteryLimit, options: opts, value});
+			this.masteries = new Set(value.map(v => lc(this.idx.baseitems.get(v)?.name)));
+		} else this.masteries = new Set();
+	}
+
+	isProficientWeapon (w) {
+		if (!w) return false;
+		if (w.weaponCategory && this.prof.weapons.has(lc(w.weaponCategory))) return true;
+		const name = lc(w.name);
+		if (this.prof.weaponNames.has(name) || this.prof.weaponNames.has(name.replace(/s$/, ""))) return true;
+		if (w.firearm && this.prof.weapons.has("firearms")) return true;
+		const PROP = {light: "L", finesse: "F", thrown: "T", versatile: "V", heavy: "H", reach: "R", "two-handed": "2H"};
+		const props = propertyCodes(w);
+		for (const f of this.prof.weaponFilters) {
+			if (f.category && w.weaponCategory !== f.category) continue;
+			if (f.property && !props.includes(PROP[f.property] || f.property.toUpperCase())) continue;
+			return true;
+		}
+		return false;
+	}
+
+	hasEffect (pred) {
+		return this.effects.filter(e => pred(e.rule));
+	}
+
+	computeSheet () {
+		const pb = this.pb;
+		const ruleset = this.ruleset;
+		const state = this.char.state || {};
+		const exhaustion = clampInt(state.exhaustion, 0, 10, 0);
+		const d20Penalty = ruleset === "2024" ? -2 * exhaustion : 0;
+		const ctx = {mod: this.mod, pb, totalLevel: this.totalLevel};
+
+		const jack = this.hasEffect(r => r.jackOfAllTrades).length > 0;
+		const remarkable = this.hasEffect(r => r.remarkableAthlete).length > 0;
+		const itemCheckBonus = this.sumActiveItems("bonusAbilityCheck");
+
+		// Saving throws
+		const saveBonusFlat = this.sumActiveItems("bonusSavingThrow") + this.hasEffect(r => r.saveBonus).reduce((a, e) => a + e.rule.saveBonus(ctx), 0);
+		const saves = {};
+		for (const ab of ABILITIES) {
+			const prof = this.prof.saves.has(ab);
+			const total = this.mod[ab] + (prof ? pb : 0) + saveBonusFlat + sumArr(this.customMods(`save.${ab}`)) + sumArr(this.customMods("save")) + d20Penalty;
+			saves[ab] = {prof, total};
+		}
+
+		// Skills
+		const skills = {};
+		for (const sk of SKILL_LIST) {
+			const ab = SKILLS[sk];
+			const level = this.prof.skills.get(sk) || 0;
+			let bonus = level === 2 ? 2 * pb : level === 1 ? pb : 0;
+			if (!level) {
+				if (remarkable && ["str", "dex", "con"].includes(ab)) bonus = Math.ceil(pb / 2);
+				else if (jack) bonus = Math.floor(pb / 2);
+			}
+			const total = this.mod[ab] + bonus + itemCheckBonus + sumArr(this.customMods(`skill.${sk}`)) + sumArr(this.customMods("check")) + d20Penalty;
+			skills[sk] = {ability: ab, prof: level, total};
+		}
+		const passiveBonus = this.hasEffect(r => r.passive).reduce((a, e) => a + e.rule.passive, 0);
+		const passives = {
+			perception: 10 + skills.perception.total + passiveBonus + sumArr(this.customMods("passive.perception")),
+			investigation: 10 + skills.investigation.total + passiveBonus,
+			insight: 10 + skills.insight.total,
+		};
+
+		// Armor class
+		const ac = this.computeAc(ctx);
+
+		// Initiative
+		let initiative = this.mod.dex + this.hasEffect(r => r.initiative).reduce((a, e) => a + e.rule.initiative(ctx), 0) + sumArr(this.customMods("initiative")) + d20Penalty;
+		// 2024 Jack of All Trades only applies to checks that use a skill, so not to initiative.
+		if (remarkable) initiative += Math.ceil(pb / 2);
+		else if (jack && ruleset === "2014") initiative += Math.floor(pb / 2);
+
+		// Hit points
+		const conMod = this.mod.con;
+		let hpMax = 0;
+		for (const r of this.hpLevelRolls) hpMax += Math.max(1, r.value + conMod);
+		for (const e of this.effects) {
+			if (e.rule.hpPerLevel) hpMax += e.rule.hpPerLevel * this.totalLevel;
+			if (e.rule.hpPerClassLevel && e.named.classKey) hpMax += e.rule.hpPerClassLevel * (this.classLevels.get(e.named.classKey) || 0);
+			if (e.rule.hpFlat) hpMax += e.rule.hpFlat;
+		}
+		hpMax += sumArr(this.customMods("hp"));
+		if (ruleset === "2014" && exhaustion >= 4) hpMax = Math.floor(hpMax / 2);
+		hpMax = Math.max(this.totalLevel ? 1 : 0, hpMax);
+
+		// Speed
+		const speed = this.computeSpeed(ac, exhaustion);
+
+		// Hit dice
+		const hitDice = {};
+		for (const r of this.hpLevelRolls) hitDice[`d${r.faces}`] = (hitDice[`d${r.faces}`] || 0) + 1;
+
+		const spellcasting = this.computeSpellcasting(ctx, d20Penalty);
+		const attacks = this.computeAttacks(ctx, d20Penalty);
+		const resources = this.computeResources(ctx);
+
+		const classes = this.classOrder.map(ck => {
+			const cls = this.idx.classes.get(ck);
+			const sub = this.subclassByClass.get(ck)?.sc;
+			return {key: ck, name: cls?.name, source: cls?.source, level: this.classLevels.get(ck), subclass: sub ? {key: subclassKey(sub), name: sub.name, shortName: sub.shortName} : null, hitDie: cls?.hd?.faces || 8};
+		});
+
+		const carry = (() => {
+			const sizeMult = {T: 0.5, S: 1, M: 1, L: 2, H: 4, G: 8}[this.size || "M"] || 1;
+			const weight = this.inventory.reduce((a, {entry, item}) => a + (Number(item.weight) || 0) * clampInt(entry.qty, 0, 9999, 1), 0);
+			return {capacity: this.scores.str * 15 * sizeMult, weight: Math.round(weight * 100) / 100};
+		})();
+
+		const extraAttacks = this.named.reduce((m, n) => Math.max(m, EXTRA_ATTACK_FEATURES[lc(n.name)] || 1), 1);
+
+		return {
+			name: this.char.name || "",
+			ruleset,
+			totalLevel: this.totalLevel,
+			pb,
+			species: this.species ? {name: this.species.name, source: this.species.source, size: this.size} : null,
+			background: this.background ? {name: (this.char.background?.customName && String(this.char.background.customName).slice(0, 80)) || this.background.name, source: this.background.source, custom: Boolean(this.background._custom)} : null,
+			classes,
+			scores: this.scores,
+			mod: this.mod,
+			saves,
+			skills,
+			passives,
+			ac,
+			initiative,
+			hp: {max: hpMax, levels: this.hpLevelRolls},
+			hitDice,
+			speed,
+			senses: Object.fromEntries(this.senses),
+			resist: [...this.resist].sort(),
+			immune: [...this.immune].sort(),
+			conditionImmune: [...this.conditionImmune].sort(),
+			proficiencies: {
+				armor: [...this.prof.armor].sort(),
+				weapons: [...this.prof.weapons].sort(),
+				weaponNames: [...this.prof.weaponNames].sort(),
+				tools: [...this.prof.tools].sort(),
+				languages: [...this.prof.languages].sort(),
+			},
+			attacks,
+			attacksPerAction: extraAttacks,
+			spellcasting,
+			resources,
+			inventory: this.inventory.map(({entry, item, active}) => ({id: entry.id, name: item.name, source: item.source, qty: clampInt(entry.qty, 0, 9999, 1), equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), reqAttune: Boolean(item.reqAttune), active, weight: item.weight || 0, type: itemTypeCode(item), entries: item.entries || [], custom: Boolean(item.custom)})),
+			attunement: {count: this.attunedCount, max: 3},
+			carry,
+			exhaustion,
+			masteries: [...(this.masteries || [])],
+		};
+	}
+
+	sumActiveItems (prop) {
+		let total = 0;
+		for (const {item, active} of this.inventory) if (active) total += itemBonus(item, prop);
+		return total;
+	}
+
+	computeAc (ctx) {
+		const equipped = this.inventory.filter(i => i.entry.equipped);
+		const armor = equipped.find(i => isArmor(i.item));
+		const shield = equipped.find(i => isShield(i.item));
+		const otherBonus = equipped
+			.filter(i => i !== armor && i !== shield && i.active && itemBonus(i.item, "bonusAc"))
+			.filter(i => !(NO_ARMOR_ITEMS.has(lc(i.item.name)) && (armor || shield)))
+			.reduce((a, i) => a + itemBonus(i.item, "bonusAc"), 0);
+		const shieldBonus = shield ? (Number(shield.item.ac) || 2) + (shield.active ? itemBonus(shield.item, "bonusAc") : 0) : 0;
+		const flat = this.effects.reduce((a, e) => a + (e.rule.ac && (!e.rule.requiresArmor || armor) ? e.rule.ac : 0), 0) + sumArr(this.customMods("ac"));
+		const candidates = [];
+		const medCap = Math.max(2, ...this.effects.filter(e => e.rule.mediumArmorDexCap).map(e => e.rule.mediumArmorDexCap));
+		if (armor) {
+			const t = itemTypeCode(armor.item);
+			const dex = t === "LA" ? this.mod.dex : t === "MA" ? Math.min(this.mod.dex, medCap) : 0;
+			const base = (Number(armor.item.ac) || 10) + (armor.active ? itemBonus(armor.item, "bonusAc") : 0);
+			candidates.push({label: armor.item.name, value: base + dex + shieldBonus + otherBonus + flat});
+			if (!this.prof.armor.has({LA: "light", MA: "medium", HA: "heavy"}[t]) && !armor.item.grantsProficiency) this.warn("warn.armorProficiency", {item: armor.item.name});
+		} else {
+			candidates.push({label: "unarmored", value: 10 + this.mod.dex + shieldBonus + otherBonus + flat});
+			for (const rule of AC_FORMULAS) {
+				const hit = this.named.find(n => matchesRule(rule, {name: n.name, cls: n.cls, ruleset: this.ruleset, origin: n.origin}));
+				if (!hit) continue;
+				if (!rule.shield && shield) continue;
+				const v = rule.base + rule.abilities.reduce((a, ab) => a + this.mod[ab], 0) + (rule.shield ? shieldBonus : 0) + otherBonus + flat;
+				candidates.push({label: rule.feature, value: v});
+			}
+			for (const n of this.named) {
+				if (n.origin !== "species" || !NATURAL_ARMOR_TRAITS.includes(lc(n.name))) continue;
+				const parsed = parseNaturalArmor(n.feature.entries);
+				if (!parsed) continue;
+				const v = parsed.base + (parsed.ability ? this.mod[parsed.ability] : 0) + shieldBonus + otherBonus + flat;
+				candidates.push({label: n.name, value: v});
+			}
+		}
+		if (shield && !this.prof.armor.has("shield")) this.warn("warn.shieldProficiency", {});
+		candidates.sort((a, b) => b.value - a.value);
+		return {value: candidates[0].value, label: candidates[0].label, candidates, armor: armor?.item.name || null, shield: Boolean(shield)};
+	}
+
+	computeSpeed (ac, exhaustion) {
+		const out = {};
+		const heavy = this.inventory.find(i => i.entry.equipped && itemTypeCode(i.item) === "HA");
+		const anyArmor = this.inventory.find(i => i.entry.equipped && isArmor(i.item));
+		const shield = this.inventory.find(i => i.entry.equipped && isShield(i.item));
+		let bonus = 0;
+		for (const e of this.effects) {
+			if (!e.rule.speed) continue;
+			if (e.rule.noHeavyArmor && heavy) continue;
+			bonus += e.rule.speed;
+		}
+		// Monk-style unarmored movement from class table columns
+		for (const ck of this.classOrder) {
+			const cls = this.idx.classes.get(ck);
+			const v = tableValue(cls, "unarmored movement", this.classLevels.get(ck));
+			if (v && v.type === "bonusSpeed" && !anyArmor && !shield) bonus += Number(v.value) || 0;
+		}
+		for (const {item, active} of this.inventory) {
+			if (!active || !item.modifySpeed) continue;
+			if (item.modifySpeed.bonus?.["*"]) bonus += Number(item.modifySpeed.bonus["*"]) || 0;
+			if (item.modifySpeed.bonus?.walk) bonus += Number(item.modifySpeed.bonus.walk) || 0;
+		}
+		bonus += sumArr(this.customMods("speed"));
+		let penalty = 0;
+		const dwarfExempt = this.ruleset === "2014" && lc(this.species?.name).includes("dwarf");
+		if (heavy && Number(heavy.item.strength) > (this.scores.str || 0) && !dwarfExempt) penalty = 10;
+		const walk = Math.max(0, (Number(this.speed.walk) || 30) + bonus - penalty);
+		for (const [k, v] of Object.entries(this.speed)) out[k] = v === "walk" ? walk : k === "walk" ? walk : v;
+		out.walk = walk;
+		if (this.ruleset === "2024" && exhaustion) for (const k of Object.keys(out)) out[k] = Math.max(0, out[k] - 5 * exhaustion);
+		if (this.ruleset === "2014") {
+			if (exhaustion >= 5) for (const k of Object.keys(out)) out[k] = 0;
+			else if (exhaustion >= 2) for (const k of Object.keys(out)) out[k] = Math.floor(out[k] / 2);
+		}
+		return out;
+	}
+
+	computeSpellcasting (ctx, d20Penalty) {
+		const blocks = [];
+		const casters = [];
+		let pact = null;
+		const itemDc = this.sumActiveItems("bonusSpellSaveDc");
+		const itemAtk = this.sumActiveItems("bonusSpellAttack");
+
+		for (const ck of this.classOrder) {
+			const cls = this.idx.classes.get(ck);
+			const cl = this.classLevels.get(ck);
+			const sc = this.subclassByClass.get(ck)?.sc;
+			const src = cls.casterProgression ? cls : sc?.casterProgression ? sc : null;
+			if (!src) continue;
+			const progression = src.casterProgression;
+			const ability = src.spellcastingAbility || cls.spellcastingAbility || "int";
+			const abMod = this.mod[ability];
+			const dc = 8 + this.pb + abMod + itemDc + sumArr(this.customMods("spellDc"));
+			const attack = this.pb + abMod + itemAtk + sumArr(this.customMods("spellAttack")) + d20Penalty;
+			let cantrips = src.cantripProgression ? progressionAt(src.cantripProgression, cl) : 0;
+			cantrips += this.effects.filter(e => e.rule.bonusCantrips && e.named.classKey === ck).reduce((a, e) => a + e.rule.bonusCantrips, 0);
+			let prepared = 0;
+			let known = 0;
+			if (src.preparedSpellsProgression) prepared = progressionAt(src.preparedSpellsProgression, cl);
+			else if (src.preparedSpells) prepared = Math.max(1, evalPreparedFormula(src.preparedSpells, cl, this.mod));
+			if (src.spellsKnownProgression) known = progressionAt(src.spellsKnownProgression, cl);
+			// Spells chosen through class features such as 2014 Magical Secrets count against spells known.
+			known = Math.max(0, known - (this.knownReserved?.get(ck) || 0));
+			let book = 0;
+			if (Array.isArray(src.spellsKnownProgressionFixed)) book = src.spellsKnownProgressionFixed.slice(0, cl).reduce((a, b) => a + (Number(b) || 0), 0);
+
+			const ownSlots = slotRowAt(src, cl);
+			let maxLevel = 0;
+			if (progression === "pact") {
+				const p = pactSlotsAt(cls, cl);
+				if (p) {
+					pact = p;
+					maxLevel = p.level;
+				}
+			} else {
+				ownSlots?.forEach((n, i) => {
+					if (n > 0) maxLevel = i + 1;
+				});
+				casters.push({ck, progression, cl, ownSlots});
+			}
+			// No spellcasting yet at this class level (2014 paladin and ranger at level 1).
+			if (!maxLevel && !cantrips) continue;
+			if (!maxLevel) {
+				prepared = 0;
+				known = 0;
+				book = 0;
+			}
+
+			const listKey = src === sc ? subclassKey(sc) : ck;
+			const listOptions = this.spellListOptions(src === sc ? null : ck, src === sc ? subclassKey(sc) : null, maxLevel, ck);
+			const cantripOptions = listOptions.filter(o => o.level === 0);
+			const spellOptions = listOptions.filter(o => o.level > 0);
+
+			const pools = [];
+			const mk = (suffix, limit, options, labelKey) => {
+				if (!limit) return null;
+				const id = `spells:${ck}:${suffix}`;
+				const value = this.poolValue(id, options, limit);
+				const pool = {id, kind: "spell", labelKey, params: {cls: cls.name}, limit, options, value, classKey: ck};
+				this.pools.push(pool);
+				pools.push(pool);
+				return pool;
+			};
+			mk("cantrips", cantrips, cantripOptions, "pool.cantrips");
+			let bookPool = null;
+			if (book) bookPool = mk("book", book, spellOptions, "pool.spellbook");
+			if (known) mk("known", known, spellOptions, "pool.spellsKnown");
+			if (prepared) {
+				const prepOptions = bookPool ? spellOptions.filter(o => bookPool.value.includes(o.value)) : spellOptions;
+				mk("prepared", prepared, prepOptions, "pool.spellsPrepared");
+			}
+
+			// Mystic Arcanum: one spell of each high level, cast once per long rest without a slot.
+			for (const [lvlKey, bySpellLevel] of Object.entries(src.spellsKnownProgressionFixedByLevel || {})) {
+				if (Number(lvlKey) > cl) continue;
+				for (const [spellLevel, count] of Object.entries(bySpellLevel || {})) {
+					const n = Number(count) || 0;
+					if (!n) continue;
+					const fullList = this.spellListOptions(src === sc ? null : ck, src === sc ? subclassKey(sc) : null, 9, ck).filter(o => o.level === Number(spellLevel));
+					const picked = this.choose({id: `spells:${ck}:arcanum:${spellLevel}`, type: "pick", kind: "spell", count: n, params: {count: n, level: spellLevel}, labelKey: "choice.arcanum", origin: {type: "class", name: cls.name, classKey: ck}, options: fullList});
+					for (const key of picked || []) {
+						const spEnt = this.idx.spells.get(key);
+						if (spEnt) this.spellGrants.push({key, name: spEnt.name, source: spEnt.source, kind: "innate", uses: {per: "long", count: 1}, ability, origin: {type: "class", name: cls.name, classKey: ck}, minLevel: lvlKey});
+					}
+				}
+			}
+
+			const always = this.spellGrants.filter(g => g.alwaysPreparedClass === ck && g.kind === "prepared").map(g => g.key);
+			const bonusKnown = this.spellGrants.filter(g => g.alwaysPreparedClass === ck && g.kind === "known").map(g => g.key);
+			blocks.push({classKey: ck, className: cls.name, ability, dc, attack, cantrips, prepared, known, book, maxLevel, progression, alwaysPrepared: [...new Set(always)], bonusKnown: [...new Set(bonusKnown)], listKey, pools: pools.map(p => p.id)});
+		}
+
+		let slots = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+		if (casters.length === 1) slots = (casters[0].ownSlots || slots).slice(0, 9);
+		else if (casters.length > 1) {
+			let lvl = 0;
+			for (const c of casters) {
+				const isArtificer = lc(this.idx.classes.get(c.ck)?.name) === "artificer" || c.progression === "artificer";
+				if (c.progression === "full") lvl += c.cl;
+				else if (c.progression === "1/2") lvl += isArtificer || this.ruleset === "2024" ? Math.ceil(c.cl / 2) : Math.floor(c.cl / 2);
+				else if (c.progression === "artificer") lvl += Math.ceil(c.cl / 2);
+				else if (c.progression === "1/3") lvl += Math.floor(c.cl / 3);
+			}
+			if (lvl > 0) slots = MULTICLASS_SLOTS[Math.min(20, lvl) - 1].slice();
+		}
+		while (slots.length < 9) slots.push(0);
+
+		const other = this.spellGrants.filter(g => g.kind !== "expanded" && !(g.alwaysPreparedClass && (g.kind === "prepared" || g.kind === "known"))).map(g => ({key: g.key, name: g.name, source: g.source, kind: g.kind, uses: g.uses || null, ability: g.ability, origin: g.origin, minLevel: g.minLevel}));
+		const spellAbilityFallback = this.classOrder.map(ck => this.idx.classes.get(ck)?.spellcastingAbility).find(Boolean) || null;
+		const otherWithStats = other.map(g => {
+			const ab = g.ability || spellAbilityFallback || "cha";
+			return {...g, ability: ab, dc: 8 + this.pb + this.mod[ab] + itemDc, attack: this.pb + this.mod[ab] + itemAtk + d20Penalty};
+		});
+		return {classes: blocks, slots, pact, other: dedupeBy(otherWithStats, g => `${g.key}|${g.kind}`), itemSpells: this.itemSpells};
+	}
+
+	spellListOptions (classKeyForList, subclassKeyForList, maxLevel, ownerClassKey) {
+		let list = classKeyForList ? (this.idx.spellsByClass.get(classKeyForList) || []) : (this.idx.spellsBySubclass.get(subclassKeyForList) || []);
+		// Subclass casters (Eldritch Knight, Arcane Trickster) without their own list use the wizard list of the ruleset.
+		if (!list.length && !classKeyForList) list = this.idx.spellsByClass.get(this.ruleset === "2024" ? "wizard|xphb" : "wizard|phb") || [];
+		const seen = new Set();
+		const out = [];
+		const push = sp => {
+			if (!sp) return;
+			const k = entKey(sp.name, sp.source);
+			if (seen.has(k)) return;
+			if (!this.allowSource(sp.source)) return;
+			if (!this.spellFits(sp)) return;
+			if (sp.level > maxLevel && sp.level !== 0) return;
+			seen.add(k);
+			out.push({value: k, label: sp.name, level: sp.level, source: sp.source, entity: {kind: "spell", key: k}});
+		};
+		list.forEach(push);
+		// Expanded spell lists (warlock patrons, Divine Soul, 2024 Magical Secrets) of this class.
+		for (const g of this.spellGrants) {
+			if (g.kind !== "expanded" || g.alwaysPreparedClass !== ownerClassKey) continue;
+			push(this.idx.spells.get(g.key));
+		}
+		return out.sort((a, b) => a.level - b.level || a.label.localeCompare(b.label));
+	}
+
+	computeAttacks (ctx, d20Penalty) {
+		const out = [];
+		const archery = this.effects.some(e => e.rule.rangedAttack);
+		const thrownBonus = this.effects.reduce((a, e) => a + (e.rule.thrownDamage || 0), 0);
+		const armored = this.inventory.some(i => i.entry.equipped && (isArmor(i.item) || isShield(i.item)));
+		const dueling = this.effects.some(e => e.rule.note === "dueling");
+		const martialArts = armored ? null : this.martialArtsDie();
+		const customAtk = sumArr(this.customMods("attack")) + d20Penalty;
+		const customDmg = sumArr(this.customMods("damage"));
+		const weapons = this.inventory.filter(i => isWeapon(i.item) && (i.entry.equipped || !this.inventory.some(x => x.entry.equipped && isWeapon(x.item))));
+		for (const {entry, item, active} of weapons) {
+			const props = propertyCodes(item);
+			const ranged = itemTypeCode(item) === "R";
+			const finesse = props.includes("F");
+			const isMonkWeapon = martialArts && this.isMonkWeapon(item, props);
+			let ab = ranged ? "dex" : "str";
+			if (finesse || isMonkWeapon) ab = this.mod.dex > this.mod.str ? "dex" : "str";
+			const prof = this.isProficientWeapon(item);
+			const magic = active ? itemBonus(item, "bonusWeapon") : 0;
+			const toHit = this.mod[ab] + (prof ? this.pb : 0) + magic + (active ? itemBonus(item, "bonusWeaponAttack") : 0) + (archery && ranged ? 2 : 0) + customAtk;
+			let die = item.dmg1 || null;
+			if (isMonkWeapon && die && dieAverage(martialArts) > dieAverage(die)) die = martialArts;
+			const thrown = props.includes("T");
+			const dmgBonus = this.mod[ab] + magic + (active ? itemBonus(item, "bonusWeaponDamage") : 0) + customDmg + (thrown && ranged ? thrownBonus : 0);
+			const mastery = this.masteries.has(lc(item.name)) || (item._baseKey && this.masteries.has(lc(this.idx.baseitems.get(item._baseKey)?.name))) ? (item.mastery || []).map(m => String(m).split("|")[0]) : [];
+			out.push({
+				id: entry.id,
+				name: item.name,
+				ability: ab,
+				proficient: prof,
+				toHit,
+				damage: die ? withMod(die, dmgBonus) : null,
+				versatile: item.dmg2 ? withMod(item.dmg2, dmgBonus) : null,
+				// A melee weapon with the Thrown property gets Thrown Weapon Fighting only when thrown.
+				thrownDamage: die && thrown && !ranged && thrownBonus ? withMod(die, dmgBonus + thrownBonus) : null,
+				damageType: item.dmgType || null,
+				range: item.range || null,
+				properties: props,
+				mastery,
+				duelingApplies: dueling && !ranged && !props.includes("2H"),
+			});
+		}
+		// Unarmed strike
+		const uab = martialArts && this.mod.dex > this.mod.str ? "dex" : "str";
+		const udie = martialArts || null;
+		out.push({id: "unarmed", name: "Unarmed Strike", ability: uab, proficient: true, toHit: this.mod[uab] + this.pb + customAtk, damage: udie ? withMod(udie, this.mod[uab] + customDmg) : String(Math.max(1, 1 + this.mod.str + customDmg)), damageType: "B", properties: [], mastery: [], unarmed: true});
+		return out;
+	}
+
+	martialArtsDie () {
+		for (const ck of this.classOrder) {
+			const v = tableValue(this.idx.classes.get(ck), "martial arts", this.classLevels.get(ck));
+			if (v?.type === "dice" && v.toRoll?.[0]) return `${v.toRoll[0].number || 1}d${v.toRoll[0].faces}`;
+		}
+		return null;
+	}
+
+	isMonkWeapon (item, props) {
+		const t = itemTypeCode(item);
+		if (t !== "M") return false;
+		if (this.ruleset === "2024") return item.weaponCategory === "simple" || (item.weaponCategory === "martial" && props.includes("L"));
+		return (item.weaponCategory === "simple" && !props.includes("2H") && !props.includes("H")) || lc(item.name) === "shortsword";
+	}
+
+	computeResources (ctx) {
+		const out = [];
+		const seen = new Set();
+		const add = (id, name, max, recharge, origin, owner = "") => {
+			const nameKey = `${lc(name)}|${owner}`;
+			if (!max || seen.has(id) || (owner && seen.has(nameKey))) return;
+			seen.add(id);
+			if (owner) seen.add(nameKey);
+			out.push({id, name, max, recharge, origin});
+		};
+		// Class table columns
+		for (const ck of this.classOrder) {
+			const cls = this.idx.classes.get(ck);
+			const cl = this.classLevels.get(ck);
+			const groups = [...(cls.classTableGroups || [])];
+			const sc = this.subclassByClass.get(ck)?.sc;
+			for (const g of sc?.subclassTableGroups || []) groups.push(g);
+			for (const g of groups) {
+				(g.colLabels || []).forEach((label, ci) => {
+					const name = stripTags(label);
+					const def = RESOURCE_COLUMNS[lc(name)];
+					if (!def) return;
+					const row = (g.rows || g.rowsSpellProgression || [])[cl - 1];
+					const cell = row?.[ci];
+					const text = typeof cell === "string" ? cell : typeof cell?.value === "string" ? cell.value : "";
+					const recharge = typeof def.recharge === "object" ? def.recharge[this.ruleset] : def.recharge;
+					if (/unlimited/i.test(text)) {
+						out.push({id: `res:${ck}:${slug(name)}`, name, max: 0, unlimited: true, recharge, origin: {type: "class", name: cls.name}});
+						seen.add(`${lc(name)}|${ck}`);
+						return;
+					}
+					const n = typeof cell === "number" ? cell : typeof cell === "string" ? parseInt(cell, 10) : cell?.value;
+					if (!Number.isFinite(n) || n <= 0) return;
+					add(`res:${ck}:${slug(name)}`, name, n, recharge, {type: "class", name: cls.name}, ck);
+				});
+			}
+		}
+		// Feature-based
+		for (const n of this.named) {
+			for (const rule of FEATURE_RESOURCES) {
+				if (!matchesRule(rule, {name: n.name, cls: n.cls, ruleset: this.ruleset, origin: n.origin})) continue;
+				const cl = n.classKey ? this.classLevels.get(n.classKey) || 0 : this.totalLevel;
+				const max = rule.uses(cl, ctx);
+				const recharge = typeof rule.recharge === "function" ? rule.recharge(cl) : rule.recharge;
+				add(`res:${slug(rule.label || rule.feature)}:${n.classKey || n.origin}`, rule.label || rule.feature, max, recharge, {type: n.origin, name: n.name}, n.classKey || "");
+				break;
+			}
+		}
+		// Innate spells with limited uses
+		for (const g of this.spellGrants) {
+			if (g.kind !== "innate" || !g.uses?.per || g.uses.per === "resource") continue;
+			const recharge = g.uses.per === "rest" ? "short" : "long";
+			add(`res:spell:${slug(g.key)}`, `${g.name}`, g.uses.count || 1, recharge, {type: g.origin?.type, name: g.origin?.name, spell: g.key});
+		}
+		// Custom
+		for (const r of this.char.customResources || []) {
+			if (r && r.id && r.name) add(`custom:${r.id}`, String(r.name).slice(0, 60), clampInt(r.max, 1, 999, 1), ["short", "long", "short1", "none"].includes(r.recharge) ? r.recharge : "long", {type: "custom"});
+		}
+		return out;
+	}
+}
+
+// -------------------------------------------------------------------------------------------------
+// Helpers
+
+function clampInt (v, min, max, dflt) {
+	const n = Math.trunc(Number(v));
+	if (!Number.isFinite(n)) return dflt;
+	return Math.max(min, Math.min(max, n));
+}
+
+function sumArr (a) {
+	return a.reduce((x, y) => x + y, 0);
+}
+
+function dedupeBy (arr, fn) {
+	const seen = new Set();
+	return arr.filter(x => {
+		const k = fn(x);
+		if (seen.has(k)) return false;
+		seen.add(k);
+		return true;
+	});
+}
+
+function withMod (die, mod) {
+	if (!mod) return die;
+	return `${die}${mod > 0 ? "+" : "-"}${Math.abs(mod)}`;
+}
+
+function dieAverage (d) {
+	const m = /^(\d*)d(\d+)$/.exec(String(d));
+	if (!m) return 0;
+	return (Number(m[1] || 1) * (Number(m[2]) + 1)) / 2;
+}
+
+export function normaliseAbilitySpec (choose) {
+	if (choose.weighted) return {kind: "weighted", from: choose.weighted.from || ABILITIES, weights: choose.weighted.weights || [1]};
+	return {kind: "choose", from: choose.from || ABILITIES, count: choose.count || 1, amount: choose.amount || 1};
+}
+
+export function validateAbilityValue (spec, raw) {
+	if (!spec || !raw || typeof raw !== "object") return {value: null, complete: false};
+	const entries = Object.entries(raw).filter(([ab, v]) => spec.from.includes(ab) && Number.isInteger(v) && v > 0);
+	if (spec.kind === "weighted") {
+		const remaining = [...spec.weights].sort((a, b) => b - a);
+		const value = {};
+		for (const [ab, v] of entries) {
+			const ix = remaining.indexOf(v);
+			if (ix < 0) continue;
+			remaining.splice(ix, 1);
+			value[ab] = v;
+		}
+		return {value: Object.keys(value).length ? value : null, complete: remaining.length === 0};
+	}
+	const value = {};
+	for (const [ab, v] of entries.slice(0, spec.count)) if (v === spec.amount) value[ab] = v;
+	return {value: Object.keys(value).length ? value : null, complete: Object.keys(value).length === spec.count};
+}
+
+/** 2014 ASI: {mode: "asi", bonuses: {str: 2}} | {mode: "asi", bonuses: {str: 1, dex: 1}} | {mode: "feat", feat: key} */
+export function validateAsiValue (raw, optionValues) {
+	if (!raw || typeof raw !== "object") return {value: null, complete: false};
+	if (raw.mode === "feat") {
+		if (typeof raw.feat === "string" && optionValues.has(raw.feat)) return {value: {mode: "feat", feat: raw.feat}, complete: true};
+		return {value: {mode: "feat", feat: null}, complete: false};
+	}
+	if (raw.mode === "asi") {
+		const bonuses = {};
+		let total = 0;
+		for (const [ab, v] of Object.entries(raw.bonuses || {})) {
+			if (!ABILITIES.includes(ab) || !Number.isInteger(v) || v < 1 || v > 2) continue;
+			if (total + v > 2) continue;
+			bonuses[ab] = v;
+			total += v;
+		}
+		return {value: {mode: "asi", bonuses}, complete: total === 2};
+	}
+	return {value: null, complete: false};
+}
+
+function meetsAbilityReq (req, scores) {
+	if (!req) return true;
+	if (Array.isArray(req.or)) return req.or.some(alt => Object.entries(alt).every(([ab, v]) => (scores[ab] ?? 0) >= v));
+	return Object.entries(req).filter(([k]) => ABILITIES.includes(k)).every(([ab, v]) => (scores[ab] ?? 0) >= v);
+}
+
+/** Evaluate 5etools preparedSpells formulas such as "<$level$> + <$wis_mod$>" or "<$level$> / 2 + <$cha_mod$>". */
+export function evalPreparedFormula (formula, level, mod) {
+	const expr = String(formula).replace(/<\$([a-z_]+)\$>/g, (m, v) => {
+		if (v === "level") return String(level);
+		const ab = v.replace(/_mod$/, "");
+		return ABILITIES.includes(ab) ? `(${mod[ab]})` : "0";
+	});
+	if (!/^[0-9+\-*/() ]+$/.test(expr)) return 0;
+	return Math.floor(safeArith(expr));
+}
+
+/** Tiny arithmetic evaluator (no eval): + - * / with parentheses; division floors like 5e rounding. */
+function safeArith (expr) {
+	const tokens = expr.match(/\d+|[+\-*/()]/g) || [];
+	let i = 0;
+	const parseExpr = () => {
+		let v = parseTerm();
+		while (tokens[i] === "+" || tokens[i] === "-") {
+			const op = tokens[i++];
+			const r = parseTerm();
+			v = op === "+" ? v + r : v - r;
+		}
+		return v;
+	};
+	const parseTerm = () => {
+		let v = parseFactor();
+		while (tokens[i] === "*" || tokens[i] === "/") {
+			const op = tokens[i++];
+			const r = parseFactor();
+			v = op === "*" ? v * r : (r ? Math.floor(v / r) : 0);
+		}
+		return v;
+	};
+	const parseFactor = () => {
+		const t = tokens[i++];
+		if (t === "(") {
+			const v = parseExpr();
+			i++;
+			return v;
+		}
+		if (t === "-") return -parseFactor();
+		return Number(t) || 0;
+	};
+	try {
+		return parseExpr();
+	} catch {
+		return 0;
+	}
+}
+
+function slotRowAt (src, level) {
+	const groups = [...(src.classTableGroups || []), ...(src.subclassTableGroups || [])];
+	for (const g of groups) if (Array.isArray(g.rowsSpellProgression)) return (g.rowsSpellProgression[level - 1] || []).map(n => Number(n) || 0);
+	return null;
+}
+
+function pactSlotsAt (cls, level) {
+	for (const g of cls.classTableGroups || []) {
+		const labels = (g.colLabels || []).map(l => lc(stripTags(l)));
+		const ixSlots = labels.indexOf("spell slots");
+		const ixLevel = labels.indexOf("slot level");
+		if (ixSlots < 0 || ixLevel < 0) continue;
+		const row = g.rows?.[level - 1];
+		if (!row) return null;
+		const count = Number(row[ixSlots]) || 0;
+		const lvlCell = row[ixLevel];
+		const lvl = typeof lvlCell === "number" ? lvlCell : parseInt(stripTags(String(lvlCell)), 10) || 0;
+		return {count, level: lvl};
+	}
+	return null;
+}
+
+export function tableValue (cls, label, level) {
+	if (!cls) return null;
+	for (const g of cls.classTableGroups || []) {
+		const ix = (g.colLabels || []).findIndex(l => lc(stripTags(l)) === label);
+		if (ix < 0) continue;
+		return g.rows?.[level - 1]?.[ix] ?? null;
+	}
+	return null;
+}
+
+function parseNaturalArmor (entries) {
+	const text = stripTags(JSON.stringify(entries || []));
+	let m = /AC (?:of|equal to|is)?\s*(\d+)\s*\+\s*your (\w+) modifier/i.exec(text);
+	if (m) {
+		const ab = {strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha"}[lc(m[2])];
+		return {base: Number(m[1]), ability: ab || null};
+	}
+	m = /base AC of (\d+)/i.exec(text) || /AC (?:of|is) (\d+)/i.exec(text);
+	if (m) return {base: Number(m[1]), ability: null};
+	return null;
+}
+
+/** Feature references in entries. With skipOptions, "choose N of these" blocks are left out (they are decisions). */
+function collectRefs (entries, {skipOptions = false} = {}, out = []) {
+	if (Array.isArray(entries)) entries.forEach(e => collectRefs(e, {skipOptions}, out));
+	else if (entries && typeof entries === "object") {
+		if (skipOptions && isChoiceBlock(entries)) return out;
+		if (entries.type === "refSubclassFeature" && entries.subclassFeature) out.push({type: entries.type, ref: entries.subclassFeature});
+		else if (entries.type === "refClassFeature" && entries.classFeature) out.push({type: entries.type, ref: entries.classFeature});
+		if (entries.entries) collectRefs(entries.entries, {skipOptions}, out);
+		if (entries.items) collectRefs(entries.items, {skipOptions}, out);
+	}
+	return out;
+}
+
+/** An `options` block that asks for a choice between referenced class or subclass features. */
+function isChoiceBlock (e) {
+	return e?.type === "options" && Number(e.count) >= 1 && Array.isArray(e.entries) && e.entries.length > 0
+		&& e.entries.every(x => x?.type === "refClassFeature" || x?.type === "refSubclassFeature");
+}
+
+function collectOptionBlocks (entries, out) {
+	if (Array.isArray(entries)) entries.forEach(e => collectOptionBlocks(e, out));
+	else if (entries && typeof entries === "object") {
+		if (isChoiceBlock(entries)) out.push({count: Number(entries.count), entries: entries.entries});
+		else if (entries.entries) collectOptionBlocks(entries.entries, out);
+	}
+	return out;
+}
+
+function describeAbilityAlt (a) {
+	const parts = [];
+	for (const ab of ABILITIES) if (typeof a?.[ab] === "number") parts.push(`${ab.toUpperCase()} +${a[ab]}`);
+	if (a?.choose?.weighted) parts.push(a.choose.weighted.weights.map(w => `+${w}`).join("/"));
+	else if (a?.choose) parts.push(`${a.choose.count || 1}× +${a.choose.amount || 1}`);
+	return parts.join(", ");
+}
+
+function describeProfObject (o) {
+	return Object.keys(o || {}).join(", ");
+}
+
+/** Convenience wrapper. */
+export function evaluate (char, idx, opts) {
+	return new Evaluation(char, idx, opts).run();
+}
+
+export {crToPb};
+
+/** Check 5etools feat/optional-feature prerequisites against a computed sheet. Unknown prerequisite types pass. */
+export function prereqMetBySheet (prereqs, sheet, level) {
+	if (!Array.isArray(prereqs) || !prereqs.length) return true;
+	return prereqs.some(p => {
+		if (p.level) {
+			const need = typeof p.level === "number" ? p.level : p.level.level;
+			if (need && (level ?? sheet.totalLevel) < need) return false;
+		}
+		if (p.ability && !p.ability.some(a => Object.entries(a).every(([ab, v]) => (sheet.scores?.[ab] ?? 0) >= v))) return false;
+		if ((p.spellcasting || p.spellcasting2020 || p.spellcastingFeature) && !sheet.spellcasting?.classes?.length) return false;
+		if (p.proficiency && !p.proficiency.some(pr => Object.entries(pr).every(([k, v]) => (k === "armor" ? sheet.proficiencies?.armor?.includes(String(v).toLowerCase()) : k === "weapon" ? sheet.proficiencies?.weapons?.includes(String(v).toLowerCase()) : true)))) return false;
+		if (p.race && sheet.species && !p.race.some(r => String(sheet.species.name).toLowerCase().startsWith(String(r.name).toLowerCase()))) return false;
+		return true;
+	});
+}
+
+// Names of spells printed in 2024 books, per data index (used to hide reprinted 2014 versions).
+const SPELLS_2024 = new WeakMap();
+function spellNames2024 (idx) {
+	let set = SPELLS_2024.get(idx);
+	if (!set) {
+		set = new Set();
+		for (const sp of idx.spells.values()) if (idx.sourceById.get(lc(sp.source))?.edition === "2024") set.add(lc(sp.name));
+		SPELLS_2024.set(idx, set);
+	}
+	return set;
+}
+
+/**
+ * Backgrounds per ruleset. 2014: everything outside 2024 books. 2024: 2024 backgrounds, and older ones
+ * that have no 2024 reprint (they get the 2024 ability increases and an Origin feat, see processBackground).
+ * Each edition has its own custom background.
+ */
+export function backgroundFits (idx, ent, ruleset) {
+	if (ent.edition === "one") return ruleset === "2024";
+	if (ent.edition === "classic") return ruleset === "2014";
+	if (ent._custom) return ruleset === "2014";
+	const srcEd = idx.sourceById.get(lc(ent.source))?.edition;
+	if (ruleset === "2014") return srcEd !== "2024";
+	if (Array.isArray(ent.ability)) return true;
+	return !(ent.reprintedAs || []).some(r => {
+		const uid = typeof r === "string" ? r : r?.uid;
+		const hit = uid ? getEntity(idx, "background", parseUid(uid).key) : null;
+		return Boolean(hit) && (hit.edition === "one" || idx.sourceById.get(lc(hit.source))?.edition === "2024");
+	});
+}

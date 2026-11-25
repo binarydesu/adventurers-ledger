@@ -1,0 +1,799 @@
+// REST API. Every handler checks authentication and object-level authorization explicitly.
+
+import fs from "node:fs/promises";
+import crypto from "node:crypto";
+import path from "node:path";
+import {HttpError, readJson, sendJson, timingSafeEqualStr, randomToken} from "./http.js";
+import {validateCharacter, validateState, validateSummary, ValidationError} from "../shared/character.js";
+import {rollDice, DiceError} from "../shared/dice.js";
+import {newId, isId} from "./store.js";
+import {DataError} from "./data/sanitize.js";
+import {IMAGE_PATH_RE} from "./data/loader.js";
+
+// Source ids as in 5etools and homebrew (same rule as for homebrew uploads).
+const POLICY_SOURCE_RE = /^[A-Za-z0-9_\-.:'() ]{1,80}$/;
+// Control characters and bidirectional overrides have no place in entry names.
+const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
+
+const CHAR_MAX_BYTES = 1.5 * 1024 * 1024;
+const LOG_MAX = 200;
+const INVITE_RE = /^[A-Z0-9]{8}$/;
+
+function inviteCode () {
+	const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+	let s = "";
+	for (let i = 0; i < 8; ++i) s += alphabet[crypto.randomInt(alphabet.length)];
+	return s;
+}
+
+function strField (v, max, name, {required = false} = {}) {
+	if (v == null || v === "") {
+		if (required) throw new HttpError(400, "invalid", `${name} is required`);
+		return null;
+	}
+	if (typeof v !== "string" || v.length > max) throw new HttpError(400, "invalid", `${name} is invalid`);
+	return v;
+}
+
+function sourcePolicyField (sp) {
+	if (sp == null) return {mode: "all", list: []};
+	if (typeof sp !== "object" || !["all", "whitelist", "blacklist"].includes(sp.mode) || !Array.isArray(sp.list) || sp.list.length > 300) throw new HttpError(400, "invalid", "Invalid source policy");
+	return {mode: sp.mode, list: sp.list.map(s => strField(s, 80, "source", {required: true}))};
+}
+
+export function registerApi (router, deps) {
+	const {cfg, store, auth, data, live, images, limiter} = deps;
+
+	const requireUser = ctx => {
+		if (!ctx.user) throw new HttpError(401, "unauthenticated", "Please sign in");
+		return ctx.user;
+	};
+	const requireAdmin = ctx => {
+		const u = requireUser(ctx);
+		if (u.role !== "admin") throw new HttpError(403, "forbidden", "Admin only");
+		return u;
+	};
+	const limit = (key, capacity, windowMs) => {
+		if (!limiter.take(key, capacity, windowMs)) throw new HttpError(429, "rate_limited", "Too many requests, please slow down");
+	};
+	const settings = () => ({
+		registration: store.settings.data.registration || cfg.registration,
+		registrationCode: store.settings.data.registrationCode ?? cfg.registrationCode,
+		// Who may upload homebrew: "admins" (default) or every signed-in "users".
+		homebrewUploads: store.settings.data.homebrewUploads === "users" ? "users" : "admins",
+	});
+
+	// --- Party helpers
+	const partyRole = (party, user) => {
+		if (!party || !user) return null;
+		if (party.dmId === user.id) return "dm";
+		if (party.members.some(m => m.userId === user.id)) return "member";
+		return null;
+	};
+	const getParty = (ctx, id, {dm = false} = {}) => {
+		const user = requireUser(ctx);
+		const party = store.parties.get(id);
+		const role = partyRole(party, user);
+		if (!party || !role) throw new HttpError(404, "not_found", "Party not found");
+		if (dm && role !== "dm") throw new HttpError(403, "forbidden", "Only the DM can do that");
+		return {party, role};
+	};
+	const charAccess = (user, doc) => {
+		if (!doc || !user) return null;
+		if (doc.ownerId === user.id) return "owner";
+		if (doc.partyId) {
+			const p = store.parties.get(doc.partyId);
+			if (p?.dmId === user.id && p.members.some(m => m.characterId === doc.id)) return "dm";
+			if (p && p.members.some(m => m.userId === user.id) && p.members.some(m => m.characterId === doc.id)) return "partymember";
+		}
+		return null;
+	};
+	const getChar = (ctx, id, need) => {
+		const user = requireUser(ctx);
+		const doc = store.characters.get(id);
+		const access = charAccess(user, doc);
+		if (!doc || !access) throw new HttpError(404, "not_found", "Character not found");
+		const ok = {read: ["owner", "dm", "partymember"], state: ["owner", "dm"], write: ["owner"]}[need];
+		if (!ok.includes(access)) throw new HttpError(403, "forbidden", "Not allowed");
+		return {doc, access};
+	};
+	const charListItem = doc => ({id: doc.id, name: doc.data.name, ruleset: doc.data.ruleset, partyId: doc.partyId || null, updatedAt: doc.updatedAt, version: doc.version, summary: doc.summary || null, portrait: doc.data.portrait ? true : false});
+	const publishCharacter = doc => {
+		if (doc.partyId) live.publish(doc.partyId, "character", {id: doc.id, name: doc.data.name, summary: doc.summary, state: doc.data.state, version: doc.version});
+	};
+	const usernameOf = id => auth.findUser(id)?.username || "?";
+
+	// ============================================================================================
+	// Session & accounts
+
+	router.add("GET", "/api/health", async ctx => sendJson(ctx.res, 200, {ok: true, data: data.status.state}));
+
+	router.add("GET", "/api/session", async ctx => {
+		const s = settings();
+		const loopback = !cfg.trustProxy && ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(ctx.req.socket.remoteAddress);
+		sendJson(ctx.res, 200, {
+			setupNeedsToken: auth.users.length === 0 ? !loopback : undefined,
+			user: auth.publicUser(ctx.user),
+			needsSetup: auth.users.length === 0,
+			registration: s.registration,
+			homebrewUploads: s.homebrewUploads,
+			data: data.status.state,
+			fivetoolsUrl: cfg.fivetoolsPublicUrl,
+		});
+	});
+
+	router.add("POST", "/api/setup", async ctx => {
+		limit(`setup:${ctx.ip}`, 5, 15 * 60e3);
+		if (auth.users.length) throw new HttpError(409, "already_setup", "Setup already completed");
+		const body = await readJson(ctx.req);
+		// From the machine itself (no proxy in front) the setup token is not needed.
+		const loopback = !cfg.trustProxy && ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(ctx.req.socket.remoteAddress);
+		if (!loopback && (!deps.setupToken || !timingSafeEqualStr(String(body.token || "").trim(), deps.setupToken))) throw new HttpError(403, "bad_setup_token", "Invalid setup token (see server log)");
+		const user = await auth.createUser({username: body.username, password: body.password, role: "admin"});
+		deps.consumeSetupToken();
+		await auth.createSession(ctx.res, ctx.req, user);
+		console.log(`[security] admin account "${user.username}" created`);
+		sendJson(ctx.res, 201, {user: auth.publicUser(user)});
+	});
+
+	router.add("POST", "/api/register", async ctx => {
+		limit(`register:${ctx.ip}`, 5, 60 * 60e3);
+		const s = settings();
+		if (s.registration === "closed") throw new HttpError(403, "registration_closed", "Registration is closed - ask your admin for an account");
+		const body = await readJson(ctx.req);
+		if (s.registration === "code" && (!s.registrationCode || !timingSafeEqualStr(String(body.code || ""), s.registrationCode))) throw new HttpError(403, "bad_code", "Invalid registration code");
+		const user = await auth.createUser({username: body.username, password: body.password});
+		await auth.createSession(ctx.res, ctx.req, user);
+		console.log(`[security] user "${user.username}" registered from ${ctx.ip}`);
+		sendJson(ctx.res, 201, {user: auth.publicUser(user)});
+	});
+
+	router.add("POST", "/api/login", async ctx => {
+		const body = await readJson(ctx.req);
+		const uname = String(body.username || "").toLowerCase().slice(0, 64);
+		limit(`login-ip:${ctx.ip}`, 20, 15 * 60e3);
+		// Failed attempts count per (account, address), plus a looser per-account budget against
+		// guessing from many addresses. A browser that signed in to this account before (device
+		// cookie) has its own budget instead, so strangers cannot lock the owner out of it.
+		const windowMs = 15 * 60e3;
+		const nonce = auth.deviceNonce(ctx.req, uname);
+		const budgets = nonce
+			? [[`login-fail-dev:${uname}|${nonce}`, 8]]
+			: [[`login-fail:${uname}|${ctx.ip}`, 8], [`login-fail-user:${uname}`, 40]];
+		if (budgets.some(([key, cap]) => !limiter.available(key, cap, windowMs))) {
+			throw new HttpError(429, "rate_limited", "Too many failed sign-ins, please wait a few minutes");
+		}
+		const user = await auth.checkCredentials(body.username, body.password);
+		if (!user) {
+			for (const [key, cap] of budgets) limiter.take(key, cap, windowMs);
+			console.log(`[security] failed login for "${uname}" from ${ctx.ip}${nonce ? " (known browser)" : ""}`);
+			throw new HttpError(401, "bad_credentials", "Wrong username or password");
+		}
+		await auth.createSession(ctx.res, ctx.req, user);
+		sendJson(ctx.res, 200, {user: auth.publicUser(user)});
+	});
+
+	router.add("POST", "/api/logout", async ctx => {
+		await auth.destroySession(ctx.res, ctx.req, ctx.sessionKey);
+		live.sweep();
+		sendJson(ctx.res, 200, {ok: true});
+	});
+
+	router.add("POST", "/api/account/password", async ctx => {
+		const user = requireUser(ctx);
+		limit(`pw:${user.id}`, 5, 15 * 60e3);
+		const body = await readJson(ctx.req);
+		const ok = await auth.checkCredentials(user.username, String(body.current || ""));
+		if (!ok) throw new HttpError(401, "bad_credentials", "Current password is wrong");
+		await auth.setPassword(user, body.next);
+		await auth.destroyUserSessions(user.id, ctx.sessionKey);
+		live.sweep();
+		console.log(`[security] password changed for "${user.username}"`);
+		sendJson(ctx.res, 200, {ok: true});
+	});
+
+	// ============================================================================================
+	// Admin
+
+	router.add("GET", "/api/admin/users", async ctx => {
+		requireAdmin(ctx);
+		sendJson(ctx.res, 200, {users: auth.users.map(u => auth.publicUser(u))});
+	});
+
+	router.add("POST", "/api/admin/users", async ctx => {
+		const admin = requireAdmin(ctx);
+		const body = await readJson(ctx.req);
+		const tempPassword = randomToken(12);
+		const user = await auth.createUser({username: body.username, password: tempPassword, role: body.role === "admin" ? "admin" : "user", mustChangePassword: true});
+		console.log(`[security] admin "${admin.username}" created user "${user.username}"`);
+		sendJson(ctx.res, 201, {user: auth.publicUser(user), tempPassword});
+	});
+
+	router.add("PATCH", "/api/admin/users/:id", async ctx => {
+		const admin = requireAdmin(ctx);
+		const user = auth.findUser(ctx.params.id);
+		if (!user) throw new HttpError(404, "not_found", "User not found");
+		const body = await readJson(ctx.req);
+		let tempPassword = null;
+		if (body.role && ["admin", "user"].includes(body.role)) {
+			if (user.id === admin.id && body.role !== "admin") throw new HttpError(400, "invalid", "You cannot demote yourself");
+			user.role = body.role;
+		}
+		if (typeof body.disabled === "boolean") {
+			if (user.id === admin.id) throw new HttpError(400, "invalid", "You cannot disable yourself");
+			user.disabled = body.disabled;
+			if (body.disabled) {
+				await auth.destroyUserSessions(user.id);
+				live.sweep();
+			}
+		}
+		if (body.resetPassword === true) {
+			tempPassword = randomToken(12);
+			await auth.setPassword(user, tempPassword, {mustChange: true});
+			await auth.destroyUserSessions(user.id);
+			live.sweep();
+		}
+		await store.users.save();
+		console.log(`[security] admin "${admin.username}" updated user "${user.username}"`);
+		sendJson(ctx.res, 200, {user: auth.publicUser(user), tempPassword});
+	});
+
+	router.add("GET", "/api/admin/status", async ctx => {
+		requireAdmin(ctx);
+		const s = settings();
+		sendJson(ctx.res, 200, {data: data.statusInfo(), images: await images.usage(), registration: s.registration, registrationCodeSet: Boolean(s.registrationCode), homebrewUploads: s.homebrewUploads, users: auth.users.length, characters: store.characters.all().length, parties: store.parties.all().length});
+	});
+
+	router.add("PUT", "/api/admin/settings", async ctx => {
+		requireAdmin(ctx);
+		const body = await readJson(ctx.req);
+		if (body.registration && ["open", "code", "closed"].includes(body.registration)) store.settings.data.registration = body.registration;
+		if (body.registrationCode !== undefined) {
+			const code = body.registrationCode == null ? null : strField(body.registrationCode, 100, "registrationCode");
+			if (code && code.length < 8) throw new HttpError(400, "invalid", "Registration code must have at least 8 characters");
+			store.settings.data.registrationCode = code;
+		}
+		if (body.homebrewUploads !== undefined) {
+			if (!["admins", "users"].includes(body.homebrewUploads)) throw new HttpError(400, "invalid", "homebrewUploads must be admins or users");
+			store.settings.data.homebrewUploads = body.homebrewUploads;
+		}
+		await store.settings.save();
+		console.log(`[audit] settings changed by "${ctx.user.username}"`);
+		sendJson(ctx.res, 200, {ok: true, registration: settings().registration, homebrewUploads: settings().homebrewUploads});
+	});
+
+	router.add("POST", "/api/admin/data/refresh", async ctx => {
+		const admin = requireAdmin(ctx);
+		limit(`refresh:${admin.id}`, 3, 10 * 60e3);
+		data.rebuild({revalidate: true});
+		sendJson(ctx.res, 202, {ok: true});
+	});
+
+	router.add("GET", "/api/admin/datasource", async ctx => {
+		requireAdmin(ctx);
+		sendJson(ctx.res, 200, {dataSource: data.publicDataSource(), status: data.statusInfo()});
+	});
+
+	router.add("PUT", "/api/admin/datasource", async ctx => {
+		const admin = requireAdmin(ctx);
+		limit(`datasource:${admin.id}`, 10, 10 * 60e3);
+		const body = await readJson(ctx.req);
+		try {
+			await data.configure({mode: body.mode, url: body.url, user: body.user, pass: body.pass, dir: body.dir, imgUrl: body.imgUrl});
+		} catch (e) {
+			if (e instanceof DataError) throw new HttpError(400, "invalid_datasource", e.message);
+			throw e;
+		}
+		console.log(`[audit] data source changed by "${admin.username}" (${body.mode})`);
+		sendJson(ctx.res, 200, {dataSource: data.publicDataSource(), status: data.statusInfo()});
+	});
+
+	router.add("POST", "/api/admin/images/clear", async ctx => {
+		requireAdmin(ctx);
+		await images.clear();
+		sendJson(ctx.res, 200, {ok: true});
+	});
+
+	// ============================================================================================
+	// Data
+
+	router.add("GET", "/api/data/compendium", async ctx => {
+		requireUser(ctx);
+		const c = data.compendium;
+		if (!c) throw new HttpError(503, "data_unavailable", data.status.error || "Data is still loading");
+		const headers = {"ETag": c.etag, "Cache-Control": "private, no-cache", "Vary": "Accept-Encoding"};
+		if (ctx.req.headers["if-none-match"] === c.etag) {
+			ctx.res.writeHead(304, headers);
+			return ctx.res.end();
+		}
+		const gz = /\bgzip\b/.test(String(ctx.req.headers["accept-encoding"] || ""));
+		ctx.res.writeHead(200, {...headers, "Content-Type": "application/json; charset=utf-8", ...(gz ? {"Content-Encoding": "gzip"} : {})});
+		ctx.res.end(gz ? c.gzip : c.json);
+	});
+
+	router.add("GET", "/api/data/monsters", async ctx => {
+		const user = requireUser(ctx);
+		limit(`monsters:${user.id}`, 120, 60e3);
+		const q = String(ctx.url.searchParams.get("q") || "").slice(0, 60);
+		sendJson(ctx.res, 200, {results: data.searchMonsters(q, 25)});
+	});
+
+	router.add("GET", "/api/img/*", async ctx => {
+		const user = requireUser(ctx);
+		let imgPath;
+		try {
+			imgPath = decodeURIComponent(ctx.params.rest || "");
+		} catch {
+			throw new HttpError(400, "invalid", "Invalid path");
+		}
+		if (!IMAGE_PATH_RE.test(imgPath)) throw new HttpError(400, "invalid", "Invalid image path");
+		limit(`img:${user.id}`, 600, 60e3);
+		// Only pictures that the served data refers to: blocked content keeps its pictures hidden.
+		if (!data.imageAllowed(imgPath)) throw new HttpError(404, "not_found", "Image not available");
+		const img = await images.get(imgPath);
+		if (!img) throw new HttpError(404, "not_found", "Image not available");
+		ctx.res.writeHead(200, {"Content-Type": img.type, "Cache-Control": "private, max-age=2592000, immutable", "Content-Length": img.buf.length});
+		ctx.res.end(img.buf);
+	});
+
+	// ============================================================================================
+	// Characters
+
+	router.add("GET", "/api/characters", async ctx => {
+		const user = requireUser(ctx);
+		const mine = store.characters.all().filter(c => c.ownerId === user.id).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+		sendJson(ctx.res, 200, {characters: mine.map(charListItem)});
+	});
+
+	const createCharacter = async ctx => {
+		const user = requireUser(ctx);
+		limit(`charwrite:${user.id}`, 60, 60e3);
+		if (store.characters.all().filter(c => c.ownerId === user.id).length >= 200) throw new HttpError(400, "too_many", "Character limit reached (200)");
+		const body = await readJson(ctx.req, CHAR_MAX_BYTES);
+		const dataDoc = validateCharacter(body.data);
+		const now = new Date().toISOString();
+		const doc = {id: newId(), ownerId: user.id, partyId: null, createdAt: now, updatedAt: now, version: 1, data: dataDoc, summary: validateSummary(body.summary)};
+		await store.characters.put(doc);
+		sendJson(ctx.res, 201, {character: {...charListItem(doc), data: doc.data}});
+	};
+	router.add("POST", "/api/characters", createCharacter);
+
+	router.add("GET", "/api/characters/:id", async ctx => {
+		const {doc, access} = getChar(ctx, ctx.params.id, "read");
+		sendJson(ctx.res, 200, {character: {...charListItem(doc), data: doc.data, access, owner: usernameOf(doc.ownerId)}});
+	});
+
+	router.add("GET", "/api/characters/:id/portrait", async ctx => {
+		const {doc} = getChar(ctx, ctx.params.id, "read");
+		const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+=*)$/.exec(doc.data.portrait || "");
+		if (!m) throw new HttpError(404, "not_found", "No portrait");
+		const buf = Buffer.from(m[2], "base64");
+		ctx.res.writeHead(200, {"Content-Type": m[1], "Cache-Control": "private, no-cache", "ETag": `"p${doc.version}"`, "Content-Length": buf.length});
+		ctx.res.end(buf);
+	});
+
+	router.add("PUT", "/api/characters/:id", async ctx => {
+		const user = requireUser(ctx);
+		limit(`charwrite:${user.id}`, 60, 60e3);
+		const {doc} = getChar(ctx, ctx.params.id, "write");
+		const body = await readJson(ctx.req, CHAR_MAX_BYTES);
+		if (body.version !== doc.version) throw new HttpError(409, "conflict", "The character was changed elsewhere - reload to get the latest version");
+		const dataDoc = validateCharacter(body.data);
+		if (doc.partyId) {
+			const party = store.parties.get(doc.partyId);
+			if (party && party.ruleset !== dataDoc.ruleset) throw new HttpError(400, "ruleset_mismatch", "Character ruleset must match the party ruleset");
+		}
+		doc.data = dataDoc;
+		doc.summary = validateSummary(body.summary);
+		doc.version++;
+		doc.updatedAt = new Date().toISOString();
+		await store.characters.put(doc);
+		publishCharacter(doc);
+		sendJson(ctx.res, 200, {character: {...charListItem(doc), data: doc.data}});
+	});
+
+	router.add("PATCH", "/api/characters/:id/state", async ctx => {
+		const user = requireUser(ctx);
+		limit(`charstate:${user.id}`, 240, 60e3);
+		const {doc} = getChar(ctx, ctx.params.id, "state");
+		const body = await readJson(ctx.req, 64 * 1024);
+		doc.data.state = validateState(body.state);
+		if (body.summary) doc.summary = validateSummary(body.summary);
+		doc.version++;
+		doc.updatedAt = new Date().toISOString();
+		await store.characters.put(doc);
+		publishCharacter(doc);
+		sendJson(ctx.res, 200, {version: doc.version, state: doc.data.state});
+	});
+
+	router.add("DELETE", "/api/characters/:id", async ctx => {
+		const {doc} = getChar(ctx, ctx.params.id, "write");
+		if (doc.partyId) {
+			const party = store.parties.get(doc.partyId);
+			if (party) {
+				party.members = party.members.filter(m => m.characterId !== doc.id);
+				await store.parties.put(party);
+				live.publish(party.id, "party", {reload: true});
+			}
+		}
+		await store.characters.delete(doc.id);
+		sendJson(ctx.res, 200, {ok: true});
+	});
+
+	router.add("POST", "/api/characters/:id/clone", async ctx => {
+		const user = requireUser(ctx);
+		const {doc} = getChar(ctx, ctx.params.id, "read");
+		if (doc.ownerId !== user.id) throw new HttpError(403, "forbidden", "You can only clone your own characters");
+		const now = new Date().toISOString();
+		const copy = {id: newId(), ownerId: user.id, partyId: null, createdAt: now, updatedAt: now, version: 1, data: {...structuredClone(doc.data), name: `${doc.data.name} (copy)`.slice(0, 80)}, summary: doc.summary};
+		await store.characters.put(copy);
+		sendJson(ctx.res, 201, {character: charListItem(copy)});
+	});
+
+	// ============================================================================================
+	// Parties
+
+	const partyView = (party, role, user) => {
+		const members = party.members.map(m => {
+			const c = store.characters.get(m.characterId);
+			return c ? {characterId: c.id, userId: m.userId, player: usernameOf(m.userId), name: c.data.name, summary: c.summary, state: c.data.state, portrait: Boolean(c.data.portrait), version: c.version} : null;
+		}).filter(Boolean);
+		return {
+			id: party.id,
+			name: party.name,
+			ruleset: party.ruleset,
+			sourcePolicy: party.sourcePolicy,
+			dm: usernameOf(party.dmId),
+			dmId: party.dmId,
+			role,
+			inviteCode: role === "dm" ? party.inviteCode : undefined,
+			members,
+			createdAt: party.createdAt,
+			myCharacters: party.members.filter(m => m.userId === user.id).map(m => m.characterId),
+		};
+	};
+
+	router.add("GET", "/api/parties", async ctx => {
+		const user = requireUser(ctx);
+		const list = store.parties.all().filter(p => partyRole(p, user)).map(p => ({id: p.id, name: p.name, ruleset: p.ruleset, role: partyRole(p, user), dm: usernameOf(p.dmId), members: p.members.length}));
+		sendJson(ctx.res, 200, {parties: list});
+	});
+
+	router.add("POST", "/api/parties", async ctx => {
+		const user = requireUser(ctx);
+		limit(`partycreate:${user.id}`, 10, 60 * 60e3);
+		const body = await readJson(ctx.req);
+		const party = {
+			id: newId(),
+			name: strField(body.name, 80, "name", {required: true}),
+			ruleset: body.ruleset === "2014" ? "2014" : "2024",
+			sourcePolicy: sourcePolicyField(body.sourcePolicy),
+			dmId: user.id,
+			inviteCode: inviteCode(),
+			members: [],
+			log: [],
+			initiative: {round: 1, turn: 0, combatants: []},
+			createdAt: new Date().toISOString(),
+		};
+		await store.parties.put(party);
+		sendJson(ctx.res, 201, {party: partyView(party, "dm", user)});
+	});
+
+	router.add("GET", "/api/parties/:id", async ctx => {
+		const {party, role} = getParty(ctx, ctx.params.id);
+		sendJson(ctx.res, 200, {party: partyView(party, role, ctx.user)});
+	});
+
+	router.add("PUT", "/api/parties/:id", async ctx => {
+		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		const body = await readJson(ctx.req);
+		if (body.name != null) party.name = strField(body.name, 80, "name", {required: true});
+		if (body.sourcePolicy != null) party.sourcePolicy = sourcePolicyField(body.sourcePolicy);
+		if (body.ruleset != null && body.ruleset !== party.ruleset) {
+			if (party.members.length) throw new HttpError(400, "invalid", "Remove all characters before changing the ruleset");
+			party.ruleset = body.ruleset === "2014" ? "2014" : "2024";
+		}
+		await store.parties.put(party);
+		live.publish(party.id, "party", {reload: true});
+		sendJson(ctx.res, 200, {party: partyView(party, "dm", ctx.user)});
+	});
+
+	router.add("POST", "/api/parties/:id/invite", async ctx => {
+		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		party.inviteCode = inviteCode();
+		await store.parties.put(party);
+		sendJson(ctx.res, 200, {inviteCode: party.inviteCode});
+	});
+
+	router.add("DELETE", "/api/parties/:id", async ctx => {
+		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		for (const m of party.members) {
+			const c = store.characters.get(m.characterId);
+			if (c) {
+				c.partyId = null;
+				await store.characters.put(c);
+			}
+		}
+		live.publish(party.id, "party", {deleted: true});
+		await store.parties.delete(party.id);
+		sendJson(ctx.res, 200, {ok: true});
+	});
+
+	router.add("POST", "/api/parties/join", async ctx => {
+		const user = requireUser(ctx);
+		limit(`join:${user.id}`, 10, 15 * 60e3);
+		limit(`join-ip:${ctx.ip}`, 30, 15 * 60e3);
+		const body = await readJson(ctx.req);
+		let party = null;
+		if (body.partyId && !body.code) {
+			// Members and the DM can add further characters without the invite code.
+			party = store.parties.get(String(body.partyId));
+			if (!party || !partyRole(party, user)) throw new HttpError(404, "not_found", "Party not found");
+		} else {
+			const code = String(body.code || "").toUpperCase().trim();
+			if (!INVITE_RE.test(code)) throw new HttpError(400, "invalid", "Invalid invite code");
+			party = store.parties.all().find(p => timingSafeEqualStr(p.inviteCode, code));
+			if (!party) throw new HttpError(404, "not_found", "No party with this invite code");
+		}
+		const {doc} = getChar(ctx, String(body.characterId || ""), "write");
+		if (doc.partyId && doc.partyId !== party.id) throw new HttpError(400, "invalid", "Character is already in another party");
+		if (doc.data.ruleset !== party.ruleset) throw new HttpError(400, "ruleset_mismatch", `This party uses the ${party.ruleset} rules`);
+		if (party.members.length >= 12) throw new HttpError(400, "invalid", "Party is full (12)");
+		if (!party.members.some(m => m.characterId === doc.id)) party.members.push({userId: user.id, characterId: doc.id, joinedAt: new Date().toISOString()});
+		doc.partyId = party.id;
+		await store.characters.put(doc);
+		await store.parties.put(party);
+		live.publish(party.id, "party", {reload: true});
+		sendJson(ctx.res, 200, {party: partyView(party, partyRole(party, user), user)});
+	});
+
+	router.add("POST", "/api/parties/:id/leave", async ctx => {
+		const {party, role} = getParty(ctx, ctx.params.id);
+		const body = await readJson(ctx.req);
+		const member = party.members.find(m => m.characterId === body.characterId);
+		if (!member) throw new HttpError(404, "not_found", "Character not in party");
+		if (role !== "dm" && member.userId !== ctx.user.id) throw new HttpError(403, "forbidden", "Not allowed");
+		party.members = party.members.filter(m => m !== member);
+		const c = store.characters.get(member.characterId);
+		if (c) {
+			c.partyId = null;
+			await store.characters.put(c);
+		}
+		await store.parties.put(party);
+		if (!party.members.some(m => m.userId === member.userId)) live.kick(party.id, member.userId);
+		live.publish(party.id, "party", {reload: true});
+		sendJson(ctx.res, 200, {ok: true});
+	});
+
+	router.add("GET", "/api/parties/:id/events", async ctx => {
+		const {party} = getParty(ctx, ctx.params.id);
+		live.subscribe(party.id, ctx.user.id, ctx.req, ctx.res, ctx.sessionKey);
+	});
+
+	// --- Dice log
+	const visibleLog = (party, role, user) => party.log.filter(e => !e.secret || role === "dm" || e.userId === user.id);
+
+	router.add("GET", "/api/parties/:id/log", async ctx => {
+		const {party, role} = getParty(ctx, ctx.params.id);
+		sendJson(ctx.res, 200, {log: visibleLog(party, role, ctx.user)});
+	});
+
+	router.add("POST", "/api/parties/:id/rolls", async ctx => {
+		const {party, role} = getParty(ctx, ctx.params.id);
+		limit(`roll:${ctx.user.id}`, 60, 60e3);
+		const body = await readJson(ctx.req, 4096);
+		let characterName = null;
+		if (body.characterId) {
+			const m = party.members.find(x => x.characterId === body.characterId && (x.userId === ctx.user.id || role === "dm"));
+			if (!m) throw new HttpError(403, "forbidden", "Not your character");
+			characterName = store.characters.get(m.characterId)?.data.name || null;
+		}
+		let result;
+		try {
+			result = rollDice(String(body.expression || ""), {mode: ["advantage", "disadvantage"].includes(body.mode) ? body.mode : "normal"});
+		} catch (e) {
+			if (e instanceof DiceError) throw new HttpError(400, "bad_dice", e.message);
+			throw e;
+		}
+		const entry = {
+			id: newId(),
+			at: new Date().toISOString(),
+			userId: ctx.user.id,
+			username: ctx.user.username,
+			characterId: body.characterId || null,
+			characterName: role === "dm" && body.asName ? strField(body.asName, 60, "asName") : characterName,
+			label: strField(body.label, 80, "label"),
+			kind: ["attack", "damage", "check", "save", "initiative", "other"].includes(body.kind) ? body.kind : "other",
+			secret: role === "dm" && body.secret === true,
+			result,
+		};
+		party.log.push(entry);
+		if (party.log.length > LOG_MAX) party.log = party.log.slice(-LOG_MAX);
+		await store.parties.put(party);
+		if (entry.secret) {
+			// Secret rolls only go to the DM's streams.
+			live.publishEach(party.id, "roll", c => (c.userId === party.dmId ? entry : undefined));
+		} else live.publish(party.id, "roll", entry);
+		sendJson(ctx.res, 201, {roll: entry});
+	});
+
+	// --- Initiative
+	const redactInitiative = (init, role) => {
+		if (role === "dm") return init;
+		const visible = init.combatants.filter(c => !c.hidden);
+		const current = init.combatants[init.turn];
+		return {
+			round: init.round,
+			currentId: current && !current.hidden ? current.id : null,
+			combatants: visible.map(c => {
+				if (c.kind === "pc") return c;
+				const ratio = c.hpMax ? c.hp / c.hpMax : 1;
+				return {id: c.id, kind: c.kind, name: c.name, init: c.init, conditions: c.conditions, token: c.token, status: c.hp <= 0 ? "down" : ratio <= 0.5 ? "bloodied" : "healthy"};
+			}),
+		};
+	};
+
+	const validateInitiative = (body, party) => {
+		if (!body || typeof body !== "object" || !Array.isArray(body.combatants) || body.combatants.length > 60) throw new HttpError(400, "invalid", "Invalid initiative state");
+		const out = {round: Math.max(1, Math.min(999, Math.trunc(Number(body.round) || 1))), turn: 0, combatants: []};
+		for (const c of body.combatants) {
+			if (!c || typeof c !== "object") continue;
+			const kind = c.kind === "pc" ? "pc" : "npc";
+			const item = {
+				id: isId(c.id) ? c.id : newId(),
+				kind,
+				name: strField(c.name, 80, "name", {required: true}),
+				init: Math.max(-20, Math.min(60, Math.trunc(Number(c.init) || 0))),
+				initBonus: Math.max(-20, Math.min(30, Math.trunc(Number(c.initBonus) || 0))),
+				conditions: Array.isArray(c.conditions) ? c.conditions.slice(0, 12).map(x => strField(x, 60, "condition", {required: true})) : [],
+				hidden: c.hidden === true,
+				note: strField(c.note, 200, "note"),
+			};
+			if (kind === "pc") {
+				if (!party.members.some(m => m.characterId === c.characterId)) continue;
+				item.characterId = c.characterId;
+			} else {
+				item.hp = Math.max(-999, Math.min(99999, Math.trunc(Number(c.hp) || 0)));
+				item.hpMax = Math.max(0, Math.min(99999, Math.trunc(Number(c.hpMax) || 0)));
+				item.ac = Math.max(0, Math.min(99, Math.trunc(Number(c.ac) || 0)));
+				item.monsterKey = strField(c.monsterKey, 200, "monsterKey");
+				item.token = c.token && IMAGE_PATH_RE.test(String(c.token)) ? String(c.token) : null;
+			}
+			out.combatants.push(item);
+		}
+		out.turn = Math.max(0, Math.min(out.combatants.length - 1, Math.trunc(Number(body.turn) || 0)));
+		return out;
+	};
+
+	router.add("GET", "/api/parties/:id/initiative", async ctx => {
+		const {party, role} = getParty(ctx, ctx.params.id);
+		sendJson(ctx.res, 200, {initiative: redactInitiative(party.initiative, role)});
+	});
+
+	router.add("PUT", "/api/parties/:id/initiative", async ctx => {
+		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		limit(`init:${ctx.user.id}`, 240, 60e3);
+		const body = await readJson(ctx.req, 128 * 1024);
+		party.initiative = validateInitiative(body.initiative, party);
+		await store.parties.put(party);
+		// DM gets the full state, everyone else the redacted view.
+		live.publishEach(party.id, "initiative", c => redactInitiative(party.initiative, c.userId === party.dmId ? "dm" : "member"));
+		sendJson(ctx.res, 200, {initiative: party.initiative});
+	});
+
+	router.add("POST", "/api/parties/:id/initiative/submit", async ctx => {
+		const {party} = getParty(ctx, ctx.params.id);
+		const body = await readJson(ctx.req, 4096);
+		const m = party.members.find(x => x.characterId === body.characterId && x.userId === ctx.user.id);
+		if (!m) throw new HttpError(403, "forbidden", "Not your character");
+		const value = Math.max(-20, Math.min(60, Math.trunc(Number(body.value) || 0)));
+		const name = store.characters.get(m.characterId)?.data.name || "?";
+		const existing = party.initiative.combatants.find(c => c.kind === "pc" && c.characterId === m.characterId);
+		if (existing) existing.init = value;
+		else party.initiative.combatants.push({id: newId(), kind: "pc", name, characterId: m.characterId, init: value, initBonus: 0, conditions: [], hidden: false, note: null});
+		await store.parties.put(party);
+		live.publishEach(party.id, "initiative", c => redactInitiative(party.initiative, c.userId === party.dmId ? "dm" : "member"));
+		sendJson(ctx.res, 200, {ok: true});
+	});
+
+	// ============================================================================================
+	// Homebrew
+
+	router.add("GET", "/api/homebrew", async ctx => {
+		requireUser(ctx);
+		sendJson(ctx.res, 200, {homebrew: store.homebrew.all().map(b => ({
+			id: b.id, name: b.name, uploadedBy: usernameOf(b.uploadedBy), uploadedAt: b.uploadedAt, count: b.count, sources: b.sources,
+			mine: b.uploadedBy === ctx.user.id, verified: Boolean(b.verified), quarantined: b.quarantined ? {at: b.quarantined.at, reason: b.quarantined.reason} : null,
+		}))});
+	});
+
+	router.add("POST", "/api/homebrew", async ctx => {
+		const user = requireUser(ctx);
+		if (settings().homebrewUploads !== "users" && user.role !== "admin") throw new HttpError(403, "forbidden", "Only admins can upload homebrew on this server");
+		// The homebrew browser loads a file together with the files it needs: admins get more room.
+		limit(`brew:${user.id}`, user.role === "admin" ? 40 : 10, 60 * 60e3);
+		const body = await readJson(ctx.req, cfg.maxHomebrewMb * 1024 * 1024 * 1.1 + 4096);
+		if (typeof body.json !== "string") throw new HttpError(400, "invalid", "Expected the homebrew file content");
+		try {
+			const doc = await data.addHomebrew({text: body.json, name: strField(body.name, 120, "name"), userId: user.id});
+			console.log(`[audit] homebrew "${doc.name}" uploaded by "${user.username}"`);
+			sendJson(ctx.res, 201, {homebrew: {id: doc.id, name: doc.name, count: doc.count, sources: doc.sources}});
+		} catch (e) {
+			if (e instanceof DataError) throw new HttpError(400, "invalid_homebrew", e.message);
+			throw e;
+		}
+	});
+
+	// Global content policy (admin): blocked or allowed sources and single blocked entries.
+	router.add("GET", "/api/admin/content", async ctx => {
+		requireAdmin(ctx);
+		const p = store.settings.data.contentPolicy || {};
+		sendJson(ctx.res, 200, {
+			policy: {mode: p.mode === "whitelist" ? "whitelist" : "blacklist", sources: p.sources || [], entities: p.entities || []},
+			sources: (data.compendium?.sources || []).map(src => ({id: src.id, name: src.name, group: src.group, edition: src.edition, published: src.published, blocked: Boolean(src.blocked), count: Object.values(src.counts || {}).reduce((a, b) => a + b, 0)})),
+		});
+	});
+
+	router.add("PUT", "/api/admin/content", async ctx => {
+		requireAdmin(ctx);
+		const body = await readJson(ctx.req, 512 * 1024);
+		const mode = body.mode === "whitelist" ? "whitelist" : body.mode === "blacklist" ? "blacklist" : null;
+		if (!mode) throw new HttpError(400, "invalid", "mode must be blacklist or whitelist");
+		if (!Array.isArray(body.sources) || body.sources.length > 2000) throw new HttpError(400, "invalid", "sources must be a list");
+		if (!Array.isArray(body.entities) || body.entities.length > 5000) throw new HttpError(400, "invalid", "entities must be a list");
+		const kinds = new Set(["class", "subclass", "race", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "monster"]);
+		const sourceId = x => {
+			const v = strField(x, 80, "source", {required: true});
+			if (!POLICY_SOURCE_RE.test(v)) throw new HttpError(400, "invalid", "Invalid source id");
+			return v;
+		};
+		const sources = [...new Set(body.sources.map(sourceId))];
+		const entities = body.entities.map(e => {
+			if (!e || !kinds.has(e.kind)) throw new HttpError(400, "invalid", "unknown entity kind");
+			const name = strField(e.name, 200, "name", {required: true});
+			if (CONTROL_CHARS_RE.test(name)) throw new HttpError(400, "invalid", "Invalid entry name");
+			return {kind: e.kind, name, source: sourceId(e.source)};
+		});
+		store.settings.data.contentPolicy = {mode, sources, entities};
+		await store.settings.save();
+		console.log(`[audit] content policy changed by "${ctx.user.username}" (${mode}, ${sources.length} sources, ${entities.length} entries)`);
+		data.rebuild();
+		sendJson(ctx.res, 202, {ok: true});
+	});
+
+	router.add("POST", "/api/homebrew/:id/release", async ctx => {
+		requireAdmin(ctx);
+		const brew = await data.releaseHomebrew(ctx.params.id);
+		if (!brew) throw new HttpError(404, "not_found", "Not found");
+		console.log(`[audit] homebrew "${brew.name}" released from quarantine by "${ctx.user.username}"`);
+		sendJson(ctx.res, 200, {ok: true});
+	});
+
+	router.add("DELETE", "/api/homebrew/:id", async ctx => {
+		const user = requireUser(ctx);
+		const brew = store.homebrew.get(ctx.params.id);
+		if (!brew) throw new HttpError(404, "not_found", "Not found");
+		if (brew.uploadedBy !== user.id && user.role !== "admin") throw new HttpError(403, "forbidden", "Only the uploader or an admin can remove this");
+		await data.removeHomebrew(brew.id);
+		sendJson(ctx.res, 200, {ok: true});
+	});
+
+	// Validation errors from shared/character.js map to 400.
+	return {
+		mapError (e) {
+			if (e instanceof ValidationError) return new HttpError(400, "validation", e.message);
+			return e;
+		},
+	};
+}
+
+export async function readSetupToken (storageDir) {
+	const file = path.join(storageDir, "setup-token.txt");
+	try {
+		return (await fs.readFile(file, "utf8")).trim();
+	} catch {
+		const token = randomToken(18);
+		await fs.writeFile(file, `${token}\n`, {mode: 0o600});
+		return token;
+	}
+}

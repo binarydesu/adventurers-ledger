@@ -1,0 +1,31 @@
+{
+  "name": "adventurers-ledger",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Self-hosted D&D 5e character builder, sheet and party tracker that uses 5etools data",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "build": "vite build client",
+    "start": "node server/index.js",
+    "test": "node --test --test-reporter=spec \"test/unit/*.test.js\" \"test/server/*.test.js\"",
+    "test:e2e": "playwright test --config test/e2e/playwright.config.js",
+    "test:realdata": "node --test --test-reporter=spec \"test/realdata/*.test.js\"",
+    "lint:deps": "npm audit --omit=dev",
+    "test:unit": "node --test --test-reporter=spec \"test/unit/*.test.js\"",
+    "test:server": "node --test --test-reporter=spec \"test/server/*.test.js\""
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63",
+    "@vitejs/plugin-react": "^6.3.0",
+    "vite": "^8.3.8"
+  }
+}

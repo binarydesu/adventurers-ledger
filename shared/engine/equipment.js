@@ -1,0 +1,132 @@
+// Starting equipment: turns 5etools `startingEquipment` (class / background) into selectable options
+// and applies a selection to the character's inventory.
+
+import {parseUid} from "../util.js";
+import {getAnyItem} from "./data-index.js";
+import {equipmentTypeOptions, isArmor, isShield, isWeapon} from "./items.js";
+
+const lc = s => String(s ?? "").toLowerCase();
+
+/**
+ * Normalise startingEquipment into "lines"; each line has options (A/B/C...), each option a list of grants.
+ * grant: {ref, qty} | {equipmentType, qty} | {gold: cp} | {special: text}
+ */
+export function equipmentLines (startingEquipment) {
+	const data = Array.isArray(startingEquipment) ? startingEquipment : startingEquipment?.defaultData;
+	if (!Array.isArray(data)) return [];
+	return data.map((line, i) => {
+		const options = Object.entries(line).map(([label, grants]) => ({
+			label: label === "_" ? null : label.toUpperCase(),
+			grants: (Array.isArray(grants) ? grants : [grants]).map(normaliseGrant).filter(Boolean),
+		}));
+		return {id: i, options};
+	});
+}
+
+function normaliseGrant (g) {
+	if (typeof g === "string") return {ref: parseUid(g, "PHB").key, qty: 1};
+	if (!g || typeof g !== "object") return null;
+	if (g.item) return {ref: parseUid(g.item, "PHB").key, qty: Number(g.quantity) || 1, containsValue: g.containsValue || null};
+	if (g.equipmentType) return {equipmentType: g.equipmentType, qty: Number(g.quantity) || 1};
+	if (g.value != null) return {gold: Number(g.value) || 0};
+	if (g.special) return {special: String(g.special), qty: Number(g.quantity) || 1};
+	return null;
+}
+
+/**
+ * The items of an item group ("Druidic Focus|XPHB": sprig of mistletoe, wooden staff, yew wand) as
+ * item keys. Returns null if the key is not an item group.
+ */
+export function itemGroupChoices (idx, ref) {
+	const group = idx.itemGroups?.get(lc(ref));
+	if (!group) return null;
+	return (group.items || []).map(u => parseUid(u, group.source).key).filter(k => getAnyItem(idx, k));
+}
+
+/** Display name of an item reference: the item, an item group, or the name part of the key. */
+export function itemRefName (idx, ref) {
+	const it = getAnyItem(idx, ref) || idx.itemGroups?.get(lc(ref));
+	if (it) return it.name;
+	const name = String(ref || "").split("|")[0];
+	return name.replace(/(^|[\s(-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+}
+
+/** Options for an equipmentType placeholder ("a martial weapon"). */
+export function equipmentTypeChoices (idx, ruleset, equipmentType) {
+	return equipmentTypeOptions(idx, ruleset, equipmentType);
+}
+
+let _idCounter = 0;
+export function newItemId () {
+	_idCounter = (_idCounter + 1) % 1e6;
+	const rnd = Math.random().toString(36).slice(2, 8);
+	return `i${Date.now().toString(36)}${_idCounter.toString(36)}${rnd}`;
+}
+
+/**
+ * Apply chosen options to a character (returns a new character).
+ * selection: {lines: {[lineId]: optionIndex}, picks: {"lineId:optionIndex:grantIndex": itemKey}}
+ */
+export function applyStartingEquipment (char, idx, startingEquipment, selection, {autoEquip = true} = {}) {
+	const lines = equipmentLines(startingEquipment);
+	const next = {...char, inventory: [...(char.inventory || [])], currency: {cp: 0, sp: 0, ep: 0, gp: 0, pp: 0, ...(char.currency || {})}};
+	let goldCp = 0;
+	lines.forEach(line => {
+		const oi = line.options.length === 1 ? 0 : selection?.lines?.[line.id];
+		const opt = line.options[oi];
+		if (!opt) return;
+		opt.grants.forEach((g, gi) => {
+			if (g.gold) {
+				goldCp += g.gold;
+				return;
+			}
+			let ref = g.ref;
+			const pick = selection?.picks?.[`${line.id}:${oi}:${gi}`];
+			if (g.equipmentType) ref = pick || null;
+			if (g.special) {
+				const name = g.special.length > 80 ? `${g.special.slice(0, 77).trim()}...` : g.special;
+				next.inventory.push({id: newItemId(), custom: {name, description: g.special.length > 80 ? g.special.slice(0, 1900) : null}, qty: g.qty || 1, equipped: false, attuned: false});
+				return;
+			}
+			if (!ref) return;
+			let item = getAnyItem(idx, ref);
+			if (!item) {
+				// An item group: the chosen item, or the first one of the group.
+				const members = itemGroupChoices(idx, ref);
+				if (members?.length) {
+					ref = members.includes(pick) ? pick : members[0];
+					item = getAnyItem(idx, ref);
+				} else if (members) {
+					next.inventory.push({id: newItemId(), custom: {name: idx.itemGroups.get(lc(g.ref)).name, description: null}, qty: g.qty || 1, equipped: false, attuned: false});
+					return;
+				}
+			}
+			if (!item) return;
+			next.inventory.push({id: newItemId(), ref: lc(ref), qty: g.qty || 1, equipped: false, attuned: false});
+			if (g.containsValue) goldCp += Number(g.containsValue) || 0;
+		});
+	});
+	if (goldCp) {
+		next.currency.gp += Math.floor(goldCp / 100);
+		next.currency.sp += Math.floor((goldCp % 100) / 10);
+		next.currency.cp += goldCp % 10;
+	}
+	if (autoEquip) next.inventory = autoEquipItems(next.inventory, idx);
+	return next;
+}
+
+/** Equip the best armor, a shield (if any) and weapons, if nothing of that kind is equipped yet. */
+export function autoEquipItems (inventory, idx) {
+	const inv = inventory.map(e => ({...e}));
+	const resolve = e => (e.ref ? getAnyItem(idx, e.ref) : null);
+	if (!inv.some(e => e.equipped && isArmor(resolve(e)))) {
+		const armors = inv.filter(e => isArmor(resolve(e))).sort((a, b) => (Number(resolve(b).ac) || 0) - (Number(resolve(a).ac) || 0));
+		if (armors[0]) armors[0].equipped = true;
+	}
+	if (!inv.some(e => e.equipped && isShield(resolve(e)))) {
+		const sh = inv.find(e => isShield(resolve(e)));
+		if (sh) sh.equipped = true;
+	}
+	if (!inv.some(e => e.equipped && isWeapon(resolve(e)))) inv.filter(e => isWeapon(resolve(e))).slice(0, 2).forEach(e => (e.equipped = true));
+	return inv;
+}

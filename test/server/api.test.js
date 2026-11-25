@@ -1,0 +1,512 @@
+// Integration tests: real HTTP server against synthetic 5etools data, with a focus on security behaviour.
+import {test, before, after} from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
+import {tempDir} from "../helpers.mjs";
+import {writeFixtures} from "../fixtures/make-fixtures.mjs";
+import {loadConfig} from "../../server/config.js";
+import {createServer} from "../../server/index.js";
+import {newCharacter} from "../../shared/character.js";
+
+let app;
+let base;
+
+class Client {
+	constructor () {
+		this.cookie = null;
+	}
+
+	async req (method, url, {body, headers = {}, raw = false} = {}) {
+		const h = {"X-Requested-With": "ledger", ...headers};
+		if (body !== undefined && !h["Content-Type"]) h["Content-Type"] = "application/json";
+		if (this.cookie) h.Cookie = this.cookie;
+		const res = await fetch(base + url, {method, headers: h, body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body), redirect: "manual"});
+		const sc = res.headers.get("set-cookie");
+		if (sc) this.cookie = sc.split(";")[0];
+		this.lastSetCookie = sc;
+		if (raw) return res;
+		let data = null;
+		try {
+			data = await res.json();
+		} catch { /* not json */ }
+		return {status: res.status, data, headers: res.headers};
+	}
+}
+
+async function waitReady (c) {
+	// Up to 30 s: a rebuild runs in a child process and can be slow on a busy CI machine.
+	for (let i = 0; i < 600; i++) {
+		const r = await c.req("GET", "/api/session");
+		if (r.data?.data === "ready") return;
+		await new Promise(res => setTimeout(res, 50));
+	}
+	throw new Error("data not ready");
+}
+
+const admin = new Client();
+const alice = new Client();
+const bob = new Client();
+
+before(async () => {
+	const fx = await writeFixtures(await tempDir("ledger-srv-fx-"));
+	process.env.FIVETOOLS_DIR = fx;
+	const cfg = {...loadConfig({}), storageDir: await tempDir("ledger-srv-st-"), staticDir: path.join(fx, "no-static"), port: 0, host: "127.0.0.1", logRequests: false};
+	cfg.cacheDir = path.join(cfg.storageDir, "cache");
+	app = await createServer(cfg, {log: () => {}});
+	const addr = await app.start();
+	base = `http://127.0.0.1:${addr.port}`;
+	await waitReady(admin);
+});
+
+after(async () => {
+	await app.stop();
+	delete process.env.FIVETOOLS_DIR;
+});
+
+test("security headers are set", async () => {
+	const r = await admin.req("GET", "/api/health");
+	assert.match(r.headers.get("content-security-policy"), /default-src 'self'/);
+	assert.match(r.headers.get("content-security-policy"), /frame-ancestors 'none'/);
+	assert.equal(r.headers.get("x-content-type-options"), "nosniff");
+	assert.equal(r.headers.get("x-frame-options"), "DENY");
+	assert.equal(r.headers.get("referrer-policy"), "no-referrer");
+	assert.equal(r.headers.get("cache-control"), "no-store");
+});
+
+test("CSRF defences reject cross-site style requests", async () => {
+	const noHeader = await fetch(`${base}/api/login`, {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
+	assert.equal(noHeader.status, 403);
+	const wrongOrigin = await admin.req("POST", "/api/login", {body: {}, headers: {Origin: "https://evil.example"}});
+	assert.equal(wrongOrigin.status, 403);
+	const crossSite = await admin.req("POST", "/api/login", {body: {}, headers: {"Sec-Fetch-Site": "cross-site"}});
+	assert.equal(crossSite.status, 403);
+	const form = await admin.req("POST", "/api/login", {body: "username=a&password=b", headers: {"Content-Type": "application/x-www-form-urlencoded"}});
+	assert.equal(form.status, 415);
+});
+
+test("setup creates the admin once (loopback needs no token)", async () => {
+	const weak = await admin.req("POST", "/api/setup", {body: {username: "gm", password: "short"}});
+	assert.equal(weak.status, 400);
+	const r = await admin.req("POST", "/api/setup", {body: {username: "gamemaster", password: "correct horse battery"}});
+	assert.equal(r.status, 201);
+	assert.equal(r.data.user.role, "admin");
+	assert.match(admin.lastSetCookie, /HttpOnly/);
+	assert.match(admin.lastSetCookie, /SameSite=Strict/);
+	assert.doesNotMatch(admin.lastSetCookie, /Secure/, "plain http on localhost: no Secure flag");
+	const again = await new Client().req("POST", "/api/setup", {body: {username: "other", password: "correct horse battery"}});
+	assert.equal(again.status, 409);
+});
+
+test("login errors are generic and rate limited", async () => {
+	const c = new Client();
+	const unknown = await c.req("POST", "/api/login", {body: {username: "nobody", password: "whatever12345"}});
+	const wrong = await c.req("POST", "/api/login", {body: {username: "gamemaster", password: "whatever12345"}});
+	assert.equal(unknown.status, 401);
+	assert.equal(wrong.status, 401);
+	assert.equal(unknown.data.message, wrong.data.message);
+	let limited = false;
+	for (let i = 0; i < 10 && !limited; i++) limited = (await c.req("POST", "/api/login", {body: {username: "gamemaster", password: "x"}})).status === 429;
+	assert.ok(limited, "rate limit kicks in");
+});
+
+test("accounts created by the admin must change their password first", async () => {
+	for (const [client, name] of [[alice, "alice"], [bob, "bob"]]) {
+		const created = await admin.req("POST", "/api/admin/users", {body: {username: name}});
+		assert.equal(created.status, 201);
+		const login = await client.req("POST", "/api/login", {body: {username: name, password: created.data.tempPassword}});
+		assert.equal(login.status, 200);
+		const blocked = await client.req("GET", "/api/characters");
+		assert.equal(blocked.status, 403);
+		const pw = await client.req("POST", "/api/account/password", {body: {current: created.data.tempPassword, next: `${name} has a long passphrase`}});
+		assert.equal(pw.status, 200);
+		assert.equal((await client.req("GET", "/api/characters")).status, 200);
+	}
+	assert.equal((await alice.req("GET", "/api/admin/users")).status, 403, "non-admins cannot use admin endpoints");
+});
+
+let aliceChar;
+let bobChar;
+
+test("characters are private to their owner", async () => {
+	const data = {...newCharacter({name: "Alice's Hero"}), levels: [{class: "fighter|tst", hp: null}]};
+	const created = await alice.req("POST", "/api/characters", {body: {data}});
+	assert.equal(created.status, 201);
+	aliceChar = created.data.character;
+	assert.equal((await bob.req("GET", `/api/characters/${aliceChar.id}`)).status, 404);
+	assert.equal((await bob.req("PUT", `/api/characters/${aliceChar.id}`, {body: {data, version: 1}})).status, 404);
+	assert.equal((await bob.req("DELETE", `/api/characters/${aliceChar.id}`)).status, 404);
+	assert.equal((await bob.req("POST", `/api/characters/${aliceChar.id}/clone`)).status, 404);
+	assert.equal((await bob.req("PATCH", `/api/characters/${aliceChar.id}/state`, {body: {state: {}}})).status, 404);
+	const b = await bob.req("POST", "/api/characters", {body: {data: {...newCharacter({name: "Bob's Hero"})}}});
+	bobChar = b.data.character;
+});
+
+test("character writes validate input and use optimistic versioning", async () => {
+	const bad = await alice.req("POST", "/api/characters", {body: {data: {name: 123}}});
+	assert.equal(bad.status, 400);
+	const ok = await alice.req("PUT", `/api/characters/${aliceChar.id}`, {body: {data: {...newCharacter({name: "Renamed"})}, version: 1}});
+	assert.equal(ok.status, 200);
+	const stale = await alice.req("PUT", `/api/characters/${aliceChar.id}`, {body: {data: {...newCharacter({name: "Stale"})}, version: 1}});
+	assert.equal(stale.status, 409);
+	const big = await alice.req("POST", "/api/characters", {body: JSON.stringify({data: {name: "x", details: {notes: "y".repeat(3 * 1024 * 1024)}}})});
+	assert.equal(big.status, 413);
+	const broken = await alice.req("POST", "/api/characters", {body: "{not json"});
+	assert.equal(broken.status, 400);
+});
+
+test("party roles: members cannot act as DM; secrets and hidden combatants stay hidden", async () => {
+	const p = await alice.req("POST", "/api/parties", {body: {name: "Table", ruleset: "2024", sourcePolicy: {mode: "whitelist", list: ["TST"]}}});
+	assert.equal(p.status, 201);
+	const party = p.data.party;
+	assert.match(party.inviteCode, /^[A-Z0-9]{8}$/);
+	// Bob cannot join with Alice's character, but can with his own.
+	assert.equal((await bob.req("POST", "/api/parties/join", {body: {code: party.inviteCode, characterId: aliceChar.id}})).status, 404);
+	assert.equal((await bob.req("POST", "/api/parties/join", {body: {code: "AAAAAAAA", characterId: bobChar.id}})).status, 404);
+	const joined = await bob.req("POST", "/api/parties/join", {body: {code: party.inviteCode, characterId: bobChar.id}});
+	assert.equal(joined.status, 200);
+	assert.equal(joined.data.party.inviteCode, undefined, "players do not see the invite code");
+	// DM-only actions
+	assert.equal((await bob.req("PUT", `/api/parties/${party.id}`, {body: {name: "Mine now"}})).status, 403);
+	assert.equal((await bob.req("PUT", `/api/parties/${party.id}/initiative`, {body: {initiative: {combatants: []}}})).status, 403);
+	// DM can see the member's character and change its play state, but not its build
+	assert.equal((await alice.req("GET", `/api/characters/${bobChar.id}`)).status, 200);
+	assert.equal((await alice.req("PATCH", `/api/characters/${bobChar.id}/state`, {body: {state: {hp: {current: 3, temp: 0}}}})).status, 200);
+	assert.equal((await alice.req("PUT", `/api/characters/${bobChar.id}`, {body: {data: newCharacter({name: "x"}), version: 2}})).status, 403);
+	// Initiative redaction
+	const init = {round: 1, turn: 0, combatants: [
+		{kind: "npc", name: "Ambusher", init: 15, hp: 30, hpMax: 30, ac: 15, hidden: true},
+		{kind: "npc", name: "Goblin", init: 12, hp: 4, hpMax: 10, ac: 13},
+		{kind: "pc", name: "Bob's Hero", characterId: bobChar.id, init: 10},
+		{kind: "pc", name: "Intruder", characterId: aliceChar.id, init: 30},
+	]};
+	const put = await alice.req("PUT", `/api/parties/${party.id}/initiative`, {body: {initiative: init}});
+	assert.equal(put.status, 200);
+	assert.equal(put.data.initiative.combatants.length, 3, "PCs that are not party members are dropped");
+	const seen = await bob.req("GET", `/api/parties/${party.id}/initiative`);
+	assert.deepEqual(seen.data.initiative.combatants.map(c => c.name), ["Goblin", "Bob's Hero"]);
+	const gob = seen.data.initiative.combatants[0];
+	assert.equal(gob.hp, undefined);
+	assert.equal(gob.ac, undefined);
+	assert.equal(gob.status, "bloodied");
+	assert.equal(seen.data.initiative.currentId, null, "current hidden combatant is not revealed");
+	// Secret rolls
+	const secret = await alice.req("POST", `/api/parties/${party.id}/rolls`, {body: {expression: "1d20", label: "Stealth check", secret: true}});
+	assert.equal(secret.status, 201);
+	const pub = await bob.req("POST", `/api/parties/${party.id}/rolls`, {body: {expression: "2d6+3", label: "Damage", characterId: bobChar.id}});
+	assert.equal(pub.status, 201);
+	const bobLog = await bob.req("GET", `/api/parties/${party.id}/log`);
+	assert.ok(bobLog.data.log.every(e => !e.secret));
+	assert.equal(bobLog.data.log.length, 1);
+	assert.equal((await alice.req("GET", `/api/parties/${party.id}/log`)).data.log.length, 2);
+	assert.equal((await bob.req("POST", `/api/parties/${party.id}/rolls`, {body: {expression: "1d20", characterId: aliceChar.id}})).status, 403, "cannot roll as someone else's character");
+	assert.equal((await bob.req("POST", `/api/parties/${party.id}/rolls`, {body: {expression: "999d999999"}})).status, 400);
+	// Outsiders see nothing
+	const carol = new Client();
+	const reg = await carol.req("POST", "/api/register", {body: {username: "carol", password: "carol has a passphrase"}});
+	assert.equal(reg.status, 403, "registration closed by default");
+	assert.equal((await new Client().req("GET", `/api/parties/${party.id}`)).status, 401);
+});
+
+test("homebrew uploads are validated and cannot shadow official sources", async () => {
+	const plain = {_meta: {sources: [{json: "PlainBrew"}]}, feat: [{name: "Plain", source: "PlainBrew", entries: ["x"]}]};
+	assert.equal((await bob.req("POST", "/api/homebrew", {body: {json: JSON.stringify(plain)}})).status, 403, "only admins upload by default");
+	assert.equal((await bob.req("PUT", "/api/admin/settings", {body: {homebrewUploads: "users"}})).status, 403);
+	assert.equal((await admin.req("PUT", "/api/admin/settings", {body: {homebrewUploads: "users"}})).status, 200);
+	const phb = {_meta: {sources: [{json: "PHB", full: "Fake"}]}, spell: [{name: "Bolt", source: "PHB", level: 9}]};
+	assert.equal((await bob.req("POST", "/api/homebrew", {body: {json: JSON.stringify(phb)}})).status, 400, "known official source");
+	const shadow = {_meta: {sources: [{json: "TST", full: "Fake"}]}, spell: [{name: "Bolt", source: "TST", level: 9}]};
+	assert.equal((await bob.req("POST", "/api/homebrew", {body: {json: JSON.stringify(shadow)}})).status, 400);
+	const noMatch = {_meta: {sources: [{json: "MyBrew"}]}, spell: [{name: "Spoof", source: "TST", level: 1}]};
+	assert.equal((await bob.req("POST", "/api/homebrew", {body: {json: JSON.stringify(noMatch)}})).status, 400);
+	const evil = '{"_meta":{"sources":[{"json":"MyBrew","full":"My Brew"}]},"feat":[{"name":"Brew Feat","source":"MyBrew","__proto__":{"polluted":1},"entries":["x"]}],"unknownProp":[1]}';
+	const ok = await bob.req("POST", "/api/homebrew", {body: {json: evil, name: "My Brew"}});
+	assert.equal(ok.status, 201);
+	assert.equal(ok.data.homebrew.count, 1);
+	assert.equal(({}).polluted, undefined);
+	const list = await alice.req("GET", "/api/homebrew");
+	assert.equal(list.data.homebrew.length, 1);
+	assert.equal((await alice.req("DELETE", `/api/homebrew/${ok.data.homebrew.id}`)).status, 403, "only uploader or admin may delete");
+	assert.equal((await bob.req("DELETE", `/api/homebrew/${ok.data.homebrew.id}`)).status, 200);
+});
+
+test("hostile homebrew cannot pollute prototypes or block the server", async () => {
+	const evil = {_meta: {sources: [{json: "EvilBrew", full: "Evil"}]}, spell: [
+		{name: "Parent", source: "EvilBrew", level: 1, entries: ["a".repeat(60)]},
+		{name: "Child", source: "EvilBrew", _copy: {name: "Parent", source: "EvilBrew", _mod: {
+			_: {mode: "setProp", prop: "__proto__.disabled", value: true},
+			"x.__proto__": {mode: "setProp", prop: "y", value: 1},
+			entries: {mode: "replaceTxt", replace: "(a|a|a)+z", with: "", tagInsensitive: true},
+		}}},
+	]};
+	const up = await bob.req("POST", "/api/homebrew", {body: {json: JSON.stringify(evil)}});
+	assert.equal(up.status, 201);
+	const t0 = Date.now();
+	assert.equal((await alice.req("GET", "/api/health")).status, 200);
+	assert.ok(Date.now() - t0 < 2000, "server answers while the build runs");
+	await app.data.rebuild();
+	assert.equal(({}).disabled, undefined, "Object.prototype untouched");
+	assert.equal((await admin.req("GET", "/api/session")).data.user.username, "gamemaster", "admins can still sign in");
+	assert.equal(app.data.status.state, "ready");
+	assert.equal((await bob.req("DELETE", `/api/homebrew/${up.data.homebrew.id}`)).status, 200);
+});
+
+test("homebrew that breaks the build budget is quarantined and the data stays available", async () => {
+	const saved = {mem: app.data.cfg.buildMemoryMb, proc: app.data.cfg.buildProcessTimeoutMs};
+	app.data.cfg.buildMemoryMb = 256;
+	app.data.cfg.buildProcessTimeoutMs = 15_000;
+	try {
+		// A _copy chain whose copies grow with every step: memory use explodes during the build.
+		const spells = [{name: "Bomb 0", source: "BombBrew", level: 1, entries: ["x".repeat(2000)]}];
+		for (let i = 1; i < 3000; i++) spells.push({name: `Bomb ${i}`, source: "BombBrew", _copy: {name: `Bomb ${i - 1}`, source: "BombBrew", _mod: {entries: {mode: "appendArr", items: "y".repeat(2000)}}}});
+		const up = await bob.req("POST", "/api/homebrew", {body: {json: JSON.stringify({_meta: {sources: [{json: "BombBrew"}]}, spell: spells})}});
+		assert.equal(up.status, 201);
+		await app.data.rebuild();
+		const list = await alice.req("GET", "/api/homebrew");
+		const bomb = list.data.homebrew.find(b => b.id === up.data.homebrew.id);
+		assert.ok(bomb.quarantined, "bomb quarantined");
+		assert.equal(app.data.status.state, "ready");
+		assert.equal((await alice.req("GET", "/api/data/compendium")).status, 200, "data still served");
+		assert.equal((await bob.req("POST", `/api/homebrew/${bomb.id}/release`)).status, 403, "only admins release");
+		assert.equal((await bob.req("DELETE", `/api/homebrew/${bomb.id}`)).status, 200);
+
+		// A harmless file uploaded together with a bomb is not quarantined with it.
+		const innocent = {_meta: {sources: [{json: "NiceBrew"}]}, feat: [{name: "Nice Feat", source: "NiceBrew", entries: ["fine"]}]};
+		const bomb2 = {_meta: {sources: [{json: "BombBrew2"}]}, spell: spells.map(x => JSON.parse(JSON.stringify(x).replaceAll("BombBrew", "BombBrew2")))};
+		const [u1, u2] = await Promise.all([
+			bob.req("POST", "/api/homebrew", {body: {json: JSON.stringify(innocent)}}),
+			bob.req("POST", "/api/homebrew", {body: {json: JSON.stringify(bomb2)}}),
+		]);
+		assert.equal(u1.status, 201);
+		assert.equal(u2.status, 201);
+		await app.data.rebuild();
+		const after = (await alice.req("GET", "/api/homebrew")).data.homebrew;
+		assert.equal(after.find(b => b.id === u1.data.homebrew.id).quarantined, null, "innocent file stays active");
+		assert.ok(after.find(b => b.id === u2.data.homebrew.id).quarantined, "bomb quarantined");
+		for (const b of after) await bob.req("DELETE", `/api/homebrew/${b.id}`);
+	} finally {
+		app.data.cfg.buildMemoryMb = saved.mem;
+		app.data.cfg.buildProcessTimeoutMs = saved.proc;
+	}
+});
+
+test("deeply nested request bodies are rejected without parsing", async () => {
+	const deep = "[".repeat(5000) + "]".repeat(5000);
+	const r = await alice.req("POST", "/api/characters", {body: `{"a":${deep}}`});
+	assert.equal(r.status, 400);
+});
+
+test("behind a proxy: only the last forwarded address counts, and failed logins do not lock out the owner", async () => {
+	const storageDir = await tempDir("ledger-srv-proxy-");
+	const cfg2 = {...loadConfig({}), storageDir, cacheDir: path.join(storageDir, "cache"), staticDir: path.join(storageDir, "none"), port: 0, host: "127.0.0.1", logRequests: false, trustProxy: true};
+	const saved = process.env.FIVETOOLS_DIR;
+	delete process.env.FIVETOOLS_DIR;
+	const app2 = await createServer(cfg2, {log: () => {}});
+	process.env.FIVETOOLS_DIR = saved;
+	const addr = await app2.start();
+	const b2 = `http://127.0.0.1:${addr.port}`;
+	const post = (url, body, xff) => fetch(b2 + url, {method: "POST", headers: {"Content-Type": "application/json", "X-Requested-With": "ledger", "X-Forwarded-For": xff}, body: JSON.stringify(body)});
+	try {
+		const token = (await fs.readFile(path.join(storageDir, "setup-token.txt"), "utf8")).trim();
+		assert.equal((await post("/api/setup", {username: "warden", password: "warden passphrase"}, "127.0.0.1")).status, 403, "forwarded loopback does not skip the setup token");
+		assert.equal((await post("/api/setup", {token, username: "warden", password: "warden passphrase"}, "10.0.0.5")).status, 201);
+		for (let i = 0; i < 8; i++) assert.equal((await post("/api/login", {username: "warden", password: "wrong guess"}, `1.2.3.${i}, 10.0.0.66`)).status, 401);
+		assert.equal((await post("/api/login", {username: "warden", password: "wrong guess"}, "9.9.9.9, 10.0.0.66")).status, 429, "forged first entries do not reset the limit");
+		assert.equal((await post("/api/login", {username: "warden", password: "warden passphrase"}, "10.0.0.5")).status, 200, "owner from another address can sign in");
+	} finally {
+		await app2.stop();
+	}
+});
+
+test("path traversal and bad image paths are rejected", async () => {
+	for (const p of ["/api/img/..%2F..%2Fetc%2Fpasswd.png", "/api/img/%2Fetc%2Fpasswd.png", "/api/img/https:%2F%2Fevil.example%2Fx.png", "/api/img/a/b.svg"]) {
+		const r = await alice.req("GET", p);
+		assert.ok([400, 404].includes(r.status), `${p} -> ${r.status}`);
+	}
+	const unauth = await new Client().req("GET", "/api/img/races/x.webp");
+	assert.equal(unauth.status, 401);
+	const res = await fetch(`${base}/..%2F..%2Fpackage.json`);
+	assert.ok([403, 404].includes(res.status));
+});
+
+test("monster search requires auth and returns indexed data", async () => {
+	assert.equal((await new Client().req("GET", "/api/data/monsters?q=gob")).status, 401);
+	const r = await alice.req("GET", "/api/data/monsters?q=test");
+	const dragon = r.data.results.find(m => m.name === "Test Dragon");
+	assert.equal(dragon.init, 12, "2024 initiative: DEX mod + 2x PB(CR17)");
+});
+
+test("admins can hide sources and single entries for the whole server", async () => {
+	const names = async () => {
+		const c = await alice.req("GET", "/api/data/compendium");
+		return {spells: c.data.spell.map(x => x.name), races: c.data.race.map(x => `${x.name}|${x.source}`), sources: c.data.sources};
+	};
+	const before = await names();
+	assert.ok(before.spells.includes("Bolt"));
+	assert.equal((await bob.req("PUT", "/api/admin/content", {body: {mode: "blacklist", sources: [], entities: []}})).status, 403);
+	assert.equal((await admin.req("PUT", "/api/admin/content", {body: {mode: "blacklist", sources: ["TS1"], entities: [{kind: "spell", name: "Bolt", source: "TST"}]}})).status, 202);
+	await app.data.rebuild();
+	const after = await names();
+	assert.ok(!after.spells.includes("Bolt"), "single entry hidden");
+	assert.ok(!after.races.some(r => r.endsWith("|TS1")), "blocked source hidden");
+	assert.ok(after.sources.find(x => x.id === "TS1")?.blocked, "source marked as blocked");
+	const view = await admin.req("GET", "/api/admin/content");
+	assert.equal(view.data.policy.entities.length, 1);
+	assert.equal((await admin.req("PUT", "/api/admin/content", {body: {mode: "sideways", sources: [], entities: []}})).status, 400);
+	assert.equal((await admin.req("PUT", "/api/admin/content", {body: {mode: "blacklist", sources: [], entities: [{kind: "planet", name: "x", source: "y"}]}})).status, 400);
+	assert.equal((await admin.req("PUT", "/api/admin/content", {body: {mode: "blacklist", sources: [], entities: []}})).status, 202);
+	await app.data.rebuild();
+	assert.ok((await names()).spells.includes("Bolt"));
+});
+
+test("pictures follow the content policy and the served data", async () => {
+	const img = await alice.req("GET", "/api/img/races/TST/Testling.png", {raw: true});
+	assert.equal(img.status, 200);
+	assert.equal(img.headers.get("content-type"), "image/png");
+	await img.arrayBuffer();
+	assert.equal((await alice.req("GET", "/api/img/races/TST/Unused.png")).status, 404, "a file that no entry uses is not served");
+	assert.equal((await admin.req("PUT", "/api/admin/content", {body: {mode: "blacklist", sources: ["TS1"], entities: [{kind: "race", name: "Testling", source: "TST"}]}})).status, 202);
+	await app.data.rebuild();
+	assert.equal((await alice.req("GET", "/api/img/races/TST/Testling.png")).status, 404, "blocked entry: picture hidden");
+	assert.equal((await alice.req("GET", "/api/img/races/TS1/Oldling.png")).status, 404, "blocked source: picture hidden");
+	const c = await alice.req("GET", "/api/data/compendium");
+	assert.deepEqual(Object.keys(c.data.images).filter(k => k.startsWith("race|")), [], "no picture entries for blocked content");
+	assert.equal((await admin.req("PUT", "/api/admin/content", {body: {mode: "blacklist", sources: [], entities: []}})).status, 202);
+	await app.data.rebuild();
+	assert.equal((await alice.req("GET", "/api/img/races/TST/Testling.png", {raw: true})).status, 200);
+});
+
+test("content policy input: source ids and names without control characters", async () => {
+	const put = body => admin.req("PUT", "/api/admin/content", {body: {mode: "blacklist", sources: [], entities: [], ...body}});
+	assert.equal((await put({sources: ["T\u0435st\u202e"]})).status, 400, "bidi override and Cyrillic letters");
+	assert.equal((await put({sources: ["x".repeat(81)]})).status, 400);
+	assert.equal((await put({entities: [{kind: "spell", name: "Bolt\u202e", source: "TST"}]})).status, 400);
+	assert.equal((await put({sources: ["HomebrewSource-2 (v1.5)"], entities: [{kind: "spell", name: "Bigby's Hånd", source: "TST"}]})).status, 202);
+	assert.equal((await put({})).status, 202);
+	await app.data.rebuild();
+});
+
+/** A second server without data, for tests that need their own rate limits and users. */
+async function isolatedServer () {
+	const storageDir = await tempDir("ledger-srv-iso-");
+	const cfg = {...loadConfig({}), storageDir, cacheDir: path.join(storageDir, "cache"), staticDir: path.join(storageDir, "none"), port: 0, host: "127.0.0.1", logRequests: false};
+	const saved = process.env.FIVETOOLS_DIR;
+	delete process.env.FIVETOOLS_DIR;
+	const server = await createServer(cfg, {log: () => {}});
+	process.env.FIVETOOLS_DIR = saved;
+	const addr = await server.start();
+	const url = `http://127.0.0.1:${addr.port}`;
+	const call = async (method, p, {body, cookie} = {}) => {
+		const res = await fetch(url + p, {method, headers: {"X-Requested-With": "ledger", ...(body ? {"Content-Type": "application/json"} : {}), ...(cookie ? {Cookie: cookie} : {})}, body: body ? JSON.stringify(body) : undefined});
+		const setCookies = res.headers.getSetCookie();
+		let data = null;
+		try {
+			data = await res.json();
+		} catch { /* not json */ }
+		return {status: res.status, data, setCookies, session: setCookies.find(c => c.startsWith("ledger_sid="))?.split(";")[0], device: setCookies.find(c => c.startsWith("ledger_dev=")) || null};
+	};
+	return {server, url, call};
+}
+
+test("a browser that signed in before keeps its own sign-in budget", async () => {
+	const {server, call} = await isolatedServer();
+	try {
+		const setup = await call("POST", "/api/setup", {body: {username: "keeper", password: "keeper passphrase"}});
+		assert.equal(setup.status, 201);
+		assert.ok(setup.device, "device cookie after sign-in");
+		assert.match(setup.device, /Path=\/api\/login/);
+		assert.match(setup.device, /HttpOnly/);
+		const device = setup.device.split(";")[0];
+		// Someone on the same network guesses the password: that address is locked.
+		for (let i = 0; i < 8; i++) assert.equal((await call("POST", "/api/login", {body: {username: "keeper", password: "wrong guess"}})).status, 401);
+		assert.equal((await call("POST", "/api/login", {body: {username: "keeper", password: "keeper passphrase"}})).status, 429);
+		// The owner's browser still signs in.
+		assert.equal((await call("POST", "/api/login", {body: {username: "keeper", password: "keeper passphrase"}, cookie: device})).status, 200);
+		// A forged or foreign device cookie does not help.
+		assert.equal((await call("POST", "/api/login", {body: {username: "keeper", password: "keeper passphrase"}, cookie: "ledger_dev=AAAAAAAAAAAAAAAA.forgedforgedforgedforgedforged12"})).status, 429);
+		// Failed guesses with the device cookie count against that cookie only.
+		for (let i = 0; i < 8; i++) assert.equal((await call("POST", "/api/login", {body: {username: "keeper", password: "wrong guess"}, cookie: device})).status, 401);
+		assert.equal((await call("POST", "/api/login", {body: {username: "keeper", password: "keeper passphrase"}, cookie: device})).status, 429);
+	} finally {
+		await server.stop();
+	}
+});
+
+/** Opens a party event stream; resolves "ended" when the server closes it, or "open" after ms. */
+async function openStream (url, cookie) {
+	const res = await fetch(url, {headers: {Cookie: cookie}});
+	assert.equal(res.status, 200);
+	const reader = res.body.getReader();
+	await reader.read(); // "retry:" line
+	return {
+		closedWithin: ms => Promise.race([
+			(async () => {
+				for (;;) if ((await reader.read()).done) return "ended";
+			})(),
+			new Promise(resolve => setTimeout(() => resolve("open"), ms)),
+		]),
+		cancel: () => reader.cancel().catch(() => {}),
+	};
+}
+
+test("live party streams end when the session ends", async () => {
+	const {server, url, call} = await isolatedServer();
+	const streams = [];
+	try {
+		const admin2 = (await call("POST", "/api/setup", {body: {username: "boss", password: "boss passphrase"}})).session;
+		const temp = (await call("POST", "/api/admin/users", {body: {username: "dana"}, cookie: admin2})).data.tempPassword;
+		let dana = (await call("POST", "/api/login", {body: {username: "dana", password: temp}})).session;
+		assert.equal((await call("POST", "/api/account/password", {body: {current: temp, next: "dana passphrase one"}, cookie: dana})).status, 200);
+		const party = (await call("POST", "/api/parties", {body: {name: "Stream Test", ruleset: "2024"}, cookie: dana})).data.party;
+		assert.ok(party?.id);
+		const events = `${url}/api/parties/${party.id}/events`;
+
+		// Password change in another browser ends the streams of the other sessions.
+		const s1 = await openStream(events, dana);
+		streams.push(s1);
+		const other = (await call("POST", "/api/login", {body: {username: "dana", password: "dana passphrase one"}})).session;
+		assert.equal((await call("POST", "/api/account/password", {body: {current: "dana passphrase one", next: "dana passphrase two"}, cookie: other})).status, 200);
+		assert.equal(await s1.closedWithin(2000), "ended", "old session: stream closed after the password change");
+
+		// Disabling the account ends its streams.
+		const s2 = await openStream(events, other);
+		streams.push(s2);
+		const users = (await call("GET", "/api/admin/users", {cookie: admin2})).data.users;
+		const danaId = users.find(u => u.username === "dana").id;
+		assert.equal((await call("PATCH", `/api/admin/users/${danaId}`, {body: {disabled: true}, cookie: admin2})).status, 200);
+		assert.equal(await s2.closedWithin(2000), "ended", "disabled user: stream closed");
+
+		// Sign-out ends the stream of that session.
+		assert.equal((await call("PATCH", `/api/admin/users/${danaId}`, {body: {disabled: false}, cookie: admin2})).status, 200);
+		dana = (await call("POST", "/api/login", {body: {username: "dana", password: "dana passphrase two"}})).session;
+		const s3 = await openStream(events, dana);
+		streams.push(s3);
+		assert.equal(await s3.closedWithin(300), "open", "a valid session keeps its stream");
+		assert.equal((await call("POST", "/api/logout", {cookie: dana})).status, 200);
+		assert.equal(await s3.closedWithin(2000), "ended", "signed out: stream closed");
+	} finally {
+		for (const s of streams) await s.cancel();
+		await server.stop();
+	}
+});
+
+test("compendium is served compressed with ETag revalidation", async () => {
+	const res = await alice.req("GET", "/api/data/compendium", {raw: true, headers: {"Accept-Encoding": "gzip"}});
+	assert.equal(res.status, 200);
+	const etag = res.headers.get("etag");
+	assert.ok(etag);
+	await res.arrayBuffer();
+	const again = await alice.req("GET", "/api/data/compendium", {raw: true, headers: {"If-None-Match": etag}});
+	assert.equal(again.status, 304);
+});
+
+test("logout invalidates the session server-side", async () => {
+	const c = new Client();
+	await c.req("POST", "/api/login", {body: {username: "alice", password: "alice has a long passphrase"}});
+	const stolen = c.cookie;
+	assert.equal((await c.req("GET", "/api/characters")).status, 200);
+	await c.req("POST", "/api/logout");
+	const replay = new Client();
+	replay.cookie = stolen;
+	assert.equal((await replay.req("GET", "/api/characters")).status, 401);
+});

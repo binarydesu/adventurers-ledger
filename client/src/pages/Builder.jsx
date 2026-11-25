@@ -1,0 +1,536 @@
+// Guided character builder: steps in 2024-PHB order, freely navigable, with a live preview.
+import {useEffect, useMemo, useState} from "react";
+import {useApp} from "../lib/app.jsx";
+import {useT} from "../i18n/index.js";
+import {navigate} from "../lib/router.js";
+import {useCharacter} from "../lib/character.js";
+import {Spinner, DiceButton, SourceBadge, DieIcon, PortraitPicker, IntField} from "../components/ui.jsx";
+import {ListDetail} from "../components/ListDetail.jsx";
+import {EntityView} from "../components/EntityView.jsx";
+import {Entries} from "../components/Entries.jsx";
+import {ChoiceList} from "../components/Choices.jsx";
+import {availableOptions, fillPending, assignArray, STANDARD_ARRAY, classAbilityPriority} from "@shared/engine/randomize.js";
+import {equipmentLines, equipmentTypeChoices, applyStartingEquipment, itemGroupChoices, itemRefName} from "@shared/engine/equipment.js";
+import {getClassFeature, classKey} from "@shared/engine/data-index.js";
+import {getAnyItem} from "@shared/engine/data-index.js";
+import {randomName, generateBackstory} from "@shared/engine/generators.js";
+import {ABILITIES, entKey, fmtMod, abilityMod, POINT_COST} from "@shared/util.js";
+import {cryptoRandInt, parseDice, rollDice} from "@shared/dice.js";
+
+export const STEPS = ["class", "background", "species", "abilities", "equipment", "spells", "details", "review"];
+
+/** Which builder step a choice or pool belongs to. */
+export function stepOf (c) {
+	if (c.kind === "spell" || c.kind === "optionalfeature" || c.kind === "mastery" || c.kind === "expertise") return "spells";
+	if (c.id === "abilities") return "abilities";
+	if (c.id === "species") return "species";
+	if (c.id === "background") return "background";
+	const o = c.origin || {};
+	const root = o.type === "feat" ? o.from || {} : o;
+	if (root.type === "species") return "species";
+	if (root.type === "background") return "background";
+	if (root.type === "optionalfeature") return "spells";
+	return "class";
+}
+
+/** True while a character with starting equipment has neither items nor money: nothing was added yet. */
+function equipmentMissing (char, idx) {
+	if (!char || !idx) return false;
+	const hasStart = idx.classes.get(char.levels?.[0]?.class)?.startingEquipment || idx.backgrounds.get(char.background?.key)?.startingEquipment;
+	const money = Object.values(char.currency || {}).some(v => Number(v) > 0);
+	return Boolean(hasStart) && !(char.inventory || []).length && !money;
+}
+
+function useStepCounts (result, char, idx) {
+	return useMemo(() => {
+		const counts = Object.fromEntries(STEPS.map(s => [s, 0]));
+		if (!result) return counts;
+		for (const c of result.choices) if (c.missing) counts[stepOf(c)]++;
+		for (const p of result.pools) if (p.value.length < Math.min(p.limit, p.options.length)) counts.spells++;
+		if (equipmentMissing(char, idx)) counts.equipment++;
+		return counts;
+	}, [result, char, idx]);
+}
+
+function Preview ({result, char}) {
+	const t = useT();
+	const s = result.sheet;
+	return <div className="preview">
+		<div className="stats">
+			<div className="stats__name"><span>{char.name || "—"}</span></div>
+			<div className="stats__sub">{[s.species?.name, s.classes.map(c => `${c.name} ${c.level}`).join(" / "), s.background?.name].filter(Boolean).join(" · ")}</div>
+			<dl className="stats__meta">
+				<dt>{t("sheet.ac")}</dt><dd>{s.ac.value}</dd>
+				<dt>{t("sheet.hp")}</dt><dd>{s.hp.max}</dd>
+				<dt>{t("sheet.speed")}</dt><dd>{s.speed.walk} ft.</dd>
+				<dt>{t("sheet.initiative")}</dt><dd>{fmtMod(s.initiative)}</dd>
+				<dt>{t("sheet.pb")}</dt><dd>{fmtMod(s.pb)}</dd>
+			</dl>
+			<div className="ability-grid" style={{gridTemplateColumns: "repeat(3, 1fr)"}}>{ABILITIES.map(ab => <div key={ab} className="ability-box">
+				<div className="abbr">{t(`abilityShort.${ab}`)}</div><div className="score" style={{fontSize: 17}}>{s.scores[ab]}</div><div className="mod">{fmtMod(s.mod[ab])}</div>
+			</div>)}</div>
+			<p className="small mt">{t("sheet.skills")}: {Object.entries(s.skills).filter(([, v]) => v.prof).map(([k, v]) => `${k}${v.prof === 2 ? "*" : ""}`).join(", ") || "—"}</p>
+			{result.pending ? <p className="small"><span className="pill pill--warn">{t("builder.open", {n: result.pending})}</span></p> : <p className="small"><span className="pill pill--ok">{t("roster.ready")}</span></p>}
+		</div>
+	</div>;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Steps
+
+/**
+ * After a pick, a step shows the chosen entry in one line, with its decisions right below it.
+ * "Change" opens the list again; "Show details" shows the full text.
+ */
+function ChosenSummary ({name, source, meta, onChange, detail}) {
+	const t = useT();
+	const [open, setOpen] = useState(false);
+	return <div className="panel chosen-summary">
+		<div className="panel__body row wrap">
+			<span className="chosen-summary__check" aria-hidden="true">{"✓"}</span>
+			<b className="chosen-summary__name">{name}</b>
+			<SourceBadge source={source} />
+			{meta ? <span className="small muted">{meta}</span> : null}
+			<span className="grow" />
+			<button type="button" className="btn btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t("builder.hideDetails") : t("builder.showDetails")}</button>
+			<button type="button" className="btn btn-sm" onClick={onChange}>{t("builder.change")}</button>
+		</div>
+		{open ? <div className="panel__body chosen-summary__detail">{detail}</div> : null}
+	</div>;
+}
+
+/** The list while the player browses, otherwise the summary of the chosen entry. list(done) renders the list; call done() after a pick. */
+function PickStep ({chosenItem, list, detail, listLabel}) {
+	const t = useT();
+	const [browsing, setBrowsing] = useState(!chosenItem);
+	useEffect(() => {
+		if (!chosenItem) setBrowsing(true);
+	}, [chosenItem]);
+	if (chosenItem && !browsing) return <ChosenSummary name={chosenItem.name} source={chosenItem.source} meta={chosenItem.meta} onChange={() => setBrowsing(true)} detail={detail(chosenItem)} />;
+	return <>
+		{chosenItem ? <div className="row mb"><button type="button" className="btn btn-sm" onClick={() => setBrowsing(false)}>{t("builder.keep", {name: chosenItem.name})}</button></div> : null}
+		{list(() => setBrowsing(false))}
+	</>;
+}
+
+function ClassStep ({ctx}) {
+	const t = useT();
+	const {idx} = useApp();
+	const {char, update, result, opts} = ctx;
+	const levels = char.levels || [];
+	// A reskinned class (for example the World of Warcraft "Druid") says which class it is based on.
+	const items = useMemo(() => opts.classes.map(c => ({key: classKey(c), name: c.name, source: c.source,
+		meta: [`d${c.hd?.faces}`, c.reskinOf?.length ? t("builder.reskinOf", {name: String(c.reskinOf[0]).split("|").join(" ")}) : null].filter(Boolean).join(" · ")}))
+		.sort((a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source)), [opts, t]);
+	const firstKey = levels[0]?.class || null;
+	const choose = key => {
+		if (key === firstKey && levels.every(l => l.class === firstKey)) return;
+		const next = structuredClone(char);
+		if (!levels.length || levels.every(l => l.class === firstKey)) next.levels = Array.from({length: Math.max(1, levels.length)}, (_, i) => ({class: key, hp: levels[i]?.hp ?? null}));
+		next.subclasses = {};
+		if (!levels.length) {
+			const ab = next.abilities || {};
+			const prio = classAbilityPriority(idx.classes.get(key));
+			if ((ab.method || "standard") === "standard") next.abilities = {...ab, method: "standard", base: assignArray(STANDARD_ARRAY, prio)};
+			else if (ab.method === "roll" && ab.rolled?.length === 6) next.abilities = {...ab, base: assignArray(ab.rolled, prio)};
+		}
+		update(next);
+	};
+	const renderDetail = item => {
+		const cls = idx.classes.get(item.key);
+		const byLevel = {};
+		for (const ref of cls.classFeatures || []) {
+			const uid = typeof ref === "string" ? ref : ref.classFeature;
+			const f = getClassFeature(idx, uid);
+			if (f) (byLevel[f.level] ||= []).push(f);
+		}
+		return <EntityView kind="class" entity={cls} extra={<>
+			<table className="rd__table"><thead><tr><th>{t("common.level")}</th><th>{t("builder.classFeatures")}</th></tr></thead>
+				<tbody>{Object.entries(byLevel).map(([lvl, fs]) => <tr key={lvl}><td>{lvl}</td><td>{fs.map(f => f.name).join(", ")}</td></tr>)}</tbody></table>
+			{(byLevel[1] || []).map(f => <div key={f.name}><h4 className="rd__h rd__h--1">{f.name}</h4><Entries entries={f.entries} ctx={{label: f.name}} /></div>)}
+		</>} />;
+	};
+	const multiclass = new Set(levels.map(l => l.class)).size > 1;
+	return <>
+		{levels.length ? <div className="panel"><div className="panel__body row">
+			<b>{t("builder.levels")}:</b> {result.sheet.classes.map(c => `${c.name} ${c.level}${c.subclass ? ` (${c.subclass.name})` : ""}`).join(" / ")}
+			<span className="grow" />
+			<button className="btn btn-sm btn-primary" onClick={() => navigate(`/c/${ctx.id}/levelup`)}>{t("builder.addLevel")}</button>
+			{levels.length > 1 ? <button className="btn btn-sm" onClick={() => update({...char, levels: levels.slice(0, -1)})}>{t("builder.removeLevel")}</button> : null}
+		</div></div> : null}
+		{!multiclass ? <PickStep chosenItem={items.find(i => i.key === firstKey) || null} detail={renderDetail}
+			list={after => <ListDetail listLabel={t("builder.step.class")} items={items} chosenKey={firstKey} onChoose={key => {
+				choose(key);
+				after();
+			}} renderDetail={renderDetail} />} /> : null}
+		<h3 className="section-title">{t("builder.decisions")}</h3>
+		<ChoiceList result={result} char={char} onChange={update} filter={c => stepOf(c) === "class"} sourcePolicy={ctx.policy} />
+	</>;
+}
+
+function BaseAbilitiesInline ({result}) {
+	const t = useT();
+	return <div className="small muted mb">{ABILITIES.map(ab => `${t(`abilityShort.${ab}`)} ${result.sheet.scores[ab]}`).join(" · ")}</div>;
+}
+
+function BackgroundStep ({ctx}) {
+	const t = useT();
+	const {idx} = useApp();
+	const {char, update, result, opts} = ctx;
+	// The custom background (build your own) comes first, so it is easy to find.
+	const items = useMemo(() => opts.backgrounds.map(b => ({key: entKey(b.name, b.source), name: b.name, source: b.source, custom: Boolean(b._custom), meta: b._custom ? t("bg.customMeta") : null}))
+		.sort((a, b) => (b.custom - a.custom) || a.name.localeCompare(b.name)), [opts, t]);
+	return <>
+		{items.some(i => i.custom) ? <p className="small muted">{t("bg.customHint")}</p> : null}
+		<PickStep chosenItem={items.find(i => i.key === char.background?.key) || null} detail={item => <EntityView kind="background" entity={idx.backgrounds.get(item.key)} />}
+			list={after => <ListDetail listLabel={t("builder.step.background")} items={items} chosenKey={char.background?.key || null} onChoose={key => {
+				update({...char, background: {key}});
+				after();
+			}} renderDetail={item => <EntityView kind="background" entity={idx.backgrounds.get(item.key)} />} />} />
+		{idx.backgrounds.get(char.background?.key)?._custom ? <div className="field mt" style={{maxWidth: 420}}>
+			<label htmlFor="bg-name">{t("bg.customName")}</label>
+			<input id="bg-name" type="text" maxLength={80} value={char.background?.customName || ""} placeholder="Smuggler, Monster Hunter, …"
+				onChange={e => update({...char, background: {...char.background, customName: e.target.value}})} />
+		</div> : null}
+		<h3 className="section-title">{t("builder.decisions")}</h3>
+		<BaseAbilitiesInline result={result} />
+		<ChoiceList result={result} char={char} onChange={update} filter={c => stepOf(c) === "background"} sourcePolicy={ctx.policy} />
+	</>;
+}
+
+function SpeciesStep ({ctx}) {
+	const t = useT();
+	const {idx} = useApp();
+	const {char, update, result, opts} = ctx;
+	const items = useMemo(() => opts.species.map(r => ({key: entKey(r.name, r.source), name: r.name, source: r.source, meta: r._hasSubraces ? "…" : null})).sort((a, b) => a.name.localeCompare(b.name)), [opts]);
+	return <>
+		<PickStep chosenItem={items.find(i => i.key === char.species?.key) || null} detail={item => <EntityView kind="race" entity={idx.races.get(item.key)} />}
+			list={after => <ListDetail listLabel={t("builder.step.species")} items={items} chosenKey={char.species?.key || null} onChoose={key => {
+				const next = structuredClone(char);
+				next.species = {key};
+				for (const k of Object.keys(next.choices || {})) if (k.startsWith("species")) delete next.choices[k];
+				update(next);
+				after();
+			}} renderDetail={item => <EntityView kind="race" entity={idx.races.get(item.key)} />} />} />
+		<h3 className="section-title">{t("builder.decisions")}</h3>
+		<ChoiceList result={result} char={char} onChange={update} filter={c => stepOf(c) === "species"} sourcePolicy={ctx.policy} />
+	</>;
+}
+
+
+
+/** A legal 27-point buy that favors the class's main abilities: 15, 15, 15, 8, 8, 8. */
+function pointBuyFor (priority) {
+	const out = Object.fromEntries(ABILITIES.map(a => [a, 8]));
+	priority.slice(0, 3).forEach(a => {
+		out[a] = 15;
+	});
+	return out;
+}
+
+function AbilitiesStep ({ctx}) {
+	const t = useT();
+	const {idx} = useApp();
+	const {char, update, result} = ctx;
+	const method = char.abilities?.method || "standard";
+	const base = char.abilities?.base || {};
+	const cls = idx.classes.get(char.levels?.[0]?.class);
+	const setBase = (nextBase, extra = {}) => update({...char, abilities: {...char.abilities, ...extra, base: nextBase}});
+	const setMethod = m => {
+		const prio = classAbilityPriority(cls);
+		if (m === "standard") setBase(assignArray(STANDARD_ARRAY, prio), {method: m});
+		else if (m === "pointbuy") setBase(Object.fromEntries(ABILITIES.map(a => [a, 8])), {method: m});
+		// Back to dice: the scores are the rolled ones again, so the lists match.
+		else if (m === "roll" && char.abilities?.rolled?.length === 6) setBase(assignArray(char.abilities.rolled, prio), {method: m});
+		else setBase({...base}, {method: m});
+	};
+	const values = method === "roll" ? (char.abilities?.rolled || []) : STANDARD_ARRAY;
+	const spent = ABILITIES.reduce((a, ab) => a + (POINT_COST[base[ab]] ?? 99), 0);
+	// The formula text is local while the user types; only valid formulas are stored.
+	const [formula, setFormula] = useState(char.abilities?.rollFormula || "4d6kh3");
+	const formulaError = (() => {
+		try {
+			const terms = parseDice(formula);
+			if (!terms.some(x => x.type === "dice")) return t("abilities.formulaNoDice");
+			return null;
+		} catch (e) {
+			return e?.message || t("abilities.formulaInvalid");
+		}
+	})();
+	const [clamped, setClamped] = useState(false);
+	// Roll six scores with the formula and place them by the class's priorities.
+	const rollAll = () => {
+		if (formulaError) return;
+		const raw = Array.from({length: 6}, () => rollDice(formula).total);
+		const rolled = raw.map(v => Math.max(1, Math.min(30, v)));
+		setClamped(raw.some((v, i) => v !== rolled[i]) ? "clamped" : rolled.some(v => v < 3 || v > 18) ? "unusual" : false);
+		update({...char, abilities: {method: "roll", rollFormula: formula, rolled, base: assignArray(rolled, classAbilityPriority(cls))}});
+	};
+	const recommend = () => {
+		if (method === "roll" && values.length !== 6) return rollAll();
+		if (method === "roll") return setBase(assignArray(values, classAbilityPriority(cls)));
+		if (method === "pointbuy") return setBase(pointBuyFor(classAbilityPriority(cls)));
+		if (method === "manual") return setBase(assignArray(STANDARD_ARRAY, classAbilityPriority(cls)));
+		return setBase(assignArray(STANDARD_ARRAY, classAbilityPriority(cls)), {method: "standard"});
+	};
+	const swap = (ab, v) => {
+		const next = {...base};
+		const other = ABILITIES.find(x => x !== ab && next[x] === v);
+		if (other) next[other] = next[ab];
+		next[ab] = v;
+		setBase(next);
+	};
+	return <>
+		<div className="row mb" data-open={result.choices.find(c => c.id === "abilities")?.missing ? "true" : "false"}>
+			<b>{t("abilities.method")}:</b>
+			<div className="btn-group">{["standard", "pointbuy", "roll", "manual"].map(m => <button key={m} className={`btn btn-sm${method === m ? " active" : ""}`} onClick={() => setMethod(m)}>{t(`abilities.method.${m}`)}</button>)}</div>
+			{cls ? <button className="btn btn-sm" onClick={recommend}>{t("abilities.suggest", {cls: cls.name})}</button> : null}
+		</div>
+		{method === "pointbuy" ? <p className={spent > 27 ? "alert alert-danger" : "small"}>{t("abilities.pointsLeft", {n: 27 - spent})}</p> : null}
+		{method === "roll" ? <div className="row mb roll-row">
+			<label className="field" style={{margin: 0}}>
+				<span className="small"><b>{t("abilities.formula")}</b></span>
+				<input type="text" value={formula} maxLength={30} spellCheck={false} autoCapitalize="none" aria-invalid={Boolean(formulaError)} aria-describedby="formula-help"
+					onChange={e => setFormula(e.target.value.replace(/[^0-9dklhDKLH+\- ]/g, ""))} style={{width: 130}} />
+			</label>
+			<button className="btn btn-primary" disabled={Boolean(formulaError)} onClick={rollAll}><DieIcon /> {t("abilities.rollAll")}</button>
+			<span className="muted">{values.length ? values.join(", ") : t("abilities.rollFirst")}</span>
+			<span id="formula-help" className={`small${formulaError ? " text-danger" : " muted"}`} style={{flexBasis: "100%"}}>{formulaError ? `${t("abilities.formulaInvalid")} ${formulaError}` : t("abilities.formulaHint")}</span>
+			{clamped ? <span className="small text-warning" role="status" style={{flexBasis: "100%"}}>{t(clamped === "clamped" ? "abilities.clamped" : "abilities.unusual")}</span> : null}
+		</div> : null}
+		<div className="ability-grid">{ABILITIES.map(ab => {
+			const total = result.sheet.scores[ab];
+			const bonus = total - (base[ab] ?? 10);
+			return <div key={ab} className="ability-box">
+				<div className="abbr">{t(`ability.${ab}`)}</div>
+				{method === "standard" || method === "roll" ? <select value={base[ab] ?? ""} onChange={e => swap(ab, Number(e.target.value))} aria-label={t(`ability.${ab}`)}>
+					{[...new Set(values)].sort((a, b) => b - a).map(v => <option key={v} value={v}>{v}</option>)}
+				</select> : method === "pointbuy" ? <div className="row" style={{justifyContent: "center"}}>
+					<button className="btn btn-xs" disabled={(base[ab] ?? 8) <= 8} onClick={() => setBase({...base, [ab]: (base[ab] ?? 8) - 1})}>{"−"}</button>
+					<b>{base[ab] ?? 8}</b>
+					<button className="btn btn-xs" disabled={(base[ab] ?? 8) >= 15 || spent - (POINT_COST[base[ab]] ?? 0) + (POINT_COST[(base[ab] ?? 8) + 1] ?? 99) > 27} onClick={() => setBase({...base, [ab]: (base[ab] ?? 8) + 1})}>+</button>
+				</div> : <IntField min={1} max={30} value={base[ab] ?? 10} onCommit={n => setBase({...base, [ab]: n})} aria-label={t(`ability.${ab}`)} />}
+				<div className="small muted">{t("abilities.bonus")}: {bonus >= 0 ? `+${bonus}` : bonus}</div>
+				<div className="score">{total}</div>
+				<div className="mod">{fmtMod(abilityMod(total))}</div>
+			</div>;
+		})}</div>
+		<h3 className="section-title">{t("builder.decisions")}</h3>
+		<ChoiceList result={result} char={char} onChange={update} filter={c => c.type === "ability" || c.type === "asi"} sourcePolicy={ctx.policy} />
+	</>;
+}
+
+function EquipmentLines ({source, sel, setSel, label}) {
+	const t = useT();
+	const {idx} = useApp();
+	const lines = equipmentLines(source);
+	if (!lines.length) return null;
+	return <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("builder.equipmentFrom", {name: label})}</h3></div>
+		<div className="panel__body">{lines.map(line => {
+			const oi = line.options.length === 1 ? 0 : (sel.lines[line.id] ?? 0);
+			return <div key={line.id} className="mb">
+				{line.options.length > 1 ? <div className="chips mb">{line.options.map((o, i) => <button key={i} type="button" className={`chip${oi === i ? " on" : ""}`} onClick={() => setSel({...sel, lines: {...sel.lines, [line.id]: i}})}>{t("builder.option", {label: o.label || i + 1})}</button>)}</div> : null}
+				{line.options.map((o, i) => (oi === i ? <ul key={i} className="rd__list">{o.grants.map((g, gi) => {
+					if (g.gold) return <li key={gi}>{t("builder.goldOnly", {gp: g.gold / 100})}</li>;
+					if (g.special) return <li key={gi}>{g.special}</li>;
+					if (g.equipmentType) {
+						const choices = equipmentTypeChoices(idx, ctxRuleset(sel), g.equipmentType);
+						const k = `${line.id}:${i}:${gi}`;
+						return <li key={gi}>{g.qty > 1 ? `${g.qty}× ` : ""}<select value={sel.picks[k] || ""} onChange={e => setSel({...sel, picks: {...sel.picks, [k]: e.target.value}})}>
+							<option value="">{t("builder.pickItem")} ({g.equipmentType})</option>
+							{choices.map(c => <option key={c} value={c}>{getAnyItem(idx, c)?.name || c}</option>)}
+						</select></li>;
+					}
+					const k = `${line.id}:${i}:${gi}`;
+					const members = getAnyItem(idx, g.ref) ? null : itemGroupChoices(idx, g.ref);
+					if (members?.length) {
+						// An item group such as "Druidic Focus": pick the item (the first one by default).
+						return <li key={gi}>{g.qty > 1 ? `${g.qty}× ` : ""}{itemRefName(idx, g.ref)}:{" "}
+							<select aria-label={itemRefName(idx, g.ref)} value={sel.picks[k] || members[0]} onChange={e => setSel({...sel, picks: {...sel.picks, [k]: e.target.value}})}>
+								{members.map(m => <option key={m} value={m}>{getAnyItem(idx, m)?.name || m}</option>)}
+							</select></li>;
+					}
+					return <li key={gi}>{g.qty > 1 ? `${g.qty}× ` : ""}{itemRefName(idx, g.ref)}</li>;
+				})}</ul> : null))}
+			</div>;
+		})}</div>
+	</div>;
+}
+const ctxRuleset = sel => sel.ruleset;
+
+function EquipmentStep ({ctx}) {
+	const t = useT();
+	const {idx, toast} = useApp();
+	const {char, update} = ctx;
+	const cls = idx.classes.get(char.levels?.[0]?.class);
+	const chosenBg = idx.backgrounds.get(char.background?.key);
+	// 2014 custom background: "the equipment package from any background".
+	const [pkgFrom, setPkgFrom] = useState("");
+	const packages = useMemo(() => (chosenBg?._custom && !chosenBg.startingEquipment
+		? [...idx.backgrounds.values()].filter(b => b.startingEquipment && !b._custom && ctx.opts.backgrounds.includes(b)).sort((a, b) => a.name.localeCompare(b.name))
+		: []), [chosenBg, idx, ctx.opts]);
+	const bg = packages.length ? idx.backgrounds.get(pkgFrom) : chosenBg;
+	const [selCls, setSelCls] = useState({lines: {}, picks: {}, ruleset: char.ruleset});
+	const [selBg, setSelBg] = useState({lines: {}, picks: {}, ruleset: char.ruleset});
+	return <>
+		<p className="small muted">{t("builder.inventoryHint")}</p>
+		{packages.length ? <div className="field" style={{maxWidth: 420}}>
+			<label htmlFor="eq-pkg">{t("choice.backgroundEquipment")}</label>
+			<select id="eq-pkg" value={pkgFrom} onChange={e => setPkgFrom(e.target.value)}>
+				<option value="">{"—"}</option>
+				{packages.map(b => <option key={entKey(b.name, b.source)} value={entKey(b.name, b.source)}>{b.name} ({b.source})</option>)}
+			</select>
+		</div> : null}
+		{cls?.startingEquipment ? <EquipmentLines source={cls.startingEquipment} sel={selCls} setSel={setSelCls} label={cls.name} /> : null}
+		{bg?.startingEquipment ? <EquipmentLines source={bg.startingEquipment} sel={selBg} setSel={setSelBg} label={bg.name} /> : null}
+		{equipmentMissing(char, idx) ? <p className="small"><span className="tag tag-open">{t("choice.openTag")}</span> {t("builder.equipmentNotAdded")}</p> : null}
+		<div className="row" data-open={equipmentMissing(char, idx) ? "true" : "false"}>
+			<button className="btn btn-primary" onClick={() => {
+				// Lines with several options use option A unless the player picked another one.
+				const withDefaults = (src, sel) => ({...sel, lines: Object.fromEntries(equipmentLines(src).map(l => [l.id, sel.lines[l.id] ?? 0]))});
+				let next = char;
+				if (cls?.startingEquipment) next = applyStartingEquipment(next, idx, cls.startingEquipment, withDefaults(cls.startingEquipment, selCls));
+				if (bg?.startingEquipment) next = applyStartingEquipment(next, idx, bg.startingEquipment, withDefaults(bg.startingEquipment, selBg));
+				update(next);
+				toast(t("builder.equipmentApplied"), "success");
+			}}>{t("builder.applyEquipment")}</button>
+			<span className="muted small">{(char.inventory || []).length} items</span>
+		</div>
+	</>;
+}
+
+function SpellsStep ({ctx}) {
+	const t = useT();
+	const {char, update, result} = ctx;
+	const hasAny = result.pools.length || result.choices.some(c => stepOf(c) === "spells");
+	if (!hasAny) return <p className="muted">{t("builder.spellsNone")}</p>;
+	const sc = result.sheet.spellcasting;
+	return <>
+		{sc.classes.map(b => <p key={b.classKey} className="small"><b>{b.className}</b>: {t("sheet.spellDc")} {b.dc}, {t("sheet.spellAttack")} {fmtMod(b.attack)}{b.maxLevel ? `, max level ${b.maxLevel}` : ""}</p>)}
+		<ChoiceList result={result} char={char} onChange={update} filter={c => stepOf(c) === "spells"} poolFilter={() => true} sourcePolicy={ctx.policy} />
+	</>;
+}
+
+export function DetailsEditor ({char, update, result}) {
+	const t = useT();
+	const {idx, session, toast} = useApp();
+	const d = char.details || {};
+	const setD = (k, v) => update({...char, details: {...d, [k]: v}});
+	const textFields = ["alignment", "age", "height", "weight", "eyes", "skin", "hair", "faith"];
+	const longFields = ["personality", "ideals", "bonds", "flaws", "appearance", "backstory", "allies", "notes"];
+	return <>
+		<div className="row mb">
+			<div className="field grow"><label htmlFor="d-name">{t("details.name")}</label>
+				<div className="row"><input id="d-name" type="text" className="grow" maxLength={80} value={char.name || ""} onChange={e => update({...char, name: e.target.value})} />
+					<DiceButton title={t("details.randomName")} onClick={() => {
+						const n = randomName(idx, {species: result.sheet.species?.name});
+						if (n) update({...char, name: n.slice(0, 80)});
+					}} /></div>
+			</div>
+			<div className="field"><label>{t("details.portrait")}</label>
+				<PortraitPicker src={char.portrait || null} name={char.name} size={64} onChange={url => update({...char, portrait: url})} />
+			</div>
+		</div>
+		<div className="row mb">{textFields.map(k => <div key={k} className="field"><label htmlFor={`d-${k}`}>{t(`details.${k}`)}</label><input id={`d-${k}`} type="text" maxLength={500} value={d[k] || ""} onChange={e => setD(k, e.target.value)} style={{width: 130}} /></div>)}</div>
+		<div className="row mb">
+			<button className="btn btn-sm" onClick={() => {
+				const bg = idx.backgrounds.get(char.background?.key);
+				const gen = generateBackstory(idx, {className: result.sheet.classes[0]?.name, backgroundName: result.sheet.background?.name, speciesName: result.sheet.species?.name, name: char.name, bg});
+				const next = {...d};
+				for (const [k, v] of Object.entries(gen.details)) if (!next[k] || k === "backstory") next[k] = String(v).slice(0, k === "backstory" ? 20000 : 500);
+				update({...char, details: next});
+			}}><DieIcon /> {t("details.backstoryGen")}</button>
+			{session?.fivetoolsUrl ? <a className="small" href={`${session.fivetoolsUrl.replace(/\/?$/, "/")}lifegen.html`} target="_blank" rel="noopener noreferrer">{t("details.lifegenLink")}</a> : null}
+		</div>
+		{longFields.map(k => <div key={k} className="field"><label htmlFor={`d-${k}`}>{t(`details.${k}`)}</label><textarea id={`d-${k}`} maxLength={k === "backstory" || k === "notes" || k === "appearance" || k === "allies" ? 20000 : 500} value={d[k] || ""} onChange={e => setD(k, e.target.value)} rows={k === "backstory" ? 8 : 2} /></div>)}
+	</>;
+}
+
+function ReviewStep ({ctx}) {
+	const t = useT();
+	const {idx} = useApp();
+	const {char, update, result} = ctx;
+	const missing = [...result.choices.filter(c => c.missing), ...result.pools.filter(p => p.value.length < Math.min(p.limit, p.options.length))];
+	return <>
+		<h3 className="section-title">{t("builder.readyTitle")}</h3>
+		{!missing.length ? <div className="alert alert-success">{t("builder.ready")}</div> : <>
+			<p>{t("builder.notReady", {n: missing.length})}</p>
+			<ul className="checklist">{missing.map(c => <li key={c.id}><a href={`#/c/${ctx.id}/build/${stepOf(c)}`}>{t(`builder.step.${stepOf(c)}`)}</a>: {t(c.labelKey, c.params)}</li>)}</ul>
+			<button className="btn" onClick={() => update(fillPending(char, idx, {sourcePolicy: ctx.policy}))}><DieIcon /> {t("builder.randomRest")}</button>
+		</>}
+		{result.warnings.length ? <><h3 className="section-title">{t("builder.warnings")}</h3><ul>{result.warnings.map((w, i) => <li key={i} className="small">{t(w.key, w.params)}</li>)}</ul></> : null}
+		<button className="btn btn-primary mt" onClick={() => navigate(`/c/${ctx.id}/sheet`)}>{t("builder.toSheet")}</button>
+	</>;
+}
+
+// ---------------------------------------------------------------------------------------------
+
+/** Scroll to the first open decision of the current step and make it flash. */
+function jumpToOpen () {
+	const el = document.querySelector(".builder__main .choice.missing, .builder__main [data-open='true']");
+	if (!el) return false;
+	el.scrollIntoView({behavior: "smooth", block: "center"});
+	el.classList.remove("flash");
+	void el.offsetWidth; // restart the animation
+	el.classList.add("flash");
+	el.querySelector("button:not([disabled]), select, input")?.focus({preventScroll: true});
+	return true;
+}
+
+export function BuilderPage ({id, step: rawStep}) {
+	const t = useT();
+	const {idx} = useApp();
+	const C = useCharacter(id);
+	const counts = useStepCounts(C.result, C.char, idx);
+	// An unknown step in the address shows the first step.
+	const step = STEPS.includes(rawStep) ? rawStep : "class";
+	// "Next" with open decisions first shows them; a second click goes on.
+	const [nudged, setNudged] = useState(null);
+	useEffect(() => setNudged(null), [step]);
+	const opts = useMemo(() => (C.char && idx ? availableOptions(idx, C.char.ruleset, C.policy) : null), [C.char?.ruleset, C.policy, idx]);
+	if (C.error) return <div className="alert alert-danger">{C.error}</div>;
+	if (!C.char || !C.result || !opts) return <Spinner label={t("common.loading")} />;
+	if (C.readOnly) return <div className="alert alert-warning">{t("sheet.readOnly")}</div>;
+	const ctx = {id, char: C.char, update: C.update, result: C.result, opts, policy: C.policy};
+	const Step = {class: ClassStep, background: BackgroundStep, species: SpeciesStep, abilities: AbilitiesStep, equipment: EquipmentStep, spells: SpellsStep, details: ({ctx: c}) => <DetailsEditor char={c.char} update={c.update} result={c.result} />, review: ReviewStep}[step] || ClassStep;
+	const ix = STEPS.indexOf(step);
+	return <div className="builder">
+		<nav className="steps" aria-label="Steps">{STEPS.map((s, i) => <a key={s} href={`#/c/${id}/build/${s}`} className={s === step ? "active" : ""}>
+			<span>{i + 1}. {t(`builder.step.${s}`)}</span>
+			{s === "review" ? null : counts[s] ? <span className="badge-open">{counts[s]}</span> : <span className="badge-done">{"✓"}</span>}
+		</a>)}</nav>
+		<div className="builder__main">
+			<div className="row mb">
+				<h2 className="section-title grow" style={{margin: 0}}>{t(`builder.step.${step}`)}</h2>
+				{C.unsaved ? <span className="small text-danger" role="status">{t("common.notSaved")}</span> : C.saving ? <span className="small muted">{t("common.saving")}</span> : null}
+				{C.party ? <span className="pill">{t("sheet.party", {name: C.party.name})}</span> : null}
+				<SourceBadge source={C.char.ruleset} />
+			</div>
+			{/* Narrow screens have no side column: the summary folds open here instead. */}
+			<details className="preview-fold">
+				<summary>{t("builder.summary")}: {[C.result.sheet.species?.name, C.result.sheet.classes.map(c => `${c.name} ${c.level}`).join(" / "), C.result.sheet.background?.name].filter(Boolean).join(" · ") || "—"}</summary>
+				<Preview result={C.result} char={C.char} />
+			</details>
+			<Step ctx={ctx} />
+			<div className="action-bar" role="navigation" aria-label={t("builder.stepNav")}>
+				<button className="btn" disabled={ix <= 0} onClick={() => navigate(`/c/${id}/build/${STEPS[ix - 1]}`)}>{"←"} {t("common.back")}</button>
+				<span className="action-bar__status" aria-live="polite">
+					{counts[step] && step !== "review"
+						? <button type="button" className="btn btn-sm btn-open" onClick={jumpToOpen}>{t("builder.openJump", {n: counts[step]})}</button>
+						: <span>{t("builder.stepOf", {n: ix + 1, total: STEPS.length})}</span>}
+					{nudged === step && counts[step] ? <span className="action-bar__hint">{t("builder.stillOpen")}</span> : null}
+				</span>
+				{ix < STEPS.length - 1
+					? <button className="btn btn-primary" onClick={() => {
+						if (counts[step] && step !== "review" && nudged !== step && jumpToOpen()) {
+							setNudged(step);
+							return;
+						}
+						navigate(`/c/${id}/build/${STEPS[ix + 1]}`);
+					}}>{t("common.next")} {"→"}</button>
+					: <button className="btn btn-primary" onClick={() => navigate(`/c/${id}/sheet`)}>{t("builder.toSheet")}</button>}
+			</div>
+		</div>
+		<Preview result={C.result} char={C.char} />
+	</div>;
+}

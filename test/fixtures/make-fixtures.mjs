@@ -1,0 +1,160 @@
+// Synthetic 5etools-format test data. All names and texts are invented for testing; no book content.
+// writeFixtures(dir) creates <dir>/data/... with the files the app reads.
+
+import fs from "node:fs/promises";
+import path from "node:path";
+
+const FULL_SLOTS = [
+	[2, 0, 0, 0, 0, 0, 0, 0, 0], [3, 0, 0, 0, 0, 0, 0, 0, 0], [4, 2, 0, 0, 0, 0, 0, 0, 0], [4, 3, 0, 0, 0, 0, 0, 0, 0],
+	[4, 3, 2, 0, 0, 0, 0, 0, 0], [4, 3, 3, 0, 0, 0, 0, 0, 0], [4, 3, 3, 1, 0, 0, 0, 0, 0], [4, 3, 3, 2, 0, 0, 0, 0, 0],
+	[4, 3, 3, 3, 1, 0, 0, 0, 0], [4, 3, 3, 3, 2, 0, 0, 0, 0], [4, 3, 3, 3, 2, 1, 0, 0, 0], [4, 3, 3, 3, 2, 1, 0, 0, 0],
+	[4, 3, 3, 3, 2, 1, 1, 0, 0], [4, 3, 3, 3, 2, 1, 1, 0, 0], [4, 3, 3, 3, 2, 1, 1, 1, 0], [4, 3, 3, 3, 2, 1, 1, 1, 0],
+	[4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1],
+];
+const ALL = ["str", "dex", "con", "int", "wis", "cha"];
+const feature = (name, cls, src, level, text) => ({name, source: src, className: cls, classSource: src, level, entries: [text || `Test feature ${name}.`]});
+
+export const fighter = {
+	name: "Fighter", source: "TST", edition: "one", hd: {number: 1, faces: 10}, proficiency: ["str", "con"],
+	primaryAbility: [{str: true}, {dex: true}],
+	startingProficiencies: {
+		skills: [{choose: {from: ["acrobatics", "athletics", "history", "insight", "perception", "survival"], count: 2}}],
+		weapons: ["simple", "martial"], armor: ["light", "medium", "heavy", "shield"],
+		armorProficiencies: [{light: true, medium: true, heavy: true, shield: true}],
+		weaponProficiencies: [{simple: true, martial: true}],
+	},
+	startingEquipment: {defaultData: [{A: [{item: "chain mail|tst"}, {item: "longsword|tst"}, {item: "shield|tst"}, {value: 500}], B: [{value: 15000}]}]},
+	multiclassing: {requirements: {or: [{str: 13, dex: 13}]}, proficienciesGained: {armorProficiencies: [{light: true, medium: true, shield: true}], weaponProficiencies: [{martial: true}]}},
+	featProgression: [{name: "Fighting Style", category: ["FS"], progression: {1: 1}}],
+	itemMasteriesProgression: {1: 3, 4: 4},
+	classTableGroups: [{colLabels: ["Second Wind"], rows: Array.from({length: 20}, (_, i) => [String(i < 3 ? 2 : i < 9 ? 3 : 4)])}],
+	classFeatures: [
+		"Second Wind|Fighter|TST|1", "Weapon Mastery|Fighter|TST|1", "Action Surge|Fighter|TST|2",
+		{classFeature: "Fighter Subclass|Fighter|TST|3", gainSubclassFeature: true},
+		"Ability Score Improvement|Fighter|TST|4", "Extra Attack|Fighter|TST|5",
+	],
+	subclassTitle: "Fighter Subclass",
+};
+
+export const wizard = {
+	name: "Wizard", source: "TST", edition: "one", hd: {number: 1, faces: 6}, proficiency: ["int", "wis"],
+	primaryAbility: [{int: true}], spellcastingAbility: "int", casterProgression: "full",
+	startingProficiencies: {skills: [{choose: {from: ["arcana", "history", "insight", "investigation"], count: 2}}], weaponProficiencies: [{simple: true}]},
+	cantripProgression: [3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+	preparedSpellsProgression: [4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 18, 19, 21, 22, 23, 24, 25],
+	spellsKnownProgressionFixed: [6, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+	classTableGroups: [{title: "Spell Slots per Spell Level", colLabels: ["1", "2", "3", "4", "5", "6", "7", "8", "9"], rowsSpellProgression: FULL_SLOTS}],
+	classFeatures: ["Spellcasting|Wizard|TST|1", "Arcane Recovery|Wizard|TST|1", "Ability Score Improvement|Wizard|TST|4"],
+	startingEquipment: {defaultData: [{A: [{item: "dagger|tst"}, {item: "arcane focus|tst"}, {value: 500}], B: [{value: 5500}]}]},
+	multiclassing: {requirements: {int: 13}},
+};
+
+export const barbarian2014 = {
+	name: "Barbarian", source: "TS1", edition: "classic", hd: {number: 1, faces: 12}, proficiency: ["str", "con"],
+	startingProficiencies: {skills: [{choose: {from: ["athletics", "intimidation", "nature", "perception", "survival"], count: 2}}], armorProficiencies: [{light: true, medium: true, shield: true}], weaponProficiencies: [{simple: true, martial: true}]},
+	classTableGroups: [{colLabels: ["Rages", "Rage Damage"], rows: Array.from({length: 20}, (_, i) => [String(i < 2 ? 2 : i < 5 ? 3 : 4), {type: "bonus", value: 2}])}],
+	classFeatures: ["Rage|Barbarian|TS1|1", "Unarmored Defense|Barbarian|TS1|1", "Ability Score Improvement|Barbarian|TS1|4", "Extra Attack|Barbarian|TS1|5", "Fast Movement|Barbarian|TS1|5"],
+	multiclassing: {requirements: {str: 13}},
+};
+
+export function fixtureFiles () {
+	const files = {};
+	files["class/index.json"] = {fighter: "class-fighter.json", wizard: "class-wizard.json", barbarian: "class-barbarian.json"};
+	files["class/class-fighter.json"] = {
+		// "Brawler" reskins the Fighter for a setting book, like the World of Warcraft classes do.
+		class: [fighter, {name: "Brawler", source: "TSW", reskinOf: ["Fighter|TST"], includeSubclassesFrom: ["Fighter|TST"], _copy: {name: "Fighter", source: "TST"}}],
+		subclass: [{name: "Champion", shortName: "Champion", source: "TST", className: "Fighter", classSource: "TST", subclassFeatures: ["Champion|Fighter|TST|Champion|TST|3"]}],
+		classFeature: ["Second Wind", "Weapon Mastery", "Action Surge", "Fighter Subclass", "Ability Score Improvement", "Extra Attack"].map((n, i) => feature(n, "Fighter", "TST", [1, 1, 2, 3, 4, 5][i])),
+		subclassFeature: [{name: "Champion", source: "TST", className: "Fighter", classSource: "TST", subclassShortName: "Champion", subclassSource: "TST", level: 3, entries: ["Test subclass.", {type: "refSubclassFeature", subclassFeature: "Improved Critical|Fighter|TST|Champion|TST|3"}]}, {name: "Improved Critical", source: "TST", className: "Fighter", classSource: "TST", subclassShortName: "Champion", subclassSource: "TST", level: 3, entries: ["Crit on 19."]}],
+	};
+	files["class/class-wizard.json"] = {class: [wizard], classFeature: ["Spellcasting", "Arcane Recovery", "Ability Score Improvement"].map((n, i) => feature(n, "Wizard", "TST", [1, 1, 4][i]))};
+	files["class/class-barbarian.json"] = {class: [barbarian2014], classFeature: ["Rage", "Unarmored Defense", "Ability Score Improvement", "Extra Attack", "Fast Movement"].map((n, i) => feature(n, "Barbarian", "TS1", [1, 1, 4, 5, 5][i]))};
+
+	files["races.json"] = {
+		race: [
+			{name: "Testling", source: "TST", edition: "one", size: ["S", "M"], speed: 30, darkvision: 60, skillProficiencies: [{choose: {from: ["insight", "perception", "survival"]}}], feats: [{anyFromCategory: {category: ["O"], count: 1}}], entries: [{type: "entries", name: "Testling Grit", entries: ["You are hard to test."]}]},
+			{name: "Oldling", source: "TS1", edition: "classic", size: ["M"], speed: 30, ability: [{dex: 2}], languageProficiencies: [{common: true, elvish: true}], entries: [{type: "entries", name: "Dwarven Toughness", entries: ["+1 HP per level."]}]},
+		],
+		subrace: [{name: "High", source: "TS1", raceName: "Oldling", raceSource: "TS1", ability: [{int: 1}], additionalSpells: [{known: {1: {_: [{choose: "level=0|class=Wizard"}]}}, ability: "int"}]}],
+	};
+	files["backgrounds.json"] = {background: [
+		{name: "Sentinel", source: "TST", edition: "one", ability: [{choose: {weighted: {from: ["str", "con", "wis"], weights: [2, 1]}}}, {choose: {weighted: {from: ["str", "con", "wis"], weights: [1, 1, 1]}}}], feats: [{"alert|tst": true}], skillProficiencies: [{athletics: true, perception: true}], toolProficiencies: [{anyGamingSet: 1}], startingEquipment: [{A: [{item: "dagger|tst"}, {value: 1000}], B: [{value: 5000}]}], entries: ["A test background."]},
+		{name: "Clerk", source: "TS1", edition: "classic", skillProficiencies: [{history: true, investigation: true}], languageProficiencies: [{anyStandard: 1}], entries: [{type: "entries", name: "Feature: Paperwork", entries: ["You know forms."]}]},
+	]};
+	files["feats.json"] = {feat: [
+		{name: "Alert", source: "TST", category: "O", entries: ["Initiative bonus."]},
+		{name: "Tough", source: "TST", category: "O", entries: ["More HP."]},
+		{name: "Ability Score Improvement", source: "TST", category: "G", prerequisite: [{level: 4}], repeatable: true, ability: [{choose: {from: ALL, amount: 2}}, {choose: {from: ALL, count: 2}}], entries: ["Increase scores."]},
+		{name: "Defense", source: "TST", category: "FS", prerequisite: [{other: "Fighting Style feature"}], entries: ["+1 AC in armor."]},
+		{name: "Archery", source: "TST", category: "FS", entries: ["+2 ranged attack."]},
+		{name: "Sturdy", source: "TS1", ability: [{con: 1}], entries: ["A 2014-style feat."]},
+	]};
+	files["optionalfeatures.json"] = {optionalfeature: [{name: "Test Invocation", source: "TST", featureType: ["EI"], entries: ["Test."]}]};
+	files["spells/index.json"] = {tst: "spells-tst.json"};
+	const spell = (name, level, school, extra = {}) => ({name, source: "TST", level, school, time: [{number: 1, unit: "action"}], range: {type: "point", distance: {type: "feet", amount: 60}}, components: {v: true, s: true}, duration: [{type: "instant"}], entries: [`Test spell ${name}.`], classes: {fromClassList: [{name: "Wizard", source: "TST"}]}, ...extra});
+	files["spells/spells-tst.json"] = {spell: [
+		spell("Spark", 0, "V", {spellAttack: ["R"]}), spell("Glimmer", 0, "I"), spell("Chill", 0, "N"), spell("Mend Bit", 0, "T"),
+		spell("Bolt", 1, "V"), spell("Shield Wall", 1, "A"), spell("Veil", 1, "I"), spell("Sleepiness", 1, "E"), spell("Leap", 1, "T"),
+		spell("Burst", 2, "V"), spell("Blur Test", 2, "I", {duration: [{type: "timed", duration: {type: "minute", amount: 1}, concentration: true}]}), spell("Fireflies", 3, "V"),
+		// Enough first-level spells for the filter list (more than 12 options).
+		...Array.from({length: 10}, (_, i) => spell(`Practice Spell ${String.fromCharCode(65 + i)}`, 1, "CDEAVITN"[i % 8], i % 3 === 0 ? {meta: {ritual: true}} : {})),
+	]};
+	files["items-base.json"] = {
+		baseitem: [
+			{name: "Longsword", source: "TST", edition: "one", type: "M|TST", rarity: "none", weight: 3, value: 1500, weaponCategory: "martial", property: ["V|TST"], mastery: ["Sap|TST"], dmg1: "1d8", dmgType: "S", dmg2: "1d10", weapon: true},
+			{name: "Dagger", source: "TST", edition: "one", type: "M|TST", rarity: "none", weight: 1, value: 200, weaponCategory: "simple", property: ["F|TST", "L|TST", "T|TST"], mastery: ["Nick|TST"], dmg1: "1d4", dmgType: "P", range: "20/60", weapon: true},
+			{name: "Longbow", source: "TST", edition: "one", type: "R|TST", rarity: "none", weight: 2, value: 5000, weaponCategory: "martial", property: ["A|TST", "H|TST", "2H|TST"], mastery: ["Slow|TST"], dmg1: "1d8", dmgType: "P", range: "150/600", weapon: true},
+			{name: "Chain Mail", source: "TST", edition: "one", type: "HA|TST", rarity: "none", weight: 55, value: 7500, ac: 16, strength: "13", armor: true, stealth: true},
+			{name: "Leather Armor", source: "TST", edition: "one", type: "LA|TST", rarity: "none", weight: 10, value: 1000, ac: 11, armor: true},
+			{name: "Scale Mail", source: "TST", edition: "one", type: "MA|TST", rarity: "none", weight: 45, value: 5000, ac: 14, armor: true},
+			{name: "Shield", source: "TST", edition: "one", type: "S|TST", rarity: "none", weight: 6, value: 1000, ac: 2},
+			{name: "Dice Set", source: "TST", edition: "one", type: "GS|TST", rarity: "none", weight: 0, value: 10},
+			{name: "Test Orb", source: "TST", edition: "one", type: "SCF|TST", scfType: "arcane", rarity: "none", weight: 3, value: 2000},
+			{name: "Test Wand", source: "TST", edition: "one", type: "SCF|TST", scfType: "arcane", rarity: "none", weight: 1, value: 1000},
+		],
+		itemProperty: [{abbreviation: "V", source: "TST", entries: [{type: "entries", name: "Versatile", entries: ["Two hands."]}]}],
+		itemMastery: [{name: "Sap", source: "TST", entries: ["Disadvantage on next attack."]}],
+		itemType: [{abbreviation: "M", source: "TST", name: "Melee Weapon"}],
+	};
+	files["items.json"] = {itemGroup: [{name: "Arcane Focus", source: "TST", type: "SCF|TST", rarity: "none", items: ["Test Orb|TST", "Test Wand|TST"], entries: ["A test focus."]}], item: [
+		{name: "Cloak of Testing", source: "TST", rarity: "uncommon", reqAttune: true, wondrous: true, bonusAc: "+1", bonusSavingThrow: "+1", entries: ["Test cloak."]},
+		{name: "Belt of Test Strength", source: "TST", rarity: "rare", reqAttune: true, wondrous: true, ability: {static: {str: 21}}, entries: ["STR 21."]},
+	]};
+	files["magicvariants.json"] = {magicvariant: [{name: "+1 Weapon", type: "GV|TST", requires: [{weapon: true}], inherits: {namePrefix: "+1 ", source: "TST", rarity: "uncommon", bonusWeapon: "+1", entries: ["You have a {=bonusWeapon} bonus."]}}]};
+	files["languages.json"] = {language: ["Common", "Elvish", "Dwarvish", "Halfling", "Orc"].map(n => ({name: n, source: "TST", type: "standard"})).concat([{name: "Draconic", source: "TST", type: "rare"}])};
+	files["conditionsdiseases.json"] = {condition: [{name: "Poisoned", source: "TST", entries: ["Disadvantage."]}], status: [], disease: []};
+	files["skills.json"] = {skill: []};
+	files["senses.json"] = {sense: []};
+	files["books.json"] = {book: [{id: "TST", name: "Test Rules (new)", group: "core", published: "2025-01-01"}, {id: "TS1", name: "Test Rules (old)", group: "core", published: "2015-01-01"}, {id: "TSW", name: "Test World", group: "setting", published: "2026-01-01"}]};
+	files["adventures.json"] = {adventure: []};
+	files["bestiary/index.json"] = {tst: "bestiary-tst.json"};
+	files["bestiary/bestiary-tst.json"] = {monster: [
+		{name: "Test Goblin", source: "TST", size: ["S"], type: "humanoid", ac: [15], hp: {average: 7, formula: "2d6"}, dex: 14, cr: "1/4"},
+		{name: "Test Dragon", source: "TST", size: ["H"], type: {type: "dragon"}, ac: [19], hp: {average: 256, formula: "19d12 + 133"}, dex: 10, cr: {cr: "17"}, initiative: {proficiency: 2}},
+	]};
+	files["names.json"] = {name: [{name: "Testling", source: "TST", tables: [{option: "Female", table: [{min: 1, max: 1, result: "Ada"}, {min: 2, max: 2, result: "Bea"}]}, {option: "Male", table: [{min: 1, max: 2, result: "Cid"}]}, {option: "Family", table: [{min: 1, max: 2, result: "Testwood"}]}]}]};
+	files["life.json"] = {lifeClass: [{name: "Fighter", source: "TST", reasons: ["I wanted to test things."]}], lifeBackground: [], lifeTrinket: ["a test trinket"]};
+	files["fluff-races.json"] = {raceFluff: [
+		{name: "Testling", source: "TST", images: [{type: "image", href: {type: "internal", path: "races/TST/Testling.png"}}]},
+		{name: "Oldling", source: "TS1", images: [{type: "image", href: {type: "internal", path: "races/TS1/Oldling.png"}}]},
+	]};
+	return files;
+}
+
+// An 8×8 PNG. "Unused.png" exists on disk, but no data entry refers to it.
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4YaOBFTEMLQkAdntLARs7+acAAAAASUVORK5CYII=", "base64");
+export const FIXTURE_IMAGES = ["races/TST/Testling.png", "races/TS1/Oldling.png", "races/TST/Unused.png"];
+
+export async function writeFixtures (dir) {
+	for (const [rel, data] of Object.entries(fixtureFiles())) {
+		const full = path.join(dir, "data", rel);
+		await fs.mkdir(path.dirname(full), {recursive: true});
+		await fs.writeFile(full, JSON.stringify(data));
+	}
+	for (const rel of FIXTURE_IMAGES) {
+		const full = path.join(dir, "img", rel);
+		await fs.mkdir(path.dirname(full), {recursive: true});
+		await fs.writeFile(full, PNG);
+	}
+	return dir;
+}

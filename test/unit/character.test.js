@@ -1,0 +1,64 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {validateCharacter, newCharacter, ValidationError, validateSummary, validateState} from "../../shared/character.js";
+
+test("a new character validates", () => {
+	const c = validateCharacter(newCharacter({name: "Ada"}));
+	assert.equal(c.name, "Ada");
+	assert.equal(c.ruleset, "2024");
+});
+
+test("unknown fields are dropped and keys normalised", () => {
+	const c = validateCharacter({...newCharacter(), evil: "<script>", species: {key: "Elf|XPHB", extra: 1}});
+	assert.equal(c.evil, undefined);
+	assert.equal(c.species.key, "elf|xphb");
+	assert.equal(c.species.extra, undefined);
+});
+
+test("rejects bad types, sizes and dangerous values", () => {
+	const bad = [
+		{name: 5},
+		{name: "x".repeat(81)},
+		{levels: Array.from({length: 21}, () => ({class: "a|b"}))},
+		{levels: [{class: "a|b", hp: 50}]},
+		{abilities: {base: {str: 99}}},
+		{inventory: [{id: "1", ref: "x|y", qty: -1}]},
+		{portrait: "data:image/svg+xml;base64,PHN2Zz4="},
+		{portrait: "javascript:alert(1)"},
+		{customModifiers: [{id: "1", target: "constructor", value: 1}]},
+		{choices: {a: {b: {c: {d: {e: {f: 1}}}}}}},
+		{sourcePolicy: {mode: "evil", list: []}},
+		{species: {key: "<img src=x>"}},
+	];
+	for (const b of bad) assert.throws(() => validateCharacter({...newCharacter(), ...b}), ValidationError, JSON.stringify(b).slice(0, 80));
+	// Own "__proto__" keys (as produced by JSON.parse) are rejected.
+	assert.throws(() => validateCharacter({...newCharacter(), choices: JSON.parse('{"__proto__": 1}')}), ValidationError);
+});
+
+test("prototype pollution via JSON input is rejected and has no effect", () => {
+	const input = JSON.parse('{"name":"P","choices":{"x":{"__proto__":{"polluted":true}}}}');
+	assert.throws(() => validateCharacter({...newCharacter(), ...input}), ValidationError);
+	assert.equal(({}).polluted, undefined);
+});
+
+test("state and summary validation clamp ranges", () => {
+	assert.throws(() => validateState({hp: {current: 1e9}}), ValidationError);
+	const st = validateState({slotsUsed: [1, 2], conditions: ["poisoned|tst", "poisoned|tst"], exhaustion: 2});
+	assert.equal(st.slotsUsed.length, 9);
+	assert.deepEqual(st.conditions, ["poisoned|tst"]);
+	assert.equal(validateSummary(null), null);
+	assert.throws(() => validateSummary({ac: 1000}), ValidationError);
+});
+
+test("choice values with keys of Object.prototype are refused", () => {
+	for (const bad of [{toString: 1}, [{valueOf: 2}], {a: {constructor: 1}}]) {
+		assert.throws(() => validateCharacter({name: "X", choices: {"species:size": bad}}), /invalid key/);
+	}
+	assert.doesNotThrow(() => validateCharacter({name: "X", choices: {"species:size": ["m"], "L1:asi": {mode: "asi", bonuses: {str: 2}}}}));
+});
+
+test("the roll formula only allows dice notation", () => {
+	assert.equal(validateCharacter({name: "X", abilities: {method: "roll", rollFormula: "2d6+6"}}).abilities.rollFormula, "2d6+6");
+	// Anything else is dropped; the builder then uses the default 4d6kh3.
+	assert.equal(validateCharacter({name: "X", abilities: {method: "roll", rollFormula: "<script>"}}).abilities.rollFormula, undefined);
+});

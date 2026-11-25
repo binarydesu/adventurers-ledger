@@ -1,0 +1,91 @@
+import {useApp} from "./lib/app.jsx";
+import {useRoute, navigate} from "./lib/router.js";
+import {post} from "./lib/api.js";
+import {useT} from "./i18n/index.js";
+import {Toasts, Spinner, DieIcon} from "./components/ui.jsx";
+import {DiceLog} from "./components/DiceLog.jsx";
+import {EntityPopover} from "./components/EntityView.jsx";
+import {LoginPage, SetupPage, ForcePasswordPage} from "./pages/Auth.jsx";
+import {RosterPage} from "./pages/Roster.jsx";
+import {NewCharacterPage} from "./pages/NewCharacter.jsx";
+import {BuilderPage} from "./pages/Builder.jsx";
+import {SheetPage} from "./pages/Sheet.jsx";
+import {LevelUpPage} from "./pages/LevelUp.jsx";
+import {PrintPage} from "./pages/Print.jsx";
+import {PartiesPage, PartyPage, PartySettingsPage} from "./pages/Party.jsx";
+import {InitiativePage} from "./pages/Initiative.jsx";
+import {HomebrewPage} from "./pages/Homebrew.jsx";
+import {ToolsPage} from "./pages/Tools.jsx";
+import {AdminPage, DataSourceForm} from "./pages/Admin.jsx";
+import {AccountPage} from "./pages/Account.jsx";
+
+function Nav ({route}) {
+	const t = useT();
+	const {session, reloadSession, night, setNight, setDiceOpen, diceOpen, setIdx} = useApp();
+	const link = (href, name, label) => <a href={`#${href}`} className={route.name === name ? "active" : ""}>{label}</a>;
+	return <nav className="page__nav no-print">
+		{link("/", "roster", t("nav.roster"))}
+		{link("/parties", "parties", t("nav.parties"))}
+		{link("/tools", "tools", t("nav.tools"))}
+		{link("/homebrew", "homebrew", t("nav.homebrew"))}
+		{session?.user?.role === "admin" ? link("/admin", "admin", t("nav.admin")) : null}
+		<span className="spacer" />
+		<button className="nav-btn" onClick={() => setDiceOpen(!diceOpen)}><DieIcon /> {t("nav.dice")}</button>
+		<button className="nav-btn" onClick={() => setNight(!night)}>{night ? t("nav.day") : t("nav.night")}</button>
+		<a href="#/account" className={route.name === "account" ? "active" : ""}>{session?.user?.username}</a>
+		<button className="nav-btn" onClick={async () => {
+			await post("/api/logout").catch(() => {});
+			setIdx(null);
+			await reloadSession();
+			navigate("/");
+		}}>{t("nav.logout")}</button>
+	</nav>;
+}
+
+function Page ({route}) {
+	switch (route.name) {
+		case "roster": return <RosterPage />;
+		case "new": return <NewCharacterPage route={route} />;
+		case "build": return <BuilderPage id={route.params.id} step={route.params.step || "class"} />;
+		case "sheet": return <SheetPage id={route.params.id} />;
+		case "levelup": return <LevelUpPage id={route.params.id} />;
+		case "print": return <PrintPage id={route.params.id} />;
+		case "parties": return <PartiesPage />;
+		case "party": return <PartyPage id={route.params.id} />;
+		case "partySettings": return <PartySettingsPage id={route.params.id} />;
+		case "initiative": return <InitiativePage id={route.params.id} />;
+		case "homebrew": return <HomebrewPage />;
+		case "tools": return <ToolsPage />;
+		case "admin": return <AdminPage />;
+		case "account": return <AccountPage />;
+		default: return <p>Not found. <a href="#/">Back</a></p>;
+	}
+}
+
+export function App () {
+	const t = useT();
+	const route = useRoute();
+	const {session, idx, dataError, loadData, reloadSession} = useApp();
+
+	let content;
+	if (!session) content = <Spinner label={t("common.loading")} />;
+	else if (!session.user && session.unreachable) content = <div className="alert alert-warning" role="alert">{t("app.unreachable")} <button className="btn btn-sm" onClick={reloadSession}>{t("common.retry")}</button></div>;
+	else if (!session.user && session.needsSetup) content = <SetupPage />;
+	else if (!session.user) content = <LoginPage />;
+	else if (session.user.mustChangePassword) content = <ForcePasswordPage />;
+	else if (session.data === "unconfigured") content = session.user.role === "admin" ? <div className="login-box"><DataSourceForm /></div> : <div className="alert alert-warning">{t("data.unconfigured")}</div>;
+	else if (route.name !== "admin" && route.name !== "account" && !idx) content = dataError ? <div className="alert alert-danger">{dataError} <button className="btn btn-sm" onClick={loadData}>{t("common.retry")}</button></div> : <Spinner label={t("data.loading")} />;
+	else content = <Page route={route} />;
+
+	return <>
+		<header className="page__header no-print">
+			<h1 className="page__title" onClick={() => navigate("/")}>{t("app.name")}</h1>
+			<span className="page__subtitle">{t("app.tagline")}</span>
+		</header>
+		{session?.user && !session.user.mustChangePassword ? <Nav route={route} /> : null}
+		<main>{content}</main>
+		<DiceLog />
+		<EntityPopover />
+		<Toasts />
+	</>;
+}

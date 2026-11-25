@@ -1,0 +1,13 @@
+.git
+.github
+node_modules
+client/dist
+storage
+storage-*
+backups
+release
+test-results
+playwright-report
+*.log
+.env
+secrets

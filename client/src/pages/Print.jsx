@@ -1,0 +1,69 @@
+// Printer-friendly character sheet (use the browser's "Save as PDF").
+import {useEffect} from "react";
+import {useApp} from "../lib/app.jsx";
+import {useT} from "../i18n/index.js";
+import {useCharacter} from "../lib/character.js";
+import {Spinner} from "../components/ui.jsx";
+import {Entries} from "../components/Entries.jsx";
+import {ABILITIES, fmtMod, displayName} from "@shared/util.js";
+import {spellLevelLabel, coinsText, damageType} from "../lib/format.js";
+
+export function PrintPage ({id}) {
+	const t = useT();
+	const {idx} = useApp();
+	const C = useCharacter(id);
+	useEffect(() => {
+		document.title = C.char?.name ? `${C.char.name} - ${t("app.name")}` : t("app.name");
+		return () => (document.title = t("app.name"));
+	}, [C.char?.name, t]);
+	if (!C.char || !C.result) return <Spinner label={t("common.loading")} />;
+	const {char, result} = C;
+	const s = result.sheet;
+	const pools = Object.fromEntries(result.pools.map(p => [p.id, p]));
+	const d = char.details || {};
+	return <div className="print">
+		<div className="row no-print mb"><button className="btn btn-primary" onClick={() => window.print()}>{t("sheet.print")}</button><a href={`#/c/${id}/sheet`}>{t("common.back")}</a></div>
+		<div className="print-page">
+			<div className="stats">
+				<div className="stats__name"><span>{char.name}</span><span className="src">{char.ruleset}</span></div>
+				<div className="stats__sub">{[s.species?.name, s.classes.map(c => `${c.name} ${c.level}${c.subclass ? ` (${c.subclass.name})` : ""}`).join(" / "), s.background?.name, d.alignment].filter(Boolean).join(" · ")}</div>
+				<dl className="stats__meta">
+					<dt>{t("sheet.ac")}</dt><dd>{s.ac.value}</dd>
+					<dt>{t("sheet.hp")}</dt><dd>{s.hp.max} ({Object.entries(s.hitDice).map(([k, v]) => `${v}${k}`).join(" + ")})</dd>
+					<dt>{t("sheet.speed")}</dt><dd>{Object.entries(s.speed).filter(([, v]) => v).map(([k, v]) => `${k} ${v} ft.`).join(", ")}</dd>
+					<dt>{t("sheet.initiative")}</dt><dd>{fmtMod(s.initiative)}</dd>
+					<dt>{t("sheet.pb")}</dt><dd>{fmtMod(s.pb)}</dd>
+				</dl>
+				<table className="rd__table"><thead><tr>{ABILITIES.map(a => <th key={a}>{t(`abilityShort.${a}`)}</th>)}</tr></thead><tbody>
+					<tr>{ABILITIES.map(a => <td key={a}><b>{s.scores[a]}</b> ({fmtMod(s.mod[a])})</td>)}</tr>
+					<tr>{ABILITIES.map(a => <td key={a}>{t("sheet.saves")} {fmtMod(s.saves[a].total)}{s.saves[a].prof ? "*" : ""}</td>)}</tr>
+				</tbody></table>
+				<p><b>{t("sheet.skills")}:</b> {Object.entries(s.skills).map(([k, v]) => `${t(`skill.${k}`, {fallback: displayName(k)})} ${fmtMod(v.total)}${v.prof === 2 ? "**" : v.prof ? "*" : ""}`).join(", ")}</p>
+				<p><b>{t("sheet.passives")}:</b> {["perception", "investigation", "insight"].map(p => `${t(`sheet.passive.${p}`)} ${s.passives[p]}`).join(", ")}{Object.keys(s.senses).length ? `; ${Object.entries(s.senses).map(([k, v]) => `${k} ${v} ft.`).join(", ")}` : ""}</p>
+				<p><b>{t("sheet.proficiencies")}:</b> {[...s.proficiencies.armor, ...s.proficiencies.weapons, ...s.proficiencies.weaponNames, ...s.proficiencies.tools].map(displayName).join(", ")}. <b>{t("sheet.languages")}:</b> {s.proficiencies.languages.map(displayName).join(", ")}</p>
+				{s.resist.length ? <p><b>{t("sheet.resistances")}:</b> {s.resist.join(", ")}</p> : null}
+				<h4 className="rd__h rd__h--1">{t("sheet.attacks")}</h4>
+				<table className="rd__table"><tbody>{s.attacks.map(a => <tr key={a.id}><td>{a.name}</td><td>{fmtMod(a.toHit)}</td><td>{a.damage} {damageType(a.damageType)}{a.versatile ? ` / ${a.versatile}` : ""}{a.thrownDamage ? ` / ${a.thrownDamage} ${t("sheet.thrown")}` : ""}</td><td>{a.mastery.join(", ")}</td></tr>)}</tbody></table>
+				{s.resources.length ? <><h4 className="rd__h rd__h--1">{t("sheet.resources")}</h4><p>{s.resources.map(r => (r.unlimited ? `${r.name}: ${t("sheet.unlimited")}` : `${r.name}: ${"☐".repeat(Math.min(r.max, 20))}${r.max > 20 ? ` (${r.max})` : ""} (${t(`sheet.recharge.${r.recharge}`)})`)).join("; ")}</p></> : null}
+				<h4 className="rd__h rd__h--1">{t("sheet.inventory")}</h4>
+				<p>{s.inventory.map(i => `${i.name}${i.qty > 1 ? ` ×${i.qty}` : ""}${i.equipped ? " (E)" : ""}${i.attuned ? " (A)" : ""}`).join(", ")}. {coinsText(char.currency)}</p>
+			</div>
+		</div>
+		{s.spellcasting.classes.length ? <div className="print-page"><div className="stats">
+			<div className="stats__name"><span>{t("sheet.spellcasting")}</span></div>
+			<p>{t("sheet.slots")}: {s.spellcasting.slots.map((n, i) => (n ? `${spellLevelLabel(i + 1)} ${"☐".repeat(n)}` : null)).filter(Boolean).join("  ")}{s.spellcasting.pact ? `  ${t("sheet.pactSlots", {level: s.spellcasting.pact.level})} ${"☐".repeat(s.spellcasting.pact.count)}` : ""}</p>
+			{s.spellcasting.classes.map(b => {
+				const keys = [...(pools[`spells:${b.classKey}:cantrips`]?.value || []), ...(pools[`spells:${b.classKey}:prepared`]?.value || pools[`spells:${b.classKey}:known`]?.value || []), ...b.alwaysPrepared];
+				const spells = keys.map(k => idx.spells.get(k)).filter(Boolean).sort((a, b2) => a.level - b2.level || a.name.localeCompare(b2.name));
+				return <div key={b.classKey}><h4 className="rd__h rd__h--1">{b.className} ({t("sheet.spellDc")} {b.dc}, {t("sheet.spellAttack")} {fmtMod(b.attack)})</h4>
+					{spells.map(sp => <div key={sp.name + sp.source}><b>{sp.name}</b> <i className="small">({spellLevelLabel(sp.level)})</i><Entries entries={sp.entries} /></div>)}
+				</div>;
+			})}
+		</div></div> : null}
+		<div className="print-page"><div className="stats">
+			<div className="stats__name"><span>{t("sheet.features")}</span></div>
+			{result.features.filter(f => !f.hiddenInList).map((f, i) => <div key={i}><h4 className="rd__h rd__h--2">{f.name}</h4><Entries entries={f.entries} /></div>)}
+			{d.backstory ? <><h4 className="rd__h rd__h--1">{t("details.backstory")}</h4><p style={{whiteSpace: "pre-wrap"}}>{d.backstory}</p></> : null}
+		</div></div>
+	</div>;
+}
