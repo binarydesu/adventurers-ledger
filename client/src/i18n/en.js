@@ -283,6 +283,8 @@ export default {
 	"builder.option": "Option {label}",
 	"builder.goldOnly": "{gp} GP",
 	"builder.pickItem": "Pick an item",
+	"sheet.hpInputHelp": "Type -5 for damage, +8 for healing, =12 to set the value, or t4 for temporary hit points, and press Enter. The - and + buttons use a number without a sign.",
+	"sheet.inspirationHelp": "Click to gain or spend inspiration",
 	"builder.noItemOfType": "no matching item in your data",
 	"equip.type.setGaming": "gaming set",
 	"equip.type.instrumentMusical": "musical instrument",

@@ -4,6 +4,8 @@
 
 **Added**
 
+- A tool choice shows what the chosen tool does, with a button for the full entry. A click anywhere in a list row shows the entry, not only a click on the name.
+- On the sheet, the hit point box has one field with a sign: "-5" is damage, "+8" is healing, "=12" sets the value and "t4" gives temporary hit points. The - and + buttons use a number without a sign. Heroic inspiration is a star that you click. Spell slots are orbs and class resources are gems, and a large pool such as Lay on Hands has a meter and a field for a typed change. The boxes at the top of the sheet have the same height.
 - You can export a character for Foundry VTT. The button "Export for Foundry" on the roster card and on the sheet saves an actor file for the `dnd5e` game system (version 6.1, Foundry v14, and 5.3 on v13). The file has ability scores, hit points, skills, proficiencies, spells, inventory and currency. The game text comes from your data source, never from the app. The portrait is not part of the file.
 - "Import JSON" and "Import" on the new character page also read a Foundry actor file. The app matches class, subclass, species, background, feats, spells and items by name and source. It shows what it could not match. A file that this app wrote returns the same decisions. See `docs/FOUNDRY.md`.
 - You can switch a homebrew file off and on again on the Homebrew page. A switched-off file stays on the server, but its content leaves the data.

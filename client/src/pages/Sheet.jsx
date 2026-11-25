@@ -6,7 +6,7 @@ import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
 import {useCharacter} from "../lib/character.js";
 import {usePartyEvents} from "../lib/live.js";
-import {Spinner, SourceBadge, DieIcon, PortraitPicker, IntField} from "../components/ui.jsx";
+import {Spinner, SourceBadge, DieIcon, Icon, PortraitPicker, IntField} from "../components/ui.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {EntityView} from "../components/EntityView.jsx";
 import {DetailsEditor} from "./Builder.jsx";
@@ -16,6 +16,7 @@ import {d20Expr, cryptoRandInt} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {spellLevelLabel, isConcentration, damageType, coinsText} from "../lib/format.js";
 import {newState} from "@shared/character.js";
+import {parseHpText, applyHpOp, parseCounterText} from "../lib/hp-input.js";
 
 const RESTS = {short: ["short", "short1"], long: ["short", "short1", "long"]};
 
@@ -29,49 +30,62 @@ function HpBox ({char, sheet, setState, t}) {
 	const st = char.state || newState();
 	const max = sheet.hp.max;
 	const cur = st.hp.current ?? max;
-	const [amt, setAmt] = useState("");
+	const [text, setText] = useState("");
+	const [invalid, setInvalid] = useState(false);
 	const pct = max ? Math.max(0, Math.min(100, (cur / max) * 100)) : 0;
-	const apply = kind => {
-		const n = Math.max(0, Math.min(9999, Math.trunc(Number(amt) || 0)));
-		if (!n) return;
-		setState(s => {
-			const c = s.hp.current ?? max;
-			if (kind === "damage") {
-				let rest = n;
-				const tmp = Math.min(s.hp.temp || 0, rest);
-				s.hp.temp = (s.hp.temp || 0) - tmp;
-				rest -= tmp;
-				s.hp.current = Math.max(0, c - rest);
-			} else if (kind === "heal") {
-				s.hp.current = Math.min(max, c + n);
-				if (s.hp.current > 0) s.deathSaves = {success: 0, fail: 0};
-			} else s.hp.temp = Math.max(s.hp.temp || 0, n);
-		});
-		setAmt("");
+	// One field: "-5" is damage, "+8" is healing, "=12" sets the value and "t4" gives temporary hit points.
+	// The - and + buttons use a number without a sign. Enter applies the typed sign, or damage without one.
+	const apply = fallbackKind => {
+		const op = parseHpText(text, fallbackKind);
+		if (!op) return setInvalid(true);
+		setState(s => applyHpOp(s, max, op));
+		setText("");
+		setInvalid(false);
 	};
 	return <div className="stat hp-box">
 		<div className="label">{t("sheet.hp")}</div>
 		<div className="value">{cur} <span className="small muted">/ {max}</span>{st.hp.temp ? <span className="small" title={t("sheet.tempHp")}> +{st.hp.temp}</span> : null}</div>
 		<div className="hp-bar"><span className={pct <= 25 ? "crit" : pct <= 50 ? "low" : ""} style={{width: `${pct}%`}} /></div>
-		<div className="row" style={{justifyContent: "center", gap: 3, marginTop: 3}}>
-			<input type="number" min={0} max={9999} value={amt} onChange={e => setAmt(e.target.value)} aria-label={t("sheet.damageHeal")} style={{width: 56}} onKeyDown={e => e.key === "Enter" && apply("damage")} />
-			<button className="btn btn-xs btn-danger" onClick={() => apply("damage")}>{t("sheet.damageBtn")}</button>
-			<button className="btn btn-xs btn-success" onClick={() => apply("heal")}>{t("sheet.healBtn")}</button>
-			<button className="btn btn-xs" onClick={() => apply("temp")}>{t("sheet.tempBtn")}</button>
+		<div className="hp-entry">
+			<button type="button" className="btn btn-xs btn-danger" aria-label={t("sheet.damageBtn")} title={t("sheet.damageBtn")} onClick={() => apply("damage")}>{"−"}</button>
+			<input type="text" autoComplete="off" spellCheck={false} className={invalid ? "invalid" : ""} value={text} placeholder="−5  +8" aria-label={t("sheet.damageHeal")} aria-invalid={invalid} title={t("sheet.hpInputHelp")}
+				onChange={e => {
+					setText(e.target.value);
+					setInvalid(false);
+				}} onKeyDown={e => e.key === "Enter" && apply("damage")} />
+			<button type="button" className="btn btn-xs btn-success" aria-label={t("sheet.healBtn")} title={t("sheet.healBtn")} onClick={() => apply("heal")}>{"+"}</button>
 		</div>
 	</div>;
 }
 
-function Pips ({max, used, onSet, label}) {
-	return <span className="pips" role="group" aria-label={label}>{Array.from({length: Math.min(max, 40)}, (_, i) => <button key={i} type="button" className={`pip${i < used ? " used" : ""}`} aria-pressed={i < used} aria-label={`${label} ${i + 1}`} onClick={() => onSet(i < used ? i : i + 1)} />)}</span>;
+/** Round markers. `variant` "orb" (spell slots) and "gem" (class resources) draw a full marker for an unused one and an empty ring for a used one. */
+function Pips ({max, used, onSet, label, variant = ""}) {
+	return <span className="pips" role="group" aria-label={label}>{Array.from({length: Math.min(max, 40)}, (_, i) => <button key={i} type="button" className={`pip${variant ? ` pip--${variant}` : ""}${i < used ? " used" : ""}`} aria-pressed={i < used} aria-label={`${label} ${i + 1}`} onClick={() => onSet(i < used ? i : i + 1)} />)}</span>;
 }
 
-function Counter ({max, used, onSet, label}) {
-	if (max <= 12) return <Pips max={max} used={used} onSet={onSet} label={label} />;
-	return <span className="row" style={{gap: 3}}>
-		<button className="btn btn-xs" onClick={() => onSet(Math.min(max, used + 1))} aria-label={`${label} -1`}>{"−"}</button>
-		<b>{max - used}</b> / {max}
-		<button className="btn btn-xs" onClick={() => onSet(Math.max(0, used - 1))} aria-label={`${label} +1`}>+</button>
+/** A counter with markers for a few uses, and a meter with a typed change ("-5", "+3", "=10") for a large pool such as Lay on Hands. */
+function Counter ({max, used, onSet, label, variant = "gem"}) {
+	const [text, setText] = useState("");
+	const [invalid, setInvalid] = useState(false);
+	if (max <= 12) return <Pips max={max} used={used} onSet={onSet} label={label} variant={variant} />;
+	const left = max - used;
+	const commit = () => {
+		const next = parseCounterText(text, left, max);
+		if (next == null) return setInvalid(true);
+		onSet(max - next);
+		setText("");
+		setInvalid(false);
+	};
+	return <span className="counter">
+		<span className="meter" role="img" aria-label={`${left} / ${max}`}><span style={{width: `${(left / max) * 100}%`}} /></span>
+		<button type="button" className="btn btn-xs" onClick={() => onSet(Math.min(max, used + 1))} aria-label={`${label} -1`}>{"−"}</button>
+		<b>{left}</b> / {max}
+		<button type="button" className="btn btn-xs" onClick={() => onSet(Math.max(0, used - 1))} aria-label={`${label} +1`}>+</button>
+		<input type="text" autoComplete="off" spellCheck={false} className={`counter__input${invalid ? " invalid" : ""}`} value={text} placeholder="−5 +3" aria-label={`${label} change`} aria-invalid={invalid}
+			onChange={e => {
+				setText(e.target.value);
+				setInvalid(false);
+			}} onKeyDown={e => e.key === "Enter" && commit()} />
 	</span>;
 }
 
@@ -191,7 +205,7 @@ function SpellsTab ({char, sheet, result, setState, roll, t, idx}) {
 	if (!sc.classes.length && !sc.other.length) return <p className="muted">{t("builder.spellsNone")}</p>;
 	return <>
 		{sc.slots.some(n => n) ? <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.slots")}</h3></div><div className="panel__body"><ul className="list-plain">
-			{sc.slots.map((n, i) => (n ? <li key={i}><span className="grow">{spellLevelLabel(i + 1)}</span><Pips max={n} used={Math.min(n, st.slotsUsed[i] || 0)} label={`${spellLevelLabel(i + 1)} slots`} onSet={v => setState(s => {
+			{sc.slots.map((n, i) => (n ? <li key={i}><span className="grow">{spellLevelLabel(i + 1)}</span><Pips variant="orb" max={n} used={Math.min(n, st.slotsUsed[i] || 0)} label={`${spellLevelLabel(i + 1)} slots`} onSet={v => setState(s => {
 				s.slotsUsed[i] = v;
 			})} /></li> : null))}
 		</ul></div></div> : null}
@@ -475,9 +489,13 @@ export function SheetPage ({id}) {
 			<button type="button" className="stat stat--btn" onClick={e => roll({expression: d20Expr(sheet.initiative), label: t("sheet.initiative"), kind: "initiative", mode: modeOf(e)})}><span className="label">{t("sheet.initiative")}</span><span className="value">{fmtMod(sheet.initiative)}</span></button>
 			<div className="stat"><div className="label">{t("sheet.speed")}</div><div className="value">{sheet.speed.walk}</div><div className="sub">{Object.entries(sheet.speed).filter(([k, v]) => k !== "walk" && v).map(([k, v]) => `${k} ${v}`).join(", ") || "ft."}</div></div>
 			<div className="stat"><div className="label">{t("sheet.pb")}</div><div className="value">{fmtMod(sheet.pb || profBonus(1))}</div></div>
-			<div className="stat"><div className="label">{char.ruleset === "2024" ? t("sheet.inspiration") : t("sheet.inspiration2014")}</div><div className="value"><input type="checkbox" checked={st.inspiration} disabled={!C.canEditState} onChange={e => setState(s => {
-				s.inspiration = e.target.checked;
-			})} aria-label={t("sheet.inspiration")} /></div></div>
+			<button type="button" className={`stat stat--btn stat--inspiration${st.inspiration ? " on" : ""}`} aria-pressed={st.inspiration} disabled={!C.canEditState} title={t("sheet.inspirationHelp")}
+				onClick={() => setState(s => {
+					s.inspiration = !s.inspiration;
+				})}>
+				<span className="label">{char.ruleset === "2024" ? t("sheet.inspiration") : t("sheet.inspiration2014")}</span>
+				<span className="value"><Icon name="star" size={30} /></span>
+			</button>
 			<div className="stat"><div className="label">{t("sheet.hitDice")}</div><div className="value small">{Object.entries(sheet.hitDice).map(([die, n]) => <div key={die}>{n - (st.hitDiceUsed[die] || 0)}/{n}{die} {C.canEditState && n - (st.hitDiceUsed[die] || 0) > 0 ? <button className="btn btn-xs" onClick={() => spendHitDie(die)} title={t("sheet.rest.spendHitDie", {die})}><DieIcon /></button> : null}</div>)}</div></div>
 			{cur <= 0 && sheet.hp.max > 0 ? <div className="stat"><div className="label">{t("sheet.deathSaves")}</div><div className="value small">
 				<div>{t("sheet.successes")} <Pips max={3} used={st.deathSaves.success} label={t("sheet.successes")} onSet={v => setState(s => {
