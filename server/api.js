@@ -9,6 +9,7 @@ import {rollDice, DiceError} from "../shared/dice.js";
 import {newId, isId} from "./store.js";
 import {DataError} from "./data/sanitize.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
+import {registerNotes} from "./notes.js";
 
 // Source ids as in 5etools and homebrew (same rule as for homebrew uploads).
 const POLICY_SOURCE_RE = /^[A-Za-z0-9_\-.:'() ]{1,80}$/;
@@ -360,7 +361,9 @@ export function registerApi (router, deps) {
 
 	router.add("GET", "/api/characters/:id", async ctx => {
 		const {doc, access} = getChar(ctx, ctx.params.id, "read");
-		sendJson(ctx.res, 200, {character: {...charListItem(doc), data: doc.data, access, owner: usernameOf(doc.ownerId)}});
+		// The journal is private: the DM and the other players of the party get the sheet without it.
+		const {journal, ...shared} = doc.data;
+		sendJson(ctx.res, 200, {character: {...charListItem(doc), data: access === "owner" ? doc.data : shared, access, owner: usernameOf(doc.ownerId)}});
 	});
 
 	router.add("GET", "/api/characters/:id/portrait", async ctx => {
@@ -790,6 +793,8 @@ export function registerApi (router, deps) {
 		await data.removeHomebrew(brew.id);
 		sendJson(ctx.res, 200, {ok: true});
 	});
+
+	registerNotes(router, {store, live, getParty, limit});
 
 	// Validation errors from shared/character.js map to 400.
 	return {

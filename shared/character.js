@@ -18,11 +18,21 @@ export const LIMITS = Object.freeze({
 	portraitBytes: 350 * 1024,
 	documentBytes: 1024 * 1024,
 	key: 200,
+	// Journal entries and party notes.
+	noteTitle: 120,
+	noteDate: 40,
+	noteText: 10000,
+	journalEntries: 200,
+	journalTotal: 300000,
 });
 
 const ABILS = ["str", "dex", "con", "int", "wis", "cha"];
 const DETAIL_FIELDS = ["alignment", "age", "height", "weight", "eyes", "skin", "hair", "faith", "appearance", "personality", "ideals", "bonds", "flaws", "backstory", "allies", "notes", "player"];
 const MOD_TARGETS_RE = /^(ac|hp|initiative|speed|attack|damage|spellDc|spellAttack|check|save|passive\.perception|save\.(str|dex|con|int|wis|cha)|skill\.[a-z ]{3,20}|ability\.(str|dex|con|int|wis|cha))$/;
+const NOTE_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+// Titles and dates take no control characters and no bidirectional overrides. Text may also have tabs and line breaks.
+const NOTE_LINE_BAD_RE = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
+const NOTE_TEXT_BAD_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/;
 const PORTRAIT_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
 
 export class ValidationError extends Error {
@@ -50,6 +60,7 @@ export function newCharacter ({name = "", ruleset = "2024", sourcePolicy = null}
 		customModifiers: [],
 		customResources: [],
 		details: {},
+		journal: [],
 		portrait: null,
 		state: newState(),
 	};
@@ -116,6 +127,37 @@ function choiceValue (v, path, depth = 0) {
 		return out;
 	}
 	throw new ValidationError("invalid value", path);
+}
+
+/** Validate the fields that a journal entry and a party note share: date, title and text. Missing values become "". */
+export function validateNoteEntry (e, path) {
+	if (!isObj(e)) throw new ValidationError("invalid entry", path);
+	const date = str(e.date ?? "", LIMITS.noteDate, `${path}.date`) || "";
+	const title = str(e.title ?? "", LIMITS.noteTitle, `${path}.title`) || "";
+	const text = str(e.text ?? "", LIMITS.noteText, `${path}.text`) || "";
+	if (NOTE_LINE_BAD_RE.test(date)) throw new ValidationError("invalid characters", `${path}.date`);
+	if (NOTE_LINE_BAD_RE.test(title)) throw new ValidationError("invalid characters", `${path}.title`);
+	if (NOTE_TEXT_BAD_RE.test(text)) throw new ValidationError("invalid characters", `${path}.text`);
+	return {date, title, text};
+}
+
+function validateJournal (j) {
+	if (j == null) return [];
+	if (!Array.isArray(j)) throw new ValidationError("must be an array", "journal");
+	if (j.length > LIMITS.journalEntries) throw new ValidationError("too many entries", "journal");
+	const seen = new Set();
+	let total = 0;
+	return j.map((e, i) => {
+		const path = `journal[${i}]`;
+		if (!isObj(e)) throw new ValidationError("invalid entry", path);
+		if (typeof e.id !== "string" || !NOTE_ID_RE.test(e.id)) throw new ValidationError("invalid id", `${path}.id`);
+		if (seen.has(e.id)) throw new ValidationError("duplicate id", `${path}.id`);
+		seen.add(e.id);
+		const fields = validateNoteEntry(e, path);
+		total += fields.text.length;
+		if (total > LIMITS.journalTotal) throw new ValidationError(`journal longer than ${LIMITS.journalTotal} characters`, "journal");
+		return {id: e.id, ...fields};
+	});
 }
 
 /**
@@ -221,6 +263,8 @@ export function validateCharacter (input) {
 
 	out.details = {};
 	if (isObj(c.details)) for (const f of DETAIL_FIELDS) if (c.details[f] != null) out.details[f] = str(c.details[f], ["backstory", "notes", "appearance", "allies"].includes(f) ? LIMITS.text : LIMITS.shortText, `details.${f}`);
+
+	out.journal = validateJournal(c.journal);
 
 	if (c.portrait != null) {
 		if (typeof c.portrait !== "string" || c.portrait.length > LIMITS.portraitBytes * 1.4 || !PORTRAIT_RE.test(c.portrait)) throw new ValidationError("invalid portrait (png/jpeg/webp data URL, max 350 KB)", "portrait");

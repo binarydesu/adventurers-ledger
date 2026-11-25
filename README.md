@@ -52,6 +52,7 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
 - Parties with a Dungeon Master and players. Each party uses the 2014 or the 2024 rules.
 - The Dungeon Master selects the allowed sources of a party (allow list or block list).
 - Live party dashboard: hit points, conditions and rolls of all characters.
+- Character journal with dated entries (only the owner can read it) and party notes: the Dungeon Master writes session recaps and handouts and shows them to the players.
 - Shared dice log. The Dungeon Master can roll in secret.
 - Initiative tracker with monsters from the bestiary, hidden combatants and automatic monster initiative.
 
