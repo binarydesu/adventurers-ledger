@@ -15,7 +15,7 @@ export function usePartyEvents (partyId, handlers) {
 				ref.current[name]?.(JSON.parse(e.data));
 			} catch { /* ignore malformed */ }
 		};
-		for (const name of ["character", "roll", "initiative", "party"]) es.addEventListener(name, on(name));
+		for (const name of ["character", "roll", "initiative", "party", "treasury"]) es.addEventListener(name, on(name));
 		return () => es.close();
 	}, [partyId]);
 	return connected;

@@ -1,0 +1,183 @@
+// Party treasury: shared coins and loot, edited by the DM, claimed by the players.
+// The treasury lives in the party document (party.treasury). A claim also changes a character document.
+//
+// Concurrency: Node runs one handler step at a time. Every handler reads the request body first.
+// After that it checks and changes the data without any `await` in between, and only then it saves.
+// So two claims for the last item cannot both pass the check: the second one sees the new state.
+
+import {HttpError, readJson, sendJson} from "./http.js";
+import {newId, isId} from "./store.js";
+import {validateCharacter} from "../shared/character.js";
+import {
+	TREASURY_LIMITS, TreasuryError, ensureTreasury, treasuryView, parseCoins, parseNewItem, applyItemPatch, addCoins, negateCoins,
+	pushHistory, splitCoins, hasCoins, creditCoins, creditItem,
+} from "../shared/treasury.js";
+
+// Requests per user and minute, for all treasury routes together.
+const RATE = 240;
+
+const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/**
+ * Register the treasury routes.
+ * `helpers` are the party helpers of api.js: requireUser, getParty, limit and publishCharacter.
+ */
+export function registerTreasury (router, {store, live}, {requireUser, getParty, limit, publishCharacter}) {
+	const body = async ctx => {
+		const b = await readJson(ctx.req, 4096);
+		if (!isObj(b)) throw new HttpError(400, "invalid", "Expected an object");
+		return b;
+	};
+
+	// Treasury errors become HTTP errors. Validation errors from the character module map to 400 in api.js.
+	const guard = fn => async ctx => {
+		try {
+			await fn(ctx);
+		} catch (e) {
+			if (e instanceof TreasuryError) throw new HttpError(e.status, e.code, e.message);
+			throw e;
+		}
+	};
+
+	const publish = party => live.publish(party.id, "treasury", treasuryView(ensureTreasury(party)));
+
+	/** Record a change: version, history, save, live update. Call it without an `await` before it. */
+	const commit = async (party, ctx, entry, characters = []) => {
+		const tr = ensureTreasury(party);
+		tr.version++;
+		pushHistory(tr, {id: newId(), at: new Date().toISOString(), by: ctx.user.username, ...entry});
+		const now = new Date().toISOString();
+		for (const doc of characters) {
+			doc.version++;
+			doc.updatedAt = now;
+		}
+		await Promise.all([store.parties.put(party), ...characters.map(doc => store.characters.put(doc))]);
+		for (const doc of characters) publishCharacter(doc);
+		publish(party);
+	};
+
+	const write = (path, {dm}, handler) => router.add("POST", path, guard(async ctx => {
+		const user = requireUser(ctx);
+		limit(`treasury:${user.id}`, RATE, 60e3);
+		getParty(ctx, ctx.params.id, {dm}); // reject early: outsiders and players learn nothing from the body
+		const b = await body(ctx);
+		// The party may have changed while the body arrived (deleted, member removed): look it up again.
+		const {party} = getParty(ctx, ctx.params.id, {dm});
+		await handler(ctx, party, b);
+	}));
+
+	router.add("GET", "/api/parties/:id/treasury", async ctx => {
+		const {party} = getParty(ctx, ctx.params.id);
+		sendJson(ctx.res, 200, {treasury: treasuryView(ensureTreasury(party))});
+	});
+
+	// --- DM: change coins by a signed amount per coin type
+	write("/api/parties/:id/treasury/coins", {dm: true}, async (ctx, party, b) => {
+		const tr = ensureTreasury(party);
+		const delta = parseCoins(b.delta, {signed: true});
+		tr.coins = addCoins(tr.coins, delta, {status: 409, code: "conflict"});
+		await commit(party, ctx, {kind: "coins", coins: delta});
+		sendJson(ctx.res, 200, {treasury: treasuryView(tr)});
+	});
+
+	// --- DM: add a loot item
+	write("/api/parties/:id/treasury/items", {dm: true}, async (ctx, party, b) => {
+		const tr = ensureTreasury(party);
+		if (tr.items.length >= TREASURY_LIMITS.items) throw new TreasuryError(`the treasury holds at most ${TREASURY_LIMITS.items} items`);
+		const item = parseNewItem(b, newId());
+		tr.items.push(item);
+		await commit(party, ctx, {kind: "item.add", item: {name: item.name, qty: item.qty}});
+		sendJson(ctx.res, 201, {treasury: treasuryView(tr), item});
+	});
+
+	// --- DM: change a loot item
+	router.add("PATCH", "/api/parties/:id/treasury/items/:itemId", guard(async ctx => {
+		const user = requireUser(ctx);
+		limit(`treasury:${user.id}`, RATE, 60e3);
+		getParty(ctx, ctx.params.id, {dm: true});
+		const b = await body(ctx);
+		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		const tr = ensureTreasury(party);
+		const at = isId(ctx.params.itemId) ? tr.items.findIndex(i => i.id === ctx.params.itemId) : -1;
+		if (at < 0) throw new HttpError(404, "not_found", "Item not found");
+		const next = applyItemPatch(tr.items[at], b);
+		tr.items[at] = next;
+		await commit(party, ctx, {kind: "item.edit", item: {name: next.name, qty: next.qty}});
+		sendJson(ctx.res, 200, {treasury: treasuryView(tr), item: next});
+	}));
+
+	// --- DM: remove a loot item
+	router.add("DELETE", "/api/parties/:id/treasury/items/:itemId", guard(async ctx => {
+		const user = requireUser(ctx);
+		limit(`treasury:${user.id}`, RATE, 60e3);
+		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		const tr = ensureTreasury(party);
+		const at = isId(ctx.params.itemId) ? tr.items.findIndex(i => i.id === ctx.params.itemId) : -1;
+		if (at < 0) throw new HttpError(404, "not_found", "Item not found");
+		const [gone] = tr.items.splice(at, 1);
+		await commit(party, ctx, {kind: "item.remove", item: {name: gone.name, qty: gone.qty}});
+		sendJson(ctx.res, 200, {treasury: treasuryView(tr)});
+	}));
+
+	// --- Player: claim an item or coins for one of the own characters
+	write("/api/parties/:id/treasury/claim", {dm: false}, async (ctx, party, b) => {
+		const tr = ensureTreasury(party);
+		const wantsItem = b.itemId != null;
+		const wantsCoins = b.coins != null;
+		if (wantsItem === wantsCoins) throw new TreasuryError("claim either an item or coins");
+		const member = typeof b.characterId === "string" ? party.members.find(m => m.characterId === b.characterId && m.userId === ctx.user.id) : null;
+		const doc = member ? store.characters.get(member.characterId) : null;
+		if (!doc || doc.partyId !== party.id) throw new HttpError(403, "forbidden", "Not your character");
+		const who = {characterId: doc.id, characterName: doc.data.name};
+
+		// Work out the whole result first. The data changes only after every check has passed.
+		let nextData;
+		let entry;
+		let apply;
+		if (wantsItem) {
+			const at = isId(b.itemId) ? tr.items.findIndex(i => i.id === b.itemId) : -1;
+			if (at < 0) throw new TreasuryError("This item is no longer in the treasury", {status: 409, code: "conflict"});
+			const item = tr.items[at];
+			if (typeof b.qty !== "number" || !Number.isSafeInteger(b.qty) || b.qty < 1) throw new TreasuryError("quantity must be a whole number of at least 1");
+			if (b.qty > item.qty) throw new TreasuryError(`Only ${item.qty} left in the treasury`, {status: 409, code: "conflict"});
+			nextData = creditItem(doc.data, item, b.qty, newId().slice(0, 24));
+			entry = {kind: "claim.item", ...who, item: {name: item.name, qty: b.qty}};
+			apply = () => {
+				if (b.qty === item.qty) tr.items.splice(at, 1);
+				else tr.items[at] = {...item, qty: item.qty - b.qty};
+			};
+		} else {
+			const amount = parseCoins(b.coins);
+			const left = addCoins(tr.coins, negateCoins(amount), {status: 409, code: "conflict"});
+			nextData = creditCoins(doc.data, amount);
+			entry = {kind: "claim.coins", ...who, coins: amount};
+			apply = () => {
+				tr.coins = left;
+			};
+		}
+		// validateCharacter checks the limits of the whole document once more. It throws before anything changed.
+		const checked = validateCharacter(nextData);
+		apply();
+		doc.data = checked;
+		await commit(party, ctx, entry, [doc]);
+		sendJson(ctx.res, 200, {treasury: treasuryView(tr), character: {id: doc.id, version: doc.version, currency: doc.data.currency}});
+	});
+
+	// --- DM: split the coins evenly among the member characters. The rest stays in the treasury.
+	write("/api/parties/:id/treasury/split", {dm: true}, async (ctx, party) => {
+		const tr = ensureTreasury(party);
+		const docs = party.members.map(m => store.characters.get(m.characterId)).filter(c => c && c.partyId === party.id);
+		if (!docs.length) throw new TreasuryError("The party has no characters");
+		const {share, rest} = splitCoins(tr.coins, docs.length);
+		if (!hasCoins(share)) throw new TreasuryError("There are not enough coins to give each character one");
+		// Build and check every new document first: all characters get their share, or none does.
+		const nextDatas = docs.map(d => validateCharacter(creditCoins(d.data, share)));
+		docs.forEach((d, i) => {
+			d.data = nextDatas[i];
+		});
+		tr.coins = rest;
+		await commit(party, ctx, {kind: "split", coins: share, count: docs.length}, docs);
+		sendJson(ctx.res, 200, {treasury: treasuryView(tr), share});
+	});
+
+}

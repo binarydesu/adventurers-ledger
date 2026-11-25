@@ -50,6 +50,7 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
 - The Dungeon Master selects the allowed sources of a party (allow list or block list).
 - Live party dashboard: hit points, conditions and rolls of all characters.
 - Shared dice log. The Dungeon Master can roll in secret.
+- Party treasury with coins and loot. Players claim items and coins for their characters, and the Dungeon Master can split the coins evenly.
 - Initiative tracker with monsters from the bestiary, hidden combatants and automatic monster initiative.
 
 **Server**

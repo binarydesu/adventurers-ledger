@@ -7,6 +7,7 @@ import {navigate} from "../lib/router.js";
 import {usePartyEvents} from "../lib/live.js";
 import {Spinner, Confirm} from "../components/ui.jsx";
 import {CharPortrait} from "./Roster.jsx";
+import {Treasury} from "../components/Treasury.jsx";
 import {defaultCoreSources} from "@shared/engine/sources.js";
 import {fmtMod} from "@shared/util.js";
 
@@ -152,11 +153,15 @@ export function PartyPage ({id}) {
 	const [party, setParty] = useState(null);
 	const [log, setLog] = useState([]);
 	const [kick, setKick] = useState(null);
+	const [treasury, setTreasury] = useState(null);
+	// A live update or a response may arrive late: only a newer version replaces the shown one.
+	const showTreasury = useCallback(next => setTreasury(cur => (cur && next.version < cur.version ? cur : next)), []);
 	const load = useCallback(async () => {
 		try {
-			const [p, l] = await Promise.all([get(`/api/parties/${id}`), get(`/api/parties/${id}/log`)]);
+			const [p, l, tr] = await Promise.all([get(`/api/parties/${id}`), get(`/api/parties/${id}/log`), get(`/api/parties/${id}/treasury`)]);
 			setParty(p.party);
 			setLog(l.log.slice().reverse());
+			setTreasury(tr.treasury);
 		} catch (e) {
 			toast(e.message, "error");
 		}
@@ -179,6 +184,7 @@ export function PartyPage ({id}) {
 			if (e.deleted) navigate("/parties");
 			else load();
 		},
+		treasury: showTreasury,
 	});
 	if (!party) return <Spinner label={t("common.loading")} />;
 	const isDm = party.role === "dm";
@@ -194,6 +200,7 @@ export function PartyPage ({id}) {
 			setParty({...party, inviteCode: r.inviteCode});
 		}}>{t("party.newCode")}</button></div> : null}
 		{party.members.length ? <div className="party-grid mb">{party.members.map(m => <MemberCard key={m.characterId} m={m} isDm={isDm} t={t} onKick={() => setKick(m)} />)}</div> : <p className="muted">{t("party.noMembers")}</p>}
+		<Treasury party={party} treasury={treasury} onChange={showTreasury} />
 		<h3 className="section-title">{t("party.log")}</h3>
 		<div className="panel"><div className="panel__body" style={{maxHeight: 320, overflowY: "auto"}}>{log.length ? log.map(e => <div key={e.id} className="roll small">
 			<b>{e.characterName || e.username}</b>: {e.label || e.result.expression} = <b>{e.result.total}</b> <span className="muted">({e.result.expression}{e.result.mode !== "normal" ? `, ${e.result.mode}` : ""}){e.secret ? " · secret" : ""} · {new Date(e.at).toLocaleTimeString()}</span>

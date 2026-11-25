@@ -9,6 +9,7 @@ import {rollDice, DiceError} from "../shared/dice.js";
 import {newId, isId} from "./store.js";
 import {DataError} from "./data/sanitize.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
+import {registerTreasury} from "./treasury.js";
 
 // Source ids as in 5etools and homebrew (same rule as for homebrew uploads).
 const POLICY_SOURCE_RE = /^[A-Za-z0-9_\-.:'() ]{1,80}$/;
@@ -790,6 +791,9 @@ export function registerApi (router, deps) {
 		await data.removeHomebrew(brew.id);
 		sendJson(ctx.res, 200, {ok: true});
 	});
+
+	// Party treasury (server/treasury.js)
+	registerTreasury(router, deps, {requireUser, getParty, limit, publishCharacter});
 
 	// Validation errors from shared/character.js map to 400.
 	return {
