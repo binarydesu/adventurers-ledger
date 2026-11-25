@@ -1,0 +1,29 @@
+# Adventurer's Ledger
+
+A self-hosted character builder and party tracker for D&D 5e. This glossary gives the words for building a character.
+
+## Building a character
+
+**Character document**:
+The stored record of one character: its **Answers** and its play state. The rules engine computes everything else from it.
+_Avoid_: character data, save file
+
+**Decision**:
+Something the player must answer to build a character. A **Decision** is a **Choice** or a **Pool**.
+_Avoid_: prompt
+
+**Choice**:
+A **Decision** with a list of options and a count, for example two skills from a class list.
+_Avoid_: question
+
+**Pool**:
+A **Decision** where the player fills a limit from a list, for example the spells that a wizard knows or the skills for Expertise.
+_Avoid_: picker
+
+**Answer**:
+What the player picked for one **Decision**. The **Character document** stores it.
+_Avoid_: selection, pick
+
+**Open decision**:
+A **Decision** with fewer **Answers** than it needs.
+_Avoid_: unresolved, unanswered

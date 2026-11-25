@@ -1,0 +1,239 @@
+// Renders 5etools "entries" (strings with {@tag} markup and typed entry objects) as React elements.
+// Never uses innerHTML: all data (including homebrew) is rendered as text nodes.
+import {Fragment} from "react";
+import {useApp} from "../lib/app.jsx";
+import {tagDisplayText, entKey, parseUid} from "@shared/util.js";
+import {getClassFeature, getSubclassFeature, getEntity} from "@shared/engine/data-index.js";
+
+const ENTITY_TAGS = {spell: "spell", item: "item", feat: "feat", condition: "condition", status: "condition", race: "race", background: "background", optfeature: "optionalfeature", class: "class"};
+const DEFAULT_SOURCE = {spell: "PHB", item: "PHB", feat: "PHB", condition: "PHB", status: "PHB", race: "PHB", background: "PHB", optfeature: "PHB", class: "PHB", creature: "MM"};
+const FIVETOOLS_PAGES = {spell: "spells.html", item: "items.html", creature: "bestiary.html", condition: "conditionsdiseases.html", status: "conditionsdiseases.html", disease: "conditionsdiseases.html", feat: "feats.html", race: "races.html", background: "backgrounds.html", class: "classes.html", optfeature: "optionalfeatures.html", variantrule: "variantrules.html", action: "actions.html", deity: "deities.html", language: "languages.html", sense: "senses.html", skill: "skills.html", itemMastery: "itemmastery.html"};
+
+/** Split a string into text and tag tokens, handling nested tags. */
+function tokenize (str) {
+	const out = [];
+	let depth = 0;
+	let cur = "";
+	for (let i = 0; i < str.length; ++i) {
+		const ch = str[i];
+		if (ch === "{" && str[i + 1] === "@") {
+			if (depth === 0 && cur) {
+				out.push(cur);
+				cur = "";
+			}
+			depth++;
+			cur += ch;
+		} else if (ch === "}" && depth > 0) {
+			cur += ch;
+			depth--;
+			if (depth === 0) {
+				out.push(cur);
+				cur = "";
+			}
+		} else cur += ch;
+	}
+	if (cur) out.push(cur);
+	return out;
+}
+
+function safeHttpUrl (u) {
+	try {
+		const url = new URL(u);
+		return ["http:", "https:"].includes(url.protocol) ? url.toString() : null;
+	} catch {
+		return null;
+	}
+}
+
+function RollableTag ({text, expression, label, kind}) {
+	const {roll} = useApp();
+	if (!expression) return <span>{text}</span>;
+	return <button type="button" className="rd__roller" title={`Roll ${expression}`} onClick={e => {
+		e.stopPropagation();
+		roll({expression, label: label || text, kind, mode: e.shiftKey ? "advantage" : e.ctrlKey ? "disadvantage" : "normal"});
+	}}>{text}</button>;
+}
+
+function diceExpr (s) {
+	const cleaned = String(s).replace(/\s+/g, "").replace(/−/g, "-").replace(/×/g, "*");
+	return /^[0-9d+\-]+$/.test(cleaned) && /d/.test(cleaned) ? cleaned : null;
+}
+
+function Tag ({tag, body, ctx}) {
+	const {idx, setPopover, session} = useApp();
+	const parts = body.split("|");
+	const text = tagDisplayText(tag, body);
+	switch (tag) {
+		case "b": case "bold": return <b><RenderString str={body} ctx={ctx} /></b>;
+		case "i": case "italic": return <i><RenderString str={body} ctx={ctx} /></i>;
+		case "u": return <u><RenderString str={body} ctx={ctx} /></u>;
+		case "s": case "strike": return <s><RenderString str={body} ctx={ctx} /></s>;
+		case "sup": return <sup>{body}</sup>;
+		case "sub": return <sub>{body}</sub>;
+		case "code": case "kbd": return <code>{body}</code>;
+		case "note": return <i className="rd__note"><RenderString str={body} ctx={ctx} /></i>;
+		case "dice": case "damage": case "autodice": {
+			const expr = diceExpr(parts[0]);
+			return <RollableTag text={text} expression={expr} label={ctx?.label} kind={tag === "damage" ? "damage" : "other"} />;
+		}
+		case "hit": case "d20": {
+			const n = Number(String(parts[0]).replace(/\s|\+/g, "").replace(/−/, "-"));
+			const t = parts[1] || (n >= 0 ? `+${n}` : String(n));
+			return <RollableTag text={t} expression={Number.isFinite(n) ? `1d20${n >= 0 ? "+" : ""}${n}` : null} label={ctx?.label} kind="attack" />;
+		}
+		case "dc": return <span>DC {parts[1] || parts[0]}</span>;
+		case "chance": return <span>{parts[1] || `${parts[0]} percent`}</span>;
+		case "recharge": return <span>(Recharge {parts[0] || 6}{parts[0] && parts[0] !== "6" ? "–6" : ""})</span>;
+		case "link": {
+			const url = safeHttpUrl(parts[1]);
+			return url ? <a href={url} target="_blank" rel="noopener noreferrer">{parts[0]}</a> : <span>{parts[0]}</span>;
+		}
+		case "filter": return <span>{parts[0]}</span>;
+		case "classFeature": case "subclassFeature": {
+			const f = tag === "classFeature" ? getClassFeature(idx, body) : getSubclassFeature(idx, body);
+			return f ? <button type="button" className="rd__ref" onClick={() => setPopover({kind: "feature", entity: f})}>{text}</button> : <span>{text}</span>;
+		}
+		default: {
+			const kind = ENTITY_TAGS[tag];
+			if (kind && idx) {
+				const {key} = parseUid(body, DEFAULT_SOURCE[tag] || "PHB");
+				const ent = getEntity(idx, kind, key) || (kind === "item" ? idx.baseitems.get(key) : null);
+				if (ent) return <button type="button" className="rd__ref" onClick={e => {
+					e.stopPropagation();
+					setPopover({kind, entity: ent});
+				}}>{text}</button>;
+			}
+			const page = FIVETOOLS_PAGES[tag];
+			const base = session?.fivetoolsUrl;
+			if (page && base) {
+				const {name, source} = parseUid(body, DEFAULT_SOURCE[tag] || "PHB");
+				const href = safeHttpUrl(`${base.replace(/\/?$/, "/")}${page}#${encodeURIComponent(`${name}_${source}`.toLowerCase())}`);
+				if (href) return <a href={href} target="_blank" rel="noopener noreferrer">{text}</a>;
+			}
+			return <span className={tag === "creature" ? "rd__creature" : undefined}>{text}</span>;
+		}
+	}
+}
+
+export function RenderString ({str, ctx}) {
+	if (typeof str !== "string") return null;
+	if (!str.includes("{@")) return str;
+	return tokenize(str).map((tok, i) => {
+		if (!tok.startsWith("{@")) return <Fragment key={i}>{tok}</Fragment>;
+		const m = /^\{@(\w+)\s?([\s\S]*)\}$/.exec(tok);
+		if (!m) return <Fragment key={i}>{tok}</Fragment>;
+		return <Tag key={i} tag={m[1]} body={m[2]} ctx={ctx} />;
+	});
+}
+
+function ImageEntry ({entry}) {
+	const href = entry.href;
+	if (href?.type === "internal" && typeof href.path === "string") {
+		return <figure className="rd__image"><img loading="lazy" src={`/api/img/${href.path.split("/").map(encodeURIComponent).join("/")}`} alt={entry.title || ""} onError={e => (e.currentTarget.style.display = "none")} />{entry.title ? <figcaption>{entry.title}</figcaption> : null}</figure>;
+	}
+	return null;
+}
+
+function Cell ({cell, ctx}) {
+	if (cell == null) return null;
+	if (typeof cell === "string" || typeof cell === "number") return <RenderString str={String(cell)} ctx={ctx} />;
+	if (cell.type === "cell") {
+		if (cell.roll) return cell.roll.exact != null ? String(cell.roll.exact) : `${cell.roll.min}–${cell.roll.max}`;
+		return <Entry entry={cell.entry} ctx={ctx} />;
+	}
+	if (cell.type === "bonus") return `${cell.value >= 0 ? "+" : ""}${cell.value}`;
+	if (cell.type === "bonusSpeed") return cell.value ? `+${cell.value} ft.` : "—";
+	if (cell.type === "dice") return (cell.toRoll || []).map(d => `${d.number}d${d.faces}`).join("+");
+	return <Entry entry={cell} ctx={ctx} />;
+}
+
+export function Entry ({entry, depth = 0, ctx}) {
+	const {idx} = useApp();
+	if (entry == null) return null;
+	if (typeof entry === "string") return <p><RenderString str={entry} ctx={ctx} /></p>;
+	if (typeof entry === "number") return <p>{entry}</p>;
+	const name = entry.name ? <RenderString str={entry.name} ctx={ctx} /> : null;
+	switch (entry.type) {
+		case "entries": case "section": case "variantSub": case "item": case "itemSub": case "itemSpell": case "homebrew": case "wrapper": case "flowBlock": case "flowchart": case "options": {
+			const children = entry.entries || entry.items || [];
+			if (entry.type === "item" && entry.entry) {
+				return <p>{name ? <b className="rd__inline-title">{name}{String(entry.name).endsWith(".") ? " " : ". "}</b> : null}<RenderString str={entry.entry} ctx={ctx} /></p>;
+			}
+			if (name && depth >= 1 && children.length && typeof children[0] === "string") {
+				return <div className="rd__block">
+					<p><b className="rd__inline-title">{name}{String(entry.name).endsWith(".") ? " " : ". "}</b><RenderString str={children[0]} ctx={ctx} /></p>
+					{children.slice(1).map((e, i) => <Entry key={i} entry={e} depth={depth + 1} ctx={ctx} />)}
+				</div>;
+			}
+			return <div className="rd__block">
+				{name ? (depth === 0 ? <h4 className="rd__h rd__h--1">{name}</h4> : <h5 className="rd__h rd__h--2">{name}</h5>) : null}
+				{children.map((e, i) => <Entry key={i} entry={e} depth={depth + 1} ctx={ctx} />)}
+			</div>;
+		}
+		case "inset": case "insetReadaloud": case "variant": case "variantInner":
+			return <div className={`rd__inset${entry.type === "insetReadaloud" ? " rd__inset--readaloud" : ""}`}>
+				{name ? <h5 className="rd__h rd__h--inset">{entry.type === "variant" ? "Variant: " : ""}{name}</h5> : null}
+				{(entry.entries || []).map((e, i) => <Entry key={i} entry={e} depth={depth + 1} ctx={ctx} />)}
+			</div>;
+		case "quote":
+			return <blockquote className="rd__quote">{(entry.entries || []).map((e, i) => <Entry key={i} entry={e} ctx={ctx} />)}{entry.by ? <footer>{"— "}{entry.by}{entry.from ? `, ${entry.from}` : ""}</footer> : null}</blockquote>;
+		case "list": {
+			const cls = `rd__list${String(entry.style || "").includes("no-bullets") || String(entry.style || "").includes("hang") ? " rd__list--plain" : ""}`;
+			return <ul className={cls}>{(entry.items || []).map((it, i) => <li key={i}>{typeof it === "string" ? <RenderString str={it} ctx={ctx} /> : <Entry entry={it} depth={depth + 1} ctx={ctx} />}</li>)}</ul>;
+		}
+		case "table":
+			return <table className="rd__table">
+				{entry.caption ? <caption><RenderString str={entry.caption} ctx={ctx} /></caption> : null}
+				{entry.colLabels ? <thead><tr>{entry.colLabels.map((l, i) => <th key={i}><RenderString str={String(l)} ctx={ctx} /></th>)}</tr></thead> : null}
+				<tbody>{(entry.rows || []).map((row, i) => <tr key={i}>{(Array.isArray(row) ? row : row?.row || []).map((c, j) => <td key={j}><Cell cell={c} ctx={ctx} /></td>)}</tr>)}</tbody>
+			</table>;
+		case "tableGroup":
+			return <>{(entry.tables || []).map((tb, i) => <Entry key={i} entry={{...tb, type: "table"}} ctx={ctx} />)}</>;
+		case "image":
+			return <ImageEntry entry={entry} />;
+		case "gallery":
+			return <div className="rd__gallery">{(entry.images || []).slice(0, 4).map((im, i) => <ImageEntry key={i} entry={im} />)}</div>;
+		case "refClassFeature": case "refSubclassFeature": {
+			const f = entry.type === "refClassFeature" ? getClassFeature(idx, entry.classFeature) : getSubclassFeature(idx, entry.subclassFeature);
+			if (!f) return null;
+			return <Entry entry={{type: "entries", name: f.name, entries: f.entries}} depth={Math.max(1, depth)} ctx={ctx} />;
+		}
+		case "refOptionalfeature": {
+			const {key} = parseUid(entry.optionalfeature, "PHB");
+			const f = idx?.optionalfeatures.get(key);
+			if (!f) return <p>{tagDisplayText("optfeature", entry.optionalfeature)}</p>;
+			return <Entry entry={{type: "entries", name: f.name, entries: f.entries}} depth={Math.max(1, depth)} ctx={ctx} />;
+		}
+		case "abilityDc":
+			return <p className="rd__ability-formula"><b>{name} save DC</b> = 8 + your proficiency bonus + your {(entry.attributes || []).join(" or ")} modifier</p>;
+		case "abilityAttackMod":
+			return <p className="rd__ability-formula"><b>{name} attack modifier</b> = your proficiency bonus + your {(entry.attributes || []).join(" or ")} modifier</p>;
+		case "abilityGeneric":
+			return <p className="rd__ability-formula">{name ? <b>{name} = </b> : null}<RenderString str={entry.text || ""} ctx={ctx} /></p>;
+		case "inline": case "inlineBlock":
+			return <span>{(entry.entries || []).map((e, i) => (typeof e === "string" ? <RenderString key={i} str={e} ctx={ctx} /> : <Entry key={i} entry={e} depth={depth} ctx={ctx} />))}</span>;
+		case "link": {
+			const url = entry.href?.type === "external" ? safeHttpUrl(entry.href.url) : null;
+			return url ? <a href={url} target="_blank" rel="noopener noreferrer">{entry.text}</a> : <span>{entry.text}</span>;
+		}
+		case "hr":
+			return <hr />;
+		case "code":
+			return <pre>{String(entry.preformatted || "")}</pre>;
+		case "bonus": return <span>{entry.value >= 0 ? "+" : ""}{entry.value}</span>;
+		case "bonusSpeed": return <span>+{entry.value} ft.</span>;
+		case "dice": return <span>{(entry.toRoll || []).map(d => `${d.number}d${d.faces}`).join("+")}</span>;
+		case "statblock": case "statblockInline":
+			return <p><i>{entry.name || entry.tag || "Statblock"}</i></p>;
+		default:
+			if (entry.entries) return <div className="rd__block">{name ? <h5 className="rd__h rd__h--2">{name}</h5> : null}{entry.entries.map((e, i) => <Entry key={i} entry={e} depth={depth + 1} ctx={ctx} />)}</div>;
+			return null;
+	}
+}
+
+export function Entries ({entries, ctx}) {
+	if (!Array.isArray(entries)) return null;
+	return <div className="rd">{entries.map((e, i) => <Entry key={i} entry={e} depth={0} ctx={ctx} />)}</div>;
+}
+
+export {entKey};

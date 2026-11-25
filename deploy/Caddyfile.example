@@ -1,0 +1,21 @@
+# HTTPS in front of Adventurer's Ledger with Caddy (https://caddyserver.com).
+# Set PUBLIC_URL=https://ledger.example.org and TRUST_PROXY=true for the app,
+# and publish the app only on 127.0.0.1 (ports: "127.0.0.1:8080:8080").
+
+# Public domain: Caddy gets a Let's Encrypt certificate automatically.
+ledger.example.org {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8080 {
+		# Live updates use server-sent events; do not buffer them.
+		flush_interval -1
+	}
+}
+
+# Home network without a public domain: Caddy's own certificate authority.
+# Each device must trust Caddy's root certificate once (see "caddy trust").
+# ledger.lan {
+# 	tls internal
+# 	reverse_proxy 127.0.0.1:8080 {
+# 		flush_interval -1
+# 	}
+# }

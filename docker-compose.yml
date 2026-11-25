@@ -1,0 +1,60 @@
+# Adventurer's Ledger - Docker Compose example.
+#
+#   docker compose up -d          then open http://<this-computer>:8080
+#
+# On first start, create the admin account in the browser and enter your 5etools data source
+# under Admin > Data source (a URL, optionally with user name and password, or a folder).
+# Everything else in this file is optional. See README.md for HTTPS and reverse proxies.
+
+services:
+  ledger:
+    build: .
+    image: adventurers-ledger:latest
+    container_name: adventurers-ledger
+    restart: unless-stopped
+    ports:
+      # Use "127.0.0.1:8080:8080" when a reverse proxy on the same machine handles HTTPS.
+      - "8080:8080"
+    environment:
+      TZ: Europe/Berlin
+      # Public address behind a reverse proxy (enables secure cookies and the origin check):
+      # PUBLIC_URL: https://ledger.example.org
+      # TRUST_PROXY: "true"            # only when a reverse proxy sits in front of the app
+      # REGISTRATION: closed           # closed | code | open
+      # REGISTRATION_CODE: change-me   # with REGISTRATION=code
+
+      # Optional: fix the data source here instead of in the admin page.
+      # The 5etools mirror on GitHub:
+      # FIVETOOLS_URL: https://raw.githubusercontent.com/5etools-mirror-3/5etools-src/main/
+      # FIVETOOLS_IMG_URL: https://raw.githubusercontent.com/5etools-mirror-3/5etools-img/main/
+      # Or your own 5etools site:
+      # FIVETOOLS_URL: https://5etools.example.org/
+      # FIVETOOLS_USER: me
+      # FIVETOOLS_PASS_FILE: /run/secrets/fivetools_pass
+      # FIVETOOLS_DIR: /5etools        # with the folder volume below
+    volumes:
+      - ledger-data:/data
+      # A local copy of 5etools (read-only), together with FIVETOOLS_DIR above:
+      # - /path/to/5etools:/5etools:ro
+    # secrets:
+    #   - fivetools_pass
+
+    # Hardening: read-only container, no extra privileges.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    # The server needs about 300 MB; data builds run in a second process (BUILD_MEMORY_MB, default 512).
+    mem_limit: 1536m
+
+volumes:
+  ledger-data:
+
+# Password for a 5etools site behind Basic Auth, kept out of environment variables:
+# secrets:
+#   fivetools_pass:
+#     file: ./secrets/fivetools_pass.txt

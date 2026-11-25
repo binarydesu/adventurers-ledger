@@ -1,0 +1,60 @@
+// Hash router: "#/c/abc123/build/class" -> {name: "build", params: {id, step}}
+import {useEffect, useState} from "react";
+
+const ROUTES = [
+	["/", "roster"],
+	["/new", "new"],
+	["/c/:id/build/:step", "build"],
+	["/c/:id/build", "build"],
+	["/c/:id/sheet", "sheet"],
+	["/c/:id/levelup", "levelup"],
+	["/c/:id/print", "print"],
+	["/parties", "parties"],
+	["/party/:id/initiative", "initiative"],
+	["/party/:id/settings", "partySettings"],
+	["/party/:id", "party"],
+	["/homebrew", "homebrew"],
+	["/tools", "tools"],
+	["/admin", "admin"],
+	["/account", "account"],
+];
+
+const compiled = ROUTES.map(([pattern, name]) => {
+	const keys = [];
+	const re = new RegExp(`^${pattern.replace(/:(\w+)/g, (m, k) => {
+		keys.push(k);
+		return "([^/]+)";
+	})}$`);
+	return {re, keys, name};
+});
+
+export function parseHash (hash) {
+	const path = (hash || "").replace(/^#/, "") || "/";
+	const [p, query] = path.split("?");
+	for (const r of compiled) {
+		const m = r.re.exec(p);
+		if (m) {
+			const params = {};
+			r.keys.forEach((k, i) => (params[k] = decodeURIComponent(m[i + 1])));
+			return {name: r.name, params, query: new URLSearchParams(query || "")};
+		}
+	}
+	return {name: "notfound", params: {}, query: new URLSearchParams()};
+}
+
+export function navigate (path) {
+	if (`#${path}` !== window.location.hash) window.location.hash = path;
+}
+
+export function useRoute () {
+	const [route, setRoute] = useState(() => parseHash(window.location.hash));
+	useEffect(() => {
+		const on = () => {
+			setRoute(parseHash(window.location.hash));
+			window.scrollTo(0, 0);
+		};
+		window.addEventListener("hashchange", on);
+		return () => window.removeEventListener("hashchange", on);
+	}, []);
+	return route;
+}

@@ -1,0 +1,173 @@
+// Curated rules: mechanics that 5etools only describes in prose.
+// Matching is by feature name (case-insensitive) plus optional class / ruleset / origin constraints.
+// Anything not covered here can still be handled on the sheet with custom modifiers.
+
+/** Class table columns that represent limited-use resources. recharge: short | long | short1 (one use back on a short rest, all on a long rest) */
+export const RESOURCE_COLUMNS = {
+	"rages": {recharge: {"2014": "long", "2024": "short1"}},
+	"ki points": {recharge: "short"},
+	"focus points": {recharge: "short"},
+	"sorcery points": {recharge: "long"},
+	"channel divinity": {recharge: {"2014": "short", "2024": "short1"}},
+	"wild shape": {recharge: {"2014": "short", "2024": "short1"}},
+	"second wind": {recharge: "short1"},
+	"favored enemy": {recharge: "long"},
+	"superiority dice": {recharge: "short"},
+	"psionic energy dice": {recharge: "long"},
+};
+
+/**
+ * Feature-based resources. `uses` receives (classLevel, ctx) where ctx = {mod, pb, totalLevel}.
+ * origin: "class" (default, requires class match), "species", "feat", "any"
+ */
+export const FEATURE_RESOURCES = [
+	{feature: "Action Surge", cls: "fighter", uses: l => (l >= 17 ? 2 : 1), recharge: "short"},
+	{feature: "Indomitable", cls: "fighter", uses: l => (l >= 17 ? 3 : l >= 13 ? 2 : 1), recharge: "long"},
+	{feature: "Second Wind", cls: "fighter", ruleset: "2014", uses: () => 1, recharge: "short"},
+	{feature: "Combat Superiority", cls: "fighter", label: "Superiority Dice", uses: l => (l >= 15 ? 6 : l >= 7 ? 5 : 4), recharge: "short"},
+	{feature: "Bardic Inspiration", cls: "bard", uses: (l, c) => Math.max(1, c.mod.cha), recharge: l => (l >= 5 ? "short" : "long")},
+	{feature: "Channel Divinity", cls: "cleric", ruleset: "2014", uses: l => (l >= 18 ? 3 : l >= 6 ? 2 : 1), recharge: "short"},
+	{feature: "Channel Divinity", cls: "paladin", ruleset: "2014", uses: () => 1, recharge: "short"},
+	{feature: "Wild Shape", cls: "druid", ruleset: "2014", uses: () => 2, recharge: "short"},
+	{feature: "Lay on Hands", cls: "paladin", label: "Lay on Hands (pool)", uses: l => 5 * l, recharge: "long"},
+	{feature: "Divine Sense", cls: "paladin", ruleset: "2014", uses: (l, c) => Math.max(1, 1 + c.mod.cha), recharge: "long"},
+	{feature: "Arcane Recovery", cls: "wizard", uses: () => 1, recharge: "long"},
+	{feature: "Innate Sorcery", cls: "sorcerer", ruleset: "2024", uses: () => 2, recharge: "long"},
+	{feature: "Magical Cunning", cls: "warlock", ruleset: "2024", uses: () => 1, recharge: "long"},
+	{feature: "Flash of Genius", cls: "artificer", uses: (l, c) => Math.max(1, c.mod.int), recharge: "long"},
+	{feature: "Stroke of Luck", cls: "rogue", uses: () => 1, recharge: "short"},
+	{feature: "Tireless", cls: "ranger", ruleset: "2024", uses: (l, c) => Math.max(1, c.mod.wis), recharge: "long"},
+	{feature: "Breath Weapon", origin: "species", ruleset: "2014", uses: () => 1, recharge: "short"},
+	{feature: "Breath Weapon", origin: "species", ruleset: "2024", uses: (l, c) => c.pb, recharge: "long"},
+	{feature: "Relentless Endurance", origin: "species", uses: () => 1, recharge: "long"},
+	{feature: "Healing Hands", origin: "species", uses: () => 1, recharge: "long"},
+	{feature: "Celestial Revelation", origin: "species", uses: () => 1, recharge: "long"},
+	{feature: "Stone's Endurance", origin: "species", uses: (l, c) => c.pb, recharge: "long"},
+	{feature: "Large Form", origin: "species", uses: () => 1, recharge: "long"},
+	{feature: "Martial Adept", origin: "feat", label: "Superiority Die (Martial Adept)", uses: () => 1, recharge: "short"},
+	{feature: "Superior Technique", origin: "optionalfeature", label: "Superiority Die (Superior Technique)", uses: () => 1, recharge: "short"},
+	{feature: "Metamagic Adept", origin: "feat", label: "Sorcery Points (Metamagic Adept)", uses: () => 2, recharge: "long"},
+	{feature: "Lucky", origin: "feat", ruleset: "2014", uses: () => 3, recharge: "long", label: "Luck Points"},
+	{feature: "Lucky", origin: "feat", ruleset: "2024", uses: (l, c) => c.pb, recharge: "long", label: "Luck Points"},
+];
+
+/** Unarmored AC formulas. `abilities` are added to `base`. */
+export const AC_FORMULAS = [
+	{feature: "Unarmored Defense", cls: "barbarian", base: 10, abilities: ["dex", "con"], shield: true},
+	{feature: "Unarmored Defense", cls: "monk", base: 10, abilities: ["dex", "wis"], shield: false},
+	{feature: "Draconic Resilience", cls: "sorcerer", ruleset: "2014", base: 13, abilities: ["dex"], shield: true},
+	{feature: "Draconic Resilience", cls: "sorcerer", ruleset: "2024", base: 10, abilities: ["dex", "cha"], shield: true},
+];
+
+/** Species traits with natural armor: the AC formula is parsed from the trait text when possible. */
+export const NATURAL_ARMOR_TRAITS = ["natural armor", "armored casing", "chameleon carapace", "shell defense"];
+
+/** Flat bonuses keyed by feature name. */
+export const FLAT_EFFECTS = [
+	{feature: "Defense", origin: "any", ac: 1, requiresArmor: true},
+	{feature: "Integrated Protection", origin: "species", ac: 1},
+	{feature: "Archery", origin: "any", rangedAttack: 2},
+	{feature: "Dueling", origin: "any", note: "dueling"},
+	{feature: "Thrown Weapon Fighting", origin: "any", thrownDamage: 2},
+	{feature: "Alert", origin: "feat", ruleset: "2014", initiative: () => 5},
+	{feature: "Alert", origin: "feat", ruleset: "2024", initiative: c => c.pb},
+	{feature: "Tough", origin: "feat", hpPerLevel: 2},
+	{feature: "Dwarven Toughness", origin: "species", hpPerLevel: 1},
+	{feature: "Draconic Resilience", origin: "class", cls: "sorcerer", hpPerClassLevel: 1},
+	{feature: "Boon of Fortitude", origin: "feat", hpFlat: 40},
+	{feature: "Mobile", origin: "feat", ruleset: "2014", speed: 10},
+	{feature: "Speedy", origin: "feat", speed: 10},
+	{feature: "Squat Nimbleness", origin: "feat", speed: 5},
+	{feature: "Fast Movement", origin: "class", cls: "barbarian", speed: 10, noHeavyArmor: true},
+	{feature: "Roving", origin: "class", cls: "ranger", speed: 10, noHeavyArmor: true},
+	{feature: "Observant", origin: "feat", ruleset: "2014", passive: 5},
+	{feature: "Jack of All Trades", origin: "class", cls: "bard", jackOfAllTrades: true},
+	{feature: "Remarkable Athlete", origin: "class", cls: "fighter", ruleset: "2014", remarkableAthlete: true},
+	{feature: "Dread Ambusher", origin: "class", initiative: c => c.mod.wis},
+	{feature: "Rakish Audacity", origin: "class", ruleset: "2014", initiative: c => c.mod.cha},
+	{feature: "Tactical Wit", origin: "class", initiative: c => c.mod.int},
+	{feature: "Medium Armor Master", origin: "feat", mediumArmorDexCap: 3},
+	{feature: "Aura of Protection", origin: "class", cls: "paladin", saveBonus: c => Math.max(1, c.mod.cha)},
+	{feature: "Thaumaturge", origin: "class", cls: "cleric", ruleset: "2024", bonusCantrips: 1},
+	{feature: "Magician", origin: "class", cls: "druid", ruleset: "2024", bonusCantrips: 1},
+];
+
+/**
+ * Proficiencies that class features, feature options or subclasses grant only in their text.
+ * Feature rules match a feature name; subclass rules match the subclass name or short name from `level` on.
+ */
+export const FEATURE_PROFICIENCIES = [
+	{feature: "Protector", cls: "cleric", ruleset: "2024", armor: ["heavy"], weapons: ["martial"]},
+	{feature: "Warden", cls: "druid", ruleset: "2024", armor: ["medium"], weapons: ["martial"]},
+	{subclass: "Life Domain", cls: "cleric", ruleset: "2014", level: 1, armor: ["heavy"]},
+	{subclass: "Nature Domain", cls: "cleric", ruleset: "2014", level: 1, armor: ["heavy"]},
+	{subclass: "Tempest Domain", cls: "cleric", ruleset: "2014", level: 1, armor: ["heavy"], weapons: ["martial"]},
+	{subclass: "War Domain", cls: "cleric", ruleset: "2014", level: 1, armor: ["heavy"], weapons: ["martial"]},
+	{subclass: "Forge Domain", cls: "cleric", level: 1, armor: ["heavy"], tools: ["smith's tools"]},
+	{subclass: "Order Domain", cls: "cleric", level: 1, armor: ["heavy"]},
+	{subclass: "Twilight Domain", cls: "cleric", level: 1, armor: ["heavy"], weapons: ["martial"]},
+	{subclass: "Death Domain", cls: "cleric", level: 1, weapons: ["martial"]},
+	{subclass: "College of Valor", cls: "bard", level: 3, armor: ["medium", "shield"], weapons: ["martial"]},
+	{subclass: "College of Swords", cls: "bard", level: 3, armor: ["medium"], weaponNames: ["scimitar"]},
+	{subclass: "The Hexblade", cls: "warlock", level: 1, armor: ["medium", "shield"], weapons: ["martial"]},
+	{subclass: "Bladesinging", cls: "wizard", level: 2, armor: ["light"], skills: ["performance"]},
+	{subclass: "Battle Smith", cls: "artificer", level: 3, weapons: ["martial"], tools: ["smith's tools"]},
+	{subclass: "Armorer", cls: "artificer", level: 3, armor: ["heavy"], tools: ["smith's tools"]},
+	{subclass: "Alchemist", cls: "artificer", level: 3, tools: ["alchemist's supplies"]},
+	{subclass: "Artillerist", cls: "artificer", level: 3, tools: ["woodcarver's tools"]},
+	{subclass: "Assassin", cls: "rogue", level: 3, tools: ["disguise kit", "poisoner's kit"]},
+	{subclass: "Scout", cls: "rogue", ruleset: "2014", level: 3, expertise: ["nature", "survival"]},
+	{subclass: "Way of the Drunken Master", cls: "monk", level: 3, skills: ["performance"], tools: ["brewer's supplies"]},
+];
+
+/** Features that grant expertise picks. */
+export const EXPERTISE_FEATURES = [
+	{feature: "Expertise", count: 2},
+	{feature: "Deft Explorer", cls: "ranger", ruleset: "2024", count: 1},
+	{feature: "Canny", cls: "ranger", count: 1},
+	{feature: "Scholar", cls: "wizard", ruleset: "2024", count: 1, from: ["arcana", "history", "investigation", "medicine", "nature", "religion"]},
+	{feature: "Blessings of Knowledge", cls: "cleric", count: 2, from: ["arcana", "history", "nature", "religion"], grantsProficiency: true},
+];
+
+/** Number of attacks from Extra Attack-style features (highest wins). */
+export const EXTRA_ATTACK_FEATURES = {
+	"extra attack": 2,
+	"extra attack (2)": 3,
+	"two extra attacks": 3,
+	"extra attack (3)": 4,
+	"three extra attacks": 4,
+};
+
+/** Items whose AC bonus only applies without armor/shield. */
+export const NO_ARMOR_ITEMS = new Set(["bracers of defense"]);
+
+/** Standard full-caster slot table, used for multiclass spellcasters (rows = caster level 1..20, cols = spell level 1..9). */
+export const MULTICLASS_SLOTS = [
+	[2, 0, 0, 0, 0, 0, 0, 0, 0], [3, 0, 0, 0, 0, 0, 0, 0, 0], [4, 2, 0, 0, 0, 0, 0, 0, 0], [4, 3, 0, 0, 0, 0, 0, 0, 0],
+	[4, 3, 2, 0, 0, 0, 0, 0, 0], [4, 3, 3, 0, 0, 0, 0, 0, 0], [4, 3, 3, 1, 0, 0, 0, 0, 0], [4, 3, 3, 2, 0, 0, 0, 0, 0],
+	[4, 3, 3, 3, 1, 0, 0, 0, 0], [4, 3, 3, 3, 2, 0, 0, 0, 0], [4, 3, 3, 3, 2, 1, 0, 0, 0], [4, 3, 3, 3, 2, 1, 0, 0, 0],
+	[4, 3, 3, 3, 2, 1, 1, 0, 0], [4, 3, 3, 3, 2, 1, 1, 0, 0], [4, 3, 3, 3, 2, 1, 1, 1, 0], [4, 3, 3, 3, 2, 1, 1, 1, 0],
+	[4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1],
+];
+
+export function matchesRule (rule, {name, cls, ruleset, origin}) {
+	if (rule.feature.toLowerCase() !== String(name).toLowerCase()) return false;
+	if (rule.ruleset && rule.ruleset !== ruleset) return false;
+	const ruleOrigin = rule.origin || "class";
+	if (ruleOrigin !== "any" && ruleOrigin !== origin) return false;
+	if (rule.cls && rule.cls !== cls) return false;
+	return true;
+}
+
+/**
+ * Tasha's Cauldron of Everything optional class features that replace a standard feature. The book
+ * says so in a line that the 5etools data does not keep. Key: "name|source" of the optional feature.
+ */
+export const OPTIONAL_FEATURE_REPLACES = {
+	"favored foe|tce": ["Favored Enemy"],
+	"deft explorer|tce": ["Natural Explorer"],
+	"primal awareness|tce": ["Primeval Awareness"],
+	"nature's veil|tce": ["Hide in Plain Sight"],
+	"blessed strikes|tce": ["Divine Strike", "Potent Spellcasting"],
+};
+

@@ -1,0 +1,66 @@
+# Architecture
+
+Adventurer's Ledger has four layers. Each layer has one task, and the rules engine has no dependency on
+the other layers.
+
+```
+5etools data (folder or URL)
+        |
+  [1] Data layer (server/data)      load, cache, resolve _copy/_mod/_versions, merge homebrew
+        |   compendium (one JSON bundle, gzip + ETag)
+  [2] Rules engine (shared/engine)  character = decisions only -> evaluate() -> sheet + open decisions
+        |
+  [3] Server (server)               accounts, storage, parties, live updates, dice, initiative, images
+        |
+  [4] Client (client)               React web app: roster, builder, sheet, party, initiative, print
+```
+
+## 1. Data layer
+
+- `loader.js` reads files from a folder or over HTTP. HTTP mode uses an on-disk cache, conditional
+  requests (ETag and Last-Modified), at most four parallel requests and back-off on HTTP 429 and 5xx.
+- `copy.js` re-implements the 5etools inheritance rules (`_copy`, `_mod`, `_versions`).
+- `compendium.js` merges all files into one normalized bundle for the client. It adds source metadata,
+  edition markers (2014 or 2024) and a monster index for the initiative tracker.
+- `build-process.js` runs the build in a separate process with memory and time limits. Homebrew that breaks
+  a build goes into quarantine, and the server keeps the previous bundle.
+
+## 2. Rules engine
+
+The engine is plain JavaScript without framework or server code. It runs in the browser, in Node.js and in tests.
+
+- A character stores only decisions: species, background, class levels, ability score method and values,
+  and the answers to choices (`choices`) and option pools (`pools`). Nothing derived is stored.
+- `evaluate(character, index)` computes the complete sheet. It also returns the list of open decisions.
+  Each decision has a stable id, a type and its valid options.
+- The builder, the level-up dialog and the randomizer all work on this list of decisions.
+  A new rule in the engine therefore appears in every part of the interface without extra code.
+- Source policies (allow list or block list) and the ruleset (2014 or 2024) filter every option list.
+
+This separation makes the engine a candidate for reuse in other tools that read 5etools data.
+
+## 3. Server
+
+- Node.js built-in modules only. No npm packages at run time.
+- JSON document store with atomic writes. A group-sized installation needs no database.
+- Server-sent events push party changes, rolls and initiative to the browsers.
+- The image proxy fetches 5etools images on demand and caches them. Players never need credentials for the
+  data source.
+- [SECURITY.md](../SECURITY.md) describes the protections.
+
+## 4. Client
+
+- React with a small hash router and a small i18n layer. Vite builds it.
+- The styles follow the 5etools look: compact tables, the 5etools color scheme, a night mode.
+- A service worker makes the app installable. It caches the app shell and up to 400 images, but no other API data.
+
+## Builder flow
+
+The builder takes ideas from D&D Beyond and from the Plutonium Charactermancer for Foundry VTT:
+
+- Fixed order of steps (class, background, species, ability scores, equipment, spells, details, review),
+  but free navigation between the steps.
+- Every step shows how many decisions are open. The review step is a checklist with links.
+- A live preview of the main values.
+- A dice button on every decision, and one button that fills all open decisions.
+- Level-up is a separate dialog that shows only the new decisions.

@@ -1,0 +1,208 @@
+// Shared helpers used by the server, the rules engine and the client.
+// Framework-free on purpose: this module runs in Node and in the browser.
+
+export const ABILITIES = ["str", "dex", "con", "int", "wis", "cha"];
+
+const SMALL_WORDS = new Set(["of", "the", "and", "or", "a", "an", "in", "on", "to", "for", "with"]);
+
+/** Title case for names that the data stores in lower case: "sleight of hand" -> "Sleight of Hand". */
+export function displayName (value) {
+	return String(value ?? "").split(/(\s+)/).map((w, i) => {
+		if (!w.trim()) return w;
+		if (i > 0 && SMALL_WORDS.has(w.toLowerCase())) return w.toLowerCase();
+		return w.replace(/^([("'\[]*)(\p{L})/u, (m, pre, c) => pre + c.toUpperCase());
+	}).join("");
+}
+
+/** Standard array and point-buy costs (identical in the 2014 and 2024 rules). */
+export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
+export const POINT_COST = {8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9};
+export const POINT_BUY_BUDGET = 27;
+
+// Skill names as used by 5etools (lower case) -> governing ability.
+export const SKILLS = {
+	"acrobatics": "dex",
+	"animal handling": "wis",
+	"arcana": "int",
+	"athletics": "str",
+	"deception": "cha",
+	"history": "int",
+	"insight": "wis",
+	"intimidation": "cha",
+	"investigation": "int",
+	"medicine": "wis",
+	"nature": "int",
+	"perception": "wis",
+	"performance": "cha",
+	"persuasion": "cha",
+	"religion": "int",
+	"sleight of hand": "dex",
+	"stealth": "dex",
+	"survival": "wis",
+};
+
+export const DAMAGE_TYPES = ["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"];
+
+export const DMG_TYPE_CODES = {A: "acid", B: "bludgeoning", C: "cold", F: "fire", O: "force", L: "lightning", N: "necrotic", P: "piercing", I: "poison", Y: "psychic", R: "radiant", S: "slashing", T: "thunder"};
+
+export function abilityMod (score) {
+	return Math.floor((Number(score) - 10) / 2);
+}
+
+export function profBonus (totalLevel) {
+	const lvl = Math.max(1, Math.min(30, Number(totalLevel) || 1));
+	return 2 + Math.floor((lvl - 1) / 4);
+}
+
+export function fmtMod (n) {
+	const v = Number(n) || 0;
+	return v >= 0 ? `+${v}` : `−${Math.abs(v)}`;
+}
+
+export function crToNumber (cr) {
+	if (cr == null) return 0;
+	const raw = typeof cr === "object" ? cr.cr : cr;
+	if (raw == null) return 0;
+	if (String(raw).includes("/")) {
+		const [a, b] = String(raw).split("/").map(Number);
+		return b ? a / b : 0;
+	}
+	return Number(raw) || 0;
+}
+
+export function crToPb (cr) {
+	const n = crToNumber(cr);
+	if (n < 5) return 2;
+	return Math.ceil(n / 4) + 1;
+}
+
+/** Identity key for "name|source" style entities (5etools convention: case-insensitive). */
+export function entKey (name, source) {
+	return `${String(name).toLowerCase()}|${String(source).toLowerCase()}`;
+}
+
+/**
+ * Parse a 5etools style UID such as "fireball|xphb" or "Fireball|XPHB|display text".
+ * A "#c"-style suffix (used in some data to mark cantrips etc.) is stripped.
+ */
+export function parseUid (uid, defaultSource = "PHB") {
+	// "#c" (cantrip marker) can follow the name or the source: "thaumaturgy#c", "thaumaturgy|xphb#c".
+	const [rawName, rawSource, display] = String(uid).split("|").map(s => s.trim());
+	const name = rawName.split("#")[0].trim();
+	const source = (rawSource || "").split("#")[0].trim() || defaultSource;
+	return {name, source, display: display || null, key: entKey(name, source)};
+}
+
+export function deepClone (obj) {
+	return obj == null ? obj : JSON.parse(JSON.stringify(obj));
+}
+
+export function uniq (arr) {
+	return [...new Set(arr)];
+}
+
+export function sum (arr) {
+	return arr.reduce((a, b) => a + (Number(b) || 0), 0);
+}
+
+export function titleCase (str) {
+	return String(str).replace(/\b([a-z])/g, (m, c) => c.toUpperCase());
+}
+
+/** Convert a progression given either as array (index = level-1) or object {level: value} to a value at `level` (cumulative). */
+export function progressionAt (progression, level) {
+	if (progression == null) return 0;
+	if (Array.isArray(progression)) return Number(progression[Math.min(progression.length, level) - 1]) || 0;
+	let best = 0;
+	for (const [lvl, val] of Object.entries(progression)) {
+		// "*" means "from the start" (feats such as Martial Adept use {"*": 2}).
+		const at = lvl === "*" ? 1 : Number(lvl);
+		if (at <= level) best = Math.max(best, Number(val) || 0);
+	}
+	return best;
+}
+
+/** Strip any 5etools {@tag ...} markup to plain text (display text of the tag). */
+export function stripTags (str) {
+	if (typeof str !== "string") return "";
+	let out = str;
+	// Repeat to handle nesting.
+	for (let i = 0; i < 6 && out.includes("{@"); ++i) {
+		out = out.replace(/\{@(\w+)\s+([^{}]*?)\}/g, (m, tag, body) => tagDisplayText(tag, body));
+	}
+	return out;
+}
+
+/** Display text for a tag body, following the 5etools convention (third pipe part is display text). */
+export function tagDisplayText (tag, body) {
+	const parts = String(body).split("|");
+	switch (tag) {
+		case "b": case "bold": case "i": case "italic": case "u": case "s": case "strike": case "sup": case "sub": case "kbd": case "code": case "note": case "tip":
+			return body;
+		case "dice": case "damage": case "d20": case "hit": case "chance": case "recharge": case "autodice":
+			return parts[1] || parts[0];
+		case "dc":
+			return `DC ${parts[1] || parts[0]}`;
+		case "filter":
+		case "link":
+		case "book":
+		case "adventure":
+		case "quickref":
+		case "5etools":
+		case "footnote":
+		case "homebrew":
+			// {@book chapter 7|XPHB|7}: the first part is the display text.
+			return parts[0];
+		case "classFeature":
+			return parts[5] || parts[0];
+		case "subclassFeature":
+			return parts[7] || parts[0];
+		case "class":
+			return parts[3] || parts[2] || parts[0];
+		case "area":
+			return parts[2] || parts[0];
+		default:
+			return parts[2] || parts[0];
+	}
+}
+
+/**
+ * A short plain-text summary of 5etools entries: the first paragraphs, tags as plain text, cut at a
+ * sentence end near `max` characters. Used for "what does this do?" hints next to decisions.
+ */
+export function summarizeEntries (entries, max = 220) {
+	const parts = [];
+	let len = 0;
+	const walk = node => {
+		if (len >= max || node == null) return;
+		if (typeof node === "string") {
+			const txt = stripTags(node).replace(/\s+/g, " ").trim();
+			if (txt) {
+				parts.push(txt);
+				len += txt.length + 1;
+			}
+			return;
+		}
+		if (Array.isArray(node)) return node.forEach(walk);
+		if (typeof node !== "object") return;
+		if (node.type === "table" || node.type === "image" || node.type === "gallery" || node.type === "refClassFeature" || node.type === "refSubclassFeature" || node.type === "refOptionalfeature") return;
+		if (node.type === "item" && node.name) {
+			const body = [];
+			const before = parts.length;
+			walk(node.entry ?? node.entries);
+			body.push(...parts.splice(before));
+			if (body.length) {
+				parts.push(`${stripTags(node.name).replace(/[.:]\s*$/, "")}: ${body.join(" ")}`);
+			}
+			return;
+		}
+		walk(node.entries ?? node.items ?? node.entry);
+	};
+	walk(entries);
+	let text = parts.join(" ").trim();
+	if (text.length <= max) return text;
+	const cut = text.slice(0, max);
+	const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+	return end > max * 0.4 ? cut.slice(0, end + 1) : `${cut.replace(/\s+\S*$/, "")}…`;
+}
+

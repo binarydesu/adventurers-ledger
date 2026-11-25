@@ -1,0 +1,293 @@
+// Character document model: creation, schema validation (shape + size limits) and migrations.
+// Used by the client (before saving) and the server (on every write) - the server never trusts input.
+
+export const SCHEMA_VERSION = 1;
+
+export const LIMITS = Object.freeze({
+	name: 80,
+	text: 20000,
+	shortText: 500,
+	levels: 20,
+	inventory: 500,
+	choices: 2000,
+	pools: 200,
+	poolItems: 200,
+	customModifiers: 100,
+	customResources: 50,
+	conditions: 30,
+	portraitBytes: 350 * 1024,
+	documentBytes: 1024 * 1024,
+	key: 200,
+});
+
+const ABILS = ["str", "dex", "con", "int", "wis", "cha"];
+const DETAIL_FIELDS = ["alignment", "age", "height", "weight", "eyes", "skin", "hair", "faith", "appearance", "personality", "ideals", "bonds", "flaws", "backstory", "allies", "notes", "player"];
+const MOD_TARGETS_RE = /^(ac|hp|initiative|speed|attack|damage|spellDc|spellAttack|check|save|passive\.perception|save\.(str|dex|con|int|wis|cha)|skill\.[a-z ]{3,20}|ability\.(str|dex|con|int|wis|cha))$/;
+const PORTRAIT_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
+
+export class ValidationError extends Error {
+	constructor (msg, path) {
+		super(`${msg}${path ? ` (${path})` : ""}`);
+		this.path = path;
+	}
+}
+
+export function newCharacter ({name = "", ruleset = "2024", sourcePolicy = null} = {}) {
+	return {
+		schema: SCHEMA_VERSION,
+		name,
+		ruleset,
+		sourcePolicy: sourcePolicy || {mode: "all", list: []},
+		abilities: {method: "standard", base: {str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10}},
+		species: {key: null},
+		background: {key: null},
+		levels: [],
+		subclasses: {},
+		choices: {},
+		pools: {},
+		inventory: [],
+		currency: {cp: 0, sp: 0, ep: 0, gp: 0, pp: 0},
+		customModifiers: [],
+		customResources: [],
+		details: {},
+		portrait: null,
+		state: newState(),
+	};
+}
+
+export function newState () {
+	return {hp: {current: null, temp: 0}, deathSaves: {success: 0, fail: 0}, hitDiceUsed: {}, slotsUsed: [0, 0, 0, 0, 0, 0, 0, 0, 0], pactUsed: 0, resourcesUsed: {}, conditions: [], exhaustion: 0, concentration: null, inspiration: false};
+}
+
+export function migrate (doc) {
+	const d = {...doc};
+	if (!d.schema) d.schema = 1;
+	// Future migrations: if (d.schema < 2) { ...; d.schema = 2; }
+	return d;
+}
+
+const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
+
+function str (v, max, path, {allowNull = true} = {}) {
+	if (v == null) {
+		if (allowNull) return null;
+		throw new ValidationError("required", path);
+	}
+	if (typeof v !== "string") throw new ValidationError("must be a string", path);
+	if (v.length > max) throw new ValidationError(`longer than ${max}`, path);
+	return v;
+}
+
+function int (v, min, max, path, dflt = 0) {
+	if (v == null) return dflt;
+	if (typeof v !== "number" || !Number.isInteger(v)) throw new ValidationError("must be an integer", path);
+	if (v < min || v > max) throw new ValidationError(`out of range ${min}..${max}`, path);
+	return v;
+}
+
+function bool (v) {
+	return v === true;
+}
+
+function key (v, path) {
+	if (v == null) return null;
+	if (typeof v !== "string" || v.length > LIMITS.key || /[\u0000-\u001f<>]/.test(v)) throw new ValidationError("invalid key", path);
+	return v.toLowerCase();
+}
+
+/** Validate a JSON value used as a choice value: limited depth/size, primitives, arrays and plain objects only. */
+function choiceValue (v, path, depth = 0) {
+	if (depth > 4) throw new ValidationError("too deep", path);
+	if (v == null || typeof v === "number" || typeof v === "boolean") return v;
+	if (typeof v === "string") return str(v, LIMITS.key, path);
+	if (Array.isArray(v)) {
+		if (v.length > 50) throw new ValidationError("too many values", path);
+		return v.map((x, i) => choiceValue(x, `${path}[${i}]`, depth + 1));
+	}
+	if (isObj(v)) {
+		const out = {};
+		const entries = Object.entries(v);
+		if (entries.length > 20) throw new ValidationError("too many keys", path);
+		for (const [k, x] of entries) {
+			// Keys such as toString or valueOf would shadow Object.prototype members and break string conversion.
+			if (k.length > 60 || k in Object.prototype || k === "prototype") throw new ValidationError("invalid key", path);
+			out[k] = choiceValue(x, `${path}.${k}`, depth + 1);
+		}
+		return out;
+	}
+	throw new ValidationError("invalid value", path);
+}
+
+/**
+ * Validate and normalise a character document. Unknown properties are dropped.
+ * Returns a clean copy; throws ValidationError on invalid input.
+ */
+export function validateCharacter (input) {
+	if (!isObj(input)) throw new ValidationError("character must be an object");
+	const c = migrate(input);
+	const out = {schema: SCHEMA_VERSION};
+	out.name = str(c.name ?? "", LIMITS.name, "name", {allowNull: false});
+	out.ruleset = c.ruleset === "2014" ? "2014" : "2024";
+
+	const sp = isObj(c.sourcePolicy) ? c.sourcePolicy : {mode: "all", list: []};
+	if (!["all", "whitelist", "blacklist"].includes(sp.mode)) throw new ValidationError("invalid mode", "sourcePolicy.mode");
+	if (!Array.isArray(sp.list) || sp.list.length > 300) throw new ValidationError("invalid list", "sourcePolicy.list");
+	out.sourcePolicy = {mode: sp.mode, list: sp.list.map((s, i) => str(s, 80, `sourcePolicy.list[${i}]`, {allowNull: false}))};
+
+	const ab = isObj(c.abilities) ? c.abilities : {};
+	out.abilities = {method: ["standard", "pointbuy", "manual", "roll"].includes(ab.method) ? ab.method : "manual", base: {}};
+	for (const a of ABILS) out.abilities.base[a] = int(ab.base?.[a] ?? 10, 1, 30, `abilities.base.${a}`, 10);
+	// Custom formulas (e.g. 1d20 or 2d6+6) can give values outside 3-18.
+	if (Array.isArray(ab.rolled)) out.abilities.rolled = ab.rolled.slice(0, 6).map((v, i) => int(v, 1, 30, `abilities.rolled[${i}]`, 10));
+	if (typeof ab.rollFormula === "string" && /^[0-9dklh+\- ]{1,30}$/i.test(ab.rollFormula)) out.abilities.rollFormula = ab.rollFormula.trim();
+
+	out.species = {key: key(c.species?.key, "species.key")};
+	out.background = {key: key(c.background?.key, "background.key")};
+	if (c.background?.customName != null && c.background.customName !== "") out.background.customName = str(c.background.customName, 80, "background.customName");
+
+	if (!Array.isArray(c.levels ?? [])) throw new ValidationError("must be an array", "levels");
+	if ((c.levels || []).length > LIMITS.levels) throw new ValidationError("too many levels", "levels");
+	out.levels = (c.levels || []).map((l, i) => {
+		if (!isObj(l)) throw new ValidationError("invalid level", `levels[${i}]`);
+		return {class: key(l.class, `levels[${i}].class`), hp: l.hp == null ? null : int(l.hp, 1, 20, `levels[${i}].hp`)};
+	});
+
+	out.subclasses = {};
+	if (isObj(c.subclasses)) {
+		const entries = Object.entries(c.subclasses);
+		if (entries.length > 20) throw new ValidationError("too many subclasses", "subclasses");
+		for (const [k, v] of entries) out.subclasses[key(k, "subclasses")] = key(v, `subclasses.${k}`);
+	}
+
+	out.choices = {};
+	if (isObj(c.choices)) {
+		const entries = Object.entries(c.choices);
+		if (entries.length > LIMITS.choices) throw new ValidationError("too many choices", "choices");
+		for (const [k, v] of entries) {
+			if (k.length > 200 || k === "__proto__") throw new ValidationError("invalid choice id", "choices");
+			out.choices[k] = choiceValue(v, `choices.${k}`);
+		}
+	}
+
+	out.pools = {};
+	if (isObj(c.pools)) {
+		const entries = Object.entries(c.pools);
+		if (entries.length > LIMITS.pools) throw new ValidationError("too many pools", "pools");
+		for (const [k, v] of entries) {
+			if (k.length > 200 || k === "__proto__") throw new ValidationError("invalid pool id", "pools");
+			if (!Array.isArray(v) || v.length > LIMITS.poolItems) throw new ValidationError("invalid pool", `pools.${k}`);
+			out.pools[k] = v.map((x, i) => key(x, `pools.${k}[${i}]`));
+		}
+	}
+
+	if (!Array.isArray(c.inventory ?? [])) throw new ValidationError("must be an array", "inventory");
+	if ((c.inventory || []).length > LIMITS.inventory) throw new ValidationError("too many items", "inventory");
+	out.inventory = (c.inventory || []).map((e, i) => {
+		if (!isObj(e)) throw new ValidationError("invalid item", `inventory[${i}]`);
+		const item = {
+			id: str(e.id, 40, `inventory[${i}].id`, {allowNull: false}),
+			qty: int(e.qty ?? 1, 0, 99999, `inventory[${i}].qty`, 1),
+			equipped: bool(e.equipped),
+			attuned: bool(e.attuned),
+			notes: str(e.notes ?? null, LIMITS.shortText, `inventory[${i}].notes`),
+		};
+		if (e.custom) {
+			if (!isObj(e.custom)) throw new ValidationError("invalid custom item", `inventory[${i}].custom`);
+			item.custom = {name: str(e.custom.name ?? "Item", LIMITS.name, `inventory[${i}].custom.name`, {allowNull: false}), description: str(e.custom.description ?? null, LIMITS.shortText * 4, `inventory[${i}].custom.description`), weight: e.custom.weight == null ? 0 : int(Math.round(Number(e.custom.weight) || 0), 0, 9999, `inventory[${i}].custom.weight`)};
+		} else if (e.variant) {
+			item.variant = key(e.variant, `inventory[${i}].variant`);
+			item.base = key(e.base, `inventory[${i}].base`);
+		} else item.ref = key(e.ref, `inventory[${i}].ref`);
+		return item;
+	});
+
+	const cur = isObj(c.currency) ? c.currency : {};
+	out.currency = {};
+	for (const k of ["cp", "sp", "ep", "gp", "pp"]) out.currency[k] = int(cur[k] ?? 0, 0, 1e9, `currency.${k}`);
+
+	if (!Array.isArray(c.customModifiers ?? [])) throw new ValidationError("must be an array", "customModifiers");
+	if ((c.customModifiers || []).length > LIMITS.customModifiers) throw new ValidationError("too many modifiers", "customModifiers");
+	out.customModifiers = (c.customModifiers || []).map((m, i) => {
+		if (!isObj(m) || typeof m.target !== "string" || !MOD_TARGETS_RE.test(m.target)) throw new ValidationError("invalid modifier", `customModifiers[${i}]`);
+		return {id: str(m.id, 40, `customModifiers[${i}].id`, {allowNull: false}), target: m.target, value: int(m.value, -99, 99, `customModifiers[${i}].value`), note: str(m.note ?? null, LIMITS.shortText, `customModifiers[${i}].note`)};
+	});
+
+	if (!Array.isArray(c.customResources ?? [])) throw new ValidationError("must be an array", "customResources");
+	if ((c.customResources || []).length > LIMITS.customResources) throw new ValidationError("too many resources", "customResources");
+	out.customResources = (c.customResources || []).map((r, i) => {
+		if (!isObj(r)) throw new ValidationError("invalid resource", `customResources[${i}]`);
+		return {id: str(r.id, 40, `customResources[${i}].id`, {allowNull: false}), name: str(r.name, LIMITS.name, `customResources[${i}].name`, {allowNull: false}), max: int(r.max, 1, 999, `customResources[${i}].max`, 1), recharge: ["short", "long", "short1", "none"].includes(r.recharge) ? r.recharge : "long"};
+	});
+
+	out.details = {};
+	if (isObj(c.details)) for (const f of DETAIL_FIELDS) if (c.details[f] != null) out.details[f] = str(c.details[f], ["backstory", "notes", "appearance", "allies"].includes(f) ? LIMITS.text : LIMITS.shortText, `details.${f}`);
+
+	if (c.portrait != null) {
+		if (typeof c.portrait !== "string" || c.portrait.length > LIMITS.portraitBytes * 1.4 || !PORTRAIT_RE.test(c.portrait)) throw new ValidationError("invalid portrait (png/jpeg/webp data URL, max 350 KB)", "portrait");
+		out.portrait = c.portrait;
+	} else out.portrait = null;
+
+	out.state = validateState(c.state);
+
+	const size = JSON.stringify(out).length;
+	if (size > LIMITS.documentBytes) throw new ValidationError("character too large", "document");
+	return out;
+}
+
+export function validateState (s) {
+	const st = isObj(s) ? s : {};
+	const out = newState();
+	if (isObj(st.hp)) {
+		out.hp.current = st.hp.current == null ? null : int(st.hp.current, -999, 9999, "state.hp.current");
+		out.hp.temp = int(st.hp.temp ?? 0, 0, 9999, "state.hp.temp");
+	}
+	if (isObj(st.deathSaves)) {
+		out.deathSaves.success = int(st.deathSaves.success ?? 0, 0, 3, "state.deathSaves.success");
+		out.deathSaves.fail = int(st.deathSaves.fail ?? 0, 0, 3, "state.deathSaves.fail");
+	}
+	if (isObj(st.hitDiceUsed)) {
+		for (const [k, v] of Object.entries(st.hitDiceUsed)) {
+			if (!/^d(4|6|8|10|12|20)$/.test(k)) continue;
+			out.hitDiceUsed[k] = int(v, 0, 40, `state.hitDiceUsed.${k}`);
+		}
+	}
+	if (Array.isArray(st.slotsUsed)) out.slotsUsed = Array.from({length: 9}, (_, i) => int(st.slotsUsed[i] ?? 0, 0, 20, `state.slotsUsed[${i}]`));
+	out.pactUsed = int(st.pactUsed ?? 0, 0, 10, "state.pactUsed");
+	if (isObj(st.resourcesUsed)) {
+		const entries = Object.entries(st.resourcesUsed);
+		if (entries.length > 200) throw new ValidationError("too many resources", "state.resourcesUsed");
+		for (const [k, v] of entries) {
+			if (k.length > 200 || k === "__proto__") continue;
+			out.resourcesUsed[k] = int(v, 0, 999, `state.resourcesUsed.${k}`);
+		}
+	}
+	if (Array.isArray(st.conditions)) {
+		if (st.conditions.length > LIMITS.conditions) throw new ValidationError("too many conditions", "state.conditions");
+		out.conditions = [...new Set(st.conditions.map((x, i) => key(x, `state.conditions[${i}]`)))];
+	}
+	out.exhaustion = int(st.exhaustion ?? 0, 0, 10, "state.exhaustion");
+	out.concentration = st.concentration == null ? null : key(st.concentration, "state.concentration");
+	out.inspiration = bool(st.inspiration);
+	return out;
+}
+
+/** Summary shown in rosters and party views (computed client-side, stored for listing). */
+export function validateSummary (s) {
+	if (!isObj(s)) return null;
+	const out = {};
+	out.level = int(s.level ?? 0, 0, 30, "summary.level");
+	out.classes = str(s.classes ?? "", 200, "summary.classes") || "";
+	out.species = str(s.species ?? "", 120, "summary.species") || "";
+	out.hpMax = int(s.hpMax ?? 0, 0, 9999, "summary.hpMax");
+	out.ac = int(s.ac ?? 0, 0, 99, "summary.ac");
+	out.passivePerception = int(s.passivePerception ?? 0, 0, 99, "summary.passivePerception");
+	out.passiveInsight = int(s.passiveInsight ?? 0, 0, 99, "summary.passiveInsight");
+	out.passiveInvestigation = int(s.passiveInvestigation ?? 0, 0, 99, "summary.passiveInvestigation");
+	out.initiative = int(s.initiative ?? 0, -20, 40, "summary.initiative");
+	out.speed = int(s.speed ?? 0, 0, 999, "summary.speed");
+	out.spellDc = s.spellDc == null ? null : int(s.spellDc, 0, 99, "summary.spellDc");
+	out.pending = int(s.pending ?? 0, 0, 9999, "summary.pending");
+	out.slots = Array.isArray(s.slots) ? s.slots.slice(0, 9).map((n, i) => int(n, 0, 20, `summary.slots[${i}]`)) : [];
+	out.resources = Array.isArray(s.resources) ? s.resources.slice(0, 20).map((r, i) => ({name: str(r?.name ?? "", 80, `summary.resources[${i}].name`) || "", max: int(r?.max ?? 0, 0, 999, `summary.resources[${i}].max`), used: int(r?.used ?? 0, 0, 999, `summary.resources[${i}].used`)})) : [];
+	return out;
+}

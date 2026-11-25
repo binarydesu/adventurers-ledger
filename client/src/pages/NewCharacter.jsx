@@ -1,0 +1,145 @@
+import {useEffect, useMemo, useRef, useState} from "react";
+import {get, post} from "../lib/api.js";
+import {useApp} from "../lib/app.jsx";
+import {useT} from "../i18n/index.js";
+import {navigate} from "../lib/router.js";
+import {newCharacter} from "@shared/character.js";
+import {evaluate} from "@shared/engine/evaluate.js";
+import {availableOptions, randomCharacter, fillPending, randomStartingEquipment, assignArray, STANDARD_ARRAY, classAbilityPriority} from "@shared/engine/randomize.js";
+import {randomName} from "@shared/engine/generators.js";
+import {entKey} from "@shared/util.js";
+import {classKey} from "@shared/engine/data-index.js";
+import {computeSummary} from "../lib/character.js";
+import {importCharacterFile} from "./Roster.jsx";
+import {IntField} from "../components/ui.jsx";
+
+export function NewCharacterPage () {
+	const t = useT();
+	const {idx, toast} = useApp();
+	const [method, setMethod] = useState("guided");
+	const [parties, setParties] = useState([]);
+	const [partyId, setPartyId] = useState("");
+	const [ruleset, setRuleset] = useState("2024");
+	const [name, setName] = useState("");
+	const [level, setLevel] = useState(1);
+	const [roll, setRoll] = useState(false);
+	const [lock, setLock] = useState({cls: "", species: "", bg: ""});
+	const [busy, setBusy] = useState(false);
+	const fileRef = useRef(null);
+
+	useEffect(() => {
+		get("/api/parties").then(r => setParties(r.parties)).catch(() => {});
+	}, []);
+
+	const party = parties.find(p => p.id === partyId) || null;
+	const [partyPolicy, setPartyPolicy] = useState(null);
+	useEffect(() => {
+		if (!partyId) return setPartyPolicy(null);
+		get(`/api/parties/${partyId}`).then(r => {
+			setPartyPolicy(r.party.sourcePolicy);
+			setRuleset(r.party.ruleset);
+		}).catch(() => setPartyPolicy(null));
+	}, [partyId]);
+	const policy = partyPolicy || {mode: "blacklist", list: []};
+	const opts = useMemo(() => availableOptions(idx, ruleset, policy), [idx, ruleset, policy]);
+	const sortBy = arr => [...arr].sort((a, b) => a.name.localeCompare(b.name));
+
+	const finish = async data => {
+		const res = evaluate(data, idx, {sourcePolicy: policy});
+		const created = await post("/api/characters", {data, summary: computeSummary(res, data)});
+		const id = created.character.id;
+		if (partyId) await post("/api/parties/join", {partyId, characterId: id}).catch(e => toast(e.message, "error"));
+		return id;
+	};
+
+	const create = async () => {
+		setBusy(true);
+		try {
+			let data;
+			if (method === "guided") {
+				data = newCharacter({name: name || "New character", ruleset, sourcePolicy: partyId ? policy : {mode: "all", list: []}});
+				const id = await finish(data);
+				return navigate(`/c/${id}/build/class`);
+			}
+			if (method === "random") {
+				data = randomCharacter(idx, {ruleset, sourcePolicy: policy, level, classKey: lock.cls || undefined, speciesKey: lock.species || undefined, backgroundKey: lock.bg || undefined, method: roll ? "roll" : "standard"});
+				if (name) data.name = name;
+			} else {
+				// Quick build: user picks class/species/background, the rest is filled with sensible defaults.
+				const cls = idx.classes.get(lock.cls);
+				if (!cls || !lock.species || !lock.bg) throw new Error("Choose class, species and background");
+				data = newCharacter({ruleset, sourcePolicy: partyId ? policy : {mode: "all", list: []}});
+				data.species = {key: lock.species};
+				data.background = {key: lock.bg};
+				data.levels = Array.from({length: level}, () => ({class: classKey(cls), hp: null}));
+				data.abilities = {method: "standard", base: assignArray(STANDARD_ARRAY, classAbilityPriority(cls))};
+				data = fillPending(data, idx, {sourcePolicy: policy});
+				data = randomStartingEquipment(data, idx);
+				data.name = name || randomName(idx, {species: idx.races.get(lock.species)?.name}) || "New character";
+			}
+			data.sourcePolicy = partyId ? policy : {mode: "all", list: []};
+			const id = await finish(data);
+			navigate(`/c/${id}/sheet`);
+		} catch (e) {
+			toast(e.message, "error");
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	const methods = [["guided", t("new.guided"), t("new.guidedText")], ["quick", t("new.quick"), t("new.quickText")], ["random", t("new.random"), t("new.randomText")], ["import", t("new.import"), t("new.importText")]];
+	return <div>
+		<h2 className="section-title">{t("new.title")}</h2>
+		<div className="method-grid mb">{methods.map(([k, label, text]) => <button key={k} type="button" className={`method${method === k ? " on" : ""}`} onClick={() => (k === "import" ? fileRef.current?.click() : setMethod(k))}>
+			<h3>{label}</h3><div className="small">{text}</div>
+		</button>)}</div>
+		<input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={async e => {
+			const f = e.target.files?.[0];
+			e.target.value = "";
+			if (!f) return;
+			try {
+				const res = await importCharacterFile(f, idx);
+				navigate(`/c/${res.character.id}/sheet`);
+			} catch (err) {
+				toast(t("roster.importFailed", {message: err.message}), "error");
+			}
+		}} />
+		<div className="panel"><div className="panel__body">
+			<div className="row mb">
+				<div className="field"><label htmlFor="nc-party">{t("new.party")}</label>
+					<select id="nc-party" value={partyId} onChange={e => setPartyId(e.target.value)}>
+						<option value="">{t("new.noParty")}</option>
+						{parties.map(p => <option key={p.id} value={p.id}>{p.name} ({p.ruleset})</option>)}
+					</select>
+				</div>
+				<div className="field"><label htmlFor="nc-rules">{t("new.ruleset")}</label>
+					<select id="nc-rules" value={ruleset} disabled={Boolean(party)} onChange={e => {
+						setRuleset(e.target.value);
+						setLock({cls: "", species: "", bg: ""});
+					}}>
+						<option value="2024">{t("new.ruleset.2024")}</option>
+						<option value="2014">{t("new.ruleset.2014")}</option>
+					</select>
+				</div>
+				<div className="field grow"><label htmlFor="nc-name">{t("details.name")}</label><input id="nc-name" type="text" value={name} maxLength={80} onChange={e => setName(e.target.value)} placeholder={method === "guided" ? "" : t("details.randomName")} /></div>
+				{method !== "guided" ? <div className="field"><label htmlFor="nc-level">{t("new.level")}</label><IntField id="nc-level" min={1} max={20} value={level} onCommit={setLevel} /></div> : null}
+			</div>
+			{method === "quick" || method === "random" ? <div className="row mb">
+				<select value={lock.cls} onChange={e => setLock({...lock, cls: e.target.value})} aria-label={t("builder.step.class")}>
+					<option value="">{method === "random" ? t("new.anyClass") : `${t("builder.step.class")}...`}</option>
+					{sortBy(opts.classes).map(c => <option key={classKey(c)} value={classKey(c)}>{c.name} ({c.source})</option>)}
+				</select>
+				<select value={lock.species} onChange={e => setLock({...lock, species: e.target.value})} aria-label={t("builder.step.species")}>
+					<option value="">{method === "random" ? t("new.anySpecies") : `${t("builder.step.species")}...`}</option>
+					{sortBy(opts.species).map(r => <option key={entKey(r.name, r.source)} value={entKey(r.name, r.source)}>{r.name} ({r.source})</option>)}
+				</select>
+				<select value={lock.bg} onChange={e => setLock({...lock, bg: e.target.value})} aria-label={t("builder.step.background")}>
+					<option value="">{method === "random" ? t("new.anyBackground") : `${t("builder.step.background")}...`}</option>
+					{sortBy(opts.backgrounds).map(b => <option key={entKey(b.name, b.source)} value={entKey(b.name, b.source)}>{b.name} ({b.source})</option>)}
+				</select>
+			</div> : null}
+			{method === "random" ? <label className="row small mb" style={{fontWeight: 400}}><input type="checkbox" checked={roll} onChange={e => setRoll(e.target.checked)} /> {t("new.rollStats")}</label> : null}
+			<button className="btn btn-primary" disabled={busy || (method === "quick" && (!lock.cls || !lock.species || !lock.bg))} onClick={create}>{busy ? t("common.saving") : t("new.create")}</button>
+		</div></div>
+	</div>;
+}

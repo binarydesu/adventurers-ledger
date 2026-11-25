@@ -1,0 +1,248 @@
+// Loads raw 5etools JSON (and images) from a local directory or an HTTP(S) 5etools site.
+// HTTP mode: Basic Auth (or extra headers), on-disk cache with ETag/Last-Modified revalidation,
+// a refresh TTL, low concurrency and backoff on 429/5xx, so the source site sees very little traffic.
+
+import fs from "node:fs/promises";
+import path from "node:path";
+import crypto from "node:crypto";
+import {safeJsonParse, DataError} from "./sanitize.js";
+import {safeFetch} from "./net-guard.js";
+
+const FILE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.json$/;
+const MAX_FILE_BYTES = 80 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+const FETCH_TIMEOUT_MS = 60_000;
+const USER_AGENT = "AdventurersLedger/1.0 (self-hosted character builder; fetches 5etools data once and caches it)";
+
+const STATIC_FILES = new Set([
+	"class/index.json", "class/fluff-index.json", "spells/index.json", "spells/fluff-index.json", "bestiary/index.json",
+	"races.json", "backgrounds.json", "feats.json", "optionalfeatures.json",
+	"items.json", "items-base.json", "magicvariants.json",
+	"languages.json", "skills.json", "conditionsdiseases.json", "senses.json",
+	"books.json", "adventures.json", "generated/gendata-spell-source-lookup.json",
+	"names.json", "life.json",
+	"fluff-races.json", "fluff-backgrounds.json", "fluff-feats.json", "fluff-items.json", "fluff-optionalfeatures.json",
+]);
+const INDEXED_DIRS = new Set(["class", "spells", "bestiary"]);
+export const IMAGE_PATH_RE = /^(?!.*\.\.)(?!\/)[A-Za-z0-9 _\-.'(),&!+%;~@/]{1,300}\.(webp|png|jpe?g|gif)$/i;
+const IMAGE_TYPES = new Set(["image/webp", "image/png", "image/jpeg", "image/gif"]);
+
+export function isAllowedDataPath (rel) {
+	if (STATIC_FILES.has(rel)) return true;
+	const parts = rel.split("/");
+	return parts.length === 2 && INDEXED_DIRS.has(parts[0]) && FILE_NAME_RE.test(parts[1]);
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/**
+ * Build the loader configuration from environment variables.
+ * FIVETOOLS_DIR | FIVETOOLS_URL (+ FIVETOOLS_USER, FIVETOOLS_PASS | FIVETOOLS_PASS_FILE, FIVETOOLS_HEADERS_FILE, FIVETOOLS_IMG_URL)
+ */
+export async function loaderConfigFromEnv (env = process.env) {
+	const cfg = {refreshHours: Number(env.DATA_REFRESH_HOURS || 24)};
+	if (env.FIVETOOLS_DIR) cfg.dir = env.FIVETOOLS_DIR;
+	if (env.FIVETOOLS_URL) {
+		const u = new URL(env.FIVETOOLS_URL);
+		if (u.username || u.password) {
+			cfg.user = decodeURIComponent(u.username);
+			cfg.pass = decodeURIComponent(u.password);
+			u.username = "";
+			u.password = "";
+		}
+		cfg.url = u.toString();
+	}
+	if (env.FIVETOOLS_USER) cfg.user = env.FIVETOOLS_USER;
+	if (env.FIVETOOLS_PASS) cfg.pass = env.FIVETOOLS_PASS;
+	if (env.FIVETOOLS_PASS_FILE) cfg.pass = (await fs.readFile(env.FIVETOOLS_PASS_FILE, "utf8")).trim();
+	if (env.FIVETOOLS_HEADERS_FILE) {
+		const parsed = safeJsonParse(await fs.readFile(env.FIVETOOLS_HEADERS_FILE, "utf8"), {maxDepth: 2});
+		cfg.headers = {};
+		for (const [k, v] of Object.entries(parsed || {})) {
+			if (/^[A-Za-z0-9-]{1,64}$/.test(k) && typeof v === "string" && v.length < 4096 && !/[\r\n]/.test(v)) cfg.headers[k] = v;
+		}
+	}
+	if (env.FIVETOOLS_IMG_URL) cfg.imgUrl = env.FIVETOOLS_IMG_URL;
+	return cfg;
+}
+
+export class DataLoader {
+	/**
+	 * @param {{dir?: string, url?: string, user?: string, pass?: string, headers?: object, imgUrl?: string, cacheDir?: string, refreshHours?: number}} cfg
+	 */
+	constructor (cfg) {
+		this.cfg = cfg;
+		this.stats = {network: 0, notModified: 0, cacheHits: 0, errors: 0};
+		if (cfg.dir) {
+			this.mode = "dir";
+		} else if (cfg.url) {
+			const u = new URL(cfg.url);
+			if (!["http:", "https:"].includes(u.protocol)) throw new DataError("FIVETOOLS_URL must be http(s)");
+			if (!u.pathname.endsWith("/")) u.pathname += "/";
+			this.base = u;
+			this.imgBase = new URL(cfg.imgUrl || "img/", u);
+			if (!this.imgBase.pathname.endsWith("/")) this.imgBase.pathname += "/";
+			this.mode = "url";
+		} else throw new DataError("No 5etools data source configured (FIVETOOLS_DIR or FIVETOOLS_URL)");
+		this.forceRevalidate = false;
+	}
+
+	/** Description safe for display (never includes credentials). */
+	describe () {
+		if (this.mode === "dir") return {mode: "dir", location: path.resolve(this.cfg.dir)};
+		return {mode: "url", location: this.base.origin + this.base.pathname, auth: this.cfg.user ? "basic" : this.cfg.headers ? "headers" : "none", images: this.imgBase.origin + this.imgBase.pathname};
+	}
+
+	_headers (extra = {}) {
+		const h = {"User-Agent": USER_AGENT, ...(this.cfg.headers || {}), ...extra};
+		if (this.cfg.user) h.Authorization = `Basic ${Buffer.from(`${this.cfg.user}:${this.cfg.pass || ""}`).toString("base64")}`;
+		return h;
+	}
+
+	async _resolveDataDir () {
+		if (this._dataDir) return this._dataDir;
+		const root = path.resolve(this.cfg.dir);
+		for (const cand of [path.join(root, "data"), root]) {
+			try {
+				await fs.access(path.join(cand, "class", "index.json"));
+				this._dataDir = cand;
+				this._rootDir = cand === root ? path.dirname(root) : root;
+				return cand;
+			} catch { /* try next */ }
+		}
+		throw new DataError(`No 5etools data found under ${root}`);
+	}
+
+	_cachePaths (rel) {
+		const name = crypto.createHash("sha256").update(rel).digest("hex").slice(0, 40);
+		return {body: path.join(this.cfg.cacheDir, "data", `${name}.json`), meta: path.join(this.cfg.cacheDir, "data", `${name}.meta.json`)};
+	}
+
+	async _fetchWithRetry (url, init, {maxBytes}) {
+		let attempt = 0;
+		for (;;) {
+			// safeFetch checks every connection (and redirect) against link-local and metadata addresses.
+			const res = await safeFetch(url, {headers: init.headers, maxBytes, timeoutMs: FETCH_TIMEOUT_MS});
+			if ((res.status === 429 || res.status >= 500) && attempt < 3) {
+				const retryAfter = Math.min(60, Number(res.headers.get("retry-after")) || 2 ** (attempt + 1));
+				attempt++;
+				await sleep(retryAfter * 1000);
+				continue;
+			}
+			if (res.status === 304) return {status: 304, headers: res.headers};
+			if (res.status < 200 || res.status >= 300) throw new DataError(`HTTP ${res.status}`);
+			if (res.buf.length > maxBytes) throw new DataError("too large");
+			return {status: 200, headers: res.headers, buf: res.buf};
+		}
+	}
+
+	async loadText (rel) {
+		if (!isAllowedDataPath(rel)) throw new DataError(`Path not allowed: ${rel}`);
+		if (this.mode === "dir") {
+			const dataDir = await this._resolveDataDir();
+			const full = path.resolve(dataDir, rel);
+			if (!full.startsWith(dataDir + path.sep)) throw new DataError("Path outside data directory");
+			const stat = await fs.stat(full);
+			if (stat.size > MAX_FILE_BYTES) throw new DataError(`${rel} is too large`);
+			return fs.readFile(full, "utf8");
+		}
+
+		// URL mode with on-disk cache.
+		const cache = this.cfg.cacheDir ? this._cachePaths(rel) : null;
+		let meta = null;
+		if (cache) {
+			try {
+				meta = JSON.parse(await fs.readFile(cache.meta, "utf8"));
+			} catch { /* no cache yet */ }
+			const fresh = meta && !this.forceRevalidate && Date.now() - meta.checkedAt < (this.cfg.refreshHours || 24) * 3600e3;
+			if (fresh) {
+				try {
+					const text = await fs.readFile(cache.body, "utf8");
+					this.stats.cacheHits++;
+					return text;
+				} catch { meta = null; }
+			}
+		}
+		const url = new URL(`data/${rel}`, this.base);
+		const extra = {"Accept": "application/json"};
+		if (meta?.etag) extra["If-None-Match"] = meta.etag;
+		if (meta?.lastModified) extra["If-Modified-Since"] = meta.lastModified;
+		try {
+			const res = await this._fetchWithRetry(url, {headers: this._headers(extra)}, {maxBytes: MAX_FILE_BYTES});
+			if (res.status === 304 && cache) {
+				this.stats.notModified++;
+				await fs.writeFile(cache.meta, JSON.stringify({...meta, checkedAt: Date.now()}));
+				return fs.readFile(cache.body, "utf8");
+			}
+			this.stats.network++;
+			const text = res.buf.toString("utf8");
+			if (cache) {
+				await fs.mkdir(path.dirname(cache.body), {recursive: true});
+				await fs.writeFile(cache.body, text);
+				await fs.writeFile(cache.meta, JSON.stringify({rel, etag: res.headers.get("etag"), lastModified: res.headers.get("last-modified"), checkedAt: Date.now()}));
+			}
+			return text;
+		} catch (e) {
+			this.stats.errors++;
+			// Source unreachable: fall back to the cached copy, however old.
+			if (cache) {
+				try {
+					return await fs.readFile(cache.body, "utf8");
+				} catch { /* no cache */ }
+			}
+			// Network errors carry a code such as ENOTFOUND or ECONNREFUSED.
+			const code = e?.code || e?.cause?.code || e?.cause?.name || "";
+			throw new DataError(`${rel}: ${e.name === "AbortError" ? "timed out" : e.message}${code && !String(e.message).includes(code) ? ` (${code})` : ""}`);
+		}
+	}
+
+	async loadJson (rel, {optional = false} = {}) {
+		try {
+			return safeJsonParse(await this.loadText(rel), {maxDepth: 80});
+		} catch (e) {
+			if (optional) return null;
+			throw e;
+		}
+	}
+
+	/** Load all files listed in an index.json (e.g. class/index.json). */
+	async loadIndexed (dir, indexName = "index.json") {
+		const index = await this.loadJson(`${dir}/${indexName}`, {optional: indexName !== "index.json"});
+		const files = Object.values(index || {}).filter(f => typeof f === "string" && FILE_NAME_RE.test(f));
+		const out = [];
+		const queue = [...new Set(files)];
+		const workers = Array.from({length: 4}, async () => {
+			while (queue.length) {
+				const f = queue.shift();
+				out.push(await this.loadJson(`${dir}/${f}`, {optional: true}));
+			}
+		});
+		await Promise.all(workers);
+		return out.filter(Boolean);
+	}
+
+	/**
+	 * Fetch an image by 5etools-internal path (e.g. "races/XPHB/Elf.webp").
+	 * Returns {buf, type}. Only paths matching IMAGE_PATH_RE are accepted; never full URLs.
+	 */
+	async loadImage (imgPath) {
+		if (!IMAGE_PATH_RE.test(imgPath)) throw new DataError("invalid image path");
+		const ext = imgPath.split(".").pop().toLowerCase();
+		const type = {webp: "image/webp", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif"}[ext];
+		if (this.mode === "dir") {
+			await this._resolveDataDir();
+			const imgRoot = path.join(this._rootDir, "img");
+			const full = path.resolve(imgRoot, imgPath);
+			if (!full.startsWith(imgRoot + path.sep)) throw new DataError("invalid image path");
+			const stat = await fs.stat(full);
+			if (stat.size > MAX_IMAGE_BYTES) throw new DataError("image too large");
+			return {buf: await fs.readFile(full), type};
+		}
+		const url = new URL(imgPath.split("/").map(encodeURIComponent).join("/"), this.imgBase);
+		if (url.origin !== this.imgBase.origin || !url.pathname.startsWith(this.imgBase.pathname)) throw new DataError("invalid image path");
+		const res = await this._fetchWithRetry(url, {headers: this._headers({"Accept": "image/webp,image/png,image/jpeg,image/gif"})}, {maxBytes: MAX_IMAGE_BYTES});
+		const ct = String(res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+		if (!IMAGE_TYPES.has(ct)) throw new DataError("not an image");
+		return {buf: res.buf, type: ct};
+	}
+}

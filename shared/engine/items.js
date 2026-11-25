@@ -1,0 +1,143 @@
+// Inventory item resolution (base items, magic items, magic variants) and helpers.
+
+import {getAnyItem} from "./data-index.js";
+import {entKey, DMG_TYPE_CODES} from "../util.js";
+
+const lc = s => String(s ?? "").toLowerCase();
+
+/** "M|XPHB" -> "M" */
+export function itemTypeCode (item) {
+	return String(item?.type || "").split("|")[0];
+}
+
+export function propertyCodes (item) {
+	return (item?.property || []).map(p => String(typeof p === "string" ? p : p?.uid || "").split("|")[0]);
+}
+
+export function isArmor (item) {
+	return ["LA", "MA", "HA"].includes(itemTypeCode(item));
+}
+
+export function isShield (item) {
+	return itemTypeCode(item) === "S";
+}
+
+export function isWeapon (item) {
+	return Boolean(item?.weapon) || ["M", "R"].includes(itemTypeCode(item)) || item?.weaponCategory != null;
+}
+
+function parseBonus (v) {
+	if (v == null) return 0;
+	const n = Number(String(v).replace(/\s+/g, ""));
+	return Number.isFinite(n) ? n : 0;
+}
+
+/**
+ * Resolve an inventory entry to a merged item object.
+ * entry: {ref: "longsword|xphb"} or {variant: "+1 weapon|dmg", base: "longsword|phb"} or {custom: {...}}
+ */
+export function resolveItem (idx, entry) {
+	if (!entry) return null;
+	if (entry.custom) {
+		return {
+			name: String(entry.custom.name || "Item"),
+			source: "Custom",
+			custom: true,
+			weight: Number(entry.custom.weight) || 0,
+			entries: entry.custom.description ? [String(entry.custom.description)] : [],
+		};
+	}
+	if (entry.variant && entry.base) {
+		const base = getAnyItem(idx, entry.base);
+		const variant = idx.magicvariants.get(lc(entry.variant));
+		if (!base || !variant) return null;
+		const inh = variant.inherits || {};
+		const merged = {...base, ...inh};
+		merged.name = `${inh.namePrefix || ""}${base.name}${inh.nameSuffix || ""}`;
+		merged.source = inh.source || variant.source || base.source;
+		merged._baseKey = entKey(base.name, base.source);
+		merged._variantKey = lc(entry.variant);
+		merged.entries = [...(base.entries || []), ...(inh.entries || []).map(e => (typeof e === "string" ? e.replace(/\{=(\w+)\}/g, (m, k) => String(merged[k] ?? m)) : e))];
+		delete merged.namePrefix;
+		delete merged.nameSuffix;
+		return merged;
+	}
+	const item = getAnyItem(idx, entry.ref);
+	if (!item) return null;
+	// Magic items such as "Flame Tongue Longsword" may reference a base item for weapon stats.
+	if (item.baseItem && !item.dmg1 && !item.ac) {
+		const base = getAnyItem(idx, item.baseItem);
+		if (base) return {...base, ...item, _baseKey: entKey(base.name, base.source)};
+	}
+	return {...item, _baseKey: item.weaponCategory || isArmor(item) || isShield(item) ? entKey(item.name, item.source) : item._baseKey};
+}
+
+export function itemBonus (item, prop) {
+	return parseBonus(item?.[prop]);
+}
+
+/** Whether an item's magical bonuses currently apply (equipped and, if required, attuned). */
+export function itemActive (entry, item) {
+	if (!entry?.equipped) return false;
+	if (item?.reqAttune && !entry.attuned) return false;
+	return true;
+}
+
+export function damageTypeName (code) {
+	return DMG_TYPE_CODES[code] || code || "";
+}
+
+/** Weapons a character could use with Weapon Mastery (base weapons that have a mastery property). */
+export function masteryWeapons (idx, ruleset) {
+	const out = [];
+	for (const it of idx.baseitems.values()) {
+		if (!Array.isArray(it.mastery) || !it.mastery.length) continue;
+		if (ruleset === "2014") continue;
+		out.push(it);
+	}
+	return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Tool items by category for proficiency choices. */
+export function toolOptions (idx, ruleset, category) {
+	const codes = {artisan: ["AT"], instrument: ["INS"], gaming: ["GS"], any: ["AT", "INS", "GS", "T"]}[category] || ["AT", "INS", "GS", "T"];
+	const seen = new Set();
+	const out = [];
+	for (const it of [...idx.baseitems.values(), ...idx.items.values()]) {
+		if (!codes.includes(itemTypeCode(it))) continue;
+		if (it.rarity && it.rarity !== "none") continue;
+		if (ruleset === "2024" && it.edition === "classic") continue;
+		if (ruleset === "2014" && it.edition === "one") continue;
+		const name = lc(it.name);
+		if (seen.has(name)) continue;
+		seen.add(name);
+		out.push(name);
+	}
+	return out.sort();
+}
+
+/** Filter base items for an equipment "equipmentType" placeholder (starting equipment). */
+export function equipmentTypeOptions (idx, ruleset, equipmentType) {
+	const pred = {
+		weaponSimple: it => it.weaponCategory === "simple",
+		weaponMartial: it => it.weaponCategory === "martial",
+		weaponSimpleMelee: it => it.weaponCategory === "simple" && itemTypeCode(it) === "M",
+		weaponSimpleRanged: it => it.weaponCategory === "simple" && itemTypeCode(it) === "R",
+		weaponMartialMelee: it => it.weaponCategory === "martial" && itemTypeCode(it) === "M",
+		weaponMartialRanged: it => it.weaponCategory === "martial" && itemTypeCode(it) === "R",
+		instrumentMusical: it => itemTypeCode(it) === "INS",
+		toolArtisan: it => itemTypeCode(it) === "AT",
+		setGaming: it => itemTypeCode(it) === "GS",
+		focusSpellcastingArcane: it => itemTypeCode(it) === "SCF" && /arcane|crystal|orb|rod|staff|wand/i.test(it.name),
+		focusSpellcastingDruidic: it => itemTypeCode(it) === "SCF" && /sprig|totem|wooden staff|yew wand|druidic/i.test(it.name),
+		focusSpellcastingHoly: it => itemTypeCode(it) === "SCF" && /amulet|emblem|reliquary|holy/i.test(it.name),
+	}[equipmentType];
+	if (!pred) return [];
+	const out = [];
+	for (const it of idx.baseitems.values()) {
+		if (ruleset === "2024" && it.edition === "classic") continue;
+		if (ruleset === "2014" && it.edition === "one") continue;
+		if (pred(it)) out.push(entKey(it.name, it.source));
+	}
+	return out.sort();
+}

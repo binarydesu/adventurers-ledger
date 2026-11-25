@@ -1,0 +1,119 @@
+import {useCallback, useEffect, useRef, useState} from "react";
+import {get, post, del} from "../lib/api.js";
+import {useApp} from "../lib/app.jsx";
+import {useT} from "../i18n/index.js";
+import {navigate} from "../lib/router.js";
+import {Confirm, Icon, IconButton, Spinner} from "../components/ui.jsx";
+import {validateCharacter} from "@shared/character.js";
+import {evaluate} from "@shared/engine/evaluate.js";
+import {computeSummary} from "../lib/character.js";
+
+export function CharPortrait ({id, has, name, size = 64}) {
+	const [failed, setFailed] = useState(false);
+	if (has && !failed) return <img className="card__portrait" style={{width: size, height: size}} src={`/api/characters/${id}/portrait`} alt="" onError={() => setFailed(true)} />;
+	return <div className="card__portrait" style={{width: size, height: size}} aria-hidden="true">{String(name || "?").charAt(0).toUpperCase()}</div>;
+}
+
+export function downloadJson (filename, data) {
+	const blob = new Blob([JSON.stringify(data, null, "\t")], {type: "application/json"});
+	const a = document.createElement("a");
+	a.href = URL.createObjectURL(blob);
+	a.download = filename;
+	document.body.appendChild(a);
+	a.click();
+	setTimeout(() => {
+		URL.revokeObjectURL(a.href);
+		a.remove();
+	}, 0);
+}
+
+export async function importCharacterFile (file, idx) {
+	if (file.size > 2 * 1024 * 1024) throw new Error("File too large");
+	const raw = JSON.parse(await file.text());
+	const data = validateCharacter(raw.data || raw);
+	const summary = computeSummary(evaluate(data, idx), data);
+	return post("/api/characters", {data, summary});
+}
+
+export function RosterPage () {
+	const t = useT();
+	const {toast, idx} = useApp();
+	const [list, setList] = useState(null);
+	const [confirm, setConfirm] = useState(null);
+	const fileRef = useRef(null);
+	const load = useCallback(async () => {
+		try {
+			setList((await get("/api/characters")).characters);
+		} catch (e) {
+			toast(e.message, "error");
+		}
+	}, [toast]);
+	useEffect(() => {
+		load();
+	}, [load]);
+
+	if (!list) return <Spinner label={t("common.loading")} />;
+	return <div>
+		<div className="section-title"><span className="grow">{t("roster.title")}</span>
+			<button className="btn btn-primary" onClick={() => navigate("/new")}><Icon name="plus" size={16} /> {t("roster.new")}</button>
+			<button className="btn" onClick={() => fileRef.current?.click()}><Icon name="upload" size={16} /> {t("roster.importJson")}</button>
+			<input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={async e => {
+				const f = e.target.files?.[0];
+				e.target.value = "";
+				if (!f) return;
+				try {
+					await importCharacterFile(f, idx);
+					await load();
+				} catch (err) {
+					toast(t("roster.importFailed", {message: err.message}), "error");
+				}
+			}} />
+		</div>
+		{!list.length ? <p className="muted">{t("roster.empty")}</p> : null}
+		<div className="cards">{list.map(c => {
+			const s = c.summary || {};
+			// The whole card opens the sheet (the name is the link; the buttons stay separate).
+			return <div className="card card--link" key={c.id}>
+				<CharPortrait id={c.id} has={c.portrait} name={c.name} />
+				<div className="card__body">
+					<a className="card__name card__link" href={`#/c/${c.id}/sheet`} title={t("roster.openSheet", {name: c.name || "Unnamed"})}>{c.name || "Unnamed"}</a>
+					<div className="card__sub">{[s.species, s.classes].filter(Boolean).join(" · ") || "—"}</div>
+					<div className="row small" style={{marginTop: 3}}>
+						<span className="pill">{c.ruleset}</span>
+						{s.pending ? <span className="pill pill--warn">{t("roster.pending", {n: s.pending})}</span> : <span className="pill pill--ok">{t("roster.ready")}</span>}
+						{c.partyId ? <span className="pill">{t("roster.inParty")}</span> : null}
+					</div>
+					<div className="card__actions icon-row">
+						<IconButton icon="sheet" variant="primary" label={t("roster.sheet")} onClick={() => navigate(`/c/${c.id}/sheet`)} />
+						<IconButton icon="build" label={t("roster.build")} onClick={() => navigate(`/c/${c.id}/build`)} />
+						<IconButton icon="levelup" label={t("roster.levelUp")} onClick={() => navigate(`/c/${c.id}/levelup`)} />
+						<IconButton icon="print" label={t("roster.print")} onClick={() => navigate(`/c/${c.id}/print`)} />
+						<IconButton icon="clone" label={t("roster.clone")} onClick={async () => {
+							try {
+								await post(`/api/characters/${c.id}/clone`);
+								await load();
+							} catch (e) {
+								toast(e.message, "error");
+							}
+						}} />
+						<IconButton icon="download" label={t("roster.exportJson")} onClick={async () => {
+							const full = await get(`/api/characters/${c.id}`);
+							downloadJson(`${(c.name || "character").replace(/[^\w\- ]+/g, "_")}.json`, {app: "adventurers-ledger", data: full.character.data});
+						}} />
+						<IconButton icon="trash" variant="danger" label={t("common.delete")} onClick={() => setConfirm(c)} />
+					</div>
+				</div>
+			</div>;
+		})}</div>
+		{confirm ? <Confirm message={t("common.confirmDelete", {name: confirm.name})} onNo={() => setConfirm(null)} onYes={async () => {
+			const c = confirm;
+			setConfirm(null);
+			try {
+				await del(`/api/characters/${c.id}`);
+				await load();
+			} catch (e) {
+				toast(e.message, "error");
+			}
+		}} /> : null}
+	</div>;
+}

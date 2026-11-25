@@ -1,0 +1,364 @@
+// Generic renderers for the engine's choices and selection pools.
+import {useMemo, useState} from "react";
+import {useT} from "../i18n/index.js";
+import {useApp} from "../lib/app.jsx";
+import {DiceButton, SourceBadge} from "./ui.jsx";
+import {EntityView} from "./EntityView.jsx";
+import {rerollChoice} from "@shared/engine/randomize.js";
+import {ABILITIES, summarizeEntries} from "@shared/util.js";
+import {getSubclassFeature} from "@shared/engine/data-index.js";
+import {spellLevelLabel} from "../lib/format.js";
+import {FilterList, featColumns, featFilterDefs, featRow, optionalFeatureColumns, optionalFeatureFilterDefs, optionalFeatureRow, spellColumns, spellFilterDefs, spellRow} from "./FilterList.jsx";
+
+// Lists with more options than this use the 5etools-style filter list instead of buttons.
+const LIST_THRESHOLD = 12;
+
+function lookupEntity (idx, kind, key) {
+	if (kind === "spell") return idx.spells.get(key);
+	if (kind === "feat") return idx.feats.get(key);
+	if (kind === "optionalfeature") return idx.optionalfeatures.get(key);
+	return null;
+}
+
+/** Spells, feats or optional features in a sortable, filterable list (search, filters, details). */
+export function EntityPickList ({options, value, limit, onToggle, kind}) {
+	const t = useT();
+	const {idx, setPopover} = useApp();
+	const k = options.find(o => o.entity?.kind)?.entity.kind || kind;
+	const rows = useMemo(() => options.map(o => {
+		const ent = lookupEntity(idx, o.entity?.kind || k, o.entity?.key || o.value);
+		if (!ent) return {key: o.value, name: o.label, values: {source: o.source || ""}, cells: {name: optLabel(o, t), source: o.source || ""}, sort: {name: o.label, source: o.source || ""}};
+		const row = k === "spell" ? spellRow(ent, o.value) : k === "feat" ? featRow(ent, o.value) : optionalFeatureRow(ent, o.value);
+		return {...row, cells: {...row.cells, name: <>{optLabel(o, t)}{o.hint ? <span className="small muted"> ({o.hint})</span> : null}</>}};
+	}), [options, idx, k, t]);
+	const filters = useMemo(() => (k === "spell" ? spellFilterDefs(rows, t) : k === "feat" ? featFilterDefs(rows, t) : optionalFeatureFilterDefs(rows, t)), [rows, k, t]);
+	const columns = k === "spell" ? spellColumns(t) : k === "feat" ? featColumns(t) : optionalFeatureColumns(t);
+	const full = value.length >= limit;
+	return <FilterList rows={rows} columns={columns} filters={filters}
+		initialSort={k === "spell" ? "level" : "name"}
+		onShow={r => r.entity && setPopover(r.entity)}
+		renderDetail={r => (r.entity ? <EntityView kind={r.entity.kind} entity={r.entity.entity} /> : null)}
+		action={{
+			label: r => (value.includes(r.key) ? t("common.selected") : t("common.select")),
+			active: r => value.includes(r.key),
+			disabled: r => !value.includes(r.key) && full && limit > 1,
+			onClick: r => onToggle(r.key),
+		}} />;
+}
+
+/** The chosen entries as removable chips, then the list (folds away once the choice is complete). */
+function ChosenAndList ({options, value, limit, onToggle, kind, startOpen}) {
+	const t = useT();
+	const [open, setOpen] = useState(startOpen);
+	return <div>
+		<div className="row wrap">
+			<div className="chips grow">{value.length ? value.map(v => {
+				const o = options.find(x => x.value === v);
+				return <button type="button" key={v} className="chip on" title={t("common.remove")} onClick={() => onToggle(v)}>{o ? optLabel(o, t) : v} {"✕"}</button>;
+			}) : <span className="small muted">{t("filter.nothingChosen")}</span>}</div>
+			<button type="button" className="btn btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t("filter.hideList") : value.length ? t("filter.change") : t("filter.showList")}</button>
+		</div>
+		{open ? <div className="mt"><EntityPickList options={options} value={value} limit={limit} onToggle={onToggle} kind={kind} /></div> : null}
+	</div>;
+}
+
+export function setChoiceValue (char, choice, value) {
+	const next = structuredClone(char);
+	if (choice.storage === "subclasses") {
+		next.subclasses = {...(next.subclasses || {})};
+		const ck = choice.id.slice("subclass:".length);
+		if (value == null) delete next.subclasses[ck];
+		else next.subclasses[ck] = value;
+		return next;
+	}
+	next.choices = {...(next.choices || {})};
+	if (value == null || (Array.isArray(value) && !value.length)) delete next.choices[choice.id];
+	else next.choices[choice.id] = value;
+	return next;
+}
+
+export function setPoolValue (char, poolId, value) {
+	const next = structuredClone(char);
+	next.pools = {...(next.pools || {}), [poolId]: value};
+	return next;
+}
+
+function originLabel (t, o) {
+	if (!o) return "";
+	switch (o.type) {
+		case "class": return t("origin.class", {name: o.name, level: o.level});
+		case "subclass": return o.name;
+		case "feat": return t("origin.feat", {name: o.name});
+		case "species": return `${t("origin.species")}: ${o.name || ""}`;
+		case "background": return `${t("origin.background")}: ${o.name || ""}`;
+		default: return o.name || "";
+	}
+}
+
+function EntityChoice ({choice, onSet}) {
+	const t = useT();
+	const {idx, setPopover} = useApp();
+	const kindMap = {feat: "feat", subclass: "subclass", subrace: "subrace", race: "race"};
+	const current = choice.value;
+	const lookup = key => (choice.kind === "subclass" ? idx.subclasses.get(key) : choice.kind === "subrace" ? idx.subraces.get(key) : choice.kind === "race" ? idx.races.get(key) : idx.feats.get(key));
+	if (choice.kind === "feat" && choice.options.length > LIST_THRESHOLD) {
+		return <ChosenAndList options={choice.options} value={current ? [current] : []} limit={1} kind="feat" startOpen={!current}
+			onToggle={v => onSet(v === current ? null : v)} />;
+	}
+	return <div className="row">
+		<select value={current || ""} onChange={e => onSet(e.target.value || null)} aria-label={t(choice.labelKey, choice.params)}>
+			<option value="">{"—"}</option>
+			{choice.options.map(o => <option key={o.value} value={o.value}>{optLabel(o, t)}{o.source ? ` (${o.source})` : ""}</option>)}
+		</select>
+		{current ? <button type="button" className="btn btn-xs" onClick={() => {
+			const ent = lookup(current);
+			if (!ent) return;
+			if (choice.kind === "subclass") setPopover({kind: "subclass", entity: {...ent, entries: subclassEntries(idx, ent)}});
+			else setPopover({kind: kindMap[choice.kind] || "feat", entity: ent});
+		}}>{t("common.details")}</button> : null}
+	</div>;
+}
+
+function subclassEntries (idx, sc) {
+	const out = [];
+	for (const ref of sc.subclassFeatures || []) {
+		const f = getSubclassFeature(idx, ref);
+		if (f) out.push({type: "entries", name: `Level ${f.level}: ${f.name}`, entries: f.entries || []});
+	}
+	return out;
+}
+
+function PickChoice ({choice, onSet}) {
+	const t = useT();
+	const value = choice.value || [];
+	const count = choice.count || 1;
+	if ((choice.kind === "spell" || choice.kind === "feat" || choice.kind === "optionalfeature") && choice.options.length > LIST_THRESHOLD) {
+		return <ChosenAndList options={choice.options} value={value} limit={count} kind={choice.kind} startOpen={value.length < count}
+			onToggle={v => {
+				if (value.includes(v)) onSet(value.filter(x => x !== v));
+				else if (count === 1) onSet([v]);
+				else if (value.length < count) onSet([...value, v]);
+			}} />;
+	}
+	if (choice.options.length > 30) {
+		const slots = Array.from({length: count}, (_, i) => value[i] || "");
+		return <div className="row">{slots.map((v, i) => <select key={i} value={v} onChange={e => {
+			const next = [...slots];
+			next[i] = e.target.value;
+			onSet(next.filter(Boolean));
+		}} aria-label={`${t(choice.labelKey, choice.params)} ${i + 1}`}>
+			<option value="">{"—"}</option>
+			{choice.options.map(o => <option key={o.value} value={o.value} disabled={o.value !== v && slots.includes(o.value)}>{optLabel(o, t)}{o.source ? ` (${o.source})` : ""}</option>)}
+		</select>)}</div>;
+	}
+	return <div className="chips">{choice.options.map(o => {
+		const on = value.includes(o.value);
+		return <button type="button" key={o.value} className={`chip${on ? " on" : ""}`} aria-pressed={on} title={o.summary || undefined} disabled={!on && value.length >= count && count > 1} onClick={() => {
+			if (on) onSet(value.filter(v => v !== o.value));
+			else if (count === 1) onSet([o.value]);
+			else onSet([...value, o.value]);
+		}}>{optLabel(o, t)}</button>;
+	})}</div>;
+}
+
+function AbilityChoice ({choice, onSet}) {
+	const t = useT();
+	const spec = choice.spec;
+	const value = choice.value || {};
+	if (spec.kind === "weighted") {
+		const weights = [...spec.weights].sort((a, b) => b - a);
+		const assigned = weights.map((w, i) => Object.entries(value).filter(([, v]) => v === w).map(([k]) => k)[weights.slice(0, i).filter(x => x === w).length] || "");
+		return <div className="row">{weights.map((w, i) => <label key={i} className="row small">+{w}
+			<select value={assigned[i]} onChange={e => {
+				const next = [...assigned];
+				next[i] = e.target.value;
+				const out = {};
+				next.forEach((ab, j) => ab && (out[ab] = weights[j]));
+				onSet(Object.keys(out).length ? out : null);
+			}}>
+				<option value="">{"—"}</option>
+				{spec.from.map(ab => <option key={ab} value={ab} disabled={ab !== assigned[i] && assigned.includes(ab)}>{t(`ability.${ab}`)}</option>)}
+			</select>
+		</label>)}</div>;
+	}
+	return <div>
+		<div className="small muted">{t("choice.chooseN", {count: spec.count, amount: spec.amount})}</div>
+		<div className="chips">{spec.from.map(ab => {
+			const on = value[ab] != null;
+			return <button key={ab} type="button" className={`chip${on ? " on" : ""}`} disabled={!on && Object.keys(value).length >= spec.count} onClick={() => {
+				const next = {...value};
+				if (on) delete next[ab];
+				else next[ab] = spec.amount;
+				onSet(Object.keys(next).length ? next : null);
+			}}>{t(`abilityShort.${ab}`)}</button>;
+		})}</div>
+	</div>;
+}
+
+function AsiChoice ({choice, onSet}) {
+	const t = useT();
+	const v = choice.value || {mode: "asi", bonuses: {}};
+	const feats = choice.options.filter(o => o.value !== "asi");
+	const bonuses = v.mode === "asi" ? v.bonuses || {} : {};
+	const picks = Object.entries(bonuses).flatMap(([ab, n]) => Array(n).fill(ab));
+	const setPick = (i, ab) => {
+		const next = [picks[0] || "", picks[1] || ""];
+		next[i] = ab;
+		const out = {};
+		next.filter(Boolean).forEach(a => (out[a] = (out[a] || 0) + 1));
+		onSet({mode: "asi", bonuses: out});
+	};
+	return <div>
+		<div className="btn-group mb">
+			<button type="button" className={`btn btn-sm${v.mode === "asi" ? " active" : ""}`} onClick={() => onSet({mode: "asi", bonuses: {}})}>{t("choice.asi")}</button>
+			<button type="button" className={`btn btn-sm${v.mode === "feat" ? " active" : ""}`} onClick={() => onSet({mode: "feat", feat: null})}>{t("choice.feat")}</button>
+		</div>
+		{v.mode === "feat" ? (feats.length > LIST_THRESHOLD
+			? <ChosenAndList options={feats} value={v.feat ? [v.feat] : []} limit={1} kind="feat" startOpen={!v.feat} onToggle={f => onSet({mode: "feat", feat: f === v.feat ? null : f})} />
+			: <select value={v.feat || ""} onChange={e => onSet({mode: "feat", feat: e.target.value || null})}>
+				<option value="">{"—"}</option>
+				{feats.map(o => <option key={o.value} value={o.value}>{optLabel(o, t)} ({o.source})</option>)}
+			</select>) : <div className="row">{[0, 1].map(i => <label key={i} className="row small">+1
+			<select value={picks[i] || ""} onChange={e => setPick(i, e.target.value)}>
+				<option value="">{"—"}</option>
+				{ABILITIES.map(ab => <option key={ab} value={ab}>{t(`ability.${ab}`)}</option>)}
+			</select></label>)}</div>}
+	</div>;
+}
+
+/** "What is this?" for a decision: the text of the feature that asks for it, and why it is optional. */
+function ChoiceHelp ({help}) {
+	const t = useT();
+	const {idx} = useApp();
+	if (!help?.text && !help?.optional) return null;
+	const source = help.source ? idx.sourceById?.get(String(help.source).toLowerCase())?.name || help.source : null;
+	return <div className="choice__help">
+		{help.optional ? <p><span className="tag tag-optional">{t("choice.optional.tag")}</span> {t("choice.optional.why", {source: source || "—"})}{help.replaces?.length ? ` ${t("choice.optional.replaces", {name: help.replaces.join(" / ")})}` : help.adds ? ` ${t("choice.optional.adds")}` : ""}</p> : null}
+		{help.text ? <p className="muted">{help.optional ? <b>{help.name}: </b> : null}{help.text}</p> : null}
+	</div>;
+}
+
+/** Short texts of the options (for example Magician and Warden of Primal Order). */
+function OptionSummaries ({choice}) {
+	const t = useT();
+	const opts = (choice.options || []).filter(o => o.summary);
+	if (!opts.length) return null;
+	const chosen = new Set((Array.isArray(choice.value) ? choice.value : [choice.value]).map(String));
+	// Few options: show all, so the player can compare. Many: only the chosen ones.
+	const shown = opts.length <= 4 ? opts : opts.filter(o => chosen.has(String(o.value)));
+	if (!shown.length) return null;
+	return <dl className="choice__options">{shown.map(o => <div key={o.value} className={chosen.has(String(o.value)) ? "on" : ""}>
+		<dt>{optLabel(o, t)}</dt><dd>{o.summary}</dd>
+	</div>)}</dl>;
+}
+
+export function ChoiceCard ({choice, char, onChange, sourcePolicy}) {
+	const t = useT();
+	const {idx} = useApp();
+	const onSet = v => onChange(setChoiceValue(char, choice, v));
+	let body = null;
+	if (choice.type === "pick") body = <PickChoice choice={choice} onSet={onSet} />;
+	else if (choice.type === "alt") body = <div className="chips" role="group" aria-label={t(choice.labelKey, choice.params)}>{choice.options.map(o => <button type="button" key={o.value} aria-pressed={choice.value === o.value} title={o.summary || undefined} className={`chip${choice.value === o.value ? " on" : ""}`} onClick={() => onSet(o.value)}>{o.labelKey ? t(o.labelKey) : o.label || `#${o.value + 1}`}</button>)}</div>;
+	else if (choice.type === "entity") body = <EntityChoice choice={choice} onSet={onSet} />;
+	else if (choice.type === "ability") body = <AbilityChoice choice={choice} onSet={onSet} />;
+	else if (choice.type === "asi") body = <AsiChoice choice={choice} onSet={onSet} />;
+	else return null;
+	return <div className={`choice${choice.missing ? " missing" : ""}${choice.help?.optional ? " choice--optional" : ""}`} data-choice={choice.id}>
+		<div className="choice__head">
+			<span className="choice__label">{t(choice.labelKey, choice.params)}</span>
+			{choice.missing ? <span className="tag tag-open">{t("choice.openTag")}</span> : null}
+			<span className="choice__origin">{originLabel(t, choice.origin)}</span>
+			<DiceButton onClick={() => onChange(rerollChoice(char, idx, choice.id, {sourcePolicy}))} />
+		</div>
+		<ChoiceHelp help={choice.help} />
+		{body}
+		<OptionSummaries choice={choice} />
+		{choice.type === "entity" ? <EntitySummary choice={choice} /> : null}
+	</div>;
+}
+
+/** One line about the chosen subclass or feat. */
+function EntitySummary ({choice}) {
+	const {idx} = useApp();
+	if (!choice.value) return null;
+	let text = "";
+	if (choice.kind === "subclass") {
+		const sc = idx.subclasses.get(choice.value);
+		if (sc) text = summarizeEntries(subclassEntries(idx, sc).map(e => e.entries), 220);
+	} else if (choice.kind === "feat") text = summarizeEntries(idx.feats.get(choice.value)?.entries, 220);
+	return text ? <p className="choice__help muted">{text}</p> : null;
+}
+
+export function PoolCard ({pool, char, onChange, sourcePolicy, compact}) {
+	const t = useT();
+	const {idx, setPopover} = useApp();
+	const [q, setQ] = useState("");
+	const [open, setOpen] = useState(pool.value.length < Math.min(pool.limit, pool.options.length));
+	const value = pool.value;
+	const full = value.length >= pool.limit;
+	const isSpell = pool.kind === "spell";
+	const shown = useMemo(() => {
+		const needle = q.trim().toLowerCase();
+		return pool.options.filter(o => !needle || o.label.toLowerCase().includes(needle));
+	}, [pool.options, q]);
+	const toggle = v => {
+		if (value.includes(v)) return onChange(setPoolValue(char, pool.id, value.filter(x => x !== v)));
+		// With one pick, another pick replaces it; with more, a full pool takes nothing more.
+		if (pool.limit === 1) return onChange(setPoolValue(char, pool.id, [v]));
+		if (value.length >= pool.limit) return;
+		onChange(setPoolValue(char, pool.id, [...value, v]));
+	};
+	const showEntity = o => {
+		if (!o.entity) return;
+		const map = {spell: idx.spells, optionalfeature: idx.optionalfeatures};
+		const ent = map[o.entity.kind]?.get(o.entity.key);
+		if (ent) setPopover({kind: o.entity.kind, entity: ent});
+	};
+	const byLevel = isSpell ? shown.reduce((m, o) => ((m[o.level] ||= []).push(o), m), {}) : null;
+	const missing = value.length < Math.min(pool.limit, pool.options.length);
+	return <div className={`choice${missing ? " missing" : ""}`}>
+		<div className="choice__head">
+			<span className="choice__label">{t(pool.labelKey, pool.params)}</span>
+			<span className={`pill${missing ? " pill--warn" : " pill--ok"}`}>{t("pool.count", {n: value.length, limit: pool.limit})}</span>
+			<DiceButton onClick={() => onChange(rerollChoice(char, idx, pool.id, {sourcePolicy}))} />
+			<button type="button" className="btn btn-xs" onClick={() => setOpen(!open)}>{open ? t("common.close") : t("common.edit")}</button>
+		</div>
+		<div className="chips chips--reserved">{value.map(v => {
+			const o = pool.options.find(x => x.value === v);
+			return <button type="button" key={v} className="chip on" title={t("common.remove")} onClick={() => toggle(v)}>{o?.label || v} {"✕"}</button>;
+		})}{!pool.options.length && pool.kind === "spell" ? <span className="small muted">{t("pool.selectFromBook")}</span> : !value.length ? <span className="small muted">{t("filter.nothingChosen")}</span> : null}</div>
+		{open && pool.options.length && (isSpell || pool.kind === "optionalfeature") && pool.options.length > LIST_THRESHOLD ? <div className="mt">
+			<EntityPickList options={pool.options} value={value} limit={pool.limit} kind={pool.kind} onToggle={toggle} />
+		</div> : open && pool.options.length ? <div className="mt">
+			{pool.options.length > 12 ? <input type="search" placeholder={t("common.search")} value={q} onChange={e => setQ(e.target.value)} className="mb" /> : null}
+			{isSpell ? Object.entries(byLevel).map(([lvl, opts]) => <div key={lvl} className="mb">
+				<div className="small muted">{spellLevelLabel(Number(lvl))}</div>
+				<div className="chips">{opts.map(o => <span key={o.value} className="row" style={{gap: 0}}>
+					<button type="button" className={`chip${value.includes(o.value) ? " on" : ""}`} disabled={!value.includes(o.value) && full} onClick={() => toggle(o.value)}>{optLabel(o, t)}</button>
+					<button type="button" className="plain-btn" aria-label={`${t("common.details")}: ${o.label}`} onClick={() => showEntity(o)}>{"ⓘ"}</button>
+				</span>)}</div>
+			</div>) : <div className="chips">{shown.map(o => <span key={o.value} className="row" style={{gap: 0}}>
+				<button type="button" className={`chip${value.includes(o.value) ? " on" : ""}`} disabled={!value.includes(o.value) && full} onClick={() => toggle(o.value)} title={o.hint || ""}>{optLabel(o, t)}{o.hint ? <span className="small muted"> ({o.hint})</span> : null}</button>
+				{o.entity ? <button type="button" className="plain-btn" aria-label={`${t("common.details")}: ${o.label}`} onClick={() => showEntity(o)}>{"ⓘ"}</button> : null}
+			</span>)}</div>}
+		</div> : null}
+	</div>;
+}
+
+/** Option text: translated when the engine gives a key (skills, sizes), else the data name. */
+export function optLabel (o, t) {
+	return o?.labelKey ? t(o.labelKey, {fallback: o.label}) : o?.label;
+}
+
+export function ChoiceList ({result, char, onChange, filter, poolFilter, sourcePolicy, emptyText}) {
+	const t = useT();
+	const choices = result.choices.filter(c => !["species", "background", "class", "abilities"].includes(c.id) && (!filter || filter(c)));
+	const pools = result.pools.filter(p => (poolFilter ? poolFilter(p) : false));
+	if (!choices.length && !pools.length) return <p className="muted">{emptyText ?? t("builder.noDecisions")}</p>;
+	return <div className="choices">
+		{choices.map(c => <ChoiceCard key={c.id} choice={c} char={char} onChange={onChange} sourcePolicy={sourcePolicy} />)}
+		{pools.map(p => <PoolCard key={p.id} pool={p} char={char} onChange={onChange} sourcePolicy={sourcePolicy} />)}
+	</div>;
+}
+
+export {EntityView, SourceBadge};

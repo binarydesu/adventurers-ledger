@@ -1,0 +1,14 @@
+// Starts the app with synthetic data and fresh storage for end-to-end tests.
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import {writeFixtures} from "../fixtures/make-fixtures.mjs";
+
+const root = await fs.mkdtemp(path.join(os.tmpdir(), "ledger-e2e-"));
+process.env.FIVETOOLS_DIR = await writeFixtures(path.join(root, "5etools"));
+process.env.STORAGE_DIR = path.join(root, "storage");
+process.env.PORT = process.env.E2E_PORT || "8099";
+process.env.HOST = "127.0.0.1";
+process.env.LOG_REQUESTS = "false";
+process.env.STATIC_DIR = path.resolve(import.meta.dirname, "../../client/dist");
+await import("../../server/index.js").then(async m => (await m.createServer()).start());

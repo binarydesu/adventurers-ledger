@@ -1,0 +1,185 @@
+import {useRef, useEffect, useState} from "react";
+import {useApp} from "../lib/app.jsx";
+import {useT} from "../i18n/index.js";
+
+const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
+
+export function Modal ({title, onClose, children, footer, wide}) {
+	const ref = useRef(null);
+	const closeRef = useRef(onClose);
+	closeRef.current = onClose;
+	// Focus moves into the dialog, Tab stays inside it, and the focus returns when it closes.
+	useEffect(() => {
+		const before = document.activeElement;
+		const box = ref.current;
+		box?.querySelector(".modal__close")?.focus();
+		const onKey = e => {
+			if (e.key === "Escape") return closeRef.current?.();
+			if (e.key !== "Tab" || !box) return;
+			const items = [...box.querySelectorAll(FOCUSABLE)].filter(el => el.offsetParent !== null);
+			if (!items.length) return;
+			const first = items[0];
+			const last = items[items.length - 1];
+			if (e.shiftKey && document.activeElement === first) {
+				e.preventDefault();
+				last.focus();
+			} else if (!e.shiftKey && document.activeElement === last) {
+				e.preventDefault();
+				first.focus();
+			} else if (!box.contains(document.activeElement)) {
+				e.preventDefault();
+				first.focus();
+			}
+		};
+		window.addEventListener("keydown", onKey);
+		return () => {
+			window.removeEventListener("keydown", onKey);
+			if (before && typeof before.focus === "function" && document.contains(before)) before.focus();
+		};
+	}, []);
+	return <div className="modal-back" onMouseDown={e => e.target === e.currentTarget && onClose?.()}>
+		<div className="modal" role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined} ref={ref} style={wide ? {width: "min(1100px, 100%)"} : undefined}>
+			<div className="modal__head"><h3>{title}</h3><button className="plain-btn modal__close" aria-label="Close" onClick={onClose}>{"✕"}</button></div>
+			<div className="modal__body">{children}</div>
+			{footer ? <div className="modal__foot">{footer}</div> : null}
+		</div>
+	</div>;
+}
+
+export function Toasts () {
+	const {toasts} = useApp();
+	return <div className="toasts" aria-live="polite">{toasts.map(t => <div key={t.id} className={`toast toast--${t.kind}`}>{t.message}</div>)}</div>;
+}
+
+export function Spinner ({label}) {
+	return <span className="muted"><span className="spinner" /> {label}</span>;
+}
+
+export function SourceBadge ({source}) {
+	const {idx} = useApp();
+	const s = idx?.sourceById.get(String(source || "").toLowerCase());
+	const cls = s?.homebrew ? "src-badge src-badge--brew" : s?.group === "ua" ? "src-badge src-badge--ua" : "src-badge";
+	return <span className={cls} title={s?.name || source}>{source}</span>;
+}
+
+export function Portrait ({src, name, size}) {
+	const style = size ? {width: size, height: size} : undefined;
+	if (src) return <img className="card__portrait" src={src} alt="" style={style} />;
+	return <div className="card__portrait" style={style} aria-hidden="true">{String(name || "?").trim().charAt(0).toUpperCase() || "?"}</div>;
+}
+
+/** A six-sided die with five pips, drawn so that it cannot be mistaken for a close button. */
+export function DieIcon ({size = 16}) {
+	return <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false" className="die-icon">
+		<rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="none" stroke="currentColor" strokeWidth="1.5" />
+		{[[5, 5], [11, 5], [8, 8], [5, 11], [11, 11]].map(([cx, cy]) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.3" fill="currentColor" />)}
+	</svg>;
+}
+
+export function DiceButton ({onClick, title, label}) {
+	const t = useT();
+	return <button type="button" className="btn btn-sm btn-dice" title={title || t("common.rerollTitle")} onClick={onClick}>
+		<DieIcon /> {label || t("common.random")}
+	</button>;
+}
+
+export function Confirm ({message, onYes, onNo}) {
+	const t = useT();
+	return <Modal title={t("common.delete")} onClose={onNo} footer={<><button className="btn" onClick={onNo}>{t("common.cancel")}</button><button className="btn btn-danger" onClick={onYes}>{t("common.delete")}</button></>}>
+		<p>{message}</p>
+	</Modal>;
+}
+
+/**
+ * Character picture. When `onChange` is set, the picture is a button: click to upload a new one.
+ * Without a picture it shows the first letter of the name.
+ */
+export function PortraitPicker ({src, name, size = 84, onChange}) {
+	const t = useT();
+	const input = useRef(null);
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState(null);
+	const letter = String(name || "?").trim().charAt(0).toUpperCase() || "?";
+	const face = src ? <img className="card__portrait" src={src} alt="" style={{width: size, height: size}} /> : <div className="card__portrait" style={{width: size, height: size}} aria-hidden="true">{letter}</div>;
+	if (!onChange) return face;
+	return <div className="portrait-picker" style={{width: size}}>
+		<button type="button" className="portrait-picker__btn" onClick={() => input.current?.click()} title={t("details.portraitUpload")} aria-label={t("details.portraitUpload")} disabled={busy}>
+			{face}
+			<span className={`portrait-picker__hint${src ? "" : " portrait-picker__hint--empty"}`}>{busy ? "…" : src ? t("details.portraitChange") : t("details.portraitAdd")}</span>
+		</button>
+		<input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={async e => {
+			const f = e.target.files?.[0];
+			e.target.value = "";
+			if (!f) return;
+			setBusy(true);
+			setError(null);
+			try {
+				const {resizeImage} = await import("../lib/image.js");
+				onChange(await resizeImage(f));
+			} catch (err) {
+				setError(err?.message === "too large" ? t("details.portraitTooLarge") : t("details.portraitInvalid"));
+			} finally {
+				setBusy(false);
+			}
+		}} />
+		{src ? <button type="button" className="btn btn-xs portrait-picker__remove" onClick={() => onChange(null)}>{t("details.portraitRemove")}</button> : null}
+		{error ? <div className="small text-danger">{error}</div> : null}
+	</div>;
+}
+
+/**
+ * A whole-number field that lets the user type freely. The value is stored only when the text is a
+ * whole number in [min, max]; on leaving the field, invalid text goes back to the stored value.
+ */
+export function IntField ({value, min, max, onCommit, ...rest}) {
+	const [text, setText] = useState(value == null ? "" : String(value));
+	useEffect(() => setText(value == null ? "" : String(value)), [value]);
+	const parse = str => {
+		const n = Number(str);
+		return String(str).trim() !== "" && Number.isInteger(n) && n >= min && n <= max ? n : null;
+	};
+	return <input type="number" inputMode="numeric" min={min} max={max} step={1} value={text} aria-invalid={parse(text) == null}
+		onChange={e => {
+			setText(e.target.value);
+			const n = parse(e.target.value);
+			if (n != null && n !== value) onCommit(n);
+		}}
+		onBlur={() => {
+			if (parse(text) == null) setText(value == null ? "" : String(value));
+		}} {...rest} />;
+}
+
+// Simple line icons (24×24, drawn with the current text color).
+const ICONS = {
+	sheet: <><path d="M6 2h9l5 5v15H6z" /><path d="M15 2v5h5" /><path d="M9 12h8M9 16h8" /></>,
+	build: <><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M14 6l4 4" /></>,
+	levelup: <><circle cx="12" cy="12" r="9" /><path d="M12 16V8M8.5 11.5L12 8l3.5 3.5" /></>,
+	print: <><path d="M7 9V3h10v6" /><rect x="3" y="9" width="18" height="8" rx="1" /><path d="M7 14h10v7H7z" /></>,
+	clone: <><rect x="8" y="8" width="12" height="12" rx="1" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></>,
+	download: <><path d="M12 3v12M7 10l5 5 5-5" /><path d="M4 17v3h16v-3" /></>,
+	upload: <><path d="M12 21V9M7 14l5-5 5 5" /><path d="M4 7V4h16v3" /></>,
+	trash: <><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /><path d="M10 11v6M14 11v6" /></>,
+	plus: <path d="M12 5v14M5 12h14" />,
+	eye: <><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>,
+	check: <path d="M5 12l5 5 9-10" />,
+	unlock: <><rect x="4" y="11" width="16" height="10" rx="1" /><path d="M8 11V7a4 4 0 0 1 7.5-2" /></>,
+	users: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .6 3.3 2.6 3.5 6" /></>,
+	leave: <><path d="M10 4H5v16h5" /><path d="M14 8l4 4-4 4M18 12H9" /></>,
+	link: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
+	search: <><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></>,
+};
+
+export function Icon ({name, size = 18}) {
+	return <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{ICONS[name] || null}</svg>;
+}
+
+/**
+ * A button with an icon. The label is the accessible name and shows as a tooltip on hover and
+ * keyboard focus. On touch screens (no hover) the label shows under the icon.
+ */
+export function IconButton ({icon, label, onClick, variant = "", disabled, href, ...rest}) {
+	const cls = `icon-btn${variant ? ` icon-btn--${variant}` : ""}`;
+	const inner = <><Icon name={icon} /><span className="icon-btn__label">{label}</span></>;
+	if (href) return <a className={cls} href={href} aria-label={label} data-tip={label} {...rest}>{inner}</a>;
+	return <button type="button" className={cls} aria-label={label} data-tip={label} onClick={onClick} disabled={disabled} {...rest}>{inner}</button>;
+}
