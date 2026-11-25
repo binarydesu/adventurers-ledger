@@ -11,6 +11,11 @@ test.beforeAll(async ({browser}) => {
 	});
 });
 
+/** The Filter button of a list, the group of a filter in the dialog, and the Done button of the dialog. */
+const filterButton = scope => scope.getByRole("button", {name: /^Filter\b/});
+const groupChip = (group, value) => page.locator(".flist__group", {hasText: group}).getByRole("button", {name: value, exact: true});
+const doneButton = () => page.getByRole("button", {name: "Done", exact: true});
+
 /** A row of a class, species or background list, by its exact name. */
 const listRow = name => page.locator(".ld__row").filter({has: page.locator(".ld__name", {hasText: new RegExp(`^${name}$`)})});
 
@@ -83,16 +88,20 @@ test("sheet: change the character picture", async () => {
 test("inventory: 5etools-style list with filters adds items", async () => {
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await page.getByRole("button", {name: "+ Add item"}).click();
-	await page.locator(".flist").getByRole("button", {name: "Filters"}).click();
-	await page.locator(".flist__group", {hasText: "Rarity"}).getByRole("button", {name: "uncommon"}).click();
+	await filterButton(page.locator(".flist")).click();
+	await groupChip("Rarity", "uncommon").click();
+	await doneButton().click();
 	await expect(page.locator(".flist__table tbody tr")).toHaveCount(1);
 	await page.locator(".flist__table tbody tr", {hasText: "Cloak of Testing"}).getByRole("button", {name: "+ Add"}).click();
 	await expect(page.getByRole("status").filter({hasText: "Added: Cloak of Testing"})).toBeVisible();
 	await expect(page.locator("table", {has: page.locator("th", {hasText: "Qty"})})).toContainText("Cloak of Testing");
-	// Click twice: hide uncommon items instead.
-	await page.locator(".flist__group", {hasText: "Rarity"}).getByRole("button", {name: "uncommon"}).click();
+	// The summary shows the active filter. A second click in the dialog hides uncommon items instead.
+	await expect(page.locator(".flist__pills")).toContainText("uncommon");
+	await filterButton(page.locator(".flist")).click();
+	await groupChip("Rarity", "uncommon").click();
+	await doneButton().click();
 	await expect(page.locator(".flist__table tbody tr", {hasText: "Cloak of Testing"})).toHaveCount(0);
-	await page.getByRole("button", {name: "Reset filters"}).click();
+	await page.locator(".flist").getByRole("button", {name: "Reset", exact: true}).click();
 	await page.getByRole("tab", {name: "Main"}).click();
 });
 
@@ -160,18 +169,68 @@ test("spells: 5etools-style list with search, filters and selection", async () =
 	await page.locator(".steps a", {hasText: "Spells"}).click();
 	const list = page.locator(".flist").first();
 	await expect(list).toBeVisible();
-	await list.getByRole("button", {name: "Filters"}).click();
-	await list.locator(".flist__group", {hasText: "Ritual"}).getByRole("button", {name: "Yes"}).click();
+	await filterButton(list).click();
+	await groupChip("Ritual", "Yes").click();
+	await doneButton().click();
 	await expect(list.locator(".flist__table tbody tr")).toHaveCount(4);
 	await list.locator(".flist__table tbody tr", {hasText: "Practice Spell A"}).getByRole("button", {name: "Select"}).click();
 	await expect(page.locator(".chip.on", {hasText: "Practice Spell A"})).toBeVisible();
-	await list.getByRole("button", {name: "Reset filters"}).click();
+	await list.getByRole("button", {name: "Reset", exact: true}).click();
 	await list.getByRole("searchbox").fill("practice");
 	await expect(list.locator(".flist__table tbody tr")).toHaveCount(10);
 	await list.getByRole("button", {name: /^Name/}).click(); // sort by name
 	await expect(list.locator(".flist__table tbody tr").first()).toContainText("Practice Spell A");
 	await list.getByRole("button", {name: /^Name/}).click(); // the second click reverses the order
 	await expect(list.locator(".flist__table tbody tr").first()).toContainText("Practice Spell J");
+});
+
+test("filter dialog: group buttons, combine switch, hide and the summary pills", async () => {
+	await page.goto("/#/new");
+	await page.fill("#nc-name", "Filterer");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await listRow("Wizard").click();
+	await page.getByRole("button", {name: "Select"}).click();
+	await page.locator(".steps a", {hasText: "Spells"}).click();
+	const list = page.locator(".flist").first();
+	const count = async () => Number((await list.locator(".flist__count").textContent()).split("/")[0]);
+	const total = Number((await list.locator(".flist__count").textContent()).split("/")[1]);
+	expect(await count()).toBe(total);
+	await filterButton(list).click();
+	await expect(page.getByRole("dialog", {name: "Filters"})).toBeVisible();
+	// Two groups with AND: fewer rows than with the first group alone.
+	await groupChip("Level", "1").click();
+	const level1 = await page.evaluate(() => Number(document.querySelector(".flist__count").textContent.split("/")[0]));
+	await groupChip("School", "Evocation").click();
+	await expect.poll(count).toBeLessThan(level1);
+	const both = await count();
+	expect(both).toBeGreaterThan(0);
+	// OR shows more rows than AND. Every Evocation spell of this list is also level 1, so OR gives the level 1 rows.
+	await page.getByRole("button", {name: "AND", exact: true}).click();
+	await expect.poll(count).toBeGreaterThan(both);
+	expect(await count()).toBe(level1);
+	await page.getByRole("button", {name: "OR", exact: true}).first().click();
+	await expect.poll(count).toBe(both);
+	// Hide a group: its values go away and come back with Show.
+	const levelGroup = page.locator(".flist__group", {hasText: "Level"});
+	await levelGroup.getByRole("button", {name: "Hide"}).click();
+	await expect(groupChip("Level", "1")).toHaveCount(0);
+	await levelGroup.getByRole("button", {name: "Show"}).click();
+	await expect(groupChip("Level", "1")).toBeVisible();
+	await doneButton().click();
+	// The summary lists both filters, and a click on a pill removes it.
+	await expect(list.locator(".flist__pills .fchip")).toHaveCount(2);
+	await list.locator(".flist__pills .fchip", {hasText: "School"}).click();
+	await expect(list.locator(".flist__pills .fchip")).toHaveCount(1);
+	await expect.poll(count).toBe(level1);
+	// None excludes every value of a group, Clear resets the group.
+	await filterButton(list).click();
+	await page.locator(".flist__group", {hasText: "Ritual"}).getByRole("button", {name: "None", exact: true}).click();
+	await expect.poll(count).toBe(0);
+	await page.locator(".flist__group", {hasText: "Ritual"}).getByRole("button", {name: "Clear", exact: true}).click();
+	await expect.poll(count).toBe(level1);
+	await page.getByRole("dialog").getByRole("button", {name: "Reset", exact: true}).click();
+	await expect.poll(count).toBe(total);
+	await doneButton().click();
 });
 
 test("guided builder shows steps and open decisions", async () => {
