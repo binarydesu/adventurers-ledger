@@ -20,7 +20,9 @@ import {isId, newId, atomicWrite} from "./store.js";
 import {USERNAME_RE, PASSHASH_RE} from "./auth.js";
 import {DataError} from "./data/sanitize.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
-import {validateCharacter, validateSummary, ValidationError} from "../shared/character.js";
+import {validateCharacter, validateSummary, validateNoteEntry, ValidationError} from "../shared/character.js";
+import {TREASURY_LIMITS, COINS, TreasuryError, newTreasury, parseNewItem} from "../shared/treasury.js";
+import {NOTE_LIMITS} from "./notes.js";
 
 const gzip = promisify(zlib.gzip);
 const gunzip = promisify(zlib.gunzip);
@@ -73,6 +75,27 @@ function str (v, max, name, {required = false} = {}) {
 	}
 	if (typeof v !== "string" || v.length > max || CONTROL_CHARS_RE.test(v)) throw bad(`${name} is invalid`);
 	return v;
+}
+
+const HISTORY_KEY_RE = /^[A-Za-z][A-Za-z0-9]{0,23}$/;
+
+/** A value of a treasury history entry: text, number, flag, or a small object of those. Keys must be plain words. */
+function cleanHistoryValue (v, depth) {
+	if (v === null || typeof v === "boolean") return v;
+	if (typeof v === "number") return Number.isFinite(v) ? v : null;
+	if (typeof v === "string") return str(v, 200, "treasury history text");
+	if (isObj(v) && depth < 2) {
+		const keys = Object.keys(v);
+		if (keys.length > 16) throw bad("a treasury history entry has too many fields");
+		const out = {};
+		for (const k of keys) {
+			if (!HISTORY_KEY_RE.test(k)) throw bad("a treasury history entry has an invalid field name");
+			// defineProperty, because names such as "constructor" cannot be assigned on a plain object here.
+			Object.defineProperty(out, k, {value: cleanHistoryValue(v[k], depth + 1), enumerable: true, writable: true, configurable: true});
+		}
+		return out;
+	}
+	throw bad("a treasury history entry has an invalid value");
 }
 
 function date (v, name) {
@@ -343,6 +366,9 @@ export class BackupService {
 				initiative: null,
 				createdAt: date(p.createdAt, `${what} createdAt`),
 			};
+			// Only parties that had notes or a treasury get them back, so an identical bundle changes nothing.
+			if (p.notes != null) party.notes = this.#notes(p.notes, what);
+			if (p.treasury != null) party.treasury = this.#treasury(p.treasury, what);
 			party.initiative = this.#initiative(p.initiative, party, what);
 			parties.set(party.id, party);
 		});
@@ -495,6 +521,60 @@ export class BackupService {
 				return {kind: e.kind, name: str(e.name, 200, "policy entry", {required: true}), source: sourceId(e.source)};
 			}),
 		};
+	}
+
+	/** Party notes: every note is checked like a note from the API, and the totals keep the party file small. */
+	#notes (list, what) {
+		if (list == null) return [];
+		if (!Array.isArray(list) || list.length > NOTE_LIMITS.count) throw bad(`${what} has invalid notes`);
+		const seen = new Set();
+		let total = 0;
+		return list.map((n, i) => {
+			const where = `${what} note ${i + 1}`;
+			if (!isObj(n) || !isId(n.id) || seen.has(n.id) || typeof n.visible !== "boolean") throw bad(`${where} is invalid`);
+			seen.add(n.id);
+			let fields;
+			try {
+				fields = validateNoteEntry(n, where);
+			} catch (e) {
+				if (e instanceof ValidationError) throw bad(`${where}: ${e.message}`);
+				throw e;
+			}
+			total += fields.title.length + fields.text.length;
+			if (total > NOTE_LIMITS.totalChars) throw bad(`${what} has too much note text`);
+			return {id: n.id, ...fields, visible: n.visible, createdAt: date(n.createdAt, `${where} createdAt`), updatedAt: date(n.updatedAt, `${where} updatedAt`)};
+		});
+	}
+
+	/** The party treasury: coins, items and history, with the same limits as the treasury API. */
+	#treasury (t, what) {
+		if (t == null) return newTreasury();
+		if (!isObj(t) || !isObj(t.coins) || !Array.isArray(t.items) || t.items.length > TREASURY_LIMITS.items || !Array.isArray(t.history) || t.history.length > TREASURY_LIMITS.history) throw bad(`${what} has an invalid treasury`);
+		for (const k of Object.keys(t.coins)) if (!COINS.includes(k)) throw bad(`${what} treasury has an unknown coin`);
+		const coins = {};
+		for (const k of COINS) {
+			const v = t.coins[k] ?? 0;
+			if (!Number.isSafeInteger(v) || v < 0 || v > TREASURY_LIMITS.coin) throw bad(`${what} treasury has an invalid ${k} amount`);
+			coins[k] = v;
+		}
+		const seen = new Set();
+		const items = t.items.map((it, i) => {
+			if (!isObj(it) || !isId(it.id) || seen.has(it.id)) throw bad(`${what} treasury item ${i + 1} is invalid`);
+			seen.add(it.id);
+			try {
+				return parseNewItem(it, it.id);
+			} catch (e) {
+				if (e instanceof TreasuryError) throw bad(`${what} treasury item ${i + 1}: ${e.message}`);
+				throw e;
+			}
+		});
+		const history = t.history.map((h, i) => {
+			const entry = cleanHistoryValue(h, 0);
+			if (!isObj(entry) || !isId(entry.id)) throw bad(`${what} treasury history entry ${i + 1} is invalid`);
+			date(entry.at, `${what} treasury history time`);
+			return entry;
+		});
+		return {coins, items, history, version: Number.isSafeInteger(t.version) && t.version >= 1 ? t.version : 1};
 	}
 
 	#initiative (init, party, what) {
