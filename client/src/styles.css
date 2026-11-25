@@ -585,3 +585,13 @@ html.night .icon-btn[data-tip]:hover::after, html.night .icon-btn[data-tip]:focu
 .chip { min-height: 24px; }
 /* The row of chosen entries keeps its height, so the list below does not move on the first pick (UI-04). */
 .chips--reserved { min-height: 28px; align-items: center; }
+
+/* === Party treasury === */
+.treasury__sub { margin: 14px 0 6px; font-size: 14px; }
+.treasury__stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.treasury__actions { white-space: nowrap; display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+.treasury__note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.treasury__history { max-height: 240px; overflow-y: auto; }
+.treasury__line { padding: 2px 0; border-bottom: 1px solid var(--c-border-row); overflow-wrap: anywhere; }
+.treasury__matches { margin-top: 6px; }
+@media (max-width: 520px) { .treasury__stats .stat .value { font-size: 18px; } }
