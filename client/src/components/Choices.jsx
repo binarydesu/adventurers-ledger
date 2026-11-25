@@ -4,7 +4,7 @@ import {useT} from "../i18n/index.js";
 import {useApp} from "../lib/app.jsx";
 import {DiceButton, SourceBadge} from "./ui.jsx";
 import {EntityView} from "./EntityView.jsx";
-import {rerollChoice} from "@shared/engine/randomize.js";
+import {answer, fill} from "@shared/engine/decisions.js";
 import {ABILITIES, summarizeEntries} from "@shared/util.js";
 import {getSubclassFeature} from "@shared/engine/data-index.js";
 import {spellLevelLabel} from "../lib/format.js";
@@ -60,27 +60,6 @@ function ChosenAndList ({options, value, limit, onToggle, kind, startOpen}) {
 		</div>
 		{open ? <div className="mt"><EntityPickList options={options} value={value} limit={limit} onToggle={onToggle} kind={kind} /></div> : null}
 	</div>;
-}
-
-export function setChoiceValue (char, choice, value) {
-	const next = structuredClone(char);
-	if (choice.storage === "subclasses") {
-		next.subclasses = {...(next.subclasses || {})};
-		const ck = choice.id.slice("subclass:".length);
-		if (value == null) delete next.subclasses[ck];
-		else next.subclasses[ck] = value;
-		return next;
-	}
-	next.choices = {...(next.choices || {})};
-	if (value == null || (Array.isArray(value) && !value.length)) delete next.choices[choice.id];
-	else next.choices[choice.id] = value;
-	return next;
-}
-
-export function setPoolValue (char, poolId, value) {
-	const next = structuredClone(char);
-	next.pools = {...(next.pools || {}), [poolId]: value};
-	return next;
 }
 
 function originLabel (t, o) {
@@ -255,7 +234,7 @@ function OptionSummaries ({choice}) {
 export function ChoiceCard ({choice, char, onChange, sourcePolicy}) {
 	const t = useT();
 	const {idx} = useApp();
-	const onSet = v => onChange(setChoiceValue(char, choice, v));
+	const onSet = v => onChange(answer(char, idx, choice.id, v, {sourcePolicy}).char);
 	let body = null;
 	if (choice.type === "pick") body = <PickChoice choice={choice} onSet={onSet} />;
 	else if (choice.type === "alt") body = <div className="chips" role="group" aria-label={t(choice.labelKey, choice.params)}>{choice.options.map(o => <button type="button" key={o.value} aria-pressed={choice.value === o.value} title={o.summary || undefined} className={`chip${choice.value === o.value ? " on" : ""}`} onClick={() => onSet(o.value)}>{o.labelKey ? t(o.labelKey) : o.label || `#${o.value + 1}`}</button>)}</div>;
@@ -268,7 +247,7 @@ export function ChoiceCard ({choice, char, onChange, sourcePolicy}) {
 			<span className="choice__label">{t(choice.labelKey, choice.params)}</span>
 			{choice.missing ? <span className="tag tag-open">{t("choice.openTag")}</span> : null}
 			<span className="choice__origin">{originLabel(t, choice.origin)}</span>
-			<DiceButton onClick={() => onChange(rerollChoice(char, idx, choice.id, {sourcePolicy}))} />
+			<DiceButton onClick={() => onChange(fill(char, idx, {ids: [choice.id], sourcePolicy}).char)} />
 		</div>
 		<ChoiceHelp help={choice.help} />
 		{body}
@@ -293,7 +272,7 @@ export function PoolCard ({pool, char, onChange, sourcePolicy, compact}) {
 	const t = useT();
 	const {idx, setPopover} = useApp();
 	const [q, setQ] = useState("");
-	const [open, setOpen] = useState(pool.value.length < Math.min(pool.limit, pool.options.length));
+	const [open, setOpen] = useState(pool.missing);
 	const value = pool.value;
 	const full = value.length >= pool.limit;
 	const isSpell = pool.kind === "spell";
@@ -301,12 +280,13 @@ export function PoolCard ({pool, char, onChange, sourcePolicy, compact}) {
 		const needle = q.trim().toLowerCase();
 		return pool.options.filter(o => !needle || o.label.toLowerCase().includes(needle));
 	}, [pool.options, q]);
+	const set = next => onChange(answer(char, idx, pool.id, next, {sourcePolicy}).char);
 	const toggle = v => {
-		if (value.includes(v)) return onChange(setPoolValue(char, pool.id, value.filter(x => x !== v)));
+		if (value.includes(v)) return set(value.filter(x => x !== v));
 		// With one pick, another pick replaces it; with more, a full pool takes nothing more.
-		if (pool.limit === 1) return onChange(setPoolValue(char, pool.id, [v]));
+		if (pool.limit === 1) return set([v]);
 		if (value.length >= pool.limit) return;
-		onChange(setPoolValue(char, pool.id, [...value, v]));
+		set([...value, v]);
 	};
 	const showEntity = o => {
 		if (!o.entity) return;
@@ -315,12 +295,12 @@ export function PoolCard ({pool, char, onChange, sourcePolicy, compact}) {
 		if (ent) setPopover({kind: o.entity.kind, entity: ent});
 	};
 	const byLevel = isSpell ? shown.reduce((m, o) => ((m[o.level] ||= []).push(o), m), {}) : null;
-	const missing = value.length < Math.min(pool.limit, pool.options.length);
+	const missing = pool.missing;
 	return <div className={`choice${missing ? " missing" : ""}`}>
 		<div className="choice__head">
 			<span className="choice__label">{t(pool.labelKey, pool.params)}</span>
 			<span className={`pill${missing ? " pill--warn" : " pill--ok"}`}>{t("pool.count", {n: value.length, limit: pool.limit})}</span>
-			<DiceButton onClick={() => onChange(rerollChoice(char, idx, pool.id, {sourcePolicy}))} />
+			<DiceButton onClick={() => onChange(fill(char, idx, {ids: [pool.id], sourcePolicy}).char)} />
 			<button type="button" className="btn btn-xs" onClick={() => setOpen(!open)}>{open ? t("common.close") : t("common.edit")}</button>
 		</div>
 		<div className="chips chips--reserved">{value.map(v => {

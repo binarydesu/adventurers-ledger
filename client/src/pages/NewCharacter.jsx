@@ -5,7 +5,9 @@ import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
 import {newCharacter} from "@shared/character.js";
 import {evaluate} from "@shared/engine/evaluate.js";
-import {availableOptions, randomCharacter, fillPending, randomStartingEquipment, assignArray, STANDARD_ARRAY, classAbilityPriority} from "@shared/engine/randomize.js";
+import {availableOptions, assignArray, STANDARD_ARRAY, classAbilityPriority} from "@shared/engine/randomize.js";
+import {randomCharacter, randomStartingEquipment} from "@shared/engine/random-character.js";
+import {fill} from "@shared/engine/decisions.js";
 import {randomName} from "@shared/engine/generators.js";
 import {entKey} from "@shared/util.js";
 import {classKey} from "@shared/engine/data-index.js";
@@ -73,7 +75,7 @@ export function NewCharacterPage () {
 				data.background = {key: lock.bg};
 				data.levels = Array.from({length: level}, () => ({class: classKey(cls), hp: null}));
 				data.abilities = {method: "standard", base: assignArray(STANDARD_ARRAY, classAbilityPriority(cls))};
-				data = fillPending(data, idx, {sourcePolicy: policy});
+				data = fill(data, idx, {sourcePolicy: policy}).char;
 				data = randomStartingEquipment(data, idx);
 				data.name = name || randomName(idx, {species: idx.races.get(lock.species)?.name}) || "New character";
 			}

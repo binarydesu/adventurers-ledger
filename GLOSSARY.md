@@ -24,6 +24,10 @@ _Avoid_: picker
 What the player picked for one **Decision**. The **Character document** stores it.
 _Avoid_: selection, pick
 
+**Pick**:
+The choice of species, background or level 1 class. A **Pick** is not a **Decision**, but it opens the **Decisions** that follow from it. A new **Pick** deletes the **Answers** of the old one.
+_Avoid_: base choice
+
 **Open decision**:
-A **Decision** with fewer **Answers** than it needs.
+A **Decision** with fewer **Answers** than it needs. `evaluate` marks it with `missing`, for **Choices** and **Pools** alike.
 _Avoid_: unresolved, unanswered

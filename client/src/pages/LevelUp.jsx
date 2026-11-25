@@ -8,6 +8,7 @@ import {Spinner, DieIcon} from "../components/ui.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {ChoiceList} from "../components/Choices.jsx";
 import {availableOptions} from "@shared/engine/randomize.js";
+import {open} from "@shared/engine/decisions.js";
 import {evaluate} from "@shared/engine/evaluate.js";
 import {classKey} from "@shared/engine/data-index.js";
 import {cryptoRandInt} from "@shared/dice.js";
@@ -135,11 +136,11 @@ export function LevelUpPage ({id}) {
 			<button className="btn" onClick={() => navigate(`/c/${id}/sheet`)}>{t("common.cancel")}</button>
 			<button className="btn btn-primary" onClick={() => {
 				C.update(preview.next);
-				const open = [...preview.res.choices.filter(c => c.missing), ...preview.res.pools.filter(p => p.value.length < Math.min(p.limit, p.options.length))].map(c => c.id);
-				setShown(new Set(open));
+				const openIds = open(preview.res).map(c => c.id);
+				setShown(new Set(openIds));
 				setDone(true);
 				try {
-					sessionStorage.setItem(storeKey, JSON.stringify({level: nextLevel, shown: open}));
+					sessionStorage.setItem(storeKey, JSON.stringify({level: nextLevel, shown: openIds}));
 				} catch { /* storage not available */ }
 			}}>{t("levelup.confirm")}</button>
 		</div>

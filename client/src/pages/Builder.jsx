@@ -9,7 +9,8 @@ import {ListDetail} from "../components/ListDetail.jsx";
 import {EntityView} from "../components/EntityView.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {ChoiceList} from "../components/Choices.jsx";
-import {availableOptions, fillPending, assignArray, STANDARD_ARRAY, classAbilityPriority} from "@shared/engine/randomize.js";
+import {fill, pick, open} from "@shared/engine/decisions.js";
+import {availableOptions, assignArray, STANDARD_ARRAY, classAbilityPriority} from "@shared/engine/randomize.js";
 import {equipmentLines, equipmentTypeChoices, applyStartingEquipment, itemGroupChoices, itemRefName} from "@shared/engine/equipment.js";
 import {getClassFeature, classKey} from "@shared/engine/data-index.js";
 import {getAnyItem} from "@shared/engine/data-index.js";
@@ -46,7 +47,7 @@ function useStepCounts (result, char, idx) {
 		const counts = Object.fromEntries(STEPS.map(s => [s, 0]));
 		if (!result) return counts;
 		for (const c of result.choices) if (c.missing) counts[stepOf(c)]++;
-		for (const p of result.pools) if (p.value.length < Math.min(p.limit, p.options.length)) counts.spells++;
+		for (const p of result.pools) if (p.missing) counts.spells++;
 		if (equipmentMissing(char, idx)) counts.equipment++;
 		return counts;
 	}, [result, char, idx]);
@@ -125,9 +126,7 @@ function ClassStep ({ctx}) {
 	const firstKey = levels[0]?.class || null;
 	const choose = key => {
 		if (key === firstKey && levels.every(l => l.class === firstKey)) return;
-		const next = structuredClone(char);
-		if (!levels.length || levels.every(l => l.class === firstKey)) next.levels = Array.from({length: Math.max(1, levels.length)}, (_, i) => ({class: key, hp: levels[i]?.hp ?? null}));
-		next.subclasses = {};
+		const next = pick(char, idx, "class", key, {sourcePolicy: ctx.policy}).char;
 		if (!levels.length) {
 			const ab = next.abilities || {};
 			const prio = classAbilityPriority(idx.classes.get(key));
@@ -184,7 +183,7 @@ function BackgroundStep ({ctx}) {
 		{items.some(i => i.custom) ? <p className="small muted">{t("bg.customHint")}</p> : null}
 		<PickStep chosenItem={items.find(i => i.key === char.background?.key) || null} detail={item => <EntityView kind="background" entity={idx.backgrounds.get(item.key)} />}
 			list={after => <ListDetail listLabel={t("builder.step.background")} items={items} chosenKey={char.background?.key || null} onChoose={key => {
-				update({...char, background: {key}});
+				update(pick(char, idx, "background", key, {sourcePolicy: ctx.policy}).char);
 				after();
 			}} renderDetail={item => <EntityView kind="background" entity={idx.backgrounds.get(item.key)} />} />} />
 		{idx.backgrounds.get(char.background?.key)?._custom ? <div className="field mt" style={{maxWidth: 420}}>
@@ -206,10 +205,7 @@ function SpeciesStep ({ctx}) {
 	return <>
 		<PickStep chosenItem={items.find(i => i.key === char.species?.key) || null} detail={item => <EntityView kind="race" entity={idx.races.get(item.key)} />}
 			list={after => <ListDetail listLabel={t("builder.step.species")} items={items} chosenKey={char.species?.key || null} onChoose={key => {
-				const next = structuredClone(char);
-				next.species = {key};
-				for (const k of Object.keys(next.choices || {})) if (k.startsWith("species")) delete next.choices[k];
-				update(next);
+				update(pick(char, idx, "species", key, {sourcePolicy: ctx.policy}).char);
 				after();
 			}} renderDetail={item => <EntityView kind="race" entity={idx.races.get(item.key)} />} />} />
 		<h3 className="section-title">{t("builder.decisions")}</h3>
@@ -450,13 +446,13 @@ function ReviewStep ({ctx}) {
 	const t = useT();
 	const {idx} = useApp();
 	const {char, update, result} = ctx;
-	const missing = [...result.choices.filter(c => c.missing), ...result.pools.filter(p => p.value.length < Math.min(p.limit, p.options.length))];
+	const missing = open(result);
 	return <>
 		<h3 className="section-title">{t("builder.readyTitle")}</h3>
 		{!missing.length ? <div className="alert alert-success">{t("builder.ready")}</div> : <>
 			<p>{t("builder.notReady", {n: missing.length})}</p>
 			<ul className="checklist">{missing.map(c => <li key={c.id}><a href={`#/c/${ctx.id}/build/${stepOf(c)}`}>{t(`builder.step.${stepOf(c)}`)}</a>: {t(c.labelKey, c.params)}</li>)}</ul>
-			<button className="btn" onClick={() => update(fillPending(char, idx, {sourcePolicy: ctx.policy}))}><DieIcon /> {t("builder.randomRest")}</button>
+			<button className="btn" onClick={() => update(fill(char, idx, {sourcePolicy: ctx.policy}).char)}><DieIcon /> {t("builder.randomRest")}</button>
 		</>}
 		{result.warnings.length ? <><h3 className="section-title">{t("builder.warnings")}</h3><ul>{result.warnings.map((w, i) => <li key={i} className="small">{t(w.key, w.params)}</li>)}</ul></> : null}
 		<button className="btn btn-primary mt" onClick={() => navigate(`/c/${ctx.id}/sheet`)}>{t("builder.toSheet")}</button>

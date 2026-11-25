@@ -7,7 +7,9 @@ import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
 import {createIndex, classKey} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {randomCharacter, availableOptions} from "../../shared/engine/randomize.js";
+import {availableOptions} from "../../shared/engine/randomize.js";
+import {randomCharacter} from "../../shared/engine/random-character.js";
+import {open} from "../../shared/engine/decisions.js";
 import {validateCharacter} from "../../shared/character.js";
 import {seededRand} from "../helpers.mjs";
 
@@ -18,7 +20,7 @@ const POLICY = {mode: "blacklist", list: ["WoW", "ICC", "UATheMysticClass"]};
 
 let idx;
 const describe = (c, r) => `${c.ruleset} ${r.sheet.species?.name} ${r.sheet.classes.map(x => `${x.name} ${x.level}`).join("/")}: `
-	+ [...r.choices.filter(x => x.missing).map(x => x.id), ...r.pools.filter(p => p.value.length < Math.min(p.limit, p.options.length)).map(p => p.id)].join(", ");
+	+ open(r).map(x => x.id).join(", ");
 
 test("the compendium builds from real data", opts, async () => {
 	const c = await buildCompendium(new DataLoader({dir}), []);

@@ -2,7 +2,8 @@ import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex, seededRand} from "../helpers.mjs";
 import {evaluate, evalPreparedFormula} from "../../shared/engine/evaluate.js";
-import {randomCharacter, fillPending, rerollChoice} from "../../shared/engine/randomize.js";
+import {randomCharacter} from "../../shared/engine/random-character.js";
+import {fill} from "../../shared/engine/decisions.js";
 import {applyStartingEquipment} from "../../shared/engine/equipment.js";
 import {makeSourceFilter} from "../../shared/engine/sources.js";
 import {randomName, generateBackstory} from "../../shared/engine/generators.js";
@@ -155,13 +156,13 @@ test("random characters are complete and valid in both rulesets", () => {
 		const c = randomCharacter(idx, {ruleset, level: 1 + (i % 20), rand: seededRand(i + 1)});
 		validateCharacter(c);
 		const r = evaluate(c, idx);
-		assert.equal(r.pending, 0, `${ruleset} #${i}: ${r.choices.filter(x => x.missing).map(x => x.id).join(",")} ${r.pools.filter(p => p.value.length < Math.min(p.limit, p.options.length)).map(p => p.id).join(",")}`);
+		assert.equal(r.pending, 0, `${ruleset} #${i}: ${r.choices.filter(x => x.missing).map(x => x.id).join(",")} ${r.pools.filter(p => p.missing).map(p => p.id).join(",")}`);
 	}
 });
 
 test("reroll changes only the requested decision", () => {
-	const c = fillPending(fighter5(), idx, {rand: seededRand(9)});
-	const next = rerollChoice(c, idx, "L1:class:skill:0", {rand: seededRand(99)});
+	const c = fill(fighter5(), idx, {rand: seededRand(9)}).char;
+	const next = fill(c, idx, {ids: ["L1:class:skill:0"], rand: seededRand(99)}).char;
 	assert.deepEqual(next.choices["bg:ability"], c.choices["bg:ability"]);
 	assert.equal(next.choices["L1:class:skill:0"].length, 2);
 });
@@ -172,7 +173,7 @@ test("a blank character lists class, species, background and scores as open, and
 		const r0 = evaluate(blank, idx);
 		const open = r0.choices.filter(c => c.missing).map(c => c.id);
 		for (const id of ["class", "species", "background", "abilities"]) assert.ok(open.includes(id), `${ruleset}: ${id} open`);
-		const filled = fillPending(blank, idx, {rand: seededRand(5)});
+		const filled = fill(blank, idx, {rand: seededRand(5)}).char;
 		const r1 = evaluate(filled, idx);
 		assert.equal(r1.pending, 0, `${ruleset}: ${r1.choices.filter(c => c.missing).map(c => c.id).join(",")}`);
 		assert.deepEqual(Object.values(filled.abilities.base).sort((a, b) => a - b), [8, 10, 12, 13, 14, 15]);

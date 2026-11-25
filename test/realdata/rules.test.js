@@ -7,7 +7,9 @@ import {buildCompendium} from "../../server/data/compendium.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {validateCharacter, newCharacter} from "../../shared/character.js";
-import {fillPending, randomCharacter, classAbilityPriority} from "../../shared/engine/randomize.js";
+import {classAbilityPriority} from "../../shared/engine/randomize.js";
+import {randomCharacter} from "../../shared/engine/random-character.js";
+import {fill} from "../../shared/engine/decisions.js";
 import {seededRand} from "../helpers.mjs";
 
 const dir = process.env.FIVETOOLS_DIR;
@@ -71,7 +73,7 @@ test("randomizer keeps rolled scores and puts the best score into the class's ma
 	assert.equal(c.abilities.method, "roll");
 	assert.ok(Array.isArray(c.abilities.rolled));
 	for (let i = 0; i < 20; i++) {
-		const f = fillPending(newCharacter({ruleset: "2024"}), idx, {rand: seededRand(100 + i)});
+		const f = fill(newCharacter({ruleset: "2024"}), idx, {rand: seededRand(100 + i)}).char;
 		const main = classAbilityPriority(idx.classes.get(f.levels[0].class))[0];
 		assert.equal(f.abilities.base[main], 15);
 	}
