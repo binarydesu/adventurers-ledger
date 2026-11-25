@@ -18,6 +18,9 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
   Open decisions have an orange mark. The bottom bar jumps to them, and "Next" shows them before it goes on.
   Each decision says what it is for, with a short text for each option. A live preview shows the result.
 - A dice button on every decision picks a random valid option. One click fills all open decisions.
+- Foundry VTT: "Export for Foundry" on the roster card and on the sheet saves the character as an actor file for
+  the `dnd5e` game system. "Import JSON" also reads such an actor file and matches class, species, background,
+  feats, spells and items by name. It lists what it cannot match. See [docs/FOUNDRY.md](docs/FOUNDRY.md).
 - Spells, feats, invocations and items use lists like the 5etools list pages: search with a result count,
   a filter window, sortable columns and the full text beside the list. In the filter window, one click
   includes a value, a second click excludes it, and a third click resets it. Each group has All, Clear and

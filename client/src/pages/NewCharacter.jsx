@@ -12,7 +12,7 @@ import {randomName} from "@shared/engine/generators.js";
 import {entKey} from "@shared/util.js";
 import {classKey} from "@shared/engine/data-index.js";
 import {computeSummary} from "../lib/character.js";
-import {importCharacterFile} from "./Roster.jsx";
+import {importCharacterFile, importReportMessage} from "./Roster.jsx";
 import {IntField} from "../components/ui.jsx";
 
 export function NewCharacterPage () {
@@ -101,6 +101,8 @@ export function NewCharacterPage () {
 			if (!f) return;
 			try {
 				const res = await importCharacterFile(f, idx);
+				const message = importReportMessage(t, res.report);
+				if (message) toast(message, res.report.unmatched.length || res.report.pending ? "error" : "info");
 				navigate(`/c/${res.character.id}/sheet`);
 			} catch (err) {
 				toast(t("roster.importFailed", {message: err.message}), "error");

@@ -1,4 +1,5 @@
 // End-to-end flows in a real browser against synthetic data. Run: npm run build && npm run test:e2e
+import fs from "node:fs/promises";
 import {test, expect} from "@playwright/test";
 
 test.describe.configure({mode: "serial"});
@@ -310,6 +311,25 @@ test("roster: the whole card opens the sheet, and the actions are named icon but
 	for (const name of ["Sheet", "Build", "Level up", "Print", "Clone", "Export (JSON file)", "Delete"]) await expect(card.getByRole("button", {name, exact: true})).toBeVisible();
 	await card.click({position: {x: 12, y: 12}});
 	await expect(page.locator(".sheet-name")).toHaveText("Ser Test");
+});
+
+test("foundry: export an actor file, import it again as a new character, then delete the copy", async () => {
+	await page.goto("/#/");
+	const card = page.locator(".card", {hasText: "Ser Test"});
+	const [download] = await Promise.all([page.waitForEvent("download"), card.getByRole("button", {name: "Export for Foundry VTT (actor file)", exact: true}).click()]);
+	expect(download.suggestedFilename()).toBe("Ser Test.foundry-actor.json");
+	const actor = JSON.parse(await fs.readFile(await download.path(), "utf8"));
+	expect(actor.type).toBe("character");
+	expect(actor.items.find(i => i.type === "class").name).toBe("Fighter");
+	actor.name = "Foundry Copy";
+	await page.goto("/#/new");
+	await page.locator("input[type=file]").setInputFiles({name: "actor.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(actor))});
+	await expect(page.locator(".sheet-name")).toHaveText("Foundry Copy");
+	await expect(page.getByText("Imported from Foundry VTT.")).toBeVisible();
+	await page.goto("/#/");
+	await page.locator(".card", {hasText: "Foundry Copy"}).getByRole("button", {name: "Delete", exact: true}).click();
+	await page.locator(".modal").getByRole("button", {name: "Delete", exact: true}).click();
+	await expect(page.locator(".card", {hasText: "Foundry Copy"})).toHaveCount(0);
 });
 
 test("builder: after a pick the list folds away, and open decisions are easy to find", async () => {

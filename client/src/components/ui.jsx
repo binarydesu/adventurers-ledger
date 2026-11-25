@@ -184,6 +184,7 @@ const ICONS = {
 	clone: <><rect x="8" y="8" width="12" height="12" rx="1" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></>,
 	download: <><path d="M12 3v12M7 10l5 5 5-5" /><path d="M4 17v3h16v-3" /></>,
 	upload: <><path d="M12 21V9M7 14l5-5 5 5" /><path d="M4 7V4h16v3" /></>,
+	vtt: <><path d="M12 2.5l8.5 5v9L12 21.5l-8.5-5v-9z" /><path d="M12 7.5v7M8.8 11.8l3.2 3.2 3.2-3.2" /></>,
 	trash: <><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /><path d="M10 11v6M14 11v6" /></>,
 	plus: <path d="M12 5v14M5 12h14" />,
 	eye: <><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>,
