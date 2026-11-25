@@ -616,6 +616,24 @@ test("party with live dashboard and initiative tracker", async () => {
 	await expect(page.getByText("Round 2")).toBeVisible();
 });
 
+test("roster: an existing character can join a party later and leave it again", async () => {
+	await page.goto("/#/");
+	const card = page.locator(".card", {hasText: "Pathfinder"});
+	await expect(card).toBeVisible();
+	await expect(card.locator(".pill", {hasText: "In party"})).toHaveCount(0);
+	await card.getByRole("button", {name: "Party", exact: true}).click();
+	const dialog = page.getByRole("dialog");
+	await expect(dialog).toContainText("Party of Pathfinder");
+	await dialog.getByRole("combobox", {name: "Add to one of your parties"}).selectOption({label: "Friday Group"});
+	await dialog.getByRole("button", {name: "Add", exact: true}).click();
+	await expect(card.locator(".pill", {hasText: "In party"})).toBeVisible();
+	// The same window now offers to leave the party.
+	await card.getByRole("button", {name: "Party", exact: true}).click();
+	await expect(page.getByRole("dialog")).toContainText("In the party Friday Group");
+	await page.getByRole("dialog").getByRole("button", {name: "Leave the party"}).click();
+	await expect(card.locator(".pill", {hasText: "In party"})).toHaveCount(0);
+});
+
 test("print view renders", async () => {
 	await page.goto("/#/");
 	await page.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Print"}).click();
