@@ -197,6 +197,10 @@ test("filter dialog: group buttons, combine switch, hide and the summary pills",
 	expect(await count()).toBe(total);
 	await filterButton(list).click();
 	await expect(page.getByRole("dialog", {name: "Filters"})).toBeVisible();
+	// The groups come from the data of the list.
+	await expect(groupChip("Casting time", "Action")).toBeVisible();
+	await expect(groupChip("Duration", "Instantaneous")).toBeVisible();
+	await expect(groupChip("Components", "V")).toBeVisible();
 	// Two groups with AND: fewer rows than with the first group alone.
 	await groupChip("Level", "1").click();
 	const level1 = await page.evaluate(() => Number(document.querySelector(".flist__count").textContent.split("/")[0]));
@@ -241,6 +245,49 @@ test("filter dialog: group buttons, combine switch, hide and the summary pills",
 	await page.getByRole("dialog").getByRole("button", {name: "Reset", exact: true}).click();
 	await expect.poll(count).toBe(total);
 	await doneButton().click();
+});
+
+test("list: random entry, the j and k keys, and the Hide button", async () => {
+	await page.goto("/#/new");
+	await page.fill("#nc-name", "Keys");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await listRow("Wizard").click();
+	await page.getByRole("button", {name: "Select"}).click();
+	await page.locator(".steps a", {hasText: "Spells"}).click();
+	const list = page.locator(".flist").first();
+	const rows = list.locator(".flist__table tbody tr");
+	// On a narrow list the text opens in a window.
+	await list.getByRole("button", {name: "Show a random entry of the list"}).click();
+	await expect(page.getByRole("dialog")).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+	// On a wide screen the text shows beside the list.
+	await page.setViewportSize({width: 1900, height: 900});
+	await expect(list.locator(".flist__detail")).toBeVisible();
+	await list.getByRole("button", {name: "Show a random entry of the list"}).click();
+	await expect(list.locator(".flist__row--focus")).toHaveCount(1);
+	await expect(list.locator(".flist__detail")).not.toContainText("Click a name");
+	// j goes down, k goes up, and the detail follows.
+	await list.locator(".flist__name").first().click();
+	await expect(rows.nth(0)).toHaveClass(/flist__row--focus/);
+	await page.keyboard.press("j");
+	await expect(rows.nth(1)).toHaveClass(/flist__row--focus/);
+	await expect(rows.nth(1).locator(".flist__name")).toBeFocused();
+	await page.keyboard.press("k");
+	await expect(rows.nth(0)).toHaveClass(/flist__row--focus/);
+	await page.keyboard.press("k");
+	await expect(rows.nth(0)).toHaveClass(/flist__row--focus/, {timeout: 1000});
+	// Typing in the search box does not move the focus.
+	await list.getByRole("searchbox").fill("jk");
+	await expect(list.getByRole("searchbox")).toHaveValue("jk");
+	await list.getByRole("searchbox").fill("");
+	// Hide removes the list and leaves the text.
+	await list.getByRole("button", {name: "Hide list"}).click();
+	await expect(list.locator(".flist__table-wrap")).toBeHidden();
+	await expect(list.locator(".flist__detail")).toBeVisible();
+	await list.getByRole("button", {name: "Show list"}).click();
+	await expect(list.locator(".flist__table-wrap")).toBeVisible();
+	await page.setViewportSize({width: 1280, height: 720});
 });
 
 test("guided builder shows steps and open decisions", async () => {
