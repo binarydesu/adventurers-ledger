@@ -15,6 +15,7 @@ import {d20Expr, cryptoRandInt} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {spellLevelLabel, isConcentration, damageType, coinsText} from "../lib/format.js";
 import {newState} from "@shared/character.js";
+import {downloadSheetPdf} from "../lib/pdf-download.js";
 
 const RESTS = {short: ["short", "short1"], long: ["short", "short1", "long"]};
 
@@ -378,7 +379,7 @@ function SettingsTab ({char, sheet, update, t}) {
 
 export function SheetPage ({id}) {
 	const t = useT();
-	const {idx, roll: rollRaw, setRollTarget, pushRoll} = useApp();
+	const {idx, roll: rollRaw, setRollTarget, pushRoll, toast} = useApp();
 	const C = useCharacter(id);
 	const [tab, setTab] = useState("main");
 	// Advantage/disadvantage without modifier keys (touch screens); Shift/Ctrl still work with a mouse.
@@ -457,6 +458,7 @@ export function SheetPage ({id}) {
 				{!readOnly ? <><button className="btn btn-sm" onClick={() => navigate(`/c/${id}/build`)}>{t("sheet.edit")}</button>
 					<button className="btn btn-sm" onClick={() => navigate(`/c/${id}/levelup`)}>{t("sheet.levelUp")}</button></> : <span className="pill">{t("sheet.readOnly")}</span>}
 				<button className="btn btn-sm" onClick={() => navigate(`/c/${id}/print`)}>{t("sheet.print")}</button>
+				<button className="btn btn-sm" onClick={() => downloadSheetPdf({char, result, idx, t, toast})}>{t("pdf.download")}</button>
 				{C.canEditState ? <><button className="btn btn-sm" onClick={() => rest("short")}>{t("sheet.shortRest")}</button>
 					<button className="btn btn-sm" onClick={() => rest("long")}>{t("sheet.longRest")}</button></> : null}
 			</div>
