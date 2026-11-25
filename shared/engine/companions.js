@@ -1,0 +1,250 @@
+// Companions and Wild Shape: pure functions without framework or server code.
+//
+// Companions are monsters from the bestiary that travel with a character (familiar, animal companion,
+// summoned creature, mount). The character document stores the list; the play state stores their hit points.
+//
+// Wild Shape limits (maximum CR, no flying or swimming) are read from the table in the Wild Shape feature of the
+// class data. The engine never invents limits: when the data has no table that it can read, the limits are
+// unknown and the player chooses freely.
+
+import {stripTags, crToNumber, DAMAGE_TYPES} from "../util.js";
+
+export const COMPANION_ROLES = ["familiar", "animal", "summoned", "mount", "other"];
+
+const lc = s => String(s ?? "").toLowerCase();
+
+// --- Hit points -----------------------------------------------------------------------------------
+
+/** Damage to a pool {current, temp}: temporary hit points go first. Returns the new pool. */
+export function damagePool (pool, amount, max) {
+	const n = Math.max(0, Math.trunc(Number(amount) || 0));
+	const cur = pool.current ?? max;
+	const temp = pool.temp || 0;
+	const used = Math.min(temp, n);
+	return {current: Math.max(0, cur - (n - used)), temp: temp - used};
+}
+
+/** Healing never goes above the maximum. */
+export function healPool (pool, amount, max) {
+	const n = Math.max(0, Math.trunc(Number(amount) || 0));
+	return {current: Math.min(max, (pool.current ?? max) + n), temp: pool.temp || 0};
+}
+
+/** Temporary hit points do not add up: the higher value stays. */
+export function tempPool (pool, amount, max) {
+	const n = Math.max(0, Math.trunc(Number(amount) || 0));
+	return {current: pool.current ?? max, temp: Math.max(pool.temp || 0, n)};
+}
+
+// --- Companions -----------------------------------------------------------------------------------
+
+/** Hit points of one companion from the play state. A missing entry means full hit points. */
+export function companionHp (state, companion) {
+	const e = state?.companionHp?.[companion.id];
+	return {current: e?.current ?? companion.hpMax, temp: e?.temp || 0, max: companion.hpMax};
+}
+
+/** Next state after damage, healing or temporary hit points for one companion. kind: damage | heal | temp */
+export function changeCompanionHp (state, companion, kind, amount) {
+	const max = companion.hpMax;
+	const pool = {current: state.companionHp?.[companion.id]?.current ?? null, temp: state.companionHp?.[companion.id]?.temp || 0};
+	const next = kind === "damage" ? damagePool(pool, amount, max) : kind === "heal" ? healPool(pool, amount, max) : tempPool(pool, amount, max);
+	const out = structuredClone(state);
+	out.companionHp = {...(out.companionHp || {}), [companion.id]: next};
+	return out;
+}
+
+// --- Attacks of a monster ---------------------------------------------------------------------------
+
+const DAMAGE_TAG_RE = /\{@damage\s+([^}|]+)(?:\|[^}]*)?\}\)?\s*([A-Za-z]+)?/g;
+
+function entryText (node) {
+	if (typeof node === "string") return node;
+	if (Array.isArray(node)) return node.map(entryText).join(" ");
+	if (node && typeof node === "object") return entryText(node.entries ?? node.entry ?? node.items ?? "");
+	return "";
+}
+
+/**
+ * The attacks in the actions of a monster stat block: {name, kind, toHit, reach, damage: [{expr, type}], text}.
+ * An action counts as an attack when its text has an attack roll bonus ({@hit N}). The values come from the data.
+ */
+export function monsterAttacks (stat) {
+	const out = [];
+	for (const action of stat?.actions || []) {
+		const raw = entryText(action.entries);
+		const hit = /\{@hit\s+([+-]?\d+)\}/.exec(raw);
+		if (!hit) continue;
+		const damage = [];
+		for (const m of raw.matchAll(DAMAGE_TAG_RE)) {
+			const expr = m[1].replace(/\s+/g, "");
+			if (!/^[0-9d+-]{1,40}$/i.test(expr)) continue;
+			const type = lc(m[2]);
+			damage.push({expr, type: DAMAGE_TYPES.includes(type) ? type : null});
+		}
+		const reach = /(?:reach|range)\s+([\d/]+)\s*ft/i.exec(raw);
+		out.push({
+			name: String(action.name || "").slice(0, 120),
+			kind: /\{@atkr?\s+([a-z,]+)\}/.exec(raw)?.[1] || null,
+			toHit: Number(hit[1]),
+			reach: reach ? reach[1] : null,
+			damage,
+			text: stripTags(raw.replace(/\{@h\}/g, "Hit: ")).replace(/\s+/g, " ").trim().slice(0, 300),
+		});
+	}
+	return out;
+}
+
+/** Plain text of the Multiattack action (or null). */
+export function multiattackText (stat) {
+	const a = (stat?.actions || []).find(x => /^multiattack/i.test(x.name || ""));
+	return a ? stripTags(entryText(a.entries)).replace(/\s+/g, " ").trim().slice(0, 400) : null;
+}
+
+// --- Wild Shape: limits from the class data ---------------------------------------------------------
+
+function cellText (cell) {
+	if (cell && typeof cell === "object" && !Array.isArray(cell)) return stripTags(entryText(cell.entry ?? cell.entries ?? cell.roll ?? ""));
+	return stripTags(entryText(cell));
+}
+
+function findTables (node, out = [], depth = 0) {
+	if (!node || typeof node !== "object" || depth > 8) return out;
+	if (Array.isArray(node)) {
+		for (const x of node) findTables(x, out, depth + 1);
+		return out;
+	}
+	if (node.type === "table") out.push(node);
+	findTables(node.entries ?? node.items ?? node.entry, out, depth + 1);
+	return out;
+}
+
+/**
+ * Read the limits table of a feature: rows of {level, maxCr, noFly, noSwim}, sorted by level. Returns null when
+ * the entries have no table with a level column and a challenge rating column.
+ */
+export function parseWildShapeTable (entries) {
+	for (const table of findTables(entries)) {
+		const labels = (table.colLabels || []).map(l => lc(cellText(l)));
+		const levelCol = labels.findIndex(l => /level/.test(l));
+		const crCol = labels.findIndex(l => /\bcr\b|challenge|max/.test(l));
+		if (levelCol < 0 || crCol < 0 || levelCol === crCol) continue;
+		const flyCol = labels.findIndex(l => /\bfl(y|ying)\b/.test(l));
+		const swimCol = labels.findIndex(l => /\bswim/.test(l));
+		const limitCol = labels.findIndex((l, i) => i !== levelCol && i !== crCol && i !== flyCol && i !== swimCol && /limit|restrict|speed|movement/.test(l));
+		const rows = [];
+		for (const row of table.rows || []) {
+			if (!Array.isArray(row)) continue;
+			const level = parseInt(cellText(row[levelCol]), 10);
+			const crText = cellText(row[crCol]).trim();
+			if (!Number.isInteger(level) || !/^\d+(\/\d+)?$/.test(crText)) continue;
+			let noFly = false;
+			let noSwim = false;
+			if (flyCol >= 0) noFly = !/^(yes|y|true|✓|✔)/i.test(cellText(row[flyCol]).trim());
+			if (swimCol >= 0) noSwim = !/^(yes|y|true|✓|✔)/i.test(cellText(row[swimCol]).trim());
+			if (limitCol >= 0) {
+				const txt = lc(cellText(row[limitCol]));
+				if (/\bno\b|\bnot\b|\bwithout\b/.test(txt)) {
+					if (/\bfl(y|ying)\b/.test(txt)) noFly = true;
+					if (/\bswim/.test(txt)) noSwim = true;
+				}
+			}
+			rows.push({level, maxCr: crToNumber(crText), crText, noFly, noSwim});
+		}
+		if (rows.length) return rows.sort((a, b) => a.level - b.level);
+	}
+	return null;
+}
+
+/**
+ * What the sheet knows about Wild Shape.
+ * `result` is the output of evaluate(). Returns {available: false} when the character has no Wild Shape feature,
+ * else {available, classKey, classLevel, rows, limit}. `limit` is {maxCr, noFly, noSwim, crText, level} for the
+ * druid level, or null when the data has no table that can be read ("free choice").
+ */
+export function wildShapeInfo (result) {
+	const feat = (result?.features || []).find(f => lc(f.name) === "wild shape" && f.classKey);
+	if (!feat) return {available: false};
+	const cls = (result.sheet?.classes || []).find(c => c.key === feat.classKey);
+	const classLevel = cls?.level || 0;
+	const rows = parseWildShapeTable(feat.entries);
+	let limit = null;
+	if (rows) {
+		const row = rows.filter(r => r.level <= classLevel).pop();
+		if (row) limit = {...row};
+	}
+	return {available: true, classKey: feat.classKey, className: cls?.name || null, classLevel, rows, limit};
+}
+
+/** Search filters for the monster list: the beast type plus the limits of the level. */
+export function wildShapeFilters (info) {
+	const f = {type: "beast"};
+	if (info?.limit) {
+		f.maxCr = info.limit.crText;
+		if (info.limit.noFly) f.noFly = true;
+		if (info.limit.noSwim) f.noSwim = true;
+	}
+	return f;
+}
+
+/** Why a monster does not fit the limits: a list of "type", "cr", "fly", "swim". Empty means it fits. */
+export function formProblems (entry, info) {
+	const out = [];
+	if (lc(entry?.type) !== "beast") out.push("type");
+	const lim = info?.limit;
+	if (lim) {
+		if ((entry.crNum ?? crToNumber(entry.cr)) > lim.maxCr) out.push("cr");
+		if (lim.noFly && entry.speed?.fly) out.push("fly");
+		if (lim.noSwim && entry.speed?.swim) out.push("swim");
+	}
+	return out;
+}
+
+// --- Wild Shape: the form as a separate pool ---------------------------------------------------------
+
+/** Start a form. The own hit points stay as they are. opts: {form, name, hpMax, pool} */
+export function startWildShape (state, {form, name, hpMax, pool = true}) {
+	const out = structuredClone(state);
+	const max = Math.max(0, Math.min(9999, Math.trunc(Number(hpMax) || 0)));
+	out.wildShape = {form: lc(form), name: String(name || "").slice(0, 80), hp: max, hpMax: max, pool: Boolean(pool)};
+	return out;
+}
+
+/** End the form without damage (the Revert button). */
+export function endWildShape (state) {
+	const out = structuredClone(state);
+	out.wildShape = null;
+	return out;
+}
+
+/**
+ * Damage to the character. While a form with a hit point pool is active, the pool takes the damage.
+ * When the pool drops to 0, the form ends and the excess damage goes to the own hit points.
+ * Returns {state, ended, carried}.
+ */
+export function damageWildShape (state, amount, ownMax) {
+	const n = Math.max(0, Math.trunc(Number(amount) || 0));
+	const ws = state.wildShape;
+	const out = structuredClone(state);
+	if (!ws?.pool) {
+		out.hp = damagePool(state.hp, n, ownMax);
+		return {state: out, ended: false, carried: 0};
+	}
+	if (n < ws.hp) {
+		out.wildShape.hp = ws.hp - n;
+		return {state: out, ended: false, carried: 0};
+	}
+	const carried = n - ws.hp;
+	out.wildShape = null;
+	out.hp = damagePool(state.hp, carried, ownMax);
+	return {state: out, ended: true, carried};
+}
+
+/** Healing of the form pool, up to its maximum. */
+export function healWildShape (state, amount) {
+	const out = structuredClone(state);
+	if (!out.wildShape?.pool) return out;
+	const n = Math.max(0, Math.trunc(Number(amount) || 0));
+	out.wildShape.hp = Math.min(out.wildShape.hpMax, out.wildShape.hp + n);
+	return out;
+}

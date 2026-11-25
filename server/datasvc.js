@@ -167,7 +167,7 @@ export class DataService {
 				out = await this.runWorker(brews, revalidate);
 			}
 			const r = out.result;
-			this.compendium = {...r, gzip: Buffer.from(r.gzip.buffer, r.gzip.byteOffset, r.gzip.byteLength), imagePaths: new Set(r.imagePaths || [])};
+			this.compendium = {...r, gzip: Buffer.from(r.gzip.buffer, r.gzip.byteOffset, r.gzip.byteLength), imagePaths: new Set(r.imagePaths || []), monsterStats: new Map((r.monsterStats || []).map(s => [s.k, s]))};
 			this.officialSources = new Set(r.sources.filter(src => !src.homebrew).map(src => src.id.toLowerCase()));
 			this.status = {state: "ready", error: null, builtAt: new Date().toISOString(), lastRefresh: new Date().toISOString(), warnings: r.warnings.length};
 			for (const b of brews) {
@@ -256,10 +256,23 @@ export class DataService {
 		};
 	}
 
-	searchMonsters (q, limit = 25) {
-		const idx = this.compendium?.monsterIndex || [];
+	/**
+	 * Search the monster index by name. `filters` narrows the list for Wild Shape forms:
+	 * {type, maxCr, noFly, noSwim}. With filters and an empty search text the result is the filtered list by CR and name.
+	 */
+	searchMonsters (q, limit = 25, filters = null) {
+		let idx = this.compendium?.monsterIndex || [];
 		const needle = String(q || "").toLowerCase().trim();
-		if (!needle) return [];
+		const f = filters || {};
+		const filtered = Boolean(f.type) || f.maxCr != null || Boolean(f.noFly) || Boolean(f.noSwim);
+		if (!needle && !filtered) return [];
+		if (filtered) {
+			idx = idx.filter(m => (!f.type || String(m.type || "").toLowerCase() === f.type)
+				&& (f.maxCr == null || (m.crNum ?? 0) <= f.maxCr)
+				&& !(f.noFly && m.speed?.fly)
+				&& !(f.noSwim && m.speed?.swim));
+			if (!needle) return idx.slice().sort((a, b) => (a.crNum ?? 0) - (b.crNum ?? 0) || a.name.localeCompare(b.name)).slice(0, limit);
+		}
 		const starts = [];
 		const contains = [];
 		for (const m of idx) {
@@ -278,6 +291,11 @@ export class DataService {
 
 	getMonster (key) {
 		return (this.compendium?.monsterIndex || []).find(m => m.k === String(key).toLowerCase()) || null;
+	}
+
+	/** Full stat block of one monster of the served bestiary (policy-filtered), or null. */
+	getMonsterStat (key) {
+		return this.compendium?.monsterStats?.get(String(key).toLowerCase()) || null;
 	}
 
 	isOfficialSource (id) {

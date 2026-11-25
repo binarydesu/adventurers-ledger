@@ -8,6 +8,7 @@ import {validateCharacter, validateState, validateSummary, ValidationError} from
 import {rollDice, DiceError} from "../shared/dice.js";
 import {newId, isId} from "./store.js";
 import {DataError} from "./data/sanitize.js";
+import {crToNumber} from "../shared/util.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
 
 // Source ids as in 5etools and homebrew (same rule as for homebrew uploads).
@@ -315,7 +316,24 @@ export function registerApi (router, deps) {
 		const user = requireUser(ctx);
 		limit(`monsters:${user.id}`, 120, 60e3);
 		const q = String(ctx.url.searchParams.get("q") || "").slice(0, 60);
-		sendJson(ctx.res, 200, {results: data.searchMonsters(q, 25)});
+		// Optional filters for Wild Shape forms: type, maxCr, noFly, noSwim.
+		const sp = ctx.url.searchParams;
+		const type = String(sp.get("type") || "").toLowerCase();
+		const maxCrRaw = String(sp.get("maxCr") || "").slice(0, 8);
+		const maxCr = /^\d{1,2}(\/\d)?$/.test(maxCrRaw) ? crToNumber(maxCrRaw) : null;
+		const filters = {type: /^[a-z ]{1,30}$/.test(type) ? type : null, maxCr, noFly: sp.get("noFly") === "1", noSwim: sp.get("noSwim") === "1"};
+		const max = filters.type || maxCr != null || filters.noFly || filters.noSwim ? 80 : 25;
+		sendJson(ctx.res, 200, {results: data.searchMonsters(q, max, filters)});
+	});
+
+	// Full stat block of one monster, for companion cards and Wild Shape forms.
+	router.add("GET", "/api/data/monster", async ctx => {
+		const user = requireUser(ctx);
+		limit(`monster:${user.id}`, 300, 60e3);
+		const k = String(ctx.url.searchParams.get("k") || "").slice(0, 200);
+		const stat = k ? data.getMonsterStat(k) : null;
+		if (!stat) throw new HttpError(404, "not_found", "Monster not found");
+		sendJson(ctx.res, 200, {monster: stat});
 	});
 
 	router.add("GET", "/api/img/*", async ctx => {
