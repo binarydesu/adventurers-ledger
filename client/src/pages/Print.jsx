@@ -7,10 +7,11 @@ import {Spinner} from "../components/ui.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {ABILITIES, fmtMod, displayName} from "@shared/util.js";
 import {spellLevelLabel, coinsText, damageType} from "../lib/format.js";
+import {downloadSheetPdf} from "../lib/pdf-download.js";
 
 export function PrintPage ({id}) {
 	const t = useT();
-	const {idx} = useApp();
+	const {idx, toast} = useApp();
 	const C = useCharacter(id);
 	useEffect(() => {
 		document.title = C.char?.name ? `${C.char.name} - ${t("app.name")}` : t("app.name");
@@ -22,7 +23,7 @@ export function PrintPage ({id}) {
 	const pools = Object.fromEntries(result.pools.map(p => [p.id, p]));
 	const d = char.details || {};
 	return <div className="print">
-		<div className="row no-print mb"><button className="btn btn-primary" onClick={() => window.print()}>{t("sheet.print")}</button><a href={`#/c/${id}/sheet`}>{t("common.back")}</a></div>
+		<div className="row no-print mb"><button className="btn btn-primary" onClick={() => window.print()}>{t("sheet.print")}</button><button className="btn" onClick={() => downloadSheetPdf({char, result, idx, t, toast})}>{t("pdf.download")}</button><a href={`#/c/${id}/sheet`}>{t("common.back")}</a></div>
 		<div className="print-page">
 			<div className="stats">
 				<div className="stats__name"><span>{char.name}</span><span className="src">{char.ruleset}</span></div>
