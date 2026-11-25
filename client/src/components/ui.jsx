@@ -1,6 +1,7 @@
-import {useRef, useEffect, useState} from "react";
+import {useId, useRef, useEffect, useState} from "react";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
+import {crestFor, EMBLEMS} from "../lib/crest.js";
 
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
 
@@ -68,6 +69,32 @@ export function Portrait ({src, name, size}) {
 	return <div className="card__portrait" style={style} aria-hidden="true">{String(name || "?").trim().charAt(0).toUpperCase() || "?"}</div>;
 }
 
+const CREST_SHIELD = "M6 5H58V33C58 47 47 55 32 60C17 55 6 47 6 33Z";
+
+/** The default picture of a character without a portrait: a shield with a class emblem (see lib/crest.js). */
+export function Crest ({name, classes, size}) {
+	const c = crestFor({name, classes});
+	const clip = useId();
+	const base = `hsl(${c.hue} 48% 30%)`;
+	const alt = `hsl(${c.hue2} 52% 42%)`;
+	const field = {
+		pale: <rect x="32" y="0" width="32" height="64" fill={alt} />,
+		fess: <rect x="0" y="34" width="64" height="30" fill={alt} />,
+		bend: <path d="M0 0H64V64Z" fill={alt} />,
+		chevron: <path d="M0 62L32 32L64 62V70H0Z" fill={alt} />,
+		plain: null,
+	}[c.field];
+	return <svg className="card__portrait crest" viewBox="0 0 64 64" style={size ? {width: size, height: size} : undefined} aria-hidden="true" focusable="false">
+		<defs><clipPath id={clip}><path d={CREST_SHIELD} /></clipPath></defs>
+		<g clipPath={`url(#${clip})`}><rect width="64" height="64" fill={base} />{field}</g>
+		<path d={CREST_SHIELD} fill="none" stroke="rgb(255 255 255 / 55%)" strokeWidth="2" strokeLinejoin="round" />
+		{c.emblem ? <g transform="translate(14 11) scale(1.5)" fill="none" strokeLinecap="round" strokeLinejoin="round">
+			<path d={EMBLEMS[c.emblem]} stroke="rgb(0 0 0 / 40%)" strokeWidth="3.4" />
+			<path d={EMBLEMS[c.emblem]} stroke="#fff" strokeWidth="1.8" />
+		</g> : <text x="32" y="41" textAnchor="middle" fontSize="28" fontWeight="700" fill="#fff" stroke="rgb(0 0 0 / 40%)" strokeWidth="0.8" paintOrder="stroke" style={{fontFamily: "var(--font-name)"}}>{c.letter}</text>}
+	</svg>;
+}
+
 /** A six-sided die with five pips, drawn so that it cannot be mistaken for a close button. */
 export function DieIcon ({size = 16}) {
 	return <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false" className="die-icon">
@@ -94,13 +121,12 @@ export function Confirm ({message, onYes, onNo}) {
  * Character picture. When `onChange` is set, the picture is a button: click to upload a new one.
  * Without a picture it shows the first letter of the name.
  */
-export function PortraitPicker ({src, name, size = 84, onChange}) {
+export function PortraitPicker ({src, name, classes, size = 84, onChange}) {
 	const t = useT();
 	const input = useRef(null);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState(null);
-	const letter = String(name || "?").trim().charAt(0).toUpperCase() || "?";
-	const face = src ? <img className="card__portrait" src={src} alt="" style={{width: size, height: size}} /> : <div className="card__portrait" style={{width: size, height: size}} aria-hidden="true">{letter}</div>;
+	const face = src ? <img className="card__portrait" src={src} alt="" style={{width: size, height: size}} /> : <Crest name={name} classes={classes} size={size} />;
 	if (!onChange) return face;
 	return <div className="portrait-picker" style={{width: size}}>
 		<button type="button" className="portrait-picker__btn" onClick={() => input.current?.click()} title={t("details.portraitUpload")} aria-label={t("details.portraitUpload")} disabled={busy}>

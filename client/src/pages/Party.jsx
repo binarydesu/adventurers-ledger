@@ -123,7 +123,7 @@ function MemberCard ({m, isDm, onKick, t}) {
 	const pct = max ? Math.max(0, Math.min(100, (cur / max) * 100)) : 0;
 	return <div className="member">
 		<div className="member__head">
-			<CharPortrait id={m.characterId} has={m.portrait} name={m.name} size={44} />
+			<CharPortrait id={m.characterId} has={m.portrait} name={m.name} classes={m.summary?.classes} size={44} />
 			<div className="grow">
 				<div className="card__name" style={{fontSize: 16}}><a href={`#/c/${m.characterId}/sheet`}>{m.name}</a></div>
 				<div className="card__sub">{s.species} · {s.classes} · {m.player}</div>

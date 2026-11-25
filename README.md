@@ -35,7 +35,8 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
   short and long rests, death saves and dice rolls. Click an ability, save, skill or initiative box to roll.
   On touch screens, a switch sets advantage or disadvantage.
 - Character picture: click the picture on the sheet to change it. The browser makes the image small and
-  removes its metadata before the upload.
+  removes its metadata before the upload. A character without a picture gets a crest. The name sets its
+  colors, and the first class sets its emblem.
 - Printable character sheet.
 - Name generator and backstory generator. The tables come from your data (for example
   "This Is Your Life" from Xanathar's Guide to Everything, if your copy contains it).

@@ -447,7 +447,7 @@ export function SheetPage ({id}) {
 	const cur = st.hp.current ?? sheet.hp.max;
 	return <div>
 		<div className="sheet-head">
-			<PortraitPicker src={char.portrait || null} name={char.name} size={84} onChange={readOnly ? null : url => update({...char, portrait: url})} />
+			<PortraitPicker src={char.portrait || null} name={char.name} classes={sheet.classes.map(c => c.name).join(" / ")} size={84} onChange={readOnly ? null : url => update({...char, portrait: url})} />
 			<div className="grow">
 				<div className="sheet-name">{char.name || "Unnamed"}</div>
 				<div className="muted">{[sheet.species?.name, sheet.classes.map(c => `${c.name} ${c.level}${c.subclass ? ` (${c.subclass.name})` : ""}`).join(" / "), sheet.background?.name].filter(Boolean).join(" · ")} <span className="pill">{char.ruleset}</span> {C.party ? <a className="pill" href={`#/party/${C.party.id}`}>{t("sheet.party", {name: C.party.name})}</a> : null}</div>

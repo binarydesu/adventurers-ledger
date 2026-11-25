@@ -67,6 +67,8 @@ test("sheet: whole boxes roll, and the roll mode works without modifier keys", a
 
 test("sheet: change the character picture", async () => {
 	// An 8×8 PNG. The browser converts it to WebP or JPEG before the upload.
+	// Without a picture the sheet shows the crest of the character, and the roster card shows it too.
+	await expect(page.locator(".sheet-head svg.crest")).toBeVisible();
 	const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4YaOBFTEMLQkAdntLARs7+acAAAAASUVORK5CYII=", "base64");
 	await page.locator(".sheet-head .portrait-picker input[type=file]").setInputFiles({name: "me.png", mimeType: "image/png", buffer: png});
 	await expect(page.locator(".sheet-head img.card__portrait")).toBeVisible();
@@ -75,6 +77,7 @@ test("sheet: change the character picture", async () => {
 	await expect(page.locator(".sheet-head img.card__portrait")).toBeVisible();
 	await page.locator(".sheet-head .portrait-picker").getByRole("button", {name: "Remove"}).click();
 	await expect(page.locator(".sheet-head img.card__portrait")).toHaveCount(0);
+	await expect(page.locator(".sheet-head svg.crest")).toBeVisible();
 });
 
 test("inventory: 5etools-style list with filters adds items", async () => {

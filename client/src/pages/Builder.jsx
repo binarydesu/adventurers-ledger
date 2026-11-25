@@ -424,7 +424,7 @@ export function DetailsEditor ({char, update, result}) {
 					}} /></div>
 			</div>
 			<div className="field"><label>{t("details.portrait")}</label>
-				<PortraitPicker src={char.portrait || null} name={char.name} size={64} onChange={url => update({...char, portrait: url})} />
+				<PortraitPicker src={char.portrait || null} name={char.name} classes={(result?.sheet?.classes || []).map(c => c.name).join(" / ")} size={64} onChange={url => update({...char, portrait: url})} />
 			</div>
 		</div>
 		<div className="row mb">{textFields.map(k => <div key={k} className="field"><label htmlFor={`d-${k}`}>{t(`details.${k}`)}</label><input id={`d-${k}`} type="text" maxLength={500} value={d[k] || ""} onChange={e => setD(k, e.target.value)} style={{width: 130}} /></div>)}</div>

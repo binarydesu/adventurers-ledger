@@ -5,6 +5,7 @@
 **Added**
 
 - You can switch a homebrew file off and on again on the Homebrew page. A switched-off file stays on the server, but its content leaves the data.
+- A character without a picture shows a crest. The name sets its colors and pattern, and the first class sets its emblem. The roster, the sheet, the party and the builder use it.
 
 **Fixed**
 
