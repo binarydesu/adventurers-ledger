@@ -9,6 +9,7 @@ import {useT} from "../i18n/index.js";
 import {Icon, Modal} from "./ui.jsx";
 import {useApp} from "../lib/app.jsx";
 import {hueOf} from "../lib/crest.js";
+import {spellFilterValues, featFilterValues} from "../lib/filter-values.js";
 import {rowMatches, cycleValue, setGroup, setValues, quickGroups, activePills, MODES_IN, MODES_OUT} from "../lib/filter-logic.js";
 
 const PAGE = 150;
@@ -26,11 +27,19 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 	const focused = focus ? rows.find(r => r.key === focus) : null;
 	// The detail pane shows beside the list when the list is wide enough (CSS container query).
 	// On narrow screens it is hidden, and the row opens in the popover instead.
-	const show = r => {
+	const root = useRef(null);
+	const [hideList, setHideList] = useState(false);
+	const show = (r, open = true) => {
 		const visible = renderDetail && pane.current && getComputedStyle(pane.current).display !== "none";
 		setFocus(r.key);
-		if (!visible) onShow?.(r);
+		if (!visible && open) onShow?.(r);
 	};
+	// After the focus moved, bring the row into view and, for the keyboard, put the keyboard focus on its name.
+	const reveal = focusName => requestAnimationFrame(() => {
+		const row = root.current?.querySelector(".flist__row--focus");
+		row?.scrollIntoView({block: "nearest"});
+		if (focusName) row?.querySelector(".flist__name")?.focus();
+	});
 	const [q, setQ] = useState("");
 	const [state, setState] = useState({}); // filterId -> {value: "in" | "out"}
 	const [modes, setModes] = useState({}); // filterId -> {in: "or" | "and" | "xor", out: "or" | "and"}
@@ -56,13 +65,36 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 		return out;
 	}, [rows, q, state, modes, combine, sort]);
 
+	// j and the down arrow go to the next entry, k and the up arrow to the previous one (as on 5etools).
+	const move = delta => {
+		const list = shown.slice(0, limit);
+		if (!list.length) return;
+		const at = list.findIndex(r => r.key === focus);
+		const next = list[Math.max(0, Math.min(list.length - 1, at < 0 ? (delta > 0 ? 0 : list.length - 1) : at + delta))];
+		show(next, false);
+		reveal(true);
+	};
+	const onKeyDown = e => {
+		if (e.altKey || e.ctrlKey || e.metaKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || !renderDetail) return;
+		const delta = e.key === "j" || e.key === "ArrowDown" ? 1 : e.key === "k" || e.key === "ArrowUp" ? -1 : 0;
+		if (!delta) return;
+		e.preventDefault();
+		move(delta);
+	};
+	const randomEntry = () => {
+		if (!shown.length) return;
+		show(shown[Math.floor(Math.random() * shown.length)]);
+		if (shown.length > limit) setLimit(shown.length);
+		reveal(false);
+	};
+
 	const resetFilters = () => {
 		setState({});
 		setModes({});
 		setCombine("and");
 	};
 
-	return <div className="flist">
+	return <div className="flist" ref={root} onKeyDown={onKeyDown}>
 		<div className="flist__bar">
 			{filters.length ? <button type="button" className={`btn flist__filterbtn${activeCount ? " active" : ""}`} aria-haspopup="dialog" onClick={() => setDialog(true)}>
 				{t("filter.open")}{activeCount ? ` (${activeCount})` : ""}
@@ -78,6 +110,8 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 				}} aria-label={t("common.search")} />
 				<span className="flist__count" title={t("filter.count", {n: shown.length, total: rows.length})}>{shown.length}/{rows.length}</span>
 			</div>
+			<button type="button" className="btn flist__randombtn" title={t("filter.randomEntry")} aria-label={t("filter.randomEntry")} disabled={!shown.length} onClick={randomEntry}><Icon name="shuffle" size={16} /></button>
+			{renderDetail ? <button type="button" className="btn flist__hidebtn" aria-pressed={hideList} onClick={() => setHideList(!hideList)}>{hideList ? t("filter.showList") : t("filter.hideList")}</button> : null}
 			{activeCount ? <button type="button" className="btn" onClick={resetFilters}>{t("filter.resetShort")}</button> : null}
 			{header}
 		</div>
@@ -88,7 +122,7 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 		</div> : null}
 		{/* A portal, because the list is a size container, and that would anchor the fixed dialog to the list. */}
 		{dialog ? createPortal(<FilterDialog filters={filters} state={state} setState={setState} modes={modes} setModes={setModes} combine={combine} setCombine={setCombine} onReset={resetFilters} onClose={() => setDialog(false)} />, document.body) : null}
-		<div className={`flist__body${renderDetail ? " flist__body--split" : ""}${detailBelow ? " flist__body--below" : ""}`}>
+		<div className={`flist__body${renderDetail ? " flist__body--split" : ""}${detailBelow ? " flist__body--below" : ""}${hideList ? " flist__body--solo" : ""}`}>
 		<div className="flist__table-wrap">
 			<table className="table flist__table">
 				<thead><tr>
@@ -261,7 +295,7 @@ export function spellRow (sp, key, extra = {}) {
 	return {
 		key,
 		name: sp.name,
-		values: {level: String(sp.level), school: sp.school, source: sp.source, conc: conc ? "yes" : "no", ritual: ritual ? "yes" : "no", ...extra.values},
+		values: {level: String(sp.level), school: sp.school, source: sp.source, conc: conc ? "yes" : "no", ritual: ritual ? "yes" : "no", ...spellFilterValues(sp), ...extra.values},
 		cells: {
 			name: sp.name,
 			level: sp.level === 0 ? "Cantrip" : sp.level,
@@ -281,13 +315,30 @@ export function spellFilterDefs (rows, t) {
 	const levels = [...new Set(rows.map(r => r.values.level))].sort((a, b) => Number(a) - Number(b));
 	const schools = [...new Set(rows.map(r => r.values.school))].filter(Boolean).sort();
 	const sources = [...new Set(rows.map(r => r.values.source))].sort();
+	const group = (id, label, order) => {
+		const options = valueOptions(rows, id, order);
+		return options.length ? [{id, label, options}] : [];
+	};
 	return [
 		{id: "level", label: t("filter.level"), options: levels.map(l => ({value: l, label: l === "0" ? t("filter.cantrip") : l}))},
 		{id: "school", label: t("filter.school"), options: schools.map(s => ({value: s, label: SCHOOLS[s] || s}))},
+		...group("time", t("filter.castingTime"), ["Action", "Bonus action", "Reaction", "Minute or longer", "Other"]),
+		...group("duration", t("filter.duration"), ["Instantaneous", "Concentration", "Timed", "Permanent", "Special"]),
+		...group("components", t("filter.components"), ["V", "S", "M"]),
 		{id: "conc", label: t("filter.concentration"), options: [{value: "yes", label: t("common.yes")}, {value: "no", label: t("common.no")}]},
 		{id: "ritual", label: t("filter.ritual"), options: [{value: "yes", label: t("common.yes")}, {value: "no", label: t("common.no")}]},
+		...group("damage", t("filter.damageType")),
+		...group("save", t("filter.savingThrow")),
+		...group("condition", t("filter.conditionInflicted")),
 		{id: "source", label: t("filter.source"), options: sources.map(s => ({value: s, label: s}))},
 	];
+}
+
+/** The distinct values of one filter group in the rows, as options. `order` lists the values that come first, in that order. */
+function valueOptions (rows, id, order = []) {
+	const seen = new Set(rows.flatMap(r => (Array.isArray(r.values?.[id]) ? r.values[id] : [r.values?.[id]])).filter(Boolean).map(String));
+	const rank = v => (order.includes(v) ? order.indexOf(v) : order.length);
+	return [...seen].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).map(v => ({value: v, label: v}));
 }
 
 export function spellColumns (t) {
@@ -393,7 +444,7 @@ export function featRow (ft, key) {
 	return {
 		key,
 		name: ft.name,
-		values: {category: cat || "—", source: ft.source, prereq: pre ? "yes" : "no"},
+		values: {category: cat || "—", source: ft.source, prereq: pre ? "yes" : "no", ...featFilterValues(ft)},
 		cells: {name: ft.name, category: cat, prereq: pre, source: ft.source},
 		sort: {name: ft.name, category: cat, prereq: pre, source: ft.source},
 		entity: {kind: "feat", entity: ft},
@@ -402,10 +453,14 @@ export function featRow (ft, key) {
 
 export function featFilterDefs (rows, t) {
 	const cats = [...new Set(rows.map(r => r.values.category))].sort();
+	const abilities = valueOptions(rows, "abilityBonus", ["Strength", "Dexterity", "Constitution", "Intelligence", "Wisdom", "Charisma"]);
+	const levels = valueOptions(rows, "prereqLevel").sort((a, b) => Number(a.value.slice(6)) - Number(b.value.slice(6)));
 	const sources = [...new Set(rows.map(r => r.values.source))].sort();
 	return [
 		...(cats.length > 1 ? [{id: "category", label: t("filter.category"), options: cats.map(x => ({value: x, label: x}))}] : []),
+		...(abilities.length ? [{id: "abilityBonus", label: t("filter.abilityBonus"), options: abilities}] : []),
 		{id: "prereq", label: t("filter.prerequisite"), options: [{value: "yes", label: t("common.yes")}, {value: "no", label: t("common.no")}]},
+		...(levels.length ? [{id: "prereqLevel", label: t("filter.prereqLevel"), options: levels}] : []),
 		{id: "source", label: t("filter.source"), options: sources.map(s => ({value: s, label: s}))},
 	];
 }
