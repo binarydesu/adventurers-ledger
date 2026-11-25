@@ -3,6 +3,7 @@ import {get, post, put, patch} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {Spinner, Confirm} from "../components/ui.jsx";
+import {BackupPanel} from "../components/BackupPanel.jsx";
 
 // The public 5etools mirror on GitHub: data from 5etools-src, images from 5etools-img (raw files).
 const GITHUB_SOURCE = {
@@ -80,7 +81,7 @@ export function DataSourceForm ({onSaved}) {
 
 export function AdminPage () {
 	const t = useT();
-	const {session, toast} = useApp();
+	const {session, toast, setIdx} = useApp();
 	const [status, setStatus] = useState(null);
 	const [users, setUsers] = useState([]);
 	const [newUser, setNewUser] = useState("");
@@ -170,6 +171,10 @@ export function AdminPage () {
 				</tr>)}</tbody></table>
 			</div>
 		</div>
+		<BackupPanel onRestored={() => {
+			load().catch(e => toast(e.message, "error"));
+			setTimeout(() => setIdx(null), 2500);
+		}} />
 	</div>;
 }
 

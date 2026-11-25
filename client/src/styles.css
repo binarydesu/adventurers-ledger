@@ -622,3 +622,7 @@ html.night .icon-btn[data-tip]:hover::after, html.night .icon-btn[data-tip]:focu
 .treasury__line { padding: 2px 0; border-bottom: 1px solid var(--c-border-row); overflow-wrap: anywhere; }
 .treasury__matches { margin-top: 6px; }
 @media (max-width: 520px) { .treasury__stats .stat .value { font-size: 18px; } }
+/* --- Backup and restore (admin page) --- */
+.backup-table th[scope="row"] { font-weight: 400; color: var(--c-text); }
+.backup-table td { text-align: right; width: 5.5em; }
+.backup-table thead th:not(:first-child) { text-align: right; }

@@ -11,6 +11,7 @@ import {DataError} from "./data/sanitize.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
 import {registerNotes} from "./notes.js";
 import {registerTreasury} from "./treasury.js";
+import {registerBackupApi} from "./backup-api.js";
 
 // Source ids as in 5etools and homebrew (same rule as for homebrew uploads).
 const POLICY_SOURCE_RE = /^[A-Za-z0-9_\-.:'() ]{1,80}$/;
@@ -798,6 +799,7 @@ export function registerApi (router, deps) {
 	registerNotes(router, {store, live, getParty, limit});
 	// Party treasury (server/treasury.js)
 	registerTreasury(router, deps, {requireUser, getParty, limit, publishCharacter});
+	registerBackupApi(router, deps);
 
 	// Validation errors from shared/character.js map to 400.
 	return {

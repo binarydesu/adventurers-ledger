@@ -16,7 +16,7 @@ export function isId (id) {
 	return typeof id === "string" && ID_RE.test(id);
 }
 
-async function atomicWrite (file, data) {
+export async function atomicWrite (file, data) {
 	const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
 	const fh = await fs.open(tmp, "w", 0o600);
 	try {
