@@ -84,6 +84,7 @@ export function fixtureFiles () {
 	files["feats.json"] = {feat: [
 		{name: "Alert", source: "TST", category: "O", entries: ["Initiative bonus."]},
 		{name: "Tough", source: "TST", category: "O", entries: ["More HP."]},
+		{name: "Initiate", source: "TST", category: "O", optionalfeatureProgression: [{name: "Test Invocations", featureType: ["EI"], progression: {"*": 1}}], entries: ["Grants a Pool."]},
 		{name: "Ability Score Improvement", source: "TST", category: "G", prerequisite: [{level: 4}], repeatable: true, ability: [{choose: {from: ALL, amount: 2}}, {choose: {from: ALL, count: 2}}], entries: ["Increase scores."]},
 		{name: "Defense", source: "TST", category: "FS", prerequisite: [{other: "Fighting Style feature"}], entries: ["+1 AC in armor."]},
 		{name: "Archery", source: "TST", category: "FS", entries: ["+2 ranged attack."]},

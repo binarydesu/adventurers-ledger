@@ -119,6 +119,22 @@ test("pick: a new species or background deletes only its own Answers", () => {
 	for (const k of ["species:size", "L1:class:skill:0"]) assert.ok(k in bg.char.choices, `${k} stays`);
 });
 
+test("pick: a Pool of the old pick goes with it, and a Pool of another pick stays", () => {
+	const POOL = "opt:feat|species-feat-0:test-invocations";
+	const c = fighter5();
+	c.choices["species:feat:0"] = "initiate|tst";
+	c.pools[POOL] = ["test invocation|tst"];
+	assert.deepEqual(decision(evaluate(c, idx), POOL).value, ["test invocation|tst"], "the Pool exists and holds the Answer");
+	const sp = pick(c, idx, "species", "oldling|ts1");
+	assert.ok(!(POOL in sp.char.pools), "the species feat Pool Answer is gone");
+	assert.deepEqual(sp.char.pools.mastery, c.pools.mastery, "the class Pool stays");
+	const bg = pick(c, idx, "background", "clerk|ts1");
+	assert.deepEqual(bg.char.pools, c.pools, "a background change keeps the species Pool");
+	const cl = pick(c, idx, "class", "wizard|tst");
+	assert.ok(!("mastery" in cl.char.pools), "the class Pool is gone");
+	assert.deepEqual(cl.char.pools[POOL], ["test invocation|tst"], "a class change keeps the species Pool");
+});
+
 test("pick: the same pick again changes nothing; bad input is refused", () => {
 	const c = fighter5();
 	assert.deepEqual(pick(c, idx, "class", "fighter|tst").char, c);
