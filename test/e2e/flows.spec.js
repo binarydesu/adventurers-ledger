@@ -219,6 +219,12 @@ test("filter dialog: group buttons, combine switch, hide and the summary pills",
 	await doneButton().click();
 	// The summary lists both filters, and a click on a pill removes it.
 	await expect(list.locator(".flist__pills .fchip")).toHaveCount(2);
+	// The eye button hides and shows the summary.
+	const summaryButton = list.getByRole("button", {name: "Show or hide the summary of the active filters"});
+	await summaryButton.click();
+	await expect(list.locator(".flist__pills")).toHaveCount(0);
+	await summaryButton.click();
+	await expect(list.locator(".flist__pills .fchip")).toHaveCount(2);
 	await list.locator(".flist__pills .fchip", {hasText: "School"}).click();
 	await expect(list.locator(".flist__pills .fchip")).toHaveCount(1);
 	await expect.poll(count).toBe(level1);
@@ -228,6 +234,10 @@ test("filter dialog: group buttons, combine switch, hide and the summary pills",
 	await expect.poll(count).toBe(0);
 	await page.locator(".flist__group", {hasText: "Ritual"}).getByRole("button", {name: "Clear", exact: true}).click();
 	await expect.poll(count).toBe(level1);
+	// A quick button of the source group selects the sources of its kind.
+	await page.locator(".flist__group", {hasText: "Source"}).getByRole("button", {name: "Core/Supplements"}).click();
+	await expect(groupChip("Source", "TST")).toHaveAttribute("aria-pressed", "true");
+	await expect(page.locator(".flist__group", {hasText: "Source"}).getByRole("button", {name: "Homebrew"})).toHaveCount(0);
 	await page.getByRole("dialog").getByRole("button", {name: "Reset", exact: true}).click();
 	await expect.poll(count).toBe(total);
 	await doneButton().click();

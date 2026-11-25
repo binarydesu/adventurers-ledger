@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {crestFor, EMBLEMS, FIELDS} from "../../client/src/lib/crest.js";
+import {crestFor, hueOf, EMBLEMS, FIELDS} from "../../client/src/lib/crest.js";
 
 test("crest: the same character always gets the same crest", () => {
 	const a = crestFor({name: "Ser Test", classes: "Fighter 5", species: "Human"});
@@ -37,6 +37,13 @@ test("crest: the emblem comes from the first class, and unknown classes get none
 	assert.equal(emblem(""), null);
 	assert.equal(emblem(undefined), null);
 	for (const key of Object.values(EMBLEMS)) assert.match(key, /^M[\d\s.,A-Za-z-]+$/, "an emblem is a plain SVG path");
+});
+
+test("hueOf: stable, in range, and the same for upper and lower case", () => {
+	assert.equal(hueOf("XGE"), hueOf("xge"));
+	assert.equal(hueOf("XGE"), hueOf("XGE"));
+	for (const x of ["", null, undefined, "PHB'24", "😀", 5]) assert.ok(Number.isInteger(hueOf(x)) && hueOf(x) >= 0 && hueOf(x) < 360);
+	assert.ok(new Set(["PHB", "XGE", "TCE", "VGM", "MTF", "FTD", "BGG", "EGW"].map(hueOf)).size >= 6);
 });
 
 test("crest: the letter is the first letter of the name, upper case", () => {

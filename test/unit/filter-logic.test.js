@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {rowMatches, cycleValue, setGroup, activePills, MODES_IN, MODES_OUT} from "../../client/src/lib/filter-logic.js";
+import {rowMatches, cycleValue, setGroup, setValues, quickGroups, activePills, MODES_IN, MODES_OUT} from "../../client/src/lib/filter-logic.js";
 
 const row = values => ({values});
 const st = (fid, pairs) => ({[fid]: Object.fromEntries(pairs)});
@@ -81,6 +81,17 @@ test("filter: the summary lists the active values with their state", () => {
 	const pills = activePills(filters, state);
 	assert.deepEqual(pills.map(p => [p.group, p.label, p.state]), [["Level", "1", "in"], ["Level", "2", "out"], ["School", "Evocation", "in"]]);
 	assert.deepEqual(activePills(filters, {}), []);
+});
+
+test("filter: a quick button sets exactly the sources of its group", () => {
+	const options = ["PHB", "XGE", "AL", "UAFoo", "MyBrew", "Mystery"].map(value => ({value}));
+	const groups = {PHB: "core", XGE: "supplement", AL: "adventure", UAFoo: "ua", MyBrew: "homebrew"};
+	const quick = quickGroups(options, v => groups[v]);
+	assert.deepEqual(quick.map(q => q.id), ["core", "adventures", "ua", "homebrew"]);
+	assert.deepEqual(quick.find(q => q.id === "core").values, ["PHB", "XGE", "Mystery"], "an unknown source counts as other");
+	assert.deepEqual(quickGroups([{value: "PHB"}], v => groups[v]).map(q => q.id), ["core"], "buttons without sources are left out");
+	assert.deepEqual(setValues({g: {z: "out"}, h: {a: "in"}}, "g", ["PHB", 2], "in"), {g: {PHB: "in", 2: "in"}, h: {a: "in"}});
+	assert.deepEqual(setValues({g: {z: "out"}}, "g", ["PHB"], "in", true), {g: {z: "out", PHB: "in"}}, "a click with Shift adds to the group");
 });
 
 test("filter: the mode lists start with OR", () => {
