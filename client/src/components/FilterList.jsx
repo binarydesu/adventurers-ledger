@@ -7,7 +7,9 @@ import {useMemo, useRef, useState} from "react";
 import {createPortal} from "react-dom";
 import {useT} from "../i18n/index.js";
 import {Icon, Modal} from "./ui.jsx";
-import {rowMatches, cycleValue, setGroup, activePills, MODES_IN, MODES_OUT} from "../lib/filter-logic.js";
+import {useApp} from "../lib/app.jsx";
+import {hueOf} from "../lib/crest.js";
+import {rowMatches, cycleValue, setGroup, setValues, quickGroups, activePills, MODES_IN, MODES_OUT} from "../lib/filter-logic.js";
 
 const PAGE = 150;
 
@@ -34,6 +36,7 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 	const [modes, setModes] = useState({}); // filterId -> {in: "or" | "and" | "xor", out: "or" | "and"}
 	const [combine, setCombine] = useState("and"); // how the groups combine
 	const [dialog, setDialog] = useState(false);
+	const [showPills, setShowPills] = useState(true);
 	// "-modified" sorts by "modified", newest first.
 	const [sort, setSort] = useState(initialSort.startsWith("-") ? {id: initialSort.slice(1), dir: -1} : {id: initialSort, dir: 1});
 	const [limit, setLimit] = useState(PAGE);
@@ -64,6 +67,9 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 			{filters.length ? <button type="button" className={`btn flist__filterbtn${activeCount ? " active" : ""}`} aria-haspopup="dialog" onClick={() => setDialog(true)}>
 				{t("filter.open")}{activeCount ? ` (${activeCount})` : ""}
 			</button> : null}
+			{filters.length ? <button type="button" className="btn flist__sumbtn" aria-pressed={showPills} title={t("filter.toggleSummary")} aria-label={t("filter.toggleSummary")} onClick={() => setShowPills(!showPills)}>
+				<Icon name={showPills ? "eye" : "eyeoff"} size={16} />
+			</button> : null}
 			<div className="flist__search">
 				<span className="flist__search-icon"><Icon name="search" size={15} /></span>
 				<input type="search" placeholder={t("common.search")} value={q} onChange={e => {
@@ -75,7 +81,7 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 			{activeCount ? <button type="button" className="btn" onClick={resetFilters}>{t("filter.resetShort")}</button> : null}
 			{header}
 		</div>
-		{activeCount ? <div className="flist__pills" role="group" aria-label={t("filter.active")}>
+		{activeCount && showPills ? <div className="flist__pills" role="group" aria-label={t("filter.active")}>
 			{pills.map(p => <button key={`${p.groupId}:${p.value}`} type="button" className={`fchip fchip--${p.state}`} title={t("filter.removeOne")} onClick={() => setState(s => cycleToClear(s, p))}>
 				{p.state === "out" ? "− " : ""}{p.group}: {p.label} {"✕"}
 			</button>)}
@@ -100,7 +106,7 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 							{i === 0 ? <>
 								<button type="button" className="rd__ref flist__name" onClick={() => show(r)}>{r.cells?.[c.id] ?? r.name}</button>
 								{r.values?.source ? <span className="flist__src-inline src-badge">{r.values.source}</span> : null}
-							</> : r.cells?.[c.id]}
+							</> : c.id === "source" && r.cells?.[c.id] ? <span className="src-text" style={{"--h": hueOf(r.cells[c.id])}}>{r.cells[c.id]}</span> : r.cells?.[c.id]}
 						</td>)}
 						{action ? <td className="flist__action">
 							<button type="button" className={`btn btn-sm${active ? " btn-primary" : ""}`} disabled={action.disabled?.(r)} aria-pressed={action.active ? Boolean(active) : undefined} onClick={() => action.onClick(r)}>{action.label(r)}</button>
@@ -135,6 +141,7 @@ const nextOf = (list, cur) => list[(list.indexOf(cur) + 1) % list.length];
 /** The filter dialog: one block per group, with the controls of the 5etools filter window. */
 function FilterDialog ({filters, state, setState, modes, setModes, combine, setCombine, onReset, onClose}) {
 	const t = useT();
+	const {idx} = useApp();
 	const [needle, setNeedle] = useState("");
 	const [hidden, setHidden] = useState(() => new Set());
 	const label = mode => t(`filter.mode.${mode}`);
@@ -181,6 +188,8 @@ function FilterDialog ({filters, state, setState, modes, setModes, combine, setC
 						<button type="button" className="btn btn-xs" aria-expanded={!collapsed} onClick={() => toggleHidden(f.id)}>{collapsed ? t("filter.show") : t("filter.hide")}</button>
 					</span>
 				</div>
+				{f.id === "source" && !collapsed ? <div className="fgroup__quick">{quickGroups(f.options, v => idx?.sourceById?.get(v.toLowerCase())?.group).map(q =>
+					<button key={q.id} type="button" className="btn btn-xs" title={t("filter.quickHelp")} onClick={e => setState(s => setValues(s, f.id, q.values, "in", e.shiftKey))}>{t(`filter.quick.${q.id}`)}</button>)}</div> : null}
 				{collapsed ? null : <div className="flist__chips">{options.map(o => {
 					const st = picked[String(o.value)];
 					return <button key={o.value} type="button" className={`fchip${st === "in" ? " fchip--in" : st === "out" ? " fchip--out" : ""}`}
@@ -256,7 +265,7 @@ export function spellRow (sp, key, extra = {}) {
 		cells: {
 			name: sp.name,
 			level: sp.level === 0 ? "Cantrip" : sp.level,
-			school: SCHOOLS[sp.school] || sp.school,
+			school: <span className={`school school--${sp.school}`}>{SCHOOLS[sp.school] || sp.school}</span>,
 			time: spellTime(sp),
 			range: spellRange(sp),
 			tags: [conc ? "C" : "", ritual ? "R" : ""].filter(Boolean).join(" "),

@@ -39,6 +39,11 @@ function hash (text) {
 	return h;
 }
 
+/** A stable hue (0 to 359) for any text, for example a source id. */
+export function hueOf (text) {
+	return hash(String(text ?? "").toLowerCase()) % 360;
+}
+
 /** The emblem key for a class line such as "Fighter 5 / Wizard 2", or null for an unknown class. */
 export function classEmblem (classes) {
 	const first = String(classes ?? "").trim().toLowerCase().split(/[\s/(]/)[0];

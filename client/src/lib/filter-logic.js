@@ -47,6 +47,28 @@ export function setGroup (state, group, options, to) {
 	return {...state, [group]: picked};
 }
 
+/** Set exactly these values of a group to `to` ("in" or "out"). Other values of the group reset, unless `additive` is set. */
+export function setValues (state, group, values, to, additive = false) {
+	const picked = additive ? {...(state[group] || {})} : {};
+	for (const v of values) picked[String(v)] = to;
+	return {...state, [group]: picked};
+}
+
+// The quick buttons of the source group. A source belongs to the first button that lists its group.
+export const SOURCE_QUICK = [
+	{id: "core", groups: ["core", "supplement", "setting", "supplement-alt", "other"]},
+	{id: "adventures", groups: ["adventure"]},
+	{id: "ua", groups: ["ua"]},
+	{id: "homebrew", groups: ["homebrew"]},
+];
+
+/** Quick buttons for the source group: [{id, values}] with the values of the options that fit, and no empty button. */
+export function quickGroups (options, groupOf) {
+	return SOURCE_QUICK
+		.map(q => ({id: q.id, values: options.filter(o => q.groups.includes(groupOf(String(o.value)) || "other")).map(o => String(o.value))}))
+		.filter(q => q.values.length);
+}
+
 /** The active values of all groups as a flat list for the summary: [{group, groupId, value, label, state}]. */
 export function activePills (filters, state) {
 	const out = [];
