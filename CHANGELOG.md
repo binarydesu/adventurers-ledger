@@ -5,6 +5,7 @@
 **Added**
 
 - You can switch a homebrew file off and on again on the Homebrew page. A switched-off file stays on the server, but its content leaves the data.
+- The filters of the lists (spells, feats, options, items, homebrew) now look and work like the filter window of 5etools. They have a search box with a result count, a Filter button that opens a window, All, Clear and None per group, OR, AND and XOR modes for included and for excluded values, a switch that combines the groups with AND or OR, and a row of pills for the active filters.
 - A character without a picture shows a crest. The name sets its colors and pattern, and the first class sets its emblem. The roster, the sheet, the party and the builder use it.
 
 **Fixed**

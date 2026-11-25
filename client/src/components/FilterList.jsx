@@ -1,8 +1,13 @@
-// A filterable, sortable list in the style of the 5etools list pages: a search box, filter buttons
-// per category (click once to include, twice to exclude, three times to reset), sortable columns,
+// A filterable, sortable list in the style of the 5etools list pages: a search box with the result count,
+// a Filter button that opens the filter dialog, a summary of the active filters, sortable columns,
 // and one action button per row (select, add, ...).
+// In the dialog, each group has All / Clear / None, a mode for included values (blue) and for excluded
+// values (red), and a Hide button. A click on a value includes it, a second click excludes it, a third resets it.
 import {useMemo, useRef, useState} from "react";
+import {createPortal} from "react-dom";
 import {useT} from "../i18n/index.js";
+import {Icon, Modal} from "./ui.jsx";
+import {rowMatches, cycleValue, setGroup, activePills, MODES_IN, MODES_OUT} from "../lib/filter-logic.js";
 
 const PAGE = 150;
 
@@ -26,28 +31,18 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 	};
 	const [q, setQ] = useState("");
 	const [state, setState] = useState({}); // filterId -> {value: "in" | "out"}
+	const [modes, setModes] = useState({}); // filterId -> {in: "or" | "and" | "xor", out: "or" | "and"}
+	const [combine, setCombine] = useState("and"); // how the groups combine
+	const [dialog, setDialog] = useState(false);
 	// "-modified" sorts by "modified", newest first.
 	const [sort, setSort] = useState(initialSort.startsWith("-") ? {id: initialSort.slice(1), dir: -1} : {id: initialSort, dir: 1});
 	const [limit, setLimit] = useState(PAGE);
-	const [showFilters, setShowFilters] = useState(false);
-	const activeCount = Object.values(state).reduce((a, m) => a + Object.keys(m).length, 0);
+	const pills = useMemo(() => activePills(filters, state), [filters, state]);
+	const activeCount = pills.length;
 
 	const shown = useMemo(() => {
 		const needle = q.trim().toLowerCase();
-		const out = rows.filter(r => {
-			if (needle && !r.name.toLowerCase().includes(needle)) return false;
-			for (const [fid, m] of Object.entries(state)) {
-				const entries = Object.entries(m);
-				if (!entries.length) continue;
-				const raw = r.values?.[fid];
-				const vals = (Array.isArray(raw) ? raw : raw == null ? [] : [raw]).map(String);
-				const inc = entries.filter(([, s]) => s === "in").map(([v]) => v);
-				const exc = entries.filter(([, s]) => s === "out").map(([v]) => v);
-				if (inc.length && !inc.some(v => vals.includes(v))) return false;
-				if (exc.some(v => vals.includes(v))) return false;
-			}
-			return true;
-		});
+		const out = rows.filter(r => (!needle || r.name.toLowerCase().includes(needle)) && rowMatches(r, state, modes, combine));
 		const key = r => r.sort?.[sort.id] ?? (sort.id === "name" ? r.name : "");
 		out.sort((a, b) => {
 			const x = key(a);
@@ -56,42 +51,37 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 			return (c || a.name.localeCompare(b.name)) * sort.dir;
 		});
 		return out;
-	}, [rows, q, state, sort]);
+	}, [rows, q, state, modes, combine, sort]);
 
-	const cycle = (fid, value) => setState(s => {
-		const m = {...(s[fid] || {})};
-		const cur = m[value];
-		if (!cur) m[value] = "in";
-		else if (cur === "in") m[value] = "out";
-		else delete m[value];
-		return {...s, [fid]: m};
-	});
+	const resetFilters = () => {
+		setState({});
+		setModes({});
+		setCombine("and");
+	};
 
 	return <div className="flist">
 		<div className="flist__bar">
-			<input type="search" placeholder={t("common.search")} value={q} onChange={e => {
-				setQ(e.target.value);
-				setLimit(PAGE);
-			}} aria-label={t("common.search")} />
-			{filters.length ? <button type="button" className={`btn btn-sm${showFilters ? " active" : ""}`} aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
-				{t("filter.filters")}{activeCount ? ` (${activeCount})` : ""}
+			{filters.length ? <button type="button" className={`btn flist__filterbtn${activeCount ? " active" : ""}`} aria-haspopup="dialog" onClick={() => setDialog(true)}>
+				{t("filter.open")}{activeCount ? ` (${activeCount})` : ""}
 			</button> : null}
-			{activeCount ? <button type="button" className="btn btn-sm" onClick={() => setState({})}>{t("filter.reset")}</button> : null}
-			<span className="small muted">{t("filter.count", {n: shown.length, total: rows.length})}</span>
+			<div className="flist__search">
+				<span className="flist__search-icon"><Icon name="search" size={15} /></span>
+				<input type="search" placeholder={t("common.search")} value={q} onChange={e => {
+					setQ(e.target.value);
+					setLimit(PAGE);
+				}} aria-label={t("common.search")} />
+				<span className="flist__count" title={t("filter.count", {n: shown.length, total: rows.length})}>{shown.length}/{rows.length}</span>
+			</div>
+			{activeCount ? <button type="button" className="btn" onClick={resetFilters}>{t("filter.resetShort")}</button> : null}
 			{header}
 		</div>
-		{showFilters ? <div className="flist__filters">
-			<p className="small muted">{t("filter.help")}</p>
-			{filters.map(f => <div key={f.id} className="flist__group">
-				<div className="flist__group-label">{f.label}</div>
-				<div className="flist__chips">{f.options.map(o => {
-					const st = state[f.id]?.[String(o.value)];
-					return <button key={o.value} type="button" className={`fchip${st === "in" ? " fchip--in" : st === "out" ? " fchip--out" : ""}`}
-						aria-pressed={st === "in" ? "true" : st === "out" ? "mixed" : "false"} title={st === "out" ? t("filter.excluded") : st === "in" ? t("filter.included") : ""}
-						onClick={() => cycle(f.id, String(o.value))}>{st === "out" ? "− " : ""}{o.label}</button>;
-				})}</div>
-			</div>)}
+		{activeCount ? <div className="flist__pills" role="group" aria-label={t("filter.active")}>
+			{pills.map(p => <button key={`${p.groupId}:${p.value}`} type="button" className={`fchip fchip--${p.state}`} title={t("filter.removeOne")} onClick={() => setState(s => cycleToClear(s, p))}>
+				{p.state === "out" ? "− " : ""}{p.group}: {p.label} {"✕"}
+			</button>)}
 		</div> : null}
+		{/* A portal, because the list is a size container, and that would anchor the fixed dialog to the list. */}
+		{dialog ? createPortal(<FilterDialog filters={filters} state={state} setState={setState} modes={modes} setModes={setModes} combine={combine} setCombine={setCombine} onReset={resetFilters} onClose={() => setDialog(false)} />, document.body) : null}
 		<div className={`flist__body${renderDetail ? " flist__body--split" : ""}${detailBelow ? " flist__body--below" : ""}`}>
 		<div className="flist__table-wrap">
 			<table className="table flist__table">
@@ -133,8 +123,79 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 	</div>;
 }
 
+/** Remove one value from the state (the summary pills do this). */
+function cycleToClear (state, pill) {
+	const picked = {...(state[pill.groupId] || {})};
+	delete picked[pill.value];
+	return {...state, [pill.groupId]: picked};
+}
+
+const nextOf = (list, cur) => list[(list.indexOf(cur) + 1) % list.length];
+
+/** The filter dialog: one block per group, with the controls of the 5etools filter window. */
+function FilterDialog ({filters, state, setState, modes, setModes, combine, setCombine, onReset, onClose}) {
+	const t = useT();
+	const [needle, setNeedle] = useState("");
+	const [hidden, setHidden] = useState(() => new Set());
+	const label = mode => t(`filter.mode.${mode}`);
+	const lc = needle.trim().toLowerCase();
+	const setMode = (id, kind, list) => setModes(m => ({...m, [id]: {...m[id], [kind]: nextOf(list, m[id]?.[kind] || list[0])}}));
+	const toggleHidden = id => setHidden(h => {
+		const n = new Set(h);
+		if (n.has(id)) n.delete(id);
+		else n.add(id);
+		return n;
+	});
+	const groups = filters.filter(f => !lc || f.label.toLowerCase().includes(lc) || f.options.some(o => String(o.label).toLowerCase().includes(lc)));
+	return <Modal title={t("filter.filters")} wide onClose={onClose} footer={<button type="button" className="btn btn-primary" onClick={onClose}>{t("filter.done")}</button>}>
+		<div className="fdlg__top">
+			<input type="search" className="fdlg__search" placeholder={t("filter.searchOptions")} aria-label={t("filter.searchOptions")} value={needle} onChange={e => setNeedle(e.target.value)} />
+			<span className="fdlg__spacer" />
+			<span className="fdlg__combine">{t("filter.combineAs")}
+				<button type="button" className="btn btn-sm" title={t("filter.combineHelp")} onClick={() => setCombine(combine === "and" ? "or" : "and")}>{label(combine)}</button>
+			</span>
+			<span className="fdlg__seg">
+				<button type="button" className="btn btn-sm" onClick={() => setHidden(new Set())}>{t("filter.showAll")}</button>
+				<button type="button" className="btn btn-sm" onClick={() => setHidden(new Set(filters.map(f => f.id)))}>{t("filter.hideAll")}</button>
+			</span>
+			<button type="button" className="btn btn-sm" onClick={onReset}>{t("filter.resetShort")}</button>
+		</div>
+		<p className="small muted">{t("filter.help")}</p>
+		{groups.map(f => {
+			const collapsed = hidden.has(f.id);
+			const picked = state[f.id] || {};
+			const options = lc && !f.label.toLowerCase().includes(lc) ? f.options.filter(o => String(o.label).toLowerCase().includes(lc)) : f.options;
+			return <div key={f.id} className="flist__group" data-group={f.id}>
+				<div className="fgroup__head">
+					<span className="flist__group-label">{f.label}</span>
+					<span className="fgroup__ctrl">
+						<span className="fdlg__seg">
+							<button type="button" className="btn btn-xs" onClick={() => setState(s => setGroup(s, f.id, f.options, "in"))}>{t("filter.all")}</button>
+							<button type="button" className="btn btn-xs" onClick={() => setState(s => setGroup(s, f.id, f.options, null))}>{t("filter.clear")}</button>
+							<button type="button" className="btn btn-xs" onClick={() => setState(s => setGroup(s, f.id, f.options, "out"))}>{t("filter.noneBtn")}</button>
+						</span>
+						<span className="fdlg__seg">
+							<button type="button" className="btn btn-xs fmode fmode--in" title={t("filter.modeIn")} onClick={() => setMode(f.id, "in", MODES_IN)}>{label(modes[f.id]?.in || "or")}</button>
+							<button type="button" className="btn btn-xs fmode fmode--out" title={t("filter.modeOut")} onClick={() => setMode(f.id, "out", MODES_OUT)}>{label(modes[f.id]?.out || "or")}</button>
+						</span>
+						<button type="button" className="btn btn-xs" aria-expanded={!collapsed} onClick={() => toggleHidden(f.id)}>{collapsed ? t("filter.show") : t("filter.hide")}</button>
+					</span>
+				</div>
+				{collapsed ? null : <div className="flist__chips">{options.map(o => {
+					const st = picked[String(o.value)];
+					return <button key={o.value} type="button" className={`fchip${st === "in" ? " fchip--in" : st === "out" ? " fchip--out" : ""}`}
+						aria-pressed={st === "in" ? "true" : st === "out" ? "mixed" : "false"} title={st === "out" ? t("filter.excluded") : st === "in" ? t("filter.included") : ""}
+						onClick={() => setState(s => cycleValue(s, f.id, o.value))}>{st === "out" ? "− " : ""}{o.label}</button>;
+				})}</div>}
+			</div>;
+		})}
+		{!groups.length ? <p className="muted small">{t("filter.none")}</p> : null}
+	</Modal>;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Spell and item rows
+
 
 export const SCHOOLS = {A: "Abjuration", C: "Conjuration", D: "Divination", E: "Enchantment", V: "Evocation", I: "Illusion", N: "Necromancy", T: "Transmutation"};
 

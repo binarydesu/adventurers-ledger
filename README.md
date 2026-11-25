@@ -18,8 +18,11 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
   Open decisions have an orange mark. The bottom bar jumps to them, and "Next" shows them before it goes on.
   Each decision says what it is for, with a short text for each option. A live preview shows the result.
 - A dice button on every decision picks a random valid option. One click fills all open decisions.
-- Spells, feats, invocations and items use lists like the 5etools list pages: search, filters
-  (click once to include, twice to exclude), sortable columns and the full text beside the list.
+- Spells, feats, invocations and items use lists like the 5etools list pages: search with a result count,
+  a filter window, sortable columns and the full text beside the list. In the filter window, one click
+  includes a value, a second click excludes it, and a third click resets it. Each group has All, Clear and
+  None, a mode for included and for excluded values (OR, AND, XOR) and a Hide button. A switch combines the
+  groups with AND or OR. A row of pills under the search box shows the active filters.
 - Ability scores: standard array, point buy, manual, or dice with your own formula (for example `4d6kh3`,
   `3d6` or `2d6+6`).
 - Custom background: the 2024 rules from the Dungeon Master's Guide, or the 2014 rules from the

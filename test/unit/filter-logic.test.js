@@ -1,0 +1,91 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {rowMatches, cycleValue, setGroup, activePills, MODES_IN, MODES_OUT} from "../../client/src/lib/filter-logic.js";
+
+const row = values => ({values});
+const st = (fid, pairs) => ({[fid]: Object.fromEntries(pairs)});
+
+test("filter: no active filter shows every row", () => {
+	assert.equal(rowMatches(row({a: "x"}), {}, {}, "and"), true);
+	assert.equal(rowMatches(row({}), {a: {}}, {}, "and"), true);
+});
+
+test("filter: included values combine with OR by default", () => {
+	const state = st("lvl", [["1", "in"], ["2", "in"]]);
+	assert.equal(rowMatches(row({lvl: "1"}), state, {}, "and"), true);
+	assert.equal(rowMatches(row({lvl: "3"}), state, {}, "and"), false);
+	assert.equal(rowMatches(row({lvl: ["3", "2"]}), state, {}, "and"), true, "a row with several values matches on one");
+	assert.equal(rowMatches(row({}), state, {}, "and"), false, "a row without the value does not match");
+});
+
+test("filter: the include mode AND needs every included value, XOR exactly one", () => {
+	const state = st("tag", [["a", "in"], ["b", "in"]]);
+	const and = {tag: {in: "and"}};
+	const xor = {tag: {in: "xor"}};
+	assert.equal(rowMatches(row({tag: ["a", "b"]}), state, and, "and"), true);
+	assert.equal(rowMatches(row({tag: ["a"]}), state, and, "and"), false);
+	assert.equal(rowMatches(row({tag: ["a", "b"]}), state, xor, "and"), false);
+	assert.equal(rowMatches(row({tag: ["a"]}), state, xor, "and"), true);
+	assert.equal(rowMatches(row({tag: ["c"]}), state, xor, "and"), false);
+});
+
+test("filter: excluded values hide a row with OR (any) or AND (all of them)", () => {
+	const state = st("tag", [["a", "out"], ["b", "out"]]);
+	assert.equal(rowMatches(row({tag: ["a"]}), state, {}, "and"), false);
+	assert.equal(rowMatches(row({tag: ["c"]}), state, {}, "and"), true);
+	const and = {tag: {out: "and"}};
+	assert.equal(rowMatches(row({tag: ["a"]}), state, and, "and"), true, "only one of two excluded values is present");
+	assert.equal(rowMatches(row({tag: ["a", "b"]}), state, and, "and"), false);
+});
+
+test("filter: include and exclude work together in one group", () => {
+	const state = st("tag", [["a", "in"], ["b", "out"]]);
+	assert.equal(rowMatches(row({tag: ["a"]}), state, {}, "and"), true);
+	assert.equal(rowMatches(row({tag: ["a", "b"]}), state, {}, "and"), false);
+	assert.equal(rowMatches(row({tag: ["c"]}), state, {}, "and"), false);
+});
+
+test("filter: groups combine with AND or OR", () => {
+	const state = {...st("lvl", [["1", "in"]]), ...st("school", [["V", "in"]])};
+	const r = (lvl, school) => row({lvl, school});
+	assert.equal(rowMatches(r("1", "V"), state, {}, "and"), true);
+	assert.equal(rowMatches(r("1", "E"), state, {}, "and"), false);
+	assert.equal(rowMatches(r("1", "E"), state, {}, "or"), true);
+	assert.equal(rowMatches(r("2", "E"), state, {}, "or"), false);
+});
+
+test("filter: a click cycles include, exclude, reset", () => {
+	let s = {};
+	s = cycleValue(s, "g", "x");
+	assert.deepEqual(s, {g: {x: "in"}});
+	s = cycleValue(s, "g", "x");
+	assert.deepEqual(s, {g: {x: "out"}});
+	s = cycleValue(s, "g", "x");
+	assert.deepEqual(s, {g: {}});
+	const before = {g: {x: "in"}};
+	cycleValue(before, "g", "x");
+	assert.deepEqual(before, {g: {x: "in"}}, "the old state does not change");
+});
+
+test("filter: All, None and Clear set the whole group", () => {
+	const options = [{value: "a"}, {value: 2}, {value: "c"}];
+	assert.deepEqual(setGroup({}, "g", options, "in"), {g: {a: "in", 2: "in", c: "in"}});
+	assert.deepEqual(setGroup({}, "g", options, "out"), {g: {a: "out", 2: "out", c: "out"}});
+	assert.deepEqual(setGroup({g: {a: "in"}, h: {z: "in"}}, "g", options, null), {g: {}, h: {z: "in"}});
+	assert.deepEqual(setGroup({g: {z: "in"}}, "g", options.slice(0, 1), "in"), {g: {a: "in"}}, "values that are not options vanish");
+});
+
+test("filter: the summary lists the active values with their state", () => {
+	const filters = [{id: "lvl", label: "Level", options: [{value: "1", label: "1"}, {value: "2", label: "2"}]}, {id: "school", label: "School", options: [{value: "V", label: "Evocation"}]}];
+	const state = {lvl: {2: "out", 1: "in"}, school: {V: "in"}, ghost: {x: "in"}};
+	const pills = activePills(filters, state);
+	assert.deepEqual(pills.map(p => [p.group, p.label, p.state]), [["Level", "1", "in"], ["Level", "2", "out"], ["School", "Evocation", "in"]]);
+	assert.deepEqual(activePills(filters, {}), []);
+});
+
+test("filter: the mode lists start with OR", () => {
+	assert.equal(MODES_IN[0], "or");
+	assert.equal(MODES_OUT[0], "or");
+	assert.deepEqual(MODES_IN, ["or", "and", "xor"]);
+	assert.deepEqual(MODES_OUT, ["or", "and"]);
+});
