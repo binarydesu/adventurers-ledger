@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**Fixed**
+
+- A new class or background deleted only some of its old answers (the class change kept them). Now a change of species, background or class deletes every answer that came from the old pick. Before, a Fighter changed to a Rogue kept the Fighter's skills, and the Rogue's skill list showed them as already picked.
+
 ## 0.3.0
 
 **New**

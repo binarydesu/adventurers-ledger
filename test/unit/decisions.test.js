@@ -1,0 +1,186 @@
+import {test, before} from "node:test";
+import assert from "node:assert/strict";
+import {fixtureIndex, seededRand} from "../helpers.mjs";
+import {answer, pick, fill, open} from "../../shared/engine/decisions.js";
+import {evaluate} from "../../shared/engine/evaluate.js";
+import {newCharacter} from "../../shared/character.js";
+
+let idx;
+before(async () => {
+	({idx} = await fixtureIndex());
+});
+
+/** A level 5 Fighter with every decision answered. */
+function fighter5 () {
+	return {
+		...newCharacter({ruleset: "2024", name: "Fig"}),
+		species: {key: "testling|tst"},
+		background: {key: "sentinel|tst"},
+		abilities: {method: "manual", base: {str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10}},
+		levels: Array.from({length: 5}, () => ({class: "fighter|tst", hp: null})),
+		subclasses: {"fighter|tst": "fighter|tst|champion|tst"},
+		choices: {
+			"species:size": ["M"],
+			"species:skill:0": ["perception"],
+			"species:feat:0": "tough|tst",
+			"bg:ability:alt": 0,
+			"bg:ability": {str: 2, con: 1},
+			"bg:tool:0": ["dice set"],
+			"origin:languages": ["elvish", "dwarvish"],
+			"L1:class:skill:0": ["athletics", "survival"],
+			"L1:fp:fighting-style:0": "defense|tst",
+			"L4:asi": "ability score improvement|tst",
+			"feat:L4:asi:ability:alt": 0,
+			"feat:L4:asi:ability": {str: 2},
+		},
+		pools: {mastery: ["longsword|tst", "dagger|tst", "longbow|tst"]},
+	};
+}
+
+const decision = (result, id) => result.choices.find(c => c.id === id) || result.pools.find(p => p.id === id);
+
+test("answer: a Choice leaves the open state when it is answered, and the input document stays as it was", () => {
+	const c = fighter5();
+	delete c.choices["L1:class:skill:0"];
+	const before = structuredClone(c);
+	assert.equal(decision(evaluate(c, idx), "L1:class:skill:0").missing, true);
+	const {char, result} = answer(c, idx, "L1:class:skill:0", ["athletics", "survival"]);
+	assert.deepEqual(c, before, "the input document is not changed");
+	assert.deepEqual(char.choices["L1:class:skill:0"], ["athletics", "survival"]);
+	assert.equal(decision(result, "L1:class:skill:0").missing, false);
+	assert.deepEqual(result, evaluate(char, idx), "the result belongs to the new document");
+});
+
+test("answer: null or an empty list removes the Answer and the Choice is open again", () => {
+	for (const empty of [null, []]) {
+		const {char, result} = answer(fighter5(), idx, "L1:class:skill:0", empty);
+		assert.ok(!("L1:class:skill:0" in char.choices));
+		assert.equal(decision(result, "L1:class:skill:0").missing, true);
+	}
+});
+
+test("answer: a Pool has the same missing flag as a Choice", () => {
+	const c = fighter5();
+	const open = answer(c, idx, "mastery", ["longsword|tst"]);
+	assert.equal(decision(open.result, "mastery").missing, true);
+	const full = answer(c, idx, "mastery", ["longsword|tst", "dagger|tst", "longbow|tst"]);
+	assert.equal(decision(full.result, "mastery").missing, false);
+	assert.deepEqual(full.char.pools.mastery, ["longsword|tst", "dagger|tst", "longbow|tst"]);
+	for (const p of full.result.pools) assert.equal(typeof p.missing, "boolean", `${p.id} has a missing flag`);
+});
+
+test("answer: an id that is no Decision of this character is refused, including prototype keys", () => {
+	for (const id of ["__proto__", "constructor", "toString", "nope", "L9:class:skill:0"]) {
+		assert.throws(() => answer(fighter5(), idx, id, ["x"]), RangeError, id);
+	}
+	assert.equal(Object.prototype.polluted, undefined);
+});
+
+test("answer: the subclass Answer goes to char.subclasses under the class key", () => {
+	const c = fighter5();
+	delete c.subclasses["fighter|tst"];
+	assert.equal(decision(evaluate(c, idx), "subclass:fighter|tst").missing, true);
+	const {char, result} = answer(c, idx, "subclass:fighter|tst", "fighter|tst|champion|tst");
+	assert.deepEqual(char.subclasses, {"fighter|tst": "fighter|tst|champion|tst"});
+	assert.ok(!("subclass:fighter|tst" in char.choices), "not stored as a plain Answer");
+	assert.equal(decision(result, "subclass:fighter|tst").missing, false);
+	const cleared = answer(char, idx, "subclass:fighter|tst", null);
+	assert.deepEqual(cleared.char.subclasses, {});
+	assert.equal(decision(cleared.result, "subclass:fighter|tst").missing, true);
+});
+
+test("pick: a new class deletes the Answers of the old class (Fighter to Wizard)", () => {
+	const c = fighter5();
+	// Both class lists offer History and Insight. Without clearing, the old Answer would match by accident.
+	c.choices["L1:class:skill:0"] = ["history", "insight"];
+	const {char, result} = pick(c, idx, "class", "wizard|tst");
+	assert.deepEqual(char.levels.map(l => l.class), Array(5).fill("wizard|tst"));
+	assert.ok(!("L1:class:skill:0" in char.choices), "the skill Answer is gone");
+	assert.ok(!("L1:fp:fighting-style:0" in char.choices));
+	assert.ok(!("L4:asi" in char.choices) && !("feat:L4:asi:ability" in char.choices), "level Answers and their feat Answers are gone");
+	assert.deepEqual(char.subclasses, {});
+	assert.deepEqual(char.pools, {}, "class Pools are gone");
+	assert.equal(decision(result, "L1:class:skill:0").missing, true);
+	assert.equal(decision(result, "L1:class:skill:0").value?.length ?? 0, 0);
+	for (const k of ["species:size", "species:feat:0", "bg:ability", "bg:tool:0", "origin:languages"]) assert.ok(k in char.choices, `${k} stays`);
+});
+
+test("pick: a new species or background deletes only its own Answers", () => {
+	const c = fighter5();
+	const sp = pick(c, idx, "species", "oldling|ts1");
+	assert.equal(sp.char.species.key, "oldling|ts1");
+	assert.ok(!Object.keys(sp.char.choices).some(k => k.startsWith("species")), "no species Answers");
+	assert.ok(!Object.keys(sp.char.choices).some(k => k.includes("species:feat")), "no Answers of the species feat");
+	for (const k of ["bg:ability", "L1:class:skill:0", "L4:asi"]) assert.ok(k in sp.char.choices, `${k} stays`);
+	assert.deepEqual(sp.char.pools, c.pools);
+	const bg = pick(c, idx, "background", "clerk|ts1");
+	assert.equal(bg.char.background.key, "clerk|ts1");
+	assert.ok(!Object.keys(bg.char.choices).some(k => k.startsWith("bg:") || k.startsWith("origin:")), "no background Answers");
+	for (const k of ["species:size", "L1:class:skill:0"]) assert.ok(k in bg.char.choices, `${k} stays`);
+});
+
+test("pick: the same pick again changes nothing; bad input is refused", () => {
+	const c = fighter5();
+	assert.deepEqual(pick(c, idx, "class", "fighter|tst").char, c);
+	assert.deepEqual(pick(c, idx, "species", "testling|tst").char, c);
+	assert.throws(() => pick(c, idx, "class", "nope|tst"), RangeError);
+	assert.throws(() => pick(c, idx, "class", "__proto__"), RangeError);
+	assert.throws(() => pick(c, idx, "abilities", "x"), RangeError);
+	assert.throws(() => pick(c, idx, "constructor", "fighter|tst"), RangeError);
+});
+
+test("pick: a blank character gets a level 1 class", () => {
+	const {char, result} = pick(newCharacter({ruleset: "2024"}), idx, "class", "fighter|tst");
+	assert.deepEqual(char.levels, [{class: "fighter|tst", hp: null}]);
+	assert.ok(!result.choices.some(c => c.id === "class"), "the class Decision is gone");
+});
+
+test("open: lists the open Choices and Pools of a result", () => {
+	const c = fighter5();
+	assert.deepEqual(open(evaluate(c, idx)), []);
+	delete c.choices["L1:class:skill:0"];
+	c.pools.mastery = [];
+	assert.deepEqual(open(evaluate(c, idx)).map(d => d.id).sort(), ["L1:class:skill:0", "mastery"]);
+});
+
+test("fill: a blank character gets every Decision answered, with a fresh result", () => {
+	for (const ruleset of ["2014", "2024"]) {
+		const {char, result} = fill(newCharacter({ruleset}), idx, {rand: seededRand(5)});
+		assert.equal(result.pending, 0, ruleset);
+		assert.deepEqual(open(result), []);
+		assert.deepEqual(result, evaluate(char, idx));
+		assert.deepEqual(Object.values(char.abilities.base).sort((a, b) => a - b), [8, 10, 12, 13, 14, 15]);
+	}
+});
+
+test("fill: the same random source gives the same character", () => {
+	const a = fill(newCharacter({ruleset: "2024"}), idx, {rand: seededRand(7)}).char;
+	const b = fill(newCharacter({ruleset: "2024"}), idx, {rand: seededRand(7)}).char;
+	assert.deepEqual(a, b);
+});
+
+test("fill with ids: re-rolls only the named Decisions (Choice, Pool, subclass)", () => {
+	const c = fill(fighter5(), idx, {rand: seededRand(9)}).char;
+	const next = fill(c, idx, {ids: ["L1:class:skill:0"], rand: seededRand(99)}).char;
+	assert.deepEqual(next.choices["bg:ability"], c.choices["bg:ability"]);
+	assert.equal(next.choices["L1:class:skill:0"].length, 2);
+	const pool = fill(c, idx, {ids: ["mastery"], rand: seededRand(3)});
+	assert.equal(pool.char.pools.mastery.length, c.pools.mastery.length);
+	assert.deepEqual(pool.char.choices, c.choices);
+	const sub = fill(c, idx, {ids: ["subclass:fighter|tst"], rand: seededRand(3)});
+	assert.equal(sub.result.pending, 0);
+	assert.deepEqual(sub.char.pools, c.pools);
+});
+
+test("fill with ids: 'abilities' rolls new scores", () => {
+	const {char} = fill(fighter5(), idx, {ids: ["abilities"], rand: seededRand(4)});
+	assert.equal(char.abilities.method, "roll");
+	assert.equal(char.abilities.rolled.length, 6);
+});
+
+test("fill with ids: ids that are no Decision do no harm", () => {
+	const c = fighter5();
+	const {char} = fill(c, idx, {ids: ["__proto__", "constructor", "nope"], rand: seededRand(1)});
+	assert.deepEqual(char.choices, c.choices);
+	assert.equal(Object.prototype.polluted, undefined);
+});

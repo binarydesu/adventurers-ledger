@@ -1053,8 +1053,9 @@ export class Evaluation {
 		this.collectNamedEffects();
 		this.computeProficiencyPools();
 		const sheet = this.computeSheet();
-		const poolOpen = p => p.value.length < Math.min(p.limit, p.options.length);
-		const pending = this.choices.filter(c => c.missing).length + this.pools.filter(poolOpen).length;
+		// A Pool is open when it holds fewer values than its limit allows. Same flag as a Choice.
+		for (const p of this.pools) p.missing = p.value.length < Math.min(p.limit, p.options.length);
+		const pending = this.choices.filter(c => c.missing).length + this.pools.filter(p => p.missing).length;
 		return {
 			ruleset: this.ruleset,
 			sheet,
@@ -1063,7 +1064,7 @@ export class Evaluation {
 			features: this.features,
 			warnings: this.warnings,
 			pendingChoices: this.choices.filter(c => c.missing).length,
-			pendingPools: this.pools.filter(poolOpen).length,
+			pendingPools: this.pools.filter(p => p.missing).length,
 			pending,
 		};
 	}
