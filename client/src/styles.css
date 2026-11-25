@@ -585,3 +585,8 @@ html.night .icon-btn[data-tip]:hover::after, html.night .icon-btn[data-tip]:focu
 .chip { min-height: 24px; }
 /* The row of chosen entries keeps its height, so the list below does not move on the first pick (UI-04). */
 .chips--reserved { min-height: 28px; align-items: center; }
+
+/* --- Backup and restore (admin page) --- */
+.backup-table th[scope="row"] { font-weight: 400; color: var(--c-text); }
+.backup-table td { text-align: right; width: 5.5em; }
+.backup-table thead th:not(:first-child) { text-align: right; }

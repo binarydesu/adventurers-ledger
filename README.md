@@ -58,6 +58,8 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
   single entries. Blocked content does not go to the browsers. Party settings can only narrow this list.
 - Homebrew import in the 5etools format, from a file or a URL. You can switch a file off and on again
   without deleting it.
+- Backup and restore in the admin page: one file with accounts, characters, parties and homebrew, without
+  secrets. A restore shows a preview first and saves the current data before it writes.
 - Homebrew browser, like the one on 5etools: search and filter the public 5etools homebrew repository,
   read the details, and load a file (and the files it needs) with one click.
 - Accounts with roles: admin, Dungeon Master (per party) and player.
@@ -270,6 +272,10 @@ docker compose cp ledger:/tmp/backup ./ledger-backups
 
 To restore a backup, stop the server. Then replace the contents of the storage folder with the backup and start
 the server again. A backup contains password hashes and the data source password. Keep it private.
+
+The admin page has a second way: "Backup and restore". It downloads one file. The file has no sessions, no data
+source settings, no registration code and no invite codes. Password hashes are in it only if you switch them on.
+You can restore the file on the same server or on a new one. See [SECURITY.md](SECURITY.md) for the details.
 
 ## Updates
 
