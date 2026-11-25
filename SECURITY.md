@@ -51,6 +51,7 @@ The design assumes these actors:
 **Data and homebrew**
 
 - Players never receive secret rolls, hidden combatants, or monster hit points and armor class. The server removes them before it sends party data.
+- The journal of a character goes only to its owner. Hidden party notes go only to the Dungeon Master, also in live updates. Only the Dungeon Master can write party notes. The server limits the number, the length and the characters of every entry, and the client shows the text as plain text.
 - The homebrew browser runs in the browser. It loads the repository index and files straight from `raw.githubusercontent.com` (allowed by `HOMEBREW_HOSTS` in the Content Security Policy). The server receives only the chosen file, with the same checks, limits and quarantine as any upload.
 - The image proxy accepts only 5etools image paths. It cannot fetch other addresses. It serves only pictures that the current data refers to, so the pictures of blocked content stay hidden too.
 - The admin's server-wide content list applies when the server builds the data. Blocked sources and entries do not go to the browsers. A party can narrow the list, but it cannot show blocked content again.

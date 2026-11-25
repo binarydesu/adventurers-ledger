@@ -187,6 +187,7 @@ export function PartyPage ({id}) {
 			<span className={`pill${connected ? " pill--ok" : " pill--warn"}`}>{connected ? t("party.live") : t("party.offline")}</span>
 			<span className="small muted">{isDm ? t("party.youAreDm") : t("party.dm", {name: party.dm})} · {party.ruleset}</span>
 			<a className="btn btn-sm" href={`#/party/${id}/initiative`}>{t("party.initiative")}</a>
+			<a className="btn btn-sm" href={`#/party/${id}/notes`}>{t("pnotes.title")}</a>
 			{isDm ? <a className="btn btn-sm" href={`#/party/${id}/settings`}>{t("party.settings")}</a> : null}
 		</div>
 		{isDm ? <div className="alert alert-info">{t("party.inviteCode")}: <b style={{letterSpacing: 2}}>{party.inviteCode}</b> <button className="btn btn-xs" onClick={async () => {

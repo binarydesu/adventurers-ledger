@@ -12,6 +12,7 @@ const ROUTES = [
 	["/parties", "parties"],
 	["/party/:id/initiative", "initiative"],
 	["/party/:id/settings", "partySettings"],
+	["/party/:id/notes", "partyNotes"],
 	["/party/:id", "party"],
 	["/homebrew", "homebrew"],
 	["/tools", "tools"],
