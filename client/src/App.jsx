@@ -13,6 +13,7 @@ import {SheetPage} from "./pages/Sheet.jsx";
 import {LevelUpPage} from "./pages/LevelUp.jsx";
 import {PrintPage} from "./pages/Print.jsx";
 import {PartiesPage, PartyPage, PartySettingsPage} from "./pages/Party.jsx";
+import {PartyNotesPage} from "./pages/PartyNotes.jsx";
 import {InitiativePage} from "./pages/Initiative.jsx";
 import {HomebrewPage} from "./pages/Homebrew.jsx";
 import {ToolsPage} from "./pages/Tools.jsx";
@@ -53,6 +54,7 @@ function Page ({route}) {
 		case "parties": return <PartiesPage />;
 		case "party": return <PartyPage id={route.params.id} />;
 		case "partySettings": return <PartySettingsPage id={route.params.id} />;
+		case "partyNotes": return <PartyNotesPage id={route.params.id} />;
 		case "initiative": return <InitiativePage id={route.params.id} />;
 		case "homebrew": return <HomebrewPage />;
 		case "tools": return <ToolsPage />;

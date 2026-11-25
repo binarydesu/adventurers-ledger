@@ -11,6 +11,7 @@ import {Entries} from "../components/Entries.jsx";
 import {EntityView} from "../components/EntityView.jsx";
 import {DetailsEditor} from "./Builder.jsx";
 import {downloadFoundryActor} from "./Roster.jsx";
+import {JournalTab} from "../components/Journal.jsx";
 import {ABILITIES, SKILLS, fmtMod, entKey, profBonus, displayName} from "@shared/util.js";
 import {d20Expr, cryptoRandInt} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
@@ -510,7 +511,7 @@ export function SheetPage ({id}) {
 		<div className="sheet-grid">
 			<AbilitiesPanel sheet={sheet} roll={roll} t={t} modeOf={modeOf} />
 			<div>
-				<div className="tabs" role="tablist">{["main", "spells", "features", "inventory", "details", "settings"].map(k => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>{t(`sheet.tab.${k}`)}</button>)}</div>
+				<div className="tabs" role="tablist">{["main", "spells", "features", "inventory", "details", ...(readOnly ? [] : ["journal"]), "settings"].map(k => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>{t(`sheet.tab.${k}`)}</button>)}</div>
 				{tab === "main" ? <>
 					<AttacksPanel sheet={sheet} roll={roll} t={t} modeOf={modeOf} />
 					<ResourcesPanel char={char} sheet={sheet} setState={setState} t={t} />
@@ -520,6 +521,7 @@ export function SheetPage ({id}) {
 				{tab === "features" ? <FeaturesTab result={result} t={t} /> : null}
 				{tab === "inventory" ? <InventoryTab char={char} sheet={sheet} update={update} readOnly={readOnly} t={t} idx={idx} /> : null}
 				{tab === "details" ? (readOnly ? <div className="panel panel__body">{Object.entries(char.details || {}).map(([k, v]) => (v ? <p key={k}><b>{t(`details.${k}`)}:</b> {v}</p> : null))}</div> : <DetailsEditor char={char} update={update} result={result} />) : null}
+				{tab === "journal" && !readOnly ? <JournalTab char={char} update={update} /> : null}
 				{tab === "settings" && !readOnly ? <SettingsTab char={char} sheet={sheet} update={update} t={t} /> : null}
 			</div>
 		</div>

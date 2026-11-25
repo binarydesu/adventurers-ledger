@@ -634,6 +634,43 @@ test("roster: an existing character can join a party later and leave it again", 
 	await expect(card.locator(".pill", {hasText: "In party"})).toHaveCount(0);
 });
 
+test("journal: add an entry on the sheet and find it again after a reload", async () => {
+	await page.goto("/#/");
+	await page.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Sheet"}).click();
+	await page.getByRole("tab", {name: "Journal"}).click();
+	await expect(page.getByText("The journal has no entries yet.")).toBeVisible();
+	await page.getByRole("button", {name: "New entry"}).click();
+	const saved = page.waitForResponse(r => r.request().method() === "PUT" && /\/api\/characters\/[^/]+$/.test(r.url()) && r.ok());
+	await page.getByLabel("Title").fill("The bridge <b>fight</b>");
+	await page.getByLabel("Text").fill("We crossed the bridge.\nSecond line.");
+	await saved;
+	await page.waitForTimeout(1200);
+	await page.reload();
+	await page.getByRole("tab", {name: "Journal"}).click();
+	await expect(page.getByLabel("Title")).toHaveValue("The bridge <b>fight</b>");
+	await expect(page.getByLabel("Text")).toHaveValue("We crossed the bridge.\nSecond line.");
+	await page.getByLabel("Search the journal").fill("no such words");
+	await expect(page.getByText("No entry matches.")).toBeVisible();
+});
+
+test("party notes: the DM adds a note, hides it and shows it", async () => {
+	await page.goto("/#/parties");
+	await page.getByRole("link", {name: "Friday Group"}).click();
+	await page.getByRole("link", {name: "Notes", exact: true}).click();
+	await expect(page.getByText("No notes yet.")).toBeVisible();
+	await page.getByText("New note", {exact: true}).click();
+	await page.getByLabel("Title").fill("Recap <i>one</i>");
+	await page.getByLabel("Text").fill("You met in a tavern.");
+	await page.getByRole("button", {name: "Add note"}).click();
+	const note = page.locator(".party-note", {hasText: "Recap <i>one</i>"});
+	await expect(note).toContainText("You met in a tavern.");
+	await expect(note.locator(".pill")).toHaveText("Hidden");
+	await note.getByRole("button", {name: "Show to players"}).click();
+	await expect(note.locator(".pill")).toHaveText("Visible");
+	await page.reload();
+	await expect(page.locator(".party-note", {hasText: "Recap <i>one</i>"}).locator(".pill")).toHaveText("Visible");
+});
+
 test("print view renders", async () => {
 	await page.goto("/#/");
 	await page.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Print"}).click();

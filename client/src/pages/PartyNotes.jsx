@@ -1,0 +1,126 @@
+// Party notes: session recaps and handouts. The DM writes them. Players read the ones marked visible.
+// The text is always shown as plain text, never as HTML.
+import {useCallback, useEffect, useState} from "react";
+import {get, post, put, del} from "../lib/api.js";
+import {useApp} from "../lib/app.jsx";
+import {useT} from "../i18n/index.js";
+import {usePartyEvents} from "../lib/live.js";
+import {navigate} from "../lib/router.js";
+import {Spinner, Confirm} from "../components/ui.jsx";
+import {todayText} from "../components/Journal.jsx";
+import {LIMITS} from "@shared/character.js";
+
+const newest = (a, b) => String(b.createdAt).localeCompare(String(a.createdAt));
+
+function NoteForm ({initial, onSave, onCancel, submitLabel}) {
+	const t = useT();
+	const [draft, setDraft] = useState(initial);
+	const [busy, setBusy] = useState(false);
+	const id = `pn-${initial.id || "new"}`;
+	return <form className="panel__body" onSubmit={async e => {
+		e.preventDefault();
+		setBusy(true);
+		try {
+			await onSave({date: draft.date, title: draft.title.trim(), text: draft.text, visible: draft.visible});
+		} finally {
+			setBusy(false);
+		}
+	}}>
+		<div className="row">
+			<div className="field"><label htmlFor={`${id}-date`}>{t("journal.date")}</label><input id={`${id}-date`} type="text" maxLength={LIMITS.noteDate} value={draft.date} onChange={e => setDraft({...draft, date: e.target.value})} style={{width: 150}} /></div>
+			<div className="field grow"><label htmlFor={`${id}-title`}>{t("journal.entryTitle")}</label><input id={`${id}-title`} type="text" required maxLength={LIMITS.noteTitle} value={draft.title} onChange={e => setDraft({...draft, title: e.target.value.replace(/[\r\n]+/g, " ")})} /></div>
+		</div>
+		<div className="field"><label htmlFor={`${id}-text`}>{t("journal.text")}</label><textarea id={`${id}-text`} rows={8} maxLength={LIMITS.noteText} value={draft.text} onChange={e => setDraft({...draft, text: e.target.value})} /></div>
+		<label className="row"><input type="checkbox" checked={draft.visible} onChange={e => setDraft({...draft, visible: e.target.checked})} /> {t("pnotes.visible")}</label>
+		<div className="row mt">
+			<button className="btn btn-primary btn-sm" disabled={busy || !draft.title.trim()}>{submitLabel}</button>
+			{onCancel ? <button type="button" className="btn btn-sm" onClick={onCancel}>{t("common.cancel")}</button> : null}
+		</div>
+	</form>;
+}
+
+function NoteCard ({note, isDm, onSave, onDelete}) {
+	const t = useT();
+	const [editing, setEditing] = useState(false);
+	return <div className="panel party-note">
+		<div className="panel__head">
+			<h3 className="panel__title grow">{note.title}</h3>
+			{note.date ? <span className="small muted">{note.date}</span> : null}
+			{isDm ? <span className={`pill${note.visible ? " pill--ok" : " pill--warn"}`}>{note.visible ? t("pnotes.badgeVisible") : t("pnotes.badgeHidden")}</span> : null}
+		</div>
+		{editing ? <NoteForm initial={note} submitLabel={t("common.save")} onCancel={() => setEditing(false)} onSave={async fields => {
+			if (await onSave(note.id, fields)) setEditing(false);
+		}} /> : <div className="panel__body">
+			<div className="note-text">{note.text}</div>
+			{isDm ? <div className="row mt">
+				<button className="btn btn-xs" onClick={() => setEditing(true)}>{t("common.edit")}</button>
+				<button className="btn btn-xs" onClick={() => onSave(note.id, {date: note.date, title: note.title, text: note.text, visible: !note.visible})}>{note.visible ? t("pnotes.hide") : t("pnotes.show")}</button>
+				<button className="btn btn-xs btn-danger" onClick={() => onDelete(note)}>{t("common.delete")}</button>
+			</div> : null}
+		</div>}
+	</div>;
+}
+
+export function PartyNotesPage ({id}) {
+	const t = useT();
+	const {toast} = useApp();
+	const [party, setParty] = useState(null);
+	const [notes, setNotes] = useState(null);
+	const [confirm, setConfirm] = useState(null);
+	const [formKey, setFormKey] = useState(0);
+	const load = useCallback(async () => {
+		try {
+			const [p, n] = await Promise.all([get(`/api/parties/${id}`), get(`/api/parties/${id}/notes`)]);
+			setParty(p.party);
+			setNotes(n.notes);
+		} catch (e) {
+			toast(e.message, "error");
+		}
+	}, [id, toast]);
+	useEffect(() => {
+		load();
+	}, [load]);
+	usePartyEvents(id, {
+		notes: e => {
+			if (e.op === "upsert") setNotes(list => (list ? [...list.filter(n => n.id !== e.note.id), e.note] : list));
+			else if (e.op === "delete") setNotes(list => (list ? list.filter(n => n.id !== e.id) : list));
+		},
+		party: e => {
+			if (e.deleted) navigate("/parties");
+			else load();
+		},
+	});
+	if (!party || !notes) return <Spinner label={t("common.loading")} />;
+	const isDm = party.role === "dm";
+	const save = async (noteId, fields) => {
+		try {
+			const res = noteId ? await put(`/api/parties/${id}/notes/${noteId}`, fields) : await post(`/api/parties/${id}/notes`, fields);
+			setNotes(list => [...(list || []).filter(n => n.id !== res.note.id), res.note]);
+			return true;
+		} catch (e) {
+			toast(e.message, "error");
+			return false;
+		}
+	};
+	return <div>
+		<div className="section-title"><span className="grow">{party.name}: {t("pnotes.title")}</span><a className="btn btn-sm" href={`#/party/${id}`}>{t("common.back")}</a></div>
+		<p className="small muted">{isDm ? t("pnotes.introDm") : t("pnotes.introPlayer")}</p>
+		{isDm ? <details className="panel mb">
+			<summary className="panel__head"><span className="panel__title">{t("pnotes.new")}</span></summary>
+			<NoteForm key={formKey} initial={{id: "", date: todayText(), title: "", text: "", visible: false}} submitLabel={t("pnotes.create")} onSave={async fields => {
+				if (await save(null, fields)) setFormKey(k => k + 1);
+			}} />
+		</details> : null}
+		{notes.length ? notes.slice().sort(newest).map(n => <NoteCard key={n.id} note={n} isDm={isDm} onSave={save} onDelete={setConfirm} />) : <p className="muted">{isDm ? t("pnotes.empty") : t("pnotes.emptyPlayer")}</p>}
+		{confirm ? <Confirm message={t("common.confirmDelete", {name: confirm.title})} onNo={() => setConfirm(null)} onYes={async () => {
+			const n = confirm;
+			setConfirm(null);
+			try {
+				await del(`/api/parties/${id}/notes/${n.id}`);
+				setNotes(list => (list || []).filter(x => x.id !== n.id));
+			} catch (e) {
+				toast(e.message, "error");
+			}
+		}} /> : null}
+	</div>;
+}
