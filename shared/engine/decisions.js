@@ -44,7 +44,7 @@ function write (store, key, value, dropEmpty) {
 	return out;
 }
 
-// Where each base pick lives, which index map holds its entries, and which Answer ids belong to it.
+// Where each Pick lives, which index map holds its entries, and which Answer ids belong to it.
 const PICKS = {
 	species: {map: "races", prefixes: [/^species:/]},
 	background: {map: "backgrounds", prefixes: [/^bg:/, /^origin:/]},
@@ -55,15 +55,27 @@ const PICKS = {
 const rootType = d => (d.origin?.from ?? d.origin)?.type;
 
 /**
+ * True when a Pool came from the old pick. A Pool that grants a feat has the feat origin, so `rootType` finds the pick behind it.
+ * A Pool with no origin (weapon mastery, expertise) depends on the class. A subclass Pool belongs to its class.
+ */
+function ownsPool (pool, which, oldClass) {
+	const type = rootType(pool);
+	if (which !== "class") return type === which;
+	if (type == null) return true;
+	const root = pool.origin?.from ?? pool.origin;
+	return (type === "class" || type === "subclass") && (root.classKey == null || root.classKey === oldClass);
+}
+
+/**
  * Change the species, the background or the level 1 class. `which` is "species", "background" or "class".
  * Every Answer that came from the old pick is deleted, so it cannot match the new pick by accident.
- * A class change also deletes the subclass Answers and the class Pools.
+ * The Pools of the old pick go too, and so does the subclass Answer of the old class.
  * The same pick again changes nothing. An unknown `which` or `key` throws a RangeError.
  * Returns `{char, result}` like `answer`.
  */
 export function pick (char, idx, which, key, opts) {
 	const spec = Object.hasOwn(PICKS, which) ? PICKS[which] : null;
-	if (!spec) throw new RangeError(`Not a base pick: ${String(which)}`);
+	if (!spec) throw new RangeError(`Not a Pick: ${String(which)}`);
 	if (typeof key !== "string" || !idx[spec.map].has(key)) throw new RangeError(`Unknown ${which}: ${String(key)}`);
 	const old = which === "class" ? char.levels?.[0]?.class : char[which]?.key;
 	if (old === key) return {char, result: run(char, idx, opts)};
@@ -71,13 +83,14 @@ export function pick (char, idx, which, key, opts) {
 	const before = run(char, idx, opts);
 	const fromOld = new Set(before.choices.filter(d => rootType(d) === which).map(d => d.id));
 	const owned = id => fromOld.has(id) || spec.prefixes.some(re => re.test(id));
+	const ownedPools = new Set(before.pools.filter(p => ownsPool(p, which, old)).map(p => p.id));
 	const next = structuredClone(char);
 	next.choices = Object.fromEntries(Object.entries(next.choices || {}).filter(([id]) => !owned(id)));
+	next.pools = Object.fromEntries(Object.entries(next.pools || {}).filter(([id]) => !ownedPools.has(id)));
 	if (which === "class") {
 		const levels = next.levels || [];
 		next.levels = levels.length ? levels.map(l => (l.class === old ? {...l, class: key} : l)) : [{class: key, hp: null}];
-		next.subclasses = {};
-		next.pools = {};
+		next.subclasses = Object.fromEntries(Object.entries(next.subclasses || {}).filter(([classKey]) => classKey !== old));
 	} else {
 		next[which] = {key};
 	}
@@ -115,7 +128,7 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 				char.abilities = {...ab, method: values === STANDARD_ARRAY ? "standard" : "roll", base: assignArray(values, prio)};
 				changed = true;
 			} else if (c.id === "species" || c.id === "background" || c.id === "class") {
-				if (fillBase(char, c.id, idx, sourcePolicy ?? char.sourcePolicy, rand)) changed = true;
+				if (fillPick(char, c.id, idx, sourcePolicy ?? char.sourcePolicy, rand)) changed = true;
 			} else {
 				const v = randomChoiceValue(c, {...res, idx}, primary, rand);
 				if (v === undefined) continue;
@@ -147,8 +160,8 @@ function clear (char, idx, id, rand) {
 	else delete char.choices[id];
 }
 
-/** Pick a random species, background or (level 1) class for a character that has none. */
-function fillBase (char, which, idx, sourcePolicy, rand) {
+/** Choose a random species, background or (level 1) class for a character that has none. */
+function fillPick (char, which, idx, sourcePolicy, rand) {
 	const avail = availableOptions(idx, char.ruleset === "2014" ? "2014" : "2024", sourcePolicy);
 	if (which === "class") {
 		const cls = pickOne(avail.classes, rand);

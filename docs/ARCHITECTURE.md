@@ -34,7 +34,7 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - `evaluate(character, index)` computes the complete sheet. It also returns the list of open decisions.
   Each decision has a stable id, a type and its valid options.
 - `decisions.js` is the only module that writes answers into a character: `answer`, `pick`, `fill` and `open`.
-  Each call runs `evaluate` itself and returns the next character with a fresh result.
+  `answer`, `pick` and `fill` run `evaluate` themselves and return the next character with a fresh result. `open` reads a result.
 - The builder, the level-up dialog and the randomizer all work on this list of decisions.
   A new rule in the engine therefore appears in every part of the interface without extra code.
 - Source policies (allow list or block list) and the ruleset (2014 or 2024) filter every option list.
