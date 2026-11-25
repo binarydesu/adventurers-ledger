@@ -6,7 +6,7 @@ import {ABILITIES, SKILLS, abilityMod, profBonus, entKey, parseUid, progressionA
 import {classKey, subclassKey, getClassFeature, getSubclassFeature, getEntity, flexibleAbility} from "./data-index.js";
 import {makeSourceFilter, fitsRuleset} from "./sources.js";
 import {RESOURCE_COLUMNS, FEATURE_RESOURCES, AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
-import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, toolOptions} from "./items.js";
+import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, toolOptionItems} from "./items.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -182,10 +182,14 @@ export class Evaluation {
 		// Several books define the same language with different types (Sylvan is standard in GGR, rare in
 		// XPHB). The core book of the ruleset decides; otherwise the first definition counts.
 		const core = this.ruleset === "2024" ? "xphb" : "phb";
+		// Setting books (Forgotten Realms, Dragonlance, ...) add dozens of languages. Without an allow list,
+		// only the core books and homebrew count. A party that allows a book on purpose gets its languages.
+		const explicit = (this.opts.sourcePolicy || this.char.sourcePolicy)?.mode === "whitelist";
 		const byName = new Map();
 		for (const l of this.idx.languages.values()) {
 			if (!fitsRuleset(l, this.ruleset)) continue;
 			if (!this.allowSource(l.source)) continue;
+			if (!explicit && !["core", "homebrew"].includes(this.idx.sourceById?.get(lc(l.source))?.group)) continue;
 			const name = lc(l.name);
 			const prev = byName.get(name);
 			if (!prev || (lc(l.source) === core && lc(prev.source) !== core)) byName.set(name, l);
@@ -222,7 +226,11 @@ export class Evaluation {
 	}
 
 	toolOptionList (category) {
-		return toolOptions(this.idx, this.ruleset, category).map(v => ({value: v, label: displayName(v)}));
+		// Each tool carries a short text of what it does and the key of its item, so the builder can open the full entry.
+		return toolOptionItems(this.idx, this.ruleset, category).map(({name, item}) => {
+			const summary = summarizeEntries(item.entries, 320);
+			return {value: name, label: displayName(name), ...(summary ? {summary} : {}), itemKey: entKey(item.name, item.source)};
+		});
 	}
 
 	addSkill (skill, level = 1) {

@@ -452,6 +452,8 @@ html.night .school--I { color: #5ab0ff; } html.night .school--N { color: #b982ff
 .flist__table thead th { position: sticky; top: 0; background: var(--c-bg-alt); z-index: 1; padding: 0; }
 .flist__sort { font: inherit; font-weight: 700; font-size: 12px; width: 100%; text-align: left; padding: 4px 6px; border: 0; background: none; color: var(--c-text); cursor: pointer; white-space: nowrap; }
 .flist__table td { padding: 3px 6px; vertical-align: middle; }
+.flist__table tbody tr { cursor: pointer; }
+.flist__table tbody tr:hover { background: var(--c-stripe); }
 .flist__table td.num, .flist__table th.num .flist__sort { text-align: center; }
 .flist__name { text-align: left; }
 .flist__action { text-align: right; white-space: nowrap; width: 1%; }

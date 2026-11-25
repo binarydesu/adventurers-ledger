@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers.mjs";
 import {equipmentTypeOptions} from "../../shared/engine/items.js";
 import {humanizeEquipmentType} from "../../shared/engine/equipment.js";
+import {evaluate} from "../../shared/engine/evaluate.js";
+import {newCharacter} from "../../shared/character.js";
 
 let idx;
 before(async () => {
@@ -28,6 +30,22 @@ test("equipmentType: magic items never fill a placeholder for a plain item", () 
 			assert.ok(!it.rarity || it.rarity === "none", `${type}: ${key} has rarity ${it.rarity}`);
 		}
 	}
+});
+
+test("tool choice: each tool has a short text of what it does and the key of its item", () => {
+	const c = {
+		...newCharacter({ruleset: "2024"}),
+		species: {key: "testling|tst"},
+		background: {key: "sentinel|tst"},
+		levels: [{class: "fighter|tst", hp: null}],
+	};
+	const choice = evaluate(c, idx).choices.find(d => d.id === "bg:tool:0");
+	assert.ok(choice, "the background asks for a tool");
+	const dice = choice.options.find(o => o.value === "test dice set");
+	assert.ok(dice, choice.options.map(o => o.value).join(", "));
+	assert.match(dice.summary, /dice for games of chance/);
+	assert.equal(dice.itemKey, "test dice set|tst");
+	for (const o of choice.options) assert.ok(o.summary === undefined || typeof o.summary === "string");
 });
 
 test("equipmentType: an unknown placeholder gives no options and does not throw", () => {

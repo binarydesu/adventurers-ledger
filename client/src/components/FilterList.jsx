@@ -135,10 +135,11 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 				</tr></thead>
 				<tbody>{shown.slice(0, limit).map(r => {
 					const active = action?.active?.(r);
-					return <tr key={r.key} className={`${active ? "flist__row--on" : ""}${r.key === focus ? " flist__row--focus" : ""}`}>
+					// A click anywhere in the row shows the entry, except on the action button. The name is a button for the keyboard.
+					return <tr key={r.key} className={`${active ? "flist__row--on" : ""}${r.key === focus ? " flist__row--focus" : ""}`} onClick={e => !e.target.closest(".flist__action") && show(r)}>
 						{columns.map((c, i) => <td key={c.id} className={c.className || ""}>
 							{i === 0 ? <>
-								<button type="button" className="rd__ref flist__name" onClick={() => show(r)}>{r.cells?.[c.id] ?? r.name}</button>
+								<button type="button" className="rd__ref flist__name">{r.cells?.[c.id] ?? r.name}</button>
 								{r.values?.source ? <span className="flist__src-inline src-badge">{r.values.source}</span> : null}
 							</> : c.id === "source" && r.cells?.[c.id] ? <span className="src-text" style={{"--h": hueOf(r.cells[c.id])}}>{r.cells[c.id]}</span> : r.cells?.[c.id]}
 						</td>)}

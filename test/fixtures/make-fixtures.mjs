@@ -119,12 +119,12 @@ export function fixtureFiles () {
 		itemType: [{abbreviation: "M", source: "TST", name: "Melee Weapon"}],
 	};
 	files["items.json"] = {itemGroup: [{name: "Arcane Focus", source: "TST", type: "SCF|TST", rarity: "none", items: ["Test Orb|TST", "Test Wand|TST"], entries: ["A test focus."]}], item: [
-		{name: "Test Dice Set", source: "TST", edition: "one", type: "GS|TST", rarity: "none", weight: 0, value: 100},
+		{name: "Test Dice Set", source: "TST", edition: "one", type: "GS|TST", rarity: "none", weight: 0, value: 100, entries: ["A set of dice for games of chance. You add your proficiency bonus when you play."]},
 		{name: "Cloak of Testing", source: "TST", rarity: "uncommon", reqAttune: true, wondrous: true, bonusAc: "+1", bonusSavingThrow: "+1", entries: ["Test cloak."]},
 		{name: "Belt of Test Strength", source: "TST", rarity: "rare", reqAttune: true, wondrous: true, ability: {static: {str: 21}}, entries: ["STR 21."]},
 	]};
 	files["magicvariants.json"] = {magicvariant: [{name: "+1 Weapon", type: "GV|TST", requires: [{weapon: true}], inherits: {namePrefix: "+1 ", source: "TST", rarity: "uncommon", bonusWeapon: "+1", entries: ["You have a {=bonusWeapon} bonus."]}}]};
-	files["languages.json"] = {language: ["Common", "Elvish", "Dwarvish", "Halfling", "Orc"].map(n => ({name: n, source: "TST", type: "standard"})).concat([{name: "Draconic", source: "TST", type: "rare"}])};
+	files["languages.json"] = {language: ["Common", "Elvish", "Dwarvish", "Halfling", "Orc"].map(n => ({name: n, source: "TST", type: "standard"})).concat([{name: "Draconic", source: "TST", type: "rare"}, {name: "Worldspeak", source: "TSW", type: "standard"}])};
 	files["conditionsdiseases.json"] = {condition: [{name: "Poisoned", source: "TST", entries: ["Disadvantage."]}], status: [], disease: []};
 	files["skills.json"] = {skill: []};
 	files["senses.json"] = {sense: []};
