@@ -14,9 +14,14 @@ function run (char, idx, opts) {
 	return evaluate(char, idx, opts?.sourcePolicy ? {sourcePolicy: opts.sourcePolicy} : undefined);
 }
 
+// `evaluate` lists these Decisions while a Pick or the ability scores are missing. They have no Answer in `choices`.
+const PICK_TYPES = new Set(["species", "background", "class", "abilities"]);
+
 /**
  * Store the Answer for one Decision.
  * `id` must be the id of a Decision that `evaluate` lists for this document. Other ids throw a RangeError.
+ * So do the ids "species", "background", "class" and "abilities": `pick` and `fill` set those.
+ * A value that is no option is stored but `evaluate` ignores it, so the Decision stays open.
  * `null` or an empty list removes the Answer.
  * Returns `{char, result}`: the next document and its evaluation. The input document does not change.
  */
@@ -25,6 +30,7 @@ export function answer (char, idx, id, value, opts) {
 	const choice = current.choices.find(c => c.id === id);
 	const pool = choice ? null : current.pools.find(p => p.id === id);
 	if (!choice && !pool) throw new RangeError(`Not a decision of this character: ${String(id)}`);
+	if (choice && PICK_TYPES.has(choice.type)) throw new RangeError(`Not an Answer, use pick or fill: ${id}`);
 	const next = structuredClone(char);
 	if (pool) {
 		next.pools = write(next.pools, id, value, false);
@@ -48,28 +54,30 @@ function write (store, key, value, dropEmpty) {
 const PICKS = {
 	species: {map: "races", prefixes: [/^species:/]},
 	background: {map: "backgrounds", prefixes: [/^bg:/, /^origin:/]},
-	class: {map: "classes", prefixes: [/^L\d+:/, /^feat:L\d+:/]},
+	class: {map: "classes", prefixes: []},
 };
 
-/** The type of the pick that produced a Decision. A feat Decision belongs to the pick that granted the feat. */
-const rootType = d => (d.origin?.from ?? d.origin)?.type;
+/** The pick that produced a Decision. A feat Decision belongs to the pick that granted the feat. */
+const rootOf = d => d.origin?.from ?? d.origin;
 
 /**
- * True when a Pool came from the old pick. A Pool that grants a feat has the feat origin, so `rootType` finds the pick behind it.
- * A Pool with no origin (weapon mastery, expertise) depends on the class. A subclass Pool belongs to its class.
+ * True when a Decision came from the old pick. `rootOf` finds the pick behind a feat.
+ * For a class change, only the old class counts (a multiclass character keeps the other classes), and so does its subclass.
+ * A Decision with no origin (weapon mastery, expertise, spells) depends on the class, so only a Pool can match that way.
  */
-function ownsPool (pool, which, oldClass) {
-	const type = rootType(pool);
-	if (which !== "class") return type === which;
-	if (type == null) return true;
-	const root = pool.origin?.from ?? pool.origin;
-	return (type === "class" || type === "subclass") && (root.classKey == null || root.classKey === oldClass);
+function ownsDecision (d, which, oldClass, isPool) {
+	const root = rootOf(d);
+	if (which !== "class") return root?.type === which;
+	if (root?.type == null) return isPool;
+	return (root.type === "class" || root.type === "subclass") && (root.classKey == null || root.classKey === oldClass);
 }
 
 /**
  * Change the species, the background or the level 1 class. `which` is "species", "background" or "class".
  * Every Answer that came from the old pick is deleted, so it cannot match the new pick by accident.
  * The Pools of the old pick go too, and so does the subclass Answer of the old class.
+ * A Pool that another source also feeds (a feat that adds a weapon mastery) stays, cut to the limit that is left.
+ * A class change leaves the levels and the Answers of every other class alone.
  * The same pick again changes nothing. An unknown `which` or `key` throws a RangeError.
  * Returns `{char, result}` like `answer`.
  */
@@ -81,18 +89,37 @@ export function pick (char, idx, which, key, opts) {
 	if (old === key) return {char, result: run(char, idx, opts)};
 
 	const before = run(char, idx, opts);
-	const fromOld = new Set(before.choices.filter(d => rootType(d) === which).map(d => d.id));
-	const owned = id => fromOld.has(id) || spec.prefixes.some(re => re.test(id));
-	const ownedPools = new Set(before.pools.filter(p => ownsPool(p, which, old)).map(p => p.id));
+	const levels = char.levels || [];
+	const fromOld = new Set(before.choices.filter(d => ownsDecision(d, which, old, false)).map(d => d.id));
+	// An Answer that `evaluate` no longer lists still carries its level in the id: "L5:..." or "feat:L5:...".
+	const ownsLevelId = id => {
+		const level = /^(?:feat:)?L(\d+):/.exec(id)?.[1];
+		return level != null && (levels[level - 1]?.class ?? old) === old;
+	};
+	const owned = id => fromOld.has(id) || spec.prefixes.some(re => re.test(id)) || (which === "class" && ownsLevelId(id));
 	const next = structuredClone(char);
 	next.choices = Object.fromEntries(Object.entries(next.choices || {}).filter(([id]) => !owned(id)));
-	next.pools = Object.fromEntries(Object.entries(next.pools || {}).filter(([id]) => !ownedPools.has(id)));
+	// The Pools that stay without the old class show which Pools another source feeds.
+	const rest = which === "class" ? run({...char, levels: levels.filter(l => l.class !== old)}, idx, opts) : null;
+	const ownedPools = before.pools.filter(p => ownsDecision(p, which, old, true));
+	const stays = new Map(ownedPools.filter(p => rest?.pools.some(q => q.id === p.id)).map(p => [p.id, rest.pools.find(q => q.id === p.id).limit]));
+	// A Pool that stays keeps its Answers for now: the options of one Pool can depend on another (a prepared spell on the spellbook).
+	next.pools = Object.fromEntries(Object.entries(next.pools || {}).filter(([id]) => !ownedPools.some(p => p.id === id) || stays.has(id)));
 	if (which === "class") {
-		const levels = next.levels || [];
 		next.levels = levels.length ? levels.map(l => (l.class === old ? {...l, class: key} : l)) : [{class: key, hp: null}];
 		next.subclasses = Object.fromEntries(Object.entries(next.subclasses || {}).filter(([classKey]) => classKey !== old));
 	} else {
 		next[which] = {key};
+	}
+	if (stays.size) {
+		// A shared Pool keeps the Answers that are still valid options for the new pick, up to the limit that is left.
+		const probe = run(next, idx, opts);
+		for (const p of ownedPools.filter(p => stays.has(p.id))) {
+			const options = new Set(probe.pools.find(q => q.id === p.id)?.options.map(o => String(o.value)));
+			const keep = p.value.filter(v => options.has(String(v))).slice(0, stays.get(p.id));
+			if (keep.length) next.pools[p.id] = keep;
+			else delete next.pools[p.id];
+		}
 	}
 	return {char: next, result: run(next, idx, opts)};
 }

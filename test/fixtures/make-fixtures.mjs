@@ -63,7 +63,7 @@ export function fixtureFiles () {
 	files["class/class-fighter.json"] = {
 		// "Brawler" reskins the Fighter for a setting book, like the World of Warcraft classes do.
 		class: [fighter, {name: "Brawler", source: "TSW", reskinOf: ["Fighter|TST"], includeSubclassesFrom: ["Fighter|TST"], _copy: {name: "Fighter", source: "TST"}}],
-		subclass: [{name: "Champion", shortName: "Champion", source: "TST", className: "Fighter", classSource: "TST", subclassFeatures: ["Champion|Fighter|TST|Champion|TST|3"]}],
+		subclass: [{name: "Champion", shortName: "Champion", source: "TST", className: "Fighter", classSource: "TST", subclassFeatures: ["Champion|Fighter|TST|Champion|TST|3"]}, {name: "Spellblade", shortName: "Spellblade", source: "TST", className: "Fighter", classSource: "TST", subclassFeatures: [], additionalSpells: [{known: {3: [{choose: "level=1|class=Wizard"}]}, ability: "int"}]}],
 		classFeature: ["Second Wind", "Weapon Mastery", "Action Surge", "Fighter Subclass", "Ability Score Improvement", "Extra Attack"].map((n, i) => feature(n, "Fighter", "TST", [1, 1, 2, 3, 4, 5][i])),
 		subclassFeature: [{name: "Champion", source: "TST", className: "Fighter", classSource: "TST", subclassShortName: "Champion", subclassSource: "TST", level: 3, entries: ["Test subclass.", {type: "refSubclassFeature", subclassFeature: "Improved Critical|Fighter|TST|Champion|TST|3"}]}, {name: "Improved Critical", source: "TST", className: "Fighter", classSource: "TST", subclassShortName: "Champion", subclassSource: "TST", level: 3, entries: ["Crit on 19."]}],
 	};
@@ -85,6 +85,7 @@ export function fixtureFiles () {
 		{name: "Alert", source: "TST", category: "O", entries: ["Initiative bonus."]},
 		{name: "Tough", source: "TST", category: "O", entries: ["More HP."]},
 		{name: "Initiate", source: "TST", category: "O", optionalfeatureProgression: [{name: "Test Invocations", featureType: ["EI"], progression: {"*": 1}}], entries: ["Grants a Pool."]},
+		{name: "Weapon Master", source: "TST", category: "O", entries: ["One more weapon mastery."]},
 		{name: "Ability Score Improvement", source: "TST", category: "G", prerequisite: [{level: 4}], repeatable: true, ability: [{choose: {from: ALL, amount: 2}}, {choose: {from: ALL, count: 2}}], entries: ["Increase scores."]},
 		{name: "Defense", source: "TST", category: "FS", prerequisite: [{other: "Fighting Style feature"}], entries: ["+1 AC in armor."]},
 		{name: "Archery", source: "TST", category: "FS", entries: ["+2 ranged attack."]},

@@ -135,6 +135,67 @@ test("pick: a Pool of the old pick goes with it, and a Pool of another pick stay
 	assert.deepEqual(cl.char.pools[POOL], ["test invocation|tst"], "a class change keeps the species Pool");
 });
 
+test("pick: a class change deletes the Answers of the old subclass too", () => {
+	const ID = "sub:spellblade:spells:known:3:0";
+	const c = fighter5();
+	c.subclasses["fighter|tst"] = "fighter|tst|spellblade|tst";
+	c.choices[ID] = ["bolt|tst"];
+	assert.deepEqual(decision(evaluate(c, idx), ID).value, ["bolt|tst"], "the subclass Decision exists and holds the Answer");
+	const {char} = pick(c, idx, "class", "wizard|tst");
+	assert.ok(!(ID in char.choices), "the subclass Answer is gone");
+	assert.deepEqual(char.subclasses, {});
+});
+
+test("pick: a Pool that a feat of another pick also feeds keeps the Answers that still fit", () => {
+	const c = fighter5();
+	c.choices["species:feat:0"] = "weapon master|tst";
+	const before = decision(evaluate(c, idx), "mastery");
+	assert.ok(before.limit > 3, "the feat adds one slot to the class slots");
+	const {char, result} = pick(c, idx, "class", "wizard|tst");
+	const pool = decision(result, "mastery");
+	assert.equal(pool.limit, 1, "only the feat slot is left");
+	// A Wizard cannot use a Longsword, so the first valid Answer is the Dagger.
+	assert.deepEqual(char.pools.mastery, ["dagger|tst"], "the valid Answers stay, cut to the new limit");
+	assert.deepEqual(pool.value, char.pools.mastery);
+});
+
+test("pick: a class change touches only the levels and Pools of the old class (multiclass)", () => {
+	const c = fill({
+		...fighter5(),
+		levels: [{class: "fighter|tst", hp: null}, ...Array.from({length: 4}, () => ({class: "wizard|tst", hp: null}))],
+		subclasses: {},
+		choices: {},
+		pools: {},
+	}, idx, {rand: seededRand(2)}).char;
+	const wizardChoices = Object.keys(c.choices).filter(id => id === "L5:asi" || id.startsWith("spells:wizard"));
+	const wizardPools = Object.keys(c.pools).filter(id => id.startsWith("spells:wizard|tst"));
+	assert.ok(c.choices["L5:asi"] && wizardPools.length, "the test character has Answers of the second class");
+	assert.ok(c.choices["L1:class:skill:0"], "and an Answer of the first class");
+	const {char} = pick(c, idx, "class", "brawler|tsw");
+	assert.deepEqual(char.levels.map(l => l.class), ["brawler|tsw", ...Array(4).fill("wizard|tst")]);
+	assert.ok(!("L1:class:skill:0" in char.choices), "the Answers of the old class are gone");
+	for (const id of wizardChoices) assert.deepEqual(char.choices[id], c.choices[id], `${id} stays`);
+	for (const id of wizardPools) assert.deepEqual(char.pools[id], c.pools[id], `${id} stays`);
+});
+
+test("answer: the Decisions that pick or abilities own are refused", () => {
+	const blank = newCharacter({ruleset: "2024"});
+	for (const id of ["species", "background", "class", "abilities"]) {
+		assert.ok(decision(evaluate(blank, idx), id), `${id} is a Decision of a blank character`);
+		assert.throws(() => answer(blank, idx, id, "x"), RangeError, id);
+	}
+	assert.deepEqual(blank.choices, {}, "nothing was written");
+});
+
+test("answer: a value that is no option never shows in the result", () => {
+	const {char, result} = answer(fighter5(), idx, "L1:class:skill:0", ["nonsense", "athletics"]);
+	assert.deepEqual(decision(result, "L1:class:skill:0").value, ["athletics"]);
+	assert.equal(decision(result, "L1:class:skill:0").missing, true);
+	assert.deepEqual(result, evaluate(char, idx));
+	const pool = answer(fighter5(), idx, "mastery", ["nonsense", "longsword|tst"]);
+	assert.deepEqual(decision(pool.result, "mastery").value, ["longsword|tst"]);
+});
+
 test("pick: the same pick again changes nothing; bad input is refused", () => {
 	const c = fighter5();
 	assert.deepEqual(pick(c, idx, "class", "fighter|tst").char, c);
@@ -184,7 +245,8 @@ test("fill with ids: re-rolls only the named Decisions (Choice, Pool, subclass)"
 	assert.equal(pool.char.pools.mastery.length, c.pools.mastery.length);
 	assert.deepEqual(pool.char.choices, c.choices);
 	const sub = fill(c, idx, {ids: ["subclass:fighter|tst"], rand: seededRand(3)});
-	assert.equal(sub.result.pending, 0);
+	// The new subclass can open Decisions of its own. A re-roll leaves them to the caller.
+	assert.equal(decision(sub.result, "subclass:fighter|tst").missing, false);
 	assert.deepEqual(sub.char.pools, c.pools);
 });
 
