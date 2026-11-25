@@ -63,6 +63,25 @@ The design assumes these actors:
 - The data source password is write-only in the admin page. Use `FIVETOOLS_PASS_FILE` with a Docker secret to keep it out of environment variables.
 - Data source addresses cannot point to link-local, unspecified, multicast or cloud metadata addresses. The check runs on every connection after the DNS lookup, and again for every redirect. This also stops DNS rebinding. IPv4 addresses written in IPv6 form (for example `::ffff:a9fe:a9fe`) count as IPv4. The check allows private network addresses and the same machine, because a NAS in the home network is the main use case. On a redirect to another site, the server does not send the data source password.
 
+**Backup and restore (admin only)**
+
+- The admin page downloads one gzip file with accounts, characters, parties, homebrew and the content list.
+- The file never holds these items:
+  - sessions and the device key (a backup would give its holder the signed-in sessions)
+  - caches (the server builds them again)
+  - the data source settings, including the data source password (the file would leak a secret in plain text)
+  - the registration code, the invite codes of parties and the setup token (each of them opens the server or a party)
+  - the access settings (registration mode and homebrew upload mode), so a file cannot open the server
+- Password hashes are off by default. Without hashes, the file holds no password data. After a restore on a new server, the admin resets the password of each restored account. The admin can switch hashes on. The file then lets users keep their passwords, but whoever holds it can try to guess the passwords offline. The scrypt setting makes this slow, but weak passwords still fall. Keep a file with hashes as private as the storage folder.
+- The server checks every restore file. It limits the size of the upload (64 MB) and of the unpacked data (256 MB), the nesting depth and the number of documents. It refuses keys named `__proto__`, `constructor` and `prototype`, unknown fields, unknown versions and a wrong checksum. The checksum finds damage and edits by hand. It does not prove who made the file, because anyone can compute it. The real protection is the validation: every character goes through the character validator, every homebrew file through the homebrew validator, and the other documents through checks with fixed fields and limits.
+- A restore has two steps. The preview changes nothing and returns counts, conflicts and the names of new accounts. The restore needs the confirmation code of that preview. The code covers the file and the result of the preview. If the file or the server data changes in between, the restore stops and the admin must run the preview again.
+- A restore adds data and replaces documents with the same id. It deletes nothing. It never changes an existing account, its role, its password or its sessions. So the restore cannot sign out the admin or anyone else. An account in the file that matches a local account by name maps to the local account.
+- New accounts from the file arrive with the role in the file. The preview lists new admin accounts in a warning, and the confirmation dialog repeats it. An account without a password hash cannot sign in until an admin resets its password.
+- The restore sets the trust flag of homebrew files to "not verified", so the next build treats them like new uploads. Invite codes of new parties are random.
+- Before the restore writes, the server saves its current data (with hashes) in the `pre-restore` folder of the storage. It keeps the 10 newest files. The restore stages all new files first. If this fails, nothing has changed. Then it swaps the data in memory and renames the staged files. If a rename fails, the server writes the old documents back. A marker file `restore-pending.json` exists during this step. If the server stops in the middle, it warns at the next start. The admin then restores the newest pre-restore file.
+- The server writes an `[audit]` line for each download, preview, refusal and restore. The lines hold the admin name and counts, never file content.
+- The download, the preview and the restore have rate limits.
+
 **Container**
 
 - The image runs as an unprivileged user. Only `/data` is writable. The example Compose file adds a read-only root file system, drops all Linux capabilities and sets `no-new-privileges`.
@@ -74,7 +93,7 @@ The design assumes these actors:
 2. Behind a reverse proxy, set `PUBLIC_URL` and `TRUST_PROXY=true`. Only one proxy may sit in front of the app, and it must add the client address to `X-Forwarded-For`.
 3. Do not set `TRUST_PROXY=true` without a proxy. Clients could then forge their address.
 4. Keep `REGISTRATION=closed` unless you need sign-up. Use `code` with a long code for a group.
-5. Make regular backups of the storage folder. A backup contains password hashes and the data source password. Store it as carefully as the server itself.
+5. Make regular backups of the storage folder. A backup contains password hashes and the data source password. Store it as carefully as the server itself. The backup file of the admin page is a second way: it has no secrets, and password hashes only if you switch them on.
 6. Update Node.js and the app regularly. Dependabot keeps the dependencies of the repository current.
 
 ## Known limits

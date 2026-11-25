@@ -572,3 +572,21 @@ test("admin: block an entry for the whole server", async () => {
 	await expect(list.locator(".flist__table tbody tr")).toHaveCount(9);
 	await expect(list.locator(".flist__table tbody tr", {hasText: "Practice Spell B"})).toHaveCount(0);
 });
+
+test("admin: download a backup, check it and restore it", async () => {
+	await page.goto("/#/admin");
+	const panel = page.locator(".panel", {has: page.getByRole("heading", {name: "Backup and restore"})});
+	const [download] = await Promise.all([page.waitForEvent("download"), panel.getByRole("button", {name: "Download backup"}).click()]);
+	expect(download.suggestedFilename()).toMatch(/^ledger-backup-\d{8}-\d{6}\.json\.gz$/);
+	const file = await download.path();
+	await panel.locator("#backup-file").setInputFiles(file);
+	await expect(panel.getByRole("row", {name: /^Characters/})).toBeVisible();
+	await expect(panel.getByText(/Backup from .* \(version/)).toBeVisible();
+	await panel.getByRole("button", {name: "Restore now"}).click();
+	await page.getByRole("dialog").getByRole("button", {name: "Restore now"}).click();
+	await expect(panel.getByText(/Restore finished/)).toBeVisible();
+	// A bad file shows an error and offers no restore button.
+	await panel.locator("#backup-file").setInputFiles({name: "bad.gz", mimeType: "application/gzip", buffer: Buffer.from("not a backup")});
+	await expect(panel.getByRole("alert")).toContainText("not a backup");
+	await expect(panel.getByRole("button", {name: "Restore now"})).toHaveCount(0);
+});
