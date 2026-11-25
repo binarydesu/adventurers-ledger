@@ -703,7 +703,7 @@ export function registerApi (router, deps) {
 		requireUser(ctx);
 		sendJson(ctx.res, 200, {homebrew: store.homebrew.all().map(b => ({
 			id: b.id, name: b.name, uploadedBy: usernameOf(b.uploadedBy), uploadedAt: b.uploadedAt, count: b.count, sources: b.sources,
-			mine: b.uploadedBy === ctx.user.id, verified: Boolean(b.verified), quarantined: b.quarantined ? {at: b.quarantined.at, reason: b.quarantined.reason} : null,
+			mine: b.uploadedBy === ctx.user.id, verified: Boolean(b.verified), disabled: Boolean(b.disabled), quarantined: b.quarantined ? {at: b.quarantined.at, reason: b.quarantined.reason} : null,
 		}))});
 	});
 
@@ -767,6 +767,19 @@ export function registerApi (router, deps) {
 		if (!brew) throw new HttpError(404, "not_found", "Not found");
 		console.log(`[audit] homebrew "${brew.name}" released from quarantine by "${ctx.user.username}"`);
 		sendJson(ctx.res, 200, {ok: true});
+	});
+
+	// Switch a file off or on. The uploader and admins may do this, like removing it.
+	router.add("PUT", "/api/homebrew/:id", async ctx => {
+		const user = requireUser(ctx);
+		const brew = store.homebrew.get(ctx.params.id);
+		if (!brew) throw new HttpError(404, "not_found", "Not found");
+		if (brew.uploadedBy !== user.id && user.role !== "admin") throw new HttpError(403, "forbidden", "Only the uploader or an admin can switch this");
+		const body = await readJson(ctx.req, 1024);
+		if (typeof body.enabled !== "boolean") throw new HttpError(400, "invalid", "enabled must be true or false");
+		await data.setHomebrewEnabled(brew.id, body.enabled);
+		console.log(`[audit] homebrew "${brew.name}" switched ${body.enabled ? "on" : "off"} by "${user.username}"`);
+		sendJson(ctx.res, 200, {ok: true, enabled: body.enabled});
 	});
 
 	router.add("DELETE", "/api/homebrew/:id", async ctx => {

@@ -462,6 +462,8 @@ input[aria-invalid="true"] { border-color: var(--c-danger); }
 /* ---------- Decisions: open marker, help texts, option summaries ---------- */
 .tag { display: inline-block; font-size: 11px; font-weight: 700; line-height: 1.6; padding: 0 7px; border-radius: 9px; vertical-align: middle; }
 .tag-open { background: var(--c-warning); color: #2b1a00; }
+.tag-off { margin-left: 8px; background: var(--c-border, #888); color: var(--c-text, inherit); }
+.row--off > td:first-child b { opacity: .6; }
 .tag-optional { background: var(--c-bg-alt); color: var(--c-text); border: 1px solid var(--c-border); }
 .choice__help { font-size: 13px; margin: 2px 0 6px; }
 .choice__help p { margin: 0 0 4px; }

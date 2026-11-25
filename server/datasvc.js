@@ -104,9 +104,9 @@ export class DataService {
 		return {envManaged: false, configured: true, mode: ds.mode, url: ds.url || null, user: ds.user || null, passwordSet: Boolean(ds.pass), dir: ds.dir || null, imgUrl: ds.imgUrl || null};
 	}
 
-	/** Homebrew that takes part in builds (quarantined files are skipped). */
+	/** Homebrew that takes part in builds (quarantined and switched off files are skipped). */
 	activeBrews () {
-		return this.store.homebrew.all().filter(b => !b.quarantined);
+		return this.store.homebrew.all().filter(b => !b.quarantined && !b.disabled);
 	}
 
 	/**
@@ -327,6 +327,16 @@ export class DataService {
 		await this.store.homebrew.put(doc);
 		this.rebuild();
 		return doc;
+	}
+
+	/** Switch a homebrew file off or on. The file stays stored and keeps its source ids. */
+	async setHomebrewEnabled (id, enabled) {
+		const b = this.store.homebrew.get(id);
+		if (!b) return null;
+		b.disabled = !enabled;
+		await this.store.homebrew.put(b);
+		this.rebuild();
+		return b;
 	}
 
 	async removeHomebrew (id) {

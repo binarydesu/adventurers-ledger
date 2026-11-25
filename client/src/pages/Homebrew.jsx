@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
-import {get, post, del} from "../lib/api.js";
+import {get, post, put, del} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {Spinner, Confirm, IconButton} from "../components/ui.jsx";
@@ -82,8 +82,9 @@ export function HomebrewPage () {
 			</form>
 		</div>
 		<p className="small muted">{t("brew.urlHint")}</p></>}
-		{list.length ? <table className="table"><tbody>{list.map(b => <tr key={b.id}>
-			<td><b>{b.name}</b><div className="small muted">{b.sources.map(s => s.json).join(", ")}</div>
+		{list.length ? <table className="table"><tbody>{list.map(b => <tr key={b.id} className={b.disabled ? "row--off" : undefined}>
+			<td><b>{b.name}</b>{b.disabled ? <span className="tag tag-off">{t("brew.off")}</span> : null}<div className="small muted">{b.sources.map(s => s.json).join(", ")}</div>
+				{b.disabled ? <div className="small muted">{t("brew.offHint")}</div> : null}
 				{b.quarantined ? <div className="small text-danger">{t("brew.quarantined")} <span className="muted">({b.quarantined.reason})</span></div> : null}</td>
 			<td className="small">{t("brew.entries", {count: b.count})}</td>
 			<td className="small muted">{t("brew.by", {user: b.uploadedBy})}</td>
@@ -93,6 +94,11 @@ export function HomebrewPage () {
 						await post(`/api/homebrew/${b.id}/release`).catch(e => toast(e.message, "error"));
 						await load();
 						setTimeout(loadData, 3000);
+					}} /> : null}
+					{(b.mine || isAdmin) && !b.quarantined ? <IconButton icon={b.disabled ? "eye" : "eyeoff"} label={b.disabled ? t("brew.switchOn") : t("brew.switchOff")} onClick={async () => {
+						await put(`/api/homebrew/${b.id}`, {enabled: Boolean(b.disabled)}).catch(e => toast(e.message, "error"));
+						await load();
+						setTimeout(loadData, 1500);
 					}} /> : null}
 					{b.mine || isAdmin ? <IconButton icon="trash" variant="danger" label={t("common.delete")} onClick={() => setConfirm(b)} /> : null}
 				</span>

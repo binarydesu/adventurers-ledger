@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Added**
+
+- You can switch a homebrew file off and on again on the Homebrew page. A switched-off file stays on the server, but its content leaves the data.
+
 **Fixed**
 
 - A change of species, background or class now deletes every answer and every pool answer of the old pick. Before, a Fighter changed to a Rogue kept the Fighter's skills, and the Rogue's skill list showed them as already picked.
