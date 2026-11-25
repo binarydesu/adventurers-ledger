@@ -1962,8 +1962,33 @@ function describeAbilityAlt (a) {
 	return parts.join(", ");
 }
 
-function describeProfObject (o) {
-	return Object.keys(o || {}).join(", ");
+// The 5etools keys of "any ..." proficiency options and their words (singular, plural). A Map, because the keys come from data.
+const PROF_WORDS = new Map([
+	["anyArtisansTool", ["artisan's tool", "artisan's tools"]],
+	["anyMusicalInstrument", ["musical instrument", "musical instruments"]],
+	["anyGamingSet", ["gaming set", "gaming sets"]],
+	["anyStandard", ["standard language", "standard languages"]],
+	["anyExotic", ["exotic language", "exotic languages"]],
+	["anyRare", ["rare language", "rare languages"]],
+	["anyLanguage", ["language", "languages"]],
+	["any", ["skill", "skills"]],
+]);
+
+/** A short text for one option of an either-or proficiency grant, such as {anyArtisansTool: 1}. */
+export function describeProfObject (o) {
+	return Object.entries(o && typeof o === "object" ? o : {}).map(([k, v]) => {
+		const words = PROF_WORDS.get(k);
+		if (words) {
+			const n = Number(v) || 1;
+			return n === 1 ? `one ${words[0]}` : `${n} ${words[1]}`;
+		}
+		if (k === "choose" && v && typeof v === "object") {
+			const from = (Array.isArray(v.from) ? v.from : []).map(x => displayName(String(x)));
+			const n = Number(v.count) || 1;
+			return from.length ? `${n} of: ${from.join(", ")}` : `${n} of your choice`;
+		}
+		return displayName(k);
+	}).join(", ");
 }
 
 /** Convenience wrapper. */
