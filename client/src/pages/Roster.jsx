@@ -9,6 +9,7 @@ import {evaluate} from "@shared/engine/evaluate.js";
 import {exportFoundryActor, isFoundryActor, foundryFileName, FOUNDRY_LIMITS} from "@shared/foundry.js";
 import {importFoundryActor, parseFoundryText} from "@shared/foundry-import.js";
 import {computeSummary} from "../lib/character.js";
+import {PartyAssign} from "../components/PartyAssign.jsx";
 
 export function CharPortrait ({id, has, name, classes, size = 64}) {
 	const [failed, setFailed] = useState(false);
@@ -70,6 +71,7 @@ export function RosterPage () {
 	const {toast, idx} = useApp();
 	const [list, setList] = useState(null);
 	const [confirm, setConfirm] = useState(null);
+	const [assign, setAssign] = useState(null);
 	const fileRef = useRef(null);
 	const load = useCallback(async () => {
 		try {
@@ -119,6 +121,7 @@ export function RosterPage () {
 						<IconButton icon="sheet" variant="primary" label={t("roster.sheet")} onClick={() => navigate(`/c/${c.id}/sheet`)} />
 						<IconButton icon="build" label={t("roster.build")} onClick={() => navigate(`/c/${c.id}/build`)} />
 						<IconButton icon="levelup" label={t("roster.levelUp")} onClick={() => navigate(`/c/${c.id}/levelup`)} />
+						<IconButton icon="users" label={t("roster.party")} onClick={() => setAssign(c)} />
 						<IconButton icon="print" label={t("roster.print")} onClick={() => navigate(`/c/${c.id}/print`)} />
 						<IconButton icon="clone" label={t("roster.clone")} onClick={async () => {
 							try {
@@ -145,6 +148,7 @@ export function RosterPage () {
 				</div>
 			</div>;
 		})}</div>
+		{assign ? <PartyAssign character={assign} onClose={() => setAssign(null)} onChanged={load} /> : null}
 		{confirm ? <Confirm message={t("common.confirmDelete", {name: confirm.name})} onNo={() => setConfirm(null)} onYes={async () => {
 			const c = confirm;
 			setConfirm(null);
