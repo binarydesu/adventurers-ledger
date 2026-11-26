@@ -415,7 +415,7 @@ export class Evaluation {
 		if (typeof block.ability === "string" && block.ability !== "inherit") ability = block.ability;
 		else if (block.ability === "inherit") ability = inheritAbility || null;
 		else if (block.ability?.choose) {
-			const v = this.choose({id: `${idPrefix}:spells:ability`, type: "pick", count: 1, params: {count: 1}, labelKey: "choice.spellAbility", origin, options: block.ability.choose.map(a => ({value: a, label: a}))});
+			const v = this.choose({id: `${idPrefix}:spells:ability`, type: "pick", count: 1, params: {count: 1}, labelKey: "choice.spellAbility", origin, options: block.ability.choose.map(a => ({value: a, label: a.toUpperCase()}))});
 			ability = v?.[0] || null;
 		}
 		const lvl = currentLevel ?? this.totalLevel;
@@ -1661,6 +1661,8 @@ export class Evaluation {
 				properties: props,
 				mastery,
 				duelingApplies: dueling && !ranged && !props.includes("2H"),
+				// The item key, so the sheet can open the item details.
+				ref: entry.ref || null,
 			});
 		}
 		// Unarmed strike
