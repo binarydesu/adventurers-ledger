@@ -158,22 +158,34 @@ function AbilitiesPanel ({sheet, roll, t, modeOf}) {
 	</div></div>;
 }
 
+/** The computed parts of the unarmed strike, as text lines for the details popover. */
+function unarmedLines (a, sheet, t) {
+	const ability = t(`abilityShort.${a.ability}`);
+	const mod = fmtMod(sheet.mod[a.ability]);
+	const other = a.toHit - sheet.mod[a.ability] - sheet.pb;
+	const die = /^\d+d\d+/.exec(a.damage)?.[0];
+	return [
+		t("sheet.unarmed.toHit", {total: fmtMod(a.toHit), ability, mod, pb: fmtMod(sheet.pb)}) + (other ? ` ${t("sheet.unarmed.other", {bonus: fmtMod(other)})}` : ""),
+		t("sheet.unarmed.damage", {damage: a.damage, base: die || "1", ability, mod}),
+	];
+}
+
 function AttacksPanel ({sheet, roll, t, modeOf, idx, features}) {
 	const {setPopover} = useApp();
-	// A weapon opens its item details. The unarmed strike opens the feature of the same name, when there is one.
-	const showItem = a => {
-		const entity = a.ref ? idx.items.get(a.ref) || idx.baseitems.get(a.ref) : null;
-		if (entity) setPopover({kind: "item", entity});
-		else {
-			const feature = features?.find(f => f.name === a.name);
-			if (feature) setPopover({kind: "feature", entity: feature});
-		}
+	const itemOf = a => (a.ref ? idx.items.get(a.ref) || idx.baseitems.get(a.ref) : null);
+	// A weapon opens its item details. The unarmed strike is no item, so it opens how its numbers add up.
+	const showDetails = a => {
+		const item = itemOf(a);
+		if (item) return setPopover({kind: "item", entity: item});
+		if (a.unarmed) return setPopover({kind: "feature", entity: {name: a.name, entries: unarmedLines(a, sheet, t)}});
+		const feature = features?.find(f => f.name === a.name);
+		if (feature) setPopover({kind: "feature", entity: feature});
 	};
 	return <div className="panel">
 		<div className="panel__head"><h3 className="panel__title">{t("sheet.attacks")}</h3><span className="small muted">{t("sheet.attacksPerAction", {n: sheet.attacksPerAction})}</span></div>
 		<div className="panel__body"><table className="table"><thead><tr><th /><th>{t("sheet.toHit")}</th><th>{t("sheet.damage")}</th><th>{t("sheet.range")}</th><th /></tr></thead><tbody>
 			{sheet.attacks.map(a => <tr key={a.id}>
-				<td>{(a.ref && (idx.items.has(a.ref) || idx.baseitems.has(a.ref))) || features?.some(f => f.name === a.name) ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => showItem(a)}><b>{a.name}</b> <span className="small muted">ⓘ</span></button> : <b>{a.name}</b>}{a.mastery.length ? <span className="small muted"> · {a.mastery.join(", ")}</span> : null}{!a.proficient ? <span className="small" style={{color: "var(--c-danger)"}}> (not proficient)</span> : null}</td>
+				<td>{a.unarmed || itemOf(a) || features?.some(f => f.name === a.name) ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => showDetails(a)}><b>{a.name}</b> <span className="small muted">ⓘ</span></button> : <b>{a.name}</b>}{a.mastery.length ? <span className="small muted"> · {a.mastery.join(", ")}</span> : null}{!a.proficient ? <span className="small" style={{color: "var(--c-danger)"}}> (not proficient)</span> : null}</td>
 				<td><button className="rollable" onClick={e => roll({expression: d20Expr(a.toHit), label: `${a.name} attack`, kind: "attack", mode: modeOf(e)})}>{fmtMod(a.toHit)}</button></td>
 				<td>{a.damage ? <button className="rollable" onClick={() => roll({expression: a.damage, label: `${a.name} damage`, kind: "damage"})}>{a.damage}</button> : "—"} <span className="small muted">{damageType(a.damageType)}</span>
 					{a.versatile ? <> / <button className="rollable" onClick={() => roll({expression: a.versatile, label: `${a.name} damage (two-handed)`, kind: "damage"})}>{a.versatile}</button></> : null}
@@ -191,8 +203,8 @@ function ResourcesPanel ({char, sheet, setState, t, features}) {
 	if (!sheet.resources.length) return null;
 	return <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.resources")}</h3></div>
 		<div className="panel__body"><ul className="list-plain">{sheet.resources.map(r => {
-			// The resource name opens the feature it comes from, when one has the same name.
-			const feature = features?.find(f => f.name === r.name);
+			// The resource name opens the feature it comes from. The label can differ ("Lay on Hands (pool)"), so the origin counts too.
+			const feature = features?.find(f => f.name === r.name) || features?.find(f => f.name === r.origin?.name);
 			return <li key={r.id}>
 			<span className="grow">{feature ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => setPopover({kind: "feature", entity: feature})}><b>{r.name}</b> <span className="small muted">ⓘ</span></button> : <b>{r.name}</b>} <span className="small muted">({t(`sheet.recharge.${r.recharge}`)})</span></span>
 			{r.unlimited ? <span className="small">{t("sheet.unlimited")}</span> : <Counter max={r.max} used={Math.min(r.max, used[r.id] || 0)} label={r.name} onSet={n => setState(s => {
@@ -573,7 +585,7 @@ export function SheetPage ({id}) {
 				<span className="label">{char.ruleset === "2024" ? t("sheet.inspiration") : t("sheet.inspiration2014")}</span>
 				<span className="value"><Icon name="star" size={30} /></span>
 			</button>
-			<div className="stat hitdice-box"><div className="label">{t("sheet.hitDice")}</div>
+			<div className="stat hitdice-box"><div className="label">{t("sheet.hitDice")}</div><div className="hitdice-groups">
 				{Object.entries(sheet.hitDice).map(([die, n]) => {
 					const used = Math.min(n, st.hitDiceUsed[die] || 0);
 					const left = n - used;
@@ -588,7 +600,7 @@ export function SheetPage ({id}) {
 						{C.canEditState && left > 0 ? <button className="btn btn-xs" onClick={() => spendHitDie(die)} title={t("sheet.rest.spendHitDie", {die})} aria-label={t("sheet.rest.spendHitDie", {die})}><DieIcon /></button> : null}
 					</div>;
 				})}
-			</div>
+			</div></div>
 			{cur <= 0 && sheet.hp.max > 0 ? <div className="stat"><div className="label">{t("sheet.deathSaves")}</div><div className="value small">
 				<div>{t("sheet.successes")} <Pips max={3} used={st.deathSaves.success} label={t("sheet.successes")} onSet={v => setState(s => {
 					s.deathSaves.success = v;
