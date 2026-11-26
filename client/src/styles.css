@@ -244,15 +244,15 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .sheet-name { font-family: var(--font-name); font-variant: small-caps; font-size: 28px; color: var(--c-name); line-height: 1.1; }
 .sheet-grid { display: grid; grid-template-columns: 300px 1fr; gap: 12px; align-items: start; }
 .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 6px; margin-bottom: 10px; }
-/* Every box has the same height and its content in the middle. The hit point box takes two columns. */
-.stat { border: 1px solid var(--c-border); border-radius: 4px; text-align: center; padding: 6px 4px; background: var(--c-bg); min-height: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+/* Every box has the same three rows from the top (title, value, subtitle), so they line up across boxes. The hit point box takes two columns. */
+.stat { border: 1px solid var(--c-border); border-radius: 4px; text-align: center; padding: 8px 4px 6px; background: var(--c-bg); min-height: 84px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; }
 .stat .value, .stat .label, .stat .sub { line-height: 1.15; }
-.stat .label { font-size: 11px; text-transform: uppercase; color: var(--c-muted); letter-spacing: .03em; }
-.stat .value { font-size: 22px; font-weight: 700; }
+.stat .label { font-size: 11px; text-transform: uppercase; color: var(--c-muted); letter-spacing: .03em; min-height: 26px; }
+.stat .value { font-size: 22px; font-weight: 700; min-height: 40px; display: flex; align-items: center; justify-content: center; }
+.stat .value.small { flex-direction: column; }
 .stat .value button { font: inherit; }
 .stat .sub { font-size: 11px; color: var(--c-muted); }
 .hp-box { grid-column: span 2; }
-.hp-box .value { font-size: 22px; }
 .hp-entry { display: flex; gap: 4px; align-items: center; justify-content: center; margin-top: 2px; width: 100%; }
 .hp-entry input { width: 4.8em; min-width: 0; text-align: center; font-weight: 700; }
 .hp-entry .btn { min-width: 28px; font-size: 15px; line-height: 1; }
@@ -278,17 +278,21 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .hp-bar span.hp-bar__temp { background: repeating-linear-gradient(45deg, #5aa9e6 0 4px, #3a7fc0 4px 8px); }
 .hp-temp-badge { margin-left: 6px; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 700; color: #1f4f8f; background: #d8ebff; }
 .hp-legend { margin: 4px 4px 0; line-height: 1.3; font-size: 11px; }
-.hp-fields { display: flex; gap: 10px; justify-content: center; align-items: flex-end; flex-wrap: wrap; margin: 4px 0 2px; }
-.hp-field { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.hp-fields { display: flex; gap: 10px; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
+/* The caption sits below its field, on the same line as the subtitles of the other boxes. */
+.hp-field { display: grid; grid-template-columns: 76px auto; justify-items: center; row-gap: 2px; }
+.stat .hp-field > .small { grid-area: 2 / 1; font-size: 11px; font-weight: 400; line-height: 1.15; }
+.hp-field > input { grid-area: 1 / 1; }
+.hp-field > .hp-field__row { grid-area: 1 / 1 / 2 / 3; }
 .hp-field__row { display: inline-flex; align-items: baseline; gap: 4px; }
 /* Both hit point fields have the same box. The type selectors beat the general input rules. */
-.hp-field input[type="text"], .hp-field input[type="number"] { box-sizing: border-box; width: 76px; height: 40px; padding: 0 4px; text-align: center; font-size: 20px; font-weight: 700; appearance: textfield; }
+.hp-field input[type="text"], .hp-field input[type="number"] { box-sizing: border-box; width: 76px; height: 40px; padding: 0 4px; text-align: center; font-size: 22px; font-weight: 700; appearance: textfield; }
 .hp-field input[type="number"]::-webkit-inner-spin-button, .hp-field input[type="number"]::-webkit-outer-spin-button { appearance: none; margin: 0; }
 .hp-field__row { height: 40px; align-items: center; }
-.hp-max { font-size: 14px; color: var(--c-muted); }
+.hp-max { font-size: 22px; font-weight: 700; white-space: nowrap; }
 .hitdice-groups { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 14px; }
-.hitdice-group { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 100%; }
-.hitdice-group__die { font-size: 15px; font-weight: 700; }
+.hitdice-group { display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 100%; }
+.hitdice-group__die { font-size: 22px; font-weight: 700; min-height: 40px; display: flex; align-items: center; }
 .hitdice-group .pips { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 3px; max-width: 150px; }
 .hitdice-many { display: flex; align-items: center; gap: 4px; font-size: 16px; }
 .hitdice-many .pips { display: inline-flex; }
@@ -412,7 +416,7 @@ input[aria-invalid="true"] { border-color: var(--c-danger); }
 .ability-box--btn { display: flex; flex-direction: column; align-items: center; gap: 0; font: inherit; color: inherit; cursor: pointer; min-height: 64px; }
 .ability-box--btn:hover, .stat--btn:hover, .roll-row:hover { background: var(--c-select); border-color: var(--c-link); }
 .ability-box--btn:active, .stat--btn:active, .roll-row:active { transform: translateY(1px); }
-.stat--btn { display: flex; flex-direction: column; align-items: center; justify-content: center; font: inherit; color: inherit; cursor: pointer; }
+.stat--btn { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; font: inherit; color: inherit; cursor: pointer; }
 .roll-list li { padding: 0; }
 .roll-row { display: flex; gap: 6px; align-items: center; width: 100%; min-height: 32px; padding: 3px 4px; border: 1px solid transparent; border-radius: 3px; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .roll-value { font-weight: 700; min-width: 2.5em; text-align: right; color: var(--c-link); }
