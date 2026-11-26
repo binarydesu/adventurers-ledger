@@ -86,6 +86,8 @@ export function AdminPage () {
 	const [users, setUsers] = useState([]);
 	const [newUser, setNewUser] = useState("");
 	const [notice, setNotice] = useState(null);
+	// Temporary passwords by username, shown in the user row so they are not missed at the top of the page.
+	const [temp, setTemp] = useState({});
 	const [reg, setReg] = useState({registration: "closed", registrationCode: "", homebrewUploads: "admins"});
 	const load = useCallback(async () => {
 		const [s, u] = await Promise.all([get("/api/admin/status"), get("/api/admin/users")]);
@@ -149,14 +151,22 @@ export function AdminPage () {
 				<form className="row mb" onSubmit={async e => {
 					e.preventDefault();
 					const res = await act(() => post("/api/admin/users", {username: newUser}));
-					if (res?.tempPassword) setNotice(t("admin.tempPassword", {name: res.user.username, password: res.tempPassword}));
+					if (res?.tempPassword) {
+							setNotice(t("admin.tempPassword", {name: res.user.username, password: res.tempPassword}));
+							setTemp(m => ({...m, [res.user.username]: res.tempPassword}));
+						}
 					setNewUser("");
 				}}>
 					<input type="text" placeholder={t("auth.username")} value={newUser} onChange={e => setNewUser(e.target.value)} required maxLength={32} />
 					<button className="btn btn-sm btn-primary">{t("admin.addUser")}</button>
 				</form>
 				<table className="table"><tbody>{users.map(u => <tr key={u.id}>
-					<td>{u.username}{u.disabled ? " (disabled)" : ""}</td>
+					<td>{u.username}{u.disabled ? " (disabled)" : ""}
+							{temp[u.username] ? <div className="row small" role="status" data-testid="temp-password">
+								<span>{t("admin.tempPasswordRow")} <code>{temp[u.username]}</code></span>
+								<button type="button" className="btn btn-xs" onClick={() => setTemp(m => { const next = {...m}; delete next[u.username]; return next; })}>{t("admin.hideTempPassword")}</button>
+							</div> : null}
+						</td>
 					<td className="muted">{u.role}</td>
 					<td className="right">
 						{u.id !== session.user.id ? <>
@@ -164,7 +174,10 @@ export function AdminPage () {
 							<button className="btn btn-xs" onClick={() => act(() => patch(`/api/admin/users/${u.id}`, {disabled: !u.disabled}))}>{u.disabled ? t("admin.enable") : t("admin.disable")}</button>{" "}
 							<button className="btn btn-xs" onClick={async () => {
 								const res = await act(() => patch(`/api/admin/users/${u.id}`, {resetPassword: true}));
-								if (res?.tempPassword) setNotice(t("admin.tempPassword", {name: u.username, password: res.tempPassword}));
+								if (res?.tempPassword) {
+										setNotice(t("admin.tempPassword", {name: u.username, password: res.tempPassword}));
+										setTemp(m => ({...m, [u.username]: res.tempPassword}));
+									}
 							}}>{t("admin.resetPassword")}</button>
 						</> : null}
 					</td>

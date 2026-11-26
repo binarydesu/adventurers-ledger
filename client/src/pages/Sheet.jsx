@@ -1,5 +1,5 @@
 // Character sheet with play mode (HP, slots, resources, conditions, rests) and dice rolling.
-import {useEffect, useMemo, useState} from "react";
+import {Fragment, useEffect, useMemo, useRef, useState} from "react";
 import {useApp} from "../lib/app.jsx";
 import {FilterList, itemColumns, itemFilterDefs, itemRow} from "../components/FilterList.jsx";
 import {useT} from "../i18n/index.js";
@@ -34,7 +34,11 @@ function HpBox ({char, sheet, setState, t}) {
 	const cur = st.hp.current ?? max;
 	const [text, setText] = useState("");
 	const [invalid, setInvalid] = useState(false);
-	const pct = max ? Math.max(0, Math.min(100, (cur / max) * 100)) : 0;
+	const temp = st.hp.temp || 0;
+	// One scale for both segments: the bar is as long as the larger of max HP and current plus temporary HP.
+	const scale = Math.max(max, cur + temp) || 1;
+	const pct = Math.max(0, Math.min(100, (cur / scale) * 100));
+	const tempPct = Math.max(0, Math.min(100 - pct, (temp / scale) * 100));
 	// One field: "-5" is damage, "+8" is healing, "=12" sets the value and "t4" gives temporary hit points.
 	// The - and + buttons use a number without a sign. Enter applies the typed sign, or damage without one.
 	const apply = fallbackKind => {
@@ -46,8 +50,9 @@ function HpBox ({char, sheet, setState, t}) {
 	};
 	return <div className="stat hp-box">
 		<div className="label">{t("sheet.hp")}</div>
-		<div className="value">{cur} <span className="small muted">/ {max}</span>{st.hp.temp ? <span className="small" title={t("sheet.tempHp")}> +{st.hp.temp}</span> : null}</div>
-		<div className="hp-bar"><span className={pct <= 25 ? "crit" : pct <= 50 ? "low" : ""} style={{width: `${pct}%`}} /></div>
+		<div className="value">{cur} <span className="small muted">/ {max}</span>{temp ? <span className="hp-temp-badge" title={t("sheet.tempHp")}>+{temp} {t("sheet.tempHpShort")}</span> : null}</div>
+		<div className="hp-bar" role="img" aria-label={`${cur} / ${max}${temp ? `, +${temp} ${t("sheet.tempHpShort")}` : ""}`}><span className={pct <= 25 ? "crit" : pct <= 50 ? "low" : ""} style={{width: `${pct}%`}} />{temp ? <span className="hp-bar__temp" style={{width: `${tempPct}%`}} /> : null}</div>
+			<div className="hp-legend small muted">{t("sheet.hpLegend")}</div>
 		<div className="hp-entry">
 			<button type="button" className="btn btn-xs btn-danger" aria-label={t("sheet.damageBtn")} title={t("sheet.damageBtn")} onClick={() => apply("damage")}>{"−"}</button>
 			<input type="text" autoComplete="off" spellCheck={false} className={invalid ? "invalid" : ""} value={text} placeholder="−5  +8" aria-label={t("sheet.damageHeal")} aria-invalid={invalid} title={t("sheet.hpInputHelp")}
@@ -124,12 +129,17 @@ function AbilitiesPanel ({sheet, roll, t, modeOf}) {
 	</div></div>;
 }
 
-function AttacksPanel ({sheet, roll, t, modeOf}) {
+function AttacksPanel ({sheet, roll, t, modeOf, idx}) {
+	const {setPopover} = useApp();
+	const showItem = a => {
+		const entity = a.ref ? idx.items.get(a.ref) || idx.baseitems.get(a.ref) : null;
+		if (entity) setPopover({kind: "item", entity});
+	};
 	return <div className="panel">
 		<div className="panel__head"><h3 className="panel__title">{t("sheet.attacks")}</h3><span className="small muted">{t("sheet.attacksPerAction", {n: sheet.attacksPerAction})}</span></div>
 		<div className="panel__body"><table className="table"><thead><tr><th /><th>{t("sheet.toHit")}</th><th>{t("sheet.damage")}</th><th /></tr></thead><tbody>
 			{sheet.attacks.map(a => <tr key={a.id}>
-				<td><b>{a.name}</b>{a.mastery.length ? <span className="small muted"> · {a.mastery.join(", ")}</span> : null}{a.range ? <span className="small muted"> · {a.range} ft.</span> : null}{!a.proficient ? <span className="small" style={{color: "var(--c-danger)"}}> (not proficient)</span> : null}</td>
+				<td>{a.ref && (idx.items.has(a.ref) || idx.baseitems.has(a.ref)) ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => showItem(a)}><b>{a.name}</b> <span className="small muted">ⓘ</span></button> : <b>{a.name}</b>}{a.mastery.length ? <span className="small muted"> · {a.mastery.join(", ")}</span> : null}{a.range ? <span className="small muted"> · {a.range} ft.</span> : null}{!a.proficient ? <span className="small" style={{color: "var(--c-danger)"}}> (not proficient)</span> : null}</td>
 				<td><button className="rollable" onClick={e => roll({expression: d20Expr(a.toHit), label: `${a.name} attack`, kind: "attack", mode: modeOf(e)})}>{fmtMod(a.toHit)}</button></td>
 				<td>{a.damage ? <button className="rollable" onClick={() => roll({expression: a.damage, label: `${a.name} damage`, kind: "damage"})}>{a.damage}</button> : "—"} <span className="small muted">{damageType(a.damageType)}</span>
 					{a.versatile ? <> / <button className="rollable" onClick={() => roll({expression: a.versatile, label: `${a.name} damage (two-handed)`, kind: "damage"})}>{a.versatile}</button></> : null}
@@ -211,7 +221,7 @@ function SpellsTab ({char, sheet, result, setState, roll, t, idx}) {
 				s.slotsUsed[i] = v;
 			})} /></li> : null))}
 		</ul></div></div> : null}
-		{sc.pact ? <div className="panel"><div className="panel__body row"><span className="grow">{t("sheet.pactSlots", {level: sc.pact.level})}</span><Pips max={sc.pact.count} used={Math.min(sc.pact.count, st.pactUsed || 0)} label="pact" onSet={v => setState(s => {
+		{sc.pact ? <div className="panel"><div className="panel__body row"><span className="grow">{t("sheet.pactSlots", {level: sc.pact.level})}</span><Pips variant="orb" max={sc.pact.count} used={Math.min(sc.pact.count, st.pactUsed || 0)} label="pact" onSet={v => setState(s => {
 			s.pactUsed = v;
 		})} /></div></div> : null}
 		{sc.classes.map(b => {
@@ -243,6 +253,7 @@ function SpellsTab ({char, sheet, result, setState, roll, t, idx}) {
 }
 
 function FeaturesTab ({result, t}) {
+	const wrap = useRef(null);
 	const groups = useMemo(() => {
 		const out = new Map();
 		for (const f of result.features) {
@@ -254,13 +265,25 @@ function FeaturesTab ({result, t}) {
 		}
 		return [...out.entries()];
 	}, [result, t]);
-	return groups.map(([label, fs]) => <div key={label} className="panel">
-		<div className="panel__head"><h3 className="panel__title">{label}</h3></div>
+	// Open or close every feature on the page, or only the ones in one category.
+		const setOpen = (open, root) => root?.querySelectorAll("details.feature").forEach(d => {
+			d.open = open;
+		});
+		return <div ref={wrap}>
+			<div className="row small feature-tools" role="group" aria-label={t("sheet.features")}>
+				<button type="button" className="btn btn-sm" onClick={() => setOpen(true, wrap.current)}>{"▾ "}{t("sheet.expandAll")}</button>
+				<button type="button" className="btn btn-sm" onClick={() => setOpen(false, wrap.current)}>{"▸ "}{t("sheet.collapseAll")}</button>
+			</div>
+			{groups.map(([label, fs]) => <div key={label} className="panel">
+		<div className="panel__head"><h3 className="panel__title">{label}</h3><span className="grow" />
+				<button type="button" className="plain-btn small" aria-label={`${t("sheet.expandCategory")}: ${label}`} onClick={e => setOpen(true, e.currentTarget.closest(".panel"))}>{"▾"}</button>
+				<button type="button" className="plain-btn small" aria-label={`${t("sheet.collapseCategory")}: ${label}`} onClick={e => setOpen(false, e.currentTarget.closest(".panel"))}>{"▸"}</button></div>
 		<div className="panel__body">{fs.map((f, i) => <details key={`${f.name}${i}`} className="feature">
 			<summary><span className="name">{f.name}</span>{f.origin?.level ? <span className="small muted">{t("common.level")} {f.origin.level}</span> : null}<SourceBadge source={f.source} /></summary>
 			<div className="body"><Entries entries={f.entries} ctx={{label: f.name}} /></div>
 		</details>)}</div>
-	</div>);
+	</div>)}
+		</div>;
 }
 
 function InventoryTab ({char, sheet, update, readOnly, t, idx}) {
@@ -492,6 +515,10 @@ export function SheetPage ({id}) {
 			<button type="button" className="stat stat--btn" onClick={e => roll({expression: d20Expr(sheet.initiative), label: t("sheet.initiative"), kind: "initiative", mode: modeOf(e)})}><span className="label">{t("sheet.initiative")}</span><span className="value">{fmtMod(sheet.initiative)}</span></button>
 			<div className="stat"><div className="label">{t("sheet.speed")}</div><div className="value">{sheet.speed.walk}</div><div className="sub">{Object.entries(sheet.speed).filter(([k, v]) => k !== "walk" && v).map(([k, v]) => `${k} ${v}`).join(", ") || "ft."}</div></div>
 			<div className="stat"><div className="label">{t("sheet.pb")}</div><div className="value">{fmtMod(sheet.pb || profBonus(1))}</div></div>
+			{sheet.spellcasting?.classes.map(b => <Fragment key={b.classKey}>
+				<div className="stat" title={`${b.className}: ${t("sheet.spellDc")}`}><div className="label">{t("sheet.spellDc")}</div><div className="value">{b.dc}</div><div className="sub">{b.ability.toUpperCase()}</div></div>
+				<button type="button" className="stat stat--btn" title={`${b.className}: ${t("sheet.spellAttack")}`} onClick={e => roll({expression: d20Expr(b.attack), label: `${b.className} spell attack`, kind: "attack", mode: modeOf(e)})}><span className="label">{t("sheet.spellAttack")}</span><span className="value">{fmtMod(b.attack)}</span></button>
+			</Fragment>)}
 			<button type="button" className={`stat stat--btn stat--inspiration${st.inspiration ? " on" : ""}`} aria-pressed={st.inspiration} disabled={!C.canEditState} title={t("sheet.inspirationHelp")}
 				onClick={() => setState(s => {
 					s.inspiration = !s.inspiration;
@@ -499,7 +526,16 @@ export function SheetPage ({id}) {
 				<span className="label">{char.ruleset === "2024" ? t("sheet.inspiration") : t("sheet.inspiration2014")}</span>
 				<span className="value"><Icon name="star" size={30} /></span>
 			</button>
-			<div className="stat"><div className="label">{t("sheet.hitDice")}</div><div className="value small">{Object.entries(sheet.hitDice).map(([die, n]) => <div key={die}>{n - (st.hitDiceUsed[die] || 0)}/{n}{die} {C.canEditState && n - (st.hitDiceUsed[die] || 0) > 0 ? <button className="btn btn-xs" onClick={() => spendHitDie(die)} title={t("sheet.rest.spendHitDie", {die})}><DieIcon /></button> : null}</div>)}</div></div>
+			<div className="stat"><div className="label">{t("sheet.hitDice")}</div><div className="value small">{Object.entries(sheet.hitDice).map(([die, n]) => {
+				const used = Math.min(n, st.hitDiceUsed[die] || 0);
+				return <div key={die} className="hitdice-row">
+					<span className="hitdice-row__die" title={t("sheet.hitDiceLeft", {left: n - used, total: n, die})}><b>{n - used}</b>/{n} {die}</span>
+					<Pips variant="gem" max={n} used={used} label={t("sheet.hitDice")} onSet={v => setState(s => {
+						s.hitDiceUsed[die] = v;
+					})} />
+					{C.canEditState && n - used > 0 ? <button className="btn btn-xs" onClick={() => spendHitDie(die)} title={t("sheet.rest.spendHitDie", {die})} aria-label={t("sheet.rest.spendHitDie", {die})}><DieIcon /></button> : null}
+				</div>;
+			})}</div></div>
 			{cur <= 0 && sheet.hp.max > 0 ? <div className="stat"><div className="label">{t("sheet.deathSaves")}</div><div className="value small">
 				<div>{t("sheet.successes")} <Pips max={3} used={st.deathSaves.success} label={t("sheet.successes")} onSet={v => setState(s => {
 					s.deathSaves.success = v;
@@ -515,7 +551,7 @@ export function SheetPage ({id}) {
 			<div>
 				<div className="tabs" role="tablist">{["main", "spells", "features", "inventory", "details", ...(readOnly ? [] : ["journal"]), "settings"].map(k => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>{t(`sheet.tab.${k}`)}</button>)}</div>
 				{tab === "main" ? <>
-					<AttacksPanel sheet={sheet} roll={roll} t={t} modeOf={modeOf} />
+					<AttacksPanel sheet={sheet} roll={roll} t={t} modeOf={modeOf} idx={idx} />
 					<ResourcesPanel char={char} sheet={sheet} setState={setState} t={t} />
 					<ConditionsPanel char={char} sheet={sheet} setState={setState} t={t} idx={idx} />
 				</> : null}
