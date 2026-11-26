@@ -44,37 +44,38 @@ test("quick build produces a ready-to-play character", async () => {
 });
 
 test("damage and healing update hit points", async () => {
-	const hp = page.locator(".hp-box .value");
-	const before = await hp.textContent();
-	const max = Number(before.split("/")[1]);
-	await page.fill("input[aria-label='Damage / heal']", "5");
-	await page.getByRole("button", {name: "Damage"}).click();
-	await expect(hp).toContainText(`${max - 5}`);
-	await page.fill("input[aria-label='Damage / heal']", "5");
-	await page.getByRole("button", {name: "Heal"}).click();
-	await expect(hp).toContainText(`${max} `);
-	// One field takes the sign: -4 is damage, +4 is healing, t3 gives temporary hit points.
-	const field = page.locator("input[aria-label='Damage / heal']");
-	await field.fill("-4");
-	await field.press("Enter");
-	await expect(hp).toContainText(`${max - 4}`);
-	await expect(field).toHaveValue("");
-	await field.fill("+4");
-	await field.press("Enter");
-	await expect(hp).toContainText(`${max} `);
-	await field.fill("t3");
-	await field.press("Enter");
-	await expect(hp).toContainText("+3");
-	await field.fill("-3");
-	await field.press("Enter");
-	await expect(hp).not.toContainText("+3");
-	await expect(hp).toContainText(`${max} `);
-	// Text that is no number marks the field and changes nothing.
-	await field.fill("abc");
-	await field.press("Enter");
-	await expect(field).toHaveAttribute("aria-invalid", "true");
-	await expect(hp).toContainText(`${max} `);
-	await field.fill("");
+	// The current field takes -5 (damage, temporary HP first), +5 (healing) or a plain number (set). Temporary HP has its own field.
+	const cur = page.getByLabel("Current", {exact: true});
+	const temp = page.getByLabel("Temp", {exact: true});
+	const max = Number((await page.locator(".hp-max").textContent()).replace("/", "").trim());
+	await cur.fill("-5");
+	await cur.press("Enter");
+	await expect(cur).toHaveValue(`${max - 5}`);
+	await cur.fill("+5");
+	await cur.press("Enter");
+	await expect(cur).toHaveValue(`${max}`);
+	await temp.fill("3");
+	await temp.press("Tab");
+	await expect(temp).toHaveValue("3");
+	// Damage takes temporary HP first, so the current value stays.
+	await cur.fill("-2");
+	await cur.press("Enter");
+	await expect(temp).toHaveValue("1");
+	await expect(cur).toHaveValue(`${max}`);
+	// Damage above the temporary HP reaches the current HP.
+	await cur.fill("-4");
+	await cur.press("Enter");
+	await expect(temp).toHaveValue("0");
+	await expect(cur).toHaveValue(`${max - 3}`);
+	await cur.fill(`${max}`);
+	await cur.press("Enter");
+	await expect(cur).toHaveValue(`${max}`);
+	// Text that is no number marks the field and changes nothing; Escape restores the value.
+	await cur.fill("abc");
+	await cur.press("Enter");
+	await expect(cur).toHaveAttribute("aria-invalid", "true");
+	await cur.press("Escape");
+	await expect(cur).toHaveValue(`${max}`);
 });
 
 test("sheet: inspiration is a button that lights up", async () => {

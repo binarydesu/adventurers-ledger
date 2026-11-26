@@ -39,29 +39,58 @@ function HpBox ({char, sheet, setState, t}) {
 	const scale = Math.max(max, cur + temp) || 1;
 	const pct = Math.max(0, Math.min(100, (cur / scale) * 100));
 	const tempPct = Math.max(0, Math.min(100 - pct, (temp / scale) * 100));
-	// One field: "-5" is damage, "+8" is healing, "=12" sets the value and "t4" gives temporary hit points.
-	// The - and + buttons use a number without a sign. Enter applies the typed sign, or damage without one.
-	const apply = fallbackKind => {
-		const op = parseHpText(text, fallbackKind);
+	const [editing, setEditing] = useState(false);
+	// The current field takes "-5" (damage: temporary HP first, then current HP), "+8" (healing), "=12" (set) or a plain number (set).
+	// Enter or leaving the field applies the entry. Temporary HP has its own field.
+	const apply = () => {
+		const raw = text.trim();
+		const op = /^\d+$/.test(raw) ? {kind: "set", n: Number(raw)} : parseHpText(raw, "damage");
+		if (raw === "") return setEditing(false);
 		if (!op) return setInvalid(true);
 		setState(s => applyHpOp(s, max, op));
 		setText("");
 		setInvalid(false);
+		setEditing(false);
 	};
+	const setTemp = n => setState(s => {
+		s.hp.temp = Math.max(0, Math.min(999, n));
+	});
 	return <div className="stat hp-box">
 		<div className="label">{t("sheet.hp")}</div>
-		<div className="value">{cur} <span className="small muted">/ {max}</span>{temp ? <span className="hp-temp-badge" title={t("sheet.tempHp")}>+{temp} {t("sheet.tempHpShort")}</span> : null}</div>
-		<div className="hp-bar" role="img" aria-label={`${cur} / ${max}${temp ? `, +${temp} ${t("sheet.tempHpShort")}` : ""}`}><span className={pct <= 25 ? "crit" : pct <= 50 ? "low" : ""} style={{width: `${pct}%`}} />{temp ? <span className="hp-bar__temp" style={{width: `${tempPct}%`}} /> : null}</div>
-			<div className="hp-legend small muted">{t("sheet.hpLegend")}</div>
-		<div className="hp-entry">
-			<button type="button" className="btn btn-xs btn-danger" aria-label={t("sheet.damageBtn")} title={t("sheet.damageBtn")} onClick={() => apply("damage")}>{"−"}</button>
-			<input type="text" autoComplete="off" spellCheck={false} className={invalid ? "invalid" : ""} value={text} placeholder="−5  +8" aria-label={t("sheet.damageHeal")} aria-invalid={invalid} title={t("sheet.hpInputHelp")}
-				onChange={e => {
-					setText(e.target.value);
-					setInvalid(false);
-				}} onKeyDown={e => e.key === "Enter" && apply("damage")} />
-			<button type="button" className="btn btn-xs btn-success" aria-label={t("sheet.healBtn")} title={t("sheet.healBtn")} onClick={() => apply("heal")}>{"+"}</button>
+		<div className="hp-fields">
+			<label className="hp-field">
+				<span className="small muted">{t("sheet.hpCurrent")}</span>
+				<span className="hp-field__row">
+					<input type="text" inputMode="numeric" autoComplete="off" spellCheck={false} className={`hp-current${invalid ? " invalid" : ""}`}
+						value={editing ? text : String(cur)} aria-label={t("sheet.hpCurrent")} aria-invalid={invalid} title={t("sheet.hpInputHelp")}
+						onFocus={e => {
+							setEditing(true);
+							setText("");
+							e.currentTarget.select();
+						}}
+						onChange={e => {
+							setText(e.target.value);
+							setInvalid(false);
+						}}
+						onBlur={() => editing && apply()}
+						onKeyDown={e => {
+							if (e.key === "Enter") e.currentTarget.blur();
+							if (e.key === "Escape") {
+								setText("");
+								setEditing(false);
+								e.currentTarget.blur();
+							}
+						}} />
+					<span className="hp-max">/ {max}</span>
+				</span>
+			</label>
+			<label className="hp-field">
+				<span className="small muted">{t("sheet.tempHp")}</span>
+				<IntField className="hp-temp" min={0} max={999} value={temp} aria-label={t("sheet.tempHp")} onCommit={setTemp} />
+			</label>
 		</div>
+		<div className="hp-bar" role="img" aria-label={`${cur} / ${max}${temp ? `, +${temp} ${t("sheet.tempHpShort")}` : ""}`}><span className={pct <= 25 ? "crit" : pct <= 50 ? "low" : ""} style={{width: `${pct}%`}} />{temp ? <span className="hp-bar__temp" style={{width: `${tempPct}%`}} /> : null}</div>
+		<div className="hp-legend small muted">{t("sheet.hpLegend")}</div>
 	</div>;
 }
 
@@ -129,37 +158,48 @@ function AbilitiesPanel ({sheet, roll, t, modeOf}) {
 	</div></div>;
 }
 
-function AttacksPanel ({sheet, roll, t, modeOf, idx}) {
+function AttacksPanel ({sheet, roll, t, modeOf, idx, features}) {
 	const {setPopover} = useApp();
+	// A weapon opens its item details. The unarmed strike opens the feature of the same name, when there is one.
 	const showItem = a => {
 		const entity = a.ref ? idx.items.get(a.ref) || idx.baseitems.get(a.ref) : null;
 		if (entity) setPopover({kind: "item", entity});
+		else {
+			const feature = features?.find(f => f.name === a.name);
+			if (feature) setPopover({kind: "feature", entity: feature});
+		}
 	};
 	return <div className="panel">
 		<div className="panel__head"><h3 className="panel__title">{t("sheet.attacks")}</h3><span className="small muted">{t("sheet.attacksPerAction", {n: sheet.attacksPerAction})}</span></div>
-		<div className="panel__body"><table className="table"><thead><tr><th /><th>{t("sheet.toHit")}</th><th>{t("sheet.damage")}</th><th /></tr></thead><tbody>
+		<div className="panel__body"><table className="table"><thead><tr><th /><th>{t("sheet.toHit")}</th><th>{t("sheet.damage")}</th><th>{t("sheet.range")}</th><th /></tr></thead><tbody>
 			{sheet.attacks.map(a => <tr key={a.id}>
-				<td>{a.ref && (idx.items.has(a.ref) || idx.baseitems.has(a.ref)) ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => showItem(a)}><b>{a.name}</b> <span className="small muted">ⓘ</span></button> : <b>{a.name}</b>}{a.mastery.length ? <span className="small muted"> · {a.mastery.join(", ")}</span> : null}{a.range ? <span className="small muted"> · {a.range} ft.</span> : null}{!a.proficient ? <span className="small" style={{color: "var(--c-danger)"}}> (not proficient)</span> : null}</td>
+				<td>{(a.ref && (idx.items.has(a.ref) || idx.baseitems.has(a.ref))) || features?.some(f => f.name === a.name) ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => showItem(a)}><b>{a.name}</b> <span className="small muted">ⓘ</span></button> : <b>{a.name}</b>}{a.mastery.length ? <span className="small muted"> · {a.mastery.join(", ")}</span> : null}{!a.proficient ? <span className="small" style={{color: "var(--c-danger)"}}> (not proficient)</span> : null}</td>
 				<td><button className="rollable" onClick={e => roll({expression: d20Expr(a.toHit), label: `${a.name} attack`, kind: "attack", mode: modeOf(e)})}>{fmtMod(a.toHit)}</button></td>
 				<td>{a.damage ? <button className="rollable" onClick={() => roll({expression: a.damage, label: `${a.name} damage`, kind: "damage"})}>{a.damage}</button> : "—"} <span className="small muted">{damageType(a.damageType)}</span>
 					{a.versatile ? <> / <button className="rollable" onClick={() => roll({expression: a.versatile, label: `${a.name} damage (two-handed)`, kind: "damage"})}>{a.versatile}</button></> : null}
 					{a.thrownDamage ? <> / <button className="rollable" title={t("sheet.thrown")} onClick={() => roll({expression: a.thrownDamage, label: `${a.name} damage (thrown)`, kind: "damage"})}>{a.thrownDamage}</button> <span className="small muted">{t("sheet.thrown")}</span></> : null}</td>
-				<td className="small muted">{a.duelingApplies ? "+2 Dueling" : ""}</td>
+				<td className="small muted nowrap">{a.range ? `${a.range} ft.` : "—"}</td>
+					<td className="small muted">{a.duelingApplies ? "+2 Dueling" : ""}</td>
 			</tr>)}
 		</tbody></table></div>
 	</div>;
 }
 
-function ResourcesPanel ({char, sheet, setState, t}) {
+function ResourcesPanel ({char, sheet, setState, t, features}) {
+	const {setPopover} = useApp();
 	const used = char.state?.resourcesUsed || {};
 	if (!sheet.resources.length) return null;
 	return <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.resources")}</h3></div>
-		<div className="panel__body"><ul className="list-plain">{sheet.resources.map(r => <li key={r.id}>
-			<span className="grow">{r.name} <span className="small muted">({t(`sheet.recharge.${r.recharge}`)})</span></span>
+		<div className="panel__body"><ul className="list-plain">{sheet.resources.map(r => {
+			// The resource name opens the feature it comes from, when one has the same name.
+			const feature = features?.find(f => f.name === r.name);
+			return <li key={r.id}>
+			<span className="grow">{feature ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => setPopover({kind: "feature", entity: feature})}><b>{r.name}</b> <span className="small muted">ⓘ</span></button> : <b>{r.name}</b>} <span className="small muted">({t(`sheet.recharge.${r.recharge}`)})</span></span>
 			{r.unlimited ? <span className="small">{t("sheet.unlimited")}</span> : <Counter max={r.max} used={Math.min(r.max, used[r.id] || 0)} label={r.name} onSet={n => setState(s => {
 				s.resourcesUsed[r.id] = n;
 			})} />}
-		</li>)}</ul></div>
+		</li>;
+		})}</ul></div>
 	</div>;
 }
 
@@ -286,6 +326,13 @@ function FeaturesTab ({result, t}) {
 		</div>;
 }
 
+/** A symbol that toggles on a click: filled when on, outlined when off. The label is the tooltip and the accessible name. */
+function SymbolToggle ({icon, on, disabled, label, onToggle}) {
+	return <button type="button" className={`symbol-toggle${on ? " on" : ""}`} aria-pressed={on} aria-label={label} title={label} disabled={disabled} onClick={onToggle}>
+		<Icon name={icon} size={20} />
+	</button>;
+}
+
 function InventoryTab ({char, sheet, update, readOnly, t, idx}) {
 	const {setPopover} = useApp();
 	const [custom, setCustom] = useState("");
@@ -344,8 +391,8 @@ function InventoryTab ({char, sheet, update, readOnly, t, idx}) {
 				{sheet.inventory.map((it, i) => {
 					const entry = inv.find(e => e.id === it.id);
 					return <tr key={it.id || i}>
-						<td><input type="checkbox" disabled={readOnly} checked={it.equipped} onChange={e => setInv(inv.map(x => (x.id === it.id ? {...x, equipped: e.target.checked} : x)))} aria-label={t("sheet.equipped")} /></td>
-						<td>{it.reqAttune ? <input type="checkbox" disabled={readOnly} checked={it.attuned} onChange={e => setInv(inv.map(x => (x.id === it.id ? {...x, attuned: e.target.checked} : x)))} aria-label={t("sheet.attuned")} /> : null}</td>
+						<td><SymbolToggle icon="shield" on={!!it.equipped} disabled={readOnly} label={t("sheet.equipped")} onToggle={() => setInv(inv.map(x => (x.id === it.id ? {...x, equipped: !x.equipped} : x)))} /></td>
+						<td>{it.reqAttune ? <SymbolToggle icon="attune" on={!!it.attuned} disabled={readOnly} label={t("sheet.attuned")} onToggle={() => setInv(inv.map(x => (x.id === it.id ? {...x, attuned: !x.attuned} : x)))} /> : null}</td>
 						<td><button className="rd__ref" onClick={() => setPopover({kind: "item", entity: idx.items.get(entry?.ref) || idx.baseitems.get(entry?.ref) || {name: it.name, source: it.source, entries: it.entries}})}>{it.name}</button> <SourceBadge source={it.source} /></td>
 						<td><IntField min={0} max={99999} disabled={readOnly} value={it.qty} onCommit={n => setInv(inv.map(x => (x.id === it.id ? {...x, qty: n} : x)))} style={{width: 64}} aria-label={t("sheet.qtyOf", {name: it.name})} /></td>
 						<td>{readOnly ? null : <button className="plain-btn" aria-label={t("common.remove")} onClick={() => setInv(inv.filter(x => x.id !== it.id))}>{"✕"}</button>}</td>
@@ -526,16 +573,22 @@ export function SheetPage ({id}) {
 				<span className="label">{char.ruleset === "2024" ? t("sheet.inspiration") : t("sheet.inspiration2014")}</span>
 				<span className="value"><Icon name="star" size={30} /></span>
 			</button>
-			<div className="stat"><div className="label">{t("sheet.hitDice")}</div><div className="value small">{Object.entries(sheet.hitDice).map(([die, n]) => {
-				const used = Math.min(n, st.hitDiceUsed[die] || 0);
-				return <div key={die} className="hitdice-row">
-					<span className="hitdice-row__die" title={t("sheet.hitDiceLeft", {left: n - used, total: n, die})}><b>{n - used}</b>/{n} {die}</span>
-					<Pips variant="gem" max={n} used={used} label={t("sheet.hitDice")} onSet={v => setState(s => {
-						s.hitDiceUsed[die] = v;
-					})} />
-					{C.canEditState && n - used > 0 ? <button className="btn btn-xs" onClick={() => spendHitDie(die)} title={t("sheet.rest.spendHitDie", {die})} aria-label={t("sheet.rest.spendHitDie", {die})}><DieIcon /></button> : null}
-				</div>;
-			})}</div></div>
+			<div className="stat hitdice-box"><div className="label">{t("sheet.hitDice")}</div>
+				{Object.entries(sheet.hitDice).map(([die, n]) => {
+					const used = Math.min(n, st.hitDiceUsed[die] || 0);
+					const left = n - used;
+					const many = n > 8;
+					return <div key={die} className="hitdice-group" title={t("sheet.hitDiceLeft", {left, total: n, die})}>
+						<div className="hitdice-group__die">{die}</div>
+						{many ? <div className="hitdice-many" role="img" aria-label={t("sheet.hitDiceLeft", {left, total: n, die})}><b>{left}×</b><span className="pips"><span className="pip pip--gem" /></span></div>
+							: <Pips variant="gem" max={n} used={used} label={t("sheet.hitDice")} onSet={v => setState(s => {
+								s.hitDiceUsed[die] = v;
+							})} />}
+						<div className="small muted">{left}/{n}</div>
+						{C.canEditState && left > 0 ? <button className="btn btn-xs" onClick={() => spendHitDie(die)} title={t("sheet.rest.spendHitDie", {die})} aria-label={t("sheet.rest.spendHitDie", {die})}><DieIcon /></button> : null}
+					</div>;
+				})}
+			</div>
 			{cur <= 0 && sheet.hp.max > 0 ? <div className="stat"><div className="label">{t("sheet.deathSaves")}</div><div className="value small">
 				<div>{t("sheet.successes")} <Pips max={3} used={st.deathSaves.success} label={t("sheet.successes")} onSet={v => setState(s => {
 					s.deathSaves.success = v;
@@ -551,8 +604,8 @@ export function SheetPage ({id}) {
 			<div>
 				<div className="tabs" role="tablist">{["main", "spells", "features", "inventory", "details", ...(readOnly ? [] : ["journal"]), "settings"].map(k => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>{t(`sheet.tab.${k}`)}</button>)}</div>
 				{tab === "main" ? <>
-					<AttacksPanel sheet={sheet} roll={roll} t={t} modeOf={modeOf} idx={idx} />
-					<ResourcesPanel char={char} sheet={sheet} setState={setState} t={t} />
+					<AttacksPanel sheet={sheet} roll={roll} t={t} modeOf={modeOf} idx={idx} features={result.features} />
+					<ResourcesPanel char={char} sheet={sheet} setState={setState} t={t} features={result.features} />
 					<ConditionsPanel char={char} sheet={sheet} setState={setState} t={t} idx={idx} />
 				</> : null}
 				{tab === "spells" ? <SpellsTab char={char} sheet={sheet} result={result} setState={setState} roll={roll} t={t} idx={idx} /> : null}
