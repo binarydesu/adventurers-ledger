@@ -4,6 +4,7 @@
 
 import {entKey, crToNumber} from "../../../shared/util.js";
 import {wildShapeFilters} from "../../../shared/engine/companions.js";
+import {makeSourceFilter} from "../../../shared/engine/sources.js";
 
 /** The CR filter value of a monster without a challenge rating. */
 export const NO_CR = "none";
@@ -39,6 +40,12 @@ export function decodeMonsterList (payload) {
 		});
 	}
 	return out;
+}
+
+/** The monsters from the sources that a party or a character allows, as in the lists of spells and items. */
+export function allowedMonsters (entries, policy) {
+	const allowed = makeSourceFilter(policy);
+	return entries.filter(m => allowed(m.source));
 }
 
 /** One entry as a row of FilterList. `sub` is the line below the name when a narrow list hides type and size. */

@@ -18,8 +18,7 @@ export function SourcePicker ({policy, onChange, ruleset}) {
 	const t = useT();
 	const {idx} = useApp();
 	// Sources the admin blocked for the whole server are not offered.
-	// The sources of a party do not filter monsters, so a source with monsters only has no place here.
-	const sources = (idx?.sources || []).filter(s => !s.blocked && !s.monstersOnly);
+	const sources = (idx?.sources || []).filter(s => !s.blocked);
 	const set = new Set((policy.list || []).map(s => s.toLowerCase()));
 	const toggle = id => {
 		const next = set.has(id.toLowerCase()) ? policy.list.filter(s => s.toLowerCase() !== id.toLowerCase()) : [...policy.list, id];
@@ -39,8 +38,7 @@ export function SourcePicker ({policy, onChange, ruleset}) {
 	const planImport = parsed => {
 		// The server already hides these sources from every party.
 		const closed = new Set((idx?.sources || []).filter(s => s.blocked).map(s => s.id));
-		const withoutEffect = new Set((idx?.sources || []).filter(s => s.monstersOnly).map(s => s.id));
-		const res = mergeIntoSourcePolicy(policy, parsed.sources.filter(id => !closed.has(id) && !withoutEffect.has(id)));
+		const res = mergeIntoSourcePolicy(policy, parsed.sources.filter(id => !closed.has(id)));
 		const count = n => countText(t, "sources", n);
 		const entries = parsed.entities.length + parsed.skipped.filter(s => s.reason === "unknownSource").length;
 		const closedCount = parsed.sources.filter(id => closed.has(id)).length;

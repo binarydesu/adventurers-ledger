@@ -63,5 +63,6 @@ export function addSources (list, more) {
 
 /** Default whitelist suggestion for a ruleset (DM can edit). */
 export function defaultCoreSources (ruleset) {
-	return ruleset === "2024" ? ["XPHB", "XDMG"] : ["PHB", "DMG", "XGE", "TCE"];
+	// With the Monster Manual: the sources of a party also decide which companions and Wild Shape forms show.
+	return ruleset === "2024" ? ["XPHB", "XDMG", "XMM"] : ["PHB", "DMG", "MM", "XGE", "TCE"];
 }

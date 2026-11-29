@@ -5,6 +5,7 @@
 **Added**
 
 - The button "Import 5etools blocklist" reads a blocklist export of 5etools. It is in the content settings of the server and in the source list of a party. A summary shows what the file blocks, what is not in your data and what the app skips. "Apply" changes only the form, and "Save" keeps it. A party takes only whole sources.
+- The monster browser shows only monsters from the sources that the party allows, or the character without a party. It says how many monsters it hides. The core sources of a new party now have the Monster Manual. A party that allows only its own list needs a Monster Manual in that list.
 - Companions and Wild Shape have a monster browser like the 5etools bestiary, in place of the two search boxes. It has columns for name, CR, type, size and source, and filters for CR, type, size, movement and source. A row shows the stat block. The Wild Shape dialog starts with the limits of your druid level. "My limits" brings these filters back, and the button "Show all monsters" clears them (it replaces the check box). In stacked dialogs, the Escape key now closes only the top one.
 - After damage during concentration, a box below the hit points asks for the Constitution saving throw. The DC is half the damage, at least 10, and at most 30 with the 2024 rules. Roll there or with real dice. A wrong damage number is corrected in the box, and the hit points follow. War Caster gives advantage, and a Wild Shape form uses its own Constitution.
 - The spell filter spells out the components: "V (Verbal)", "S (Somatic)" and "M (Material)".
@@ -45,7 +46,7 @@
 **Fixed**
 
 - Stat blocks read again as in the books, for example "Melee Attack Roll: +5, reach 5 ft. Hit: 8 damage." Before, they showed codes such as "m" or left words out.
-- A source with monsters only is in the source list of the content settings, so that a block or a blocklist import reaches its monsters. Homebrew monsters now follow the same source rule as other homebrew entries.
+- A source with monsters only is in the source lists of the content settings and of a party, so that a block or a blocklist import reaches its monsters. Homebrew monsters now follow the same source rule as other homebrew entries.
 - A dialog is never taller than the window, so that its head and its buttons stay in sight. In the Wild Shape dialog, the search stays on top, and a click on a row selects the form.
 - On the party page, the cards of the members line up, the coin fields of the treasury stand below their coins, and the lines of the loot tables are no longer broken.
 - The homebrew browser now recognizes every file that is on the server. Before, it compared the short names of the repository index with the source ids of the server. Files whose names differ, for example Grim Hollow or Drakkenheim, showed "Load" again, and the upload failed. The server log now names the reason when it refuses a homebrew file.
