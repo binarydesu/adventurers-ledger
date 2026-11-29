@@ -270,6 +270,8 @@ export default {
 	"builder.ready": "Everything is decided. This character is ready to play!",
 	"builder.notReady": "{n} decisions are still open:",
 	"builder.toSheet": "Open character sheet",
+	"builder.finish": "Finish",
+	"builder.finishHelp": "Open the character sheet now. With open decisions, the review step lists them first.",
 	"builder.stepNav": "Step navigation",
 	"builder.summary": "Summary",
 	"builder.stepOf": "Step {n} of {total}",
