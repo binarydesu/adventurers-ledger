@@ -564,7 +564,7 @@ html.night .school--I { color: #5ab0ff; } html.night .school--N { color: #b982ff
 .tag { display: inline-block; font-size: 11px; font-weight: 700; line-height: 1.6; padding: 0 7px; border-radius: 9px; vertical-align: middle; }
 .tag-open { background: var(--c-warning); color: #2b1a00; }
 .tag-off { margin-left: 8px; background: var(--c-border, #888); color: var(--c-text, inherit); }
-.row--off > td:first-child b { opacity: .6; }
+.row--off .brew-name b { opacity: .6; }
 .tag-optional { background: var(--c-bg-alt); color: var(--c-text); border: 1px solid var(--c-border); }
 .choice__help { font-size: 13px; margin: 2px 0 6px; }
 .choice__help p { margin: 0 0 4px; }
@@ -625,6 +625,56 @@ html.night .icon-btn[data-tip]:hover::after, html.night .icon-btn[data-tip]:focu
 }
 .icon-row { display: flex; gap: 4px; flex-wrap: wrap; }
 .card .icon-btn { min-width: 30px; min-height: 30px; padding: 3px 5px; }
+
+/* ---------- Homebrew: the files on the server and the bar for the selected ones ---------- */
+.brew-search { width: 100%; max-width: 360px; margin-bottom: 6px; }
+/* "Select all" and the actions stay below the page menu while a long list scrolls. */
+.brew-sticky { position: sticky; z-index: 15; background: var(--c-bg-body); }
+/* The border of 1 px and the padding add up to the padding of a table cell. So the check box of the bar lines
+   up with those of the rows, its text lines up with the names, and a wrapped line starts at the same place. */
+.brew-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 4px 5px; background: var(--c-bg-alt); border: 1px solid var(--c-border); border-radius: 4px; }
+.brew-bar__count { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.brew-bar__actions { display: flex; gap: 6px; margin-left: auto; }
+.brew-failed { margin: 4px 0 0; max-height: 30vh; overflow-y: auto; overflow-wrap: anywhere; }
+.brew-failed__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.brew-failed ul, .brew-delete-list { margin: 0; padding-left: 20px; }
+.brew-delete-list { overflow-wrap: anywhere; }
+.brew-check { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px 0 6px; cursor: pointer; }
+.brew-check input { width: 16px; height: 16px; min-height: 0; margin: 0; flex: none; cursor: pointer; }
+.brew-bar .brew-check { padding: 0; }
+.brew-table .brew-cell-check { width: 1%; padding: 0; }
+.brew-table .brew-cell-check + .brew-cell-main { padding-left: 0; }
+.brew-table .brew-cell-main { overflow-wrap: anywhere; }
+.brew-table .brew-cell-count, .brew-table .brew-cell-by { width: 1%; white-space: nowrap; padding-left: 12px; padding-right: 12px; }
+.brew-table .brew-cell-actions { width: 1%; }
+.brew-table .icon-row { flex-wrap: nowrap; justify-content: flex-end; }
+label.brew-name { cursor: pointer; }
+.brew-table tr.selected td { background: var(--c-select); }
+@media (pointer: coarse) { .brew-check { min-height: 44px; } }
+@media (max-width: 800px) {
+	/* This list wraps its text, so it stays a table and never scrolls sideways. */
+	.table.brew-table:not(.flist__table) { display: table; overflow: visible; }
+}
+@media (max-width: 600px) {
+	/* A phone has no room for columns: the count and the uploader go below the name. */
+	.table.brew-table:not(.flist__table), .brew-table tbody { display: block; }
+	/* Each row is its own grid. The fixed width of the first column keeps rows without a check box in line. */
+	.brew-table tr { display: grid; grid-template-columns: 0 auto minmax(0, 1fr) auto; grid-template-areas: "check main main actions" "check count by actions"; grid-template-rows: auto 1fr; padding: 4px 0; border-bottom: 1px solid var(--c-border-row); }
+	.brew-table--select tr { grid-template-columns: 30px auto minmax(0, 1fr) auto; }
+	.brew-table td { border-bottom: 0; padding-top: 0; padding-bottom: 0; }
+	.brew-table .brew-cell-check { grid-area: check; align-self: center; width: auto; }
+	.brew-table .brew-cell-main { grid-area: main; }
+	.brew-table .brew-cell-count { grid-area: count; width: auto; padding: 0 0 0 6px; }
+	.brew-table--select .brew-cell-count { padding-left: 0; }
+	.brew-table .brew-cell-by { grid-area: by; width: auto; padding: 0 6px; white-space: normal; overflow-wrap: anywhere; }
+	.brew-table .brew-cell-actions { grid-area: actions; align-self: center; width: auto; }
+	.brew-table tr:hover { background: var(--c-stripe); }
+	.brew-table tr:hover td { background: none; }
+	.brew-table tr.selected { background: var(--c-select); }
+	.brew-table tr.selected td { background: none; }
+	.brew-bar__actions { width: 100%; margin-left: 0; }
+	.brew-bar__actions .btn { flex: 1; justify-content: center; padding-left: 4px; padding-right: 4px; }
+}
 
 /* ---------- Roster: the whole card opens the sheet ---------- */
 .card--link { position: relative; cursor: pointer; transition: border-color .15s, box-shadow .15s; }

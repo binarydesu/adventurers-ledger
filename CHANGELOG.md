@@ -4,6 +4,7 @@
 
 **Added**
 
+- On the Homebrew page, you can select several files and delete them, switch them off or switch them on in one step. A search narrows the list, and "Select all" takes only the files that it shows. The actions stay in sight in a long list. One dialog names every file before a delete. The page names each file that the server could not change. The server builds the data only once for all files.
 - The button "Import 5etools blocklist" reads a blocklist export of 5etools. It is in the content settings of the server and in the source list of a party. A summary shows what the file blocks, what is not in your data and what the app skips. "Apply" changes only the form, and "Save" keeps it. A party takes only whole sources.
 - The monster browser shows only monsters from the sources that the party allows, or the character without a party. It says how many monsters it hides. The core sources of a new party now have the Monster Manual. A party that allows only its own list needs a Monster Manual in that list.
 - Companions and Wild Shape have a monster browser like the 5etools bestiary, in place of the two search boxes. It has columns for name, CR, type, size and source, and filters for CR, type, size, movement and source. A row shows the stat block. The Wild Shape dialog starts with the limits of your druid level. "My limits" brings these filters back, and the button "Show all monsters" clears them (it replaces the check box). In stacked dialogs, the Escape key now closes only the top one.
@@ -60,6 +61,7 @@
 - A class change no longer deletes the levels and answers of the other classes of a multiclass character.
 - A class change keeps a pool that a feat also feeds, for example weapon masteries from Weapon Master. The pool keeps the answers that still fit the new class.
 - `answer` refuses the ids of the species, background, class and ability score decisions. Use `pick` and `fill` for them.
+- A homebrew file that you deleted during a data build could come back, because the build saved it again. Now a deleted file stays deleted.
 
 ## 0.3.0
 
