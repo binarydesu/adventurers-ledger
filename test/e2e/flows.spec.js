@@ -163,6 +163,38 @@ test("lists: every entry is there at once, without a button for more", async () 
 	await page.reload();
 });
 
+test("shop: buy with the character's coins, and return for the full price", async () => {
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	await page.getByRole("button", {name: "Open the shop"}).click();
+	const shop = page.locator(".shop");
+	const money = shop.getByTestId("shop-money");
+	const before = {};
+	for (const coin of ["CP", "SP", "EP", "GP", "PP"]) {
+		before[coin] = await shop.getByLabel(`Coins: ${coin}`).inputValue();
+		await shop.getByLabel(`Coins: ${coin}`).fill(coin === "GP" ? "20" : "0");
+	}
+	await expect(money).toHaveText("20 gp");
+	const row = name => shop.locator(".flist__table tbody tr", {has: page.locator(".flist__name", {hasText: new RegExp(`^${name}$`)})});
+	const buyIn = name => row(name).getByRole("button", {name: "Buy", exact: true});
+	await expect(buyIn("Chain Mail")).toBeDisabled();
+	// Magic items stay out until the player asks for them.
+	await expect(row("Cloak of Testing")).toHaveCount(0);
+	await buyIn("Longsword").click();
+	await expect(money).toHaveText("5 gp");
+	await expect(buyIn("Longsword")).toBeDisabled();
+	await buyIn("Dagger").click();
+	await buyIn("Dagger").click();
+	await expect(money).toHaveText("1 gp");
+	const bought = shop.locator(".shop__bought");
+	await expect(bought.locator("tr", {hasText: "Dagger"}).locator("td").nth(1)).toHaveText("2");
+	for (const name of ["Dagger", "Longsword", "Dagger"]) await bought.getByRole("button", {name: `Return one: ${name}`}).click();
+	await expect(money).toHaveText("20 gp");
+	await expect(bought).toHaveCount(0);
+	for (const [coin, value] of Object.entries(before)) await shop.getByLabel(`Coins: ${coin}`).fill(value);
+	await page.getByRole("button", {name: "Close the shop"}).click();
+	await page.getByRole("tab", {name: "Main"}).click();
+});
+
 test("level-up decisions stay visible after they are made", async () => {
 	await page.goto("/#/");
 	await page.getByRole("button", {name: "New character"}).click();
@@ -592,6 +624,20 @@ test("equipment: an item group (arcane focus) lets the player pick the item", as
 	await page.goto(page.url().replace(/\/build.*$/, "/sheet"));
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await expect(page.locator("table", {has: page.locator("th", {hasText: "Qty"})})).toContainText("Test Wand");
+});
+
+test("builder: the starting equipment replaces itself, and the shop follows it", async () => {
+	await startBuilder("Gearhead");
+	await pickFromList("Fighter");
+	await page.locator(".steps a", {hasText: "Equipment"}).click();
+	await page.getByRole("button", {name: "Add starting equipment"}).click();
+	const count = page.getByTestId("equipment-count");
+	await expect(count).not.toHaveText("0 items");
+	const first = await count.textContent();
+	await page.getByRole("button", {name: "Replace starting equipment"}).click();
+	await expect(count).toHaveText(first);
+	await page.getByRole("button", {name: "Open the shop"}).click();
+	await expect(page.locator(".shop .flist__table tbody tr").first()).toBeVisible();
 });
 
 test("homebrew: browse the repository and load a file (repository mocked)", async () => {

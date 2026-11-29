@@ -247,6 +247,13 @@ export function validateCharacter (input) {
 	out.currency = {};
 	for (const k of ["cp", "sp", "ep", "gp", "pp"]) out.currency[k] = int(cur[k] ?? 0, 0, 1e9, `currency.${k}`);
 
+	// What the starting equipment added, so that the builder can replace it instead of adding it twice.
+	if (c.startingGear != null) {
+		const gear = c.startingGear;
+		if (!isObj(gear) || !Array.isArray(gear.ids) || gear.ids.length > LIMITS.inventory) throw new ValidationError("invalid starting equipment record", "startingGear");
+		out.startingGear = {ids: gear.ids.map((id, i) => str(id, 40, `startingGear.ids[${i}]`, {allowNull: false})), cp: int(gear.cp ?? 0, 0, 1e9, "startingGear.cp")};
+	}
+
 	if (!Array.isArray(c.customModifiers ?? [])) throw new ValidationError("must be an array", "customModifiers");
 	if ((c.customModifiers || []).length > LIMITS.customModifiers) throw new ValidationError("too many modifiers", "customModifiers");
 	out.customModifiers = (c.customModifiers || []).map((m, i) => {

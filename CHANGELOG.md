@@ -11,6 +11,8 @@
 - The Features tab has buttons that open or close all features, or the features of one category.
 - A new or reset user shows the temporary password in the user row on the Admin page.
 - The builder has a "Finish" button. It opens the sheet from any step. With open decisions, it shows the review step first.
+- The Equipment step of the builder and the Inventory tab have an equipment shop. The character buys items with its coins, and the prices come from your rules data. What was bought while the shop is open can be returned for the full price. Magic items show on request. Treasure, items without a price and items of later ages are not on sale.
+- "Add starting equipment" now replaces the starting equipment on a second click. Before, each click added the items and the money again. If part of the starting money is spent, the builder says so and changes nothing.
 - The lists show every entry at once. The button for more entries is gone.
 - The source lists of a party and of the content settings have buttons that check all sources of 2014 or of 2024. Unearthed Arcana stays out. A homebrew file that names its rules year only in its header now counts for that year. This applies to files that you load from now on.
 - An admin can load all partner content of the homebrew repository with one button, together with the files it needs. A file that fails does not stop the others. A new filter shows the partner content. For this, an admin can now upload 120 homebrew files per hour instead of 40.

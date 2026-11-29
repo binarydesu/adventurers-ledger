@@ -43,6 +43,8 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
 - Character picture: click the picture on the sheet to change it. The browser makes the image small and
   removes its metadata before the upload. A character without a picture gets a crest. The name sets its
   colors, and the first class sets its emblem.
+- An equipment shop in the builder and on the sheet: buy items with the coins of the character, at the
+  prices of your data.
 - Printable character sheet and a PDF download of the sheet (the browser builds the file).
 - "Official sheet" fills the official D&D character sheet (2024, English, two pages). The app does not include
   that sheet. Each player chooses their own copy of the fillable PDF. It stays in the browser.
