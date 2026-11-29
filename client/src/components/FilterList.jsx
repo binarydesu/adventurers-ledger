@@ -3,7 +3,7 @@
 // and one action button per row (select, add, ...).
 // In the dialog, each group has All / Clear / None, a mode for included values (blue) and for excluded
 // values (red), and a Hide button. A click on a value includes it, a second click excludes it, a third resets it.
-import {useMemo, useRef, useState} from "react";
+import {memo, useDeferredValue, useMemo, useRef, useState} from "react";
 import {createPortal} from "react-dom";
 import {useT} from "../i18n/index.js";
 import {Icon, Modal} from "./ui.jsx";
@@ -11,8 +11,6 @@ import {useApp} from "../lib/app.jsx";
 import {hueOf} from "../lib/crest.js";
 import {spellFilterValues, featFilterValues} from "../lib/filter-values.js";
 import {rowMatches, cycleValue, setGroup, setValues, quickGroups, activePills, MODES_IN, MODES_OUT} from "../lib/filter-logic.js";
-
-const PAGE = 150;
 
 /**
  * rows:    [{key, name, values: {filterId: value | value[]}, cells: {columnId: node}, sort: {columnId: value}}]
@@ -48,12 +46,16 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 	const [showPills, setShowPills] = useState(true);
 	// "-modified" sorts by "modified", newest first.
 	const [sort, setSort] = useState(initialSort.startsWith("-") ? {id: initialSort.slice(1), dir: -1} : {id: initialSort, dir: 1});
-	const [limit, setLimit] = useState(PAGE);
 	const pills = useMemo(() => activePills(filters, state), [filters, state]);
 	const activeCount = pills.length;
+	const handlers = useRef(null);
+	handlers.current = {show: r => show(r), act: r => action?.onClick(r)};
+	const columnKey = columns.map(c => `${c.id}:${c.label}:${c.className || ""}`).join("|");
+	// A long list takes a moment to draw. The search box answers at once, and the list follows.
+	const search = useDeferredValue(q);
 
 	const shown = useMemo(() => {
-		const needle = q.trim().toLowerCase();
+		const needle = search.trim().toLowerCase();
 		const out = rows.filter(r => (!needle || r.name.toLowerCase().includes(needle)) && rowMatches(r, state, modes, combine));
 		const key = r => r.sort?.[sort.id] ?? (sort.id === "name" ? r.name : "");
 		out.sort((a, b) => {
@@ -63,14 +65,13 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 			return (c || a.name.localeCompare(b.name)) * sort.dir;
 		});
 		return out;
-	}, [rows, q, state, modes, combine, sort]);
+	}, [rows, search, state, modes, combine, sort]);
 
 	// j and the down arrow go to the next entry, k and the up arrow to the previous one (as on 5etools).
 	const move = delta => {
-		const list = shown.slice(0, limit);
-		if (!list.length) return;
-		const at = list.findIndex(r => r.key === focus);
-		const next = list[Math.max(0, Math.min(list.length - 1, at < 0 ? (delta > 0 ? 0 : list.length - 1) : at + delta))];
+		if (!shown.length) return;
+		const at = shown.findIndex(r => r.key === focus);
+		const next = shown[Math.max(0, Math.min(shown.length - 1, at < 0 ? (delta > 0 ? 0 : shown.length - 1) : at + delta))];
 		show(next, false);
 		reveal(true);
 	};
@@ -84,7 +85,6 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 	const randomEntry = () => {
 		if (!shown.length) return;
 		show(shown[Math.floor(Math.random() * shown.length)]);
-		if (shown.length > limit) setLimit(shown.length);
 		reveal(false);
 	};
 
@@ -104,10 +104,7 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 			</button> : null}
 			<div className="flist__search">
 				<span className="flist__search-icon"><Icon name="search" size={15} /></span>
-				<input type="search" placeholder={t("common.search")} value={q} onChange={e => {
-					setQ(e.target.value);
-					setLimit(PAGE);
-				}} aria-label={t("common.search")} />
+				<input type="search" placeholder={t("common.search")} value={q} onChange={e => setQ(e.target.value)} aria-label={t("common.search")} />
 				<span className="flist__count" title={t("filter.count", {n: shown.length, total: rows.length})}>{shown.length}/{rows.length}</span>
 			</div>
 			<button type="button" className="btn flist__randombtn" title={t("filter.randomEntry")} aria-label={t("filter.randomEntry")} disabled={!shown.length} onClick={randomEntry}><Icon name="shuffle" size={16} /></button>
@@ -133,21 +130,9 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 					</th>)}
 					{action ? <th /> : null}
 				</tr></thead>
-				<tbody>{shown.slice(0, limit).map(r => {
-					const active = action?.active?.(r);
-					// A click anywhere in the row shows the entry, except on the action button. The name is a button for the keyboard.
-					return <tr key={r.key} className={`${active ? "flist__row--on" : ""}${r.key === focus ? " flist__row--focus" : ""}`} onClick={e => !e.target.closest(".flist__action") && show(r)}>
-						{columns.map((c, i) => <td key={c.id} className={c.className || ""}>
-							{i === 0 ? <>
-								<button type="button" className="rd__ref flist__name">{r.cells?.[c.id] ?? r.name}</button>
-								{r.values?.source ? <span className="flist__src-inline src-badge">{r.values.source}</span> : null}
-							</> : c.id === "source" && r.cells?.[c.id] ? <span className="src-text" style={{"--h": hueOf(r.cells[c.id])}}>{r.cells[c.id]}</span> : r.cells?.[c.id]}
-						</td>)}
-						{action ? <td className="flist__action">
-							<button type="button" className={`btn btn-sm${active ? " btn-primary" : ""}`} disabled={action.disabled?.(r)} aria-pressed={action.active ? Boolean(active) : undefined} onClick={() => action.onClick(r)}>{action.label(r)}</button>
-						</td> : null}
-					</tr>;
-				})}</tbody>
+				<tbody>{shown.map(r => <Row key={r.key} r={r} columns={columns} columnKey={columnKey} handlers={handlers}
+					focused={r.key === focus} hasAction={Boolean(action)} pressable={Boolean(action?.active)}
+					active={Boolean(action?.active?.(r))} disabled={Boolean(action?.disabled?.(r))} label={action ? action.label(r) : null} />)}</tbody>
 			</table>
 			{!shown.length ? <p className="muted small" style={{padding: 8}}>{emptyText || t("filter.none")}</p> : null}
 		</div>
@@ -160,9 +145,27 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 			</> : <p className="muted small">{t("filter.pickToRead")}</p>}
 		</div> : null}
 		</div>
-		{shown.length > limit ? <button type="button" className="btn btn-sm mt" onClick={() => setLimit(limit + PAGE)}>{t("filter.more", {n: shown.length - limit})}</button> : null}
 	</div>;
 }
+
+/**
+ * One row. The lists show every entry, which can be thousands, so a row renders again only when something of
+ * its own changed. `handlers` is a ref with the current functions, so that it never causes a render.
+ */
+const Row = memo(function Row ({r, columns, handlers, focused, hasAction, pressable, active, disabled, label}) {
+	// A click anywhere in the row shows the entry, except on the action button. The name is a button for the keyboard.
+	return <tr className={`${active ? "flist__row--on" : ""}${focused ? " flist__row--focus" : ""}`} onClick={e => !e.target.closest(".flist__action") && handlers.current.show(r)}>
+		{columns.map((c, i) => <td key={c.id} className={c.className || ""}>
+			{i === 0 ? <>
+				<button type="button" className="rd__ref flist__name">{r.cells?.[c.id] ?? r.name}</button>
+				{r.values?.source ? <span className="flist__src-inline src-badge">{r.values.source}</span> : null}
+			</> : c.id === "source" && r.cells?.[c.id] ? <span className="src-text" style={{"--h": hueOf(r.cells[c.id])}}>{r.cells[c.id]}</span> : r.cells?.[c.id]}
+		</td>)}
+		{hasAction ? <td className="flist__action">
+			<button type="button" className={`btn btn-sm${active ? " btn-primary" : ""}`} disabled={disabled} aria-pressed={pressable ? active : undefined} onClick={() => handlers.current.act(r)}>{label}</button>
+		</td> : null}
+	</tr>;
+}, (a, b) => a.r === b.r && a.columnKey === b.columnKey && a.focused === b.focused && a.active === b.active && a.disabled === b.disabled && a.label === b.label && a.hasAction === b.hasAction && a.pressable === b.pressable);
 
 /** Remove one value from the state (the summary pills do this). */
 function cycleToClear (state, pill) {
