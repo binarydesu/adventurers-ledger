@@ -6,7 +6,11 @@
 
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 
-export const isContainerItem = item => isObj(item?.containerCapacity);
+// The data gives vessels for liquids a capacity too, and it does not separate them: a chest has only a volume,
+// and a vial has a weight limit. So they are named here. Nobody packs gear into a waterskin.
+const LIQUID_VESSELS = new Set(["barrel", "bucket", "flask", "glass bottle", "iron pot", "jug", "vial", "waterskin"]);
+
+export const isContainerItem = item => isObj(item?.containerCapacity) && !LIQUID_VESSELS.has(String(item.name).toLowerCase());
 export const isBag = (entry, item) => entry?.bag === true || isContainerItem(item);
 export const isWeightlessBag = item => item?.containerCapacity?.weightless === true;
 
