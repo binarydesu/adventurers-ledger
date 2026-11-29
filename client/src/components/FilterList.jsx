@@ -362,7 +362,7 @@ export function spellFilterDefs (rows, t) {
 		{id: "school", label: t("filter.school"), options: schools.map(s => ({value: s, label: SCHOOLS[s] || s}))},
 		...group("time", t("filter.castingTime"), ["Action", "Bonus action", "Reaction", "Minute or longer", "Other"]),
 		...group("duration", t("filter.duration"), ["Instantaneous", "Concentration", "Timed", "Permanent", "Special"]),
-		...group("components", t("filter.components"), ["V", "S", "M"]),
+		...group("components", t("filter.components"), ["V", "S", "M"]).map(g => ({...g, options: g.options.map(o => ({...o, label: COMPONENT_NAMES.get(o.value) || o.label}))})),
 		{id: "conc", label: t("filter.concentration"), options: [{value: "yes", label: t("common.yes")}, {value: "no", label: t("common.no")}]},
 		{id: "ritual", label: t("filter.ritual"), options: [{value: "yes", label: t("common.yes")}, {value: "no", label: t("common.no")}]},
 		...group("damage", t("filter.damageType")),
@@ -371,6 +371,8 @@ export function spellFilterDefs (rows, t) {
 		{id: "source", label: t("filter.source"), options: sources.map(s => ({value: s, label: s}))},
 	];
 }
+
+const COMPONENT_NAMES = new Map([["V", "V (Verbal)"], ["S", "S (Somatic)"], ["M", "M (Material)"]]);
 
 /** The distinct values of one filter group in the rows, as options. `order` lists the values that come first, in that order. */
 function valueOptions (rows, id, order = []) {

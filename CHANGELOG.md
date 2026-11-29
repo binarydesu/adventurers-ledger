@@ -5,6 +5,7 @@
 **Added**
 
 - After damage during concentration, a box below the hit points asks for the Constitution saving throw. The DC is half the damage, at least 10, and at most 30 with the 2024 rules. Roll there or with real dice. A wrong damage number is corrected in the box, and the hit points follow. War Caster gives advantage, and a Wild Shape form uses its own Constitution.
+- The spell filter spells out the components: "V (Verbal)", "S (Somatic)" and "M (Material)".
 - In a Wild Shape form, the attacks, actions and traits of the form are rows of the Attacks table.
 - The game master prepares loot drops on the party page: coins, items and bags with items in them. After a fight, "Drop all" or the button of one entry moves the loot into the party treasury. Only then do the players see it. The server sends prepared loot to the game master only.
 - A bag in the treasury opens and shows what is inside. Players take single items out of it, or take the bag with everything in it.
