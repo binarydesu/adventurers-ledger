@@ -19,6 +19,7 @@ import {spellLevelLabel, isConcentration, damageType, coinsText} from "../lib/fo
 import {newState} from "@shared/character.js";
 import {parseHpText, applyHpOp, parseCounterText} from "../lib/hp-input.js";
 import {downloadSheetPdf} from "../lib/pdf-download.js";
+import {OfficialSheetDialog} from "../components/OfficialSheetDialog.jsx";
 
 const RESTS = {short: ["short", "short1"], long: ["short", "short1", "long"]};
 
@@ -480,6 +481,7 @@ export function SheetPage ({id}) {
 	const {idx, roll: rollRaw, setRollTarget, pushRoll, toast} = useApp();
 	const C = useCharacter(id);
 	const [tab, setTab] = useState("main");
+	const [official, setOfficial] = useState(false);
 	// Advantage/disadvantage without modifier keys (touch screens); Shift/Ctrl still work with a mouse.
 	const [rollMode, setRollMode] = useState("normal");
 
@@ -558,6 +560,8 @@ export function SheetPage ({id}) {
 				<button className="btn btn-sm" onClick={() => navigate(`/c/${id}/print`)}>{t("sheet.print")}</button>
 				<button className="btn btn-sm" onClick={() => downloadFoundryActor(char, idx)}>{t("sheet.exportFoundry")}</button>
 				<button className="btn btn-sm" onClick={() => downloadSheetPdf({char, result, idx, t, toast})}>{t("pdf.download")}</button>
+				<button className="btn btn-sm" onClick={() => setOfficial(true)}>{t("pdf.official.button")}</button>
+				{official ? <OfficialSheetDialog char={char} result={result} idx={idx} onClose={() => setOfficial(false)} /> : null}
 				{C.canEditState ? <><button className="btn btn-sm" onClick={() => rest("short")}>{t("sheet.shortRest")}</button>
 					<button className="btn btn-sm" onClick={() => rest("long")}>{t("sheet.longRest")}</button></> : null}
 			</div>
