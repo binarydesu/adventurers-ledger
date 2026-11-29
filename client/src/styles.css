@@ -663,3 +663,18 @@ html.night .icon-btn[data-tip]:hover::after, html.night .icon-btn[data-tip]:focu
 .backup-table th[scope="row"] { font-weight: 400; color: var(--c-text); }
 .backup-table td { text-align: right; width: 5.5em; }
 .backup-table thead th:not(:first-child) { text-align: right; }
+/* --- Companions and Wild Shape (Companions.jsx) --- */
+.mon-mini { margin-top: 6px; }
+.mon-mini__row { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; margin-bottom: 4px; }
+.mon-mini__abil { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 4px; margin: 4px 0; }
+.mon-mini__abil .ability-box--btn { min-height: 52px; }
+.mon-mini__abil .score { font-size: 16px; }
+.mon-mini__attacks li { flex-wrap: wrap; font-size: 13px; }
+.mon-mini__multi { font-style: italic; margin: 2px 0; }
+.mon-entry { margin: 4px 0; }
+.companion__name { font-family: var(--font-name); font-size: 16px; min-width: 0; }
+.companion__hp { margin: 6px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.companion__hp .hp-bar { flex: 1 1 80px; min-width: 60px; }
+.companion__hp-fields { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.companion__hp-fields input[type="text"], .companion__hp-fields input[type="number"] { width: 62px; text-align: center; font-weight: 700; }
+.companion__notes { width: 100%; margin-top: 6px; resize: vertical; }

@@ -838,6 +838,90 @@ test("party treasury: the DM adds coins and loot, and a character claims them", 
 	expect(gp).toBeGreaterThanOrEqual(20);
 });
 
+test("Wild Shape: limits from the class table, a separate hit point pool, carry-over and Revert", async () => {
+	await page.goto("/#/");
+	await page.getByRole("button", {name: "New character"}).click();
+	await page.locator("button.method", {hasText: "Quick build"}).click();
+	await page.selectOption("#nc-rules", "2014");
+	await page.selectOption("select[aria-label='Class']", {label: "Druid (TS1)"});
+	await page.selectOption("select[aria-label='Species']", {label: "Oldling (TS1)"});
+	await page.selectOption("select[aria-label='Background']", {label: "Clerk (TS1)"});
+	await page.fill("#nc-name", "Dru Test");
+	await page.fill("#nc-level", "5");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await expect(page.locator(".sheet-name")).toHaveText("Dru Test");
+	const panel = page.getByTestId("wild-shape");
+	await expect(panel).toContainText("maximum CR 1/2");
+	await expect(panel).toContainText("no flying speed");
+	const ownMax = Number((await page.locator(".hp-box .hp-max").textContent()).replace("/", "").trim());
+
+	await panel.getByRole("button", {name: "Assume a form..."}).click();
+	const dialog = page.locator(".modal");
+	await expect(dialog.getByRole("row", {name: /Mock Wolf/})).toBeVisible();
+	await expect(dialog.getByRole("row", {name: /Mock Crocodile/})).toBeVisible();
+	await expect(dialog.getByRole("row", {name: /Mock Eagle/})).toHaveCount(0);
+	await expect(dialog.getByRole("row", {name: /Mock Bear/})).toHaveCount(0);
+	await dialog.getByLabel("Show all monsters").check();
+	await dialog.getByRole("searchbox").fill("eagle");
+	await expect(dialog.getByRole("row", {name: /Mock Eagle/})).toContainText("flying speed");
+	await dialog.getByLabel("Show all monsters").uncheck();
+	await dialog.getByRole("searchbox").fill("wolf");
+	await dialog.getByRole("row", {name: /Mock Wolf/}).getByRole("button", {name: "Select"}).click();
+	await dialog.getByRole("button", {name: "Assume form"}).click();
+
+	// The form has its own typed field, as the own hit points: "-4" is damage.
+	const formBox = page.getByTestId("form-hp-box");
+	const formField = formBox.getByLabel("Current", {exact: true});
+	await expect(formField).toHaveValue("11");
+	await expect(formBox).toContainText("/ 11");
+	await expect(page.locator(".stat", {hasText: "Armor Class"}).locator(".value")).toHaveText("13");
+	await expect(panel).toContainText("Bite");
+	await formField.fill("-4");
+	await formField.press("Enter");
+	await expect(formField).toHaveValue("7");
+	// 10 damage: 7 end the form, 3 carry over to the own hit points.
+	await formField.fill("-10");
+	await formField.press("Enter");
+	await expect(formBox).toHaveCount(0);
+	const own = page.getByLabel("Current", {exact: true});
+	await expect(own).toHaveValue(`${ownMax - 3}`);
+	await expect(panel.getByRole("button", {name: "Assume a form..."})).toBeVisible();
+
+	await panel.getByRole("button", {name: "Assume a form..."}).click();
+	await page.locator(".modal").getByRole("searchbox").fill("rat");
+	await page.locator(".modal").getByRole("row", {name: /Mock Rat/}).getByRole("button", {name: "Select"}).click();
+	await page.locator(".modal").getByRole("button", {name: "Assume form"}).click();
+	await expect(formField).toHaveValue("2");
+	await expect(formBox).toContainText("/ 2");
+	await page.getByTestId("ws-revert").click();
+	await expect(page.getByTestId("form-hp-box")).toHaveCount(0);
+	await expect(own).toHaveValue(`${ownMax - 3}`);
+});
+
+test("companions: add from the monster list, hit points, full entry, and they stay after a reload", async () => {
+	await page.getByRole("tab", {name: "Companions"}).click();
+	await page.getByRole("searchbox", {name: "Search monsters..."}).fill("raven");
+	await page.locator("li", {hasText: "Mock Raven"}).getByRole("button", {name: "Add"}).click();
+	const card = page.getByTestId("companion-card");
+	await expect(card).toHaveCount(1);
+	await expect(card).toContainText("Beak");
+	await card.getByLabel("Name of the companion").fill("Poe");
+	const birdHp = card.getByLabel("Current: Poe");
+	await expect(birdHp).toHaveValue("1");
+	await birdHp.fill("-1");
+	await birdHp.press("Enter");
+	await expect(birdHp).toHaveValue("0");
+	await card.getByRole("button", {name: "Full entry"}).click();
+	await expect(page.locator(".modal")).toContainText("Mock Raven");
+	await expect(page.locator(".modal")).toContainText("Sharp Nose");
+	await page.locator(".modal .modal__close").click();
+	await page.waitForTimeout(1500); // the sheet saves after a short delay
+	await page.reload();
+	await page.getByRole("tab", {name: "Companions"}).click();
+	await expect(page.getByTestId("companion-card").getByLabel("Name of the companion")).toHaveValue("Poe");
+	await expect(page.getByTestId("companion-card").getByLabel("Current: Poe")).toHaveValue("0");
+});
+
 test("print view renders", async () => {
 	await page.goto("/#/");
 	await page.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Print"}).click();
