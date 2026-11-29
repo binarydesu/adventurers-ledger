@@ -775,7 +775,20 @@ label.brew-name { cursor: pointer; }
 .backup-table thead th:not(:first-child) { text-align: right; }
 /* --- Companions and Wild Shape (Companions.jsx) --- */
 .mon-mini { margin-top: 6px; }
-.attacks__group th { text-align: left; font-size: 12px; text-transform: uppercase; color: var(--c-muted); padding-top: 10px; }
+/* Fixed columns, so that the Wild Shape box and every companion card line up in the same way. */
+.mon-actions { table-layout: fixed; width: 100%; margin: 6px 0 0; }
+.mon-actions th { text-align: left; }
+/* The first lines of a row stand on one line, whatever their text size is. */
+.mon-actions td { vertical-align: baseline; overflow-wrap: anywhere; }
+.mon-actions .attack-name { padding: 0; text-align: left; }
+.mon-actions__name { width: 28%; }
+.mon-actions__hit { width: 12%; }
+.mon-actions__range { width: 22%; }
+.mon-actions__or { margin-top: 2px; }
+@media (max-width: 520px) {
+	.mon-actions__name { width: 31%; }
+	.mon-actions__hit { width: 15%; }
+}
 .attacks__text { overflow-wrap: anywhere; }
 .conc-check ul { margin: 6px 0; }
 .conc-check__hit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 4px 0; }
@@ -784,8 +797,8 @@ label.brew-name { cursor: pointer; }
 .mon-mini__abil { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 4px; margin: 4px 0; }
 .mon-mini__abil .ability-box--btn { min-height: 52px; }
 .mon-mini__abil .score { font-size: 16px; }
-.mon-mini__attacks li { flex-wrap: wrap; font-size: 13px; }
-.mon-mini__multi { font-style: italic; margin: 2px 0; }
+/* On a phone, six ability boxes stand in two full rows. */
+@media (max-width: 520px) { .mon-mini__abil { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .mon-entry { margin: 4px 0; }
 .companion__name { font-family: var(--font-name); font-size: 16px; min-width: 0; }
 .companion__hp { margin: 6px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }

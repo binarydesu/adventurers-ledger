@@ -16,7 +16,7 @@ import {newItemId} from "@shared/engine/equipment.js";
 import {hpSnapshot, noteHit} from "@shared/engine/concentration.js";
 import {LIMITS} from "@shared/character.js";
 import {
-	COMPANION_ROLES, companionHp, changeCompanionHp, monsterAttacks, multiattackText, wildShapeInfo, formProblems,
+	COMPANION_ROLES, companionHp, changeCompanionHp, monsterAttacks, formExtras, plainEntry, wildShapeInfo, formProblems,
 	startWildShape, endWildShape, damageWildShape, healWildShape,
 } from "@shared/engine/companions.js";
 import {damageType} from "../lib/format.js";
@@ -160,12 +160,44 @@ function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, sources,
 
 // --- Compact card -------------------------------------------------------------------------------------
 
-/** AC, speed, abilities and the attacks of a monster. `who` is the name used in dice log labels. */
-export function MonsterMini ({stat, roll, who, modeOf, abilities = ABILITIES, withActions = true}) {
+/**
+ * What a monster can do, in the columns of the Attacks table of the sheet: to hit, damage and range. Its further
+ * actions and its traits follow, with their text across the columns. A click on a name shows the full text.
+ */
+function MonsterActions ({stat, roll, who, modeOf}) {
 	const t = useT();
+	const {setPopover} = useApp();
 	const attacks = useMemo(() => monsterAttacks(stat), [stat]);
-	const multi = useMemo(() => multiattackText(stat), [stat]);
-	const others = stat.actions.filter(a => !attacks.some(x => x.name === a.name) && !/^multiattack/i.test(a.name)).map(a => a.name);
+	const extras = useMemo(() => formExtras(stat, attacks), [stat, attacks]);
+	const title = (name, entries) => <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => setPopover({kind: "feature", entity: {name, entries}})}><b>{name}</b> <span className="small muted">ⓘ</span></button>;
+	const damage = (a, d) => <><button className="rollable" onClick={() => roll({expression: d.expr, label: `${who}: ${a.name} damage`, kind: "damage"})}>{d.expr}</button> <span className="small muted">{d.type ? damageType(d.type) : ""}</span></>;
+	return <>
+		{attacks.length ? null : <p className="small muted">{t(extras.length ? "comp.noAttacks" : "comp.noActions")}</p>}
+		{attacks.length || extras.length ? <table className="table mon-actions">
+			<colgroup><col className="mon-actions__name" /><col className="mon-actions__hit" /><col /><col className="mon-actions__range" /></colgroup>
+			{attacks.length ? <thead><tr><th /><th>{t("sheet.toHit")}</th><th>{t("sheet.damage")}</th><th>{t("sheet.range")}</th></tr></thead> : null}
+			<tbody>
+				{attacks.map((a, i) => <tr key={`attack${a.name}${i}`}>
+					<td>{title(a.name, stat.actions.find(x => x.name === a.name)?.entries || [])}</td>
+					<td><button className="rollable" title={t("sheet.toHit")} onClick={e => roll({expression: d20Expr(a.toHit), label: `${who}: ${a.name} attack`, kind: "attack", mode: modeOf?.(e)})}>{SIGN(a.toHit)}</button></td>
+					<td>
+						<div>{a.damage.some(d => !d.or) ? a.damage.filter(d => !d.or).map((d, j) => <span key={j}>{j ? " + " : ""}{damage(a, d)}</span>) : "—"}</div>
+						{a.damage.filter(d => d.or).map((d, j) => <div key={j} className="mon-actions__or">{t("comp.or")} {damage(a, d)}{d.when ? <div className="small muted">{d.when}</div> : null}</div>)}
+					</td>
+					<td className="small muted">{a.ranges.length ? a.ranges.map(r => `${r} ft.`).join(` ${t("comp.or")} `) : "—"}</td>
+				</tr>)}
+				{extras.map((x, i) => <tr key={`extra${x.name}${i}`}>
+					<td>{title(x.name, x.entries)}{x.kind === "action" ? null : <div><span className="pill">{t(`comp.ws.kind.${x.kind}`)}</span></div>}</td>
+					<td colSpan={3} className="small muted attacks__text">{plainEntry(x.entries)}</td>
+				</tr>)}
+			</tbody>
+		</table> : null}
+	</>;
+}
+
+/** AC, speed, abilities and what a monster can do. `who` is the name used in dice log labels. */
+export function MonsterMini ({stat, roll, who, modeOf, abilities = ABILITIES}) {
+	const t = useT();
 	return <div className="mon-mini">
 		<div className="mon-mini__row">
 			<span><b>{t("comp.ac")}</b> {stat.ac ?? "—"}</span>
@@ -179,13 +211,7 @@ export function MonsterMini ({stat, roll, who, modeOf, abilities = ABILITIES, wi
 				<span className="abbr">{t(`abilityShort.${a}`)}</span><span className="score">{stat.abil[i]}</span><span className="small muted">{SIGN(mod)}</span>
 			</button>;
 		})}</div>
-		{withActions && multi ? <p className="small mon-mini__multi">{multi}</p> : null}
-		{withActions && attacks.length ? <ul className="list-plain mon-mini__attacks">{attacks.map((a, i) => <li key={`${a.name}${i}`}>
-			<span className="grow"><b>{a.name}</b>{a.reach ? <span className="small muted"> · {a.reach} ft.</span> : null}</span>
-			<button className="rollable" title={t("sheet.toHit")} onClick={e => roll({expression: d20Expr(a.toHit), label: `${who}: ${a.name} attack`, kind: "attack", mode: modeOf?.(e)})}>{SIGN(a.toHit)}</button>
-			{a.damage.map((d, j) => <span key={j}>{j ? " + " : ""}<button className="rollable" onClick={() => roll({expression: d.expr, label: `${who}: ${a.name} damage`, kind: "damage"})}>{d.expr}</button> <span className="small muted">{d.type ? damageType(d.type) : ""}</span></span>)}
-		</li>)}</ul> : null}
-		{withActions && others.length ? <p className="small muted">{t("comp.otherActions")}: {others.join(", ")}</p> : null}
+		<MonsterActions stat={stat} roll={roll} who={who} modeOf={modeOf} />
 	</div>;
 }
 
@@ -362,8 +388,7 @@ export function WildShapePanel ({char, result, setState, roll, modeOf, canEditSt
 					<span className="grow">{t("comp.ws.active", {name: ws.name})} <span className="small muted">{t("comp.ws.ownHp", {cur: own, max: result.sheet.hp.max})}</span></span>
 					{canEditState ? <button className="btn btn-sm" data-testid="ws-revert" onClick={revert}>{t("comp.ws.revert")}</button> : null}
 				</div>
-				{stat ? <MonsterMini stat={stat} roll={roll} who={ws.name} modeOf={modeOf} abilities={["str", "dex", "con"]} withActions={false} /> : <p className="small muted">{t("common.loading")}</p>}
-				<p className="small muted">{t("comp.ws.inAttacks")}</p>
+				{stat ? <MonsterMini stat={stat} roll={roll} who={ws.name} modeOf={modeOf} abilities={["str", "dex", "con"]} /> : <p className="small muted">{t("common.loading")}</p>}
 				{!ws.pool ? <p className="small muted">{t("comp.ws.noPool")}</p> : null}
 			</> : <>
 				<p className="small muted">{limitText(info, t)}</p>
