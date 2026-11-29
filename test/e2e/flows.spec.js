@@ -1102,3 +1102,23 @@ test("admin: download a backup, check it and restore it", async () => {
 	await expect(panel.getByRole("alert")).toContainText("not a backup");
 	await expect(panel.getByRole("button", {name: "Restore now"})).toHaveCount(0);
 });
+
+test("users: their own page, and a temporary password shows only in the row of the user", async () => {
+	await page.goto("/#/admin");
+	await expect(page.getByRole("button", {name: "Add user"})).toHaveCount(0);
+	await page.locator(".page__nav").getByRole("link", {name: "Users"}).click();
+	await expect(page).toHaveURL(/#\/users$/);
+	await page.getByPlaceholder("Username").fill("newcomer");
+	await page.getByRole("button", {name: "Add user"}).click();
+	const row = page.locator("tr", {hasText: "newcomer"});
+	const temp = row.getByTestId("temp-password");
+	await expect(temp.locator("code")).toHaveText(/.{8,}/);
+	const password = await temp.locator("code").textContent();
+	// The password is nowhere else on the page.
+	expect((await page.locator("body").innerText()).split(password).length - 1).toBe(1);
+	await temp.getByRole("button", {name: "Hide"}).click();
+	await expect(row.getByTestId("temp-password")).toHaveCount(0);
+	await row.getByRole("button", {name: "Reset password"}).click();
+	await expect(row.getByTestId("temp-password")).toBeVisible();
+	await expect(page.locator(".alert", {hasText: "Temporary password for"})).toHaveCount(0);
+});

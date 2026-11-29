@@ -19,6 +19,7 @@ import {HomebrewPage} from "./pages/Homebrew.jsx";
 import {ToolsPage} from "./pages/Tools.jsx";
 import {AdminPage, DataSourceForm} from "./pages/Admin.jsx";
 import {AccountPage} from "./pages/Account.jsx";
+import {UsersPage} from "./pages/Users.jsx";
 
 function Nav ({route}) {
 	const t = useT();
@@ -29,7 +30,7 @@ function Nav ({route}) {
 		{link("/parties", "parties", t("nav.parties"))}
 		{link("/tools", "tools", t("nav.tools"))}
 		{link("/homebrew", "homebrew", t("nav.homebrew"))}
-		{session?.user?.role === "admin" ? link("/admin", "admin", t("nav.admin")) : null}
+		{session?.user?.role === "admin" ? <>{link("/users", "users", t("nav.users"))}{link("/admin", "admin", t("nav.admin"))}</> : null}
 		<span className="spacer" />
 		<button className="nav-btn" onClick={() => setDiceOpen(!diceOpen)}><DieIcon /> {t("nav.dice")}</button>
 		<button className="nav-btn" onClick={() => setNight(!night)}>{night ? t("nav.day") : t("nav.night")}</button>
@@ -58,6 +59,7 @@ function Page ({route}) {
 		case "initiative": return <InitiativePage id={route.params.id} />;
 		case "homebrew": return <HomebrewPage />;
 		case "tools": return <ToolsPage />;
+		case "users": return <UsersPage />;
 		case "admin": return <AdminPage />;
 		case "account": return <AccountPage />;
 		default: return <p>Not found. <a href="#/">Back</a></p>;
@@ -76,7 +78,7 @@ export function App () {
 	else if (!session.user) content = <LoginPage />;
 	else if (session.user.mustChangePassword) content = <ForcePasswordPage />;
 	else if (session.data === "unconfigured") content = session.user.role === "admin" ? <div className="login-box"><DataSourceForm /></div> : <div className="alert alert-warning">{t("data.unconfigured")}</div>;
-	else if (route.name !== "admin" && route.name !== "account" && !idx) content = dataError ? <div className="alert alert-danger">{dataError} <button className="btn btn-sm" onClick={loadData}>{t("common.retry")}</button></div> : <Spinner label={t("data.loading")} />;
+	else if (!["admin", "users", "account"].includes(route.name) && !idx) content = dataError ? <div className="alert alert-danger">{dataError} <button className="btn btn-sm" onClick={loadData}>{t("common.retry")}</button></div> : <Spinner label={t("data.loading")} />;
 	else content = <Page route={route} />;
 
 	return <>
