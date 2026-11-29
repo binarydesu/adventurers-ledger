@@ -46,6 +46,10 @@ Foundry reads it with "Import Data" in the context menu of an actor.
 | Item `feat` | Chosen feats (`type.value: "feat"`) and all class, subclass, species and background features |
 | Item `spell` | Level, school, casting time, range, duration, components, `method`, `prepared` |
 | Items `weapon`, `equipment`, `tool`, `consumable`, `loot` | Inventory with quantity, weight, price, `equipped`, `attuned` |
+| Item `container` | Bags, with capacity and `weightlessContents`. The contents point to it with `system.container` |
+
+A bag that is also a weapon or armor keeps that type. The export does not put its contents into it.
+The importer reads `container` and `backpack` items as bags. A bag in a container goes outside and keeps its own contents.
 
 The class item has no advancement. Foundry therefore asks for no choices when it reads the actor.
 The hit point maximum and the armor class are fixed numbers, not formulas.

@@ -202,6 +202,7 @@ const ICONS = {
 	search: <><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></>,
 	shield: <path d="M12 2.5l8 3v6c0 4.8-3.3 8.4-8 10-4.7-1.6-8-5.2-8-10v-6z" />,
 	attune: <path d="M12 3l1.6 7.4L21 12l-7.4 1.6L12 21l-1.6-7.4L3 12l7.4-1.6z" />,
+	bag: <><path d="M5 21v-9a7 7 0 0 1 14 0v9z" /><path d="M9 5.5V3h6v2.5M8 14h8v7" /></>,
 };
 
 export function Icon ({name, size = 18}) {
