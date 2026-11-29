@@ -1329,6 +1329,88 @@ test("admin: block an entry for the whole server", async () => {
 	await expect(list.locator(".flist__table tbody tr", {hasText: "Practice Spell B"})).toHaveCount(0);
 });
 
+test("5etools blocklist: import into the sources of a party and into the content settings", async () => {
+	const rule = (category, displayName, source, hash = "mock_hash") => ({displayName, hash, category, source, isAuto: false});
+	const whole = source => rule("*", "*", source, "*");
+	const jsonFile = doc => ({name: "5etools-blocklist.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc))});
+	// "prmag" is the id of the homebrew source from above, and "PRM" is its abbreviation. Only the id counts.
+	const upload = jsonFile({fileType: "content-blocklist", moduleVersion: "3.15.6-test", blocklist: [
+		whole("tsw"), whole("prmag"), whole("PRM"), whole("NOSUCH"),
+		rule("spell", "Practice Spell C", "tst"),
+		rule("subrace", "Mock Subrace", "TST"),
+		rule("spell", "*", "TST", "*"),
+	]});
+	const importFile = async (scope, file) => {
+		const chooser = page.waitForEvent("filechooser");
+		await scope.getByRole("button", {name: "Import 5etools blocklist"}).click();
+		await (await chooser).setFiles(file);
+		return page.getByRole("dialog", {name: "Import 5etools blocklist"});
+	};
+	const read = url => page.evaluate(async u => (await fetch(u, {headers: {"X-Requested-With": "ledger"}})).json(), url);
+
+	// A party takes the sources only.
+	await page.goto("/#/parties");
+	await page.getByRole("link", {name: "Friday Group"}).click();
+	await page.getByRole("link", {name: "Settings", exact: true}).click();
+	const partyUrl = `/api/parties/${new URL(page.url()).hash.split("/")[2]}`;
+	const storedParty = (await read(partyUrl)).party.sourcePolicy;
+	const mode = page.getByRole("combobox", {name: "Allowed sources"});
+	await mode.selectOption("all");
+	let dialog = await importFile(page, upload);
+	await expect(dialog).toContainText("2 sources will be blocked.");
+	await expect(dialog).toContainText("Single entries do not apply to a party. This file has 1 single entry");
+	await expect(dialog).toContainText("Not in your data: 2 sources (PRM, NOSUCH)");
+	await expect(dialog).toContainText("Skipped entries: 2");
+	await dialog.getByRole("button", {name: "Apply"}).click();
+	await expect(dialog).toHaveCount(0);
+	await expect(mode).toHaveValue("blacklist");
+	for (const id of ["TSW", "PRMAG"]) await expect(page.locator(`.sources-list label[title="${id}"] input`)).toBeChecked();
+	await expect(page.getByText("2 selected")).toBeVisible();
+	// The buttons of the dialog do not send the form of the party: nothing is saved before "Save".
+	expect((await read(partyUrl)).party.sourcePolicy).toEqual(storedParty);
+
+	await page.goto("/#/admin");
+	const panel = page.locator(".panel", {hasText: "Content for the whole server"});
+	await expect(panel).toBeVisible();
+	const content = async () => (await read("/api/admin/content")).policy;
+	const before = await content();
+	try {
+		dialog = await importFile(panel, upload);
+		await expect(dialog).toContainText("2 sources and 1 single entry will be blocked.");
+		await expect(dialog).toContainText("Not in your data: 2 sources (PRM, NOSUCH)");
+		await expect(dialog).toContainText("Skipped entries: 2");
+		await expect(dialog.getByRole("button", {name: "Apply"})).toBeInViewport();
+		await dialog.getByRole("button", {name: "Cancel"}).click();
+		await expect(panel.getByText("0 sources blocked")).toBeVisible();
+		// The same file works a second time.
+		dialog = await importFile(panel, upload);
+		await dialog.getByRole("button", {name: "Apply"}).click();
+		await expect(panel.getByText("2 sources blocked")).toBeVisible();
+		await expect(panel.locator("label[title=\"TSW\"] input")).toBeChecked();
+		await expect(panel.locator("li", {hasText: "Practice Spell C"})).toBeVisible();
+		await expect(panel.getByText("The import is not saved yet.")).toBeVisible();
+		expect(await content()).toEqual(before);
+		await panel.getByRole("button", {name: "Save", exact: true}).click();
+		await expect(page.getByText("Saved. The data is being rebuilt.")).toBeVisible();
+		await expect(panel.getByText("The import is not saved yet.")).toHaveCount(0);
+		expect(await content()).toEqual({mode: "blacklist", sources: ["TSW", "PRMAG"], entities: [...before.entities, {kind: "spell", name: "Practice Spell C", source: "TST"}]});
+		// Another file is refused, and the dialog says why.
+		dialog = await importFile(panel, jsonFile({fileType: "homebrew"}));
+		await expect(dialog.getByRole("alert")).toContainText("not a 5etools blocklist");
+		await expect(dialog.getByRole("button", {name: "Apply"})).toHaveCount(0);
+		await dialog.locator(".modal__foot").getByRole("button", {name: "Close"}).click();
+		await expect(dialog).toHaveCount(0);
+	} finally {
+		// The tests after this one get the settings from before.
+		await page.evaluate(async policy => {
+			await fetch("/api/admin/content", {method: "PUT", headers: {"X-Requested-With": "ledger", "Content-Type": "application/json"}, body: JSON.stringify(policy)});
+		}, before);
+		await expect.poll(async () => (await read("/api/admin/status")).data.state, {timeout: 20_000}).toBe("ready");
+		expect(await content()).toEqual(before);
+		await page.reload();
+	}
+});
+
 test("admin: download a backup, check it and restore it", async () => {
 	await page.goto("/#/admin");
 	const panel = page.locator(".panel", {has: page.getByRole("heading", {name: "Backup and restore"})});
