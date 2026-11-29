@@ -303,7 +303,9 @@ export class DataService {
 			ids.add(s.json.toLowerCase());
 			metaSources.push({json: s.json, full: String(s.full || s.json).slice(0, 200), abbreviation: String(s.abbreviation || s.json).slice(0, 40), authors: Array.isArray(s.authors) ? s.authors.slice(0, 10).map(a => String(a).slice(0, 80)) : [], version: String(s.version || "").slice(0, 40)});
 		}
-		const clean = {_meta: {sources: metaSources}};
+		// Many files name their rules year only here. Only the two known values stay.
+		const edition = json._meta.edition === "one" || json._meta.edition === "classic" ? json._meta.edition : null;
+		const clean = {_meta: {sources: metaSources, ...(edition ? {edition} : {})}};
 		let count = 0;
 		for (const prop of BREW_PROPS) {
 			if (!Array.isArray(json[prop])) continue;

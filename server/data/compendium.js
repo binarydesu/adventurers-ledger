@@ -149,8 +149,10 @@ function buildSources ({lists, books, adventures, brews}) {
 	for (const a of adventures || []) meta.set(lc(a.id), {name: a.name, group: "adventure", published: a.published || null});
 	const brewMeta = new Map();
 	for (const brew of brews) {
+		const header = brew.data?._meta?.edition;
+		const year = header === "one" ? "2024" : header === "classic" ? "2014" : null;
 		for (const s of brew.data?._meta?.sources || []) {
-			if (typeof s?.json === "string") brewMeta.set(lc(s.json), {name: String(s.full || s.json).slice(0, 200), abbreviation: String(s.abbreviation || s.json).slice(0, 40), brewId: brew.id, authors: Array.isArray(s.authors) ? s.authors.slice(0, 10).map(String) : []});
+			if (typeof s?.json === "string") brewMeta.set(lc(s.json), {name: String(s.full || s.json).slice(0, 200), abbreviation: String(s.abbreviation || s.json).slice(0, 40), brewId: brew.id, year, authors: Array.isArray(s.authors) ? s.authors.slice(0, 10).map(String) : []});
 		}
 	}
 
@@ -179,6 +181,7 @@ function buildSources ({lists, books, adventures, brews}) {
 		else if (st.editions[2014] && !st.editions[2024]) edition = "2014";
 		else if (st.editions[2014] && st.editions[2024]) edition = "both";
 		else if (!brew && published) edition = published >= "2024-09-01" ? "2024" : "2014";
+		else if (brew?.year) edition = brew.year;
 		out.push({
 			id: st.id,
 			name: brew?.name || m?.name || SOURCE_NAMES[st.id] || SOURCE_NAMES[Object.keys(SOURCE_NAMES).find(k => lc(k) === key)] || st.id,

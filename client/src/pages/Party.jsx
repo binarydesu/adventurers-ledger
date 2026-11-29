@@ -8,7 +8,7 @@ import {usePartyEvents} from "../lib/live.js";
 import {Spinner, Confirm} from "../components/ui.jsx";
 import {CharPortrait} from "./Roster.jsx";
 import {Treasury} from "../components/Treasury.jsx";
-import {defaultCoreSources} from "@shared/engine/sources.js";
+import {defaultCoreSources, sourcesOfEdition, addSources} from "@shared/engine/sources.js";
 import {fmtMod} from "@shared/util.js";
 
 export function SourcePicker ({policy, onChange, ruleset}) {
@@ -41,6 +41,8 @@ export function SourcePicker ({policy, onChange, ruleset}) {
 			<span className="small muted">{t("party.sources.preset")}:</span>
 			<button type="button" className="btn btn-xs" onClick={() => onChange({mode: "whitelist", list: defaultCoreSources(ruleset)})}>{t("party.sources.core")}</button>
 			<button type="button" className="btn btn-xs" onClick={() => onChange({mode: "blacklist", list: sources.filter(s => s.homebrew || s.group === "ua").map(s => s.id)})}>{t("party.sources.official")}</button>
+			{/* These two add to the checked sources, so that both together give all of 2014 and 2024. With "all sources" they start an allow list. */}
+			{["2014", "2024"].map(year => <button key={year} type="button" className="btn btn-xs" onClick={() => onChange(policy.mode === "all" ? {mode: "whitelist", list: sourcesOfEdition(sources, year)} : {...policy, list: addSources(policy.list, sourcesOfEdition(sources, year))})}>{t("party.sources.year", {year})}</button>)}
 			<button type="button" className="btn btn-xs" onClick={() => onChange({...policy, list: []})}>{t("party.sources.none")}</button>
 			<span className="small muted">{t("party.sources.count", {n: policy.list.length})}</span>
 		</div>

@@ -4,6 +4,7 @@ import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {Spinner, Confirm} from "../components/ui.jsx";
 import {BackupPanel} from "../components/BackupPanel.jsx";
+import {sourcesOfEdition, addSources} from "@shared/engine/sources.js";
 
 // The public 5etools mirror on GitHub: data from 5etools-src, images from 5etools-img (raw files).
 const GITHUB_SOURCE = {
@@ -284,6 +285,8 @@ export function ContentPolicyPanel () {
 					<button type="button" className="btn btn-xs" onClick={() => setSources([...policy.sources, ...idsOf(x => x.group === "other")])}>{t("content.quick.other")}</button>
 					<button type="button" className="btn btn-xs" onClick={() => setSources([...policy.sources, ...idsOf(x => x.group === "homebrew")])}>{t("content.quick.homebrew")}</button>
 				</>}
+				{/* Check every source of one rules year, in addition to the checked ones. */}
+				{["2014", "2024"].map(year => <button key={year} type="button" className="btn btn-xs" onClick={() => setSources(addSources(policy.sources, sourcesOfEdition(state.sources, year)))}>{t("content.quick.year", {year})}</button>)}
 				<button type="button" className="btn btn-xs" onClick={() => setSources([])}>{t("content.quick.clear")}</button>
 				<span className="small muted">{t(white ? "content.countAllowed" : "content.countBlocked", {n: policy.sources.length, s: policy.sources.length === 1 ? "" : "s"})}</span>
 			</div>
