@@ -285,7 +285,10 @@ export function exportFoundryActor (char, result, idx) {
 		}, {key}, IMG_SPELL);
 	}
 
-	// Inventory
+	// Inventory. A bag becomes a container, and its contents point to it.
+	const places = new Map(sheet.inventory.map(i => [i.id, i]));
+	const containers = new Map(); // inventory id of a bag -> Foundry item
+	const contained = []; // [Foundry item, inventory id of its bag]
 	for (const entry of char.inventory || []) {
 		const item = resolveItem(idx, entry);
 		if (!item) continue;
@@ -298,8 +301,14 @@ export function exportFoundryActor (char, result, idx) {
 		};
 		const magic = item.rarity && item.rarity !== "none" ? ["mgc"] : [];
 		const flags = entry.custom ? {custom: true} : entry.variant ? {variant: entry.variant, base: entry.base} : {ref: entry.ref};
-		if (entry.custom) {
-			add("loot", item.name, {...physical, description: {value: textToHtml(entry.custom.description || ""), chat: ""}, source: {book: "", page: "", custom: "", license: "", rules: ruleset}, type: {value: "gear", subtype: ""}, properties: []}, flags, IMG_ITEM, `item|${entry.id}`);
+		const place = places.get(entry.id);
+		const custom = entry.custom ? {description: {value: textToHtml(entry.custom.description || ""), chat: ""}, source: {book: "", page: "", custom: "", license: "", rules: ruleset}} : {};
+		// A bag that is also a weapon or armor keeps that type. Its contents then stay outside.
+		if (place?.bag && (entry.custom || !(item.weapon || ["M", "R"].includes(code) || isArmor(item) || isShield(item)))) {
+			const total = list => (Array.isArray(list) ? list.reduce((a, n) => a + (Number(n) || 0), 0) : null);
+			containers.set(entry.id, add("container", item.name, {...physical, ...custom, properties: [...magic, ...(place.weightless ? ["weightlessContents"] : [])], capacity: {weight: {value: total(item.containerCapacity?.weight), units: "lb"}, volume: {value: total(item.containerCapacity?.volume), units: "cubicFoot"}}}, flags, IMG_ITEM, `item|${entry.id}`));
+		} else if (entry.custom) {
+			add("loot", item.name, {...physical, ...custom, type: {value: "gear", subtype: ""}, properties: []}, flags, IMG_ITEM, `item|${entry.id}`);
 		} else if (item.weapon || ["M", "R"].includes(code)) {
 			const props = propertyCodes(item).map(p => WEAPON_PROP[p]).filter(Boolean);
 			const range = String(item.range || "").split("/").map(Number);
@@ -314,6 +323,12 @@ export function exportFoundryActor (char, result, idx) {
 		} else {
 			add("loot", item.name, {...physical, type: {value: "gear", subtype: ""}, properties: magic}, flags, IMG_ITEM, `item|${entry.id}`);
 		}
+		// Each branch added exactly one item.
+		if (place?.container) contained.push([items[items.length - 1], place.container]);
+	}
+	for (const [foundryItem, bagId] of contained) {
+		const bag = containers.get(bagId);
+		if (bag) foundryItem.system.container = bag._id;
 	}
 
 	// Ability scores, skills, saving throws
