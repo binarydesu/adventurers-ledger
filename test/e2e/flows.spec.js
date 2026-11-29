@@ -1,6 +1,7 @@
 // End-to-end flows in a real browser against synthetic data. Run: npm run build && npm run test:e2e
 import fs from "node:fs/promises";
 import {test, expect} from "@playwright/test";
+import {newCharacter} from "../../shared/character.js";
 import {makeFieldsPdf} from "../fixtures/make-form-pdf.mjs";
 import {FIELDS, templateFields} from "../../shared/sheet-template.js";
 import {readPdfForm} from "../../shared/pdf-form.js";
@@ -957,6 +958,45 @@ test("companions: add from the monster list, hit points, full entry, and they st
 	await page.getByRole("tab", {name: "Companions"}).click();
 	await expect(page.getByTestId("companion-card").getByLabel("Name of the companion")).toHaveValue("Poe");
 	await expect(page.getByTestId("companion-card").getByLabel("Current: Poe")).toHaveValue("0");
+});
+
+test("spells: C starts and ends concentration with feedback, and the properties have their own column", async () => {
+	// A wizard with a fixed spell list, imported as a character file.
+	const wizard = {
+		...newCharacter({ruleset: "2024", name: "Spell Table"}),
+		species: {key: "testling|tst"},
+		abilities: {method: "manual", base: {str: 8, dex: 14, con: 14, int: 16, wis: 12, cha: 10}},
+		levels: [1, 2, 3].map(() => ({class: "wizard|tst", hp: null})),
+		pools: {
+			"spells:wizard|tst:cantrips": ["spark|tst"],
+			"spells:wizard|tst:book": ["bolt|tst", "blur test|tst", "practice spell a|tst"],
+			"spells:wizard|tst:prepared": ["blur test|tst", "practice spell a|tst"],
+		},
+	};
+	await page.goto("/#/new");
+	await page.locator("input[type=file]").setInputFiles({name: "wizard.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(wizard))});
+	await expect(page.locator(".sheet-name")).toHaveText("Spell Table");
+	await page.getByRole("tab", {name: "Spells"}).click();
+	const table = page.locator(".spell-table").first();
+	await expect(table.locator("thead")).toContainText("Properties");
+	const blur = table.locator("tr", {hasText: "Blur Test"});
+	const concentrate = blur.getByRole("button", {name: "Concentrate on Blur Test"});
+	const banner = page.getByTestId("concentration-banner");
+	await expect(concentrate).toHaveAttribute("aria-pressed", "false");
+	await concentrate.click();
+	await expect(concentrate).toHaveAttribute("aria-pressed", "true");
+	await expect(banner).toContainText("Blur Test");
+	// A second click ends it, and so does the button of the banner.
+	await concentrate.click();
+	await expect(banner).toHaveCount(0);
+	await concentrate.click();
+	await banner.getByRole("button", {name: "End concentration"}).click();
+	await expect(banner).toHaveCount(0);
+	await expect(concentrate).toHaveAttribute("aria-pressed", "false");
+	// Ritual shows in the same column. It is a mark, not a button.
+	const ritual = table.locator("tr", {hasText: "Practice Spell A"});
+	await expect(ritual.locator(".spell-prop--r")).toHaveText("R");
+	await expect(ritual.getByRole("button", {name: /Concentrate on/})).toHaveCount(0);
 });
 
 test("print view renders", async () => {
