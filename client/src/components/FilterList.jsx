@@ -3,10 +3,10 @@
 // and one action button per row (select, add, ...).
 // In the dialog, each group has All / Clear / None, a mode for included values (blue) and for excluded
 // values (red), and a Hide button. A click on a value includes it, a second click excludes it, a third resets it.
-import {memo, useDeferredValue, useMemo, useRef, useState} from "react";
+import {memo, useDeferredValue, useEffect, useMemo, useRef, useState} from "react";
 import {createPortal} from "react-dom";
 import {useT} from "../i18n/index.js";
-import {Icon, Modal} from "./ui.jsx";
+import {Icon, Modal, Spinner} from "./ui.jsx";
 import {Money} from "./Coins.jsx";
 import {useApp} from "../lib/app.jsx";
 import {hueOf} from "../lib/crest.js";
@@ -19,6 +19,9 @@ import {rowMatches, cycleValue, setGroup, setValues, quickGroups, activePills, M
  * filters: [{id, label, options: [{value, label}]}]
  * action:  {label(row), active(row), disabled(row), onClick(row)}
  */
+/** Rows that a list draws at once. A long list draws the rest while the user scrolls toward its end. */
+const CHUNK = 150;
+
 export function FilterList ({rows, columns, filters = [], action, onShow, renderDetail, initialSort = "name", header = null, emptyText, detailBelow = false}) {
 	const t = useT();
 	const {idx} = useApp();
@@ -69,12 +72,33 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 		return out;
 	}, [rows, search, state, modes, combine, sort]);
 
+	// Thousands of rows take seconds to lay out, and a box shows about twenty. So the list draws a first part and
+	// adds to it near the end. A new search, filter or order starts again with the first part.
+	const view = useMemo(() => ({}), [search, state, modes, combine, sort]);
+	const [grown, setGrown] = useState({view: null, limit: CHUNK});
+	const limit = grown.view === view ? grown.limit : CHUNK;
+	const drawUpTo = count => setGrown({view, limit: Math.max(limit, count)});
+	const wrap = useRef(null);
+	const end = useRef(null);
+	useEffect(() => {
+		if (wrap.current) wrap.current.scrollTop = 0;
+	}, [view]);
+	useEffect(() => {
+		if (!end.current) return undefined;
+		const watch = new IntersectionObserver(seen => {
+			if (seen.some(x => x.isIntersecting)) drawUpTo(limit + CHUNK * 2);
+		}, {root: wrap.current, rootMargin: "0px 0px 600px 0px"});
+		watch.observe(end.current);
+		return () => watch.disconnect();
+	}, [view, limit, shown.length]);
+
 	// j and the down arrow go to the next entry, k and the up arrow to the previous one (as on 5etools).
 	const move = delta => {
 		if (!shown.length) return;
 		const at = shown.findIndex(r => r.key === focus);
-		const next = shown[Math.max(0, Math.min(shown.length - 1, at < 0 ? (delta > 0 ? 0 : shown.length - 1) : at + delta))];
-		show(next, false);
+		const to = Math.max(0, Math.min(shown.length - 1, at < 0 ? (delta > 0 ? 0 : shown.length - 1) : at + delta));
+		if (to >= limit) drawUpTo(to + CHUNK);
+		show(shown[to], false);
 		reveal(true);
 	};
 	const onKeyDown = e => {
@@ -86,7 +110,9 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 	};
 	const randomEntry = () => {
 		if (!shown.length) return;
-		show(shown[Math.floor(Math.random() * shown.length)]);
+		const to = Math.floor(Math.random() * shown.length);
+		if (to >= limit) drawUpTo(to + CHUNK);
+		show(shown[to]);
 		reveal(false);
 	};
 
@@ -122,7 +148,7 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 		{/* A portal, because the list is a size container, and that would anchor the fixed dialog to the list. */}
 		{dialog ? createPortal(<FilterDialog filters={filters} state={state} setState={setState} modes={modes} setModes={setModes} combine={combine} setCombine={setCombine} onReset={resetFilters} onClose={() => setDialog(false)} />, document.body) : null}
 		<div className={`flist__body${renderDetail ? " flist__body--split" : ""}${detailBelow ? " flist__body--below" : ""}${hideList ? " flist__body--solo" : ""}`}>
-		<div className="flist__table-wrap">
+		<div className="flist__table-wrap" ref={wrap}>
 			<table className="table flist__table">
 				<thead><tr>
 					{columns.map(c => <th key={c.id} className={`${c.className || ""} col-${c.id}`}>
@@ -132,10 +158,11 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 					</th>)}
 					{action ? <th className="flist__action" /> : null}
 				</tr></thead>
-				<tbody>{shown.map(r => <Row key={r.key} r={r} columns={columns} columnKey={columnKey} handlers={handlers} sources={idx?.sourceById}
+				<tbody>{shown.slice(0, limit).map(r => <Row key={r.key} r={r} columns={columns} columnKey={columnKey} handlers={handlers} sources={idx?.sourceById}
 					focused={r.key === focus} hasAction={Boolean(action)} pressable={Boolean(action?.active)}
 					active={Boolean(action?.active?.(r))} disabled={Boolean(action?.disabled?.(r))} label={action ? action.label(r) : null} />)}</tbody>
 			</table>
+			{limit < shown.length ? <p ref={end} className="flist__more small"><Spinner label={t("filter.loadingMore")} /></p> : null}
 			{!shown.length ? <p className="muted small" style={{padding: 8}}>{emptyText || t("filter.none")}</p> : null}
 		</div>
 		{renderDetail ? <div className="flist__detail" ref={pane}>

@@ -140,13 +140,13 @@ function MemberCard ({m, isDm, onKick, t}) {
 			<div><div className="label">Init</div><div className="value">{fmtMod(s.initiative || 0)}</div></div>
 			<div><div className="label">PP</div><div className="value">{s.passivePerception}</div></div>
 		</div>
-		<div className="small mt">
+		<div className="small mt member__info">
 			{s.spellDc ? <span>DC {s.spellDc} · </span> : null}
 			{(s.slots || []).some(n => n) ? <span>Slots {(s.slots || []).map((n, i) => (n ? `${i + 1}:${Math.max(0, n - (st.slotsUsed?.[i] || 0))}/${n}` : null)).filter(Boolean).join(" ")} · </span> : null}
 			{(s.resources || []).map(r => `${r.name} ${Math.max(0, r.max - r.used)}/${r.max}`).join(", ")}
 		</div>
-		{st.conditions?.length || st.exhaustion || st.concentration ? <div className="row mt">{(st.conditions || []).map(c => <span key={c} className="cond-chip">{c.split("|")[0]}</span>)}{st.exhaustion ? <span className="cond-chip">exhaustion {st.exhaustion}</span> : null}{st.concentration ? <span className="pill">C: {st.concentration.split("|")[0]}</span> : null}</div> : null}
-		{isDm ? <div className="row mt"><a className="btn btn-xs" href={`#/c/${m.characterId}/sheet`}>{t("party.viewSheet")}</a><button className="btn btn-xs" onClick={onKick}>{t("party.remove")}</button></div> : null}
+		<div className={st.conditions?.length || st.exhaustion || st.concentration ? "row mt" : undefined}>{(st.conditions || []).map(c => <span key={c} className="cond-chip">{c.split("|")[0]}</span>)}{st.exhaustion ? <span className="cond-chip">exhaustion {st.exhaustion}</span> : null}{st.concentration ? <span className="pill">C: {st.concentration.split("|")[0]}</span> : null}</div>
+		<div className={isDm ? "row mt" : undefined}>{isDm ? <><a className="btn btn-xs" href={`#/c/${m.characterId}/sheet`}>{t("party.viewSheet")}</a><button className="btn btn-xs" onClick={onKick}>{t("party.remove")}</button></> : null}</div>
 	</div>;
 }
 

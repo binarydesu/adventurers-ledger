@@ -338,8 +338,10 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 
 /* ---------- Party ---------- */
 .party-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
-.member { border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-bg); padding: 8px; }
-.member__head { display: flex; gap: 8px; align-items: center; }
+/* The six parts of a card share their rows with the cards beside it, so that a long subtitle in one card does not
+   move its boxes and buttons out of line. MemberCard renders every part, also an empty one. */
+.member { border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-bg); padding: 8px; display: grid; grid-row: span 6; grid-template-rows: subgrid; row-gap: 0; }
+.member__head { display: flex; gap: 8px; align-items: flex-start; }
 .member__stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 6px; text-align: center; }
 .member__stats div { border: 1px solid var(--c-border-row); border-radius: 3px; padding: 2px; }
 .member__stats .label { font-size: 10px; text-transform: uppercase; color: var(--c-muted); }
@@ -365,11 +367,17 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .roll--max .roll__total { color: var(--c-roll-max); }
 .roll--min .roll__total { color: var(--c-roll-min); }
 .modal-back { position: fixed; inset: 0; background: #45454588; z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding: 40px 12px; overflow-y: auto; }
-.modal { background: var(--c-bg); border: 1px solid var(--c-border); border-radius: 4px; box-shadow: var(--shadow); width: min(760px, 100%); }
+/* A dialog is never taller than the window. Its head and its buttons stay in sight, and the body scrolls. */
+.modal { background: var(--c-bg); border: 1px solid var(--c-border); border-radius: 4px; box-shadow: var(--shadow); width: min(760px, 100%); display: flex; flex-direction: column; max-height: calc(100vh - 80px); max-height: calc(100dvh - 80px); }
 .modal__head { display: flex; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--c-border); gap: 8px; }
 .modal__head h3 { flex: 1; margin: 0; font-family: var(--font-name); font-variant: small-caps; color: var(--c-name); font-size: 20px; }
-.modal__body { padding: 10px 12px; }
-.modal__foot { padding: 8px 12px; border-top: 1px solid var(--c-border); display: flex; gap: 8px; justify-content: flex-end; }
+.modal__body { padding: 10px 12px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.modal__head, .modal__foot { flex: none; }
+/* Search fields and hints at the top of a long dialog stay in place while the list scrolls. */
+.modal__pinned { position: sticky; top: -10px; z-index: 2; background: var(--c-bg); padding: 10px 0 6px; margin-top: -10px; }
+.table--pick tbody tr { cursor: pointer; }
+.table--pick tr.selected td { background: var(--c-select); }
+.modal__foot { padding: 8px 12px; border-top: 1px solid var(--c-border); display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
 .toasts { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; z-index: 60; }
 .toast { background: #333; color: #fff; padding: 7px 14px; border-radius: 4px; box-shadow: var(--shadow); font-size: 13px; }
 .toast--error { background: #a94442; }
@@ -507,6 +515,7 @@ html.night .school--I { color: #5ab0ff; } html.night .school--N { color: #b982ff
 .flist__body { display: block; }
 .flist__table-wrap { container: flisttable / inline-size; max-height: 60vh; overflow: auto; border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-bg); }
 .flist__table { margin: 0; }
+.flist__more { padding: 8px; margin: 0; text-align: center; }
 .flist__table thead th { position: sticky; top: 0; background: var(--c-bg-alt); z-index: 1; padding: 0; }
 .flist__sort { font: inherit; font-weight: 700; font-size: 12px; width: 100%; text-align: left; padding: 4px 6px; border: 0; background: none; color: var(--c-text); cursor: pointer; white-space: nowrap; }
 .flist__table td { padding: 3px 6px; vertical-align: middle; }
@@ -658,7 +667,14 @@ html.night .icon-btn[data-tip]:hover::after, html.night .icon-btn[data-tip]:focu
 /* === Party treasury === */
 .treasury__sub { margin: 14px 0 6px; font-size: 14px; }
 .treasury__stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.treasury__actions { white-space: nowrap; display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+/* The cell stays a table cell. As a flex box, it lost its height, and the line below the row broke apart. */
+.treasury__actions { white-space: nowrap; text-align: right; }
+.treasury__actions > * { margin-left: 6px; vertical-align: middle; }
+.treasury .table td, .loot .table td { vertical-align: middle; }
+/* The amount fields stand below their coin boxes, in the same columns. */
+.treasury__grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.treasury__grid label { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.treasury__grid input { width: 100%; min-width: 0; text-align: center; }
 .treasury__note { white-space: pre-wrap; overflow-wrap: anywhere; }
 .treasury__history { max-height: 240px; overflow-y: auto; }
 .treasury__line { padding: 2px 0; border-bottom: 1px solid var(--c-border-row); overflow-wrap: anywhere; }
@@ -676,6 +692,11 @@ html.night .icon-btn[data-tip]:hover::after, html.night .icon-btn[data-tip]:focu
 .backup-table thead th:not(:first-child) { text-align: right; }
 /* --- Companions and Wild Shape (Companions.jsx) --- */
 .mon-mini { margin-top: 6px; }
+.attacks__group th { text-align: left; font-size: 12px; text-transform: uppercase; color: var(--c-muted); padding-top: 10px; }
+.attacks__text { overflow-wrap: anywhere; }
+.conc-check ul { margin: 6px 0; }
+.conc-check__hit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 4px 0; }
+.conc-check__note { flex-basis: 100%; }
 .mon-mini__row { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; margin-bottom: 4px; }
 .mon-mini__abil { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 4px; margin: 4px 0; }
 .mon-mini__abil .ability-box--btn { min-height: 52px; }

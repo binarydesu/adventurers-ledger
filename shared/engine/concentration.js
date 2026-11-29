@@ -1,0 +1,87 @@
+// Concentration saves after damage. A hit does not end anything by itself: it opens a check with its damage.
+// The check keeps the hit points from before and after the hit, so that a mistyped damage can be corrected in
+// one place and the hit points follow. All functions change the play state that they get.
+
+import {damageWildShape} from "./companions.js";
+
+/** Open checks that a character keeps. An older one drops out. */
+export const CHECK_LIMIT = 5;
+
+/** The DC of the Constitution saving throw: 10 or half the damage, whichever is higher. 2024 stops at 30. */
+export function concentrationDc (damage, ruleset) {
+	const dc = Math.max(10, Math.floor(damage / 2));
+	return ruleset === "2024" ? Math.min(30, dc) : dc;
+}
+
+/** The hit points that damage can change: the own pool and the pool of a Wild Shape form. */
+export function hpSnapshot (s) {
+	return {hp: {current: s.hp.current ?? null, temp: s.hp.temp || 0}, wildShape: s.wildShape ? {...s.wildShape} : null};
+}
+
+/** The part of a form that damage can change. A form without its own pool takes no part in a hit. */
+const pool = snapshot => (snapshot.wildShape?.pool ? `${snapshot.wildShape.form}:${snapshot.wildShape.hp}` : "");
+
+const same = (a, b) => a.hp.current === b.hp.current && a.hp.temp === b.hp.temp && pool(a) === pool(b);
+
+/** The open checks for the spell that the character concentrates on now. */
+export function pendingChecks (s) {
+	return s.concentration ? (s.concentrationChecks || []).filter(c => c.spell === s.concentration) : [];
+}
+
+/** Call this after the damage is applied. `before` is the snapshot from before it. */
+export function noteHit (s, {id, damage, before}) {
+	if (!s.concentration || !(damage >= 1)) return;
+	const check = {id, spell: s.concentration, damage: Math.min(9999, Math.trunc(damage)), before, after: hpSnapshot(s)};
+	s.concentrationChecks = [...pendingChecks(s), check].slice(-CHECK_LIMIT);
+}
+
+const find = (s, id) => pendingChecks(s).find(c => c.id === id);
+
+/** True when nothing changed the hit points since this hit, so that a new damage can replace the old one. */
+export function canAdjustHp (s, id) {
+	const check = find(s, id);
+	return Boolean(check) && same(hpSnapshot(s), check.after);
+}
+
+export function closeCheck (s, id) {
+	s.concentrationChecks = pendingChecks(s).filter(c => c.id !== id);
+}
+
+/**
+ * Set the damage of a check to `damage`. If the hit points are as this hit left them, they are worked out
+ * again from before the hit ({adjusted: true}). Otherwise only the save changes. Damage 0 removes the check.
+ */
+export function correctHit (s, id, damage, ownMax) {
+	const check = find(s, id);
+	if (!check) return {adjusted: false};
+	const n = Math.max(0, Math.min(9999, Math.trunc(Number(damage) || 0)));
+	const adjusted = canAdjustHp(s, id);
+	let after = check.after;
+	if (adjusted) {
+		// The form comes back only when its pool took the hit. Otherwise it stays as it is now.
+		const from = structuredClone(check.before);
+		if (!from.wildShape?.pool) from.wildShape = s.wildShape;
+		const next = damageWildShape({...s, ...from}, n, ownMax).state;
+		s.hp = {...s.hp, ...next.hp};
+		s.wildShape = next.wildShape;
+		after = hpSnapshot(s);
+	}
+	if (!n) closeCheck(s, id);
+	else s.concentrationChecks = pendingChecks(s).map(c => (c.id === id ? {...c, damage: n, after} : c));
+	return {adjusted};
+}
+
+/** All open checks were one hit, for example a damage that was typed in two steps. */
+export function mergeHits (s) {
+	const open = pendingChecks(s);
+	if (open.length < 2) return;
+	const last = open[open.length - 1];
+	const damage = Math.min(9999, open.reduce((sum, c) => sum + c.damage, 0));
+	s.concentrationChecks = [{...last, damage, before: open[0].before}];
+}
+
+/** Start or end the concentration. The open saves belonged to the old one. */
+export function setConcentration (s, spell) {
+	s.concentration = spell;
+	s.concentrationChecks = [];
+}

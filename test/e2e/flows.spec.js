@@ -142,7 +142,7 @@ test("inventory: 5etools-style list with filters adds items", async () => {
 	await page.getByRole("tab", {name: "Main"}).click();
 });
 
-test("lists: every entry is there at once, without a button for more", async () => {
+test("lists: a long list opens at once, and the rest appears while you scroll, without a button", async () => {
 	// Many extra items, added to the data on the way to the browser.
 	await page.route("**/api/data/compendium", async route => {
 		const response = await route.fetch();
@@ -154,12 +154,26 @@ test("lists: every entry is there at once, without a button for more", async () 
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await page.getByRole("button", {name: "+ Add item"}).click();
 	const rows = page.locator(".flist__table tbody tr");
-	await expect(rows.filter({hasText: "Bulk Item 699"})).toHaveCount(1);
-	expect(await rows.count()).toBeGreaterThan(700);
-	await expect(page.getByRole("button", {name: /Show \d+ more/})).toHaveCount(0);
-	// The search still narrows the list.
-	await page.locator(".flist").getByRole("searchbox").fill("Bulk Item 69");
+	await expect(rows.first()).toBeVisible();
+	// Only the first part is drawn. The count still names every entry.
+	expect(await rows.count()).toBeLessThan(400);
+	expect(Number((await page.locator(".flist__count").textContent()).split("/")[1])).toBeGreaterThan(700);
+	await expect(page.getByRole("button", {name: /more/i})).toHaveCount(0);
+	// Scrolling to the end of the list brings the rest, step by step.
+	const wrap = page.locator(".flist__table-wrap");
+	await expect(async () => {
+		await wrap.evaluate(el => el.scrollTo(0, el.scrollHeight));
+		await expect(rows.filter({hasText: "Bulk Item 699"})).toHaveCount(1, {timeout: 500});
+	}).toPass();
+	await expect(page.locator(".flist__more")).toHaveCount(0);
+	// The search works on every entry, also on one that is not drawn yet.
+	const search = page.locator(".flist").getByRole("searchbox");
+	await search.fill("Bulk Item 69");
 	await expect(rows).toHaveCount(10);
+	await search.fill("");
+	await expect.poll(() => rows.count()).toBeLessThan(400);
+	await search.fill("Bulk Item 699");
+	await expect(rows).toHaveCount(1);
 	await page.unroute("**/api/data/compendium");
 	await page.reload();
 });
@@ -1071,8 +1085,15 @@ test("Wild Shape: limits from the class table, a separate hit point pool, carry-
 	await expect(dialog.getByRole("row", {name: /Mock Eagle/})).toContainText("flying speed");
 	await dialog.getByLabel("Show all monsters").uncheck();
 	await dialog.getByRole("searchbox").fill("wolf");
+	// In a low window the button stays in sight, before and after a form is selected.
+	const size = page.viewportSize();
+	await page.setViewportSize({width: 1000, height: 380});
+	await expect(dialog.getByRole("button", {name: "Assume form"})).toBeInViewport();
 	await dialog.getByRole("row", {name: /Mock Wolf/}).getByRole("button", {name: "Select"}).click();
+	await expect(dialog.getByRole("button", {name: "Assume form"})).toBeInViewport();
+	await expect(dialog.getByRole("searchbox")).toBeInViewport();
 	await dialog.getByRole("button", {name: "Assume form"}).click();
+	await page.setViewportSize(size);
 
 	// The form has its own typed field, as the own hit points: "-4" is damage.
 	const formBox = page.getByTestId("form-hp-box");
@@ -1080,7 +1101,12 @@ test("Wild Shape: limits from the class table, a separate hit point pool, carry-
 	await expect(formField).toHaveValue("11");
 	await expect(formBox).toContainText("/ 11");
 	await expect(page.locator(".stat", {hasText: "Armor Class"}).locator(".value")).toHaveText("13");
-	await expect(panel).toContainText("Bite");
+	// The attacks of the form are rows of the attack table, and they show only there.
+	const attacks = page.locator(".panel", {has: page.getByRole("heading", {name: "Attacks", exact: true})});
+	await expect(attacks).toContainText("Wild Shape: Mock Wolf");
+	await expect(attacks).toContainText("Your own attacks");
+	await expect(attacks.locator("tr", {hasText: "Bite"}).locator("button.rollable").first()).toBeVisible();
+	await expect(panel).not.toContainText("Bite");
 	await formField.fill("-4");
 	await formField.press("Enter");
 	await expect(formField).toHaveValue("7");
@@ -1164,6 +1190,58 @@ test("spells: C starts and ends concentration with feedback, and the properties 
 	const ritual = table.locator("tr", {hasText: "Practice Spell A"});
 	await expect(ritual.locator(".spell-prop--r")).toHaveText("R");
 	await expect(ritual.getByRole("button", {name: /Concentrate on/})).toHaveCount(0);
+
+	// Damage while concentrating asks for a Constitution save, below the hit points.
+	await concentrate.click();
+	await page.getByRole("tab", {name: "Main"}).click();
+	const hp = page.locator(".hp-box").getByLabel("Current", {exact: true});
+	const full = Number(await hp.inputValue());
+	const check = page.getByTestId("concentration-check");
+	await expect(check).toHaveCount(0);
+	await hp.fill("-8");
+	await hp.press("Enter");
+	await expect(check).toContainText("Concentration on Blur Test");
+	await expect(check).toContainText("DC 10");
+	await expect(hp).toHaveValue(String(full - 8));
+	// A wrong number is corrected in the box. The hit points and the DC follow.
+	const damage = check.getByLabel("Damage");
+	await damage.fill("26");
+	await damage.press("Enter");
+	await expect(check).toContainText("DC 13");
+	await expect(hp).toHaveValue("0");
+	await expect(check).toContainText("At 0 hit points");
+	await damage.fill("4");
+	await damage.press("Enter");
+	await expect(hp).toHaveValue(String(full - 4));
+	await expect(check).not.toContainText("At 0 hit points");
+	// Two entries for one hit become one. The open save survives a reload.
+	await hp.fill("-3");
+	await hp.press("Enter");
+	await expect(check.getByTestId("concentration-hit")).toHaveCount(2);
+	await check.getByRole("button", {name: "These were one hit"}).click();
+	await expect(check.getByTestId("concentration-hit")).toHaveCount(1);
+	await expect(check.getByLabel("Damage")).toHaveValue("7");
+	await page.waitForTimeout(1200);
+	await page.reload();
+	await expect(check.getByLabel("Damage")).toHaveValue("7");
+	// Rolling here shows the result, and the player decides.
+	await check.getByRole("button", {name: /^Roll /}).click();
+	await expect(check).toContainText(/You rolled \d+: (passed|failed)\./);
+	await check.getByRole("button", {name: /^Keep (concentration|it anyway)$/}).click();
+	await expect(check).toHaveCount(0);
+	await page.getByRole("tab", {name: "Spells"}).click();
+	await expect(banner).toContainText("Blur Test");
+	// A failed save with real dice ends the concentration. Healing asks for nothing.
+	await page.reload();
+	await hp.fill("+3");
+	await hp.press("Enter");
+	await expect(check).toHaveCount(0);
+	await hp.fill("-2");
+	await hp.press("Enter");
+	await check.getByRole("button", {name: "Failed"}).click();
+	await expect(check).toHaveCount(0);
+	await page.getByRole("tab", {name: "Spells"}).click();
+	await expect(banner).toHaveCount(0);
 });
 
 test("print view renders", async () => {
