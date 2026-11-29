@@ -62,6 +62,26 @@ test("the monster list can be filtered for Wild Shape forms", async () => {
 	assert.deepEqual((await req("GET", "/api/data/monsters?type=%3Cscript%3E&maxCr=abc")).data.results, [], "invalid filter values are ignored");
 });
 
+test("the monster browser gets the whole bestiary as short rows in one request", async () => {
+	assert.equal((await req("GET", "/api/data/monsters?list=1", {anonymous: true})).status, 401);
+	const r = await req("GET", "/api/data/monsters?list=1");
+	assert.equal(r.status, 200);
+	const listed = r.data.monsters.map(m => m[0]);
+	for (const name of ["Mock Rat", "Mock Wolf", "Mock Eagle", "Mock Imp", "Test Goblin"]) assert.ok(listed.includes(name), name);
+	assert.ok(r.data.monsters.every(m => m.length === 7), "short rows");
+	assert.ok(!JSON.stringify(r.data).includes("Sharp Nose"), "no stat blocks");
+	// The browser keeps the answer and asks again with the ETag.
+	const raw = headers => fetch(`${base}/api/data/monsters?list=1`, {headers: {Cookie: cookie, ...headers}});
+	const first = await raw({"Accept-Encoding": "gzip"});
+	assert.equal(first.headers.get("content-encoding"), "gzip");
+	assert.equal(first.headers.get("cache-control"), "private, no-cache");
+	const etag = first.headers.get("etag");
+	assert.ok(etag);
+	await first.arrayBuffer();
+	assert.equal((await raw({"If-None-Match": etag})).status, 304);
+	assert.equal((await fetch(`${base}/api/data/monsters?list=1`, {headers: {"If-None-Match": etag}})).status, 401, "the ETag does not replace the sign-in");
+});
+
 test("the stat block of a monster has the values of the data and no markup that could run", async () => {
 	assert.equal((await req("GET", "/api/data/monster?k=mock%20wolf%7Ctst", {anonymous: true})).status, 401);
 	const r = await req("GET", `/api/data/monster?k=${encodeURIComponent("Mock Wolf|TST")}`);
@@ -107,5 +127,7 @@ test("a monster that the admin hides is gone from the list and the stat blocks",
 	await app.data.rebuild();
 	assert.equal((await req("GET", "/api/data/monster?k=mock%20wolf%7Ctst")).status, 404);
 	assert.ok(!names(await req("GET", "/api/data/monsters?type=beast")).includes("Mock Wolf"));
+	const listed = (await req("GET", "/api/data/monsters?list=1")).data.monsters.map(m => m[0]);
+	assert.ok(!listed.includes("Mock Wolf") && listed.includes("Mock Bear"), "the browser list follows the content policy too");
 	assert.equal((await req("GET", "/api/data/monster?k=mock%20bear%7Ctst")).status, 200);
 });

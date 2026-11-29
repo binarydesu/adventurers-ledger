@@ -4,6 +4,7 @@
 
 **Added**
 
+- Companions and Wild Shape have a monster browser like the 5etools bestiary, in place of the two search boxes. It has columns for name, CR, type, size and source, and filters for CR, type, size, movement and source. A row shows the stat block. The Wild Shape dialog starts with the limits of your druid level. "My limits" brings these filters back, and the button "Show all monsters" clears them (it replaces the check box). In stacked dialogs, the Escape key now closes only the top one.
 - After damage during concentration, a box below the hit points asks for the Constitution saving throw. The DC is half the damage, at least 10, and at most 30 with the 2024 rules. Roll there or with real dice. A wrong damage number is corrected in the box, and the hit points follow. War Caster gives advantage, and a Wild Shape form uses its own Constitution.
 - The spell filter spells out the components: "V (Verbal)", "S (Somatic)" and "M (Material)".
 - In a Wild Shape form, the attacks, actions and traits of the form are rows of the Attacks table.
