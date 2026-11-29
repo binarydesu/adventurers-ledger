@@ -743,7 +743,11 @@ export function registerApi (router, deps) {
 			console.log(`[audit] homebrew "${doc.name}" uploaded by "${user.username}"`);
 			sendJson(ctx.res, 201, {homebrew: {id: doc.id, name: doc.name, count: doc.count, sources: doc.sources}});
 		} catch (e) {
-			if (e instanceof DataError) throw new HttpError(400, "invalid_homebrew", e.message);
+			if (e instanceof DataError) {
+				// The reason helps when a file of many is refused. The name comes from the upload, so it goes in quotes.
+				console.log(`[homebrew] refused ${JSON.stringify(String(body.name ?? "").slice(0, 120))}: ${JSON.stringify(e.message.slice(0, 200))}`);
+				throw new HttpError(400, "invalid_homebrew", e.message);
+			}
 			throw e;
 		}
 	});

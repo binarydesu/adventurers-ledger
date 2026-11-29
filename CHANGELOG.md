@@ -34,6 +34,7 @@
 
 **Fixed**
 
+- The homebrew browser now recognizes every file that is on the server. Before, it compared the short names of the repository index with the source ids of the server. Files whose names differ, for example Grim Hollow or Drakkenheim, showed "Load" again, and the upload failed. The server log now names the reason when it refuses a homebrew file.
 - A change of species, background or class now deletes every answer and every pool answer of the old pick. Before, a Fighter changed to a Rogue kept the Fighter's skills, and the Rogue's skill list showed them as already picked.
 - The name field and the other text fields of the builder details step lost the focus after each key. The step was rebuilt on every change. Now it keeps its place.
 - A language choice offered dozens of languages from setting books (Forgotten Realms, Dragonlance, Warcraft). Now a character without a source list sees only the languages of the core books and of homebrew. A party that allows a setting book on purpose gets its languages.
