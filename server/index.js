@@ -147,6 +147,7 @@ export async function createServer (cfg = loadConfig(), {log = console.log} = {}
 	server.keepAliveTimeout = 10_000;
 	server.maxHeadersCount = 100;
 
+	let stopping = null;
 	return {
 		server,
 		store,
@@ -159,10 +160,21 @@ export async function createServer (cfg = loadConfig(), {log = console.log} = {}
 			data.init().catch(e => log(`[data] ${e.message}`));
 			return addr;
 		},
-		async stop () {
-			await new Promise(resolve => server.close(resolve));
-			server.closeAllConnections?.();
-			await store.flush();
+		/** Stop the server. A second call waits for the same stop. */
+		stop ({grace = 5000} = {}) {
+			stopping ??= (async () => {
+				// close() takes no new connections and calls back when the last one has ended.
+				const closed = new Promise(resolve => server.close(resolve));
+				// The live stream of an open page never ends by itself.
+				live.closeAll();
+				server.closeIdleConnections?.();
+				// A running request gets some seconds. Then its connection is cut.
+				const cut = setTimeout(() => server.closeAllConnections?.(), grace);
+				await closed;
+				clearTimeout(cut);
+				await store.flush();
+			})();
+			return stopping;
 		},
 	};
 }
@@ -171,9 +183,15 @@ export async function createServer (cfg = loadConfig(), {log = console.log} = {}
 if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith(path.join("server", "index.js"))) {
 	const app = await createServer();
 	await app.start();
+	let closing = false;
 	const shutdown = async sig => {
+		// A further Ctrl+C changes nothing: the shutdown runs already.
+		if (closing) return;
+		closing = true;
 		console.log(`[server] ${sig} received, shutting down`);
-		await app.stop().catch(() => {});
+		// A last safeguard, so that the process ends even when something hangs.
+		setTimeout(() => process.exit(1), 15_000).unref();
+		await app.stop().catch(e => console.error(`[server] shutdown: ${e.message}`));
 		process.exit(0);
 	};
 	process.on("SIGINT", () => shutdown("SIGINT"));
