@@ -4,6 +4,8 @@
 import {parseUid} from "../util.js";
 import {getAnyItem} from "./data-index.js";
 import {equipmentTypeOptions, isArmor, isShield, isWeapon} from "./items.js";
+import {newItemId} from "./item-id.js";
+import {pay, walletCp} from "./shop.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -62,11 +64,23 @@ export function equipmentTypeChoices (idx, ruleset, equipmentType) {
 	return equipmentTypeOptions(idx, ruleset, equipmentType);
 }
 
-let _idCounter = 0;
-export function newItemId () {
-	_idCounter = (_idCounter + 1) % 1e6;
-	const rnd = Math.random().toString(36).slice(2, 8);
-	return `i${Date.now().toString(36)}${_idCounter.toString(36)}${rnd}`;
+export {newItemId};
+
+/**
+ * Put the starting equipment on a character. `parts` is a list of [startingEquipment, selection]. A second call
+ * replaces the first one: it removes the items and takes back the money of the earlier call, and leaves
+ * everything else. Returns {char}, or {error: "spent"} when part of that money is gone.
+ */
+export function replaceStartingEquipment (char, idx, parts, options) {
+	const before = char.startingGear || {ids: [], cp: 0};
+	const currency = pay(char.currency, before.cp);
+	if (!currency) return {error: "spent"};
+	const old = new Set(before.ids);
+	const base = {...char, inventory: (char.inventory || []).filter(e => !old.has(e.id)), currency};
+	let next = base;
+	for (const [equipment, selection] of parts) next = applyStartingEquipment(next, idx, equipment, selection, options);
+	const own = new Set(base.inventory.map(e => e.id));
+	return {char: {...next, startingGear: {ids: next.inventory.filter(e => !own.has(e.id)).map(e => e.id), cp: walletCp(next.currency) - walletCp(base.currency)}}};
 }
 
 /**

@@ -20,6 +20,7 @@ import {newState} from "@shared/character.js";
 import {parseHpText, applyHpOp, parseCounterText} from "../lib/hp-input.js";
 import {downloadSheetPdf} from "../lib/pdf-download.js";
 import {OfficialSheetDialog} from "../components/OfficialSheetDialog.jsx";
+import {ShopPanel} from "../components/Shop.jsx";
 
 const RESTS = {short: ["short", "short1"], long: ["short", "short1", "long"]};
 
@@ -626,7 +627,10 @@ export function SheetPage ({id}) {
 				</> : null}
 				{tab === "spells" ? <SpellsTab char={char} sheet={sheet} result={result} setState={setState} roll={roll} t={t} idx={idx} /> : null}
 				{tab === "features" ? <FeaturesTab result={result} t={t} /> : null}
-				{tab === "inventory" ? <InventoryTab char={char} sheet={sheet} update={update} readOnly={readOnly} t={t} idx={idx} /> : null}
+				{tab === "inventory" ? <>
+					{readOnly ? null : <ShopPanel char={char} update={update} policy={C.policy} />}
+					<InventoryTab char={char} sheet={sheet} update={update} readOnly={readOnly} t={t} idx={idx} />
+				</> : null}
 				{tab === "details" ? (readOnly ? <div className="panel panel__body">{Object.entries(char.details || {}).map(([k, v]) => (v ? <p key={k}><b>{t(`details.${k}`)}:</b> {v}</p> : null))}</div> : <DetailsEditor char={char} update={update} result={result} />) : null}
 				{tab === "journal" && !readOnly ? <JournalTab char={char} update={update} /> : null}
 				{tab === "settings" && !readOnly ? <SettingsTab char={char} sheet={sheet} update={update} t={t} /> : null}

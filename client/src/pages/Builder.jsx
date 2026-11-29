@@ -11,7 +11,8 @@ import {Entries} from "../components/Entries.jsx";
 import {ChoiceList} from "../components/Choices.jsx";
 import {fill, pick, open} from "@shared/engine/decisions.js";
 import {availableOptions, assignArray, STANDARD_ARRAY, classAbilityPriority} from "@shared/engine/randomize.js";
-import {equipmentLines, equipmentTypeChoices, applyStartingEquipment, itemGroupChoices, itemRefName, humanizeEquipmentType} from "@shared/engine/equipment.js";
+import {equipmentLines, equipmentTypeChoices, replaceStartingEquipment, itemGroupChoices, itemRefName, humanizeEquipmentType} from "@shared/engine/equipment.js";
+import {ShopPanel} from "../components/Shop.jsx";
 import {getClassFeature, classKey} from "@shared/engine/data-index.js";
 import {getAnyItem} from "@shared/engine/data-index.js";
 import {randomName, generateBackstory} from "@shared/engine/generators.js";
@@ -384,14 +385,15 @@ function EquipmentStep ({ctx}) {
 			<button className="btn btn-primary" onClick={() => {
 				// Lines with several options use option A unless the player picked another one.
 				const withDefaults = (src, sel) => ({...sel, lines: Object.fromEntries(equipmentLines(src).map(l => [l.id, sel.lines[l.id] ?? 0]))});
-				let next = char;
-				if (cls?.startingEquipment) next = applyStartingEquipment(next, idx, cls.startingEquipment, withDefaults(cls.startingEquipment, selCls));
-				if (bg?.startingEquipment) next = applyStartingEquipment(next, idx, bg.startingEquipment, withDefaults(bg.startingEquipment, selBg));
-				update(next);
+				const parts = [[cls, selCls], [bg, selBg]].filter(([source]) => source?.startingEquipment).map(([source, sel]) => [source.startingEquipment, withDefaults(source.startingEquipment, sel)]);
+				const out = replaceStartingEquipment(char, idx, parts);
+				if (out.error) return toast(t("builder.equipmentSpent"), "error");
+				update(out.char);
 				toast(t("builder.equipmentApplied"), "success");
-			}}>{t("builder.applyEquipment")}</button>
-			<span className="muted small">{(char.inventory || []).length} items</span>
+			}}>{t(char.startingGear ? "builder.equipmentReplace" : "builder.applyEquipment")}</button>
+			<span className="muted small" data-testid="equipment-count">{(char.inventory || []).length} items</span>
 		</div>
+		<div className="mt"><ShopPanel char={char} update={update} policy={ctx.policy} /></div>
 	</>;
 }
 
