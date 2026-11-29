@@ -1,0 +1,52 @@
+# Features
+
+Adventurer's Ledger is a self-hosted character builder and party tracker for D&D 5e, for the 2014 and the 2024
+rules. It is a web app: players need only a browser. The project ships no game content. It reads data in the
+5etools format from a source that the operator chooses. The code has the MIT license.
+
+## Character builder
+
+- Guided steps: class, background, species, ability scores, equipment, spells and options, details, review.
+- Any start level from 1 to 20, and characters with more than one class.
+- Quick build and random characters.
+- The builder shows each open decision. Feat choices respect level prerequisites.
+- Weapon mastery is a list of weapon kinds with filters and the rule of each mastery property.
+
+## Character sheet
+
+- Hit points with a typed field ("-5" damage, "+8" healing), temporary hit points, hit dice, death saves, rests.
+- A Constitution saving throw after damage during concentration. A wrong damage number can be corrected.
+- Attacks, resources, conditions and a dice roller.
+- Spells in a table with concentration, ritual and material marks.
+- Inventory with bags and containers, weight, coins and attunement.
+- Companions and Wild Shape with a monster browser (CR, type, size, movement, source).
+- A private journal.
+
+## Party
+
+- Invite code, live updates and an overview of all characters.
+- Initiative tracker, shared and private notes, dice log with secret rolls.
+- Treasury with coins and loot. Players claim what they take.
+- Loot drops: the game master prepares coins, items and bags, and drops them after a fight.
+- An equipment shop for the game master.
+- Allowed or blocked sources for each party, also from a 5etools blocklist export.
+
+## Homebrew
+
+- Upload files in the 5etools homebrew format, or browse the homebrew repository.
+- Select several files to switch them on or off, or to delete them.
+- A homebrew file can add only entries of its own sources. A file that breaks the data build goes to quarantine.
+
+## Export and import
+
+- Printable sheet and PDF download.
+- Fills the official 2024 character sheet. The player brings their own copy of that PDF.
+- Character export for Foundry VTT (`dnd5e` system) and import of Foundry actors and of character files.
+
+## Operation
+
+- Portable package for Windows, macOS and Linux, a Docker image, or a start from the source code.
+- Accounts for admins and players, optional registration, backups.
+- Data from a local folder, a web address (also with a password) or a GitHub repository.
+- The server uses Node.js built-ins only. The client uses React only.
+- Security measures are in [SECURITY.md](../SECURITY.md).
