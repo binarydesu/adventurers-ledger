@@ -92,6 +92,13 @@ export function registerApi (router, deps) {
 		}
 		return null;
 	};
+	// The equipment shop belongs to the game master, who uses it for the own characters. A player sees no shop:
+	// not for a character in somebody else's party, and not for one outside every party.
+	const mayShop = (user, doc) => {
+		if (doc.ownerId !== user.id) return false;
+		if (doc.partyId) return store.parties.get(doc.partyId)?.dmId === user.id;
+		return user.role === "admin" || store.parties.all().some(p => p.dmId === user.id);
+	};
 	const getChar = (ctx, id, need) => {
 		const user = requireUser(ctx);
 		const doc = store.characters.get(id);
@@ -383,7 +390,7 @@ export function registerApi (router, deps) {
 		const {doc, access} = getChar(ctx, ctx.params.id, "read");
 		// The journal is private: the DM and the other players of the party get the sheet without it.
 		const {journal, ...shared} = doc.data;
-		sendJson(ctx.res, 200, {character: {...charListItem(doc), data: access === "owner" ? doc.data : shared, access, owner: usernameOf(doc.ownerId)}});
+		sendJson(ctx.res, 200, {character: {...charListItem(doc), data: access === "owner" ? doc.data : shared, access, shop: mayShop(ctx.user, doc), owner: usernameOf(doc.ownerId)}});
 	});
 
 	router.add("GET", "/api/characters/:id/portrait", async ctx => {
