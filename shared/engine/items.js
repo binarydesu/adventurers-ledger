@@ -88,6 +88,26 @@ export function damageTypeName (code) {
 }
 
 /** Weapons a character could use with Weapon Mastery (base weapons that have a mastery property). */
+/**
+ * The weapons that are only another form of a weapon in the list, such as "Longsword, Silver" or "Light Crossbow
+ * (Wooden Bolts)": the name starts with that weapon, and category, type, mastery and properties are the same.
+ * Only the damage may differ (other ammunition). Mastery is chosen for a kind of weapon, so they are no kinds
+ * of their own. Returns a Map from the key of such a copy to its weapon.
+ */
+export function weaponKinds (weapons) {
+	const codes = list => (list || []).map(x => String(x?.uid ?? x).split("|")[0].toLowerCase()).sort().join();
+	const shape = w => [w.weaponCategory, String(w.type || "").split("|")[0], codes(w.mastery), codes(w.property)].join("|").toLowerCase();
+	const byName = new Map();
+	for (const w of weapons) byName.set(String(w.name).toLowerCase(), [...(byName.get(String(w.name).toLowerCase()) || []), w]);
+	const copies = new Map();
+	for (const w of weapons) {
+		const m = /^(.+?)(?:, [^,()]+| \([^()]+\))$/.exec(String(w.name));
+		const base = m ? byName.get(m[1].toLowerCase())?.find(b => shape(b) === shape(w)) : null;
+		if (base) copies.set(entKey(w.name, w.source), base);
+	}
+	return copies;
+}
+
 export function masteryWeapons (idx, ruleset) {
 	const out = [];
 	for (const it of idx.baseitems.values()) {

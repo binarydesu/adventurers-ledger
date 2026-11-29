@@ -6,7 +6,7 @@ import {ABILITIES, SKILLS, abilityMod, profBonus, entKey, parseUid, progressionA
 import {classKey, subclassKey, getClassFeature, getSubclassFeature, getEntity, flexibleAbility} from "./data-index.js";
 import {makeSourceFilter, fitsRuleset} from "./sources.js";
 import {RESOURCE_COLUMNS, FEATURE_RESOURCES, AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
-import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, toolOptionItems} from "./items.js";
+import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems} from "./items.js";
 import {isBag, isContainerItem, isWeightlessBag} from "./bags.js";
 
 const lc = s => String(s ?? "").toLowerCase();
@@ -1244,12 +1244,19 @@ export class Evaluation {
 
 		// Weapon mastery
 		if (this.masteryLimit > 0) {
-			const opts = masteryWeapons(this.idx, this.ruleset)
+			const weapons = masteryWeapons(this.idx, this.ruleset);
+			// Mastery goes to a kind of weapon: a silvered copy is no choice of its own. An answer from before stays.
+			const stored = new Set([].concat(this.char.pools?.mastery || []));
+			const copies = weaponKinds(weapons.filter(w => this.allowSource(w.source)));
+			const opts = weapons
+				.filter(w => stored.has(entKey(w.name, w.source)) || (this.allowSource(w.source) && !copies.has(entKey(w.name, w.source))))
 				.filter(w => this.isProficientWeapon(w))
 				.map(w => ({value: entKey(w.name, w.source), label: w.name, source: w.source, hint: (w.mastery || []).map(m => String(m).split("|")[0]).join(", ")}));
 			const value = this.poolValue("mastery", opts, this.masteryLimit);
 			this.pools.push({id: "mastery", kind: "mastery", labelKey: "pool.mastery", limit: this.masteryLimit, options: opts, value});
-			this.masteries = new Set(value.map(v => lc(this.idx.baseitems.get(v)?.name)));
+			const kinds = weaponKinds(weapons);
+			this.weaponKindName = w => lc((kinds.get(entKey(w.name, w.source)) || w).name);
+			this.masteries = new Set(value.map(v => this.idx.baseitems.get(v)).filter(Boolean).flatMap(w => [lc(w.name), this.weaponKindName(w)]));
 		} else this.masteries = new Set();
 	}
 
@@ -1660,7 +1667,9 @@ export class Evaluation {
 			if (isMonkWeapon && die && dieAverage(martialArts) > dieAverage(die)) die = martialArts;
 			const thrown = props.includes("T");
 			const dmgBonus = this.mod[ab] + magic + (active ? itemBonus(item, "bonusWeaponDamage") : 0) + customDmg + (thrown && ranged ? thrownBonus : 0);
-			const mastery = this.masteries.has(lc(item.name)) || (item._baseKey && this.masteries.has(lc(this.idx.baseitems.get(item._baseKey)?.name))) ? (item.mastery || []).map(m => String(m).split("|")[0]) : [];
+			// The chosen kind counts for each of its weapons, also for a magic weapon made from one of them.
+			const ofKind = w => Boolean(w) && this.masteries.size > 0 && (this.masteries.has(lc(w.name)) || this.masteries.has(this.weaponKindName(w)));
+			const mastery = ofKind(item) || ofKind(item._baseKey ? this.idx.baseitems.get(item._baseKey) : null) ? (item.mastery || []).map(m => String(m).split("|")[0]) : [];
 			out.push({
 				id: entry.id,
 				name: item.name,
