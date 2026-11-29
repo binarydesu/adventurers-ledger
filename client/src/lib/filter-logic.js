@@ -69,6 +69,12 @@ export function quickGroups (options, groupOf) {
 		.filter(q => q.values.length);
 }
 
+/** True when two filter states pick the same values. Groups without a picked value do not count. */
+export function sameFilterState (a, b) {
+	const flat = state => Object.entries(state || {}).flatMap(([group, picked]) => Object.entries(picked || {}).map(([value, s]) => `${group}\n${value}\n${s}`)).sort().join("\n\n");
+	return flat(a) === flat(b);
+}
+
 /** The active values of all groups as a flat list for the summary: [{group, groupId, value, label, state}]. */
 export function activePills (filters, state) {
 	const out = [];

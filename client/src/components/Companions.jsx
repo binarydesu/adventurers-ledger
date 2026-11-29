@@ -1,20 +1,22 @@
 // Companions (familiar, animal companion, summoned creature, mount) and Wild Shape for the character sheet.
 // The rules are in shared/engine/companions.js. This file only shows them and writes the play state.
 // All text from the data (monster names, entries) is rendered as text, never as HTML.
-import {useEffect, useMemo, useRef, useState} from "react";
+import {useCallback, useEffect, useMemo, useState} from "react";
 import {get} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
-import {Modal, SourceBadge, IntField} from "./ui.jsx";
+import {Modal, SourceBadge, IntField, Spinner} from "./ui.jsx";
 import {Entries} from "./Entries.jsx";
 import {HpField} from "./HpField.jsx";
+import {FilterList} from "./FilterList.jsx";
+import {decodeMonsterList, monsterRow, monsterColumns, monsterFilterDefs, wildShapePreset} from "../lib/monster-list.js";
 import {ABILITIES, abilityMod, fmtMod, displayName} from "@shared/util.js";
 import {d20Expr} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {hpSnapshot, noteHit} from "@shared/engine/concentration.js";
 import {LIMITS} from "@shared/character.js";
 import {
-	COMPANION_ROLES, companionHp, changeCompanionHp, monsterAttacks, multiattackText, wildShapeInfo, wildShapeFilters, formProblems,
+	COMPANION_ROLES, companionHp, changeCompanionHp, monsterAttacks, multiattackText, wildShapeInfo, formProblems,
 	startWildShape, endWildShape, damageWildShape, healWildShape,
 } from "@shared/engine/companions.js";
 import {damageType} from "../lib/format.js";
@@ -83,12 +85,66 @@ export function MonsterView ({stat, t}) {
 	</div>;
 }
 
-export function MonsterModal ({k, onClose}) {
+/** The stat block of the monster with this key: in the preview of the browser and in its own dialog. */
+function MonsterEntry ({k}) {
 	const t = useT();
 	const {stat, error} = useMonsterStat(k);
+	return error ? <div className="alert alert-danger">{t("comp.notFound")}</div> : stat ? <MonsterView stat={stat} t={t} /> : <p className="muted">{t("common.loading")}</p>;
+}
+
+export function MonsterModal ({k, onClose}) {
+	const t = useT();
+	const {stat} = useMonsterStat(k);
 	return <Modal title={stat?.name || t("comp.fullEntry")} onClose={onClose} wide>
-		{error ? <div className="alert alert-danger">{t("comp.notFound")}</div> : stat ? <MonsterView stat={stat} t={t} /> : <p className="muted">{t("common.loading")}</p>}
+		<MonsterEntry k={k} />
 	</Modal>;
+}
+
+// --- Monster browser ------------------------------------------------------------------------------------
+
+/** The preview follows the list after a short pause: a held arrow key must not ask for every stat block. */
+function MonsterPreview ({k}) {
+	const [settled, setSettled] = useState(k);
+	useEffect(() => {
+		const timer = setTimeout(() => setSettled(k), 120);
+		return () => clearTimeout(timer);
+	}, [k]);
+	return <MonsterEntry k={settled} />;
+}
+
+/** All monsters as short entries. The server sends an ETag, so a second look costs only a short check. */
+function useMonsterList () {
+	const [res, setRes] = useState({entries: null, error: null});
+	const [attempt, setAttempt] = useState(0);
+	useEffect(() => {
+		let live = true;
+		setRes({entries: null, error: null});
+		get("/api/data/monsters?list=1")
+			.then(r => live && setRes({entries: decodeMonsterList(r), error: null}))
+			.catch(e => live && setRes({entries: null, error: e.message}));
+		return () => {
+			live = false;
+		};
+	}, [attempt]);
+	return {...res, retry: () => setAttempt(n => n + 1)};
+}
+
+/**
+ * A list like the 5etools bestiary, with the stat block beside the list or in a dialog. `presetFor(entries)` gives
+ * the filter state that the list starts with, and `marksFor(entry)` the marks beside a name. Both must keep their
+ * identity between renders. All other props go to FilterList.
+ */
+function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, ...listProps}) {
+	const t = useT();
+	const {entries, error, retry} = useMonsterList();
+	const preset = useMemo(() => (entries && presetFor ? {state: presetFor(entries), label: presetLabel, clearLabel} : null), [entries, presetFor, presetLabel, clearLabel]);
+	const plainRows = useMemo(() => (entries || []).map(monsterRow), [entries]);
+	const rows = useMemo(() => (marksFor ? plainRows.map(r => ({...r, marks: marksFor(r.entry)})) : plainRows), [plainRows, marksFor]);
+	const filters = useMemo(() => monsterFilterDefs(rows, t, preset?.state), [rows, t, preset?.state]);
+	if (error) return <div className="alert alert-danger" role="alert">{error} <button type="button" className="btn btn-sm" onClick={retry}>{t("common.retry")}</button></div>;
+	if (!entries) return <p><Spinner label={t("comp.loadingList")} /></p>;
+	return <FilterList rows={rows} columns={monsterColumns(t)} filters={filters} preset={preset} className="flist--monsters"
+		searchLabel={t("comp.search")} renderDetail={r => <MonsterPreview k={r.key} />} {...listProps} />;
 }
 
 // --- Compact card -------------------------------------------------------------------------------------
@@ -175,40 +231,32 @@ function CompanionCard ({comp, char, update, setState, roll, modeOf, readOnly, c
 }
 
 function AddCompanion ({char, update, t}) {
-	const [q, setQ] = useState("");
+	// Open while there is no companion. Otherwise the cards come first, and a button opens the browser.
+	const [open, setOpen] = useState(() => !char.companions.length);
 	const [role, setRole] = useState("familiar");
-	const [results, setResults] = useState([]);
 	const [added, setAdded] = useState(null);
-	const timer = useRef(null);
-	useEffect(() => {
-		clearTimeout(timer.current);
-		if (!q.trim()) {
-			setResults([]);
-			return undefined;
-		}
-		timer.current = setTimeout(() => get(`/api/data/monsters?q=${encodeURIComponent(q.trim())}`).then(r => setResults(r.results)).catch(() => {}), 250);
-		return () => clearTimeout(timer.current);
-	}, [q]);
+	const [reading, setReading] = useState(null);
 	const full = char.companions.length >= LIMITS.companions;
-	const add = m => {
+	const add = ({entry: m}) => {
 		update({...char, companions: [...char.companions, {id: newItemId(), monster: m.k, name: m.name.slice(0, LIMITS.name), role, hpMax: Math.max(0, Math.min(9999, m.hp ?? 1)), notes: null}]});
 		setAdded(m.name);
 	};
-	return <div className="panel">
-		<div className="panel__head"><h3 className="panel__title">{t("comp.add")}</h3><span className="small muted">{char.companions.length} / {LIMITS.companions}</span></div>
-		<div className="panel__body">
-			<div className="row mb">
-				<select aria-label={t("comp.roleLabel")} value={role} onChange={e => setRole(e.target.value)}>{COMPANION_ROLES.map(r => <option key={r} value={r}>{t(`comp.role.${r}`)}</option>)}</select>
-				<input type="search" className="grow" placeholder={t("comp.search")} aria-label={t("comp.search")} value={q} onChange={e => setQ(e.target.value)} />
+	return <div className="panel" data-testid="add-companion">
+		<div className="panel__head"><h3 className="panel__title">{t("comp.add")}</h3><span className="small muted">{char.companions.length} / {LIMITS.companions}</span>
+			<button type="button" className="btn btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t("common.close") : t("comp.browse")}</button>
+		</div>
+		{open ? <div className="panel__body">
+			<div className="row wrap mb">
+				<label className="row small">{t("comp.roleLabel")}
+					<select value={role} onChange={e => setRole(e.target.value)}>{COMPANION_ROLES.map(r => <option key={r} value={r}>{t(`comp.role.${r}`)}</option>)}</select>
+				</label>
+				{added ? <span className="small text-success" role="status">{t("comp.added", {name: added})}</span> : null}
 			</div>
 			{full ? <p className="small text-danger">{t("comp.full", {max: LIMITS.companions})}</p> : null}
-			{added ? <p className="small text-success" role="status">{t("comp.added", {name: added})}</p> : null}
-			<ul className="list-plain">{results.map(m => <li key={m.k}>
-				<span className="grow">{m.name} <span className="small muted">{t("comp.cr")} {m.cr ?? "—"} · {m.type || ""}</span></span>
-				<SourceBadge source={m.source} />
-				<button className="btn btn-xs" disabled={full} onClick={() => add(m)}>{t("common.add")}</button>
-			</li>)}</ul>
-		</div>
+			<MonsterBrowser onShow={r => setReading(r.key)}
+				action={{label: () => `+ ${t("common.add")}`, disabled: () => full, onClick: add}} />
+		</div> : null}
+		{reading ? <MonsterModal k={reading} onClose={() => setReading(null)} /> : null}
 	</div>;
 }
 
@@ -236,63 +284,41 @@ function limitText (info, t) {
 }
 
 function FormPicker ({info, result, onPick, onClose, t}) {
-	const [q, setQ] = useState("");
-	const [showAll, setShowAll] = useState(false);
-	const [results, setResults] = useState([]);
 	const [chosen, setChosen] = useState(null);
 	const [hpMax, setHpMax] = useState(1);
 	const [pool, setPool] = useState(true);
 	const [spend, setSpend] = useState(true);
+	const [reading, setReading] = useState(false);
 	const resource = result.sheet.resources.find(r => /^wild shape$/i.test(r.name) && !r.unlimited);
-	useEffect(() => {
-		const params = new URLSearchParams();
-		if (q.trim()) params.set("q", q.trim().slice(0, 60));
-		if (!showAll) {
-			const f = wildShapeFilters(info);
-			for (const [k, v] of Object.entries(f)) params.set(k, v === true ? "1" : String(v));
-		} else if (!q.trim()) {
-			setResults([]);
-			return undefined;
-		}
-		const timer = setTimeout(() => get(`/api/data/monsters?${params}`).then(r => setResults(r.results)).catch(() => {}), 200);
-		return () => clearTimeout(timer);
-	}, [q, showAll, info]);
-	const choose = m => {
+	const presetFor = useCallback(entries => wildShapePreset(info, entries), [info]);
+	// A form beyond the limits has a mark, whatever the filters show.
+	const marksFor = useCallback(m => formProblems(m, info).map(p => <span key={p} className="pill pill--warn">{t(PROBLEM_KEYS[p])}</span>), [info, t]);
+	const choose = ({entry: m}) => {
+		if (chosen?.k === m.k) return;
 		setChosen(m);
 		setHpMax(Math.max(0, Math.min(9999, m.hp ?? 1)));
 	};
-	return <Modal title={t("comp.ws.choose")} onClose={onClose} wide footer={!chosen ? <>
-		<span className="grow small muted">{t("comp.ws.pickFirst")}</span>
-		<button type="button" className="btn btn-primary" disabled>{t("comp.ws.assume")}</button>
-	</> : <div className="row grow">
-		<span className="grow"><b>{chosen.name}</b></span>
-		<label className="row small">{t("comp.ws.formHp")} <IntField min={0} max={9999} value={hpMax} onCommit={setHpMax} style={{width: 72}} /></label>
-		<label className="row small"><input type="checkbox" checked={pool} onChange={e => setPool(e.target.checked)} /> {t("comp.ws.pool")}</label>
-		{resource ? <label className="row small"><input type="checkbox" checked={spend} onChange={e => setSpend(e.target.checked)} /> {t("comp.ws.spend")}</label> : null}
-		<button className="btn btn-primary" onClick={() => onPick({m: chosen, hpMax, pool, spend: Boolean(resource) && spend, resource})}>{t("comp.ws.assume")}</button>
-	</div>}>
-		<div className="modal__pinned">
-		<p className="small muted">{limitText(info, t)}</p>
-		<div className="row">
-			<input type="search" className="grow" placeholder={t("comp.search")} aria-label={t("comp.search")} value={q} onChange={e => setQ(e.target.value)} />
-			<label className="row small"><input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} /> {t("comp.ws.showAll")}</label>
-		</div>
-		{showAll ? <p className="small muted">{t("comp.ws.showAllHint")}</p> : null}
-		</div>
-		<table className="table table--pick"><thead><tr><th>{t("filter.col.name")}</th><th>{t("comp.cr")}</th><th>{t("comp.speed")}</th><th>{t("comp.hp")}</th><th /></tr></thead><tbody>
-			{results.map(m => {
-				const problems = formProblems(m, info);
-				return <tr key={m.k} className={chosen?.k === m.k ? "selected" : ""} onClick={() => choose(m)}>
-					<td>{m.name} <SourceBadge source={m.source} />{problems.map(p => <span key={p} className="pill pill--warn" style={{marginLeft: 4}}>{t(PROBLEM_KEYS[p])}</span>)}</td>
-					<td>{m.cr ?? "—"}</td>
-					<td className="small">{Object.entries(m.speed || {}).map(([k, v]) => (k === "walk" ? `${v}` : `${k} ${v}`)).join(", ") || "—"}</td>
-					<td>{m.hp ?? "—"}</td>
-					<td><button className="btn btn-xs" aria-pressed={chosen?.k === m.k} onClick={() => choose(m)}>{t("common.select")}</button></td>
-				</tr>;
-			})}
-		</tbody></table>
-		{!results.length ? <p className="small muted">{t("comp.ws.noResults")}</p> : null}
-	</Modal>;
+	return <>
+		<Modal title={t("comp.ws.choose")} onClose={onClose} variant="picker" footer={<>
+			<div className="picker__chosen">{chosen ? <>
+				<b className="picker__name">{chosen.name}</b>
+				{marksFor(chosen)}
+				<button type="button" className="btn btn-xs picker__read" onClick={() => setReading(true)}>{t("comp.fullEntry")}</button>
+			</> : <span className="small muted">{t("comp.ws.pickFirst")}</span>}</div>
+			{chosen ? <>
+				<label className="row small">{t("comp.ws.formHp")} <IntField min={0} max={9999} value={hpMax} onCommit={setHpMax} style={{width: 72}} /></label>
+				<label className="row small"><input type="checkbox" checked={pool} onChange={e => setPool(e.target.checked)} /> {t("comp.ws.pool")}</label>
+				{resource ? <label className="row small"><input type="checkbox" checked={spend} onChange={e => setSpend(e.target.checked)} /> {t("comp.ws.spend")}</label> : null}
+			</> : null}
+			<button type="button" className="btn btn-primary picker__assume" disabled={!chosen} onClick={() => onPick({m: chosen, hpMax, pool, spend: Boolean(resource) && spend, resource})}>{t("comp.ws.assume")}</button>
+		</>}>
+			<p className="small muted picker__limits">{limitText(info, t)}</p>
+			<MonsterBrowser presetFor={presetFor} presetLabel={t("comp.ws.myLimits")} clearLabel={t("comp.ws.showAll")} marksFor={marksFor}
+				initialSort="cr" pickOnShow emptyText={t("comp.ws.noResults")}
+				action={{label: () => t("common.select"), active: r => chosen?.k === r.key, onClick: choose}} />
+		</Modal>
+		{reading && chosen ? <MonsterModal k={chosen.k} onClose={() => setReading(false)} /> : null}
+	</>;
 }
 
 /** Wild Shape panel on the Main tab: pick a form while none is active, the form and Revert while one is. */

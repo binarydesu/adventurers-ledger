@@ -309,26 +309,35 @@ export function registerApi (router, deps) {
 	// ============================================================================================
 	// Data
 
-	router.add("GET", "/api/data/compendium", async ctx => {
-		requireUser(ctx);
-		const c = data.compendium;
-		if (!c) throw new HttpError(503, "data_unavailable", data.status.error || "Data is still loading");
-		const headers = {"ETag": c.etag, "Cache-Control": "private, no-cache", "Vary": "Accept-Encoding"};
-		if (ctx.req.headers["if-none-match"] === c.etag) {
+	const compiled = () => {
+		if (!data.compendium) throw new HttpError(503, "data_unavailable", data.status.error || "Data is still loading");
+		return data.compendium;
+	};
+	/** An answer of the data build: compressed once, and the browser asks again with the ETag. */
+	const sendBuilt = (ctx, {json, gzip, etag}) => {
+		const headers = {"ETag": etag, "Cache-Control": "private, no-cache", "Vary": "Accept-Encoding"};
+		if (ctx.req.headers["if-none-match"] === etag) {
 			ctx.res.writeHead(304, headers);
 			return ctx.res.end();
 		}
 		const gz = /\bgzip\b/.test(String(ctx.req.headers["accept-encoding"] || ""));
 		ctx.res.writeHead(200, {...headers, "Content-Type": "application/json; charset=utf-8", ...(gz ? {"Content-Encoding": "gzip"} : {})});
-		ctx.res.end(gz ? c.gzip : c.json);
+		ctx.res.end(gz ? gzip : json);
+	};
+
+	router.add("GET", "/api/data/compendium", async ctx => {
+		requireUser(ctx);
+		sendBuilt(ctx, compiled());
 	});
 
 	router.add("GET", "/api/data/monsters", async ctx => {
 		const user = requireUser(ctx);
 		limit(`monsters:${user.id}`, 120, 60e3);
-		const q = String(ctx.url.searchParams.get("q") || "").slice(0, 60);
-		// Optional filters for Wild Shape forms: type, maxCr, noFly, noSwim.
 		const sp = ctx.url.searchParams;
+		// list=1: the whole served bestiary as short rows. The monster browser filters them itself.
+		if (sp.get("list") === "1") return sendBuilt(ctx, compiled().monsterList);
+		const q = String(sp.get("q") || "").slice(0, 60);
+		// Optional filters for Wild Shape forms: type, maxCr, noFly, noSwim.
 		const type = String(sp.get("type") || "").toLowerCase();
 		const maxCrRaw = String(sp.get("maxCr") || "").slice(0, 8);
 		const maxCr = /^\d{1,2}(\/\d)?$/.test(maxCrRaw) ? crToNumber(maxCrRaw) : null;

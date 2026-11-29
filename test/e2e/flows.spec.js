@@ -1080,20 +1080,52 @@ test("Wild Shape: limits from the class table, a separate hit point pool, carry-
 	await expect(dialog.getByRole("row", {name: /Mock Crocodile/})).toBeVisible();
 	await expect(dialog.getByRole("row", {name: /Mock Eagle/})).toHaveCount(0);
 	await expect(dialog.getByRole("row", {name: /Mock Bear/})).toHaveCount(0);
-	await dialog.getByLabel("Show all monsters").check();
+	await expect(dialog.getByRole("row", {name: /Mock Imp/})).toHaveCount(0);
+	// The limits of the level are filters that the player sees, and one button brings them back.
+	const pills = dialog.getByRole("group", {name: "Active filters"});
+	await expect(pills).toContainText("Type: Beast");
+	await expect(pills).toContainText("CR: 1/2");
+	await expect(pills).toContainText("− Movement: Fly");
+	const mine = dialog.getByRole("button", {name: "My limits"});
+	await expect(mine).toHaveAttribute("aria-pressed", "true");
+	await dialog.getByRole("button", {name: "Show all monsters"}).click();
+	await expect(mine).toHaveAttribute("aria-pressed", "false");
+	await expect(dialog.getByRole("row", {name: /Mock Imp/})).toContainText("not a beast");
 	await dialog.getByRole("searchbox").fill("eagle");
 	await expect(dialog.getByRole("row", {name: /Mock Eagle/})).toContainText("flying speed");
-	await dialog.getByLabel("Show all monsters").uncheck();
+	await mine.click();
+	await expect(mine).toHaveAttribute("aria-pressed", "true");
+	await expect(dialog.getByRole("row", {name: /Mock Eagle/})).toHaveCount(0);
+	// One limit off by hand: the flyer shows again, still marked.
+	await pills.getByRole("button", {name: /Movement: Fly/}).click();
+	await expect(dialog.getByRole("row", {name: /Mock Eagle/})).toContainText("flying speed");
+	await expect(mine).toHaveAttribute("aria-pressed", "false");
+	await mine.click();
 	await dialog.getByRole("searchbox").fill("wolf");
 	// In a low window the button stays in sight, before and after a form is selected.
 	const size = page.viewportSize();
 	await page.setViewportSize({width: 1000, height: 380});
-	await expect(dialog.getByRole("button", {name: "Assume form"})).toBeInViewport();
+	const assume = dialog.getByRole("button", {name: "Assume form"});
+	await expect(assume).toBeInViewport();
+	await expect(assume).toBeDisabled();
 	await dialog.getByRole("row", {name: /Mock Wolf/}).getByRole("button", {name: "Select"}).click();
-	await expect(dialog.getByRole("button", {name: "Assume form"})).toBeInViewport();
+	await expect(assume).toBeEnabled();
+	await expect(assume).toBeInViewport();
 	await expect(dialog.getByRole("searchbox")).toBeInViewport();
-	await dialog.getByRole("button", {name: "Assume form"}).click();
+	await expect(dialog.getByLabel("Form HP")).toBeInViewport();
+	await expect(dialog.getByRole("row", {name: /Mock Wolf/})).toBeInViewport();
+	// Only the list scrolls: the body of the dialog has no second scroll bar around it.
+	expect(await dialog.locator(".modal__body").evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
 	await page.setViewportSize(size);
+	// A click anywhere in a row selects the form and shows its stat block.
+	await dialog.getByRole("searchbox").fill("");
+	await dialog.getByRole("row", {name: /Mock Crocodile/}).locator("td.col-cr").click();
+	await expect(dialog.locator(".picker__name")).toContainText("Mock Crocodile");
+	await expect(dialog.getByLabel("Form HP")).toHaveValue("19");
+	await expect(dialog.locator(".flist__detail")).toContainText("Sharp Nose");
+	await dialog.getByRole("row", {name: /Mock Wolf/}).locator("td.col-cr").click();
+	await expect(dialog.locator(".picker__name")).toContainText("Mock Wolf");
+	await assume.click();
 
 	// The form has its own typed field, as the own hit points: "-4" is damage.
 	const formBox = page.getByTestId("form-hp-box");
@@ -1119,6 +1151,8 @@ test("Wild Shape: limits from the class table, a separate hit point pool, carry-
 	await expect(panel.getByRole("button", {name: "Assume a form..."})).toBeVisible();
 
 	await panel.getByRole("button", {name: "Assume a form..."}).click();
+	// The dialog opens with the limits again.
+	await expect(page.locator(".modal").getByRole("button", {name: "My limits"})).toHaveAttribute("aria-pressed", "true");
 	await page.locator(".modal").getByRole("searchbox").fill("rat");
 	await page.locator(".modal").getByRole("row", {name: /Mock Rat/}).getByRole("button", {name: "Select"}).click();
 	await page.locator(".modal").getByRole("button", {name: "Assume form"}).click();
@@ -1129,10 +1163,24 @@ test("Wild Shape: limits from the class table, a separate hit point pool, carry-
 	await expect(own).toHaveValue(`${ownMax - 3}`);
 });
 
-test("companions: add from the monster list, hit points, full entry, and they stay after a reload", async () => {
+test("companions: add from the monster browser, hit points, full entry, and they stay after a reload", async () => {
 	await page.getByRole("tab", {name: "Companions"}).click();
-	await page.getByRole("searchbox", {name: "Search monsters..."}).fill("raven");
-	await page.locator("li", {hasText: "Mock Raven"}).getByRole("button", {name: "Add"}).click();
+	// Without a companion the browser is open, with all monsters.
+	const browser = page.getByTestId("add-companion");
+	await expect(browser.getByRole("row", {name: /Mock Bear/})).toBeVisible();
+	// A filter of the filter window: only monsters that can fly.
+	await browser.getByRole("button", {name: "Filter", exact: true}).click();
+	await page.locator(".modal [data-group='move']").getByRole("button", {name: "Fly", exact: true}).click();
+	await page.locator(".modal").getByRole("button", {name: "Done"}).click();
+	await expect(browser.getByRole("row", {name: /Mock Wolf/})).toHaveCount(0);
+	await browser.getByRole("searchbox", {name: "Search monsters..."}).fill("raven");
+	const raven = browser.getByRole("row", {name: /Mock Raven/});
+	// A click on the row shows the stat block, and the button of the row adds the companion.
+	await raven.locator("td.col-cr").click();
+	await expect(browser.locator(".flist__detail")).toContainText("Sharp Nose");
+	await expect(page.getByTestId("companion-card")).toHaveCount(0);
+	await raven.getByRole("button", {name: "+ Add"}).click();
+	await expect(browser.getByRole("status")).toContainText("Added: Mock Raven");
 	const card = page.getByTestId("companion-card");
 	await expect(card).toHaveCount(1);
 	await expect(card).toContainText("Beak");
