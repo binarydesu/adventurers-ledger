@@ -1,3 +1,4 @@
+import {stripTags} from "../../shared/util.js";
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers.mjs";
@@ -219,6 +220,22 @@ test("attacks are read from the action text: to hit, damage dice and damage type
 	assert.match(multiattackText(stat("Mock Wolf")), /two bite attacks/);
 	assert.equal(multiattackText(stat("Mock Bear")), null);
 	assert.deepEqual(monsterAttacks(null), []);
+});
+
+test("the attack and saving throw tags of stat blocks read as words", () => {
+	for (const [tags, words] of [
+		["{@atkr m} 1, reach 5 ft. {@h}1 damage.", "Melee Attack Roll: 1, reach 5 ft. Hit: 1 damage."],
+		["{@atkr r}", "Ranged Attack Roll:"],
+		["{@atkr m,r}", "Melee or Ranged Attack Roll:"],
+		["{@atk mw}", "Melee Weapon Attack:"],
+		["{@atk mw,rw}", "Melee or Ranged Weapon Attack:"],
+		["{@atk rs}", "Ranged Spell Attack:"],
+		["{@actSave dex} {@actSaveFail} Prone. {@actSaveSuccess} Half.", "Dexterity Saving Throw: Failure: Prone. Success: Half."],
+		["{@actSaveFail 2} {@actSaveSuccessOrFail} {@actSaveFailBy 5}", "Second Failure: Failure or Success: Failure by 5 or More:"],
+		["{@actTrigger} A hit. {@actResponse} A dodge.", "Trigger: A hit. Response: A dodge."],
+		["{@hom}1 damage.", "Hit or Miss: 1 damage."],
+		["a{@unknownTag}b", "ab"],
+	]) assert.equal(stripTags(tags), words, tags);
 });
 
 test("an attack with a damage expression that is not dice is skipped, not rolled", () => {

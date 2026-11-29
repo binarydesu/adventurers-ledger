@@ -44,6 +44,8 @@
 
 **Fixed**
 
+- Stat blocks read again as in the books, for example "Melee Attack Roll: +5, reach 5 ft. Hit: 8 damage." Before, they showed codes such as "m" or left words out.
+- A source with monsters only is in the source list of the content settings, so that a block or a blocklist import reaches its monsters. Homebrew monsters now follow the same source rule as other homebrew entries.
 - A dialog is never taller than the window, so that its head and its buttons stay in sight. In the Wild Shape dialog, the search stays on top, and a click on a row selects the form.
 - On the party page, the cards of the members line up, the coin fields of the treasury stand below their coins, and the lines of the loot tables are no longer broken.
 - The homebrew browser now recognizes every file that is on the server. Before, it compared the short names of the repository index with the source ids of the server. Files whose names differ, for example Grim Hollow or Drakkenheim, showed "Load" again, and the upload failed. The server log now names the reason when it refuses a homebrew file.

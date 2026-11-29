@@ -144,7 +144,7 @@ function editionOf (ent) {
 	return null;
 }
 
-function buildSources ({lists, books, adventures, brews}) {
+function buildSources ({lists, monsters = [], books, adventures, brews}) {
 	const meta = new Map();
 	for (const b of books || []) meta.set(lc(b.id), {name: b.name, group: b.group || "supplement", published: b.published || null});
 	for (const a of adventures || []) meta.set(lc(a.id), {name: a.name, group: "adventure", published: a.published || null});
@@ -170,6 +170,15 @@ function buildSources ({lists, books, adventures, brews}) {
 		}
 	}
 
+	// A source with monsters only is listed too: otherwise no block and no import could reach its monsters.
+	for (const m of monsters) {
+		if (typeof m?.source !== "string" || !m.source) continue;
+		const key = lc(m.source);
+		if (!stats.has(key)) stats.set(key, {id: m.source, counts: {monster: 0}, editions: {2014: 0, 2024: 0}, monstersOnly: true});
+		const st = stats.get(key);
+		if (st.monstersOnly) st.counts.monster++;
+	}
+
 	const out = [];
 	for (const [key, st] of stats) {
 		const m = meta.get(key);
@@ -192,6 +201,7 @@ function buildSources ({lists, books, adventures, brews}) {
 			homebrew: brew ? {brewId: brew.brewId, authors: brew.authors} : null,
 			abbreviation: brew?.abbreviation || null,
 			counts: st.counts,
+			monstersOnly: Boolean(st.monstersOnly),
 		});
 	}
 	const groupOrder = {core: 0, supplement: 1, setting: 2, "supplement-alt": 3, adventure: 4, ua: 5, other: 6, homebrew: 7};
@@ -466,7 +476,25 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 		out[prop] = out[prop].map(strip);
 	}
 
+	// The bestiary is no part of the bundle, but its sources belong in the source list. As for every other kind,
+	// a brew gives only entries of its own sources.
+	let monsters = [];
+	let bestiaryError = null;
+	try {
+		if (bestiaryFiles?.error) throw bestiaryFiles.error;
+		const monstersRaw = [];
+		for (const f of bestiaryFiles) for (const m of f.monster || []) monstersRaw.push(m);
+		for (const brew of brews) {
+			const own = new Set((brew.data?._meta?.sources || []).map(s => lc(s?.json)).filter(Boolean));
+			for (const m of brew.data?.monster || []) if (m && typeof m === "object" && own.has(lc(m.source))) monstersRaw.push({...m, _brew: brew.id});
+		}
+		monsters = resolveCopies(monstersRaw, idNameSource, copyNameSource, []);
+	} catch (e) {
+		bestiaryError = e;
+	}
+
 	const sources = buildSources({
+		monsters,
 		lists: {class: out.class, subclass: out.subclass, race: out.race.concat(out.subrace), background: out.background, feat: out.feat, optionalfeature: out.optionalfeature, spell: out.spell, item: out.item.concat(out.baseitem)},
 		books: books?.book,
 		adventures: adventures?.adventure,
@@ -518,11 +546,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 	let monsterIndex = [];
 	let monsterStats = [];
 	try {
-		if (bestiaryFiles?.error) throw bestiaryFiles.error;
-		const monstersRaw = [];
-		for (const f of bestiaryFiles) for (const m of f.monster || []) monstersRaw.push(m);
-		for (const brew of brews) for (const m of brew.data?.monster || []) if (m && typeof m === "object") monstersRaw.push({...m, _brew: brew.id});
-		const monsters = resolveCopies(monstersRaw, idNameSource, copyNameSource, []);
+		if (bestiaryError) throw bestiaryError;
 		const allowed = monsters.filter(m => m?.source && policy.allowSource(m.source) && !policy.blocks("monster", m));
 		monsterIndex = buildMonsterIndex(allowed);
 		// Stat blocks for companion cards and Wild Shape forms (served one by one, never in the bundle).
