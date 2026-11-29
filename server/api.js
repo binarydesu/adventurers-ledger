@@ -12,6 +12,7 @@ import {crToNumber} from "../shared/util.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
 import {registerNotes} from "./notes.js";
 import {registerTreasury} from "./treasury.js";
+import {registerLoot} from "./loot.js";
 import {registerBackupApi} from "./backup-api.js";
 
 // Source ids as in 5etools and homebrew (same rule as for homebrew uploads).
@@ -829,6 +830,7 @@ export function registerApi (router, deps) {
 	registerNotes(router, {store, live, getParty, limit});
 	// Party treasury (server/treasury.js)
 	registerTreasury(router, deps, {requireUser, getParty, limit, publishCharacter});
+	registerLoot(router, deps, {requireUser, getParty, limit});
 	registerBackupApi(router, deps);
 
 	// Validation errors from shared/character.js map to 400.

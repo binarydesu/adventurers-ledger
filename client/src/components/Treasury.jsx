@@ -1,11 +1,11 @@
 // Party treasury: shared coins and loot. The DM edits it. Players claim items and coins for their characters.
-import {useMemo, useState} from "react";
+import {Fragment, useState} from "react";
 import {get, post, patch, del} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
-import {Modal, IntField} from "./ui.jsx";
+import {Modal, Confirm} from "./ui.jsx";
+import {ItemForm, SavedNumber, EntryName, BagToggle} from "./LootEntry.jsx";
 import {CoinName} from "./Coins.jsx";
-import {entKey} from "@shared/util.js";
 import {COINS} from "@shared/treasury.js";
 
 const emptyForm = () => ({cp: "", sp: "", ep: "", gp: "", pp: ""});
@@ -39,6 +39,7 @@ function HistoryLine ({e, t}) {
 			case "coins": return t("treasury.h.coins", {...p, coins: amountText(e.coins, true)});
 			case "claim.coins": return t("treasury.h.claim.coins", {...p, coins: amountText(e.coins)});
 			case "split": return t("treasury.h.split", {...p, coins: amountText(e.coins)});
+			case "loot": return t("treasury.h.loot", {...p, what: [e.what, e.coins ? amountText(e.coins) : null].filter(Boolean).join(", ")});
 			case "item.add": case "item.edit": case "item.remove": case "claim.item": return t(`treasury.h.${e.kind}`, p);
 			default: return e.kind;
 		}
@@ -48,7 +49,7 @@ function HistoryLine ({e, t}) {
 
 export function Treasury ({party, treasury, onChange}) {
 	const t = useT();
-	const {toast, idx, setPopover} = useApp();
+	const {toast} = useApp();
 	const isDm = party.role === "dm";
 	const base = `/api/parties/${party.id}/treasury`;
 	const mine = party.members.filter(m => party.myCharacters.includes(m.characterId));
@@ -57,23 +58,10 @@ export function Treasury ({party, treasury, onChange}) {
 	const [dmCoins, setDmCoins] = useState(emptyForm);
 	const [claimCoins, setClaimCoins] = useState(emptyForm);
 	const [qtys, setQtys] = useState({});
-	const [newItem, setNewItem] = useState({name: "", qty: 1, note: "", key: null});
-	const [search, setSearch] = useState("");
+	const [openBags, setOpenBags] = useState({});
+	const [removeBag, setRemoveBag] = useState(null);
 	const [confirmSplit, setConfirmSplit] = useState(false);
 	const [busy, setBusy] = useState(false);
-
-	const allItems = useMemo(() => {
-		if (!idx) return [];
-		const list = [];
-		for (const it of idx.baseitems.values()) if (!(party.ruleset === "2024" && it.edition === "classic") && !(party.ruleset === "2014" && it.edition === "one")) list.push(it);
-		for (const it of idx.items.values()) list.push(it);
-		return list;
-	}, [idx, party.ruleset]);
-	const matches = useMemo(() => {
-		const q = search.trim().toLowerCase();
-		if (q.length < 2) return [];
-		return allItems.filter(it => String(it.name).toLowerCase().includes(q)).slice(0, 8);
-	}, [allItems, search]);
 
 	if (!treasury) return null;
 	const reload = async () => {
@@ -101,7 +89,26 @@ export function Treasury ({party, treasury, onChange}) {
 	const dmAmounts = formAmounts(dmCoins);
 	const claimAmounts = formAmounts(claimCoins);
 	const hasAny = a => a && Object.keys(a).length > 0;
-	const showItem = key => (idx?.items.get(key) || idx?.baseitems.get(key)) ?? null;
+
+	/** Take `qty` of a treasury entry for the chosen character. `bagId` names the bag that holds it. */
+	const claim = (entry, qty, bagId = null) => {
+		const name = mine.find(m => m.characterId === claimChar)?.name;
+		if (!Number.isSafeInteger(qty) || qty < 1 || qty > entry.qty) return toast(t("treasury.badQty", {max: entry.qty}), "error");
+		return run(() => post(`${base}/claim`, {characterId: claimChar, itemId: entry.id, qty, ...(bagId ? {bagId} : {})}), () => t("treasury.claimed", {name}));
+	};
+	const actions = (entry, bagId = null) => <td className="treasury__actions">
+		{!mine.length ? null : entry.contents
+			? <button type="button" className="btn btn-xs btn-primary" disabled={busy} aria-label={t("loot.takeBag", {name: entry.name})} onClick={() => claim(entry, 1)}>{t("loot.takeAll")}</button>
+			: <>
+				<input type="number" inputMode="numeric" min={1} max={entry.qty} step={1} value={qtys[entry.id] ?? 1} aria-label={t("treasury.claimQty", {name: entry.name})} style={{width: 64}}
+					onChange={e => setQtys({...qtys, [entry.id]: e.target.value})} />
+				<button type="button" className="btn btn-xs btn-primary" disabled={busy} onClick={() => claim(entry, Number(qtys[entry.id] ?? 1), bagId)}>{t("treasury.claim")}</button>
+			</>}
+		{isDm ? <button type="button" className="plain-btn" aria-label={t("treasury.removeItem", {name: entry.name})} disabled={busy} onClick={() => {
+			if (entry.contents?.length) setRemoveBag(entry);
+			else run(() => del(bagId ? `${base}/items/${bagId}/contents/${entry.id}` : `${base}/items/${entry.id}`));
+		}}>{"✕"}</button> : null}
+	</td>;
 
 	return <section className="panel treasury" aria-label={t("treasury.title")}>
 		<div className="panel__head"><h3 className="panel__title">{t("treasury.title")}</h3></div>
@@ -143,61 +150,35 @@ export function Treasury ({party, treasury, onChange}) {
 			<h4 className="treasury__sub">{t("treasury.items")}</h4>
 			{treasury.items.length ? <table className="table"><thead><tr><th>{t("treasury.itemName")}</th><th>{t("treasury.itemQty")}</th><th /></tr></thead><tbody>
 				{treasury.items.map(it => {
-					const entity = it.key ? showItem(it.key) : null;
-					return <tr key={it.id}>
-						<td>{entity ? <button type="button" className="rd__ref" onClick={() => setPopover({kind: "item", entity})}>{it.name}</button> : <span>{it.name}</span>}
-							{it.note ? <div className="small muted treasury__note">{it.note}</div> : null}</td>
-						<td>{isDm ? <IntField min={1} max={99999} value={it.qty} aria-label={t("treasury.qtyOf", {name: it.name})} style={{width: 76}} onCommit={n => run(() => patch(`${base}/items/${it.id}`, {qty: n}))} /> : it.qty}</td>
-						<td className="treasury__actions">
-							{mine.length ? <>
-								<input type="number" inputMode="numeric" min={1} max={it.qty} step={1} value={qtys[it.id] ?? 1} aria-label={t("treasury.claimQty", {name: it.name})} style={{width: 64}}
-									onChange={e => setQtys({...qtys, [it.id]: e.target.value})} />
-								<button type="button" className="btn btn-xs btn-primary" disabled={busy} onClick={() => {
-									const qty = Number(qtys[it.id] ?? 1);
-									const name = mine.find(m => m.characterId === claimChar)?.name;
-									if (!Number.isSafeInteger(qty) || qty < 1 || qty > it.qty) return toast(t("treasury.badQty", {max: it.qty}), "error");
-									run(() => post(`${base}/claim`, {characterId: claimChar, itemId: it.id, qty}), () => t("treasury.claimed", {name}));
-								}}>{t("treasury.claim")}</button>
-							</> : null}
-							{isDm ? <button type="button" className="plain-btn" aria-label={t("treasury.removeItem", {name: it.name})} disabled={busy} onClick={() => run(() => del(`${base}/items/${it.id}`))}>{"✕"}</button> : null}
-						</td>
-					</tr>;
+					const open = Boolean(openBags[it.id]);
+					return <Fragment key={it.id}>
+						<tr>
+							<td><EntryName entry={it} />{it.contents ? <> <BagToggle bag={it} open={open} onToggle={() => setOpenBags({...openBags, [it.id]: !open})} /></> : null}</td>
+							<td>{isDm && !it.contents ? <SavedNumber min={1} max={99999} value={it.qty} aria-label={t("treasury.qtyOf", {name: it.name})} style={{width: 76}} onSave={n => run(() => patch(`${base}/items/${it.id}`, {qty: n}))} /> : it.qty}</td>
+							{actions(it)}
+						</tr>
+						{it.contents && open ? (it.contents.length ? it.contents.map(inner => <tr key={inner.id} className="bag__row">
+							<td className="bag__cell"><EntryName entry={inner} /></td>
+							<td>{inner.qty}</td>
+							{actions(inner, it.id)}
+						</tr>) : <tr className="bag__row"><td className="bag__cell small muted" colSpan={3}>{t("loot.bagEmpty")}</td></tr>) : null}
+					</Fragment>;
 				})}
 			</tbody></table> : <p className="small muted">{t("treasury.noItems")}</p>}
 
-			{isDm ? <form className="treasury__new mt" onSubmit={async e => {
-				e.preventDefault();
-				const qty = Number(newItem.qty);
-				if (!newItem.name.trim() || !Number.isSafeInteger(qty) || qty < 1 || qty > 99999) return;
-				const body = {name: newItem.name.trim(), qty, note: newItem.note.trim() || null, key: newItem.key};
-				if (await run(() => post(`${base}/items`, body))) {
-					setNewItem({name: "", qty: 1, note: "", key: null});
-					setSearch("");
-				}
-			}}>
-				<div className="row">
-					<input type="text" maxLength={80} required placeholder={t("treasury.itemName")} aria-label={t("treasury.itemName")} value={newItem.name} onChange={e => setNewItem({...newItem, name: e.target.value, key: null})} />
-					<input type="number" min={1} max={99999} step={1} aria-label={t("treasury.itemQty")} value={newItem.qty} onChange={e => setNewItem({...newItem, qty: e.target.value})} style={{width: 76}} />
-					<input type="text" maxLength={500} placeholder={t("treasury.itemNote")} aria-label={t("treasury.itemNote")} value={newItem.note} onChange={e => setNewItem({...newItem, note: e.target.value})} className="grow" />
-					<button className="btn btn-sm btn-primary" disabled={busy}>{t("treasury.addItem")}</button>
-				</div>
-				{idx ? <div className="row mt">
-					<input type="search" placeholder={t("treasury.itemSearch")} aria-label={t("treasury.itemSearch")} value={search} onChange={e => setSearch(e.target.value)} />
-					{newItem.key ? <span className="small">{t("treasury.itemLinked", {name: newItem.name})} <button type="button" className="btn btn-xs" onClick={() => setNewItem({...newItem, key: null})}>{t("treasury.unlink")}</button></span> : null}
-				</div> : null}
-				{matches.length ? <ul className="list-plain treasury__matches">{matches.map(it => <li key={entKey(it.name, it.source)}>
-					<button type="button" className="rd__ref" onClick={() => {
-						setNewItem({...newItem, name: String(it.name).slice(0, 80), key: entKey(it.name, it.source)});
-						setSearch("");
-					}}>{it.name}</button> <span className="small muted">{it.source}</span>
-				</li>)}</ul> : null}
-			</form> : null}
+			{isDm ? <ItemForm ruleset={party.ruleset} label={t("treasury.addItem")} addLabel={t("treasury.addItem")} busy={busy}
+				onAdd={item => run(() => post(`${base}/items`, item))} /> : null}
 
 			<h4 className="treasury__sub">{t("treasury.history")}</h4>
 			<div className="treasury__history">{treasury.history.length
 				? treasury.history.slice().reverse().map(e => <HistoryLine key={e.id} e={e} t={t} />)
 				: <p className="small muted">{t("treasury.noHistory")}</p>}</div>
 		</div>
+		{removeBag ? <Confirm message={t("loot.removeBagConfirm", {name: removeBag.name})} onNo={() => setRemoveBag(null)} onYes={() => {
+			const bag = removeBag;
+			setRemoveBag(null);
+			run(() => del(`${base}/items/${bag.id}`));
+		}} /> : null}
 		{confirmSplit ? <Modal title={t("treasury.split")} onClose={() => setConfirmSplit(false)} footer={<>
 			<button className="btn" onClick={() => setConfirmSplit(false)}>{t("common.cancel")}</button>
 			<button className="btn btn-primary" onClick={async () => {

@@ -21,7 +21,8 @@ import {USERNAME_RE, PASSHASH_RE} from "./auth.js";
 import {DataError} from "./data/sanitize.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
 import {validateCharacter, validateSummary, validateNoteEntry, ValidationError} from "../shared/character.js";
-import {TREASURY_LIMITS, COINS, TreasuryError, newTreasury, parseNewItem} from "../shared/treasury.js";
+import {TREASURY_LIMITS, COINS, TreasuryError, newTreasury, parseEntry, countEntries} from "../shared/treasury.js";
+import {LOOT_LIMITS, parseDrop, countDropEntries} from "../shared/loot.js";
 import {NOTE_LIMITS} from "./notes.js";
 
 const gzip = promisify(zlib.gzip);
@@ -366,9 +367,10 @@ export class BackupService {
 				initiative: null,
 				createdAt: date(p.createdAt, `${what} createdAt`),
 			};
-			// Only parties that had notes or a treasury get them back, so an identical bundle changes nothing.
+			// Only parties that had notes, a treasury or loot drops get them back, so an identical bundle changes nothing.
 			if (p.notes != null) party.notes = this.#notes(p.notes, what);
 			if (p.treasury != null) party.treasury = this.#treasury(p.treasury, what);
+			if (p.loot != null) party.loot = this.#loot(p.loot, what);
 			party.initiative = this.#initiative(p.initiative, party, what);
 			parties.set(party.id, party);
 		});
@@ -546,6 +548,24 @@ export class BackupService {
 		});
 	}
 
+	/** Prepared loot drops, with the same limits as the loot API. */
+	#loot (list, what) {
+		if (!Array.isArray(list) || list.length > LOOT_LIMITS.drops) throw bad(`${what} has invalid loot drops`);
+		const seen = new Set();
+		const drops = list.map((d, i) => {
+			if (!isObj(d) || !isId(d.id) || seen.has(d.id)) throw bad(`${what} loot drop ${i + 1} is invalid`);
+			seen.add(d.id);
+			try {
+				return parseDrop(d, {id: d.id, version: int(d.version, 1, 1e9, `${what} loot drop version`), newId, isId});
+			} catch (e) {
+				if (e instanceof TreasuryError) throw bad(`${what} loot drop ${i + 1}: ${e.message}`);
+				throw e;
+			}
+		});
+		if (countDropEntries(drops) > LOOT_LIMITS.total) throw bad(`${what} has too much prepared loot`);
+		return drops;
+	}
+
 	/** The party treasury: coins, items and history, with the same limits as the treasury API. */
 	#treasury (t, what) {
 		if (t == null) return newTreasury();
@@ -559,15 +579,19 @@ export class BackupService {
 		}
 		const seen = new Set();
 		const items = t.items.map((it, i) => {
-			if (!isObj(it) || !isId(it.id) || seen.has(it.id)) throw bad(`${what} treasury item ${i + 1} is invalid`);
-			seen.add(it.id);
 			try {
-				return parseNewItem(it, it.id);
+				// A restore keeps the ids, so an entry without a valid one of its own makes the file invalid.
+				return parseEntry(it, raw => {
+					if (!isId(raw.id) || seen.has(raw.id)) throw bad(`${what} treasury item ${i + 1} is invalid`);
+					seen.add(raw.id);
+					return raw.id;
+				});
 			} catch (e) {
 				if (e instanceof TreasuryError) throw bad(`${what} treasury item ${i + 1}: ${e.message}`);
 				throw e;
 			}
 		});
+		if (countEntries(items) > TREASURY_LIMITS.entries) throw bad(`${what} has an invalid treasury`);
 		const history = t.history.map((h, i) => {
 			const entry = cleanHistoryValue(h, 0);
 			if (!isObj(entry) || !isId(entry.id)) throw bad(`${what} treasury history entry ${i + 1} is invalid`);

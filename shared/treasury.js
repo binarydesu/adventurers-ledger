@@ -6,6 +6,8 @@ export const COINS = Object.freeze(["cp", "sp", "ep", "gp", "pp"]);
 
 export const TREASURY_LIMITS = Object.freeze({
 	items: 200,
+	bagContents: 50,
+	entries: 400, // items and the contents of bags together
 	history: 100,
 	name: 80,
 	note: 500,
@@ -44,9 +46,14 @@ export function ensureTreasury (party) {
 	return party.treasury;
 }
 
+/** A copy of an item or of a bag with its contents. */
+export function copyEntry (entry) {
+	return entry.contents ? {...entry, contents: entry.contents.map(c => ({...c}))} : {...entry};
+}
+
 /** The part of the treasury that the server sends to the party. */
 export function treasuryView (treasury) {
-	return {coins: {...treasury.coins}, items: treasury.items.map(i => ({...i})), history: treasury.history.map(h => ({...h})), version: treasury.version};
+	return {coins: {...treasury.coins}, items: treasury.items.map(copyEntry), history: treasury.history.map(h => ({...h})), version: treasury.version};
 }
 
 function safeInt (v, min, max, label) {
@@ -93,7 +100,7 @@ export function negateCoins (coins) {
 	return out;
 }
 
-function parseName (v) {
+export function parseName (v) {
 	if (typeof v !== "string") throw new TreasuryError("name must be text");
 	const name = v.trim();
 	if (!name || name.length > TREASURY_LIMITS.name) throw new TreasuryError(`name must have 1 to ${TREASURY_LIMITS.name} characters`);
@@ -127,12 +134,56 @@ export function parseNewItem (input, id) {
 	};
 }
 
+/**
+ * An item, or a bag: an item with a list "contents". A bag holds items, not further bags.
+ * `idOf` gets each raw item and returns the id that it keeps.
+ */
+export function parseEntry (input, idOf) {
+	if (!isObj(input)) throw new TreasuryError("item must be an object");
+	const entry = parseNewItem(input, idOf(input));
+	if (input.contents == null) return entry;
+	if (!Array.isArray(input.contents)) throw new TreasuryError("a bag needs a list of items");
+	if (input.contents.length > TREASURY_LIMITS.bagContents) throw new TreasuryError(`a bag holds at most ${TREASURY_LIMITS.bagContents} items`);
+	if (entry.qty !== 1) throw new TreasuryError("an entry with contents is one bag");
+	entry.contents = input.contents.map(c => {
+		if (!isObj(c)) throw new TreasuryError("item must be an object");
+		if (c.contents != null) throw new TreasuryError("a bag in a bag is not possible");
+		return parseNewItem(c, idOf(c));
+	});
+	return entry;
+}
+
+/** The number of items, with the contents of the bags. */
+export function countEntries (items) {
+	return items.reduce((sum, i) => sum + 1 + (i.contents?.length || 0), 0);
+}
+
+/**
+ * Take `qty` of an item out of the list: from the list itself, or from the bag `bagId`. A bag as a whole
+ * leaves with its contents. Returns the new list and what was taken. Input is not changed.
+ */
+export function takeEntry (items, {itemId, bagId = null, qty}) {
+	const gone = () => new TreasuryError("This item is no longer in the treasury", {status: 409, code: "conflict"});
+	if (bagId != null) {
+		const bag = items.find(i => i.id === bagId);
+		if (!bag?.contents) throw gone();
+		const inner = takeEntry(bag.contents, {itemId, qty});
+		return {items: items.map(i => (i === bag ? {...bag, contents: inner.items} : i)), taken: inner.taken, bag};
+	}
+	const item = items.find(i => i.id === itemId);
+	if (!item) throw gone();
+	if (typeof qty !== "number" || !Number.isSafeInteger(qty) || qty < 1) throw new TreasuryError("quantity must be a whole number of at least 1");
+	if (qty > item.qty) throw new TreasuryError(`Only ${item.qty} left in the treasury`, {status: 409, code: "conflict"});
+	const rest = qty === item.qty ? items.filter(i => i !== item) : items.map(i => (i === item ? {...item, qty: item.qty - qty} : i));
+	return {items: rest, taken: {...item, qty}, bag: null};
+}
+
 /** Changes to an item. Only the fields in the request change. */
 export function applyItemPatch (item, input) {
 	if (!isObj(input)) throw new TreasuryError("item must be an object");
 	const next = {...item};
 	if (Object.hasOwn(input, "name")) next.name = parseName(input.name);
-	if (Object.hasOwn(input, "qty")) next.qty = safeInt(input.qty, 1, TREASURY_LIMITS.itemQty, "quantity");
+	if (Object.hasOwn(input, "qty")) next.qty = safeInt(input.qty, 1, next.contents ? 1 : TREASURY_LIMITS.itemQty, "quantity");
 	if (Object.hasOwn(input, "note")) next.note = parseNote(input.note);
 	if (Object.hasOwn(input, "key")) next.key = parseKey(input.key);
 	return next;
@@ -192,5 +243,15 @@ export function creditItem (charData, item, qty, entryId) {
 	if (item.key) inv.push({id: entryId, ref: item.key, qty, equipped: false, attuned: false, notes: item.note});
 	else inv.push({id: entryId, custom: {name: item.name, description: item.note}, qty, equipped: false, attuned: false, notes: null});
 	next.inventory = inv;
+	return next;
+}
+
+/**
+ * The character with an entry of the treasury in its inventory: `qty` of an item, or a bag together with
+ * everything in it. `makeId` returns a new inventory id for each call. Input is not changed.
+ */
+export function creditEntry (charData, entry, qty, makeId) {
+	let next = creditItem(charData, entry, qty, makeId());
+	for (const inner of entry.contents || []) next = creditItem(next, inner, inner.qty, makeId());
 	return next;
 }

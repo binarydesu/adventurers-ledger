@@ -1,0 +1,163 @@
+// Prepared loot of the game master. Only the game master sees this panel, and the server sends the drops to
+// nobody else. "Drop" moves loot into the party treasury, where the players see it and claim it.
+import {Fragment, useCallback, useEffect, useRef, useState} from "react";
+import {get, post, put, del} from "../lib/api.js";
+import {useApp} from "../lib/app.jsx";
+import {useT} from "../i18n/index.js";
+import {Confirm} from "./ui.jsx";
+import {CoinName, COIN_ORDER} from "./Coins.jsx";
+import {ItemForm, SavedNumber, EntryName, BagToggle} from "./LootEntry.jsx";
+
+export function LootDrops ({party, onTreasury}) {
+	const t = useT();
+	const {toast} = useApp();
+	const base = `/api/parties/${party.id}/loot`;
+	const [drops, setDrops] = useState(null);
+	const [name, setName] = useState("");
+	const [openDrops, setOpenDrops] = useState({});
+	const [openBags, setOpenBags] = useState({});
+	const [confirm, setConfirm] = useState(null);
+	// Changes run one after another, and each starts from the latest answer of the server.
+	const latest = useRef([]);
+	const chain = useRef(Promise.resolve());
+
+	const show = useCallback(next => {
+		latest.current = next;
+		setDrops(next);
+	}, []);
+	const load = useCallback(async () => {
+		try {
+			show((await get(base)).drops);
+		} catch (e) {
+			toast(e.message, "error");
+		}
+	}, [base, show, toast]);
+	useEffect(() => {
+		load();
+	}, [load]);
+
+	/** Queue one request. Resolves to the answer of the server, or to null when it refused. */
+	const queue = request => {
+		const next = chain.current.then(async () => {
+			try {
+				const res = await request(latest.current);
+				if (!res) return null;
+				show(res.drops);
+				if (res.treasury) onTreasury(res.treasury);
+				return res;
+			} catch (e) {
+				toast(e.message, "error");
+				await load();
+				return null;
+			}
+		});
+		chain.current = next;
+		return next;
+	};
+	/** Store a changed drop. `change` gets the latest drop and returns the fields that differ. */
+	const save = (id, change) => queue(list => {
+		const drop = list.find(d => d.id === id);
+		return drop ? put(`${base}/${id}`, {...drop, ...change(drop)}) : null;
+	});
+	const release = async (id, what) => {
+		const res = await queue(list => {
+			const drop = list.find(d => d.id === id);
+			return drop ? post(`${base}/${id}/release`, {version: drop.version, ...what}) : null;
+		});
+		if (res) toast(t("loot.dropped"), "success");
+	};
+	const create = async e => {
+		e.preventDefault();
+		if (!name.trim()) return;
+		const known = new Set(latest.current.map(d => d.id));
+		const res = await queue(() => post(base, {name: name.trim()}));
+		if (!res) return;
+		setName("");
+		const made = res.drops.find(d => !known.has(d.id));
+		if (made) setOpenDrops(o => ({...o, [made.id]: true}));
+	};
+
+	if (!drops) return null;
+
+	const entryRows = drop => drop.entries.map(entry => {
+		const bagOpen = Boolean(openBags[entry.id]);
+		const change = fn => save(drop.id, d => ({entries: fn(d.entries)}));
+		const inBag = fn => change(list => list.map(e => (e.id === entry.id ? {...e, contents: fn(e.contents)} : e)));
+		return <Fragment key={entry.id}>
+			<tr>
+				<td><EntryName entry={entry} />{entry.contents ? <> <BagToggle bag={entry} open={bagOpen} onToggle={() => setOpenBags({...openBags, [entry.id]: !bagOpen})} /></> : null}</td>
+				<td>{entry.contents ? 1 : <SavedNumber min={1} max={99999} value={entry.qty} aria-label={t("treasury.qtyOf", {name: entry.name})} style={{width: 76}}
+					onSave={qty => change(list => list.map(e => (e.id === entry.id ? {...e, qty} : e)))} />}</td>
+				<td className="treasury__actions">
+					<button type="button" className="btn btn-xs btn-primary" aria-label={t("loot.dropEntry", {name: entry.name})} onClick={() => release(drop.id, {entryId: entry.id})}>{t("loot.drop")}</button>
+					<button type="button" className="plain-btn" aria-label={t("loot.removeEntry", {name: entry.name})} onClick={() => (entry.contents?.length
+						? setConfirm({message: t("loot.removeBagConfirm", {name: entry.name}), yes: () => change(list => list.filter(e => e.id !== entry.id))})
+						: change(list => list.filter(e => e.id !== entry.id)))}>{"✕"}</button>
+				</td>
+			</tr>
+			{entry.contents && bagOpen ? <>
+				{entry.contents.map(inner => <tr key={inner.id} className="bag__row">
+					<td className="bag__cell"><EntryName entry={inner} /></td>
+					<td><SavedNumber min={1} max={99999} value={inner.qty} aria-label={t("treasury.qtyOf", {name: inner.name})} style={{width: 76}}
+						onSave={qty => inBag(list => list.map(c => (c.id === inner.id ? {...c, qty} : c)))} /></td>
+					<td className="treasury__actions">
+						<button type="button" className="plain-btn" aria-label={t("loot.removeEntry", {name: inner.name})} onClick={() => inBag(list => list.filter(c => c.id !== inner.id))}>{"✕"}</button>
+					</td>
+				</tr>)}
+				<tr className="bag__row"><td className="bag__cell" colSpan={3}>
+					<ItemForm ruleset={party.ruleset} label={t("loot.intoBag", {name: entry.name})} addLabel={t("loot.putIn")}
+						onAdd={async item => Boolean(await inBag(list => [...list, item]))} />
+				</td></tr>
+			</> : null}
+		</Fragment>;
+	});
+
+	return <section className="panel loot" aria-label={t("loot.title")}>
+		<div className="panel__head"><h3 className="panel__title">{t("loot.title")}</h3><span className="grow" /><span className="pill">{t("loot.private")}</span></div>
+		<div className="panel__body">
+			<p className="small muted">{t("loot.intro")}</p>
+			<form className="row mb" onSubmit={create}>
+				<input type="text" maxLength={80} required placeholder={t("loot.newPlaceholder")} aria-label={t("loot.newName")} value={name} onChange={e => setName(e.target.value)} className="grow" />
+				<button className="btn btn-sm btn-primary">{t("loot.create")}</button>
+			</form>
+			{drops.length ? drops.map(drop => {
+				const open = openDrops[drop.id] ?? drops.length === 1;
+				const money = COIN_ORDER.some(k => drop.coins[k] > 0);
+				return <section key={drop.id} className="loot__drop" aria-label={drop.name}>
+					<div className="row loot__head">
+						<button type="button" className="plain-btn loot__name" aria-expanded={open} onClick={() => setOpenDrops({...openDrops, [drop.id]: !open})}>
+							<span aria-hidden="true">{open ? "▾" : "▸"}</span> <b>{drop.name}</b> <span className="small muted">{t("loot.entries", {n: drop.entries.length})}</span>
+						</button>
+						<span className="grow" />
+						<button type="button" className="btn btn-sm btn-primary" disabled={!drop.entries.length && !money} onClick={() => release(drop.id, {})}>{t("loot.dropAll")}</button>
+						<button type="button" className="btn btn-sm" onClick={() => setConfirm({message: t("loot.deleteConfirm", {name: drop.name}), yes: () => queue(() => del(`${base}/${drop.id}`))})}>{t("loot.delete")}</button>
+					</div>
+					{open ? <div className="loot__body">
+						<div className="row treasury__coins" role="group" aria-label={t("loot.coins")}>
+							{COIN_ORDER.map(coin => <label key={coin} className="row small"><CoinName type={coin} />
+								<SavedNumber min={0} max={1e9} value={drop.coins[coin] || 0} aria-label={t("treasury.coinField", {coin: coin.toUpperCase()})} style={{width: 84}}
+									onSave={n => save(drop.id, d => ({coins: {...d.coins, [coin]: n}}))} />
+							</label>)}
+							<button type="button" className="btn btn-xs" disabled={!money} onClick={() => release(drop.id, {coins: true})}>{t("loot.dropCoins")}</button>
+						</div>
+						{drop.entries.length ? <table className="table mt"><thead><tr><th>{t("treasury.itemName")}</th><th>{t("treasury.itemQty")}</th><th /></tr></thead><tbody>{entryRows(drop)}</tbody></table> : <p className="small muted mt">{t("loot.emptyDrop")}</p>}
+						<ItemForm ruleset={party.ruleset} label={t("loot.addTo", {name: drop.name})} addLabel={t("loot.addItem")}
+							onAdd={async item => Boolean(await save(drop.id, d => ({entries: [...d.entries, item]})))}
+							onAddBag={async bag => {
+								const known = new Set(latest.current.find(d => d.id === drop.id)?.entries.map(e => e.id));
+								const res = await save(drop.id, d => ({entries: [...d.entries, bag]}));
+								const made = res?.drops.find(d => d.id === drop.id)?.entries.find(e => !known.has(e.id));
+								// A new bag opens at once, ready to be filled.
+								if (made) setOpenBags(o => ({...o, [made.id]: true}));
+								return Boolean(res);
+							}} />
+					</div> : null}
+				</section>;
+			}) : <p className="small muted">{t("loot.empty")}</p>}
+		</div>
+		{confirm ? <Confirm message={confirm.message} onNo={() => setConfirm(null)} onYes={() => {
+			confirm.yes();
+			setConfirm(null);
+		}} /> : null}
+	</section>;
+}

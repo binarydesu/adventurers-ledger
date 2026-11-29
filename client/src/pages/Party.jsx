@@ -8,6 +8,7 @@ import {usePartyEvents} from "../lib/live.js";
 import {Spinner, Confirm} from "../components/ui.jsx";
 import {CharPortrait} from "./Roster.jsx";
 import {Treasury} from "../components/Treasury.jsx";
+import {LootDrops} from "../components/LootDrops.jsx";
 import {defaultCoreSources, sourcesOfEdition, addSources} from "@shared/engine/sources.js";
 import {fmtMod} from "@shared/util.js";
 
@@ -203,6 +204,7 @@ export function PartyPage ({id}) {
 			setParty({...party, inviteCode: r.inviteCode});
 		}}>{t("party.newCode")}</button></div> : null}
 		{party.members.length ? <div className="party-grid mb">{party.members.map(m => <MemberCard key={m.characterId} m={m} isDm={isDm} t={t} onKick={() => setKick(m)} />)}</div> : <p className="muted">{t("party.noMembers")}</p>}
+		{isDm ? <LootDrops key={party.id} party={party} onTreasury={showTreasury} /> : null}
 		<Treasury party={party} treasury={treasury} onChange={showTreasury} />
 		<h3 className="section-title">{t("party.log")}</h3>
 		<div className="panel"><div className="panel__body" style={{maxHeight: 320, overflowY: "auto"}}>{log.length ? log.map(e => <div key={e.id} className="roll small">
