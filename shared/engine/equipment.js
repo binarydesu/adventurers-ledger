@@ -5,6 +5,7 @@ import {parseUid} from "../util.js";
 import {getAnyItem} from "./data-index.js";
 import {equipmentTypeOptions, isArmor, isShield, isWeapon} from "./items.js";
 import {newItemId} from "./item-id.js";
+import {removeEntries} from "./bags.js";
 import {pay, walletCp} from "./shop.js";
 
 const lc = s => String(s ?? "").toLowerCase();
@@ -75,8 +76,7 @@ export function replaceStartingEquipment (char, idx, parts, options) {
 	const before = char.startingGear || {ids: [], cp: 0};
 	const currency = pay(char.currency, before.cp);
 	if (!currency) return {error: "spent"};
-	const old = new Set(before.ids);
-	const base = {...char, inventory: (char.inventory || []).filter(e => !old.has(e.id)), currency};
+	const base = {...char, inventory: removeEntries(char.inventory || [], before.ids), currency};
 	let next = base;
 	for (const [equipment, selection] of parts) next = applyStartingEquipment(next, idx, equipment, selection, options);
 	const own = new Set(base.inventory.map(e => e.id));

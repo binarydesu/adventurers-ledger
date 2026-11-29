@@ -1,6 +1,7 @@
 // Character document model: creation, schema validation (shape + size limits) and migrations.
 // Used by the client (before saving) and the server (on every write) - the server never trusts input.
 
+import {repairContainers} from "./engine/bags.js";
 import {CHECK_LIMIT} from "./engine/concentration.js";
 
 export const SCHEMA_VERSION = 1;
@@ -230,7 +231,7 @@ export function validateCharacter (input) {
 
 	if (!Array.isArray(c.inventory ?? [])) throw new ValidationError("must be an array", "inventory");
 	if ((c.inventory || []).length > LIMITS.inventory) throw new ValidationError("too many items", "inventory");
-	out.inventory = (c.inventory || []).map((e, i) => {
+	const inventory = (c.inventory || []).map((e, i) => {
 		if (!isObj(e)) throw new ValidationError("invalid item", `inventory[${i}]`);
 		const item = {
 			id: str(e.id, 40, `inventory[${i}].id`, {allowNull: false}),
@@ -246,8 +247,12 @@ export function validateCharacter (input) {
 			item.variant = key(e.variant, `inventory[${i}].variant`);
 			item.base = key(e.base, `inventory[${i}].base`);
 		} else item.ref = key(e.ref, `inventory[${i}].ref`);
+		// Bags. Only entries that use them get these fields. A bad reference is dropped, not refused.
+		if (e.bag === true) item.bag = true;
+		if (typeof e.container === "string" && e.container && e.container.length <= 40) item.container = e.container;
 		return item;
 	});
+	out.inventory = repairContainers(inventory);
 
 	const cur = isObj(c.currency) ? c.currency : {};
 	out.currency = {};

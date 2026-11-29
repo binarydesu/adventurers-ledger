@@ -9,6 +9,7 @@ import {classKey} from "./engine/data-index.js";
 import {fitsRuleset, makeSourceFilter} from "./engine/sources.js";
 import {newItemId} from "./engine/equipment.js";
 import {resolveItem} from "./engine/items.js";
+import {isBag, isContainerItem} from "./engine/bags.js";
 import {ABILITIES} from "./util.js";
 import {FOUNDRY_FLAG, FOUNDRY_FORMAT, FOUNDRY_LIMITS, SKILL_KEYS, LANGUAGE_KEYS, isFoundryActor} from "./foundry.js";
 
@@ -110,6 +111,28 @@ function readItems (rawItems) {
 }
 
 const INVENTORY_TYPES = new Set(["weapon", "equipment", "consumable", "tool", "loot", "container", "backpack"]);
+
+const CONTAINER_TYPES = new Set(["container", "backpack"]);
+
+/**
+ * Containers of Foundry become bags, and `system.container` puts an entry into one. Foundry allows a
+ * container in a container. This app has one level, so a bag stays outside and keeps its own contents.
+ */
+function linkBags (inventory, sources, idx) {
+	const bags = new Map(); // Foundry item id -> inventory id
+	const out = inventory.map((entry, i) => {
+		const item = resolveItem(idx, entry);
+		const marked = CONTAINER_TYPES.has(sources[i].type) && !isContainerItem(item);
+		const next = marked ? {...entry, bag: true} : entry;
+		if (sources[i].id && isBag(next, item)) bags.set(sources[i].id, entry.id);
+		return next;
+	});
+	const bagIds = new Set(bags.values());
+	return out.map((entry, i) => {
+		const parent = bags.get(text(own(sources[i].system, "container"), 40));
+		return parent && !bagIds.has(entry.id) ? {...entry, container: parent} : entry;
+	});
+}
 
 /** Apply stored Answers in rounds: an Answer can unlock the next Decision. Only decisions.js writes them. */
 function applyAnswers (char, idx, entries) {
@@ -324,12 +347,14 @@ export function importFoundryActor (raw, idx, opts = {}) {
 
 	// Inventory
 	const inventory = [];
+	const sources = []; // The Foundry item of each inventory entry, in the same order.
 	for (const it of items) {
 		if (!INVENTORY_TYPES.has(it.type)) continue;
 		if (inventory.length >= 500) {
 			notes.add("inventoryCut");
 			break;
 		}
+		sources.push(it);
 		const qty = int(own(it.system, "quantity"), 0, 99999, 1);
 		const entry = {id: newItemId(), qty, equipped: bool(own(it.system, "equipped")), attuned: bool(own(it.system, "attuned")) || own(it.system, "attunement") === "attuned", notes: null};
 		const f = it.flags;
@@ -353,7 +378,7 @@ export function importFoundryActor (raw, idx, opts = {}) {
 		const description = htmlToText(at(it.system, "description", "value"), 2000);
 		inventory.push({...entry, custom: {name: it.name.slice(0, 80), description: description || null, weight: Number.isFinite(weight) ? Math.max(0, Math.min(9999, Math.round(weight))) : 0}});
 	}
-	char.inventory = inventory;
+	char.inventory = linkBags(inventory, sources, idx);
 
 	// Currency and details
 	const currency = {};
