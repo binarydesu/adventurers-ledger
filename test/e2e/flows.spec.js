@@ -375,6 +375,20 @@ test("guided builder shows steps and open decisions", async () => {
 	await expect(page.getByText(/decisions are still open/)).toBeVisible();
 	await page.getByRole("button", {name: /Fill all open decisions randomly/}).click();
 	await expect(page.getByText("Everything is decided")).toBeVisible({timeout: 10_000});
+	// After a change on an earlier step, "Finish" opens the sheet without a walk through the other steps.
+	await page.locator(".steps a", {hasText: "Class"}).click();
+	await page.locator(".action-bar").getByRole("button", {name: "Finish", exact: true}).click();
+	await expect(page).toHaveURL(/\/sheet$/);
+});
+
+test("builder: \"Finish\" shows the open decisions on the review step", async () => {
+	await page.goto("/#/new");
+	await page.fill("#nc-name", "Finisher");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await page.locator(".action-bar").getByRole("button", {name: "Finish", exact: true}).click();
+	await expect(page).toHaveURL(/build\/review$/);
+	await expect(page.getByText(/decisions are still open/)).toBeVisible();
+	await expect(page.locator(".action-bar").getByRole("button", {name: "Finish", exact: true})).toHaveCount(0);
 });
 
 test("roster: the whole card opens the sheet, and the actions are named icon buttons", async () => {

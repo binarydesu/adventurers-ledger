@@ -523,6 +523,8 @@ export function BuilderPage ({id, step: rawStep}) {
 						: <span>{t("builder.stepOf", {n: ix + 1, total: STEPS.length})}</span>}
 					{nudged === step && counts[step] ? <span className="action-bar__hint">{t("builder.stillOpen")}</span> : null}
 				</span>
+				{/* After a change on an earlier step, "Finish" skips the other steps. Open decisions lead to the review step, which lists them. */}
+				{step !== "review" ? <button className="btn" title={t("builder.finishHelp")} onClick={() => navigate(open(C.result).length ? `/c/${id}/build/review` : `/c/${id}/sheet`)}>{t("builder.finish")}</button> : null}
 				{ix < STEPS.length - 1
 					? <button className="btn btn-primary" onClick={() => {
 						if (counts[step] && step !== "review" && nudged !== step && jumpToOpen()) {
