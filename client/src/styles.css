@@ -505,7 +505,7 @@ html.night .src-text { color: hsl(var(--h) 70% 66%); }
 html.night .school--A { color: #4cd96a; } html.night .school--C { color: #ff6b94; } html.night .school--D { color: #4fd8dd; } html.night .school--E { color: #ff6fd0; }
 html.night .school--I { color: #5ab0ff; } html.night .school--N { color: #b982ff; } html.night .school--T { color: #e6d94a; } html.night .school--V { color: #ff6a66; }
 .flist__body { display: block; }
-.flist__table-wrap { max-height: 60vh; overflow: auto; border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-bg); }
+.flist__table-wrap { container: flisttable / inline-size; max-height: 60vh; overflow: auto; border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-bg); }
 .flist__table { margin: 0; }
 .flist__table thead th { position: sticky; top: 0; background: var(--c-bg-alt); z-index: 1; padding: 0; }
 .flist__sort { font: inherit; font-weight: 700; font-size: 12px; width: 100%; text-align: left; padding: 4px 6px; border: 0; background: none; color: var(--c-text); cursor: pointer; white-space: nowrap; }
@@ -514,7 +514,12 @@ html.night .school--I { color: #5ab0ff; } html.night .school--N { color: #b982ff
 .flist__table tbody tr:hover { background: var(--c-stripe); }
 .flist__table td.num, .flist__table th.num .flist__sort { text-align: center; }
 .flist__name { text-align: left; }
-.flist__action { text-align: right; white-space: nowrap; width: 1%; }
+/* The buttons stay in sight, also when a wide table has to scroll sideways. */
+.flist__table td.flist__action { text-align: right; white-space: nowrap; width: 1%; position: sticky; right: 0; background: var(--c-bg); }
+.flist__table thead th.flist__action { position: sticky; top: 0; right: 0; z-index: 2; }
+.flist__table tbody tr:hover td.flist__action { background: var(--c-stripe); }
+.flist__table tbody tr.flist__row--on td.flist__action { background: var(--c-select); }
+.flist__table .src-text { display: inline-block; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .flist__row--on { background: var(--c-select); }
 .flist__row--focus { box-shadow: inset 3px 0 0 var(--c-link); }
 .flist__detail { display: none; }
@@ -700,3 +705,22 @@ html.night .icon-btn[data-tip]:hover::after, html.night .icon-btn[data-tip]:focu
 .spell-prop--c:hover:not(.on) { background: var(--c-select); }
 .spell-prop--c.on { color: #1b1300; background: #f2c230; border-color: #b88a00; box-shadow: 0 0 6px rgb(242 194 48 / 75%); }
 .concentration-banner { display: flex; align-items: center; gap: 10px; }
+
+/* A narrow list leaves columns out, the least important first, so that it never scrolls sideways. The name,
+   the price, the level, the prerequisite and C/R always stay. The source then shows below the name. */
+@container flisttable (max-width: 660px) {
+	.flist__table .col-source { display: none; }
+	.flist__table .flist__src-inline { display: block; width: fit-content; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 0; }
+	/* Long words (from homebrew) may break, so that they cannot widen the table. */
+	.flist__table .col-prereq, .flist__table .col-name .flist__name { overflow-wrap: anywhere; }
+	.flist__table .col-name { min-width: 7em; }
+}
+@container flisttable (max-width: 580px) {
+	.flist__table .col-weight, .flist__table .col-school, .flist__table .col-range { display: none; }
+}
+@container flisttable (max-width: 500px) {
+	.flist__table .col-category, .flist__table .col-type, .flist__table .col-time, .flist__table .col-rarity { display: none; }
+}
+@container flisttable (max-width: 400px) {
+	.flist__table td { padding-left: 4px; padding-right: 4px; }
+}
