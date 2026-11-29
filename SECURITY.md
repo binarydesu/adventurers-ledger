@@ -84,6 +84,12 @@ The design assumes these actors:
 - The server writes an `[audit]` line for each download, preview, refusal and restore. The lines hold the admin name and counts, never file content.
 - The download, the preview and the restore have rate limits.
 
+**Official character sheet**
+
+- A player can choose their own copy of the official sheet as a PDF. The browser reads and fills it. The file never goes to the server. The browser keeps it in IndexedDB until the player removes it.
+- The PDF reader treats the file as untrusted. It limits the file size, the unpacked size, the number of objects, pages and fields, and the nesting depth. It stops at loops between objects. It accepts no encrypted file.
+- The export fills only a file that has the expected fields. Text from the character goes into the PDF as escaped strings.
+
 **Container**
 
 - The image runs as an unprivileged user. Only `/data` is writable. The example Compose file adds a read-only root file system, drops all Linux capabilities and sets `no-new-privileges`.

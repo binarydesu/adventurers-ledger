@@ -24,23 +24,20 @@ const mod = v => (isNum(v) ? fmtMod(v) : "-");
 const list = v => (Array.isArray(v) ? v : []);
 const cut = (v, n) => winAnsi(typeof v === "string" ? stripTags(v) : v, n);
 
-function spellInfo (sp) {
-	const level = Number.isInteger(sp.level) && sp.level >= 0 && sp.level <= 9 ? sp.level : 0;
-	const time = list(sp.time).slice(0, 2).map(x => `${x?.number ?? ""} ${x?.unit === "bonus" ? "bonus action" : x?.unit ?? ""}`.trim()).join(" or ");
-	const r = sp.range;
-	let range = "";
-	if (r && typeof r === "object") {
-		const d = r.distance || {};
-		if (d.type === "self") range = "Self";
-		else if (d.type === "touch") range = "Touch";
-		else if (d.type === "sight") range = "Sight";
-		else if (d.type === "unlimited") range = "Unlimited";
-		else if (r.type === "special") range = "Special";
-		else if (d.amount != null) range = `${d.amount} ${d.type || ""}`.trim();
-	}
-	const c = sp.components || {};
-	const comps = [c.v ? "V" : "", c.s ? "S" : "", c.m ? "M" : ""].filter(Boolean).join(", ");
-	const durations = list(sp.duration).slice(0, 2).map(d => {
+export function spellRange (sp) {
+	const r = sp?.range;
+	if (!r || typeof r !== "object") return "";
+	const d = r.distance || {};
+	if (d.type === "self") return "Self";
+	if (d.type === "touch") return "Touch";
+	if (d.type === "sight") return "Sight";
+	if (d.type === "unlimited") return "Unlimited";
+	if (r.type === "special") return "Special";
+	return d.amount != null ? `${d.amount} ${d.type || ""}`.trim() : "";
+}
+
+export function spellDuration (sp) {
+	return list(sp?.duration).slice(0, 2).map(d => {
 		if (d?.type === "instant") return "Instantaneous";
 		if (d?.type === "permanent") return "Until dispelled";
 		if (d?.type === "special") return "Special";
@@ -51,9 +48,16 @@ function spellInfo (sp) {
 		}
 		return "";
 	}).filter(Boolean).join(" or ");
+}
+
+function spellInfo (sp) {
+	const level = Number.isInteger(sp.level) && sp.level >= 0 && sp.level <= 9 ? sp.level : 0;
+	const time = list(sp.time).slice(0, 2).map(x => `${x?.number ?? ""} ${x?.unit === "bonus" ? "bonus action" : x?.unit ?? ""}`.trim()).join(" or ");
+	const c = sp.components || {};
+	const comps = [c.v ? "V" : "", c.s ? "S" : "", c.m ? "M" : ""].filter(Boolean).join(", ");
 	const school = SCHOOLS[sp.school] || (typeof sp.school === "string" ? sp.school : "");
 	const flags = sp.meta?.ritual ? "ritual" : "";
-	return {level, text: [school, time, range, comps, durations, flags].filter(Boolean).join(" | ")};
+	return {level, text: [school, time, spellRange(sp), comps, spellDuration(sp), flags].filter(Boolean).join(" | ")};
 }
 
 /** Plain text of 5etools entries, cut at `max` characters. Markup tags become their display text. */

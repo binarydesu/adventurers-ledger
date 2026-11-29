@@ -44,6 +44,8 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
   removes its metadata before the upload. A character without a picture gets a crest. The name sets its
   colors, and the first class sets its emblem.
 - Printable character sheet and a PDF download of the sheet (the browser builds the file).
+- "Official sheet" fills the official D&D character sheet (2024, English, two pages). The app does not include
+  that sheet. Each player chooses their own copy of the fillable PDF. It stays in the browser.
 - Name generator and backstory generator. The tables come from your data (for example
   "This Is Your Life" from Xanathar's Guide to Everything, if your copy contains it).
 

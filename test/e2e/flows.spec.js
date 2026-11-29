@@ -1,6 +1,9 @@
 // End-to-end flows in a real browser against synthetic data. Run: npm run build && npm run test:e2e
 import fs from "node:fs/promises";
 import {test, expect} from "@playwright/test";
+import {makeFieldsPdf} from "../fixtures/make-form-pdf.mjs";
+import {FIELDS, templateFields} from "../../shared/sheet-template.js";
+import {readPdfForm} from "../../shared/pdf-form.js";
 
 test.describe.configure({mode: "serial"});
 
@@ -739,6 +742,31 @@ test("print view: Download PDF gives a PDF file with the character", async () =>
 	expect(text.trimEnd().endsWith("%%EOF")).toBe(true);
 	expect(text).toContain("(Ser Test)");
 	expect(text).toContain("Fighter 5");
+});
+
+test("official sheet: fill the player's own copy, which stays in the browser", async () => {
+	// The test template has the field names and anchor boxes of the sheet, and nothing else of it.
+	const upload = (name, fields) => ({name, mimeType: "application/pdf", buffer: Buffer.from(makeFieldsPdf(fields))});
+	const open = () => page.getByRole("button", {name: "Official sheet…"}).click();
+	const dialog = page.locator(".modal");
+	await open();
+	await expect(dialog).toContainText("does not include the sheet");
+	await dialog.locator("input[type=file]").setInputFiles(upload("other.pdf", templateFields().slice(5)));
+	await expect(dialog.getByRole("alert")).toContainText("not the supported sheet");
+	const [first] = await Promise.all([page.waitForEvent("download"), dialog.locator("input[type=file]").setInputFiles(upload("my-sheet.pdf", templateFields()))]);
+	expect(first.suggestedFilename()).toBe("Ser-Test-sheet.pdf");
+	const filled = await readPdfForm(new Uint8Array(await fs.readFile(await first.path())));
+	expect(filled.fields.find(f => f.name === FIELDS.name).value).toBe("Ser Test");
+	await expect(dialog).toContainText("my-sheet.pdf");
+	// After a reload the browser still has the file.
+	await page.reload();
+	await open();
+	await expect(dialog).toContainText("my-sheet.pdf");
+	const [second] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", {name: "Download filled sheet"}).click()]);
+	expect(second.suggestedFilename()).toBe("Ser-Test-sheet.pdf");
+	await dialog.getByRole("button", {name: "Forget the file"}).click();
+	await expect(dialog.getByRole("button", {name: "Download filled sheet"})).toHaveCount(0);
+	await dialog.locator(".modal__close").click();
 });
 
 test("mobile: pages fit a phone screen", async () => {

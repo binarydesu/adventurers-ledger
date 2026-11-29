@@ -1,5 +1,5 @@
 // Printer-friendly character sheet (use the browser's "Save as PDF").
-import {useEffect} from "react";
+import {useEffect, useState} from "react";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {useCharacter} from "../lib/character.js";
@@ -8,11 +8,13 @@ import {Entries} from "../components/Entries.jsx";
 import {ABILITIES, fmtMod, displayName} from "@shared/util.js";
 import {spellLevelLabel, coinsText, damageType} from "../lib/format.js";
 import {downloadSheetPdf} from "../lib/pdf-download.js";
+import {OfficialSheetDialog} from "../components/OfficialSheetDialog.jsx";
 
 export function PrintPage ({id}) {
 	const t = useT();
 	const {idx, toast} = useApp();
 	const C = useCharacter(id);
+	const [official, setOfficial] = useState(false);
 	useEffect(() => {
 		document.title = C.char?.name ? `${C.char.name} - ${t("app.name")}` : t("app.name");
 		return () => (document.title = t("app.name"));
@@ -23,7 +25,8 @@ export function PrintPage ({id}) {
 	const pools = Object.fromEntries(result.pools.map(p => [p.id, p]));
 	const d = char.details || {};
 	return <div className="print">
-		<div className="row no-print mb"><button className="btn btn-primary" onClick={() => window.print()}>{t("sheet.print")}</button><button className="btn" onClick={() => downloadSheetPdf({char, result, idx, t, toast})}>{t("pdf.download")}</button><a href={`#/c/${id}/sheet`}>{t("common.back")}</a></div>
+		<div className="row no-print mb"><button className="btn btn-primary" onClick={() => window.print()}>{t("sheet.print")}</button><button className="btn" onClick={() => downloadSheetPdf({char, result, idx, t, toast})}>{t("pdf.download")}</button><button className="btn" onClick={() => setOfficial(true)}>{t("pdf.official.button")}</button><a href={`#/c/${id}/sheet`}>{t("common.back")}</a></div>
+		{official ? <OfficialSheetDialog char={char} result={result} idx={idx} onClose={() => setOfficial(false)} /> : null}
 		<div className="print-page">
 			<div className="stats">
 				<div className="stats__name"><span>{char.name}</span><span className="src">{char.ruleset}</span></div>
