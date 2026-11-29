@@ -5,6 +5,7 @@
 **Added**
 
 - The Class step of the builder has a list for the level of the character, from 1 to 20. All levels up to it come in one step, and their decisions open. A lower level keeps the answers, so that a higher level brings them back. A character with more than one class changes levels with "Add level" and "Remove last level".
+- On the Spells tab, the spells are a table. Concentration, ritual and material have their own column. A click on "C" starts or ends the concentration, and a line at the top shows it. Before, the button gave no sign on this tab.
 - Coins have small pictures in five metals on the sheet, in the item lists, in the shop and in the party treasury. The coins are now the first section of the Inventory tab. The shop pays with gold, silver and copper first.
 - A button "Party" on every roster card puts an existing character into one of your parties, or into a party with an invite code, and takes it out again.
 - A tool choice shows what the chosen tool does, with a button for the full entry. A click anywhere in a list row shows the entry, not only a click on the name.

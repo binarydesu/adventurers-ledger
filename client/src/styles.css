@@ -688,3 +688,15 @@ html.night .icon-btn[data-tip]:hover::after, html.night .icon-btn[data-tip]:focu
 .coin-fields { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 .coin-field { display: flex; flex-direction: column; align-items: center; gap: 3px; margin: 0; }
 .coin-field input[type="number"] { width: 92px; text-align: center; font-weight: 700; }
+
+/* --- Spell table on the sheet --- */
+.spell-table__name button { text-align: left; }
+.spell-table__group th { padding-top: 10px; font-family: var(--font-name); font-size: 14px; color: var(--c-name); text-align: left; }
+.spell-table__on { background: var(--c-select); }
+.spell-props { display: inline-grid; grid-template-columns: repeat(3, 24px); gap: 4px; align-items: center; }
+.spell-prop { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; font-size: 12px; font-weight: 700; border-radius: 4px; }
+.spell-prop--r, .spell-prop--m { color: var(--c-muted); border: 1px dashed var(--c-border); }
+.spell-prop--c { cursor: pointer; padding: 0; color: var(--c-link); background: none; border: 1px solid var(--c-link); border-radius: 50%; }
+.spell-prop--c:hover:not(.on) { background: var(--c-select); }
+.spell-prop--c.on { color: #1b1300; background: #f2c230; border-color: #b88a00; box-shadow: 0 0 6px rgb(242 194 48 / 75%); }
+.concentration-banner { display: flex; align-items: center; gap: 10px; }
