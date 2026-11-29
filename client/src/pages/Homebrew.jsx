@@ -22,11 +22,12 @@ export function HomebrewPage () {
 		load().catch(e => toast(e.message, "error"));
 	}, [load, toast]);
 	// Stores one file; throws on error (the browser shows its own messages).
-	const store = async (text, name) => {
+	// With `more`, further files follow: the rules data loads once, after the last one.
+	const store = async (text, name, {more = false} = {}) => {
 		if (text.length > MAX_BYTES) throw new Error(t("brew.tooLarge"));
 		const res = await post("/api/homebrew", {json: text, name});
 		await load();
-		setTimeout(loadData, 1500);
+		if (!more) setTimeout(loadData, 1500);
 		return res;
 	};
 	const upload = async (text, name) => {
@@ -49,7 +50,7 @@ export function HomebrewPage () {
 			<button type="button" role="tab" aria-selected={tab === "installed"} onClick={() => setTab("installed")}>{t("brew.tab.installed", {n: list.length})}</button>
 			<button type="button" role="tab" aria-selected={tab === "browse"} onClick={() => setTab("browse")}>{t("brew.tab.browse")}</button>
 		</div> : null}
-		{tab === "browse" && canUpload ? <HomebrewBrowser installedSources={installedSources} upload={store} /> : <>
+		{tab === "browse" && canUpload ? <HomebrewBrowser installedSources={installedSources} upload={store} finish={() => setTimeout(loadData, 1500)} bulk={isAdmin} /> : <>
 		{!canUpload ? <p className="alert alert-info">{t("brew.adminsOnly")}</p> : <><div className="row mb">
 			<label className="btn btn-primary">{t("brew.upload")}<input type="file" accept="application/json,.json" className="hidden" onChange={async e => {
 				const f = e.target.files?.[0];

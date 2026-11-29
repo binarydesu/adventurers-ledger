@@ -4,6 +4,7 @@
 // HOMEBREW_HOSTS); the server only receives the chosen file, like any other upload.
 import {useEffect, useMemo, useState} from "react";
 import {FilterList} from "./FilterList.jsx";
+import {Modal} from "./ui.jsx";
 import {useT} from "../i18n/index.js";
 
 export const HOMEBREW_REPO = "https://raw.githubusercontent.com/TheGiddyLimit/homebrew/master/";
@@ -22,10 +23,16 @@ const day = sec => (sec ? new Date(sec * 1000).toISOString().slice(0, 10) : "");
 
 /**
  * installedSources: Set of lower-case source abbreviations already on the server.
- * upload(text, name): stores one file on the server (throws on error).
+ * upload(text, name, {more}): stores one file on the server (throws on error). With `more`, further files
+ * follow, so the app loads the new data only after the last one.
+ * finish(): load the new data after a series of uploads.
+ * bulk: whether to offer "load all partner content" (admins, who have room for that many uploads).
  */
-export function HomebrewBrowser ({installedSources, upload}) {
+export function HomebrewBrowser ({installedSources, upload, finish, bulk = false}) {
 	const t = useT();
+	const [ask, setAsk] = useState(false);
+	const [progress, setProgress] = useState(null); // {done, total} while all partner files load.
+	const [summary, setSummary] = useState([]);
 	const [index, setIndex] = useState(null);
 	const [error, setError] = useState(null);
 	const [loading, setLoading] = useState(null); // path being loaded
@@ -72,7 +79,7 @@ export function HomebrewBrowser ({installedSources, upload}) {
 			out.push({
 				key: path,
 				name: title,
-				values: {category: folder, contains: contains.map(p => t(`brew.prop.${p}`, {fallback: p})), edition, status: status || t("brew.status.ok"), installed: installed ? t("common.yes") : t("common.no")},
+				values: {category: folder, contains: contains.map(p => t(`brew.prop.${p}`, {fallback: p})), edition, status: status || t("brew.status.ok"), installed: installed ? t("common.yes") : t("common.no"), partnered: m.p ? t("common.yes") : t("common.no")},
 				cells: {
 					name: <>{title}{installed ? <span className="tag tag-ok" title={t("brew.installed")}>{"✓"}</span> : null}{status ? <span className="tag tag-optional">{t(`brew.status.${status}`, {fallback: status})}</span> : null}</>,
 					author, category: folder, edition, modified: day(ts?.m),
@@ -92,11 +99,14 @@ export function HomebrewBrowser ({installedSources, upload}) {
 			{id: "edition", label: t("brew.edition"), options: uniq("edition").map(v => ({value: v, label: v}))},
 			{id: "status", label: t("brew.status"), options: uniq("status").map(v => ({value: v, label: v}))},
 			{id: "installed", label: t("brew.installed"), options: uniq("installed").map(v => ({value: v, label: v}))},
+			{id: "partnered", label: t("brew.partnered"), options: uniq("partnered").map(v => ({value: v, label: v}))},
 		];
 	}, [rows, t]);
 
+	const partners = useMemo(() => rows.filter(r => r.brew.partnered && !r.brew.installed).map(r => r.brew), [rows]);
+
 	// Load a file and, first, the files it depends on (5etools `_meta.dependencies`).
-	const load = async (brew, seen = new Set()) => {
+	const load = async (brew, seen = new Set(), options = {}) => {
 		if (seen.has(brew.path)) return;
 		seen.add(brew.path);
 		const text = await fetchRepo(brew.path, "text");
@@ -116,16 +126,57 @@ export function HomebrewBrowser ({installedSources, upload}) {
 				continue;
 			}
 			setLog(l => [...l, t("brew.depLoading", {name: dep.title})]);
-			await load(dep, seen);
+			await load(dep, seen, options);
 		}
-		await upload(text, brew.title);
+		await upload(text, brew.title, options);
 		setLog(l => [...l, t("brew.loadedOne", {name: brew.title})]);
+	};
+
+	// All partner files, one after the other. A file that fails does not stop the rest, but a limit of the
+	// server does: then every further upload would fail too.
+	const loadPartners = async () => {
+		setAsk(false);
+		const todo = partners;
+		const seen = new Set();
+		const failures = [];
+		let done = 0;
+		setSummary([]);
+		setLog([]);
+		for (const [i, brew] of todo.entries()) {
+			setProgress({done: i, total: todo.length});
+			setLoading(brew.path);
+			try {
+				await load(brew, seen, {more: true});
+				done++;
+			} catch (e) {
+				failures.push(t("brew.loadFailed", {name: brew.title, message: e.message}));
+				if (e.status === 429 || /too many homebrew/i.test(e.message)) {
+					failures.push(t("brew.partners.stopped", {n: todo.length - i - 1}));
+					break;
+				}
+			}
+		}
+		setLoading(null);
+		setProgress(null);
+		setSummary([t("brew.partners.done", {done, total: todo.length}), ...failures]);
+		finish?.();
 	};
 
 	if (error) return <p className="alert alert-danger">{t("brew.repoError", {message: error})}</p>;
 	if (!index) return <p className="muted">{t("common.loading")}</p>;
 	return <div>
 		<p className="small muted">{t("brew.repoIntro")} {hidden ? t("brew.repoHidden", {n: hidden}) : ""}</p>
+		{bulk ? <div className="row mb">
+			<button type="button" className="btn btn-sm" disabled={!partners.length || Boolean(loading)} onClick={() => setAsk(true)}>{t("brew.partners.load", {n: partners.length})}</button>
+			{progress ? <span className="small muted" role="status">{t("brew.partners.progress", {done: progress.done + 1, total: progress.total})}</span> : null}
+		</div> : null}
+		{ask ? <Modal title={t("brew.partners.title")} onClose={() => setAsk(false)} footer={<>
+			<button type="button" className="btn" onClick={() => setAsk(false)}>{t("common.cancel")}</button>
+			<button type="button" className="btn btn-primary" onClick={loadPartners}>{t("brew.load")}</button>
+		</>}>
+			<p>{t("brew.partners.confirm", {n: partners.length})}</p>
+		</Modal> : null}
+		{summary.length ? <ul className="small list-plain mb alert alert-info" role="status">{summary.map((line, i) => <li key={i}>{line}</li>)}</ul> : null}
 		{log.length ? <ul className="small list-plain mb" role="status">{log.slice(-4).map((l, i) => <li key={i}>{l}</li>)}</ul> : null}
 		<FilterList rows={rows} filters={filters} initialSort="-modified" detailBelow
 			columns={[

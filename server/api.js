@@ -715,8 +715,9 @@ export function registerApi (router, deps) {
 	router.add("POST", "/api/homebrew", async ctx => {
 		const user = requireUser(ctx);
 		if (settings().homebrewUploads !== "users" && user.role !== "admin") throw new HttpError(403, "forbidden", "Only admins can upload homebrew on this server");
-		// The homebrew browser loads a file together with the files it needs: admins get more room.
-		limit(`brew:${user.id}`, user.role === "admin" ? 40 : 10, 60 * 60e3);
+		// The homebrew browser loads a file together with the files it needs, and an admin can load all partner
+		// content at once. Admins get room for as many uploads as the server keeps files.
+		limit(`brew:${user.id}`, user.role === "admin" ? 120 : 10, 60 * 60e3);
 		const body = await readJson(ctx.req, cfg.maxHomebrewMb * 1024 * 1024 * 1.1 + 4096);
 		if (typeof body.json !== "string") throw new HttpError(400, "invalid", "Expected the homebrew file content");
 		try {

@@ -639,6 +639,50 @@ test("homebrew: browse the repository and load a file (repository mocked)", asyn
 	}
 });
 
+test("homebrew: load all partner content in one step (repository mocked)", async () => {
+	const repo = "https://raw.githubusercontent.com/TheGiddyLimit/homebrew/master/";
+	const brewFile = (abbr, spell, dependencies) => ({
+		_meta: {sources: [{json: abbr, abbreviation: abbr, full: spell, authors: ["Tester"], version: "1.0"}], edition: "one", ...(dependencies ? {dependencies: {spell: dependencies}} : {})},
+		spell: [{name: spell, source: abbr, level: 0, school: "V", time: [{number: 1, unit: "action"}], range: {type: "point", distance: {type: "self"}}, components: {v: true}, duration: [{type: "instant"}], entries: ["A test spell."]}],
+	});
+	// Two partner files, one of which needs a third file, and a file that is no partner content. A broken
+	// partner file must not stop the others.
+	const paths = {one: "spell/Tester; Partner One.json", two: "spell/Tester; Partner Two.json", base: "spell/Tester; Partner Base.json", other: "spell/Tester; Not A Partner.json", broken: "spell/Tester; Partner Broken.json"};
+	const meta = (title, abbr, partner) => [`Tester; ${title}.json`, {n: [title], a: [abbr], e: 1, ...(partner ? {p: 1} : {})}];
+	const files = {
+		"_generated/index-meta.json": Object.fromEntries([meta("Partner One", "PONE", true), meta("Partner Two", "PTWO", true), meta("Partner Base", "PBASE", false), meta("Not A Partner", "NOPE", false), meta("Partner Broken", "PBRK", true)]),
+		"_generated/index-props.json": {spell: Object.fromEntries(Object.values(paths).map(p => [p, "spell"]))},
+		"_generated/index-sources.json": {PONE: paths.one, PTWO: paths.two, PBASE: paths.base},
+		"_generated/index-timestamps.json": Object.fromEntries(Object.values(paths).map(p => [p, {a: 1700000000, m: 1760000000}])),
+		[paths.one]: brewFile("PONE", "Partner One Spell", ["PBASE"]),
+		[paths.two]: brewFile("PTWO", "Partner Two Spell"),
+		[paths.base]: brewFile("PBASE", "Partner Base Spell"),
+		[paths.other]: brewFile("NOPE", "Other Spell"),
+		[paths.broken]: {_meta: {sources: []}},
+	};
+	await page.route(`${repo}**`, route => {
+		const body = files[decodeURIComponent(route.request().url().slice(repo.length))];
+		return route.fulfill(body
+			? {status: 200, contentType: "application/json", headers: {"Access-Control-Allow-Origin": "*"}, body: JSON.stringify(body)}
+			: {status: 404, headers: {"Access-Control-Allow-Origin": "*"}, body: "not found"});
+	});
+	try {
+		await page.goto("/#/");
+		await page.goto("/#/homebrew");
+		await page.getByRole("tab", {name: /Browse/}).click();
+		await page.getByRole("button", {name: "Load all partner content (3)"}).click();
+		await page.locator(".modal").getByRole("button", {name: "Load", exact: true}).click();
+		await expect(page.getByText("Partner content: 2 of 3 files loaded.")).toBeVisible({timeout: 15_000});
+		await expect(page.getByText(/Could not load Partner Broken/)).toBeVisible();
+		await expect(page.getByRole("button", {name: "Load all partner content (1)"})).toBeVisible();
+		await page.getByRole("tab", {name: /On this server/}).click();
+		for (const name of ["Partner One", "Partner Two", "Partner Base"]) await expect(page.locator("table")).toContainText(name);
+		await expect(page.locator("table")).not.toContainText("Not A Partner");
+	} finally {
+		await page.unroute(`${repo}**`);
+	}
+});
+
 test("party with live dashboard and initiative tracker", async () => {
 	await page.goto("/#/parties");
 	await page.fill("#pc-name", "Friday Group");

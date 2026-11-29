@@ -40,6 +40,27 @@ export function fitsRuleset (ent, ruleset, idxLookup) {
 	return true;
 }
 
+/**
+ * The ids of all sources of one rules year ("2014" or "2024"), for the buttons in the source lists. A source
+ * with content of both years counts for each. Unearthed Arcana (playtest material) stays out. The caller
+ * removes sources that its list does not offer.
+ */
+export function sourcesOfEdition (sources, year) {
+	return (sources || []).filter(s => s.group !== "ua" && (s.edition === year || s.edition === "both")).map(s => s.id);
+}
+
+/** `list` with `more` added. A source stays in the list once, whatever its case. */
+export function addSources (list, more) {
+	const out = [...(list || [])];
+	const have = new Set(out.map(lc));
+	for (const id of more) {
+		if (have.has(lc(id))) continue;
+		have.add(lc(id));
+		out.push(id);
+	}
+	return out;
+}
+
 /** Default whitelist suggestion for a ruleset (DM can edit). */
 export function defaultCoreSources (ruleset) {
 	return ruleset === "2024" ? ["XPHB", "XDMG"] : ["PHB", "DMG", "XGE", "TCE"];
