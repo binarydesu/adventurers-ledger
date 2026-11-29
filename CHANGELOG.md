@@ -4,6 +4,7 @@
 
 **Added**
 
+- The button "Import 5etools blocklist" reads a blocklist export of 5etools. It is in the content settings of the server and in the source list of a party. A summary shows what the file blocks, what is not in your data and what the app skips. "Apply" changes only the form, and "Save" keeps it. A party takes only whole sources.
 - After damage during concentration, a box below the hit points asks for the Constitution saving throw. The DC is half the damage, at least 10, and at most 30 with the 2024 rules. Roll there or with real dice. A wrong damage number is corrected in the box, and the hit points follow. War Caster gives advantage, and a Wild Shape form uses its own Constitution.
 - The spell filter spells out the components: "V (Verbal)", "S (Somatic)" and "M (Material)".
 - In a Wild Shape form, the attacks, actions and traits of the form are rows of the Attacks table.

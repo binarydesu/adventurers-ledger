@@ -70,6 +70,7 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
 
 - Server-wide content list (like the 5etools block list): the admin blocks or allows whole sources and
   single entries. Blocked content does not go to the browsers. Party settings can only narrow this list.
+  You can import a blocklist export of 5etools there. The source list of a party imports the whole sources of the file.
 - Homebrew import in the 5etools format, from a file or a URL. You can switch a file off and on again
   without deleting it.
 - Backup and restore in the admin page: one file with accounts, characters, parties and homebrew, without

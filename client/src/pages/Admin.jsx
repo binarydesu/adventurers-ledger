@@ -4,7 +4,9 @@ import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {Spinner, Confirm} from "../components/ui.jsx";
 import {BackupPanel} from "../components/BackupPanel.jsx";
+import {BlocklistImport, countText} from "../components/BlocklistImport.jsx";
 import {sourcesOfEdition, addSources} from "@shared/engine/sources.js";
+import {mergeIntoContentPolicy} from "@shared/engine/blocklist.js";
 
 // The public 5etools mirror on GitHub: data from 5etools-src, images from 5etools-img (raw files).
 const GITHUB_SOURCE = {
@@ -135,10 +137,12 @@ export function ContentPolicyPanel () {
 	const [filter, setFilter] = useState("");
 	const [query, setQuery] = useState("");
 	const [busy, setBusy] = useState(false);
+	const [imported, setImported] = useState(false);
 	const load = useCallback(async () => {
 		const res = await get("/api/admin/content");
 		setState(res);
 		setPolicy(res.policy);
+		setImported(false);
 	}, []);
 	useEffect(() => {
 		load().catch(e => toast(e.message, "error"));
@@ -190,8 +194,27 @@ export function ContentPolicyPanel () {
 		}
 	};
 	const white = policy.mode === "whitelist";
+	/** A 5etools blocklist changes the form only. The server checks the result on "Save". */
+	const planImport = parsed => {
+		const res = mergeIntoContentPolicy(policy, parsed);
+		const counts = field => ({sources: countText(t, "sources", res.sources[field]), entries: countText(t, "entries", res.entities[field])});
+		const notes = [];
+		if (res.sources.already || res.entities.already) notes.push(t("content.import.already", counts("already")));
+		if (white && res.sources.blocked) notes.push(t("content.import.allowList"));
+		return {
+			headline: t("content.import.willBlock", counts("blocked")),
+			warning: res.problem ? t(`content.import.problem.${res.problem}`) : null,
+			notes,
+			apply: res.sources.blocked || res.entities.blocked ? () => {
+				setPolicy(res.policy);
+				setImported(true);
+			} : null,
+		};
+	};
 	return <div className="panel">
-		<div className="panel__head"><h2 className="panel__title">{t("content.title")}</h2></div>
+		<div className="panel__head"><h2 className="panel__title">{t("content.title")}</h2>
+			<BlocklistImport className="btn btn-sm" knownIds={(state.sources || []).map(x => x.id)} plan={planImport} />
+		</div>
 		<div className="panel__body">
 			<p className="small">{t("content.intro")}</p>
 			<div className="row mb wrap">
@@ -249,7 +272,10 @@ export function ContentPolicyPanel () {
 				<button type="button" className="btn btn-xs" onClick={() => setPolicy({...policy, entities: policy.entities.filter((_, j) => j !== i)})}>{t("content.unblock")}</button>
 			</li>)}</ul> : <p className="small muted mt">{t("content.noEntities")}</p>}
 
-			<div className="row mt"><button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? t("common.saving") : t("common.save")}</button></div>
+			<div className="row mt">
+				<button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? t("common.saving") : t("common.save")}</button>
+				{imported ? <span className="small muted" role="status">{t("content.import.pending")}</span> : null}
+			</div>
 		</div>
 		{confirmMode ? <Confirm message={t("content.mode.switchConfirm", {n: policy.sources.length})} onNo={() => setConfirmMode(null)} onYes={() => {
 			setPolicy({...policy, mode: confirmMode, sources: []});

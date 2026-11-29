@@ -9,7 +9,9 @@ import {Spinner, Confirm} from "../components/ui.jsx";
 import {CharPortrait} from "./Roster.jsx";
 import {Treasury} from "../components/Treasury.jsx";
 import {LootDrops} from "../components/LootDrops.jsx";
+import {BlocklistImport, countText} from "../components/BlocklistImport.jsx";
 import {defaultCoreSources, sourcesOfEdition, addSources} from "@shared/engine/sources.js";
+import {mergeIntoSourcePolicy} from "@shared/engine/blocklist.js";
 import {fmtMod} from "@shared/util.js";
 
 export function SourcePicker ({policy, onChange, ruleset}) {
@@ -32,6 +34,26 @@ export function SourcePicker ({policy, onChange, ruleset}) {
 		return [...out.entries()];
 	}, [sources]);
 	const groupLabel = {core: "Core", supplement: "Supplements", setting: "Settings", "supplement-alt": "Other supplements", adventure: "Adventures", ua: "Unearthed Arcana", other: "Other", homebrew: "Homebrew"};
+	/** A 5etools blocklist gives a party whole sources only. */
+	const planImport = parsed => {
+		// The server already hides these sources from every party.
+		const closed = new Set((idx?.sources || []).filter(s => s.blocked).map(s => s.id));
+		const res = mergeIntoSourcePolicy(policy, parsed.sources.filter(id => !closed.has(id)));
+		const count = n => countText(t, "sources", n);
+		const entries = parsed.entities.length + parsed.skipped.filter(s => s.reason === "unknownSource").length;
+		const closedCount = parsed.sources.filter(id => closed.has(id)).length;
+		const notes = [entries ? t("content.import.partyEntries", {entries: countText(t, "entries", entries)}) : t("content.import.partyNoEntries")];
+		if (res.sources.already) notes.push(t("content.import.alreadySources", {sources: count(res.sources.already)}));
+		if (closedCount) notes.push(t("content.import.partyServerBlocked", {sources: count(closedCount)}));
+		if (policy.mode === "all" && res.sources.blocked) notes.push(t("content.import.partyNewMode"));
+		const problems = {allowListEmptied: t("content.import.problem.partyEmptied"), tooLong: t("content.import.problem.tooLong")};
+		return {
+			headline: t("content.import.willBlockSources", {sources: count(res.sources.blocked)}),
+			warning: res.problem ? problems[res.problem] : null,
+			notes,
+			apply: res.sources.blocked ? () => onChange(res.policy) : null,
+		};
+	};
 	return <div>
 		<div className="row mb">
 			<select value={policy.mode} onChange={e => onChange({...policy, mode: e.target.value})} aria-label={t("party.sources")}>
@@ -46,6 +68,8 @@ export function SourcePicker ({policy, onChange, ruleset}) {
 			{["2014", "2024"].map(year => <button key={year} type="button" className="btn btn-xs" onClick={() => onChange(policy.mode === "all" ? {mode: "whitelist", list: sourcesOfEdition(sources, year)} : {...policy, list: addSources(policy.list, sourcesOfEdition(sources, year))})}>{t("party.sources.year", {year})}</button>)}
 			<button type="button" className="btn btn-xs" onClick={() => onChange({...policy, list: []})}>{t("party.sources.none")}</button>
 			<span className="small muted">{t("party.sources.count", {n: policy.list.length})}</span>
+			<span className="grow" />
+			<BlocklistImport knownIds={(idx?.sources || []).map(s => s.id)} plan={planImport} />
 		</div>
 		{policy.mode !== "all" ? <div className="sources-list">{groups.map(([g, list]) => <div key={g}>
 			<div className="sources-group">{groupLabel[g] || g}</div>
