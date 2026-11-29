@@ -96,6 +96,15 @@ export class LiveHub {
 		for (const c of [...set]) if (c.userId === userId) this.drop(c);
 	}
 
+	/** End every stream. For the shutdown: a stream never ends by itself. */
+	closeAll () {
+		for (const set of [...this.channels.values()]) for (const c of [...set]) {
+			this.drop(c);
+			// The connection of a stream serves nothing else, so it ends with the stream.
+			c.res.socket?.end();
+		}
+	}
+
 	/** Close every stream whose session is gone. The API calls this after it removes sessions. */
 	sweep () {
 		for (const set of [...this.channels.values()]) for (const c of [...set]) this.alive(c);
