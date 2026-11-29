@@ -46,6 +46,8 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
 - Character picture: click the picture on the sheet to change it. The browser makes the image small and
   removes its metadata before the upload. A character without a picture gets a crest. The name sets its
   colors, and the first class sets its emblem.
+- Loot drops: the game master prepares coins, items and bags before the session, and drops them into the
+  party treasury after the fight. Players open the bags and claim what is inside.
 - An equipment shop for the game master in the builder and on the sheet: buy items with the coins of the
   character, at the prices of your data. Players do not see the shop.
 - Printable character sheet and a PDF download of the sheet (the browser builds the file).

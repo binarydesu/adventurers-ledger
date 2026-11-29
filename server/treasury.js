@@ -10,7 +10,7 @@ import {newId, isId} from "./store.js";
 import {validateCharacter} from "../shared/character.js";
 import {
 	TREASURY_LIMITS, TreasuryError, ensureTreasury, treasuryView, parseCoins, parseNewItem, applyItemPatch, addCoins, negateCoins,
-	pushHistory, splitCoins, hasCoins, creditCoins, creditItem,
+	pushHistory, splitCoins, hasCoins, creditCoins, creditEntry, takeEntry, countEntries,
 } from "../shared/treasury.js";
 
 // Requests per user and minute, for all treasury routes together.
@@ -85,6 +85,7 @@ export function registerTreasury (router, {store, live}, {requireUser, getParty,
 		const tr = ensureTreasury(party);
 		if (tr.items.length >= TREASURY_LIMITS.items) throw new TreasuryError(`the treasury holds at most ${TREASURY_LIMITS.items} items`);
 		const item = parseNewItem(b, newId());
+		if (countEntries(tr.items) >= TREASURY_LIMITS.entries) throw new TreasuryError(`the treasury holds at most ${TREASURY_LIMITS.entries} items with the contents of bags`);
 		tr.items.push(item);
 		await commit(party, ctx, {kind: "item.add", item: {name: item.name, qty: item.qty}});
 		sendJson(ctx.res, 201, {treasury: treasuryView(tr), item});
@@ -119,6 +120,20 @@ export function registerTreasury (router, {store, live}, {requireUser, getParty,
 		sendJson(ctx.res, 200, {treasury: treasuryView(tr)});
 	}));
 
+	// --- DM: remove an item from a bag
+	router.add("DELETE", "/api/parties/:id/treasury/items/:itemId/contents/:contentId", guard(async ctx => {
+		const user = requireUser(ctx);
+		limit(`treasury:${user.id}`, RATE, 60e3);
+		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		const tr = ensureTreasury(party);
+		const bag = isId(ctx.params.itemId) ? tr.items.find(i => i.id === ctx.params.itemId) : null;
+		const gone = isId(ctx.params.contentId) ? bag?.contents?.find(c => c.id === ctx.params.contentId) : null;
+		if (!gone) throw new HttpError(404, "not_found", "Item not found");
+		tr.items = takeEntry(tr.items, {itemId: gone.id, bagId: bag.id, qty: gone.qty}).items;
+		await commit(party, ctx, {kind: "item.remove", item: {name: gone.name, qty: gone.qty}});
+		sendJson(ctx.res, 200, {treasury: treasuryView(tr)});
+	}));
+
 	// --- Player: claim an item or coins for one of the own characters
 	write("/api/parties/:id/treasury/claim", {dm: false}, async (ctx, party, b) => {
 		const tr = ensureTreasury(party);
@@ -135,16 +150,12 @@ export function registerTreasury (router, {store, live}, {requireUser, getParty,
 		let entry;
 		let apply;
 		if (wantsItem) {
-			const at = isId(b.itemId) ? tr.items.findIndex(i => i.id === b.itemId) : -1;
-			if (at < 0) throw new TreasuryError("This item is no longer in the treasury", {status: 409, code: "conflict"});
-			const item = tr.items[at];
-			if (typeof b.qty !== "number" || !Number.isSafeInteger(b.qty) || b.qty < 1) throw new TreasuryError("quantity must be a whole number of at least 1");
-			if (b.qty > item.qty) throw new TreasuryError(`Only ${item.qty} left in the treasury`, {status: 409, code: "conflict"});
-			nextData = creditItem(doc.data, item, b.qty, newId().slice(0, 24));
-			entry = {kind: "claim.item", ...who, item: {name: item.name, qty: b.qty}};
+			// With "bagId" the item comes out of that bag. A claimed bag brings its contents along.
+			const result = takeEntry(tr.items, {itemId: b.itemId, bagId: b.bagId ?? null, qty: b.qty});
+			nextData = creditEntry(doc.data, result.taken, result.taken.qty, () => newId().slice(0, 24));
+			entry = {kind: "claim.item", ...who, item: {name: result.taken.name, qty: result.taken.qty}};
 			apply = () => {
-				if (b.qty === item.qty) tr.items.splice(at, 1);
-				else tr.items[at] = {...item, qty: item.qty - b.qty};
+				tr.items = result.items;
 			};
 		} else {
 			const amount = parseCoins(b.coins);

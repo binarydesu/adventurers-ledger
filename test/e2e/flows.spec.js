@@ -911,6 +911,138 @@ test("party treasury: the DM adds coins and loot, and a character claims them", 
 	expect(gp).toBeGreaterThanOrEqual(20);
 });
 
+test("loot drops and the shop: a player sees neither, and a dropped bag opens in the treasury", async ({browser}) => {
+	// A second account, for a player. The temporary password and the new one exist only in this test.
+	await page.goto("/#/users");
+	await page.getByPlaceholder("Username").fill("player-one");
+	await page.getByRole("button", {name: "Add user"}).click();
+	const temporary = await page.locator("tr", {hasText: "player-one"}).getByTestId("temp-password").locator("code").textContent();
+
+	await page.goto("/#/parties");
+	await page.getByRole("link", {name: "Friday Group"}).click();
+	const code = (await page.locator(".alert", {hasText: "Invite code"}).locator("b").textContent()).trim();
+	const partyId = new URL(page.url()).hash.split("/")[2];
+
+	// The game master prepares a drop: coins, an item and a bag with an item in it.
+	const loot = page.locator(".loot");
+	await loot.getByLabel("Name of the new loot drop").fill("Goblin ambush");
+	await loot.getByRole("button", {name: "New loot drop"}).click();
+	const drop = loot.getByRole("region", {name: "Goblin ambush"});
+	const dropGold = drop.getByRole("group", {name: "Coins of this loot drop"}).getByLabel("GP amount");
+	await dropGold.pressSequentially("25");
+	await dropGold.press("ControlOrMeta+a");
+	await dropGold.pressSequentially("25");
+	await dropGold.press("Enter");
+	await expect(drop.getByRole("button", {name: "Drop the coins"})).toBeEnabled();
+	await expect(dropGold).toHaveValue("25");
+	const entryForm = drop.getByRole("form", {name: "New entry for Goblin ambush"});
+	await entryForm.getByRole("textbox", {name: "Item", exact: true}).fill("Ruby");
+	await entryForm.getByLabel("Quantity", {exact: true}).fill("2");
+	await entryForm.getByRole("button", {name: "Add item"}).click();
+	await expect(drop.locator("tr", {hasText: "Ruby"})).toBeVisible();
+	await entryForm.getByRole("textbox", {name: "Item", exact: true}).fill("Pouch");
+	await entryForm.getByRole("button", {name: "Add as bag"}).click();
+	const bagForm = drop.getByRole("form", {name: "New item in the bag Pouch"});
+	await bagForm.getByRole("textbox", {name: "Item", exact: true}).fill("Silver key");
+	await bagForm.getByRole("button", {name: "Put into the bag"}).click();
+	await expect(drop.getByRole("button", {name: "Close Pouch"})).toContainText("1 inside");
+
+	// The player joins with an own character.
+	const other = await browser.newContext();
+	const player = await other.newPage();
+	player.on("pageerror", e => {
+		throw e;
+	});
+	await player.goto("/");
+	await player.fill("#u", "player-one");
+	await player.fill("#p", temporary);
+	await player.getByRole("button", {name: "Sign in"}).click();
+	await player.fill("#cur", temporary);
+	await player.fill("#new", "a player password for the test");
+	await player.getByRole("button", {name: "Save"}).click();
+	await player.getByRole("button", {name: "New character"}).click();
+	await player.locator("button.method", {hasText: "Quick build"}).click();
+	await player.selectOption("select[aria-label='Class']", {label: "Fighter (TST)"});
+	await player.selectOption("select[aria-label='Species']", {label: "Testling (TST)"});
+	await player.selectOption("select[aria-label='Background']", {label: "Sentinel (TST)"});
+	await player.fill("#nc-name", "Pim Player");
+	await player.getByRole("button", {name: "Create", exact: true}).click();
+	await expect(player.locator(".sheet-name")).toHaveText("Pim Player");
+	const charId = new URL(player.url()).hash.split("/")[2];
+
+	// No shop for the player, on the sheet and in the builder.
+	await player.getByRole("tab", {name: "Inventory"}).click();
+	await expect(player.getByTestId("money-panel")).toBeVisible();
+	await expect(player.getByRole("button", {name: "Open the shop"})).toHaveCount(0);
+	await player.goto(`/#/c/${charId}/build/equipment`);
+	await expect(player.locator(".steps a.active")).toContainText("Equipment");
+	await expect(player.getByRole("button", {name: "Open the shop"})).toHaveCount(0);
+
+	await player.goto("/#/parties");
+	await player.fill("#pj-code", code);
+	await player.selectOption("#pj-char", charId);
+	await player.locator("form", {has: player.locator("#pj-code")}).getByRole("button", {name: "Join party"}).click();
+	const theirs = player.locator(".treasury");
+	await expect(theirs).toBeVisible();
+
+	// Nothing of the prepared drop reaches the player: not on the page, and not from the server.
+	await expect(player.locator(".loot")).toHaveCount(0);
+	await expect(player.locator("body")).not.toContainText("Silver key");
+	const answers = await player.evaluate(async id => {
+		const call = async (path, options) => {
+			const res = await fetch(path, options);
+			return {status: res.status, text: await res.text()};
+		};
+		const post = {method: "POST", headers: {"Content-Type": "application/json", "X-Requested-With": "ledger"}, body: "{\"name\":\"mine\"}"};
+		return {
+			list: await call(`/api/parties/${id}/loot`),
+			create: await call(`/api/parties/${id}/loot`, post),
+			party: await call(`/api/parties/${id}`),
+			treasury: await call(`/api/parties/${id}/treasury`),
+		};
+	}, partyId);
+	expect(answers.list.status).toBe(403);
+	expect(answers.create.status).toBe(403);
+	for (const {text} of Object.values(answers)) {
+		for (const secret of ["Goblin ambush", "Ruby", "Pouch", "Silver key"]) expect(text).not.toContain(secret);
+	}
+
+	// "Drop all": the loot appears at the player without a reload.
+	const mine = page.locator(".treasury");
+	const gold = mine.locator("[data-testid='treasury-gp']");
+	const before = Number(await gold.textContent());
+	await drop.getByRole("button", {name: "Drop all"}).click();
+	await expect(drop).toHaveCount(0);
+	await expect(gold).toHaveText(String(before + 25));
+	await expect(mine.locator(".treasury__line", {hasText: "dropped loot: 2 x Ruby, Pouch (1 inside), 25 gp"})).toBeVisible();
+	await expect(theirs.locator("tr", {hasText: "Pouch"})).toBeVisible();
+	await expect(theirs).not.toContainText("Silver key");
+
+	// A typed quantity with two digits arrives as typed.
+	const quantity = mine.getByLabel("Quantity of Ruby", {exact: true});
+	await quantity.press("ControlOrMeta+a");
+	const stored = page.waitForResponse(r => r.request().method() === "PATCH" && r.ok());
+	await quantity.pressSequentially("25");
+	await quantity.press("Enter");
+	await stored;
+	await expect(quantity).toHaveValue("25");
+	await expect(theirs.locator("tr", {hasText: "Ruby"})).toContainText("25");
+
+	// The player opens the bag, takes the key out, and then takes the bag itself.
+	await theirs.getByRole("button", {name: "Open Pouch"}).click();
+	const key = theirs.locator("tr", {hasText: "Silver key"});
+	await key.getByRole("button", {name: "Claim", exact: true}).click();
+	await expect(key).toHaveCount(0);
+	await expect(theirs.getByText("The bag is empty.")).toBeVisible();
+	await theirs.getByRole("button", {name: "Take Pouch with everything in it"}).click();
+	await expect(theirs.locator("tr", {hasText: "Pouch"})).toHaveCount(0);
+	await player.goto(`/#/c/${charId}/sheet`);
+	await player.getByRole("tab", {name: "Inventory"}).click();
+	await expect(player.locator("tr", {hasText: "Silver key"})).toBeVisible();
+	await expect(player.locator("tr", {hasText: "Pouch"})).toBeVisible();
+	await other.close();
+});
+
 test("Wild Shape: limits from the class table, a separate hit point pool, carry-over and Revert", async () => {
 	await page.goto("/#/");
 	await page.getByRole("button", {name: "New character"}).click();

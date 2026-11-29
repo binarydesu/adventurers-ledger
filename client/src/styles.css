@@ -663,6 +663,12 @@ html.night .icon-btn[data-tip]:hover::after, html.night .icon-btn[data-tip]:focu
 .treasury__history { max-height: 240px; overflow-y: auto; }
 .treasury__line { padding: 2px 0; border-bottom: 1px solid var(--c-border-row); overflow-wrap: anywhere; }
 .treasury__matches { margin-top: 6px; }
+.loot { margin-bottom: 14px; }
+.loot__drop { border: 1px solid var(--c-border-row); border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; }
+.loot__name { text-align: left; overflow-wrap: anywhere; }
+.loot__body { margin-top: 8px; }
+.bag__toggle { white-space: nowrap; }
+.bag__cell { padding-left: 24px; border-left: 3px solid var(--c-border-row); }
 @media (max-width: 520px) { .treasury__stats .stat .value { font-size: 18px; } }
 /* --- Backup and restore (admin page) --- */
 .backup-table th[scope="row"] { font-weight: 400; color: var(--c-text); }

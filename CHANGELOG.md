@@ -4,6 +4,9 @@
 
 **Added**
 
+- The game master prepares loot drops on the party page: coins, items and bags with items in them. After a fight, "Drop all" or the button of one entry moves the loot into the party treasury. Only then do the players see it. The server sends prepared loot to the game master only.
+- A bag in the treasury opens and shows what is inside. Players take single items out of it, or take the bag with everything in it.
+- A quantity in the party treasury now saves on Enter or when the field loses the focus. Before, a number with two digits could save only its first digit.
 - The Class step of the builder has a list for the level of the character, from 1 to 20. All levels up to it come in one step, and their decisions open. A lower level keeps the answers, so that a higher level brings them back. A character with more than one class changes levels with "Add level" and "Remove last level".
 - On the Spells tab, the spells are a table. Concentration, ritual and material have their own column. A click on "C" starts or ends the concentration, and a line at the top shows it. Before, the button gave no sign on this tab.
 - The lists no longer scroll sideways, and the button of a row stays in sight. A narrow list leaves out the less important columns and shows the source below the name. The source column shows the short name of a homebrew source. Its tooltip has the full name.
