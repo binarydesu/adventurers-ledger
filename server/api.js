@@ -8,6 +8,7 @@ import {validateCharacter, validateState, validateSummary, ValidationError} from
 import {rollDice, DiceError} from "../shared/dice.js";
 import {newId, isId} from "./store.js";
 import {DataError} from "./data/sanitize.js";
+import {HOMEBREW_MAX_FILES} from "./datasvc.js";
 import {crToNumber} from "../shared/util.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
 import {registerNotes} from "./notes.js";
@@ -19,6 +20,9 @@ import {registerBackupApi} from "./backup-api.js";
 const POLICY_SOURCE_RE = /^[A-Za-z0-9_\-.:'() ]{1,80}$/;
 // Control characters and bidirectional overrides have no place in entry names.
 const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
+
+// The actions of the bulk homebrew route, with the words of their audit lines.
+const BREW_ACTIONS = new Map([["delete", "removed"], ["disable", "switched off"], ["enable", "switched on"]]);
 
 const CHAR_MAX_BYTES = 1.5 * 1024 * 1024;
 const LOG_MAX = 200;
@@ -805,12 +809,44 @@ export function registerApi (router, deps) {
 		sendJson(ctx.res, 200, {ok: true});
 	});
 
+	/** The uploader and admins may switch and remove a file. The single and the bulk routes share this rule. */
+	const mayManageBrew = (user, brew) => brew.uploadedBy === user.id || user.role === "admin";
+
+	// Several files in one step: delete them, switch them off or switch them on. Every file passes the same
+	// check as in the single routes. A file that fails does not stop the others. The data builds once.
+	router.add("POST", "/api/homebrew/bulk", async ctx => {
+		const user = requireUser(ctx);
+		limit(`brewbulk:${user.id}`, 30, 60e3);
+		const body = await readJson(ctx.req, 16 * 1024);
+		if (!BREW_ACTIONS.has(body?.action)) throw new HttpError(400, "invalid", "action must be delete, disable or enable");
+		if (!Array.isArray(body.ids) || !body.ids.length || body.ids.length > HOMEBREW_MAX_FILES) throw new HttpError(400, "invalid", `ids must be a list of 1 to ${HOMEBREW_MAX_FILES} files`);
+		if (!body.ids.every(isId)) throw new HttpError(400, "invalid", "Invalid file id");
+		// No `await` between this check and the change: the store changes its memory first.
+		const allowed = [];
+		const failed = new Map();
+		const wanted = [...new Set(body.ids)];
+		for (const id of wanted) {
+			const brew = store.homebrew.get(id);
+			if (!brew) failed.set(id, {id, name: null, reason: "not_found"});
+			else if (!mayManageBrew(user, brew)) failed.set(id, {id, name: brew.name, reason: "forbidden"});
+			else allowed.push(brew);
+		}
+		for (const {brew, changed, error} of await data.changeHomebrew(allowed, body.action)) {
+			if (error) {
+				console.error(`[homebrew] could not change ${JSON.stringify(brew.name)}: ${error.message}`);
+				failed.set(brew.id, {id: brew.id, name: brew.name, reason: "failed"});
+			} else if (changed) console.log(`[audit] homebrew ${JSON.stringify(brew.name)} ${BREW_ACTIONS.get(body.action)} by "${user.username}"`);
+		}
+		// Both lists keep the order of the request.
+		sendJson(ctx.res, 200, {done: wanted.filter(id => !failed.has(id)), failed: wanted.filter(id => failed.has(id)).map(id => failed.get(id))});
+	});
+
 	// Switch a file off or on. The uploader and admins may do this, like removing it.
 	router.add("PUT", "/api/homebrew/:id", async ctx => {
 		const user = requireUser(ctx);
 		const brew = store.homebrew.get(ctx.params.id);
 		if (!brew) throw new HttpError(404, "not_found", "Not found");
-		if (brew.uploadedBy !== user.id && user.role !== "admin") throw new HttpError(403, "forbidden", "Only the uploader or an admin can switch this");
+		if (!mayManageBrew(user, brew)) throw new HttpError(403, "forbidden", "Only the uploader or an admin can switch this");
 		const body = await readJson(ctx.req, 1024);
 		if (typeof body.enabled !== "boolean") throw new HttpError(400, "invalid", "enabled must be true or false");
 		await data.setHomebrewEnabled(brew.id, body.enabled);
@@ -822,7 +858,7 @@ export function registerApi (router, deps) {
 		const user = requireUser(ctx);
 		const brew = store.homebrew.get(ctx.params.id);
 		if (!brew) throw new HttpError(404, "not_found", "Not found");
-		if (brew.uploadedBy !== user.id && user.role !== "admin") throw new HttpError(403, "forbidden", "Only the uploader or an admin can remove this");
+		if (!mayManageBrew(user, brew)) throw new HttpError(403, "forbidden", "Only the uploader or an admin can remove this");
 		await data.removeHomebrew(brew.id);
 		sendJson(ctx.res, 200, {ok: true});
 	});

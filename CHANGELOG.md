@@ -4,6 +4,7 @@
 
 **Added**
 
+- On the Homebrew page, you can select several files and delete them, switch them off or switch them on in one step. A search narrows the list, and "Select all" takes only the files that it shows. The actions stay in sight in a long list. One dialog names every file before a delete. The page names each file that the server could not change. The server builds the data only once for all files.
 - The button "Import 5etools blocklist" reads a blocklist export of 5etools. It is in the content settings of the server and in the source list of a party. A summary shows what the file blocks, what is not in your data and what the app skips. "Apply" changes only the form, and "Save" keeps it. A party takes only whole sources.
 - After damage during concentration, a box below the hit points asks for the Constitution saving throw. The DC is half the damage, at least 10, and at most 30 with the 2024 rules. Roll there or with real dice. A wrong damage number is corrected in the box, and the hit points follow. War Caster gives advantage, and a Wild Shape form uses its own Constitution.
 - The spell filter spells out the components: "V (Verbal)", "S (Somatic)" and "M (Material)".
@@ -56,6 +57,7 @@
 - A class change no longer deletes the levels and answers of the other classes of a multiclass character.
 - A class change keeps a pool that a feat also feeds, for example weapon masteries from Weapon Master. The pool keeps the answers that still fit the new class.
 - `answer` refuses the ids of the species, background, class and ability score decisions. Use `pick` and `fill` for them.
+- A homebrew file that you deleted during a data build could come back, because the build saved it again. Now a deleted file stays deleted.
 
 ## 0.3.0
 
