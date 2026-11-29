@@ -109,6 +109,28 @@ export function multiattackText (stat) {
 	return a ? stripTags(entryText(a.entries)).replace(/\s+/g, " ").trim().slice(0, 400) : null;
 }
 
+/** The text of entries without tags, cut to `max` characters. */
+export function plainEntry (entries, max = 160) {
+	const out = stripTags(entryText(entries).replace(/\{@h\}/g, "Hit: ")).replace(/\s+/g, " ").trim();
+	return out.length > max ? `${out.slice(0, max - 3)}...` : out;
+}
+
+/**
+ * What a form can do besides its attacks: Multiattack first, then further actions, bonus actions,
+ * reactions and traits. `attacks` is the list of monsterAttacks.
+ */
+export function formExtras (stat, attacks) {
+	const actions = (stat?.actions || []).filter(a => !attacks.some(x => x.name === a.name));
+	const multi = a => /^multiattack/i.test(a.name || "");
+	return [
+		...actions.filter(multi).map(a => ({kind: "action", ...a})),
+		...actions.filter(a => !multi(a)).map(a => ({kind: "action", ...a})),
+		...(stat?.bonus || []).map(a => ({kind: "bonus", ...a})),
+		...(stat?.reactions || []).map(a => ({kind: "reaction", ...a})),
+		...(stat?.traits || []).map(a => ({kind: "trait", ...a})),
+	];
+}
+
 // --- Wild Shape: limits from the class data ---------------------------------------------------------
 
 function cellText (cell) {

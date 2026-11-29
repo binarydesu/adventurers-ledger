@@ -1,6 +1,8 @@
 // Character document model: creation, schema validation (shape + size limits) and migrations.
 // Used by the client (before saving) and the server (on every write) - the server never trusts input.
 
+import {CHECK_LIMIT} from "./engine/concentration.js";
+
 export const SCHEMA_VERSION = 1;
 
 export const LIMITS = Object.freeze({
@@ -71,7 +73,7 @@ export function newCharacter ({name = "", ruleset = "2024", sourcePolicy = null}
 }
 
 export function newState () {
-	return {hp: {current: null, temp: 0}, deathSaves: {success: 0, fail: 0}, hitDiceUsed: {}, slotsUsed: [0, 0, 0, 0, 0, 0, 0, 0, 0], pactUsed: 0, resourcesUsed: {}, conditions: [], exhaustion: 0, concentration: null, inspiration: false, companionHp: {}, wildShape: null};
+	return {hp: {current: null, temp: 0}, deathSaves: {success: 0, fail: 0}, hitDiceUsed: {}, slotsUsed: [0, 0, 0, 0, 0, 0, 0, 0, 0], pactUsed: 0, resourcesUsed: {}, conditions: [], exhaustion: 0, concentration: null, concentrationChecks: [], inspiration: false, companionHp: {}, wildShape: null};
 }
 
 export function migrate (doc) {
@@ -334,7 +336,24 @@ export function validateState (s) {
 		}
 	}
 	out.wildShape = validateWildShape(st.wildShape);
+	out.concentrationChecks = validateConcentrationChecks(st.concentrationChecks, out.concentration);
 	return out;
+}
+
+/** Open concentration saves (shared/engine/concentration.js). Only those of the current spell stay. */
+function validateConcentrationChecks (list, spell) {
+	if (list == null) return [];
+	const path = "state.concentrationChecks";
+	if (!Array.isArray(list) || list.length > CHECK_LIMIT) throw new ValidationError("too many open saves", path);
+	const snapshot = (v, at) => {
+		if (!isObj(v) || !isObj(v.hp)) throw new ValidationError("invalid hit points", at);
+		return {hp: {current: v.hp.current == null ? null : int(v.hp.current, -999, 9999, `${at}.current`), temp: int(v.hp.temp, 0, 9999, `${at}.temp`)}, wildShape: validateWildShape(v.wildShape)};
+	};
+	return list.map((c, i) => {
+		const at = `${path}[${i}]`;
+		if (!isObj(c) || typeof c.id !== "string" || !COMPANION_ID_RE.test(c.id)) throw new ValidationError("invalid save", at);
+		return {id: c.id, spell: key(c.spell, `${at}.spell`), damage: int(c.damage, 1, 9999, `${at}.damage`), before: snapshot(c.before, `${at}.before`), after: snapshot(c.after, `${at}.after`)};
+	}).filter(c => spell && c.spell === spell);
 }
 
 /** The active Wild Shape form: a monster key, its name and a hit point pool. null when no form is active. */

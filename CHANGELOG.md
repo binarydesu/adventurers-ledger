@@ -4,6 +4,8 @@
 
 **Added**
 
+- After damage during concentration, a box below the hit points asks for the Constitution saving throw. The DC is half the damage, at least 10, and at most 30 with the 2024 rules. Roll there or with real dice. A wrong damage number is corrected in the box, and the hit points follow. War Caster gives advantage, and a Wild Shape form uses its own Constitution.
+- In a Wild Shape form, the attacks, actions and traits of the form are rows of the Attacks table.
 - The game master prepares loot drops on the party page: coins, items and bags with items in them. After a fight, "Drop all" or the button of one entry moves the loot into the party treasury. Only then do the players see it. The server sends prepared loot to the game master only.
 - A bag in the treasury opens and shows what is inside. Players take single items out of it, or take the bag with everything in it.
 - A quantity in the party treasury now saves on Enter or when the field loses the focus. Before, a number with two digits could save only its first digit.
@@ -21,7 +23,7 @@
 - The Equipment step of the builder and the Inventory tab have an equipment shop for the game master. It shows for an own character in an own party. For an own character in no party, it shows to an admin and to the game master of a party. Players do not see it. The character buys items with its coins, and the prices come from your rules data. What was bought while the shop is open can be returned for the full price. Magic items show on request. Treasure, items without a price and items of later ages are not on sale.
 - A feat choice no longer offers a feat that needs a higher character level, for example an Epic Boon at level 1. A feat that is already chosen stays, and the sheet warns about it. The label of the choice names the categories, such as "General, Origin", instead of their codes.
 - "Add starting equipment" now replaces the starting equipment on a second click. Before, each click added the items and the money again. If part of the starting money is spent, the builder says so and changes nothing.
-- The lists show every entry at once. The button for more entries is gone.
+- The lists have no button for more entries. A long list opens at once: it draws the first entries, and the rest appears while you scroll. The search and the filters cover all entries. Before, a list with thousands of items took seconds to open.
 - The source lists of a party and of the content settings have buttons that check all sources of 2014 or of 2024. Unearthed Arcana stays out. A homebrew file that names its rules year only in its header now counts for that year. This applies to files that you load from now on.
 - An admin can load all partner content of the homebrew repository with one button, together with the files it needs. A file that fails does not stop the others. A new filter shows the partner content. For this, an admin can now upload 120 homebrew files per hour instead of 40.
 - The button "Official sheet" on the Sheet page and the Print page fills the official D&D character sheet (2024, English, two pages) with the character. The app does not include the sheet. The player chooses their own copy of the fillable PDF, and the browser keeps it for the next time. The dialog lists what the sheet has no room for.
@@ -39,6 +41,8 @@
 
 **Fixed**
 
+- A dialog is never taller than the window, so that its head and its buttons stay in sight. In the Wild Shape dialog, the search stays on top, and a click on a row selects the form.
+- On the party page, the cards of the members line up, the coin fields of the treasury stand below their coins, and the lines of the loot tables are no longer broken.
 - The homebrew browser now recognizes every file that is on the server. Before, it compared the short names of the repository index with the source ids of the server. Files whose names differ, for example Grim Hollow or Drakkenheim, showed "Load" again, and the upload failed. The server log now names the reason when it refuses a homebrew file.
 - A change of species, background or class now deletes every answer and every pool answer of the old pick. Before, a Fighter changed to a Rogue kept the Fighter's skills, and the Rogue's skill list showed them as already picked.
 - The name field and the other text fields of the builder details step lost the focus after each key. The step was rebuilt on every change. Now it keeps its place.

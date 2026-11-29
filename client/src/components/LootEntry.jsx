@@ -1,33 +1,11 @@
-// Shared pieces of the party treasury and of the prepared loot: the form for a new item or bag, and a
-// number field that saves only a finished number.
-import {useEffect, useMemo, useState} from "react";
+// Shared pieces of the party treasury and of the prepared loot: the form for a new item or bag, the name
+// of an entry and the button of a bag.
+import {useMemo, useState} from "react";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {entKey} from "@shared/util.js";
 
 const emptyItem = () => ({name: "", qty: 1, note: "", key: null});
-
-/**
- * A number that goes to the server. It saves on Enter and when the field loses the focus, not on each key:
- * otherwise "25" would save "2" first, and the answer would overwrite what is still being typed.
- */
-export function SavedNumber ({value, min, max, onSave, ...rest}) {
-	const [text, setText] = useState(String(value));
-	useEffect(() => setText(String(value)), [value]);
-	const number = Number(text);
-	const valid = text.trim() !== "" && Number.isSafeInteger(number) && number >= min && number <= max;
-	const save = () => {
-		if (!valid) setText(String(value));
-		else if (number !== value) onSave(number);
-	};
-	return <input type="number" inputMode="numeric" min={min} max={max} step={1} value={text} aria-invalid={!valid}
-		onChange={e => setText(e.target.value)} onBlur={save}
-		onKeyDown={e => {
-			if (e.key !== "Enter") return;
-			e.preventDefault();
-			save();
-		}} {...rest} />;
-}
 
 /**
  * Name, quantity and note of a new item, with a search in the item list. `onAdd` gets the item and returns

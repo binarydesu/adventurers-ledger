@@ -3,9 +3,9 @@ import {Fragment, useState} from "react";
 import {get, post, patch, del} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
-import {Modal, Confirm} from "./ui.jsx";
-import {ItemForm, SavedNumber, EntryName, BagToggle} from "./LootEntry.jsx";
-import {CoinName} from "./Coins.jsx";
+import {Modal, Confirm, SavedNumber} from "./ui.jsx";
+import {ItemForm, EntryName, BagToggle} from "./LootEntry.jsx";
+import {CoinName, COIN_ORDER} from "./Coins.jsx";
 import {COINS} from "@shared/treasury.js";
 
 const emptyForm = () => ({cp: "", sp: "", ep: "", gp: "", pp: ""});
@@ -25,9 +25,9 @@ const amountText = (c, signed = false) => ["pp", "gp", "ep", "sp", "cp"].filter(
 
 function CoinFields ({form, onChange, label, max}) {
 	const t = useT();
-	return <div className="row treasury__coins" role="group" aria-label={label}>
-		{COINS.map(k => <label key={k} className="row small"><CoinName type={k} />
-			<input type="number" inputMode="numeric" min={0} max={max ?? 1e9} step={1} value={form[k]} aria-label={t("treasury.coinField", {coin: k.toUpperCase()})} onChange={e => onChange({...form, [k]: e.target.value})} style={{width: 84}} />
+	return <div className="treasury__grid" role="group" aria-label={label}>
+		{COIN_ORDER.map(k => <label key={k} className="small"><CoinName type={k} />
+			<input type="number" inputMode="numeric" min={0} max={max ?? 1e9} step={1} value={form[k]} aria-label={t("treasury.coinField", {coin: k.toUpperCase()})} onChange={e => onChange({...form, [k]: e.target.value})} />
 		</label>)}
 	</div>;
 }
@@ -114,7 +114,7 @@ export function Treasury ({party, treasury, onChange}) {
 		<div className="panel__head"><h3 className="panel__title">{t("treasury.title")}</h3></div>
 		<div className="panel__body">
 			<div className="stat-row treasury__stats" aria-label={t("treasury.coins")}>
-				{["pp", "gp", "ep", "sp", "cp"].map(k => <div key={k} className="stat"><div className="label"><CoinName type={k} /></div><div className="value" data-testid={`treasury-${k}`}>{treasury.coins[k]}</div></div>)}
+				{COIN_ORDER.map(k => <div key={k} className="stat"><div className="label"><CoinName type={k} /></div><div className="value" data-testid={`treasury-${k}`}>{treasury.coins[k]}</div></div>)}
 			</div>
 
 			{isDm ? <div className="mb">
@@ -137,8 +137,10 @@ export function Treasury ({party, treasury, onChange}) {
 					{mine.length > 1 ? <label className="row small">{t("treasury.claimFor")} <select value={claimChar} onChange={e => setCharId(e.target.value)}>{mine.map(m => <option key={m.characterId} value={m.characterId}>{m.name}</option>)}</select></label>
 						: <span className="small">{t("treasury.claimFor")} <b>{mine[0].name}</b></span>}
 				</div>
-				<div className="row mt">
+				<div className="mt">
 					<CoinFields form={claimCoins} onChange={setClaimCoins} label={t("treasury.claimCoinAmounts")} max={1e9} />
+				</div>
+				<div className="row mt">
 					<button type="button" className="btn btn-sm btn-primary" disabled={busy || !hasAny(claimAmounts)} onClick={async () => {
 						const name = mine.find(m => m.characterId === claimChar)?.name;
 						if (await run(() => post(`${base}/claim`, {characterId: claimChar, coins: claimAmounts}), () => t("treasury.claimed", {name}))) setClaimCoins(emptyForm());

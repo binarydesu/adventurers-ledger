@@ -17,6 +17,9 @@ import {d20Expr, cryptoRandInt} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {spellLevelLabel, isConcentration, isRitual, damageType} from "../lib/format.js";
 import {newState} from "@shared/character.js";
+import {hpSnapshot, noteHit, setConcentration} from "@shared/engine/concentration.js";
+import {monsterAttacks, formExtras, plainEntry} from "@shared/engine/companions.js";
+import {ConcentrationCheck} from "../components/ConcentrationCheck.jsx";
 import {applyHpOp, parseCounterText} from "../lib/hp-input.js";
 import {downloadSheetPdf} from "../lib/pdf-download.js";
 import {OfficialSheetDialog} from "../components/OfficialSheetDialog.jsx";
@@ -52,7 +55,12 @@ function HpBox ({char, sheet, setState, t}) {
 				<span className="small muted">{t("sheet.hpCurrent")}</span>
 				<span className="hp-field__row">
 					{/* "-5" is damage: temporary HP first, then current HP. Temporary HP has its own field. */}
-					<HpField value={cur} label={t("sheet.hpCurrent")} title={t("sheet.hpInputHelp")} onApply={op => setState(s => applyHpOp(s, max, op))} />
+					<HpField value={cur} label={t("sheet.hpCurrent")} title={t("sheet.hpInputHelp")} onApply={op => setState(s => {
+						const before = hpSnapshot(s);
+						applyHpOp(s, max, op);
+						// Damage while concentrating asks for a saving throw. A typed new value is a correction, not damage.
+						if (op.kind === "damage") noteHit(s, {id: newItemId(), damage: op.n, before});
+					})} />
 					<span className="hp-max">/ {max}</span>
 				</span>
 			</label>
@@ -142,7 +150,30 @@ function unarmedLines (a, sheet, t) {
 	];
 }
 
-function AttacksPanel ({sheet, roll, t, modeOf, idx, features}) {
+/** The rows of a Wild Shape form, in the columns of the own attacks: its attacks, then what else it can do. */
+function FormRows ({form, name, roll, t, modeOf}) {
+	const {setPopover} = useApp();
+	const attacks = monsterAttacks(form);
+	const open = (title, entries) => setPopover({kind: "feature", entity: {name: title, entries}});
+	const title = (label, entries) => <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => open(label, entries)}><b>{label}</b> <span className="small muted">ⓘ</span></button>;
+	return <>
+		<tr className="attacks__group"><th colSpan={5}>{t("comp.ws.attacksOf", {name})}</th></tr>
+		{attacks.map((a, i) => <tr key={`attack${a.name}${i}`}>
+			<td>{title(a.name, form.actions.find(x => x.name === a.name)?.entries || [])}</td>
+			<td><button className="rollable" onClick={e => roll({expression: d20Expr(a.toHit), label: `${name}: ${a.name} attack`, kind: "attack", mode: modeOf(e)})}>{fmtMod(a.toHit)}</button></td>
+			<td>{a.damage.length ? a.damage.map((d, j) => <span key={j}>{j ? " + " : ""}<button className="rollable" onClick={() => roll({expression: d.expr, label: `${name}: ${a.name} damage`, kind: "damage"})}>{d.expr}</button> <span className="small muted">{d.type ? damageType(d.type) : ""}</span></span>) : "—"}</td>
+			<td className="small muted nowrap">{a.reach ? `${a.reach} ft.` : "—"}</td>
+			<td />
+		</tr>)}
+		{formExtras(form, attacks).map((x, i) => <tr key={`extra${x.name}${i}`}>
+			<td>{title(x.name, x.entries)}{x.kind === "action" ? null : <div><span className="pill">{t(`comp.ws.kind.${x.kind}`)}</span></div>}</td>
+			<td colSpan={4} className="small muted attacks__text">{plainEntry(x.entries)}</td>
+		</tr>)}
+		<tr className="attacks__group"><th colSpan={5}>{t("comp.ws.ownAttacks")}</th></tr>
+	</>;
+}
+
+function AttacksPanel ({sheet, roll, t, modeOf, idx, features, form = null, formName = ""}) {
 	const {setPopover} = useApp();
 	const itemOf = a => (a.ref ? idx.items.get(a.ref) || idx.baseitems.get(a.ref) : null);
 	// A weapon opens its item details. The unarmed strike is no item, so it opens how its numbers add up.
@@ -156,7 +187,8 @@ function AttacksPanel ({sheet, roll, t, modeOf, idx, features}) {
 	return <div className="panel">
 		<div className="panel__head"><h3 className="panel__title">{t("sheet.attacks")}</h3><span className="small muted">{t("sheet.attacksPerAction", {n: sheet.attacksPerAction})}</span></div>
 		<div className="panel__body"><table className="table"><thead><tr><th /><th>{t("sheet.toHit")}</th><th>{t("sheet.damage")}</th><th>{t("sheet.range")}</th><th /></tr></thead><tbody>
-			{sheet.attacks.map(a => <tr key={a.id}>
+			{form ? <FormRows form={form} name={formName} roll={roll} t={t} modeOf={modeOf} /> : null}
+			{sheet.attacks.map(a => <tr key={a.id} className={form ? "attacks__own" : undefined}>
 				<td>{a.unarmed || itemOf(a) || features?.some(f => f.name === a.name) ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => showDetails(a)}><b>{a.name}</b> <span className="small muted">ⓘ</span></button> : <b>{a.name}</b>}{a.mastery.length ? <span className="small muted"> · {a.mastery.join(", ")}</span> : null}{!a.proficient ? <span className="small" style={{color: "var(--c-danger)"}}> (not proficient)</span> : null}</td>
 				<td><button className="rollable" onClick={e => roll({expression: d20Expr(a.toHit), label: `${a.name} attack`, kind: "attack", mode: modeOf(e)})}>{fmtMod(a.toHit)}</button></td>
 				<td>{a.damage ? <button className="rollable" onClick={() => roll({expression: a.damage, label: `${a.name} damage`, kind: "damage"})}>{a.damage}</button> : "—"} <span className="small muted">{damageType(a.damageType)}</span>
@@ -208,7 +240,7 @@ function ConditionsPanel ({char, sheet, setState, t, idx}) {
 					s.exhaustion = n;
 				})} /></label>
 				{st.concentration ? <span className="small">{t("sheet.concentration")}: <b>{idx.spells.get(st.concentration)?.name || st.concentration}</b> <button className="btn btn-xs" onClick={() => setState(s => {
-					s.concentration = null;
+					setConcentration(s, null);
 				})}>{"✕"}</button></span> : null}
 			</div>
 			{sheet.exhaustion ? <p className="small muted">{char.ruleset === "2024" ? `−${2 * sheet.exhaustion} to d20 tests, speed −${5 * sheet.exhaustion} ft. (already applied)` : "See the exhaustion table for effects (speed and HP already applied)."}</p> : null}
@@ -263,7 +295,7 @@ function SpellsTab ({char, sheet, result, setState, roll, t, idx}) {
 		concentration: st.concentration,
 		onShow: sp => setPopover({kind: "spell", entity: sp}),
 		onConcentrate: key => setState(s => {
-			s.concentration = s.concentration === key ? null : key;
+			setConcentration(s, s.concentration === key ? null : key);
 		}),
 		roll, t, idx,
 	};
@@ -272,7 +304,7 @@ function SpellsTab ({char, sheet, result, setState, roll, t, idx}) {
 		{st.concentration ? <div className="alert alert-info concentration-banner" data-testid="concentration-banner" role="status">
 			<span className="grow">{t("sheet.concentratingOn")} <b>{idx.spells.get(st.concentration)?.name || st.concentration}</b></span>
 			<button type="button" className="btn btn-xs" onClick={() => setState(s => {
-				s.concentration = null;
+				setConcentration(s, null);
 			})}>{t("sheet.concentrationEnd")}</button>
 		</div> : null}
 		<p className="small muted">{t("sheet.spellLegend")}</p>
@@ -535,7 +567,7 @@ export function SheetPage ({id}) {
 			s.slotsUsed = [0, 0, 0, 0, 0, 0, 0, 0, 0];
 			s.deathSaves = {success: 0, fail: 0};
 			s.exhaustion = Math.max(0, s.exhaustion - 1);
-			s.concentration = null;
+			setConcentration(s, null);
 			s.wildShape = null;
 			for (const [die, total] of Object.entries(sheet.hitDice)) {
 				const regain = char.ruleset === "2024" ? total : Math.max(1, Math.floor(total / 2));
@@ -627,13 +659,14 @@ export function SheetPage ({id}) {
 				<button className="btn btn-xs" onClick={() => roll({expression: "1d20", label: t("sheet.deathSaves"), kind: "save"})}><DieIcon /></button>
 			</div></div> : null}
 		</div>
+		<ConcentrationCheck char={{...char, state: st}} sheet={sheet} features={result.features} form={form} setState={setState} roll={roll} modeOf={modeOf} idx={idx} canEdit={C.canEditState} />
 		<div className="sheet-grid">
 			<AbilitiesPanel sheet={sheet} roll={roll} t={t} modeOf={modeOf} />
 			<div>
 				<div className="tabs" role="tablist">{["main", "spells", "features", "inventory", "companions", "details", ...(readOnly ? [] : ["journal"]), "settings"].map(k => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>{t(`sheet.tab.${k}`)}</button>)}</div>
 				{tab === "main" ? <>
 					<WildShapePanel char={{...char, state: st}} result={result} setState={setState} roll={roll} modeOf={modeOf} canEditState={C.canEditState} />
-					<AttacksPanel sheet={sheet} roll={roll} t={t} modeOf={modeOf} idx={idx} features={result.features} />
+					<AttacksPanel sheet={sheet} roll={roll} t={t} modeOf={modeOf} idx={idx} features={result.features} form={form} formName={st.wildShape?.name || ""} />
 					<ResourcesPanel char={char} sheet={sheet} setState={setState} t={t} features={result.features} />
 					<ConditionsPanel char={char} sheet={sheet} setState={setState} t={t} idx={idx} />
 				</> : null}

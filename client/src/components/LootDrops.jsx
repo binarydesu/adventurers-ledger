@@ -4,9 +4,9 @@ import {Fragment, useCallback, useEffect, useRef, useState} from "react";
 import {get, post, put, del} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
-import {Confirm} from "./ui.jsx";
+import {Confirm, SavedNumber} from "./ui.jsx";
 import {CoinName, COIN_ORDER} from "./Coins.jsx";
-import {ItemForm, SavedNumber, EntryName, BagToggle} from "./LootEntry.jsx";
+import {ItemForm, EntryName, BagToggle} from "./LootEntry.jsx";
 
 export function LootDrops ({party, onTreasury}) {
 	const t = useT();

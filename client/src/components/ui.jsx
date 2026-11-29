@@ -215,3 +215,25 @@ export function IconButton ({icon, label, onClick, variant = "", disabled, href,
 	if (href) return <a className={cls} href={href} aria-label={label} data-tip={label} {...rest}>{inner}</a>;
 	return <button type="button" className={cls} aria-label={label} data-tip={label} onClick={onClick} disabled={disabled} {...rest}>{inner}</button>;
 }
+
+/**
+ * A number that goes to the server. It saves on Enter and when the field loses the focus, not on each key:
+ * otherwise "25" would save "2" first, and the answer would overwrite what is still being typed.
+ */
+export function SavedNumber ({value, min, max, onSave, ...rest}) {
+	const [text, setText] = useState(String(value));
+	useEffect(() => setText(String(value)), [value]);
+	const number = Number(text);
+	const valid = text.trim() !== "" && Number.isSafeInteger(number) && number >= min && number <= max;
+	const save = () => {
+		if (!valid) setText(String(value));
+		else if (number !== value) onSave(number);
+	};
+	return <input type="number" inputMode="numeric" min={min} max={max} step={1} value={text} aria-invalid={!valid}
+		onChange={e => setText(e.target.value)} onBlur={save}
+		onKeyDown={e => {
+			if (e.key !== "Enter") return;
+			e.preventDefault();
+			save();
+		}} {...rest} />;
+}
