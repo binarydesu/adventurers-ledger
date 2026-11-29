@@ -238,6 +238,21 @@ test("the attack and saving throw tags of stat blocks read as words", () => {
 	]) assert.equal(stripTags(tags), words, tags);
 });
 
+test("a second damage after \"or\" is an alternative with its condition, not an addition", () => {
+	const stat = {actions: [
+		{name: "Rake", entries: ["{@atkr m} {@hit 4}, reach 5 ft. {@h}4 ({@damage 1d4 + 2}) Slashing damage, or 9 ({@damage 3d4 + 2}) Slashing damage if the critter ran at the target first."]},
+		{name: "Dart", entries: ["{@atkr m,r} {@hit 4}, reach 5 ft. or range 30/120 ft. {@h}5 ({@damage 1d6 + 2}) Piercing damage plus 2 ({@damage 1d4}) Thunder damage. It comes back."]},
+		{name: "Sting", entries: ["{@atk mw} {@hit 3} to hit, reach 10 ft., one target. {@h}3 ({@damage 1d4 + 1}) piercing damage. The target must pass a check or take 7 ({@damage 2d6}) poison damage."]},
+	]};
+	const [rake, dart, sting] = monsterAttacks(stat);
+	assert.deepEqual(rake.damage, [{expr: "1d4+2", type: "slashing"}, {expr: "3d4+2", type: "slashing", or: true, when: "if the critter ran at the target first"}]);
+	assert.deepEqual(rake.ranges, ["5"]);
+	assert.deepEqual(dart.damage, [{expr: "1d6+2", type: "piercing"}, {expr: "1d4", type: "thunder"}]);
+	assert.deepEqual(dart.ranges, ["5", "30/120"]);
+	assert.equal(sting.damage.some(d => d.or), false, "\"or take\" is no other damage of the hit");
+	assert.deepEqual(sting.ranges, ["10"]);
+});
+
 test("an attack with a damage expression that is not dice is skipped, not rolled", () => {
 	const hostile = {actions: [{name: "Odd", entries: ["{@atk mw} {@hit 3} to hit. {@h}1 ({@damage alert('x')}) fire damage."]}]};
 	assert.deepEqual(monsterAttacks(hostile)[0].damage, []);

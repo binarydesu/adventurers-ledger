@@ -1349,12 +1349,14 @@ test("Wild Shape: limits from the class table, a separate hit point pool, carry-
 	await expect(formField).toHaveValue("11");
 	await expect(formBox).toContainText("/ 11");
 	await expect(page.locator(".stat", {hasText: "Armor Class"}).locator(".value")).toHaveText("13");
-	// The attacks of the form are rows of the attack table, and they show only there.
-	const attacks = page.locator(".panel", {has: page.getByRole("heading", {name: "Attacks", exact: true})});
-	await expect(attacks).toContainText("Wild Shape: Mock Wolf");
-	await expect(attacks).toContainText("Your own attacks");
-	await expect(attacks.locator("tr", {hasText: "Bite"}).locator("button.rollable").first()).toBeVisible();
-	await expect(panel).not.toContainText("Bite");
+	// The attacks of the form stay in the Wild Shape box, in columns, and the own attacks keep their table.
+	const actions = panel.locator("table.mon-actions");
+	await expect(actions.locator("thead")).toContainText("To hit");
+	await expect(actions.locator("thead")).toContainText("Range");
+	const bite = actions.locator("tbody tr", {hasText: "Bite"});
+	await expect(bite.locator("button.rollable").first()).toBeVisible();
+	await expect(bite.locator("td").nth(3)).toContainText("ft.");
+	await expect(page.locator(".panel", {has: page.getByRole("heading", {name: "Attacks", exact: true})})).not.toContainText("Bite");
 	await formField.fill("-4");
 	await formField.press("Enter");
 	await expect(formField).toHaveValue("7");

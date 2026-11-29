@@ -84,18 +84,31 @@ export function monsterAttacks (stat) {
 		const hit = /\{@hit\s+([+-]?\d+)\}/.exec(raw);
 		if (!hit) continue;
 		const damage = [];
+		let end = 0;
 		for (const m of raw.matchAll(DAMAGE_TAG_RE)) {
+			const before = raw.slice(end, m.index);
+			end = m.index + m[0].length;
 			const expr = m[1].replace(/\s+/g, "");
 			if (!/^[0-9d+-]{1,40}$/i.test(expr)) continue;
 			const type = lc(m[2]);
-			damage.push({expr, type: DAMAGE_TYPES.includes(type) ? type : null});
+			const part = {expr, type: DAMAGE_TYPES.includes(type) ? type : null};
+			// "..., or 9 (...)" is another damage of the same hit, usually under a condition. It adds nothing.
+			if (damage.length && /\bor\s+\d+\s*\($/i.test(before)) {
+				part.or = true;
+				const sentence = stripTags(raw.slice(end)).split(/\.(?=\s+[A-Z]|\s*$)/)[0];
+				const when = /\b(?:if|when|while)\b.*/i.exec(sentence);
+				if (when) part.when = when[0].trim().slice(0, 200);
+			}
+			damage.push(part);
 		}
-		const reach = /(?:reach|range)\s+([\d/]+)\s*ft/i.exec(raw);
+		// "reach 5 ft. or range 30/120 ft." has both.
+		const ranges = [...new Set([...raw.matchAll(/(?:reach|range)\s+([\d/]+)\s*ft/gi)].map(x => x[1]))];
 		out.push({
 			name: String(action.name || "").slice(0, 120),
 			kind: /\{@atkr?\s+([a-z,]+)\}/.exec(raw)?.[1] || null,
 			toHit: Number(hit[1]),
-			reach: reach ? reach[1] : null,
+			reach: ranges[0] ?? null,
+			ranges,
 			damage,
 			text: stripTags(raw.replace(/\{@h\}/g, "Hit: ")).replace(/\s+/g, " ").trim().slice(0, 300),
 		});
