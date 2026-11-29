@@ -1496,3 +1496,85 @@ test("users: their own page, and a temporary password shows only in the row of t
 	await expect(row.getByTestId("temp-password")).toBeVisible();
 	await expect(page.locator(".alert", {hasText: "Temporary password for"})).toHaveCount(0);
 });
+
+test("monster browser: the sources of the party decide which monsters show", async () => {
+	// One monster of a further source, added to the list on the way to the browser.
+	await page.route("**/api/data/monsters?list=1", async route => {
+		const response = await route.fetch();
+		const body = await response.json();
+		body.monsters.push(["Forbidden Beast", "XOTHER", "0", "T", "beast", 1, ""]);
+		await route.fulfill({response, json: body});
+	});
+	await page.goto("/#/parties");
+	await page.getByRole("link", {name: "Friday Group"}).click();
+	await expect(page.locator(".treasury")).toBeVisible();
+	const partyId = new URL(page.url()).hash.split("/")[2];
+	const setPolicy = policy => page.evaluate(async ({id, sourcePolicy}) => {
+		const res = await fetch(`/api/parties/${id}`, {method: "PUT", headers: {"Content-Type": "application/json", "X-Requested-With": "ledger"}, body: JSON.stringify({sourcePolicy})});
+		return res.status;
+	}, {id: partyId, sourcePolicy: policy});
+	const before = await page.evaluate(async id => (await (await fetch(`/api/parties/${id}`)).json()).party.sourcePolicy, partyId);
+
+	const openBrowser = async () => {
+		await page.goto("/#/");
+		await page.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Sheet"}).click();
+		await page.getByRole("tab", {name: "Companions"}).click();
+		const add = page.getByTestId("add-companion");
+		const browse = add.getByRole("button", {name: "Browse monsters"});
+		if (await browse.count()) await browse.click();
+		await add.getByRole("searchbox").fill("Forbidden");
+		return add;
+	};
+
+	expect(await setPolicy({mode: "all", list: []})).toBe(200);
+	let add = await openBrowser();
+	await expect(add.locator("tbody tr", {hasText: "Forbidden Beast"})).toHaveCount(1);
+	await expect(add.getByTestId("monster-sources-note")).toHaveCount(0);
+
+	expect(await setPolicy({mode: "blacklist", list: ["XOTHER"]})).toBe(200);
+	await page.reload();
+	add = await openBrowser();
+	await expect(add.getByTestId("monster-sources-note")).toContainText("Monsters hidden by the sources of your party: 1.");
+	await expect(add.locator("tbody tr", {hasText: "Forbidden Beast"})).toHaveCount(0);
+
+	// With no allowed source at all, the browser says what to do.
+	expect(await setPolicy({mode: "whitelist", list: ["NOTHING"]})).toBe(200);
+	await page.reload();
+	await page.goto("/#/");
+	await page.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Sheet"}).click();
+	await page.getByRole("tab", {name: "Companions"}).click();
+	const empty = page.getByTestId("add-companion");
+	const browse = empty.getByRole("button", {name: "Browse monsters"});
+	if (await browse.count()) await browse.click();
+	await expect(empty).toContainText("No monster comes from an allowed source");
+
+	expect(await setPolicy(before)).toBe(200);
+
+	// The Wild Shape dialog follows the sources too. This druid is in no party, so its own sources count.
+	await page.goto("/#/");
+	await page.locator(".card", {hasText: "Dru Test"}).getByRole("button", {name: "Sheet"}).click();
+	await expect(page.locator(".sheet-name")).toHaveText("Dru Test");
+	const druidId = new URL(page.url()).hash.split("/")[2];
+	const setOwn = sourcePolicy => page.evaluate(async ({id, sourcePolicy}) => {
+		const {character} = await (await fetch(`/api/characters/${id}`)).json();
+		const res = await fetch(`/api/characters/${id}`, {method: "PUT", headers: {"Content-Type": "application/json", "X-Requested-With": "ledger"}, body: JSON.stringify({data: {...character.data, sourcePolicy}, version: character.version})});
+		return {status: res.status, before: character.data.sourcePolicy};
+	}, {id: druidId, sourcePolicy});
+	const own = await setOwn({mode: "blacklist", list: ["XOTHER"]});
+	expect(own.status).toBe(200);
+	await page.reload();
+	const revert = page.getByTestId("ws-revert");
+	const assume = page.getByTestId("ws-assume");
+	await expect(revert.or(assume)).toBeVisible();
+	if (await revert.count()) await revert.click();
+	await assume.click();
+	const dialog = page.getByRole("dialog");
+	await expect(dialog.getByTestId("monster-sources-note")).toContainText("Monsters hidden by the sources of your character: 1.");
+	await dialog.getByRole("button", {name: "Show all monsters"}).click();
+	await dialog.getByRole("searchbox").fill("Forbidden");
+	await expect(dialog.locator("tbody tr", {hasText: "Forbidden Beast"})).toHaveCount(0);
+	await dialog.getByRole("button", {name: "Close"}).click();
+	expect((await setOwn(own.before)).status).toBe(200);
+	await page.unroute("**/api/data/monsters?list=1");
+});
+

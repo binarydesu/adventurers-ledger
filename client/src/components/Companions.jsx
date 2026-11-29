@@ -9,7 +9,7 @@ import {Modal, SourceBadge, IntField, Spinner} from "./ui.jsx";
 import {Entries} from "./Entries.jsx";
 import {HpField} from "./HpField.jsx";
 import {FilterList} from "./FilterList.jsx";
-import {decodeMonsterList, monsterRow, monsterColumns, monsterFilterDefs, wildShapePreset} from "../lib/monster-list.js";
+import {decodeMonsterList, allowedMonsters, monsterRow, monsterColumns, monsterFilterDefs, wildShapePreset} from "../lib/monster-list.js";
 import {ABILITIES, abilityMod, fmtMod, displayName} from "@shared/util.js";
 import {d20Expr} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
@@ -132,19 +132,30 @@ function useMonsterList () {
 /**
  * A list like the 5etools bestiary, with the stat block beside the list or in a dialog. `presetFor(entries)` gives
  * the filter state that the list starts with, and `marksFor(entry)` the marks beside a name. Both must keep their
- * identity between renders. All other props go to FilterList.
+ * identity between renders. `sources` is {policy, inParty}: the allowed sources and whose they are. All other
+ * props go to FilterList.
  */
-function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, ...listProps}) {
+function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, sources, ...listProps}) {
 	const t = useT();
-	const {entries, error, retry} = useMonsterList();
+	const {entries: all, error, retry} = useMonsterList();
+	// By content: a character without a source policy gets a new, equal object on each render.
+	const policyKey = JSON.stringify(sources?.policy || null);
+	const entries = useMemo(() => (all ? allowedMonsters(all, JSON.parse(policyKey)) : null), [all, policyKey]);
 	const preset = useMemo(() => (entries && presetFor ? {state: presetFor(entries), label: presetLabel, clearLabel} : null), [entries, presetFor, presetLabel, clearLabel]);
 	const plainRows = useMemo(() => (entries || []).map(monsterRow), [entries]);
 	const rows = useMemo(() => (marksFor ? plainRows.map(r => ({...r, marks: marksFor(r.entry)})) : plainRows), [plainRows, marksFor]);
 	const filters = useMemo(() => monsterFilterDefs(rows, t, preset?.state), [rows, t, preset?.state]);
 	if (error) return <div className="alert alert-danger" role="alert">{error} <button type="button" className="btn btn-sm" onClick={retry}>{t("common.retry")}</button></div>;
 	if (!entries) return <p><Spinner label={t("comp.loadingList")} /></p>;
-	return <FilterList rows={rows} columns={monsterColumns(t)} filters={filters} preset={preset} className="flist--monsters"
-		searchLabel={t("comp.search")} renderDetail={r => <MonsterPreview k={r.key} />} {...listProps} />;
+	const hidden = all.length - entries.length;
+	const whose = sources?.inParty ? "party" : "character";
+	return <>
+		{hidden ? <p className={entries.length ? "small muted" : "alert alert-warning"} data-testid="monster-sources-note">
+			{entries.length ? t(`comp.sources.hidden.${whose}`, {n: hidden}) : t(`comp.sources.none.${whose}`)}
+		</p> : null}
+		<FilterList rows={rows} columns={monsterColumns(t)} filters={filters} preset={preset} className="flist--monsters"
+			searchLabel={t("comp.search")} renderDetail={r => <MonsterPreview k={r.key} />} {...listProps} />
+	</>;
 }
 
 // --- Compact card -------------------------------------------------------------------------------------
@@ -230,7 +241,7 @@ function CompanionCard ({comp, char, update, setState, roll, modeOf, readOnly, c
 	</div>;
 }
 
-function AddCompanion ({char, update, t}) {
+function AddCompanion ({char, update, sources, t}) {
 	// Open while there is no companion. Otherwise the cards come first, and a button opens the browser.
 	const [open, setOpen] = useState(() => !char.companions.length);
 	const [role, setRole] = useState("familiar");
@@ -253,18 +264,18 @@ function AddCompanion ({char, update, t}) {
 				{added ? <span className="small text-success" role="status">{t("comp.added", {name: added})}</span> : null}
 			</div>
 			{full ? <p className="small text-danger">{t("comp.full", {max: LIMITS.companions})}</p> : null}
-			<MonsterBrowser onShow={r => setReading(r.key)}
+			<MonsterBrowser sources={sources} onShow={r => setReading(r.key)}
 				action={{label: () => `+ ${t("common.add")}`, disabled: () => full, onClick: add}} />
 		</div> : null}
 		{reading ? <MonsterModal k={reading} onClose={() => setReading(null)} /> : null}
 	</div>;
 }
 
-export function CompanionsTab ({char, update, setState, roll, modeOf, readOnly, canEditState}) {
+export function CompanionsTab ({char, update, setState, roll, modeOf, readOnly, canEditState, sources}) {
 	const t = useT();
 	const list = char.companions || [];
 	return <>
-		{readOnly ? null : <AddCompanion char={{...char, companions: list}} update={update} t={t} />}
+		{readOnly ? null : <AddCompanion char={{...char, companions: list}} update={update} sources={sources} t={t} />}
 		{list.length ? list.map(c => <CompanionCard key={c.id} comp={c} char={{...char, companions: list}} update={update} setState={setState} roll={roll} modeOf={modeOf} readOnly={readOnly} canEditState={canEditState} t={t} />)
 			: <p className="muted">{t("comp.none")}</p>}
 	</>;
@@ -283,7 +294,7 @@ function limitText (info, t) {
 	return t("comp.ws.limits", {level: info.classLevel, limits: parts.join(", ")});
 }
 
-function FormPicker ({info, result, onPick, onClose, t}) {
+function FormPicker ({info, result, sources, onPick, onClose, t}) {
 	const [chosen, setChosen] = useState(null);
 	const [hpMax, setHpMax] = useState(1);
 	const [pool, setPool] = useState(true);
@@ -313,7 +324,7 @@ function FormPicker ({info, result, onPick, onClose, t}) {
 			<button type="button" className="btn btn-primary picker__assume" disabled={!chosen} onClick={() => onPick({m: chosen, hpMax, pool, spend: Boolean(resource) && spend, resource})}>{t("comp.ws.assume")}</button>
 		</>}>
 			<p className="small muted picker__limits">{limitText(info, t)}</p>
-			<MonsterBrowser presetFor={presetFor} presetLabel={t("comp.ws.myLimits")} clearLabel={t("comp.ws.showAll")} marksFor={marksFor}
+			<MonsterBrowser sources={sources} presetFor={presetFor} presetLabel={t("comp.ws.myLimits")} clearLabel={t("comp.ws.showAll")} marksFor={marksFor}
 				initialSort="cr" pickOnShow emptyText={t("comp.ws.noResults")}
 				action={{label: () => t("common.select"), active: r => chosen?.k === r.key, onClick: choose}} />
 		</Modal>
@@ -322,7 +333,7 @@ function FormPicker ({info, result, onPick, onClose, t}) {
 }
 
 /** Wild Shape panel on the Main tab: pick a form while none is active, the form and Revert while one is. */
-export function WildShapePanel ({char, result, setState, roll, modeOf, canEditState}) {
+export function WildShapePanel ({char, result, setState, roll, modeOf, canEditState, sources}) {
 	const t = useT();
 	const info = useMemo(() => wildShapeInfo(result), [result]);
 	const st = char.state;
@@ -359,7 +370,7 @@ export function WildShapePanel ({char, result, setState, roll, modeOf, canEditSt
 				{canEditState ? <button className="btn btn-sm" data-testid="ws-assume" onClick={() => setPicking(true)}>{t("comp.ws.assumeBtn")}</button> : null}
 			</>}
 		</div>
-		{picking ? <FormPicker info={info} result={result} onPick={assume} onClose={() => setPicking(false)} t={t} /> : null}
+		{picking ? <FormPicker info={info} result={result} sources={sources} onPick={assume} onClose={() => setPicking(false)} t={t} /> : null}
 	</div>;
 }
 

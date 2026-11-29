@@ -9,6 +9,8 @@ import {newCharacter} from "../../shared/character.js";
 import {monsterListRows} from "../../server/data/monster-stat.js";
 import {rowMatches, sameFilterState} from "../../client/src/lib/filter-logic.js";
 import {NO_CR, decodeMonsterList, monsterRow, monsterColumns, monsterFilterDefs, wildShapePreset} from "../../client/src/lib/monster-list.js";
+import {allowedMonsters} from "../../client/src/lib/monster-list.js";
+import {defaultCoreSources} from "../../shared/engine/sources.js";
 
 let res;
 let idx;
@@ -169,3 +171,19 @@ test("two filter states are the same when they pick the same values, empty group
 	assert.equal(sameFilterState({type: {beast: "in", fey: "in"}, move: {fly: "out"}}, preset), false);
 	assert.equal(sameFilterState({}, {}), true);
 });
+
+test("the browser shows only monsters from the allowed sources", () => {
+	const entries = [{k: "a|mm", source: "MM"}, {k: "b|xmm", source: "XMM"}, {k: "c|brew", source: "MyBrew"}];
+	const keys = policy => allowedMonsters(entries, policy).map(m => m.k);
+	assert.deepEqual(keys(null), ["a|mm", "b|xmm", "c|brew"]);
+	assert.deepEqual(keys({mode: "all", list: ["MM"]}), ["a|mm", "b|xmm", "c|brew"]);
+	assert.deepEqual(keys({mode: "whitelist", list: ["xmm", "mybrew"]}), ["b|xmm", "c|brew"]);
+	assert.deepEqual(keys({mode: "blacklist", list: ["MM"]}), ["b|xmm", "c|brew"]);
+	assert.deepEqual(keys({mode: "whitelist", list: []}), []);
+});
+
+test("the core sources of a new party have the Monster Manual of their rules year", () => {
+	assert.ok(defaultCoreSources("2024").includes("XMM") && !defaultCoreSources("2024").includes("MM"));
+	assert.ok(defaultCoreSources("2014").includes("MM") && !defaultCoreSources("2014").includes("XMM"));
+});
+
