@@ -816,6 +816,124 @@ test("homebrew: load all partner content in one step (repository mocked)", async
 	}
 });
 
+test("homebrew: select several files, switch them off and on, and delete them in one step", async () => {
+	// Own files for this test. The files of the tests above stay: later tests use them.
+	const headers = {"X-Requested-With": "ledger"};
+	const ids = {};
+	for (const key of ["Alpha", "Beta", "Gamma"]) {
+		const json = JSON.stringify({_meta: {sources: [{json: `BulkBook${key}`, abbreviation: `BB:${key[0]}`, full: `Bulk ${key}`}]}, feat: [{name: `Bulk Feat ${key}`, source: `BulkBook${key}`, entries: ["A test feat."]}]});
+		const res = await page.request.post("/api/homebrew", {headers, data: {json, name: `Bulk ${key}`}});
+		expect(res.status()).toBe(201);
+		ids[key] = (await res.json()).homebrew.id;
+	}
+	const changes = [];
+	const record = request => {
+		if (request.method() !== "GET" && request.url().includes("/api/homebrew")) changes.push(`${request.method()} ${new URL(request.url()).pathname}`);
+	};
+	page.on("request", record);
+	try {
+		await page.goto("/#/");
+		await page.goto("/#/homebrew");
+		const row = name => page.locator(".brew-table tr", {hasText: name});
+		const bar = page.getByRole("group", {name: "Selected files"});
+		const search = page.getByRole("searchbox", {name: "Search the files"});
+		await expect(row("Practice Magic")).toBeVisible();
+		await expect(bar.getByRole("button", {name: "Delete"})).toBeDisabled();
+
+		// "Select all" takes the files that the search shows, and no others.
+		await search.fill("bulk");
+		await expect(page.locator(".brew-table tr")).toHaveCount(3);
+		await bar.getByRole("checkbox", {name: "Select all shown (3)"}).check();
+		await expect(bar).toContainText("3 selected");
+		await expect(bar.getByRole("button", {name: "Switch on"})).toBeDisabled();
+		await bar.getByRole("button", {name: "Switch off"}).click();
+		await expect(page.getByText("Files switched off: 3")).toBeVisible();
+		await expect(page.locator(".brew-table .tag-off")).toHaveCount(3);
+		await expect(bar).toContainText("0 selected");
+		await search.fill("");
+		await expect(row("Practice Magic").locator(".tag-off")).toHaveCount(0);
+
+		await search.fill("bulk");
+		await bar.getByRole("checkbox", {name: "Select all shown (3)"}).check();
+		await bar.getByRole("button", {name: "Switch on"}).click();
+		await expect(page.locator(".brew-table .tag-off")).toHaveCount(0);
+
+		// A selection stays when the search hides it, and the bar says so. A click on the name selects too.
+		await search.fill("");
+		await row("Bulk Alpha").getByRole("checkbox", {name: "Select Bulk Alpha"}).check();
+		await row("Bulk Beta").getByText("Bulk Beta", {exact: true}).click();
+		await row("Bulk Gamma").getByRole("checkbox", {name: "Select Bulk Gamma"}).check();
+		await expect(bar.getByRole("checkbox")).toHaveJSProperty("indeterminate", true);
+		await search.fill("alpha");
+		await expect(bar).toContainText("3 selected, 2 not shown by the search");
+
+		// One dialog names every file, also the hidden ones. "Cancel" deletes nothing.
+		await bar.getByRole("button", {name: "Delete"}).click();
+		const dialog = page.getByRole("dialog");
+		await expect(dialog.locator("li")).toContainText(["Bulk Alpha", "Bulk Beta", "Bulk Gamma"]);
+		await dialog.getByRole("button", {name: "Cancel"}).click();
+		await search.fill("");
+		await expect(bar).toContainText("3 selected");
+
+		// The bar stays in reach at the end of a long list, and nothing scrolls sideways.
+		for (const [width, height] of [[1500, 420], [390, 560]]) {
+			await page.setViewportSize({width, height});
+			await page.locator(".brew-table tr").last().evaluate(el => el.scrollIntoView({block: "end"}));
+			await expect(bar.getByRole("button", {name: "Delete"}), `the bar at ${width} px`).toBeInViewport({ratio: 1});
+			const covered = await page.evaluate(() => document.querySelector(".page__nav").getBoundingClientRect().bottom - document.querySelector(".brew-bar").getBoundingClientRect().top);
+			expect(covered, `the page menu does not cover the bar at ${width} px`).toBeLessThanOrEqual(1);
+			// One line for the check boxes, and one for "Select all" and the names.
+			const lefts = selector => page.locator(selector).evaluateAll(els => [...new Set(els.map(el => Math.round(el.getBoundingClientRect().left)))]);
+			expect(await lefts(".brew-bar input[type=checkbox], .brew-table input[type=checkbox]"), `check boxes in one line at ${width} px`).toHaveLength(1);
+			expect(await lefts(".brew-bar .brew-check span, .brew-table .brew-name"), `names in one line at ${width} px`).toHaveLength(1);
+			const sideways = await page.evaluate(() => Math.max(
+				document.documentElement.scrollWidth - document.documentElement.clientWidth,
+				document.querySelector(".brew-table").scrollWidth - document.querySelector(".brew-table").clientWidth,
+			));
+			expect(sideways, `no sideways scrolling at ${width} px`).toBeLessThanOrEqual(0);
+		}
+		await page.setViewportSize({width: 1280, height: 720});
+
+		// Another window removes one file first. The others are still deleted, and the message names that file.
+		expect((await page.request.delete(`/api/homebrew/${ids.Gamma}`, {headers})).status()).toBe(200);
+		await bar.getByRole("button", {name: "Delete"}).click();
+		changes.length = 0;
+		await dialog.getByRole("button", {name: "Delete files (3)"}).click();
+		const failure = page.locator(".brew-failed");
+		await expect(failure).toContainText("Bulk Gamma: already removed");
+		await expect(failure.locator("li")).toHaveCount(1);
+		await expect(page.getByText("Files deleted: 2")).toBeVisible();
+		expect(changes).toEqual(["POST /api/homebrew/bulk"]);
+		for (const name of ["Bulk Alpha", "Bulk Beta", "Bulk Gamma"]) await expect(row(name)).toHaveCount(0);
+		await expect(row("Practice Magic")).toBeVisible();
+		await expect(row("Partner One")).toBeVisible();
+		await expect(bar).toContainText("0 selected");
+		await failure.getByRole("button", {name: "Close"}).click();
+		await expect(failure).toHaveCount(0);
+
+		// A failure stays in sight also when the list is empty afterwards. The server answers are fake here.
+		let files = [{id: "0123456789abcdef0123456789abcdef", name: "Last File", uploadedBy: "gamemaster", count: 1, sources: [{json: "LastBook", abbreviation: "LB", full: "Last File"}], mine: true, disabled: false, quarantined: null}];
+		await page.route(/\/api\/homebrew$/, route => route.fulfill({json: {homebrew: files}}));
+		await page.route("**/api/homebrew/bulk", route => {
+			const answer = {done: [], failed: [{id: files[0].id, name: files[0].name, reason: "failed"}]};
+			files = [];
+			return route.fulfill({json: answer});
+		});
+		await page.goto("/#/");
+		await page.goto("/#/homebrew");
+		await bar.getByRole("checkbox", {name: "Select all (1)"}).check();
+		await bar.getByRole("button", {name: "Delete"}).click();
+		await dialog.getByRole("button", {name: "Delete files (1)"}).click();
+		await expect(page.getByText("No homebrew uploaded yet.")).toBeVisible();
+		await expect(failure).toContainText("Last File: the server could not save the change");
+	} finally {
+		await page.unroute(/\/api\/homebrew$/);
+		await page.unroute("**/api/homebrew/bulk");
+		page.off("request", record);
+		await page.setViewportSize({width: 1280, height: 720});
+	}
+});
+
 test("party with live dashboard and initiative tracker", async () => {
 	await page.goto("/#/parties");
 	await page.fill("#pc-name", "Friday Group");

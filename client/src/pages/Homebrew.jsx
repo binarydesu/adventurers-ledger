@@ -1,9 +1,10 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
-import {get, post, put, del} from "../lib/api.js";
+import {get, post} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
-import {Spinner, Confirm, IconButton} from "../components/ui.jsx";
+import {Spinner} from "../components/ui.jsx";
 import {HomebrewBrowser} from "../components/HomebrewBrowser.jsx";
+import {HomebrewList} from "../components/HomebrewList.jsx";
 
 const MAX_BYTES = 8 * 1024 * 1024;
 
@@ -15,7 +16,6 @@ export function HomebrewPage () {
 	const [list, setList] = useState(null);
 	const [url, setUrl] = useState("");
 	const [busy, setBusy] = useState(false);
-	const [confirm, setConfirm] = useState(null);
 	const [tab, setTab] = useState("installed");
 	const load = useCallback(async () => setList((await get("/api/homebrew")).homebrew), []);
 	useEffect(() => {
@@ -83,35 +83,7 @@ export function HomebrewPage () {
 			</form>
 		</div>
 		<p className="small muted">{t("brew.urlHint")}</p></>}
-		{list.length ? <table className="table"><tbody>{list.map(b => <tr key={b.id} className={b.disabled ? "row--off" : undefined}>
-			<td><b>{b.name}</b>{b.disabled ? <span className="tag tag-off">{t("brew.off")}</span> : null}<div className="small muted">{b.sources.map(s => s.json).join(", ")}</div>
-				{b.disabled ? <div className="small muted">{t("brew.offHint")}</div> : null}
-				{b.quarantined ? <div className="small text-danger">{t("brew.quarantined")} <span className="muted">({b.quarantined.reason})</span></div> : null}</td>
-			<td className="small">{t("brew.entries", {count: b.count})}</td>
-			<td className="small muted">{t("brew.by", {user: b.uploadedBy})}</td>
-			<td className="right">
-				<span className="icon-row" style={{justifyContent: "flex-end"}}>
-					{b.quarantined && isAdmin ? <IconButton icon="unlock" label={t("brew.release")} onClick={async () => {
-						await post(`/api/homebrew/${b.id}/release`).catch(e => toast(e.message, "error"));
-						await load();
-						setTimeout(loadData, 3000);
-					}} /> : null}
-					{(b.mine || isAdmin) && !b.quarantined ? <IconButton icon={b.disabled ? "eye" : "eyeoff"} label={b.disabled ? t("brew.switchOn") : t("brew.switchOff")} onClick={async () => {
-						await put(`/api/homebrew/${b.id}`, {enabled: Boolean(b.disabled)}).catch(e => toast(e.message, "error"));
-						await load();
-						setTimeout(loadData, 1500);
-					}} /> : null}
-					{b.mine || isAdmin ? <IconButton icon="trash" variant="danger" label={t("common.delete")} onClick={() => setConfirm(b)} /> : null}
-				</span>
-			</td>
-		</tr>)}</tbody></table> : <p className="muted">{t("brew.empty")}</p>}
+		<HomebrewList list={list} isAdmin={isAdmin} reload={load} />
 		</>}
-		{confirm ? <Confirm message={t("common.confirmDelete", {name: confirm.name})} onNo={() => setConfirm(null)} onYes={async () => {
-			const b = confirm;
-			setConfirm(null);
-			await del(`/api/homebrew/${b.id}`).catch(e => toast(e.message, "error"));
-			await load();
-			setTimeout(loadData, 1500);
-		}} /> : null}
 	</div>;
 }
