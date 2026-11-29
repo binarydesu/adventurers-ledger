@@ -190,6 +190,7 @@ function buildSources ({lists, books, adventures, brews}) {
 			published,
 			edition,
 			homebrew: brew ? {brewId: brew.brewId, authors: brew.authors} : null,
+			abbreviation: brew?.abbreviation || null,
 			counts: st.counts,
 		});
 	}

@@ -213,6 +213,40 @@ test("shop: buy with the character's coins, and return for the full price", asyn
 	await page.getByRole("tab", {name: "Main"}).click();
 });
 
+test("lists: the button of a row stays inside the box, also with long homebrew source ids", async () => {
+	// A homebrew source id without a place to break, and a long name, as many homebrew files have them.
+	await page.route("**/api/data/compendium", async route => {
+		const response = await route.fetch();
+		const bundle = await response.json();
+		bundle.item.push({name: "Wide Item With A Very Long Descriptive Homebrew Name", source: "RyokoGuideToTheVeryLongYokaiRealmsOfEverything2024", type: "G|TST", rarity: "none", weight: 1, value: 123456});
+		await route.fulfill({response, json: bundle});
+	});
+	await page.reload();
+	await page.setViewportSize({width: 1100, height: 800});
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	await page.getByRole("button", {name: "+ Add item"}).click();
+	await page.locator(".flist").getByRole("searchbox").fill("Wide Item");
+	await expect(page.locator(".flist__table tbody tr")).toHaveCount(1);
+	const outside = () => page.evaluate(() => {
+		const box = document.querySelector(".flist__table-wrap").getBoundingClientRect();
+		const button = document.querySelector(".flist__action button").getBoundingClientRect();
+		return Math.round(button.right - box.right);
+	});
+	for (const width of [1100, 390]) {
+		await page.setViewportSize({width, height: 800});
+		await expect.poll(outside, {message: `button inside the box at ${width} px`}).toBeLessThanOrEqual(0);
+		// No sideways scrolling: a narrow list leaves columns out and shows the source below the name.
+		await expect.poll(() => page.evaluate(() => {
+			const wrap = document.querySelector(".flist__table-wrap");
+			return wrap.scrollWidth - wrap.clientWidth;
+		}), {message: `no sideways scrolling at ${width} px`}).toBeLessThanOrEqual(0);
+		await expect(page.locator(".flist__table tbody tr").first()).toContainText("1234 gp");
+	}
+	await page.setViewportSize({width: 1280, height: 720});
+	await page.unroute("**/api/data/compendium");
+	await page.reload();
+});
+
 test("level-up decisions stay visible after they are made", async () => {
 	await page.goto("/#/");
 	await page.getByRole("button", {name: "New character"}).click();
