@@ -16,6 +16,7 @@ const ROUTES = [
 	["/party/:id", "party"],
 	["/homebrew", "homebrew"],
 	["/tools", "tools"],
+	["/users", "users"],
 	["/admin", "admin"],
 	["/account", "account"],
 ];

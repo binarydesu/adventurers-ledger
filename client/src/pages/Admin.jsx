@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
-import {get, post, put, patch} from "../lib/api.js";
+import {get, post, put} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {Spinner, Confirm} from "../components/ui.jsx";
@@ -84,17 +84,8 @@ export function AdminPage () {
 	const t = useT();
 	const {session, toast, setIdx} = useApp();
 	const [status, setStatus] = useState(null);
-	const [users, setUsers] = useState([]);
-	const [newUser, setNewUser] = useState("");
-	const [notice, setNotice] = useState(null);
-	// Temporary passwords by username, shown in the user row so they are not missed at the top of the page.
-	const [temp, setTemp] = useState({});
-	const [reg, setReg] = useState({registration: "closed", registrationCode: "", homebrewUploads: "admins"});
 	const load = useCallback(async () => {
-		const [s, u] = await Promise.all([get("/api/admin/status"), get("/api/admin/users")]);
-		setStatus(s);
-		setUsers(u.users);
-		setReg(r => ({...r, registration: s.registration, homebrewUploads: s.homebrewUploads}));
+		setStatus(await get("/api/admin/status"));
 	}, []);
 	useEffect(() => {
 		load().catch(e => toast(e.message, "error"));
@@ -112,7 +103,6 @@ export function AdminPage () {
 	};
 	return <div>
 		<h2 className="section-title">{t("admin.title")}</h2>
-		{notice ? <div className="alert alert-warning">{notice} <button className="btn btn-xs" onClick={() => setNotice(null)}>{t("common.close")}</button></div> : null}
 		<DataSourceForm onSaved={load} />
 		{status?.data?.state === "ready" ? <ContentPolicyPanel /> : null}
 		{status ? <div className="panel">
@@ -126,65 +116,6 @@ export function AdminPage () {
 				{status.data.stats ? <p className="muted">Network: {status.data.stats.network}, not modified: {status.data.stats.notModified}, cache hits: {status.data.stats.cacheHits}, errors: {status.data.stats.errors}</p> : null}
 			</div>
 		</div> : null}
-		<div className="panel">
-			<div className="panel__head"><h2 className="panel__title">{t("admin.registration")}</h2></div>
-			<form className="panel__body row" onSubmit={e => {
-				e.preventDefault();
-				act(() => put("/api/admin/settings", {registration: reg.registration, registrationCode: reg.registration === "code" ? reg.registrationCode : undefined, homebrewUploads: reg.homebrewUploads}), t("common.saved"));
-			}}>
-				<label className="row small">{t("admin.registration")}
-					<select value={reg.registration} onChange={e => setReg({...reg, registration: e.target.value})}>
-						{["closed", "code", "open"].map(r => <option key={r} value={r}>{t(`admin.registration.${r}`)}</option>)}
-					</select>
-				</label>
-				{reg.registration === "code" ? <input type="text" placeholder={t("admin.registrationCode")} value={reg.registrationCode} onChange={e => setReg({...reg, registrationCode: e.target.value})} minLength={8} /> : null}
-				<label className="row small">{t("admin.homebrewUploads")}
-					<select value={reg.homebrewUploads} onChange={e => setReg({...reg, homebrewUploads: e.target.value})}>
-						{["admins", "users"].map(r => <option key={r} value={r}>{t(`admin.homebrewUploads.${r}`)}</option>)}
-					</select>
-				</label>
-				<button className="btn btn-primary btn-sm">{t("common.save")}</button>
-			</form>
-		</div>
-		<div className="panel">
-			<div className="panel__head"><h2 className="panel__title">{t("admin.users")}</h2></div>
-			<div className="panel__body">
-				<form className="row mb" onSubmit={async e => {
-					e.preventDefault();
-					const res = await act(() => post("/api/admin/users", {username: newUser}));
-					if (res?.tempPassword) {
-							setNotice(t("admin.tempPassword", {name: res.user.username, password: res.tempPassword}));
-							setTemp(m => ({...m, [res.user.username]: res.tempPassword}));
-						}
-					setNewUser("");
-				}}>
-					<input type="text" placeholder={t("auth.username")} value={newUser} onChange={e => setNewUser(e.target.value)} required maxLength={32} />
-					<button className="btn btn-sm btn-primary">{t("admin.addUser")}</button>
-				</form>
-				<table className="table"><tbody>{users.map(u => <tr key={u.id}>
-					<td>{u.username}{u.disabled ? " (disabled)" : ""}
-							{temp[u.username] ? <div className="row small" role="status" data-testid="temp-password">
-								<span>{t("admin.tempPasswordRow")} <code>{temp[u.username]}</code></span>
-								<button type="button" className="btn btn-xs" onClick={() => setTemp(m => { const next = {...m}; delete next[u.username]; return next; })}>{t("admin.hideTempPassword")}</button>
-							</div> : null}
-						</td>
-					<td className="muted">{u.role}</td>
-					<td className="right">
-						{u.id !== session.user.id ? <>
-							<button className="btn btn-xs" onClick={() => act(() => patch(`/api/admin/users/${u.id}`, {role: u.role === "admin" ? "user" : "admin"}))}>{u.role === "admin" ? t("admin.makeUser") : t("admin.makeAdmin")}</button>{" "}
-							<button className="btn btn-xs" onClick={() => act(() => patch(`/api/admin/users/${u.id}`, {disabled: !u.disabled}))}>{u.disabled ? t("admin.enable") : t("admin.disable")}</button>{" "}
-							<button className="btn btn-xs" onClick={async () => {
-								const res = await act(() => patch(`/api/admin/users/${u.id}`, {resetPassword: true}));
-								if (res?.tempPassword) {
-										setNotice(t("admin.tempPassword", {name: u.username, password: res.tempPassword}));
-										setTemp(m => ({...m, [u.username]: res.tempPassword}));
-									}
-							}}>{t("admin.resetPassword")}</button>
-						</> : null}
-					</td>
-				</tr>)}</tbody></table>
-			</div>
-		</div>
 		<BackupPanel onRestored={() => {
 			load().catch(e => toast(e.message, "error"));
 			setTimeout(() => setIdx(null), 2500);
