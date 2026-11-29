@@ -47,3 +47,13 @@ test("a source with monsters only is in the source list, so that it can be block
 	assert.ok(!closed.monsterIndex.some(m => m.k === "moss toad|monbrew"));
 });
 
+test("the age of a weapon stays in the data, the age of a species does not", async () => {
+	const {dir} = await fixtureIndex();
+	const gear = {id: "b6", name: "Brew b6", data: {_meta: {sources: [{json: "AgeBrew", full: "Age Brew"}]},
+		baseitem: [{name: "Zap Rifle", source: "AgeBrew", type: "R", weapon: true, age: "futuristic"}],
+		race: [{name: "Elder Folk", source: "AgeBrew", speed: 30, size: ["M"], age: {mature: 20, max: 700}}]}};
+	const bundle = JSON.parse((await buildCompendium(new DataLoader({dir}), [gear], () => {})).json);
+	assert.equal(bundle.baseitem.find(i => i.name === "Zap Rifle").age, "futuristic");
+	assert.equal("age" in bundle.race.find(r => r.name === "Elder Folk"), false);
+});
+

@@ -284,3 +284,33 @@ test("feat choices leave out feats above the character level, keep a stored one,
 		idx.backgrounds.delete("open door|tst");
 	}
 });
+
+test("weapon mastery offers kinds of weapons: no silvered copies, no blocked sources", () => {
+	const sword = idx.baseitems.get("longsword|tst");
+	const extra = [
+		{...sword, name: "Longsword, Silver", source: "BRW"},
+		{...sword, name: "Longsword (Wooden Blade)", source: "BRW", dmg1: "1d6"},
+		{...sword, name: "Longsword, Hooked", source: "BRW", mastery: ["Nick|TST"]},
+		{...sword, name: "Shut Out Blade", source: "NOPE"},
+	];
+	const keyOf = w => `${w.name}|${w.source}`.toLowerCase();
+	for (const w of extra) idx.baseitems.set(keyOf(w), w);
+	try {
+		const sourcePolicy = {mode: "blacklist", list: ["NOPE"]};
+		const offered = char => evaluate(char, idx, {sourcePolicy}).pools.find(x => x.id === "mastery").options.map(o => o.value);
+		const options = offered(fighter5());
+		assert.ok(options.includes("longsword|tst") && options.includes("longsword, hooked|brw"), "another mastery is another kind");
+		for (const key of ["longsword, silver|brw", "longsword (wooden blade)|brw", "shut out blade|nope"]) assert.ok(!options.includes(key), key);
+		// An answer from before stays in the list, so that nothing disappears without a word.
+		const old = {...fighter5(), pools: {mastery: ["longsword, silver|brw", "dagger|tst"]}};
+		assert.ok(offered(old).includes("longsword, silver|brw"));
+		// The mastery counts for every weapon of the kind, whichever of them was chosen.
+		const carried = (char, ref) => evaluate({...char, inventory: [{id: "x", ref, qty: 1, equipped: true}]}, idx, {sourcePolicy}).sheet.attacks.find(a => a.ref === ref)?.mastery;
+		assert.deepEqual(carried(fighter5(), "longsword, silver|brw"), ["Sap"]);
+		assert.deepEqual(carried(old, "longsword|tst"), ["Sap"]);
+		assert.deepEqual(carried(fighter5(), "longsword, hooked|brw"), []);
+	} finally {
+		for (const w of extra) idx.baseitems.delete(keyOf(w));
+	}
+});
+

@@ -774,6 +774,12 @@ label.brew-name { cursor: pointer; }
 .backup-table td { text-align: right; width: 5.5em; }
 .backup-table thead th:not(:first-child) { text-align: right; }
 /* --- Companions and Wild Shape (Companions.jsx) --- */
+.mastery-rules summary { cursor: pointer; }
+.mastery-rules dl { margin: 6px 0 0; }
+.mastery-rules dl > div { display: grid; grid-template-columns: 90px 1fr; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--c-border-row); }
+.mastery-rules dt { font-weight: 700; }
+.mastery-rules dd { margin: 0; }
+.mastery-rules dd p { margin: 0 0 4px; }
 .mon-mini { margin-top: 6px; }
 /* Fixed columns, so that the Wild Shape box and every companion card line up in the same way. */
 .mon-actions { table-layout: fixed; width: 100%; margin: 6px 0 0; }

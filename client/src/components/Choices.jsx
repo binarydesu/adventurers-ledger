@@ -1,4 +1,5 @@
 // Generic renderers for the engine's choices and selection pools.
+import {MasteryPicker} from "./MasteryPicker.jsx";
 import {useMemo, useState} from "react";
 import {useT} from "../i18n/index.js";
 import {useApp} from "../lib/app.jsx";
@@ -311,7 +312,9 @@ export function PoolCard ({pool, char, onChange, sourcePolicy, compact}) {
 			const o = pool.options.find(x => x.value === v);
 			return <button type="button" key={v} className="chip on" title={t("common.remove")} onClick={() => toggle(v)}>{o?.label || v} {"✕"}</button>;
 		})}{!pool.options.length && pool.kind === "spell" ? <span className="small muted">{t("pool.selectFromBook")}</span> : !value.length ? <span className="small muted">{t("filter.nothingChosen")}</span> : null}</div>
-		{open && pool.options.length && (isSpell || pool.kind === "optionalfeature") && pool.options.length > LIST_THRESHOLD ? <div className="mt">
+		{open && pool.options.length && pool.kind === "mastery" ? <div className="mt">
+			<MasteryPicker pool={pool} onToggle={toggle} full={full} />
+		</div> : open && pool.options.length && (isSpell || pool.kind === "optionalfeature") && pool.options.length > LIST_THRESHOLD ? <div className="mt">
 			<EntityPickList options={pool.options} value={value} limit={pool.limit} kind={pool.kind} onToggle={toggle} />
 		</div> : open && pool.options.length ? <div className="mt">
 			{pool.options.length > 12 ? <input type="search" placeholder={t("common.search")} value={q} onChange={e => setQ(e.target.value)} className="mb" /> : null}

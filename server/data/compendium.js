@@ -18,7 +18,8 @@ const STRIP_PROPS = new Set([
 function strip (ent) {
 	if (!ent || typeof ent !== "object") return ent;
 	const out = {};
-	for (const [k, v] of Object.entries(ent)) if (!STRIP_PROPS.has(k)) out[k] = v;
+	// A text in "age" is the age of a weapon ("modern"): the shop and the weapon list use it. A species has an object.
+	for (const [k, v] of Object.entries(ent)) if (!STRIP_PROPS.has(k) || (k === "age" && typeof v === "string")) out[k] = v;
 	return out;
 }
 

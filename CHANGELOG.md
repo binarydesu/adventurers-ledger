@@ -11,6 +11,7 @@
 - Companions and Wild Shape have a monster browser like the 5etools bestiary, in place of the two search boxes. It has columns for name, CR, type, size and source, and filters for CR, type, size, movement and source. A row shows the stat block. The Wild Shape dialog starts with the limits of your druid level. "My limits" brings these filters back, and the button "Show all monsters" clears them (it replaces the check box). In stacked dialogs, the Escape key now closes only the top one.
 - After damage during concentration, a box below the hit points asks for the Constitution saving throw. The DC is half the damage, at least 10, and at most 30 with the 2024 rules. Roll there or with real dice. A wrong damage number is corrected in the box, and the hit points follow. War Caster gives advantage, and a Wild Shape form uses its own Constitution.
 - The spell filter spells out the components: "V (Verbal)", "S (Somatic)" and "M (Material)".
+- The choice of weapon mastery is a list with columns for weapon, mastery, damage, category and source, with filters, in place of a field of buttons. A list explains each mastery property. Silvered and wooden copies of a weapon are no choices of their own, and a choice counts for them. Modern and futuristic firearms show on request.
 - The Wild Shape box and the companion cards show the attacks of a monster in columns for to hit, damage and range, like the Attacks table of the sheet. Its further actions and its traits follow below. A stat block without attacks says so.
 - The game master prepares loot drops on the party page: coins, items and bags with items in them. After a fight, "Drop all" or the button of one entry moves the loot into the party treasury. Only then do the players see it. The server sends prepared loot to the game master only.
 - A bag in the treasury opens and shows what is inside. Players take single items out of it, or take the bag with everything in it.
@@ -47,6 +48,8 @@
 
 **Fixed**
 
+- The choice of weapon mastery now follows the allowed sources, like the other lists.
+- The shop leaves out items of later ages again. The data build had removed the age of an item, so that the shop could not see it.
 - A second damage of a monster attack after "or" no longer shows as added damage. It has its own line with its condition. An attack that can be thrown shows both of its ranges.
 - Stat blocks read again as in the books, for example "Melee Attack Roll: +5, reach 5 ft. Hit: 8 damage." Before, they showed codes such as "m" or left words out.
 - A source with monsters only is in the source lists of the content settings and of a party, so that a block or a blocklist import reaches its monsters. Homebrew monsters now follow the same source rule as other homebrew entries.
