@@ -356,7 +356,7 @@ test("filter dialog: group buttons, combine switch, hide and the summary pills",
 	// The groups come from the data of the list.
 	await expect(groupChip("Casting time", "Action")).toBeVisible();
 	await expect(groupChip("Duration", "Instantaneous")).toBeVisible();
-	await expect(groupChip("Components", "V")).toBeVisible();
+	for (const name of ["V (Verbal)", "S (Somatic)"]) await expect(groupChip("Components", name)).toBeVisible();
 	// Two groups with AND: fewer rows than with the first group alone.
 	await groupChip("Level", "1").click();
 	const level1 = await page.evaluate(() => Number(document.querySelector(".flist__count").textContent.split("/")[0]));
