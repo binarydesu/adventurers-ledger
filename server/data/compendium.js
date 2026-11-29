@@ -7,6 +7,7 @@ import zlib from "node:zlib";
 import {resolveCopies, expandVersions} from "./copy.js";
 import {SOURCE_NAMES} from "../../shared/source-names.js";
 import {entKey, deepClone, crToNumber, crToPb, abilityMod} from "../../shared/util.js";
+import {buildMonsterStat, speedNumbers} from "./monster-stat.js";
 
 const STRIP_PROPS = new Set([
 	"page", "otherSources", "referenceSources", "additionalSources", "hasFluff", "hasFluffImages", "fluff",
@@ -250,6 +251,14 @@ function buildImageIndex (fluffLists) {
 	return out;
 }
 
+/** Speed for the monster index: only the kinds of movement the monster has, e.g. {walk: 30, fly: 60}. */
+function compactSpeed (speed) {
+	const sp = speedNumbers(speed);
+	const out = {};
+	for (const k of ["walk", "fly", "swim", "climb", "burrow"]) if (sp[k]) out[k] = sp[k];
+	return out;
+}
+
 function buildMonsterIndex (monsters) {
 	return monsters
 		.filter(m => m?.name && m?.source)
@@ -266,6 +275,8 @@ function buildMonsterIndex (monsters) {
 			hpFormula: m.hp?.formula ?? null,
 			dex: m.dex ?? 10,
 			init: monsterInitBonus(m),
+			speed: compactSpeed(m.speed),
+			abil: ["str", "dex", "con", "int", "wis", "cha"].map(a => (Number.isInteger(m[a]) ? m[a] : 10)),
 			passive: m.passive ?? null,
 			edition: editionOf(m),
 			token: monsterToken(m),
@@ -506,13 +517,17 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 
 	// Monsters for the initiative tracker (server-side search only).
 	let monsterIndex = [];
+	let monsterStats = [];
 	try {
 		if (bestiaryFiles?.error) throw bestiaryFiles.error;
 		const monstersRaw = [];
 		for (const f of bestiaryFiles) for (const m of f.monster || []) monstersRaw.push(m);
 		for (const brew of brews) for (const m of brew.data?.monster || []) if (m && typeof m === "object") monstersRaw.push({...m, _brew: brew.id});
 		const monsters = resolveCopies(monstersRaw, idNameSource, copyNameSource, []);
-		monsterIndex = buildMonsterIndex(monsters.filter(m => m?.source && policy.allowSource(m.source) && !policy.blocks("monster", m)));
+		const allowed = monsters.filter(m => m?.source && policy.allowSource(m.source) && !policy.blocks("monster", m));
+		monsterIndex = buildMonsterIndex(allowed);
+		// Stat blocks for companion cards and Wild Shape forms (served one by one, never in the bundle).
+		monsterStats = allowed.filter(m => m?.name && m?.source).map(m => buildMonsterStat(m, entKey(m.name, m.source))).filter(Boolean);
 		log(`Bestiary: ${monsterIndex.length} monsters indexed`);
 	} catch (e) {
 		warnings.push(`Bestiary not loaded: ${e.message}`);
@@ -524,7 +539,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 	collectImagePaths(out, imagePaths);
 	for (const m of monsterIndex) if (m.token) imagePaths.add(m.token);
 
-	return {bundle, json, gzip, etag, sources, monsterIndex, imagePaths: [...imagePaths], warnings};
+	return {bundle, json, gzip, etag, sources, monsterIndex, monsterStats, imagePaths: [...imagePaths], warnings};
 }
 
 // ---------------------------------------------------------------------------------------------
