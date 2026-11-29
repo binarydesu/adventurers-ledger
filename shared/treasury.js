@@ -225,12 +225,15 @@ export function creditCoins (charData, coins) {
  * The character with `qty` of a loot item in its inventory. Input is not changed.
  * An item with a key from the item index becomes a normal entry (and joins an entry of the same item).
  * An item without a key becomes a custom item with the note as its description.
+ * `bag` makes a new entry that is a bag. `container` is the id of the bag that the item goes into.
+ * An item joins only an entry in the same place that is no bag.
  */
-export function creditItem (charData, item, qty, entryId) {
+export function creditItem (charData, item, qty, entryId, {bag = false, container = null} = {}) {
 	const next = structuredClone(charData);
 	const inv = Array.isArray(next.inventory) ? next.inventory : [];
-	if (item.key) {
-		const same = inv.find(e => e.ref === item.key && !e.custom && !e.variant);
+	const place = {...(bag ? {bag: true} : {}), ...(container ? {container} : {})};
+	if (item.key && !bag) {
+		const same = inv.find(e => e.ref === item.key && !e.custom && !e.variant && !e.bag && (e.container ?? null) === container && !inv.some(x => x.container === e.id));
 		if (same) {
 			const n = (same.qty ?? 1) + qty;
 			if (n > TREASURY_LIMITS.itemQty) throw new TreasuryError("the character cannot carry that many");
@@ -240,18 +243,21 @@ export function creditItem (charData, item, qty, entryId) {
 		}
 	}
 	if (inv.length >= TREASURY_LIMITS.inventory) throw new TreasuryError("the inventory of the character is full");
-	if (item.key) inv.push({id: entryId, ref: item.key, qty, equipped: false, attuned: false, notes: item.note});
-	else inv.push({id: entryId, custom: {name: item.name, description: item.note}, qty, equipped: false, attuned: false, notes: null});
+	if (item.key) inv.push({id: entryId, ref: item.key, qty, equipped: false, attuned: false, notes: item.note, ...place});
+	else inv.push({id: entryId, custom: {name: item.name, description: item.note}, qty, equipped: false, attuned: false, notes: null, ...place});
 	next.inventory = inv;
 	return next;
 }
 
 /**
  * The character with an entry of the treasury in its inventory: `qty` of an item, or a bag together with
- * everything in it. `makeId` returns a new inventory id for each call. Input is not changed.
+ * everything in it. The bag arrives as a bag, with its contents inside.
+ * `makeId` returns a new inventory id for each call. Input is not changed.
  */
 export function creditEntry (charData, entry, qty, makeId) {
-	let next = creditItem(charData, entry, qty, makeId());
-	for (const inner of entry.contents || []) next = creditItem(next, inner, inner.qty, makeId());
+	if (!entry.contents) return creditItem(charData, entry, qty, makeId());
+	const bagId = makeId();
+	let next = creditItem(charData, entry, qty, bagId, {bag: true});
+	for (const inner of entry.contents) next = creditItem(next, inner, inner.qty, makeId(), {container: bagId});
 	return next;
 }

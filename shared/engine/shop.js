@@ -1,6 +1,7 @@
 // Buying equipment. All sums are in copper pieces, which is also how the 5etools data gives item values.
 // Pure functions: they return changed copies and never change what they get.
 import {newItemId} from "./item-id.js";
+import {removeEntries} from "./bags.js";
 
 export const COIN_VALUES = {cp: 1, sp: 10, ep: 50, gp: 100, pp: 1000};
 const COINS = Object.keys(COIN_VALUES); // From the smallest to the largest.
@@ -95,6 +96,6 @@ export function giveBack (char, entryId, price) {
 	if (!entry || entry.qty < 1) return null;
 	const inventory = entry.qty > 1
 		? char.inventory.map(e => (e.id === entryId ? {...e, qty: e.qty - 1} : e))
-		: char.inventory.filter(e => e.id !== entryId);
+		: removeEntries(char.inventory, [entryId]);
 	return {...char, inventory, currency: receive(char.currency, price)};
 }

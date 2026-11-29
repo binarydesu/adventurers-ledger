@@ -7,6 +7,7 @@ import {classKey, subclassKey, getClassFeature, getSubclassFeature, getEntity, f
 import {makeSourceFilter, fitsRuleset} from "./sources.js";
 import {RESOURCE_COLUMNS, FEATURE_RESOURCES, AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
 import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, toolOptionItems} from "./items.js";
+import {isBag, isContainerItem, isWeightlessBag} from "./bags.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -1090,8 +1091,11 @@ export class Evaluation {
 				this.warn("warn.unknownItem", {ref: entry?.ref || entry?.base});
 				continue;
 			}
-			this.inventory.push({entry, item, active: itemActive(entry, item)});
+			this.inventory.push({entry, item, active: itemActive(entry, item), bag: isBag(entry, item), container: null});
 		}
+		// A reference counts only from something that is no bag to a bag. A bag changes nothing but the weight.
+		const bagIds = new Set(this.inventory.filter(i => i.bag).map(i => i.entry.id));
+		for (const i of this.inventory) if (!i.bag && bagIds.has(i.entry.container)) i.container = i.entry.container;
 		this.attunedCount = this.inventory.filter(i => i.entry.attuned && i.item.reqAttune).length;
 		if (this.attunedCount > 3) this.warn("warn.attunement", {count: this.attunedCount});
 		for (const {item, active} of this.inventory) {
@@ -1349,10 +1353,16 @@ export class Evaluation {
 			return {key: ck, name: cls?.name, source: cls?.source, level: this.classLevels.get(ck), subclass: sub ? {key: subclassKey(sub), name: sub.name, shortName: sub.shortName} : null, hitDie: cls?.hd?.faces || 8};
 		});
 
+		const round = n => Math.round(n * 100) / 100;
+		const weightOf = ({entry, item}) => (Number(item.weight) || 0) * clampInt(entry.qty, 0, 9999, 1);
+		const inBags = new Map(); // bag id -> weight of its contents
+		for (const i of this.inventory) if (i.container) inBags.set(i.container, (inBags.get(i.container) || 0) + weightOf(i));
+		// The contents of a Bag of Holding and the like add nothing. A bag with quantity 0 is not there.
+		const weightless = new Set(this.inventory.filter(i => i.bag && isWeightlessBag(i.item) && clampInt(i.entry.qty, 0, 9999, 1) > 0).map(i => i.entry.id));
 		const carry = (() => {
 			const sizeMult = {T: 0.5, S: 1, M: 1, L: 2, H: 4, G: 8}[this.size || "M"] || 1;
-			const weight = this.inventory.reduce((a, {entry, item}) => a + (Number(item.weight) || 0) * clampInt(entry.qty, 0, 9999, 1), 0);
-			return {capacity: this.scores.str * 15 * sizeMult, weight: Math.round(weight * 100) / 100};
+			const weight = this.inventory.reduce((a, i) => a + (weightless.has(i.container) ? 0 : weightOf(i)), 0);
+			return {capacity: this.scores.str * 15 * sizeMult, weight: round(weight)};
 		})();
 
 		const extraAttacks = this.named.reduce((m, n) => Math.max(m, EXTRA_ATTACK_FEATURES[lc(n.name)] || 1), 1);
@@ -1390,7 +1400,7 @@ export class Evaluation {
 			attacksPerAction: extraAttacks,
 			spellcasting,
 			resources,
-			inventory: this.inventory.map(({entry, item, active}) => ({id: entry.id, name: item.name, source: item.source, qty: clampInt(entry.qty, 0, 9999, 1), equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), reqAttune: Boolean(item.reqAttune), active, weight: item.weight || 0, type: itemTypeCode(item), entries: item.entries || [], custom: Boolean(item.custom)})),
+			inventory: this.inventory.map(({entry, item, active, bag, container}) => ({id: entry.id, name: item.name, source: item.source, qty: clampInt(entry.qty, 0, 9999, 1), equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), reqAttune: Boolean(item.reqAttune), active, weight: item.weight || 0, type: itemTypeCode(item), entries: item.entries || [], custom: Boolean(item.custom), bag, container, ...(bag ? {contentWeight: round(inBags.get(entry.id) || 0), weightless: isWeightlessBag(item), dataBag: isContainerItem(item)} : {})})),
 			attunement: {count: this.attunedCount, max: 3},
 			carry,
 			exhaustion,
