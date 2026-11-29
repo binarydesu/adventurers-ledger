@@ -57,6 +57,13 @@ export function HomebrewBrowser ({installedSources, upload, finish, bulk = false
 				used.get(path).push(prop);
 			}
 		}
+		// The source ids of each file. The server stores these ids. The short names in the metadata often differ
+		// ("GH:PG'24" for "GrimHollowPG24"), so they cannot tell whether a file is on the server.
+		const idsOf = new Map();
+		for (const [id, path] of Object.entries(index.sources || {})) {
+			if (!idsOf.has(path)) idsOf.set(path, []);
+			idsOf.get(path).push(id);
+		}
 		let skipped = 0;
 		const out = [];
 		for (const [path, ts] of Object.entries(index.times || {})) {
@@ -73,7 +80,7 @@ export function HomebrewBrowser ({installedSources, upload, finish, bulk = false
 			const title = semi >= 0 ? base.slice(semi + 2) : base;
 			const m = index.meta?.[path.slice(slash + 1)] || {};
 			const abbrs = Array.isArray(m.a) ? m.a.map(String) : [];
-			const installed = abbrs.some(a => installedSources.has(a.toLowerCase()));
+			const installed = [...(idsOf.get(path) || []), ...abbrs].some(id => installedSources.has(String(id).toLowerCase()));
 			const edition = m.e === 1 ? "2024" : "2014";
 			const status = typeof m.s === "string" ? m.s : "";
 			out.push({

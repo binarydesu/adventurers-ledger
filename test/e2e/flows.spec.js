@@ -732,7 +732,8 @@ test("homebrew: load all partner content in one step (repository mocked)", async
 	// Two partner files, one of which needs a third file, and a file that is no partner content. A broken
 	// partner file must not stop the others.
 	const paths = {one: "spell/Tester; Partner One.json", two: "spell/Tester; Partner Two.json", base: "spell/Tester; Partner Base.json", other: "spell/Tester; Not A Partner.json", broken: "spell/Tester; Partner Broken.json"};
-	const meta = (title, abbr, partner) => [`Tester; ${title}.json`, {n: [title], a: [abbr], e: 1, ...(partner ? {p: 1} : {})}];
+	// As in the real index, the short name ("GH:PG'24") differs from the source id ("GrimHollowPG24").
+	const meta = (title, id, partner) => [`Tester; ${title}.json`, {n: [title], a: [`${id}:short`], e: 1, ...(partner ? {p: 1} : {})}];
 	const files = {
 		"_generated/index-meta.json": Object.fromEntries([meta("Partner One", "PONE", true), meta("Partner Two", "PTWO", true), meta("Partner Base", "PBASE", false), meta("Not A Partner", "NOPE", false), meta("Partner Broken", "PBRK", true)]),
 		"_generated/index-props.json": {spell: Object.fromEntries(Object.values(paths).map(p => [p, "spell"]))},
