@@ -128,13 +128,48 @@ export function stripTags (str) {
 	let out = str;
 	// Repeat to handle nesting.
 	for (let i = 0; i < 6 && out.includes("{@"); ++i) {
-		out = out.replace(/\{@(\w+)\s+([^{}]*?)\}/g, (m, tag, body) => tagDisplayText(tag, body));
+		// Some tags have no text of their own, for example {@h} for "Hit: ".
+		out = out.replace(/\{@(\w+)(?:\s+([^{}]*?))?\}/g, (m, tag, body = "") => tagDisplayText(tag, body));
 	}
 	return out;
 }
 
+const ATTACK_RANGES = new Map([["m", "Melee"], ["r", "Ranged"]]);
+const ATTACK_KINDS = new Map([["w", "Weapon"], ["s", "Spell"]]);
+const SAVE_ABILITIES = new Map([["str", "Strength"], ["dex", "Dexterity"], ["con", "Constitution"], ["int", "Intelligence"], ["wis", "Wisdom"], ["cha", "Charisma"]]);
+const ORDINALS = new Map([["1", "First"], ["2", "Second"], ["3", "Third"], ["4", "Fourth"]]);
+
+/** "{@atkr m,r}" is "Melee or Ranged Attack Roll:", and the 2014 form "{@atk mw}" is "Melee Weapon Attack:". */
+function attackText (body, end) {
+	const codes = body.split(",").map(c => c.trim().toLowerCase());
+	const ranges = [...new Set(codes.map(c => ATTACK_RANGES.get(c[0])).filter(Boolean))].join(" or ");
+	const kind = ATTACK_KINDS.get(codes[0]?.[1]);
+	return [ranges, kind, end].filter(Boolean).join(" ");
+}
+
+/** The words of the tags that a stat block uses in place of fixed phrases. null for every other tag. */
+function statBlockText (tag, body) {
+	const arg = body.trim().toLowerCase();
+	switch (tag) {
+		case "atk": return attackText(body, "Attack:");
+		case "atkr": return attackText(body, "Attack Roll:");
+		case "h": return "Hit: ";
+		case "hom": return "Hit or Miss: ";
+		case "actSave": return `${SAVE_ABILITIES.get(arg) || ""} Saving Throw:`.trim();
+		case "actSaveFail": return `${ORDINALS.has(arg) ? `${ORDINALS.get(arg)} ` : ""}Failure:`;
+		case "actSaveFailBy": return `Failure by ${arg.replace(/\D/g, "")} or More:`;
+		case "actSaveSuccess": return "Success:";
+		case "actSaveSuccessOrFail": return "Failure or Success:";
+		case "actTrigger": return "Trigger:";
+		case "actResponse": return "Response:";
+		default: return null;
+	}
+}
+
 /** Display text for a tag body, following the 5etools convention (third pipe part is display text). */
 export function tagDisplayText (tag, body) {
+	const words = statBlockText(tag, String(body));
+	if (words !== null) return words;
 	const parts = String(body).split("|");
 	switch (tag) {
 		case "b": case "bold": case "i": case "italic": case "u": case "s": case "strike": case "sup": case "sub": case "kbd": case "code": case "note": case "tip":
