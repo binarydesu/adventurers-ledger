@@ -4,6 +4,8 @@
 
 **Added**
 
+- The Class step of the builder has a list for the level of the character, from 1 to 20. All levels up to it come in one step, and their decisions open. A lower level keeps the answers, so that a higher level brings them back. A character with more than one class changes levels with "Add level" and "Remove last level".
+- Coins have small pictures in five metals on the sheet, in the item lists, in the shop and in the party treasury. The coins are now the first section of the Inventory tab. The shop pays with gold, silver and copper first.
 - A button "Party" on every roster card puts an existing character into one of your parties, or into a party with an invite code, and takes it out again.
 - A tool choice shows what the chosen tool does, with a button for the full entry. A click anywhere in a list row shows the entry, not only a click on the name.
 - On the sheet, the hit point box has a field for the current hit points and a field for the temporary hit points. In the first field, "-5" is damage (temporary hit points go first), "+8" is healing, and "=12" or a plain number sets the value. Heroic inspiration is a star that you click. Spell slots and pact slots are orbs and class resources are gems, and a large pool has a meter and a field for a typed change. Hit dice show one symbol for each die that is left. The boxes at the top of the sheet line up their titles, values and captions.

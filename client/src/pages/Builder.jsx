@@ -9,7 +9,7 @@ import {ListDetail} from "../components/ListDetail.jsx";
 import {EntityView} from "../components/EntityView.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {ChoiceList} from "../components/Choices.jsx";
-import {fill, pick, open} from "@shared/engine/decisions.js";
+import {fill, pick, open, setLevel} from "@shared/engine/decisions.js";
 import {availableOptions, assignArray, STANDARD_ARRAY, classAbilityPriority} from "@shared/engine/randomize.js";
 import {equipmentLines, equipmentTypeChoices, replaceStartingEquipment, itemGroupChoices, itemRefName, humanizeEquipmentType} from "@shared/engine/equipment.js";
 import {ShopPanel} from "../components/Shop.jsx";
@@ -152,11 +152,19 @@ function ClassStep ({ctx}) {
 	};
 	const multiclass = new Set(levels.map(l => l.class)).size > 1;
 	return <>
-		{levels.length ? <div className="panel"><div className="panel__body row">
-			<b>{t("builder.levels")}:</b> {result.sheet.classes.map(c => `${c.name} ${c.level}${c.subclass ? ` (${c.subclass.name})` : ""}`).join(" / ")}
-			<span className="grow" />
-			<button className="btn btn-sm btn-primary" onClick={() => navigate(`/c/${ctx.id}/levelup`)}>{t("builder.addLevel")}</button>
-			{levels.length > 1 ? <button className="btn btn-sm" onClick={() => update({...char, levels: levels.slice(0, -1)})}>{t("builder.removeLevel")}</button> : null}
+		{levels.length ? <div className="panel"><div className="panel__body">
+			<div className="row builder__levels">
+				{multiclass ? <b>{t("builder.levels")}:</b> : <label className="row"><b>{t("builder.startLevel")}</b>
+					{/* A list, not a number field: while "12" is typed, a number field would first set level 1. */}
+					<select value={levels.length} aria-label={t("builder.startLevelName")} onChange={e => update(setLevel(char, idx, Number(e.target.value), {sourcePolicy: ctx.policy}).char)}>
+						{Array.from({length: 20}, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+					</select></label>}
+				<span>{result.sheet.classes.map(c => `${c.name} ${c.level}${c.subclass ? ` (${c.subclass.name})` : ""}`).join(" / ")}</span>
+				<span className="grow" />
+				<button className="btn btn-sm" onClick={() => navigate(`/c/${ctx.id}/levelup`)}>{t("builder.addLevel")}</button>
+				{multiclass ? <button className="btn btn-sm" onClick={() => update({...char, levels: levels.slice(0, -1)})}>{t("builder.removeLevel")}</button> : null}
+			</div>
+			{multiclass ? null : <p className="small muted">{t(levels.length > 1 ? "builder.startLevelHp" : "builder.startLevelHint")}</p>}
 		</div></div> : null}
 		{!multiclass ? <PickStep chosenItem={items.find(i => i.key === firstKey) || null} detail={renderDetail}
 			list={after => <ListDetail listLabel={t("builder.step.class")} items={items} chosenKey={firstKey} onChoose={key => {

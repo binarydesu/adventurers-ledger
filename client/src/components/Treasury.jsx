@@ -4,6 +4,7 @@ import {get, post, patch, del} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {Modal, IntField} from "./ui.jsx";
+import {CoinName} from "./Coins.jsx";
 import {entKey} from "@shared/util.js";
 import {COINS} from "@shared/treasury.js";
 
@@ -25,7 +26,7 @@ const amountText = (c, signed = false) => ["pp", "gp", "ep", "sp", "cp"].filter(
 function CoinFields ({form, onChange, label, max}) {
 	const t = useT();
 	return <div className="row treasury__coins" role="group" aria-label={label}>
-		{COINS.map(k => <label key={k} className="row small">{k.toUpperCase()}
+		{COINS.map(k => <label key={k} className="row small"><CoinName type={k} />
 			<input type="number" inputMode="numeric" min={0} max={max ?? 1e9} step={1} value={form[k]} aria-label={t("treasury.coinField", {coin: k.toUpperCase()})} onChange={e => onChange({...form, [k]: e.target.value})} style={{width: 84}} />
 		</label>)}
 	</div>;
@@ -106,7 +107,7 @@ export function Treasury ({party, treasury, onChange}) {
 		<div className="panel__head"><h3 className="panel__title">{t("treasury.title")}</h3></div>
 		<div className="panel__body">
 			<div className="stat-row treasury__stats" aria-label={t("treasury.coins")}>
-				{["pp", "gp", "ep", "sp", "cp"].map(k => <div key={k} className="stat"><div className="label">{k.toUpperCase()}</div><div className="value" data-testid={`treasury-${k}`}>{treasury.coins[k]}</div></div>)}
+				{["pp", "gp", "ep", "sp", "cp"].map(k => <div key={k} className="stat"><div className="label"><CoinName type={k} /></div><div className="value" data-testid={`treasury-${k}`}>{treasury.coins[k]}</div></div>)}
 			</div>
 
 			{isDm ? <div className="mb">
