@@ -6,26 +6,29 @@ import {useT} from "../i18n/index.js";
 import {IntField} from "./ui.jsx";
 import {EntityView} from "./EntityView.jsx";
 import {FilterList, itemColumns, itemFilterDefs, itemRow} from "./FilterList.jsx";
-import {walletCp, priceOf, formatCp, buy, giveBack, forSale} from "@shared/engine/shop.js";
+import {walletCp, priceOf, buy, giveBack, forSale} from "@shared/engine/shop.js";
+import {Money, CoinName, COIN_ORDER} from "./Coins.jsx";
 import {makeSourceFilter} from "@shared/engine/sources.js";
 import {entKey} from "@shared/util.js";
 
-const COINS = ["cp", "sp", "ep", "gp", "pp"];
 const isMagic = item => Boolean(item.rarity) && item.rarity !== "none";
 
-/** The shop behind a button, because its list is long. */
-export function ShopPanel ({char, update, policy}) {
+/**
+ * The shop behind a button, because its list is long. `coinFields` adds fields for the coins: the builder needs
+ * them, the Inventory tab has them above the shop already.
+ */
+export function ShopPanel ({char, update, policy, coinFields = true}) {
 	const t = useT();
 	const [open, setOpen] = useState(false);
 	return <div className="panel">
 		<div className="panel__head"><h3 className="panel__title">{t("shop.title")}</h3><span className="grow" />
 			<button type="button" className="btn btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t("shop.close") : t("shop.open")}</button>
 		</div>
-		{open ? <div className="panel__body"><Shop char={char} update={update} policy={policy} /></div> : null}
+		{open ? <div className="panel__body"><Shop char={char} update={update} policy={policy} coinFields={coinFields} /></div> : null}
 	</div>;
 }
 
-function Shop ({char, update, policy}) {
+function Shop ({char, update, policy, coinFields}) {
 	const t = useT();
 	const {idx, setPopover} = useApp();
 	const [magic, setMagic] = useState(false);
@@ -49,11 +52,7 @@ function Shop ({char, update, policy}) {
 		}
 		return [...found];
 	}, [idx, char.ruleset, policy]);
-	// The price shows in coins ("1 cp"), not as a fraction of a gold piece.
-	const rows = useMemo(() => goods.filter(([, item]) => magic || !isMagic(item)).map(([key, item]) => {
-		const row = itemRow(item, key);
-		return {...row, cells: {...row.cells, cost: formatCp(priceOf(item))}};
-	}), [goods, magic]);
+	const rows = useMemo(() => goods.filter(([, item]) => magic || !isMagic(item)).map(([key, item]) => itemRow(item, key)), [goods, magic]);
 	const filters = useMemo(() => itemFilterDefs(rows, t), [rows, t]);
 	const priceOfRow = r => priceOf(r.entity.entity);
 
@@ -78,19 +77,19 @@ function Shop ({char, update, policy}) {
 	return <div className="shop">
 		<p className="small muted">{t("shop.intro")}</p>
 		<div className="row mb shop__money">
-			<span>{t("shop.money")} <b data-testid="shop-money">{formatCp(wallet)}</b></span>
-			{COINS.map(coin => <label key={coin} className="row small">{coin.toUpperCase()}
+			<span>{t("shop.money")} <b data-testid="shop-money"><Money cp={wallet} /></b></span>
+			{coinFields ? COIN_ORDER.map(coin => <label key={coin} className="row small"><CoinName type={coin} />
 				<IntField min={0} max={1e9} value={char.currency?.[coin] || 0} aria-label={t("shop.coin", {coin: coin.toUpperCase()})} onCommit={n => update({...char, currency: {cp: 0, sp: 0, ep: 0, gp: 0, pp: 0, ...char.currency, [coin]: n}})} />
-			</label>)}
+			</label>) : null}
 		</div>
-		{!wallet ? <p className="small"><span className="tag tag-optional">{t("shop.noMoneyTag")}</span> {t("shop.noMoney")}</p> : null}
+		{!wallet ? <p className="small"><span className="tag tag-optional">{t("shop.noMoneyTag")}</span> {t(coinFields ? "shop.noMoney" : "shop.noMoneyAbove")}</p> : null}
 		{bought.length ? <div className="shop__bought mb">
 			<h4 className="rd__h">{t("shop.bought")}</h4>
 			<table className="table"><thead><tr><th>{t("filter.col.name")}</th><th>{t("shop.qty")}</th><th>{t("shop.each")}</th><th>{t("shop.sum")}</th><th /></tr></thead><tbody>
-				{bought.map(b => <tr key={b.entryId}><td>{b.name}</td><td>{b.qty}</td><td>{formatCp(b.price)}</td><td>{formatCp(b.price * b.qty)}</td>
+				{bought.map(b => <tr key={b.entryId}><td>{b.name}</td><td>{b.qty}</td><td><Money cp={b.price} /></td><td><Money cp={b.price * b.qty} /></td>
 					<td className="right"><button type="button" className="btn btn-xs" aria-label={t("shop.returnOne", {name: b.name})} onClick={() => takeBack(b)}>{t("shop.return")}</button></td></tr>)}
 			</tbody></table>
-			<p className="small">{t("shop.spent", {amount: formatCp(spent)})} <span className="muted">{t("shop.returnHint")}</span></p>
+			<p className="small">{t("shop.spent")} <Money cp={spent} /> <span className="muted">{t("shop.returnHint")}</span></p>
 		</div> : null}
 		<label className="row small mb"><input type="checkbox" checked={magic} onChange={e => setMagic(e.target.checked)} /> {t("shop.magic")}</label>
 		<FilterList rows={rows} columns={itemColumns(t)} filters={filters}

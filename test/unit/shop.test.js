@@ -22,7 +22,12 @@ test("shop: sums are in copper pieces", () => {
 	assert.equal(formatCp(0), "0 gp");
 });
 
-test("shop: paying keeps the amount exact, and small coins go first", () => {
+test("shop: paying keeps the amount exact, and gold, silver and copper pay as at a counter", () => {
+	// A price that the gold covers leaves the other coins alone.
+	assert.deepEqual(pay(coins({cp: 7, sp: 14, ep: 2, gp: 136, pp: 3}), 1500), coins({cp: 7, sp: 14, ep: 2, gp: 121, pp: 3}));
+	// Without enough gold, silver and copper help out before electrum and platinum.
+	assert.deepEqual(pay(coins({gp: 1, sp: 9, cp: 10, ep: 2, pp: 1}), 200), coins({ep: 2, pp: 1}));
+	assert.deepEqual(pay(coins({gp: 3, pp: 2}), 1500), coins({gp: 8}), "platinum is changed into gold");
 	assert.deepEqual(pay(coins({gp: 10, cp: 7}), 5), coins({gp: 10, cp: 2}));
 	assert.deepEqual(pay(coins({gp: 10}), 20), coins({gp: 9, sp: 8}), "a larger coin is changed");
 	assert.deepEqual(pay(coins({pp: 2}), 1), coins({pp: 1, gp: 9, sp: 9, cp: 9}));

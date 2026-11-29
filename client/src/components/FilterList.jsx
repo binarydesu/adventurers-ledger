@@ -7,6 +7,7 @@ import {memo, useDeferredValue, useMemo, useRef, useState} from "react";
 import {createPortal} from "react-dom";
 import {useT} from "../i18n/index.js";
 import {Icon, Modal} from "./ui.jsx";
+import {Money} from "./Coins.jsx";
 import {useApp} from "../lib/app.jsx";
 import {hueOf} from "../lib/crest.js";
 import {spellFilterValues, featFilterValues} from "../lib/filter-values.js";
@@ -385,7 +386,7 @@ export function itemRow (it, key) {
 		key,
 		name: it.name,
 		values: {type, rarity, attune, source: it.source},
-		cells: {name: it.name, type, rarity: rarity === "mundane" ? "" : rarity, cost: gp == null ? "" : `${gp} gp`, weight: it.weight ? `${it.weight} lb.` : "", source: it.source},
+		cells: {name: it.name, type, rarity: rarity === "mundane" ? "" : rarity, cost: gp == null ? "" : <Money cp={Math.round(gp * 100)} />, weight: it.weight ? `${it.weight} lb.` : "", source: it.source},
 		sort: {name: it.name, type, rarity: RARITY_ORDER.indexOf(rarity), cost: gp ?? -1, weight: Number(it.weight) || 0, source: it.source},
 		entity: {kind: "item", entity: it},
 	};

@@ -163,15 +163,32 @@ test("lists: every entry is there at once, without a button for more", async () 
 	await page.reload();
 });
 
+test("inventory: the money comes first, with a coin picture for each currency", async () => {
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	const first = page.locator('[role="tablist"] ~ .panel').first();
+	await expect(first).toHaveAttribute("data-testid", "money-panel");
+	for (const coin of ["cp", "sp", "ep", "gp", "pp"]) await expect(first.locator(`label .coin--${coin}`)).toHaveCount(1);
+	// The pictures are decoration: the fields keep their names, and the amounts keep their text.
+	await expect(first.locator(".coin").first()).toHaveAttribute("aria-hidden", "true");
+	await expect(first.locator("label", {hasText: "GP"}).locator("input")).toHaveCount(1);
+	await page.getByRole("button", {name: "+ Add item"}).click();
+	await expect(page.locator(".flist__table tbody tr", {hasText: "Longsword"}).first().locator(".coin--gp")).toHaveCount(1);
+	await page.getByRole("button", {name: "Close", exact: true}).click();
+	await page.getByRole("tab", {name: "Main"}).click();
+});
+
 test("shop: buy with the character's coins, and return for the full price", async () => {
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await page.getByRole("button", {name: "Open the shop"}).click();
 	const shop = page.locator(".shop");
 	const money = shop.getByTestId("shop-money");
+	// On the Inventory tab the coin fields are in the money panel above the shop, and only there.
+	await expect(shop.getByLabel("Coins: GP")).toHaveCount(0);
+	const field = coin => page.getByTestId("money-panel").locator("label", {hasText: coin}).locator("input");
 	const before = {};
 	for (const coin of ["CP", "SP", "EP", "GP", "PP"]) {
-		before[coin] = await shop.getByLabel(`Coins: ${coin}`).inputValue();
-		await shop.getByLabel(`Coins: ${coin}`).fill(coin === "GP" ? "20" : "0");
+		before[coin] = await field(coin).inputValue();
+		await field(coin).fill(coin === "GP" ? "20" : "0");
 	}
 	await expect(money).toHaveText("20 gp");
 	const row = name => shop.locator(".flist__table tbody tr", {has: page.locator(".flist__name", {hasText: new RegExp(`^${name}$`)})});
@@ -190,7 +207,7 @@ test("shop: buy with the character's coins, and return for the full price", asyn
 	for (const name of ["Dagger", "Longsword", "Dagger"]) await bought.getByRole("button", {name: `Return one: ${name}`}).click();
 	await expect(money).toHaveText("20 gp");
 	await expect(bought).toHaveCount(0);
-	for (const [coin, value] of Object.entries(before)) await shop.getByLabel(`Coins: ${coin}`).fill(value);
+	for (const [coin, value] of Object.entries(before)) await field(coin).fill(value);
 	await page.getByRole("button", {name: "Close the shop"}).click();
 	await page.getByRole("tab", {name: "Main"}).click();
 });
@@ -521,6 +538,24 @@ async function pickFromList (name, {change = false} = {}) {
 const skillChoice = () => page.locator(".choice[data-choice='L1:class:skill:0']");
 const chip = (scope, name) => scope.getByRole("button", {name, exact: true});
 
+test("builder: the start level adds all levels at once, and their decisions open", async () => {
+	await startBuilder("High Start");
+	await pickFromList("Fighter");
+	const level = page.getByLabel("Level of the character");
+	await expect(level).toHaveValue("1");
+	await expect(page.locator(".choice[data-choice='L4:asi']")).toHaveCount(0);
+	await level.selectOption("5");
+	await expect(page.locator(".builder__levels")).toContainText("Fighter 5");
+	await expect(page.locator(".choice[data-choice='L4:asi']")).toBeVisible();
+	await expect(page.getByRole("button", {name: "Remove last level"})).toHaveCount(0);
+	await level.selectOption("3");
+	await expect(page.locator(".choice[data-choice='L4:asi']")).toHaveCount(0);
+	// The level is saved with the character.
+	await page.waitForTimeout(1500);
+	await page.reload();
+	await expect(page.getByLabel("Level of the character")).toHaveValue("3");
+});
+
 test("builder: a class change deletes the answers of the old class", async () => {
 	await startBuilder("Switcher");
 	await pickFromList("Fighter");
@@ -638,6 +673,8 @@ test("builder: the starting equipment replaces itself, and the shop follows it",
 	await expect(count).toHaveText(first);
 	await page.getByRole("button", {name: "Open the shop"}).click();
 	await expect(page.locator(".shop .flist__table tbody tr").first()).toBeVisible();
+	// The builder has no money panel, so the shop brings its own coin fields.
+	await expect(page.locator(".shop").getByLabel("Coins: GP")).toBeVisible();
 });
 
 test("homebrew: browse the repository and load a file (repository mocked)", async () => {

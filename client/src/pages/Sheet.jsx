@@ -15,13 +15,14 @@ import {JournalTab} from "../components/Journal.jsx";
 import {ABILITIES, SKILLS, fmtMod, entKey, profBonus, displayName} from "@shared/util.js";
 import {d20Expr, cryptoRandInt} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
-import {spellLevelLabel, isConcentration, damageType, coinsText} from "../lib/format.js";
+import {spellLevelLabel, isConcentration, damageType} from "../lib/format.js";
 import {newState} from "@shared/character.js";
 import {applyHpOp, parseCounterText} from "../lib/hp-input.js";
 import {downloadSheetPdf} from "../lib/pdf-download.js";
 import {OfficialSheetDialog} from "../components/OfficialSheetDialog.jsx";
 import {ShopPanel} from "../components/Shop.jsx";
 import {HpField} from "../components/HpField.jsx";
+import {MoneyPanel} from "../components/Coins.jsx";
 import {CompanionsTab, WildShapePanel, FormHpBox, useMonsterStat} from "../components/Companions.jsx";
 
 const RESTS = {short: ["short", "short1"], long: ["short", "short1", "long"]};
@@ -334,7 +335,6 @@ function InventoryTab ({char, sheet, update, readOnly, t, idx}) {
 	const itemFilters = useMemo(() => itemFilterDefs(itemRows, t), [itemRows, t]);
 	const [added, setAdded] = useState(null);
 	const variants = useMemo(() => [...idx.magicvariants.values()].filter(v => !v.edition || (char.ruleset === "2024" ? v.edition === "one" : v.edition !== "one")).sort((a, b) => a.name.localeCompare(b.name)), [idx, char.ruleset]);
-	const cur = char.currency || {};
 	return <>
 		{readOnly ? null : <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.addItem")}</h3><span className="grow" /><button type="button" className="btn btn-sm" aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? t("common.close") : `+ ${t("sheet.addItem")}`}</button></div>{adding ? <div className="panel__body">
 			<FilterList rows={itemRows} columns={itemColumns(t)} filters={itemFilters}
@@ -383,9 +383,6 @@ function InventoryTab ({char, sheet, update, readOnly, t, idx}) {
 				})}
 			</tbody></table>
 			<p className="small muted">{t("sheet.carry", {weight: sheet.carry.weight, capacity: sheet.carry.capacity})} · {t("sheet.attuned")}: {sheet.attunement.count}/3</p>
-		</div></div>
-		<div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.currency")}</h3><span className="small muted">{coinsText(cur)}</span></div><div className="panel__body row">
-			{["cp", "sp", "ep", "gp", "pp"].map(k => <label key={k} className="row small">{k.toUpperCase()} <IntField min={0} max={1e9} disabled={readOnly} value={cur[k] || 0} onCommit={n => update({...char, currency: {...cur, [k]: n}})} /></label>)}
 		</div></div>
 	</>;
 }
@@ -603,7 +600,8 @@ export function SheetPage ({id}) {
 				{tab === "spells" ? <SpellsTab char={char} sheet={sheet} result={result} setState={setState} roll={roll} t={t} idx={idx} /> : null}
 				{tab === "features" ? <FeaturesTab result={result} t={t} /> : null}
 				{tab === "inventory" ? <>
-					{readOnly ? null : <ShopPanel char={char} update={update} policy={C.policy} />}
+					<MoneyPanel char={char} update={update} readOnly={readOnly} />
+					{readOnly ? null : <ShopPanel char={char} update={update} policy={C.policy} coinFields={false} />}
 					<InventoryTab char={char} sheet={sheet} update={update} readOnly={readOnly} t={t} idx={idx} />
 				</> : null}
 				{tab === "companions" ? <CompanionsTab char={{...char, state: st}} update={update} setState={setState} roll={roll} modeOf={modeOf} readOnly={readOnly} canEditState={C.canEditState} /> : null}

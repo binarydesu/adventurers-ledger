@@ -124,6 +124,24 @@ export function pick (char, idx, which, key, opts) {
 	return {char: next, result: run(next, idx, opts)};
 }
 
+/**
+ * Set the level of a character with one class, for example the start level in the builder. New levels take the
+ * class of level 1 with the fixed hit points. Removed levels lose their hit point rolls. Their Answers stay
+ * stored, so that a higher level brings them back: `evaluate` ignores them until then, and a class change
+ * deletes them. Throws a RangeError without a class, with more than one class and for a level outside 1 to 20.
+ * Returns `{char, result}` like `answer`.
+ */
+export function setLevel (char, idx, level, opts) {
+	const levels = char.levels || [];
+	if (!Number.isInteger(level) || level < 1 || level > 20) throw new RangeError(`Not a level: ${String(level)}`);
+	const first = levels[0]?.class;
+	if (!first || levels.some(l => l.class !== first)) throw new RangeError("The level can only be set for a character with one class");
+	if (level === levels.length) return {char, result: run(char, idx, opts)};
+	const next = structuredClone(char);
+	next.levels = Array.from({length: level}, (_, i) => next.levels[i] || {class: first, hp: null});
+	return {char: next, result: run(next, idx, opts)};
+}
+
 /** The open Decisions of an evaluation result: Choices and Pools alike. */
 export function open (result) {
 	return [...result.choices, ...result.pools].filter(d => d.missing);

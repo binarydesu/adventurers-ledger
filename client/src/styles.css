@@ -678,3 +678,13 @@ html.night .icon-btn[data-tip]:hover::after, html.night .icon-btn[data-tip]:focu
 .companion__hp-fields { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .companion__hp-fields input[type="text"], .companion__hp-fields input[type="number"] { width: 62px; text-align: center; font-weight: 700; }
 .companion__notes { width: 100%; margin-top: 6px; resize: vertical; }
+
+/* --- Coins (Coins.jsx) --- */
+.coin { display: inline-block; vertical-align: -3px; flex: none; }
+.money { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; }
+.money__part { white-space: nowrap; }
+.money__part .coin { margin-right: 3px; }
+.coin-name { display: inline-flex; align-items: center; gap: 5px; }
+.coin-fields { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.coin-field { display: flex; flex-direction: column; align-items: center; gap: 3px; margin: 0; }
+.coin-field input[type="number"] { width: 92px; text-align: center; font-weight: 700; }

@@ -20,12 +20,15 @@ export function receive (currency, cp) {
 	return out;
 }
 
-/** Take an amount from the coins, or null when they are not enough. Small coins go first. */
+// As at a counter: gold, silver and copper first. Electrum and platinum only when those do not fit.
+const PAY_ORDER = ["gp", "sp", "cp", "ep", "pp"];
+
+/** Take an amount from the coins, or null when they are not enough. */
 export function pay (currency, cp) {
 	let rest = Math.max(0, Math.trunc(cp));
 	if (rest > walletCp(currency)) return null;
 	const out = purse(currency);
-	for (const coin of COINS) {
+	for (const coin of PAY_ORDER) {
 		const used = Math.min(out[coin], Math.floor(rest / COIN_VALUES[coin]));
 		out[coin] -= used;
 		rest -= used * COIN_VALUES[coin];
