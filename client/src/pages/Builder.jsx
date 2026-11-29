@@ -401,7 +401,7 @@ function EquipmentStep ({ctx}) {
 			}}>{t(char.startingGear ? "builder.equipmentReplace" : "builder.applyEquipment")}</button>
 			<span className="muted small" data-testid="equipment-count">{(char.inventory || []).length} items</span>
 		</div>
-		<div className="mt"><ShopPanel char={char} update={update} policy={ctx.policy} /></div>
+		{ctx.canShop ? <div className="mt"><ShopPanel char={char} update={update} policy={ctx.policy} /></div> : null}
 	</>;
 }
 
@@ -504,7 +504,7 @@ export function BuilderPage ({id, step: rawStep}) {
 	if (C.error) return <div className="alert alert-danger">{C.error}</div>;
 	if (!C.char || !C.result || !opts) return <Spinner label={t("common.loading")} />;
 	if (C.readOnly) return <div className="alert alert-warning">{t("sheet.readOnly")}</div>;
-	const ctx = {id, char: C.char, update: C.update, result: C.result, opts, policy: C.policy};
+	const ctx = {id, char: C.char, update: C.update, result: C.result, opts, policy: C.policy, canShop: C.canShop};
 	const Step = {class: ClassStep, background: BackgroundStep, species: SpeciesStep, abilities: AbilitiesStep, equipment: EquipmentStep, spells: SpellsStep, details: DetailsStep, review: ReviewStep}[step] || ClassStep;
 	const ix = STEPS.indexOf(step);
 	return <div className="builder">

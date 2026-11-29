@@ -253,3 +253,34 @@ test("starting equipment: an item group gives the chosen item of the group", () 
 	assert.ok(!forged.inventory.some(e => e.ref === "belt of test strength|tst"), "a pick outside the group is ignored");
 });
 
+test("feat choices leave out feats above the character level, keep a stored one, and name the categories", () => {
+	const extra = [
+		{name: "High Boon", source: "TST", category: "EB", entries: []},
+		{name: "Late Gift", source: "TST", category: "O", prerequisite: [{level: 8}], entries: []},
+		{name: "Either Way", source: "TST", category: "O", prerequisite: [{level: 8}, {ability: [{str: 13}]}], entries: []},
+		{name: "Class Gate", source: "TST", category: "O", prerequisite: [{level: {level: 6, class: {name: "Fighter"}}}], entries: []},
+	];
+	const background = {name: "Open Door", source: "TST", edition: "one", feats: [{any: 1}], entries: []};
+	for (const f of extra) idx.feats.set(`${f.name}|${f.source}`.toLowerCase(), f);
+	idx.backgrounds.set("open door|tst", background);
+	try {
+		const char = {...fighter5(), background: {key: "open door|tst"}};
+		const find = (r, id) => r.choices.find(c => c.id === id);
+		const values = c => c.options.map(o => o.value);
+		const open = find(evaluate(char, idx), "bg:feat:0");
+		assert.ok(values(open).includes("either way|tst"), "one alternative needs no level");
+		assert.ok(values(open).includes("tough|tst"));
+		for (const key of ["high boon|tst", "late gift|tst", "class gate|tst", "ability score improvement|tst"]) assert.ok(!values(open).includes(key), `${key} needs a higher level than 1`);
+		const asi = find(evaluate(char, idx), "L4:asi");
+		assert.ok(values(asi).includes("ability score improvement|tst"), "level 4 is enough at level 4");
+		assert.ok(!values(asi).includes("late gift|tst"));
+		assert.equal(asi.params.categories, "General, Origin, Fighting Style");
+		// A stored answer stays, so that nothing disappears without a word. The sheet warns about it.
+		const kept = evaluate({...char, choices: {...char.choices, "bg:feat:0": "late gift|tst"}}, idx);
+		assert.equal(find(kept, "bg:feat:0").value, "late gift|tst");
+		assert.ok(kept.warnings.some(w => w.key === "warn.featPrereq"));
+	} finally {
+		for (const f of extra) idx.feats.delete(`${f.name}|${f.source}`.toLowerCase());
+		idx.backgrounds.delete("open door|tst");
+	}
+});

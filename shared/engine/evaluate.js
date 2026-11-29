@@ -384,9 +384,11 @@ export class Evaluation {
 		}
 	}
 
-	featOptions (categories) {
+	/** The feats a decision offers. `level` is the character level of the decision, `keep` the stored answer. */
+	featOptions (categories, level, keep = null) {
 		const out = [];
 		for (const f of this.idx.feats.values()) {
+			if (entKey(f.name, f.source) !== keep && featLevel(f) > level) continue;
 			if (!this.allowSource(f.source)) continue;
 			if (f._versionOf) continue;
 			if (!this.fits(f, "feat")) continue;
@@ -397,7 +399,10 @@ export class Evaluation {
 	}
 
 	chooseFeat ({id, categories, origin, level}) {
-		const key = this.choose({id, type: "entity", kind: "feat", labelKey: categories ? "choice.featCategory" : "choice.feat", params: {categories: (categories || []).join(", ")}, origin, options: this.featOptions(categories), level});
+		const names = [...new Set((categories || []).map(c => FEAT_CATEGORY_NAMES.get(c) || c))].join(", ");
+		// Species and backgrounds grant their feats at level 1. A class grants them at the level that reaches the feature.
+		const options = this.featOptions(categories, origin?.charLevel ?? 1, this.stored(id));
+		const key = this.choose({id, type: "entity", kind: "feat", labelKey: categories ? "choice.featCategory" : "choice.feat", params: {categories: names}, origin, options, level});
 		if (key) this.featQueue.push({key, originId: id, origin, level});
 		return key;
 	}
@@ -823,7 +828,7 @@ export class Evaluation {
 				}
 				this.chooseFeat({id: `${P}:asi`, categories, origin: {...origin, feature: feat.name}, level: n});
 			} else {
-				const opts = [{value: "asi", label: "asi"}, ...this.featOptions(null)];
+				const opts = [{value: "asi", label: "asi"}, ...this.featOptions(null, origin.charLevel, this.stored(`${P}:asi`)?.feat)];
 				const v = this.choose({id: `${P}:asi`, type: "asi", labelKey: "choice.asiOrFeat", origin: {...origin, feature: feat.name}, options: opts, level: n});
 				if (v?.mode === "asi") for (const [ab, amt] of Object.entries(v.bonuses)) this.abilityParts.push({ability: ab, amount: amt, origin});
 				else if (v?.mode === "feat") this.featQueue.push({key: v.feat, originId: `${P}:asi`, origin, level: n});
@@ -1999,6 +2004,18 @@ export function evaluate (char, idx, opts) {
 }
 
 export {crToPb};
+
+const FEAT_CATEGORY_NAMES = new Map([["G", "General"], ["O", "Origin"], ["FS", "Fighting Style"], ["FS:P", "Fighting Style"], ["FS:R", "Fighting Style"], ["EB", "Epic Boon"], ["D", "Dragonmark"]]);
+
+/**
+ * The lowest character level at which a feat can be taken: the lowest level among its alternative
+ * prerequisites. An Epic Boon without a level in the data needs level 19.
+ */
+export function featLevel (feat) {
+	const alternatives = Array.isArray(feat.prerequisite) && feat.prerequisite.length ? feat.prerequisite : [{}];
+	const needs = alternatives.map(p => (typeof p.level === "number" ? p.level : p.level?.level) || (feat.category === "EB" ? 19 : 1));
+	return Math.min(...needs);
+}
 
 /** Check 5etools feat/optional-feature prerequisites against a computed sheet. Unknown prerequisite types pass. */
 export function prereqMetBySheet (prereqs, sheet, level) {

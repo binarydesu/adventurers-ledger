@@ -641,7 +641,7 @@ export function SheetPage ({id}) {
 				{tab === "features" ? <FeaturesTab result={result} t={t} /> : null}
 				{tab === "inventory" ? <>
 					<MoneyPanel char={char} update={update} readOnly={readOnly} />
-					{readOnly ? null : <ShopPanel char={char} update={update} policy={C.policy} coinFields={false} />}
+					{readOnly || !C.canShop ? null : <ShopPanel char={char} update={update} policy={C.policy} coinFields={false} />}
 					<InventoryTab char={char} sheet={sheet} update={update} readOnly={readOnly} t={t} idx={idx} />
 				</> : null}
 				{tab === "companions" ? <CompanionsTab char={{...char, state: st}} update={update} setState={setState} roll={roll} modeOf={modeOf} readOnly={readOnly} canEditState={C.canEditState} /> : null}
