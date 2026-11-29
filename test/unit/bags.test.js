@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers.mjs";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {moveEntry, removeEntries, setBagMark} from "../../shared/engine/bags.js";
+import {moveEntry, removeEntries, setBagMark, isBag, isContainerItem} from "../../shared/engine/bags.js";
 import {giveBack} from "../../shared/engine/shop.js";
 import {replaceStartingEquipment} from "../../shared/engine/equipment.js";
 import {creditEntry} from "../../shared/treasury.js";
@@ -240,3 +240,13 @@ test("Foundry import: containers of another actor, with one level only and witho
 		["Odd Spoon", null, false],
 	]);
 });
+
+test("a vessel for liquids is no bag, whatever capacity the data gives it", () => {
+	const thing = name => ({name, containerCapacity: {volume: [1]}});
+	for (const name of ["Barrel", "Bucket", "Flask", "Glass Bottle", "Iron Pot", "Jug", "Vial", "Waterskin"]) assert.equal(isContainerItem(thing(name)), false, name);
+	for (const name of ["Backpack", "Basket", "Chest", "Pouch", "Quiver", "Sack", "Bag of Holding"]) assert.equal(isContainerItem(thing(name)), true, name);
+	assert.equal(isContainerItem({name: "Flask"}), false);
+	// A bag that was marked by hand or came from the treasury stays a bag.
+	assert.equal(isBag({bag: true}, thing("Flask")), true);
+});
+
