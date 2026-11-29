@@ -13,6 +13,7 @@ const KNOWN_OFFICIAL = new Set(Object.keys(SOURCE_NAMES).map(s => s.toLowerCase(
 
 const BREW_PROPS = ["class", "subclass", "classFeature", "subclassFeature", "race", "subrace", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "magicvariant", "monster", "language", "condition"];
 const SOURCE_ID_RE = /^[A-Za-z0-9_\-.:'() ]{1,80}$/;
+export const HOMEBREW_MAX_FILES = 100;
 
 export class DataService {
 	constructor ({store, cfg, log = console.log}) {
@@ -171,7 +172,7 @@ export class DataService {
 			this.officialSources = new Set(r.sources.filter(src => !src.homebrew).map(src => src.id.toLowerCase()));
 			this.status = {state: "ready", error: null, builtAt: new Date().toISOString(), lastRefresh: new Date().toISOString(), warnings: r.warnings.length};
 			for (const b of brews) {
-				if (b.verified) continue;
+				if (b.verified || !this.isStored(b)) continue;
 				b.verified = true;
 				await this.store.homebrew.put(b);
 			}
@@ -224,8 +225,14 @@ export class DataService {
 		});
 	}
 
+	/** False when the file was deleted or replaced during a build. Saving it then would bring it back. */
+	isStored (brew) {
+		return this.store.homebrew.get(brew.id) === brew;
+	}
+
 	async quarantine (brews, reason) {
 		for (const b of brews) {
+			if (!this.isStored(b)) continue;
 			b.quarantined = {reason: String(reason).slice(0, 300), at: new Date().toISOString()};
 			b.verified = false;
 			await this.store.homebrew.put(b);
@@ -336,7 +343,7 @@ export class DataService {
 	}
 
 	async addHomebrew ({text, name, userId}) {
-		if (this.store.homebrew.all().length >= 100) throw new DataError("Too many homebrew files (max 100)");
+		if (this.store.homebrew.all().length >= HOMEBREW_MAX_FILES) throw new DataError(`Too many homebrew files (max ${HOMEBREW_MAX_FILES})`);
 		const {data, count, sources} = this.validateHomebrew(text);
 		for (const b of this.store.homebrew.all()) {
 			const taken = new Set((b.data?._meta?.sources || []).map(s => s.json.toLowerCase()));
@@ -362,6 +369,31 @@ export class DataService {
 	async removeHomebrew (id) {
 		await this.store.homebrew.delete(id);
 		this.rebuild();
+	}
+
+	/**
+	 * Delete several files, or switch them off or on ("delete", "disable", "enable"). The data builds once
+	 * for all of them: the store changes its memory at once, so the build starts with every change made.
+	 * Returns one result per file: {brew, changed, error}. A file in the wanted state already does not change.
+	 */
+	async changeHomebrew (brews, action) {
+		const off = action === "disable";
+		const results = await Promise.all(brews.map(async brew => {
+			try {
+				if (action === "delete") await this.store.homebrew.delete(brew.id);
+				else if (Boolean(brew.disabled) === off) return {brew, changed: false};
+				else {
+					brew.disabled = off;
+					await this.store.homebrew.put(brew);
+				}
+				return {brew, changed: true};
+			} catch (error) {
+				return {brew, changed: false, error};
+			}
+		}));
+		// After a failed save the file may have changed in memory, so the data follows it too.
+		if (results.some(r => r.changed || r.error)) this.rebuild();
+		return results;
 	}
 }
 
