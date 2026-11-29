@@ -11,18 +11,23 @@ import {Money} from "./Coins.jsx";
 import {useApp} from "../lib/app.jsx";
 import {hueOf} from "../lib/crest.js";
 import {spellFilterValues, featFilterValues} from "../lib/filter-values.js";
-import {rowMatches, cycleValue, setGroup, setValues, quickGroups, activePills, MODES_IN, MODES_OUT} from "../lib/filter-logic.js";
+import {rowMatches, cycleValue, setGroup, setValues, quickGroups, activePills, sameFilterState, MODES_IN, MODES_OUT} from "../lib/filter-logic.js";
 
 /**
- * rows:    [{key, name, values: {filterId: value | value[]}, cells: {columnId: node}, sort: {columnId: value}}]
+ * rows:    [{key, name, values: {filterId: value | value[]}, cells: {columnId: node}, sort: {columnId: value},
+ *            marks?: node beside the name, sub?: text below the name in a narrow list}]
  * columns: [{id, label, className}]  (the first column is the name)
  * filters: [{id, label, options: [{value, label}]}]
  * action:  {label(row), active(row), disabled(row), onClick(row)}
+ * preset:  {state, label, clearLabel}. The list starts with this filter state. One button brings it back, and
+ *          one shows everything.
+ * pickOnShow: a single choice. The entry that the list shows (click, keys, random) is the chosen one, and
+ *          `action.onClick` chooses it.
  */
 /** Rows that a list draws at once. A long list draws the rest while the user scrolls toward its end. */
 const CHUNK = 150;
 
-export function FilterList ({rows, columns, filters = [], action, onShow, renderDetail, initialSort = "name", header = null, emptyText, detailBelow = false}) {
+export function FilterList ({rows, columns, filters = [], action, onShow, renderDetail, initialSort = "name", header = null, emptyText, detailBelow = false, preset = null, pickOnShow = false, searchLabel, className = ""}) {
 	const t = useT();
 	const {idx} = useApp();
 	const pane = useRef(null);
@@ -35,7 +40,8 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 	const show = (r, open = true) => {
 		const visible = renderDetail && pane.current && getComputedStyle(pane.current).display !== "none";
 		setFocus(r.key);
-		if (!visible && open) onShow?.(r);
+		if (pickOnShow) action.onClick(r);
+		else if (!visible && open) onShow?.(r);
 	};
 	// After the focus moved, bring the row into view and, for the keyboard, put the keyboard focus on its name.
 	const reveal = focusName => requestAnimationFrame(() => {
@@ -44,7 +50,7 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 		if (focusName) row?.querySelector(".flist__name")?.focus();
 	});
 	const [q, setQ] = useState("");
-	const [state, setState] = useState({}); // filterId -> {value: "in" | "out"}
+	const [state, setState] = useState(() => preset?.state || {}); // filterId -> {value: "in" | "out"}
 	const [modes, setModes] = useState({}); // filterId -> {in: "or" | "and" | "xor", out: "or" | "and"}
 	const [combine, setCombine] = useState("and"); // how the groups combine
 	const [dialog, setDialog] = useState(false);
@@ -54,7 +60,7 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 	const pills = useMemo(() => activePills(filters, state), [filters, state]);
 	const activeCount = pills.length;
 	const handlers = useRef(null);
-	handlers.current = {show: r => show(r), act: r => action?.onClick(r)};
+	handlers.current = {show: r => show(r), act: r => (pickOnShow ? show(r, false) : action?.onClick(r))};
 	const columnKey = columns.map(c => `${c.id}:${c.label}:${c.className || ""}`).join("|");
 	// A long list takes a moment to draw. The search box answers at once, and the list follows.
 	const search = useDeferredValue(q);
@@ -116,13 +122,16 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 		reveal(false);
 	};
 
-	const resetFilters = () => {
-		setState({});
+	const resetFilters = (to = {}) => {
+		setState(to);
 		setModes({});
 		setCombine("and");
 	};
+	// The filters are exactly those of the preset. With AND between the groups and the usual modes.
+	const atPreset = Boolean(preset) && combine === "and" && sameFilterState(state, preset.state)
+		&& Object.values(modes).every(m => (m.in || "or") === "or" && (m.out || "or") === "or");
 
-	return <div className="flist" ref={root} onKeyDown={onKeyDown}>
+	return <div className={`flist${className ? ` ${className}` : ""}`} ref={root} onKeyDown={onKeyDown}>
 		<div className="flist__bar">
 			{filters.length ? <button type="button" className={`btn flist__filterbtn${activeCount ? " active" : ""}`} aria-haspopup="dialog" onClick={() => setDialog(true)}>
 				{t("filter.open")}{activeCount ? ` (${activeCount})` : ""}
@@ -132,12 +141,15 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 			</button> : null}
 			<div className="flist__search">
 				<span className="flist__search-icon"><Icon name="search" size={15} /></span>
-				<input type="search" placeholder={t("common.search")} value={q} onChange={e => setQ(e.target.value)} aria-label={t("common.search")} />
+				<input type="search" placeholder={searchLabel || t("common.search")} value={q} onChange={e => setQ(e.target.value)} aria-label={searchLabel || t("common.search")} />
 				<span className="flist__count" title={t("filter.count", {n: shown.length, total: rows.length})}>{shown.length}/{rows.length}</span>
 			</div>
 			<button type="button" className="btn flist__randombtn" title={t("filter.randomEntry")} aria-label={t("filter.randomEntry")} disabled={!shown.length} onClick={randomEntry}><Icon name="shuffle" size={16} /></button>
 			{renderDetail ? <button type="button" className="btn flist__hidebtn" aria-pressed={hideList} onClick={() => setHideList(!hideList)}>{hideList ? t("filter.showList") : t("filter.hideList")}</button> : null}
-			{activeCount ? <button type="button" className="btn" onClick={resetFilters}>{t("filter.resetShort")}</button> : null}
+			{preset ? <span className="fdlg__seg flist__preset">
+				<button type="button" className={`btn${atPreset ? " active" : ""}`} aria-pressed={atPreset} onClick={() => resetFilters(preset.state)}>{preset.label}</button>
+				<button type="button" className={`btn${activeCount ? "" : " active"}`} aria-pressed={!activeCount} onClick={() => resetFilters()}>{preset.clearLabel}</button>
+			</span> : activeCount ? <button type="button" className="btn" onClick={() => resetFilters()}>{t("filter.resetShort")}</button> : null}
 			{header}
 		</div>
 		{activeCount && showPills ? <div className="flist__pills" role="group" aria-label={t("filter.active")}>
@@ -146,7 +158,7 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 			</button>)}
 		</div> : null}
 		{/* A portal, because the list is a size container, and that would anchor the fixed dialog to the list. */}
-		{dialog ? createPortal(<FilterDialog filters={filters} state={state} setState={setState} modes={modes} setModes={setModes} combine={combine} setCombine={setCombine} onReset={resetFilters} onClose={() => setDialog(false)} />, document.body) : null}
+		{dialog ? createPortal(<FilterDialog filters={filters} state={state} setState={setState} modes={modes} setModes={setModes} combine={combine} setCombine={setCombine} onReset={() => resetFilters()} onClose={() => setDialog(false)} />, document.body) : null}
 		<div className={`flist__body${renderDetail ? " flist__body--split" : ""}${detailBelow ? " flist__body--below" : ""}${hideList ? " flist__body--solo" : ""}`}>
 		<div className="flist__table-wrap" ref={wrap}>
 			<table className="table flist__table">
@@ -167,7 +179,7 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 		</div>
 		{renderDetail ? <div className="flist__detail" ref={pane}>
 			{focused ? <>
-				{action ? <div className="row mb">
+				{action && !pickOnShow ? <div className="row mb">
 					<button type="button" className={`btn btn-sm${action.active?.(focused) ? " btn-primary" : ""}`} disabled={action.disabled?.(focused)} onClick={() => action.onClick(focused)}>{action.label(focused)}</button>
 				</div> : null}
 				{renderDetail(focused)}
@@ -192,6 +204,8 @@ const Row = memo(function Row ({r, columns, handlers, sources, focused, hasActio
 		{columns.map((c, i) => <td key={c.id} className={`${c.className || ""} col-${c.id}`}>
 			{i === 0 ? <>
 				<button type="button" className="rd__ref flist__name">{r.cells?.[c.id] ?? r.name}</button>
+				{r.marks}
+				{r.sub ? <span className="flist__sub-inline small muted">{r.sub}</span> : null}
 				{r.values?.source ? <span className="flist__src-inline src-badge" title={String(r.values.source)}>{sources?.get(String(r.values.source).toLowerCase())?.abbreviation || r.values.source}</span> : null}
 			</> : c.id === "source" && r.cells?.[c.id] ? <SourceText id={r.cells[c.id]} info={sources?.get(String(r.cells[c.id]).toLowerCase())} /> : r.cells?.[c.id]}
 		</td>)}

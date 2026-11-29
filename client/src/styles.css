@@ -373,10 +373,6 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .modal__head h3 { flex: 1; margin: 0; font-family: var(--font-name); font-variant: small-caps; color: var(--c-name); font-size: 20px; }
 .modal__body { padding: 10px 12px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
 .modal__head, .modal__foot { flex: none; }
-/* Search fields and hints at the top of a long dialog stay in place while the list scrolls. */
-.modal__pinned { position: sticky; top: -10px; z-index: 2; background: var(--c-bg); padding: 10px 0 6px; margin-top: -10px; }
-.table--pick tbody tr { cursor: pointer; }
-.table--pick tr.selected td { background: var(--c-select); }
 .modal__foot { padding: 8px 12px; border-top: 1px solid var(--c-border); display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
 .toasts { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; z-index: 60; }
 .toast { background: #333; color: #fff; padding: 7px 14px; border-radius: 4px; box-shadow: var(--shadow); font-size: 13px; }
@@ -710,6 +706,52 @@ html.night .icon-btn[data-tip]:hover::after, html.night .icon-btn[data-tip]:focu
 .companion__hp-fields { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .companion__hp-fields input[type="text"], .companion__hp-fields input[type="number"] { width: 62px; text-align: center; font-weight: 700; }
 .companion__notes { width: 100%; margin-top: 6px; resize: vertical; }
+
+/* --- Monster browser (companions and Wild Shape forms) --- */
+.flist__sub-inline { display: none; }
+.flist__table .pill { margin-left: 6px; white-space: nowrap; }
+.flist--monsters .flist__table .col-cr { white-space: nowrap; width: 1%; }
+.flist--monsters .flist__table .col-type, .flist--monsters .flist__table .col-size { overflow-wrap: anywhere; }
+/* The abilities of a stat block wrap in the narrow preview pane. */
+.flist--monsters .flist__detail .ability-grid { grid-template-columns: repeat(auto-fit, minmax(52px, 1fr)); }
+@container flisttable (max-width: 500px) {
+	/* Size and type move into one line below the name, with the source behind them. */
+	.flist--monsters .flist__table .col-size { display: none; }
+	.flist--monsters .flist__sub-inline { display: inline; }
+	.flist--monsters .flist__sub-inline::before { content: "\A"; white-space: pre; }
+	.flist--monsters .flist__table .flist__src-inline { display: inline-block; margin-left: 6px; vertical-align: bottom; }
+}
+/* On a phone, the search box has its own line above the buttons. */
+@container (max-width: 520px) {
+	.flist--monsters .flist__search { flex-basis: 100%; order: -1; }
+}
+/* The Wild Shape dialog has a fixed height, so it does not jump while the filters change. Only the list and
+   its preview scroll. In a window that is too low even for that, the body of the dialog scrolls. */
+.modal--picker { width: min(1280px, 100%); height: calc(100vh - 80px); height: calc(100dvh - 80px); max-height: 900px; }
+.modal--picker .modal__body { display: flex; flex-direction: column; }
+.picker__limits { flex: none; margin: 0 0 6px; }
+.modal--picker .flist { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.modal--picker .flist__body { flex: 1 1 0; min-height: 120px; display: grid; grid-template-rows: minmax(0, 1fr); }
+.modal--picker .flist__body--split { align-items: stretch; }
+.modal--picker .flist__table-wrap, .modal--picker .flist__detail { max-height: none; min-height: 0; }
+.modal--picker .flist__detail { position: static; }
+.modal--picker .modal__foot { justify-content: flex-start; row-gap: 4px; column-gap: 14px; }
+.picker__chosen { flex: 1 1 120px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-width: 0; }
+.picker__name { overflow-wrap: anywhere; }
+.picker__assume { margin-left: auto; }
+/* With room for the preview beside the list, the stat block is in sight already. */
+@media (min-width: 820px) { .picker__read { display: none; } }
+/* A small window gives the dialog all of its height. */
+@media (max-width: 600px), (max-height: 600px) {
+	.modal-back--picker { padding: 8px; }
+	.modal--picker { height: calc(100vh - 16px); height: calc(100dvh - 16px); max-height: none; }
+}
+/* In a very low window the list needs the room. The filter button still counts the filters, and "My limits"
+   shows whether they are the limits. */
+@media (max-height: 480px) {
+	.modal--picker .modal__head, .modal--picker .modal__foot { padding-top: 4px; padding-bottom: 4px; }
+	.modal--picker .flist__pills { display: none; }
+}
 
 /* --- Coins (Coins.jsx) --- */
 .coin { display: inline-block; vertical-align: -3px; flex: none; }

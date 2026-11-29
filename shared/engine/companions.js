@@ -220,7 +220,8 @@ export function wildShapeFilters (info) {
 /** Why a monster does not fit the limits: a list of "type", "cr", "fly", "swim". Empty means it fits. */
 export function formProblems (entry, info) {
 	const out = [];
-	if (lc(entry?.type) !== "beast") out.push("type");
+	// `type` is one type, or a list when the data leaves a choice.
+	if (![entry?.type].flat().some(type => lc(type) === "beast")) out.push("type");
 	const lim = info?.limit;
 	if (lim) {
 		if ((entry.crNum ?? crToNumber(entry.cr)) > lim.maxCr) out.push("cr");

@@ -167,7 +167,9 @@ export class DataService {
 				out = await this.runWorker(brews, revalidate);
 			}
 			const r = out.result;
-			this.compendium = {...r, gzip: Buffer.from(r.gzip.buffer, r.gzip.byteOffset, r.gzip.byteLength), imagePaths: new Set(r.imagePaths || []), monsterStats: new Map((r.monsterStats || []).map(s => [s.k, s]))};
+			// The compressed answers arrive from the build process as plain byte arrays.
+			const asBuffer = b => Buffer.from(b.buffer, b.byteOffset, b.byteLength);
+			this.compendium = {...r, gzip: asBuffer(r.gzip), monsterList: {...r.monsterList, gzip: asBuffer(r.monsterList.gzip)}, imagePaths: new Set(r.imagePaths || []), monsterStats: new Map((r.monsterStats || []).map(s => [s.k, s]))};
 			this.officialSources = new Set(r.sources.filter(src => !src.homebrew).map(src => src.id.toLowerCase()));
 			this.status = {state: "ready", error: null, builtAt: new Date().toISOString(), lastRefresh: new Date().toISOString(), warnings: r.warnings.length};
 			for (const b of brews) {

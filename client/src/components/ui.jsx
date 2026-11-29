@@ -5,7 +5,7 @@ import {crestFor, EMBLEMS} from "../lib/crest.js";
 
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
 
-export function Modal ({title, onClose, children, footer, wide}) {
+export function Modal ({title, onClose, children, footer, wide, variant}) {
 	const ref = useRef(null);
 	const closeRef = useRef(onClose);
 	closeRef.current = onClose;
@@ -15,6 +15,9 @@ export function Modal ({title, onClose, children, footer, wide}) {
 		const box = ref.current;
 		box?.querySelector(".modal__close")?.focus();
 		const onKey = e => {
+			// Dialogs can stack (a full entry or the filter window over a dialog). Only the one on top listens.
+			const open = document.querySelectorAll(".modal");
+			if (open[open.length - 1] !== box) return;
 			if (e.key === "Escape") return closeRef.current?.();
 			if (e.key !== "Tab" || !box) return;
 			const items = [...box.querySelectorAll(FOCUSABLE)].filter(el => el.offsetParent !== null);
@@ -38,8 +41,8 @@ export function Modal ({title, onClose, children, footer, wide}) {
 			if (before && typeof before.focus === "function" && document.contains(before)) before.focus();
 		};
 	}, []);
-	return <div className="modal-back" onMouseDown={e => e.target === e.currentTarget && onClose?.()}>
-		<div className="modal" role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined} ref={ref} style={wide ? {width: "min(1100px, 100%)"} : undefined}>
+	return <div className={`modal-back${variant ? ` modal-back--${variant}` : ""}`} onMouseDown={e => e.target === e.currentTarget && onClose?.()}>
+		<div className={`modal${variant ? ` modal--${variant}` : ""}`} role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined} ref={ref} style={wide ? {width: "min(1100px, 100%)"} : undefined}>
 			<div className="modal__head"><h3>{title}</h3><button className="plain-btn modal__close" aria-label="Close" onClick={onClose}>{"✕"}</button></div>
 			<div className="modal__body">{children}</div>
 			{footer ? <div className="modal__foot">{footer}</div> : null}
