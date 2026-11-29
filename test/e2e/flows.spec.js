@@ -141,6 +141,28 @@ test("inventory: 5etools-style list with filters adds items", async () => {
 	await page.getByRole("tab", {name: "Main"}).click();
 });
 
+test("lists: every entry is there at once, without a button for more", async () => {
+	// Many extra items, added to the data on the way to the browser.
+	await page.route("**/api/data/compendium", async route => {
+		const response = await route.fetch();
+		const bundle = await response.json();
+		for (let i = 0; i < 700; ++i) bundle.item.push({name: `Bulk Item ${String(i).padStart(3, "0")}`, source: "TST", type: "G|TST", rarity: "none", weight: 1, value: 1});
+		await route.fulfill({response, json: bundle});
+	});
+	await page.reload();
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	await page.getByRole("button", {name: "+ Add item"}).click();
+	const rows = page.locator(".flist__table tbody tr");
+	await expect(rows.filter({hasText: "Bulk Item 699"})).toHaveCount(1);
+	expect(await rows.count()).toBeGreaterThan(700);
+	await expect(page.getByRole("button", {name: /Show \d+ more/})).toHaveCount(0);
+	// The search still narrows the list.
+	await page.locator(".flist").getByRole("searchbox").fill("Bulk Item 69");
+	await expect(rows).toHaveCount(10);
+	await page.unroute("**/api/data/compendium");
+	await page.reload();
+});
+
 test("level-up decisions stay visible after they are made", async () => {
 	await page.goto("/#/");
 	await page.getByRole("button", {name: "New character"}).click();

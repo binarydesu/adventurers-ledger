@@ -812,7 +812,6 @@ export default {
 	"filter.included": "Shown: only entries with this value",
 	"filter.excluded": "Hidden: entries with this value",
 	"filter.none": "Nothing matches the search and filters.",
-	"filter.more": "Show {n} more",
 	"filter.pickToRead": "Click a name to read the full text here.",
 	"filter.nothingChosen": "Nothing chosen yet.",
 	"filter.showList": "Show list",
