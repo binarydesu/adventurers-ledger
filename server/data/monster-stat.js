@@ -2,7 +2,7 @@
 // The data layer keeps one stat block per monster of the (policy-filtered) bestiary. Monster data is
 // untrusted (homebrew), so every value is type-checked, cut to a size limit and copied into plain objects.
 
-import {stripTags, crToNumber} from "../../shared/util.js";
+import {stripTags, crToNumber, entKey} from "../../shared/util.js";
 
 const SIZE_NAMES = {T: "Tiny", S: "Small", M: "Medium", L: "Large", H: "Huge", G: "Gargantuan"};
 const MOVES = ["walk", "fly", "swim", "climb", "burrow"];
@@ -155,7 +155,45 @@ function spellcastingTraits (list, budget) {
 	return out;
 }
 
-const pairs = (obj, max = 20) => (isObj(obj) ? Object.entries(obj).slice(0, max).filter(([, v]) => typeof v === "string").map(([k, v]) => [text(k, 30), text(v, 20)]) : []);
+// --- The light list of the monster browser ------------------------------------------------------------
+
+/** "1/4" or "12". Anything else ("Unknown", "None", markup) counts as no CR. */
+function listCr (cr) {
+	const raw = isObj(cr) ? cr.cr : cr;
+	const s = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim() : "";
+	return /^(\d{1,3}|1\/[248])$/.test(s) ? s : null;
+}
+
+/** The type in lower case, or a list of types when the data leaves a choice ("celestial or fiend"). */
+function listType (type) {
+	const one = v => text(v, 40).toLowerCase();
+	if (!isObj(type)) return one(type);
+	return Array.isArray(type.choose) ? type.choose.slice(0, 8).map(one).filter(Boolean) : "";
+}
+
+/**
+ * The monster browser filters in the browser, so it gets the whole bestiary in one answer. `index` is the monster
+ * index of the compendium. A row is a short list, because there are thousands of them:
+ * [name, source, CR or null, size letters ("SM"), type or list of types, hit points or null,
+ *  movement besides walking (f fly, s swim, c climb, b burrow)] and, only when name and source do not give the
+ * key of the stat block, the key.
+ */
+export function monsterListRows (index) {
+	const rows = new Map();
+	for (const m of index || []) {
+		if (!isObj(m) || typeof m.name !== "string" || typeof m.source !== "string") continue;
+		const name = text(m.name, 120);
+		const source = text(m.source, 40);
+		if (!name || !source) continue;
+		const sizes = (typeof m.size === "string" ? m.size.split("/") : []).filter(s => Object.hasOwn(SIZE_NAMES, s));
+		const row = [name, source, listCr(m.cr), sizes.join(""), listType(m.type), num(m.hp, 0, 99999), MOVES.slice(1).filter(k => moveValue(m.speed?.[k])).map(k => k[0]).join("")];
+		if (entKey(name, source) !== m.k) row.push(String(m.k));
+		rows.set(m.k, row); // a later entry with the same key replaces the first one, as in the stat blocks
+	}
+	return [...rows.values()];
+}
+
+const pairs = (obj, max = 20) =>(isObj(obj) ? Object.entries(obj).slice(0, max).filter(([, v]) => typeof v === "string").map(([k, v]) => [text(k, 30), text(v, 20)]) : []);
 
 /** Stat block of one raw 5etools monster (already resolved for _copy). Returns null for unusable input. */
 export function buildMonsterStat (m, k) {

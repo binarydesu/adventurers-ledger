@@ -7,7 +7,7 @@ import zlib from "node:zlib";
 import {resolveCopies, expandVersions} from "./copy.js";
 import {SOURCE_NAMES} from "../../shared/source-names.js";
 import {entKey, deepClone, crToNumber, crToPb, abilityMod} from "../../shared/util.js";
-import {buildMonsterStat, speedNumbers} from "./monster-stat.js";
+import {buildMonsterStat, monsterListRows, speedNumbers} from "./monster-stat.js";
 
 const STRIP_PROPS = new Set([
 	"page", "otherSources", "referenceSources", "additionalSources", "hasFluff", "hasFluffImages", "fluff",
@@ -511,9 +511,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 		life: life ? {lifeClass: life.lifeClass || [], lifeBackground: life.lifeBackground || [], lifeTrinket: life.lifeTrinket || []} : null,
 		...out,
 	};
-	const json = JSON.stringify(bundle);
-	const gzip = zlib.gzipSync(json, {level: 9});
-	const etag = `"${crypto.createHash("sha256").update(json).digest("base64url").slice(0, 32)}"`;
+	const {json, gzip, etag} = precompressed(JSON.stringify(bundle));
 	log(`Compendium built: ${(json.length / 1e6).toFixed(1)} MB (${(gzip.length / 1e6).toFixed(1)} MB gzip), ${warnings.length} warnings, ${Date.now() - t0} ms`);
 
 	// Monsters for the initiative tracker (server-side search only).
@@ -534,13 +532,21 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 		warnings.push(`Bestiary not loaded: ${e.message}`);
 	}
 
+	// The monster browser gets this list in one request.
+	const monsterList = precompressed(JSON.stringify({monsters: monsterListRows(monsterIndex)}));
+
 	// The image endpoint serves only pictures that the served data refers to.
 	const imagePaths = new Set();
 	for (const list of Object.values(images)) for (const p of list) imagePaths.add(p);
 	collectImagePaths(out, imagePaths);
 	for (const m of monsterIndex) if (m.token) imagePaths.add(m.token);
 
-	return {bundle, json, gzip, etag, sources, monsterIndex, monsterStats, imagePaths: [...imagePaths], warnings};
+	return {bundle, json, gzip, etag, sources, monsterIndex, monsterStats, monsterList, imagePaths: [...imagePaths], warnings};
+}
+
+/** An answer that is compressed once per build, with an ETag for the browser cache. */
+function precompressed (json) {
+	return {json, gzip: zlib.gzipSync(json, {level: 9}), etag: `"${crypto.createHash("sha256").update(json).digest("base64url").slice(0, 32)}"`};
 }
 
 // ---------------------------------------------------------------------------------------------
