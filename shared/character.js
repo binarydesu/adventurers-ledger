@@ -4,6 +4,7 @@
 import {repairContainers} from "./engine/bags.js";
 import {CHECK_LIMIT} from "./engine/concentration.js";
 import {cleanWeight} from "./engine/own-items.js";
+import {ACTION_TYPES} from "./engine/actions.js";
 
 export const SCHEMA_VERSION = 1;
 
@@ -21,6 +22,9 @@ export const LIMITS = Object.freeze({
 	companions: 12,
 	companionNotes: 2000,
 	conditions: 30,
+	actionHidden: 300,
+	actionAdded: 100,
+	actionId: 300,
 	portraitBytes: 350 * 1024,
 	documentBytes: 1024 * 1024,
 	key: 200,
@@ -175,6 +179,23 @@ function validateJournal (j) {
 	});
 }
 
+function validateActionList (a) {
+	if (a == null) return null;
+	if (!isObj(a)) throw new ValidationError("must be an object", "actionList");
+	const list = (v, max, path) => {
+		if (!Array.isArray(v)) throw new ValidationError("must be an array", path);
+		if (v.length > max) throw new ValidationError("too many entries", path);
+		return v;
+	};
+	const hidden = [...new Set(list(a.hidden ?? [], LIMITS.actionHidden, "actionList.hidden").map((x, i) => str(x, LIMITS.actionId, `actionList.hidden[${i}]`, {allowNull: false})))];
+	const added = list(a.added ?? [], LIMITS.actionAdded, "actionList.added").map((x, i) => {
+		const path = `actionList.added[${i}]`;
+		if (!isObj(x) || !ACTION_TYPES.includes(x.type)) throw new ValidationError("invalid action", path);
+		return {feature: str(x.feature, LIMITS.actionId, `${path}.feature`, {allowNull: false}), type: x.type};
+	});
+	return hidden.length || added.length ? {hidden, added} : null;
+}
+
 /**
  * Validate and normalise a character document. Unknown properties are dropped.
  * Returns a clean copy; throws ValidationError on invalid input.
@@ -312,6 +333,10 @@ export function validateCharacter (input) {
 	});
 
 	out.companions = validateCompanions(c.companions);
+
+	// The rows of the action list that the player hid or added by hand. Only a character with such rows gets the field.
+	const actions = validateActionList(c.actionList);
+	if (actions) out.actionList = actions;
 
 	out.details = {};
 	if (isObj(c.details)) for (const f of DETAIL_FIELDS) if (c.details[f] != null) out.details[f] = str(c.details[f], ["backstory", "notes", "appearance", "allies"].includes(f) ? LIMITS.text : LIMITS.shortText, `details.${f}`);

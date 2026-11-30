@@ -67,7 +67,9 @@ export function fixtureFiles () {
 		// "Brawler" reskins the Fighter for a setting book, like the World of Warcraft classes do.
 		class: [fighter, {name: "Brawler", source: "TSW", reskinOf: ["Fighter|TST"], includeSubclassesFrom: ["Fighter|TST"], _copy: {name: "Fighter", source: "TST"}}],
 		subclass: [{name: "Champion", shortName: "Champion", source: "TST", className: "Fighter", classSource: "TST", subclassFeatures: ["Champion|Fighter|TST|Champion|TST|3"]}, {name: "Spellblade", shortName: "Spellblade", source: "TST", className: "Fighter", classSource: "TST", subclassFeatures: [], additionalSpells: [{known: {3: [{choose: "level=1|class=Wizard"}]}, ability: "int"}]}],
-		classFeature: ["Second Wind", "Weapon Mastery", "Action Surge", "Fighter Subclass", "Ability Score Improvement", "Extra Attack"].map((n, i) => feature(n, "Fighter", "TST", [1, 1, 2, 3, 4, 5][i])),
+		classFeature: ["Second Wind", "Weapon Mastery", "Action Surge", "Fighter Subclass", "Ability Score Improvement", "Extra Attack"].map((n, i) => feature(n, "Fighter", "TST", [1, 1, 2, 3, 4, 5][i],
+			// One feature names its action, for the action list. Action Surge names none, so a player adds it by hand.
+			n === "Second Wind" ? "Test feature Second Wind. As a {@variantrule Bonus Action|XPHB}, you catch your breath." : undefined)),
 		subclassFeature: [{name: "Champion", source: "TST", className: "Fighter", classSource: "TST", subclassShortName: "Champion", subclassSource: "TST", level: 3, entries: ["Test subclass.", {type: "refSubclassFeature", subclassFeature: "Improved Critical|Fighter|TST|Champion|TST|3"}]}, {name: "Improved Critical", source: "TST", className: "Fighter", classSource: "TST", subclassShortName: "Champion", subclassSource: "TST", level: 3, entries: ["Crit on 19."]}],
 	};
 	files["class/class-wizard.json"] = {class: [wizard], classFeature: ["Spellcasting", "Arcane Recovery", "Ability Score Improvement"].map((n, i) => feature(n, "Wizard", "TST", [1, 1, 4][i]))};

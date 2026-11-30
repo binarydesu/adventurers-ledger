@@ -26,6 +26,42 @@ test("load data", opts, async () => {
 	idx = createIndex(JSON.parse((await buildCompendium(new DataLoader({dir}), [])).json));
 });
 
+test("the action list reads the actions of classes, parts of features and chosen optional features", opts, () => {
+	const rows = o => ev(o).sheet.actions.rows;
+	const of = (list, type) => list.filter(r => r.type === type).map(r => r.name);
+	const rogue = rows({levels: lv("rogue|xphb", 5)});
+	assert.deepEqual([of(rogue, "bonus"), of(rogue, "reaction")], [["Cunning Action", "Steady Aim"], ["Uncanny Dodge"]]);
+	// In 2014, Steady Aim is an optional feature. It counts only when the player uses it.
+	const old = {ruleset: "2014", levels: lv("rogue|phb", 5)};
+	assert.equal(of(rows(old), "bonus").includes("Steady Aim"), false);
+	assert.ok(of(rows({...old, choices: {"L3:ocf:steady-aim": 1}}), "bonus").includes("Steady Aim"));
+
+	const monk = rows({levels: lv("monk|xphb", 5)});
+	assert.deepEqual(monk.filter(r => r.from === "Monk's Focus").map(r => [r.type, r.name]), [["bonus", "Flurry of Blows"], ["bonus", "Patient Defense"], ["bonus", "Step of the Wind"]]);
+	assert.ok(of(monk, "reaction").includes("Deflect Attacks"));
+	// One row for Rage, although its "Duration" names a bonus action too. Tactical Shift only changes Second Wind.
+	assert.deepEqual(rows({levels: lv("barbarian|xphb", 5)}).map(r => r.name), ["Rage"]);
+	assert.deepEqual(rows({levels: lv("fighter|xphb", 5)}).map(r => r.name), ["Second Wind"]);
+	assert.deepEqual(of(rows({levels: lv("cleric|xphb", 5)}), "action"), ["Divine Spark", "Turn Undead"]);
+
+	// "When you activate this form and as a Bonus Action on later turns" gives a bonus action.
+	const stars = rows({levels: lv("druid|xphb", 3), subclasses: {"druid|xphb": "druid|xphb|stars|xphb"}});
+	assert.ok(of(stars, "bonus").includes("Archer"), of(stars, "bonus").join());
+});
+
+test("every subclass at level 20 gives a short action list with names and types", opts, () => {
+	let sheets = 0;
+	for (const sc of idx.subclasses.values()) {
+		const cls = `${sc.className}|${sc.classSource}`.toLowerCase();
+		if (!idx.classes.get(cls)) continue;
+		const {rows} = ev({ruleset: /^x/i.test(sc.classSource) ? "2024" : "2014", levels: lv(cls, 20), subclasses: {[cls]: `${cls}|${sc.shortName}|${sc.source}`.toLowerCase()}}).sheet.actions;
+		sheets++;
+		assert.ok(rows.length <= 25, `${sc.name}: ${rows.length} rows`);
+		for (const r of rows) assert.ok(r.name && ["action", "bonus", "reaction"].includes(r.type) && r.entries.length, `${sc.name}: ${r.id}`);
+	}
+	assert.ok(sheets > 100, `${sheets} sheets`);
+});
+
 test("spell lists: expanded patron lists, {all} entries, class-level grants, ruleset separation", opts, () => {
 	const fiend = ev({ruleset: "2014", levels: lv("warlock|phb", 1), subclasses: {"warlock|phb": "warlock|phb|fiend|phb"}, base: {cha: 16}});
 	assert.ok(poolHas(fiend, ":known", "burning hands|phb") && poolHas(fiend, ":known", "command|phb"));
