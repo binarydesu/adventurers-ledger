@@ -104,6 +104,14 @@ export function registerApi (router, deps) {
 		if (doc.partyId) return store.parties.get(doc.partyId)?.dmId === user.id;
 		return user.role === "admin" || store.parties.all().some(p => p.dmId === user.id);
 	};
+	// The party may keep players from adding items on their own sheet. The DM still can, and so can a character
+	// outside every party. The sheet follows this. It is a rule of the table: a save of the sheet is not checked,
+	// because the starting equipment of the builder arrives the same way.
+	const mayAddItems = (user, doc) => {
+		if (doc.ownerId !== user.id) return false;
+		const p = doc.partyId ? store.parties.get(doc.partyId) : null;
+		return !p || p.playersAddItems !== false || p.dmId === user.id;
+	};
 	const getChar = (ctx, id, need) => {
 		const user = requireUser(ctx);
 		const doc = store.characters.get(id);
@@ -404,7 +412,7 @@ export function registerApi (router, deps) {
 		const {doc, access} = getChar(ctx, ctx.params.id, "read");
 		// The journal is private: the DM and the other players of the party get the sheet without it.
 		const {journal, ...shared} = doc.data;
-		sendJson(ctx.res, 200, {character: {...charListItem(doc), data: access === "owner" ? doc.data : shared, access, shop: mayShop(ctx.user, doc), owner: usernameOf(doc.ownerId)}});
+		sendJson(ctx.res, 200, {character: {...charListItem(doc), data: access === "owner" ? doc.data : shared, access, shop: mayShop(ctx.user, doc), addItems: mayAddItems(ctx.user, doc), owner: usernameOf(doc.ownerId)}});
 	});
 
 	router.add("GET", "/api/characters/:id/portrait", async ctx => {
@@ -487,6 +495,7 @@ export function registerApi (router, deps) {
 			name: party.name,
 			ruleset: party.ruleset,
 			sourcePolicy: party.sourcePolicy,
+			playersAddItems: party.playersAddItems !== false,
 			dm: usernameOf(party.dmId),
 			dmId: party.dmId,
 			role,
@@ -531,7 +540,9 @@ export function registerApi (router, deps) {
 	router.add("PUT", "/api/parties/:id", async ctx => {
 		const {party} = getParty(ctx, ctx.params.id, {dm: true});
 		const body = await readJson(ctx.req);
+		if (body.playersAddItems != null && typeof body.playersAddItems !== "boolean") throw new HttpError(400, "invalid", "playersAddItems must be true or false");
 		if (body.name != null) party.name = strField(body.name, 80, "name", {required: true});
+		if (body.playersAddItems != null) party.playersAddItems = body.playersAddItems;
 		if (body.sourcePolicy != null) party.sourcePolicy = sourcePolicyField(body.sourcePolicy);
 		if (body.ruleset != null && body.ruleset !== party.ruleset) {
 			if (party.members.length) throw new HttpError(400, "invalid", "Remove all characters before changing the ruleset");

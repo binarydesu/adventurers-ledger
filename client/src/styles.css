@@ -1004,3 +1004,6 @@ html.night .cast__time--reaction { color: #d58be0; }
 @container flisttable (max-width: 400px) {
 	.flist__table td { padding-left: 4px; padding-right: 4px; }
 }
+
+/* Put an item into the treasury: the buttons stay in one column at the right edge. */
+.give-table .give-table__act { text-align: right; white-space: nowrap; width: 1%; }

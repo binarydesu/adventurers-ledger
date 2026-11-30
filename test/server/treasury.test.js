@@ -376,3 +376,73 @@ test("a party without a treasury (older data) starts with an empty one; removed 
 	assert.equal((await dm.req("DELETE", `/api/parties/${other.id}`)).status, 200);
 	assert.equal((await dm.req("GET", `/api/parties/${other.id}/treasury`)).status, 404);
 });
+
+// --- A player gives an own item to the party, and another player takes it
+const saveInventory = async (client, id, inventory) => {
+	const doc = await charOf(client, id);
+	const res = await client.req("PUT", `/api/characters/${id}`, {body: {data: {...doc.data, inventory}, version: doc.version}});
+	assert.equal(res.status, 200, JSON.stringify(res.data));
+	return res.data.character.version;
+};
+const entryOf = (id, extra) => ({id, qty: 1, equipped: false, attuned: false, notes: null, ...extra});
+
+test("give: an own item or a full bag moves into the treasury, and another player claims it", async () => {
+	// A party of its own: the tests above remove members from the first one.
+	party = (await dm.req("POST", "/api/parties", {body: {name: "Gifts", ruleset: "2024"}})).data.party;
+	for (const [client, name] of [[bob, "Bob's Hero"], [carol, "Carol's Hero"]]) {
+		const ch = (await client.req("POST", "/api/characters", {body: {data: newCharacter({name})}})).data.character;
+		assert.equal((await client.req("POST", "/api/parties/join", {body: {code: party.inviteCode, characterId: ch.id}})).status, 200);
+		if (client === bob) bobChar = ch;
+		else carolChar = ch;
+	}
+	const version = await saveInventory(bob, bobChar.id, [
+		entryOf("bag", {ref: "backpack|tst"}),
+		entryOf("inside", {ref: "ruby|tst", qty: 4, container: "bag"}),
+		entryOf("torches", {ref: "torch|tst", qty: 5, equipped: true}),
+	]);
+	const send = (client, body) => client.req("POST", `${T()}/give`, {body});
+	const body = {characterId: bobChar.id, entryId: "torches", qty: 2, version};
+	assert.equal((await send(carol, body)).status, 403, "not her character");
+	assert.equal((await send(dave, body)).status, 404, "an outsider");
+	assert.equal((await send(bob, {...body, version: version - 1})).status, 409, "an old version");
+	assert.equal((await send(bob, {...body, qty: 6})).status, 409, "more than the character has");
+
+	// A name from the client counts only when it names the same item.
+	const given = await send(bob, {...body, names: {torches: "Vorpal Sword"}});
+	assert.equal(given.status, 200, JSON.stringify(given.data));
+	assert.equal(given.data.character.version, version + 1);
+	const torch = given.data.treasury.items.find(i => i.key === "torch|tst");
+	assert.deepEqual([torch.name, torch.qty], ["Torch", 2]);
+	const line = given.data.treasury.history.at(-1);
+	assert.deepEqual([line.kind, line.characterName, line.item.name, line.item.qty], ["give.item", "Bob's Hero", "Torch", 2]);
+
+	const bag = await send(bob, {characterId: bobChar.id, entryId: "bag", qty: 1, version: version + 1, names: {bag: "BackPack", inside: "Ruby"}});
+	assert.equal(bag.status, 200, JSON.stringify(bag.data));
+	const stored = bag.data.treasury.items.find(i => i.key === "backpack|tst");
+	assert.equal(stored.name, "BackPack");
+	assert.deepEqual(stored.contents.map(c => [c.name, c.qty]), [["Ruby", 4]]);
+	assert.deepEqual((await charOf(bob, bobChar.id)).data.inventory.map(e => [e.id, e.qty]), [["torches", 3]]);
+
+	assert.equal((await carol.req("POST", `${T()}/claim`, {body: {characterId: carolChar.id, itemId: stored.id, qty: 1}})).status, 200);
+	const inv = (await charOf(carol, carolChar.id)).data.inventory;
+	const claimedBag = inv.find(e => e.ref === "backpack|tst");
+	assert.equal(claimedBag.bag, true);
+	assert.deepEqual(inv.filter(e => e.container === claimedBag.id).map(e => [e.ref, e.qty]), [["ruby|tst", 4]]);
+});
+
+test("party switch: only the DM turns off that players add items, and the sheet says who may", async () => {
+	const may = async (client, id) => (await charOf(client, id)).addItems;
+	assert.equal((await dm.req("GET", `/api/parties/${party.id}`)).data.party.playersAddItems, true);
+	assert.equal(await may(bob, bobChar.id), true);
+	assert.equal((await bob.req("PUT", `/api/parties/${party.id}`, {body: {playersAddItems: false}})).status, 403);
+	assert.equal((await dm.req("PUT", `/api/parties/${party.id}`, {body: {playersAddItems: "no"}})).status, 400);
+	const off = await dm.req("PUT", `/api/parties/${party.id}`, {body: {playersAddItems: false}});
+	assert.equal(off.data.party.playersAddItems, false);
+	assert.equal(await may(bob, bobChar.id), false);
+	const dmChar = (await dm.req("POST", "/api/characters", {body: {data: newCharacter({name: "DM's Own"})}})).data.character;
+	assert.equal(await may(dm, dmChar.id), true, "outside every party");
+	assert.equal((await dm.req("POST", "/api/parties/join", {body: {code: party.inviteCode, characterId: dmChar.id}})).status, 200);
+	assert.equal(await may(dm, dmChar.id), true, "the DM in the own party");
+	assert.equal((await dm.req("PUT", `/api/parties/${party.id}`, {body: {playersAddItems: true}})).status, 200);
+	assert.equal(await may(bob, bobChar.id), true);
+});

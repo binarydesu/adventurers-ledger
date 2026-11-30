@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {
 	COINS, TreasuryError, newTreasury, ensureTreasury, treasuryView, parseCoins, addCoins, negateCoins, parseNewItem, applyItemPatch,
-	pushHistory, splitCoins, hasCoins, creditCoins, creditItem,
+	pushHistory, splitCoins, hasCoins, creditCoins, creditItem, creditEntry, takeFromCharacter,
 } from "../../shared/treasury.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 
@@ -114,4 +114,75 @@ test("ensureTreasury and treasuryView", () => {
 	assert.deepEqual(COINS, ["cp", "sp", "ep", "gp", "pp"]);
 	const stored = {treasury: "junk"};
 	assert.equal(ensureTreasury(stored).version, 1, "a damaged value is replaced");
+});
+
+// --- A player gives an own item to the party
+const giver = inventory => ({...newCharacter({name: "Giver"}), inventory});
+const own = (id, extra) => ({id, qty: 1, equipped: false, attuned: false, notes: null, ...extra});
+const counter = () => {
+	let n = 0;
+	return () => `given${String(++n).padStart(7, "0")}`;
+};
+const nameOf = e => e.custom?.name || e.ref || `${e.variant} on ${e.base}`;
+const give = (char, entryId, qty) => takeFromCharacter(char, {entryId, qty}, {makeId: counter(), nameOf});
+
+test("takeFromCharacter: a part of a stack stays, the whole stack leaves, and the input stays", () => {
+	const char = giver([own("a", {ref: "torch|tst", qty: 5, equipped: true, notes: "dry"})]);
+	const part = give(char, "a", 2);
+	assert.deepEqual(part.entry, {id: "given0000001", name: "torch|tst", qty: 2, note: "dry", key: "torch|tst"});
+	assert.equal(part.char.inventory[0].qty, 3);
+	assert.deepEqual(give(char, "a", 5).char.inventory, []);
+	assert.equal(char.inventory[0].qty, 5);
+});
+
+test("takeFromCharacter: a bag leaves with its contents; an empty stack inside stays with the character", () => {
+	const char = giver([
+		own("bag", {ref: "backpack|tst"}),
+		own("x", {ref: "torch|tst", qty: 3, container: "bag"}),
+		own("y", {custom: {name: "Old Key", description: null, weight: 0}, container: "bag"}),
+		own("z", {ref: "rope|tst", qty: 0, container: "bag"}),
+		own("other", {ref: "dagger|tst"}),
+	]);
+	const out = give(char, "bag", 1);
+	assert.equal(out.entry.key, "backpack|tst");
+	assert.deepEqual(out.entry.contents.map(c => [c.name, c.qty]), [["torch|tst", 3], ["Old Key", 1]]);
+	assert.deepEqual(out.char.inventory.map(e => [e.id, e.container ?? null]), [["z", null], ["other", null]]);
+});
+
+test("takeFromCharacter: a marked own bag stays a bag without contents", () => {
+	const out = give(giver([own("s", {custom: {name: "Saddlebags", description: null, weight: 8}, bag: true})]), "s", 1);
+	assert.deepEqual(out.entry.contents, []);
+	assert.equal(out.entry.weight, 8);
+});
+
+test("a magic variant, an own item with weight and a spell scroll keep what makes them", () => {
+	const char = giver([
+		own("v", {variant: "+1 weapon|dmg", base: "longsword|tst"}),
+		own("c", {custom: {name: "Heirloom", description: "From an aunt.", weight: 4}}),
+		own("s", {ref: "spell scroll|tst", spell: "fireball|tst", qty: 2}),
+	]);
+	const claimed = [];
+	for (const [id, qty] of [["v", 1], ["c", 1], ["s", 1]]) {
+		const {entry} = give(char, id, qty);
+		claimed.push(creditEntry(giver([]), entry, entry.qty, counter()).inventory[0]);
+	}
+	assert.deepEqual([claimed[0].variant, claimed[0].base, claimed[0].ref], ["+1 weapon|dmg", "longsword|tst", undefined]);
+	assert.deepEqual(claimed[1].custom, {name: "Heirloom", description: "From an aunt.", weight: 4});
+	assert.deepEqual([claimed[2].ref, claimed[2].spell, claimed[2].qty], ["spell scroll|tst", "fireball|tst", 1]);
+	assert.equal(validateCharacter({...giver([]), inventory: claimed.map((e, i) => ({...e, id: `n${i}`}))}).inventory.length, 3);
+});
+
+test("takeFromCharacter refuses what it cannot move without loss", () => {
+	const char = giver([
+		own("a", {ref: "torch|tst", qty: 2}),
+		own("bags", {ref: "pouch|tst", qty: 2}),
+		own("in", {ref: "rope|tst", container: "bags"}),
+		own("long", {custom: {name: "Book", description: "x".repeat(501), weight: 0}}),
+	]);
+	bad(() => give(char, "gone", 1), /not have this item/);
+	bad(() => give(char, "a", 0), /whole number/);
+	bad(() => give(char, "a", 1.5), /whole number/);
+	bad(() => give(char, "a", 3), /only has 2/);
+	bad(() => give(char, "bags", 1), /quantity of 1/);
+	bad(() => give(char, "long", 1), /too long/);
 });

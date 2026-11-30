@@ -262,7 +262,7 @@ export function PartySettingsPage ({id}) {
 		<form className="panel" onSubmit={async e => {
 			e.preventDefault();
 			try {
-				const res = await put(`/api/parties/${id}`, {name: party.name, sourcePolicy: party.sourcePolicy, ruleset: party.ruleset});
+				const res = await put(`/api/parties/${id}`, {name: party.name, sourcePolicy: party.sourcePolicy, ruleset: party.ruleset, playersAddItems: party.playersAddItems});
 				setParty({...party, ...res.party});
 				toast(t("common.saved"), "success");
 			} catch (err) {
@@ -274,6 +274,8 @@ export function PartySettingsPage ({id}) {
 					<div className="field grow"><label htmlFor="ps-name">{t("party.name")}</label><input id="ps-name" type="text" maxLength={80} value={party.name} onChange={e => setParty({...party, name: e.target.value})} /></div>
 					<div className="field"><label htmlFor="ps-rules">{t("party.ruleset")}</label><select id="ps-rules" value={party.ruleset} disabled={party.members.length > 0} onChange={e => setParty({...party, ruleset: e.target.value})}><option value="2024">{t("new.ruleset.2024")}</option><option value="2014">{t("new.ruleset.2014")}</option></select></div>
 				</div>
+				<label className="row small mb"><input type="checkbox" checked={party.playersAddItems !== false} onChange={e => setParty({...party, playersAddItems: e.target.checked})} /> {t("party.playersAddItems")}</label>
+				<p className="small muted">{t("party.playersAddItemsHint")}</p>
 				<h3 className="section-title">{t("party.sources")}</h3>
 				<SourcePicker policy={party.sourcePolicy} ruleset={party.ruleset} onChange={sp => setParty({...party, sourcePolicy: sp})} />
 				<div className="row mt">

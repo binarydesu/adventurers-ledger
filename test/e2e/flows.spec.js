@@ -1403,6 +1403,7 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 	await player.locator("form", {has: player.locator("#pj-code")}).getByRole("button", {name: "Join party"}).click();
 	const theirs = player.locator(".treasury");
 	await expect(theirs).toBeVisible();
+	const theirParty = player.url();
 
 	// Nothing of the prepared drop reaches the player: not on the page, and not from the server.
 	await expect(player.locator(".loot")).toHaveCount(0);
@@ -1472,6 +1473,47 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 	await expect(page.getByText("Read-only view")).toBeVisible();
 	await expect(page.locator(".inv-table").getByRole("button", {name: "Silver key", exact: true})).toBeVisible();
 	await expect(page.locator(".inv-table").locator(".inv-drag, select")).toHaveCount(0);
+	await page.goto(partyPage);
+
+	// The player puts the key back for the others: it leaves the sheet and shows in the treasury.
+	await player.goto(theirParty);
+	await theirs.getByRole("button", {name: "Put an item in"}).click();
+	const giveDialog = player.getByRole("dialog", {name: "Put an item into the treasury"});
+	const putKey = giveDialog.getByRole("button", {name: "Put Silver key into the treasury"});
+	await putKey.click();
+	await expect(giveDialog.getByRole("button", {name: "Put Pouch into the treasury"})).toBeEnabled();
+	await expect(putKey).toHaveCount(0);
+	await giveDialog.getByRole("button", {name: "Close"}).last().click();
+	await expect(theirs.locator("tr", {hasText: "Silver key"})).toBeVisible();
+	await expect(mine.locator(".treasury__line", {hasText: "put 1 x Silver key of Pim Player in"})).toBeVisible();
+
+	// The game master keeps players from adding items on their sheet. The switch is on by default.
+	const addSwitch = page.getByLabel("Players may add items to their characters themselves");
+	const setSwitch = async on => {
+		await page.goto(`${partyPage}/settings`);
+		await expect(addSwitch).toBeChecked({checked: !on});
+		await addSwitch.setChecked(on);
+		const saved = page.waitForResponse(r => r.request().method() === "PUT" && r.ok());
+		await page.getByRole("button", {name: "Save", exact: true}).click();
+		await saved;
+	};
+	await setSwitch(false);
+	await player.goto(`/#/c/${charId}/sheet`);
+	await player.reload();
+	await player.getByRole("tab", {name: "Inventory"}).click();
+	await expect(player.getByTestId("add-item-off")).toBeVisible();
+	await expect(player.getByRole("button", {name: "+ Add item"})).toHaveCount(0);
+	// A quantity goes down, and back up to what it was, but no higher.
+	const pouches = sheetRow("Pouch").getByLabel("Quantity of Pouch");
+	await expect(pouches).toHaveAttribute("max", "1");
+	await pouches.fill("5");
+	await expect(pouches).toHaveAttribute("aria-invalid", "true");
+	await pouches.blur();
+	await expect(pouches).toHaveValue("1");
+	await setSwitch(true);
+	await player.reload();
+	await player.getByRole("tab", {name: "Inventory"}).click();
+	await expect(player.getByRole("button", {name: "+ Add item"})).toBeVisible();
 	await page.goto(partyPage);
 	await other.close();
 });

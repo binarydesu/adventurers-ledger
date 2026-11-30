@@ -2,6 +2,8 @@
 // The server validates every request with these functions and applies claims to character documents.
 // All input is untrusted: the parse functions accept only known keys and fixed limits.
 
+import {repairContainers} from "./engine/bags.js";
+
 export const COINS = Object.freeze(["cp", "sp", "ep", "gp", "pp"]);
 
 export const TREASURY_LIMITS = Object.freeze({
@@ -132,9 +134,18 @@ export function parseNewItem (input, id) {
 		note: parseNote(input.note),
 		key: parseKey(input.key),
 	};
-	// The spell of a spell scroll. Only an item from the item list is a scroll. Only items with a spell get the field.
-	const spell = item.key ? parseKey(input.spell) : null;
-	return spell ? {...item, spell} : item;
+	// The next fields are there only on items that need them.
+	if (item.key) {
+		// The spell of a spell scroll. Only an item from the item list is a scroll.
+		const spell = parseKey(input.spell);
+		if (spell) item.spell = spell;
+	} else if (input.variant || input.base) {
+		// A magic variant of a base item, for example a "+1 Longsword". It has no key of its own.
+		item.variant = parseKey(input.variant);
+		item.base = parseKey(input.base);
+		if (!item.variant || !item.base) throw new TreasuryError("a magic variant needs a base item");
+	} else if (input.weight) item.weight = safeInt(input.weight, 0, 9999, "weight");
+	return item;
 }
 
 /**
@@ -189,8 +200,13 @@ export function applyItemPatch (item, input) {
 	if (Object.hasOwn(input, "qty")) next.qty = safeInt(input.qty, 1, next.contents ? 1 : TREASURY_LIMITS.itemQty, "quantity");
 	if (Object.hasOwn(input, "note")) next.note = parseNote(input.note);
 	if (Object.hasOwn(input, "key")) next.key = parseKey(input.key);
-	// The spell belongs to the scroll. Another item holds none.
-	if (next.key !== item.key) delete next.spell;
+	// The spell belongs to the scroll, and the other fields to the item that was there. Another item has none.
+	if (next.key !== item.key) {
+		delete next.spell;
+		delete next.variant;
+		delete next.base;
+		delete next.weight;
+	}
 	return next;
 }
 
@@ -250,7 +266,8 @@ export function creditItem (charData, item, qty, entryId, {bag = false, containe
 	}
 	if (inv.length >= TREASURY_LIMITS.inventory) throw new TreasuryError("the inventory of the character is full");
 	if (item.key) inv.push({id: entryId, ref: item.key, qty, equipped: false, attuned: false, notes: item.note, ...(item.spell ? {spell: item.spell} : {}), ...place});
-	else inv.push({id: entryId, custom: {name: item.name, description: item.note}, qty, equipped: false, attuned: false, notes: null, ...place});
+	else if (item.variant) inv.push({id: entryId, variant: item.variant, base: item.base, qty, equipped: false, attuned: false, notes: item.note, ...place});
+	else inv.push({id: entryId, custom: {name: item.name, description: item.note, ...(item.weight ? {weight: item.weight} : {})}, qty, equipped: false, attuned: false, notes: null, ...place});
 	next.inventory = inv;
 	return next;
 }
@@ -266,4 +283,43 @@ export function creditEntry (charData, entry, qty, makeId) {
 	let next = creditItem(charData, entry, qty, bagId, {bag: true});
 	for (const inner of entry.contents) next = creditItem(next, inner, inner.qty, makeId(), {container: bagId});
 	return next;
+}
+
+const NAME_BAD_ALL_RE = new RegExp(NAME_BAD_RE.source, "g");
+const cleanName = v => String(v ?? "").replace(NAME_BAD_ALL_RE, " ").trim().slice(0, TREASURY_LIMITS.name).trim() || "Item";
+
+/**
+ * Take an own item out of a character for the treasury: `qty` of an item, or a bag together with everything
+ * in it. `nameOf(entry)` gives the name in the treasury, `makeId()` a treasury id.
+ * Returns {char, entry}. Input is not changed. What the treasury cannot hold without a loss is refused.
+ */
+export function takeFromCharacter (charData, {entryId, qty}, {makeId, nameOf}) {
+	const inventory = Array.isArray(charData.inventory) ? charData.inventory : [];
+	const own = inventory.find(e => e.id === entryId);
+	if (!own) throw new TreasuryError("The character does not have this item any more", {status: 409, code: "conflict"});
+	if (typeof qty !== "number" || !Number.isSafeInteger(qty) || qty < 1) throw new TreasuryError("quantity must be a whole number of at least 1");
+	const have = own.qty ?? 1;
+	if (qty > have) throw new TreasuryError(`The character only has ${have}`, {status: 409, code: "conflict"});
+	// An empty stack inside a bag is nothing to give. It stays with the character.
+	const inside = inventory.filter(e => e.container === own.id && (e.qty ?? 1) > 0);
+	if (inside.length && have !== 1) throw new TreasuryError("A bag with contents goes as one bag. Set it to a quantity of 1 first.");
+	if (inside.length > TREASURY_LIMITS.bagContents) throw new TreasuryError(`a bag in the treasury holds at most ${TREASURY_LIMITS.bagContents} items`);
+
+	const raw = e => {
+		const name = cleanName(nameOf(e));
+		// The description of an own item, or the note at another item. The party reads it in the treasury.
+		const text = e.custom ? e.custom.description : e.notes;
+		const note = text ? String(text).replace(/\r\n?/g, "\n").replace(/\t/g, " ") : null;
+		if (note && note.length > TREASURY_LIMITS.note) throw new TreasuryError(`The description of "${name}" is too long for the treasury (at most ${TREASURY_LIMITS.note} characters)`);
+		const what = e.ref ? {key: e.ref, spell: e.spell} : e.variant ? {variant: e.variant, base: e.base} : {weight: e.custom?.weight || 0};
+		return {name, qty: e.qty ?? 1, note, ...what};
+	};
+	const isBag = inside.length > 0 || (own.bag === true && have === 1);
+	const entry = parseEntry({...raw(own), qty, ...(isBag ? {contents: inside.map(raw)} : {})}, makeId);
+
+	const gone = new Set([own.id, ...inside.map(e => e.id)]);
+	const left = qty < have
+		? inventory.map(e => (e.id === own.id ? {...e, qty: have - qty} : e))
+		: inventory.filter(e => !gone.has(e.id));
+	return {char: {...charData, inventory: repairContainers(left)}, entry};
 }

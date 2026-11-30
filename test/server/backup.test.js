@@ -444,11 +444,22 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 	const treasury = {coins: {cp: 0, sp: 0, ep: 0, gp: 120, pp: 2}, items: [{id: "i".repeat(8) + "wxyz", name: "Rope", qty: 3, note: "silk", key: null}], history: [{id: "h".repeat(8) + "1234", at: "2026-11-25T10:05:00.000Z", by: "alice", kind: "coins", coins: {gp: 120}}], version: 4};
 	doc.notes = [note];
 	doc.treasury = treasury;
+	// Prepared loot with a full bag, a magic variant in it, and the switch of the party.
+	const loot = [{id: "d".repeat(8) + "drop", version: 3, name: "Goblin cave", coins: {cp: 0, sp: 0, ep: 0, gp: 7, pp: 0}, entries: [
+		{id: "b".repeat(8) + "bag1", name: "Pouch", qty: 1, note: null, key: "pouch|tst", contents: [
+			{id: "c".repeat(8) + "item", name: "+1 Longsword", qty: 1, note: null, key: null, variant: "+1 weapon|tst", base: "longsword|tst"},
+		]},
+		{id: "e".repeat(8) + "item", name: "Heirloom", qty: 1, note: "old", key: null, weight: 4},
+	]}];
+	doc.loot = loot;
+	doc.playersAddItems = false;
 	await app.store.parties.put(doc);
 	const bundle = (await download(admin, true)).buf;
 	// Lose both after the backup, then restore.
 	delete doc.notes;
 	delete doc.treasury;
+	delete doc.loot;
+	delete doc.playersAddItems;
 	await app.store.parties.put(doc);
 	const pv = await preview(admin, bundle);
 	assert.equal(pv.status, 200, JSON.stringify(pv.data));
@@ -456,6 +467,8 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 	const back = app.store.parties.get(party.id);
 	assert.deepEqual(back.notes, [note], "the note is back");
 	assert.deepEqual(back.treasury, treasury, "the treasury is back");
+	assert.deepEqual(back.loot, loot, "the prepared loot is back");
+	assert.equal(back.playersAddItems, false, "the switch is back");
 
 	// A forged bundle with a bad note or a bad treasury is refused before anything changes.
 	const forged = mutate => {
@@ -468,6 +481,8 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 		["too many notes", p => (p.notes = Array.from({length: 101}, (_, i) => ({...note, id: `n${String(i).padStart(11, "0")}`})))],
 		["a note id that is no id", p => (p.notes[0].id = "../x")],
 		["a negative coin", p => (p.treasury.coins.gp = -1)],
+		["a loot drop with a bag in a bag", p => (p.loot[0].entries[0].contents[0].contents = [])],
+		["a variant without a base item", p => delete p.loot[0].entries[0].contents[0].base],
 		["a coin that is no number", p => (p.treasury.coins.gp = "many")],
 		["a coin type that does not exist", p => (p.treasury.coins.zz = 5)],
 		["an item with quantity 0", p => (p.treasury.items[0].qty = 0)],
