@@ -30,7 +30,7 @@ import {OfficialSheetDialog} from "../components/OfficialSheetDialog.jsx";
 import {ShopPanel} from "../components/Shop.jsx";
 import {HpField} from "../components/HpField.jsx";
 import {MoneyPanel} from "../components/Coins.jsx";
-import {CompanionsTab, WildShapePanel, FormHpBox, useMonsterStat} from "../components/Companions.jsx";
+import {AttackColumns, CompanionsTab, WildShapePanel, FormHpBox, useMonsterStat} from "../components/Companions.jsx";
 
 const RESTS = {short: ["short", "short1"], long: ["short", "short1", "long"]};
 
@@ -162,15 +162,15 @@ function AttacksPanel ({sheet, roll, t, modeOf, idx, features}) {
 	};
 	return <div className="panel">
 		<div className="panel__head"><h3 className="panel__title">{t("sheet.attacks")}</h3><span className="small muted">{t("sheet.attacksPerAction", {n: sheet.attacksPerAction})}</span></div>
-		<div className="panel__body"><table className="table"><thead><tr><th /><th>{t("sheet.toHit")}</th><th>{t("sheet.damage")}</th><th>{t("sheet.range")}</th><th /></tr></thead><tbody>
+		<div className="panel__body"><table className="table attack-cols"><AttackColumns /><thead><tr><th /><th>{t("sheet.toHit")}</th><th>{t("sheet.damage")}</th><th>{t("sheet.range")}</th></tr></thead><tbody>
 			{sheet.attacks.map(a => <tr key={a.id}>
 				<td>{a.unarmed || itemOf(a) || features?.some(f => f.name === a.name) ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => showDetails(a)}><b>{a.name}</b> <span className="small muted">ⓘ</span></button> : <b>{a.name}</b>}{a.mastery.length ? <span className="small muted"> · {a.mastery.join(", ")}</span> : null}{!a.proficient ? <span className="small" style={{color: "var(--c-danger)"}}> (not proficient)</span> : null}</td>
 				<td><button className="rollable" onClick={e => roll({expression: d20Expr(a.toHit), label: `${a.name} attack`, kind: "attack", mode: modeOf(e)})}>{fmtMod(a.toHit)}</button></td>
 				<td>{a.damage ? <button className="rollable" onClick={() => roll({expression: a.damage, label: `${a.name} damage`, kind: "damage"})}>{a.damage}</button> : "—"} <span className="small muted">{damageType(a.damageType)}</span>
 					{a.versatile ? <> / <button className="rollable" onClick={() => roll({expression: a.versatile, label: `${a.name} damage (two-handed)`, kind: "damage"})}>{a.versatile}</button></> : null}
-					{a.thrownDamage ? <> / <button className="rollable" title={t("sheet.thrown")} onClick={() => roll({expression: a.thrownDamage, label: `${a.name} damage (thrown)`, kind: "damage"})}>{a.thrownDamage}</button> <span className="small muted">{t("sheet.thrown")}</span></> : null}</td>
-				<td className="small muted nowrap">{a.range ? `${a.range} ft.` : "—"}</td>
-					<td className="small muted">{a.duelingApplies ? "+2 Dueling" : ""}</td>
+					{a.thrownDamage ? <> / <button className="rollable" title={t("sheet.thrown")} onClick={() => roll({expression: a.thrownDamage, label: `${a.name} damage (thrown)`, kind: "damage"})}>{a.thrownDamage}</button> <span className="small muted">{t("sheet.thrown")}</span></> : null}
+					{a.duelingApplies ? <div className="small muted">+2 Dueling</div> : null}</td>
+				<td className="small muted">{a.range ? `${a.range} ft.` : "—"}</td>
 			</tr>)}
 		</tbody></table></div>
 	</div>;

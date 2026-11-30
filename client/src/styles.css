@@ -810,7 +810,8 @@ label.brew-name { cursor: pointer; }
 .loot__name { text-align: left; overflow-wrap: anywhere; }
 .loot__body { margin-top: 8px; }
 .bag__toggle { white-space: nowrap; }
-.bag__cell { padding-left: 24px; border-left: 3px solid var(--c-border-row); }
+/* The line is a shadow: a border would widen the table by a part of its width and move its columns. */
+.bag__cell { padding-left: 27px; box-shadow: inset 3px 0 0 var(--c-border-row); }
 @media (max-width: 520px) { .treasury__stats .stat .value { font-size: 18px; } }
 /* --- Backup and restore (admin page) --- */
 .backup-table th[scope="row"] { font-weight: 400; color: var(--c-text); }
@@ -824,19 +825,20 @@ label.brew-name { cursor: pointer; }
 .mastery-rules dd { margin: 0; }
 .mastery-rules dd p { margin: 0 0 4px; }
 .mon-mini { margin-top: 6px; }
-/* Fixed columns, so that the Wild Shape box and every companion card line up in the same way. */
-.mon-actions { table-layout: fixed; width: 100%; margin: 6px 0 0; }
-.mon-actions th { text-align: left; }
+/* Fixed columns, so that the own attacks, the Wild Shape box and every companion card line up with each other. */
+.attack-cols { table-layout: fixed; width: 100%; }
+.mon-actions { margin: 6px 0 0; }
+.attack-cols th { text-align: left; }
 /* The first lines of a row stand on one line, whatever their text size is. */
-.mon-actions td { vertical-align: baseline; overflow-wrap: anywhere; }
-.mon-actions .attack-name { padding: 0; text-align: left; }
-.mon-actions__name { width: 28%; }
-.mon-actions__hit { width: 12%; }
-.mon-actions__range { width: 22%; }
+.attack-cols td { vertical-align: baseline; overflow-wrap: anywhere; }
+.attack-cols .attack-name { padding: 0; text-align: left; }
+.attack-cols__name { width: 28%; }
+.attack-cols__hit { width: 12%; }
+.attack-cols__range { width: 22%; }
 .mon-actions__or { margin-top: 2px; }
 @media (max-width: 520px) {
-	.mon-actions__name { width: 31%; }
-	.mon-actions__hit { width: 15%; }
+	.attack-cols__name { width: 31%; }
+	.attack-cols__hit { width: 15%; }
 }
 .attacks__text { overflow-wrap: anywhere; }
 .conc-check ul { margin: 6px 0; }
@@ -1010,3 +1012,20 @@ html.night .cast__time--reaction { color: #d58be0; }
 
 /* The link to the same entry on the operator's 5etools website, next to the source. */
 .stats__web { margin-left: 8px; font-size: 12px; white-space: nowrap; }
+
+/* The treasury and the prepared loot drops share their columns. A drop stands in a box of its own, so the table
+   of the treasury keeps the same distance to the edges as the tables in those boxes. */
+.loot-cols { table-layout: fixed; width: 100%; }
+.loot-cols td { overflow-wrap: anywhere; }
+/* A name that is a button wraps like the other names. */
+.loot-cols td .rd__ref { text-align: left; }
+.loot-cols--outer { width: calc(100% - 22px); margin-left: 11px; margin-right: 11px; }
+.loot-cols__qty { width: 112px; }
+.loot-cols__act { width: 200px; }
+.treasury__actions input.treasury__claimqty { width: 64px; }
+@media (max-width: 520px) {
+	.loot-cols__qty { width: 90px; }
+	.loot-cols__act { width: 156px; }
+	/* The field, "Claim" and the remove button must fit the column, or the table makes the column wider. */
+	.treasury__actions input.treasury__claimqty { width: 48px; padding-left: 6px; padding-right: 2px; }
+}

@@ -164,6 +164,11 @@ function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, sources,
  * What a monster can do, in the columns of the Attacks table of the sheet: to hit, damage and range. Its further
  * actions and its traits follow, with their text across the columns. A click on a name shows the full text.
  */
+/** The columns of every table of attacks, so that the boxes of a page line up with each other. */
+export function AttackColumns () {
+	return <colgroup><col className="attack-cols__name" /><col className="attack-cols__hit" /><col /><col className="attack-cols__range" /></colgroup>;
+}
+
 function MonsterActions ({stat, roll, who, modeOf}) {
 	const t = useT();
 	const {setPopover} = useApp();
@@ -173,8 +178,8 @@ function MonsterActions ({stat, roll, who, modeOf}) {
 	const damage = (a, d) => <><button className="rollable" onClick={() => roll({expression: d.expr, label: `${who}: ${a.name} damage`, kind: "damage"})}>{d.expr}</button> <span className="small muted">{d.type ? damageType(d.type) : ""}</span></>;
 	return <>
 		{attacks.length ? null : <p className="small muted">{t(extras.length ? "comp.noAttacks" : "comp.noActions")}</p>}
-		{attacks.length || extras.length ? <table className="table mon-actions">
-			<colgroup><col className="mon-actions__name" /><col className="mon-actions__hit" /><col /><col className="mon-actions__range" /></colgroup>
+		{attacks.length || extras.length ? <table className="table attack-cols mon-actions">
+			<AttackColumns />
 			{attacks.length ? <thead><tr><th /><th>{t("sheet.toHit")}</th><th>{t("sheet.damage")}</th><th>{t("sheet.range")}</th></tr></thead> : null}
 			<tbody>
 				{attacks.map((a, i) => <tr key={`attack${a.name}${i}`}>

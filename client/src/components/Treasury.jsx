@@ -4,7 +4,7 @@ import {get, post, patch, del} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {Modal, Confirm, SavedNumber} from "./ui.jsx";
-import {ItemForm, EntryName, BagToggle} from "./LootEntry.jsx";
+import {ItemForm, EntryName, BagToggle, LootColumns} from "./LootEntry.jsx";
 import {GiveItemDialog} from "./GiveItem.jsx";
 import {CoinName, COIN_ORDER} from "./Coins.jsx";
 import {COINS} from "@shared/treasury.js";
@@ -102,7 +102,7 @@ export function Treasury ({party, treasury, onChange}) {
 		{!mine.length ? null : entry.contents
 			? <button type="button" className="btn btn-xs btn-primary" disabled={busy} aria-label={t("loot.takeBag", {name: entry.name})} onClick={() => claim(entry, 1)}>{t("loot.takeAll")}</button>
 			: <>
-				<input type="number" inputMode="numeric" min={1} max={entry.qty} step={1} value={qtys[entry.id] ?? 1} aria-label={t("treasury.claimQty", {name: entry.name})} style={{width: 64}}
+				<input type="number" inputMode="numeric" min={1} max={entry.qty} step={1} value={qtys[entry.id] ?? 1} aria-label={t("treasury.claimQty", {name: entry.name})} className="treasury__claimqty"
 					onChange={e => setQtys({...qtys, [entry.id]: e.target.value})} />
 				<button type="button" className="btn btn-xs btn-primary" disabled={busy} onClick={() => claim(entry, Number(qtys[entry.id] ?? 1), bagId)}>{t("treasury.claim")}</button>
 			</>}
@@ -154,7 +154,7 @@ export function Treasury ({party, treasury, onChange}) {
 			</div> : isDm ? null : <p className="small muted">{t("treasury.noCharacter")}</p>}
 
 			<h4 className="treasury__sub">{t("treasury.items")}</h4>
-			{treasury.items.length ? <table className="table"><thead><tr><th>{t("treasury.itemName")}</th><th>{t("treasury.itemQty")}</th><th /></tr></thead><tbody>
+			{treasury.items.length ? <table className="table loot-cols loot-cols--outer"><LootColumns /><thead><tr><th>{t("treasury.itemName")}</th><th>{t("treasury.itemQty")}</th><th /></tr></thead><tbody>
 				{treasury.items.map(it => {
 					const open = Boolean(openBags[it.id]);
 					return <Fragment key={it.id}>

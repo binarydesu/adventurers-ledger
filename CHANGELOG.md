@@ -71,6 +71,8 @@
 
 **Fixed**
 
+- Tables in boxes that stand below each other now have the same columns: your attacks and the attacks of a
+  Wild Shape form, and the party treasury and the prepared loot drops.
 - All spell tables have the same column widths, so the columns of the boxes line up. All rows have one height, and the marks are in the middle of the line of the name. On a narrow screen, each spell has two lines, and the tables do not scroll sideways.
 - A granted spell uses the correct spellcasting ability. If the data of a subclass or an invocation names no ability, the spell uses the ability of its class. If nothing names an ability, the sheet shows no number. Before, such a spell used the ability of the first class, or Charisma. A granted spell with an ability that differs from its box shows its own numbers. The custom modifiers for the save DC and the spell attack now count for granted spells too.
 - The sheet now shows the spells that a class without spellcasting gets from its subclass, for example some monk and fighter subclasses.

@@ -77,6 +77,11 @@ export function EntryName ({entry}) {
 	</>;
 }
 
+/** The columns of the treasury and of every loot drop: they stand below each other and line up. */
+export function LootColumns () {
+	return <colgroup><col /><col className="loot-cols__qty" /><col className="loot-cols__act" /></colgroup>;
+}
+
 /** The button that opens a bag and closes it again. */
 export function BagToggle ({bag, open, onToggle}) {
 	const t = useT();

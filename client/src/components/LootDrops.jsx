@@ -6,7 +6,7 @@ import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {Confirm, SavedNumber} from "./ui.jsx";
 import {CoinName, COIN_ORDER} from "./Coins.jsx";
-import {ItemForm, EntryName, BagToggle} from "./LootEntry.jsx";
+import {ItemForm, EntryName, BagToggle, LootColumns} from "./LootEntry.jsx";
 
 export function LootDrops ({party, onTreasury}) {
 	const t = useT();
@@ -140,7 +140,7 @@ export function LootDrops ({party, onTreasury}) {
 							</label>)}
 							<button type="button" className="btn btn-xs" disabled={!money} onClick={() => release(drop.id, {coins: true})}>{t("loot.dropCoins")}</button>
 						</div>
-						{drop.entries.length ? <table className="table mt"><thead><tr><th>{t("treasury.itemName")}</th><th>{t("treasury.itemQty")}</th><th /></tr></thead><tbody>{entryRows(drop)}</tbody></table> : <p className="small muted mt">{t("loot.emptyDrop")}</p>}
+						{drop.entries.length ? <table className="table mt loot-cols"><LootColumns /><thead><tr><th>{t("treasury.itemName")}</th><th>{t("treasury.itemQty")}</th><th /></tr></thead><tbody>{entryRows(drop)}</tbody></table> : <p className="small muted mt">{t("loot.emptyDrop")}</p>}
 						<ItemForm ruleset={party.ruleset} label={t("loot.addTo", {name: drop.name})} addLabel={t("loot.addItem")}
 							onAdd={async item => Boolean(await save(drop.id, d => ({entries: [...d.entries, item]})))}
 							onAddBag={async bag => {
