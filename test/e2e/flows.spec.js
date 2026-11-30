@@ -192,6 +192,31 @@ test("inventory: the money comes first, with a coin picture for each currency", 
 	await page.getByRole("tab", {name: "Main"}).click();
 });
 
+/** Where an item is, read from the table: "In: <bag>" or "Not in a bag". */
+const bagOfRow = row => row.evaluate(tr => {
+	const bag = tr.getAttribute("data-drop-bag");
+	if (!bag) return "Not in a bag";
+	return `In: ${tr.closest("table").querySelector(`tr[data-bag-head][data-drop-bag="${bag}"] .rd__ref`)?.textContent}`;
+});
+
+/** Drag an item by its handle onto a row, or without a row onto the box "not in a bag". */
+async function dragItem (row, to = null) {
+	const centre = async locator => {
+		const box = await locator.boundingBox();
+		return [box.x + box.width / 2, box.y + box.height / 2];
+	};
+	const handle = row.locator(".inv-drag");
+	await handle.scrollIntoViewIfNeeded();
+	const [x, y] = await centre(handle);
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	await page.mouse.move(x + 12, y, {steps: 3});
+	await expect(page.locator(".bag-drag-ghost")).toBeVisible();
+	await page.mouse.move(...await centre(to || page.locator(".bag-drag-bar")), {steps: 8});
+	await page.mouse.up();
+	await expect(page.locator(".bag-drag-ghost")).toHaveCount(0);
+}
+
 test("inventory: items go into bags, with the right weight, and stay when a bag goes", async () => {
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	const table = page.locator(".inv-table");
@@ -202,8 +227,8 @@ test("inventory: items go into bags, with the right weight, and stay when a bag 
 	await expect(table.locator("tbody tr").first()).toBeVisible();
 	const namesBefore = await names();
 	const start = await weight();
-	// Without a bag, no row has a bag list.
-	await expect(table.locator("select")).toHaveCount(0);
+	// Without a bag, no row has a drag handle.
+	await expect(table.locator(".inv-drag")).toHaveCount(0);
 
 	await page.getByRole("button", {name: "+ Add item"}).click();
 	const search = page.locator(".flist").getByRole("searchbox");
@@ -232,15 +257,18 @@ test("inventory: items go into bags, with the right weight, and stay when a bag 
 	await expect(mark).toHaveAttribute("aria-pressed", "true");
 	await expect(mark).toHaveText("Bag");
 
-	// Into a bag, into another one, and out again.
-	const orbBag = page.getByLabel("Bag for Test Orb");
-	await orbBag.selectOption({label: "In: Test Backpack"});
+	// Into a bag, into another one, and out again. Items move by dragging only: no row has a list of bags.
+	await expect(table.locator("select")).toHaveCount(0);
+	const orbBag = () => bagOfRow(row("Test Orb"));
+	// A tall window: the drags need no scrolling.
+	await page.setViewportSize({width: 1280, height: 1600});
+	await dragItem(row("Test Orb"), row("Test Backpack"));
 	await expect(row("Test Backpack")).toContainText("1 inside · 3 / 30 lb.");
 	await expect(row("Test Orb")).toHaveClass("inv-row--inside");
 	const order = await names();
 	expect(order.indexOf("Test Orb")).toBe(order.indexOf("Test Backpack") + 1);
 	await expect.poll(weight).toBe(start + 23);
-	await orbBag.selectOption({label: "In: Test Sack of Holding"});
+	await dragItem(row("Test Orb"), row("Test Sack of Holding"));
 	await expect(row("Test Sack of Holding")).toContainText("1 inside · 3 / 500 lb., not counted");
 	await expect(row("Test Backpack")).toContainText("0 inside · 0 / 30 lb.");
 	await expect.poll(weight).toBe(start + 20);
@@ -248,22 +276,22 @@ test("inventory: items go into bags, with the right weight, and stay when a bag 
 	await expect(row("Test Orb")).toHaveCount(0);
 	await expect.poll(weight).toBe(start + 20);
 	await page.getByRole("button", {name: "Open Test Sack of Holding"}).click();
-	await orbBag.selectOption({label: "Not in a bag"});
+	await dragItem(row("Test Orb"));
 	await expect(row("Test Orb")).not.toHaveClass("inv-row--inside");
 	await expect.poll(weight).toBe(start + 23);
 
-	await orbBag.selectOption({label: "In: Saddlebags"});
-	await page.getByLabel("Bag for Lucky pebble").selectOption({label: "In: Test Backpack"});
+	await dragItem(row("Test Orb"), row("Saddlebags"));
+	await dragItem(row("Lucky pebble"), row("Test Backpack"));
 	await page.waitForTimeout(1500); // the sheet saves after a short delay
 	await page.reload();
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await expect(row("Saddlebags")).toContainText("1 inside · 3 lb.");
-	await expect(orbBag.locator("option:checked")).toHaveText("In: Saddlebags");
+	await expect.poll(orbBag).toBe("In: Saddlebags");
 
 	// The bags fit a wide screen and a phone, with nothing to scroll sideways.
 	for (const [width, height] of [[1500, 1000], [390, 844]]) {
 		await page.setViewportSize({width, height});
-		await expect(orbBag).toBeVisible();
+		await expect(row("Test Orb")).toBeVisible();
 		const outside = await table.evaluate(el => {
 			const box = el.closest(".panel").getBoundingClientRect();
 			const controls = [...el.querySelectorAll("select, input, button")].map(c => c.getBoundingClientRect().right);
@@ -280,7 +308,7 @@ test("inventory: items go into bags, with the right weight, and stay when a bag 
 	await row("Saddlebags").getByRole("button", {name: "Remove"}).click();
 	await expect(row("Saddlebags")).toHaveCount(0);
 	await expect(row("Test Orb")).toHaveCount(1);
-	await expect(orbBag.locator("option:checked")).toHaveText("Not in a bag");
+	await expect.poll(orbBag).toBe("Not in a bag");
 	for (const name of ["Test Backpack", "Test Sack of Holding", "Test Orb", "Lucky pebble"]) await row(name).getByRole("button", {name: "Remove"}).click();
 	await expect.poll(names).toEqual(namesBefore);
 	await expect.poll(weight).toBe(start);
@@ -313,7 +341,7 @@ test("inventory: a pointer drag moves items into a bag and out again, and a bag 
 
 	const ghost = page.locator(".bag-drag-ghost");
 	const noBag = page.locator(".bag-drag-bar");
-	const placeOf = name => page.getByLabel(`Bag for ${name}`).locator("option:checked");
+	const placeOf = name => bagOfRow(row(name));
 	const centre = async locator => {
 		const box = await locator.boundingBox();
 		return [box.x + box.width / 2, box.y + box.height / 2];
@@ -346,7 +374,7 @@ test("inventory: a pointer drag moves items into a bag and out again, and a bag 
 	await expect(table.locator("[data-drop]")).toHaveCount(0);
 	await expect(row("Test Orb")).toHaveClass("inv-row--inside");
 	await expect(row("Test Backpack")).toContainText("1 inside · 3 / 30 lb.");
-	await expect(placeOf("Test Orb")).toHaveText("In: Test Backpack");
+	await expect.poll(() => placeOf("Test Orb")).toBe("In: Test Backpack");
 
 	// Its own bag is no target. A release there changes nothing.
 	await pickUp("Test Orb");
@@ -354,7 +382,7 @@ test("inventory: a pointer drag moves items into a bag and out again, and a bag 
 	await moveOver(row("Test Backpack"));
 	await expect(ghost).not.toContainText("→");
 	await page.mouse.up();
-	await expect(placeOf("Test Orb")).toHaveText("In: Test Backpack");
+	await expect.poll(() => placeOf("Test Orb")).toBe("In: Test Backpack");
 
 	// From one bag into another one.
 	await pickUp("Test Orb");
@@ -370,7 +398,7 @@ test("inventory: a pointer drag moves items into a bag and out again, and a bag 
 	await expect(ghost).toHaveCount(0);
 	await expect(table.locator("[data-drop]")).toHaveCount(0);
 	await page.mouse.up();
-	await expect(placeOf("Test Orb")).toHaveText("In: Test Sack of Holding");
+	await expect.poll(() => placeOf("Test Orb")).toBe("In: Test Sack of Holding");
 
 	// Out of the bag, to the target at the bottom of the window.
 	await pickUp("Test Orb");
@@ -381,7 +409,7 @@ test("inventory: a pointer drag moves items into a bag and out again, and a bag 
 	await page.mouse.up();
 	await expect(noBag).toHaveCount(0);
 	await expect(row("Test Orb")).not.toHaveClass("inv-row--inside");
-	await expect(placeOf("Test Orb")).toHaveText("Not in a bag");
+	await expect.poll(() => placeOf("Test Orb")).toBe("Not in a bag");
 
 	// More than the limit: text and a symbol say so, and the item stays in the bag. 31 wands weigh 31 lb.
 	const wands = row("Test Wand").getByLabel("Quantity of Test Wand");
@@ -398,7 +426,7 @@ test("inventory: a pointer drag moves items into a bag and out again, and a bag 
 	await moveOver(row("Test Orb"));
 	await expect(noBag).toHaveAttribute("data-drop", "over");
 	await page.mouse.up();
-	await expect(placeOf("Test Wand")).toHaveText("Not in a bag");
+	await expect.poll(() => placeOf("Test Wand")).toBe("Not in a bag");
 	await expect(row("Test Backpack")).not.toContainText("Over the limit");
 
 	// The box at the bottom hides no row for good. At the end of the page, the whole list is above it.
@@ -427,7 +455,7 @@ test("inventory: a pointer drag moves items into a bag and out again, and a bag 
 	await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(60);
 	await page.keyboard.press("Escape");
 	await page.mouse.up();
-	await expect(placeOf("Test Orb")).toHaveText("Not in a bag");
+	await expect.poll(() => placeOf("Test Orb")).toBe("Not in a bag");
 
 	// Touch, on a phone. These are real touch events of the browser, so that "touch-action" counts.
 	await page.setViewportSize({width: 390, height: 1400});
@@ -449,9 +477,9 @@ test("inventory: a pointer drag moves items into a bag and out again, and a bag 
 	};
 	// A touch that the browser cancels changes nothing.
 	await touchDrag("Test Orb", row("Test Backpack"), "touchCancel");
-	await expect(placeOf("Test Orb")).toHaveText("Not in a bag");
+	await expect.poll(() => placeOf("Test Orb")).toBe("Not in a bag");
 	await touchDrag("Test Orb", row("Test Backpack"), "touchEnd");
-	await expect(placeOf("Test Orb")).toHaveText("In: Test Backpack");
+	await expect.poll(() => placeOf("Test Orb")).toBe("In: Test Backpack");
 	await cdp.detach();
 	const longName = "A very long name of an heirloom that cannot fit on one line of a phone";
 	await page.getByRole("button", {name: "+ Add item"}).click();
@@ -471,7 +499,7 @@ test("inventory: a pointer drag moves items into a bag and out again, and a bag 
 	await page.waitForTimeout(1500);
 	await page.reload();
 	await page.getByRole("tab", {name: "Inventory"}).click();
-	await expect(placeOf("Test Orb")).toHaveText("In: Test Backpack");
+	await expect.poll(() => placeOf("Test Orb")).toBe("In: Test Backpack");
 
 	for (const name of added) await row(name).getByRole("button", {name: "Remove"}).click();
 	await expect.poll(names).toEqual(namesBefore);
@@ -572,6 +600,41 @@ test("level-up decisions stay visible after they are made", async () => {
 	await expect(page.locator(".choice").first()).toBeVisible();
 	await expect(page.locator(".choice").first().locator("select").first()).toHaveValue(/ability score improvement/i);
 	expect(await page.locator(".choice").count()).toBeGreaterThanOrEqual(before);
+});
+
+test("level-up: the decisions of the new level stand apart from the older open ones", async () => {
+	await page.goto("/#/");
+	// A fighter of level 3 with nothing chosen, so that several decisions are open already.
+	const id = await page.evaluate(async () => {
+		const data = {name: "Late Chooser", ruleset: "2024", abilities: {method: "manual", base: {str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10}}, levels: [1, 2, 3].map(() => ({class: "fighter|tst", hp: null}))};
+		const res = await fetch("/api/characters", {method: "POST", headers: {"Content-Type": "application/json", "X-Requested-With": "ledger"}, body: JSON.stringify({data, summary: {}})});
+		return (await res.json()).character.id;
+	});
+	await page.goto(`/#/c/${id}/levelup`);
+	await page.locator(".btn-primary", {hasText: "Level up"}).click();
+	const fresh = page.getByTestId("levelup-new");
+	const older = page.getByTestId("levelup-older");
+	// Level 4 brings the Ability Score Improvement. The older decisions wait in a closed part below it.
+	await expect(fresh.locator(".choice").first().locator("select").first()).toBeVisible();
+	const newCount = await fresh.locator(".choice").count();
+	await expect(older.locator("summary")).toContainText(/^Still open from before \(\d+\)$/);
+	await expect(older).not.toHaveAttribute("open", /.*/);
+	await expect(older.locator(".choice").first()).toBeHidden();
+	await older.locator("summary").click();
+	await expect(older.locator(".choice").first()).toBeVisible();
+	await expect(older).toContainText("Skills");
+	await expect(fresh).not.toContainText("Fighter 1");
+	// A choice made here brings its own decision into the same part, and a reload keeps the two parts.
+	await fresh.locator(".choice").first().locator("select").first().selectOption({label: "Ability Score Improvement (TST)"});
+	await expect.poll(() => fresh.locator(".choice").count()).toBeGreaterThanOrEqual(newCount);
+	await page.waitForTimeout(1200);
+	await page.reload();
+	await expect(fresh.locator(".choice").first()).toBeVisible();
+	await expect(older.locator("summary")).toBeVisible();
+	await page.screenshot({path: "test-results/levelup-split.png", fullPage: true});
+	await page.getByRole("button", {name: "Done"}).click();
+	await page.evaluate(async c => fetch(`/api/characters/${c}`, {method: "DELETE", headers: {"X-Requested-With": "ledger"}}), id);
+	await page.goto("/#/");
 });
 
 test("abilities: own roll formula, and the class suggestion closes the step", async () => {
@@ -1473,7 +1536,7 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 	await expect(sheetRow("Pouch")).toBeVisible();
 	// The pouch arrived as a bag. The key left it before, so it is loose and the bag is empty.
 	await expect(sheetRow("Pouch")).toContainText("0 inside");
-	await expect(player.getByLabel("Bag for Silver key").locator("option:checked")).toHaveText("Not in a bag");
+	await expect(sheetRow("Silver key")).not.toHaveClass("inv-row--inside");
 	// The owner can drag the key. The game master only reads this sheet: no handle and no bag list.
 	await expect(sheetRow("Silver key").locator(".inv-drag")).toHaveCount(1);
 	const partyPage = page.url();

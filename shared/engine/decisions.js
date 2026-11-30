@@ -147,6 +147,22 @@ export function open (result) {
 	return [...result.choices, ...result.pools].filter(d => d.missing);
 }
 
+/** How many Answers a Decision asks for: a Pool its limit, a Choice its count. */
+const asksFor = d => d.limit ?? d.count ?? 1;
+
+/**
+ * The open Decisions after a level-up, by their age. `before` and `after` are evaluation results.
+ * `fresh` are the ones that the new level brings: not open before, or asking for more than before.
+ * `older` were open in the same way already. Both are lists of ids in the order of `after`.
+ */
+export function openByAge (before, after) {
+	const asked = new Map(open(before).map(d => [d.id, asksFor(d)]));
+	const fresh = [];
+	const older = [];
+	for (const d of open(after)) (asked.has(d.id) && asksFor(d) <= asked.get(d.id) ? older : fresh).push(d.id);
+	return {fresh, older};
+}
+
 /**
  * Fill open Decisions with random valid Answers. A Decision can unlock another one, so this repeats until none is open.
  * With `ids`, only those Decisions change, and each one is cleared first (a re-roll). "abilities" rolls new scores.
