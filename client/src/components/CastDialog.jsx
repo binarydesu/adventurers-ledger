@@ -26,7 +26,7 @@ function rollName (t, r) {
 }
 
 /**
- * `cast` is what the tab opened: {spell, row, choices, slotsFit, done}. `done` is the choice that is already
+ * `cast` is what the tab opened: {spell, row, choices, slotsFit, spent, done}. `done` is the choice that is already
  * applied, for a cantrip that needs no question, or null.
  */
 export function CastDialog ({cast, char, sheet, idx, setState, roll, modeOf, onClose}) {
@@ -59,6 +59,7 @@ export function CastDialog ({cast, char, sheet, idx, setState, roll, modeOf, onC
 					? <p className="alert alert-warning" role="alert">{t("cast.replaces", {spell: replaces})}</p>
 					: <p>{t("cast.needsConcentration")}</p> : null}
 				{noSlot ? <p className="alert alert-warning" data-testid="cast-no-slot">{t("cast.noSlot", {level: spell.level})}</p> : null}
+				{cast.spent && choices.every(c => c.kind === "dice") ? <p className="alert alert-warning" data-testid="cast-spent">{t("cast.spent", {name: cast.spent})}</p> : null}
 				{spell.level ? <fieldset className="cast-choices"><legend>{t("cast.spend")}</legend>
 					{choices.map(c => <label key={c.id} className="cast-choice">
 						<input type="radio" name="cast-choice" value={c.id} checked={picked === c.id} onChange={() => setPicked(c.id)} />

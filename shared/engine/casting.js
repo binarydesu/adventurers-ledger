@@ -33,23 +33,29 @@ const left = (max, used) => Math.max(0, max - Math.max(0, used || 0));
  * The ways to cast the spell of a row. `kind` is "slot", "pact", "use" (a resource of the sheet), "free",
  * "ritual" or "dice" (no cost, for a use that Ledger does not know). A slot or use that is spent is not listed.
  * `slotsFit` tells whether this spell can use spell slots at all, so that the client can say when none is free.
+ * `spent` is the name of a use that has too few left for this cast, or null.
  */
 export function castChoices ({spell, row, sheet, state, ruleset, block = null}) {
-	if (!spell) return {choices: [], slotsFit: false};
-	if (!spell.level) return {choices: [{id: "free", kind: "free", level: 0}], slotsFit: false};
+	if (!spell) return {choices: [], slotsFit: false, spent: null};
+	if (!spell.level) return {choices: [{id: "free", kind: "free", level: 0}], slotsFit: false, spent: null};
 	const usage = row.usage || [];
 	const choices = [];
 	const resource = id => sheet.resources.find(r => r.id === id && !r.unlimited);
+	let spent = null;
 	const addUse = (res, count) => {
 		if (!res) return false;
 		const free = left(res.max, state.resourcesUsed?.[res.id]);
-		if (free >= count) choices.push({id: `use:${res.id}`, kind: "use", level: row.castLevel || spell.level, resourceId: res.id, name: res.name, count, left: free, max: res.max});
+		if (free < count) spent = res.name;
+		else choices.push({id: `use:${res.id}`, kind: "use", level: row.castLevel || spell.level, resourceId: res.id, name: res.name, count, left: free, max: res.max});
 		return true;
 	};
 
 	let unknownCost = false;
 	for (const u of usage) {
-		if (LIMITED.has(u.id)) {
+		if (row.from?.type === "item" && (u.id === "charge" || u.id === "charges")) {
+			// The charges of the item that gives the spell.
+			if (!addUse(sheet.resources.find(r => r.origin?.type === "item" && r.origin.name === row.from.name), u.count || 1)) unknownCost = true;
+		} else if (LIMITED.has(u.id)) {
 			if (!addUse(resource(`res:spell:${slug(row.key)}`), 1)) unknownCost = true;
 		} else if (u.id === "resource") {
 			const name = String(u.resource || "").toLowerCase();
@@ -77,8 +83,9 @@ export function castChoices ({spell, row, sheet, state, ruleset, block = null}) 
 	}
 
 	if (canRitual(spell, row, {ruleset, block})) choices.push({id: "ritual", kind: "ritual", level: spell.level});
-	if (unknownCost || slotsFit) choices.push({id: "dice", kind: "dice", level: row.castLevel || spell.level});
-	return {choices, slotsFit};
+	// The dice alone stay possible where nothing can pay for the cast.
+	if (unknownCost || slotsFit || !choices.length) choices.push({id: "dice", kind: "dice", level: row.castLevel || spell.level});
+	return {choices, slotsFit, spent};
 }
 
 /** The choice that a dialog selects first. It never selects "dice only" or a ritual that takes ten minutes longer. */

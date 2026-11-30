@@ -9,6 +9,24 @@ const REST_RECHARGE = {short: ["short", "short1"], long: ["short", "short1", "lo
 const freeDice = (state, die, total) => Math.max(0, total - Math.min(total, state.hitDiceUsed?.[die] || 0));
 
 /**
+ * The resources that get a rolled number of charges back with a new day: {id, name, max, amount}. Only those with
+ * spent charges are in the list.
+ */
+export function dayRolls (state, sheet) {
+	return sheet.resources.filter(r => r.recharge === "day" && /d/.test(r.amount || "") && (state.resourcesUsed?.[r.id] || 0) > 0);
+}
+
+/** A new day gives back all charges, a fixed number of them, or the number that was rolled for the resource. */
+function newDayCharges (s, sheet, regained) {
+	for (const r of sheet.resources) {
+		const used = Math.min(r.max, s.resourcesUsed[r.id] || 0);
+		if (r.recharge !== "day" || !used) continue;
+		const back = !r.amount ? used : /^\d+$/.test(r.amount) ? Number(r.amount) : Math.max(0, regained[r.id] || 0);
+		s.resourcesUsed[r.id] = Math.max(0, used - back);
+	}
+}
+
+/**
  * The hit dice that a long rest gives back, per die. 2024 gives all of them back. 2014 gives back half of the total
  * number, at least one. The larger dice come back first.
  */
@@ -25,9 +43,10 @@ export function hitDiceRegained (hitDice, used, ruleset) {
 
 /**
  * The play state after a rest. `hitDice` are the dice that the player rolled in a short rest: {die, total}, where
- * `total` has the Constitution modifier. The state of `char` stays as it is.
+ * `total` has the Constitution modifier. With `newDay`, items get charges back. `regained` has the rolled numbers
+ * of those that roll them: resource id -> number. The state of `char` stays as it is.
  */
-export function restState (char, sheet, kind, {hitDice = []} = {}) {
+export function restState (char, sheet, kind, {hitDice = [], newDay = false, regained = {}} = {}) {
 	const s = {...newState(), ...structuredClone(char.state || {})};
 	for (const r of sheet.resources) {
 		if (!REST_RECHARGE[kind].includes(r.recharge)) continue;
@@ -36,6 +55,7 @@ export function restState (char, sheet, kind, {hitDice = []} = {}) {
 		s.resourcesUsed[r.id] = r.recharge === "short1" && kind === "short" ? used - 1 : 0;
 	}
 	s.pactUsed = 0;
+	if (newDay) newDayCharges(s, sheet, regained);
 	if (kind === "short") {
 		for (const {die, total} of hitDice) {
 			if (!freeDice(s, die, sheet.hitDice[die] || 0)) continue;

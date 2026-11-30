@@ -54,7 +54,7 @@ export const priestSpells = [
 ];
 
 export const spellItems = [
-	{name: "Wand of Test Sparks", source: "TST", rarity: "legendary", reqAttune: true, wondrous: true, charges: 7, attachedSpells: {charges: {"1": ["spark|tst"], "3": ["fireflies|tst#5"]}}, entries: ["A test wand."]},
+	{name: "Wand of Test Sparks", source: "TST", rarity: "legendary", reqAttune: true, wondrous: true, charges: 7, recharge: "dawn", rechargeAmount: "{@dice 1d4 + 1}", attachedSpells: {charges: {"1": ["spark|tst"], "3": ["fireflies|tst#5"]}}, entries: ["A test wand."]},
 	{name: "Ring of Test Veils", source: "TST", rarity: "legendary", wondrous: true, attachedSpells: {ability: "cha", will: ["holy flicker|tst"], daily: {"1e": ["veil|tst"]}}, entries: ["A test ring."]},
-	{name: "Lamp of Test Light", source: "TST", rarity: "legendary", wondrous: true, attachedSpells: ["glimmer|tst"], entries: ["A test lamp."]},
+	{name: "Lamp of Test Light", source: "TST", rarity: "legendary", wondrous: true, charges: 5, recharge: "dawn", rechargeAmount: 2, attachedSpells: ["glimmer|tst"], entries: ["A test lamp."]},
 ];

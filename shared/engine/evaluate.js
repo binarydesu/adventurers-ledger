@@ -12,6 +12,7 @@ import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, i
 import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js";
 import {parseAttachedSpells, prepareRule, ritualRule} from "./spell-list.js";
 import {classDice} from "./class-dice.js";
+import {chargeId, itemCharges} from "./charges.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -1447,7 +1448,7 @@ export class Evaluation {
 			spellcasting,
 			resources,
 			classDice: classDice(this.classOrder.map(ck => ({key: ck, cls: this.idx.classes.get(ck), level: this.classLevels.get(ck)}))),
-			inventory: this.inventory.map(({entry, item, active, bag, container}) => ({id: entry.id, name: item.name, source: item.source, qty: clampInt(entry.qty, 0, 9999, 1), equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), reqAttune: Boolean(item.reqAttune), active, weight: item.weight || 0, type: itemTypeCode(item), entries: item.entries || [], custom: Boolean(item.custom), bag, container, ...(bag ? bagFields(entry, item) : {}), ...(scrolls.has(entry.id) ? {scroll: scrolls.get(entry.id)} : {})})),
+			inventory: this.inventory.map(({entry, item, active, bag, container}) => ({id: entry.id, name: item.name, source: item.source, qty: clampInt(entry.qty, 0, 9999, 1), equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), reqAttune: Boolean(item.reqAttune), active, weight: item.weight || 0, type: itemTypeCode(item), entries: item.entries || [], custom: Boolean(item.custom), bag, container, chargeId: resources.some(r => r.id === chargeId(entry.id)) ? chargeId(entry.id) : null, ...(bag ? bagFields(entry, item) : {}), ...(scrolls.has(entry.id) ? {scroll: scrolls.get(entry.id)} : {})})),
 			attunement: {count: this.attunedCount, max: 3},
 			carry,
 			exhaustion,
@@ -1871,6 +1872,14 @@ export class Evaluation {
 			if (g.kind !== "innate" || !g.uses?.per || g.uses.per === "resource") continue;
 			const recharge = g.uses.per === "rest" ? "short" : "long";
 			add(`res:spell:${slug(g.key)}`, `${g.name}`, g.uses.count || 1, recharge, {type: g.origin?.type, name: g.origin?.name, spell: g.key});
+		}
+		// Charges of items. Two items of one name get a number, like two bags.
+		const charged = this.inventory.map(i => ({...i, charges: itemCharges(i.entry, i.item)})).filter(i => i.charges);
+		for (const i of charged) {
+			const same = charged.filter(x => x.item.name === i.item.name);
+			const name = same.length > 1 ? `${i.item.name} (${same.indexOf(i) + 1})` : i.item.name;
+			const {max, recharge, amount} = i.charges;
+			out.push({id: chargeId(i.entry.id), name, max, recharge, ...(amount ? {amount} : {}), origin: {type: "item", name: i.item.name, entryId: i.entry.id}});
 		}
 		// Custom
 		for (const r of this.char.customResources || []) {

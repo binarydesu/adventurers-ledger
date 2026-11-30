@@ -1,10 +1,10 @@
 // The dialog of a short or long rest: roll hit dice, see what the rest changes, then take it. The sheet changes
 // only after the confirmation. The rules are in @shared/engine/rest.js.
-import {useState} from "react";
+import {useRef, useState} from "react";
 import {useT} from "../i18n/index.js";
 import {Modal, DieIcon} from "./ui.jsx";
 import {spellLevelLabel, fmtMod} from "../lib/format.js";
-import {restState, restChanges} from "@shared/engine/rest.js";
+import {restState, restChanges, dayRolls} from "@shared/engine/rest.js";
 
 function changeText (t, change, idx) {
 	if (change.kind === "slots") return t("rest.change.slots", {level: spellLevelLabel(change.level), count: change.count});
@@ -16,9 +16,17 @@ export function RestDialog ({kind, char, sheet, idx, roll, onTake, onClose}) {
 	const t = useT();
 	const [dice, setDice] = useState([]); // the hit dice rolled in this dialog: {id, die, total}
 	const [busy, setBusy] = useState(false);
+	// A new day comes with most long rests. A short rest has none.
+	const [newDay, setNewDay] = useState(kind === "long");
+	const hasDaily = sheet.resources.some(r => r.recharge === "day");
 	const state = char.state || {};
-	const after = restState(char, sheet, kind, {hitDice: dice});
+	const after = restState(char, sheet, kind, {hitDice: dice, newDay});
 	const changes = restChanges(state, after, sheet);
+	// These charges are rolled with the confirmation.
+	const rolls = newDay ? dayRolls(state, sheet) : [];
+	// A roll of a party goes through the server. The character can change while it is on its way.
+	const latest = useRef(char);
+	latest.current = char;
 	const free = (die, total) => Math.max(0, total - (state.hitDiceUsed?.[die] || 0) - dice.filter(d => d.die === die).length);
 	const con = sheet.mod.con;
 
@@ -29,9 +37,23 @@ export function RestDialog ({kind, char, sheet, idx, roll, onTake, onClose}) {
 		if (entry) setDice(list => [...list, {id: entry.id, die, total: Math.max(0, entry.result.total)}]);
 	};
 
+	const take = async () => {
+		if (!rolls.length) return onTake(after);
+		setBusy(true);
+		const regained = {};
+		for (const r of rolls) {
+			const entry = await roll({expression: r.amount, label: t("rest.chargeRoll", {name: r.name}).slice(0, 80), kind: "other"});
+			// The roll did not work, for example without a connection. The sheet stays as it is.
+			if (!entry) return setBusy(false);
+			regained[r.id] = Math.max(0, entry.result.total);
+		}
+		setBusy(false);
+		return onTake(restState(latest.current, sheet, kind, {hitDice: dice, newDay, regained}));
+	};
+
 	return <Modal title={t(`rest.title.${kind}`)} onClose={() => !busy && onClose()} footer={<>
 		<button type="button" className="btn" disabled={busy} onClick={onClose}>{t("common.cancel")}</button>
-		<button type="button" className="btn btn-primary" disabled={busy} onClick={() => onTake(after)}>{t(`rest.confirm.${kind}`)}</button>
+		<button type="button" className="btn btn-primary" disabled={busy} onClick={take}>{t(`rest.confirm.${kind}`)}</button>
 	</>}>
 		<div className="rest-dialog">
 			{kind === "short" ? <>
@@ -45,9 +67,12 @@ export function RestDialog ({kind, char, sheet, idx, roll, onTake, onClose}) {
 					<p className="small muted">{t("rest.pendingNote")}</p>
 				</> : null}
 			</> : null}
+			{kind === "long" && hasDaily ? <label className="rest-newday"><input type="checkbox" checked={newDay} disabled={busy} onChange={e => setNewDay(e.target.checked)} /> <span>{t("rest.newDay")}</span></label> : null}
 			<h4 className="section-title">{t("rest.changes")}</h4>
-			{changes.length ? <ul className="rest-changes" data-testid="rest-changes">{changes.map((c, i) => <li key={i}>{changeText(t, c, idx)}</li>)}</ul>
-				: <p className="muted" data-testid="rest-changes">{t("rest.nothing")}</p>}
+			{changes.length || rolls.length ? <ul className="rest-changes" data-testid="rest-changes">
+				{changes.map((c, i) => <li key={i}>{changeText(t, c, idx)}</li>)}
+				{rolls.map(r => <li key={r.id}>{t("rest.change.rolled", {name: r.name, amount: r.amount, left: r.max - Math.min(r.max, state.resourcesUsed[r.id]), max: r.max})}</li>)}
+			</ul> : <p className="muted" data-testid="rest-changes">{t("rest.nothing")}</p>}
 		</div>
 	</Modal>;
 }

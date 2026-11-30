@@ -3,6 +3,7 @@
 // All input is untrusted: the parse functions accept only known keys and fixed limits.
 
 import {repairContainers} from "./engine/bags.js";
+import {chargeId} from "./engine/charges.js";
 
 export const COINS = Object.freeze(["cp", "sp", "ep", "gp", "pp"]);
 
@@ -145,6 +146,8 @@ export function parseNewItem (input, id) {
 		item.base = parseKey(input.base);
 		if (!item.variant || !item.base) throw new TreasuryError("a magic variant needs a base item");
 	} else if (input.weight) item.weight = safeInt(input.weight, 0, 9999, "weight");
+	// The spent charges of an item, such as a wand.
+	if ((item.key || item.variant) && input.used) item.used = safeInt(input.used, 1, 999, "spent charges");
 	return item;
 }
 
@@ -206,6 +209,7 @@ export function applyItemPatch (item, input) {
 		delete next.variant;
 		delete next.base;
 		delete next.weight;
+		delete next.used;
 	}
 	return next;
 }
@@ -254,8 +258,10 @@ export function creditItem (charData, item, qty, entryId, {bag = false, containe
 	const next = structuredClone(charData);
 	const inv = Array.isArray(next.inventory) ? next.inventory : [];
 	const place = {...(bag ? {bag: true} : {}), ...(container ? {container} : {})};
-	if (item.key && !bag) {
-		const same = inv.find(e => e.ref === item.key && (e.spell ?? null) === (item.spell ?? null) && !e.custom && !e.variant && !e.bag && (e.container ?? null) === container && !inv.some(x => x.container === e.id));
+	// An item with spent charges keeps its own entry, and so does one that arrives fresh beside such an item.
+	const spent = id => next.state?.resourcesUsed?.[chargeId(id)] > 0;
+	if (item.key && !bag && !item.used) {
+		const same = inv.find(e => e.ref === item.key && (e.spell ?? null) === (item.spell ?? null) && !e.custom && !e.variant && !e.bag && (e.container ?? null) === container && !inv.some(x => x.container === e.id) && !spent(e.id));
 		if (same) {
 			const n = (same.qty ?? 1) + qty;
 			if (n > TREASURY_LIMITS.itemQty) throw new TreasuryError("the character cannot carry that many");
@@ -269,6 +275,7 @@ export function creditItem (charData, item, qty, entryId, {bag = false, containe
 	else if (item.variant) inv.push({id: entryId, variant: item.variant, base: item.base, qty, equipped: false, attuned: false, notes: item.note, ...place});
 	else inv.push({id: entryId, custom: {name: item.name, description: item.note, ...(item.weight ? {weight: item.weight} : {})}, qty, equipped: false, attuned: false, notes: null, ...place});
 	next.inventory = inv;
+	if (item.used) next.state = {...next.state, resourcesUsed: {...next.state?.resourcesUsed, [chargeId(entryId)]: item.used}};
 	return next;
 }
 
@@ -311,7 +318,9 @@ export function takeFromCharacter (charData, {entryId, qty}, {makeId, nameOf}) {
 		const text = e.custom ? e.custom.description : e.notes;
 		const note = text ? String(text).replace(/\r\n?/g, "\n").replace(/\t/g, " ") : null;
 		if (note && note.length > TREASURY_LIMITS.note) throw new TreasuryError(`The description of "${name}" is too long for the treasury (at most ${TREASURY_LIMITS.note} characters)`);
-		const what = e.ref ? {key: e.ref, spell: e.spell} : e.variant ? {variant: e.variant, base: e.base} : {weight: e.custom?.weight || 0};
+		// The spent charges go along when the whole stack goes. They stay with the character otherwise.
+		const used = e !== own || qty === have ? charData.state?.resourcesUsed?.[chargeId(e.id)] || 0 : 0;
+		const what = e.ref ? {key: e.ref, spell: e.spell, used} : e.variant ? {variant: e.variant, base: e.base, used} : {weight: e.custom?.weight || 0};
 		return {name, qty: e.qty ?? 1, note, ...what};
 	};
 	const isBag = inside.length > 0 || (own.bag === true && have === 1);
@@ -321,5 +330,11 @@ export function takeFromCharacter (charData, {entryId, qty}, {makeId, nameOf}) {
 	const left = qty < have
 		? inventory.map(e => (e.id === own.id ? {...e, qty: have - qty} : e))
 		: inventory.filter(e => !gone.has(e.id));
-	return {char: {...charData, inventory: repairContainers(left)}, entry};
+	const char = {...charData, inventory: repairContainers(left)};
+	if (qty === have && charData.state?.resourcesUsed) {
+		const resourcesUsed = {...charData.state.resourcesUsed};
+		for (const id of gone) delete resourcesUsed[chargeId(id)];
+		char.state = {...charData.state, resourcesUsed};
+	}
+	return {char, entry};
 }

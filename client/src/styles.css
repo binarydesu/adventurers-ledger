@@ -1003,6 +1003,10 @@ html.night .cast__time--reaction { color: #d58be0; }
 /* The class dice below the attacks. A bonus is no die: it is only text. */
 .class-dice { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
 .class-dice__bonus { padding: 4px 2px; }
+/* The charges of an item below its name in the inventory. */
+.inv-charges { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.rest-newday { display: flex; gap: 8px; align-items: center; margin: 6px 0; cursor: pointer; }
+.rest-newday input { flex: none; margin: 0; }
 /* The dialog of a rest, and the bar that can undo it. */
 .rest-dialog .section-title { margin-top: 4px; }
 .rest-dice li { gap: 8px; }

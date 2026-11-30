@@ -2187,6 +2187,66 @@ test("class dice: the sheet shows the die of the class level below the attacks, 
 	await expect(box).toHaveCount(0);
 });
 
+test("item charges: each item has a counter, a new day gives charges back, and a spell of an item spends them", async () => {
+	const base = priestCharacter("Charge Bearer");
+	await importCharacter({...base, inventory: [
+		{id: "wand", ref: "wand of test sparks|tst", qty: 1, equipped: true, attuned: true},
+		{id: "lamp", ref: "lamp of test light|tst", qty: 1},
+		{id: "pack", ref: "test backpack|tst", qty: 1},
+	]});
+	const dialog = page.getByRole("dialog");
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	const row = name => page.locator(".inv-table tbody tr").filter({has: page.locator(".rd__ref", {hasText: new RegExp(`^${name}$`)})});
+	const wand = row("Wand of Test Sparks");
+	await expect(wand.locator(".inv-charges")).toContainText("Charges: 7 of 7");
+
+	// A cast from the wand spends its charges.
+	await page.getByRole("tab", {name: "Spells"}).click();
+	await page.getByRole("button", {name: "Cast Fireflies", exact: true}).click();
+	await expect(dialog.getByLabel(/Wand of Test Sparks: uses 3 \(7 of 7 left\)/)).toBeChecked();
+	await dialog.getByRole("button", {name: "Cast", exact: true}).click();
+	await dialog.locator(".modal__foot").getByRole("button", {name: "Close"}).click();
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	await expect(wand.locator(".inv-charges")).toContainText("Charges: 4 of 7");
+
+	// The spent charges stay with the item in a bag.
+	const lamp = row("Lamp of Test Light");
+	await lamp.getByRole("button", {name: "Charges of Lamp of Test Light 3"}).click();
+	await expect(lamp.locator(".inv-charges")).toContainText("Charges: 2 of 5");
+	await dragItem(lamp, row("Test Backpack"));
+	await expect(lamp).toHaveAttribute("data-drop-bag", "pack");
+	await expect(lamp.locator(".inv-charges")).toContainText("Charges: 2 of 5");
+
+	// The resource box has the same counters. A short rest does not change an item that recharges at dawn.
+	await page.getByRole("tab", {name: "Main"}).click();
+	const resources = page.locator(".panel", {has: page.locator(".panel__title", {hasText: "Resources"})});
+	await expect(resources.locator("li", {hasText: "Wand of Test Sparks"})).toContainText("(New day: +1d4+1)");
+	await expect(resources.locator("li", {hasText: "Lamp of Test Light"})).toContainText("(New day: +2)");
+	await page.getByRole("button", {name: "Short rest", exact: true}).click();
+	await expect(dialog.getByTestId("rest-changes")).not.toContainText("Wand of Test Sparks");
+	await expect(dialog.getByLabel(/A new day starts/)).toHaveCount(0);
+	await dialog.getByRole("button", {name: "Cancel"}).click();
+
+	// A long rest starts a new day unless the player says otherwise.
+	await page.getByRole("button", {name: "Long rest", exact: true}).click();
+	const changes = dialog.getByTestId("rest-changes");
+	await expect(changes).toContainText("Wand of Test Sparks: gets back 1d4+1 charges (4 of 7 left now)");
+	await expect(changes).toContainText("Lamp of Test Light: 2 → 4 left");
+	await dialog.getByLabel(/A new day starts/).uncheck();
+	await expect(changes).not.toContainText("Lamp of Test Light");
+	await expect(changes).not.toContainText("Wand of Test Sparks");
+	await dialog.getByLabel(/A new day starts/).check();
+	await dialog.getByRole("button", {name: "Take long rest"}).click();
+	await expect(dialog).toHaveCount(0);
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	await expect(lamp.locator(".inv-charges")).toContainText("Charges: 4 of 5");
+	// 1d4+1 gives 2 to 5 charges back, so 6 or 7 are there.
+	await expect(wand.locator(".inv-charges")).toContainText(/Charges: [67] of 7/);
+	await page.setViewportSize({width: 390, height: 844});
+	await noSideScrollNow();
+	await page.setViewportSize({width: 1280, height: 720});
+});
+
 /** A level 3 wizard with spell scrolls. The numbers of the test scrolls make some rolls certain. */
 function scrollReader () {
 	const scroll = (id, level, spell, extra = {}) => ({id, ref: `test scroll (level ${level})|tst`, qty: 1, ...(spell ? {spell} : {}), ...extra});
