@@ -13,7 +13,10 @@ export const priest = {
 	cantripProgression: Array(20).fill(2),
 	preparedSpellsProgression: [4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 18, 19, 21, 22, 23, 24, 25],
 	preparedSpellsChange: "restLong",
-	classTableGroups: [{title: "Spell Slots per Spell Level", colLabels: ["1", "2", "3", "4", "5", "6", "7", "8", "9"], rowsSpellProgression: SLOTS}],
+	classTableGroups: [
+		{title: "Spell Slots per Spell Level", colLabels: ["1", "2", "3", "4", "5", "6", "7", "8", "9"], rowsSpellProgression: SLOTS},
+		{colLabels: ["Sneak Attack"], rows: Array.from({length: 20}, (_, i) => [{type: "dice", toRoll: [{number: Math.floor(i / 2) + 1, faces: 6}], rollable: true}])},
+	],
 	classFeatures: ["Spellcasting|Priest|TST|1", {classFeature: "Priest Subclass|Priest|TST|3", gainSubclassFeature: true}, "Ability Score Improvement|Priest|TST|4"],
 	subclassTitle: "Priest Subclass",
 	multiclassing: {requirements: {wis: 13}},

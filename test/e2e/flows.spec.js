@@ -2173,6 +2173,20 @@ test("rests: the dialog shows what changes, nothing happens before the confirmat
 	await page.setViewportSize({width: 1280, height: 720});
 });
 
+test("class dice: the sheet shows the die of the class level below the attacks, and a click rolls it", async () => {
+	await importCharacter(priestCharacter("Sneaky Priest"));
+	await page.getByRole("tab", {name: "Main"}).click();
+	const box = page.getByTestId("class-dice");
+	await box.getByRole("button", {name: "Sneak Attack 2d6"}).click();
+	await expect(page.locator(".dice-panel")).toContainText("Sneak Attack");
+	await expect(page.locator(".dice-panel")).toContainText("2d6");
+	// A character whose classes have no such column has no box.
+	await page.goto("/#/");
+	await page.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Sheet"}).click();
+	await expect(page.locator(".attack-cols")).toBeVisible();
+	await expect(box).toHaveCount(0);
+});
+
 /** A level 3 wizard with spell scrolls. The numbers of the test scrolls make some rolls certain. */
 function scrollReader () {
 	const scroll = (id, level, spell, extra = {}) => ({id, ref: `test scroll (level ${level})|tst`, qty: 1, ...(spell ? {spell} : {}), ...extra});

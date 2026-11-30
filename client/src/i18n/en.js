@@ -652,6 +652,8 @@ export default {
 	"sheet.rollHp": "Roll",
 	"sheet.unarmored": "Unarmored",
 	"sheet.rest.spendHitDie": "Spend a hit die ({die})",
+	"sheet.classDice": "Class dice",
+	"sheet.classDiceOf": "{name} of your {cls} levels",
 	"sheet.rest.openForDie": "Spend {die} hit dice in a short rest",
 	"rest.title.short": "Short rest",
 	"rest.title.long": "Long rest",

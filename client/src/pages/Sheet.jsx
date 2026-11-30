@@ -172,7 +172,16 @@ function AttacksPanel ({sheet, roll, t, modeOf, idx, features}) {
 					{a.duelingApplies ? <div className="small muted">+2 Dueling</div> : null}</td>
 				<td className="small muted">{a.range ? `${a.range} ft.` : "—"}</td>
 			</tr>)}
-		</tbody></table></div>
+		</tbody></table>
+		{sheet.classDice.length ? <div className="class-dice" role="group" aria-label={t("sheet.classDice")} data-testid="class-dice">
+			{sheet.classDice.map(d => {
+				const title = t("sheet.classDiceOf", {name: d.name, cls: d.className});
+				return d.dice
+					? <button key={d.id} type="button" className="btn btn-sm class-dice__die" title={title} onClick={() => roll({expression: d.value, label: d.name, kind: d.damage ? "damage" : "other"})}>{d.name} <b>{d.value}</b></button>
+					: <span key={d.id} className="class-dice__bonus small" title={title}>{d.name} <b>{d.value}</b></span>;
+			})}
+		</div> : null}
+		</div>
 	</div>;
 }
 

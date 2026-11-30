@@ -1000,6 +1000,9 @@ html.night .cast__time--reaction { color: #d58be0; }
 .cast-rolls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .cast-results { margin: 0 0 8px; padding-left: 18px; }
 .cast-higher { padding-top: 6px; border-top: 1px solid var(--c-border); }
+/* The class dice below the attacks. A bonus is no die: it is only text. */
+.class-dice { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.class-dice__bonus { padding: 4px 2px; }
 /* The dialog of a rest, and the bar that can undo it. */
 .rest-dialog .section-title { margin-top: 4px; }
 .rest-dice li { gap: 8px; }
