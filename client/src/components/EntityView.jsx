@@ -1,5 +1,6 @@
 // Statblock-style display of 5etools entities (spell, item, feat, species, background, class, ...).
-import {Entries, RenderString} from "./Entries.jsx";
+import {Entries, RenderString, FIVETOOLS_PAGES, safeHttpUrl} from "./Entries.jsx";
+import {useT} from "../i18n/index.js";
 import {Modal, SourceBadge} from "./ui.jsx";
 import {useApp} from "../lib/app.jsx";
 import {spellLevelSchool, spellTime, spellRange, spellComponents, spellDuration, itemTypeLine, damageType, speedText} from "../lib/format.js";
@@ -72,6 +73,21 @@ function abilityText (arr) {
 	}).join("; or ");
 }
 
+/**
+ * A link to the entry on the operator's own 5etools website. Homebrew has none: that website does not know the
+ * files of this app. An own item has none either.
+ */
+function WebsiteLink ({kind, entity}) {
+	const t = useT();
+	const {idx, session} = useApp();
+	const page = FIVETOOLS_PAGES[kind === "baseitem" ? "item" : kind === "subrace" ? "race" : kind];
+	const source = String(entity.source || "").toLowerCase();
+	const official = idx?.bundle?.sources?.some(s => String(s.id).toLowerCase() === source && !s.homebrew);
+	if (!session?.fivetoolsUrl || !page || !official) return null;
+	const href = safeHttpUrl(`${session.fivetoolsUrl.replace(/\/?$/, "/")}${page}#${encodeURIComponent(`${entity.name}_${source}`.toLowerCase())}`);
+	return href ? <a className="stats__web" href={href} target="_blank" rel="noopener noreferrer" aria-label={t("website.openEntry", {name: entity.name})} title={t("website.openEntry", {name: entity.name})}>{"5etools \u2197"}</a> : null;
+}
+
 export function EntityView ({kind, entity, extra}) {
 	if (!entity) return null;
 	const e = entity;
@@ -112,7 +128,7 @@ export function EntityView ({kind, entity, extra}) {
 	}
 	const entries = kind === "spell" && e.entriesHigherLevel ? [...(e.entries || []), ...e.entriesHigherLevel] : e.entries;
 	return <div className="stats">
-		<div className="stats__name"><span>{e.name}</span><span className="src"><SourceBadge source={e.source} /></span></div>
+		<div className="stats__name"><span>{e.name}</span><span className="src"><SourceBadge source={e.source} /><WebsiteLink kind={kind} entity={e} /></span></div>
 		{sub ? <div className="stats__sub">{sub}</div> : null}
 		{meta.filter(m => m[1]).length ? <dl className="stats__meta">{meta.filter(m => m[1]).map(([k, v]) => [<dt key={`${k}t`}>{k}</dt>, <dd key={`${k}d`}><RenderString str={String(v)} /></dd>])}</dl> : null}
 		{extra}

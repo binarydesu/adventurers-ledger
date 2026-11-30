@@ -14,6 +14,7 @@ import {IMAGE_PATH_RE} from "./data/loader.js";
 import {registerNotes} from "./notes.js";
 import {registerTreasury} from "./treasury.js";
 import {registerLoot} from "./loot.js";
+import {websiteOfSource, cleanWebsiteUrl} from "./website.js";
 import {registerBackupApi} from "./backup-api.js";
 
 // Source ids as in 5etools and homebrew (same rule as for homebrew uploads).
@@ -71,6 +72,21 @@ export function registerApi (router, deps) {
 		// Who may upload homebrew: "admins" (default) or every signed-in "users".
 		homebrewUploads: store.settings.data.homebrewUploads === "users" ? "users" : "admins",
 	});
+
+	/**
+	 * The 5etools website for links in the browser. FIVETOOLS_PUBLIC_URL fixes it. Without that, an admin can set
+	 * an address, and an empty one means: the web address of the data source, where that is a website.
+	 */
+	const website = () => ({
+		url: store.settings.data.websiteUrl || "",
+		links: store.settings.data.websiteLinks !== false,
+		automatic: websiteOfSource(data.loader?.describe()),
+		fixed: cfg.fivetoolsPublicUrl,
+	});
+	const websiteLink = () => {
+		const w = website();
+		return w.fixed || (w.links ? w.url || w.automatic : null);
+	};
 
 	// --- Party helpers
 	const partyRole = (party, user) => {
@@ -142,7 +158,8 @@ export function registerApi (router, deps) {
 			registration: s.registration,
 			homebrewUploads: s.homebrewUploads,
 			data: data.status.state,
-			fivetoolsUrl: cfg.fivetoolsPublicUrl,
+			// The address of a private website is nothing for a visitor who is not signed in.
+			fivetoolsUrl: ctx.user ? websiteLink() : cfg.fivetoolsPublicUrl,
 		});
 	});
 
@@ -295,7 +312,20 @@ export function registerApi (router, deps) {
 
 	router.add("GET", "/api/admin/datasource", async ctx => {
 		requireAdmin(ctx);
-		sendJson(ctx.res, 200, {dataSource: data.publicDataSource(), status: data.statusInfo()});
+		sendJson(ctx.res, 200, {dataSource: data.publicDataSource(), status: data.statusInfo(), website: website()});
+	});
+
+	router.add("PUT", "/api/admin/website", async ctx => {
+		const admin = requireAdmin(ctx);
+		limit(`website:${admin.id}`, 30, 10 * 60e3);
+		const body = await readJson(ctx.req);
+		const url = cleanWebsiteUrl(body?.url);
+		if (url === null || typeof body.links !== "boolean") throw new HttpError(400, "invalid", "The website needs an address that starts with http:// or https://, or an empty one");
+		store.settings.data.websiteUrl = url;
+		store.settings.data.websiteLinks = body.links;
+		await store.settings.save();
+		console.log(`[audit] website links changed by "${admin.username}"`);
+		sendJson(ctx.res, 200, {website: website()});
 	});
 
 	router.add("PUT", "/api/admin/datasource", async ctx => {
@@ -880,6 +910,7 @@ export function registerApi (router, deps) {
 		if (!brew) throw new HttpError(404, "not_found", "Not found");
 		if (!mayManageBrew(user, brew)) throw new HttpError(403, "forbidden", "Only the uploader or an admin can remove this");
 		await data.removeHomebrew(brew.id);
+		console.log(`[audit] homebrew "${brew.name}" removed by "${user.username}"`);
 		sendJson(ctx.res, 200, {ok: true});
 	});
 

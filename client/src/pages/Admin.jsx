@@ -8,6 +8,9 @@ import {BlocklistImport, countText} from "../components/BlocklistImport.jsx";
 import {sourcesOfEdition, addSources} from "@shared/engine/sources.js";
 import {mergeIntoContentPolicy} from "@shared/engine/blocklist.js";
 
+/** The search for entries to block shows this many hits. */
+const MAX_HITS = 40;
+
 // The public 5etools mirror on GitHub: data from 5etools-src, images from 5etools-img (raw files).
 const GITHUB_SOURCE = {
 	url: "https://raw.githubusercontent.com/5etools-mirror-3/5etools-src/main/",
@@ -82,6 +85,50 @@ export function DataSourceForm ({onSaved}) {
 	</div>;
 }
 
+/** Links from the app to the operator's own 5etools website. */
+export function WebsiteForm () {
+	const t = useT();
+	const {reloadSession, toast} = useApp();
+	const [info, setInfo] = useState(null);
+	const [url, setUrl] = useState("");
+	const [links, setLinks] = useState(true);
+	const [error, setError] = useState(null);
+	const take = w => {
+		setInfo(w);
+		setUrl(w.url);
+		setLinks(w.links);
+	};
+	useEffect(() => {
+		get("/api/admin/datasource").then(res => take(res.website)).catch(e => setError(e.message));
+	}, []);
+	if (!info) return error ? <div className="alert alert-danger">{error}</div> : null;
+	return <div className="panel">
+		<div className="panel__head"><h2 className="panel__title">{t("website.title")}</h2></div>
+		<div className="panel__body">
+			<p className="small">{t("website.intro")}</p>
+			{info.fixed ? <div className="alert alert-info small">{t("website.fixed", {url: info.fixed})}</div> : <form onSubmit={async e => {
+				e.preventDefault();
+				setError(null);
+				try {
+					take((await put("/api/admin/website", {url, links})).website);
+					await reloadSession();
+					toast(t("common.saved"), "success");
+				} catch (err) {
+					setError(err.message);
+				}
+			}}>
+				{error ? <div className="alert alert-danger">{error}</div> : null}
+				<label className="row small mb"><input type="checkbox" checked={links} onChange={e => setLinks(e.target.checked)} /> {t("website.links")}</label>
+				<div className="field"><label htmlFor="web-url">{t("website.url")}</label>
+					<input id="web-url" type="url" maxLength={300} value={url} disabled={!links} onChange={e => setUrl(e.target.value)} placeholder={info.automatic || "https://"} />
+					<span className="hint">{info.automatic ? t("website.automatic", {url: info.automatic}) : t("website.noAutomatic")}</span>
+				</div>
+				<button className="btn">{t("common.save")}</button>
+			</form>}
+		</div>
+	</div>;
+}
+
 export function AdminPage () {
 	const t = useT();
 	const {session, toast, setIdx} = useApp();
@@ -106,6 +153,7 @@ export function AdminPage () {
 	return <div>
 		<h2 className="section-title">{t("admin.title")}</h2>
 		<DataSourceForm onSaved={load} />
+		<WebsiteForm />
 		{status?.data?.state === "ready" ? <ContentPolicyPanel /> : null}
 		{status ? <div className="panel">
 			<div className="panel__head"><h2 className="panel__title">{t("admin.status")}</h2>
@@ -168,7 +216,7 @@ export function ContentPolicyPanel () {
 			for (const e of idx[prop]?.values?.() || []) {
 				if (!e?.name || !e.name.toLowerCase().includes(q) || e._versionOf) continue;
 				out.push({kind, name: e.name, source: e.source});
-				if (out.length >= 40) return out;
+				if (out.length >= MAX_HITS) return out;
 			}
 		}
 		return out;
@@ -177,6 +225,13 @@ export function ContentPolicyPanel () {
 	const blockedKeys = useMemo(() => new Set((policy?.entities || []).map(e => `${e.kind}|${e.name.toLowerCase()}|${e.source.toLowerCase()}`)), [policy]);
 	const [confirmMode, setConfirmMode] = useState(null);
 	if (!state || !policy) return <Spinner label={t("common.loading")} />;
+	const keyOf = e => `${e.kind}|${e.name.toLowerCase()}|${String(e.source).toLowerCase()}`;
+	const openHits = matches.filter(m => !blockedKeys.has(keyOf(m)));
+	const blockedHits = matches.filter(m => blockedKeys.has(keyOf(m)));
+	const unblock = entries => {
+		const gone = new Set(entries.map(keyOf));
+		setPolicy({...policy, entities: policy.entities.filter(e => !gone.has(keyOf(e)))});
+	};
 	const setSources = list => setPolicy({...policy, sources: [...new Set(list)]});
 	const toggle = id => setSources(listed.has(id.toLowerCase()) ? policy.sources.filter(x => x.toLowerCase() !== id.toLowerCase()) : [...policy.sources, id]);
 	const idsOf = pred => (state.sources || []).filter(pred).map(x => x.id);
@@ -256,6 +311,11 @@ export function ContentPolicyPanel () {
 			<h3 className="section-title mt">{t("content.entities")}</h3>
 			<p className="small muted">{t("content.entitiesHint")}</p>
 			<input type="search" placeholder={t("content.searchEntities")} value={query} onChange={e => setQuery(e.target.value)} style={{maxWidth: 320}} />
+			{matches.length ? <div className="row mt wrap">
+				<button type="button" className="btn btn-xs" disabled={!openHits.length} onClick={() => setPolicy({...policy, entities: [...policy.entities, ...openHits]})}>{t("content.blockShown", {n: openHits.length})}</button>
+				<button type="button" className="btn btn-xs" disabled={!blockedHits.length} onClick={() => unblock(blockedHits)}>{t("content.unblockShown", {n: blockedHits.length})}</button>
+				{matches.length >= MAX_HITS ? <span className="small muted">{t("content.firstHits", {n: MAX_HITS})}</span> : null}
+			</div> : null}
 			{matches.length ? <ul className="list-plain mt">{matches.map(m => {
 				const key = `${m.kind}|${m.name.toLowerCase()}|${String(m.source).toLowerCase()}`;
 				const isBlocked = blockedKeys.has(key);
@@ -267,6 +327,7 @@ export function ContentPolicyPanel () {
 							: [...policy.entities, m]})}>{isBlocked ? t("content.blocked") : t("content.block")}</button>
 				</li>;
 			})}</ul> : null}
+			{policy.entities.length > 1 ? <div className="row mt"><button type="button" className="btn btn-xs" onClick={() => unblock(policy.entities)}>{t("content.unblockAll", {n: policy.entities.length})}</button></div> : null}
 			{policy.entities.length ? <ul className="list-plain mt">{policy.entities.map((e, i) => <li key={`${e.kind}|${e.name}|${e.source}`}>
 				<span className="grow"><b>{e.name}</b> <span className="small muted">{t(`content.kind.${e.kind}`, {fallback: e.kind})} · {e.source}</span></span>
 				<button type="button" className="btn btn-xs" onClick={() => setPolicy({...policy, entities: policy.entities.filter((_, j) => j !== i)})}>{t("content.unblock")}</button>

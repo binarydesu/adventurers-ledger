@@ -59,6 +59,7 @@ The design assumes these actors:
 - The browser re-encodes a character picture as a small WebP or JPEG file before the upload. This removes metadata such as the GPS position of a photo. The server accepts only PNG, JPEG and WebP data up to 350 KB.
 - Homebrew uploads are admin-only by default. Admins can allow all signed-in users.
 - Only the uploader or an admin can switch or delete a homebrew file. The route for several files checks each file with the same rule. It accepts at most 100 well-formed ids, has its own rate limit and writes an `[audit]` line for each file that changes.
+- Only an admin can set the address of the 5etools website. It never holds a user name or password. The server sends an address that the app or an admin set only to signed-in users. It sends `FIVETOOLS_PUBLIC_URL` to every visitor.
 - A homebrew file may use only its own sources. It cannot replace official entries.
 - `_mod` property paths cannot reach prototypes. Homebrew regular expressions run only when they cannot backtrack. The server matches other patterns as plain text.
 - The data build runs in a separate process with a memory limit and time limits. If homebrew breaks the build, the server keeps the previous data, quarantines the homebrew and builds again without it. An admin can release or delete a quarantined file.

@@ -7,7 +7,7 @@ import {getClassFeature, getSubclassFeature, getEntity} from "@shared/engine/dat
 
 const ENTITY_TAGS = {spell: "spell", item: "item", feat: "feat", condition: "condition", status: "condition", race: "race", background: "background", optfeature: "optionalfeature", class: "class"};
 const DEFAULT_SOURCE = {spell: "PHB", item: "PHB", feat: "PHB", condition: "PHB", status: "PHB", race: "PHB", background: "PHB", optfeature: "PHB", class: "PHB", creature: "MM"};
-const FIVETOOLS_PAGES = {spell: "spells.html", item: "items.html", creature: "bestiary.html", condition: "conditionsdiseases.html", status: "conditionsdiseases.html", disease: "conditionsdiseases.html", feat: "feats.html", race: "races.html", background: "backgrounds.html", class: "classes.html", optfeature: "optionalfeatures.html", variantrule: "variantrules.html", action: "actions.html", deity: "deities.html", language: "languages.html", sense: "senses.html", skill: "skills.html", itemMastery: "itemmastery.html"};
+export const FIVETOOLS_PAGES = {spell: "spells.html", item: "items.html", creature: "bestiary.html", condition: "conditionsdiseases.html", status: "conditionsdiseases.html", disease: "conditionsdiseases.html", feat: "feats.html", race: "races.html", background: "backgrounds.html", class: "classes.html", optfeature: "optionalfeatures.html", variantrule: "variantrules.html", action: "actions.html", deity: "deities.html", language: "languages.html", sense: "senses.html", skill: "skills.html", itemMastery: "itemmastery.html"};
 
 /** Split a string into text and tag tokens, handling nested tags. */
 function tokenize (str) {
@@ -36,7 +36,7 @@ function tokenize (str) {
 	return out;
 }
 
-function safeHttpUrl (u) {
+export function safeHttpUrl (u) {
 	try {
 		const url = new URL(u);
 		return ["http:", "https:"].includes(url.protocol) ? url.toString() : null;
