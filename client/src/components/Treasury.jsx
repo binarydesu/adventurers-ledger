@@ -5,6 +5,7 @@ import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {Modal, Confirm, SavedNumber} from "./ui.jsx";
 import {ItemForm, EntryName, BagToggle} from "./LootEntry.jsx";
+import {GiveItemDialog} from "./GiveItem.jsx";
 import {CoinName, COIN_ORDER} from "./Coins.jsx";
 import {COINS} from "@shared/treasury.js";
 
@@ -40,7 +41,7 @@ function HistoryLine ({e, t}) {
 			case "claim.coins": return t("treasury.h.claim.coins", {...p, coins: amountText(e.coins)});
 			case "split": return t("treasury.h.split", {...p, coins: amountText(e.coins)});
 			case "loot": return t("treasury.h.loot", {...p, what: [e.what, e.coins ? amountText(e.coins) : null].filter(Boolean).join(", ")});
-			case "item.add": case "item.edit": case "item.remove": case "claim.item": return t(`treasury.h.${e.kind}`, p);
+			case "item.add": case "item.edit": case "item.remove": case "claim.item": case "give.item": return t(`treasury.h.${e.kind}`, p);
 			default: return e.kind;
 		}
 	})();
@@ -61,6 +62,7 @@ export function Treasury ({party, treasury, onChange}) {
 	const [openBags, setOpenBags] = useState({});
 	const [removeBag, setRemoveBag] = useState(null);
 	const [confirmSplit, setConfirmSplit] = useState(false);
+	const [giving, setGiving] = useState(false);
 	const [busy, setBusy] = useState(false);
 
 	if (!treasury) return null;
@@ -136,6 +138,8 @@ export function Treasury ({party, treasury, onChange}) {
 				<div className="row">
 					{mine.length > 1 ? <label className="row small">{t("treasury.claimFor")} <select value={claimChar} onChange={e => setCharId(e.target.value)}>{mine.map(m => <option key={m.characterId} value={m.characterId}>{m.name}</option>)}</select></label>
 						: <span className="small">{t("treasury.claimFor")} <b>{mine[0].name}</b></span>}
+					<span className="grow" />
+					<button type="button" className="btn btn-sm" onClick={() => setGiving(true)}>{t("give.open")}</button>
 				</div>
 				<div className="mt">
 					<CoinFields form={claimCoins} onChange={setClaimCoins} label={t("treasury.claimCoinAmounts")} max={1e9} />
@@ -176,6 +180,7 @@ export function Treasury ({party, treasury, onChange}) {
 				? treasury.history.slice().reverse().map(e => <HistoryLine key={e.id} e={e} t={t} />)
 				: <p className="small muted">{t("treasury.noHistory")}</p>}</div>
 		</div>
+		{giving && claimChar ? <GiveItemDialog party={party} characters={mine} characterId={claimChar} onCharacter={setCharId} onGiven={onChange} onClose={() => setGiving(false)} /> : null}
 		{removeBag ? <Confirm message={t("loot.removeBagConfirm", {name: removeBag.name})} onNo={() => setRemoveBag(null)} onYes={() => {
 			const bag = removeBag;
 			setRemoveBag(null);

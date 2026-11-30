@@ -264,7 +264,7 @@ function SymbolToggle ({icon, on, disabled, label, onToggle}) {
 	</button>;
 }
 
-function InventoryTab ({char, sheet, update, readOnly, t, idx, policy, roll, modeOf}) {
+function InventoryTab ({char, sheet, update, readOnly, canAdd, t, idx, policy, roll, modeOf}) {
 	const {setPopover} = useApp();
 	// The open dialog of a spell scroll: {kind: "pick" | "use" | "copy", entryId, itemName, scroll}.
 	const [scrollDialog, setScrollDialog] = useState(null);
@@ -274,6 +274,13 @@ function InventoryTab ({char, sheet, update, readOnly, t, idx, policy, roll, mod
 	const [variant, setVariant] = useState({v: "", base: ""});
 	const inv = char.inventory || [];
 	const setInv = next => update({...char, inventory: next});
+	// Where the party lets only the DM add items, a quantity can go down, and back up to what it was since the
+	// sheet opened, so that a slip of the finger can be put right.
+	const [mostSeen] = useState(() => new Map());
+	const mostOf = it => {
+		mostSeen.set(it.id, Math.max(mostSeen.get(it.id) ?? 0, it.qty));
+		return canAdd ? 99999 : mostSeen.get(it.id);
+	};
 	// All bags start open.
 	const [closedBags, setClosedBags] = useState(() => new Set());
 	const setBagOpen = (id, open) => setClosedBags(before => {
@@ -330,7 +337,7 @@ function InventoryTab ({char, sheet, update, readOnly, t, idx, policy, roll, mod
 					{bags.map(b => <option key={b.id} value={b.id}>{t("sheet.inBag", {name: bagNames.get(b.id)})}</option>)}
 				</select> : null}
 			</div></td>
-			<td><IntField className="inv-qty" min={0} max={99999} disabled={readOnly} value={it.qty} onCommit={n => setInv(inv.map(x => (x.id === it.id ? {...x, qty: n} : x)))} aria-label={t("sheet.qtyOf", {name: it.name})} /></td>
+			<td><IntField className="inv-qty" min={0} max={mostOf(it)} disabled={readOnly} value={it.qty} onCommit={n => setInv(inv.map(x => (x.id === it.id ? {...x, qty: n} : x)))} aria-label={t("sheet.qtyOf", {name: it.name})} /></td>
 			<td>{readOnly ? null : <button className="plain-btn" aria-label={t("common.remove")} title={it.bag ? t("sheet.removeBag") : t("common.remove")} onClick={() => setInv(removeEntries(inv, [it.id]))}>{"✕"}</button>}</td>
 		</tr>;
 	};
@@ -351,7 +358,8 @@ function InventoryTab ({char, sheet, update, readOnly, t, idx, policy, roll, mod
 	const [added, setAdded] = useState(null);
 	const variants = useMemo(() => [...idx.magicvariants.values()].filter(v => !v.edition || (char.ruleset === "2024" ? v.edition === "one" : v.edition !== "one")).sort((a, b) => a.name.localeCompare(b.name)), [idx, char.ruleset]);
 	return <>
-		{readOnly ? null : <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.addItem")}</h3><span className="grow" /><button type="button" className="btn btn-sm" aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? t("common.close") : `+ ${t("sheet.addItem")}`}</button></div>{adding ? <div className="panel__body">
+		{!readOnly && !canAdd ? <p className="small muted" data-testid="add-item-off">{t("sheet.addItemOff")}</p> : null}
+		{readOnly || !canAdd ? null : <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.addItem")}</h3><span className="grow" /><button type="button" className="btn btn-sm" aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? t("common.close") : `+ ${t("sheet.addItem")}`}</button></div>{adding ? <div className="panel__body">
 			<FilterList rows={itemRows} columns={itemColumns(t)} filters={itemFilters}
 				onShow={r => setPopover(r.entity)}
 				renderDetail={r => <EntityView kind="item" entity={r.entity.entity} />}
@@ -622,7 +630,7 @@ export function SheetPage ({id}) {
 				{tab === "inventory" ? <>
 					<MoneyPanel char={char} update={update} readOnly={readOnly} />
 					{readOnly || !C.canShop ? null : <ShopPanel char={char} update={update} policy={C.policy} coinFields={false} />}
-					<InventoryTab char={char} sheet={sheet} update={update} readOnly={readOnly} t={t} idx={idx} policy={C.policy} roll={roll} modeOf={modeOf} />
+					<InventoryTab char={char} sheet={sheet} update={update} readOnly={readOnly} canAdd={C.canAddItems} t={t} idx={idx} policy={C.policy} roll={roll} modeOf={modeOf} />
 				</> : null}
 				{tab === "companions" ? <CompanionsTab char={{...char, state: st}} update={update} setState={setState} roll={roll} modeOf={modeOf} readOnly={readOnly} canEditState={C.canEditState} sources={{policy: C.policy, inParty: Boolean(C.party)}} /> : null}
 				{tab === "details" ? (readOnly ? <div className="panel panel__body">{Object.entries(char.details || {}).map(([k, v]) => (v ? <p key={k}><b>{t(`details.${k}`)}:</b> {v}</p> : null))}</div> : <DetailsEditor char={char} update={update} result={result} />) : null}

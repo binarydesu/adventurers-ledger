@@ -1,5 +1,6 @@
 // Shared pieces of the party treasury and of the prepared loot: the form for a new item or bag, the name
 // of an entry and the button of a bag.
+import {resolveItem} from "@shared/engine/items.js";
 import {useMemo, useState} from "react";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
@@ -68,7 +69,8 @@ export function ItemForm ({ruleset, label, addLabel, onAdd, onAddBag, busy}) {
 /** The name of a loot entry: a link to the item when it is linked to the item list, with the note below. */
 export function EntryName ({entry}) {
 	const {idx, setPopover} = useApp();
-	const entity = entry.key ? (idx?.items.get(entry.key) || idx?.baseitems.get(entry.key)) ?? null : null;
+	// A magic variant has no key of its own: its text comes from the variant and its base item.
+	const entity = entry.key ? (idx?.items.get(entry.key) || idx?.baseitems.get(entry.key)) ?? null : entry.variant && idx ? resolveItem(idx, entry) : null;
 	return <>
 		{entity ? <button type="button" className="rd__ref" onClick={() => setPopover({kind: "item", entity})}>{entry.name}</button> : <span>{entry.name}</span>}
 		{entry.note ? <div className="small muted treasury__note">{entry.note}</div> : null}

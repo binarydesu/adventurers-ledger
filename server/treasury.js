@@ -10,7 +10,7 @@ import {newId, isId} from "./store.js";
 import {validateCharacter} from "../shared/character.js";
 import {
 	TREASURY_LIMITS, TreasuryError, ensureTreasury, treasuryView, parseCoins, parseNewItem, applyItemPatch, addCoins, negateCoins,
-	pushHistory, splitCoins, hasCoins, creditCoins, creditEntry, takeEntry, countEntries,
+	pushHistory, splitCoins, hasCoins, creditCoins, creditEntry, takeEntry, countEntries, takeFromCharacter,
 } from "../shared/treasury.js";
 
 // Requests per user and minute, for all treasury routes together.
@@ -18,13 +18,22 @@ const RATE = 240;
 
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 
+/** The name of a given item. A name from the client counts only when it names the same item. */
+function givenName (entry, names) {
+	if (entry.custom) return entry.custom.name;
+	const part = String(entry.ref || entry.base || "").split("|")[0];
+	const sent = typeof names[entry.id] === "string" ? names[entry.id].trim() : "";
+	if (sent && (entry.ref ? sent.toLowerCase() === part : sent.toLowerCase().includes(part))) return sent;
+	return part.replace(/(^|[\s(-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+}
+
 /**
  * Register the treasury routes.
  * `helpers` are the party helpers of api.js: requireUser, getParty, limit and publishCharacter.
  */
 export function registerTreasury (router, {store, live}, {requireUser, getParty, limit, publishCharacter}) {
-	const body = async ctx => {
-		const b = await readJson(ctx.req, 4096);
+	const body = async (ctx, bytes = 4096) => {
+		const b = await readJson(ctx.req, bytes);
 		if (!isObj(b)) throw new HttpError(400, "invalid", "Expected an object");
 		return b;
 	};
@@ -56,15 +65,23 @@ export function registerTreasury (router, {store, live}, {requireUser, getParty,
 		publish(party);
 	};
 
-	const write = (path, {dm}, handler) => router.add("POST", path, guard(async ctx => {
+	const write = (path, {dm, bytes}, handler) => router.add("POST", path, guard(async ctx => {
 		const user = requireUser(ctx);
 		limit(`treasury:${user.id}`, RATE, 60e3);
 		getParty(ctx, ctx.params.id, {dm}); // reject early: outsiders and players learn nothing from the body
-		const b = await body(ctx);
+		const b = await body(ctx, bytes);
 		// The party may have changed while the body arrived (deleted, member removed): look it up again.
 		const {party} = getParty(ctx, ctx.params.id, {dm});
 		await handler(ctx, party, b);
 	}));
+
+	/** A character of the signed-in user that is a member of this party. */
+	const ownCharacter = (ctx, party, characterId) => {
+		const member = typeof characterId === "string" ? party.members.find(m => m.characterId === characterId && m.userId === ctx.user.id) : null;
+		const doc = member ? store.characters.get(member.characterId) : null;
+		if (!doc || doc.partyId !== party.id) throw new HttpError(403, "forbidden", "Not your character");
+		return doc;
+	};
 
 	router.add("GET", "/api/parties/:id/treasury", async ctx => {
 		const {party} = getParty(ctx, ctx.params.id);
@@ -134,15 +151,30 @@ export function registerTreasury (router, {store, live}, {requireUser, getParty,
 		sendJson(ctx.res, 200, {treasury: treasuryView(tr)});
 	}));
 
+	// --- Player: put an item of an own character into the treasury, for the others to claim
+	write("/api/parties/:id/treasury/give", {dm: false, bytes: 16384}, async (ctx, party, b) => {
+		const tr = ensureTreasury(party);
+		const doc = ownCharacter(ctx, party, b.characterId);
+		// The player chose from a list. A change of the character since then can make that choice wrong.
+		if (b.version !== doc.version) throw new HttpError(409, "conflict", "The character has changed in the meantime. Try again.");
+		const names = isObj(b.names) ? b.names : {};
+		const out = takeFromCharacter(doc.data, {entryId: b.entryId, qty: b.qty}, {makeId: newId, nameOf: e => givenName(e, names)});
+		if (tr.items.length >= TREASURY_LIMITS.items || countEntries([...tr.items, out.entry]) > TREASURY_LIMITS.entries) throw new TreasuryError("the treasury is full");
+		// validateCharacter checks the limits of the whole document once more. It throws before anything changed.
+		const checked = validateCharacter(out.char);
+		tr.items.push(out.entry);
+		doc.data = checked;
+		await commit(party, ctx, {kind: "give.item", characterId: doc.id, characterName: doc.data.name, item: {name: out.entry.name, qty: out.entry.qty}}, [doc]);
+		sendJson(ctx.res, 200, {treasury: treasuryView(tr), character: {id: doc.id, version: doc.version}});
+	});
+
 	// --- Player: claim an item or coins for one of the own characters
 	write("/api/parties/:id/treasury/claim", {dm: false}, async (ctx, party, b) => {
 		const tr = ensureTreasury(party);
 		const wantsItem = b.itemId != null;
 		const wantsCoins = b.coins != null;
 		if (wantsItem === wantsCoins) throw new TreasuryError("claim either an item or coins");
-		const member = typeof b.characterId === "string" ? party.members.find(m => m.characterId === b.characterId && m.userId === ctx.user.id) : null;
-		const doc = member ? store.characters.get(member.characterId) : null;
-		if (!doc || doc.partyId !== party.id) throw new HttpError(403, "forbidden", "Not your character");
+		const doc = ownCharacter(ctx, party, b.characterId);
 		const who = {characterId: doc.id, characterName: doc.data.name};
 
 		// Work out the whole result first. The data changes only after every check has passed.

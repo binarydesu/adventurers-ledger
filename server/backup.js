@@ -371,6 +371,7 @@ export class BackupService {
 			if (p.notes != null) party.notes = this.#notes(p.notes, what);
 			if (p.treasury != null) party.treasury = this.#treasury(p.treasury, what);
 			if (p.loot != null) party.loot = this.#loot(p.loot, what);
+			if (p.playersAddItems === false) party.playersAddItems = false;
 			party.initiative = this.#initiative(p.initiative, party, what);
 			parties.set(party.id, party);
 		});

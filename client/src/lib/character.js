@@ -149,5 +149,5 @@ export function useCharacter (id) {
 		};
 	}, [flush]);
 
-	return {doc, char: data || null, party, result, error, saving, unsaved, update, reload: load, flush, policy, readOnly: doc ? doc.access !== "owner" : true, canShop: Boolean(doc?.shop), canEditState: doc ? ["owner", "dm"].includes(doc.access) : false};
+	return {doc, char: data || null, party, result, error, saving, unsaved, update, reload: load, flush, policy, readOnly: doc ? doc.access !== "owner" : true, canShop: Boolean(doc?.shop), canAddItems: doc ? doc.addItems !== false : true, canEditState: doc ? ["owner", "dm"].includes(doc.access) : false};
 }

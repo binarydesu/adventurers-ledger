@@ -4,6 +4,11 @@
 
 **Added**
 
+- A player can put an own item, or a bag with its contents, into the party treasury. Another player can then
+  claim it.
+- A party setting says if players may add items to their characters themselves. It is on by default. While it is
+  off, a player cannot add an item or raise a quantity on the sheet. This is a rule of the sheet only: the
+  server does not check it when a sheet is saved.
 - A spell scroll in the inventory stores its spell. "Choose spell" opens a list with a search. The list has the spells of the level of the scroll from your sources. One inventory entry holds one spell.
 - Below the name of a scroll, the sheet shows "Readable", the ability check that your character needs, or "Unreadable". It also shows the save DC and the attack bonus from the data. A 2014 character gets the numbers of the 2014 books, and a 2024 character gets the numbers of the 2024 books.
 - "Use" on a scroll asks you to confirm. For a spell above your level, the app rolls the ability check. The scroll is used up, also after a failed check. A cast spell with concentration starts your concentration.
