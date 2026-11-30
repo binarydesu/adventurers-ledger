@@ -139,7 +139,11 @@ export function spellBoxes (result, idx) {
 			id: `chosen|${i}|${key}`, key, from: null, usage: [], castLevel: null, ability: block.ability, dc: block.dc, attack: block.attack, differs: false,
 		}));
 		const granted = grantedRows([...block.grants, ...(single ? outside : [])], block);
-		return {block, groups: groupByLevel([...chosen, ...granted], idx)};
+		const onSheet = new Set([...chosen, ...granted].map(r => r.key));
+		const rituals = (block.ritual === "book" ? block.spellbook || [] : []).filter(key => !onSheet.has(key) && idx.spells.get(key)?.meta?.ritual).map(key => ({
+			id: `book|${key}`, key, from: {type: "spellbook", name: ""}, usage: [{id: "ritual"}], castLevel: null, ability: block.ability, dc: block.dc, attack: block.attack, differs: false,
+		}));
+		return {block, groups: groupByLevel([...chosen, ...granted, ...rituals], idx)};
 	});
 	const groups = single ? [] : groupByLevel(grantedRows(outside, null), idx);
 	return {boxes, other: groups.length ? {groups} : null};
@@ -214,5 +218,18 @@ export function preparableSpells (result, idx, classKey) {
 		const sp = idx.spells.get(key);
 		return sp?.level > 0 ? {key, level: sp.level, name: sp.name, prepared: prepared.has(key), always: always.has(key) ? always.get(key) : null} : null;
 	}).filter(Boolean).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
-	return {classKey, className: block.className, rule: block.prepareChange, maxLevel: block.maxLevel, limit: pool.limit, count: pool.value.length, fromBook: Boolean(block.book), rows};
+	return {classKey, className: block.className, rule: block.prepareChange, maxLevel: block.maxLevel, limit: pool.limit, count: pool.value.length, fromBook: Boolean(block.book), rows, poolId: pool.id, value: pool.value};
+}
+
+/**
+ * The character with one spell of a spellbook list prepared, or not any more. The builder shows the same choice.
+ * null when the list does not allow it: an always prepared spell, a spell that is not on the list, or one more
+ * spell than the limit.
+ */
+export function togglePrepared (char, book, key) {
+	const row = book.rows.find(r => r.key === key);
+	if (!row || row.always != null) return null;
+	if (!row.prepared && book.value.length >= book.limit) return null;
+	const value = row.prepared ? book.value.filter(k => k !== key) : [...book.value, key];
+	return {...char, pools: {...char.pools, [book.poolId]: value}};
 }

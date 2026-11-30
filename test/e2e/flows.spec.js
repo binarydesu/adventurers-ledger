@@ -1946,7 +1946,7 @@ test("spells: the columns of all boxes line up, on a desktop and on a phone", as
 	await page.setViewportSize({width: 1280, height: 720});
 });
 
-test("spells: the spellbook lists what a caster could prepare, only for reading", async () => {
+test("spells: the spellbook lists what a caster could prepare, and its buttons prepare spells", async () => {
 	const open = page.getByRole("button", {name: "Spellbook: Priest"});
 	// The button is at the top of the tab, right below the tab bar and above every box.
 	const top = async locator => (await locator.boundingBox()).y;
@@ -1955,23 +1955,41 @@ test("spells: the spellbook lists what a caster could prepare, only for reading"
 	expect(await top(open)).toBeLessThan(await top(page.locator(".spells-tab .panel").first()));
 	await open.click();
 	const dialog = page.getByRole("dialog", {name: "Spellbook: Priest"});
-	await expect(dialog).toContainText("You can change your prepared spells after a long rest, in this app under “Edit build”, step “Spells & Options”.");
+	await expect(dialog).toContainText("By the rules, you change your prepared spells after a long rest. The buttons in this list work at any time.");
 	await expect(dialog).toContainText("Prepared now: 5 of 6");
 	await expect(dialog).not.toContainText("only one prepared spell");
 	const row = name => dialog.locator(".flist__table tbody tr").filter({has: page.locator(".flist__name", {hasText: new RegExp(`^${name}$`)})});
-	await expect(row("Mend Wounds").locator(".spellbook__marks")).toHaveText("Prepared");
+	const button = name => row(name).locator(".flist__action button");
+	await expect(button("Mend Wounds")).toHaveText("✓ Prepared");
+	await expect(button("Mend Wounds")).toHaveAttribute("aria-pressed", "true");
 	await expect(row("Bolt").locator(".spellbook__marks")).toHaveText("Always prepared");
+	await expect(button("Bolt")).toHaveCount(0);
 	await expect(row("Short Rite")).toHaveCount(1);
 	await expect(row("Short Rite").locator(".spellbook__marks")).toHaveCount(0);
-	// No cantrips, nothing above the highest level, no spell of another class list, and nothing to select.
+	// No cantrips, nothing above the highest level, and no spell of another class list.
 	for (const name of ["Kind Word", "High Rite", "Blur Test"]) await expect(row(name)).toHaveCount(0);
-	await expect(dialog.getByRole("button", {name: /^Select/})).toHaveCount(0);
+	// The sixth spell fills the limit. Then no further spell can be prepared, but a prepared one can go.
+	await button("Short Rite").click();
+	await expect(button("Short Rite")).toHaveText("✓ Prepared");
+	await expect(dialog).toContainText("Prepared now: 6 of 6");
+	await expect(dialog).toContainText("To prepare another spell, remove one first");
+	await expect(button("Great Rite")).toBeDisabled();
+	await expect(button("Short Rite")).toBeEnabled();
+	await button("Short Rite").click();
+	await expect(dialog).toContainText("Prepared now: 5 of 6");
+	await expect(button("Great Rite")).toBeEnabled();
+	await button("Great Rite").click();
+	await expect(dialog).toContainText("Prepared now: 6 of 6");
 	// The filters of the list work here too.
 	await filterButton(dialog).click();
 	await groupChip("Status", "Not prepared").click();
 	await doneButton().click();
 	await expect(row("Short Rite")).toHaveCount(1);
 	await expect(row("Mend Wounds")).toHaveCount(0);
+	// The sheet and the builder show the same choice.
+	await dialog.locator(".modal__close").click();
+	await expect(spellRows(page.locator(".spells-tab"), "Great Rite")).toHaveCount(1);
+	await open.click();
 	await page.setViewportSize({width: 390, height: 640});
 	await expect(dialog.locator(".modal__close")).toBeInViewport();
 	await expect(dialog.locator(".modal__head")).toBeInViewport();
@@ -1995,7 +2013,7 @@ test("spells: the spellbook lists what a caster could prepare, only for reading"
 	await page.getByRole("button", {name: "Spellbook: Wizard"}).click();
 	const book = page.getByRole("dialog", {name: "Spellbook: Wizard"});
 	await expect(book.locator(".flist__table tbody tr")).toHaveCount(3);
-	await expect(book.locator(".spellbook__marks")).toHaveText(["Prepared"]);
+	await expect(book.locator(".flist__action button", {hasText: "✓ Prepared"})).toHaveCount(1);
 	await expect(book).toContainText("The list has the spells of your spellbook");
 	await book.getByRole("link", {name: "Open Spells & Options"}).click();
 	await expect(page).toHaveURL(/\/build\/spells$/);

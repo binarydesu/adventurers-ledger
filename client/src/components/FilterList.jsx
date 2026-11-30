@@ -18,7 +18,7 @@ import {rowMatches, cycleValue, setGroup, setValues, quickGroups, activePills, s
  *            marks?: node beside the name, sub?: text below the name in a narrow list}]
  * columns: [{id, label, className}]  (the first column is the name)
  * filters: [{id, label, options: [{value, label}]}]
- * action:  {label(row), active(row), disabled(row), onClick(row)}
+ * action:  {label(row), active(row), disabled(row), hidden(row), onClick(row)}. A hidden row has no button.
  * preset:  {state, label, clearLabel}. The list starts with this filter state. One button brings it back, and
  *          one shows everything.
  * pickOnShow: a single choice. The entry that the list shows (click, keys, random) is the chosen one, and
@@ -171,7 +171,7 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 					{action ? <th className="flist__action" /> : null}
 				</tr></thead>
 				<tbody>{shown.slice(0, limit).map(r => <Row key={r.key} r={r} columns={columns} columnKey={columnKey} handlers={handlers} sources={idx?.sourceById}
-					focused={r.key === focus} hasAction={Boolean(action)} pressable={Boolean(action?.active)}
+					focused={r.key === focus} hasAction={Boolean(action)} pressable={Boolean(action?.active)} hidden={Boolean(action?.hidden?.(r))}
 					active={Boolean(action?.active?.(r))} disabled={Boolean(action?.disabled?.(r))} label={action ? action.label(r) : null} />)}</tbody>
 			</table>
 			{limit < shown.length ? <p ref={end} className="flist__more small"><Spinner label={t("filter.loadingMore")} /></p> : null}
@@ -179,7 +179,7 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 		</div>
 		{renderDetail ? <div className="flist__detail" ref={pane}>
 			{focused ? <>
-				{action && !pickOnShow ? <div className="row mb">
+				{action && !pickOnShow && !action.hidden?.(focused) ? <div className="row mb">
 					<button type="button" className={`btn btn-sm${action.active?.(focused) ? " btn-primary" : ""}`} disabled={action.disabled?.(focused)} onClick={() => action.onClick(focused)}>{action.label(focused)}</button>
 				</div> : null}
 				{renderDetail(focused)}
@@ -198,7 +198,7 @@ function SourceText ({id, info}) {
  * One row. The lists show every entry, which can be thousands, so a row renders again only when something of
  * its own changed. `handlers` is a ref with the current functions, so that it never causes a render.
  */
-const Row = memo(function Row ({r, columns, handlers, sources, focused, hasAction, pressable, active, disabled, label}) {
+const Row = memo(function Row ({r, columns, handlers, sources, focused, hasAction, pressable, active, disabled, hidden, label}) {
 	// A click anywhere in the row shows the entry, except on the action button. The name is a button for the keyboard.
 	return <tr className={`${active ? "flist__row--on" : ""}${focused ? " flist__row--focus" : ""}`} onClick={e => !e.target.closest(".flist__action") && handlers.current.show(r)}>
 		{columns.map((c, i) => <td key={c.id} className={`${c.className || ""} col-${c.id}`}>
@@ -210,10 +210,10 @@ const Row = memo(function Row ({r, columns, handlers, sources, focused, hasActio
 			</> : c.id === "source" && r.cells?.[c.id] ? <SourceText id={r.cells[c.id]} info={sources?.get(String(r.cells[c.id]).toLowerCase())} /> : r.cells?.[c.id]}
 		</td>)}
 		{hasAction ? <td className="flist__action">
-			<button type="button" className={`btn btn-sm${active ? " btn-primary" : ""}`} disabled={disabled} aria-pressed={pressable ? active : undefined} onClick={() => handlers.current.act(r)}>{label}</button>
+			{hidden ? null : <button type="button" className={`btn btn-sm${active ? " btn-primary" : ""}`} disabled={disabled} aria-pressed={pressable ? active : undefined} onClick={() => handlers.current.act(r)}>{label}</button>}
 		</td> : null}
 	</tr>;
-}, (a, b) => a.r === b.r && a.sources === b.sources && a.columnKey === b.columnKey && a.focused === b.focused && a.active === b.active && a.disabled === b.disabled && a.label === b.label && a.hasAction === b.hasAction && a.pressable === b.pressable);
+}, (a, b) => a.r === b.r && a.sources === b.sources && a.columnKey === b.columnKey && a.focused === b.focused && a.active === b.active && a.disabled === b.disabled && a.label === b.label && a.hidden === b.hidden && a.hasAction === b.hasAction && a.pressable === b.pressable);
 
 /** Remove one value from the state (the summary pills do this). */
 function cycleToClear (state, pill) {

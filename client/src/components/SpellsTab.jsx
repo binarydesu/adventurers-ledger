@@ -11,7 +11,7 @@ import {castChoices, applyCast} from "@shared/engine/casting.js";
 import {d20Expr} from "@shared/dice.js";
 import {newState} from "@shared/character.js";
 import {setConcentration} from "@shared/engine/concentration.js";
-import {castingTimes, spellBoxes, preparableSpells} from "@shared/engine/spell-list.js";
+import {castingTimes, spellBoxes, preparableSpells, togglePrepared} from "@shared/engine/spell-list.js";
 
 /**
  * The properties of a spell, each in its own fixed place: C concentration, R ritual, M material. Only C is a
@@ -49,9 +49,11 @@ function usageText (t, usage) {
 /** Where a granted spell comes from, and how the character uses it. */
 function SpellOrigin ({row, t}) {
 	const notes = [...row.usage.map(u => usageText(t, u)), ...(row.castLevel ? [t("sheet.castAt", {level: row.castLevel})] : [])].join(", ");
-	const type = row.from.type ? `${t(`sheet.fromType.${row.from.type}`)}: ` : "";
-	return <span className="spell-from" data-origin={row.from.type} title={`${type}${row.from.name} · ${notes}`}>
-		<b className="spell-from__name">{row.from.name}</b> · <span className="spell-from__use">{notes}</span>
+	const kind = row.from.type ? t(`sheet.fromType.${row.from.type}`) : "";
+	// The spellbook of a wizard has no name of its own.
+	const name = row.from.name || kind;
+	return <span className="spell-from" data-origin={row.from.type} title={`${row.from.name && kind ? `${kind}: ` : ""}${name} · ${notes}`}>
+		<b className="spell-from__name">{name}</b> · <span className="spell-from__use">{notes}</span>
 	</span>;
 }
 
@@ -107,20 +109,26 @@ function SpellTable ({groups, block = null, show, concentration, onShow, onConce
 }
 
 /**
- * All spells that a caster could prepare after the next long rest. The list is for reading only: the player
- * changes the prepared spells in the builder. `editHref` is null on a sheet that the viewer cannot edit.
+ * All spells that a caster could prepare after the next long rest, with a switch for each one. The switches work at
+ * any time: the dialog only names the rule. `onToggle` and `editHref` are null on a sheet that the viewer cannot
+ * edit.
  */
-function SpellbookDialog ({book, editHref, onClose, t, idx}) {
+function SpellbookDialog ({book, editHref, onToggle, onClose, t, idx}) {
 	const {setPopover} = useApp();
+	const editable = Boolean(onToggle);
+	// What was prepared when the list opened, to say when more than one spell was replaced.
+	const [first] = useState(() => book.value);
+	const replaced = first.filter(key => !book.value.includes(key)).length;
+	const full = book.count >= book.limit;
 	const rows = useMemo(() => book.rows.map(entry => {
 		const sp = idx.spells.get(entry.key);
 		const status = [...(entry.prepared ? ["prepared"] : []), ...(entry.always != null ? ["always"] : [])];
 		const row = spellRow(sp, entry.key, {values: {status: status.length ? status : ["open"]}});
 		return {...row, marks: status.length ? <span className="spellbook__marks">
 			{entry.always != null ? <span className="pill pill--always" title={entry.always}>{t("sheet.alwaysPrepared")}</span> : null}
-			{entry.prepared ? <span className="pill pill--ok">{t("sheet.prepared")}</span> : null}
-		</span> : null};
-	}), [book, idx, t]);
+			{entry.prepared && !editable ? <span className="pill pill--ok">{t("sheet.prepared")}</span> : null}
+		</span> : null, prepared: entry.prepared, always: entry.always != null};
+	}), [book, idx, t, editable]);
 	const filters = useMemo(() => {
 		const options = [["prepared", t("sheet.prepared")], ["always", t("sheet.alwaysPrepared")], ["open", t("sheet.notPrepared")]]
 			.filter(([value]) => rows.some(r => r.values.status.includes(value))).map(([value, label]) => ({value, label}));
@@ -128,17 +136,25 @@ function SpellbookDialog ({book, editHref, onClose, t, idx}) {
 	}, [rows, t]);
 	return <Modal title={t("sheet.spellbookTitle", {cls: book.className})} onClose={onClose} variant="picker">
 		<div className="picker__limits spellbook__head">
-			<p>{t("sheet.spellbookHint")}{editHref ? <> <a href={editHref}>{t("sheet.spellbookEdit")}</a></> : null}</p>
+			<p>{t(editable ? "sheet.spellbookSwitches" : "sheet.spellbookHint")}{editHref ? <> <a href={editHref}>{t("sheet.spellbookEdit")}</a></> : null}</p>
 			{book.rule === "one" ? <p className="spellbook__one">{t("sheet.spellbookOne")}</p> : null}
-			<p className="small muted">{t("sheet.spellbookCount", {count: book.count, limit: book.limit})} · {book.fromBook ? t("sheet.spellbookFromBook") : t("sheet.spellbookUpTo", {level: spellLevelLabel(book.maxLevel)})}</p>
+			{editable && book.rule === "one" && replaced > 1 ? <p className="alert alert-warning spellbook__replaced" role="alert">{t("sheet.spellbookReplaced", {n: replaced})}</p> : null}
+			<p className="small muted"><b className="spellbook__count" role="status">{t("sheet.spellbookCount", {count: book.count, limit: book.limit})}</b>{editable && full ? ` · ${t("sheet.spellbookFull")}` : ""} · {book.fromBook ? t("sheet.spellbookFromBook") : t("sheet.spellbookUpTo", {level: spellLevelLabel(book.maxLevel)})}</p>
 		</div>
 		<FilterList rows={rows} columns={spellColumns(t)} filters={filters} initialSort="level" emptyText={rows.length ? undefined : t("sheet.spellbookEmpty")}
 			onShow={r => setPopover(r.entity)}
-			renderDetail={r => <EntityView kind="spell" entity={r.entity.entity} />} />
+			renderDetail={r => <EntityView kind="spell" entity={r.entity.entity} />}
+			action={editable ? {
+				label: r => t(r.prepared ? "sheet.preparedOn" : "sheet.prepare"),
+				active: r => r.prepared,
+				disabled: r => !r.prepared && full,
+				hidden: r => r.always,
+				onClick: r => onToggle(r.key),
+			} : undefined} />
 	</Modal>;
 }
 
-export function SpellsTab ({char, sheet, result, setState, roll, modeOf, canCast, t, idx, editHref}) {
+export function SpellsTab ({char, sheet, result, setState, update, roll, modeOf, canCast, t, idx, editHref}) {
 	const {setPopover} = useApp();
 	const [openBook, setOpenBook] = useState(null);
 	const [cast, setCast] = useState(null);
@@ -186,7 +202,10 @@ export function SpellsTab ({char, sheet, result, setState, roll, modeOf, canCast
 			{books.map(b => <button key={b.classKey} type="button" className="btn" aria-haspopup="dialog" title={t("sheet.spellbookHelp")} onClick={() => setOpenBook(b.classKey)}>{t("sheet.spellbookTitle", {cls: b.className})}</button>)}
 		</div> : null}
 		{cast ? <CastDialog key={cast.open} cast={cast} char={char} sheet={sheet} idx={idx} setState={setState} roll={roll} modeOf={modeOf} onClose={() => setCast(null)} /> : null}
-		{book ? <SpellbookDialog book={book} editHref={editHref} onClose={() => setOpenBook(null)} t={t} idx={idx} /> : null}
+		{book ? <SpellbookDialog key={book.classKey} book={book} editHref={editHref} onToggle={update ? key => {
+			const next = togglePrepared(char, book, key);
+			if (next) update(next);
+		} : null} onClose={() => setOpenBook(null)} t={t} idx={idx} /> : null}
 		<p className="small muted">{t("sheet.spellLegend")}{table.show.from ? ` ${t("sheet.spellLegendFrom")}` : ""}</p>
 		{sc.slots.some(n => n) ? <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.slots")}</h3></div><div className="panel__body"><ul className="list-plain">
 			{sc.slots.map((n, i) => (n ? <li key={i}><span className="grow">{spellLevelLabel(i + 1)}</span><Pips variant="orb" max={n} used={Math.min(n, st.slotsUsed[i] || 0)} label={`${spellLevelLabel(i + 1)} slots`} onSet={v => setState(s => {
