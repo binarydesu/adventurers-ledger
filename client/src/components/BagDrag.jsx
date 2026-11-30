@@ -1,12 +1,16 @@
 // Drag and drop for the inventory: an item goes into a bag, into another one, or out of all bags.
-// Pointer events serve mouse, pen and touch (HTML drag and drop does not work on touch). A drag starts only on a handle
-// (`data-drag-id`). Only the handle has `touch-action: none`, so a phone still scrolls everywhere else.
+// Pointer events serve mouse, pen and touch (HTML drag and drop does not work on touch). A drag starts on a handle
+// (`data-drag-id`) or anywhere on a row (`data-drag-row`), but not on its fields. A mouse drags after a short move.
+// A finger on a row drags after a short rest, so that a swipe still scrolls. Only the handle has
+// `touch-action: none`.
 // A place to drop has `data-drop-bag`: the id of a bag, or "" for "not in a bag". During a drag, this component writes
 // `data-drop` ("valid" or "over") on the places itself, so the long table does not render again while the pointer moves.
 import {useEffect, useLayoutEffect, useRef, useState} from "react";
 import {createPortal} from "react-dom";
 
 const START_DISTANCE = 5; // px. A shorter move is a tap.
+const HOLD_MS = 350; // How long a finger rests on a row before the row moves with it.
+const HOLD_SLOP = 10; // px. A finger that moves more during that time scrolls.
 const SCROLL_ZONE = 70; // px from an edge, where the page scrolls by itself
 const SCROLL_SPEED = 1100; // px per second at the edge
 
@@ -25,6 +29,18 @@ export function BagDrag ({children, canDrop, onDrop, nameOf, placeLabel, outLabe
 	const bar = useRef(null);
 	const pointer = useRef({x: 0, y: 0, touch: false});
 	useEffect(() => () => stop.current?.(), []);
+	// Whether a drag is on its way. During one, a finger must not scroll the page.
+	const dragging = useRef(false);
+	const area = useRef(null);
+	// This listener is there before the touch starts: a browser asks only those whether it may scroll.
+	useEffect(() => {
+		const hold = e => {
+			if (dragging.current && e.cancelable) e.preventDefault();
+		};
+		const box = area.current;
+		box.addEventListener("touchmove", hold, {passive: false});
+		return () => box.removeEventListener("touchmove", hold);
+	}, []);
 
 	/** Move the label to the pointer. A finger would hide it, so on touch it sits above the finger. */
 	const placeGhost = () => {
@@ -42,11 +58,16 @@ export function BagDrag ({children, canDrop, onDrop, nameOf, placeLabel, outLabe
 
 	const start = down => {
 		const handle = down.target.closest?.("[data-drag-id]");
-		if (!handle || disabled || stop.current || !down.isPrimary || down.button !== 0) return;
-		down.preventDefault(); // no text selection
+		// The fields of a row keep their own meaning.
+		const whole = handle || down.target.closest?.("input, select, textarea, label") ? null : down.target.closest?.("[data-drag-row]");
+		if ((!handle && !whole) || disabled || stop.current || !down.isPrimary || down.button !== 0) return;
+		if (handle) down.preventDefault(); // no text selection
 		const root = down.currentTarget;
-		const id = handle.getAttribute("data-drag-id");
-		const row = handle.closest("tr");
+		const id = handle ? handle.getAttribute("data-drag-id") : whole.getAttribute("data-drag-row");
+		const row = whole || handle.closest("tr");
+		// A finger on a row scrolls the page, unless it rests there first.
+		const rests = Boolean(whole) && down.pointerType === "touch";
+		let timer = 0;
 		const {pointerId, pointerType} = down;
 		const from = {x: down.clientX, y: down.clientY};
 		pointer.current = {...from, touch: pointerType !== "mouse"};
@@ -107,6 +128,7 @@ export function BagDrag ({children, canDrop, onDrop, nameOf, placeLabel, outLabe
 		};
 		const begin = () => {
 			active = true;
+			dragging.current = true;
 			row?.setAttribute("data-dragged", "");
 			paint();
 			setDrag({name: latest.current.nameOf(id), out: latest.current.canDrop(id, "")});
@@ -114,6 +136,17 @@ export function BagDrag ({children, canDrop, onDrop, nameOf, placeLabel, outLabe
 		};
 		const finish = drop => {
 			const place = drop && active ? targetAt() : null;
+			clearTimeout(timer);
+			dragging.current = false;
+			// The release after a drag is no click on the name or a button below the pointer.
+			if (active) {
+				const swallow = e => {
+					e.preventDefault();
+					e.stopPropagation();
+				};
+				window.addEventListener("click", swallow, {capture: true, once: true});
+				setTimeout(() => window.removeEventListener("click", swallow, {capture: true}), 0);
+			}
 			cancelAnimationFrame(frame);
 			for (const [type, listener, options] of listeners) window.removeEventListener(type, listener, options);
 			if (root.hasPointerCapture?.(pointerId)) root.releasePointerCapture(pointerId);
@@ -134,7 +167,10 @@ export function BagDrag ({children, canDrop, onDrop, nameOf, placeLabel, outLabe
 			if (e.pointerType === "mouse" && !(e.buttons & 1)) return finish(false);
 			follow(e);
 			if (!active) {
-				if (Math.hypot(e.clientX - from.x, e.clientY - from.y) < START_DISTANCE) return;
+				const moved = Math.hypot(e.clientX - from.x, e.clientY - from.y);
+				// A finger that moves before its rest is over scrolls: the row stays.
+				if (rests) return moved > HOLD_SLOP ? finish(false) : undefined;
+				if (moved < START_DISTANCE) return;
 				begin();
 			}
 			placeGhost();
@@ -172,10 +208,17 @@ export function BagDrag ({children, canDrop, onDrop, nameOf, placeLabel, outLabe
 			}
 		}
 		stop.current = () => finish(false);
+		if (rests) {
+			timer = setTimeout(() => {
+				begin();
+				navigator.vibrate?.(10);
+				aim();
+			}, HOLD_MS);
+		}
 	};
 
-	return <div onPointerDown={start} onContextMenu={e => {
-		// A long press on a handle must not open the menu of the browser.
+	return <div ref={area} onPointerDown={start} onContextMenu={e => {
+		// A long press on a handle or on a row must not open the menu of the browser.
 		if (stop.current || e.target.closest?.("[data-drag-id]")) e.preventDefault();
 	}}>
 		{children}

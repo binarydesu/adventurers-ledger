@@ -8,11 +8,12 @@ import {classKey, subclassKey, getClassFeature, getSubclassFeature, getEntity, f
 import {makeSourceFilter, fitsRuleset, spellFitsRuleset} from "./sources.js";
 import {scrollLevel, scrollInfo} from "./scrolls.js";
 import {RESOURCE_COLUMNS, FEATURE_RESOURCES, AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
-import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems, meleeOnlyMastery, isRangedWeapon, attunementLimit} from "./items.js";
+import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems, meleeOnlyMastery, isRangedWeapon, attunementLimit, itemLabel} from "./items.js";
 import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js";
 import {parseAttachedSpells, prepareRule, ritualRule} from "./spell-list.js";
 import {classDice} from "./class-dice.js";
 import {chargeId, itemCharges} from "./charges.js";
+import {packParts} from "./packs.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -1123,7 +1124,7 @@ export class Evaluation {
 		for (const {item, active} of this.inventory) {
 			if (!active) continue;
 			if (Array.isArray(item.resist)) item.resist.forEach(r => typeof r === "string" && this.resist.add(lc(r)));
-			if (item.attachedSpells) this.itemSpells.push({item: item.name, ...parseAttachedSpells(item.attachedSpells)});
+			if (item.attachedSpells) this.itemSpells.push({item: itemLabel(item), ...parseAttachedSpells(item.attachedSpells)});
 		}
 	}
 
@@ -1450,7 +1451,7 @@ export class Evaluation {
 			spellcasting,
 			resources,
 			classDice: classDice(this.classOrder.map(ck => ({key: ck, cls: this.idx.classes.get(ck), level: this.classLevels.get(ck)}))),
-			inventory: this.inventory.map(({entry, item, active, bag, container}) => ({id: entry.id, name: item.name, source: item.source, qty: clampInt(entry.qty, 0, 9999, 1), equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), reqAttune: Boolean(item.reqAttune), active, weight: item.weight || 0, type: itemTypeCode(item), entries: item.entries || [], custom: Boolean(item.custom), bag, container, chargeId: resources.some(r => r.id === chargeId(entry.id)) ? chargeId(entry.id) : null, ...(bag ? bagFields(entry, item) : {}), ...(scrolls.has(entry.id) ? {scroll: scrolls.get(entry.id)} : {})})),
+			inventory: this.inventory.map(({entry, item, active, bag, container}) => ({id: entry.id, name: itemLabel(item), dataName: item.displayName ? item.name : null, note: entry.custom ? null : entry.notes || null, packSize: packParts(this.idx, item)?.length || 0, source: item.source, qty: clampInt(entry.qty, 0, 9999, 1), equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), reqAttune: Boolean(item.reqAttune), active, weight: item.weight || 0, type: itemTypeCode(item), entries: item.entries || [], custom: Boolean(item.custom), bag, container, chargeId: resources.some(r => r.id === chargeId(entry.id)) ? chargeId(entry.id) : null, ...(bag ? bagFields(entry, item) : {}), ...(scrolls.has(entry.id) ? {scroll: scrolls.get(entry.id)} : {})})),
 			attunement: {count: this.attunedCount, max: attunementMax},
 			carry,
 			exhaustion,
@@ -1782,7 +1783,7 @@ export class Evaluation {
 			const mastery = ofKind(item) || ofKind(item._baseKey ? this.idx.baseitems.get(item._baseKey) : null) ? (item.mastery || []).map(m => String(m).split("|")[0]) : [];
 			out.push({
 				id: entry.id,
-				name: item.name,
+				name: itemLabel(item),
 				ability: ab,
 				proficient: prof,
 				toHit,
@@ -1878,10 +1879,11 @@ export class Evaluation {
 		// Charges of items. Two items of one name get a number, like two bags.
 		const charged = this.inventory.map(i => ({...i, charges: itemCharges(i.entry, i.item)})).filter(i => i.charges);
 		for (const i of charged) {
-			const same = charged.filter(x => x.item.name === i.item.name);
-			const name = same.length > 1 ? `${i.item.name} (${same.indexOf(i) + 1})` : i.item.name;
+			const label = itemLabel(i.item);
+			const same = charged.filter(x => itemLabel(x.item) === label);
+			const name = same.length > 1 ? `${label} (${same.indexOf(i) + 1})` : label;
 			const {max, recharge, amount} = i.charges;
-			out.push({id: chargeId(i.entry.id), name, max, recharge, ...(amount ? {amount} : {}), origin: {type: "item", name: i.item.name, entryId: i.entry.id}});
+			out.push({id: chargeId(i.entry.id), name, max, recharge, ...(amount ? {amount} : {}), origin: {type: "item", name: label, entryId: i.entry.id}});
 		}
 		// Custom
 		for (const r of this.char.customResources || []) {

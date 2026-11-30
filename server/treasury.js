@@ -21,6 +21,8 @@ const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 /** The name of a given item. A name from the client counts only when it names the same item. */
 function givenName (entry, names) {
 	if (entry.custom) return entry.custom.name;
+	// An item with a name of its own keeps it.
+	if (entry.name) return entry.name;
 	const part = String(entry.ref || entry.base || "").split("|")[0];
 	const sent = typeof names[entry.id] === "string" ? names[entry.id].trim() : "";
 	if (sent && (entry.ref ? sent.toLowerCase() === part : sent.toLowerCase().includes(part))) return sent;

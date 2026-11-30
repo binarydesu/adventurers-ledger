@@ -129,6 +129,8 @@ export function fixtureFiles () {
 		{name: "Test Dice Set", source: "TST", edition: "one", type: "GS|TST", rarity: "none", weight: 0, value: 100, entries: ["A set of dice for games of chance. You add your proficiency bonus when you play."]},
 		{name: "Cloak of Testing", source: "TST", rarity: "uncommon", reqAttune: true, wondrous: true, bonusAc: "+1", bonusSavingThrow: "+1", entries: ["Test cloak."]},
 		{name: "Belt of Test Strength", source: "TST", rarity: "rare", reqAttune: true, wondrous: true, ability: {static: {str: 21}}, entries: ["STR 21."]},
+		// A pack, as the data lists what it holds.
+		{name: "Test Pack", source: "TST", edition: "one", type: "G|TST", rarity: "none", weight: 12, value: 500, packContents: ["test backpack|tst", {item: "dagger|tst", quantity: 3}, {special: "ten feet of string"}], entries: ["A test pack."]},
 		// Containers. The second one has contents without weight.
 		{name: "Test Backpack", source: "TST", edition: "one", type: "G|TST", rarity: "none", weight: 5, value: 200, containerCapacity: {weight: [30]}},
 		{name: "Test Sack of Holding", source: "TST", type: "G|TST", rarity: "rare", wondrous: true, weight: 15, containerCapacity: {weight: [500], weightless: true}, entries: ["A test sack."]},

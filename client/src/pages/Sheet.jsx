@@ -17,6 +17,10 @@ import {ABILITIES, SKILLS, fmtMod, entKey, profBonus, displayName} from "@shared
 import {d20Expr, cryptoRandInt} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {moveEntry, removeEntries, setBagMark, canMoveEntry} from "@shared/engine/bags.js";
+import {unpackEntry} from "@shared/engine/packs.js";
+import {editEntry, ownEntry} from "@shared/engine/own-items.js";
+import {resolveItem} from "@shared/engine/items.js";
+import {ItemDialog} from "../components/ItemDialog.jsx";
 import {BagDrag} from "../components/BagDrag.jsx";
 import {ScrollLine, ScrollPicker, ScrollDialog} from "../components/SpellScroll.jsx";
 import {setScrollSpell} from "@shared/engine/scrolls.js";
@@ -282,10 +286,11 @@ function SymbolToggle ({icon, on, disabled, label, onToggle}) {
 }
 
 function InventoryTab ({char, sheet, update, setState, canEditState, readOnly, canAdd, t, idx, policy, roll, modeOf}) {
-	const {setPopover} = useApp();
+	const {setPopover, toast} = useApp();
+	// The open dialog of an item: {entryId} to change one, {} for a new own item.
+	const [itemDialog, setItemDialog] = useState(null);
 	// The open dialog of a spell scroll: {kind: "pick" | "use" | "copy", entryId, itemName, scroll}.
 	const [scrollDialog, setScrollDialog] = useState(null);
-	const [custom, setCustom] = useState("");
 	// The "Add item" list sits above the inventory, so new rows below do not move it.
 	const [adding, setAdding] = useState(false);
 	const [variant, setVariant] = useState({v: "", base: ""});
@@ -346,15 +351,21 @@ function InventoryTab ({char, sheet, update, setState, canEditState, readOnly, c
 		const open = it.bag && !closedBags.has(it.id);
 		const handle = canDrag && !it.bag;
 		// A bag takes a drop on its own row and on the rows of its contents. A loose item stands for "not in a bag".
-		return <tr key={it.id} className={it.bag ? "inv-row--bag" : it.container ? "inv-row--inside" : undefined} data-drop-bag={it.bag ? it.id : it.container || ""} data-bag-head={it.bag ? "" : undefined}>
+		return <tr key={it.id} className={it.bag ? "inv-row--bag" : it.container ? "inv-row--inside" : undefined} data-drop-bag={it.bag ? it.id : it.container || ""} data-bag-head={it.bag ? "" : undefined} data-drag-row={handle ? it.id : undefined}>
 			<td><SymbolToggle icon="shield" on={!!it.equipped} disabled={readOnly} label={t("sheet.equipped")} onToggle={() => setInv(inv.map(x => (x.id === it.id ? {...x, equipped: !x.equipped} : x)))} /></td>
 			<td>{it.reqAttune ? <SymbolToggle icon="attune" on={!!it.attuned} disabled={readOnly} label={t("sheet.attuned")} onToggle={() => setInv(inv.map(x => (x.id === it.id ? {...x, attuned: !x.attuned} : x)))} /> : null}</td>
 			<td className="inv-cell"><div className={handle ? "inv-item inv-item--drag" : "inv-item"}>
 				<div className={it.bag || handle ? "inv-item__main inv-item__main--slot" : "inv-item__main"}>
 					{handle ? <span className="inv-drag" data-drag-id={it.id} aria-hidden="true" title={t("sheet.dragItem", {name: it.name})}><Icon name="grip" size={16} /></span> : null}
 					{it.bag ? <button type="button" className="plain-btn inv-item__fold" aria-expanded={open} aria-label={t(open ? "sheet.bagClose" : "sheet.bagOpen", {name})} onClick={() => setBagOpen(it.id, !open)}>{open ? "▾" : "▸"}</button> : null}
-					<button className="rd__ref" onClick={() => setPopover({kind: "item", entity: idx.items.get(entry?.ref) || idx.baseitems.get(entry?.ref) || {name: it.name, source: it.source, entries: it.entries}})}>{name}</button> <SourceBadge source={it.source} />
+					<button className="rd__ref" onClick={() => setPopover({kind: "item", entity: idx.items.get(entry?.ref) || idx.baseitems.get(entry?.ref) || {name: it.name, source: it.source, entries: it.entries}})}>{name}</button> <SourceBadge source={it.source} />{it.dataName ? <span className="small muted inv-item__data"> {it.dataName}</span> : null}
+					{!readOnly && it.packSize ? <> <button type="button" className="inv-item__mark" aria-label={t("sheet.unpackOf", {name})} title={t("sheet.unpackHelp", {n: it.packSize})} onClick={() => {
+						const next = unpackEntry(char, idx, it.id);
+						if (next) update(next);
+						else toast(t("sheet.unpackFull"), "error");
+					}}><Icon name="bag" size={13} />{t("sheet.unpack")}</button></> : null}
 					{!readOnly && (it.custom || (it.bag && !it.dataBag)) ? <> <button type="button" className="inv-item__mark" aria-pressed={it.bag} aria-label={t("sheet.useAsBag", {name})} title={t("sheet.useAsBag", {name})} onClick={() => setInv(setBagMark(inv, it.id, !it.bag))}><Icon name="bag" size={13} />{t(it.bag ? "sheet.bag" : "sheet.markAsBag")}</button></> : null}
+					{it.note ? <div className="small muted inv-item__info inv-item__note" title={it.note}>{it.note}</div> : null}
 					{it.bag ? <div className="small muted inv-item__info">{bagInfo(it)}</div> : null}
 					{it.chargeId ? chargeLine(it, name) : null}
 					{it.scroll ? <ScrollLine scroll={it.scroll} itemName={name} qty={it.qty} readOnly={readOnly}
@@ -364,7 +375,10 @@ function InventoryTab ({char, sheet, update, setState, canEditState, readOnly, c
 				</div>
 			</div></td>
 			<td><IntField className="inv-qty" min={0} max={mostOf(it)} disabled={readOnly} value={it.qty} onCommit={n => setInv(inv.map(x => (x.id === it.id ? {...x, qty: n} : x)))} aria-label={t("sheet.qtyOf", {name: it.name})} /></td>
-			<td>{readOnly ? null : <button className="plain-btn" aria-label={t("common.remove")} title={it.bag ? t("sheet.removeBag") : t("common.remove")} onClick={() => setInv(removeEntries(inv, [it.id]))}>{"✕"}</button>}</td>
+			<td className="inv-actions">{readOnly ? null : <>
+				<button type="button" className="plain-btn inv-actions__edit" aria-haspopup="dialog" aria-label={t("sheet.editOf", {name})} title={t("sheet.editOf", {name})} onClick={() => setItemDialog({entryId: it.id})}><Icon name="build" size={15} /></button>
+				<button className="plain-btn" aria-label={t("common.remove")} title={it.bag ? t("sheet.removeBag") : t("common.remove")} onClick={() => setInv(removeEntries(inv, [it.id]))}>{"✕"}</button>
+			</>}</td>
 		</tr>;
 	};
 	// A bag shows its contents below it while it is open.
@@ -385,7 +399,7 @@ function InventoryTab ({char, sheet, update, setState, canEditState, readOnly, c
 	const variants = useMemo(() => [...idx.magicvariants.values()].filter(v => !v.edition || (char.ruleset === "2024" ? v.edition === "one" : v.edition !== "one")).sort((a, b) => a.name.localeCompare(b.name)), [idx, char.ruleset]);
 	return <>
 		{!readOnly && !canAdd ? <p className="small muted" data-testid="add-item-off">{t("sheet.addItemOff")}</p> : null}
-		{readOnly || !canAdd ? null : <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.addItem")}</h3><span className="grow" /><button type="button" className="btn btn-sm" aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? t("common.close") : `+ ${t("sheet.addItem")}`}</button></div>{adding ? <div className="panel__body">
+		{readOnly || !canAdd ? null : <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.addItem")}</h3><span className="grow" /><button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setItemDialog({})}>{`+ ${t("sheet.ownItem")}`}</button><button type="button" className="btn btn-sm" aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? t("common.close") : `+ ${t("sheet.addItem")}`}</button></div>{adding ? <div className="panel__body">
 			<FilterList rows={itemRows} columns={itemColumns(t)} filters={itemFilters}
 				onShow={r => setPopover(r.entity)}
 				renderDetail={r => <EntityView kind="item" entity={r.entity.entity} />}
@@ -411,12 +425,6 @@ function InventoryTab ({char, sheet, update, setState, canEditState, readOnly, c
 					setVariant({v: "", base: ""});
 				}}>{t("common.add")}</button>
 			</div>
-			<form className="row mt" onSubmit={e => {
-				e.preventDefault();
-				if (!custom.trim()) return;
-				setInv([...inv, {id: newItemId(), custom: {name: custom.trim().slice(0, 80)}, qty: 1, equipped: false, attuned: false}]);
-				setCustom("");
-			}}><input type="text" maxLength={80} placeholder={t("sheet.customItem")} value={custom} onChange={e => setCustom(e.target.value)} /><button className="btn btn-sm">{t("common.add")}</button></form>
 		</div> : null}</div>}
 		<div className="panel"><div className="panel__body">
 			<BagDrag disabled={!canDrag} canDrop={(id, bagId) => canMoveEntry(inv, bagIds, id, bagId)} onDrop={putIn}
@@ -430,6 +438,16 @@ function InventoryTab ({char, sheet, update, setState, canEditState, readOnly, c
 			</BagDrag>
 			<p className="small muted">{t("sheet.carry", {weight: sheet.carry.weight, capacity: sheet.carry.capacity})} · {t("sheet.attuned")}: {sheet.attunement.count}/{sheet.attunement.max}</p>
 		</div></div>
+		{itemDialog ? (() => {
+			const entry = itemDialog.entryId ? inv.find(e => e.id === itemDialog.entryId) : null;
+			if (itemDialog.entryId && !entry) return null;
+			const data = entry && !entry.custom ? resolveItem(idx, {...entry, name: undefined, weight: undefined}) : null;
+			return <ItemDialog key={itemDialog.entryId || "new"} entry={entry} data={data} onClose={() => setItemDialog(null)} onSave={fields => {
+				setInv(entry ? inv.map(e => (e.id === entry.id ? editEntry(e, fields) : e)) : [...inv, ownEntry(fields, newItemId())]);
+				if (!entry) setAdded(fields.name.trim());
+				setItemDialog(null);
+			}} />;
+		})() : null}
 		{scrollDialog?.kind === "pick" ? <ScrollPicker itemName={scrollDialog.itemName} level={scrollDialog.scroll.level} ruleset={char.ruleset} policy={policy}
 			onClose={() => setScrollDialog(null)} onPick={key => {
 				setInv(setScrollSpell(inv, scrollDialog.entryId, key));

@@ -4,6 +4,7 @@
 
 import {repairContainers} from "./engine/bags.js";
 import {chargeId} from "./engine/charges.js";
+import {cleanWeight, isChanged} from "./engine/own-items.js";
 
 export const COINS = Object.freeze(["cp", "sp", "ep", "gp", "pp"]);
 
@@ -118,6 +119,12 @@ function parseNote (v) {
 	return v;
 }
 
+function parseWeight (v) {
+	const weight = typeof v === "number" ? cleanWeight(v) : null;
+	if (weight === null) throw new TreasuryError("weight must be a number from 0 to 9999");
+	return weight;
+}
+
 /** The key of an item in the runtime item index, for example "longsword|xphb". Same rule as in shared/character.js. */
 function parseKey (v) {
 	if (v == null || v === "") return null;
@@ -145,7 +152,12 @@ export function parseNewItem (input, id) {
 		item.variant = parseKey(input.variant);
 		item.base = parseKey(input.base);
 		if (!item.variant || !item.base) throw new TreasuryError("a magic variant needs a base item");
-	} else if (input.weight) item.weight = safeInt(input.weight, 0, 9999, "weight");
+	} else if (input.weight) item.weight = parseWeight(input.weight);
+	// A name and a weight that the owner gave an item of the data. `renamed` says that `name` is that name.
+	if (item.key || item.variant) {
+		if (input.renamed === true) item.renamed = true;
+		if (input.ownWeight != null) item.ownWeight = parseWeight(input.ownWeight);
+	}
 	// The spent charges of an item, such as a wand.
 	if ((item.key || item.variant) && input.used) item.used = safeInt(input.used, 1, 999, "spent charges");
 	return item;
@@ -210,6 +222,8 @@ export function applyItemPatch (item, input) {
 		delete next.base;
 		delete next.weight;
 		delete next.used;
+		delete next.renamed;
+		delete next.ownWeight;
 	}
 	return next;
 }
@@ -260,8 +274,10 @@ export function creditItem (charData, item, qty, entryId, {bag = false, containe
 	const place = {...(bag ? {bag: true} : {}), ...(container ? {container} : {})};
 	// An item with spent charges keeps its own entry, and so does one that arrives fresh beside such an item.
 	const spent = id => next.state?.resourcesUsed?.[chargeId(id)] > 0;
-	if (item.key && !bag && !item.used) {
-		const same = inv.find(e => e.ref === item.key && (e.spell ?? null) === (item.spell ?? null) && !e.custom && !e.variant && !e.bag && (e.container ?? null) === container && !inv.some(x => x.container === e.id) && !spent(e.id));
+	// What the owner changed about the item comes back with it.
+	const own = {...(item.renamed ? {name: item.name} : {}), ...(item.ownWeight === undefined ? {} : {weight: item.ownWeight})};
+	if (item.key && !bag && !item.used && !isChanged(own)) {
+		const same = inv.find(e => e.ref === item.key && (e.spell ?? null) === (item.spell ?? null) && !e.custom && !e.variant && !e.bag && (e.container ?? null) === container && !inv.some(x => x.container === e.id) && !spent(e.id) && !isChanged(e));
 		if (same) {
 			const n = (same.qty ?? 1) + qty;
 			if (n > TREASURY_LIMITS.itemQty) throw new TreasuryError("the character cannot carry that many");
@@ -271,8 +287,8 @@ export function creditItem (charData, item, qty, entryId, {bag = false, containe
 		}
 	}
 	if (inv.length >= TREASURY_LIMITS.inventory) throw new TreasuryError("the inventory of the character is full");
-	if (item.key) inv.push({id: entryId, ref: item.key, qty, equipped: false, attuned: false, notes: item.note, ...(item.spell ? {spell: item.spell} : {}), ...place});
-	else if (item.variant) inv.push({id: entryId, variant: item.variant, base: item.base, qty, equipped: false, attuned: false, notes: item.note, ...place});
+	if (item.key) inv.push({id: entryId, ref: item.key, qty, equipped: false, attuned: false, notes: item.note, ...(item.spell ? {spell: item.spell} : {}), ...own, ...place});
+	else if (item.variant) inv.push({id: entryId, variant: item.variant, base: item.base, qty, equipped: false, attuned: false, notes: item.note, ...own, ...place});
 	else inv.push({id: entryId, custom: {name: item.name, description: item.note, ...(item.weight ? {weight: item.weight} : {})}, qty, equipped: false, attuned: false, notes: null, ...place});
 	next.inventory = inv;
 	if (item.used) next.state = {...next.state, resourcesUsed: {...next.state?.resourcesUsed, [chargeId(entryId)]: item.used}};
@@ -320,7 +336,8 @@ export function takeFromCharacter (charData, {entryId, qty}, {makeId, nameOf}) {
 		if (note && note.length > TREASURY_LIMITS.note) throw new TreasuryError(`The description of "${name}" is too long for the treasury (at most ${TREASURY_LIMITS.note} characters)`);
 		// The spent charges go along when the whole stack goes. They stay with the character otherwise.
 		const used = e !== own || qty === have ? charData.state?.resourcesUsed?.[chargeId(e.id)] || 0 : 0;
-		const what = e.ref ? {key: e.ref, spell: e.spell, used} : e.variant ? {variant: e.variant, base: e.base, used} : {weight: e.custom?.weight || 0};
+		const changed = {...(e.name ? {renamed: true} : {}), ...(e.weight === undefined ? {} : {ownWeight: e.weight})};
+		const what = e.ref ? {key: e.ref, spell: e.spell, used, ...changed} : e.variant ? {variant: e.variant, base: e.base, used, ...changed} : {weight: e.custom?.weight || 0};
 		return {name, qty: e.qty ?? 1, note, ...what};
 	};
 	const isBag = inside.length > 0 || (own.bag === true && have === 1);

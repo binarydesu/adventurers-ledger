@@ -2,6 +2,7 @@
 
 import {getAnyItem} from "./data-index.js";
 import {entKey, DMG_TYPE_CODES, stripTags} from "../util.js";
+import {ITEM_NAME_MAX, cleanWeight} from "./own-items.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -32,11 +33,25 @@ function parseBonus (v) {
 	return Number.isFinite(n) ? n : 0;
 }
 
+/** The name that the player sees: the own one, if the item has one. The rules keep using `item.name`. */
+export const itemLabel = item => item?.displayName || item?.name;
+
 /**
  * Resolve an inventory entry to a merged item object.
  * entry: {ref: "longsword|xphb"} or {variant: "+1 weapon|dmg", base: "longsword|phb"} or {custom: {...}}
+ * An own name of an item of the data comes as `displayName`, and an own weight replaces the weight.
  */
 export function resolveItem (idx, entry) {
+	const item = dataItem(idx, entry);
+	if (!item || entry.custom) return item;
+	const label = typeof entry.name === "string" && entry.name.trim() ? entry.name.trim().slice(0, ITEM_NAME_MAX) : null;
+	const weight = typeof entry.weight === "number" ? cleanWeight(entry.weight) : null;
+	if (label === null && weight === null) return item;
+	return {...item, ...(label === null ? {} : {displayName: label}), ...(weight === null ? {} : {weight})};
+}
+
+/** The item as the data has it, or the own item of an entry. */
+function dataItem (idx, entry) {
 	if (!entry) return null;
 	if (entry.custom) {
 		return {
