@@ -307,7 +307,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 
 	const [classFiles, spellFiles, races, backgrounds, feats, optfeats, items, itemsBase, magicVariants,
 		languages, skills, conditions, senses, books, adventures, spellLookup, names, life,
-		fluffRaces, fluffBackgrounds, fluffFeats, fluffItems, fluffOptfeats, fluffClassFiles, fluffSpellFiles, bestiaryFiles] = await Promise.all([
+		fluffRaces, fluffBackgrounds, fluffFeats, fluffItems, fluffOptfeats, fluffClassFiles, fluffSpellFiles, bestiaryFiles, actions] = await Promise.all([
 		loader.loadIndexed("class"),
 		loader.loadIndexed("spells"),
 		loader.loadJson("races.json"),
@@ -334,6 +334,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 		loader.loadIndexed("class", "fluff-index.json").catch(() => []),
 		loader.loadIndexed("spells", "fluff-index.json").catch(() => []),
 		loader.loadIndexed("bestiary").catch(e => ({error: e})),
+		loader.loadJson("actions.json", {optional: true}),
 	]);
 	log(`5etools data loaded (${Date.now() - t0} ms)`);
 	// Everything below is CPU work on data in memory (the build worker applies a time budget to it).
@@ -342,7 +343,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 	const raw = {
 		class: [], subclass: [], classFeature: [], subclassFeature: [], race: [], subrace: [], background: [], feat: [],
 		optionalfeature: [], spell: [], item: [], baseitem: [], itemGroup: [], magicvariant: [], itemProperty: [], itemType: [], itemMastery: [],
-		language: [], condition: [], status: [], disease: [], sense: [], skill: [],
+		language: [], condition: [], status: [], disease: [], sense: [], skill: [], action: [],
 	};
 	const push = (prop, arr, brewId) => {
 		if (!Array.isArray(arr)) return;
@@ -372,6 +373,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 	push("disease", conditions?.disease);
 	push("sense", senses?.sense);
 	push("skill", skills?.skill);
+	push("action", actions?.action);
 
 	// Homebrew may only add entities under its own sources. A brew source that matches an official
 	// source (known by name, or present in the loaded data) is ignored, so a brew can never replace
@@ -403,7 +405,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 	out.subclass = resolveCopies(raw.subclass, idSubclass, copySubclass, warnings);
 	out.classFeature = resolveCopies(raw.classFeature, idClassFeature, c => idClassFeature(c), warnings);
 	out.subclassFeature = resolveCopies(raw.subclassFeature, idSubclassFeature, c => idSubclassFeature(c), warnings);
-	for (const prop of ["background", "feat", "optionalfeature", "spell", "item", "baseitem", "itemGroup", "language", "condition", "status", "disease", "sense", "skill"]) {
+	for (const prop of ["background", "feat", "optionalfeature", "spell", "item", "baseitem", "itemGroup", "language", "condition", "status", "disease", "sense", "skill", "action"]) {
 		out[prop] = resolveCopies(raw[prop], idNameSource, copyNameSource, warnings);
 	}
 	// Expand `_versions` (e.g. "Magic Initiate; Wizard") for entity types that use them.
@@ -473,7 +475,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 		return s;
 	});
 
-	for (const prop of ["class", "subclass", "classFeature", "subclassFeature", "background", "feat", "optionalfeature", "item", "baseitem", "itemGroup", "language", "condition", "status", "disease", "sense", "skill", "itemProperty", "itemType", "itemMastery", "magicvariant"]) {
+	for (const prop of ["class", "subclass", "classFeature", "subclassFeature", "background", "feat", "optionalfeature", "item", "baseitem", "itemGroup", "language", "condition", "status", "disease", "sense", "skill", "action", "itemProperty", "itemType", "itemMastery", "magicvariant"]) {
 		out[prop] = out[prop].map(strip);
 	}
 

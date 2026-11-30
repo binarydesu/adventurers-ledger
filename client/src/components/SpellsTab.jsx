@@ -6,8 +6,7 @@ import {FilterList, spellColumns, spellFilterDefs, spellRow} from "./FilterList.
 import {SourceBadge, Modal, Pips} from "./ui.jsx";
 import {EntityView} from "./EntityView.jsx";
 import {spellLevelLabel, spellTime, isConcentration, isRitual, fmtMod} from "../lib/format.js";
-import {CastDialog} from "./CastDialog.jsx";
-import {castChoices, applyCast} from "@shared/engine/casting.js";
+import {CastDialog, useCast} from "./CastDialog.jsx";
 import {d20Expr} from "@shared/dice.js";
 import {newState} from "@shared/character.js";
 import {setConcentration} from "@shared/engine/concentration.js";
@@ -157,21 +156,12 @@ function SpellbookDialog ({book, editHref, onToggle, onClose, t, idx}) {
 export function SpellsTab ({char, sheet, result, setState, update, roll, modeOf, canCast, t, idx, editHref}) {
 	const {setPopover} = useApp();
 	const [openBook, setOpenBook] = useState(null);
-	const [cast, setCast] = useState(null);
+	const casting = useCast({char, sheet, idx, setState});
 	const sc = sheet.spellcasting;
 	const st = char.state || newState();
 	const {boxes, other} = useMemo(() => spellBoxes(result, idx), [result, idx]);
 	const books = useMemo(() => result.sheet.spellcasting.classes.map(b => preparableSpells(result, idx, b.classKey)).filter(Boolean), [result, idx]);
 	const rows = [...boxes.flatMap(b => b.groups), ...(other?.groups || [])].flatMap(g => g.rows);
-	const openCast = (row, block) => {
-		const spell = idx.spells.get(row.key);
-		const {choices, slotsFit, spent} = castChoices({spell, row, sheet, state: st, ruleset: char.ruleset, block});
-		const concentration = isConcentration(spell);
-		// A cantrip costs nothing. It asks only when it would end another concentration.
-		const direct = !spell.level && !(concentration && st.concentration && st.concentration !== row.key);
-		if (direct && concentration) setState(s => applyCast(s, choices[0], {key: row.key, concentration}));
-		setCast({spell, row, choices, slotsFit, spent, done: direct ? choices[0] : null, open: Date.now()});
-	};
 	const table = {
 		show: {
 			cast: canCast,
@@ -186,7 +176,7 @@ export function SpellsTab ({char, sheet, result, setState, update, roll, modeOf,
 		onConcentrate: key => setState(s => {
 			setConcentration(s, s.concentration === key ? null : key);
 		}),
-		onCast: openCast,
+		onCast: casting.open,
 		roll, t, idx,
 	};
 	if (!sc.classes.length && !other) return <p className="muted">{t("builder.spellsNone")}</p>;
@@ -201,7 +191,7 @@ export function SpellsTab ({char, sheet, result, setState, update, roll, modeOf,
 		{books.length ? <div className="row wrap spellbook-bar">
 			{books.map(b => <button key={b.classKey} type="button" className="btn" aria-haspopup="dialog" title={t("sheet.spellbookHelp")} onClick={() => setOpenBook(b.classKey)}>{t("sheet.spellbookTitle", {cls: b.className})}</button>)}
 		</div> : null}
-		{cast ? <CastDialog key={cast.open} cast={cast} char={char} sheet={sheet} idx={idx} setState={setState} roll={roll} modeOf={modeOf} onClose={() => setCast(null)} /> : null}
+		{casting.cast ? <CastDialog key={casting.cast.open} cast={casting.cast} char={char} sheet={sheet} idx={idx} setState={setState} roll={roll} modeOf={modeOf} onClose={casting.close} /> : null}
 		{book ? <SpellbookDialog key={book.classKey} book={book} editHref={editHref} onToggle={update ? key => {
 			const next = togglePrepared(char, book, key);
 			if (next) update(next);

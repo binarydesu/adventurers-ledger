@@ -143,6 +143,13 @@ export function fixtureFiles () {
 	files["languages.json"] = {language: ["Common", "Elvish", "Dwarvish", "Halfling", "Orc"].map(n => ({name: n, source: "TST", type: "standard"})).concat([{name: "Draconic", source: "TST", type: "rare"}, {name: "Worldspeak", source: "TSW", type: "standard"}])};
 	files["conditionsdiseases.json"] = {condition: [{name: "Poisoned", source: "TST", entries: ["Disadvantage."]}], status: [], disease: []};
 	files["skills.json"] = {skill: []};
+	// The standard actions come from the core book of a ruleset, so these invented ones carry its id.
+	files["actions.json"] = {action: [
+		{name: "Test Sprint", source: "XPHB", time: [{number: 1, unit: "action"}], entries: ["A test action that everybody has."]},
+		{name: "Test Swat", source: "XPHB", time: [{number: 1, unit: "reaction"}], entries: ["A test reaction that everybody has."]},
+		{name: "Old Test Sprint", source: "PHB", time: [{number: 1, unit: "action"}], entries: ["A test action of the old rules."]},
+		{name: "Test Wait", source: "XPHB", time: ["Free"], entries: ["No list has this one."]},
+	]};
 	files["senses.json"] = {sense: []};
 	files["books.json"] = {book: [{id: "TST", name: "Test Rules (new)", group: "core", published: "2025-01-01"}, {id: "TS1", name: "Test Rules (old)", group: "core", published: "2015-01-01"}, {id: "TSW", name: "Test World", group: "setting", published: "2026-01-01"}]};
 	files["adventures.json"] = {adventure: []};

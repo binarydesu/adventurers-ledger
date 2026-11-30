@@ -31,7 +31,8 @@ import {hpSnapshot, noteHit, setConcentration} from "@shared/engine/concentratio
 import {ConcentrationCheck} from "../components/ConcentrationCheck.jsx";
 import {RestDialog} from "../components/RestDialog.jsx";
 import {samePlayState} from "@shared/engine/rest.js";
-import {applyHpOp, parseCounterText} from "../lib/hp-input.js";
+import {applyHpOp} from "../lib/hp-input.js";
+import {Counter} from "../components/Counter.jsx";
 import {downloadSheetPdf} from "../lib/pdf-download.js";
 import {OfficialSheetDialog} from "../components/OfficialSheetDialog.jsx";
 import {ShopPanel} from "../components/Shop.jsx";
@@ -81,32 +82,6 @@ function HpBox ({char, sheet, setState, t}) {
 		<div className="hp-bar" role="img" aria-label={`${cur} / ${max}${temp ? `, +${temp} ${t("sheet.tempHpShort")}` : ""}`}><span className={pct <= 25 ? "crit" : pct <= 50 ? "low" : ""} style={{width: `${pct}%`}} />{temp ? <span className="hp-bar__temp" style={{width: `${tempPct}%`}} /> : null}</div>
 		<div className="hp-legend small muted">{t("sheet.hpLegend")}</div>
 	</div>;
-}
-
-/** A counter with markers for a few uses, and a meter with a typed change ("-5", "+3", "=10") for a large pool such as Lay on Hands. */
-function Counter ({max, used, onSet, label, variant = "gem"}) {
-	const [text, setText] = useState("");
-	const [invalid, setInvalid] = useState(false);
-	if (max <= 12) return <Pips max={max} used={used} onSet={onSet} label={label} variant={variant} />;
-	const left = max - used;
-	const commit = () => {
-		const next = parseCounterText(text, left, max);
-		if (next == null) return setInvalid(true);
-		onSet(max - next);
-		setText("");
-		setInvalid(false);
-	};
-	return <span className="counter">
-		<span className="meter" role="img" aria-label={`${left} / ${max}`}><span style={{width: `${(left / max) * 100}%`}} /></span>
-		<button type="button" className="btn btn-xs" onClick={() => onSet(Math.min(max, used + 1))} aria-label={`${label} -1`}>{"−"}</button>
-		<b>{left}</b> / {max}
-		<button type="button" className="btn btn-xs" onClick={() => onSet(Math.max(0, used - 1))} aria-label={`${label} +1`}>+</button>
-		<input type="text" autoComplete="off" spellCheck={false} className={`counter__input${invalid ? " invalid" : ""}`} value={text} placeholder="−5 +3" aria-label={`${label} change`} aria-invalid={invalid}
-			onChange={e => {
-				setText(e.target.value);
-				setInvalid(false);
-			}} onKeyDown={e => e.key === "Enter" && commit()} />
-	</span>;
 }
 
 function AbilitiesPanel ({sheet, roll, t, modeOf}) {
@@ -668,7 +643,7 @@ export function SheetPage ({id}) {
 				{tab === "main" ? <>
 					<WildShapePanel char={{...char, state: st}} result={result} setState={setState} roll={roll} modeOf={modeOf} canEditState={C.canEditState} sources={{policy: C.policy, inParty: Boolean(C.party)}} />
 					<AttacksPanel sheet={sheet} roll={roll} t={t} modeOf={modeOf} idx={idx} features={result.features} />
-					<ActionsPanel char={char} sheet={sheet} features={result.features} update={readOnly ? null : update} />
+					<ActionsPanel char={{...char, state: st}} sheet={sheet} features={result.features} update={readOnly ? null : update} setState={setState} canEditState={C.canEditState} roll={roll} modeOf={modeOf} idx={idx} />
 					<ResourcesPanel char={char} sheet={sheet} setState={setState} t={t} features={result.features} idx={idx} />
 					<ConditionsPanel char={char} sheet={sheet} setState={setState} t={t} idx={idx} />
 				</> : null}
