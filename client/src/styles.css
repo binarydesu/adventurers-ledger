@@ -851,6 +851,26 @@ label.brew-name { cursor: pointer; }
 .attack-cols__hit { width: 12%; }
 .attack-cols__range { width: 22%; }
 .mon-actions__or { margin-top: 2px; }
+/* The action list shares the name column with the attacks above it. A heading row starts each group. */
+.action-cols { table-layout: fixed; width: 100%; }
+.action-cols td { vertical-align: baseline; overflow-wrap: anywhere; }
+.action-cols .attack-name { padding: 0; text-align: left; }
+.action-cols .action-cols__group th { padding-top: 10px; text-align: left; text-transform: uppercase; letter-spacing: .04em; }
+.action-cols tbody:first-of-type .action-cols__group th { padding-top: 2px; }
+.action-cols .action-cols__group:hover td, .action-cols .action-cols__group th { background: none; }
+.action-cols__tool { width: 78px; }
+.action-cols--edit td:last-child { text-align: right; }
+.actions-panel__note { margin: 0 0 6px; }
+.actions-add .actions-add__feature { flex: 1 1 180px; min-width: 0; }
+.actions-hidden .chip { white-space: normal; text-align: left; }
+/* On a phone the name column is too narrow for two columns, so where a row comes from stands below its name. */
+@media (max-width: 520px) {
+	.action-cols tbody, .action-cols .action-cols__group, .action-cols .action-cols__group th { display: block; }
+	.action-cols colgroup { display: none; }
+	.action-cols tbody tr:not(.action-cols__group) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--c-border-row); }
+	.action-cols tbody tr:not(.action-cols__group) td { grid-column: 1; padding-top: 0; padding-bottom: 0; border-bottom: 0; }
+	.action-cols tbody tr:not(.action-cols__group) td:nth-child(3) { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+}
 @media (max-width: 520px) {
 	.attack-cols__name { width: 31%; }
 	.attack-cols__hit { width: 15%; }

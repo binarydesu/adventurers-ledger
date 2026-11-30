@@ -2847,3 +2847,59 @@ test("monster browser: the sources of the party decide which monsters show", asy
 	await page.unroute("**/api/data/monsters?list=1");
 });
 
+
+test("actions: the main tab lists what the features give, and the player hides rows and adds them by hand", async () => {
+	await importCharacter({
+		...newCharacter({ruleset: "2024", name: "Quick Hands"}),
+		abilities: {method: "manual", base: {str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10}},
+		levels: [{class: "fighter|tst", hp: null}, {class: "fighter|tst", hp: null}],
+	});
+	await page.setViewportSize({width: 1280, height: 900});
+	await page.getByRole("tab", {name: "Main"}).click();
+	const box = page.locator(".actions-panel");
+	const groups = box.locator(".action-cols__group th");
+	const rows = box.locator("tbody tr:not(.action-cols__group)");
+	await expect(groups).toHaveText(["Bonus Action"]);
+	await expect(rows).toHaveCount(1);
+	await expect(rows.first()).toContainText("Second Wind");
+	await expect(rows.first()).toContainText("Fighter 1");
+
+	// The second column starts where the one of the attacks above does.
+	const secondColumn = table => table.locator("tbody tr:not(.action-cols__group) td:nth-child(2)").first().evaluate(cell => Math.round(cell.getBoundingClientRect().x));
+	expect(await secondColumn(box.locator(".action-cols"))).toBe(await secondColumn(page.locator(".attack-cols").first()));
+
+	await box.getByRole("button", {name: "Second Wind"}).click();
+	const dialog = page.getByRole("dialog");
+	await expect(dialog).toContainText("As a Bonus Action, you catch your breath.");
+	await dialog.locator(".modal__close").click();
+
+	await box.getByRole("button", {name: "Edit"}).click();
+	await box.getByRole("button", {name: "Hide Second Wind"}).click();
+	await expect(rows).toHaveCount(0);
+	await expect(box).toContainText("Use Edit to add one.");
+	await expect(box.getByRole("button", {name: "Add", exact: true})).toBeDisabled();
+	await box.getByLabel("Feature to add").selectOption({label: "Action Surge"});
+	await box.getByLabel("Group").selectOption({label: "Other"});
+	await box.getByRole("button", {name: "Add", exact: true}).click();
+	await box.getByRole("button", {name: "Done"}).click();
+	await expect(groups).toHaveText(["Other"]);
+	await expect(box.getByRole("button", {name: "Hide Action Surge"})).toHaveCount(0);
+
+	// The server keeps both changes.
+	await page.waitForTimeout(1500);
+	await page.reload();
+	await expect(groups).toHaveText(["Other"]);
+	await expect(rows.first()).toContainText("Action Surge");
+	await box.getByRole("button", {name: "Edit"}).click();
+	await box.getByRole("button", {name: "Show Second Wind again"}).click();
+	await expect(groups).toHaveText(["Bonus Action", "Other"]);
+	await box.getByRole("button", {name: "Remove Action Surge"}).click();
+	await expect(groups).toHaveText(["Bonus Action"]);
+
+	// On a phone, where a row comes from stands below its name, and nothing scrolls sideways.
+	await page.setViewportSize({width: 390, height: 844});
+	await noSideScrollNow();
+	const top = locator => locator.evaluate(el => el.getBoundingClientRect().top);
+	expect(await top(rows.first().locator("td").nth(1))).toBeGreaterThan(await top(rows.first().locator("td").nth(0)) + 5);
+	await page.setViewportSize({width: 1280, height: 720});
+});

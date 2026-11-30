@@ -22,6 +22,7 @@ import {editEntry, ownEntry} from "@shared/engine/own-items.js";
 import {resolveItem} from "@shared/engine/items.js";
 import {ItemDialog} from "../components/ItemDialog.jsx";
 import {BagDrag} from "../components/BagDrag.jsx";
+import {ActionsPanel, originGroup} from "../components/ActionsPanel.jsx";
 import {ScrollLine, ScrollPicker, ScrollDialog} from "../components/SpellScroll.jsx";
 import {setScrollSpell} from "@shared/engine/scrolls.js";
 import {damageType} from "../lib/format.js";
@@ -250,8 +251,7 @@ function FeaturesTab ({result, t}) {
 		const out = new Map();
 		for (const f of result.features) {
 			if (f.hiddenInList) continue;
-			const o = f.origin || {};
-			const label = o.type === "class" ? o.name : o.type === "subclass" ? o.name : o.type === "species" ? `${t("origin.species")}: ${o.name}` : o.type === "background" ? `${t("origin.background")}: ${o.name}` : o.type === "feat" ? "Feats" : o.type === "optionalfeature" ? (o.pool || "Options") : "Other";
+			const label = originGroup(f.origin, t);
 			if (!out.has(label)) out.set(label, []);
 			out.get(label).push(f);
 		}
@@ -668,6 +668,7 @@ export function SheetPage ({id}) {
 				{tab === "main" ? <>
 					<WildShapePanel char={{...char, state: st}} result={result} setState={setState} roll={roll} modeOf={modeOf} canEditState={C.canEditState} sources={{policy: C.policy, inParty: Boolean(C.party)}} />
 					<AttacksPanel sheet={sheet} roll={roll} t={t} modeOf={modeOf} idx={idx} features={result.features} />
+					<ActionsPanel char={char} sheet={sheet} features={result.features} update={readOnly ? null : update} />
 					<ResourcesPanel char={char} sheet={sheet} setState={setState} t={t} features={result.features} idx={idx} />
 					<ConditionsPanel char={char} sheet={sheet} setState={setState} t={t} idx={idx} />
 				</> : null}

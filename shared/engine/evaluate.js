@@ -12,6 +12,7 @@ import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, i
 import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js";
 import {parseAttachedSpells, prepareRule, ritualRule} from "./spell-list.js";
 import {classDice} from "./class-dice.js";
+import {actionList} from "./actions.js";
 import {chargeId, itemCharges} from "./charges.js";
 import {packParts} from "./packs.js";
 
@@ -172,6 +173,20 @@ export class Evaluation {
 			const hit = uid ? getEntity(this.idx, kind, parseUid(uid).key) : null;
 			return Boolean(hit) && (hit.edition === "one" || this.idx.sourceById.get(lc(hit.source))?.edition === "2024");
 		});
+	}
+
+	/**
+	 * The feature behind a reference inside the text of another feature, where nothing else lists it. Optional class
+	 * features only count when the player chose them, and a later level only when the class has it.
+	 */
+	referencedFeature (ref, parent) {
+		const bySubclass = ref.type === "refSubclassFeature";
+		const uid = String((bySubclass ? ref.subclassFeature : ref.classFeature) || "");
+		const found = bySubclass ? getSubclassFeature(this.idx, uid) : getClassFeature(this.idx, uid);
+		if (!found || found.isClassFeatureVariant) return null;
+		if (parent.classKey && Number(uid.split("|")[bySubclass ? 5 : 3]) > (this.classLevels.get(parent.classKey) || 0)) return null;
+		if (lc(found.source) !== lc(parent.source) && !this.allowSource(found.source)) return null;
+		return this.features.some(f => lc(f.name) === lc(found.name) && lc(f.source) === lc(found.source)) ? null : found;
 	}
 
 	addFeature (ent, origin, extra = {}) {
@@ -1451,6 +1466,7 @@ export class Evaluation {
 			spellcasting,
 			resources,
 			classDice: classDice(this.classOrder.map(ck => ({key: ck, cls: this.idx.classes.get(ck), level: this.classLevels.get(ck)}))),
+			actions: actionList(this.features, this.char.actionList, (ref, parent) => this.referencedFeature(ref, parent)),
 			inventory: this.inventory.map(({entry, item, active, bag, container}) => ({id: entry.id, name: itemLabel(item), dataName: item.displayName ? item.name : null, note: entry.custom ? null : entry.notes || null, packSize: packParts(this.idx, item)?.length || 0, source: item.source, qty: clampInt(entry.qty, 0, 9999, 1), equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), reqAttune: Boolean(item.reqAttune), active, weight: item.weight || 0, type: itemTypeCode(item), entries: item.entries || [], custom: Boolean(item.custom), bag, container, chargeId: resources.some(r => r.id === chargeId(entry.id)) ? chargeId(entry.id) : null, ...(bag ? bagFields(entry, item) : {}), ...(scrolls.has(entry.id) ? {scroll: scrolls.get(entry.id)} : {})})),
 			attunement: {count: this.attunedCount, max: attunementMax},
 			carry,
