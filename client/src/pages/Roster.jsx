@@ -6,6 +6,7 @@ import {navigate} from "../lib/router.js";
 import {Confirm, Crest, Icon, IconButton, Spinner} from "../components/ui.jsx";
 import {validateCharacter} from "@shared/character.js";
 import {evaluate} from "@shared/engine/evaluate.js";
+import {repairItemRefs} from "@shared/engine/equipment.js";
 import {exportFoundryActor, isFoundryActor, foundryFileName, FOUNDRY_LIMITS} from "@shared/foundry.js";
 import {importFoundryActor, parseFoundryText} from "@shared/foundry-import.js";
 import {computeSummary} from "../lib/character.js";
@@ -32,7 +33,8 @@ export function downloadJson (filename, data) {
 
 /** Save the character as a Foundry VTT actor file (dnd5e system). The picture is not part of it. */
 export function downloadFoundryActor (data, idx) {
-	downloadJson(foundryFileName(data.name), exportFoundryActor(data, evaluate(data, idx), idx));
+	const char = repairItemRefs(data, idx);
+	downloadJson(foundryFileName(char.name), exportFoundryActor(char, evaluate(char, idx), idx));
 }
 
 /** One line for a toast: what an import from Foundry could not match. Null for a file of this app. */

@@ -226,8 +226,11 @@ test("inventory: items go into bags, with the right weight, and stay when a bag 
 	await expect(row("Test Backpack").getByRole("button", {name: /as a bag$/})).toHaveCount(0);
 	const mark = page.getByRole("button", {name: "Use Saddlebags as a bag"});
 	await expect(mark).toHaveAttribute("aria-pressed", "false");
+	// Off, the switch says what it does, so that it does not read as a label of the item.
+	await expect(mark).toHaveText("Use as bag");
 	await mark.click();
 	await expect(mark).toHaveAttribute("aria-pressed", "true");
+	await expect(mark).toHaveText("Bag");
 
 	// Into a bag, into another one, and out again.
 	const orbBag = page.getByLabel("Bag for Test Orb");

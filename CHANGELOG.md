@@ -50,6 +50,9 @@
 
 **Fixed**
 
+- Some data names an item of the starting equipment as free text, for example `light crossbow|xphb`. The app now
+  adds the item itself. It also repairs such own items in characters that you made before.
+- The bag switch of an own item reads "Use as bag" while it is off.
 - The choice of weapon mastery now follows the allowed sources, like the other lists.
 - The shop leaves out items of later ages again. The data build had removed the age of an item, so that the shop could not see it.
 - A second damage of a monster attack after "or" no longer shows as added damage. It has its own line with its condition. An attack that can be thrown shows both of its ranges.
