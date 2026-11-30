@@ -190,6 +190,7 @@ const ICONS = {
 	vtt: <><path d="M12 2.5l8.5 5v9L12 21.5l-8.5-5v-9z" /><path d="M12 7.5v7M8.8 11.8l3.2 3.2 3.2-3.2" /></>,
 	trash: <><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /><path d="M10 11v6M14 11v6" /></>,
 	plus: <path d="M12 5v14M5 12h14" />,
+	grip: <path d="M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01" strokeWidth="3.5" />,
 	eye: <><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>,
 	star: <path d="M12 2.8l2.9 6 6.5.8-4.8 4.5 1.3 6.5-5.9-3.3-5.9 3.3 1.3-6.5-4.8-4.5 6.5-.8z" />,
 	shuffle:<><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4" /><path d="M18 4l3 3-3 3M18 14l3 3-3 3" /></>,

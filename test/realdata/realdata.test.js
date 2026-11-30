@@ -7,6 +7,7 @@ import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
 import {createIndex, classKey} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
+import {bagWeightLimit} from "../../shared/engine/bags.js";
 import {availableOptions} from "../../shared/engine/randomize.js";
 import {randomCharacter} from "../../shared/engine/random-character.js";
 import {open} from "../../shared/engine/decisions.js";
@@ -27,6 +28,21 @@ test("the compendium builds from real data", opts, async () => {
 	idx = createIndex(JSON.parse(c.json));
 	assert.ok(c.warnings.length < 25, c.warnings.slice(0, 10).join("\n"));
 	assert.ok(idx.classes.size >= 13 && idx.spells.size > 300 && c.monsterIndex.length > 500);
+});
+
+test("the build keeps the capacity of every container, and the weight limits read from it", opts, async () => {
+	const loader = new DataLoader({dir});
+	const [items, base] = await Promise.all([loader.loadJson("items.json"), loader.loadJson("items-base.json")]);
+	const raw = [...items.item, ...(items.itemGroup || []), ...base.baseitem].filter(it => it.containerCapacity);
+	assert.ok(raw.length > 15, `only ${raw.length} containers in the files`);
+	for (const it of raw) {
+		const key = `${it.name}|${it.source}`.toLowerCase();
+		const built = idx.items.get(key) || idx.baseitems.get(key);
+		assert.deepEqual(built?.containerCapacity, it.containerCapacity, key);
+		// A weight is a list with one number for each compartment. Another shape would show no limit.
+		if (it.containerCapacity.weight) assert.ok(bagWeightLimit(built) > 0, `${key}: ${JSON.stringify(it.containerCapacity)}`);
+		else assert.equal(bagWeightLimit(built), null, key);
+	}
 });
 
 for (const ruleset of ["2014", "2024"]) {

@@ -340,10 +340,14 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .inv-item__main { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
 /* Width 0: the list takes its flex basis, and it never makes the table wider than the panel. */
 .inv-item select.inv-item__move { flex: 0 1 200px; width: 0; min-width: 0; }
-/* The weight line starts under the bag name, and the contents start to the right of it. */
+/* The weight line starts under the bag name, and the contents start to the right of it. The fold button of a bag and
+   the drag handle of an item stand in their own place at the left: a long name wraps beside them, not below them. */
 .inv-item { --fold: 28px; }
+.inv-item__main--slot { padding-left: var(--fold); }
+.inv-item__main--slot > .inv-item__fold, .inv-item__main--slot > .inv-drag { margin-left: calc(-1 * var(--fold)); }
+/* A flex box has the baseline of its first line, so the handle stands beside the start of a long name. */
+.inv-item__main .rd__ref { display: inline-flex; text-align: left; }
 .inv-item__fold { font-size: 16px; width: calc(var(--fold) - 4px); margin-right: 4px; padding: 0; }
-.inv-item__info { margin-left: var(--fold); }
 .inv-item__mark { display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; min-height: 22px; padding: 0 7px; font: inherit; font-size: 11px; color: var(--c-muted); background: none; border: 1px solid var(--c-border); border-radius: 11px; cursor: pointer; }
 .inv-item__mark .icon { fill: none; }
 .inv-item__mark[aria-pressed="true"] { color: var(--c-link); border-color: var(--c-link); background: var(--c-bg-alt); }
@@ -351,8 +355,32 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .inv-row--inside .inv-item { margin-left: 11px; padding-left: 24px; border-left: 2px solid var(--c-border); }
 .inv-table input.inv-qty { width: 64px; }
 .inv-th-icon { display: none; }
+.inv-item__over { color: var(--c-text); white-space: nowrap; }
+/* Drag and drop. The handle takes the place of the fold button, so the names line up. Only the handle stops the
+   scrolling of a touch screen. */
+.inv-drag { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; width: calc(var(--fold) - 4px); height: 24px; margin-right: 4px; border-radius: 4px; color: var(--c-muted); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.inv-drag:hover { color: var(--c-link); background: var(--c-bg-alt); }
+.inv-row--inside .inv-item--drag { padding-left: 8px; }
+.inv-row--inside .inv-item--empty { padding-left: calc(8px + var(--fold)); }
+/* During a drag: a frame on each bag that takes the item, and a colour on the one under the pointer. */
+.inv-table tr[data-drop="valid"] > td { box-shadow: inset 0 2px 0 var(--c-link), inset 0 -2px 0 var(--c-link); }
+.inv-table tr[data-drop="valid"] > td:first-child { box-shadow: inset 2px 0 0 var(--c-link), inset 0 2px 0 var(--c-link), inset 0 -2px 0 var(--c-link); }
+.inv-table tr[data-drop="valid"] > td:last-child { box-shadow: inset -2px 0 0 var(--c-link), inset 0 2px 0 var(--c-link), inset 0 -2px 0 var(--c-link); }
+.inv-table tr[data-drop="over"] > td { background: var(--c-select); }
+.inv-table tr[data-drop="over"] > td:first-child { box-shadow: inset 4px 0 0 var(--c-link); }
+.inv-table tr[data-bag-head][data-drop="over"] > td { box-shadow: inset 0 3px 0 var(--c-link), inset 0 -3px 0 var(--c-link); }
+.inv-table tr[data-bag-head][data-drop="over"] > td:first-child { box-shadow: inset 4px 0 0 var(--c-link), inset 0 3px 0 var(--c-link), inset 0 -3px 0 var(--c-link); }
+.inv-table tr[data-dragged] > td > * { opacity: .4; }
+.bag-drag-veil { position: fixed; inset: 0; z-index: 44; cursor: grabbing; }
+.bag-drag-ghost { position: fixed; left: 0; top: 0; z-index: 55; pointer-events: none; width: max-content; max-width: min(300px, calc(100vw - 16px)); padding: 5px 10px; font-size: 13px; color: var(--c-text); background: var(--c-bg); border: 1px solid var(--c-link); border-radius: 6px; box-shadow: 0 3px 10px rgb(0 0 0 / 35%); }
+.bag-drag-ghost__name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bag-drag-ghost__target { color: var(--c-link); overflow-wrap: anywhere; }
+/* The target for "not in a bag" stays at the bottom of the window, in reach of a thumb. */
+.bag-drag-bar { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 45; width: min(460px, calc(100vw - 24px)); min-height: 64px; display: flex; align-items: center; justify-content: center; padding: 8px 12px; text-align: center; font-weight: 700; color: var(--c-text); background: var(--c-bg); border: 2px dashed var(--c-link); border-radius: 8px; box-shadow: 0 3px 12px rgb(0 0 0 / 35%); }
+.bag-drag-bar[data-drop="over"] { background: var(--c-select); border-style: solid; border-width: 3px; }
 @media (pointer: coarse) {
 	.inv-item { --fold: 40px; }
+	.inv-drag { height: 40px; }
 	.inv-item__fold { min-height: 36px; }
 	.inv-item__mark { min-height: 30px; border-radius: 15px; }
 }
@@ -365,6 +393,8 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 	.inv-table th:nth-child(-n+2), .inv-table td:nth-child(-n+2) { text-align: center; }
 	.inv-table input.inv-qty { width: 52px; padding-left: 4px; padding-right: 4px; }
 	.inv-row--inside .inv-item { margin-left: 8px; padding-left: 20px; }
+	.inv-row--inside .inv-item--drag { padding-left: 4px; }
+	.inv-row--inside .inv-item--empty { padding-left: calc(4px + var(--fold)); }
 }
 .feature summary .name { font-weight: 700; flex: 1; }
 .feature .body { padding: 4px 0 4px 14px; }

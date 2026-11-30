@@ -19,6 +19,8 @@ rules. It is a web app: players need only a browser. The project ships no game c
 - Attacks, resources, conditions and a dice roller.
 - Spells in a table with concentration, ritual and material marks.
 - Inventory with bags and containers, weight, coins and attunement.
+- Drag and drop moves items into bags and out of them, with a mouse or a finger.
+- Each bag shows its load, and its weight limit if the data has one.
 - Companions and Wild Shape with a monster browser (CR, type, size, movement, source).
 - A private journal.
 

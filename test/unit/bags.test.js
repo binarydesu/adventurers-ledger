@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers.mjs";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {moveEntry, removeEntries, setBagMark, isBag, isContainerItem} from "../../shared/engine/bags.js";
+import {moveEntry, removeEntries, setBagMark, isBag, isContainerItem, canMoveEntry, bagWeightLimit} from "../../shared/engine/bags.js";
 import {giveBack} from "../../shared/engine/shop.js";
 import {replaceStartingEquipment} from "../../shared/engine/equipment.js";
 import {creditEntry} from "../../shared/treasury.js";
@@ -67,6 +67,50 @@ test("moveEntry puts an entry into a bag, into another one and out again", () =>
 	assert.deepEqual(places(moveEntry(inv, "a", "a")), {});
 });
 
+test("canMoveEntry names the moves that change the place, with the rules of moveEntry", () => {
+	// "s" and "t" are marked bags, "p" is a bag from the data (the entry has no mark).
+	const inv = [custom("s", "S", {bag: true}), custom("t", "T", {bag: true}), entry("p", {ref: "test backpack|tst"}), custom("a", "A"), custom("b", "B", {container: "s"})];
+	const bagIds = new Set(["s", "t", "p"]);
+	const can = (id, to, list = inv) => canMoveEntry(list, bagIds, id, to);
+	// Into a bag, from one bag into another, and out again.
+	for (const to of ["s", "t", "p"]) assert.equal(can("a", to), true, to);
+	assert.equal(can("b", "t"), true);
+	assert.equal(can("b", "p"), true);
+	assert.equal(can("b", ""), true);
+	assert.equal(can("b", null), true);
+	// The place that it has now is no move.
+	assert.equal(can("b", "s"), false);
+	assert.equal(can("a", ""), false);
+	// A bag goes into no bag, also not one that only the data makes a bag.
+	for (const id of ["s", "t", "p"]) for (const to of ["s", "t", "p", ""]) assert.equal(can(id, to), false, `${id} -> ${to}`);
+	// Only a bag is a target.
+	assert.equal(can("a", "a"), false);
+	assert.equal(can("a", "b"), false);
+	assert.equal(can("a", "gone"), false);
+	assert.equal(can("gone", "s"), false);
+	assert.equal(can("gone", ""), false);
+	// A reference to something that is no bag counts as carried.
+	const stale = [...inv, custom("c", "C", {container: "a"})];
+	assert.equal(can("c", "", stale), false);
+	assert.equal(can("c", "s", stale), true);
+	// moveEntry refuses to put an entry that holds others into a bag.
+	assert.equal(can("a", "s", stale), false);
+});
+
+test("bagWeightLimit: the compartments add up, and data without a weight has no limit", () => {
+	const holds = (containerCapacity, qty) => bagWeightLimit({name: "Thing", containerCapacity}, qty);
+	assert.equal(holds({weight: [30]}), 30);
+	assert.equal(holds({weight: [20, 20, 80], weightless: true}), 120);
+	assert.equal(holds({weight: [6], item: [{"dagger|tst": 20}]}), 6);
+	assert.equal(holds({weight: [0.1, 0.2]}), 0.3);
+	// More than one bag in one entry holds more. With quantity 0 there is no bag.
+	assert.equal(holds({weight: [30]}, 3), 90);
+	assert.equal(holds({weight: [30]}, 0), null);
+	for (const capacity of [{volume: [12]}, {item: [{"dagger|tst": 20}]}, {weight: []}, {weight: 30}, {weight: ["30"]}, {weight: [30, null]}, {weight: [-1]}, {weight: [0]}, {weight: [Infinity]}, {weight: {}}, {}]) assert.equal(holds(capacity), null, JSON.stringify(capacity));
+	assert.equal(bagWeightLimit({name: "Rock"}), null);
+	assert.equal(bagWeightLimit(null), null);
+});
+
 test("removing a bag or its mark moves the contents out", () => {
 	const inv = [custom("s", "S", {bag: true}), custom("a", "A", {container: "s"}), custom("b", "B", {container: "s"})];
 	assert.deepEqual(removeEntries(inv, ["s"]), [custom("a", "A"), custom("b", "B")]);
@@ -111,6 +155,33 @@ test("evaluate: contents without weight do not count, the bag itself does", () =
 	assert.equal(sheet.carry.weight, 15 + 3);
 	// Without a sack (quantity 0) the contents weigh again.
 	assert.equal(sheetOf([entry("h", {ref: "test sack of holding|tst", qty: 0}), entry("a", {ref: "chain mail|tst", container: "h"})]).carry.weight, 55);
+});
+
+test("evaluate: a bag has its load and its limit, and over the limit is only a mark", () => {
+	const sheet = sheetOf([
+		entry("p", {ref: "test backpack|tst"}), // holds 30 lb.
+		entry("a", {ref: "longsword|tst", qty: 10, container: "p"}), // 30 lb.
+		entry("h", {ref: "test sack of holding|tst"}), // holds 500 lb., without weight
+		entry("b", {ref: "chain mail|tst", qty: 10, container: "h"}), // 550 lb.
+		custom("s", "Saddlebags", {bag: true}),
+		custom("c", "Anvil", {container: "s"}, 900),
+	]);
+	assert.equal(rowOf(sheet, "p").weightLimit, 30);
+	assert.equal(rowOf(sheet, "p").overLimit, false, "exactly full is not over the limit");
+	assert.equal(rowOf(sheet, "h").weightLimit, 500);
+	assert.equal(rowOf(sheet, "h").overLimit, true);
+	assert.equal(rowOf(sheet, "s").weightLimit, null);
+	assert.equal(rowOf(sheet, "s").overLimit, false);
+	// Nothing is enforced: the contents stay where they are.
+	assert.equal(rowOf(sheet, "b").container, "h");
+	assert.equal(Object.hasOwn(rowOf(sheet, "a"), "weightLimit"), false);
+	const over = sheetOf([entry("p", {ref: "test backpack|tst"}), entry("a", {ref: "longsword|tst", qty: 11, container: "p"})]);
+	assert.equal(rowOf(over, "p").overLimit, true);
+});
+
+test("the data build keeps the capacity of a container", () => {
+	assert.deepEqual(idx.items.get("test backpack|tst").containerCapacity, {weight: [30]});
+	assert.deepEqual(idx.items.get("test sack of holding|tst").containerCapacity, {weight: [500], weightless: true});
 });
 
 test("evaluate: a reference to something that is no bag counts as not in a bag", () => {
