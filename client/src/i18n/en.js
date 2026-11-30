@@ -562,7 +562,6 @@ export default {
 	"sheet.bag": "Bag",
 	"sheet.useAsBag": "Use {name} as a bag",
 	"sheet.markAsBag": "Use as bag",
-	"sheet.bagOf": "Bag for {name}",
 	"sheet.noBag": "Not in a bag",
 	"sheet.inBag": "In: {name}",
 	"sheet.bagOpen": "Open {name}",
@@ -742,6 +741,8 @@ export default {
 	"levelup.confirm": "Level up",
 	"levelup.max": "Maximum level reached.",
 	"levelup.choicesHint": "Make the new decisions below, or later in the builder.",
+	"levelup.older": "Still open from before ({n})",
+	"levelup.olderHint": "These were open before this level. Make them here, or later in the builder.",
 	"levelup.noChoices": "This level has no decisions. Everything was added automatically.",
 
 	// Party

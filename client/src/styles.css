@@ -334,12 +334,10 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .symbol-toggle:disabled { cursor: default; opacity: .6; }
 
 /* ---------- Inventory with bags ---------- */
-/* The item column takes the spare width. In it, the bag list sits at the right, or below the name when space is short. */
+/* The item column takes the spare width. */
 .inv-table .inv-cell { width: 100%; }
 .inv-item { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; }
 .inv-item__main { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
-/* Width 0: the list takes its flex basis, and it never makes the table wider than the panel. */
-.inv-item select.inv-item__move { flex: 0 1 200px; width: 0; min-width: 0; }
 /* The weight line starts under the bag name, and the contents start to the right of it. The fold button of a bag and
    the drag handle of an item stand in their own place at the left: a long name wraps beside them, not below them. */
 .inv-item { --fold: 28px; }
@@ -1029,3 +1027,6 @@ html.night .cast__time--reaction { color: #d58be0; }
 	/* The field, "Claim" and the remove button must fit the column, or the table makes the column wider. */
 	.treasury__actions input.treasury__claimqty { width: 48px; padding-left: 6px; padding-right: 2px; }
 }
+
+/* After a level-up, the decisions that were open before wait in a part that opens on a click. */
+.levelup-older > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }

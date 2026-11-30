@@ -1,7 +1,7 @@
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex, seededRand} from "../helpers.mjs";
-import {answer, pick, fill, open} from "../../shared/engine/decisions.js";
+import {answer, pick, fill, open, openByAge} from "../../shared/engine/decisions.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";
 
@@ -261,4 +261,33 @@ test("fill with ids: ids that are no Decision do no harm", () => {
 	const {char} = fill(c, idx, {ids: ["__proto__", "constructor", "nope"], rand: seededRand(1)});
 	assert.deepEqual(char.choices, c.choices);
 	assert.equal(Object.prototype.polluted, undefined);
+});
+
+test("openByAge: a level-up tells its own decisions from the ones that were open before", () => {
+	const at = (levels, change = c => c) => {
+		const full = fighter5();
+		return evaluate(change({...full, levels: full.levels.slice(0, levels)}), idx);
+	};
+	// One older decision stays open: the skill of the species.
+	const gap = c => {
+		const {"species:skill:0": _, ...choices} = c.choices;
+		return {...c, choices};
+	};
+	const ages = openByAge(at(3, gap), at(4, c => {
+		const {"L4:asi": _, ...choices} = gap(c).choices;
+		return {...c, choices};
+	}));
+	assert.ok(ages.older.includes("species:skill:0"), JSON.stringify(ages));
+	assert.ok(ages.fresh.includes("L4:asi"), JSON.stringify(ages));
+	assert.ok(!ages.fresh.includes("species:skill:0") && !ages.older.includes("L4:asi"), JSON.stringify(ages));
+
+	// A Pool that was open already, and now asks for one pick more, belongs to the new level.
+	const oneMastery = c => ({...c, pools: {...c.pools, mastery: ["longsword|tst"]}});
+	const before = at(3, oneMastery);
+	const after = at(4, oneMastery);
+	assert.ok(open(before).some(d => d.id === "mastery") && after.pools.find(p => p.id === "mastery").limit > before.pools.find(p => p.id === "mastery").limit, "the fixture raises the number of masteries at level 4");
+	assert.ok(openByAge(before, after).fresh.includes("mastery"));
+
+	// Without a change, everything that is open is older.
+	assert.deepEqual(openByAge(before, before), {fresh: [], older: open(before).map(d => d.id)});
 });

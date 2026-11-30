@@ -8,13 +8,13 @@ import {Spinner, DieIcon} from "../components/ui.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {ChoiceList} from "../components/Choices.jsx";
 import {availableOptions} from "@shared/engine/randomize.js";
-import {open} from "@shared/engine/decisions.js";
+import {openByAge} from "@shared/engine/decisions.js";
 import {evaluate} from "@shared/engine/evaluate.js";
 import {classKey} from "@shared/engine/data-index.js";
 import {multiclassRequirement, meetsRequirement, requirementText} from "@shared/engine/multiclass.js";
 import {cryptoRandInt} from "@shared/dice.js";
 
-/** A decision belongs to the level-up if it was open when the level was added, or depends on such a decision. */
+/** A decision belongs to a set of decisions if it is in it, or follows from one that is in it. */
 function isShown (shown, id) {
 	if (!shown) return false;
 	if (shown.has(id)) return true;
@@ -30,7 +30,8 @@ export function LevelUpPage ({id}) {
 	const [hpMode, setHpMode] = useState("avg");
 	const [rolled, setRolled] = useState(null);
 	const [done, setDone] = useState(false);
-	// Decisions of the new level stay visible after they are made, so they can be compared and read.
+	// Decisions stay visible after they are made, so they can be compared and read. Those of the new level and
+	// those that were open before stand apart: {fresh: Set, older: Set}.
 	const [shown, setShown] = useState(null);
 	// A refresh after "Level up" shows the same decisions again (kept for this browser tab).
 	const storeKey = `ledger:levelup:${id}`;
@@ -39,8 +40,8 @@ export function LevelUpPage ({id}) {
 		if (done || levelCount == null) return;
 		try {
 			const saved = JSON.parse(sessionStorage.getItem(storeKey) || "null");
-			if (saved && saved.level === levelCount && Array.isArray(saved.shown)) {
-				setShown(new Set(saved.shown));
+			if (saved && saved.level === levelCount && Array.isArray(saved.fresh) && Array.isArray(saved.older)) {
+				setShown({fresh: new Set(saved.fresh), older: new Set(saved.older)});
 				setDone(true);
 			}
 		} catch { /* storage not available */ }
@@ -59,10 +60,23 @@ export function LevelUpPage ({id}) {
 	const levels = char.levels || [];
 	const nextLevel = levels.length + 1;
 	if (done) {
+		const fresh = shown?.fresh || new Set();
+		const older = shown?.older || new Set();
+		// A decision that follows from another one stands where that one stands.
+		const isFresh = decision => fresh.has(decision) || (!older.has(decision) && isShown(fresh, decision));
+		const isOlder = decision => !isFresh(decision) && isShown(older, decision);
+		const list = belongs => <ChoiceList result={result} char={char} onChange={C.update} filter={c => belongs(c.id)} poolFilter={p => belongs(p.id)} sourcePolicy={C.policy} />;
 		return <div>
 			<h2 className="section-title">{t("levelup.title", {n: levels.length})}</h2>
-			<p className="small muted">{shown?.size ? t("levelup.choicesHint") : t("levelup.noChoices")}</p>
-			<ChoiceList result={result} char={char} onChange={C.update} filter={c => isShown(shown, c.id)} poolFilter={p => isShown(shown, p.id)} sourcePolicy={C.policy} />
+			<div data-testid="levelup-new">
+				<p className="small muted">{fresh.size ? t("levelup.choicesHint") : t("levelup.noChoices")}</p>
+				{fresh.size ? list(isFresh) : null}
+			</div>
+			{older.size ? <details className="levelup-older mt" data-testid="levelup-older">
+				<summary>{t("levelup.older", {n: older.size})}</summary>
+				<p className="small muted">{t("levelup.olderHint")}</p>
+				{list(isOlder)}
+			</details> : null}
 			<div className="row mt"><button className="btn btn-primary" onClick={finish}>{t("common.done")}</button></div>
 		</div>;
 	}
@@ -129,11 +143,11 @@ export function LevelUpPage ({id}) {
 			<button className="btn" onClick={() => navigate(`/c/${id}/sheet`)}>{t("common.cancel")}</button>
 			<button className="btn btn-primary" onClick={() => {
 				C.update(preview.next);
-				const openIds = open(preview.res).map(c => c.id);
-				setShown(new Set(openIds));
+				const ages = openByAge(result, preview.res);
+				setShown({fresh: new Set(ages.fresh), older: new Set(ages.older)});
 				setDone(true);
 				try {
-					sessionStorage.setItem(storeKey, JSON.stringify({level: nextLevel, shown: openIds}));
+					sessionStorage.setItem(storeKey, JSON.stringify({level: nextLevel, ...ages}));
 				} catch { /* storage not available */ }
 			}}>{t("levelup.confirm")}</button>
 		</div>

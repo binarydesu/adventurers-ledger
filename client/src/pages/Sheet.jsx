@@ -296,7 +296,7 @@ function InventoryTab ({char, sheet, update, readOnly, canAdd, t, idx, policy, r
 		return [bag.id, same.length > 1 ? `${bag.name} (${same.indexOf(bag) + 1})` : bag.name];
 	}));
 	const bagIds = new Set(bags.map(b => b.id));
-	// The list at an item and a drag move it in the same way. The bag that takes it opens.
+	// The bag that takes a dragged item opens.
 	const putIn = (id, bagId) => {
 		setInv(moveEntry(inv, id, bagId));
 		if (bagId) setBagOpen(bagId, true);
@@ -332,10 +332,6 @@ function InventoryTab ({char, sheet, update, readOnly, canAdd, t, idx, policy, r
 						onUse={() => setScrollDialog({kind: "use", entryId: it.id, itemName: name, scroll: it.scroll})}
 						onCopy={() => setScrollDialog({kind: "copy", entryId: it.id, itemName: name, scroll: it.scroll})} /> : null}
 				</div>
-				{canDrag && !it.bag ? <select className="inv-item__move" aria-label={t("sheet.bagOf", {name: it.name})} value={it.container || ""} onChange={e => putIn(it.id, e.target.value)}>
-					<option value="">{t("sheet.noBag")}</option>
-					{bags.map(b => <option key={b.id} value={b.id}>{t("sheet.inBag", {name: bagNames.get(b.id)})}</option>)}
-				</select> : null}
 			</div></td>
 			<td><IntField className="inv-qty" min={0} max={mostOf(it)} disabled={readOnly} value={it.qty} onCommit={n => setInv(inv.map(x => (x.id === it.id ? {...x, qty: n} : x)))} aria-label={t("sheet.qtyOf", {name: it.name})} /></td>
 			<td>{readOnly ? null : <button className="plain-btn" aria-label={t("common.remove")} title={it.bag ? t("sheet.removeBag") : t("common.remove")} onClick={() => setInv(removeEntries(inv, [it.id]))}>{"✕"}</button>}</td>
