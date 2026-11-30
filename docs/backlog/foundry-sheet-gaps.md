@@ -8,8 +8,8 @@ The largest gaps are in play, not in character creation. In dnd5e, the player ca
 A spell, an item or a feature spends its slot or use, and rests give them back. Ledger computes the numbers well,
 but the player does most of this bookkeeping by hand.
 
-Start with these tickets: cast a spell (T1), prepare spells on the sheet (T2), safe rests (T3), class dice (T4)
-and item charges (T5).
+Done: T1 to T5, and the attunement limit of T15. The summary above and the gap table describe the state before
+these tickets. The next tickets by value are T6 to T9.
 
 We take no code and no game content from dnd5e or from a module. The tickets describe behaviour only.
 
@@ -102,7 +102,7 @@ Rules for all tickets:
 
 Dependencies: the "New day" part of T5 and the player side of T13 use the dialog from T3.
 
-### T1: Cast a spell from the sheet (M)
+### T1: Cast a spell from the sheet (M): done
 
 **Value:** A player spends the correct slot and rolls the correct dice in one step.
 
@@ -125,7 +125,7 @@ It spends the choice, starts concentration and shows the damage or healing dice 
 **Open questions:** Does "Cast" roll at once, or does it only show roll buttons? When may the dialog offer a
 ritual cast without a slot?
 
-### T2: Prepare spells on the sheet (M)
+### T2: Prepare spells on the sheet (M): done
 
 **Value:** After a long rest, a player changes prepared spells without the builder.
 
@@ -145,7 +145,7 @@ ritual cast without a slot?
 **Open questions:** Are the switches always open, or only after a long rest? For the 2024 Paladin and Ranger,
 does Ledger block a second change, or only warn?
 
-### T3: Safe rests with preview and undo (M)
+### T3: Safe rests with preview and undo (M): done
 
 **Value:** A wrong click on a rest button no longer changes the sheet, and hit dice take one dialog.
 
@@ -166,7 +166,7 @@ in `shared/engine`.
 
 **Open questions:** Must "Undo" work after a page reload?
 
-### T4: Class dice on the sheet (S)
+### T4: Class dice on the sheet (S): done
 
 **Value:** A player sees and rolls the current class die without a look into the class table.
 
@@ -187,7 +187,7 @@ like `RESOURCE_COLUMNS`), `Sheet.jsx` (`AttacksPanel`).
 **Open questions:** Must the PHB Bard die come from a curated rule? Later, must Rage Damage add itself to attacks
 while Rage is on (T6)?
 
-### T5: Item charges (M)
+### T5: Item charges (M): done
 
 **Value:** A player counts the charges of a wand or staff and gets them back at the correct time.
 
@@ -397,7 +397,7 @@ and `data/book/book-xphb.json`. Ledger does not load these files now (`server/da
 **Value:** A player finds items, pays money with correct change and sees the correct attunement limit.
 
 **Build:** Three small parts that can ship separately: inventory search, "Pay" for coins, and a class rule for
-attunement.
+attunement. The attunement rule is done. It reads the number from the text of a feature.
 
 **Accept when:**
 - A search shows matching items, also in closed bags, and names the bag.

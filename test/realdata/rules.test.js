@@ -140,3 +140,10 @@ test("class dice: the table columns of the real classes, and the die of the 2014
 	assert.deepEqual(of("2014", "bard|phb", 5), ["Bardic Die 1d8"]);
 	assert.deepEqual(of("2024", "wizard|xphb", 5), []);
 });
+
+test("the attunement limit of the artificer and of the 2024 thief", opts, () => {
+	const of = (ruleset, cls, n, extra = {}) => ev({ruleset, levels: lv(cls, n), ...extra}).sheet.attunement.max;
+	for (const cls of ["artificer|tce", "artificer|efa"]) assert.deepEqual([9, 10, 14, 18].map(n => of(cls.endsWith("efa") ? "2024" : "2014", cls, n)), [3, 4, 5, 6], cls);
+	assert.equal(of("2024", "rogue|xphb", 13, {subclasses: {"rogue|xphb": "rogue|xphb|thief|xphb"}}), 4);
+	assert.equal(of("2024", "wizard|xphb", 20), 3);
+});
