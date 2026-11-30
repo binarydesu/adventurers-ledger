@@ -3,8 +3,9 @@
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers.mjs";
+import {classFeatureId, parseClassFeatureRef} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {castingTimes, grantUsage, parseAttachedSpells, prepareRule, spellBoxes, preparableSpells} from "../../shared/engine/spell-list.js";
+import {castingTimes, grantUsage, parseAttachedSpells, prepareRule, spellBoxes, preparableSpells, togglePrepared} from "../../shared/engine/spell-list.js";
 import {makeSourceFilter} from "../../shared/engine/sources.js";
 import {newCharacter} from "../../shared/character.js";
 import en from "../../client/src/i18n/en.js";
@@ -328,4 +329,26 @@ test("\"inherit\" on a subclass that casts for a class without spellcasting take
 	const c = {...newCharacter({ruleset: "2024"}), abilities: {base: SCORES}, levels: levels("fighter|tst", 3), subclasses: {"fighter|tst": "fighter|tst|spellblade|tst"}};
 	const sc = evaluate(c, idxCopy).sheet.spellcasting;
 	assert.deepEqual(sc.other.map(g => [g.key, g.ability]), [["veil|tst", "int"]]);
+});
+
+test("togglePrepared changes the choice of the builder, within the limit", () => {
+	const book = {poolId: "spells:x:prepared", limit: 2, value: ["a|t"], rows: [{key: "a|t", prepared: true, always: null}, {key: "b|t", prepared: false, always: null}, {key: "c|t", prepared: false, always: null}, {key: "d|t", prepared: false, always: "Domain"}]};
+	const char = {pools: {other: ["z"]}};
+	assert.deepEqual(togglePrepared(char, book, "b|t").pools, {other: ["z"], "spells:x:prepared": ["a|t", "b|t"]});
+	assert.deepEqual(togglePrepared(char, book, "a|t").pools["spells:x:prepared"], []);
+	assert.equal(togglePrepared(char, book, "d|t"), null, "always prepared");
+	assert.equal(togglePrepared(char, book, "e|t"), null, "not on the list");
+	const full = {...book, value: ["a|t", "c|t"]};
+	assert.equal(togglePrepared(char, full, "b|t"), null, "over the limit");
+});
+
+test("a wizard with Ritual Adept can cast the unprepared rituals of the spellbook as rituals", () => {
+	const idxCopy = {...idx, classes: new Map(idx.classes), classFeatures: new Map(idx.classFeatures)};
+	idxCopy.classes.set("wizard|tst", {...idx.classes.get("wizard|tst"), classFeatures: [...idx.classes.get("wizard|tst").classFeatures, "Ritual Adept|Wizard|TST|1"]});
+	idxCopy.classFeatures.set(classFeatureId(parseClassFeatureRef("Ritual Adept|Wizard|TST|1")), {name: "Ritual Adept", source: "TST", className: "Wizard", classSource: "TST", level: 1, entries: ["Rituals from the book."]});
+	const c = wizard3({pools: {"spells:wizard|tst:book": ["bolt|tst", "practice spell a|tst"], "spells:wizard|tst:prepared": ["bolt|tst"]}});
+	const {boxes} = spellBoxes(evaluate(c, idxCopy), idxCopy);
+	assert.deepEqual(marks(rowsFor(boxes[0].groups, "practice spell a|tst")[0]), {name: "", type: "spellbook", usage: ["ritual"]});
+	// Without the feature, an unprepared spell of the book has no row.
+	assert.equal(rowsFor(spellBoxes(evaluate(c, idx), idx).boxes[0].groups, "practice spell a|tst").length, 0);
 });
