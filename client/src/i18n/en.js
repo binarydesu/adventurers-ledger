@@ -484,6 +484,7 @@ export default {
 	"warn.unknownFeat": "Feat not found in the data ({key}).",
 	"warn.unknownItem": "Item not found in the data ({ref}).",
 	"warn.poolOver": "More selected than allowed ({limit}).",
+	"warn.masteryRanged": "Too many ranged weapons for Weapon Mastery. At most {limit} can be ranged.",
 	"warn.attunement": "Attuned to {count} items (maximum 3).",
 	"warn.multiclassPrereq": "Multiclass requirements for {cls} are not met.",
 	"warn.featPrereq": "Prerequisites for {feat} are not met.",
@@ -1056,6 +1057,8 @@ export default {
 	"filter.loadingMore": "Loading more entries...",
 	// Weapon mastery
 	"pool.mastery.help": "You choose kinds of weapons. Each kind has its own fixed mastery property. A choice also counts for silvered and magic weapons of that kind.",
+	"pool.mastery.capRanged": "At most {n} of your weapons can be ranged weapons. The other picks are for melee weapons only.",
+	"pool.mastery.meleeOnly": "You can choose melee weapons only.",
 	"pool.mastery.rules": "What the mastery properties do",
 	"pool.mastery.weapon": "Weapon",
 	"pool.mastery.property": "Mastery",

@@ -8,6 +8,7 @@ import {EntityView} from "./EntityView.jsx";
 import {FilterList} from "./FilterList.jsx";
 import {damageType} from "../lib/format.js";
 import {entKey, parseUid, displayName} from "@shared/util.js";
+import {fitsCaps} from "@shared/engine/decisions.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 // Firearms of later ages are an option of some settings, so the list starts without them.
@@ -68,6 +69,7 @@ export function MasteryPicker ({pool, onToggle, full}) {
 
 	return <>
 		<p className="small muted">{t("pool.mastery.help")}</p>
+		{pool.meleeOnly ? <p className="small muted">{t("pool.mastery.meleeOnly")}</p> : pool.caps?.length ? <p className="small muted">{t("pool.mastery.capRanged", {n: pool.caps[0].limit})}</p> : null}
 		<details className="mastery-rules mb">
 			<summary>{t("pool.mastery.rules")}</summary>
 			<dl>{rules.map(m => <div key={m.name}><dt>{m.name}</dt><dd><Entries entries={m.entries} /></dd></div>)}</dl>
@@ -85,6 +87,6 @@ export function MasteryPicker ({pool, onToggle, full}) {
 				{r.masteries.map(m => <div key={m.name}><h4 className="rd__h">{m.name}</h4><Entries entries={m.entries} /></div>)}
 				<EntityView kind="item" entity={r.weapon} />
 			</>}
-			action={{label: r => (chosen(r) ? t("pool.mastery.chosen") : t("common.select")), active: chosen, disabled: r => !chosen(r) && full, onClick: r => onToggle(r.key)}} />
+			action={{label: r => (chosen(r) ? t("pool.mastery.chosen") : t("common.select")), active: chosen, disabled: r => !chosen(r) && (full || !fitsCaps(pool.value, r.key, pool.caps)), onClick: r => onToggle(r.key)}} />
 	</>;
 }

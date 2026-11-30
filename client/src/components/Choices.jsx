@@ -5,7 +5,7 @@ import {useT} from "../i18n/index.js";
 import {useApp} from "../lib/app.jsx";
 import {DiceButton, SourceBadge} from "./ui.jsx";
 import {EntityView} from "./EntityView.jsx";
-import {answer, fill} from "@shared/engine/decisions.js";
+import {fitsCaps, answer, fill} from "@shared/engine/decisions.js";
 import {ABILITIES, summarizeEntries} from "@shared/util.js";
 import {getAnyItem, getSubclassFeature} from "@shared/engine/data-index.js";
 import {spellLevelLabel} from "../lib/format.js";
@@ -290,7 +290,7 @@ export function PoolCard ({pool, char, onChange, sourcePolicy, compact}) {
 		if (value.includes(v)) return set(value.filter(x => x !== v));
 		// With one pick, another pick replaces it; with more, a full pool takes nothing more.
 		if (pool.limit === 1) return set([v]);
-		if (value.length >= pool.limit) return;
+		if (value.length >= pool.limit || !fitsCaps(value, v, pool.caps)) return;
 		set([...value, v]);
 	};
 	const showEntity = o => {
