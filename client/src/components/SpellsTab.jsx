@@ -6,6 +6,8 @@ import {FilterList, spellColumns, spellFilterDefs, spellRow} from "./FilterList.
 import {SourceBadge, Modal, Pips} from "./ui.jsx";
 import {EntityView} from "./EntityView.jsx";
 import {spellLevelLabel, spellTime, isConcentration, isRitual, fmtMod} from "../lib/format.js";
+import {CastDialog} from "./CastDialog.jsx";
+import {castChoices, applyCast} from "@shared/engine/casting.js";
 import {d20Expr} from "@shared/dice.js";
 import {newState} from "@shared/character.js";
 import {setConcentration} from "@shared/engine/concentration.js";
@@ -72,9 +74,10 @@ function SpellNumbers ({sp, row, roll, t}) {
  * One table with the level groups of a box. `show` says which of the optional columns the tab needs. It is the
  * same for every box, so that all tables have the same columns.
  */
-function SpellTable ({groups, show, concentration, onShow, onConcentrate, roll, t, idx}) {
+function SpellTable ({groups, block = null, show, concentration, onShow, onConcentrate, onCast, roll, t, idx}) {
 	if (!groups.length) return null;
 	const columns = [
+		...(show.cast ? [{id: "cast", label: t("cast.column")}] : []),
 		{id: "name", label: t("sheet.spellName")},
 		{id: "time", label: t("sheet.spellTimeCol")},
 		{id: "props", label: t("sheet.spellProps")},
@@ -82,7 +85,7 @@ function SpellTable ({groups, show, concentration, onShow, onConcentrate, roll, 
 		...(show.from ? [{id: "from", label: t("sheet.spellFrom")}] : []),
 		{id: "source", label: t("filter.source")},
 	];
-	return <table className="table spell-table">
+	return <table className={`table spell-table${show.cast ? " spell-table--cast" : ""}`}>
 		<colgroup>{columns.map(c => <col key={c.id} className={`spell-col-${c.id}`} />)}</colgroup>
 		<thead><tr>{columns.map(c => <th key={c.id} className={`col-${c.id}`}>{c.label}</th>)}</tr></thead>
 		{groups.map(g => <tbody key={g.level}>
@@ -90,6 +93,7 @@ function SpellTable ({groups, show, concentration, onShow, onConcentrate, roll, 
 			{g.rows.map(row => {
 				const sp = idx.spells.get(row.key);
 				return <tr key={row.id} data-spell={row.key} className={`spell-table__row${concentration === row.key ? " spell-table__on" : ""}`}>
+					{show.cast ? <td className="col-cast"><button type="button" className="btn btn-xs spell-cast" aria-haspopup="dialog" aria-label={t("cast.title", {spell: sp.name})} onClick={() => onCast(row, block)}>{t("cast.button")}</button></td> : null}
 					<td className="col-name spell-table__name"><div className="spell-cell"><button type="button" className="rd__ref" onClick={() => onShow(sp)}>{sp.name}</button></div></td>
 					<td className="col-time"><CastingTime sp={sp} t={t} /></td>
 					<td className="col-props"><SpellProps sp={sp} concentrating={concentration === row.key} onConcentrate={() => onConcentrate(row.key)} t={t} /></td>
@@ -134,16 +138,27 @@ function SpellbookDialog ({book, editHref, onClose, t, idx}) {
 	</Modal>;
 }
 
-export function SpellsTab ({char, sheet, result, setState, roll, t, idx, editHref}) {
+export function SpellsTab ({char, sheet, result, setState, roll, modeOf, canCast, t, idx, editHref}) {
 	const {setPopover} = useApp();
 	const [openBook, setOpenBook] = useState(null);
+	const [cast, setCast] = useState(null);
 	const sc = sheet.spellcasting;
 	const st = char.state || newState();
 	const {boxes, other} = useMemo(() => spellBoxes(result, idx), [result, idx]);
 	const books = useMemo(() => result.sheet.spellcasting.classes.map(b => preparableSpells(result, idx, b.classKey)).filter(Boolean), [result, idx]);
 	const rows = [...boxes.flatMap(b => b.groups), ...(other?.groups || [])].flatMap(g => g.rows);
+	const openCast = (row, block) => {
+		const spell = idx.spells.get(row.key);
+		const {choices, slotsFit} = castChoices({spell, row, sheet, state: st, ruleset: char.ruleset, block});
+		const concentration = isConcentration(spell);
+		// A cantrip costs nothing. It asks only when it would end another concentration.
+		const direct = !spell.level && !(concentration && st.concentration && st.concentration !== row.key);
+		if (direct && concentration) setState(s => applyCast(s, choices[0], {key: row.key, concentration}));
+		setCast({spell, row, choices, slotsFit, done: direct ? choices[0] : null, open: Date.now()});
+	};
 	const table = {
 		show: {
+			cast: canCast,
 			roll: rows.some(r => {
 				const sp = idx.spells.get(r.key);
 				return (sp.spellAttack?.length && r.attack != null) || (sp.savingThrow?.length && r.differs);
@@ -155,6 +170,7 @@ export function SpellsTab ({char, sheet, result, setState, roll, t, idx, editHre
 		onConcentrate: key => setState(s => {
 			setConcentration(s, s.concentration === key ? null : key);
 		}),
+		onCast: openCast,
 		roll, t, idx,
 	};
 	if (!sc.classes.length && !other) return <p className="muted">{t("builder.spellsNone")}</p>;
@@ -169,6 +185,7 @@ export function SpellsTab ({char, sheet, result, setState, roll, t, idx, editHre
 		{books.length ? <div className="row wrap spellbook-bar">
 			{books.map(b => <button key={b.classKey} type="button" className="btn" aria-haspopup="dialog" title={t("sheet.spellbookHelp")} onClick={() => setOpenBook(b.classKey)}>{t("sheet.spellbookTitle", {cls: b.className})}</button>)}
 		</div> : null}
+		{cast ? <CastDialog key={cast.open} cast={cast} char={char} sheet={sheet} idx={idx} setState={setState} roll={roll} modeOf={modeOf} onClose={() => setCast(null)} /> : null}
 		{book ? <SpellbookDialog book={book} editHref={editHref} onClose={() => setOpenBook(null)} t={t} idx={idx} /> : null}
 		<p className="small muted">{t("sheet.spellLegend")}{table.show.from ? ` ${t("sheet.spellLegendFrom")}` : ""}</p>
 		{sc.slots.some(n => n) ? <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.slots")}</h3></div><div className="panel__body"><ul className="list-plain">
@@ -184,7 +201,7 @@ export function SpellsTab ({char, sheet, result, setState, roll, t, idx, editHre
 				<span className="small">{t("sheet.spellDc")} <b>{b.dc}</b> · {t("sheet.spellAttack")} <button className="rollable" onClick={() => roll({expression: d20Expr(b.attack), label: `${b.className} spell attack`, kind: "attack"})}><b>{fmtMod(b.attack)}</b></button> · {b.ability.toUpperCase()}</span>
 			</div>
 			<div className="panel__body">
-				<SpellTable groups={groups} {...table} />
+				<SpellTable groups={groups} block={b} {...table} />
 				{b.spellbook.length ? <p className="small muted">{t("pool.spellbook", {cls: b.className})}: {b.spellbook.length}</p> : null}
 			</div>
 		</div>)}

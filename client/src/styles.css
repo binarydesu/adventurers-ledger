@@ -919,6 +919,8 @@ label.brew-name { cursor: pointer; }
 .spellbook-bar { margin-bottom: 8px; }
 .spellbook-bar .btn { font-weight: 600; color: var(--c-link); border-color: var(--c-link); }
 .spell-table { table-layout: fixed; }
+.spell-table .spell-col-cast { width: 64px; }
+.spell-cast { font-weight: 700; color: var(--c-link); border-color: var(--c-link); }
 .spell-table .spell-col-time { width: 108px; }
 .spell-table .spell-col-props { width: 96px; }
 .spell-table .spell-col-roll { width: 108px; }
@@ -969,6 +971,17 @@ html.night .cast__time--reaction { color: #d58be0; }
 	.spell-table tbody .col-from { grid-area: 2 / 1 / 3 / 4; }
 	.spell-table tbody .col-source { grid-area: 2 / 4; text-align: right; }
 	.spell-table__group th { grid-column: 1 / -1; }
+	/* With the Cast buttons, they stand in a column of their own beside both lines of a spell. */
+	.spell-table--cast tr { grid-template-columns: 46px minmax(0, 1fr) 56px 84px 48px; }
+	.spell-table--cast .col-cast { grid-area: 1 / 1 / 3 / 2; }
+	.spell-table--cast thead .col-cast { overflow: hidden; font-size: 0; }
+	.spell-table--cast .col-name { grid-area: 1 / 2; }
+	.spell-table--cast .col-time { grid-area: 1 / 3; }
+	.spell-table--cast .col-props { grid-area: 1 / 4; }
+	.spell-table--cast .col-roll { grid-area: 1 / 5; }
+	.spell-table--cast tbody .col-from { grid-area: 2 / 2 / 3 / 5; }
+	.spell-table--cast tbody .col-source { grid-area: 2 / 5; }
+	.spell-table--cast .spell-cast { min-width: 0; padding-left: 5px; padding-right: 5px; }
 	.spell-props { grid-template-columns: repeat(3, 24px); gap: 3px; }
 	.cast { font-size: 11px; line-height: 13px; }
 	.spell-table .spell-from { -webkit-line-clamp: 1; font-size: 11px; }
@@ -977,6 +990,16 @@ html.night .cast__time--reaction { color: #d58be0; }
 	/* A button with an ability below it has to fit into the first line. */
 	.spell-table .spell-nums--differs .btn-xs { min-height: 22px; padding-top: 0; padding-bottom: 0; line-height: 18px; }
 }
+/* The Cast dialog: what the cast spends, then its dice. */
+.cast-dialog p { margin: 0 0 8px; }
+.cast-dialog .alert p:last-child { margin-bottom: 0; }
+.cast-choices { margin: 0; padding: 6px 10px; border: 1px solid var(--c-border); border-radius: 4px; }
+.cast-choices legend { padding: 0 4px; font-weight: 700; }
+.cast-choice { display: flex; gap: 8px; align-items: center; min-height: 32px; cursor: pointer; }
+.cast-choice input { flex: none; margin: 0; }
+.cast-rolls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.cast-results { margin: 0 0 8px; padding-left: 18px; }
+.cast-higher { padding-top: 6px; border-top: 1px solid var(--c-border); }
 /* The head of the spellbook dialog stays above the list, so only the list scrolls. */
 .spellbook__head p { margin: 0 0 3px; }
 .spellbook__one { font-weight: 600; }

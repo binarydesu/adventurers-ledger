@@ -1903,7 +1903,7 @@ test("spells: with one caster class, granted spells are in the level groups with
 	await expect(box).toHaveCount(1);
 	await expect(box.locator(".spell-table__group th")).toHaveText(["Cantrips", "1st", "2nd", "3rd"]);
 	await expect(page.locator(".spells-tab")).not.toContainText("Other spells");
-	await expect(box.locator("thead th")).toHaveText(["Spell", "Time", "Properties", "Attack", "From", "Source"]);
+	await expect(box.locator("thead th")).toHaveText(["Cast", "Spell", "Time", "Properties", "Attack", "From", "Source"]);
 	// A spell of the player has no mark. A granted one names its origin and how it is used.
 	await expect(spellRows(box, "Mend Wounds").locator(".spell-from")).toHaveCount(0);
 	await expect(spellRows(box, "Bolt").locator(".spell-from")).toHaveText("Dawn · always prepared");
@@ -2005,6 +2005,84 @@ test("spells: the spellbook lists what a caster could prepare, only for reading"
 	await page.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Sheet"}).click();
 	await page.getByRole("tab", {name: "Spells"}).click();
 	await expect(page.getByRole("button", {name: /^Spellbook:/})).toHaveCount(0);
+});
+
+test("spells: Cast spends the chosen slot, asks before it ends a concentration, and shows the dice", async () => {
+	await importCharacter(priestCharacter("Cast Caster", ["wizard|tst", "wizard|tst", "wizard|tst"], {
+		"spells:wizard|tst:cantrips": ["spark|tst"],
+		"spells:wizard|tst:book": ["bolt|tst", "blur test|tst"],
+		"spells:wizard|tst:prepared": ["blur test|tst"],
+	}));
+	const slots = level => page.locator(".spells-tab .panel", {hasText: "Spell slots"}).locator("li").filter({hasText: level});
+	const used = level => slots(level).locator(".pip.used");
+	const cast = name => page.getByRole("button", {name: `Cast ${name}`, exact: true}).first();
+	const dialog = page.getByRole("dialog");
+	const confirm = dialog.getByRole("button", {name: "Cast", exact: true});
+	const close = () => dialog.locator(".modal__foot").getByRole("button", {name: "Close"}).click();
+
+	// A spell of level 1 with a slot of level 2.
+	await cast("Mend Wounds").click();
+	await expect(dialog.getByLabel(/1st-level spell slot \(4 of 4 free\)/)).toBeChecked();
+	await dialog.getByLabel(/2nd-level spell slot \(3 of 3 free\)/).check();
+	await expect(used("2nd")).toHaveCount(0);
+	await confirm.click();
+	await expect(dialog.getByRole("status")).toContainText("Cast with a 2nd-level spell slot.");
+	await close();
+	await expect(used("2nd")).toHaveCount(1);
+	await expect(used("1st")).toHaveCount(0);
+
+	// A cantrip asks nothing and spends nothing. Its dice follow the level of the character.
+	await cast("Spark").click();
+	await expect(dialog.getByRole("status")).toContainText("Cast without cost.");
+	await expect(dialog.getByRole("button", {name: /^Spell attack/})).toBeVisible();
+	await dialog.getByRole("button", {name: "Fire damage 2d10"}).click();
+	await expect(dialog.locator(".cast-results li")).toContainText("Fire damage:");
+	await close();
+	await expect(used("1st")).toHaveCount(0);
+	await expect(used("2nd")).toHaveCount(1);
+
+	// The saving throw, and the damage of the slot level with the text for higher levels.
+	await cast("Burst").click();
+	await dialog.getByLabel(/3rd-level spell slot/).check();
+	await confirm.click();
+	await expect(dialog).toContainText(/Saving throw: DC \d+ Dexterity/);
+	await expect(dialog.getByRole("button", {name: "Fire damage 4d6"})).toBeVisible();
+	await expect(dialog.getByTestId("cast-higher")).toContainText("The damage increases by 1d6.");
+	await close();
+
+	// A second concentration spell replaces the first only after the confirmation.
+	const banner = page.getByTestId("concentration-banner");
+	await cast("Smite Ward").click();
+	await expect(dialog.getByRole("alert")).toHaveCount(0);
+	await confirm.click();
+	await close();
+	await expect(banner).toContainText("Smite Ward");
+	await cast("Blur Test").click();
+	await expect(dialog.getByRole("alert")).toContainText("your concentration on Smite Ward ends");
+	await dialog.getByRole("button", {name: "Cancel"}).click();
+	await expect(banner).toContainText("Smite Ward");
+	// With all slots of level 2 and higher spent, nothing is selected, and only the dice are possible.
+	await cast("Burst").click();
+	await confirm.click();
+	await close();
+	await expect(used("2nd")).toHaveCount(3);
+	await slots("3rd").locator(".pip").nth(2).click();
+	await expect(used("3rd")).toHaveCount(3);
+	await cast("Blur Test").click();
+	await expect(dialog.getByTestId("cast-no-slot")).toContainText("level 2 or higher");
+	await expect(confirm).toBeDisabled();
+	await dialog.getByRole("button", {name: "Cancel"}).click();
+	await slots("2nd").locator(".pip.used").first().click();
+	await cast("Blur Test").click();
+	await confirm.click();
+	await close();
+	await expect(banner).toContainText("Blur Test");
+
+	// On a phone the Cast buttons stay inside the tables.
+	await page.setViewportSize({width: 390, height: 844});
+	await noSideScrollNow();
+	await expectAligned(3);
+	await page.setViewportSize({width: 1280, height: 720});
 });
 
 /** A level 3 wizard with spell scrolls. The numbers of the test scrolls make some rolls certain. */

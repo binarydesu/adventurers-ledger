@@ -157,6 +157,29 @@ function texts (node, out = [], depth = 0) {
 	return out;
 }
 
+/** The first entry or feature with this name, also one that is nested in the entries of a feature. */
+function namedEntry (node, name, depth = 0) {
+	if (!node || typeof node !== "object" || depth > 8) return null;
+	if (node.name === name) return node;
+	for (const child of Object.values(node)) {
+		const found = namedEntry(child, name, depth + 1);
+		if (found) return found;
+	}
+	return null;
+}
+
+/**
+ * How a class casts rituals: "listed" (the spells that it has on its sheet), "book" (also every ritual in its
+ * spellbook) or null. In 2024 every caster casts its prepared rituals. In 2014 the class needs the Ritual Casting
+ * text. The data has no field for either, so the names of the features and their texts say it.
+ */
+export function ritualRule (ruleset, features) {
+	if (ruleset === "2024") return namedEntry(features, "Ritual Adept") ? "book" : "listed";
+	const text = namedEntry(features, "Ritual Casting");
+	if (!text) return null;
+	return /spellbook/i.test(texts(text.entries).join(" ")) ? "book" : "listed";
+}
+
 /**
  * Whether a caster changes its prepared spells on a long rest: "all" (as many as it likes), "one" (it replaces
  * one spell) or null. `src` is the class or subclass that casts, and `features` are its features. The data says

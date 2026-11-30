@@ -4,6 +4,7 @@
 
 **Added**
 
+- Each spell on the Spells tab has a "Cast" button. The dialog offers the free spell slots and pact slots that fit, the free uses of a granted spell and a ritual cast where the rules allow it. It spends your choice and starts the concentration. If you concentrate on another spell, it says so before you confirm. Then it shows buttons for the spell attack, the damage or healing at that slot level, and the saving throw. Cantrip dice follow the character level. If the data has no dice that scale, the dialog shows the text for higher levels. A spell of an item has no way yet to spend the charges of the item.
 - After a level-up, the decisions of the new level stand on top. Decisions that were open before wait in a part
   below them, which opens on a click.
 - The full text of an entry can link to the same entry on your own 5etools website. If the data source is such a
