@@ -78,6 +78,21 @@ function exportJson (char) {
 	return JSON.parse(JSON.stringify(exportFoundryActor(char, res, idx)));
 }
 
+test("export: the token has a width and a height, from which Foundry computes its depth", () => {
+	// The size of a token in squares, as the dnd5e system has it for each creature size.
+	for (const [size, squares] of [["T", 0.5], ["S", 1], ["M", 1], ["L", 2], ["H", 3], ["G", 4]]) {
+		const char = fighter5();
+		const res = evaluate(char, idx);
+		res.sheet.species = {...res.sheet.species, size};
+		const token = JSON.parse(JSON.stringify(exportFoundryActor(char, res, idx))).prototypeToken;
+		// A file without a core version goes through every migration of Foundry. The one of 14.353 does this. Without
+		// both numbers the result is NaN, and Foundry refuses the actor: "prototypeToken.depth: must be a number".
+		const migrated = Math.min(token.width, token.height);
+		assert.ok(Number.isFinite(migrated), `${size}: Foundry computes the depth ${migrated}`);
+		assert.deepEqual([token.width, token.height, token.depth], [squares, squares, squares], size);
+	}
+});
+
 test("export: the actor has the shape that the dnd5e system reads", () => {
 	const c = fighter5();
 	const actor = exportJson(c);

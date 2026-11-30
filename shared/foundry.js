@@ -29,6 +29,17 @@ const ARMOR_PROF = Object.freeze({light: "lgt", medium: "med", heavy: "hvy", shi
 const WEAPON_PROP = Object.freeze({A: "amm", AF: "amm", BF: "fir", F: "fin", H: "hvy", L: "lgt", LD: "lod", R: "rch", RLD: "lod", S: "spc", T: "thr", "2H": "two", V: "ver"});
 const SCHOOLS = Object.freeze({A: "abj", C: "con", D: "div", E: "enc", V: "evo", I: "ill", N: "nec", T: "trs"});
 const SIZES = Object.freeze({T: "tiny", S: "sm", M: "med", L: "lg", H: "huge", G: "grg"});
+/** The squares that a token of a size takes, as the dnd5e system has them. */
+const TOKEN_SQUARES = Object.freeze({tiny: 0.5, sm: 1, med: 1, lg: 2, huge: 3, grg: 4});
+
+/**
+ * The token of an actor. It names its size: the file has no core version, so Foundry migrates it like old data, and
+ * one migration computes the depth from the width and the height. Without them, Foundry 14 refuses the actor.
+ */
+function prototypeToken (name, size) {
+	const squares = TOKEN_SQUARES[size];
+	return {name, actorLink: true, disposition: 1, width: squares, height: squares, depth: squares};
+}
 const DAMAGE_TRAITS = new Set(["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"]);
 const CONDITION_TRAITS = new Set(["blinded", "charmed", "deafened", "diseased", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"]);
 const SENSE_KEYS = new Set(["darkvision", "blindsight", "tremorsense", "truesight"]);
@@ -377,6 +388,7 @@ export function exportFoundryActor (char, result, idx) {
 		details: {allies: d.allies ?? null, notes: d.notes ?? null, player: d.player ?? null},
 	};
 
+	const size = SIZES[sheet.species?.size] || "med";
 	const actor = {
 		_id: makeId(`actor|${char.name}`),
 		name: String(char.name || "Unnamed").slice(0, 200),
@@ -402,7 +414,7 @@ export function exportFoundryActor (char, result, idx) {
 				xp: {value: 0},
 			},
 			traits: {
-				size: SIZES[sheet.species?.size] || "med",
+				size,
 				languages: {value: languages, custom: customLanguages.join(";").slice(0, 200)},
 				weaponProf: {value: weaponProf, custom: [...new Set(customWeapons)].join(";").slice(0, 400), mastery: {value: sheet.masteries.map(slug), bonus: []}},
 				armorProf: {value: armorProf, custom: ""},
@@ -414,7 +426,7 @@ export function exportFoundryActor (char, result, idx) {
 			currency: {pp: char.currency?.pp || 0, gp: char.currency?.gp || 0, ep: char.currency?.ep || 0, sp: char.currency?.sp || 0, cp: char.currency?.cp || 0},
 			spells: spellSlots,
 		},
-		prototypeToken: {name: String(char.name || "Unnamed").slice(0, 200), actorLink: true, disposition: 1},
+		prototypeToken: prototypeToken(String(char.name || "Unnamed").slice(0, 200), size),
 		items,
 		effects: [],
 		folder: null,
