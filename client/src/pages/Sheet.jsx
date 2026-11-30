@@ -418,7 +418,7 @@ function InventoryTab ({char, sheet, update, readOnly, t, idx}) {
 					{handle ? <span className="inv-drag" data-drag-id={it.id} aria-hidden="true" title={t("sheet.dragItem", {name: it.name})}><Icon name="grip" size={16} /></span> : null}
 					{it.bag ? <button type="button" className="plain-btn inv-item__fold" aria-expanded={open} aria-label={t(open ? "sheet.bagClose" : "sheet.bagOpen", {name})} onClick={() => setBagOpen(it.id, !open)}>{open ? "▾" : "▸"}</button> : null}
 					<button className="rd__ref" onClick={() => setPopover({kind: "item", entity: idx.items.get(entry?.ref) || idx.baseitems.get(entry?.ref) || {name: it.name, source: it.source, entries: it.entries}})}>{name}</button> <SourceBadge source={it.source} />
-					{!readOnly && (it.custom || (it.bag && !it.dataBag)) ? <> <button type="button" className="inv-item__mark" aria-pressed={it.bag} aria-label={t("sheet.useAsBag", {name})} title={t("sheet.useAsBag", {name})} onClick={() => setInv(setBagMark(inv, it.id, !it.bag))}><Icon name="bag" size={13} />{t("sheet.bag")}</button></> : null}
+					{!readOnly && (it.custom || (it.bag && !it.dataBag)) ? <> <button type="button" className="inv-item__mark" aria-pressed={it.bag} aria-label={t("sheet.useAsBag", {name})} title={t("sheet.useAsBag", {name})} onClick={() => setInv(setBagMark(inv, it.id, !it.bag))}><Icon name="bag" size={13} />{t(it.bag ? "sheet.bag" : "sheet.markAsBag")}</button></> : null}
 					{it.bag ? <div className="small muted inv-item__info">{bagInfo(it)}</div> : null}
 				</div>
 				{canDrag && !it.bag ? <select className="inv-item__move" aria-label={t("sheet.bagOf", {name: it.name})} value={it.container || ""} onChange={e => putIn(it.id, e.target.value)}>

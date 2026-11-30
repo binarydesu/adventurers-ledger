@@ -32,8 +32,36 @@ function normaliseGrant (g) {
 	if (g.item) return {ref: parseUid(g.item, "PHB").key, qty: Number(g.quantity) || 1, containsValue: g.containsValue || null};
 	if (g.equipmentType) return {equipmentType: g.equipmentType, qty: Number(g.quantity) || 1};
 	if (g.value != null) return {gold: Number(g.value) || 0};
-	if (g.special) return {special: String(g.special), qty: Number(g.quantity) || 1};
+	if (g.special) {
+		const qty = Number(g.quantity) || 1;
+		const ref = textItemRef(g.special);
+		return ref ? {ref, qty, text: String(g.special)} : {special: String(g.special), qty};
+	}
 	return null;
+}
+
+/** An item reference that stands as free text ("light crossbow|xphb"), as some data has it. Returns its key or null. */
+export function textItemRef (text) {
+	const value = String(text ?? "").trim();
+	const parts = value.split("|");
+	if (parts.length !== 2 || value.includes("{")) return null;
+	const [name, source] = parts;
+	if (!name || name.length > 80 || !source || source.length > 40 || source.includes(" ")) return null;
+	return parseUid(value, "PHB").key;
+}
+
+/** Own items whose name is such a reference become the item. Returns `char` itself when there is nothing to repair. */
+export function repairItemRefs (char, idx) {
+	let changed = false;
+	const inventory = (char?.inventory || []).map(entry => {
+		if (!entry.custom || entry.custom.description || entry.custom.weight) return entry;
+		const ref = textItemRef(entry.custom.name);
+		if (!ref || !getAnyItem(idx, ref)) return entry;
+		changed = true;
+		const {custom, ...rest} = entry;
+		return {...rest, ref};
+	});
+	return changed ? {...char, inventory} : char;
 }
 
 /**
@@ -121,7 +149,11 @@ export function applyStartingEquipment (char, idx, startingEquipment, selection,
 					return;
 				}
 			}
-			if (!item) return;
+			if (!item) {
+				// A reference from a text field that finds no item stays as an own item with a readable name.
+				if (g.text) next.inventory.push({id: newItemId(), custom: {name: itemRefName(idx, g.ref), description: null}, qty: g.qty || 1, equipped: false, attuned: false});
+				return;
+			}
 			next.inventory.push({id: newItemId(), ref: lc(ref), qty: g.qty || 1, equipped: false, attuned: false});
 			if (g.containsValue) goldCp += Number(g.containsValue) || 0;
 		});

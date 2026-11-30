@@ -2,6 +2,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {get, put, patch} from "./api.js";
 import {evaluate} from "@shared/engine/evaluate.js";
+import {repairItemRefs} from "@shared/engine/equipment.js";
 import {useApp} from "./app.jsx";
 
 export function computeSummary (res, char) {
@@ -65,7 +66,10 @@ export function useCharacter (id) {
 	}, [load]);
 
 	const policy = effectivePolicy(doc?.data, party);
-	const result = useMemo(() => (doc && idx ? evaluate(doc.data, idx, {sourcePolicy: policy}) : null), [doc, idx, policy]);
+	// Own items that are only an item reference in text (from the starting equipment of some data) read as
+	// that item. The next save of the whole document stores them this way.
+	const data = useMemo(() => (doc && idx ? repairItemRefs(doc.data, idx) : doc?.data), [doc, idx]);
+	const result = useMemo(() => (data && idx ? evaluate(data, idx, {sourcePolicy: policy}) : null), [data, idx, policy]);
 
 	const flush = useCallback(async () => {
 		const p = pending.current;
@@ -145,5 +149,5 @@ export function useCharacter (id) {
 		};
 	}, [flush]);
 
-	return {doc, char: doc?.data || null, party, result, error, saving, unsaved, update, reload: load, flush, policy, readOnly: doc ? doc.access !== "owner" : true, canShop: Boolean(doc?.shop), canEditState: doc ? ["owner", "dm"].includes(doc.access) : false};
+	return {doc, char: data || null, party, result, error, saving, unsaved, update, reload: load, flush, policy, readOnly: doc ? doc.access !== "owner" : true, canShop: Boolean(doc?.shop), canEditState: doc ? ["owner", "dm"].includes(doc.access) : false};
 }

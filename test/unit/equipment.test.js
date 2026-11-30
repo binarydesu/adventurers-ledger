@@ -2,7 +2,7 @@ import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers.mjs";
 import {equipmentTypeOptions} from "../../shared/engine/items.js";
-import {humanizeEquipmentType} from "../../shared/engine/equipment.js";
+import {humanizeEquipmentType, applyStartingEquipment, repairItemRefs} from "../../shared/engine/equipment.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";
 
@@ -59,4 +59,26 @@ test("equipmentType: the label reads as words", () => {
 	assert.equal(humanizeEquipmentType("weaponSimpleMelee"), "Weapon simple melee");
 	assert.equal(humanizeEquipmentType(""), "");
 	assert.equal(humanizeEquipmentType(undefined), "");
+});
+
+// Some data has an item reference in a text field of the starting equipment: {"special": "dagger|tst"}.
+const specials = [{_: [{special: "dagger|tst", quantity: 2}, {special: "no such thing (20)|tst"}, {special: "Dragonmarked Signet"}]}];
+
+test("starting equipment: a reference in a text field becomes the item", () => {
+	const out = applyStartingEquipment(newCharacter({ruleset: "2024"}), idx, specials, {}, {autoEquip: false});
+	assert.deepEqual(out.inventory.map(e => [e.ref || e.custom.name, e.qty]), [["dagger|tst", 2], ["No Such Thing (20)", 1], ["Dragonmarked Signet", 1]]);
+});
+
+test("stored own items whose name is such a reference become the item, everything else stays", () => {
+	const own = (id, custom, extra = {}) => ({id, custom, qty: 1, equipped: true, attuned: false, ...extra});
+	const char = {...newCharacter({ruleset: "2024"}), inventory: [
+		own("a", {name: "dagger|tst", description: null}, {container: "z"}),
+		own("b", {name: "no such thing|tst", description: null}),
+		own("c", {name: "dagger|tst", description: "my own text"}),
+		own("d", {name: "Dragonmarked Signet", description: null}),
+	]};
+	const fixed = repairItemRefs(char, idx);
+	assert.deepEqual(fixed.inventory[0], {id: "a", ref: "dagger|tst", qty: 1, equipped: true, attuned: false, container: "z"});
+	assert.deepEqual(fixed.inventory.slice(1), char.inventory.slice(1));
+	assert.equal(repairItemRefs(fixed, idx), fixed, "a second run changes nothing and returns the same document");
 });

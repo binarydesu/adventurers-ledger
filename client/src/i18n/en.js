@@ -548,6 +548,7 @@ export default {
 	"sheet.magicVariant": "Magic variant (e.g. +1)",
 	"sheet.bag": "Bag",
 	"sheet.useAsBag": "Use {name} as a bag",
+	"sheet.markAsBag": "Use as bag",
 	"sheet.bagOf": "Bag for {name}",
 	"sheet.noBag": "Not in a bag",
 	"sheet.inBag": "In: {name}",
