@@ -2,6 +2,7 @@
 // and returns every derived value plus the choices and selection pools the character still owes.
 // Pure function of (character, data, options) - no I/O, no framework.
 
+import {multiclassRequirement, meetsRequirement} from "./multiclass.js";
 import {ABILITIES, SKILLS, abilityMod, profBonus, entKey, parseUid, progressionAt, stripTags, crToPb, STANDARD_ARRAY, POINT_COST, POINT_BUY_BUDGET, displayName, summarizeEntries} from "../util.js";
 import {classKey, subclassKey, getClassFeature, getSubclassFeature, getEntity, flexibleAbility} from "./data-index.js";
 import {makeSourceFilter, fitsRuleset, spellFitsRuleset} from "./sources.js";
@@ -809,10 +810,10 @@ export class Evaluation {
 			// character already has must meet their requirements (PHB, multiclassing).
 			this.multiclassChecks = this.multiclassChecks || [];
 			const first = this.idx.classes.get(this.classOrder[0]);
-			if (first && first !== cls && first.multiclassing?.requirements && !this.multiclassChecks.some(x => x.cls === first)) {
-				this.multiclassChecks.push({cls: first, requirements: first.multiclassing.requirements});
+			for (const each of first && first !== cls ? [first, cls] : [cls]) {
+				const requirement = multiclassRequirement(each);
+				if (requirement && !this.multiclassChecks.some(x => x.cls === each)) this.multiclassChecks.push({cls: each, requirement});
 			}
-			if (mc.requirements && !this.multiclassChecks.some(x => x.cls === cls)) this.multiclassChecks.push({cls, requirements: mc.requirements});
 		}
 		const g = mc.proficienciesGained || {};
 		if (g.armorProficiencies) this.applyProficiencies("armor", g.armorProficiencies, `${P}:mc`, origin);
@@ -1153,8 +1154,8 @@ export class Evaluation {
 	}
 
 	checkPrereqs () {
-		for (const {cls, requirements} of this.multiclassChecks || []) {
-			if (!meetsAbilityReq(requirements, this.scores)) this.warn("warn.multiclassPrereq", {cls: cls.name});
+		for (const {cls, requirement} of this.multiclassChecks || []) {
+			if (!meetsRequirement(requirement, this.scores)) this.warn("warn.multiclassPrereq", {cls: cls.name});
 		}
 		for (const {feat, q} of this.featPrereqChecks || []) {
 			const ok = (feat.prerequisite || []).some(p => this.prereqMet(p, q.level || this.totalLevel));
@@ -1934,12 +1935,6 @@ export function validateAsiValue (raw, optionValues) {
 		return {value: {mode: "asi", bonuses}, complete: total === 2};
 	}
 	return {value: null, complete: false};
-}
-
-function meetsAbilityReq (req, scores) {
-	if (!req) return true;
-	if (Array.isArray(req.or)) return req.or.some(alt => Object.entries(alt).every(([ab, v]) => (scores[ab] ?? 0) >= v));
-	return Object.entries(req).filter(([k]) => ABILITIES.includes(k)).every(([ab, v]) => (scores[ab] ?? 0) >= v);
 }
 
 /** Evaluate 5etools preparedSpells formulas such as "<$level$> + <$wis_mod$>" or "<$level$> / 2 + <$cha_mod$>". */

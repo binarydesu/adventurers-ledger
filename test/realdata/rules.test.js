@@ -8,6 +8,7 @@ import {createIndex} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {validateCharacter, newCharacter} from "../../shared/character.js";
 import {classAbilityPriority} from "../../shared/engine/randomize.js";
+import {multiclassRequirement, requirementText} from "../../shared/engine/multiclass.js";
 import {randomCharacter} from "../../shared/engine/random-character.js";
 import {fill} from "../../shared/engine/decisions.js";
 import {seededRand} from "../helpers.mjs";
@@ -66,6 +67,20 @@ test("sheet values: resources, initiative, speed, attacks", opts, () => {
 	assert.deepEqual(ev({ruleset: "2014", levels: lv("wizard|phb", 1), inventory: [{id: "a", ref: "elven chain|dmg", qty: 1, equipped: true}]}).warnings, []);
 	const langs = ev({levels: lv("wizard|xphb", 1)}).choices.find(c => c.id === "origin:languages").options.map(o => o.value);
 	assert.ok(!langs.includes("sylvan") && langs.includes("elvish"));
+});
+
+test("multiclassing: every core class has its prerequisite, in the 2024 and in the 2014 rules", opts, () => {
+	for (const source of ["xphb", "phb"]) {
+		const classes = [...idx.classes.entries()].filter(([key]) => key.endsWith(`|${source}`));
+		assert.ok(classes.length >= 12, source);
+		for (const [key, cls] of classes) assert.ok(multiclassRequirement(cls), key);
+		assert.equal(requirementText(multiclassRequirement(idx.classes.get(`fighter|${source}`))), "STR 13 or DEX 13", source);
+		assert.equal(requirementText(multiclassRequirement(idx.classes.get(`monk|${source}`))), "DEX 13 & WIS 13", source);
+	}
+	const warned = (ruleset, classes, base) => ev({ruleset, levels: classes.map(c => ({class: c})), base}).warnings.filter(w => w.key === "warn.multiclassPrereq").map(w => w.params.cls).sort();
+	assert.deepEqual(warned("2024", ["barbarian|xphb", "monk|xphb"], {str: 12, dex: 12}), ["Barbarian", "Monk"]);
+	assert.deepEqual(warned("2024", ["barbarian|xphb", "monk|xphb"], {str: 13, dex: 13, wis: 13}), []);
+	assert.deepEqual(warned("2014", ["fighter|phb", "wizard|phb"], {str: 13, int: 13}), [], "one of Strength and Dexterity is enough");
 });
 
 test("randomizer keeps rolled scores and puts the best score into the class's main ability", opts, () => {

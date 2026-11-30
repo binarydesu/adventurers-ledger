@@ -71,6 +71,10 @@
 
 **Fixed**
 
+- Multiclass prerequisites now work for the 2024 classes. Before, the app never warned about them. For the 2014
+  Fighter, Strength 13 or Dexterity 13 is enough again. The level-up page names each class whose prerequisite
+  is not met.
+- The print view of a character without items no longer starts the coin line with a dot.
 - Tables in boxes that stand below each other now have the same columns: your attacks and the attacks of a
   Wild Shape form, and the party treasury and the prepared loot drops.
 - All spell tables have the same column widths, so the columns of the boxes line up. All rows have one height, and the marks are in the middle of the line of the name. On a narrow screen, each spell has two lines, and the tables do not scroll sideways.
