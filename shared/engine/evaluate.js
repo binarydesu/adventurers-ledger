@@ -3,14 +3,14 @@
 // Pure function of (character, data, options) - no I/O, no framework.
 
 import {multiclassRequirement, meetsRequirement} from "./multiclass.js";
-import {ABILITIES, SKILLS, abilityMod, profBonus, entKey, parseUid, progressionAt, stripTags, crToPb, STANDARD_ARRAY, POINT_COST, POINT_BUY_BUDGET, displayName, summarizeEntries} from "../util.js";
+import {ABILITIES, SKILLS, abilityMod, profBonus, entKey, parseUid, progressionAt, stripTags, crToPb, STANDARD_ARRAY, POINT_COST, POINT_BUY_BUDGET, displayName, summarizeEntries, slug} from "../util.js";
 import {classKey, subclassKey, getClassFeature, getSubclassFeature, getEntity, flexibleAbility} from "./data-index.js";
 import {makeSourceFilter, fitsRuleset, spellFitsRuleset} from "./sources.js";
 import {scrollLevel, scrollInfo} from "./scrolls.js";
 import {RESOURCE_COLUMNS, FEATURE_RESOURCES, AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
 import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems, meleeOnlyMastery, isRangedWeapon} from "./items.js";
 import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js";
-import {parseAttachedSpells, prepareRule} from "./spell-list.js";
+import {parseAttachedSpells, prepareRule, ritualRule} from "./spell-list.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -49,7 +49,6 @@ function subclassClassKeys (cls) {
 	return [...new Set(keys)];
 }
 const SKILL_LIST = Object.keys(SKILLS);
-const slug = s => lc(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 /** Choice ids are stable strings; values are stored in character.choices[id]. */
 export class Evaluation {
@@ -1643,8 +1642,9 @@ export class Evaluation {
 			const grants = dedupeBy(own, g => `${g.key}|${g.kind}|${g.origin?.name}`).map(g => ({key: g.key, kind: g.kind, uses: g.uses || null, origin: g.origin, ...spellStats(g.ability || ability)}));
 			const featureRefs = src === sc ? (sc.subclassFeatures || []).map(ref => getSubclassFeature(this.idx, String(ref))) : (cls.classFeatures || []).map(ref => getClassFeature(this.idx, String(ref?.classFeature || ref)));
 			const prepareChange = prepareRule(src, featureRefs.filter(Boolean));
+			const ritual = ritualRule(this.ruleset, featureRefs.filter(Boolean));
 			const spellbook = book ? [...(bookPool?.value || []), ...copied] : [];
-			blocks.push({classKey: ck, className: cls.name, ability, dc, attack, cantrips, prepared, known, book, spellbook, maxLevel, progression, alwaysPrepared: [...new Set(always)], bonusKnown: [...new Set(bonusKnown)], grants, prepareChange, listKey, pools: pools.map(p => p.id)});
+			blocks.push({classKey: ck, className: cls.name, ability, dc, attack, cantrips, prepared, known, book, spellbook, maxLevel, progression, alwaysPrepared: [...new Set(always)], bonusKnown: [...new Set(bonusKnown)], grants, prepareChange, ritual, listKey, pools: pools.map(p => p.id)});
 		}
 
 		let slots = [0, 0, 0, 0, 0, 0, 0, 0, 0];

@@ -77,6 +77,9 @@ export function crToPb (cr) {
 }
 
 /** Identity key for "name|source" style entities (5etools convention: case-insensitive). */
+/** A name as a part of an id: "Second Wind" is "second-wind". */
+export const slug = s => String(s ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
 export function entKey (name, source) {
 	return `${String(name).toLowerCase()}|${String(source).toLowerCase()}`;
 }
