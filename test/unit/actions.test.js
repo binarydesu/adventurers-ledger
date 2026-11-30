@@ -1,7 +1,7 @@
 // The action list: which texts give an action, a bonus action or a reaction, and what the player changes by hand.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {actionList, addAction, featureActions, hideAction, showAction, typesOfText} from "../../shared/engine/actions.js";
+import {actionItems, actionList, addAction, featureActions, hideAction, rowResources, showAction, spellActions, standardActions, typesOfText} from "../../shared/engine/actions.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 
 const feature = (name, entries, extra = {}) => ({name, source: "TST", entries, origin: {type: "feat", name}, ...extra});
@@ -132,4 +132,83 @@ test("the document keeps only well-formed rows of the player", () => {
 	for (const bad of ["x", [], {hidden: "x"}, {hidden: [1]}, {hidden: ["x".repeat(301)]}, {hidden: Array(301).fill("a")}, {added: [{feature: "a", type: "free"}]}, {added: [{type: "bonus"}]}, {added: Array(101).fill({feature: "a", type: "bonus"})}]) {
 		assert.throws(() => doc(bad), /actionList/, JSON.stringify(bad).slice(0, 60));
 	}
+});
+
+test("items count while they are in use, potions always, and an item is one row for each type", () => {
+	const item = extra => ({name: "Wand Test", dataName: null, source: "TST", type: "WD", qty: 1, active: true, entries: [{type: "entries", name: "Spells", entries: ["As an action, you can wave it."]}], chargeId: "item:w", ...extra});
+	const sources = actionItems([
+		item({}),
+		item({name: "Packed Test", active: false}),
+		item({name: "Tonic Test", type: "P", active: false, chargeId: null, entries: ["As a Bonus Action, you drink it."]}),
+		item({name: "Empty Tonic Test", type: "P", qty: 0}),
+		item({name: "Grandma's wand", dataName: "Old Wand Test"}),
+	]);
+	// The text of the tonic names its action, so the rule for potions adds nothing.
+	assert.deepEqual(brief(featureActions(sources)), [["action", "Wand Test", null], ["bonus", "Tonic Test", null], ["action", "Grandma's wand", null]]);
+	// The own name of an item does not change what the player hid or added.
+	assert.equal(featureActions(sources)[2].featureId, "old wand test|tst|item");
+	assert.deepEqual(rowResources(featureActions(sources)[0], [{id: "item:w", name: "Wand Test", origin: {type: "item"}}]), ["item:w"]);
+});
+
+test("a potion that says nothing costs what the rules of the ruleset say, and an oil does not", () => {
+	const potion = (name, entries = ["You feel better."]) => ({name, source: "TST", type: "P", qty: 1, active: false, entries});
+	const rows = (ruleset, ...items) => featureActions(actionItems(items, ruleset)).map(r => [r.type, r.name]);
+	assert.deepEqual(rows("2024", potion("Potion of Test")), [["bonus", "Potion of Test"]]);
+	assert.deepEqual(rows("2014", potion("Potion of Test")), [["action", "Potion of Test"]]);
+	assert.deepEqual(rows("2014", potion("Potion of Haste Test", ["As a bonus action, you sip it."])), [["bonus", "Potion of Haste Test"]], "the text of the potion comes first");
+	assert.deepEqual(rows("2024", potion("Oil of Test")), []);
+});
+
+test("the standard actions come from the core book of the ruleset", () => {
+	const action = (name, source, ...units) => ({name, source, time: units.map(unit => ({number: 1, unit})), entries: ["x"]});
+	const data = [action("Walk Test", "XPHB", "action"), action("Old Walk Test", "PHB", "action"), action("Swat Test", "XPHB", "reaction"), action("Free Test", "XPHB"), {name: "Loose Test", source: "XPHB", time: ["Varies"]}, action("Other Test", "TST", "bonus"), null];
+	assert.deepEqual(standardActions(data, "2024").map(r => [r.type, r.name]), [["reaction", "Swat Test"], ["action", "Walk Test"]]);
+	assert.deepEqual(standardActions(data, "2014").map(r => r.name), ["Old Walk Test"]);
+	assert.deepEqual(standardActions(undefined, "2024"), []);
+});
+
+test("a row shows the counter of its own uses, or of the pool that it spends from", () => {
+	const resources = [
+		{id: "rage", name: "Rages", origin: {type: "class", name: "Brute"}},
+		{id: "focus", name: "Focus Points", origin: {type: "class", name: "Brute"}},
+		{id: "dice", name: "Superiority Dice", origin: {type: "class", name: "Combat Test"}},
+		{id: "hands", name: "Healing Test (pool)", origin: {type: "class", name: "Healing Test"}},
+		{id: "shape", name: "Channel Divinity", origin: {type: "class", name: "Cleric"}},
+		{id: "own", name: "Brute", origin: {type: "custom"}},
+	];
+	const of = (name, text, from = null) => rowResources({name, from, entries: [text], origin: {type: "class", name: "Brute"}}, resources);
+	assert.deepEqual(of("Rage", "As a bonus action, you rage."), ["rage"]);
+	assert.deepEqual(of("Flurry Test", "You can expend 1 {@variantrule Focus Point|XPHB} to strike as a bonus action."), ["focus"]);
+	assert.deepEqual(of("Push Test", "As a bonus action, you can expend one Superiority Die."), ["dice"]);
+	assert.deepEqual(of("Combat Test", "As a bonus action, you ready."), ["dice"]);
+	assert.deepEqual(of("Healing Test", "As a bonus action, you heal."), ["hands"]);
+	assert.deepEqual(of("Spark Test", "As an action, you shine.", "Channel Divinity"), ["shape"]);
+	// A pool that the text only names is not spent.
+	assert.deepEqual(of("Calm Test", "As a bonus action, you rest. You regain all Focus Points later."), []);
+});
+
+test("spells with a bonus action or a reaction give their own rows", () => {
+	const spell = (name, level, unit, extra = {}) => [`${name.toLowerCase()}|tst`, {name, source: "TST", level, time: [{number: 1, unit, ...extra}], entries: ["Test."]}];
+	const idx = {spells: new Map([spell("Quick Test", 1, "bonus"), spell("Slow Test", 1, "action"), spell("Shield Test", 1, "reaction", {condition: "which you take when {@i hit}"}), spell("Blink Test", 0, "bonus")])};
+	const block = {classKey: "mage|tst", className: "Mage", ability: "int", dc: 12, attack: 4, grants: [{key: "quick test|tst", kind: "innate", origin: {type: "species", name: "Elf Test"}, uses: {per: "daily"}}]};
+	const result = {sheet: {spellcasting: {classes: [block], other: [], itemSpells: []}}, pools: [{id: "spells:mage|tst:cantrips", value: ["blink test|tst"]}, {id: "spells:mage|tst:prepared", value: ["quick test|tst", "slow test|tst", "shield test|tst"]}]};
+	const rows = spellActions(result, idx);
+	assert.deepEqual(rows.map(r => [r.type, r.name, r.origin.name, r.spell.level]), [["bonus", "Blink Test", "Mage", 0], ["bonus", "Quick Test", "Mage", 1], ["bonus", "Quick Test", "Elf Test", 1], ["reaction", "Shield Test", "Mage", 1]]);
+	assert.equal(rows[3].spell.when, "which you take when hit");
+	assert.deepEqual(rowResources(rows[0], []), []);
+
+	// A spell of an item that costs an action has a row, unless the text of the item gives an action already.
+	const withRod = spellActions({...result, sheet: {spellcasting: {classes: [block], other: [], itemSpells: [{key: "slow test|tst", origin: {type: "item", name: "Rod Test"}, usage: {id: "charge", count: 1}}]}}}, idx);
+	const fromRod = list => list.filter(r => r.name === "Slow Test").map(r => [r.type, r.origin.name]);
+	assert.deepEqual(fromRod(withRod), [["action", "Rod Test"]]);
+	// Its row counts the charges of the item, and a free use of a granted spell counts in its own row.
+	const counters = [{id: "item:r", name: "Rod Test", origin: {type: "item", name: "Rod Test"}}, {id: "res:spell:quick-test-tst", name: "Quick Test", origin: {type: "species", name: "Elf Test"}}];
+	assert.deepEqual(rowResources(withRod.find(r => r.origin.name === "Rod Test"), counters), ["item:r"]);
+	assert.deepEqual(withRod.filter(r => r.name === "Quick Test").map(r => rowResources(r, counters)), [[], ["res:spell:quick-test-tst"]]);
+	const rod = text => actionItems([{name: "Rod Test", source: "TST", type: "RD", qty: 1, active: true, entries: [text]}]);
+	assert.deepEqual(fromRod(actionList(rod("It hums."), null, null, withRod).rows), [["action", "Rod Test"]]);
+	assert.deepEqual(fromRod(actionList(rod("As an action, you wave it."), null, null, withRod).rows), []);
+	// A hidden spell stays hidden.
+	const list = actionList([], {hidden: [rows[1].id]}, null, rows);
+	assert.deepEqual([list.rows.length, list.hidden.map(r => r.name)], [3, ["Quick Test"]]);
 });

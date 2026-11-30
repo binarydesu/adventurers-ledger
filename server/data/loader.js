@@ -20,7 +20,7 @@ const STATIC_FILES = new Set([
 	"items.json", "items-base.json", "magicvariants.json",
 	"languages.json", "skills.json", "conditionsdiseases.json", "senses.json",
 	"books.json", "adventures.json", "generated/gendata-spell-source-lookup.json",
-	"names.json", "life.json",
+	"names.json", "life.json", "actions.json",
 	"fluff-races.json", "fluff-backgrounds.json", "fluff-feats.json", "fluff-items.json", "fluff-optionalfeatures.json",
 ]);
 const INDEXED_DIRS = new Set(["class", "spells", "bestiary"]);

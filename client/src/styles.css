@@ -853,23 +853,35 @@ label.brew-name { cursor: pointer; }
 .mon-actions__or { margin-top: 2px; }
 /* The action list shares the name column with the attacks above it. A heading row starts each group. */
 .action-cols { table-layout: fixed; width: 100%; }
-.action-cols td { vertical-align: baseline; overflow-wrap: anywhere; }
+.action-cols td { vertical-align: middle; overflow-wrap: anywhere; }
 .action-cols .attack-name { padding: 0; text-align: left; }
 .action-cols .action-cols__group th { padding-top: 10px; text-align: left; text-transform: uppercase; letter-spacing: .04em; }
 .action-cols tbody:first-of-type .action-cols__group th { padding-top: 2px; }
 .action-cols .action-cols__group:hover td, .action-cols .action-cols__group th { background: none; }
 .action-cols__tool { width: 78px; }
-.action-cols--edit td:last-child { text-align: right; }
+.action-cols__uses { width: 32%; }
+.action-cols--edit .action-cols__hide { text-align: right; }
+/* Markers have no text, so a box in the cell centres them with the names of the pools and the "Cast" button. */
+.action-cols__box { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; justify-content: flex-end; text-align: right; }
+.action-use { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; justify-content: flex-end; }
+/* The standard actions are the same for everybody, so they are short marks below the rows of their group. */
+.action-cols .action-cols__standard td { padding-top: 6px; padding-bottom: 6px; }
+.action-cols .action-cols__standard:hover td { background: none; }
+.action-cols__standard .chips { align-items: center; }
 .actions-panel__note { margin: 0 0 6px; }
 .actions-add .actions-add__feature { flex: 1 1 180px; min-width: 0; }
 .actions-hidden .chip { white-space: normal; text-align: left; }
-/* On a phone the name column is too narrow for two columns, so where a row comes from stands below its name. */
+/* On a phone the name column is too narrow for more columns, so where a row comes from and its counter stand below its name. */
 @media (max-width: 520px) {
-	.action-cols tbody, .action-cols .action-cols__group, .action-cols .action-cols__group th { display: block; }
+	.action-cols tbody, .action-cols .action-cols__group, .action-cols .action-cols__group th, .action-cols .action-cols__standard, .action-cols .action-cols__standard td { display: block; }
 	.action-cols colgroup { display: none; }
-	.action-cols tbody tr:not(.action-cols__group) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--c-border-row); }
-	.action-cols tbody tr:not(.action-cols__group) td { grid-column: 1; padding-top: 0; padding-bottom: 0; border-bottom: 0; }
-	.action-cols tbody tr:not(.action-cols__group) td:nth-child(3) { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+	.action-cols .action-cols__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--c-border-row); }
+	.action-cols .action-cols__row td { grid-column: 1; padding-top: 0; padding-bottom: 0; border-bottom: 0; }
+	.action-cols .action-cols__row .action-cols__use { grid-column: 1 / span 2; }
+	.action-cols .action-cols__row .action-cols__use:empty { display: none; }
+	.action-cols__box { justify-content: flex-start; text-align: left; margin-top: 3px; }
+	.action-use { justify-content: flex-start; }
+	.action-cols .action-cols__row .action-cols__hide { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
 }
 @media (max-width: 520px) {
 	.attack-cols__name { width: 31%; }

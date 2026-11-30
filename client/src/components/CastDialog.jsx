@@ -7,7 +7,27 @@ import {Entries} from "./Entries.jsx";
 import {spellLevelLabel, spellTime, isConcentration, fmtMod} from "../lib/format.js";
 import {displayName} from "@shared/util.js";
 import {d20Expr} from "@shared/dice.js";
-import {applyCast, defaultChoice, spellRolls} from "@shared/engine/casting.js";
+import {applyCast, castChoices, defaultChoice, spellRolls} from "@shared/engine/casting.js";
+import {newState} from "@shared/character.js";
+
+/**
+ * What the "Cast" buttons of a sheet need: `open(row, block)` opens the dialog for a row of the spell list, and
+ * `cast` is what the dialog shows, or null. A cantrip costs nothing, so it asks only when it would end another
+ * concentration.
+ */
+export function useCast ({char, sheet, idx, setState}) {
+	const [cast, setCast] = useState(null);
+	const open = (row, block) => {
+		const spell = idx.spells.get(row.key);
+		const state = char.state || newState();
+		const {choices, slotsFit, spent} = castChoices({spell, row, sheet, state, ruleset: char.ruleset, block});
+		const concentration = isConcentration(spell);
+		const direct = !spell.level && !(concentration && state.concentration && state.concentration !== row.key);
+		if (direct && concentration) setState(s => applyCast(s, choices[0], {key: row.key, concentration}));
+		setCast({spell, row, choices, slotsFit, spent, done: direct ? choices[0] : null, open: Date.now()});
+	};
+	return {cast, open, close: () => setCast(null)};
+}
 
 function choiceText (t, c) {
 	const values = {level: spellLevelLabel(c.level), left: c.left, max: c.max, name: c.name, count: c.count};

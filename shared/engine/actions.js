@@ -1,7 +1,9 @@
-// What a character can do with an action, a bonus action or a reaction because of a feature, a feat or a trait.
-// The data has no field for this, so the rule text is read. The list is a help, not a ruling: the player can hide
-// a row and add one by hand. The data is untrusted, so the walk and the length of every pattern test have limits.
-import {stripTags} from "../util.js";
+// What a character can do with an action, a bonus action or a reaction: because of a feature, a feat, a trait or an
+// item, with a spell, and what everybody can do. The data has a field for this only for spells and for the standard
+// actions. For the rest, the rule text is read. The list is a help, not a ruling: the player can hide a row and add
+// one by hand. The data is untrusted, so the walk and the length of every pattern test have limits.
+import {slug, stripTags} from "../util.js";
+import {castingTimes, spellBoxes} from "./spell-list.js";
 
 /** "other" is for the rows that a player adds, such as Action Surge. The text never gives it. */
 export const ACTION_TYPES = ["action", "bonus", "reaction", "other"];
@@ -99,42 +101,157 @@ function partsOf (feature, expand) {
 	return parts;
 }
 
+/** A row of a feature, or of an item. An item can have a name of its own, which the row shows. */
+const rowOf = (feature, id, key, type, named, entries, manual) => ({id: key, featureId: id, type, name: named || feature.label || feature.name, from: named ? feature.name : null, source: feature.source, origin: feature.origin || null, entries, manual, ...(feature.chargeId ? {chargeId: feature.chargeId} : {})});
+
 /** The rows that the texts of the features give, in the order of the features. */
 export function featureActions (features, expand = null) {
 	const rows = new Map();
 	for (const feature of features || []) {
 		if (!feature?.name) continue;
 		const id = featureId(feature);
+		let found = false;
+		const add = (type, named, entries) => {
+			const key = `${id}|${lc(named)}|${type}`;
+			found = true;
+			if (!rows.has(key)) rows.set(key, rowOf(feature, id, key, type, named, entries, false));
+		};
 		for (const part of partsOf(feature, expand)) {
 			const types = new Set(part.texts.flatMap(typesOfText));
-			const named = part.name && lc(part.name) !== lc(feature.name) && !PLAIN_PART.test(part.name) ? part.name : null;
-			for (const type of types) {
-				const key = `${id}|${lc(named)}|${type}`;
-				if (rows.has(key)) continue;
-				rows.set(key, {id: key, featureId: id, type, name: named || feature.name, from: named ? feature.name : null, source: feature.source, origin: feature.origin || null, entries: named ? part.entries : feature.entries, manual: false});
-			}
+			// The named blocks of an item belong to the item: nobody looks for the "Spells" of a staff.
+			const named = !feature.whole && part.name && lc(part.name) !== lc(feature.name) && !PLAIN_PART.test(part.name) ? part.name : null;
+			for (const type of types) add(type, named, named ? part.entries : feature.entries);
 		}
+		// A rule of the book that the text of the entry does not repeat.
+		if (!found && feature.otherwise) add(feature.otherwise, null, feature.entries);
 	}
 	return [...rows.values()];
 }
 
+// -------------------------------------------------------------------------------------------------
+// Items
+
 /**
- * The action list of a sheet: the rows of the texts and the rows that the player added, without the hidden ones.
- * `hidden` holds the rows that the player can show again.
+ * The items whose texts count: the ones in use, and every potion, which is never "equipped". The Dungeon Master's
+ * Guide of each ruleset says what drinking a potion costs, and most potions do not repeat it. An oil can take longer.
  */
-export function actionList (features, own, expand = null) {
-	const found = featureActions(features, expand);
-	const byKey = new Map(found.map(row => [row.id, row]));
-	const byFeature = new Map();
-	for (const feature of features || []) if (feature?.name && !byFeature.has(featureId(feature))) byFeature.set(featureId(feature), feature);
-	for (const {feature: id, type} of own?.added || []) {
-		const feature = byFeature.get(id);
-		const key = `${id}||${type}`;
-		if (!feature || byKey.has(key)) continue;
-		byKey.set(key, {id: key, featureId: id, type, name: feature.name, from: null, source: feature.source, origin: feature.origin || null, entries: feature.entries, manual: true});
+export function actionItems (inventory, ruleset = "2024") {
+	return (inventory || []).filter(it => it.qty > 0 && (it.active || it.type === "P")).map(it => {
+		const name = it.dataName || it.name;
+		const drink = it.type === "P" && !/^oil\b/i.test(name);
+		return {name, label: it.name, source: it.source, classKey: "item", whole: true, entries: it.entries || [], origin: {type: "item", name: it.name}, ...(it.chargeId ? {chargeId: it.chargeId} : {}), ...(drink ? {otherwise: ruleset === "2014" ? "action" : "bonus"} : {})};
+	});
+}
+
+// -------------------------------------------------------------------------------------------------
+// Spells
+
+const QUICK = new Set(["bonus", "reaction"]);
+
+/**
+ * The spells of the Spells tab that cost a bonus action or a reaction, and the spells of items that cost an action.
+ * Other spells that cost an action are too many for this list, and the Spells tab has them. `result` needs the
+ * spellcasting of the sheet and the pools.
+ */
+export function spellActions (result, idx) {
+	const {boxes, other} = spellBoxes(result, idx);
+	const rows = new Map();
+	for (const {block, groups} of [...boxes, ...(other ? [{block: null, groups: other.groups}] : [])]) {
+		for (const spellRow of groups.flatMap(g => g.rows)) {
+			// A wizard casts an unprepared book spell only as a ritual, which takes ten minutes more.
+			if (spellRow.from?.type === "spellbook") continue;
+			const sp = idx.spells.get(spellRow.key);
+			for (const {type} of castingTimes(sp)) {
+				if (!QUICK.has(type) && !(type === "action" && spellRow.from?.type === "item")) continue;
+				const id = `spell:${spellRow.key}|${lc(spellRow.from?.type)}|${lc(spellRow.from?.name)}|${type}`;
+				if (rows.has(id)) continue;
+				const when = sp.time.find(t => t?.unit === type)?.condition;
+				rows.set(id, {id, featureId: `spell:${spellRow.key}`, type, name: sp.name, from: null, source: sp.source, origin: {type: "spell", name: (spellRow.from ? spellRow.from.name : block?.className) || "", fromType: spellRow.from?.type || null}, entries: sp.entries || [], manual: false,
+					spell: {key: spellRow.key, level: sp.level, row: spellRow, classKey: block?.classKey || null, when: when ? stripTags(String(when)).slice(0, 200) : null}});
+			}
+		}
 	}
+	return [...rows.values()].sort((a, b) => a.spell.level - b.spell.level || a.name.localeCompare(b.name));
+}
+
+// -------------------------------------------------------------------------------------------------
+// Standard actions
+
+/** What every character can do, from the core book of the ruleset. */
+export function standardActions (actions, ruleset) {
+	const book = ruleset === "2024" ? "xphb" : "phb";
+	const rows = [];
+	for (const action of actions || []) {
+		if (!action?.name || lc(action.source) !== book) continue;
+		const units = new Set((Array.isArray(action.time) ? action.time : []).map(t => lc(t?.unit)));
+		for (const type of ["action", "bonus", "reaction"]) if (units.has(type)) rows.push({id: `standard:${lc(action.name)}|${type}`, type, name: action.name, source: action.source, entries: action.entries || []});
+	}
+	return rows.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// -------------------------------------------------------------------------------------------------
+// Counters
+
+/** Pools that several features share. A row that spends from one shows its counter. */
+const SHARED_POOLS = new Map([
+	["focus points", "focus points?"], ["ki points", "ki points?"], ["sorcery points", "sorcery points?"],
+	["channel divinity", "channel divinity"], ["wild shape", "wild shape"], ["bardic inspiration", "bardic inspiration"],
+	["superiority dice", "superiority (?:die|dice)"], ["psionic energy dice", "psionic energy (?:die|dice)"],
+]);
+const SPENDS = new Map([...SHARED_POOLS].map(([name, term]) => [name, new RegExp(`\\b(?:expend|spend|use|using|transform)\\b[^.]{0,60}\\b${term}`)]));
+
+const textOf = (node, out = [], depth = 0) => {
+	if (typeof node === "string") out.push(node);
+	else if (node && typeof node === "object" && depth < MAX_DEPTH) for (const child of Object.values(node)) textOf(child, out, depth + 1);
+	return out;
+};
+
+/** The uses of a spell outside the spell slots, as castChoices pays them: charges of its item and free uses. */
+function spellResources (spell, resources) {
+	const {from, usage = []} = spell.row;
+	const charges = from?.type === "item" && usage.some(u => u.id === "charge" || u.id === "charges") ? resources.find(r => r.origin?.type === "item" && r.origin.name === from.name) : null;
+	const free = usage.some(u => ["longRest", "shortRest", "per"].includes(u.id)) ? resources.find(r => r.id === `res:spell:${slug(spell.key)}`) : null;
+	return [charges, free].filter(Boolean).map(r => r.id);
+}
+
+/** The ids of the resources of the sheet that a row uses: its own uses, a shared pool, or the charges of its item. */
+export function rowResources (row, resources) {
+	if (row.spell) return spellResources(row.spell, resources);
+	if (row.chargeId) return resources.some(r => r.id === row.chargeId) ? [row.chargeId] : [];
+	if (row.origin?.type === "item") return [];
+	const names = [row.name, row.from].filter(Boolean).map(lc);
+	const text = lc(stripTags(textOf(row.entries).join(" ").slice(0, MAX_TEXT)));
+	return resources.filter(r => {
+		if (r.origin?.type === "item") return false;
+		const name = lc(r.name).replace(/\s*\(.*\)$/, "");
+		// "Rages" of the class table is the counter of Rage.
+		if (names.some(n => n === name || `${n}s` === name || n === lc(r.origin?.name))) return true;
+		return Boolean(SPENDS.get(name)?.test(text));
+	}).map(r => r.id);
+}
+
+// -------------------------------------------------------------------------------------------------
+// The list of a sheet
+
+/**
+ * The action list of a sheet: the rows of the texts of features and items, the rows that the player added and the
+ * spells, without the hidden ones. `hidden` holds the rows that the player can show again. `sources` are the
+ * features and the items.
+ */
+export function actionList (sources, own, expand = null, spells = []) {
+	const byKey = new Map(featureActions(sources, expand).map(row => [row.id, row]));
+	const bySource = new Map();
+	for (const source of sources || []) if (source?.name && !bySource.has(featureId(source))) bySource.set(featureId(source), source);
+	for (const {feature: id, type} of own?.added || []) {
+		const source = bySource.get(id);
+		const key = `${id}||${type}`;
+		if (!source || byKey.has(key)) continue;
+		byKey.set(key, rowOf(source, id, key, type, null, source.entries, true));
+	}
+	// An item whose text gives an action has its row already, so its spells that cost an action add nothing.
+	const items = new Set([...byKey.values()].filter(row => row.origin?.type === "item" && row.type === "action").map(row => row.origin.name));
 	const hidden = new Set(own?.hidden || []);
-	const all = [...byKey.values()];
+	const all = [...byKey.values(), ...spells.filter(row => !(row.type === "action" && items.has(row.origin.name)))];
 	return {rows: all.filter(row => !hidden.has(row.id)), hidden: all.filter(row => hidden.has(row.id))};
 }
 

@@ -2858,17 +2858,21 @@ test("actions: the main tab lists what the features give, and the player hides r
 	await page.getByRole("tab", {name: "Main"}).click();
 	const box = page.locator(".actions-panel");
 	const groups = box.locator(".action-cols__group th");
-	const rows = box.locator("tbody tr:not(.action-cols__group)");
-	await expect(groups).toHaveText(["Bonus Action"]);
+	const rows = box.locator(".action-cols__row");
+	// Standard actions give the groups "Action" and "Reaction", also without a row of a feature.
+	await expect(groups).toHaveText(["Action", "Bonus Action", "Reaction"]);
 	await expect(rows).toHaveCount(1);
 	await expect(rows.first()).toContainText("Second Wind");
 	await expect(rows.first()).toContainText("Fighter 1");
 
 	// The second column starts where the one of the attacks above does.
-	const secondColumn = table => table.locator("tbody tr:not(.action-cols__group) td:nth-child(2)").first().evaluate(cell => Math.round(cell.getBoundingClientRect().x));
+	const secondColumn = table => table.locator("tbody tr:not(.action-cols__group):not(.action-cols__standard) td:nth-child(2)").first().evaluate(cell => Math.round(cell.getBoundingClientRect().x));
 	expect(await secondColumn(box.locator(".action-cols"))).toBe(await secondColumn(page.locator(".attack-cols").first()));
 
-	await box.getByRole("button", {name: "Second Wind"}).click();
+	// The row has the counter of its own uses.
+	await expect(rows.first().getByRole("group", {name: "Uses of Second Wind"}).locator(".pip")).toHaveCount(2);
+
+	await rows.first().locator(".attack-name").click();
 	const dialog = page.getByRole("dialog");
 	await expect(dialog).toContainText("As a Bonus Action, you catch your breath.");
 	await dialog.locator(".modal__close").click();
@@ -2882,24 +2886,62 @@ test("actions: the main tab lists what the features give, and the player hides r
 	await box.getByLabel("Group").selectOption({label: "Other"});
 	await box.getByRole("button", {name: "Add", exact: true}).click();
 	await box.getByRole("button", {name: "Done"}).click();
-	await expect(groups).toHaveText(["Other"]);
+	await expect(groups).toHaveText(["Action", "Reaction", "Other"]);
 	await expect(box.getByRole("button", {name: "Hide Action Surge"})).toHaveCount(0);
 
 	// The server keeps both changes.
 	await page.waitForTimeout(1500);
 	await page.reload();
-	await expect(groups).toHaveText(["Other"]);
+	await expect(groups).toHaveText(["Action", "Reaction", "Other"]);
 	await expect(rows.first()).toContainText("Action Surge");
 	await box.getByRole("button", {name: "Edit"}).click();
 	await box.getByRole("button", {name: "Show Second Wind again"}).click();
-	await expect(groups).toHaveText(["Bonus Action", "Other"]);
+	await expect(groups).toHaveText(["Action", "Bonus Action", "Reaction", "Other"]);
 	await box.getByRole("button", {name: "Remove Action Surge"}).click();
-	await expect(groups).toHaveText(["Bonus Action"]);
+	await expect(groups).toHaveText(["Action", "Bonus Action", "Reaction"]);
 
 	// On a phone, where a row comes from stands below its name, and nothing scrolls sideways.
 	await page.setViewportSize({width: 390, height: 844});
 	await noSideScrollNow();
 	const top = locator => locator.evaluate(el => el.getBoundingClientRect().top);
 	expect(await top(rows.first().locator("td").nth(1))).toBeGreaterThan(await top(rows.first().locator("td").nth(0)) + 5);
+	await page.setViewportSize({width: 1280, height: 720});
+});
+
+test("actions: standard actions, quick spells with their cast button, spells of items and shared counters", async () => {
+	await importCharacter(priestCharacter("Action Priest"));
+	await page.getByRole("tab", {name: "Main"}).click();
+	const box = page.locator(".actions-panel");
+	const row = name => box.locator(".action-cols__row").filter({has: page.locator(".attack-name b", {hasText: new RegExp(`^${name}$`)})});
+	await expect(row("Quick Word")).toContainText("1st-level spell · Priest");
+	await expect(row("Parry Ward")).toContainText("1st-level spell · Dawn · which you take when a test fails");
+	// A spell that costs an action stays on the Spells tab, unless an item gives it.
+	await expect(row("Grow Test")).toHaveCount(0);
+	await expect(row("Spark")).toContainText("Wand of Test Sparks");
+
+	// The standard actions of the core book of this ruleset, and only those.
+	const standard = box.locator(".action-cols__standard");
+	await expect(standard.getByRole("button")).toHaveText(["Test Sprint", "Test Swat"]);
+	await standard.getByRole("button", {name: "Test Sprint"}).click();
+	const dialog = page.getByRole("dialog");
+	await expect(dialog).toContainText("A test action that everybody has.");
+	await dialog.locator(".modal__close").click();
+
+	// "Cast" in a row is the "Cast" of the Spells tab.
+	await row("Quick Word").getByRole("button", {name: "Cast Quick Word"}).click();
+	await dialog.getByRole("button", {name: "Cast", exact: true}).click();
+	await expect(dialog).toContainText("Cast with a 1st-level spell slot.");
+	await dialog.locator(".modal__close").click();
+
+	// The charges of the wand are one counter: in each row of its spells and in the resources.
+	const pressed = locator => locator.locator('.pip[aria-pressed="true"]');
+	await expect(pressed(row("Spark"))).toHaveCount(0);
+	await row("Spark").getByRole("button", {name: "Wand of Test Sparks for Spark 1", exact: true}).click();
+	await expect(pressed(row("Spark"))).toHaveCount(1);
+	await expect(pressed(row("Fireflies"))).toHaveCount(1);
+	await expect(pressed(page.locator(".panel", {has: page.getByRole("heading", {name: "Resources"})}).locator("li", {hasText: "Wand of Test Sparks"}))).toHaveCount(1);
+
+	await page.setViewportSize({width: 390, height: 844});
+	await noSideScrollNow();
 	await page.setViewportSize({width: 1280, height: 720});
 });

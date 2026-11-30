@@ -49,6 +49,35 @@ test("the action list reads the actions of classes, parts of features and chosen
 	assert.ok(of(stars, "bonus").includes("Archer"), of(stars, "bonus").join());
 });
 
+test("the action list has the standard actions, quick spells, items, potions and the counters", opts, () => {
+	const abil = {str: 14, dex: 14, wis: 16, cha: 16};
+	const sheetOf = o => ev({base: abil, ...o}).sheet;
+	const held = (...refs) => refs.map((ref, i) => ({id: `i${i}`, ref, qty: 1, equipped: true, attuned: true}));
+	const counters = (sheet, name) => (sheet.actions.rows.find(r => r.name === name)?.uses || []).map(id => sheet.resources.find(r => r.id === id).name);
+	const standard = (ruleset, type) => sheetOf({ruleset, levels: []}).standardActions.filter(a => a.type === type).map(a => a.name);
+	assert.deepEqual([standard("2024", "bonus"), standard("2024", "reaction")], [["Two-Weapon Fighting"], ["Opportunity Attack"]]);
+	assert.ok(standard("2024", "action").includes("Utilize") && !standard("2024", "action").includes("Use an Object"));
+	assert.ok(standard("2014", "action").includes("Use an Object") && !standard("2014", "action").includes("Utilize"));
+
+	const cleric = sheetOf({levels: lv("cleric|xphb", 5), pools: {"spells:cleric|xphb:prepared": ["healing word|xphb", "bless|xphb"]}, inventory: held("wand of magic missiles|xdmg")});
+	// The spells come by level and name. Bless costs an action, so it stays on the Spells tab.
+	assert.deepEqual(cleric.actions.rows.filter(r => r.spell).map(r => [r.type, r.name, r.origin.name]), [["bonus", "Healing Word", "Cleric"], ["action", "Magic Missile", "Wand of Magic Missiles"]]);
+	assert.deepEqual([counters(cleric, "Magic Missile"), counters(cleric, "Turn Undead")], [["Wand of Magic Missiles"], ["Channel Divinity"]]);
+	// The 2014 wand says "you can use an action", so it has a row of its own and its spell adds none.
+	const old = sheetOf({ruleset: "2014", levels: lv("rogue|phb", 3), inventory: held("wand of magic missiles|dmg")});
+	assert.deepEqual(old.actions.rows.filter(r => r.origin.type === "item" || r.spell).map(r => [r.type, r.name]), [["action", "Wand of Magic Missiles"]]);
+
+	// A potion counts without being equipped. The 2014 text names no action, so the rule of the book does.
+	const drink = (ruleset, ref) => sheetOf({ruleset, levels: [], inventory: [{id: "p", ref, qty: 2}]}).actions.rows.map(r => [r.type, r.name]);
+	assert.deepEqual([drink("2014", "potion of healing|dmg"), drink("2024", "potion of healing|xdmg")], [[["action", "Potion of Healing"]], [["bonus", "Potion of Healing"]]]);
+
+	const monk = sheetOf({levels: lv("monk|xphb", 5)});
+	assert.deepEqual([counters(monk, "Flurry of Blows"), counters(monk, "Slow Fall")], [["Focus Points"], []]);
+	assert.deepEqual(counters(sheetOf({levels: lv("barbarian|xphb", 3)}), "Rage"), ["Rages"]);
+	assert.deepEqual(counters(sheetOf({levels: lv("fighter|xphb", 3)}), "Second Wind"), ["Second Wind"]);
+	assert.deepEqual(counters(sheetOf({levels: lv("paladin|xphb", 5)}), "Lay on Hands"), ["Lay on Hands (pool)"]);
+});
+
 test("every subclass at level 20 gives a short action list with names and types", opts, () => {
 	let sheets = 0;
 	for (const sc of idx.subclasses.values()) {

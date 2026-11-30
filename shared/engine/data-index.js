@@ -59,6 +59,7 @@ export function createIndex (bundle) {
 		magicvariants: mapBy(bundle.magicvariant, e => entKey(e.name, e.inherits?.source || e.source || "DMG")),
 		languages: mapBy(bundle.language, e => entKey(e.name, e.source)),
 		conditions: mapBy([...(bundle.condition || []), ...(bundle.status || [])], e => entKey(e.name, e.source)),
+		actions: bundle.action || [],
 		itemProperties: mapBy(bundle.itemProperty, e => `${lc(e.abbreviation)}|${lc(e.source)}`),
 		itemMasteries: mapBy(bundle.itemMastery, e => entKey(e.name, e.source)),
 		itemTypes: mapBy(bundle.itemType, e => `${lc(e.abbreviation)}|${lc(e.source)}`),
