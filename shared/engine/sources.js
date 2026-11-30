@@ -40,6 +40,28 @@ export function fitsRuleset (ent, ruleset, idxLookup) {
 	return true;
 }
 
+const SPELLS_2024 = new WeakMap();
+function spellNames2024 (idx) {
+	let set = SPELLS_2024.get(idx);
+	if (!set) {
+		set = new Set();
+		for (const sp of idx.spells.values()) if (idx.sourceById.get(lc(sp.source))?.edition === "2024") set.add(lc(sp.name));
+		SPELLS_2024.set(idx, set);
+	}
+	return set;
+}
+
+/**
+ * Spells of the other edition are hidden: 2024 books in 2014 games, and in 2024 games the 2014 versions of spells
+ * that were reprinted in a 2024 book.
+ */
+export function spellFitsRuleset (idx, sp, ruleset) {
+	const ed = idx.sourceById.get(lc(sp.source))?.edition;
+	if (ruleset === "2014") return ed !== "2024";
+	if (ed === "2024") return true;
+	return !spellNames2024(idx).has(lc(sp.name));
+}
+
 /**
  * The ids of all sources of one rules year ("2014" or "2024"), for the buttons in the source lists. A source
  * with content of both years counts for each. Unearthed Arcana (playtest material) stays out. The caller

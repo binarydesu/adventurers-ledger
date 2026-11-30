@@ -125,13 +125,16 @@ function parseKey (v) {
 /** A new loot item. `id` comes from the caller (the server makes it). */
 export function parseNewItem (input, id) {
 	if (!isObj(input)) throw new TreasuryError("item must be an object");
-	return {
+	const item = {
 		id,
 		name: parseName(input.name),
 		qty: safeInt(input.qty ?? 1, 1, TREASURY_LIMITS.itemQty, "quantity"),
 		note: parseNote(input.note),
 		key: parseKey(input.key),
 	};
+	// The spell of a spell scroll. Only an item from the item list is a scroll. Only items with a spell get the field.
+	const spell = item.key ? parseKey(input.spell) : null;
+	return spell ? {...item, spell} : item;
 }
 
 /**
@@ -186,6 +189,8 @@ export function applyItemPatch (item, input) {
 	if (Object.hasOwn(input, "qty")) next.qty = safeInt(input.qty, 1, next.contents ? 1 : TREASURY_LIMITS.itemQty, "quantity");
 	if (Object.hasOwn(input, "note")) next.note = parseNote(input.note);
 	if (Object.hasOwn(input, "key")) next.key = parseKey(input.key);
+	// The spell belongs to the scroll. Another item holds none.
+	if (next.key !== item.key) delete next.spell;
 	return next;
 }
 
@@ -225,6 +230,7 @@ export function creditCoins (charData, coins) {
  * The character with `qty` of a loot item in its inventory. Input is not changed.
  * An item with a key from the item index becomes a normal entry (and joins an entry of the same item).
  * An item without a key becomes a custom item with the note as its description.
+ * A spell scroll keeps its spell, and joins only a scroll with the same spell.
  * `bag` makes a new entry that is a bag. `container` is the id of the bag that the item goes into.
  * An item joins only an entry in the same place that is no bag.
  */
@@ -233,7 +239,7 @@ export function creditItem (charData, item, qty, entryId, {bag = false, containe
 	const inv = Array.isArray(next.inventory) ? next.inventory : [];
 	const place = {...(bag ? {bag: true} : {}), ...(container ? {container} : {})};
 	if (item.key && !bag) {
-		const same = inv.find(e => e.ref === item.key && !e.custom && !e.variant && !e.bag && (e.container ?? null) === container && !inv.some(x => x.container === e.id));
+		const same = inv.find(e => e.ref === item.key && (e.spell ?? null) === (item.spell ?? null) && !e.custom && !e.variant && !e.bag && (e.container ?? null) === container && !inv.some(x => x.container === e.id));
 		if (same) {
 			const n = (same.qty ?? 1) + qty;
 			if (n > TREASURY_LIMITS.itemQty) throw new TreasuryError("the character cannot carry that many");
@@ -243,7 +249,7 @@ export function creditItem (charData, item, qty, entryId, {bag = false, containe
 		}
 	}
 	if (inv.length >= TREASURY_LIMITS.inventory) throw new TreasuryError("the inventory of the character is full");
-	if (item.key) inv.push({id: entryId, ref: item.key, qty, equipped: false, attuned: false, notes: item.note, ...place});
+	if (item.key) inv.push({id: entryId, ref: item.key, qty, equipped: false, attuned: false, notes: item.note, ...(item.spell ? {spell: item.spell} : {}), ...place});
 	else inv.push({id: entryId, custom: {name: item.name, description: item.note}, qty, equipped: false, attuned: false, notes: null, ...place});
 	next.inventory = inv;
 	return next;

@@ -187,6 +187,8 @@ function collectSpells (result) {
 			const kind = id.split(":").pop();
 			for (const v of pool.value) set(v, {method, classKey: block.classKey, prepared: kind === "cantrips" || kind === "book" ? 0 : 1});
 		}
+		// The spellbook also has the spells that were copied into it.
+		for (const v of block.spellbook || []) set(v, {method, classKey: block.classKey, prepared: 0});
 		for (const v of block.alwaysPrepared) set(v, {method, classKey: block.classKey, prepared: 2});
 		for (const v of block.bonusKnown) set(v, {method, classKey: block.classKey, prepared: 1});
 	}
@@ -300,7 +302,7 @@ export function exportFoundryActor (char, result, idx) {
 			identifier: slug(item.name),
 		};
 		const magic = item.rarity && item.rarity !== "none" ? ["mgc"] : [];
-		const flags = entry.custom ? {custom: true} : entry.variant ? {variant: entry.variant, base: entry.base} : {ref: entry.ref};
+		const flags = entry.custom ? {custom: true} : entry.variant ? {variant: entry.variant, base: entry.base} : {ref: entry.ref, ...(entry.spell ? {spell: entry.spell} : {})};
 		const place = places.get(entry.id);
 		const custom = entry.custom ? {description: {value: textToHtml(entry.custom.description || ""), chat: ""}, source: {book: "", page: "", custom: "", license: "", rules: ruleset}} : {};
 		// A bag that is also a weapon or armor keeps that type. Its contents then stay outside.
@@ -371,7 +373,7 @@ export function exportFoundryActor (char, result, idx) {
 		abilities: {method: char.abilities?.method, base: char.abilities?.base, ...(Array.isArray(char.abilities?.rolled) ? {rolled: char.abilities.rolled} : {})},
 		species: char.species?.key ?? null, background: char.background?.key ?? null, backgroundCustomName: char.background?.customName ?? null,
 		levels: char.levels, subclasses: char.subclasses, choices: char.choices, pools: char.pools,
-		customModifiers: char.customModifiers, customResources: char.customResources,
+		customModifiers: char.customModifiers, customResources: char.customResources, ...(char.copiedSpells ? {copiedSpells: char.copiedSpells} : {}),
 		details: {allies: d.allies ?? null, notes: d.notes ?? null, player: d.player ?? null},
 	};
 

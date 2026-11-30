@@ -1889,6 +1889,156 @@ test("spells: the spellbook lists what a caster could prepare, only for reading"
 	await expect(page.getByRole("button", {name: /^Spellbook:/})).toHaveCount(0);
 });
 
+/** A level 3 wizard with spell scrolls. The numbers of the test scrolls make some rolls certain. */
+function scrollReader () {
+	const scroll = (id, level, spell, extra = {}) => ({id, ref: `test scroll (level ${level})|tst`, qty: 1, ...(spell ? {spell} : {}), ...extra});
+	return {
+		...newCharacter({ruleset: "2024", name: "Scroll Reader"}),
+		species: {key: "testling|tst"},
+		abilities: {method: "manual", base: {str: 8, dex: 14, con: 14, int: 16, wis: 12, cha: 10}},
+		levels: [1, 2, 3].map(() => ({class: "wizard|tst", hp: null})),
+		choices: {"L1:class:skill:0": ["arcana", "history"]},
+		pools: {"spells:wizard|tst:book": ["shield wall|tst"], "spells:wizard|tst:prepared": ["shield wall|tst"]},
+		currency: {cp: 0, sp: 0, ep: 0, gp: 60, pp: 0},
+		inventory: [
+			{id: "knife", ref: "dagger|tst", qty: 1},
+			{id: "case", custom: {name: "Scroll case"}, bag: true, qty: 1},
+			scroll("blank", 1, null, {qty: 2}),
+			scroll("high", 3, "fireflies|tst", {container: "case"}),
+			scroll("blur", 2, "blur test|tst"),
+			scroll("holy", 1, "mend wounds|tst"),
+		],
+	};
+}
+
+const scrollRow = text => page.locator(".inv-table tbody tr").filter({hasText: text});
+
+/** The x positions of the cells of all rows, and of the names and of the lines of the scrolls below them. */
+const measureScrollRows = () => page.evaluate(() => {
+	const x = el => Math.round(el.getBoundingClientRect().x * 10) / 10;
+	const rows = [...document.querySelectorAll(".inv-table tbody tr")];
+	return {
+		cells: rows.map(row => [...row.cells].map(x).join()),
+		lines: [...document.querySelectorAll(".inv-scroll")].map(line => {
+			const main = line.parentElement;
+			return x(line) - x(main.querySelector(":scope > .rd__ref"));
+		}),
+	};
+});
+
+test("spell scrolls: choose the spell of a scroll, and see whether the character can read it", async () => {
+	await importCharacter(scrollReader());
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	const high = scrollRow("Fireflies");
+	await expect(high.locator(".inv-scroll .pill")).toHaveText("Ability check: INT DC 30");
+	await expect(high.locator(".inv-scroll")).toContainText("Save DC 16 · Attack +8");
+	const holy = scrollRow("Mend Wounds");
+	await expect(holy.locator(".inv-scroll .pill")).toHaveText("Unreadable");
+	await expect(holy.getByRole("button", {name: /^(Use|Copy)/})).toHaveCount(0);
+	await expect(scrollRow("Blur Test").locator(".inv-scroll .pill")).toHaveText("Readable");
+
+	const blank = scrollRow("No spell chosen");
+	await expect(blank).toHaveCount(1);
+	await expect(blank.getByRole("button", {name: /^Use/})).toHaveCount(0);
+	await blank.getByRole("button", {name: "Choose spell: Test Scroll (Level 1)"}).click();
+	const picker = page.getByRole("dialog", {name: "Spell on the scroll: Test Scroll (Level 1)"});
+	const listed = name => picker.locator(".flist__table tbody tr").filter({has: page.locator(".flist__name", {hasText: new RegExp(`^${name}$`)})});
+	await expect(listed("Bolt")).toHaveCount(1);
+	// Only spells of the level of the scroll, also those of other classes.
+	await expect(listed("Mend Wounds")).toHaveCount(1);
+	for (const name of ["Fireflies", "Burst", "Spark"]) await expect(listed(name)).toHaveCount(0);
+	await picker.getByRole("searchbox").fill("bol");
+	await expect(picker.locator(".flist__table tbody tr")).toHaveCount(1);
+	await listed("Bolt").getByRole("button", {name: "Choose"}).click();
+	await expect(picker).toHaveCount(0);
+	const bolt = scrollRow("Bolt");
+	await expect(bolt.locator(".inv-scroll .pill")).toHaveText("Readable");
+	await expect(bolt.locator(".inv-scroll")).toContainText("Save DC 12 · Attack +4");
+	await expect(bolt.getByRole("button", {name: "Use scroll: Bolt"})).toBeVisible();
+	await expect(bolt.getByRole("button", {name: "Copy into spellbook: Bolt"})).toBeVisible();
+
+	// The lines do not move a column, and they start below the name. On a phone nothing scrolls sideways.
+	for (const width of [1280, 390]) {
+		await page.setViewportSize({width, height: 844});
+		const measured = await measureScrollRows();
+		const full = measured.cells.filter(c => c.split(",").length === 5);
+		expect(new Set(full).size, `columns at ${width}`).toBe(1);
+		expect(measured.lines).toHaveLength(4);
+		expect(measured.lines.every(d => Math.abs(d) <= 0.5), `lines at ${width}: ${measured.lines}`).toBe(true);
+		await noSideScrollNow();
+	}
+	await page.setViewportSize({width: 1280, height: 720});
+});
+
+test("spell scrolls: a failed check loses the scroll, and a spell with concentration starts it", async () => {
+	await page.getByRole("button", {name: "Use scroll: Fireflies"}).click();
+	const dialog = page.getByRole("dialog", {name: "Use scroll: Fireflies"});
+	await expect(dialog).toContainText("ability check with Intelligence (+3) against DC 30");
+	// The buttons stay in view in a low window.
+	await page.setViewportSize({width: 390, height: 420});
+	for (const name of ["Cancel", "Roll and use scroll"]) await expect(dialog.getByRole("button", {name, exact: true})).toBeInViewport();
+	await noSideScrollNow();
+	await page.setViewportSize({width: 1280, height: 720});
+	await dialog.getByRole("button", {name: "Cancel"}).click();
+	await expect(scrollRow("Fireflies")).toHaveCount(1);
+
+	await page.getByRole("button", {name: "Use scroll: Fireflies"}).click();
+	await dialog.getByRole("button", {name: "Roll and use scroll"}).click();
+	await expect(dialog.getByRole("status")).toContainText(/You rolled \d+ against DC 30: failure\./);
+	await expect(dialog.getByRole("status")).toContainText("It disappeared from the scroll with no other effect.");
+	await dialog.getByRole("button", {name: "Close", exact: true}).last().click();
+	await expect(dialog).toHaveCount(0);
+	await expect(scrollRow("Fireflies")).toHaveCount(0);
+	await expect(page.getByText("Scroll: Fireflies (check, DC 30)").first()).toBeAttached();
+
+	await page.getByRole("button", {name: "Use scroll: Blur Test"}).click();
+	const blur = page.getByRole("dialog", {name: "Use scroll: Blur Test"});
+	await expect(blur).toContainText("the sheet starts your concentration");
+	await blur.getByRole("button", {name: "Use scroll", exact: true}).click();
+	await expect(blur.getByRole("status")).toContainText("You now concentrate on Blur Test.");
+	await blur.getByRole("button", {name: "Close", exact: true}).last().click();
+	await expect(scrollRow("Blur Test")).toHaveCount(0);
+	await page.getByRole("tab", {name: "Spells"}).click();
+	await expect(page.getByTestId("concentration-banner")).toContainText("Blur Test");
+});
+
+test("spell scrolls: a wizard copies a scroll into the spellbook and pays for it", async () => {
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	await page.getByRole("button", {name: "Copy into spellbook: Bolt"}).click();
+	const dialog = page.getByRole("dialog", {name: "Copy into spellbook: Bolt"});
+	await expect(dialog.locator(".scroll-dialog__facts dd")).toHaveText(["2 h", "50 gp (you have 60 gp)", "Intelligence (Arcana) +5 against DC 2"]);
+	await expect(dialog).toContainText("The scroll is destroyed, whether the check succeeds or fails.");
+	await dialog.getByRole("button", {name: "Roll and copy"}).click();
+	await expect(dialog.getByRole("status")).toContainText("Bolt is in your spellbook now.");
+	await expect(dialog.getByRole("status")).toContainText("You paid 50 gp. The copy takes 2 h.");
+	await dialog.getByRole("button", {name: "Close", exact: true}).last().click();
+	// One scroll of the two is gone. A spell in the book is not offered again.
+	const bolt = scrollRow("Bolt");
+	await expect(bolt.getByRole("spinbutton")).toHaveValue("1");
+	await expect(bolt.getByRole("button", {name: "Use scroll: Bolt"})).toBeVisible();
+	await expect(bolt.getByRole("button", {name: /^Copy into spellbook/})).toHaveCount(0);
+
+	await page.waitForTimeout(1200);
+	await page.reload();
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	await expect(bolt.getByRole("spinbutton")).toHaveValue("1");
+	await expect(bolt.getByRole("button", {name: /^Copy into spellbook/})).toHaveCount(0);
+	await expect(page.locator("label", {hasText: "GP"}).locator("input")).toHaveValue("10");
+	await page.getByRole("tab", {name: "Spells"}).click();
+	await expect(page.locator(".spell-box")).toContainText("Spellbook (Wizard): 2");
+
+	// Too few coins: the dialog says so, and nothing can happen.
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	await bolt.getByRole("button", {name: "Change spell: Test Scroll (Level 1)"}).click();
+	await page.getByRole("dialog").locator(".flist__table tbody tr").filter({has: page.locator(".flist__name", {hasText: /^Veil$/})}).getByRole("button", {name: "Choose"}).click();
+	await page.getByRole("button", {name: "Copy into spellbook: Veil"}).click();
+	const poor = page.getByRole("dialog", {name: "Copy into spellbook: Veil"});
+	await expect(poor).toContainText("You do not have enough coins for the copy.");
+	await expect(poor.getByRole("button", {name: "Roll and copy"})).toBeDisabled();
+	await poor.getByRole("button", {name: "Cancel"}).click();
+	await expect(scrollRow("Veil").getByRole("spinbutton")).toHaveValue("1");
+});
+
 test("print view renders", async () => {
 	await page.goto("/#/");
 	await page.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Print"}).click();

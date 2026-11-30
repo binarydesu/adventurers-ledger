@@ -316,7 +316,7 @@ export function buildSheetPdf ({char, result, idx, t, paper = "a4"}) {
 			const keysOf = k => list(poolMap.get(k)?.value);
 			const groups = [
 				[null, [...keysOf(`spells:${b.classKey}:cantrips`), ...keysOf(`spells:${b.classKey}:prepared`), ...keysOf(`spells:${b.classKey}:known`), ...list(b.alwaysPrepared)]],
-				[t("pdf.spellbook"), keysOf(`spells:${b.classKey}:book`)],
+				[t("pdf.spellbook"), [...keysOf(`spells:${b.classKey}:book`), ...list(b.spellbook)]],
 			];
 			for (const [label, keys] of groups) {
 				const spells = [];

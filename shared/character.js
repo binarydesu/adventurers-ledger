@@ -229,6 +229,22 @@ export function validateCharacter (input) {
 		}
 	}
 
+	// The spells that were copied into a spellbook, for each class. Only a character with such spells gets the field.
+	if (c.copiedSpells != null) {
+		if (!isObj(c.copiedSpells)) throw new ValidationError("must be an object", "copiedSpells");
+		const entries = Object.entries(c.copiedSpells);
+		if (entries.length > 20) throw new ValidationError("too many spellbooks", "copiedSpells");
+		const books = [];
+		for (const [k, v] of entries) {
+			if (k === "__proto__") throw new ValidationError("invalid class", "copiedSpells");
+			if (!Array.isArray(v) || v.length > LIMITS.poolItems) throw new ValidationError("invalid spell list", `copiedSpells.${k}`);
+			const list = [...new Set(v.map((x, i) => key(x, `copiedSpells.${k}[${i}]`)).filter(Boolean))];
+			if (list.length) books.push([key(k, "copiedSpells"), list]);
+		}
+		// fromEntries also takes a name of Object.prototype, which the frozen prototype refuses on assignment.
+		if (books.length) out.copiedSpells = Object.fromEntries(books);
+	}
+
 	if (!Array.isArray(c.inventory ?? [])) throw new ValidationError("must be an array", "inventory");
 	if ((c.inventory || []).length > LIMITS.inventory) throw new ValidationError("too many items", "inventory");
 	const inventory = (c.inventory || []).map((e, i) => {
@@ -247,6 +263,8 @@ export function validateCharacter (input) {
 			item.variant = key(e.variant, `inventory[${i}].variant`);
 			item.base = key(e.base, `inventory[${i}].base`);
 		} else item.ref = key(e.ref, `inventory[${i}].ref`);
+		// The spell of a spell scroll. Only an item of the item list is a scroll.
+		if (item.ref && e.spell != null && e.spell !== "") item.spell = key(e.spell, `inventory[${i}].spell`);
 		// Bags. Only entries that use them get these fields. A bad reference is dropped, not refused.
 		if (e.bag === true) item.bag = true;
 		if (typeof e.container === "string" && e.container && e.container.length <= 40) item.container = e.container;

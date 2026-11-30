@@ -356,6 +356,19 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .inv-table input.inv-qty { width: 64px; }
 .inv-th-icon { display: none; }
 .inv-item__over { color: var(--c-text); white-space: nowrap; }
+/* A spell scroll: below its name the spell, the state and the numbers, then the buttons. */
+.inv-scroll { margin-top: 2px; }
+.inv-scroll__facts, .inv-scroll__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; }
+.inv-scroll__actions { margin-top: 4px; gap: 6px; }
+.inv-scroll .pill { color: var(--c-text); font-weight: 700; }
+.inv-scroll .pill--ok { background: color-mix(in srgb, var(--c-success) 35%, transparent); }
+.inv-scroll .pill--warn { background: color-mix(in srgb, var(--c-warning) 35%, transparent); }
+.inv-scroll .pill--bad { border-color: var(--c-danger); background: color-mix(in srgb, var(--c-danger) 35%, transparent); }
+.scroll-dialog p { margin: 0 0 8px; }
+.scroll-dialog p:last-child { margin-bottom: 0; }
+.scroll-dialog__facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0 0 10px; }
+.scroll-dialog__facts dt { font-weight: 700; }
+.scroll-dialog__facts dd { margin: 0; }
 /* Drag and drop. The handle takes the place of the fold button, so the names line up. Only the handle stops the
    scrolling of a touch screen. */
 .inv-drag { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; width: calc(var(--fold) - 4px); height: 24px; margin-right: 4px; border-radius: 4px; color: var(--c-muted); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }

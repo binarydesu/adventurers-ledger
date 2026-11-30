@@ -5,6 +5,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import {druid2014, druidFeatures, companionMonsters} from "./companion-fixtures.mjs";
 import {priest, priestSubclass, priestFeatures, priestSubclassFeatures, priestSpells, spellItems} from "./spell-fixtures.mjs";
+import {scrollItems} from "./scroll-fixtures.mjs";
 
 const FULL_SLOTS = [
 	[2, 0, 0, 0, 0, 0, 0, 0, 0], [3, 0, 0, 0, 0, 0, 0, 0, 0], [4, 2, 0, 0, 0, 0, 0, 0, 0], [4, 3, 0, 0, 0, 0, 0, 0, 0],
@@ -132,6 +133,7 @@ export function fixtureFiles () {
 		{name: "Test Backpack", source: "TST", edition: "one", type: "G|TST", rarity: "none", weight: 5, value: 200, containerCapacity: {weight: [30]}},
 		{name: "Test Sack of Holding", source: "TST", type: "G|TST", rarity: "rare", wondrous: true, weight: 15, containerCapacity: {weight: [500], weightless: true}, entries: ["A test sack."]},
 		...spellItems,
+		...scrollItems,
 	]};
 	files["magicvariants.json"] = {magicvariant: [{name: "+1 Weapon", type: "GV|TST", requires: [{weapon: true}], inherits: {namePrefix: "+1 ", source: "TST", rarity: "uncommon", bonusWeapon: "+1", entries: ["You have a {=bonusWeapon} bonus."]}}]};
 	files["languages.json"] = {language: ["Common", "Elvish", "Dwarvish", "Halfling", "Orc"].map(n => ({name: n, source: "TST", type: "standard"})).concat([{name: "Draconic", source: "TST", type: "rare"}, {name: "Worldspeak", source: "TSW", type: "standard"}])};

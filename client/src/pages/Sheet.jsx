@@ -18,6 +18,8 @@ import {d20Expr, cryptoRandInt} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {moveEntry, removeEntries, setBagMark, canMoveEntry} from "@shared/engine/bags.js";
 import {BagDrag} from "../components/BagDrag.jsx";
+import {ScrollLine, ScrollPicker, ScrollDialog} from "../components/SpellScroll.jsx";
+import {setScrollSpell} from "@shared/engine/scrolls.js";
 import {damageType} from "../lib/format.js";
 import {newState} from "@shared/character.js";
 import {hpSnapshot, noteHit, setConcentration} from "@shared/engine/concentration.js";
@@ -262,8 +264,10 @@ function SymbolToggle ({icon, on, disabled, label, onToggle}) {
 	</button>;
 }
 
-function InventoryTab ({char, sheet, update, readOnly, t, idx}) {
+function InventoryTab ({char, sheet, update, readOnly, t, idx, policy, roll, modeOf}) {
 	const {setPopover} = useApp();
+	// The open dialog of a spell scroll: {kind: "pick" | "use" | "copy", entryId, itemName, scroll}.
+	const [scrollDialog, setScrollDialog] = useState(null);
 	const [custom, setCustom] = useState("");
 	// The "Add item" list sits above the inventory, so new rows below do not move it.
 	const [adding, setAdding] = useState(false);
@@ -316,6 +320,10 @@ function InventoryTab ({char, sheet, update, readOnly, t, idx}) {
 					<button className="rd__ref" onClick={() => setPopover({kind: "item", entity: idx.items.get(entry?.ref) || idx.baseitems.get(entry?.ref) || {name: it.name, source: it.source, entries: it.entries}})}>{name}</button> <SourceBadge source={it.source} />
 					{!readOnly && (it.custom || (it.bag && !it.dataBag)) ? <> <button type="button" className="inv-item__mark" aria-pressed={it.bag} aria-label={t("sheet.useAsBag", {name})} title={t("sheet.useAsBag", {name})} onClick={() => setInv(setBagMark(inv, it.id, !it.bag))}><Icon name="bag" size={13} />{t(it.bag ? "sheet.bag" : "sheet.markAsBag")}</button></> : null}
 					{it.bag ? <div className="small muted inv-item__info">{bagInfo(it)}</div> : null}
+					{it.scroll ? <ScrollLine scroll={it.scroll} itemName={name} qty={it.qty} readOnly={readOnly}
+						onPick={() => setScrollDialog({kind: "pick", entryId: it.id, itemName: name, scroll: it.scroll})}
+						onUse={() => setScrollDialog({kind: "use", entryId: it.id, itemName: name, scroll: it.scroll})}
+						onCopy={() => setScrollDialog({kind: "copy", entryId: it.id, itemName: name, scroll: it.scroll})} /> : null}
 				</div>
 				{canDrag && !it.bag ? <select className="inv-item__move" aria-label={t("sheet.bagOf", {name: it.name})} value={it.container || ""} onChange={e => putIn(it.id, e.target.value)}>
 					<option value="">{t("sheet.noBag")}</option>
@@ -388,6 +396,13 @@ function InventoryTab ({char, sheet, update, readOnly, t, idx}) {
 			</BagDrag>
 			<p className="small muted">{t("sheet.carry", {weight: sheet.carry.weight, capacity: sheet.carry.capacity})} · {t("sheet.attuned")}: {sheet.attunement.count}/3</p>
 		</div></div>
+		{scrollDialog?.kind === "pick" ? <ScrollPicker itemName={scrollDialog.itemName} level={scrollDialog.scroll.level} ruleset={char.ruleset} policy={policy}
+			onClose={() => setScrollDialog(null)} onPick={key => {
+				setInv(setScrollSpell(inv, scrollDialog.entryId, key));
+				setScrollDialog(null);
+			}} /> : null}
+		{scrollDialog && scrollDialog.kind !== "pick" ? <ScrollDialog key={`${scrollDialog.kind}:${scrollDialog.entryId}`} kind={scrollDialog.kind} entryId={scrollDialog.entryId}
+			scroll={scrollDialog.scroll} char={char} update={update} roll={roll} rollMode={modeOf} onClose={() => setScrollDialog(null)} /> : null}
 	</>;
 }
 
@@ -607,7 +622,7 @@ export function SheetPage ({id}) {
 				{tab === "inventory" ? <>
 					<MoneyPanel char={char} update={update} readOnly={readOnly} />
 					{readOnly || !C.canShop ? null : <ShopPanel char={char} update={update} policy={C.policy} coinFields={false} />}
-					<InventoryTab char={char} sheet={sheet} update={update} readOnly={readOnly} t={t} idx={idx} />
+					<InventoryTab char={char} sheet={sheet} update={update} readOnly={readOnly} t={t} idx={idx} policy={C.policy} roll={roll} modeOf={modeOf} />
 				</> : null}
 				{tab === "companions" ? <CompanionsTab char={{...char, state: st}} update={update} setState={setState} roll={roll} modeOf={modeOf} readOnly={readOnly} canEditState={C.canEditState} sources={{policy: C.policy, inParty: Boolean(C.party)}} /> : null}
 				{tab === "details" ? (readOnly ? <div className="panel panel__body">{Object.entries(char.details || {}).map(([k, v]) => (v ? <p key={k}><b>{t(`details.${k}`)}:</b> {v}</p> : null))}</div> : <DetailsEditor char={char} update={update} result={result} />) : null}
