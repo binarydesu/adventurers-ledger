@@ -11,6 +11,7 @@ import {RESOURCE_COLUMNS, FEATURE_RESOURCES, AC_FORMULAS, NATURAL_ARMOR_TRAITS, 
 import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems, meleeOnlyMastery, isRangedWeapon} from "./items.js";
 import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js";
 import {parseAttachedSpells, prepareRule, ritualRule} from "./spell-list.js";
+import {classDice} from "./class-dice.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -1445,6 +1446,7 @@ export class Evaluation {
 			attacksPerAction: extraAttacks,
 			spellcasting,
 			resources,
+			classDice: classDice(this.classOrder.map(ck => ({key: ck, cls: this.idx.classes.get(ck), level: this.classLevels.get(ck)}))),
 			inventory: this.inventory.map(({entry, item, active, bag, container}) => ({id: entry.id, name: item.name, source: item.source, qty: clampInt(entry.qty, 0, 9999, 1), equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), reqAttune: Boolean(item.reqAttune), active, weight: item.weight || 0, type: itemTypeCode(item), entries: item.entries || [], custom: Boolean(item.custom), bag, container, ...(bag ? bagFields(entry, item) : {}), ...(scrolls.has(entry.id) ? {scroll: scrolls.get(entry.id)} : {})})),
 			attunement: {count: this.attunedCount, max: 3},
 			carry,

@@ -128,3 +128,15 @@ test("optional features that replace a standard feature leave it out (Tasha's ra
 	assert.deepEqual(help.replaces, ["Favored Enemy"]);
 	assert.ok(help.text.length > 20 && !/optional feature/i.test(help.text.slice(0, 40)), "summary without the 'optional feature' marker");
 });
+
+test("class dice: the table columns of the real classes, and the die of the 2014 bard", opts, () => {
+	const of = (ruleset, cls, n) => ev({ruleset, levels: lv(cls, n)}).sheet.classDice.map(d => `${d.name} ${d.value}`);
+	assert.deepEqual(of("2014", "rogue|phb", 5), ["Sneak Attack 3d6"]);
+	assert.deepEqual(of("2024", "rogue|xphb", 11), ["Sneak Attack 6d6"]);
+	assert.deepEqual(of("2024", "monk|xphb", 5), ["Martial Arts 1d8"]);
+	assert.deepEqual(of("2014", "monk|phb", 1), ["Martial Arts 1d4"]);
+	assert.deepEqual(of("2024", "barbarian|xphb", 9), ["Rage Damage +3"]);
+	assert.deepEqual(of("2024", "bard|xphb", 10), ["Bardic Die 1d10"]);
+	assert.deepEqual(of("2014", "bard|phb", 5), ["Bardic Die 1d8"]);
+	assert.deepEqual(of("2024", "wizard|xphb", 5), []);
+});

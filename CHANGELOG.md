@@ -4,6 +4,7 @@
 
 **Added**
 
+- Below the attacks, the sheet shows the class dice from the class table at the level of each class: Sneak Attack, Martial Arts, Rage Damage and Bardic Die. A click on a die rolls it. Rage Damage is a bonus, so it is only text. The 2014 bard has no column in its table, so the app takes its die from the levels in the text.
 - "Short rest" and "Long rest" open a dialog that lists what the rest changes. The sheet changes only after you confirm. A short rest rolls the hit dice in the same dialog, and the die button of the hit dice opens it. After a rest, "Undo the rest" brings back the earlier state, also after a reload of the page. It goes away when you change the sheet. With the 2014 rules, a long rest now gives back half of all hit dice together, the larger dice first. Before, it gave back half of each size.
 - Each spell on the Spells tab has a "Cast" button. The dialog offers the free spell slots and pact slots that fit, the free uses of a granted spell and a ritual cast where the rules allow it. It spends your choice and starts the concentration. If you concentrate on another spell, it says so before you confirm. Then it shows buttons for the spell attack, the damage or healing at that slot level, and the saving throw. Cantrip dice follow the character level. If the data has no dice that scale, the dialog shows the text for higher levels. A spell of an item has no way yet to spend the charges of the item.
 - After a level-up, the decisions of the new level stand on top. Decisions that were open before wait in a part
