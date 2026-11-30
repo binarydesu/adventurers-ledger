@@ -354,6 +354,19 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .inv-table input.inv-qty { width: 64px; }
 .inv-th-icon { display: none; }
 .inv-item__over { color: var(--c-text); white-space: nowrap; }
+.inv-item__note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: pre-line; }
+.inv-actions { white-space: nowrap; }
+.inv-actions__edit { margin-right: 6px; color: var(--c-muted); line-height: 0; vertical-align: middle; }
+.inv-actions__edit:hover { color: var(--c-link); }
+.inv-actions__edit .icon { fill: none; }
+.item-dialog__field { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; font-weight: 700; }
+.item-dialog__field > input, .item-dialog__field > textarea { width: 100%; font-weight: 400; }
+.item-dialog__field > .small { font-weight: 400; }
+.item-dialog__row { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.item-dialog__row > .item-dialog__field { flex: 1 1 120px; }
+.item-dialog__check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.item-dialog__check input { flex: none; margin: 0; }
+.item-dialog .invalid { border-color: var(--c-danger); }
 /* A spell scroll: below its name the spell, the state and the numbers, then the buttons. */
 .inv-scroll { margin-top: 2px; }
 .inv-scroll__facts, .inv-scroll__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; }
@@ -367,8 +380,12 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .scroll-dialog__facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0 0 10px; }
 .scroll-dialog__facts dt { font-weight: 700; }
 .scroll-dialog__facts dd { margin: 0; }
-/* Drag and drop. The handle takes the place of the fold button, so the names line up. Only the handle stops the
-   scrolling of a touch screen. */
+/* Drag and drop. The whole row takes a drag: a mouse at once, a finger after a short rest, so that a swipe still
+   scrolls. The handle takes the place of the fold button, so the names line up. Only the handle stops the
+   scrolling of a touch screen at once. */
+.inv-table tr[data-drag-row] { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.inv-table tr[data-drag-row] button { cursor: pointer; }
+.inv-table tr[data-drag-row] input { cursor: text; }
 .inv-drag { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; width: calc(var(--fold) - 4px); height: 24px; margin-right: 4px; border-radius: 4px; color: var(--c-muted); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .inv-drag:hover { color: var(--c-link); background: var(--c-bg-alt); }
 .inv-row--inside .inv-item--drag { padding-left: 8px; }

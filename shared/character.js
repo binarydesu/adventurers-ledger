@@ -3,6 +3,7 @@
 
 import {repairContainers} from "./engine/bags.js";
 import {CHECK_LIMIT} from "./engine/concentration.js";
+import {cleanWeight} from "./engine/own-items.js";
 
 export const SCHEMA_VERSION = 1;
 
@@ -94,6 +95,13 @@ function str (v, max, path, {allowNull = true} = {}) {
 	if (typeof v !== "string") throw new ValidationError("must be a string", path);
 	if (v.length > max) throw new ValidationError(`longer than ${max}`, path);
 	return v;
+}
+
+/** A weight in lb. with two decimals. */
+function weightOf (v, path) {
+	const weight = typeof v === "number" ? cleanWeight(v) : null;
+	if (weight === null) throw new ValidationError("must be a weight from 0 to 9999", path);
+	return weight;
 }
 
 function int (v, min, max, path, dflt = 0) {
@@ -258,11 +266,17 @@ export function validateCharacter (input) {
 		};
 		if (e.custom) {
 			if (!isObj(e.custom)) throw new ValidationError("invalid custom item", `inventory[${i}].custom`);
-			item.custom = {name: str(e.custom.name ?? "Item", LIMITS.name, `inventory[${i}].custom.name`, {allowNull: false}), description: str(e.custom.description ?? null, LIMITS.shortText * 4, `inventory[${i}].custom.description`), weight: e.custom.weight == null ? 0 : int(Math.round(Number(e.custom.weight) || 0), 0, 9999, `inventory[${i}].custom.weight`)};
+			item.custom = {name: str(e.custom.name ?? "Item", LIMITS.name, `inventory[${i}].custom.name`, {allowNull: false}), description: str(e.custom.description ?? null, LIMITS.shortText * 4, `inventory[${i}].custom.description`), weight: e.custom.weight == null ? 0 : weightOf(Number(e.custom.weight) || 0, `inventory[${i}].custom.weight`)};
 		} else if (e.variant) {
 			item.variant = key(e.variant, `inventory[${i}].variant`);
 			item.base = key(e.base, `inventory[${i}].base`);
 		} else item.ref = key(e.ref, `inventory[${i}].ref`);
+		// An own name and an own weight of an item of the data. An own item has them in `custom`.
+		if (!item.custom) {
+			const label = str(e.name ?? null, LIMITS.name, `inventory[${i}].name`)?.trim();
+			if (label) item.name = label;
+			if (e.weight != null) item.weight = weightOf(e.weight, `inventory[${i}].weight`);
+		}
 		// The spell of a spell scroll. Only an item of the item list is a scroll.
 		if (item.ref && e.spell != null && e.spell !== "") item.spell = key(e.spell, `inventory[${i}].spell`);
 		// Bags. Only entries that use them get these fields. A bad reference is dropped, not refused.

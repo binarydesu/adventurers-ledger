@@ -3,7 +3,7 @@
 // The mapping and its limits are in docs/FOUNDRY.md. The importer is in foundry-import.js.
 
 import {ABILITIES, SKILLS, stripTags, entKey} from "./util.js";
-import {resolveItem, itemTypeCode, propertyCodes, isArmor, isShield} from "./engine/items.js";
+import {resolveItem, itemTypeCode, propertyCodes, isArmor, isShield, itemLabel} from "./engine/items.js";
 
 /** The Foundry dnd5e release that the field names follow (Foundry v14). The importer also reads 5.x (Foundry v13) files. */
 export const FOUNDRY_TARGET = Object.freeze({system: "dnd5e", systemVersion: "6.1.1", foundry: "14"});
@@ -313,28 +313,33 @@ export function exportFoundryActor (char, result, idx) {
 			identifier: slug(item.name),
 		};
 		const magic = item.rarity && item.rarity !== "none" ? ["mgc"] : [];
-		const flags = entry.custom ? {custom: true} : entry.variant ? {variant: entry.variant, base: entry.base} : {ref: entry.ref, ...(entry.spell ? {spell: entry.spell} : {})};
+		// What the player changed about an item of the data comes back with an import of this app.
+		const own = {...(entry.name ? {name: entry.name} : {}), ...(entry.weight === undefined ? {} : {weight: entry.weight}), ...(entry.notes ? {notes: entry.notes} : {})};
+		const flags = entry.custom ? {custom: true} : entry.variant ? {variant: entry.variant, base: entry.base, ...own} : {ref: entry.ref, ...(entry.spell ? {spell: entry.spell} : {}), ...own};
+		// The note stands above the text of the item, so that Foundry shows it.
+		if (!entry.custom && entry.notes) physical.description = {...physical.description, value: `${textToHtml(entry.notes)}${physical.description.value}`};
+		const label = itemLabel(item);
 		const place = places.get(entry.id);
 		const custom = entry.custom ? {description: {value: textToHtml(entry.custom.description || ""), chat: ""}, source: {book: "", page: "", custom: "", license: "", rules: ruleset}} : {};
 		// A bag that is also a weapon or armor keeps that type. Its contents then stay outside.
 		if (place?.bag && (entry.custom || !(item.weapon || ["M", "R"].includes(code) || isArmor(item) || isShield(item)))) {
 			const total = list => (Array.isArray(list) ? list.reduce((a, n) => a + (Number(n) || 0), 0) : null);
-			containers.set(entry.id, add("container", item.name, {...physical, ...custom, properties: [...magic, ...(place.weightless ? ["weightlessContents"] : [])], capacity: {weight: {value: total(item.containerCapacity?.weight), units: "lb"}, volume: {value: total(item.containerCapacity?.volume), units: "cubicFoot"}}}, flags, IMG_ITEM, `item|${entry.id}`));
+			containers.set(entry.id, add("container", label, {...physical, ...custom, properties: [...magic, ...(place.weightless ? ["weightlessContents"] : [])], capacity: {weight: {value: total(item.containerCapacity?.weight), units: "lb"}, volume: {value: total(item.containerCapacity?.volume), units: "cubicFoot"}}}, flags, IMG_ITEM, `item|${entry.id}`));
 		} else if (entry.custom) {
-			add("loot", item.name, {...physical, ...custom, type: {value: "gear", subtype: ""}, properties: []}, flags, IMG_ITEM, `item|${entry.id}`);
+			add("loot", label, {...physical, ...custom, type: {value: "gear", subtype: ""}, properties: []}, flags, IMG_ITEM, `item|${entry.id}`);
 		} else if (item.weapon || ["M", "R"].includes(code)) {
 			const props = propertyCodes(item).map(p => WEAPON_PROP[p]).filter(Boolean);
 			const range = String(item.range || "").split("/").map(Number);
-			add("weapon", item.name, {...physical, type: {value: `${item.weaponCategory === "martial" ? "martial" : "simple"}${code === "R" ? "R" : "M"}`, baseItem: slug(item._baseKey ? item._baseKey.split("|")[0] : item.name)}, properties: [...new Set([...props, ...magic])], mastery: Array.isArray(item.mastery) && item.mastery[0] ? lc(String(item.mastery[0]).split("|")[0]) : "", range: {value: Number.isFinite(range[0]) && range[0] > 0 ? range[0] : null, long: Number.isFinite(range[1]) && range[1] > 0 ? range[1] : null, units: "ft"}}, flags, IMG_ITEM, `item|${entry.id}`);
+			add("weapon", label, {...physical, type: {value: `${item.weaponCategory === "martial" ? "martial" : "simple"}${code === "R" ? "R" : "M"}`, baseItem: slug(item._baseKey ? item._baseKey.split("|")[0] : item.name)}, properties: [...new Set([...props, ...magic])], mastery: Array.isArray(item.mastery) && item.mastery[0] ? lc(String(item.mastery[0]).split("|")[0]) : "", range: {value: Number.isFinite(range[0]) && range[0] > 0 ? range[0] : null, long: Number.isFinite(range[1]) && range[1] > 0 ? range[1] : null, units: "ft"}}, flags, IMG_ITEM, `item|${entry.id}`);
 		} else if (isArmor(item) || isShield(item)) {
 			const kind = isShield(item) ? "shield" : {LA: "light", MA: "medium", HA: "heavy"}[code];
-			add("equipment", item.name, {...physical, type: {value: kind, baseItem: slug(item.name)}, armor: {value: Number(item.ac) || 0, dex: kind === "medium" ? 2 : kind === "heavy" ? 0 : null}, strength: Number(item.strength) || null, properties: [...(item.stealth ? ["stealthDisadvantage"] : []), ...magic]}, flags, IMG_ITEM, `item|${entry.id}`);
+			add("equipment", label, {...physical, type: {value: kind, baseItem: slug(item.name)}, armor: {value: Number(item.ac) || 0, dex: kind === "medium" ? 2 : kind === "heavy" ? 0 : null}, strength: Number(item.strength) || null, properties: [...(item.stealth ? ["stealthDisadvantage"] : []), ...magic]}, flags, IMG_ITEM, `item|${entry.id}`);
 		} else if (["GS", "AT", "INS", "T"].includes(code)) {
-			add("tool", item.name, {...physical, type: {value: {GS: "game", AT: "art", INS: "music", T: ""}[code], baseItem: ""}, properties: magic}, flags, IMG_ITEM, `item|${entry.id}`);
+			add("tool", label, {...physical, type: {value: {GS: "game", AT: "art", INS: "music", T: ""}[code], baseItem: ""}, properties: magic}, flags, IMG_ITEM, `item|${entry.id}`);
 		} else if (["P", "SC", "A", "AF"].includes(code)) {
-			add("consumable", item.name, {...physical, type: {value: {P: "potion", SC: "scroll", A: "ammo", AF: "ammo"}[code], subtype: ""}, properties: magic}, flags, IMG_ITEM, `item|${entry.id}`);
+			add("consumable", label, {...physical, type: {value: {P: "potion", SC: "scroll", A: "ammo", AF: "ammo"}[code], subtype: ""}, properties: magic}, flags, IMG_ITEM, `item|${entry.id}`);
 		} else {
-			add("loot", item.name, {...physical, type: {value: "gear", subtype: ""}, properties: magic}, flags, IMG_ITEM, `item|${entry.id}`);
+			add("loot", label, {...physical, type: {value: "gear", subtype: ""}, properties: magic}, flags, IMG_ITEM, `item|${entry.id}`);
 		}
 		// Each branch added exactly one item.
 		if (place?.container) contained.push([items[items.length - 1], place.container]);

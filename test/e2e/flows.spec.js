@@ -199,6 +199,15 @@ const bagOfRow = row => row.evaluate(tr => {
 	return `In: ${tr.closest("table").querySelector(`tr[data-bag-head][data-drop-bag="${bag}"] .rd__ref`)?.textContent}`;
 });
 
+/** Create an own item with a name only, through the dialog. */
+async function addOwnItem (name) {
+	await page.getByRole("button", {name: "+ Own item"}).click();
+	const dialog = page.getByRole("dialog", {name: "New own item"});
+	await dialog.getByLabel("Name", {exact: true}).fill(name);
+	await dialog.getByLabel("Name", {exact: true}).press("Enter");
+	await expect(dialog).toHaveCount(0);
+}
+
 /** Drag an item by its handle onto a row, or without a row onto the box "not in a bag". */
 async function dragItem (row, to = null) {
 	const centre = async locator => {
@@ -237,11 +246,7 @@ test("inventory: items go into bags, with the right weight, and stay when a bag 
 		await page.locator(".flist__table tbody tr", {hasText: name}).getByRole("button", {name: "+ Add"}).click();
 	}
 	await search.fill("");
-	const custom = page.getByPlaceholder("Custom item");
-	for (const name of ["Saddlebags", "Lucky pebble"]) {
-		await custom.fill(name);
-		await custom.press("Enter");
-	}
+	for (const name of ["Saddlebags", "Lucky pebble"]) await addOwnItem(name);
 	await page.getByRole("button", {name: "Close", exact: true}).click();
 	await expect.poll(weight).toBe(start + 5 + 15 + 3);
 
@@ -483,8 +488,7 @@ test("inventory: a pointer drag moves items into a bag and out again, and a bag 
 	await cdp.detach();
 	const longName = "A very long name of an heirloom that cannot fit on one line of a phone";
 	await page.getByRole("button", {name: "+ Add item"}).click();
-	await page.getByPlaceholder("Custom item").fill(longName);
-	await page.getByPlaceholder("Custom item").press("Enter");
+	await addOwnItem(longName);
 	await page.getByRole("button", {name: "Close", exact: true}).click();
 	const grip = await row(longName).locator(".inv-drag").boundingBox();
 	const text = await row(longName).getByRole("button", {name: longName, exact: true}).boundingBox();
@@ -2244,6 +2248,112 @@ test("item charges: each item has a counter, a new day gives charges back, and a
 	await expect(wand.locator(".inv-charges")).toContainText(/Charges: [67] of 7/);
 	await page.setViewportSize({width: 390, height: 844});
 	await noSideScrollNow();
+	await page.setViewportSize({width: 1280, height: 720});
+});
+
+test("inventory: packs unpack, items get own names, and own items have text and weight", async () => {
+	await importCharacter({...priestCharacter("Pack Mule"), inventory: [
+		{id: "pack", ref: "test pack|tst", qty: 1},
+		{id: "sword", ref: "longsword|tst", qty: 1, equipped: true},
+	]});
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	const table = page.locator(".inv-table");
+	const row = name => table.locator("tbody tr").filter({has: page.locator(".rd__ref", {hasText: new RegExp(`^${name}$`)})});
+	await row("Test Pack").getByRole("button", {name: "Unpack Test Pack"}).click();
+	await expect(row("Test Pack")).toHaveCount(0);
+	await expect(row("Test Backpack")).toContainText("2 inside · 3 / 30 lb.");
+	await expect(row("Dagger").getByLabel("Quantity of Dagger")).toHaveValue("3");
+	await expect(row("Ten feet of string")).toHaveAttribute("data-drop-bag", /.+/);
+
+	// An own name, note and weight for an item of the data. The attack carries the name, and its numbers stay.
+	const dialog = page.getByRole("dialog");
+	await row("Longsword").getByRole("button", {name: "Edit Longsword"}).click();
+	await expect(dialog).toContainText("The rules of this item stay as your data has them.");
+	await dialog.getByLabel(/^Name/).fill("Grandma's blade");
+	await dialog.getByLabel("Note").fill("Sharp, with a chipped hilt.");
+	await dialog.getByLabel(/^Weight/).fill("one");
+	await expect(dialog.getByRole("button", {name: "Save"})).toBeDisabled();
+	await dialog.getByLabel(/^Weight/).fill("4,5");
+	await dialog.getByRole("button", {name: "Save"}).click();
+	await expect(row("Grandma's blade")).toContainText("Longsword");
+	await expect(row("Grandma's blade").locator(".inv-item__note")).toHaveText("Sharp, with a chipped hilt.");
+	await page.getByRole("tab", {name: "Main"}).click();
+	await expect(page.locator(".attack-cols").first()).toContainText("Grandma's blade");
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	// Empty fields give back what the data has.
+	await row("Grandma's blade").getByRole("button", {name: "Edit Grandma's blade"}).click();
+	await dialog.getByLabel(/^Name/).fill("");
+	await dialog.getByLabel("Note").fill("");
+	await dialog.getByLabel(/^Weight/).fill("");
+	await dialog.getByRole("button", {name: "Save"}).click();
+	await expect(row("Longsword")).toHaveCount(1);
+	await expect(row("Longsword").locator(".inv-item__note")).toHaveCount(0);
+
+	// An own item with a description, a weight and a quantity, which can be changed later.
+	await page.getByRole("button", {name: "+ Own item"}).click();
+	await dialog.getByLabel("Name", {exact: true}).fill("Lucky coin");
+	await dialog.getByLabel("Description").fill("From a friend.");
+	await dialog.getByLabel(/^Weight/).fill("0.5");
+	await dialog.getByLabel("Quantity").fill("4");
+	await dialog.getByRole("button", {name: "Add item"}).click();
+	await expect(row("Lucky coin").getByLabel("Quantity of Lucky coin")).toHaveValue("4");
+	await row("Lucky coin").locator(".rd__ref").click();
+	await expect(dialog).toContainText("From a friend.");
+	await dialog.locator(".modal__close").click();
+	await row("Lucky coin").getByRole("button", {name: "Edit Lucky coin"}).click();
+	await expect(dialog.getByLabel("Description")).toHaveValue("From a friend.");
+	await dialog.getByLabel("Name", {exact: true}).fill("Unlucky coin");
+	await dialog.getByRole("button", {name: "Save"}).click();
+	await expect(row("Unlucky coin")).toHaveCount(1);
+
+	// A mouse drags the whole row, here by the name. A click on the name still opens the item.
+	const centre = async locator => {
+		const box = await locator.boundingBox();
+		return [box.x + box.width / 2, box.y + box.height / 2];
+	};
+	await page.setViewportSize({width: 1280, height: 1600});
+	const coin = row("Unlucky coin");
+	const [x, y] = await centre(coin.locator(".rd__ref"));
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	await page.mouse.move(x + 12, y, {steps: 3});
+	await expect(page.locator(".bag-drag-ghost")).toContainText("Unlucky coin");
+	await page.mouse.move(...await centre(row("Test Backpack")), {steps: 8});
+	await page.mouse.up();
+	await expect(coin).toHaveAttribute("data-drop-bag", /.+/);
+	await expect(dialog).toHaveCount(0);
+	await coin.locator(".rd__ref").click();
+	await expect(dialog).toHaveCount(1);
+	await dialog.locator(".modal__close").click();
+
+	// A finger: a swipe over a row starts no drag. A short rest on the row does.
+	// An open dice log of an earlier roll would lie over the rows of a narrow window.
+	const dice = page.locator(".dice-panel");
+	if (await dice.count()) await dice.locator("button").first().click();
+	await expect(dice).toHaveCount(0);
+	await page.setViewportSize({width: 390, height: 844});
+	await noSideScrollNow();
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send("Emulation.setTouchEmulationEnabled", {enabled: true});
+	const touch = (type, at) => cdp.send("Input.dispatchTouchEvent", {type, touchPoints: at ? [{x: at[0], y: at[1]}] : []});
+	const sword = row("Longsword");
+	await sword.scrollIntoViewIfNeeded();
+	let from = await centre(sword.locator(".inv-cell"));
+	await touch("touchStart", from);
+	await touch("touchMove", [from[0], from[1] - 60]);
+	await page.waitForTimeout(500);
+	await expect(page.locator(".bag-drag-ghost")).toHaveCount(0);
+	await touch("touchEnd");
+	await sword.scrollIntoViewIfNeeded();
+	from = await centre(sword.locator(".inv-cell"));
+	await touch("touchStart", from);
+	await expect(page.locator(".bag-drag-ghost")).toContainText("Longsword");
+	const to = await centre(row("Test Backpack").locator(".inv-cell"));
+	for (let step = 1; step <= 6; step++) await touch("touchMove", [from[0] + (to[0] - from[0]) * step / 6, from[1] + (to[1] - from[1]) * step / 6]);
+	await touch("touchEnd");
+	await expect(sword).toHaveAttribute("data-drop-bag", /.+/);
+	await expect(dialog).toHaveCount(0);
+	await cdp.send("Emulation.setTouchEmulationEnabled", {enabled: false});
 	await page.setViewportSize({width: 1280, height: 720});
 });
 

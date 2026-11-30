@@ -12,6 +12,7 @@ import {multiclassRequirement, requirementText} from "../../shared/engine/multic
 import {randomCharacter} from "../../shared/engine/random-character.js";
 import {fill} from "../../shared/engine/decisions.js";
 import {seededRand} from "../helpers.mjs";
+import {packParts, unpackEntry} from "../../shared/engine/packs.js";
 
 const dir = process.env.FIVETOOLS_DIR;
 const opts = {skip: dir ? false : "FIVETOOLS_DIR is not set"};
@@ -146,4 +147,31 @@ test("the attunement limit of the artificer and of the 2024 thief", opts, () => 
 	for (const cls of ["artificer|tce", "artificer|efa"]) assert.deepEqual([9, 10, 14, 18].map(n => of(cls.endsWith("efa") ? "2024" : "2014", cls, n)), [3, 4, 5, 6], cls);
 	assert.equal(of("2024", "rogue|xphb", 13, {subclasses: {"rogue|xphb": "rogue|xphb|thief|xphb"}}), 4);
 	assert.equal(of("2024", "wizard|xphb", 20), 3);
+});
+
+test("packs: every pack of the data unpacks, and its parts are items of the data where the data names them", opts, () => {
+	const all = [...idx.items.values(), ...idx.baseitems.values()];
+	const packs = all.filter(item => packParts(idx, item));
+	assert.ok(packs.length >= 25, String(packs.length));
+	assert.equal(all.some(item => /deck of many things/i.test(item.name) && packParts(idx, item)), false);
+	const unknown = packs.flatMap(item => {
+		// An item group such as "holy symbol" leaves the choice to the player. It comes as an item with that name.
+		const named = (item.packContents || []).map(c => (typeof c === "string" ? c : c.item)).filter(uid => uid && !idx.itemGroups?.has(uid.toLowerCase())).length;
+		const refs = packParts(idx, item).filter(p => p.ref).length;
+		return refs === named ? [] : [`${item.name} (${item.source}) ${refs}/${named}`];
+	});
+	assert.deepEqual(unknown, []);
+	const char = {...validateCharacter({ruleset: "2014", species: {key: null}, background: {key: null}, choices: {}, pools: {}, abilities: {method: "manual", base: Z}, levels: lv("fighter|phb", 1), inventory: [{id: "p", ref: "explorer's pack|phb", qty: 1}]})};
+	const out = unpackEntry(char, idx, "p");
+	const sheet = evaluate(validateCharacter(out), idx).sheet;
+	const bag = sheet.inventory.find(i => i.name === "Backpack");
+	assert.equal(bag.bag, true);
+	assert.deepEqual(sheet.inventory.filter(i => i.container === bag.id).map(i => `${i.qty} ${i.name}`), ["1 Bedroll", "1 Mess Kit", "1 Tinderbox", "10 Torch", "10 Rations (1 day)", "1 Waterskin", "1 Hempen Rope (50 feet)"]);
+	assert.equal(sheet.carry.weight, 59, "unpacking changes no weight");
+	// No pack leaves an entry that points into a bag where it cannot be.
+	for (const item of packs) {
+		const done = unpackEntry({...char, inventory: [{id: "p", ref: `${item.name}|${item.source}`.toLowerCase(), qty: 1}]}, idx, "p");
+		const shown = evaluate(validateCharacter(done), idx).sheet.inventory;
+		assert.deepEqual(done.inventory.filter(e => e.container && shown.find(i => i.id === e.id)?.container !== e.container).map(e => e.ref || e.custom.name), [], `${item.name} (${item.source})`);
+	}
 });

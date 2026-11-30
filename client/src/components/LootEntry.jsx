@@ -70,7 +70,7 @@ export function ItemForm ({ruleset, label, addLabel, onAdd, onAddBag, busy}) {
 export function EntryName ({entry}) {
 	const {idx, setPopover} = useApp();
 	// A magic variant has no key of its own: its text comes from the variant and its base item.
-	const entity = entry.key ? (idx?.items.get(entry.key) || idx?.baseitems.get(entry.key)) ?? null : entry.variant && idx ? resolveItem(idx, entry) : null;
+	const entity = entry.key ? (idx?.items.get(entry.key) || idx?.baseitems.get(entry.key)) ?? null : entry.variant && idx ? resolveItem(idx, {variant: entry.variant, base: entry.base}) : null;
 	return <>
 		{entity ? <button type="button" className="rd__ref" onClick={() => setPopover({kind: "item", entity})}>{entry.name}</button> : <span>{entry.name}</span>}
 		{entry.note ? <div className="small muted treasury__note">{entry.note}</div> : null}

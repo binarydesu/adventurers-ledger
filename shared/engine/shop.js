@@ -1,5 +1,6 @@
 // Buying equipment. All sums are in copper pieces, which is also how the 5etools data gives item values.
 // Pure functions: they return changed copies and never change what they get.
+import {isChanged} from "./own-items.js";
 import {newItemId} from "./item-id.js";
 import {removeEntries} from "./bags.js";
 
@@ -80,8 +81,8 @@ export function buy (char, ref, price, {entryId} = {}) {
 	const currency = pay(char.currency, price);
 	if (!currency) return null;
 	const inventory = [...(char.inventory || [])];
-	// A scroll that has a spell by now is another thing than a new one.
-	const at = inventory.findIndex(e => e.id === entryId && e.ref === ref && !e.spell);
+	// A scroll that has a spell by now, or an item with a name or weight of its own, is another thing than a new one.
+	const at = inventory.findIndex(e => e.id === entryId && e.ref === ref && !e.spell && !isChanged(e));
 	let id = entryId;
 	if (at >= 0) inventory[at] = {...inventory[at], qty: inventory[at].qty + 1};
 	else {
