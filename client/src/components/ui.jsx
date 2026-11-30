@@ -5,6 +5,11 @@ import {crestFor, EMBLEMS} from "../lib/crest.js";
 
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
 
+/** Round markers. `variant` "orb" (spell slots) and "gem" (class resources) draw a full marker for an unused one and an empty ring for a used one. */
+export function Pips ({max, used, onSet, label, variant = ""}) {
+	return <span className="pips" role="group" aria-label={label}>{Array.from({length: Math.min(max, 40)}, (_, i) => <button key={i} type="button" className={`pip${variant ? ` pip--${variant}` : ""}${i < used ? " used" : ""}`} aria-pressed={i < used} aria-label={`${label} ${i + 1}`} onClick={() => onSet(i < used ? i : i + 1)} />)}</span>;
+}
+
 export function Modal ({title, onClose, children, footer, wide, variant}) {
 	const ref = useRef(null);
 	const closeRef = useRef(onClose);

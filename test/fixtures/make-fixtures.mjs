@@ -4,6 +4,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import {druid2014, druidFeatures, companionMonsters} from "./companion-fixtures.mjs";
+import {priest, priestSubclass, priestFeatures, priestSubclassFeatures, priestSpells, spellItems} from "./spell-fixtures.mjs";
 
 const FULL_SLOTS = [
 	[2, 0, 0, 0, 0, 0, 0, 0, 0], [3, 0, 0, 0, 0, 0, 0, 0, 0], [4, 2, 0, 0, 0, 0, 0, 0, 0], [4, 3, 0, 0, 0, 0, 0, 0, 0],
@@ -60,7 +61,7 @@ export const barbarian2014 = {
 
 export function fixtureFiles () {
 	const files = {};
-	files["class/index.json"] = {fighter: "class-fighter.json", wizard: "class-wizard.json", barbarian: "class-barbarian.json", druid: "class-druid.json"};
+	files["class/index.json"] = {fighter: "class-fighter.json", wizard: "class-wizard.json", barbarian: "class-barbarian.json", druid: "class-druid.json", priest: "class-priest.json"};
 	files["class/class-fighter.json"] = {
 		// "Brawler" reskins the Fighter for a setting book, like the World of Warcraft classes do.
 		class: [fighter, {name: "Brawler", source: "TSW", reskinOf: ["Fighter|TST"], includeSubclassesFrom: ["Fighter|TST"], _copy: {name: "Fighter", source: "TST"}}],
@@ -72,6 +73,7 @@ export function fixtureFiles () {
 	files["class/class-barbarian.json"] = {class: [barbarian2014], classFeature: ["Rage", "Unarmored Defense", "Ability Score Improvement", "Extra Attack", "Fast Movement"].map((n, i) => feature(n, "Barbarian", "TS1", [1, 1, 4, 5, 5][i]))};
 
 	files["class/class-druid.json"] = {class: [druid2014], classFeature: druidFeatures};
+	files["class/class-priest.json"] = {class: [priest], subclass: [priestSubclass], classFeature: priestFeatures, subclassFeature: priestSubclassFeatures};
 
 	files["races.json"] = {
 		race: [
@@ -103,6 +105,7 @@ export function fixtureFiles () {
 		spell("Burst", 2, "V"), spell("Blur Test", 2, "I", {duration: [{type: "timed", duration: {type: "minute", amount: 1}, concentration: true}]}), spell("Fireflies", 3, "V"),
 		// Enough first-level spells for the filter list (more than 12 options).
 		...Array.from({length: 10}, (_, i) => spell(`Practice Spell ${String.fromCharCode(65 + i)}`, 1, "CDEAVITN"[i % 8], i % 3 === 0 ? {meta: {ritual: true}} : {})),
+		...priestSpells.map(([name, level, school, extra]) => spell(name, level, school, {classes: {fromClassList: [{name: "Priest", source: "TST"}]}, ...extra})),
 	]};
 	files["items-base.json"] = {
 		baseitem: [
@@ -128,6 +131,7 @@ export function fixtureFiles () {
 		// Containers. The second one has contents without weight.
 		{name: "Test Backpack", source: "TST", edition: "one", type: "G|TST", rarity: "none", weight: 5, value: 200, containerCapacity: {weight: [30]}},
 		{name: "Test Sack of Holding", source: "TST", type: "G|TST", rarity: "rare", wondrous: true, weight: 15, containerCapacity: {weight: [500], weightless: true}, entries: ["A test sack."]},
+		...spellItems,
 	]};
 	files["magicvariants.json"] = {magicvariant: [{name: "+1 Weapon", type: "GV|TST", requires: [{weapon: true}], inherits: {namePrefix: "+1 ", source: "TST", rarity: "uncommon", bonusWeapon: "+1", entries: ["You have a {=bonusWeapon} bonus."]}}]};
 	files["languages.json"] = {language: ["Common", "Elvish", "Dwarvish", "Halfling", "Orc"].map(n => ({name: n, source: "TST", type: "standard"})).concat([{name: "Draconic", source: "TST", type: "rare"}, {name: "Worldspeak", source: "TSW", type: "standard"}])};

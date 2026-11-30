@@ -4,6 +4,10 @@
 
 **Added**
 
+- The spell tables have a column for the casting time: "Action", "Bonus action", "Reaction" or a short longer time such as "10 min". Its tooltip has the full text, with the condition of a reaction.
+- A class that changes its prepared spells on a long rest has a "Spellbook" button with the class name at the top of the Spells tab. The list has all spells that the character could prepare: the class list up to the highest level that it can prepare, or the spells in the spellbook of a wizard. It marks the spells that are prepared now and the spells that are always prepared. The list is for reading only. For the 2024 paladin and ranger, it says that only one spell changes per long rest.
+- The items that you use show their spells on the Spells tab, with the name of the item and the uses. A spell of an item has a save DC and a spell attack only if the item names an ability.
+- With one spellcasting class, the spells from species, feats, features, subclasses and items are in the level groups of that class. With two or more such classes, or with none, they have one box, grouped by level. The spells that are always prepared and the bonus spells are in the level groups too. A column "From" names the origin of each of these spells and how you use it. It replaces the column "Note".
 - On the Inventory tab, you can drag an item into a bag, out of a bag or into a different bag, with a mouse or a finger. Drag the item by the handle in front of its name. Each bag that can take the item shows a frame. For an item in a bag, a box at the bottom of the window takes it out of all bags. The page scrolls when you move the item near an edge. The Escape key stops the drag without a change. The list at each item stays. With the keyboard, use this list.
 - A bag shows its load and its weight limit, for example "20 / 30 lb.". For a bag with more than one compartment, the app adds the limits. A bag with a larger load shows "Over the limit". The app does not stop you. A bag with no weight limit in the data shows only the load.
 - On the Homebrew page, you can select several files and delete them, switch them off or switch them on in one step. A search narrows the list, and "Select all" takes only the files that it shows. The actions stay in sight in a long list. One dialog names every file before a delete. The page names each file that the server could not change. The server builds the data only once for all files.
@@ -50,6 +54,10 @@
 
 **Fixed**
 
+- All spell tables have the same column widths, so the columns of the boxes line up. All rows have one height, and the marks are in the middle of the line of the name. On a narrow screen, each spell has two lines, and the tables do not scroll sideways.
+- A granted spell uses the correct spellcasting ability. If the data of a subclass or an invocation names no ability, the spell uses the ability of its class. If nothing names an ability, the sheet shows no number. Before, such a spell used the ability of the first class, or Charisma. A granted spell with an ability that differs from its box shows its own numbers. The custom modifiers for the save DC and the spell attack now count for granted spells too.
+- The sheet now shows the spells that a class without spellcasting gets from its subclass, for example some monk and fighter subclasses.
+- If two origins give the same spell, the sheet shows both.
 - Some data names an item of the starting equipment as free text, for example `light crossbow|xphb`. The app now
   adds the item itself. It also repairs such own items in characters that you made before.
 - The bag switch of an own item reads "Use as bag" while it is off.

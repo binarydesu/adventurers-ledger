@@ -6,7 +6,8 @@ import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
 import {useCharacter} from "../lib/character.js";
 import {usePartyEvents} from "../lib/live.js";
-import {Spinner, SourceBadge, DieIcon, Icon, PortraitPicker, IntField} from "../components/ui.jsx";
+import {Spinner, SourceBadge, DieIcon, Icon, PortraitPicker, IntField, Pips} from "../components/ui.jsx";
+import {SpellsTab} from "../components/SpellsTab.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {EntityView} from "../components/EntityView.jsx";
 import {DetailsEditor} from "./Builder.jsx";
@@ -17,7 +18,7 @@ import {d20Expr, cryptoRandInt} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {moveEntry, removeEntries, setBagMark, canMoveEntry} from "@shared/engine/bags.js";
 import {BagDrag} from "../components/BagDrag.jsx";
-import {spellLevelLabel, isConcentration, isRitual, damageType} from "../lib/format.js";
+import {damageType} from "../lib/format.js";
 import {newState} from "@shared/character.js";
 import {hpSnapshot, noteHit, setConcentration} from "@shared/engine/concentration.js";
 import {ConcentrationCheck} from "../components/ConcentrationCheck.jsx";
@@ -73,11 +74,6 @@ function HpBox ({char, sheet, setState, t}) {
 		<div className="hp-bar" role="img" aria-label={`${cur} / ${max}${temp ? `, +${temp} ${t("sheet.tempHpShort")}` : ""}`}><span className={pct <= 25 ? "crit" : pct <= 50 ? "low" : ""} style={{width: `${pct}%`}} />{temp ? <span className="hp-bar__temp" style={{width: `${tempPct}%`}} /> : null}</div>
 		<div className="hp-legend small muted">{t("sheet.hpLegend")}</div>
 	</div>;
-}
-
-/** Round markers. `variant` "orb" (spell slots) and "gem" (class resources) draw a full marker for an unused one and an empty ring for a used one. */
-function Pips ({max, used, onSet, label, variant = ""}) {
-	return <span className="pips" role="group" aria-label={label}>{Array.from({length: Math.min(max, 40)}, (_, i) => <button key={i} type="button" className={`pip${variant ? ` pip--${variant}` : ""}${i < used ? " used" : ""}`} aria-pressed={i < used} aria-label={`${label} ${i + 1}`} onClick={() => onSet(i < used ? i : i + 1)} />)}</span>;
 }
 
 /** A counter with markers for a few uses, and a meter with a typed change ("-5", "+3", "=10") for a large pool such as Lay on Hands. */
@@ -223,106 +219,6 @@ function ConditionsPanel ({char, sheet, setState, t, idx}) {
 			{sheet.exhaustion ? <p className="small muted">{char.ruleset === "2024" ? `−${2 * sheet.exhaustion} to d20 tests, speed −${5 * sheet.exhaustion} ft. (already applied)` : "See the exhaustion table for effects (speed and HP already applied)."}</p> : null}
 		</div>
 	</div>;
-}
-
-/**
- * The properties of a spell, each in its own fixed place: C concentration, R ritual, M material. Only C is a
- * button: it starts or ends the concentration on this spell. R and M are marks.
- */
-function SpellProps ({sp, concentrating, onConcentrate, t}) {
-	const empty = <span className="spell-prop spell-prop--none" aria-hidden="true" />;
-	return <span className="spell-props">
-		{isConcentration(sp)
-			? <button type="button" className={`spell-prop spell-prop--c${concentrating ? " on" : ""}`} aria-pressed={concentrating} aria-label={t("sheet.concentrateOn", {name: sp.name})}
-				title={t(concentrating ? "sheet.concentrationStop" : "sheet.concentrationStart")} onClick={onConcentrate}>C</button>
-			: empty}
-		{isRitual(sp) ? <span className="spell-prop spell-prop--r" title={t("sheet.ritual")}>R</span> : empty}
-		{sp.components?.m ? <span className="spell-prop spell-prop--m" title={t("sheet.material")}>M</span> : empty}
-	</span>;
-}
-
-/** One table of spells with groups (cantrips, levels, ...), so that the columns line up across the groups. */
-function SpellTable ({groups, concentration, onShow, onConcentrate, roll, t, idx}) {
-	const shown = groups.map(g => ({...g, rows: g.rows.map(r => ({...r, sp: idx.spells.get(r.key)})).filter(r => r.sp)})).filter(g => g.rows.length);
-	if (!shown.length) return null;
-	const notes = shown.some(g => g.rows.some(r => r.note));
-	const rolls = shown.some(g => g.rows.some(r => r.sp.spellAttack?.length && r.ability));
-	const columns = 3 + (notes ? 1 : 0) + (rolls ? 1 : 0);
-	return <table className="table spell-table">
-		<thead><tr><th>{t("sheet.spellName")}</th><th>{t("sheet.spellProps")}</th>{notes ? <th>{t("sheet.spellNote")}</th> : null}{rolls ? <th>{t("sheet.spellRoll")}</th> : null}<th>{t("filter.source")}</th></tr></thead>
-		{shown.map(g => <tbody key={g.id}>
-			{g.label ? <tr className="spell-table__group"><th colSpan={columns} scope="rowgroup">{g.label}</th></tr> : null}
-			{g.rows.map(r => <tr key={r.id || r.key} className={concentration === r.key ? "spell-table__on" : ""}>
-				<td className="spell-table__name"><button type="button" className="rd__ref" onClick={() => onShow(r.sp)}>{r.sp.name}</button></td>
-				<td><SpellProps sp={r.sp} concentrating={concentration === r.key} onConcentrate={() => onConcentrate(r.key)} t={t} /></td>
-				{notes ? <td className="small muted">{r.note || ""}</td> : null}
-				{rolls ? <td>{r.sp.spellAttack?.length && r.ability ? <button type="button" className="btn btn-xs" aria-label={t("sheet.spellAttackRoll", {name: r.sp.name})} onClick={() => roll({expression: d20Expr(r.ability.attack), label: `${r.sp.name} (spell attack)`, kind: "attack"})}>{fmtMod(r.ability.attack)}</button> : null}</td> : null}
-				<td><SourceBadge source={r.sp.source} /></td>
-			</tr>)}
-		</tbody>)}
-	</table>;
-}
-
-function SpellsTab ({char, sheet, result, setState, roll, t, idx}) {
-	const {setPopover} = useApp();
-	const sc = sheet.spellcasting;
-	const st = char.state || newState();
-	const pools = Object.fromEntries(result.pools.map(p => [p.id, p]));
-	const table = {
-		concentration: st.concentration,
-		onShow: sp => setPopover({kind: "spell", entity: sp}),
-		onConcentrate: key => setState(s => {
-			setConcentration(s, s.concentration === key ? null : key);
-		}),
-		roll, t, idx,
-	};
-	if (!sc.classes.length && !sc.other.length) return <p className="muted">{t("builder.spellsNone")}</p>;
-	return <>
-		{st.concentration ? <div className="alert alert-info concentration-banner" data-testid="concentration-banner" role="status">
-			<span className="grow">{t("sheet.concentratingOn")} <b>{idx.spells.get(st.concentration)?.name || st.concentration}</b></span>
-			<button type="button" className="btn btn-xs" onClick={() => setState(s => {
-				setConcentration(s, null);
-			})}>{t("sheet.concentrationEnd")}</button>
-		</div> : null}
-		<p className="small muted">{t("sheet.spellLegend")}</p>
-		{sc.slots.some(n => n) ? <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.slots")}</h3></div><div className="panel__body"><ul className="list-plain">
-			{sc.slots.map((n, i) => (n ? <li key={i}><span className="grow">{spellLevelLabel(i + 1)}</span><Pips variant="orb" max={n} used={Math.min(n, st.slotsUsed[i] || 0)} label={`${spellLevelLabel(i + 1)} slots`} onSet={v => setState(s => {
-				s.slotsUsed[i] = v;
-			})} /></li> : null))}
-		</ul></div></div> : null}
-		{sc.pact ? <div className="panel"><div className="panel__body row"><span className="grow">{t("sheet.pactSlots", {level: sc.pact.level})}</span><Pips variant="orb" max={sc.pact.count} used={Math.min(sc.pact.count, st.pactUsed || 0)} label="pact" onSet={v => setState(s => {
-			s.pactUsed = v;
-		})} /></div></div> : null}
-		{sc.classes.map(b => {
-			const cantrips = pools[`spells:${b.classKey}:cantrips`]?.value || [];
-			const prepared = pools[`spells:${b.classKey}:prepared`]?.value || pools[`spells:${b.classKey}:known`]?.value || [];
-			const book = pools[`spells:${b.classKey}:book`]?.value || [];
-			const byLevel = new Map();
-			for (const k of prepared) {
-				const sp = idx.spells.get(k);
-				if (sp) byLevel.set(sp.level, [...(byLevel.get(sp.level) || []), k]);
-			}
-			const rows = (keys, note) => keys.map(key => ({key, ability: b, note}));
-			const groups = [
-				{id: "cantrips", label: t("sheet.cantrips"), rows: rows(cantrips)},
-				...[...byLevel].sort((a, c) => a[0] - c[0]).map(([level, keys]) => ({id: `level${level}`, label: spellLevelLabel(level), rows: rows(keys)})),
-				{id: "always", label: t("sheet.alwaysPrepared"), rows: rows(b.alwaysPrepared)},
-				{id: "bonus", label: t("sheet.bonusSpells"), rows: rows(b.bonusKnown || [], "bonus")},
-			];
-			return <div key={b.classKey} className="panel">
-				<div className="panel__head"><h3 className="panel__title">{b.className}</h3>
-					<span className="small">{t("sheet.spellDc")} <b>{b.dc}</b> · {t("sheet.spellAttack")} <button className="rollable" onClick={() => roll({expression: d20Expr(b.attack), label: `${b.className} spell attack`, kind: "attack"})}><b>{fmtMod(b.attack)}</b></button> · {b.ability.toUpperCase()}</span>
-				</div>
-				<div className="panel__body">
-					<SpellTable groups={groups} {...table} />
-					{book.length ? <p className="small muted">{t("pool.spellbook", {cls: b.className})}: {book.length}</p> : null}
-				</div>
-			</div>;
-		})}
-		{sc.other.length ? <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.otherSpells")}</h3></div><div className="panel__body">
-			<SpellTable groups={[{id: "other", label: "", rows: sc.other.map(g => ({id: `${g.key}${g.kind}`, key: g.key, ability: g, note: g.uses?.will ? "at will" : g.uses?.per ? `${g.uses.count}/${g.uses.per === "rest" ? "rest" : "day"}` : g.kind}))}]} {...table} />
-		</div></div> : null}
-	</>;
 }
 
 function FeaturesTab ({result, t}) {
@@ -706,7 +602,7 @@ export function SheetPage ({id}) {
 					<ResourcesPanel char={char} sheet={sheet} setState={setState} t={t} features={result.features} />
 					<ConditionsPanel char={char} sheet={sheet} setState={setState} t={t} idx={idx} />
 				</> : null}
-				{tab === "spells" ? <SpellsTab char={char} sheet={sheet} result={result} setState={setState} roll={roll} t={t} idx={idx} /> : null}
+				{tab === "spells" ? <SpellsTab char={char} sheet={sheet} result={result} setState={setState} roll={roll} t={t} idx={idx} editHref={readOnly ? null : `#/c/${id}/build/spells`} /> : null}
 				{tab === "features" ? <FeaturesTab result={result} t={t} /> : null}
 				{tab === "inventory" ? <>
 					<MoneyPanel char={char} update={update} readOnly={readOnly} />
