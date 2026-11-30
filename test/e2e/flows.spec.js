@@ -2146,6 +2146,27 @@ test("mobile: pages fit a phone screen", async () => {
 	await page.setViewportSize({width: 1280, height: 720});
 });
 
+test("admin: all shown hits and all blocked entries are blocked or unblocked in one step", async () => {
+	await page.goto("/#/admin");
+	await page.reload();
+	const panel = page.locator(".panel", {hasText: "Content for the whole server"});
+	await panel.getByPlaceholder("Search entries").fill("Practice Spell");
+	const hits = panel.locator("li", {hasText: "Practice Spell"});
+	await expect(hits.first()).toBeVisible();
+	const n = await hits.count();
+	expect(n).toBeGreaterThan(3);
+	await hits.first().getByRole("button", {name: "Block", exact: true}).click();
+	await panel.getByRole("button", {name: `Block all shown (${n - 1})`}).click();
+	await expect(panel.getByRole("button", {name: "Block all shown (0)"})).toBeDisabled();
+	await expect(panel.getByRole("button", {name: `Unblock all ${n} entries`})).toBeVisible();
+	await panel.getByRole("button", {name: `Unblock all shown (${n})`}).click();
+	await expect(panel.getByText("No single entries blocked.")).toBeVisible();
+	await panel.getByRole("button", {name: `Block all shown (${n})`}).click();
+	await panel.getByRole("button", {name: `Unblock all ${n} entries`}).click();
+	await expect(panel.getByText("No single entries blocked.")).toBeVisible();
+	// Nothing is saved without "Save".
+});
+
 test("admin: block an entry for the whole server", async () => {
 	await page.goto("/#/admin");
 	const panel = page.locator(".panel", {hasText: "Content for the whole server"});
@@ -2164,6 +2185,39 @@ test("admin: block an entry for the whole server", async () => {
 	await list.getByRole("searchbox").fill("Practice Spell");
 	await expect(list.locator(".flist__table tbody tr")).toHaveCount(9);
 	await expect(list.locator(".flist__table tbody tr", {hasText: "Practice Spell B"})).toHaveCount(0);
+});
+
+test("links to the own 5etools website: an entry links to the same entry there", async () => {
+	const builder = page.url();
+	// The data of the tests comes from a folder, so there is no link until the admin enters an address.
+	const list = page.locator(".flist").first();
+	await list.locator(".flist__table tbody tr", {hasText: "Practice Spell A"}).first().locator("td").first().click();
+	const link = page.getByRole("link", {name: "Open Practice Spell A on your 5etools website"});
+	// The entry shows beside the list, or in a window where there is no room for that.
+	await expect(page.locator(".stats__name:visible", {hasText: "Practice Spell A"}).first()).toBeVisible();
+	await expect(link).toHaveCount(0);
+	await page.keyboard.press("Escape");
+
+	const setWebsite = async address => {
+		await page.goto("/#/admin");
+		const panel = page.locator(".panel", {hasText: "Links to your 5etools website"});
+		await panel.getByLabel("Website address").fill(address);
+		const saved = page.waitForResponse(r => r.url().endsWith("/api/admin/website") && r.ok());
+		await panel.getByRole("button", {name: "Save"}).click();
+		await saved;
+	};
+	await setWebsite("https://someone:secret@5e.example.org/tools");
+	await expect(page.getByLabel("Website address")).toHaveValue("https://5e.example.org/tools");
+	await page.goto(builder);
+	const again = page.locator(".flist").first();
+	await again.getByRole("searchbox").fill("Practice Spell A");
+	await again.locator(".flist__table tbody tr", {hasText: "Practice Spell A"}).first().locator("td").first().click();
+	await expect(link).toHaveAttribute("href", "https://5e.example.org/tools/spells.html#practice%20spell%20a_tst");
+	await expect(link).toHaveAttribute("target", "_blank");
+	await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+	await page.screenshot({path: "test-results/website-link.png"});
+	await page.keyboard.press("Escape");
+	await setWebsite("");
 });
 
 test("5etools blocklist: import into the sources of a party and into the content settings", async () => {

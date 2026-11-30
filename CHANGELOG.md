@@ -4,6 +4,12 @@
 
 **Added**
 
+- The full text of an entry can link to the same entry on your own 5etools website. If the data source is such a
+  website, the app uses its address, never with user name or password. An admin can enter another address or
+  switch the links off. A local folder and GitHub are no websites.
+- In the content settings, an admin can block or unblock all shown search hits, and unblock all blocked entries,
+  in one step.
+- The removal of a single homebrew file now writes a line to the audit log.
 - A player can put an own item, or a bag with its contents, into the party treasury. Another player can then
   claim it.
 - A party setting says if players may add items to their characters themselves. It is on by default. While it is

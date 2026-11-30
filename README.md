@@ -254,7 +254,7 @@ All settings are optional.
 | `FIVETOOLS_PASS_FILE` | | File that contains the password (Docker secret) |
 | `FIVETOOLS_HEADERS_FILE` | | JSON file with extra request headers |
 | `FIVETOOLS_IMG_URL` | `<FIVETOOLS_URL>/img/` | Other address for images |
-| `FIVETOOLS_PUBLIC_URL` | | 5etools address for links that open in the browser (for example the life generator) |
+| `FIVETOOLS_PUBLIC_URL` | | 5etools address for links that open in the browser. Without it, an admin can set the address in the app, or the app takes the web address of the data source |
 | `DATA_REFRESH_HOURS` | `24` | How often the server checks the source for changes |
 | `IMG_CACHE_MAX_MB` | `1024` | Size of the image cache |
 | `MAX_HOMEBREW_MB` | `8` | Maximum size of one homebrew file |

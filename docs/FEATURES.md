@@ -38,6 +38,7 @@ rules. It is a web app: players need only a browser. The project ships no game c
 - Loot drops: the game master prepares coins, items and bags, and drops them after a fight.
 - An equipment shop for the game master.
 - Allowed or blocked sources for each party, also from a 5etools blocklist export.
+- Links from an entry to the same entry on your own 5etools website.
 
 ## Homebrew
 
