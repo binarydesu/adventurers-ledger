@@ -527,7 +527,7 @@ input[aria-invalid="true"] { border-color: var(--c-danger); }
 	.cards { grid-template-columns: minmax(0, 1fr); }
 	.member__stats { grid-template-columns: repeat(2, 1fr); }
 	main, .page__main { padding-left: 8px; padding-right: 8px; }
-	.table:not(.flist__table):not(.inv-table) { display: block; overflow-x: auto; }
+	.table:not(.flist__table):not(.inv-table):not(.spell-table) { display: block; overflow-x: auto; }
 	.action-bar { margin-left: -8px; margin-right: -8px; border-radius: 0; }
 }
 @media (max-width: 480px) {
@@ -899,16 +899,78 @@ label.brew-name { cursor: pointer; }
 .coin-field { display: flex; flex-direction: column; align-items: center; gap: 3px; margin: 0; }
 .coin-field input[type="number"] { width: 92px; text-align: center; font-weight: 700; }
 
-/* --- Spell table on the sheet --- */
+/* --- Spell tables on the sheet --- */
+/* Every box uses the same columns: fixed widths for all but the name and the origin, which share the rest. So the
+   columns of all boxes line up. All rows have one height, with room for two lines of text. */
+.spells-tab { container: spells / inline-size; }
+.spellbook-bar { margin-bottom: 8px; }
+.spellbook-bar .btn { font-weight: 600; color: var(--c-link); border-color: var(--c-link); }
+.spell-table { table-layout: fixed; }
+.spell-table .spell-col-time { width: 108px; }
+.spell-table .spell-col-props { width: 96px; }
+.spell-table .spell-col-roll { width: 108px; }
+.spell-table .spell-col-source { width: 72px; }
+.spell-table th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spell-table tbody td { height: 40px; line-height: 16px; overflow-wrap: anywhere; }
+.spell-table .col-source { overflow: hidden; }
+.spell-table .col-source .src-badge { display: block; overflow: hidden; text-overflow: ellipsis; }
+.spell-cell, .cast, .spell-from { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .spell-table__name button { text-align: left; }
 .spell-table__group th { padding-top: 10px; font-family: var(--font-name); font-size: 14px; color: var(--c-name); text-align: left; }
 .spell-table__on { background: var(--c-select); }
-.spell-props { display: inline-grid; grid-template-columns: repeat(3, 24px); gap: 4px; align-items: center; }
-.spell-prop { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; font-size: 12px; font-weight: 700; border-radius: 4px; }
+.spell-props { display: grid; grid-template-columns: repeat(3, 24px); gap: 4px; align-items: center; }
+.spell-prop { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; font-size: 12px; font-weight: 700; line-height: 1; border-radius: 4px; }
 .spell-prop--r, .spell-prop--m { color: var(--c-muted); border: 1px dashed var(--c-border); }
 .spell-prop--c { cursor: pointer; padding: 0; color: var(--c-link); background: none; border: 1px solid var(--c-link); border-radius: 50%; }
 .spell-prop--c:hover:not(.on) { background: var(--c-select); }
 .spell-prop--c.on { color: #1b1300; background: #f2c230; border-color: #b88a00; box-shadow: 0 0 6px rgb(242 194 48 / 75%); }
+/* The words tell the casting times apart. The colour only helps. */
+.cast { font-size: 12px; overflow-wrap: normal; }
+.cast__time--bonus { color: var(--c-name); font-weight: 700; }
+.cast__time--reaction { color: var(--c-brew); font-weight: 700; }
+html.night .cast__time--reaction { color: #d58be0; }
+/* A spell that the player did not choose for the class: where it comes from. */
+.spell-from { font-size: 12px; color: var(--c-muted); border-left: 3px solid var(--c-name); padding-left: 6px; }
+.spell-from__name { color: var(--c-text); }
+.spell-nums { display: flex; flex-wrap: wrap; align-items: center; column-gap: 5px; font-size: 12px; }
+.spell-nums__dc { white-space: nowrap; }
+.spell-nums__ability { font-size: 11px; font-weight: 700; color: var(--c-muted); }
+/* A narrow tab (phones, and tablets beside the abilities): each spell has two lines. The second line has the
+   origin and the source. */
+@container spells (max-width: 760px) {
+	.spell-table, .spell-table thead, .spell-table tbody { display: block; }
+	.spell-table colgroup { display: none; }
+	.spell-table tr { display: grid; grid-template-columns: minmax(0, 1fr) 56px 84px 48px; align-items: center; }
+	.spell-table thead th, .spell-table tbody td { min-width: 0; padding: 0 3px; border: 0; }
+	.spell-table thead tr { border-bottom: 1px solid var(--c-border); padding-bottom: 3px; }
+	.spell-table thead .col-from, .spell-table thead .col-source { display: none; }
+	.spell-table .spell-table__row { grid-template-rows: 34px 18px; padding-bottom: 3px; border-bottom: 1px solid var(--c-border-row); }
+	/* The cells do not fill the whole line, so the line itself shows the pointer. */
+	.spell-table tr:hover td { background: none; }
+	.spell-table .spell-table__row:hover:not(.spell-table__on) { background: var(--c-stripe); }
+	.spell-table tbody .spell-table__row td { height: auto; }
+	.spell-table .col-name { grid-area: 1 / 1; }
+	.spell-table .col-time { grid-area: 1 / 2; }
+	.spell-table .col-props { grid-area: 1 / 3; }
+	.spell-table .col-roll { grid-area: 1 / 4; }
+	.spell-table tbody .col-from { grid-area: 2 / 1 / 3 / 4; }
+	.spell-table tbody .col-source { grid-area: 2 / 4; text-align: right; }
+	.spell-table__group th { grid-column: 1 / -1; }
+	.spell-props { grid-template-columns: repeat(3, 24px); gap: 3px; }
+	.cast { font-size: 11px; line-height: 13px; }
+	.spell-table .spell-from { -webkit-line-clamp: 1; font-size: 11px; }
+	.spell-nums { flex-direction: column; row-gap: 0; font-size: 11px; line-height: 12px; }
+	.spell-table .col-roll .btn-xs { min-width: 32px; }
+	/* A button with an ability below it has to fit into the first line. */
+	.spell-table .spell-nums--differs .btn-xs { min-height: 22px; padding-top: 0; padding-bottom: 0; line-height: 18px; }
+}
+/* The head of the spellbook dialog stays above the list, so only the list scrolls. */
+.spellbook__head p { margin: 0 0 3px; }
+.spellbook__one { font-weight: 600; }
+.spellbook__marks { display: inline-flex; flex-wrap: wrap; gap: 3px; margin-left: 6px; vertical-align: middle; }
+.spellbook__marks .pill { font-weight: 700; white-space: nowrap; color: var(--c-text); }
+.spellbook__marks .pill--ok { background: color-mix(in srgb, var(--c-success) 35%, transparent); }
+.spellbook__marks .pill--always { border-color: var(--c-name); color: var(--c-name); }
 .concentration-banner { display: flex; align-items: center; gap: 10px; }
 
 /* A narrow list leaves columns out, the least important first, so that it never scrolls sideways. The name,

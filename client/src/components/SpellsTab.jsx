@@ -1,0 +1,198 @@
+// The Spells tab of the sheet. All boxes use one table template, so that their columns line up. The rules (level
+// groups, origins of granted spells, spells to prepare) are in @shared/engine/spell-list.js.
+import {Fragment, useMemo, useState} from "react";
+import {useApp} from "../lib/app.jsx";
+import {FilterList, spellColumns, spellFilterDefs, spellRow} from "./FilterList.jsx";
+import {SourceBadge, Modal, Pips} from "./ui.jsx";
+import {EntityView} from "./EntityView.jsx";
+import {spellLevelLabel, spellTime, isConcentration, isRitual, fmtMod} from "../lib/format.js";
+import {d20Expr} from "@shared/dice.js";
+import {newState} from "@shared/character.js";
+import {setConcentration} from "@shared/engine/concentration.js";
+import {castingTimes, spellBoxes, preparableSpells} from "@shared/engine/spell-list.js";
+
+/**
+ * The properties of a spell, each in its own fixed place: C concentration, R ritual, M material. Only C is a
+ * button: it starts or ends the concentration on this spell. R and M are marks.
+ */
+function SpellProps ({sp, concentrating, onConcentrate, t}) {
+	const empty = <span className="spell-prop spell-prop--none" aria-hidden="true" />;
+	return <span className="spell-props">
+		{isConcentration(sp)
+			? <button type="button" className={`spell-prop spell-prop--c${concentrating ? " on" : ""}`} aria-pressed={concentrating} aria-label={t("sheet.concentrateOn", {name: sp.name})}
+				title={t(concentrating ? "sheet.concentrationStop" : "sheet.concentrationStart")} onClick={onConcentrate}>C</button>
+			: empty}
+		{isRitual(sp) ? <span className="spell-prop spell-prop--r" title={t("sheet.ritual")}>R</span> : empty}
+		{sp.components?.m ? <span className="spell-prop spell-prop--m" title={t("sheet.material")}>M</span> : empty}
+	</span>;
+}
+
+/** "Action", "Bonus action", "Reaction" or a short longer time. The title has the full text with its condition. */
+function CastingTime ({sp, t}) {
+	return <span className="cast" title={spellTime(sp)}>
+		{castingTimes(sp).map((c, i) => <Fragment key={i}>
+			{i ? ` ${t("sheet.time.or")} ` : null}
+			<span className={`cast__time cast__time--${c.type}`}>{t(`sheet.time.${c.type}`, {n: c.number, unit: c.unit})}</span>
+		</Fragment>)}
+	</span>;
+}
+
+function usageText (t, usage) {
+	let {id} = usage;
+	if (id === "charge" && usage.count !== 1) id = "charges";
+	if (id === "resource" && !usage.resource) id = "points";
+	return t(`sheet.use.${id}`, usage);
+}
+
+/** Where a granted spell comes from, and how the character uses it. */
+function SpellOrigin ({row, t}) {
+	const notes = [...row.usage.map(u => usageText(t, u)), ...(row.castLevel ? [t("sheet.castAt", {level: row.castLevel})] : [])].join(", ");
+	const type = row.from.type ? `${t(`sheet.fromType.${row.from.type}`)}: ` : "";
+	return <span className="spell-from" data-origin={row.from.type} title={`${type}${row.from.name} · ${notes}`}>
+		<b className="spell-from__name">{row.from.name}</b> · <span className="spell-from__use">{notes}</span>
+	</span>;
+}
+
+/**
+ * The attack roll of a spell, and the numbers that the head of the box does not give: another spellcasting
+ * ability has another save DC and spell attack. A spell with an unknown ability has no numbers.
+ */
+function SpellNumbers ({sp, row, roll, t}) {
+	const attack = Boolean(sp.spellAttack?.length) && row.attack != null;
+	const save = Boolean(sp.savingThrow?.length) && row.differs && row.dc != null;
+	if (!attack && !save) return null;
+	return <span className={`spell-nums${row.differs ? " spell-nums--differs" : ""}`}>
+		{attack ? <button type="button" className="btn btn-xs" aria-label={t("sheet.spellAttackRoll", {name: sp.name})} onClick={() => roll({expression: d20Expr(row.attack), label: `${sp.name} (spell attack)`, kind: "attack"})}>{fmtMod(row.attack)}</button> : null}
+		{save ? <span className="spell-nums__dc">{t("sheet.dcShort", {dc: row.dc})}</span> : null}
+		{row.differs ? <span className="spell-nums__ability">{row.ability.toUpperCase()}</span> : null}
+	</span>;
+}
+
+/**
+ * One table with the level groups of a box. `show` says which of the optional columns the tab needs. It is the
+ * same for every box, so that all tables have the same columns.
+ */
+function SpellTable ({groups, show, concentration, onShow, onConcentrate, roll, t, idx}) {
+	if (!groups.length) return null;
+	const columns = [
+		{id: "name", label: t("sheet.spellName")},
+		{id: "time", label: t("sheet.spellTimeCol")},
+		{id: "props", label: t("sheet.spellProps")},
+		...(show.roll ? [{id: "roll", label: t("sheet.spellRoll")}] : []),
+		...(show.from ? [{id: "from", label: t("sheet.spellFrom")}] : []),
+		{id: "source", label: t("filter.source")},
+	];
+	return <table className="table spell-table">
+		<colgroup>{columns.map(c => <col key={c.id} className={`spell-col-${c.id}`} />)}</colgroup>
+		<thead><tr>{columns.map(c => <th key={c.id} className={`col-${c.id}`}>{c.label}</th>)}</tr></thead>
+		{groups.map(g => <tbody key={g.level}>
+			<tr className="spell-table__group"><th colSpan={columns.length} scope="rowgroup">{g.level ? spellLevelLabel(g.level) : t("sheet.cantrips")}</th></tr>
+			{g.rows.map(row => {
+				const sp = idx.spells.get(row.key);
+				return <tr key={row.id} data-spell={row.key} className={`spell-table__row${concentration === row.key ? " spell-table__on" : ""}`}>
+					<td className="col-name spell-table__name"><div className="spell-cell"><button type="button" className="rd__ref" onClick={() => onShow(sp)}>{sp.name}</button></div></td>
+					<td className="col-time"><CastingTime sp={sp} t={t} /></td>
+					<td className="col-props"><SpellProps sp={sp} concentrating={concentration === row.key} onConcentrate={() => onConcentrate(row.key)} t={t} /></td>
+					{show.roll ? <td className="col-roll"><SpellNumbers sp={sp} row={row} roll={roll} t={t} /></td> : null}
+					{show.from ? <td className="col-from">{row.from ? <SpellOrigin row={row} t={t} /> : null}</td> : null}
+					<td className="col-source"><SourceBadge source={sp.source} /></td>
+				</tr>;
+			})}
+		</tbody>)}
+	</table>;
+}
+
+/**
+ * All spells that a caster could prepare after the next long rest. The list is for reading only: the player
+ * changes the prepared spells in the builder. `editHref` is null on a sheet that the viewer cannot edit.
+ */
+function SpellbookDialog ({book, editHref, onClose, t, idx}) {
+	const {setPopover} = useApp();
+	const rows = useMemo(() => book.rows.map(entry => {
+		const sp = idx.spells.get(entry.key);
+		const status = [...(entry.prepared ? ["prepared"] : []), ...(entry.always != null ? ["always"] : [])];
+		const row = spellRow(sp, entry.key, {values: {status: status.length ? status : ["open"]}});
+		return {...row, marks: status.length ? <span className="spellbook__marks">
+			{entry.always != null ? <span className="pill pill--always" title={entry.always}>{t("sheet.alwaysPrepared")}</span> : null}
+			{entry.prepared ? <span className="pill pill--ok">{t("sheet.prepared")}</span> : null}
+		</span> : null};
+	}), [book, idx, t]);
+	const filters = useMemo(() => {
+		const options = [["prepared", t("sheet.prepared")], ["always", t("sheet.alwaysPrepared")], ["open", t("sheet.notPrepared")]]
+			.filter(([value]) => rows.some(r => r.values.status.includes(value))).map(([value, label]) => ({value, label}));
+		return [...(options.length ? [{id: "status", label: t("sheet.preparedStatus"), options}] : []), ...spellFilterDefs(rows, t)];
+	}, [rows, t]);
+	return <Modal title={t("sheet.spellbookTitle", {cls: book.className})} onClose={onClose} variant="picker">
+		<div className="picker__limits spellbook__head">
+			<p>{t("sheet.spellbookHint")}{editHref ? <> <a href={editHref}>{t("sheet.spellbookEdit")}</a></> : null}</p>
+			{book.rule === "one" ? <p className="spellbook__one">{t("sheet.spellbookOne")}</p> : null}
+			<p className="small muted">{t("sheet.spellbookCount", {count: book.count, limit: book.limit})} · {book.fromBook ? t("sheet.spellbookFromBook") : t("sheet.spellbookUpTo", {level: spellLevelLabel(book.maxLevel)})}</p>
+		</div>
+		<FilterList rows={rows} columns={spellColumns(t)} filters={filters} initialSort="level" emptyText={rows.length ? undefined : t("sheet.spellbookEmpty")}
+			onShow={r => setPopover(r.entity)}
+			renderDetail={r => <EntityView kind="spell" entity={r.entity.entity} />} />
+	</Modal>;
+}
+
+export function SpellsTab ({char, sheet, result, setState, roll, t, idx, editHref}) {
+	const {setPopover} = useApp();
+	const [openBook, setOpenBook] = useState(null);
+	const sc = sheet.spellcasting;
+	const st = char.state || newState();
+	const {boxes, other} = useMemo(() => spellBoxes(result, idx), [result, idx]);
+	const books = useMemo(() => result.sheet.spellcasting.classes.map(b => preparableSpells(result, idx, b.classKey)).filter(Boolean), [result, idx]);
+	const rows = [...boxes.flatMap(b => b.groups), ...(other?.groups || [])].flatMap(g => g.rows);
+	const table = {
+		show: {
+			roll: rows.some(r => {
+				const sp = idx.spells.get(r.key);
+				return (sp.spellAttack?.length && r.attack != null) || (sp.savingThrow?.length && r.differs);
+			}),
+			from: rows.some(r => r.from),
+		},
+		concentration: st.concentration,
+		onShow: sp => setPopover({kind: "spell", entity: sp}),
+		onConcentrate: key => setState(s => {
+			setConcentration(s, s.concentration === key ? null : key);
+		}),
+		roll, t, idx,
+	};
+	if (!sc.classes.length && !other) return <p className="muted">{t("builder.spellsNone")}</p>;
+	const book = books.find(b => b.classKey === openBook);
+	return <div className="spells-tab">
+		{st.concentration ? <div className="alert alert-info concentration-banner" data-testid="concentration-banner" role="status">
+			<span className="grow">{t("sheet.concentratingOn")} <b>{idx.spells.get(st.concentration)?.name || st.concentration}</b></span>
+			<button type="button" className="btn btn-xs" onClick={() => setState(s => {
+				setConcentration(s, null);
+			})}>{t("sheet.concentrationEnd")}</button>
+		</div> : null}
+		{books.length ? <div className="row wrap spellbook-bar">
+			{books.map(b => <button key={b.classKey} type="button" className="btn" aria-haspopup="dialog" title={t("sheet.spellbookHelp")} onClick={() => setOpenBook(b.classKey)}>{t("sheet.spellbookTitle", {cls: b.className})}</button>)}
+		</div> : null}
+		{book ? <SpellbookDialog book={book} editHref={editHref} onClose={() => setOpenBook(null)} t={t} idx={idx} /> : null}
+		<p className="small muted">{t("sheet.spellLegend")}{table.show.from ? ` ${t("sheet.spellLegendFrom")}` : ""}</p>
+		{sc.slots.some(n => n) ? <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.slots")}</h3></div><div className="panel__body"><ul className="list-plain">
+			{sc.slots.map((n, i) => (n ? <li key={i}><span className="grow">{spellLevelLabel(i + 1)}</span><Pips variant="orb" max={n} used={Math.min(n, st.slotsUsed[i] || 0)} label={`${spellLevelLabel(i + 1)} slots`} onSet={v => setState(s => {
+				s.slotsUsed[i] = v;
+			})} /></li> : null))}
+		</ul></div></div> : null}
+		{sc.pact ? <div className="panel"><div className="panel__body row"><span className="grow">{t("sheet.pactSlots", {level: sc.pact.level})}</span><Pips variant="orb" max={sc.pact.count} used={Math.min(sc.pact.count, st.pactUsed || 0)} label="pact" onSet={v => setState(s => {
+			s.pactUsed = v;
+		})} /></div></div> : null}
+		{boxes.map(({block: b, groups}) => {
+			const inBook = result.pools.find(p => p.id === `spells:${b.classKey}:book`)?.value || [];
+			return <div key={b.classKey} className="panel spell-box">
+				<div className="panel__head"><h3 className="panel__title">{b.className}</h3>
+					<span className="small">{t("sheet.spellDc")} <b>{b.dc}</b> · {t("sheet.spellAttack")} <button className="rollable" onClick={() => roll({expression: d20Expr(b.attack), label: `${b.className} spell attack`, kind: "attack"})}><b>{fmtMod(b.attack)}</b></button> · {b.ability.toUpperCase()}</span>
+				</div>
+				<div className="panel__body">
+					<SpellTable groups={groups} {...table} />
+					{inBook.length ? <p className="small muted">{t("pool.spellbook", {cls: b.className})}: {inBook.length}</p> : null}
+				</div>
+			</div>;
+		})}
+		{other ? <div className="panel spell-box"><div className="panel__head"><h3 className="panel__title">{t("sheet.otherSpells")}</h3></div><div className="panel__body">
+			<SpellTable groups={other.groups} {...table} />
+		</div></div> : null}
+	</div>;
+}

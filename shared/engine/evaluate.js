@@ -8,6 +8,7 @@ import {makeSourceFilter, fitsRuleset} from "./sources.js";
 import {RESOURCE_COLUMNS, FEATURE_RESOURCES, AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
 import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems} from "./items.js";
 import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js";
+import {parseAttachedSpells, prepareRule} from "./spell-list.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -408,6 +409,18 @@ export class Evaluation {
 		return key;
 	}
 
+	/**
+	 * The spellcasting ability of the class that gives a spell: through a class, a subclass or one of their
+	 * optional features (such as invocations). null for every other origin.
+	 */
+	classSpellAbility (origin) {
+		const owner = origin?.type === "optionalfeature" ? origin.from : origin;
+		if (owner?.type !== "class" && owner?.type !== "subclass") return null;
+		const cls = this.idx.classes.get(owner.classKey);
+		const ability = cls?.spellcastingAbility || this.subclassByClass.get(owner.classKey)?.sc?.spellcastingAbility;
+		return ABILITIES.includes(ability) ? ability : null;
+	}
+
 	/** additionalSpells: array of alternative blocks. levelBase: "character" | class level getter */
 	applyAdditionalSpells (arr, idPrefix, origin, {currentLevel, inheritAbility, alwaysPreparedClass, countsAgainstKnown = false} = {}) {
 		if (!Array.isArray(arr) || !arr.length) return;
@@ -424,6 +437,9 @@ export class Evaluation {
 			const v = this.choose({id: `${idPrefix}:spells:ability`, type: "pick", count: 1, params: {count: 1}, labelKey: "choice.spellAbility", origin, options: block.ability.choose.map(a => ({value: a, label: a.toUpperCase()}))});
 			ability = v?.[0] || null;
 		}
+		if (!ABILITIES.includes(ability)) ability = null;
+		// Most class and subclass data names no ability (or "inherit"): then the spells use the spellcasting ability of the class.
+		if (!ability && (block.ability == null || block.ability === "inherit")) ability = this.classSpellAbility(origin);
 		const lvl = currentLevel ?? this.totalLevel;
 		const counted = countsAgainstKnown && alwaysPreparedClass;
 		const handleList = (list, kind, lvlKey, uses) => {
@@ -1101,7 +1117,7 @@ export class Evaluation {
 		for (const {item, active} of this.inventory) {
 			if (!active) continue;
 			if (Array.isArray(item.resist)) item.resist.forEach(r => typeof r === "string" && this.resist.add(lc(r)));
-			if (item.attachedSpells && Array.isArray(item.attachedSpells)) this.itemSpells.push({item: item.name, spells: item.attachedSpells});
+			if (item.attachedSpells) this.itemSpells.push({item: item.name, ...parseAttachedSpells(item.attachedSpells)});
 		}
 	}
 
@@ -1511,6 +1527,12 @@ export class Evaluation {
 		let pact = null;
 		const itemDc = this.sumActiveItems("bonusSpellSaveDc");
 		const itemAtk = this.sumActiveItems("bonusSpellAttack");
+		const dcBonus = itemDc + sumArr(this.customMods("spellDc"));
+		const atkBonus = itemAtk + sumArr(this.customMods("spellAttack")) + d20Penalty;
+		/** Save DC and spell attack with an ability. No numbers when the ability is not known. */
+		const spellStats = ab => (ABILITIES.includes(ab)
+			? {ability: ab, dc: 8 + this.pb + this.mod[ab] + dcBonus, attack: this.pb + this.mod[ab] + atkBonus}
+			: {ability: null, dc: null, attack: null});
 
 		for (const ck of this.classOrder) {
 			const cls = this.idx.classes.get(ck);
@@ -1521,8 +1543,8 @@ export class Evaluation {
 			const progression = src.casterProgression;
 			const ability = src.spellcastingAbility || cls.spellcastingAbility || "int";
 			const abMod = this.mod[ability];
-			const dc = 8 + this.pb + abMod + itemDc + sumArr(this.customMods("spellDc"));
-			const attack = this.pb + abMod + itemAtk + sumArr(this.customMods("spellAttack")) + d20Penalty;
+			const dc = 8 + this.pb + abMod + dcBonus;
+			const attack = this.pb + abMod + atkBonus;
 			let cantrips = src.cantripProgression ? progressionAt(src.cantripProgression, cl) : 0;
 			cantrips += this.effects.filter(e => e.rule.bonusCantrips && e.named.classKey === ck).reduce((a, e) => a + e.rule.bonusCantrips, 0);
 			let prepared = 0;
@@ -1596,9 +1618,14 @@ export class Evaluation {
 				}
 			}
 
-			const always = this.spellGrants.filter(g => g.alwaysPreparedClass === ck && g.kind === "prepared").map(g => g.key);
-			const bonusKnown = this.spellGrants.filter(g => g.alwaysPreparedClass === ck && g.kind === "known").map(g => g.key);
-			blocks.push({classKey: ck, className: cls.name, ability, dc, attack, cantrips, prepared, known, book, maxLevel, progression, alwaysPrepared: [...new Set(always)], bonusKnown: [...new Set(bonusKnown)], listKey, pools: pools.map(p => p.id)});
+			const own = this.spellGrants.filter(g => g.alwaysPreparedClass === ck && (g.kind === "prepared" || g.kind === "known"));
+			const always = own.filter(g => g.kind === "prepared").map(g => g.key);
+			const bonusKnown = own.filter(g => g.kind === "known").map(g => g.key);
+			// These spells count as spells of the class. A grant can still name another ability.
+			const grants = dedupeBy(own, g => `${g.key}|${g.kind}|${g.origin?.name}`).map(g => ({key: g.key, kind: g.kind, uses: g.uses || null, origin: g.origin, ...spellStats(g.ability || ability)}));
+			const featureRefs = src === sc ? (sc.subclassFeatures || []).map(ref => getSubclassFeature(this.idx, String(ref))) : (cls.classFeatures || []).map(ref => getClassFeature(this.idx, String(ref?.classFeature || ref)));
+			const prepareChange = prepareRule(src, featureRefs.filter(Boolean));
+			blocks.push({classKey: ck, className: cls.name, ability, dc, attack, cantrips, prepared, known, book, maxLevel, progression, alwaysPrepared: [...new Set(always)], bonusKnown: [...new Set(bonusKnown)], grants, prepareChange, listKey, pools: pools.map(p => p.id)});
 		}
 
 		let slots = [0, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -1616,13 +1643,19 @@ export class Evaluation {
 		}
 		while (slots.length < 9) slots.push(0);
 
-		const other = this.spellGrants.filter(g => g.kind !== "expanded" && !(g.alwaysPreparedClass && (g.kind === "prepared" || g.kind === "known"))).map(g => ({key: g.key, name: g.name, source: g.source, kind: g.kind, uses: g.uses || null, ability: g.ability, origin: g.origin, minLevel: g.minLevel}));
-		const spellAbilityFallback = this.classOrder.map(ck => this.idx.classes.get(ck)?.spellcastingAbility).find(Boolean) || null;
-		const otherWithStats = other.map(g => {
-			const ab = g.ability || spellAbilityFallback || "cha";
-			return {...g, ability: ab, dc: 8 + this.pb + this.mod[ab] + itemDc, attack: this.pb + this.mod[ab] + itemAtk + d20Penalty};
-		});
-		return {classes: blocks, slots, pact, other: dedupeBy(otherWithStats, g => `${g.key}|${g.kind}`), itemSpells: this.itemSpells};
+		// Every granted spell that no class box has. This includes the spells that a class without spellcasting gets.
+		const boxed = new Set(blocks.map(b => b.classKey));
+		const other = this.spellGrants.filter(g => g.kind !== "expanded" && !(boxed.has(g.alwaysPreparedClass) && (g.kind === "prepared" || g.kind === "known")))
+			.map(g => ({key: g.key, name: g.name, source: g.source, kind: g.kind, uses: g.uses || null, origin: g.origin, minLevel: g.minLevel, ...spellStats(g.ability)}));
+		const itemSpells = this.itemSpells.flatMap(({item, ability, spells}) => spells.map(spell => {
+			const ent = this.idx.spells.get(parseUid(spell.uid, "PHB").key);
+			return ent ? {key: entKey(ent.name, ent.source), name: ent.name, source: ent.source, usage: spell.usage, castLevel: spell.castLevel, origin: {type: "item", name: item}, ...spellStats(ability)} : null;
+		}).filter(Boolean));
+		return {
+			classes: blocks, slots, pact,
+			other: dedupeBy(other, g => `${g.key}|${g.kind}|${g.origin?.name}`),
+			itemSpells: dedupeBy(itemSpells, g => `${g.key}|${g.origin.name}|${JSON.stringify(g.usage)}|${g.castLevel}`),
+		};
 	}
 
 	spellListOptions (classKeyForList, subclassKeyForList, maxLevel, ownerClassKey) {

@@ -1713,6 +1713,182 @@ test("spells: C starts and ends concentration with feedback, and the properties 
 	await expect(banner).toHaveCount(0);
 });
 
+/** A Priest of level 3 of the Dawn subclass, with a wand and a ring that give spells. */
+function priestCharacter (name, extraLevels = [], extraPools = {}) {
+	return {
+		...newCharacter({ruleset: "2024", name}),
+		species: {key: "testling|tst"},
+		abilities: {method: "manual", base: {str: 10, dex: 10, con: 14, int: 14, wis: 16, cha: 12}},
+		levels: [...[1, 2, 3].map(() => "priest|tst"), ...extraLevels].map(cls => ({class: cls, hp: null})),
+		subclasses: {"priest|tst": "priest|tst|dawn|tst"},
+		pools: {
+			"spells:priest|tst:cantrips": ["kind word|tst"],
+			"spells:priest|tst:prepared": ["mend wounds|tst", "quick word|tst", "long prayer|tst", "smite ward|tst", "grow test|tst"],
+			...extraPools,
+		},
+		inventory: [
+			{id: "wand", ref: "wand of test sparks|tst", qty: 1, equipped: true, attuned: true},
+			{id: "ring", ref: "ring of test veils|tst", qty: 1, equipped: true},
+		],
+	};
+}
+
+async function importCharacter (character) {
+	await page.goto("/#/new");
+	await page.locator("input[type=file]").setInputFiles({name: "character.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(character))});
+	await expect(page.locator(".sheet-name")).toHaveText(character.name);
+	await page.getByRole("tab", {name: "Spells"}).click();
+}
+
+/**
+ * The boxes of every spell table: the header cells, the three places for C, R and M in each row, the row heights,
+ * and how far the middle of the marks and buttons of a row is from the middle of its name.
+ */
+const measureSpellTables = () => page.evaluate(() => {
+	const round = n => Math.round(n * 10) / 10;
+	const box = el => el.getBoundingClientRect();
+	const middle = el => box(el).y + box(el).height / 2;
+	return [...document.querySelectorAll(".spell-table")].map(table => {
+		const rows = [...table.querySelectorAll(".spell-table__row")];
+		return {
+			heads: [...table.querySelectorAll("thead th")].filter(th => th.getClientRects().length).map(th => [th.textContent, round(box(th).x), round(box(th).width)]),
+			slots: rows.map(row => [...row.querySelector(".spell-props").children].map(slot => round(box(slot).x))),
+			heights: rows.map(row => round(box(row).height)),
+			offsets: rows.map(row => {
+				const name = middle(row.querySelector(".col-name button"));
+				return Math.max(...[...row.querySelectorAll(".spell-prop:not(.spell-prop--none), .col-time .cast, .col-roll .spell-nums")].map(el => Math.abs(middle(el) - name)), 0);
+			}),
+		};
+	});
+});
+
+/** All tables have the same columns, the same places for C, R and M, one row height, and centred rows. */
+async function expectAligned (boxes) {
+	await expect(page.locator(".spell-table")).toHaveCount(boxes);
+	const tables = await measureSpellTables();
+	for (const table of tables) expect(table.heads).toEqual(tables[0].heads);
+	const slots = tables.flatMap(table => table.slots);
+	expect(slots[0]).toHaveLength(3);
+	expect(slots[1][0]).toBeGreaterThan(0);
+	for (const places of slots) expect(places).toEqual(slots[0]);
+	const heights = tables.flatMap(table => table.heights);
+	expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(0.5);
+	expect(Math.max(...tables.flatMap(table => table.offsets))).toBeLessThanOrEqual(2);
+}
+
+const noSideScrollNow = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+const spellRows = (scope, name) => scope.locator(".spell-table__row").filter({has: page.locator(".col-name button", {hasText: new RegExp(`^${name}$`)})});
+
+test("spells: with one caster class, granted spells are in the level groups with their origin and casting time", async () => {
+	await importCharacter(priestCharacter("Dawn Caster"));
+	const box = page.locator(".spell-box");
+	await expect(box).toHaveCount(1);
+	await expect(box.locator(".spell-table__group th")).toHaveText(["Cantrips", "1st", "2nd", "3rd"]);
+	await expect(page.locator(".spells-tab")).not.toContainText("Other spells");
+	await expect(box.locator("thead th")).toHaveText(["Spell", "Time", "Properties", "Attack", "From", "Source"]);
+	// A spell of the player has no mark. A granted one names its origin and how it is used.
+	await expect(spellRows(box, "Mend Wounds").locator(".spell-from")).toHaveCount(0);
+	await expect(spellRows(box, "Bolt").locator(".spell-from")).toHaveText("Dawn · always prepared");
+	await expect(spellRows(box, "Parry Ward").locator(".spell-from")).toHaveText("Dawn · at will");
+	await expect(spellRows(box, "Fireflies").locator(".spell-from")).toHaveText("Wand of Test Sparks · 3 charges, cast at level 5");
+	await expect(spellRows(box, "Fireflies").locator(".spell-from")).toHaveAttribute("title", /^Item: /);
+	// Casting times in words.
+	await expect(spellRows(box, "Mend Wounds").locator(".col-time")).toHaveText("Action");
+	await expect(spellRows(box, "Quick Word").locator(".col-time")).toHaveText("Bonus action");
+	await expect(spellRows(box, "Parry Ward").locator(".col-time")).toHaveText("Reaction");
+	await expect(spellRows(box, "Long Prayer").locator(".col-time")).toHaveText("10 min");
+	await expect(spellRows(box, "Grow Test").locator(".col-time")).toHaveText("Action or 8 h");
+	// The ring uses another ability, so its spell shows its own save DC. The wand names no ability: no number.
+	const flicker = spellRows(box, "Holy Flicker");
+	await expect(flicker.filter({hasText: "Ring of Test Veils"}).locator(".col-roll")).toHaveText("DC 11CHA");
+	await expect(flicker.filter({hasText: "Dawn"}).locator(".col-roll")).toHaveText("");
+	await expect(spellRows(box, "Spark").locator(".col-roll")).toHaveText("");
+	await expectAligned(1);
+});
+
+test("spells: the columns of all boxes line up, on a desktop and on a phone", async () => {
+	await importCharacter(priestCharacter("Two Casters", ["wizard|tst"], {
+		"spells:wizard|tst:cantrips": ["spark|tst"],
+		"spells:wizard|tst:book": ["bolt|tst", "practice spell a|tst", "practice spell b|tst"],
+		"spells:wizard|tst:prepared": ["practice spell a|tst"],
+	}));
+	await expect(page.locator(".spell-box .panel__title")).toHaveText(["Priest", "Wizard", "Other spells"]);
+	const other = page.locator(".spell-box").nth(2);
+	await expect(other.locator(".spell-table__group th")).toHaveText(["Cantrips", "1st", "3rd"]);
+	await expect(spellRows(other, "Veil").first().locator(".spell-from")).toContainText("1/");
+	// The wizard attacks with its own bonus. The box of the other spells has no numbers in its head.
+	await expect(spellRows(page.locator(".spell-box").nth(1), "Spark").getByRole("button", {name: "Spell attack: Spark"})).toBeVisible();
+	await expectAligned(3);
+	await page.setViewportSize({width: 390, height: 844});
+	await noSideScrollNow();
+	await expectAligned(3);
+	// Nothing of a table is wider than its box.
+	const cut = await page.evaluate(() => [...document.querySelectorAll(".spell-table")].filter(table => table.scrollWidth > table.clientWidth + 1).length);
+	expect(cut).toBe(0);
+	await page.setViewportSize({width: 1280, height: 720});
+});
+
+test("spells: the spellbook lists what a caster could prepare, only for reading", async () => {
+	const open = page.getByRole("button", {name: "Spellbook: Priest"});
+	// The button is at the top of the tab, right below the tab bar and above every box.
+	const top = async locator => (await locator.boundingBox()).y;
+	const tabs = page.locator(".tabs").first();
+	expect(await top(open) - await top(tabs)).toBeLessThan(160);
+	expect(await top(open)).toBeLessThan(await top(page.locator(".spells-tab .panel").first()));
+	await open.click();
+	const dialog = page.getByRole("dialog", {name: "Spellbook: Priest"});
+	await expect(dialog).toContainText("You can change your prepared spells after a long rest, in this app under “Edit build”, step “Spells & Options”.");
+	await expect(dialog).toContainText("Prepared now: 5 of 6");
+	await expect(dialog).not.toContainText("only one prepared spell");
+	const row = name => dialog.locator(".flist__table tbody tr").filter({has: page.locator(".flist__name", {hasText: new RegExp(`^${name}$`)})});
+	await expect(row("Mend Wounds").locator(".spellbook__marks")).toHaveText("Prepared");
+	await expect(row("Bolt").locator(".spellbook__marks")).toHaveText("Always prepared");
+	await expect(row("Short Rite")).toHaveCount(1);
+	await expect(row("Short Rite").locator(".spellbook__marks")).toHaveCount(0);
+	// No cantrips, nothing above the highest level, no spell of another class list, and nothing to select.
+	for (const name of ["Kind Word", "High Rite", "Blur Test"]) await expect(row(name)).toHaveCount(0);
+	await expect(dialog.getByRole("button", {name: /^Select/})).toHaveCount(0);
+	// The filters of the list work here too.
+	await filterButton(dialog).click();
+	await groupChip("Status", "Not prepared").click();
+	await doneButton().click();
+	await expect(row("Short Rite")).toHaveCount(1);
+	await expect(row("Mend Wounds")).toHaveCount(0);
+	await page.setViewportSize({width: 390, height: 640});
+	await expect(dialog.locator(".modal__close")).toBeInViewport();
+	await expect(dialog.locator(".modal__head")).toBeInViewport();
+	await noSideScrollNow();
+	const sideways = await dialog.locator(".flist__table-wrap").evaluate(el => el.scrollWidth - el.clientWidth);
+	expect(sideways).toBeLessThanOrEqual(1);
+	// On a phone, a name opens the spell over the list, and Escape closes only the spell.
+	await row("Short Rite").locator(".flist__name").click();
+	const spell = page.getByRole("dialog", {name: "Short Rite"});
+	await expect(spell.getByText("Test spell Short Rite.")).toBeVisible();
+	await expect(spell.locator(".modal__close")).toBeInViewport();
+	await expect(page.getByRole("dialog")).toHaveCount(2);
+	await page.keyboard.press("Escape");
+	await expect(page.getByRole("dialog")).toHaveCount(1);
+	await expect(dialog).toBeVisible();
+	await page.setViewportSize({width: 1280, height: 720});
+	await dialog.locator(".modal__close").click();
+	await expect(dialog).toHaveCount(0);
+
+	// A wizard sees the spells of the spellbook.
+	await page.getByRole("button", {name: "Spellbook: Wizard"}).click();
+	const book = page.getByRole("dialog", {name: "Spellbook: Wizard"});
+	await expect(book.locator(".flist__table tbody tr")).toHaveCount(3);
+	await expect(book.locator(".spellbook__marks")).toHaveText(["Prepared"]);
+	await expect(book).toContainText("The list has the spells of your spellbook");
+	await book.getByRole("link", {name: "Open Spells & Options"}).click();
+	await expect(page).toHaveURL(/\/build\/spells$/);
+
+	// A character without such a class has no spellbook.
+	await page.goto("/#/");
+	await page.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Sheet"}).click();
+	await page.getByRole("tab", {name: "Spells"}).click();
+	await expect(page.getByRole("button", {name: /^Spellbook:/})).toHaveCount(0);
+});
+
 test("print view renders", async () => {
 	await page.goto("/#/");
 	await page.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Print"}).click();
