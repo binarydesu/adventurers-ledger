@@ -1429,6 +1429,13 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 
 	// "Drop all": the loot appears at the player without a reload.
 	const mine = page.locator(".treasury");
+	// The drop and the treasury stand below each other: their columns have the same edges. An empty treasury has
+	// no table, so it gets an item first.
+	await mine.getByRole("textbox", {name: "Item", exact: true}).fill("Lantern");
+	await mine.getByRole("button", {name: "Add loot"}).click();
+	await expect(mine.locator("tr", {hasText: "Lantern"})).toBeVisible();
+	const edges = table => table.locator("thead th").evaluateAll(cells => cells.map(c => Math.round(c.getBoundingClientRect().x)));
+	expect(await edges(drop.locator("table").first())).toEqual(await edges(mine.locator("table").first()));
 	const gold = mine.locator("[data-testid='treasury-gp']");
 	const before = Number(await gold.textContent());
 	await drop.getByRole("button", {name: "Drop all"}).click();
@@ -1601,7 +1608,11 @@ test("Wild Shape: limits from the class table, a separate hit point pool, carry-
 	const bite = actions.locator("tbody tr", {hasText: "Bite"});
 	await expect(bite.locator("button.rollable").first()).toBeVisible();
 	await expect(bite.locator("td").nth(3)).toContainText("ft.");
-	await expect(page.locator(".panel", {has: page.getByRole("heading", {name: "Attacks", exact: true})})).not.toContainText("Bite");
+	const ownAttacks = page.locator(".panel", {has: page.getByRole("heading", {name: "Attacks", exact: true})});
+	await expect(ownAttacks).not.toContainText("Bite");
+	// The boxes stand below each other, so their columns have the same edges.
+	const edges = table => table.locator("thead th").evaluateAll(cells => cells.map(c => Math.round(c.getBoundingClientRect().x)));
+	expect(await edges(ownAttacks.locator("table"))).toEqual(await edges(actions));
 	await formField.fill("-4");
 	await formField.press("Enter");
 	await expect(formField).toHaveValue("7");
