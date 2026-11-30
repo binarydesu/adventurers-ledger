@@ -73,6 +73,11 @@
 
 **Fixed**
 
+- Weapon Mastery of two classes now adds up. For example, a Fighter 3 with one Rogue level chooses 5 kinds of
+  weapons. Before, the app took the higher number. The rule books in the data make no exception for this
+  feature, and we found no official ruling.
+- The Weapon Mastery of a Barbarian offers melee weapons only. With a second class, only the picks of that class
+  can be ranged weapons.
 - Multiclass prerequisites now work for the 2024 classes. Before, the app never warned about them. For the 2014
   Fighter, Strength 13 or Dexterity 13 is enough again. The level-up page names each class whose prerequisite
   is not met.

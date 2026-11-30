@@ -87,7 +87,18 @@ export function damageTypeName (code) {
 	return DMG_TYPE_CODES[code] || code || "";
 }
 
-/** Weapons a character could use with Weapon Mastery (base weapons that have a mastery property). */
+/**
+ * Whether a "Weapon Mastery" class feature allows melee weapons only. The data has no field for this. The
+ * feature links the weapons that it allows with filters, and here each of them asks for melee weapons.
+ */
+export function meleeOnlyMastery (feature) {
+	const filters = JSON.stringify(feature?.entries || []).match(/\{@filter [^{}]*\|items\|[^{}]*\}/g) || [];
+	const ofWeapons = filters.filter(f => /weapon/i.test(f));
+	return ofWeapons.length > 0 && ofWeapons.every(f => /melee weapon=/i.test(f));
+}
+
+export const isRangedWeapon = weapon => String(weapon?.type || "").split("|")[0].toUpperCase() === "R";
+
 /**
  * The weapons that are only another form of a weapon in the list, such as "Longsword, Silver" or "Light Crossbow
  * (Wooden Bolts)": the name starts with that weapon, and category, type, mastery and properties are the same.
@@ -108,6 +119,7 @@ export function weaponKinds (weapons) {
 	return copies;
 }
 
+/** Weapons a character could use with Weapon Mastery (base weapons that have a mastery property). */
 export function masteryWeapons (idx, ruleset) {
 	const out = [];
 	for (const it of idx.baseitems.values()) {

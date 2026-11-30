@@ -163,6 +163,21 @@ export function openByAge (before, after) {
 	return {fresh, older};
 }
 
+/** Whether `value` can join the picked values of a Pool without breaking one of its caps. */
+export function fitsCaps (picked, value, caps) {
+	return (caps || []).every(cap => !cap.values.includes(value) || picked.filter(v => cap.values.includes(v)).length < cap.limit);
+}
+
+/** Up to `need` random values that keep the caps of a Pool, given what is picked already. */
+function pickWithin (remaining, need, picked, caps, rand) {
+	const out = [];
+	for (const value of pickMany(remaining, remaining.length, rand)) {
+		if (out.length >= need) break;
+		if (fitsCaps([...picked, ...out], value, caps)) out.push(value);
+	}
+	return out;
+}
+
 /**
  * Fill open Decisions with random valid Answers. A Decision can unlock another one, so this repeats until none is open.
  * With `ids`, only those Decisions change, and each one is cleared first (a re-roll). "abilities" rolls new scores.
@@ -203,7 +218,9 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 			const need = Math.min(p.limit, p.options.length) - p.value.length;
 			const remaining = p.options.map(o => o.value).filter(v => !p.value.includes(v));
 			if (need <= 0 || !remaining.length) continue;
-			char.pools[p.id] = [...p.value, ...pickMany(remaining, need, rand)];
+			const added = p.caps?.length ? pickWithin(remaining, need, p.value, p.caps, rand) : pickMany(remaining, need, rand);
+			if (!added.length) continue;
+			char.pools[p.id] = [...p.value, ...added];
 			changed = true;
 		}
 		if (!changed) break;

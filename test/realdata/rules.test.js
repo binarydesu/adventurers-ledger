@@ -83,6 +83,21 @@ test("multiclassing: every core class has its prerequisite, in the 2024 and in t
 	assert.deepEqual(warned("2014", ["fighter|phb", "wizard|phb"], {str: 13, int: 13}), [], "one of Strength and Dexterity is enough");
 });
 
+test("weapon mastery: the kinds of two classes add up, and a Barbarian's share is for melee weapons", opts, () => {
+	const base = {str: 16, dex: 14, wis: 13};
+	const pool = classes => ev({levels: classes.flatMap(([cls, n]) => lv(cls, n)), base}).pools.find(p => p.id === "mastery");
+	const ranged = p => p.options.filter(o => String(idx.baseitems.get(o.value)?.type || "").startsWith("R")).length;
+	assert.equal(pool([["fighter|xphb", 3], ["rogue|xphb", 1]]).limit, 5);
+	assert.ok(ranged(pool([["fighter|xphb", 1]])) > 0 && !pool([["fighter|xphb", 1]]).meleeOnly);
+	const barbarian = pool([["barbarian|xphb", 4]]);
+	assert.deepEqual([barbarian.limit, ranged(barbarian), barbarian.meleeOnly], [3, 0, true]);
+	const both = pool([["barbarian|xphb", 1], ["rogue|xphb", 1]]);
+	assert.deepEqual([both.limit, both.caps.length, both.caps[0]?.limit, both.meleeOnly], [4, 1, 2, false]);
+	assert.ok(ranged(both) > 0);
+	// Only the Barbarian is held to melee weapons.
+	for (const cls of ["fighter", "paladin", "ranger", "rogue"]) assert.ok(!pool([[`${cls}|xphb`, 1]]).meleeOnly, cls);
+});
+
 test("randomizer keeps rolled scores and puts the best score into the class's main ability", opts, () => {
 	const c = randomCharacter(idx, {ruleset: "2024", level: 1, method: "roll", rand: seededRand(1), sourcePolicy: {mode: "whitelist", list: ["XPHB"]}});
 	assert.equal(c.abilities.method, "roll");

@@ -8,7 +8,7 @@ import {classKey, subclassKey, getClassFeature, getSubclassFeature, getEntity, f
 import {makeSourceFilter, fitsRuleset, spellFitsRuleset} from "./sources.js";
 import {scrollLevel, scrollInfo} from "./scrolls.js";
 import {RESOURCE_COLUMNS, FEATURE_RESOURCES, AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
-import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems} from "./items.js";
+import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems, meleeOnlyMastery, isRangedWeapon} from "./items.js";
 import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js";
 import {parseAttachedSpells, prepareRule} from "./spell-list.js";
 
@@ -78,7 +78,9 @@ export class Evaluation {
 		this.subclassByClass = new Map();
 		this.optPools = []; // {id, label, types, limit, origin}
 		this.expertiseGrants = []; // {count, from?, origin}
-		this.masteryLimit = 0;
+		// Weapon Mastery: the kinds of each class, by class key, and those that a feat adds. They add up.
+		this.classMasteries = new Map();
+		this.featMasteries = 0;
 		this.itemSpells = [];
 		this.innateResources = [];
 		this.hpLevelRolls = [];
@@ -784,8 +786,11 @@ export class Evaluation {
 			}
 			// Optional feature pools (invocations, metamagic, maneuvers, ...)
 			for (const op of cls.optionalfeatureProgression || []) this.registerOptPool(op, `${ck}`, cl, {type: "class", name: cls.name, classKey: ck});
-			// Weapon mastery
-			if (cls.itemMasteriesProgression) this.masteryLimit = Math.max(this.masteryLimit, progressionAt(cls.itemMasteriesProgression, cl));
+			// Weapon mastery: the number of this class at this class level replaces the number at the level before.
+			if (cls.itemMasteriesProgression) {
+				const own = this.classMasteries.get(ck) || {meleeOnly: this.meleeOnlyClass(cls)};
+				this.classMasteries.set(ck, {...own, count: progressionAt(cls.itemMasteriesProgression, cl)});
+			}
 		});
 		this.totalLevel = levels.length;
 		this.pb = profBonus(Math.max(1, this.totalLevel));
@@ -1009,7 +1014,7 @@ export class Evaluation {
 			}
 			this.applyAdditionalSpells(feat.additionalSpells, P, origin, {inheritAbility: chosenAbility});
 			for (const op of feat.optionalfeatureProgression || []) this.registerOptPool(op, `feat|${slug(q.originId)}`, Math.max(1, this.totalLevel), origin);
-			if (lc(feat.name) === "weapon master" && this.ruleset === "2024") this.masteryLimit += 1;
+			if (lc(feat.name) === "weapon master" && this.ruleset === "2024") this.featMasteries += 1;
 			if (feat.prerequisite) this.checkFeatPrereq(feat, q);
 		}
 	}
@@ -1051,6 +1056,12 @@ export class Evaluation {
 	}
 
 	/** Validated pool selection from character.pools[id]. */
+	/** Whether the "Weapon Mastery" feature of a class allows melee weapons only. */
+	meleeOnlyClass (cls) {
+		const ref = (cls.classFeatures || []).map(r => String(typeof r === "string" ? r : r?.classFeature)).find(uid => lc(uid.split("|")[0]) === "weapon mastery");
+		return Boolean(ref) && meleeOnlyMastery(getClassFeature(this.idx, ref));
+	}
+
 	poolValue (id, options, limit) {
 		const raw = this.char.pools?.[id];
 		const allowed = new Set(options.map(o => String(o.value)));
@@ -1254,7 +1265,11 @@ export class Evaluation {
 		restricted.forEach((r, i) => makePool(`expertise:${slug(r.feature)}:${i}`, r.count, r.from, r.grantsProficiency));
 
 		// Weapon mastery
-		if (this.masteryLimit > 0) {
+		const shares = [...this.classMasteries.values()];
+		const limit = shares.reduce((sum, s) => sum + s.count, 0) + this.featMasteries;
+		// The share of a class that allows melee weapons only cannot go to a ranged weapon.
+		const rangedMost = limit - shares.reduce((sum, s) => sum + (s.meleeOnly ? s.count : 0), 0);
+		if (limit > 0) {
 			const weapons = masteryWeapons(this.idx, this.ruleset);
 			// Mastery goes to a kind of weapon: a silvered copy is no choice of its own. An answer from before stays.
 			const stored = new Set([].concat(this.char.pools?.mastery || []));
@@ -1262,9 +1277,14 @@ export class Evaluation {
 			const opts = weapons
 				.filter(w => stored.has(entKey(w.name, w.source)) || (this.allowSource(w.source) && !copies.has(entKey(w.name, w.source))))
 				.filter(w => this.isProficientWeapon(w))
+				.filter(w => rangedMost > 0 || !isRangedWeapon(w) || stored.has(entKey(w.name, w.source)))
 				.map(w => ({value: entKey(w.name, w.source), label: w.name, source: w.source, hint: (w.mastery || []).map(m => String(m).split("|")[0]).join(", ")}));
-			const value = this.poolValue("mastery", opts, this.masteryLimit);
-			this.pools.push({id: "mastery", kind: "mastery", labelKey: "pool.mastery", limit: this.masteryLimit, options: opts, value});
+			const value = this.poolValue("mastery", opts, limit);
+			const ranged = new Set(weapons.filter(isRangedWeapon).map(w => entKey(w.name, w.source)));
+			if (value.filter(v => ranged.has(v)).length > rangedMost) this.warn("warn.masteryRanged", {limit: rangedMost});
+			// A cap holds a group of options to a smaller number than the limit of the Pool.
+			const caps = rangedMost > 0 && rangedMost < limit ? [{values: opts.map(o => o.value).filter(v => ranged.has(v)), limit: rangedMost}] : [];
+			this.pools.push({id: "mastery", kind: "mastery", labelKey: "pool.mastery", limit, options: opts, value, caps, meleeOnly: rangedMost === 0});
 			const kinds = weaponKinds(weapons);
 			this.weaponKindName = w => lc((kinds.get(entKey(w.name, w.source)) || w).name);
 			this.masteries = new Set(value.map(v => this.idx.baseitems.get(v)).filter(Boolean).flatMap(w => [lc(w.name), this.weaponKindName(w)]));
