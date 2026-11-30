@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
 import {createIndex} from "../../shared/engine/data-index.js";
-import {evaluate} from "../../shared/engine/evaluate.js";
+import {evaluate, Evaluation} from "../../shared/engine/evaluate.js";
 import {validateCharacter, newCharacter} from "../../shared/character.js";
 import {classAbilityPriority} from "../../shared/engine/randomize.js";
 import {multiclassRequirement, requirementText} from "../../shared/engine/multiclass.js";
@@ -76,6 +76,29 @@ test("the action list has the standard actions, quick spells, items, potions and
 	assert.deepEqual(counters(sheetOf({levels: lv("barbarian|xphb", 3)}), "Rage"), ["Rages"]);
 	assert.deepEqual(counters(sheetOf({levels: lv("fighter|xphb", 3)}), "Second Wind"), ["Second Wind"]);
 	assert.deepEqual(counters(sheetOf({levels: lv("paladin|xphb", 5)}), "Lay on Hands"), ["Lay on Hands (pool)"]);
+});
+
+test("a fixed spell list of the data offers its spells only", opts, () => {
+	// The data writes these choices as {from: [names], count}. Read as a filter, they offered every spell.
+	const lists = [];
+	for (const feat of idx.feats.values()) {
+		for (const block of feat.additionalSpells || []) {
+			for (const [, list] of JSON.stringify(block).matchAll(/"choose":(\{"from":\[[^\]]*\][^}]*\})/g)) lists.push({feat, block, ...JSON.parse(list)});
+		}
+	}
+	for (const sc of idx.subclasses.values()) {
+		for (const block of sc.additionalSpells || []) {
+			for (const [, list] of JSON.stringify(block).matchAll(/"choose":(\{"from":\[[^\]]*\][^}]*\})/g)) lists.push({feat: sc, block, ...JSON.parse(list)});
+		}
+	}
+	assert.ok(lists.length >= 4, `${lists.length} lists`);
+	for (const {feat, block, from, count} of lists) {
+		const e = new Evaluation(validateCharacter({ruleset: feat.edition === "classic" ? "2014" : "2024", name: "List"}), idx);
+		e.applyAdditionalSpells([block], "x", {type: "feat", name: feat.name}, {currentLevel: 20});
+		const names = from.map(uid => uid.split("|")[0].split("#")[0].toLowerCase()).sort();
+		const choice = e.choices.find(c => c.kind === "spell" && c.options.some(o => o.label.toLowerCase() === names[0]) && c.options.length <= names.length);
+		assert.deepEqual([choice?.options.map(o => o.label.toLowerCase()).sort(), choice?.count], [names, count || 1], `${feat.name} (${feat.source})`);
+	}
 });
 
 test("every subclass at level 20 gives a short action list with names and types", opts, () => {

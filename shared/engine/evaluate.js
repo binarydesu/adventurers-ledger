@@ -53,6 +53,8 @@ function subclassClassKeys (cls) {
 	return [...new Set(keys)];
 }
 const SKILL_LIST = Object.keys(SKILLS);
+/** The most names of a fixed spell choice list. The data is untrusted, and each unknown name costs a search. */
+const MAX_LISTED_SPELLS = 60;
 
 /** Choice ids are stable strings; values are stored in character.choices[id]. */
 export class Evaluation {
@@ -471,12 +473,16 @@ export class Evaluation {
 					this.spellGrants.push({key, name: ent?.name || name, source: ent?.source || source, kind, uses, ability, origin, minLevel: lvlKey, alwaysPreparedClass, cantrip: sp.includes("#c")});
 					if (counted && kind === "known") this.reserveKnown(alwaysPreparedClass, 1);
 				} else if (sp?.choose != null) {
-					const count = sp.count || 1;
-					const filter = String(sp.choose);
+					// A choice is a filter as text, or a fixed list: {from: [names], count}. Any other form offers nothing,
+					// because a filter that the app cannot read would offer every spell.
+					const filter = typeof sp.choose === "string" ? sp.choose : null;
+					const from = Array.isArray(sp.choose.from) ? sp.choose.from : null;
+					if (filter === null && !from) return;
+					const count = sp.count || sp.choose.count || 1;
 					// Ritual Caster: the spells can only be cast as rituals, so they have no daily uses.
-					const ritualOnly = /components & miscellaneous=[^|]*ritual/i.test(filter);
-					const options = this.spellChoiceOptions(filter);
-					const v = this.choose({id: `${idPrefix}:spells:${kind}:${lvlKey}:${i}`, type: "pick", kind: "spell", count, params: {count, filter}, labelKey: "choice.spell", origin, options});
+					const ritualOnly = filter !== null && /components & miscellaneous=[^|]*ritual/i.test(filter);
+					const options = from ? this.fixedListOptions(from) : this.spellChoiceOptions(filter);
+					const v = this.choose({id: `${idPrefix}:spells:${kind}:${lvlKey}:${i}`, type: "pick", kind: "spell", count, params: {count}, labelKey: "choice.spell", origin, options});
 					for (const key of v || []) {
 						const s = this.idx.spells.get(key);
 						if (s) this.spellGrants.push({key, name: s.name, source: s.source, kind, uses: ritualOnly ? {ritual: true} : uses, ability, origin, minLevel: lvlKey, alwaysPreparedClass});
@@ -552,6 +558,31 @@ export class Evaluation {
 			out.push({value: entKey(sp.name, sp.source), label: sp.name, source: sp.source, entity: {kind: "spell", key: entKey(sp.name, sp.source)}});
 		}
 		return out.sort((a, b) => a.label.localeCompare(b.label));
+	}
+
+	/**
+	 * The spells of a fixed list, each as "name" or "name|source", with an optional "#c" for a cantrip. A name without
+	 * a source means the core book of the ruleset. Where the data has no spell under that key, as for a homebrew list
+	 * that names a spell of another book without it, the name alone counts.
+	 */
+	fixedListOptions (from) {
+		const core = this.ruleset === "2024" ? "XPHB" : "PHB";
+		const found = new Map();
+		for (const uid of from.slice(0, MAX_LISTED_SPELLS)) {
+			if (typeof uid !== "string") continue;
+			const {name, key} = parseUid(uid, core);
+			const exact = this.idx.spells.get(key);
+			const sp = exact && this.allowSource(exact.source) ? exact : this.spellByName(name);
+			if (sp) found.set(entKey(sp.name, sp.source), sp);
+		}
+		return [...found].map(([key, sp]) => ({value: key, label: sp.name, source: sp.source, entity: {kind: "spell", key}})).sort((a, b) => a.label.localeCompare(b.label));
+	}
+
+	/** A spell with this name that the character can use in its ruleset, or null. */
+	spellByName (name) {
+		const wanted = lc(name);
+		for (const sp of this.idx.spells.values()) if (lc(sp.name) === wanted && this.allowSource(sp.source) && this.spellFits(sp)) return sp;
+		return null;
 	}
 
 	spellFits (sp) {
