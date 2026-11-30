@@ -485,7 +485,7 @@ export default {
 	"warn.unknownItem": "Item not found in the data ({ref}).",
 	"warn.poolOver": "More selected than allowed ({limit}).",
 	"warn.masteryRanged": "Too many ranged weapons for Weapon Mastery. At most {limit} can be ranged.",
-	"warn.attunement": "Attuned to {count} items (maximum 3).",
+	"warn.attunement": "Attuned to {count} items (maximum {max}).",
 	"warn.multiclassPrereq": "Multiclass requirements for {cls} are not met.",
 	"warn.featPrereq": "Prerequisites for {feat} are not met.",
 	"warn.noOptions": "A decision has no options with the allowed sources ({id}).",

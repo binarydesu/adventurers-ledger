@@ -428,7 +428,7 @@ function InventoryTab ({char, sheet, update, setState, canEditState, readOnly, c
 				{sheet.inventory.filter(it => !it.container).map(it => <Fragment key={it.id}>{itemRowOf(it)}{it.bag ? bagRowsOf(it) : null}</Fragment>)}
 			</tbody></table>
 			</BagDrag>
-			<p className="small muted">{t("sheet.carry", {weight: sheet.carry.weight, capacity: sheet.carry.capacity})} · {t("sheet.attuned")}: {sheet.attunement.count}/3</p>
+			<p className="small muted">{t("sheet.carry", {weight: sheet.carry.weight, capacity: sheet.carry.capacity})} · {t("sheet.attuned")}: {sheet.attunement.count}/{sheet.attunement.max}</p>
 		</div></div>
 		{scrollDialog?.kind === "pick" ? <ScrollPicker itemName={scrollDialog.itemName} level={scrollDialog.scroll.level} ruleset={char.ruleset} policy={policy}
 			onClose={() => setScrollDialog(null)} onPick={key => {

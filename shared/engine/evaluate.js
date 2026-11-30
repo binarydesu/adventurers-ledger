@@ -8,7 +8,7 @@ import {classKey, subclassKey, getClassFeature, getSubclassFeature, getEntity, f
 import {makeSourceFilter, fitsRuleset, spellFitsRuleset} from "./sources.js";
 import {scrollLevel, scrollInfo} from "./scrolls.js";
 import {RESOURCE_COLUMNS, FEATURE_RESOURCES, AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
-import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems, meleeOnlyMastery, isRangedWeapon} from "./items.js";
+import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems, meleeOnlyMastery, isRangedWeapon, attunementLimit} from "./items.js";
 import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js";
 import {parseAttachedSpells, prepareRule, ritualRule} from "./spell-list.js";
 import {classDice} from "./class-dice.js";
@@ -1120,7 +1120,6 @@ export class Evaluation {
 		const bagIds = new Set(this.inventory.filter(i => i.bag).map(i => i.entry.id));
 		for (const i of this.inventory) if (!i.bag && bagIds.has(i.entry.container)) i.container = i.entry.container;
 		this.attunedCount = this.inventory.filter(i => i.entry.attuned && i.item.reqAttune).length;
-		if (this.attunedCount > 3) this.warn("warn.attunement", {count: this.attunedCount});
 		for (const {item, active} of this.inventory) {
 			if (!active) continue;
 			if (Array.isArray(item.resist)) item.resist.forEach(r => typeof r === "string" && this.resist.add(lc(r)));
@@ -1414,6 +1413,9 @@ export class Evaluation {
 
 		const extraAttacks = this.named.reduce((m, n) => Math.max(m, EXTRA_ATTACK_FEATURES[lc(n.name)] || 1), 1);
 
+		const attunementMax = attunementLimit(this.named.map(n => n.feature));
+		if (this.attunedCount > attunementMax) this.warn("warn.attunement", {count: this.attunedCount, max: attunementMax});
+
 		return {
 			name: this.char.name || "",
 			ruleset,
@@ -1449,7 +1451,7 @@ export class Evaluation {
 			resources,
 			classDice: classDice(this.classOrder.map(ck => ({key: ck, cls: this.idx.classes.get(ck), level: this.classLevels.get(ck)}))),
 			inventory: this.inventory.map(({entry, item, active, bag, container}) => ({id: entry.id, name: item.name, source: item.source, qty: clampInt(entry.qty, 0, 9999, 1), equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), reqAttune: Boolean(item.reqAttune), active, weight: item.weight || 0, type: itemTypeCode(item), entries: item.entries || [], custom: Boolean(item.custom), bag, container, chargeId: resources.some(r => r.id === chargeId(entry.id)) ? chargeId(entry.id) : null, ...(bag ? bagFields(entry, item) : {}), ...(scrolls.has(entry.id) ? {scroll: scrolls.get(entry.id)} : {})})),
-			attunement: {count: this.attunedCount, max: 3},
+			attunement: {count: this.attunedCount, max: attunementMax},
 			carry,
 			exhaustion,
 			masteries: [...(this.masteries || [])],

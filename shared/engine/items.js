@@ -1,7 +1,7 @@
 // Inventory item resolution (base items, magic items, magic variants) and helpers.
 
 import {getAnyItem} from "./data-index.js";
-import {entKey, DMG_TYPE_CODES} from "../util.js";
+import {entKey, DMG_TYPE_CODES, stripTags} from "../util.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -95,6 +95,23 @@ export function meleeOnlyMastery (feature) {
 	const filters = JSON.stringify(feature?.entries || []).match(/\{@filter [^{}]*\|items\|[^{}]*\}/g) || [];
 	const ofWeapons = filters.filter(f => /weapon/i.test(f));
 	return ofWeapons.length > 0 && ofWeapons.every(f => /melee weapon=/i.test(f));
+}
+
+const ATTUNE_NUMBERS = new Map([["four", 4], ["five", 5], ["six", 6], ["4", 4], ["5", 5], ["6", 6]]);
+
+/**
+ * How many magic items a character can attune to: 3, or the most that the text of a feature gives. The data has no
+ * field for this. The artificer and the 2024 thief say "attune to up to four magic items".
+ */
+export function attunementLimit (features) {
+	let max = 3;
+	const read = (node, depth) => {
+		if (typeof node === "string") {
+			for (const m of stripTags(node).matchAll(/\battune to up to (four|five|six|[4-6]) magic items\b/gi)) max = Math.max(max, ATTUNE_NUMBERS.get(m[1].toLowerCase()));
+		} else if (node && typeof node === "object" && depth < 8) for (const child of Object.values(node)) read(child, depth + 1);
+	};
+	for (const feature of features) read(feature?.entries, 0);
+	return max;
 }
 
 export const isRangedWeapon = weapon => String(weapon?.type || "").split("|")[0].toUpperCase() === "R";

@@ -78,6 +78,7 @@
 
 **Fixed**
 
+- The attunement limit was always 3. Now it follows the text of a feature: an artificer has 4, 5 or 6 from level 10, 14 and 18, and a 2024 thief has 4 from level 13. The warning and the inventory use this number.
 - Weapon Mastery of two classes now adds up. For example, a Fighter 3 with one Rogue level chooses 5 kinds of
   weapons. Before, the app took the higher number. The rule books in the data make no exception for this
   feature, and we found no official ruling.
