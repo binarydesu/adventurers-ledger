@@ -24,6 +24,8 @@ import {damageType} from "../lib/format.js";
 import {newState} from "@shared/character.js";
 import {hpSnapshot, noteHit, setConcentration} from "@shared/engine/concentration.js";
 import {ConcentrationCheck} from "../components/ConcentrationCheck.jsx";
+import {RestDialog} from "../components/RestDialog.jsx";
+import {samePlayState} from "@shared/engine/rest.js";
 import {applyHpOp, parseCounterText} from "../lib/hp-input.js";
 import {downloadSheetPdf} from "../lib/pdf-download.js";
 import {OfficialSheetDialog} from "../components/OfficialSheetDialog.jsx";
@@ -31,8 +33,6 @@ import {ShopPanel} from "../components/Shop.jsx";
 import {HpField} from "../components/HpField.jsx";
 import {MoneyPanel} from "../components/Coins.jsx";
 import {AttackColumns, CompanionsTab, WildShapePanel, FormHpBox, useMonsterStat} from "../components/Companions.jsx";
-
-const RESTS = {short: ["short", "short1"], long: ["short", "short1", "long"]};
 
 function withState (char, fn) {
 	const state = structuredClone(char.state || newState());
@@ -466,12 +466,36 @@ function SettingsTab ({char, sheet, update, t}) {
 	</>;
 }
 
+/** The last rest of a character, so that it can be undone. It stays for this browser tab, also after a reload. */
+function useRestUndo (id) {
+	const key = `rest-undo:${id}`;
+	const read = () => {
+		try {
+			return JSON.parse(sessionStorage.getItem(key));
+		} catch {
+			return null;
+		}
+	};
+	const [value, setValue] = useState(read);
+	useEffect(() => setValue(read()), [key]);
+	const set = next => {
+		setValue(next);
+		try {
+			if (next) sessionStorage.setItem(key, JSON.stringify(next));
+			else sessionStorage.removeItem(key);
+		} catch { /* storage not available */ }
+	};
+	return [value, set];
+}
+
 export function SheetPage ({id}) {
 	const t = useT();
 	const {idx, roll: rollRaw, setRollTarget, pushRoll, toast} = useApp();
 	const C = useCharacter(id);
 	const [tab, setTab] = useState("main");
 	const [official, setOfficial] = useState(false);
+	const [restKind, setRestKind] = useState(null); // "short" or "long" while the dialog of a rest is open
+	const [restUndo, setRestUndo] = useRestUndo(id);
 	// Advantage/disadvantage without modifier keys (touch screens); Shift/Ctrl still work with a mouse.
 	const [rollMode, setRollMode] = useState("normal");
 	// The stat block of the active Wild Shape form (AC and speed on the sheet follow the form).
@@ -504,40 +528,6 @@ export function SheetPage ({id}) {
 	const modeOf = e => (e?.shiftKey ? "advantage" : e?.ctrlKey ? "disadvantage" : rollMode);
 	const st = char.state || newState();
 
-	const rest = kind => setState(s => {
-		const recharge = RESTS[kind];
-		for (const r of sheet.resources) {
-			if (!recharge.includes(r.recharge)) continue;
-			if (r.recharge === "short1" && kind === "short") s.resourcesUsed[r.id] = Math.max(0, (s.resourcesUsed[r.id] || 0) - 1);
-			else s.resourcesUsed[r.id] = 0;
-		}
-		s.pactUsed = 0;
-		if (kind === "long") {
-			s.hp.current = sheet.hp.max;
-			s.hp.temp = 0;
-			s.slotsUsed = [0, 0, 0, 0, 0, 0, 0, 0, 0];
-			s.deathSaves = {success: 0, fail: 0};
-			s.exhaustion = Math.max(0, s.exhaustion - 1);
-			setConcentration(s, null);
-			s.wildShape = null;
-			for (const [die, total] of Object.entries(sheet.hitDice)) {
-				const regain = char.ruleset === "2024" ? total : Math.max(1, Math.floor(total / 2));
-				s.hitDiceUsed[die] = Math.max(0, (s.hitDiceUsed[die] || 0) - regain);
-			}
-		}
-	});
-
-	const spendHitDie = async die => {
-		const faces = Number(die.slice(1));
-		const e = await roll({expression: `1${die}${sheet.mod.con >= 0 ? "+" : ""}${sheet.mod.con}`, label: t("sheet.rest.spendHitDie", {die}), kind: "other"});
-		if (!e) return;
-		setState(s => {
-			s.hitDiceUsed[die] = (s.hitDiceUsed[die] || 0) + 1;
-			s.hp.current = Math.min(sheet.hp.max, (s.hp.current ?? sheet.hp.max) + Math.max(0, e.result.total));
-		});
-		return faces;
-	};
-
 	const cur = st.hp.current ?? sheet.hp.max;
 	const form = st.wildShape && formStat ? formStat : null;
 	const formPool = Boolean(st.wildShape?.pool);
@@ -557,8 +547,8 @@ export function SheetPage ({id}) {
 				<button className="btn btn-sm" onClick={() => downloadSheetPdf({char, result, idx, t, toast})}>{t("pdf.download")}</button>
 				<button className="btn btn-sm" onClick={() => setOfficial(true)}>{t("pdf.official.button")}</button>
 				{official ? <OfficialSheetDialog char={char} result={result} idx={idx} onClose={() => setOfficial(false)} /> : null}
-				{C.canEditState ? <><button className="btn btn-sm" onClick={() => rest("short")}>{t("sheet.shortRest")}</button>
-					<button className="btn btn-sm" onClick={() => rest("long")}>{t("sheet.longRest")}</button></> : null}
+				{C.canEditState ? <><button className="btn btn-sm" aria-haspopup="dialog" onClick={() => setRestKind("short")}>{t("sheet.shortRest")}</button>
+					<button className="btn btn-sm" aria-haspopup="dialog" onClick={() => setRestKind("long")}>{t("sheet.longRest")}</button></> : null}
 			</div>
 		</div>
 		<div className="row roll-mode no-print" role="group" aria-label={t("sheet.rollMode")}>
@@ -566,6 +556,18 @@ export function SheetPage ({id}) {
 			{["normal", "advantage", "disadvantage"].map(m => <button key={m} type="button" className={`btn btn-sm${rollMode === m ? " active" : ""}`} aria-pressed={rollMode === m} onClick={() => setRollMode(m)}>{t(`sheet.rollMode.${m}`)}</button>)}
 			<span className="small muted hide-touch">{t("sheet.rollModeKeys")}</span>
 		</div>
+		{C.canEditState && restUndo && samePlayState(st, restUndo.after) ? <div className="alert alert-info rest-undo no-print" role="status" data-testid="rest-undo">
+			<span className="grow">{t(`rest.done.${restUndo.kind}`)}</span>
+			<button type="button" className="btn btn-sm" onClick={() => {
+				setState(s => Object.assign(s, structuredClone(restUndo.before)));
+				setRestUndo(null);
+			}}>{t("rest.undo")}</button>
+		</div> : null}
+		{restKind && C.canEditState ? <RestDialog kind={restKind} char={{...char, state: st}} sheet={sheet} idx={idx} roll={roll} onClose={() => setRestKind(null)} onTake={after => {
+			setState(s => Object.assign(s, structuredClone(after)));
+			setRestUndo({kind: restKind, before: st, after});
+			setRestKind(null);
+		}} /> : null}
 		{result.pending && !readOnly ? <div className="alert alert-warning no-print">{t("sheet.pendingBanner", {n: result.pending})} <a href={`#/c/${id}/build/review`}>{t("sheet.finish")}</a></div> : null}
 		<div className="stat-row">
 			<div className="stat"><div className="label">{t("sheet.ac")}</div><div className="value">{form?.ac ?? sheet.ac.value}</div><div className="sub">{form?.ac != null ? st.wildShape.name : sheet.ac.label === "unarmored" ? t("sheet.unarmored") : sheet.ac.label}</div></div>
@@ -596,7 +598,7 @@ export function SheetPage ({id}) {
 								s.hitDiceUsed[die] = v;
 							})} />}
 						<div className="small muted">{left}/{n}</div>
-						{C.canEditState && left > 0 ? <button className="btn btn-xs" onClick={() => spendHitDie(die)} title={t("sheet.rest.spendHitDie", {die})} aria-label={t("sheet.rest.spendHitDie", {die})}><DieIcon /></button> : null}
+						{C.canEditState && left > 0 ? <button className="btn btn-xs" aria-haspopup="dialog" onClick={() => setRestKind("short")} title={t("sheet.rest.openForDie", {die})} aria-label={t("sheet.rest.openForDie", {die})}><DieIcon /></button> : null}
 					</div>;
 				})}
 			</div></div>

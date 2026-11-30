@@ -2103,6 +2103,76 @@ test("spells: Cast spends the chosen slot, asks before it ends a concentration, 
 	await page.setViewportSize({width: 1280, height: 720});
 });
 
+test("rests: the dialog shows what changes, nothing happens before the confirmation, and the rest can be undone", async () => {
+	const tired = {...priestCharacter("Tired Priest"), state: {hp: {current: 5, temp: 3}, slotsUsed: [2, 1, 0, 0, 0, 0, 0, 0, 0], exhaustion: 1, concentration: "smite ward|tst"}};
+	await importCharacter(tired);
+	await page.getByRole("tab", {name: "Main"}).click();
+	const hp = page.locator(".hp-box").getByLabel("Current", {exact: true});
+	const dialog = page.getByRole("dialog");
+	const changes = dialog.getByTestId("rest-changes");
+	const undo = page.getByTestId("rest-undo");
+	const longRest = page.getByRole("button", {name: "Long rest", exact: true});
+
+	await longRest.click();
+	await expect(changes).toContainText(/Hit points: 5 → \d+/);
+	await expect(changes).toContainText("Temporary hit points: 3 → 0");
+	await expect(changes).toContainText("1st-level spell slots that return: 2");
+	await expect(changes).toContainText("2nd-level spell slots that return: 1");
+	await expect(changes).toContainText("Exhaustion: 1 → 0");
+	await expect(changes).toContainText("Your concentration on Smite Ward ends");
+	await expect(hp).toHaveValue("5");
+	await dialog.getByRole("button", {name: "Cancel"}).click();
+	await expect(hp).toHaveValue("5");
+	await expect(undo).toHaveCount(0);
+
+	await longRest.click();
+	const saved = page.waitForResponse(r => r.url().endsWith("/state") && r.ok());
+	await dialog.getByRole("button", {name: "Take long rest"}).click();
+	await expect(hp).not.toHaveValue("5");
+	const full = await hp.inputValue();
+	await expect(undo).toContainText("Long rest taken.");
+	// The undo stays after a reload, and it brings back the whole play state.
+	await saved;
+	await page.reload();
+	await expect(undo).toBeVisible();
+	await undo.getByRole("button", {name: "Undo the rest"}).click();
+	await expect(hp).toHaveValue("5");
+	await expect(page.locator(".hp-box").getByLabel("Temp", {exact: false}).first()).toHaveValue("3");
+	await expect(undo).toHaveCount(0);
+	await page.getByRole("tab", {name: "Spells"}).click();
+	await expect(page.getByTestId("concentration-banner")).toContainText("Smite Ward");
+	await page.getByRole("tab", {name: "Main"}).click();
+
+	// A change after the rest takes the undo away, so that it cannot overwrite that change.
+	await longRest.click();
+	await dialog.getByRole("button", {name: "Take long rest"}).click();
+	await expect(undo).toBeVisible();
+	await hp.fill("-1");
+	await hp.press("Enter");
+	await expect(undo).toHaveCount(0);
+
+	// A short rest: the die button opens the dialog, and the rolled die counts with the confirmation only.
+	await expect(hp).toHaveValue(String(Number(full) - 1));
+	await hp.fill("=3");
+	await hp.press("Enter");
+	const diceLeft = page.locator(".hitdice-group", {hasText: "d8"});
+	await expect(diceLeft).toContainText("3/3");
+	await page.getByRole("button", {name: "Spend d8 hit dice in a short rest"}).click();
+	await dialog.getByRole("button", {name: "Roll d8+2"}).click();
+	await expect(dialog.locator(".rest-rolled li")).toHaveCount(1);
+	await expect(dialog).toContainText("d8: 2 of 3 free");
+	await expect(hp).toHaveValue("3");
+	await dialog.getByRole("button", {name: "Take short rest"}).click();
+	await expect(diceLeft).toContainText("2/3");
+	await expect(hp).not.toHaveValue("3");
+	await page.setViewportSize({width: 390, height: 844});
+	await longRest.click();
+	await expect(dialog.getByRole("button", {name: "Take long rest"})).toBeInViewport();
+	await noSideScrollNow();
+	await dialog.getByRole("button", {name: "Cancel"}).click();
+	await page.setViewportSize({width: 1280, height: 720});
+});
+
 /** A level 3 wizard with spell scrolls. The numbers of the test scrolls make some rolls certain. */
 function scrollReader () {
 	const scroll = (id, level, spell, extra = {}) => ({id, ref: `test scroll (level ${level})|tst`, qty: 1, ...(spell ? {spell} : {}), ...extra});

@@ -1,0 +1,53 @@
+// The dialog of a short or long rest: roll hit dice, see what the rest changes, then take it. The sheet changes
+// only after the confirmation. The rules are in @shared/engine/rest.js.
+import {useState} from "react";
+import {useT} from "../i18n/index.js";
+import {Modal, DieIcon} from "./ui.jsx";
+import {spellLevelLabel, fmtMod} from "../lib/format.js";
+import {restState, restChanges} from "@shared/engine/rest.js";
+
+function changeText (t, change, idx) {
+	if (change.kind === "slots") return t("rest.change.slots", {level: spellLevelLabel(change.level), count: change.count});
+	if (change.kind === "concentration") return t("rest.change.concentration", {spell: idx.spells.get(change.spell)?.name || change.spell});
+	return t(`rest.change.${change.kind}`, change);
+}
+
+export function RestDialog ({kind, char, sheet, idx, roll, onTake, onClose}) {
+	const t = useT();
+	const [dice, setDice] = useState([]); // the hit dice rolled in this dialog: {id, die, total}
+	const [busy, setBusy] = useState(false);
+	const state = char.state || {};
+	const after = restState(char, sheet, kind, {hitDice: dice});
+	const changes = restChanges(state, after, sheet);
+	const free = (die, total) => Math.max(0, total - (state.hitDiceUsed?.[die] || 0) - dice.filter(d => d.die === die).length);
+	const con = sheet.mod.con;
+
+	const rollDie = async die => {
+		setBusy(true);
+		const entry = await roll({expression: `1${die}${con ? (con > 0 ? `+${con}` : con) : ""}`, label: t("sheet.rest.spendHitDie", {die}), kind: "other"});
+		setBusy(false);
+		if (entry) setDice(list => [...list, {id: entry.id, die, total: Math.max(0, entry.result.total)}]);
+	};
+
+	return <Modal title={t(`rest.title.${kind}`)} onClose={() => !busy && onClose()} footer={<>
+		<button type="button" className="btn" disabled={busy} onClick={onClose}>{t("common.cancel")}</button>
+		<button type="button" className="btn btn-primary" disabled={busy} onClick={() => onTake(after)}>{t(`rest.confirm.${kind}`)}</button>
+	</>}>
+		<div className="rest-dialog">
+			{kind === "short" ? <>
+				<h4 className="section-title">{t("sheet.hitDice")}</h4>
+				<ul className="list-plain rest-dice">{Object.entries(sheet.hitDice).map(([die, total]) => <li key={die}>
+					<span className="grow">{t("rest.hitDiceFree", {die, free: free(die, total), total})}</span>
+					<button type="button" className="btn btn-sm" disabled={busy || !free(die, total)} onClick={() => rollDie(die)}><DieIcon /> {t("rest.rollDie", {die, mod: con ? fmtMod(con) : ""})}</button>
+				</li>)}</ul>
+				{dice.length ? <>
+					<ul className="rest-rolled" aria-live="polite">{dice.map(d => <li key={d.id}>{t("rest.rolled", {die: d.die, total: d.total})}</li>)}</ul>
+					<p className="small muted">{t("rest.pendingNote")}</p>
+				</> : null}
+			</> : null}
+			<h4 className="section-title">{t("rest.changes")}</h4>
+			{changes.length ? <ul className="rest-changes" data-testid="rest-changes">{changes.map((c, i) => <li key={i}>{changeText(t, c, idx)}</li>)}</ul>
+				: <p className="muted" data-testid="rest-changes">{t("rest.nothing")}</p>}
+		</div>
+	</Modal>;
+}
