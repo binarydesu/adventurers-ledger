@@ -205,7 +205,7 @@ function readHint (flag, name, notes) {
 	try {
 		return validateCharacter({
 			...newCharacter({name}), ruleset: flag.ruleset, abilities: flag.abilities, species: {key: flag.species}, background: {key: flag.background, customName: flag.backgroundCustomName},
-			levels: flag.levels, subclasses: flag.subclasses, choices: flag.choices, pools: flag.pools, customModifiers: flag.customModifiers, customResources: flag.customResources,
+			levels: flag.levels, subclasses: flag.subclasses, choices: flag.choices, pools: flag.pools, copiedSpells: flag.copiedSpells, customModifiers: flag.customModifiers, customResources: flag.customResources,
 		});
 	} catch (e) {
 		if (!(e instanceof ValidationError)) throw e;
@@ -363,7 +363,9 @@ export function importFoundryActor (raw, idx, opts = {}) {
 			continue;
 		}
 		if (!f.custom && typeof f.ref === "string" && resolveItem(idx, {ref: f.ref.toLowerCase()})) {
-			inventory.push({...entry, ref: f.ref.toLowerCase()});
+			// The spell of a spell scroll. A value that names no spell of the data is left out.
+			const spell = typeof f.spell === "string" && idx.spells.has(f.spell.toLowerCase()) ? {spell: f.spell.toLowerCase()} : {};
+			inventory.push({...entry, ref: f.ref.toLowerCase(), ...spell});
 			continue;
 		}
 		if (!f.custom) {
@@ -397,6 +399,7 @@ export function importFoundryActor (raw, idx, opts = {}) {
 	if (hint) {
 		char.customModifiers = hint.customModifiers;
 		char.customResources = hint.customResources;
+		if (hint.copiedSpells) char.copiedSpells = hint.copiedSpells;
 	}
 	// The flag keeps these three texts as the app wrote them, with all line breaks.
 	if (hint && isObj(at(raw, "flags", FOUNDRY_FLAG, "details"))) {

@@ -179,18 +179,15 @@ export function SpellsTab ({char, sheet, result, setState, roll, t, idx, editHre
 		{sc.pact ? <div className="panel"><div className="panel__body row"><span className="grow">{t("sheet.pactSlots", {level: sc.pact.level})}</span><Pips variant="orb" max={sc.pact.count} used={Math.min(sc.pact.count, st.pactUsed || 0)} label="pact" onSet={v => setState(s => {
 			s.pactUsed = v;
 		})} /></div></div> : null}
-		{boxes.map(({block: b, groups}) => {
-			const inBook = result.pools.find(p => p.id === `spells:${b.classKey}:book`)?.value || [];
-			return <div key={b.classKey} className="panel spell-box">
-				<div className="panel__head"><h3 className="panel__title">{b.className}</h3>
-					<span className="small">{t("sheet.spellDc")} <b>{b.dc}</b> · {t("sheet.spellAttack")} <button className="rollable" onClick={() => roll({expression: d20Expr(b.attack), label: `${b.className} spell attack`, kind: "attack"})}><b>{fmtMod(b.attack)}</b></button> · {b.ability.toUpperCase()}</span>
-				</div>
-				<div className="panel__body">
-					<SpellTable groups={groups} {...table} />
-					{inBook.length ? <p className="small muted">{t("pool.spellbook", {cls: b.className})}: {inBook.length}</p> : null}
-				</div>
-			</div>;
-		})}
+		{boxes.map(({block: b, groups}) => <div key={b.classKey} className="panel spell-box">
+			<div className="panel__head"><h3 className="panel__title">{b.className}</h3>
+				<span className="small">{t("sheet.spellDc")} <b>{b.dc}</b> · {t("sheet.spellAttack")} <button className="rollable" onClick={() => roll({expression: d20Expr(b.attack), label: `${b.className} spell attack`, kind: "attack"})}><b>{fmtMod(b.attack)}</b></button> · {b.ability.toUpperCase()}</span>
+			</div>
+			<div className="panel__body">
+				<SpellTable groups={groups} {...table} />
+				{b.spellbook.length ? <p className="small muted">{t("pool.spellbook", {cls: b.className})}: {b.spellbook.length}</p> : null}
+			</div>
+		</div>)}
 		{other ? <div className="panel spell-box"><div className="panel__head"><h3 className="panel__title">{t("sheet.otherSpells")}</h3></div><div className="panel__body">
 			<SpellTable groups={other.groups} {...table} />
 		</div></div> : null}

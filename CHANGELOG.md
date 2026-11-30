@@ -4,6 +4,12 @@
 
 **Added**
 
+- A spell scroll in the inventory stores its spell. "Choose spell" opens a list with a search. The list has the spells of the level of the scroll from your sources. One inventory entry holds one spell.
+- Below the name of a scroll, the sheet shows "Readable", the ability check that your character needs, or "Unreadable". It also shows the save DC and the attack bonus from the data. A 2014 character gets the numbers of the 2014 books, and a 2024 character gets the numbers of the 2024 books.
+- "Use" on a scroll asks you to confirm. For a spell above your level, the app rolls the ability check. The scroll is used up, also after a failed check. A cast spell with concentration starts your concentration.
+- A wizard can copy a scroll into the spellbook. The dialog shows the time, the cost and the Arcana check before you confirm. The scroll is destroyed in each case. The app takes the coins only when the check succeeds, because the rules do not say what a failed check costs. A 2014 savant pays half for a spell of the savant school.
+- A copied spell uses none of the spells that a wizard gets with a level. You can prepare it like each spell of the spellbook.
+- A spell scroll keeps its spell in the party treasury, in loot drops, in a copy of a character, in a backup and in a Foundry export. The forms of the treasury and of the loot drops cannot set the spell yet.
 - The spell tables have a column for the casting time: "Action", "Bonus action", "Reaction" or a short longer time such as "10 min". Its tooltip has the full text, with the condition of a reaction.
 - A class that changes its prepared spells on a long rest has a "Spellbook" button with the class name at the top of the Spells tab. The list has all spells that the character could prepare: the class list up to the highest level that it can prepare, or the spells in the spellbook of a wizard. It marks the spells that are prepared now and the spells that are always prepared. The list is for reading only. For the 2024 paladin and ranger, it says that only one spell changes per long rest.
 - The items that you use show their spells on the Spells tab, with the name of the item and the uses. A spell of an item has a save DC and a spell attack only if the item names an ability.

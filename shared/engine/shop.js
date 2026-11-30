@@ -80,7 +80,8 @@ export function buy (char, ref, price, {entryId} = {}) {
 	const currency = pay(char.currency, price);
 	if (!currency) return null;
 	const inventory = [...(char.inventory || [])];
-	const at = inventory.findIndex(e => e.id === entryId && e.ref === ref);
+	// A scroll that has a spell by now is another thing than a new one.
+	const at = inventory.findIndex(e => e.id === entryId && e.ref === ref && !e.spell);
 	let id = entryId;
 	if (at >= 0) inventory[at] = {...inventory[at], qty: inventory[at].qty + 1};
 	else {

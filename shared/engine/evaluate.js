@@ -4,7 +4,8 @@
 
 import {ABILITIES, SKILLS, abilityMod, profBonus, entKey, parseUid, progressionAt, stripTags, crToPb, STANDARD_ARRAY, POINT_COST, POINT_BUY_BUDGET, displayName, summarizeEntries} from "../util.js";
 import {classKey, subclassKey, getClassFeature, getSubclassFeature, getEntity, flexibleAbility} from "./data-index.js";
-import {makeSourceFilter, fitsRuleset} from "./sources.js";
+import {makeSourceFilter, fitsRuleset, spellFitsRuleset} from "./sources.js";
+import {scrollLevel, scrollInfo} from "./scrolls.js";
 import {RESOURCE_COLUMNS, FEATURE_RESOURCES, AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
 import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems} from "./items.js";
 import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js";
@@ -533,15 +534,8 @@ export class Evaluation {
 		return out.sort((a, b) => a.label.localeCompare(b.label));
 	}
 
-	/**
-	 * Spells of the other edition are hidden: 2024 books in 2014 games, and in 2024 games the 2014
-	 * versions of spells that were reprinted in a 2024 book.
-	 */
 	spellFits (sp) {
-		const ed = this.idx.sourceById.get(lc(sp.source))?.edition;
-		if (this.ruleset === "2014") return ed !== "2024";
-		if (ed === "2024") return true;
-		return !spellNames2024(this.idx).has(lc(sp.name));
+		return spellFitsRuleset(this.idx, sp, this.ruleset);
 	}
 
 	reserveKnown (ck, n) {
@@ -1367,6 +1361,7 @@ export class Evaluation {
 		for (const r of this.hpLevelRolls) hitDice[`d${r.faces}`] = (hitDice[`d${r.faces}`] || 0) + 1;
 
 		const spellcasting = this.computeSpellcasting(ctx, d20Penalty);
+		const scrolls = this.scrollInfos(spellcasting, {jack, itemCheckBonus, d20Penalty, arcana: skills.arcana?.total ?? this.mod.int});
 		const attacks = this.computeAttacks(ctx, d20Penalty);
 		const resources = this.computeResources(ctx);
 
@@ -1430,7 +1425,7 @@ export class Evaluation {
 			attacksPerAction: extraAttacks,
 			spellcasting,
 			resources,
-			inventory: this.inventory.map(({entry, item, active, bag, container}) => ({id: entry.id, name: item.name, source: item.source, qty: clampInt(entry.qty, 0, 9999, 1), equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), reqAttune: Boolean(item.reqAttune), active, weight: item.weight || 0, type: itemTypeCode(item), entries: item.entries || [], custom: Boolean(item.custom), bag, container, ...(bag ? bagFields(entry, item) : {})})),
+			inventory: this.inventory.map(({entry, item, active, bag, container}) => ({id: entry.id, name: item.name, source: item.source, qty: clampInt(entry.qty, 0, 9999, 1), equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), reqAttune: Boolean(item.reqAttune), active, weight: item.weight || 0, type: itemTypeCode(item), entries: item.entries || [], custom: Boolean(item.custom), bag, container, ...(bag ? bagFields(entry, item) : {}), ...(scrolls.has(entry.id) ? {scroll: scrolls.get(entry.id)} : {})})),
 			attunement: {count: this.attunedCount, max: 3},
 			carry,
 			exhaustion,
@@ -1595,11 +1590,13 @@ export class Evaluation {
 				return pool;
 			};
 			mk("cantrips", cantrips, cantripOptions, "pool.cantrips");
+			// A spell that was copied into the book, for example from a scroll, uses no pick of the book.
+			const copied = book ? this.copiedSpells(ck, () => this.spellListOptions(src === sc ? null : ck, src === sc ? subclassKey(sc) : null, 9, ck)) : [];
 			let bookPool = null;
-			if (book) bookPool = mk("book", book, spellOptions, "pool.spellbook");
+			if (book) bookPool = mk("book", book, spellOptions.filter(o => !copied.includes(o.value)), "pool.spellbook");
 			if (known) mk("known", known, spellOptions, "pool.spellsKnown");
 			if (prepared) {
-				const prepOptions = bookPool ? spellOptions.filter(o => bookPool.value.includes(o.value)) : spellOptions;
+				const prepOptions = bookPool ? spellOptions.filter(o => bookPool.value.includes(o.value) || copied.includes(o.value)) : spellOptions;
 				mk("prepared", prepared, prepOptions, "pool.spellsPrepared");
 			}
 
@@ -1625,7 +1622,8 @@ export class Evaluation {
 			const grants = dedupeBy(own, g => `${g.key}|${g.kind}|${g.origin?.name}`).map(g => ({key: g.key, kind: g.kind, uses: g.uses || null, origin: g.origin, ...spellStats(g.ability || ability)}));
 			const featureRefs = src === sc ? (sc.subclassFeatures || []).map(ref => getSubclassFeature(this.idx, String(ref))) : (cls.classFeatures || []).map(ref => getClassFeature(this.idx, String(ref?.classFeature || ref)));
 			const prepareChange = prepareRule(src, featureRefs.filter(Boolean));
-			blocks.push({classKey: ck, className: cls.name, ability, dc, attack, cantrips, prepared, known, book, maxLevel, progression, alwaysPrepared: [...new Set(always)], bonusKnown: [...new Set(bonusKnown)], grants, prepareChange, listKey, pools: pools.map(p => p.id)});
+			const spellbook = book ? [...(bookPool?.value || []), ...copied] : [];
+			blocks.push({classKey: ck, className: cls.name, ability, dc, attack, cantrips, prepared, known, book, spellbook, maxLevel, progression, alwaysPrepared: [...new Set(always)], bonusKnown: [...new Set(bonusKnown)], grants, prepareChange, listKey, pools: pools.map(p => p.id)});
 		}
 
 		let slots = [0, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -1658,10 +1656,56 @@ export class Evaluation {
 		};
 	}
 
-	spellListOptions (classKeyForList, subclassKeyForList, maxLevel, ownerClassKey) {
-		let list = classKeyForList ? (this.idx.spellsByClass.get(classKeyForList) || []) : (this.idx.spellsBySubclass.get(subclassKeyForList) || []);
+	/** The copied spells of a class that are on its list. A spell above the level of the class stays in the book. */
+	copiedSpells (ck, listOf) {
+		const stored = this.char.copiedSpells && Object.hasOwn(this.char.copiedSpells, ck) ? this.char.copiedSpells[ck] : null;
+		if (!Array.isArray(stored) || !stored.length) return [];
+		const listed = new Set(listOf().filter(o => o.level > 0).map(o => o.value));
+		return [...new Set(stored.map(String))].filter(key => listed.has(key));
+	}
+
+	rawSpellList (classKeyForList, subclassKeyForList) {
+		const list = classKeyForList ? (this.idx.spellsByClass.get(classKeyForList) || []) : (this.idx.spellsBySubclass.get(subclassKeyForList) || []);
 		// Subclass casters (Eldritch Knight, Arcane Trickster) without their own list use the wizard list of the ruleset.
-		if (!list.length && !classKeyForList) list = this.idx.spellsByClass.get(this.ruleset === "2024" ? "wizard|xphb" : "wizard|phb") || [];
+		if (!list.length && !classKeyForList) return this.idx.spellsByClass.get(this.ruleset === "2024" ? "wizard|xphb" : "wizard|phb") || [];
+		return list;
+	}
+
+	/**
+	 * The classes with a spell list, for spell scrolls: the whole list at every level, with the spells that count as
+	 * spells of the class. A class without spellcasting at its level (2014 paladin 1) has its list too.
+	 */
+	scrollCasters (spellcasting) {
+		const out = [];
+		for (const ck of this.classOrder) {
+			const cls = this.idx.classes.get(ck);
+			const block = spellcasting.classes.find(b => b.classKey === ck);
+			const ability = block?.ability || cls?.spellcastingAbility;
+			if (!ability) continue;
+			const own = block && block.listKey !== ck ? this.rawSpellList(null, block.listKey) : this.rawSpellList(ck, null);
+			const spells = new Set(own.map(sp => entKey(sp.name, sp.source)));
+			for (const g of this.spellGrants) if (g.alwaysPreparedClass === ck && ["expanded", "prepared", "known"].includes(g.kind)) spells.add(g.key);
+			out.push({classKey: ck, className: cls.name, ability, maxLevel: block?.maxLevel || 0, spells, book: block?.book ? new Set(block.spellbook) : null});
+		}
+		return out;
+	}
+
+	/** What the sheet shows for each spell scroll: inventory id -> info. */
+	scrollInfos (spellcasting, {jack, itemCheckBonus, d20Penalty, arcana}) {
+		const held = this.inventory.filter(i => scrollLevel(i.item) !== null);
+		if (!held.length) return new Map();
+		// A check with the spellcasting ability uses no skill, so only the 2014 Jack of All Trades adds to it.
+		const flat = (jack && this.ruleset === "2014" ? Math.floor(this.pb / 2) : 0) + itemCheckBonus + sumArr(this.customMods("check")) + d20Penalty;
+		const context = {
+			casters: this.scrollCasters(spellcasting), ruleset: this.ruleset, features: this.features, arcana,
+			checkBonus: ab => (this.mod[ab] || 0) + flat,
+			usable: sp => this.allowSource(sp.source) && this.spellFits(sp),
+		};
+		return new Map(held.map(({entry, item}) => [entry.id, scrollInfo(this.idx, {...context, entry, item})]));
+	}
+
+	spellListOptions (classKeyForList, subclassKeyForList, maxLevel, ownerClassKey) {
+		const list = this.rawSpellList(classKeyForList, subclassKeyForList);
 		const seen = new Set();
 		const out = [];
 		const push = sp => {
@@ -2090,18 +2134,6 @@ export function prereqMetBySheet (prereqs, sheet, level) {
 		if (p.race && sheet.species && !p.race.some(r => String(sheet.species.name).toLowerCase().startsWith(String(r.name).toLowerCase()))) return false;
 		return true;
 	});
-}
-
-// Names of spells printed in 2024 books, per data index (used to hide reprinted 2014 versions).
-const SPELLS_2024 = new WeakMap();
-function spellNames2024 (idx) {
-	let set = SPELLS_2024.get(idx);
-	if (!set) {
-		set = new Set();
-		for (const sp of idx.spells.values()) if (idx.sourceById.get(lc(sp.source))?.edition === "2024") set.add(lc(sp.name));
-		SPELLS_2024.set(idx, set);
-	}
-	return set;
 }
 
 /**
