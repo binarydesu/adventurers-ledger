@@ -185,16 +185,24 @@ function AttacksPanel ({sheet, roll, t, modeOf, idx, features}) {
 	</div>;
 }
 
-function ResourcesPanel ({char, sheet, setState, t, features}) {
+/** "New day: +1d6+1" for the charges of an item, "Long rest" and so on for the other resources. */
+function rechargeText (t, r) {
+	return r.amount ? t("sheet.recharge.dayAmount", {amount: r.amount}) : t(`sheet.recharge.${r.recharge}`);
+}
+
+function ResourcesPanel ({char, sheet, setState, t, features, idx}) {
 	const {setPopover} = useApp();
 	const used = char.state?.resourcesUsed || {};
 	if (!sheet.resources.length) return null;
 	return <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.resources")}</h3></div>
 		<div className="panel__body"><ul className="list-plain">{sheet.resources.map(r => {
 			// The resource name opens the feature it comes from. The label can differ ("Lay on Hands (pool)"), so the origin counts too.
-			const feature = features?.find(f => f.name === r.name) || features?.find(f => f.name === r.origin?.name);
+			const entry = r.origin?.type === "item" && r.origin.entryId ? char.inventory?.find(e => e.id === r.origin.entryId) : null;
+			const item = entry ? idx.items.get(entry.ref) || idx.baseitems.get(entry.ref) : null;
+			const feature = item ? null : features?.find(f => f.name === r.name) || features?.find(f => f.name === r.origin?.name);
+			const details = item ? {kind: "item", entity: item} : feature ? {kind: "feature", entity: feature} : null;
 			return <li key={r.id}>
-			<span className="grow">{feature ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => setPopover({kind: "feature", entity: feature})}><b>{r.name}</b> <span className="small muted">ⓘ</span></button> : <b>{r.name}</b>} <span className="small muted">({t(`sheet.recharge.${r.recharge}`)})</span></span>
+			<span className="grow">{details ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => setPopover(details)}><b>{r.name}</b> <span className="small muted">ⓘ</span></button> : <b>{r.name}</b>} <span className="small muted">({rechargeText(t, r)})</span></span>
 			{r.unlimited ? <span className="small">{t("sheet.unlimited")}</span> : <Counter max={r.max} used={Math.min(r.max, used[r.id] || 0)} label={r.name} onSet={n => setState(s => {
 				s.resourcesUsed[r.id] = n;
 			})} />}
@@ -273,7 +281,7 @@ function SymbolToggle ({icon, on, disabled, label, onToggle}) {
 	</button>;
 }
 
-function InventoryTab ({char, sheet, update, readOnly, canAdd, t, idx, policy, roll, modeOf}) {
+function InventoryTab ({char, sheet, update, setState, canEditState, readOnly, canAdd, t, idx, policy, roll, modeOf}) {
 	const {setPopover} = useApp();
 	// The open dialog of a spell scroll: {kind: "pick" | "use" | "copy", entryId, itemName, scroll}.
 	const [scrollDialog, setScrollDialog] = useState(null);
@@ -320,6 +328,18 @@ function InventoryTab ({char, sheet, update, readOnly, canAdd, t, idx, policy, r
 		if (it.weightLimit === null) return t(it.weightless ? "sheet.bagWeightless" : "sheet.bagContents", values);
 		return <>{t(it.weightless ? "sheet.bagLoadWeightless" : "sheet.bagLoad", values)}{it.overLimit ? <> <b className="inv-item__over">{"⚠ "}{t("sheet.bagOver")}</b></> : null}</>;
 	};
+	// The charges of a wand and the like. They are play state, like the other resources.
+	const chargeLine = (it, name) => {
+		const r = sheet.resources.find(x => x.id === it.chargeId);
+		if (!r) return null;
+		const used = Math.min(r.max, char.state?.resourcesUsed?.[r.id] || 0);
+		return <div className="small inv-item__info inv-charges">
+			<span className="muted">{t("sheet.chargesLeft", {left: r.max - used, max: r.max})}</span>
+			{canEditState ? <Counter max={r.max} used={used} label={t("sheet.chargesOf", {name})} onSet={n => setState(s => {
+				s.resourcesUsed[r.id] = n;
+			})} /> : null}
+		</div>;
+	};
 	const itemRowOf = it => {
 		const entry = inv.find(e => e.id === it.id);
 		const name = bagNames.get(it.id) || it.name;
@@ -336,6 +356,7 @@ function InventoryTab ({char, sheet, update, readOnly, canAdd, t, idx, policy, r
 					<button className="rd__ref" onClick={() => setPopover({kind: "item", entity: idx.items.get(entry?.ref) || idx.baseitems.get(entry?.ref) || {name: it.name, source: it.source, entries: it.entries}})}>{name}</button> <SourceBadge source={it.source} />
 					{!readOnly && (it.custom || (it.bag && !it.dataBag)) ? <> <button type="button" className="inv-item__mark" aria-pressed={it.bag} aria-label={t("sheet.useAsBag", {name})} title={t("sheet.useAsBag", {name})} onClick={() => setInv(setBagMark(inv, it.id, !it.bag))}><Icon name="bag" size={13} />{t(it.bag ? "sheet.bag" : "sheet.markAsBag")}</button></> : null}
 					{it.bag ? <div className="small muted inv-item__info">{bagInfo(it)}</div> : null}
+					{it.chargeId ? chargeLine(it, name) : null}
 					{it.scroll ? <ScrollLine scroll={it.scroll} itemName={name} qty={it.qty} readOnly={readOnly}
 						onPick={() => setScrollDialog({kind: "pick", entryId: it.id, itemName: name, scroll: it.scroll})}
 						onUse={() => setScrollDialog({kind: "use", entryId: it.id, itemName: name, scroll: it.scroll})}
@@ -629,7 +650,7 @@ export function SheetPage ({id}) {
 				{tab === "main" ? <>
 					<WildShapePanel char={{...char, state: st}} result={result} setState={setState} roll={roll} modeOf={modeOf} canEditState={C.canEditState} sources={{policy: C.policy, inParty: Boolean(C.party)}} />
 					<AttacksPanel sheet={sheet} roll={roll} t={t} modeOf={modeOf} idx={idx} features={result.features} />
-					<ResourcesPanel char={char} sheet={sheet} setState={setState} t={t} features={result.features} />
+					<ResourcesPanel char={char} sheet={sheet} setState={setState} t={t} features={result.features} idx={idx} />
 					<ConditionsPanel char={char} sheet={sheet} setState={setState} t={t} idx={idx} />
 				</> : null}
 				{tab === "spells" ? <SpellsTab char={char} sheet={sheet} result={result} setState={setState} update={readOnly ? null : update} roll={roll} modeOf={modeOf} canCast={C.canEditState} t={t} idx={idx} editHref={readOnly ? null : `#/c/${id}/build/spells`} /> : null}
@@ -637,7 +658,7 @@ export function SheetPage ({id}) {
 				{tab === "inventory" ? <>
 					<MoneyPanel char={char} update={update} readOnly={readOnly} />
 					{readOnly || !C.canShop ? null : <ShopPanel char={char} update={update} policy={C.policy} coinFields={false} />}
-					<InventoryTab char={char} sheet={sheet} update={update} readOnly={readOnly} canAdd={C.canAddItems} t={t} idx={idx} policy={C.policy} roll={roll} modeOf={modeOf} />
+					<InventoryTab char={char} sheet={sheet} update={update} setState={setState} canEditState={C.canEditState} readOnly={readOnly} canAdd={C.canAddItems} t={t} idx={idx} policy={C.policy} roll={roll} modeOf={modeOf} />
 				</> : null}
 				{tab === "companions" ? <CompanionsTab char={{...char, state: st}} update={update} setState={setState} roll={roll} modeOf={modeOf} readOnly={readOnly} canEditState={C.canEditState} sources={{policy: C.policy, inParty: Boolean(C.party)}} /> : null}
 				{tab === "details" ? (readOnly ? <div className="panel panel__body">{Object.entries(char.details || {}).map(([k, v]) => (v ? <p key={k}><b>{t(`details.${k}`)}:</b> {v}</p> : null))}</div> : <DetailsEditor char={char} update={update} result={result} />) : null}

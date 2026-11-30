@@ -49,7 +49,9 @@ test("a granted spell with a use per long rest spends that use, not a slot", () 
 	assert.equal(result.slotsFit, false);
 	applyCast(state, result.choices[0], {key: "bolt|tst"});
 	assert.equal(state.resourcesUsed["res:spell:bolt-tst"], 1);
-	assert.deepEqual(ids(castChoices({spell: bolt, row: granted([{id: "longRest", count: 1}]), sheet: sheet({resources}), state, ruleset: "2024"})), []);
+	// With the use spent, only the dice stay, and the dialog can name what is empty.
+	const empty = castChoices({spell: bolt, row: granted([{id: "longRest", count: 1}]), sheet: sheet({resources}), state, ruleset: "2024"});
+	assert.deepEqual([ids(empty), empty.spent], [["dice"], "Bolt"]);
 	// With "always prepared" as well, the slots are possible too.
 	const both = castChoices({spell: bolt, row: granted([{id: "always"}, {id: "longRest", count: 1}]), sheet: sheet({resources}), state: newState(), ruleset: "2024"});
 	assert.deepEqual(ids(both), ["use:res:spell:bolt-tst", "slot:1", "slot:2", "dice"]);

@@ -165,12 +165,12 @@ export function SpellsTab ({char, sheet, result, setState, update, roll, modeOf,
 	const rows = [...boxes.flatMap(b => b.groups), ...(other?.groups || [])].flatMap(g => g.rows);
 	const openCast = (row, block) => {
 		const spell = idx.spells.get(row.key);
-		const {choices, slotsFit} = castChoices({spell, row, sheet, state: st, ruleset: char.ruleset, block});
+		const {choices, slotsFit, spent} = castChoices({spell, row, sheet, state: st, ruleset: char.ruleset, block});
 		const concentration = isConcentration(spell);
 		// A cantrip costs nothing. It asks only when it would end another concentration.
 		const direct = !spell.level && !(concentration && st.concentration && st.concentration !== row.key);
 		if (direct && concentration) setState(s => applyCast(s, choices[0], {key: row.key, concentration}));
-		setCast({spell, row, choices, slotsFit, done: direct ? choices[0] : null, open: Date.now()});
+		setCast({spell, row, choices, slotsFit, spent, done: direct ? choices[0] : null, open: Date.now()});
 	};
 	const table = {
 		show: {
