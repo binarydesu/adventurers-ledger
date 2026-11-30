@@ -561,6 +561,8 @@ test("level-up decisions stay visible after they are made", async () => {
 	await expect(page.locator(".sheet-name")).toHaveText("Leveler");
 	await page.getByRole("button", {name: "Level up"}).click();
 	await expect(page.getByText("Level up to 4")).toBeVisible();
+	// A new class names what it needs, also before it is chosen.
+	await expect(page.locator("select option", {hasText: "Wizard (TST) — INT 13"})).toHaveCount(1);
 	await page.locator(".btn-primary", {hasText: "Level up"}).click();
 	const box = page.locator(".choice").first();
 	await expect(box).toBeVisible();

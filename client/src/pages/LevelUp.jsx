@@ -11,13 +11,8 @@ import {availableOptions} from "@shared/engine/randomize.js";
 import {open} from "@shared/engine/decisions.js";
 import {evaluate} from "@shared/engine/evaluate.js";
 import {classKey} from "@shared/engine/data-index.js";
+import {multiclassRequirement, meetsRequirement, requirementText} from "@shared/engine/multiclass.js";
 import {cryptoRandInt} from "@shared/dice.js";
-
-function reqText (req) {
-	if (!req) return "";
-	if (Array.isArray(req.or)) return req.or.map(alt => Object.entries(alt).map(([k, v]) => `${k.toUpperCase()} ${v}`).join(" & ")).join(" or ");
-	return Object.entries(req).filter(([k]) => k.length === 3).map(([k, v]) => `${k.toUpperCase()} ${v}`).join(" & ");
-}
 
 /** A decision belongs to the level-up if it was open when the level was added, or depends on such a decision. */
 function isShown (shown, id) {
@@ -25,12 +20,6 @@ function isShown (shown, id) {
 	if (shown.has(id)) return true;
 	for (const s of shown) if (id.startsWith(`${s}:`) || id.startsWith(`feat:${s}:`)) return true;
 	return false;
-}
-
-function meetsReq (req, scores) {
-	if (!req) return true;
-	if (Array.isArray(req.or)) return req.or.some(alt => Object.entries(alt).every(([ab, v]) => (scores[ab] ?? 0) >= v));
-	return Object.entries(req).filter(([k]) => k.length === 3).every(([ab, v]) => (scores[ab] ?? 0) >= v);
 }
 
 export function LevelUpPage ({id}) {
@@ -90,8 +79,9 @@ export function LevelUpPage ({id}) {
 	const scores = result.sheet.scores;
 	const newClasses = opts.classes.filter(c => !current.includes(classKey(c))).sort((a, b) => a.name.localeCompare(b.name));
 	const isNew = !current.includes(chosenKey);
-	const mcReqs = isNew ? [chosen?.multiclassing?.requirements, ...current.map(k => idx.classes.get(k)?.multiclassing?.requirements)] : [];
-	const mcOk = mcReqs.every(r => meetsReq(r, scores));
+	// A new class has to meet its own prerequisite, and so has every class that the character already has.
+	const needed = (isNew ? [chosen, ...current.map(k => idx.classes.get(k))] : []).map(c => ({name: c?.name, requirement: multiclassRequirement(c)}));
+	const unmet = needed.filter(n => !meetsRequirement(n.requirement, scores));
 
 	// Preview the character after the level-up to show what is gained.
 	const preview = (() => {
@@ -110,10 +100,13 @@ export function LevelUpPage ({id}) {
 			<label className="row small">{t("levelup.newClass")}:
 				<select value={isNew ? chosenKey : ""} onChange={e => setCls(e.target.value || null)}>
 					<option value="">{"—"}</option>
-					{newClasses.map(c => <option key={classKey(c)} value={classKey(c)}>{c.name} ({c.source}){c.multiclassing?.requirements ? ` — ${reqText(c.multiclassing.requirements)}` : ""}</option>)}
+					{newClasses.map(c => {
+						const text = requirementText(multiclassRequirement(c));
+						return <option key={classKey(c)} value={classKey(c)}>{c.name} ({c.source}){text ? ` — ${text}` : ""}</option>;
+					})}
 				</select>
 			</label>
-			{isNew && !mcOk ? <div className="alert alert-warning mt">{t("warn.multiclassPrereq", {cls: chosen?.name})} ({mcReqs.filter(Boolean).map(reqText).join("; ")})</div> : null}
+			{unmet.map(n => <div key={n.name} className="alert alert-warning mt" data-testid="multiclass-warning">{t("warn.multiclassPrereq", {cls: n.name})} ({requirementText(n.requirement)})</div>)}
 			<h3 className="mt">{t("levelup.hp")}</h3>
 			<div className="row">
 				<button className={`btn btn-sm${hpMode === "avg" ? " active" : ""}`} onClick={() => setHpMode("avg")}>{t("levelup.avg", {n: avg})}</button>

@@ -50,7 +50,7 @@ export function PrintPage ({id}) {
 				<table className="rd__table"><tbody>{s.attacks.map(a => <tr key={a.id}><td>{a.name}</td><td>{fmtMod(a.toHit)}</td><td>{a.damage} {damageType(a.damageType)}{a.versatile ? ` / ${a.versatile}` : ""}{a.thrownDamage ? ` / ${a.thrownDamage} ${t("sheet.thrown")}` : ""}</td><td>{a.mastery.join(", ")}</td></tr>)}</tbody></table>
 				{s.resources.length ? <><h4 className="rd__h rd__h--1">{t("sheet.resources")}</h4><p>{s.resources.map(r => (r.unlimited ? `${r.name}: ${t("sheet.unlimited")}` : `${r.name}: ${"☐".repeat(Math.min(r.max, 20))}${r.max > 20 ? ` (${r.max})` : ""} (${t(`sheet.recharge.${r.recharge}`)})`)).join("; ")}</p></> : null}
 				<h4 className="rd__h rd__h--1">{t("sheet.inventory")}</h4>
-				<p>{s.inventory.map(i => `${i.name}${i.qty > 1 ? ` ×${i.qty}` : ""}${i.equipped ? " (E)" : ""}${i.attuned ? " (A)" : ""}`).join(", ")}. {coinsText(char.currency)}</p>
+				<p>{s.inventory.length ? `${s.inventory.map(i => `${i.name}${i.qty > 1 ? ` ×${i.qty}` : ""}${i.equipped ? " (E)" : ""}${i.attuned ? " (A)" : ""}`).join(", ")}. ` : ""}{coinsText(char.currency)}</p>
 			</div>
 		</div>
 		{s.spellcasting.classes.length ? <div className="print-page"><div className="stats">
