@@ -14,6 +14,17 @@ export const isContainerItem = item => isObj(item?.containerCapacity) && !LIQUID
 export const isBag = (entry, item) => entry?.bag === true || isContainerItem(item);
 export const isWeightlessBag = item => item?.containerCapacity?.weightless === true;
 
+/**
+ * The most weight in lb. that an entry with this item holds, or null when the data names no weight limit. The data lists
+ * one number for each compartment, and they add up. A larger quantity holds more. With quantity 0 there is no bag.
+ * Nothing enforces the limit.
+ */
+export function bagWeightLimit (item, qty = 1) {
+	const list = item?.containerCapacity?.weight;
+	if (!(qty > 0) || !Array.isArray(list) || !list.length || !list.every(n => Number.isFinite(n) && n > 0)) return null;
+	return Math.round(list.reduce((a, n) => a + n, 0) * qty * 100) / 100;
+}
+
 /** The entry without a reference to a bag. */
 function unpacked (entry) {
 	if (!Object.hasOwn(entry, "container")) return entry;
@@ -42,6 +53,18 @@ export function removeEntries (inventory, ids) {
 /** Put an entry into the bag `bagId`, or take it out (`bagId` empty). A move that cannot work leaves it out of all bags. */
 export function moveEntry (inventory, id, bagId) {
 	return repairContainers(inventory.map(e => (e.id !== id ? e : bagId ? {...e, container: bagId} : unpacked(e))));
+}
+
+/**
+ * True when a move to `bagId` (empty: out of all bags) works and changes the place of the entry. `bagIds` has the ids of
+ * all bags, also of those that only the data makes bags: moveEntry alone knows the marked ones.
+ */
+export function canMoveEntry (inventory, bagIds, id, bagId) {
+	const entry = inventory.find(e => e.id === id);
+	if (!entry || bagIds.has(id)) return false;
+	const from = bagIds.has(entry.container) ? entry.container : null;
+	if (!bagId) return from !== null;
+	return bagId !== from && bagIds.has(bagId) && moveEntry(inventory, id, bagId).find(e => e.id === id).container === bagId;
 }
 
 /** Mark an entry as a bag, or remove the mark. A new bag leaves its bag. Without the mark, the contents move out. */

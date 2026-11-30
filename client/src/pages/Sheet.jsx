@@ -15,7 +15,8 @@ import {JournalTab} from "../components/Journal.jsx";
 import {ABILITIES, SKILLS, fmtMod, entKey, profBonus, displayName} from "@shared/util.js";
 import {d20Expr, cryptoRandInt} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
-import {moveEntry, removeEntries, setBagMark} from "@shared/engine/bags.js";
+import {moveEntry, removeEntries, setBagMark, canMoveEntry} from "@shared/engine/bags.js";
+import {BagDrag} from "../components/BagDrag.jsx";
 import {spellLevelLabel, isConcentration, isRitual, damageType} from "../lib/format.js";
 import {newState} from "@shared/character.js";
 import {hpSnapshot, noteHit, setConcentration} from "@shared/engine/concentration.js";
@@ -387,24 +388,40 @@ function InventoryTab ({char, sheet, update, readOnly, t, idx}) {
 		const same = bags.filter(b => b.name === bag.name);
 		return [bag.id, same.length > 1 ? `${bag.name} (${same.indexOf(bag) + 1})` : bag.name];
 	}));
+	const bagIds = new Set(bags.map(b => b.id));
+	// The list at an item and a drag move it in the same way. The bag that takes it opens.
+	const putIn = (id, bagId) => {
+		setInv(moveEntry(inv, id, bagId));
+		if (bagId) setBagOpen(bagId, true);
+	};
+	const canDrag = !readOnly && bags.length > 0;
+	const dragName = id => {
+		const it = sheet.inventory.find(x => x.id === id);
+		return it ? `${it.name}${it.qty > 1 ? ` × ${it.qty}` : ""}` : "";
+	};
+	const bagInfo = it => {
+		const values = {count: sheet.inventory.filter(x => x.container === it.id).length, weight: it.contentWeight, limit: it.weightLimit};
+		if (it.weightLimit === null) return t(it.weightless ? "sheet.bagWeightless" : "sheet.bagContents", values);
+		return <>{t(it.weightless ? "sheet.bagLoadWeightless" : "sheet.bagLoad", values)}{it.overLimit ? <> <b className="inv-item__over">{"⚠ "}{t("sheet.bagOver")}</b></> : null}</>;
+	};
 	const itemRowOf = it => {
 		const entry = inv.find(e => e.id === it.id);
 		const name = bagNames.get(it.id) || it.name;
 		const open = it.bag && !closedBags.has(it.id);
-		return <tr key={it.id} className={it.bag ? "inv-row--bag" : it.container ? "inv-row--inside" : undefined}>
+		const handle = canDrag && !it.bag;
+		// A bag takes a drop on its own row and on the rows of its contents. A loose item stands for "not in a bag".
+		return <tr key={it.id} className={it.bag ? "inv-row--bag" : it.container ? "inv-row--inside" : undefined} data-drop-bag={it.bag ? it.id : it.container || ""} data-bag-head={it.bag ? "" : undefined}>
 			<td><SymbolToggle icon="shield" on={!!it.equipped} disabled={readOnly} label={t("sheet.equipped")} onToggle={() => setInv(inv.map(x => (x.id === it.id ? {...x, equipped: !x.equipped} : x)))} /></td>
 			<td>{it.reqAttune ? <SymbolToggle icon="attune" on={!!it.attuned} disabled={readOnly} label={t("sheet.attuned")} onToggle={() => setInv(inv.map(x => (x.id === it.id ? {...x, attuned: !x.attuned} : x)))} /> : null}</td>
-			<td className="inv-cell"><div className="inv-item">
-				<div className="inv-item__main">
+			<td className="inv-cell"><div className={handle ? "inv-item inv-item--drag" : "inv-item"}>
+				<div className={it.bag || handle ? "inv-item__main inv-item__main--slot" : "inv-item__main"}>
+					{handle ? <span className="inv-drag" data-drag-id={it.id} aria-hidden="true" title={t("sheet.dragItem", {name: it.name})}><Icon name="grip" size={16} /></span> : null}
 					{it.bag ? <button type="button" className="plain-btn inv-item__fold" aria-expanded={open} aria-label={t(open ? "sheet.bagClose" : "sheet.bagOpen", {name})} onClick={() => setBagOpen(it.id, !open)}>{open ? "▾" : "▸"}</button> : null}
 					<button className="rd__ref" onClick={() => setPopover({kind: "item", entity: idx.items.get(entry?.ref) || idx.baseitems.get(entry?.ref) || {name: it.name, source: it.source, entries: it.entries}})}>{name}</button> <SourceBadge source={it.source} />
 					{!readOnly && (it.custom || (it.bag && !it.dataBag)) ? <> <button type="button" className="inv-item__mark" aria-pressed={it.bag} aria-label={t("sheet.useAsBag", {name})} title={t("sheet.useAsBag", {name})} onClick={() => setInv(setBagMark(inv, it.id, !it.bag))}><Icon name="bag" size={13} />{t("sheet.bag")}</button></> : null}
-					{it.bag ? <div className="small muted inv-item__info">{t(it.weightless ? "sheet.bagWeightless" : "sheet.bagContents", {count: sheet.inventory.filter(x => x.container === it.id).length, weight: it.contentWeight})}</div> : null}
+					{it.bag ? <div className="small muted inv-item__info">{bagInfo(it)}</div> : null}
 				</div>
-				{!readOnly && !it.bag && bags.length ? <select className="inv-item__move" aria-label={t("sheet.bagOf", {name: it.name})} value={it.container || ""} onChange={e => {
-					setInv(moveEntry(inv, it.id, e.target.value));
-					if (e.target.value) setBagOpen(e.target.value, true);
-				}}>
+				{canDrag && !it.bag ? <select className="inv-item__move" aria-label={t("sheet.bagOf", {name: it.name})} value={it.container || ""} onChange={e => putIn(it.id, e.target.value)}>
 					<option value="">{t("sheet.noBag")}</option>
 					{bags.map(b => <option key={b.id} value={b.id}>{t("sheet.inBag", {name: bagNames.get(b.id)})}</option>)}
 				</select> : null}
@@ -417,7 +434,7 @@ function InventoryTab ({char, sheet, update, readOnly, t, idx}) {
 	const bagRowsOf = bag => {
 		if (closedBags.has(bag.id)) return null;
 		const contents = sheet.inventory.filter(it => it.container === bag.id);
-		return contents.length ? contents.map(itemRowOf) : <tr className="inv-row--inside"><td /><td /><td className="inv-cell" colSpan={3}><div className="inv-item small muted">{t("sheet.bagEmpty")}</div></td></tr>;
+		return contents.length ? contents.map(itemRowOf) : <tr className="inv-row--inside" data-drop-bag={bag.id}><td /><td /><td className="inv-cell" colSpan={3}><div className={canDrag ? "inv-item inv-item--empty small muted" : "inv-item small muted"}>{t("sheet.bagEmpty")}</div></td></tr>;
 	};
 	const allItems = useMemo(() => {
 		const list = [];
@@ -464,12 +481,15 @@ function InventoryTab ({char, sheet, update, readOnly, t, idx}) {
 			}}><input type="text" maxLength={80} placeholder={t("sheet.customItem")} value={custom} onChange={e => setCustom(e.target.value)} /><button className="btn btn-sm">{t("common.add")}</button></form>
 		</div> : null}</div>}
 		<div className="panel"><div className="panel__body">
+			<BagDrag disabled={!canDrag} canDrop={(id, bagId) => canMoveEntry(inv, bagIds, id, bagId)} onDrop={putIn}
+				nameOf={dragName} placeLabel={bagId => (bagId ? t("sheet.inBag", {name: bagNames.get(bagId)}) : t("sheet.noBag"))} outLabel={t("sheet.dropNoBag")}>
 			<table className="table inv-table"><thead><tr>
 				<th><span className="inv-th-text">{t("sheet.equipped")}</span><span className="inv-th-icon"><Icon name="shield" size={15} /></span></th>
 				<th><span className="inv-th-text">{t("sheet.attuned")}</span><span className="inv-th-icon"><Icon name="attune" size={15} /></span></th>
 				<th className="inv-cell">Item</th><th>Qty</th><th /></tr></thead><tbody>
 				{sheet.inventory.filter(it => !it.container).map(it => <Fragment key={it.id}>{itemRowOf(it)}{it.bag ? bagRowsOf(it) : null}</Fragment>)}
 			</tbody></table>
+			</BagDrag>
 			<p className="small muted">{t("sheet.carry", {weight: sheet.carry.weight, capacity: sheet.carry.capacity})} · {t("sheet.attuned")}: {sheet.attunement.count}/3</p>
 		</div></div>
 	</>;

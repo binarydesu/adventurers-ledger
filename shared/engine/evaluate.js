@@ -7,7 +7,7 @@ import {classKey, subclassKey, getClassFeature, getSubclassFeature, getEntity, f
 import {makeSourceFilter, fitsRuleset} from "./sources.js";
 import {RESOURCE_COLUMNS, FEATURE_RESOURCES, AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
 import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems} from "./items.js";
-import {isBag, isContainerItem, isWeightlessBag} from "./bags.js";
+import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -1372,6 +1372,13 @@ export class Evaluation {
 			return {capacity: this.scores.str * 15 * sizeMult, weight: round(weight)};
 		})();
 
+		// A bag has its load and the limit that the data names. Over the limit is a mark only.
+		const bagFields = (entry, item) => {
+			const contentWeight = round(inBags.get(entry.id) || 0);
+			const weightLimit = bagWeightLimit(item, clampInt(entry.qty, 0, 9999, 1));
+			return {contentWeight, weightLimit, overLimit: weightLimit !== null && contentWeight > weightLimit, weightless: isWeightlessBag(item), dataBag: isContainerItem(item)};
+		};
+
 		const extraAttacks = this.named.reduce((m, n) => Math.max(m, EXTRA_ATTACK_FEATURES[lc(n.name)] || 1), 1);
 
 		return {
@@ -1407,7 +1414,7 @@ export class Evaluation {
 			attacksPerAction: extraAttacks,
 			spellcasting,
 			resources,
-			inventory: this.inventory.map(({entry, item, active, bag, container}) => ({id: entry.id, name: item.name, source: item.source, qty: clampInt(entry.qty, 0, 9999, 1), equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), reqAttune: Boolean(item.reqAttune), active, weight: item.weight || 0, type: itemTypeCode(item), entries: item.entries || [], custom: Boolean(item.custom), bag, container, ...(bag ? {contentWeight: round(inBags.get(entry.id) || 0), weightless: isWeightlessBag(item), dataBag: isContainerItem(item)} : {})})),
+			inventory: this.inventory.map(({entry, item, active, bag, container}) => ({id: entry.id, name: item.name, source: item.source, qty: clampInt(entry.qty, 0, 9999, 1), equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), reqAttune: Boolean(item.reqAttune), active, weight: item.weight || 0, type: itemTypeCode(item), entries: item.entries || [], custom: Boolean(item.custom), bag, container, ...(bag ? bagFields(entry, item) : {})})),
 			attunement: {count: this.attunedCount, max: 3},
 			carry,
 			exhaustion,
