@@ -221,6 +221,7 @@ export default {
 	"data.state.unconfigured": "Not configured",
 	"data.unconfigured": "No 5etools data source is configured yet. An admin needs to connect one.",
 	"data.loading": "Loading rules data...",
+	"data.failed": "The server could not load the rules data. The Admin page says why.",
 	"data.refresh": "Check for updates now",
 	"data.legal": "This app ships no game content. You are responsible for the data you connect.",
 
@@ -388,6 +389,8 @@ export default {
 	"equip.type.focusSpellcastingDruidic": "druidic focus",
 	"equip.type.focusSpellcastingHoly": "holy symbol",
 	"builder.inventoryHint": "You can add, remove and equip items at any time on the sheet.",
+	"builder.extras": "From your game master",
+	"builder.extras.hint": "For what your class and level do not give, such as a boon, a transformation or a bonus feat. The entries work like all others.",
 	"builder.spellsNone": "This character has no spells or optional features to choose.",
 
 	// Abilities
@@ -416,6 +419,8 @@ export default {
 	"bg.customMeta": "build your own",
 	"bg.customHint": "Want your own background? Pick \"Custom Background\" at the top of the list. You choose its skills, tools or languages, ability scores and feat (or feature) yourself.",
 	"choice.subrace": "Variant",
+	"choice.slower": "One more trait for less speed",
+	"choice.slower.option": "{speed} ft., {n} traits",
 	"choice.speciesVariant": "Variant (optional)",
 	"choice.speciesKind": "Variant",
 	"compare.button": "Compare",
@@ -476,6 +481,10 @@ export default {
 	"choice.from": "from {origin}",
 
 	"pool.optionalfeature": "{name}",
+	"pool.speciesTraits": "Traits of the {name}",
+	"pool.usualTraits": "Take the usual traits",
+	"pool.extraOptions": "Boons, transformations and other options",
+	"pool.extraFeats": "Feats",
 	"pool.expertise": "Expertise",
 	"pool.mastery": "Weapon Mastery",
 	"pool.cantrips": "Cantrips ({cls})",

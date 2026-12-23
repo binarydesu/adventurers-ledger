@@ -601,6 +601,9 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 		if (!policy.allowSource(source) || blocked) delete images[key];
 	}
 
+	const typeNames = new Map(brews.flatMap(b => Object.entries(b.data?._meta?.optionalFeatureTypes || {})).filter(([, label]) => typeof label === "string"));
+	if (typeNames.size) out.optionalfeature = (out.optionalfeature || []).map(of => (Array.isArray(of.featureType) && of.featureType.some(x => typeNames.has(x)) ? {...of, _typeNames: of.featureType.map(x => typeNames.get(x) || x)} : of));
+
 	const bundle = {
 		meta: {builtAt: new Date().toISOString(), warnings: warnings.slice(0, 200), brews: brews.map(b => ({id: b.id, name: b.name})), contentPolicy: {mode: policy.mode, sources: policy.sources.length, entities: policy.entities.length}},
 		sources,

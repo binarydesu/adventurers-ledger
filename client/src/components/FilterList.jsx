@@ -10,6 +10,7 @@ import {Icon, Modal, Spinner} from "./ui.jsx";
 import {Money} from "./Coins.jsx";
 import {useApp} from "../lib/app.jsx";
 import {hueOf} from "@shared/crest.js";
+import {stripTags} from "@shared/util.js";
 import {spellFilterValues, featFilterValues, itemFilterValues, COST_ORDER} from "../lib/filter-values.js";
 import {rowMatches, cycleValue, setGroup, setValues, quickGroups, activePills, sameFilterState, MODES_IN, MODES_OUT} from "../lib/filter-logic.js";
 
@@ -520,8 +521,8 @@ export function prereqText (ent) {
 		if (p.pact) parts.push(`Pact of the ${p.pact}`);
 		if (p.patron) parts.push(`${p.patron} patron`);
 		if (p.spell) parts.push(p.spell.map(x => String(typeof x === "object" ? x.entry || x.name || "" : x).split("|")[0].split("#")[0]).join(", "));
-		if (p.other) parts.push(p.other);
-		if (p.otherSummary?.entry) parts.push(p.otherSummary.entry);
+		if (p.other) parts.push(stripTags(p.other));
+		if (p.otherSummary?.entry) parts.push(stripTags(p.otherSummary.entry));
 		return parts.filter(Boolean).join(", ");
 	}).filter(Boolean);
 	return alts.join(" or ");
@@ -567,7 +568,7 @@ const OPT_TYPES = {EI: "Eldritch Invocation", MM: "Metamagic", "MV:B": "Maneuver
 
 export function optionalFeatureRow (of, key) {
 	const pre = prereqText(of);
-	const type = (of.featureType || []).map(x => OPT_TYPES[x] || x).filter((x, i, a) => a.indexOf(x) === i).join(", ");
+	const type = (of._typeNames || of.featureType || []).map(x => OPT_TYPES[x] || x).filter((x, i, a) => a.indexOf(x) === i).join(", ");
 	const lvl = (of.prerequisite || []).map(p => (typeof p.level === "object" ? p.level.level : p.level)).find(x => x != null);
 	return {
 		key,

@@ -45,6 +45,11 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   `answer`, `pick` and `fill` run `evaluate` themselves and return the next character with a fresh result. `open` reads a result.
 - The builder, the level-up dialog and the randomizer all work on this list of decisions.
   A new rule in the engine therefore appears in every part of the interface without extra code.
+- `text-grants.js` reads what an optional feature gives only in its text, such as "You have proficiency in the Stealth
+  skill". It knows whole sentences with a fixed form. A field of the data always counts before the text.
+- `species.js` finds a species that the player builds from a list of traits. The engine then opens the Pool
+  `species:traits`. The Pools `extra:options` and `extra:feats` are for what the game master gives. They have
+  `optional`, so they are never an open Decision.
 - Source policies (allow list or block list) and the ruleset (2014 or 2024) filter every option list.
 
 This separation makes the engine a candidate for reuse in other tools that read 5etools data.

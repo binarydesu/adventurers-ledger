@@ -347,7 +347,10 @@ export class DataService {
 		}
 		// Many files name their rules year only here. Only the two known values stay.
 		const edition = json._meta.edition === "one" || json._meta.edition === "classic" ? json._meta.edition : null;
-		const clean = {_meta: {sources: metaSources, ...(edition ? {edition} : {})}};
+		// The names of own option types ("HT" is "Heritage Trait"): without them, the lists show only the codes.
+		const typeNames = Object.entries(json._meta.optionalFeatureTypes && typeof json._meta.optionalFeatureTypes === "object" ? json._meta.optionalFeatureTypes : {})
+			.filter(([code, label]) => code.length <= 40 && typeof label === "string" && label).slice(0, 200).map(([code, label]) => [code, label.slice(0, 80)]);
+		const clean = {_meta: {sources: metaSources, ...(edition ? {edition} : {}), ...(typeNames.length ? {optionalFeatureTypes: Object.fromEntries(typeNames)} : {})}};
 		let count = 0;
 		// Entries without a usable name, or with a source that `_meta.sources` does not have.
 		const leftOut = {n: 0, names: []};
