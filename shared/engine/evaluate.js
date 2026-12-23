@@ -65,6 +65,8 @@ const MAX_LISTED_SPELLS = 60;
 /** Text of a feature that gives a resistance only for a time. */
 /** How many entries the player can add for what the game master gives. */
 const EXTRA_LIMIT = 40;
+/** The spellcasting ability that belongs to the spell list of a class. */
+const LIST_ABILITY = new Map([["wizard", "int"], ["cleric", "wis"], ["druid", "wis"], ["bard", "cha"], ["sorcerer", "cha"], ["warlock", "cha"]]);
 const dieFaces = die => Number(String(die).split("d")[1]) || 0;
 const FOR_A_TIME = /\b(while|until|as a reaction|bonus action|for (the next )?(\d+|one|a) (minute|hour|round|turn)s?)\b/i;
 
@@ -82,6 +84,7 @@ export class Evaluation {
 		this.abilityParts = [];
 		this.featQueue = [];
 		this.spellGrants = [];
+		this.listSpells = new Map();
 		this.prof = {skills: new Map(), saves: new Set(), armor: new Set(), weapons: new Set(), weaponNames: new Set(), weaponFilters: [], tools: new Set(), languages: new Set()};
 		this.resist = new Set();
 		this.immune = new Set();
@@ -248,10 +251,39 @@ export class Evaluation {
 		const ent = pick === 1 ? {...grants, ...of} : grants;
 		if (pick === 1) this.addFeature(of, origin, extra);
 		this.applyAdditionalSpells(ent.additionalSpells, idPrefix, origin, {entries: of.entries});
+		if (grants.listSpell && !of.additionalSpells) this.chooseListSpell(grants.listSpell, entKey(of.name, of.source), idPrefix, origin);
 		if (pick === 1) this.applyAbility(of.ability, idPrefix, origin);
 		this.applyGrants(ent, idPrefix, origin);
 		for (const mode of grants.speeds || []) if (typeof this.speed[mode] !== "number") this.speed[mode] = "walk";
 		if (grants.rules || grants.armorClass || grants.unarmed) this.textEffects.push({name: of.name, rules: grants.rules || [], armorClass: grants.armorClass || null, unarmed: grants.unarmed || null});
+	}
+
+	/**
+	 * A spell from the list of any class. The list sets the spellcasting ability, so the player decides only for a spell
+	 * that stands on lists with different abilities. `feature` is the key of the entry. A further pick of it takes
+	 * another cantrip, or a level 1 spell from the list of a cantrip that the player already has through it.
+	 */
+	chooseListSpell ({levels}, feature, idPrefix, origin) {
+		const classesOf = sp => [...new Set([...(sp?._classes || []), ...(sp?._classVariants || [])].map(k => k.split("|")[0]))];
+		const before = this.listSpells.get(feature) || [];
+		this.listSpells.set(feature, before);
+		const lists = new Set(before.filter(sp => sp.level === 0).flatMap(classesOf));
+		const options = this.spellChoiceOptions(`level=${levels}`).filter(o => {
+			const sp = this.idx.spells.get(o.value);
+			return !before.includes(sp) && (sp.level === 0 || classesOf(sp).some(c => lists.has(c)));
+		});
+		const picked = this.choose({id: `${idPrefix}:spells:known:_:0`, type: "pick", kind: "spell", count: 1, params: {count: 1}, labelKey: "choice.spell", origin, options});
+		const sp = this.idx.spells.get(picked?.[0]);
+		if (!sp) return;
+		before.push(sp);
+		const classes = classesOf(sp);
+		const known = [...new Set(classes.map(c => LIST_ABILITY.get(c)).filter(Boolean))];
+		const abilities = known.length ? ["int", "wis", "cha"].filter(a => known.includes(a)) : ["int", "wis", "cha"];
+		const ability = abilities.length === 1 ? abilities[0] : this.choose({id: `${idPrefix}:spells:ability`, type: "pick", count: 1, params: {count: 1}, labelKey: "choice.spellAbility", withSpell: true, spells: [sp.name], origin, options: abilities.map(a => ({value: a, label: a.toUpperCase()}))})?.[0] || null;
+		const grant = {key: entKey(sp.name, sp.source), name: sp.name, source: sp.source, ability, origin, minLevel: "_"};
+		if (sp.level === 0) this.spellGrants.push({...grant, kind: "known", slots: false});
+		// One free use for each long rest. A character of a class with this spell also casts it with spell slots.
+		else this.spellGrants.push({...grant, kind: "innate", uses: {per: "long", count: 1}, slots: (this.char.levels || []).some(l => classes.includes(String(l.class).split("|")[0]))});
 	}
 
 	/** A resistance that a feature gives only for a time is not on the sheet all the time. The notes name it. */
@@ -576,10 +608,12 @@ export class Evaluation {
 			block = arr[i];
 		}
 		let ability = null;
+		const firstGrant = this.spellGrants.length;
+		const abilityId = `${idPrefix}:spells:ability`;
 		if (typeof block.ability === "string" && block.ability !== "inherit") ability = block.ability;
 		else if (block.ability === "inherit") ability = inheritAbility || null;
 		else if (block.ability?.choose) {
-			const v = this.choose({id: `${idPrefix}:spells:ability`, type: "pick", count: 1, params: {count: 1}, labelKey: "choice.spellAbility", origin, options: block.ability.choose.map(a => ({value: a, label: a.toUpperCase()}))});
+			const v = this.choose({id: abilityId, type: "pick", count: 1, params: {count: 1}, labelKey: "choice.spellAbility", origin, options: block.ability.choose.map(a => ({value: a, label: a.toUpperCase()}))});
 			ability = v?.[0] || null;
 		}
 		if (!ABILITIES.includes(ability)) ability = null;
@@ -646,6 +680,9 @@ export class Evaluation {
 				}
 			}
 		}
+		// The question for the ability names the spells that it is for.
+		const asked = this.choices.find(c => c.id === abilityId);
+		if (asked) asked.spells = [...new Set(this.spellGrants.slice(firstGrant).filter(g => !g.viaAll).map(g => g.name))];
 	}
 
 	/**
@@ -877,10 +914,12 @@ export class Evaluation {
 		const offered = new Set(options.map(o => o.entity.key));
 		const suggested = traits.suggested.filter(k => offered.has(k.split("*")[0]));
 		this.pools.push({id, kind: "optionalfeature", labelKey: "pool.speciesTraits", params: {name: race.name}, limit, options, value, origin, types: traits.types, suggested});
-		for (const v of value) {
-			const [key, again] = v.split("*");
+		// A further pick of a trait can depend on the first one, so the first picks count first.
+		const picks = value.map(v => ({v, key: v.split("*")[0], n: Number(v.split("*")[1]) || 1})).sort((a, b) => a.n - b.n);
+		for (const {v, key, n} of picks) {
 			const of = this.idx.optionalfeatures.get(key);
-			this.gainOption(of, `species:trait:${slug(v)}`, origin, {optionalfeature: true, speciesTrait: true}, Number(again) || 1);
+			// The decisions of a trait name the trait, not only the species.
+			this.gainOption(of, `species:trait:${slug(v)}`, {...origin, feature: n > 1 ? `${of.name} (×${n})` : of.name}, {optionalfeature: true, speciesTrait: true}, n);
 		}
 	}
 

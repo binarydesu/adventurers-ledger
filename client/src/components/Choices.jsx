@@ -70,7 +70,7 @@ function originLabel (t, o) {
 		case "class": return t("origin.class", {name: o.name, level: o.level});
 		case "subclass": return o.name;
 		case "feat": return t("origin.feat", {name: o.name});
-		case "species": return `${t("origin.species")}: ${o.name || ""}`;
+		case "species": return `${t("origin.species")}: ${[o.name, o.feature].filter(Boolean).join(" · ")}`;
 		case "background": return `${t("origin.background")}: ${o.name || ""}`;
 		default: return o.name || "";
 	}
@@ -273,7 +273,7 @@ export function ChoiceCard ({choice, char, onChange, sourcePolicy}) {
 	else return null;
 	return <div className={`choice${choice.missing ? " missing" : ""}${choice.help?.optional ? " choice--optional" : ""}`} data-choice={choice.id}>
 		<div className="choice__head">
-			<span className="choice__label">{t(choice.labelKey, choice.params)}</span>
+			<span className="choice__label">{t(choice.labelKey, choice.params)}{choice.spells?.length ? <span className="muted"> {t("choice.forSpells", {names: choice.spells.slice(0, 4).join(", ") + (choice.spells.length > 4 ? ", …" : "")})}</span> : null}</span>
 			{choice.missing ? <span className="tag tag-open">{t("choice.openTag")}</span> : null}
 			<span className="choice__origin">{originLabel(t, choice.origin)}</span>
 			<CompareButton title={t(choice.labelKey, choice.params)} options={comparable.options} current={chosen[0]} chosen={chosen} entityOf={comparable.entityOf}
