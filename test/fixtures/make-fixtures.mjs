@@ -152,7 +152,7 @@ export function fixtureFiles () {
 		...scrollItems,
 	]};
 	files["magicvariants.json"] = {magicvariant: [{name: "+1 Weapon", type: "GV|TST", requires: [{weapon: true}], inherits: {namePrefix: "+1 ", source: "TST", rarity: "uncommon", bonusWeapon: "+1", entries: ["You have a {=bonusWeapon} bonus."]}}]};
-	files["languages.json"] = {language: ["Common", "Elvish", "Dwarvish", "Halfling", "Orc"].map(n => ({name: n, source: "TST", type: "standard"})).concat([{name: "Draconic", source: "TST", type: "rare"}, {name: "Worldspeak", source: "TSW", type: "standard"}])};
+	files["languages.json"] = {language: ["Common", "Elvish", "Dwarvish", "Halfling", "Orc"].map(n => ({name: n, source: "TST", type: "standard"})).concat([{name: "Draconic", source: "TST", type: "rare"}, {name: "Worldspeak", source: "TSW", type: "standard"}, {name: "Gelatinous", source: "TST"}, {name: "Hill Dialect", source: "TSW"}])};
 	files["conditionsdiseases.json"] = {condition: [{name: "Poisoned", source: "TST", entries: ["Disadvantage."]}], status: [], disease: []};
 	files["skills.json"] = {skill: []};
 	// The standard actions come from the core book of a ruleset, so these invented ones carry its id.

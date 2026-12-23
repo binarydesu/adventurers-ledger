@@ -298,12 +298,17 @@ export class Evaluation {
 		// Setting books (Forgotten Realms, Dragonlance, ...) add dozens of languages. Without an allow list,
 		// only the core books and homebrew count. A party that allows a book on purpose gets its languages.
 		const explicit = (this.opts.sourcePolicy || this.char.sourcePolicy)?.mode === "whitelist";
+		const chosen = new Set(Object.values(this.char.choices || {}).flat());
 		const byName = new Map();
 		for (const l of this.idx.languages.values()) {
 			if (!fitsRuleset(l, this.ruleset)) continue;
 			if (!this.allowSource(l.source)) continue;
-			if (!explicit && !["core", "homebrew"].includes(this.idx.sourceById?.get(lc(l.source))?.group)) continue;
+			const group = this.idx.sourceById?.get(lc(l.source))?.group;
+			if (!explicit && !["core", "homebrew"].includes(group)) continue;
 			const name = lc(l.name);
+			// A core language without a type is the tongue of one kind of monster (Blink Dog, Otyugh). The language
+			// tables of the rules do not have it. A character that chose one before keeps it.
+			if (!l.type && group === "core" && !chosen.has(name) && !chosen.has(`language:${name}`)) continue;
 			const prev = byName.get(name);
 			if (!prev || (lc(l.source) === core && lc(prev.source) !== core)) byName.set(name, l);
 		}
