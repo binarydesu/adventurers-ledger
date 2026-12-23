@@ -9,14 +9,13 @@ import {entKey} from "@shared/util.js";
 const emptyItem = () => ({name: "", qty: 1, note: "", key: null});
 
 /**
- * Name, quantity and note of a new item, with a search in the item list. `onAdd` gets the item and returns
+ * Name, quantity and note of a new item. The name also searches the item list, and a click on a match links the item. `onAdd` gets the item and returns
  * true when it is stored. With `onAddBag`, a second button stores the same fields as an empty bag.
  */
 export function ItemForm ({ruleset, label, addLabel, onAdd, onAddBag, busy}) {
 	const t = useT();
 	const {idx} = useApp();
 	const [item, setItem] = useState(emptyItem);
-	const [search, setSearch] = useState("");
 
 	const allItems = useMemo(() => {
 		if (!idx) return [];
@@ -26,10 +25,10 @@ export function ItemForm ({ruleset, label, addLabel, onAdd, onAddBag, busy}) {
 		return list;
 	}, [idx, ruleset]);
 	const matches = useMemo(() => {
-		const q = search.trim().toLowerCase();
-		if (q.length < 2) return [];
+		const q = item.name.trim().toLowerCase();
+		if (item.key || q.length < 2) return [];
 		return allItems.filter(it => String(it.name).toLowerCase().includes(q)).slice(0, 8);
-	}, [allItems, search]);
+	}, [allItems, item.key, item.name]);
 
 	const submit = async bag => {
 		const name = item.name.trim();
@@ -38,7 +37,6 @@ export function ItemForm ({ruleset, label, addLabel, onAdd, onAddBag, busy}) {
 		const body = {name, qty, note: item.note.trim() || null, key: item.key};
 		if (await (bag ? onAddBag({...body, contents: []}) : onAdd(body))) {
 			setItem(emptyItem());
-			setSearch("");
 		}
 	};
 
@@ -46,22 +44,16 @@ export function ItemForm ({ruleset, label, addLabel, onAdd, onAddBag, busy}) {
 		e.preventDefault();
 		submit(false);
 	}}>
-		<div className="row">
-			<input type="text" maxLength={80} required placeholder={t("treasury.itemName")} aria-label={t("treasury.itemName")} value={item.name} onChange={e => setItem({...item, name: e.target.value, key: null})} />
-			<input type="number" min={1} max={99999} step={1} aria-label={t("treasury.itemQty")} value={item.qty} onChange={e => setItem({...item, qty: e.target.value})} style={{width: 76}} />
-			<input type="text" maxLength={500} placeholder={t("treasury.itemNote")} aria-label={t("treasury.itemNote")} value={item.note} onChange={e => setItem({...item, note: e.target.value})} className="grow" />
-			<button className="btn btn-sm btn-primary" disabled={busy}>{addLabel}</button>
-			{onAddBag ? <button type="button" className="btn btn-sm" disabled={busy} onClick={() => submit(true)}>{t("loot.addBag")}</button> : null}
+		<div className="loot-form">
+			<input type="text" className="loot-form__name" maxLength={80} required placeholder={t("treasury.itemName")} aria-label={t("treasury.itemName")} value={item.name} onChange={e => setItem({...item, name: e.target.value, key: null})} />
+			<input type="number" min={1} max={99999} step={1} aria-label={t("treasury.itemQty")} value={item.qty} onChange={e => setItem({...item, qty: e.target.value})} className="loot-form__qty" />
+			<input type="text" maxLength={500} placeholder={t("treasury.itemNote")} aria-label={t("treasury.itemNote")} value={item.note} onChange={e => setItem({...item, note: e.target.value})} className="loot-form__note" />
+			<span className="loot-form__send"><button className="btn btn-sm btn-primary" disabled={busy}>{addLabel}</button>
+			{onAddBag ? <button type="button" className="btn btn-sm" disabled={busy} onClick={() => submit(true)}>{t("loot.addBag")}</button> : null}</span>
 		</div>
-		{idx ? <div className="row mt">
-			<input type="search" placeholder={t("treasury.itemSearch")} aria-label={t("treasury.itemSearch")} value={search} onChange={e => setSearch(e.target.value)} />
-			{item.key ? <span className="small">{t("treasury.itemLinked", {name: item.name})} <button type="button" className="btn btn-xs" onClick={() => setItem({...item, key: null})}>{t("treasury.unlink")}</button></span> : null}
-		</div> : null}
+		{item.key ? <div className="small mt">{t("treasury.itemLinked", {name: item.name})} <button type="button" className="btn btn-xs" onClick={() => setItem({...item, key: null})}>{t("treasury.unlink")}</button></div> : null}
 		{matches.length ? <ul className="list-plain treasury__matches">{matches.map(it => <li key={entKey(it.name, it.source)}>
-			<button type="button" className="rd__ref" onClick={() => {
-				setItem({...item, name: String(it.name).slice(0, 80), key: entKey(it.name, it.source)});
-				setSearch("");
-			}}>{it.name}</button> <span className="small muted">{it.source}</span>
+			<button type="button" className="rd__ref" onClick={() => setItem({...item, name: String(it.name).slice(0, 80), key: entKey(it.name, it.source)})}>{it.name}</button> <span className="small muted">{it.source}</span>
 		</li>)}</ul> : null}
 	</form>;
 }
@@ -77,7 +69,7 @@ export function EntryName ({entry}) {
 	</>;
 }
 
-/** The columns of the treasury and of every loot drop: they stand below each other and line up. */
+/** The columns of the treasury and of every loot drop. */
 export function LootColumns () {
 	return <colgroup><col /><col className="loot-cols__qty" /><col className="loot-cols__act" /></colgroup>;
 }

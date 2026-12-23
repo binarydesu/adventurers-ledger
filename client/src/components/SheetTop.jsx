@@ -6,8 +6,11 @@ import {ABILITIES, fmtMod, profBonus} from "@shared/util.js";
 import {d20Expr} from "@shared/dice.js";
 import {DieIcon, Icon, Pips} from "./ui.jsx";
 
-/** A button that opens a list of buttons. A click on one of them, a click outside or Escape closes it. */
-export function MoreMenu ({children}) {
+/**
+ * A button that opens a list of buttons and links. A click on one of them, a click outside or Escape closes it.
+ * `label` is the text of the button, and `name` its accessible name where the text alone does not say enough.
+ */
+export function MoreMenu ({children, label, name}) {
 	const t = useT();
 	const box = useRef(null);
 	const [open, setOpen] = useState(false);
@@ -26,7 +29,7 @@ export function MoreMenu ({children}) {
 	}} onBlur={e => {
 		if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
 	}}>
-		<button type="button" className="btn btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>{t("sheet.more")} <span aria-hidden="true">▾</span></button>
+		<button type="button" className="btn btn-sm" aria-expanded={open} aria-label={name} title={name} onClick={() => setOpen(!open)}>{label || t("sheet.more")}{name ? null : <span aria-hidden="true"> ▾</span>}</button>
 		{open ? <div className="more-menu__list" onClick={() => setOpen(false)}>{children}</div> : null}
 	</div>;
 }

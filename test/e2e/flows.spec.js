@@ -1614,7 +1614,7 @@ test("party with live dashboard and initiative tracker", async () => {
 	await page.getByRole("button", {name: "Save"}).click();
 	await page.goto("/#/parties");
 	await page.getByRole("link", {name: "Friday Group"}).click();
-	await expect(page.locator(".alert", {hasText: "Invite code"})).toBeVisible();
+	await expect(page.getByTestId("invite-code")).toHaveText(/^[A-Z0-9]{8}$/);
 	await page.getByRole("link", {name: "Initiative"}).click();
 	const rows = page.locator(".init-row");
 	const names = () => rows.locator(".init-row__who b").allTextContents();
@@ -1730,8 +1730,9 @@ test("party notes: the DM adds a note, hides it and shows it", async () => {
 test("party treasury: the DM adds coins and loot, and a character claims them", async () => {
 	await page.goto("/#/parties");
 	await page.getByRole("link", {name: "Friday Group"}).click();
-	const code = (await page.locator(".alert", {hasText: "Invite code"}).locator("b").textContent()).trim();
+	const code = (await page.getByTestId("invite-code").textContent()).trim();
 	await page.goto("/#/parties");
+	await page.locator("summary", {hasText: "Join party"}).click();
 	await page.fill("#pj-code", code);
 	const serTest = await page.locator("#pj-char option", {hasText: "Ser Test"}).first().getAttribute("value");
 	await page.selectOption("#pj-char", serTest);
@@ -1740,14 +1741,14 @@ test("party treasury: the DM adds coins and loot, and a character claims them", 
 	await expect(treasury).toBeVisible();
 	const gold = treasury.locator("[data-testid='treasury-gp']");
 	await expect(gold).toHaveText("0");
-	await treasury.getByRole("group", {name: "Coin amounts to add or take out"}).getByLabel("GP amount").fill("50");
+	await treasury.getByRole("group", {name: "Coins in the treasury and amounts to move"}).getByLabel("GP amount").fill("50");
 	await treasury.getByRole("button", {name: "Add coins"}).click();
 	await expect(gold).toHaveText("50");
 	await treasury.getByRole("textbox", {name: "Item", exact: true}).fill("Silver chalice");
 	await treasury.getByRole("button", {name: "Add loot"}).click();
 	const row = treasury.locator("tr", {hasText: "Silver chalice"});
 	await expect(row).toBeVisible();
-	await treasury.getByRole("group", {name: "Coin amounts to claim"}).getByLabel("GP amount").fill("20");
+	await treasury.getByRole("group", {name: "Coins in the treasury and amounts to move"}).getByLabel("GP amount").fill("20");
 	await treasury.getByRole("button", {name: "Claim coins"}).click();
 	await expect(gold).toHaveText("30");
 	await row.getByRole("button", {name: "Claim", exact: true}).click();
@@ -1764,17 +1765,55 @@ test("party treasury: the DM adds coins and loot, and a character claims them", 
 	expect(gp).toBeGreaterThanOrEqual(20);
 });
 
+test("party page: one row for each character, and tabs that hold the group too on a phone", async () => {
+	await page.goto("/#/parties");
+	// The list shows the pictures of the characters.
+	await expect(page.locator(".card", {hasText: "Friday Group"}).locator(".party-faces canvas, .party-faces svg, .party-faces img")).toHaveCount(1);
+	await page.getByRole("link", {name: "Friday Group"}).click();
+	const row = page.getByRole("article", {name: "Ser Test"});
+	const tab = name => page.getByRole("tab", {name});
+	await expect(row.getByTitle("Armor class")).toContainText(/AC\d+/);
+	await expect(tab("Group")).toHaveCount(0);
+	// Half filled fields keep their text while another tab is open.
+	await page.locator(".treasury").getByRole("textbox", {name: "Item", exact: true}).fill("Half a na");
+	await tab("Rolls").click();
+	await expect(page.locator(".treasury")).toBeHidden();
+	await expect(row).toBeVisible();
+	await tab("Treasury").click();
+	await expect(page.locator(".treasury").getByRole("textbox", {name: "Item", exact: true})).toHaveValue("Half a na");
+	const size = page.viewportSize();
+	await page.setViewportSize({width: 390, height: 800});
+	await expect(tab("Treasury")).toHaveAttribute("aria-selected", "true");
+	await expect(row).toHaveCount(0);
+	await tab("Group").click();
+	await expect(row).toBeVisible();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+	await page.setViewportSize(size);
+	// The menu of a row asks before it removes the character. A new code asks too.
+	await row.getByRole("button", {name: "More for Ser Test"}).click();
+	await row.getByRole("button", {name: "Remove from party"}).click();
+	await page.getByRole("dialog").getByRole("button", {name: "Cancel"}).click();
+	await expect(row).toBeVisible();
+	const code = page.getByTestId("invite-code");
+	const old = await code.textContent();
+	await page.getByRole("button", {name: "More", exact: true}).click();
+	await page.getByRole("button", {name: "New invite code"}).click();
+	await expect(code).toHaveText(old);
+	await page.getByRole("dialog").getByRole("button", {name: "New invite code"}).click();
+	await expect(code).not.toHaveText(old);
+});
+
 test("group signals: the DM calls for a rest and a new level, and the sheet changes only after a confirmation", async () => {
 	await page.goto("/#/parties");
 	await page.getByRole("link", {name: "Friday Group"}).click();
 	const partyUrl = page.url();
-	const send = page.getByRole("group", {name: "Tell the group"});
 	const openSheet = async () => {
 		await page.goto("/#/");
 		await page.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Sheet"}).click();
 	};
 	const signal = page.getByTestId("party-signal");
-	await send.getByRole("button", {name: "Long rest"}).click();
+	await page.getByRole("button", {name: "Tell the group"}).click();
+	await page.getByRole("button", {name: "Long rest"}).click();
 	await openSheet();
 	await expect(signal).toContainText("Your DM calls for a long rest.");
 	const hp = page.getByLabel("Current", {exact: true});
@@ -1810,11 +1849,13 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 
 	await page.goto("/#/parties");
 	await page.getByRole("link", {name: "Friday Group"}).click();
-	const code = (await page.locator(".alert", {hasText: "Invite code"}).locator("b").textContent()).trim();
+	const code = (await page.getByTestId("invite-code").textContent()).trim();
 	const partyId = new URL(page.url()).hash.split("/")[2];
 
 	// The game master prepares a drop: coins, an item and a bag with an item in it.
 	const loot = page.locator(".loot");
+	const openTab = name => page.getByRole("tab", {name}).click();
+	await openTab("Prepared loot");
 	await loot.getByLabel("Name of the new loot drop").fill("Goblin ambush");
 	await loot.getByRole("button", {name: "New loot drop"}).click();
 	const drop = loot.getByRole("region", {name: "Goblin ambush"});
@@ -1920,17 +1961,21 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 
 	// "Drop all": the loot appears at the player without a reload.
 	const mine = page.locator(".treasury");
-	// The drop and the treasury stand below each other: their columns have the same edges. An empty treasury has
-	// no table, so it gets an item first.
+	// The columns for the quantity and the buttons are as wide in the treasury as in the drop. An empty treasury
+	// has no table, so it gets an item first.
+	const edges = table => table.locator("thead th").evaluateAll(cells => cells.map(c => Math.round(c.getBoundingClientRect().width)));
+	const dropEdges = await edges(drop.locator("table").first());
+	await openTab("Treasury");
 	await mine.getByRole("textbox", {name: "Item", exact: true}).fill("Lantern");
 	await mine.getByRole("button", {name: "Add loot"}).click();
 	await expect(mine.locator("tr", {hasText: "Lantern"})).toBeVisible();
-	const edges = table => table.locator("thead th").evaluateAll(cells => cells.map(c => Math.round(c.getBoundingClientRect().x)));
-	expect(await edges(drop.locator("table").first())).toEqual(await edges(mine.locator("table").first()));
+	expect((await edges(mine.locator("table").first())).slice(1)).toEqual(dropEdges.slice(1));
 	const gold = mine.locator("[data-testid='treasury-gp']");
 	const before = Number(await gold.textContent());
+	await openTab("Prepared loot");
 	await drop.getByRole("button", {name: "Drop all"}).click();
 	await expect(drop).toHaveCount(0);
+	await openTab("Treasury");
 	await expect(gold).toHaveText(String(before + 25));
 	await expect(mine.locator(".treasury__line", {hasText: "dropped loot: 2 x Ruby, Pouch (1 inside), 25 gp"})).toBeVisible();
 	await expect(theirs.locator("tr", {hasText: "Pouch"})).toBeVisible();
@@ -3312,6 +3357,7 @@ test("5etools blocklist: import into the sources of a party and into the content
 	// A party takes the sources only.
 	await page.goto("/#/parties");
 	await page.getByRole("link", {name: "Friday Group"}).click();
+	await page.getByRole("button", {name: "More", exact: true}).click();
 	await page.getByRole("link", {name: "Settings", exact: true}).click();
 	const partyUrl = `/api/parties/${new URL(page.url()).hash.split("/")[2]}`;
 	const storedParty = (await read(partyUrl)).party.sourcePolicy;

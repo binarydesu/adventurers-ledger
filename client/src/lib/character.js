@@ -26,6 +26,7 @@ export function computeSummary (res, char) {
 		spellDc: s.spellcasting.classes[0]?.dc ?? null,
 		pending: Math.min(9999, res.pending),
 		slots: s.spellcasting.slots.slice(0, 9),
+		pact: s.spellcasting.pact?.count ? {level: clamp(s.spellcasting.pact.level, 0, 9), count: clamp(s.spellcasting.pact.count, 0, 20)} : null,
 		resources: s.resources.filter(r => !r.unlimited).slice(0, 20).map(r => ({name: String(r.name).slice(0, 80), max: Math.min(999, r.max), used: Math.min(999, used[r.id] || 0)})),
 	};
 }

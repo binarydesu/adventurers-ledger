@@ -48,6 +48,9 @@ test("state and summary validation clamp ranges", () => {
 	assert.deepEqual(st.conditions, ["poisoned|tst"]);
 	assert.equal(validateSummary(null), null);
 	assert.throws(() => validateSummary({ac: 1000}), ValidationError);
+	assert.deepEqual(validateSummary({pact: {level: 3, count: 2, more: 1}}).pact, {level: 3, count: 2});
+	assert.equal(validateSummary({}).pact, null);
+	assert.throws(() => validateSummary({pact: {level: 3, count: 99}}), ValidationError);
 });
 
 test("choice values with keys of Object.prototype are refused", () => {

@@ -128,6 +128,13 @@
 
 **Changed**
 
+- The party page has a new layout. Restart the server after the update.
+  - Each character has one row, and the same values stand below each other: hit points, armor class, initiative, passive Perception, Insight and Investigation, and the save DC. Spell slots show as dots, also the pact slots of a warlock. A color at the edge marks a bloodied character and one at 0 hit points, with the death saves.
+  - The treasury, the prepared loot and the rolls are tabs below the group. On a phone, the group is the first tab.
+  - The treasury has one field for each coin, right below the amount that is there. All coin buttons use these fields. The history stands beside the loot on a wide window.
+  - The name field of a new loot entry also searches the item list.
+  - "Tell the group", the settings, a new invite code and "Leave party" are in two menus. A new invite code and "Leave party" ask first.
+  - The list of parties shows the pictures of the characters.
 - The character sheet has a new upper part. The hit points, the armor class and the other values for combat stand in flat boxes that no longer grow with the highest one. Each ability card also rolls the saving throw, so the separate list of saving throws is gone. A dot marks a proficient save. "Print", "Download PDF", "Official sheet…" and "Export for Foundry" are in the menu "More".
 - On a phone, the values and the ability cards fit on the first screen, and the attacks follow right after them. The skills have their own tab. The tabs are one line that stays at the top while you scroll. It then also shows your hit points and your armor class. The rests, "Level up" and "Edit build" are in the menu "More".
 - The hit point fields have a "−" and a "+" button for damage and healing, because the number keys of some phones have no sign. You can enter the number before or after the click. The help text opens with the "ⓘ" beside the title.
