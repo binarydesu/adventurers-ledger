@@ -4,6 +4,11 @@
 
 **Added**
 
+- The party page has the tab "Encounters" for the game master. Plan a fight: choose who takes part, add monsters, and see how hard it is.
+  - The difficulty uses the experience point tables of your data, by the 2014 or the 2024 rules. A second line gives the Lazy Encounter Benchmark of Sly Flourish. Hints name known problems, such as one monster alone or more than two monsters for each character.
+  - "Suggest monsters" makes complete fights for a difficulty, a shape, a creature type and a place. "Add an idea" gives an idea for the place.
+  - "To the initiative" puts the characters and the monsters on the initiative list.
+- The app suggests loot from the treasure tables of your data: a hoard, or what the monsters carry. You find it in an encounter and in the prepared loot. A suggestion becomes a normal loot drop, and you can change all of it.
 - Some homebrew books let you build a species from a list of traits. The species step now has this list. One button takes the usual traits, and you can swap each of them. A trait that you can take twice stands on the list again after the first pick. Where the book allows it, you can give up 5 feet of speed for one more trait.
   - A trait that gives a cantrip from any spell list takes the spellcasting ability from the list of the cantrip. The app asks only when the cantrip stands on lists with different abilities. A second pick also offers a level 1 spell from the same list, with one free use for each long rest.
 - "Official sheet" accepts the character sheet that D&D Beyond offers for download today, and links to it. Before, it accepted only another edition of the file with other field names. `npm run test:sheet` loads the sheet, checks its fields and fills it.

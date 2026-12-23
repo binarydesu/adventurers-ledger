@@ -114,7 +114,7 @@ function MonsterPreview ({k}) {
 }
 
 /** All monsters as short entries. The server sends an ETag, so a second look costs only a short check. */
-function useMonsterList () {
+export function useMonsterList () {
 	const [res, setRes] = useState({entries: null, error: null});
 	const [attempt, setAttempt] = useState(0);
 	useEffect(() => {
@@ -136,7 +136,7 @@ function useMonsterList () {
  * identity between renders. `sources` is {policy, inParty}: the allowed sources and whose they are. All other
  * props go to FilterList.
  */
-function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, sources, ...listProps}) {
+export function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, sources, ...listProps}) {
 	const t = useT();
 	const {entries: all, error, retry} = useMonsterList();
 	// By content: a character without a source policy gets a new, equal object on each render.
