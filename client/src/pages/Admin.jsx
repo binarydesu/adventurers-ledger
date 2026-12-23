@@ -131,7 +131,7 @@ export function WebsiteForm () {
 
 export function AdminPage () {
 	const t = useT();
-	const {session, toast, setIdx} = useApp();
+	const {session, toast, loadData} = useApp();
 	const [status, setStatus] = useState(null);
 	const load = useCallback(async () => {
 		setStatus(await get("/api/admin/status"));
@@ -168,7 +168,7 @@ export function AdminPage () {
 		</div> : null}
 		<BackupPanel onRestored={() => {
 			load().catch(e => toast(e.message, "error"));
-			setTimeout(() => setIdx(null), 2500);
+			setTimeout(loadData, 2500); // the open page keeps the old data until the new data is here
 		}} />
 	</div>;
 }
@@ -179,7 +179,7 @@ const ENTITY_KINDS = [["class", "classes"], ["subclass", "subclasses"], ["race",
 /** Server-wide block list or allow list of sources, plus single blocked entries (like the 5etools block list). */
 export function ContentPolicyPanel () {
 	const t = useT();
-	const {toast, idx, setIdx} = useApp();
+	const {toast, idx, loadData} = useApp();
 	const [state, setState] = useState(null);
 	const [policy, setPolicy] = useState(null);
 	const [filter, setFilter] = useState("");
@@ -240,7 +240,7 @@ export function ContentPolicyPanel () {
 		try {
 			await put("/api/admin/content", policy);
 			toast(t("content.saved"), "success");
-			setTimeout(() => setIdx(null), 2500);
+			setTimeout(loadData, 2500); // the open page keeps the old data until the new data is here
 			await load();
 		} catch (e) {
 			toast(e.message, "error");

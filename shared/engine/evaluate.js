@@ -10,7 +10,7 @@ import {scrollLevel, scrollInfo} from "./scrolls.js";
 import {RESOURCE_COLUMNS, FEATURE_RESOURCES, AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, CRITICAL_FEATURES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
 import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems, meleeOnlyMastery, isRangedWeapon, attunementLimit, itemLabel} from "./items.js";
 import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js";
-import {allowsSlots, parseAttachedSpells, prepareRule, ritualRule} from "./spell-list.js";
+import {allowsSlots, grantUsage, parseAttachedSpells, prepareRule, ritualRule} from "./spell-list.js";
 import {classDice} from "./class-dice.js";
 import {settleVariant, speciesVariants, withoutVariantOptions, variantOfOptions} from "./species.js";
 import {actionItems, actionList, rowResources, spellActions, standardActions} from "./actions.js";
@@ -61,7 +61,8 @@ const MAX_LISTED_SPELLS = 60;
 
 /** Choice ids are stable strings; values are stored in character.choices[id]. */
 /** Whether a reference such as "bolt|xphb" names its source. */
-const hasSource = uid => Boolean(String(uid).split("|")[1]?.split("#")[0].trim());
+/** A spell name for a comparison. Homebrew uses other apostrophes and spaces than the books. */
+const plainName = s => lc(s).replace(/[\u2018\u2019\u0060\u00b4]/g, "'").replace(/\s+/g, " ").trim();
 
 export class Evaluation {
 	constructor (char, idx, opts = {}) {
@@ -93,6 +94,7 @@ export class Evaluation {
 		this.classMasteries = new Map();
 		this.featMasteries = 0;
 		this.itemSpells = [];
+		this.missingSpells = new Map(); // "key|origin" -> row of the sheet
 		this.innateResources = [];
 		this.activeEffects = activeEffects(this.char);
 		this.conditionRules = conditionRules(this.char.state, this.ruleset, key => this.idx.conditions?.get(key)?.name || displayName(String(key).split("|")[0]));
@@ -482,10 +484,8 @@ export class Evaluation {
 			const slots = withSlots && kind === "innate" && Boolean(uses?.per) && uses.per !== "resource";
 			(Array.isArray(list) ? list : []).forEach((sp, i) => {
 				if (typeof sp === "string") {
-					const uid = parseUid(sp, this.ruleset === "2024" ? "XPHB" : "PHB");
-					const ent = this.idx.spells.get(uid.key) || (hasSource(sp) ? null : this.spellByName(uid.name));
-					const {name, source} = ent || uid;
-					const key = ent ? entKey(name, source) : uid.key;
+					const {ent, key, name, source} = this.findSpell(sp);
+					if (!ent && kind !== "expanded") this.missingSpell({key, name, source, origin, usage: grantUsage({kind, uses})});
 					this.spellGrants.push({key, name, source, kind, uses, slots, ability, origin, minLevel: lvlKey, alwaysPreparedClass, cantrip: sp.includes("#c")});
 					if (counted && kind === "known") this.reserveKnown(alwaysPreparedClass, 1);
 				} else if (sp?.choose != null) {
@@ -595,13 +595,38 @@ export class Evaluation {
 	}
 
 	/**
-	 * The spell that a name without a source means when the core book of the ruleset does not have it, or null. The
+	 * The spell that a reference means: "name", "name|source" or with a "#c" for a cantrip. A name without a source
+	 * means the core book of the ruleset. Homebrew often names the wrong book, or a book that this server does not
+	 * have. Then the name alone counts. `ent` is null when the data has no such spell. The name is good to show then.
+	 */
+	findSpell (ref) {
+		const uid = parseUid(ref, this.ruleset === "2024" ? "XPHB" : "PHB");
+		const ent = this.idx.spells.get(uid.key) || this.spellByName(uid.name);
+		return ent ? {ent, key: entKey(ent.name, ent.source), name: ent.name, source: ent.source} : {ent: null, key: uid.key, name: displayName(uid.name), source: uid.source.toUpperCase()};
+	}
+
+	/** A spell that the character has by the rules, but that the data does not have. The sheet and the notes name it. */
+	missingSpell ({key, name, source, origin, usage}) {
+		const known = this.idx.sourceById.get(lc(source));
+		const from = {type: origin?.type || "", name: origin?.name || ""};
+		const row = this.missingSpells.get(`${key}|${from.name}`);
+		if (row) {
+			if (!row.usage.some(u => JSON.stringify(u) === JSON.stringify(usage))) row.usage.push(usage);
+			return;
+		}
+		const blocked = Boolean(known?.blocked);
+		this.missingSpells.set(`${key}|${from.name}`, {key, name, source: known?.id || source, blocked, from, usage: [usage]});
+		this.warn(blocked ? "warn.blockedSpell" : "warn.unknownSpell", {spell: name, source: known?.id || source, from: from.name});
+	}
+
+	/**
+	 * The spell that a name means when the data does not have it in the named book, or null. The
 	 * spell that replaced it (`reprintedAs`) comes first, then a spell with the same name.
 	 */
 	spellByName (name) {
-		const wanted = lc(name);
+		const wanted = plainName(name);
 		const usable = sp => Boolean(sp) && this.allowSource(sp.source) && this.spellFits(sp);
-		const named = [...this.idx.spells.values()].filter(sp => lc(sp.name) === wanted);
+		const named = [...this.idx.spells.values()].filter(sp => plainName(sp.name) === wanted);
 		for (const sp of named) {
 			for (const ref of Array.isArray(sp.reprintedAs) ? sp.reprintedAs : []) {
 				const next = this.idx.spells.get(parseUid(typeof ref === "string" ? ref : ref?.uid || "").key);
@@ -1777,13 +1802,15 @@ export class Evaluation {
 		const other = this.spellGrants.filter(g => g.kind !== "expanded" && !(boxed.has(g.alwaysPreparedClass) && (g.kind === "prepared" || g.kind === "known")))
 			.map(g => ({key: g.key, name: g.name, source: g.source, kind: g.kind, uses: g.uses || null, origin: g.origin, minLevel: g.minLevel, ...(g.slots && hasSlots ? {slots: true} : {}), ...spellStats(g.ability)}));
 		const itemSpells = this.itemSpells.flatMap(({item, entryId, ability, spells}) => spells.map(spell => {
-			const ent = this.idx.spells.get(parseUid(spell.uid, "PHB").key);
-			return ent ? {key: entKey(ent.name, ent.source), name: ent.name, source: ent.source, usage: spell.usage, castLevel: spell.castLevel, origin: {type: "item", name: item, entryId}, ...spellStats(ability)} : null;
+			const {ent, key, name, source} = this.findSpell(spell.uid);
+			if (!ent) this.missingSpell({key, name, source, origin: {type: "item", name: item}, usage: spell.usage});
+			return ent ? {key, name, source, usage: spell.usage, castLevel: spell.castLevel, origin: {type: "item", name: item, entryId}, ...spellStats(ability)} : null;
 		}).filter(Boolean));
 		return {
 			classes: blocks, slots, pact,
 			other: dedupeBy(other, g => `${g.key}|${g.kind}|${g.origin?.name}`),
 			itemSpells: dedupeBy(itemSpells, g => `${g.key}|${g.origin.name}|${g.origin.entryId}|${JSON.stringify(g.usage)}|${g.castLevel}`),
+			missing: [...this.missingSpells.values()],
 		};
 	}
 

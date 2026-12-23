@@ -109,6 +109,16 @@ function SpellTable ({groups, block = null, show, concentration, onShow, onConce
 	</table>;
 }
 
+/** Spells that the character has by the rules, but that the data does not have. The list says why. */
+function MissingSpells ({spells, t}) {
+	if (!spells.length) return null;
+	const blocked = [...new Set(spells.filter(s => s.blocked).map(s => s.source))];
+	return <div className="panel spell-box" data-testid="missing-spells"><div className="panel__head"><h3 className="panel__title">{t("sheet.missingSpells")}</h3></div><div className="panel__body">
+		<p className="small muted">{t("sheet.missingSpellsHint")}{blocked.length ? ` ${t("sheet.missingSpellsBlocked", {sources: blocked.join(", ")})}` : ""}</p>
+		<ul className="list-plain">{spells.map(s => <li key={`${s.key}|${s.from.name}`}><span className="grow"><b>{s.name}</b> <span className="small"><SpellOrigin row={s} t={t} /></span></span><SourceBadge source={s.source} /></li>)}</ul>
+	</div></div>;
+}
+
 /**
  * All spells that a caster could prepare after the next long rest, with a switch for each one. The switches work at
  * any time: the dialog only names the rule. `onToggle` and `editHref` are null on a sheet that the viewer cannot
@@ -182,7 +192,7 @@ export function SpellsTab ({char, sheet, result, setState, update, policy, roll,
 		onCast: casting.open,
 		roll, modeOf, t, idx,
 	};
-	if (!sc.classes.length && !other) return <p className="muted">{t("builder.spellsNone")}</p>;
+	if (!sc.classes.length && !other && !sc.missing.length) return <p className="muted">{t("builder.spellsNone")}</p>;
 	// Only the filters that keep some of the spells and drop others.
 	const offered = SPELL_CHIPS.filter(c => {
 		const passes = rows.filter(r => passesChips(idx.spells.get(r.key), new Set([c]))).length;
@@ -238,5 +248,6 @@ export function SpellsTab ({char, sheet, result, setState, update, policy, roll,
 		{shownOther.length ? <div className="panel spell-box"><div className="panel__head"><h3 className="panel__title">{t("sheet.otherSpells")}</h3></div><div className="panel__body">
 			<SpellTable groups={shownOther} {...table} />
 		</div></div> : null}
+		<MissingSpells spells={sc.missing} t={t} />
 	</div>;
 }

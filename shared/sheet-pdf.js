@@ -280,7 +280,8 @@ export function buildSheetPdf ({char, result, idx, t, paper = "a4"}) {
 	// ----- Spellcasting -----
 	const sc = s.spellcasting || {};
 	const sections = sc.classes ? sheetSpells({sheet: {spellcasting: {...sc, classes: list(sc.classes).slice(0, 10).map(b => ({...b, grants: list(b.grants)})), other: list(sc.other), itemSpells: list(sc.itemSpells)}}, pools: list(result.pools)}, {spells: idx?.spells || new Map()}) : [];
-	if (sections.length) {
+	const missing = list(sc.missing).slice(0, 30);
+	if (sections.length || missing.length) {
 		heading(main, t("sheet.spellcasting"), 12);
 		const slots = list(sc.slots).slice(0, 9);
 		if (slots.some(n => n > 0) || sc.pact) {
@@ -332,6 +333,7 @@ export function buildSheetPdf ({char, result, idx, t, paper = "a4"}) {
 			}
 			main.y += 4;
 		}
+		if (missing.length) para(main, t("sheet.missingSpellsLine", {spells: missing.map(m => `${cut(m?.name, 60)} (${cut(m?.source, 20)}, ${cut(m?.from?.name, 40)})`).join(", ")}), {size: 8, color: MUTED, gap: 2});
 	}
 
 	// ----- Features -----

@@ -214,9 +214,10 @@ function ResourcesPanel ({char, sheet, setState, t, features, idx}) {
 			const entry = r.origin?.type === "item" && r.origin.entryId ? char.inventory?.find(e => e.id === r.origin.entryId) : null;
 			const item = entry ? idx.items.get(entry.ref) || idx.baseitems.get(entry.ref) : null;
 			const feature = item ? null : features?.find(f => f.name === r.name) || features?.find(f => f.name === r.origin?.name);
-			const details = item ? {kind: "item", entity: item} : feature ? {kind: "feature", entity: feature} : null;
+			const spell = r.origin?.spell ? idx.spells.get(r.origin.spell) : null;
+			const details = spell ? {kind: "spell", entity: spell} : item ? {kind: "item", entity: item} : feature ? {kind: "feature", entity: feature} : null;
 			return <li key={r.id}>
-			<span className="grow">{details ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => setPopover(details)}><b>{r.name}</b> <span className="small muted">ⓘ</span></button> : <b>{r.name}</b>} <span className="small muted">({rechargeText(t, r)})</span><Star kind="resource" id={r.id} name={r.name} /></span>
+			<span className="grow">{details ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => setPopover(details)}><b>{r.name}</b> <span className="small muted">ⓘ</span></button> : <b>{r.name}</b>} <span className="small muted">({r.origin?.spell ? `${t("sheet.resourceSpell")}, ` : ""}{rechargeText(t, r)})</span><Star kind="resource" id={r.id} name={r.name} /></span>
 			{r.unlimited ? <span className="small">{t("sheet.unlimited")}</span> : <Counter max={r.max} used={Math.min(r.max, used[r.id] || 0)} label={r.name} onSet={n => setState(s => {
 				s.resourcesUsed[r.id] = n;
 			})} />}
