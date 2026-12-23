@@ -7,6 +7,7 @@ import {cleanWeight} from "./engine/own-items.js";
 import {ACTION_TYPES} from "./engine/actions.js";
 import {FAVORITE_RE} from "./engine/favorites.js";
 import {cleanCrest} from "./crest.js";
+import {PICTURES, cleanAvatar} from "./avatar.js";
 import {EFFECT_DICE_RE, isRollTarget} from "./engine/roll-mods.js";
 
 export const SCHEMA_VERSION = 1;
@@ -81,6 +82,8 @@ export function newCharacter ({name = "", ruleset = "2024", sourcePolicy = null}
 		journal: [],
 		portrait: null,
 		crest: null,
+		avatar: null,
+		picture: null,
 		state: newState(),
 	};
 }
@@ -372,6 +375,9 @@ export function validateCharacter (input) {
 	} else out.portrait = null;
 	// The parts of the crest that the player chose. A part that this version does not know is left out.
 	out.crest = cleanCrest(c.crest);
+	// The same for the drawn character. `picture` says which of the three pictures shows.
+	out.avatar = cleanAvatar(c.avatar);
+	out.picture = PICTURES.includes(c.picture) ? c.picture : null;
 
 	out.state = validateState(pruneState(c.state, out));
 

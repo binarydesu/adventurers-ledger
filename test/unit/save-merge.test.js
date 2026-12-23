@@ -35,7 +35,7 @@ test("fields: every property of a character belongs to a field", () => {
 	const full = {...newCharacter({name: "A"}), copiedSpells: {"wizard|tst": ["bolt|tst"]}, startingGear: {ids: ["a"], cp: 1}, actionList: {hidden: ["x"], added: []}, favorites: ["skill:arcana"], effects: [{id: "e", name: "E", until: null, changes: [{target: "ac", value: 1}]}]};
 	const other = {
 		...full, name: "B", ruleset: "2014", sourcePolicy: {mode: "whitelist", list: ["TST"]}, abilities: {method: "manual", base: {str: 1}}, species: {key: "a|tst"}, background: {key: "b|tst"}, levels: [{class: "x|tst", hp: null}],
-		subclasses: {a: "b"}, choices: {a: 1}, pools: {a: ["b"]}, copiedSpells: {}, inventory: [item("a")], currency: {gp: 1}, startingGear: null, customModifiers: [{id: "m"}], customResources: [{id: "r"}], companions: [{id: "c"}], details: {age: "1"}, journal: [{id: "j"}], portrait: "x", crest: {figure: "owl"}, actionList: null, favorites: [], effects: [],
+		subclasses: {a: "b"}, choices: {a: 1}, pools: {a: ["b"]}, copiedSpells: {}, inventory: [item("a")], currency: {gp: 1}, startingGear: null, customModifiers: [{id: "m"}], customResources: [{id: "r"}], companions: [{id: "c"}], details: {age: "1"}, journal: [{id: "j"}], portrait: "x", crest: {figure: "owl"}, avatar: {hat: "crown"}, picture: "crest", actionList: null, favorites: [], effects: [],
 		state: {hp: {current: 1, temp: 2}, deathSaves: {success: 1, fail: 0}, hitDiceUsed: {d6: 1}, slotsUsed: [1], pactUsed: 1, resourcesUsed: {a: 1}, conditions: ["c"], exhaustion: 1, concentration: "s", concentrationChecks: [{id: "q"}], inspiration: true, activeEffects: ["e"], companionHp: {c: {}}, wildShape: {form: "f"}},
 	};
 	const groups = new Set(diffFields(full, other).map(c => c.field.split("/")[0]));

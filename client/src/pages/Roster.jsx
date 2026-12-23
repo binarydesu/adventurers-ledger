@@ -10,13 +10,12 @@ import {repairItemRefs} from "@shared/engine/equipment.js";
 import {exportFoundryActor, isFoundryActor, foundryFileName, FOUNDRY_LIMITS} from "@shared/foundry.js";
 import {importFoundryActor, parseFoundryText} from "@shared/foundry-import.js";
 import {computeSummary} from "../lib/character.js";
-import {Crest} from "../components/Crest.jsx";
+import {CharacterPicture} from "../components/Portrait.jsx";
 import {PartyAssign} from "../components/PartyAssign.jsx";
 
-export function CharPortrait ({id, has, name, summary, crest, size = 64}) {
-	const [failed, setFailed] = useState(false);
-	if (has && !failed) return <img className="card__portrait" style={{width: size, height: size}} src={`/api/characters/${id}/portrait`} alt="" onError={() => setFailed(true)} />;
-	return <Crest id={id} name={name} classes={summary?.classes} species={summary?.species} crest={crest} size={size} />;
+/** The picture of a character in a list. `char` is a row of the API. */
+export function CharPortrait ({id, char, size = 64}) {
+	return <CharacterPicture id={id} char={char} src={char.portrait ? `/api/characters/${id}/portrait` : null} name={char.name} classes={char.summary?.classes} species={char.summary?.species} size={size} />;
 }
 
 export function downloadJson (filename, data) {
@@ -111,7 +110,7 @@ export function RosterPage () {
 			const s = c.summary || {};
 			// The whole card opens the sheet (the name is the link; the buttons stay separate).
 			return <div className="card card--link" key={c.id}>
-				<CharPortrait id={c.id} has={c.portrait} name={c.name} summary={c.summary} crest={c.crest} />
+				<CharPortrait id={c.id} char={c} />
 				<div className="card__body">
 					<a className="card__name card__link" href={`#/c/${c.id}/sheet`} title={t("roster.openSheet", {name: c.name || "Unnamed"})}>{c.name || "Unnamed"}</a>
 					<div className="card__sub">{[s.species, s.classes].filter(Boolean).join(" · ") || "—"}</div>

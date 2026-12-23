@@ -10,6 +10,7 @@ rules. It is a web app: players need only a browser. The project ships no game c
 - Any start level from 1 to 20, and characters with more than one class.
 - Quick build and random characters.
 - The builder shows each open decision. Feat choices respect level prerequisites.
+- A character editor in pixel art for the picture, a crest editor, or an own picture.
 - A window compares species, variants, classes, subclasses, feats and other options side by side.
 - Species that you build from a list of traits, as in some homebrew books. One button takes the usual traits.
 - A part "From your game master" for boons, transformations, bonus feats and other options that no class gives.

@@ -666,7 +666,30 @@ input[aria-invalid="true"] { border-color: var(--c-danger); }
 .portrait-picker__btn:hover .portrait-picker__hint, .portrait-picker__btn:focus-visible .portrait-picker__hint { opacity: 1; }
 .portrait-picker__btn:hover .card__portrait { border-color: var(--c-link); }
 @media (hover: none) { .portrait-picker__hint { opacity: 1; } }
-.crest-upload { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--c-border-row); }
+.picture-kinds { display: grid; grid-template-columns: repeat(3, 1fr); margin-bottom: 12px; }
+.picture-kinds .btn { justify-content: center; border-radius: 0; margin-left: -1px; min-height: 38px; }
+.picture-kinds .btn:first-child { border-radius: 4px 0 0 4px; margin-left: 0; }
+.picture-kinds .btn:last-child { border-radius: 0 4px 4px 0; }
+.picture-upload { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px 0; }
+.picture-upload__view { width: 220px; height: 220px; object-fit: cover; border: 1px solid var(--c-border); border-radius: 4px; }
+.avatar { display: block; }
+.crest-edit__big.avatar { height: auto; border-radius: 6px; }
+.crest-edit__ideas .avatar { width: 100%; height: auto; border-radius: 4px; }
+.crest-edit__tools { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+/* The picture stays in view while the player scrolls through the parts. */
+.avatar-edit .crest-edit__view { position: sticky; top: 0; }
+/* As high as the largest group, so the window does not jump. */
+.avatar-edit .crest-edit__parts { min-height: 490px; }
+.avatar-groups { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.avatar-part { padding: 6px 0 10px; border-bottom: 1px solid var(--c-border-row); }
+.avatar-part:last-child { border-bottom: 0; }
+.avatar-part__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.avatar-part__head .crest-part__lock { width: 36px; }
+.avatar-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; }
+.avatar-tile { padding: 2px; border: 2px solid transparent; border-radius: 6px; background: var(--c-bg-alt); cursor: pointer; }
+.avatar-tile .avatar { width: 100%; height: auto; border-radius: 3px; }
+.avatar-tile:hover { border-color: var(--c-border); }
+.avatar-tile[aria-pressed="true"] { border-color: var(--c-link); }
 .crest-edit { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
 .crest-edit__view { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .crest-edit__big { width: 260px; max-width: 100%; }
@@ -686,6 +709,13 @@ input[aria-invalid="true"] { border-color: var(--c-danger); }
 @media (max-width: 800px) {
 	.crest-edit { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 	.crest-edit__big { width: 180px; }
+	.avatar-edit .crest-edit__view { display: grid; grid-template-columns: 116px minmax(0, 1fr); top: -10px; z-index: 1; background: var(--c-bg); padding: 10px 0 8px; border-bottom: 1px solid var(--c-border-row); }
+	.avatar-edit .crest-edit__big { width: 116px; }
+	.avatar-edit .crest-edit__tools { align-items: stretch; }
+	.avatar-edit .crest-edit__ideas, .avatar-edit .crest-edit__help { grid-column: 1 / -1; margin: 0; }
+	.avatar-groups { flex-wrap: nowrap; overflow-x: auto; gap: 4px; }
+	.avatar-groups .btn { flex: 1 0 auto; justify-content: center; padding: 4px 7px; font-size: 12px; }
+	.avatar-edit .crest-edit__parts { min-height: 0; }
 	.crest-part { grid-template-columns: 84px minmax(0, 1fr) 36px; }
 }
 
