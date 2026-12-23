@@ -2,7 +2,8 @@
 
 import {fork} from "node:child_process";
 import {fileURLToPath} from "node:url";
-import {DataLoader, loaderConfigFromEnv} from "./data/loader.js";
+import {DataLoader, fetchBrewImage, loaderConfigFromEnv} from "./data/loader.js";
+import {FLUFF_PROPS, slimFluff} from "./data/brew-images.js";
 import {safeJsonParse, DataError} from "./data/sanitize.js";
 import {newId} from "./store.js";
 import {SOURCE_NAMES} from "../shared/source-names.js";
@@ -170,7 +171,7 @@ export class DataService {
 			const r = out.result;
 			// The compressed answers arrive from the build process as plain byte arrays.
 			const asBuffer = b => Buffer.from(b.buffer, b.byteOffset, b.byteLength);
-			this.compendium = {...r, gzip: asBuffer(r.gzip), monsterList: {...r.monsterList, gzip: asBuffer(r.monsterList.gzip)}, imagePaths: new Set(r.imagePaths || []), monsterStats: new Map((r.monsterStats || []).map(s => [s.k, s]))};
+			this.compendium = {...r, gzip: asBuffer(r.gzip), monsterList: {...r.monsterList, gzip: asBuffer(r.monsterList.gzip)}, imagePaths: new Set(r.imagePaths || []), imageUrls: new Map(r.imageUrls || []), monsterStats: new Map((r.monsterStats || []).map(s => [s.k, s]))};
 			this.officialSources = new Set(r.sources.filter(src => !src.homebrew).map(src => src.id.toLowerCase()));
 			this.status = {state: "ready", error: null, builtAt: new Date().toISOString(), lastRefresh: new Date().toISOString(), warnings: r.warnings.length};
 			for (const b of brews) {
@@ -223,7 +224,7 @@ export class DataService {
 			});
 			child.on("error", e => finish(fail(`Data build could not run: ${e?.message}`, {resource: true})));
 			child.on("exit", (code, signal) => finish(fail(code === 134 || signal === "SIGABRT" || signal === "SIGTRAP" ? "Data build ran out of memory" : `Data build stopped unexpectedly (${signal || `exit code ${code}`})`, {resource: true})));
-			child.send({loaderCfg: this.loaderCfg, revalidate, contentPolicy: this.store.settings.data.contentPolicy || null, brews: brews.map(b => ({id: b.id, name: b.name, data: b.data}))});
+			child.send({loaderCfg: this.loaderCfg, revalidate, contentPolicy: this.store.settings.data.contentPolicy || null, imageHosts: this.cfg.homebrewHosts || [], brews: brews.map(b => ({id: b.id, name: b.name, data: b.data}))});
 		});
 	}
 
@@ -298,6 +299,12 @@ export class DataService {
 		return Boolean(this.compendium?.imagePaths?.has(imgPath));
 	}
 
+	/** A picture of the data source, or a picture that a homebrew file names. */
+	loadImage (imgPath) {
+		const url = this.compendium?.imageUrls?.get(imgPath);
+		return url ? fetchBrewImage(url) : this.loader.loadImage(imgPath);
+	}
+
 	getMonster (key) {
 		return (this.compendium?.monsterIndex || []).find(m => m.k === String(key).toLowerCase()) || null;
 	}
@@ -339,6 +346,12 @@ export class DataService {
 			const list = json[prop].filter(e => e && typeof e === "object" && !Array.isArray(e) && typeof e.name === "string" && e.name.length <= 200 && ids.has(String(e.source || "").toLowerCase()));
 			if (list.length) clean[prop] = list.slice(0, 5000);
 			count += list.length;
+		}
+		// The pictures stand in lists of their own. They are no entries, so they do not count.
+		for (const prop of FLUFF_PROPS) {
+			if (!Array.isArray(json[prop])) continue;
+			const list = json[prop].filter(f => f && typeof f === "object" && typeof f.name === "string" && f.name.length <= 200 && ids.has(String(f.source || "").toLowerCase())).slice(0, 5000).map(slimFluff).filter(Boolean);
+			if (list.length) clean[prop] = list;
 		}
 		if (!count) throw new DataError("No usable entities found (entity sources must match _meta.sources)");
 		return {data: clean, count, sources: metaSources};

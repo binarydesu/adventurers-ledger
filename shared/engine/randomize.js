@@ -5,6 +5,7 @@ import {ABILITIES, STANDARD_ARRAY} from "../util.js";
 import {cryptoRandInt} from "../dice.js";
 import {prereqMetBySheet, backgroundFits} from "./evaluate.js";
 import {makeSourceFilter, fitsRuleset} from "./sources.js";
+import {isOlderPrint, speciesFits} from "./species.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -66,10 +67,15 @@ export function availableOptions (idx, ruleset, sourcePolicy) {
 		if (ent.edition === "classic") return ruleset === "2014";
 		const srcEd = idx.sourceById.get(lc(ent.source))?.edition;
 		if (kind === "background") return backgroundFits(idx, ent, ruleset);
+		if (kind === "race") return speciesFits(idx, ent, ruleset);
 		return fitsRuleset(ent, ruleset);
 	};
+	const species = eligible(idx.races, r => !r._versionOf && allow(r.source) && fitsKind(r, "race") && !r.traitTags?.includes("NPC Race"));
+	const all = new Set(species);
 	return {
-		species: eligible(idx.races, r => !r._versionOf && allow(r.source) && fitsKind(r, "race") && !r.traitTags?.includes("NPC Race")),
+		species,
+		/** The species that a newer book in the list prints again. */
+		olderSpecies: new Set(species.filter(r => isOlderPrint(idx, r, all))),
 		classes: eligible(idx.classes, c => allow(c.source) && fitsKind(c, "class") && !c.isSidekick && Array.isArray(c.classFeatures) && c.hd),
 		backgrounds: eligible(idx.backgrounds, b => !b._versionOf && allow(b.source) && fitsKind(b, "background")),
 		ev,

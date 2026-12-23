@@ -109,12 +109,16 @@
 - The tracker takes players without a character in the app, and own entries with only a name. Hit points and armor class are optional. Players can type their total from the table or roll in the app.
 - A fight has a start. Before it, you collect the values in any order. "Start the fight" sorts the list. "End the fight" removes the monsters and keeps the players for the next one.
 - The tracker goes on without a connection and sends the changes later. A value that a player sends at the same time stays. Restart the server after the update.
+- "Compare" opens two or more entries side by side: species and their variants, classes, subclasses, backgrounds, feats, spells and other options. The same trait or level stands in one line. The window hides what is the same in all columns, and a check box shows it. You can choose an entry there. A phone shows two columns, a larger screen shows up to four.
+- Homebrew entries show their pictures. The server loads a picture only from an address in `HOMEBREW_HOSTS`. Restart the server after the update, and add your homebrew files again. The app did not keep the pictures of files that you added before.
 
 **Changed**
 
 - The character sheet has a new upper part. The hit points, the armor class and the other values for combat stand in flat boxes that no longer grow with the highest one. Each ability card also rolls the saving throw, so the separate list of saving throws is gone. A dot marks a proficient save. "Print", "Download PDF", "Official sheet…" and "Export for Foundry" are in the menu "More".
 - On a phone, the values and the ability cards fit on the first screen, and the attacks follow right after them. The skills have their own tab. The tabs are one line that stays at the top while you scroll. It then also shows your hit points and your armor class. The rests, "Level up" and "Edit build" are in the menu "More".
 - The hit point fields have a "−" and a "+" button for damage and healing, because the number keys of some phones have no sign. You can enter the number before or after the click. The help text opens with the "ⓘ" beside the title.
+- The pictures of species, classes, subclasses and backgrounds are larger. A click shows a picture in full size, and small pictures below it show the others. The chosen species has its picture in the builder. A variant or an older version without a picture shows a picture of the same species.
+- The species list shows only the newest version of a species. "Show older versions" shows the others.
 
 **Fixed**
 
@@ -160,6 +164,8 @@
 - A class change keeps a pool that a feat also feeds, for example weapon masteries from Weapon Master. The pool keeps the answers that still fit the new class.
 - `answer` refuses the ids of the species, background, class and ability score decisions. Use `pick` and `fill` for them.
 - A homebrew file that you deleted during a data build could come back, because the build saved it again. Now a deleted file stays deleted.
+- The builder asks one time for the variant of a species, such as the legacy of a tiefling. Before, it asked for the same decision up to three times: as an optional variant, as a resistance and as an option with spells. The answers could contradict each other. The variant is now a required decision with a name from the rules, and it gives everything that belongs to it. A character with the old answers keeps its variant if they name only one.
+- A chromatic dragonborn gets the resistance of its color without a second question.
 
 ## 0.3.0
 

@@ -213,6 +213,45 @@ test("sheet: change the character picture", async () => {
 	await expect(page.locator(".sheet-head svg.crest")).toBeVisible();
 });
 
+test("species: one decision for the variant, large pictures, and a comparison", async ({browser}) => {
+	const context = await browser.newContext({storageState: await page.context().storageState()});
+	const p = await context.newPage();
+	await p.goto("/#/new");
+	await p.locator("input[type=file]").setInputFiles({name: "c.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(newCharacter({ruleset: "2024", name: "Fork Test"})))});
+	await expect(p.locator(".sheet-name")).toHaveText("Fork Test");
+	await p.goto(`/#/c/${new URL(p.url()).hash.split("/")[2]}/build/species`);
+	const list = p.getByRole("listbox");
+	await expect(list.getByRole("option", {name: /Forkling/})).toHaveCount(1);
+	await list.getByRole("option", {name: /Forkling/}).click();
+	await expect(p.locator(".ld__detail .picture--large .picture__open img")).toBeVisible();
+	await expect(p.locator(".picture__more button")).toHaveCount(2);
+	await p.getByRole("button", {name: "Show the picture in full size: Forkling"}).click();
+	await expect(p.getByRole("dialog", {name: "Forkling"}).locator("img")).toBeVisible();
+	await p.keyboard.press("Escape");
+	// Two species side by side, and a choice from there.
+	await p.locator(".ld__detail").getByRole("button", {name: "Compare"}).click();
+	const window = p.getByRole("dialog", {name: /^Compare/});
+	await window.getByLabel("Entry in column 2").selectOption({label: "Testling (TST)"});
+	await expect(window.locator(".compare")).toContainText("You are hard to test.");
+	await window.locator("thead th").first().getByRole("button", {name: "Select"}).click();
+	await expect(window).toHaveCount(0);
+	await expect(p.locator(".chosen-summary__name")).toHaveText("Forkling");
+	await expect(p.locator(".chosen-summary .picture--card img")).toBeVisible();
+	// One question, not three.
+	await expect(p.locator("[data-choice^='species:']")).toHaveCount(1);
+	const variant = p.locator("[data-choice='species:version']");
+	await expect(variant).toContainText("Legacy");
+	await variant.getByRole("button", {name: "Compare"}).click();
+	await expect(window.locator(".compare")).toContainText("You resist cold.");
+	await expect(window.locator(".compare")).not.toContainText("You speak twice.");
+	await window.getByLabel(/Hide what is the same/).uncheck();
+	await expect(window.locator(".compare")).toContainText("You speak twice.");
+	await window.locator("thead th").nth(1).getByRole("button", {name: "Select"}).click();
+	await expect(variant.getByRole("button", {name: "Frost"})).toHaveAttribute("aria-pressed", "true");
+	await expect(p.locator("[data-choice^='species:']")).toHaveCount(1);
+	await context.close();
+});
+
 test("inventory: 5etools-style list with filters adds items", async () => {
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await page.getByRole("button", {name: "+ Add item"}).click();

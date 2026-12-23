@@ -1,20 +1,37 @@
 // Statblock-style display of 5etools entities (spell, item, feat, species, background, class, ...).
+import {useMemo, useState} from "react";
 import {Entries, RenderString, FIVETOOLS_PAGES, safeHttpUrl} from "./Entries.jsx";
 import {useT} from "../i18n/index.js";
 import {Modal, SourceBadge} from "./ui.jsx";
 import {useApp} from "../lib/app.jsx";
 import {spellLevelSchool, spellTime, spellRange, spellComponents, spellDuration, itemTypeLine, damageType, speedText} from "../lib/format.js";
+import {picturesFor} from "../lib/pictures.js";
 import {stripTags} from "@shared/util.js";
 
-function imagesFor (idx, kind, ent) {
-	return idx?.bundle?.images?.[`${kind}|${String(ent.name).toLowerCase()}|${String(ent.source).toLowerCase()}`] || [];
-}
+const imageUrl = p => `/api/img/${p.split("/").map(encodeURIComponent).join("/")}`;
+/** These entries live from their picture, so it is large. An item, a feat or a spell has a small one. */
+const LARGE = new Set(["race", "subrace", "class", "subclass", "background"]);
 
-export function EntityImage ({kind, entity, max = 1}) {
+/** The picture of an entry. A click shows it in full size, and small pictures below it change it. */
+export function EntityImage ({kind, entity, size}) {
+	const t = useT();
 	const {idx} = useApp();
-	const imgs = imagesFor(idx, kind, entity).slice(0, max);
-	if (!imgs.length) return null;
-	return <div className="rd__gallery">{imgs.map(p => <figure key={p} className="rd__image"><img loading="lazy" src={`/api/img/${p.split("/").map(encodeURIComponent).join("/")}`} alt="" onError={e => (e.currentTarget.parentElement.style.display = "none")} /></figure>)}</div>;
+	const [at, setAt] = useState(0);
+	const [failed, setFailed] = useState(() => new Set());
+	const [full, setFull] = useState(false);
+	const found = useMemo(() => picturesFor(idx, kind, entity), [idx, kind, entity]);
+	const paths = found.paths.filter(p => !failed.has(p));
+	if (!paths.length) return null;
+	const path = paths[Math.min(at, paths.length - 1)];
+	const fail = p => setFailed(old => new Set(old).add(p));
+	const label = t("picture.open", {name: entity.name});
+	const large = !size && LARGE.has(kind);
+	return <figure className={`picture picture--${size || (large ? "large" : "small")}`}>
+		<button type="button" className="plain-btn picture__open" aria-label={label} title={label} onClick={() => setFull(true)}><img loading="lazy" src={imageUrl(path)} alt="" onError={() => fail(path)} /></button>
+		{large && paths.length > 1 ? <span className="picture__more">{paths.map((p, i) => <button key={p} type="button" className="plain-btn" aria-pressed={p === path} aria-label={t("picture.number", {n: i + 1})} onClick={() => setAt(i)}><img loading="lazy" src={imageUrl(p)} alt="" onError={() => fail(p)} /></button>)}</span> : null}
+		{large && found.of ? <figcaption className="small muted">{t("picture.of", {name: found.of.name, source: found.of.source})}</figcaption> : null}
+		{full ? <Modal title={entity.name} variant="picture" onClose={() => setFull(false)}><img src={imageUrl(path)} alt="" /></Modal> : null}
+	</figure>;
 }
 
 function prereqText (prereqs) {
@@ -88,9 +105,8 @@ function WebsiteLink ({kind, entity}) {
 	return href ? <a className="stats__web" href={href} target="_blank" rel="noopener noreferrer" aria-label={t("website.openEntry", {name: entity.name})} title={t("website.openEntry", {name: entity.name})}>{"5etools \u2197"}</a> : null;
 }
 
-export function EntityView ({kind, entity, extra}) {
-	if (!entity) return null;
-	const e = entity;
+/** The short facts of an entry: {sub: line below the name, facts: [[label, text]]}. */
+export function entityFacts (kind, e) {
 	const meta = [];
 	let sub = null;
 	if (kind === "spell") {
@@ -126,13 +142,20 @@ export function EntityView ({kind, entity, extra}) {
 		meta.push(["Hit Die", `d${e.hd?.faces || 8}`], ["Saving Throws", (e.proficiency || []).map(x => x.toUpperCase()).join(", ")]);
 		if (e.spellcastingAbility) meta.push(["Spellcasting", e.spellcastingAbility.toUpperCase()]);
 	}
+	return {sub, facts: meta.filter(m => m[1])};
+}
+
+export function EntityView ({kind, entity, extra}) {
+	if (!entity) return null;
+	const e = entity;
+	const {sub, facts} = entityFacts(kind, e);
 	const entries = kind === "spell" && e.entriesHigherLevel ? [...(e.entries || []), ...e.entriesHigherLevel] : e.entries;
 	return <div className="stats">
 		<div className="stats__name"><span>{e.name}</span><span className="src"><SourceBadge source={e.source} /><WebsiteLink kind={kind} entity={e} /></span></div>
 		{sub ? <div className="stats__sub">{sub}</div> : null}
-		{meta.filter(m => m[1]).length ? <dl className="stats__meta">{meta.filter(m => m[1]).map(([k, v]) => [<dt key={`${k}t`}>{k}</dt>, <dd key={`${k}d`}><RenderString str={String(v)} /></dd>])}</dl> : null}
+		{facts.length ? <dl className="stats__meta">{facts.map(([k, v]) => [<dt key={`${k}t`}>{k}</dt>, <dd key={`${k}d`}><RenderString str={String(v)} /></dd>])}</dl> : null}
 		{extra}
-		<EntityImage kind={kind === "subrace" ? "race" : kind === "baseitem" ? "item" : kind} entity={e} />
+		<EntityImage key={`${e.name}|${e.source}`} kind={kind} entity={e} />
 		<Entries entries={entries || []} ctx={{label: e.name}} />
 	</div>;
 }

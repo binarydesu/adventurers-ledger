@@ -1,14 +1,17 @@
 // 5etools-style list page: searchable/filterable list on the left, detail on the right.
 import {useId, useMemo, useRef, useState} from "react";
 import {SourceBadge, DiceButton} from "./ui.jsx";
+import {CompareButton} from "./Compare.jsx";
 import {useT} from "../i18n/index.js";
 import {cryptoRandInt} from "@shared/dice.js";
 
 /**
  * items: [{key, name, source, meta?, group?, disabled?}]
  * renderDetail(item) -> element; chosenKey highlights the chosen item; onChoose(key)
+ * entityOf(key) -> {kind, entity} adds a button that compares entries side by side.
+ * A list with `older` entries hides them behind a check box.
  */
-export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, emptyText, chooseLabel, extraFilter, listLabel}) {
+export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, emptyText, chooseLabel, extraFilter, listLabel, entityOf}) {
 	const t = useT();
 	const uid = useId();
 	const rowsRef = useRef(null);
@@ -22,11 +25,14 @@ export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, 
 	const [q, setQ] = useState("");
 	const [sel, setSel] = useState(chosenKey || null);
 	const [src, setSrc] = useState("");
+	const [withOlder, setWithOlder] = useState(false);
+	const older = items.filter(i => i.older && i.key !== chosenKey).length;
 	const sources = useMemo(() => [...new Set(items.map(i => i.source))].sort(), [items]);
+	const comparable = useMemo(() => items.map(i => ({key: i.key, label: i.name, source: i.source})), [items]);
 	const shown = useMemo(() => {
 		const needle = q.trim().toLowerCase();
-		return items.filter(i => (!needle || i.name.toLowerCase().includes(needle)) && (!src || i.source === src) && (!extraFilter || extraFilter(i)));
-	}, [items, q, src, extraFilter]);
+		return items.filter(i => (!needle || i.name.toLowerCase().includes(needle)) && (!src || i.source === src) && (!extraFilter || extraFilter(i)) && (withOlder || !i.older || i.key === chosenKey));
+	}, [items, q, src, extraFilter, withOlder, chosenKey]);
 	const current = items.find(i => i.key === sel) || items.find(i => i.key === chosenKey) || null;
 	return <div className="ld">
 		<div className="ld__list">
@@ -44,6 +50,7 @@ export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, 
 					setSel(it.key);
 					onChoose(it.key);
 				}} /> : null}
+				{older ? <label className="row small ld__older"><input type="checkbox" checked={withOlder} onChange={e => setWithOlder(e.target.checked)} /> {t("builder.olderPrints", {n: older})}</label> : null}
 			</div>
 			<div className="ld__rows" role="listbox" ref={rowsRef} tabIndex={0} aria-label={listLabel || t("common.list")}
 				aria-activedescendant={shown.some(i => i.key === sel) ? rowId(sel) : undefined}
@@ -76,6 +83,7 @@ export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, 
 			{current ? <>
 				{onChoose ? <div className="row mb">
 					<button className="btn btn-primary" disabled={current.key === chosenKey || current.disabled} onClick={() => choose(current.key)}>{current.key === chosenKey ? t("builder.chosen") : (chooseLabel || t("common.select"))}</button>
+					{entityOf ? <CompareButton title={listLabel} options={comparable} current={current.key} chosen={chosenKey ? [chosenKey] : []} entityOf={entityOf} onChoose={choose} /> : null}
 				</div> : null}
 				{renderDetail(current)}
 			</> : <div className="ld__empty">{emptyText}</div>}

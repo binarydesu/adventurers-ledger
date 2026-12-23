@@ -12,6 +12,7 @@ import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, i
 import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js";
 import {allowsSlots, parseAttachedSpells, prepareRule, ritualRule} from "./spell-list.js";
 import {classDice} from "./class-dice.js";
+import {settleVariant, speciesVariants, withoutVariantOptions, variantOfOptions} from "./species.js";
 import {actionItems, actionList, rowResources, spellActions, standardActions} from "./actions.js";
 import {chargeId, itemCharges} from "./charges.js";
 import {packParts} from "./packs.js";
@@ -109,10 +110,11 @@ export class Evaluation {
 
 	/**
 	 * Register a choice and return its validated value (or null when unset/invalid).
-	 * def: {id, type, labelKey, params?, origin, count?, options?, spec?}
+	 * def: {id, type, labelKey, params?, origin, count?, options?, spec?, fallback?}. The fallback counts while nothing is stored.
 	 */
 	choose (def) {
-		const raw = this.stored(def.id);
+		const {fallback, ...shown} = def;
+		const raw = this.stored(def.id) ?? fallback;
 		let value = null;
 		let missing = true;
 		const optionValues = def.options ? new Set(def.options.map(o => String(o.value))) : null;
@@ -156,7 +158,7 @@ export class Evaluation {
 			missing = false;
 			this.warn("warn.noOptions", {id: def.id});
 		}
-		this.choices.push({...def, value, missing});
+		this.choices.push({...shown, value, missing});
 		return value;
 	}
 
@@ -647,12 +649,18 @@ export class Evaluation {
 			const k = this.choose({id: "species:subrace", type: "entity", kind: "subrace", labelKey: "choice.subrace", origin: {type: "species", name: base.name}, options: opts});
 			if (k) race = this.idx.subraces.get(k) || base;
 		}
-		const versions = this.idx.versionsByBase.get(entKey(base.name, base.source)) || [];
-		if (versions.length) {
-			const opts = versions.map(v => ({value: entKey(v.name, v.source), label: v.name, source: v.source}));
-			const k = this.choose({id: "species:version", type: "entity", kind: "race", labelKey: "choice.speciesVariant", origin: {type: "species", name: base.name}, options: opts, optional: true});
-			if (k) race = this.idx.races.get(k) || race;
+		const versions = (this.idx.versionsByBase.get(entKey(base.name, base.source)) || []).map(v => settleVariant(base, v));
+		const variants = speciesVariants(base, versions, v => entKey(v.name, v.source));
+		if (variants && Math.max(1, this.totalLevel) >= variants.level) {
+			const old = variants.required ? variantOfOptions(base, versions, id => this.stored(id)) : null;
+			const k = this.choose({
+				id: "species:version", type: "entity", kind: "race", labelKey: variants.group ? "choice.speciesGroup" : variants.required ? "choice.speciesKind" : "choice.speciesVariant",
+				params: variants.group ? {name: variants.group} : undefined, origin: {type: "species", name: base.name}, options: variants.options, optional: !variants.required,
+				fallback: old ? entKey(old.name, old.source) : undefined,
+			});
+			if (k) race = versions.find(v => entKey(v.name, v.source) === k) || race;
 		}
+		if (variants?.required && race === base) race = withoutVariantOptions(base, versions);
 		this.species = race;
 		const origin = {type: "species", name: race.name};
 		const P = "species";
@@ -698,7 +706,7 @@ export class Evaluation {
 		// matching version entity ("Elf; Drow Lineage": darkvision 120, Wood Elf speed 35).
 		const altC = this.choices.find(c => c.id === `${P}:spells:alt` && !c.missing);
 		const altName = altC && Array.isArray(race.additionalSpells) ? race.additionalSpells[altC.value]?.name : null;
-		if (altName && race === base) {
+		if (altName && race === base && !variants?.required) {
 			const ver = versions.find(v => lc(v.name).includes(lc(altName)));
 			if (ver) {
 				if (ver.darkvision) this.senses.set("darkvision", Math.max(this.senses.get("darkvision") || 0, Number(ver.darkvision) || 0));

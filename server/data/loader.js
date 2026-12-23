@@ -24,6 +24,14 @@ const STATIC_FILES = new Set([
 	"fluff-races.json", "fluff-backgrounds.json", "fluff-feats.json", "fluff-items.json", "fluff-optionalfeatures.json",
 ]);
 const INDEXED_DIRS = new Set(["class", "spells", "bestiary"]);
+/** Fetch a picture of homebrew. The address comes from the build, on a host that the operator allows. A redirect is refused. */
+export async function fetchBrewImage (url) {
+	const res = await safeFetch(url, {headers: {"User-Agent": USER_AGENT, "Accept": "image/webp,image/png,image/jpeg,image/gif"}, maxBytes: MAX_IMAGE_BYTES, timeoutMs: FETCH_TIMEOUT_MS, maxRedirects: 0});
+	const type = String(res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+	if (res.status !== 200 || !IMAGE_TYPES.has(type)) throw new DataError("not an image");
+	return {buf: res.buf, type};
+}
+
 export const IMAGE_PATH_RE = /^(?!.*\.\.)(?!\/)[A-Za-z0-9 _\-.'(),&!+%;~@/]{1,300}\.(webp|png|jpe?g|gif)$/i;
 const IMAGE_TYPES = new Set(["image/webp", "image/png", "image/jpeg", "image/gif"]);
 

@@ -5,6 +5,7 @@ import {useT} from "../i18n/index.js";
 import {useApp} from "../lib/app.jsx";
 import {DiceButton, SourceBadge} from "./ui.jsx";
 import {EntityView} from "./EntityView.jsx";
+import {CompareButton} from "./Compare.jsx";
 import {fitsCaps, answer, fill} from "@shared/engine/decisions.js";
 import {ABILITIES, summarizeEntries} from "@shared/util.js";
 import {getAnyItem, getSubclassFeature} from "@shared/engine/data-index.js";
@@ -85,11 +86,13 @@ function EntityChoice ({choice, onSet}) {
 		return <ChosenAndList options={choice.options} value={current ? [current] : []} limit={1} kind="feat" startOpen={!current}
 			onToggle={v => onSet(v === current ? null : v)} />;
 	}
-	return <div className="row">
-		<select value={current || ""} onChange={e => onSet(e.target.value || null)} aria-label={t(choice.labelKey, choice.params)}>
+	const variants = (choice.kind === "race" || choice.kind === "subrace") && choice.options.length <= LIST_THRESHOLD;
+	return <div className="row wrap">
+		{variants ? <div className="chips" role="group" aria-label={t(choice.labelKey, choice.params)}>{choice.options.map(o => <button type="button" key={o.value} className={`chip${o.value === current ? " on" : ""}`} aria-pressed={o.value === current}
+			title={o.source || undefined} onClick={() => onSet(o.value === current && choice.optional ? null : o.value)}>{optLabel(o, t)}</button>)}</div> : <select value={current || ""} onChange={e => onSet(e.target.value || null)} aria-label={t(choice.labelKey, choice.params)}>
 			<option value="">{"—"}</option>
 			{choice.options.map(o => <option key={o.value} value={o.value}>{optLabel(o, t)}{o.source ? ` (${o.source})` : ""}</option>)}
-		</select>
+		</select>}
 		{current ? <button type="button" className="btn btn-xs" onClick={() => {
 			const ent = lookup(current);
 			if (!ent) return;
@@ -236,10 +239,31 @@ function OptionSummaries ({choice}) {
 	</div>)}</dl>;
 }
 
+/** The entries behind the options of a decision, for the comparison. */
+function useComparable (choice) {
+	const t = useT();
+	const {idx} = useApp();
+	return useMemo(() => {
+		const kindOf = o => o.entity?.kind || choice.kind;
+		const entityOf = o => {
+			const key = o.entity?.key || o.value;
+			const map = {subclass: idx.subclasses, subrace: idx.subraces, race: idx.races, background: idx.backgrounds}[kindOf(o)];
+			return map ? map.get(key) : lookupEntity(idx, kindOf(o), key);
+		};
+		const options = ["entity", "pick"].includes(choice.type) ? (choice.options || []).filter(o => entityOf(o)) : [];
+		const byKey = new Map(options.map(o => [String(o.value), {kind: kindOf(o), entity: entityOf(o)}]));
+		return {options: options.map(o => ({key: String(o.value), label: optLabel(o, t), source: o.source})), entityOf: key => byKey.get(key)};
+	}, [choice, idx, t]);
+}
+
 export function ChoiceCard ({choice, char, onChange, sourcePolicy}) {
 	const t = useT();
 	const {idx} = useApp();
 	const onSet = v => onChange(answer(char, idx, choice.id, v, {sourcePolicy}).char);
+	const comparable = useComparable(choice);
+	const chosen = [].concat(choice.value ?? []).map(String);
+	const count = choice.count || 1;
+	const fromCompare = key => onSet(choice.type === "entity" ? key : count === 1 ? [key] : [...chosen, key]);
 	let body = null;
 	if (choice.type === "pick") body = <PickChoice choice={choice} onSet={onSet} />;
 	else if (choice.type === "alt") body = <div className="chips" role="group" aria-label={t(choice.labelKey, choice.params)}>{choice.options.map(o => <button type="button" key={o.value} aria-pressed={choice.value === o.value} title={o.summary || undefined} className={`chip${choice.value === o.value ? " on" : ""}`} onClick={() => onSet(o.value)}>{o.labelKey ? t(o.labelKey) : o.label || `#${o.value + 1}`}</button>)}</div>;
@@ -252,6 +276,8 @@ export function ChoiceCard ({choice, char, onChange, sourcePolicy}) {
 			<span className="choice__label">{t(choice.labelKey, choice.params)}</span>
 			{choice.missing ? <span className="tag tag-open">{t("choice.openTag")}</span> : null}
 			<span className="choice__origin">{originLabel(t, choice.origin)}</span>
+			<CompareButton title={t(choice.labelKey, choice.params)} options={comparable.options} current={chosen[0]} chosen={chosen} entityOf={comparable.entityOf}
+				onChoose={count > 1 && chosen.length >= count ? null : fromCompare} />
 			<DiceButton onClick={() => onChange(fill(char, idx, {ids: [choice.id], sourcePolicy}).char)} />
 		</div>
 		<ChoiceHelp help={choice.help} />
