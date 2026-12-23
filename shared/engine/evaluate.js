@@ -57,6 +57,9 @@ const SKILL_LIST = Object.keys(SKILLS);
 const MAX_LISTED_SPELLS = 60;
 
 /** Choice ids are stable strings; values are stored in character.choices[id]. */
+/** Whether a reference such as "bolt|xphb" names its source. */
+const hasSource = uid => Boolean(String(uid).split("|")[1]?.split("#")[0].trim());
+
 export class Evaluation {
 	constructor (char, idx, opts = {}) {
 		this.char = char || {};
@@ -473,9 +476,11 @@ export class Evaluation {
 			const slots = withSlots && kind === "innate" && Boolean(uses?.per) && uses.per !== "resource";
 			(Array.isArray(list) ? list : []).forEach((sp, i) => {
 				if (typeof sp === "string") {
-					const {name, source, key} = parseUid(sp, this.ruleset === "2024" ? "XPHB" : "PHB");
-					const ent = this.idx.spells.get(key);
-					this.spellGrants.push({key, name: ent?.name || name, source: ent?.source || source, kind, uses, slots, ability, origin, minLevel: lvlKey, alwaysPreparedClass, cantrip: sp.includes("#c")});
+					const uid = parseUid(sp, this.ruleset === "2024" ? "XPHB" : "PHB");
+					const ent = this.idx.spells.get(uid.key) || (hasSource(sp) ? null : this.spellByName(uid.name));
+					const {name, source} = ent || uid;
+					const key = ent ? entKey(name, source) : uid.key;
+					this.spellGrants.push({key, name, source, kind, uses, slots, ability, origin, minLevel: lvlKey, alwaysPreparedClass, cantrip: sp.includes("#c")});
 					if (counted && kind === "known") this.reserveKnown(alwaysPreparedClass, 1);
 				} else if (sp?.choose != null) {
 					// A choice is a filter as text, or a fixed list: {from: [names], count}. Any other form offers nothing,
@@ -583,11 +588,21 @@ export class Evaluation {
 		return [...found].map(([key, sp]) => ({value: key, label: sp.name, source: sp.source, entity: {kind: "spell", key}})).sort((a, b) => a.label.localeCompare(b.label));
 	}
 
-	/** A spell with this name that the character can use in its ruleset, or null. */
+	/**
+	 * The spell that a name without a source means when the core book of the ruleset does not have it, or null. The
+	 * spell that replaced it (`reprintedAs`) comes first, then a spell with the same name.
+	 */
 	spellByName (name) {
 		const wanted = lc(name);
-		for (const sp of this.idx.spells.values()) if (lc(sp.name) === wanted && this.allowSource(sp.source) && this.spellFits(sp)) return sp;
-		return null;
+		const usable = sp => Boolean(sp) && this.allowSource(sp.source) && this.spellFits(sp);
+		const named = [...this.idx.spells.values()].filter(sp => lc(sp.name) === wanted);
+		for (const sp of named) {
+			for (const ref of Array.isArray(sp.reprintedAs) ? sp.reprintedAs : []) {
+				const next = this.idx.spells.get(parseUid(typeof ref === "string" ? ref : ref?.uid || "").key);
+				if (usable(next)) return next;
+			}
+		}
+		return named.find(usable) || null;
 	}
 
 	spellFits (sp) {
@@ -1423,8 +1438,10 @@ export class Evaluation {
 			if (e.rule.hpFlat) hpMax += e.rule.hpFlat;
 		}
 		hpMax += sumArr(this.customMods("hp"));
-		if (ruleset === "2014" && exhaustion >= 4) hpMax = Math.floor(hpMax / 2);
-		hpMax = Math.max(this.totalLevel ? 1 : 0, hpMax);
+		// `hpWhole` is the maximum without exhaustion, which a long rest can lower.
+		const atLeastOne = n => Math.max(this.totalLevel ? 1 : 0, n);
+		const hpWhole = atLeastOne(hpMax);
+		hpMax = atLeastOne(ruleset === "2014" && exhaustion >= 4 ? Math.floor(hpMax / 2) : hpMax);
 
 		// Speed
 		const speed = this.computeSpeed(ac, exhaustion);
@@ -1468,7 +1485,7 @@ export class Evaluation {
 		const attunementMax = attunementLimit(this.named.map(n => n.feature));
 		if (this.attunedCount > attunementMax) this.warn("warn.attunement", {count: this.attunedCount, max: attunementMax});
 
-		const inventory = this.inventory.map(({entry, item, active, bag, container}) => ({id: entry.id, name: itemLabel(item), dataName: item.displayName ? item.name : null, note: entry.custom ? null : entry.notes || null, packSize: packParts(this.idx, item)?.length || 0, source: item.source, qty: clampInt(entry.qty, 0, 9999, 1), equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), reqAttune: Boolean(item.reqAttune), active, weight: item.weight || 0, type: itemTypeCode(item), entries: item.entries || [], custom: Boolean(item.custom), bag, container, chargeId: resources.some(r => r.id === chargeId(entry.id)) ? chargeId(entry.id) : null, ...(bag ? bagFields(entry, item) : {}), ...(scrolls.has(entry.id) ? {scroll: scrolls.get(entry.id)} : {})}));
+		const inventory = this.inventory.map(({entry, item, active, bag, container}) => ({id: entry.id, name: itemLabel(item), dataName: item.displayName ? item.name : null, note: entry.custom ? null : entry.notes || null, packSize: (entry.qty ?? 1) > 0 ? packParts(this.idx, item)?.length || 0 : 0, source: item.source, qty: clampInt(entry.qty, 0, 9999, 1), equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), reqAttune: Boolean(item.reqAttune), active, weight: item.weight || 0, type: itemTypeCode(item), entries: item.entries || [], custom: Boolean(item.custom), bag, container, chargeId: resources.some(r => r.id === chargeId(entry.id)) ? chargeId(entry.id) : null, ...(bag ? bagFields(entry, item) : {}), ...(scrolls.has(entry.id) ? {scroll: scrolls.get(entry.id)} : {})}));
 
 		// The action list: features and items by their texts, spells by their casting time. Each row names its counters.
 		const own = actionList([...this.features, ...actionItems(inventory, ruleset)], this.char.actionList, (ref, parent) => this.referencedFeature(ref, parent), spellActions({sheet: {spellcasting}, pools: this.pools}, this.idx));
@@ -1489,7 +1506,7 @@ export class Evaluation {
 			passives,
 			ac,
 			initiative,
-			hp: {max: hpMax, levels: this.hpLevelRolls},
+			hp: {max: hpMax, whole: hpWhole, levels: this.hpLevelRolls},
 			hitDice,
 			speed,
 			senses: Object.fromEntries(this.senses),
@@ -1665,6 +1682,7 @@ export class Evaluation {
 			const spellOptions = listOptions.filter(o => o.level > 0);
 
 			const pools = [];
+			let alwaysListed = []; // the always prepared spells that are also on the list of the class
 			const mk = (suffix, limit, options, labelKey) => {
 				if (!limit) return null;
 				const id = `spells:${ck}:${suffix}`;
@@ -1682,7 +1700,11 @@ export class Evaluation {
 			if (known) mk("known", known, spellOptions, "pool.spellsKnown");
 			if (prepared) {
 				const prepOptions = bookPool ? spellOptions.filter(o => bookPool.value.includes(o.value) || copied.includes(o.value)) : spellOptions;
-				mk("prepared", prepared, prepOptions, "pool.spellsPrepared");
+				// An always prepared spell takes no place. An old Answer with it stays stored, and it counts again without the grant.
+				// A grant of another class is a spell of that class only.
+				const granted = new Set(this.spellGrants.filter(g => g.kind === "prepared" && (!g.alwaysPreparedClass || g.alwaysPreparedClass === ck)).map(g => g.key));
+				alwaysListed = prepOptions.map(o => o.value).filter(key => granted.has(key));
+				mk("prepared", prepared, prepOptions.filter(o => !granted.has(o.value)), "pool.spellsPrepared");
 			}
 
 			// Mystic Arcanum: one spell of each high level, cast once per long rest without a slot.
@@ -1709,7 +1731,7 @@ export class Evaluation {
 			const prepareChange = prepareRule(src, featureRefs.filter(Boolean));
 			const ritual = ritualRule(this.ruleset, featureRefs.filter(Boolean));
 			const spellbook = book ? [...(bookPool?.value || []), ...copied] : [];
-			blocks.push({classKey: ck, className: cls.name, ability, dc, attack, cantrips, prepared, known, book, spellbook, maxLevel, progression, alwaysPrepared: [...new Set(always)], bonusKnown: [...new Set(bonusKnown)], grants, prepareChange, ritual, listKey, pools: pools.map(p => p.id)});
+			blocks.push({classKey: ck, className: cls.name, ability, dc, attack, cantrips, prepared, known, book, spellbook, maxLevel, progression, alwaysPrepared: [...new Set(always)], alwaysListed, bonusKnown: [...new Set(bonusKnown)], grants, prepareChange, ritual, listKey, pools: pools.map(p => p.id)});
 		}
 
 		let slots = [0, 0, 0, 0, 0, 0, 0, 0, 0];

@@ -62,3 +62,23 @@ test("the roll formula only allows dice notation", () => {
 	// Anything else is dropped; the builder then uses the default 4d6kh3.
 	assert.equal(validateCharacter({name: "X", abilities: {method: "roll", rollFormula: "<script>"}}).abilities.rollFormula, undefined);
 });
+
+test("the counters of removed items, resources and companions go, and those of the rules stay", () => {
+	const char = validateCharacter({
+		...newCharacter({name: "Tidy"}),
+		inventory: [{id: "a", ref: "wand|tst", qty: 1}], customResources: [{id: "r", name: "Luck", max: 3, recharge: "long"}],
+		companions: [{id: "c", monster: "raven|tst", name: "Poe", hpMax: 4}],
+		state: {
+			resourcesUsed: {"item:a": 2, "item:gone": 5, "custom:r": 1, "custom:gone": 1, "res:rage": 2},
+			companionHp: {c: {current: 1, temp: 0}, ...Object.fromEntries(Array.from({length: 12}, (_, i) => [`old${i}`, {current: 1, temp: 0}]))},
+		},
+	});
+	assert.deepEqual(char.state.resourcesUsed, {"item:a": 2, "custom:r": 1, "res:rage": 2});
+	assert.deepEqual(char.state.companionHp, {c: {current: 1, temp: 0}});
+	// A state alone keeps an unknown counter, because its item can be on the way. Only too many of them go.
+	const state = keys => ({resourcesUsed: Object.fromEntries(keys.map(k => [k, 1]))});
+	assert.deepEqual(validateState(state(["item:a", "item:new"]), char).resourcesUsed, {"item:a": 1, "item:new": 1});
+	const many = Array.from({length: 201}, (_, i) => `item:x${i}`);
+	assert.deepEqual(validateState(state(["item:a", ...many]), char).resourcesUsed, {"item:a": 1});
+	assert.throws(() => validateState(state(many)), /too many resources/);
+});

@@ -2,6 +2,7 @@
 // of the boxes, and the spells that a character could prepare after a long rest. The results hold ids and
 // numbers. The client turns them into text. The data is untrusted, so every field is checked.
 import {ABILITIES, stripTags} from "../util.js";
+import {canRitual} from "./casting.js";
 import {chargeId} from "./charges.js";
 
 // -------------------------------------------------------------------------------------------------
@@ -75,7 +76,10 @@ export function parseAttachedSpells (attached) {
 		}
 		for (const [amount, list] of Object.entries(value)) {
 			if (!Array.isArray(list)) continue;
-			add(list, COUNTED.has(id) ? {id, count: parseInt(amount, 10) || 1} : {id});
+			const count = parseInt(amount, 10);
+			// "0 charges" costs nothing. An amount that is no number counts as 1.
+			if (COUNTED.has(id)) add(list, count === 0 ? {id: "will"} : {id, count: count > 0 ? count : 1});
+			else add(list, {id});
 		}
 	}
 	return {ability: ABILITIES.includes(attached.ability) ? attached.ability : null, spells};
@@ -144,8 +148,9 @@ export function spellBoxes (result, idx) {
 			id: `chosen|${i}|${key}`, key, from: null, usage: [], castLevel: null, ability: block.ability, dc: block.dc, attack: block.attack, differs: false,
 		}));
 		const granted = grantedRows([...block.grants, ...(single ? outside : [])], block);
-		const onSheet = new Set([...chosen, ...granted].map(r => r.key));
-		const rituals = (block.ritual === "book" ? block.spellbook || [] : []).filter(key => !onSheet.has(key) && idx.spells.get(key)?.meta?.ritual).map(key => ({
+		// A row that is no ritual, such as the spell of an item, does not replace the ritual of the book.
+		const asRitual = new Set([...chosen, ...granted].filter(r => canRitual(idx.spells.get(r.key), r, {ruleset: result.ruleset, block})).map(r => r.key));
+		const rituals = (block.ritual === "book" ? block.spellbook || [] : []).filter(key => !asRitual.has(key) && idx.spells.get(key)?.meta?.ritual).map(key => ({
 			id: `book|${key}`, key, from: {type: "spellbook", name: ""}, usage: [{id: "ritual"}], castLevel: null, ability: block.ability, dc: block.dc, attack: block.attack, differs: false,
 		}));
 		return {block, groups: groupByLevel([...chosen, ...granted, ...rituals], idx)};
@@ -224,10 +229,11 @@ export function preparableSpells (result, idx, classKey) {
 	if (!pool) return null;
 	const prepared = new Set(pool.value);
 	const listed = new Set(pool.options.map(o => o.value));
+	// The options of the Pool do not have the always prepared spells, because they take no place.
 	const always = new Map();
 	for (const g of block.grants) if (g.kind === "prepared") always.set(g.key, g.origin?.name || block.className);
 	// A species or feat can also keep a spell prepared. That counts for a spell of this list.
-	for (const g of sc.other) if (g.kind === "prepared" && listed.has(g.key) && !always.has(g.key)) always.set(g.key, g.origin?.name || "");
+	for (const g of sc.other) if (g.kind === "prepared" && block.alwaysListed.includes(g.key) && !always.has(g.key)) always.set(g.key, g.origin?.name || "");
 	const rows = [...new Set([...listed, ...always.keys()])].map(key => {
 		const sp = idx.spells.get(key);
 		return sp?.level > 0 ? {key, level: sp.level, name: sp.name, prepared: prepared.has(key), always: always.has(key) ? always.get(key) : null} : null;
@@ -235,15 +241,43 @@ export function preparableSpells (result, idx, classKey) {
 	return {classKey, className: block.className, rule: block.prepareChange, maxLevel: block.maxLevel, limit: pool.limit, count: pool.value.length, fromBook: Boolean(block.book), rows, poolId: pool.id, value: pool.value};
 }
 
+// -------------------------------------------------------------------------------------------------
+// The spells for paper
+// -------------------------------------------------------------------------------------------------
+
 /**
- * The character with one spell of a spellbook list prepared, or not any more. The builder shows the same choice.
- * null when the list does not allow it: an always prepared spell, a spell that is not on the list, or one more
- * spell than the limit.
+ * All spells of a character for the print view and the PDF, each spell once. A section has the `block` of a class, or
+ * null for the spells that no class has. Its `ready` spells are cantrips, chosen spells and always prepared spells. Its
+ * `book` spells are in the spellbook only. A row is {key, spell, from}: `from` names what else gives the spell, such
+ * as a species or an item. The rows go by level, then by name.
  */
-export function togglePrepared (char, book, key) {
-	const row = book.rows.find(r => r.key === key);
-	if (!row || row.always != null) return null;
-	if (!row.prepared && book.value.length >= book.limit) return null;
-	const value = row.prepared ? book.value.filter(k => k !== key) : [...book.value, key];
-	return {...char, pools: {...char.pools, [book.poolId]: value}};
+export function sheetSpells (result, idx) {
+	const sc = result.sheet.spellcasting;
+	const rows = new Map();
+	const add = (list, key, from) => {
+		const spell = idx.spells.get(key);
+		if (!spell) return;
+		if (!rows.has(key)) {
+			rows.set(key, {key, spell, from: []});
+			list.push(rows.get(key));
+		}
+		const row = rows.get(key);
+		if (from && !row.from.includes(from)) row.from.push(from);
+	};
+	const values = (block, kind) => result.pools.find(p => p.id === `spells:${block.classKey}:${kind}`)?.value || [];
+	const sections = sc.classes.map(block => {
+		const ready = [];
+		for (const kind of ["cantrips", "prepared", "known"]) for (const key of values(block, kind)) add(ready, key);
+		for (const g of block.grants) add(ready, g.key, g.origin?.name);
+		return {block, ready, book: []};
+	});
+	const others = {block: null, ready: [], book: []};
+	for (const g of [...sc.other, ...(sc.itemSpells || [])]) add(others.ready, g.key, g.origin?.name);
+	for (const s of sections) for (const key of s.block.spellbook || []) add(s.book, key);
+	const order = (a, b) => (a.spell.level || 0) - (b.spell.level || 0) || String(a.spell.name).localeCompare(String(b.spell.name));
+	for (const s of [...sections, others]) {
+		s.ready.sort(order);
+		s.book.sort(order);
+	}
+	return [...sections, ...(others.ready.length ? [others] : [])];
 }

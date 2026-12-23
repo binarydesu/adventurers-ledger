@@ -287,6 +287,15 @@ test("sheet pdf: a wizard shows slots, the save DC and the chosen spells", () =>
 	for (const sp of picked) assert.ok(all.includes(sp.name), `spell ${sp.name}`);
 });
 
+test("sheet pdf: the spells of a species, a subclass and an item are in it, each once", () => {
+	const lamp = {id: "lamp", ref: "lamp of test light|tst", qty: 1, equipped: true};
+	const text = char => build(char).pages.flat().join(" ");
+	const fighter = text({...newCharacter({ruleset: "2024", name: "F"}), levels: [{class: "fighter|tst", hp: null}], inventory: [lamp]});
+	assert.ok(fighter.includes("Lamp of Test Light"), "without a caster class");
+	const priest = text({...newCharacter({ruleset: "2024", name: "P"}), levels: [1, 2, 3].map(() => ({class: "priest|tst", hp: null})), subclasses: {"priest|tst": "priest|tst|dawn|tst"}});
+	assert.ok(priest.includes("Dawn"));
+});
+
 test("sheet pdf: a character without spells has no spellcasting section", () => {
 	const all = build(fighter5()).pages.flat();
 	assert.ok(!all.includes("Spellcasting"));

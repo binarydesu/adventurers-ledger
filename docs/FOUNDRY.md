@@ -53,13 +53,17 @@ The importer reads `container` and `backpack` items as bags. A bag in a containe
 
 The class item has no advancement. Foundry therefore asks for no choices when it reads the actor.
 The hit point maximum and the armor class are fixed numbers, not formulas.
+The token has a width, a height and a depth. The file names no core version, so Foundry migrates it like old data. One
+migration computes the depth from the width and the height. Without these numbers, Foundry 14 refuses the actor.
 
 ### The flag of this app
 
 The actor has a flag `flags["adventurers-ledger"]`. Foundry ignores it. It holds the decisions of the character:
 ability score method and base scores, species, background, class levels with hit point rolls, subclass, all
 answers to choices and pools, custom modifiers and resources, and three texts (allies, notes, player).
-Each inventory item has a flag with its reference (`ref`, or `variant` and `base`).
+Each inventory item has a flag with its reference (`ref`, or `variant` and `base`). A spell scroll also has `spell`.
+If the player changed them, the flag also has the own name (`name`), the own weight (`weight`) and the note (`notes`).
+An own item has only `custom`, because its name, weight and text are in the item itself.
 With these flags, export followed by import gives the same decisions.
 
 ## Import
@@ -85,6 +89,7 @@ The report lists names without a match, for class, subclass, species, background
 
 - Pictures. The portrait is not exported. The importer ignores the actor picture.
 - Activities (attack, damage and save rolls of items and spells), item damage, and active effects.
+- Spells that only an item gives. The item itself is in the export.
 - Advancement of classes, subclasses and species. Hit points are one number.
 - Tool proficiencies, bastions, favorites, resources, group and vehicle actors, conditions, concentration.
 - Uses of features (for example Second Wind). The features are items without a use counter.

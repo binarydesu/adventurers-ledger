@@ -6,6 +6,7 @@
 // character cannot make a huge file.
 import {createPdf, winAnsi, measure} from "./pdf.js";
 import {ABILITIES, fmtMod, displayName, stripTags, summarizeEntries, DMG_TYPE_CODES} from "./util.js";
+import {sheetSpells} from "./engine/spell-list.js";
 
 export const SHEET_LIMITS = {pages: 12, features: 120, spells: 160, inventory: 150, featureChars: 320, detailChars: 2500, nameChars: 80};
 
@@ -278,7 +279,8 @@ export function buildSheetPdf ({char, result, idx, t, paper = "a4"}) {
 
 	// ----- Spellcasting -----
 	const sc = s.spellcasting || {};
-	if (list(sc.classes).length) {
+	const sections = sc.classes ? sheetSpells({sheet: {spellcasting: {...sc, classes: list(sc.classes).slice(0, 10).map(b => ({...b, grants: list(b.grants)})), other: list(sc.other), itemSpells: list(sc.itemSpells)}}, pools: list(result.pools)}, {spells: idx?.spells || new Map()}) : [];
+	if (sections.length) {
 		heading(main, t("sheet.spellcasting"), 12);
 		const slots = list(sc.slots).slice(0, 9);
 		if (slots.some(n => n > 0) || sc.pact) {
@@ -307,31 +309,13 @@ export function buildSheetPdf ({char, result, idx, t, paper = "a4"}) {
 				main.y += 6;
 			}
 		}
-		const poolMap = new Map(list(result.pools).map(p => [p.id, p]));
 		let spellCount = 0;
-		const getSpell = key => (typeof key === "string" && idx?.spells?.get ? idx.spells.get(key) : null);
-		for (const b of list(sc.classes).slice(0, 10)) {
-			para(main, `${cut(b.className, 40)}: ${t("sheet.spellDc")} ${isNum(b.dc) ? b.dc : "-"}, ${t("sheet.spellAttack")} ${mod(b.attack)}`, {font: "bold", size: 10, color: INK, gap: 2});
-			const seen = new Set();
-			const keysOf = k => list(poolMap.get(k)?.value);
-			const groups = [
-				[null, [...keysOf(`spells:${b.classKey}:cantrips`), ...keysOf(`spells:${b.classKey}:prepared`), ...keysOf(`spells:${b.classKey}:known`), ...list(b.alwaysPrepared)]],
-				[t("pdf.spellbook"), [...keysOf(`spells:${b.classKey}:book`), ...list(b.spellbook)]],
-			];
-			for (const [label, keys] of groups) {
-				const spells = [];
-				for (const k of keys) {
-					const key = typeof k === "string" ? k : k?.key;
-					if (typeof key !== "string" || seen.has(key)) continue;
-					const sp = getSpell(key);
-					if (!sp) continue;
-					seen.add(key);
-					spells.push(sp);
-				}
-				spells.sort((a, c) => (a.level || 0) - (c.level || 0) || String(a.name).localeCompare(String(c.name)));
+		for (const {block: b, ready, book} of sections) {
+			para(main, b ? `${cut(b.className, 40)}: ${t("sheet.spellDc")} ${isNum(b.dc) ? b.dc : "-"}, ${t("sheet.spellAttack")} ${mod(b.attack)}` : t("sheet.otherSpells"), {font: "bold", size: 10, color: INK, gap: 2});
+			for (const [label, spells] of [[null, ready], [t("pdf.spellbook"), book]]) {
 				if (label && spells.length) para(main, label, {font: "italic", size: 9, color: MUTED, gap: 1});
 				let lastLevel = -1;
-				for (const sp of spells) {
+				for (const {spell: sp, from} of spells) {
 					if (++spellCount > SHEET_LIMITS.spells) break;
 					const info = spellInfo(sp);
 					if (info.level !== lastLevel) {
@@ -341,7 +325,7 @@ export function buildSheetPdf ({char, result, idx, t, paper = "a4"}) {
 					if (!ensure(main, 22)) break;
 					main.y += 10;
 					const nw = doc.text(main.left + 6, main.y, cut(sp.name, 60), {font: "bold", size: 8.5, color: INK});
-					const lines = doc.wrap(info.text, "regular", 7.5, main.width - 12 - nw - 6);
+					const lines = doc.wrap([...from.map(n => cut(n, 40)), info.text].filter(Boolean).join(", "), "regular", 7.5, main.width - 12 - nw - 6);
 					doc.text(main.left + 6 + nw + 6, main.y, lines[0] || "", {size: 7.5, color: MUTED});
 					main.y += 2;
 				}

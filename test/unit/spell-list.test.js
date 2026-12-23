@@ -5,8 +5,9 @@ import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers.mjs";
 import {classFeatureId, parseClassFeatureRef} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {allowsSlots, castingTimes, grantUsage, parseAttachedSpells, prepareRule, spellBoxes, preparableSpells, togglePrepared} from "../../shared/engine/spell-list.js";
+import {allowsSlots, castingTimes, grantUsage, parseAttachedSpells, prepareRule, sheetSpells, spellBoxes, preparableSpells} from "../../shared/engine/spell-list.js";
 import {castChoices, defaultChoice} from "../../shared/engine/casting.js";
+import {togglePrepared} from "../../shared/engine/decisions.js";
 import {makeSourceFilter} from "../../shared/engine/sources.js";
 import {newCharacter, newState} from "../../shared/character.js";
 import en from "../../client/src/i18n/en.js";
@@ -102,6 +103,8 @@ test("the spells of an item: every form of the data, with uses and an optional a
 		{uid: "veil|tst", usage: {id: "day", count: 1}, castLevel: null},
 	]});
 	assert.deepEqual(of("lamp of test light|tst"), {ability: null, spells: [{uid: "glimmer|tst", usage: {id: "item"}, castLevel: null}]});
+	// 0 charges cost nothing, and an amount that is no number counts as 1.
+	assert.deepEqual(parseAttachedSpells({charges: {0: ["a"], 1: ["b"], x: ["c"]}}).spells.map(s => [s.uid, s.usage]), [["a", {id: "will"}], ["b", {id: "charge", count: 1}], ["c", {id: "charge", count: 1}]]);
 	assert.deepEqual(parseAttachedSpells({rest: {"2e": ["a"]}, limited: {"6": ["b|x#c"]}, other: ["c"]}).spells.map(s => [s.uid, s.usage.id, s.usage.count ?? null]),
 		[["a", "shortRest", 2], ["b|x", "uses", 6], ["c", "item", null]]);
 });
@@ -318,7 +321,7 @@ test("a class that cannot change its spells on a long rest has no such list", ()
 test("every casting time, usage note and origin type has its text", () => {
 	// The tab builds these keys from ids, so the test of the literal keys does not see them.
 	const times = ["action", "bonus", "reaction", "round", "minute", "hour", "day", "other", "or"].map(id => `sheet.time.${id}`);
-	const uses = ["always", "known", "innate", "will", "ritual", "longRest", "shortRest", "day", "charge", "charges", "uses", "resource", "points", "per", "item"].map(id => `sheet.use.${id}`);
+	const uses = ["always", "known", "innate", "will", "ritual", "longRest", "shortRest", "slots", "day", "charge", "charges", "uses", "resource", "points", "per", "item"].map(id => `sheet.use.${id}`);
 	const origins = ["class", "subclass", "species", "background", "feat", "optionalfeature", "item"].map(id => `sheet.fromType.${id}`);
 	assert.deepEqual([...times, ...uses, ...origins].filter(key => !en[key]), []);
 });
@@ -333,14 +336,107 @@ test("\"inherit\" on a subclass that casts for a class without spellcasting take
 });
 
 test("togglePrepared changes the choice of the builder, within the limit", () => {
-	const book = {poolId: "spells:x:prepared", limit: 2, value: ["a|t"], rows: [{key: "a|t", prepared: true, always: null}, {key: "b|t", prepared: false, always: null}, {key: "c|t", prepared: false, always: null}, {key: "d|t", prepared: false, always: "Domain"}]};
-	const char = {pools: {other: ["z"]}};
-	assert.deepEqual(togglePrepared(char, book, "b|t").pools, {other: ["z"], "spells:x:prepared": ["a|t", "b|t"]});
-	assert.deepEqual(togglePrepared(char, book, "a|t").pools["spells:x:prepared"], []);
-	assert.equal(togglePrepared(char, book, "d|t"), null, "always prepared");
-	assert.equal(togglePrepared(char, book, "e|t"), null, "not on the list");
-	const full = {...book, value: ["a|t", "c|t"]};
-	assert.equal(togglePrepared(char, full, "b|t"), null, "over the limit");
+	const POOL = "spells:priest|tst:prepared";
+	const char = priest3();
+	const book = preparableSpells(evaluate(char, idx), idx, "priest|tst");
+	const on = togglePrepared(char, idx, book, "quick word|tst");
+	assert.deepEqual(on.char.pools, {...char.pools, [POOL]: ["mend wounds|tst", "smite ward|tst", "quick word|tst"]});
+	assert.equal(preparableSpells(on.result, idx, "priest|tst").count, 3, "the result belongs to the new document");
+	assert.deepEqual(togglePrepared(char, idx, book, "mend wounds|tst").char.pools[POOL], ["smite ward|tst"]);
+	assert.equal(togglePrepared(char, idx, book, "bolt|tst"), null, "always prepared");
+	assert.equal(togglePrepared(char, idx, book, "blur test|tst"), null, "not on the list");
+	assert.equal(togglePrepared(char, idx, {...book, limit: 2}, "quick word|tst"), null, "over the limit");
+	assert.deepEqual(char, priest3(), "the input document is not changed");
+});
+
+test("an always prepared spell takes no place, and counts again without the grant", () => {
+	const subclasses = new Map(idx.subclasses);
+	const dawn = idx.subclasses.get("priest|tst|dawn|tst");
+	subclasses.set("priest|tst|dawn|tst", {...dawn, additionalSpells: [{prepared: {3: ["long prayer|tst"]}}]});
+	const data = {...idx, subclasses};
+	const char = priest3({pools: {"spells:priest|tst:prepared": ["long prayer|tst", "mend wounds|tst"]}});
+	const result = evaluate(char, data);
+	const book = preparableSpells(result, data, "priest|tst");
+	assert.deepEqual([book.count, book.limit], [1, 6]);
+	assert.equal(result.pools.find(p => p.id === book.poolId).value.length, 1, "the builder counts the same");
+	const row = book.rows.find(r => r.key === "long prayer|tst");
+	assert.deepEqual([row.prepared, row.always], [false, "Dawn"]);
+	assert.equal(rowsFor(spellBoxes(result, data).boxes[0].groups, "long prayer|tst").length, 1);
+	// The old Answer is still stored, so the spell counts again without the subclass.
+	const without = {...char, subclasses: {}};
+	assert.equal(preparableSpells(evaluate(without, data), data, "priest|tst").count, 2);
+
+	// A species that keeps a spell of the class list prepared.
+	const races = new Map(idx.races);
+	races.set("testling|tst", {...idx.races.get("testling|tst"), additionalSpells: [{prepared: {_: ["mend wounds|tst"]}}]});
+	const species = {...idx, races};
+	const own = preparableSpells(evaluate(priest3({species: {key: "testling|tst"}}), species), species, "priest|tst");
+	assert.deepEqual([own.count, own.rows.find(r => r.key === "mend wounds|tst").always], [1, "Testling"]);
+
+	// A grant of another class is a spell of that class only, so the wizard still prepares its own.
+	const classes = priest3({
+		levels: [...levels("priest|tst", 3), ...levels("wizard|tst", 3)],
+		pools: {"spells:wizard|tst:book": ["bolt|tst"], "spells:wizard|tst:prepared": ["bolt|tst"]},
+	});
+	const wizard = preparableSpells(evaluate(classes, idx), idx, "wizard|tst");
+	assert.deepEqual([wizard.count, wizard.rows.find(r => r.key === "bolt|tst").always], [1, null]);
+});
+
+test("a granted spell whose name has no source is the successor, or the spell with that name", () => {
+	const species = (uid, kind = "known", more = []) => {
+		const races = new Map(idx.races);
+		const list = kind === "innate" ? {innate: {_: {daily: {1: [uid]}}}} : {[kind]: {_: [uid]}};
+		races.set("testling|tst", {...idx.races.get("testling|tst"), additionalSpells: [list]});
+		return {...idx, races, spells: new Map([...idx.spells, ...more])};
+	};
+	const keys = (data, ruleset = "2024") => evaluate({...wizard3({species: {key: "testling|tst"}}), ruleset, levels: levels("fighter|tst", 1), pools: {}}, data).sheet.spellcasting.other.map(g => g.key).filter(key => data.spells.has(key));
+	assert.deepEqual(keys(species("veil")), ["veil|tst"], "the same name");
+	assert.deepEqual(keys(species("veil|tst")), ["veil|tst"]);
+	assert.deepEqual(keys(species("veil|nope")), [], "a name with a source means that source");
+	const old = ["old veil|phb", {...idx.spells.get("veil|tst"), name: "Old Veil", source: "PHB", reprintedAs: ["Bolt|TST"]}];
+	assert.deepEqual(keys(species("old veil", "known", [old])), ["bolt|tst"], "the successor");
+	assert.deepEqual(keys(species("old veil", "known", [old]), "2014"), ["old veil|phb"], "2014 has the spell itself");
+	// The counter of a limited spell follows the spell.
+	const counters = evaluate({...wizard3({species: {key: "testling|tst"}}), levels: levels("fighter|tst", 1), pools: {}}, species("old veil", "innate", [old])).sheet.resources;
+	assert.deepEqual(counters.filter(r => r.origin.spell === "bolt|tst").map(r => [r.name, r.max]), [["Bolt", 1]]);
+});
+
+test("the spells for paper: each spell once, with what gives it", () => {
+	const paper = char => sheetSpells(evaluate(char, idx), idx).map(s => [s.block?.className || null, s.ready.map(r => [r.key, ...r.from].join(" ")), s.book.map(r => r.key)]);
+	// The ring gives "Veil", which is in the spellbook too.
+	const wizard = paper(wizard3({inventory: [RING]}));
+	assert.deepEqual(wizard[0], ["Wizard", ["spark|tst", "blur test|tst"], ["bolt|tst"]]);
+	assert.deepEqual(wizard[1], [null, ["holy flicker|tst Ring of Test Veils", "veil|tst Ring of Test Veils"], []]);
+	const fighter = paper({...wizard3({inventory: [LAMP]}), levels: levels("fighter|tst", 1), pools: {}});
+	assert.equal(fighter.length, 1, "no caster class, but a spell part");
+	assert.equal(fighter[0][0], null);
+	assert.match(fighter[0][1][0], /Lamp of Test Light$/);
+	const priest = paper(priest3());
+	assert.ok(priest[0][1].some(r => r.endsWith(" Dawn")), "the spells of the subclass name it");
+	const all = priest.flatMap(s => [...s[1].map(r => r.split("|")[0]), ...s[2]]);
+	assert.equal(new Set(all).size, all.length);
+	assert.deepEqual(paper({...newCharacter({ruleset: "2024"}), levels: levels("fighter|tst", 1)}), []);
+});
+
+test("a spell of an item or a species does not hide the ritual of the spellbook", () => {
+	const spells = new Map(idx.spells);
+	spells.set("veil|tst", {...idx.spells.get("veil|tst"), meta: {ritual: true}});
+	const classes = new Map(idx.classes);
+	const classFeatures = new Map(idx.classFeatures);
+	classes.set("wizard|tst", {...idx.classes.get("wizard|tst"), classFeatures: ["Ritual Adept|Wizard|TST|1", "Ritual Casting|Wizard|TST|1"]});
+	for (const name of ["Ritual Adept", "Ritual Casting"]) classFeatures.set(classFeatureId(parseClassFeatureRef(`${name}|Wizard|TST|1`)), {name, source: "TST", className: "Wizard", classSource: "TST", level: 1, entries: ["Rituals from the spellbook."]});
+	const races = new Map(idx.races);
+	races.set("testling|tst", {...idx.races.get("testling|tst"), additionalSpells: [{innate: {_: {daily: {1: ["veil|tst"]}}}}]});
+	const data = {...idx, spells, classes, classFeatures, races};
+	const veils = (char, ruleset = "2024") => rowsFor(spellBoxes({...evaluate(char, data), ruleset}, data).boxes[0].groups, "veil|tst").map(r => r.from?.type || "chosen").sort();
+	assert.deepEqual(veils(wizard3()), ["spellbook"]);
+	assert.deepEqual(veils(wizard3({inventory: [RING]})), ["item", "spellbook"]);
+	const prepared = {"spells:wizard|tst:book": ["veil|tst"], "spells:wizard|tst:prepared": ["veil|tst"]};
+	assert.deepEqual(veils(wizard3({inventory: [RING], pools: prepared})), ["chosen", "item"]);
+	// 2024 casts a spell of a species as a ritual, 2014 does not.
+	const species = {species: {key: "testling|tst"}};
+	assert.deepEqual(veils(wizard3(species)), ["species"]);
+	assert.deepEqual(veils(wizard3(species), "2014"), ["species", "spellbook"]);
 });
 
 test("a wizard with Ritual Adept can cast the unprepared rituals of the spellbook as rituals", () => {

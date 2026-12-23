@@ -41,6 +41,9 @@ export function hitDiceRegained (hitDice, used, ruleset) {
 	}));
 }
 
+/** The hit points of one spent hit die. The 2024 rules give at least 1. The 2014 rules name no minimum above 0. */
+export const hitDieHeal = (total, ruleset) => Math.max(ruleset === "2024" ? 1 : 0, total);
+
 /**
  * The play state after a rest. `hitDice` are the dice that the player rolled in a short rest: {die, total}, where
  * `total` has the Constitution modifier. With `newDay`, items get charges back. `regained` has the rolled numbers
@@ -60,18 +63,19 @@ export function restState (char, sheet, kind, {hitDice = [], newDay = false, reg
 		for (const {die, total} of hitDice) {
 			if (!freeDice(s, die, sheet.hitDice[die] || 0)) continue;
 			s.hitDiceUsed[die] = (s.hitDiceUsed[die] || 0) + 1;
-			s.hp.current = Math.min(sheet.hp.max, (s.hp.current ?? sheet.hp.max) + Math.max(0, total));
+			s.hp.current = Math.min(sheet.hp.max, (s.hp.current ?? sheet.hp.max) + hitDieHeal(total, char.ruleset));
 		}
 		if (s.hp.current > 0) s.deathSaves = {success: 0, fail: 0};
 		return s;
 	}
 	const back = hitDiceRegained(sheet.hitDice, s.hitDiceUsed, char.ruleset);
 	for (const [die, n] of Object.entries(back)) if (n) s.hitDiceUsed[die] = s.hitDiceUsed[die] - n;
-	s.hp.current = sheet.hp.max;
+	s.exhaustion = Math.max(0, s.exhaustion - 1);
+	// 2014: exhaustion 4 halves the maximum. The rest fills up to the maximum that applies after it.
+	s.hp.current = char.ruleset === "2014" && s.exhaustion < 4 ? sheet.hp.whole ?? sheet.hp.max : sheet.hp.max;
 	s.hp.temp = 0;
 	s.slotsUsed = [0, 0, 0, 0, 0, 0, 0, 0, 0];
 	s.deathSaves = {success: 0, fail: 0};
-	s.exhaustion = Math.max(0, s.exhaustion - 1);
 	setConcentration(s, null);
 	s.wildShape = null;
 	return s;

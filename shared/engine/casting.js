@@ -37,7 +37,8 @@ const left = (max, used) => Math.max(0, max - Math.max(0, used || 0));
  */
 export function castChoices ({spell, row, sheet, state, ruleset, block = null}) {
 	if (!spell) return {choices: [], slotsFit: false, spent: null};
-	if (!spell.level) return {choices: [{id: "free", kind: "free", level: 0}], slotsFit: false, spent: null};
+	// A cantrip costs nothing, except one that an item gives for charges.
+	if (!spell.level && !row.charges?.length) return {choices: [{id: "free", kind: "free", level: 0}], slotsFit: false, spent: null};
 	const usage = row.usage || [];
 	const choices = [];
 	const resource = id => sheet.resources.find(r => r.id === id && !r.unlimited);
@@ -155,13 +156,17 @@ function scaleLevels (text) {
 	return /^\s*\d(\s*,\s*\d)*\s*$/.test(text) ? text.split(",").map(Number) : null;
 }
 
+const ONE_OF_TWO = /\bor\b[^.]*\byour choice\b/i;
+
 /** The scale tags of the "higher levels" text: {@scaledamage 8d6|3-9|1d6}. */
 function scaleRules (spell) {
 	const out = [];
 	for (const text of strings(spell.entriesHigherLevel)) {
 		for (const m of text.matchAll(/\{@scale(?:damage|dice) ([^{}]*)\}/g)) {
 			const [base, levels, more] = m[1].split("|");
-			const rule = {base: String(base || "").split(";").map(cleanDice), levels: scaleLevels(String(levels || "")), more: cleanDice(more)};
+			// "The Cold or Acid damage (your choice) increases by ...": only one of the damage types grows.
+			const sentence = text.slice(text.lastIndexOf(". ", m.index) + 1, m.index);
+			const rule = {base: String(base || "").split(";").map(cleanDice), levels: scaleLevels(String(levels || "")), more: cleanDice(more), either: ONE_OF_TWO.test(sentence)};
 			if (rule.levels && rule.more) out.push(rule);
 		}
 	}
@@ -200,11 +205,13 @@ function cantripTables (spell, characterLevel) {
 /**
  * The rolls of a spell that is cast at `slotLevel` by a character of `characterLevel`. `higher` tells whether the
  * client shows the "higher levels" text: after a cast above the level of the spell, and for a cantrip whose dice
- * the data does not scale.
+ * the data does not scale. `either` is true when only one of the damage types grows, and the player chooses which
+ * one. The rolls then have each type with the higher dice, and after them each type with the base dice.
  */
 export function spellRolls (spell, {slotLevel = spell?.level || 0, characterLevel = 1, abilityMod = null} = {}) {
-	if (!spell) return {rolls: [], higher: false};
+	if (!spell) return {rolls: [], higher: false, either: false};
 	let rolls = textRolls(spell);
+	let either = false;
 	let tables = [];
 	if (!spell.level) {
 		tables = cantripTables(spell, characterLevel);
@@ -222,7 +229,11 @@ export function spellRolls (spell, {slotLevel = spell?.level || 0, characterLeve
 	} else if (slotLevel > spell.level) {
 		for (const rule of scaleRules(spell)) {
 			const times = rule.levels.filter(l => l > spell.level && l <= slotLevel).length;
-			rolls = rolls.map(r => (rule.base.includes(r.expression) && !r.scaled ? {...r, expression: addDice(r.expression, rule.more, times), scaled: true} : r));
+			const grows = r => rule.base.includes(r.expression) && !r.scaled;
+			const choice = rule.either && times > 0 && new Set(rolls.filter(grows).map(r => r.type)).size > 1;
+			const base = choice ? rolls.filter(grows).map(r => ({...r, scaled: true})) : [];
+			rolls = [...rolls.map(r => (grows(r) ? {...r, expression: addDice(r.expression, rule.more, times), scaled: true} : r)), ...base];
+			either = either || choice;
 		}
 	}
 	const seen = new Set();
@@ -236,5 +247,5 @@ export function spellRolls (spell, {slotLevel = spell?.level || 0, characterLeve
 		seen.add(id);
 	}
 	const hasText = strings(spell.entriesHigherLevel).length > 0;
-	return {rolls: out, higher: hasText && (spell.level ? slotLevel > spell.level : !tables.length)};
+	return {rolls: out, higher: hasText && (spell.level ? slotLevel > spell.level : !tables.length), either};
 }

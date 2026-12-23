@@ -348,14 +348,42 @@ export function validateCharacter (input) {
 		out.portrait = c.portrait;
 	} else out.portrait = null;
 
-	out.state = validateState(c.state);
+	out.state = validateState(pruneState(c.state, out));
 
 	const size = JSON.stringify(out).length;
 	if (size > LIMITS.documentBytes) throw new ValidationError("character too large", "document");
 	return out;
 }
 
-export function validateState (s) {
+/** Whether the character still has what a counter of the play state belongs to. Counters of the rules always count. */
+function hasOwner (char) {
+	const ids = list => new Set((Array.isArray(list) ? list : []).map(e => e?.id));
+	const [items, own, companions] = [ids(char.inventory), ids(char.customResources), ids(char.companions)];
+	return {
+		resource: key => (key.startsWith("item:") ? items.has(key.slice(5)) : key.startsWith("custom:") ? own.has(key.slice(7)) : true),
+		companion: id => companions.has(id),
+	};
+}
+
+/**
+ * The play state without the counters of removed items and own resources, and without the hit points of removed
+ * companions. Without this, they count against the limits for ever.
+ */
+export function pruneState (state, char) {
+	if (!isObj(state)) return state;
+	const has = hasOwner(char);
+	const keep = (map, test) => (isObj(map) ? Object.fromEntries(Object.entries(map).filter(([k]) => test(k))) : map);
+	return {...state, resourcesUsed: keep(state.resourcesUsed, has.resource), companionHp: keep(state.companionHp, has.companion)};
+}
+
+/**
+ * A checked play state. `owner` is the stored character of a request that has only the play state. Its old
+ * counters go when there are too many. Below the limits they stay, because the request can be earlier than the save
+ * that adds an item or a companion.
+ */
+export function validateState (s, owner = null) {
+	const over = (map, limit) => isObj(map) && Object.keys(map).length > limit;
+	if (owner && isObj(s) && (over(s.resourcesUsed, 200) || over(s.companionHp, LIMITS.companions))) s = pruneState(s, owner);
 	const st = isObj(s) ? s : {};
 	const out = newState();
 	if (isObj(st.hp)) {

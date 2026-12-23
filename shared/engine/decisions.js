@@ -42,6 +42,18 @@ export function answer (char, idx, id, value, opts) {
 	return {char: next, result: run(next, idx, opts)};
 }
 
+/**
+ * Prepare one spell of a spellbook list, or stop to prepare it. `book` comes from `preparableSpells`. The builder
+ * shows the same Pool. Returns `{char, result}` like `answer`, or null when the list does not allow the change: an
+ * always prepared spell, a spell that is not on the list, or one more spell than the limit.
+ */
+export function togglePrepared (char, idx, book, key, opts) {
+	const row = book.rows.find(r => r.key === key);
+	if (!row || row.always != null) return null;
+	if (!row.prepared && book.value.length >= book.limit) return null;
+	return answer(char, idx, book.poolId, row.prepared ? book.value.filter(k => k !== key) : [...book.value, key], opts);
+}
+
 /** A copy of `store` with one key set or removed. The key comes from an evaluated Decision, never from raw input. */
 function write (store, key, value, dropEmpty) {
 	const out = {...(store || {})};

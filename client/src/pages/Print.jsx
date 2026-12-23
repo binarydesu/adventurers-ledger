@@ -6,6 +6,7 @@ import {useCharacter} from "../lib/character.js";
 import {Spinner} from "../components/ui.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {ABILITIES, fmtMod, displayName} from "@shared/util.js";
+import {sheetSpells} from "@shared/engine/spell-list.js";
 import {spellLevelLabel, coinsText, damageType} from "../lib/format.js";
 import {downloadSheetPdf} from "../lib/pdf-download.js";
 import {OfficialSheetDialog} from "../components/OfficialSheetDialog.jsx";
@@ -22,7 +23,9 @@ export function PrintPage ({id}) {
 	if (!C.char || !C.result) return <Spinner label={t("common.loading")} />;
 	const {char, result} = C;
 	const s = result.sheet;
-	const pools = Object.fromEntries(result.pools.map(p => [p.id, p]));
+	const spells = sheetSpells(result, idx);
+	const hasSlots = s.spellcasting.slots.some(n => n) || Boolean(s.spellcasting.pact);
+	const spellRows = list => list.map(({key, spell, from}) => <div key={key} data-spell={key}><b>{spell.name}</b> <i className="small">({[spellLevelLabel(spell.level), ...from].join(", ")})</i><Entries entries={spell.entries} /></div>);
 	const d = char.details || {};
 	return <div className="print">
 		<div className="row no-print mb"><button className="btn btn-primary" onClick={() => window.print()}>{t("sheet.print")}</button><button className="btn" onClick={() => downloadSheetPdf({char, result, idx, t, toast})}>{t("pdf.download")}</button><button className="btn" onClick={() => setOfficial(true)}>{t("pdf.official.button")}</button><a href={`#/c/${id}/sheet`}>{t("common.back")}</a></div>
@@ -53,16 +56,14 @@ export function PrintPage ({id}) {
 				<p>{s.inventory.length ? `${s.inventory.map(i => `${i.name}${i.qty > 1 ? ` ×${i.qty}` : ""}${i.equipped ? " (E)" : ""}${i.attuned ? " (A)" : ""}`).join(", ")}. ` : ""}{coinsText(char.currency)}</p>
 			</div>
 		</div>
-		{s.spellcasting.classes.length ? <div className="print-page"><div className="stats">
+		{spells.length ? <div className="print-page" data-testid="print-spells"><div className="stats">
 			<div className="stats__name"><span>{t("sheet.spellcasting")}</span></div>
-			<p>{t("sheet.slots")}: {s.spellcasting.slots.map((n, i) => (n ? `${spellLevelLabel(i + 1)} ${"☐".repeat(n)}` : null)).filter(Boolean).join("  ")}{s.spellcasting.pact ? `  ${t("sheet.pactSlots", {level: s.spellcasting.pact.level})} ${"☐".repeat(s.spellcasting.pact.count)}` : ""}</p>
-			{s.spellcasting.classes.map(b => {
-				const keys = [...(pools[`spells:${b.classKey}:cantrips`]?.value || []), ...(pools[`spells:${b.classKey}:prepared`]?.value || pools[`spells:${b.classKey}:known`]?.value || []), ...b.alwaysPrepared];
-				const spells = keys.map(k => idx.spells.get(k)).filter(Boolean).sort((a, b2) => a.level - b2.level || a.name.localeCompare(b2.name));
-				return <div key={b.classKey}><h4 className="rd__h rd__h--1">{b.className} ({t("sheet.spellDc")} {b.dc}, {t("sheet.spellAttack")} {fmtMod(b.attack)})</h4>
-					{spells.map(sp => <div key={sp.name + sp.source}><b>{sp.name}</b> <i className="small">({spellLevelLabel(sp.level)})</i><Entries entries={sp.entries} /></div>)}
-				</div>;
-			})}
+			{hasSlots ? <p>{t("sheet.slots")}: {s.spellcasting.slots.map((n, i) => (n ? `${spellLevelLabel(i + 1)} ${"☐".repeat(n)}` : null)).filter(Boolean).join("  ")}{s.spellcasting.pact ? `  ${t("sheet.pactSlots", {level: s.spellcasting.pact.level})} ${"☐".repeat(s.spellcasting.pact.count)}` : ""}</p> : null}
+			{spells.map(({block: b, ready, book}) => <div key={b?.classKey || "other"}>
+				<h4 className="rd__h rd__h--1">{b ? `${b.className} (${t("sheet.spellDc")} ${b.dc}, ${t("sheet.spellAttack")} ${fmtMod(b.attack)})` : t("sheet.otherSpells")}</h4>
+				{spellRows(ready)}
+				{book.length ? <><h4 className="rd__h rd__h--2">{t("pdf.spellbook")}</h4>{spellRows(book)}</> : null}
+			</div>)}
 		</div></div> : null}
 		<div className="print-page"><div className="stats">
 			<div className="stats__name"><span>{t("sheet.features")}</span></div>

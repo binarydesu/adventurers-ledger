@@ -1,7 +1,7 @@
 // Short and long rests: what comes back, what ends, and the comparison for the undo.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {hitDiceRegained, restChanges, restState, samePlayState} from "../../shared/engine/rest.js";
+import {hitDiceRegained, hitDieHeal, restChanges, restState, samePlayState} from "../../shared/engine/rest.js";
 import {newState} from "../../shared/character.js";
 
 const sheet = {
@@ -49,7 +49,10 @@ test("a short rest gives back the short resources and spends the rolled hit dice
 	assert.deepEqual(after.resourcesUsed, {short: 0, one: 1, long: 1, manual: 4});
 	assert.equal(after.pactUsed, 0);
 	assert.deepEqual(after.hitDiceUsed, {d10: 2, d6: 1});
-	assert.equal(after.hp.current, 14);
+	assert.equal(after.hp.current, 15, "2024: each die heals at least 1");
+	const old = restState(char("2014", state), sheet, "short", {hitDice: [{die: "d10", total: 9}, {die: "d6", total: -1}]});
+	assert.equal(old.hp.current, 14, "2014: at least 0");
+	assert.deepEqual([hitDieHeal(0, "2024"), hitDieHeal(0, "2014"), hitDieHeal(7, "2024")], [1, 0, 7]);
 	assert.deepEqual(after.deathSaves, {success: 0, fail: 0});
 	assert.deepEqual([after.exhaustion, after.concentration, after.slotsUsed[0]], [2, "haste|tst", 3]);
 	// No free die of a size: the roll counts for nothing. Hit points stop at the maximum.
@@ -74,4 +77,14 @@ test("the undo compares the content of two states, not the order of their keys",
 	assert.equal(samePlayState(a, reordered), true);
 	assert.equal(samePlayState(a, {...a, hp: {current: 39, temp: 0}}), false);
 	assert.equal(samePlayState(a, {...a, exhaustion: 99}), false, "a state that the server refuses is never the same");
+});
+
+test("a long rest fills the hit points up to the maximum after the rest", () => {
+	const after = (ruleset, exhaustion) => restState(char(ruleset, {...tired(), exhaustion}), {...sheet, hp: {max: ruleset === "2014" && exhaustion >= 4 ? 20 : 40, whole: 40}}, "long");
+	assert.deepEqual([after("2014", 4).hp.current, after("2014", 4).exhaustion], [40, 3]);
+	assert.deepEqual([after("2014", 5).hp.current, after("2014", 5).exhaustion], [20, 4]);
+	assert.equal(after("2024", 4).hp.current, 40);
+	const halved = {...sheet, hp: {max: 20, whole: 40}};
+	const before = {...tired(), exhaustion: 4};
+	assert.deepEqual(restChanges(before, restState(char("2014", before), halved, "long"), halved).find(c => c.kind === "hp"), {kind: "hp", from: 5, to: 40});
 });

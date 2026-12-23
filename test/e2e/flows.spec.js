@@ -2029,6 +2029,29 @@ test("spells: the spellbook lists what a caster could prepare, and its buttons p
 	await expect(page.getByRole("button", {name: /^Spellbook:/})).toHaveCount(0);
 });
 
+test("print view: every spell of the character, each once and with what gives it", async () => {
+	const lamp = {id: "lamp", ref: "lamp of test light|tst", qty: 1, equipped: true};
+	const printed = async character => {
+		await importCharacter(character);
+		await page.goto(page.url().replace(/\/sheet.*$/, "/print"));
+		const spells = page.getByTestId("print-spells");
+		await expect(spells).toBeVisible();
+		return {spells, rows: await spells.locator("[data-spell]").evaluateAll(els => els.map(e => e.dataset.spell))};
+	};
+	const wizard = await printed({...priestCharacter("Paper Wizard"), subclasses: {}, inventory: [lamp],
+		levels: [1, 2, 3].map(() => ({class: "wizard|tst", hp: null})),
+		pools: {"spells:wizard|tst:cantrips": ["spark|tst"], "spells:wizard|tst:book": ["bolt|tst", "blur test|tst"], "spells:wizard|tst:prepared": ["blur test|tst"]}});
+	expect(wizard.rows).toEqual(expect.arrayContaining(["spark|tst", "blur test|tst", "bolt|tst"]));
+	expect(new Set(wizard.rows).size).toBe(wizard.rows.length);
+	await expect(wizard.spells).toContainText("Spellbook");
+	await expect(wizard.spells).toContainText("Lamp of Test Light");
+	// The spells of the subclass, and a character without a caster class.
+	await expect((await printed(priestCharacter("Paper Priest"))).spells).toContainText("Dawn");
+	const fighter = await printed({...priestCharacter("Paper Fighter"), subclasses: {}, pools: {}, inventory: [lamp], levels: [{class: "fighter|tst", hp: null}]});
+	await expect(fighter.spells).toContainText("Other spells");
+	await expect(fighter.spells).not.toContainText("Spell slots");
+});
+
 test("spells: Cast spends the chosen slot, asks before it ends a concentration, and shows the dice", async () => {
 	await importCharacter(priestCharacter("Cast Caster", ["wizard|tst", "wizard|tst", "wizard|tst"], {
 		"spells:wizard|tst:cantrips": ["spark|tst"],
