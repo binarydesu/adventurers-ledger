@@ -10,7 +10,8 @@ import {CastDialog, useCast} from "./CastDialog.jsx";
 import {d20Expr} from "@shared/dice.js";
 import {newState} from "@shared/character.js";
 import {setConcentration} from "@shared/engine/concentration.js";
-import {castingTimes, spellBoxes, preparableSpells, togglePrepared} from "@shared/engine/spell-list.js";
+import {castingTimes, spellBoxes, preparableSpells} from "@shared/engine/spell-list.js";
+import {togglePrepared} from "@shared/engine/decisions.js";
 
 /**
  * The properties of a spell, each in its own fixed place: C concentration, R ritual, M material. Only C is a
@@ -153,7 +154,7 @@ function SpellbookDialog ({book, editHref, onToggle, onClose, t, idx}) {
 	</Modal>;
 }
 
-export function SpellsTab ({char, sheet, result, setState, update, roll, modeOf, canCast, t, idx, editHref}) {
+export function SpellsTab ({char, sheet, result, setState, update, policy, roll, modeOf, canCast, t, idx, editHref}) {
 	const {setPopover} = useApp();
 	const [openBook, setOpenBook] = useState(null);
 	const casting = useCast({char, sheet, idx, setState});
@@ -193,8 +194,8 @@ export function SpellsTab ({char, sheet, result, setState, update, roll, modeOf,
 		</div> : null}
 		{casting.cast ? <CastDialog key={casting.cast.open} cast={casting.cast} char={char} sheet={sheet} idx={idx} setState={setState} roll={roll} modeOf={modeOf} onClose={casting.close} /> : null}
 		{book ? <SpellbookDialog key={book.classKey} book={book} editHref={editHref} onToggle={update ? key => {
-			const next = togglePrepared(char, book, key);
-			if (next) update(next);
+			const next = togglePrepared(char, idx, book, key, {sourcePolicy: policy});
+			if (next) update(next.char);
 		} : null} onClose={() => setOpenBook(null)} t={t} idx={idx} /> : null}
 		<p className="small muted">{t("sheet.spellLegend")}{table.show.from ? ` ${t("sheet.spellLegendFrom")}` : ""}</p>
 		{sc.slots.some(n => n) ? <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.slots")}</h3></div><div className="panel__body"><ul className="list-plain">

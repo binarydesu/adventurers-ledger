@@ -4,7 +4,7 @@ import {useRef, useState} from "react";
 import {useT} from "../i18n/index.js";
 import {Modal, DieIcon} from "./ui.jsx";
 import {spellLevelLabel, fmtMod} from "../lib/format.js";
-import {restState, restChanges, dayRolls} from "@shared/engine/rest.js";
+import {restState, restChanges, dayRolls, hitDieHeal} from "@shared/engine/rest.js";
 
 function changeText (t, change, idx) {
 	if (change.kind === "slots") return t("rest.change.slots", {level: spellLevelLabel(change.level), count: change.count});
@@ -34,7 +34,7 @@ export function RestDialog ({kind, char, sheet, idx, roll, onTake, onClose}) {
 		setBusy(true);
 		const entry = await roll({expression: `1${die}${con ? (con > 0 ? `+${con}` : con) : ""}`, label: t("sheet.rest.spendHitDie", {die}), kind: "other"});
 		setBusy(false);
-		if (entry) setDice(list => [...list, {id: entry.id, die, total: Math.max(0, entry.result.total)}]);
+		if (entry) setDice(list => [...list, {id: entry.id, die, total: hitDieHeal(entry.result.total, char.ruleset)}]);
 	};
 
 	const take = async () => {

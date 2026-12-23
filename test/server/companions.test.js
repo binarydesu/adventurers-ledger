@@ -131,3 +131,17 @@ test("a monster that the admin hides is gone from the list and the stat blocks",
 	assert.ok(!listed.includes("Mock Wolf") && listed.includes("Mock Bear"), "the browser list follows the content policy too");
 	assert.equal((await req("GET", "/api/data/monster?k=mock%20bear%7Ctst")).status, 200);
 });
+
+test("the hit points of removed companions do not block those of a new one", async () => {
+	const companion = id => ({id, monster: "mock raven|tst", name: "Poe", role: "familiar", hpMax: 4, notes: null});
+	const created = await req("POST", "/api/characters", {body: {data: {...newCharacter({name: "Summoner"}), companions: [companion("new1")]}}});
+	const {id, version, data} = created.data.character;
+	const companionHp = Object.fromEntries(["new1", ...Array.from({length: 12}, (_, i) => `old${i}`)].map(k => [k, {current: 1, temp: 0}]));
+	const patched = await req("PATCH", `/api/characters/${id}/state`, {body: {state: {...data.state, companionHp}}});
+	assert.equal(patched.status, 200);
+	assert.deepEqual(patched.data.state.companionHp, {new1: {current: 1, temp: 0}});
+	// The removal of the companion also removes its hit points.
+	const saved = await req("PUT", `/api/characters/${id}`, {body: {data: {...data, companions: [], state: patched.data.state}, version: version + 1}});
+	assert.equal(saved.status, 200);
+	assert.deepEqual(saved.data.character.data.state.companionHp, {});
+});

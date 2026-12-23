@@ -3,6 +3,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {get, put, patch} from "./api.js";
 import {evaluate} from "@shared/engine/evaluate.js";
 import {repairItemRefs} from "@shared/engine/equipment.js";
+import {pruneState} from "@shared/character.js";
 import {useApp} from "./app.jsx";
 
 export function computeSummary (res, char) {
@@ -115,7 +116,9 @@ export function useCharacter (id) {
 	}, [id, load, toast]);
 
 	/** Update the character. kind "full" saves the whole document, "state" only play state. */
-	const update = useCallback((nextData, {kind = "full", delay} = {}) => {
+	const update = useCallback((changed, {kind = "full", delay} = {}) => {
+		// The counters of a removed item, resource or companion go with it.
+		const nextData = kind === "full" && changed.state ? {...changed, state: pruneState(changed.state, changed)} : changed;
 		setDoc(d => (d ? {...d, data: nextData} : d));
 		if (!idx) return;
 		const res = evaluate(nextData, idx, {sourcePolicy: effectivePolicy(nextData, party)});

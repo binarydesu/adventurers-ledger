@@ -127,6 +127,19 @@ test("healing adds the spellcasting modifier", () => {
 	assert.deepEqual([unknown.expression, unknown.missingAbility], ["2d4", true]);
 });
 
+test("when only one of two damage types grows, the player chooses which one", () => {
+	const spell = higher => ({name: "Twin", level: 1, entries: ["It takes {@damage 1d6} fire damage and {@damage 1d6} cold damage."], entriesHigherLevel: [higher]});
+	const rolls = (s, slotLevel) => {
+		const out = spellRolls(s, {slotLevel});
+		return [out.rolls.map(r => `${r.expression} ${r.type}`), out.either];
+	};
+	const either = spell("The fire damage or the cold damage (your choice) increases by {@scaledamage 1d6|1-9|1d6} for each level.");
+	assert.deepEqual(rolls(either, 1), [["1d6 fire", "1d6 cold"], false]);
+	assert.deepEqual(rolls(either, 2), [["2d6 fire", "2d6 cold", "1d6 fire", "1d6 cold"], true]);
+	const both = spell("When you use a slot of level 2 or higher, both types of damage increase by {@scaledamage 1d6|1-9|1d6} for each level.");
+	assert.deepEqual(rolls(both, 2), [["2d6 fire", "2d6 cold"], false]);
+});
+
 test("a cantrip follows the character level, also with two tables", () => {
 	const toll = {
 		name: "Toll", level: 0,

@@ -95,6 +95,14 @@ test("creditCoins and creditItem change a copy and keep the document valid", () 
 	assert.equal(two.inventory.length, 1, "the same item joins the existing entry");
 	assert.equal(two.inventory[0].qty, 3);
 
+	// Another note, or none, makes another entry, so that no note gets lost and none covers another item.
+	const plain = {...ruby, note: null};
+	const notes = c => c.inventory.map(e => [e.qty, e.notes]);
+	assert.deepEqual(notes(creditItem(one, plain, 1, "e2")), [[2, "shiny"], [1, null]]);
+	const bare = creditItem(char, plain, 1, "e1");
+	assert.deepEqual(notes(creditItem(bare, ruby, 1, "e2")), [[1, null], [1, "shiny"]]);
+	assert.deepEqual(notes(creditItem(bare, plain, 1, "e2")), [[2, null]]);
+
 	const odd = {id: "t2", name: "Odd stone", qty: 1, note: "hums", key: null};
 	const withOdd = validateCharacter(creditItem(two, odd, 1, "e3"));
 	assert.equal(withOdd.inventory[1].custom.name, "Odd stone");
@@ -102,7 +110,7 @@ test("creditCoins and creditItem change a copy and keep the document valid", () 
 
 	const full = {...char, inventory: Array.from({length: 500}, (_, i) => ({id: `x${i}`, custom: {name: "x"}, qty: 1, equipped: false, attuned: false, notes: null}))};
 	bad(() => creditItem(full, odd, 1, "e4"), /full/);
-	const capped = {...char, inventory: [{id: "a", ref: "ruby|xphb", qty: 99999, equipped: false, attuned: false, notes: null}]};
+	const capped = {...char, inventory: [{id: "a", ref: "ruby|xphb", qty: 99999, equipped: false, attuned: false, notes: "shiny"}]};
 	bad(() => creditItem(capped, ruby, 1, "e5"), /that many/);
 });
 

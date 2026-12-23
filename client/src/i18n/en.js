@@ -1030,6 +1030,7 @@ export default {
 	"cast.heal": "Healing",
 	"cast.other": "Roll",
 	"cast.noDice": "This spell has no dice to roll here.",
+	"cast.either": "Only one type of damage grows with the slot. Roll one type with the higher dice, and the other type with the lower dice.",
 	"cast.addAbility": "Add your spellcasting ability modifier to the result.",
 	"sheet.spellName": "Spell",
 	"sheet.spellProps": "Properties",

@@ -12,7 +12,7 @@ import {newState} from "@shared/character.js";
 
 /**
  * What the "Cast" buttons of a sheet need: `open(row, block)` opens the dialog for a row of the spell list, and
- * `cast` is what the dialog shows, or null. A cantrip costs nothing, so it asks only when it would end another
+ * `cast` is what the dialog shows, or null. A cantrip without a cost asks only when it would end another
  * concentration.
  */
 export function useCast ({char, sheet, idx, setState}) {
@@ -22,7 +22,7 @@ export function useCast ({char, sheet, idx, setState}) {
 		const state = char.state || newState();
 		const {choices, slotsFit, spent} = castChoices({spell, row, sheet, state, ruleset: char.ruleset, block});
 		const concentration = isConcentration(spell);
-		const direct = !spell.level && !(concentration && state.concentration && state.concentration !== row.key);
+		const direct = !spell.level && choices[0].kind === "free" && !(concentration && state.concentration && state.concentration !== row.key);
 		if (direct && concentration) setState(s => applyCast(s, choices[0], {key: row.key, concentration}));
 		setCast({spell, row, choices, slotsFit, spent, done: direct ? choices[0] : null, open: Date.now()});
 	};
@@ -80,7 +80,7 @@ export function CastDialog ({cast, char, sheet, idx, setState, roll, modeOf, onC
 					: <p>{t("cast.needsConcentration")}</p> : null}
 				{noSlot ? <p className="alert alert-warning" data-testid="cast-no-slot">{t("cast.noSlot", {level: spell.level})}</p> : null}
 				{cast.spent && choices.every(c => c.kind === "dice") ? <p className="alert alert-warning" data-testid="cast-spent">{t("cast.spent", {name: cast.spent})}</p> : null}
-				{spell.level ? <fieldset className="cast-choices"><legend>{t("cast.spend")}</legend>
+				{spell.level || choices[0].kind !== "free" ? <fieldset className="cast-choices"><legend>{t("cast.spend")}</legend>
 					{choices.map(c => <label key={c.id} className="cast-choice">
 						<input type="radio" name="cast-choice" value={c.id} checked={picked === c.id} onChange={() => setPicked(c.id)} />
 						<span>{choiceText(t, c)}</span>
@@ -90,7 +90,7 @@ export function CastDialog ({cast, char, sheet, idx, setState, roll, modeOf, onC
 		</Modal>;
 	}
 
-	const {rolls, higher} = spellRolls(spell, {slotLevel: done.level, characterLevel: sheet.totalLevel, abilityMod: row.ability ? sheet.mod[row.ability] : null});
+	const {rolls, higher, either} = spellRolls(spell, {slotLevel: done.level, characterLevel: sheet.totalLevel, abilityMod: row.ability ? sheet.mod[row.ability] : null});
 	const attack = Boolean(spell.spellAttack?.length) && row.attack != null;
 	const saves = (spell.savingThrow || []).map(s => displayName(String(s))).join(", ");
 	const make = async (name, opts) => {
@@ -108,6 +108,7 @@ export function CastDialog ({cast, char, sheet, idx, setState, roll, modeOf, onC
 				{attack ? <button type="button" className="btn" onClick={e => make(t("cast.attack"), {expression: d20Expr(row.attack), kind: "attack", mode: modeOf(e)})}>{t("cast.attack")} <b>{fmtMod(row.attack)}</b></button> : null}
 				{rolls.map((r, i) => <button key={i} type="button" className="btn" onClick={() => make(rollName(t, r), {expression: r.expression, kind: r.kind === "damage" ? "damage" : "other"})}>{rollName(t, r)} <b>{r.expression}</b></button>)}
 			</div> : <p className="muted">{t("cast.noDice")}</p>}
+			{either ? <p className="small" data-testid="cast-either">{t("cast.either")}</p> : null}
 			{rolls.some(r => r.missingAbility) ? <p className="small">{t("cast.addAbility")}</p> : null}
 			{results.length ? <ul className="cast-results" aria-live="polite">
 				{results.map(r => <li key={r.id}>{r.name}: <b>{r.total}</b>{r.natural === 20 ? ` · ${t("dice.nat20")}` : r.natural === 1 ? ` · ${t("dice.nat1")}` : ""}</li>)}

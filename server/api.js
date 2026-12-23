@@ -479,7 +479,7 @@ export function registerApi (router, deps) {
 		limit(`charstate:${user.id}`, 240, 60e3);
 		const {doc} = getChar(ctx, ctx.params.id, "state");
 		const body = await readJson(ctx.req, 64 * 1024);
-		doc.data.state = validateState(body.state);
+		doc.data.state = validateState(body.state, doc.data);
 		if (body.summary) doc.summary = validateSummary(body.summary);
 		doc.version++;
 		doc.updatedAt = new Date().toISOString();

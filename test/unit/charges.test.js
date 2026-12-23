@@ -7,7 +7,7 @@ import {itemCharges, rechargeAmount} from "../../shared/engine/charges.js";
 import {dayRolls, restState} from "../../shared/engine/rest.js";
 import {applyCast, castChoices, defaultChoice} from "../../shared/engine/casting.js";
 import {spellBoxes} from "../../shared/engine/spell-list.js";
-import {creditItem, takeFromCharacter} from "../../shared/treasury.js";
+import {creditItem, takeEntry, takeFromCharacter} from "../../shared/treasury.js";
 import {newCharacter, newState, validateCharacter} from "../../shared/character.js";
 
 let idx;
@@ -71,6 +71,22 @@ test("a spell of an item spends the charges of that item", () => {
 	assert.deepEqual([empty.choices.map(c => c.kind), empty.spent], [["dice"], "Wand of Test Sparks"]);
 });
 
+test("a cantrip of an item for a charge spends it, and a spell for 0 charges is free", () => {
+	const cast = (attachedSpells, key, resourcesUsed = {}) => {
+		const items = new Map(idx.items);
+		items.set("wand of test sparks|tst", {...idx.items.get("wand of test sparks|tst"), attachedSpells});
+		const data = {...idx, items};
+		const char = hero([wand()], {...newState(), resourcesUsed});
+		const result = evaluate(char, data);
+		const row = spellBoxes(result, data).boxes.flatMap(b => b.groups).flatMap(g => g.rows).find(r => r.key === key);
+		return castChoices({spell: data.spells.get(key), row, sheet: result.sheet, state: char.state, ruleset: "2024"}).choices.map(c => [c.id, c.level]);
+	};
+	assert.deepEqual(cast({charges: {1: ["spark|tst"]}}, "spark|tst"), [["use:item:wand", 0]]);
+	assert.deepEqual(cast({charges: {1: ["spark|tst"]}}, "spark|tst", {"item:wand": 7}), [["dice", 0]]);
+	assert.deepEqual(cast({will: ["spark|tst"]}, "spark|tst"), [["free", 0]]);
+	assert.deepEqual(cast({charges: {0: ["bolt|tst"]}}, "bolt|tst", {"item:wand": 7}), [["free", 1]], "also when the item is empty");
+});
+
 test("two equal items share one spell row, and each of them can pay", () => {
 	const pair = [wand({id: "a"}), wand({id: "b"})];
 	const full = fireflies(pair);
@@ -110,4 +126,18 @@ test("the spent charges go into the treasury and come back with the item", () =>
 	const back = creditItem(given.char, given.entry, 1, "again");
 	assert.equal(back.state.resourcesUsed["item:again"], 4);
 	assert.doesNotThrow(() => validateCharacter(back));
+});
+
+test("a split of a stack in the treasury does not copy the spent charges", () => {
+	const char = hero([wand({qty: 2})], {...newState(), resourcesUsed: {"item:wand": 5}});
+	const {entry} = takeFromCharacter(char, {entryId: "wand", qty: 2}, {makeId: () => "t", nameOf: () => "Wand"});
+	assert.equal(entry.used, 5);
+	const claim = (items, qty, id) => {
+		const {items: rest, taken} = takeEntry(items, {itemId: "t", qty});
+		return {rest, used: creditItem(hero([]), taken, qty, id).state.resourcesUsed[`item:${id}`] || 0};
+	};
+	const first = claim([entry], 1, "a");
+	const second = claim(first.rest, 1, "b");
+	assert.deepEqual([first.used, second.used, second.rest], [0, 5, []], "together 5, as before");
+	assert.equal(claim([entry], 2, "c").used, 5, "the whole stack keeps all of them");
 });

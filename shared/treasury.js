@@ -204,7 +204,9 @@ export function takeEntry (items, {itemId, bagId = null, qty}) {
 	if (typeof qty !== "number" || !Number.isSafeInteger(qty) || qty < 1) throw new TreasuryError("quantity must be a whole number of at least 1");
 	if (qty > item.qty) throw new TreasuryError(`Only ${item.qty} left in the treasury`, {status: 409, code: "conflict"});
 	const rest = qty === item.qty ? items.filter(i => i !== item) : items.map(i => (i === item ? {...item, qty: item.qty - qty} : i));
-	return {items: rest, taken: {...item, qty}, bag: null};
+	// A stack has one counter. A part that leaves is fresh, and the spent charges stay with the rest.
+	const {used, ...fresh} = item;
+	return {items: rest, taken: {...(qty < item.qty ? fresh : item), qty}, bag: null};
 }
 
 /** Changes to an item. Only the fields in the request change. */
@@ -262,7 +264,7 @@ export function creditCoins (charData, coins) {
 
 /**
  * The character with `qty` of a loot item in its inventory. Input is not changed.
- * An item with a key from the item index becomes a normal entry (and joins an entry of the same item).
+ * An item with a key from the item index becomes a normal entry. It joins an entry of the same item with the same note.
  * An item without a key becomes a custom item with the note as its description.
  * A spell scroll keeps its spell, and joins only a scroll with the same spell.
  * `bag` makes a new entry that is a bag. `container` is the id of the bag that the item goes into.
@@ -276,8 +278,9 @@ export function creditItem (charData, item, qty, entryId, {bag = false, containe
 	const spent = id => next.state?.resourcesUsed?.[chargeId(id)] > 0;
 	// What the owner changed about the item comes back with it.
 	const own = {...(item.renamed ? {name: item.name} : {}), ...(item.ownWeight === undefined ? {} : {weight: item.ownWeight})};
+	// A note belongs to its own item, so only entries with the same note join.
 	if (item.key && !bag && !item.used && !isChanged(own)) {
-		const same = inv.find(e => e.ref === item.key && (e.spell ?? null) === (item.spell ?? null) && !e.custom && !e.variant && !e.bag && (e.container ?? null) === container && !inv.some(x => x.container === e.id) && !spent(e.id) && !isChanged(e));
+		const same = inv.find(e => e.ref === item.key && (e.spell ?? null) === (item.spell ?? null) && !e.custom && !e.variant && !e.bag && (e.container ?? null) === container && !inv.some(x => x.container === e.id) && !spent(e.id) && (e.notes || null) === (item.note || null) && !isChanged(e));
 		if (same) {
 			const n = (same.qty ?? 1) + qty;
 			if (n > TREASURY_LIMITS.itemQty) throw new TreasuryError("the character cannot carry that many");

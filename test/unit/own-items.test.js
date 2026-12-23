@@ -102,3 +102,9 @@ test("own names and weights go through the treasury, the shop and a Foundry file
 	const entry = again.inventory.find(e => e.ref === "longsword|tst");
 	assert.deepEqual([entry.name, entry.weight, entry.notes], ["Grandma's blade", 4.5, "Sharp."]);
 });
+
+test("a pack with the quantity 0 has nothing to unpack", () => {
+	const size = qty => evaluate(hero([{id: "p", ref: "test pack|tst", qty}]), idx).sheet.inventory[0].packSize;
+	assert.deepEqual([size(1), size(0)], [4, 0]);
+	assert.equal(unpackEntry(hero([{id: "p", ref: "test pack|tst", qty: 0}]), idx, "p", makeId), null);
+});

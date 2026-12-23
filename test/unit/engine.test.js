@@ -7,7 +7,7 @@ import {fill} from "../../shared/engine/decisions.js";
 import {applyStartingEquipment} from "../../shared/engine/equipment.js";
 import {makeSourceFilter} from "../../shared/engine/sources.js";
 import {randomName, generateBackstory} from "../../shared/engine/generators.js";
-import {validateCharacter, newCharacter} from "../../shared/character.js";
+import {validateCharacter, newCharacter, newState} from "../../shared/character.js";
 
 let idx;
 before(async () => {
@@ -314,3 +314,9 @@ test("weapon mastery offers kinds of weapons: no silvered copies, no blocked sou
 	}
 });
 
+
+test("2014: exhaustion 4 halves the hit point maximum, and the sheet also knows the whole one", () => {
+	const hp = exhaustion => evaluate({...newCharacter({ruleset: "2014"}), abilities: {method: "manual", base: {str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10}}, levels: Array.from({length: 4}, () => ({class: "fighter|tst", hp: null})), state: {...newState(), exhaustion}}, idx).sheet.hp;
+	const whole = hp(3).max;
+	assert.deepEqual([hp(3).whole, hp(4).max, hp(4).whole], [whole, Math.floor(whole / 2), whole]);
+});
