@@ -311,6 +311,7 @@ npm test                     # unit and server tests with synthetic data
 npx playwright install chromium
 npm run test:e2e             # browser tests
 FIVETOOLS_DIR=/path/to/5etools npm run test:realdata   # checks against your own 5etools copy
+npm run test:sheet                                     # loads the official character sheet and fills it
 ```
 
 The tests use synthetic data. The repository never contains 5etools data.

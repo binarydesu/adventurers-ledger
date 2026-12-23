@@ -2,7 +2,7 @@
 import {useEffect, useState} from "react";
 import {Modal, Spinner} from "./ui.jsx";
 import {useT} from "../i18n/index.js";
-import {fillOfficialSheet} from "@shared/sheet-template.js";
+import {fillOfficialSheet, OFFICIAL_SHEET_URL} from "@shared/sheet-template.js";
 import {pdfFileName} from "@shared/sheet-pdf.js";
 import {FORM_LIMITS} from "@shared/pdf-form.js";
 import {downloadPdfBytes} from "../lib/pdf-download.js";
@@ -60,7 +60,7 @@ export function OfficialSheetDialog ({char, result, idx, onClose}) {
 	};
 
 	return <Modal title={t("pdf.official.title")} onClose={onClose}>
-		<p className="small">{t("pdf.official.intro")}</p>
+		<p className="small">{t("pdf.official.intro")} <a href={OFFICIAL_SHEET_URL} target="_blank" rel="noopener noreferrer">{t("pdf.official.get")}</a></p>
 		{saved === undefined ? <Spinner label={t("common.loading")} /> : null}
 		{saved ? <>
 			<p className="small muted">{t(kept ? "pdf.official.saved" : "pdf.official.notSaved", {name: saved.name})}</p>
