@@ -29,12 +29,12 @@ is 0, and the hit points do not change. We found this in the code. The rule text
 1. Is 0 correct for the 2014 rules? The local copy has no text for a minimum there.
 
 **Start:** `shared/engine/rest.js` (`restState`, line 63) and `client/src/components/RestDialog.jsx` (line 37). Both
-places set the minimum now. One place is enough. The line numbers are for commit `d05a089`.
+places set the minimum now. One place is enough. The line numbers are for commit `52891cd`.
 
 ## Comments
 
 2026-12-23:
 
-- This ticket comes from a code review of the commits after `9890d45` up to `d05a089`.
+- This ticket comes from a code review of the commits after `6717de8` up to `52891cd`.
 - The probe is not in the repository.
 - Done. `hitDieHeal` in `rest.js` is the only place with the minimum. 2014 keeps 0, because the local copy names no minimum.

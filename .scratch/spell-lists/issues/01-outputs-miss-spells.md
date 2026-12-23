@@ -76,7 +76,7 @@ and features.
 spell can be missing.
 
 **Start:** `client/src/pages/Print.jsx`, `shared/sheet-pdf.js` and `shared/engine/spell-list.js`. The line numbers
-are for commit `d05a089`.
+are for commit `52891cd`.
 
 ## Comments
 

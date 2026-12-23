@@ -38,12 +38,12 @@ Wand of Magic Detection.
    code and did not test it. The fix must cover this case too.
 
 **Start:** `shared/engine/spell-list.js` (`spellBoxes`, `onSheet`, line 142) and `shared/engine/casting.js`
-(`canRitual`). The line numbers are for commit `d05a089`.
+(`canRitual`). The line numbers are for commit `52891cd`.
 
 ## Comments
 
 2026-12-23:
 
-- This ticket comes from a code review of the commits after `9890d45` up to `d05a089`.
+- This ticket comes from a code review of the commits after `6717de8` up to `52891cd`.
 - The probe is not in the repository.
 - Done. Only a row that the character can cast as a ritual replaces the ritual of the book. This also covers a spell of a species for a 2014 Wizard.

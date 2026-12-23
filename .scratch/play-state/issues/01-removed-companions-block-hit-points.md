@@ -50,7 +50,7 @@ load, a coin change saves, but the damage still fails.
 
 **Start:** `client/src/components/Companions.jsx` (line 247 removes, line 283 adds), `shared/character.js`
 (`validateState`, line 392, and `validateCharacter`) and `shared/engine/companions.js` (`changeCompanionHp`). The
-line numbers are for commit `d05a089`.
+line numbers are for commit `52891cd`.
 
 **Related:** `.scratch/save-conflicts/issues/01-lost-changes-on-save.md` changes how the app saves. A removal of a
 companion must then also remove the field of its hit points.

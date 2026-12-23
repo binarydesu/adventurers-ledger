@@ -28,12 +28,12 @@ We found this in the code and did not test it in a browser.
    is still useful.
 
 **Start:** `client/src/pages/Sheet.jsx` (line 582), `shared/engine/rest.js` (`samePlayState`) and `CHANGELOG.md`
-(line 18). The line numbers are for commit `d05a089`.
+(line 18). The line numbers are for commit `52891cd`.
 
 ## Comments
 
 2026-12-23:
 
-- This ticket comes from a code review of the commits after `9890d45` up to `d05a089`.
+- This ticket comes from a code review of the commits after `6717de8` up to `52891cd`.
 - The probe is not in the repository.
 - Done as proposed: the changelog now says when the button goes away.

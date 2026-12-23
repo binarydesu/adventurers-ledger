@@ -53,13 +53,13 @@ the app must not offer slots for each granted spell.
 
 **Start:** `shared/engine/casting.js` (`WITH_SLOTS`, line 14, and `slotsFit`, line 69),
 `shared/engine/spell-list.js` (`grantUsage`) and `shared/engine/evaluate.js` (`applyAdditionalSpells`). The line
-numbers are for commit `d05a089`.
+numbers are for commit `52891cd`.
 
 ## Comments
 
 2026-12-23:
 
-- This ticket comes from a code review of the commits after `9890d45` up to `d05a089`.
+- This ticket comes from a code review of the commits after `6717de8` up to `52891cd`.
 - The probe is not in the repository.
 - Done. The engine reads the text of the origin (`allowsSlots` in `shared/engine/spell-list.js`), as the owner agreed.
 - The first text search missed some wordings. The new rule allows slots for 39 of 45 species and 46 of 55 feats. We

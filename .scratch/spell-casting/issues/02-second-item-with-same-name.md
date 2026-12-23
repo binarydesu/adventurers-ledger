@@ -39,13 +39,13 @@ Result: The only choice is "dice", and `spent` is "Wand of Test Sparks (1)".
 
 **Start:** `shared/engine/casting.js` (line 57), `shared/engine/actions.js` (`spellResources`, line 212) and
 `shared/engine/evaluate.js` (line 1173 gives only the name of the item to `itemSpells`). The resource already has the
-id of the entry in `origin.entryId`. The line numbers are for commit `d05a089`.
+id of the entry in `origin.entryId`. The line numbers are for commit `52891cd`.
 
 ## Comments
 
 2026-12-23:
 
-- This ticket comes from a code review of the commits after `9890d45` up to `d05a089`.
+- This ticket comes from a code review of the commits after `6717de8` up to `52891cd`.
 - The probe is not in the repository.
 - Done. The Spells tab shows one row for equal items, as proposed. The row holds the inventory entries that can pay
   (`charges` in `grantedRows`), and the dialog has one choice for each of them.

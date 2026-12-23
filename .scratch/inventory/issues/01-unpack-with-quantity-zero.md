@@ -25,12 +25,12 @@ in the code and did not test it in a browser.
 - A unit test covers the quantity 0.
 
 **Start:** `shared/engine/evaluate.js` (`packSize`, line 1466), `client/src/pages/Sheet.jsx` (line 340) and
-`shared/engine/packs.js` (`unpackEntry`). The line numbers are for commit `d05a089`.
+`shared/engine/packs.js` (`unpackEntry`). The line numbers are for commit `52891cd`.
 
 ## Comments
 
 2026-12-23:
 
-- This ticket comes from a code review of the commits after `9890d45` up to `d05a089`.
+- This ticket comes from a code review of the commits after `6717de8` up to `52891cd`.
 - The probe is not in the repository.
 - Done. `packSize` is 0 at the quantity 0, so the row has no button.

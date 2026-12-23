@@ -42,13 +42,13 @@ levels has "or" or "your choice". For some of the other 8, more than one roll ca
 2. Which of the other 8 spells need the same change?
 
 **Start:** `shared/engine/casting.js` (`scaleRules` and `spellRolls`, line 222) and
-`client/src/components/CastDialog.jsx`. The line numbers are for commit `d05a089`.
+`client/src/components/CastDialog.jsx`. The line numbers are for commit `52891cd`.
 
 ## Comments
 
 2026-12-23:
 
-- This ticket comes from a code review of the commits after `9890d45` up to `d05a089`.
+- This ticket comes from a code review of the commits after `6717de8` up to `52891cd`.
 - The probe is not in the repository.
 - Done as proposed, with one button for each type with the higher dice and one with the base dice.
 - The rule needs "or" and "your choice" before the dice in one sentence. We read the texts of all 16 spells of the local copy where more than one roll grows. Only Flame Strike (2014) and Hunger of Hadar (2024) let the player choose. The other 14 raise each roll.

@@ -38,13 +38,13 @@ A test with a local 5etools copy shows the same for a 2024 Cleric 3 with Bless a
 2. Can the player remove the spell in the builder today? We did not test this.
 
 **Start:** `shared/engine/evaluate.js` (the pool "prepared" and `alwaysPrepared`, line 1699) and
-`shared/engine/spell-list.js` (`preparableSpells` and `togglePrepared`). The line numbers are for commit `d05a089`.
+`shared/engine/spell-list.js` (`preparableSpells` and `togglePrepared`). The line numbers are for commit `52891cd`.
 
 ## Comments
 
 2026-12-23:
 
-- This ticket comes from a code review of the commits after `9890d45` up to `d05a089`.
+- This ticket comes from a code review of the commits after `6717de8` up to `52891cd`.
 - The probe is not in the repository.
 - Done as proposed. The engine ignores the old answer. The options of the Pool do not have the always prepared spells, so the builder does not offer them.
 - The same rule applies to a spell that a species or a feat keeps prepared.

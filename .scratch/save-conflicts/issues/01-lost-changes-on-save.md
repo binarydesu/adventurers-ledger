@@ -136,7 +136,7 @@ queue then drops a change that the server did not store.
 `client/src/pages/Sheet.jsx` line 536, `server/api.js` (`getChar`, the `GET` route that removes the journal, the
 routes `PUT` and `PATCH`), `server/treasury.js` (`commit`) and `shared/character.js` (`validateCharacter`). Some
 browser tests in `test/e2e/flows.spec.js` wait for `PUT` or `PATCH` requests. The line numbers are for commit
-`d05a089`.
+`52891cd`.
 
 ## Comments
 

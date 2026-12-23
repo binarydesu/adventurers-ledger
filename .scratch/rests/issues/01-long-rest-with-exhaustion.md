@@ -37,12 +37,12 @@ This error is older than the rest dialog.
    gives the maximum without exhaustion as a separate value.
 
 **Start:** `shared/engine/rest.js` (`restState`, line 70) and `shared/engine/evaluate.js` (line 1421 halves the
-maximum). The line numbers are for commit `d05a089`.
+maximum). The line numbers are for commit `52891cd`.
 
 ## Comments
 
 2026-12-23:
 
-- This ticket comes from a code review of the commits after `9890d45` up to `d05a089`.
+- This ticket comes from a code review of the commits after `6717de8` up to `52891cd`.
 - The probe is not in the repository.
 - Done. The sheet has the maximum without exhaustion as `hp.whole`.
