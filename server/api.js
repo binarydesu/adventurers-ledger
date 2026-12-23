@@ -142,7 +142,9 @@ export function registerApi (router, deps) {
 		if (!ok.includes(access)) throw new HttpError(403, "forbidden", "Not allowed");
 		return {doc, access};
 	};
-	const charListItem = doc => ({id: doc.id, name: doc.data.name, ruleset: doc.data.ruleset, partyId: doc.partyId || null, updatedAt: doc.updatedAt, version: doc.version, summary: doc.summary || null, portrait: doc.data.portrait ? true : false, crest: doc.data.crest || null});
+	/** What the lists need to show the picture. The uploaded picture itself has its own address. */
+	const lookOf = data => ({portrait: Boolean(data.portrait), picture: data.picture || null, avatar: data.avatar || null, crest: data.crest || null});
+	const charListItem = doc => ({id: doc.id, name: doc.data.name, ruleset: doc.data.ruleset, partyId: doc.partyId || null, updatedAt: doc.updatedAt, version: doc.version, summary: doc.summary || null, ...lookOf(doc.data)});
 	/** The journal is private: the DM and the other players of the party get the character without it. */
 	const visibleData = (doc, access) => {
 		const {journal, ...shared} = doc.data;
@@ -154,7 +156,7 @@ export function registerApi (router, deps) {
 		doc.data = next;
 	};
 	const publishCharacter = doc => {
-		if (doc.partyId) live.publish(doc.partyId, "character", {id: doc.id, name: doc.data.name, summary: doc.summary, state: doc.data.state, crest: doc.data.crest || null, version: doc.version});
+		if (doc.partyId) live.publish(doc.partyId, "character", {id: doc.id, name: doc.data.name, summary: doc.summary, state: doc.data.state, look: lookOf(doc.data), version: doc.version});
 	};
 	const usernameOf = id => auth.findUser(id)?.username || "?";
 
@@ -582,7 +584,7 @@ export function registerApi (router, deps) {
 	const partyView = (party, role, user) => {
 		const members = party.members.map(m => {
 			const c = store.characters.get(m.characterId);
-			return c ? {characterId: c.id, userId: m.userId, player: usernameOf(m.userId), name: c.data.name, summary: c.summary, state: c.data.state, portrait: Boolean(c.data.portrait), crest: c.data.crest || null, version: c.version} : null;
+			return c ? {characterId: c.id, userId: m.userId, player: usernameOf(m.userId), name: c.data.name, summary: c.summary, state: c.data.state, ...lookOf(c.data), version: c.version} : null;
 		}).filter(Boolean);
 		return {
 			id: party.id,

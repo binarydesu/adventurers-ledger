@@ -151,7 +151,7 @@ function MemberCard ({m, isDm, onKick, t}) {
 	const pct = max ? Math.max(0, Math.min(100, (cur / max) * 100)) : 0;
 	return <div className="member">
 		<div className="member__head">
-			<CharPortrait id={m.characterId} has={m.portrait} name={m.name} summary={m.summary} crest={m.crest} size={44} />
+			<CharPortrait id={m.characterId} char={m} size={44} />
 			<div className="grow">
 				<div className="card__name" style={{fontSize: 16}}><a href={`#/c/${m.characterId}/sheet`}>{m.name}</a></div>
 				<div className="card__sub">{s.species} · {s.classes} · {m.player}</div>
@@ -202,7 +202,7 @@ export function PartyPage ({id}) {
 		return () => setRollTarget(null);
 	}, [party?.id, party?.role, party?.name, setRollTarget]);
 	const connected = usePartyEvents(id, {
-		character: e => setParty(p => (p ? {...p, members: p.members.map(m => (m.characterId === e.id ? {...m, name: e.name, summary: e.summary, state: e.state, crest: e.crest} : m))} : p)),
+		character: e => setParty(p => (p ? {...p, members: p.members.map(m => (m.characterId === e.id ? {...m, name: e.name, summary: e.summary, state: e.state, ...e.look} : m))} : p)),
 		roll: e => {
 			setLog(l => [e, ...l.filter(x => x.id !== e.id)].slice(0, 200));
 			pushRoll(e);

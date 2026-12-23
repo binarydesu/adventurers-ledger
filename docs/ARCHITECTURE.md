@@ -50,6 +50,8 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - `species.js` finds a species that the player builds from a list of traits. The engine then opens the Pool
   `species:traits`. The Pools `extra:options` and `extra:feats` are for what the game master gives. They have
   `optional`, so they are never an open Decision.
+- `shared/avatar.js` and `shared/crest.js` pick the parts of the pictures. The drawings are in `client/src/lib`. A new
+  value of a part needs an entry in the parts, a drawing and a name in `en.js`. The unit tests check all three.
 - Source policies (allow list or block list) and the ruleset (2014 or 2024) filter every option list.
 
 This separation makes the engine a candidate for reuse in other tools that read 5etools data.

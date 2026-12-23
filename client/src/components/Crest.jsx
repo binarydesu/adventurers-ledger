@@ -1,6 +1,5 @@
 // The picture of a crest. shared/crest.js picks the parts, lib/crest-art.js has the drawings.
 import {useId} from "react";
-import {crestFor} from "@shared/crest.js";
 import {ACCENT_ART, BASE_ART, FIELD_ART, FIGURE_ART, SHIELD_ART, SIDE_ART, TOP_ART} from "../lib/crest-art.js";
 
 export const TINCTURES = {
@@ -68,9 +67,4 @@ export function CrestPicture ({parts, size, className = "", label}) {
 		{Array.isArray(top) ? <Shapes shapes={top} color={parts.top === "horns" || parts.top === "antlers" ? "#e9dcc0" : parts.top === "moon" ? trim : color2 === color1 ? main : color2} trim={trim} width={1.6} />
 			: top ? <g transform={`translate(${60 - top.size / 2} ${30 - top.size}) scale(${top.size / 48})`}><Shapes shapes={FIGURE_ART[top.figure]} color={parts.top === "flame" ? TINCTURES.orange : parts.top === "raven" ? TINCTURES.black : parts.top === "dragon" ? color1 : parts.top === "star" ? trim : TINCTURES.silver} trim={trim} width={2.4} /></g> : null}
 	</svg>;
-}
-
-/** The default picture of a character without a portrait. The parts come from the id, the class and the species. */
-export function Crest ({id, name, classes, species, crest, size}) {
-	return <CrestPicture parts={crestFor({id, name, classes, species, crest})} size={size} className="card__portrait" />;
 }

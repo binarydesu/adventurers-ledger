@@ -171,46 +171,80 @@ test("sheet on a phone: the values fit above the tabs, and the tabs stay in view
 });
 
 test("sheet: change the character picture", async () => {
-	// An 8×8 PNG. The browser converts it to WebP or JPEG before the upload.
-	// Without a picture the sheet shows the crest of the character, and the roster card shows it too.
-	await expect(page.locator(".sheet-head svg.crest")).toBeVisible();
-	const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4YaOBFTEMLQkAdntLARs7+acAAAAASUVORK5CYII=", "base64");
-	const change = page.locator(".sheet-head").getByRole("button", {name: "Change the picture or the crest"});
-	const dialog = page.getByRole("dialog", {name: "Picture and crest"});
+	// Without a choice, the sheet shows a drawn character.
+	const head = page.locator(".sheet-head");
+	const drawn = head.locator("canvas.avatar");
+	const pixels = place => place.evaluate(c => c.toDataURL());
+	await expect(drawn).toBeVisible();
+	const automatic = await pixels(drawn);
+	const change = head.getByRole("button", {name: "Change the picture of the character"});
+	const dialog = page.getByRole("dialog", {name: "Picture of the character"});
+	const kind = name => dialog.getByRole("group", {name: "Kind of picture"}).getByRole("button", {name, exact: true});
+	const use = async () => {
+		await dialog.getByRole("button", {name: "Use this picture"}).click();
+		await expect(dialog).toHaveCount(0);
+	};
+	// The player picks two parts, and the dice change the others.
 	await change.click();
-	await dialog.locator("input[type=file]").setInputFiles({name: "me.png", mimeType: "image/png", buffer: png});
-	await expect(page.locator(".sheet-head img.card__portrait")).toBeVisible();
+	await dialog.getByRole("button", {name: "Clothes", exact: true}).click();
+	await dialog.getByRole("group", {name: "On the head"}).getByRole("button", {name: "Crown"}).click();
+	await dialog.getByRole("group", {name: "First color"}).getByRole("button", {name: "Teal"}).click();
+	for (let i = 0; i < 3; i++) await dialog.getByRole("button", {name: "Roll a new look"}).click();
+	await dialog.getByRole("button", {name: "Idea 3"}).click();
+	await expect(dialog.getByRole("group", {name: "On the head"}).getByRole("button", {name: "Crown"})).toHaveAttribute("aria-pressed", "true");
+	await expect(dialog.getByRole("group", {name: "First color"}).getByRole("button", {name: "Teal"})).toHaveAttribute("aria-pressed", "true");
+	const chosen = await pixels(dialog.locator("canvas.crest-edit__big"));
+	await use();
+	expect(await pixels(drawn)).toBe(chosen);
+	expect(chosen).not.toBe(automatic);
 	await page.waitForTimeout(1500); // the sheet saves after a short delay
 	await page.reload();
-	await expect(page.locator(".sheet-head img.card__portrait")).toBeVisible();
+	await expect(drawn).toBeVisible();
+	expect(await pixels(drawn)).toBe(chosen);
+
+	// An uploaded picture: an 8×8 PNG. The browser converts it to WebP or JPEG before the upload.
+	const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4YaOBFTEMLQkAdntLARs7+acAAAAASUVORK5CYII=", "base64");
 	await change.click();
-	await dialog.getByRole("button", {name: "Remove"}).click();
-	await expect(page.locator(".sheet-head img.card__portrait")).toHaveCount(0);
-	// The crest shows up in the same window. The player picks one part, and the dice change the others.
-	const face = page.locator(".sheet-head .portrait-picker__btn svg.crest");
-	const automatic = await face.innerHTML();
-	await dialog.getByRole("combobox", {name: "Figure", exact: true}).selectOption("owl");
-	await dialog.locator("[data-part=color1]").getByRole("button", {name: "Teal"}).click();
-	for (let i = 0; i < 3; i++) await dialog.getByRole("button", {name: "Roll a new crest"}).click();
-	await dialog.getByRole("button", {name: "Idea 3"}).click();
-	await expect(dialog.getByRole("combobox", {name: "Figure", exact: true})).toHaveValue("owl");
-	await expect(dialog.locator("[data-part=color1]").getByRole("button", {name: "Teal"})).toHaveAttribute("aria-pressed", "true");
-	const top = await dialog.getByRole("combobox", {name: "On the shield"}).inputValue();
-	await dialog.getByRole("button", {name: "Use this crest"}).click();
-	await expect(dialog).toHaveCount(0);
+	await kind("Own picture").click();
+	await expect(dialog.getByRole("button", {name: "Use this picture"})).toBeDisabled();
+	await dialog.locator("input[type=file]").setInputFiles({name: "me.png", mimeType: "image/png", buffer: png});
+	await use();
+	await expect(head.locator("img.card__portrait")).toBeVisible();
 	await page.waitForTimeout(1500);
 	await page.reload();
-	await expect(page.locator(".sheet-head svg.crest")).toBeVisible();
+	await expect(head.locator("img.card__portrait")).toBeVisible();
+
+	// The crest. The drawn character and the uploaded picture stay for later.
 	await change.click();
+	await kind("Crest").click();
+	await dialog.getByRole("combobox", {name: "Figure", exact: true}).selectOption("owl");
+	await dialog.locator("[data-part=color1]").getByRole("button", {name: "Teal"}).click();
+	await dialog.getByRole("button", {name: "Roll a new crest"}).click();
+	await dialog.getByRole("button", {name: "Idea 3"}).click();
 	await expect(dialog.getByRole("combobox", {name: "Figure", exact: true})).toHaveValue("owl");
+	const top = await dialog.getByRole("combobox", {name: "On the shield"}).inputValue();
+	await use();
+	await page.waitForTimeout(1500);
+	await page.reload();
+	await expect(head.locator("svg.crest")).toBeVisible();
+	await change.click();
+	await expect(kind("Crest")).toHaveAttribute("aria-pressed", "true");
 	await expect(dialog.getByRole("combobox", {name: "On the shield"})).toHaveValue(top);
-	await dialog.getByRole("button", {name: "Back to the automatic crest"}).click();
-	await dialog.getByRole("button", {name: "Use this crest"}).click();
-	// The order of the attributes can change after an update, and each drawing has its own clip id.
-	const plain = html => html.replace(/clip-path="[^"]*"|clipPath id="[^"]*"/g, "").split("<").map(tag => tag.split(/(?<=") |>|\/| (?=[a-z-]+=")/).filter(Boolean).sort().join(" ")).join("<");
-	await expect.poll(async () => plain(await face.innerHTML())).toBe(plain(automatic));
+	await kind("Own picture").click();
+	await expect(dialog.getByRole("img", {name: "Own picture"})).toBeVisible();
+	await dialog.getByRole("button", {name: "Remove"}).click();
+	await kind("Character").click();
+	expect(await pixels(dialog.locator("canvas.crest-edit__big"))).toBe(chosen);
+	await dialog.getByRole("button", {name: "Back to the automatic picture"}).click();
+	await use();
+	expect(await pixels(drawn)).toBe(automatic);
 	await page.waitForTimeout(1200);
-	await expect(page.locator(".sheet-head svg.crest")).toBeVisible();
+	// The list of all characters shows the same picture.
+	const sheet = page.url();
+	await page.goto("/#/");
+	await expect(page.locator(".cards canvas.avatar").first()).toBeVisible();
+	await page.goto(sheet);
+	await expect(drawn).toBeVisible();
 });
 
 test("species: one decision for the variant, large pictures, and a comparison", async ({browser}) => {

@@ -76,9 +76,9 @@ function draw (seed, part) {
 	return (h ^ (h >>> 16)) >>> 0;
 }
 
-const pick = (list, seed, part) => list[draw(seed, part) % list.length];
+export const pick = (list, seed, part) => list[draw(seed, part) % list.length];
 /** True for about `percent` of 100 seeds. */
-const chance = (percent, seed, part) => draw(seed, `${part}?`) % 100 < percent;
+export const chance = (percent, seed, part) => draw(seed, `${part}?`) % 100 < percent;
 
 /** The figures for a class line such as "Fighter 5 / Wizard 2". Every figure for a class that is not in the list. */
 export function classFigures (classes) {

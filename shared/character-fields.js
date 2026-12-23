@@ -9,7 +9,7 @@
 
 /** One field each, with one value. */
 const WHOLE = [
-	"name", "ruleset", "sourcePolicy", "abilities", "species", "background", "levels", "startingGear", "actionList", "portrait", "crest",
+	"name", "ruleset", "sourcePolicy", "abilities", "species", "background", "levels", "startingGear", "actionList", "portrait", "crest", "avatar", "picture",
 	"state.hp.current", "state.hp.temp", "state.deathSaves", "state.pactUsed", "state.exhaustion", "state.concentration", "state.inspiration", "state.wildShape",
 ];
 /** Each key is a field. The spell slots are an array, and each index is a key. */
