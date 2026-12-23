@@ -5,9 +5,10 @@ import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers.mjs";
 import {classFeatureId, parseClassFeatureRef} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {castingTimes, grantUsage, parseAttachedSpells, prepareRule, spellBoxes, preparableSpells, togglePrepared} from "../../shared/engine/spell-list.js";
+import {allowsSlots, castingTimes, grantUsage, parseAttachedSpells, prepareRule, spellBoxes, preparableSpells, togglePrepared} from "../../shared/engine/spell-list.js";
+import {castChoices, defaultChoice} from "../../shared/engine/casting.js";
 import {makeSourceFilter} from "../../shared/engine/sources.js";
-import {newCharacter} from "../../shared/character.js";
+import {newCharacter, newState} from "../../shared/character.js";
 import en from "../../client/src/i18n/en.js";
 
 let idx;
@@ -351,4 +352,49 @@ test("a wizard with Ritual Adept can cast the unprepared rituals of the spellboo
 	assert.deepEqual(marks(rowsFor(boxes[0].groups, "practice spell a|tst")[0]), {name: "", type: "spellbook", usage: ["ritual"]});
 	// Without the feature, an unprepared spell of the book has no row.
 	assert.equal(rowsFor(spellBoxes(evaluate(c, idx), idx).boxes[0].groups, "practice spell a|tst").length, 0);
+});
+
+test("the text of an origin says whether its spells also work with spell slots", () => {
+	const says = text => allowsSlots([{type: "entries", name: "Gift", entries: [text]}]);
+	assert.equal(says("You can also cast the spell using any spell slots you have of the appropriate level."), true);
+	assert.equal(says("You can also cast these spells using {@variantrule spell slots|TST} you have."), true);
+	assert.equal(says("You can also use any spell slots you have to cast the spell."), true);
+	assert.equal(says("If you have spell slots of 2nd level or higher, you can cast this spell with them."), true);
+	assert.equal(says("You can cast it once without a spell slot, and you regain the ability after a long rest."), false);
+	assert.equal(says("You can cast it once using a test spell slot."), false);
+	assert.equal(allowsSlots(undefined), false);
+});
+
+test("a granted spell with a free use also offers spell slots, but only where the text allows them", () => {
+	const gifted = text => {
+		const races = new Map(idx.races);
+		races.set("testling|tst", {...idx.races.get("testling|tst"), entries: [text], additionalSpells: [{innate: {_: {daily: {1: ["veil|tst"]}, will: ["quick word|tst"]}}}]});
+		return {...idx, races};
+	};
+	const choicesOf = (char, data, key = "veil|tst") => {
+		const result = evaluate(char, data);
+		const {boxes, other} = spellBoxes(result, data);
+		const [row] = rowsFor([...boxes.flatMap(b => b.groups), ...(other?.groups || [])], key);
+		return {row, ...castChoices({spell: data.spells.get(key), row, sheet: result.sheet, state: char.state, ruleset: char.ruleset})};
+	};
+	const ids = r => r.choices.map(c => c.id);
+	const open = gifted("You can cast it once without a spell slot. You can also cast it using any spell slots you have.");
+	const closed = gifted("You can cast it once without a spell slot.");
+	const spent = {...newState(), resourcesUsed: {"res:spell:veil-tst": 1}};
+	const wizard = state => wizard3({species: {key: "testling|tst"}, pools: {}, state});
+
+	const fresh = choicesOf(wizard(newState()), open);
+	assert.deepEqual(fresh.row.usage.map(u => u.id), ["longRest", "slots"]);
+	assert.deepEqual(ids(fresh), ["use:res:spell:veil-tst", "slot:1", "slot:2", "dice"]);
+	assert.equal(defaultChoice(fresh.choices).id, "use:res:spell:veil-tst", "the free use is the first choice");
+	assert.equal(defaultChoice(choicesOf(wizard(spent), open).choices).id, "slot:1", "the slots stay after the free use");
+	// A spell at will costs nothing, so it has no note about slots.
+	assert.deepEqual(choicesOf(wizard(newState()), open, "quick word|tst").row.usage.map(u => u.id), ["will"]);
+
+	const without = choicesOf(wizard(spent), closed);
+	assert.deepEqual([without.row.usage.map(u => u.id), ids(without)], [["longRest"], ["dice"]]);
+
+	// A character without spell slots gets no note about them and no warning that none is free.
+	const fighter = choicesOf({...wizard(newState()), levels: levels("fighter|tst", 3)}, open);
+	assert.deepEqual([fighter.row.usage.map(u => u.id), ids(fighter), fighter.slotsFit], [["longRest"], ["use:res:spell:veil-tst"], false]);
 });

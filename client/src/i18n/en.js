@@ -1057,6 +1057,7 @@ export default {
 	"sheet.use.ritual": "ritual only",
 	"sheet.use.longRest": "{count}/long rest",
 	"sheet.use.shortRest": "{count}/short rest",
+	"sheet.use.slots": "also with spell slots",
 	"sheet.use.day": "{count}/day",
 	"sheet.use.charge": "{count} charge",
 	"sheet.use.charges": "{count} charges",
