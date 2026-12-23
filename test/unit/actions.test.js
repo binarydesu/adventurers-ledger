@@ -1,7 +1,7 @@
 // The action list: which texts give an action, a bonus action or a reaction, and what the player changes by hand.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {actionItems, actionList, addAction, featureActions, hideAction, rowResources, showAction, spellActions, standardActions, typesOfText} from "../../shared/engine/actions.js";
+import {actionItems, actionList, addAction, featureActions, featureId, hideAction, rowResources, showAction, spellActions, standardActions, typesOfText} from "../../shared/engine/actions.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 
 const feature = (name, entries, extra = {}) => ({name, source: "TST", entries, origin: {type: "feat", name}, ...extra});
@@ -147,7 +147,13 @@ test("items count while they are in use, potions always, and an item is one row 
 	assert.deepEqual(brief(featureActions(sources)), [["action", "Wand Test", null], ["bonus", "Tonic Test", null], ["action", "Grandma's wand", null]]);
 	// The own name of an item does not change what the player hid or added.
 	assert.equal(featureActions(sources)[2].featureId, "old wand test|tst|item");
-	assert.deepEqual(rowResources(featureActions(sources)[0], [{id: "item:w", name: "Wand Test", origin: {type: "item"}}]), ["item:w"]);
+	const counters = ["w", "v"].map(id => ({id: `item:${id}`, name: "Wand Test", origin: {type: "item"}}));
+	assert.deepEqual(rowResources(featureActions(sources)[0], counters), ["item:w"]);
+	// Two equal items are one row with the counters of both, also in a row that the player added.
+	const pair = actionItems([item({entries: ["It hums."]}), item({entries: ["It hums."], chargeId: "item:v"})]);
+	const added = actionList(pair, {added: [{feature: featureId(pair[0]), type: "bonus"}]}).rows;
+	assert.deepEqual(added.map(r => rowResources(r, counters)), [["item:w", "item:v"]]);
+	assert.deepEqual(featureActions(actionItems([item({}), item({chargeId: "item:v"})])).map(r => rowResources(r, counters)), [["item:w", "item:v"]]);
 });
 
 test("a potion that says nothing costs what the rules of the ruleset say, and an oil does not", () => {
@@ -198,7 +204,7 @@ test("spells with a bonus action or a reaction give their own rows", () => {
 	assert.deepEqual(rowResources(rows[0], []), []);
 
 	// A spell of an item that costs an action has a row, unless the text of the item gives an action already.
-	const withRod = spellActions({...result, sheet: {spellcasting: {classes: [block], other: [], itemSpells: [{key: "slow test|tst", origin: {type: "item", name: "Rod Test"}, usage: {id: "charge", count: 1}}]}}}, idx);
+	const withRod = spellActions({...result, sheet: {spellcasting: {classes: [block], other: [], itemSpells: [{key: "slow test|tst", origin: {type: "item", name: "Rod Test", entryId: "r"}, usage: {id: "charge", count: 1}}]}}}, idx);
 	const fromRod = list => list.filter(r => r.name === "Slow Test").map(r => [r.type, r.origin.name]);
 	assert.deepEqual(fromRod(withRod), [["action", "Rod Test"]]);
 	// Its row counts the charges of the item, and a free use of a granted spell counts in its own row.

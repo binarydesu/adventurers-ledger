@@ -2,6 +2,7 @@
 // of the boxes, and the spells that a character could prepare after a long rest. The results hold ids and
 // numbers. The client turns them into text. The data is untrusted, so every field is checked.
 import {ABILITIES, stripTags} from "../util.js";
+import {chargeId} from "./charges.js";
 
 // -------------------------------------------------------------------------------------------------
 // Casting time
@@ -100,9 +101,12 @@ function groupByLevel (rows, idx) {
 	});
 }
 
+const CHARGES = new Set(["charge", "charges"]);
+
 /**
  * One row for each spell of one origin. Two usages of the same spell from the same origin (always prepared, and
  * once per long rest without a slot) are two notes of one row. Another ability or cast level is another row.
+ * Equal items share a row. Its `charges` say which inventory entries can pay for the spell, and how much.
  */
 function grantedRows (grants, box) {
 	const rows = new Map();
@@ -115,10 +119,11 @@ function grantedRows (grants, box) {
 		if (!row) {
 			// The numbers of a row show only when the head of the box does not give them.
 			const differs = Boolean(g.ability) && (!box || g.ability !== box.ability || g.dc !== box.dc || g.attack !== box.attack);
-			row = {id, key: g.key, from, usage: [], castLevel, ability: g.ability, dc: g.dc, attack: g.attack, differs};
+			row = {id, key: g.key, from, usage: [], charges: [], castLevel, ability: g.ability, dc: g.dc, attack: g.attack, differs};
 			rows.set(id, row);
 		}
 		for (const note of g.slots ? [usage, {id: "slots"}] : [usage]) if (!row.usage.some(u => JSON.stringify(u) === JSON.stringify(note))) row.usage.push(note);
+		if (g.origin?.entryId && CHARGES.has(usage.id)) row.charges.push({id: chargeId(g.origin.entryId), count: usage.count || 1});
 	}
 	return [...rows.values()];
 }
