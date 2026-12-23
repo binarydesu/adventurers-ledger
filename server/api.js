@@ -605,7 +605,7 @@ export function registerApi (router, deps) {
 
 	router.add("GET", "/api/parties", async ctx => {
 		const user = requireUser(ctx);
-		const list = store.parties.all().filter(p => partyRole(p, user)).map(p => ({id: p.id, name: p.name, ruleset: p.ruleset, role: partyRole(p, user), dm: usernameOf(p.dmId), members: p.members.length}));
+		const list = store.parties.all().filter(p => partyRole(p, user)).map(p => ({id: p.id, name: p.name, ruleset: p.ruleset, role: partyRole(p, user), dm: usernameOf(p.dmId), members: p.members.length, faces: p.members.slice(0, 8).map(m => store.characters.get(m.characterId)).filter(Boolean).map(c => ({characterId: c.id, name: c.data.name, summary: {classes: c.summary?.classes, species: c.summary?.species}, ...lookOf(c.data)}))}));
 		sendJson(ctx.res, 200, {parties: list});
 	});
 

@@ -91,9 +91,10 @@ export function DiceButton ({onClick, title, label}) {
 	</button>;
 }
 
-export function Confirm ({message, onYes, onNo}) {
+/** A question before a step that is hard to take back. `action` names the step, "Delete" without it. */
+export function Confirm ({message, onYes, onNo, action}) {
 	const t = useT();
-	return <Modal title={t("common.delete")} onClose={onNo} footer={<><button className="btn" onClick={onNo}>{t("common.cancel")}</button><button className="btn btn-danger" onClick={onYes}>{t("common.delete")}</button></>}>
+	return <Modal title={action || t("common.delete")} onClose={onNo} footer={<><button className="btn" onClick={onNo}>{t("common.cancel")}</button><button className="btn btn-danger" onClick={onYes}>{action || t("common.delete")}</button></>}>
 		<p>{message}</p>
 	</Modal>;
 }

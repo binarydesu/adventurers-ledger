@@ -36,7 +36,7 @@ rules. It is a web app: players need only a browser. The project ships no game c
 
 ## Party
 
-- Invite code, live updates and an overview of all characters.
+- Invite code and live updates. Each character has one row with hit points, armor class, initiative, passive values, save DC, spell slots, resources and conditions.
 - Initiative tracker with typed or rolled values, shared and private notes, dice log with secret rolls.
 - Treasury with coins and loot. Players claim what they take, and can put own items and bags in for others.
 - A setting for each party keeps players from adding items on their sheet.

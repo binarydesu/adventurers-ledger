@@ -4,7 +4,7 @@ import {Fragment, useCallback, useEffect, useRef, useState} from "react";
 import {get, post, put, del} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
-import {Confirm, SavedNumber} from "./ui.jsx";
+import {Confirm, Icon, SavedNumber} from "./ui.jsx";
 import {CoinName, COIN_ORDER} from "./Coins.jsx";
 import {ItemForm, EntryName, BagToggle, LootColumns} from "./LootEntry.jsx";
 
@@ -130,7 +130,7 @@ export function LootDrops ({party, onTreasury}) {
 						</button>
 						<span className="grow" />
 						<button type="button" className="btn btn-sm btn-primary" disabled={!drop.entries.length && !money} onClick={() => release(drop.id, {})}>{t("loot.dropAll")}</button>
-						<button type="button" className="btn btn-sm" onClick={() => setConfirm({message: t("loot.deleteConfirm", {name: drop.name}), yes: () => queue(() => del(`${base}/${drop.id}`))})}>{t("loot.delete")}</button>
+						<button type="button" className="btn btn-sm" aria-label={t("loot.deleteName", {name: drop.name})} title={t("loot.deleteName", {name: drop.name})} onClick={() => setConfirm({message: t("loot.deleteConfirm", {name: drop.name}), yes: () => queue(() => del(`${base}/${drop.id}`))})}><Icon name="trash" size={15} /></button>
 					</div>
 					{open ? <div className="loot__body">
 						<div className="row treasury__coins" role="group" aria-label={t("loot.coins")}>

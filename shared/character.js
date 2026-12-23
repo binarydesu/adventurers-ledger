@@ -560,6 +560,7 @@ export function validateSummary (s) {
 	out.spellDc = s.spellDc == null ? null : int(s.spellDc, 0, 99, "summary.spellDc");
 	out.pending = int(s.pending ?? 0, 0, 9999, "summary.pending");
 	out.slots = Array.isArray(s.slots) ? s.slots.slice(0, 9).map((n, i) => int(n, 0, 20, `summary.slots[${i}]`)) : [];
+	out.pact = isObj(s.pact) ? {level: int(s.pact.level, 0, 9, "summary.pact.level"), count: int(s.pact.count, 0, 20, "summary.pact.count")} : null;
 	out.resources = Array.isArray(s.resources) ? s.resources.slice(0, 20).map((r, i) => ({name: str(r?.name ?? "", 80, `summary.resources[${i}].name`) || "", max: int(r?.max ?? 0, 0, 999, `summary.resources[${i}].max`), used: int(r?.used ?? 0, 0, 999, `summary.resources[${i}].used`)})) : [];
 	return out;
 }
