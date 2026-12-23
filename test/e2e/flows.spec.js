@@ -113,27 +113,26 @@ test("sheet: an ability card also rolls the saving throw, and the sign buttons c
 	const cur = page.getByLabel("Current", {exact: true});
 	const max = Number(await cur.inputValue());
 	const damage = page.getByRole("button", {name: "Take damage", exact: true});
-	// First the sign, then the number.
+	const heal = page.getByRole("button", {name: "Heal", exact: true});
+	// A click changes the value at once, also while the field has the focus.
 	await damage.click();
-	await expect(cur).toBeFocused();
-	await cur.press("6");
-	await cur.press("Enter");
-	await expect(cur).toHaveValue(`${max - 6}`);
-	// First the number, then the sign. The number alone would set the value.
+	await expect(cur).toHaveValue(`${max - 1}`);
+	await damage.click();
+	await expect(cur).toHaveValue(`${max - 2}`);
 	await cur.click();
-	await cur.press("2");
+	await heal.click();
+	await expect(cur).toHaveValue(`${max - 1}`);
+	// With a number in the field, the click uses it. The number alone would set the value.
+	await cur.click();
+	await cur.press("7");
 	await damage.click();
 	await expect(cur).toHaveValue(`${max - 8}`);
-	// A sign without a number changes nothing. The other sign replaces it.
-	await damage.click();
-	await page.getByRole("button", {name: "Heal", exact: true}).click();
-	await cur.press("Enter");
-	await expect(cur).toHaveValue(`${max - 8}`);
-	await expect(cur).toHaveAttribute("aria-invalid", "false");
+	// The button decides the direction, also against a typed sign.
 	await cur.click();
-	await cur.press("8");
-	await page.getByRole("button", {name: "Heal", exact: true}).click();
+	await cur.pressSequentially("-8");
+	await heal.click();
 	await expect(cur).toHaveValue(`${max}`);
+	await expect(cur).toHaveAttribute("aria-invalid", "false");
 });
 
 test("sheet on a phone: the values fit above the tabs, and the tabs stay in view", async () => {
@@ -1838,6 +1837,76 @@ test("group signals: the DM calls for a rest and a new level, and the sheet chan
 	await page.reload();
 	await expect(page.locator(".sheet-name")).toHaveText("Ser Test");
 	await expect(signal).toHaveCount(0);
+});
+
+test("encounters: suggest monsters, read the difficulty, keep loot, and send the fight to the initiative", async () => {
+	await page.goto("/#/parties");
+	await page.getByRole("link", {name: "Friday Group"}).click();
+	await page.getByRole("tab", {name: "Encounters"}).click();
+	const panel = page.getByRole("region", {name: "Encounters", exact: true});
+	await panel.getByLabel("Name of the new encounter").fill("Bridge fight");
+	await panel.getByRole("button", {name: "New encounter"}).click();
+	const card = panel.getByRole("region", {name: "Bridge fight"});
+	await expect(card.getByText("Low: up to")).toBeVisible();
+
+	// By hand: two goblins from the monster list. The dialog stays open and counts them.
+	await card.getByRole("button", {name: "+ Add monsters"}).click();
+	const dialog = page.getByRole("dialog");
+	await dialog.getByPlaceholder("Search monsters...").fill("test goblin");
+	const row = dialog.locator("tr", {hasText: "Test Goblin"});
+	await row.getByRole("button", {name: "+ Add"}).click();
+	await expect(dialog.locator(".picker__chosen")).toHaveText("1× Test Goblin");
+	await row.getByRole("button", {name: "+ Add"}).click();
+	await expect(dialog.locator(".picker__chosen")).toHaveText("2× Test Goblin");
+	await dialog.getByRole("button", {name: "Done"}).click();
+	const goblin = card.locator(".enc-monsters tr", {hasText: "Test Goblin"});
+	await goblin.getByRole("button", {name: "One more: Test Goblin"}).click();
+	await expect(goblin.locator(".enc-count b")).toHaveText("3");
+	await expect(card.locator(".loot__head")).toContainText("Monsters: 3");
+	await expect(card.locator(".loot__head .pill")).toBeVisible();
+	await expect(card.getByText("Benchmark: the challenge ratings add up to 0.75.")).toBeVisible();
+
+	// A guest makes the group stronger, and an idea goes into the note.
+	const limits = card.locator(".enc-scale .row");
+	const before = await limits.textContent();
+	await card.getByLabel("Not in the app:").selectOption("5");
+	await card.locator(".enc-group__add").getByRole("button", {name: "Add"}).click();
+	await expect(card.getByRole("button", {name: "Remove the guest of level 5"})).toBeVisible();
+	expect(await limits.textContent()).not.toBe(before);
+	await card.getByRole("button", {name: "Add an idea"}).click();
+	await expect(card.getByLabel("Place and notes")).not.toHaveValue("");
+
+	// Suggested loot becomes a normal loot drop with the name of the encounter.
+	await card.getByRole("button", {name: "Suggest loot"}).click();
+	await card.getByRole("button", {name: "Keep as prepared loot"}).click();
+	await card.getByRole("button", {name: "Show the loot"}).click();
+	const drop = page.locator(".loot").getByRole("region", {name: "Bridge fight"}).filter({has: page.getByRole("button", {name: "Drop all"})});
+	await expect(drop.getByRole("group", {name: "Coins of this loot drop"})).toBeVisible();
+	await expect(drop.locator("tbody tr").first()).toBeVisible();
+	await drop.getByRole("button", {name: "Delete Bridge fight"}).click();
+	await page.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
+	await expect(drop).toHaveCount(0);
+
+	// All of it is still there after a reload.
+	await page.reload();
+	await page.getByRole("tab", {name: "Encounters"}).click();
+	await expect(goblin.locator(".enc-count b")).toHaveText("3");
+	await expect(card.getByRole("button", {name: "Suggest loot"})).toBeVisible();
+
+	// The fight goes to the initiative list, with the characters of the group.
+	await card.getByRole("button", {name: "To the initiative"}).click();
+	const list = page.locator(".init-list");
+	for (const name of ["Test Goblin 1", "Test Goblin 2", "Test Goblin 3", "Ser Test"]) await expect(list.getByText(name, {exact: true})).toBeVisible();
+	await page.getByRole("button", {name: "Empty the list"}).click();
+	await page.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
+	await expect(list.getByText("Test Goblin 1", {exact: true})).toHaveCount(0);
+
+	await page.goto("/#/parties");
+	await page.getByRole("link", {name: "Friday Group"}).click();
+	await page.getByRole("tab", {name: "Encounters"}).click();
+	await card.getByRole("button", {name: "Delete Bridge fight"}).click();
+	await page.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
+	await expect(card).toHaveCount(0);
 });
 
 test("loot drops and the shop: a player sees neither, and a dropped bag opens in the treasury", async ({browser}) => {

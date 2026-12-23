@@ -460,6 +460,8 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 		{id: "e".repeat(8) + "item", name: "Heirloom", qty: 1, note: "old", key: null, weight: 4},
 	]}];
 	doc.loot = loot;
+	const encounters = [{id: "f".repeat(8) + "enco", version: 2, name: "Bridge", monsters: [{key: "test goblin|tst", name: "Test Goblin", cr: "1/4", count: 4}], note: "Fog", absent: [], guests: [3], lootId: loot[0].id}];
+	doc.encounters = encounters;
 	doc.playersAddItems = false;
 	await app.store.parties.put(doc);
 	const bundle = (await download(admin, true)).buf;
@@ -467,6 +469,7 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 	delete doc.notes;
 	delete doc.treasury;
 	delete doc.loot;
+	delete doc.encounters;
 	delete doc.playersAddItems;
 	await app.store.parties.put(doc);
 	const pv = await preview(admin, bundle);
@@ -476,6 +479,7 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 	assert.deepEqual(back.notes, [note], "the note is back");
 	assert.deepEqual(back.treasury, treasury, "the treasury is back");
 	assert.deepEqual(back.loot, loot, "the prepared loot is back");
+	assert.deepEqual(back.encounters, encounters, "the encounters are back");
 	assert.equal(back.playersAddItems, false, "the switch is back");
 
 	// A forged bundle with a bad note or a bad treasury is refused before anything changes.
@@ -490,6 +494,9 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 		["a note id that is no id", p => (p.notes[0].id = "../x")],
 		["a negative coin", p => (p.treasury.coins.gp = -1)],
 		["a loot drop with a bag in a bag", p => (p.loot[0].entries[0].contents[0].contents = [])],
+		["an encounter with too many monsters", p => (p.encounters[0].monsters[0].count = 1000)],
+		["two encounters with one id", p => p.encounters.push(p.encounters[0])],
+		["encounters that are no list", p => (p.encounters = {})],
 		["a variant without a base item", p => delete p.loot[0].entries[0].contents[0].base],
 		["a coin that is no number", p => (p.treasury.coins.gp = "many")],
 		["a coin type that does not exist", p => (p.treasury.coins.zz = 5)],

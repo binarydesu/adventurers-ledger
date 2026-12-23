@@ -50,6 +50,8 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
   window rolls new crests and changes each part.
 - Loot drops: the game master prepares coins, items and bags before the session, and drops them into the
   party treasury after the fight. Players open the bags and claim what is inside.
+- Encounter planner: the game master puts monsters against the group and sees how hard the fight is. The app
+  suggests monsters and loot from your data, and sends the fight to the initiative tracker.
 - An equipment shop for the game master in the builder: buy items with the coins of the
   character, at the prices of your data. Players do not see the shop.
 - Printable character sheet and a PDF download of the sheet (the browser builds the file).
@@ -325,6 +327,7 @@ npx playwright install chromium
 npm run test:e2e             # browser tests
 npm run build:static && npm run test:static   # the static edition
 FIVETOOLS_DIR=/path/to/5etools npm run test:realdata   # checks against your own 5etools copy
+npm run test:sheet                                     # loads the official character sheet and fills it
 ```
 
 The tests use synthetic data. The repository never contains 5etools data.

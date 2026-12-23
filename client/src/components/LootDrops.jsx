@@ -1,59 +1,37 @@
 // Prepared loot of the game master. Only the game master sees this panel, and the server sends the drops to
 // nobody else. "Drop" moves loot into the party treasury, where the players see it and claim it.
-import {Fragment, useCallback, useEffect, useRef, useState} from "react";
-import {get, post, put, del} from "../lib/api.js";
+import {Fragment, useEffect, useState} from "react";
+import {post, put, del} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
+import {useSavedList} from "../lib/saved-list.js";
 import {useT} from "../i18n/index.js";
 import {Confirm, Icon, SavedNumber} from "./ui.jsx";
 import {CoinName, COIN_ORDER} from "./Coins.jsx";
 import {ItemForm, EntryName, BagToggle, LootColumns} from "./LootEntry.jsx";
+import {LootGenerator} from "./LootGenerator.jsx";
 
-export function LootDrops ({party, onTreasury}) {
+/**
+ * `onDrops` gets each new list. `opened` is {id}: a drop that the encounter planner made or wants to show. Each new
+ * object loads the list again and opens the drop.
+ */
+export function LootDrops ({party, onTreasury, onDrops, opened}) {
 	const t = useT();
 	const {toast} = useApp();
 	const base = `/api/parties/${party.id}/loot`;
-	const [drops, setDrops] = useState(null);
 	const [name, setName] = useState("");
 	const [openDrops, setOpenDrops] = useState({});
 	const [openBags, setOpenBags] = useState({});
 	const [confirm, setConfirm] = useState(null);
-	// Changes run one after another, and each starts from the latest answer of the server.
-	const latest = useRef([]);
-	const chain = useRef(Promise.resolve());
-
-	const show = useCallback(next => {
-		latest.current = next;
-		setDrops(next);
-	}, []);
-	const load = useCallback(async () => {
-		try {
-			show((await get(base)).drops);
-		} catch (e) {
-			toast(e.message, "error");
-		}
-	}, [base, show, toast]);
+	const {list: drops, latest, queue, reload} = useSavedList(base, "drops", res => res.treasury && onTreasury(res.treasury));
 	useEffect(() => {
-		load();
-	}, [load]);
+		if (drops) onDrops?.(drops);
+	}, [drops, onDrops]);
+	useEffect(() => {
+		if (!opened) return;
+		setOpenDrops(o => ({...o, [opened.id]: true}));
+		reload();
+	}, [opened, reload]);
 
-	/** Queue one request. Resolves to the answer of the server, or to null when it refused. */
-	const queue = request => {
-		const next = chain.current.then(async () => {
-			try {
-				const res = await request(latest.current);
-				if (!res) return null;
-				show(res.drops);
-				if (res.treasury) onTreasury(res.treasury);
-				return res;
-			} catch (e) {
-				toast(e.message, "error");
-				await load();
-				return null;
-			}
-		});
-		chain.current = next;
-		return next;
-	};
 	/** Store a changed drop. `change` gets the latest drop and returns the fields that differ. */
 	const save = (id, change) => queue(list => {
 		const drop = list.find(d => d.id === id);
@@ -66,15 +44,17 @@ export function LootDrops ({party, onTreasury}) {
 		});
 		if (res) toast(t("loot.dropped"), "success");
 	};
-	const create = async e => {
-		e.preventDefault();
-		if (!name.trim()) return;
+	const add = async drop => {
 		const known = new Set(latest.current.map(d => d.id));
-		const res = await queue(() => post(base, {name: name.trim()}));
-		if (!res) return;
-		setName("");
+		const res = await queue(() => post(base, drop));
+		if (!res) return false;
 		const made = res.drops.find(d => !known.has(d.id));
 		if (made) setOpenDrops(o => ({...o, [made.id]: true}));
+		return true;
+	};
+	const create = async e => {
+		e.preventDefault();
+		if (name.trim() && await add({name: name.trim()})) setName("");
 	};
 
 	if (!drops) return null;
@@ -120,6 +100,13 @@ export function LootDrops ({party, onTreasury}) {
 				<input type="text" maxLength={80} required placeholder={t("loot.newPlaceholder")} aria-label={t("loot.newName")} value={name} onChange={e => setName(e.target.value)} className="grow" />
 				<button className="btn btn-sm btn-primary">{t("loot.create")}</button>
 			</form>
+			<details className="loot__suggest mb"><summary>{t("gen.title")}</summary>
+				<LootGenerator party={party} onKeep={async loot => {
+					const done = await add({name: name.trim() || t("gen.name"), ...loot});
+					if (done) setName("");
+					return done;
+				}} />
+			</details>
 			{drops.length ? drops.map(drop => {
 				const open = openDrops[drop.id] ?? drops.length === 1;
 				const money = COIN_ORDER.some(k => drop.coins[k] > 0);

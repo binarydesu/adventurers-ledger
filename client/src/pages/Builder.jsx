@@ -28,7 +28,7 @@ export const STEPS = ["class", "background", "species", "abilities", "equipment"
 export function stepOf (c) {
 	if ((c.origin?.type === "optionalfeature" || c.origin?.type === "feat" ? c.origin.from : c.origin)?.type === "extra") return "spells";
 	if (c.id === "species:traits") return "species";
-	if (c.kind === "spell" || c.kind === "optionalfeature" || c.kind === "mastery" || c.kind === "expertise") return "spells";
+	if (c.withSpell || c.kind === "spell" || c.kind === "optionalfeature" || c.kind === "mastery" || c.kind === "expertise") return "spells";
 	if (c.id === "abilities") return "abilities";
 	if (c.id === "species") return "species";
 	if (c.id === "background") return "background";

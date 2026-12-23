@@ -115,3 +115,23 @@ test("the server keeps open saves and refuses bad ones", () => {
 	assert.throws(() => validateState({...structuredClone(s), concentrationChecks: [{...s.concentrationChecks[0], damage: -1}]}));
 	assert.throws(() => validateState({...structuredClone(s), concentrationChecks: Array.from({length: CHECK_LIMIT + 1}, () => s.concentrationChecks[0])}));
 });
+
+test("clicks in a row on the minus button are one hit with one save", () => {
+	const s = concentrating();
+	const click = id => {
+		const before = hpSnapshot(s);
+		Object.assign(s, damageWildShape(s, 1, MAX).state);
+		noteHit(s, {id, damage: 1, before, step: true});
+	};
+	click("a");
+	click("b");
+	click("c");
+	assert.deepEqual(pendingChecks(s).map(c => [c.damage, c.before.hp.current, c.after.hp.current]), [[3, 20, 17]]);
+	validateState(s); // The id keeps the form that the server accepts.
+	hit(s, 5);
+	click("d");
+	assert.deepEqual(pendingChecks(s).map(c => c.damage), [3, 5, 1], "a typed hit between the clicks stands alone");
+	s.hp.current = 20;
+	click("e");
+	assert.deepEqual(pendingChecks(s).map(c => c.damage), [3, 5, 1, 1], "a changed value starts a new hit");
+});

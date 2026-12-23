@@ -17,7 +17,8 @@ const isText = v => typeof v === "string";
 const capitalize = s => (s ? s[0].toUpperCase() + s.slice(1) : "");
 
 /**
- * The answer of /api/data/monsters?list=1 as entries: {k, name, source, cr, crNum, type, sizes, hp, speed}.
+ * The answer of /api/data/monsters?list=1 as entries: {k, name, source, cr, crNum, type, sizes, hp, speed, places?,
+ * treasure?, named?, legendary?}.
  * The row format is described at monsterListRows (server/data/monster-stat.js). `speed` has only the ways to
  * move besides walking, so that formProblems can read it.
  */
@@ -25,7 +26,7 @@ export function decodeMonsterList (payload) {
 	const out = [];
 	for (const row of Array.isArray(payload?.monsters) ? payload.monsters : []) {
 		if (!Array.isArray(row)) continue;
-		const [name, source, cr, sizes, type, hp, move, key] = row;
+		const [name, source, cr, sizes, type, hp, move, key, places, treasure, marks] = row;
 		if (!isText(name) || !name || !isText(source) || !source) continue;
 		out.push({
 			k: isText(key) ? key : entKey(name, source),
@@ -37,6 +38,11 @@ export function decodeMonsterList (payload) {
 			sizes: isText(sizes) ? [...sizes].filter(s => SIZES.has(s)) : [],
 			hp: Number.isFinite(hp) ? hp : null,
 			speed: Object.fromEntries([...(isText(move) ? move : "")].filter(c => MOVE_LETTERS.has(c)).map(c => [MOVE_LETTERS.get(c), true])),
+			// Only where the data has it: the places of the monster, its treasure, and whether it is a single person or legendary.
+			...(Array.isArray(places) && places.length ? {places: places.filter(isText)} : {}),
+			...(Array.isArray(treasure) && treasure.length ? {treasure: treasure.filter(isText)} : {}),
+			...(isText(marks) && marks.includes("n") ? {named: true} : {}),
+			...(isText(marks) && marks.includes("l") ? {legendary: true} : {}),
 		});
 	}
 	return out;

@@ -5,7 +5,15 @@
 **Added**
 
 - A prototype of a static edition: the character builder and the sheet as a page of a 5etools site, with its header, menu and night mode, and without a server. The characters stay in the browser, and you can save all of them to a file. See the README.
+- The party page has the tab "Encounters" for the game master. Plan a fight: choose who takes part, add monsters, and see how hard it is.
+  - The difficulty uses the experience point tables of your data, by the 2014 or the 2024 rules. A second line gives the Lazy Encounter Benchmark of Sly Flourish. Hints name known problems, such as one monster alone or more than two monsters for each character.
+  - "Suggest monsters" makes complete fights for a difficulty, a shape, a creature type and a place. "Add an idea" gives an idea for the place.
+  - "To the initiative" puts the characters and the monsters on the initiative list.
+- The app suggests loot from the treasure tables of your data: a hoard, or what the monsters carry. You find it in an encounter and in the prepared loot. A suggestion becomes a normal loot drop, and you can change all of it.
 - Some homebrew books let you build a species from a list of traits. The species step now has this list. One button takes the usual traits, and you can swap each of them. A trait that you can take twice stands on the list again after the first pick. Where the book allows it, you can give up 5 feet of speed for one more trait.
+  - A trait that gives a cantrip from any spell list takes the spellcasting ability from the list of the cantrip. The app asks only when the cantrip stands on lists with different abilities. A second pick also offers a level 1 spell from the same list, with one free use for each long rest.
+- "Official sheet" accepts the character sheet that D&D Beyond offers for download today, and links to it. Before, it accepted only another edition of the file with other field names. `npm run test:sheet` loads the sheet, checks its fields and fills it.
+- A question for a spellcasting ability names the spells that it is for. A decision of a species trait names the trait.
 - The step "Spells & Options" has the part "From your game master". There you add a boon, a transformation, a gift or a feat that your class and level do not give. The entry then works like all others. It is never an open decision.
 - The app reads what an optional feature gives only in its text: skills, tools, weapons, armor, languages, resistances, darkvision, speed, hit points, initiative, armor class and unarmed strikes. It reads only sentences with a clear form.
 - A page that you open while the server builds the data now waits for them. Before, it stayed at "Loading rules data..." until the next reload.
@@ -138,7 +146,7 @@
   - The list of parties shows the pictures of the characters.
 - The character sheet has a new upper part. The hit points, the armor class and the other values for combat stand in flat boxes that no longer grow with the highest one. Each ability card also rolls the saving throw, so the separate list of saving throws is gone. A dot marks a proficient save. "Print", "Download PDF", "Official sheet…" and "Export for Foundry" are in the menu "More".
 - On a phone, the values and the ability cards fit on the first screen, and the attacks follow right after them. The skills have their own tab. The tabs are one line that stays at the top while you scroll. It then also shows your hit points and your armor class. The rests, "Level up" and "Edit build" are in the menu "More".
-- The hit point fields have a "−" and a "+" button for damage and healing, because the number keys of some phones have no sign. You can enter the number before or after the click. The help text opens with the "ⓘ" beside the title.
+- The hit point fields have a "−" and a "+" button that change the hit points at once. A click takes or heals 1 hit point. If a number stands in the field, the click uses that number. Clicks in a row on "−" count as one hit for the concentration save. The help text opens with the "ⓘ" beside the title.
 - The pictures of species, classes, subclasses and backgrounds are larger. A click shows a picture in full size, and small pictures below it show the others. The chosen species has its picture in the builder. A variant or an older version without a picture shows a picture of the same species.
 - The species list shows only the newest version of a species. "Show older versions" shows the others.
 

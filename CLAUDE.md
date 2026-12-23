@@ -21,5 +21,6 @@ Layers and the builder flow: `docs/ARCHITECTURE.md`. Threats and defenses: `SECU
 ## Commands that need setup
 
 - `FIVETOOLS_DIR=/path/to/5etools npm run test:realdata` tests the rules against real data. Without `FIVETOOLS_DIR`, every test skips.
+- `npm run test:sheet` loads the official character sheet from D&D Beyond into memory, checks its fields and fills it. `SHEET_PDF=/path/to/sheet.pdf` uses a local file. Never commit the sheet.
 - Run `npm run build` before `npm run test:e2e`, because the e2e server serves `client/dist`. `E2E_PORT` sets the port. `PW_CHANNEL=chrome` uses the installed Chrome.
 - `npm run build && node scripts/package-portable.mjs` writes the portable zip to `release/`.

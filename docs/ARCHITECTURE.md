@@ -29,6 +29,9 @@ the other layers.
   until the table knows it.
 - If new 5etools data has less than half of the entries of a list, the server keeps the previous bundle.
 - `monster-stat.js` makes one small stat block for each monster (companion cards, Wild Shape forms). It copies only known fields and cuts every text to a size limit. The server sends one stat block per request (`/api/data/monster`), never all of them. It also makes one short row for each monster. The monster browser gets all rows in one compressed answer (`/api/data/monsters?list=1`) and filters them in the browser.
+- `game-tables.js` reads the tables of the encounter planner and the loot generator from the books and from `loot.json`:
+  experience points, encounter budgets, treasure. It finds a table by its caption. The repository has no copy of the
+  numbers. A table that is missing is null. The client then shows only the benchmark, or no loot suggestions.
 - `build-process.js` runs the build in a separate process with memory and time limits. Homebrew that breaks
   a build goes into quarantine, and the server keeps the previous bundle.
 
@@ -52,6 +55,8 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   `optional`, so they are never an open Decision.
 - `shared/avatar.js` and `shared/crest.js` pick the parts of the pictures. The drawings are in `client/src/lib`. A new
   value of a part needs an entry in the parts, a drawing and a name in `en.js`. The unit tests check all three.
+- `encounter.js` rates a fight and suggests monsters. `loot-generator.js` rolls treasure in the form of a loot drop. Both
+  get the tables as an argument. `shared/encounter-plan.js` checks an encounter that the server stores.
 - Source policies (allow list or block list) and the ruleset (2014 or 2024) filter every option list.
 
 This separation makes the engine a candidate for reuse in other tools that read 5etools data.
