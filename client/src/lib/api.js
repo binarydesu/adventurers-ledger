@@ -1,31 +1,8 @@
-// Fetch wrapper for the server API. Always sends the CSRF header; errors become ApiError.
+// The API of the app. `@backend` is the Ledger server, or this browser in the static edition (client/vite.config.js).
+import {request as api} from "@backend";
 
-export class ApiError extends Error {
-	constructor (status, code, message) {
-		super(message || code);
-		this.status = status;
-		this.code = code;
-	}
-}
-
-export async function api (path, {method = "GET", body, signal} = {}) {
-	const headers = {"X-Requested-With": "ledger"};
-	if (body !== undefined) headers["Content-Type"] = "application/json";
-	let res;
-	try {
-		res = await fetch(path, {method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, credentials: "same-origin", signal});
-	} catch (e) {
-		if (e.name === "AbortError") throw e;
-		throw new ApiError(0, "network", "Server not reachable");
-	}
-	if (res.status === 204) return null;
-	let data = null;
-	try {
-		data = await res.json();
-	} catch { /* empty */ }
-	if (!res.ok) throw new ApiError(res.status, data?.error || "error", data?.message || res.statusText);
-	return data;
-}
+export {ApiError} from "./api-error.js";
+export {api};
 
 export const get = (p, o) => api(p, o);
 export const post = (p, body) => api(p, {method: "POST", body: body ?? {}});

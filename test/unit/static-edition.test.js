@@ -1,0 +1,163 @@
+// The static edition: the API that runs in the browser, and the reader for the data files.
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import {createLocalApi, MAX_CHARACTERS} from "../../client/src/backend/static/local-api.js";
+import {FetchLoader} from "../../client/src/backend/static/fetch-loader.js";
+import {SaveQueue} from "../../client/src/lib/save-queue.js";
+import {buildCompendium} from "../../server/data/compendium.js";
+import {newCharacter} from "../../shared/character.js";
+import {diffFields} from "../../shared/character-fields.js";
+import {writeFixtures} from "../fixtures/make-fixtures.mjs";
+
+function setup ({time = Date.parse("2026-01-01T00:00:00Z")} = {}) {
+	const docs = new Map();
+	const clock = {time};
+	const store = {
+		all: async () => [...docs.values()].map(d => structuredClone(d)),
+		get: async id => structuredClone(docs.get(id) || null),
+		update: async (id, change) => {
+			const next = change(structuredClone(docs.get(id) || null));
+			if (next) docs.set(id, structuredClone(next));
+		},
+		delete: async id => docs.delete(id),
+	};
+	const api = createLocalApi({store, siteUrl: "https://site.example/", now: () => clock.time, monsters: async () => ({list: [["Wolf", "TST"]], stats: new Map([["wolf|tst", {name: "Wolf"}]])})});
+	return {api, docs, store, clock, create: async name => (await api("POST", "/api/characters", {data: newCharacter({name})})).character};
+}
+const fails = (promise, status) => assert.rejects(promise, e => e.name === "Error" && e.status === status);
+
+test("create, read, list, clone and delete a character", async () => {
+	const {api, create} = setup();
+	const {id} = await create("Ada");
+	const {character} = await api("GET", `/api/characters/${id}`);
+	assert.equal(character.data.name, "Ada");
+	assert.equal(character.access, "owner");
+	const copy = await api("POST", `/api/characters/${id}/clone`);
+	assert.equal(copy.character.name, "Ada (copy)");
+	assert.equal((await api("GET", "/api/characters")).characters.length, 2);
+	await api("DELETE", `/api/characters/${id}`);
+	await fails(api("GET", `/api/characters/${id}`), 404);
+	await fails(api("DELETE", `/api/characters/${id}`), 404);
+});
+
+test("the save queue of the app works with it, and two tabs do not lose changes", async () => {
+	const {api, create} = setup();
+	const {id, data} = await create("Ada");
+	const tab = () => {
+		const queue = new SaveQueue(body => api("PATCH", `/api/characters/${id}`, body), {setTimer: () => 0, clearTimer: () => {}});
+		queue.loaded(1, 0);
+		return queue;
+	};
+	const [a, b] = [tab(), tab()];
+	a.add(diffFields(data, {...data, name: "Bea"}));
+	b.add(diffFields(data, {...data, details: {...data.details, notes: "Hello"}}));
+	let answer;
+	b.listener.onAnswer = res => (answer = res);
+	await a.flush();
+	await b.flush();
+	const {character} = await api("GET", `/api/characters/${id}`);
+	assert.equal(character.name, "Bea");
+	assert.equal(character.data.details.notes, "Hello");
+	assert.equal(character.version, 3);
+	assert.equal(answer.data.name, "Bea", "the second tab did not know the first change, so it gets the document");
+});
+
+test("bad input is refused, and the stored character stays", async () => {
+	const {api, create} = setup();
+	const {id, data} = await create("Ada");
+	await fails(api("POST", "/api/characters", {data: {name: 5}}), 400);
+	await fails(api("PATCH", `/api/characters/${id}`, {changes: "x"}), 400);
+	await fails(api("PATCH", "/api/characters/unknown00", {changes: []}), 404);
+	assert.deepEqual((await api("GET", `/api/characters/${id}`)).character.data, data);
+	await fails(api("GET", "/api/admin/users"), 404);
+});
+
+test("a storage error has a status that makes the save queue try again", async () => {
+	const {api, store, create} = setup();
+	const {id, data} = await create("Ada");
+	store.update = async () => {
+		throw new Error("QuotaExceededError");
+	};
+	await fails(api("PATCH", `/api/characters/${id}`, {version: 1, sender: "abcdefgh", changes: diffFields(data, {...data, name: "Bea"}).map(c => ({...c, age: 0}))}), 507);
+});
+
+test("a backup adds what is missing, takes newer characters and keeps the others", async () => {
+	const {api, create, clock} = setup();
+	const {id} = await create("Ada");
+	const file = await api("GET", "/api/local/backup");
+	assert.deepEqual(await api("POST", "/api/local/restore", file), {added: 0, updated: 0, kept: 1});
+
+	const newer = structuredClone(file);
+	newer.characters[0].data.name = "Newer";
+	newer.characters[0].updatedAt = new Date(clock.time + 1000).toISOString();
+	assert.deepEqual(await api("POST", "/api/local/restore", newer), {added: 0, updated: 1, kept: 0});
+	assert.deepEqual(await api("POST", "/api/local/restore", file), {added: 0, updated: 0, kept: 1}, "an old file does not replace a newer character");
+	const {character} = await api("GET", `/api/characters/${id}`);
+	assert.equal(character.name, "Newer");
+	assert.equal(character.version, 2);
+
+	await api("DELETE", `/api/characters/${id}`);
+	assert.deepEqual(await api("POST", "/api/local/restore", file), {added: 1, updated: 0, kept: 0});
+});
+
+test("a damaged backup changes nothing", async () => {
+	const {api, create, docs} = setup();
+	await create("Ada");
+	const file = await api("GET", "/api/local/backup");
+	const extra = {...file.characters[0], id: "another00"};
+	for (const bad of [{}, {...file, characters: 5}, {...file, characters: [extra, {...extra, id: "../x"}]}, {...file, characters: [extra, {...extra, id: "third0000", data: {name: 5}}]}, {...file, characters: [{...extra, updatedAt: "never"}]}]) await fails(api("POST", "/api/local/restore", bad), 400);
+	assert.equal(docs.size, 1);
+	const many = Array.from({length: MAX_CHARACTERS}, (_, i) => ({...extra, id: `many${String(i).padStart(4, "0")}`}));
+	await fails(api("POST", "/api/local/restore", {...file, characters: many}), 400);
+	assert.equal(docs.size, 1);
+});
+
+test("monsters answer in the form of the server", async () => {
+	const {api} = setup();
+	assert.deepEqual(await api("GET", "/api/data/monsters?list=1"), {monsters: [["Wolf", "TST"]]});
+	assert.equal((await api("GET", "/api/data/monster?k=Wolf%7CTST")).monster.name, "Wolf");
+	await fails(api("GET", "/api/data/monster?k=none"), 404);
+});
+
+test("the data build gives the same rules data through the reader of the browser", async t => {
+	const root = await fs.mkdtemp(path.join(os.tmpdir(), "ledger-static-"));
+	t.after(() => fs.rm(root, {recursive: true, force: true}));
+	const dir = await writeFixtures(path.join(root, "5etools"));
+	const seen = [];
+	const fetchFile = async url => {
+		const rel = decodeURIComponent(new URL(url).pathname.replace("/sub/data/", ""));
+		seen.push(rel);
+		const text = await fs.readFile(path.join(dir, "data", rel), "utf8").catch(() => null);
+		return {ok: text != null, status: text == null ? 404 : 200, text: async () => text};
+	};
+	const {DataLoader} = await import("../../server/data/loader.js");
+	const viaServer = await buildCompendium(new DataLoader({dir}), []);
+	const full = await buildCompendium(new FetchLoader("https://site.example/sub/data/", {fetchFile}), []);
+	// DataLoader gives the files in the order in which they arrive, so the order of a list says nothing.
+	const sorted = list => list.map(x => JSON.stringify(x)).sort();
+	const plain = ({bundle: {meta, ...rest}}) => Object.fromEntries(Object.entries(JSON.parse(JSON.stringify(rest))).map(([k, v]) => [k, Array.isArray(v) ? sorted(v) : v]));
+	assert.deepEqual(plain(full), plain(viaServer));
+	assert.deepEqual(sorted(full.monsterStats), sorted(viaServer.monsterStats));
+
+	seen.length = 0;
+	const small = await buildCompendium(new FetchLoader("https://site.example/sub/data/", {fetchFile, skip: ["bestiary"]}), []);
+	assert.equal(seen.filter(f => f.startsWith("bestiary")).length, 0);
+	assert.deepEqual(small.warnings, viaServer.warnings);
+	assert.deepEqual(plain(small).class, plain(viaServer).class);
+});
+
+test("a missing file fails with its name, and only an optional one is null", async () => {
+	const loader = new FetchLoader("https://site.example/data/", {fetchFile: async () => ({ok: false, status: 404})});
+	await assert.rejects(loader.loadJson("races.json"), /races\.json: HTTP 404/);
+	assert.equal(await loader.loadJson("races.json", {optional: true}), null);
+	for (const fetchFile of [async () => ({ok: false, status: 503}), async () => {
+		throw new Error("no connection");
+	}]) await assert.rejects(new FetchLoader("https://site.example/data/", {fetchFile}).loadJson("class/class-a.json", {optional: true}), /class-a\.json: (HTTP 503|no connection)/);
+	const evil = new FetchLoader("https://site.example/data/", {fetchFile: async () => ({ok: true, text: async () => "{\"__proto__\": {\"x\": 1}, \"a\": 2}"})});
+	const parsed = await evil.loadJson("a.json");
+	assert.deepEqual(Object.keys(parsed), ["a"]);
+	assert.equal(parsed.x, undefined);
+});

@@ -1,5 +1,6 @@
 // The upper part of the character sheet: the menu for rare actions, the values for combat, the ability cards and the
 // tab bar. On a phone all of it is flat, so the attacks start on the first screen.
+import {pageScroller} from "../lib/page.js";
 import {Fragment, useEffect, useRef, useState} from "react";
 import {useT} from "../i18n/index.js";
 import {ABILITIES, fmtMod, profBonus} from "@shared/util.js";
@@ -141,7 +142,7 @@ export function SheetTabs ({tabs, tab, onTab, narrow, vitals, hp, ac}) {
 		onTab(k);
 		// From the middle of a long tab, the next tab starts at its top.
 		const top = bar.current.parentElement.getBoundingClientRect().top;
-		if (narrow && top < 0) window.scrollTo(0, window.scrollY + top);
+		if (narrow && top < 0) pageScroller().scrollBy(0, top);
 	};
 	return <div className="sheet-tabs no-print" ref={bar}>
 		{narrow && past ? <button type="button" className="mini-vitals" aria-label={t("sheet.miniVitals", {cur: hp.cur, max: hp.max, ac})} onClick={() => window.scrollTo(0, 0)}>

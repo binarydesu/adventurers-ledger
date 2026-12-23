@@ -226,6 +226,13 @@ export default {
 	"data.legal": "This app ships no game content. You are responsible for the data you connect.",
 
 	// Roster
+	// The static edition: a page of a 5etools site, without a server.
+	"local.note": "Your characters are only in this browser. If you clear its data, they are gone. Save them to a file from time to time.",
+	"local.save": "Save all to a file",
+	"local.restore": "Load from a file",
+	"local.restored": "{added} added, {updated} updated, {kept} kept as they are.",
+	"local.tooLarge": "The file is too large.",
+	"local.badFile": "This is not a backup file of this app.",
 	"roster.title": "Your characters",
 	"roster.empty": "No characters yet.",
 	"roster.new": "New character",

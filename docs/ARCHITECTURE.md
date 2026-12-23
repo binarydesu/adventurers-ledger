@@ -78,6 +78,18 @@ This separation makes the engine a candidate for reuse in other tools that read 
 - The styles follow the 5etools look: compact tables, the 5etools color scheme, a night mode.
 - A service worker makes the app installable. It caches the app shell and up to 400 images, but no other API data.
 
+### Static edition
+
+`vite build client --mode static` builds the client without a server. The name `@backend` then means `client/src/backend/static.js` and not `client/src/backend/server.js`. Both files have the same exports.
+
+- A worker runs `buildCompendium` of the server in the browser. `FetchLoader` reads the files from `data/` of the site.
+- The first build leaves out the bestiary. A second build reads it when a page asks for monsters.
+- `local-api.js` answers the API paths that one person needs. It uses the validation and the merge of `shared`.
+- The characters are in IndexedDB. One transaction covers one save, so two tabs do not lose changes.
+- `client/ledger.html` has the frame of a 5etools page and loads its scripts and styles. `client/public-static/ledger/site.css` puts these styles into a cascade layer and takes them back inside `#ledger-app`.
+- The build puts `#ledger-app` before each selector of the app, so the styles of the app do not reach the site. Open dialogs with `portalRoot()`, because they get no styles outside `#ledger-app`.
+- `client/src/lib/edition.js` has the switch `STATIC`. The build leaves out the pages of the server edition.
+
 ## Builder flow
 
 The builder takes ideas from D&D Beyond and from the Plutonium Charactermancer for Foundry VTT:

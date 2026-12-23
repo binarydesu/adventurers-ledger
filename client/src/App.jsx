@@ -1,6 +1,7 @@
 import {useApp} from "./lib/app.jsx";
 import {useRoute, navigate} from "./lib/router.js";
 import {post} from "./lib/api.js";
+import {STATIC} from "./lib/edition.js";
 import {useT} from "./i18n/index.js";
 import {Toasts, Spinner, DieIcon} from "./components/ui.jsx";
 import {DiceLog} from "./components/DiceLog.jsx";
@@ -25,33 +26,28 @@ function Nav ({route}) {
 	const t = useT();
 	const {session, reloadSession, night, setNight, setDiceOpen, diceOpen, setIdx} = useApp();
 	const link = (href, name, label) => <a href={`#${href}`} className={route.name === name ? "active" : ""}>{label}</a>;
-	return <nav className="page__nav no-print">
+	return <nav className="page__nav app-nav no-print">
 		{link("/", "roster", t("nav.roster"))}
-		{link("/parties", "parties", t("nav.parties"))}
-		{link("/tools", "tools", t("nav.tools"))}
-		{link("/homebrew", "homebrew", t("nav.homebrew"))}
+		{STATIC ? null : link("/parties", "parties", t("nav.parties"))}
+		{STATIC ? null : link("/tools", "tools", t("nav.tools"))}
+		{STATIC ? null : link("/homebrew", "homebrew", t("nav.homebrew"))}
 		{session?.user?.role === "admin" ? <>{link("/users", "users", t("nav.users"))}{link("/admin", "admin", t("nav.admin"))}</> : null}
 		<span className="spacer" />
 		<button className="nav-btn" onClick={() => setDiceOpen(!diceOpen)}><DieIcon /> {t("nav.dice")}</button>
-		<button className="nav-btn" onClick={() => setNight(!night)}>{night ? t("nav.day") : t("nav.night")}</button>
+		{STATIC ? null : <><button className="nav-btn" onClick={() => setNight(!night)}>{night ? t("nav.day") : t("nav.night")}</button>
 		<a href="#/account" className={route.name === "account" ? "active" : ""}>{session?.user?.username}</a>
 		<button className="nav-btn" onClick={async () => {
 			await post("/api/logout").catch(() => {});
 			setIdx(null);
 			await reloadSession();
 			navigate("/");
-		}}>{t("nav.logout")}</button>
+		}}>{t("nav.logout")}</button></>}
 	</nav>;
 }
 
-function Page ({route}) {
+/** The pages that need the server, and the tools, which a 5etools site has itself. */
+function ServerPage ({route}) {
 	switch (route.name) {
-		case "roster": return <RosterPage />;
-		case "new": return <NewCharacterPage route={route} />;
-		case "build": return <BuilderPage id={route.params.id} step={route.params.step || "class"} />;
-		case "sheet": return <SheetPage id={route.params.id} />;
-		case "levelup": return <LevelUpPage id={route.params.id} />;
-		case "print": return <PrintPage id={route.params.id} />;
 		case "parties": return <PartiesPage />;
 		case "party": return <PartyPage id={route.params.id} />;
 		case "partySettings": return <PartySettingsPage id={route.params.id} />;
@@ -62,8 +58,27 @@ function Page ({route}) {
 		case "users": return <UsersPage />;
 		case "admin": return <AdminPage />;
 		case "account": return <AccountPage />;
-		default: return <p>Not found. <a href="#/">Back</a></p>;
+		default: return <NotFound />;
 	}
+}
+
+const NotFound = () => <p>Not found. <a href="#/">Back</a></p>;
+
+function Page ({route}) {
+	switch (route.name) {
+		case "roster": return <RosterPage />;
+		case "new": return <NewCharacterPage route={route} />;
+		case "build": return <BuilderPage id={route.params.id} step={route.params.step || "class"} />;
+		case "sheet": return <SheetPage id={route.params.id} />;
+		case "levelup": return <LevelUpPage id={route.params.id} />;
+		case "print": return <PrintPage id={route.params.id} />;
+		default: return STATIC ? <NotFound /> : <ServerPage route={route} />;
+	}
+}
+
+function DataError ({message, onRetry}) {
+	const t = useT();
+	return <div className="alert alert-danger">{message} <button className="btn btn-sm" onClick={onRetry}>{t("common.retry")}</button></div>;
 }
 
 export function App () {
@@ -73,19 +88,20 @@ export function App () {
 
 	let content;
 	if (!session) content = <Spinner label={t("common.loading")} />;
+	else if (STATIC) content = idx ? <Page route={route} /> : dataError ? <DataError message={dataError} onRetry={loadData} /> : <Spinner label={t("data.loading")} />;
 	else if (!session.user && session.unreachable) content = <div className="alert alert-warning" role="alert">{t("app.unreachable")} <button className="btn btn-sm" onClick={reloadSession}>{t("common.retry")}</button></div>;
 	else if (!session.user && session.needsSetup) content = <SetupPage />;
 	else if (!session.user) content = <LoginPage />;
 	else if (session.user.mustChangePassword) content = <ForcePasswordPage />;
 	else if (session.data === "unconfigured") content = session.user.role === "admin" ? <div className="login-box"><DataSourceForm /></div> : <div className="alert alert-warning">{t("data.unconfigured")}</div>;
-	else if (!["admin", "users", "account"].includes(route.name) && !idx) content = dataError ? <div className="alert alert-danger">{dataError} <button className="btn btn-sm" onClick={session.data === "error" ? reloadSession : loadData}>{t("common.retry")}</button></div> : <Spinner label={t("data.loading")} />;
+	else if (!["admin", "users", "account"].includes(route.name) && !idx) content = dataError ? <DataError message={dataError} onRetry={session.data === "error" ? reloadSession : loadData} /> : <Spinner label={t("data.loading")} />;
 	else content = <Page route={route} />;
 
 	return <>
-		<header className="page__header no-print">
+		{STATIC ? null : <header className="page__header no-print">
 			<h1 className="page__title" onClick={() => navigate("/")}>{t("app.name")}</h1>
 			<span className="page__subtitle">{t("app.tagline")}</span>
-		</header>
+		</header>}
 		{session?.user && !session.user.mustChangePassword ? <Nav route={route} /> : null}
 		<main>{content}</main>
 		<DiceLog />

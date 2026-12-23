@@ -1,6 +1,8 @@
 // App-wide state: session, compendium, dice log, toasts, entity popovers, theme.
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from "react";
+import {loadBundle} from "@backend";
 import {get, post, storage} from "./api.js";
+import {STATIC} from "./edition.js";
 import {createIndex} from "@shared/engine/data-index.js";
 import {rollDice} from "@shared/dice.js";
 import {useT} from "../i18n/index.js";
@@ -28,6 +30,7 @@ export function AppProvider ({children}) {
 	const rollTarget = useRef(null); // {partyId, characterId, partyName}
 
 	useEffect(() => {
+		if (STATIC) return; // the 5etools site has its own switch
 		document.documentElement.classList.toggle("night", Boolean(night));
 		storage.set("ledger.night", night);
 	}, [night]);
@@ -53,13 +56,7 @@ export function AppProvider ({children}) {
 	const loadData = useCallback(async () => {
 		setDataError(null);
 		try {
-			const res = await fetch("/api/data/compendium", {credentials: "same-origin", headers: {"X-Requested-With": "ledger"}});
-			if (!res.ok) {
-				const body = await res.json().catch(() => ({}));
-				throw new Error(body.message || res.statusText);
-			}
-			const bundle = await res.json();
-			setIdx(createIndex(bundle));
+			setIdx(createIndex(await loadBundle()));
 		} catch (e) {
 			setDataError(e.message);
 		}

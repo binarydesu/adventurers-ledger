@@ -302,6 +302,19 @@ You can restore the file on the same server or on a new one. See [SECURITY.md](S
 - Docker: get the new files (`git pull`), then run `docker compose up -d --build`.
 - Portable package: extract the new version into a new folder. Copy the `storage` folder and `ledger.env` from the old folder.
 
+## Static edition (prototype)
+
+The static edition needs no Ledger server. It is a page of a 5etools site with the header, the menu and the night mode of that site. It reads the data files of that site.
+
+1. Run `npm run build:static`.
+2. Copy the content of `client/dist-static` into the 5etools site: the page `ledger.html` and the folder `ledger`.
+3. Add the page to the menu in `js/navigation.js` of that site, below "Stat Generator":
+   `this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "ledger.html", aText: "Adventurer's Ledger"});`
+4. Open `ledger.html` on that site.
+
+The characters are only in the browser. The page "Roster" saves all of them to a file and loads them again.
+The static edition has no accounts, no parties, no homebrew and no page "Tools". It does not work from a `file://` address.
+
 ## Development
 
 ```sh
@@ -310,6 +323,7 @@ npm run dev                  # API on :8080, client with hot reload on :5173
 npm test                     # unit and server tests with synthetic data
 npx playwright install chromium
 npm run test:e2e             # browser tests
+npm run build:static && npm run test:static   # the static edition
 FIVETOOLS_DIR=/path/to/5etools npm run test:realdata   # checks against your own 5etools copy
 ```
 

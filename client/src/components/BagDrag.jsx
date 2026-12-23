@@ -7,6 +7,7 @@
 // `data-drop` ("valid" or "over") on the places itself, so the long table does not render again while the pointer moves.
 import {useEffect, useLayoutEffect, useRef, useState} from "react";
 import {createPortal} from "react-dom";
+import {pageScroller, portalRoot} from "../lib/page.js";
 
 const START_DISTANCE = 5; // px. A shorter move is a tap.
 const HOLD_MS = 350; // How long a finger rests on a row before the row moves with it.
@@ -111,7 +112,7 @@ export function BagDrag ({children, canDrop, onDrop, nameOf, placeLabel, outLabe
 			const seconds = Math.min(50, now - (last || now)) / 1000;
 			last = now;
 			const {y} = pointer.current;
-			const top = Math.max(0, document.querySelector(".page__nav")?.getBoundingClientRect().bottom || 0) + SCROLL_ZONE;
+			const top = Math.max(0, document.querySelector(".app-nav")?.getBoundingClientRect().bottom || 0) + SCROLL_ZONE;
 			// The box at the bottom is a target: the zone is above it, and the page stands still while the pointer is on it.
 			const box = bar.current?.getBoundingClientRect();
 			const edge = box ? box.top : window.innerHeight;
@@ -122,9 +123,10 @@ export function BagDrag ({children, canDrop, onDrop, nameOf, placeLabel, outLabe
 			if (armed.up && y < top) depth = -Math.min(1, (top - y) / SCROLL_ZONE);
 			else if (armed.down && y > bottom && (!box || y < edge)) depth = Math.min(1, (y - bottom) / SCROLL_ZONE);
 			if (!depth || !seconds) return;
-			const before = window.scrollY;
-			window.scrollBy({top: Math.sign(depth) * Math.max(1, Math.round(Math.abs(depth) * SCROLL_SPEED * seconds)), behavior: "instant"});
-			if (window.scrollY !== before) aim();
+			const page = pageScroller();
+			const before = page.scrollTop;
+			page.scrollBy({top: Math.sign(depth) * Math.max(1, Math.round(Math.abs(depth) * SCROLL_SPEED * seconds)), behavior: "instant"});
+			if (page.scrollTop !== before) aim();
 		};
 		const begin = () => {
 			active = true;
@@ -230,6 +232,6 @@ export function BagDrag ({children, canDrop, onDrop, nameOf, placeLabel, outLabe
 				<div className="bag-drag-ghost__name">{drag.name}</div>
 				{over === null ? null : <div className="bag-drag-ghost__target">{"→ "}{placeLabel(over)}</div>}
 			</div>
-		</>, document.body) : null}
+		</>, portalRoot()) : null}
 	</div>;
 }

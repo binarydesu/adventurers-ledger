@@ -1,0 +1,29 @@
+/* The styles of the 5etools site, for the page of the static edition.
+   They go into the layer "site", so that they do not change the app: the layer "site-reset" takes them back inside
+   #ledger-app, and the styles of the app are in no layer and so come last. The header and the menu keep all of them. */
+@layer ledger-important, site, site-reset;
+@import url("../css/bootstrap.css") layer(site);
+@import url("../css/fontawesome.css") layer(site);
+@import url("../css/main.css") layer(site);
+
+/* Pictures and drawings keep their attributes for size and color, which "revert" would drop. */
+@layer site-reset {
+	#ledger-app, #ledger-app :where(:not(svg, svg *, img, canvas)) { all: revert; }
+	#ledger-app ::before, #ledger-app ::after { all: revert; }
+}
+
+/* The site marks these class names with !important. Among such rules, the first layer wins. */
+@layer ledger-important {
+	#ledger-app .small { font-size: 12px !important; }
+	#ledger-app .text-danger { color: #a94442 !important; }
+	#ledger-app .text-success { color: var(--c-success) !important; }
+	html.ve-night-mode #ledger-app .text-danger { color: #ff8a80 !important; }
+}
+
+/* The app takes the width of the menu above it, and the whole width on a small screen. */
+.ledger-page { width: 100%; max-width: 1170px; padding: 0; }
+.ledger-page #ledger-app { background: none; }
+@media (min-width: 1200px) {
+	.ledger-page { width: 1140px; }
+	.ledger-page #ledger-app main, .ledger-page #ledger-app .page__nav { padding-left: 0; padding-right: 0; }
+}

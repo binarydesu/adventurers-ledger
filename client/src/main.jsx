@@ -2,6 +2,7 @@ import {Component, StrictMode, useMemo, useState} from "react";
 import {createRoot} from "react-dom/client";
 import {AppProvider} from "./lib/app.jsx";
 import {I18nContext, t, setLanguage, initialLanguage, saveLanguage} from "./i18n/index.js";
+import {STATIC} from "./lib/edition.js";
 import {App} from "./App.jsx";
 import "./styles.css";
 
@@ -63,6 +64,7 @@ createRoot(document.getElementById("root")).render(
 );
 
 // Service worker: installable app + offline app shell. Only in production builds and secure contexts.
-if ("serviceWorker" in navigator && import.meta.env.PROD && window.isSecureContext) {
+// In the static edition, the service worker of the 5etools site is in charge.
+if (!STATIC && "serviceWorker" in navigator && import.meta.env.PROD && window.isSecureContext) {
 	window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
 }

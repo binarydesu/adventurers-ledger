@@ -12,6 +12,7 @@ import {randomName} from "@shared/engine/generators.js";
 import {entKey} from "@shared/util.js";
 import {classKey} from "@shared/engine/data-index.js";
 import {computeSummary} from "../lib/character.js";
+import {STATIC} from "../lib/edition.js";
 import {importCharacterFile, importReportMessage} from "./Roster.jsx";
 import {IntField} from "../components/ui.jsx";
 
@@ -110,12 +111,12 @@ export function NewCharacterPage () {
 		}} />
 		<div className="panel"><div className="panel__body">
 			<div className="row mb">
-				<div className="field"><label htmlFor="nc-party">{t("new.party")}</label>
+				{STATIC ? null : <div className="field"><label htmlFor="nc-party">{t("new.party")}</label>
 					<select id="nc-party" value={partyId} onChange={e => setPartyId(e.target.value)}>
 						<option value="">{t("new.noParty")}</option>
 						{parties.map(p => <option key={p.id} value={p.id}>{p.name} ({p.ruleset})</option>)}
 					</select>
-				</div>
+				</div>}
 				<div className="field"><label htmlFor="nc-rules">{t("new.ruleset")}</label>
 					<select id="nc-rules" value={ruleset} disabled={Boolean(party)} onChange={e => {
 						setRuleset(e.target.value);

@@ -11,7 +11,7 @@ import {FindingsDialog} from "./Findings.jsx";
 function useMenuHeight () {
 	const [height, setHeight] = useState(0);
 	useEffect(() => {
-		const menu = document.querySelector(".page__nav");
+		const menu = document.querySelector(".app-nav");
 		if (!menu) return;
 		const watch = new ResizeObserver(() => setHeight(menu.offsetHeight));
 		watch.observe(menu);

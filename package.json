@@ -11,9 +11,11 @@
   "scripts": {
     "dev": "node scripts/dev.js",
     "build": "vite build client",
+    "build:static": "vite build client --mode static",
     "start": "node server/index.js",
     "test": "node --test --test-reporter=spec \"test/unit/*.test.js\" \"test/server/*.test.js\"",
     "test:e2e": "playwright test --config test/e2e/playwright.config.js",
+    "test:static": "playwright test --config test/static/playwright.config.js",
     "test:realdata": "node --test --test-reporter=spec \"test/realdata/*.test.js\"",
     "lint:deps": "npm audit --omit=dev",
     "test:unit": "node --test --test-reporter=spec \"test/unit/*.test.js\"",
