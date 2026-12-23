@@ -227,6 +227,17 @@ export function PartyPage ({id}) {
 			const r = await post(`/api/parties/${id}/invite`);
 			setParty({...party, inviteCode: r.inviteCode});
 		}}>{t("party.newCode")}</button></div> : null}
+		{isDm && party.members.length ? <div className="row wrap mb party-signals" role="group" aria-label={t("signal.group")}>
+			<span className="small muted">{t("signal.group")}:</span>
+			{["short", "long", "level"].map(kind => <button key={kind} type="button" className="btn btn-sm" title={t("signal.help")} onClick={async () => {
+				try {
+					await post(`/api/parties/${id}/signal`, {kind});
+					toast(t(`signal.sent.${kind}`), "info");
+				} catch (e) {
+					toast(e.message, "error");
+				}
+			}}>{t(`signal.send.${kind}`)}</button>)}
+		</div> : null}
 		{party.members.length ? <div className="party-grid mb">{party.members.map(m => <MemberCard key={m.characterId} m={m} isDm={isDm} t={t} onKick={() => setKick(m)} />)}</div> : <p className="muted">{t("party.noMembers")}</p>}
 		{isDm ? <LootDrops key={party.id} party={party} onTreasury={showTreasury} /> : null}
 		<Treasury party={party} treasury={treasury} onChange={showTreasury} />

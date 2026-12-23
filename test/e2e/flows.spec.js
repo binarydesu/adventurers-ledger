@@ -593,6 +593,14 @@ test("level-up decisions stay visible after they are made", async () => {
 	await expect(page.locator(".sheet-name")).toHaveText("Leveler");
 	await page.getByRole("button", {name: "Level up"}).click();
 	await expect(page.getByText("Level up to 4")).toBeVisible();
+	await expect(page.getByTestId("level-changes")).toContainText(/Hit points: \d+ → \d+/);
+	// The fighter can replace the fighting style. A replacement that is only begun holds the level back.
+	const swap = page.getByTestId("level-swap");
+	await expect(swap).toHaveCount(1);
+	await swap.getByRole("combobox").first().selectOption({index: 1});
+	await expect(page.locator(".btn-primary", {hasText: "Level up"})).toBeDisabled();
+	const style = await swap.getByRole("combobox").nth(1).locator("option").nth(1).textContent();
+	await swap.getByRole("combobox").nth(1).selectOption({index: 1});
 	// A new class names what it needs, also before it is chosen.
 	await expect(page.locator("select option", {hasText: "Wizard (TST) — INT 13"})).toHaveCount(1);
 	await page.locator(".btn-primary", {hasText: "Level up"}).click();
@@ -604,6 +612,9 @@ test("level-up decisions stay visible after they are made", async () => {
 	await expect(page.locator(".choice").first()).toBeVisible();
 	await expect(page.locator(".choice").first().locator("select").first()).toHaveValue(/ability score improvement/i);
 	expect(await page.locator(".choice").count()).toBeGreaterThanOrEqual(before);
+	await page.getByRole("button", {name: "Done"}).click();
+	await page.getByRole("tab", {name: "Features"}).click();
+	await expect(page.locator("details.feature .name", {hasText: style.replace(/ \(.*/, "")}).first()).toBeVisible();
 });
 
 test("level-up: the decisions of the new level stand apart from the older open ones", async () => {
@@ -1397,6 +1408,43 @@ test("party treasury: the DM adds coins and loot, and a character claims them", 
 	// A quick build may start with some gold: the 20 gp from the claim are on top of it.
 	const gp = Number(await page.locator("label", {hasText: "GP"}).locator("input").inputValue());
 	expect(gp).toBeGreaterThanOrEqual(20);
+});
+
+test("group signals: the DM calls for a rest and a new level, and the sheet changes only after a confirmation", async () => {
+	await page.goto("/#/parties");
+	await page.getByRole("link", {name: "Friday Group"}).click();
+	const partyUrl = page.url();
+	const send = page.getByRole("group", {name: "Tell the group"});
+	const openSheet = async () => {
+		await page.goto("/#/");
+		await page.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Sheet"}).click();
+	};
+	const signal = page.getByTestId("party-signal");
+	await send.getByRole("button", {name: "Long rest"}).click();
+	await openSheet();
+	await expect(signal).toContainText("Your DM calls for a long rest.");
+	const hp = page.getByLabel("Current", {exact: true});
+	const full = await hp.inputValue();
+	await hp.fill("-3");
+	await hp.press("Enter");
+	await expect(hp).not.toHaveValue(full);
+	await signal.getByRole("button", {name: "Open the rest"}).click();
+	await page.getByRole("dialog").getByRole("button", {name: "Cancel"}).click();
+	await expect(hp).not.toHaveValue(full);
+	await signal.getByRole("button", {name: "Open the rest"}).click();
+	await page.getByRole("dialog").getByRole("button", {name: "Take long rest"}).click();
+	await expect(hp).toHaveValue(full);
+	await expect(signal).toHaveCount(0);
+
+	// An open sheet shows a new signal at once.
+	const status = await page.evaluate(async id => (await fetch(`/api/parties/${id}/signal`, {method: "POST", headers: {"Content-Type": "application/json", "X-Requested-With": "ledger"}, body: JSON.stringify({kind: "level"})})).status, new URL(partyUrl).hash.split("/")[2]);
+	expect(status).toBe(201);
+	await expect(signal.getByRole("link", {name: "Level up"})).toBeVisible();
+	await signal.getByRole("button", {name: "Dismiss"}).click();
+	await page.waitForTimeout(800);
+	await page.reload();
+	await expect(page.locator(".sheet-name")).toHaveText("Ser Test");
+	await expect(signal).toHaveCount(0);
 });
 
 test("loot drops and the shop: a player sees neither, and a dropped bag opens in the treasury", async ({browser}) => {
@@ -2628,6 +2676,103 @@ test("effects and conditions: the numbers and rolls follow, a critical hit doubl
 	await expect(hp).toHaveValue("1");
 	await expect(saves).toHaveCount(0);
 	await page.reload();
+});
+
+test("potions, ammunition and favorites: a use changes the quantity, and the favorites box does the same as the lists", async () => {
+	await importCharacter({
+		...newCharacter({ruleset: "2024", name: "Thirsty Archer"}), species: {key: "testling|tst"},
+		abilities: {method: "manual", base: {str: 10, dex: 16, con: 14, int: 10, wis: 10, cha: 10}},
+		levels: [1, 2, 3].map(() => ({class: "fighter|tst", hp: null})),
+		inventory: [
+			{id: "bow", ref: "longbow|tst", qty: 1, equipped: true}, {id: "arrows", ref: "test arrow|tst", qty: 1}, {id: "potion", ref: "potion of test healing|tst", qty: 2, container: "pack"},
+			{id: "pack", ref: "test backpack|tst", qty: 1}, {id: "dice", ref: "dice set|tst", qty: 1},
+		],
+		currency: {cp: 0, sp: 0, ep: 0, gp: 1, pp: 0},
+		state: {...newState(), hp: {current: 5, temp: 0}},
+	});
+	await fixDice(3);
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	// A closed bag hides the potion. The search finds it and names the bag.
+	const potion = page.locator(".inv-table tr", {hasText: "Potion of Test Healing"});
+	await page.getByRole("button", {name: "Close Test Backpack"}).click();
+	await expect(potion).toHaveCount(0);
+	const search = page.getByRole("searchbox", {name: "Search the inventory"});
+	await search.fill("potion");
+	await expect(page.locator(".inv-table tbody tr")).toHaveCount(1);
+	await expect(potion).toContainText("Test Backpack");
+	await potion.getByRole("button", {name: "Add Potion of Test Healing to the favorites"}).click();
+	await potion.getByRole("button", {name: "Use Potion of Test Healing"}).click();
+	const hp = page.getByLabel("Current", {exact: true});
+	await expect(hp).toHaveValue("13");
+	await expect(potion.getByRole("spinbutton")).toHaveValue("1");
+	await search.fill("nothing like it");
+	await expect(page.getByText("No item has \"nothing like it\"")).toBeVisible();
+	await search.fill("");
+
+	// Pay with change, and a sum that is too high.
+	const money = page.getByTestId("money-panel");
+	await money.getByLabel("Sum to pay").fill("5");
+	await money.getByLabel("Coin of the sum").selectOption("sp");
+	await money.getByRole("button", {name: "Pay", exact: true}).click();
+	await expect(money).toContainText("Paid 5 sp");
+	await expect(money.locator(".coin-field", {hasText: "SP"}).getByRole("spinbutton")).toHaveValue("5");
+	await expect(money.locator(".coin-field", {hasText: "GP"}).getByRole("spinbutton")).toHaveValue("0");
+	await money.getByLabel("Sum to pay").fill("9");
+	await money.getByLabel("Coin of the sum").selectOption("gp");
+	await money.getByRole("button", {name: "Pay", exact: true}).click();
+	await expect(money.getByRole("alert")).toContainText("You have 5 sp in all");
+
+	await page.getByRole("tab", {name: "Main"}).click();
+	const box = page.getByTestId("favorites");
+	const bow = page.locator(".attack-cols tr", {hasText: "Longbow"}).first();
+	await bow.getByRole("button", {name: "Add Longbow to the favorites"}).click();
+	await page.getByRole("button", {name: "Add Stealth to the favorites"}).click();
+	await expect(box.locator("li")).toHaveCount(3);
+	// One arrow is left. The favorite shoots it, and then the row warns but still rolls.
+	await expect(bow.getByLabel("Ammunition for Longbow")).toHaveValue("arrows");
+	await box.getByRole("button", {name: "Longbow: To hit"}).click();
+	await expect(bow).toContainText("No ammunition left");
+	await box.getByRole("button", {name: "Longbow: To hit"}).click();
+	await expect(page.locator(".dice-panel .roll").first()).toContainText("Longbow attack");
+	await bow.getByLabel("Ammunition for Longbow").selectOption("off");
+	await expect(bow).not.toContainText("No ammunition left");
+	await box.getByRole("button", {name: "Stealth: Roll"}).click();
+	await expect(page.locator(".dice-panel .roll").first()).toContainText("Stealth");
+	// The last potion goes, and so does its row in the box.
+	await box.getByRole("button", {name: "Use Potion of Test Healing"}).click();
+	await expect(hp).toHaveValue("21");
+	await expect(box.locator("li")).toHaveCount(2);
+	await page.waitForTimeout(1200);
+	await page.reload();
+	await expect(page.getByTestId("favorites").locator("li")).toHaveCount(2);
+});
+
+test("spells and features: filter chips and the feature search", async () => {
+	await importCharacter(priestCharacter("Chip Chooser"));
+	const chips = page.getByRole("group", {name: "Filter the spells"});
+	const rows = page.locator(".spell-table__row");
+	const all = await rows.count();
+	await chips.getByRole("button", {name: "Bonus action"}).click();
+	const bonus = await rows.count();
+	expect(bonus).toBeGreaterThan(0);
+	expect(bonus).toBeLessThan(all);
+	await chips.getByRole("button", {name: "Reaction"}).click();
+	expect(await rows.count()).toBeGreaterThan(bonus);
+	await chips.getByRole("button", {name: "Ritual"}).click();
+	await expect(page.getByText("No spell fits these filters.")).toBeVisible();
+	await chips.getByRole("button", {name: "Clear"}).click();
+	await expect(rows).toHaveCount(all);
+
+	await page.getByRole("tab", {name: "Features"}).click();
+	const features = page.locator("details.feature");
+	const count = await features.count();
+	const name = await features.first().locator(".name").textContent();
+	await page.getByRole("searchbox", {name: "Search features by name"}).fill(name);
+	await expect(features.first()).toHaveAttribute("open", "");
+	expect(await features.count()).toBeLessThan(count);
+	await page.getByRole("searchbox", {name: "Search features by name"}).fill("no such feature");
+	await expect(features).toHaveCount(0);
+	await expect(page.getByText("No feature has")).toBeVisible();
 });
 
 test("print view renders", async () => {

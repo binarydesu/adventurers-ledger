@@ -34,3 +34,13 @@ export function hitWhileDown (s) {
 	const {success = 0, fail = 0} = s.deathSaves || {};
 	s.deathSaves = {success, fail: mark(fail, 1)};
 }
+
+/** Healing: the hit points of the Wild Shape form while there are any, else those of the character. */
+export function applyHeal (s, amount, max) {
+	if (s.wildShape?.pool) {
+		s.wildShape.hp = Math.min(s.wildShape.hpMax, s.wildShape.hp + amount);
+		return;
+	}
+	s.hp.current = Math.min(max, (s.hp.current ?? max) + amount);
+	if (s.hp.current > 0) s.deathSaves = {success: 0, fail: 0};
+}

@@ -99,7 +99,7 @@ export function EffectsPanel ({char, sheet, update, setState}) {
 		<div className="panel__body">
 			{sheet.effects.length ? <ul className="list-plain">{sheet.effects.map(e => <li key={e.id}>
 				<button type="button" className={`chip${e.on ? " on" : ""}`} aria-pressed={e.on} disabled={!setState} onClick={() => toggle(e)}>{e.name}</button>
-				<span className="grow small muted">{[...e.changes.map(c => changeText(t, c)), ...(e.until ? [t(`effects.until.${e.until}`)] : [])].join(" · ")}</span>
+				<span className="grow small muted">{[...e.changes.map(c => changeText(t, c)), ...(e.until ? [t(`effects.ends.${e.until}`)] : [])].join(" · ")}</span>
 				{update ? <>
 					<button type="button" className="plain-btn" aria-haspopup="dialog" aria-label={t("effects.edit", {name: e.name})} title={t("effects.edit", {name: e.name})} onClick={() => setDialog({effect: e})}><Icon name="build" size={15} /></button>
 					<button type="button" className="plain-btn" aria-label={`${t("common.remove")}: ${e.name}`} onClick={() => update({...char, effects: char.effects.filter(x => x.id !== e.id)})}>{"✕"}</button>

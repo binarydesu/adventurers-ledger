@@ -1,0 +1,63 @@
+// What a new level changes, and which one choice it lets the player replace. Both compare two results of `evaluate`:
+// the character before the level and the character with it.
+import {LEVEL_SWAPS} from "./curated.js";
+
+const SPELL_POOL = /^spells:.*:(cantrips|known|prepared|book)$/;
+
+/** The values that change: [{kind, from, to, name?, level?, labelKey?, params?}]. */
+export function levelChanges (before, after) {
+	const out = [];
+	const [a, b] = [before.sheet, after.sheet];
+	const add = (kind, from, to, extra = {}) => {
+		if (from !== to) out.push({kind, from, to, ...extra});
+	};
+	add("hp", a.hp.max, b.hp.max);
+	add("pb", a.pb, b.pb);
+	for (let i = 0; i < 9; ++i) add("slots", a.spellcasting.slots[i] || 0, b.spellcasting.slots[i] || 0, {level: i + 1});
+	const [pa, pb] = [a.spellcasting.pact, b.spellcasting.pact];
+	add("pactCount", pa?.count || 0, pb?.count || 0);
+	add("pactLevel", pa?.level || 0, pb?.level || 0);
+	const limits = new Map(before.pools.map(p => [p.id, p.limit]));
+	for (const p of after.pools) if (SPELL_POOL.test(p.id)) add("spells", limits.get(p.id) || 0, p.limit, {labelKey: p.labelKey, params: p.params});
+	const most = new Map(a.resources.map(r => [r.id, r]));
+	const uses = r => (r?.unlimited ? null : r?.max || 0);
+	for (const r of b.resources) add("resource", uses(most.get(r.id)), uses(r), {name: r.name});
+	return out;
+}
+
+/**
+ * The choices that a new level of `classKey` lets the player replace, one entry of each:
+ * [{id, choice, labelKey, params, value, options}]. `value` is what the character has, `options` is what can take its
+ * place. A class without a rule in LEVEL_SWAPS has none. `choice` marks a choice that holds one plain value.
+ */
+export function levelSwaps (before, after, classKey) {
+	const years = LEVEL_SWAPS[after.ruleset] || {};
+	const name = String(classKey).split("|")[0];
+	const rules = Object.hasOwn(years, name) ? years[name] : [];
+	const out = [];
+	const offer = (d, old, value, choice) => {
+		const options = d.options.filter(o => !value.includes(o.value) && !old.includes(o.value));
+		// Only what the character had before this level can go. A choice of the new level is still open.
+		const mine = old.filter(v => value.includes(v));
+		if (mine.length && options.length) out.push({id: d.id, choice, labelKey: d.labelKey, params: d.params, value: mine.map(v => ({value: v, label: d.options.find(o => o.value === v)?.label || v})), options});
+	};
+	for (const rule of rules) {
+		for (const pool of after.pools) {
+			const fits = pool.id === `spells:${classKey}:${rule}` || (pool.origin?.classKey === classKey && pool.types?.includes(rule));
+			if (fits) offer(pool, before.pools.find(p => p.id === pool.id)?.value || [], pool.value, false);
+		}
+		for (const c of after.choices) {
+			if (c.type !== "entity" && c.type !== "feat" && c.kind !== "feat") continue;
+			if (c.origin?.classKey !== classKey || String(c.origin?.feature || "").toLowerCase() !== rule || typeof c.value !== "string") continue;
+			offer(c, before.choices.filter(x => x.id === c.id && typeof x.value === "string").map(x => x.value), [c.value], true);
+		}
+	}
+	return out;
+}
+
+/** The new answer for a swap: the old entry goes, and the new one takes its place. */
+export function swapped (result, swap, from, to) {
+	if (swap.choice) return to;
+	const pool = result.pools.find(p => p.id === swap.id);
+	return pool.value.map(v => (v === from ? to : v));
+}

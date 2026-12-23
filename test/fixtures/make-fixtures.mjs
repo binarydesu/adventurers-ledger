@@ -114,7 +114,9 @@ export function fixtureFiles () {
 		baseitem: [
 			{name: "Longsword", source: "TST", edition: "one", type: "M|TST", rarity: "none", weight: 3, value: 1500, weaponCategory: "martial", property: ["V|TST"], mastery: ["Sap|TST"], dmg1: "1d8", dmgType: "S", dmg2: "1d10", weapon: true},
 			{name: "Dagger", source: "TST", edition: "one", type: "M|TST", rarity: "none", weight: 1, value: 200, weaponCategory: "simple", property: ["F|TST", "L|TST", "T|TST"], mastery: ["Nick|TST"], dmg1: "1d4", dmgType: "P", range: "20/60", weapon: true},
-			{name: "Longbow", source: "TST", edition: "one", type: "R|TST", rarity: "none", weight: 2, value: 5000, weaponCategory: "martial", property: ["A|TST", "H|TST", "2H|TST"], mastery: ["Slow|TST"], dmg1: "1d8", dmgType: "P", range: "150/600", weapon: true},
+			{name: "Longbow", source: "TST", edition: "one", type: "R|TST", rarity: "none", weight: 2, value: 5000, weaponCategory: "martial", property: ["A|TST", "H|TST", "2H|TST"], mastery: ["Slow|TST"], dmg1: "1d8", dmgType: "P", range: "150/600", weapon: true, ammoType: "test arrow|tst"},
+			{name: "Test Arrow", source: "TST", edition: "one", type: "A|TST", rarity: "none", weight: 0.05, value: 5},
+			{name: "Test Arrows (20)", source: "TST", edition: "one", type: "A|TST", rarity: "none", weight: 1, value: 100, packContents: [{item: "test arrow|tst", quantity: 20}]},
 			{name: "Chain Mail", source: "TST", edition: "one", type: "HA|TST", rarity: "none", weight: 55, value: 7500, ac: 16, strength: "13", armor: true, stealth: true},
 			{name: "Leather Armor", source: "TST", edition: "one", type: "LA|TST", rarity: "none", weight: 10, value: 1000, ac: 11, armor: true},
 			{name: "Scale Mail", source: "TST", edition: "one", type: "MA|TST", rarity: "none", weight: 45, value: 5000, ac: 14, armor: true},
@@ -130,6 +132,7 @@ export function fixtureFiles () {
 	files["items.json"] = {itemGroup: [{name: "Arcane Focus", source: "TST", type: "SCF|TST", rarity: "none", items: ["Test Orb|TST", "Test Wand|TST"], entries: ["A test focus."]}], item: [
 		{name: "Test Dice Set", source: "TST", edition: "one", type: "GS|TST", rarity: "none", weight: 0, value: 100, entries: ["A set of dice for games of chance. You add your proficiency bonus when you play."]},
 		{name: "Cloak of Testing", source: "TST", rarity: "uncommon", reqAttune: true, wondrous: true, bonusAc: "+1", bonusSavingThrow: "+1", entries: ["Test cloak."]},
+		{name: "Potion of Test Healing", source: "TST", type: "P|TST", rarity: "common", weight: 0.5, entries: ["You regain {@dice 2d4 + 2} hit points when you drink this test potion."]},
 		{name: "Belt of Test Strength", source: "TST", rarity: "rare", reqAttune: true, wondrous: true, ability: {static: {str: 21}}, entries: ["STR 21."]},
 		// A pack, as the data lists what it holds.
 		{name: "Test Pack", source: "TST", edition: "one", type: "G|TST", rarity: "none", weight: 12, value: 500, packContents: ["test backpack|tst", {item: "dagger|tst", quantity: 3}, {special: "ten feet of string"}], entries: ["A test pack."]},

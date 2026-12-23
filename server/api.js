@@ -532,6 +532,7 @@ export function registerApi (router, deps) {
 			inviteCode: role === "dm" ? party.inviteCode : undefined,
 			members,
 			createdAt: party.createdAt,
+			signal: party.signal || null,
 			myCharacters: party.members.filter(m => m.userId === user.id).map(m => m.characterId),
 		};
 	};
@@ -648,6 +649,18 @@ export function registerApi (router, deps) {
 		if (!party.members.some(m => m.userId === member.userId)) live.kick(party.id, member.userId);
 		live.publish(party.id, "party", {reload: true});
 		sendJson(ctx.res, 200, {ok: true});
+	});
+
+	// The DM asks the group for a rest, or says that it levels up. The sheets only show it: each player confirms.
+	router.add("POST", "/api/parties/:id/signal", async ctx => {
+		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		limit(`signal:${ctx.user.id}`, 20, 60e3);
+		const body = await readJson(ctx.req, 1024);
+		if (!["short", "long", "level"].includes(body.kind)) throw new HttpError(400, "invalid", "kind must be short, long or level");
+		party.signal = {id: newId(), kind: body.kind, at: new Date().toISOString()};
+		await store.parties.put(party);
+		live.publish(party.id, "signal", party.signal);
+		sendJson(ctx.res, 201, {signal: party.signal});
 	});
 
 	router.add("GET", "/api/parties/:id/events", async ctx => {

@@ -1,6 +1,6 @@
 # T13: Game master: group rest and level progress (M)
 
-**Status:** needs-triage
+**Status:** done
 
 **Category:** enhancement
 
@@ -23,3 +23,10 @@
 and `data/book/book-xphb.json`. Ledger does not load these files now (`server/data/loader.js`).
 
 **Open questions:** Does your group use XP or milestones? May the game master apply a rest without a confirmation?
+
+## Comments
+
+2026-12-23:
+
+- Fixed: `POST /api/parties/:id/signal`. The party stores the last signal, so a sheet that opens later shows it too.
+- Decision: the DM cannot apply a rest without the player. XP is not part of this slice.

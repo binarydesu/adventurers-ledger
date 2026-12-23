@@ -1,6 +1,6 @@
 # T10: Spell filters and feature search (S)
 
-**Status:** needs-triage
+**Status:** done
 
 **Category:** enhancement
 
@@ -26,3 +26,8 @@ main class files. So this slice gives features only a name search.
 ## Comments
 
 2026-11-30: The "Actions" box on the Main tab lists spells that cost a bonus action or a reaction (commits `c26ed4b` and `903ede4`). It does not add the filter chips of this ticket.
+
+2026-12-23:
+
+- Fixed. The rule is `passesChips` in `spell-list.js`. A filter shows only if it changes the list.
+- Decision: no "My turn" list. The "Actions" box and the favorites do that.

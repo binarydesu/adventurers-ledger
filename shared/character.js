@@ -5,6 +5,7 @@ import {repairContainers} from "./engine/bags.js";
 import {CHECK_LIMIT} from "./engine/concentration.js";
 import {cleanWeight} from "./engine/own-items.js";
 import {ACTION_TYPES} from "./engine/actions.js";
+import {FAVORITE_RE} from "./engine/favorites.js";
 import {EFFECT_DICE_RE, isRollTarget} from "./engine/roll-mods.js";
 
 export const SCHEMA_VERSION = 1;
@@ -20,6 +21,7 @@ export const LIMITS = Object.freeze({
 	poolItems: 200,
 	customModifiers: 100,
 	effects: 40,
+	favorites: 60,
 	effectChanges: 12,
 	customResources: 50,
 	companions: 12,
@@ -305,6 +307,8 @@ export function validateCharacter (input) {
 		if (item.ref && e.spell != null && e.spell !== "") item.spell = key(e.spell, `inventory[${i}].spell`);
 		// Bags. Only entries that use them get these fields. A bad reference is dropped, not refused.
 		if (e.bag === true) item.bag = true;
+		// The ammunition of a weapon: the id of an entry, or "off".
+		if (typeof e.ammo === "string" && NOTE_ID_RE.test(e.ammo)) item.ammo = e.ammo;
 		if (typeof e.container === "string" && e.container && e.container.length <= 40) item.container = e.container;
 		return item;
 	});
@@ -327,6 +331,12 @@ export function validateCharacter (input) {
 		if (!isObj(m) || typeof m.target !== "string" || !MOD_TARGETS_RE.test(m.target)) throw new ValidationError("invalid modifier", `customModifiers[${i}]`);
 		return {id: str(m.id, 40, `customModifiers[${i}].id`, {allowNull: false}), target: m.target, value: int(m.value, -99, 99, `customModifiers[${i}].value`), note: str(m.note ?? null, LIMITS.shortText, `customModifiers[${i}].note`)};
 	});
+
+	if (Array.isArray(c.favorites)) {
+		if (c.favorites.length > LIMITS.favorites) throw new ValidationError("too many favorites", "favorites");
+		const favorites = [...new Set(c.favorites.filter(f => typeof f === "string" && FAVORITE_RE.test(f)))];
+		if (favorites.length) out.favorites = favorites;
+	}
 
 	// Only a character with effects gets the field.
 	if (c.effects != null) {

@@ -15,6 +15,7 @@ import {classDice} from "./class-dice.js";
 import {actionItems, actionList, rowResources, spellActions, standardActions} from "./actions.js";
 import {chargeId, itemCharges} from "./charges.js";
 import {packParts} from "./packs.js";
+import {healingDice, weaponAmmo} from "./consumables.js";
 import {activeEffects, conditionRules, effectValues, rollMods} from "./roll-mods.js";
 
 const lc = s => String(s ?? "").toLowerCase();
@@ -1109,7 +1110,7 @@ export class Evaluation {
 			}
 			options.sort((a, b) => a.label.localeCompare(b.label));
 			const selected = this.poolValue(pool.id, options, pool.limit);
-			this.pools.push({id: pool.id, kind: "optionalfeature", labelKey: "pool.optionalfeature", params: {name: pool.name}, limit: pool.limit, options, value: selected, origin: pool.origin});
+			this.pools.push({id: pool.id, kind: "optionalfeature", labelKey: "pool.optionalfeature", params: {name: pool.name}, limit: pool.limit, options, value: selected, origin: pool.origin, types: pool.types});
 			selected.forEach((key, i) => {
 				const of = this.idx.optionalfeatures.get(key);
 				if (!of) return;
@@ -1493,7 +1494,7 @@ export class Evaluation {
 		const attunementMax = attunementLimit(this.named.map(n => n.feature));
 		if (this.attunedCount > attunementMax) this.warn("warn.attunement", {count: this.attunedCount, max: attunementMax});
 
-		const inventory = this.inventory.map(({entry, item, active, bag, container}) => ({id: entry.id, name: itemLabel(item), dataName: item.displayName ? item.name : null, note: entry.custom ? null : entry.notes || null, packSize: (entry.qty ?? 1) > 0 ? packParts(this.idx, item)?.length || 0 : 0, source: item.source, qty: clampInt(entry.qty, 0, 9999, 1), equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), reqAttune: Boolean(item.reqAttune), active, weight: item.weight || 0, type: itemTypeCode(item), entries: item.entries || [], custom: Boolean(item.custom), bag, container, chargeId: resources.some(r => r.id === chargeId(entry.id)) ? chargeId(entry.id) : null, ...(bag ? bagFields(entry, item) : {}), ...(scrolls.has(entry.id) ? {scroll: scrolls.get(entry.id)} : {})}));
+		const inventory = this.inventory.map(({entry, item, active, bag, container}) => ({id: entry.id, name: itemLabel(item), dataName: item.displayName ? item.name : null, note: entry.custom ? null : entry.notes || null, packSize: (entry.qty ?? 1) > 0 ? packParts(this.idx, item)?.length || 0 : 0, source: item.source, qty: clampInt(entry.qty, 0, 9999, 1), equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), reqAttune: Boolean(item.reqAttune), active, weight: item.weight || 0, type: itemTypeCode(item), entries: item.entries || [], custom: Boolean(item.custom), bag, container, chargeId: resources.some(r => r.id === chargeId(entry.id)) ? chargeId(entry.id) : null, healing: healingDice(item), ...(bag ? bagFields(entry, item) : {}), ...(scrolls.has(entry.id) ? {scroll: scrolls.get(entry.id)} : {})}));
 
 		// The action list: features and items by their texts, spells by their casting time. Each row names its counters.
 		const own = actionList([...this.features, ...actionItems(inventory, ruleset)], this.char.actionList, (ref, parent) => this.referencedFeature(ref, parent), spellActions({sheet: {spellcasting}, pools: this.pools}, this.idx));
@@ -1898,6 +1899,7 @@ export class Evaluation {
 				duelingApplies: dueling && !ranged && !props.includes("2H"),
 				// The item key, so the sheet can open the item details.
 				ref: entry.ref || null,
+				ammo: weaponAmmo(entry, item, this.inventory),
 			});
 		}
 		// Unarmed strike
