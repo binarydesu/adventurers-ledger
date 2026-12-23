@@ -417,12 +417,12 @@ export function FormHpBox ({char, sheet, form = null, setState, t}) {
 	const ws = st.wildShape;
 	const ownMax = sheet.hp.max;
 	// `isHit` is false when a typed new value corrects the pool: that asks for no concentration save.
-	const damage = (n, isHit = true) => {
+	const damage = (n, isHit = true, step = false) => {
 		const r = damageWildShape(st, n, ownMax);
 		setState(s => {
 			const before = hpSnapshot(s);
 			Object.assign(s, damageWildShape(s, n, ownMax).state);
-			if (isHit) noteHit(s, {id: newItemId(), damage: n, before});
+			if (isHit) noteHit(s, {id: newItemId(), damage: n, before, step});
 		});
 		if (r.ended) toast(t("comp.ws.ended", {carried: r.carried}), "info");
 	};
@@ -434,7 +434,7 @@ export function FormHpBox ({char, sheet, form = null, setState, t}) {
 		if (op.kind === "damage") {
 			const hit = resistedDamage(op.n, op.type, {resist: [...sheet.resist, ...resist], immune: [...sheet.immune, ...immune]});
 			if (hit.reason) toast(t(`sheet.damage.${hit.reason}`, {n: op.n, type: displayName(op.type), damage: hit.damage}), "info");
-			damage(hit.damage);
+			damage(hit.damage, true, op.step);
 		}
 		else if (op.kind === "heal") heal(op.n);
 		else if (op.kind !== "set") return false;
