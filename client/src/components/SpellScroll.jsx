@@ -98,7 +98,7 @@ export function ScrollDialog ({kind, entryId, scroll, char, update, roll, rollMo
 		let total = null;
 		if (need) {
 			const label = copy ? t("scroll.rollCopy", {spell: scroll.name, dc: need.dc}) : t("scroll.rollUse", {spell: scroll.name, dc: need.dc});
-			const entry = await roll({expression: d20Expr(need.bonus), label: label.slice(0, 80), kind: "check", mode: rollMode(event)});
+			const entry = await roll({expression: d20Expr(need.bonus), label: label.slice(0, 80), kind: "check", tags: ["check"], mode: rollMode(event)});
 			// The roll did not work, for example without a connection. The scroll stays.
 			if (!entry) return setBusy(false);
 			total = entry.result.total;

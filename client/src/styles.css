@@ -366,6 +366,15 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .item-dialog__row > .item-dialog__field { flex: 1 1 120px; }
 .item-dialog__check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 .item-dialog__check input { flex: none; margin: 0; }
+.effect-dialog__changes { border: 1px solid var(--c-border); border-radius: 4px; margin: 0 0 10px; padding: 6px 10px 8px; min-width: 0; }
+.effect-dialog__changes legend { font-weight: 700; padding: 0 4px; }
+.effect-dialog__row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; margin-bottom: 6px; }
+.effect-dialog__row > * { min-width: 0; width: 100%; }
+.effect-dialog__row > button { width: auto; }
+@media (max-width: 520px) { .effect-dialog__row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; } .effect-dialog__row > select:first-child { grid-column: 1 / -1; } }
+.hp-type { margin-top: 6px; max-width: 100%; font-size: 12px; }
+.attack-critical { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.condition-effects { margin: 8px 0 0; padding-left: 18px; }
 .item-dialog .invalid { border-color: var(--c-danger); }
 /* A spell scroll: below its name the spell, the state and the numbers, then the buttons. */
 .inv-scroll { margin-top: 2px; }

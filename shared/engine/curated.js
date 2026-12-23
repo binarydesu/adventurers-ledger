@@ -2,6 +2,51 @@
 // Matching is by feature name (case-insensitive) plus optional class / ruleset / origin constraints.
 // Anything not covered here can still be handled on the sheet with custom modifiers.
 
+/**
+ * What a condition does to the rolls and the speed of the character, by its name. attack, check, save and initiative:
+ * the roll mode. saveOf: abilities whose saves have disadvantage. fails: abilities whose saves fail. still: speed 0.
+ * A condition without a row changes nothing. What depends on the target or on sight is not in the table.
+ */
+const BAD = "disadvantage";
+export const CONDITION_RULES = {
+	"2014": {
+		blinded: {attack: BAD},
+		frightened: {attack: BAD, check: BAD},
+		grappled: {still: true},
+		invisible: {attack: "advantage"},
+		paralyzed: {still: true, fails: ["str", "dex"]},
+		petrified: {still: true, fails: ["str", "dex"]},
+		poisoned: {attack: BAD, check: BAD},
+		prone: {attack: BAD},
+		restrained: {still: true, attack: BAD, saveOf: ["dex"]},
+		stunned: {still: true, fails: ["str", "dex"]},
+		unconscious: {still: true, fails: ["str", "dex"]},
+	},
+	"2024": {
+		blinded: {attack: BAD},
+		frightened: {attack: BAD, check: BAD},
+		grappled: {still: true},
+		incapacitated: {initiative: BAD},
+		invisible: {attack: "advantage", initiative: "advantage"},
+		paralyzed: {still: true, initiative: BAD, fails: ["str", "dex"]},
+		petrified: {still: true, initiative: BAD, fails: ["str", "dex"]},
+		poisoned: {attack: BAD, check: BAD},
+		prone: {attack: BAD},
+		restrained: {still: true, attack: BAD, saveOf: ["dex"]},
+		stunned: {initiative: BAD, fails: ["str", "dex"]},
+		unconscious: {still: true, initiative: BAD, attack: BAD, fails: ["str", "dex"]},
+	},
+};
+
+/** The roll modes of 2014 exhaustion. 2024 exhaustion lowers the numbers, so it needs no mode. */
+export function exhaustionRule (ruleset, level) {
+	if (ruleset !== "2014" || !(level >= 1)) return null;
+	return {check: BAD, ...(level >= 3 ? {attack: BAD, save: BAD} : {})};
+}
+
+/** Features that make a weapon attack a critical hit on a lower roll than 20. */
+export const CRITICAL_FEATURES = {"improved critical": 19, "superior critical": 18};
+
 /** Class table columns that represent limited-use resources. recharge: short | long | short1 (one use back on a short rest, all on a long rest) */
 export const RESOURCE_COLUMNS = {
 	"rages": {recharge: {"2014": "long", "2024": "short1"}},

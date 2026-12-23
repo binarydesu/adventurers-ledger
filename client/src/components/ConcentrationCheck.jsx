@@ -33,7 +33,7 @@ export function ConcentrationCheck ({char, sheet, features, form, setState, roll
 		let mode = modeOf(e);
 		// War Caster gives advantage. A disadvantage cancels it.
 		if (warCaster) mode = mode === "disadvantage" ? "normal" : "advantage";
-		const entry = await roll({expression: d20Expr(bonus), label: t("conc.rollLabel", {dc: concentrationDc(check.damage, char.ruleset)}), kind: "save", mode});
+		const entry = await roll({expression: d20Expr(bonus), label: t("conc.rollLabel", {dc: concentrationDc(check.damage, char.ruleset)}), kind: "save", tags: ["save", "save.con"], mode});
 		if (entry) setRolled(r => ({...r, [check.id]: entry.result.total}));
 	};
 

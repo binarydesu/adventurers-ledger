@@ -4,6 +4,12 @@
 
 **Added**
 
+- The Main tab has an "Effects" box. Make an effect such as "Blessed" once, with a bonus, dice, advantage or disadvantage on one or more values and rolls. Then switch it on and off with a click. An effect can end by itself at a rest. While it is off, it changes nothing. The custom modifiers in the settings work as before.
+- Conditions change the sheet by the rules of the year of your character. Poisoned gives disadvantage on attacks and ability checks, and Restrained sets the speed to 0. The box "Conditions" lists what counts now, and the label of a roll names the reason. Advantage and disadvantage together give a normal roll. "Ignore conditions" leaves them out of the next roll. The app does not know what depends on a target or on sight, such as advantage for an attack against you.
+- A death save sets its marks by itself. A natural 1 counts as two failures, and a natural 20 gives 1 hit point. Damage at 0 hit points is a failure. Three successes show "Stable", and three failures show "Dead".
+- The hit point field reads a damage type. "-10 fire" takes only 5 hit points from a character with resistance to fire, and the app says why. Without a keyboard for letters, a list below the field has the types that count for you. The concentration save uses the damage that is left. Resistances with a condition stay manual.
+- After a natural 20, the attack row offers "Critical". It rolls all damage dice twice. Improved Critical and Superior Critical count too.
+- Two equipped light weapons get an off-hand damage. A positive ability modifier counts only with the Two-Weapon Fighting style.
 - The Main tab has an "Actions" box below the attacks. It lists what you can do as an action, a bonus action or a reaction. A click on a row opens its text. With "Edit", you can hide a row and add a feature or an item by hand, also in the group "Other". Restart the server after the update. Without the restart, it does not keep your changes to the list and has no standard actions.
   - Class features, feats and species traits, such as Steady Aim or Flurry of Blows. A named part of a feature has its own row. The data has no field for this, so the app reads it from the rule texts. It can miss an entry or show one that you do not need.
   - Items that you have equipped, and attuned where they need that, read from their texts in the same way. A potion always counts. If its text names no action, it costs what the Dungeon Master's Guide of your rules says. Oils can take longer, so they need a text.

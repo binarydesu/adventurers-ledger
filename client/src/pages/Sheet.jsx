@@ -13,9 +13,12 @@ import {EntityView} from "../components/EntityView.jsx";
 import {DetailsEditor} from "./Builder.jsx";
 import {downloadFoundryActor} from "./Roster.jsx";
 import {JournalTab} from "../components/Journal.jsx";
-import {ABILITIES, SKILLS, fmtMod, entKey, profBonus, displayName} from "@shared/util.js";
-import {d20Expr, cryptoRandInt} from "@shared/dice.js";
+import {ABILITIES, DAMAGE_TYPES, SKILLS, fmtMod, entKey, profBonus, displayName} from "@shared/util.js";
+import {d20Expr, criticalDice, cryptoRandInt} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
+import {adjustRoll} from "@shared/engine/roll-mods.js";
+import {applyDeathSave, hitWhileDown, resistedDamage} from "@shared/engine/damage.js";
+import {EffectsPanel} from "../components/EffectsPanel.jsx";
 import {moveEntry, removeEntries, setBagMark, canMoveEntry} from "@shared/engine/bags.js";
 import {unpackEntry} from "@shared/engine/packs.js";
 import {editEntry, ownEntry} from "@shared/engine/own-items.js";
@@ -47,6 +50,9 @@ function withState (char, fn) {
 }
 
 function HpBox ({char, sheet, setState, t}) {
+	const {toast} = useApp();
+	const [type, setType] = useState(""); // the damage type of the next hit, for a phone without letters
+	const typed = [...new Set([...sheet.immune, ...sheet.resist])].filter(x => DAMAGE_TYPES.includes(x)).sort();
 	const st = char.state || newState();
 	const max = sheet.hp.max;
 	const cur = st.hp.current ?? max;
@@ -65,12 +71,21 @@ function HpBox ({char, sheet, setState, t}) {
 				<span className="small muted">{t("sheet.hpCurrent")}</span>
 				<span className="hp-field__row">
 					{/* "-5" is damage: temporary HP first, then current HP. Temporary HP has its own field. */}
-					<HpField value={cur} label={t("sheet.hpCurrent")} title={t("sheet.hpInputHelp")} onApply={op => setState(s => {
-						const before = hpSnapshot(s);
-						applyHpOp(s, max, op);
-						// Damage while concentrating asks for a saving throw. A typed new value is a correction, not damage.
-						if (op.kind === "damage") noteHit(s, {id: newItemId(), damage: op.n, before});
-					})} />
+					<HpField value={cur} label={t("sheet.hpCurrent")} title={t("sheet.hpInputHelp")} onApply={op => {
+						const hit = op.kind === "damage" ? resistedDamage(op.n, op.type || type, sheet) : null;
+						if (hit?.reason) toast(t(`sheet.damage.${hit.reason}`, {n: op.n, type: displayName(op.type || type), damage: hit.damage}), "info");
+						if (hit) setType("");
+						setState(s => {
+							if (!hit) return applyHpOp(s, max, op);
+							const before = hpSnapshot(s);
+							const down = (s.hp.current ?? max) <= 0;
+							applyHpOp(s, max, {kind: "damage", n: hit.damage});
+							if (down && hit.damage > 0) hitWhileDown(s);
+							// Damage while concentrating asks for a saving throw. A typed new value is a correction, not damage.
+							noteHit(s, {id: newItemId(), damage: hit.damage, before});
+							return undefined;
+						});
+					}} />
 					<span className="hp-max">/ {max}</span>
 				</span>
 			</label>
@@ -80,6 +95,10 @@ function HpBox ({char, sheet, setState, t}) {
 			</label>
 		</div>
 		<div className="hp-bar" role="img" aria-label={`${cur} / ${max}${temp ? `, +${temp} ${t("sheet.tempHpShort")}` : ""}`}><span className={pct <= 25 ? "crit" : pct <= 50 ? "low" : ""} style={{width: `${pct}%`}} />{temp ? <span className="hp-bar__temp" style={{width: `${tempPct}%`}} /> : null}</div>
+		{typed.length ? <select className="hp-type" aria-label={t("sheet.damage.type")} value={type} onChange={e => setType(e.target.value)}>
+			<option value="">{t("sheet.damage.anyType")}</option>
+			{typed.map(x => <option key={x} value={x}>{t(sheet.immune.includes(x) ? "sheet.damage.immuneTo" : "sheet.damage.resistTo", {type: displayName(x)})}</option>)}
+		</select> : null}
 		<div className="hp-legend small muted">{t("sheet.hpLegend")}</div>
 	</div>;
 }
@@ -87,19 +106,19 @@ function HpBox ({char, sheet, setState, t}) {
 function AbilitiesPanel ({sheet, roll, t, modeOf}) {
 	return <div className="panel"><div className="panel__body">
 		<div className="ability-grid ability-grid--sheet">{ABILITIES.map(ab => <button type="button" key={ab} className="ability-box ability-box--btn"
-			title={t("sheet.rollCheck")} onClick={e => roll({expression: d20Expr(sheet.mod[ab]), label: `${t(`ability.${ab}`)} check`, kind: "check", mode: modeOf(e)})}>
+			title={t("sheet.rollCheck")} onClick={e => roll({expression: d20Expr(sheet.mod[ab]), label: `${t(`ability.${ab}`)} check`, kind: "check", tags: ["check", "ability"], mode: modeOf(e)})}>
 			<span className="abbr">{t(`ability.${ab}`)}</span>
 			<span className="score">{fmtMod(sheet.mod[ab])}</span>
 			<span className="small muted">{sheet.scores[ab]}</span>
 		</button>)}</div>
 		<h4 className="section-title">{t("sheet.saves")}</h4>
-		<ul className="list-plain roll-list">{ABILITIES.map(ab => <li key={ab}><button type="button" className="roll-row" onClick={e => roll({expression: d20Expr(sheet.saves[ab].total), label: `${t(`ability.${ab}`)} save`, kind: "save", mode: modeOf(e)})}>
+		<ul className="list-plain roll-list">{ABILITIES.map(ab => <li key={ab}><button type="button" className="roll-row" onClick={e => roll({expression: d20Expr(sheet.saves[ab].total), label: `${t(`ability.${ab}`)} save`, kind: "save", tags: ["save", `save.${ab}`], mode: modeOf(e)})}>
 			<span className={`prof-dot${sheet.saves[ab].prof ? " on" : ""}`} />
 			<span className="grow">{t(`ability.${ab}`)}</span>
 			<span className="roll-value">{fmtMod(sheet.saves[ab].total)}</span>
 		</button></li>)}</ul>
 		<h4 className="section-title">{t("sheet.skills")}</h4>
-		<ul className="list-plain roll-list">{Object.entries(sheet.skills).map(([sk, v]) => <li key={sk}><button type="button" className="roll-row" onClick={e => roll({expression: d20Expr(v.total), label: t(`skill.${sk}`, {fallback: displayName(sk)}), kind: "check", mode: modeOf(e)})}>
+		<ul className="list-plain roll-list">{Object.entries(sheet.skills).map(([sk, v]) => <li key={sk}><button type="button" className="roll-row" onClick={e => roll({expression: d20Expr(v.total), label: t(`skill.${sk}`, {fallback: displayName(sk)}), kind: "check", tags: ["check", `skill.${sk}`], mode: modeOf(e)})}>
 			<span className={`prof-dot${v.prof === 2 ? " exp" : v.prof ? " on" : ""}`} title={v.prof === 2 ? "Expertise" : v.prof ? "Proficient" : ""} />
 			<span className="grow">{t(`skill.${sk}`, {fallback: displayName(sk)})} <span className="small muted">({t(`abilityShort.${SKILLS[sk]}`)})</span></span>
 			<span className="roll-value">{fmtMod(v.total)}</span>
@@ -140,15 +159,28 @@ function AttacksPanel ({sheet, roll, t, modeOf, idx, features}) {
 		const feature = features?.find(f => f.name === a.name);
 		if (feature) setPopover({kind: "feature", entity: feature});
 	};
+	// The attack whose last roll was a critical hit. Its row offers the damage with twice the dice.
+	const [critical, setCritical] = useState(null);
+	const attack = async (e, a) => {
+		const entry = await roll({expression: d20Expr(a.toHit), label: `${a.name} attack`, kind: "attack", tags: ["attack"], mode: modeOf(e)});
+		if (entry) setCritical(entry.result.natural >= sheet.criticalFrom ? a.id : null);
+	};
+	const damage = (a, expression, note = "") => roll({expression, label: `${a.name} damage${note}`, kind: "damage", tags: ["damage"]});
+	const criticalDamage = async (a, expression) => {
+		if (await roll({expression, label: t("sheet.criticalOf", {name: a.name}), kind: "damage", tags: ["damage"], critical: true})) setCritical(null);
+	};
+	const hasDice = expression => /d/.test(expression || "");
 	return <div className="panel">
 		<div className="panel__head"><h3 className="panel__title">{t("sheet.attacks")}</h3><span className="small muted">{t("sheet.attacksPerAction", {n: sheet.attacksPerAction})}</span></div>
 		<div className="panel__body"><table className="table attack-cols"><AttackColumns /><thead><tr><th /><th>{t("sheet.toHit")}</th><th>{t("sheet.damage")}</th><th>{t("sheet.range")}</th></tr></thead><tbody>
 			{sheet.attacks.map(a => <tr key={a.id}>
 				<td>{a.unarmed || itemOf(a) || features?.some(f => f.name === a.name) ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => showDetails(a)}><b>{a.name}</b> <span className="small muted">ⓘ</span></button> : <b>{a.name}</b>}{a.mastery.length ? <span className="small muted"> · {a.mastery.join(", ")}</span> : null}{!a.proficient ? <span className="small" style={{color: "var(--c-danger)"}}> (not proficient)</span> : null}</td>
-				<td><button className="rollable" onClick={e => roll({expression: d20Expr(a.toHit), label: `${a.name} attack`, kind: "attack", mode: modeOf(e)})}>{fmtMod(a.toHit)}</button></td>
-				<td>{a.damage ? <button className="rollable" onClick={() => roll({expression: a.damage, label: `${a.name} damage`, kind: "damage"})}>{a.damage}</button> : "—"} <span className="small muted">{damageType(a.damageType)}</span>
-					{a.versatile ? <> / <button className="rollable" onClick={() => roll({expression: a.versatile, label: `${a.name} damage (two-handed)`, kind: "damage"})}>{a.versatile}</button></> : null}
-					{a.thrownDamage ? <> / <button className="rollable" title={t("sheet.thrown")} onClick={() => roll({expression: a.thrownDamage, label: `${a.name} damage (thrown)`, kind: "damage"})}>{a.thrownDamage}</button> <span className="small muted">{t("sheet.thrown")}</span></> : null}
+				<td><button className="rollable" onClick={e => attack(e, a)}>{fmtMod(a.toHit)}</button></td>
+				<td>{a.damage ? <button className="rollable" onClick={() => damage(a, a.damage)}>{a.damage}</button> : "—"} <span className="small muted">{damageType(a.damageType)}</span>
+					{a.versatile ? <> / <button className="rollable" onClick={() => damage(a, a.versatile, " (two-handed)")}>{a.versatile}</button></> : null}
+					{a.thrownDamage ? <> / <button className="rollable" title={t("sheet.thrown")} onClick={() => damage(a, a.thrownDamage, " (thrown)")}>{a.thrownDamage}</button> <span className="small muted">{t("sheet.thrown")}</span></> : null}
+					{a.offhand ? <div className="small attack-offhand" title={t("sheet.offhandHelp")}><span className="muted">{t(a.mastery.some(m => /^nick$/i.test(m)) ? "sheet.offhandNick" : "sheet.offhand")}</span> <button className="rollable" aria-label={t("sheet.offhandOf", {name: a.name})} onClick={() => damage(a, a.offhand, " (off-hand)")}>{a.offhand}</button></div> : null}
+					{critical === a.id && hasDice(a.damage) ? <div className="attack-critical" role="status">{[a.damage, a.versatile, a.thrownDamage].filter(hasDice).map((x, i) => <button key={i} type="button" className="btn btn-xs btn-primary" onClick={() => criticalDamage(a, x)}>{t("sheet.critical")} <b>{criticalDice(x)}</b></button>)}</div> : null}
 					{a.duelingApplies ? <div className="small muted">+2 Dueling</div> : null}</td>
 				<td className="small muted">{a.range ? `${a.range} ft.` : "—"}</td>
 			</tr>)}
@@ -191,6 +223,19 @@ function ResourcesPanel ({char, sheet, setState, t, features, idx}) {
 	</div>;
 }
 
+/** What the conditions change, one line for each condition: "Poisoned: disadvantage on attack rolls, ability checks". */
+function conditionLines (sheet, t) {
+	const out = new Map();
+	const add = (name, text) => out.set(name, [...(out.get(name) || []), text]);
+	for (const m of sheet.rollMods) {
+		if (m.source !== "condition") continue;
+		const targets = m.targets.includes("attack") ? t("conditionRule.attack") : m.targets.map(x => (x.startsWith("save.") ? t("conditionRule.saveOf", {ability: t(`ability.${x.slice(5)}`)}) : t(`conditionRule.${x}`))).join(", ");
+		add(m.name, t(m.fails ? "conditionRule.fails" : `conditionRule.${m.mode}`, {targets}));
+	}
+	if (sheet.speedZero) add(sheet.speedZero, t("conditionRule.still"));
+	return [...out].map(([name, texts]) => `${name}: ${texts.join(". ")}.`);
+}
+
 function ConditionsPanel ({char, sheet, setState, t, idx}) {
 	const st = char.state || newState();
 	const conds = useMemo(() => [...idx.conditions.values()].filter(c => (char.ruleset === "2024" ? c.source === "XPHB" : c.source === "PHB")).sort((a, b) => a.name.localeCompare(b.name)), [idx, char.ruleset]);
@@ -215,6 +260,7 @@ function ConditionsPanel ({char, sheet, setState, t, idx}) {
 					setConcentration(s, null);
 				})}>{"✕"}</button></span> : null}
 			</div>
+			{sheet.rollMods.some(m => m.source === "condition") || sheet.speedZero ? <ul className="condition-effects small" data-testid="condition-effects">{conditionLines(sheet, t).map(line => <li key={line}>{line}</li>)}</ul> : null}
 			{sheet.exhaustion ? <p className="small muted">{char.ruleset === "2024" ? `−${2 * sheet.exhaustion} to d20 tests, speed −${5 * sheet.exhaustion} ft. (already applied)` : "See the exhaustion table for effects (speed and HP already applied)."}</p> : null}
 		</div>
 	</div>;
@@ -521,8 +567,13 @@ export function SheetPage ({id}) {
 	const [restUndo, setRestUndo] = useRestUndo(id);
 	// Advantage/disadvantage without modifier keys (touch screens); Shift/Ctrl still work with a mouse.
 	const [rollMode, setRollMode] = useState("normal");
+	const [ignoreConditions, setIgnoreConditions] = useState(false); // for the next roll only
 	// The stat block of the active Wild Shape form (AC and speed on the sheet follow the form).
 	const formStat = useMonsterStat(C.char?.state?.wildShape?.form || null).stat;
+
+	// A change after a roll of the server needs the character of that moment, not the one of the click.
+	const latest = useRef(null);
+	latest.current = C.char;
 
 	useEffect(() => {
 		if (!C.doc) return undefined;
@@ -544,10 +595,19 @@ export function SheetPage ({id}) {
 	const readOnly = C.readOnly;
 	const setState = fn => {
 		if (!C.canEditState) return;
-		C.update(withState(char, fn), {kind: "state"});
+		latest.current = withState(latest.current, fn);
+		C.update(latest.current, {kind: "state"});
 	};
 	const update = next => !readOnly && C.update(next);
-	const roll = opts => rollRaw(opts);
+	// Effects and conditions change the rolls that name what they are. The label says what counted.
+	const roll = async ({tags, critical, ...opts}) => {
+		if (!tags) return rollRaw(opts);
+		const next = adjustRoll({...opts, tags, critical}, sheet.rollMods, {ignoreConditions});
+		const why = next.reasons.map(r => (r.fails ? t("sheet.rollFails", {name: r.name}) : r.name)).join(", ");
+		const label = why ? `${opts.label.slice(0, Math.max(20, 77 - why.length))} (${why})`.slice(0, 80) : opts.label;
+		setIgnoreConditions(false);
+		return rollRaw({...opts, expression: next.expression, mode: next.mode, label});
+	};
 	const modeOf = e => (e?.shiftKey ? "advantage" : e?.ctrlKey ? "disadvantage" : rollMode);
 	const st = char.state || newState();
 
@@ -578,6 +638,7 @@ export function SheetPage ({id}) {
 			<span className="small muted">{t("sheet.rollMode")}:</span>
 			{["normal", "advantage", "disadvantage"].map(m => <button key={m} type="button" className={`btn btn-sm${rollMode === m ? " active" : ""}`} aria-pressed={rollMode === m} onClick={() => setRollMode(m)}>{t(`sheet.rollMode.${m}`)}</button>)}
 			<span className="small muted hide-touch">{t("sheet.rollModeKeys")}</span>
+			{sheet.rollMods.some(m => m.source === "condition") ? <button type="button" className={`btn btn-sm${ignoreConditions ? " active" : ""}`} aria-pressed={ignoreConditions} title={t("sheet.ignoreConditionsHelp")} onClick={() => setIgnoreConditions(!ignoreConditions)}>{t("sheet.ignoreConditions")}</button> : null}
 		</div>
 		{C.canEditState && restUndo && samePlayState(st, restUndo.after) ? <div className="alert alert-info rest-undo no-print" role="status" data-testid="rest-undo">
 			<span className="grow">{t(`rest.done.${restUndo.kind}`)}</span>
@@ -594,13 +655,13 @@ export function SheetPage ({id}) {
 		{result.pending && !readOnly ? <div className="alert alert-warning no-print">{t("sheet.pendingBanner", {n: result.pending})} <a href={`#/c/${id}/build/review`}>{t("sheet.finish")}</a></div> : null}
 		<div className="stat-row">
 			<div className="stat"><div className="label">{t("sheet.ac")}</div><div className="value">{form?.ac ?? sheet.ac.value}</div><div className="sub">{form?.ac != null ? st.wildShape.name : sheet.ac.label === "unarmored" ? t("sheet.unarmored") : sheet.ac.label}</div></div>
-			{C.canEditState && formPool ? <FormHpBox char={{...char, state: st}} sheet={sheet} setState={setState} t={t} /> : C.canEditState ? <HpBox char={char} sheet={sheet} setState={setState} t={t} /> :<div className="stat"><div className="label">{t("sheet.hp")}</div><div className="value">{cur} / {sheet.hp.max}</div></div>}
-			<button type="button" className="stat stat--btn" onClick={e => roll({expression: d20Expr(sheet.initiative), label: t("sheet.initiative"), kind: "initiative", mode: modeOf(e)})}><span className="label">{t("sheet.initiative")}</span><span className="value">{fmtMod(sheet.initiative)}</span></button>
-			<div className="stat"><div className="label">{t("sheet.speed")}</div><div className="value">{form ? form.speed.walk : sheet.speed.walk}</div><div className="sub">{Object.entries(form ? form.speed : sheet.speed).filter(([k, v]) => k !== "walk" && k !== "hover" && v).map(([k, v]) => `${k} ${v}`).join(", ") || "ft."}</div></div>
+			{C.canEditState && formPool ? <FormHpBox char={{...char, state: st}} sheet={sheet} form={form} setState={setState} t={t} /> : C.canEditState ? <HpBox char={char} sheet={sheet} setState={setState} t={t} /> :<div className="stat"><div className="label">{t("sheet.hp")}</div><div className="value">{cur} / {sheet.hp.max}</div></div>}
+			<button type="button" className="stat stat--btn" onClick={e => roll({expression: d20Expr(sheet.initiative), label: t("sheet.initiative"), kind: "initiative", tags: ["initiative", "check"], mode: modeOf(e)})}><span className="label">{t("sheet.initiative")}</span><span className="value">{fmtMod(sheet.initiative)}</span></button>
+			<div className="stat"><div className="label">{t("sheet.speed")}</div><div className="value">{form && !sheet.speedZero ? form.speed.walk : sheet.speed.walk}</div><div className="sub">{sheet.speedZero || Object.entries(form ? form.speed : sheet.speed).filter(([k, v]) => k !== "walk" && k !== "hover" && v).map(([k, v]) => `${k} ${v}`).join(", ") || "ft."}</div></div>
 			<div className="stat"><div className="label">{t("sheet.pb")}</div><div className="value">{fmtMod(sheet.pb || profBonus(1))}</div></div>
 			{sheet.spellcasting?.classes.map(b => <Fragment key={b.classKey}>
 				<div className="stat" title={`${b.className}: ${t("sheet.spellDc")}`}><div className="label">{t("sheet.spellDc")}</div><div className="value">{b.dc}</div><div className="sub">{b.ability.toUpperCase()}</div></div>
-				<button type="button" className="stat stat--btn" title={`${b.className}: ${t("sheet.spellAttack")}`} onClick={e => roll({expression: d20Expr(b.attack), label: `${b.className} spell attack`, kind: "attack", mode: modeOf(e)})}><span className="label">{t("sheet.spellAttack")}</span><span className="value">{fmtMod(b.attack)}</span></button>
+				<button type="button" className="stat stat--btn" title={`${b.className}: ${t("sheet.spellAttack")}`} onClick={e => roll({expression: d20Expr(b.attack), label: `${b.className} spell attack`, kind: "attack", tags: ["spellAttack"], mode: modeOf(e)})}><span className="label">{t("sheet.spellAttack")}</span><span className="value">{fmtMod(b.attack)}</span></button>
 			</Fragment>)}
 			<button type="button" className={`stat stat--btn stat--inspiration${st.inspiration ? " on" : ""}`} aria-pressed={st.inspiration} disabled={!C.canEditState} title={t("sheet.inspirationHelp")}
 				onClick={() => setState(s => {
@@ -632,7 +693,13 @@ export function SheetPage ({id}) {
 				<div>{t("sheet.failures")} <Pips max={3} used={st.deathSaves.fail} label={t("sheet.failures")} onSet={v => setState(s => {
 					s.deathSaves.fail = v;
 				})} /></div>
-				<button className="btn btn-xs" onClick={() => roll({expression: "1d20", label: t("sheet.deathSaves"), kind: "save"})}><DieIcon /></button>
+				{C.canEditState && st.deathSaves.success < 3 && st.deathSaves.fail < 3 ? <button className="btn btn-xs" aria-label={t("sheet.deathSaveRoll")} title={t("sheet.deathSaveRoll")} onClick={async e => {
+					const entry = await roll({expression: "1d20", label: t("sheet.deathSaves"), kind: "save", tags: ["save"], mode: modeOf(e)});
+					if (!entry) return;
+					const {natural, total} = entry.result;
+					toast(t(`sheet.deathSave.${applyDeathSave(structuredClone(st), {natural, total})}`), "info");
+					setState(s => applyDeathSave(s, {natural, total}));
+				}}><DieIcon /></button> : <span className="small">{t(st.deathSaves.fail >= 3 ? "sheet.deathDead" : "sheet.deathStable")}</span>}
 			</div></div> : null}
 		</div>
 		<ConcentrationCheck char={{...char, state: st}} sheet={sheet} features={result.features} form={form} setState={setState} roll={roll} modeOf={modeOf} idx={idx} canEdit={C.canEditState} />
@@ -641,9 +708,10 @@ export function SheetPage ({id}) {
 			<div>
 				<div className="tabs" role="tablist">{["main", "spells", "features", "inventory", "companions", "details", ...(readOnly ? [] : ["journal"]), "settings"].map(k => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>{t(`sheet.tab.${k}`)}</button>)}</div>
 				{tab === "main" ? <>
-					<WildShapePanel char={{...char, state: st}} result={result} setState={setState} roll={roll} modeOf={modeOf} canEditState={C.canEditState} sources={{policy: C.policy, inParty: Boolean(C.party)}} />
+					<WildShapePanel char={{...char, state: st}} result={result} setState={setState} roll={opts => roll({tags: [opts.kind], ...opts})} modeOf={modeOf} canEditState={C.canEditState} sources={{policy: C.policy, inParty: Boolean(C.party)}} />
 					<AttacksPanel sheet={sheet} roll={roll} t={t} modeOf={modeOf} idx={idx} features={result.features} />
 					<ActionsPanel char={{...char, state: st}} sheet={sheet} features={result.features} update={readOnly ? null : update} setState={setState} canEditState={C.canEditState} roll={roll} modeOf={modeOf} idx={idx} />
+					<EffectsPanel char={{...char, state: st}} sheet={sheet} update={readOnly ? null : update} setState={C.canEditState ? setState : null} />
 					<ResourcesPanel char={char} sheet={sheet} setState={setState} t={t} features={result.features} idx={idx} />
 					<ConditionsPanel char={char} sheet={sheet} setState={setState} t={t} idx={idx} />
 				</> : null}

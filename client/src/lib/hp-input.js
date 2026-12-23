@@ -1,19 +1,34 @@
 // Typed changes of hit points and of counters such as Lay on Hands. A sign says what to do:
 // "-5" is damage, "+8" is healing, "=12" sets the value, and "t4" gives temporary hit points.
+// A damage can name its type: "-10 fire". The first letters are enough when only one type starts with them.
 // This file has no React code, so tests can run it.
+import {DAMAGE_TYPES} from "../../../shared/util.js";
 
 const DASHES = /[−–—]/g;
 
-/** Read an input such as "-5" or "+8". `fallbackKind` is used when the text has no sign. Returns {kind, n} or null. */
+/** The damage type that starts with `text`, or null when none or more than one does. */
+function damageTypeOf (text) {
+	const fits = DAMAGE_TYPES.filter(type => type.startsWith(text.toLowerCase()));
+	return fits.length === 1 ? fits[0] : null;
+}
+
+/**
+ * Read an input such as "-5", "+8" or "-10 fire". `fallbackKind` is used when the text has no sign. Returns
+ * {kind, n} with the `type` of a damage that names one, or null.
+ */
 export function parseHpText (text, fallbackKind = "damage") {
 	if (typeof text !== "string") return null;
-	const m = /^([+\-=]|t)?\s*(\d{1,4})$/i.exec(text.replace(DASHES, "-").trim());
+	const m = /^([+\-=]|t)?\s*(\d{1,4})(?:\s*([a-z]{2,12}))?$/i.exec(text.replace(DASHES, "-").trim());
 	if (!m) return null;
 	const n = Number(m[2]);
 	const sign = m[1]?.toLowerCase();
 	const kind = sign === "-" ? "damage" : sign === "+" ? "heal" : sign === "=" ? "set" : sign === "t" ? "temp" : fallbackKind;
 	if (!["damage", "heal", "set", "temp"].includes(kind)) return null;
 	if (!n && kind !== "set") return null;
+	if (m[3]) {
+		const type = kind === "damage" ? damageTypeOf(m[3]) : null;
+		return type ? {kind, n, type} : null;
+	}
 	return {kind, n};
 }
 
