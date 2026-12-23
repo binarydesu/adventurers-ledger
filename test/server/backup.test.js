@@ -238,7 +238,10 @@ test("round trip: a restore brings back deleted and changed data and keeps every
 	assert.equal(pre.data.parties[0].name, "Renamed Party");
 	assert.deepEqual(pre.data.settings.contentPolicy.sources, ["UA1111", "UA2222"]);
 	// No staged file stays behind and the marker is gone.
-	for (const dir of ["", "characters", "parties", "homebrew"]) assert.deepEqual((await fs.readdir(path.join(app.store.root, dir))).filter(f => f.endsWith(".tmp")), []);
+	// A normal save can still run at this moment, so the test waits for its end.
+	const staged = async () => (await Promise.all(["", "characters", "parties", "homebrew"].map(dir => fs.readdir(path.join(app.store.root, dir))))).flat().filter(f => f.endsWith(".tmp"));
+	for (let i = 0; i < 40 && (await staged()).length; i++) await new Promise(done => setTimeout(done, 50));
+	assert.deepEqual(await staged(), []);
 	await assert.rejects(fs.stat(path.join(app.store.root, "restore-pending.json")));
 });
 

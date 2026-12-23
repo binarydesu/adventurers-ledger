@@ -1,13 +1,14 @@
 // Character sheet with play mode (HP, slots, resources, conditions, rests) and dice rolling.
 import {Fragment, useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {useApp} from "../lib/app.jsx";
+import {PortraitPicker} from "../components/Portrait.jsx";
 import {FilterList, itemColumns, itemFilterDefs, itemRow} from "../components/FilterList.jsx";
 import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
 import {useCharacter} from "../lib/character.js";
 import {SaveConflicts} from "../components/SaveConflicts.jsx";
 import {usePartyEvents} from "../lib/live.js";
-import {Spinner, SourceBadge, DieIcon, Icon, PortraitPicker, IntField, Pips} from "../components/ui.jsx";
+import {Spinner, SourceBadge, DieIcon, Icon, IntField, Pips} from "../components/ui.jsx";
 import {SpellsTab} from "../components/SpellsTab.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {EntityView} from "../components/EntityView.jsx";
@@ -44,7 +45,6 @@ import {applyHpOp} from "../lib/hp-input.js";
 import {Counter} from "../components/Counter.jsx";
 import {downloadSheetPdf} from "../lib/pdf-download.js";
 import {OfficialSheetDialog} from "../components/OfficialSheetDialog.jsx";
-import {ShopPanel} from "../components/Shop.jsx";
 import {HpField} from "../components/HpField.jsx";
 import {MoneyPanel} from "../components/Coins.jsx";
 import {AttackColumns, CompanionsTab, WildShapePanel, FormHpBox, useMonsterStat} from "../components/Companions.jsx";
@@ -426,7 +426,7 @@ function InventoryTab ({char, sheet, update, change, setState, canEditState, rea
 		for (const it of idx.items.values()) list.push(it);
 		return list;
 	}, [idx, char.ruleset]);
-	const itemRows = useMemo(() => allItems.map(it => itemRow(it, entKey(it.name, it.source))), [allItems]);
+	const itemRows = useMemo(() => allItems.map(it => itemRow(it, entKey(it.name, it.source), idx)), [allItems, idx]);
 	const itemFilters = useMemo(() => itemFilterDefs(itemRows, t), [itemRows, t]);
 	const [added, setAdded] = useState(null);
 	const variants = useMemo(() => [...idx.magicvariants.values()].filter(v => !v.edition || (char.ruleset === "2024" ? v.edition === "one" : v.edition !== "one")).sort((a, b) => a.name.localeCompare(b.name)), [idx, char.ruleset]);
@@ -684,7 +684,7 @@ export function SheetPage ({id}) {
 	const formPool = Boolean(st.wildShape?.pool);
 	return <FavoritesProvider char={char} change={readOnly ? null : change}><div>
 		<div className="sheet-head">
-			<PortraitPicker src={char.portrait || null} name={char.name} classes={sheet.classes.map(c => c.name).join(" / ")} size={narrow ? 52 : 84} onChange={readOnly ? null : url => update({...char, portrait: url})} />
+			<PortraitPicker id={id} char={char} classes={sheet.classes.map(c => c.name).join(" / ")} species={sheet.species?.name} size={narrow ? 56 : 92} onChange={readOnly ? null : fields => update({...char, ...fields})} />
 			<div className="grow">
 				<div className="sheet-name-row"><div className="sheet-name">{char.name || "Unnamed"}</div>
 					{C.unsaved ? <span className="small text-danger no-print" role="status">{t("common.notSaved")}</span> : C.saving ? <span className="small muted no-print">{t("common.saving")}</span> : null}</div>
@@ -773,11 +773,10 @@ export function SheetPage ({id}) {
 				{tab === "features" ? <FeaturesTab result={result} t={t} /> : null}
 				{tab === "inventory" ? <>
 					<MoneyPanel char={char} update={update} readOnly={readOnly} />
-					{readOnly || !C.canShop ? null : <ShopPanel char={char} update={update} policy={C.policy} coinFields={false} />}
 					<InventoryTab char={char} sheet={sheet} update={update} change={readOnly ? null : change} setState={setState} canEditState={C.canEditState} readOnly={readOnly} canAdd={C.canAddItems} t={t} idx={idx} policy={C.policy} roll={roll} modeOf={modeOf} />
 				</> : null}
 				{tab === "companions" ? <CompanionsTab char={{...char, state: st}} update={update} setState={setState} roll={roll} modeOf={modeOf} readOnly={readOnly} canEditState={C.canEditState} sources={{policy: C.policy, inParty: Boolean(C.party)}} /> : null}
-				{tab === "details" ? (readOnly ? <div className="panel panel__body">{Object.entries(char.details || {}).map(([k, v]) => (v ? <p key={k}><b>{t(`details.${k}`)}:</b> {v}</p> : null))}</div> : <DetailsEditor char={char} update={update} result={result} />) : null}
+				{tab === "details" ? (readOnly ? <div className="panel panel__body">{Object.entries(char.details || {}).map(([k, v]) => (v ? <p key={k}><b>{t(`details.${k}`)}:</b> {v}</p> : null))}</div> : <DetailsEditor id={id} char={char} update={update} result={result} />) : null}
 				{tab === "journal" && !readOnly ? <JournalTab char={char} update={update} /> : null}
 				{tab === "settings" && !readOnly ? <SettingsTab char={char} sheet={sheet} update={update} t={t} /> : null}
 			</div>

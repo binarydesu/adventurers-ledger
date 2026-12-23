@@ -1,7 +1,6 @@
 import {useId, useRef, useEffect, useState} from "react";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
-import {crestFor, EMBLEMS} from "../lib/crest.js";
 
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
 
@@ -77,32 +76,6 @@ export function Portrait ({src, name, size}) {
 	return <div className="card__portrait" style={style} aria-hidden="true">{String(name || "?").trim().charAt(0).toUpperCase() || "?"}</div>;
 }
 
-const CREST_SHIELD = "M6 5H58V33C58 47 47 55 32 60C17 55 6 47 6 33Z";
-
-/** The default picture of a character without a portrait: a shield with a class emblem (see lib/crest.js). */
-export function Crest ({name, classes, size}) {
-	const c = crestFor({name, classes});
-	const clip = useId();
-	const base = `hsl(${c.hue} 48% 30%)`;
-	const alt = `hsl(${c.hue2} 52% 42%)`;
-	const field = {
-		pale: <rect x="32" y="0" width="32" height="64" fill={alt} />,
-		fess: <rect x="0" y="34" width="64" height="30" fill={alt} />,
-		bend: <path d="M0 0H64V64Z" fill={alt} />,
-		chevron: <path d="M0 62L32 32L64 62V70H0Z" fill={alt} />,
-		plain: null,
-	}[c.field];
-	return <svg className="card__portrait crest" viewBox="0 0 64 64" style={size ? {width: size, height: size} : undefined} aria-hidden="true" focusable="false">
-		<defs><clipPath id={clip}><path d={CREST_SHIELD} /></clipPath></defs>
-		<g clipPath={`url(#${clip})`}><rect width="64" height="64" fill={base} />{field}</g>
-		<path d={CREST_SHIELD} fill="none" stroke="rgb(255 255 255 / 55%)" strokeWidth="2" strokeLinejoin="round" />
-		{c.emblem ? <g transform="translate(14 11) scale(1.5)" fill="none" strokeLinecap="round" strokeLinejoin="round">
-			<path d={EMBLEMS[c.emblem]} stroke="rgb(0 0 0 / 40%)" strokeWidth="3.4" />
-			<path d={EMBLEMS[c.emblem]} stroke="#fff" strokeWidth="1.8" />
-		</g> : <text x="32" y="41" textAnchor="middle" fontSize="28" fontWeight="700" fill="#fff" stroke="rgb(0 0 0 / 40%)" strokeWidth="0.8" paintOrder="stroke" style={{fontFamily: "var(--font-name)"}}>{c.letter}</text>}
-	</svg>;
-}
-
 /** A six-sided die with five pips, drawn so that it cannot be mistaken for a close button. */
 export function DieIcon ({size = 16}) {
 	return <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false" className="die-icon">
@@ -123,42 +96,6 @@ export function Confirm ({message, onYes, onNo}) {
 	return <Modal title={t("common.delete")} onClose={onNo} footer={<><button className="btn" onClick={onNo}>{t("common.cancel")}</button><button className="btn btn-danger" onClick={onYes}>{t("common.delete")}</button></>}>
 		<p>{message}</p>
 	</Modal>;
-}
-
-/**
- * Character picture. When `onChange` is set, the picture is a button: click to upload a new one.
- * Without a picture it shows the first letter of the name.
- */
-export function PortraitPicker ({src, name, classes, size = 84, onChange}) {
-	const t = useT();
-	const input = useRef(null);
-	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState(null);
-	const face = src ? <img className="card__portrait" src={src} alt="" style={{width: size, height: size}} /> : <Crest name={name} classes={classes} size={size} />;
-	if (!onChange) return face;
-	return <div className="portrait-picker" style={{width: size}}>
-		<button type="button" className="portrait-picker__btn" onClick={() => input.current?.click()} title={t("details.portraitUpload")} aria-label={t("details.portraitUpload")} disabled={busy}>
-			{face}
-			<span className={`portrait-picker__hint${src ? "" : " portrait-picker__hint--empty"}`}>{busy ? "…" : src ? t("details.portraitChange") : t("details.portraitAdd")}</span>
-		</button>
-		<input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={async e => {
-			const f = e.target.files?.[0];
-			e.target.value = "";
-			if (!f) return;
-			setBusy(true);
-			setError(null);
-			try {
-				const {resizeImage} = await import("../lib/image.js");
-				onChange(await resizeImage(f));
-			} catch (err) {
-				setError(err?.message === "too large" ? t("details.portraitTooLarge") : t("details.portraitInvalid"));
-			} finally {
-				setBusy(false);
-			}
-		}} />
-		{src ? <button type="button" className="btn btn-xs portrait-picker__remove" onClick={() => onChange(null)}>{t("details.portraitRemove")}</button> : null}
-		{error ? <div className="small text-danger">{error}</div> : null}
-	</div>;
 }
 
 /**
@@ -204,6 +141,7 @@ const ICONS = {
 	shuffle:<><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4" /><path d="M18 4l3 3-3 3M18 14l3 3-3 3" /></>,
 	eyeoff:<><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /><path d="M3 21L21 3" /></>,
 	check: <path d="M5 12l5 5 9-10" />,
+	lock: <><rect x="4" y="11" width="16" height="10" rx="1" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>,
 	unlock: <><rect x="4" y="11" width="16" height="10" rx="1" /><path d="M8 11V7a4 4 0 0 1 7.5-2" /></>,
 	users: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .6 3.3 2.6 3.5 6" /></>,
 	leave: <><path d="M10 4H5v16h5" /><path d="M14 8l4 4-4 4M18 12H9" /></>,
