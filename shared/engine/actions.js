@@ -102,7 +102,7 @@ function partsOf (feature, expand) {
 }
 
 /** A row of a feature, or of an item. An item can have a name of its own, which the row shows. */
-const rowOf = (feature, id, key, type, named, entries, manual) => ({id: key, featureId: id, type, name: named || feature.label || feature.name, from: named ? feature.name : null, source: feature.source, origin: feature.origin || null, entries, manual, ...(feature.chargeId ? {chargeId: feature.chargeId} : {})});
+const rowOf = (feature, id, key, type, named, entries, manual) => ({id: key, featureId: id, type, name: named || feature.label || feature.name, from: named ? feature.name : null, source: feature.source, origin: feature.origin || null, entries, manual, ...(feature.chargeIds ? {chargeIds: feature.chargeIds} : {})});
 
 /** The rows that the texts of the features give, in the order of the features. */
 export function featureActions (features, expand = null) {
@@ -134,13 +134,17 @@ export function featureActions (features, expand = null) {
 /**
  * The items whose texts count: the ones in use, and every potion, which is never "equipped". The Dungeon Master's
  * Guide of each ruleset says what drinking a potion costs, and most potions do not repeat it. An oil can take longer.
+ * Equal items share a row, so each of them has the charges of all of them.
  */
 export function actionItems (inventory, ruleset = "2024") {
-	return (inventory || []).filter(it => it.qty > 0 && (it.active || it.type === "P")).map(it => {
+	const items = (inventory || []).filter(it => it.qty > 0 && (it.active || it.type === "P")).map(it => {
 		const name = it.dataName || it.name;
 		const drink = it.type === "P" && !/^oil\b/i.test(name);
-		return {name, label: it.name, source: it.source, classKey: "item", whole: true, entries: it.entries || [], origin: {type: "item", name: it.name}, ...(it.chargeId ? {chargeId: it.chargeId} : {}), ...(drink ? {otherwise: ruleset === "2014" ? "action" : "bonus"} : {})};
+		return {name, label: it.name, source: it.source, classKey: "item", whole: true, entries: it.entries || [], origin: {type: "item", name: it.name}, ...(it.chargeId ? {chargeIds: [it.chargeId]} : {}), ...(drink ? {otherwise: ruleset === "2014" ? "action" : "bonus"} : {})};
 	});
+	const charges = new Map();
+	for (const it of items) charges.set(featureId(it), [...(charges.get(featureId(it)) || []), ...(it.chargeIds || [])]);
+	return items.map(it => (it.chargeIds ? {...it, chargeIds: charges.get(featureId(it))} : it));
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -208,16 +212,16 @@ const textOf = (node, out = [], depth = 0) => {
 
 /** The uses of a spell outside the spell slots, as castChoices pays them: charges of its item and free uses. */
 function spellResources (spell, resources) {
-	const {from, usage = []} = spell.row;
-	const charges = from?.type === "item" && usage.some(u => u.id === "charge" || u.id === "charges") ? resources.find(r => r.origin?.type === "item" && r.origin.name === from.name) : null;
+	const {usage = [], charges = []} = spell.row;
+	const items = charges.map(c => resources.find(r => r.id === c.id));
 	const free = usage.some(u => ["longRest", "shortRest", "per"].includes(u.id)) ? resources.find(r => r.id === `res:spell:${slug(spell.key)}`) : null;
-	return [charges, free].filter(Boolean).map(r => r.id);
+	return [...new Set([...items, free].filter(Boolean).map(r => r.id))];
 }
 
 /** The ids of the resources of the sheet that a row uses: its own uses, a shared pool, or the charges of its item. */
 export function rowResources (row, resources) {
 	if (row.spell) return spellResources(row.spell, resources);
-	if (row.chargeId) return resources.some(r => r.id === row.chargeId) ? [row.chargeId] : [];
+	if (row.chargeIds) return row.chargeIds.filter(id => resources.some(r => r.id === id));
 	if (row.origin?.type === "item") return [];
 	const names = [row.name, row.from].filter(Boolean).map(lc);
 	const text = lc(stripTags(textOf(row.entries).join(" ").slice(0, MAX_TEXT)));

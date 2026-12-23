@@ -1172,10 +1172,10 @@ export class Evaluation {
 		const bagIds = new Set(this.inventory.filter(i => i.bag).map(i => i.entry.id));
 		for (const i of this.inventory) if (!i.bag && bagIds.has(i.entry.container)) i.container = i.entry.container;
 		this.attunedCount = this.inventory.filter(i => i.entry.attuned && i.item.reqAttune).length;
-		for (const {item, active} of this.inventory) {
+		for (const {entry, item, active} of this.inventory) {
 			if (!active) continue;
 			if (Array.isArray(item.resist)) item.resist.forEach(r => typeof r === "string" && this.resist.add(lc(r)));
-			if (item.attachedSpells) this.itemSpells.push({item: itemLabel(item), ...parseAttachedSpells(item.attachedSpells)});
+			if (item.attachedSpells) this.itemSpells.push({item: itemLabel(item), entryId: entry.id, ...parseAttachedSpells(item.attachedSpells)});
 		}
 	}
 
@@ -1732,14 +1732,14 @@ export class Evaluation {
 		const hasSlots = Boolean(pact) || slots.some(n => n > 0);
 		const other = this.spellGrants.filter(g => g.kind !== "expanded" && !(boxed.has(g.alwaysPreparedClass) && (g.kind === "prepared" || g.kind === "known")))
 			.map(g => ({key: g.key, name: g.name, source: g.source, kind: g.kind, uses: g.uses || null, origin: g.origin, minLevel: g.minLevel, ...(g.slots && hasSlots ? {slots: true} : {}), ...spellStats(g.ability)}));
-		const itemSpells = this.itemSpells.flatMap(({item, ability, spells}) => spells.map(spell => {
+		const itemSpells = this.itemSpells.flatMap(({item, entryId, ability, spells}) => spells.map(spell => {
 			const ent = this.idx.spells.get(parseUid(spell.uid, "PHB").key);
-			return ent ? {key: entKey(ent.name, ent.source), name: ent.name, source: ent.source, usage: spell.usage, castLevel: spell.castLevel, origin: {type: "item", name: item}, ...spellStats(ability)} : null;
+			return ent ? {key: entKey(ent.name, ent.source), name: ent.name, source: ent.source, usage: spell.usage, castLevel: spell.castLevel, origin: {type: "item", name: item, entryId}, ...spellStats(ability)} : null;
 		}).filter(Boolean));
 		return {
 			classes: blocks, slots, pact,
 			other: dedupeBy(other, g => `${g.key}|${g.kind}|${g.origin?.name}`),
-			itemSpells: dedupeBy(itemSpells, g => `${g.key}|${g.origin.name}|${JSON.stringify(g.usage)}|${g.castLevel}`),
+			itemSpells: dedupeBy(itemSpells, g => `${g.key}|${g.origin.name}|${g.origin.entryId}|${JSON.stringify(g.usage)}|${g.castLevel}`),
 		};
 	}
 

@@ -51,10 +51,13 @@ export function castChoices ({spell, row, sheet, state, ruleset, block = null}) 
 	};
 
 	let unknownCost = false;
+	// The charges of each item that gives the spell. Equal items share a row, so no single one of them is "spent".
+	const charges = row.charges || [];
+	for (const {id, count} of charges) if (!addUse(resource(id), count)) unknownCost = true;
+	if (spent && charges.length > 1) spent = row.from.name;
 	for (const u of usage) {
 		if (row.from?.type === "item" && (u.id === "charge" || u.id === "charges")) {
-			// The charges of the item that gives the spell.
-			if (!addUse(sheet.resources.find(r => r.origin?.type === "item" && r.origin.name === row.from.name), u.count || 1)) unknownCost = true;
+			if (!charges.length) unknownCost = true;
 		} else if (LIMITED.has(u.id)) {
 			if (!addUse(resource(`res:spell:${slug(row.key)}`), 1)) unknownCost = true;
 		} else if (u.id === "resource") {

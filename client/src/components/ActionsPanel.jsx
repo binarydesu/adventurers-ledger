@@ -35,8 +35,10 @@ function rowOrigin (row, t) {
 function Uses ({row, resources, used, setState}) {
 	const t = useT();
 	// The counter of the row itself needs no name: "Lay on Hands (pool)" in the row of Lay on Hands, or the charges
-	// of a wand in the row of a spell that the wand gives, which names the wand already.
-	const sameName = name => name.toLowerCase().replace(/\s*\(.*\)$/, "") === row.name.toLowerCase();
+	// of a wand in the row of a spell that the wand gives, which names the wand already. Two equal items need names.
+	const ofRow = name => name.toLowerCase().replace(/\s*\(.*\)$/, "") === row.name.toLowerCase();
+	const single = resources.filter(r => ofRow(r.name)).length === 1;
+	const sameName = name => single && ofRow(name);
 	const named = name => !sameName(name) && !(row.spell && name === row.origin.name);
 	return resources.map(r => <span key={r.id} className="action-use">
 		{named(r.name) ? <span className="small muted">{r.name}</span> : null}

@@ -2251,6 +2251,34 @@ test("item charges: each item has a counter, a new day gives charges back, and a
 	await page.setViewportSize({width: 1280, height: 720});
 });
 
+test("item charges: with two equal wands, the player chooses which one pays", async () => {
+	const base = priestCharacter("Two Wands");
+	const wand = id => ({id, ref: "wand of test sparks|tst", qty: 1, equipped: true, attuned: true});
+	await importCharacter({...base, inventory: [wand("a"), wand("b")]});
+	const dialog = page.getByRole("dialog");
+	const choice = n => dialog.getByLabel(new RegExp(`Wand of Test Sparks \\(${n}\\): uses 3`));
+	const cast = page.getByRole("button", {name: "Cast Fireflies", exact: true});
+	await expect(cast).toHaveCount(1);
+	await cast.click();
+	await expect(choice(1)).toBeChecked();
+	await choice(2).check();
+	await dialog.getByRole("button", {name: "Cast", exact: true}).click();
+	await expect(dialog.getByRole("status")).toContainText("Wand of Test Sparks (2)");
+	await dialog.locator(".modal__foot").getByRole("button", {name: "Close"}).click();
+
+	// The row of the spell in the Actions box has a named counter for each wand.
+	await page.getByRole("tab", {name: "Main"}).click();
+	const uses = page.locator(".actions-panel .action-cols__row", {hasText: "Fireflies"}).locator(".action-use");
+	await expect(uses).toHaveCount(2);
+	await expect(uses.nth(0)).toContainText("Wand of Test Sparks (1)");
+	await expect(uses.nth(0).locator('.pip[aria-pressed="true"]')).toHaveCount(0);
+	await expect(uses.nth(1)).toContainText("Wand of Test Sparks (2)");
+	await expect(uses.nth(1).locator('.pip[aria-pressed="true"]')).toHaveCount(3);
+	await page.setViewportSize({width: 390, height: 844});
+	await noSideScrollNow();
+	await page.setViewportSize({width: 1280, height: 720});
+});
+
 test("inventory: packs unpack, items get own names, and own items have text and weight", async () => {
 	await importCharacter({...priestCharacter("Pack Mule"), inventory: [
 		{id: "pack", ref: "test pack|tst", qty: 1},
