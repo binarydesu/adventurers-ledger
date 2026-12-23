@@ -32,11 +32,11 @@ rules. It is a web app: players need only a browser. The project ships no game c
 ## Party
 
 - Invite code, live updates and an overview of all characters.
-- Initiative tracker, shared and private notes, dice log with secret rolls.
+- Initiative tracker with typed or rolled values, shared and private notes, dice log with secret rolls.
 - Treasury with coins and loot. Players claim what they take, and can put own items and bags in for others.
 - A setting for each party keeps players from adding items on their sheet.
 - Loot drops: the game master prepares coins, items and bags, and drops them after a fight.
-- An equipment shop for the game master.
+- An equipment shop for the game master in the builder.
 - Allowed or blocked sources for each party, also from a 5etools blocklist export.
 - Links from an entry to the same entry on your own 5etools website.
 

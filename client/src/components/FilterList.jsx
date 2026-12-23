@@ -9,15 +9,15 @@ import {useT} from "../i18n/index.js";
 import {Icon, Modal, Spinner} from "./ui.jsx";
 import {Money} from "./Coins.jsx";
 import {useApp} from "../lib/app.jsx";
-import {hueOf} from "../lib/crest.js";
-import {spellFilterValues, featFilterValues} from "../lib/filter-values.js";
+import {hueOf} from "@shared/crest.js";
+import {spellFilterValues, featFilterValues, itemFilterValues, COST_ORDER} from "../lib/filter-values.js";
 import {rowMatches, cycleValue, setGroup, setValues, quickGroups, activePills, sameFilterState, MODES_IN, MODES_OUT} from "../lib/filter-logic.js";
 
 /**
  * rows:    [{key, name, values: {filterId: value | value[]}, cells: {columnId: node}, sort: {columnId: value},
  *            marks?: node beside the name, sub?: text below the name in a narrow list}]
  * columns: [{id, label, className}]  (the first column is the name)
- * filters: [{id, label, options: [{value, label}]}]
+ * filters: [{id, label, options: [{value, label}], folded?: the dialog shows only the head of this group at first}]
  * action:  {label(row), active(row), disabled(row), hidden(row), onClick(row)}. A hidden row has no button.
  * preset:  {state, label, clearLabel}. The list starts with this filter state. One button brings it back, and
  *          one shows everything.
@@ -229,7 +229,8 @@ function FilterDialog ({filters, state, setState, modes, setModes, combine, setC
 	const t = useT();
 	const {idx} = useApp();
 	const [needle, setNeedle] = useState("");
-	const [hidden, setHidden] = useState(() => new Set());
+	// A folded group with a chosen value opens at once: otherwise the player would search for it.
+	const [hidden, setHidden] = useState(() => new Set(filters.filter(f => f.folded && !Object.keys(state[f.id] || {}).length).map(f => f.id)));
 	const label = mode => t(`filter.mode.${mode}`);
 	const lc = needle.trim().toLowerCase();
 	const setMode = (id, kind, list) => setModes(m => ({...m, [id]: {...m[id], [kind]: nextOf(list, m[id]?.[kind] || list[0])}}));
@@ -255,7 +256,8 @@ function FilterDialog ({filters, state, setState, modes, setModes, combine, setC
 		</div>
 		<p className="small muted">{t("filter.help")}</p>
 		{groups.map(f => {
-			const collapsed = hidden.has(f.id);
+			// A search for an option opens the group that has it.
+			const collapsed = hidden.has(f.id) && !lc;
 			const picked = state[f.id] || {};
 			const options = lc && !f.label.toLowerCase().includes(lc) ? f.options.filter(o => String(o.label).toLowerCase().includes(lc)) : f.options;
 			return <div key={f.id} className="flist__group" data-group={f.id}>
@@ -426,7 +428,21 @@ function priceGp (it) {
 	return typeof it?.value === "number" ? it.value / 100 : null;
 }
 
-export function itemRow (it, key) {
+/** The full names of the property and mastery codes of the data, such as "2H|XPHB". `idx` is the data index. */
+function itemNames (idx) {
+	const property = uid => {
+		const [code, source = ""] = uid.toLowerCase().split("|");
+		const entry = idx?.itemProperties?.get(`${code}|${source || "phb"}`);
+		return entry?.name || entry?.entries?.[0]?.name || null;
+	};
+	const mastery = uid => {
+		const [name, source = ""] = uid.toLowerCase().split("|");
+		return idx?.itemMasteries?.get(`${name}|${source || "xphb"}`)?.name || null;
+	};
+	return {property, mastery};
+}
+
+export function itemRow (it, key, idx) {
 	const rarity = it.rarity && it.rarity !== "none" ? it.rarity : "mundane";
 	const attune = it.reqAttune ? "yes" : "no";
 	const type = itemTypeLabel(it);
@@ -434,7 +450,7 @@ export function itemRow (it, key) {
 	return {
 		key,
 		name: it.name,
-		values: {type, rarity, attune, source: it.source},
+		values: {type, rarity, attune, source: it.source, ...itemFilterValues(it, itemNames(idx))},
 		cells: {name: it.name, type, rarity: rarity === "mundane" ? "" : rarity, cost: gp == null ? "" : <Money cp={Math.round(gp * 100)} />, weight: it.weight ? `${it.weight} lb.` : "", source: it.source},
 		sort: {name: it.name, type, rarity: RARITY_ORDER.indexOf(rarity), cost: gp ?? -1, weight: Number(it.weight) || 0, source: it.source},
 		entity: {kind: "item", entity: it},
@@ -447,10 +463,29 @@ export function itemFilterDefs (rows, t) {
 	const types = [...new Set(rows.map(r => r.values.type))].sort();
 	const rarities = [...new Set(rows.map(r => r.values.rarity))].sort((a, b) => RARITY_ORDER.indexOf(a) - RARITY_ORDER.indexOf(b));
 	const sources = [...new Set(rows.map(r => r.values.source))].sort();
+	// A group shows only when the rows have a value for it. The groups that few items need start folded.
+	const group = (id, label, {order, folded = false} = {}) => {
+		const options = valueOptions(rows, id, order);
+		return options.length ? [{id, label, options, folded}] : [];
+	};
 	return [
 		{id: "type", label: t("filter.type"), options: types.map(x => ({value: x, label: x}))},
+		...group("cost", t("filter.cost"), {order: COST_ORDER}),
+		...group("weapon", t("filter.weapon"), {order: ["Simple", "Martial", "Melee", "Ranged"]}),
+		...group("property", t("filter.property")),
+		...group("mastery", t("filter.mastery")),
+		...group("damage", t("filter.damageType")),
 		{id: "rarity", label: t("filter.rarity"), options: rarities.map(x => ({value: x, label: x}))},
 		{id: "attune", label: t("filter.attunement"), options: [{value: "yes", label: t("common.yes")}, {value: "no", label: t("common.no")}]},
+		...group("trait", t("filter.trait"), {order: ["Magic", "Mundane"]}),
+		...group("bonus", t("filter.bonus"), {folded: true}),
+		...group("guard", t("filter.guard"), {folded: true}),
+		...group("focus", t("filter.focus"), {folded: true}),
+		...group("attuneBy", t("filter.attuneBy"), {folded: true}),
+		...group("recharge", t("filter.recharge"), {folded: true}),
+		...group("tier", t("filter.tier"), {folded: true}),
+		...group("poison", t("filter.poison"), {folded: true}),
+		...group("age", t("filter.age"), {folded: true}),
 		{id: "source", label: t("filter.source"), options: sources.map(s => ({value: s, label: s}))},
 	];
 }

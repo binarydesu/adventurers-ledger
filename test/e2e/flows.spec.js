@@ -175,13 +175,41 @@ test("sheet: change the character picture", async () => {
 	// Without a picture the sheet shows the crest of the character, and the roster card shows it too.
 	await expect(page.locator(".sheet-head svg.crest")).toBeVisible();
 	const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4YaOBFTEMLQkAdntLARs7+acAAAAASUVORK5CYII=", "base64");
-	await page.locator(".sheet-head .portrait-picker input[type=file]").setInputFiles({name: "me.png", mimeType: "image/png", buffer: png});
+	const change = page.locator(".sheet-head").getByRole("button", {name: "Change the picture or the crest"});
+	const dialog = page.getByRole("dialog", {name: "Picture and crest"});
+	await change.click();
+	await dialog.locator("input[type=file]").setInputFiles({name: "me.png", mimeType: "image/png", buffer: png});
 	await expect(page.locator(".sheet-head img.card__portrait")).toBeVisible();
 	await page.waitForTimeout(1500); // the sheet saves after a short delay
 	await page.reload();
 	await expect(page.locator(".sheet-head img.card__portrait")).toBeVisible();
-	await page.locator(".sheet-head .portrait-picker").getByRole("button", {name: "Remove"}).click();
+	await change.click();
+	await dialog.getByRole("button", {name: "Remove"}).click();
 	await expect(page.locator(".sheet-head img.card__portrait")).toHaveCount(0);
+	// The crest shows up in the same window. The player picks one part, and the dice change the others.
+	const face = page.locator(".sheet-head .portrait-picker__btn svg.crest");
+	const automatic = await face.innerHTML();
+	await dialog.getByRole("combobox", {name: "Figure", exact: true}).selectOption("owl");
+	await dialog.locator("[data-part=color1]").getByRole("button", {name: "Teal"}).click();
+	for (let i = 0; i < 3; i++) await dialog.getByRole("button", {name: "Roll a new crest"}).click();
+	await dialog.getByRole("button", {name: "Idea 3"}).click();
+	await expect(dialog.getByRole("combobox", {name: "Figure", exact: true})).toHaveValue("owl");
+	await expect(dialog.locator("[data-part=color1]").getByRole("button", {name: "Teal"})).toHaveAttribute("aria-pressed", "true");
+	const top = await dialog.getByRole("combobox", {name: "On the shield"}).inputValue();
+	await dialog.getByRole("button", {name: "Use this crest"}).click();
+	await expect(dialog).toHaveCount(0);
+	await page.waitForTimeout(1500);
+	await page.reload();
+	await expect(page.locator(".sheet-head svg.crest")).toBeVisible();
+	await change.click();
+	await expect(dialog.getByRole("combobox", {name: "Figure", exact: true})).toHaveValue("owl");
+	await expect(dialog.getByRole("combobox", {name: "On the shield"})).toHaveValue(top);
+	await dialog.getByRole("button", {name: "Back to the automatic crest"}).click();
+	await dialog.getByRole("button", {name: "Use this crest"}).click();
+	// The order of the attributes can change after an update, and each drawing has its own clip id.
+	const plain = html => html.replace(/clip-path="[^"]*"|clipPath id="[^"]*"/g, "").split("<").map(tag => tag.split(/(?<=") |>|\/| (?=[a-z-]+=")/).filter(Boolean).sort().join(" ")).join("<");
+	await expect.poll(async () => plain(await face.innerHTML())).toBe(plain(automatic));
+	await page.waitForTimeout(1200);
 	await expect(page.locator(".sheet-head svg.crest")).toBeVisible();
 });
 
@@ -575,13 +603,16 @@ test("inventory: a pointer drag moves items into a bag and out again, and a bag 
 });
 
 test("shop: buy with the character's coins, and return for the full price", async () => {
+	// The shop is only in the character editor. The Inventory tab keeps "Add item".
+	const sheet = page.url();
 	await page.getByRole("tab", {name: "Inventory"}).click();
+	await expect(page.getByRole("button", {name: "+ Add item"})).toBeVisible();
+	await expect(page.getByRole("button", {name: "Open the shop"})).toHaveCount(0);
+	await page.goto(`/#/c/${new URL(sheet).hash.split("/")[2]}/build/equipment`);
 	await page.getByRole("button", {name: "Open the shop"}).click();
 	const shop = page.locator(".shop");
 	const money = shop.getByTestId("shop-money");
-	// On the Inventory tab the coin fields are in the money panel above the shop, and only there.
-	await expect(shop.getByLabel("Coins: GP")).toHaveCount(0);
-	const field = coin => page.getByTestId("money-panel").locator("label", {hasText: coin}).locator("input");
+	const field = coin => shop.getByLabel(`Coins: ${coin}`);
 	const before = {};
 	for (const coin of ["CP", "SP", "EP", "GP", "PP"]) {
 		before[coin] = await field(coin).inputValue();
@@ -593,6 +624,14 @@ test("shop: buy with the character's coins, and return for the full price", asyn
 	await expect(buyIn("Chain Mail")).toBeDisabled();
 	// Magic items stay out until the player asks for them.
 	await expect(row("Cloak of Testing")).toHaveCount(0);
+	// The filters have the groups of the data: here a martial weapon with a property, by its full name.
+	await shop.getByRole("button", {name: "Filter", exact: true}).click();
+	const filters = page.getByRole("dialog");
+	await filters.locator("[data-group=weapon]").getByRole("button", {name: "Martial"}).click();
+	await filters.locator("[data-group=property]").getByRole("button", {name: "Versatile"}).click();
+	await filters.getByRole("button", {name: "Done"}).click();
+	await expect(shop.locator(".flist__name")).toHaveText(["Longsword"]);
+	await shop.getByRole("button", {name: "Reset", exact: true}).click();
 	await buyIn("Longsword").click();
 	await expect(money).toHaveText("5 gp");
 	await expect(buyIn("Longsword")).toBeDisabled();
@@ -606,6 +645,8 @@ test("shop: buy with the character's coins, and return for the full price", asyn
 	await expect(bought).toHaveCount(0);
 	for (const [coin, value] of Object.entries(before)) await field(coin).fill(value);
 	await page.getByRole("button", {name: "Close the shop"}).click();
+	await page.waitForTimeout(1200);
+	await page.goto(sheet);
 	await page.getByRole("tab", {name: "Main"}).click();
 });
 
@@ -1374,11 +1415,60 @@ test("party with live dashboard and initiative tracker", async () => {
 	await page.getByRole("link", {name: "Friday Group"}).click();
 	await expect(page.locator(".alert", {hasText: "Invite code"})).toBeVisible();
 	await page.getByRole("link", {name: "Initiative"}).click();
+	const rows = page.locator(".init-row");
+	const names = () => rows.locator(".init-row__who b").allTextContents();
+	const value = name => page.getByLabel(`Initiative: ${name}`, {exact: true});
+	// The table: names without a character, and every value typed.
+	await page.getByLabel("Players without a character in the app").fill("Anna, Ben");
+	await page.getByRole("button", {name: "Add names"}).click();
+	await page.getByLabel("How many").fill("2");
 	await page.fill("input[placeholder='Search monsters...']", "test");
 	await page.locator("li", {hasText: "Test Goblin"}).getByRole("button", {name: "Add"}).click();
-	await expect(page.locator(".init-row", {hasText: "Test Goblin"})).toBeVisible();
-	await page.getByRole("button", {name: /Next turn/}).click();
+	await expect(rows).toHaveCount(4);
+	await expect(page.getByText("0 of 4 have a value")).toBeVisible();
+	await value("Anna").fill("12");
+	await value("Anna").press("Enter");
+	await expect(value("Ben")).toBeFocused();
+	await page.keyboard.type("19");
+	await page.keyboard.press("Enter");
+	// One value counts for both goblins.
+	await page.keyboard.type("15");
+	await page.keyboard.press("Enter");
+	await expect(value("Test Goblin 2")).toHaveValue("15");
+	await page.getByRole("button", {name: "Start the fight"}).click();
+	await expect.poll(names).toEqual(["Ben", "Test Goblin 1", "Test Goblin 2", "Anna"]);
+	// A late figure without hit points comes in at its place, and the turn stays where it is.
+	await page.getByLabel("How many").fill("1");
+	const own = page.locator(".init-own");
+	await own.getByLabel("Name").fill("Shadow");
+	await own.getByLabel("Initiative").fill("25");
+	await own.getByRole("button", {name: "Add"}).click();
+	await expect.poll(names).toEqual(["Shadow", "Ben", "Test Goblin 1", "Test Goblin 2", "Anna"]);
+	await expect(page.locator(".init-row.current")).toContainText("Ben");
+	// The app rolls for one of them.
+	await page.getByRole("button", {name: "Roll in the app: Shadow"}).click();
+	await expect(value("Shadow")).not.toHaveValue("");
+	const hp = page.getByLabel("Hit points: Test Goblin 1");
+	const full = Number(await hp.inputValue());
+	await hp.fill("-3");
+	await hp.press("Enter");
+	await expect(hp).toHaveValue(String(full - 3));
+	for (let i = 0; i < 5; i++) await page.getByRole("button", {name: /Next turn/}).click();
 	await expect(page.getByText("Round 2")).toBeVisible();
+	await page.waitForTimeout(1000);
+	await page.reload();
+	await expect(page.getByText("Round 2")).toBeVisible();
+	await expect(hp).toHaveValue(String(full - 3));
+	// Without a connection the list goes on, and it is sent later.
+	await page.context().setOffline(true);
+	await page.getByRole("button", {name: "End the fight"}).click();
+	await expect(rows).toHaveCount(2);
+	await expect(page.getByText("The server does not answer.")).toBeVisible();
+	await page.context().setOffline(false);
+	await expect(page.getByText("The server does not answer.")).toHaveCount(0, {timeout: 15000});
+	await page.reload();
+	await expect.poll(names).toHaveLength(2);
+	await expect(value("Anna")).toHaveValue("");
 });
 
 test("roster: an existing character can join a party later and leave it again", async () => {
@@ -1584,6 +1674,26 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 	const theirs = player.locator(".treasury");
 	await expect(theirs).toBeVisible();
 	const theirParty = player.url();
+
+	// Initiative: the player types the total from the table, and the game master sees it at once.
+	const fight = `/${new URL(theirParty).hash}/initiative`;
+	const masterContext = await browser.newContext({storageState: await page.context().storageState()});
+	const master = await masterContext.newPage();
+	await master.goto(fight);
+	await master.getByRole("button", {name: /Add the party/}).click();
+	await player.goto(fight);
+	await expect(player.getByText("Before the fight")).toBeVisible();
+	await player.getByLabel(/Your total from the table/).fill("18");
+	await player.getByRole("button", {name: "Send", exact: true}).click();
+	await expect(player.locator(".init-row", {hasText: "Pim Player"}).locator(".init-row__number")).toHaveText("18");
+	await expect(master.getByLabel("Initiative: Pim Player")).toHaveValue("18");
+	await master.getByRole("button", {name: "Start the fight"}).click();
+	await expect(player.locator(".init-row.current")).toContainText("Pim Player");
+	await player.getByRole("button", {name: /Roll in the app/}).click();
+	await expect(player.locator(".init-mine")).toContainText(/Sent: -?\d+/);
+	await masterContext.close();
+	await player.goto(theirParty);
+	await expect(theirs).toBeVisible();
 
 	// Nothing of the prepared drop reaches the player: not on the page, and not from the server.
 	await expect(player.locator(".loot")).toHaveCount(0);

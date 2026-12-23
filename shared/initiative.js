@@ -1,0 +1,148 @@
+// The initiative list of a party. Client and server use the same functions. No rules engine and no React here.
+//
+// {round, turn, started, version, combatants: [{id, kind, name, init, ...}]}
+// `init` is null until somebody enters or rolls it. `turn` is the index of the combatant whose turn it is.
+// Before the start, the list keeps the order in which the game master added the combatants.
+
+export const EMPTY_INITIATIVE = {round: 1, turn: 0, started: false, combatants: []};
+
+const low = -Infinity;
+const valueOf = c => c.init ?? low;
+
+/** Data from before version 0.4 does not say if the fight runs. A list with combatants was always a running fight. */
+export const isRunning = init => init.started ?? init.combatants.length > 0;
+
+/** An initiative as the user typed it: a whole number, or null for nothing. */
+export function readInit (value) {
+	if (value == null || String(value).trim() === "") return null;
+	const n = Math.trunc(Number(value));
+	return Number.isFinite(n) ? Math.max(-20, Math.min(60, n)) : null;
+}
+
+/** Highest first, then the higher bonus. Equal combatants keep their order, and those without a value come last. */
+export function sortCombatants (list) {
+	return [...list].sort((a, b) => (valueOf(b) === valueOf(a) ? 0 : valueOf(b) - valueOf(a)) || (b.initBonus || 0) - (a.initBonus || 0));
+}
+
+const withTurn = (init, combatants, id) => ({...init, combatants, turn: Math.max(0, combatants.findIndex(c => c.id === id))});
+
+/** Sort the list. A running fight keeps the turn of the same combatant. */
+export function sortInitiative (init) {
+	return withTurn(init, sortCombatants(init.combatants), init.combatants[init.turn]?.id);
+}
+
+export function startFight (init) {
+	return {...init, started: true, round: 1, turn: 0, combatants: sortCombatants(init.combatants)};
+}
+
+/** The fight is over: the monsters go, the players stay for the next fight without a value. */
+export function endFight (init) {
+	return {...init, started: false, round: 1, turn: 0, combatants: init.combatants.filter(c => c.kind === "pc").map(c => ({...c, init: null, conditions: []}))};
+}
+
+/** The next turn (1) or the turn before (-1). The round goes on at the end of the list. */
+export function stepTurn (init, by) {
+	const count = init.combatants.length;
+	if (!count) return init;
+	const turn = init.turn + by;
+	if (turn >= count) return {...init, turn: 0, round: Math.min(999, init.round + 1)};
+	if (turn < 0) return init.round > 1 ? {...init, turn: count - 1, round: init.round - 1} : init;
+	return {...init, turn};
+}
+
+/** Put one combatant where its value belongs. All others keep their order, also one that the game master chose. */
+function placeOne (list, id) {
+	const own = list.find(c => c.id === id);
+	const rest = list.filter(c => c !== own);
+	const at = rest.findIndex(c => valueOf(c) < valueOf(own));
+	rest.splice(at < 0 ? rest.length : at, 0, own);
+	return rest;
+}
+
+/** Set the initiative of some combatants: {id: value}. In a running fight, they move to their new place. */
+export function setInits (init, values) {
+	const ids = init.combatants.map(c => c.id).filter(id => Object.hasOwn(values, id));
+	let list = init.combatants.map(c => (Object.hasOwn(values, c.id) ? {...c, init: readInit(values[c.id])} : c));
+	if (!isRunning(init)) return {...init, combatants: list};
+	for (const id of ids) list = placeOne(list, id);
+	return withTurn(init, list, init.combatants[init.turn]?.id);
+}
+
+/** Add combatants: at their place in a running fight, otherwise at the end. */
+export function addCombatants (init, added) {
+	let list = [...init.combatants, ...added];
+	if (!isRunning(init)) return {...init, combatants: list};
+	for (const c of added) list = placeOne(list, c.id);
+	return withTurn(init, list, init.combatants[init.turn]?.id);
+}
+
+/** Without the combatant. If it was its turn, the turn goes to the next one. */
+export function removeCombatant (init, id) {
+	const at = init.combatants.findIndex(c => c.id === id);
+	if (at < 0) return init;
+	const combatants = init.combatants.filter(c => c.id !== id);
+	const turn = at < init.turn ? init.turn - 1 : init.turn;
+	return {...init, combatants, turn: turn < combatants.length ? turn : 0};
+}
+
+/** Move a combatant one place up (-1) or down (1), for equal values or a held turn. */
+export function moveCombatant (init, id, by) {
+	const at = init.combatants.findIndex(c => c.id === id);
+	const to = at + by;
+	if (at < 0 || to < 0 || to >= init.combatants.length) return init;
+	const list = [...init.combatants];
+	list.splice(to, 0, ...list.splice(at, 1));
+	return withTurn(init, list, init.combatants[init.turn]?.id);
+}
+
+const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/**
+ * Two writers changed the same list: `mine` and `theirs` both come from `base`. The own changes win for each value.
+ * All other values are those of the other writer, for example a roll that a player sent in the meantime.
+ */
+export function mergeInitiative (base, mine, theirs) {
+	// Both sides can add the same character at the same time: the game master adds the party while a player sends a value.
+	const added = new Map(theirs.combatants.filter(c => c.characterId).map(c => [c.characterId, c.id]));
+	const twice = mine.combatants.filter(c => c.characterId && added.has(c.characterId) && added.get(c.characterId) !== c.id);
+	if (twice.length) {
+		const valueOf = new Map(twice.map(c => [added.get(c.characterId), c.init]));
+		const turnId = mine.combatants[mine.turn]?.id;
+		const onTurn = twice.find(c => c.id === turnId);
+		const list = mine.combatants.filter(c => !twice.includes(c));
+		theirs = {...theirs, combatants: theirs.combatants.map(c => (c.init == null && valueOf.get(c.id) != null ? {...c, init: valueOf.get(c.id)} : c))};
+		const merged = mergeInitiative(base, withTurn(mine, list, turnId), theirs);
+		return onTurn ? withTurn(merged, merged.combatants, added.get(onTurn.characterId)) : merged;
+	}
+	const mapOf = init => new Map(init.combatants.map(c => [c.id, c]));
+	const [old, own, other] = [mapOf(base), mapOf(mine), mapOf(theirs)];
+	const one = id => {
+		const [b, m, t] = [old.get(id), own.get(id), other.get(id)];
+		if (!m || !t) return m || t;
+		const out = {...t};
+		for (const key of new Set([...Object.keys(m), ...Object.keys(t)])) if (!same(m[key], b?.[key])) out[key] = m[key];
+		return out;
+	};
+	// An entry that only one side has is new when the base does not have it. Otherwise the other side removed it.
+	const keep = id => (own.has(id) && other.has(id)) || !old.has(id);
+	const order = init => init.combatants.map(c => c.id);
+	const common = list => list.filter(id => old.has(id) && own.has(id));
+	const moved = !same(common(order(base)), common(order(mine)));
+	const [first, second] = moved ? [mine, theirs] : [theirs, mine];
+	const ids = [...new Set([...order(first), ...order(second)])].filter(keep);
+	const value = key => (same(mine[key], base[key]) ? theirs[key] : mine[key]);
+	const turnOf = init => init.combatants[init.turn]?.id ?? null;
+	const running = isRunning(mine) !== isRunning(base) ? isRunning(mine) : isRunning(theirs);
+	const out = {...theirs, round: value("round"), started: running, combatants: ids.map(one)};
+	const turnId = same(turnOf(mine), turnOf(base)) && same(mine.round, base.round) ? turnOf(theirs) : turnOf(mine);
+	out.turn = Math.max(0, out.combatants.findIndex(c => c.id === turnId));
+	if (!running) return {...out, turn: 0};
+	// What came in new goes to the place of its value.
+	const late = ids.filter(id => {
+		if (!own.has(id) || !other.has(id)) return true;
+		const changed = side => !same(side.get(id).init, old.get(id)?.init);
+		return moved ? changed(other) && !changed(own) : changed(own);
+	});
+	for (const id of late) out.combatants = placeOne(out.combatants, id);
+	return withTurn(out, out.combatants, turnId);
+}

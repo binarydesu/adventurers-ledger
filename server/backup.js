@@ -22,6 +22,7 @@ import {DataError} from "./data/sanitize.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
 import {validateCharacter, validateSummary, validateNoteEntry, ValidationError} from "../shared/character.js";
 import {TREASURY_LIMITS, COINS, TreasuryError, newTreasury, parseEntry, countEntries} from "../shared/treasury.js";
+import {isRunning, readInit} from "../shared/initiative.js";
 import {LOOT_LIMITS, parseDrop, countDropEntries} from "../shared/loot.js";
 import {NOTE_LIMITS} from "./notes.js";
 
@@ -405,7 +406,7 @@ export class BackupService {
 			party.members = keep;
 			// Player combatants must be members of the party.
 			const init = party.initiative;
-			init.combatants = init.combatants.filter(c => c.kind !== "pc" || keep.some(m => m.characterId === c.characterId));
+			init.combatants = init.combatants.filter(c => c.kind !== "pc" || c.characterId == null || keep.some(m => m.characterId === c.characterId));
 			init.turn = clampInt(init.turn, 0, Math.max(0, init.combatants.length - 1));
 			if (!finalUserKnown(party.dmId)) throw bad("A party refers to an unknown Dungeon Master");
 		}
@@ -614,7 +615,8 @@ export class BackupService {
 
 	#initiative (init, party, what) {
 		if (!isObj(init) || !Array.isArray(init.combatants) || init.combatants.length > this.limits.combatants) throw bad(`${what} has an invalid initiative state`);
-		const out = {round: clampInt(init.round || 1, 1, 999), turn: 0, combatants: []};
+		const out = {round: clampInt(init.round || 1, 1, 999), turn: 0, started: isRunning(init), combatants: []};
+		const orNull = (value, min, max) => (value == null ? null : clampInt(value, min, max));
 		const seen = new Set();
 		for (const c of init.combatants) {
 			if (!isObj(c)) continue;
@@ -623,20 +625,23 @@ export class BackupService {
 				id: isId(c.id) && !seen.has(c.id) ? c.id : newId(),
 				kind,
 				name: str(c.name, 80, `${what} combatant name`, {required: true}),
-				init: clampInt(c.init, -20, 60),
+				init: readInit(c.init),
 				initBonus: clampInt(c.initBonus, -20, 30),
 				conditions: Array.isArray(c.conditions) ? c.conditions.slice(0, 12).map(x => str(x, 60, `${what} condition`, {required: true})) : [],
 				hidden: c.hidden === true,
 				note: str(c.note, 200, `${what} note`),
 			};
 			seen.add(item.id);
+			if (isId(c.group)) item.group = c.group;
 			if (kind === "pc") {
-				if (!isId(c.characterId)) continue;
-				item.characterId = c.characterId;
+				if (c.characterId != null) {
+					if (!isId(c.characterId)) continue;
+					item.characterId = c.characterId;
+				}
 			} else {
-				item.hp = clampInt(c.hp, -999, 99999);
-				item.hpMax = clampInt(c.hpMax, 0, 99999);
-				item.ac = clampInt(c.ac, 0, 99);
+				item.hpMax = orNull(c.hpMax, 0, 99999);
+				item.hp = item.hpMax == null ? null : clampInt(c.hp, -999, 99999);
+				item.ac = orNull(c.ac, 0, 99);
 				item.monsterKey = str(c.monsterKey, 200, `${what} monster`);
 				item.token = typeof c.token === "string" && IMAGE_PATH_RE.test(c.token) ? c.token : null;
 			}

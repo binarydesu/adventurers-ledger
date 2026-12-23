@@ -1,143 +1,279 @@
-// Initiative tracker: the DM manages combat; players see a redacted live view and can submit their roll.
+// Initiative tracker for a table with real dice, for an online game, and for both at once. Every value can be typed.
+// A die button rolls a value in the app instead. The game master runs the list. The players see a redacted live view
+// and can send their own value.
 import {useCallback, useEffect, useRef, useState} from "react";
-import {get, put, post} from "../lib/api.js";
+import {get, put, post, storage} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {usePartyEvents} from "../lib/live.js";
-import {Spinner, DieIcon} from "../components/ui.jsx";
+import {InitSync} from "../lib/init-sync.js";
+import {Confirm, DieIcon, Icon, Spinner} from "../components/ui.jsx";
+import {HpField} from "../components/HpField.jsx";
 import {rollDice, d20Expr} from "@shared/dice.js";
 import {fmtMod} from "@shared/util.js";
+import {newItemId} from "@shared/engine/item-id.js";
+import {addCombatants, endFight, isRunning, moveCombatant, readInit, removeCombatant, setInits, sortInitiative, startFight, stepTurn, EMPTY_INITIATIVE} from "@shared/initiative.js";
 
-const tmpId = () => crypto.randomUUID().replace(/-/g, "");
+const MAX_COMBATANTS = 60;
 const tokenUrl = p => `/api/img/${p.split("/").map(encodeURIComponent).join("/")}`;
+const rollInit = bonus => rollDice(d20Expr(bonus || 0)).total;
 
-function sortCombatants (list) {
-	return [...list].sort((a, b) => b.init - a.init || (b.initBonus || 0) - (a.initBonus || 0) || a.name.localeCompare(b.name));
+function Token ({path}) {
+	return path ? <img className="token" src={tokenUrl(path)} alt="" onError={e => (e.currentTarget.style.display = "none")} /> : null;
 }
 
-function DmTracker ({party, init, setInit, t}) {
+/** The typed value of one combatant. It counts on Enter and when the field loses the focus, so that the row does not move while the user types. */
+function InitInput ({value, label, onCommit, onNext}) {
+	const [text, setText] = useState(value == null ? "" : String(value));
+	useEffect(() => setText(value == null ? "" : String(value)), [value]);
+	const commit = () => {
+		const next = readInit(text);
+		if (next !== (value ?? null)) onCommit(next);
+		else setText(value == null ? "" : String(value));
+	};
+	return <input type="number" inputMode="numeric" min={-20} max={60} className={`init-val${value == null ? " init-val--open" : ""}`} placeholder="–" value={text} aria-label={label}
+		onFocus={e => e.currentTarget.select()} onChange={e => setText(e.target.value)} onBlur={commit}
+		onKeyDown={e => {
+			if (e.key !== "Enter") return;
+			e.preventDefault();
+			onNext(e.currentTarget);
+		}} />;
+}
+
+/** Enter goes to the next field without a value, and back to the first one at the end. */
+function nextOpenField (from) {
+	const fields = [...from.closest(".init-list").querySelectorAll(".init-val")];
+	const at = fields.indexOf(from);
+	const next = [...fields.slice(at + 1), ...fields.slice(0, at)].find(f => f.value === "");
+	from.blur();
+	next?.focus();
+}
+
+function CombatantRow ({c, i, init, member, change, t}) {
+	const running = isRunning(init);
+	const [open, setOpen] = useState(false); // a phone shows the tools of a row only on demand
+	const current = running && i === init.turn;
+	const patch = fields => change(now => ({...now, combatants: now.combatants.map(x => (x.id === c.id ? {...x, ...fields} : x))}));
+	// One value counts for the whole group.
+	const setValue = value => change(now => setInits(now, Object.fromEntries(now.combatants.filter(x => x.id === c.id || (c.group && x.group === c.group)).map(x => [x.id, value]))));
+	const hp = op => {
+		if (op.kind === "set") return patch({hp: op.n, hpMax: c.hpMax == null ? op.n : c.hpMax});
+		if (c.hpMax == null || op.kind === "temp") return false;
+		return patch({hp: op.kind === "damage" ? Math.max(0, c.hp - op.n) : Math.min(c.hpMax, c.hp + op.n)});
+	};
+	const ac = c.kind === "npc" ? c.ac : member?.summary?.ac;
+	const life = member ? `${member.state?.hp?.current ?? member.summary?.hpMax ?? "?"}/${member.summary?.hpMax ?? "?"}` : null;
+	const facts = [c.initBonus ? t("init.bonus", {n: fmtMod(c.initBonus)}) : null, ac != null ? t("init.acOf", {n: ac}) : null, life ? t("init.hpOf", {n: life}) : null].filter(Boolean);
+	return <div className={`init-row${current ? " current" : ""}${c.hidden ? " hiddenc" : ""}`} data-open={open || undefined} aria-current={current ? "true" : undefined}>
+		<span className="init-row__val">
+			<InitInput value={c.init} label={t("init.valueOf", {name: c.name})} onCommit={setValue} onNext={nextOpenField} />
+			<button type="button" className="btn init-die" aria-label={t("init.rollFor", {name: c.name})} title={t("init.rollFor", {name: c.name})} onClick={() => setValue(rollInit(c.initBonus))}><DieIcon /></button>
+		</span>
+		<span className="init-row__who"><Token path={c.token} /><span><b>{c.name}</b>{c.kind === "pc" ? <span className="tag tag-optional">{t("init.player")}</span> : null}{c.hidden ? <span className="tag tag-off">{t("init.hidden")}</span> : null}
+			{facts.length ? <span className="small muted init-row__facts">{facts.join(" · ")}</span> : null}</span></span>
+		<button type="button" className="btn btn-sm init-row__more" aria-expanded={open} aria-label={t("init.more", {name: c.name})} onClick={() => setOpen(!open)}>{"⋯"}</button>
+		<span className="init-row__hp">{c.kind === "npc" ? <><HpField value={c.hp ?? ""} label={t("init.hpField", {name: c.name})} title={t("init.hpHint")} who={c.name} onApply={hp} />{c.hpMax == null ? null : <span className="small muted">/ {c.hpMax}</span>}</> : null}</span>
+		<span className="init-row__tools">
+			<button type="button" className="btn btn-sm" aria-label={t("init.up", {name: c.name})} title={t("init.up", {name: c.name})} disabled={i === 0} onClick={() => change(now => moveCombatant(now, c.id, -1))}>{"↑"}</button>
+			<button type="button" className="btn btn-sm" aria-label={t("init.down", {name: c.name})} title={t("init.down", {name: c.name})} disabled={i === init.combatants.length - 1} onClick={() => change(now => moveCombatant(now, c.id, 1))}>{"↓"}</button>
+			<button type="button" className={`btn btn-sm${c.hidden ? " active" : ""}`} aria-pressed={c.hidden} aria-label={t("init.hide", {name: c.name})} title={t("init.hide", {name: c.name})} onClick={() => patch({hidden: !c.hidden})}><Icon name={c.hidden ? "eyeoff" : "eye"} size={15} /></button>
+			<button type="button" className="btn btn-sm" aria-label={t("init.removeOne", {name: c.name})} title={t("init.removeOne", {name: c.name})} onClick={() => change(now => removeCombatant(now, c.id))}>{"✕"}</button>
+		</span>
+	</div>;
+}
+
+/** `count` entries with one name: "Bandit 1", "Bandit 2". The numbers go on after those in the list. */
+function numbered (list, name, count) {
+	const taken = list.filter(c => c.name === name || (c.name.startsWith(`${name} `) && /^\d+$/.test(c.name.slice(name.length + 1)))).length;
+	return Array.from({length: count}, (_, i) => (count > 1 || taken ? `${name} ${taken + i + 1}` : name).slice(0, 80));
+}
+
+const NO_ENTRY = {name: "", init: "", bonus: "", hp: "", ac: ""};
+
+function AddPanels ({party, init, change, t}) {
 	const {toast} = useApp();
+	const [names, setNames] = useState("");
 	const [q, setQ] = useState("");
 	const [results, setResults] = useState([]);
-	const [count, setCount] = useState(1);
-	const [custom, setCustom] = useState({name: "", init: "", hp: "", ac: ""});
-	const [amounts, setAmounts] = useState({});
-	const timer = useRef(null);
+	const [count, setCount] = useState("1");
+	const [group, setGroup] = useState(() => storage.get("ledger.initGroup", true));
+	const [auto, setAuto] = useState(() => storage.get("ledger.initAuto", false));
+	const [entry, setEntry] = useState(NO_ENTRY);
 	useEffect(() => {
-		clearTimeout(timer.current);
 		if (q.trim().length < 2) return setResults([]);
-		timer.current = setTimeout(() => get(`/api/data/monsters?q=${encodeURIComponent(q.trim())}`).then(r => setResults(r.results)).catch(() => {}), 250);
-		return () => clearTimeout(timer.current);
+		let gone = false;
+		const timer = setTimeout(() => get(`/api/data/monsters?q=${encodeURIComponent(q.trim())}`).then(r => !gone && setResults(r.results)).catch(() => {}), 250);
+		return () => {
+			gone = true;
+			clearTimeout(timer);
+		};
 	}, [q]);
-	const combatants = init.combatants;
-	const save = next => setInit({...init, ...next});
-	const addMonster = m => {
-		const existing = combatants.filter(c => c.monsterKey === m.k).length;
-		const added = Array.from({length: Math.max(1, Math.min(20, count))}, (_, i) => {
-			const r = rollDice(d20Expr(m.init));
-			return {id: tmpId(), kind: "npc", name: `${m.name}${existing + i > 0 || count > 1 ? ` ${existing + i + 1}` : ""}`, init: r.total, initBonus: m.init, hp: m.hp ?? 10, hpMax: m.hp ?? 10, ac: m.ac ?? 10, monsterKey: m.k, token: m.token || null, conditions: [], hidden: false};
-		});
-		save({combatants: [...combatants, ...added]});
+
+	const have = new Set(init.combatants.map(c => c.characterId).filter(Boolean));
+	const missing = party.members.filter(m => !have.has(m.characterId));
+	const add = list => {
+		if (init.combatants.length + list.length > MAX_COMBATANTS) return toast(t("init.full", {n: MAX_COMBATANTS}), "error");
+		change(now => addCombatants(now, list));
 	};
-	const addPcs = () => {
-		const have = new Set(combatants.filter(c => c.kind === "pc").map(c => c.characterId));
-		const added = party.members.filter(m => !have.has(m.characterId)).map(m => ({id: tmpId(), kind: "pc", name: m.name, characterId: m.characterId, init: rollDice(d20Expr(m.summary?.initiative || 0)).total, initBonus: m.summary?.initiative || 0, conditions: [], hidden: false}));
-		save({combatants: [...combatants, ...added]});
+	const pc = fields => ({id: newItemId(), kind: "pc", init: null, initBonus: 0, conditions: [], hidden: false, ...fields});
+	const addParty = () => add(missing.map(m => pc({name: m.name, characterId: m.characterId, initBonus: m.summary?.initiative || 0})));
+	const addNames = e => {
+		e.preventDefault();
+		const list = names.split(/[,;\n]/).map(x => x.trim().slice(0, 80)).filter(Boolean);
+		if (!list.length) return;
+		add(list.map(name => pc({name})));
+		setNames("");
 	};
-	const patchC = (id, p) => save({combatants: combatants.map(c => (c.id === id ? {...c, ...p} : c))});
-	const next = dir => {
-		if (!combatants.length) return;
-		let turn = init.turn + dir;
-		let round = init.round;
-		if (turn >= combatants.length) {
-			turn = 0;
-			round++;
-		} else if (turn < 0) {
-			turn = combatants.length - 1;
-			round = Math.max(1, round - 1);
-		}
-		save({turn, round});
+	const addMonsters = (name, fields) => {
+		const n = Math.max(1, Math.min(20, Math.trunc(Number(count)) || 1));
+		const id = group && n > 1 ? newItemId() : undefined;
+		const value = () => fields.init ?? (auto ? rollInit(fields.initBonus) : null);
+		const shared = value();
+		add(numbered(init.combatants, name, n).map(label => ({id: newItemId(), kind: "npc", conditions: [], hidden: false, ...fields, name: label, init: id ? shared : value(), ...(id ? {group: id} : {})})));
 	};
-	return <>
-		<div className="row mb">
-			<button className="btn btn-primary" onClick={() => next(1)}>{t("init.next")} {"→"}</button>
-			<button className="btn" onClick={() => next(-1)}>{"←"} {t("init.prev")}</button>
-			<button className="btn" onClick={() => save({combatants: sortCombatants(combatants), turn: 0})}>{t("init.sort")}</button>
-			<button className="btn" onClick={addPcs}>{t("init.addPcs")}</button>
-			<b>{t("init.round", {n: init.round})}</b>
-			<span className="grow" />
-			<button className="btn btn-danger" onClick={() => save({combatants: [], turn: 0, round: 1})}>{t("init.clear")}</button>
-		</div>
-		<div className="panel"><div className="panel__body" style={{padding: 0}}>
-			{combatants.length ? combatants.map((c, i) => <div key={c.id} className={`init-row${i === init.turn ? " current" : ""}${c.hidden ? " hiddenc" : ""}`}>
-				<input type="number" value={c.init} onChange={e => patchC(c.id, {init: Math.trunc(Number(e.target.value) || 0)})} aria-label="Initiative" style={{width: 50}} />
-				<div className="row">{c.token ? <img className="token" src={tokenUrl(c.token)} alt="" onError={e => (e.currentTarget.style.display = "none")} /> : null}<b>{c.name}</b>{c.kind === "npc" ? <span className="small muted">AC {c.ac}</span> : null}</div>
-				{c.kind === "npc" ? <span className="small"><b>{c.hp}</b>/{c.hpMax}</span> : <span className="small muted">PC</span>}
-				{c.kind === "npc" ? <input type="number" min={0} placeholder="#" value={amounts[c.id] || ""} onChange={e => setAmounts({...amounts, [c.id]: e.target.value})} aria-label={t("init.dmg")} style={{width: 60}} /> : <span />}
-				{c.kind === "npc" ? <span className="row" style={{gap: 2}}>
-					<button className="btn btn-xs btn-danger" onClick={() => {
-						patchC(c.id, {hp: Math.max(0, c.hp - (Math.trunc(Number(amounts[c.id]) || 0)))});
-						setAmounts({...amounts, [c.id]: ""});
-					}}>{t("init.dmg")}</button>
-					<button className="btn btn-xs btn-success" onClick={() => {
-						patchC(c.id, {hp: Math.min(c.hpMax, c.hp + (Math.trunc(Number(amounts[c.id]) || 0)))});
-						setAmounts({...amounts, [c.id]: ""});
-					}}>{t("init.heal")}</button>
-				</span> : <span />}
-				<span className="row" style={{gap: 2}}>
-					<label className="small" title={t("init.hidden")}><input type="checkbox" checked={c.hidden} onChange={e => patchC(c.id, {hidden: e.target.checked})} /> {t("init.hidden")}</label>
-					<button className="plain-btn" aria-label={t("common.remove")} onClick={() => {
-						const list = combatants.filter(x => x.id !== c.id);
-						save({combatants: list, turn: Math.min(init.turn, Math.max(0, list.length - 1))});
-					}}>{"✕"}</button>
-				</span>
-			</div>) : <p className="muted" style={{padding: 10}}>{t("init.empty")}</p>}
+	const number = text => (String(text).trim() === "" ? null : Math.trunc(Number(text)) || 0);
+	const addEntry = e => {
+		e.preventDefault();
+		const name = entry.name.trim().slice(0, 80);
+		if (!name) return;
+		const hp = number(entry.hp);
+		addMonsters(name, {init: readInit(entry.init), initBonus: number(entry.bonus) || 0, hp, hpMax: hp, ac: number(entry.ac)});
+		setEntry(NO_ENTRY);
+	};
+	const field = (key, label, rest = {}) => <label className="init-field"><span>{label}</span><input type="number" inputMode="numeric" value={entry[key]} onChange={e => setEntry({...entry, [key]: e.target.value})} {...rest} /></label>;
+	const option = (value, set, key, label) => <label className="row small"><input type="checkbox" checked={value} onChange={e => {
+		set(e.target.checked);
+		storage.set(key, e.target.checked);
+	}} /> {label}</label>;
+
+	return <div className="init-add">
+		<div className="panel"><div className="panel__head"><h3 className="panel__title">{t("init.addPlayers")}</h3></div><div className="panel__body">
+			{party.members.length ? <p><button type="button" className="btn" disabled={!missing.length} onClick={addParty}>{t("init.addPcs")}{missing.length ? ` (${missing.length})` : ""}</button></p> : null}
+			<form onSubmit={addNames}>
+				<label className="init-field"><span>{t("init.names")}</span><input type="text" placeholder={t("init.namesExample")} value={names} onChange={e => setNames(e.target.value)} /></label>
+				<button className="btn mt">{t("init.addNames")}</button>
+			</form>
 		</div></div>
-		<div className="row" style={{alignItems: "flex-start"}}>
-			<div className="panel grow"><div className="panel__head"><h3 className="panel__title">{t("init.addMonster")}</h3></div><div className="panel__body">
-				<div className="row mb"><input type="search" className="grow" placeholder={t("init.searchMonster")} value={q} onChange={e => setQ(e.target.value)} /><label className="row small">{t("init.count")} <input type="number" min={1} max={20} value={count} onChange={e => setCount(Number(e.target.value) || 1)} /></label></div>
-				<ul className="list-plain">{results.map(m => <li key={m.k}>
-					{m.token ? <img className="token" src={tokenUrl(m.token)} alt="" onError={e => (e.currentTarget.style.display = "none")} /> : null}
-					<span className="grow">{m.name} <span className="small muted">CR {m.cr ?? "?"} · AC {m.ac} · HP {m.hp} · Init {fmtMod(m.init)} · {m.source}</span></span>
-					<button className="btn btn-xs" onClick={() => addMonster(m)}>{t("common.add")}</button>
-				</li>)}</ul>
-			</div></div>
-			<form className="panel" onSubmit={e => {
-				e.preventDefault();
-				if (!custom.name.trim()) return;
-				save({combatants: [...combatants, {id: tmpId(), kind: "npc", name: custom.name.trim().slice(0, 80), init: Math.trunc(Number(custom.init) || 0), initBonus: 0, hp: Math.trunc(Number(custom.hp) || 0), hpMax: Math.trunc(Number(custom.hp) || 0), ac: Math.trunc(Number(custom.ac) || 0), conditions: [], hidden: false}]});
-				setCustom({name: "", init: "", hp: "", ac: ""});
-			}}><div className="panel__head"><h3 className="panel__title">{t("init.custom")}</h3></div><div className="panel__body">
-				<div className="row"><input type="text" placeholder="Name" maxLength={80} value={custom.name} onChange={e => setCustom({...custom, name: e.target.value})} />
-					<input type="number" placeholder="Init" value={custom.init} onChange={e => setCustom({...custom, init: e.target.value})} />
-					<input type="number" placeholder="HP" value={custom.hp} onChange={e => setCustom({...custom, hp: e.target.value})} />
-					<input type="number" placeholder="AC" value={custom.ac} onChange={e => setCustom({...custom, ac: e.target.value})} />
-					<button className="btn btn-sm">{t("common.add")}</button></div>
-			</div></form>
+		<div className="panel"><div className="panel__head"><h3 className="panel__title">{t("init.addMonster")}</h3></div><div className="panel__body">
+			<div className="row mb init-options">
+				<label className="row small">{t("init.count")} <input type="number" inputMode="numeric" min={1} max={20} value={count} onChange={e => setCount(e.target.value)} onBlur={() => setCount(String(Math.max(1, Math.min(20, Math.trunc(Number(count)) || 1))))} /></label>
+				{option(group, setGroup, "ledger.initGroup", t("init.group"))}
+				{option(auto, setAuto, "ledger.initAuto", t("init.auto"))}
+			</div>
+			<input type="search" className="init-search" placeholder={t("init.searchMonster")} aria-label={t("init.searchMonster")} value={q} onChange={e => setQ(e.target.value)} />
+			<ul className="list-plain">{results.map(m => <li key={m.k}>
+				<Token path={m.token} />
+				<span className="grow">{m.name} <span className="small muted">CR {m.cr ?? "?"} · AC {m.ac ?? "?"} · HP {m.hp ?? "?"} · Init {fmtMod(m.init)} · {m.source}</span></span>
+				<button type="button" className="btn btn-sm" onClick={() => addMonsters(m.name, {initBonus: m.init || 0, hp: m.hp ?? null, hpMax: m.hp ?? null, ac: m.ac ?? null, monsterKey: m.k, token: m.token || null})}>{t("common.add")}</button>
+			</li>)}</ul>
+			<form className="init-own" onSubmit={addEntry}>
+				<h4 className="rd__h">{t("init.custom")}</h4>
+				<div className="init-own__fields">
+					<label className="init-field init-field--name"><span>{t("init.name")}</span><input type="text" maxLength={80} value={entry.name} onChange={e => setEntry({...entry, name: e.target.value})} /></label>
+					{field("init", t("init.title"))}
+					{field("bonus", t("init.bonusField"))}
+					{field("hp", t("init.hp"), {min: 0})}
+					{field("ac", t("init.ac"), {min: 0})}
+					<button className="btn">{t("common.add")}</button>
+				</div>
+				<p className="small muted">{t("init.customHint")}</p>
+			</form>
+		</div></div>
+	</div>;
+}
+
+function DmTracker ({party, init, change, net, t}) {
+	const [asking, setAsking] = useState(false);
+	const list = init.combatants;
+	const running = isRunning(init);
+	const open = list.filter(c => c.init == null).length;
+	const members = new Map(party.members.map(m => [m.characterId, m]));
+	const rollOpen = () => change(now => {
+		const groups = new Map();
+		const values = {};
+		for (const c of now.combatants) {
+			if (c.init != null) continue;
+			const value = groups.get(c.group) ?? rollInit(c.initBonus);
+			if (c.group) groups.set(c.group, value);
+			values[c.id] = value;
+		}
+		return setInits(now, values);
+	});
+	return <>
+		<div className="init-bar" data-running={running}>
+			{running ? <>
+				<span className="init-bar__state"><b>{t("init.round", {n: init.round})}</b>{list[init.turn] ? <span>{t("init.turnOf", {name: list[init.turn].name})}</span> : null}</span>
+				<button type="button" className="btn" disabled={init.round === 1 && init.turn === 0} onClick={() => change(now => stepTurn(now, -1))}>{"←"} {t("init.prev")}</button>
+				<button type="button" className="btn btn-primary" disabled={!list.length} onClick={() => change(now => stepTurn(now, 1))}>{t("init.next")} {"→"}</button>
+			</> : <>
+				<span className="init-bar__state"><b>{t("init.before")}</b>{list.length ? <span>{open ? t("init.entered", {n: list.length - open, total: list.length}) : t("init.allEntered")}</span> : null}</span>
+				<button type="button" className="btn btn-primary" disabled={!list.length} onClick={() => change(startFight)}>{t("init.start")}</button>
+			</>}
+			{open ? <button type="button" className="btn" onClick={rollOpen}><DieIcon /> {t("init.rollOpen", {n: open})}</button> : null}
+			<span className="grow" />
+			{list.length > 1 ? <button type="button" className="btn" onClick={() => change(sortInitiative)}>{t("init.sort")}</button> : null}
+			{running ? <button type="button" className="btn" title={t("init.endHint")} onClick={() => change(endFight)}>{t("init.clear")}</button>
+				: list.length ? <button type="button" className="btn" onClick={() => setAsking(true)}>{t("init.empty.button")}</button> : null}
 		</div>
-		{toast ? null : null}
+		{net === "offline" ? <p className="alert" role="status">{t("init.offline")}</p> : null}
+		<div className="panel init-list"><div className="panel__body" style={{padding: 0}}>
+			{list.length ? list.map((c, i) => <CombatantRow key={c.id} c={c} i={i} init={init} member={members.get(c.characterId)} change={change} t={t} />)
+				: <p className="muted" style={{padding: 10}}>{t("init.emptyDm")}</p>}
+		</div></div>
+		{list.length ? <p className="small muted">{t("init.help")}</p> : null}
+		<AddPanels party={party} init={init} change={change} t={t} />
+		{asking ? <Confirm message={t("init.empty.ask")} onNo={() => setAsking(false)} onYes={() => {
+			change(now => ({...now, ...EMPTY_INITIATIVE}));
+			setAsking(false);
+		}} /> : null}
 	</>;
 }
 
-function PlayerView ({party, init, t}) {
+/** The own value of a player: typed after a roll at the table, or rolled in the app. */
+function OwnValue ({party, member, value, t}) {
 	const {toast, roll} = useApp();
+	const [text, setText] = useState("");
+	const bonus = member.summary?.initiative || 0;
+	const send = async n => {
+		try {
+			await post(`/api/parties/${party.id}/initiative/submit`, {characterId: member.characterId, value: n});
+			setText("");
+			toast(t("init.sent", {name: member.name, n}), "success");
+		} catch (e) {
+			toast(e.message, "error");
+		}
+	};
+	const typed = readInit(text);
+	return <form className="init-mine" onSubmit={e => {
+		e.preventDefault();
+		if (typed != null) send(typed);
+	}}>
+		<b className="grow">{member.name}{value != null ? <span className="small muted"> {t("init.mine", {n: value})}</span> : null}</b>
+		<label className="init-field"><span>{t("init.total", {bonus: fmtMod(bonus)})}</span>
+			<input type="number" inputMode="numeric" min={-20} max={60} value={text} onChange={e => setText(e.target.value)} /></label>
+		<button className="btn btn-primary" disabled={typed == null}>{t("init.submit")}</button>
+		<span className="small muted">{t("init.or")}</span>
+		<button type="button" className="btn" onClick={async () => {
+			const e = await roll({expression: d20Expr(bonus), label: `${member.name}: initiative`, kind: "initiative"});
+			if (e) await send(e.result.total);
+		}}><DieIcon /> {t("init.rollInit")} ({fmtMod(bonus)})</button>
+	</form>;
+}
+
+function PlayerView ({party, init, t}) {
 	const mine = party.members.filter(m => party.myCharacters.includes(m.characterId));
+	const running = isRunning(init);
+	const current = init.combatants.find(c => c.id === init.currentId);
 	return <>
-		<div className="row mb"><b>{t("init.round", {n: init.round || 1})}</b></div>
-		<div className="panel"><div className="panel__body" style={{padding: 0}}>
-			{init.combatants?.length ? init.combatants.map(c => <div key={c.id} className={`init-row${c.id === init.currentId ? " current" : ""}`} style={{gridTemplateColumns: "54px 1fr 120px"}}>
-				<b>{c.init}</b>
-				<div className="row">{c.token ? <img className="token" src={tokenUrl(c.token)} alt="" onError={e => (e.currentTarget.style.display = "none")} /> : null}<b>{c.name}</b></div>
-				<span className="small muted">{c.kind === "pc" ? "PC" : t(`party.status.${c.status}`)}</span>
+		<div className="init-bar"><span className="init-bar__state"><b>{running ? t("init.round", {n: init.round || 1}) : t("init.before")}</b>{running && current ? <span>{t("init.turnOf", {name: current.name})}</span> : null}</span></div>
+		{mine.map(m => <OwnValue key={m.characterId} party={party} member={m} value={init.combatants.find(c => c.characterId === m.characterId)?.init} t={t} />)}
+		<div className="panel init-list"><div className="panel__body" style={{padding: 0}}>
+			{init.combatants.length ? init.combatants.map(c => <div key={c.id} className={`init-row init-row--view${c.id === init.currentId ? " current" : ""}`} aria-current={c.id === init.currentId ? "true" : undefined}>
+				<b className="init-row__number">{c.init ?? "–"}</b>
+				<span className="init-row__who"><Token path={c.token} /><b>{c.name}</b></span>
+				<span className="small muted">{c.kind === "pc" ? t("init.player") : c.status ? t(`party.status.${c.status}`) : ""}</span>
 			</div>) : <p className="muted" style={{padding: 10}}>{t("init.empty")}</p>}
 		</div></div>
-		{mine.map(m => <div key={m.characterId} className="row mt">
-			<b>{m.name}</b>
-			<button className="btn btn-primary btn-sm" onClick={async () => {
-				const e = await roll({expression: d20Expr(m.summary?.initiative || 0), label: `${m.name}: initiative`, kind: "initiative"});
-				if (e) await post(`/api/parties/${party.id}/initiative/submit`, {characterId: m.characterId, value: e.result.total}).catch(err => toast(err.message, "error"));
-			}}><DieIcon /> {t("init.rollInit")} ({fmtMod(m.summary?.initiative || 0)})</button>
-		</div>)}
 	</>;
 }
 
@@ -145,43 +281,47 @@ export function InitiativePage ({id}) {
 	const t = useT();
 	const {toast, pushRoll, setRollTarget} = useApp();
 	const [party, setParty] = useState(null);
-	const [init, setInitState] = useState(null);
-	const saveTimer = useRef(null);
+	const [init, setInit] = useState(null);
+	const [net, setNet] = useState("saved");
+	const sync = useRef(null);
+	const master = party?.role === "dm";
 	const load = useCallback(async () => {
 		const [p, i] = await Promise.all([get(`/api/parties/${id}`), get(`/api/parties/${id}/initiative`)]);
 		setParty(p.party);
-		setInitState(i.initiative);
-	}, [id]);
+		if (p.party.role !== "dm") return setInit(i.initiative);
+		sync.current ||= new InitSync({send: body => put(`/api/parties/${id}/initiative`, body), onShow: setInit, onState: setNet, onError: e => toast(e.message, "error")});
+		sync.current.receive(i.initiative);
+	}, [id, toast]);
 	useEffect(() => {
 		load().catch(e => toast(e.message, "error"));
+		return () => {
+			sync.current?.close();
+			sync.current = null;
+		};
 	}, [load, toast]);
 	useEffect(() => {
 		if (!party) return undefined;
 		setRollTarget({partyId: party.id, partyName: party.name, characterId: party.role === "dm" ? null : party.myCharacters[0] || null});
 		return () => setRollTarget(null);
 	}, [party?.id, party?.role, party?.name, setRollTarget]);
-	usePartyEvents(id, {
-		initiative: data => {
-			if (!saveTimer.current) setInitState(data);
-		},
+	const connected = usePartyEvents(id, {
+		initiative: data => (sync.current ? sync.current.receive(data) : !master && setInit(data)),
 		roll: e => pushRoll(e),
-		character: e => setParty(p => (p ? {...p, members: p.members.map(m => (m.characterId === e.id ? {...m, summary: e.summary, state: e.state} : m))} : p)),
+		character: e => setParty(p => (p ? {...p, members: p.members.map(m => (m.characterId === e.id ? {...m, name: e.name, summary: e.summary, state: e.state} : m))} : p)),
 	});
-	const setInit = next => {
-		setInitState(next);
-		clearTimeout(saveTimer.current);
-		saveTimer.current = setTimeout(async () => {
-			saveTimer.current = null;
-			try {
-				await put(`/api/parties/${id}/initiative`, {initiative: next});
-			} catch (e) {
-				toast(e.message, "error");
-			}
-		}, 300);
-	};
+	// Live events of the time without a connection are gone, so the page asks again when the connection is back.
+	const lost = useRef(false);
+	useEffect(() => {
+		if (!connected) {
+			lost.current = Boolean(party);
+			return;
+		}
+		if (lost.current) load().catch(() => {});
+		lost.current = false;
+	}, [connected]);
 	if (!party || !init) return <Spinner label={t("common.loading")} />;
 	return <div>
 		<div className="section-title"><span className="grow">{t("init.title")}: {party.name}</span><a className="btn btn-sm" href={`#/party/${id}`}>{t("party.dashboard")}</a></div>
-		{party.role === "dm" ? <DmTracker party={party} init={init} setInit={setInit} t={t} /> : <PlayerView party={party} init={init} t={t} />}
+		{master ? <DmTracker party={party} init={init} change={fn => sync.current?.change(fn)} net={net} t={t} /> : <PlayerView party={party} init={init} t={t} />}
 	</div>;
 }

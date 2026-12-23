@@ -6,6 +6,7 @@ import {CHECK_LIMIT} from "./engine/concentration.js";
 import {cleanWeight} from "./engine/own-items.js";
 import {ACTION_TYPES} from "./engine/actions.js";
 import {FAVORITE_RE} from "./engine/favorites.js";
+import {cleanCrest} from "./crest.js";
 import {EFFECT_DICE_RE, isRollTarget} from "./engine/roll-mods.js";
 
 export const SCHEMA_VERSION = 1;
@@ -79,6 +80,7 @@ export function newCharacter ({name = "", ruleset = "2024", sourcePolicy = null}
 		details: {},
 		journal: [],
 		portrait: null,
+		crest: null,
 		state: newState(),
 	};
 }
@@ -368,6 +370,8 @@ export function validateCharacter (input) {
 		if (typeof c.portrait !== "string" || c.portrait.length > LIMITS.portraitBytes * 1.4 || !PORTRAIT_RE.test(c.portrait)) throw new ValidationError("invalid portrait (png/jpeg/webp data URL, max 350 KB)", "portrait");
 		out.portrait = c.portrait;
 	} else out.portrait = null;
+	// The parts of the crest that the player chose. A part that this version does not know is left out.
+	out.crest = cleanCrest(c.crest);
 
 	out.state = validateState(pruneState(c.state, out));
 

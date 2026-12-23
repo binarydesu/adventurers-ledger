@@ -190,6 +190,22 @@ test("party roles: members cannot act as DM; secrets and hidden combatants stay 
 	assert.equal(gob.ac, undefined);
 	assert.equal(gob.status, "bloodied");
 	assert.equal(seen.data.initiative.currentId, null, "current hidden combatant is not revealed");
+	// A list from the table: a player without a character, open values, and a monster without hit points.
+	const table = {round: 1, turn: 0, started: false, combatants: [
+		{kind: "pc", name: "Anna", init: null}, {kind: "npc", name: "Shadow", init: "", hp: null, hpMax: null, ac: null, group: "group-0001"},
+	]};
+	const saved = (await alice.req("PUT", `/api/parties/${party.id}/initiative`, {body: {initiative: table, version: put.data.initiative.version}})).data;
+	assert.equal(saved.stale, undefined);
+	assert.deepEqual(saved.initiative.combatants.map(c => [c.name, c.init, c.hp, c.ac, c.group, c.characterId]), [["Anna", null, undefined, undefined, undefined, undefined], ["Shadow", null, null, null, "group-0001", undefined]]);
+	// A player sends the total from the table. A list that the game master started before does not remove it.
+	assert.equal((await bob.req("POST", `/api/parties/${party.id}/initiative/submit`, {body: {characterId: bobChar.id, value: ""}})).status, 400);
+	assert.equal((await bob.req("POST", `/api/parties/${party.id}/initiative/submit`, {body: {characterId: bobChar.id, value: 17}})).status, 200);
+	const late = (await alice.req("PUT", `/api/parties/${party.id}/initiative`, {body: {initiative: table, version: saved.initiative.version}})).data;
+	assert.equal(late.stale, true);
+	assert.equal(late.initiative.combatants.find(c => c.characterId === bobChar.id).init, 17);
+	const before = (await bob.req("GET", `/api/parties/${party.id}/initiative`)).data.initiative;
+	assert.deepEqual([before.started, before.currentId], [false, null]);
+	assert.equal(before.combatants.find(c => c.name === "Shadow").status, null);
 	// Secret rolls
 	// Only the DM calls the group to a rest or a new level. The members see the last call.
 	assert.equal((await bob.req("POST", `/api/parties/${party.id}/signal`, {body: {kind: "long"}})).status, 403);

@@ -3,19 +3,20 @@ import {get, post, del} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
-import {Confirm, Crest, Icon, IconButton, Spinner} from "../components/ui.jsx";
+import {Confirm, Icon, IconButton, Spinner} from "../components/ui.jsx";
 import {validateCharacter} from "@shared/character.js";
 import {evaluate} from "@shared/engine/evaluate.js";
 import {repairItemRefs} from "@shared/engine/equipment.js";
 import {exportFoundryActor, isFoundryActor, foundryFileName, FOUNDRY_LIMITS} from "@shared/foundry.js";
 import {importFoundryActor, parseFoundryText} from "@shared/foundry-import.js";
 import {computeSummary} from "../lib/character.js";
+import {Crest} from "../components/Crest.jsx";
 import {PartyAssign} from "../components/PartyAssign.jsx";
 
-export function CharPortrait ({id, has, name, classes, size = 64}) {
+export function CharPortrait ({id, has, name, summary, crest, size = 64}) {
 	const [failed, setFailed] = useState(false);
 	if (has && !failed) return <img className="card__portrait" style={{width: size, height: size}} src={`/api/characters/${id}/portrait`} alt="" onError={() => setFailed(true)} />;
-	return <Crest name={name} classes={classes} size={size} />;
+	return <Crest id={id} name={name} classes={summary?.classes} species={summary?.species} crest={crest} size={size} />;
 }
 
 export function downloadJson (filename, data) {
@@ -110,7 +111,7 @@ export function RosterPage () {
 			const s = c.summary || {};
 			// The whole card opens the sheet (the name is the link; the buttons stay separate).
 			return <div className="card card--link" key={c.id}>
-				<CharPortrait id={c.id} has={c.portrait} name={c.name} classes={c.summary?.classes} />
+				<CharPortrait id={c.id} has={c.portrait} name={c.name} summary={c.summary} crest={c.crest} />
 				<div className="card__body">
 					<a className="card__name card__link" href={`#/c/${c.id}/sheet`} title={t("roster.openSheet", {name: c.name || "Unnamed"})}>{c.name || "Unnamed"}</a>
 					<div className="card__sub">{[s.species, s.classes].filter(Boolean).join(" · ") || "—"}</div>

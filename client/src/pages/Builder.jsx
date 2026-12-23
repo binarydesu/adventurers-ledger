@@ -5,7 +5,7 @@ import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
 import {useCharacter} from "../lib/character.js";
 import {SaveConflicts} from "../components/SaveConflicts.jsx";
-import {Spinner, DiceButton, SourceBadge, DieIcon, PortraitPicker, IntField} from "../components/ui.jsx";
+import {Spinner, DiceButton, SourceBadge, DieIcon, IntField} from "../components/ui.jsx";
 import {ListDetail} from "../components/ListDetail.jsx";
 import {EntityView} from "../components/EntityView.jsx";
 import {Entries} from "../components/Entries.jsx";
@@ -13,6 +13,7 @@ import {ChoiceList} from "../components/Choices.jsx";
 import {fill, pick, open, setLevel} from "@shared/engine/decisions.js";
 import {availableOptions, assignArray, STANDARD_ARRAY, classAbilityPriority} from "@shared/engine/randomize.js";
 import {equipmentLines, equipmentTypeChoices, replaceStartingEquipment, itemGroupChoices, itemRefName, humanizeEquipmentType} from "@shared/engine/equipment.js";
+import {PortraitPicker} from "../components/Portrait.jsx";
 import {ShopPanel} from "../components/Shop.jsx";
 import {getClassFeature, classKey} from "@shared/engine/data-index.js";
 import {getAnyItem} from "@shared/engine/data-index.js";
@@ -422,10 +423,10 @@ function SpellsStep ({ctx}) {
 // builder would be a new component type on every change, and React would then rebuild the step and
 // the text field would lose the focus after each key.
 function DetailsStep ({ctx}) {
-	return <DetailsEditor char={ctx.char} update={ctx.update} result={ctx.result} />;
+	return <DetailsEditor id={ctx.id} char={ctx.char} update={ctx.update} result={ctx.result} />;
 }
 
-export function DetailsEditor ({char, update, result}) {
+export function DetailsEditor ({id, char, update, result}) {
 	const t = useT();
 	const {idx, session, toast} = useApp();
 	const d = char.details || {};
@@ -442,7 +443,7 @@ export function DetailsEditor ({char, update, result}) {
 					}} /></div>
 			</div>
 			<div className="field"><label>{t("details.portrait")}</label>
-				<PortraitPicker src={char.portrait || null} name={char.name} classes={(result?.sheet?.classes || []).map(c => c.name).join(" / ")} size={64} onChange={url => update({...char, portrait: url})} />
+				<PortraitPicker id={id} char={char} classes={(result?.sheet?.classes || []).map(c => c.name).join(" / ")} species={result?.sheet?.species?.name} size={72} onChange={fields => update({...char, ...fields})} />
 			</div>
 		</div>
 		<div className="row mb">{textFields.map(k => <div key={k} className="field"><label htmlFor={`d-${k}`}>{t(`details.${k}`)}</label><input id={`d-${k}`} type="text" maxLength={500} value={d[k] || ""} onChange={e => setD(k, e.target.value)} style={{width: 130}} /></div>)}</div>

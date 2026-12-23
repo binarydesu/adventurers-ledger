@@ -44,11 +44,12 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
   and compact stat cards. Wild Shape with beast forms that follow the limits table of your class data, a separate
   hit point pool for the form, and a Revert button.
 - Character picture: click the picture on the sheet to change it. The browser makes the image small and
-  removes its metadata before the upload. A character without a picture gets a crest. The name sets its
-  colors, and the first class sets its emblem.
+  removes its metadata before the upload. A character without a picture gets its own crest,
+  made of a shield, colors, a figure and ornaments. The first class sets the choice of figures. The same
+  window rolls new crests and changes each part.
 - Loot drops: the game master prepares coins, items and bags before the session, and drops them into the
   party treasury after the fight. Players open the bags and claim what is inside.
-- An equipment shop for the game master in the builder and on the sheet: buy items with the coins of the
+- An equipment shop for the game master in the builder: buy items with the coins of the
   character, at the prices of your data. Players do not see the shop.
 - Printable character sheet and a PDF download of the sheet (the browser builds the file).
 - "Official sheet" fills the official D&D character sheet (2024, English, two pages). The app does not include
@@ -64,7 +65,9 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
 - Character journal with dated entries (only the owner can read it) and party notes: the Dungeon Master writes session recaps and handouts and shows them to the players.
 - Shared dice log. The Dungeon Master can roll in secret.
 - Party treasury with coins and loot. Players claim items and coins for their characters, and the Dungeon Master can split the coins evenly.
-- Initiative tracker with monsters from the bestiary, hidden combatants and automatic monster initiative.
+- Initiative tracker for dice on the table and for dice in the app. Type each value, or roll it with one click.
+  It takes players without a character in the app, monsters from the bestiary and own entries. It goes on
+  without a connection and sends the changes later.
 
 **Server**
 
