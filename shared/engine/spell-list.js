@@ -118,7 +118,7 @@ function grantedRows (grants, box) {
 			row = {id, key: g.key, from, usage: [], castLevel, ability: g.ability, dc: g.dc, attack: g.attack, differs};
 			rows.set(id, row);
 		}
-		if (!row.usage.some(u => JSON.stringify(u) === JSON.stringify(usage))) row.usage.push(usage);
+		for (const note of g.slots ? [usage, {id: "slots"}] : [usage]) if (!row.usage.some(u => JSON.stringify(u) === JSON.stringify(note))) row.usage.push(note);
 	}
 	return [...rows.values()];
 }
@@ -160,6 +160,15 @@ function texts (node, out = [], depth = 0) {
 	else if (node && typeof node === "object" && depth < 8) for (const child of Object.values(node)) texts(child, out, depth + 1);
 	return out;
 }
+
+const USES_SLOTS = /\b(?:using|use) (?:any )?spell slots you have\b|\bif you have spell slots\b[^.]*\byou can cast\b[^.]*\bwith them\b/i;
+
+/**
+ * Whether the text of a species or a feat lets the character cast its spells with spell slots too, after the free
+ * use: "You can also cast the spell using any spell slots you have". The data has no field for this. The text counts
+ * for every spell of the entry with a free use.
+ */
+export const allowsSlots = entries => texts(entries).some(text => USES_SLOTS.test(text));
 
 /** The first entry or feature with this name, also one that is nested in the entries of a feature. */
 function namedEntry (node, name, depth = 0) {

@@ -10,7 +10,7 @@ import {scrollLevel, scrollInfo} from "./scrolls.js";
 import {RESOURCE_COLUMNS, FEATURE_RESOURCES, AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
 import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems, meleeOnlyMastery, isRangedWeapon, attunementLimit, itemLabel} from "./items.js";
 import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js";
-import {parseAttachedSpells, prepareRule, ritualRule} from "./spell-list.js";
+import {allowsSlots, parseAttachedSpells, prepareRule, ritualRule} from "./spell-list.js";
 import {classDice} from "./class-dice.js";
 import {actionItems, actionList, rowResources, spellActions, standardActions} from "./actions.js";
 import {chargeId, itemCharges} from "./charges.js";
@@ -444,9 +444,13 @@ export class Evaluation {
 		return ABILITIES.includes(ability) ? ability : null;
 	}
 
-	/** additionalSpells: array of alternative blocks. levelBase: "character" | class level getter */
-	applyAdditionalSpells (arr, idPrefix, origin, {currentLevel, inheritAbility, alwaysPreparedClass, countsAgainstKnown = false} = {}) {
+	/**
+	 * additionalSpells: array of alternative blocks. levelBase: "character" | class level getter
+	 * `entries` is the text of the origin. It can allow spell slots for a spell with a free use.
+	 */
+	applyAdditionalSpells (arr, idPrefix, origin, {currentLevel, inheritAbility, alwaysPreparedClass, countsAgainstKnown = false, entries = null} = {}) {
 		if (!Array.isArray(arr) || !arr.length) return;
+		const withSlots = allowsSlots(entries);
 		let block = arr[0];
 		if (arr.length > 1) {
 			const i = this.choose({id: `${idPrefix}:spells:alt`, type: "alt", labelKey: "choice.spellOption", origin, options: arr.map((b, ix) => ({value: ix, label: b.name || `Option ${ix + 1}`}))});
@@ -466,11 +470,12 @@ export class Evaluation {
 		const lvl = currentLevel ?? this.totalLevel;
 		const counted = countsAgainstKnown && alwaysPreparedClass;
 		const handleList = (list, kind, lvlKey, uses) => {
+			const slots = withSlots && kind === "innate" && Boolean(uses?.per) && uses.per !== "resource";
 			(Array.isArray(list) ? list : []).forEach((sp, i) => {
 				if (typeof sp === "string") {
 					const {name, source, key} = parseUid(sp, this.ruleset === "2024" ? "XPHB" : "PHB");
 					const ent = this.idx.spells.get(key);
-					this.spellGrants.push({key, name: ent?.name || name, source: ent?.source || source, kind, uses, ability, origin, minLevel: lvlKey, alwaysPreparedClass, cantrip: sp.includes("#c")});
+					this.spellGrants.push({key, name: ent?.name || name, source: ent?.source || source, kind, uses, slots, ability, origin, minLevel: lvlKey, alwaysPreparedClass, cantrip: sp.includes("#c")});
 					if (counted && kind === "known") this.reserveKnown(alwaysPreparedClass, 1);
 				} else if (sp?.choose != null) {
 					// A choice is a filter as text, or a fixed list: {from: [names], count}. Any other form offers nothing,
@@ -485,7 +490,7 @@ export class Evaluation {
 					const v = this.choose({id: `${idPrefix}:spells:${kind}:${lvlKey}:${i}`, type: "pick", kind: "spell", count, params: {count}, labelKey: "choice.spell", origin, options});
 					for (const key of v || []) {
 						const s = this.idx.spells.get(key);
-						if (s) this.spellGrants.push({key, name: s.name, source: s.source, kind, uses: ritualOnly ? {ritual: true} : uses, ability, origin, minLevel: lvlKey, alwaysPreparedClass});
+						if (s) this.spellGrants.push({key, name: s.name, source: s.source, kind, uses: ritualOnly ? {ritual: true} : uses, slots: slots && !ritualOnly, ability, origin, minLevel: lvlKey, alwaysPreparedClass});
 					}
 					if (counted && kind === "known") this.reserveKnown(alwaysPreparedClass, count);
 				} else if (sp?.all != null) {
@@ -664,7 +669,7 @@ export class Evaluation {
 		this.applyResistances(race.conditionImmune, `${P}:cimm`, origin, this.conditionImmune);
 		this.applySenses(race);
 		this.applyFeatGrants(race.feats, P, origin, 1);
-		this.applyAdditionalSpells(race.additionalSpells, P, origin, {currentLevel: Math.max(1, this.totalLevel)});
+		this.applyAdditionalSpells(race.additionalSpells, P, origin, {currentLevel: Math.max(1, this.totalLevel), entries: race.entries});
 
 		const FLUFF_TRAITS = new Set(["age", "alignment", "size", "languages", "speed", "creature type", "ability score increase", "ability score increases"]);
 		for (const ent of race.entries || []) {
@@ -734,7 +739,7 @@ export class Evaluation {
 				if (ent?.data?.isFeature || (ent?.name && /^feature/i.test(ent.name))) this.features.push({name: ent.name.replace(/^Feature:\s*/i, ""), source: src.source, origin, entries: ent.entries || []});
 			}
 		}
-		this.applyAdditionalSpells(bg.additionalSpells, P, origin, {currentLevel: Math.max(1, this.totalLevel)});
+		this.applyAdditionalSpells(bg.additionalSpells, P, origin, {currentLevel: Math.max(1, this.totalLevel), entries: bg.entries});
 		if (!bg._custom) {
 			for (const ent of bg.entries || []) {
 				if (ent?.name && /^feature/i.test(ent.name)) this.features.push({name: ent.name.replace(/^Feature:\s*/i, ""), source: bg.source, origin, entries: ent.entries || []});
@@ -1060,7 +1065,7 @@ export class Evaluation {
 				if (ex.anyProficientSkill) this.expertiseGrants.push({count: Number(ex.anyProficientSkill) || 1, origin});
 				for (const [k, v] of Object.entries(ex)) if (v === true && SKILLS[k]) this.addSkill(k, 2);
 			}
-			this.applyAdditionalSpells(feat.additionalSpells, P, origin, {inheritAbility: chosenAbility});
+			this.applyAdditionalSpells(feat.additionalSpells, P, origin, {inheritAbility: chosenAbility, entries: feat.entries});
 			for (const op of feat.optionalfeatureProgression || []) this.registerOptPool(op, `feat|${slug(q.originId)}`, Math.max(1, this.totalLevel), origin);
 			if (lc(feat.name) === "weapon master" && this.ruleset === "2024") this.featMasteries += 1;
 			if (feat.prerequisite) this.checkFeatPrereq(feat, q);
@@ -1093,7 +1098,7 @@ export class Evaluation {
 				const origin = {type: "optionalfeature", name: of.name, pool: pool.name, from: pool.origin};
 				this.addFeature(of, origin, {optionalfeature: true});
 				const P = `optf:${slug(key)}`;
-				this.applyAdditionalSpells(of.additionalSpells, P, origin, {});
+				this.applyAdditionalSpells(of.additionalSpells, P, origin, {entries: of.entries});
 				this.applyProficiencies("skill", of.skillProficiencies, P, origin);
 				this.applyProficiencies("weapon", of.weaponProficiencies, P, origin);
 				this.applyProficiencies("armor", of.armorProficiencies, P, origin);
@@ -1724,8 +1729,9 @@ export class Evaluation {
 
 		// Every granted spell that no class box has. This includes the spells that a class without spellcasting gets.
 		const boxed = new Set(blocks.map(b => b.classKey));
+		const hasSlots = Boolean(pact) || slots.some(n => n > 0);
 		const other = this.spellGrants.filter(g => g.kind !== "expanded" && !(boxed.has(g.alwaysPreparedClass) && (g.kind === "prepared" || g.kind === "known")))
-			.map(g => ({key: g.key, name: g.name, source: g.source, kind: g.kind, uses: g.uses || null, origin: g.origin, minLevel: g.minLevel, ...spellStats(g.ability)}));
+			.map(g => ({key: g.key, name: g.name, source: g.source, kind: g.kind, uses: g.uses || null, origin: g.origin, minLevel: g.minLevel, ...(g.slots && hasSlots ? {slots: true} : {}), ...spellStats(g.ability)}));
 		const itemSpells = this.itemSpells.flatMap(({item, ability, spells}) => spells.map(spell => {
 			const ent = this.idx.spells.get(parseUid(spell.uid, "PHB").key);
 			return ent ? {key: entKey(ent.name, ent.source), name: ent.name, source: ent.source, usage: spell.usage, castLevel: spell.castLevel, origin: {type: "item", name: item}, ...spellStats(ability)} : null;

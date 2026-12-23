@@ -11,7 +11,7 @@ import {setConcentration} from "./concentration.js";
 /** Usage notes that a character pays with the uses of a resource of the sheet. */
 const LIMITED = new Set(["longRest", "shortRest", "per"]);
 /** Usage notes of a granted spell that the character can also cast with its spell slots. */
-const WITH_SLOTS = new Set(["always", "known"]);
+const WITH_SLOTS = new Set(["always", "known", "slots"]);
 /** Usage notes that cost nothing. */
 const FREE = new Set(["will", "innate"]);
 

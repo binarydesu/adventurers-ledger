@@ -8,6 +8,7 @@ import {createIndex} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {validateCharacter} from "../../shared/character.js";
 import {spellRolls} from "../../shared/engine/casting.js";
+import {allowsSlots} from "../../shared/engine/spell-list.js";
 import {parseDice} from "../../shared/dice.js";
 
 const dir = process.env.FIVETOOLS_DIR;
@@ -63,4 +64,16 @@ test("who casts rituals, and how", opts, () => {
 	assert.equal(block("2014", "paladin|phb").ritual, null);
 	assert.equal(block("2024", "wizard|xphb").ritual, "book");
 	assert.equal(block("2024", "cleric|xphb").ritual, "listed");
+});
+
+test("the spells of a species or a feat work with spell slots where the text says so", opts, () => {
+	const species = key => allowsSlots(idx.races.get(key).entries);
+	const feat = key => allowsSlots(idx.feats.get(key).entries);
+	assert.equal(species("tiefling; infernal legacy|xphb"), true);
+	assert.equal(species("gnome; forest gnome lineage|xphb"), true);
+	assert.equal(species("tiefling|phb"), false);
+	assert.equal(feat("fey-touched|xphb"), true);
+	assert.equal(feat("fey touched|tce"), true);
+	assert.equal(feat("telepathic|tce"), true);
+	assert.equal(feat("drow high magic|xge"), false);
 });
