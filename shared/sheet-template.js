@@ -1,6 +1,7 @@
 // Fills the official D&D character sheet (2024, English, two pages) with a character. The app does not ship
 // that sheet: the player chooses their own copy. This module only knows its field names and where a few of
-// them sit. The fields have generic names ("Text14", "Check Box3"), so the table below maps them.
+// them sit. The fields have generic names ("Text14", "Check Box3"), so the table below maps them. Two editions of
+// the file exist. They differ in the names of the spell table and in the place of the first field.
 //
 // Everything that comes from the character or from the data is untrusted text. `fillPdfForm` converts and
 // escapes it. This module cuts the lengths and the counts.
@@ -8,6 +9,9 @@ import {ABILITIES, fmtMod, displayName, stripTags, summarizeEntries, DMG_TYPE_CO
 import {readPdfForm, fillPdfForm} from "./pdf-form.js";
 import {winAnsi, wrap} from "./pdf.js";
 import {spellRange, spellDuration} from "./sheet-pdf.js";
+
+/** The publisher's own download of the sheet. The app links to it and never loads or ships it. */
+export const OFFICIAL_SHEET_URL = "https://media.dndbeyond.com/compendium-images/free-rules/downloads/2024-character-sheet.pdf";
 
 const text = n => `Text${n}`;
 const box = n => `Check Box${n}`;
@@ -52,6 +56,19 @@ export const FIELDS = {
 	coins: {cp: text(226), sp: text(267), ep: text(268), gp: text(269), pp: text(270)},
 };
 
+// The other edition, which the download gives since October 2024. Its columns do not count up in order either.
+const numbers = (...runs) => runs.flatMap(([from, to]) => Array.from({length: to - from + 1}, (_, i) => from + i));
+const SPELL_COLUMNS = {
+	level: numbers([105, 105], [121, 149]),
+	name: numbers([106, 106], [150, 178]),
+	time: numbers([107, 107], [188, 188], [179, 187], [189, 207]),
+	range: numbers([109, 109], [237, 243], [245, 256], [266, 266], [257, 265]),
+};
+const FIELDS_2 = {
+	...FIELDS,
+	spellRows: FIELDS.spellRows.map((row, i) => ({...row, ...Object.fromEntries(Object.entries(SPELL_COLUMNS).map(([col, list]) => [col, text(list[i])]))})),
+};
+
 const PAGE_TWO = ["spellAbility", "spellModifier", "spellDc", "spellAttack", "slotTotal", "slotUsed", "spellRows", "appearance", "backstory", "languages", "equipment", "alignment", "attunement", "coins"];
 
 // A few boxes with their size and place (in points). They tell this sheet from other forms with the same names.
@@ -64,6 +81,12 @@ const ANCHORS = {
 	"Text106.0": [44, 592, 153, 609],
 	[FIELDS.coins.cp]: [419, 55, 451, 75],
 };
+const ANCHORS_2 = {...ANCHORS, [FIELDS.name]: [26, 743, 244, 759], Text106: [42, 581, 151, 597]};
+delete ANCHORS_2["Text106.0"];
+
+/** The known editions of the sheet, each with its field names and its anchor boxes. */
+export const EDITIONS = [{fields: FIELDS, anchors: ANCHORS}, {fields: FIELDS_2, anchors: ANCHORS_2}];
+
 // Boxes that hold lists of text. Their size decides how much text the export puts into them.
 const LARGE = {
 	[FIELDS.classFeatures[1]]: [418, 229, 593, 431], [FIELDS.speciesTraits]: [232, 22, 396, 186], [FIELDS.feats]: [419, 22, 595, 187],
@@ -77,26 +100,43 @@ const names = value => {
 	return Object.values(value).flatMap(names);
 };
 
-/** Every field that the export writes, with its type, page and a box for test templates. */
-export function templateFields () {
-	return Object.entries(FIELDS).flatMap(([key, value]) => names(value).map((name, i) => {
+/** Every field that the export writes into an edition of the sheet, with its type, page and a box for test templates. */
+export function templateFields ({fields, anchors} = EDITIONS[0]) {
+	return Object.entries(fields).flatMap(([key, value]) => names(value).map((name, i) => {
 		const check = name.startsWith("Check Box");
 		const left = 20 + (i % 12) * 48;
 		const bottom = 20 + (i % 50) * 14;
-		return {name, type: check ? "check" : "text", page: PAGE_TWO.includes(key) ? 1 : 0, rect: ANCHORS[name] || LARGE[name] || [left, bottom, left + (check ? 9 : 40), bottom + (check ? 9 : 14)], multiline: Boolean(LARGE[name]) || name === FIELDS.classFeatures[0] || name === FIELDS.equipment};
+		return {name, type: check ? "check" : "text", page: PAGE_TWO.includes(key) ? 1 : 0, rect: anchors[name] || LARGE[name] || [left, bottom, left + (check ? 9 : 40), bottom + (check ? 9 : 14)], multiline: Boolean(LARGE[name]) || name === FIELDS.classFeatures[0] || name === FIELDS.equipment};
 	}));
 }
 
-/** Is this form (from `readPdfForm`) the sheet that the table above describes? */
-export function isOfficialSheet (form) {
-	if (form?.pageCount !== 2) return false;
-	const found = new Map(form.fields.map(f => [f.name, f]));
-	return templateFields().every(want => {
+/** What is different between a form (from `readPdfForm`) and an edition of the sheet, as one line for each problem. */
+function problemsOf (form, edition) {
+	const out = [];
+	if (form?.pageCount !== 2) out.push(`${form?.pageCount ?? 0} pages in place of 2`);
+	const found = new Map((form?.fields || []).map(f => [f.name, f]));
+	for (const want of templateFields(edition)) {
 		const have = found.get(want.name);
-		if (!have || have.type !== want.type || have.page !== want.page) return false;
-		const anchor = ANCHORS[want.name];
-		return !anchor || anchor.every((v, i) => Math.abs(have.rect[i] - v) <= 15);
-	});
+		if (!have) {
+			out.push(`the field "${want.name}" is missing`);
+			continue;
+		}
+		if (have.type !== want.type) out.push(`the field "${want.name}" has the type ${have.type} in place of ${want.type}`);
+		if (have.page !== want.page) out.push(`the field "${want.name}" is on page ${have.page + 1} in place of ${want.page + 1}`);
+		const anchor = edition.anchors[want.name];
+		if (anchor?.some((v, i) => Math.abs(have.rect[i] - v) > 15)) out.push(`the field "${want.name}" is at ${have.rect.map(Math.round).join(", ")} in place of ${anchor.join(", ")}`);
+	}
+	return out;
+}
+
+/** The edition of the sheet that this form (from `readPdfForm`) is, or null for another form. */
+const editionOf = form => EDITIONS.find(edition => !problemsOf(form, edition).length) || null;
+
+export const isOfficialSheet = form => Boolean(editionOf(form));
+
+/** Why a form is no known sheet: the problems against the edition that comes closest. Empty when it is one. */
+export function sheetProblems (form) {
+	return EDITIONS.map(edition => problemsOf(form, edition)).sort((a, b) => a.length - b.length)[0];
 }
 
 // ----- Values -----
@@ -294,7 +334,8 @@ export function officialSheetValues ({char, result, idx, t, form}) {
 		FIELDS.slotUsed[i].forEach((mark, k) => { values[mark] = k < used; });
 	});
 	const spells = spellsOf({result, idx, t});
-	FIELDS.spellRows.forEach((row, i) => {
+	const spellRows = (editionOf(form) || EDITIONS[0]).fields.spellRows;
+	spellRows.forEach((row, i) => {
 		const entry = spells[i];
 		if (!entry) return;
 		const sp = entry.spell;
@@ -309,7 +350,7 @@ export function officialSheetValues ({char, result, idx, t, form}) {
 		values[row.ritual] = Boolean(sp.meta?.ritual);
 		values[row.material] = Boolean(sp.components?.m);
 	});
-	left.spells = spells.slice(FIELDS.spellRows.length).map(e => cut(e.spell.name, 60));
+	left.spells = spells.slice(spellRows.length).map(e => cut(e.spell.name, 60));
 
 	// ----- Details, equipment, coins -----
 	values[FIELDS.alignment] = line(cut(details.alignment, 60));

@@ -114,7 +114,7 @@ function MonsterPreview ({k}) {
 }
 
 /** All monsters as short entries. The server sends an ETag, so a second look costs only a short check. */
-function useMonsterList () {
+export function useMonsterList () {
 	const [res, setRes] = useState({entries: null, error: null});
 	const [attempt, setAttempt] = useState(0);
 	useEffect(() => {
@@ -136,7 +136,7 @@ function useMonsterList () {
  * identity between renders. `sources` is {policy, inParty}: the allowed sources and whose they are. All other
  * props go to FilterList.
  */
-function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, sources, ...listProps}) {
+export function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, sources, ...listProps}) {
 	const t = useT();
 	const {entries: all, error, retry} = useMonsterList();
 	// By content: a character without a source policy gets a new, equal object on each render.
@@ -417,12 +417,12 @@ export function FormHpBox ({char, sheet, form = null, setState, t}) {
 	const ws = st.wildShape;
 	const ownMax = sheet.hp.max;
 	// `isHit` is false when a typed new value corrects the pool: that asks for no concentration save.
-	const damage = (n, isHit = true) => {
+	const damage = (n, isHit = true, step = false) => {
 		const r = damageWildShape(st, n, ownMax);
 		setState(s => {
 			const before = hpSnapshot(s);
 			Object.assign(s, damageWildShape(s, n, ownMax).state);
-			if (isHit) noteHit(s, {id: newItemId(), damage: n, before});
+			if (isHit) noteHit(s, {id: newItemId(), damage: n, before, step});
 		});
 		if (r.ended) toast(t("comp.ws.ended", {carried: r.carried}), "info");
 	};
@@ -434,7 +434,7 @@ export function FormHpBox ({char, sheet, form = null, setState, t}) {
 		if (op.kind === "damage") {
 			const hit = resistedDamage(op.n, op.type, {resist: [...sheet.resist, ...resist], immune: [...sheet.immune, ...immune]});
 			if (hit.reason) toast(t(`sheet.damage.${hit.reason}`, {n: op.n, type: displayName(op.type), damage: hit.damage}), "info");
-			damage(hit.damage);
+			damage(hit.damage, true, op.step);
 		}
 		else if (op.kind === "heal") heal(op.n);
 		else if (op.kind !== "set") return false;

@@ -18,6 +18,7 @@
     "test:static": "playwright test --config test/static/playwright.config.js",
     "test:realdata": "node --test --test-reporter=spec \"test/realdata/*.test.js\"",
     "lint:deps": "npm audit --omit=dev",
+    "test:sheet": "node --test --test-reporter=spec \"test/official/*.test.js\"",
     "test:unit": "node --test --test-reporter=spec \"test/unit/*.test.js\"",
     "test:server": "node --test --test-reporter=spec \"test/server/*.test.js\""
   },

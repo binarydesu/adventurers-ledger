@@ -40,6 +40,7 @@ The design assumes these actors:
 - Every object access checks ownership or party membership. Other users' objects answer "not found".
 - A save of a character names each field. The server accepts only names from a fixed list. The Dungeon Master of the party can change only fields of the play state, and gets the answer without the journal.
 - The party treasury changes only through the server. Only the DM edits it. A player claims for their own characters only. The server checks and applies a claim in one step, so two claims for the last item cannot both win. A claim that would break a character limit changes nothing.
+- Prepared loot and encounters are for the DM only. No other route and no live event sends them to a player.
 - Request bodies have size limits and a nesting limit. The server removes `__proto__`, `constructor` and `prototype` keys and validates every field.
 - `Object.prototype` is frozen at start-up. This stops prototype pollution even if a future bug allows a write.
 - Rate limits apply to the whole API, to sign-in, dice rolls, image requests and uploads.

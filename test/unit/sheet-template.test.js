@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers.mjs";
 import {makeFieldsPdf} from "../fixtures/make-form-pdf.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {newCharacter, newState} from "../../shared/character.js";
+import {fighter, wizard} from "../sheet-characters.mjs";
 import {fmtMod, ABILITIES} from "../../shared/util.js";
 import {readPdfForm} from "../../shared/pdf-form.js";
-import {FIELDS, templateFields, isOfficialSheet, officialSheetValues, fillOfficialSheet} from "../../shared/sheet-template.js";
+import {FIELDS, EDITIONS, templateFields, isOfficialSheet, officialSheetValues, fillOfficialSheet} from "../../shared/sheet-template.js";
 import {t} from "../../client/src/i18n/index.js";
 
 let idx;
@@ -17,41 +17,6 @@ before(async () => {
 // The test template has the field names, pages and anchor boxes of the official sheet, and nothing else of it.
 const template = () => makeFieldsPdf(templateFields());
 
-function fighter () {
-	const state = newState();
-	state.hp.current = 31;
-	state.hp.temp = 4;
-	state.inspiration = true;
-	state.deathSaves = {success: 2, fail: 1};
-	return {
-		...newCharacter({ruleset: "2024", name: "Fig"}),
-		species: {key: "testling|tst"},
-		background: {key: "sentinel|tst"},
-		abilities: {method: "manual", base: {str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10}},
-		levels: Array.from({length: 5}, () => ({class: "fighter|tst", hp: null})),
-		subclasses: {"fighter|tst": "fighter|tst|champion|tst"},
-		choices: {"L1:class:skill:0": ["athletics", "survival"], "origin:languages": ["elvish", "dwarvish"]},
-		inventory: [
-			{id: "a", ref: "chain mail|tst", qty: 1, equipped: true},
-			{id: "b", ref: "shield|tst", qty: 1, equipped: true},
-			{id: "c", ref: "longsword|tst", qty: 1, equipped: true},
-			{id: "d", ref: "dagger|tst", qty: 3, equipped: true},
-		],
-		details: {alignment: "Lawful Good", backstory: "Grew up near the old mill.", age: "31", appearance: "Tall."},
-		currency: {cp: 0, sp: 5, ep: 0, gp: 120, pp: 0},
-		state,
-	};
-}
-
-const wizard = () => ({
-	...newCharacter({ruleset: "2024", name: "Wiz"}),
-	species: {key: "testling|tst"},
-	abilities: {base: {str: 8, dex: 14, con: 14, int: 16, wis: 12, cha: 10}},
-	levels: [1, 2, 3].map(() => ({class: "wizard|tst"})),
-	pools: {"spells:wizard|tst:cantrips": ["spark|tst"], "spells:wizard|tst:book": ["bolt|tst"], "spells:wizard|tst:prepared": ["bolt|tst"]},
-	state: {...newState(), slotsUsed: [2, 0, 0, 0, 0, 0, 0, 0, 0]},
-});
-
 const values = async char => {
 	const result = evaluate(char, idx);
 	const form = await readPdfForm(template());
@@ -60,9 +25,11 @@ const values = async char => {
 const textOf = v => (v && typeof v === "object" ? v.text : v);
 
 test("official sheet: the field table has no name twice", () => {
-	const names = templateFields().map(f => f.name);
-	assert.equal(new Set(names).size, names.length);
-	assert.equal(FIELDS.spellRows.length, 30);
+	for (const edition of EDITIONS) {
+		const names = templateFields(edition).map(f => f.name);
+		assert.equal(new Set(names).size, names.length);
+		assert.equal(edition.fields.spellRows.length, 30);
+	}
 });
 
 test("official sheet: header, combat values, abilities, saves and skills", async () => {
@@ -145,6 +112,17 @@ test("official sheet: only the matching template is accepted", async () => {
 	assert.equal(isOfficialSheet(await readPdfForm(makeFieldsPdf(moved))), false);
 	const char = fighter();
 	await assert.rejects(fillOfficialSheet({template: makeFieldsPdf(missing), char, result: evaluate(char, idx), idx, t}), e => e.code === "template");
+});
+
+test("official sheet: both editions of the file are accepted, and each gets the spells in its own fields", async () => {
+	const char = wizard();
+	for (const edition of EDITIONS) {
+		const file = makeFieldsPdf(templateFields(edition));
+		assert.equal(isOfficialSheet(await readPdfForm(file)), true);
+		const out = await fillOfficialSheet({template: file, char, result: evaluate(char, idx), idx, t});
+		const form = new Map((await readPdfForm(out.bytes)).fields.map(f => [f.name, f.value]));
+		assert.deepEqual(edition.fields.spellRows.slice(0, 2).map(row => form.get(row.name)), ["spark|tst", "bolt|tst"].map(k => idx.spells.get(k).name));
+	}
 });
 
 test("official sheet: filling gives a file with the values", async () => {

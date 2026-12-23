@@ -16,6 +16,7 @@ import {IMAGE_PATH_RE} from "./data/loader.js";
 import {registerNotes} from "./notes.js";
 import {registerTreasury} from "./treasury.js";
 import {registerLoot} from "./loot.js";
+import {registerEncounters} from "./encounters.js";
 import {websiteOfSource, cleanWebsiteUrl} from "./website.js";
 import {registerBackupApi} from "./backup-api.js";
 
@@ -400,6 +401,9 @@ export function registerApi (router, deps) {
 		const sp = ctx.url.searchParams;
 		// list=1: the whole served bestiary as short rows. The monster browser filters them itself.
 		if (sp.get("list") === "1") return sendBuilt(ctx, compiled().monsterList);
+		// k=...&k=...: the entries of a prepared encounter, for the initiative list.
+		const keys = sp.getAll("k").slice(0, 30).map(k => k.slice(0, 200));
+		if (keys.length) return sendJson(ctx.res, 200, {results: data.monstersByKey(keys)});
 		const q = String(sp.get("q") || "").slice(0, 60);
 		// Optional filters for Wild Shape forms: type, maxCr, noFly, noSwim.
 		const type = String(sp.get("type") || "").toLowerCase();
@@ -408,6 +412,12 @@ export function registerApi (router, deps) {
 		const filters = {type: /^[a-z ]{1,30}$/.test(type) ? type : null, maxCr, noFly: sp.get("noFly") === "1", noSwim: sp.get("noSwim") === "1"};
 		const max = filters.type || maxCr != null || filters.noFly || filters.noSwim ? 80 : 25;
 		sendJson(ctx.res, 200, {results: data.searchMonsters(q, max, filters)});
+	});
+
+	// Experience points, encounter budgets and treasure tables, for the pages of the game master.
+	router.add("GET", "/api/data/game-tables", async ctx => {
+		requireUser(ctx);
+		sendBuilt(ctx, compiled().gameTables);
 	});
 
 	// Full stat block of one monster, for companion cards and Wild Shape forms.
@@ -1026,6 +1036,7 @@ export function registerApi (router, deps) {
 	// Party treasury (server/treasury.js)
 	registerTreasury(router, deps, {requireUser, getParty, limit, publishCharacter, setData});
 	registerLoot(router, deps, {requireUser, getParty, limit});
+	registerEncounters(router, deps, {requireUser, getParty, limit});
 	registerBackupApi(router, deps);
 
 	// Validation errors from shared/character.js map to 400.

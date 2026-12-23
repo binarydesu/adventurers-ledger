@@ -9,6 +9,7 @@ import {SOURCE_NAMES} from "../../shared/source-names.js";
 import {entKey, deepClone, crToNumber, crToPb, abilityMod} from "../../shared/util.js";
 import {BrewImages} from "./brew-images.js";
 import {buildMonsterStat, monsterListRows, speedNumbers} from "./monster-stat.js";
+import {buildGameTables} from "./game-tables.js";
 import {checkData, plainName} from "../../shared/engine/data-check.js";
 
 const STRIP_PROPS = new Set([
@@ -338,6 +339,10 @@ function buildMonsterIndex (monsters) {
 			passive: m.passive ?? null,
 			edition: editionOf(m),
 			token: monsterToken(m),
+			places: m.environment,
+			treasure: m.treasure,
+			named: Boolean(m.isNpc || m.isNamedCreature),
+			legendary: Array.isArray(m.legendary) && m.legendary.length > 0,
 		}));
 }
 
@@ -353,7 +358,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 
 	const [classFiles, spellFiles, races, backgrounds, feats, optfeats, items, itemsBase, magicVariants,
 		languages, skills, conditions, senses, books, adventures, spellLookup, names, life,
-		fluffRaces, fluffBackgrounds, fluffFeats, fluffItems, fluffOptfeats, fluffClassFiles, fluffSpellFiles, bestiaryFiles, actions] = await Promise.all([
+		fluffRaces, fluffBackgrounds, fluffFeats, fluffItems, fluffOptfeats, fluffClassFiles, fluffSpellFiles, bestiaryFiles, actions, loot, bookXdmg, bookDmg, bookXmm] = await Promise.all([
 		loader.loadIndexed("class"),
 		loader.loadIndexed("spells"),
 		loader.loadJson("races.json"),
@@ -381,6 +386,10 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 		loader.loadIndexed("spells", "fluff-index.json").catch(() => []),
 		loader.loadIndexed("bestiary").catch(e => ({error: e})),
 		loader.loadJson("actions.json", {optional: true}),
+		loader.loadJson("loot.json", {optional: true}),
+		loader.loadJson("book/book-xdmg.json", {optional: true}),
+		loader.loadJson("book/book-dmg.json", {optional: true}),
+		loader.loadJson("book/book-xmm.json", {optional: true}),
 	]);
 	log(`5etools data loaded (${Date.now() - t0} ms)`);
 	// Everything below is CPU work on data in memory (the build worker applies a time budget to it).
@@ -632,13 +641,22 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 	// The monster browser gets this list in one request.
 	const monsterList = precompressed(JSON.stringify({monsters: monsterListRows(monsterIndex)}));
 
+	// The tables of the encounter planner and the loot generator. A copy of the data without the books has none.
+	let gameTables = {};
+	try {
+		gameTables = buildGameTables({xdmg: bookXdmg, dmg: bookDmg, xmm: bookXmm, loot, itemGroups: raw.itemGroup}, policy);
+	} catch (e) {
+		warnings.push(`Encounter and loot tables not loaded: ${e.message}`);
+	}
+	gameTables = precompressed(JSON.stringify({tables: gameTables}));
+
 	// The image endpoint serves only pictures that the served data refers to.
 	const imagePaths = new Set();
 	for (const list of Object.values(images)) for (const p of list) imagePaths.add(p);
 	collectImagePaths(out, imagePaths);
 	for (const m of monsterIndex) if (m.token) imagePaths.add(m.token);
 
-	return {bundle, json, gzip, etag, sources, monsterIndex, monsterStats, monsterList, imagePaths: [...imagePaths], imageUrls: [...brewImages.urls], warnings, report, officialCounts};
+	return {bundle, json, gzip, etag, sources, monsterIndex, monsterStats, monsterList, gameTables, imagePaths: [...imagePaths], imageUrls: [...brewImages.urls], warnings, report, officialCounts};
 }
 
 /** An answer that is compressed once per build, with an ETag for the browser cache. */

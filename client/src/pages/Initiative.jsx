@@ -13,9 +13,8 @@ import {HpField} from "../components/HpField.jsx";
 import {rollDice, d20Expr} from "@shared/dice.js";
 import {fmtMod} from "@shared/util.js";
 import {newItemId} from "@shared/engine/item-id.js";
-import {addCombatants, endFight, isRunning, moveCombatant, readInit, removeCombatant, setInits, sortInitiative, startFight, stepTurn, EMPTY_INITIATIVE} from "@shared/initiative.js";
+import {addCombatants, endFight, isRunning, monsterFields, moveCombatant, newMonsters, newPlayer, readInit, removeCombatant, setInits, sortInitiative, startFight, stepTurn, EMPTY_INITIATIVE, MAX_COMBATANTS} from "@shared/initiative.js";
 
-const MAX_COMBATANTS = 60;
 const rollInit = bonus => rollDice(d20Expr(bonus || 0)).total;
 
 function Token ({path}) {
@@ -82,12 +81,6 @@ function CombatantRow ({c, i, init, member, change, t}) {
 	</div>;
 }
 
-/** `count` entries with one name: "Bandit 1", "Bandit 2". The numbers go on after those in the list. */
-function numbered (list, name, count) {
-	const taken = list.filter(c => c.name === name || (c.name.startsWith(`${name} `) && /^\d+$/.test(c.name.slice(name.length + 1)))).length;
-	return Array.from({length: count}, (_, i) => (count > 1 || taken ? `${name} ${taken + i + 1}` : name).slice(0, 80));
-}
-
 const NO_ENTRY = {name: "", init: "", bonus: "", hp: "", ac: ""};
 
 function AddPanels ({party, init, change, t}) {
@@ -115,7 +108,7 @@ function AddPanels ({party, init, change, t}) {
 		if (init.combatants.length + list.length > MAX_COMBATANTS) return toast(t("init.full", {n: MAX_COMBATANTS}), "error");
 		change(now => addCombatants(now, list));
 	};
-	const pc = fields => ({id: newItemId(), kind: "pc", init: null, initBonus: 0, conditions: [], hidden: false, ...fields});
+	const pc = fields => newPlayer(fields, newItemId);
 	const addParty = () => add(missing.map(m => pc({name: m.name, characterId: m.characterId, initBonus: m.summary?.initiative || 0})));
 	const addNames = e => {
 		e.preventDefault();
@@ -126,10 +119,7 @@ function AddPanels ({party, init, change, t}) {
 	};
 	const addMonsters = (name, fields) => {
 		const n = Math.max(1, Math.min(20, Math.trunc(Number(count)) || 1));
-		const id = group && n > 1 ? newItemId() : undefined;
-		const value = () => fields.init ?? (auto ? rollInit(fields.initBonus) : null);
-		const shared = value();
-		add(numbered(init.combatants, name, n).map(label => ({id: newItemId(), kind: "npc", conditions: [], hidden: false, ...fields, name: label, init: id ? shared : value(), ...(id ? {group: id} : {})})));
+		add(newMonsters(init.combatants, name, n, fields, {group, roll: bonus => (auto ? rollInit(bonus) : null), newId: newItemId}));
 	};
 	const number = text => (String(text).trim() === "" ? null : Math.trunc(Number(text)) || 0);
 	const addEntry = e => {
@@ -164,7 +154,7 @@ function AddPanels ({party, init, change, t}) {
 			<ul className="list-plain">{results.map(m => <li key={m.k}>
 				<Token path={m.token} />
 				<span className="grow">{m.name} <span className="small muted">CR {m.cr ?? "?"} · AC {m.ac ?? "?"} · HP {m.hp ?? "?"} · Init {fmtMod(m.init)} · {m.source}</span></span>
-				<button type="button" className="btn btn-sm" onClick={() => addMonsters(m.name, {initBonus: m.init || 0, hp: m.hp ?? null, hpMax: m.hp ?? null, ac: m.ac ?? null, monsterKey: m.k, token: m.token || null})}>{t("common.add")}</button>
+				<button type="button" className="btn btn-sm" onClick={() => addMonsters(m.name, monsterFields(m))}>{t("common.add")}</button>
 			</li>)}</ul>
 			<form className="init-own" onSubmit={addEntry}>
 				<h4 className="rd__h">{t("init.custom")}</h4>

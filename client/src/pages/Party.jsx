@@ -12,6 +12,7 @@ import {PartyMembers} from "../components/PartyMembers.jsx";
 import {CharPortrait} from "./Roster.jsx";
 import {Treasury} from "../components/Treasury.jsx";
 import {LootDrops} from "../components/LootDrops.jsx";
+import {Encounters} from "../components/Encounters.jsx";
 import {BlocklistImport, countText} from "../components/BlocklistImport.jsx";
 import {defaultCoreSources, sourcesOfEdition, addSources} from "@shared/engine/sources.js";
 import {mergeIntoSourcePolicy} from "@shared/engine/blocklist.js";
@@ -176,6 +177,8 @@ export function PartyPage ({id}) {
 	const [tab, setTab] = useState(null);
 	const narrow = useNarrow();
 	const [treasury, setTreasury] = useState(null);
+	const [drops, setDrops] = useState([]);
+	const [openedDrop, setOpenedDrop] = useState(null);
 	// A live update or a response may arrive late: only a newer version replaces the shown one.
 	const showTreasury = useCallback(next => setTreasury(cur => (cur && next.version < cur.version ? cur : next)), []);
 	const load = useCallback(async () => {
@@ -212,7 +215,7 @@ export function PartyPage ({id}) {
 	const isDm = party.role === "dm";
 	const members = party.members.length ? <PartyMembers members={party.members} onKick={isDm ? setKick : null} /> : <p className="muted">{t("party.noMembers")}</p>;
 	// On a phone the group is a tab like the others. On a wide window it always shows, above the tabs.
-	const tabs = [...(narrow ? ["group"] : []), "treasury", ...(isDm ? ["loot"] : []), "rolls"];
+	const tabs = [...(narrow ? ["group"] : []), "treasury", ...(isDm ? ["encounters", "loot"] : []), "rolls"];
 	const shown = tabs.includes(tab) ? tab : tabs[0];
 	const newCode = async () => {
 		setRenewing(false);
@@ -270,7 +273,11 @@ export function PartyPage ({id}) {
 		{narrow && shown === "group" ? members : null}
 		{/* The other parts stay on the page while their tab is closed, so that half filled forms keep their text. */}
 		<div hidden={shown !== "treasury"}><Treasury party={party} treasury={treasury} onChange={showTreasury} /></div>
-		{isDm ? <div hidden={shown !== "loot"}><LootDrops key={party.id} party={party} onTreasury={showTreasury} /></div> : null}
+		{isDm ? <div hidden={shown !== "encounters"}><Encounters key={party.id} party={party} active={shown === "encounters"} drops={drops} onDrop={(dropId, show) => {
+			setOpenedDrop({id: dropId});
+			if (show) setTab("loot");
+		}} /></div> : null}
+		{isDm ? <div hidden={shown !== "loot"}><LootDrops key={party.id} party={party} onTreasury={showTreasury} onDrops={setDrops} opened={openedDrop} /></div> : null}
 		<div hidden={shown !== "rolls"}><RollLog log={log} /></div>
 		{renewing ? <Confirm action={t("party.newCode")} message={t("party.newCodeConfirm")} onNo={() => setRenewing(false)} onYes={newCode} /> : null}
 		{leaving ? <Confirm action={t("party.leave")} message={`${t("party.leave")}: ${party.name}?`} onNo={() => setLeaving(false)} onYes={leave} /> : null}

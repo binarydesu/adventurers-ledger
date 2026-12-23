@@ -167,10 +167,33 @@ export function fixtureFiles () {
 	files["adventures.json"] = {adventure: []};
 	files["bestiary/index.json"] = {tst: "bestiary-tst.json"};
 	files["bestiary/bestiary-tst.json"] = {monster: [
-		{name: "Test Goblin", source: "TST", size: ["S"], type: "humanoid", ac: [15], hp: {average: 7, formula: "2d6"}, dex: 14, cr: "1/4"},
+		{name: "Test Goblin", source: "TST", size: ["S"], type: "humanoid", ac: [15], hp: {average: 7, formula: "2d6"}, dex: 14, cr: "1/4", environment: ["forest", "hill"], treasure: ["any"]},
 		{name: "Test Dragon", source: "TST", size: ["H"], type: {type: "dragon"}, ac: [19], hp: {average: 256, formula: "19d12 + 133"}, dex: 10, cr: {cr: "17"}, initiative: {proficiency: 2}},
 		...companionMonsters,
 	]};
+	// The tables of the encounter planner and the loot generator, with invented numbers. Only the captions and the ids of
+	// the books are real, because the app finds the tables by them.
+	const table = (caption, rows) => ({type: "table", caption, colLabels: [], rows});
+	const levels = steps => Array.from({length: 20}, (_, i) => [String(i + 1), ...steps.map(n => (n * (i + 1)).toLocaleString("en-US"))]);
+	const ratings = ["0", "1/8", "1/4", "1/2", ...Array.from({length: 20}, (_, i) => String(i + 1))];
+	const bookOf = tables => ({data: [{type: "section", name: "Test chapter", entries: ["Text.", {type: "entries", entries: tables}]}]});
+	files["book/book-xdmg.json"] = bookOf([table("XP Budget per Character", levels([40, 80, 120])), table("Magic Items Awarded by Level", [["1\u20134", "4", "3", "2", "1", "0"], ["5\u201320", "5", "4", "3", "2", "1"]])]);
+	files["book/book-dmg.json"] = bookOf([table("XP Thresholds by Character Level", levels([20, 40, 60, 80])), table("Encounter Multipliers", [["1", "\u00d71"], ["2", "\u00d71.5"], ["3-6", "\u00d72"], ["7 or more", "\u00d73"]])]);
+	files["book/book-xmm.json"] = bookOf([table("Experience Points by Challenge Rating", ratings.map((cr, i) => [cr, i ? String(i * 20) : "0 or 5"]))]);
+	const everyRoll = more => [{min: 1, max: 100, ...more}];
+	files["loot.json"] = {
+		individual: [{name: "Test pockets", source: "XDMG", crMin: 0, crMax: 4, table: everyRoll({coins: {sp: "1d2*7"}})}, {name: "Test pockets, high", source: "XDMG", crMin: 5, table: everyRoll({coins: {gp: "1d2*50"}})}],
+		hoard: [{name: "Test hoard", source: "XDMG", crMin: 0, crMax: 4, coins: {gp: "1d2*100"}, table: everyRoll({magicItems: [{type: "randomByLevel", amount: "1d2+1"}]})}, {name: "Test hoard, high", source: "XDMG", crMin: 5, coins: {gp: "1d2*1000"}, table: everyRoll({magicItems: [{type: "randomByLevel", amount: "1d2"}]})}],
+		gems: [{type: 10, source: "XDMG", table: ["{@item Test Gem|TST} (green)"]}],
+		artObjects: [{type: 25, source: "XDMG", table: ["Test cup"]}],
+		magicItems: [
+			{type: "byLevel.1-4", source: "XDMG", table: everyRoll({choose: {fromMatching: {rarity: "rare"}}})},
+			{type: "byLevel.5-10", source: "XDMG", table: everyRoll({choose: {fromMatching: {rarity: "uncommon"}}})},
+			...["arcana", "implements", "relics"].map(theme => ({type: `${theme}.rare`, source: "XDMG", table: everyRoll({item: "{@item Test Sack of Holding|TST}"})})),
+			{type: "armaments.rare", source: "XDMG", table: everyRoll({choose: {fromGeneric: ["+1 Weapon|TST"]}})},
+			...["arcana", "armaments", "implements", "relics"].map(theme => ({type: `${theme}.uncommon`, source: "XDMG", table: everyRoll({item: "Test Lantern"})})),
+		],
+	};
 	files["names.json"] = {name: [{name: "Testling", source: "TST", tables: [{option: "Female", table: [{min: 1, max: 1, result: "Ada"}, {min: 2, max: 2, result: "Bea"}]}, {option: "Male", table: [{min: 1, max: 2, result: "Cid"}]}, {option: "Family", table: [{min: 1, max: 2, result: "Testwood"}]}]}]};
 	files["life.json"] = {lifeClass: [{name: "Fighter", source: "TST", reasons: ["I wanted to test things."]}], lifeBackground: [], lifeTrinket: ["a test trinket"]};
 	files["fluff-races.json"] = {raceFluff: [

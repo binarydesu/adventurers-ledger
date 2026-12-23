@@ -65,7 +65,10 @@ const RULES = [
 	}],
 	[/^you have expertise on ability checks made using the chosen proficiency\.$/i, (m, out) => add(out, "expertise", {anyProficientSkill: 1})],
 	[/^you learn one cantrip of your choice from any spell list\b/i, (m, out) => {
-		out.additionalSpells = [{ability: {choose: ["int", "wis", "cha"]}, known: {_: [{choose: "level=0"}]}}];
+		out.listSpell = {levels: "0"};
+	}],
+	[/^you select a different cantrip each time, or you can select a level 1 spell from the same list as a cantrip you have previously chosen\.$/i, (m, out) => {
+		out.listSpell = {levels: "0;1"};
 	}],
 ];
 
@@ -87,7 +90,8 @@ function read (lines) {
 const cache = new WeakMap();
 /**
  * {first, again, times}: what the first pick gives, what each further pick adds, and how often a player can take the
- * entry. `first` and `again` have the fields of 5etools, and `rules`, `speeds`, `armorClass` and `unarmed`.
+ * entry. `first` and `again` have the fields of 5etools, and `rules`, `speeds`, `armorClass`, `unarmed` and `listSpell`
+ * (a spell from the list of any class, which also sets the spellcasting ability).
  */
 export function textGrants (ent) {
 	if (!ent || typeof ent !== "object") return {first: {}, again: {}, times: 1};

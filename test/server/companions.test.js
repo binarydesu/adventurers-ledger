@@ -68,7 +68,7 @@ test("the monster browser gets the whole bestiary as short rows in one request",
 	assert.equal(r.status, 200);
 	const listed = r.data.monsters.map(m => m[0]);
 	for (const name of ["Mock Rat", "Mock Wolf", "Mock Eagle", "Mock Imp", "Test Goblin"]) assert.ok(listed.includes(name), name);
-	assert.ok(r.data.monsters.every(m => m.length === 7), "short rows");
+	assert.ok(r.data.monsters.every(m => m.length === (m[0] === "Test Goblin" ? 11 : 7)), "short rows: more values only where the data has them");
 	assert.ok(!JSON.stringify(r.data).includes("Sharp Nose"), "no stat blocks");
 	// The browser keeps the answer and asks again with the ETag.
 	const raw = headers => fetch(`${base}/api/data/monsters?list=1`, {headers: {Cookie: cookie, ...headers}});

@@ -24,6 +24,7 @@ import {validateCharacter, validateSummary, validateNoteEntry, ValidationError} 
 import {TREASURY_LIMITS, COINS, TreasuryError, newTreasury, parseEntry, countEntries} from "../shared/treasury.js";
 import {isRunning, readInit} from "../shared/initiative.js";
 import {LOOT_LIMITS, parseDrop, countDropEntries} from "../shared/loot.js";
+import {ENCOUNTER_LIMITS, parseEncounter} from "../shared/encounter-plan.js";
 import {NOTE_LIMITS} from "./notes.js";
 
 const gzip = promisify(zlib.gzip);
@@ -378,6 +379,7 @@ export class BackupService {
 			if (p.notes != null) party.notes = this.#notes(p.notes, what);
 			if (p.treasury != null) party.treasury = this.#treasury(p.treasury, what);
 			if (p.loot != null) party.loot = this.#loot(p.loot, what);
+			if (p.encounters != null) party.encounters = this.#encounters(p.encounters, what);
 			if (p.playersAddItems === false) party.playersAddItems = false;
 			if (p.signal != null) {
 				if (!isObj(p.signal) || !isId(p.signal.id) || !["short", "long", "level"].includes(p.signal.kind)) throw bad(`${what} has an invalid signal`);
@@ -581,6 +583,22 @@ export class BackupService {
 		});
 		if (countDropEntries(drops) > LOOT_LIMITS.total) throw bad(`${what} has too much prepared loot`);
 		return drops;
+	}
+
+	/** Prepared encounters, with the same limits as their API. */
+	#encounters (list, what) {
+		if (!Array.isArray(list) || list.length > ENCOUNTER_LIMITS.encounters) throw bad(`${what} has invalid encounters`);
+		const seen = new Set();
+		return list.map((x, i) => {
+			if (!isObj(x) || !isId(x.id) || seen.has(x.id)) throw bad(`${what} encounter ${i + 1} is invalid`);
+			seen.add(x.id);
+			try {
+				return parseEncounter(x, {id: x.id, version: int(x.version, 1, 1e9, `${what} encounter version`), isId});
+			} catch (e) {
+				if (e instanceof TreasuryError) throw bad(`${what} encounter ${i + 1}: ${e.message}`);
+				throw e;
+			}
+		});
 	}
 
 	/** The party treasury: coins, items and history, with the same limits as the treasury API. */

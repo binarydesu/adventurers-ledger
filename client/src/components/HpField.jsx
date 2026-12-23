@@ -1,13 +1,12 @@
 // The typed hit point field of the sheet, the Wild Shape form and the companions. It shows the current
 // value. The player types "-5" (damage), "+8" (healing), "=12" or a plain number (set), or "t4" (temporary
 // hit points). Enter or leaving the field applies the entry, Escape drops it.
-// The number keys of some phones have no sign, so a "−" and a "+" button stand beside the field. A click puts the sign
-// before the number, no matter which of the two comes first.
+// The "−" and the "+" button beside the field change the value at once: by the number that is typed in the field, or by 1.
 import {useRef, useState} from "react";
 import {useT} from "../i18n/index.js";
 import {parseHpText} from "../lib/hp-input.js";
 
-/** `who` names the companion in the labels of the buttons. `onApply(op)` gets {kind: "damage"|"heal"|"set"|"temp", n}. It returns false for a kind that it does not take. */
+/** `who` names the companion in the labels of the buttons. `onApply(op)` gets {kind: "damage"|"heal"|"set"|"temp", n}, with `step: true` for a click without a typed number. It returns false for a kind that it does not take. */
 export function HpField ({value, label, title, disabled, onApply, who = ""}) {
 	const t = useT();
 	const input = useRef(null);
@@ -30,15 +29,20 @@ export function HpField ({value, label, title, disabled, onApply, who = ""}) {
 		setInvalid(false);
 	};
 	const sign = s => {
-		if (editing && /^\d/.test(draft.current.trim())) {
-			setText(s + draft.current.trim());
-			return input.current.blur();
+		const raw = editing ? draft.current.trim() : "";
+		// The button decides the direction, also when the text has a sign already.
+		const typed = /^[+\-−–—]?\s*(\d.*)$/.exec(raw);
+		if (typed) setText(s + typed[1]);
+		else if (!raw || /^[+\-−–—]$/.test(raw)) {
+			setText("");
+			setInvalid(false);
+			onApply({kind: s === "-" ? "damage" : "heal", n: 1, step: true});
 		}
-		input.current.focus();
-		setText(s);
+		// Leaving the field applies the text and shows the new value.
+		if (editing) input.current.blur();
 	};
-	// The field keeps the focus while the button is pressed. Otherwise it would apply the number without the sign.
-	const signButton = (s, shown, name) => <button type="button" className="btn hp-sign" disabled={disabled} aria-label={who ? `${name}: ${who}` : name} title={name}
+	// The field keeps the focus while the button is pressed. Otherwise it would apply the number as the new value.
+	const signButton = (s, shown, name) => <button type="button" className="btn hp-sign" disabled={disabled || value === ""} aria-label={who ? `${name}: ${who}` : name} title={name}
 		onPointerDown={e => e.preventDefault()} onMouseDown={e => e.preventDefault()} onClick={() => sign(s)}>{shown}</button>;
 	return <span className="hp-entry">
 		{signButton("-", "−", t("sheet.hpDamage"))}

@@ -171,12 +171,16 @@ function listType (type) {
 	return Array.isArray(type.choose) ? type.choose.slice(0, 8).map(one).filter(Boolean) : "";
 }
 
+/** Short words of the data, such as the places where a monster lives. */
+const listWords = v => (Array.isArray(v) ? [...new Set(v.slice(0, 20).map(x => text(x, 40).toLowerCase()).filter(Boolean))] : []);
+
 /**
  * The monster browser filters in the browser, so it gets the whole bestiary in one answer. `index` is the monster
  * index of the compendium. A row is a short list, because there are thousands of them:
  * [name, source, CR or null, size letters ("SM"), type or list of types, hit points or null,
  *  movement besides walking (f fly, s swim, c climb, b burrow)] and, only when name and source do not give the
- * key of the stat block, the key.
+ * key of the stat block, the key. A monster that the encounter planner knows more about has four more values:
+ * [key or null, places, kinds of treasure, marks (n a single person, l legendary actions)].
  */
 export function monsterListRows (index) {
 	const rows = new Map();
@@ -187,7 +191,10 @@ export function monsterListRows (index) {
 		if (!name || !source) continue;
 		const sizes = (typeof m.size === "string" ? m.size.split("/") : []).filter(s => Object.hasOwn(SIZE_NAMES, s));
 		const row = [name, source, listCr(m.cr), sizes.join(""), listType(m.type), num(m.hp, 0, 99999), MOVES.slice(1).filter(k => moveValue(m.speed?.[k])).map(k => k[0]).join("")];
-		if (entKey(name, source) !== m.k) row.push(String(m.k));
+		const key = entKey(name, source) !== m.k ? String(m.k) : null;
+		const more = [listWords(m.places), listWords(m.treasure), `${m.named ? "n" : ""}${m.legendary ? "l" : ""}`];
+		if (more.some(v => v.length)) row.push(key, ...more);
+		else if (key) row.push(key);
 		rows.set(m.k, row); // a later entry with the same key replaces the first one, as in the stat blocks
 	}
 	return [...rows.values()];

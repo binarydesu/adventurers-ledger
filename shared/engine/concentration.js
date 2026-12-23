@@ -28,11 +28,25 @@ export function pendingChecks (s) {
 	return s.concentration ? (s.concentrationChecks || []).filter(c => c.spell === s.concentration) : [];
 }
 
-/** Call this after the damage is applied. `before` is the snapshot from before it. */
-export function noteHit (s, {id, damage, before}) {
+// The id of a check that the "−" button opened. It marks the check, so that the next click can add to it.
+const STEP = "step-";
+
+/**
+ * Call this after the damage is applied. `before` is the snapshot from before it. `step` is a click on the "−"
+ * button: clicks in a row are one hit, so they share one save.
+ */
+export function noteHit (s, {id, damage, before, step = false}) {
 	if (!s.concentration || !(damage >= 1)) return;
-	const check = {id, spell: s.concentration, damage: Math.min(9999, Math.trunc(damage)), before, after: hpSnapshot(s)};
-	s.concentrationChecks = [...pendingChecks(s), check].slice(-CHECK_LIMIT);
+	const open = pendingChecks(s);
+	const last = open.at(-1);
+	const n = Math.trunc(damage);
+	const after = hpSnapshot(s);
+	if (step && last?.id.startsWith(STEP) && same(last.after, before)) {
+		s.concentrationChecks = [...open.slice(0, -1), {...last, damage: Math.min(9999, last.damage + n), after}];
+		return;
+	}
+	const check = {id: step ? `${STEP}${id}` : id, spell: s.concentration, damage: Math.min(9999, n), before, after};
+	s.concentrationChecks = [...open, check].slice(-CHECK_LIMIT);
 }
 
 const find = (s, id) => pendingChecks(s).find(c => c.id === id);

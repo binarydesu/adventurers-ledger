@@ -78,17 +78,20 @@ function HpBox ({char, sheet, setState, t}) {
 			<span className="hp-field__row">
 				{/* "-5" is damage: temporary HP first, then current HP. Temporary HP has its own field. */}
 				<HpField value={cur} label={t("sheet.hpCurrent")} title={t("sheet.hpInputHelp")} onApply={op => {
-					const hit = op.kind === "damage" ? resistedDamage(op.n, op.type || type, sheet) : null;
+					// A click on "−" always takes 1. The chosen damage type waits for a typed number.
+					const hit = op.kind === "damage" ? resistedDamage(op.n, op.type || (op.step ? "" : type), sheet) : null;
 					if (hit?.reason) toast(t(`sheet.damage.${hit.reason}`, {n: op.n, type: displayName(op.type || type), damage: hit.damage}), "info");
-					if (hit) setType("");
+					if (hit && !op.step) setType("");
 					setState(s => {
 						if (!hit) return applyHpOp(s, max, op);
 						const before = hpSnapshot(s);
 						const down = (s.hp.current ?? max) <= 0;
+						// One click too many at 0 is no new hit, so it is no failed death save.
+						if (down && op.step && !s.hp.temp) return undefined;
 						applyHpOp(s, max, {kind: "damage", n: hit.damage});
 						if (down && hit.damage > 0) hitWhileDown(s);
 						// Damage while concentrating asks for a saving throw. A typed new value is a correction, not damage.
-						noteHit(s, {id: newItemId(), damage: hit.damage, before});
+						noteHit(s, {id: newItemId(), damage: hit.damage, before, step: op.step});
 						return undefined;
 					});
 				}} />
