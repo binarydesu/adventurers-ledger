@@ -139,7 +139,7 @@
   - The list of parties shows the pictures of the characters.
 - The character sheet has a new upper part. The hit points, the armor class and the other values for combat stand in flat boxes that no longer grow with the highest one. Each ability card also rolls the saving throw, so the separate list of saving throws is gone. A dot marks a proficient save. "Print", "Download PDF", "Official sheet…" and "Export for Foundry" are in the menu "More".
 - On a phone, the values and the ability cards fit on the first screen, and the attacks follow right after them. The skills have their own tab. The tabs are one line that stays at the top while you scroll. It then also shows your hit points and your armor class. The rests, "Level up" and "Edit build" are in the menu "More".
-- The hit point fields have a "−" and a "+" button for damage and healing, because the number keys of some phones have no sign. You can enter the number before or after the click. The help text opens with the "ⓘ" beside the title.
+- The hit point fields have a "−" and a "+" button that change the hit points at once. A click takes or heals 1 hit point. If a number stands in the field, the click uses that number. Clicks in a row on "−" count as one hit for the concentration save. The help text opens with the "ⓘ" beside the title.
 - The pictures of species, classes, subclasses and backgrounds are larger. A click shows a picture in full size, and small pictures below it show the others. The chosen species has its picture in the builder. A variant or an older version without a picture shows a picture of the same species.
 - The species list shows only the newest version of a species. "Show older versions" shows the others.
 

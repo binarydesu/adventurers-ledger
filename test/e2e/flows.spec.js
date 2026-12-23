@@ -113,27 +113,26 @@ test("sheet: an ability card also rolls the saving throw, and the sign buttons c
 	const cur = page.getByLabel("Current", {exact: true});
 	const max = Number(await cur.inputValue());
 	const damage = page.getByRole("button", {name: "Take damage", exact: true});
-	// First the sign, then the number.
+	const heal = page.getByRole("button", {name: "Heal", exact: true});
+	// A click changes the value at once, also while the field has the focus.
 	await damage.click();
-	await expect(cur).toBeFocused();
-	await cur.press("6");
-	await cur.press("Enter");
-	await expect(cur).toHaveValue(`${max - 6}`);
-	// First the number, then the sign. The number alone would set the value.
+	await expect(cur).toHaveValue(`${max - 1}`);
+	await damage.click();
+	await expect(cur).toHaveValue(`${max - 2}`);
 	await cur.click();
-	await cur.press("2");
+	await heal.click();
+	await expect(cur).toHaveValue(`${max - 1}`);
+	// With a number in the field, the click uses it. The number alone would set the value.
+	await cur.click();
+	await cur.press("7");
 	await damage.click();
 	await expect(cur).toHaveValue(`${max - 8}`);
-	// A sign without a number changes nothing. The other sign replaces it.
-	await damage.click();
-	await page.getByRole("button", {name: "Heal", exact: true}).click();
-	await cur.press("Enter");
-	await expect(cur).toHaveValue(`${max - 8}`);
-	await expect(cur).toHaveAttribute("aria-invalid", "false");
+	// The button decides the direction, also against a typed sign.
 	await cur.click();
-	await cur.press("8");
-	await page.getByRole("button", {name: "Heal", exact: true}).click();
+	await cur.pressSequentially("-8");
+	await heal.click();
 	await expect(cur).toHaveValue(`${max}`);
+	await expect(cur).toHaveAttribute("aria-invalid", "false");
 });
 
 test("sheet on a phone: the values fit above the tabs, and the tabs stay in view", async () => {
