@@ -382,7 +382,7 @@ test("an always prepared spell takes no place, and counts again without the gran
 	assert.deepEqual([wizard.count, wizard.rows.find(r => r.key === "bolt|tst").always], [1, null]);
 });
 
-test("a granted spell whose name has no source is the successor, or the spell with that name", () => {
+test("a granted spell that the named book does not have is the successor, or the spell with that name", () => {
 	const species = (uid, kind = "known", more = []) => {
 		const races = new Map(idx.races);
 		const list = kind === "innate" ? {innate: {_: {daily: {1: [uid]}}}} : {[kind]: {_: [uid]}};
@@ -392,7 +392,9 @@ test("a granted spell whose name has no source is the successor, or the spell wi
 	const keys = (data, ruleset = "2024") => evaluate({...wizard3({species: {key: "testling|tst"}}), ruleset, levels: levels("fighter|tst", 1), pools: {}}, data).sheet.spellcasting.other.map(g => g.key).filter(key => data.spells.has(key));
 	assert.deepEqual(keys(species("veil")), ["veil|tst"], "the same name");
 	assert.deepEqual(keys(species("veil|tst")), ["veil|tst"]);
-	assert.deepEqual(keys(species("veil|nope")), [], "a name with a source means that source");
+	assert.deepEqual(keys(species("veil|nope")), ["veil|tst"], "homebrew can name the wrong book");
+	const twin = ["veil|two", {...idx.spells.get("veil|tst"), source: "TWO"}];
+	assert.deepEqual(keys(species("veil|two", "known", [twin])), ["veil|two"], "the named book comes first");
 	const old = ["old veil|phb", {...idx.spells.get("veil|tst"), name: "Old Veil", source: "PHB", reprintedAs: ["Bolt|TST"]}];
 	assert.deepEqual(keys(species("old veil", "known", [old])), ["bolt|tst"], "the successor");
 	assert.deepEqual(keys(species("old veil", "known", [old]), "2014"), ["old veil|phb"], "2014 has the spell itself");

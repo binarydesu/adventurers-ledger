@@ -24,6 +24,7 @@ export function PrintPage ({id}) {
 	const {char, result} = C;
 	const s = result.sheet;
 	const spells = sheetSpells(result, idx);
+	const missing = s.spellcasting.missing;
 	const hasSlots = s.spellcasting.slots.some(n => n) || Boolean(s.spellcasting.pact);
 	const spellRows = list => list.map(({key, spell, from}) => <div key={key} data-spell={key}><b>{spell.name}</b> <i className="small">({[spellLevelLabel(spell.level), ...from].join(", ")})</i><Entries entries={spell.entries} /></div>);
 	const d = char.details || {};
@@ -56,7 +57,7 @@ export function PrintPage ({id}) {
 				<p>{s.inventory.length ? `${s.inventory.map(i => `${i.name}${i.qty > 1 ? ` ×${i.qty}` : ""}${i.equipped ? " (E)" : ""}${i.attuned ? " (A)" : ""}`).join(", ")}. ` : ""}{coinsText(char.currency)}</p>
 			</div>
 		</div>
-		{spells.length ? <div className="print-page" data-testid="print-spells"><div className="stats">
+		{spells.length || missing.length ? <div className="print-page" data-testid="print-spells"><div className="stats">
 			<div className="stats__name"><span>{t("sheet.spellcasting")}</span></div>
 			{hasSlots ? <p>{t("sheet.slots")}: {s.spellcasting.slots.map((n, i) => (n ? `${spellLevelLabel(i + 1)} ${"☐".repeat(n)}` : null)).filter(Boolean).join("  ")}{s.spellcasting.pact ? `  ${t("sheet.pactSlots", {level: s.spellcasting.pact.level})} ${"☐".repeat(s.spellcasting.pact.count)}` : ""}</p> : null}
 			{spells.map(({block: b, ready, book}) => <div key={b?.classKey || "other"}>
@@ -64,6 +65,7 @@ export function PrintPage ({id}) {
 				{spellRows(ready)}
 				{book.length ? <><h4 className="rd__h rd__h--2">{t("pdf.spellbook")}</h4>{spellRows(book)}</> : null}
 			</div>)}
+			{missing.length ? <p>{t("sheet.missingSpellsLine", {spells: missing.map(m => `${m.name} (${m.source}, ${m.from.name})`).join(", ")})}</p> : null}
 		</div></div> : null}
 		<div className="print-page"><div className="stats">
 			<div className="stats__name"><span>{t("sheet.features")}</span></div>

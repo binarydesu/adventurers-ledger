@@ -252,6 +252,23 @@ test("species: one decision for the variant, large pictures, and a comparison", 
 	await context.close();
 });
 
+test("a spell that the data does not have stands on the Spells tab with its reason", async ({browser}) => {
+	const context = await browser.newContext({storageState: await page.context().storageState()});
+	const p = await context.newPage();
+	await p.goto("/#/new");
+	const char = {...newCharacter({ruleset: "2014", name: "Moss Test"}), species: {key: "forkling|ts1"}, levels: [{class: "fighter|tst", hp: null}]};
+	await p.locator("input[type=file]").setInputFiles({name: "c.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(char))});
+	await expect(p.locator(".sheet-name")).toHaveText("Moss Test");
+	await expect(p.getByText("Song of Moss").first()).toBeVisible();
+	await expect(p.getByText("(Spell, Long rest)")).toBeVisible();
+	await p.getByRole("tab", {name: "Spells"}).click();
+	const box = p.getByTestId("missing-spells");
+	await expect(box).toContainText("Song of Moss");
+	await expect(box).toContainText("Forkling");
+	await expect(box).toContainText("ZZZ");
+	await context.close();
+});
+
 test("inventory: 5etools-style list with filters adds items", async () => {
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await page.getByRole("button", {name: "+ Add item"}).click();
@@ -3272,6 +3289,7 @@ test("monster browser: the sources of the party decide which monsters show", asy
 		await page.getByRole("tab", {name: "Companions"}).click();
 		const add = page.getByTestId("add-companion");
 		const browse = add.getByRole("button", {name: "Browse monsters"});
+		await expect(add).toBeVisible();
 		if (await browse.count()) await browse.click();
 		await add.getByRole("searchbox").fill("Forbidden");
 		return add;

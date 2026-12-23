@@ -166,6 +166,10 @@
 - A homebrew file that you deleted during a data build could come back, because the build saved it again. Now a deleted file stays deleted.
 - The builder asks one time for the variant of a species, such as the legacy of a tiefling. Before, it asked for the same decision up to three times: as an optional variant, as a resistance and as an option with spells. The answers could contradict each other. The variant is now a required decision with a name from the rules, and it gives everything that belongs to it. A character with the old answers keeps its variant if they name only one.
 - A chromatic dragonborn gets the resistance of its color without a second question.
+- A spell that a species, a feature or an item gives no longer disappears when the data does not have it. Before, only its counter showed in "Resources", with the name in small letters. Now the Spells tab lists it under "Spells without a text", with its origin, its uses and its source. If this server blocks the source, the tab says so. The notes in the builder, the print view and the PDF name the spell too.
+- Homebrew that names the wrong book for a spell, or writes an apostrophe in another way, now gives the spell with that name. This counts for the spells of items too.
+- The counter of a spell in "Resources" says that it is a spell, and a click on it opens the text.
+- After an admin restored a backup or saved the content list, the open page no longer starts again 2.5 seconds later. Before, a character sheet went back to its first tab, and an open dialog closed.
 
 ## 0.3.0
 

@@ -90,7 +90,7 @@ export function fixtureFiles () {
 					{name: "Forkling; Ember Legacy", source: "TST", resist: ["fire"], additionalSpells: [{ability: "cha", known: {1: ["spark|tst#c"]}}], _mod: {entries: {mode: "replaceArr", replace: "Fork Legacy", items: {type: "entries", name: "Fork Legacy (Ember)", entries: ["You resist fire."]}}}},
 					{name: "Forkling; Frost Legacy", source: "TST", resist: ["cold"], additionalSpells: [{ability: "cha", known: {1: ["light|tst#c"]}}], _mod: {entries: {mode: "replaceArr", replace: "Fork Legacy", items: {type: "entries", name: "Fork Legacy (Frost)", entries: ["You resist cold."]}}}},
 				]},
-			{name: "Forkling", source: "TS1", reprintedAs: ["Forkling|TST"], size: ["M"], speed: 25, entries: [{type: "entries", name: "Forked Tongue", entries: ["You speak twice."]}]},
+			{name: "Forkling", source: "TS1", reprintedAs: ["Forkling|TST"], size: ["M"], speed: 25, additionalSpells: [{innate: {_: {daily: {"1e": ["song of moss|zzz"]}}}}], entries: [{type: "entries", name: "Forked Tongue", entries: ["You speak twice."]}]},
 		],
 		subrace: [{name: "High", source: "TS1", raceName: "Oldling", raceSource: "TS1", ability: [{int: 1}], additionalSpells: [{known: {1: {_: [{choose: "level=0|class=Wizard"}]}}, ability: "int"}]}],
 	};
