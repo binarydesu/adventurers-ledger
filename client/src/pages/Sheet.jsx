@@ -5,6 +5,7 @@ import {FilterList, itemColumns, itemFilterDefs, itemRow} from "../components/Fi
 import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
 import {useCharacter} from "../lib/character.js";
+import {SaveConflicts} from "../components/SaveConflicts.jsx";
 import {usePartyEvents} from "../lib/live.js";
 import {Spinner, SourceBadge, DieIcon, Icon, PortraitPicker, IntField, Pips} from "../components/ui.jsx";
 import {SpellsTab} from "../components/SpellsTab.jsx";
@@ -647,7 +648,7 @@ export function SheetPage ({id}) {
 		signal: partySignal.receive,
 		roll: e => pushRoll(e),
 		character: e => {
-			if (e.id === id && e.version > (C.doc?.version || 0) && !C.saving) C.reload();
+			if (e.id === id) C.changedTo(e.version);
 		},
 	});
 
@@ -705,6 +706,7 @@ export function SheetPage ({id}) {
 			<span className="small muted hide-touch">{t("sheet.rollModeKeys")}</span>
 			{sheet.rollMods.some(m => m.source === "condition") ? <button type="button" className={`btn btn-sm${ignoreConditions ? " active" : ""}`} aria-pressed={ignoreConditions} title={t("sheet.ignoreConditionsHelp")} onClick={() => setIgnoreConditions(!ignoreConditions)}>{t("sheet.ignoreConditions")}</button> : null}
 		</div>
+		<SaveConflicts C={C} />
 		{partySignal.signal && !readOnly ? <div className="alert alert-info party-signal no-print" role="status" data-testid="party-signal">
 			<span className="grow">{t(`signal.got.${partySignal.signal.kind}`)}</span>
 			{partySignal.signal.kind === "level" ? <a className="btn btn-sm btn-primary" href={`#/c/${id}/levelup`} onClick={partySignal.dismiss}>{t("sheet.levelUp")}</a>

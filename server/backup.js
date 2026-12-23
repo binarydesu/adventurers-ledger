@@ -122,6 +122,12 @@ function inviteCode () {
 }
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/**
+ * A character without the times of its last changes (shared/character-fields.js). A bundle does not have them: a
+ * restored value is not a change that a player made.
+ */
+const withoutTimes = ({times: _omit, ...doc}) => doc;
+const charSame = (a, b) => same(withoutTimes(a), withoutTimes(b));
 /** Two homebrew documents are the same when only the build flag "verified" and the shape of "disabled" differ. */
 const brewSame = (a, b) => same({...a, verified: false, disabled: Boolean(a.disabled)}, {...b, verified: false, disabled: Boolean(b.disabled)});
 
@@ -165,7 +171,7 @@ export class BackupService {
 		const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 		const data = {
 			users: users.sort(byId),
-			characters: this.store.characters.all().sort(byId),
+			characters: this.store.characters.all().map(withoutTimes).sort(byId),
 			// Invite codes stay out: whoever holds the file could join the parties.
 			parties: this.store.parties.all().map(p => {
 				const {inviteCode: _omit, ...rest} = p;
@@ -486,7 +492,7 @@ export class BackupService {
 			}
 			return {inBundle: map.size, added: add, identical, overwritten};
 		};
-		const charDiff = diff(chars, store.characters);
+		const charDiff = diff(chars, store.characters, charSame);
 		const partyDiff = diff(parties, store.parties);
 		const brewDiff = diff(brews, store.homebrew, brewSame);
 		const nameOf = (id, kind) => (kind === "character" ? chars.get(id)?.data.name : kind === "party" ? parties.get(id)?.name : brews.get(id)?.name) || "?";
@@ -706,7 +712,7 @@ export class BackupService {
 				changes.push({coll, id, doc, prev: prev || null, file: path.join(coll.dir, `${id}.json`), tmp: null});
 			}
 		};
-		addChanges(store.characters, plan.chars);
+		addChanges(store.characters, plan.chars, charSame);
 		addChanges(store.parties, plan.parties);
 		addChanges(store.homebrew, plan.brews, brewSame);
 		const newUsers = plan.addedUsers.map(u => ({id: u.id, username: u.username, role: u.role, passHash: u.passHash, createdAt: u.createdAt, mustChangePassword: u.passHash ? u.mustChangePassword : true, ...(u.disabled ? {disabled: true} : {})}));

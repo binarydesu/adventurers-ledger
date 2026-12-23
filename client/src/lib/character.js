@@ -1,9 +1,12 @@
-// Client-side character handling: loading, evaluating, saving (debounced, versioned).
+// Client-side character handling: loading, evaluating, saving. A save sends only the fields that changed (save-queue.js).
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {get, put, patch} from "./api.js";
+import {get, patch} from "./api.js";
+import {SaveQueue} from "./save-queue.js";
 import {evaluate} from "@shared/engine/evaluate.js";
 import {repairItemRefs} from "@shared/engine/equipment.js";
 import {pruneState} from "@shared/character.js";
+import {diffFields, sameValue} from "@shared/character-fields.js";
+import {useT} from "../i18n/index.js";
 import {useApp} from "./app.jsx";
 
 export function computeSummary (res, char) {
@@ -36,23 +39,39 @@ export function effectivePolicy (char, party) {
 	return party?.sourcePolicy || char?.sourcePolicy || {mode: "all", list: []};
 }
 
+/** The changes that wait for the server, for each character of this tab. A page takes over what the last page left. */
+const queues = new Map();
+
+function queueOf (id) {
+	if (!queues.has(id)) queues.set(id, new SaveQueue(body => patch(`/api/characters/${encodeURIComponent(id)}`, body)));
+	return queues.get(id);
+}
+
 export function useCharacter (id) {
 	const {idx, toast} = useApp();
+	const t = useT();
 	const [doc, setDoc] = useState(null); // {id, version, partyId, access, data}
 	const [party, setParty] = useState(null);
 	const [error, setError] = useState(null);
 	const [saving, setSaving] = useState(false);
 	const [unsaved, setUnsaved] = useState(false); // a save failed (offline, server down): retrying
-	const pending = useRef({timer: null, payload: null, kind: null});
-	const retry = useRef({timer: null, n: 0});
-	const versionRef = useRef(0);
+	const [conflicts, setConflicts] = useState([]); // values that got lost, for the player to see
+	const queue = queueOf(id);
+	// The newest document, also before React has drawn it. All changes start from it.
+	const current = useRef(null);
+	const show = useCallback(next => {
+		current.current = next;
+		setDoc(next);
+	}, []);
 
 	const load = useCallback(async () => {
 		setError(null);
 		try {
+			const {answers} = queue;
 			const res = await get(`/api/characters/${encodeURIComponent(id)}`);
-			versionRef.current = res.character.version;
-			setDoc(res.character);
+			// A save was confirmed in between, and its answer is newer: read again.
+			if (!queue.loaded(res.character.version, answers)) return void load();
+			show({...res.character, data: queue.overlay(res.character.data)});
 			if (res.character.partyId) {
 				const p = await get(`/api/parties/${res.character.partyId}`).catch(() => null);
 				setParty(p?.party || null);
@@ -60,7 +79,7 @@ export function useCharacter (id) {
 		} catch (e) {
 			setError(e.message);
 		}
-	}, [id]);
+	}, [id, queue, show]);
 
 	useEffect(() => {
 		load();
@@ -68,89 +87,97 @@ export function useCharacter (id) {
 
 	const policy = effectivePolicy(doc?.data, party);
 	// Own items that are only an item reference in text (from the starting equipment of some data) read as
-	// that item. The next save of the whole document stores them this way.
+	// that item. The next change of the character stores them this way.
 	const data = useMemo(() => (doc && idx ? repairItemRefs(doc.data, idx) : doc?.data), [doc, idx]);
 	const result = useMemo(() => (data && idx ? evaluate(data, idx, {sourcePolicy: policy}) : null), [data, idx, policy]);
 
-	const flush = useCallback(async () => {
-		const p = pending.current;
-		if (!p.payload) return;
-		clearTimeout(p.timer);
-		clearTimeout(retry.current.timer);
-		const {kind, payload} = p;
-		p.payload = null;
-		p.kind = null;
-		setSaving(true);
-		try {
-			if (kind === "full") {
-				const res = await put(`/api/characters/${id}`, {...payload, version: versionRef.current});
-				versionRef.current = res.character.version;
-				setDoc(d => (d ? {...d, version: res.character.version} : d));
-			} else {
-				const res = await patch(`/api/characters/${id}/state`, payload);
-				// Another window changed the character in between: load it, so that a later full save
-				// does not overwrite that change with old data.
-				if (res.version === versionRef.current + 1) versionRef.current = res.version;
-				else if (!pending.current.payload) await load();
-			}
-			retry.current.n = 0;
-			setUnsaved(false);
-		} catch (e) {
-			if (e.status === 409) {
-				toast(e.message, "error");
-				await load();
-			} else if (!e.status || e.status >= 500 || e.status === 429) {
-				// Offline or server trouble: keep the change and try again (also when the browser is online again).
-				if (!pending.current.payload) {
-					pending.current.payload = payload;
-					pending.current.kind = kind;
+	// What the queue tells the page. It always sees the newest render.
+	const page = useRef(null);
+	page.current = {
+		onState: () => {
+			setSaving(Boolean(queue.active));
+			setUnsaved(queue.unsaved);
+		},
+		onAnswer: res => {
+			setUnsaved(queue.unsaved);
+			if (current.current) {
+				const next = res.data ? queue.overlay({...res.data}) : current.current.data;
+				show({...current.current, version: queue.version, data: next});
+				if (res.data && idx) {
+					// The document now has changes of others too, so the summary for the party can be different.
+					const summary = computeSummary(evaluate(next, idx, {sourcePolicy: effectivePolicy(next, party)}), next);
+					if (!sameValue(summary, res.summary)) Object.assign(queue, {summary, summaryDue: true});
 				}
-				setUnsaved(true);
-				const wait = [2, 5, 10, 30, 60][Math.min(retry.current.n, 4)] * 1000;
-				retry.current.n++;
-				retry.current.timer = setTimeout(() => flush(), wait);
-			} else toast(e.message, "error");
-		} finally {
-			setSaving(false);
-		}
-	}, [id, load, toast]);
+			}
+			if (res.notices.length) setConflicts(list => [...list, ...res.notices].slice(-20));
+			if (queue.seen > queue.version) load();
+		},
+		onError: e => {
+			setUnsaved(queue.unsaved);
+			toast(e.message, "error");
+			// The server does not take changes from this user any more: show what it has.
+			if (!queue.unsaved) load();
+		},
+	};
+	useEffect(() => {
+		const listener = {
+			onState: () => page.current.onState(),
+			onAnswer: res => page.current.onAnswer(res),
+			onError: e => page.current.onError(e),
+		};
+		queue.listener = listener;
+		page.current.onState();
+		return () => {
+			// The page is gone. The queue goes on without it and says only what the player must know.
+			queue.listener = {
+				onAnswer: res => res.notices.length && toast(t("conflict.toast"), "error"),
+				onError: e => toast(e.message, "error"),
+			};
+			queue.flush();
+		};
+	}, [queue, t, toast]);
 
-	/** Update the character. kind "full" saves the whole document, "state" only play state. */
+	/** Update the character. kind "state" changes only the play state. */
 	const update = useCallback((changed, {kind = "full", delay} = {}) => {
+		const now = current.current;
+		if (!now) return;
 		// The counters of a removed item, resource or companion go with it.
-		const nextData = kind === "full" && changed.state ? {...changed, state: pruneState(changed.state, changed)} : changed;
-		setDoc(d => (d ? {...d, data: nextData} : d));
+		const next = kind === "state" ? {...now.data, state: changed.state} : changed.state ? {...changed, state: pruneState(changed.state, changed)} : changed;
+		show({...now, data: next});
 		if (!idx) return;
-		const res = evaluate(nextData, idx, {sourcePolicy: effectivePolicy(nextData, party)});
-		const summary = computeSummary(res, nextData);
-		const p = pending.current;
-		const mergedKind = p.kind === "full" || kind === "full" ? "full" : "state";
-		p.kind = mergedKind;
-		p.payload = mergedKind === "full" ? {data: nextData, summary} : {state: nextData.state, summary};
-		clearTimeout(p.timer);
-		p.timer = setTimeout(flush, delay ?? (mergedKind === "full" ? 700 : 350));
-	}, [idx, party, flush]);
+		const changes = diffFields(now.data, next);
+		if (!changes.length) return;
+		queue.add(changes);
+		queue.summary = computeSummary(evaluate(next, idx, {sourcePolicy: effectivePolicy(next, party)}), next);
+		queue.plan(delay ?? (kind === "full" ? 700 : 350));
+	}, [idx, party, queue, show]);
+
+	/** Another writer changed the character: `version` is what a live event of the party named. */
+	const changedTo = useCallback(version => {
+		queue.seen = Math.max(queue.seen, version);
+		// The event of an own save arrives before its answer. The answer then compares the versions.
+		if (version > queue.version && !queue.active) load();
+	}, [queue, load]);
 
 	useEffect(() => {
 		const onUnload = e => {
-			const waiting = Boolean(pending.current.payload);
-			flush();
+			const waiting = queue.waiting.size > 0;
+			queue.flush();
 			// Warn before leaving while a change is not saved yet.
 			if (waiting) {
 				e.preventDefault();
 				e.returnValue = "";
 			}
 		};
-		const onOnline = () => flush();
+		const onOnline = () => queue.flush();
 		window.addEventListener("beforeunload", onUnload);
 		window.addEventListener("online", onOnline);
 		return () => {
 			window.removeEventListener("beforeunload", onUnload);
 			window.removeEventListener("online", onOnline);
-			clearTimeout(retry.current.timer);
-			flush();
 		};
-	}, [flush]);
+	}, [queue]);
 
-	return {doc, char: data || null, party, result, error, saving, unsaved, update, reload: load, flush, policy, readOnly: doc ? doc.access !== "owner" : true, canShop: Boolean(doc?.shop), canAddItems: doc ? doc.addItems !== false : true, canEditState: doc ? ["owner", "dm"].includes(doc.access) : false};
+	const clearConflicts = useCallback(() => setConflicts([]), []);
+	return {doc, char: data || null, party, result, error, saving, unsaved, conflicts, clearConflicts, update, changedTo, policy, readOnly: doc ? doc.access !== "owner" : true, canShop: Boolean(doc?.shop), canAddItems: doc ? doc.addItems !== false : true, canEditState: doc ? ["owner", "dm"].includes(doc.access) : false};
 }

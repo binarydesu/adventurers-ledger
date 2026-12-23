@@ -366,6 +366,8 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .item-dialog__row > .item-dialog__field { flex: 1 1 120px; }
 .item-dialog__check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 .item-dialog__check input { flex: none; margin: 0; }
+.save-conflicts { display: flex; gap: 8px; align-items: flex-start; }
+.save-conflicts ul { margin: 4px 0 0; padding-left: 18px; }
 .party-signal { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .effect-dialog__changes { border: 1px solid var(--c-border); border-radius: 4px; margin: 0 0 10px; padding: 6px 10px 8px; min-width: 0; }
 .effect-dialog__changes legend { font-weight: 700; padding: 0 4px; }

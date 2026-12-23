@@ -175,7 +175,11 @@ test("no secret is in the bundle, with or without password hashes", async () => 
 });
 
 test("a preview changes nothing, and an identical bundle changes nothing", async () => {
+	// The server keeps the times of the last changes. They are no part of a bundle, and no difference to it.
+	assert.equal((await bob.req("PATCH", `/api/characters/${bobChar.id}`, {body: {sender: "tester-01", version: 0, changes: [{field: "details/age", old: null, value: "20", age: 0}]}})).status, 200);
+	assert.ok(app.store.characters.get(bobChar.id).times["details/age"]);
 	const bundle = (await download(admin, true)).buf;
+	assert.ok(unpack(bundle).data.characters.every(c => !("times" in c)));
 	const before = snapshot();
 	const r = await preview(admin, bundle);
 	assert.equal(r.status, 200);

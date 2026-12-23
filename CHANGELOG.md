@@ -106,6 +106,7 @@
 
 **Fixed**
 
+- A save no longer overwrites what somebody else changed at the same time. The app now sends only the fields that changed, and the newest value of each field wins. Before, a player could lose coins of a party split, or an own change after a short loss of the connection. If two people change the same value, the sheet names the value that got lost. Restart the server after the update.
 - A spell choice with a fixed list of names, such as a feat that lets you pick one of two cantrips, offered every spell in the data. Now it offers the spells of the list only, also when the list names a spell of another book without its source. A spell that you picked from outside the list is removed from the sheet, and the choice is open again.
 - Foundry VTT 14 refused an exported actor with "prototypeToken.depth: must be a number". The export now names the width, the height and the depth of the token, from the size of the species.
 - The attunement limit was always 3. Now it follows the text of a feature: an artificer has 4, 5 or 6 from level 10, 14 and 18, and a 2024 thief has 4 from level 13. The warning and the inventory use this number.
