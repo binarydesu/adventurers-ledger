@@ -244,7 +244,7 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .sheet-name { font-family: var(--font-name); font-variant: small-caps; font-size: 28px; color: var(--c-name); line-height: 1.1; }
 .sheet-grid { display: grid; grid-template-columns: 300px 1fr; gap: 12px; align-items: start; }
 .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 6px; margin-bottom: 10px; }
-/* Every box has the same three rows from the top (title, value, subtitle), so they line up across boxes. The hit point box takes two columns. */
+/* Every box has the same three rows from the top (title, value, subtitle), so they line up across boxes. */
 .stat { border: 1px solid var(--c-border); border-radius: 4px; text-align: center; padding: 8px 4px 6px; background: var(--c-bg); min-height: 84px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; }
 .stat .value, .stat .label, .stat .sub { line-height: 1.15; }
 .stat .label { font-size: 11px; text-transform: uppercase; color: var(--c-muted); letter-spacing: .03em; min-height: 26px; }
@@ -252,10 +252,6 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .stat .value.small { flex-direction: column; }
 .stat .value button { font: inherit; }
 .stat .sub { font-size: 11px; color: var(--c-muted); }
-.hp-box { grid-column: span 2; }
-.hp-entry { display: flex; gap: 4px; align-items: center; justify-content: center; margin-top: 2px; width: 100%; }
-.hp-entry input { width: 4.8em; min-width: 0; text-align: center; font-weight: 700; }
-.hp-entry .btn { min-width: 28px; font-size: 15px; line-height: 1; }
 input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-danger); }
 .stat--inspiration .value { color: var(--c-muted); line-height: 0; }
 .stat--inspiration .value svg { stroke-width: 1.6; }
@@ -278,24 +274,72 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .hp-bar span.hp-bar__temp { background: repeating-linear-gradient(45deg, #5aa9e6 0 4px, #3a7fc0 4px 8px); }
 .hp-temp-badge { margin-left: 6px; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 700; color: #1f4f8f; background: #d8ebff; }
 .hp-legend { margin: 4px 4px 0; line-height: 1.3; font-size: 11px; }
-.hp-fields { display: flex; gap: 10px; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
-/* The caption sits below its field, on the same line as the subtitles of the other boxes. */
-.hp-field { display: grid; grid-template-columns: 76px auto; justify-items: center; row-gap: 2px; }
-.stat .hp-field > .small { grid-area: 2 / 1; font-size: 11px; font-weight: 400; line-height: 1.15; }
-.hp-field > input { grid-area: 1 / 1; }
-.hp-field > .hp-field__row { grid-area: 1 / 1 / 2 / 3; }
-.hp-field__row { display: inline-flex; align-items: baseline; gap: 4px; }
-/* Both hit point fields have the same box. The type selectors beat the general input rules. */
-.hp-field input[type="text"], .hp-field input[type="number"] { box-sizing: border-box; width: 76px; height: 40px; padding: 0 4px; text-align: center; font-size: 22px; font-weight: 700; appearance: textfield; }
-.hp-field input[type="number"]::-webkit-inner-spin-button, .hp-field input[type="number"]::-webkit-outer-spin-button { appearance: none; margin: 0; }
-.hp-field__row { height: 40px; align-items: center; }
-.hp-max { font-size: 22px; font-weight: 700; white-space: nowrap; }
-.hitdice-groups { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 14px; }
-.hitdice-group { display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 100%; }
-.hitdice-group__die { font-size: 22px; font-weight: 700; min-height: 40px; display: flex; align-items: center; }
-.hitdice-group .pips { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 3px; max-width: 150px; }
-.hitdice-many { display: flex; align-items: center; gap: 4px; font-size: 16px; }
-.hitdice-many .pips { display: inline-flex; }
+/* The buttons with the signs and the field are one control. */
+.hp-entry { display: inline-flex; }
+.hp-entry .btn { justify-content: center; width: 34px; padding: 0; font-size: 18px; line-height: 1; color: var(--c-link); }
+.hp-entry .btn:first-child { border-radius: 4px 0 0 4px; border-right: 0; }
+.hp-entry .btn:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
+.hp-entry input[type="text"] { width: 62px; padding: 5px 4px; text-align: center; font-weight: 700; border-radius: 0; }
+
+/* ---------- Sheet: values for combat ---------- */
+.sheet-vitals { display: grid; grid-template-columns: 300px minmax(0, 1fr) auto; gap: 8px 12px; margin-bottom: 12px; }
+.sheet-vitals .stat { min-height: 0; padding: 6px 8px; }
+.sheet-vitals .stat .label { min-height: 0; font-size: 10.5px; }
+.sheet-vitals .stat .value { min-height: 30px; }
+.label__short { display: none; }
+.hp-help { min-width: 0; min-height: 0; padding: 0 4px; font-size: 13px; vertical-align: baseline; }
+.sheet-vitals .hp-box { justify-content: space-between; align-items: stretch; text-align: left; }
+.hp-fields { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.hp-field__row { display: inline-flex; align-items: center; gap: 6px; }
+.hp-fields .btn, .hp-fields input[type="text"], .hp-fields input[type="number"] { height: 36px; min-height: 36px; }
+.hp-fields input[type="text"], .hp-fields input[type="number"] { font-size: 20px; font-weight: 700; text-align: center; }
+.hp-max { font-size: 18px; font-weight: 700; white-space: nowrap; }
+.hp-temp-field { display: inline-flex; align-items: center; gap: 4px; }
+.hp-fields .hp-temp { width: 48px; padding: 0 2px; appearance: textfield; }
+.hp-temp::-webkit-inner-spin-button, .hp-temp::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.hp-box .hp-bar { margin: 6px 0 2px; }
+/* One box with thin lines between the cells: the gap shows the color of the lines. */
+.stat-strip { display: grid; grid-template-columns: repeat(var(--cells), minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-border-row); }
+.stat-strip .stat { border: 0; border-radius: 0; justify-content: center; padding: 6px 2px; }
+.stat-strip .stat .value { font-size: 24px; }
+.stat-strip .stat .sub { min-height: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.stat-strip .stat:not(:has(.sub))::after { content: ""; min-height: 13px; }
+.sheet-vitals__side { display: flex; gap: 12px; }
+.sheet-vitals__side .stat--inspiration { width: 92px; }
+.hitdice-box { flex: 1; }
+.hitdice-groups { display: flex; flex-direction: column; gap: 4px; margin: auto 0; }
+.hitdice-group { display: flex; align-items: center; gap: 6px; }
+.hitdice-group__die { min-width: 50px; justify-content: center; text-align: center; font-size: 13px; font-weight: 700; }
+.hitdice-group .pips { flex: 1; gap: 2px; }
+.sheet-vitals .death-saves { grid-column: 1 / -1; order: 1; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 4px 16px; border-color: var(--c-danger); }
+.death-saves > div { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---------- Sheet: ability cards ---------- */
+.ability-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ability-card { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-bg); text-align: center; }
+.ability-card button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.ability-card .ability-box--btn { display: flex; flex-direction: column; align-items: center; min-height: 0; padding: 4px 0 3px; line-height: 1.2; }
+.ability-card .abbr { font-size: 11px; font-weight: 700; color: var(--c-muted); }
+.ability-card .score { font-size: 21px; font-weight: 700; }
+.ability-card .ability-save { flex: 1; min-height: 28px; padding: 2px 0; border-top: 1px solid var(--c-border-row); background: var(--c-bg-alt); font-size: 13px; white-space: nowrap; }
+.ability-save__name { font-size: 11px; color: var(--c-muted); }
+.ability-save b { color: var(--c-link); }
+.ability-save .prof-dot { width: 7px; height: 7px; margin-right: 4px; vertical-align: 1px; }
+.ability-card .ability-save:hover { background: var(--c-select); }
+
+/* ---------- Sheet: menu and tab bar ---------- */
+.sheet-name-row { display: flex; align-items: baseline; gap: 8px; }
+.sheet-actions { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.more-menu__list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 25; display: grid; min-width: 210px; padding: 4px; border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-bg); box-shadow: 0 4px 14px rgb(0 0 0 / 25%); }
+.more-menu__list button { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 10px; border: 0; border-radius: 3px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.more-menu__list button:hover, .more-menu__list button:focus-visible { background: var(--c-select); }
+.more-menu__list .icon { color: var(--c-link); }
+.mini-vitals { display: grid; align-content: center; flex: none; padding: 0 8px; border: 0; border-right: 1px solid var(--c-border); background: none; color: inherit; font: inherit; font-size: 13px; font-weight: 700; line-height: 1.3; text-align: left; white-space: nowrap; cursor: pointer; }
+.mini-vitals > span { display: flex; align-items: center; gap: 4px; }
+.mini-vitals .icon { color: var(--c-muted); }
+.mini-vitals .crit, .mini-vitals .crit .icon { color: var(--c-danger); }
+.mini-vitals__temp { color: var(--c-link); }
+
 .rollable { cursor: pointer; border: 0; background: none; color: inherit; font: inherit; padding: 0; }
 .rollable:hover { color: var(--c-link); text-decoration: underline; }
 .list-plain { list-style: none; padding: 0; margin: 0; }
@@ -523,7 +567,6 @@ input[aria-invalid="true"] { border-color: var(--c-danger); }
 .row.wrap { flex-wrap: wrap; }
 
 /* ---------- Clickable sheet boxes ---------- */
-.ability-grid--sheet { grid-template-columns: repeat(3, 1fr); }
 .ability-box--btn { display: flex; flex-direction: column; align-items: center; gap: 0; font: inherit; color: inherit; cursor: pointer; min-height: 64px; }
 .ability-box--btn:hover, .stat--btn:hover, .roll-row:hover { background: var(--c-select); border-color: var(--c-link); }
 .ability-box--btn:active, .stat--btn:active, .roll-row:active { transform: translateY(1px); }
@@ -571,7 +614,7 @@ input[aria-invalid="true"] { border-color: var(--c-danger); }
 	.action-bar { margin-left: -8px; margin-right: -8px; border-radius: 0; }
 }
 @media (max-width: 480px) {
-	.ability-grid, .ability-grid--sheet { grid-template-columns: repeat(2, 1fr); }
+	.ability-grid { grid-template-columns: repeat(2, 1fr); }
 	.ld__meta { display: none; }
 	.btn-group { flex-wrap: wrap; }
 }
@@ -697,6 +740,8 @@ html.night .fchip--in { background: #3d6b94; border-color: #3d6b94; }
 @media (hover: none) {
 	.ability-box--btn:hover, .stat--btn:hover, .roll-row:hover { background: inherit; border-color: transparent; }
 	.ability-box--btn:hover { border-color: var(--c-border); }
+	.stat--btn:hover { background: var(--c-bg); border-color: var(--c-border); }
+	.ability-card .ability-save:hover { background: var(--c-bg-alt); }
 }
 
 /* Chosen class, species or background in one line */
@@ -1150,3 +1195,85 @@ html.night .cast__time--reaction { color: #d58be0; }
 
 /* After a level-up, the decisions that were open before wait in a part that opens on a click. */
 .levelup-older > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+
+/* ---------- Sheet on small windows ---------- */
+@media (max-width: 1100px) {
+	.sheet-vitals { grid-template-columns: 300px minmax(0, 1fr); }
+	/* The second line has the columns of the first one, and its boxes are one line high. */
+	.sheet-vitals__side { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: inherit; }
+	.sheet-vitals__side .stat { flex-direction: row; justify-content: center; gap: 4px 12px; }
+	.sheet-vitals__side .stat--inspiration { width: auto; }
+	.hitdice-box { flex-wrap: wrap; }
+	.tabs button { padding: 6px 10px; }
+	.stat-strip .label__long { display: none; }
+	.stat-strip .label__short { display: inline; }
+	.hitdice-groups { flex-flow: row wrap; gap: 4px 16px; }
+}
+@media (max-width: 800px) {
+	.page__title { font-size: 20px; }
+	.page__subtitle { display: none; }
+	.sheet-head { gap: 8px 10px; }
+	.sheet-head .card__portrait { width: 52px; height: 52px; }
+	/* The Details tab changes and removes the picture. A click on the small picture changes it too. */
+	.sheet-head .portrait-picker__hint, .sheet-head .portrait-picker__remove { display: none; }
+	.sheet-head > .grow { min-width: 0; line-height: 1.3; }
+	.sheet-actions { gap: 4px; }
+	.roll-mode__name, .roll-mode .hide-touch { display: none; }
+	.roll-mode .btn-group { display: flex; flex: 1 1 auto; flex-wrap: nowrap; }
+	.roll-mode .btn-group .btn { flex: 1 1 auto; justify-content: center; min-height: 34px; }
+	.roll-mode .btn { padding: 3px 7px; }
+	.sheet-vitals { gap: 6px; margin-bottom: 8px; }
+	.skills-panel .section-title:first-child { margin-top: 4px; }
+	.stat-row .stat { min-height: 0; padding: 5px 4px; }
+	.stat-row .stat .label { min-height: 0; }
+	.stat-row .stat .value { min-height: 28px; }
+	.sheet-grid { gap: 8px; }
+	.ability-cards { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+	.ability-card .ability-save { min-height: 34px; }
+	/* The tab bar takes the place of the navigation at the top. */
+	body:has(.sheet-tabs) .page__nav { position: static; }
+	.sheet-tabs { position: sticky; top: 0; z-index: 19; display: flex; margin: 0 -8px 8px; border-bottom: 1px solid var(--c-border); background: var(--c-bg-body); }
+	.sheet-tabs .tabs { flex: 1; min-width: 0; flex-wrap: nowrap; gap: 0; margin: 0; padding: 0 8px; border: 0; overflow-x: auto; scrollbar-width: none; }
+	.sheet-tabs .tabs::-webkit-scrollbar { display: none; }
+	.sheet-tabs .tabs button { flex: none; margin: 0; min-height: 44px; padding: 6px 11px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; }
+	.sheet-tabs .tabs button[aria-selected="true"] { border-bottom-color: var(--c-link); }
+}
+@media (min-width: 560px) and (max-width: 800px) {
+	.skill-list { columns: 2; column-gap: 20px; }
+	.skill-list li { break-inside: avoid; }
+}
+@media (max-width: 600px) {
+	.sheet-vitals { grid-template-columns: minmax(0, 1fr); }
+	.sheet-vitals .stat .label, .ability-card .abbr { font-size: 10px; }
+	.sheet-vitals .label__long, .ability-card .label__long, .sheet-vitals .sub--quiet { display: none; }
+	.sheet-vitals .label__short, .ability-card .label__short { display: inline; }
+	.stat-strip .stat { justify-content: flex-start; padding: 5px 1px; }
+	.stat-strip .stat .value { min-height: 26px; font-size: 20px; }
+	.stat-strip .stat .sub { min-height: 0; font-size: 10px; }
+	.stat-strip .stat:not(:has(.sub))::after { content: none; }
+	.sheet-vitals__side { display: flex; gap: 6px; }
+	.sheet-vitals__side .stat { flex-flow: column nowrap; justify-content: flex-start; gap: 2px; padding: 5px 4px; }
+	.sheet-vitals__side .stat--inspiration { width: 84px; }
+	/* At 0 hit points, the death saves come right after the hit points. */
+	.sheet-vitals .death-saves { order: 0; }
+	.death-saves .label { flex: 1 0 100%; }
+	.ability-save .prof-dot { width: 6px; height: 6px; margin-right: 3px; }
+	.hitdice-groups { gap: 4px 10px; justify-content: center; }
+	.hitdice-group { gap: 4px; }
+	.ability-card .score { font-size: 18px; }
+	/* All five coins in one line. */
+	.coin-fields { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 6px; }
+	.coin-field { align-items: stretch; text-align: center; }
+	.coin-field input[type="number"] { width: 100%; padding: 5px 2px; }
+	.coin-fields > .coin-pay { grid-column: 1 / -1; }
+	.ability-save { font-size: 12px; }
+	/* The name stands above the number, because the card is narrow. */
+	.ability-save__name { display: block; font-size: 10px; line-height: 1; }
+	.ability-card .ability-save { line-height: 1.15; }
+}
+@media (pointer: coarse) {
+	.roll-mode .btn-group .btn, .hp-fields .btn, .hp-fields input[type="text"], .hp-fields input[type="number"] { min-height: 40px; height: 40px; }
+	.hp-entry .btn { width: 40px; }
+	.hp-help { margin: -8px 0; padding: 8px 12px; }
+	.ability-card .ability-save { min-height: 40px; }
+}

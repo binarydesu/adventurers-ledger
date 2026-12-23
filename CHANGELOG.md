@@ -104,6 +104,12 @@
 - The filters of the lists (spells, feats, options, items, homebrew) now look and work like the filter window of 5etools. They have a search box with a result count, a Filter button that opens a window, All, Clear and None per group, OR, AND and XOR modes for included and for excluded values, a switch that combines the groups with AND or OR, and a row of pills for the active filters. An eye button hides the summary. The source group has quick buttons (Core/Supplements, Adventures, Unearthed Arcana, Homebrew), and Shift adds to the selection. The source column and the spell schools have colors. A button shows a random entry, the keys j and k (and the arrow keys) move through the list, and a Hide button leaves only the text of the entry. The spell filter has new groups for casting time, duration, components, damage type, saving throw and condition. The feat filter has new groups for ability bonus and prerequisite level.
 - A character without a picture shows a crest. The name sets its colors and pattern, and the first class sets its emblem. The roster, the sheet, the party and the builder use it.
 
+**Changed**
+
+- The character sheet has a new upper part. The hit points, the armor class and the other values for combat stand in flat boxes that no longer grow with the highest one. Each ability card also rolls the saving throw, so the separate list of saving throws is gone. A dot marks a proficient save. "Print", "Download PDF", "Official sheet…" and "Export for Foundry" are in the menu "More".
+- On a phone, the values and the ability cards fit on the first screen, and the attacks follow right after them. The skills have their own tab. The tabs are one line that stays at the top while you scroll. It then also shows your hit points and your armor class. The rests, "Level up" and "Edit build" are in the menu "More".
+- The hit point fields have a "−" and a "+" button for damage and healing, because the number keys of some phones have no sign. You can enter the number before or after the click. The help text opens with the "ⓘ" beside the title.
+
 **Fixed**
 
 - A save no longer overwrites what somebody else changed at the same time. The app now sends only the fields that changed, and the newest value of each field wins. Before, a player could lose coins of a party split, or an own change after a short loss of the connection. If two people change the same value, the sheet names the value that got lost. Restart the server after the update.

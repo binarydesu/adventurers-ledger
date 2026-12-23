@@ -14,7 +14,7 @@ import {EntityView} from "../components/EntityView.jsx";
 import {DetailsEditor} from "./Builder.jsx";
 import {downloadFoundryActor} from "./Roster.jsx";
 import {JournalTab} from "../components/Journal.jsx";
-import {ABILITIES, DAMAGE_TYPES, SKILLS, fmtMod, entKey, profBonus, displayName} from "@shared/util.js";
+import {ABILITIES, DAMAGE_TYPES, SKILLS, fmtMod, entKey, displayName} from "@shared/util.js";
 import {d20Expr, criticalDice, cryptoRandInt} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {adjustRoll} from "@shared/engine/roll-mods.js";
@@ -35,6 +35,8 @@ import {setScrollSpell} from "@shared/engine/scrolls.js";
 import {damageType} from "../lib/format.js";
 import {newState} from "@shared/character.js";
 import {hpSnapshot, noteHit, setConcentration} from "@shared/engine/concentration.js";
+import {useNarrow, usePhone} from "../lib/narrow.js";
+import {AbilityCards, HitDice, Inspiration, MoreMenu, SheetTabs, StatStrip} from "../components/SheetTop.jsx";
 import {ConcentrationCheck} from "../components/ConcentrationCheck.jsx";
 import {RestDialog} from "../components/RestDialog.jsx";
 import {samePlayState} from "@shared/engine/rest.js";
@@ -57,6 +59,7 @@ function HpBox ({char, sheet, setState, t}) {
 	const {toast} = useApp();
 	const [type, setType] = useState(""); // the damage type of the next hit, for a phone without letters
 	const typed = [...new Set([...sheet.immune, ...sheet.resist])].filter(x => DAMAGE_TYPES.includes(x)).sort();
+	const [help, setHelp] = useState(false);
 	const st = char.state || newState();
 	const max = sheet.hp.max;
 	const cur = st.hp.current ?? max;
@@ -69,31 +72,28 @@ function HpBox ({char, sheet, setState, t}) {
 		s.hp.temp = Math.max(0, Math.min(999, n));
 	});
 	return <div className="stat hp-box">
-		<div className="label">{t("sheet.hp")}</div>
+		<div className="label">{t("sheet.hp")} <button type="button" className="plain-btn hp-help" aria-expanded={help} aria-label={t("sheet.hpHelp")} title={t("sheet.hpHelp")} onClick={() => setHelp(!help)}>ⓘ</button></div>
 		<div className="hp-fields">
-			<label className="hp-field">
-				<span className="small muted">{t("sheet.hpCurrent")}</span>
-				<span className="hp-field__row">
-					{/* "-5" is damage: temporary HP first, then current HP. Temporary HP has its own field. */}
-					<HpField value={cur} label={t("sheet.hpCurrent")} title={t("sheet.hpInputHelp")} onApply={op => {
-						const hit = op.kind === "damage" ? resistedDamage(op.n, op.type || type, sheet) : null;
-						if (hit?.reason) toast(t(`sheet.damage.${hit.reason}`, {n: op.n, type: displayName(op.type || type), damage: hit.damage}), "info");
-						if (hit) setType("");
-						setState(s => {
-							if (!hit) return applyHpOp(s, max, op);
-							const before = hpSnapshot(s);
-							const down = (s.hp.current ?? max) <= 0;
-							applyHpOp(s, max, {kind: "damage", n: hit.damage});
-							if (down && hit.damage > 0) hitWhileDown(s);
-							// Damage while concentrating asks for a saving throw. A typed new value is a correction, not damage.
-							noteHit(s, {id: newItemId(), damage: hit.damage, before});
-							return undefined;
-						});
-					}} />
-					<span className="hp-max">/ {max}</span>
-				</span>
-			</label>
-			<label className="hp-field">
+			<span className="hp-field__row">
+				{/* "-5" is damage: temporary HP first, then current HP. Temporary HP has its own field. */}
+				<HpField value={cur} label={t("sheet.hpCurrent")} title={t("sheet.hpInputHelp")} onApply={op => {
+					const hit = op.kind === "damage" ? resistedDamage(op.n, op.type || type, sheet) : null;
+					if (hit?.reason) toast(t(`sheet.damage.${hit.reason}`, {n: op.n, type: displayName(op.type || type), damage: hit.damage}), "info");
+					if (hit) setType("");
+					setState(s => {
+						if (!hit) return applyHpOp(s, max, op);
+						const before = hpSnapshot(s);
+						const down = (s.hp.current ?? max) <= 0;
+						applyHpOp(s, max, {kind: "damage", n: hit.damage});
+						if (down && hit.damage > 0) hitWhileDown(s);
+						// Damage while concentrating asks for a saving throw. A typed new value is a correction, not damage.
+						noteHit(s, {id: newItemId(), damage: hit.damage, before});
+						return undefined;
+					});
+				}} />
+				<span className="hp-max">/ {max}</span>
+			</span>
+			<label className="hp-temp-field">
 				<span className="small muted">{t("sheet.tempHp")}</span>
 				<IntField className="hp-temp" min={0} max={999} value={temp} aria-label={t("sheet.tempHp")} onCommit={setTemp} />
 			</label>
@@ -103,26 +103,16 @@ function HpBox ({char, sheet, setState, t}) {
 			<option value="">{t("sheet.damage.anyType")}</option>
 			{typed.map(x => <option key={x} value={x}>{t(sheet.immune.includes(x) ? "sheet.damage.immuneTo" : "sheet.damage.resistTo", {type: displayName(x)})}</option>)}
 		</select> : null}
-		<div className="hp-legend small muted">{t("sheet.hpLegend")}</div>
+		{help ? <div className="hp-legend small muted">{t("sheet.hpLegend")}</div> : null}
 	</div>;
 }
 
-function AbilitiesPanel ({sheet, roll, rollSkill, t, modeOf}) {
-	return <div className="panel"><div className="panel__body">
-		<div className="ability-grid ability-grid--sheet">{ABILITIES.map(ab => <button type="button" key={ab} className="ability-box ability-box--btn"
-			title={t("sheet.rollCheck")} onClick={e => roll({expression: d20Expr(sheet.mod[ab]), label: `${t(`ability.${ab}`)} check`, kind: "check", tags: ["check", "ability"], mode: modeOf(e)})}>
-			<span className="abbr">{t(`ability.${ab}`)}</span>
-			<span className="score">{fmtMod(sheet.mod[ab])}</span>
-			<span className="small muted">{sheet.scores[ab]}</span>
-		</button>)}</div>
-		<h4 className="section-title">{t("sheet.saves")}</h4>
-		<ul className="list-plain roll-list">{ABILITIES.map(ab => <li key={ab}><button type="button" className="roll-row" onClick={e => roll({expression: d20Expr(sheet.saves[ab].total), label: `${t(`ability.${ab}`)} save`, kind: "save", tags: ["save", `save.${ab}`], mode: modeOf(e)})}>
-			<span className={`prof-dot${sheet.saves[ab].prof ? " on" : ""}`} />
-			<span className="grow">{t(`ability.${ab}`)}</span>
-			<span className="roll-value">{fmtMod(sheet.saves[ab].total)}</span>
-		</button></li>)}</ul>
+/** Skills, passive values, senses and proficiencies: under the ability cards, or in an own tab on a phone. */
+function SkillsPanel ({sheet, rollSkill, t, children = null}) {
+	return <div className="panel skills-panel"><div className="panel__body">
+		{children}
 		<h4 className="section-title">{t("sheet.skills")}</h4>
-		<ul className="list-plain roll-list">{Object.entries(sheet.skills).map(([sk, v]) => <li key={sk}><Star kind="skill" id={sk} name={t(`skill.${sk}`, {fallback: displayName(sk)})} /><button type="button" className="roll-row" onClick={e => rollSkill(e, sk)}>
+		<ul className="list-plain roll-list skill-list">{Object.entries(sheet.skills).map(([sk, v]) => <li key={sk}><Star kind="skill" id={sk} name={t(`skill.${sk}`, {fallback: displayName(sk)})} /><button type="button" className="roll-row" onClick={e => rollSkill(e, sk)}>
 			<span className={`prof-dot${v.prof === 2 ? " exp" : v.prof ? " on" : ""}`} title={v.prof === 2 ? "Expertise" : v.prof ? "Proficient" : ""} />
 			<span className="grow">{t(`skill.${sk}`, {fallback: displayName(sk)})} <span className="small muted">({t(`abilityShort.${SKILLS[sk]}`)})</span></span>
 			<span className="roll-value">{fmtMod(v.total)}</span>
@@ -616,7 +606,10 @@ export function SheetPage ({id}) {
 	const t = useT();
 	const {idx, roll: rollRaw, setRollTarget, pushRoll, toast} = useApp();
 	const C = useCharacter(id);
-	const [tab, setTab] = useState("main");
+	const narrow = useNarrow();
+	const phone = usePhone();
+	const vitals = useRef(null);
+	const [chosenTab, setTab] = useState("main");
 	const [official, setOfficial] = useState(false);
 	const [restKind, setRestKind] = useState(null); // "short" or "long" while the dialog of a rest is open
 	const [restUndo, setRestUndo] = useRestUndo(id);
@@ -678,31 +671,41 @@ export function SheetPage ({id}) {
 	const st = char.state || newState();
 
 	const cur = st.hp.current ?? sheet.hp.max;
+	// A phone has no space for a row of buttons, so these stand in the menu there.
+	const actions = [
+		...(C.canEditState ? [["sheet.shortRest", "hourglass", () => setRestKind("short")], ["sheet.longRest", "moon", () => setRestKind("long")]] : []),
+		...(readOnly ? [] : [["sheet.levelUp", "levelup", () => navigate(`/c/${id}/levelup`)], ["sheet.edit", "build", () => navigate(`/c/${id}/build`)]]),
+	];
+	const cards = <AbilityCards sheet={sheet} roll={roll} modeOf={modeOf} />;
+	const tabs = ["main", ...(narrow ? ["skills"] : []), "spells", "features", "inventory", "companions", "details", ...(readOnly ? [] : ["journal"]), "settings"];
+	// A wide window has the skills beside the tabs, so it has no tab for them.
+	const tab = tabs.includes(chosenTab) ? chosenTab : "main";
 	const form = st.wildShape && formStat ? formStat : null;
 	const formPool = Boolean(st.wildShape?.pool);
 	return <FavoritesProvider char={char} change={readOnly ? null : change}><div>
 		<div className="sheet-head">
-			<PortraitPicker src={char.portrait || null} name={char.name} classes={sheet.classes.map(c => c.name).join(" / ")} size={84} onChange={readOnly ? null : url => update({...char, portrait: url})} />
+			<PortraitPicker src={char.portrait || null} name={char.name} classes={sheet.classes.map(c => c.name).join(" / ")} size={narrow ? 52 : 84} onChange={readOnly ? null : url => update({...char, portrait: url})} />
 			<div className="grow">
-				<div className="sheet-name">{char.name || "Unnamed"}</div>
+				<div className="sheet-name-row"><div className="sheet-name">{char.name || "Unnamed"}</div>
+					{C.unsaved ? <span className="small text-danger no-print" role="status">{t("common.notSaved")}</span> : C.saving ? <span className="small muted no-print">{t("common.saving")}</span> : null}</div>
 				<div className="muted">{[sheet.species?.name, sheet.classes.map(c => `${c.name} ${c.level}${c.subclass ? ` (${c.subclass.name})` : ""}`).join(" / "), sheet.background?.name].filter(Boolean).join(" · ")} <span className="pill">{char.ruleset}</span> {C.party ? <a className="pill" href={`#/party/${C.party.id}`}>{t("sheet.party", {name: C.party.name})}</a> : null}</div>
 			</div>
-			<div className="row no-print">
-				{C.unsaved ? <span className="small text-danger" role="status">{t("common.notSaved")}</span> : C.saving ? <span className="small muted">{t("common.saving")}</span> : null}
-				{!readOnly ? <><button className="btn btn-sm" onClick={() => navigate(`/c/${id}/build`)}>{t("sheet.edit")}</button>
-					<button className="btn btn-sm" onClick={() => navigate(`/c/${id}/levelup`)}>{t("sheet.levelUp")}</button></> : <span className="pill">{t("sheet.readOnly")}</span>}
-				<button className="btn btn-sm" onClick={() => navigate(`/c/${id}/print`)}>{t("sheet.print")}</button>
-				<button className="btn btn-sm" onClick={() => downloadFoundryActor(char, idx)}>{t("sheet.exportFoundry")}</button>
-				<button className="btn btn-sm" onClick={() => downloadSheetPdf({char, result, idx, t, toast})}>{t("pdf.download")}</button>
-				<button className="btn btn-sm" onClick={() => setOfficial(true)}>{t("pdf.official.button")}</button>
+			<div className="sheet-actions no-print">
+				{readOnly ? <span className="pill">{t("sheet.readOnly")}</span> : null}
+				{phone ? null : actions.map(([key, , open]) => <button key={key} type="button" className="btn btn-sm" onClick={open}>{t(key)}</button>)}
+				<MoreMenu>
+					{phone ? actions.map(([key, icon, open]) => <button key={key} type="button" onClick={open}><Icon name={icon} /> {t(key)}</button>) : null}
+					<button type="button" onClick={() => navigate(`/c/${id}/print`)}><Icon name="print" /> {t("sheet.print")}</button>
+					<button type="button" onClick={() => downloadSheetPdf({char, result, idx, t, toast})}><Icon name="download" /> {t("pdf.download")}</button>
+					<button type="button" onClick={() => setOfficial(true)}><Icon name="sheet" /> {t("pdf.official.button")}</button>
+					<button type="button" onClick={() => downloadFoundryActor(char, idx)}><Icon name="vtt" /> {t("sheet.exportFoundry")}</button>
+				</MoreMenu>
 				{official ? <OfficialSheetDialog char={char} result={result} idx={idx} onClose={() => setOfficial(false)} /> : null}
-				{C.canEditState ? <><button className="btn btn-sm" aria-haspopup="dialog" onClick={() => setRestKind("short")}>{t("sheet.shortRest")}</button>
-					<button className="btn btn-sm" aria-haspopup="dialog" onClick={() => setRestKind("long")}>{t("sheet.longRest")}</button></> : null}
 			</div>
 		</div>
 		<div className="row roll-mode no-print" role="group" aria-label={t("sheet.rollMode")}>
-			<span className="small muted">{t("sheet.rollMode")}:</span>
-			{["normal", "advantage", "disadvantage"].map(m => <button key={m} type="button" className={`btn btn-sm${rollMode === m ? " active" : ""}`} aria-pressed={rollMode === m} onClick={() => setRollMode(m)}>{t(`sheet.rollMode.${m}`)}</button>)}
+			<span className="small muted roll-mode__name">{t("sheet.rollMode")}:</span>
+			<span className="btn-group">{["normal", "advantage", "disadvantage"].map(m => <button key={m} type="button" className={`btn btn-sm${rollMode === m ? " active" : ""}`} aria-pressed={rollMode === m} onClick={() => setRollMode(m)}>{t(`sheet.rollMode.${m}`)}</button>)}</span>
 			<span className="small muted hide-touch">{t("sheet.rollModeKeys")}</span>
 			{sheet.rollMods.some(m => m.source === "condition") ? <button type="button" className={`btn btn-sm${ignoreConditions ? " active" : ""}`} aria-pressed={ignoreConditions} title={t("sheet.ignoreConditionsHelp")} onClick={() => setIgnoreConditions(!ignoreConditions)}>{t("sheet.ignoreConditions")}</button> : null}
 		</div>
@@ -727,40 +730,9 @@ export function SheetPage ({id}) {
 			setRestKind(null);
 		}} /> : null}
 		{result.pending && !readOnly ? <div className="alert alert-warning no-print">{t("sheet.pendingBanner", {n: result.pending})} <a href={`#/c/${id}/build/review`}>{t("sheet.finish")}</a></div> : null}
-		<div className="stat-row">
-			<div className="stat"><div className="label">{t("sheet.ac")}</div><div className="value">{form?.ac ?? sheet.ac.value}</div><div className="sub">{form?.ac != null ? st.wildShape.name : sheet.ac.label === "unarmored" ? t("sheet.unarmored") : sheet.ac.label}</div></div>
-			{C.canEditState && formPool ? <FormHpBox char={{...char, state: st}} sheet={sheet} form={form} setState={setState} t={t} /> : C.canEditState ? <HpBox char={char} sheet={sheet} setState={setState} t={t} /> :<div className="stat"><div className="label">{t("sheet.hp")}</div><div className="value">{cur} / {sheet.hp.max}</div></div>}
-			<button type="button" className="stat stat--btn" onClick={e => roll({expression: d20Expr(sheet.initiative), label: t("sheet.initiative"), kind: "initiative", tags: ["initiative", "check"], mode: modeOf(e)})}><span className="label">{t("sheet.initiative")}</span><span className="value">{fmtMod(sheet.initiative)}</span></button>
-			<div className="stat"><div className="label">{t("sheet.speed")}</div><div className="value">{form && !sheet.speedZero ? form.speed.walk : sheet.speed.walk}</div><div className="sub">{sheet.speedZero || Object.entries(form ? form.speed : sheet.speed).filter(([k, v]) => k !== "walk" && k !== "hover" && v).map(([k, v]) => `${k} ${v}`).join(", ") || "ft."}</div></div>
-			<div className="stat"><div className="label">{t("sheet.pb")}</div><div className="value">{fmtMod(sheet.pb || profBonus(1))}</div></div>
-			{sheet.spellcasting?.classes.map(b => <Fragment key={b.classKey}>
-				<div className="stat" title={`${b.className}: ${t("sheet.spellDc")}`}><div className="label">{t("sheet.spellDc")}</div><div className="value">{b.dc}</div><div className="sub">{b.ability.toUpperCase()}</div></div>
-				<button type="button" className="stat stat--btn" title={`${b.className}: ${t("sheet.spellAttack")}`} onClick={e => roll({expression: d20Expr(b.attack), label: `${b.className} spell attack`, kind: "attack", tags: ["spellAttack"], mode: modeOf(e)})}><span className="label">{t("sheet.spellAttack")}</span><span className="value">{fmtMod(b.attack)}</span></button>
-			</Fragment>)}
-			<button type="button" className={`stat stat--btn stat--inspiration${st.inspiration ? " on" : ""}`} aria-pressed={st.inspiration} disabled={!C.canEditState} title={t("sheet.inspirationHelp")}
-				onClick={() => setState(s => {
-					s.inspiration = !s.inspiration;
-				})}>
-				<span className="label">{char.ruleset === "2024" ? t("sheet.inspiration") : t("sheet.inspiration2014")}</span>
-				<span className="value"><Icon name="star" size={30} /></span>
-			</button>
-			<div className="stat hitdice-box"><div className="label">{t("sheet.hitDice")}</div><div className="hitdice-groups">
-				{Object.entries(sheet.hitDice).map(([die, n]) => {
-					const used = Math.min(n, st.hitDiceUsed[die] || 0);
-					const left = n - used;
-					const many = n > 8;
-					return <div key={die} className="hitdice-group" title={t("sheet.hitDiceLeft", {left, total: n, die})}>
-						<div className="hitdice-group__die">{die}</div>
-						{many ? <div className="hitdice-many" role="img" aria-label={t("sheet.hitDiceLeft", {left, total: n, die})}><b>{left}×</b><span className="pips"><span className="pip pip--gem" /></span></div>
-							: <Pips variant="gem" max={n} used={used} label={t("sheet.hitDice")} onSet={v => setState(s => {
-								s.hitDiceUsed[die] = v;
-							})} />}
-						<div className="small muted">{left}/{n}</div>
-						{C.canEditState && left > 0 ? <button className="btn btn-xs" aria-haspopup="dialog" onClick={() => setRestKind("short")} title={t("sheet.rest.openForDie", {die})} aria-label={t("sheet.rest.openForDie", {die})}><DieIcon /></button> : null}
-					</div>;
-				})}
-			</div></div>
-			{cur <= 0 && sheet.hp.max > 0 ? <div className="stat"><div className="label">{t("sheet.deathSaves")}</div><div className="value small">
+		<div className="sheet-vitals" ref={vitals}>
+			{C.canEditState && formPool ? <FormHpBox char={{...char, state: st}} sheet={sheet} form={form} setState={setState} t={t} /> : C.canEditState ? <HpBox char={char} sheet={sheet} setState={setState} t={t} /> : <div className="stat"><div className="label">{t("sheet.hp")}</div><div className="value">{cur} / {sheet.hp.max}</div></div>}
+			{cur <= 0 && sheet.hp.max > 0 ? <div className="stat death-saves"><div className="label">{t("sheet.deathSaves")}</div>
 				<div>{t("sheet.successes")} <Pips max={3} used={st.deathSaves.success} label={t("sheet.successes")} onSet={v => setState(s => {
 					s.deathSaves.success = v;
 				})} /></div>
@@ -774,13 +746,20 @@ export function SheetPage ({id}) {
 					toast(t(`sheet.deathSave.${applyDeathSave(structuredClone(st), {natural, total})}`), "info");
 					setState(s => applyDeathSave(s, {natural, total}));
 				}}><DieIcon /></button> : <span className="small">{t(st.deathSaves.fail >= 3 ? "sheet.deathDead" : "sheet.deathStable")}</span>}
-			</div></div> : null}
+			</div> : null}
+			<StatStrip sheet={sheet} form={form} formName={st.wildShape?.name} roll={roll} modeOf={modeOf} />
+			<div className="sheet-vitals__side">
+				<Inspiration st={st} setState={setState} canEdit={C.canEditState} ruleset={char.ruleset} />
+				<HitDice sheet={sheet} st={st} setState={setState} canEdit={C.canEditState} onRest={() => setRestKind("short")} />
+			</div>
 		</div>
 		<ConcentrationCheck char={{...char, state: st}} sheet={sheet} features={result.features} form={form} setState={setState} roll={roll} modeOf={modeOf} idx={idx} canEdit={C.canEditState} />
 		<div className="sheet-grid">
-			<AbilitiesPanel sheet={sheet} roll={roll} rollSkill={rollSkill} t={t} modeOf={modeOf} />
+			{narrow ? cards : <SkillsPanel sheet={sheet} rollSkill={rollSkill} t={t}>{cards}</SkillsPanel>}
 			<div>
-				<div className="tabs" role="tablist">{["main", "spells", "features", "inventory", "companions", "details", ...(readOnly ? [] : ["journal"]), "settings"].map(k => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>{t(`sheet.tab.${k}`)}</button>)}</div>
+				<SheetTabs tabs={tabs} tab={tab} onTab={setTab} narrow={narrow} vitals={vitals} ac={form?.ac ?? sheet.ac.value}
+					hp={formPool ? {cur: st.wildShape.hp, max: st.wildShape.hpMax} : {cur, max: sheet.hp.max, temp: st.hp.temp}} />
+				{tab === "skills" ? <SkillsPanel sheet={sheet} rollSkill={rollSkill} t={t} /> : null}
 				{tab === "main" ? <>
 					<WildShapePanel char={{...char, state: st}} result={result} setState={setState} roll={opts => roll({tags: [opts.kind], ...opts})} modeOf={modeOf} canEditState={C.canEditState} sources={{policy: C.policy, inParty: Boolean(C.party)}} />
 					<FavoritesPanel char={{...char, state: st}} sheet={sheet} result={result} idx={idx} attacks={attacks} rollSkill={rollSkill} change={readOnly ? null : change} setState={setState} canEditState={C.canEditState} roll={roll} modeOf={modeOf} />
