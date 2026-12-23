@@ -1,4 +1,5 @@
 // Statblock-style display of 5etools entities (spell, item, feat, species, background, class, ...).
+import {imageUrl} from "@backend";
 import {useMemo, useState} from "react";
 import {Entries, RenderString, FIVETOOLS_PAGES, safeHttpUrl} from "./Entries.jsx";
 import {useT} from "../i18n/index.js";
@@ -8,7 +9,6 @@ import {spellLevelSchool, spellTime, spellRange, spellComponents, spellDuration,
 import {picturesFor} from "../lib/pictures.js";
 import {stripTags} from "@shared/util.js";
 
-const imageUrl = p => `/api/img/${p.split("/").map(encodeURIComponent).join("/")}`;
 /** These entries live from their picture, so it is large. An item, a feat or a spell has a small one. */
 const LARGE = new Set(["race", "subrace", "class", "subclass", "background"]);
 

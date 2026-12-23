@@ -4,6 +4,7 @@
 
 **Added**
 
+- A prototype of a static edition: the character builder and the sheet as a page of a 5etools site, with its header, menu and night mode, and without a server. The characters stay in the browser, and you can save all of them to a file. See the README.
 - Some homebrew books let you build a species from a list of traits. The species step now has this list. One button takes the usual traits, and you can swap each of them. A trait that you can take twice stands on the list again after the first pick. Where the book allows it, you can give up 5 feet of speed for one more trait.
 - The step "Spells & Options" has the part "From your game master". There you add a boon, a transformation, a gift or a feat that your class and level do not give. The entry then works like all others. It is never an open decision.
 - The app reads what an optional feature gives only in its text: skills, tools, weapons, armor, languages, resistances, darkvision, speed, hit points, initiative, armor class and unarmed strikes. It reads only sentences with a clear form.

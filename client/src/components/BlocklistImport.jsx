@@ -2,6 +2,7 @@
 // "Apply" changes the form. The content settings of the server and the sources of a party use it.
 import {useRef, useState} from "react";
 import {createPortal} from "react-dom";
+import {portalRoot} from "../lib/page.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {Modal} from "./ui.jsx";
@@ -78,6 +79,6 @@ export function BlocklistImport ({knownIds, plan, className = "btn btn-xs"}) {
 				<p className="small muted">{file.name}</p>
 				{file.error ? <div className="alert alert-danger" role="alert">{t(`content.import.error.${file.error}`)}</div> : <Summary parsed={file.parsed} result={result} />}
 			</div>
-		</Modal>, document.body) : null}
+		</Modal>, portalRoot()) : null}
 	</>;
 }

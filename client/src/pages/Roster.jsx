@@ -1,5 +1,8 @@
 import {useCallback, useEffect, useRef, useState} from "react";
+import {portraitUrl} from "@backend";
 import {get, post, del} from "../lib/api.js";
+import {downloadJson} from "../lib/download.js";
+import {STATIC} from "../lib/edition.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
@@ -12,23 +15,11 @@ import {importFoundryActor, parseFoundryText} from "@shared/foundry-import.js";
 import {computeSummary} from "../lib/character.js";
 import {CharacterPicture} from "../components/Portrait.jsx";
 import {PartyAssign} from "../components/PartyAssign.jsx";
+import {LocalBackup} from "../components/LocalBackup.jsx";
 
 /** The picture of a character in a list. `char` is a row of the API. */
 export function CharPortrait ({id, char, size = 64}) {
-	return <CharacterPicture id={id} char={char} src={char.portrait ? `/api/characters/${id}/portrait` : null} name={char.name} classes={char.summary?.classes} species={char.summary?.species} size={size} />;
-}
-
-export function downloadJson (filename, data) {
-	const blob = new Blob([JSON.stringify(data, null, "\t")], {type: "application/json"});
-	const a = document.createElement("a");
-	a.href = URL.createObjectURL(blob);
-	a.download = filename;
-	document.body.appendChild(a);
-	a.click();
-	setTimeout(() => {
-		URL.revokeObjectURL(a.href);
-		a.remove();
-	}, 0);
+	return <CharacterPicture id={id} char={char} src={portraitUrl(id, char)} name={char.name} classes={char.summary?.classes} species={char.summary?.species} size={size} />;
 }
 
 /** Save the character as a Foundry VTT actor file (dnd5e system). The picture is not part of it. */
@@ -105,6 +96,7 @@ export function RosterPage () {
 				}
 			}} />
 		</div>
+		{STATIC ? <LocalBackup canSave={list.length > 0} onRestored={load} /> : null}
 		{!list.length ? <p className="muted">{t("roster.empty")}</p> : null}
 		<div className="cards">{list.map(c => {
 			const s = c.summary || {};
@@ -123,7 +115,7 @@ export function RosterPage () {
 						<IconButton icon="sheet" variant="primary" label={t("roster.sheet")} onClick={() => navigate(`/c/${c.id}/sheet`)} />
 						<IconButton icon="build" label={t("roster.build")} onClick={() => navigate(`/c/${c.id}/build`)} />
 						<IconButton icon="levelup" label={t("roster.levelUp")} onClick={() => navigate(`/c/${c.id}/levelup`)} />
-						<IconButton icon="users" label={t("roster.party")} onClick={() => setAssign(c)} />
+						{STATIC ? null : <IconButton icon="users" label={t("roster.party")} onClick={() => setAssign(c)} />}
 						<IconButton icon="print" label={t("roster.print")} onClick={() => navigate(`/c/${c.id}/print`)} />
 						<IconButton icon="clone" label={t("roster.clone")} onClick={async () => {
 							try {
@@ -150,7 +142,7 @@ export function RosterPage () {
 				</div>
 			</div>;
 		})}</div>
-		{assign ? <PartyAssign character={assign} onClose={() => setAssign(null)} onChanged={load} /> : null}
+		{!STATIC && assign ? <PartyAssign character={assign} onClose={() => setAssign(null)} onChanged={load} /> : null}
 		{confirm ? <Confirm message={t("common.confirmDelete", {name: confirm.name})} onNo={() => setConfirm(null)} onYes={async () => {
 			const c = confirm;
 			setConfirm(null);

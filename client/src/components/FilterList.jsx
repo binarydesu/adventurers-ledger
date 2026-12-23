@@ -5,6 +5,7 @@
 // values (red), and a Hide button. A click on a value includes it, a second click excludes it, a third resets it.
 import {memo, useDeferredValue, useEffect, useMemo, useRef, useState} from "react";
 import {createPortal} from "react-dom";
+import {portalRoot} from "../lib/page.js";
 import {useT} from "../i18n/index.js";
 import {Icon, Modal, Spinner} from "./ui.jsx";
 import {Money} from "./Coins.jsx";
@@ -159,7 +160,7 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 			</button>)}
 		</div> : null}
 		{/* A portal, because the list is a size container, and that would anchor the fixed dialog to the list. */}
-		{dialog ? createPortal(<FilterDialog filters={filters} state={state} setState={setState} modes={modes} setModes={setModes} combine={combine} setCombine={setCombine} onReset={() => resetFilters()} onClose={() => setDialog(false)} />, document.body) : null}
+		{dialog ? createPortal(<FilterDialog filters={filters} state={state} setState={setState} modes={modes} setModes={setModes} combine={combine} setCombine={setCombine} onReset={() => resetFilters()} onClose={() => setDialog(false)} />, portalRoot()) : null}
 		<div className={`flist__body${renderDetail ? " flist__body--split" : ""}${detailBelow ? " flist__body--below" : ""}${hideList ? " flist__body--solo" : ""}`}>
 		<div className="flist__table-wrap" ref={wrap}>
 			<table className="table flist__table">

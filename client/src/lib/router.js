@@ -1,4 +1,5 @@
 // Hash router: "#/c/abc123/build/class" -> {name: "build", params: {id, step}}
+import {pageScroller} from "./page.js";
 import {useEffect, useState} from "react";
 
 const ROUTES = [
@@ -53,7 +54,7 @@ export function useRoute () {
 	useEffect(() => {
 		const on = () => {
 			setRoute(parseHash(window.location.hash));
-			window.scrollTo(0, 0);
+			pageScroller().scrollTo(0, 0);
 		};
 		window.addEventListener("hashchange", on);
 		return () => window.removeEventListener("hashchange", on);

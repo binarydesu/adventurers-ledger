@@ -1,0 +1,57 @@
+// Reads the data files of a 5etools site in the browser. It has the two methods of DataLoader (server/data/loader.js)
+// that the data build uses. The files come from the site that serves this app, so there is no cache and no login here.
+const FILE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.json$/;
+const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const PARALLEL = 8;
+
+export class FetchLoader {
+	#free = PARALLEL;
+	#queue = [];
+
+	/** `skip` lists folders that count as empty. */
+	constructor (base, {skip = [], fetchFile = (...args) => fetch(...args)} = {}) {
+		Object.assign(this, {base, skip: new Set(skip), fetchFile});
+	}
+
+	async #limited (run) {
+		if (this.#free > 0) this.#free--;
+		else await new Promise(resolve => this.#queue.push(resolve));
+		try {
+			return await run();
+		} finally {
+			const next = this.#queue.shift();
+			if (next) next();
+			else this.#free++;
+		}
+	}
+
+	/** An optional file can be missing or damaged. A failed connection is always an error: a class would be missing without a word. */
+	async loadJson (rel, {optional = false} = {}) {
+		let text;
+		try {
+			text = await this.#limited(async () => {
+				const res = await this.fetchFile(new URL(rel, this.base).href, {credentials: "same-origin"});
+				if (res.status === 404 && optional) return null;
+				if (!res.ok) throw new Error(`HTTP ${res.status}`);
+				return res.text();
+			});
+			if (text == null) return null;
+		} catch (e) {
+			throw new Error(`${rel}: ${e.message}`);
+		}
+		try {
+			return JSON.parse(text, (key, value) => (FORBIDDEN_KEYS.has(key) ? undefined : value));
+		} catch (e) {
+			if (optional) return null;
+			throw new Error(`${rel}: ${e.message}`);
+		}
+	}
+
+	/** Load all files that the index of a folder lists. */
+	async loadIndexed (dir, indexName = "index.json") {
+		if (this.skip.has(dir)) return [];
+		const index = await this.loadJson(`${dir}/${indexName}`, {optional: indexName !== "index.json"});
+		const files = [...new Set(Object.values(index || {}).filter(f => typeof f === "string" && FILE_NAME_RE.test(f)))];
+		return (await Promise.all(files.map(f => this.loadJson(`${dir}/${f}`, {optional: true})))).filter(Boolean);
+	}
+}
