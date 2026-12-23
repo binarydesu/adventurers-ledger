@@ -4,6 +4,12 @@
 
 **Added**
 
+- A data check reads every entry of the 5etools data and of homebrew before the rules use it. Restart the server after the update.
+  - It repairs a value with a clear meaning, such as "Wisdom" for "wis" or a feat with the wrong book.
+  - It takes out a value that the app cannot read. Before, one wrong field could stop the whole character sheet.
+  - It names what it found: a new field, an unknown skill, a name that is not in the data, or an incomplete copy. The Homebrew page shows it for each file, and the Admin page for the 5etools data. The list is for the uploader and for admins.
+  - A player reads the part that belongs to the character on the Features tab under "Not applied by the app", and in the notes of the builder.
+  - If new 5etools data has less than half of the entries of a list, the server keeps the data from before. The Admin page says why.
 - The Main tab has an "Effects" box. Make an effect such as "Blessed" once, with a bonus, dice, advantage or disadvantage on one or more values and rolls. Then switch it on and off with a click. An effect can end by itself at a rest. While it is off, it changes nothing. The custom modifiers in the settings work as before.
 - Conditions change the sheet by the rules of the year of your character. Poisoned gives disadvantage on attacks and ability checks, and Restrained sets the speed to 0. The box "Conditions" lists what counts now, and the label of a roll names the reason. Advantage and disadvantage together give a normal roll. "Ignore conditions" leaves them out of the next roll. The app does not know what depends on a target or on sight, such as advantage for an attack against you.
 - A death save sets its marks by itself. A natural 1 counts as two failures, and a natural 20 gives 1 hit point. Damage at 0 hit points is a failure. Three successes show "Stable", and three failures show "Dead".
@@ -122,6 +128,10 @@
 
 **Fixed**
 
+- The Champion of the 2024 rules gets the second Fighting Style at level 7. The invocation Lessons of the First Ones gives its Origin feat.
+- Homebrew features of classes and subclasses give the skills, tools, languages, expertise and resistances in their data fields. A resistance that counts only for a time is not on the sheet, and the sheet says so. Your character can have a new open decision because of this.
+- Species and options give the expertise in their data. Feats give condition immunities and a longer darkvision.
+- A homebrew class has the spells of its own spell list.
 - A save no longer overwrites what somebody else changed at the same time. The app now sends only the fields that changed, and the newest value of each field wins. Before, a player could lose coins of a party split, or an own change after a short loss of the connection. If two people change the same value, the sheet names the value that got lost. Restart the server after the update.
 - A spell choice with a fixed list of names, such as a feat that lets you pick one of two cantrips, offered every spell in the data. Now it offers the spells of the list only, also when the list names a spell of another book without its source. A spell that you picked from outside the list is removed from the sheet, and the choice is open again.
 - Foundry VTT 14 refused an exported actor with "prototypeToken.depth: must be a number". The export now names the width, the height and the depth of the token, from the size of the species.

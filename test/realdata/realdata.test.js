@@ -27,6 +27,8 @@ test("the compendium builds from real data", opts, async () => {
 	const c = await buildCompendium(new DataLoader({dir}), []);
 	idx = createIndex(JSON.parse(c.json));
 	assert.ok(c.warnings.length < 25, c.warnings.slice(0, 10).join("\n"));
+	// A finding here means that 5etools has something new, or that its format has changed: teach it to data-check.js.
+	assert.deepEqual(c.report.official.rows.map(r => `${r.code} ${r.kind} ${r.field} ${r.value || ""} (${r.names.join(", ")})`), []);
 	assert.ok(idx.classes.size >= 13 && idx.spells.size > 300 && c.monsterIndex.length > 500);
 });
 
@@ -68,3 +70,13 @@ for (const ruleset of ["2014", "2024"]) {
 		}
 	});
 }
+
+test("a subclass and an option give their feats by level", opts, () => {
+	const levels = (cls, n) => Array.from({length: n}, () => ({class: cls, hp: 5}));
+	const champion = level => evaluate({ruleset: "2024", levels: levels("fighter|xphb", level), subclasses: {"fighter|xphb": [...idx.subclasses].find(([, s]) => s.shortName === "Champion" && s.source === "XPHB")[0]}}, idx).choices.filter(c => /:fp:fighting-style:/.test(c.id)).length;
+	assert.deepEqual([champion(6), champion(7)], [1, 2]);
+	const warlock = {ruleset: "2024", levels: levels("warlock|xphb", 2)};
+	const pool = evaluate(warlock, idx).pools.find(p => p.types?.includes("EI"));
+	const r = evaluate({...warlock, pools: {[pool.id]: ["lessons of the first ones|xphb"]}}, idx);
+	assert.ok(r.choices.some(c => c.id.endsWith(":fp:origin-feat:0") && c.options.length > 5));
+});

@@ -450,6 +450,11 @@ export class BackupService {
 			if (typeof h.uploadedBy === "string" && idMap.has(h.uploadedBy)) uploadedBy = idMap.get(h.uploadedBy);
 			else repairs++;
 			const doc = {id: h.id, name: str(h.name, 120, `${what} name`, {required: true}), uploadedBy, uploadedAt: date(h.uploadedAt, `${what} uploadedAt`), count: v.count, sources: v.sources, data: v.data, verified: false, quarantined};
+			// The entries that the first upload left out: their names stay for the data check.
+			if (h.leftOut != null) {
+				if (!isObj(h.leftOut) || !Number.isInteger(h.leftOut.n) || h.leftOut.n < 1 || !Array.isArray(h.leftOut.names)) throw bad(`${what} has an invalid list of left out entries`);
+				doc.leftOut = {n: h.leftOut.n, names: h.leftOut.names.slice(0, 5).map(n => str(n, 120, `${what} entry name`) || "")};
+			}
 			const local = store.homebrew.get(h.id);
 			// The bundle never sets "verified". A file that is the same as the local one keeps the local flag and shape.
 			if (local && brewSame(local, {...doc, disabled: h.disabled === true})) {

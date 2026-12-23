@@ -312,3 +312,44 @@ test("bulk: calls are limited per user", async () => {
 	assert.ok(limited, "rate limit kicks in");
 	assert.equal((await admin.bulk("delete", ["0123456789abcdef0123456789abcdef"])).status, 200, "another user is not affected");
 });
+
+test("the data check reports what a file has and the app cannot use, to its uploader and to admins", async () => {
+	const feat = (name, source, more) => ({name, source, entries: ["x"], ...more});
+	const json = JSON.stringify({_meta: {sources: [{json: "CheckSource"}]}, feat: [feat("Rider", "CheckSource", {skillProficiencies: [{riding: true}]}), feat("Lost", "OtherSource")]});
+	const up = await alice.req("POST", "/api/homebrew", {body: {json, name: "Check"}});
+	assert.equal(up.status, 201);
+	const {id} = up.data.homebrew;
+	await idle();
+	const listed = (await alice.req("GET", "/api/homebrew")).data.homebrew.find(b => b.id === id);
+	assert.equal(listed.findings, 2);
+	const found = (await alice.req("GET", `/api/homebrew/${id}/findings`)).data;
+	assert.deepEqual(found.rows.map(r => [r.code, r.field, r.value, r.names]), [["source", "source", undefined, ["Lost"]], ["value", "skillProficiencies", "riding", ["Rider"]]]);
+	assert.equal((await admin.req("GET", `/api/homebrew/${id}/findings`)).status, 200);
+	assert.equal((await bob.req("GET", `/api/homebrew/${id}/findings`)).status, 403);
+	assert.equal((await admin.req("GET", "/api/homebrew/nothing/findings")).status, 404);
+	assert.equal((await alice.req("GET", "/api/admin/data/findings")).status, 403);
+	const official = (await admin.req("GET", "/api/admin/data/findings")).data;
+	assert.deepEqual(official.rows.map(r => [r.code, r.value]), [["ref", "light"], ["ref", "song of moss"]], "the fixtures name two spells that they do not have");
+	const status = (await admin.req("GET", "/api/admin/status")).data.data;
+	assert.deepEqual([status.findings, status.brewFindings], [2, 2]);
+	await alice.req("DELETE", `/api/homebrew/${id}`);
+	await idle();
+});
+
+test("5etools data that lost most of a list does not replace the data that works", async () => {
+	const file = path.join(process.env.FIVETOOLS_DIR, "data", "races.json");
+	const before = await fs.readFile(file, "utf8");
+	const count = () => app.data.compendium.counts.race;
+	const had = count();
+	await fs.writeFile(file, JSON.stringify({species: JSON.parse(before).race}));
+	try {
+		await app.data.rebuild({revalidate: true});
+		assert.equal(count(), had);
+		assert.equal(app.data.status.state, "ready");
+		assert.match(app.data.status.error, /race: 0 instead of \d+/);
+	} finally {
+		await fs.writeFile(file, before);
+	}
+	await app.data.rebuild({revalidate: true});
+	assert.equal(app.data.status.error, null);
+});

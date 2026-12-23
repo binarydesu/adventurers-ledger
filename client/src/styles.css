@@ -376,6 +376,11 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .list-plain { list-style: none; padding: 0; margin: 0; }
 .list-plain li { display: flex; gap: 6px; align-items: center; padding: 2px 0; border-bottom: 1px solid var(--c-border-row); }
 .list-plain li:last-child { border-bottom: 0; }
+/* What the data check found: one line for the finding, one for the entries that have it. */
+.findings { list-style: none; padding: 0; margin: 0; }
+.findings li { display: flex; flex-direction: column; padding: 5px 0; border-bottom: 1px solid var(--c-border-row); overflow-wrap: anywhere; }
+.findings li:last-child { border-bottom: 0; }
+.brew-findings { padding-left: 0; margin-left: -1px; text-align: left; }
 .prof-dot { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--c-muted); display: inline-block; flex-shrink: 0; }
 .prof-dot.on { background: var(--c-text); border-color: var(--c-text); }
 .prof-dot.exp { background: var(--c-name); border-color: var(--c-name); box-shadow: 0 0 0 2px var(--c-bg), 0 0 0 3px var(--c-name); }

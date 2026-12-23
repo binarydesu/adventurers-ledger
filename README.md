@@ -76,7 +76,7 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
   single entries. Blocked content does not go to the browsers. Party settings can only narrow this list.
   You can import a blocklist export of 5etools there. The source list of a party imports the whole sources of the file.
 - Homebrew import in the 5etools format, from a file or a URL. You can switch a file off and on again
-  without deleting it.
+  without deleting it. A data check names what the app cannot read or apply in a file.
 - Backup and restore in the admin page: one file with accounts, characters, parties and homebrew, without
   secrets. A restore shows a preview first and saves the current data before it writes.
 - Homebrew browser, like the one on 5etools: search and filter the public 5etools homebrew repository,

@@ -325,6 +325,11 @@ export function registerApi (router, deps) {
 		sendJson(ctx.res, 202, {ok: true});
 	});
 
+	router.add("GET", "/api/admin/data/findings", async ctx => {
+		requireAdmin(ctx);
+		sendJson(ctx.res, 200, data.report?.official || {total: 0, rows: []});
+	});
+
 	router.add("GET", "/api/admin/datasource", async ctx => {
 		requireAdmin(ctx);
 		sendJson(ctx.res, 200, {dataSource: data.publicDataSource(), status: data.statusInfo(), website: website()});
@@ -880,8 +885,17 @@ export function registerApi (router, deps) {
 		requireUser(ctx);
 		sendJson(ctx.res, 200, {homebrew: store.homebrew.all().map(b => ({
 			id: b.id, name: b.name, uploadedBy: usernameOf(b.uploadedBy), uploadedAt: b.uploadedAt, count: b.count, sources: b.sources,
-			mine: b.uploadedBy === ctx.user.id, verified: Boolean(b.verified), disabled: Boolean(b.disabled), quarantined: b.quarantined ? {at: b.quarantined.at, reason: b.quarantined.reason} : null,
+			findings: data.brewFindings(b).total, mine: b.uploadedBy === ctx.user.id, verified: Boolean(b.verified), disabled: Boolean(b.disabled), quarantined: b.quarantined ? {at: b.quarantined.at, reason: b.quarantined.reason} : null,
 		}))});
+	});
+
+	// What the data check found in one file. The names can come from blocked content, so not everybody gets them.
+	router.add("GET", "/api/homebrew/:id/findings", async ctx => {
+		const user = requireUser(ctx);
+		const brew = store.homebrew.get(ctx.params.id);
+		if (!brew) throw new HttpError(404, "not_found", "Homebrew file not found");
+		if (brew.uploadedBy !== user.id && user.role !== "admin") throw new HttpError(403, "forbidden", "Only the uploader or an admin can see this");
+		sendJson(ctx.res, 200, data.brewFindings(brew));
 	});
 
 	router.add("POST", "/api/homebrew", async ctx => {

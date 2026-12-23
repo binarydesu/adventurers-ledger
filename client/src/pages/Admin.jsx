@@ -5,6 +5,7 @@ import {useT} from "../i18n/index.js";
 import {Spinner, Confirm} from "../components/ui.jsx";
 import {BackupPanel} from "../components/BackupPanel.jsx";
 import {BlocklistImport, countText} from "../components/BlocklistImport.jsx";
+import {FindingsDialog} from "../components/Findings.jsx";
 import {sourcesOfEdition, addSources} from "@shared/engine/sources.js";
 import {mergeIntoContentPolicy} from "@shared/engine/blocklist.js";
 
@@ -133,6 +134,7 @@ export function AdminPage () {
 	const t = useT();
 	const {session, toast, loadData} = useApp();
 	const [status, setStatus] = useState(null);
+	const [showFindings, setShowFindings] = useState(false);
 	const load = useCallback(async () => {
 		setStatus(await get("/api/admin/status"));
 	}, []);
@@ -162,10 +164,14 @@ export function AdminPage () {
 			</div>
 			<div className="panel__body small">
 				<p>{t("admin.counts", status)}</p>
+				{status.data.state === "ready" ? <p>{t("admin.dataCheck")}: {status.data.findings
+					? <button className="btn btn-sm btn-link" onClick={() => setShowFindings(true)}>{status.data.findings === 1 ? t("finding.one") : t("finding.count", {n: status.data.findings})}</button>
+					: t("admin.dataCheck.ok")}{status.data.brewFindings ? <>{" "}<a href="#/homebrew">{t("admin.dataCheck.brews", {n: status.data.brewFindings})}</a></> : null}</p> : null}
 				<p>{t("admin.images", {files: status.images.files, mb: (status.images.bytes / 1e6).toFixed(1)})}</p>
 				{status.data.stats ? <p className="muted">Network: {status.data.stats.network}, not modified: {status.data.stats.notModified}, cache hits: {status.data.stats.cacheHits}, errors: {status.data.stats.errors}</p> : null}
 			</div>
 		</div> : null}
+		{showFindings ? <FindingsDialog title={t("finding.title", {name: "5etools"})} url="/api/admin/data/findings" onClose={() => setShowFindings(false)} /> : null}
 		<BackupPanel onRestored={() => {
 			load().catch(e => toast(e.message, "error"));
 			setTimeout(loadData, 2500); // the open page keeps the old data until the new data is here

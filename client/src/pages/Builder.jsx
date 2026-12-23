@@ -6,6 +6,7 @@ import {navigate} from "../lib/router.js";
 import {useCharacter} from "../lib/character.js";
 import {SaveConflicts} from "../components/SaveConflicts.jsx";
 import {Spinner, DiceButton, SourceBadge, DieIcon, IntField} from "../components/ui.jsx";
+import {warningText} from "../components/Findings.jsx";
 import {ListDetail} from "../components/ListDetail.jsx";
 import {EntityImage, EntityView} from "../components/EntityView.jsx";
 import {Entries} from "../components/Entries.jsx";
@@ -477,7 +478,7 @@ function ReviewStep ({ctx}) {
 			<ul className="checklist">{missing.map(c => <li key={c.id}><a href={`#/c/${ctx.id}/build/${stepOf(c)}`}>{t(`builder.step.${stepOf(c)}`)}</a>: {t(c.labelKey, c.params)}</li>)}</ul>
 			<button className="btn" onClick={() => update(fill(char, idx, {sourcePolicy: ctx.policy}).char)}><DieIcon /> {t("builder.randomRest")}</button>
 		</>}
-		{result.warnings.length ? <><h3 className="section-title">{t("builder.warnings")}</h3><ul>{result.warnings.map((w, i) => <li key={i} className="small">{t(w.key, w.params)}</li>)}</ul></> : null}
+		{result.warnings.length ? <><h3 className="section-title">{t("builder.warnings")}</h3><ul>{result.warnings.map((w, i) => <li key={i} className="small">{warningText(t, w)}</li>)}</ul></> : null}
 		<button className="btn btn-primary mt" onClick={() => navigate(`/c/${ctx.id}/sheet`)}>{t("builder.toSheet")}</button>
 	</>;
 }

@@ -12,6 +12,7 @@ import {Spinner, SourceBadge, DieIcon, Icon, IntField, Pips} from "../components
 import {SpellsTab} from "../components/SpellsTab.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {EntityView} from "../components/EntityView.jsx";
+import {NotAppliedPanel} from "../components/Findings.jsx";
 import {DetailsEditor} from "./Builder.jsx";
 import {downloadFoundryActor} from "./Roster.jsx";
 import {JournalTab} from "../components/Journal.jsx";
@@ -303,6 +304,7 @@ function FeaturesTab ({result, t}) {
 			<div className="body"><Entries entries={f.entries} ctx={{label: f.name}} /></div>
 		</details>)}</div>
 	</div>)}
+			{needle ? null : <NotAppliedPanel warnings={result.warnings} t={t} />}
 		</div>;
 }
 

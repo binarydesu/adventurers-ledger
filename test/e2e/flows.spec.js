@@ -1343,6 +1343,43 @@ test("homebrew: load all partner content in one step (repository mocked)", async
 	}
 });
 
+test("homebrew: the data check tells the uploader and the player what the app cannot apply", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const race = {name: "Riderfolk", source: "CheckBook", edition: "one", size: ["M"], speed: 30, skillProficiencies: [{riding: true, stealth: true}], entries: [{type: "entries", name: "Rider", entries: ["You ride well."]}]};
+	const json = JSON.stringify({_meta: {sources: [{json: "CheckBook", abbreviation: "CHK", full: "Check Book"}], edition: "one"}, race: [race], feat: [{name: "Elsewhere Feat", source: "OtherBook", entries: ["x"]}]});
+	const res = await page.request.post("/api/homebrew", {headers, data: {json, name: "Check Book"}});
+	expect(res.status()).toBe(201);
+	const {id} = (await res.json()).homebrew;
+	try {
+		await expect.poll(async () => (await (await page.request.get(`/api/homebrew/${id}/findings`)).json()).total).toBe(2);
+		await page.goto("/#/");
+		await page.goto("/#/homebrew");
+		await page.reload();
+		await page.locator(".brew-table tr", {hasText: "Check Book"}).getByRole("button", {name: "2 findings of the data check"}).click();
+		const list = page.getByTestId("findings");
+		await expect(list.locator("li")).toHaveCount(2);
+		await expect(list).toContainText("Skills: the app does not know \"riding\".");
+		await expect(list).toContainText("Species: Riderfolk");
+		await expect(list).toContainText("Elsewhere Feat");
+		await page.getByRole("dialog").getByRole("button", {name: "Close"}).last().click();
+
+		// The admin page counts the findings of the 5etools data, and names the ones of homebrew.
+		await page.goto("/#/admin");
+		await expect(page.getByRole("link", {name: "Homebrew: 2"})).toBeVisible();
+
+		// The player reads it on the Features tab and in the notes of the builder.
+		await importCharacter({schema: 1, name: "Check Rider", ruleset: "2024", species: {key: "riderfolk|checkbook"}, background: {key: "sentinel|tst"}, levels: [{class: "fighter|tst", hp: 10}]});
+		await page.getByRole("tab", {name: "Features"}).click();
+		await expect(page.getByTestId("not-applied")).toContainText("Riderfolk");
+		await expect(page.getByTestId("not-applied")).toContainText("the app does not know \"riding\"");
+		const sheet = page.url();
+		await page.goto(sheet.replace(/\/sheet.*$/, "/build/review"));
+		await expect(page.getByText("Riderfolk: Skills: the app does not know \"riding\".")).toBeVisible();
+	} finally {
+		await page.request.delete(`/api/homebrew/${id}`, {headers});
+	}
+});
+
 test("homebrew: select several files, switch them off and on, and delete them in one step", async () => {
 	// Own files for this test. The files of the tests above stay: later tests use them.
 	const headers = {"X-Requested-With": "ledger"};

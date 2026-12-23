@@ -273,6 +273,7 @@ test("a damaged, forged or foreign file is refused", async () => {
 		"password hash invalid": b => (b.data.users[1].passHash = "scrypt$999999999$8$3$AA$BB"),
 		"party member list too long": b => (b.data.parties[0].members = Array.from({length: 13}, () => ({userId: b.data.users[0].id, characterId: newId(), joinedAt: new Date().toISOString()}))),
 		"homebrew data invalid": b => (b.data.homebrew[0].data = {_meta: {sources: [{json: "TST"}]}, spell: [{name: "x", source: "TST"}]}),
+		"homebrew list of left out entries invalid": b => (b.data.homebrew[0].leftOut = {n: "many"}),
 		"homebrew collides with an official source": b => (b.data.homebrew[0].data._meta.sources[0].json = "PHB"),
 		"policy kind unknown": b => (b.data.settings.contentPolicy.entities = [{kind: "banana", name: "x", source: "TST"}]),
 		"duplicate character": b => b.data.characters.push(structuredClone(b.data.characters[0])),

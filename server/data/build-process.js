@@ -39,7 +39,7 @@ process.once("message", async job => {
 		await send({
 			type: "done",
 			stats: loader.stats,
-			result: {json: c.json, gzip: c.gzip, etag: c.etag, sources: c.sources, monsterIndex: c.monsterIndex, monsterStats: c.monsterStats, monsterList: c.monsterList, imagePaths: c.imagePaths, imageUrls: c.imageUrls, warnings: c.warnings, counts},
+			result: {json: c.json, gzip: c.gzip, etag: c.etag, sources: c.sources, monsterIndex: c.monsterIndex, monsterStats: c.monsterStats, monsterList: c.monsterList, imagePaths: c.imagePaths, imageUrls: c.imageUrls, warnings: c.warnings, report: c.report, officialCounts: c.officialCounts, counts},
 		});
 	} catch (e) {
 		await send({type: "error", phase, message: String(e?.message || e).slice(0, 500), stats: loader?.stats || null});

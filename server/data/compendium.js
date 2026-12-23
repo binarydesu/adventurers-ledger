@@ -9,6 +9,7 @@ import {SOURCE_NAMES} from "../../shared/source-names.js";
 import {entKey, deepClone, crToNumber, crToPb, abilityMod} from "../../shared/util.js";
 import {BrewImages} from "./brew-images.js";
 import {buildMonsterStat, monsterListRows, speedNumbers} from "./monster-stat.js";
+import {checkData, plainName} from "../../shared/engine/data-check.js";
 
 const STRIP_PROPS = new Set([
 	"page", "otherSources", "referenceSources", "additionalSources", "hasFluff", "hasFluffImages", "fluff",
@@ -137,6 +138,40 @@ function buildSpellClassIndex (lookup) {
 	}
 	return out;
 }
+
+/**
+ * Older homebrew names the spells on the class (`classSpells`) or the subclass (`subclassSpells`), not on the spells.
+ * Adds the classes to the spells, and gives such a subclass an expanded list. A name without a book means each spell
+ * with that name: the rules year of the character decides later.
+ */
+function addSpellsOfClasses (out) {
+	const byKey = new Map(out.spell.map(s => [idNameSource(s), s]));
+	const byName = new Map();
+	for (const s of out.spell) {
+		const n = plainName(s.name);
+		if (!byName.has(n)) byName.set(n, []);
+		byName.get(n).push(s);
+	}
+	const find = ref => {
+		const [name, source] = String(ref).split("|").map(x => x.trim());
+		const exact = source ? byKey.get(`${lc(name)}|${lc(source)}`) : null;
+		return exact ? [exact] : byName.get(plainName(name)) || [];
+	};
+	const names = list => (Array.isArray(list) ? list.filter(x => typeof x === "string") : []);
+	for (const cls of out.class) {
+		for (const s of names(cls.classSpells).flatMap(find)) s._classes = [...new Set([...s._classes, idNameSource(cls)])];
+	}
+	out.subclass = out.subclass.map(sc => {
+		const listed = names(sc.subclassSpells);
+		return listed.length && !sc.additionalSpells ? {...sc, additionalSpells: [{expanded: {_: listed}}]} : sc;
+	});
+}
+
+/** The lists that a character needs, with their file in the 5etools data. An empty one means that the format changed. */
+const NEEDED_LISTS = {
+	class: "class/*.json", subclass: "class/*.json", classFeature: "class/*.json", subclassFeature: "class/*.json", spell: "spells/*.json", race: "races.json",
+	background: "backgrounds.json", feat: "feats.json", optionalfeature: "optionalfeatures.json", item: "items.json", baseitem: "items-base.json",
+};
 
 // --- Sources ---------------------------------------------------------------------------------------
 
@@ -386,6 +421,8 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 	push("skill", skills?.skill);
 	push("action", actions?.action);
 
+	const officialCounts = Object.fromEntries(Object.keys(NEEDED_LISTS).map(kind => [kind, raw[kind].length]));
+
 	// Homebrew may only add entities under its own sources. A brew source that matches an official
 	// source (known by name, or present in the loaded data) is ignored, so a brew can never replace
 	// official entries - even if it was uploaded before the official data was available.
@@ -394,6 +431,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 	for (const b of books?.book || []) if (typeof b?.id === "string") official.add(lc(b.id));
 	for (const a of adventures?.adventure || []) if (typeof a?.id === "string") official.add(lc(a.id));
 	const safeBrews = [];
+	const clashes = new Map();
 	const brewImages = new BrewImages(imageHosts);
 	const brewFluff = prop => safeBrews.flatMap(b => {
 		const own = new Set((b.data?._meta?.sources || []).map(s => lc(s?.json)));
@@ -404,6 +442,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 		const clash = own.find(s => official.has(s));
 		if (clash) {
 			warnings.push(`Homebrew "${brew.name}" ignored: source "${clash}" collides with an official source`);
+			clashes.set(brew.id, clash);
 			continue;
 		}
 		const ownSet = new Set(own);
@@ -491,10 +530,21 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 		if (info.subclasses.length) s._subclasses = info.subclasses;
 		return s;
 	});
+	addSpellsOfClasses(out);
 
 	for (const prop of ["class", "subclass", "classFeature", "subclassFeature", "background", "feat", "optionalfeature", "item", "baseitem", "itemGroup", "language", "condition", "status", "disease", "sense", "skill", "action", "itemProperty", "itemType", "itemMastery", "magicvariant"]) {
 		out[prop] = out[prop].map(strip);
 	}
+
+	// Repair or take out what the engine cannot read. This is before the content policy, so a blocked entry is not missing.
+	const {lists: checked, report} = checkData(out);
+	Object.assign(out, checked);
+	const emptyLists = Object.entries(NEEDED_LISTS).filter(([kind]) => !officialCounts[kind]).map(([kind, file]) => ({code: "list", kind, field: file, n: 1, names: []}));
+	report.official = {total: report.official.total + emptyLists.length, rows: [...emptyLists, ...report.official.rows]};
+	const unused = [...clashes].map(([id, source]) => [id, {total: 1, rows: [{code: "clash", kind: "", field: "source", value: source, n: 1, names: []}]}]);
+	report.brews = Object.fromEntries([...Object.entries(report.brews), ...unused]);
+	const found = report.official.total + Object.values(report.brews).reduce((n, b) => n + b.total, 0);
+	if (found) log(`Data check: ${found} findings (${report.official.total} in the 5etools data)`);
 
 	// The bestiary is no part of the bundle, but its sources belong in the source list. As for every other kind,
 	// a brew gives only entries of its own sources.
@@ -585,7 +635,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 	collectImagePaths(out, imagePaths);
 	for (const m of monsterIndex) if (m.token) imagePaths.add(m.token);
 
-	return {bundle, json, gzip, etag, sources, monsterIndex, monsterStats, monsterList, imagePaths: [...imagePaths], imageUrls: [...brewImages.urls], warnings};
+	return {bundle, json, gzip, etag, sources, monsterIndex, monsterStats, monsterList, imagePaths: [...imagePaths], imageUrls: [...brewImages.urls], warnings, report, officialCounts};
 }
 
 /** An answer that is compressed once per build, with an ETag for the browser cache. */
