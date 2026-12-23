@@ -22,6 +22,8 @@ const TRAITS = [
 	trait("Long Legs", ["Your Speed increases by 5 feet. You have a Climb Speed equal to your Speed.", "You add your {@variantrule Proficiency|XPHB|Proficiency Bonus} to your Initiative rolls."]),
 	trait("Hard Fists", ["Your {@variantrule Unarmed Strike|XPHB|Unarmed Strikes} deal damage equal to {@dice 1d6} + your Strength or Dexterity modifier."]),
 ];
+const CANTRIP = trait("Spark of Magic", ["You learn one cantrip of your choice from any spell list, which you cast using the associated ability score.", again("If you take this trait multiple times, you select a different cantrip each time, or you can select a level 1 spell from the same list as a cantrip you have previously chosen. If you select a level 1 spell, you can cast it once without expending a spell slot.")], ["SPK"]);
+const onLists = (name, level, ...classes) => ({name, source: "HB", level, school: "V", time: [{number: 1, unit: "action"}], range: {type: "point", distance: {type: "self"}}, components: {v: true}, duration: [{type: "instant"}], entries: ["It glows."], classes: {fromClassList: classes.map(c => ({name: c, source: "XPHB"}))}});
 const link = n => `{@optfeature ${n}|HB}`;
 const BREW = {
 	_meta: {sources: [{json: "HB"}], edition: "one", optionalFeatureTypes: {KIN: "Kin Trait"}},
@@ -32,7 +34,8 @@ const BREW = {
 		]},
 		{name: "Plainfolk", source: "HB", size: ["M"], speed: 30, entries: [{type: "entries", name: "Lore", entries: [`They know about ${link("Gloom Eyes")}.`]}]},
 	],
-	optionalfeature: [...TRAITS, {name: "Ash Crown", source: "HB", featureType: ["ASH:B"], entries: ["You have resistance to fire damage."]}],
+	spell: [onLists("Glow Page", 0, "Wizard"), onLists("Glow Smile", 0, "Bard", "Wizard"), onLists("Glow Root", 0, "Cleric", "Druid"), onLists("Page Storm", 1, "Wizard"), onLists("Root Storm", 1, "Druid")],
+	optionalfeature: [...TRAITS, CANTRIP, {name: "Ash Crown", source: "HB", featureType: ["ASH:B"], entries: ["You have resistance to fire damage."]}],
 };
 
 let idx;
@@ -122,4 +125,42 @@ test("from the game master: an option that no class opens, and a feat", async ()
 	assert.equal(fill(base(), i, {rand: seededRand(2)}).char.pools["extra:feats"], undefined, "the dice add nothing here");
 	assert.deepEqual(pick(c, i, "species", "plainfolk|hb").char.pools["extra:feats"], ["initiate|tst"], "a new species keeps it");
 	assert.deepEqual(pick(c, i, "class", [...i.classes.keys()].find(k => k !== "fighter|tst")).char.pools["extra:feats"], ["initiate|tst"], "a new class too");
+});
+
+test("a cantrip from any list: the list sets the ability, and a question names its trait and its spell", async () => {
+	const i = await index();
+	// The trait stands on the list through the types of the species.
+	const types = CANTRIP.featureType;
+	i.optionalfeatures.get("spark of magic|hb").featureType = ["KIN"];
+	try {
+		const run = choices => evaluate({...withTraits("spark of magic|hb*2", "spark of magic|hb"), choices}, i);
+		const spells = res => res.choices.filter(c => c.origin?.feature && c.kind === "spell");
+		const asks = res => res.choices.filter(c => c.labelKey === "choice.spellAbility");
+		const open = run({});
+		assert.deepEqual(spells(open).map(c => c.origin.feature), ["Spark of Magic", "Spark of Magic (×2)"], "the first pick stands first");
+		assert.deepEqual(asks(open), [], "without a spell there is nothing to ask");
+		const [one, two] = spells(open).map(c => c.id);
+		const grant = (res, name) => res.sheet.spellcasting.other.find(g => g.name === name);
+
+		// One list or lists with the same ability: no question.
+		const wizard = run({[one]: ["glow page|hb"], [two]: ["glow root|hb"]});
+		assert.deepEqual(asks(wizard), []);
+		assert.deepEqual([grant(wizard, "Glow Page").ability, grant(wizard, "Glow Root").ability], ["int", "wis"]);
+
+		// Lists with different abilities: the question offers only these, and an old answer outside of them does not count.
+		const abilityId = one.replace("known:_:0", "ability");
+		const mixed = run({[one]: ["glow smile|hb"], [abilityId]: ["wis"]});
+		assert.deepEqual(asks(mixed).map(c => [c.spells, c.origin.feature, c.options.map(o => o.value), c.missing]), [[["Glow Smile"], "Spark of Magic", ["int", "cha"], true]]);
+		assert.equal(grant(run({[one]: ["glow smile|hb"], [abilityId]: ["cha"]}), "Glow Smile").ability, "cha");
+
+		// The second pick: another cantrip, or a level 1 spell of the same list with one free use.
+		const second = res => spells(res)[1].options.map(o => o.value);
+		assert.ok(!second(wizard).includes("glow page|hb"));
+		assert.ok(second(wizard).includes("page storm|hb"));
+		assert.ok(!second(wizard).includes("root storm|hb"));
+		const storm = grant(run({[one]: ["glow page|hb"], [two]: ["page storm|hb"]}), "Page Storm");
+		assert.deepEqual([storm.kind, storm.ability, storm.uses, Boolean(storm.slots)], ["innate", "int", {per: "long", count: 1}, false]);
+	} finally {
+		i.optionalfeatures.get("spark of magic|hb").featureType = types;
+	}
 });

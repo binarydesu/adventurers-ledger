@@ -451,6 +451,7 @@ export default {
 	"choice.featCategory": "Feat ({categories})",
 	"choice.spellOption": "Option",
 	"choice.spellAbility": "Spellcasting ability",
+	"choice.forSpells": "for {names}",
 	"choice.spell": "Spell (choose {count})",
 	"choice.arcanum": "Mystic Arcanum: level {level} spell",
 	"choice.featureOption": "{name} (choose {count})",
