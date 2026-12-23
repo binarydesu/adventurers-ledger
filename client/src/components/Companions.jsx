@@ -257,7 +257,7 @@ function CompanionCard ({comp, char, update, setState, roll, modeOf, readOnly, c
 				<b>{t("sheet.hp")}</b>
 				{canEditState
 					? <span className="companion__hp-fields">
-						<HpField value={hp.current} label={`${t("sheet.hpCurrent")}: ${comp.name}`} title={t("sheet.hpInputHelp")} onApply={op => (op.type ? false : hpChange(op.kind)(op.n))} />
+						<HpField value={hp.current} who={comp.name} label={`${t("sheet.hpCurrent")}: ${comp.name}`} title={t("sheet.hpInputHelp")} onApply={op => (op.type ? false : hpChange(op.kind)(op.n))} />
 						<span className="small muted">/ {hp.max}</span>
 						<label className="row small">{t("sheet.tempHp")} <IntField min={0} max={9999} value={hp.temp} aria-label={`${t("sheet.tempHp")}: ${comp.name}`} onCommit={hpChange("setTemp")} /></label>
 					</span>
@@ -445,13 +445,10 @@ export function FormHpBox ({char, sheet, form = null, setState, t}) {
 	return <div className="stat hp-box" data-testid="form-hp-box">
 		<div className="label">{t("comp.ws.formHp")}: {ws.name}</div>
 		<div className="hp-fields">
-			<label className="hp-field">
-				<span className="small muted">{t("sheet.hpCurrent")}</span>
-				<span className="hp-field__row">
-					<HpField value={ws.hp} label={t("sheet.hpCurrent")} title={t("sheet.hpInputHelp")} onApply={apply} />
-					<span className="hp-max">/ {ws.hpMax}</span>
-				</span>
-			</label>
+			<span className="hp-field__row">
+				<HpField value={ws.hp} label={t("sheet.hpCurrent")} title={t("sheet.hpInputHelp")} onApply={apply} />
+				<span className="hp-max">/ {ws.hpMax}</span>
+			</span>
 		</div>
 		<HpBar cur={ws.hp} max={ws.hpMax} />
 		<div className="sub">{t("comp.ws.ownHp", {cur: st.hp.current ?? ownMax, max: ownMax})}</div>

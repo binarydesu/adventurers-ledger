@@ -107,6 +107,69 @@ test("sheet: whole boxes roll, and the roll mode works without modifier keys", a
 	await expect(page.locator(".dice-panel .roll").first()).not.toContainText("(Advantage)");
 });
 
+test("sheet: an ability card also rolls the saving throw, and the sign buttons change the hit points", async () => {
+	await page.getByRole("button", {name: /^Strength saving throw/}).click();
+	await expect(page.locator(".dice-panel .roll").first()).toContainText("Strength save");
+	const cur = page.getByLabel("Current", {exact: true});
+	const max = Number(await cur.inputValue());
+	const damage = page.getByRole("button", {name: "Take damage", exact: true});
+	// First the sign, then the number.
+	await damage.click();
+	await expect(cur).toBeFocused();
+	await cur.press("6");
+	await cur.press("Enter");
+	await expect(cur).toHaveValue(`${max - 6}`);
+	// First the number, then the sign. The number alone would set the value.
+	await cur.click();
+	await cur.press("2");
+	await damage.click();
+	await expect(cur).toHaveValue(`${max - 8}`);
+	// A sign without a number changes nothing. The other sign replaces it.
+	await damage.click();
+	await page.getByRole("button", {name: "Heal", exact: true}).click();
+	await cur.press("Enter");
+	await expect(cur).toHaveValue(`${max - 8}`);
+	await expect(cur).toHaveAttribute("aria-invalid", "false");
+	await cur.click();
+	await cur.press("8");
+	await page.getByRole("button", {name: "Heal", exact: true}).click();
+	await expect(cur).toHaveValue(`${max}`);
+});
+
+test("sheet on a phone: the values fit above the tabs, and the tabs stay in view", async () => {
+	const close = page.locator(".dice-panel").getByRole("button", {name: "Close"});
+	if (await close.count()) await close.click();
+	await page.setViewportSize({width: 390, height: 800});
+	await page.evaluate(() => window.scrollTo(0, 0));
+	const tabs = page.getByRole("tablist");
+	await expect(tabs).toBeInViewport({ratio: 1});
+	const boxes = await page.locator(".ability-card").evaluateAll(els => els.map(el => el.getBoundingClientRect().top));
+	expect(new Set(boxes).size).toBe(1);
+	const mini = page.getByRole("button", {name: /hit points, armor class/});
+	await expect(mini).toHaveCount(0);
+	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+	await expect(tabs).toBeInViewport({ratio: 1});
+	await expect(mini).toBeVisible();
+	// The skills have their own tab. It starts at its top.
+	await page.getByRole("tab", {name: "Skills"}).click();
+	await expect(page.locator(".skills-panel").getByRole("heading", {name: "Skills"})).toBeInViewport();
+	await noSideScrollNow();
+	await mini.click();
+	await expect(mini).toHaveCount(0);
+	// The menu has the actions that a wide window shows as buttons.
+	const more = page.getByRole("button", {name: "More", exact: true});
+	await expect(page.getByRole("button", {name: "Long rest", exact: true})).toHaveCount(0);
+	await more.click();
+	for (const name of ["Short rest", "Long rest", "Level up", "Edit build", "Print", "Export for Foundry"]) await expect(page.getByRole("button", {name, exact: true})).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(more).toHaveAttribute("aria-expanded", "false");
+	// A wide window has no tab for the skills, because they stand beside the tabs.
+	await page.setViewportSize({width: 1280, height: 720});
+	await expect(page.getByRole("tab", {name: "Skills"})).toHaveCount(0);
+	await expect(page.getByRole("tab", {name: "Main"})).toHaveAttribute("aria-selected", "true");
+	await expect(page.locator(".skills-panel")).toBeVisible();
+});
+
 test("sheet: change the character picture", async () => {
 	// An 8×8 PNG. The browser converts it to WebP or JPEG before the upload.
 	// Without a picture the sheet shows the crest of the character, and the roster card shows it too.
@@ -158,7 +221,7 @@ test("lists: a long list opens at once, and the rest appears while you scroll, w
 	// Only the first part is drawn. The count still names every entry.
 	expect(await rows.count()).toBeLessThan(400);
 	expect(Number((await page.locator(".flist__count").textContent()).split("/")[1])).toBeGreaterThan(700);
-	await expect(page.getByRole("button", {name: /more/i})).toHaveCount(0);
+	await expect(page.locator(".flist").getByRole("button", {name: /more/i})).toHaveCount(0);
 	// Scrolling to the end of the list brings the rest, step by step.
 	const wrap = page.locator(".flist__table-wrap");
 	await expect(async () => {
@@ -180,7 +243,7 @@ test("lists: a long list opens at once, and the rest appears while you scroll, w
 
 test("inventory: the money comes first, with a coin picture for each currency", async () => {
 	await page.getByRole("tab", {name: "Inventory"}).click();
-	const first = page.locator('[role="tablist"] ~ .panel').first();
+	const first = page.locator(".sheet-tabs ~ .panel").first();
 	await expect(first).toHaveAttribute("data-testid", "money-panel");
 	for (const coin of ["cp", "sp", "ep", "gp", "pp"]) await expect(first.locator(`label .coin--${coin}`)).toHaveCount(1);
 	// The pictures are decoration: the fields keep their names, and the amounts keep their text.
@@ -2241,6 +2304,8 @@ test("rests: the dialog shows what changes, nothing happens before the confirmat
 	await expect(diceLeft).toContainText("2/3");
 	await expect(hp).not.toHaveValue("3");
 	await page.setViewportSize({width: 390, height: 844});
+	// A phone has the rests in the menu.
+	await page.getByRole("button", {name: "More", exact: true}).click();
 	await longRest.click();
 	await expect(dialog.getByRole("button", {name: "Take long rest"})).toBeInViewport();
 	await noSideScrollNow();
