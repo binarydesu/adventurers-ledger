@@ -1,0 +1,197 @@
+// The encounter planner: how hard a fight is for a group, what to watch out for, and suggestions for monsters.
+// The numbers of the books come from the server (server/data/game-tables.js). Without them, only the benchmark counts.
+import {crToNumber} from "../util.js";
+import {cryptoRandInt} from "../dice.js";
+
+export const DIFFICULTIES = {2024: ["low", "moderate", "high"], 2014: ["easy", "medium", "hard", "deadly"]};
+export const SHAPES = ["boss", "minions", "pair", "squad", "horde"];
+/** What a group of monsters without a treasure entry in the data does not carry. */
+const EMPTY_HANDED = new Set(["beast", "ooze", "plant"]);
+
+const sum = numbers => numbers.reduce((a, b) => a + b, 0);
+const typesOf = m => [m.type].flat().filter(Boolean);
+
+/** A function that gives the experience points of a challenge rating, or null without a table or a rating. */
+export function xpTable (tables) {
+	const map = new Map(tables?.xp || []);
+	return cr => (cr == null ? null : map.get(String(cr)) ?? null);
+}
+
+/** The factor of the 2014 rules for a number of monsters. A small group counts one step up, a large group one step down. */
+export function groupFactor (tables, count, characters) {
+	const table = tables?.multipliers;
+	if (!table || !count) return 1;
+	const steps = [0.5, ...table.map(([, factor]) => factor), 5];
+	let at = 1 + table.findLastIndex(([from]) => count >= from);
+	if (characters < 3) at++;
+	else if (characters > 5) at--;
+	return steps[at];
+}
+
+/** The experience points for each difficulty: the budgets of all characters together. null without the table. */
+export function budgets (tables, ruleset, levels) {
+	const table = tables?.budget?.[ruleset];
+	if (!table || !levels.length) return null;
+	return DIFFICULTIES[ruleset].map((id, i) => ({id, xp: sum(levels.map(level => table[Math.max(1, Math.min(20, level)) - 1][i]))}));
+}
+
+/**
+ * The benchmark of Michael E. Shea (Sly Flourish, "The Lazy Encounter Benchmark"): a fight can be deadly when the
+ * challenge ratings together are above a share of all character levels, or when one monster is far above the group.
+ */
+export function benchmark (levels, monsters) {
+	if (!levels.length) return null;
+	const average = sum(levels) / levels.length;
+	const share = average >= 17 ? 1 : average >= 11 ? 0.75 : average >= 5 ? 0.5 : 0.25;
+	const limit = sum(levels) * share;
+	const single = average >= 5 ? average * 1.5 : average;
+	const total = sum(monsters.map(m => crToNumber(m.cr) * m.count));
+	const top = Math.max(0, ...monsters.map(m => crToNumber(m.cr)));
+	return {total, limit, single, top, deadly: total > limit || top > single};
+}
+
+/**
+ * How hard the fight is. `levels` are the levels of the characters, `monsters` are [{key, cr, count, legendary?}].
+ * Returns {count, xp, each, adjusted, factor, budgets, rating, benchmark, unknown, hints}. `rating` is a difficulty,
+ * "trivial" (2014, below the lowest), "over" (2024, above the highest) or null.
+ */
+export function assess ({levels, monsters, ruleset, tables}) {
+	const xpOf = xpTable(tables);
+	const count = sum(monsters.map(m => m.count));
+	const xp = sum(monsters.map(m => (xpOf(m.cr) ?? 0) * m.count));
+	const factor = ruleset === "2014" ? groupFactor(tables, count, levels.length) : 1;
+	const adjusted = Math.round(xp * factor);
+	const limits = tables?.xp ? budgets(tables, ruleset, levels) : null;
+	let rating = null;
+	if (limits && count) {
+		// 2024: a budget is the most that a difficulty can have. 2014: a threshold is where a difficulty starts.
+		if (ruleset === "2024") rating = limits.find(b => adjusted <= b.xp)?.id ?? "over";
+		else rating = limits.findLast(b => adjusted >= b.xp)?.id ?? "trivial";
+	}
+	return {
+		count, xp, adjusted, factor, budgets: limits, rating,
+		each: levels.length ? Math.floor(xp / levels.length) : 0,
+		benchmark: benchmark(levels, monsters),
+		unknown: sum(monsters.filter(m => m.cr == null).map(m => m.count)),
+		hints: hintsFor(levels, monsters, count),
+	};
+}
+
+/** What experienced game masters and the books warn about, as ids. The texts are in the client. */
+function hintsFor (levels, monsters, count) {
+	if (!levels.length || !count) return [];
+	const out = [];
+	const lowest = Math.min(...levels);
+	const average = sum(levels) / levels.length;
+	const top = Math.max(...monsters.map(m => crToNumber(m.cr)));
+	if (top > lowest) out.push("strong");
+	if (count > levels.length * 2) out.push("many");
+	else if (average < 3 && count > levels.length) out.push("fragile");
+	if (count === 1 && levels.length > 2) out.push(monsters.some(m => m.count && m.legendary) ? "aloneLegendary" : "alone");
+	if (monsters.filter(m => m.count).length > 3) out.push("kinds");
+	if (sum(monsters.filter(m => m.cr === "0").map(m => m.count)) > 2) out.push("tiny");
+	if (Math.max(...levels) - lowest > 2) out.push("spread");
+	return out;
+}
+
+// ----- Suggestions -----
+
+/** Does the monster live there? "any" in the data fits every place. */
+export const livesIn = (m, place) => !place || (m.places || []).some(p => p === place || p === "any" || p.startsWith(`${place},`));
+
+/** Monsters that a suggestion can use: with a rating above 0, no single persons, and no old print when a new one is there. */
+export function suggestionPool (entries, {ruleset, yearOf, xpOf}) {
+	const best = new Map();
+	for (const m of entries) {
+		const xp = xpOf(m.cr);
+		if (!xp || m.cr === "0" || m.named) continue;
+		const name = m.name.toLowerCase();
+		const have = best.get(name);
+		const fits = yearOf(m.source) === ruleset;
+		if (!have || (fits && !have.fits)) best.set(name, {...m, xp, fits});
+	}
+	return [...best.values()].sort((a, b) => a.xp - b.xp);
+}
+
+/** The groups of a shape: a number of monsters and their share of the experience points. */
+function groupsOf (shape, size, rand) {
+	const between = (a, b) => a + rand(Math.max(1, b - a + 1)) - 1;
+	switch (shape) {
+		case "boss": return [{count: 1, share: 1}];
+		case "minions": return [{count: 1, share: 0.6}, {count: between(size, size + 2), share: 0.4}];
+		case "pair": return [{count: 1, share: 0.55}, {count: 1, share: 0.45}];
+		case "squad": return size > 2 && rand(2) === 1 ? [{count: Math.ceil(size / 2), share: 0.55}, {count: Math.floor(size / 2), share: 0.45}] : [{count: Math.max(2, size), share: 1}];
+		default: return [{count: 1, share: 0.25}, {count: between(size * 2 - 1, size * 2 + 2), share: 0.75}];
+	}
+}
+
+/** The span of adjusted experience points that a difficulty covers, and the point to aim for. */
+function spanOf (limits, difficulty, ruleset) {
+	const at = limits.findIndex(b => b.id === difficulty);
+	if (at < 0) return null;
+	if (ruleset === "2024") return {min: at ? limits[at - 1].xp + 1 : 1, max: limits[at].xp, aim: limits[at].xp};
+	const max = limits[at + 1] ? limits[at + 1].xp - 1 : Math.round(limits[at].xp * 1.3);
+	return {min: limits[at].xp, max, aim: Math.round((limits[at].xp + max) / 2)};
+}
+
+/**
+ * Up to `n` different fights of a difficulty: [{shape, monsters: [{...entry, count}], result}]. `pool` comes from
+ * suggestionPool. The monsters of one fight share a type or a place, so that they fit together.
+ */
+export function suggestEncounters ({pool, levels, tables, ruleset, difficulty, shape = null, type = null, place = null, n = 4, rand = cryptoRandInt}) {
+	const limits = budgets(tables, ruleset, levels);
+	const span = limits && spanOf(limits, difficulty, ruleset);
+	if (!span) return [];
+	const average = sum(levels) / levels.length;
+	const maxCr = Math.max(1, average >= 5 ? average * 1.5 : average);
+	const fits = pool.filter(m => crToNumber(m.cr) <= maxCr && (!type || typesOf(m).includes(type)) && livesIn(m, place));
+	const pick = list => list[rand(list.length) - 1];
+	const near = (list, xp) => {
+		const close = list.filter(m => m.xp <= xp * 1.1 && m.xp >= xp * 0.6);
+		return close.length ? pick(close) : null;
+	};
+	const out = [];
+	const seen = new Set();
+	for (let tries = 0; tries < 150 && out.length < n; tries++) {
+		const form = shape || pick(SHAPES);
+		const groups = groupsOf(form, levels.length, rand);
+		const factor = ruleset === "2014" ? groupFactor(tables, sum(groups.map(g => g.count)), levels.length) : 1;
+		const monsters = [];
+		for (const g of groups) {
+			const lead = monsters[0];
+			const others = lead ? fits.filter(m => m.k !== lead.k && (typesOf(m).some(x => typesOf(lead).includes(x)) || (lead.places || []).some(p => p !== "any" && (m.places || []).includes(p)))) : fits;
+			const found = near(others, (span.aim * g.share) / factor / g.count);
+			if (!found) break;
+			monsters.push({...found, count: g.count});
+		}
+		if (monsters.length < groups.length) continue;
+		// The last group fills what is left of the budget, or gives back what is too much.
+		const last = monsters.at(-1);
+		const rate = () => assess({levels, monsters, ruleset, tables});
+		const most = (form === "horde" ? levels.length * 3 : levels.length * 2) - sum(monsters.slice(0, -1).map(m => m.count));
+		let result = rate();
+		if (last.count > 1) {
+			while ((result.adjusted > span.max || last.count > most) && last.count > 2) {
+				last.count--;
+				result = rate();
+			}
+			while (last.count < most) {
+				last.count++;
+				const next = rate();
+				if (next.adjusted > span.max) {
+					last.count--;
+					break;
+				}
+				result = next;
+			}
+		}
+		const id = monsters.map(m => `${m.count}${m.k}`).join();
+		if (result.adjusted < span.min || result.adjusted > span.max || seen.has(id)) continue;
+		seen.add(id);
+		out.push({shape: form, monsters, result});
+	}
+	return out;
+}
+
+/** Does the monster carry coins? The 2024 data says so for each monster. Older monsters do it unless they are animals or alike. */
+export const carriesTreasure = (m, year) => (year === "2024" ? (m.treasure || []).length > 0 : !typesOf(m).some(x => EMPTY_HANDED.has(x)));

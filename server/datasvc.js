@@ -176,7 +176,7 @@ export class DataService {
 			this.lastCounts = r.officialCounts;
 			// The compressed answers arrive from the build process as plain byte arrays.
 			const asBuffer = b => Buffer.from(b.buffer, b.byteOffset, b.byteLength);
-			this.compendium = {...r, gzip: asBuffer(r.gzip), monsterList: {...r.monsterList, gzip: asBuffer(r.monsterList.gzip)}, imagePaths: new Set(r.imagePaths || []), imageUrls: new Map(r.imageUrls || []), monsterStats: new Map((r.monsterStats || []).map(s => [s.k, s]))};
+			this.compendium = {...r, gzip: asBuffer(r.gzip), monsterList: {...r.monsterList, gzip: asBuffer(r.monsterList.gzip)}, gameTables: {...r.gameTables, gzip: asBuffer(r.gameTables.gzip)}, imagePaths: new Set(r.imagePaths || []), imageUrls: new Map(r.imageUrls || []), monsterStats: new Map((r.monsterStats || []).map(s => [s.k, s]))};
 			this.officialSources = new Set(r.sources.filter(src => !src.homebrew).map(src => src.id.toLowerCase()));
 			this.status = {state: "ready", error: null, builtAt: new Date().toISOString(), lastRefresh: new Date().toISOString(), warnings: r.warnings.length};
 			this.report = r.report;
@@ -278,6 +278,12 @@ export class DataService {
 	 * Search the monster index by name. `filters` narrows the list for Wild Shape forms:
 	 * {type, maxCr, noFly, noSwim}. With filters and an empty search text the result is the filtered list by CR and name.
 	 */
+	/** The short entries of the monsters with these keys, in the order of the bestiary. */
+	monstersByKey (keys) {
+		const want = new Set(keys);
+		return (this.compendium?.monsterIndex || []).filter(m => want.has(m.k));
+	}
+
 	searchMonsters (q, limit = 25, filters = null) {
 		let idx = this.compendium?.monsterIndex || [];
 		const needle = String(q || "").toLowerCase().trim();

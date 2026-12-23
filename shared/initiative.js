@@ -5,6 +5,7 @@
 // Before the start, the list keeps the order in which the game master added the combatants.
 
 export const EMPTY_INITIATIVE = {round: 1, turn: 0, started: false, combatants: []};
+export const MAX_COMBATANTS = 60;
 
 const low = -Infinity;
 const valueOf = c => c.init ?? low;
@@ -74,6 +75,29 @@ export function addCombatants (init, added) {
 	if (!isRunning(init)) return {...init, combatants: list};
 	for (const c of added) list = placeOne(list, c.id);
 	return withTurn(init, list, init.combatants[init.turn]?.id);
+}
+
+/** `count` entries with one name: "Bandit 1", "Bandit 2". The numbers go on after those in the list. */
+function numbered (list, name, count) {
+	const taken = list.filter(c => c.name === name || (c.name.startsWith(`${name} `) && /^\d+$/.test(c.name.slice(name.length + 1)))).length;
+	return Array.from({length: count}, (_, i) => (count > 1 || taken ? `${name} ${taken + i + 1}` : name).slice(0, 80));
+}
+
+/** A new combatant for a character. `fields` has the name, and for a character of the app its id and its bonus. */
+export const newPlayer = (fields, newId) => ({id: newId(), kind: "pc", init: null, initBonus: 0, conditions: [], hidden: false, ...fields});
+
+/** The values of a combatant from the entry of a monster in the search of the server. */
+export const monsterFields = m => ({initBonus: m.init || 0, hp: m.hp ?? null, hpMax: m.hp ?? null, ac: m.ac ?? null, monsterKey: m.k, token: m.token || null});
+
+/**
+ * New combatants for `count` monsters with one name. With `group`, all of them share one value. `roll` gets the bonus
+ * and gives a value, or null for "roll at the table". A value in `fields.init` counts for all of them.
+ */
+export function newMonsters (list, name, count, fields, {group, roll, newId}) {
+	const id = group && count > 1 ? newId() : null;
+	const value = () => fields.init ?? roll(fields.initBonus);
+	const shared = id ? value() : null;
+	return numbered(list, name, count).map(label => ({id: newId(), kind: "npc", conditions: [], hidden: false, ...fields, name: label, init: id ? shared : value(), ...(id ? {group: id} : {})}));
 }
 
 /** Without the combatant. If it was its turn, the turn goes to the next one. */

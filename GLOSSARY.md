@@ -31,3 +31,11 @@ _Avoid_: base choice
 **Open decision**:
 A **Decision** with fewer **Answers** than it needs. `evaluate` marks it with `missing`, for **Choices** and **Pools** alike.
 _Avoid_: unresolved, unanswered
+
+**Encounter**:
+A fight that the game master prepares: monsters with their numbers, the characters that take part, and a note.
+_Avoid_: battle, combat
+
+**Loot drop**:
+Coins, items and bags that the game master prepares. Only the game master sees them until they go into the treasury.
+_Avoid_: reward, hoard

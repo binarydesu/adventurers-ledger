@@ -1,0 +1,341 @@
+// The encounter planner of the game master: monsters against the group, how hard the fight is, suggestions, a note and
+// loot. Only the game master sees it. The rules are in shared/engine/encounter.js.
+import {useCallback, useMemo, useState} from "react";
+import {get, post, put, del, storage} from "../lib/api.js";
+import {useApp} from "../lib/app.jsx";
+import {useT} from "../i18n/index.js";
+import {navigate} from "../lib/router.js";
+import {useSavedList} from "../lib/saved-list.js";
+import {useGameTables} from "../lib/game-tables.js";
+import {allowedMonsters} from "../lib/monster-list.js";
+import {Confirm, DieIcon, Icon, Modal, Spinner} from "./ui.jsx";
+import {MonsterBrowser, MonsterModal, useMonsterList} from "./Companions.jsx";
+import {LootGenerator} from "./LootGenerator.jsx";
+import {assess, carriesTreasure, suggestEncounters, suggestionPool, xpTable, DIFFICULTIES, SHAPES} from "@shared/engine/encounter.js";
+import {ENCOUNTER_LIMITS, fighters} from "@shared/encounter-plan.js";
+import {addCombatants, monsterFields, newMonsters, newPlayer, MAX_COMBATANTS} from "@shared/initiative.js";
+import {newItemId} from "@shared/engine/item-id.js";
+import {rollDice, d20Expr} from "@shared/dice.js";
+import {crToNumber} from "@shared/util.js";
+
+const IDEAS = 12;
+const TONE = {trivial: "ok", low: "ok", easy: "ok", moderate: "warn", medium: "ok", high: "bad", hard: "warn", deadly: "bad", over: "bad"};
+const capital = s => s[0].toUpperCase() + s.slice(1);
+const short = n => String(Math.round(n * 100) / 100);
+
+/** The difficulty in one word. Without the tables of the books, the benchmark decides. */
+function Rating ({result, t}) {
+	if (!result.count) return null;
+	const key = result.rating || (result.benchmark ? (result.benchmark.deadly ? "benchDeadly" : "benchFine") : null);
+	return key ? <span className={`pill pill--${TONE[result.rating] || (result.benchmark.deadly ? "bad" : "ok")}`}>{t(`enc.rating.${key}`)}</span> : null;
+}
+
+/** The experience points on a scale with the difficulties of the group. */
+function Scale ({result, ruleset, t}) {
+	const {budgets, adjusted} = result;
+	const top = Math.max(budgets.at(-1).xp * 1.25, adjusted * 1.05);
+	// 2024: a difficulty ends at its budget. 2014: it starts there.
+	const marks = ruleset === "2024" ? [0, ...budgets.map(b => b.xp)] : budgets.map(b => b.xp);
+	const share = xp => `${Math.min(100, (xp / top) * 100)}%`;
+	return <div className="enc-scale">
+		<div className="enc-scale__track" aria-hidden="true">
+			{marks.map((from, i) => <span key={from} className={`enc-scale__zone enc-scale__zone--${ruleset === "2024" ? i + 1 : i}`} style={{left: share(from), right: `calc(100% - ${share(marks[i + 1] ?? top)})`}} />)}
+			{adjusted ? <span className="enc-scale__at" style={{left: share(adjusted)}} /> : null}
+		</div>
+		<div className="small muted row wrap">{budgets.map(b => <span key={b.id} className={result.rating === b.id ? "enc-scale__now" : ""}>{t(ruleset === "2024" ? "enc.upTo" : "enc.from", {name: t(`enc.rating.${b.id}`), xp: b.xp.toLocaleString()})}</span>)}</div>
+	</div>;
+}
+
+function Difficulty ({result, ruleset, t}) {
+	const b = result.benchmark;
+	if (!b) return <p className="small muted">{t("enc.noFighters")}</p>;
+	return <>
+		{result.budgets ? <Scale result={result} ruleset={ruleset} t={t} /> : null}
+		{result.count ? <>
+			<p className="enc-sum">{result.budgets ? <><b>{t("enc.xp", {xp: result.xp.toLocaleString()})}</b> · {t("enc.xpEach", {xp: result.each.toLocaleString()})}{result.factor !== 1 ? ` · ${t("enc.adjusted", {factor: result.factor, xp: result.adjusted.toLocaleString()})}` : ""}</> : null}</p>
+			<ul className="enc-hints small">
+				<li className={b.deadly ? "enc-hints__hot" : ""}>{t(b.total > b.limit ? "enc.bench.over" : b.deadly ? "enc.bench.single" : "enc.bench.fine", {total: short(b.total), limit: short(b.limit), top: short(b.top), single: short(b.single)})}</li>
+				{result.hints.map(h => <li key={h}>{t(`enc.hint.${h}`)}</li>)}
+				{result.unknown ? <li>{t("enc.hint.unknown", {n: result.unknown})}</li> : null}
+			</ul>
+		</> : null}
+	</>;
+}
+
+/** Who of the group takes part, and characters that are not in the app. */
+function Group ({encounter, party, save, t}) {
+	const [level, setLevel] = useState("");
+	const {levels} = fighters(encounter, party.members);
+	const next = level || String(levels[0] || 1);
+	return <div className="enc-group">
+		<div className="chips" role="group" aria-label={t("enc.group")}>
+			{party.members.map(m => {
+				const on = !encounter.absent.includes(m.characterId);
+				return <button key={m.characterId} type="button" className={`chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => save(e => ({absent: on ? [...e.absent, m.characterId] : e.absent.filter(x => x !== m.characterId)}))}>{m.name} · {t("enc.level", {n: m.summary?.level || 1})}</button>;
+			})}
+			{encounter.guests.map((n, i) => <button key={`guest${i}`} type="button" className="chip on" aria-label={t("enc.removeGuest", {n})} title={t("enc.removeGuest", {n})} onClick={() => save(e => ({guests: e.guests.filter((_, j) => j !== i)}))}>{t("enc.guest", {n})} ✕</button>)}
+		</div>
+		{encounter.guests.length < ENCOUNTER_LIMITS.guests ? <form className="row small enc-group__add" onSubmit={e => {
+			e.preventDefault();
+			save(x => ({guests: [...x.guests, Number(next)]}));
+		}}>
+			<label className="row">{t("enc.addGuest")} <select value={next} onChange={e => setLevel(e.target.value)}>{Array.from({length: 20}, (_, i) => <option key={i} value={i + 1}>{t("enc.level", {n: i + 1})}</option>)}</select></label>
+			<button className="btn btn-xs">{t("common.add")}</button>
+		</form> : null}
+	</div>;
+}
+
+/** Suggestions for the group. The choice of difficulty and theme stays while the panel is open. */
+function Suggestions ({entries, levels, party, tables, hasMonsters, onUse, onRead, t}) {
+	const {idx} = useApp();
+	const names = DIFFICULTIES[party.ruleset];
+	const [difficulty, setDifficulty] = useState(names[1]);
+	const [shape, setShape] = useState("");
+	const [type, setType] = useState("");
+	const [place, setPlace] = useState("");
+	const [books, setBooks] = useState("core");
+	const [found, setFound] = useState(null);
+	// The sources of the party are for the players, so the game master can use all monsters, as on the initiative list.
+	// Most suggestions come from the core books: the adventures have many monsters that fit only one place.
+	const policy = JSON.stringify(party.sourcePolicy || null);
+	const byBooks = useMemo(() => new Map([
+		["core", entries.filter(m => idx?.sourceById.get(m.source.toLowerCase())?.group === "core")],
+		["party", allowedMonsters(entries, JSON.parse(policy))],
+		["all", entries],
+	].filter(([, list], i, all) => list.length && (i === all.length - 1 || list.length < entries.length))), [entries, idx, policy]);
+	const from = byBooks.has(books) ? books : "all";
+	const pool = useMemo(() => suggestionPool(byBooks.get(from) || [], {
+		ruleset: party.ruleset, xpOf: xpTable(tables), yearOf: source => idx?.sourceById.get(source.toLowerCase())?.edition,
+	}), [byBooks, from, party.ruleset, tables, idx]);
+	const lists = useMemo(() => {
+		const sorted = values => [...new Set(values)].filter(Boolean).sort();
+		return {types: sorted(pool.flatMap(m => [m.type].flat())), places: sorted(pool.flatMap(m => m.places || []).filter(p => p !== "any" && !p.includes(",")))};
+	}, [pool]);
+	const choice = (label, value, set, options, any) => <label className="init-field"><span>{label}</span><select value={value} onChange={e => set(e.target.value)}>
+		{any ? <option value="">{any}</option> : null}{options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+	</select></label>;
+	return <div className="enc-suggest">
+		<div className="row wrap gen__form">
+			{choice(t("enc.difficulty"), difficulty, setDifficulty, names.map(x => [x, t(`enc.rating.${x}`)]))}
+			{choice(t("enc.shape"), shape, setShape, SHAPES.map(x => [x, t(`enc.shape.${x}`)]), t("enc.any"))}
+			{choice(t("enc.type"), type, setType, lists.types.map(x => [x, capital(x)]), t("enc.any"))}
+			{lists.places.length ? choice(t("enc.place"), place, setPlace, lists.places.map(x => [x, capital(x)]), t("enc.any")) : null}
+			{byBooks.size > 1 ? choice(t("enc.books"), from, setBooks, [...byBooks.keys()].map(x => [x, t(`enc.books.${x}`)])) : null}
+			<button type="button" className="btn btn-dice" onClick={() => setFound(suggestEncounters({pool, levels, tables, ruleset: party.ruleset, difficulty, shape: shape || null, type: type || null, place: place || null}))}><DieIcon /> {found ? t("enc.others") : t("enc.find")}</button>
+		</div>
+		{found?.length ? <ul className="list-plain enc-suggest__list">{found.map(s => <li key={s.monsters.map(m => `${m.count}${m.k}`).join()}>
+			<div className="enc-suggest__what">
+				<div>{s.monsters.map((m, i) => <span key={m.k}>{i ? ", " : ""}{m.count}× <button type="button" className="rd__ref" onClick={() => onRead(m.k)}>{m.name}</button> <span className="small muted">{t("enc.cr", {cr: m.cr})}</span></span>)}</div>
+				<div className="small muted">{t(`enc.shape.${s.shape}`)} · {t("enc.xp", {xp: s.result.xp.toLocaleString()})}{s.result.benchmark.deadly ? ` · ${t("enc.canBeDeadly")}` : ""}</div>
+			</div>
+			<button type="button" className="btn btn-sm" onClick={() => onUse(s.monsters)}>{t(hasMonsters ? "enc.replace" : "enc.use")}</button>
+		</li>)}</ul> : found ? <p className="small muted">{t("enc.noneFound")}</p> : null}
+	</div>;
+}
+
+/** The dialog with all monsters. It stays open, so that several kinds can be added one after another. */
+function AddMonsters ({encounter, onAdd, onClose, t}) {
+	const {monsters} = encounter;
+	const marksFor = useCallback(m => {
+		const have = monsters.find(x => x.key === m.k);
+		return have ? <span className="pill pill--ok">{have.count}×</span> : null;
+	}, [monsters]);
+	return <Modal title={t("enc.addTitle", {name: encounter.name})} onClose={onClose} variant="picker" footer={<>
+		<div className="picker__chosen small">{monsters.length ? monsters.map(m => `${m.count}× ${m.name}`).join(", ") : <span className="muted">{t("enc.noMonsters")}</span>}</div>
+		<button type="button" className="btn btn-primary" onClick={onClose}>{t("common.done")}</button>
+	</>}>
+		<MonsterBrowser marksFor={marksFor} action={{label: () => `+ ${t("common.add")}`, onClick: r => onAdd(r.entry)}} />
+	</Modal>;
+}
+
+function Note ({value, onSave, t}) {
+	const [text, setText] = useState(value);
+	const [last, setLast] = useState(0);
+	const idea = () => {
+		const n = 1 + ((last + Math.floor(Math.random() * (IDEAS - 1))) % IDEAS); // never the same one twice in a row
+		setLast(n);
+		const next = `${text.trim()}${text.trim() ? "\n" : ""}${t(`enc.idea.${n}`)}`.slice(0, ENCOUNTER_LIMITS.note);
+		setText(next);
+		onSave(next);
+	};
+	return <div className="enc-note">
+		<textarea rows={3} maxLength={ENCOUNTER_LIMITS.note} value={text} placeholder={t("enc.notePlaceholder")} aria-label={t("enc.note")} onChange={e => setText(e.target.value)} onBlur={() => text !== value && onSave(text)} />
+		<button type="button" className="btn btn-sm btn-dice" onClick={idea}><DieIcon /> {t("enc.idea")}</button>
+	</div>;
+}
+
+export function Encounters ({active, ...props}) {
+	// The monsters and the tables load when the game master opens the tab for the first time.
+	const [seen, setSeen] = useState(active);
+	if (active && !seen) setSeen(true);
+	return seen || active ? <Planner {...props} /> : null;
+}
+
+function Planner ({party, drops, onDrop}) {
+	const t = useT();
+	const {toast, idx} = useApp();
+	const base = `/api/parties/${party.id}/encounters`;
+	const {list, latest, queue} = useSavedList(base, "encounters");
+	const tables = useGameTables();
+	const {entries, error, retry} = useMonsterList();
+	const byKey = useMemo(() => new Map((entries || []).map(m => [m.k, m])), [entries]);
+	const [name, setName] = useState("");
+	const [open, setOpen] = useState({});
+	const [suggesting, setSuggesting] = useState({});
+	const [adding, setAdding] = useState(null);
+	const [reading, setReading] = useState(null);
+	const [removing, setRemoving] = useState(null);
+	const [sending, setSending] = useState(false);
+
+	if (error) return <div className="alert alert-danger" role="alert">{error} <button type="button" className="btn btn-sm" onClick={retry}>{t("common.retry")}</button></div>;
+	if (!list || !tables || !entries) return <p><Spinner label={t("common.loading")} /></p>;
+
+	/** Store a changed encounter. `change` gets the latest one and returns the fields that differ. */
+	const save = (id, change) => queue(now => {
+		const old = now.find(x => x.id === id);
+		return old ? put(`${base}/${id}`, {...old, ...change(old)}) : null;
+	});
+	const create = async e => {
+		e.preventDefault();
+		if (!name.trim()) return;
+		const known = new Set(latest.current.map(x => x.id));
+		const res = await queue(() => post(base, {name: name.trim()}));
+		const made = res?.encounters.find(x => !known.has(x.id));
+		if (!made) return;
+		setName("");
+		setOpen(o => ({...o, [made.id]: true}));
+	};
+	const asRow = (m, count = 1) => ({key: m.k, name: m.name.slice(0, 80), cr: m.cr, count: Math.min(ENCOUNTER_LIMITS.count, count)});
+	const addMonster = (id, m) => {
+		const now = latest.current.find(x => x.id === id);
+		if (now && !now.monsters.some(x => x.key === m.k) && now.monsters.length >= ENCOUNTER_LIMITS.monsters) return toast(t("enc.full", {n: ENCOUNTER_LIMITS.monsters}), "error");
+		save(id, x => ({monsters: x.monsters.some(y => y.key === m.k) ? x.monsters.map(y => (y.key === m.k ? {...y, count: Math.min(ENCOUNTER_LIMITS.count, y.count + 1)} : y)) : [...x.monsters, asRow(m)]}));
+	};
+	const setCount = (id, key, by) => save(id, x => ({monsters: x.monsters.map(m => (m.key === key ? {...m, count: Math.max(1, Math.min(ENCOUNTER_LIMITS.count, m.count + by))} : m))}));
+
+	/** Put the characters and the monsters on the initiative list, next to what is there. */
+	const toInitiative = async encounter => {
+		const url = `/api/parties/${party.id}/initiative`;
+		const group = storage.get("ledger.initGroup", true);
+		const auto = storage.get("ledger.initAuto", false);
+		const roll = bonus => (auto ? rollDice(d20Expr(bonus || 0)).total : null);
+		setSending(true);
+		try {
+			const found = new Map((await get(`/api/data/monsters?${encounter.monsters.map(m => `k=${encodeURIComponent(m.key)}`).join("&")}`)).results.map(m => [m.k, m]));
+			let {initiative} = await get(url);
+			// A player can send a value at the same moment. Then the server refuses, and the next try starts from its list.
+			for (let tries = 0; tries < 4; tries++) {
+				const have = new Set(initiative.combatants.map(c => c.characterId).filter(Boolean));
+				const added = fighters(encounter, party.members).present.filter(m => !have.has(m.characterId)).map(m => newPlayer({name: m.name, characterId: m.characterId, initBonus: m.summary?.initiative || 0}, newItemId));
+				for (const m of encounter.monsters) added.push(...newMonsters(initiative.combatants, m.name, m.count, monsterFields(found.get(m.key) || {k: m.key}), {group, roll, newId: newItemId}));
+				if (initiative.combatants.length + added.length > MAX_COMBATANTS) return toast(t("init.full", {n: MAX_COMBATANTS}), "error");
+				const res = await put(url, {initiative: addCombatants(initiative, added), version: initiative.version || 0});
+				if (!res.stale) return navigate(`/party/${party.id}/initiative`);
+				initiative = res.initiative;
+			}
+			toast(t("enc.busy"), "error");
+		} catch (e) {
+			toast(e.message, "error");
+		} finally {
+			setSending(false);
+		}
+	};
+	/** Store the suggested loot as a prepared loot drop, and remember it in the encounter. */
+	const keepLoot = async (encounter, loot) => {
+		try {
+			const known = new Set(drops.map(d => d.id));
+			const res = await post(`/api/parties/${party.id}/loot`, {name: encounter.name, ...loot});
+			const made = res.drops.findLast(d => !known.has(d.id));
+			if (made) {
+				await save(encounter.id, () => ({lootId: made.id}));
+				onDrop(made.id, false);
+			}
+			toast(t("enc.lootKept"), "success");
+			return true;
+		} catch (e) {
+			toast(e.message, "error");
+			return false;
+		}
+	};
+
+	const monsterTable = encounter => <table className="table loot-cols enc-monsters">
+		<colgroup><col /><col className="enc-monsters__cr" /><col className="enc-monsters__xp" /><col className="enc-monsters__count" /></colgroup>
+		<thead><tr><th>{t("enc.monster")}</th><th>{t("enc.crHead")}</th><th className="enc-monsters__xp">{t("enc.xpHead")}</th><th>{t("treasury.itemQty")}</th></tr></thead>
+		<tbody>{encounter.monsters.map(m => {
+			const xp = xpTable(tables)(m.cr);
+			return <tr key={m.key}>
+				<td>{byKey.has(m.key) ? <button type="button" className="rd__ref" onClick={() => setReading(m.key)}>{m.name}</button> : <>{m.name} <span className="small muted">{t("enc.gone")}</span></>}</td>
+				<td>{m.cr ?? "–"}</td>
+				<td className="enc-monsters__xp">{xp == null ? "–" : (xp * m.count).toLocaleString()}</td>
+				<td><span className="enc-count">
+					<button type="button" className="btn btn-xs" aria-label={t("enc.fewer", {name: m.name})} disabled={m.count <= 1} onClick={() => setCount(encounter.id, m.key, -1)}>−</button>
+					<b>{m.count}</b>
+					<button type="button" className="btn btn-xs" aria-label={t("enc.more", {name: m.name})} disabled={m.count >= ENCOUNTER_LIMITS.count} onClick={() => setCount(encounter.id, m.key, 1)}>+</button>
+					<button type="button" className="plain-btn" aria-label={t("enc.remove", {name: m.name})} onClick={() => save(encounter.id, x => ({monsters: x.monsters.filter(y => y.key !== m.key)}))}>✕</button>
+				</span></td>
+			</tr>;
+		})}</tbody>
+	</table>;
+
+	const card = encounter => {
+		const shown = open[encounter.id] ?? list.length === 1;
+		const {levels} = fighters(encounter, party.members);
+		const monsters = encounter.monsters.map(m => ({...m, legendary: byKey.get(m.key)?.legendary}));
+		const result = assess({levels, monsters, ruleset: party.ruleset, tables});
+		const drop = drops.find(d => d.id === encounter.lootId);
+		const canSuggest = Boolean(result.budgets) && entries.length > 0;
+		const suggest = canSuggest && (suggesting[encounter.id] ?? !monsters.length);
+		return <section key={encounter.id} className="loot__drop enc" aria-label={encounter.name}>
+			<div className="row loot__head">
+				<button type="button" className="plain-btn loot__name" aria-expanded={shown} onClick={() => setOpen({...open, [encounter.id]: !shown})}>
+					<span aria-hidden="true">{shown ? "▾" : "▸"}</span> <b>{encounter.name}</b> <span className="small muted">{t("enc.count", {n: result.count})}</span>
+				</button>
+				<Rating result={result} t={t} />
+				<span className="grow" />
+				<button type="button" className="btn btn-sm btn-primary" disabled={!result.count || sending} onClick={() => toInitiative(encounter)}>{t("enc.toInitiative")}</button>
+				<button type="button" className="btn btn-sm" aria-label={t("loot.deleteName", {name: encounter.name})} title={t("loot.deleteName", {name: encounter.name})} onClick={() => setRemoving(encounter)}><Icon name="trash" size={15} /></button>
+			</div>
+			{shown ? <div className="loot__body">
+				<Group encounter={encounter} party={party} save={change => save(encounter.id, change)} t={t} />
+				<Difficulty result={result} ruleset={party.ruleset} t={t} />
+				{monsters.length ? monsterTable(encounter) : null}
+				<div className="row wrap enc__buttons">
+					<button type="button" className="btn btn-sm" onClick={() => setAdding(encounter.id)}>+ {t("enc.addMonster")}</button>
+					{canSuggest ? <button type="button" className="btn btn-sm" aria-expanded={suggest} onClick={() => setSuggesting({...suggesting, [encounter.id]: !suggest})}>{t("enc.suggest")}</button> : null}
+				</div>
+				{suggest ? <Suggestions entries={entries} levels={levels} party={party} tables={tables} hasMonsters={monsters.length > 0} onRead={setReading} t={t}
+					onUse={picked => save(encounter.id, () => ({monsters: picked.map(m => asRow(m, m.count))}))} /> : null}
+				<h4 className="treasury__sub">{t("enc.note")}</h4>
+				<Note key={encounter.id} value={encounter.note} onSave={note => save(encounter.id, () => ({note}))} t={t} />
+				<h4 className="treasury__sub">{t("enc.loot")}</h4>
+				{drop ? <p className="row wrap"><span>{t("enc.lootReady", {name: drop.name, n: drop.entries.length})}</span> <button type="button" className="btn btn-sm" onClick={() => onDrop(drop.id, true)}>{t("enc.lootOpen")}</button></p>
+					: <LootGenerator party={party} level={levels.length ? Math.round(levels.reduce((a, b) => a + b, 0) / levels.length) : 1} cr={result.benchmark?.top || null}
+						monsters={monsters.length ? monsters.map(m => {
+							const entry = byKey.get(m.key);
+							return {cr: crToNumber(m.cr), count: m.count, carries: !entry || carriesTreasure(entry, idx?.sourceById.get(entry.source.toLowerCase())?.edition)};
+						}) : null}
+						onKeep={loot => keepLoot(encounter, loot)} />}
+			</div> : null}
+		</section>;
+	};
+
+	const editing = list.find(x => x.id === adding);
+	return <section className="panel loot" aria-label={t("enc.title")}>
+		<div className="panel__head"><h3 className="panel__title">{t("enc.title")}</h3><span className="grow" /><span className="pill">{t("loot.private")}</span></div>
+		<div className="panel__body">
+			<p className="small muted">{t("enc.intro")}</p>
+			<form className="row mb" onSubmit={create}>
+				<input type="text" maxLength={80} required placeholder={t("loot.newPlaceholder")} aria-label={t("enc.newName")} value={name} onChange={e => setName(e.target.value)} className="grow" />
+				<button className="btn btn-sm btn-primary">{t("enc.create")}</button>
+			</form>
+			{list.length ? list.map(card) : <p className="small muted">{t("enc.empty")}</p>}
+			<p className="small muted enc__credit">{t("enc.credit")}</p>
+		</div>
+		{editing ? <AddMonsters encounter={editing} onAdd={m => addMonster(editing.id, m)} onClose={() => setAdding(null)} t={t} /> : null}
+		{reading ? <MonsterModal k={reading} onClose={() => setReading(null)} /> : null}
+		{removing ? <Confirm message={t("enc.deleteConfirm", {name: removing.name})} onNo={() => setRemoving(null)} onYes={() => {
+			queue(() => del(`${base}/${removing.id}`));
+			setRemoving(null);
+		}} /> : null}
+	</section>;
+}
