@@ -47,6 +47,7 @@ rules. It is a web app: players need only a browser. The project ships no game c
 - Upload files in the 5etools homebrew format, or browse the homebrew repository.
 - Select several files to switch them on or off, or to delete them.
 - A homebrew file can add only entries of its own sources. A file that breaks the data build goes to quarantine.
+- A data check names what the app cannot read or apply in a file. The sheet names the part that belongs to the character.
 
 ## Export and import
 

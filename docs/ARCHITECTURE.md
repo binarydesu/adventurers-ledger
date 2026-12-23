@@ -22,6 +22,12 @@ the other layers.
 - `copy.js` re-implements the 5etools inheritance rules (`_copy`, `_mod`, `_versions`).
 - `compendium.js` merges all files into one normalized bundle for the client. It adds source metadata,
   edition markers (2014 or 2024) and a monster index for the initiative tracker.
+- `shared/engine/data-check.js` checks every entry at the end of the build, before the engine reads it. It has one
+  table with the form of each field. A value with a clear meaning is repaired. A value that the engine cannot read
+  is taken out, and the entry keeps a note in `_check`. The build returns a report for the 5etools data and for each
+  homebrew file. If 5etools adds a field or changes a form, add it to this table. `npm run test:realdata` fails
+  until the table knows it.
+- If new 5etools data has less than half of the entries of a list, the server keeps the previous bundle.
 - `monster-stat.js` makes one small stat block for each monster (companion cards, Wild Shape forms). It copies only known fields and cuts every text to a size limit. The server sends one stat block per request (`/api/data/monster`), never all of them. It also makes one short row for each monster. The monster browser gets all rows in one compressed answer (`/api/data/monsters?list=1`) and filters them in the browser.
 - `build-process.js` runs the build in a separate process with memory and time limits. Homebrew that breaks
   a build goes into quarantine, and the server keeps the previous bundle.
@@ -33,7 +39,7 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - A character stores only decisions: species, background, class levels, ability score method and values,
   and the answers to choices (`choices`) and option pools (`pools`). Nothing derived is stored.
 - `evaluate(character, index)` computes the complete sheet. It also returns the list of open decisions.
-  Each decision has a stable id, a type and its valid options.
+  Each decision has a stable id, a type and its valid options. A note of the data check becomes a warning.
 - `decisions.js` is the only module that writes the answers to Choices and Pools: `answer`, `pick`, `fill` and `open`.
   The builder and the random character still set the ability scores and the level list themselves.
   `answer`, `pick` and `fill` run `evaluate` themselves and return the next character with a fresh result. `open` reads a result.

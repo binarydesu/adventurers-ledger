@@ -313,13 +313,19 @@ export function applyCopy (copyFrom, copyToIn, warnings) {
 		}
 	}
 
+	const found = [];
 	if (meta._mod) {
 		const entries = Object.entries(meta._mod).sort(([a], [b]) => (a === "*" || a === "_" ? 1 : 0) - (b === "*" || b === "_" ? 1 : 0));
 		for (const [prop, modInfos] of entries) {
-			if (prop === "*") COPY_ENTRY_PROPS.forEach(p => applyModsForProp({copyTo, modInfos, prop: p, warnings, label, untrusted}));
-			else if (prop === "_") applyModsForProp({copyTo, modInfos, prop: null, warnings, label, untrusted});
-			else applyModsForProp({copyTo, modInfos, prop, warnings, label, untrusted});
+			if (prop === "*") COPY_ENTRY_PROPS.forEach(p => applyModsForProp({copyTo, modInfos, prop: p, warnings: found, label, untrusted}));
+			else if (prop === "_") applyModsForProp({copyTo, modInfos, prop: null, warnings: found, label, untrusted});
+			else applyModsForProp({copyTo, modInfos, prop, warnings: found, label, untrusted});
 		}
+	}
+	// The data check reports the entry that is not complete (see shared/engine/data-check.js).
+	if (found.length) {
+		warnings?.push(...found);
+		copyTo._copyIssue = found[0].slice(label.length + 2, label.length + 82);
 	}
 
 	delete copyTo._copy;
@@ -355,7 +361,7 @@ export function resolveCopies (list, identity, copyIdentity, warnings) {
 		let out;
 		if (!parentRaw) {
 			warnings?.push(`_copy target not found for ${id}`);
-			out = {...ent};
+			out = {...ent, _copyIssue: `${ent._copy.name}|${ent._copy.source || ""}`.slice(0, 80)};
 			delete out._copy;
 		} else out = applyCopy(resolve(parentRaw), ent, warnings);
 		resolving.delete(id);

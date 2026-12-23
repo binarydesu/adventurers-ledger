@@ -5,6 +5,7 @@ import {post, put, del} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {Confirm, Icon, IconButton, Modal} from "./ui.jsx";
+import {FindingsDialog} from "./Findings.jsx";
 
 /** Height of the page menu, which sticks to the top of the window. It can take two lines. */
 function useMenuHeight () {
@@ -30,6 +31,7 @@ export function HomebrewList ({list, isAdmin, reload}) {
 	const [picked, setPicked] = useState(() => new Set());
 	const [askMany, setAskMany] = useState(null);
 	const [askOne, setAskOne] = useState(null);
+	const [showFindings, setShowFindings] = useState(null);
 	const [failed, setFailed] = useState([]);
 	const [busy, setBusy] = useState(false);
 
@@ -121,6 +123,7 @@ export function HomebrewList ({list, isAdmin, reload}) {
 					<div className="small muted">{sourceIds(b)}</div>
 					{b.disabled ? <div className="small muted">{t("brew.offHint")}</div> : null}
 					{b.quarantined ? <div className="small text-danger">{t("brew.quarantined")} <span className="muted">({b.quarantined.reason})</span></div> : null}
+					{own && b.findings ? <div><button type="button" className="btn btn-sm btn-link brew-findings" onClick={() => setShowFindings(b)}>{b.findings === 1 ? t("finding.one") : t("finding.count", {n: b.findings})}</button></div> : null}
 				</td>
 				<td className="brew-cell-count small">{t("brew.entries", {count: b.count})}</td>
 				<td className="brew-cell-by small muted">{t("brew.by", {user: b.uploadedBy})}</td>
@@ -141,6 +144,7 @@ export function HomebrewList ({list, isAdmin, reload}) {
 				</td>
 			</tr>;
 		})}</tbody></table> : <p className="muted mt">{list.length ? t("brew.noMatch") : t("brew.empty")}</p>}
+		{showFindings ? <FindingsDialog title={t("finding.title", {name: showFindings.name})} url={`/api/homebrew/${showFindings.id}/findings`} onClose={() => setShowFindings(null)} /> : null}
 		{askOne ? <Confirm message={t("common.confirmDelete", {name: askOne.name})} onNo={() => setAskOne(null)} onYes={async () => {
 			const b = askOne;
 			setAskOne(null);

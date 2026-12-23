@@ -48,6 +48,8 @@ export class DataService {
 			return;
 		}
 		this.loaderCfg = {...lc, cacheDir: this.cfg.cacheDir};
+		// A new data source can have less than the old one.
+		this.lastCounts = null;
 		// The main-thread loader serves images and status; the compendium is built in a worker.
 		this.loader = new DataLoader(this.loaderCfg);
 		await this.rebuild();
@@ -169,11 +171,15 @@ export class DataService {
 				out = await this.runWorker(brews, revalidate);
 			}
 			const r = out.result;
+			const lost = lostLists(this.lastCounts, r.officialCounts);
+			if (lost.length) throw new DataError(`The new 5etools data has far fewer entries than before (${lost.join(", ")}). Its format has probably changed. The server keeps the data from before. To use the new data, start the server again.`);
+			this.lastCounts = r.officialCounts;
 			// The compressed answers arrive from the build process as plain byte arrays.
 			const asBuffer = b => Buffer.from(b.buffer, b.byteOffset, b.byteLength);
 			this.compendium = {...r, gzip: asBuffer(r.gzip), monsterList: {...r.monsterList, gzip: asBuffer(r.monsterList.gzip)}, imagePaths: new Set(r.imagePaths || []), imageUrls: new Map(r.imageUrls || []), monsterStats: new Map((r.monsterStats || []).map(s => [s.k, s]))};
 			this.officialSources = new Set(r.sources.filter(src => !src.homebrew).map(src => src.id.toLowerCase()));
 			this.status = {state: "ready", error: null, builtAt: new Date().toISOString(), lastRefresh: new Date().toISOString(), warnings: r.warnings.length};
+			this.report = r.report;
 			for (const b of brews) {
 				if (b.verified || !this.isStored(b)) continue;
 				b.verified = true;
@@ -261,6 +267,8 @@ export class DataService {
 			stats: this.loader?.stats || null,
 			counts: this.compendium?.counts || null,
 			quarantined: this.store.homebrew.all().filter(b => b.quarantined).length,
+			findings: this.report?.official.total || 0,
+			brewFindings: this.store.homebrew.all().reduce((n, b) => n + this.brewFindings(b).total, 0),
 			monsters: this.compendium?.monsterIndex.length || 0,
 			sizeGzip: this.compendium?.gzip.length || 0,
 		};
@@ -341,11 +349,15 @@ export class DataService {
 		const edition = json._meta.edition === "one" || json._meta.edition === "classic" ? json._meta.edition : null;
 		const clean = {_meta: {sources: metaSources, ...(edition ? {edition} : {})}};
 		let count = 0;
+		// Entries without a usable name, or with a source that `_meta.sources` does not have.
+		const leftOut = {n: 0, names: []};
 		for (const prop of BREW_PROPS) {
 			if (!Array.isArray(json[prop])) continue;
 			const list = json[prop].filter(e => e && typeof e === "object" && !Array.isArray(e) && typeof e.name === "string" && e.name.length <= 200 && ids.has(String(e.source || "").toLowerCase()));
 			if (list.length) clean[prop] = list.slice(0, 5000);
 			count += list.length;
+			leftOut.n += json[prop].length - list.length;
+			for (const e of json[prop]) if (leftOut.names.length < 5 && typeof e?.name === "string" && !list.includes(e)) leftOut.names.push(e.name.slice(0, 120));
 		}
 		// The pictures stand in lists of their own. They are no entries, so they do not count.
 		for (const prop of FLUFF_PROPS) {
@@ -354,21 +366,28 @@ export class DataService {
 			if (list.length) clean[prop] = list;
 		}
 		if (!count) throw new DataError("No usable entities found (entity sources must match _meta.sources)");
-		return {data: clean, count, sources: metaSources};
+		return {data: clean, count, sources: metaSources, leftOut: leftOut.n ? leftOut : null};
 	}
 
 	async addHomebrew ({text, name, userId}) {
 		if (this.store.homebrew.all().length >= HOMEBREW_MAX_FILES) throw new DataError(`Too many homebrew files (max ${HOMEBREW_MAX_FILES})`);
-		const {data, count, sources} = this.validateHomebrew(text);
+		const {data, count, sources, leftOut} = this.validateHomebrew(text);
 		for (const b of this.store.homebrew.all()) {
 			const taken = new Set((b.data?._meta?.sources || []).map(s => s.json.toLowerCase()));
 			const clash = sources.find(s => taken.has(s.json.toLowerCase()));
 			if (clash) throw new DataError(`Source "${clash.json}" is already provided by "${b.name}"`);
 		}
-		const doc = {id: newId(), name: String(name || sources[0].full).slice(0, 120), uploadedBy: userId, uploadedAt: new Date().toISOString(), count, sources, data, verified: false, quarantined: null};
+		const doc = {id: newId(), name: String(name || sources[0].full).slice(0, 120), uploadedBy: userId, uploadedAt: new Date().toISOString(), count, sources, data, ...(leftOut ? {leftOut} : {}), verified: false, quarantined: null};
 		await this.store.homebrew.put(doc);
 		this.rebuild();
 		return doc;
+	}
+
+	/** What the server could not use of a homebrew file: entries left out at the upload, and the rows of the data check. */
+	brewFindings (brew) {
+		const found = brew.disabled || brew.quarantined ? null : this.report?.brews[brew.id];
+		const rows = [...(brew.leftOut ? [{code: "source", kind: "", field: "source", n: brew.leftOut.n, names: brew.leftOut.names}] : []), ...(found?.rows || [])];
+		return {total: (found?.total || 0) + (brew.leftOut ? 1 : 0), rows};
 	}
 
 	/** Switch a homebrew file off or on. The file stays stored and keeps its source ids. */
@@ -410,6 +429,11 @@ export class DataService {
 		if (results.some(r => r.changed || r.error)) this.rebuild();
 		return results;
 	}
+}
+
+/** The lists that lost more than half of their entries: "race: 12 instead of 150". */
+export function lostLists (before, now) {
+	return Object.entries(before || {}).filter(([kind, n]) => n > 0 && (now?.[kind] || 0) < n / 2).map(([kind, n]) => `${kind}: ${now?.[kind] || 0} instead of ${n}`);
 }
 
 /**

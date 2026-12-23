@@ -10,7 +10,7 @@ const MAX_BYTES = 8 * 1024 * 1024;
 
 export function HomebrewPage () {
 	const t = useT();
-	const {toast, loadData, session} = useApp();
+	const {toast, loadData, session, idx} = useApp();
 	const isAdmin = session?.user?.role === "admin";
 	const canUpload = isAdmin || session?.homebrewUploads === "users";
 	const [list, setList] = useState(null);
@@ -20,7 +20,7 @@ export function HomebrewPage () {
 	const load = useCallback(async () => setList((await get("/api/homebrew")).homebrew), []);
 	useEffect(() => {
 		load().catch(e => toast(e.message, "error"));
-	}, [load, toast]);
+	}, [load, toast, idx]); // new data has new findings for the list
 	// Stores one file; throws on error (the browser shows its own messages).
 	// With `more`, further files follow: the rules data loads once, after the last one.
 	const store = async (text, name, {more = false} = {}) => {
