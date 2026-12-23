@@ -15,7 +15,7 @@ not have it, `evaluate` gives no warning, and:
 - An expanded spell list does not offer the spell.
 - An innate spell with limited uses keeps its counter. The counter name is the text from `additionalSpells`.
 
-A Choice with a fixed list does not have this fault since commit `d05a089`. It takes a spell with the same name.
+A Choice with a fixed list does not have this fault since commit `52891cd`. It takes a spell with the same name.
 
 **Reproduce:** Use the synthetic fixtures. Give the species `testling|tst` the value
 `additionalSpells = [{known: {_: ["veil"]}}]`. Build a 2024 character of this species. Call `evaluate` and then
@@ -31,7 +31,7 @@ A Choice with a fixed list does not have this fault since commit `d05a089`. It t
 - The counter of an innate spell has the name of a spell that the data has, and it points to that spell.
 
 **Start:** `shared/engine/evaluate.js` (`applyAdditionalSpells`, the branch for a text entry, `fixedListOptions`,
-`spellByName`) and `shared/engine/spell-list.js` (`groupByLevel`). For commit `d05a089`, see `evaluate.js`
+`spellByName`) and `shared/engine/spell-list.js` (`groupByLevel`). For commit `52891cd`, see `evaluate.js`
 lines 470 to 474 and `spell-list.js` line 91.
 
 Notes from code reading, without a test:

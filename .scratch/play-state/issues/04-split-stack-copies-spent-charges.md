@@ -38,7 +38,7 @@ Result: Each of the two wands has 5 spent charges, so the stack had 5 and the pa
    entry?
 
 **Start:** `shared/treasury.js` (`takeEntry`, line 207, and `takeFromCharacter`, line 338) and
-`shared/engine/charges.js` (`itemCharges`). The line numbers are for commit `d05a089`.
+`shared/engine/charges.js` (`itemCharges`). The line numbers are for commit `52891cd`.
 
 **Related:** `02-claimed-item-loses-note.md` changes `creditItem`.
 
@@ -46,7 +46,7 @@ Result: Each of the two wands has 5 spent charges, so the stack had 5 and the pa
 
 2026-12-23:
 
-- This ticket comes from a code review of the commits after `9890d45` up to `d05a089`.
+- This ticket comes from a code review of the commits after `6717de8` up to `52891cd`.
 - The probe is not in the repository.
 - Done as proposed: the part that stays keeps the spent charges.
 - Open: a stack of 2 wands still has one counter with the maximum of one wand.

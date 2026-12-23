@@ -42,7 +42,7 @@ An item from a loot drop of the game master uses the same claim. We did not test
 1. Do two items with equal notes make one stack? Proposal: no, the same as with "Unpack".
 
 **Start:** `shared/treasury.js` (`creditItem`), `shared/engine/packs.js` (`joins`) and
-`test/unit/own-items.test.js` (the test of "Unpack" states the rule). The names are for commit `d05a089`.
+`test/unit/own-items.test.js` (the test of "Unpack" states the rule). The names are for commit `52891cd`.
 
 ## Comments
 

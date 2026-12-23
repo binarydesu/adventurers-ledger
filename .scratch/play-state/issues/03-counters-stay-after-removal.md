@@ -46,7 +46,7 @@ A state with 201 counters gets status 400. This test used invented keys to reach
 
 **Start:** `client/src/pages/Sheet.jsx` (line 355 removes an item, line 459 removes an own resource),
 `shared/engine/bags.js` (`removeEntries`), `shared/engine/charges.js` (`chargeId`) and `shared/character.js`
-(`validateState`, line 379). The line numbers are for commit `d05a089`.
+(`validateState`, line 379). The line numbers are for commit `52891cd`.
 
 ## Comments
 
