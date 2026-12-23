@@ -428,7 +428,7 @@ test("pictures follow the content policy and the served data", async () => {
 	assert.equal((await alice.req("GET", "/api/img/races/TST/Testling.png")).status, 404, "blocked entry: picture hidden");
 	assert.equal((await alice.req("GET", "/api/img/races/TS1/Oldling.png")).status, 404, "blocked source: picture hidden");
 	const c = await alice.req("GET", "/api/data/compendium");
-	assert.deepEqual(Object.keys(c.data.images).filter(k => k.startsWith("race|")), [], "no picture entries for blocked content");
+	assert.deepEqual(Object.keys(c.data.images).filter(k => k.startsWith("race|") && !k.startsWith("race|forkling")), [], "no picture entries for blocked content");
 	assert.equal((await admin.req("PUT", "/api/admin/content", {body: {mode: "blacklist", sources: [], entities: []}})).status, 202);
 	await app.data.rebuild();
 	assert.equal((await alice.req("GET", "/api/img/races/TST/Testling.png", {raw: true})).status, 200);

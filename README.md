@@ -17,6 +17,7 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
   After you pick a class, species or background, the list folds away and its decisions show right below.
   Open decisions have an orange mark. The bottom bar jumps to them, and "Next" shows them before it goes on.
   Each decision says what it is for, with a short text for each option. A live preview shows the result.
+- "Compare" shows species, variants, classes, subclasses, feats and other options side by side, and hides what is the same.
 - A dice button on every decision picks a random valid option. One click fills all open decisions.
 - Foundry VTT: "Export for Foundry" on the roster card and on the sheet saves the character as an actor file for
   the `dnd5e` game system. "Import JSON" also reads such an actor file and matches class, species, background,
@@ -198,6 +199,7 @@ with the cached copy. **Admin > Refresh data** loads changes immediately.
 
 **Images.** The server loads images from the source only when someone opens them. It keeps them in its cache
 (maximum `IMG_CACHE_MAX_MB`, default 1024 MB). Players never connect to the data source directly.
+Pictures of homebrew come from the addresses in the homebrew file, if `HOMEBREW_HOSTS` allows them.
 
 Public 5etools sites usually refuse requests from programs (HTTP 403). The app does not get around that.
 Use the GitHub mirror, your own self-hosted 5etools site, or a local folder (a download or clone of
@@ -261,7 +263,7 @@ All settings are optional.
 | `DATA_REFRESH_HOURS` | `24` | How often the server checks the source for changes |
 | `IMG_CACHE_MAX_MB` | `1024` | Size of the image cache |
 | `MAX_HOMEBREW_MB` | `8` | Maximum size of one homebrew file |
-| `HOMEBREW_HOSTS` | `https://raw.githubusercontent.com` | Addresses from which the browser may load homebrew (comma-separated) |
+| `HOMEBREW_HOSTS` | `https://raw.githubusercontent.com` | Addresses from which the browser may load homebrew, and the server the pictures of homebrew (comma-separated) |
 | `BUILD_MEMORY_MB` | `512` | Memory limit of the data build process |
 | `BUILD_PROCESS_TIMEOUT_SEC` | `120` | Time limit for processing the data |
 | `BUILD_LOAD_TIMEOUT_MIN` | `15` | Time limit for loading the data |

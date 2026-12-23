@@ -31,7 +31,7 @@ export async function createServer (cfg = loadConfig(), {log = console.log} = {}
 	const auth = new Auth(store, cfg);
 	const data = new DataService({store, cfg, log});
 	const live = new LiveHub({isSessionValid: key => auth.sessionValid(key)});
-	const images = new ImageCache({dir: path.join(cfg.cacheDir, "img"), maxBytes: cfg.imgCacheMaxMb * 1024 * 1024, loaderRef: () => data.loader});
+	const images = new ImageCache({dir: path.join(cfg.cacheDir, "img"), maxBytes: cfg.imgCacheMaxMb * 1024 * 1024, loaderRef: () => data});
 	await images.init();
 	const limiter = new RateLimiter();
 	const router = new Router();

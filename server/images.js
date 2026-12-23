@@ -1,5 +1,5 @@
-// Image cache: images are fetched from the configured 5etools source on first use, stored on disk
-// and served from this server. Only 5etools-internal image paths are accepted (no arbitrary URLs).
+// Image cache: images are fetched on first use, stored on disk and served from this server. They come from the configured
+// 5etools source, or for homebrew from a host of HOMEBREW_HOSTS. A request names only a path (no arbitrary URLs).
 
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -10,7 +10,7 @@ export class ImageCache {
 	constructor ({dir, maxBytes, loaderRef}) {
 		this.dir = dir;
 		this.maxBytes = maxBytes;
-		this.loaderRef = loaderRef; // () => DataLoader
+		this.loaderRef = loaderRef; // () => DataService
 		this.inflight = new Map();
 		this.missing = new Map(); // path -> timestamp of last failure (negative cache)
 		this.upstreamActive = 0;

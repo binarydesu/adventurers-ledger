@@ -7,6 +7,7 @@ import zlib from "node:zlib";
 import {resolveCopies, expandVersions} from "./copy.js";
 import {SOURCE_NAMES} from "../../shared/source-names.js";
 import {entKey, deepClone, crToNumber, crToPb, abilityMod} from "../../shared/util.js";
+import {BrewImages} from "./brew-images.js";
 import {buildMonsterStat, monsterListRows, speedNumbers} from "./monster-stat.js";
 
 const STRIP_PROPS = new Set([
@@ -234,6 +235,7 @@ function toAscii (str) {
 }
 
 function monsterToken (m) {
+	if (m.tokenHref?.type === "internal" && typeof m.tokenHref.path === "string") return m.tokenHref.path;
 	if (m.token?.name && m.token?.source) return `bestiary/tokens/${m.token.source}/${toAscii(m.token.name)}.webp`;
 	if (m.hasToken) return `bestiary/tokens/${m.source}/${toAscii(m.name)}.webp`;
 	return null;
@@ -248,9 +250,18 @@ function internalImagePaths (images, max = 3) {
 	return out;
 }
 
-/** {kind|name|source (lower case): [img paths]} from fluff files. */
-function buildImageIndex (fluffLists) {
+/**
+ * {kind|name|source (lower case): [img paths]} from fluff files, and from the `fluff` that an entry itself has.
+ * `entries` has the lists of these entries by kind.
+ */
+function buildImageIndex (fluffLists, entries) {
 	const out = {};
+	for (const [kind, list] of Object.entries(entries)) {
+		for (const e of list) {
+			const paths = internalImagePaths(Array.isArray(e?.fluff?.images) ? e.fluff.images : []);
+			if (paths.length) out[`${kind}|${lc(kind === "race" && e.raceName ? getSubraceName(e.raceName, e.name) : e.name)}|${lc(e.source)}`] = paths;
+		}
+	}
 	for (const [kind, list] of Object.entries(fluffLists)) {
 		const byId = new Map((list || []).map(f => [`${lc(f.name)}|${lc(f.source)}`, f]));
 		for (const f of list || []) {
@@ -301,7 +312,7 @@ function buildMonsterIndex (monsters) {
  * @param {import("./loader.js").DataLoader} loader
  * @param {{id: string, name: string, data: object}[]} brews validated homebrew documents
  */
-export async function buildCompendium (loader, brews = [], log = () => {}, {onPhase = () => {}, contentPolicy = null} = {}) {
+export async function buildCompendium (loader, brews = [], log = () => {}, {onPhase = () => {}, contentPolicy = null, imageHosts = []} = {}) {
 	const warnings = [];
 	const t0 = Date.now();
 
@@ -383,6 +394,11 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 	for (const b of books?.book || []) if (typeof b?.id === "string") official.add(lc(b.id));
 	for (const a of adventures?.adventure || []) if (typeof a?.id === "string") official.add(lc(a.id));
 	const safeBrews = [];
+	const brewImages = new BrewImages(imageHosts);
+	const brewFluff = prop => safeBrews.flatMap(b => {
+		const own = new Set((b.data?._meta?.sources || []).map(s => lc(s?.json)));
+		return (Array.isArray(b.data?.[prop]) ? b.data[prop] : []).filter(f => f && own.has(lc(f.source)));
+	});
 	for (const brew of brews) {
 		const own = (brew.data?._meta?.sources || []).map(s => lc(s?.json)).filter(Boolean);
 		const clash = own.find(s => official.has(s));
@@ -391,6 +407,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 			continue;
 		}
 		const ownSet = new Set(own);
+		brewImages.localize(brew.data);
 		for (const prop of Object.keys(raw)) {
 			const list = brew.data?.[prop];
 			if (Array.isArray(list)) push(prop, list.filter(e => e && ownSet.has(lc(e.source))), brew.id);
@@ -505,15 +522,15 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 	});
 
 	const images = buildImageIndex({
-		race: fluffRaces?.raceFluff,
-		background: fluffBackgrounds?.backgroundFluff,
-		feat: fluffFeats?.featFluff,
-		item: fluffItems?.itemFluff,
-		optionalfeature: fluffOptfeats?.optionalfeatureFluff,
-		class: fluffClassFiles.flatMap(f => f.classFluff || []),
-		subclass: fluffClassFiles.flatMap(f => f.subclassFluff || []),
-		spell: fluffSpellFiles.flatMap(f => f.spellFluff || []),
-	});
+		race: [...(fluffRaces?.raceFluff || []), ...brewFluff("raceFluff"), ...brewFluff("subraceFluff")],
+		background: [...(fluffBackgrounds?.backgroundFluff || []), ...brewFluff("backgroundFluff")],
+		feat: [...(fluffFeats?.featFluff || []), ...brewFluff("featFluff")],
+		item: [...(fluffItems?.itemFluff || []), ...brewFluff("itemFluff")],
+		optionalfeature: [...(fluffOptfeats?.optionalfeatureFluff || []), ...brewFluff("optionalfeatureFluff")],
+		class: [...fluffClassFiles.flatMap(f => f.classFluff || []), ...brewFluff("classFluff")],
+		subclass: [...fluffClassFiles.flatMap(f => f.subclassFluff || []), ...brewFluff("subclassFluff")],
+		spell: [...fluffSpellFiles.flatMap(f => f.spellFluff || []), ...brewFluff("spellFluff")],
+	}, {race: [...raw.race, ...raw.subrace], background: raw.background, feat: raw.feat, item: [...raw.item, ...raw.baseitem], optionalfeature: raw.optionalfeature, class: raw.class, subclass: raw.subclass, spell: raw.spell});
 	const nameTables = (names?.name || []).map(n => ({
 		name: n.name,
 		source: n.source,
@@ -568,7 +585,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 	collectImagePaths(out, imagePaths);
 	for (const m of monsterIndex) if (m.token) imagePaths.add(m.token);
 
-	return {bundle, json, gzip, etag, sources, monsterIndex, monsterStats, monsterList, imagePaths: [...imagePaths], warnings};
+	return {bundle, json, gzip, etag, sources, monsterIndex, monsterStats, monsterList, imagePaths: [...imagePaths], imageUrls: [...brewImages.urls], warnings};
 }
 
 /** An answer that is compressed once per build, with an ETag for the browser cache. */

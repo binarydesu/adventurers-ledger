@@ -10,6 +10,8 @@ rules. It is a web app: players need only a browser. The project ships no game c
 - Any start level from 1 to 20, and characters with more than one class.
 - Quick build and random characters.
 - The builder shows each open decision. Feat choices respect level prerequisites.
+- A window compares species, variants, classes, subclasses, feats and other options side by side.
+- Large pictures of species, classes and backgrounds, also from homebrew.
 - Weapon mastery is a list of weapon kinds with filters and the rule of each mastery property.
 
 ## Character sheet

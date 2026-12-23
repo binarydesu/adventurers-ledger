@@ -21,7 +21,7 @@ function send (msg) {
 }
 
 process.once("message", async job => {
-	const {loaderCfg, revalidate, brews, contentPolicy} = job || {};
+	const {loaderCfg, revalidate, brews, contentPolicy, imageHosts} = job || {};
 	let phase = "load";
 	let loader = null;
 	try {
@@ -29,6 +29,7 @@ process.once("message", async job => {
 		loader.forceRevalidate = Boolean(revalidate);
 		const c = await buildCompendium(loader, Array.isArray(brews) ? brews : [], message => process.send({type: "log", message}), {
 			contentPolicy,
+			imageHosts,
 			onPhase: p => {
 				phase = p;
 				process.send({type: "phase", phase: p});
@@ -38,7 +39,7 @@ process.once("message", async job => {
 		await send({
 			type: "done",
 			stats: loader.stats,
-			result: {json: c.json, gzip: c.gzip, etag: c.etag, sources: c.sources, monsterIndex: c.monsterIndex, monsterStats: c.monsterStats, monsterList: c.monsterList, imagePaths: c.imagePaths, warnings: c.warnings, counts},
+			result: {json: c.json, gzip: c.gzip, etag: c.etag, sources: c.sources, monsterIndex: c.monsterIndex, monsterStats: c.monsterStats, monsterList: c.monsterList, imagePaths: c.imagePaths, imageUrls: c.imageUrls, warnings: c.warnings, counts},
 		});
 	} catch (e) {
 		await send({type: "error", phase, message: String(e?.message || e).slice(0, 500), stats: loader?.stats || null});

@@ -9,6 +9,8 @@ import {createIndex, getAnyItem} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {equipmentLines, equipmentTypeChoices} from "../../shared/engine/equipment.js";
 import {randomCharacter} from "../../shared/engine/random-character.js";
+import {newCharacter} from "../../shared/character.js";
+import {availableOptions} from "../../shared/engine/randomize.js";
 import {seededRand} from "../helpers.mjs";
 import en from "../../client/src/i18n/en.js";
 
@@ -106,6 +108,45 @@ test("language choices: a character without a source list sees a short list", op
 				seen++;
 				assert.ok(d.options.length <= 24, `${ruleset} ${d.id} offers ${d.options.length} languages: ${d.options.map(o => o.label).join(", ")}`);
 			}
+		}
+	}
+});
+
+test("species variants: one decision each, and the variant gives what the single options gave", opts, async () => {
+	await load();
+	const problems = [];
+	let required = 0;
+	for (const [key, versions] of idx.versionsByBase) {
+		const base = idx.races.get(key);
+		if (!base || versions.length < 2) continue;
+		const ruleset = base.edition === "one" ? "2024" : "2014";
+		const run = (choices, level = 5) => evaluate({...newCharacter({ruleset, name: "A"}), species: {key}, levels: Array.from({length: level}, () => ({class: ruleset === "2024" ? "fighter|xphb" : "fighter|phb", hp: 5})), choices}, idx);
+		const open = run({});
+		const decision = open.choices.find(c => c.id === "species:version");
+		if (!decision?.missing) problems.push(`${key}: the variant is not required`);
+		required++;
+		for (const id of ["species:spells:alt", "species:resist:0"]) if (open.choices.some(c => c.id === id)) problems.push(`${key}: ${id} asks a second time`);
+		if (new Set(decision?.options.map(o => o.label.toLowerCase())).size !== versions.length) problems.push(`${key}: two variants have one label`);
+		for (const o of decision?.options || []) {
+			const done = run({"species:version": o.value});
+			for (const c of done.choices) if (c.id === "species:spells:alt" || c.id === "species:resist:0") problems.push(`${o.value}: ${c.id} asks a second time`);
+			if (/\||;/.test(o.label)) problems.push(`${o.value}: label "${o.label}"`);
+		}
+	}
+	assert.ok(required >= 15, `${required} species with variants`);
+	assert.deepEqual(problems, []);
+});
+
+test("species list: one entry for each species of a book line, the rest is marked as an older print", opts, async () => {
+	await load();
+	for (const ruleset of ["2014", "2024"]) {
+		const {species, olderSpecies} = availableOptions(idx, ruleset, POLICY);
+		assert.ok(ruleset === "2024" || olderSpecies.size > 10, `${ruleset}: ${olderSpecies.size} older prints`);
+		const shown = species.filter(r => !olderSpecies.has(r));
+		for (const r of olderSpecies) assert.ok(shown.some(x => lc(x.name) === lc(r.name)) || r.reprintedAs.some(u => shown.some(x => lc(`${x.name}|${x.source}`) === lc(u.uid || u))), `${r.name} (${r.source}) has a newer print in the list`);
+		for (const name of ["elf", "goblin", "tiefling", "kobold", "tabaxi"]) {
+			const same = shown.filter(r => lc(r.name) === name && !["psz", "lfl"].includes(lc(r.source)));
+			assert.equal(same.length, 1, `${ruleset} ${name}: ${same.map(r => r.source)}`);
 		}
 	}
 });

@@ -7,7 +7,7 @@ import {useCharacter} from "../lib/character.js";
 import {SaveConflicts} from "../components/SaveConflicts.jsx";
 import {Spinner, DiceButton, SourceBadge, DieIcon, IntField} from "../components/ui.jsx";
 import {ListDetail} from "../components/ListDetail.jsx";
-import {EntityView} from "../components/EntityView.jsx";
+import {EntityImage, EntityView} from "../components/EntityView.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {ChoiceList} from "../components/Choices.jsx";
 import {fill, pick, open, setLevel} from "@shared/engine/decisions.js";
@@ -86,10 +86,11 @@ function Preview ({result, char}) {
  * After a pick, a step shows the chosen entry in one line, with its decisions right below it.
  * "Change" opens the list again; "Show details" shows the full text.
  */
-function ChosenSummary ({name, source, meta, onChange, detail}) {
+function ChosenSummary ({name, source, meta, onChange, detail, picture}) {
 	const t = useT();
 	const [open, setOpen] = useState(false);
 	return <div className="panel chosen-summary">
+		{picture}
 		<div className="panel__body row wrap">
 			<span className="chosen-summary__check" aria-hidden="true">{"✓"}</span>
 			<b className="chosen-summary__name">{name}</b>
@@ -104,13 +105,13 @@ function ChosenSummary ({name, source, meta, onChange, detail}) {
 }
 
 /** The list while the player browses, otherwise the summary of the chosen entry. list(done) renders the list; call done() after a pick. */
-function PickStep ({chosenItem, list, detail, listLabel}) {
+function PickStep ({chosenItem, list, detail, picture = null}) {
 	const t = useT();
 	const [browsing, setBrowsing] = useState(!chosenItem);
 	useEffect(() => {
 		if (!chosenItem) setBrowsing(true);
 	}, [chosenItem]);
-	if (chosenItem && !browsing) return <ChosenSummary name={chosenItem.name} source={chosenItem.source} meta={chosenItem.meta} onChange={() => setBrowsing(true)} detail={detail(chosenItem)} />;
+	if (chosenItem && !browsing) return <ChosenSummary name={chosenItem.name} source={chosenItem.source} meta={chosenItem.meta} onChange={() => setBrowsing(true)} detail={detail(chosenItem)} picture={picture} />;
 	return <>
 		{chosenItem ? <div className="row mb"><button type="button" className="btn btn-sm" onClick={() => setBrowsing(false)}>{t("builder.keep", {name: chosenItem.name})}</button></div> : null}
 		{list(() => setBrowsing(false))}
@@ -169,7 +170,7 @@ function ClassStep ({ctx}) {
 			{multiclass ? null : <p className="small muted">{t(levels.length > 1 ? "builder.startLevelHp" : "builder.startLevelHint")}</p>}
 		</div></div> : null}
 		{!multiclass ? <PickStep chosenItem={items.find(i => i.key === firstKey) || null} detail={renderDetail}
-			list={after => <ListDetail listLabel={t("builder.step.class")} items={items} chosenKey={firstKey} onChoose={key => {
+			list={after => <ListDetail listLabel={t("builder.step.class")} items={items} entityOf={key => ({kind: "class", entity: idx.classes.get(key)})} chosenKey={firstKey} onChoose={key => {
 				choose(key);
 				after();
 			}} renderDetail={renderDetail} />} /> : null}
@@ -193,7 +194,7 @@ function BackgroundStep ({ctx}) {
 	return <>
 		{items.some(i => i.custom) ? <p className="small muted">{t("bg.customHint")}</p> : null}
 		<PickStep chosenItem={items.find(i => i.key === char.background?.key) || null} detail={item => <EntityView kind="background" entity={idx.backgrounds.get(item.key)} />}
-			list={after => <ListDetail listLabel={t("builder.step.background")} items={items} chosenKey={char.background?.key || null} onChoose={key => {
+			list={after => <ListDetail listLabel={t("builder.step.background")} items={items} entityOf={key => ({kind: "background", entity: idx.backgrounds.get(key)})} chosenKey={char.background?.key || null} onChoose={key => {
 				update(pick(char, idx, "background", key, {sourcePolicy: ctx.policy}).char);
 				after();
 			}} renderDetail={item => <EntityView kind="background" entity={idx.backgrounds.get(item.key)} />} />} />
@@ -212,10 +213,13 @@ function SpeciesStep ({ctx}) {
 	const t = useT();
 	const {idx} = useApp();
 	const {char, update, result, opts} = ctx;
-	const items = useMemo(() => opts.species.map(r => ({key: entKey(r.name, r.source), name: r.name, source: r.source, meta: r._hasSubraces ? "…" : null})).sort((a, b) => a.name.localeCompare(b.name)), [opts]);
+	const items = useMemo(() => opts.species.map(r => ({key: entKey(r.name, r.source), name: r.name, source: r.source, meta: r._hasSubraces ? "…" : null, older: opts.olderSpecies.has(r)})).sort((a, b) => a.name.localeCompare(b.name)), [opts]);
+	// The picture follows the chosen variant.
+	const variant = result.choices.find(c => c.id === "species:version" || c.id === "species:subrace")?.value;
+	const shown = idx.races.get(variant) || idx.subraces.get(variant) || idx.races.get(char.species?.key);
 	return <>
-		<PickStep chosenItem={items.find(i => i.key === char.species?.key) || null} detail={item => <EntityView kind="race" entity={idx.races.get(item.key)} />}
-			list={after => <ListDetail listLabel={t("builder.step.species")} items={items} chosenKey={char.species?.key || null} onChoose={key => {
+		<PickStep chosenItem={items.find(i => i.key === char.species?.key) || null} picture={shown ? <EntityImage key={`${shown.name}|${shown.source}`} kind="race" entity={shown} size="card" /> : null} detail={item => <EntityView kind="race" entity={idx.races.get(item.key)} />}
+			list={after => <ListDetail listLabel={t("builder.step.species")} items={items} entityOf={key => ({kind: "race", entity: idx.races.get(key)})} chosenKey={char.species?.key || null} onChoose={key => {
 				update(pick(char, idx, "species", key, {sourcePolicy: ctx.policy}).char);
 				after();
 			}} renderDetail={item => <EntityView kind="race" entity={idx.races.get(item.key)} />} />} />

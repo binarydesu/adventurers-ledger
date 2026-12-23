@@ -82,6 +82,15 @@ export function fixtureFiles () {
 		race: [
 			{name: "Testling", source: "TST", edition: "one", size: ["S", "M"], speed: 30, darkvision: 60, skillProficiencies: [{choose: {from: ["insight", "perception", "survival"]}}], feats: [{anyFromCategory: {category: ["O"], count: 1}}], entries: [{type: "entries", name: "Testling Grit", entries: ["You are hard to test."]}]},
 			{name: "Oldling", source: "TS1", edition: "classic", size: ["M"], speed: 30, ability: [{dex: 2}], languageProficiencies: [{common: true, elvish: true}], entries: [{type: "entries", name: "Dwarven Toughness", entries: ["+1 HP per level."]}]},
+			// A species that describes its variants twice: as versions, and as single options. An older book has it too.
+			{name: "Forkling", source: "TST", edition: "one", size: ["M"], speed: 30, resist: [{choose: {from: ["fire", "cold"]}}],
+				additionalSpells: [{name: "Ember", ability: "cha", known: {1: ["spark|tst#c"]}}, {name: "Frost", ability: "cha", known: {1: ["light|tst#c"]}}],
+				entries: [{type: "entries", name: "Fork Legacy", entries: ["Choose a legacy."]}, {type: "entries", name: "Forked Tongue", entries: ["You speak twice."]}],
+				_versions: [
+					{name: "Forkling; Ember Legacy", source: "TST", resist: ["fire"], additionalSpells: [{ability: "cha", known: {1: ["spark|tst#c"]}}], _mod: {entries: {mode: "replaceArr", replace: "Fork Legacy", items: {type: "entries", name: "Fork Legacy (Ember)", entries: ["You resist fire."]}}}},
+					{name: "Forkling; Frost Legacy", source: "TST", resist: ["cold"], additionalSpells: [{ability: "cha", known: {1: ["light|tst#c"]}}], _mod: {entries: {mode: "replaceArr", replace: "Fork Legacy", items: {type: "entries", name: "Fork Legacy (Frost)", entries: ["You resist cold."]}}}},
+				]},
+			{name: "Forkling", source: "TS1", reprintedAs: ["Forkling|TST"], size: ["M"], speed: 25, entries: [{type: "entries", name: "Forked Tongue", entries: ["You speak twice."]}]},
 		],
 		subrace: [{name: "High", source: "TS1", raceName: "Oldling", raceSource: "TS1", ability: [{int: 1}], additionalSpells: [{known: {1: {_: [{choose: "level=0|class=Wizard"}]}}, ability: "int"}]}],
 	};
@@ -167,13 +176,14 @@ export function fixtureFiles () {
 	files["fluff-races.json"] = {raceFluff: [
 		{name: "Testling", source: "TST", images: [{type: "image", href: {type: "internal", path: "races/TST/Testling.png"}}]},
 		{name: "Oldling", source: "TS1", images: [{type: "image", href: {type: "internal", path: "races/TS1/Oldling.png"}}]},
+		{name: "Forkling", source: "TST", images: [{type: "image", href: {type: "internal", path: "races/TST/Forkling.png"}}, {type: "image", href: {type: "internal", path: "races/TST/Forkling2.png"}}]},
 	]};
 	return files;
 }
 
 // An 8×8 PNG. "Unused.png" exists on disk, but no data entry refers to it.
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4YaOBFTEMLQkAdntLARs7+acAAAAASUVORK5CYII=", "base64");
-export const FIXTURE_IMAGES = ["races/TST/Testling.png", "races/TS1/Oldling.png", "races/TST/Unused.png"];
+export const FIXTURE_IMAGES = ["races/TST/Testling.png", "races/TST/Forkling.png", "races/TST/Forkling2.png", "races/TS1/Oldling.png", "races/TST/Unused.png"];
 
 export async function writeFixtures (dir) {
 	for (const [rel, data] of Object.entries(fixtureFiles())) {

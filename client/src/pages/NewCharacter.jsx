@@ -135,7 +135,7 @@ export function NewCharacterPage () {
 				</select>
 				<select value={lock.species} onChange={e => setLock({...lock, species: e.target.value})} aria-label={t("builder.step.species")}>
 					<option value="">{method === "random" ? t("new.anySpecies") : `${t("builder.step.species")}...`}</option>
-					{sortBy(opts.species).map(r => <option key={entKey(r.name, r.source)} value={entKey(r.name, r.source)}>{r.name} ({r.source})</option>)}
+					{sortBy(opts.species.filter(r => !opts.olderSpecies.has(r))).map(r => <option key={entKey(r.name, r.source)} value={entKey(r.name, r.source)}>{r.name} ({r.source})</option>)}
 				</select>
 				<select value={lock.bg} onChange={e => setLock({...lock, bg: e.target.value})} aria-label={t("builder.step.background")}>
 					<option value="">{method === "random" ? t("new.anyBackground") : `${t("builder.step.background")}...`}</option>

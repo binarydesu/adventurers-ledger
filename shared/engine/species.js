@@ -1,0 +1,94 @@
+// Species with a fixed set of variants ("Tiefling; Abyssal Legacy", "Dragonborn (Black)"), and species that several
+// books print. The data describes a variant twice: as an own version of the species, and as single options of the
+// species, such as a list of resistances. The player must decide only once.
+import {parseUid} from "../util.js";
+import {fitsRuleset} from "./sources.js";
+import {getEntity} from "./data-index.js";
+
+const lc = s => String(s ?? "").toLowerCase();
+const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** What a version can fix, and the base offers as an open choice. */
+const DECIDED = ["ability", "skillProficiencies", "languageProficiencies", "toolProficiencies", "weaponProficiencies", "armorProficiencies",
+	"skillToolLanguageProficiencies", "resist", "immune", "conditionImmune", "feats", "additionalSpells"];
+
+/** The own part of a version name: "Tiefling; Abyssal Legacy" gives "Abyssal Legacy". Null when the name has another form. */
+function ownPart (base, name) {
+	if (lc(name).startsWith(`${lc(base)}; `)) return name.slice(base.length + 2);
+	const inner = /^(.*?) \((.*)\)$/.exec(name);
+	if (!inner) return null;
+	if (lc(inner[1]) === lc(base)) return inner[2];
+	const outer = /^(.*?) \((.*)\)$/.exec(base);
+	return outer && lc(inner[1]) === lc(outer[1]) && lc(inner[2]).startsWith(`${lc(outer[2])}; `) ? inner[2].slice(outer[2].length + 2) : null;
+}
+
+/** The traits that only the variant has. */
+function ownTraits (base, version) {
+	const known = new Set((base.entries || []).map(e => JSON.stringify(e)));
+	return (version.entries || []).filter(e => !known.has(JSON.stringify(e)));
+}
+
+/**
+ * The data can leave the resistance of a variant open, although its text names the damage type ("Dragonborn (Chromatic;
+ * Black)"). When the own traits of the variant name exactly one of the types, the variant gives this one.
+ */
+export function settleVariant (base, version) {
+	const from = Array.isArray(version.resist) && version.resist.length === 1 ? version.resist[0]?.choose?.from : null;
+	if (!Array.isArray(from)) return version;
+	const text = lc(JSON.stringify(ownTraits(base, version)));
+	const named = from.filter(type => typeof type === "string" && /^[a-z]+$/i.test(type) && new RegExp(`(?:^|[^a-z])${lc(type)}(?:[^a-z]|$)`).test(text));
+	return named.length === 1 ? {...version, resist: named} : version;
+}
+
+/** The level at which the player makes this decision: a trait can start with "When you reach 3rd level". */
+function decisionLevel (base, version) {
+	const first = ownTraits(base, version)[0];
+	const text = typeof first === "string" ? first : (first?.entries || []).find(x => typeof x === "string");
+	const m = /^(?:when|once|starting when) you reach (?:character level (\d+)|(\d+)\w* level)/i.exec(text || "");
+	return m ? Number(m[1] || m[2]) : 1;
+}
+
+/**
+ * The variants of a species as one decision, or null.
+ * {required, group: "Legacy" | null, level, options: [{value, label, source}]}. A single version is an optional variant.
+ */
+export function speciesVariants (base, versions, keyOf) {
+	if (!versions.length) return null;
+	const parts = versions.map(v => ownPart(String(base.name), String(v.name)));
+	const required = versions.length > 1 && parts.every(Boolean);
+	// All parts end with one word, such as "Lineage": it is the name of the decision.
+	const last = required ? parts.map(p => /^(.+) (\S+)$/.exec(p)) : [];
+	const group = required && last.every(m => m && m[2] === last[0][2]) ? last[0][2] : null;
+	return {
+		required, group,
+		level: required ? Math.min(...versions.map(v => decisionLevel(base, v))) : 1,
+		options: versions.map((v, i) => ({value: keyOf(v), label: group ? last[i][1] : required ? parts[i] : v.name, source: v.source})),
+	};
+}
+
+/** The species while its variant is open: without the options that the variant decides. */
+export function withoutVariantOptions (base, versions) {
+	const out = {...base};
+	for (const key of DECIDED) if (base[key] != null && versions.some(v => !same(v[key], base[key]))) delete out[key];
+	return out;
+}
+
+/** The variant that older characters chose with the single options: the spell list, or the resistance. */
+export function variantOfOptions (base, versions, stored) {
+	const only = list => (list.length === 1 ? list[0] : null);
+	const spells = Array.isArray(base.additionalSpells) ? base.additionalSpells[Number(stored("species:spells:alt") ?? NaN)]?.name : null;
+	const bySpells = spells ? only(versions.filter(v => lc(v.name).includes(lc(spells)))) : null;
+	const resist = [].concat(stored("species:resist:0") ?? [])[0];
+	return bySpells || (typeof resist === "string" ? only(versions.filter(v => Array.isArray(v.resist) && v.resist.some(r => lc(r) === lc(resist)))) : null);
+}
+
+/** True when a newer print of this species is in the list too. */
+export function isOlderPrint (idx, ent, list) {
+	return (ent.reprintedAs || []).some(r => {
+		const uid = typeof r === "string" ? r : r?.uid;
+		const hit = uid ? getEntity(idx, "race", parseUid(uid).key) : null;
+		return Boolean(hit) && hit !== ent && list.has(hit);
+	});
+}
+
+export const speciesFits = (idx, ent, ruleset) => fitsRuleset(ent, ruleset, uid => getEntity(idx, "race", parseUid(uid).key));

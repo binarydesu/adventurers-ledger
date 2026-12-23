@@ -171,6 +171,37 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .rd__gallery { display: flex; gap: 8px; flex-wrap: wrap; }
 .rd__gallery .rd__image img { max-height: 180px; }
 .rd__note { color: var(--c-muted); }
+.picture { margin: 8px 0 12px; }
+.picture__open { display: block; max-width: 100%; cursor: zoom-in; }
+.picture__open img { display: block; max-width: 100%; border-radius: 4px; }
+.picture--large .picture__open { margin: 0 auto; }
+.picture--large .picture__open img { max-height: min(52vh, 460px); margin: 0 auto; }
+.picture--large figcaption { text-align: center; }
+.picture--small .picture__open img { max-height: 180px; }
+.picture--card { margin: 0; flex: none; width: 220px; }
+.picture--card .picture__open, .picture--card img { width: 100%; }
+.picture--card .picture__open img { height: 220px; object-fit: cover; object-position: 50% 15%; border-radius: 3px 0 0 3px; }
+.picture__more { display: flex; justify-content: center; gap: 6px; margin-top: 6px; }
+.picture__more img { display: block; width: 64px; height: 64px; object-fit: cover; border-radius: 3px; border: 2px solid transparent; }
+.picture__more [aria-pressed="true"] img { border-color: var(--c-link); }
+.modal.modal--picture { width: auto; max-width: 100%; }
+.modal--picture .modal__body { text-align: center; }
+.modal--picture img { max-width: 100%; max-height: calc(100vh - 160px); max-height: calc(100dvh - 160px); }
+.modal.modal--compare { width: min(1400px, 100%); }
+.modal--compare .modal__body { padding-top: 0; }
+.compare { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.compare thead th { position: sticky; top: 0; z-index: 1; padding: 8px 6px; background: var(--c-bg); border-bottom: 1px solid var(--c-border); text-align: left; vertical-align: top; }
+.compare thead .btn { margin-top: 4px; }
+.compare__pick { display: flex; gap: 4px; }
+.compare__pick select { flex: 1; min-width: 0; width: 100%; font-weight: 700; }
+.compare__pick .btn { margin-top: 0 !important; }
+.compare td { padding: 4px 10px 8px 6px; vertical-align: top; overflow-wrap: anywhere; }
+.compare td + td { border-left: 1px solid var(--c-border-row); }
+.compare__label th { padding: 3px 6px; background: var(--c-stripe); text-align: left; font-size: 12px; color: var(--c-muted); }
+.compare .picture__open img { max-height: 300px; }
+.compare .picture__more button { flex: 0 1 64px; min-width: 0; }
+.compare .picture__more img { width: 100%; height: auto; aspect-ratio: 1; }
+.ld__older { flex-basis: 100%; }
 .rd__ability-formula { text-align: center; }
 
 /* ---------- List + detail (5etools list pages) ---------- */
@@ -585,6 +616,12 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 	.init-row:not([data-open]) .init-row__tools { display: none; }
 	.init-row__val .init-val, .init-die, .init-row__tools .btn { min-height: 40px; }
 	.init-row__tools .btn { min-width: 38px; }
+	.picture--card { width: 120px; }
+	.picture--card .picture__open img { height: 150px; }
+	.modal-back--compare { padding: 8px 4px; }
+	.modal--compare { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+	.compare { font-size: 13px; }
+	.compare .picture__open img { max-height: 170px; }
 }
 
 /* ---------- Print ---------- */
@@ -807,6 +844,8 @@ html.night .fchip--in { background: #3d6b94; border-color: #3d6b94; }
 
 /* Chosen class, species or background in one line */
 .chosen-summary .panel__body.row { align-items: center; gap: 8px; }
+.chosen-summary:has(> .picture--card) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+.chosen-summary:has(> .picture--card) .chosen-summary__detail { grid-column: 1 / -1; }
 .chosen-summary__check { color: var(--c-success); font-weight: 700; }
 .chosen-summary__name { font-size: 16px; }
 .chosen-summary__detail { border-top: 1px solid var(--c-border-row); max-height: 60vh; overflow: auto; }
