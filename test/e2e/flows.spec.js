@@ -1,7 +1,7 @@
 // End-to-end flows in a real browser against synthetic data. Run: npm run build && npm run test:e2e
 import fs from "node:fs/promises";
 import {test, expect} from "@playwright/test";
-import {newCharacter} from "../../shared/character.js";
+import {newCharacter, newState} from "../../shared/character.js";
 import {makeFieldsPdf} from "../fixtures/make-form-pdf.mjs";
 import {FIELDS, templateFields} from "../../shared/sheet-template.js";
 import {readPdfForm} from "../../shared/pdf-form.js";
@@ -2556,6 +2556,78 @@ test("spell scrolls: a wizard copies a scroll into the spellbook and pays for it
 	await expect(poor.getByRole("button", {name: "Roll and copy"})).toBeDisabled();
 	await poor.getByRole("button", {name: "Cancel"}).click();
 	await expect(scrollRow("Veil").getByRole("spinbutton")).toHaveValue("1");
+});
+
+/** Every die shows `n`, or its rest for a smaller die. The browser rolls the dice of a character without a party. */
+const fixDice = n => page.evaluate(value => {
+	crypto.getRandomValues = list => list.fill(value - 1);
+}, n);
+
+test("effects and conditions: the numbers and rolls follow, a critical hit doubles the dice, and death saves count", async () => {
+	await importCharacter({
+		...newCharacter({ruleset: "2024", name: "Blessed Bron"}), species: {key: "testling|tst"},
+		abilities: {method: "manual", base: {str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10}},
+		levels: [1, 2, 3].map(() => ({class: "fighter|tst", hp: null})),
+		inventory: [{id: "d", ref: "dagger|tst", qty: 2, equipped: true}],
+		state: {...newState(), conditions: ["poisoned|tst"]},
+	});
+	await page.getByRole("tab", {name: "Main"}).click();
+	const panel = page.getByTestId("effects-panel");
+	const lastRoll = page.locator(".dice-panel .roll").first();
+	const ac = page.locator(".stat", {hasText: "Armor Class"}).locator(".value");
+	const before = Number(await ac.textContent());
+
+	await panel.getByRole("button", {name: "+ Effect"}).click();
+	const dialog = page.getByRole("dialog", {name: "New effect"});
+	await expect(dialog.getByRole("button", {name: "Save"})).toBeDisabled();
+	await dialog.getByLabel("Name").fill("Blessed");
+	await dialog.getByLabel("Change 1: bonus").fill("+1d4");
+	await dialog.getByRole("button", {name: "+ Add a change"}).click();
+	await dialog.getByLabel("Change 2: what").selectOption("ac");
+	await dialog.getByLabel("Change 2: bonus").fill("+1d4");
+	await expect(dialog.getByRole("button", {name: "Save"})).toBeDisabled();
+	await dialog.getByLabel("Change 2: bonus").fill("2");
+	await dialog.getByLabel("It ends").selectOption("long");
+	await dialog.getByRole("button", {name: "Save"}).click();
+	await expect(ac).toHaveText(String(before + 2));
+
+	// The attack has the die and the disadvantage of the condition, and the label names both.
+	await fixDice(20);
+	const row = page.locator(".attack-cols tr", {hasText: "Dagger"}).first();
+	await expect(row).toContainText("Off-hand");
+	await row.locator(".rollable").first().click();
+	await expect(lastRoll).toContainText("+1d4");
+	await expect(lastRoll).toContainText("Blessed, Poisoned");
+	await expect(lastRoll).toContainText("disadvantage", {ignoreCase: true});
+	await row.getByRole("button", {name: /^Critical/}).click();
+	await expect(lastRoll).toContainText("2d4+3");
+	await expect(row.getByRole("button", {name: /^Critical/})).toHaveCount(0);
+
+	// The next roll can ignore the conditions.
+	await page.getByRole("button", {name: "Ignore conditions"}).click();
+	await row.locator(".rollable").first().click();
+	await expect(lastRoll).not.toContainText("Poisoned");
+	await expect(page.getByRole("button", {name: "Ignore conditions"})).toHaveAttribute("aria-pressed", "false");
+	await panel.getByRole("button", {name: "Blessed", exact: true}).click();
+	await expect(ac).toHaveText(String(before));
+
+	// Death saves: a success, two failures for a natural 1, and 1 hit point for a natural 20.
+	const hp = page.getByRole("textbox", {name: "Current"});
+	await hp.fill("=0");
+	await hp.press("Enter");
+	const saves = page.locator(".stat", {hasText: "Death saves"});
+	const rollSave = saves.getByRole("button", {name: "Roll a death save"});
+	await fixDice(12);
+	await rollSave.click();
+	await expect(saves.locator(".pip.used")).toHaveCount(1);
+	await fixDice(1);
+	await rollSave.click();
+	await expect(saves.locator(".pip.used")).toHaveCount(3);
+	await fixDice(20);
+	await rollSave.click();
+	await expect(hp).toHaveValue("1");
+	await expect(saves).toHaveCount(0);
+	await page.reload();
 });
 
 test("print view renders", async () => {

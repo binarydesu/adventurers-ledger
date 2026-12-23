@@ -7,7 +7,7 @@ import {ABILITIES, SKILLS, abilityMod, profBonus, entKey, parseUid, progressionA
 import {classKey, subclassKey, getClassFeature, getSubclassFeature, getEntity, flexibleAbility} from "./data-index.js";
 import {makeSourceFilter, fitsRuleset, spellFitsRuleset} from "./sources.js";
 import {scrollLevel, scrollInfo} from "./scrolls.js";
-import {RESOURCE_COLUMNS, FEATURE_RESOURCES, AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
+import {RESOURCE_COLUMNS, FEATURE_RESOURCES, AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, CRITICAL_FEATURES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
 import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems, meleeOnlyMastery, isRangedWeapon, attunementLimit, itemLabel} from "./items.js";
 import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js";
 import {allowsSlots, parseAttachedSpells, prepareRule, ritualRule} from "./spell-list.js";
@@ -15,6 +15,7 @@ import {classDice} from "./class-dice.js";
 import {actionItems, actionList, rowResources, spellActions, standardActions} from "./actions.js";
 import {chargeId, itemCharges} from "./charges.js";
 import {packParts} from "./packs.js";
+import {activeEffects, conditionRules, effectValues, rollMods} from "./roll-mods.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -91,6 +92,8 @@ export class Evaluation {
 		this.featMasteries = 0;
 		this.itemSpells = [];
 		this.innateResources = [];
+		this.activeEffects = activeEffects(this.char);
+		this.conditionRules = conditionRules(this.char.state, this.ruleset, key => this.idx.conditions?.get(key)?.name || displayName(String(key).split("|")[0]));
 		this.hpLevelRolls = [];
 		this.totalLevel = Math.max(0, (this.char.levels || []).length);
 		this.pb = profBonus(Math.max(1, this.totalLevel));
@@ -1260,8 +1263,10 @@ export class Evaluation {
 		return true;
 	}
 
+	/** The numbers of the custom modifiers and of the active effects for a target. */
 	customMods (target) {
-		return (this.char.customModifiers || []).filter(m => m && m.target === target).map(m => clampInt(m.value, -99, 99, 0));
+		const fixed = (this.char.customModifiers || []).filter(m => m && m.target === target).map(m => clampInt(m.value, -99, 99, 0));
+		return [...fixed, ...effectValues(this.activeEffects, target)];
 	}
 
 	grantRuleProficiencies (rule) {
@@ -1424,6 +1429,8 @@ export class Evaluation {
 
 		// Initiative
 		let initiative = this.mod.dex + this.hasEffect(r => r.initiative).reduce((a, e) => a + e.rule.initiative(ctx), 0) + sumArr(this.customMods("initiative")) + d20Penalty;
+		// Initiative is a Dexterity check, so an effect on checks counts too.
+		initiative += sumArr(effectValues(this.activeEffects, "check"));
 		// 2024 Jack of All Trades only applies to checks that use a skill, so not to initiative.
 		if (remarkable) initiative += Math.ceil(pb / 2);
 		else if (jack && ruleset === "2014") initiative += Math.floor(pb / 2);
@@ -1444,6 +1451,7 @@ export class Evaluation {
 		hpMax = atLeastOne(ruleset === "2014" && exhaustion >= 4 ? Math.floor(hpMax / 2) : hpMax);
 
 		// Speed
+		this.stillFrom = this.conditionRules.find(c => c.rule.still)?.name || null;
 		const speed = this.computeSpeed(ac, exhaustion);
 
 		// Hit dice
@@ -1509,6 +1517,10 @@ export class Evaluation {
 			hp: {max: hpMax, whole: hpWhole, levels: this.hpLevelRolls},
 			hitDice,
 			speed,
+			speedZero: this.stillFrom,
+			effects: (Array.isArray(this.char.effects) ? this.char.effects : []).map(e => ({...e, on: this.activeEffects.includes(e)})),
+			rollMods: rollMods(this.activeEffects, this.conditionRules),
+			criticalFrom: this.named.reduce((n, f) => Math.min(n, CRITICAL_FEATURES[lc(f.name)] || 20), 20),
 			senses: Object.fromEntries(this.senses),
 			resist: [...this.resist].sort(),
 			immune: [...this.immune].sort(),
@@ -1615,6 +1627,7 @@ export class Evaluation {
 			if (exhaustion >= 5) for (const k of Object.keys(out)) out[k] = 0;
 			else if (exhaustion >= 2) for (const k of Object.keys(out)) out[k] = Math.floor(out[k] / 2);
 		}
+		if (this.stillFrom) for (const k of Object.keys(out)) if (typeof out[k] === "number") out[k] = 0;
 		return out;
 	}
 
@@ -1845,6 +1858,8 @@ export class Evaluation {
 		const martialArts = armored ? null : this.martialArtsDie();
 		const customAtk = sumArr(this.customMods("attack")) + d20Penalty;
 		const customDmg = sumArr(this.customMods("damage"));
+		const lightWeapons = this.inventory.filter(i => i.entry.equipped && isWeapon(i.item) && propertyCodes(i.item).includes("L") && (this.ruleset === "2024" || itemTypeCode(i.item) === "M"));
+		const twoWeaponFighting = this.named.some(n => lc(n.name) === "two-weapon fighting");
 		const weapons = this.inventory.filter(i => isWeapon(i.item) && (i.entry.equipped || !this.inventory.some(x => x.entry.equipped && isWeapon(x.item))));
 		for (const {entry, item, active} of weapons) {
 			const props = propertyCodes(item);
@@ -1873,6 +1888,9 @@ export class Evaluation {
 				versatile: item.dmg2 ? withMod(item.dmg2, dmgBonus) : null,
 				// A melee weapon with the Thrown property gets Thrown Weapon Fighting only when thrown.
 				thrownDamage: die && thrown && !ranged && thrownBonus ? withMod(die, dmgBonus + thrownBonus) : null,
+				// A second light weapon in the other hand: its damage gets no ability bonus without the fighting style.
+				offhand: die && lightWeapons.some(i => i.entry === entry) && (lightWeapons.length > 1 || clampInt(entry.qty, 0, 9999, 1) > 1)
+					? withMod(die, dmgBonus - (twoWeaponFighting ? 0 : Math.max(0, this.mod[ab]))) : null,
 				damageType: item.dmgType || null,
 				range: item.range || null,
 				properties: props,

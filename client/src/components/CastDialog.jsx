@@ -105,7 +105,7 @@ export function CastDialog ({cast, char, sheet, idx, setState, roll, modeOf, onC
 			</div>
 			{saves && row.dc != null ? <p><b>{t("cast.save", {dc: row.dc, ability: saves})}</b></p> : null}
 			{attack || rolls.length ? <div className="cast-rolls">
-				{attack ? <button type="button" className="btn" onClick={e => make(t("cast.attack"), {expression: d20Expr(row.attack), kind: "attack", mode: modeOf(e)})}>{t("cast.attack")} <b>{fmtMod(row.attack)}</b></button> : null}
+				{attack ? <button type="button" className="btn" onClick={e => make(t("cast.attack"), {expression: d20Expr(row.attack), kind: "attack", tags: ["spellAttack"], mode: modeOf(e)})}>{t("cast.attack")} <b>{fmtMod(row.attack)}</b></button> : null}
 				{rolls.map((r, i) => <button key={i} type="button" className="btn" onClick={() => make(rollName(t, r), {expression: r.expression, kind: r.kind === "damage" ? "damage" : "other"})}>{rollName(t, r)} <b>{r.expression}</b></button>)}
 			</div> : <p className="muted">{t("cast.noDice")}</p>}
 			{either ? <p className="small" data-testid="cast-either">{t("cast.either")}</p> : null}

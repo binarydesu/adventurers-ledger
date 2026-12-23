@@ -58,6 +58,9 @@ export function restState (char, sheet, kind, {hitDice = [], newDay = false, reg
 		s.resourcesUsed[r.id] = r.recharge === "short1" && kind === "short" ? used - 1 : 0;
 	}
 	s.pactUsed = 0;
+	// An effect ends at the rest that its player chose. A long rest also ends what a short rest ends.
+	const ends = new Set((sheet.effects || []).filter(e => e.until === kind || (e.until && kind === "long")).map(e => e.id));
+	s.activeEffects = s.activeEffects.filter(id => !ends.has(id));
 	if (newDay) newDayCharges(s, sheet, regained);
 	if (kind === "short") {
 		for (const {die, total} of hitDice) {
@@ -110,6 +113,7 @@ export function restChanges (before, after, sheet) {
 	}
 	if (a.exhaustion !== b.exhaustion) out.push({kind: "exhaustion", from: a.exhaustion, to: b.exhaustion});
 	if (a.concentration && !b.concentration) out.push({kind: "concentration", spell: a.concentration});
+	for (const e of sheet.effects || []) if (a.activeEffects.includes(e.id) && !b.activeEffects.includes(e.id)) out.push({kind: "effect", name: e.name});
 	if (a.wildShape && !b.wildShape) out.push({kind: "wildShape", name: a.wildShape.name || ""});
 	if ((a.deathSaves.success || a.deathSaves.fail) && !b.deathSaves.success && !b.deathSaves.fail) out.push({kind: "deathSaves"});
 	return out;

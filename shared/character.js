@@ -5,6 +5,7 @@ import {repairContainers} from "./engine/bags.js";
 import {CHECK_LIMIT} from "./engine/concentration.js";
 import {cleanWeight} from "./engine/own-items.js";
 import {ACTION_TYPES} from "./engine/actions.js";
+import {EFFECT_DICE_RE, isRollTarget} from "./engine/roll-mods.js";
 
 export const SCHEMA_VERSION = 1;
 
@@ -18,6 +19,8 @@ export const LIMITS = Object.freeze({
 	pools: 200,
 	poolItems: 200,
 	customModifiers: 100,
+	effects: 40,
+	effectChanges: 12,
 	customResources: 50,
 	companions: 12,
 	companionNotes: 2000,
@@ -79,7 +82,7 @@ export function newCharacter ({name = "", ruleset = "2024", sourcePolicy = null}
 }
 
 export function newState () {
-	return {hp: {current: null, temp: 0}, deathSaves: {success: 0, fail: 0}, hitDiceUsed: {}, slotsUsed: [0, 0, 0, 0, 0, 0, 0, 0, 0], pactUsed: 0, resourcesUsed: {}, conditions: [], exhaustion: 0, concentration: null, concentrationChecks: [], inspiration: false, companionHp: {}, wildShape: null};
+	return {hp: {current: null, temp: 0}, deathSaves: {success: 0, fail: 0}, hitDiceUsed: {}, slotsUsed: [0, 0, 0, 0, 0, 0, 0, 0, 0], pactUsed: 0, resourcesUsed: {}, conditions: [], exhaustion: 0, concentration: null, concentrationChecks: [], inspiration: false, activeEffects: [], companionHp: {}, wildShape: null};
 }
 
 export function migrate (doc) {
@@ -325,6 +328,14 @@ export function validateCharacter (input) {
 		return {id: str(m.id, 40, `customModifiers[${i}].id`, {allowNull: false}), target: m.target, value: int(m.value, -99, 99, `customModifiers[${i}].value`), note: str(m.note ?? null, LIMITS.shortText, `customModifiers[${i}].note`)};
 	});
 
+	// Only a character with effects gets the field.
+	if (c.effects != null) {
+		if (!Array.isArray(c.effects)) throw new ValidationError("must be an array", "effects");
+		if (c.effects.length > LIMITS.effects) throw new ValidationError("too many effects", "effects");
+		if (c.effects.length) out.effects = c.effects.map((e, i) => validateEffect(e, `effects[${i}]`));
+		if (new Set(c.effects.map(e => e.id)).size !== c.effects.length) throw new ValidationError("duplicate id", "effects");
+	}
+
 	if (!Array.isArray(c.customResources ?? [])) throw new ValidationError("must be an array", "customResources");
 	if ((c.customResources || []).length > LIMITS.customResources) throw new ValidationError("too many resources", "customResources");
 	out.customResources = (c.customResources || []).map((r, i) => {
@@ -355,13 +366,36 @@ export function validateCharacter (input) {
 	return out;
 }
 
+/** An effect that the player switches on and off: a name, when it ends, and what it changes. */
+function validateEffect (e, path) {
+	if (!isObj(e)) throw new ValidationError("invalid effect", path);
+	if (typeof e.id !== "string" || !NOTE_ID_RE.test(e.id)) throw new ValidationError("invalid id", `${path}.id`);
+	const name = str(e.name, LIMITS.name, `${path}.name`, {allowNull: false});
+	if (!Array.isArray(e.changes) || !e.changes.length || e.changes.length > LIMITS.effectChanges) throw new ValidationError(`needs 1 to ${LIMITS.effectChanges} changes`, `${path}.changes`);
+	const changes = e.changes.map((c, i) => {
+		const at = `${path}.changes[${i}]`;
+		if (!isObj(c) || typeof c.target !== "string" || !MOD_TARGETS_RE.test(c.target)) throw new ValidationError("invalid target", at);
+		if (c.dice != null) {
+			if (typeof c.dice !== "string" || !EFFECT_DICE_RE.test(c.dice) || !isRollTarget(c.target)) throw new ValidationError("invalid dice", at);
+			return {target: c.target, dice: c.dice};
+		}
+		if (c.mode != null) {
+			if (!["advantage", "disadvantage"].includes(c.mode) || !isRollTarget(c.target) || c.target === "damage") throw new ValidationError("invalid roll mode", at);
+			return {target: c.target, mode: c.mode};
+		}
+		return {target: c.target, value: int(c.value, -99, 99, `${at}.value`)};
+	});
+	return {id: e.id, name, until: ["short", "long"].includes(e.until) ? e.until : null, changes};
+}
+
 /** Whether the character still has what a counter of the play state belongs to. Counters of the rules always count. */
 function hasOwner (char) {
 	const ids = list => new Set((Array.isArray(list) ? list : []).map(e => e?.id));
-	const [items, own, companions] = [ids(char.inventory), ids(char.customResources), ids(char.companions)];
+	const [items, own, companions, effects] = [ids(char.inventory), ids(char.customResources), ids(char.companions), ids(char.effects)];
 	return {
 		resource: key => (key.startsWith("item:") ? items.has(key.slice(5)) : key.startsWith("custom:") ? own.has(key.slice(7)) : true),
 		companion: id => companions.has(id),
+		effect: id => effects.has(id),
 	};
 }
 
@@ -373,7 +407,8 @@ export function pruneState (state, char) {
 	if (!isObj(state)) return state;
 	const has = hasOwner(char);
 	const keep = (map, test) => (isObj(map) ? Object.fromEntries(Object.entries(map).filter(([k]) => test(k))) : map);
-	return {...state, resourcesUsed: keep(state.resourcesUsed, has.resource), companionHp: keep(state.companionHp, has.companion)};
+	const active = Array.isArray(state.activeEffects) ? {activeEffects: state.activeEffects.filter(has.effect)} : {};
+	return {...state, ...active, resourcesUsed: keep(state.resourcesUsed, has.resource), companionHp: keep(state.companionHp, has.companion)};
 }
 
 /**
@@ -383,7 +418,7 @@ export function pruneState (state, char) {
  */
 export function validateState (s, owner = null) {
 	const over = (map, limit) => isObj(map) && Object.keys(map).length > limit;
-	if (owner && isObj(s) && (over(s.resourcesUsed, 200) || over(s.companionHp, LIMITS.companions))) s = pruneState(s, owner);
+	if (owner && isObj(s) && (over(s.resourcesUsed, 200) || over(s.companionHp, LIMITS.companions) || (Array.isArray(s.activeEffects) && s.activeEffects.length > LIMITS.effects))) s = pruneState(s, owner);
 	const st = isObj(s) ? s : {};
 	const out = newState();
 	if (isObj(st.hp)) {
@@ -417,6 +452,10 @@ export function validateState (s, owner = null) {
 	out.exhaustion = int(st.exhaustion ?? 0, 0, 10, "state.exhaustion");
 	out.concentration = st.concentration == null ? null : key(st.concentration, "state.concentration");
 	out.inspiration = bool(st.inspiration);
+	if (Array.isArray(st.activeEffects)) {
+		if (st.activeEffects.length > LIMITS.effects) throw new ValidationError("too many effects", "state.activeEffects");
+		out.activeEffects = [...new Set(st.activeEffects.filter(id => typeof id === "string" && NOTE_ID_RE.test(id)))];
+	}
 	if (isObj(st.companionHp)) {
 		const entries = Object.entries(st.companionHp);
 		if (entries.length > LIMITS.companions) throw new ValidationError("too many companions", "state.companionHp");

@@ -389,7 +389,7 @@ export function exportFoundryActor (char, result, idx) {
 		abilities: {method: char.abilities?.method, base: char.abilities?.base, ...(Array.isArray(char.abilities?.rolled) ? {rolled: char.abilities.rolled} : {})},
 		species: char.species?.key ?? null, background: char.background?.key ?? null, backgroundCustomName: char.background?.customName ?? null,
 		levels: char.levels, subclasses: char.subclasses, choices: char.choices, pools: char.pools,
-		customModifiers: char.customModifiers, customResources: char.customResources, ...(char.copiedSpells ? {copiedSpells: char.copiedSpells} : {}),
+		customModifiers: char.customModifiers, ...(char.effects?.length ? {effects: char.effects} : {}), customResources: char.customResources, ...(char.copiedSpells ? {copiedSpells: char.copiedSpells} : {}),
 		details: {allies: d.allies ?? null, notes: d.notes ?? null, player: d.player ?? null},
 	};
 

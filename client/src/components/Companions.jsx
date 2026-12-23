@@ -10,10 +10,11 @@ import {Entries} from "./Entries.jsx";
 import {HpField} from "./HpField.jsx";
 import {FilterList} from "./FilterList.jsx";
 import {decodeMonsterList, allowedMonsters, monsterRow, monsterColumns, monsterFilterDefs, wildShapePreset} from "../lib/monster-list.js";
-import {ABILITIES, abilityMod, fmtMod, displayName} from "@shared/util.js";
+import {ABILITIES, DAMAGE_TYPES, abilityMod, fmtMod, displayName} from "@shared/util.js";
 import {d20Expr} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {hpSnapshot, noteHit} from "@shared/engine/concentration.js";
+import {resistedDamage} from "@shared/engine/damage.js";
 import {LIMITS} from "@shared/character.js";
 import {
 	COMPANION_ROLES, companionHp, changeCompanionHp, monsterAttacks, formExtras, plainEntry, wildShapeInfo, formProblems,
@@ -256,7 +257,7 @@ function CompanionCard ({comp, char, update, setState, roll, modeOf, readOnly, c
 				<b>{t("sheet.hp")}</b>
 				{canEditState
 					? <span className="companion__hp-fields">
-						<HpField value={hp.current} label={`${t("sheet.hpCurrent")}: ${comp.name}`} title={t("sheet.hpInputHelp")} onApply={op => hpChange(op.kind)(op.n)} />
+						<HpField value={hp.current} label={`${t("sheet.hpCurrent")}: ${comp.name}`} title={t("sheet.hpInputHelp")} onApply={op => (op.type ? false : hpChange(op.kind)(op.n))} />
 						<span className="small muted">/ {hp.max}</span>
 						<label className="row small">{t("sheet.tempHp")} <IntField min={0} max={9999} value={hp.temp} aria-label={`${t("sheet.tempHp")}: ${comp.name}`} onCommit={hpChange("setTemp")} /></label>
 					</span>
@@ -405,7 +406,12 @@ export function WildShapePanel ({char, result, setState, roll, modeOf, canEditSt
 }
 
 /** Replaces the hit point box while a form with its own pool is active. */
-export function FormHpBox ({char, sheet, setState, t}) {
+/** The plain damage types of a line such as "fire, cold". A part with a condition does not count. */
+const plainTypes = text => String(text || "").split(/[,;]/).map(x => x.trim().toLowerCase()).filter(x => DAMAGE_TYPES.includes(x));
+
+/** `form` is the stat block of the form, or null. Its resistances count beside those of the character. */
+export function FormHpBox ({char, sheet, form = null, setState, t}) {
+	const [resist, immune] = [plainTypes(form?.resist), plainTypes(form?.immune)];
 	const {toast} = useApp();
 	const st = char.state;
 	const ws = st.wildShape;
@@ -425,7 +431,11 @@ export function FormHpBox ({char, sheet, setState, t}) {
 	});
 	// The same typed field as for the own hit points. A form has no temporary hit points of its own.
 	const apply = op => {
-		if (op.kind === "damage") damage(op.n);
+		if (op.kind === "damage") {
+			const hit = resistedDamage(op.n, op.type, {resist: [...sheet.resist, ...resist], immune: [...sheet.immune, ...immune]});
+			if (hit.reason) toast(t(`sheet.damage.${hit.reason}`, {n: op.n, type: displayName(op.type), damage: hit.damage}), "info");
+			damage(hit.damage);
+		}
 		else if (op.kind === "heal") heal(op.n);
 		else if (op.kind !== "set") return false;
 		else if (op.n < ws.hp) damage(ws.hp - op.n, false);

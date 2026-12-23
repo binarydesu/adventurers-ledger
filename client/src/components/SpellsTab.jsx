@@ -61,12 +61,12 @@ function SpellOrigin ({row, t}) {
  * The attack roll of a spell, and the numbers that the head of the box does not give: another spellcasting
  * ability has another save DC and spell attack. A spell with an unknown ability has no numbers.
  */
-function SpellNumbers ({sp, row, roll, t}) {
+function SpellNumbers ({sp, row, roll, modeOf, t}) {
 	const attack = Boolean(sp.spellAttack?.length) && row.attack != null;
 	const save = Boolean(sp.savingThrow?.length) && row.differs && row.dc != null;
 	if (!attack && !save) return null;
 	return <span className={`spell-nums${row.differs ? " spell-nums--differs" : ""}`}>
-		{attack ? <button type="button" className="btn btn-xs" aria-label={t("sheet.spellAttackRoll", {name: sp.name})} onClick={() => roll({expression: d20Expr(row.attack), label: `${sp.name} (spell attack)`, kind: "attack"})}>{fmtMod(row.attack)}</button> : null}
+		{attack ? <button type="button" className="btn btn-xs" aria-label={t("sheet.spellAttackRoll", {name: sp.name})} onClick={e => roll({expression: d20Expr(row.attack), label: `${sp.name} (spell attack)`, kind: "attack", tags: ["spellAttack"], mode: modeOf(e)})}>{fmtMod(row.attack)}</button> : null}
 		{save ? <span className="spell-nums__dc">{t("sheet.dcShort", {dc: row.dc})}</span> : null}
 		{row.differs ? <span className="spell-nums__ability">{row.ability.toUpperCase()}</span> : null}
 	</span>;
@@ -76,7 +76,7 @@ function SpellNumbers ({sp, row, roll, t}) {
  * One table with the level groups of a box. `show` says which of the optional columns the tab needs. It is the
  * same for every box, so that all tables have the same columns.
  */
-function SpellTable ({groups, block = null, show, concentration, onShow, onConcentrate, onCast, roll, t, idx}) {
+function SpellTable ({groups, block = null, show, concentration, onShow, onConcentrate, onCast, roll, modeOf, t, idx}) {
 	if (!groups.length) return null;
 	const columns = [
 		...(show.cast ? [{id: "cast", label: t("cast.column")}] : []),
@@ -99,7 +99,7 @@ function SpellTable ({groups, block = null, show, concentration, onShow, onConce
 					<td className="col-name spell-table__name"><div className="spell-cell"><button type="button" className="rd__ref" onClick={() => onShow(sp)}>{sp.name}</button></div></td>
 					<td className="col-time"><CastingTime sp={sp} t={t} /></td>
 					<td className="col-props"><SpellProps sp={sp} concentrating={concentration === row.key} onConcentrate={() => onConcentrate(row.key)} t={t} /></td>
-					{show.roll ? <td className="col-roll"><SpellNumbers sp={sp} row={row} roll={roll} t={t} /></td> : null}
+					{show.roll ? <td className="col-roll"><SpellNumbers sp={sp} row={row} roll={roll} modeOf={modeOf} t={t} /></td> : null}
 					{show.from ? <td className="col-from">{row.from ? <SpellOrigin row={row} t={t} /> : null}</td> : null}
 					<td className="col-source"><SourceBadge source={sp.source} /></td>
 				</tr>;
@@ -178,7 +178,7 @@ export function SpellsTab ({char, sheet, result, setState, update, policy, roll,
 			setConcentration(s, s.concentration === key ? null : key);
 		}),
 		onCast: casting.open,
-		roll, t, idx,
+		roll, modeOf, t, idx,
 	};
 	if (!sc.classes.length && !other) return <p className="muted">{t("builder.spellsNone")}</p>;
 	const book = books.find(b => b.classKey === openBook);
@@ -208,7 +208,7 @@ export function SpellsTab ({char, sheet, result, setState, update, policy, roll,
 		})} /></div></div> : null}
 		{boxes.map(({block: b, groups}) => <div key={b.classKey} className="panel spell-box">
 			<div className="panel__head"><h3 className="panel__title">{b.className}</h3>
-				<span className="small">{t("sheet.spellDc")} <b>{b.dc}</b> · {t("sheet.spellAttack")} <button className="rollable" onClick={() => roll({expression: d20Expr(b.attack), label: `${b.className} spell attack`, kind: "attack"})}><b>{fmtMod(b.attack)}</b></button> · {b.ability.toUpperCase()}</span>
+				<span className="small">{t("sheet.spellDc")} <b>{b.dc}</b> · {t("sheet.spellAttack")} <button className="rollable" onClick={e => roll({expression: d20Expr(b.attack), label: `${b.className} spell attack`, kind: "attack", tags: ["spellAttack"], mode: modeOf(e)})}><b>{fmtMod(b.attack)}</b></button> · {b.ability.toUpperCase()}</span>
 			</div>
 			<div className="panel__body">
 				<SpellTable groups={groups} block={b} {...table} />

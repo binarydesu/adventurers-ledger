@@ -100,6 +100,16 @@ export function rollDice (expression, opts = {}) {
 	return {expression: normaliseExpression(expression), mode: usedMode ? mode : "normal", total, parts, natural};
 }
 
+/** The expression of a critical hit: each number of dice doubles, and the other numbers stay. "1d8+3" gives "2d8+3". */
+export function criticalDice (expression) {
+	return parseDice(expression).map((t, i) => {
+		const sign = t.sign < 0 ? "-" : i ? "+" : "";
+		if (t.type === "const") return `${sign}${t.value}`;
+		const count = Math.min(DICE_LIMITS.maxCount, 2 * t.count);
+		return `${sign}${count}d${t.faces}${t.keep ? `${t.keep.mode}${t.keep.n}` : ""}`;
+	}).join("");
+}
+
 export function normaliseExpression (expression) {
 	return String(expression).replace(/\s+/g, "").replace(/−/g, "-").toLowerCase();
 }
