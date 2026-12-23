@@ -12,7 +12,8 @@ import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, i
 import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js";
 import {allowsSlots, grantUsage, parseAttachedSpells, prepareRule, ritualRule} from "./spell-list.js";
 import {classDice} from "./class-dice.js";
-import {settleVariant, speciesVariants, withoutVariantOptions, variantOfOptions} from "./species.js";
+import {settleVariant, speciesTraits, speciesVariants, withoutVariantOptions, variantOfOptions} from "./species.js";
+import {textGrants} from "./text-grants.js";
 import {actionItems, actionList, rowResources, spellActions, standardActions} from "./actions.js";
 import {chargeId, itemCharges} from "./charges.js";
 import {packParts} from "./packs.js";
@@ -62,6 +63,9 @@ const MAX_LISTED_SPELLS = 60;
 
 /** Choice ids are stable strings; values are stored in character.choices[id]. */
 /** Text of a feature that gives a resistance only for a time. */
+/** How many entries the player can add for what the game master gives. */
+const EXTRA_LIMIT = 40;
+const dieFaces = die => Number(String(die).split("d")[1]) || 0;
 const FOR_A_TIME = /\b(while|until|as a reaction|bonus action|for (the next )?(\d+|one|a) (minute|hour|round|turn)s?)\b/i;
 
 export class Evaluation {
@@ -88,6 +92,7 @@ export class Evaluation {
 		this.classLevels = new Map(); // classKey -> level
 		this.classOrder = [];
 		this.subclassByClass = new Map();
+		this.textEffects = []; // {name, rules?, armorClass?, unarmed?} that an optional feature has only in its text
 		this.optPools = []; // {id, label, types, limit, origin}
 		this.expertiseGrants = []; // {count, from?, origin}
 		// Weapon Mastery: the kinds of each class, by class key, and those that a feat adds. They add up.
@@ -231,6 +236,22 @@ export class Evaluation {
 		const id = `${idPrefix}:gain:${slug(ent.name)}`;
 		this.applyAbility(ent.ability, id, origin);
 		this.applyGrants(this.withLastingDefenses(ent), id, origin);
+	}
+
+	/**
+	 * An optional feature with all that it gives. `pick` is 1 for the first time, and more for a feature that the player
+	 * takes again. The fields of the data count first. The text counts for the fields that the data leaves empty.
+	 */
+	gainOption (of, idPrefix, origin, extra, pick = 1) {
+		const text = textGrants(of);
+		const grants = pick === 1 ? text.first : text.again;
+		const ent = pick === 1 ? {...grants, ...of} : grants;
+		if (pick === 1) this.addFeature(of, origin, extra);
+		this.applyAdditionalSpells(ent.additionalSpells, idPrefix, origin, {entries: of.entries});
+		if (pick === 1) this.applyAbility(of.ability, idPrefix, origin);
+		this.applyGrants(ent, idPrefix, origin);
+		for (const mode of grants.speeds || []) if (typeof this.speed[mode] !== "number") this.speed[mode] = "walk";
+		if (grants.rules || grants.armorClass || grants.unarmed) this.textEffects.push({name: of.name, rules: grants.rules || [], armorClass: grants.armorClass || null, unarmed: grants.unarmed || null});
 	}
 
 	/** A resistance that a feature gives only for a time is not on the sheet all the time. The notes name it. */
@@ -801,8 +822,14 @@ export class Evaluation {
 		this.applyFeatGrants(race.feats, P, origin, 1);
 		this.applyAdditionalSpells(race.additionalSpells, P, origin, {currentLevel: Math.max(1, this.totalLevel), entries: race.entries});
 
+		const traits = speciesTraits(race, this.idx);
+		if (traits) this.processSpeciesTraits(race, traits, origin);
+		for (const op of race.optionalfeatureProgression || []) this.registerOptPool(op, "species", Math.max(1, this.totalLevel), origin);
+
 		const FLUFF_TRAITS = new Set(["age", "alignment", "size", "languages", "speed", "creature type", "ability score increase", "ability score increases"]);
 		for (const ent of race.entries || []) {
+			// The list of the usual traits is no trait: the ones that the player chose stand on their own.
+			if (traits && /\{@optfeature |\|optionalfeatures\|/.test(JSON.stringify(ent))) continue;
 			if (ent?.name && !FLUFF_TRAITS.has(lc(ent.name))) this.features.push({name: ent.name, source: race.source, origin, entries: ent.entries || [], speciesTrait: true});
 		}
 		// A lineage picked as a spell alternative (e.g. 2024 elf "Drow") also has the other effects of the
@@ -816,6 +843,44 @@ export class Evaluation {
 				const vs = typeof ver.speed === "number" ? ver.speed : ver.speed?.walk;
 				if (typeof vs === "number") this.speed.walk = Math.max(this.speed.walk, vs);
 			}
+		}
+	}
+
+	/** A species that the player builds from a list of traits. The usual traits are only a suggestion (see species.js). */
+	processSpeciesTraits (race, traits, origin) {
+		let limit = traits.count;
+		if (traits.fewer && (!traits.fewer.small || this.size === "S")) {
+			const walk = Number(this.speed.walk) || 30;
+			const v = this.choose({id: "species:slower", type: "alt", labelKey: "choice.slower", origin, optional: true, fallback: 0, options: [
+				{value: 0, label: `${walk} ft.`, labelKey: "choice.slower.option", params: {speed: walk, n: limit}},
+				{value: 1, label: `${walk - traits.fewer.feet} ft.`, labelKey: "choice.slower.option", params: {speed: walk - traits.fewer.feet, n: limit + 1}},
+			]});
+			if (v === 1) {
+				this.speed.walk = walk - traits.fewer.feet;
+				limit++;
+			}
+		}
+		const id = "species:traits";
+		const raw = new Set((Array.isArray(this.char.pools?.[id]) ? this.char.pools[id] : []).map(String));
+		const options = [];
+		for (const of of this.idx.optionalfeatures.values()) {
+			if (!(of.featureType || []).some(x => traits.types.includes(lc(x))) || !this.allowSource(of.source) || !this.fits(of, "optionalfeature")) continue;
+			const key = entKey(of.name, of.source);
+			const entity = {kind: "optionalfeature", key};
+			options.push({value: key, label: of.name, source: of.source, entity});
+			// A trait whose text has an effect for a further pick can stand on the list again.
+			const {times} = textGrants(of);
+			for (let n = 2, prev = key; n <= times && raw.has(prev); prev = `${key}*${n}`, n++) options.push({value: `${key}*${n}`, label: `${of.name} (×${n})`, source: of.source, entity});
+		}
+		options.sort((a, b) => a.label.localeCompare(b.label));
+		const value = this.poolValue(id, options, limit).slice(0, limit);
+		const offered = new Set(options.map(o => o.entity.key));
+		const suggested = traits.suggested.filter(k => offered.has(k.split("*")[0]));
+		this.pools.push({id, kind: "optionalfeature", labelKey: "pool.speciesTraits", params: {name: race.name}, limit, options, value, origin, types: traits.types, suggested});
+		for (const v of value) {
+			const [key, again] = v.split("*");
+			const of = this.idx.optionalfeatures.get(key);
+			this.gainOption(of, `species:trait:${slug(v)}`, origin, {optionalfeature: true, speciesTrait: true}, Number(again) || 1);
 		}
 	}
 
@@ -851,6 +916,7 @@ export class Evaluation {
 		this.applyGrants(bg.skillToolLanguageProficiencies ? {...bg, languageProficiencies: null, toolProficiencies: null} : bg, P, origin);
 		if (older2024 && !bg.feats) this.applyFeatGrants([{anyFromCategory: {category: ["O"], count: 1}}], P, origin, 1);
 		else this.applyFeatGrants(bg.feats, P, origin, 1);
+		for (const op of bg.optionalfeatureProgression || []) this.registerOptPool(op, P, Math.max(1, this.totalLevel), origin);
 		// 2014 custom background: the feature of any background.
 		if (bg._custom && this.ruleset === "2014") {
 			const options = [...this.idx.backgrounds.values()]
@@ -1206,15 +1272,44 @@ export class Evaluation {
 				const of = this.idx.optionalfeatures.get(key);
 				if (!of) return;
 				const origin = {type: "optionalfeature", name: of.name, pool: pool.name, from: pool.origin};
-				this.addFeature(of, origin, {optionalfeature: true});
 				const P = `optf:${slug(key)}`;
-				this.applyAdditionalSpells(of.additionalSpells, P, origin, {entries: of.entries});
-				this.applyAbility(of.ability, P, origin);
-				this.applyGrants(of, P, origin);
+				this.gainOption(of, P, origin, {optionalfeature: true});
 				this.chooseProgressionFeats(of, P, {...origin, charLevel: Math.max(1, this.totalLevel)}, this.totalLevel, progression => progressionAt(progression, Math.max(1, this.totalLevel)));
 				for (const op of of.optionalfeatureProgression || []) this.registerOptPool(op, `optf|${i}`, Math.max(1, this.totalLevel), origin);
 			});
 		}
+	}
+
+	/**
+	 * What the game master gives outside of the rules for a level: a boon, a transformation, a milestone, a feat. Many
+	 * books have option lists that no class opens. The player adds the entry here, and it works like every other one.
+	 */
+	processExtras () {
+		const open = (id, labelKey, kind, list) => {
+			const raw = Array.isArray(this.char.pools?.[id]) ? [...new Set(this.char.pools[id].map(String))].slice(0, EXTRA_LIMIT) : [];
+			let options = null;
+			const engine = this;
+			const pool = {id, kind, labelKey, limit: EXTRA_LIMIT, optional: true, value: [], origin: {type: "extra"}, get options () {
+				return (options ||= list(engine));
+			}};
+			if (raw.length) {
+				const known = new Set(pool.options.map(o => o.value));
+				pool.value = raw.filter(v => known.has(v));
+			}
+			this.pools.push(pool);
+			return pool.value;
+		};
+		const taken = new Set(this.pools.filter(p => p.kind === "optionalfeature").flatMap(p => p.value));
+		const from = {type: "extra"};
+		const options = open("extra:options", "pool.extraOptions", "optionalfeature", e => [...e.idx.optionalfeatures.values()]
+			.filter(of => e.allowSource(of.source) && e.fits(of, "optionalfeature") && !taken.has(entKey(of.name, of.source)))
+			.map(of => ({value: entKey(of.name, of.source), label: of.name, source: of.source, entity: {kind: "optionalfeature", key: entKey(of.name, of.source)}}))
+			.sort((a, b) => a.label.localeCompare(b.label)));
+		for (const key of options) {
+			const of = this.idx.optionalfeatures.get(key);
+			this.gainOption(of, `extra:${slug(key)}`, {type: "optionalfeature", name: of.name, from}, {optionalfeature: true});
+		}
+		for (const key of open("extra:feats", "pool.extraFeats", "feat", e => e.featOptions(null, 20))) this.featQueue.push({key, originId: `extra:${slug(key)}`, origin: from, level: 20});
 	}
 
 	/** Validated pool selection from character.pools[id]. */
@@ -1243,16 +1338,18 @@ export class Evaluation {
 		this.processSubclassExtras();
 		this.processFeatQueue();
 		this.processOptionalFeatures();
+		this.processExtras();
 		this.processFeatQueue();
 		this.processInventory();
 		this.computeAbilities();
 		this.checkBaseScores();
 		this.checkPrereqs();
 		this.collectNamedEffects();
+		this.addTextEffects();
 		this.computeProficiencyPools();
 		const sheet = this.computeSheet();
 		// A Pool is open when it holds fewer values than its limit allows. Same flag as a Choice.
-		for (const p of this.pools) p.missing = p.value.length < Math.min(p.limit, p.options.length);
+		for (const p of this.pools) p.missing = !p.optional && p.value.length < Math.min(p.limit, p.options.length);
 		const pending = this.choices.filter(c => c.missing).length + this.pools.filter(p => p.missing).length;
 		return {
 			ruleset: this.ruleset,
@@ -1401,6 +1498,11 @@ export class Evaluation {
 				break;
 			}
 		}
+	}
+
+	/** The effects that stand only in the text of an optional feature work like the ones of curated.js. */
+	addTextEffects () {
+		for (const {name, rules} of this.textEffects) for (const rule of rules) this.effects.push({rule, named: {name, origin: "optionalfeature", cls: null, classKey: null}});
 	}
 
 	computeProficiencyPools () {
@@ -1678,6 +1780,9 @@ export class Evaluation {
 				if (!parsed) continue;
 				const v = parsed.base + (parsed.ability ? this.mod[parsed.ability] : 0) + shieldBonus + otherBonus + flat;
 				candidates.push({label: n.name, value: v});
+			}
+			for (const {name, armorClass} of this.textEffects) {
+				if (armorClass) candidates.push({label: name, value: armorClass.base + this.mod[armorClass.ability] + shieldBonus + otherBonus + flat});
 			}
 		}
 		if (shield && !this.prof.armor.has("shield")) this.warn("warn.shieldProficiency", {});
@@ -1996,8 +2101,9 @@ export class Evaluation {
 			});
 		}
 		// Unarmed strike
-		const uab = martialArts && this.mod.dex > this.mod.str ? "dex" : "str";
-		const udie = martialArts || null;
+		const natural = this.textEffects.find(e => e.unarmed)?.unarmed || null;
+		const uab = (martialArts || natural?.dex) && this.mod.dex > this.mod.str ? "dex" : "str";
+		const udie = [martialArts, natural?.die].filter(Boolean).sort((a, b) => dieFaces(b) - dieFaces(a))[0] || null;
 		out.push({id: "unarmed", name: "Unarmed Strike", ability: uab, proficient: true, toHit: this.mod[uab] + this.pb + customAtk, damage: udie ? withMod(udie, this.mod[uab] + customDmg) : String(Math.max(1, 1 + this.mod.str + customDmg)), damageType: "B", properties: [], mastery: [], unarmed: true});
 		return out;
 	}

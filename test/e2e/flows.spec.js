@@ -1380,6 +1380,80 @@ test("homebrew: the data check tells the uploader and the player what the app ca
 	}
 });
 
+test("builder: a species from a list of traits, and options from the game master", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const trait = (name, text) => ({name, source: "KinBook", featureType: ["KIN"], entries: [text]});
+	const optionalfeature = [
+		trait("Quiet Feet", "You have proficiency in the Stealth skill."), trait("Stone Hide", "When you are not wearing armor, your AC is equal to 15 + your Dexterity modifier."), trait("Far Step", "Your Speed increases by 10 feet."),
+		{name: "Ash Crown", source: "KinBook", featureType: ["ASH"], entries: ["You have resistance to fire damage."]},
+	];
+	const race = [{name: "Mirefolk", source: "KinBook", edition: "one", size: ["M"], speed: 30, entries: [
+		{type: "inset", name: "Usual Mirefolk Traits", entries: [{type: "list", items: ["{@optfeature Quiet Feet|KinBook}", "{@optfeature Far Step|KinBook}"]}]},
+		{type: "entries", name: "Trait Selection", entries: ["You can swap them for {@filter any of the traits|optionalfeatures|source=KinBook|feature type=KIN}, building your character around any two traits."]},
+	]}];
+	const json = JSON.stringify({_meta: {sources: [{json: "KinBook", abbreviation: "KIN", full: "Kin Book"}], edition: "one", optionalFeatureTypes: {KIN: "Kin Trait", ASH: "Ash Boon"}}, race, optionalfeature});
+	const res = await page.request.post("/api/homebrew", {headers, data: {json, name: "Kin Book"}});
+	expect(res.status()).toBe(201);
+	const {id} = (await res.json()).homebrew;
+	try {
+		await expect.poll(async () => (await page.request.get(`/api/homebrew/${id}/findings`)).status()).toBe(200);
+		await page.goto("/#/");
+		await page.reload();
+		await importCharacter({schema: 1, name: "Moss Kin", ruleset: "2024", species: {key: "mirefolk|kinbook"}, background: {key: "sentinel|tst"}, levels: [{class: "fighter|tst", hp: 10}]});
+		const sheet = page.url();
+		await page.goto(sheet.replace(/\/sheet.*$/, "/build/species"));
+		const traits = page.locator(".choice[data-choice='species:traits']");
+		await expect(traits).toContainText("0 / 2");
+		await traits.getByRole("button", {name: "Take the usual traits"}).click();
+		await expect(traits).toContainText("2 / 2");
+		await expect(page.locator(".builder")).toContainText("40 ft.");
+		await chip(traits, "Far Step ✕").click();
+		await expect(traits.getByRole("button", {name: "Take the usual traits"})).toBeVisible();
+		await chip(traits, "Stone Hide").click();
+		await expect(traits).toContainText("2 / 2");
+
+		await page.goto(sheet.replace(/\/sheet.*$/, "/build/spells"));
+		const extras = page.getByTestId("extras");
+		await extras.getByRole("button", {name: "Add: Boons, transformations and other options"}).click();
+		await chip(extras, "Ash Crown").click();
+		await expect(chip(extras, "Ash Crown ✕")).toBeVisible();
+		await page.waitForTimeout(1500);
+
+		await page.goto(sheet);
+		await page.reload();
+		await page.getByRole("tab", {name: "Features"}).click();
+		for (const name of ["Quiet Feet", "Stone Hide", "Ash Crown"]) await expect(page.getByText(name, {exact: true}).first()).toBeVisible();
+		await expect(page.getByText("Usual Mirefolk Traits")).toHaveCount(0);
+	} finally {
+		await page.request.delete(`/api/homebrew/${id}`, {headers});
+	}
+});
+
+test("app: a page that opens while the server builds the data waits for them", async () => {
+	const states = ["loading", "error", "refreshing"];
+	await page.route("**/api/session", async route => {
+		const response = await route.fetch();
+		const data = states.shift();
+		await route.fulfill({response, json: data ? {...await response.json(), data} : await response.json()});
+	});
+	let loads = 0;
+	const count = request => (loads += request.url().endsWith("/api/data/compendium") ? 1 : 0);
+	page.on("request", count);
+	try {
+		await page.goto("/#/");
+		await page.reload();
+		await expect(page.getByText("Loading rules data...")).toBeVisible();
+		await expect(page.getByText("The server could not load the rules data.")).toBeVisible();
+		await page.getByRole("button", {name: "Try again"}).click();
+		await expect(page.locator(".cards").first()).toBeVisible();
+		// The data from before the refresh first, and then the new ones.
+		await expect.poll(() => loads).toBe(2);
+	} finally {
+		page.off("request", count);
+		await page.unroute("**/api/session");
+	}
+});
+
 test("homebrew: select several files, switch them off and on, and delete them in one step", async () => {
 	// Own files for this test. The files of the tests above stay: later tests use them.
 	const headers = {"X-Requested-With": "ledger"};

@@ -10,7 +10,7 @@ import {warningText} from "../components/Findings.jsx";
 import {ListDetail} from "../components/ListDetail.jsx";
 import {EntityImage, EntityView} from "../components/EntityView.jsx";
 import {Entries} from "../components/Entries.jsx";
-import {ChoiceList} from "../components/Choices.jsx";
+import {ChoiceList, PoolCard} from "../components/Choices.jsx";
 import {fill, pick, open, setLevel} from "@shared/engine/decisions.js";
 import {availableOptions, assignArray, STANDARD_ARRAY, classAbilityPriority} from "@shared/engine/randomize.js";
 import {equipmentLines, equipmentTypeChoices, replaceStartingEquipment, itemGroupChoices, itemRefName, humanizeEquipmentType} from "@shared/engine/equipment.js";
@@ -26,6 +26,8 @@ export const STEPS = ["class", "background", "species", "abilities", "equipment"
 
 /** Which builder step a choice or pool belongs to. */
 export function stepOf (c) {
+	if ((c.origin?.type === "optionalfeature" || c.origin?.type === "feat" ? c.origin.from : c.origin)?.type === "extra") return "spells";
+	if (c.id === "species:traits") return "species";
 	if (c.kind === "spell" || c.kind === "optionalfeature" || c.kind === "mastery" || c.kind === "expertise") return "spells";
 	if (c.id === "abilities") return "abilities";
 	if (c.id === "species") return "species";
@@ -51,7 +53,7 @@ function useStepCounts (result, char, idx) {
 		const counts = Object.fromEntries(STEPS.map(s => [s, 0]));
 		if (!result) return counts;
 		for (const c of result.choices) if (c.missing) counts[stepOf(c)]++;
-		for (const p of result.pools) if (p.missing) counts.spells++;
+		for (const p of result.pools) if (p.missing) counts[stepOf(p)]++;
 		if (equipmentMissing(char, idx)) counts.equipment++;
 		return counts;
 	}, [result, char, idx]);
@@ -225,7 +227,7 @@ function SpeciesStep ({ctx}) {
 				after();
 			}} renderDetail={item => <EntityView kind="race" entity={idx.races.get(item.key)} />} />} />
 		<h3 className="section-title">{t("builder.decisions")}</h3>
-		<ChoiceList result={result} char={char} onChange={update} filter={c => stepOf(c) === "species"} sourcePolicy={ctx.policy} />
+		<ChoiceList result={result} char={char} onChange={update} filter={c => stepOf(c) === "species"} poolFilter={p => stepOf(p) === "species"} sourcePolicy={ctx.policy} />
 	</>;
 }
 
@@ -415,12 +417,21 @@ function EquipmentStep ({ctx}) {
 function SpellsStep ({ctx}) {
 	const t = useT();
 	const {char, update, result} = ctx;
-	const hasAny = result.pools.length || result.choices.some(c => stepOf(c) === "spells");
-	if (!hasAny) return <p className="muted">{t("builder.spellsNone")}</p>;
+	const own = p => !p.optional && stepOf(p) === "spells";
+	const isExtra = c => (c.origin?.from || c.origin)?.type === "extra";
+	const hasAny = result.pools.some(own) || result.choices.some(c => stepOf(c) === "spells" && !isExtra(c));
+	const extras = result.pools.filter(p => p.optional);
 	const sc = result.sheet.spellcasting;
 	return <>
 		{sc.classes.map(b => <p key={b.classKey} className="small"><b>{b.className}</b>: {t("sheet.spellDc")} {b.dc}, {t("sheet.spellAttack")} {fmtMod(b.attack)}{b.maxLevel ? `, max level ${b.maxLevel}` : ""}</p>)}
-		<ChoiceList result={result} char={char} onChange={update} filter={c => stepOf(c) === "spells"} poolFilter={() => true} sourcePolicy={ctx.policy} />
+		{hasAny ? <ChoiceList result={result} char={char} onChange={update} filter={c => stepOf(c) === "spells" && !isExtra(c)} poolFilter={own} sourcePolicy={ctx.policy} />
+			: <p className="muted">{t("builder.spellsNone")}</p>}
+		<section className="extras" data-testid="extras">
+			<h3 className="section-title">{t("builder.extras")}</h3>
+			<p className="small muted">{t("builder.extras.hint")}</p>
+			<div className="choices">{extras.map(p => <PoolCard key={p.id} pool={p} char={char} onChange={update} sourcePolicy={ctx.policy} />)}</div>
+			{result.choices.some(isExtra) ? <div className="mt"><ChoiceList result={result} char={char} onChange={update} filter={isExtra} sourcePolicy={ctx.policy} /></div> : null}
+		</section>
 	</>;
 }
 

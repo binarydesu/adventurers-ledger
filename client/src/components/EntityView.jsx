@@ -45,7 +45,7 @@ function prereqText (prereqs) {
 		if (p.proficiency) parts.push(p.proficiency.map(pr => Object.entries(pr).map(([k, v]) => `${v} ${k} proficiency`).join(", ")).join(" or "));
 		if (p.feat) parts.push(p.feat.map(f => stripTags(`{@feat ${f}}`)).join(", "));
 		if (p.background) parts.push(p.background.map(b => b.name).join(" or "));
-		if (p.other) parts.push(p.other);
+		if (p.other) parts.push(stripTags(p.other));
 		if (p.otherSummary?.entry) parts.push(stripTags(p.otherSummary.entry));
 		if (p.spell) parts.push(p.spell.map(s => (typeof s === "string" ? stripTags(`{@spell ${s.split("#")[0]}}`) : s.entrySummary || s.entry || "spell")).join(", "));
 		if (p.pact) parts.push(`Pact of the ${p.pact}`);

@@ -1,7 +1,8 @@
 // Species with a fixed set of variants ("Tiefling; Abyssal Legacy", "Dragonborn (Black)"), and species that several
 // books print. The data describes a variant twice: as an own version of the species, and as single options of the
 // species, such as a list of resistances. The player must decide only once.
-import {parseUid} from "../util.js";
+import {parseUid, stripTags} from "../util.js";
+import {numberOf} from "./text-grants.js";
 import {fitsRuleset} from "./sources.js";
 import {getEntity} from "./data-index.js";
 
@@ -92,3 +93,29 @@ export function isOlderPrint (idx, ent, list) {
 }
 
 export const speciesFits = (idx, ent, ruleset) => fitsRuleset(ent, ruleset, uid => getEntity(idx, "race", parseUid(uid).key));
+
+const TRAIT_COUNT = /\b(?:any|choose|select|pick)\s+(\w+)\s+(?:\w+\s+)?traits\b/i;
+
+/**
+ * Some books build a species from a list of traits that the player can swap ("building your character around any eight
+ * traits"). The data has this only in the text: links to optional features, and a filter link with their type.
+ * {types, count, suggested: [key], fewer: {feet, small} | null}, or null for every other species.
+ */
+export function speciesTraits (race, idx) {
+	if (race.optionalfeatureProgression) return null;
+	const text = JSON.stringify(race.entries || []);
+	const keys = [...text.matchAll(/\{@optfeature ([^|}]+)\|([^|}]+)/g)].map(m => `${lc(m[1])}|${lc(m[2])}`).filter(k => idx.optionalfeatures.has(k));
+	const filter = /\{@filter [^}]*\|optionalfeatures\|([^}]*)\}/.exec(text)?.[1];
+	let types = (/feature type=([^|]+)/i.exec(filter || "")?.[1] || "").split(";").map(x => lc(x.trim())).filter(Boolean);
+	if (!types.length && keys.length) types = keys.map(k => (idx.optionalfeatures.get(k).featureType || []).map(lc)).reduce((a, b) => a.filter(x => b.includes(x)));
+	const count = numberOf(TRAIT_COUNT.exec(stripTags(text))?.[1]) || keys.length;
+	if (!types.length || count < 2) return null;
+	const seen = new Map();
+	const suggested = keys.map(k => {
+		seen.set(k, (seen.get(k) || 0) + 1);
+		return seen.get(k) > 1 ? `${k}*${seen.get(k)}` : k;
+	});
+	const speed = stripTags(JSON.stringify(race.speedEntry || ""));
+	const fewer = /reduce your speed by (\d+) feet to gain an extra/i.exec(speed);
+	return {types, count, suggested: suggested.slice(0, count), fewer: fewer ? {feet: Number(fewer[1]), small: /if you are small/i.test(speed)} : null};
+}

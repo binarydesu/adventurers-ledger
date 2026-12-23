@@ -3,8 +3,11 @@ import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useS
 import {get, post, storage} from "./api.js";
 import {createIndex} from "@shared/engine/data-index.js";
 import {rollDice} from "@shared/dice.js";
+import {useT} from "../i18n/index.js";
 
 const AppContext = createContext(null);
+/** The states of the server data that end by themselves. */
+const BUILDING = new Set(["starting", "loading", "refreshing"]);
 
 export function useApp () {
 	return useContext(AppContext);
@@ -13,6 +16,7 @@ export function useApp () {
 let toastId = 0;
 
 export function AppProvider ({children}) {
+	const t = useT();
 	const [session, setSession] = useState(null);
 	const [idx, setIdx] = useState(null);
 	const [dataError, setDataError] = useState(null);
@@ -65,9 +69,25 @@ export function AppProvider ({children}) {
 		reloadSession();
 	}, [reloadSession]);
 
+	// While the server builds the data, ask again until it is done. During a refresh the data from before are there, so
+	// the page starts with them and takes the new ones after the build.
+	const oldData = useRef(false);
 	useEffect(() => {
-		if (session?.user && !session.user.mustChangePassword && session.data === "ready" && !idx) loadData();
-	}, [session, idx, loadData]);
+		if (!session?.user || session.user.mustChangePassword) return undefined;
+		const {data} = session;
+		if (data === "ready" && (!idx || oldData.current)) {
+			oldData.current = false;
+			loadData();
+		}
+		if (data === "refreshing" && !idx) {
+			oldData.current = true;
+			loadData();
+		}
+		if (!idx) setDataError(data === "error" ? t("data.failed") : null);
+		if (!BUILDING.has(data) || (idx && !oldData.current)) return undefined;
+		const timer = setTimeout(() => get("/api/session").then(setSession, () => setSession(s => ({...s}))), 1500);
+		return () => clearTimeout(timer);
+	}, [session, idx, loadData, t]);
 
 	const setRollTarget = useCallback(target => {
 		rollTarget.current = target;

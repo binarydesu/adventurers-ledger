@@ -11,6 +11,8 @@ rules. It is a web app: players need only a browser. The project ships no game c
 - Quick build and random characters.
 - The builder shows each open decision. Feat choices respect level prerequisites.
 - A window compares species, variants, classes, subclasses, feats and other options side by side.
+- Species that you build from a list of traits, as in some homebrew books. One button takes the usual traits.
+- A part "From your game master" for boons, transformations, bonus feats and other options that no class gives.
 - Large pictures of species, classes and backgrounds, also from homebrew.
 - Weapon mastery is a list of weapon kinds with filters and the rule of each mastery property.
 

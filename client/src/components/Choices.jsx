@@ -266,7 +266,7 @@ export function ChoiceCard ({choice, char, onChange, sourcePolicy}) {
 	const fromCompare = key => onSet(choice.type === "entity" ? key : count === 1 ? [key] : [...chosen, key]);
 	let body = null;
 	if (choice.type === "pick") body = <PickChoice choice={choice} onSet={onSet} />;
-	else if (choice.type === "alt") body = <div className="chips" role="group" aria-label={t(choice.labelKey, choice.params)}>{choice.options.map(o => <button type="button" key={o.value} aria-pressed={choice.value === o.value} title={o.summary || undefined} className={`chip${choice.value === o.value ? " on" : ""}`} onClick={() => onSet(o.value)}>{o.labelKey ? t(o.labelKey) : o.label || `#${o.value + 1}`}</button>)}</div>;
+	else if (choice.type === "alt") body = <div className="chips" role="group" aria-label={t(choice.labelKey, choice.params)}>{choice.options.map(o => <button type="button" key={o.value} aria-pressed={choice.value === o.value} title={o.summary || undefined} className={`chip${choice.value === o.value ? " on" : ""}`} onClick={() => onSet(o.value)}>{o.labelKey ? t(o.labelKey, o.params) : o.label || `#${o.value + 1}`}</button>)}</div>;
 	else if (choice.type === "entity") body = <EntityChoice choice={choice} onSet={onSet} />;
 	else if (choice.type === "ability") body = <AbilityChoice choice={choice} onSet={onSet} />;
 	else if (choice.type === "asi") body = <AsiChoice choice={choice} onSet={onSet} />;
@@ -309,8 +309,8 @@ export function PoolCard ({pool, char, onChange, sourcePolicy, compact}) {
 	const isSpell = pool.kind === "spell";
 	const shown = useMemo(() => {
 		const needle = q.trim().toLowerCase();
-		return pool.options.filter(o => !needle || o.label.toLowerCase().includes(needle));
-	}, [pool.options, q]);
+		return open ? pool.options.filter(o => !needle || o.label.toLowerCase().includes(needle)) : [];
+	}, [pool, q, open]);
 	const set = next => onChange(answer(char, idx, pool.id, next, {sourcePolicy}).char);
 	const toggle = v => {
 		if (value.includes(v)) return set(value.filter(x => x !== v));
@@ -321,26 +321,30 @@ export function PoolCard ({pool, char, onChange, sourcePolicy, compact}) {
 	};
 	const showEntity = o => {
 		if (!o.entity) return;
-		const map = {spell: idx.spells, optionalfeature: idx.optionalfeatures};
+		const map = {spell: idx.spells, optionalfeature: idx.optionalfeatures, feat: idx.feats};
 		const ent = map[o.entity.kind]?.get(o.entity.key);
 		if (ent) setPopover({kind: o.entity.kind, entity: ent});
 	};
 	const byLevel = isSpell ? shown.reduce((m, o) => ((m[o.level] ||= []).push(o), m), {}) : null;
 	const missing = pool.missing;
-	return <div className={`choice${missing ? " missing" : ""}`}>
+	// The usual traits of a species, as long as the player has others.
+	const suggestion = pool.suggested?.length && pool.suggested.some(v => !value.includes(v)) ? pool.suggested : null;
+	return <div className={`choice${missing ? " missing" : ""}`} data-choice={pool.id}>
 		<div className="choice__head">
 			<span className="choice__label">{t(pool.labelKey, pool.params)}</span>
-			<span className={`pill${missing ? " pill--warn" : " pill--ok"}`}>{t("pool.count", {n: value.length, limit: pool.limit})}</span>
-			<DiceButton onClick={() => onChange(fill(char, idx, {ids: [pool.id], sourcePolicy}).char)} />
-			<button type="button" className="btn btn-xs" onClick={() => setOpen(!open)}>{open ? t("common.close") : t("common.edit")}</button>
+			{pool.optional ? value.length ? <span className="pill">{value.length}</span> : null
+				: <span className={`pill${missing ? " pill--warn" : " pill--ok"}`}>{t("pool.count", {n: value.length, limit: pool.limit})}</span>}
+			{suggestion ? <button type="button" className="btn btn-xs" onClick={() => set(suggestion)}>{t("pool.usualTraits")}</button> : null}
+			{pool.optional ? null : <DiceButton onClick={() => onChange(fill(char, idx, {ids: [pool.id], sourcePolicy}).char)} />}
+			<button type="button" className="btn btn-xs" aria-expanded={open} aria-label={`${open ? t("common.close") : t(pool.optional ? "common.add" : "common.edit")}: ${t(pool.labelKey, pool.params)}`} onClick={() => setOpen(!open)}>{open ? t("common.close") : t(pool.optional ? "common.add" : "common.edit")}</button>
 		</div>
 		<div className="chips chips--reserved">{value.map(v => {
 			const o = pool.options.find(x => x.value === v);
 			return <button type="button" key={v} className="chip on" title={t("common.remove")} onClick={() => toggle(v)}>{o?.label || v} {"✕"}</button>;
-		})}{!pool.options.length && pool.kind === "spell" ? <span className="small muted">{t("pool.selectFromBook")}</span> : !value.length ? <span className="small muted">{t("filter.nothingChosen")}</span> : null}</div>
+		})}{pool.kind === "spell" && !pool.options.length ? <span className="small muted">{t("pool.selectFromBook")}</span> : !value.length ? <span className="small muted">{t("filter.nothingChosen")}</span> : null}</div>
 		{open && pool.options.length && pool.kind === "mastery" ? <div className="mt">
 			<MasteryPicker pool={pool} onToggle={toggle} full={full} />
-		</div> : open && pool.options.length && (isSpell || pool.kind === "optionalfeature") && pool.options.length > LIST_THRESHOLD ? <div className="mt">
+		</div> : open && pool.options.length && (isSpell || pool.kind === "optionalfeature" || pool.kind === "feat") && pool.options.length > LIST_THRESHOLD ? <div className="mt">
 			<EntityPickList options={pool.options} value={value} limit={pool.limit} kind={pool.kind} onToggle={toggle} />
 		</div> : open && pool.options.length ? <div className="mt">
 			{pool.options.length > 12 ? <input type="search" placeholder={t("common.search")} value={q} onChange={e => setQ(e.target.value)} className="mb" /> : null}

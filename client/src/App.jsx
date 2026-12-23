@@ -78,7 +78,7 @@ export function App () {
 	else if (!session.user) content = <LoginPage />;
 	else if (session.user.mustChangePassword) content = <ForcePasswordPage />;
 	else if (session.data === "unconfigured") content = session.user.role === "admin" ? <div className="login-box"><DataSourceForm /></div> : <div className="alert alert-warning">{t("data.unconfigured")}</div>;
-	else if (!["admin", "users", "account"].includes(route.name) && !idx) content = dataError ? <div className="alert alert-danger">{dataError} <button className="btn btn-sm" onClick={loadData}>{t("common.retry")}</button></div> : <Spinner label={t("data.loading")} />;
+	else if (!["admin", "users", "account"].includes(route.name) && !idx) content = dataError ? <div className="alert alert-danger">{dataError} <button className="btn btn-sm" onClick={session.data === "error" ? reloadSession : loadData}>{t("common.retry")}</button></div> : <Spinner label={t("data.loading")} />;
 	else content = <Page route={route} />;
 
 	return <>
