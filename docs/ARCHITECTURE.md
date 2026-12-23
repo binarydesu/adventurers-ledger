@@ -47,6 +47,13 @@ This separation makes the engine a candidate for reuse in other tools that read 
 
 - Node.js built-in modules only. No npm packages at run time.
 - JSON document store with atomic writes. A group-sized installation needs no database.
+- A save sends only the fields that changed (`PATCH /api/characters/:id`). `shared/character-fields.js` has the list
+  of all fields and the merge. It knows no rules, so the server does not run the rules engine. A new part of a
+  character needs an entry in that list, or the app never saves it. `test/unit/save-merge.test.js` checks this.
+  - Each change has the old value, the new value and its age. The server stores the time and the sender of the last
+    change of each field next to the character (`times`). These times never leave the server.
+  - The newest value of a field wins. The sender gets a notice about each value that got lost.
+  - `client/src/lib/save-queue.js` keeps the changes until the server confirms them.
 - Server-sent events push party changes, rolls and initiative to the browsers.
 - The image proxy fetches 5etools images on demand and caches them. Players never need credentials for the
   data source.

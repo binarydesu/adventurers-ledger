@@ -1,12 +1,14 @@
 // A player puts an item of an own character into the party treasury, for the others to claim.
 import {useCallback, useEffect, useState} from "react";
-import {get, put, post} from "../lib/api.js";
+import {get, patch, post} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {computeSummary, effectivePolicy} from "../lib/character.js";
+import {makeSender} from "../lib/save-queue.js";
 import {useT} from "../i18n/index.js";
 import {Modal, Spinner} from "./ui.jsx";
 import {evaluate} from "@shared/engine/evaluate.js";
 import {repairItemRefs} from "@shared/engine/equipment.js";
+import {diffFields} from "@shared/character-fields.js";
 
 /** The inventory in the order of the sheet: each bag with its contents right after it. */
 function inOrder (inventory) {
@@ -31,9 +33,10 @@ export function GiveItemDialog ({party, characters, characterId, onCharacter, on
 			// An own item that is only an item reference in text is saved as the item first. The treasury then gets the item.
 			const repaired = repairItemRefs(data, idx);
 			if (repaired !== data) {
-				data = repaired;
-				const saved = await put(`/api/characters/${encodeURIComponent(characterId)}`, {data, summary: computeSummary(evaluate(data, idx, policy), data), version});
-				version = saved.character.version;
+				const changes = diffFields(data, repaired).map(c => ({...c, age: 0}));
+				const saved = await patch(`/api/characters/${encodeURIComponent(characterId)}`, {sender: makeSender(), version, changes, summary: computeSummary(evaluate(repaired, idx, policy), repaired)});
+				version = saved.version;
+				data = saved.data || repaired;
 			}
 			setState({id: characterId, version, items: evaluate(data, idx, policy).sheet.inventory});
 		} catch (e) {

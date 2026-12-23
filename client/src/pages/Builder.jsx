@@ -4,6 +4,7 @@ import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
 import {useCharacter} from "../lib/character.js";
+import {SaveConflicts} from "../components/SaveConflicts.jsx";
 import {Spinner, DiceButton, SourceBadge, DieIcon, PortraitPicker, IntField} from "../components/ui.jsx";
 import {ListDetail} from "../components/ListDetail.jsx";
 import {EntityView} from "../components/EntityView.jsx";
@@ -519,6 +520,7 @@ export function BuilderPage ({id, step: rawStep}) {
 				{C.party ? <span className="pill">{t("sheet.party", {name: C.party.name})}</span> : null}
 				<SourceBadge source={C.char.ruleset} />
 			</div>
+			<SaveConflicts C={C} />
 			{/* Narrow screens have no side column: the summary folds open here instead. */}
 			<details className="preview-fold">
 				<summary>{t("builder.summary")}: {[C.result.sheet.species?.name, C.result.sheet.classes.map(c => `${c.name} ${c.level}`).join(" / "), C.result.sheet.background?.name].filter(Boolean).join(" · ") || "—"}</summary>

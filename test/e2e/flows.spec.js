@@ -1342,7 +1342,7 @@ test("journal: add an entry on the sheet and find it again after a reload", asyn
 	await page.getByRole("tab", {name: "Journal"}).click();
 	await expect(page.getByText("The journal has no entries yet.")).toBeVisible();
 	await page.getByRole("button", {name: "New entry"}).click();
-	const saved = page.waitForResponse(r => r.request().method() === "PUT" && /\/api\/characters\/[^/]+$/.test(r.url()) && r.ok());
+	const saved = page.waitForResponse(r => r.request().method() === "PATCH" && /\/api\/characters\/[^/]+$/.test(r.url()) && r.ok());
 	await page.getByLabel("Title").fill("The bridge <b>fight</b>");
 	await page.getByLabel("Text").fill("We crossed the bridge.\nSecond line.");
 	await saved;
@@ -2201,7 +2201,7 @@ test("rests: the dialog shows what changes, nothing happens before the confirmat
 	await expect(undo).toHaveCount(0);
 
 	await longRest.click();
-	const saved = page.waitForResponse(r => r.url().endsWith("/state") && r.ok());
+	const saved = page.waitForResponse(r => r.request().method() === "PATCH" && /\/api\/characters\/[^/]+$/.test(r.url()) && r.ok());
 	await dialog.getByRole("button", {name: "Take long rest"}).click();
 	await expect(hp).not.toHaveValue("5");
 	const full = await hp.inputValue();
@@ -3212,4 +3212,54 @@ test("actions: standard actions, quick spells with their cast button, spells of 
 	await page.setViewportSize({width: 390, height: 844});
 	await noSideScrollNow();
 	await page.setViewportSize({width: 1280, height: 720});
+});
+
+test("two windows: each field keeps its newest value, and the player reads which value got lost", async ({browser}) => {
+	const second = await browser.newContext({storageState: await page.context().storageState()});
+	const other = await second.newPage();
+	const open = async p => {
+		await p.goto("/#/");
+		await p.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Sheet"}).click();
+		await expect(p.locator(".sheet-name")).toHaveText("Ser Test");
+	};
+	const hp = p => p.getByLabel("Current", {exact: true});
+	const temp = p => p.getByLabel("Temp", {exact: true});
+	const type = async (field, text) => {
+		await field.fill(text);
+		await field.press("Enter");
+	};
+	try {
+		await open(page);
+		await open(other);
+		await type(hp(page), "=8");
+		await expect(hp(other)).toHaveValue("8");
+
+		// The first window has no connection. Both windows change the hit points, and each changes one more field.
+		await page.route(/\/api\/characters\/[^/]+$/, route => (route.request().method() === "PATCH" ? route.abort() : route.continue()));
+		await type(hp(page), "=5");
+		await type(temp(page), "4");
+		await expect(page.getByText("Not saved yet")).toBeVisible();
+		await type(hp(other), "=7");
+		await other.getByRole("button", {name: "Heroic Inspiration"}).click();
+		await expect(other.getByRole("button", {name: "Heroic Inspiration"})).toHaveAttribute("aria-pressed", "true");
+		await other.waitForTimeout(600);
+		await page.unroute(/\/api\/characters\/[^/]+$/);
+
+		const conflicts = page.getByTestId("save-conflicts");
+		await expect(conflicts).toContainText("Hit points: 7 is newer than your value 5, so 7 stays.", {timeout: 15000});
+		await expect(hp(page)).toHaveValue("7");
+		await expect(temp(page)).toHaveValue("4");
+		await expect(page.getByText("Not saved yet")).toHaveCount(0);
+		await expect(page.getByRole("button", {name: "Heroic Inspiration"})).toHaveAttribute("aria-pressed", "true");
+		await expect(temp(other)).toHaveValue("4");
+		await expect(other.getByTestId("save-conflicts")).toHaveCount(0);
+		await page.screenshot({path: "test-results/save-conflicts.png"});
+		await conflicts.getByRole("button", {name: "Dismiss"}).click();
+		await expect(conflicts).toHaveCount(0);
+		await page.reload();
+		await expect(hp(page)).toHaveValue("7");
+		await expect(temp(page)).toHaveValue("4");
+	} finally {
+		await second.close();
+	}
 });

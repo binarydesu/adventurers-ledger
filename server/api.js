@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import {HttpError, readJson, sendJson, timingSafeEqualStr, randomToken} from "./http.js";
 import {validateCharacter, validateState, validateSummary, ValidationError} from "../shared/character.js";
+import {FieldError, isStateField, mergeChanges, parseChanges, sameValue, stampChanges} from "../shared/character-fields.js";
 import {rollDice, DiceError} from "../shared/dice.js";
 import {newId, isId} from "./store.js";
 import {DataError} from "./data/sanitize.js";
@@ -26,6 +27,9 @@ const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u
 const BREW_ACTIONS = new Map([["delete", "removed"], ["disable", "switched off"], ["enable", "switched on"]]);
 
 const CHAR_MAX_BYTES = 1.5 * 1024 * 1024;
+// A save of single fields has the old and the new value of each.
+const SAVE_MAX_BYTES = 2 * CHAR_MAX_BYTES;
+const SENDER_RE = /^[A-Za-z0-9_-]{8,40}$/;
 const LOG_MAX = 200;
 const INVITE_RE = /^[A-Z0-9]{8}$/;
 
@@ -138,6 +142,16 @@ export function registerApi (router, deps) {
 		return {doc, access};
 	};
 	const charListItem = doc => ({id: doc.id, name: doc.data.name, ruleset: doc.data.ruleset, partyId: doc.partyId || null, updatedAt: doc.updatedAt, version: doc.version, summary: doc.summary || null, portrait: doc.data.portrait ? true : false});
+	/** The journal is private: the DM and the other players of the party get the character without it. */
+	const visibleData = (doc, access) => {
+		const {journal, ...shared} = doc.data;
+		return access === "owner" ? doc.data : shared;
+	};
+	/** Replace the data of a character, with the time of each field that changes. Every change of the server uses it. */
+	const setData = (doc, next) => {
+		doc.times = stampChanges(doc.times, doc.data, next, {now: Date.now()});
+		doc.data = next;
+	};
 	const publishCharacter = doc => {
 		if (doc.partyId) live.publish(doc.partyId, "character", {id: doc.id, name: doc.data.name, summary: doc.summary, state: doc.data.state, version: doc.version});
 	};
@@ -440,9 +454,7 @@ export function registerApi (router, deps) {
 
 	router.add("GET", "/api/characters/:id", async ctx => {
 		const {doc, access} = getChar(ctx, ctx.params.id, "read");
-		// The journal is private: the DM and the other players of the party get the sheet without it.
-		const {journal, ...shared} = doc.data;
-		sendJson(ctx.res, 200, {character: {...charListItem(doc), data: access === "owner" ? doc.data : shared, access, shop: mayShop(ctx.user, doc), addItems: mayAddItems(ctx.user, doc), owner: usernameOf(doc.ownerId)}});
+		sendJson(ctx.res, 200, {character: {...charListItem(doc), data: visibleData(doc, access), access, shop: mayShop(ctx.user, doc), addItems: mayAddItems(ctx.user, doc), owner: usernameOf(doc.ownerId)}});
 	});
 
 	router.add("GET", "/api/characters/:id/portrait", async ctx => {
@@ -454,6 +466,55 @@ export function registerApi (router, deps) {
 		ctx.res.end(buf);
 	});
 
+	const checkRuleset = (doc, dataDoc) => {
+		const party = doc.partyId ? store.parties.get(doc.partyId) : null;
+		if (party && party.ruleset !== dataDoc.ruleset) throw new HttpError(400, "ruleset_mismatch", "Character ruleset must match the party ruleset");
+	};
+
+	// Save the fields that changed. The rules are in shared/character-fields.js: the newest value of each field wins.
+	// The DM can change only the play state. The answer has the whole character when the screen of the sender does not
+	// match it: the sender did not know the newest version, or the server kept a newer value.
+	router.add("PATCH", "/api/characters/:id", async ctx => {
+		const user = requireUser(ctx);
+		limit(`charsave:${user.id}`, 240, 60e3);
+		getChar(ctx, ctx.params.id, "state");
+		const body = await readJson(ctx.req, SAVE_MAX_BYTES);
+		// The character or the party may have changed while the body arrived. There is no `await` from here to the save.
+		const {doc, access} = getChar(ctx, ctx.params.id, "state");
+		let changes;
+		try {
+			changes = parseChanges(body.changes);
+		} catch (e) {
+			if (e instanceof FieldError) throw new HttpError(400, "invalid", e.message);
+			throw e;
+		}
+		const stateOnly = changes.every(c => isStateField(c.field));
+		if (access !== "owner" && !stateOnly) throw new HttpError(403, "forbidden", "Only the owner can change this");
+		if (typeof body.sender !== "string" || !SENDER_RE.test(body.sender)) throw new HttpError(400, "invalid", "invalid sender");
+		const merged = mergeChanges(doc, changes, {now: Date.now(), sender: body.sender});
+		const known = body.version === doc.version && !merged.refused;
+		const summary = body.summary && (merged.taken.length || !changes.length) ? validateSummary(body.summary) : doc.summary;
+		if (merged.taken.length) {
+			const dataDoc = stateOnly ? {...doc.data, state: validateState(merged.data.state, doc.data)} : validateCharacter(merged.data);
+			checkRuleset(doc, dataDoc);
+			doc.data = dataDoc;
+			doc.times = merged.times;
+		}
+		if (merged.taken.length || !sameValue(summary, doc.summary)) {
+			doc.summary = summary;
+			doc.version++;
+			doc.updatedAt = new Date().toISOString();
+			const version = doc.version;
+			const answer = {version, notices: merged.notices, summary, ...(known ? {} : {data: visibleData(doc, access)})};
+			await store.characters.put(doc);
+			publishCharacter(doc);
+			return sendJson(ctx.res, 200, answer);
+		}
+		sendJson(ctx.res, 200, {version: doc.version, notices: merged.notices, summary: doc.summary, ...(known ? {} : {data: visibleData(doc, access)})});
+	});
+
+	// A save of the whole document or of the whole play state. The app does not use these two routes any more. They
+	// stay for a tab that is open during an update of the server, and for scripts.
 	router.add("PUT", "/api/characters/:id", async ctx => {
 		const user = requireUser(ctx);
 		limit(`charwrite:${user.id}`, 60, 60e3);
@@ -461,11 +522,8 @@ export function registerApi (router, deps) {
 		const body = await readJson(ctx.req, CHAR_MAX_BYTES);
 		if (body.version !== doc.version) throw new HttpError(409, "conflict", "The character was changed elsewhere - reload to get the latest version");
 		const dataDoc = validateCharacter(body.data);
-		if (doc.partyId) {
-			const party = store.parties.get(doc.partyId);
-			if (party && party.ruleset !== dataDoc.ruleset) throw new HttpError(400, "ruleset_mismatch", "Character ruleset must match the party ruleset");
-		}
-		doc.data = dataDoc;
+		checkRuleset(doc, dataDoc);
+		setData(doc, dataDoc);
 		doc.summary = validateSummary(body.summary);
 		doc.version++;
 		doc.updatedAt = new Date().toISOString();
@@ -479,7 +537,7 @@ export function registerApi (router, deps) {
 		limit(`charstate:${user.id}`, 240, 60e3);
 		const {doc} = getChar(ctx, ctx.params.id, "state");
 		const body = await readJson(ctx.req, 64 * 1024);
-		doc.data.state = validateState(body.state, doc.data);
+		setData(doc, {...doc.data, state: validateState(body.state, doc.data)});
 		if (body.summary) doc.summary = validateSummary(body.summary);
 		doc.version++;
 		doc.updatedAt = new Date().toISOString();
@@ -929,7 +987,7 @@ export function registerApi (router, deps) {
 
 	registerNotes(router, {store, live, getParty, limit});
 	// Party treasury (server/treasury.js)
-	registerTreasury(router, deps, {requireUser, getParty, limit, publishCharacter});
+	registerTreasury(router, deps, {requireUser, getParty, limit, publishCharacter, setData});
 	registerLoot(router, deps, {requireUser, getParty, limit});
 	registerBackupApi(router, deps);
 

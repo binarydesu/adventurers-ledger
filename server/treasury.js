@@ -31,9 +31,9 @@ function givenName (entry, names) {
 
 /**
  * Register the treasury routes.
- * `helpers` are the party helpers of api.js: requireUser, getParty, limit and publishCharacter.
+ * `helpers` are the party helpers of api.js: requireUser, getParty, limit, publishCharacter and setData.
  */
-export function registerTreasury (router, {store, live}, {requireUser, getParty, limit, publishCharacter}) {
+export function registerTreasury (router, {store, live}, {requireUser, getParty, limit, publishCharacter, setData}) {
 	const body = async (ctx, bytes = 4096) => {
 		const b = await readJson(ctx.req, bytes);
 		if (!isObj(b)) throw new HttpError(400, "invalid", "Expected an object");
@@ -165,7 +165,7 @@ export function registerTreasury (router, {store, live}, {requireUser, getParty,
 		// validateCharacter checks the limits of the whole document once more. It throws before anything changed.
 		const checked = validateCharacter(out.char);
 		tr.items.push(out.entry);
-		doc.data = checked;
+		setData(doc, checked);
 		await commit(party, ctx, {kind: "give.item", characterId: doc.id, characterName: doc.data.name, item: {name: out.entry.name, qty: out.entry.qty}}, [doc]);
 		sendJson(ctx.res, 200, {treasury: treasuryView(tr), character: {id: doc.id, version: doc.version}});
 	});
@@ -203,7 +203,7 @@ export function registerTreasury (router, {store, live}, {requireUser, getParty,
 		// validateCharacter checks the limits of the whole document once more. It throws before anything changed.
 		const checked = validateCharacter(nextData);
 		apply();
-		doc.data = checked;
+		setData(doc, checked);
 		await commit(party, ctx, entry, [doc]);
 		sendJson(ctx.res, 200, {treasury: treasuryView(tr), character: {id: doc.id, version: doc.version, currency: doc.data.currency}});
 	});
@@ -218,7 +218,7 @@ export function registerTreasury (router, {store, live}, {requireUser, getParty,
 		// Build and check every new document first: all characters get their share, or none does.
 		const nextDatas = docs.map(d => validateCharacter(creditCoins(d.data, share)));
 		docs.forEach((d, i) => {
-			d.data = nextDatas[i];
+			setData(d, nextDatas[i]);
 		});
 		tr.coins = rest;
 		await commit(party, ctx, {kind: "split", coins: share, count: docs.length}, docs);
