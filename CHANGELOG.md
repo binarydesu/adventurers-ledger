@@ -128,6 +128,7 @@
 
 **Fixed**
 
+- A free language choice, such as the one of a feat, no longer offers the tongues of single monsters. A character that chose one before keeps it.
 - The Champion of the 2024 rules gets the second Fighting Style at level 7. The invocation Lessons of the First Ones gives its Origin feat.
 - Homebrew features of classes and subclasses give the skills, tools, languages, expertise and resistances in their data fields. A resistance that counts only for a time is not on the sheet, and the sheet says so. Your character can have a new open decision because of this.
 - Species and options give the expertise in their data. Feats give condition immunities and a longer darkvision.

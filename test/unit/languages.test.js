@@ -38,3 +38,21 @@ test("languages: the choice never offers Common again or a secret language", () 
 		assert.ok(!options.includes("thieves' cant") && !options.includes("druidic"));
 	}
 });
+
+test("languages: a free choice leaves out the tongues of single monsters, but keeps one that was chosen before", () => {
+	const feat = {name: "Polyglot", source: "TST", category: "O", languageProficiencies: [{any: 1}]};
+	const background = {name: "Traveler", source: "TST", edition: "one", feats: [{"polyglot|tst": true}], entries: []};
+	const own = {...idx, feats: new Map([...idx.feats, ["polyglot|tst", feat]]), backgrounds: new Map([...idx.backgrounds, ["traveler|tst", background]])};
+	const run = (policy, choices = {}) => {
+		const c = {...char(policy), background: {key: "traveler|tst"}, choices};
+		const res = evaluate(c, own);
+		const choice = res.choices.find(d => d.labelKey === "choice.language" && d.id !== "origin:languages");
+		return {id: choice.id, options: choice.options.map(o => o.value), known: res.sheet.proficiencies.languages};
+	};
+	const all = run({mode: "all", list: []});
+	assert.ok(all.options.includes("draconic") && all.options.includes("elvish"), "standard and rare languages are there");
+	assert.ok(!all.options.includes("gelatinous"));
+	const world = run({mode: "whitelist", list: ["TST", "TSW"]}).options;
+	assert.ok(world.includes("hill dialect") && !world.includes("gelatinous"), "a dialect of an allowed setting book stays");
+	assert.ok(run({mode: "all", list: []}, {[all.id]: ["gelatinous"]}).known.includes("gelatinous"));
+});

@@ -100,12 +100,10 @@ test("language choices: a character without a source list sees a short list", op
 	await load();
 	for (const ruleset of ["2014", "2024"]) {
 		const rand = seededRand(3);
-		let seen = 0;
-		for (let i = 0; i < 60 && seen < 5; i++) {
+		for (let i = 0; i < 60; i++) {
 			const c = randomCharacter(idx, {ruleset, level: 1, sourcePolicy: {mode: "all", list: []}, rand});
 			const r = evaluate(c, idx, {sourcePolicy: {mode: "all", list: []}});
 			for (const d of r.choices.filter(x => x.labelKey === "choice.language")) {
-				seen++;
 				assert.ok(d.options.length <= 24, `${ruleset} ${d.id} offers ${d.options.length} languages: ${d.options.map(o => o.label).join(", ")}`);
 			}
 		}
