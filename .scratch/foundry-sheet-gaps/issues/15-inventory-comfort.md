@@ -1,6 +1,6 @@
 # T15: Inventory comfort and attunement limit (M)
 
-**Status:** needs-triage
+**Status:** done
 
 **Category:** enhancement
 
@@ -28,3 +28,8 @@ So this needs a curated rule.
 ## Comments
 
 2026-11-30: The attunement limit is done. The inventory search and "Pay" for coins are open. The last line of "Accept when" belongs to the done part.
+
+2026-12-23:
+
+- Fixed. The search is in `InventoryTab`, and "Pay" uses `pay` of `shop.js`.
+- Decision: "Convert all coins" is not part of this ticket.

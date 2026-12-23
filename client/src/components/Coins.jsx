@@ -1,9 +1,10 @@
 // Small coin pictures for the five currencies, and the places that show amounts. The pictures are drawn
 // here, so the app ships no artwork of others. Each metal has its own colour and its own mark, so that the
 // coins differ in shape too, not only in colour. A picture is decoration: the text beside it says the same.
+import {useState} from "react";
 import {useT} from "../i18n/index.js";
 import {IntField} from "./ui.jsx";
-import {receive} from "@shared/engine/shop.js";
+import {COIN_VALUES, formatCp, pay, receive, walletCp} from "@shared/engine/shop.js";
 
 const METALS = {
 	cp: {face: "#c8743a", rim: "#7a3f16", ink: "#4a2208"},
@@ -50,6 +51,33 @@ export function CoinName ({type}) {
 	return <span className="coin-name" title={t(`coin.${type}`)}><Coin type={type} size={20} />{type.toUpperCase()}</span>;
 }
 
+/** Pay a sum in one kind of coin. The rules of the shop choose the coins and give the change. */
+function PayForm ({currency, onPay}) {
+	const t = useT();
+	const [text, setText] = useState("");
+	const [coin, setCoin] = useState("gp");
+	const [note, setNote] = useState(null); // {ok, text} of the last payment
+	const n = /^\d{1,7}$/.test(text.trim()) ? Number(text) : 0;
+	return <form className="row coin-pay" onSubmit={e => {
+		e.preventDefault();
+		if (!n) return;
+		const cp = n * COIN_VALUES[coin];
+		const next = pay(currency, cp);
+		if (!next) return setNote({ok: false, text: t("sheet.payShort", {sum: `${n} ${coin}`, owned: formatCp(walletCp(currency))})});
+		onPay(next);
+		setText("");
+		setNote({ok: true, text: t("sheet.payDone", {sum: `${n} ${coin}`})});
+	}}>
+		<label className="row small">{t("sheet.payLabel")} <input type="text" inputMode="numeric" className="coin-pay__sum" maxLength={7} value={text} aria-label={t("sheet.paySum")} onChange={e => {
+			setText(e.target.value);
+			setNote(null);
+		}} /></label>
+		<select value={coin} aria-label={t("sheet.payCoin")} onChange={e => setCoin(e.target.value)}>{COIN_ORDER.map(c => <option key={c} value={c}>{c.toUpperCase()}</option>)}</select>
+		<button className="btn btn-sm" disabled={!n}>{t("sheet.pay")}</button>
+		{note ? <span className={`small ${note.ok ? "text-success" : "text-danger"}`} role={note.ok ? "status" : "alert"}>{note.text}</span> : null}
+	</form>;
+}
+
 /** The coins of a character, with one field for each. */
 export function MoneyPanel ({char, update, readOnly}) {
 	const t = useT();
@@ -61,6 +89,7 @@ export function MoneyPanel ({char, update, readOnly}) {
 				<CoinName type={coin} />
 				<IntField min={0} max={1e9} disabled={readOnly} value={currency[coin] || 0} onCommit={n => update({...char, currency: {...currency, [coin]: n}})} />
 			</label>)}
+			{readOnly ? null : <PayForm currency={currency} onPay={next => update({...char, currency: next})} />}
 		</div>
 	</div>;
 }

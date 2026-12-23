@@ -360,12 +360,13 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .inv-actions__edit:hover { color: var(--c-link); }
 .inv-actions__edit .icon { fill: none; }
 .item-dialog__field { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; font-weight: 700; }
-.item-dialog__field > input, .item-dialog__field > textarea { width: 100%; font-weight: 400; }
+.item-dialog__field > input, .item-dialog__field > select, .item-dialog__field > textarea { width: 100%; font-weight: 400; }
 .item-dialog__field > .small { font-weight: 400; }
 .item-dialog__row { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .item-dialog__row > .item-dialog__field { flex: 1 1 120px; }
 .item-dialog__check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 .item-dialog__check input { flex: none; margin: 0; }
+.party-signal { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .effect-dialog__changes { border: 1px solid var(--c-border); border-radius: 4px; margin: 0 0 10px; padding: 6px 10px 8px; min-width: 0; }
 .effect-dialog__changes legend { font-weight: 700; padding: 0 4px; }
 .effect-dialog__row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; margin-bottom: 6px; }
@@ -975,6 +976,30 @@ label.brew-name { cursor: pointer; }
    columns of all boxes line up. All rows have one height, with room for two lines of text. */
 .spells-tab { container: spells / inline-size; }
 .spellbook-bar { margin-bottom: 8px; }
+.spell-chips { margin-bottom: 10px; align-items: center; }
+.coin-pay { flex-basis: 100%; }
+.coin-pay input.coin-pay__sum { width: 80px; }
+input[type=search].inv-search { width: 100%; max-width: 340px; margin-bottom: 8px; }
+.feature-tools input.feature-tools__search { flex: 1 1 200px; max-width: 340px; }
+.fav-star { background: none; border: 0; padding: 3px; cursor: pointer; color: var(--c-muted); line-height: 0; opacity: .55; vertical-align: middle; }
+/* The star has its own place at the right edge, so that the names and the other columns stay on one line. */
+.spell-table td.spell-table__name { position: relative; padding-right: 24px; }
+.spell-table__name .fav-star { position: absolute; right: 1px; top: 50%; transform: translateY(-50%); }
+/* In the skill list the star stands before the number, so that the dots line up with the saving throws. */
+.roll-list li { position: relative; }
+.roll-list .fav-star { position: absolute; right: 40px; top: 50%; transform: translateY(-50%); }
+.fav-star:hover, .fav-star:focus-visible { opacity: 1; }
+.fav-star .icon { fill: none; }
+.fav-star.on { color: #d9a100; opacity: 1; }
+.fav-star.on .icon { fill: #f2c230; }
+.attack-ammo { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; margin-top: 2px; }
+.attack-ammo select { max-width: 100%; font-size: 12px; padding: 1px 4px; }
+.attack-ammo__empty { color: var(--c-danger); }
+.favorites-panel li { flex-wrap: wrap; }
+.level-changes { margin: 0; padding-left: 18px; }
+.level-swap { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+.level-swap__label { flex-basis: 100%; font-weight: 600; }
+.level-swap select { max-width: 100%; }
 .spellbook-bar .btn { font-weight: 600; color: var(--c-link); border-color: var(--c-link); }
 .spell-table { table-layout: fixed; }
 .spell-table .spell-col-cast { width: 64px; }

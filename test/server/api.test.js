@@ -191,6 +191,17 @@ test("party roles: members cannot act as DM; secrets and hidden combatants stay 
 	assert.equal(gob.status, "bloodied");
 	assert.equal(seen.data.initiative.currentId, null, "current hidden combatant is not revealed");
 	// Secret rolls
+	// Only the DM calls the group to a rest or a new level. The members see the last call.
+	assert.equal((await bob.req("POST", `/api/parties/${party.id}/signal`, {body: {kind: "long"}})).status, 403);
+	assert.equal((await new Client().req("POST", `/api/parties/${party.id}/signal`, {body: {kind: "long"}})).status, 401);
+	assert.equal((await alice.req("POST", `/api/parties/${party.id}/signal`, {body: {kind: "nap"}})).status, 400);
+	const versionBefore = (await bob.req("GET", `/api/characters/${bobChar.id}`)).data.character.version;
+	const signal = await alice.req("POST", `/api/parties/${party.id}/signal`, {body: {kind: "long"}});
+	assert.equal(signal.status, 201);
+	const seenSignal = (await bob.req("GET", `/api/parties/${party.id}`)).data.party.signal;
+	assert.deepEqual([seenSignal.kind, seenSignal.id], ["long", signal.data.signal.id]);
+	assert.equal((await bob.req("GET", `/api/characters/${bobChar.id}`)).data.character.version, versionBefore, "the character stays as it is");
+
 	const secret = await alice.req("POST", `/api/parties/${party.id}/rolls`, {body: {expression: "1d20", label: "Stealth check", secret: true}});
 	assert.equal(secret.status, 201);
 	const pub = await bob.req("POST", `/api/parties/${party.id}/rolls`, {body: {expression: "2d6+3", label: "Damage", characterId: bobChar.id}});

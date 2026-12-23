@@ -1,6 +1,6 @@
 # T12: Use potions and ammunition (M)
 
-**Status:** needs-triage
+**Status:** done
 
 **Category:** enhancement
 
@@ -23,3 +23,10 @@
 potion has a dice tag.
 
 **Open questions:** Do you want to get back a part of the ammunition after combat?
+
+## Comments
+
+2026-12-23:
+
+- Fixed in `shared/engine/consumables.js`. All healing potions of the 2014 and 2024 DMG have a dice tag.
+- Decision: the app does not give ammunition back after combat. The player raises the quantity.

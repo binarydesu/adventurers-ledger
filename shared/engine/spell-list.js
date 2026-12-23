@@ -28,6 +28,18 @@ export function castingTimes (sp) {
 	return out;
 }
 
+/** The filters of the Spells tab. The first three are casting times. */
+export const SPELL_CHIPS = ["action", "bonus", "reaction", "concentration", "ritual"];
+const TIME_CHIPS = SPELL_CHIPS.slice(0, 3);
+
+/** Whether a spell passes the filters that are on. One of the times is enough. Concentration and ritual must both fit. */
+export function passesChips (sp, on) {
+	const times = TIME_CHIPS.filter(c => on.has(c));
+	if (times.length && !castingTimes(sp).some(c => times.includes(c.type))) return false;
+	if (on.has("concentration") && !(Array.isArray(sp?.duration) && sp.duration.some(d => d?.concentration))) return false;
+	return !on.has("ritual") || Boolean(sp?.meta?.ritual);
+}
+
 // -------------------------------------------------------------------------------------------------
 // Usage
 

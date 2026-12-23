@@ -5,10 +5,12 @@ import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
 import {useCharacter} from "../lib/character.js";
 import {Spinner, DieIcon} from "../components/ui.jsx";
+import {spellLevelLabel} from "../lib/format.js";
 import {Entries} from "../components/Entries.jsx";
 import {ChoiceList} from "../components/Choices.jsx";
 import {availableOptions} from "@shared/engine/randomize.js";
-import {openByAge} from "@shared/engine/decisions.js";
+import {answer, openByAge} from "@shared/engine/decisions.js";
+import {levelChanges, levelSwaps, swapped} from "@shared/engine/level-changes.js";
 import {evaluate} from "@shared/engine/evaluate.js";
 import {classKey} from "@shared/engine/data-index.js";
 import {multiclassRequirement, meetsRequirement, requirementText} from "@shared/engine/multiclass.js";
@@ -22,6 +24,35 @@ function isShown (shown, id) {
 	return false;
 }
 
+/** One line of "What changes". A counter without a limit has no number. */
+function changeText (t, c) {
+	const number = n => (n === null ? t("sheet.unlimited") : n);
+	const name = c.labelKey ? t(c.labelKey, c.params) : c.name;
+	return t(`levelup.change.${c.kind}`, {name, level: c.level ? spellLevelLabel(c.level) : "", from: number(c.from), to: number(c.to)});
+}
+
+/** One choice that the new level lets the player replace: the old entry and the new one. */
+function SwapRow ({swap, value, onChange}) {
+	const t = useT();
+	const name = t(swap.labelKey, swap.params);
+	const levels = [...new Set(swap.options.map(o => o.level ?? null))];
+	const option = o => <option key={o.value} value={o.value}>{o.label}{o.source ? ` (${o.source})` : ""}</option>;
+	return <div className="level-swap" data-testid="level-swap">
+		<span className="level-swap__label">{name}</span>
+		<select value={value?.from || ""} aria-label={t("levelup.swapFrom", {name})} onChange={e => onChange(e.target.value ? {from: e.target.value, to: value?.to || ""} : null)}>
+			<option value="">{t("levelup.swapKeep")}</option>
+			{swap.value.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+		</select>
+		{value?.from ? <>
+			<span className="small">{t("levelup.swapWith")}</span>
+			<select value={value.to} aria-label={t("levelup.swapTo", {name})} onChange={e => onChange({...value, to: e.target.value})}>
+				<option value="">{t("levelup.swapPick")}</option>
+				{levels.length > 1 ? levels.map(l => <optgroup key={l} label={spellLevelLabel(l || 0)}>{swap.options.filter(o => (o.level ?? null) === l).map(option)}</optgroup>) : swap.options.map(option)}
+			</select>
+		</> : null}
+	</div>;
+}
+
 export function LevelUpPage ({id}) {
 	const t = useT();
 	const {idx} = useApp();
@@ -30,6 +61,7 @@ export function LevelUpPage ({id}) {
 	const [hpMode, setHpMode] = useState("avg");
 	const [rolled, setRolled] = useState(null);
 	const [done, setDone] = useState(false);
+	const [swaps, setSwaps] = useState({}); // {decision id: {from, to}} for the choices that the player replaces
 	// Decisions stay visible after they are made, so they can be compared and read. Those of the new level and
 	// those that were open before stand apart: {fresh: Set, older: Set}.
 	const [shown, setShown] = useState(null);
@@ -105,6 +137,11 @@ export function LevelUpPage ({id}) {
 		const newChoices = res.choices.filter(c => c.missing && (c.level === nextLevel || String(c.id).startsWith(`L${nextLevel}:`) || c.origin?.charLevel === nextLevel || c.id.startsWith("subclass:")));
 		return {next, res, gained, newChoices};
 	})();
+	const changes = levelChanges(result, preview.res);
+	const offered = levelSwaps(result, preview.res, chosenKey);
+	// Only a replacement that is complete counts. One that is begun holds the button back.
+	const chosenSwaps = offered.filter(s => swaps[s.id]?.from);
+	const halfDone = chosenSwaps.some(s => !swaps[s.id].to);
 
 	return <div>
 		<h2 className="section-title">{t("levelup.title", {n: nextLevel})}</h2>
@@ -132,18 +169,26 @@ export function LevelUpPage ({id}) {
 				<span className="muted small">+ CON {result.sheet.mod.con >= 0 ? "+" : ""}{result.sheet.mod.con}</span>
 			</div>
 		</div></div>
-		<div className="panel"><div className="panel__head"><h3 className="panel__title">{t("levelup.gains")}</h3><span className="small muted">HP {result.sheet.hp.max} {"→"} {preview.res.sheet.hp.max}</span></div>
-			<div className="panel__body">{preview.gained.length ? preview.gained.map((f, i) => <details key={i} className="feature" open={i < 2}>
+		<div className="panel"><div className="panel__head"><h3 className="panel__title">{t("levelup.gains")}</h3></div>
+			<div className="panel__body">
+			{changes.length ? <div className="mb" data-testid="level-changes"><b>{t("levelup.changes")}</b><ul className="level-changes">{changes.map((c, i) => <li key={i}>{changeText(t, c)}</li>)}</ul></div> : null}
+			{preview.gained.length ? preview.gained.map((f, i) => <details key={i} className="feature" open={i < 2}>
 				<summary><span className="name">{f.name}</span></summary><div className="body"><Entries entries={f.entries} ctx={{label: f.name}} /></div>
 			</details>) : <p className="muted">{"—"}</p>}
 			{preview.newChoices.length ? <p className="small mt">{preview.newChoices.length} {t("builder.decisions").toLowerCase()}: {preview.newChoices.map(c => t(c.labelKey, c.params)).join(", ")}</p> : null}
 			</div>
 		</div>
+		{offered.length ? <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("levelup.swap")}</h3></div><div className="panel__body">
+			<p className="small muted">{t("levelup.swapHint")}</p>
+			{offered.map(s => <SwapRow key={s.id} swap={s} value={swaps[s.id]} onChange={v => setSwaps({...swaps, [s.id]: v})} />)}
+		</div></div> : null}
 		<div className="row">
 			<button className="btn" onClick={() => navigate(`/c/${id}/sheet`)}>{t("common.cancel")}</button>
-			<button className="btn btn-primary" onClick={() => {
-				C.update(preview.next);
-				const ages = openByAge(result, preview.res);
+			<button className="btn btn-primary" disabled={halfDone} onClick={() => {
+				let next = {char: preview.next, result: preview.res};
+				for (const s of chosenSwaps) next = answer(next.char, idx, s.id, swapped(next.result, s, swaps[s.id].from, swaps[s.id].to), {sourcePolicy: C.policy});
+				C.update(next.char);
+				const ages = openByAge(result, next.result);
 				setShown({fresh: new Set(ages.fresh), older: new Set(ages.older)});
 				setDone(true);
 				try {

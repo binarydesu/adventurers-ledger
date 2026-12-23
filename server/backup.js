@@ -372,6 +372,10 @@ export class BackupService {
 			if (p.treasury != null) party.treasury = this.#treasury(p.treasury, what);
 			if (p.loot != null) party.loot = this.#loot(p.loot, what);
 			if (p.playersAddItems === false) party.playersAddItems = false;
+			if (p.signal != null) {
+				if (!isObj(p.signal) || !isId(p.signal.id) || !["short", "long", "level"].includes(p.signal.kind)) throw bad(`${what} has an invalid signal`);
+				party.signal = {id: p.signal.id, kind: p.signal.kind, at: date(p.signal.at, `${what} signal time`)};
+			}
 			party.initiative = this.#initiative(p.initiative, party, what);
 			parties.set(party.id, party);
 		});

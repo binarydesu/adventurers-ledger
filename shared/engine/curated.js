@@ -44,6 +44,32 @@ export function exhaustionRule (ruleset, level) {
 	return {check: BAD, ...(level >= 3 ? {attack: BAD, save: BAD} : {})};
 }
 
+/**
+ * What a new level of a class lets the player replace, one entry of each. "cantrips", "known" and "prepared" are the
+ * spell pools of the class. A short code is the type of an option, such as EI for invocations. "fighting style" is the
+ * name of a feature. Classes that change their spells at a long rest do that with the spellbook of the sheet.
+ */
+export const LEVEL_SWAPS = {
+	"2014": {
+		artificer: ["cantrips", "AI"],
+		bard: ["known"],
+		fighter: ["known", "RN"],
+		ranger: ["known"],
+		rogue: ["known"],
+		sorcerer: ["known"],
+		warlock: ["known", "EI"],
+	},
+	"2024": {
+		bard: ["cantrips", "prepared"],
+		cleric: ["cantrips"],
+		druid: ["cantrips"],
+		fighter: ["cantrips", "prepared", "fighting style"],
+		rogue: ["cantrips", "prepared"],
+		sorcerer: ["cantrips", "prepared", "MM"],
+		warlock: ["cantrips", "prepared", "EI"],
+	},
+};
+
 /** Features that make a weapon attack a critical hit on a lower roll than 20. */
 export const CRITICAL_FEATURES = {"improved critical": 19, "superior critical": 18};
 

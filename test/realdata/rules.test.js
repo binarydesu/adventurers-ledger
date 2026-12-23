@@ -13,6 +13,8 @@ import {randomCharacter} from "../../shared/engine/random-character.js";
 import {fill} from "../../shared/engine/decisions.js";
 import {seededRand} from "../helpers.mjs";
 import {packParts, unpackEntry} from "../../shared/engine/packs.js";
+import {LEVEL_SWAPS} from "../../shared/engine/curated.js";
+import {levelSwaps} from "../../shared/engine/level-changes.js";
 
 const dir = process.env.FIVETOOLS_DIR;
 const opts = {skip: dir ? false : "FIVETOOLS_DIR is not set"};
@@ -261,5 +263,28 @@ test("packs: every pack of the data unpacks, and its parts are items of the data
 		const done = unpackEntry({...char, inventory: [{id: "p", ref: `${item.name}|${item.source}`.toLowerCase(), qty: 1}]}, idx, "p");
 		const shown = evaluate(validateCharacter(done), idx).sheet.inventory;
 		assert.deepEqual(done.inventory.filter(e => e.container && shown.find(i => i.id === e.id)?.container !== e.container).map(e => e.ref || e.custom.name), [], `${item.name} (${item.source})`);
+	}
+});
+
+test("each class that replaces a choice at a new level offers it", opts, () => {
+	const abilities = {method: "manual", base: {str: 14, dex: 14, con: 14, int: 16, wis: 16, cha: 16}};
+	const build = (ruleset, cls, level, pools, choices) => validateCharacter({ruleset, abilities, species: {key: null}, background: {key: null}, choices, pools, inventory: [], levels: Array.from({length: level}, () => ({class: cls}))});
+	for (const [ruleset, source] of [["2014", "phb"], ["2024", "xphb"]]) {
+		for (const [name, rules] of Object.entries(LEVEL_SWAPS[ruleset])) {
+			const cls = name === "artificer" ? "artificer|tce" : `${name}|${source}`;
+			const before = {pools: {}, choices: {}};
+			// Fill each list of the class, so that there is something to replace.
+			for (let round = 0; round < 2; ++round) {
+				const res = evaluate(build(ruleset, cls, 5, before.pools, before.choices), idx);
+				for (const p of res.pools) before.pools[p.id] = p.options.slice(0, p.limit).map(o => o.value);
+				for (const c of res.choices) if (/fighting style/i.test(String(c.origin?.feature)) && c.options?.length) before.choices[c.id] = c.options[0].value;
+			}
+			const [a, b] = [5, 6].map(level => evaluate(build(ruleset, cls, level, before.pools, before.choices), idx));
+			const swaps = levelSwaps(a, b, cls);
+			// A fighter and a rogue have spells and runes only with a subclass.
+			const expected = rules.filter(r => !["fighter", "rogue"].includes(name) || r === "fighting style");
+			assert.equal(swaps.length, expected.length, `${ruleset} ${name}: ${swaps.map(s => s.id).join(", ")}`);
+			for (const s of swaps) assert.ok(s.value.length && s.options.length, `${ruleset} ${s.id}`);
+		}
 	}
 });

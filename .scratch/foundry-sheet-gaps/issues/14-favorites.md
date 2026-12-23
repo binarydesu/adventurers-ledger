@@ -1,6 +1,6 @@
 # T14: Favorites (M)
 
-**Status:** needs-triage
+**Status:** done
 
 **Category:** enhancement
 
@@ -21,3 +21,9 @@
 **Data:** No data needed.
 
 **Open questions:** Is T10 enough at first, so that this ticket can wait?
+
+## Comments
+
+2026-12-23:
+
+- Fixed in `shared/engine/favorites.js` and `FavoritesPanel.jsx`. A backup keeps the favorites because they are in the character. A Foundry export does not have them, because an import gives new ids.

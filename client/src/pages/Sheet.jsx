@@ -1,5 +1,5 @@
 // Character sheet with play mode (HP, slots, resources, conditions, rests) and dice rolling.
-import {Fragment, useEffect, useMemo, useRef, useState} from "react";
+import {Fragment, useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {useApp} from "../lib/app.jsx";
 import {FilterList, itemColumns, itemFilterDefs, itemRow} from "../components/FilterList.jsx";
 import {useT} from "../i18n/index.js";
@@ -19,6 +19,9 @@ import {newItemId} from "@shared/engine/equipment.js";
 import {adjustRoll} from "@shared/engine/roll-mods.js";
 import {applyDeathSave, hitWhileDown, resistedDamage} from "@shared/engine/damage.js";
 import {EffectsPanel} from "../components/EffectsPanel.jsx";
+import {FavoritesPanel, FavoritesProvider, Star} from "../components/FavoritesPanel.jsx";
+import {AmmoField, DrinkButton} from "../components/Consumables.jsx";
+import {shoot} from "@shared/engine/consumables.js";
 import {moveEntry, removeEntries, setBagMark, canMoveEntry} from "@shared/engine/bags.js";
 import {unpackEntry} from "@shared/engine/packs.js";
 import {editEntry, ownEntry} from "@shared/engine/own-items.js";
@@ -103,7 +106,7 @@ function HpBox ({char, sheet, setState, t}) {
 	</div>;
 }
 
-function AbilitiesPanel ({sheet, roll, t, modeOf}) {
+function AbilitiesPanel ({sheet, roll, rollSkill, t, modeOf}) {
 	return <div className="panel"><div className="panel__body">
 		<div className="ability-grid ability-grid--sheet">{ABILITIES.map(ab => <button type="button" key={ab} className="ability-box ability-box--btn"
 			title={t("sheet.rollCheck")} onClick={e => roll({expression: d20Expr(sheet.mod[ab]), label: `${t(`ability.${ab}`)} check`, kind: "check", tags: ["check", "ability"], mode: modeOf(e)})}>
@@ -118,7 +121,7 @@ function AbilitiesPanel ({sheet, roll, t, modeOf}) {
 			<span className="roll-value">{fmtMod(sheet.saves[ab].total)}</span>
 		</button></li>)}</ul>
 		<h4 className="section-title">{t("sheet.skills")}</h4>
-		<ul className="list-plain roll-list">{Object.entries(sheet.skills).map(([sk, v]) => <li key={sk}><button type="button" className="roll-row" onClick={e => roll({expression: d20Expr(v.total), label: t(`skill.${sk}`, {fallback: displayName(sk)}), kind: "check", tags: ["check", `skill.${sk}`], mode: modeOf(e)})}>
+		<ul className="list-plain roll-list">{Object.entries(sheet.skills).map(([sk, v]) => <li key={sk}><Star kind="skill" id={sk} name={t(`skill.${sk}`, {fallback: displayName(sk)})} /><button type="button" className="roll-row" onClick={e => rollSkill(e, sk)}>
 			<span className={`prof-dot${v.prof === 2 ? " exp" : v.prof ? " on" : ""}`} title={v.prof === 2 ? "Expertise" : v.prof ? "Proficient" : ""} />
 			<span className="grow">{t(`skill.${sk}`, {fallback: displayName(sk)})} <span className="small muted">({t(`abilityShort.${SKILLS[sk]}`)})</span></span>
 			<span className="roll-value">{fmtMod(v.total)}</span>
@@ -148,7 +151,25 @@ function unarmedLines (a, sheet, t) {
 	];
 }
 
-function AttacksPanel ({sheet, roll, t, modeOf, idx, features}) {
+/** The rolls of the attacks, for the Attacks box and for the favorites. `change` is null in a read-only view. */
+function attackRolls ({sheet, roll, modeOf, change, critical, setCritical, t}) {
+	return {
+		critical,
+		attack: async (e, a) => {
+			const entry = await roll({expression: d20Expr(a.toHit), label: `${a.name} attack`, kind: "attack", tags: ["attack"], mode: modeOf(e)});
+			if (!entry) return;
+			setCritical(entry.result.natural >= sheet.criticalFrom ? a.id : null);
+			if (change && a.ammo?.id && a.ammo.qty > 0) change(c => shoot(c, a.ammo.id));
+		},
+		damage: (a, expression, note = "") => roll({expression, label: `${a.name} damage${note}`, kind: "damage", tags: ["damage"]}),
+		criticalDamage: async (a, expression) => {
+			if (await roll({expression, label: t("sheet.criticalOf", {name: a.name}), kind: "damage", tags: ["damage"], critical: true})) setCritical(null);
+		},
+	};
+}
+
+function AttacksPanel ({sheet, roll, t, idx, features, attacks, change}) {
+	const {critical, attack, damage, criticalDamage} = attacks;
 	const {setPopover} = useApp();
 	const itemOf = a => (a.ref ? idx.items.get(a.ref) || idx.baseitems.get(a.ref) : null);
 	// A weapon opens its item details. The unarmed strike is no item, so it opens how its numbers add up.
@@ -159,22 +180,12 @@ function AttacksPanel ({sheet, roll, t, modeOf, idx, features}) {
 		const feature = features?.find(f => f.name === a.name);
 		if (feature) setPopover({kind: "feature", entity: feature});
 	};
-	// The attack whose last roll was a critical hit. Its row offers the damage with twice the dice.
-	const [critical, setCritical] = useState(null);
-	const attack = async (e, a) => {
-		const entry = await roll({expression: d20Expr(a.toHit), label: `${a.name} attack`, kind: "attack", tags: ["attack"], mode: modeOf(e)});
-		if (entry) setCritical(entry.result.natural >= sheet.criticalFrom ? a.id : null);
-	};
-	const damage = (a, expression, note = "") => roll({expression, label: `${a.name} damage${note}`, kind: "damage", tags: ["damage"]});
-	const criticalDamage = async (a, expression) => {
-		if (await roll({expression, label: t("sheet.criticalOf", {name: a.name}), kind: "damage", tags: ["damage"], critical: true})) setCritical(null);
-	};
 	const hasDice = expression => /d/.test(expression || "");
 	return <div className="panel">
 		<div className="panel__head"><h3 className="panel__title">{t("sheet.attacks")}</h3><span className="small muted">{t("sheet.attacksPerAction", {n: sheet.attacksPerAction})}</span></div>
 		<div className="panel__body"><table className="table attack-cols"><AttackColumns /><thead><tr><th /><th>{t("sheet.toHit")}</th><th>{t("sheet.damage")}</th><th>{t("sheet.range")}</th></tr></thead><tbody>
 			{sheet.attacks.map(a => <tr key={a.id}>
-				<td>{a.unarmed || itemOf(a) || features?.some(f => f.name === a.name) ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => showDetails(a)}><b>{a.name}</b> <span className="small muted">ⓘ</span></button> : <b>{a.name}</b>}{a.mastery.length ? <span className="small muted"> · {a.mastery.join(", ")}</span> : null}{!a.proficient ? <span className="small" style={{color: "var(--c-danger)"}}> (not proficient)</span> : null}</td>
+				<td>{a.unarmed || itemOf(a) || features?.some(f => f.name === a.name) ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => showDetails(a)}><b>{a.name}</b> <span className="small muted">ⓘ</span></button> : <b>{a.name}</b>}{a.mastery.length ? <span className="small muted"> · {a.mastery.join(", ")}</span> : null}{!a.proficient ? <span className="small" style={{color: "var(--c-danger)"}}> (not proficient)</span> : null}<Star kind="attack" id={a.id} name={a.name} /><AmmoField attack={a} change={change} /></td>
 				<td><button className="rollable" onClick={e => attack(e, a)}>{fmtMod(a.toHit)}</button></td>
 				<td>{a.damage ? <button className="rollable" onClick={() => damage(a, a.damage)}>{a.damage}</button> : "—"} <span className="small muted">{damageType(a.damageType)}</span>
 					{a.versatile ? <> / <button className="rollable" onClick={() => damage(a, a.versatile, " (two-handed)")}>{a.versatile}</button></> : null}
@@ -214,7 +225,7 @@ function ResourcesPanel ({char, sheet, setState, t, features, idx}) {
 			const feature = item ? null : features?.find(f => f.name === r.name) || features?.find(f => f.name === r.origin?.name);
 			const details = item ? {kind: "item", entity: item} : feature ? {kind: "feature", entity: feature} : null;
 			return <li key={r.id}>
-			<span className="grow">{details ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => setPopover(details)}><b>{r.name}</b> <span className="small muted">ⓘ</span></button> : <b>{r.name}</b>} <span className="small muted">({rechargeText(t, r)})</span></span>
+			<span className="grow">{details ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => setPopover(details)}><b>{r.name}</b> <span className="small muted">ⓘ</span></button> : <b>{r.name}</b>} <span className="small muted">({rechargeText(t, r)})</span><Star kind="resource" id={r.id} name={r.name} /></span>
 			{r.unlimited ? <span className="small">{t("sheet.unlimited")}</span> : <Counter max={r.max} used={Math.min(r.max, used[r.id] || 0)} label={r.name} onSet={n => setState(s => {
 				s.resourcesUsed[r.id] = n;
 			})} />}
@@ -233,7 +244,7 @@ function conditionLines (sheet, t) {
 		add(m.name, t(m.fails ? "conditionRule.fails" : `conditionRule.${m.mode}`, {targets}));
 	}
 	if (sheet.speedZero) add(sheet.speedZero, t("conditionRule.still"));
-	return [...out].map(([name, texts]) => `${name}: ${texts.join(". ")}.`);
+	return [...out].map(([name, texts]) => `${name}: ${texts.join(", ")}.`);
 }
 
 function ConditionsPanel ({char, sheet, setState, t, idx}) {
@@ -268,30 +279,34 @@ function ConditionsPanel ({char, sheet, setState, t, idx}) {
 
 function FeaturesTab ({result, t}) {
 	const wrap = useRef(null);
+	const [query, setQuery] = useState("");
+	const needle = query.trim().toLowerCase();
 	const groups = useMemo(() => {
 		const out = new Map();
 		for (const f of result.features) {
-			if (f.hiddenInList) continue;
+			if (f.hiddenInList || (needle && !f.name.toLowerCase().includes(needle))) continue;
 			const label = originGroup(f.origin, t);
 			if (!out.has(label)) out.set(label, []);
 			out.get(label).push(f);
 		}
 		return [...out.entries()];
-	}, [result, t]);
+	}, [result, t, needle]);
 	// Open or close every feature on the page, or only the ones in one category.
 		const setOpen = (open, root) => root?.querySelectorAll("details.feature").forEach(d => {
 			d.open = open;
 		});
 		return <div ref={wrap}>
 			<div className="row small feature-tools" role="group" aria-label={t("sheet.features")}>
+				<input type="search" className="feature-tools__search" value={query} placeholder={t("sheet.featureSearch")} aria-label={t("sheet.featureSearch")} onChange={e => setQuery(e.target.value)} />
 				<button type="button" className="btn btn-sm" onClick={() => setOpen(true, wrap.current)}>{"▾ "}{t("sheet.expandAll")}</button>
 				<button type="button" className="btn btn-sm" onClick={() => setOpen(false, wrap.current)}>{"▸ "}{t("sheet.collapseAll")}</button>
 			</div>
+			{needle && !groups.length ? <p className="muted" role="status">{t("sheet.featureSearchEmpty", {text: query.trim()})}</p> : null}
 			{groups.map(([label, fs]) => <div key={label} className="panel">
 		<div className="panel__head"><h3 className="panel__title">{label}</h3><span className="grow" />
 				<button type="button" className="plain-btn small" aria-label={`${t("sheet.expandCategory")}: ${label}`} onClick={e => setOpen(true, e.currentTarget.closest(".panel"))}>{"▾"}</button>
 				<button type="button" className="plain-btn small" aria-label={`${t("sheet.collapseCategory")}: ${label}`} onClick={e => setOpen(false, e.currentTarget.closest(".panel"))}>{"▸"}</button></div>
-		<div className="panel__body">{fs.map((f, i) => <details key={`${f.name}${i}`} className="feature">
+		<div className="panel__body">{fs.map((f, i) => <details key={`${needle ? "found" : ""}${f.name}${i}`} className="feature" open={Boolean(needle)}>
 			<summary><span className="name">{f.name}</span>{f.origin?.level ? <span className="small muted">{t("common.level")} {f.origin.level}</span> : null}<SourceBadge source={f.source} /></summary>
 			<div className="body"><Entries entries={f.entries} ctx={{label: f.name}} /></div>
 		</details>)}</div>
@@ -306,7 +321,7 @@ function SymbolToggle ({icon, on, disabled, label, onToggle}) {
 	</button>;
 }
 
-function InventoryTab ({char, sheet, update, setState, canEditState, readOnly, canAdd, t, idx, policy, roll, modeOf}) {
+function InventoryTab ({char, sheet, update, change, setState, canEditState, readOnly, canAdd, t, idx, policy, roll, modeOf}) {
 	const {setPopover, toast} = useApp();
 	// The open dialog of an item: {entryId} to change one, {} for a new own item.
 	const [itemDialog, setItemDialog] = useState(null);
@@ -339,12 +354,16 @@ function InventoryTab ({char, sheet, update, setState, canEditState, readOnly, c
 		return [bag.id, same.length > 1 ? `${bag.name} (${same.indexOf(bag) + 1})` : bag.name];
 	}));
 	const bagIds = new Set(bags.map(b => b.id));
+	// A search lists the items that fit, also those in closed bags, each with its bag.
+	const [query, setQuery] = useState("");
+	const needle = query.trim().toLowerCase();
+	const found = needle ? sheet.inventory.filter(it => [it.name, it.dataName, it.note].some(x => x?.toLowerCase().includes(needle))) : null;
 	// The bag that takes a dragged item opens.
 	const putIn = (id, bagId) => {
 		setInv(moveEntry(inv, id, bagId));
 		if (bagId) setBagOpen(bagId, true);
 	};
-	const canDrag = !readOnly && bags.length > 0;
+	const canDrag = !readOnly && bags.length > 0 && !found;
 	const dragName = id => {
 		const it = sheet.inventory.find(x => x.id === id);
 		return it ? `${it.name}${it.qty > 1 ? ` × ${it.qty}` : ""}` : "";
@@ -372,7 +391,7 @@ function InventoryTab ({char, sheet, update, setState, canEditState, readOnly, c
 		const open = it.bag && !closedBags.has(it.id);
 		const handle = canDrag && !it.bag;
 		// A bag takes a drop on its own row and on the rows of its contents. A loose item stands for "not in a bag".
-		return <tr key={it.id} className={it.bag ? "inv-row--bag" : it.container ? "inv-row--inside" : undefined} data-drop-bag={it.bag ? it.id : it.container || ""} data-bag-head={it.bag ? "" : undefined} data-drag-row={handle ? it.id : undefined}>
+		return <tr key={it.id} className={it.bag ? "inv-row--bag" : it.container && !found ? "inv-row--inside" : undefined} data-drop-bag={it.bag ? it.id : it.container || ""} data-bag-head={it.bag ? "" : undefined} data-drag-row={handle ? it.id : undefined}>
 			<td><SymbolToggle icon="shield" on={!!it.equipped} disabled={readOnly} label={t("sheet.equipped")} onToggle={() => setInv(inv.map(x => (x.id === it.id ? {...x, equipped: !x.equipped} : x)))} /></td>
 			<td>{it.reqAttune ? <SymbolToggle icon="attune" on={!!it.attuned} disabled={readOnly} label={t("sheet.attuned")} onToggle={() => setInv(inv.map(x => (x.id === it.id ? {...x, attuned: !x.attuned} : x)))} /> : null}</td>
 			<td className="inv-cell"><div className={handle ? "inv-item inv-item--drag" : "inv-item"}>
@@ -386,6 +405,8 @@ function InventoryTab ({char, sheet, update, setState, canEditState, readOnly, c
 						else toast(t("sheet.unpackFull"), "error");
 					}}><Icon name="bag" size={13} />{t("sheet.unpack")}</button></> : null}
 					{!readOnly && (it.custom || (it.bag && !it.dataBag)) ? <> <button type="button" className="inv-item__mark" aria-pressed={it.bag} aria-label={t("sheet.useAsBag", {name})} title={t("sheet.useAsBag", {name})} onClick={() => setInv(setBagMark(inv, it.id, !it.bag))}><Icon name="bag" size={13} />{t(it.bag ? "sheet.bag" : "sheet.markAsBag")}</button></> : null}
+					<Star kind="item" id={it.id} name={name} /> <DrinkButton item={it} sheet={sheet} roll={roll} change={change} />
+					{found && it.container ? <div className="small muted inv-item__info">{t("sheet.inBag", {name: bagNames.get(it.container)})}</div> : null}
 					{it.note ? <div className="small muted inv-item__info inv-item__note" title={it.note}>{it.note}</div> : null}
 					{it.bag ? <div className="small muted inv-item__info">{bagInfo(it)}</div> : null}
 					{it.chargeId ? chargeLine(it, name) : null}
@@ -448,13 +469,15 @@ function InventoryTab ({char, sheet, update, setState, canEditState, readOnly, c
 			</div>
 		</div> : null}</div>}
 		<div className="panel"><div className="panel__body">
+			{sheet.inventory.length ? <input type="search" className="inv-search" value={query} placeholder={t("sheet.inventorySearch")} aria-label={t("sheet.inventorySearch")} onChange={e => setQuery(e.target.value)} /> : null}
+			{found && !found.length ? <p className="muted" role="status">{t("sheet.inventorySearchEmpty", {text: query.trim()})}</p> : null}
 			<BagDrag disabled={!canDrag} canDrop={(id, bagId) => canMoveEntry(inv, bagIds, id, bagId)} onDrop={putIn}
 				nameOf={dragName} placeLabel={bagId => (bagId ? t("sheet.inBag", {name: bagNames.get(bagId)}) : t("sheet.noBag"))} outLabel={t("sheet.dropNoBag")}>
 			<table className="table inv-table"><thead><tr>
 				<th><span className="inv-th-text">{t("sheet.equipped")}</span><span className="inv-th-icon"><Icon name="shield" size={15} /></span></th>
 				<th><span className="inv-th-text">{t("sheet.attuned")}</span><span className="inv-th-icon"><Icon name="attune" size={15} /></span></th>
 				<th className="inv-cell">Item</th><th>Qty</th><th /></tr></thead><tbody>
-				{sheet.inventory.filter(it => !it.container).map(it => <Fragment key={it.id}>{itemRowOf(it)}{it.bag ? bagRowsOf(it) : null}</Fragment>)}
+				{found ? found.map(itemRowOf) : sheet.inventory.filter(it => !it.container).map(it => <Fragment key={it.id}>{itemRowOf(it)}{it.bag ? bagRowsOf(it) : null}</Fragment>)}
 			</tbody></table>
 			</BagDrag>
 			<p className="small muted">{t("sheet.carry", {weight: sheet.carry.weight, capacity: sheet.carry.capacity})} · {t("sheet.attuned")}: {sheet.attunement.count}/{sheet.attunement.max}</p>
@@ -557,6 +580,37 @@ function useRestUndo (id) {
 	return [value, set];
 }
 
+const SIGNAL_HOURS = 12;
+
+/**
+ * What the DM sent to the group last: a rest or a level-up. It shows on the sheet of a member until the player
+ * dismisses it, at most for some hours. This browser remembers what was dismissed for each character.
+ */
+function usePartySignal (characterId, party) {
+	const storeKey = `ledger:signal:${characterId}`;
+	const [live, setLive] = useState(null);
+	const [seen, setSeen] = useState(() => {
+		try {
+			return localStorage.getItem(storeKey);
+		} catch {
+			return null;
+		}
+	});
+	const signal = live || party?.signal || null;
+	const fresh = signal && Date.now() - Date.parse(signal.at) < SIGNAL_HOURS * 3600e3;
+	const member = party?.myCharacters?.includes(characterId);
+	return {
+		signal: party && member && fresh && signal.id !== seen ? signal : null,
+		receive: setLive,
+		dismiss: () => {
+			setSeen(signal.id);
+			try {
+				localStorage.setItem(storeKey, signal.id);
+			} catch { /* storage not available */ }
+		},
+	};
+}
+
 export function SheetPage ({id}) {
 	const t = useT();
 	const {idx, roll: rollRaw, setRollTarget, pushRoll, toast} = useApp();
@@ -574,6 +628,13 @@ export function SheetPage ({id}) {
 	// A change after a roll of the server needs the character of that moment, not the one of the click.
 	const latest = useRef(null);
 	latest.current = C.char;
+	// A change of the whole character that can wait for a roll. The read-only views do not get it.
+	const updateChar = C.update;
+	const change = useCallback(fn => {
+		latest.current = fn(latest.current);
+		updateChar(latest.current);
+	}, [updateChar]);
+	const [critical, setCritical] = useState(null); // the attack whose last roll was a critical hit
 
 	useEffect(() => {
 		if (!C.doc) return undefined;
@@ -581,7 +642,9 @@ export function SheetPage ({id}) {
 		return () => setRollTarget(null);
 	}, [C.doc?.id, C.doc?.partyId, C.party?.name, C.doc?.data?.name, setRollTarget]);
 
+	const partySignal = usePartySignal(id, C.party);
 	usePartyEvents(C.doc?.partyId, {
+		signal: partySignal.receive,
 		roll: e => pushRoll(e),
 		character: e => {
 			if (e.id === id && e.version > (C.doc?.version || 0) && !C.saving) C.reload();
@@ -609,12 +672,14 @@ export function SheetPage ({id}) {
 		return rollRaw({...opts, expression: next.expression, mode: next.mode, label});
 	};
 	const modeOf = e => (e?.shiftKey ? "advantage" : e?.ctrlKey ? "disadvantage" : rollMode);
+	const rollSkill = (e, sk) => roll({expression: d20Expr(sheet.skills[sk].total), label: t(`skill.${sk}`, {fallback: displayName(sk)}), kind: "check", tags: ["check", `skill.${sk}`], mode: modeOf(e)});
+	const attacks = attackRolls({sheet, roll, modeOf, change: readOnly ? null : change, critical, setCritical, t});
 	const st = char.state || newState();
 
 	const cur = st.hp.current ?? sheet.hp.max;
 	const form = st.wildShape && formStat ? formStat : null;
 	const formPool = Boolean(st.wildShape?.pool);
-	return <div>
+	return <FavoritesProvider char={char} change={readOnly ? null : change}><div>
 		<div className="sheet-head">
 			<PortraitPicker src={char.portrait || null} name={char.name} classes={sheet.classes.map(c => c.name).join(" / ")} size={84} onChange={readOnly ? null : url => update({...char, portrait: url})} />
 			<div className="grow">
@@ -640,6 +705,12 @@ export function SheetPage ({id}) {
 			<span className="small muted hide-touch">{t("sheet.rollModeKeys")}</span>
 			{sheet.rollMods.some(m => m.source === "condition") ? <button type="button" className={`btn btn-sm${ignoreConditions ? " active" : ""}`} aria-pressed={ignoreConditions} title={t("sheet.ignoreConditionsHelp")} onClick={() => setIgnoreConditions(!ignoreConditions)}>{t("sheet.ignoreConditions")}</button> : null}
 		</div>
+		{partySignal.signal && !readOnly ? <div className="alert alert-info party-signal no-print" role="status" data-testid="party-signal">
+			<span className="grow">{t(`signal.got.${partySignal.signal.kind}`)}</span>
+			{partySignal.signal.kind === "level" ? <a className="btn btn-sm btn-primary" href={`#/c/${id}/levelup`} onClick={partySignal.dismiss}>{t("sheet.levelUp")}</a>
+				: <button type="button" className="btn btn-sm btn-primary" aria-haspopup="dialog" onClick={() => setRestKind(partySignal.signal.kind)}>{t("signal.open")}</button>}
+			<button type="button" className="btn btn-sm" onClick={partySignal.dismiss}>{t("signal.dismiss")}</button>
+		</div> : null}
 		{C.canEditState && restUndo && samePlayState(st, restUndo.after) ? <div className="alert alert-info rest-undo no-print" role="status" data-testid="rest-undo">
 			<span className="grow">{t(`rest.done.${restUndo.kind}`)}</span>
 			<button type="button" className="btn btn-sm" onClick={() => {
@@ -650,6 +721,7 @@ export function SheetPage ({id}) {
 		{restKind && C.canEditState ? <RestDialog kind={restKind} char={{...char, state: st}} sheet={sheet} idx={idx} roll={roll} onClose={() => setRestKind(null)} onTake={after => {
 			setState(s => Object.assign(s, structuredClone(after)));
 			setRestUndo({kind: restKind, before: st, after});
+			if (partySignal.signal?.kind === restKind) partySignal.dismiss();
 			setRestKind(null);
 		}} /> : null}
 		{result.pending && !readOnly ? <div className="alert alert-warning no-print">{t("sheet.pendingBanner", {n: result.pending})} <a href={`#/c/${id}/build/review`}>{t("sheet.finish")}</a></div> : null}
@@ -704,12 +776,13 @@ export function SheetPage ({id}) {
 		</div>
 		<ConcentrationCheck char={{...char, state: st}} sheet={sheet} features={result.features} form={form} setState={setState} roll={roll} modeOf={modeOf} idx={idx} canEdit={C.canEditState} />
 		<div className="sheet-grid">
-			<AbilitiesPanel sheet={sheet} roll={roll} t={t} modeOf={modeOf} />
+			<AbilitiesPanel sheet={sheet} roll={roll} rollSkill={rollSkill} t={t} modeOf={modeOf} />
 			<div>
 				<div className="tabs" role="tablist">{["main", "spells", "features", "inventory", "companions", "details", ...(readOnly ? [] : ["journal"]), "settings"].map(k => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>{t(`sheet.tab.${k}`)}</button>)}</div>
 				{tab === "main" ? <>
 					<WildShapePanel char={{...char, state: st}} result={result} setState={setState} roll={opts => roll({tags: [opts.kind], ...opts})} modeOf={modeOf} canEditState={C.canEditState} sources={{policy: C.policy, inParty: Boolean(C.party)}} />
-					<AttacksPanel sheet={sheet} roll={roll} t={t} modeOf={modeOf} idx={idx} features={result.features} />
+					<FavoritesPanel char={{...char, state: st}} sheet={sheet} result={result} idx={idx} attacks={attacks} rollSkill={rollSkill} change={readOnly ? null : change} setState={setState} canEditState={C.canEditState} roll={roll} modeOf={modeOf} />
+					<AttacksPanel sheet={sheet} roll={roll} t={t} idx={idx} features={result.features} attacks={attacks} change={readOnly ? null : change} />
 					<ActionsPanel char={{...char, state: st}} sheet={sheet} features={result.features} update={readOnly ? null : update} setState={setState} canEditState={C.canEditState} roll={roll} modeOf={modeOf} idx={idx} />
 					<EffectsPanel char={{...char, state: st}} sheet={sheet} update={readOnly ? null : update} setState={C.canEditState ? setState : null} />
 					<ResourcesPanel char={char} sheet={sheet} setState={setState} t={t} features={result.features} idx={idx} />
@@ -720,7 +793,7 @@ export function SheetPage ({id}) {
 				{tab === "inventory" ? <>
 					<MoneyPanel char={char} update={update} readOnly={readOnly} />
 					{readOnly || !C.canShop ? null : <ShopPanel char={char} update={update} policy={C.policy} coinFields={false} />}
-					<InventoryTab char={char} sheet={sheet} update={update} setState={setState} canEditState={C.canEditState} readOnly={readOnly} canAdd={C.canAddItems} t={t} idx={idx} policy={C.policy} roll={roll} modeOf={modeOf} />
+					<InventoryTab char={char} sheet={sheet} update={update} change={readOnly ? null : change} setState={setState} canEditState={C.canEditState} readOnly={readOnly} canAdd={C.canAddItems} t={t} idx={idx} policy={C.policy} roll={roll} modeOf={modeOf} />
 				</> : null}
 				{tab === "companions" ? <CompanionsTab char={{...char, state: st}} update={update} setState={setState} roll={roll} modeOf={modeOf} readOnly={readOnly} canEditState={C.canEditState} sources={{policy: C.policy, inParty: Boolean(C.party)}} /> : null}
 				{tab === "details" ? (readOnly ? <div className="panel panel__body">{Object.entries(char.details || {}).map(([k, v]) => (v ? <p key={k}><b>{t(`details.${k}`)}:</b> {v}</p> : null))}</div> : <DetailsEditor char={char} update={update} result={result} />) : null}
@@ -728,7 +801,7 @@ export function SheetPage ({id}) {
 				{tab === "settings" && !readOnly ? <SettingsTab char={char} sheet={sheet} update={update} t={t} /> : null}
 			</div>
 		</div>
-	</div>;
+	</div></FavoritesProvider>;
 }
 
 export {EntityView};
