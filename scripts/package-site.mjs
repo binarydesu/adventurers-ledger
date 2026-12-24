@@ -19,5 +19,7 @@ const entries = names.filter(e => e.isFile()).map(e => {
 const other = entries.map(([name]) => name).filter(name => name !== "ledger.html" && !/^(js|css)\/ledger\//.test(name));
 if (other.length) throw new Error(`These files could replace a file of the site: ${other.join(", ")}`);
 for (const f of ["LICENSE", "NOTICE.md"]) entries.push([`js/ledger/${f}`, path.join(root, f), 0o644]);
+// Not in the main folder: the 5etools site has its own README.md there.
+for (const f of ["README.md", "SECURITY.md"]) entries.push([`js/ledger/${f}`, path.join(root, "docs/static", f), 0o644]);
 const outFile = path.join(root, "release", `adventurers-ledger-${version}-5etools-page.zip`);
 console.log(`Page for a 5etools site: ${path.relative(root, outFile)} (${await writeZip(outFile, "", entries)} files)`);
