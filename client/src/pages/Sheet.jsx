@@ -8,6 +8,8 @@ import {navigate} from "../lib/router.js";
 import {useCharacter} from "../lib/character.js";
 import {SaveConflicts} from "../components/SaveConflicts.jsx";
 import {usePartyEvents} from "../lib/live.js";
+import {XpLine, isGated} from "../components/Levels.jsx";
+import {countedXp} from "@shared/leveling.js";
 import {Spinner, SourceBadge, DieIcon, Icon, IntField, Pips} from "../components/ui.jsx";
 import {SpellsTab} from "../components/SpellsTab.jsx";
 import {Entries} from "../components/Entries.jsx";
@@ -16,7 +18,7 @@ import {NotAppliedPanel} from "../components/Findings.jsx";
 import {DetailsEditor} from "./Builder.jsx";
 import {downloadFoundryActor} from "./Roster.jsx";
 import {JournalTab} from "../components/Journal.jsx";
-import {ABILITIES, DAMAGE_TYPES, SKILLS, fmtMod, entKey, displayName} from "@shared/util.js";
+import {ABILITIES, SKILLS, fmtMod, entKey, displayName} from "@shared/util.js";
 import {d20Expr, criticalDice, cryptoRandInt} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {adjustRoll} from "@shared/engine/roll-mods.js";
@@ -58,8 +60,6 @@ function withState (char, fn) {
 
 function HpBox ({char, sheet, setState, t}) {
 	const {toast} = useApp();
-	const [type, setType] = useState(""); // the damage type of the next hit, for a phone without letters
-	const typed = [...new Set([...sheet.immune, ...sheet.resist])].filter(x => DAMAGE_TYPES.includes(x)).sort();
 	const [help, setHelp] = useState(false);
 	const st = char.state || newState();
 	const max = sheet.hp.max;
@@ -77,11 +77,9 @@ function HpBox ({char, sheet, setState, t}) {
 		<div className="hp-fields">
 			<span className="hp-field__row">
 				{/* "-5" is damage: temporary HP first, then current HP. Temporary HP has its own field. */}
-				<HpField value={cur} label={t("sheet.hpCurrent")} title={t("sheet.hpInputHelp")} onApply={op => {
-					// A click on "−" always takes 1. The chosen damage type waits for a typed number.
-					const hit = op.kind === "damage" ? resistedDamage(op.n, op.type || (op.step ? "" : type), sheet) : null;
-					if (hit?.reason) toast(t(`sheet.damage.${hit.reason}`, {n: op.n, type: displayName(op.type || type), damage: hit.damage}), "info");
-					if (hit && !op.step) setType("");
+				<HpField value={cur} label={t("sheet.hpCurrent")} title={t("sheet.hpInputHelp")} defense={sheet} onApply={op => {
+					const hit = op.kind === "damage" ? resistedDamage(op.n, op.type, sheet) : null;
+					if (hit?.reason) toast(t(`sheet.damage.${hit.reason}`, {n: op.n, type: displayName(op.type), damage: hit.damage}), "info");
 					setState(s => {
 						if (!hit) return applyHpOp(s, max, op);
 						const before = hpSnapshot(s);
@@ -103,10 +101,6 @@ function HpBox ({char, sheet, setState, t}) {
 			</label>
 		</div>
 		<div className="hp-bar" role="img" aria-label={`${cur} / ${max}${temp ? `, +${temp} ${t("sheet.tempHpShort")}` : ""}`}><span className={pct <= 25 ? "crit" : pct <= 50 ? "low" : ""} style={{width: `${pct}%`}} />{temp ? <span className="hp-bar__temp" style={{width: `${tempPct}%`}} /> : null}</div>
-		{typed.length ? <select className="hp-type" aria-label={t("sheet.damage.type")} value={type} onChange={e => setType(e.target.value)}>
-			<option value="">{t("sheet.damage.anyType")}</option>
-			{typed.map(x => <option key={x} value={x}>{t(sheet.immune.includes(x) ? "sheet.damage.immuneTo" : "sheet.damage.resistTo", {type: displayName(x)})}</option>)}
-		</select> : null}
 		{help ? <div className="hp-legend small muted">{t("sheet.hpLegend")}</div> : null}
 	</div>;
 }
@@ -645,6 +639,7 @@ export function SheetPage ({id}) {
 	const partySignal = usePartySignal(id, C.party);
 	usePartyEvents(C.doc?.partyId, {
 		signal: partySignal.receive,
+		party: e => !e.deleted && C.reloadParty(),
 		roll: e => pushRoll(e),
 		character: e => {
 			if (e.id === id) C.changedTo(e.version);
@@ -682,6 +677,10 @@ export function SheetPage ({id}) {
 		...(C.canEditState ? [["sheet.shortRest", "hourglass", () => setRestKind("short")], ["sheet.longRest", "moon", () => setRestKind("long")]] : []),
 		...(readOnly ? [] : [["sheet.levelUp", "levelup", () => navigate(`/c/${id}/levelup`)], ["sheet.edit", "build", () => navigate(`/c/${id}/build`)]]),
 	];
+	const {leveling} = C;
+	// A signal of the game master lights the button up as well, as long as the player did not answer it.
+	const levelUp = !readOnly && (leveling.ready || (partySignal.signal?.kind === "level" && !isGated(leveling.rule)));
+	const glow = key => (levelUp && key === "sheet.levelUp" ? " btn-glow" : "");
 	const cards = <AbilityCards sheet={sheet} roll={roll} modeOf={modeOf} />;
 	const tabs = ["main", ...(narrow ? ["skills"] : []), "spells", "features", "inventory", "companions", "details", ...(readOnly ? [] : ["journal"]), "settings"];
 	// A wide window has the skills beside the tabs, so it has no tab for them.
@@ -695,12 +694,22 @@ export function SheetPage ({id}) {
 				<div className="sheet-name-row"><div className="sheet-name">{char.name || "Unnamed"}</div>
 					{C.unsaved ? <span className="small text-danger no-print" role="status">{t("common.notSaved")}</span> : C.saving ? <span className="small muted no-print">{t("common.saving")}</span> : null}</div>
 				<div className="muted">{[sheet.species?.name, sheet.classes.map(c => `${c.name} ${c.level}${c.subclass ? ` (${c.subclass.name})` : ""}`).join(" / "), sheet.background?.name].filter(Boolean).join(" · ")} <span className="pill">{char.ruleset}</span> {C.party ? <a className="pill" href={`#/party/${C.party.id}`}>{t("sheet.party", {name: C.party.name})}</a> : null}</div>
+				{leveling.level && (leveling.byXp || leveling.xp !== null) ? <XpLine leveling={leveling} onSet={!readOnly && leveling.ownXp ? xp => setState(s => {
+					s.xp = xp;
+				}) : null} onStop={!readOnly && !leveling.byXp ? () => setState(s => {
+					delete s.xp;
+				}) : null} /> : null}
 			</div>
 			<div className="sheet-actions no-print">
 				{readOnly ? <span className="pill">{t("sheet.readOnly")}</span> : null}
-				{phone ? null : actions.map(([key, , open]) => <button key={key} type="button" className="btn btn-sm" onClick={open}>{t(key)}</button>)}
+				{/* On a phone the button leaves the menu when a level is open, so that the player sees it. */}
+				{actions.filter(([key]) => !phone || glow(key)).map(([key, , open]) => <button key={key} type="button" className={`btn btn-sm${glow(key)}`} title={glow(key) ? t("sheet.levelUpNow") : undefined} onClick={open}>{t(key)}</button>)}
 				<MoreMenu>
-					{phone ? actions.map(([key, icon, open]) => <button key={key} type="button" onClick={open}><Icon name={icon} /> {t(key)}</button>) : null}
+					{phone ? actions.filter(([key]) => !glow(key)).map(([key, icon, open]) => <button key={key} type="button" onClick={open}><Icon name={icon} /> {t(key)}</button>) : null}
+					{readOnly ? null : <button type="button" onClick={() => navigate(`/c/${id}/plan`)}><Icon name="eye" /> {t("plan.button")}</button>}
+					{!readOnly && leveling.xp === null && leveling.ownXp && leveling.steps ? <button type="button" onClick={() => setState(s => {
+						s.xp = countedXp(0, leveling.level, leveling.steps);
+					})}><Icon name="star" /> {t("levels.xpStart")}</button> : null}
 					<button type="button" onClick={() => navigate(`/c/${id}/print`)}><Icon name="print" /> {t("sheet.print")}</button>
 					<button type="button" onClick={() => downloadSheetPdf({char, result, idx, t, toast})}><Icon name="download" /> {t("pdf.download")}</button>
 					<button type="button" onClick={() => setOfficial(true)}><Icon name="sheet" /> {t("pdf.official.button")}</button>

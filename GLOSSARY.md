@@ -47,3 +47,11 @@ _Avoid_: invite code (the server edition has this for its short codes)
 **Loot drop**:
 Coins, items and bags that the game master prepares. Only the game master sees them until they go into the treasury.
 _Avoid_: reward, hoard
+
+**Plan**:
+The class and the **Answers** for levels that a character does not have yet. Only the player sees it. A level-up can take it over.
+_Avoid_: build, draft
+
+**Released level**:
+The highest level that the game master lets a character reach.
+_Avoid_: unlocked level, cap

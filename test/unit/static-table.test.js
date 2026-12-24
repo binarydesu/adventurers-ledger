@@ -57,13 +57,14 @@ test("an invite is a link or its last part", () => {
 
 test("a player joins: both sides see the party, and the journal stays at home", async t => {
 	const {gm, player, party, base, hero} = await table(t);
-	await change(player, hero.id, d => ({...d, journal: [{id: "entry001", title: "Secret", text: "I have the ring"}], name: "Frodo B."}));
+	await change(player, hero.id, d => ({...d, journal: [{id: "entry001", title: "Secret", text: "I have the ring"}], plan: {levels: [{class: "planned|tst"}]}, name: "Frodo B."}));
 	await until(async () => (await gm.api("GET", base)).party.members[0].name === "Frodo B.", "the new name at the table");
 	const {party: seen} = await gm.api("GET", base);
 	assert.deepEqual(seen.members.map(m => [m.name, m.player]), [["Frodo B.", "Elijah"]]);
 	const copy = await load(gm, hero.id);
 	assert.equal(copy.access, "dm");
-	assert.equal(JSON.stringify([...gm.db.rows.values()]).includes("I have the ring"), false);
+	assert.doesNotMatch(JSON.stringify([...gm.db.rows.values()]), /I have the ring|planned/);
+	assert.equal((await load(player, hero.id)).data.plan.levels.length, 1);
 	assert.equal((await load(player, hero.id)).data.journal[0].text, "I have the ring");
 
 	const {parties} = await player.api("GET", "/api/parties");
@@ -167,6 +168,27 @@ test("a deleted character leaves the table first", async t => {
 	const {gm, player, base, hero} = await table(t);
 	await player.api("DELETE", `/api/characters/${hero.id}`);
 	assert.deepEqual((await gm.api("GET", base)).party.members, []);
+});
+
+test("the levels of a party: the browser of the player follows the rule too", async t => {
+	const {gm, player, hero, base} = await table(t);
+	const up = n => change(player, hero.id, d => ({...d, levels: Array.from({length: n}, () => ({class: "fighter|tst", hp: null}))}));
+	const levels = async app => (await load(app, hero.id)).data.levels.length;
+	await up(1);
+	await until(async () => await levels(gm) === 1, "level 1 at the table");
+	await gm.api("PUT", base, {leveling: {mode: "milestone"}});
+	await until(async () => (await player.api("GET", base)).party.leveling?.mode === "milestone", "the rule");
+	assert.deepEqual((await up(2)).notices.map(n => n.rule), ["locked"]);
+	assert.deepEqual([await levels(player), await levels(gm)], [1, 1]);
+	await gm.api("POST", `${base}/levels`, {levels: {[hero.id]: 2}});
+	await until(async () => (await player.api("GET", "/api/characters")).characters[0].levelReady, "the open level");
+	await up(2);
+	await until(async () => await levels(gm) === 2, "level 2 at the table");
+
+	await gm.api("POST", `${base}/xp`, {awards: {[hero.id]: 300}});
+	await until(async () => (await load(player, hero.id)).data.state.xp === 300, "the points");
+	await fails(player.tables.ask(base.split("/").pop(), "POST", `${base}/xp`, {awards: {[hero.id]: 300}}), 403);
+	await fails(player.tables.ask(base.split("/").pop(), "POST", `${base}/levels`, {levels: {[hero.id]: 9}}), 403);
 });
 
 test("a second player sees the first one, but cannot change or remove the character", async t => {

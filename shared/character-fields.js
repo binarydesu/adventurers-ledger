@@ -9,8 +9,8 @@
 
 /** One field each, with one value. */
 const WHOLE = [
-	"name", "ruleset", "sourcePolicy", "abilities", "species", "background", "levels", "startingGear", "actionList", "portrait", "crest", "avatar", "picture",
-	"state.hp.current", "state.hp.temp", "state.deathSaves", "state.pactUsed", "state.exhaustion", "state.concentration", "state.inspiration", "state.wildShape",
+	"name", "ruleset", "sourcePolicy", "abilities", "species", "background", "levels", "plan", "startingGear", "actionList", "portrait", "crest", "avatar", "picture",
+	"state.hp.current", "state.hp.temp", "state.deathSaves", "state.pactUsed", "state.exhaustion", "state.concentration", "state.inspiration", "state.wildShape", "state.xp",
 ];
 /** Each key is a field. The spell slots are an array, and each index is a key. */
 const MAPS = [
@@ -54,6 +54,14 @@ export function parseField (field) {
 	if (!key || key.length > MAX_KEY || key in Object.prototype) return null;
 	if (group === "state.slotsUsed" && !/^[0-8]$/.test(key)) return null;
 	return {kind, group, key};
+}
+
+/** These belong to the player alone. The game master and the other players never get them. */
+const PRIVATE = ["journal", "plan"];
+export const isPrivateField = field => PRIVATE.includes(String(field).replace(/^order:/, "").split("/")[0]);
+/** The document as others may see it. */
+export function withoutPrivate (data) {
+	return Object.fromEntries(Object.entries(data).filter(([group]) => !PRIVATE.includes(group)));
 }
 
 /** Whether a field belongs to the play state, which the game master may change too. */
@@ -170,7 +178,7 @@ export function applyFields (data, changes) {
 		const f = parseField(c.field);
 		if (!f) continue;
 		if (f.kind === "order") orders.push([f.group.slice(6), c.value]);
-		else if (f.kind === "whole") out = write(out, f.group, c.value ?? (f.group === "startingGear" || f.group === "actionList" ? undefined : null));
+		else if (f.kind === "whole") out = write(out, f.group, c.value ?? (["startingGear", "actionList", "plan", "state.xp"].includes(f.group) ? undefined : null));
 		else groups.set(f.group, [...(groups.get(f.group) || []), {kind: f.kind, key: f.key, value: c.value ?? null}]);
 	}
 	for (const [group, list] of groups) {

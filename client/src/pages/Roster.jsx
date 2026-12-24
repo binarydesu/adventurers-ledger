@@ -8,6 +8,7 @@ import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
 import {Confirm, Icon, IconButton, Spinner} from "../components/ui.jsx";
 import {validateCharacter} from "@shared/character.js";
+import {levelIsReady} from "@shared/leveling.js";
 import {evaluate} from "@shared/engine/evaluate.js";
 import {repairItemRefs} from "@shared/engine/equipment.js";
 import {exportFoundryActor, isFoundryActor, foundryFileName, FOUNDRY_LIMITS} from "@shared/foundry.js";
@@ -64,6 +65,7 @@ export function RosterPage () {
 	const t = useT();
 	const {toast, idx} = useApp();
 	const [list, setList] = useState(null);
+	const levelReady = c => c.levelReady ?? levelIsReady({level: c.summary?.level || 0, xp: c.xp, steps: idx?.levelXp?.[c.ruleset]});
 	const [confirm, setConfirm] = useState(null);
 	const [assign, setAssign] = useState(null);
 	const fileRef = useRef(null);
@@ -115,7 +117,7 @@ export function RosterPage () {
 					<div className="card__actions icon-row">
 						<IconButton icon="sheet" variant="primary" label={t("roster.sheet")} onClick={() => navigate(`/c/${c.id}/sheet`)} />
 						<IconButton icon="build" label={t("roster.build")} onClick={() => navigate(`/c/${c.id}/build`)} />
-						<IconButton icon="levelup" label={t("roster.levelUp")} onClick={() => navigate(`/c/${c.id}/levelup`)} />
+						<IconButton icon="levelup" variant={levelReady(c) ? "glow" : ""} label={t(levelReady(c) ? "roster.levelUpNow" : "roster.levelUp")} onClick={() => navigate(`/c/${c.id}/levelup`)} />
 						<IconButton icon="users" label={t("roster.party")} onClick={() => setAssign(c)} />
 						<IconButton icon="print" label={t("roster.print")} onClick={() => navigate(`/c/${c.id}/print`)} />
 						<IconButton icon="clone" label={t("roster.clone")} onClick={async () => {

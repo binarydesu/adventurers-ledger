@@ -463,6 +463,9 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 	const encounters = [{id: "f".repeat(8) + "enco", version: 2, name: "Bridge", monsters: [{key: "test goblin|tst", name: "Test Goblin", cr: "1/4", count: 4}], note: "Fog", absent: [], guests: [3], lootId: loot[0].id}];
 	doc.encounters = encounters;
 	doc.playersAddItems = false;
+	const leveling = {mode: "xp", averageHp: true, multiclass: false, steps: Array.from({length: 20}, (_, i) => i * 100)};
+	doc.leveling = leveling;
+	doc.members[0].level = 4;
 	await app.store.parties.put(doc);
 	const bundle = (await download(admin, true)).buf;
 	// Lose both after the backup, then restore.
@@ -471,6 +474,8 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 	delete doc.loot;
 	delete doc.encounters;
 	delete doc.playersAddItems;
+	delete doc.leveling;
+	delete doc.members[0].level;
 	await app.store.parties.put(doc);
 	const pv = await preview(admin, bundle);
 	assert.equal(pv.status, 200, JSON.stringify(pv.data));
@@ -481,6 +486,7 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 	assert.deepEqual(back.loot, loot, "the prepared loot is back");
 	assert.deepEqual(back.encounters, encounters, "the encounters are back");
 	assert.equal(back.playersAddItems, false, "the switch is back");
+	assert.deepEqual([back.leveling, back.members[0].level], [leveling, 4], "the rule for the levels is back");
 
 	// A forged bundle with a bad note or a bad treasury is refused before anything changes.
 	const forged = mutate => {
@@ -490,6 +496,9 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 	};
 	for (const [label, mutate] of [
 		["a note with a control character in the title", p => (p.notes[0].title = "bad\u0000title")],
+		["an unknown way to gain levels", p => (p.leveling.mode = "constructor")],
+		["experience points that do not grow", p => (p.leveling.steps[5] = 0)],
+		["a released level above 20", p => (p.members[0].level = 21)],
 		["too many notes", p => (p.notes = Array.from({length: 101}, (_, i) => ({...note, id: `n${String(i).padStart(11, "0")}`})))],
 		["a note id that is no id", p => (p.notes[0].id = "../x")],
 		["a negative coin", p => (p.treasury.coins.gp = -1)],

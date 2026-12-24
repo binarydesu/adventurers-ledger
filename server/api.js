@@ -5,8 +5,9 @@ import crypto from "node:crypto";
 import path from "node:path";
 import {HttpError, readJson, sendJson, timingSafeEqualStr, randomToken} from "./http.js";
 import {validateCharacter, validateState, validateSummary, ValidationError} from "../shared/character.js";
-import {FieldError, isStateField, mergeChanges, parseChanges, sameValue, stampChanges} from "../shared/character-fields.js";
+import {FieldError, isStateField, mergeChanges, parseChanges, sameValue, stampChanges, withoutPrivate} from "../shared/character-fields.js";
 import {rollDice, DiceError} from "../shared/dice.js";
+import {LevelingError, MAX_XP, countedXp, levelIsReady, levelProblem, parseLeveling} from "../shared/leveling.js";
 import {newId, isId} from "./store.js";
 import {DataError} from "./data/sanitize.js";
 import {HOMEBREW_MAX_FILES} from "./datasvc.js";
@@ -145,19 +146,38 @@ export function registerApi (router, deps) {
 	};
 	/** What the lists need to show the picture. The uploaded picture itself has its own address. */
 	const lookOf = data => ({portrait: Boolean(data.portrait), picture: data.picture || null, avatar: data.avatar || null, crest: data.crest || null});
-	const charListItem = doc => ({id: doc.id, name: doc.data.name, ruleset: doc.data.ruleset, partyId: doc.partyId || null, updatedAt: doc.updatedAt, version: doc.version, summary: doc.summary || null, ...lookOf(doc.data)});
-	/** The journal is private: the DM and the other players of the party get the character without it. */
+	/** The party of a character. In the static edition it can be at the table of another browser (`awayParty`). */
+	const partyOf = doc => (doc.partyId ? store.parties.get(doc.partyId) || deps.awayParty?.(doc.partyId) || null : null);
+	/** Whether the party opens a level for the character now. Null without a rule: then the experience points decide. */
+	const levelReady = doc => {
+		const party = partyOf(doc);
+		return !party?.leveling || party.leveling.mode === "free" ? null : levelIsReady({leveling: party.leveling, granted: party.members.find(m => m.characterId === doc.id)?.level, level: doc.data.levels.length, xp: doc.data.state?.xp});
+	};
+	const charListItem = doc => ({id: doc.id, name: doc.data.name, ruleset: doc.data.ruleset, partyId: doc.partyId || null, updatedAt: doc.updatedAt, version: doc.version, summary: doc.summary || null, levelReady: levelReady(doc), xp: doc.data.state?.xp ?? null, ...lookOf(doc.data)});
+	/** The journal and the plan are private: the DM and the other players of the party get the character without them. */
 	const visibleData = (doc, access) => {
-		const {journal, ...shared} = doc.data;
-		return access === "owner" ? doc.data : shared;
+		return access === "owner" ? doc.data : withoutPrivate(doc.data);
+	};
+	/** The rule of the party for the levels of a character, or null. The game master is free with the own characters. */
+	const levelRule = (doc, user) => {
+		const party = partyOf(doc);
+		if (!party?.leveling || party.dmId === user.id) return null;
+		return {leveling: party.leveling, granted: party.members.find(m => m.characterId === doc.id)?.level, xp: doc.data.state?.xp};
+	};
+	/** Why the party does not let the user change this field, or null. */
+	const heldBy = (rule, doc, field, value) => {
+		if (!rule) return null;
+		if (field === "levels") return levelProblem(doc.data.levels, value || [], rule);
+		return field === "state.xp" && rule.leveling.mode === "xp" ? "xp" : null;
 	};
 	/** Replace the data of a character, with the time of each field that changes. Every change of the server uses it. */
 	const setData = (doc, next) => {
 		doc.times = stampChanges(doc.times, doc.data, next, {now: Date.now()});
 		doc.data = next;
 	};
+	const keepXp = ({xp: _xp, ...state}, doc) => (doc.data.state?.xp == null ? state : {...state, xp: doc.data.state.xp});
 	const publishCharacter = doc => {
-		if (doc.partyId) live.publish(doc.partyId, "character", {id: doc.id, name: doc.data.name, summary: doc.summary, state: doc.data.state, look: lookOf(doc.data), version: doc.version});
+		if (doc.partyId) live.publish(doc.partyId, "character", {id: doc.id, name: doc.data.name, summary: doc.summary, state: doc.data.state, look: lookOf(doc.data), level: doc.data.levels.length, version: doc.version});
 	};
 	const usernameOf = id => auth.findUser(id)?.username || "?";
 
@@ -485,7 +505,7 @@ export function registerApi (router, deps) {
 	});
 
 	const checkRuleset = (doc, dataDoc) => {
-		const party = doc.partyId ? store.parties.get(doc.partyId) : null;
+		const party = partyOf(doc);
 		if (party && party.ruleset !== dataDoc.ruleset) throw new HttpError(400, "ruleset_mismatch", "Character ruleset must match the party ruleset");
 	};
 
@@ -507,11 +527,21 @@ export function registerApi (router, deps) {
 			throw e;
 		}
 		const stateOnly = changes.every(c => isStateField(c.field));
+		// What the rule of the party does not allow stays out. The other changes of the same save still count.
+		const rule = levelRule(doc, user);
+		const held = [];
+		changes = changes.filter(c => {
+			const reason = heldBy(rule, doc, c.field, c.value);
+			if (reason) held.push({field: c.field, kept: true, rule: reason, lost: c.value, value: c.field === "levels" ? doc.data.levels : doc.data.state?.xp ?? null});
+			return !reason;
+		});
 		if (access !== "owner" && !stateOnly) throw new HttpError(403, "forbidden", "Only the owner can change this");
 		if (typeof body.sender !== "string" || !SENDER_RE.test(body.sender)) throw new HttpError(400, "invalid", "invalid sender");
 		const merged = mergeChanges(doc, changes, {now: Date.now(), sender: body.sender});
+		merged.refused += held.length;
+		merged.notices.push(...held);
 		const known = body.version === doc.version && !merged.refused;
-		const summary = body.summary && (merged.taken.length || !changes.length) ? validateSummary(body.summary) : doc.summary;
+		const summary = body.summary && !held.length && (merged.taken.length || !changes.length) ? validateSummary(body.summary) : doc.summary;
 		if (merged.taken.length) {
 			const dataDoc = stateOnly ? {...doc.data, state: validateState(merged.data.state, doc.data)} : validateCharacter(merged.data);
 			checkRuleset(doc, dataDoc);
@@ -541,6 +571,9 @@ export function registerApi (router, deps) {
 		if (body.version !== doc.version) throw new HttpError(409, "conflict", "The character was changed elsewhere - reload to get the latest version");
 		const dataDoc = validateCharacter(body.data);
 		checkRuleset(doc, dataDoc);
+		const rule = levelRule(doc, ctx.user);
+		if (heldBy(rule, doc, "levels", dataDoc.levels)) throw new HttpError(403, "level_locked", "The DM of the party has not released this level");
+		if (heldBy(rule, doc, "state.xp")) dataDoc.state = keepXp(dataDoc.state, doc);
 		setData(doc, dataDoc);
 		doc.summary = validateSummary(body.summary);
 		doc.version++;
@@ -555,7 +588,8 @@ export function registerApi (router, deps) {
 		limit(`charstate:${user.id}`, 240, 60e3);
 		const {doc} = getChar(ctx, ctx.params.id, "state");
 		const body = await readJson(ctx.req, 64 * 1024);
-		setData(doc, {...doc.data, state: validateState(body.state, doc.data)});
+		// This old route does not know the experience points.
+		setData(doc, {...doc.data, state: keepXp(validateState(body.state, doc.data), doc)});
 		if (body.summary) doc.summary = validateSummary(body.summary);
 		doc.version++;
 		doc.updatedAt = new Date().toISOString();
@@ -594,7 +628,7 @@ export function registerApi (router, deps) {
 	const partyView = (party, role, user) => {
 		const members = party.members.map(m => {
 			const c = store.characters.get(m.characterId);
-			return c ? {characterId: c.id, userId: m.userId, player: usernameOf(m.userId), name: c.data.name, summary: c.summary, state: c.data.state, ...lookOf(c.data), version: c.version} : null;
+			return c ? {characterId: c.id, userId: m.userId, player: usernameOf(m.userId), name: c.data.name, summary: c.summary, state: c.data.state, ...lookOf(c.data), version: c.version, level: c.data.levels.length, granted: m.level ?? null} : null;
 		}).filter(Boolean);
 		return {
 			id: party.id,
@@ -602,6 +636,7 @@ export function registerApi (router, deps) {
 			ruleset: party.ruleset,
 			sourcePolicy: party.sourcePolicy,
 			playersAddItems: party.playersAddItems !== false,
+			leveling: party.leveling || null,
 			dm: usernameOf(party.dmId),
 			dmId: party.dmId,
 			role,
@@ -611,6 +646,28 @@ export function registerApi (router, deps) {
 			signal: party.signal || null,
 			myCharacters: party.members.filter(m => m.userId === user.id).map(m => m.characterId),
 		};
+	};
+
+	const levelOf = m => store.characters.get(m.characterId)?.data.levels.length || 1;
+	const isLocked = leveling => Boolean(leveling) && leveling.mode !== "free";
+	const checkedLeveling = input => {
+		try {
+			return parseLeveling(input);
+		} catch (e) {
+			if (e instanceof LevelingError) throw new HttpError(400, "invalid", e.message);
+			throw e;
+		}
+	};
+	/** A number for some members of a party: [[member, number]]. */
+	const perMember = (party, input, min, max) => {
+		const list = input && typeof input === "object" && !Array.isArray(input) ? Object.entries(input) : [];
+		if (!list.length || list.length > party.members.length) throw new HttpError(400, "invalid", "Choose at least one member of the party");
+		return list.map(([id, n]) => {
+			const member = party.members.find(m => m.characterId === id);
+			if (!member) throw new HttpError(404, "not_found", "Character not in party");
+			if (!Number.isInteger(n) || n < min || n > max) throw new HttpError(400, "invalid", `The number must be from ${min} to ${max}`);
+			return [member, n];
+		});
 	};
 
 	router.add("GET", "/api/parties", async ctx => {
@@ -650,6 +707,14 @@ export function registerApi (router, deps) {
 		if (body.playersAddItems != null && typeof body.playersAddItems !== "boolean") throw new HttpError(400, "invalid", "playersAddItems must be true or false");
 		if (body.name != null) party.name = strField(body.name, 80, "name", {required: true});
 		if (body.playersAddItems != null) party.playersAddItems = body.playersAddItems;
+		if (body.leveling !== undefined) {
+			const leveling = checkedLeveling(body.leveling);
+			// Each member keeps the level that it has when the rule starts.
+			if (isLocked(leveling) && !isLocked(party.leveling)) for (const m of party.members) m.level = levelOf(m);
+			if (!isLocked(leveling)) for (const m of party.members) delete m.level;
+			if (leveling) party.leveling = leveling;
+			else delete party.leveling;
+		}
 		if (body.sourcePolicy != null) party.sourcePolicy = sourcePolicyField(body.sourcePolicy);
 		if (body.ruleset != null && body.ruleset !== party.ruleset) {
 			if (party.members.length) throw new HttpError(400, "invalid", "Remove all characters before changing the ruleset");
@@ -701,7 +766,7 @@ export function registerApi (router, deps) {
 		if (doc.partyId && doc.partyId !== party.id) throw new HttpError(400, "invalid", "Character is already in another party");
 		if (doc.data.ruleset !== party.ruleset) throw new HttpError(400, "ruleset_mismatch", `This party uses the ${party.ruleset} rules`);
 		if (party.members.length >= 12) throw new HttpError(400, "invalid", "Party is full (12)");
-		if (!party.members.some(m => m.characterId === doc.id)) party.members.push({userId: user.id, characterId: doc.id, joinedAt: new Date().toISOString()});
+		if (!party.members.some(m => m.characterId === doc.id)) party.members.push({userId: user.id, characterId: doc.id, joinedAt: new Date().toISOString(), ...(isLocked(party.leveling) ? {level: Math.max(1, doc.data.levels.length)} : {})});
 		doc.partyId = party.id;
 		await store.characters.put(doc);
 		await store.parties.put(party);
@@ -737,6 +802,37 @@ export function registerApi (router, deps) {
 		await store.parties.put(party);
 		live.publish(party.id, "signal", party.signal);
 		sendJson(ctx.res, 201, {signal: party.signal});
+	});
+
+	// The level that the DM releases for some members. The level that a character has is the lowest, so this also takes
+	// a level back that the player did not use yet.
+	router.add("POST", "/api/parties/:id/levels", async ctx => {
+		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		limit(`levels:${ctx.user.id}`, 60, 60e3);
+		const body = await readJson(ctx.req, 4096);
+		if (!isLocked(party.leveling)) throw new HttpError(400, "invalid", "The players of this party gain levels freely");
+		for (const [member, n] of perMember(party, body.levels, 1, 20)) member.level = Math.max(levelOf(member), n);
+		await store.parties.put(party);
+		live.publish(party.id, "party", {reload: true});
+		sendJson(ctx.res, 200, {party: partyView(party, "dm", ctx.user)});
+	});
+
+	// Experience points that the DM gives to some members, or takes from them.
+	router.add("POST", "/api/parties/:id/xp", async ctx => {
+		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		limit(`xp:${ctx.user.id}`, 60, 60e3);
+		const body = await readJson(ctx.req, 4096);
+		for (const [member, n] of perMember(party, body.awards, -MAX_XP, MAX_XP)) {
+			const doc = store.characters.get(member.characterId);
+			if (!doc) continue;
+			const xp = Math.max(0, Math.min(MAX_XP, countedXp(doc.data.state?.xp, doc.data.levels.length, party.leveling?.steps) + n));
+			setData(doc, {...doc.data, state: {...doc.data.state, xp}});
+			doc.version++;
+			doc.updatedAt = new Date().toISOString();
+			await store.characters.put(doc);
+			publishCharacter(doc);
+		}
+		sendJson(ctx.res, 200, {party: partyView(party, "dm", ctx.user)});
 	});
 
 	router.add("GET", "/api/parties/:id/events", async ctx => {

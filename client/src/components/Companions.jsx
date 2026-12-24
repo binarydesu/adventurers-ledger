@@ -429,10 +429,11 @@ export function FormHpBox ({char, sheet, form = null, setState, t}) {
 	const heal = n => setState(s => {
 		Object.assign(s, healWildShape(s, n));
 	});
+	const defense = {resist: [...sheet.resist, ...resist], immune: [...sheet.immune, ...immune]};
 	// The same typed field as for the own hit points. A form has no temporary hit points of its own.
 	const apply = op => {
 		if (op.kind === "damage") {
-			const hit = resistedDamage(op.n, op.type, {resist: [...sheet.resist, ...resist], immune: [...sheet.immune, ...immune]});
+			const hit = resistedDamage(op.n, op.type, defense);
 			if (hit.reason) toast(t(`sheet.damage.${hit.reason}`, {n: op.n, type: displayName(op.type), damage: hit.damage}), "info");
 			damage(hit.damage, true, op.step);
 		}
@@ -446,7 +447,7 @@ export function FormHpBox ({char, sheet, form = null, setState, t}) {
 		<div className="label">{t("comp.ws.formHp")}: {ws.name}</div>
 		<div className="hp-fields">
 			<span className="hp-field__row">
-				<HpField value={ws.hp} label={t("sheet.hpCurrent")} title={t("sheet.hpInputHelp")} onApply={apply} />
+				<HpField value={ws.hp} label={t("sheet.hpCurrent")} title={t("sheet.hpInputHelp")} defense={defense} onApply={apply} />
 				<span className="hp-max">/ {ws.hpMax}</span>
 			</span>
 		</div>
