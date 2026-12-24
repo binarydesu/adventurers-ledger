@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # --- Build stage: bundle the web client ----------------------------------------------------------
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -10,7 +10,7 @@ COPY shared ./shared
 RUN npm run build
 
 # --- Runtime stage: the server needs no npm packages (Node built-ins only) -----------------------
-FROM node:22-alpine
+FROM node:26-alpine
 LABEL org.opencontainers.image.title="Adventurer's Ledger" \
       org.opencontainers.image.description="Self-hosted D&D 5e character builder, sheet and party tracker that reads 5etools data" \
       org.opencontainers.image.licenses="MIT"
