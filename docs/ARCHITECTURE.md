@@ -51,7 +51,7 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - `text-grants.js` reads what an optional feature gives only in its text, such as "You have proficiency in the Stealth
   skill". It knows whole sentences with a fixed form. A field of the data always counts before the text.
 - `species.js` finds a species that the player builds from a list of traits. The engine then opens the Pool
-  `species:traits`. The Pools `extra:options` and `extra:feats` are for what the game master gives. They have
+  `species:traits`. The Pools `extra:options` and `extra:feats` are for what the DM gives. They have
   `optional`, so they are never an open Decision.
 - `shared/avatar.js` and `shared/crest.js` pick the parts of the pictures. The drawings are in `client/src/lib`. A new
   value of a part needs an entry in the parts, a drawing and a name in `en.js`. The unit tests check all three.
@@ -106,7 +106,7 @@ This separation makes the engine a candidate for reuse in other tools that read 
 A party over a direct connection has these parts:
 
 - `peer.js` connects two browsers with the PeerJS library of the 5etools site. `channel.js` proves on both sides that they know the same secret, and sends JSON messages.
-- `table-host.js` runs in the browser of the game master. It gives the requests of a player to the API, with the player as a normal user.
+- `table-host.js` runs in the browser of the DM. It gives the requests of a player to the API, with the player as a normal user.
 - `tables.js` runs in the browser of a player. The own document of the character stays the one that counts. The table gets a copy without the journal, and can change only the play state, the inventory and the coins. `counts.js` adds up coins and quantities that changed on both sides. `answers.js` builds what comes from the table again, field by field.
 - `live.js` sends the live events to the pages, to the other tabs and to the players.
 - `test/table-pair.mjs` connects several of these apps in one process for tests.
