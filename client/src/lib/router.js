@@ -17,6 +17,7 @@ const ROUTES = [
 	["/party/:id/settings", "partySettings"],
 	["/party/:id/notes", "partyNotes"],
 	["/party/:id", "party"],
+	["/data", "data"],
 	["/homebrew", "homebrew"],
 	["/tools", "tools"],
 	["/users", "users"],

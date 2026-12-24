@@ -4,8 +4,9 @@ Each edition has its own threat model, protections and known limits:
 
 - Server edition: [docs/server/SECURITY.md](docs/server/SECURITY.md)
 - Static edition: [docs/static/SECURITY.md](docs/static/SECURITY.md)
+- Hosted edition: [docs/hosted/SECURITY.md](docs/hosted/SECURITY.md)
 
-Both editions run the same API, the same rules and the same checks of homebrew. Read both files before you change
+All editions run the same API, the same rules and the same checks of homebrew. Read both files before you change
 `server/api.js`, `server/data` or `shared`.
 
 ## Report a vulnerability

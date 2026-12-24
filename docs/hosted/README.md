@@ -1,0 +1,78 @@
+# Adventurer's Ledger: hosted edition
+
+A character builder, character sheet and party tracker for Dungeons & Dragons 5th edition, as a web page of its own.
+It supports the 2014 rules and the 2024 rules. It needs no Ledger server and has no accounts. This edition is a prototype.
+
+The page contains no game content. Each person chooses the source of the rules data in the app.
+
+## First start
+
+Open the page and choose the rules data. You do this once in each browser.
+
+| Source | What you need | What to know |
+|---|---|---|
+| Address | A 5etools copy on a web server, with the folder `data/` | The app reads the files from there at each start. |
+| ZIP file | A ZIP file of a 5etools copy, or of its folder `data` | The app keeps only the rules data, in your browser. You do not need the ZIP file again. |
+
+**Address.** The host of the 5etools copy must allow requests from other pages (CORS). To allow them, let the web server send this header for `data/`:
+
+`Access-Control-Allow-Origin: *`
+
+If the page has an `https://` address, the 5etools copy needs one too. The browser blocks other addresses, except on the same computer. An address with a user name and a password does not work. For a copy in your home network, some browsers ask for a permission first.
+
+**ZIP file.** The app reads only the parts of the file that it needs, so a large file is no problem for a phone. The browser needs `DecompressionStream`: Chrome 103, Safari 16.4 or Firefox 113, or a newer version. To get newer data later, pick a new ZIP file on the page "Game data".
+
+**Pictures.** They come from the folder `img/` of the address, or from the address in the field "Address of the pictures". Without one, data from a ZIP file has no pictures.
+
+You are responsible for the data that you connect.
+
+## Characters
+
+The characters are only in your browser. If you clear its data, they are gone. Safari can also delete them when you do not open the page for 7 days. If you add the page to the home screen of an iPhone or iPad, use it only from there: the icon has its own storage.
+
+- "Save all to a file" is on the pages "Roster" and "Game data". Do this from time to time. The page says when you did it last. Parties and homebrew are not in the file.
+- "Load from a file" reads this file. On the page "Roster", it also reads the file of one character and an actor file of Foundry VTT.
+
+To move to another browser, save the file, open the page there and load the file.
+
+## Homebrew
+
+Add homebrew files in the 5etools format on the page "Game data". They stay in your browser. Everybody at a table needs the same files, because each browser builds its own rules data.
+
+## Parties
+
+1. The DM creates a party and checks the allowed books. A new party allows only the core books.
+2. The DM selects "Open the table" and sends the invite link to the players.
+3. Each player opens the link. A new player chooses the rules data first. Then the player selects a character and joins.
+
+The party is in the browser of the DM, so the table is open only while the Ledger is open there. Without the table, a player plays on with the character. The app brings both copies together later. Coins and quantities that changed on both sides add up. For any other value, the newer change counts, and the sheet names a value of the player that got lost.
+
+A table needs the PeerJS library as the file `lib/peerjs.js` beside the page. The build does not add this file yet. Without it, no table opens, and everything else works.
+
+The browsers find each other through the public broker of PeerJS and then talk directly. They learn the internet address of each other. Some networks do not allow such connections. See [SECURITY.md](SECURITY.md).
+
+## What this edition cannot do
+
+- Start without a connection. The app has no service worker. When it is open, you can play on.
+- Read an address that needs a sign-in, or whose host does not allow requests from other pages.
+- Load homebrew from the list of the public homebrew repository. Download a file there and add it.
+- Import a 5etools blocklist. The DM can still choose the allowed books of a party.
+- Keep characters or parties on a server, or show one character on two devices. Move a character with a file.
+- Save a party to a file.
+
+## Install
+
+You can put the page on any static web server, also in a folder.
+
+1. Run `npm ci` and `npm run build:hosted`.
+2. Copy the content of `client/dist-hosted` to the web server.
+
+For GitHub Pages, the workflow `.github/workflows/pages.yml` does this after each push to the branch `master`. Before the first run, select **Settings > Pages > Source: GitHub Actions** in the repository. The address is then `https://<user>.github.io/<repository>/`.
+
+Never put 5etools data beside the page on a public host.
+
+## License
+
+MIT, see the file `LICENSE`. The file `NOTICE.md` lists third-party code.
+
+Adventurer's Ledger is unofficial fan software. It is not affiliated with Wizards of the Coast or the 5etools project.

@@ -1,5 +1,6 @@
-// Direct connections between two browsers, with the PeerJS library that a 5etools site has for its initiative tracker.
-// The public broker of PeerJS only helps the browsers to find each other. This file knows nothing of the Ledger.
+// Direct connections between two browsers, with the PeerJS library in "lib/peerjs.js" beside the page. A 5etools
+// site has this file for its initiative tracker. The public broker of PeerJS only helps the browsers to find each other.
+// This file knows nothing of the Ledger.
 import {fingerprintsOf} from "./channel.js";
 
 const PREFIX = "ledger-";
@@ -13,7 +14,7 @@ function loadLibrary (site) {
 		const script = document.createElement("script");
 		script.src = new URL("lib/peerjs.js", site).href;
 		script.onload = () => (globalThis.Peer ? resolve() : reject(new Error("PeerJS is missing")));
-		script.onerror = () => reject(Object.assign(new Error("This 5etools site has no file lib/peerjs.js"), {type: "library"}));
+		script.onerror = () => reject(Object.assign(new Error("This site has no file lib/peerjs.js"), {type: "library"}));
 		document.head.append(script);
 	}).catch(e => {
 		library = null;

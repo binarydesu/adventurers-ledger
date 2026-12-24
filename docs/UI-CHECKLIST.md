@@ -24,9 +24,10 @@ Use this list to check a change of the user interface, or to review the app. It 
 - T1. Make a first character without any knowledge of the app, and find it again after a reload.
 - T2. Take damage, use a spell slot, roll an attack and take a long rest.
 - T3. As a DM, make a party and get a player into it.
-- T4. As a player, join with the invite code (server edition) or the invite link (static edition), first without a character and then with one.
-- T5. Static edition: the table closes during the game. Say what still works, and leave the party.
-- T6. Static edition: save all characters to a file and load them again.
+- T4. As a player, join with the invite code (server edition) or the invite link (static edition and hosted edition), first without a character and then with one.
+- T5. Static edition and hosted edition: the table closes during the game. Say what still works, and leave the party.
+- T6. Static edition and hosted edition: save all characters to a file and load them again.
+- T7. Hosted edition: open an invite link in a new browser. Choose the data, make a character and join.
 - T7. Something fails: a wrong invite code or link, a broken file, no internet.
 
 ## Rules

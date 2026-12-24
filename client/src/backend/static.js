@@ -1,14 +1,17 @@
-// The backend of the static edition: no server. The app is a page of a 5etools site, reads the data files of that
-// site and keeps the documents in this browser. It has the same exports as `server.js`.
+// The backend of the editions without a server. The app reads the data files of a 5etools copy and keeps the documents
+// in this browser. `@source` says where the data is: the 5etools site around the page (site-source.js), or what the user
+// chose in the hosted edition (hosted-source.js). It has the same exports as `server.js`.
 import {IMAGE_PATH_RE} from "../../../server/data/loader.js";
 import {ApiError} from "../lib/api-error.js";
 import {LedgerApp} from "./static/app.js";
 import {BrowserDb} from "./static/db.js";
 import {createTransport} from "./static/peer.js";
-import {readSiteContent} from "./static/site-content.js";
+import {readContent, readSource} from "@source";
 
-/** The folder of the 5etools site. The page lies beside its other pages. */
-const SITE = new URL("./", document.baseURI);
+/** The folder of this page. */
+const PAGE = new URL("./", document.baseURI);
+/** {data, images, website}, or null while the user has not chosen the data. */
+const source = readSource();
 /** The data build with homebrew gets this time. Then it runs without homebrew. */
 const BREW_MS = 90_000;
 
@@ -32,7 +35,7 @@ function build (part, {files, blocklist}) {
 			resolve(data.result);
 		};
 		worker.onerror = e => fail(e.message || "The rules data could not be read");
-		worker.postMessage({part, base: new URL("data/", SITE).href, files, blocklist});
+		worker.postMessage({part, ...source.data, files, blocklist});
 	});
 }
 
@@ -53,16 +56,7 @@ let content = null;
 /** Homebrew that breaks the build must not lock the user out of the characters. */
 let withoutBrews = false;
 
-/** The build puts the script of the app into the head of the page, so it starts before the scripts of the site. */
-const siteScripts = () => new Promise(resolve => {
-	if (document.readyState === "complete") return void resolve();
-	document.addEventListener("DOMContentLoaded", resolve, {once: true});
-	addEventListener("load", resolve, {once: true});
-});
-const siteContent = once(async () => {
-	await siteScripts();
-	return readSiteContent();
-});
+const siteContent = once(readContent);
 async function buildPart (part) {
 	const found = await siteContent();
 	const plain = {...found, files: []};
@@ -84,14 +78,15 @@ export async function loadBundle () {
 	return result.bundle;
 }
 
-/** What came from the 5etools site besides its own data: {files, blocked, problems}. */
+/** What came besides the 5etools data: {files, blocked, problems}. */
 export const siteContentInfo = () => content;
 
 const app = new LedgerApp({
 	db: new BrowserDb(),
-	transport: createTransport(SITE),
+	transport: createTransport(PAGE),
 	compendium: once(() => buildPart("monsters")),
-	siteUrl: SITE.href,
+	siteUrl: source?.website || null,
+	dataState: source ? "ready" : "unconfigured",
 	channel: "BroadcastChannel" in globalThis ? new BroadcastChannel("adventurers-ledger") : null,
 });
 app.start().catch(console.error);
@@ -105,12 +100,13 @@ export async function request (path, {method = "GET", body} = {}) {
 export const openEvents = (partyId, onEvent, onState) => app.events(partyId, onEvent, onState);
 
 /** The link that brings a player to the page for joining. */
-export const inviteUrl = invite => new URL(`${location.pathname.split("/").pop()}#/join/${invite}`, SITE).href;
+export const inviteUrl = invite => new URL(`${location.pathname.split("/").pop()}#/join/${invite}`, PAGE).href;
 
 export const imageUrl = path => {
 	// A path can come from the table of somebody else.
 	if (!IMAGE_PATH_RE.test(path)) return "";
-	return brewImages.get(path) || new URL(`img/${path.split("/").map(encodeURIComponent).join("/")}`, SITE).href;
+	// Data from a ZIP file has no pictures. This address fails at once, and the pages then hide the picture.
+	return brewImages.get(path) || (source?.images ? new URL(path.split("/").map(encodeURIComponent).join("/"), source.images).href : "data:,");
 };
 
 /** The rows have a mark of the picture. The backend knows the picture that belongs to it. */

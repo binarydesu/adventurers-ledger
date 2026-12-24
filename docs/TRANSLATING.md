@@ -25,7 +25,7 @@ spell descriptions, comes from 5etools and stays in the language of your data so
 ## How the app selects the language
 
 - Server edition: the **Account** page shows a language list when more than one language is registered. The app saves the choice in the browser.
-- Static edition: there is no page for the choice.
+- Static edition and hosted edition: there is no page for the choice.
 - Without a saved choice, the app uses the first browser language that it supports. Otherwise it uses English.
 
 ## Rules for translators

@@ -14,11 +14,13 @@ node test/static/site-server.mjs
 
 Open `http://127.0.0.1:8098/ledger.html`. This is the static edition with the synthetic data, without a login.
 
+For the hosted edition, run `npm run build:hosted` and `node test/hosted/hosted-server.mjs`. Open `http://127.0.0.1:8096/adventurers-ledger/` and enter the address `http://127.0.0.1:8097/5etools/`.
+
 For the server edition with hot reload, run `FIVETOOLS_DIR=/path/to/5etools npm run dev` and open `http://127.0.0.1:5173`. The first page creates the admin account.
 
 ## Find the right place
 
-![The parts of both editions](docs/overview.svg)
+![The parts of the server edition and the static edition](docs/overview.svg)
 
 | You want to change | Look here |
 |---|---|
@@ -28,9 +30,10 @@ For the server edition with hot reload, run `FIVETOOLS_DIR=/path/to/5etools npm 
 | A route, a right or a party rule | `server/api.js` and the files that it imports |
 | The format of a character | `shared/character.js` and `shared/character-fields.js` |
 | How the app reads 5etools data | `server/data` |
-| The static edition and its direct connection | `client/src/backend/static` |
+| The static edition, the hosted edition and the direct connection | `client/src/backend/static` |
+| Where the hosted edition gets its data | `hosted-source.js`, `data-files.js` and `zip.js` in `client/src/backend/static`, page `client/src/pages/GameData.jsx` |
 
-A change of a page, a rule or a route comes to both editions. Use `STATIC` from `client/src/lib/edition.js` only where the editions must differ.
+A change of a page, a rule or a route comes to all editions. Use the switches of `client/src/lib/edition.js` only where the editions must differ.
 
 ## Make a change
 
@@ -38,7 +41,7 @@ A change of a page, a rule or a route comes to both editions. Use `STATIC` from 
 2. Write a test that fails without your change. Then make the change.
 3. Run the tests that the table names.
 4. Look at a changed page in a wide window and at a width of 390 pixels. `docs/UI-CHECKLIST.md` has the questions to ask.
-5. Change the documents that the change touches. What both editions have is in `docs/FEATURES.md`. What only one edition has is in `docs/server` or `docs/static`.
+5. Change the documents that the change touches. What all editions have is in `docs/FEATURES.md`. What only one edition has is in `docs/server`, `docs/static` or `docs/hosted`.
 6. Add a line to the section "Unreleased" in `CHANGELOG.md`.
 7. Open a merge request or pull request. Say what changes for the user and how you tested it.
 
@@ -46,7 +49,7 @@ A change of a page, a rule or a route comes to both editions. Use `STATIC` from 
 |---|---|
 | Anything | `npm test` |
 | A page of the server edition | `npm run build && npm run test:e2e` |
-| A page, the API or the static backend | `npm run build:static && npm run test:static` |
+| A page, the API or the static backend | `npm run build:static && npm run test:static`, and `npm run build:hosted && npm run test:hosted` |
 | The rules or the data build, and you have a 5etools copy | `FIVETOOLS_DIR=/path/to/5etools npm run test:realdata` |
 
 The browser tests need `npx playwright install chromium` once.

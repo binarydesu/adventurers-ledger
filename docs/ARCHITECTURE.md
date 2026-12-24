@@ -101,10 +101,10 @@ This separation makes the engine a candidate for reuse in other tools that read 
 - The first build leaves out the bestiary. A second build reads it when a page asks for monsters.
 - The API of the server (`server/api.js`) runs in the browser, so both editions have the same routes, rules and checks. `client/vite.config.js` replaces the modules of Node and `server/http.js` with the small files in `client/src/backend/static`. `ledger.js` gives the API its store, its data and its user.
 - The documents are in IndexedDB (`db.js`, `store.js`). One request is one step. When another tab saved in between, the step runs again.
-- `site-content.js` reads homebrew and the blocklist through the scripts of the 5etools site. The worker checks them like an upload. When homebrew breaks the build, the build runs again without it.
+- `site-source.js` says where the data of the site is. `site-content.js` reads homebrew and the blocklist through the scripts of the 5etools site. The worker checks them like an upload. When homebrew breaks the build, the build runs again without it.
 - `client/ledger.html` has the frame of a 5etools page and loads its scripts and styles. `client/public-static/css/ledger/site.css` takes these styles back inside `#ledger-app`. The ID makes its rules stronger than the classes of the site.
 - The build puts `#ledger-app` before each selector of the app, so the styles of the app do not reach the site. Open dialogs with `portalRoot()`, because they get no styles outside `#ledger-app`.
-- `client/src/lib/edition.js` has the switch `STATIC`. The build leaves out the pages of the server edition.
+- `client/src/lib/edition.js` has the switches of the editions. The build leaves out the pages of the other editions.
 - The files lie in `js/ledger` and `css/ledger`, because the service worker of 5etools keeps these folders for use without a connection. Their names have no hash, so the page generator of 5etools can name them and an update replaces them.
 
 A party over a direct connection has these parts:
@@ -114,6 +114,17 @@ A party over a direct connection has these parts:
 - `tables.js` runs in the browser of a player. The own document of the character stays the one that counts. The table gets a copy without the journal, and can change only the play state, the inventory and the coins. `counts.js` adds up coins and quantities that changed on both sides. `answers.js` builds what comes from the table again, field by field.
 - `live.js` sends the live events to the pages, to the other tabs and to the players.
 - `test/table-pair.mjs` connects several of these apps in one process for tests.
+
+### Hosted edition
+
+`vite build client --mode hosted` builds the parts of the static edition as a page of its own. The page works in any folder of a web server and has no 5etools site around it. These points are different:
+
+- `client/hosted.html` is the page. The header and the night mode are the ones of the server edition. A policy in the page takes the place of the security headers, because a static web server does not send them.
+- The name `@source` says where the data is. It means `site-source.js` in the static edition and `hosted-source.js` in the hosted edition. Both files have the same exports.
+- `client/src/pages/GameData.jsx` is the first page. The user enters an address or picks a ZIP file. The page also has the homebrew files and the backup, and it works without rules data. After each change, the page loads again, so no part keeps old data.
+- For an address, `FetchLoader` reads the files from the other host at each start. The host must allow this (CORS).
+- For a ZIP file, `zip.js` reads the list at the end of the file and then only the wanted files. So the size of the ZIP file does not matter for the memory. `data-files.js` keeps these files, still packed, in a second database. The database of the characters stays separate.
+- `client/src/lib/edition.js` has three switches. `STATIC` means "no Ledger server". `IN_SITE` means "a page of a 5etools site". `HOSTED` means "a page of its own".
 
 ## Builder flow
 
