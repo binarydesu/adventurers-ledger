@@ -4,6 +4,14 @@
 
 **Added**
 
+- The game master decides how the characters of a party gain levels. The button "Levels" on the party page has three ways: freely as before, by milestone, or by experience points. Restart the server after the update.
+  - By milestone, the game master releases the next level for one character or for all. By experience points, a level opens when a character has enough. The game master can still release one by hand. The numbers come from your data.
+  - The game master gives points to each character, or one sum that the group shares. An encounter has the button "Give the XP" for it.
+  - Two more switches: average hit points without a roll, and no second class.
+  - The server keeps a level out that is not open. The other changes of the player still count, and the sheet says why.
+  - The level-up button lights up on the sheet and on the roster when a level is open.
+  - A character without such a party can count its points too: "Count experience points" in the menu of the sheet.
+- "Plan levels" on the sheet plans the levels to come, also while a level is not open. The player chooses the class and the decisions of each later level. The character does not change. At the level-up, one switch takes over what the plan has for this level. If your data or the sources of the party lost a planned entry, the page names it and asks again. Only the player sees the plan.
 - The party page has the tab "Encounters" for the game master. Plan a fight: choose who takes part, add monsters, and see how hard it is.
   - The difficulty uses the experience point tables of your data, by the 2014 or the 2024 rules. A second line gives the Lazy Encounter Benchmark of Sly Flourish. Hints name known problems, such as one monster alone or more than two monsters for each character.
   - "Suggest monsters" makes complete fights for a difficulty, a shape, a creature type and a place. "Add an idea" gives an idea for the place.
@@ -26,7 +34,7 @@
 - The Main tab has an "Effects" box. Make an effect such as "Blessed" once, with a bonus, dice, advantage or disadvantage on one or more values and rolls. Then switch it on and off with a click. An effect can end by itself at a rest. While it is off, it changes nothing. The custom modifiers in the settings work as before.
 - Conditions change the sheet by the rules of the year of your character. Poisoned gives disadvantage on attacks and ability checks, and Restrained sets the speed to 0. The box "Conditions" lists what counts now, and the label of a roll names the reason. Advantage and disadvantage together give a normal roll. "Ignore conditions" leaves them out of the next roll. The app does not know what depends on a target or on sight, such as advantage for an attack against you.
 - A death save sets its marks by itself. A natural 1 counts as two failures, and a natural 20 gives 1 hit point. Damage at 0 hit points is a failure. Three successes show "Stable", and three failures show "Dead".
-- The hit point field reads a damage type. "-10 fire" takes only 5 hit points from a character with resistance to fire, and the app says why. Without a keyboard for letters, a list below the field has the types that count for you. The concentration save uses the damage that is left. Resistances with a condition stay manual.
+- The hit point field reads a damage type. "-10 fire" takes only 5 hit points from a character with resistance to fire, and the app says why. While you type a number, a button for each type that counts for you shows what is left of the damage. A click takes it. The concentration save uses the damage that is left. Resistances with a condition stay manual.
 - After a natural 20, the attack row offers "Critical". It rolls all damage dice twice. Improved Critical and Superior Critical count too.
 - Two equipped light weapons get an off-hand damage. A positive ability modifier counts only with the Two-Weapon Fighting style.
 - The Main tab has a "Favorites" box. A star at an attack, a skill, a spell, a resource or an item puts it there. The buttons in the box do the same as those in the original list. The box shows only while you have favorites.
@@ -136,6 +144,8 @@
 
 **Changed**
 
+- The editor for the character picture shows only the part that a button changes, larger than before and with its name below.
+- The buttons of the main menu look like buttons and have icons. The open page has a filled button.
 - The party page has a new layout. Restart the server after the update.
   - Each character has one row, and the same values stand below each other: hit points, armor class, initiative, passive Perception, Insight and Investigation, and the save DC. Spell slots show as dots, also the pact slots of a warlock. A color at the edge marks a bloodied character and one at 0 hit points, with the death saves.
   - The treasury, the prepared loot and the rolls are tabs below the group. On a phone, the group is the first tab.

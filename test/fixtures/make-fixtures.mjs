@@ -177,6 +177,7 @@ export function fixtureFiles () {
 	const levels = steps => Array.from({length: 20}, (_, i) => [String(i + 1), ...steps.map(n => (n * (i + 1)).toLocaleString("en-US"))]);
 	const ratings = ["0", "1/8", "1/4", "1/2", ...Array.from({length: 20}, (_, i) => String(i + 1))];
 	const bookOf = tables => ({data: [{type: "section", name: "Test chapter", entries: ["Text.", {type: "entries", entries: tables}]}]});
+	files["book/book-xphb.json"] = bookOf([table("Character Advancement", Array.from({length: 20}, (_, i) => [String(i + 1), i ? (i * 1000).toLocaleString("en-US") : "0", `+${2 + Math.floor(i / 4)}`]))]);
 	files["book/book-xdmg.json"] = bookOf([table("XP Budget per Character", levels([40, 80, 120])), table("Magic Items Awarded by Level", [["1\u20134", "4", "3", "2", "1", "0"], ["5\u201320", "5", "4", "3", "2", "1"]])]);
 	files["book/book-dmg.json"] = bookOf([table("XP Thresholds by Character Level", levels([20, 40, 60, 80])), table("Encounter Multipliers", [["1", "\u00d71"], ["2", "\u00d71.5"], ["3-6", "\u00d72"], ["7 or more", "\u00d73"]])]);
 	files["book/book-xmm.json"] = bookOf([table("Experience Points by Challenge Rating", ratings.map((cr, i) => [cr, i ? String(i * 20) : "0 or 5"]))]);

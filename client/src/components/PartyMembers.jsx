@@ -6,6 +6,8 @@ import {CharPortrait} from "../pages/Roster.jsx";
 import {navigate} from "../lib/router.js";
 import {MoreMenu} from "./SheetTop.jsx";
 import {Icon} from "./ui.jsx";
+import {memberReady, xpText} from "./Levels.jsx";
+import {countedXp} from "@shared/leveling.js";
 
 const nameOf = key => String(key).split("|")[0];
 const left = (max, used) => Math.max(0, max - (used || 0));
@@ -28,7 +30,7 @@ function Slots ({label, name, max, used}) {
 	</span>;
 }
 
-function Member ({m, onKick}) {
+function Member ({m, leveling, onKick}) {
 	const t = useT();
 	const s = m.summary || {};
 	const st = m.state || {};
@@ -47,7 +49,8 @@ function Member ({m, onKick}) {
 		<CharPortrait id={m.characterId} char={m} size={48} />
 		<div className="crew-who">
 			<a className="crew-who__name" href={`#/c/${m.characterId}/sheet`}>{m.name}</a>
-			<div className="small muted crew-who__sub">{[s.species, s.classes, m.player].filter(Boolean).join(" · ")}</div>
+			<div className="small muted crew-who__sub">{[s.species, s.classes, m.player, leveling?.mode === "xp" ? xpText(t, countedXp(st.xp, m.level, leveling.steps), m.level, leveling.steps) : null].filter(Boolean).join(" · ")}</div>
+			{memberReady(m, leveling) ? <span className="pill pill--ok">{t("party.levelOpen")}</span> : null}
 		</div>
 		<div className="crew-hp">
 			<div className="crew-hp__text"><Icon name="heart" size={14} /> <b>{cur}</b><span className="muted">/{max}</span>{st.hp?.temp ? <span className="crew-hp__temp" title={t("party.tempHp")}>+{st.hp.temp}</span> : null}</div>
@@ -75,9 +78,9 @@ function Member ({m, onKick}) {
 }
 
 /** `onKick` gets the member. Without it, the rows have no menu. */
-export function PartyMembers ({members, onKick}) {
+export function PartyMembers ({members, leveling, onKick}) {
 	const t = useT();
 	return <section className={`crew${onKick ? " crew--menu" : ""}`} aria-label={t("party.members")}>
-		{members.map(m => <Member key={m.characterId} m={m} onKick={onKick ? () => onKick(m) : null} />)}
+		{members.map(m => <Member key={m.characterId} m={m} leveling={leveling} onKick={onKick ? () => onKick(m) : null} />)}
 	</section>;
 }

@@ -42,6 +42,7 @@ export function createIndex (bundle) {
 	const idx = {
 		bundle,
 		sources: bundle.sources || [],
+		levelXp: bundle.levelXp || {},
 		sourceById: new Map((bundle.sources || []).map(s => [lc(s.id), s])),
 		classes: mapBy(bundle.class, classKey),
 		subclasses: mapBy(bundle.subclass, subclassKey),

@@ -42,6 +42,8 @@ rules. It is a web app: players need only a browser. The project ships no game c
 - A setting for each party keeps players from adding items on their sheet.
 - Loot drops: the game master prepares coins, items and bags, and drops them after a fight. A generator suggests hoards and what monsters carry.
 - Encounter planner for the game master: difficulty by the 2014 or 2024 rules, a second opinion by the Lazy Encounter Benchmark, hints, suggested monsters, notes, loot, and one button that fills the initiative tracker.
+- Levels: free, by milestone or by experience points. The game master releases levels, gives points, and can ask for average hit points and one class.
+- A private plan for later levels. At the level-up, the player takes over what it has for this level.
 - An equipment shop for the game master in the builder.
 - Allowed or blocked sources for each party, also from a 5etools blocklist export.
 - Links from an entry to the same entry on your own 5etools website.

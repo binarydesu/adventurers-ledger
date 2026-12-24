@@ -163,13 +163,15 @@ function ClassStep ({ctx}) {
 				{multiclass ? <b>{t("builder.levels")}:</b> : <label className="row"><b>{t("builder.startLevel")}</b>
 					{/* A list, not a number field: while "12" is typed, a number field would first set level 1. */}
 					<select value={levels.length} aria-label={t("builder.startLevelName")} onChange={e => update(setLevel(char, idx, Number(e.target.value), {sourcePolicy: ctx.policy}).char)}>
-						{Array.from({length: 20}, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+						{Array.from({length: Math.max(ctx.leveling.max, levels.length)}, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
 					</select></label>}
 				<span>{result.sheet.classes.map(c => `${c.name} ${c.level}${c.subclass ? ` (${c.subclass.name})` : ""}`).join(" / ")}</span>
 				<span className="grow" />
 				<button className="btn btn-sm" onClick={() => navigate(`/c/${ctx.id}/levelup`)}>{t("builder.addLevel")}</button>
+				<a className="btn btn-sm" href={`#/c/${ctx.id}/plan`}>{t("plan.button")}</a>
 				{multiclass ? <button className="btn btn-sm" onClick={() => update({...char, levels: levels.slice(0, -1)})}>{t("builder.removeLevel")}</button> : null}
 			</div>
+			{ctx.leveling.max < 20 ? <p className="small muted">{t("levels.builderHint", {n: ctx.leveling.max})}</p> : null}
 			{multiclass ? null : <p className="small muted">{t(levels.length > 1 ? "builder.startLevelHp" : "builder.startLevelHint")}</p>}
 		</div></div> : null}
 		{!multiclass ? <PickStep chosenItem={items.find(i => i.key === firstKey) || null} detail={renderDetail}
@@ -522,7 +524,7 @@ export function BuilderPage ({id, step: rawStep}) {
 	if (C.error) return <div className="alert alert-danger">{C.error}</div>;
 	if (!C.char || !C.result || !opts) return <Spinner label={t("common.loading")} />;
 	if (C.readOnly) return <div className="alert alert-warning">{t("sheet.readOnly")}</div>;
-	const ctx = {id, char: C.char, update: C.update, result: C.result, opts, policy: C.policy, canShop: C.canShop};
+	const ctx = {id, char: C.char, update: C.update, result: C.result, opts, policy: C.policy, canShop: C.canShop, leveling: C.leveling};
 	const Step = {class: ClassStep, background: BackgroundStep, species: SpeciesStep, abilities: AbilitiesStep, equipment: EquipmentStep, spells: SpellsStep, details: DetailsStep, review: ReviewStep}[step] || ClassStep;
 	const ix = STEPS.indexOf(step);
 	return <div className="builder">

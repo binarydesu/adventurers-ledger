@@ -36,8 +36,10 @@ export function SaveConflicts ({C}) {
 	if (!C.conflicts.length) return null;
 	return <div className="alert alert-warning save-conflicts no-print" role="alert" data-testid="save-conflicts">
 		<div className="grow">
-			<b>{t("conflict.title")}</b>
+			{C.conflicts.every(c => c.rule) ? null : <b>{t("conflict.title")}</b>}
 			<ul>{C.conflicts.map((c, i) => {
+				// The rule of the party refused the change. The reason says more than the two values.
+				if (c.rule) return <li key={i}>{t(`conflict.rule.${c.rule}`)}</li>;
 				const [lost, value] = [valueText(t, c.lost), valueText(t, c.value)];
 				const plain = lost === null || value === null || lost === value;
 				return <li key={i}>{t(`conflict.${c.kept ? "kept" : "replaced"}${plain ? ".plain" : ""}`, {field: fieldLabel(t, c, {idx, result: C.result}), lost, value})}</li>;

@@ -55,6 +55,9 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   `optional`, so they are never an open Decision.
 - `shared/avatar.js` and `shared/crest.js` pick the parts of the pictures. The drawings are in `client/src/lib`. A new
   value of a part needs an entry in the parts, a drawing and a name in `en.js`. The unit tests check all three.
+- `plan.js` holds the plan for later levels. The field `plan` of a character has only what the plan adds. The character
+  always comes first, and `evaluate` computes a planned level from both. `takePlan` moves the answers of a new level into
+  the character and names the ones that are no option any more.
 - `encounter.js` rates a fight and suggests monsters. `loot-generator.js` rolls treasure in the form of a loot drop. Both
   get the tables as an argument. `shared/encounter-plan.js` checks an encounter that the server stores.
 - Source policies (allow list or block list) and the ruleset (2014 or 2024) filter every option list.
@@ -72,6 +75,9 @@ This separation makes the engine a candidate for reuse in other tools that read 
     change of each field next to the character (`times`). These times never leave the server.
   - The newest value of a field wins. The sender gets a notice about each value that got lost.
   - `client/src/lib/save-queue.js` keeps the changes until the server confirms them.
+- `shared/leveling.js` says which level a character may reach. The party stores the rule, the experience points of each
+  level from the game data and the released level of each member. So the server checks a save without the game data. It
+  drops only the change of the levels, with a notice, and the other changes of the save count.
 - Server-sent events push party changes, rolls and initiative to the browsers.
 - The image proxy fetches 5etools images on demand and caches them. Players never need credentials for the
   data source.
@@ -92,4 +98,4 @@ The builder takes ideas from D&D Beyond and from the Plutonium Charactermancer f
 - Every step shows how many decisions are open. The review step is a checklist with links.
 - A live preview of the main values.
 - A dice button on every decision, and one button that fills all open decisions.
-- Level-up is a separate dialog that shows only the new decisions.
+- Level-up is a separate dialog that shows only the new decisions. The plan page shows the same for a later level.

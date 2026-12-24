@@ -6,6 +6,7 @@ import {evaluate} from "@shared/engine/evaluate.js";
 import {repairItemRefs} from "@shared/engine/equipment.js";
 import {pruneState} from "@shared/character.js";
 import {diffFields, sameValue} from "@shared/character-fields.js";
+import {levelIsReady, mayReach} from "@shared/leveling.js";
 import {useT} from "../i18n/index.js";
 import {useApp} from "./app.jsx";
 
@@ -35,6 +36,18 @@ function clamp (n, a, b) {
 	return Math.max(a, Math.min(b, Number(n) || 0));
 }
 
+/**
+ * What the player needs to know about the next level: the rule of the party (null when the player is free), the
+ * highest level that is open, and whether the level-up button lights up. The game master is free with own characters.
+ */
+function levelingOf (id, char, party, idx) {
+	const rule = party && party.role !== "dm" ? party.leveling || null : null;
+	const steps = party?.leveling?.steps || idx?.levelXp?.[char?.ruleset] || null;
+	const now = {leveling: rule, granted: party?.members.find(m => m.characterId === id)?.granted ?? null, level: char?.levels?.length || 0, xp: char?.state?.xp ?? null};
+	const byXp = party?.leveling?.mode === "xp";
+	return {rule, steps, byXp, level: now.level, xp: now.xp, max: mayReach(now), ready: levelIsReady({...now, steps}), ownXp: !(byXp && rule)};
+}
+
 /** Source policy that applies to a character: its party's (if any) or its own. */
 export function effectivePolicy (char, party) {
 	return party?.sourcePolicy || char?.sourcePolicy || {mode: "all", list: []};
@@ -53,6 +66,7 @@ export function useCharacter (id) {
 	const t = useT();
 	const [doc, setDoc] = useState(null); // {id, version, partyId, access, data}
 	const [party, setParty] = useState(null);
+	const [partyKnown, setPartyKnown] = useState(false);
 	const [error, setError] = useState(null);
 	const [saving, setSaving] = useState(false);
 	const [unsaved, setUnsaved] = useState(false); // a save failed (offline, server down): retrying
@@ -77,6 +91,7 @@ export function useCharacter (id) {
 				const p = await get(`/api/parties/${res.character.partyId}`).catch(() => null);
 				setParty(p?.party || null);
 			} else setParty(null);
+			setPartyKnown(true);
 		} catch (e) {
 			setError(e.message);
 		}
@@ -91,6 +106,12 @@ export function useCharacter (id) {
 	// that item. The next change of the character stores them this way.
 	const data = useMemo(() => (doc && idx ? repairItemRefs(doc.data, idx) : doc?.data), [doc, idx]);
 	const result = useMemo(() => (data && idx ? evaluate(data, idx, {sourcePolicy: policy}) : null), [data, idx, policy]);
+
+	/** The game master changed the party, for example the levels that are open. */
+	const {partyId} = doc || {};
+	const reloadParty = useCallback(async () => {
+		if (partyId) await get(`/api/parties/${partyId}`).then(p => setParty(p.party)).catch(() => {});
+	}, [partyId]);
 
 	// What the queue tells the page. It always sees the newest render.
 	const page = useRef(null);
@@ -180,5 +201,5 @@ export function useCharacter (id) {
 	}, [queue]);
 
 	const clearConflicts = useCallback(() => setConflicts([]), []);
-	return {doc, char: data || null, party, result, error, saving, unsaved, conflicts, clearConflicts, update, changedTo, policy, readOnly: doc ? doc.access !== "owner" : true, canShop: Boolean(doc?.shop), canAddItems: doc ? doc.addItems !== false : true, canEditState: doc ? ["owner", "dm"].includes(doc.access) : false};
+	return {doc, char: data || null, party, partyKnown, reloadParty, leveling: levelingOf(id, data, party, idx), result, error, saving, unsaved, conflicts, clearConflicts, update, changedTo, policy, readOnly: doc ? doc.access !== "owner" : true, canShop: Boolean(doc?.shop), canAddItems: doc ? doc.addItems !== false : true, canEditState: doc ? ["owner", "dm"].includes(doc.access) : false};
 }
