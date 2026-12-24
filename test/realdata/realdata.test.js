@@ -32,6 +32,25 @@ test("the compendium builds from real data", opts, async () => {
 	assert.ok(idx.classes.size >= 13 && idx.spells.size > 300 && c.monsterIndex.length > 500);
 });
 
+test("every source has a readable name, and the core books have the short names of the site", opts, () => {
+	const short = id => idx.sourceById.get(id).abbreviation;
+	assert.deepEqual([short("phb"), short("xphb"), short("xdmg"), short("xge")], ["PHB'14", "PHB'24", "DMG'24", null]);
+	assert.deepEqual([...idx.sourceById.values()].filter(s => s.name === s.id || /[${}]/.test(s.name)).map(s => s.id), []);
+});
+
+test("a random caster does not get the same spell from two lists", opts, () => {
+	const rand = seededRand(24);
+	const twice = [];
+	for (const key of ["wizard|xphb", "bard|xphb", "warlock|xphb", "sorcerer|phb", "druid|phb"]) for (let i = 0; i < 6; i++) {
+		const char = randomCharacter(idx, {ruleset: key.endsWith("|phb") ? "2014" : "2024", level: 5, classKey: key, sourcePolicy: POLICY, rand});
+		const result = evaluate(char, idx);
+		// The prepared spells of a wizard are also in the spellbook, so only the other lists count.
+		const picks = [...result.choices, ...result.pools].filter(d => d.kind === "spell" && !d.id.endsWith(":prepared")).flatMap(d => d.value ?? []);
+		if (new Set(picks).size !== picks.length) twice.push(`${key} ${char.species.key}`);
+	}
+	assert.deepEqual(twice, []);
+});
+
 test("the build keeps the capacity of every container, and the weight limits read from it", opts, async () => {
 	const loader = new DataLoader({dir});
 	const [items, base] = await Promise.all([loader.loadJson("items.json"), loader.loadJson("items-base.json")]);

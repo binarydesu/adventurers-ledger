@@ -56,7 +56,7 @@ export function setValues (state, group, values, to, additive = false) {
 
 // The quick buttons of the source group. A source belongs to the first button that lists its group.
 export const SOURCE_QUICK = [
-	{id: "core", groups: ["core", "supplement", "setting", "supplement-alt", "other"]},
+	{id: "core", groups: ["core", "supplement", "setting", "setting-alt", "supplement-alt", "other"]},
 	{id: "adventures", groups: ["adventure"]},
 	{id: "ua", groups: ["ua"]},
 	{id: "homebrew", groups: ["homebrew"]},

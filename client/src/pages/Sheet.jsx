@@ -19,12 +19,13 @@ import {NotAppliedPanel} from "../components/Findings.jsx";
 import {DetailsEditor} from "./Builder.jsx";
 import {downloadFoundryActor} from "./Roster.jsx";
 import {JournalTab} from "../components/Journal.jsx";
-import {ABILITIES, SKILLS, fmtMod, entKey, displayName} from "@shared/util.js";
+import {SKILLS, fmtMod, entKey, displayName} from "@shared/util.js";
 import {d20Expr, criticalDice, cryptoRandInt} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {adjustRoll} from "@shared/engine/roll-mods.js";
 import {applyDeathSave, hitWhileDown, resistedDamage} from "@shared/engine/damage.js";
-import {EffectsPanel} from "../components/EffectsPanel.jsx";
+import {EffectsPanel, TARGETS, targetLabel} from "../components/EffectsPanel.jsx";
+import {sourceText} from "../lib/source-text.js";
 import {FavoritesPanel, FavoritesProvider, Star} from "../components/FavoritesPanel.jsx";
 import {AmmoField, DrinkButton} from "../components/Consumables.jsx";
 import {shoot} from "@shared/engine/consumables.js";
@@ -449,7 +450,7 @@ function InventoryTab ({char, sheet, update, change, setState, canEditState, rea
 				</select>
 				<select value={variant.base} onChange={e => setVariant({...variant, base: e.target.value})} aria-label="Base item">
 					<option value="">Base item</option>
-					{allItems.filter(i => idx.baseitems.has(entKey(i.name, i.source)) && (i.weapon || i.armor || i.ac)).map(i => <option key={entKey(i.name, i.source)} value={entKey(i.name, i.source)}>{i.name} ({i.source})</option>)}
+					{allItems.filter(i => idx.baseitems.has(entKey(i.name, i.source)) && (i.weapon || i.armor || i.ac)).map(i => <option key={entKey(i.name, i.source)} value={entKey(i.name, i.source)}>{i.name} ({sourceText(idx, i.source)})</option>)}
 				</select>
 				<button className="btn btn-sm" disabled={!variant.v || !variant.base} onClick={() => {
 					setInv([...inv, {id: newItemId(), variant: variant.v, base: variant.base, qty: 1, equipped: false, attuned: false}]);
@@ -491,8 +492,6 @@ function InventoryTab ({char, sheet, update, change, setState, canEditState, rea
 	</>;
 }
 
-const MOD_TARGETS = ["ac", "hp", "initiative", "speed", "attack", "damage", "spellDc", "spellAttack", "check", "save", "passive.perception", ...ABILITIES.map(a => `save.${a}`), ...ABILITIES.map(a => `ability.${a}`), ...Object.keys(SKILLS).map(s => `skill.${s}`)];
-
 function SettingsTab ({char, sheet, update, t}) {
 	const mods = char.customModifiers || [];
 	const res = char.customResources || [];
@@ -501,13 +500,13 @@ function SettingsTab ({char, sheet, update, t}) {
 	return <>
 		<div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.modifiers")}</h3></div><div className="panel__body">
 			<p className="small muted">{t("sheet.modifiersHint")}</p>
-			<ul className="list-plain">{mods.map(x => <li key={x.id}><span className="grow">{x.target} {fmtMod(x.value)} {x.note ? <span className="muted">({x.note})</span> : null}</span><button className="plain-btn" aria-label={`${t("common.remove")}: ${x.target} ${fmtMod(x.value)}`} onClick={() => update({...char, customModifiers: mods.filter(y => y.id !== x.id)})}>{"✕"}</button></li>)}</ul>
+			<ul className="list-plain">{mods.map(x => <li key={x.id}><span className="grow">{targetLabel(t, x.target)} {fmtMod(x.value)} {x.note ? <span className="muted">({x.note})</span> : null}</span><button className="plain-btn" aria-label={`${t("common.remove")}: ${targetLabel(t, x.target)} ${fmtMod(x.value)}`} onClick={() => update({...char, customModifiers: mods.filter(y => y.id !== x.id)})}>{"✕"}</button></li>)}</ul>
 			<form className="row mt" onSubmit={e => {
 				e.preventDefault();
 				update({...char, customModifiers: [...mods, {id: newItemId(), target: m.target, value: Math.max(-99, Math.min(99, Math.trunc(Number(m.value) || 0))), note: m.note.slice(0, 500) || null}]});
 				setM({...m, note: ""});
 			}}>
-				<select aria-label={t("sheet.modTarget")} value={m.target} onChange={e => setM({...m, target: e.target.value})}>{MOD_TARGETS.map(x => <option key={x} value={x}>{x}</option>)}</select>
+				<select aria-label={t("sheet.modTarget")} value={m.target} onChange={e => setM({...m, target: e.target.value})}>{TARGETS.map(([label, list]) => <optgroup key={label} label={t(label)}>{list.map(x => <option key={x} value={x}>{targetLabel(t, x)}</option>)}</optgroup>)}</select>
 				<input type="number" aria-label={t("sheet.modValue")} min={-99} max={99} value={m.value} onChange={e => setM({...m, value: e.target.value})} />
 				<input type="text" aria-label={t("sheet.modReason")} placeholder={t("sheet.modReason")} maxLength={200} value={m.note} onChange={e => setM({...m, note: e.target.value})} />
 				<button className="btn btn-sm">{t("common.add")}</button>

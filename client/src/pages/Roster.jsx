@@ -6,7 +6,7 @@ import {STATIC} from "../lib/edition.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
-import {Confirm, Icon, IconButton, Spinner} from "../components/ui.jsx";
+import {Confirm, Icon, Spinner} from "../components/ui.jsx";
 import {validateCharacter} from "@shared/character.js";
 import {levelIsReady} from "@shared/leveling.js";
 import {evaluate} from "@shared/engine/evaluate.js";
@@ -14,6 +14,7 @@ import {repairItemRefs} from "@shared/engine/equipment.js";
 import {exportFoundryActor, isFoundryActor, foundryFileName, FOUNDRY_LIMITS} from "@shared/foundry.js";
 import {importFoundryActor, parseFoundryText} from "@shared/foundry-import.js";
 import {computeSummary} from "../lib/character.js";
+import {MoreMenu} from "../components/SheetTop.jsx";
 import {CharacterPicture} from "../components/Portrait.jsx";
 import {PartyAssign} from "../components/PartyAssign.jsx";
 import {LocalBackup} from "../components/LocalBackup.jsx";
@@ -89,6 +90,21 @@ export function RosterPage () {
 		await load();
 	};
 
+	const attempt = async work => {
+		try {
+			await work();
+		} catch (e) {
+			toast(e.message, "error");
+		}
+	};
+	const clone = c => attempt(async () => {
+		await post(`/api/characters/${c.id}/clone`);
+		await load();
+	});
+	const documentOf = async c => (await get(`/api/characters/${c.id}`)).character.data;
+	const saveFile = c => attempt(async () => downloadJson(`${(c.name || "character").replace(/[^\w\- ]+/g, "_")}.json`, {app: "adventurers-ledger", data: await documentOf(c)}));
+	const saveFoundry = c => attempt(async () => downloadFoundryActor(await documentOf(c), idx));
+
 	if (!list) return <Spinner label={t("common.loading")} />;
 	return <div>
 		<div className="section-title"><span className="grow">{t("roster.title")}</span>
@@ -116,33 +132,19 @@ export function RosterPage () {
 						{s.pending ? <span className="pill pill--warn">{t("roster.pending", {n: s.pending})}</span> : <span className="pill pill--ok">{t("roster.ready")}</span>}
 						{c.partyId ? <span className="pill">{t("roster.inParty")}</span> : null}
 					</div>
-					<div className="card__actions icon-row">
-						<IconButton icon="sheet" variant="primary" label={t("roster.sheet")} onClick={() => navigate(`/c/${c.id}/sheet`)} />
-						<IconButton icon="build" label={t("roster.build")} onClick={() => navigate(`/c/${c.id}/build`)} />
-						<IconButton icon="levelup" variant={levelReady(c) ? "glow" : ""} label={t(levelReady(c) ? "roster.levelUpNow" : "roster.levelUp")} onClick={() => navigate(`/c/${c.id}/levelup`)} />
-						<IconButton icon="users" label={t("roster.party")} onClick={() => setAssign(c)} />
-						<IconButton icon="print" label={t("roster.print")} onClick={() => navigate(`/c/${c.id}/print`)} />
-						<IconButton icon="clone" label={t("roster.clone")} onClick={async () => {
-							try {
-								await post(`/api/characters/${c.id}/clone`);
-								await load();
-							} catch (e) {
-								toast(e.message, "error");
-							}
-						}} />
-						<IconButton icon="download" label={t("roster.exportJson")} onClick={async () => {
-							const full = await get(`/api/characters/${c.id}`);
-							downloadJson(`${(c.name || "character").replace(/[^\w\- ]+/g, "_")}.json`, {app: "adventurers-ledger", data: full.character.data});
-						}} />
-						<IconButton icon="vtt" label={t("roster.exportFoundry")} onClick={async () => {
-							try {
-								const full = await get(`/api/characters/${c.id}`);
-								downloadFoundryActor(full.character.data, idx);
-							} catch (e) {
-								toast(e.message, "error");
-							}
-						}} />
-						<IconButton icon="trash" variant="danger" label={t("common.delete")} onClick={() => setConfirm(c)} />
+					<div className="card__actions">
+						<button type="button" className="btn btn-sm btn-primary" onClick={() => navigate(`/c/${c.id}/sheet`)}>{t("roster.sheet")}</button>
+						<button type="button" className="btn btn-sm" onClick={() => navigate(`/c/${c.id}/build`)}>{t("roster.build")}</button>
+						<button type="button" className="btn btn-sm" onClick={() => setAssign(c)}>{t("roster.party")}</button>
+						{levelReady(c) ? <button type="button" className="btn btn-sm btn-glow" title={t("roster.levelUpNow")} onClick={() => navigate(`/c/${c.id}/levelup`)}>{t("roster.levelUp")}</button> : null}
+						<MoreMenu name={t("roster.more", {name: c.name || "Unnamed"})}>
+							{levelReady(c) ? null : <button type="button" onClick={() => navigate(`/c/${c.id}/levelup`)}><Icon name="levelup" />{t("roster.levelUp")}</button>}
+							<button type="button" onClick={() => navigate(`/c/${c.id}/print`)}><Icon name="print" />{t("roster.print")}</button>
+							<button type="button" onClick={() => clone(c)}><Icon name="clone" />{t("roster.clone")}</button>
+							<button type="button" onClick={() => saveFile(c)}><Icon name="download" />{t("roster.exportJson")}</button>
+							<button type="button" onClick={() => saveFoundry(c)}><Icon name="vtt" />{t("roster.exportFoundry")}</button>
+							<button type="button" onClick={() => setConfirm(c)}><Icon name="trash" />{t("common.delete")}</button>
+						</MoreMenu>
 					</div>
 				</div>
 			</div>;

@@ -1,8 +1,10 @@
 // 5etools-style list page: searchable/filterable list on the left, detail on the right.
-import {useId, useMemo, useRef, useState} from "react";
+import {useEffect, useId, useMemo, useRef, useState} from "react";
 import {SourceBadge, DiceButton} from "./ui.jsx";
 import {CompareButton} from "./Compare.jsx";
 import {useT} from "../i18n/index.js";
+import {useApp} from "../lib/app.jsx";
+import {sourceText} from "../lib/source-text.js";
 import {cryptoRandInt} from "@shared/dice.js";
 
 /**
@@ -10,9 +12,11 @@ import {cryptoRandInt} from "@shared/dice.js";
  * renderDetail(item) -> element; chosenKey highlights the chosen item; onChoose(key)
  * entityOf(key) -> {kind, entity} adds a button that compares entries side by side.
  * A list with `older` entries hides them behind a check box.
+ * `onMark` gets {name, select} while the shown entry is not the chosen one, and null otherwise.
  */
-export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, emptyText, chooseLabel, extraFilter, listLabel, entityOf}) {
+export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, emptyText, chooseLabel, extraFilter, listLabel, entityOf, onMark}) {
 	const t = useT();
+	const {idx} = useApp();
 	const uid = useId();
 	const rowsRef = useRef(null);
 	const rowId = key => `${uid}-${String(key).replace(/[^a-z0-9]+/gi, "-")}`;
@@ -34,13 +38,22 @@ export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, 
 		return items.filter(i => (!needle || i.name.toLowerCase().includes(needle)) && (!src || i.source === src) && (!extraFilter || extraFilter(i)) && (withOlder || !i.older || i.key === chosenKey));
 	}, [items, q, src, extraFilter, withOlder, chosenKey]);
 	const current = items.find(i => i.key === sel) || items.find(i => i.key === chosenKey) || null;
-	return <div className="ld">
+	const latest = useRef(choose);
+	latest.current = choose;
+	const markedKey = current && !current.disabled && current.key !== chosenKey ? current.key : null;
+	const markedName = markedKey == null ? "" : current.name;
+	useEffect(() => {
+		if (!onMark || markedKey == null) return undefined;
+		onMark({name: markedName, select: () => latest.current(markedKey)});
+		return () => onMark(null);
+	}, [onMark, markedKey, markedName]);
+	return <div className="ld" data-open={onMark && !chosenKey ? "true" : undefined}>
 		<div className="ld__list">
 			<div className="ld__filters">
 				<input type="search" placeholder={t("common.search")} value={q} onChange={e => setQ(e.target.value)} aria-label={t("common.search")} />
 				{sources.length > 1 ? <select value={src} onChange={e => setSrc(e.target.value)} aria-label={t("common.source")}>
 					<option value="">{t("common.source")}: {t("common.all")}</option>
-					{sources.map(s => <option key={s} value={s}>{s}</option>)}
+					{sources.map(s => <option key={s} value={s}>{sourceText(idx, s)}</option>)}
 				</select> : null}
 				{filters}
 				{onChoose ? <DiceButton onClick={() => {
@@ -74,7 +87,7 @@ export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, 
 				}}>
 				{shown.length ? shown.map(i => <div key={i.key} id={rowId(i.key)} role="option" aria-selected={i.key === sel} className={`ld__row${i.key === sel ? " selected" : ""}${i.key === chosenKey ? " chosen" : ""}`} onClick={() => setSel(i.key)} onDoubleClick={() => choose(i.key)}>
 					<span className="ld__name">{i.name}</span>
-					{i.meta ? <span className="ld__meta">{i.meta}</span> : null}
+					{i.meta ? <span className="ld__meta" title={i.meta}>{i.meta}</span> : null}
 					<SourceBadge source={i.source} />
 				</div>) : <div className="ld__empty">{emptyText || t("common.none")}</div>}
 			</div>

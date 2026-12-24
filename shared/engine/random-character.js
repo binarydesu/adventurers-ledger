@@ -4,7 +4,7 @@
 import {entKey, STANDARD_ARRAY} from "../util.js";
 import {cryptoRandInt} from "../dice.js";
 import {classKey} from "./data-index.js";
-import {equipmentLines, equipmentTypeChoices, applyStartingEquipment, itemGroupChoices} from "./equipment.js";
+import {equipmentLines, equipmentTypeChoices, replaceStartingEquipment, itemGroupChoices} from "./equipment.js";
 import {newCharacter} from "../character.js";
 import {randomName} from "./generators.js";
 import {availableOptions, assignArray, classAbilityPriority, pickOne, rollAbilityScores} from "./randomize.js";
@@ -12,9 +12,9 @@ import {fill} from "./decisions.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
-/** Starting equipment for class (first level) and background, chosen randomly. */
+/** Starting equipment for class (first level) and background, chosen randomly. The builder can replace it later. */
 export function randomStartingEquipment (char, idx, rand = cryptoRandInt) {
-	let next = char;
+	const parts = [];
 	const cls = idx.classes.get(char.levels?.[0]?.class);
 	const bg = idx.backgrounds.get(char.background?.key);
 	for (const src of [cls?.startingEquipment, bg?.startingEquipment]) {
@@ -33,9 +33,9 @@ export function randomStartingEquipment (char, idx, rand = cryptoRandInt) {
 				if (opts.length) selection.picks[`${line.id}:${oi}:${gi}`] = pickOne(opts, rand);
 			});
 		});
-		next = applyStartingEquipment(next, idx, src, selection);
+		parts.push([src, selection]);
 	}
-	return next;
+	return parts.length ? replaceStartingEquipment(char, idx, parts).char || char : char;
 }
 
 /**

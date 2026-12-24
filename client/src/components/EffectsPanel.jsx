@@ -8,7 +8,8 @@ import {LIMITS} from "@shared/character.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {EFFECT_DICE_RE, isRollTarget} from "@shared/engine/roll-mods.js";
 
-const TARGETS = [
+/** What a bonus can change, in groups for a list. */
+export const TARGETS = [
 	["effects.group.rolls", ["attack", "damage", "spellAttack", "check", "save", "initiative"]],
 	["effects.group.numbers", ["ac", "hp", "speed", "spellDc", "passive.perception"]],
 	["sheet.saves", ABILITIES.map(a => `save.${a}`)],
@@ -16,7 +17,8 @@ const TARGETS = [
 	["sheet.skills", Object.keys(SKILLS).map(s => `skill.${s}`)],
 ];
 
-function targetLabel (t, target) {
+/** The name of such a value for the player. */
+export function targetLabel (t, target) {
 	const [kind, of] = target.split(".");
 	if (kind === "save" && of) return t("effects.target.saveOf", {ability: t(`ability.${of}`)});
 	if (kind === "ability") return t("effects.target.score", {ability: t(`ability.${of}`)});

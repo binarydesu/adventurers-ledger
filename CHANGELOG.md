@@ -21,7 +21,7 @@
 - The party page has the tab "Encounters" for the game master. Plan a fight: choose who takes part, add monsters, and see how hard it is.
   - The difficulty uses the experience point tables of your data, by the 2014 or the 2024 rules. A second line gives the Lazy Encounter Benchmark of Sly Flourish. Hints name known problems, such as one monster alone or more than two monsters for each character.
   - "Suggest monsters" makes complete fights for a difficulty, a shape, a creature type and a place. "Add an idea" gives an idea for the place.
-  - "To the initiative" puts the characters and the monsters on the initiative list.
+  - "Show to players in initiative" puts the characters and the monsters on the initiative list. The players see them at once, and there you can hide each monster.
 - The app suggests loot from the treasure tables of your data: a hoard, or what the monsters carry. You find it in an encounter and in the prepared loot. A suggestion becomes a normal loot drop, and you can change all of it.
 - Some homebrew books let you build a species from a list of traits. The species step now has this list. One button takes the usual traits, and you can swap each of them. A trait that you can take twice stands on the list again after the first pick. Where the book allows it, you can give up 5 feet of speed for one more trait.
   - A trait that gives a cantrip from any spell list takes the spellcasting ability from the list of the cantrip. The app asks only when the cantrip stands on lists with different abilities. A second pick also offers a level 1 spell from the same list, with one free use for each long rest.
@@ -165,6 +165,10 @@
 - The hit point fields have a "−" and a "+" button that change the hit points at once. A click takes or heals 1 hit point. If a number stands in the field, the click uses that number. Clicks in a row on "−" count as one hit for the concentration save. The help text opens with the "ⓘ" beside the title.
 - The pictures of species, classes, subclasses and backgrounds are larger. A click shows a picture in full size, and small pictures below it show the others. The chosen species has its picture in the builder. A variant or an older version without a picture shows a picture of the same species.
 - The species list shows only the newest version of a species. "Show older versions" shows the others.
+- A card on the roster has three buttons with names: Sheet, Build and Party. The menu "More" has the rest. "Level up" is on the card when a level is open.
+- Sources have the short names of the 5etools site, for example PHB'24. The lists show about a third more rows.
+- A roll opens a small dice panel with the newest roll only. "Show all" opens the log, and Escape closes it. The log stays over a reload of the page.
+- The values of an attack have the color of a link, and on a touch screen they are buttons.
 
 **Fixed**
 
@@ -228,6 +232,13 @@
 - Homebrew that names the wrong book for a spell, or writes an apostrophe in another way, now gives the spell with that name. This counts for the spells of items too.
 - The counter of a spell in "Resources" says that it is a spell, and a click on it opens the text.
 - After an admin restored a backup or saved the content list, the open page no longer starts again 2.5 seconds later. Before, a character sheet went back to its first tab, and an open dialog closed.
+- "Next" in the builder does not drop a class, background or species that is only highlighted. It names the entry and offers to select it.
+- The builder says "Everything is decided" only when the starting equipment is there too. The random fill adds it, and you can replace it later.
+- The random fill does not pick a spell that the character has from another list.
+- "Start the fight" asks first when a figure has no initiative value.
+- The page "Modifiers" and the list of allowed books show names and no words of the code. Books that had an internal name have their real name.
+- A click on a label of a roster card opens the sheet, and a long name stays in its card.
+- Static edition: on a phone, the bar of the builder and the tabs of the sheet stay in view.
 
 ## 0.3.0
 

@@ -5,7 +5,7 @@
 import crypto from "node:crypto";
 import zlib from "node:zlib";
 import {resolveCopies, expandVersions} from "./copy.js";
-import {SOURCE_NAMES} from "../../shared/source-names.js";
+import {SOURCE_ABBREVIATIONS, SOURCE_NAMES} from "../../shared/source-names.js";
 import {entKey, deepClone, crToNumber, crToPb, abilityMod} from "../../shared/util.js";
 import {BrewImages} from "./brew-images.js";
 import {buildMonsterStat, monsterListRows, speedNumbers} from "./monster-stat.js";
@@ -223,6 +223,9 @@ function buildSources ({lists, monsters = [], monsterSources = [], books, advent
 		const m = meta.get(key);
 		const brew = brewMeta.get(key);
 		const isUa = key.startsWith("ua");
+		// The tables have another case for some ids. Only their own keys count.
+		const known = table => table[Object.keys(table).find(k => lc(k) === key)];
+		const short = brew?.abbreviation || known(SOURCE_ABBREVIATIONS);
 		let group = brew ? "homebrew" : isUa ? "ua" : m?.group || "other";
 		const published = m?.published || null;
 		let edition = null;
@@ -233,12 +236,13 @@ function buildSources ({lists, monsters = [], monsterSources = [], books, advent
 		else if (brew?.year) edition = brew.year;
 		out.push({
 			id: st.id,
-			name: brew?.name || m?.name || SOURCE_NAMES[st.id] || SOURCE_NAMES[Object.keys(SOURCE_NAMES).find(k => lc(k) === key)] || st.id,
+			name: brew?.name || m?.name || known(SOURCE_NAMES) || st.id,
 			group,
 			published,
 			edition,
 			homebrew: brew ? {brewId: brew.brewId, authors: brew.authors} : null,
-			abbreviation: brew?.abbreviation || null,
+			// The short name that the 5etools site shows, for example "PHB'24". It is null where the id is the short name.
+			abbreviation: short && short !== st.id ? short : null,
 			counts: st.counts,
 			monstersOnly: Boolean(st.monstersOnly),
 		});

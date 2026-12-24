@@ -18,6 +18,7 @@
 	--c-primary-dark: #2a6496;
 	--c-danger: #d9534f;
 	--c-success: #5cb85c;
+	--c-success-text: #3c763d;
 	--c-warning: #f0ad4e;
 	--c-select: #e3eef9;
 	--c-inset: #fdf1dc;
@@ -46,6 +47,7 @@ html.night {
 	--c-primary-dark: #22405a;
 	--c-danger: #7e3a38;
 	--c-success: #427442;
+	--c-success-text: #82c982;
 	--c-select: #2c3a48;
 	--c-inset: #2e2a22;
 	--c-brew: #aa40b4;
@@ -146,6 +148,8 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .stats__meta dd { margin: 0; }
 .section-title { font-family: var(--font-name); font-variant: small-caps; color: var(--c-name); font-size: 18px; border-bottom: 1px solid var(--c-statblock); margin: 12px 0 6px; padding-bottom: 2px; display: flex; align-items: baseline; gap: 8px; }
 .section-title .grow { flex: 1; }
+/* A button in a heading keeps the letters of all other buttons. */
+:is(.section-title, .panel__title) .btn { font-family: var(--font); font-variant: normal; }
 
 /* ---------- Renderer (rd__) ---------- */
 .rd p { margin: 0 0 5px; }
@@ -216,9 +220,11 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .ld__row { display: flex; gap: 8px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--c-border-row); cursor: pointer; }
 .ld__row:hover { background: var(--c-stripe); }
 .ld__row.selected { background: var(--c-select); box-shadow: inset 3px 0 0 var(--c-link); }
-.ld__row.chosen .ld__name::after { content: " \2713"; color: var(--c-success); font-weight: 700; }
-.ld__name { flex: 1; }
-.ld__meta { color: var(--c-muted); font-size: 12px; white-space: nowrap; }
+.ld__row.chosen .ld__name::after { content: " \2713"; color: var(--c-success-text); font-weight: 700; }
+/* The text beside the name gets shorter first, and the sources of all rows are in one column. */
+.ld__name { flex: 1 1 auto; min-width: 0; }
+.ld__meta { flex: 0 1000 auto; min-width: 0; overflow: hidden; color: var(--c-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.ld__row .src-badge { flex: none; min-width: 42px; text-align: right; }
 .ld__detail { min-width: 0; }
 .ld__empty { padding: 12px; color: var(--c-muted); }
 .src-badge { font-size: 11px; color: var(--c-muted); white-space: nowrap; }
@@ -232,7 +238,7 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .steps a:last-child { border-bottom: 0; }
 .steps a.active { background: var(--c-select); box-shadow: inset 3px 0 0 var(--c-link); text-decoration: none; }
 .steps .badge-open { background: var(--c-warning); color: #2b1a00; font-weight: 700; border-radius: 9px; padding: 0 7px; font-size: 11px; margin-left: 6px; }
-.steps .badge-done { color: var(--c-success); font-weight: 700; }
+.steps .badge-done { color: var(--c-success-text); font-weight: 700; }
 .preview { position: sticky; top: 48px; }
 .preview .stats { font-size: 13px; }
 .choices { display: flex; flex-direction: column; gap: 8px; }
@@ -265,11 +271,11 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .card__portrait { width: 64px; height: 64px; border-radius: 4px; background: var(--c-bg-alt); flex-shrink: 0; object-fit: cover; display: flex; align-items: center; justify-content: center; font-family: var(--font-name); font-size: 28px; color: var(--c-name); border: 1px solid var(--c-border); }
 .card__portrait.crest { display: block; background: none; border: 0; border-radius: 0; }
 .card__body { flex: 1; min-width: 0; }
-.card__name { font-family: var(--font-name); font-variant: small-caps; font-size: 18px; color: var(--c-name); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card__name { display: block; font-family: var(--font-name); font-variant: small-caps; font-size: 18px; color: var(--c-name); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card__sub { color: var(--c-muted); font-size: 12.5px; }
 .card__actions { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
 .pill { display: inline-block; font-size: 11px; border-radius: 9px; padding: 0 7px; border: 1px solid var(--c-border); color: var(--c-muted); }
-.pill--ok { border-color: var(--c-success); color: var(--c-success); }
+.pill--ok { border-color: var(--c-success); color: var(--c-success-text); }
 .pill--warn { border-color: var(--c-warning); color: #b07020; }
 .pill--bad { border-color: var(--c-danger); color: var(--c-text); background: color-mix(in srgb, var(--c-danger) 25%, transparent); }
 .method-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
@@ -381,8 +387,12 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .mini-vitals .crit, .mini-vitals .crit .icon { color: var(--c-danger); }
 .mini-vitals__temp { color: var(--c-link); }
 
-.rollable { cursor: pointer; border: 0; background: none; color: inherit; font: inherit; padding: 0; }
-.rollable:hover { color: var(--c-link); text-decoration: underline; }
+/* A value that rolls dice has the color of a link, as on the 5etools site. A finger gets a button. */
+.rollable { min-width: 24px; min-height: 24px; padding: 0; border: 0; background: none; color: var(--c-link); font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.rollable:hover { text-decoration: underline; }
+@media (pointer: coarse) {
+	.rollable { min-width: 36px; min-height: 32px; margin: 2px 0; padding: 2px 6px; border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-bg); text-align: center; }
+}
 .list-plain { list-style: none; padding: 0; margin: 0; }
 .list-plain li { display: flex; gap: 6px; align-items: center; padding: 2px 0; border-bottom: 1px solid var(--c-border-row); }
 .list-plain li:last-child { border-bottom: 0; }
@@ -602,9 +612,9 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .party-faces > .muted { line-height: 1.3; }
 .party-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
 .party-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 10px; align-items: start; }
-.party-forms summary { cursor: pointer; }
-.party-forms summary::before { content: "▸"; margin-right: 8px; color: var(--c-link); }
-.party-forms details[open] > summary::before { content: "▾"; }
+/* Every panel that folds open has an arrow in its head. */
+details > summary.panel__head::before { content: "▸"; color: var(--c-link); }
+details[open] > summary.panel__head::before { content: "▾"; }
 .roll-log { max-height: 60vh; overflow-y: auto; }
 .roll-log__row { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--c-border-row); }
 .roll-log__row:last-child { border-bottom: 0; }
@@ -649,6 +659,9 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 
 /* ---------- Dice log, modal, toasts ---------- */
 .dice-panel { position: fixed; right: 12px; bottom: 12px; width: 320px; max-height: 60vh; background: var(--c-bg); border: 1px solid var(--c-border); border-radius: 4px; box-shadow: var(--shadow); display: flex; flex-direction: column; z-index: 40; }
+/* With the panel open, the end of the page can scroll out from under it. */
+main:has(~ .dice-panel) { padding-bottom: 62vh; }
+main:has(~ .dice-panel--last) { padding-bottom: 170px; }
 .dice-panel__head { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-bottom: 1px solid var(--c-border); background: var(--c-bg-alt); }
 .dice-panel__body { overflow-y: auto; padding: 4px 8px; flex: 1; }
 .roll { border-bottom: 1px solid var(--c-border-row); padding: 4px 0; }
@@ -877,7 +890,7 @@ html.night .school--I { color: #5ab0ff; } html.night .school--N { color: #b982ff
 .flist__more { padding: 8px; margin: 0; text-align: center; }
 .flist__table thead th { position: sticky; top: 0; background: var(--c-bg-alt); z-index: 1; padding: 0; }
 .flist__sort { font: inherit; font-weight: 700; font-size: 12px; width: 100%; text-align: left; padding: 4px 6px; border: 0; background: none; color: var(--c-text); cursor: pointer; white-space: nowrap; }
-.flist__table td { padding: 3px 6px; vertical-align: middle; }
+.flist__table td { padding: 2px 6px; vertical-align: middle; }
 .flist__table tbody tr { cursor: pointer; }
 .flist__table tbody tr:hover { background: var(--c-stripe); }
 .flist__table td.num, .flist__table th.num .flist__sort { text-align: center; }
@@ -901,7 +914,7 @@ html.night .school--I { color: #5ab0ff; } html.night .school--N { color: #b982ff
 @container (max-width: 520px) {
 	.flist .hide-sm { display: none; }
 }
-.text-success { color: var(--c-success); }
+.text-success { color: var(--c-success-text); }
 
 /* Builder summary for narrow screens (the side column is hidden there). */
 .preview-fold { display: none; margin-bottom: 10px; border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-bg); }
@@ -913,6 +926,9 @@ html.night .school--I { color: #5ab0ff; } html.night .school--N { color: #b982ff
 	.steps a { padding: 8px 10px; }
 	.action-bar .btn { flex: 0 0 auto; }
 	.action-bar__status { font-size: 12px; }
+	/* A hint gets its own line above the buttons. */
+	.action-bar:has(.action-bar__hint) { flex-wrap: wrap; justify-content: space-between; }
+	.action-bar__status:has(.action-bar__hint) { order: -1; flex-basis: 100%; }
 	.sheet-head { flex-wrap: wrap; }
 	.ld__list { max-height: 50vh; }
 	.flist__table-wrap, .flist__detail { max-height: 55vh; }
@@ -941,7 +957,7 @@ html.night .school--I { color: #5ab0ff; } html.night .school--N { color: #b982ff
 .btn-open { background: var(--c-warning); border-color: var(--c-warning); color: #2b1a00; font-weight: 700; }
 .btn-open:hover { filter: brightness(1.05); }
 .action-bar__status { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
-.action-bar__hint { font-size: 12px; color: var(--c-text); }
+.action-bar__hint { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; font-size: 12px; color: var(--c-text); }
 .text-warning { color: #8a5a00; }
 html.night .text-warning { color: var(--c-warning); }
 .ld__rows:focus-visible { outline: 2px solid var(--c-link); outline-offset: -2px; }
@@ -961,7 +977,7 @@ html.night .fchip--in { background: #3d6b94; border-color: #3d6b94; }
 .chosen-summary .panel__body.row { align-items: center; gap: 8px; }
 .chosen-summary:has(> .picture--card) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
 .chosen-summary:has(> .picture--card) .chosen-summary__detail { grid-column: 1 / -1; }
-.chosen-summary__check { color: var(--c-success); font-weight: 700; }
+.chosen-summary__check { color: var(--c-success-text); font-weight: 700; }
 .chosen-summary__name { font-size: 16px; }
 .chosen-summary__detail { border-top: 1px solid var(--c-border-row); max-height: 60vh; overflow: auto; }
 
@@ -1047,7 +1063,9 @@ label.brew-name { cursor: pointer; }
 .card__link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .card__link:focus-visible { outline: none; }
 .card--link:has(.card__link:focus-visible) { outline: 2px solid var(--c-link); outline-offset: 2px; }
-.card--link .card__actions, .card--link .pill { position: relative; z-index: 1; }
+.card--link .card__actions { position: relative; z-index: 1; }
+/* The open menu of a card lies over the cards after it. */
+.card--link:has(.more-menu__list) { z-index: 2; }
 .card__name, .card__sub, .stats__name, .stats__sub, .sheet-name { overflow-wrap: anywhere; }
 /* Lists without a popover show the details under the list on narrow screens. */
 .flist__body--below .flist__detail { display: block; margin-top: 8px; border: 1px solid var(--c-border); border-radius: 4px; padding: 8px 10px; background: var(--c-bg); }
@@ -1440,10 +1458,14 @@ html.night .cast__time--reaction { color: #d58be0; }
    the price, the level, the prerequisite and C/R always stay. The source then shows below the name. */
 @container flisttable (max-width: 660px) {
 	.flist__table .col-source { display: none; }
-	.flist__table .flist__src-inline { display: block; width: fit-content; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 0; }
+	.flist__table .flist__src-inline { display: inline-block; max-width: 9em; overflow: hidden; margin-left: 6px; text-overflow: ellipsis; white-space: nowrap; vertical-align: -0.4em; }
 	/* Long words (from homebrew) may break, so that they cannot widen the table. */
 	.flist__table .col-prereq, .flist__table .col-name .flist__name { overflow-wrap: anywhere; }
 	.flist__table .col-name { min-width: 7em; }
+}
+/* A mouse needs no more than 24 px. With that, about twice as many rows fit into the list. */
+@media (pointer: fine) {
+	.flist__action .btn { min-height: 24px; padding: 1px 8px; }
 }
 @container flisttable (max-width: 580px) {
 	.flist__table .col-weight, .flist__table .col-school, .flist__table .col-range { display: none; }

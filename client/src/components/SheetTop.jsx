@@ -14,9 +14,12 @@ import {DieIcon, Icon, Pips} from "./ui.jsx";
 export function MoreMenu ({children, label, name}) {
 	const t = useT();
 	const box = useRef(null);
+	const list = useRef(null);
 	const [open, setOpen] = useState(false);
 	useEffect(() => {
 		if (!open) return undefined;
+		// At the lower edge of the window, the page scrolls so that all of the list is there.
+		list.current.scrollIntoView({block: "nearest"});
 		const outside = e => {
 			if (!box.current?.contains(e.target)) setOpen(false);
 		};
@@ -30,8 +33,8 @@ export function MoreMenu ({children, label, name}) {
 	}} onBlur={e => {
 		if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
 	}}>
-		<button type="button" className="btn btn-sm" aria-expanded={open} aria-label={name} title={name} onClick={() => setOpen(!open)}>{label || t("sheet.more")}{name ? null : <span aria-hidden="true"> ▾</span>}</button>
-		{open ? <div className="more-menu__list" onClick={() => setOpen(false)}>{children}</div> : null}
+		<button type="button" className="btn btn-sm" aria-expanded={open} aria-label={name} title={name} onClick={() => setOpen(!open)}>{label || t("sheet.more")}{label && name ? null : <span aria-hidden="true"> ▾</span>}</button>
+		{open ? <div className="more-menu__list" ref={list} onClick={() => setOpen(false)}>{children}</div> : null}
 	</div>;
 }
 
