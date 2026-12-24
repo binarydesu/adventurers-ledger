@@ -142,12 +142,28 @@ export async function readJson (req, maxBytes = 64 * 1024) {
 	const text = Buffer.concat(chunks).toString("utf8");
 	if (!text) return {};
 	if (jsonNestingDepth(text) > 64) throw new HttpError(400, "bad_json", "JSON nested too deeply");
+	let body;
 	try {
-		return JSON.parse(text, (k, v) => (FORBIDDEN_KEYS.has(k) ? undefined : v));
+		body = JSON.parse(text, (k, v) => (FORBIDDEN_KEYS.has(k) ? undefined : v));
 	} catch {
 		throw new HttpError(400, "bad_json", "Invalid JSON");
 	}
+	return assertObject(body);
 }
+
+/** The routes read the fields of a body, so it must be an object. */
+export function assertObject (body) {
+	if (body === null || typeof body !== "object" || Array.isArray(body)) throw new HttpError(400, "bad_json", "Expected a JSON object");
+	return body;
+}
+
+/** A text from outside for the log: in quotes, on one line, and without characters that change the display. */
+export function quoted (text) {
+	return JSON.stringify(String(text ?? "")).replace(/[\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+}
+
+/** The same for a longer text without quotes, such as the message of an error. */
+export const oneLine = text => quoted(text).slice(1, -1).replace(/\\"/g, "\"");
 
 /** Maximum nesting depth of JSON text, measured without parsing (linear, no recursion). */
 export function jsonNestingDepth (text) {

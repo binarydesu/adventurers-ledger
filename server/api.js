@@ -3,7 +3,7 @@
 import fs from "node:fs/promises";
 import crypto from "node:crypto";
 import path from "node:path";
-import {HttpError, readJson, sendJson, timingSafeEqualStr, randomToken} from "./http.js";
+import {HttpError, oneLine, quoted, readJson, sendJson, timingSafeEqualStr, randomToken} from "./http.js";
 import {validateCharacter, validateState, validateSummary, ValidationError} from "../shared/character.js";
 import {FieldError, isStateField, mergeChanges, parseChanges, sameValue, stampChanges, withoutPrivate} from "../shared/character-fields.js";
 import {rollDice, DiceError} from "../shared/dice.js";
@@ -42,6 +42,9 @@ function inviteCode () {
 	for (let i = 0; i < 8; ++i) s += alphabet[crypto.randomInt(alphabet.length)];
 	return s;
 }
+
+/** A field that must be a text. Anything else counts as empty. */
+const textOf = v => (typeof v === "string" ? v : "");
 
 function strField (v, max, name, {required = false} = {}) {
 	if (v == null || v === "") {
@@ -207,7 +210,7 @@ export function registerApi (router, deps) {
 		const body = await readJson(ctx.req);
 		// From the machine itself (no proxy in front) the setup token is not needed.
 		const loopback = !cfg.trustProxy && ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(ctx.req.socket.remoteAddress);
-		if (!loopback && (!deps.setupToken || !timingSafeEqualStr(String(body.token || "").trim(), deps.setupToken))) throw new HttpError(403, "bad_setup_token", "Invalid setup token (see server log)");
+		if (!loopback && (!deps.setupToken || !timingSafeEqualStr(textOf(body.token).trim(), deps.setupToken))) throw new HttpError(403, "bad_setup_token", "Invalid setup token (see server log)");
 		const user = await auth.createUser({username: body.username, password: body.password, role: "admin"});
 		deps.consumeSetupToken();
 		await auth.createSession(ctx.res, ctx.req, user);
@@ -220,16 +223,16 @@ export function registerApi (router, deps) {
 		const s = settings();
 		if (s.registration === "closed") throw new HttpError(403, "registration_closed", "Registration is closed - ask your admin for an account");
 		const body = await readJson(ctx.req);
-		if (s.registration === "code" && (!s.registrationCode || !timingSafeEqualStr(String(body.code || ""), s.registrationCode))) throw new HttpError(403, "bad_code", "Invalid registration code");
+		if (s.registration === "code" && (!s.registrationCode || !timingSafeEqualStr(textOf(body.code), s.registrationCode))) throw new HttpError(403, "bad_code", "Invalid registration code");
 		const user = await auth.createUser({username: body.username, password: body.password});
 		await auth.createSession(ctx.res, ctx.req, user);
-		console.log(`[security] user "${user.username}" registered from ${ctx.ip}`);
+		console.log(`[security] user "${user.username}" registered from ${oneLine(ctx.ip)}`);
 		sendJson(ctx.res, 201, {user: auth.publicUser(user)});
 	});
 
 	router.add("POST", "/api/login", async ctx => {
 		const body = await readJson(ctx.req);
-		const uname = String(body.username || "").toLowerCase().slice(0, 64);
+		const uname = textOf(body.username).toLowerCase().slice(0, 64);
 		limit(`login-ip:${ctx.ip}`, 20, 15 * 60e3);
 		// Failed attempts count per (account, address), plus a looser per-account budget against
 		// guessing from many addresses. A browser that signed in to this account before (device
@@ -245,7 +248,7 @@ export function registerApi (router, deps) {
 		const user = await auth.checkCredentials(body.username, body.password);
 		if (!user) {
 			for (const [key, cap] of budgets) limiter.take(key, cap, windowMs);
-			console.log(`[security] failed login for "${uname}" from ${ctx.ip}${nonce ? " (known browser)" : ""}`);
+			console.log(`[security] failed login for ${quoted(uname)} from ${oneLine(ctx.ip)}${nonce ? " (known browser)" : ""}`);
 			throw new HttpError(401, "bad_credentials", "Wrong username or password");
 		}
 		await auth.createSession(ctx.res, ctx.req, user);
@@ -262,7 +265,7 @@ export function registerApi (router, deps) {
 		const user = requireUser(ctx);
 		limit(`pw:${user.id}`, 5, 15 * 60e3);
 		const body = await readJson(ctx.req);
-		const ok = await auth.checkCredentials(user.username, String(body.current || ""));
+		const ok = await auth.checkCredentials(user.username, textOf(body.current));
 		if (!ok) throw new HttpError(401, "bad_credentials", "Current password is wrong");
 		await auth.setPassword(user, body.next);
 		await auth.destroyUserSessions(user.id, ctx.sessionKey);
@@ -754,15 +757,15 @@ export function registerApi (router, deps) {
 		let party = null;
 		if (body.partyId && !body.code) {
 			// Members and the DM can add further characters without the invite code.
-			party = store.parties.get(String(body.partyId));
+			party = store.parties.get(textOf(body.partyId));
 			if (!party || !partyRole(party, user)) throw new HttpError(404, "not_found", "Party not found");
 		} else {
-			const code = String(body.code || "").toUpperCase().trim();
+			const code = textOf(body.code).toUpperCase().trim();
 			if (!INVITE_RE.test(code)) throw new HttpError(400, "invalid", "Invalid invite code");
 			party = store.parties.all().find(p => timingSafeEqualStr(p.inviteCode, code));
 			if (!party) throw new HttpError(404, "not_found", "No party with this invite code");
 		}
-		const {doc} = getChar(ctx, String(body.characterId || ""), "write");
+		const {doc} = getChar(ctx, textOf(body.characterId), "write");
 		if (doc.partyId && doc.partyId !== party.id) throw new HttpError(400, "invalid", "Character is already in another party");
 		if (doc.data.ruleset !== party.ruleset) throw new HttpError(400, "ruleset_mismatch", `This party uses the ${party.ruleset} rules`);
 		if (party.members.length >= 12) throw new HttpError(400, "invalid", "Party is full (12)");
@@ -860,7 +863,7 @@ export function registerApi (router, deps) {
 		}
 		let result;
 		try {
-			result = rollDice(String(body.expression || ""), {mode: ["advantage", "disadvantage"].includes(body.mode) ? body.mode : "normal"});
+			result = rollDice(textOf(body.expression), {mode: ["advantage", "disadvantage"].includes(body.mode) ? body.mode : "normal"});
 		} catch (e) {
 			if (e instanceof DiceError) throw new HttpError(400, "bad_dice", e.message);
 			throw e;
@@ -1016,12 +1019,12 @@ export function registerApi (router, deps) {
 		if (typeof body.json !== "string") throw new HttpError(400, "invalid", "Expected the homebrew file content");
 		try {
 			const doc = await data.addHomebrew({text: body.json, name: strField(body.name, 120, "name"), userId: user.id});
-			console.log(`[audit] homebrew "${doc.name}" uploaded by "${user.username}"`);
+			console.log(`[audit] homebrew ${quoted(doc.name)} uploaded by "${user.username}"`);
 			sendJson(ctx.res, 201, {homebrew: {id: doc.id, name: doc.name, count: doc.count, sources: doc.sources}});
 		} catch (e) {
 			if (e instanceof DataError) {
 				// The reason helps when a file of many is refused. The name comes from the upload, so it goes in quotes.
-				console.log(`[homebrew] refused ${JSON.stringify(String(body.name ?? "").slice(0, 120))}: ${JSON.stringify(e.message.slice(0, 200))}`);
+				console.log(`[homebrew] refused ${quoted(textOf(body.name).slice(0, 120))}: ${quoted(e.message.slice(0, 200))}`);
 				throw new HttpError(400, "invalid_homebrew", e.message);
 			}
 			throw e;
@@ -1069,7 +1072,7 @@ export function registerApi (router, deps) {
 		requireAdmin(ctx);
 		const brew = await data.releaseHomebrew(ctx.params.id);
 		if (!brew) throw new HttpError(404, "not_found", "Not found");
-		console.log(`[audit] homebrew "${brew.name}" released from quarantine by "${ctx.user.username}"`);
+		console.log(`[audit] homebrew ${quoted(brew.name)} released from quarantine by "${ctx.user.username}"`);
 		sendJson(ctx.res, 200, {ok: true});
 	});
 
@@ -1097,9 +1100,9 @@ export function registerApi (router, deps) {
 		}
 		for (const {brew, changed, error} of await data.changeHomebrew(allowed, body.action)) {
 			if (error) {
-				console.error(`[homebrew] could not change ${JSON.stringify(brew.name)}: ${error.message}`);
+				console.error(`[homebrew] could not change ${quoted(brew.name)}: ${oneLine(error.message)}`);
 				failed.set(brew.id, {id: brew.id, name: brew.name, reason: "failed"});
-			} else if (changed) console.log(`[audit] homebrew ${JSON.stringify(brew.name)} ${BREW_ACTIONS.get(body.action)} by "${user.username}"`);
+			} else if (changed) console.log(`[audit] homebrew ${quoted(brew.name)} ${BREW_ACTIONS.get(body.action)} by "${user.username}"`);
 		}
 		// Both lists keep the order of the request.
 		sendJson(ctx.res, 200, {done: wanted.filter(id => !failed.has(id)), failed: wanted.filter(id => failed.has(id)).map(id => failed.get(id))});
@@ -1114,7 +1117,7 @@ export function registerApi (router, deps) {
 		const body = await readJson(ctx.req, 1024);
 		if (typeof body.enabled !== "boolean") throw new HttpError(400, "invalid", "enabled must be true or false");
 		await data.setHomebrewEnabled(brew.id, body.enabled);
-		console.log(`[audit] homebrew "${brew.name}" switched ${body.enabled ? "on" : "off"} by "${user.username}"`);
+		console.log(`[audit] homebrew ${quoted(brew.name)} switched ${body.enabled ? "on" : "off"} by "${user.username}"`);
 		sendJson(ctx.res, 200, {ok: true, enabled: body.enabled});
 	});
 
@@ -1124,7 +1127,7 @@ export function registerApi (router, deps) {
 		if (!brew) throw new HttpError(404, "not_found", "Not found");
 		if (!mayManageBrew(user, brew)) throw new HttpError(403, "forbidden", "Only the uploader or an admin can remove this");
 		await data.removeHomebrew(brew.id);
-		console.log(`[audit] homebrew "${brew.name}" removed by "${user.username}"`);
+		console.log(`[audit] homebrew ${quoted(brew.name)} removed by "${user.username}"`);
 		sendJson(ctx.res, 200, {ok: true});
 	});
 

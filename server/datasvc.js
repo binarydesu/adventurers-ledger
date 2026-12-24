@@ -5,6 +5,7 @@ import {fileURLToPath} from "node:url";
 import {DataLoader, fetchBrewImage, loaderConfigFromEnv} from "./data/loader.js";
 import {FLUFF_PROPS, slimFluff} from "./data/brew-images.js";
 import {safeJsonParse, DataError} from "./data/sanitize.js";
+import {oneLine, quoted} from "./http.js";
 import {newId} from "./store.js";
 import {SOURCE_NAMES} from "../shared/source-names.js";
 import {assertAllowedHost as guardAllowedHost} from "./data/net-guard.js";
@@ -15,6 +16,9 @@ const KNOWN_OFFICIAL = new Set(Object.keys(SOURCE_NAMES).map(s => s.toLowerCase(
 const BREW_PROPS = ["class", "subclass", "classFeature", "subclassFeature", "race", "subrace", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "magicvariant", "monster", "language", "condition"];
 const SOURCE_ID_RE = /^[A-Za-z0-9_\-.:'() ]{1,80}$/;
 export const HOMEBREW_MAX_FILES = 100;
+
+/** A label in a homebrew file is a text or a number, for example a version. */
+const labelOf = v => (["string", "number"].includes(typeof v) ? String(v) : "");
 
 export class DataService {
 	constructor ({store, cfg, log = console.log}) {
@@ -187,7 +191,7 @@ export class DataService {
 			}
 		} catch (e) {
 			this.status = {...this.status, state: this.compendium ? "ready" : "error", error: e.message};
-			this.log(`[data] build failed: ${e.message}`);
+			this.log(`[data] build failed: ${oneLine(e.message)}`);
 		}
 	}
 
@@ -218,7 +222,7 @@ export class DataService {
 			};
 			arm(this.cfg.buildLoadTimeoutMs);
 			child.on("message", msg => {
-				if (msg?.type === "log") this.log(`[data] ${String(msg.message).slice(0, 500)}`);
+				if (msg?.type === "log") this.log(`[data] ${oneLine(String(msg.message).slice(0, 500))}`);
 				else if (msg?.type === "phase") {
 					phase = msg.phase;
 					arm(this.cfg.buildProcessTimeoutMs);
@@ -245,7 +249,7 @@ export class DataService {
 			b.quarantined = {reason: String(reason).slice(0, 300), at: new Date().toISOString()};
 			b.verified = false;
 			await this.store.homebrew.put(b);
-			this.log(`[security] homebrew "${b.name}" (${b.id}) quarantined: ${reason}`);
+			this.log(`[security] homebrew ${quoted(b.name)} (${b.id}) quarantined: ${oneLine(reason)}`);
 		}
 	}
 
@@ -349,7 +353,7 @@ export class DataService {
 			if (!s || typeof s.json !== "string" || !SOURCE_ID_RE.test(s.json)) throw new DataError("Invalid source id in _meta.sources");
 			if (this.isOfficialSource(s.json)) throw new DataError(`Source "${s.json}" collides with an official source`);
 			ids.add(s.json.toLowerCase());
-			metaSources.push({json: s.json, full: String(s.full || s.json).slice(0, 200), abbreviation: String(s.abbreviation || s.json).slice(0, 40), authors: Array.isArray(s.authors) ? s.authors.slice(0, 10).map(a => String(a).slice(0, 80)) : [], version: String(s.version || "").slice(0, 40)});
+			metaSources.push({json: s.json, full: (labelOf(s.full) || s.json).slice(0, 200), abbreviation: (labelOf(s.abbreviation) || s.json).slice(0, 40), authors: Array.isArray(s.authors) ? s.authors.slice(0, 10).map(a => labelOf(a).slice(0, 80)) : [], version: labelOf(s.version).slice(0, 40)});
 		}
 		// Many files name their rules year only here. Only the two known values stay.
 		const edition = json._meta.edition === "one" || json._meta.edition === "classic" ? json._meta.edition : null;
@@ -362,7 +366,7 @@ export class DataService {
 		const leftOut = {n: 0, names: []};
 		for (const prop of BREW_PROPS) {
 			if (!Array.isArray(json[prop])) continue;
-			const list = json[prop].filter(e => e && typeof e === "object" && !Array.isArray(e) && typeof e.name === "string" && e.name.length <= 200 && ids.has(String(e.source || "").toLowerCase()));
+			const list = json[prop].filter(e => e && typeof e === "object" && !Array.isArray(e) && typeof e.name === "string" && e.name.length <= 200 && typeof e.source === "string" && ids.has(e.source.toLowerCase()));
 			if (list.length) clean[prop] = list.slice(0, 5000);
 			count += list.length;
 			leftOut.n += json[prop].length - list.length;
@@ -371,7 +375,7 @@ export class DataService {
 		// The pictures stand in lists of their own. They are no entries, so they do not count.
 		for (const prop of FLUFF_PROPS) {
 			if (!Array.isArray(json[prop])) continue;
-			const list = json[prop].filter(f => f && typeof f === "object" && typeof f.name === "string" && f.name.length <= 200 && ids.has(String(f.source || "").toLowerCase())).slice(0, 5000).map(slimFluff).filter(Boolean);
+			const list = json[prop].filter(f => f && typeof f === "object" && typeof f.name === "string" && f.name.length <= 200 && typeof f.source === "string" && ids.has(f.source.toLowerCase())).slice(0, 5000).map(slimFluff).filter(Boolean);
 			if (list.length) clean[prop] = list;
 		}
 		if (!count) throw new DataError("No usable entities found (entity sources must match _meta.sources)");

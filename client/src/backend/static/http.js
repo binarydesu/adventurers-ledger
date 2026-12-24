@@ -1,9 +1,9 @@
 // Takes the place of server/http.js when the API of the server runs in the browser (client/vite.config.js). Errors, the
 // router and the rate limits stay the ones of the server. Only the parts that need a Buffer of Node are different.
-import {HttpError, jsonNestingDepth} from "../../../../server/http.js";
+import {HttpError, assertObject, jsonNestingDepth} from "../../../../server/http.js";
 import {sameText} from "./sha256.js";
 
-export {HttpError, RateLimiter, Router, jsonNestingDepth, sendJson} from "../../../../server/http.js";
+export {HttpError, RateLimiter, Router, jsonNestingDepth, oneLine, quoted, sendJson} from "../../../../server/http.js";
 
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
@@ -20,7 +20,7 @@ export function parseJson (text) {
 /** `req.text` is the body. A character of the text can take up to three bytes. */
 export async function readJson (req, maxBytes = 64 * 1024) {
 	if (req.text.length * 3 > maxBytes && new TextEncoder().encode(req.text).length > maxBytes) throw new HttpError(413, "too_large", "Request body too large");
-	return req.text ? parseJson(req.text) : {};
+	return req.text ? assertObject(parseJson(req.text)) : {};
 }
 
 export const timingSafeEqualStr = (a, b) => sameText(String(a), String(b));

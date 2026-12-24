@@ -7,7 +7,7 @@ import fsSync from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {loadConfig} from "./config.js";
-import {Router, HttpError, sendJson, setSecurityHeaders, assertSameOrigin, clientIp, isHttps, RateLimiter, buildCsp} from "./http.js";
+import {Router, HttpError, sendJson, setSecurityHeaders, assertSameOrigin, clientIp, isHttps, oneLine, RateLimiter, buildCsp} from "./http.js";
 import {Store} from "./store.js";
 import {Auth} from "./auth.js";
 import {DataService} from "./datasvc.js";
@@ -127,7 +127,9 @@ export async function createServer (cfg = loadConfig(), {log = console.log} = {}
 				else res.end();
 			} else {
 				const ref = crypto.randomBytes(4).toString("hex");
-				console.error(`[error ${ref}] ${req.method} ${pathname}: ${e0?.stack || e0}`);
+				// The message can hold parts of the request. Only the lines of the stack stay lines.
+				const [message, ...frames] = String(e0?.stack || e0).split(/\n(?=\s+at )/);
+				console.error([`[error ${ref}] ${req.method} ${pathname}: ${oneLine(message)}`, ...frames].join("\n"));
 				if (!res.headersSent) sendJson(res, 500, {error: "internal", message: `Internal error (ref ${ref})`});
 				else res.end();
 			}

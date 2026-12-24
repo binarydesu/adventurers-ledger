@@ -136,6 +136,9 @@ function key (v, path) {
 	return v.toLowerCase();
 }
 
+/** Names such as toString or valueOf would hide the members of Object.prototype, and a frozen one refuses them. */
+const isInherited = k => k in Object.prototype || k === "prototype";
+
 /** Validate a JSON value used as a choice value: limited depth/size, primitives, arrays and plain objects only. */
 function choiceValue (v, path, depth = 0) {
 	if (depth > 4) throw new ValidationError("too deep", path);
@@ -150,8 +153,7 @@ function choiceValue (v, path, depth = 0) {
 		const entries = Object.entries(v);
 		if (entries.length > 20) throw new ValidationError("too many keys", path);
 		for (const [k, x] of entries) {
-			// Keys such as toString or valueOf would shadow Object.prototype members and break string conversion.
-			if (k.length > 60 || k in Object.prototype || k === "prototype") throw new ValidationError("invalid key", path);
+			if (k.length > 60 || isInherited(k)) throw new ValidationError("invalid key", path);
 			out[k] = choiceValue(x, `${path}.${k}`, depth + 1);
 		}
 		return out;
@@ -221,7 +223,11 @@ function validateBuild (c, at = "") {
 	if (isObj(c.subclasses)) {
 		const entries = Object.entries(c.subclasses);
 		if (entries.length > 20) throw new ValidationError("too many subclasses", `${at}subclasses`);
-		for (const [k, v] of entries) out.subclasses[key(k, `${at}subclasses`)] = key(v, `${at}subclasses.${k}`);
+		for (const [k, v] of entries) {
+			const cls = key(k, `${at}subclasses`);
+			if (isInherited(cls)) throw new ValidationError("invalid key", `${at}subclasses`);
+			out.subclasses[cls] = key(v, `${at}subclasses.${k}`);
+		}
 	}
 
 	out.choices = {};
@@ -229,7 +235,7 @@ function validateBuild (c, at = "") {
 		const entries = Object.entries(c.choices);
 		if (entries.length > LIMITS.choices) throw new ValidationError("too many choices", `${at}choices`);
 		for (const [k, v] of entries) {
-			if (k.length > 200 || k === "__proto__") throw new ValidationError("invalid choice id", `${at}choices`);
+			if (k.length > 200 || isInherited(k)) throw new ValidationError("invalid choice id", `${at}choices`);
 			out.choices[k] = choiceValue(v, `${at}choices.${k}`);
 		}
 	}
@@ -239,7 +245,7 @@ function validateBuild (c, at = "") {
 		const entries = Object.entries(c.pools);
 		if (entries.length > LIMITS.pools) throw new ValidationError("too many pools", `${at}pools`);
 		for (const [k, v] of entries) {
-			if (k.length > 200 || k === "__proto__") throw new ValidationError("invalid pool id", `${at}pools`);
+			if (k.length > 200 || isInherited(k)) throw new ValidationError("invalid pool id", `${at}pools`);
 			if (!Array.isArray(v) || v.length > LIMITS.poolItems) throw new ValidationError("invalid pool", `${at}pools.${k}`);
 			out.pools[k] = v.map((x, i) => key(x, `${at}pools.${k}[${i}]`));
 		}
@@ -476,7 +482,7 @@ export function validateState (s, owner = null) {
 		const entries = Object.entries(st.resourcesUsed);
 		if (entries.length > 200) throw new ValidationError("too many resources", "state.resourcesUsed");
 		for (const [k, v] of entries) {
-			if (k.length > 200 || k === "__proto__") continue;
+			if (k.length > 200 || isInherited(k)) continue;
 			out.resourcesUsed[k] = int(v, 0, 999, `state.resourcesUsed.${k}`);
 		}
 	}
@@ -497,7 +503,7 @@ export function validateState (s, owner = null) {
 		const entries = Object.entries(st.companionHp);
 		if (entries.length > LIMITS.companions) throw new ValidationError("too many companions", "state.companionHp");
 		for (const [k, v] of entries) {
-			if (!COMPANION_ID_RE.test(k) || k in Object.prototype || !isObj(v)) continue;
+			if (!COMPANION_ID_RE.test(k) || isInherited(k) || !isObj(v)) continue;
 			out.companionHp[k] = {current: v.current == null ? null : int(v.current, 0, 9999, `state.companionHp.${k}.current`), temp: int(v.temp ?? 0, 0, 9999, `state.companionHp.${k}.temp`)};
 		}
 	}

@@ -54,6 +54,7 @@ The design assumes these actors:
 - A strict Content Security Policy allows only the app's own scripts and styles. The client shows rule text from the data as plain text, never as HTML.
 - Other headers: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, `Permissions-Policy`. HSTS is available with `HSTS=true`.
 - API responses are not cached. Errors show a reference number instead of internal details.
+- A text from outside, such as the user name of a failed sign-in, goes into the log in quotes, on one line and without control characters.
 
 **Data and homebrew**
 
@@ -67,7 +68,7 @@ The design assumes these actors:
 - Only the uploader or an admin can switch or delete a homebrew file. The route for several files checks each file with the same rule. It accepts at most 100 well-formed ids, has its own rate limit and writes an `[audit]` line for each file that changes.
 - Only an admin can set the address of the 5etools website. It never holds a user name or password. The server sends an address that the app or an admin set only to signed-in users. It sends `FIVETOOLS_PUBLIC_URL` to every visitor.
 - A homebrew file may use only its own sources. It cannot replace official entries.
-- `_mod` property paths cannot reach prototypes. Homebrew regular expressions run only when they cannot backtrack. The server matches other patterns as plain text.
+- `_mod` property paths cannot reach prototypes. Homebrew regular expressions run only without quantifiers and with few alternatives, so their run time stays small. The server matches other patterns as plain text. A replacement in homebrew cannot make a text longer than 50,000 characters.
 - The data build runs in a separate process with a memory limit and time limits. If homebrew breaks the build, the server keeps the previous data, quarantines the homebrew and builds again without it. An admin can release or delete a quarantined file.
 - When several new files arrive together and the build fails, the server tests each file alone. A harmless file is not quarantined together with a bad one.
 - The data source password is write-only in the admin page. Use `FIVETOOLS_PASS_FILE` with a Docker secret to keep it out of environment variables.

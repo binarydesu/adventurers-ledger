@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {applyCopy, resolveCopies, expandVersions, splitByTags} from "../../server/data/copy.js";
+import {applyCopy, resolveCopies, expandVersions, isLinearRegex, splitByTags} from "../../server/data/copy.js";
 import {safeJsonParse, DataError} from "../../server/data/sanitize.js";
 
 test("_copy inherits and applies _mod operations", () => {
@@ -27,6 +27,35 @@ test("dangerous regexes in _mod are ignored instead of hanging", () => {
 	const out = applyCopy({name: "P", source: "A", entries: ["a".repeat(5000) + "!"]}, {name: "C", source: "A", _copy: {name: "P", source: "A", _mod: {entries: {mode: "replaceTxt", replace: "(a+)+$", with: "x"}}}});
 	assert.ok(Date.now() - t0 < 500);
 	assert.ok(out.entries[0].startsWith("aaa"));
+});
+
+/** A copy with one `_mod` for its entries, as from a homebrew file. */
+const brewCopy = (entry, mods, warnings) => applyCopy({name: "P", source: "A", _brew: "b", entries: [entry]}, {name: "C", source: "A", _brew: "b", _copy: {name: "P", source: "A", _mod: {entries: mods}}}, warnings);
+
+test("homebrew patterns with many alternatives count as plain text", () => {
+	const t0 = Date.now();
+	const text = `${"a".repeat(60)}X`;
+	assert.equal(brewCopy(text, {mode: "replaceTxt", replace: `${"(a|a)".repeat(30)}b`, with: "x"}).entries[0], text);
+	assert.ok(Date.now() - t0 < 500);
+	for (const p of [`${"(a|a)".repeat(30)}b`, `${"(?:a|a)".repeat(12)}`, `${"((a|b)|c)".repeat(5)}`, `${"(a|)".repeat(20)}`]) assert.equal(isLinearRegex(p), false, p);
+	// The patterns of the official data and usual homebrew still work.
+	for (const p of ["(^| )mage", "(Acid|Cold|Fire|Lightning|Poison) Breath", "(?:cat|dog) and (?:cat|dog)", "[|(]a\\|b", "the target"]) assert.equal(isLinearRegex(p), true, p);
+	assert.equal(brewCopy("Cold Breath and Fire Breath", {mode: "replaceTxt", replace: "(Acid|Cold|Fire) Breath", with: "$1 Gaze"}).entries[0], "Cold Gaze and Fire Gaze");
+});
+
+test("a homebrew replacement gives the same text as the browser, up to a limit", () => {
+	const cases = [["mage", "$&$$", "a mage"], ["(^| )mage", "$1horned $2", "a mage"], ["(a)(b)", "$2$1$10$01$0$", "abab"], ["x", "", "axbx"], ["(q)|b", "[$1]", "abc"]];
+	for (const [replace, by, text] of cases) assert.equal(brewCopy(text, {mode: "replaceTxt", replace, with: by}).entries[0], text.replace(new RegExp(replace, "g"), by), `${replace} -> ${by}`);
+	assert.equal(brewCopy("a {@spell a}", {mode: "replaceTxt", replace: "a", with: "b"}).entries[0], "b {@spell a}");
+	// Twenty-two steps that each double the text.
+	const warnings = [];
+	const doubled = brewCopy("a".repeat(60), Array.from({length: 22}, () => ({mode: "replaceTxt", replace: "a", with: "$&$&", tagInsensitive: true})), warnings);
+	assert.ok(doubled.entries[0].length <= 50_000);
+	assert.match(warnings[0], /the text gets too long/);
+	assert.match(doubled._copyIssue, /too long/);
+	assert.equal(brewCopy("ab", {mode: "replaceTxt", replace: "a", with: "$'$`"}).entries[0], "$'$`b", "the text around a match is not inserted");
+	// A text that is long already can still change, as long as it does not grow.
+	assert.equal(brewCopy("a".repeat(60_000), {mode: "replaceTxt", replace: "a", with: "b"}).entries[0], "b".repeat(60_000));
 });
 
 test("resolveCopies handles chains, cycles and missing parents", () => {

@@ -57,6 +57,9 @@ test("choice values with keys of Object.prototype are refused", () => {
 	for (const bad of [{toString: 1}, [{valueOf: 2}], {a: {constructor: 1}}]) {
 		assert.throws(() => validateCharacter({name: "X", choices: {"species:size": bad}}), /invalid key/);
 	}
+	// The same names as the id of an answer.
+	for (const wrong of [{choices: {toString: "a"}}, {choices: {constructor: "a"}}, {pools: {valueOf: ["a"]}}, {subclasses: {CONSTRUCTOR: "a"}}]) assert.throws(() => validateCharacter({name: "X", ...wrong}), ValidationError, JSON.stringify(wrong));
+	assert.deepEqual(validateState({resourcesUsed: {toString: 1, rage: 2}}).resourcesUsed, {rage: 2});
 	assert.doesNotThrow(() => validateCharacter({name: "X", choices: {"species:size": ["m"], "L1:asi": {mode: "asi", bonuses: {str: 2}}}}));
 });
 
