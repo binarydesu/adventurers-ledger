@@ -1737,7 +1737,7 @@ test("party treasury: the DM adds coins and loot, and a character claims them", 
 	await page.selectOption("#pj-char", serTest);
 	await page.locator("form", {has: page.locator("#pj-code")}).getByRole("button", {name: "Join party"}).click();
 	// The party allows only the core books. The dialog names what it switches off.
-	await expect(page.getByRole("dialog")).toContainText("Champion (TST)");
+	await expect(page.getByRole("dialog")).toContainText("(TST)"); // the subclass of the quick build is random
 	await page.getByRole("button", {name: "Stay in the party"}).click();
 	const treasury = page.locator(".treasury");
 	await expect(treasury).toBeVisible();
