@@ -1,0 +1,227 @@
+# Maintenance
+
+This page is for a person who takes over the code. It says how the parts work together, how to make the usual changes, what can break from outside, and where to look when something fails.
+
+Read in this order:
+
+1. [CONTRIBUTING.md](../CONTRIBUTING.md): start the app and run the tests.
+2. This page.
+3. [ARCHITECTURE.md](ARCHITECTURE.md): the details of each layer. [GLOSSARY.md](../GLOSSARY.md) has the terms, such as Decision, Choice and Pool.
+
+Most source files start with a comment that says what the file does and why. Read that comment first.
+
+## Five ideas that explain most of the code
+
+1. **A character stores decisions, not results.** The document has "class: fighter, 5 levels" and "skill choice: Athletics". It does not have the armor class. `evaluate(character, index)` computes everything else, each time.
+2. **The rules run in the browser.** The server checks the form of a character, the rights and the levels that a party allows. It does not compute the sheet.
+3. **The data comes from outside.** The repository has no game content. The app reads 5etools files at run time, brings them into one form, and calls the result the compendium.
+4. **Both editions run the same API.** The static edition runs `server/api.js` in the browser. The build replaces the modules of Node with small stand-ins.
+5. **All input is untrusted.** This includes requests, homebrew, files that a player loads, and the messages of another browser. Each entry point checks types and limits, and copies only known fields.
+
+## Follow one click
+
+A player types "-5" into the hit point field on the sheet. This happens:
+
+| Step | File |
+|---|---|
+| 1. The field reads the text as damage. | `client/src/lib/hp-input.js`, `client/src/components/HpField.jsx` |
+| 2. The sheet makes a new character document and calls `update`. | `client/src/pages/Sheet.jsx` |
+| 3. `update` shows the new document at once and finds the changed fields. | `client/src/lib/character.js`, `diffFields` in `shared/character-fields.js` |
+| 4. `evaluate` runs again, and React draws the new values. | `shared/engine/evaluate.js` |
+| 5. The queue waits a moment, then sends only the changed fields. It tries again when the network fails. | `client/src/lib/save-queue.js` |
+| 6. The API checks the rights, merges the fields and validates the result. | `PATCH /api/characters/:id` in `server/api.js` |
+| 7. The store writes one JSON file. | `server/store.js` |
+| 8. A live event tells the party page. | `server/live.js`, `client/src/lib/live.js` |
+
+In the static edition, step 6 runs in the same tab, step 7 writes to IndexedDB, and step 8 goes over the direct connection. The files are in `client/src/backend/static`.
+
+## The rules engine from the inside
+
+`shared/engine/evaluate.js` is the largest and most important file. Do not read it from top to bottom. Start with the method `run()`. It calls the parts in a fixed order, and each part can use the results of the parts before it:
+
+| Part | What it does |
+|---|---|
+| `processSpecies`, `processBackground`, `processCreationLanguages` | Collect what the origin gives |
+| `processLevels`, `processSubclassExtras` | Go through the class levels and their features |
+| `processFeatQueue`, `processOptionalFeatures`, `processExtras` | Feats, invocations and similar options, and what the DM gives |
+| `processInventory` | Find the items and the ones that are active |
+| `computeAbilities`, `checkBaseScores`, `checkPrereqs` | Final ability scores and the warnings about them |
+| `collectNamedEffects`, `addTextEffects`, `computeProficiencyPools` | Match features with the curated rules |
+| `computeSheet` | Armor class, attacks, spells, resources and all other numbers |
+
+Three methods occur everywhere:
+
+- `choose(...)` registers a Choice and returns the stored answer, or null while it is open.
+- `applyGrants(...)` reads the usual fields of an entry, such as proficiencies, resistances and spells.
+- `warn(...)` adds a note that the player sees.
+
+A rule can come from three places. Look in this order:
+
+1. **A field of the data**, such as `skillProficiencies`. `evaluate.js` reads it.
+2. **A curated table** in `shared/engine/curated.js`. It has what 5etools says only in prose, such as "Tough gives 2 hit points for each level". The key is the English name of the feature.
+3. **The text of an entry.** `text-grants.js` and `actions.js` read a few fixed sentence forms.
+
+### Words of the 5etools data
+
+| In the data | Meaning |
+|---|---|
+| `PHB`, `XPHB` | Source ids: the Player's Handbook of 2014 and of 2024 |
+| `tough\|xphb` | A key: name and source in lower case. `entKey` in `shared/util.js` makes it. |
+| `_copy`, `_mod`, `_versions` | An entry that copies another one with changes. `server/data/copy.js` resolves it. |
+| `{@spell fireball}` | A link in a text. `client/src/components/Entries.jsx` draws it. |
+| `entries` | The text of an entry, as strings and nested objects |
+| `TST`, `TS1` | Invented sources of the test data |
+
+## How to make the usual changes
+
+Write the test first, and see it fail. All tests use the synthetic data of `test/fixtures/make-fixtures.mjs`.
+
+### A feature gives a wrong number
+
+1. Reproduce it in a unit test. `test/unit/engine.test.js` has examples. `fixtureIndex()` in `test/helpers.mjs` gives the test data.
+2. Find out which of the three places above must know the rule.
+3. For a feature that the data has only as text, add one row to a table in `curated.js`. `FLAT_EFFECTS` has fixed bonuses, `FEATURE_RESOURCES` has counters, and `AC_FORMULAS` has armor class. Set `ruleset` if the rule differs between 2014 and 2024.
+4. If you have a 5etools copy, run `npm run test:realdata`.
+
+To see the result of the engine without the app, save this as `try.mjs` in the main folder and run `node try.mjs`. Do not commit the file.
+
+```js
+import {fixtureIndex} from "./test/helpers.mjs";
+import {evaluate} from "./shared/engine/evaluate.js";
+import {newCharacter} from "./shared/character.js";
+
+const {idx} = await fixtureIndex();
+const hero = {...newCharacter({name: "Try"}), levels: [{class: "fighter|tst", hp: null}]};
+const result = evaluate(hero, idx);
+console.log(result.sheet.hp, result.sheet.ac.value);
+console.log(result.choices.filter(c => c.missing).map(c => c.id));
+```
+
+### A new field of a character
+
+1. Add the default to `newCharacter` or `newState` in `shared/character.js`, and the check to `validateCharacter` or `validateState`. An old document without the field must still load.
+2. Add the name to a list in `shared/character-fields.js`. Without this step, the app never saves the field. The comments there explain the four kinds of lists.
+3. If only the owner may see it, add it to `PRIVATE` in the same file.
+4. Add the text `conflict.field.<name>` to `client/src/i18n/en.js`.
+5. Run `npm run test:unit`. `save-merge.test.js` fails when step 2 or 4 is missing.
+6. If the field must survive an export to Foundry VTT, add it to the flag in `shared/foundry.js` and `shared/foundry-import.js`.
+
+Increase `SCHEMA_VERSION` and use `migrate` only when an existing field changes its meaning.
+
+### A new route of the API
+
+1. Add it in `server/api.js` or in the file of its area, such as `server/treasury.js`. Copy the form of a route beside it: check the user, check the access to the object, limit the rate, read the body, validate, save, publish the live event.
+2. Answer "not found" when the user has no access to the object.
+3. Add a server test. Test also what a stranger, a player and the DM of another party get.
+4. The static edition serves only paths below `/api/data`, `/api/characters` and `/api/parties` (`ROUTES_RE` in `client/src/backend/static/ledger.js`).
+5. If a player at a table gets a new field or a new live event, add it to `client/src/backend/static/answers.js`. Without this step, the server edition works, and the static edition drops the field without a message.
+
+### A new page or a new text
+
+1. Add the address to `client/src/lib/router.js` and the page to `client/src/App.jsx`.
+2. Put each text into `client/src/i18n/en.js`.
+3. Use `STATIC` from `client/src/lib/edition.js` only where the editions must differ.
+4. Open dialogs with `portalRoot()`. In the static edition, the styles count only inside `#ledger-app`.
+
+### A new data file or a new data field
+
+1. For a new file, add it to `STATIC_FILES` in `server/data/loader.js`, and read it in `server/data/compendium.js`.
+2. For a field that the app removes until now, take it out of `STRIP_PROPS` in `compendium.js`.
+3. Add the form of the field to the table in `shared/engine/data-check.js`.
+4. Add an example with invented content to the test data.
+
+## When something outside changes
+
+The app depends on things that others change. These are the usual reasons for a repair without a change of your own.
+
+| What changes | What you see | What to do |
+|---|---|---|
+| 5etools adds or changes a field | "Data check of the 5etools data" on the **Admin** page lists it. `npm run test:realdata` names the field. | Add it to `data-check.js`. If it matters for a character, read it in the engine. |
+| 5etools changes the format of a value | A line above each page names the values that the app does not find, such as spell slots | Read the new format in the engine. `shared/engine/core-values.js` has the list of these values. |
+| 5etools renames a file or a list | "far fewer entries than before", or a failed build. The server keeps the old data. | Change `loader.js` and `compendium.js`. |
+| 5etools renames a feature | A bonus or a counter is missing | Change the name in `curated.js`. |
+| A new book appears | A source shows only its id | Add it to `shared/source-names.js`. |
+| 5etools changes its page frame, scripts or styles | The static edition looks wrong or does not start | `client/ledger.html`, `client/public-static/css/ledger/site.css`, `site-content.js` |
+| 5etools changes or removes `lib/peerjs.js`, or the PeerJS broker is down | No table opens. Characters still work. | `client/src/backend/static/peer.js` |
+| D&D Beyond changes the official sheet | "Official sheet" refuses the file. `npm run test:sheet` fails. | Add an edition to `shared/sheet-template.js`. |
+| Foundry VTT or `dnd5e` changes its format | The import into Foundry fails or loses values | `shared/foundry.js`, and the steps in [FOUNDRY.md](FOUNDRY.md) |
+| Node.js ends the support of a version | Security updates stop | See "Update Node.js and packages" |
+
+## When something fails
+
+| Symptom | Where to look |
+|---|---|
+| "Internal error (ref 1a2b3c4d)" | Search the server log for the ref. The stack is there. |
+| "Client not built" | Run `npm run build`. |
+| The data does not load | The log lines with `[data]`, and **Admin > Data source** |
+| A homebrew file has no effect | **Homebrew** page: is it switched off or in quarantine? The data check lists its problems. |
+| A value on the sheet is wrong | The notes in the builder and "Not applied by the app" on the Features tab. Then a unit test. |
+| A change goes away after a reload | The field is missing in `shared/character-fields.js`, or the server refused it. Look at the answer of `PATCH`. |
+| It works in the server edition only | `answers.js`, `node-shims.js`, or a path outside `ROUTES_RE` |
+| An assignment such as `obj.toString = ...` fails | The server freezes `Object.prototype`. Use a `Map` or `Object.create(null)`. `LEDGER_UNFROZEN=1` switches this off, only to find the place. |
+| A browser test fails | The trace in `test-results`. Open it with `npx playwright show-trace <file>`. The tests of a file run in order, so look at the first failure. |
+
+The log marks its lines: `[security]` for sign-ins and accounts, `[audit]` for changes of an admin or an uploader, `[data]` for the data build, `[store]` for files, `[backup]` for backup and restore.
+
+### The files of the server
+
+Everything is in `STORAGE_DIR` as plain JSON. You can read it with an editor. Stop the server before you change a file by hand, because the server keeps all documents in memory.
+
+| Path | Content |
+|---|---|
+| `characters/<id>.json`, `parties/<id>.json`, `homebrew/<id>.json` | One file for each document |
+| `users.json`, `sessions.json`, `settings.json` | Accounts, sessions, and settings with the password of the data source |
+| `cache/` | Data and images from the source. You can delete it while the server is stopped. The server loads it again. |
+| `pre-restore/` | Copies that the server made before a restore |
+
+## Regular work
+
+### Update Node.js and packages
+
+At run time, the server needs only Node.js, and the client needs only `react` and `react-dom`. All other packages are tools for the build and the tests.
+
+1. Run `npm outdated` and `npm audit`.
+2. Update one package at a time. Read its release notes when the first number changes.
+3. After an update of Vite, build and test both editions. `client/vite.config.js` depends on details of Vite for the static edition.
+4. After an update of Playwright, run `npx playwright install chromium`.
+
+The Node.js version is in several places: `engines` in `package.json`, `Dockerfile`, `portable/start.sh`, `portable/start.ps1`, and both workflows in `.github/workflows`. Change them together.
+
+### Make a release
+
+1. Set the version in `package.json` and `package-lock.json`.
+2. Rename "Unreleased" in `CHANGELOG.md` to the version and the date.
+3. Run all tests: `npm test`, `npm run build && npm run test:e2e`, `npm run build:static && npm run test:static`, and with a 5etools copy `npm run test:realdata`.
+4. Build the packages: `node scripts/package-portable.mjs` and `node scripts/package-site.mjs`. They are in `release/`.
+5. Make sure that the packages have the correct README. Start the portable package once from a new folder. Open the static edition once in a 5etools site.
+6. Commit, and set the tag `v<version>`.
+
+### Automatic checks
+
+The workflows in `.github/workflows` run only on GitHub. GitLab does not read them, and the repository has no `.gitlab-ci.yml`. On GitLab, nothing runs by itself, so run the tests before each merge.
+
+If you use the workflows on GitHub, know two things. `ci.yml` starts on a push to the branch `main`. It also starts on each pull request. `release.yml` builds the portable package and the Docker image, but not the package of the static edition.
+
+## Why it is built this way
+
+Know the reason before you change one of these points.
+
+| Decision | Reason | Change it when |
+|---|---|---|
+| No npm packages at run time, except React | Fewer updates and a smaller risk from foreign code. The app must still start after years without care. | A package replaces much own code and is well maintained |
+| JSON files, no database | A play group has little data. Backup is a copy of a folder. | Many groups share one server. All documents are in memory. |
+| Only decisions are stored | A corrected rule corrects every character. Nothing can contradict. | Never without a plan for all old characters |
+| The newest value of a field wins | The player and the DM can change a character at the same time without a question | Two changes of one number must add up on the server too. The static edition does this for coins and quantities (`counts.js`). |
+| The rules run in the browser | The sheet reacts at once, and the server stays small | The server must check rules, not only the form |
+| The static edition runs the real API | One set of rules and checks for both editions | The stand-ins for Node become larger than an own backend |
+| Rule texts are read with fixed sentence forms | A missing bonus is better than a wrong one | 5etools gets a field for it |
+
+## Weak points
+
+- `evaluate.js` has more than 2500 lines, and `test/e2e/flows.spec.js` has more than 3800. Take out one part at a time, with the tests as a net.
+- The curated rules depend on English feature names. Data in another language gets no curated rules.
+- There is no type check and no linter. The style is: tabs, double quotes, a space before the parentheses of a function definition, comments in short English sentences.
+- The Foundry export has no automatic test inside Foundry. The open points are in [FOUNDRY.md](FOUNDRY.md).
+- `npm run test:realdata` needs a 5etools copy, so no automatic check runs it. Run it after each change of the engine or the data build.
+
+Open work is in `.scratch/`, one Markdown file for each ticket. `CLAUDE.md` and `docs/agents` are instructions for coding agents. The hard rules in `CLAUDE.md` count for people too.

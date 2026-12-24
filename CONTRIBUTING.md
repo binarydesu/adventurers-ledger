@@ -1,6 +1,6 @@
 # Contributing
 
-This page gets you from a fresh clone to a tested change. `CLAUDE.md` has the hard rules in short form, for people and for coding agents. `docs/ARCHITECTURE.md` explains the design.
+This page gets you from a fresh clone to a tested change. `CLAUDE.md` has the hard rules in short form, for people and for coding agents. `docs/MAINTENANCE.md` explains how the parts work together and has recipes for the usual changes. `docs/ARCHITECTURE.md` has the details of the design.
 
 ## Start without your own data
 
@@ -38,8 +38,9 @@ A change of a page, a rule or a route comes to both editions. Use `STATIC` from 
 2. Write a test that fails without your change. Then make the change.
 3. Run the tests that the table names.
 4. Look at a changed page in a wide window and at a width of 390 pixels. `docs/UI-CHECKLIST.md` has the questions to ask.
-5. Add a line to the section "Unreleased" in `CHANGELOG.md`.
-6. Open a merge request or pull request. Say what changes for the user and how you tested it.
+5. Change the documents that the change touches. What both editions have is in `docs/FEATURES.md`. What only one edition has is in `docs/server` or `docs/static`.
+6. Add a line to the section "Unreleased" in `CHANGELOG.md`.
+7. Open a merge request or pull request. Say what changes for the user and how you tested it.
 
 | You changed | Run |
 |---|---|

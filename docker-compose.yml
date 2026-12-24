@@ -4,7 +4,7 @@
 #
 # On first start, create the admin account in the browser and enter your 5etools data source
 # under Admin > Data source (a URL, optionally with user name and password, or a folder).
-# Everything else in this file is optional. See README.md for HTTPS and reverse proxies.
+# Everything else in this file is optional. See docs/server/README.md for HTTPS and reverse proxies.
 
 services:
   ledger:

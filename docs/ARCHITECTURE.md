@@ -102,10 +102,10 @@ This separation makes the engine a candidate for reuse in other tools that read 
 - The API of the server (`server/api.js`) runs in the browser, so both editions have the same routes, rules and checks. `client/vite.config.js` replaces the modules of Node and `server/http.js` with the small files in `client/src/backend/static`. `ledger.js` gives the API its store, its data and its user.
 - The documents are in IndexedDB (`db.js`, `store.js`). One request is one step. When another tab saved in between, the step runs again.
 - `site-content.js` reads homebrew and the blocklist through the scripts of the 5etools site. The worker checks them like an upload. When homebrew breaks the build, the build runs again without it.
-- `client/ledger.html` has the frame of a 5etools page and loads its scripts and styles. `client/public-static/css/ledger/site.css` puts these styles into a cascade layer and takes them back inside `#ledger-app`.
+- `client/ledger.html` has the frame of a 5etools page and loads its scripts and styles. `client/public-static/css/ledger/site.css` takes these styles back inside `#ledger-app`. The ID makes its rules stronger than the classes of the site.
 - The build puts `#ledger-app` before each selector of the app, so the styles of the app do not reach the site. Open dialogs with `portalRoot()`, because they get no styles outside `#ledger-app`.
 - `client/src/lib/edition.js` has the switch `STATIC`. The build leaves out the pages of the server edition.
-- The files lie in `js/ledger` and `css/ledger`, because the service worker of 5etools keeps these folders for use without a connection.
+- The files lie in `js/ledger` and `css/ledger`, because the service worker of 5etools keeps these folders for use without a connection. Their names have no hash, so the page generator of 5etools can name them and an update replaces them.
 
 A party over a direct connection has these parts:
 

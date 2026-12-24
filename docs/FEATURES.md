@@ -1,15 +1,25 @@
 # Features
 
-Adventurer's Ledger is a self-hosted character builder and party tracker for D&D 5e, for the 2014 and the 2024
+Adventurer's Ledger is a character builder and party tracker for D&D 5e, for the 2014 and the 2024
 rules. It is a web app: players need only a browser. The project ships no game content. It reads data in the
-5etools format from a source that the operator chooses. The code has the MIT license.
+5etools format. The code has the MIT license.
+
+Both editions have the features on this page. What only one edition has is in its own README:
+[server edition](server/README.md), [static edition](static/README.md).
 
 ## Character builder
 
+- Four ways to start: guided steps, quick build, random character, or import of an exported character.
 - Guided steps: class, background, species, ability scores, equipment, spells and options, details, review.
 - Any start level from 1 to 20, and characters with more than one class.
-- Quick build and random characters.
-- The builder shows each open decision. Feat choices respect level prerequisites.
+- The builder shows each open decision and says what it is for. A live preview shows the result. Feat choices respect level prerequisites.
+- A dice button on every decision picks a random valid option. One click fills all open decisions.
+- Ability scores: standard array, point buy, manual, or dice with your own formula (for example `4d6kh3`).
+- Custom background by the 2014 or the 2024 rules.
+- Optional class features, for example from Tasha's Cauldron of Everything. The builder says which standard feature they replace.
+- Lists like the 5etools list pages for spells, feats, invocations and items: search, sortable columns, and filters that include or exclude a value.
+- Starting equipment with item groups, such as your druidic focus, arcane focus or holy symbol.
+- Name generator and backstory generator from the tables of your data.
 - A character editor in pixel art for the picture, a crest editor, or an own picture.
 - A window compares species, variants, classes, subclasses, feats and other options side by side.
 - Species that you build from a list of traits, as in some homebrew books. One button takes the usual traits.
@@ -21,7 +31,7 @@ rules. It is a web app: players need only a browser. The project ships no game c
 
 - Hit points with a typed field ("-5" damage, "+8" healing), temporary hit points, hit dice, death saves, rests.
 - A Constitution saving throw after damage during concentration. A wrong damage number can be corrected.
-- Attacks, resources, conditions and a dice roller.
+- Attacks, resources, conditions and a dice roller. Click an ability, save, skill or initiative box to roll.
 - Spells in tables by level, with concentration, ritual and material marks. The columns of all boxes line up.
 - A casting time column: Action, Bonus action, Reaction or a longer time.
 - A mark names each spell that comes from a species, a feat, a feature, a subclass or an item, and how you use it.
@@ -36,7 +46,7 @@ rules. It is a web app: players need only a browser. The project ships no game c
 
 ## Party
 
-- Invite code and live updates. Each character has one row with hit points, armor class, initiative, passive values, save DC, spell slots, resources and conditions.
+- Each party uses the 2014 or the 2024 rules. Live updates show changes at once. Each character has one row with hit points, armor class, initiative, passive values, save DC, spell slots, resources and conditions.
 - Initiative tracker with typed or rolled values, shared and private notes, dice log with secret rolls.
 - Treasury with coins and loot. Players claim what they take, and can put own items and bags in for others.
 - A setting for each party keeps players from adding items on their sheet.
@@ -45,26 +55,21 @@ rules. It is a web app: players need only a browser. The project ships no game c
 - Levels: free, by milestone or by experience points. The DM releases levels, gives points, and can ask for average hit points and one class.
 - A private plan for later levels. At the level-up, the player takes over what it has for this level.
 - An equipment shop for the DM in the builder.
+- Party notes: the DM writes session recaps and handouts and shows them to the players.
 - Allowed or blocked sources for each party, also from a 5etools blocklist export.
-- Links from an entry to the same entry on your own 5etools website.
 
 ## Homebrew
 
-- Upload files in the 5etools homebrew format, or browse the homebrew repository.
-- Select several files to switch them on or off, or to delete them.
-- A homebrew file can add only entries of its own sources. A file that breaks the data build goes to quarantine.
-- A data check names what the app cannot read or apply in a file. The sheet names the part that belongs to the character.
+- The app reads files in the 5etools homebrew format. A homebrew file can add only entries of its own sources.
+- A data check finds what the app cannot read or apply. The sheet names the part that belongs to the character.
 
 ## Export and import
 
 - Printable sheet and PDF download.
 - Fills the official 2024 character sheet. The player brings their own copy of that PDF.
-- Character export for Foundry VTT (`dnd5e` system) and import of Foundry actors and of character files.
+- Character export for Foundry VTT (`dnd5e` system) and import of Foundry actors and of character files. See [FOUNDRY.md](FOUNDRY.md).
 
-## Operation
+## Interface
 
-- Portable package for Windows, macOS and Linux, a Docker image, or a start from the source code.
-- Accounts for admins and players, optional registration, backups.
-- Data from a local folder, a web address (also with a password) or a GitHub repository.
-- The server uses Node.js built-ins only. The client uses React only.
-- Security measures are in [SECURITY.md](../SECURITY.md).
+- Works on phones and tablets, with controls that are large enough for touch (WCAG 2.2 target size).
+- English. You can add other languages, see [TRANSLATING.md](TRANSLATING.md).
