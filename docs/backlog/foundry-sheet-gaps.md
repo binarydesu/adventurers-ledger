@@ -1,6 +1,6 @@
 # Backlog: gaps to the Foundry dnd5e character sheet
 
-State: 2026-11-30. Ledger code: commit `9b9c1ff`.
+State: 2026-11-30. Ledger code: commit `7d8a02f`.
 
 ## Summary
 
@@ -67,7 +67,7 @@ Paths in this section are relative to the dnd5e system folder.
 ## Gap table
 
 dnd5e paths are relative to the system folder. Ledger paths are relative to the repository.
-Line numbers are for commit `9b9c1ff`.
+Line numbers are for commit `7d8a02f`.
 
 | Feature | dnd5e (source) | Ledger today | Ticket |
 |---|---|---|---|
@@ -92,15 +92,23 @@ Line numbers are for commit `9b9c1ff`.
 
 ## Tickets
 
-The order follows the value for players at the table. Sizes: S is small, M is medium, L is large.
+The open tickets T6 to T15 are in the issue tracker. Each ticket file has its status. The file
+[spec.md](../../.scratch/foundry-sheet-gaps/spec.md) has the order and the rules for all tickets.
 
-Rules for all tickets:
-- Put rule logic in `shared/engine` and test it with the synthetic fixtures.
-- Put new text in `client/src/i18n/en.js`.
-- Add each new character field to the validation in `shared/character.js`. Old characters must still load.
-- Add no package.
+| Ticket | Title | File |
+|---|---|---|
+| T6 | Effects that you switch on and off (L) | [06-switchable-effects.md](../../.scratch/foundry-sheet-gaps/issues/06-switchable-effects.md) |
+| T7 | Conditions change rolls (M) | [07-conditions-change-rolls.md](../../.scratch/foundry-sheet-gaps/issues/07-conditions-change-rolls.md) |
+| T8 | Hit point box for death saves and damage types (S) | [08-death-saves-and-damage-types.md](../../.scratch/foundry-sheet-gaps/issues/08-death-saves-and-damage-types.md) |
+| T9 | Critical hits and off-hand attack (S) | [09-critical-hits-and-off-hand.md](../../.scratch/foundry-sheet-gaps/issues/09-critical-hits-and-off-hand.md) |
+| T10 | Spell filters and feature search (S) | [10-spell-filters-and-feature-search.md](../../.scratch/foundry-sheet-gaps/issues/10-spell-filters-and-feature-search.md) |
+| T11 | Level-up: changed values and replaced choices (M) | [11-level-up-values-and-replacements.md](../../.scratch/foundry-sheet-gaps/issues/11-level-up-values-and-replacements.md) |
+| T12 | Use potions and ammunition (M) | [12-use-potions-and-ammunition.md](../../.scratch/foundry-sheet-gaps/issues/12-use-potions-and-ammunition.md) |
+| T13 | Game master: group rest and level progress (M) | [13-group-rest-and-level-progress.md](../../.scratch/foundry-sheet-gaps/issues/13-group-rest-and-level-progress.md) |
+| T14 | Favorites (M) | [14-favorites.md](../../.scratch/foundry-sheet-gaps/issues/14-favorites.md) |
+| T15 | Inventory comfort and attunement limit (M) | [15-inventory-comfort.md](../../.scratch/foundry-sheet-gaps/issues/15-inventory-comfort.md) |
 
-Dependencies: the "New day" part of T5 and the player side of T13 use the dialog from T3.
+The tickets T1 to T5 are done. Their text follows.
 
 ### T1: Cast a spell from the sheet (M): done
 
@@ -209,209 +217,6 @@ Of all items with `recharge`, 285 say "dawn". 266 have `rechargeAmount`: 225 dic
 
 **Open questions:** Does a long rest start a new day by default? Do spent charges stay when the item goes to the
 party treasury?
-
-### T6: Effects that you switch on and off (L)
-
-**Value:** A player switches an effect such as Rage or Bless on, and the numbers and rolls follow.
-
-**Build:** First slice: extend custom modifiers with a name, a switch, more than one target, a die or number and
-advantage. Show the effects on the Main tab. Add ready-made effects later.
-
-**Accept when:**
-- A switched-off effect changes no number.
-- A "+1d4" effect on attacks and saves adds the die to these rolls only.
-- An effect that ends at a long rest is off after that rest.
-- Old custom modifiers load and work as before.
-
-**Start:** `Sheet.jsx` (`MOD_TARGETS`, `SettingsTab`), `evaluate.js` (`customMods`), `shared/dice.js`,
-`shared/character.js`.
-
-**Data:** Not needed for player-made effects. Ledger already reads some item bonus fields. For spells such as
-Bless, we could not confirm an effect field in the main spell files. The local copy also has Foundry files with
-`effects` entries: 83 in `data/spells/foundry.json`. `data/foundry-items.json` has them for 193 items and
-18 magic variants. `data/class/foundry.json` has more. We only counted them. Ledger does not load these files
-(`server/data/loader.js`, `STATIC_FILES`).
-
-**Open questions:** Only player-made effects, or ready-made ones too? May Ledger read the Foundry files from the
-data source of the operator?
-
-### T7: Conditions change rolls (M)
-
-**Value:** A player does not forget the disadvantage or the speed limit of a condition.
-
-**Build:** Add a curated table for each rules year. It covers speed, attacks, ability checks, saves and
-initiative. The sheet sets the roll mode and names the reason.
-
-**Accept when:**
-- With Poisoned, attack rolls and ability checks have disadvantage, and the roll label names the reason.
-- With Restrained, the sheet shows speed 0.
-- Advantage from the player plus disadvantage from a condition gives a normal roll.
-- A condition with no table row changes nothing.
-
-**Start:** `shared/engine/curated.js`, `evaluate.js` (`computeSheet`, `computeSpeed`),
-`Sheet.jsx` (`modeOf`, `ConditionsPanel`).
-
-**Data:** No. `data/conditionsdiseases.json` has 30 condition entries. Their fields hold text and references, not
-rule values.
-
-**Open questions:** Can the player ignore a condition for one roll?
-
-### T8: Hit point box for death saves and damage types (S)
-
-**Value:** The sheet does the small calculations that players often get wrong in combat.
-
-**Build:** Apply the result of a death save. Accept a damage type in the damage input.
-
-**Accept when:**
-- At 0 hit points, a roll of 10 or more adds one success. A roll from 2 to 9 adds one failure.
-- A natural 1 adds two failures. A natural 20 gives 1 hit point and clears all marks.
-- "-10 fire" with fire resistance removes 5 hit points and says why. "-10" removes 10.
-- The concentration save DC uses the damage after resistance.
-
-**Start:** `client/src/lib/hp-input.js`, `client/src/components/HpField.jsx`, `Sheet.jsx` (`HpBox`, death saves),
-`evaluate.js` (`applyResistances`), `shared/engine/concentration.js` (`noteHit`).
-
-**Data:** Partly. Ledger already collects resistances and immunities. A resistance with a condition needs a
-manual choice. We did not look for vulnerability data.
-
-**Open questions:** Does damage at 0 hit points add a failure automatically?
-
-### T9: Critical hits and off-hand attack (S)
-
-**Value:** After a natural 20, a player rolls the correct damage with one click.
-
-**Build:** Add a "Critical" damage roll to the attack row. Add an off-hand line for two light weapons.
-
-**Accept when:**
-- After a natural 20, the row of that attack offers "Critical".
-- A critical "1d8+3" rolls "2d8+3".
-- The off-hand line adds a negative ability modifier. It adds a positive one only with Two-Weapon Fighting.
-
-**Start:** `Sheet.jsx` (`AttacksPanel`), `evaluate.js` (`computeAttacks`), `shared/dice.js`.
-
-**Data:** Weapon properties are present, and the attack computation reads them. We did not check the data entry
-for Two-Weapon Fighting.
-
-**Open questions:** Do you use house rules for critical damage? How must the Nick mastery appear?
-
-### T10: Spell filters and feature search (S)
-
-**Value:** In combat, a player finds all bonus actions and reactions among the spells at once.
-
-**Build:** Add filter chips to the Spells tab and a name search to the Features tab.
-
-**Accept when:**
-- The chips Action, Bonus action, Reaction, Concentration and Ritual narrow the spell tables.
-- With two time chips on, spells of both times show.
-- "Clear" shows all spells again. An empty result shows a message.
-- The feature search shows only matching features and opens them.
-
-**Start:** `SpellsTab.jsx`, `shared/engine/spell-list.js` (`castingTimes`), `Sheet.jsx` (`FeaturesTab`).
-
-**Data:** Yes for spells. For features, we could not confirm a field for action, bonus action or reaction in the
-main class files. So this slice gives features only a name search.
-
-**Open questions:** Do you want one "My turn" list with attacks, spells and resources later?
-
-### T11: Level-up: changed values and replaced choices (M)
-
-**Value:** A player sees what a new level changes and can replace a choice at the correct time.
-
-**Build:** Show before and after values on the level-up page. Offer a replacement where a curated rule allows it.
-
-**Accept when:**
-- Before the player confirms, the page lists changes of hit points, spell slots, spell limits and resources.
-- Where a rule allows one replacement, the page offers one and shows the old and the new entry.
-- "Cancel" leaves the character unchanged.
-- A class level with no replacement rule shows no replacement.
-
-**Start:** `client/src/pages/LevelUp.jsx` (preview), `shared/engine/decisions.js` (`openByAge`),
-`client/src/components/Choices.jsx`, `shared/engine/curated.js`.
-
-**Data:** The changed values come from the engine. We could not confirm a data field that says when a player may
-replace a choice.
-
-**Open questions:** A curated list, or free replacement with a warning? The "Roll" button now rolls again on each
-click (`LevelUp.jsx:127-130`). Must the first roll stay?
-
-### T12: Use potions and ammunition (M)
-
-**Value:** Healing and ammunition stay correct without a manual change of the quantity.
-
-**Build:** Add "Use" to healing potions. Link a ranged attack to an ammunition entry.
-
-**Accept when:**
-- "Use" on a healing potion rolls its dice, adds the hit points and lowers the quantity by one.
-- A ranged attack row shows the quantity of the selected ammunition.
-- An attack lowers it by one. The player can switch this off.
-- At quantity 0, the row shows a warning, and the roll still works.
-
-**Start:** `Sheet.jsx` (`InventoryTab`, `AttacksPanel`), `evaluate.js` (`computeAttacks`),
-`shared/engine/scrolls.js` (similar "Use" logic).
-
-**Data:** Partly. 36 base items in `data/items-base.json` have `ammoType`. We could not confirm that each healing
-potion has a dice tag.
-
-**Open questions:** Do you want to get back a part of the ammunition after combat?
-
-### T13: Game master: group rest and level progress (M)
-
-**Value:** The game master starts a rest for the group and tells the players when they level up.
-
-**Build:** First slice: a rest request and a "level up" signal from the party page. Add XP in a second slice.
-
-**Accept when:**
-- The game master sends a short or long rest request. Each open sheet shows it.
-- The sheet changes only after its player confirms in the rest dialog (T3).
-- The server accepts a request only from the game master of that party.
-- After the "level up" signal, each member sheet shows a link to the level-up page.
-
-**Start:** `client/src/pages/Party.jsx` (`MemberCard`, `PartyPage`), `server/api.js`, `server/live.js`,
-`shared/character.js`.
-
-**Data:** No data for rests and milestones. For XP, a "Character Advancement" table is in `data/book/book-phb.json`
-and `data/book/book-xphb.json`. Ledger does not load these files now (`server/data/loader.js`).
-
-**Open questions:** Does your group use XP or milestones? May the game master apply a rest without a confirmation?
-
-### T14: Favorites (M)
-
-**Value:** A player keeps the most used things in one place.
-
-**Build:** Add a star to attacks, spells, resources, items and skills. Show a Favorites box on the Main tab.
-
-**Accept when:**
-- A star adds the entry to the box.
-- A click in the box does the same as a click in the original list.
-- A removed item leaves the box.
-- Old characters load, and a backup keeps the favorites.
-
-**Start:** `Sheet.jsx` (Main tab), `SpellsTab.jsx`, `shared/character.js`, `server/backup.js`.
-
-**Data:** No data needed.
-
-**Open questions:** Is T10 enough at first, so that this ticket can wait?
-
-### T15: Inventory comfort and attunement limit (M)
-
-**Value:** A player finds items, pays money with correct change and sees the correct attunement limit.
-
-**Build:** Three small parts that can ship separately: inventory search, "Pay" for coins, and a class rule for
-attunement. The attunement rule is done. It reads the number from the text of a feature.
-
-**Accept when:**
-- A search shows matching items, also in closed bags, and names the bag.
-- A payment of 5 sp from 1 gp leaves 5 sp.
-- A payment above the owned total changes nothing and says why.
-- An Artificer of level 10, 14 or 18 has an attunement limit of 4, 5 or 6.
-
-**Start:** `Sheet.jsx` (`InventoryTab`), `client/src/components/Coins.jsx` (`MoneyPanel`),
-`shared/engine/shop.js`, `evaluate.js` (lines 1122 and 1450).
-
-**Data:** The TCE and EFA Artificer features give the limits 4, 5 and 6 as text. We saw no field for the number.
-So this needs a curated rule.
-
-**Open questions:** Must "Convert all coins" be part of this ticket?
 
 ## Not worth it or out of scope
 

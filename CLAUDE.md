@@ -1,7 +1,7 @@
 # Adventurer's Ledger
 
 Self-hosted D&D 5e character builder and party tracker for the 2014 and 2024 rules. It reads the 5etools data format.
-Two editions come from the same code: the server edition, and a static edition that is a page of a 5etools site. First steps, a map of the code and the tests to run: `CONTRIBUTING.md`. Layers and the builder flow: `docs/ARCHITECTURE.md`. Threats and defenses: `SECURITY.md`. Changes per version: `CHANGELOG.md`.
+Two editions come from the same code: the server edition, and a static edition that is a page of a 5etools site. First steps, a map of the code and the tests to run: `CONTRIBUTING.md`. Recipes for the usual changes, outside dependencies and releases: `docs/MAINTENANCE.md`. Layers and the builder flow: `docs/ARCHITECTURE.md`. Threats and defenses: `SECURITY.md`. Changes per version: `CHANGELOG.md`.
 
 ## Hard rules
 
@@ -18,6 +18,7 @@ Two editions come from the same code: the server edition, and a static edition t
 - Rules go in `shared/engine`, which has no dependency on the server or the client. The client imports it as `@shared/...` and runs `evaluate(char, idx)` in the browser. The server validates character documents with `shared/character.js`.
 - UI text goes in `client/src/i18n/en.js`. The game master is "the DM" in every text. `test/unit/i18n.test.js` fails when the code uses a key that `en.js` does not have. Translations: `docs/TRANSLATING.md`.
 - Code that only one edition has: `client/src/backend/server.js` and `client/src/backend/static.js` stand behind the name `@backend`. The pages use `STATIC` from `client/src/lib/edition.js`.
+- `docs/server` and `docs/static` have the README and the security page of one edition. The packages ship them, so they name only what this edition has, and they link only to each other. `docs/FEATURES.md` has what both editions share.
 - Docs are English in ASD-STE100 style: short sentences, active voice, no semicolons, one name for one thing.
 - A release changes the version in `package.json` and `package-lock.json` and adds a `CHANGELOG.md` section.
 
@@ -28,3 +29,17 @@ Two editions come from the same code: the server edition, and a static edition t
 - Run `npm run build` before `npm run test:e2e`, because the e2e server serves `client/dist`. `E2E_PORT` sets the port. `PW_CHANNEL=chrome` uses the installed Chrome.
 - `npm run build:static && npm run test:static` tests the static edition, with two browsers at one table. `node test/static/site-server.mjs` serves it with synthetic data on port 8098.
 - `npm run build && node scripts/package-portable.mjs` writes the portable zip to `release/`.
+
+## Agent skills
+
+### Issue tracker
+
+Tickets are Markdown files in `.scratch/`. Git tracks them. Do not describe a security vulnerability in a ticket. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The tracker uses the five default roles as values of the `Status:` line. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+This repository has one context. `GLOSSARY.md` is the glossary. Where a skill says `CONTEXT.md`, use `GLOSSARY.md`. Do not create `CONTEXT.md`. ADRs go into `docs/adr/`. See `docs/agents/domain.md`.
