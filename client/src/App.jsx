@@ -5,6 +5,7 @@ import {STATIC} from "./lib/edition.js";
 import {useT} from "./i18n/index.js";
 import {Toasts, Spinner, DieIcon, Icon} from "./components/ui.jsx";
 import {ErrorBoundary} from "./components/ErrorBoundary.jsx";
+import {DataFormatNotice} from "./components/DataFormatNotice.jsx";
 import {DiceLog} from "./components/DiceLog.jsx";
 import {EntityPopover} from "./components/EntityView.jsx";
 import {LoginPage, SetupPage, ForcePasswordPage} from "./pages/Auth.jsx";
@@ -111,7 +112,7 @@ export function App () {
 		</header>}
 		{session?.user && !session.user.mustChangePassword ? <Nav route={route} /> : null}
 		{/* A page that fails must not take the menu with it. Another page starts anew. */}
-		<main><ErrorBoundary key={JSON.stringify(route)}>{content}</ErrorBoundary></main>
+		<main>{session?.user ? <DataFormatNotice /> : null}<ErrorBoundary key={JSON.stringify(route)}>{content}</ErrorBoundary></main>
 		<DiceLog />
 		<EntityPopover />
 		<Toasts />

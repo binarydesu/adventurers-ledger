@@ -4,6 +4,7 @@
 
 **Added**
 
+- The app says when a new version of 5etools has changed its data format. A line above each page names the values that the app does not find, such as spell slots or weapon damage. Before, these values were empty on the sheet without a word. Restart the server after the update.
 - A prototype of a static edition: the Ledger as a page of a 5etools site, with its header, menu and night mode, and without a server. The characters stay in the browser, and you can save all of them to a file. See the README.
   - Parties work over a direct connection between the browsers. The game master opens the table and sends an invite link. A player goes on without the table, and both copies meet again later.
   - The party page shows who is connected, and it says why a table cannot be reached.

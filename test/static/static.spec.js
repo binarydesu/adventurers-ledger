@@ -181,6 +181,25 @@ test("homebrew and the blocklist of the site count, and a broken file says so", 
 	await context.close();
 });
 
+test("data with a new format: the app says what it does not find, on every page", async ({browser}) => {
+	const context = await browser.newContext();
+	const p = await context.newPage();
+	await context.route("**/data/races.json", async route => {
+		const {race, ...rest} = await (await route.fetch()).json();
+		await route.fulfill({json: {...rest, species: race}});
+	});
+	await p.goto("/ledger.html");
+	const notice = p.getByTestId("data-format");
+	await expect(notice).toContainText("The 5etools data has a new format. This version of the Ledger does not find: species.");
+	await notice.getByText("What does this mean?").click();
+	await expect(notice.getByText("Your characters keep what you chose.")).toBeVisible();
+	await p.locator(".app-nav").getByText("Parties", {exact: true}).click();
+	await expect(notice).toBeVisible();
+	await context.close();
+	// The normal data has no notice.
+	await expect(page.getByTestId("data-format")).toHaveCount(0);
+});
+
 test("a character of the 2014 rules: build, level up, exhaustion and rests", async () => {
 	await page.goto("/ledger.html#/");
 	await play2014(page);
