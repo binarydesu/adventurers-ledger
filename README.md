@@ -5,7 +5,7 @@ It supports the 2014 rules and the 2024 rules. It reads all game data from a 5et
 choose. The app itself contains no game content.
 
 One server holds the characters of a whole group. Players build and play their characters in the browser.
-The Dungeon Master sees the party live and runs initiative. The app installs like a desktop or phone app
+The Dungeon Master (DM) sees the party live and runs initiative. The app installs like a desktop or phone app
 (PWA) and looks like the 5etools site.
 
 ## Features
@@ -48,13 +48,13 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
   removes its metadata before the upload. A character without a picture gets its own crest,
   made of a shield, colors, a figure and ornaments. The first class sets the choice of figures. The same
   window rolls new crests and changes each part.
-- Loot drops: the game master prepares coins, items and bags before the session, and drops them into the
+- Loot drops: the DM prepares coins, items and bags before the session, and drops them into the
   party treasury after the fight. Players open the bags and claim what is inside.
-- Encounter planner: the game master puts monsters against the group and sees how hard the fight is. The app
+- Encounter planner: the DM puts monsters against the group and sees how hard the fight is. The app
   suggests monsters and loot from your data, and sends the fight to the initiative tracker.
-- Levels: the game master lets the players level up freely, releases each level, or gives experience points. The
+- Levels: the DM lets the players level up freely, releases each level, or gives experience points. The
   level-up button lights up when a level is open.
-- An equipment shop for the game master in the builder: buy items with the coins of the
+- An equipment shop for the DM in the builder: buy items with the coins of the
   character, at the prices of your data. Players do not see the shop.
 - Printable character sheet and a PDF download of the sheet (the browser builds the file).
 - "Official sheet" fills the official D&D character sheet (2024, English, two pages). The app does not include
@@ -64,12 +64,12 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
 
 **Groups**
 
-- Parties with a Dungeon Master and players. Each party uses the 2014 or the 2024 rules.
-- The Dungeon Master selects the allowed sources of a party (allow list or block list).
+- Parties with a DM and players. Each party uses the 2014 or the 2024 rules.
+- The DM selects the allowed sources of a party (allow list or block list).
 - Live party dashboard: hit points, conditions and rolls of all characters.
-- Character journal with dated entries (only the owner can read it) and party notes: the Dungeon Master writes session recaps and handouts and shows them to the players.
-- Shared dice log. The Dungeon Master can roll in secret.
-- Party treasury with coins and loot. Players claim items and coins for their characters, and the Dungeon Master can split the coins evenly.
+- Character journal with dated entries (only the owner can read it) and party notes: the DM writes session recaps and handouts and shows them to the players.
+- Shared dice log. The DM can roll in secret.
+- Party treasury with coins and loot. Players claim items and coins for their characters, and the DM can split the coins evenly.
 - Initiative tracker for dice on the table and for dice in the app. Type each value, or roll it with one click.
   It takes players without a character in the app, monsters from the bestiary and own entries. It goes on
   without a connection and sends the changes later.
@@ -85,7 +85,7 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
   secrets. A restore shows a preview first and saves the current data before it writes.
 - Homebrew browser, like the one on 5etools: search and filter the public 5etools homebrew repository,
   read the details, and load a file (and the files it needs) with one click.
-- Accounts with roles: admin, Dungeon Master (per party) and player.
+- Accounts with roles: admin, DM (per party) and player.
 - English interface. You can add other languages (see [docs/TRANSLATING.md](docs/TRANSLATING.md)).
 - Works on phones and tablets: the step navigation stays at the bottom of the window, and controls
   are large enough for touch (WCAG 2.2 target size).
@@ -97,7 +97,7 @@ Pick one of these ways:
 
 | Way | Good for | You need |
 |---|---|---|
-| [Portable package](#portable-package-windows-macos-linux) | One computer of the group, for example the Dungeon Master's laptop | Nothing. The start script gets Node.js if necessary. |
+| [Portable package](#portable-package-windows-macos-linux) | One computer of the group, for example the DM's laptop | Nothing. The start script gets Node.js if necessary. |
 | [Docker](#docker) | A NAS, a home server or a rented server | Docker with Compose |
 | [From source](#from-source) | Development | Node.js 22 or newer |
 
@@ -236,7 +236,7 @@ With HTTPS the session cookie gets the `Secure` flag automatically. `HSTS=true` 
 - Registration is closed by default. The admin creates accounts with a one-time password. The user sets a new
   password at the first sign-in.
 - `REGISTRATION=code` allows sign-up with a code. `REGISTRATION=open` allows sign-up for everyone who can reach the server.
-- Each party has its own Dungeon Master. Any user can create a party and invite players with the invite code.
+- Each party has its own DM. Any user can create a party and invite players with the invite code.
 - By default only admins can upload homebrew. **Admin > Registration** can allow it for all users.
 
 ## Configuration
@@ -339,11 +339,11 @@ The characters are only in the browser. The page "Roster" saves all of them to a
 
 **Parties**
 
-1. The game master creates a party and checks the allowed books. A new party allows only the core books.
-2. The game master selects "Open the table" and sends the invite link to the players.
+1. The DM creates a party and checks the allowed books. A new party allows only the core books.
+2. The DM selects "Open the table" and sends the invite link to the players.
 3. Each player opens the link, selects a character and joins. If the party does not allow a part of the character, the app names it.
 
-The party is in the browser of the game master, so the table is open only while the Ledger is open there. Without the table, a player plays on with the character. The app brings both copies together later. Coins and quantities that changed on both sides add up. For any other value, the newer change counts, and the sheet names a value of the player that got lost.
+The party is in the browser of the DM, so the table is open only while the Ledger is open there. Without the table, a player plays on with the character. The app brings both copies together later. Coins and quantities that changed on both sides add up. For any other value, the newer change counts, and the sheet names a value of the player that got lost.
 
 "New link" makes a new invite link, and the old one stops working. If somebody else uses the address of the table, "New address" moves the table. Every player then opens the new link once.
 

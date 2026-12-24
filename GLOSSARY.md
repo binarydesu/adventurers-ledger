@@ -32,12 +32,16 @@ _Avoid_: base choice
 A **Decision** with fewer **Answers** than it needs. `evaluate` marks it with `missing`, for **Choices** and **Pools** alike.
 _Avoid_: unresolved, unanswered
 
+**DM**:
+The Dungeon Master, the person who runs a party. Each party has one.
+_Avoid_: game master, GM
+
 **Encounter**:
-A fight that the game master prepares: monsters with their numbers, the characters that take part, and a note.
+A fight that the DM prepares: monsters with their numbers, the characters that take part, and a note.
 _Avoid_: battle, combat
 
 **Table**:
-The open connection of a party in the static edition. It runs in the browser of the game master, and the players connect to it.
+The open connection of a party in the static edition. It runs in the browser of the DM, and the players connect to it.
 _Avoid_: room, session, lobby
 
 **Invite link**:
@@ -45,7 +49,7 @@ The address and the secret that let a player join a **Table**.
 _Avoid_: invite code (the server edition has this for its short codes)
 
 **Loot drop**:
-Coins, items and bags that the game master prepares. Only the game master sees them until they go into the treasury.
+Coins, items and bags that the DM prepares. Only the DM sees them until they go into the treasury.
 _Avoid_: reward, hoard
 
 **Plan**:
@@ -53,5 +57,5 @@ The class and the **Answers** for levels that a character does not have yet. Onl
 _Avoid_: build, draft
 
 **Released level**:
-The highest level that the game master lets a character reach.
+The highest level that the DM lets a character reach.
 _Avoid_: unlocked level, cap
