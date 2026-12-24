@@ -1,0 +1,63 @@
+// The homebrew, the prerelease content and the blocklist that the user has set on the pages of the 5etools site. Its
+// own scripts read them from the browser storage. The files are from anybody, so the worker checks them as the server
+// checks an upload (checkBrews).
+import {DataService} from "../../../../server/datasvc.js";
+import {BLOCKLIST_LIMITS, parseBlocklist} from "../../../../shared/engine/blocklist.js";
+
+const MAX_FILES = 100;
+
+/** Read from the page. A site without these scripts has no such content. */
+export async function readSiteContent (site = globalThis) {
+	const files = [];
+	const problems = [];
+	for (const util of [site.PrereleaseUtil, site.BrewUtil2]) {
+		try {
+			for (const {head, body} of await util?.pGetBrew() || []) files.push({name: String(body?._meta?.sources?.[0]?.full || head?.filename || "Homebrew").slice(0, 120), text: JSON.stringify(body)});
+		} catch (e) {
+			problems.push(`Homebrew: ${e.message}`);
+		}
+	}
+	let blocklist = [];
+	try {
+		await site.ExcludeUtil?.pInitialise();
+		blocklist = site.ExcludeUtil?.getList() || [];
+	} catch (e) {
+		problems.push(`Blocklist: ${e.message}`);
+	}
+	return {files, blocklist, problems};
+}
+
+class Checker extends DataService {
+	constructor () {
+		super({store: null, cfg: {maxHomebrewMb: 50}});
+	}
+
+	/** The data build compares the sources with the files of this site, which are the only official ones here. */
+	isOfficialSource () {
+		return false;
+	}
+}
+
+/** The files that the data build can use, and the reasons for the others. */
+export function checkBrews (files) {
+	const checker = new Checker();
+	const brews = [];
+	const problems = [];
+	files.slice(0, MAX_FILES).forEach(({name, text}, i) => {
+		try {
+			brews.push({id: `brew${i}`, name, data: checker.validateHomebrew(text).data});
+		} catch (e) {
+			problems.push(`${name}: ${e.message}`);
+		}
+	});
+	if (files.length > MAX_FILES) problems.push(`Only the first ${MAX_FILES} homebrew files count`);
+	return {brews, problems};
+}
+
+/** The blocklist as the content policy of the data build. */
+export function blocklistPolicy (list) {
+	if (!list.length) return null;
+	const sources = [...new Set(list.map(e => e?.source).filter(s => typeof s === "string"))];
+	const parsed = parseBlocklist({fileType: "content-blocklist", blocklist: list.slice(0, BLOCKLIST_LIMITS.entries)}, sources);
+	return {mode: "blacklist", sources: parsed.sources, entities: parsed.entities};
+}

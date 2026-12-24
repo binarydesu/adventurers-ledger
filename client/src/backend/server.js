@@ -30,3 +30,26 @@ export const imageUrl = path => `/api/img/${path.split("/").map(encodeURICompone
 
 /** The address of the uploaded picture of a character. `char` is a row of the API. */
 export const portraitUrl = (id, char) => (char.portrait ? `/api/characters/${id}/portrait` : null);
+
+const EVENTS = ["character", "roll", "initiative", "party", "notes", "treasury", "signal"];
+
+/** The live events of a party: `onEvent(name, data)` and `onState(connected)`. The browser connects again by itself. */
+export function openEvents (partyId, onEvent, onState) {
+	const source = new EventSource(`/api/parties/${encodeURIComponent(partyId)}/events`, {withCredentials: true});
+	source.onopen = () => onState(true);
+	source.onerror = () => onState(false);
+	for (const name of EVENTS) source.addEventListener(name, e => {
+		let data;
+		try {
+			data = JSON.parse(e.data);
+		} catch {
+			return; // not from this app
+		}
+		onEvent(name, data);
+	});
+	return () => source.close();
+}
+
+/** Only for the static edition. */
+export const inviteUrl = () => "";
+export const siteContentInfo = () => null;

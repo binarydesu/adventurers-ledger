@@ -304,18 +304,44 @@ You can restore the file on the same server or on a new one. See [SECURITY.md](S
 - Docker: get the new files (`git pull`), then run `docker compose up -d --build`.
 - Portable package: extract the new version into a new folder. Copy the `storage` folder and `ledger.env` from the old folder.
 
-## Static edition (prototype)
+## Two editions
 
-The static edition needs no Ledger server. It is a page of a 5etools site with the header, the menu and the night mode of that site. It reads the data files of that site.
+One repository builds both editions from the same code. A feature of the rules, the sheet or the party page comes to both.
 
-1. Run `npm run build:static`.
-2. Copy the content of `client/dist-static` into the 5etools site: the page `ledger.html` and the folder `ledger`.
+| | Server edition | Static edition (prototype) |
+|---|---|---|
+| What it is | An own server with accounts | A page of a 5etools site, without a Ledger server |
+| Build | `npm run build` | `npm run build:static` |
+| Characters | On the server | In the browser of each person |
+| Parties | Over the server | Over a direct connection between the browsers |
+| Homebrew and blocklist | Upload and content list of the server | The ones that you set on the 5etools site |
+| Package | `node scripts/package-portable.mjs` | `node scripts/package-site.mjs` |
+
+## Static edition
+
+The static edition has the header, the menu and the night mode of the 5etools site, and it reads the data files of that site. It has no accounts and no page "Tools". It does not work from a `file://` address.
+
+**Install**
+
+1. Run `npm run build:static && node scripts/package-site.mjs`.
+2. Unpack the zip from `release/` in the folder of the 5etools site. It adds `ledger.html`, `js/ledger` and `css/ledger`, and it replaces no file of the site.
 3. Add the page to the menu in `js/navigation.js` of that site, below "Stat Generator":
    `this._addElement_li({keyPath: [NavBar._CAT_PLAYER], page: "ledger.html", aText: "Adventurer's Ledger"});`
-4. Open `ledger.html` on that site.
+4. If the site uses its service worker, build it again (`npm run build:sw` of 5etools). The page then also works without a connection.
 
-The characters are only in the browser. The page "Roster" saves all of them to a file and loads them again.
-The static edition has no accounts, no parties, no homebrew and no page "Tools". It does not work from a `file://` address.
+**Characters**
+
+The characters are only in the browser. The page "Roster" saves all of them to a file and loads them again. Parties are not in the file.
+
+**Parties**
+
+1. The game master creates a party and selects "Open the table".
+2. The game master sends the invite link to the players.
+3. Each player opens the link, selects a character and joins.
+
+The party is in the browser of the game master, so the table is open only while the Ledger is open there. Without the table, a player plays on with the character. The app brings both copies together later.
+
+The browsers find each other through the public broker of PeerJS and then talk directly. They learn the internet address of each other. Some networks do not allow such connections. See [SECURITY.md](SECURITY.md).
 
 ## Development
 

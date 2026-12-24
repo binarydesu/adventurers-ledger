@@ -21,6 +21,9 @@ The design assumes these actors:
 | Admin | high | Admins manage accounts and the data source. The app does not defend against a malicious admin. |
 | 5etools data source | trusted content | The admin selects it. The data is still parsed with limits. |
 | Homebrew files | untrusted | Prototype pollution, regular expressions with exponential run time, memory exhaustion |
+| Static edition: broker of the connection | none | Reading or changing the talk between two browsers, joining a party |
+| Static edition: player at the table | low | Everything that a signed-in player must not do, access to other parties of the game master |
+| Static edition: game master of another browser | low | Changing the build of a character, reading the journal, access to other characters |
 
 ## Protections
 
@@ -94,6 +97,16 @@ The design assumes these actors:
 - The PDF reader treats the file as untrusted. It limits the file size, the unpacked size, the number of objects, pages and fields, and the nesting depth. It stops at loops between objects. It accepts no encrypted file.
 - The export fills only a file that has the expected fields. Text from the character goes into the PDF as escaped strings.
 
+**Direct connection (static edition)**
+
+- The API of the server also runs here. A player is a normal user for it, so the same checks count. The table answers only requests for its own party and for characters in it.
+- An invite has a random address and a random secret of 128 bits each. Every player gets an own key on the first join. A new invite link locks the old one out, and removing a player deletes the key.
+- Both sides prove that they know the secret before any other data goes over the line. The secret itself never does. The proof covers the fingerprints of the encryption on both sides, so a broker that puts itself in between fails.
+- Before the proof, a stranger can send at most 4 KB in 15 seconds, and only 10 strangers can wait at the same time. After it, size, number and nesting of the messages have limits.
+- The browser of a player sends the character without the journal. It takes from the table only changes of the play state, the inventory and the coins, and it validates them.
+- An uploaded picture has the hash of its content as its name. The browser of a player drops a picture with another hash.
+- Homebrew of the site goes through the homebrew validator of the server, in a worker with a time limit.
+
 **Container**
 
 - The image runs as an unprivileged user. Only `/data` is writable. The example Compose file adds a read-only root file system, drops all Linux capabilities and sets `no-new-privileges`.
@@ -114,3 +127,6 @@ The design assumes these actors:
 - The server stores accounts, characters and parties as JSON files without encryption at rest. Use disk encryption on the host if you need it.
 - An admin can see all accounts and can change the data source. Choose admins carefully.
 - Without HTTPS, passwords and session cookies travel unencrypted through the network.
+- Static edition: the characters, the parties and the keys of the players are in the browser storage of the 5etools site. Every script of that site can read them.
+- Static edition: whoever has the invite link can join. Send it only to your players, and make a new link when it got into other hands.
+- Static edition: the browsers at a table learn the internet address of each other. The broker of PeerJS learns the addresses and the time, but not the content.

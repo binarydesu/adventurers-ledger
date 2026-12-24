@@ -210,7 +210,7 @@ export class Router {
 export class RateLimiter {
 	constructor () {
 		this.buckets = new Map();
-		setInterval(() => this.sweep(), 60_000).unref();
+		setInterval(() => this.sweep(), 60_000).unref?.();
 	}
 
 	bucket (key, capacity, windowMs) {

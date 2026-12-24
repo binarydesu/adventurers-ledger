@@ -4,7 +4,7 @@ const port = process.env.E2E_PORT || "8098";
 export default defineConfig({
 	testDir: ".",
 	timeout: 30_000,
-	workers: 1,
+	workers: 2,
 	reporter: [["list"]],
 	outputDir: "../../test-results/static",
 	use: {

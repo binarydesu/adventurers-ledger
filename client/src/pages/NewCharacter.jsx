@@ -111,7 +111,7 @@ export function NewCharacterPage () {
 		}} />
 		<div className="panel"><div className="panel__body">
 			<div className="row mb">
-				{STATIC ? null : <div className="field"><label htmlFor="nc-party">{t("new.party")}</label>
+				{STATIC && !parties.length ? null : <div className="field"><label htmlFor="nc-party">{t("new.party")}</label>
 					<select id="nc-party" value={partyId} onChange={e => setPartyId(e.target.value)}>
 						<option value="">{t("new.noParty")}</option>
 						{parties.map(p => <option key={p.id} value={p.id}>{p.name} ({p.ruleset})</option>)}

@@ -1,0 +1,76 @@
+# UI checklist
+
+Use this list to check a change of the user interface, or to review the app. It is short on purpose. A finding needs the number of the rule, the place, a screenshot or a measured value, and a severity.
+
+## How to review
+
+1. Do the tasks below with fresh eyes. Do not read the code first.
+2. At each step, ask the four questions of a cognitive walkthrough. One "no" is a finding.
+   - Does the user know that this step is necessary?
+   - Does the user see the control?
+   - Does the label say what the user wants to do?
+   - Does the user see after it that it worked?
+3. Then check the rules on each page: 1280 x 800 and 390 x 844, day and night mode, mouse and keyboard.
+
+| Severity | Meaning |
+|---|---|
+| 1 | Cosmetic |
+| 2 | Slows some users down |
+| 3 | Many users fail or take the wrong way |
+| 4 | Data loss, or a main task is not possible |
+
+## Tasks
+
+- T1. Make a first character without any knowledge of the app, and find it again after a reload.
+- T2. Take damage, use a spell slot, roll an attack and take a long rest.
+- T3. As a game master, make a party and get a player into it.
+- T4. As a player, join with the invite link, first without a character and then with one.
+- T5. The table closes during the game. Say what still works, and leave the party.
+- T6. Save all characters to a file and load them again.
+- T7. Something fails: a wrong invite link, a broken file, no internet.
+
+## Rules
+
+**Status and feedback**
+
+- R1. Every action shows a result within one second, or shows that it runs.
+- R2. An empty area says what will be there and has the way to fill it. "Nothing here" never shows while data loads.
+- R3. The user can always tell whether data is saved, live, or an old copy.
+
+**Words**
+
+- R4. One name for one thing on all pages, and the word of the game or of 5etools where one exists. No words of the code, such as "sync", "peer" or "document".
+- R5. A button says what happens ("Open the table"), not "OK" or "Yes".
+- R6. A text is as short as possible and says the consequence before the user acts.
+
+**Errors**
+
+- R7. An error says what is wrong and what to do now, beside the place where it happened. It blames nobody and has no code.
+- R8. The app prevents an error where it can: a control that cannot work is off and says why.
+- R9. A confirmation comes only before something that cannot be undone. It names the thing and the result.
+
+**Order on the page**
+
+- R10. The main action of a page is visible without scrolling, and it is the only primary button of its group. In a dialog, the title and the buttons stay visible in a low window.
+- R11. Things that belong together stand together. Rare functions go into a menu.
+- R12. Fields, tables and boxes of one page share their edges. Table lines have no gaps.
+- R13. The page has no horizontal scroll at 390 px, and no text is cut off without a way to read it.
+
+**Same as the site**
+
+- R14. The page looks and works like the other pages of 5etools: compact, same colors, same kind of lists and filters. The same control looks the same everywhere.
+
+**Reach**
+
+- R15. A target is at least 24 x 24 CSS px, or has that much free space around it.
+- R16. Everything works with the keyboard. The focus is visible, no bar covers it, and Escape closes a dialog.
+- R17. Text has a contrast of at least 4.5 to 1, and color is never the only sign.
+- R18. The app does not ask twice for what the user entered before.
+
+## Sources
+
+- [Ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/) (R1 to R11, R14)
+- [Cognitive walkthroughs](https://www.nngroup.com/articles/cognitive-walkthroughs/) (the four questions)
+- [Severity ratings](https://www.nngroup.com/articles/how-to-rate-the-severity-of-usability-problems/), [empty states](https://www.nngroup.com/articles/empty-state-interface-design/) (R2), [confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/) (R5, R9)
+- [WCAG 2.2](https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/) (R15 to R18), [GOV.UK error messages](https://design-system.service.gov.uk/components/error-message) (R7)
+- Reports of users of this app (R10, R12, R13)

@@ -12,7 +12,7 @@ export class DataError extends Error {}
  */
 export function safeJsonParse (text, {maxDepth = 64, maxBytes = Infinity} = {}) {
 	if (typeof text !== "string") throw new DataError("Invalid data");
-	if (Buffer.byteLength(text, "utf8") > maxBytes) throw new DataError("File too large");
+	if (maxBytes < Infinity && new TextEncoder().encode(text).length > maxBytes) throw new DataError("File too large");
 	if (jsonNestingDepth(text) > maxDepth + 1) throw new DataError("Data nested too deeply");
 	let parsed;
 	try {

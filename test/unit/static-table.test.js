@@ -1,0 +1,358 @@
+// The direct connection of the static edition: a game master and players in one process.
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import {newCharacter} from "../../shared/character.js";
+import {diffFields} from "../../shared/character-fields.js";
+import {ApiError} from "../../client/src/lib/api-error.js";
+import {Channel, fingerprintsOf, greetHost, randomCode} from "../../client/src/backend/static/channel.js";
+import {hmac, sha256} from "../../client/src/backend/static/sha256.js";
+import {parseInvite} from "../../client/src/backend/static/tables.js";
+import {FakeNet, makeApp, until} from "../table-pair.mjs";
+
+const fails = (promise, status) => assert.rejects(promise, e => e instanceof ApiError && e.status === status);
+const create = async (app, name, more = {}) => (await app.api("POST", "/api/characters", {data: {...newCharacter({name}), ...more}, summary: {level: 1, hpMax: 10}})).character;
+const load = async (app, id) => (await app.api("GET", `/api/characters/${id}`)).character;
+async function change (app, id, fn) {
+	const {data, version} = await load(app, id);
+	const changes = diffFields(data, fn(structuredClone(data))).map(c => ({...c, age: 0}));
+	return app.api("PATCH", `/api/characters/${id}`, {sender: "senderofthetest", version, changes});
+}
+
+/** A game master with an open party, and a player with a character in it. */
+async function table (t) {
+	const net = new FakeNet();
+	const apps = [];
+	const open = options => {
+		const app = makeApp(net, options);
+		apps.push(app);
+		return app;
+	};
+	t.after(() => {
+		for (const app of apps) app.close();
+	});
+	const gm = open();
+	const player = open();
+	await gm.api("PUT", "/api/local/name", {name: "Gandalf"});
+	const {party} = await gm.api("POST", "/api/parties", {name: "Fellowship", ruleset: "2024"});
+	const {invite} = await gm.api("POST", `/api/local/table/${party.id}`, {open: true});
+	await until(async () => (await gm.api("GET", `/api/local/table/${party.id}`)).state === "open", "the open table");
+	const hero = await create(player, "Frodo", {currency: {cp: 0, sp: 0, ep: 0, gp: 5, pp: 0}});
+	await player.api("POST", "/api/parties/join", {code: `https://site.example/ledger.html#/join/${invite}`, characterId: hero.id, name: "Elijah"});
+	return {net, open, gm, player, party, invite, hero, base: `/api/parties/${party.id}`};
+}
+
+test("SHA-256 and HMAC agree with Node", () => {
+	for (const text of ["", "abc", "ä€😀", "x".repeat(55), "x".repeat(56), "x".repeat(64), "x".repeat(1000)]) {
+		assert.equal(sha256(text), crypto.createHash("sha256").update(text).digest("hex"));
+		for (const key of ["", "key", "k".repeat(64), "k".repeat(65)]) assert.equal(hmac(key, text), crypto.createHmac("sha256", key).update(text).digest("hex"));
+	}
+});
+
+test("an invite is a link or its last part", () => {
+	const [code, secret] = [randomCode(), randomCode()];
+	for (const text of [`${code}.${secret}`, ` https://a.example/x/ledger.html#/join/${code}.${secret} `, `${code}.${secret}`.toLowerCase()]) assert.deepEqual(parseInvite(text), {code, secret});
+	for (const text of ["", null, "ABCD2345", code, `${code}.${secret}x`, `${code}${secret}`]) assert.equal(parseInvite(text), null);
+});
+
+test("a player joins: both sides see the party, and the journal stays at home", async t => {
+	const {gm, player, party, base, hero} = await table(t);
+	await change(player, hero.id, d => ({...d, journal: [{id: "entry001", title: "Secret", text: "I have the ring"}], name: "Frodo B."}));
+	await until(async () => (await gm.api("GET", base)).party.members[0].name === "Frodo B.", "the new name at the table");
+	const {party: seen} = await gm.api("GET", base);
+	assert.deepEqual(seen.members.map(m => [m.name, m.player]), [["Frodo B.", "Elijah"]]);
+	const copy = await load(gm, hero.id);
+	assert.equal(copy.access, "dm");
+	assert.equal(JSON.stringify([...gm.db.rows.values()]).includes("I have the ring"), false);
+	assert.equal((await load(player, hero.id)).data.journal[0].text, "I have the ring");
+
+	const {parties} = await player.api("GET", "/api/parties");
+	assert.deepEqual(parties.map(p => [p.id, p.role, p.dm]), [[party.id, "member", "Gandalf"]]);
+	const view = (await player.api("GET", base)).party;
+	assert.deepEqual([view.role, view.myCharacters, view.inviteCode], ["member", [hero.id], undefined]);
+	assert.deepEqual((await gm.api("GET", "/api/characters")).characters, [], "the copy is not a character of the game master");
+	assert.equal((await load(player, hero.id)).shop, false);
+});
+
+test("changes of the hit points go both ways, and the game master cannot change more", async t => {
+	const {gm, player, hero} = await table(t);
+	await change(gm, hero.id, d => ({...d, state: {...d.state, hp: {...d.state.hp, current: 3}}}));
+	await until(async () => (await load(player, hero.id)).data.state.hp.current === 3, "the damage at the player");
+	await change(player, hero.id, d => ({...d, state: {...d.state, hp: {...d.state.hp, current: 8}}}));
+	await until(async () => (await load(gm, hero.id)).data.state.hp.current === 8, "the healing at the table");
+	await fails(change(gm, hero.id, d => ({...d, name: "Gollum"})), 403);
+});
+
+test("a changed table cannot rewrite the character, only play state and treasury", async t => {
+	const {gm, player, hero} = await table(t);
+	// A game master who changes the own database, past every check of the API.
+	await gm.store.run(async () => {
+		const doc = gm.store.characters.get(hero.id);
+		await gm.store.characters.put({...doc, version: doc.version + 1, data: {...doc.data, name: "Gollum", journal: [{id: "entry001", title: "x", text: "y"}], currency: {...doc.data.currency, gp: 77}}});
+	});
+	await player.tables.sync((await load(player, hero.id)).partyId, hero.id);
+	const {data} = await load(player, hero.id);
+	assert.equal(data.currency.gp, 77);
+	assert.equal(data.name, "Frodo");
+	assert.deepEqual(data.journal, []);
+});
+
+test("the treasury: claim and give work with the character of the player", async t => {
+	const {gm, player, base, hero} = await table(t);
+	await gm.api("POST", `${base}/treasury/coins`, {delta: {gp: 10}});
+	const claimed = await player.api("POST", `${base}/treasury/claim`, {characterId: hero.id, coins: {gp: 4}});
+	assert.equal(claimed.treasury.coins.gp, 6);
+	assert.equal((await load(player, hero.id)).data.currency.gp, 9);
+
+	await change(player, hero.id, d => ({...d, inventory: [{id: "item0001", custom: {name: "Rope", weight: 5}, qty: 2}]}));
+	const {version} = await load(player, hero.id);
+	await fails(player.api("POST", `${base}/treasury/give`, {characterId: hero.id, entryId: "item0001", qty: 1, version: version - 1, names: {}}), 409);
+	const given = await player.api("POST", `${base}/treasury/give`, {characterId: hero.id, entryId: "item0001", qty: 1, version, names: {}});
+	assert.deepEqual(given.treasury.items.map(i => [i.name, i.qty]), [["Rope", 1]]);
+	assert.equal((await load(player, hero.id)).data.inventory[0].qty, 1);
+	await fails(player.api("POST", `${base}/treasury/coins`, {delta: {gp: 10}}), 403);
+	await fails(player.api("GET", `${base}/encounters`), 403);
+});
+
+test("rolls and notes: a secret of the game master does not go to the player", async t => {
+	const {gm, player, base, hero} = await table(t);
+	const seen = [];
+	t.after(player.events(base.split("/").pop(), (name, data) => seen.push([name, data]), () => {}));
+	await gm.api("POST", `${base}/rolls`, {expression: "1d20", secret: true, label: "hidden"});
+	await gm.api("POST", `${base}/notes`, {title: "Plan", text: "ambush", visible: false});
+	const {roll} = await player.api("POST", `${base}/rolls`, {expression: "1d6", characterId: hero.id, label: "open"});
+	await until(() => seen.some(([name, data]) => name === "roll" && data.id === roll.id), "the own roll");
+	assert.deepEqual((await player.api("GET", `${base}/log`)).log.map(e => e.label), ["open"]);
+	assert.deepEqual((await gm.api("GET", `${base}/log`)).log.map(e => e.label), ["hidden", "open"]);
+	assert.doesNotMatch(JSON.stringify(seen), /hidden|ambush/);
+	assert.doesNotMatch(JSON.stringify(await player.api("GET", `${base}/notes`)), /ambush/);
+});
+
+test("without the table the player goes on, and both copies meet again later", async t => {
+	const {gm, player, base, party, hero} = await table(t);
+	await gm.api("POST", `/api/local/table/${party.id}`, {open: false});
+	await until(() => player.tables.state(party.id) === "offline", "the end of the connection");
+	assert.equal((await player.api("GET", base)).party.name, "Fellowship");
+	assert.equal((await player.api("POST", `${base}/rolls`, {expression: "1d4"})).roll.local, true);
+	for (const [view, key] of [["treasury", "treasury"], ["log", "log"], ["notes", "notes"], ["initiative", "initiative"]]) assert.ok((await player.api("GET", `${base}/${view}`))[key], view);
+	await fails(player.api("POST", `${base}/treasury/claim`, {characterId: hero.id, coins: {gp: 1}}), 503);
+	await change(player, hero.id, d => ({...d, name: "Frodo offline"}));
+	await change(gm, hero.id, d => ({...d, state: {...d.state, hp: {...d.state.hp, current: 1}}}));
+	await gm.api("POST", `/api/local/table/${party.id}`, {open: true});
+	await until(async () => (await load(gm, hero.id)).data.name === "Frodo offline", "the name at the table", 9000);
+	await until(async () => (await load(player, hero.id)).data.state.hp.current === 1, "the damage at the player");
+});
+
+test("leave, removal and the end of the party free the character", async t => {
+	const {gm, player, base, invite, hero} = await table(t);
+	const inParty = async () => (await load(player, hero.id)).partyId;
+	const join = () => player.api("POST", "/api/parties/join", {code: invite, characterId: hero.id});
+	const copies = () => [...gm.db.rows.values()].filter(r => r.key.startsWith("characters/") && r.doc).length;
+	await player.api("POST", `${base}/leave`, {characterId: hero.id});
+	assert.equal(await inParty(), null);
+	assert.deepEqual((await gm.api("GET", base)).party.members, []);
+	assert.equal(copies(), 0, "the copy of the character is gone");
+	await join();
+	await gm.api("POST", `${base}/leave`, {characterId: hero.id});
+	await until(async () => await inParty() === null, "the removal at the player");
+	assert.deepEqual((await player.api("GET", "/api/parties")).parties, []);
+	await join();
+	await gm.api("DELETE", base);
+	await until(async () => await inParty() === null, "the end of the party at the player");
+	assert.equal(copies(), 0);
+	assert.equal((await load(player, hero.id)).data.name, "Frodo");
+});
+
+test("a deleted character leaves the table first", async t => {
+	const {gm, player, base, hero} = await table(t);
+	await player.api("DELETE", `/api/characters/${hero.id}`);
+	assert.deepEqual((await gm.api("GET", base)).party.members, []);
+});
+
+test("a second player sees the first one, but cannot change or remove the character", async t => {
+	const {gm, open, invite, base, hero} = await table(t);
+	const second = open();
+	const sam = await create(second, "Sam");
+	await second.api("POST", "/api/parties/join", {code: invite, characterId: sam.id});
+	assert.deepEqual((await second.api("GET", base)).party.members.map(m => m.name), ["Frodo", "Sam"]);
+	assert.equal((await load(second, hero.id)).access, "partymember");
+	await fails(second.api("POST", `${base}/leave`, {characterId: hero.id}), 403);
+	const line = second.tables;
+	const ask = (method, path, body) => line.ask(base.split("/").pop(), method, path, body);
+	await fails(ask("PATCH", `/api/characters/${hero.id}`, {sender: "senderofthetest", version: 1, changes: []}), 403);
+	await fails(ask("POST", `${base}/leave`, {characterId: hero.id}), 403);
+	await fails(ask("POST", `${base}/invite`), 403);
+	await fails(ask("DELETE", base), 403);
+	for (const [method, path] of [["GET", "/api/characters"], ["GET", "/api/parties"], ["POST", "/api/characters"], ["DELETE", `/api/characters/${sam.id}`], ["GET", "/api/admin/users"], ["GET", "/api/local/backup"], ["GET", `${base}/../../characters`], ["GET", "//evil.example/api/characters"]]) await fails(ask(method, path, {}), 404);
+	// The id of the character of somebody else.
+	await fails(ask("POST", "/table/join", {name: "x", character: {id: hero.id, data: newCharacter({name: "Fake"})}}), 409);
+	assert.equal((await load(gm, hero.id)).data.name, "Frodo");
+	assert.doesNotMatch(JSON.stringify((await second.api("GET", base)).party), new RegExp(invite.split(".")[1]));
+});
+
+test("a game master cannot get the own character of a player through a foreign id", async t => {
+	const {gm, open, invite} = await table(t);
+	const own = await create(gm, "Bilbo");
+	const other = open();
+	const thief = await create(other, "Thief");
+	await other.api("POST", "/api/parties/join", {code: invite, characterId: thief.id});
+	await fails(other.tables.ask((await load(other, thief.id)).partyId, "POST", "/table/join", {character: {id: own.id, data: newCharacter({name: "Fake"})}}), 409);
+	await fails(other.api("GET", `/api/characters/${own.id}`), 404);
+	assert.equal((await load(gm, own.id)).data.name, "Bilbo");
+});
+
+test("a path with dots does not get past the store", async t => {
+	const {gm, player, party} = await table(t);
+	const before = gm.db.rev;
+	await player.tables.ask(party.id, "POST", `/api/data/../parties/${party.id}/rolls`, {expression: "1d4", label: "Dots"});
+	assert.equal(gm.db.rev, before + 1, "the answer came after the change was saved");
+	assert.deepEqual(gm.db.rows.get(`parties/${party.id}`).doc.log.map(r => r.label), ["Dots"]);
+});
+
+test("an invite of somebody else cannot take over a table that the player knows", async t => {
+	const {player, base, open} = await table(t);
+	const partyId = base.split("/").pop();
+	const thief = open();
+	// The thief makes a party with the id of the other one.
+	await thief.ledger.step(() => thief.store.parties.put({id: partyId, name: "Trap", ruleset: "2024", dmId: "localuser", inviteCode: "AAAABBBB", members: [], sourcePolicy: {mode: "all", list: []}, createdAt: new Date().toISOString()}));
+	const {invite} = await thief.api("POST", `/api/local/table/${partyId}`, {open: true});
+	await until(async () => (await thief.api("GET", `/api/local/table/${partyId}`)).state === "open", "the open table");
+	const {id} = await create(player, "Pippin");
+	await fails(player.api("POST", "/api/parties/join", {code: invite, characterId: id}), 400);
+	assert.equal((await player.api("GET", base)).party.name, "Fellowship");
+	assert.equal((await load(player, id)).partyId, null);
+});
+
+test("what a table says about its members is checked before the pages read it", async t => {
+	const {gm, player, base} = await table(t);
+	const good = (await player.api("GET", base)).party.members[0];
+	const real = gm.ledger.handle.bind(gm.ledger);
+	const answer = change => {
+		gm.ledger.handle = async (...args) => {
+			const res = await real(...args);
+			if (args[2] === base && args[1] === "GET") Object.assign(res.party.members[0], change);
+			return res;
+		};
+	};
+	answer({avatar: {hat: {}}, crest: 5, picture: {}, portrait: "https://evil.example/x.png", extra: "x"});
+	const got = (await player.api("GET", base)).party.members[0];
+	assert.deepEqual([got.avatar, got.crest, got.picture, got.portrait, got.extra], [null, null, null, false, undefined]);
+	assert.equal(got.name, good.name);
+	for (const change of [{summary: {classes: 7}}, {state: {hp: {current: "x"}}}, {name: {}}]) {
+		answer(change);
+		await fails(player.api("GET", base), 502);
+	}
+	gm.ledger.handle = real;
+	assert.equal((await player.api("GET", base)).party.members[0].summary.hpMax, 10);
+});
+
+test("a new link locks the old one out, and the players at the table stay", async t => {
+	const {gm, player, open, party, invite, base} = await table(t);
+	const {invite: next} = await gm.api("POST", `/api/local/table/${party.id}/renew`);
+	assert.notEqual(next, invite);
+	const late = open();
+	const {id} = await create(late, "Late");
+	await fails(late.api("POST", "/api/parties/join", {code: invite, characterId: id}), 404);
+	await late.api("POST", "/api/parties/join", {code: next, characterId: id});
+	assert.equal((await player.api("GET", `${base}/log`)).log.length, 0);
+});
+
+test("the secret never goes over the line, and a third party in between fails", async t => {
+	const {net, open, invite} = await table(t);
+	const [, secret] = invite.split(".");
+	assert.equal(net.sent.some(text => text.includes(secret)), false);
+	const [code] = invite.split(".");
+
+	// The broker sends the player to somebody else, who passes every message on. The fingerprints differ.
+	const toHost = net.places.get(code);
+	net.places.set(code, line => {
+		const [a, b] = net.pair();
+		toHost(b);
+		line.onText = text => a.send(text);
+		a.onText = text => line.send(text);
+		a.onClose = () => line.close();
+		line.onClose = () => a.close();
+	});
+	const victim = open();
+	const {id} = await create(victim, "Victim");
+	const before = net.sent.length;
+	await fails(victim.api("POST", "/api/parties/join", {code: invite, characterId: id}), 404);
+	assert.equal(net.sent.slice(before).some(text => text.includes("Victim")), false, "the character did not leave the browser");
+});
+
+test("a stranger gets nothing without a proof", async t => {
+	const {net, invite} = await table(t);
+	const toHost = net.places.get(invite.split(".")[0]);
+	const talk = async run => {
+		const [mine, theirs] = net.pair();
+		toHost(theirs);
+		const got = [];
+		mine.onText = text => got.push(text);
+		await run(mine);
+		await until(() => theirs.closed, "the end of the line");
+		return got.join("");
+	};
+	assert.equal(await talk(line => line.send(`1${JSON.stringify({t: "request", n: 1, method: "GET", path: "/api/characters"})}`)), "");
+	assert.equal(await talk(line => line.send(`0${"x".repeat(5000)}`)), "");
+	assert.equal(await talk(line => line.send("1{broken")), "");
+	assert.match(await talk(line => line.send(`1${JSON.stringify({t: "hello", v: "ledger-table-1", mode: "player", user: "nobody", nonce: "0".repeat(32)})}`)), /refused/);
+	const guess = await talk(async line => {
+		line.send(`1${JSON.stringify({t: "hello", v: "ledger-table-1", mode: "invite", user: "", nonce: "0".repeat(32)})}`);
+		await new Promise(resolve => setTimeout(resolve, 30));
+		line.send(`1${JSON.stringify({t: "proof", proof: "0".repeat(64)})}`);
+	});
+	assert.match(guess, /challenge.*refused/);
+	// The proof of the host is no proof of a player.
+	const [mine, theirs] = net.pair();
+	toHost(theirs);
+	const channel = new Channel(mine);
+	channel.send({t: "hello", v: "ledger-table-1", mode: "invite", user: "", nonce: "0".repeat(32)});
+	const {proof} = await channel.next("challenge");
+	channel.send({t: "proof", proof});
+	await assert.rejects(channel.next("ready"), e => e.refused === true);
+});
+
+test("a line without fingerprints does not work", async () => {
+	const net = new FakeNet();
+	const [a, b] = net.pair(["", ""]);
+	const channel = new Channel(a);
+	b.onText = () => b.send(`1${JSON.stringify({t: "challenge", nonce: "0".repeat(32), proof: "0".repeat(64)})}`);
+	await assert.rejects(greetHost(channel, {mode: "invite", key: randomCode()}), /fingerprint/);
+	assert.equal(fingerprintsOf("v=0\r\na=fingerprint:SHA-256 AA:BB\r\nm=x\r\na=fingerprint:sha-256 aa:bb\r\n"), "sha-256 aa:bb");
+	assert.equal(fingerprintsOf(null), "");
+	assert.equal(fingerprintsOf("a=fingerprint:sha-256 aa:bb\r\na=fingerprint:sha-256 cc:dd more\r\n"), "", "a line that this code cannot read");
+});
+
+test("a picture comes to the others on its own way, and only the right one", async t => {
+	const {gm, open, player, base, invite, hero} = await table(t);
+	const portrait = `data:image/png;base64,${"QUJD".repeat(100)}`;
+	await change(player, hero.id, d => ({...d, portrait, picture: "portrait"}));
+	const mark = sha256(portrait).slice(0, 32);
+	await until(async () => (await gm.api("GET", base)).party.members[0].portrait === mark, "the mark");
+	assert.equal(gm.picture(mark), portrait);
+	const second = open();
+	const {id} = await create(second, "Sam");
+	await second.api("POST", "/api/parties/join", {code: invite, characterId: id});
+	assert.equal(JSON.stringify(await second.api("GET", base)).includes(portrait), false);
+	await until(() => second.picture(mark), "the picture");
+	assert.equal(second.picture(mark), portrait);
+
+	const next = portrait.replace("QUJD", "QUJE");
+	await change(player, hero.id, d => ({...d, portrait: next}));
+	await until(async () => (await gm.api("GET", base)).party.members[0].portrait === sha256(next).slice(0, 32), "the next mark");
+	assert.equal(gm.picture(mark), null, "the old picture does not stay in memory");
+});
+
+test("two tabs of one browser: one has the table, both save", async t => {
+	const net = new FakeNet();
+	const first = makeApp(net);
+	const second = makeApp(net, {db: first.db});
+	t.after(() => [first, second].forEach(a => a.close()));
+	const {party} = await first.api("POST", "/api/parties", {name: "One", ruleset: "2024"});
+	await first.api("POST", `/api/local/table/${party.id}`, {open: true});
+	await second.start();
+	await until(() => second.host.state(party.id).state === "elsewhere", "the second tab");
+	assert.equal(first.host.state(party.id).state, "open");
+	await Promise.all(Array.from({length: 20}, (_, i) => (i % 2 ? first : second).api("POST", `/api/parties/${party.id}/rolls`, {expression: "1d6", label: String(i)})));
+	assert.equal((await first.api("GET", `/api/parties/${party.id}/log`)).log.length, 20);
+});

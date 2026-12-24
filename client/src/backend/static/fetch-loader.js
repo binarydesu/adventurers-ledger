@@ -8,7 +8,7 @@ export class FetchLoader {
 	#free = PARALLEL;
 	#queue = [];
 
-	/** `skip` lists folders that count as empty. */
+	/** `skip` lists folders that count as empty and files that count as missing. */
 	constructor (base, {skip = [], fetchFile = (...args) => fetch(...args)} = {}) {
 		Object.assign(this, {base, skip: new Set(skip), fetchFile});
 	}
@@ -27,6 +27,7 @@ export class FetchLoader {
 
 	/** An optional file can be missing or damaged. A failed connection is always an error: a class would be missing without a word. */
 	async loadJson (rel, {optional = false} = {}) {
+		if (this.skip.has(rel)) return null;
 		let text;
 		try {
 			text = await this.#limited(async () => {
