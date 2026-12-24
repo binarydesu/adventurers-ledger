@@ -3,6 +3,7 @@ import {useEffect, useState} from "react";
 import {get, post} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
+import {InviteInput, inviteLabel} from "./InviteInput.jsx";
 import {Modal, Spinner} from "./ui.jsx";
 
 export function PartyAssign ({character, onClose, onChanged}) {
@@ -58,7 +59,7 @@ export function PartyAssign ({character, onClose, onChanged}) {
 				e.preventDefault();
 				if (code.trim()) run(() => post("/api/parties/join", {code: code.trim(), characterId: character.id}), t("party.assign.joined"));
 			}}>
-				<input type="text" maxLength={8} value={code} placeholder={t("party.inviteCode")} aria-label={t("party.inviteCode")} onChange={e => setCode(e.target.value.toUpperCase())} />
+				<InviteInput value={code} placeholder={inviteLabel(t)} aria-label={inviteLabel(t)} onChange={setCode} />
 				<button className="btn" disabled={!code.trim() || busy}>{t("party.join")}</button>
 			</form>
 		</>}

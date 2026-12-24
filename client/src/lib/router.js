@@ -11,6 +11,7 @@ const ROUTES = [
 	["/c/:id/levelup", "levelup"],
 	["/c/:id/print", "print"],
 	["/parties", "parties"],
+	["/join/:invite", "join"],
 	["/party/:id/initiative", "initiative"],
 	["/party/:id/settings", "partySettings"],
 	["/party/:id/notes", "partyNotes"],

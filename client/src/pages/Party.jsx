@@ -1,6 +1,7 @@
 // Parties: list/create/join, live dashboard (DM view), settings with source white/blacklists.
 import {useCallback, useEffect, useMemo, useState} from "react";
 import {get, post, put, del} from "../lib/api.js";
+import {STATIC} from "../lib/edition.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
@@ -9,6 +10,8 @@ import {useNarrow} from "../lib/narrow.js";
 import {Spinner, Confirm, Icon} from "../components/ui.jsx";
 import {MoreMenu} from "../components/SheetTop.jsx";
 import {PartyMembers} from "../components/PartyMembers.jsx";
+import {InviteInput, inviteLabel} from "../components/InviteInput.jsx";
+import {PlayerName, TableBox} from "../components/TableBox.jsx";
 import {CharPortrait} from "./Roster.jsx";
 import {Treasury} from "../components/Treasury.jsx";
 import {LootDrops} from "../components/LootDrops.jsx";
@@ -81,13 +84,14 @@ export function SourcePicker ({policy, onChange, ruleset}) {
 	</div>;
 }
 
-export function PartiesPage () {
+/** `invite` comes from an invite link of the static edition. */
+export function PartiesPage ({invite = ""}) {
 	const t = useT();
 	const {toast} = useApp();
 	const [parties, setParties] = useState(null);
 	const [chars, setChars] = useState([]);
 	const [create, setCreate] = useState({name: "", ruleset: "2024"});
-	const [join, setJoin] = useState({code: "", characterId: ""});
+	const [join, setJoin] = useState({code: invite, characterId: ""});
 	const load = useCallback(async () => {
 		const [p, c] = await Promise.all([get("/api/parties"), get("/api/characters")]);
 		setParties(p.parties);
@@ -101,7 +105,8 @@ export function PartiesPage () {
 	const first = !parties.length;
 	return <div>
 		<h2 className="section-title">{t("party.title")}</h2>
-		{first ? <p className="muted">{t("party.none")}</p> : <div className="cards party-cards mb">{parties.map(p => <div key={p.id} className="card card--link">
+		{STATIC ? <PlayerName /> : null}
+		{first ? <p className="muted">{t(STATIC ? "table.none" : "party.none")}</p> : <div className="cards party-cards mb">{parties.map(p => <div key={p.id} className="card card--link">
 			<div className="card__body">
 				<div className="card__name"><a className="card__link" href={`#/party/${p.id}`}>{p.name}</a></div>
 				<div className="card__sub">{p.role === "dm" ? t("party.youAreDm") : t("party.dm", {name: p.dm})} · {t("party.rules", {ruleset: p.ruleset})}</div>
@@ -114,7 +119,7 @@ export function PartiesPage () {
 			</div>
 		</div>)}</div>}
 		<div className="party-forms">
-			<details className="panel" open={first}><summary className="panel__head"><span className="panel__title">{t("party.create")}</span></summary>
+			<details className="panel" open={first && !invite}><summary className="panel__head"><span className="panel__title">{t("party.create")}</span></summary>
 			<form onSubmit={async e => {
 				e.preventDefault();
 				try {
@@ -130,7 +135,7 @@ export function PartiesPage () {
 					<button className="btn btn-primary">{t("party.create")}</button>
 				</div>
 			</form></details>
-			<details className="panel" open={first}><summary className="panel__head"><span className="panel__title">{t("party.join")}</span></summary>
+			<details className="panel" open={first || Boolean(invite)}><summary className="panel__head"><span className="panel__title">{t("party.join")}</span></summary>
 			<form onSubmit={async e => {
 				e.preventDefault();
 				try {
@@ -141,11 +146,12 @@ export function PartiesPage () {
 				}
 			}}>
 				<div className="panel__body">
-					<div className="field"><label htmlFor="pj-code">{t("party.inviteCode")}</label><input id="pj-code" type="text" maxLength={8} required value={join.code} onChange={e => setJoin({...join, code: e.target.value.toUpperCase()})} style={{textTransform: "uppercase", letterSpacing: 2}} /></div>
+					<div className="field"><label htmlFor="pj-code">{inviteLabel(t)}</label><InviteInput id="pj-code" required value={join.code} onChange={code => setJoin({...join, code})} /></div>
 					<div className="field"><label htmlFor="pj-char">{t("party.selectCharacter")}</label><select id="pj-char" required value={join.characterId} onChange={e => setJoin({...join, characterId: e.target.value})}>
 						<option value="">{"—"}</option>
 						{chars.filter(c => !c.partyId).map(c => <option key={c.id} value={c.id}>{c.name} ({c.ruleset})</option>)}
 					</select></div>
+					{STATIC ? <p className="small muted">{t("table.address")}</p> : null}
 					<button className="btn btn-primary">{t("party.join")}</button>
 				</div>
 			</form></details>
@@ -213,7 +219,7 @@ export function PartyPage ({id}) {
 	});
 	if (!party) return <Spinner label={t("common.loading")} />;
 	const isDm = party.role === "dm";
-	const members = party.members.length ? <PartyMembers members={party.members} onKick={isDm ? setKick : null} /> : <p className="muted">{t("party.noMembers")}</p>;
+	const members = party.members.length ? <PartyMembers members={party.members} onKick={isDm ? setKick : null} /> : <p className="muted">{t(STATIC ? "table.noMembers" : "party.noMembers")}</p>;
 	// On a phone the group is a tab like the others. On a wide window it always shows, above the tabs.
 	const tabs = [...(narrow ? ["group"] : []), "treasury", ...(isDm ? ["encounters", "loot"] : []), "rolls"];
 	const shown = tabs.includes(tab) ? tab : tabs[0];
@@ -249,7 +255,7 @@ export function PartyPage ({id}) {
 					<span className={`live-dot${connected ? "" : " live-dot--off"}`}>{connected ? t("party.live") : t("party.offline")}</span>
 					<span>{isDm ? t("party.youAreDm") : t("party.dm", {name: party.dm})}</span>
 					<span>{t("party.rules", {ruleset: party.ruleset})}</span>
-					{isDm ? <span>{t("party.inviteCode")}: <b className="invite-code" data-testid="invite-code">{party.inviteCode}</b></span> : null}
+					{isDm && !STATIC ? <span>{t("party.inviteCode")}: <b className="invite-code" data-testid="invite-code">{party.inviteCode}</b></span> : null}
 				</div>
 			</div>
 			<div className="party-head__actions">
@@ -261,11 +267,12 @@ export function PartyPage ({id}) {
 				</MoreMenu> : null}
 				{isDm || canLeave ? <MoreMenu>
 					{isDm ? <a href={`#/party/${id}/settings`}><Icon name="build" />{t("party.settings")}</a> : null}
-					{isDm ? <button type="button" onClick={() => setRenewing(true)}><Icon name="shuffle" />{t("party.newCode")}</button> : null}
+					{isDm && !STATIC ? <button type="button" onClick={() => setRenewing(true)}><Icon name="shuffle" />{t("party.newCode")}</button> : null}
 					{canLeave ? <button type="button" onClick={() => setLeaving(true)}><Icon name="leave" />{t("party.leave")}</button> : null}
 				</MoreMenu> : null}
 			</div>
 		</header>
+		{STATIC ? <TableBox partyId={id} /> : null}
 		{narrow ? null : members}
 		<div className="sheet-tabs party-tabs no-print"><div className="tabs" role="tablist">{tabs.map(k => <button key={k} type="button" role="tab" aria-selected={shown === k} className={shown === k ? "active" : ""} onClick={() => setTab(k)}>
 			{t(`party.tab.${k}`)}{k === "treasury" && treasury?.items.length ? <span className="tab-count" aria-hidden="true">{treasury.items.length}</span> : null}

@@ -36,6 +36,14 @@ _Avoid_: unresolved, unanswered
 A fight that the game master prepares: monsters with their numbers, the characters that take part, and a note.
 _Avoid_: battle, combat
 
+**Table**:
+The open connection of a party in the static edition. It runs in the browser of the game master, and the players connect to it.
+_Avoid_: room, session, lobby
+
+**Invite link**:
+The address and the secret that let a player join a **Table**.
+_Avoid_: invite code (the server edition has this for its short codes)
+
 **Loot drop**:
 Coins, items and bags that the game master prepares. Only the game master sees them until they go into the treasury.
 _Avoid_: reward, hoard

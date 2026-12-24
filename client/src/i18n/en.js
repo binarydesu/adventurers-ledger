@@ -227,12 +227,37 @@ export default {
 
 	// Roster
 	// The static edition: a page of a 5etools site, without a server.
-	"local.note": "Your characters are only in this browser. If you clear its data, they are gone. Save them to a file from time to time.",
+	"local.note": "Your characters are only in this browser. If you clear its data, they are gone. Save them to a file from time to time. Parties are not in the file.",
 	"local.save": "Save all to a file",
 	"local.restore": "Load from a file",
 	"local.restored": "{added} added, {updated} updated, {kept} kept as they are.",
 	"local.tooLarge": "The file is too large.",
 	"local.badFile": "This is not a backup file of this app.",
+
+	// Homebrew and blocklist of the 5etools site (static edition)
+	"site.content": "The Ledger uses your content settings of this site. Homebrew files: {files}. Blocklist entries: {blocked}.",
+	"site.problems": "Not used: {n}",
+
+	// Party over a direct connection (static edition)
+	"table.name": "Your name at the table",
+	"table.invite": "Invite link",
+	"table.none": "You are in no party yet. Create one as the DM, or join one with an invite link.",
+	"table.noMembers": "No characters yet. Open the table and send the invite link to your players.",
+	"table.closed": "The table is closed, so your players cannot reach this party. An open table stays open as long as the Ledger is open in this browser.",
+	"table.address": "Your browsers then talk to each other directly, so they learn the internet address of each other.",
+	"table.open": "Open the table",
+	"table.close": "Close the table",
+	"table.renew": "New link",
+	"table.renewConfirm": "Make a new invite link? The old one stops working. The players in the party stay.",
+	"table.renewed": "The old invite link no longer works.",
+	"table.copy": "Copy link",
+	"table.copied": "The link is copied.",
+	"table.state.starting": "The table opens...",
+	"table.state.open": "The table is open. Players connected: {n}",
+	"table.state.elsewhere": "Another tab of this browser has the table open.",
+	"table.state.error": "The table cannot open now. This needs the internet, because a public service joins the browsers. The app tries again.",
+	"table.member.offline": "The table of the DM is not open now. You see the last known state. Play on with your character: the app brings both together later.",
+	"table.member.refused": "The table does not accept your character. The DM perhaps removed it. If so, leave the party.",
 	"roster.title": "Your characters",
 	"roster.empty": "No characters yet.",
 	"roster.new": "New character",

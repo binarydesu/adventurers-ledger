@@ -28,7 +28,7 @@ function Nav ({route}) {
 	const link = (href, name, label) => <a href={`#${href}`} className={route.name === name ? "active" : ""}>{label}</a>;
 	return <nav className="page__nav app-nav no-print">
 		{link("/", "roster", t("nav.roster"))}
-		{STATIC ? null : link("/parties", "parties", t("nav.parties"))}
+		{link("/parties", "parties", t("nav.parties"))}
 		{STATIC ? null : link("/tools", "tools", t("nav.tools"))}
 		{STATIC ? null : link("/homebrew", "homebrew", t("nav.homebrew"))}
 		{session?.user?.role === "admin" ? <>{link("/users", "users", t("nav.users"))}{link("/admin", "admin", t("nav.admin"))}</> : null}
@@ -48,11 +48,6 @@ function Nav ({route}) {
 /** The pages that need the server, and the tools, which a 5etools site has itself. */
 function ServerPage ({route}) {
 	switch (route.name) {
-		case "parties": return <PartiesPage />;
-		case "party": return <PartyPage id={route.params.id} />;
-		case "partySettings": return <PartySettingsPage id={route.params.id} />;
-		case "partyNotes": return <PartyNotesPage id={route.params.id} />;
-		case "initiative": return <InitiativePage id={route.params.id} />;
 		case "homebrew": return <HomebrewPage />;
 		case "tools": return <ToolsPage />;
 		case "users": return <UsersPage />;
@@ -72,6 +67,13 @@ function Page ({route}) {
 		case "sheet": return <SheetPage id={route.params.id} />;
 		case "levelup": return <LevelUpPage id={route.params.id} />;
 		case "print": return <PrintPage id={route.params.id} />;
+		case "parties": return <PartiesPage />;
+		case "party": return <PartyPage key={route.params.id} id={route.params.id} />;
+		case "partySettings": return <PartySettingsPage id={route.params.id} />;
+		case "partyNotes": return <PartyNotesPage id={route.params.id} />;
+		case "initiative": return <InitiativePage id={route.params.id} />;
+		// The invite link of the static edition.
+		case "join": return STATIC ? <PartiesPage key={route.params.invite} invite={route.params.invite} /> : <NotFound />;
 		default: return STATIC ? <NotFound /> : <ServerPage route={route} />;
 	}
 }

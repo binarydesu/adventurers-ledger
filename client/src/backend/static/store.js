@@ -1,73 +1,109 @@
-// The characters of the static edition, in the IndexedDB of this browser.
-const DB = "adventurers-ledger";
-const CHARACTERS = "characters";
+// The documents of the static edition. It looks like the store of the server (server/store.js), so that the API of the
+// server can use it. One request runs at a time. Its changes go to the database together, or not at all.
+const KINDS = ["characters", "parties", "tables", "settings"];
+const TRIES = 8;
 
-const done = req => new Promise((resolve, reject) => {
-	req.onsuccess = () => resolve(req.result);
-	req.onerror = () => reject(req.error);
-});
-
-export class IndexedDbStore {
-	#db = null;
-
-	#open () {
-		this.#db ||= new Promise((resolve, reject) => {
-			const req = indexedDB.open(DB, 1);
-			req.onupgradeneeded = () => req.result.createObjectStore(CHARACTERS, {keyPath: "id"});
-			req.onsuccess = () => {
-				// Another tab with a newer version of the app must be able to change the database.
-				req.result.onversionchange = () => {
-					req.result.close();
-					this.#db = null;
-				};
-				resolve(req.result);
-			};
-			req.onerror = () => {
-				this.#db = null;
-				reject(req.error);
-			};
-		});
-		return this.#db;
+class Collection {
+	constructor (kind) {
+		this.kind = kind;
+		this.docs = new Map();
+		this.changed = new Set();
 	}
 
-	async #transaction (mode, run) {
-		const tx = (await this.#open()).transaction(CHARACTERS, mode);
-		const end = new Promise((resolve, reject) => {
-			tx.oncomplete = resolve;
-			tx.onabort = () => reject(tx.error || new Error("Storage error"));
-		});
-		end.catch(() => {}); // the caller gets the first error
-		let result;
-		try {
-			result = await run(tx.objectStore(CHARACTERS));
-		} catch (e) {
-			try {
-				tx.abort();
-			} catch { /* the transaction ended by itself */ }
-			throw e;
-		}
-		await end;
-		return result;
+	get (id) {
+		return this.docs.get(id) || null;
 	}
 
 	all () {
-		return this.#transaction("readonly", s => done(s.getAll()));
+		return [...this.docs.values()];
 	}
 
-	async get (id) {
-		return (await this.#transaction("readonly", s => done(s.get(id)))) || null;
+	async put (doc) {
+		this.docs.set(doc.id, doc);
+		this.changed.add(doc.id);
+		return doc;
 	}
 
-	async update (id, change) {
-		// Ask the browser not to delete the characters when the disk gets full. The answer changes nothing here.
-		navigator.storage?.persist?.().catch(() => {});
-		return this.#transaction("readwrite", async s => {
-			const next = change((await done(s.get(id))) || null);
-			if (next) await done(s.put(next));
-		});
+	async delete (id) {
+		if (this.docs.delete(id)) this.changed.add(id);
+	}
+}
+
+export class TabStore {
+	#queue = Promise.resolve();
+	#rev = -1;
+
+	/** `live` gets begin() before a request, and commit() or drop() after it. */
+	constructor (db, {live = null} = {}) {
+		this.db = db;
+		this.live = live;
+		for (const kind of KINDS) this[kind] = new Collection(kind);
+		// The API of the server asks for these. Homebrew and rules come from the 5etools site.
+		this.homebrew = {all: () => [], get: () => null};
+		this.serverSettings = {data: {}, save: async () => {}};
 	}
 
-	delete (id) {
-		return this.#transaction("readwrite", s => done(s.delete(id)));
+	/** The view of this store for the API of the server, which has its own meaning of `settings`. */
+	forApi () {
+		return {characters: this.characters, parties: this.parties, homebrew: this.homebrew, settings: this.serverSettings};
+	}
+
+	/** Runs `fn` as one step. When another tab saved in between, `fn` runs again with the new documents. */
+	run (fn) {
+		const result = this.#queue.then(() => this.#run(fn));
+		this.#queue = result.catch(() => {});
+		return result;
+	}
+
+	async #run (fn) {
+		for (let i = 0; i < TRIES; ++i) {
+			await this.#load();
+			this.live?.begin();
+			try {
+				const result = await fn();
+				if (await this.#save()) {
+					this.live?.commit();
+					return result;
+				}
+			} catch (e) {
+				// A failed step can have changed documents in memory. The next one reads them again.
+				this.#forget();
+				this.live?.drop();
+				throw e;
+			}
+			this.#forget();
+			this.live?.drop();
+		}
+		throw new Error("Another tab changes the data all the time");
+	}
+
+	async #load () {
+		const {rev, rows} = await this.db.changes(this.#rev);
+		for (const {key, doc} of rows) {
+			const [kind, id] = key.split("/");
+			if (doc) this[kind]?.docs.set(id, doc);
+			else this[kind]?.docs.delete(id);
+		}
+		this.#rev = rev;
+	}
+
+	/** False when another tab was faster. */
+	async #save () {
+		const rows = [];
+		for (const kind of KINDS) for (const id of this[kind].changed) rows.push({key: `${kind}/${id}`, ...(this[kind].docs.has(id) ? {doc: this[kind].docs.get(id)} : {})});
+		if (!rows.length) return true;
+		const rev = await this.db.commit(this.#rev, rows);
+		if (rev === null) return false;
+		this.#rev = rev;
+		for (const kind of KINDS) this[kind].changed.clear();
+		return true;
+	}
+
+	#forget () {
+		this.#rev = -1;
+		for (const kind of KINDS) {
+			this[kind].docs.clear();
+			this[kind].changed.clear();
+		}
 	}
 }

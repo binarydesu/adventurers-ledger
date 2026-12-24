@@ -4,7 +4,11 @@
 
 **Added**
 
-- A prototype of a static edition: the character builder and the sheet as a page of a 5etools site, with its header, menu and night mode, and without a server. The characters stay in the browser, and you can save all of them to a file. See the README.
+- A prototype of a static edition: the Ledger as a page of a 5etools site, with its header, menu and night mode, and without a server. The characters stay in the browser, and you can save all of them to a file. See the README.
+  - Parties work over a direct connection between the browsers. The game master opens the table and sends an invite link. A player goes on without the table, and both copies meet again later.
+  - It uses the homebrew and the blocklist that you set on the 5etools site.
+  - It works without a connection when the site has built its service worker with the page.
+  - `node scripts/package-site.mjs` makes a zip for the folder of a 5etools site.
 - The party page has the tab "Encounters" for the game master. Plan a fight: choose who takes part, add monsters, and see how hard it is.
   - The difficulty uses the experience point tables of your data, by the 2014 or the 2024 rules. A second line gives the Lazy Encounter Benchmark of Sly Flourish. Hints name known problems, such as one monster alone or more than two monsters for each character.
   - "Suggest monsters" makes complete fights for a difficulty, a shape, a creature type and a place. "Add an idea" gives an idea for the place.

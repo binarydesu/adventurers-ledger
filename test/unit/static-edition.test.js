@@ -4,30 +4,25 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {createLocalApi, MAX_CHARACTERS} from "../../client/src/backend/static/local-api.js";
+import {MAX_CHARACTERS} from "../../client/src/backend/static/ledger.js";
+import {MemoryDb} from "../../client/src/backend/static/db.js";
+import {FakeNet, makeApp} from "../table-pair.mjs";
 import {FetchLoader} from "../../client/src/backend/static/fetch-loader.js";
+import {ApiError} from "../../client/src/lib/api-error.js";
 import {SaveQueue} from "../../client/src/lib/save-queue.js";
 import {buildCompendium} from "../../server/data/compendium.js";
 import {newCharacter} from "../../shared/character.js";
 import {diffFields} from "../../shared/character-fields.js";
 import {writeFixtures} from "../fixtures/make-fixtures.mjs";
 
-function setup ({time = Date.parse("2026-01-01T00:00:00Z")} = {}) {
-	const docs = new Map();
-	const clock = {time};
-	const store = {
-		all: async () => [...docs.values()].map(d => structuredClone(d)),
-		get: async id => structuredClone(docs.get(id) || null),
-		update: async (id, change) => {
-			const next = change(structuredClone(docs.get(id) || null));
-			if (next) docs.set(id, structuredClone(next));
-		},
-		delete: async id => docs.delete(id),
-	};
-	const api = createLocalApi({store, siteUrl: "https://site.example/", now: () => clock.time, monsters: async () => ({list: [["Wolf", "TST"]], stats: new Map([["wolf|tst", {name: "Wolf"}]])})});
-	return {api, docs, store, clock, create: async name => (await api("POST", "/api/characters", {data: newCharacter({name})})).character};
+function setup () {
+	const db = new MemoryDb();
+	const compendium = async () => ({monsterList: {json: JSON.stringify({monsters: [["Wolf", "TST"]]})}, monsterIndex: [], monsterStats: new Map([["wolf|tst", {name: "Wolf"}]])});
+	const {api} = makeApp(new FakeNet(), {db, compendium});
+	const count = () => [...db.rows.values()].filter(r => r.key.startsWith("characters/") && r.doc).length;
+	return {api, db, count, create: async name => (await api("POST", "/api/characters", {data: newCharacter({name})})).character};
 }
-const fails = (promise, status) => assert.rejects(promise, e => e.name === "Error" && e.status === status);
+const fails = (promise, status) => assert.rejects(promise, e => e instanceof ApiError && e.status === status);
 
 test("create, read, list, clone and delete a character", async () => {
 	const {api, create} = setup();
@@ -76,23 +71,23 @@ test("bad input is refused, and the stored character stays", async () => {
 });
 
 test("a storage error has a status that makes the save queue try again", async () => {
-	const {api, store, create} = setup();
+	const {api, db, create} = setup();
 	const {id, data} = await create("Ada");
-	store.update = async () => {
+	db.commit = async () => {
 		throw new Error("QuotaExceededError");
 	};
 	await fails(api("PATCH", `/api/characters/${id}`, {version: 1, sender: "abcdefgh", changes: diffFields(data, {...data, name: "Bea"}).map(c => ({...c, age: 0}))}), 507);
 });
 
 test("a backup adds what is missing, takes newer characters and keeps the others", async () => {
-	const {api, create, clock} = setup();
+	const {api, create} = setup();
 	const {id} = await create("Ada");
 	const file = await api("GET", "/api/local/backup");
 	assert.deepEqual(await api("POST", "/api/local/restore", file), {added: 0, updated: 0, kept: 1});
 
 	const newer = structuredClone(file);
 	newer.characters[0].data.name = "Newer";
-	newer.characters[0].updatedAt = new Date(clock.time + 1000).toISOString();
+	newer.characters[0].updatedAt = new Date(Date.now() + 1000).toISOString();
 	assert.deepEqual(await api("POST", "/api/local/restore", newer), {added: 0, updated: 1, kept: 0});
 	assert.deepEqual(await api("POST", "/api/local/restore", file), {added: 0, updated: 0, kept: 1}, "an old file does not replace a newer character");
 	const {character} = await api("GET", `/api/characters/${id}`);
@@ -104,15 +99,15 @@ test("a backup adds what is missing, takes newer characters and keeps the others
 });
 
 test("a damaged backup changes nothing", async () => {
-	const {api, create, docs} = setup();
+	const {api, create, count} = setup();
 	await create("Ada");
 	const file = await api("GET", "/api/local/backup");
 	const extra = {...file.characters[0], id: "another00"};
 	for (const bad of [{}, {...file, characters: 5}, {...file, characters: [extra, {...extra, id: "../x"}]}, {...file, characters: [extra, {...extra, id: "third0000", data: {name: 5}}]}, {...file, characters: [{...extra, updatedAt: "never"}]}]) await fails(api("POST", "/api/local/restore", bad), 400);
-	assert.equal(docs.size, 1);
+	assert.equal(count(), 1);
 	const many = Array.from({length: MAX_CHARACTERS}, (_, i) => ({...extra, id: `many${String(i).padStart(4, "0")}`}));
 	await fails(api("POST", "/api/local/restore", {...file, characters: many}), 400);
-	assert.equal(docs.size, 1);
+	assert.equal(count(), 1);
 });
 
 test("monsters answer in the form of the server", async () => {

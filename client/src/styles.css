@@ -529,6 +529,8 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .party-head__sub { display: flex; flex-wrap: wrap; gap: 0 14px; }
 .party-head__actions { position: relative; display: flex; flex-wrap: wrap; gap: 6px; }
 .invite-code { color: var(--c-text); letter-spacing: 2px; user-select: all; }
+.table-text { flex-basis: 280px; }
+.player-name { max-width: 320px; }
 .live-dot::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: var(--c-success); }
 .live-dot--off::before { background: var(--c-warning); }
 .tab-count { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--c-bg-alt); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; color: var(--c-text); }

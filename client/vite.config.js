@@ -20,22 +20,35 @@ const scopedStyles = {
 	},
 };
 
+// The service worker of a 5etools site keeps the pages and all files in "js" and "css" for use without a connection.
+// So the files of the static edition lie there.
+const siteFiles = {
+	entryFileNames: "js/ledger/[name]-[hash].js",
+	chunkFileNames: "js/ledger/[name]-[hash].js",
+	assetFileNames: asset => (asset.names?.some(n => n.endsWith(".css")) ? "css/ledger/[name]-[hash][extname]" : "js/ledger/[name]-[hash][extname]"),
+};
+
 // `vite build client` builds the normal edition. `vite build client --mode static` builds the edition without a server.
 export default defineConfig(({mode}) => {
 	const isStatic = mode === "static";
-	const shims = here("src/backend/static/node-shims.js");
 	return {
 		root: here("."),
 		base: isStatic ? "./" : "/",
 		publicDir: isStatic ? "public-static" : "public",
 		plugins: [react()],
 		css: isStatic ? {postcss: {plugins: [scopedStyles]}} : {},
-		resolve: {alias: {
-			"@shared": here("../shared"),
-			"@backend": here(isStatic ? "src/backend/static.js" : "src/backend/server.js"),
-			...(isStatic ? {"node:zlib": shims, "node:crypto": shims} : {}),
-		}},
-		worker: {format: "es"},
+		resolve: {alias: [
+			{find: "@shared", replacement: here("../shared")},
+			{find: "@backend", replacement: here(isStatic ? "src/backend/static.js" : "src/backend/server.js")},
+			// The static edition runs the API and the data build of the server in the browser. The API gets another
+			// HTTP module and no backup routes, and every module of Node is a stand-in.
+			...(isStatic ? [
+				{find: /^node:.+$/, replacement: here("src/backend/static/node-shims.js")},
+				{find: /^\.\/http\.js$/, replacement: here("src/backend/static/http.js")},
+				{find: /^\.\/backup-api\.js$/, replacement: here("src/backend/static/no-backup.js")},
+			] : []),
+		]},
+		worker: {format: "es", rolldownOptions: isStatic ? {output: siteFiles} : {}},
 		server: {
 			port: 5173,
 			fs: {allow: [here("..")]},
@@ -43,8 +56,7 @@ export default defineConfig(({mode}) => {
 		},
 		build: {
 			outDir: here(isStatic ? "dist-static" : "dist"),
-			assetsDir: isStatic ? "ledger" : "assets",
-			rolldownOptions: isStatic ? {input: here("ledger.html")} : {},
+			rolldownOptions: isStatic ? {input: here("ledger.html"), output: siteFiles} : {},
 			emptyOutDir: true,
 			sourcemap: false,
 			chunkSizeWarningLimit: 1200,

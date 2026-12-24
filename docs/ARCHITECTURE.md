@@ -89,11 +89,21 @@ This separation makes the engine a candidate for reuse in other tools that read 
 
 - A worker runs `buildCompendium` of the server in the browser. `FetchLoader` reads the files from `data/` of the site.
 - The first build leaves out the bestiary. A second build reads it when a page asks for monsters.
-- `local-api.js` answers the API paths that one person needs. It uses the validation and the merge of `shared`.
-- The characters are in IndexedDB. One transaction covers one save, so two tabs do not lose changes.
-- `client/ledger.html` has the frame of a 5etools page and loads its scripts and styles. `client/public-static/ledger/site.css` puts these styles into a cascade layer and takes them back inside `#ledger-app`.
+- The API of the server (`server/api.js`) runs in the browser, so both editions have the same routes, rules and checks. `client/vite.config.js` replaces the modules of Node and `server/http.js` with the small files in `client/src/backend/static`. `ledger.js` gives the API its store, its data and its user.
+- The documents are in IndexedDB (`db.js`, `store.js`). One request is one step. When another tab saved in between, the step runs again.
+- `site-content.js` reads homebrew and the blocklist through the scripts of the 5etools site. The worker checks them like an upload. When homebrew breaks the build, the build runs again without it.
+- `client/ledger.html` has the frame of a 5etools page and loads its scripts and styles. `client/public-static/css/ledger/site.css` puts these styles into a cascade layer and takes them back inside `#ledger-app`.
 - The build puts `#ledger-app` before each selector of the app, so the styles of the app do not reach the site. Open dialogs with `portalRoot()`, because they get no styles outside `#ledger-app`.
 - `client/src/lib/edition.js` has the switch `STATIC`. The build leaves out the pages of the server edition.
+- The files lie in `js/ledger` and `css/ledger`, because the service worker of 5etools keeps these folders for use without a connection.
+
+A party over a direct connection has these parts:
+
+- `peer.js` connects two browsers with the PeerJS library of the 5etools site. `channel.js` proves on both sides that they know the same secret, and sends JSON messages.
+- `table-host.js` runs in the browser of the game master. It gives the requests of a player to the API, with the player as a normal user.
+- `tables.js` runs in the browser of a player. The own document of the character stays the one that counts. The table gets a copy without the journal, and can change only the play state, the inventory and the coins.
+- `live.js` sends the live events to the pages, to the other tabs and to the players.
+- `test/table-pair.mjs` connects several of these apps in one process for tests.
 
 ## Builder flow
 

@@ -6,6 +6,7 @@ import {test, expect} from "@playwright/test";
 test.describe.configure({mode: "serial"});
 
 let page;
+let savedFile;
 const requests = [];
 test.beforeAll(async ({browser}) => {
 	page = await browser.newPage();
@@ -19,7 +20,8 @@ test("the app starts without a login and without a server", async () => {
 	await page.goto("/ledger.html");
 	await expect(page.getByText("Your characters are only in this browser.")).toBeVisible();
 	await expect(page.getByText("No characters yet.")).toBeVisible();
-	for (const name of ["Parties", "Tools", "Homebrew", "Admin", "Users", "Sign out", "Night mode"]) await expect(page.locator(".app-nav").getByText(name, {exact: true})).toHaveCount(0);
+	await expect(page.locator(".app-nav").getByText("Parties", {exact: true})).toBeVisible();
+	for (const name of ["Tools", "Homebrew", "Admin", "Users", "Sign out", "Night mode"]) await expect(page.locator(".app-nav").getByText(name, {exact: true})).toHaveCount(0);
 	await expect(page.getByRole("button", {name: "Save all to a file"})).toBeDisabled();
 });
 
@@ -69,10 +71,10 @@ test("a change of the sheet is still there after a reload", async () => {
 	await expect.poll(() => page.evaluate(() => new Promise(resolve => {
 		const open = indexedDB.open("adventurers-ledger");
 		open.onsuccess = () => {
-			const all = open.result.transaction("characters").objectStore("characters").getAll();
+			const all = open.result.transaction("rows").objectStore("rows").getAll();
 			all.onsuccess = () => {
 				open.result.close();
-				resolve(all.result[0].version);
+				resolve(all.result.find(r => r.key.startsWith("characters/")).doc.version);
 			};
 		};
 	}))).toBeGreaterThan(1);
@@ -93,6 +95,7 @@ test("save all to a file, delete, and load the file again", async () => {
 	const download = page.waitForEvent("download");
 	await page.getByRole("button", {name: "Save all to a file"}).click();
 	const file = await (await download).path();
+	savedFile = file;
 	const saved = JSON.parse(await fs.readFile(file, "utf8"));
 	expect(saved.characters.map(c => c.data.name)).toEqual(["Ser Static"]);
 
@@ -120,6 +123,50 @@ test("a page of the server edition is not there", async () => {
 		await page.goto(`/ledger.html#/${name}`);
 		await expect(page.getByText("Not found.")).toBeVisible();
 	}
+});
+
+test("characters of the first version of the database are still there", async ({browser}) => {
+	const saved = JSON.parse(await fs.readFile(savedFile, "utf8")).characters[0];
+	const context = await browser.newContext();
+	const old = await context.newPage();
+	await old.goto("/index.html");
+	await old.evaluate(doc => new Promise((resolve, reject) => {
+		const open = indexedDB.open("adventurers-ledger", 1);
+		open.onupgradeneeded = () => open.result.createObjectStore("characters", {keyPath: "id"});
+		open.onsuccess = () => {
+			const tx = open.result.transaction("characters", "readwrite");
+			tx.objectStore("characters").put(doc);
+			tx.oncomplete = () => resolve(open.result.close());
+			tx.onabort = reject;
+		};
+	}), {...saved, version: 4});
+	await old.goto("/ledger.html");
+	await expect(old.locator(".card__name")).toHaveText("Ser Static");
+	await context.close();
+});
+
+test("homebrew and the blocklist of the site count, and a broken file says so", async ({browser}) => {
+	const context = await browser.newContext();
+	const own = await context.newPage();
+	const race = {name: "Brewling", source: "HBX", size: ["M"], speed: 30, entries: ["A test."]};
+	await own.addInitScript(([brew, blocklist]) => {
+		localStorage.setItem("test-brew", JSON.stringify(brew));
+		localStorage.setItem("test-blocklist", JSON.stringify(blocklist));
+	}, [
+		[{head: {filename: "a.json"}, body: {_meta: {sources: [{json: "HBX", full: "Test Brew", abbreviation: "HBX"}]}, race: [race, {...race, name: "Stolen", source: "TST"}]}}, {head: {filename: "b.json"}, body: {_meta: {sources: [{json: "BAD", full: "Broken Brew"}]}}}],
+		[{displayName: "Testling", hash: "testling_tst", category: "race", source: "TST", isAuto: false}],
+	]);
+	await own.goto("/ledger.html");
+	await expect(own.getByTestId("site-content")).toContainText("Homebrew files: 1. Blocklist entries: 1.");
+	await own.getByText("Not used: 1").click();
+	await expect(own.getByTestId("site-content")).toContainText("Broken Brew: No usable entities found");
+	await own.getByRole("button", {name: "New character"}).click();
+	await own.locator("button.method", {hasText: "Quick build"}).click();
+	const species = own.locator("select[aria-label='Species'] option");
+	await expect(species.filter({hasText: "Brewling (HBX)"})).toHaveCount(1);
+	await expect(species.filter({hasText: "Testling (TST)"})).toHaveCount(0);
+	await expect(species.filter({hasText: "Stolen"})).toHaveCount(0);
+	await context.close();
 });
 
 test("the app asks only the site for files, and never an API", async () => {

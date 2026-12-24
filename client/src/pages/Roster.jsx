@@ -16,6 +16,7 @@ import {computeSummary} from "../lib/character.js";
 import {CharacterPicture} from "../components/Portrait.jsx";
 import {PartyAssign} from "../components/PartyAssign.jsx";
 import {LocalBackup} from "../components/LocalBackup.jsx";
+import {SiteContent} from "../components/SiteContent.jsx";
 
 /** The picture of a character in a list. `char` is a row of the API. */
 export function CharPortrait ({id, char, size = 64}) {
@@ -96,7 +97,7 @@ export function RosterPage () {
 				}
 			}} />
 		</div>
-		{STATIC ? <LocalBackup canSave={list.length > 0} onRestored={load} /> : null}
+		{STATIC ? <><LocalBackup canSave={list.length > 0} onRestored={load} /><SiteContent /></> : null}
 		{!list.length ? <p className="muted">{t("roster.empty")}</p> : null}
 		<div className="cards">{list.map(c => {
 			const s = c.summary || {};
@@ -115,7 +116,7 @@ export function RosterPage () {
 						<IconButton icon="sheet" variant="primary" label={t("roster.sheet")} onClick={() => navigate(`/c/${c.id}/sheet`)} />
 						<IconButton icon="build" label={t("roster.build")} onClick={() => navigate(`/c/${c.id}/build`)} />
 						<IconButton icon="levelup" label={t("roster.levelUp")} onClick={() => navigate(`/c/${c.id}/levelup`)} />
-						{STATIC ? null : <IconButton icon="users" label={t("roster.party")} onClick={() => setAssign(c)} />}
+						<IconButton icon="users" label={t("roster.party")} onClick={() => setAssign(c)} />
 						<IconButton icon="print" label={t("roster.print")} onClick={() => navigate(`/c/${c.id}/print`)} />
 						<IconButton icon="clone" label={t("roster.clone")} onClick={async () => {
 							try {
@@ -142,7 +143,7 @@ export function RosterPage () {
 				</div>
 			</div>;
 		})}</div>
-		{!STATIC && assign ? <PartyAssign character={assign} onClose={() => setAssign(null)} onChanged={load} /> : null}
+		{assign ? <PartyAssign character={assign} onClose={() => setAssign(null)} onChanged={load} /> : null}
 		{confirm ? <Confirm message={t("common.confirmDelete", {name: confirm.name})} onNo={() => setConfirm(null)} onYes={async () => {
 			const c = confirm;
 			setConfirm(null);
