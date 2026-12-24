@@ -140,7 +140,7 @@ export class Tables {
 		try {
 			await greetHost(channel, {mode: "invite", key: invite.secret});
 		} catch (e) {
-			throw e.refused ? new ApiError(404, "not_found", "This invite is not valid any more. Ask your DM for a new link.") : new ApiError(502, "table_failed", e.message);
+			throw e.refused ? new ApiError(404, "not_found", "This invite is not valid any more. Ask your DM for a new link.") : new ApiError(502, "table_failed", "The connection to the table of the DM ended too early. Try again.");
 		}
 		const place = this.#place(channel);
 		try {
@@ -594,17 +594,25 @@ export class Tables {
 			if (table.characters[characterId].version !== known.version) return void this.#plan(partyId, characterId);
 			// What the player changed while the request ran stays. The next sync sends it.
 			const later = new Set(diffFields(doc.data, latest.data).map(c => c.field));
-			const news = diffFields(applyFields(known.theirs, changes), theirs).filter(c => FROM_TABLE.test(c.field) && !later.has(c.field));
+			const before = applyFields(applyFields(known.theirs, known.unseen || []), changes);
+			const all = diffFields(before, theirs).filter(c => FROM_TABLE.test(c.field));
+			const news = all.filter(c => !later.has(c.field));
+			// The next sync looks at the others again. The player can have taken the own change back by then.
+			const unseen = all.filter(c => later.has(c.field)).map(c => ({field: c.field, value: c.old}));
+			if (unseen.length) this.#plan(partyId, characterId);
 			// The rule of the party refused new class levels, so the ones from before come back.
-			const levels = notices.some(n => n.field === "levels" && n.rule) && !later.has("levels") ? changes.find(c => c.field === "levels") : null;
+			const refused = notices.some(n => n.field === "levels" && n.rule) ? changes.find(c => c.field === "levels") : null;
+			const levels = later.has("levels") ? null : refused;
 			if (levels) news.push({field: "levels", old: levels.value, value: levels.old});
+			// The table never took the refused levels, so the next sync asks for the levels of then again.
+			const mine = applyFields(doc.data, refused ? [...news, {field: "levels", value: refused.old}] : news);
 			const next = news.length ? validateCharacter(applyFields(latest.data, news)) : latest.data;
 			if (news.length || notices.length) {
 				const saved = {...latest, data: next, summary: levels ? validateSummary(answer.summary) : latest.summary, times: stampChanges(latest.times, latest.data, next, {now}), version: latest.version + 1, updatedAt: new Date(now).toISOString()};
 				await this.store.characters.put(saved);
 				this.live.publish(partyId, "character", {id: characterId, name: next.name, summary: saved.summary, state: next.state, look: {}, version: saved.version});
 			}
-			await this.store.tables.put({...table, characters: {...table.characters, [characterId]: {version: answer.version, theirs, mine: shared(applyFields(doc.data, news)), notices: [...(table.characters[characterId].notices || []), ...notices].slice(-MAX_NOTICES)}}});
+			await this.store.tables.put({...table, characters: {...table.characters, [characterId]: {version: answer.version, theirs, mine: shared(mine), ...(unseen.length ? {unseen} : {}), notices: [...(table.characters[characterId].notices || []), ...notices].slice(-MAX_NOTICES)}}});
 		});
 	}
 }

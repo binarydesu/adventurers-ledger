@@ -7,7 +7,7 @@ import path from "node:path";
 import {MAX_CHARACTERS} from "../../client/src/backend/static/ledger.js";
 import {MemoryDb} from "../../client/src/backend/static/db.js";
 import {FakeNet, makeApp} from "../table-pair.mjs";
-import {FetchLoader} from "../../client/src/backend/static/fetch-loader.js";
+import {BIG, FetchLoader, monsterSources} from "../../client/src/backend/static/fetch-loader.js";
 import {ApiError} from "../../client/src/lib/api-error.js";
 import {SaveQueue} from "../../client/src/lib/save-queue.js";
 import {buildCompendium} from "../../server/data/compendium.js";
@@ -138,10 +138,33 @@ test("the data build gives the same rules data through the reader of the browser
 	assert.deepEqual(sorted(full.monsterStats), sorted(viaServer.monsterStats));
 
 	seen.length = 0;
-	const small = await buildCompendium(new FetchLoader("https://site.example/sub/data/", {fetchFile, skip: ["bestiary"]}), []);
-	assert.equal(seen.filter(f => f.startsWith("bestiary")).length, 0);
+	const loader = new FetchLoader("https://site.example/sub/data/", {fetchFile, skip: BIG});
+	const small = await buildCompendium(loader, [], () => {}, {monsterSources: await monsterSources(loader)});
+	assert.deepEqual(seen.filter(f => f.startsWith("bestiary")), ["bestiary/index.json"]);
 	assert.deepEqual(small.warnings, viaServer.warnings);
 	assert.deepEqual(plain(small).class, plain(viaServer).class);
+});
+
+test("a book that has only monsters is in the source list, also before the monsters load", async t => {
+	const root = await fs.mkdtemp(path.join(os.tmpdir(), "ledger-static-"));
+	t.after(() => fs.rm(root, {recursive: true, force: true}));
+	const data = path.join(await writeFixtures(path.join(root, "5etools")), "data");
+	const edit = async (rel, fn) => fs.writeFile(path.join(data, rel), JSON.stringify(fn(JSON.parse(await fs.readFile(path.join(data, rel), "utf8")))));
+	await edit("books.json", b => ({book: [...b.book, {id: "TMM", name: "Test Monster Book", group: "core", published: "2025-02-01"}]}));
+	await edit("bestiary/index.json", i => ({...i, TMM: "bestiary-tmm.json"}));
+	await fs.writeFile(path.join(data, "bestiary/bestiary-tmm.json"), JSON.stringify({monster: [{name: "Book Goblin", source: "TMM", size: ["S"], type: "humanoid", ac: [12], hp: {average: 7}, cr: "1/4"}]}));
+	const fetchFile = async url => {
+		const text = await fs.readFile(path.join(data, new URL(url).pathname.replace("/data/", "")), "utf8").catch(() => null);
+		return {ok: text != null, status: text == null ? 404 : 200, text: async () => text};
+	};
+	const listOf = async skip => {
+		const loader = new FetchLoader("https://site.example/data/", {fetchFile, skip});
+		const {sources} = (await buildCompendium(loader, [], () => {}, {monsterSources: await monsterSources(loader)})).bundle;
+		return sources.map(({id, name, group, edition}) => ({id, name, group, edition}));
+	};
+	const list = await listOf(BIG);
+	assert.deepEqual(list.find(s => s.id === "TMM"), {id: "TMM", name: "Test Monster Book", group: "core", edition: "2024"});
+	assert.deepEqual(list, await listOf([]), "the same books as with the monsters");
 });
 
 test("a missing file fails with its name, and only an optional one is null", async () => {

@@ -72,6 +72,7 @@ export class Channel {
 	#limit = MAX_STRANGER;
 	#waiting = [];
 	#budget = null;
+	#until = Date.now() + HELLO_MS;
 
 	constructor (line) {
 		this.line = line;
@@ -85,6 +86,7 @@ export class Channel {
 	/** The other side has proved who it is, so its messages may be long. `budget` counts the characters that it sends. */
 	trust (budget) {
 		this.#limit = MAX_MESSAGE;
+		this.#size = 0;
 		this.#budget = budget;
 	}
 
@@ -113,7 +115,8 @@ export class Channel {
 		if (text[0] === "0") return;
 		const whole = this.#parts.join("");
 		this.#parts = [];
-		this.#size = 0;
+		// Before the proof, the limit is for all messages together.
+		if (this.#budget) this.#size = 0;
 		let message;
 		try {
 			if (hasTooManyValues(whole)) return this.close();
@@ -134,7 +137,7 @@ export class Channel {
 		for (const message of this.#waiting.splice(0)) onMessage(message);
 	}
 
-	/** The next message of the handshake. */
+	/** The next message of the handshake. The whole handshake has one time limit. */
 	next (type) {
 		return new Promise((resolve, reject) => {
 			const end = fn => value => {
@@ -146,7 +149,7 @@ export class Channel {
 			const timer = setTimeout(() => {
 				end(reject)(new Error("No answer"));
 				this.close();
-			}, HELLO_MS);
+			}, Math.max(0, this.#until - Date.now()));
 			const take = message => {
 				if (message.t === type) return end(resolve)(message);
 				end(reject)(Object.assign(new Error("Refused"), {refused: message.t === "refused"}));

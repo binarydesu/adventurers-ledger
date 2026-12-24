@@ -2,7 +2,7 @@
 // game masters go to their table. This file has no browser code, so tests can connect two of these in one process.
 import {ApiError} from "../../lib/api-error.js";
 import {sha256} from "./sha256.js";
-import {Ledger, MARK_LENGTH, cleanName} from "./ledger.js";
+import {Ledger, MARK_LENGTH} from "./ledger.js";
 import {TabLive} from "./live.js";
 import {TabStore} from "./store.js";
 import {TableHost} from "./table-host.js";
@@ -145,5 +145,3 @@ export class LedgerApp {
 		return stop;
 	}
 }
-
-export {cleanName};

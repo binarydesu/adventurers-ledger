@@ -1,6 +1,7 @@
 // End-to-end flows in a real browser against synthetic data. Run: npm run build && npm run test:e2e
 import fs from "node:fs/promises";
 import {test, expect} from "@playwright/test";
+import {play2014} from "../rules-2014.mjs";
 import {newCharacter, newState} from "../../shared/character.js";
 import {makeFieldsPdf} from "../fixtures/make-form-pdf.mjs";
 import {FIELDS, templateFields} from "../../shared/sheet-template.js";
@@ -2201,6 +2202,11 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 	await expect(player.getByRole("button", {name: "+ Add item"})).toBeVisible();
 	await page.goto(partyPage);
 	await other.close();
+});
+
+test("a character of the 2014 rules: build, level up, exhaustion and rests", async () => {
+	await page.goto("/#/");
+	await play2014(page);
 });
 
 test("Wild Shape: limits from the class table, a separate hit point pool, carry-over and Revert", async () => {

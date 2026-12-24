@@ -1197,6 +1197,7 @@ export default {
 	"party.title": "Parties",
 	"party.create": "Create party",
 	"party.join": "Join party",
+	"party.joining": "Joining...",
 	"party.inviteCode": "Invite code",
 	"party.newCode": "New invite code",
 	"party.newCodeConfirm": "Make a new invite code? The old one stops working. The characters in the party stay.",

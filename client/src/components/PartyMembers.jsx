@@ -8,6 +8,7 @@ import {MoreMenu} from "./SheetTop.jsx";
 import {Icon} from "./ui.jsx";
 import {memberReady, xpText} from "./Levels.jsx";
 import {currentHp} from "../lib/hp-input.js";
+import {HpBar} from "./HpBar.jsx";
 import {countedXp} from "@shared/leveling.js";
 
 const nameOf = key => String(key).split("|")[0];
@@ -37,7 +38,6 @@ function Member ({m, leveling, here, onKick}) {
 	const st = m.state || {};
 	const max = s.hpMax || 0;
 	const cur = currentHp(st, max);
-	const pct = max ? Math.max(0, Math.min(100, (cur / max) * 100)) : 0;
 	const status = statusOf(st, max);
 	const saves = st.deathSaves || {};
 	const stats = [
@@ -56,7 +56,7 @@ function Member ({m, leveling, here, onKick}) {
 		</div>
 		<div className="crew-hp">
 			<div className="crew-hp__text"><Icon name="heart" size={14} /> <b>{cur}</b><span className="muted">/{max}</span>{st.hp?.temp ? <span className="crew-hp__temp" title={t("party.tempHp")}>+{st.hp.temp}</span> : null}</div>
-			<div className="hp-bar" aria-hidden="true"><span className={pct <= 25 ? "crit" : pct <= 50 ? "low" : ""} style={{width: `${pct}%`}} /></div>
+			<HpBar cur={cur} max={max} temp={st.hp?.temp} />
 		</div>
 		<dl className="crew-stats">{stats.map(([k, v]) => <div key={k} title={t(`party.stat.${k}`)}><dt>{t(`party.short.${k}`)}</dt><dd>{v ?? "–"}</dd></div>)}</dl>
 		<div className="crew-more small">

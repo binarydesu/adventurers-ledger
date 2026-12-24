@@ -11,6 +11,7 @@ import {TableNotice} from "../components/TableBox.jsx";
 import {useT} from "../i18n/index.js";
 import {usePartyEvents} from "../lib/live.js";
 import {navigate} from "../lib/router.js";
+import {currentHp} from "../lib/hp-input.js";
 import {InitSync} from "../lib/init-sync.js";
 import {Confirm, DieIcon, Icon, Spinner} from "../components/ui.jsx";
 import {HpField} from "../components/HpField.jsx";
@@ -65,7 +66,7 @@ function CombatantRow ({c, i, init, member, change, t}) {
 		return patch({hp: op.kind === "damage" ? Math.max(0, c.hp - op.n) : Math.min(c.hpMax, c.hp + op.n)});
 	};
 	const ac = c.kind === "npc" ? c.ac : member?.summary?.ac;
-	const life = member ? `${member.state?.hp?.current ?? member.summary?.hpMax ?? "?"}/${member.summary?.hpMax ?? "?"}` : null;
+	const life = member ? `${currentHp(member.state, member.summary?.hpMax) ?? "?"}/${member.summary?.hpMax ?? "?"}` : null;
 	const facts = [c.initBonus ? t("init.bonus", {n: fmtMod(c.initBonus)}) : null, ac != null ? t("init.acOf", {n: ac}) : null, life ? t("init.hpOf", {n: life}) : null].filter(Boolean);
 	return <div className={`init-row${current ? " current" : ""}${c.hidden ? " hiddenc" : ""}`} data-open={open || undefined} aria-current={current ? "true" : undefined}>
 		<span className="init-row__val">

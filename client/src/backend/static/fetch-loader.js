@@ -1,8 +1,16 @@
 // Reads the data files of a 5etools site in the browser. It has the two methods of DataLoader (server/data/loader.js)
 // that the data build uses. The files come from the site that serves this app, so there is no cache and no login here.
+import {safeJsonParse} from "../../../../server/data/sanitize.js";
+
 const FILE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.json$/;
-const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const PARALLEL = 8;
+
+// The bestiary and the rule books are more than half of all the data, and only companions, Wild Shape and the pages of a
+// game master need them. So the first build leaves them out.
+export const BIG = ["bestiary", "loot.json", "book/book-xdmg.json", "book/book-dmg.json", "book/book-xmm.json"];
+
+/** The books of the bestiary, from its small index. The source list names them, also when the monsters are not loaded. */
+export const monsterSources = async loader => Object.keys(await loader.loadJson("bestiary/index.json", {optional: true}) || {});
 
 export class FetchLoader {
 	#free = PARALLEL;
@@ -41,7 +49,7 @@ export class FetchLoader {
 			throw new Error(`${rel}: ${e.message}`);
 		}
 		try {
-			return JSON.parse(text, (key, value) => (FORBIDDEN_KEYS.has(key) ? undefined : value));
+			return safeJsonParse(text, {maxDepth: 80});
 		} catch (e) {
 			if (optional) return null;
 			throw new Error(`${rel}: ${e.message}`);

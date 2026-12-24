@@ -252,6 +252,8 @@ export class Ledger {
 					if (old) result.updated++;
 					else result.added++;
 					await this.store.characters.put(doc);
+					// The party gets it like any other save.
+					if (doc.partyId) this.live.publish(doc.partyId, "character", {id: doc.id, name: doc.data.name, summary: doc.summary, state: doc.data.state, look: {}, version: doc.version});
 				}
 			}
 			if (own.length + result.added > MAX_CHARACTERS) throw new HttpError(400, "too_many", `Character limit reached (${MAX_CHARACTERS})`);

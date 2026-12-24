@@ -182,7 +182,7 @@ function editionOf (ent) {
 	return null;
 }
 
-function buildSources ({lists, monsters = [], books, adventures, brews}) {
+function buildSources ({lists, monsters = [], monsterSources = [], books, adventures, brews}) {
 	const meta = new Map();
 	for (const b of books || []) meta.set(lc(b.id), {name: b.name, group: b.group || "supplement", published: b.published || null});
 	for (const a of adventures || []) meta.set(lc(a.id), {name: a.name, group: "adventure", published: a.published || null});
@@ -216,6 +216,7 @@ function buildSources ({lists, monsters = [], books, adventures, brews}) {
 		const st = stats.get(key);
 		if (st.monstersOnly) st.counts.monster++;
 	}
+	for (const id of monsterSources) if (!stats.has(lc(id))) stats.set(lc(id), {id, counts: {}, editions: {2014: 0, 2024: 0}, monstersOnly: true});
 
 	const out = [];
 	for (const [key, st] of stats) {
@@ -352,7 +353,8 @@ function buildMonsterIndex (monsters) {
  * @param {import("./loader.js").DataLoader} loader
  * @param {{id: string, name: string, data: object}[]} brews validated homebrew documents
  */
-export async function buildCompendium (loader, brews = [], log = () => {}, {onPhase = () => {}, contentPolicy = null, imageHosts = []} = {}) {
+/** `monsterSources` are the sources of a bestiary that `loader` leaves out. The source list still names them. */
+export async function buildCompendium (loader, brews = [], log = () => {}, {onPhase = () => {}, contentPolicy = null, imageHosts = [], monsterSources = []} = {}) {
 	const warnings = [];
 	const t0 = Date.now();
 
@@ -576,6 +578,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 
 	const sources = buildSources({
 		monsters,
+		monsterSources,
 		lists: {class: out.class, subclass: out.subclass, race: out.race.concat(out.subrace), background: out.background, feat: out.feat, optionalfeature: out.optionalfeature, spell: out.spell, item: out.item.concat(out.baseitem)},
 		books: books?.book,
 		adventures: adventures?.adventure,

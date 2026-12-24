@@ -38,6 +38,18 @@ export function currentHp (state, max) {
 	return max > 0 ? Math.min(cur, max) : cur;
 }
 
+/**
+ * The parts of a hit point bar in percent. The bar is as long as the larger of the maximum and current plus temporary hit
+ * points. The color (`level`) counts against the maximum only, so many temporary hit points never make a healthy
+ * character look hurt.
+ */
+export function hpBar (cur, max, temp = 0) {
+	const scale = Math.max(max, cur + temp) || 1;
+	const share = max > 0 ? cur / max : 0;
+	const width = Math.max(0, Math.min(100, (cur / scale) * 100));
+	return {level: share <= 0.25 ? "crit" : share <= 0.5 ? "low" : "", width, tempWidth: Math.max(0, Math.min(100 - width, (temp / scale) * 100))};
+}
+
 /** Apply a change to a state object (it changes `s` in place). `max` is the hit point maximum. */
 export function applyHpOp (s, max, op) {
 	if (!op || !Number.isInteger(op.n) || op.n < 0) return;

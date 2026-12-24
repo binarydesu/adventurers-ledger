@@ -170,6 +170,9 @@
 
 - The current hit points stay at the maximum when the maximum falls, for example because the party does not allow a feat. The party page shows the new values directly after a character joins.
 - A page that fails shows its error below the menu, so the other pages stay in reach.
+- The color of the hit point bar counts against the maximum only. Before, many temporary hit points made a healthy character look hurt. The party page shows temporary hit points in the bar too.
+- Numbers stand in the middle of the fields for coins, hit points and ability scores. Large amounts of coins fit on a narrow phone.
+- The initiative list caps the current hit points at a lower maximum, as the sheet does.
 - A free language choice, such as the one of a feat, no longer offers the tongues of single monsters. A character that chose one before keeps it.
 - The Champion of the 2024 rules gets the second Fighting Style at level 7. The invocation Lessons of the First Ones gives its Origin feat.
 - Homebrew features of classes and subclasses give the skills, tools, languages, expertise and resistances in their data fields. A resistance that counts only for a time is not on the sheet, and the sheet says so. Your character can have a new open decision because of this.

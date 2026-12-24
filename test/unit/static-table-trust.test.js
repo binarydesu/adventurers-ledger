@@ -263,3 +263,55 @@ test("the pages get only what they understand from a table", () => {
 	assert.equal(readEvent("anything", {}), null);
 	assert.deepEqual(readEvent("party", {deleted: true}), {reload: true});
 });
+
+test("a change of the table is not lost when the player takes an own change back at the same moment", async t => {
+	const {gm, player, base, hero} = await table(t);
+	await gm.api("POST", `${base}/treasury/coins`, {delta: {gp: 10}});
+	// The answer of the table waits, so that the player can change the coins in between.
+	const {send} = Channel.prototype;
+	let inside, release;
+	const held = new Promise(resolve => (inside = resolve));
+	const gate = new Promise(resolve => (release = resolve));
+	t.after(() => (Channel.prototype.send = send));
+	Channel.prototype.send = function (m) {
+		if (m.t !== "answer" || !m.body?.data) return send.call(this, m);
+		Channel.prototype.send = send;
+		inside();
+		gate.then(() => send.call(this, m));
+	};
+	await gm.api("POST", `${base}/treasury/split`, {});
+	await held;
+	await setCoins(player, hero.id, 4);
+	release();
+	await wait(100);
+	await setCoins(player, hero.id, 5);
+	await until(async () => await coins(player, hero.id) === 15, "the coins of the split");
+	assert.equal(await coins(gm, hero.id), 15);
+
+	// The same, but the player keeps the own change: both count.
+	await setCoins(player, hero.id, 12);
+	await until(async () => await coins(gm, hero.id) === 12, "the coins of the player");
+	assert.equal(await coins(player, hero.id), 12);
+});
+
+test("a character from a backup file reaches the open table", async t => {
+	const {gm, player, hero} = await table(t);
+	const file = await player.api("GET", "/api/local/backup");
+	file.characters[0].updatedAt = new Date(Date.now() + 1000).toISOString();
+	file.characters[0].data.name = "Restored";
+	assert.equal((await player.api("POST", "/api/local/restore", file)).updated, 1);
+	await until(async () => (await load(gm, hero.id)).data.name === "Restored", "the name at the table");
+});
+
+test("the limit for a stranger is for the whole handshake", async t => {
+	const {net, invite} = await table(t);
+	const channel = new Channel(await net.transport().connect(invite.split(".")[0]));
+	const pad = "x".repeat(3000);
+	channel.onMessage = () => {};
+	channel.send({t: "hello", v: "ledger-table-1", mode: "invite", user: "", nonce: "0".repeat(32), pad});
+	await wait(30);
+	assert.equal(channel.closed, false);
+	channel.send({t: "proof", proof: "0".repeat(64), pad});
+	await wait(30);
+	assert.equal(channel.closed, true, "closed at once, without the answer and the pause of a wrong proof");
+});

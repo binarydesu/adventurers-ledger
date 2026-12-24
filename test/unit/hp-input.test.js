@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {parseHpText, applyHpOp, currentHp, parseCounterText} from "../../client/src/lib/hp-input.js";
+import {parseHpText, applyHpOp, currentHp, hpBar, parseCounterText} from "../../client/src/lib/hp-input.js";
 
 test("hp input: a sign sets the kind of the change", () => {
 	assert.deepEqual(parseHpText("-5"), {kind: "damage", n: 5});
@@ -85,4 +85,15 @@ test("currentHp: a lower maximum caps the current hit points, and damage counts 
 	const s = {hp: {current: 59, temp: 0}, deathSaves: {success: 0, fail: 0}};
 	applyHpOp(s, 44, {kind: "damage", n: 3});
 	assert.equal(s.hp.current, 41);
+});
+
+test("hpBar: the color counts against the maximum, and temporary hit points only share the length", () => {
+	assert.deepEqual(hpBar(8, 8, 8), {level: "", width: 50, tempWidth: 50}, "a healthy character is never orange");
+	assert.deepEqual(hpBar(8, 8, 992), {level: "", width: 0.8, tempWidth: 99.2});
+	assert.deepEqual(hpBar(20, 40, 0), {level: "low", width: 50, tempWidth: 0});
+	assert.deepEqual(hpBar(20, 40, 20), {level: "low", width: 50, tempWidth: 50});
+	assert.deepEqual(hpBar(10, 40, 90), {level: "crit", width: 10, tempWidth: 90});
+	assert.deepEqual(hpBar(30, 40), {level: "", width: 75, tempWidth: 0});
+	assert.deepEqual(hpBar(0, 40, 5), {level: "crit", width: 0, tempWidth: 12.5});
+	assert.deepEqual(hpBar(0, 0), {level: "crit", width: 0, tempWidth: 0});
 });
