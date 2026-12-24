@@ -85,9 +85,24 @@ export function splitByTags (str) {
 
 const escapeRegex = str => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** So many ways through a pattern are allowed. Each list of alternatives multiplies them. */
+const MAX_PATHS = 200;
+
+/** An upper limit for the ways that a match can take through the alternatives of a pattern without quantifiers. */
+function countPaths (stripped) {
+	const open = [1];
+	let paths = 1;
+	for (const ch of stripped) {
+		if (ch === "(") open.push(1);
+		else if (ch === "|") open[open.length - 1]++;
+		else if (ch === ")") paths *= open.length > 1 ? open.pop() : 1;
+	}
+	return open.reduce((a, b) => a * b, paths);
+}
+
 /**
- * True if a pattern has no quantifiers and no backreferences, so matching takes linear time
- * whatever the input. Escaped characters, character classes and group prefixes are ignored.
+ * True if a pattern has no quantifiers, no backreferences and few ways through its alternatives, so matching takes
+ * linear time whatever the input. Escaped characters, character classes and group prefixes are ignored.
  */
 export function isLinearRegex (pattern) {
 	if (/\\[1-9]|\\k</.test(pattern)) return false;
@@ -95,7 +110,7 @@ export function isLinearRegex (pattern) {
 		.replace(/\\./g, "_")
 		.replace(/\[[^\]]*\]/g, "_")
 		.replace(/\(\?(?:[:=!]|<[=!])/g, "(");
-	return !/[*+?{}]/.test(stripped);
+	return !/[*+?{}]/.test(stripped) && countPaths(stripped) <= MAX_PATHS;
 }
 
 /**
@@ -116,9 +131,41 @@ function makeSafeRegex (pattern, flags, untrusted = false) {
 	}
 }
 
-function replaceInStringTagAware (str, re, withStr, tagInsensitive) {
-	if (tagInsensitive) return str.replace(re, withStr);
-	return splitByTags(str).map(seg => (seg.startsWith("{@") ? seg : seg.replace(re, withStr))).join("");
+/** A replacement in homebrew cannot make a text longer than this. */
+const MAX_TEXT = 50_000;
+
+/**
+ * The replacement of a homebrew `_mod` as a function. It knows `$1`, `$&` and `$$`, but not the forms that insert the
+ * text before or after the match. It throws when the text gets too long, and the data check then names the entry.
+ */
+function limitedReplacement (str, withStr) {
+	const text = String(withStr ?? "");
+	let room = Math.max(0, MAX_TEXT - str.length);
+	const take = piece => {
+		room -= piece.length;
+		if (room < 0) throw new Error("the text gets too long");
+		return piece;
+	};
+	return (match, ...args) => {
+		// After the groups come the position and the whole text.
+		const groups = args.slice(0, args.findIndex(a => typeof a === "number"));
+		const group = n => (n >= 1 && n <= groups.length ? groups[n - 1] ?? "" : null);
+		room += match.length;
+		take(text);
+		return text.replace(/\$(?:([$&])|(\d)(\d)?)/g, (m, sign, first, second) => {
+			if (sign) return take(sign === "$" ? "$" : match);
+			const both = second === undefined ? null : group(Number(first + second));
+			if (both !== null) return take(both);
+			const one = group(Number(first));
+			return one === null ? m : take(one + (second ?? ""));
+		});
+	};
+}
+
+function replaceInStringTagAware (str, re, {with: withStr, tagInsensitive}, untrusted) {
+	const by = untrusted ? limitedReplacement(str, withStr) : withStr;
+	if (tagInsensitive) return str.replace(re, by);
+	return splitByTags(str).map(seg => (seg.startsWith("{@") ? seg : seg.replace(re, by))).join("");
 }
 
 function walkStrings (node, fn) {
@@ -144,14 +191,14 @@ const MODS = {
 		const re = makeSafeRegex(modInfo.replace, modInfo.flags, untrusted);
 		if (!Array.isArray(ents) || !re) return;
 		ents.forEach(ent => {
-			if (ent?.name) ent.name = replaceInStringTagAware(ent.name, re, modInfo.with, modInfo.tagInsensitive);
+			if (ent?.name) ent.name = replaceInStringTagAware(ent.name, re, modInfo, untrusted);
 		});
 	},
 	replaceTxt ({copyTo, modInfo, propPath, untrusted}) {
 		const ents = getPath(copyTo, propPath);
 		const re = makeSafeRegex(modInfo.replace, modInfo.flags, untrusted);
 		if (!Array.isArray(ents) || !re) return;
-		const fn = s => replaceInStringTagAware(s, re, modInfo.with, modInfo.tagInsensitive);
+		const fn = s => replaceInStringTagAware(s, re, modInfo, untrusted);
 		const props = modInfo.props || [null, "entries", "headerEntries", "footerEntries"];
 		if (props.includes(null)) setPath(copyTo, propPath, ents.map(it => (typeof it === "string" ? fn(it) : it)));
 		const updated = getPath(copyTo, propPath);

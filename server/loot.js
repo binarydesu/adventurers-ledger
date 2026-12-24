@@ -88,7 +88,9 @@ export function registerLoot (router, {store, live}, {requireUser, getParty, lim
 	// --- Move one entry, the coins, or the whole drop into the treasury
 	route("POST", "/api/parties/:id/loot/:dropId/release", async (ctx, party, body) => {
 		const {at, drop} = find(party, ctx, Number(body.version));
-		const entryId = body.entryId == null ? null : String(body.entryId);
+		// Without an entry, the whole drop goes.
+		const entryId = body.entryId ?? null;
+		if (entryId !== null && typeof entryId !== "string") throw new HttpError(400, "invalid", "entryId is invalid");
 		const treasury = ensureTreasury(party);
 		// Work out the whole result first. The data changes only after every check has passed.
 		const out = releaseFromDrop(treasury, drop, {entryId, coins: body.coins === true});

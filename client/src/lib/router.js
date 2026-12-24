@@ -40,7 +40,11 @@ export function parseHash (hash) {
 		const m = r.re.exec(p);
 		if (m) {
 			const params = {};
-			r.keys.forEach((k, i) => (params[k] = decodeURIComponent(m[i + 1])));
+			try {
+				r.keys.forEach((k, i) => (params[k] = decodeURIComponent(m[i + 1])));
+			} catch {
+				break; // a damaged link, for example one that a messenger cut in a "%" code
+			}
 			return {name: r.name, params, query: new URLSearchParams(query || "")};
 		}
 	}
