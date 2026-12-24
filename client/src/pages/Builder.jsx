@@ -4,6 +4,7 @@ import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
 import {useCharacter} from "../lib/character.js";
+import {sourceText} from "../lib/source-text.js";
 import {BlockedParts} from "../components/BlockedParts.jsx";
 import {SaveConflicts} from "../components/SaveConflicts.jsx";
 import {Spinner, DiceButton, SourceBadge, DieIcon, IntField} from "../components/ui.jsx";
@@ -14,11 +15,12 @@ import {Entries} from "../components/Entries.jsx";
 import {ChoiceList, PoolCard} from "../components/Choices.jsx";
 import {fill, pick, open, setLevel} from "@shared/engine/decisions.js";
 import {availableOptions, assignArray, STANDARD_ARRAY, classAbilityPriority} from "@shared/engine/randomize.js";
-import {equipmentLines, equipmentTypeChoices, replaceStartingEquipment, itemGroupChoices, itemRefName, humanizeEquipmentType} from "@shared/engine/equipment.js";
+import {equipmentLines, equipmentMissing, equipmentTypeChoices, replaceStartingEquipment, itemGroupChoices, itemRefName, humanizeEquipmentType} from "@shared/engine/equipment.js";
 import {PortraitPicker} from "../components/Portrait.jsx";
 import {ShopPanel} from "../components/Shop.jsx";
 import {getClassFeature, classKey} from "@shared/engine/data-index.js";
 import {getAnyItem} from "@shared/engine/data-index.js";
+import {randomStartingEquipment} from "@shared/engine/random-character.js";
 import {randomName, generateBackstory} from "@shared/engine/generators.js";
 import {ABILITIES, entKey, fmtMod, abilityMod, POINT_COST} from "@shared/util.js";
 import {cryptoRandInt, parseDice, rollDice} from "@shared/dice.js";
@@ -41,14 +43,6 @@ export function stepOf (c) {
 	return "class";
 }
 
-/** True while a character with starting equipment has neither items nor money: nothing was added yet. */
-function equipmentMissing (char, idx) {
-	if (!char || !idx) return false;
-	const hasStart = idx.classes.get(char.levels?.[0]?.class)?.startingEquipment || idx.backgrounds.get(char.background?.key)?.startingEquipment;
-	const money = Object.values(char.currency || {}).some(v => Number(v) > 0);
-	return Boolean(hasStart) && !(char.inventory || []).length && !money;
-}
-
 function useStepCounts (result, char, idx) {
 	return useMemo(() => {
 		const counts = Object.fromEntries(STEPS.map(s => [s, 0]));
@@ -62,7 +56,9 @@ function useStepCounts (result, char, idx) {
 
 function Preview ({result, char}) {
 	const t = useT();
+	const {idx} = useApp();
 	const s = result.sheet;
+	const pending = result.pending + (equipmentMissing(char, idx) ? 1 : 0);
 	return <div className="preview">
 		<div className="stats">
 			<div className="stats__name"><span>{char.name || "—"}</span></div>
@@ -78,7 +74,7 @@ function Preview ({result, char}) {
 				<div className="abbr">{t(`abilityShort.${ab}`)}</div><div className="score" style={{fontSize: 17}}>{s.scores[ab]}</div><div className="mod">{fmtMod(s.mod[ab])}</div>
 			</div>)}</div>
 			<p className="small mt">{t("sheet.skills")}: {Object.entries(s.skills).filter(([, v]) => v.prof).map(([k, v]) => `${k}${v.prof === 2 ? "*" : ""}`).join(", ") || "—"}</p>
-			{result.pending ? <p className="small"><span className="pill pill--warn">{t("builder.open", {n: result.pending})}</span></p> : <p className="small"><span className="pill pill--ok">{t("roster.ready")}</span></p>}
+			{pending ? <p className="small"><span className="pill pill--warn">{t("builder.open", {n: pending})}</span></p> : <p className="small"><span className="pill pill--ok">{t("roster.ready")}</span></p>}
 		</div>
 	</div>;
 }
@@ -129,7 +125,7 @@ function ClassStep ({ctx}) {
 	const levels = char.levels || [];
 	// A reskinned class (for example the World of Warcraft "Druid") says which class it is based on.
 	const items = useMemo(() => opts.classes.map(c => ({key: classKey(c), name: c.name, source: c.source,
-		meta: [`d${c.hd?.faces}`, c.reskinOf?.length ? t("builder.reskinOf", {name: String(c.reskinOf[0]).split("|").join(" ")}) : null].filter(Boolean).join(" · ")}))
+		meta: [`d${c.hd?.faces}`, c.reskinOf?.length ? t("builder.reskinOf", {name: String(c.reskinOf[0]).split("|")[0]}) : null].filter(Boolean).join(" · ")}))
 		.sort((a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source)), [opts, t]);
 	const firstKey = levels[0]?.class || null;
 	const choose = key => {
@@ -176,7 +172,7 @@ function ClassStep ({ctx}) {
 			{multiclass ? null : <p className="small muted">{t(levels.length > 1 ? "builder.startLevelHp" : "builder.startLevelHint")}</p>}
 		</div></div> : null}
 		{!multiclass ? <PickStep chosenItem={items.find(i => i.key === firstKey) || null} detail={renderDetail}
-			list={after => <ListDetail listLabel={t("builder.step.class")} items={items} entityOf={key => ({kind: "class", entity: idx.classes.get(key)})} chosenKey={firstKey} onChoose={key => {
+			list={after => <ListDetail listLabel={t("builder.step.class")} items={items} entityOf={key => ({kind: "class", entity: idx.classes.get(key)})} chosenKey={firstKey} onMark={ctx.onMark} onChoose={key => {
 				choose(key);
 				after();
 			}} renderDetail={renderDetail} />} /> : null}
@@ -200,7 +196,7 @@ function BackgroundStep ({ctx}) {
 	return <>
 		{items.some(i => i.custom) ? <p className="small muted">{t("bg.customHint")}</p> : null}
 		<PickStep chosenItem={items.find(i => i.key === char.background?.key) || null} detail={item => <EntityView kind="background" entity={idx.backgrounds.get(item.key)} />}
-			list={after => <ListDetail listLabel={t("builder.step.background")} items={items} entityOf={key => ({kind: "background", entity: idx.backgrounds.get(key)})} chosenKey={char.background?.key || null} onChoose={key => {
+			list={after => <ListDetail listLabel={t("builder.step.background")} items={items} entityOf={key => ({kind: "background", entity: idx.backgrounds.get(key)})} chosenKey={char.background?.key || null} onMark={ctx.onMark} onChoose={key => {
 				update(pick(char, idx, "background", key, {sourcePolicy: ctx.policy}).char);
 				after();
 			}} renderDetail={item => <EntityView kind="background" entity={idx.backgrounds.get(item.key)} />} />} />
@@ -225,7 +221,7 @@ function SpeciesStep ({ctx}) {
 	const shown = idx.races.get(variant) || idx.subraces.get(variant) || idx.races.get(char.species?.key);
 	return <>
 		<PickStep chosenItem={items.find(i => i.key === char.species?.key) || null} picture={shown ? <EntityImage key={`${shown.name}|${shown.source}`} kind="race" entity={shown} size="card" /> : null} detail={item => <EntityView kind="race" entity={idx.races.get(item.key)} />}
-			list={after => <ListDetail listLabel={t("builder.step.species")} items={items} entityOf={key => ({kind: "race", entity: idx.races.get(key)})} chosenKey={char.species?.key || null} onChoose={key => {
+			list={after => <ListDetail listLabel={t("builder.step.species")} items={items} entityOf={key => ({kind: "race", entity: idx.races.get(key)})} chosenKey={char.species?.key || null} onMark={ctx.onMark} onChoose={key => {
 				update(pick(char, idx, "species", key, {sourcePolicy: ctx.policy}).char);
 				after();
 			}} renderDetail={item => <EntityView kind="race" entity={idx.races.get(item.key)} />} />} />
@@ -395,7 +391,7 @@ function EquipmentStep ({ctx}) {
 			<label htmlFor="eq-pkg">{t("choice.backgroundEquipment")}</label>
 			<select id="eq-pkg" value={pkgFrom} onChange={e => setPkgFrom(e.target.value)}>
 				<option value="">{"—"}</option>
-				{packages.map(b => <option key={entKey(b.name, b.source)} value={entKey(b.name, b.source)}>{b.name} ({b.source})</option>)}
+				{packages.map(b => <option key={entKey(b.name, b.source)} value={entKey(b.name, b.source)}>{b.name} ({sourceText(idx, b.source)})</option>)}
 			</select>
 		</div> : null}
 		{cls?.startingEquipment ? <EquipmentLines source={cls.startingEquipment} sel={selCls} setSel={setSelCls} label={cls.name} /> : null}
@@ -485,15 +481,22 @@ function ReviewStep ({ctx}) {
 	const {idx} = useApp();
 	const {char, update, result} = ctx;
 	const missing = open(result);
+	const noGear = equipmentMissing(char, idx);
+	const fillAll = () => {
+		const next = fill(char, idx, {sourcePolicy: ctx.policy}).char;
+		update(equipmentMissing(next, idx) ? randomStartingEquipment(next, idx) : next);
+	};
 	return <>
 		<h3 className="section-title">{t("builder.readyTitle")}</h3>
-		{!missing.length ? <div className="alert alert-success">{t("builder.ready")}</div> : <>
-			<p>{t("builder.notReady", {n: missing.length})}</p>
-			<ul className="checklist">{missing.map(c => <li key={c.id}><a href={`#/c/${ctx.id}/build/${stepOf(c)}`}>{t(`builder.step.${stepOf(c)}`)}</a>: {t(c.labelKey, c.params)}</li>)}</ul>
-			<button className="btn" onClick={() => update(fill(char, idx, {sourcePolicy: ctx.policy}).char)}><DieIcon /> {t("builder.randomRest")}</button>
+		{!missing.length && !noGear ? <div className="alert alert-success">{t("builder.ready")}</div> : <>
+			<p>{t("builder.notReady", {n: missing.length + (noGear ? 1 : 0)})}</p>
+			<ul className="checklist">
+				{missing.map(c => <li key={c.id}><a href={`#/c/${ctx.id}/build/${stepOf(c)}`}>{t(`builder.step.${stepOf(c)}`)}</a>: {t(c.labelKey, c.params)}</li>)}
+				{noGear ? <li><a href={`#/c/${ctx.id}/build/equipment`}>{t("builder.step.equipment")}</a>: {t("builder.gearOpen")}</li> : null}
+			</ul>
+			<button className="btn" onClick={fillAll}><DieIcon /> {t("builder.randomRest")}</button>
 		</>}
 		{result.warnings.length ? <><h3 className="section-title">{t("builder.warnings")}</h3><ul>{result.warnings.map((w, i) => <li key={i} className="small">{warningText(t, w)}</li>)}</ul></> : null}
-		<button className="btn btn-primary mt" onClick={() => navigate(`/c/${ctx.id}/sheet`)}>{t("builder.toSheet")}</button>
 	</>;
 }
 
@@ -521,11 +524,13 @@ export function BuilderPage ({id, step: rawStep}) {
 	// "Next" with open decisions first shows them; a second click goes on.
 	const [nudged, setNudged] = useState(null);
 	useEffect(() => setNudged(null), [step]);
+	// The entry that the player looks at in the list of a step, but did not select: {name, select}.
+	const [marked, setMarked] = useState(null);
 	const opts = useMemo(() => (C.char && idx ? availableOptions(idx, C.char.ruleset, C.policy) : null), [C.char?.ruleset, C.policy, idx]);
 	if (C.error) return <div className="alert alert-danger">{C.error}</div>;
 	if (!C.char || !C.result || !opts) return <Spinner label={t("common.loading")} />;
 	if (C.readOnly) return <div className="alert alert-warning">{t("sheet.readOnly")}</div>;
-	const ctx = {id, char: C.char, update: C.update, result: C.result, opts, policy: C.policy, canShop: C.canShop, leveling: C.leveling};
+	const ctx = {id, char: C.char, update: C.update, result: C.result, opts, policy: C.policy, canShop: C.canShop, leveling: C.leveling, onMark: setMarked};
 	const Step = {class: ClassStep, background: BackgroundStep, species: SpeciesStep, abilities: AbilitiesStep, equipment: EquipmentStep, spells: SpellsStep, details: DetailsStep, review: ReviewStep}[step] || ClassStep;
 	const ix = STEPS.indexOf(step);
 	return <div className="builder">
@@ -551,16 +556,21 @@ export function BuilderPage ({id, step: rawStep}) {
 			<div className="action-bar" role="navigation" aria-label={t("builder.stepNav")}>
 				<button className="btn" disabled={ix <= 0} onClick={() => navigate(`/c/${id}/build/${STEPS[ix - 1]}`)}>{"←"} {t("common.back")}</button>
 				<span className="action-bar__status" aria-live="polite">
-					{counts[step] && step !== "review"
+					{nudged === step && marked ? null : counts[step] && step !== "review"
 						? <button type="button" className="btn btn-sm btn-open" onClick={jumpToOpen}>{t("builder.openJump", {n: counts[step]})}</button>
 						: <span>{t("builder.stepOf", {n: ix + 1, total: STEPS.length})}</span>}
-					{nudged === step && counts[step] ? <span className="action-bar__hint">{t("builder.stillOpen")}</span> : null}
+					{nudged !== step ? null : marked ? <span className="action-bar__hint" data-testid="not-selected"><span>{t("builder.notSelected", {name: marked.name})}</span>
+						<button type="button" className="btn btn-sm btn-primary" onClick={() => {
+							marked.select();
+							setNudged(null);
+						}}>{t("builder.selectNow", {name: marked.name})}</button></span>
+						: counts[step] ? <span className="action-bar__hint">{t("builder.stillOpen")}</span> : null}
 				</span>
 				{/* After a change on an earlier step, "Finish" skips the other steps. Open decisions lead to the review step, which lists them. */}
-				{step !== "review" ? <button className="btn" title={t("builder.finishHelp")} onClick={() => navigate(open(C.result).length ? `/c/${id}/build/review` : `/c/${id}/sheet`)}>{t("builder.finish")}</button> : null}
+				{step !== "review" ? <button className="btn" title={t("builder.finishHelp")} onClick={() => navigate(open(C.result).length || counts.equipment ? `/c/${id}/build/review` : `/c/${id}/sheet`)}>{t("builder.finish")}</button> : null}
 				{ix < STEPS.length - 1
 					? <button className="btn btn-primary" onClick={() => {
-						if (counts[step] && step !== "review" && nudged !== step && jumpToOpen()) {
+						if (nudged !== step && (marked || (counts[step] && step !== "review" && jumpToOpen()))) {
 							setNudged(step);
 							return;
 						}

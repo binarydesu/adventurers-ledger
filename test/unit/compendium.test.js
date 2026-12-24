@@ -47,6 +47,15 @@ test("a source with monsters only is in the source list, so that it can be block
 	assert.ok(!closed.monsterIndex.some(m => m.k === "moss toad|monbrew"));
 });
 
+test("a source has a short name only where it is not the id", async () => {
+	const {dir} = await fixtureIndex();
+	const brew = {id: "b7", name: "Brew b7", data: {_meta: {sources: [{json: "MonBrew", full: "Monster Brew", abbreviation: "MB"}, {json: "PlainBrew", full: "Plain Brew"}]},
+		feat: ["MonBrew", "PlainBrew"].map(source => ({name: "Test Leap", source, entries: ["x"]}))}};
+	const {sources} = await buildCompendium(new DataLoader({dir}), [brew], () => {});
+	const short = new Map(sources.map(s => [s.id, s.abbreviation]));
+	assert.deepEqual(["MonBrew", "PlainBrew", "TST"].map(id => short.get(id)), ["MB", null, null]);
+});
+
 test("the age of a weapon stays in the data, the age of a species does not", async () => {
 	const {dir} = await fixtureIndex();
 	const gear = {id: "b6", name: "Brew b6", data: {_meta: {sources: [{json: "AgeBrew", full: "Age Brew"}]},

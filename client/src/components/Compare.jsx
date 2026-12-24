@@ -1,6 +1,7 @@
 // Compare entries side by side: species, variants, classes, subclasses, feats and other options.
 import {useMemo, useState} from "react";
 import {useT} from "../i18n/index.js";
+import {sourceText} from "../lib/source-text.js";
 import {useApp} from "../lib/app.jsx";
 import {compareRows, partsOf} from "../lib/compare.js";
 import {Entries, RenderString} from "./Entries.jsx";
@@ -43,7 +44,7 @@ export function CompareDialog ({title, options, start, chosen = [], entityOf, on
 			<thead><tr>{columns.map((c, i) => <th key={i} scope="col">
 				<span className="compare__pick">
 					<select value={c.key} aria-label={t("compare.column", {n: i + 1})} onChange={e => set(i, e.target.value)}>
-						{options.map(o => <option key={o.key} value={o.key} disabled={o.key !== c.key && keys.includes(o.key)}>{o.label}{o.source ? ` (${o.source})` : ""}</option>)}
+						{options.map(o => <option key={o.key} value={o.key} disabled={o.key !== c.key && keys.includes(o.key)}>{o.label}{o.source ? ` (${sourceText(idx, o.source)})` : ""}</option>)}
 					</select>
 					{columns.length > 2 ? <button type="button" className="btn btn-sm" aria-label={t("compare.remove", {n: i + 1})} onClick={() => setKeys(keys.filter((_, j) => j !== i))}>{"✕"}</button> : null}
 				</span>

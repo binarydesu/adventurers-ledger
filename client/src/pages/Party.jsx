@@ -25,6 +25,9 @@ import {BlocklistImport, countText} from "../components/BlocklistImport.jsx";
 import {defaultCoreSources, sourcesOfEdition, addSources} from "@shared/engine/sources.js";
 import {mergeIntoSourcePolicy} from "@shared/engine/blocklist.js";
 
+/** The groups of sources that 5etools knows. A source of any other group is in "Other". */
+const GROUP_LABELS = {core: "Core", supplement: "Supplements", setting: "Settings", "setting-alt": "Other settings", "supplement-alt": "Other supplements", adventure: "Adventures", ua: "Unearthed Arcana", other: "Other", homebrew: "Homebrew"};
+
 export function SourcePicker ({policy, onChange, ruleset}) {
 	const t = useT();
 	const {idx} = useApp();
@@ -38,13 +41,12 @@ export function SourcePicker ({policy, onChange, ruleset}) {
 	const groups = useMemo(() => {
 		const out = new Map();
 		for (const s of sources) {
-			const g = s.homebrew ? "homebrew" : s.group || "other";
+			const g = s.homebrew ? "homebrew" : Object.hasOwn(GROUP_LABELS, s.group || "") ? s.group : "other";
 			if (!out.has(g)) out.set(g, []);
 			out.get(g).push(s);
 		}
 		return [...out.entries()];
 	}, [sources]);
-	const groupLabel = {core: "Core", supplement: "Supplements", setting: "Settings", "supplement-alt": "Other supplements", adventure: "Adventures", ua: "Unearthed Arcana", other: "Other", homebrew: "Homebrew"};
 	/** A 5etools blocklist gives a party whole sources only. */
 	const planImport = parsed => {
 		// The server already hides these sources from every party.
@@ -83,8 +85,8 @@ export function SourcePicker ({policy, onChange, ruleset}) {
 			<BlocklistImport knownIds={(idx?.sources || []).map(s => s.id)} plan={planImport} />
 		</div>
 		{policy.mode !== "all" ? <div className="sources-list">{groups.map(([g, list]) => <div key={g}>
-			<div className="sources-group">{groupLabel[g] || g}</div>
-			{list.map(s => <label key={s.id} title={s.id}><input type="checkbox" checked={set.has(s.id.toLowerCase())} onChange={() => toggle(s.id)} /> {s.name} <span className="small muted">{s.id}{s.edition ? ` · ${s.edition}` : ""}</span></label>)}
+			<div className="sources-group">{GROUP_LABELS[g]}</div>
+			{list.map(s => <label key={s.id} title={s.id}><input type="checkbox" checked={set.has(s.id.toLowerCase())} onChange={() => toggle(s.id)} /> {s.name} <span className="small muted">{s.abbreviation || s.id}{s.edition ? ` · ${s.edition}` : ""}</span></label>)}
 		</div>)}</div> : null}
 	</div>;
 }
@@ -192,7 +194,7 @@ export function PartiesPage ({invite = ""}) {
 			}}>{t("blocked.leave")}</button>
 			<button type="button" className="btn btn-primary" onClick={() => navigate(`/party/${joined.party.id}`)}>{t("blocked.stay")}</button>
 		</>}>
-			<p>{blockedText(t, joined.parts)}</p>
+			<p>{blockedText(t, joined.parts, idx)}</p>
 			<p>{t("blocked.hint")}</p>
 		</Modal> : null}
 	</div>;
@@ -312,11 +314,13 @@ export function PartyPage ({id}) {
 					{SIGNALS.filter(([kind]) => kind !== "level" || !isGated(party.leveling)).map(([kind, icon]) => <button key={kind} type="button" title={t("signal.help")} onClick={() => signal(kind)}><Icon name={icon} />{t(`signal.send.${kind}`)}</button>)}
 					<p className="small muted more-menu__note">{t("signal.help")}</p>
 				</MoreMenu> : null}
-				{isDm || canLeave ? <MoreMenu>
-					{isDm ? <a href={`#/party/${id}/settings`}><Icon name="build" />{t("party.settings")}</a> : null}
-					{isDm && !STATIC ? <button type="button" onClick={() => setRenewing(true)}><Icon name="shuffle" />{t("party.newCode")}</button> : null}
-					{canLeave ? <button type="button" onClick={() => setLeaving(true)}><Icon name="leave" />{t("party.leave")}</button> : null}
+				{/* The table box of the static edition has the button for a new link, so the menu would have one entry only. */}
+				{isDm && STATIC ? <a className="btn btn-sm" href={`#/party/${id}/settings`}>{t("party.settings")}</a> : null}
+				{isDm && !STATIC ? <MoreMenu>
+					<a href={`#/party/${id}/settings`}><Icon name="build" />{t("party.settings")}</a>
+					<button type="button" onClick={() => setRenewing(true)}><Icon name="shuffle" />{t("party.newCode")}</button>
 				</MoreMenu> : null}
+				{canLeave ? <button type="button" className="btn btn-sm" onClick={() => setLeaving(true)}>{t("party.leave")}</button> : null}
 			</div>
 		</header>
 		{STATIC ? <TableBox partyId={id} table={table} onTable={setTable} /> : null}

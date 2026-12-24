@@ -12,6 +12,7 @@ import {randomName} from "@shared/engine/generators.js";
 import {entKey} from "@shared/util.js";
 import {classKey} from "@shared/engine/data-index.js";
 import {computeSummary} from "../lib/character.js";
+import {sourceText} from "../lib/source-text.js";
 import {STATIC} from "../lib/edition.js";
 import {importCharacterFile, importReportMessage} from "./Roster.jsx";
 import {IntField} from "../components/ui.jsx";
@@ -132,15 +133,15 @@ export function NewCharacterPage () {
 			{method === "quick" || method === "random" ? <div className="row mb">
 				<select value={lock.cls} onChange={e => setLock({...lock, cls: e.target.value})} aria-label={t("builder.step.class")}>
 					<option value="">{method === "random" ? t("new.anyClass") : `${t("builder.step.class")}...`}</option>
-					{sortBy(opts.classes).map(c => <option key={classKey(c)} value={classKey(c)}>{c.name} ({c.source})</option>)}
+					{sortBy(opts.classes).map(c => <option key={classKey(c)} value={classKey(c)}>{c.name} ({sourceText(idx, c.source)})</option>)}
 				</select>
 				<select value={lock.species} onChange={e => setLock({...lock, species: e.target.value})} aria-label={t("builder.step.species")}>
 					<option value="">{method === "random" ? t("new.anySpecies") : `${t("builder.step.species")}...`}</option>
-					{sortBy(opts.species.filter(r => !opts.olderSpecies.has(r))).map(r => <option key={entKey(r.name, r.source)} value={entKey(r.name, r.source)}>{r.name} ({r.source})</option>)}
+					{sortBy(opts.species.filter(r => !opts.olderSpecies.has(r))).map(r => <option key={entKey(r.name, r.source)} value={entKey(r.name, r.source)}>{r.name} ({sourceText(idx, r.source)})</option>)}
 				</select>
 				<select value={lock.bg} onChange={e => setLock({...lock, bg: e.target.value})} aria-label={t("builder.step.background")}>
 					<option value="">{method === "random" ? t("new.anyBackground") : `${t("builder.step.background")}...`}</option>
-					{sortBy(opts.backgrounds).map(b => <option key={entKey(b.name, b.source)} value={entKey(b.name, b.source)}>{b.name} ({b.source})</option>)}
+					{sortBy(opts.backgrounds).map(b => <option key={entKey(b.name, b.source)} value={entKey(b.name, b.source)}>{b.name} ({sourceText(idx, b.source)})</option>)}
 				</select>
 			</div> : null}
 			{method === "random" ? <label className="row small mb" style={{fontWeight: 400}}><input type="checkbox" checked={roll} onChange={e => setRoll(e.target.checked)} /> {t("new.rollStats")}</label> : null}

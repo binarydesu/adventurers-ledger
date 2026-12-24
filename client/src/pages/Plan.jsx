@@ -3,6 +3,7 @@
 import {useMemo, useState} from "react";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
+import {sourceText} from "../lib/source-text.js";
 import {navigate} from "../lib/router.js";
 import {useCharacter} from "../lib/character.js";
 import {Spinner} from "../components/ui.jsx";
@@ -87,7 +88,7 @@ export function PlanPage ({id}) {
 						{before.map(k => <option key={k} value={k}>{nameOf(k)}</option>)}
 						{others.length ? <optgroup label={t("levelup.newClass")}>{others.map(c => {
 							const text = requirementText(multiclassRequirement(c));
-							return <option key={classKey(c)} value={classKey(c)}>{c.name} ({c.source}){text ? ` — ${text}` : ""}</option>;
+							return <option key={classKey(c)} value={classKey(c)}>{c.name} ({sourceText(idx, c.source)}){text ? ` — ${text}` : ""}</option>;
 						})}</optgroup> : null}
 					</select>
 				</label>

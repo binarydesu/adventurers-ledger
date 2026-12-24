@@ -5,6 +5,7 @@ import {get, post, storage} from "./api.js";
 import {STATIC} from "./edition.js";
 import {createIndex} from "@shared/engine/data-index.js";
 import {rollDice} from "@shared/dice.js";
+import {readRolls, saveRolls} from "./dice-store.js";
 import {useT} from "../i18n/index.js";
 
 const AppContext = createContext(null);
@@ -24,7 +25,7 @@ export function AppProvider ({children}) {
 	const [dataError, setDataError] = useState(null);
 	const [toasts, setToasts] = useState([]);
 	const [diceLog, setDiceLog] = useState([]);
-	const [diceOpen, setDiceOpen] = useState(false);
+	const [diceOpen, setDiceOpen] = useState(false); // false, "last" (the newest roll only) or "all"
 	const [popover, setPopover] = useState(null);
 	const [night, setNight] = useState(() => storage.get("ledger.night", window.matchMedia?.("(prefers-color-scheme: dark)").matches || false));
 	const rollTarget = useRef(null); // {partyId, characterId, partyName}
@@ -110,7 +111,7 @@ export function AppProvider ({children}) {
 			if (window.matchMedia?.("(max-width: 800px)").matches) {
 				const total = entry.result?.total;
 				toast(`${label ? `${label}: ` : ""}${total ?? ""}${entry.result?.mode && entry.result.mode !== "normal" ? ` (${entry.result.mode})` : ""}`, "info");
-			} else setDiceOpen(true);
+			} else setDiceOpen(now => now || "last");
 			return entry;
 		} catch (e) {
 			toast(e.message, "error");
@@ -129,6 +130,16 @@ export function AppProvider ({children}) {
 	const pushRoll = useCallback(entry => {
 		setDiceLog(log => (log.some(e => e.id === entry.id) ? log : [entry, ...log].slice(0, 100)));
 	}, []);
+
+	// The log stays over a reload of this tab, for the same user only.
+	const userId = session?.user?.id ?? null;
+	const logOf = useRef(null);
+	useEffect(() => {
+		if (logOf.current !== userId) {
+			logOf.current = userId;
+			setDiceLog(userId == null ? [] : readRolls(userId));
+		} else if (userId != null) saveRolls(userId, diceLog);
+	}, [userId, diceLog]);
 
 	const value = useMemo(() => ({
 		session, setSession, reloadSession, idx, loadData, dataError, setIdx,

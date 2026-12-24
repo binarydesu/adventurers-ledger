@@ -4,6 +4,8 @@ import {fixtureIndex, seededRand} from "../helpers.mjs";
 import {answer, pick, fill, open, openByAge} from "../../shared/engine/decisions.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";
+import {equipmentMissing, replaceStartingEquipment} from "../../shared/engine/equipment.js";
+import {randomStartingEquipment} from "../../shared/engine/random-character.js";
 
 let idx;
 before(async () => {
@@ -290,4 +292,35 @@ test("openByAge: a level-up tells its own decisions from the ones that were open
 
 	// Without a change, everything that is open is older.
 	assert.deepEqual(openByAge(before, before), {fresh: [], older: open(before).map(d => d.id)});
+});
+
+test("fill: two lists do not give the same spell, and prepared spells still come from the spellbook", () => {
+	// This species gives one Wizard cantrip, and the class picks its cantrips from the same list.
+	const blank = {
+		...newCharacter({ruleset: "2024", name: "Twice"}),
+		species: {key: "oldling|ts1"},
+		background: {key: "sentinel|tst"},
+		choices: {"species:subrace": "oldling|ts1|high|ts1"},
+		levels: [{class: "wizard|tst", hp: null}],
+	};
+	for (let seed = 1; seed <= 40; seed++) {
+		const {result} = fill(blank, idx, {rand: seededRand(seed)});
+		assert.deepEqual(open(result).map(d => d.id), [], `seed ${seed}`);
+		const extra = result.choices.find(c => c.kind === "spell");
+		const cantrips = result.pools.find(p => p.id.endsWith(":cantrips"));
+		assert.ok(extra?.value.length && cantrips?.value.length, "the character has both lists");
+		assert.deepEqual(cantrips.value.filter(v => extra.value.includes(v)), [], `seed ${seed}`);
+	}
+});
+
+test("random starting equipment counts as starting equipment, so the builder can replace it", () => {
+	const none = {...fighter5(), inventory: [], currency: {}};
+	assert.equal(equipmentMissing(none, idx), true);
+	const some = randomStartingEquipment(none, idx, seededRand(2));
+	assert.equal(equipmentMissing(some, idx), false);
+	assert.deepEqual(some.startingGear.ids, some.inventory.map(e => e.id));
+	const again = replaceStartingEquipment(some, idx, []).char;
+	assert.deepEqual(again.inventory, [], "nothing of the first equipment stays");
+	assert.ok(Object.values(again.currency).every(v => !v));
+	assert.equal(equipmentMissing({...none, currency: {gp: 3}}, idx), false, "a character with money has made its choice");
 });

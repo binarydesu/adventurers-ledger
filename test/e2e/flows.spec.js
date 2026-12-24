@@ -22,6 +22,12 @@ const filterButton = scope => scope.getByRole("button", {name: /^Filter\b/});
 const groupChip = (group, value) => page.locator(".flist__group", {hasText: group}).getByRole("button", {name: value, exact: true});
 const doneButton = () => page.getByRole("button", {name: "Done", exact: true});
 
+/** An entry in the "More" menu of a character on the roster. */
+const cardMenu = async (card, name) => {
+	await card.getByRole("button", {name: /^More for/}).click();
+	return card.locator(".more-menu__list").getByRole("button", {name, exact: true});
+};
+
 /** A row of a class, species or background list, by its exact name. */
 const listRow = name => page.locator(".ld__row").filter({has: page.locator(".ld__name", {hasText: new RegExp(`^${name}$`)})});
 
@@ -95,6 +101,37 @@ test("sheet: inspiration is a button that lights up", async () => {
 test("dice rolls appear in the log", async () => {
 	await page.locator("button.stat--btn", {hasText: "Initiative"}).click();
 	await expect(page.locator(".dice-panel .roll").first()).toBeVisible();
+});
+
+test("the dice panel shows the newest roll, and the log stays over a reload", async () => {
+	const panel = page.locator(".dice-panel");
+	await page.locator("button.stat--btn", {hasText: "Initiative"}).click();
+	await page.locator("button.stat--btn", {hasText: "Initiative"}).click();
+	await expect(panel.locator(".roll")).toHaveCount(1);
+	expect((await panel.boundingBox()).height).toBeLessThan(140);
+	await panel.getByRole("button", {name: "Show all"}).click();
+	await expect(panel.locator(".roll")).toHaveCount(3);
+	await page.keyboard.press("Escape");
+	await expect(panel).toHaveCount(0);
+	await page.reload();
+	await page.getByRole("button", {name: "Dice log"}).click();
+	await expect(panel.locator(".roll")).toHaveCount(3);
+	// With a dialog open, Escape closes the dialog only.
+	await page.locator(".sheet-actions").getByRole("button", {name: "Short rest"}).click();
+	await expect(page.getByRole("dialog")).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+	await expect(panel).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(panel).toHaveCount(0);
+});
+
+test("sheet: the values of an attack look like the other values that roll", async () => {
+	const look = locator => locator.evaluate(el => getComputedStyle(el).color);
+	const hit = page.locator(".attack-cols .rollable").first();
+	expect(await look(hit)).toBe(await look(page.locator(".ability-save b").first()));
+	const box = await hit.boundingBox();
+	expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(24);
 });
 
 test("sheet: whole boxes roll, and the roll mode works without modifier keys", async () => {
@@ -1052,13 +1089,29 @@ test("guided builder shows steps and open decisions", async () => {
 	await page.fill("#nc-name", "Guided");
 	await page.getByRole("button", {name: "Create", exact: true}).click();
 	await expect(page.locator(".steps")).toBeVisible();
+	// "Next" does not drop a class that is only highlighted.
+	const next = page.locator(".action-bar").getByRole("button", {name: /Next/});
 	await listRow("Wizard").click();
-	await page.getByRole("button", {name: "Select"}).click();
+	await next.click();
+	await expect(page.getByTestId("not-selected")).toContainText("Wizard is not selected yet.");
+	await expect(page).toHaveURL(/build\/class/);
+	await page.getByRole("button", {name: "Select Wizard"}).click();
 	await expect(page.locator(".builder > .preview")).toContainText("Wizard 1");
+	await expect(page.getByTestId("not-selected")).toHaveCount(0);
+	// The skills of the class are still open, so "Next" shows them first.
+	await next.click();
+	await expect(page.locator(".action-bar__hint")).toContainText("Decisions are still open");
 	await page.locator(".steps a", {hasText: "Review"}).click();
 	await expect(page.getByText(/decisions are still open/)).toBeVisible();
+	await expect(page.locator(".checklist")).toContainText("Equipment: the starting equipment is not added");
+	await expect(page.getByRole("button", {name: "Open character sheet"})).toHaveCount(1);
 	await page.getByRole("button", {name: /Fill all open decisions randomly/}).click();
 	await expect(page.getByText("Everything is decided")).toBeVisible({timeout: 10_000});
+	await expect(page.locator(".steps .badge-open")).toHaveCount(0);
+	// The random equipment is starting equipment: the step offers to replace it, not to add more.
+	await page.locator(".steps a", {hasText: "Equipment"}).click();
+	await expect(page.getByTestId("equipment-count")).not.toHaveText("0 items");
+	await expect(page.getByRole("button", {name: "Replace starting equipment"})).toBeVisible();
 	// After a change on an earlier step, "Finish" opens the sheet without a walk through the other steps.
 	await page.locator(".steps a", {hasText: "Class"}).click();
 	await page.locator(".action-bar").getByRole("button", {name: "Finish", exact: true}).click();
@@ -1075,10 +1128,22 @@ test("builder: \"Finish\" shows the open decisions on the review step", async ()
 	await expect(page.locator(".action-bar").getByRole("button", {name: "Finish", exact: true})).toHaveCount(0);
 });
 
-test("roster: the whole card opens the sheet, and the actions are named icon buttons", async () => {
+test("roster: the whole card opens the sheet, and the rare actions are in a menu", async () => {
 	await page.goto("/#/");
 	const card = page.locator(".card", {hasText: "Ser Test"});
-	for (const name of ["Sheet", "Build", "Level up", "Print", "Clone", "Export (JSON file)", "Delete"]) await expect(card.getByRole("button", {name, exact: true})).toBeVisible();
+	for (const name of ["Sheet", "Build", "Party"]) await expect(card.getByRole("button", {name, exact: true})).toBeVisible();
+	await expect(card.getByRole("button", {name: "Delete", exact: true})).toHaveCount(0);
+	for (const name of ["Print", "Clone", "Export (JSON file)", "Export for Foundry VTT (actor file)", "Delete"]) {
+		const entry = await cardMenu(card, name);
+		await expect(entry).toBeVisible();
+		// The menu lies over the cards after it.
+		expect(await entry.evaluate(el => {
+			const box = el.getBoundingClientRect();
+			return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+		})).toBe(true);
+		await page.keyboard.press("Escape");
+		await expect(entry).toHaveCount(0);
+	}
 	await card.click({position: {x: 12, y: 12}});
 	await expect(page.locator(".sheet-name")).toHaveText("Ser Test");
 });
@@ -1086,7 +1151,7 @@ test("roster: the whole card opens the sheet, and the actions are named icon but
 test("foundry: export an actor file, import it again as a new character, then delete the copy", async () => {
 	await page.goto("/#/");
 	const card = page.locator(".card", {hasText: "Ser Test"});
-	const [download] = await Promise.all([page.waitForEvent("download"), card.getByRole("button", {name: "Export for Foundry VTT (actor file)", exact: true}).click()]);
+	const [download] = await Promise.all([page.waitForEvent("download"), cardMenu(card, "Export for Foundry VTT (actor file)").then(entry => entry.click())]);
 	expect(download.suggestedFilename()).toBe("Ser Test.foundry-actor.json");
 	const actor = JSON.parse(await fs.readFile(await download.path(), "utf8"));
 	expect(actor.type).toBe("character");
@@ -1097,7 +1162,7 @@ test("foundry: export an actor file, import it again as a new character, then de
 	await expect(page.locator(".sheet-name")).toHaveText("Foundry Copy");
 	await expect(page.getByText("Imported from Foundry VTT.")).toBeVisible();
 	await page.goto("/#/");
-	await page.locator(".card", {hasText: "Foundry Copy"}).getByRole("button", {name: "Delete", exact: true}).click();
+	await (await cardMenu(page.locator(".card", {hasText: "Foundry Copy"}), "Delete")).click();
 	await page.locator(".modal").getByRole("button", {name: "Delete", exact: true}).click();
 	await expect(page.locator(".card", {hasText: "Foundry Copy"})).toHaveCount(0);
 });
@@ -1627,6 +1692,12 @@ test("party with live dashboard and initiative tracker", async () => {
 	await page.locator("li", {hasText: "Test Goblin"}).getByRole("button", {name: "Add"}).click();
 	await expect(rows).toHaveCount(4);
 	await expect(page.getByText("0 of 4 have a value")).toBeVisible();
+	// Without values, the start asks first.
+	await page.getByRole("button", {name: "Start the fight"}).click();
+	await expect(page.getByRole("dialog")).toContainText("No value yet: 4 of 4.");
+	await expect(page.getByRole("dialog").getByRole("button", {name: "Roll them and start"})).toBeVisible();
+	await page.getByRole("dialog").getByRole("button", {name: "Cancel"}).click();
+	await expect(page.getByText("Before the fight")).toBeVisible();
 	await value("Anna").fill("12");
 	await value("Anna").press("Enter");
 	await expect(value("Ben")).toBeFocused();
@@ -1714,6 +1785,7 @@ test("party notes: the DM adds a note, hides it and shows it", async () => {
 	await page.getByRole("link", {name: "Friday Group"}).click();
 	await page.getByRole("link", {name: "Notes", exact: true}).click();
 	await expect(page.getByText("No notes yet.")).toBeVisible();
+	expect(await page.locator("summary", {hasText: "New note"}).evaluate(el => getComputedStyle(el, "::before").content)).toContain("▸");
 	await page.getByText("New note", {exact: true}).click();
 	await page.getByLabel("Title").fill("Recap <i>one</i>");
 	await page.getByLabel("Text").fill("You met in a tavern.");
@@ -1967,7 +2039,7 @@ test("encounters: suggest monsters, read the difficulty, keep loot, and send the
 	await expect(card.getByRole("button", {name: "Suggest loot"})).toBeVisible();
 
 	// The fight goes to the initiative list, with the characters of the group.
-	await card.getByRole("button", {name: "To the initiative"}).click();
+	await card.getByRole("button", {name: "Show to players in initiative"}).click();
 	const list = page.locator(".init-list");
 	for (const name of ["Test Goblin 1", "Test Goblin 2", "Test Goblin 3", "Ser Test"]) await expect(list.getByText(name, {exact: true})).toBeVisible();
 	await page.getByRole("button", {name: "Empty the list"}).click();
@@ -2073,6 +2145,8 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 	await expect(player.locator(".init-row", {hasText: "Pim Player"}).locator(".init-row__number")).toHaveText("18");
 	await expect(master.getByLabel("Initiative: Pim Player")).toHaveValue("18");
 	await master.getByRole("button", {name: "Start the fight"}).click();
+	// The other characters have no value yet.
+	await master.getByRole("dialog").getByRole("button", {name: "Start without them"}).click();
 	await expect(player.locator(".init-row.current")).toContainText("Pim Player");
 	await player.getByRole("button", {name: /Roll in the app/}).click();
 	await expect(player.locator(".init-mine")).toContainText(/Sent: -?\d+/);
@@ -2997,7 +3071,7 @@ test("inventory: packs unpack, items get own names, and own items have text and 
 	// A finger: a swipe over a row starts no drag. A short rest on the row does.
 	// An open dice log of an earlier roll would lie over the rows of a narrow window.
 	const dice = page.locator(".dice-panel");
-	if (await dice.count()) await dice.locator("button").first().click();
+	if (await dice.count()) await dice.getByRole("button", {name: "Close"}).click();
 	await expect(dice).toHaveCount(0);
 	await page.setViewportSize({width: 390, height: 844});
 	await noSideScrollNow();
@@ -3346,7 +3420,7 @@ test("spells and features: filter chips and the feature search", async () => {
 
 test("print view renders", async () => {
 	await page.goto("/#/");
-	await page.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Print"}).click();
+	await (await cardMenu(page.locator(".card", {hasText: "Ser Test"}), "Print")).click();
 	await expect(page.locator(".print .stats__name").first()).toContainText("Ser Test");
 });
 

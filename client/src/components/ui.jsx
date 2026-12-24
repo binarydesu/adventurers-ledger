@@ -1,6 +1,7 @@
 import {useId, useRef, useEffect, useState} from "react";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
+import {sourceText} from "../lib/source-text.js";
 
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
 
@@ -67,7 +68,7 @@ export function SourceBadge ({source}) {
 	const {idx} = useApp();
 	const s = idx?.sourceById.get(String(source || "").toLowerCase());
 	const cls = s?.homebrew ? "src-badge src-badge--brew" : s?.group === "ua" ? "src-badge src-badge--ua" : "src-badge";
-	return <span className={cls} title={s?.name || source}>{source}</span>;
+	return <span className={cls} title={s?.name || source}>{sourceText(idx, source)}</span>;
 }
 
 export function Portrait ({src, name, size}) {

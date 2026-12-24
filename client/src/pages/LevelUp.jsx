@@ -2,6 +2,7 @@
 import {useEffect, useMemo, useState} from "react";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
+import {sourceText} from "../lib/source-text.js";
 import {navigate} from "../lib/router.js";
 import {useCharacter} from "../lib/character.js";
 import {Spinner, DieIcon} from "../components/ui.jsx";
@@ -47,9 +48,10 @@ function lostText (t, result, {id, value}) {
 /** One choice that the new level lets the player replace: the old entry and the new one. */
 function SwapRow ({swap, value, onChange}) {
 	const t = useT();
+	const {idx} = useApp();
 	const name = t(swap.labelKey, swap.params);
 	const levels = [...new Set(swap.options.map(o => o.level ?? null))];
-	const option = o => <option key={o.value} value={o.value}>{o.label}{o.source ? ` (${o.source})` : ""}</option>;
+	const option = o => <option key={o.value} value={o.value}>{o.label}{o.source ? ` (${sourceText(idx, o.source)})` : ""}</option>;
 	return <div className="level-swap" data-testid="level-swap">
 		<span className="level-swap__label">{name}</span>
 		<select value={value?.from || ""} aria-label={t("levelup.swapFrom", {name})} onChange={e => onChange(e.target.value ? {from: e.target.value, to: value?.to || ""} : null)}>
@@ -190,7 +192,7 @@ export function LevelUpPage ({id}) {
 					<option value="">{"—"}</option>
 					{newClasses.map(c => {
 						const text = requirementText(multiclassRequirement(c));
-						return <option key={classKey(c)} value={classKey(c)}>{c.name} ({c.source}){text ? ` — ${text}` : ""}</option>;
+						return <option key={classKey(c)} value={classKey(c)}>{c.name} ({sourceText(idx, c.source)}){text ? ` — ${text}` : ""}</option>;
 					})}
 				</select>
 			</label> : null}

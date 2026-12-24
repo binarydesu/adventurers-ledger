@@ -95,6 +95,14 @@ export function equipmentTypeChoices (idx, ruleset, equipmentType) {
 
 export {newItemId};
 
+/** True while a character with starting equipment has neither items nor money: nothing was added yet. */
+export function equipmentMissing (char, idx) {
+	if (!char || !idx) return false;
+	const hasStart = idx.classes.get(char.levels?.[0]?.class)?.startingEquipment || idx.backgrounds.get(char.background?.key)?.startingEquipment;
+	const money = Object.values(char.currency || {}).some(v => Number(v) > 0);
+	return Boolean(hasStart) && !(char.inventory || []).length && !money;
+}
+
 /**
  * Put the starting equipment on a character. `parts` is a list of [startingEquipment, selection]. A second call
  * replaces the first one: it removes the items and takes back the money of the earlier call, and leaves

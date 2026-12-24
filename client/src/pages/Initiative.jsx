@@ -9,11 +9,12 @@ import {STATIC} from "../lib/edition.js";
 import {isAway, useTable} from "../lib/table.js";
 import {TableNotice} from "../components/TableBox.jsx";
 import {useT} from "../i18n/index.js";
+import {sourceText} from "../lib/source-text.js";
 import {usePartyEvents} from "../lib/live.js";
 import {navigate} from "../lib/router.js";
 import {currentHp} from "../lib/hp-input.js";
 import {InitSync} from "../lib/init-sync.js";
-import {Confirm, DieIcon, Icon, Spinner} from "../components/ui.jsx";
+import {Confirm, DieIcon, Icon, Modal, Spinner} from "../components/ui.jsx";
 import {HpField} from "../components/HpField.jsx";
 import {rollDice, d20Expr} from "@shared/dice.js";
 import {fmtMod} from "@shared/util.js";
@@ -89,7 +90,7 @@ function CombatantRow ({c, i, init, member, change, t}) {
 const NO_ENTRY = {name: "", init: "", bonus: "", hp: "", ac: ""};
 
 function AddPanels ({party, init, change, t}) {
-	const {toast} = useApp();
+	const {toast, idx} = useApp();
 	const [names, setNames] = useState("");
 	const [q, setQ] = useState("");
 	const [results, setResults] = useState([]);
@@ -158,7 +159,7 @@ function AddPanels ({party, init, change, t}) {
 			<input type="search" className="init-search" placeholder={t("init.searchMonster")} aria-label={t("init.searchMonster")} value={q} onChange={e => setQ(e.target.value)} />
 			<ul className="list-plain">{results.map(m => <li key={m.k}>
 				<Token path={m.token} />
-				<span className="grow">{m.name} <span className="small muted">CR {m.cr ?? "?"} · AC {m.ac ?? "?"} · HP {m.hp ?? "?"} · Init {fmtMod(m.init)} · {m.source}</span></span>
+				<span className="grow">{m.name} <span className="small muted">CR {m.cr ?? "?"} · AC {m.ac ?? "?"} · HP {m.hp ?? "?"} · Init {fmtMod(m.init)} · {sourceText(idx, m.source)}</span></span>
 				<button type="button" className="btn btn-sm" onClick={() => addMonsters(m.name, monsterFields(m))}>{t("common.add")}</button>
 			</li>)}</ul>
 			<form className="init-own" onSubmit={addEntry}>
@@ -179,11 +180,12 @@ function AddPanels ({party, init, change, t}) {
 
 function DmTracker ({party, init, change, net, t}) {
 	const [asking, setAsking] = useState(false);
+	const [starting, setStarting] = useState(false);
 	const list = init.combatants;
 	const running = isRunning(init);
 	const open = list.filter(c => c.init == null).length;
 	const members = new Map(party.members.map(m => [m.characterId, m]));
-	const rollOpen = () => change(now => {
+	const withRolls = now => {
 		const groups = new Map();
 		const values = {};
 		for (const c of now.combatants) {
@@ -193,7 +195,7 @@ function DmTracker ({party, init, change, net, t}) {
 			values[c.id] = value;
 		}
 		return setInits(now, values);
-	});
+	};
 	return <>
 		<div className="init-bar" data-running={running}>
 			{running ? <>
@@ -202,9 +204,9 @@ function DmTracker ({party, init, change, net, t}) {
 				<button type="button" className="btn btn-primary" disabled={!list.length} onClick={() => change(now => stepTurn(now, 1))}>{t("init.next")} {"→"}</button>
 			</> : <>
 				<span className="init-bar__state"><b>{t("init.before")}</b>{list.length ? <span>{open ? t("init.entered", {n: list.length - open, total: list.length}) : t("init.allEntered")}</span> : null}</span>
-				<button type="button" className="btn btn-primary" disabled={!list.length} onClick={() => change(startFight)}>{t("init.start")}</button>
+				<button type="button" className="btn btn-primary" disabled={!list.length} onClick={() => (open ? setStarting(true) : change(startFight))}>{t("init.start")}</button>
 			</>}
-			{open ? <button type="button" className="btn" onClick={rollOpen}><DieIcon /> {t("init.rollOpen", {n: open})}</button> : null}
+			{open ? <button type="button" className="btn" onClick={() => change(withRolls)}><DieIcon /> {t("init.rollOpen", {n: open})}</button> : null}
 			<span className="grow" />
 			{list.length > 1 ? <button type="button" className="btn" onClick={() => change(sortInitiative)}>{t("init.sort")}</button> : null}
 			{running ? <button type="button" className="btn" title={t("init.endHint")} onClick={() => change(endFight)}>{t("init.clear")}</button>
@@ -217,6 +219,19 @@ function DmTracker ({party, init, change, net, t}) {
 		</div></div>
 		{list.length ? <p className="small muted">{t("init.help")}</p> : null}
 		<AddPanels party={party} init={init} change={change} t={t} />
+		{starting ? <Modal title={t("init.start")} onClose={() => setStarting(false)} footer={<>
+			<button type="button" className="btn" onClick={() => setStarting(false)}>{t("common.cancel")}</button>
+			<button type="button" className="btn" onClick={() => {
+				change(startFight);
+				setStarting(false);
+			}}>{t("init.startAnyway")}</button>
+			<button type="button" className="btn btn-primary" onClick={() => {
+				change(now => startFight(withRolls(now)));
+				setStarting(false);
+			}}><DieIcon /> {t("init.rollAndStart")}</button>
+		</>}>
+			<p>{t("init.startOpen", {n: open, total: list.length})}</p>
+		</Modal> : null}
 		{asking ? <Confirm message={t("init.empty.ask")} onNo={() => setAsking(false)} onYes={() => {
 			change(now => ({...now, ...EMPTY_INITIATIVE}));
 			setAsking(false);

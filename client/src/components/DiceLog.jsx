@@ -1,4 +1,4 @@
-import {useState} from "react";
+import {useEffect, useState} from "react";
 import {useApp} from "../lib/app.jsx";
 import {isAway, useTable} from "../lib/table.js";
 import {useT} from "../i18n/index.js";
@@ -21,20 +21,33 @@ export function DiceLog () {
 	const {diceLog, diceOpen, setDiceOpen, roll, rollParty} = useApp();
 	const [table] = useTable(diceOpen ? rollParty?.id : null);
 	const [expr, setExpr] = useState("");
+	useEffect(() => {
+		if (!diceOpen) return undefined;
+		// An open dialog or menu takes the Escape key first. In the capture phase, it is still there.
+		const onKey = e => {
+			if (e.key === "Escape" && !document.querySelector(".modal, .more-menu__list")) setDiceOpen(false);
+		};
+		document.addEventListener("keydown", onKey, true);
+		return () => document.removeEventListener("keydown", onKey, true);
+	}, [diceOpen, setDiceOpen]);
 	if (!diceOpen) return null;
-	return <div className="dice-panel" role="complementary" aria-label={t("nav.dice")}>
+	// After a roll, the panel shows the newest roll only, so that it covers little of the page.
+	const all = diceOpen === "all";
+	const rolls = all ? diceLog : diceLog.slice(0, 1);
+	return <div className={`dice-panel${all ? "" : " dice-panel--last"}`} role="complementary" aria-label={t("nav.dice")}>
 		<div className="dice-panel__head">
 			<b className="grow">{t("dice.title")}</b>
+			{all ? null : <button type="button" className="btn btn-xs" onClick={() => setDiceOpen("all")}>{t("dice.showAll")}</button>}
 			<button className="plain-btn" aria-label={t("common.close")} onClick={() => setDiceOpen(false)}>{"✕"}</button>
 		</div>
-		<form className="row" style={{padding: "6px 8px"}} onSubmit={e => {
+		{all ? <form className="row" style={{padding: "6px 8px"}} onSubmit={e => {
 			e.preventDefault();
 			if (expr.trim()) roll({expression: expr.trim(), label: expr.trim()});
 		}}>
 			<input type="text" value={expr} onChange={e => setExpr(e.target.value)} placeholder={t("dice.expression")} className="grow" maxLength={80} aria-label={t("dice.expression")} />
 			<button className="btn btn-sm btn-primary">{t("common.roll")}</button>
-		</form>
-		<div className="small muted" style={{padding: "0 8px 4px"}}>{!rollParty ? t("dice.local") : isAway(table) ? t("dice.tableClosed") : t("dice.toParty", {party: rollParty.name})}</div>
-		<div className="dice-panel__body">{diceLog.length ? diceLog.map(e => <RollEntry key={e.id} e={e} />) : <p className="muted">{t("dice.empty")}</p>}</div>
+		</form> : null}
+		<div className="small muted" style={{padding: all ? "0 8px 4px" : "6px 8px 4px"}}>{!rollParty ? t("dice.local") : isAway(table) ? t("dice.tableClosed") : t("dice.toParty", {party: rollParty.name})}</div>
+		<div className="dice-panel__body">{rolls.length ? rolls.map(e => <RollEntry key={e.id} e={e} />) : <p className="muted">{t("dice.empty")}</p>}</div>
 	</div>;
 }

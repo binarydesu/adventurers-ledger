@@ -132,7 +132,6 @@ test("a closed table says so, and the player can leave without it", async () => 
 	await player.goBack();
 	await player.reload();
 	await expect(player.locator(".party-head__name")).toHaveText("The Testers");
-	await player.getByRole("button", {name: "More"}).first().click();
 	await player.getByRole("button", {name: "Leave party"}).click();
 	await player.getByRole("dialog").getByRole("button", {name: "Leave party"}).click();
 	await expect(player.getByText("You are in no party yet.")).toBeVisible();

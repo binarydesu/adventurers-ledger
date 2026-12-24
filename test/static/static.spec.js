@@ -63,6 +63,20 @@ test("quick build makes a character", async () => {
 	await expect(page.locator(".sheet-name")).toHaveText("Ser Static");
 });
 
+test("on a phone, the bar of the builder stays at the lower edge of the window", async () => {
+	const sheet = page.url();
+	const size = page.viewportSize();
+	await page.setViewportSize({width: 390, height: 600});
+	await page.goto(sheet.replace(/\/sheet.*$/, "/build/class"));
+	await page.getByRole("button", {name: "Change"}).click();
+	const bar = page.locator(".action-bar");
+	await expect(bar).toBeInViewport({ratio: 1});
+	expect(await page.evaluate(() => document.scrollingElement.scrollHeight)).toBeGreaterThan(700);
+	expect(await bar.evaluate(el => Math.round(innerHeight - el.getBoundingClientRect().bottom))).toBeLessThanOrEqual(1);
+	await page.setViewportSize(size);
+	await page.goto(sheet);
+});
+
 test("a change of the sheet is still there after a reload", async () => {
 	const cur = page.getByLabel("Current", {exact: true});
 	const max = Number((await page.locator(".hp-max").textContent()).replace("/", "").trim());
@@ -106,6 +120,7 @@ test("save all to a file, delete, and load the file again", async () => {
 	await load(Buffer.from(JSON.stringify(saved)));
 	await expect(page.getByText("0 added, 0 updated, 1 kept as they are.")).toBeVisible();
 
+	await page.locator(".card").getByRole("button", {name: /^More for/}).click();
 	await page.locator(".card").getByRole("button", {name: "Delete"}).click();
 	await page.getByRole("dialog").getByRole("button", {name: "Delete", exact: true}).click();
 	await expect(page.getByText("No characters yet.")).toBeVisible();
@@ -123,6 +138,7 @@ test("save all to a file, delete, and load the file again", async () => {
 	await load(Buffer.from(JSON.stringify({...saved.characters[0].data, name: "Ser Single"})));
 	await expect(page.getByText("Ser Single is in your roster now.")).toBeVisible();
 	await expect(page.locator(".card__name")).toHaveText(["Ser Static", "Ser Single"].sort());
+	await page.locator(".card", {hasText: "Ser Single"}).getByRole("button", {name: /^More for/}).click();
 	await page.locator(".card", {hasText: "Ser Single"}).getByRole("button", {name: "Delete"}).click();
 	await page.getByRole("dialog").getByRole("button", {name: "Delete", exact: true}).click();
 	await expect(page.locator(".card__name")).toHaveText(["Ser Static"]);

@@ -180,6 +180,20 @@ export function fitsCaps (picked, value, caps) {
 	return (caps || []).every(cap => !cap.values.includes(value) || picked.filter(v => cap.values.includes(v)).length < cap.limit);
 }
 
+/** The keys of all spells that a character has: from its Answers and from what its features give. */
+function spellsOf (result) {
+	const keys = new Set([...result.choices, ...result.pools].filter(d => d.kind === "spell").flatMap(d => d.value ?? []));
+	const {classes, other} = result.sheet.spellcasting;
+	for (const g of [...other, ...classes.flatMap(b => b.grants)]) keys.add(g.key);
+	return keys;
+}
+
+/** The values without those in `taken`, if they are enough. Prepared spells come from the spellbook, so there they are not. */
+function freshOnly (values, need, taken) {
+	const fresh = values.filter(v => !taken.has(v));
+	return fresh.length >= need ? fresh : values;
+}
+
 /** Up to `need` random values that keep the caps of a Pool, given what is picked already. */
 function pickWithin (remaining, need, picked, caps, rand) {
 	const out = [];
@@ -192,6 +206,7 @@ function pickWithin (remaining, need, picked, caps, rand) {
 
 /**
  * Fill open Decisions with random valid Answers. A Decision can unlock another one, so this repeats until none is open.
+ * A spell that the character has is not picked again from another list.
  * With `ids`, only those Decisions change, and each one is cleared first (a re-roll). "abilities" rolls new scores.
  * `opts`: `{ids, rand, sourcePolicy}`. Returns `{char, result}` like `answer`.
  */
@@ -206,6 +221,7 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 		const res = run(char, idx, {sourcePolicy});
 		let changed = false;
 		const primary = classAbilityPriority(idx.classes.get(char.levels?.[0]?.class));
+		const taken = spellsOf(res);
 		for (const c of res.choices) {
 			if (!c.missing || (only && !only.has(c.id))) continue;
 			if (c.id === "abilities") {
@@ -218,8 +234,14 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 			} else if (c.id === "species" || c.id === "background" || c.id === "class") {
 				if (fillPick(char, c.id, idx, sourcePolicy ?? char.sourcePolicy, rand)) changed = true;
 			} else {
-				const v = randomChoiceValue(c, {...res, idx}, primary, rand);
+				let offered = c;
+				if (c.kind === "spell") {
+					const allowed = new Set(freshOnly(c.options.map(o => o.value), asksFor(c), taken));
+					offered = {...c, options: c.options.filter(o => allowed.has(o.value))};
+				}
+				const v = randomChoiceValue(offered, {...res, idx}, primary, rand);
 				if (v === undefined) continue;
+				if (c.kind === "spell") for (const key of [v].flat()) taken.add(key);
 				if (c.storage === "subclasses") char.subclasses[c.id.slice("subclass:".length)] = v;
 				else char.choices[c.id] = v;
 				changed = true;
@@ -228,13 +250,15 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 		for (const p of res.pools) {
 			if (!p.missing || (only && !only.has(p.id))) continue;
 			const need = Math.min(p.limit, p.options.length) - p.value.length;
-			const remaining = p.options.map(o => o.value).filter(v => !p.value.includes(v));
+			const left = p.options.map(o => o.value).filter(v => !p.value.includes(v));
+			const remaining = p.kind === "spell" ? freshOnly(left, need, taken) : left;
 			if (need <= 0 || !remaining.length) continue;
 			// A species with usual traits gets these. Random traits would make no typical member of the species.
 			const usual = (p.suggested || []).filter(v => !p.value.includes(v)).slice(0, need);
 			const added = usual.length === need ? usual : p.caps?.length ? pickWithin(remaining, need, p.value, p.caps, rand) : pickMany(remaining, need, rand);
 			if (!added.length) continue;
 			char.pools[p.id] = [...p.value, ...added];
+			if (p.kind === "spell") for (const key of added) taken.add(key);
 			changed = true;
 		}
 		if (!changed) break;

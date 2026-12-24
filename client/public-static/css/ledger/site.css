@@ -23,6 +23,11 @@
 }
 
 /* The app takes the width of the menu above it, and the whole width on a small screen. */
+/* On a small screen, the site scrolls the window and not this box. With "overflow: auto" here, the bars of the app
+   that must stay in view would scroll away. */
+@media screen and (width <= 991px) {
+	.viewport-wrapper { overflow: visible; }
+}
 .ledger-page { width: 100%; max-width: 1170px; padding: 0; }
 .ledger-page #ledger-app { background: none; }
 @media (min-width: 1200px) {

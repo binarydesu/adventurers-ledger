@@ -37,7 +37,7 @@ function Nav ({route}) {
 		{STATIC ? null : link("/homebrew", "homebrew", t("nav.homebrew"))}
 		{session?.user?.role === "admin" ? <>{link("/users", "users", t("nav.users"))}{link("/admin", "admin", t("nav.admin"))}</> : null}
 		<span className="spacer" />
-		<button className="nav-btn" onClick={() => setDiceOpen(!diceOpen)}><DieIcon /> {t("nav.dice")}</button>
+		<button className="nav-btn" aria-expanded={diceOpen === "all"} onClick={() => setDiceOpen(diceOpen === "all" ? false : "all")}><DieIcon /> {t("nav.dice")}</button>
 		{STATIC ? null : <><button className="nav-btn" onClick={() => setNight(!night)}>{night ? t("nav.day") : t("nav.night")}</button>
 		<a href="#/account" className={route.name === "account" ? "active" : ""}>{session?.user?.username}</a>
 		<button className="nav-btn" onClick={async () => {

@@ -294,7 +294,7 @@ function Planner ({party, onParty, drops, onDrop}) {
 				</button>
 				<Rating result={result} t={t} />
 				<span className="grow" />
-				<button type="button" className="btn btn-sm btn-primary" disabled={!result.count || sending} onClick={() => toInitiative(encounter)}>{t("enc.toInitiative")}</button>
+				<button type="button" className="btn btn-sm btn-primary" disabled={!result.count || sending} title={t("enc.toInitiativeHelp")} onClick={() => toInitiative(encounter)}>{t("enc.toInitiative")}</button>
 				<button type="button" className="btn btn-sm" aria-label={t("loot.deleteName", {name: encounter.name})} title={t("loot.deleteName", {name: encounter.name})} onClick={() => setRemoving(encounter)}><Icon name="trash" size={15} /></button>
 			</div>
 			{shown ? <div className="loot__body">

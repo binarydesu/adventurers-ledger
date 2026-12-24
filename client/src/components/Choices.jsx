@@ -10,6 +10,7 @@ import {fitsCaps, answer, fill} from "@shared/engine/decisions.js";
 import {ABILITIES, summarizeEntries} from "@shared/util.js";
 import {getAnyItem, getSubclassFeature} from "@shared/engine/data-index.js";
 import {spellLevelLabel} from "../lib/format.js";
+import {sourceText} from "../lib/source-text.js";
 import {FilterList, featColumns, featFilterDefs, featRow, optionalFeatureColumns, optionalFeatureFilterDefs, optionalFeatureRow, spellColumns, spellFilterDefs, spellRow} from "./FilterList.jsx";
 
 // Lists with more options than this use the 5etools-style filter list instead of buttons.
@@ -91,7 +92,7 @@ function EntityChoice ({choice, onSet}) {
 		{variants ? <div className="chips" role="group" aria-label={t(choice.labelKey, choice.params)}>{choice.options.map(o => <button type="button" key={o.value} className={`chip${o.value === current ? " on" : ""}`} aria-pressed={o.value === current}
 			title={o.source || undefined} onClick={() => onSet(o.value === current && choice.optional ? null : o.value)}>{optLabel(o, t)}</button>)}</div> : <select value={current || ""} onChange={e => onSet(e.target.value || null)} aria-label={t(choice.labelKey, choice.params)}>
 			<option value="">{"—"}</option>
-			{choice.options.map(o => <option key={o.value} value={o.value}>{optLabel(o, t)}{o.source ? ` (${o.source})` : ""}</option>)}
+			{choice.options.map(o => <option key={o.value} value={o.value}>{optLabel(o, t)}{o.source ? ` (${sourceText(idx, o.source)})` : ""}</option>)}
 		</select>}
 		{current ? <button type="button" className="btn btn-xs" onClick={() => {
 			const ent = lookup(current);
@@ -113,6 +114,7 @@ function subclassEntries (idx, sc) {
 
 function PickChoice ({choice, onSet}) {
 	const t = useT();
+	const {idx} = useApp();
 	const value = choice.value || [];
 	const count = choice.count || 1;
 	if ((choice.kind === "spell" || choice.kind === "feat" || choice.kind === "optionalfeature") && choice.options.length > LIST_THRESHOLD) {
@@ -131,7 +133,7 @@ function PickChoice ({choice, onSet}) {
 			onSet(next.filter(Boolean));
 		}} aria-label={`${t(choice.labelKey, choice.params)} ${i + 1}`}>
 			<option value="">{"—"}</option>
-			{choice.options.map(o => <option key={o.value} value={o.value} title={o.summary || undefined} disabled={o.value !== v && slots.includes(o.value)}>{optLabel(o, t)}{o.source ? ` (${o.source})` : ""}</option>)}
+			{choice.options.map(o => <option key={o.value} value={o.value} title={o.summary || undefined} disabled={o.value !== v && slots.includes(o.value)}>{optLabel(o, t)}{o.source ? ` (${sourceText(idx, o.source)})` : ""}</option>)}
 		</select>)}</div>;
 	}
 	return <div className="chips">{choice.options.map(o => {
@@ -180,6 +182,7 @@ function AbilityChoice ({choice, onSet}) {
 
 function AsiChoice ({choice, onSet}) {
 	const t = useT();
+	const {idx} = useApp();
 	const v = choice.value || {mode: "asi", bonuses: {}};
 	const feats = choice.options.filter(o => o.value !== "asi");
 	const bonuses = v.mode === "asi" ? v.bonuses || {} : {};
@@ -200,7 +203,7 @@ function AsiChoice ({choice, onSet}) {
 			? <ChosenAndList options={feats} value={v.feat ? [v.feat] : []} limit={1} kind="feat" startOpen={!v.feat} onToggle={f => onSet({mode: "feat", feat: f === v.feat ? null : f})} />
 			: <select value={v.feat || ""} onChange={e => onSet({mode: "feat", feat: e.target.value || null})}>
 				<option value="">{"—"}</option>
-				{feats.map(o => <option key={o.value} value={o.value}>{optLabel(o, t)} ({o.source})</option>)}
+				{feats.map(o => <option key={o.value} value={o.value}>{optLabel(o, t)} ({sourceText(idx, o.source)})</option>)}
 			</select>) : <div className="row">{[0, 1].map(i => <label key={i} className="row small">+1
 			<select value={picks[i] || ""} onChange={e => setPick(i, e.target.value)}>
 				<option value="">{"—"}</option>
