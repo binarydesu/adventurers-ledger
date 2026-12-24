@@ -32,7 +32,7 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
 - Custom background: the 2024 rules from the Dungeon Master's Guide, or the 2014 rules from the
   Player's Handbook. In the 2024 rules, species from older books give no ability score increases.
 - Level up from 1 to 20, with multiclassing, subclasses, feats, ability score increases, invocations,
-  metamagic, maneuvers and weapon mastery.
+  metamagic, maneuvers and weapon mastery. A plan holds the choices for later levels until you reach them.
 - Feature choices such as Divine Order or Hunter's Prey are decisions in the builder. Optional class
   features (for example from Tasha's Cauldron of Everything) can be switched on per character. The builder
   says where they come from and which standard feature they replace (Favored Foe replaces Favored Enemy).
@@ -52,6 +52,8 @@ The Dungeon Master sees the party live and runs initiative. The app installs lik
   party treasury after the fight. Players open the bags and claim what is inside.
 - Encounter planner: the game master puts monsters against the group and sees how hard the fight is. The app
   suggests monsters and loot from your data, and sends the fight to the initiative tracker.
+- Levels: the game master lets the players level up freely, releases each level, or gives experience points. The
+  level-up button lights up when a level is open.
 - An equipment shop for the game master in the builder: buy items with the coins of the
   character, at the prices of your data. Players do not see the shop.
 - Printable character sheet and a PDF download of the sheet (the browser builds the file).

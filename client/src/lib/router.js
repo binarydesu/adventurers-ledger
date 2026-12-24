@@ -8,6 +8,7 @@ const ROUTES = [
 	["/c/:id/build", "build"],
 	["/c/:id/sheet", "sheet"],
 	["/c/:id/levelup", "levelup"],
+	["/c/:id/plan", "plan"],
 	["/c/:id/print", "print"],
 	["/parties", "parties"],
 	["/party/:id/initiative", "initiative"],

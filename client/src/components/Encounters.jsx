@@ -5,6 +5,7 @@ import {get, post, put, del, storage} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
+import {AwardDialog} from "./Levels.jsx";
 import {useSavedList} from "../lib/saved-list.js";
 import {useGameTables} from "../lib/game-tables.js";
 import {allowedMonsters} from "../lib/monster-list.js";
@@ -171,7 +172,7 @@ export function Encounters ({active, ...props}) {
 	return seen || active ? <Planner {...props} /> : null;
 }
 
-function Planner ({party, drops, onDrop}) {
+function Planner ({party, onParty, drops, onDrop}) {
 	const t = useT();
 	const {toast, idx} = useApp();
 	const base = `/api/parties/${party.id}/encounters`;
@@ -186,6 +187,7 @@ function Planner ({party, drops, onDrop}) {
 	const [reading, setReading] = useState(null);
 	const [removing, setRemoving] = useState(null);
 	const [sending, setSending] = useState(false);
+	const [award, setAward] = useState(null);
 
 	if (error) return <div className="alert alert-danger" role="alert">{error} <button type="button" className="btn btn-sm" onClick={retry}>{t("common.retry")}</button></div>;
 	if (!list || !tables || !entries) return <p><Spinner label={t("common.loading")} /></p>;
@@ -302,6 +304,7 @@ function Planner ({party, drops, onDrop}) {
 				<div className="row wrap enc__buttons">
 					<button type="button" className="btn btn-sm" onClick={() => setAdding(encounter.id)}>+ {t("enc.addMonster")}</button>
 					{canSuggest ? <button type="button" className="btn btn-sm" aria-expanded={suggest} onClick={() => setSuggesting({...suggesting, [encounter.id]: !suggest})}>{t("enc.suggest")}</button> : null}
+					{party.leveling?.mode === "xp" && result.xp && party.members.length ? <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setAward({xp: result.xp, share: true, absent: encounter.absent, guests: encounter.guests.length})}>{t("enc.giveXp")}</button> : null}
 				</div>
 				{suggest ? <Suggestions entries={entries} levels={levels} party={party} tables={tables} hasMonsters={monsters.length > 0} onRead={setReading} t={t}
 					onUse={picked => save(encounter.id, () => ({monsters: picked.map(m => asRow(m, m.count))}))} /> : null}
@@ -333,6 +336,7 @@ function Planner ({party, drops, onDrop}) {
 		</div>
 		{editing ? <AddMonsters encounter={editing} onAdd={m => addMonster(editing.id, m)} onClose={() => setAdding(null)} t={t} /> : null}
 		{reading ? <MonsterModal k={reading} onClose={() => setReading(null)} /> : null}
+		{award ? <AwardDialog party={party} start={award} onParty={onParty} onClose={() => setAward(null)} /> : null}
 		{removing ? <Confirm message={t("enc.deleteConfirm", {name: removing.name})} onNo={() => setRemoving(null)} onYes={() => {
 			queue(() => del(`${base}/${removing.id}`));
 			setRemoving(null);

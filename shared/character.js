@@ -8,6 +8,7 @@ import {ACTION_TYPES} from "./engine/actions.js";
 import {FAVORITE_RE} from "./engine/favorites.js";
 import {cleanCrest} from "./crest.js";
 import {PICTURES, cleanAvatar} from "./avatar.js";
+import {MAX_XP} from "./leveling.js";
 import {EFFECT_DICE_RE, isRollTarget} from "./engine/roll-mods.js";
 
 export const SCHEMA_VERSION = 1;
@@ -206,6 +207,46 @@ function validateActionList (a) {
 	return hidden.length || added.length ? {hidden, added} : null;
 }
 
+/** The build of a character or of its plan: class levels, subclasses and the answers. `at` names the part for the errors. */
+function validateBuild (c, at = "") {
+	const out = {};
+	if (!Array.isArray(c.levels ?? [])) throw new ValidationError("must be an array", `${at}levels`);
+	if ((c.levels || []).length > LIMITS.levels) throw new ValidationError("too many levels", `${at}levels`);
+	out.levels = (c.levels || []).map((l, i) => {
+		if (!isObj(l)) throw new ValidationError("invalid level", `${at}levels[${i}]`);
+		return {class: key(l.class, `${at}levels[${i}].class`), hp: l.hp == null ? null : int(l.hp, 1, 20, `${at}levels[${i}].hp`)};
+	});
+
+	out.subclasses = {};
+	if (isObj(c.subclasses)) {
+		const entries = Object.entries(c.subclasses);
+		if (entries.length > 20) throw new ValidationError("too many subclasses", `${at}subclasses`);
+		for (const [k, v] of entries) out.subclasses[key(k, `${at}subclasses`)] = key(v, `${at}subclasses.${k}`);
+	}
+
+	out.choices = {};
+	if (isObj(c.choices)) {
+		const entries = Object.entries(c.choices);
+		if (entries.length > LIMITS.choices) throw new ValidationError("too many choices", `${at}choices`);
+		for (const [k, v] of entries) {
+			if (k.length > 200 || k === "__proto__") throw new ValidationError("invalid choice id", `${at}choices`);
+			out.choices[k] = choiceValue(v, `${at}choices.${k}`);
+		}
+	}
+
+	out.pools = {};
+	if (isObj(c.pools)) {
+		const entries = Object.entries(c.pools);
+		if (entries.length > LIMITS.pools) throw new ValidationError("too many pools", `${at}pools`);
+		for (const [k, v] of entries) {
+			if (k.length > 200 || k === "__proto__") throw new ValidationError("invalid pool id", `${at}pools`);
+			if (!Array.isArray(v) || v.length > LIMITS.poolItems) throw new ValidationError("invalid pool", `${at}pools.${k}`);
+			out.pools[k] = v.map((x, i) => key(x, `${at}pools.${k}[${i}]`));
+		}
+	}
+	return out;
+}
+
 /**
  * Validate and normalise a character document. Unknown properties are dropped.
  * Returns a clean copy; throws ValidationError on invalid input.
@@ -233,39 +274,13 @@ export function validateCharacter (input) {
 	out.background = {key: key(c.background?.key, "background.key")};
 	if (c.background?.customName != null && c.background.customName !== "") out.background.customName = str(c.background.customName, 80, "background.customName");
 
-	if (!Array.isArray(c.levels ?? [])) throw new ValidationError("must be an array", "levels");
-	if ((c.levels || []).length > LIMITS.levels) throw new ValidationError("too many levels", "levels");
-	out.levels = (c.levels || []).map((l, i) => {
-		if (!isObj(l)) throw new ValidationError("invalid level", `levels[${i}]`);
-		return {class: key(l.class, `levels[${i}].class`), hp: l.hp == null ? null : int(l.hp, 1, 20, `levels[${i}].hp`)};
-	});
+	Object.assign(out, validateBuild(c));
 
-	out.subclasses = {};
-	if (isObj(c.subclasses)) {
-		const entries = Object.entries(c.subclasses);
-		if (entries.length > 20) throw new ValidationError("too many subclasses", "subclasses");
-		for (const [k, v] of entries) out.subclasses[key(k, "subclasses")] = key(v, `subclasses.${k}`);
-	}
-
-	out.choices = {};
-	if (isObj(c.choices)) {
-		const entries = Object.entries(c.choices);
-		if (entries.length > LIMITS.choices) throw new ValidationError("too many choices", "choices");
-		for (const [k, v] of entries) {
-			if (k.length > 200 || k === "__proto__") throw new ValidationError("invalid choice id", "choices");
-			out.choices[k] = choiceValue(v, `choices.${k}`);
-		}
-	}
-
-	out.pools = {};
-	if (isObj(c.pools)) {
-		const entries = Object.entries(c.pools);
-		if (entries.length > LIMITS.pools) throw new ValidationError("too many pools", "pools");
-		for (const [k, v] of entries) {
-			if (k.length > 200 || k === "__proto__") throw new ValidationError("invalid pool id", "pools");
-			if (!Array.isArray(v) || v.length > LIMITS.poolItems) throw new ValidationError("invalid pool", `pools.${k}`);
-			out.pools[k] = v.map((x, i) => key(x, `pools.${k}[${i}]`));
-		}
+	// What the player plans for the levels to come (shared/engine/plan.js). Only a character with a plan gets the field.
+	if (c.plan != null) {
+		if (!isObj(c.plan)) throw new ValidationError("must be an object", "plan");
+		const plan = validateBuild(c.plan, "plan.");
+		if (plan.levels.length || Object.keys(plan.choices).length || Object.keys(plan.pools).length || Object.keys(plan.subclasses).length) out.plan = plan;
 	}
 
 	// The spells that were copied into a spellbook, for each class. Only a character with such spells gets the field.
@@ -472,6 +487,8 @@ export function validateState (s, owner = null) {
 	out.exhaustion = int(st.exhaustion ?? 0, 0, 10, "state.exhaustion");
 	out.concentration = st.concentration == null ? null : key(st.concentration, "state.concentration");
 	out.inspiration = bool(st.inspiration);
+	// Only a character that counts experience points gets the field.
+	if (st.xp != null) out.xp = int(st.xp, 0, MAX_XP, "state.xp");
 	if (Array.isArray(st.activeEffects)) {
 		if (st.activeEffects.length > LIMITS.effects) throw new ValidationError("too many effects", "state.activeEffects");
 		out.activeEffects = [...new Set(st.activeEffects.filter(id => typeof id === "string" && NOTE_ID_RE.test(id)))];

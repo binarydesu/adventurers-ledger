@@ -49,6 +49,23 @@ function perLevel (rows, width) {
 	return out.length === LEVELS ? out : null;
 }
 
+/**
+ * The experience points of the levels 1 to 20, or null. The books print the columns in another order: the level counts
+ * from 1, and the points start at 0 and always grow.
+ */
+function levelSteps (rows) {
+	const cells = list(rows).slice(0, LEVELS).map(row => list(row).map(number));
+	const columns = (cells[0] || []).map((_, i) => cells.map(row => row[i]));
+	const steps = columns.find(c => c[0] === 0 && c.every((n, i) => n != null && (!i || n > c[i - 1])));
+	return cells.length === LEVELS && columns.some(c => c.every((n, i) => n === i + 1)) && steps ? steps : null;
+}
+
+/** The experience points of each level for both rules versions. Without the book of one version, the other one counts. */
+export function levelXp ({xphb, phb}) {
+	const [one, classic] = [xphb, phb].map(book => levelSteps(tablesOf(book).get("character advancement")));
+	return {2024: one || classic, 2014: classic || one};
+}
+
 /** [[CR, XP]]. Some books print two pairs side by side. */
 function xpByCr (rows) {
 	const out = new Map();

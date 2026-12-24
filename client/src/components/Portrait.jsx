@@ -3,7 +3,7 @@
 import {useDeferredValue, useRef, useState} from "react";
 import {useT} from "../i18n/index.js";
 import {DieIcon, Icon, Modal} from "./ui.jsx";
-import {AvatarPicture} from "./Avatar.jsx";
+import {AvatarPart, AvatarPicture} from "./Avatar.jsx";
 import {CrestPicture, TINCTURES} from "./Crest.jsx";
 import {AVATAR_PALETTE} from "../lib/avatar-art.js";
 import {CREST_PARTS, PART_NAMES, crestFor, shuffleCrest} from "@shared/crest.js";
@@ -121,7 +121,7 @@ function Swatches ({edit, part, name, colors, labelOf}) {
 	</span>;
 }
 
-/** Each value of a part is a small picture of the own character with this value. */
+/** Each button shows only the part that it changes, with its name. The large picture shows the whole character. */
 function AvatarEditor ({edit}) {
 	const t = useT();
 	const [group, setGroup] = useState("head");
@@ -140,7 +140,7 @@ function AvatarEditor ({edit}) {
 				return <div key={part} className="avatar-part" data-part={part}>
 					<div className="avatar-part__head"><span className="crest-part__name">{name}</span><LockButton edit={edit} part={part} name={name} /></div>
 					{isColor ? <Swatches edit={edit} part={part} name={name} colors={AVATAR_PALETTE[part]} labelOf={v => t(`avatar.color.${v}`)} />
-						: <div className="avatar-tiles" role="group" aria-label={name}>{AVATAR_PARTS[part].map(v => <button key={v} type="button" className="avatar-tile" aria-pressed={edit.parts[part] === v} aria-label={t(`avatar.${part}.${v}`)} title={t(`avatar.${part}.${v}`)} onClick={() => edit.change(part, v)}><AvatarPicture parts={{...shown, [part]: v}} /></button>)}</div>}
+						: <div className={`avatar-tiles avatar-tiles--${part}`} role="group" aria-label={name}>{AVATAR_PARTS[part].map(v => <button key={v} type="button" className="avatar-tile" aria-pressed={edit.parts[part] === v} onClick={() => edit.change(part, v)}><AvatarPart parts={{...shown, [part]: v}} part={part} /><span className="avatar-tile__name">{t(`avatar.${part}.${v}`)}</span></button>)}</div>}
 				</div>;
 			})}
 		</div>

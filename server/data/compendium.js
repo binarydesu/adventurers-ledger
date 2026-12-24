@@ -9,7 +9,7 @@ import {SOURCE_NAMES} from "../../shared/source-names.js";
 import {entKey, deepClone, crToNumber, crToPb, abilityMod} from "../../shared/util.js";
 import {BrewImages} from "./brew-images.js";
 import {buildMonsterStat, monsterListRows, speedNumbers} from "./monster-stat.js";
-import {buildGameTables} from "./game-tables.js";
+import {buildGameTables, levelXp} from "./game-tables.js";
 import {checkData, plainName} from "../../shared/engine/data-check.js";
 
 const STRIP_PROPS = new Set([
@@ -358,7 +358,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 
 	const [classFiles, spellFiles, races, backgrounds, feats, optfeats, items, itemsBase, magicVariants,
 		languages, skills, conditions, senses, books, adventures, spellLookup, names, life,
-		fluffRaces, fluffBackgrounds, fluffFeats, fluffItems, fluffOptfeats, fluffClassFiles, fluffSpellFiles, bestiaryFiles, actions, loot, bookXdmg, bookDmg, bookXmm] = await Promise.all([
+		fluffRaces, fluffBackgrounds, fluffFeats, fluffItems, fluffOptfeats, fluffClassFiles, fluffSpellFiles, bestiaryFiles, actions, loot, bookXdmg, bookDmg, bookXmm, bookXphb, bookPhb] = await Promise.all([
 		loader.loadIndexed("class"),
 		loader.loadIndexed("spells"),
 		loader.loadJson("races.json"),
@@ -390,6 +390,8 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 		loader.loadJson("book/book-xdmg.json", {optional: true}),
 		loader.loadJson("book/book-dmg.json", {optional: true}),
 		loader.loadJson("book/book-xmm.json", {optional: true}),
+		loader.loadJson("book/book-xphb.json", {optional: true}),
+		loader.loadJson("book/book-phb.json", {optional: true}),
 	]);
 	log(`5etools data loaded (${Date.now() - t0} ms)`);
 	// Everything below is CPU work on data in memory (the build worker applies a time budget to it).
@@ -618,6 +620,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 		sources,
 		images,
 		names: nameTables,
+		levelXp: levelXp({xphb: bookXphb, phb: bookPhb}),
 		life: life ? {lifeClass: life.lifeClass || [], lifeBackground: life.lifeBackground || [], lifeTrinket: life.lifeTrinket || []} : null,
 		...out,
 	};

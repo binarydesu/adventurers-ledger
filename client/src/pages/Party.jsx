@@ -13,6 +13,7 @@ import {CharPortrait} from "./Roster.jsx";
 import {Treasury} from "../components/Treasury.jsx";
 import {LootDrops} from "../components/LootDrops.jsx";
 import {Encounters} from "../components/Encounters.jsx";
+import {LevelsDialog, isGated} from "../components/Levels.jsx";
 import {BlocklistImport, countText} from "../components/BlocklistImport.jsx";
 import {defaultCoreSources, sourcesOfEdition, addSources} from "@shared/engine/sources.js";
 import {mergeIntoSourcePolicy} from "@shared/engine/blocklist.js";
@@ -174,6 +175,7 @@ export function PartyPage ({id}) {
 	const [kick, setKick] = useState(null);
 	const [leaving, setLeaving] = useState(false);
 	const [renewing, setRenewing] = useState(false);
+	const [levels, setLevels] = useState(false);
 	const [tab, setTab] = useState(null);
 	const narrow = useNarrow();
 	const [treasury, setTreasury] = useState(null);
@@ -200,7 +202,7 @@ export function PartyPage ({id}) {
 		return () => setRollTarget(null);
 	}, [party?.id, party?.role, party?.name, setRollTarget]);
 	const connected = usePartyEvents(id, {
-		character: e => setParty(p => (p ? {...p, members: p.members.map(m => (m.characterId === e.id ? {...m, name: e.name, summary: e.summary, state: e.state, ...e.look} : m))} : p)),
+		character: e => setParty(p => (p ? {...p, members: p.members.map(m => (m.characterId === e.id ? {...m, name: e.name, summary: e.summary, state: e.state, level: e.level ?? m.level, ...e.look} : m))} : p)),
 		roll: e => {
 			setLog(l => [e, ...l.filter(x => x.id !== e.id)].slice(0, 200));
 			pushRoll(e);
@@ -213,7 +215,7 @@ export function PartyPage ({id}) {
 	});
 	if (!party) return <Spinner label={t("common.loading")} />;
 	const isDm = party.role === "dm";
-	const members = party.members.length ? <PartyMembers members={party.members} onKick={isDm ? setKick : null} /> : <p className="muted">{t("party.noMembers")}</p>;
+	const members = party.members.length ? <PartyMembers members={party.members} leveling={party.leveling} onKick={isDm ? setKick : null} /> : <p className="muted">{t("party.noMembers")}</p>;
 	// On a phone the group is a tab like the others. On a wide window it always shows, above the tabs.
 	const tabs = [...(narrow ? ["group"] : []), "treasury", ...(isDm ? ["encounters", "loot"] : []), "rolls"];
 	const shown = tabs.includes(tab) ? tab : tabs[0];
@@ -255,8 +257,10 @@ export function PartyPage ({id}) {
 			<div className="party-head__actions">
 				<a className="btn btn-sm btn-primary" href={`#/party/${id}/initiative`}>{t("party.initiative")}</a>
 				<a className="btn btn-sm" href={`#/party/${id}/notes`}>{t("pnotes.title")}</a>
+				{isDm ? <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setLevels(true)}>{t("levels.button")}</button> : null}
 				{isDm && party.members.length ? <MoreMenu label={t("signal.group")}>
-					{SIGNALS.map(([kind, icon]) => <button key={kind} type="button" title={t("signal.help")} onClick={() => signal(kind)}><Icon name={icon} />{t(`signal.send.${kind}`)}</button>)}
+					{/* With a rule for the levels, the game master releases them. A signal would only promise one. */}
+					{SIGNALS.filter(([kind]) => kind !== "level" || !isGated(party.leveling)).map(([kind, icon]) => <button key={kind} type="button" title={t("signal.help")} onClick={() => signal(kind)}><Icon name={icon} />{t(`signal.send.${kind}`)}</button>)}
 					<p className="small muted more-menu__note">{t("signal.help")}</p>
 				</MoreMenu> : null}
 				{isDm || canLeave ? <MoreMenu>
@@ -273,12 +277,13 @@ export function PartyPage ({id}) {
 		{narrow && shown === "group" ? members : null}
 		{/* The other parts stay on the page while their tab is closed, so that half filled forms keep their text. */}
 		<div hidden={shown !== "treasury"}><Treasury party={party} treasury={treasury} onChange={showTreasury} /></div>
-		{isDm ? <div hidden={shown !== "encounters"}><Encounters key={party.id} party={party} active={shown === "encounters"} drops={drops} onDrop={(dropId, show) => {
+		{isDm ? <div hidden={shown !== "encounters"}><Encounters key={party.id} party={party} onParty={setParty} active={shown === "encounters"} drops={drops} onDrop={(dropId, show) => {
 			setOpenedDrop({id: dropId});
 			if (show) setTab("loot");
 		}} /></div> : null}
 		{isDm ? <div hidden={shown !== "loot"}><LootDrops key={party.id} party={party} onTreasury={showTreasury} onDrops={setDrops} opened={openedDrop} /></div> : null}
 		<div hidden={shown !== "rolls"}><RollLog log={log} /></div>
+		{levels ? <LevelsDialog party={party} onParty={setParty} onClose={() => setLevels(false)} /> : null}
 		{renewing ? <Confirm action={t("party.newCode")} message={t("party.newCodeConfirm")} onNo={() => setRenewing(false)} onYes={newCode} /> : null}
 		{leaving ? <Confirm action={t("party.leave")} message={`${t("party.leave")}: ${party.name}?`} onNo={() => setLeaving(false)} onYes={leave} /> : null}
 		{kick ? <Confirm action={t("party.remove")} message={`${t("party.remove")}: ${kick.name}?`} onNo={() => setKick(null)} onYes={async () => {
