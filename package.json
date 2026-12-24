@@ -27,8 +27,8 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@playwright/test": "1.63",
-    "@vitejs/plugin-react": "^6.3.0",
-    "vite": "^8.3.8"
+    "@playwright/test": "1.66",
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.4"
   }
 }
