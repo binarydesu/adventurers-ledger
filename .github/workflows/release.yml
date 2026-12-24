@@ -33,7 +33,7 @@ jobs:
         env:
           NODE_PIN: ${{ steps.node.outputs.version }}
         run: node scripts/package-portable.mjs --node-version "$NODE_PIN"
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: release/*.zip
           generate_release_notes: true
