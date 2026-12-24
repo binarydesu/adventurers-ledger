@@ -27,6 +27,10 @@ the other layers.
   is taken out, and the entry keeps a note in `_check`. The build returns a report for the 5etools data and for each
   homebrew file. If 5etools adds a field or changes a form, add it to this table. `npm run test:realdata` fails
   until the table knows it.
+- `shared/engine/core-values.js` asks whether the engine still finds the values that a sheet needs, such as spell slots.
+  It counts how many official entries of a kind have the value, for each rules version. When there are much fewer than
+  usual, the bundle has the name in `meta.missing`, and the client shows it above each page. When the engine reads a new
+  field, add a check there and a text `data.missing.<name>`.
 - If new 5etools data has less than half of the entries of a list, the server keeps the previous bundle.
 - `monster-stat.js` makes one small stat block for each monster (companion cards, Wild Shape forms). It copies only known fields and cuts every text to a size limit. The server sends one stat block per request (`/api/data/monster`), never all of them. It also makes one short row for each monster. The monster browser gets all rows in one compressed answer (`/api/data/monsters?list=1`) and filters them in the browser.
 - `game-tables.js` reads the tables of the encounter planner and the loot generator from the books and from `loot.json`:
