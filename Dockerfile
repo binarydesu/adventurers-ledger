@@ -7,6 +7,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY client ./client
 COPY shared ./shared
+# The hosted edition uses modules of the server, and Vite reads them for each edition.
+COPY server ./server
 RUN npm run build
 
 # --- Runtime stage: the server needs no npm packages (Node built-ins only) -----------------------

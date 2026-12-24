@@ -185,7 +185,8 @@ test("sheet on a phone: the values fit above the tabs, and the tabs stay in view
 	const mini = page.getByRole("button", {name: /hit points, armor class/});
 	await expect(mini).toHaveCount(0);
 	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-	await expect(tabs).toBeInViewport({ratio: 1});
+	// Chrome 161 puts a sticky bar on whole pixels of its parent, so up to half a pixel of the 44 can be outside.
+	await expect(tabs).toBeInViewport({ratio: 43.5 / 44});
 	await expect(mini).toBeVisible();
 	// The skills have their own tab. It starts at its top.
 	await page.getByRole("tab", {name: "Skills"}).click();
