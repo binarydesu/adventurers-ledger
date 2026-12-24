@@ -253,6 +253,10 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .ability-box .score { font-size: 20px; font-weight: 700; }
 .ability-box .mod { font-size: 13px; }
 .ability-box select, .ability-box input { width: 100%; text-align: center; }
+/* A browser keeps room for the arrows of a number field, also while it hides them. A centered number then stands left of
+   the middle, so these fields have no arrows. The arrow keys still change the number. */
+:is(.ability-box, .coin-field, .coin-table, .companion__hp-fields, .hp-fields, .init-row__val) input[type="number"] { appearance: textfield; }
+:is(.ability-box, .coin-field, .coin-table, .companion__hp-fields, .hp-fields, .init-row__val) input[type="number"]::-webkit-inner-spin-button { appearance: none; margin: 0; }
 .checklist li { margin-bottom: 4px; }
 
 /* ---------- Roster ---------- */
@@ -332,8 +336,7 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .hp-fields input[type="text"], .hp-fields input[type="number"] { font-size: 20px; font-weight: 700; text-align: center; }
 .hp-max { font-size: 18px; font-weight: 700; white-space: nowrap; }
 .hp-temp-field { display: inline-flex; align-items: center; gap: 4px; }
-.hp-fields .hp-temp { width: 48px; padding: 0 2px; appearance: textfield; }
-.hp-temp::-webkit-inner-spin-button, .hp-temp::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.hp-fields .hp-temp { width: 48px; padding: 0 2px; }
 .hp-box .hp-bar { margin: 6px 0 2px; }
 /* One box with thin lines between the cells: the gap shows the color of the lines. */
 .stat-strip { display: grid; grid-template-columns: repeat(var(--cells), minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-border-row); }
@@ -613,8 +616,7 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .init-row--view { grid-template-columns: 44px minmax(0, 1fr) auto; }
 .init-row__number { font-size: 18px; text-align: center; }
 .init-row__val { display: inline-flex; }
-.init-row__val .init-val { width: 58px; height: 36px; padding: 2px 4px; font-size: 18px; font-weight: 700; text-align: center; border-radius: 4px 0 0 4px; appearance: textfield; }
-.init-val::-webkit-inner-spin-button, .init-val::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.init-row__val .init-val { width: 58px; height: 36px; padding: 2px 4px; font-size: 18px; font-weight: 700; text-align: center; border-radius: 4px 0 0 4px; }
 .init-row__val .init-val--open { background: var(--c-inset); border-style: dashed; }
 .init-die { width: 40px; height: 36px; padding: 0; justify-content: center; border-left: 0; border-radius: 0 4px 4px 0; }
 .init-row__who { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
@@ -1088,7 +1090,7 @@ label.brew-name { cursor: pointer; }
 .coin-table__col { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 6px; }
 .coin-table__col + .coin-table__col { border-left: 1px solid var(--c-border-row); }
 .coin-table__value { font-size: 20px; line-height: 1.3; }
-.coin-table input { width: 100%; min-width: 0; max-width: 110px; text-align: center; }
+.coin-table input { width: 100%; min-width: 0; max-width: 110px; margin-top: auto; text-align: center; }
 .treasury__who { margin-bottom: 8px; }
 .treasury__who label { flex: 1 1 200px; flex-wrap: nowrap; min-width: 0; white-space: nowrap; }
 .treasury__who select { flex: 1; min-width: 0; max-width: 300px; }
@@ -1547,6 +1549,10 @@ html.night .cast__time--reaction { color: #d58be0; }
 	.coin-field { align-items: stretch; text-align: center; }
 	.coin-field input[type="number"] { width: 100%; padding: 5px 2px; }
 	.coin-fields > .coin-pay { grid-column: 1 / -1; }
+	/* Room for six digits, also on a narrow phone. A longer number goes on in the next line. */
+	.coin-table__col { padding: 6px 3px; }
+	.coin-table__value { max-width: 100%; font-size: 14px; text-align: center; overflow-wrap: anywhere; }
+	.coin-table input { padding: 5px 2px; }
 	.ability-save { font-size: 12px; }
 	/* The name stands above the number, because the card is narrow. */
 	.ability-save__name { display: block; font-size: 10px; line-height: 1; }

@@ -46,6 +46,7 @@ import {ConcentrationCheck} from "../components/ConcentrationCheck.jsx";
 import {RestDialog} from "../components/RestDialog.jsx";
 import {samePlayState} from "@shared/engine/rest.js";
 import {applyHpOp, currentHp} from "../lib/hp-input.js";
+import {HpBar} from "../components/HpBar.jsx";
 import {Counter} from "../components/Counter.jsx";
 import {downloadSheetPdf} from "../lib/pdf-download.js";
 import {OfficialSheetDialog} from "../components/OfficialSheetDialog.jsx";
@@ -66,10 +67,6 @@ function HpBox ({char, sheet, setState, t}) {
 	const max = sheet.hp.max;
 	const cur = currentHp(st, max);
 	const temp = st.hp.temp || 0;
-	// One scale for both segments: the bar is as long as the larger of max HP and current plus temporary HP.
-	const scale = Math.max(max, cur + temp) || 1;
-	const pct = Math.max(0, Math.min(100, (cur / scale) * 100));
-	const tempPct = Math.max(0, Math.min(100 - pct, (temp / scale) * 100));
 	const setTemp = n => setState(s => {
 		s.hp.temp = Math.max(0, Math.min(999, n));
 	});
@@ -101,7 +98,7 @@ function HpBox ({char, sheet, setState, t}) {
 				<IntField className="hp-temp" min={0} max={999} value={temp} aria-label={t("sheet.tempHp")} onCommit={setTemp} />
 			</label>
 		</div>
-		<div className="hp-bar" role="img" aria-label={`${cur} / ${max}${temp ? `, +${temp} ${t("sheet.tempHpShort")}` : ""}`}><span className={pct <= 25 ? "crit" : pct <= 50 ? "low" : ""} style={{width: `${pct}%`}} />{temp ? <span className="hp-bar__temp" style={{width: `${tempPct}%`}} /> : null}</div>
+		<HpBar cur={cur} max={max} temp={temp} label={`${cur} / ${max}${temp ? `, +${temp} ${t("sheet.tempHpShort")}` : ""}`} />
 		{help ? <div className="hp-legend small muted">{t("sheet.hpLegend")}</div> : null}
 	</div>;
 }

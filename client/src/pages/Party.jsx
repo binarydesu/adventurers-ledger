@@ -100,6 +100,7 @@ export function PartiesPage ({invite = ""}) {
 	const player = usePlayerName();
 	const [join, setJoin] = useState({code: invite || waitingInvite.get(), characterId: ""});
 	const [joinError, setJoinError] = useState(null);
+	const [joining, setJoining] = useState(false); // the way to the table of the DM can take some seconds
 	const [joined, setJoined] = useState(null); // {party, parts}: joined, but the party does not allow some parts
 	// A player of the party opens the link again, or the party has a new address.
 	useEffect(() => {
@@ -155,8 +156,9 @@ export function PartiesPage ({invite = ""}) {
 			<details className="panel" open={first || hasInvite}><summary className="panel__head"><span className="panel__title">{t("party.join")}</span></summary>
 			<form onSubmit={async e => {
 				e.preventDefault();
-				if (STATIC && !player.check()) return;
+				if (joining || (STATIC && !player.check())) return;
 				setJoinError(null);
+				setJoining(true);
 				try {
 					const res = await post("/api/parties/join", {...join, ...(STATIC ? {name: player.name} : {})});
 					waitingInvite.set("");
@@ -165,6 +167,8 @@ export function PartiesPage ({invite = ""}) {
 					else navigate(`/party/${res.party.id}`);
 				} catch (err) {
 					setJoinError(err.message);
+				} finally {
+					setJoining(false);
 				}
 			}}>
 				<div className="panel__body">
@@ -176,7 +180,7 @@ export function PartiesPage ({invite = ""}) {
 						<a className="btn btn-primary" href="#/new" onClick={() => waitingInvite.set(STATIC ? join.code : "")}><Icon name="plus" size={16} /> {t("roster.new")}</a></div>}
 					{STATIC ? <p className="small muted">{t("table.address")}</p> : null}
 					{joinError ? <div className="field-error" role="alert">{joinError}</div> : null}
-					{free.length ? <button className="btn btn-primary">{t("party.join")}</button> : null}
+					{free.length ? <button className="btn btn-primary" disabled={joining}>{t(joining ? "party.joining" : "party.join")}</button> : null}
 				</div>
 			</form></details>
 		</div>

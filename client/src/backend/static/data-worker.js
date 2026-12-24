@@ -1,14 +1,12 @@
-// Runs the data build of the server in a worker of the browser. The bestiary and the rule books are more than half of
-// all the data, and only companions, Wild Shape and the pages of a game master need them. So the first build leaves
-// them out, and "monsters" is a second build.
+// Runs the data build of the server in a worker of the browser: first the part "bundle" without the big files, and the
+// part "monsters" when a page needs it.
 import {buildCompendium} from "../../../../server/data/compendium.js";
-import {FetchLoader} from "./fetch-loader.js";
+import {BIG, FetchLoader, monsterSources} from "./fetch-loader.js";
 import {blocklistPolicy, checkBrews} from "./site-content.js";
 
 // Homebrew is input of anybody. As in the build of the server, no key of it can change how objects work.
 Object.freeze(Object.prototype);
 
-const BIG = ["bestiary", "loot.json", "book/book-xdmg.json", "book/book-dmg.json", "book/book-xmm.json"];
 // The pictures of homebrew come from the hosts that the server allows by default.
 const IMAGE_HOSTS = ["https://raw.githubusercontent.com"];
 
@@ -22,7 +20,7 @@ self.onmessage = async ({data: {part, base, files, blocklist}}) => {
 			problems.push(`Blocklist: ${e.message}`);
 		}
 		const loader = new FetchLoader(base, {skip: part === "bundle" ? BIG : []});
-		const built = await buildCompendium(loader, brews, () => {}, {contentPolicy, imageHosts: IMAGE_HOSTS});
+		const built = await buildCompendium(loader, brews, () => {}, {contentPolicy, imageHosts: IMAGE_HOSTS, monsterSources: part === "bundle" ? await monsterSources(loader) : []});
 		if (part === "bundle") {
 			for (const [id, {rows}] of Object.entries(built.report.brews)) if (rows.some(r => r.code === "clash")) problems.push(`${brews.find(b => b.id === id)?.name}: the site has this source already`);
 			const {contentPolicy: policy} = built.bundle.meta;

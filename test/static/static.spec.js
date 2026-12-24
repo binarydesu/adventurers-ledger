@@ -2,6 +2,7 @@
 // Run: npm run build:static && npm run test:static
 import fs from "node:fs/promises";
 import {test, expect} from "@playwright/test";
+import {play2014} from "../rules-2014.mjs";
 
 test.describe.configure({mode: "serial"});
 
@@ -83,7 +84,8 @@ test("a change of the sheet is still there after a reload", async () => {
 });
 
 test("the bestiary loads only when a companion needs it", async () => {
-	const bestiary = () => requests.filter(u => u.pathname.startsWith("/data/bestiary/")).length;
+	// The list of the books needs the small index from the start.
+	const bestiary = () => requests.filter(u => u.pathname.startsWith("/data/bestiary/") && !u.pathname.endsWith("/index.json")).length;
 	expect(bestiary()).toBe(0);
 	await page.getByRole("tab", {name: /Companions/}).click();
 	await expect(page.getByRole("button", {name: "Mock Bear"})).toBeVisible();
@@ -177,6 +179,11 @@ test("homebrew and the blocklist of the site count, and a broken file says so", 
 	await expect(species.filter({hasText: "Testling (TST)"})).toHaveCount(0);
 	await expect(species.filter({hasText: "Stolen"})).toHaveCount(0);
 	await context.close();
+});
+
+test("a character of the 2014 rules: build, level up, exhaustion and rests", async () => {
+	await page.goto("/ledger.html#/");
+	await play2014(page);
 });
 
 test("the app asks only the site for files, and never an API", async () => {

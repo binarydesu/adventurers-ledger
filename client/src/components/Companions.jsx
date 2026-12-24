@@ -7,6 +7,7 @@ import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {Modal, SourceBadge, IntField, Spinner} from "./ui.jsx";
 import {Entries} from "./Entries.jsx";
+import {HpBar} from "./HpBar.jsx";
 import {HpField} from "./HpField.jsx";
 import {FilterList} from "./FilterList.jsx";
 import {decodeMonsterList, allowedMonsters, monsterRow, monsterColumns, monsterFilterDefs, wildShapePreset} from "../lib/monster-list.js";
@@ -219,13 +220,6 @@ export function MonsterMini ({stat, roll, who, modeOf, abilities = ABILITIES}) {
 		})}</div>
 		<MonsterActions stat={stat} roll={roll} who={who} modeOf={modeOf} />
 	</div>;
-}
-
-// --- Hit point controls ---------------------------------------------------------------------------------
-
-function HpBar ({cur, max}) {
-	const pct = max ? Math.max(0, Math.min(100, (cur / max) * 100)) : 0;
-	return <div className="hp-bar"><span className={pct <= 25 ? "crit" : pct <= 50 ? "low" : ""} style={{width: `${pct}%`}} /></div>;
 }
 
 // --- Companions tab -------------------------------------------------------------------------------------

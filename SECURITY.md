@@ -19,7 +19,7 @@ The design assumes these actors:
 | Signed-in player | low | Access to other characters, secret rolls or hidden monsters, uploads that harm the server |
 | Dungeon Master of a party | medium | Changing characters outside the party, acting in other parties |
 | Admin | high | Admins manage accounts and the data source. The app does not defend against a malicious admin. |
-| 5etools data source | trusted content | The admin selects it. The data is still parsed with limits. |
+| 5etools data source | trusted content | The admin selects it. The data is still parsed with limits, in the static edition too. |
 | Homebrew files | untrusted | Prototype pollution, regular expressions with exponential run time, memory exhaustion |
 | Static edition: broker of the connection | none | Reading or changing the talk between two browsers, joining a party |
 | Static edition: player at the table | low | Everything that a signed-in player must not do, access to other parties of the game master |
@@ -103,7 +103,7 @@ The design assumes these actors:
 - The API of the server also runs here. A player is a normal user for it, so the same checks count. The table answers only requests for its own party and for characters in it.
 - An invite has a random address and a random secret of 128 bits each. Every player gets an own key on the first join. A new invite link locks the old one out, also for a browser that is already connected and has not joined yet. Removing a player deletes the key and ends the connection.
 - Both sides prove that they know the secret before any other data goes over the line. The secret itself never does. The proof covers the fingerprints of the encryption on both sides, so a broker that puts itself in between fails.
-- Before the proof, a stranger can send at most 4 KB in 15 seconds, and only 20 strangers can wait at the same time. The oldest one makes room for a new one. After the proof, the size, the number of values and the nesting of the messages have limits, and so does the amount in a period. The table also limits the requests of each player.
+- Before the proof, a stranger can send at most 4 KB in all and has 15 seconds, and only 20 strangers can wait at the same time. The oldest one makes room for a new one. After the proof, the size, the number of values and the nesting of the messages have limits, and so does the amount in a period. The table also limits the requests of each player.
 - The browser of a player sends the character without the journal. It takes from the table only changes of the play state, the inventory and the coins, and it validates them.
 - The browser of a player builds every view and every live event again from the fields that it knows, with a limit for each. Other fields do not reach the pages.
 - A player can always leave a party, also while the table is closed. The table learns it at the next connection.
