@@ -1,16 +1,14 @@
 // The tables of other game masters where a character of this browser plays. The own document of a character stays the
 // one that the player sees and changes, also without a connection. While the table is open, both copies follow each
 // other: the changes of the player go to the table, and the table sends what the game master or the treasury changed.
-import {applyFields, diffFields, isPrivateField, stampChanges, withoutPrivate} from "../../../../shared/character-fields.js";
-import {PICTURES, cleanAvatar} from "../../../../shared/avatar.js";
-import {validateCharacter, validateState, validateSummary} from "../../../../shared/character.js";
-import {cleanCrest} from "../../../../shared/crest.js";
-import {parseLeveling} from "../../../../shared/leveling.js";
+import {KEEP_MS, applyFields, diffFields, isPrivateField, stampChanges, withoutPrivate} from "../../../../shared/character-fields.js";
+import {validateCharacter, validateSummary} from "../../../../shared/character.js";
 import {rollDice} from "../../../../shared/dice.js";
 import {ApiError} from "../../lib/api-error.js";
 import {makeSender} from "../../lib/save-queue.js";
 import {LOCAL_USER} from "./db.js";
 import {newId} from "../../../../server/store.js";
+import {readAnswer, readCharacter, readEvent, readParty} from "./answers.js";
 import {Channel, greetHost} from "./channel.js";
 
 const INVITE_RE = /(?:^|\/)([A-Z2-7]{26})\.([A-Z2-7]{26})$/i;
@@ -22,8 +20,12 @@ const SYNC_MS = 400;
 const FROM_TABLE = /^(state\.|inventory\/|order:inventory$|currency\/)/;
 /** The parts of a party that the pages can show without the table, as they were last. */
 const VIEWS = ["/treasury", "/log", "/notes", "/initiative"];
-const levelOf = n => (Number.isInteger(n) && n >= 0 && n <= 20 ? n : null);
-const MARK_RE = /^[0-9a-f]{32}$/;
+/** The tables that do not know yet that a character left. */
+const LEFT = "left0000";
+const LEAVE_MS = 5000;
+/** A sync that failed for a reason that can pass, such as too many requests. */
+const AGAIN_MS = 10_000;
+const MAX_NOTICES = 20;
 
 /** The invite of a link or of a pasted code, or null. */
 export function parseInvite (text) {
@@ -35,6 +37,13 @@ export const isInvite = text => parseInvite(text) !== null;
 
 const closed = () => new ApiError(503, "table_closed", "The table of the game master is not open now");
 const shared = data => ({...withoutPrivate(data), journal: []});
+
+/** What the table says about the changes of this player: {field, kept, rule, lost, value}. Only plain values are for the page. */
+function readNotices (list, changes) {
+	const plain = v => (["number", "boolean"].includes(typeof v) ? v : typeof v === "string" ? v.slice(0, 100) : Number.isSafeInteger(v?.qty) ? {qty: v.qty} : null);
+	return (Array.isArray(list) ? list : []).slice(0, MAX_NOTICES).filter(n => changes.some(c => c.field === n?.field))
+		.map(n => ({field: n.field, kept: n.kept === true, lost: plain(n.lost), value: plain(n.value), ...(["locked", "multiclass", "hp", "xp"].includes(n.rule) ? {rule: n.rule} : {})}));
+}
 
 export class Tables {
 	#lines = new Map(); // partyId -> {channel, asked: Map, state, failures, timer}
@@ -54,6 +63,7 @@ export class Tables {
 	/** Connect to every table that a character of this browser belongs to. */
 	async start () {
 		for (const {id} of await this.ledger.step(() => this.store.tables.all())) this.#connect(id);
+		for (const note of await this.#left()) if (!this.#lines.has(note.id)) this.#sayLeft(note).catch(() => {});
 	}
 
 	close () {
@@ -63,6 +73,11 @@ export class Tables {
 
 	state (partyId) {
 		return this.#lines.get(partyId)?.state || "off";
+	}
+
+	/** What went wrong with the last sync of the party, or null. */
+	trouble (partyId) {
+		return this.#lines.get(partyId)?.trouble || null;
 	}
 
 	/** Whether a character of this browser plays in this party of somebody else. Another tab can join or leave too. */
@@ -97,6 +112,9 @@ export class Tables {
 	async join (text, characterId) {
 		const invite = parseInvite(text);
 		if (!invite) throw new ApiError(400, "invalid", "This is not an invite of a party");
+		const known = await this.findParty(invite.code);
+		if (known) return this.add(known, characterId);
+		for (const note of await this.#left()) if (note.code === invite.code) await this.#sayLeft(note).catch(() => {});
 		let line;
 		try {
 			line = await this.transport.connect(invite.code);
@@ -123,6 +141,33 @@ export class Tables {
 		}
 	}
 
+	/**
+	 * The party of this player that an invite leads to, or null. The game master can have moved the table to a new
+	 * address. Then the host behind the new link proves that it has the key of this player.
+	 */
+	async findParty (code) {
+		const tables = await this.ledger.step(() => this.store.tables.all());
+		const same = tables.find(t => t.code === code);
+		if (same) return same.id;
+		for (const {id, user, key} of tables) {
+			if (this.state(id) === "online") continue;
+			try {
+				const channel = new Channel(await this.transport.connect(code));
+				await greetHost(channel, {mode: "player", user, key});
+				await this.ledger.step(() => {
+					const table = this.store.tables.get(id);
+					return table && this.store.tables.put({...table, code});
+				});
+				this.#drop(id);
+				await this.#sit(id, this.#place(channel));
+				return id;
+			} catch (e) {
+				if (!e.refused) return null; // nobody is there
+			}
+		}
+		return null;
+	}
+
 	/** One more character at a table where this player sits already. */
 	async add (partyId, characterId) {
 		const answer = await this.#admit(this.#open(partyId), partyId, characterId);
@@ -135,7 +180,7 @@ export class Tables {
 		if (doc.partyId && doc.partyId !== partyId) throw new ApiError(400, "invalid", "Character is already in another party");
 		const mine = shared(doc.data);
 		const answer = await this.#ask(place, "POST", "/table/join", {name: this.ledger.name, character: {id: doc.id, data: mine, summary: doc.summary}});
-		const party = this.#checkParty(answer.party);
+		const party = this.#checked(() => readParty(answer.party));
 		if (partyId && party.id !== partyId) throw new ApiError(502, "table_failed", "The table answered for another party");
 		await this.ledger.step(async () => {
 			// A party of this browser with the same id would get mixed up with the one of the table.
@@ -147,25 +192,57 @@ export class Tables {
 			if (code && table.code && table.code !== code) throw new ApiError(400, "invalid", "This invite names a party that you know from another game master");
 			await this.store.tables.put({...table, ...(code ? {code, user: String(answer.user), key: String(answer.key)} : {}), party, characters: {...table.characters, [characterId]: {version: answer.version, theirs: mine, mine}}});
 			await this.store.characters.put({...now, partyId: party.id, version: now.version + 1});
+			await this.#noteLeft(party.id, characterId, null);
 		});
 		return {...answer, party};
 	}
 
-	/** Leave with one character. Without a connection, only this browser forgets the party. */
+	/** Leave with one character. This always works. A table that does not answer learns it at the next connection. */
 	async leave (partyId, characterId) {
 		const place = this.#lines.get(partyId);
-		if (place?.state === "online") await this.#ask(place, "POST", `/api/parties/${partyId}/leave`, {characterId}).catch(e => {
-			if (e.status !== 404 && e.status !== 503) throw e;
-		});
-		await this.#forget(partyId, characterId);
+		const told = place?.state === "online" && await this.#ask(place, "POST", `/api/parties/${partyId}/leave`, {characterId}, LEAVE_MS).then(() => true, e => e.status === 404);
+		await this.#forget(partyId, characterId, {told});
 		return {ok: true};
 	}
 
+	/** The notes about tables that do not know yet that a character left. After a while, nobody waits for it any more. */
+	#left () {
+		return this.ledger.step(() => (this.store.settings.get(LEFT)?.list || []).filter(n => Date.now() - n.at < KEEP_MS));
+	}
+
+	/** Inside a step: note that a character left, with the key for that table. Without `table`, the note goes. */
+	async #noteLeft (partyId, characterId, table) {
+		const list = this.store.settings.get(LEFT)?.list || [];
+		if (!table && !list.some(n => n.id === partyId)) return;
+		const rest = list.filter(n => n.id !== partyId || n.characterId !== characterId);
+		if (table) rest.push({id: partyId, characterId, code: table.code, user: table.user, key: table.key, at: Date.now()});
+		await this.store.settings.put({id: LEFT, list: rest.slice(-50)});
+	}
+
+	/** Tell a table that a character left while it was closed. */
+	async #sayLeft (note, place = null) {
+		let channel = null;
+		try {
+			if (!place) {
+				channel = new Channel(await this.transport.connect(note.code));
+				await greetHost(channel, {mode: "player", user: note.user, key: note.key});
+			}
+			await this.#ask(place || this.#place(channel), "POST", `/api/parties/${note.id}/leave`, {characterId: note.characterId}, LEAVE_MS);
+		} catch (e) {
+			// Refused or not found: the game master removed the character already.
+			if (!e.refused && ![403, 404].includes(e.status)) throw e;
+		} finally {
+			channel?.close();
+		}
+		await this.ledger.step(() => this.#noteLeft(note.id, note.characterId, null));
+	}
+
 	/** Take one character out of the party here, or all of them. */
-	async #forget (partyId, characterId = null) {
+	async #forget (partyId, characterId = null, {told = true} = {}) {
 		const left = await this.ledger.step(async () => {
 			const table = this.store.tables.get(partyId);
 			if (!table) return 0;
+			if (!told) await this.#noteLeft(partyId, characterId, table);
 			const characters = {...table.characters};
 			for (const id of characterId ? [characterId] : Object.keys(characters)) {
 				delete characters[id];
@@ -217,13 +294,18 @@ export class Tables {
 			const channel = new Channel(await this.transport.connect(table.code));
 			await greetHost(channel, {mode: "player", user: table.user, key: table.key});
 			if (this.#lines.get(partyId) !== place) return channel.close();
-			Object.assign(place, {channel, state: "online", failures: 0});
-			this.#listen(partyId, place);
-			await this.#catchUp(partyId, place);
+			await this.#sit(partyId, Object.assign(place, {channel, state: "online", failures: 0}));
 		} catch (e) {
 			// Somebody else can answer "refused" too, so the player decides whether to leave.
 			this.#retry(partyId, place, e.refused ? "refused" : "offline");
 		}
+	}
+
+	/** The connection stands. */
+	#sit (partyId, place) {
+		this.#lines.set(partyId, place);
+		this.#listen(partyId, place);
+		return this.#catchUp(partyId, place);
 	}
 
 	#retry (partyId, place, state) {
@@ -266,7 +348,7 @@ export class Tables {
 		return this.#ask(this.#open(partyId), method, path, body);
 	}
 
-	#ask (place, method, path, body) {
+	#ask (place, method, path, body, ms = ANSWER_MS) {
 		return new Promise((resolve, reject) => {
 			const n = ++this.#count;
 			const end = fn => value => {
@@ -274,7 +356,7 @@ export class Tables {
 				place.asked.delete(n);
 				fn(value);
 			};
-			const timer = setTimeout(end(() => reject(closed())), ANSWER_MS);
+			const timer = setTimeout(end(() => reject(closed())), ms);
 			place.asked.set(n, {resolve: end(resolve), reject: end(reject)});
 			// Before `#listen`, the first question of a new player waits for its answer here.
 			place.channel.onMessage ||= message => message.t === "answer" && this.#answered(place, message);
@@ -312,19 +394,19 @@ export class Tables {
 				return body.version === undefined ? body : {...body, version: body.version === this.store.characters.get(characterId)?.version ? known.version : -1};
 			});
 		}
-		const answer = await this.#ask(place, method, path, sent);
-		if (method === "GET" && path === base) return {party: await this.#keepParty(partyId, answer.party)};
+		const raw = await this.#ask(place, method, path, sent);
+		if (method === "GET" && path === base) return {party: await this.#keepParty(partyId, raw.party)};
+		// The treasury has changed already, so a sync that fails now is no error of this request. The next one brings it.
+		if (treasury) await this.sync(partyId, characterId).catch(() => this.#plan(partyId, characterId, AGAIN_MS));
+		const answer = this.#checked(() => readAnswer(raw));
 		if (method === "GET" && VIEWS.includes(path.slice(base.length))) await this.#keepView(partyId, path.slice(base.length), answer);
-		if (treasury) {
-			await this.sync(partyId, characterId);
-			return {...answer, character: undefined};
-		}
 		return answer;
 	}
 
 	/** Read a character of another player at the table. */
 	async character (partyId, id) {
-		return this.#ask(this.#open(partyId), "GET", `/api/characters/${id}`);
+		const {character} = await this.#ask(this.#open(partyId), "GET", `/api/characters/${id}`);
+		return {character: this.#checked(() => readCharacter(character, id, partyId))};
 	}
 
 	/** The uploaded picture of a character of another player. */
@@ -343,29 +425,13 @@ export class Tables {
 		return {id: newId(), at: new Date().toISOString(), label: body.label || null, kind: body.kind || "other", characterId: body.characterId || null, characterName: null, result, local: true};
 	}
 
-	/** The pages read these fields without a check, so a wrong answer of the table ends here. */
-	#checkParty (party) {
+	/** The pages read an answer without a check, so a wrong one ends here. */
+	#checked (read) {
 		try {
-			return this.#readParty(party);
+			return read();
 		} catch (e) {
-			if (e instanceof ApiError) throw e;
 			throw new ApiError(502, "table_failed", `The table sent an answer that this app does not understand: ${e.message}`);
 		}
-	}
-
-	#readParty (party) {
-		const text = v => typeof v === "string";
-		const good = party && /^[A-Za-z0-9_-]{8,64}$/.test(party.id) && text(party.name) && text(party.dm) && ["2014", "2024"].includes(party.ruleset) && Array.isArray(party.members)
-			&& party.members.every(m => m && text(m.characterId) && text(m.name) && text(m.player)) && Array.isArray(party.myCharacters)
-			&& ["all", "whitelist", "blacklist"].includes(party.sourcePolicy?.mode) && Array.isArray(party.sourcePolicy.list) && party.sourcePolicy.list.every(text);
-		if (!good) throw new ApiError(502, "table_failed", "The table sent an answer that this app does not understand");
-		const members = party.members.map(m => ({
-			characterId: m.characterId, userId: String(m.userId), player: m.player.slice(0, 80), name: m.name.slice(0, 200), version: Number(m.version) || 0,
-			summary: validateSummary(m.summary), state: validateState(m.state), avatar: cleanAvatar(m.avatar), crest: cleanCrest(m.crest),
-			picture: PICTURES.includes(m.picture) ? m.picture : null, portrait: MARK_RE.test(m.portrait) ? m.portrait : false,
-			level: levelOf(m.level) ?? 0, granted: levelOf(m.granted),
-		}));
-		return {...party, members, leveling: parseLeveling(party.leveling), role: "member"};
 	}
 
 	async #table (partyId) {
@@ -375,18 +441,24 @@ export class Tables {
 	}
 
 	async #keepParty (partyId, answer) {
-		const party = this.#checkParty(answer);
+		const party = this.#checked(() => readParty(answer));
 		if (party.id !== partyId) throw new ApiError(502, "table_failed", "The table answered for another party");
-		await this.ledger.step(async () => {
+		const missing = await this.ledger.step(async () => {
 			const table = this.store.tables.get(partyId);
 			if (table && JSON.stringify(table.party) !== JSON.stringify(party)) await this.store.tables.put({...table, party});
+			return Object.keys(table?.characters || {}).filter(id => !party.myCharacters.includes(id));
 		});
+		// The game master removed one of several characters. The sync asks the table and frees the character.
+		for (const id of missing) this.#plan(partyId, id);
 		return party;
 	}
 
 	/** Load the parts once, so that every page of the party opens later without the table. */
 	#keepViews (partyId, place) {
-		return Promise.all(VIEWS.map(async view => this.#keepView(partyId, view, await this.#ask(place, "GET", `/api/parties/${partyId}${view}`))));
+		return Promise.all(VIEWS.map(async view => {
+			const answer = await this.#ask(place, "GET", `/api/parties/${partyId}${view}`);
+			await this.#keepView(partyId, view, this.#checked(() => readAnswer(answer)));
+		}));
 	}
 
 	#keepView (partyId, view, answer) {
@@ -415,8 +487,9 @@ export class Tables {
 			if (event === "party" && data.deleted) return;
 			// For example a level that is open now. This browser checks it too.
 			if (event === "party") await this.#keepParty(partyId, (await this.ask(partyId, "GET", `/api/parties/${partyId}`)).party);
-			this.live.page(partyId, event, data);
-		} catch { /* the party is gone in the meantime */ }
+			const checked = readEvent(event, data);
+			if (checked) this.live.page(partyId, event, checked);
+		} catch { /* the party is gone in the meantime, or the event is not one of this app */ }
 	}
 
 	// ----------------------------------------------------------------------------------------------
@@ -425,13 +498,39 @@ export class Tables {
 	async #catchUp (partyId, place) {
 		await this.#keepParty(partyId, (await this.#ask(place, "GET", `/api/parties/${partyId}`)).party);
 		await this.#keepViews(partyId, place);
-		for (const id of Object.keys((await this.#table(partyId)).characters)) await this.sync(partyId, id);
+		await this.#ask(place, "POST", "/table/name", {name: this.ledger.name});
+		for (const note of await this.#left()) if (note.id === partyId) await this.#sayLeft(note, place).catch(() => {});
+		for (const id of Object.keys((await this.#table(partyId)).characters)) await this.sync(partyId, id).catch(e => this.#syncFailed(partyId, id, e));
 		this.live.page(partyId, "party", {reload: true});
 	}
 
-	#plan (partyId, characterId) {
+	/** The name of the player changed. */
+	async rename () {
+		for (const place of this.#lines.values()) if (place.state === "online") this.#ask(place, "POST", "/table/name", {name: this.ledger.name}).catch(() => {});
+	}
+
+	#plan (partyId, characterId, ms = SYNC_MS) {
 		clearTimeout(this.#timers.get(characterId));
-		this.#timers.set(characterId, setTimeout(() => this.sync(partyId, characterId).catch(() => {}), SYNC_MS));
+		this.#timers.set(characterId, setTimeout(() => this.sync(partyId, characterId).catch(e => this.#syncFailed(partyId, characterId, e)), ms));
+	}
+
+	/** Try again when the reason can pass. Else the player must know that the table has an old state. */
+	#syncFailed (partyId, characterId, e) {
+		const place = this.#lines.get(partyId);
+		if (place?.state !== "online") return; // the next connection brings both together
+		if (e.status === 429 || e.status >= 500) return this.#plan(partyId, characterId, AGAIN_MS);
+		place.trouble = e.message;
+		this.onState(partyId);
+	}
+
+	/** The values that got lost when both copies came together. The page that shows them reads them once. */
+	takeNotices (characterId) {
+		return this.ledger.step(async () => {
+			const table = this.store.tables.get(this.store.characters.get(characterId)?.partyId);
+			const {notices = [], ...known} = table?.characters[characterId] || {};
+			if (notices.length) await this.store.tables.put({...table, characters: {...table.characters, [characterId]: known}});
+			return notices;
+		});
 	}
 
 	/** Bring both copies together. One sync of a character runs at a time. */
@@ -448,8 +547,20 @@ export class Tables {
 		if (!start.doc.id || !start.known) return;
 		const {doc, known} = start;
 		const now = Date.now();
-		const changes = diffFields(known.mine, doc.data).filter(c => !isPrivateField(c.field)).map(c => ({...c, age: Math.max(0, now - (doc.times?.[c.field]?.[0] ?? now))}));
-		const answer = await this.#ask(place, "PATCH", `/api/characters/${characterId}`, {sender: this.#sender, version: known.version, changes, summary: doc.summary});
+		const changes = diffFields(known.mine, doc.data).filter(c => !isPrivateField(c.field)).map(c => ({...c, age: Math.max(0, now - (doc.times?.[c.field]?.[0] ?? now - KEEP_MS - 1))})); // an old change has no time any more
+		let answer;
+		try {
+			answer = await this.#ask(place, "PATCH", `/api/characters/${characterId}`, {sender: this.#sender, version: known.version, changes, summary: doc.summary});
+		} catch (e) {
+			// The game master removed this character, and another one of this player stays.
+			if (e.status === 404) return this.#forget(partyId, characterId);
+			throw e;
+		}
+		const notices = readNotices(answer.notices, changes);
+		if (place.trouble) {
+			place.trouble = null;
+			this.onState(partyId);
+		}
 		// Without `data`, the table has what it had before, with the changes from here.
 		const theirs = answer.data ? shared(validateCharacter(answer.data)) : applyFields(known.theirs, changes);
 		await this.ledger.step(async () => {
@@ -461,13 +572,16 @@ export class Tables {
 			// What the player changed while the request ran stays. The next sync sends it.
 			const later = new Set(diffFields(doc.data, latest.data).map(c => c.field));
 			const news = diffFields(applyFields(known.theirs, changes), theirs).filter(c => FROM_TABLE.test(c.field) && !later.has(c.field));
+			// The rule of the party refused new class levels, so the ones from before come back.
+			const levels = notices.some(n => n.field === "levels" && n.rule) && !later.has("levels") ? changes.find(c => c.field === "levels") : null;
+			if (levels) news.push({field: "levels", old: levels.value, value: levels.old});
 			const next = news.length ? validateCharacter(applyFields(latest.data, news)) : latest.data;
-			if (news.length) {
-				const saved = {...latest, data: next, times: stampChanges(latest.times, latest.data, next, {now}), version: latest.version + 1, updatedAt: new Date(now).toISOString()};
+			if (news.length || notices.length) {
+				const saved = {...latest, data: next, summary: levels ? validateSummary(answer.summary) : latest.summary, times: stampChanges(latest.times, latest.data, next, {now}), version: latest.version + 1, updatedAt: new Date(now).toISOString()};
 				await this.store.characters.put(saved);
 				this.live.publish(partyId, "character", {id: characterId, name: next.name, summary: saved.summary, state: next.state, look: {}, version: saved.version});
 			}
-			await this.store.tables.put({...table, characters: {...table.characters, [characterId]: {version: answer.version, theirs, mine: shared(applyFields(doc.data, news))}}});
+			await this.store.tables.put({...table, characters: {...table.characters, [characterId]: {version: answer.version, theirs, mine: shared(applyFields(doc.data, news)), notices: [...(table.characters[characterId].notices || []), ...notices].slice(-MAX_NOTICES)}}});
 		});
 	}
 }

@@ -1,0 +1,147 @@
+// What the table of somebody else sends. The pages read these objects without a check, so everything here gets built
+// anew from the known fields, with limits. A part that this app does not understand stays out.
+import {IMAGE_PATH_RE} from "../../../../server/data/loader.js";
+import {isId} from "../../../../server/store.js";
+import {PICTURES, cleanAvatar} from "../../../../shared/avatar.js";
+import {validateCharacter, validateNoteEntry, validateState, validateSummary} from "../../../../shared/character.js";
+import {withoutPrivate} from "../../../../shared/character-fields.js";
+import {cleanCrest} from "../../../../shared/crest.js";
+import {parseLeveling} from "../../../../shared/leveling.js";
+import {COINS, emptyCoins, parseEntry} from "../../../../shared/treasury.js";
+
+const MARK_RE = /^[0-9a-f]{32}$/;
+const ROLL_KINDS = ["attack", "damage", "check", "save", "initiative", "other"];
+const HISTORY_KINDS = ["coins", "claim.coins", "split", "loot", "item.add", "item.edit", "item.remove", "claim.item", "give.item"];
+
+const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
+const text = (v, max = 80) => (typeof v === "string" ? v.slice(0, max) : null);
+const whole = (v, min, max) => (Number.isSafeInteger(v) && v >= min && v <= max ? v : null);
+const time = v => (typeof v === "string" && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : new Date(0).toISOString());
+const oneOf = (v, list) => (list.includes(v) ? v : null);
+
+/** The entries that `read` understands. */
+function each (list, max, read) {
+	const out = [];
+	for (const entry of Array.isArray(list) ? list.slice(0, max) : []) {
+		try {
+			const value = isObj(entry) ? read(entry) : null;
+			if (value) out.push(value);
+		} catch { /* not an entry of this app */ }
+	}
+	return out;
+}
+const texts = (list, max, length = 80) => (Array.isArray(list) ? list : []).filter(v => typeof v === "string").slice(0, max).map(v => v.slice(0, length));
+
+const lookOf = v => ({portrait: MARK_RE.test(v?.portrait) ? v.portrait : false, picture: oneOf(v?.picture, PICTURES), avatar: cleanAvatar(v?.avatar), crest: cleanCrest(v?.crest)});
+
+function readMember (m) {
+	if (!isId(m.characterId)) return null;
+	return {
+		characterId: m.characterId, userId: text(m.userId, 64) || "", player: text(m.player) || "?", name: text(m.name) || "?", version: whole(m.version, 0, 1e9) ?? 0,
+		summary: validateSummary(m.summary), state: validateState(m.state), ...lookOf(m), level: whole(m.level, 0, 20) ?? 0, granted: whole(m.granted, 0, 20),
+	};
+}
+
+const readSignal = s => (isObj(s) && isId(s.id) && ["short", "long", "level"].includes(s.kind) ? {id: s.id, kind: s.kind, at: time(s.at)} : null);
+
+/** A party, or an error when it is not one. */
+export function readParty (p) {
+	if (!isObj(p) || !isId(p.id) || typeof p.name !== "string" || typeof p.dm !== "string" || !["2014", "2024"].includes(p.ruleset) || !Array.isArray(p.members)) throw new Error("not a party");
+	const mode = oneOf(p.sourcePolicy?.mode, ["all", "whitelist", "blacklist"]);
+	if (!mode) throw new Error("not a list of sources");
+	return {
+		id: p.id, name: text(p.name), ruleset: p.ruleset, sourcePolicy: {mode, list: texts(p.sourcePolicy.list, 300)}, playersAddItems: p.playersAddItems !== false, leveling: parseLeveling(p.leveling),
+		dm: text(p.dm), role: "member", members: each(p.members, 12, readMember), signal: readSignal(p.signal), myCharacters: texts(p.myCharacters, 12, 64).filter(isId),
+	};
+}
+
+function readPart (p) {
+	const sign = p.sign < 0 ? -1 : 1;
+	if (p.type === "const") return {type: "const", sign, value: whole(p.value, 0, 1e6) ?? 0};
+	const numbers = list => (Array.isArray(list) ? list : []).filter(n => Number.isSafeInteger(n)).slice(0, 200);
+	return {type: "dice", sign, count: whole(p.count, 0, 200) ?? 0, faces: whole(p.faces, 0, 1000) ?? 0, rolls: numbers(p.rolls), kept: numbers(p.kept), subtotal: whole(p.subtotal, -1e6, 1e6) ?? 0};
+}
+
+export function readRoll (r) {
+	const total = whole(r?.result?.total, -1e9, 1e9);
+	if (!isObj(r) || !isId(r.id) || total === null) return null;
+	const {result} = r;
+	return {
+		id: r.id, at: time(r.at), userId: text(r.userId, 64), username: text(r.username) || "?", characterId: isId(r.characterId) ? r.characterId : null, characterName: text(r.characterName), label: text(r.label), kind: oneOf(r.kind, ROLL_KINDS) || "other", secret: false,
+		result: {expression: text(result.expression, 200) || "", mode: oneOf(result.mode, ["advantage", "disadvantage"]) || "normal", total, parts: each(result.parts, 20, readPart), natural: whole(result.natural, 1, 20)},
+	};
+}
+
+const readCoins = (coins, min = 0) => Object.assign(emptyCoins(), Object.fromEntries(COINS.map(k => [k, whole(coins?.[k], min, 1e9) ?? 0])));
+
+function readTreasury (tr) {
+	return {
+		coins: readCoins(tr?.coins), version: whole(tr?.version, 0, 1e9) ?? 0,
+		items: each(tr?.items, 200, e => parseEntry(e, raw => {
+			if (!isId(raw.id)) throw new Error("no id");
+			return raw.id;
+		})),
+		history: each(tr?.history, 100, h => (HISTORY_KINDS.includes(h.kind) ? {
+			id: text(h.id, 64) || "", at: time(h.at), by: text(h.by) || "?", kind: h.kind, characterName: text(h.characterName), what: text(h.what, 200), count: whole(h.count, 0, 99),
+			...(isObj(h.coins) ? {coins: readCoins(h.coins, -1e9)} : {}), ...(isObj(h.item) ? {item: {name: text(h.item.name) || "?", qty: whole(h.item.qty, 0, 1e6) ?? 1}} : {}),
+		} : null)),
+	};
+}
+
+const readNote = n => (isId(n?.id) ? {id: n.id, ...validateNoteEntry(n, "note"), visible: true, createdAt: time(n.createdAt), updatedAt: time(n.updatedAt)} : null);
+
+function readInitiative (init) {
+	const number = v => (typeof v === "number" && Number.isFinite(v) && Math.abs(v) < 1000 ? v : null);
+	return {
+		round: whole(init?.round, 1, 999) ?? 1, started: init?.started === true, currentId: isId(init?.currentId) ? init.currentId : null,
+		combatants: each(init?.combatants, 60, c => (isId(c.id) ? {
+			id: c.id, kind: c.kind === "pc" ? "pc" : "npc", name: text(c.name) || "?", init: number(c.init), conditions: texts(c.conditions, 12, 60), hidden: false,
+			...(c.kind === "pc" ? {initBonus: number(c.initBonus) ?? 0, note: text(c.note, 200), ...(isId(c.characterId) ? {characterId: c.characterId} : {})}
+				: {token: typeof c.token === "string" && IMAGE_PATH_RE.test(c.token) ? c.token : null, status: oneOf(c.status, ["down", "bloodied", "healthy"])}),
+			...(isId(c.group) ? {group: c.group} : {}),
+		} : null)),
+	};
+}
+
+/** The answers that a player can get inside a party. */
+const PARTS = {
+	party: readParty,
+	treasury: readTreasury,
+	log: list => each(list, 200, readRoll),
+	roll: readRoll,
+	notes: list => each(list, 100, readNote),
+	initiative: readInitiative,
+};
+
+export function readAnswer (answer) {
+	const out = {ok: true};
+	for (const [key, read] of Object.entries(PARTS)) if (isObj(answer) && Object.hasOwn(answer, key)) {
+		out[key] = read(answer[key]);
+		if (!out[key]) throw new Error(`no ${key}`);
+	}
+	return out;
+}
+
+/** A live event for the pages, or null. */
+export function readEvent (event, data) {
+	switch (event) {
+		case "party": return {reload: true};
+		case "roll": return readRoll(data);
+		case "treasury": return readTreasury(data);
+		case "initiative": return readInitiative(data);
+		case "signal": return readSignal(data);
+		case "notes": {
+			if (data.op === "delete") return isId(data.id) ? {op: "delete", id: data.id} : null;
+			const note = readNote(data.note);
+			return note && {op: "upsert", note};
+		}
+		case "character": return isId(data.id) ? {id: data.id, name: text(data.name) || "?", summary: validateSummary(data.summary), state: validateState(data.state), look: lookOf(data.look), level: whole(data.level, 0, 20) ?? 0, version: whole(data.version, 0, 1e9) ?? 0} : null;
+		default: return null;
+	}
+}
+
+/** The character of another player. This player may only read it. */
+export function readCharacter (c, id, partyId) {
+	const data = validateCharacter(withoutPrivate(c?.data || {}));
+	return {id, name: data.name, ruleset: data.ruleset, partyId, updatedAt: time(c.updatedAt), version: whole(c.version, 0, 1e9) ?? 0, summary: validateSummary(c.summary), levelReady: null, xp: data.state?.xp ?? null, ...lookOf(c), data, access: "partymember", shop: false, addItems: false, owner: text(c.owner) || "?"};
+}

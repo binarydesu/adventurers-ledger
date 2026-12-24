@@ -47,6 +47,11 @@ export class TabLive {
 		this.#deliver([{partyId, event, userId: LOCAL_USER, data}]);
 	}
 
+	/** An event for all tabs of this browser. The players do not get it. */
+	tabs (partyId, event) {
+		this.#send([{partyId, event, userId: LOCAL_USER, data: {}}]);
+	}
+
 	/** The user is no longer in the party. The table then ends the connection. */
 	kick (partyId, userId) {
 		this.#add([{partyId, event: "kick", userId, data: null}]);

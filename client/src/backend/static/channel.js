@@ -12,6 +12,9 @@ const PROTOCOL = "ledger-table-1";
 const FRAME = 12_000;
 const MAX_STRANGER = 4096;
 const MAX_MESSAGE = 4 * 1024 * 1024;
+const MAX_VALUES = 200_000;
+/** A short frame costs as much as this number of characters. */
+const MIN_COST = 500;
 const HELLO_MS = 15_000;
 const NONCE_RE = /^[0-9a-f]{32}$/;
 const PROOF_RE = /^[0-9a-f]{64}$/;
@@ -31,6 +34,34 @@ export function fingerprintsOf (sdp) {
 	return [...new Set(list)].sort().join(",");
 }
 
+/** Something that fills up again over time, such as the number of requests that one player may send. */
+export class Budget {
+	constructor (size, perSecond, now = Date.now) {
+		Object.assign(this, {size, perSecond, now, left: size, at: now()});
+	}
+
+	/** False when there is not enough left. */
+	take (n) {
+		const at = this.now();
+		this.left = Math.min(this.size, this.left + (at - this.at) / 1000 * this.perSecond);
+		this.at = at;
+		if (n > this.left) return false;
+		this.left -= n;
+		return true;
+	}
+}
+
+/** Whether the JSON text has so many values that reading it would block the page. */
+function hasTooManyValues (text) {
+	if (text.length <= MAX_VALUES) return false;
+	let n = 0;
+	for (let i = 0; i < text.length; ++i) {
+		const c = text.charCodeAt(i);
+		if ((c === 44 || c === 91 || c === 123) && ++n > MAX_VALUES) return true; // , [ {
+	}
+	return false;
+}
+
 /**
  * Sends and receives JSON messages over `line`: {send(text), close(), onText, onClose, fingerprints()}. A long message
  * goes in several parts, because a data channel has a limit for each of them.
@@ -40,6 +71,7 @@ export class Channel {
 	#size = 0;
 	#limit = MAX_STRANGER;
 	#waiting = [];
+	#budget = null;
 
 	constructor (line) {
 		this.line = line;
@@ -50,9 +82,10 @@ export class Channel {
 		line.onClose = () => this.close();
 	}
 
-	/** The other side has proved who it is, so its messages may be long. */
-	trust () {
+	/** The other side has proved who it is, so its messages may be long. `budget` counts the characters that it sends. */
+	trust (budget) {
 		this.#limit = MAX_MESSAGE;
+		this.#budget = budget;
 	}
 
 	send (message) {
@@ -75,6 +108,7 @@ export class Channel {
 	#receive (text) {
 		if (this.closed) return;
 		if (typeof text !== "string" || (this.#size += text.length) > this.#limit) return this.close();
+		if (this.#budget && !this.#budget.take(Math.max(text.length, MIN_COST))) return this.close();
 		this.#parts.push(text.slice(1));
 		if (text[0] === "0") return;
 		const whole = this.#parts.join("");
@@ -82,6 +116,7 @@ export class Channel {
 		this.#size = 0;
 		let message;
 		try {
+			if (hasTooManyValues(whole)) return this.close();
 			message = parseJson(whole);
 		} catch {
 			return this.close();
@@ -150,7 +185,8 @@ export async function greetHost (channel, {mode, user = "", key}) {
 		channel.close();
 		throw Object.assign(new Error("The other side has another secret"), {refused: true});
 	}
-	channel.trust();
+	// The pictures of all other players can come at once.
+	channel.trust(new Budget(24e6, 500e3));
 	channel.send({t: "proof", proof: proofOf(key, "client", facts)});
 	await channel.next("ready");
 }
@@ -174,7 +210,7 @@ export async function greetClient (channel, keyFor) {
 	channel.send({t: "challenge", nonce: host, proof: proofOf(key, "host", facts)});
 	const {proof} = await channel.next("proof");
 	if (!PROOF_RE.test(proof) || !sameText(proof, proofOf(key, "client", facts))) return refuse();
-	channel.trust();
+	channel.trust(new Budget(8e6, 100e3));
 	channel.send({t: "ready"});
 	return {mode, user, key};
 }

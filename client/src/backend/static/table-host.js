@@ -4,11 +4,16 @@
 import {HttpError} from "../../../../server/http.js";
 import {newId} from "../../../../server/store.js";
 import {cleanName} from "./ledger.js";
-import {Channel, greetClient, randomCode, randomHex} from "./channel.js";
+import {Budget, Channel, greetClient, randomCode, randomHex} from "./channel.js";
+import {LOCAL_USER} from "./db.js";
+import {sameText} from "./sha256.js";
 
-const MAX_LINES = 40;
-const MAX_STRANGERS = 10;
+/** Lines without a proof, lines with an invite that did not join yet, and lines of one player. The oldest one goes first. */
+const MAX_STRANGERS = 20;
+const MAX_NEW = 10;
+const MAX_LINES_OF_PLAYER = 4;
 const MAX_WAITING = 40;
+const JOIN_MS = 60_000;
 const RETRY_MS = 15_000;
 const SILENCE_MS = 60_000;
 const GRACE_MS = 500;
@@ -20,11 +25,15 @@ const isAllowed = (partyId, method, pathname) => {
 };
 
 export class TableHost {
-	#places = new Map(); // partyId -> {code, stop, lines: Set, strangers, state}
+	#places = new Map(); // partyId -> {code, stop, lines: Set, strangers: Set, state}
 
 	constructor ({ledger, live, transport, onState = () => {}}) {
 		Object.assign(this, {ledger, live, transport, onState});
-		live.listen(e => this.#forward(e));
+		live.listen(e => {
+			// Another tab opened or closed the table, or deleted the party.
+			if (e.userId === LOCAL_USER && (e.event === "hosting" || (e.event === "party" && e.data.deleted))) this.refresh().catch(console.error);
+			this.#forward(e);
+		});
 	}
 
 	/** "off", "starting", "open", "elsewhere" (another tab has the table) or "error". */
@@ -52,15 +61,21 @@ export class TableHost {
 			await this.ledger.store.parties.put(party);
 		});
 		await this.refresh();
+		this.live.tabs(partyId, "hosting");
 	}
 
-	/** A new secret for the invite. The players at the table keep their own keys. */
-	renew (partyId) {
-		return this.ledger.step(async () => {
+	/**
+	 * A new secret for the invite. The players at the table keep their own keys. With `address`, the table also moves to
+	 * another address, because somebody else uses the old one. Then every player needs the new link once.
+	 */
+	async renew (partyId, {address = false} = {}) {
+		await this.ledger.step(async () => {
 			const party = this.#party(partyId);
-			if (party.table) party.table = {...party.table, secret: randomCode()};
+			if (party.table) party.table = {...party.table, secret: randomCode(), ...(address ? {code: randomCode()} : {})};
 			await this.ledger.store.parties.put(party);
 		});
+		await this.refresh();
+		this.live.tabs(partyId, "hosting");
 	}
 
 	/** The code of the invite link, or null before the first opening. */
@@ -84,7 +99,7 @@ export class TableHost {
 	}
 
 	async #open (partyId, code) {
-		const place = {code, stop: null, lines: new Set(), strangers: 0, state: "starting", retry: null};
+		const place = {code, stop: null, lines: new Set(), strangers: new Set(), state: "starting", retry: null};
 		this.#places.set(partyId, place);
 		this.#set(partyId, "starting");
 		const again = error => {
@@ -122,21 +137,27 @@ export class TableHost {
 
 	async #greet (partyId, place, line) {
 		const channel = new Channel(line);
-		if (place.strangers >= MAX_STRANGERS || place.lines.size >= MAX_LINES) return channel.close();
-		place.strangers++;
+		place.strangers.add(channel);
+		if (place.strangers.size > MAX_STRANGERS) [...place.strangers][0].close();
 		let who;
 		try {
 			who = await greetClient(channel, (mode, user) => this.ledger.step(() => {
 				const party = this.#party(partyId);
-				return mode === "invite" ? party.table?.secret : party.players?.find(p => p.id === user)?.key;
+				if (!party.table?.open || party.table.code !== place.code) return null;
+				return mode === "invite" ? party.table.secret : party.players?.find(p => p.id === user)?.key;
 			}));
 		} catch {
 			return;
 		} finally {
-			place.strangers--;
+			place.strangers.delete(channel);
 		}
-		const guest = {channel, waiting: 0, heard: Date.now(), player: who.mode === "player" ? {id: who.user, key: who.key} : {id: newId(), key: randomHex(32)}, known: who.mode === "player"};
+		const known = who.mode === "player";
+		// `known`: a player of the party. `gone`: the player left or was removed, and this line is of no use any more.
+		const guest = {channel, waiting: 0, heard: Date.now(), requests: new Budget(120, 5), known, gone: false, secret: known ? null : who.key, player: known ? {id: who.user, key: who.key} : {id: newId(), key: randomHex(32)}};
+		const alike = [...place.lines].filter(l => (known ? l.player.id === who.user : !l.known));
+		if (alike.length >= (known ? MAX_LINES_OF_PLAYER : MAX_NEW)) alike[0].channel.close();
 		place.lines.add(guest);
+		if (!known) setTimeout(() => guest.known || channel.close(), JOIN_MS);
 		const timer = setInterval(() => {
 			if (Date.now() - guest.heard > SILENCE_MS) channel.close();
 		}, SILENCE_MS / 2);
@@ -154,6 +175,8 @@ export class TableHost {
 		if (message.t !== "request" || typeof message.n !== "number") return guest.channel.close();
 		// A player who sends faster than this browser can answer would fill its memory.
 		if (guest.waiting >= MAX_WAITING) return guest.channel.close();
+		// Before the step, because a refused step makes the store read all documents again.
+		if (!guest.requests.take(1)) return guest.channel.send({t: "answer", n: message.n, status: 429, error: "rate_limited", message: "Too many requests"});
 		guest.waiting++;
 		try {
 			guest.channel.send({t: "answer", n: message.n, body: await this.#run(partyId, guest, message)});
@@ -166,14 +189,32 @@ export class TableHost {
 
 	async #run (partyId, guest, {method, path, body}) {
 		if (typeof method !== "string" || typeof path !== "string" || path.length > 500 || !path.startsWith("/")) throw new HttpError(400, "invalid", "Invalid request");
+		if (guest.gone) throw new HttpError(403, "forbidden", "You are no longer in this party");
+		const player = () => {
+			const found = this.#party(partyId).players?.find(p => p.id === guest.player.id);
+			if (!found) throw new HttpError(403, "forbidden", "You are no longer in this party");
+			return found;
+		};
+		if (method === "POST" && path === "/table/name" && guest.known) {
+			await this.ledger.step(() => {
+				const name = cleanName(body?.name, "Player");
+				const party = this.#party(partyId);
+				if (player().name === name) return undefined;
+				party.players = party.players.map(p => (p.id === guest.player.id ? {...p, name} : p));
+				this.live.publish(partyId, "party", {reload: true});
+				return this.ledger.store.parties.put(party);
+			});
+			return {ok: true};
+		}
 		if (method === "POST" && path === "/table/join") {
 			const name = cleanName(body?.name, "Player");
 			const res = await this.ledger.step(() => {
 				const party = this.#party(partyId);
-				const known = party.players?.find(p => p.id === guest.player.id);
-				// The key of a known player can be gone since the handshake: the game master removed the player.
-				if (guest.known && !known) throw new HttpError(403, "forbidden", "You are no longer in this party");
-				return this.ledger.admit(party, known || {id: guest.player.id, key: guest.player.key, name}, body?.character);
+				if (guest.gone) throw new HttpError(403, "forbidden", "You are no longer in this party");
+				// The invite can have changed since the handshake, and so can the players: the game master removed one.
+				if (guest.known) player();
+				else if (!party.table?.open || !sameText(party.table.secret, guest.secret)) throw new HttpError(403, "forbidden", "This invite is not valid any more");
+				return this.ledger.admit(party, {id: guest.player.id, key: guest.player.key, name}, body?.character);
 			});
 			guest.known = true;
 			return {...res, user: guest.player.id, key: guest.player.key};
@@ -181,11 +222,9 @@ export class TableHost {
 		// The check and the API must see the same path, so dots and other hosts are gone before both.
 		const {pathname, search} = new URL(path, "http://local.invalid");
 		if (!guest.known || !isAllowed(partyId, method, pathname)) throw new HttpError(404, "not_found", "Not found");
-		return this.ledger.request(() => {
-			const player = this.#party(partyId).players?.find(p => p.id === guest.player.id);
-			if (!player) throw new HttpError(403, "forbidden", "You are no longer in this party");
-			return {id: player.id, username: player.name, role: "user"};
-		}, method, pathname + search, body);
+		const user = () => ({id: player().id, username: player().name, role: "user"});
+		if (method === "PATCH" && pathname.startsWith("/api/characters/")) return this.ledger.step(() => this.ledger.saveCopy(user(), pathname.split("/").pop(), body));
+		return this.ledger.request(user, method, pathname + search, body);
 	}
 
 	/** Live events go to the lines of their user. */
@@ -197,6 +236,7 @@ export class TableHost {
 			else {
 				guest.channel.send({t: "gone"});
 				guest.known = false;
+				guest.gone = true;
 				setTimeout(() => guest.channel.close(), GRACE_MS);
 			}
 		}

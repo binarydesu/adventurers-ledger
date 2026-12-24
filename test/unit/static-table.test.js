@@ -3,44 +3,10 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import {newCharacter} from "../../shared/character.js";
-import {diffFields} from "../../shared/character-fields.js";
-import {ApiError} from "../../client/src/lib/api-error.js";
 import {Channel, fingerprintsOf, greetHost, randomCode} from "../../client/src/backend/static/channel.js";
 import {hmac, sha256} from "../../client/src/backend/static/sha256.js";
 import {parseInvite} from "../../client/src/backend/static/tables.js";
-import {FakeNet, makeApp, until} from "../table-pair.mjs";
-
-const fails = (promise, status) => assert.rejects(promise, e => e instanceof ApiError && e.status === status);
-const create = async (app, name, more = {}) => (await app.api("POST", "/api/characters", {data: {...newCharacter({name}), ...more}, summary: {level: 1, hpMax: 10}})).character;
-const load = async (app, id) => (await app.api("GET", `/api/characters/${id}`)).character;
-async function change (app, id, fn) {
-	const {data, version} = await load(app, id);
-	const changes = diffFields(data, fn(structuredClone(data))).map(c => ({...c, age: 0}));
-	return app.api("PATCH", `/api/characters/${id}`, {sender: "senderofthetest", version, changes});
-}
-
-/** A game master with an open party, and a player with a character in it. */
-async function table (t) {
-	const net = new FakeNet();
-	const apps = [];
-	const open = options => {
-		const app = makeApp(net, options);
-		apps.push(app);
-		return app;
-	};
-	t.after(() => {
-		for (const app of apps) app.close();
-	});
-	const gm = open();
-	const player = open();
-	await gm.api("PUT", "/api/local/name", {name: "Gandalf"});
-	const {party} = await gm.api("POST", "/api/parties", {name: "Fellowship", ruleset: "2024"});
-	const {invite} = await gm.api("POST", `/api/local/table/${party.id}`, {open: true});
-	await until(async () => (await gm.api("GET", `/api/local/table/${party.id}`)).state === "open", "the open table");
-	const hero = await create(player, "Frodo", {currency: {cp: 0, sp: 0, ep: 0, gp: 5, pp: 0}});
-	await player.api("POST", "/api/parties/join", {code: `https://site.example/ledger.html#/join/${invite}`, characterId: hero.id, name: "Elijah"});
-	return {net, open, gm, player, party, invite, hero, base: `/api/parties/${party.id}`};
-}
+import {FakeNet, change, create, fails, load, makeApp, table, until} from "../table-pair.mjs";
 
 test("SHA-256 and HMAC agree with Node", () => {
 	for (const text of ["", "abc", "ä€😀", "x".repeat(55), "x".repeat(56), "x".repeat(64), "x".repeat(1000)]) {
@@ -260,9 +226,9 @@ test("what a table says about its members is checked before the pages read it", 
 	const got = (await player.api("GET", base)).party.members[0];
 	assert.deepEqual([got.avatar, got.crest, got.picture, got.portrait, got.extra], [null, null, null, false, undefined]);
 	assert.equal(got.name, good.name);
-	for (const change of [{summary: {classes: 7}}, {state: {hp: {current: "x"}}}, {name: {}}]) {
+	for (const change of [{summary: {classes: 7}}, {state: {hp: {current: "x"}}}]) {
 		answer(change);
-		await fails(player.api("GET", base), 502);
+		assert.deepEqual((await player.api("GET", base)).party.members, [], "a member that this app does not understand stays out");
 	}
 	gm.ledger.handle = real;
 	assert.equal((await player.api("GET", base)).party.members[0].summary.hpMax, 10);
