@@ -38,6 +38,7 @@ npm run test:e2e             # browser tests
 npm run build:static && npm run test:static   # the static edition
 FIVETOOLS_DIR=/path/to/5etools npm run test:realdata   # checks against your own 5etools copy
 npm run test:sheet                                     # loads the official character sheet and fills it
+npm run test:links                                     # checks that the linked GitHub repositories are still there
 ```
 
 The tests use synthetic data. The repository never contains 5etools data.

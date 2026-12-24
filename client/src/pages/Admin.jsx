@@ -8,15 +8,10 @@ import {BlocklistImport, countText} from "../components/BlocklistImport.jsx";
 import {FindingsDialog} from "../components/Findings.jsx";
 import {sourcesOfEdition, addSources} from "@shared/engine/sources.js";
 import {mergeIntoContentPolicy} from "@shared/engine/blocklist.js";
+import {GITHUB_SOURCE} from "../lib/public-repos.js";
 
 /** The search for entries to block shows this many hits. */
 const MAX_HITS = 40;
-
-// The public 5etools mirror on GitHub: data from 5etools-src, images from 5etools-img (raw files).
-const GITHUB_SOURCE = {
-	url: "https://raw.githubusercontent.com/5etools-mirror-3/5etools-src/main/",
-	imgUrl: "https://raw.githubusercontent.com/5etools-mirror-3/5etools-img/main/",
-};
 
 export function DataSourceForm ({onSaved}) {
 	const t = useT();
