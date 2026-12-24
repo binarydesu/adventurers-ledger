@@ -55,7 +55,7 @@ jobs:
       - run: npm run test:e2e
       - run: npm run build:static
       - run: npm run test:static
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-results
