@@ -1,5 +1,10 @@
 // Two or more static editions in one process, for tests: each has its own database in memory, and a stand-in for the
 // broker and the direct connections joins them.
+import assert from "node:assert/strict";
+import {newCharacter} from "../shared/character.js";
+import {diffFields} from "../shared/character-fields.js";
+import {ApiError} from "../client/src/lib/api-error.js";
+import {Channel, greetHost} from "../client/src/backend/static/channel.js";
 import {LedgerApp} from "../client/src/backend/static/app.js";
 import {MemoryDb} from "../client/src/backend/static/db.js";
 
@@ -71,4 +76,60 @@ export async function until (check, what = "the condition", ms = 5000) {
 		if (Date.now() > end) throw new Error(`Timeout: ${what}`);
 		await new Promise(resolve => setTimeout(resolve, 10));
 	}
+}
+
+export const fails = (promise, status) => assert.rejects(promise, e => e instanceof ApiError && e.status === status);
+export const create = async (app, name, more = {}) => (await app.api("POST", "/api/characters", {data: {...newCharacter({name}), ...more}, summary: {level: 1, hpMax: 10}})).character;
+export const load = async (app, id) => (await app.api("GET", `/api/characters/${id}`)).character;
+export async function change (app, id, fn) {
+	const {data, version} = await load(app, id);
+	const changes = diffFields(data, fn(structuredClone(data))).map(c => ({...c, age: 0}));
+	return app.api("PATCH", `/api/characters/${id}`, {sender: "senderofthetest", version, changes});
+}
+
+/** A game master with an open party, and a player with a character in it. */
+export async function table (t) {
+	const net = new FakeNet();
+	const apps = [];
+	const open = options => {
+		const app = makeApp(net, options);
+		apps.push(app);
+		return app;
+	};
+	t.after(() => {
+		for (const app of apps) app.close();
+	});
+	const gm = open();
+	const player = open();
+	await gm.api("PUT", "/api/local/name", {name: "Gandalf"});
+	const {party} = await gm.api("POST", "/api/parties", {name: "Fellowship", ruleset: "2024"});
+	const {invite} = await gm.api("POST", `/api/local/table/${party.id}`, {open: true});
+	await until(async () => (await gm.api("GET", `/api/local/table/${party.id}`)).state === "open", "the open table");
+	const hero = await create(player, "Frodo", {currency: {cp: 0, sp: 0, ep: 0, gp: 5, pp: 0}});
+	await player.api("POST", "/api/parties/join", {code: `https://site.example/ledger.html#/join/${invite}`, characterId: hero.id, name: "Elijah"});
+	return {net, open, gm, player, party, invite, hero, base: `/api/parties/${party.id}`};
+}
+
+/** The key of a player for the table, from the own database. */
+export const keyOf = app => {
+	const {code, user, key} = [...app.db.rows.values()].find(r => r.key.startsWith("tables/") && r.doc).doc;
+	return {code, user, key};
+};
+
+/** A client that follows none of the rules of the app. `ask` gives the whole answer. */
+export async function rawClient (net, code, hello) {
+	const channel = new Channel(await net.transport().connect(code));
+	await greetHost(channel, hello);
+	const asked = new Map();
+	const client = {channel, n: 0, onGone: null, ask: (method, path, body) => new Promise(resolve => {
+		asked.set(++client.n, resolve);
+		channel.send({t: "request", n: client.n, method, path, body});
+	})};
+	channel.listen(m => {
+		if (m.t === "answer") asked.get(m.n)?.(m);
+		else if (m.t === "gone") client.onGone?.();
+	}, () => {
+		for (const resolve of asked.values()) resolve({status: 0});
+	});
+	return client;
 }

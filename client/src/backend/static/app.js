@@ -6,11 +6,12 @@ import {Ledger, MARK_LENGTH, cleanName} from "./ledger.js";
 import {TabLive} from "./live.js";
 import {TabStore} from "./store.js";
 import {TableHost} from "./table-host.js";
-import {Tables, isInvite} from "./tables.js";
+import {Tables, isInvite, parseInvite} from "./tables.js";
 
 const PARTY_RE = /^\/api\/parties\/([A-Za-z0-9_-]{8,64})(?=\/|$)/;
 const CHARACTER_RE = /^\/api\/characters\/([A-Za-z0-9_-]{8,64})$/;
 const TABLE_RE = /^\/api\/local\/table\/([A-Za-z0-9_-]{8,64})(\/renew)?$/;
+const NOTICES_RE = /^\/api\/local\/notices\/([A-Za-z0-9_-]{8,64})$/;
 export const PICTURE_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
 
 export class LedgerApp {
@@ -84,12 +85,17 @@ export class LedgerApp {
 		if (method === "POST" && pathname === "/api/local/restore") return ledger.restore(body);
 		if (method === "PUT" && pathname === "/api/local/name") {
 			await ledger.setName(body?.name);
+			tables.rename();
 			return {name: ledger.name};
 		}
+		const [, notices] = NOTICES_RE.exec(pathname) || [];
+		if (notices && method === "POST") return {notices: await tables.takeNotices(notices)};
+		// Whether an invite leads to a party of this player.
+		if (method === "POST" && pathname === "/api/local/invite") return {partyId: await tables.findParty(parseInvite(body?.code)?.code)};
 		const [, partyId, renew] = TABLE_RE.exec(pathname) || [];
 		if (!partyId) throw new ApiError(404, "not_found", "Not found");
-		if (await tables.has(partyId)) return {role: "member", state: tables.state(partyId)};
-		if (method === "POST") await (renew ? host.renew(partyId) : host.setOpen(partyId, body?.open === true));
+		if (await tables.has(partyId)) return {role: "member", state: tables.state(partyId), trouble: tables.trouble(partyId)};
+		if (method === "POST") await (renew ? host.renew(partyId, {address: body?.address === true}) : host.setOpen(partyId, body?.open === true));
 		const invite = await host.invite(partyId);
 		return {role: "dm", invite, ...host.state(partyId)};
 	}

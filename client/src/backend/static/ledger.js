@@ -8,6 +8,7 @@ import {isId} from "../../../../server/store.js";
 import {validateCharacter, validateSummary} from "../../../../shared/character.js";
 import {withoutPrivate} from "../../../../shared/character-fields.js";
 import {ApiError} from "../../lib/api-error.js";
+import {addCounts} from "./counts.js";
 import {LOCAL_USER} from "./db.js";
 import {sha256} from "./sha256.js";
 
@@ -186,15 +187,31 @@ export class Ledger {
 		const {id, data, summary} = character || {};
 		if (!isId(id)) throw new HttpError(400, "invalid", "Invalid character");
 		const have = this.store.characters.get(id);
-		if (have && have.ownerId !== player.id) throw new HttpError(409, "conflict", "This character is already in a party of this game master");
+		if (have && have.ownerId !== player.id) throw new HttpError(409, "conflict", "This character is already in a party of this game master, from another browser or an earlier visit. The game master has to remove it there first.");
 		const checked = {...withoutPrivate(validateCharacter(withoutPrivate(data || {}))), journal: []};
 		if (JSON.stringify(checked).length > MAX_CHARACTER_BYTES) throw new HttpError(413, "too_large", "The character is too large");
 		const at = new Date(this.now()).toISOString();
 		await this.store.characters.put({id, ownerId: player.id, partyId: have?.partyId || null, createdAt: have?.createdAt || at, updatedAt: at, version: (have?.version || 0) + 1, data: checked, summary: validateSummary(summary)});
-		if (!party.players?.some(p => p.id === player.id)) party.players = [...(party.players || []), player];
+		// The name can be new.
+		party.players = [...(party.players || []).filter(p => p.id !== player.id), player];
 		// The route of the server checks the rules version and the number of characters.
 		const res = await this.handle({id: player.id, username: player.name, role: "user"}, "POST", "/api/parties/join", {code: party.inviteCode, characterId: id});
 		return {party: res.party, version: this.store.characters.get(id).version};
+	}
+
+	/** The save of a player for the copy at the table. The coins and quantities of both sides add up (counts.js). */
+	async saveCopy (user, id, body) {
+		const copy = this.store.characters.get(id);
+		const path = `/api/characters/${id}`;
+		let sum = null;
+		try {
+			if (copy?.ownerId === user.id) sum = addCounts(copy.data, body, copy.synced);
+		} catch { /* the API says what is wrong */ }
+		if (!sum) return this.handle(user, "PATCH", path, body);
+		// With another version, the answer has the whole character.
+		const answer = await this.handle(user, "PATCH", path, {...body, changes: sum.changes, version: sum.moved ? -1 : body.version});
+		if (sum.changes.length) await this.store.characters.put({...this.store.characters.get(id), synced: sum.synced});
+		return answer;
 	}
 
 	// ----------------------------------------------------------------------------------------------
