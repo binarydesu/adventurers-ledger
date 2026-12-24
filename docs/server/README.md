@@ -1,0 +1,249 @@
+# Adventurer's Ledger: server edition
+
+A self-hosted character builder, character sheet and party tracker for Dungeons & Dragons 5th edition.
+It supports the 2014 rules and the 2024 rules. It reads all game data from a 5etools copy that you
+choose. The app itself contains no game content.
+
+One server holds the characters of a whole group. Players build and play their characters in the browser.
+The Dungeon Master (DM) sees the party live and runs initiative. The app installs like a desktop or phone app
+(PWA) and looks like the 5etools site.
+
+## What the server does
+
+- Accounts with roles: admin, DM (per party) and player.
+- Data from a local folder, a web address (also with a password) or a GitHub repository.
+- Server-wide content list (like the 5etools block list): the admin blocks or allows whole sources and
+  single entries. Blocked content does not go to the browsers. Party settings can only narrow this list.
+  You can import a blocklist export of 5etools there.
+- Homebrew import in the 5etools format, from a file or a URL. You can select several files to switch them on or
+  off, or to delete them. A file that breaks the data build goes to quarantine. A data check names what the app
+  cannot read or apply in a file.
+- Homebrew browser, like the one on 5etools: search and filter the public 5etools homebrew repository,
+  read the details, and load a file (and the files it needs) with one click.
+- Backup and restore in the admin page: one file with accounts, characters, parties and homebrew, without
+  secrets. A restore shows a preview first and saves the current data before it writes.
+- Tools page with a name generator and a backstory generator.
+- Links from an entry to the same entry on your own 5etools website.
+
+Security is a main design goal. See [SECURITY.md](SECURITY.md).
+
+## Installation
+
+Pick one of these ways:
+
+| Way | Good for | You need |
+|---|---|---|
+| [Portable package](#portable-package-windows-macos-linux) | One computer of the group, for example the DM's laptop | Nothing. The start script gets Node.js if necessary. |
+| [Docker](#docker) | A NAS, a home server or a rented server | Docker with Compose |
+| [From source](#from-source) | Development | Node.js 22 or newer |
+
+After the first start, do these steps in the browser:
+
+1. Create the admin account.
+2. Open **Admin > Data source** and enter your 5etools source (see [Data source](#data-source)).
+3. Create accounts for your players under **Admin**, or open the registration.
+
+### Portable package (Windows, macOS, Linux)
+
+1. Download `adventurers-ledger-<version>-portable.zip` from the releases page.
+2. Extract the zip file into a folder where you have write access, for example your documents.
+3. Start the app:
+   - Windows: double-click `start.cmd`.
+   - macOS and Linux: run `./start.sh` in a terminal.
+4. Wait until the browser opens. The first start can take a minute.
+
+The start script uses an installed Node.js 22 or newer. If there is none, it downloads the official portable
+Node.js from nodejs.org into the `runtime` folder and checks its SHA-256 checksum. The script installs nothing
+system-wide. To remove the app, delete the folder.
+
+All accounts and characters are in the `storage` folder. Keep this folder when you update.
+
+To let other devices in your network connect, use `start-lan.cmd` (Windows) or `./start.sh --lan`.
+The script shows the address for the other devices. Read [Network use](#network-use) first.
+
+Windows can show a warning for files from the internet. Confirm with **Run** or **More info > Run anyway**.
+To prevent the warning, right-click the zip file before you extract it, select **Properties** and then **Unblock**.
+
+### Docker
+
+1. Get the files of this repository, for example with `git clone`.
+2. Start the container:
+
+   ```sh
+   docker compose up -d
+   ```
+
+3. Open `http://<address-of-the-server>:8080`.
+
+The image runs as an unprivileged user with a read-only file system. The data is in the volume `ledger-data`.
+The file `docker-compose.yml` of the repository shows the options for HTTPS, a fixed data source and
+a local 5etools folder.
+
+To build without Compose:
+
+```sh
+docker build -t adventurers-ledger .
+docker run -d --name ledger -p 8080:8080 -v ledger-data:/data adventurers-ledger
+```
+
+If you create the admin account from a different computer than the server, the app asks for a setup token.
+Get it from the log:
+
+```sh
+docker compose logs ledger | grep "setup token"
+```
+
+### From source
+
+```sh
+npm ci
+npm run build
+npm start
+```
+
+The server listens on port 8080. `npm run dev` starts a development server with hot reload on port 5173.
+
+## Data source
+
+The app needs the `data` folder of 5etools (and optionally the `img` folder). You can connect it in four ways:
+
+| Source | Admin page | Environment variable |
+|---|---|---|
+| The 5etools mirror on GitHub | **Use GitHub** button | `FIVETOOLS_URL=https://raw.githubusercontent.com/5etools-mirror-3/5etools-src/main/` and `FIVETOOLS_IMG_URL=https://raw.githubusercontent.com/5etools-mirror-3/5etools-img/main/` |
+| A local folder | Folder | `FIVETOOLS_DIR=/path/to/5etools` |
+| A web address | URL | `FIVETOOLS_URL=https://5etools.example.org/` |
+| A web address with a password (HTTP Basic Auth) | URL, user name and password | `FIVETOOLS_URL`, `FIVETOOLS_USER`, `FIVETOOLS_PASS_FILE` |
+
+**GitHub.** The repositories of [5etools-mirror-3](https://github.com/5etools-mirror-3) contain the data
+(`5etools-src`) and the images (`5etools-img`). The app reads the raw files directly. The first load gets about
+215 files. After that, the daily check gets "not modified" answers, so nothing is downloaded again until the
+data changes.
+
+Use the folder or the address that contains `data/`, not the `data` folder itself.
+When you set an environment variable, the admin page shows the source but cannot change it.
+
+**Password protection.** Many people protect a self-hosted 5etools copy with Basic Auth.
+Enter the user name and the password in the admin page. The page never shows the password again.
+For Docker, prefer a secret file: `FIVETOOLS_PASS_FILE=/run/secrets/fivetools_pass`.
+You can also write the credentials into the URL (`https://user:password@host/`). The app then moves them out of the URL.
+For other schemes, put extra request headers into a JSON file and set `FIVETOOLS_HEADERS_FILE`.
+
+**Own certificates.** If your 5etools server uses a certificate from your own certificate authority,
+set `NODE_EXTRA_CA_CERTS=/path/to/ca.pem`.
+
+**Caching and load on the source.** A complete load reads about 215 files (about 25 MB without compression).
+The server keeps a copy on disk. Once a day (`DATA_REFRESH_HOURS`) it asks the source for changes with
+conditional requests. Files without changes are not downloaded again. It sends at most four requests at the
+same time and waits when the source answers "too many requests". If the source is not available, the app works
+with the cached copy. **Admin > Refresh data** loads changes immediately.
+
+**Images.** The server loads images from the source only when someone opens them. It keeps them in its cache
+(maximum `IMG_CACHE_MAX_MB`, default 1024 MB). Players never connect to the data source directly.
+Pictures of homebrew come from the addresses in the homebrew file, if `HOMEBREW_HOSTS` allows them.
+
+Public 5etools sites usually refuse requests from programs (HTTP 403). The app does not get around that.
+Use the GitHub mirror, your own self-hosted 5etools site, or a local folder (a download or clone of
+https://github.com/5etools-mirror-3/5etools-src).
+
+## Network use
+
+On a single computer, the app listens only on that computer (portable package). The Docker example and
+`--lan` listen on all network interfaces, so other devices can connect.
+
+Without HTTPS, passwords and session cookies travel through the network unencrypted. In a home network with
+devices that you trust, many groups accept this. In all other cases, use HTTPS.
+
+## HTTPS
+
+Choose one of these options:
+
+1. **Reverse proxy.** Put Caddy, nginx or Traefik in front of the app. The file `deploy/Caddyfile.example` of the
+   repository shows a complete Caddy setup. Set `PUBLIC_URL=https://your.domain` and `TRUST_PROXY=true`.
+2. **Tailscale.** Install Tailscale on the server and on the devices of the group. Then run
+   `tailscale serve --bg 8080` on the server. The group uses the `https://...ts.net` address. No port is open to the internet.
+3. **Own certificate.** Set `TLS_CERT_FILE` and `TLS_KEY_FILE`. For a home network, `mkcert` creates a certificate
+   that your devices trust.
+
+With HTTPS the session cookie gets the `Secure` flag automatically. `HSTS=true` adds Strict-Transport-Security.
+
+## Accounts
+
+- The first account is the admin account.
+- Registration is closed by default. The admin creates accounts with a one-time password. The user sets a new
+  password at the first sign-in.
+- `REGISTRATION=code` allows sign-up with a code. `REGISTRATION=open` allows sign-up for everyone who can reach the server.
+- Each party has its own DM. Any user can create a party and invite players with the invite code.
+- By default only admins can upload homebrew. **Admin > Registration** can allow it for all users.
+
+## Configuration
+
+All settings are optional.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORT` | `8080` | Port of the web server |
+| `HOST` | `0.0.0.0` | Network interface. `127.0.0.1` allows connections from this computer only. |
+| `STORAGE_DIR` | `./storage` | Accounts, characters, parties, settings and caches. Docker: `/data` |
+| `PUBLIC_URL` | | Public address, for example `https://ledger.example.org` |
+| `TRUST_PROXY` | `false` | `true` behind exactly one reverse proxy |
+| `COOKIE_SECURE` | `auto` | `auto` sets the Secure flag on HTTPS connections. `true` or `false` forces it. |
+| `HSTS` | `false` | Send Strict-Transport-Security on HTTPS |
+| `TLS_CERT_FILE`, `TLS_KEY_FILE` | | Serve HTTPS directly with this certificate |
+| `REGISTRATION` | `closed` | `closed`, `code` or `open` |
+| `REGISTRATION_CODE` | | Code for `REGISTRATION=code` (at least 8 characters) |
+| `SESSION_IDLE_HOURS` | `168` | Sign-out after this many hours without activity |
+| `SESSION_MAX_DAYS` | `30` | Maximum age of a session |
+| `FIVETOOLS_DIR` | | Local 5etools folder |
+| `FIVETOOLS_URL` | | Address of a 5etools site |
+| `FIVETOOLS_USER`, `FIVETOOLS_PASS` | | Basic Auth for `FIVETOOLS_URL` |
+| `FIVETOOLS_PASS_FILE` | | File that contains the password (Docker secret) |
+| `FIVETOOLS_HEADERS_FILE` | | JSON file with extra request headers |
+| `FIVETOOLS_IMG_URL` | `<FIVETOOLS_URL>/img/` | Other address for images |
+| `FIVETOOLS_PUBLIC_URL` | | 5etools address for links that open in the browser. Without it, an admin can set the address in the app, or the app takes the web address of the data source |
+| `DATA_REFRESH_HOURS` | `24` | How often the server checks the source for changes |
+| `IMG_CACHE_MAX_MB` | `1024` | Size of the image cache |
+| `MAX_HOMEBREW_MB` | `8` | Maximum size of one homebrew file |
+| `HOMEBREW_HOSTS` | `https://raw.githubusercontent.com` | Addresses from which the browser may load homebrew, and the server the pictures of homebrew (comma-separated) |
+| `BUILD_MEMORY_MB` | `512` | Memory limit of the data build process |
+| `BUILD_PROCESS_TIMEOUT_SEC` | `120` | Time limit for processing the data |
+| `BUILD_LOAD_TIMEOUT_MIN` | `15` | Time limit for loading the data |
+| `LOG_REQUESTS` | `true` | Write one log line per request |
+
+The portable package reads the same settings from the file `ledger.env` next to the start script
+(see `ledger.env.example`).
+
+## Backups
+
+All data is in the storage folder (Docker: the volume `ledger-data`, mounted at `/data`).
+The `cache` subfolder is not necessary in a backup.
+
+Portable package or installation from source:
+
+```sh
+node scripts/backup.mjs --storage ./storage --out ../ledger-backups --keep 14
+```
+
+Docker:
+
+```sh
+docker compose exec ledger node scripts/backup.mjs --storage /data --out /tmp/backup
+docker compose cp ledger:/tmp/backup ./ledger-backups
+```
+
+To restore a backup, stop the server. Then replace the contents of the storage folder with the backup and start
+the server again. A backup contains password hashes and the data source password. Keep it private.
+
+The admin page has a second way: "Backup and restore". It downloads one file. The file has no sessions, no data
+source settings, no registration code and no invite codes. Password hashes are in it only if you switch them on.
+You can restore the file on the same server or on a new one. See [SECURITY.md](SECURITY.md) for the details.
+
+## Updates
+
+- Docker: get the new files (`git pull`), then run `docker compose up -d --build`.
+- Portable package: extract the new version into a new folder. Copy the `storage` folder and `ledger.env` from the old folder.
+
+## License
+
+MIT, see the file `LICENSE`. The file `NOTICE.md` lists third-party code.
+
+Adventurer's Ledger is unofficial fan software. It is not affiliated with Wizards of the Coast or the 5etools project.

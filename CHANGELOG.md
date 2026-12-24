@@ -11,6 +11,7 @@
   - It uses the homebrew and the blocklist that you set on the 5etools site.
   - It works without a connection when the site has built its service worker with the page.
   - `node scripts/package-site.mjs` makes a zip for the folder of a 5etools site.
+  - The files of the page have fixed names. Before you unpack a new zip over an older one, delete the old folders `js/ledger` and `css/ledger`.
 - The game master decides how the characters of a party gain levels. The button "Levels" on the party page has three ways: freely as before, by milestone, or by experience points. Restart the server after the update.
   - By milestone, the game master releases the next level for one character or for all. By experience points, a level opens when a character has enough. The game master can still release one by hand. The numbers come from your data.
   - The game master gives points to each character, or one sum that the group shares. An encounter has the button "Give the XP" for it.
