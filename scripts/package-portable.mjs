@@ -1,6 +1,6 @@
 // Builds the portable release: one zip for Windows, macOS and Linux that runs without installing anything.
 //
-//   npm run build && node scripts/package-portable.mjs [--node-version v24.11.1]
+//   npm run build && node scripts/package-portable.mjs [--node-version v26.15.1]
 //
 // With --node-version (used by the release workflow) the zip contains the expected Node.js version and its
 // official SHA-256 checksums (runtime-pins/), so the start scripts verify the download against values that
@@ -14,7 +14,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const pkg = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8"));
 const argIx = process.argv.indexOf("--node-version");
 const nodeVersion = argIx > 0 ? process.argv[argIx + 1] : null;
-if (nodeVersion && !/^v\d+\.\d+\.\d+$/.test(nodeVersion)) throw new Error("--node-version must look like v24.11.1");
+if (nodeVersion && !/^v\d+\.\d+\.\d+$/.test(nodeVersion)) throw new Error("--node-version must look like v26.15.1");
 
 const name = `adventurers-ledger-${pkg.version}`;
 const outDir = path.join(root, "release");

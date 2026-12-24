@@ -11,7 +11,7 @@
 set -eu
 
 ROOT=$(cd "$(dirname "$0")" && pwd)
-NODE_MAJOR=24   # Node.js line that is downloaded when none is installed
+NODE_MAJOR=26   # Node.js line that is downloaded when none is installed
 MIN_MAJOR=22    # oldest Node.js line the app supports
 LAN=0
 NO_BROWSER=0

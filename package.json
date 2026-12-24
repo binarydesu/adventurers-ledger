@@ -26,12 +26,13 @@
     "test:server": "node --test --test-reporter=spec \"test/server/*.test.js\""
   },
   "dependencies": {
+    "peerjs": "^1.5.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@playwright/test": "1.63",
-    "@vitejs/plugin-react": "^6.3.0",
-    "vite": "^8.3.8"
+    "@playwright/test": "1.66.1",
+    "@vitejs/plugin-react": "^6.4.0",
+    "vite": "^8.4.6"
   }
 }

@@ -10,7 +10,6 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import {writeFixtures} from "../fixtures/make-fixtures.mjs";
-import {broker} from "../static/broker.mjs";
 
 const TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png"};
 const FOLDER = "/adventurers-ledger/";
@@ -28,14 +27,10 @@ async function send (res, root, rel, headers = {}) {
 }
 
 const port = Number(process.env.E2E_PORT || 8096);
-http.createServer(async (req, res) => {
+http.createServer((req, res) => {
 	const url = new URL(req.url, "http://localhost");
-	if (url.pathname === "/broker") return broker(req, res, url.searchParams.get("id"));
 	if (!url.pathname.startsWith(FOLDER)) return send(res, app, "no-such-file");
-	const rel = url.pathname.slice(FOLDER.length);
-	// The tests need no internet: a stand-in takes the place of PeerJS.
-	if (rel === "lib/peerjs.js") return send(res, path.resolve(import.meta.dirname, "../static"), "fake-peer.js");
-	return send(res, app, rel);
+	return send(res, app, url.pathname.slice(FOLDER.length));
 }).listen(port, "127.0.0.1", () => console.log(`http://127.0.0.1:${port}${FOLDER}`));
 
 http.createServer((req, res) => {

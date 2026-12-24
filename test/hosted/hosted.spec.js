@@ -10,8 +10,30 @@ const PAGE = "./";
 const DATA_PORT = Number(process.env.E2E_PORT || 8096) + 1;
 const DATA = `http://127.0.0.1:${DATA_PORT}/5etools/`;
 
+/**
+ * The part of the public broker of PeerJS that the app uses. The page has the real library, and the connection between the
+ * browsers is real too. So the tests need no internet and see when a new version of PeerJS works in another way.
+ */
+const peers = new Map();
+async function useBroker (context) {
+	await context.route("https://0.peerjs.com/**", route => route.fulfill({body: `peer-${Math.random().toString(36).slice(2)}`, headers: {"Access-Control-Allow-Origin": "*"}}));
+	await context.routeWebSocket("wss://0.peerjs.com/**", socket => {
+		const id = new URL(socket.url()).searchParams.get("id");
+		if (peers.has(id)) return void socket.send(JSON.stringify({type: "ID-TAKEN"}));
+		peers.set(id, socket);
+		socket.onClose(() => peers.delete(id));
+		socket.onMessage(text => {
+			const message = JSON.parse(text);
+			if (message.dst) peers.get(message.dst)?.send(JSON.stringify({...message, src: id}));
+		});
+		socket.send(JSON.stringify({type: "OPEN"}));
+	});
+}
+
 async function open (browser, options = {}) {
-	const page = await (await browser.newContext(options)).newPage();
+	const context = await browser.newContext(options);
+	await useBroker(context);
+	const page = await context.newPage();
 	const requests = [];
 	page.on("pageerror", e => {
 		throw e;
