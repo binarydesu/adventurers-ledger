@@ -10,6 +10,7 @@ import {entKey, deepClone, crToNumber, crToPb, abilityMod} from "../../shared/ut
 import {BrewImages} from "./brew-images.js";
 import {buildMonsterStat, monsterListRows, speedNumbers} from "./monster-stat.js";
 import {buildGameTables, levelXp} from "./game-tables.js";
+import {missingCoreValues} from "../../shared/engine/core-values.js";
 import {checkData, plainName} from "../../shared/engine/data-check.js";
 
 const STRIP_PROPS = new Set([
@@ -169,7 +170,7 @@ function addSpellsOfClasses (out) {
 }
 
 /** The lists that a character needs, with their file in the 5etools data. An empty one means that the format changed. */
-const NEEDED_LISTS = {
+export const NEEDED_LISTS = {
 	class: "class/*.json", subclass: "class/*.json", classFeature: "class/*.json", subclassFeature: "class/*.json", spell: "spells/*.json", race: "races.json",
 	background: "backgrounds.json", feat: "feats.json", optionalfeature: "optionalfeatures.json", item: "items.json", baseitem: "items-base.json",
 };
@@ -585,6 +586,11 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 		brews,
 	});
 
+	// What the engine cannot find in the data any more. The app shows it, because the sheet would only be empty there.
+	// An empty list stands alone: a check of its entries has nothing to say.
+	const missing = [...emptyLists.map(({kind}) => ({what: `list.${kind}`, rules: []})), ...missingCoreValues(out, sources)];
+	if (missing.length) log(`The format of the 5etools data has changed. Not found: ${missing.map(m => m.what).join(", ")}`);
+
 	const images = buildImageIndex({
 		race: [...(fluffRaces?.raceFluff || []), ...brewFluff("raceFluff"), ...brewFluff("subraceFluff")],
 		background: [...(fluffBackgrounds?.backgroundFluff || []), ...brewFluff("backgroundFluff")],
@@ -619,7 +625,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 	if (typeNames.size) out.optionalfeature = (out.optionalfeature || []).map(of => (Array.isArray(of.featureType) && of.featureType.some(x => typeNames.has(x)) ? {...of, _typeNames: of.featureType.map(x => typeNames.get(x) || x)} : of));
 
 	const bundle = {
-		meta: {builtAt: new Date().toISOString(), warnings: warnings.slice(0, 200), brews: brews.map(b => ({id: b.id, name: b.name})), contentPolicy: {mode: policy.mode, sources: policy.sources.length, entities: policy.entities.length}},
+		meta: {builtAt: new Date().toISOString(), warnings: warnings.slice(0, 200), missing, brews: brews.map(b => ({id: b.id, name: b.name})), contentPolicy: {mode: policy.mode, sources: policy.sources.length, entities: policy.entities.length}},
 		sources,
 		images,
 		names: nameTables,

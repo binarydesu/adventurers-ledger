@@ -1,0 +1,22 @@
+// The 5etools data has another format than this version of the app knows. Without this notice, a sheet would only be
+// empty or wrong in some places.
+import {useApp} from "../lib/app.jsx";
+import {useT} from "../i18n/index.js";
+
+const SHORT = 4;
+
+export function DataFormatNotice () {
+	const t = useT();
+	const {idx} = useApp();
+	const missing = idx?.bundle.meta?.missing || [];
+	if (!missing.length) return null;
+	const names = missing.map(({what, rules}) => (rules.length === 1 ? t("data.missing.rules", {name: t(`data.missing.${what}`), year: rules[0]}) : t(`data.missing.${what}`)));
+	return <div className="alert alert-warning no-print" role="status" data-testid="data-format">
+		<b>{t("data.format.title")}</b> {t(names.length > SHORT ? "data.format.more" : "data.format.missing", {names: names.slice(0, SHORT).join(", "), n: names.length - SHORT})}
+		<details>
+			<summary>{t("data.format.what")}</summary>
+			<p>{t("data.format.help")}</p>
+			{names.length > SHORT ? <p>{t("data.format.missing", {names: names.join(", ")})}</p> : null}
+		</details>
+	</div>;
+}
