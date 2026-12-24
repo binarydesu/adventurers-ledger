@@ -23,7 +23,7 @@ test("a character with such a feature gets the higher limit, and the warning fol
 	const copy = {...idx, classes: new Map(idx.classes), classFeatures: new Map(idx.classFeatures)};
 	const uid = "Tinker Hands|Wizard|TST|2";
 	copy.classes.set("wizard|tst", {...idx.classes.get("wizard|tst"), classFeatures: [...idx.classes.get("wizard|tst").classFeatures, uid]});
-	copy.classFeatures.set(classFeatureId(parseClassFeatureRef(uid)), {name: "Tinker Hands", source: "TST", className: "Wizard", classSource: "TST", level: 2, entries: ["You can now attune to up to four magic items at once."]});
+	copy.classFeatures.set(classFeatureId(parseClassFeatureRef(uid)), {name: "Tinker Hands", source: "TST", className: "Wizard", classSource: "TST", level: 2, entries: ["Your clever hands attune to up to four magic items."]});
 	const cloak = n => ({id: `c${n}`, ref: "cloak of testing|tst", qty: 1, equipped: true, attuned: true});
 	const wizard = level => ({...newCharacter({ruleset: "2024"}), abilities: {method: "manual", base: {str: 10, dex: 10, con: 10, int: 15, wis: 10, cha: 10}}, levels: Array.from({length: level}, () => ({class: "wizard|tst", hp: null})), inventory: [1, 2, 3, 4].map(cloak)});
 	const warned = result => result.warnings.find(w => w.key === "warn.attunement")?.params;

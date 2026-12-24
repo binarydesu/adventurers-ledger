@@ -1112,7 +1112,7 @@ export class Evaluation {
 		const name = lc(feat.name);
 		if (name === "ability score improvement") {
 			if (this.ruleset === "2024") {
-				// "the Ability Score Improvement feat or another feat of your choice for which you qualify" (PHB 2024)
+				// In the 2024 rules, this feature gives any feat that the character qualifies for, not only the one of the same name.
 				const categories = ["G", "O"];
 				for (const ck2 of this.classOrder) {
 					const c2 = this.idx.classes.get(ck2);

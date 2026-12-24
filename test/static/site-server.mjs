@@ -3,6 +3,7 @@
 //   node test/static/site-server.mjs [folder of a 5etools site] [more folders]
 //
 // Without a folder it writes the synthetic test data to a temporary folder. The first folder that has a file wins.
+// PEERJS_FILE=/path/to/5etools/lib/peerjs.js uses the real PeerJS and its public broker in place of fake-peer.js.
 import fs from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
@@ -30,7 +31,7 @@ async function writeSite (dir) {
 		"css/main.css": "body { margin: 0; } .viewport-wrapper { position: absolute; inset: 0; overflow: auto; } @media screen and (width <= 991px) { .viewport-wrapper { bottom: auto; min-height: 100vh; } } .container { max-width: 1170px; margin: 0 auto; } .page__header { background: rgb(0, 107, 196); color: white; } table, td { border: 9px solid red; } .ve-night-mode body { background: #1c1c1c; }",
 		"css/fontawesome.css": "",
 		"js/utils-brew.js": "const read = key => JSON.parse(localStorage.getItem(key) || \"[]\"); globalThis.BrewUtil2 = {pGetBrew: async () => read(\"test-brew\")}; globalThis.ExcludeUtil = {pInitialise: async () => {}, getList: () => read(\"test-blocklist\")};",
-		"lib/peerjs.js": await fs.readFile(path.join(import.meta.dirname, "fake-peer.js"), "utf8"),
+		"lib/peerjs.js": await fs.readFile(process.env.PEERJS_FILE || path.join(import.meta.dirname, "fake-peer.js"), "utf8"),
 		"js/navigation.js": "addEventListener(\"DOMContentLoaded\", () => { document.getElementById(\"navbar\").innerHTML = \"<li><a href='index.html'>Home</a></li>\"; });",
 	};
 	for (const [name, text] of Object.entries(files)) {

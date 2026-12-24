@@ -30,7 +30,7 @@ test("a phrase that gives no use of its own does not count", () => {
 		// Changes an action that something else gives.
 		"When you take a Bonus Action to activate it, you also gain 5 temporary hit points.",
 		"If you use your action to cast a spell, the range doubles.",
-		"Whenever you activate your Second Wind with a Bonus Action, you can move without risk.",
+		"Whenever you activate your Test Wind with a Bonus Action, nobody can stop you.",
 		// Forbids it.
 		"You can't take a reaction until the start of your next turn.",
 		"You move there without using your reaction.",
@@ -46,7 +46,7 @@ test("a phrase that gives no use of its own does not count", () => {
 	// The other creature stands in an earlier part of the sentence, so the character acts.
 	assert.deepEqual(typesOfText("When a creature you can see attacks you, you can take a Reaction to impose Disadvantage."), ["reaction"]);
 	assert.deepEqual(typesOfText("While a creature is grappled by you, you can use your bonus action to squeeze it."), ["bonus"]);
-	assert.deepEqual(typesOfText("When you activate this form and as a Bonus Action on your later turns, you can shoot."), ["bonus"]);
+	assert.deepEqual(typesOfText("When the lamp starts to glow and as a Bonus Action on your later turns, you can shoot."), ["bonus"]);
 });
 
 test("a named part gives its own row, and the feature a row for its own text", () => {

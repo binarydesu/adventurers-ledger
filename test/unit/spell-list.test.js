@@ -273,8 +273,8 @@ test("which classes change their prepared spells on a long rest", () => {
 });
 
 test("a class that replaces only one spell per long rest says so in the text of a feature", () => {
-	assert.equal(prepareRule(prepares(), text("Whenever you finish a {@variantrule Long Rest|XPHB}, you can replace one spell on your list with another Test spell.")), "one");
-	assert.equal(prepareRule(prepares(), text("Whenever you finish a Long Rest, you can replace one of your cantrips. Whenever you finish a Long Rest, you can change your list of prepared spells, replacing any of the spells there.")), "all");
+	assert.equal(prepareRule(prepares(), text("After a {@variantrule Long Rest|XPHB} you may replace one spell on your list by a Test spell.")), "one");
+	assert.equal(prepareRule(prepares(), text("A Long Rest lets you replace one cantrip. The same Long Rest lets you prepare all spells anew.")), "all");
 });
 
 test("a priest could prepare the whole class list up to the highest level it can prepare", () => {
@@ -454,11 +454,11 @@ test("a wizard with Ritual Adept can cast the unprepared rituals of the spellboo
 
 test("the text of an origin says whether its spells also work with spell slots", () => {
 	const says = text => allowsSlots([{type: "entries", name: "Gift", entries: [text]}]);
-	assert.equal(says("You can also cast the spell using any spell slots you have of the appropriate level."), true);
+	assert.equal(says("The Test spell also works using any spell slots you have that fit."), true);
 	assert.equal(says("You can also cast these spells using {@variantrule spell slots|TST} you have."), true);
-	assert.equal(says("You can also use any spell slots you have to cast the spell."), true);
-	assert.equal(says("If you have spell slots of 2nd level or higher, you can cast this spell with them."), true);
-	assert.equal(says("You can cast it once without a spell slot, and you regain the ability after a long rest."), false);
+	assert.equal(says("Or use any spell slots you have for it."), true);
+	assert.equal(says("If you have spell slots, a test says you can cast Spark with them."), true);
+	assert.equal(says("One free cast without a spell slot, then wait for a long rest."), false);
 	assert.equal(says("You can cast it once using a test spell slot."), false);
 	assert.equal(allowsSlots(undefined), false);
 });
@@ -476,8 +476,8 @@ test("a granted spell with a free use also offers spell slots, but only where th
 		return {row, ...castChoices({spell: data.spells.get(key), row, sheet: result.sheet, state: char.state, ruleset: char.ruleset})};
 	};
 	const ids = r => r.choices.map(c => c.id);
-	const open = gifted("You can cast it once without a spell slot. You can also cast it using any spell slots you have.");
-	const closed = gifted("You can cast it once without a spell slot.");
+	const open = gifted("One cast needs no spell slot. More casts work using any spell slots you have.");
+	const closed = gifted("One cast needs no spell slot.");
 	const spent = {...newState(), resourcesUsed: {"res:spell:veil-tst": 1}};
 	const wizard = state => wizard3({species: {key: "testling|tst"}, pools: {}, state});
 
