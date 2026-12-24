@@ -25,6 +25,7 @@ Two editions come from the same code: the server edition, and a static edition t
 ## Commands that need setup
 
 - `FIVETOOLS_DIR=/path/to/5etools npm run test:realdata` tests the rules against real data. Without `FIVETOOLS_DIR`, every test skips.
+- `npm run test:links` checks that the GitHub repositories in `client/src/lib/public-repos.js` are still there. It needs the network.
 - `npm run test:sheet` loads the official character sheet from D&D Beyond into memory, checks its fields and fills it. `SHEET_PDF=/path/to/sheet.pdf` uses a local file. Never commit the sheet.
 - Run `npm run build` before `npm run test:e2e`, because the e2e server serves `client/dist`. `E2E_PORT` sets the port. `PW_CHANNEL=chrome` uses the installed Chrome.
 - `npm run build:static && npm run test:static` tests the static edition, with two browsers at one table. `node test/static/site-server.mjs` serves it with synthetic data on port 8098.

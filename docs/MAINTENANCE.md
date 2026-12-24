@@ -143,6 +143,7 @@ The app depends on things that others change. These are the usual reasons for a 
 | A new book appears | A source shows only its id | Add it to `shared/source-names.js`. |
 | 5etools changes its page frame, scripts or styles | The static edition looks wrong or does not start | `client/ledger.html`, `client/public-static/css/ledger/site.css`, `site-content.js` |
 | 5etools changes or removes `lib/peerjs.js`, or the PeerJS broker is down | No table opens. Characters still work. | `client/src/backend/static/peer.js` |
+| A linked GitHub repository moves or is gone | "Use GitHub" or the homebrew list fails. `npm run test:links` names the address. | Change the address in `client/src/lib/public-repos.js`. For the mirror, also change `docs/server/README.md`, `docker-compose.yml` and `portable/ledger.env.example`. |
 | D&D Beyond changes the official sheet | "Official sheet" refuses the file. `npm run test:sheet` fails. | Add an edition to `shared/sheet-template.js`. |
 | Foundry VTT or `dnd5e` changes its format | The import into Foundry fails or loses values | `shared/foundry.js`, and the steps in [FOUNDRY.md](FOUNDRY.md) |
 | Node.js ends the support of a version | Security updates stop | See "Update Node.js and packages" |
@@ -222,6 +223,7 @@ Know the reason before you change one of these points.
 - The curated rules depend on English feature names. Data in another language gets no curated rules.
 - There is no type check and no linter. The style is: tabs, double quotes, a space before the parentheses of a function definition, comments in short English sentences.
 - The Foundry export has no automatic test inside Foundry. The open points are in [FOUNDRY.md](FOUNDRY.md).
+- `npm run test:links` and `npm run test:sheet` need the network, so no automatic check runs them. Run them before each release.
 - `npm run test:realdata` needs a 5etools copy, so no automatic check runs it. Run it after each change of the engine or the data build.
 
 Open work is in `.scratch/`, one Markdown file for each ticket. `CLAUDE.md` and `docs/agents` are instructions for coding agents. The hard rules in `CLAUDE.md` count for people too.

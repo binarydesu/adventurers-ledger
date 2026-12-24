@@ -6,8 +6,7 @@ import {useEffect, useMemo, useState} from "react";
 import {FilterList} from "./FilterList.jsx";
 import {Modal} from "./ui.jsx";
 import {useT} from "../i18n/index.js";
-
-export const HOMEBREW_REPO = "https://raw.githubusercontent.com/TheGiddyLimit/homebrew/master/";
+import {HOMEBREW_REPO, HOMEBREW_INDEXES} from "../lib/public-repos.js";
 
 // Content types that the Ledger uses. Files with none of them are left out of the list.
 const USED_PROPS = ["class", "subclass", "race", "subrace", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "itemGroup", "magicvariant", "monster"];
@@ -39,7 +38,7 @@ export function HomebrewBrowser ({installedSources, upload, finish, bulk = false
 	const [log, setLog] = useState([]);
 	useEffect(() => {
 		let alive = true;
-		Promise.all(["index-meta", "index-props", "index-sources", "index-timestamps"].map(n => fetchRepo(`_generated/${n}.json`)))
+		Promise.all(HOMEBREW_INDEXES.map(path => fetchRepo(path)))
 			.then(([meta, props, sources, times]) => alive && setIndex({meta, props, sources, times}))
 			.catch(e => alive && setError(e.message));
 		return () => {
