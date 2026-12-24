@@ -21,11 +21,12 @@ const scopedStyles = {
 };
 
 // The service worker of a 5etools site keeps the pages and all files in "js" and "css" for use without a connection.
-// So the files of the static edition lie there.
+// So the files of the static edition lie there. The names have no hash, as for all other files of that site: the page
+// generator of 5etools names them, and an update replaces the old files.
 const siteFiles = {
-	entryFileNames: "js/ledger/[name]-[hash].js",
-	chunkFileNames: "js/ledger/[name]-[hash].js",
-	assetFileNames: asset => (asset.names?.some(n => n.endsWith(".css")) ? "css/ledger/[name]-[hash][extname]" : "js/ledger/[name]-[hash][extname]"),
+	entryFileNames: "js/ledger/[name].js",
+	chunkFileNames: "js/ledger/[name].js",
+	assetFileNames: asset => (asset.names?.some(n => n.endsWith(".css")) ? "css/ledger/[name][extname]" : "js/ledger/[name][extname]"),
 };
 
 // `vite build client` builds the normal edition. `vite build client --mode static` builds the edition without a server.
