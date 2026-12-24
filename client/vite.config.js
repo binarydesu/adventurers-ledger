@@ -30,9 +30,15 @@ const siteFiles = {
 	assetFileNames: asset => (asset.names?.some(n => n.endsWith(".css")) ? "css/ledger/[name][extname]" : "js/ledger/[name][extname]"),
 };
 
+/** PeerJS and the packages inside its file. */
+const PEERJS = ["peerjs", "peerjs-js-binarypack", "eventemitter3", "webrtc-adapter", "sdp", "@msgpack/msgpack"];
+const packageFile = (name, file) => fs.readFileSync(here(`../node_modules/${name}/${file}`), "utf8");
+const licenseOf = name => `${name} ${JSON.parse(packageFile(name, "package.json")).version}\n\n${packageFile(name, name === "webrtc-adapter" ? "LICENSE.md" : "LICENSE")}`;
+
 /**
  * The hosted edition is a page of its own, so its page is the "index.html" of the folder. The icons are the ones of the
- * server edition. The licenses come along, because people copy this folder to a web server.
+ * server edition. The licenses come along, because people copy this folder to a web server. PeerJS lies where a 5etools
+ * site has it, and the app loads it only for a table.
  */
 const hostedFiles = {
 	name: "ledger-hosted-files",
@@ -41,6 +47,8 @@ const hostedFiles = {
 		handler (_, bundle) {
 			bundle["hosted.html"].fileName = "index.html";
 			for (const f of ["icon-192.png", "icon-512.png", "icon-maskable-512.png"]) this.emitFile({type: "asset", fileName: `icons/${f}`, source: fs.readFileSync(here(`public/icons/${f}`))});
+			this.emitFile({type: "asset", fileName: "lib/peerjs.js", source: packageFile("peerjs", "dist/peerjs.min.js").replace(/\n\/\/# sourceMappingURL=.*\s*$/, "\n")});
+			this.emitFile({type: "asset", fileName: "lib/LICENSES.txt", source: ["react", "react-dom", "scheduler", ...PEERJS].map(licenseOf).join("\n\n----------\n\n")});
 			for (const f of ["LICENSE", "NOTICE.md"]) this.emitFile({type: "asset", fileName: f, source: fs.readFileSync(here(`../${f}`))});
 		},
 	},

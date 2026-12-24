@@ -47,8 +47,6 @@ Add homebrew files in the 5etools format on the page "Game data". They stay in y
 
 The party is in the browser of the DM, so the table is open only while the Ledger is open there. Without the table, a player plays on with the character. The app brings both copies together later. Coins and quantities that changed on both sides add up. For any other value, the newer change counts, and the sheet names a value of the player that got lost.
 
-A table needs the PeerJS library as the file `lib/peerjs.js` beside the page. The build does not add this file yet. Without it, no table opens, and everything else works.
-
 The browsers find each other through the public broker of PeerJS and then talk directly. They learn the internet address of each other. Some networks do not allow such connections. See [SECURITY.md](SECURITY.md).
 
 ## What this edition cannot do
@@ -67,7 +65,7 @@ You can put the page on any static web server, also in a folder.
 1. Run `npm ci` and `npm run build:hosted`.
 2. Copy the content of `client/dist-hosted` to the web server.
 
-For GitHub Pages, the workflow `.github/workflows/pages.yml` does this after each push to the branch `master`. Before the first run, select **Settings > Pages > Source: GitHub Actions** in the repository. The address is then `https://<user>.github.io/<repository>/`.
+For GitHub Pages, the workflow `.github/workflows/pages.yml` does this after each push to the branch `main`. Before the first run, select **Settings > Pages > Source: GitHub Actions** in the repository. The address is then `https://<user>.github.io/<repository>/`.
 
 Never put 5etools data beside the page on a public host.
 

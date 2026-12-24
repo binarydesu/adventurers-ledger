@@ -43,6 +43,13 @@ The look of the interface follows the 5etools site; no 5etools style sheets, fon
 
 The web client bundles React and React DOM (MIT License, Copyright (c) Meta Platforms, Inc. and affiliates).
 
+### PeerJS
+
+The hosted edition brings the file `lib/peerjs.js` of PeerJS (MIT License, Copyright (c) 2015 Michelle Bu and Eric Zhang).
+This file contains peerjs-js-binarypack (MIT License), eventemitter3 (MIT License), webrtc-adapter (BSD 3-Clause License),
+sdp (MIT License) and MessagePack for JavaScript (ISC License). The license texts are in `lib/LICENSES.txt` of the hosted edition.
+The static edition uses the PeerJS file of the 5etools site.
+
 ### Build and test tools (not shipped)
 
 Vite (MIT License, Copyright (c) 2019-present VoidZero Inc. and Vite contributors),

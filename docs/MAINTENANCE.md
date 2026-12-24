@@ -142,7 +142,7 @@ The app depends on things that others change. These are the usual reasons for a 
 | 5etools renames a feature | A bonus or a counter is missing | Change the name in `curated.js`. |
 | A new book appears | A source shows only its id | Add it to `shared/source-names.js`. |
 | 5etools changes its page frame, scripts or styles | The static edition looks wrong or does not start | `client/ledger.html`, `client/public-static/css/ledger/site.css`, `site-content.js` |
-| 5etools changes or removes `lib/peerjs.js`, or the PeerJS broker is down | No table opens. Characters still work. | `client/src/backend/static/peer.js` |
+| 5etools changes or removes `lib/peerjs.js`, a new PeerJS version works in another way, or the PeerJS broker is down | No table opens. Characters still work. | `client/src/backend/static/peer.js` |
 | GitHub changes GitHub Pages or its actions | The workflow `pages.yml` fails. The old page stays online. | `.github/workflows/pages.yml` |
 | A linked GitHub repository moves or is gone | "Use GitHub" or the homebrew list fails. `npm run test:links` names the address. | Change the address in `client/src/lib/public-repos.js`. For the mirror, also change `docs/server/README.md`, `docker-compose.yml` and `portable/ledger.env.example`. |
 | D&D Beyond changes the official sheet | "Official sheet" refuses the file. `npm run test:sheet` fails. | Add an edition to `shared/sheet-template.js`. |
@@ -181,14 +181,14 @@ Everything is in `STORAGE_DIR` as plain JSON. You can read it with an editor. St
 
 ### Update Node.js and packages
 
-At run time, the server needs only Node.js, and the client needs only `react` and `react-dom`. All other packages are tools for the build and the tests.
+At run time, the server needs only Node.js, and the client needs only `react` and `react-dom`. The hosted edition also ships `peerjs`. All other packages are tools for the build and the tests.
 
 1. Run `npm outdated` and `npm audit`.
 2. Update one package at a time. Read its release notes when the first number changes.
 3. After an update of Vite, build and test all editions. `client/vite.config.js` depends on details of Vite for the static edition and the hosted edition.
 4. After an update of Playwright, run `npx playwright install chromium`.
 
-The Node.js version is in several places: `engines` in `package.json`, `Dockerfile`, `portable/start.sh`, `portable/start.ps1`, and both workflows in `.github/workflows`. Change them together.
+The Node.js version is in several places: `engines` in `package.json`, `Dockerfile`, `portable/start.sh`, `portable/start.ps1`, and the workflows in `.github/workflows`. Change them together.
 
 ### Make a release
 
@@ -205,8 +205,8 @@ The workflows in `.github/workflows` run only on GitHub. GitLab does not read th
 
 If you use the workflows on GitHub, know these things:
 
-- `ci.yml` starts on a push to the branch `master` and on each pull request.
-- `pages.yml` starts on a push to the branch `master`. It runs all tests, builds the hosted edition and puts it on GitHub Pages. When a test fails, the old page stays online. Before the first run, select **Settings > Pages > Source: GitHub Actions** in the repository. Without this setting, the last step fails.
+- `ci.yml` starts on a push to the branch `main` and on each pull request.
+- `pages.yml` starts on a push to the branch `main`. It runs all tests, builds the hosted edition and puts it on GitHub Pages. When a test fails, the old page stays online. Before the first run, select **Settings > Pages > Source: GitHub Actions** in the repository. Without this setting, the last step fails.
 - `release.yml` builds the portable package and the Docker image, but not the package of the static edition.
 
 ## Why it is built this way
@@ -215,7 +215,7 @@ Know the reason before you change one of these points.
 
 | Decision | Reason | Change it when |
 |---|---|---|
-| No npm packages at run time, except React | Fewer updates and a smaller risk from foreign code. The app must still start after years without care. | A package replaces much own code and is well maintained |
+| No npm packages at run time, except React, and PeerJS in the hosted edition | Fewer updates and a smaller risk from foreign code. The app must still start after years without care. | A package replaces much own code and is well maintained |
 | JSON files, no database | A play group has little data. Backup is a copy of a folder. | Many groups share one server. All documents are in memory. |
 | Only decisions are stored | A corrected rule corrects every character. Nothing can contradict. | Never without a plan for all old characters |
 | The newest value of a field wins | The player and the DM can change a character at the same time without a question | Two changes of one number must add up on the server too. The static edition does this for coins and quantities (`counts.js`). |

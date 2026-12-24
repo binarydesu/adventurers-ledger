@@ -19,7 +19,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # the progress bar slows downloads down a lot in Windows PowerShell 5.1
 $Root = $PSScriptRoot
-$NodeMajor = 24      # Node.js line that is downloaded when none is installed
+$NodeMajor = 26      # Node.js line that is downloaded when none is installed
 $MinMajor = 22       # oldest Node.js line the app supports
 
 function Get-NodeMajor([string]$Exe) {
