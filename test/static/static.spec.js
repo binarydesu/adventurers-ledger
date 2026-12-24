@@ -70,7 +70,8 @@ test("on a phone, the bar of the builder stays at the lower edge of the window",
 	await page.goto(sheet.replace(/\/sheet.*$/, "/build/class"));
 	await page.getByRole("button", {name: "Change"}).click();
 	const bar = page.locator(".action-bar");
-	await expect(bar).toBeInViewport({ratio: 1});
+	// Chrome 161 puts a sticky bar on whole pixels of its parent, so a part of a pixel can be outside.
+	await expect(bar).toBeInViewport({ratio: 0.99});
 	expect(await page.evaluate(() => document.scrollingElement.scrollHeight)).toBeGreaterThan(700);
 	expect(await bar.evaluate(el => Math.round(innerHeight - el.getBoundingClientRect().bottom))).toBeLessThanOrEqual(1);
 	await page.setViewportSize(size);
