@@ -15,7 +15,7 @@ Most source files start with a comment that says what the file does and why. Rea
 1. **A character stores decisions, not results.** The document has "class: fighter, 5 levels" and "skill choice: Athletics". It does not have the armor class. `evaluate(character, index)` computes everything else, each time.
 2. **The rules run in the browser.** The server checks the form of a character, the rights and the levels that a party allows. It does not compute the sheet.
 3. **The data comes from outside.** The repository has no game content. The app reads 5etools files at run time, brings them into one form, and calls the result the compendium.
-4. **Both editions run the same API.** The static edition runs `server/api.js` in the browser. The build replaces the modules of Node with small stand-ins.
+4. **All editions run the same API.** The static edition and the hosted edition run `server/api.js` in the browser. The build replaces the modules of Node with small stand-ins.
 5. **All input is untrusted.** This includes requests, homebrew, files that a player loads, and the messages of another browser. Each entry point checks types and limits, and copies only known fields.
 
 ## Follow one click
@@ -33,7 +33,7 @@ A player types "-5" into the hit point field on the sheet. This happens:
 | 7. The store writes one JSON file. | `server/store.js` |
 | 8. A live event tells the party page. | `server/live.js`, `client/src/lib/live.js` |
 
-In the static edition, step 6 runs in the same tab, step 7 writes to IndexedDB, and step 8 goes over the direct connection. The files are in `client/src/backend/static`.
+In the editions without a server, step 6 runs in the same tab, step 7 writes to IndexedDB, and step 8 goes over the direct connection. The files are in `client/src/backend/static`.
 
 ## The rules engine from the inside
 
@@ -113,14 +113,14 @@ Increase `SCHEMA_VERSION` and use `migrate` only when an existing field changes 
 1. Add it in `server/api.js` or in the file of its area, such as `server/treasury.js`. Copy the form of a route beside it: check the user, check the access to the object, limit the rate, read the body, validate, save, publish the live event.
 2. Answer "not found" when the user has no access to the object.
 3. Add a server test. Test also what a stranger, a player and the DM of another party get.
-4. The static edition serves only paths below `/api/data`, `/api/characters` and `/api/parties` (`ROUTES_RE` in `client/src/backend/static/ledger.js`).
-5. If a player at a table gets a new field or a new live event, add it to `client/src/backend/static/answers.js`. Without this step, the server edition works, and the static edition drops the field without a message.
+4. The editions without a server serve only paths below `/api/data`, `/api/characters` and `/api/parties` (`ROUTES_RE` in `client/src/backend/static/ledger.js`).
+5. If a player at a table gets a new field or a new live event, add it to `client/src/backend/static/answers.js`. Without this step, the server edition works, and the other editions drop the field without a message.
 
 ### A new page or a new text
 
 1. Add the address to `client/src/lib/router.js` and the page to `client/src/App.jsx`.
 2. Put each text into `client/src/i18n/en.js`.
-3. Use `STATIC` from `client/src/lib/edition.js` only where the editions must differ.
+3. Use the switches in `client/src/lib/edition.js` only where the editions must differ: `STATIC` for no server, `IN_SITE` for a page inside a 5etools site, `HOSTED` for the hosted edition.
 4. Open dialogs with `portalRoot()`. In the static edition, the styles count only inside `#ledger-app`.
 
 ### A new data file or a new data field
@@ -158,6 +158,8 @@ The app depends on things that others change. These are the usual reasons for a 
 | A homebrew file has no effect | **Homebrew** page: is it switched off or in quarantine? The data check lists its problems. |
 | A value on the sheet is wrong | The notes in the builder and "Not applied by the app" on the Features tab. Then a unit test. |
 | A change goes away after a reload | The field is missing in `shared/character-fields.js`, or the server refused it. Look at the answer of `PATCH`. |
+| The hosted edition finds no data | "Backup & data" names the reason. The texts are `source.error.*` in `en.js`, and the checks are in `data-source.js` and `zip.js`. |
+| The hosted edition loads nothing from an address, or a picture is missing | The content policy in `client/hosted/index.html`. The console of the browser names what it blocks. |
 | It works in the server edition only | `answers.js`, `node-shims.js`, or a path outside `ROUTES_RE` |
 | An assignment such as `obj.toString = ...` fails | The server freezes `Object.prototype`. Use a `Map` or `Object.create(null)`. `LEDGER_UNFROZEN=1` switches this off, only to find the place. |
 | A browser test fails | The trace in `test-results`. Open it with `npx playwright show-trace <file>`. The tests of a file run in order, so look at the first failure. |
@@ -183,16 +185,16 @@ At run time, the server needs only Node.js, and the client needs only `react` an
 
 1. Run `npm outdated` and `npm audit`.
 2. Update one package at a time. Read its release notes when the first number changes.
-3. After an update of Vite, build and test both editions. `client/vite.config.js` depends on details of Vite for the static edition.
+3. After an update of Vite, build and test all editions. `client/vite.config.js` depends on details of Vite for the editions without a server.
 4. After an update of Playwright, run `npx playwright install chromium`.
 
-The Node.js version is in several places: `engines` in `package.json`, `Dockerfile`, `portable/start.sh`, `portable/start.ps1`, and both workflows in `.github/workflows`. Change them together.
+The Node.js version is in several places: `engines` in `package.json`, `Dockerfile`, `portable/start.sh`, `portable/start.ps1`, and the workflows in `.github/workflows`. Change them together.
 
 ### Make a release
 
 1. Set the version in `package.json` and `package-lock.json`.
 2. Rename "Unreleased" in `CHANGELOG.md` to the version and the date.
-3. Run all tests: `npm test`, `npm run build && npm run test:e2e`, `npm run build:static && npm run test:static`, and with a 5etools copy `npm run test:realdata`.
+3. Run all tests: `npm test`, `npm run build && npm run test:e2e`, `npm run build:static && npm run test:static`, `npm run build:hosted && npm run test:hosted`, and with a 5etools copy `npm run test:realdata`.
 4. Build the packages: `node scripts/package-portable.mjs` and `node scripts/package-site.mjs`. They are in `release/`.
 5. Make sure that the packages have the correct README. Start the portable package once from a new folder. Open the static edition once in a 5etools site.
 6. Commit, and set the tag `v<version>`.
@@ -201,7 +203,7 @@ The Node.js version is in several places: `engines` in `package.json`, `Dockerfi
 
 The workflows in `.github/workflows` run only on GitHub. GitLab does not read them, and the repository has no `.gitlab-ci.yml`. On GitLab, nothing runs by itself, so run the tests before each merge.
 
-If you use the workflows on GitHub, know two things. `ci.yml` starts on a push to the branch `main`. It also starts on each pull request. `release.yml` builds the portable package and the Docker image, but not the package of the static edition.
+If you use the workflows on GitHub, know three things. `ci.yml` and `codeql.yml` start on a push to the branch `master` and on each pull request. `pages.yml` starts on a push to `master`: it runs the tests, builds the hosted edition and puts it on GitHub Pages. For this, set the source of Pages to "GitHub Actions" in the settings of the repository. `release.yml` builds the portable package and the Docker image, but not the package of the static edition.
 
 ## Why it is built this way
 
@@ -214,7 +216,7 @@ Know the reason before you change one of these points.
 | Only decisions are stored | A corrected rule corrects every character. Nothing can contradict. | Never without a plan for all old characters |
 | The newest value of a field wins | The player and the DM can change a character at the same time without a question | Two changes of one number must add up on the server too. The static edition does this for coins and quantities (`counts.js`). |
 | The rules run in the browser | The sheet reacts at once, and the server stays small | The server must check rules, not only the form |
-| The static edition runs the real API | One set of rules and checks for both editions | The stand-ins for Node become larger than an own backend |
+| The editions without a server run the real API | One set of rules and checks for all editions | The stand-ins for Node become larger than an own backend |
 | Rule texts are read with fixed sentence forms | A missing bonus is better than a wrong one | 5etools gets a field for it |
 
 ## Weak points

@@ -109,7 +109,7 @@ export function RosterPage () {
 	return <div>
 		<div className="section-title"><span className="grow">{t("roster.title")}</span>
 			<button className="btn btn-primary" onClick={() => navigate("/new")}><Icon name="plus" size={16} /> {t("roster.new")}</button>
-			{/* The static edition has one button for every file, in the box below. */}
+			{/* The editions without a server have one button for every file, in the box below. */}
 			{STATIC ? null : <button className="btn" title={t("roster.importJsonTip")} onClick={() => fileRef.current?.click()}><Icon name="upload" size={16} /> {t("roster.importJson")}</button>}
 			<input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={async e => {
 				const f = e.target.files?.[0];
@@ -117,7 +117,7 @@ export function RosterPage () {
 				if (f) await importFile(f).catch(err => toast(t("roster.importFailed", {message: err.message}), "error"));
 			}} />
 		</div>
-		{STATIC ? <><LocalBackup canSave={list.length > 0} onRestored={load} onCharacter={importFile} /><SiteContent /></> : null}
+		{STATIC ? <><LocalBackup list={list} onRestored={load} onCharacter={importFile} /><SiteContent /></> : null}
 		{!list.length ? <p className="muted">{t("roster.empty")}</p> : null}
 		<div className="cards">{list.map(c => {
 			const s = c.summary || {};

@@ -104,12 +104,23 @@ This separation makes the engine a candidate for reuse in other tools that read 
 - `site-content.js` reads homebrew and the blocklist through the scripts of the 5etools site. The worker checks them like an upload. When homebrew breaks the build, the build runs again without it.
 - `client/ledger.html` has the frame of a 5etools page and loads its scripts and styles. `client/public-static/css/ledger/site.css` takes these styles back inside `#ledger-app`. The ID makes its rules stronger than the classes of the site.
 - The build puts `#ledger-app` before each selector of the app, so the styles of the app do not reach the site. Open dialogs with `portalRoot()`, because they get no styles outside `#ledger-app`.
-- `client/src/lib/edition.js` has the switch `STATIC`. The build leaves out the pages of the server edition.
+- `client/src/lib/edition.js` has the switches of the editions. The build leaves out the pages of the server edition.
 - The files lie in `js/ledger` and `css/ledger`, because the service worker of 5etools keeps these folders for use without a connection. Their names have no hash, so the page generator of 5etools can name them and an update replaces them.
+
+### Hosted edition
+
+`npm run build:hosted` builds a page of its own with `client/hosted/index.html`. It has the backend of the static edition. Only the place is different: `@place` means `client/src/backend/static/hosted-place.js` and not `site-place.js`. Both files have the same exports: the address of the 5etools copy, the source for the worker, the homebrew, the pictures and PeerJS.
+
+- `data-source.js` checks the address that the user types, and takes the data files out of a ZIP. `zip.js` reads the list at the end of the ZIP and then only the wanted parts, so a large ZIP needs little memory.
+- `source-store.js` keeps the packed data files and the homebrew in a database of their own. `FetchLoader` in the worker reads them from there.
+- The address or the name of the ZIP is in the local storage. Without it, `/api/session` answers "unconfigured", and the app shows `client/src/pages/Hosted.jsx` as the first page. A new source or new homebrew starts the page again.
+- The page has the frame, the styles and the night mode of the server edition. The file names have a hash, because the web space caches them.
+
+### Direct connection
 
 A party over a direct connection has these parts:
 
-- `peer.js` connects two browsers with the PeerJS library of the 5etools site. `channel.js` proves on both sides that they know the same secret, and sends JSON messages.
+- `peer.js` connects two browsers with the PeerJS library. `@place` says where the library comes from. `channel.js` proves on both sides that they know the same secret, and sends JSON messages.
 - `table-host.js` runs in the browser of the DM. It gives the requests of a player to the API, with the player as a normal user.
 - `tables.js` runs in the browser of a player. The own document of the character stays the one that counts. The table gets a copy without the journal, and can change only the play state, the inventory and the coins. `counts.js` adds up coins and quantities that changed on both sides. `answers.js` builds what comes from the table again, field by field.
 - `live.js` sends the live events to the pages, to the other tabs and to the players.

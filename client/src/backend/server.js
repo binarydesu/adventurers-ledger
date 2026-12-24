@@ -50,6 +50,7 @@ export function openEvents (partyId, onEvent, onState) {
 	return () => source.close();
 }
 
-/** Only for the static edition. */
+/** Only for the editions without a server. */
 export const inviteUrl = () => "";
 export const siteContentInfo = () => null;
+export const hostedSetup = null;

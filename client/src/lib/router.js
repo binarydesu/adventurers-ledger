@@ -21,6 +21,7 @@ const ROUTES = [
 	["/tools", "tools"],
 	["/users", "users"],
 	["/admin", "admin"],
+	["/data", "data"],
 	["/account", "account"],
 ];
 

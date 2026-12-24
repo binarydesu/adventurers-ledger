@@ -48,6 +48,7 @@ export default {
 	"nav.day": "Day mode",
 	"nav.dice": "Dice log",
 	"nav.tools": "Tools",
+	"nav.data": "Backup & data",
 
 	// Common
 	"common.save": "Save",
@@ -298,7 +299,7 @@ export default {
 	"data.legal": "This app ships no game content. You are responsible for the data you connect.",
 
 	// Roster
-	// The static edition: a page of a 5etools site, without a server.
+	// The editions without a server: the characters are in the browser
 	"local.note": "Your characters are only in this browser. If you clear its data, they are gone. Save them to a file from time to time. Parties are not in the file.",
 	"local.save": "Save all to a file",
 	"local.restore": "Load from a file",
@@ -306,11 +307,53 @@ export default {
 	"local.tooLarge": "The file is too large.",
 	"local.badFile": "The file is damaged, or it is not a JSON file.",
 
+	"local.savedAt": "Last saved to a file: {date}.",
+	"local.neverSaved": "You have not saved them to a file yet.",
+
+	// The page "Backup & data" (hosted edition)
+	"local.title": "Backup of your characters",
+	"local.needsData": "The file of one character needs the game data. Select a data source first.",
+	"local.phone": "On an iPhone or iPad",
+	"local.phoneHelp": "Safari can delete the data of a page that you do not open for seven days. This does not happen when you add this page to the Home Screen and open it there. The page on the Home Screen has its own storage: save your characters to a file in Safari, then load the file there.",
+	"source.title": "Data source",
+	"source.first.title": "Select your 5etools data",
+	"source.first.intro": "This page brings no game content. It reads the data of a 5etools copy that you select. The data and your characters stay in this browser.",
+	"source.kind.zip": "ZIP from this device",
+	"source.kind.url": "Address of a 5etools copy",
+	"source.zip.help": "Select the ZIP file of a 5etools copy, as it is. The app takes only the data files out of it and keeps them in this browser. There are no pictures of the books.",
+	"source.zip.pick": "Select the ZIP file",
+	"source.url": "Address",
+	"source.url.help": "The main page of a 5etools copy with HTTPS. Its server must allow other pages to read the files (CORS). Then the pictures work too.",
+	"source.url.use": "Use this address",
+	"source.busy": "Please wait...",
+	"source.change": "Change the data source",
+	"source.now.zip": "Now in use: {name}, loaded on {date}.",
+	"source.now.url": "Now in use: {url}",
+	"source.legal": "You are responsible for the data that you select. Use only data that you are allowed to use.",
+	"source.error.address": "This is not a web address. Example: https://5etools.example.org/",
+	"source.error.https": "This page can only read from an address with https://.",
+	"source.error.login": "This 5etools copy needs a password. The hosted edition cannot sign in there. Use a ZIP file.",
+	"source.error.blocked": "The browser got no answer. The address is wrong, the server is off, or it does not allow other pages to read its files (CORS). You can use a ZIP file.",
+	"source.error.noData": "There is no 5etools data. The folder data/class with the file index.json is missing.",
+	"source.error.notZip": "This is not a ZIP file, or it is not complete.",
+	"source.error.damaged": "The ZIP file is damaged. Download it again.",
+	"source.error.locked": "The ZIP file has a password. Use one without a password.",
+	"source.error.tooLarge": "The file is too large. Use a ZIP of 5etools without the pictures.",
+	"source.error.notBrew": "{file} is not a homebrew file of 5etools.",
+	"source.error.brewTooLarge": "{file} is too large. A homebrew file can have at most 8 MB.",
+	"source.error.other": "This did not work: {message}",
+	"ownBrew.intro": "Homebrew files of 5etools (JSON) that you add stay in this browser. In a party, the DM must allow their sources.",
+	"ownBrew.add": "Add homebrew files",
+	"ownBrew.size": "{kb} KB",
+	"ownBrew.removeOne": "Remove {name}",
+	"ownBrew.removeConfirm": "Remove \"{name}\"? Characters that use it keep their choices, but the content is missing until you add the file again.",
+	"ownBrew.look": "Look at the homebrew",
+
 	// Homebrew and blocklist of the 5etools site (static edition)
 	"site.content": "The Ledger uses your content settings of this site. Homebrew files: {files}. Blocklist entries: {blocked}.",
 	"site.problems": "Not used: {n}",
 
-	// Party over a direct connection (static edition)
+	// Party over a direct connection (editions without a server)
 	"table.name": "Your name at the table",
 	"table.nameMissing": "Enter the name that the others see.",
 	"table.assign": "Join with an invite link",

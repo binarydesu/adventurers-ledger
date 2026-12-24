@@ -1,26 +1,9 @@
-// Direct connections between two browsers, with the PeerJS library that a 5etools site has for its initiative tracker.
+// Direct connections between two browsers, with the PeerJS library. The place of the app (`@place`) knows where it is.
 // The public broker of PeerJS only helps the browsers to find each other. This file knows nothing of the Ledger.
 import {fingerprintsOf} from "./channel.js";
 
 const PREFIX = "ledger-";
 const OPEN_MS = 20_000;
-let library = null;
-
-/** The library loads only when somebody opens or joins a table. */
-function loadLibrary (site) {
-	if (globalThis.Peer) return Promise.resolve();
-	library ||= new Promise((resolve, reject) => {
-		const script = document.createElement("script");
-		script.src = new URL("lib/peerjs.js", site).href;
-		script.onload = () => (globalThis.Peer ? resolve() : reject(new Error("PeerJS is missing")));
-		script.onerror = () => reject(Object.assign(new Error("This 5etools site has no file lib/peerjs.js"), {type: "library"}));
-		document.head.append(script);
-	}).catch(e => {
-		library = null;
-		throw e;
-	});
-	return library;
-}
 
 /** One connection in the form that channel.js needs. */
 function lineOf (conn) {
@@ -40,12 +23,21 @@ function lineOf (conn) {
 	return line;
 }
 
-export function createTransport (site) {
+/** `loadPeer()` gives the class `Peer`. It runs only when somebody opens or joins a table. */
+export function createTransport (loadPeer) {
+	let library = null;
+	const peerClass = () => {
+		library ||= loadPeer().catch(e => {
+			library = null;
+			throw e;
+		});
+		return library;
+	};
 	return {
 		/** Wait for players under the id. `onEnd(error)` says that the place is lost. Returns a function that ends it. */
 		async listen (id, {onLine, onOpen, onEnd}) {
-			await loadLibrary(site);
-			const peer = new globalThis.Peer(PREFIX + id);
+			const Peer = await peerClass();
+			const peer = new Peer(PREFIX + id);
 			let ended = false;
 			const end = error => {
 				if (ended) return;
@@ -79,8 +71,8 @@ export function createTransport (site) {
 
 		/** Connect to the table with the id. */
 		async connect (id) {
-			await loadLibrary(site);
-			const peer = new globalThis.Peer();
+			const Peer = await peerClass();
+			const peer = new Peer();
 			return new Promise((resolve, reject) => {
 				let settled = false;
 				const fail = e => {

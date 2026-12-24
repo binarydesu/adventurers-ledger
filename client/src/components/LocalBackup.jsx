@@ -1,6 +1,7 @@
-// The static edition keeps the characters in this browser only. This box says so and saves all of them to one file.
+// The editions without a server keep the characters in this browser only. This box says so and saves all of them to one file.
 import {useRef, useState} from "react";
-import {get, post} from "../lib/api.js";
+import {get, post, storage} from "../lib/api.js";
+import {HOSTED} from "../lib/edition.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {downloadJson} from "../lib/download.js";
@@ -8,12 +9,18 @@ import {Icon} from "./ui.jsx";
 
 const MAX_BYTES = 100 * 1024 * 1024;
 
-/** `onCharacter(file)` loads the file of one character, of this app or of Foundry VTT. */
-export function LocalBackup ({canSave, onRestored, onCharacter}) {
+const SAVED_KEY = "ledger.savedAt";
+const REMIND_MS = 7 * 86_400_000;
+
+/** `list` has the rows of the characters. `onCharacter(file)` loads the file of one character, of this app or of Foundry VTT. */
+export function LocalBackup ({list, onRestored, onCharacter}) {
 	const t = useT();
 	const {toast} = useApp();
 	const [busy, setBusy] = useState(false);
+	const [savedAt, setSavedAt] = useState(() => storage.get(SAVED_KEY));
 	const fileRef = useRef(null);
+	/** Characters changed since the last file, and that was some time ago. */
+	const due = HOSTED && list.some(c => !savedAt || (c.updatedAt > savedAt && Date.now() - Date.parse(savedAt) > REMIND_MS));
 	const run = async job => {
 		setBusy(true);
 		try {
@@ -36,9 +43,15 @@ export function LocalBackup ({canSave, onRestored, onCharacter}) {
 		toast(t("local.restored", await post("/api/local/restore", data)), "success");
 		return onRestored();
 	};
-	return <div className="alert alert-info row" data-testid="local-backup">
-		<span className="grow" style={{flexBasis: 260}}>{t("local.note")}</span>
-		<button type="button" className="btn btn-sm" disabled={busy || !canSave} onClick={() => run(async () => downloadJson(`adventurers-ledger-${new Date().toISOString().slice(0, 10)}.json`, await get("/api/local/backup")))}><Icon name="download" size={16} /> {t("local.save")}</button>
+	const save = async () => {
+		const at = new Date().toISOString();
+		downloadJson(`adventurers-ledger-${at.slice(0, 10)}.json`, await get("/api/local/backup"));
+		storage.set(SAVED_KEY, at);
+		setSavedAt(at);
+	};
+	return <div className={`alert ${due ? "alert-warning" : "alert-info"} row`} data-testid="local-backup">
+		<span className="grow" style={{flexBasis: 260}}>{t("local.note")}{HOSTED && list.length ? <> <b>{savedAt ? t("local.savedAt", {date: savedAt.slice(0, 10)}) : t("local.neverSaved")}</b></> : null}</span>
+		<button type="button" className="btn btn-sm" disabled={busy || !list.length} onClick={() => run(save)}><Icon name="download" size={16} /> {t("local.save")}</button>
 		<button type="button" className="btn btn-sm" disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="upload" size={16} /> {t("local.restore")}</button>
 		<input ref={fileRef} type="file" accept="application/json,.json" className="hidden" aria-label={t("local.restore")} onChange={e => {
 			const f = e.target.files?.[0];

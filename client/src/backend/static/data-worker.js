@@ -1,6 +1,9 @@
 // Runs the data build of the server in a worker of the browser: first the part "bundle" without the big files, and the
 // part "monsters" when a page needs it.
 import {buildCompendium} from "../../../../server/data/compendium.js";
+import {HOSTED} from "../../lib/edition.js";
+import {packedFetch} from "./data-source.js";
+import {readFile} from "./source-store.js";
 import {BIG, FetchLoader, monsterSources} from "./fetch-loader.js";
 import {blocklistPolicy, checkBrews} from "./site-content.js";
 
@@ -10,7 +13,7 @@ Object.freeze(Object.prototype);
 // The pictures of homebrew come from the hosts that the server allows by default.
 const IMAGE_HOSTS = ["https://raw.githubusercontent.com"];
 
-self.onmessage = async ({data: {part, base, files, blocklist}}) => {
+self.onmessage = async ({data: {part, source, files, blocklist}}) => {
 	try {
 		const {brews, problems} = checkBrews(files);
 		let contentPolicy = null;
@@ -19,7 +22,7 @@ self.onmessage = async ({data: {part, base, files, blocklist}}) => {
 		} catch (e) {
 			problems.push(`Blocklist: ${e.message}`);
 		}
-		const loader = new FetchLoader(base, {skip: part === "bundle" ? BIG : []});
+		const loader = new FetchLoader(source.base, {skip: part === "bundle" ? BIG : [], ...(HOSTED && source.saved ? {fetchFile: packedFetch(source.base, readFile)} : {})});
 		const built = await buildCompendium(loader, brews, () => {}, {contentPolicy, imageHosts: IMAGE_HOSTS, monsterSources: part === "bundle" ? await monsterSources(loader) : []});
 		if (part === "bundle") {
 			for (const [id, {rows}] of Object.entries(built.report.brews)) if (rows.some(r => r.code === "clash")) problems.push(`${brews.find(b => b.id === id)?.name}: the site has this source already`);
