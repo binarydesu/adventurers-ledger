@@ -40,8 +40,9 @@ The design assumes these actors:
 **Requests**
 
 - All changes need the `X-Requested-With` header, a JSON content type, and a matching `Origin` or `Sec-Fetch-Site`. This blocks cross-site request forgery.
+- With a rule for levels, the server refuses class levels that the Dungeon Master did not open, and experience points that a player sets. Only the Dungeon Master of the party releases levels and gives points.
 - Every object access checks ownership or party membership. Other users' objects answer "not found".
-- A save of a character names each field. The server accepts only names from a fixed list. The Dungeon Master of the party can change only fields of the play state, and gets the answer without the journal.
+- A save of a character names each field. The server accepts only names from a fixed list. The Dungeon Master of the party can change only fields of the play state, and gets the answer without the journal and the plan.
 - The party treasury changes only through the server. Only the DM edits it. A player claims for their own characters only. The server checks and applies a claim in one step, so two claims for the last item cannot both win. A claim that would break a character limit changes nothing.
 - Prepared loot and encounters are for the DM only. No other route and no live event sends them to a player.
 - Request bodies have size limits and a nesting limit. The server removes `__proto__`, `constructor` and `prototype` keys and validates every field.
@@ -57,7 +58,7 @@ The design assumes these actors:
 **Data and homebrew**
 
 - Players never receive secret rolls, hidden combatants, or monster hit points and armor class. The server removes them before it sends party data.
-- The journal of a character goes only to its owner. Hidden party notes go only to the Dungeon Master, also in live updates. Only the Dungeon Master can write party notes. The server limits the number, the length and the characters of every entry, and the client shows the text as plain text.
+- The journal and the level plan of a character go only to its owner. Hidden party notes go only to the Dungeon Master, also in live updates. Only the Dungeon Master can write party notes. The server limits the number, the length and the characters of every entry, and the client shows the text as plain text.
 - The homebrew browser runs in the browser. It loads the repository index and files straight from `raw.githubusercontent.com` (allowed by `HOMEBREW_HOSTS` in the Content Security Policy). The server receives only the chosen file, with the same checks, limits and quarantine as any upload.
 - The image proxy accepts only image paths, never an address. A picture comes from the 5etools source. A picture of homebrew comes from the address in the homebrew file, and only when its host is in `HOMEBREW_HOSTS`. The proxy sends no credentials there, follows no redirect and accepts only WebP, PNG, JPEG and GIF up to 15 MB. It serves only pictures that the current data refers to, so the pictures of blocked content stay hidden too.
 - The admin's server-wide content list applies when the server builds the data. Blocked sources and entries do not go to the browsers. A party can narrow the list, but it cannot show blocked content again.

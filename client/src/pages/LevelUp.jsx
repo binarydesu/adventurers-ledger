@@ -14,6 +14,9 @@ import {levelChanges, levelSwaps, swapped} from "@shared/engine/level-changes.js
 import {evaluate} from "@shared/engine/evaluate.js";
 import {classKey} from "@shared/engine/data-index.js";
 import {multiclassRequirement, meetsRequirement, requirementText} from "@shared/engine/multiclass.js";
+import {hasPlan, planOf, takePlan, tidyPlan} from "@shared/engine/plan.js";
+import {displayName} from "@shared/util.js";
+import {XpLine} from "../components/Levels.jsx";
 import {cryptoRandInt} from "@shared/dice.js";
 
 /** A decision belongs to a set of decisions if it is in it, or follows from one that is in it. */
@@ -25,10 +28,20 @@ function isShown (shown, id) {
 }
 
 /** One line of "What changes". A counter without a limit has no number. */
-function changeText (t, c) {
+export function changeText (t, c) {
 	const number = n => (n === null ? t("sheet.unlimited") : n);
 	const name = c.labelKey ? t(c.labelKey, c.params) : c.name;
 	return t(`levelup.change.${c.kind}`, {name, level: c.level ? spellLevelLabel(c.level) : "", from: number(c.from), to: number(c.to)});
+}
+
+/** The names of planned entries that the character could not take. */
+function lostText (t, result, {id, value}) {
+	const d = [...result.choices, ...result.pools].find(x => x.id === id);
+	const names = (Array.isArray(value) ? value : [value]).filter(v => typeof v === "string").map(v => {
+		const parts = v.split("|");
+		return displayName(id.startsWith("subclass:") ? parts[2] || parts[0] : parts[0]);
+	});
+	return `${d ? t(d.labelKey, d.params) : ""}${names.length ? `: ${names.join(", ")}` : ""}`;
 }
 
 /** One choice that the new level lets the player replace: the old entry and the new one. */
@@ -61,6 +74,8 @@ export function LevelUpPage ({id}) {
 	const [hpMode, setHpMode] = useState("avg");
 	const [rolled, setRolled] = useState(null);
 	const [done, setDone] = useState(false);
+	const [usePlan, setUsePlan] = useState(true);
+	const [lost, setLost] = useState([]); // planned entries that are not available any more
 	const [swaps, setSwaps] = useState({}); // {decision id: {from, to}} for the choices that the player replaces
 	// Decisions stay visible after they are made, so they can be compared and read. Those of the new level and
 	// those that were open before stand apart: {fresh: Set, older: Set}.
@@ -74,6 +89,7 @@ export function LevelUpPage ({id}) {
 			const saved = JSON.parse(sessionStorage.getItem(storeKey) || "null");
 			if (saved && saved.level === levelCount && Array.isArray(saved.fresh) && Array.isArray(saved.older)) {
 				setShown({fresh: new Set(saved.fresh), older: new Set(saved.older)});
+				if (Array.isArray(saved.lost)) setLost(saved.lost);
 				setDone(true);
 			}
 		} catch { /* storage not available */ }
@@ -86,7 +102,7 @@ export function LevelUpPage ({id}) {
 	};
 	const opts = useMemo(() => (C.char && idx ? availableOptions(idx, C.char.ruleset, C.policy) : null), [C.char?.ruleset, C.policy, idx]);
 	if (C.error) return <div className="alert alert-danger">{C.error}</div>;
-	if (!C.char || !C.result || !opts) return <Spinner label={t("common.loading")} />;
+	if (!C.char || !C.result || !opts || !C.partyKnown) return <Spinner label={t("common.loading")} />;
 	if (C.readOnly) return <div className="alert alert-warning">{t("sheet.readOnly")}</div>;
 	const {char, result} = C;
 	const levels = char.levels || [];
@@ -101,6 +117,7 @@ export function LevelUpPage ({id}) {
 		return <div>
 			<h2 className="section-title">{t("levelup.title", {n: levels.length})}</h2>
 			<div data-testid="levelup-new">
+				{lost.length ? <div className="alert alert-warning" role="status" data-testid="plan-lost"><b>{t("plan.lost")}</b><ul>{lost.map(l => <li key={l.id}>{lostText(t, result, l)}</li>)}</ul></div> : null}
 				<p className="small muted">{fresh.size ? t("levelup.choicesHint") : t("levelup.noChoices")}</p>
 				{fresh.size ? list(isFresh) : null}
 			</div>
@@ -117,13 +134,29 @@ export function LevelUpPage ({id}) {
 		navigate(`/c/${id}/build/class`);
 		return null;
 	}
+	const {rule} = C.leveling;
+	if (nextLevel > C.leveling.max) return <div>
+		<h2 className="section-title">{t("levelup.title", {n: nextLevel})}</h2>
+		<div className="panel" data-testid="level-locked"><div className="panel__body">
+			<p><b>{t(`levels.locked.${rule.mode}`, {n: nextLevel})}</b></p>
+			{rule.mode === "xp" ? <XpLine leveling={C.leveling} /> : null}
+			<p className="small muted">{t("levels.lockedHint")}</p>
+			<div className="row">
+				<a className="btn btn-primary" href={`#/c/${id}/plan`}>{t("plan.button")}</a>
+				<a className="btn" href={`#/c/${id}/sheet`}>{t("common.back")}</a>
+			</div>
+		</div></div>
+	</div>;
 	const current = [...new Set(levels.map(l => l.class))];
-	const chosenKey = cls || current[current.length - 1];
+	// The planned class is chosen from the start, when the character can still take it.
+	const plannedKey = hasPlan(char) ? planOf(char).levels[levels.length].class : null;
+	const canPlan = plannedKey && (current.includes(plannedKey) || (rule?.multiclass !== false && opts.classes.some(c => classKey(c) === plannedKey)));
+	const chosenKey = cls || (canPlan ? plannedKey : current[current.length - 1]);
 	const chosen = idx.classes.get(chosenKey);
 	const faces = chosen?.hd?.faces || 8;
 	const avg = Math.floor(faces / 2) + 1;
 	const scores = result.sheet.scores;
-	const newClasses = opts.classes.filter(c => !current.includes(classKey(c))).sort((a, b) => a.name.localeCompare(b.name));
+	const newClasses = rule?.multiclass === false ? [] : opts.classes.filter(c => !current.includes(classKey(c))).sort((a, b) => a.name.localeCompare(b.name));
 	const isNew = !current.includes(chosenKey);
 	// A new class has to meet its own prerequisite, and so has every class that the character already has.
 	const needed = (isNew ? [chosen, ...current.map(k => idx.classes.get(k))] : []).map(c => ({name: c?.name, requirement: multiclassRequirement(c)}));
@@ -145,10 +178,14 @@ export function LevelUpPage ({id}) {
 
 	return <div>
 		<h2 className="section-title">{t("levelup.title", {n: nextLevel})}</h2>
+		{plannedKey ? <div className="alert alert-info" data-testid="plan-note">
+			{canPlan ? <label className="row"><input type="checkbox" checked={usePlan && chosenKey === plannedKey} disabled={chosenKey !== plannedKey} onChange={e => setUsePlan(e.target.checked)} /> <span>{t("plan.take")} ({idx.classes.get(plannedKey)?.name})</span></label>
+				: <span>{t("plan.classLost", {name: displayName(plannedKey.split("|")[0])})}</span>}
+		</div> : null}
 		<div className="panel"><div className="panel__body">
 			<h3>{t("levelup.class")}</h3>
 			<div className="chips mb">{current.map(k => <button key={k} className={`chip${chosenKey === k ? " on" : ""}`} onClick={() => setCls(k)}>{idx.classes.get(k)?.name} {(result.sheet.classes.find(c => c.key === k)?.level || 0) + 1}</button>)}</div>
-			<label className="row small">{t("levelup.newClass")}:
+			{newClasses.length ? <label className="row small">{t("levelup.newClass")}:
 				<select value={isNew ? chosenKey : ""} onChange={e => setCls(e.target.value || null)}>
 					<option value="">{"—"}</option>
 					{newClasses.map(c => {
@@ -156,15 +193,15 @@ export function LevelUpPage ({id}) {
 						return <option key={classKey(c)} value={classKey(c)}>{c.name} ({c.source}){text ? ` — ${text}` : ""}</option>;
 					})}
 				</select>
-			</label>
+			</label> : null}
 			{unmet.map(n => <div key={n.name} className="alert alert-warning mt" data-testid="multiclass-warning">{t("warn.multiclassPrereq", {cls: n.name})} ({requirementText(n.requirement)})</div>)}
 			<h3 className="mt">{t("levelup.hp")}</h3>
 			<div className="row">
 				<button className={`btn btn-sm${hpMode === "avg" ? " active" : ""}`} onClick={() => setHpMode("avg")}>{t("levelup.avg", {n: avg})}</button>
-				<button className={`btn btn-sm${hpMode === "roll" ? " active" : ""}`} onClick={() => {
+				{rule?.averageHp ? <span className="small muted">{t("levels.averageHp")}</span> : <button className={`btn btn-sm${hpMode === "roll" ? " active" : ""}`} onClick={() => {
 					setHpMode("roll");
 					setRolled(cryptoRandInt(faces));
-				}}><DieIcon /> {t("levelup.roll", {die: `d${faces}`})}</button>
+				}}><DieIcon /> {t("levelup.roll", {die: `d${faces}`})}</button>}
 				{hpMode === "roll" && rolled ? <span>{t("levelup.rolled", {n: rolled})}</span> : null}
 				<span className="muted small">+ CON {result.sheet.mod.con >= 0 ? "+" : ""}{result.sheet.mod.con}</span>
 			</div>
@@ -187,12 +224,14 @@ export function LevelUpPage ({id}) {
 			<button className="btn btn-primary" disabled={halfDone} onClick={() => {
 				let next = {char: preview.next, result: preview.res};
 				for (const s of chosenSwaps) next = answer(next.char, idx, s.id, swapped(next.result, s, swaps[s.id].from, swaps[s.id].to), {sourcePolicy: C.policy});
-				C.update(next.char);
 				const ages = openByAge(result, next.result);
+				const planned = plannedKey && usePlan && chosenKey === plannedKey ? takePlan(next.char, idx, result, {sourcePolicy: C.policy}) : {char: tidyPlan(next.char), lost: []};
+				C.update(planned.char);
+				setLost(planned.lost);
 				setShown({fresh: new Set(ages.fresh), older: new Set(ages.older)});
 				setDone(true);
 				try {
-					sessionStorage.setItem(storeKey, JSON.stringify({level: nextLevel, ...ages}));
+					sessionStorage.setItem(storeKey, JSON.stringify({level: nextLevel, ...ages, lost: planned.lost}));
 				} catch { /* storage not available */ }
 			}}>{t("levelup.confirm")}</button>
 		</div>

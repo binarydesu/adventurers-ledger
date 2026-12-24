@@ -6,6 +6,7 @@ import {HttpError, RateLimiter, Router} from "../../../../server/http.js";
 import {DataService} from "../../../../server/datasvc.js";
 import {isId} from "../../../../server/store.js";
 import {validateCharacter, validateSummary} from "../../../../shared/character.js";
+import {withoutPrivate} from "../../../../shared/character-fields.js";
 import {ApiError} from "../../lib/api-error.js";
 import {LOCAL_USER} from "./db.js";
 import {sha256} from "./sha256.js";
@@ -39,7 +40,13 @@ export class Ledger {
 		this.data = new BrowserData(store.forApi());
 		const auth = {users: [], findUser: id => this.#findUser(id), publicUser: u => u};
 		this.router = new Router();
-		this.api = registerApi(this.router, {cfg: {registration: "closed", fivetoolsPublicUrl: siteUrl, storageDir: ""}, store: store.forApi(), auth, data: this.data, live, images: null, limiter: new RateLimiter()});
+		this.api = registerApi(this.router, {cfg: {registration: "closed", fivetoolsPublicUrl: siteUrl, storageDir: ""}, store: store.forApi(), auth, data: this.data, live, images: null, limiter: new RateLimiter(), awayParty: id => this.#awayParty(id)});
+	}
+
+	/** The rules of a party at the table of somebody else, so that a character here also follows them without the table. */
+	#awayParty (id) {
+		const party = this.store.tables.get(id)?.party;
+		return party ? {ruleset: party.ruleset, leveling: party.leveling, dmId: null, members: party.members.map(m => ({characterId: m.characterId, level: m.granted ?? undefined}))} : null;
 	}
 
 	/** The user of this browser is the only one who can make parties, so the shop is open as for an admin. */
@@ -173,14 +180,14 @@ export class Ledger {
 
 	/**
 	 * Take a character of a player into a party. `player` is {id, key, name}. The character stays the property of the
-	 * player: this copy is what the game master and the others see. The journal is private and never comes here.
+	 * player: this copy is what the game master and the others see. The journal and the plan are private and never come here.
 	 */
 	async admit (party, player, character) {
 		const {id, data, summary} = character || {};
 		if (!isId(id)) throw new HttpError(400, "invalid", "Invalid character");
 		const have = this.store.characters.get(id);
 		if (have && have.ownerId !== player.id) throw new HttpError(409, "conflict", "This character is already in a party of this game master");
-		const checked = {...validateCharacter({...data, journal: []}), journal: []};
+		const checked = {...withoutPrivate(validateCharacter(withoutPrivate(data || {}))), journal: []};
 		if (JSON.stringify(checked).length > MAX_CHARACTER_BYTES) throw new HttpError(413, "too_large", "The character is too large");
 		const at = new Date(this.now()).toISOString();
 		await this.store.characters.put({id, ownerId: player.id, partyId: have?.partyId || null, createdAt: have?.createdAt || at, updatedAt: at, version: (have?.version || 0) + 1, data: checked, summary: validateSummary(summary)});

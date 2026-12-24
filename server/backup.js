@@ -25,6 +25,7 @@ import {TREASURY_LIMITS, COINS, TreasuryError, newTreasury, parseEntry, countEnt
 import {isRunning, readInit} from "../shared/initiative.js";
 import {LOOT_LIMITS, parseDrop, countDropEntries} from "../shared/loot.js";
 import {ENCOUNTER_LIMITS, parseEncounter} from "../shared/encounter-plan.js";
+import {LevelingError, parseLeveling} from "../shared/leveling.js";
 import {NOTE_LIMITS} from "./notes.js";
 
 const gzip = promisify(zlib.gzip);
@@ -353,7 +354,8 @@ export class BackupService {
 				inviteCode: code,
 				members: p.members.map(m => {
 					if (!isObj(m) || !isId(m.characterId)) throw bad(`${what} has an invalid member`);
-					return {userId: mapUser(m.userId, what), characterId: m.characterId, joinedAt: date(m.joinedAt, `${what} joinedAt`)};
+					if (m.level != null && (!Number.isInteger(m.level) || m.level < 1 || m.level > 20)) throw bad(`${what} has a member with an invalid level`);
+					return {userId: mapUser(m.userId, what), characterId: m.characterId, joinedAt: date(m.joinedAt, `${what} joinedAt`), ...(m.level != null ? {level: m.level} : {})};
 				}),
 				log: p.log.map((e, j) => {
 					if (!isObj(e) || !isId(e.id) || !isObj(e.result)) throw bad(`${what} has an invalid log entry`);
@@ -381,6 +383,15 @@ export class BackupService {
 			if (p.loot != null) party.loot = this.#loot(p.loot, what);
 			if (p.encounters != null) party.encounters = this.#encounters(p.encounters, what);
 			if (p.playersAddItems === false) party.playersAddItems = false;
+			if (p.leveling != null) {
+				try {
+					const leveling = parseLeveling(p.leveling);
+					if (leveling) party.leveling = leveling;
+				} catch (e) {
+					if (e instanceof LevelingError) throw bad(`${what}: ${e.message}`);
+					throw e;
+				}
+			}
 			if (p.signal != null) {
 				if (!isObj(p.signal) || !isId(p.signal.id) || !["short", "long", "level"].includes(p.signal.kind)) throw bad(`${what} has an invalid signal`);
 				party.signal = {id: p.signal.id, kind: p.signal.kind, at: date(p.signal.at, `${what} signal time`)};

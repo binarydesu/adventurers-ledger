@@ -1,10 +1,11 @@
 // The tables of other game masters where a character of this browser plays. The own document of a character stays the
 // one that the player sees and changes, also without a connection. While the table is open, both copies follow each
 // other: the changes of the player go to the table, and the table sends what the game master or the treasury changed.
-import {applyFields, diffFields, stampChanges} from "../../../../shared/character-fields.js";
+import {applyFields, diffFields, isPrivateField, stampChanges, withoutPrivate} from "../../../../shared/character-fields.js";
 import {PICTURES, cleanAvatar} from "../../../../shared/avatar.js";
 import {validateCharacter, validateState, validateSummary} from "../../../../shared/character.js";
 import {cleanCrest} from "../../../../shared/crest.js";
+import {parseLeveling} from "../../../../shared/leveling.js";
 import {rollDice} from "../../../../shared/dice.js";
 import {ApiError} from "../../lib/api-error.js";
 import {makeSender} from "../../lib/save-queue.js";
@@ -21,8 +22,8 @@ const SYNC_MS = 400;
 const FROM_TABLE = /^(state\.|inventory\/|order:inventory$|currency\/)/;
 /** The parts of a party that the pages can show without the table, as they were last. */
 const VIEWS = ["/treasury", "/log", "/notes", "/initiative"];
+const levelOf = n => (Number.isInteger(n) && n >= 0 && n <= 20 ? n : null);
 const MARK_RE = /^[0-9a-f]{32}$/;
-const PRIVATE = /^(order:)?journal(\/|$)/;
 
 /** The invite of a link or of a pasted code, or null. */
 export function parseInvite (text) {
@@ -33,7 +34,7 @@ export function parseInvite (text) {
 export const isInvite = text => parseInvite(text) !== null;
 
 const closed = () => new ApiError(503, "table_closed", "The table of the game master is not open now");
-const withoutJournal = data => ({...data, journal: []});
+const shared = data => ({...withoutPrivate(data), journal: []});
 
 export class Tables {
 	#lines = new Map(); // partyId -> {channel, asked: Map, state, failures, timer}
@@ -132,7 +133,7 @@ export class Tables {
 	async #admit (place, partyId, characterId, code) {
 		const doc = await this.#own(characterId);
 		if (doc.partyId && doc.partyId !== partyId) throw new ApiError(400, "invalid", "Character is already in another party");
-		const mine = withoutJournal(doc.data);
+		const mine = shared(doc.data);
 		const answer = await this.#ask(place, "POST", "/table/join", {name: this.ledger.name, character: {id: doc.id, data: mine, summary: doc.summary}});
 		const party = this.#checkParty(answer.party);
 		if (partyId && party.id !== partyId) throw new ApiError(502, "table_failed", "The table answered for another party");
@@ -362,8 +363,9 @@ export class Tables {
 			characterId: m.characterId, userId: String(m.userId), player: m.player.slice(0, 80), name: m.name.slice(0, 200), version: Number(m.version) || 0,
 			summary: validateSummary(m.summary), state: validateState(m.state), avatar: cleanAvatar(m.avatar), crest: cleanCrest(m.crest),
 			picture: PICTURES.includes(m.picture) ? m.picture : null, portrait: MARK_RE.test(m.portrait) ? m.portrait : false,
+			level: levelOf(m.level) ?? 0, granted: levelOf(m.granted),
 		}));
-		return {...party, members, role: "member"};
+		return {...party, members, leveling: parseLeveling(party.leveling), role: "member"};
 	}
 
 	async #table (partyId) {
@@ -411,6 +413,8 @@ export class Tables {
 			if (event === "character" && await this.#isOwn(partyId, data.id)) return this.#plan(partyId, data.id);
 			// Only a table that ends the connection with "gone" ends the party here.
 			if (event === "party" && data.deleted) return;
+			// For example a level that is open now. This browser checks it too.
+			if (event === "party") await this.#keepParty(partyId, (await this.ask(partyId, "GET", `/api/parties/${partyId}`)).party);
 			this.live.page(partyId, event, data);
 		} catch { /* the party is gone in the meantime */ }
 	}
@@ -444,10 +448,10 @@ export class Tables {
 		if (!start.doc.id || !start.known) return;
 		const {doc, known} = start;
 		const now = Date.now();
-		const changes = diffFields(known.mine, doc.data).filter(c => !PRIVATE.test(c.field)).map(c => ({...c, age: Math.max(0, now - (doc.times?.[c.field]?.[0] ?? now))}));
+		const changes = diffFields(known.mine, doc.data).filter(c => !isPrivateField(c.field)).map(c => ({...c, age: Math.max(0, now - (doc.times?.[c.field]?.[0] ?? now))}));
 		const answer = await this.#ask(place, "PATCH", `/api/characters/${characterId}`, {sender: this.#sender, version: known.version, changes, summary: doc.summary});
 		// Without `data`, the table has what it had before, with the changes from here.
-		const theirs = answer.data ? withoutJournal(validateCharacter(answer.data)) : applyFields(known.theirs, changes);
+		const theirs = answer.data ? shared(validateCharacter(answer.data)) : applyFields(known.theirs, changes);
 		await this.ledger.step(async () => {
 			const table = this.store.tables.get(partyId);
 			const latest = this.store.characters.get(characterId);
@@ -463,7 +467,7 @@ export class Tables {
 				await this.store.characters.put(saved);
 				this.live.publish(partyId, "character", {id: characterId, name: next.name, summary: saved.summary, state: next.state, look: {}, version: saved.version});
 			}
-			await this.store.tables.put({...table, characters: {...table.characters, [characterId]: {version: answer.version, theirs, mine: withoutJournal(applyFields(doc.data, news))}}});
+			await this.store.tables.put({...table, characters: {...table.characters, [characterId]: {version: answer.version, theirs, mine: shared(applyFields(doc.data, news))}}});
 		});
 	}
 }

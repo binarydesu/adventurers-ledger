@@ -30,3 +30,8 @@ and `data/book/book-xphb.json`. Ledger does not load these files now (`server/da
 
 - Fixed: `POST /api/parties/:id/signal`. The party stores the last signal, so a sheet that opens later shows it too.
 - Decision: the DM cannot apply a rest without the player. XP is not part of this slice.
+
+2026-12-24:
+
+- Second slice done: a party levels up freely, by milestone or by experience points (`shared/leveling.js`). The game
+  master releases levels and gives points on the party page, also from an encounter.

@@ -1839,6 +1839,75 @@ test("group signals: the DM calls for a rest and a new level, and the sheet chan
 	await expect(signal).toHaveCount(0);
 });
 
+test("levels: the DM opens a level, the button of the player lights up, and the plan goes into the character", async ({browser}) => {
+	const call = (p, url, body, method = "POST") => p.evaluate(async ([u, b, m]) => (await fetch(u, {method: m, headers: {"Content-Type": "application/json", "X-Requested-With": "ledger"}, body: b && JSON.stringify(b)})).json(), [url, body, method]);
+	const {party} = await call(page, "/api/parties", {name: "Climbers", ruleset: "2024"});
+	const {tempPassword} = await call(page, "/api/admin/users", {username: "climber"});
+	const context = await browser.newContext();
+	const p = await context.newPage();
+	await p.goto("/#/");
+	await call(p, "/api/login", {username: "climber", password: tempPassword});
+	await call(p, "/api/account/password", {current: tempPassword, next: "climber has a long passphrase"});
+	const {character} = await call(p, "/api/characters", {data: {...newCharacter({ruleset: "2024", name: "Pia Test"}), species: {key: "forkling; ember legacy|tst"}, levels: [1, 2].map(() => ({class: "fighter|tst", hp: null}))}});
+	await call(p, "/api/parties/join", {code: party.inviteCode, characterId: character.id});
+
+	// The DM chooses milestones. The player cannot level up, but plan.
+	await page.goto(`/#/party/${party.id}`);
+	await page.getByRole("button", {name: "Levels", exact: true}).click();
+	const dialog = page.getByRole("dialog", {name: "Levels of the party"});
+	await dialog.getByRole("radio", {name: /By milestone/}).click();
+	await expect(dialog.getByLabel("Highest open level: Pia Test")).toHaveValue("2");
+	await p.goto(`/#/c/${character.id}/sheet`);
+	await p.reload();
+	const up = p.locator(".sheet-actions").getByRole("button", {name: "Level up"});
+	await expect(up).not.toHaveClass(/btn-glow/);
+	await up.click();
+	await expect(p.getByTestId("level-locked")).toContainText("Your DM has not released level 3 yet.");
+	await p.getByRole("link", {name: "Plan levels"}).click();
+	await p.getByRole("button", {name: "Plan level 3"}).click();
+	const subclass = p.locator(".choice", {hasText: "Subclass"}).getByRole("combobox");
+	await subclass.selectOption({label: "Champion (TST)"});
+	await p.getByRole("button", {name: "+ Level 4"}).click();
+	await expect(p.getByRole("button", {name: /^Level 4/})).toHaveAttribute("aria-pressed", "true");
+	await expect(subclass).toHaveCount(0);
+	// The character itself did not change, and the DM does not see the plan.
+	const stored = async (who = p) => (await call(who, `/api/characters/${character.id}`, undefined, "GET")).character.data;
+	await expect.poll(async () => (await stored()).plan?.levels.length).toBe(4);
+	expect((await stored()).levels).toHaveLength(2);
+	expect((await stored(page)).plan).toBeUndefined();
+
+	// The release arrives on the open sheet.
+	await p.getByRole("link", {name: "Open character sheet"}).click();
+	await expect(p.locator(".sheet-name")).toHaveText("Pia Test");
+	await dialog.getByRole("button", {name: "Release the next level for all"}).click();
+	await expect(up).toHaveClass(/btn-glow/);
+	await up.click();
+	await expect(p.getByTestId("plan-note").getByRole("checkbox")).toBeChecked();
+	await p.getByRole("button", {name: "Level up", exact: true}).click();
+	await expect(p.getByTestId("levelup-new").getByRole("combobox").first()).toHaveValue("fighter|tst|champion|tst");
+	await p.getByRole("button", {name: "Done"}).click();
+	await expect(p.locator(".sheet-head")).toContainText("Fighter 3 (Champion)");
+	await expect(up).not.toHaveClass(/btn-glow/);
+
+	// Experience points open the next level.
+	await dialog.getByRole("radio", {name: /By experience points/}).click();
+	await dialog.getByRole("spinbutton", {name: "XP", exact: true}).fill("1000");
+	await dialog.getByRole("button", {name: "Give XP"}).click();
+	await expect(p.getByTestId("xp-line")).toContainText("3,000");
+	await expect(up).toHaveClass(/btn-glow/);
+	await page.keyboard.press("Escape");
+	await expect(page.getByRole("article", {name: "Pia Test"})).toContainText("New level open");
+
+	// A typed number offers the damage types that the character resists.
+	const hp = p.getByLabel("Current", {exact: true});
+	const full = Number(await hp.inputValue());
+	await expect(p.locator(".hp-hits")).toHaveCount(0);
+	await hp.fill("9");
+	await p.getByRole("button", {name: "Fire: −4"}).click();
+	await expect(hp).toHaveValue(String(full - 4));
+	await context.close();
+});
+
 test("encounters: suggest monsters, read the difficulty, keep loot, and send the fight to the initiative", async () => {
 	await page.goto("/#/parties");
 	await page.getByRole("link", {name: "Friday Group"}).click();

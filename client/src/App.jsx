@@ -3,7 +3,7 @@ import {useRoute, navigate} from "./lib/router.js";
 import {post} from "./lib/api.js";
 import {STATIC} from "./lib/edition.js";
 import {useT} from "./i18n/index.js";
-import {Toasts, Spinner, DieIcon} from "./components/ui.jsx";
+import {Toasts, Spinner, DieIcon, Icon} from "./components/ui.jsx";
 import {DiceLog} from "./components/DiceLog.jsx";
 import {EntityPopover} from "./components/EntityView.jsx";
 import {LoginPage, SetupPage, ForcePasswordPage} from "./pages/Auth.jsx";
@@ -12,6 +12,7 @@ import {NewCharacterPage} from "./pages/NewCharacter.jsx";
 import {BuilderPage} from "./pages/Builder.jsx";
 import {SheetPage} from "./pages/Sheet.jsx";
 import {LevelUpPage} from "./pages/LevelUp.jsx";
+import {PlanPage} from "./pages/Plan.jsx";
 import {PrintPage} from "./pages/Print.jsx";
 import {PartiesPage, PartyPage, PartySettingsPage} from "./pages/Party.jsx";
 import {PartyNotesPage} from "./pages/PartyNotes.jsx";
@@ -22,10 +23,12 @@ import {AdminPage, DataSourceForm} from "./pages/Admin.jsx";
 import {AccountPage} from "./pages/Account.jsx";
 import {UsersPage} from "./pages/Users.jsx";
 
+const NAV_ICONS = {roster: "sheet", parties: "users", tools: "search", homebrew: "star", users: "lock", admin: "build"};
+
 function Nav ({route}) {
 	const t = useT();
 	const {session, reloadSession, night, setNight, setDiceOpen, diceOpen, setIdx} = useApp();
-	const link = (href, name, label) => <a href={`#${href}`} className={route.name === name ? "active" : ""}>{label}</a>;
+	const link = (href, name, label) => <a href={`#${href}`} className={route.name === name ? "active" : ""} aria-current={route.name === name ? "page" : undefined}><Icon name={NAV_ICONS[name]} size={16} /> {label}</a>;
 	return <nav className="page__nav app-nav no-print">
 		{link("/", "roster", t("nav.roster"))}
 		{link("/parties", "parties", t("nav.parties"))}
@@ -66,6 +69,7 @@ function Page ({route}) {
 		case "build": return <BuilderPage id={route.params.id} step={route.params.step || "class"} />;
 		case "sheet": return <SheetPage id={route.params.id} />;
 		case "levelup": return <LevelUpPage id={route.params.id} />;
+		case "plan": return <PlanPage id={route.params.id} />;
 		case "print": return <PrintPage id={route.params.id} />;
 		case "parties": return <PartiesPage />;
 		case "party": return <PartyPage key={route.params.id} id={route.params.id} />;

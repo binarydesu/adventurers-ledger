@@ -258,17 +258,38 @@ function drawHead (pic, p) {
 	}
 }
 
+const skinOf = p => (p.head === "skull" && p.skin === "white" ? BONE : SKIN[p.skin]);
+
 function drawFace (pic, p) {
-	const c = ramp(p.head === "skull" && p.skin === "white" ? BONE : SKIN[p.skin]);
 	const human = FACE.has(p.head);
-	const eye = EYE[p.eyeColor];
-	const y = 21;
+	drawMarkUnder(pic, p);
+	drawEyes(pic, p);
+	if (human) {
+		const c = ramp(skinOf(p));
+		pic.dots([[24, 24], [25, 25], [25, 26], [22, 26], [23, 27], [24, 27]], c.shade);
+		pic.dots([[23, 24], [23, 25], [24, 25]], c.light);
+		pic.dots([[25, 26]], c.dark);
+		drawMouth(pic, p.mouth, c);
+	}
+	drawScar(pic, p);
+}
+
+/** The marks that lie on the skin, under the eyes. */
+function drawMarkUnder (pic, p) {
+	const c = ramp(skinOf(p));
+	const human = FACE.has(p.head);
 	if (p.head === "skull") pic.fill(both(disc(18.8, 22, 3.6, 3.4)), INK);
 	if (human && p.mark === "blush") pic.pair([[16, 26], [17, 26], [18, 26], [17, 27]], mix(c.base, "#d2433f", 0.42));
 	if (human && p.mark === "freckles") pic.pair([[16, 25], [18, 26], [20, 25], [17, 27]], c.dark);
 	if (p.mark === "paint") pic.fill(cut(HEADS[p.head], (x, row) => (row >= 23 && row <= 24 && Math.abs(x - 23.5) > 3) || (row >= 12 && row <= 18 && Math.abs(x - 23.5) < 1)), mix(CLOTH[p.color2], "#ffffff", 0.12));
 	if (p.mark === "rune") pic.dots([[29, 25], [29, 26], [29, 27], [28, 26], [30, 27], [30, 25], [29, 28], [23, 14], [24, 14], [22, 15], [25, 15], [23, 16], [24, 16]], mix(CLOTH[p.color2], "#ffffff", 0.35));
+}
 
+function drawEyes (pic, p) {
+	const c = ramp(skinOf(p));
+	const human = FACE.has(p.head);
+	const eye = EYE[p.eyeColor];
+	const y = 21;
 	if (p.eyes === "glow" || p.head === "metal" || p.head === "skull") {
 		if (p.eyes !== "closed" || !human) {
 			pic.pair([[17, y], [18, y], [19, y], [20, y], [17, y + 1], [20, y + 1]], mix(eye, "#ffffff", 0.25));
@@ -291,11 +312,11 @@ function drawFace (pic, p) {
 	if (human) {
 		const brow = p.hair === "none" ? c.line : ramp(HAIR[p.hairColor]).dark;
 		pic.pair(p.eyes === "stern" ? [[16, 17], [17, 17], [18, 18], [19, 18], [20, 19], [21, 19]] : p.eyes === "sly" ? [[16, 18], [17, 17], [18, 17], [19, 18], [20, 18]] : p.eyes === "wide" ? [[16, 18], [17, 17], [18, 17], [19, 17], [20, 17]] : [[16, 19], [17, 18], [18, 18], [19, 18], [20, 18]], brow);
-		pic.dots([[24, 24], [25, 25], [25, 26], [22, 26], [23, 27], [24, 27]], c.shade);
-		pic.dots([[23, 24], [23, 25], [24, 25]], c.light);
-		pic.dots([[25, 26]], c.dark);
-		drawMouth(pic, p.mouth, c);
 	}
+}
+
+function drawScar (pic, p) {
+	const c = ramp(skinOf(p));
 	if (p.mark === "scar") {
 		pic.dots([[29, 16], [29, 17], [28, 18], [28, 19], [28, 24], [27, 25], [27, 26]], mix(c.base, "#e8b0a4", 0.75));
 		pic.dots([[30, 17], [29, 19], [29, 24], [28, 26]], c.dark);
@@ -663,53 +684,57 @@ function drawScene (pic, kind, color) {
 
 // --- The whole picture ------------------------------------------------------------------------------------------
 
-/** The colors of all pixels, row by row, for a finished set of parts as `avatarFor` returns it. */
-export function drawAvatar (p) {
-	const pic = new Picture();
-	const a = CLOTH[p.color1];
-	const b = CLOTH[p.color2];
-	const skin = p.head === "skull" && p.skin === "white" ? BONE : SKIN[p.skin];
-	const hairColor = HAIR[p.hairColor];
-	const hat = HATS[p.hat];
+/** A hat covers the hair above its brim. A hood covers all of it but the part in front of the face. */
+function underHat (m, hat) {
+	const brim = HATS[hat]?.brim;
+	return hat === "hood" ? cut(m, (x, y) => ((x - 23.5) / 11) ** 2 + ((y - 23.5) / 13) ** 2 <= 1) : brim ? cut(m, (x, y) => y >= brim - 2) : m;
+}
+
+/** The hair that hangs behind the head. */
+function drawHairBehind (pic, p) {
+	const {behind} = hairOf(p.hair, p.head);
+	if (behind && p.hat !== "hood") pic.paint(underHat(behind, p.hat), mix(HAIR[p.hairColor], "#231a45", 0.2));
+}
+
+/** Hair that is cut to the skin, at the sides of the head. */
+function drawShaved (pic, p) {
+	const {shaved} = hairOf(p.hair, p.head);
+	if (shaved) pic.fill(cut(shaved, (x, y) => has(HEADS[p.head], x, y) && (x + y) % 2 === 0), mix(skinOf(p), HAIR[p.hairColor], 0.6));
+}
+
+function drawHairFront (pic, p) {
 	const hair = hairOf(p.hair, p.head);
-	// A hat covers the hair above its brim. A hood covers all of it but the part in front of the face.
-	const under = m => (p.hat === "hood" ? cut(m, (x, y) => ((x - 23.5) / 11) ** 2 + ((y - 23.5) / 13) ** 2 <= 1) : hat?.brim ? cut(m, (x, y) => y >= hat.brim - 2) : m);
-
-	drawScene(pic, p.scene, CLOTH[p.sceneColor]);
-	BACKS[p.back]?.(pic, a);
-	GEARS[p.gear]?.(pic, a, b);
-	if (hair.behind && p.hat !== "hood") pic.paint(under(hair.behind), mix(hairColor, "#231a45", 0.2));
-	if (p.neck === "cloak") pic.paint(both(poly([[24, 32], [16, 32], [9, 38], [24, 42]])), mix(b, "#120f22", 0.35));
-	pic.paint(NECK, skin);
-	pic.fill(cut(NECK, (x, y) => y <= 35), ramp(skin).dark);
-	OUTFITS[p.outfit](pic, a, b, skin);
-	NECKS[p.neck]?.(pic, a, b);
-
-	drawHead(pic, p);
-	if (hair.shaved) pic.fill(cut(hair.shaved, (x, y) => has(HEADS[p.head], x, y) && (x + y) % 2 === 0), mix(skin, hairColor, 0.6));
-	drawFace(pic, p);
-	if (FACE.has(p.head)) {
-		if (p.beard === "stubble") pic.fill(cut(beardMask(p.head, "short"), (x, y) => (x + y) % 2 === 0 && has(HEADS[p.head], x, y)), mix(skin, hairColor, 0.5));
-		const beard = beardMask(p.head, p.beard);
-		if (beard) {
-			pic.paint(beard, hairColor);
-			// The mouth stays visible in a large beard.
-			if (p.beard !== "moustache" && p.beard !== "goatee") pic.fill(box(22, 30, 25, 30), mix(hairColor, "#3a0f18", 0.7));
-			if (p.beard === "braided") pic.pair([[19, 40], [20, 40], [21, 40]], BRASS);
-			if (p.mouth === "tusks") pic.pair([[20, 28], [20, 27], [21, 28]], "#f4eeda");
+	const hairColor = HAIR[p.hairColor];
+	if (hair.front) {
+		const front = underHat(hair.front, p.hat);
+		pic.paint(front, hairColor);
+		if (p.hat !== "hood") {
+			// Some strands, so that the hair is no smooth cap.
+			const c = ramp(hairColor);
+			for (const [x, y] of [[17, 12], [18, 11], [19, 10], [20, 10], [21, 9], [16, 13], [22, 9]]) if (has(front, x, y)) pic.dot(x, y, c.shine);
+			for (const [x, y] of [[27, 11], [28, 12], [29, 13], [30, 14], [24, 11], [25, 12]]) if (has(front, x, y)) pic.dot(x, y, c.shade);
 		}
-	}
-	if (hair.front) pic.paint(under(hair.front), hairColor);
-	if (hair.front && p.hat !== "hood") {
-		// Some strands, so that the hair is no smooth cap.
-		const c = ramp(hairColor);
-		for (const [x, y] of [[17, 12], [18, 11], [19, 10], [20, 10], [21, 9], [16, 13], [22, 9]]) if (has(under(hair.front), x, y)) pic.dot(x, y, c.shine);
-		for (const [x, y] of [[27, 11], [28, 12], [29, 13], [30, 14], [24, 11], [25, 12]]) if (has(under(hair.front), x, y)) pic.dot(x, y, c.shade);
 	}
 	if (hair.over) {
 		pic.paint(hair.over, hairColor, {depth: 1});
 		pic.fill(hair.ties, BRASS);
 	}
+}
+
+function drawBeard (pic, p) {
+	const hairColor = HAIR[p.hairColor];
+	if (p.beard === "stubble") pic.fill(cut(beardMask(p.head, "short"), (x, y) => (x + y) % 2 === 0 && has(HEADS[p.head], x, y)), mix(skinOf(p), hairColor, 0.5));
+	const beard = beardMask(p.head, p.beard);
+	if (!beard) return;
+	pic.paint(beard, hairColor);
+	// The mouth stays visible in a large beard.
+	if (p.beard !== "moustache" && p.beard !== "goatee") pic.fill(box(22, 30, 25, 30), mix(hairColor, "#3a0f18", 0.7));
+	if (p.beard === "braided") pic.pair([[19, 40], [20, 40], [21, 40]], BRASS);
+	if (p.mouth === "tusks") pic.pair([[20, 28], [20, 27], [21, 28]], "#f4eeda");
+}
+
+/** The marks that a character wears over the hair. */
+function drawWorn (pic, p) {
 	if (p.mark === "patch") {
 		pic.fill(cut(HEADS[p.head], (x, y) => Math.abs(y - (12 + (x - 14) * 0.55)) < 0.8), INK);
 		pic.paint(disc(28.6, 21.6, 3.2, 3), "#33303b", {depth: 1});
@@ -719,11 +744,116 @@ export function drawAvatar (p) {
 		pic.pair([[23, 21], [14, 21]], BRASS);
 		pic.dots([[17, 20], [16, 21], [28, 20], [27, 21]], "#ffffff");
 	}
+}
+
+function drawHorns (pic, p) {
 	const horns = HORNS[p.horns];
-	if (horns) {
-		pic.paint(horns, p.horns === "antlers" ? "#a88455" : mix(BONE, "#4b3b3b", p.horns === "small" ? 0.1 : 0.35));
-		if (p.horns === "ram" || p.horns === "curved") pic.pair([[13, 11], [10, 9], [9, 12], [9, 15], [9, 18]].filter(([x, y]) => has(horns, x, y)), "#6b5a50");
-	}
-	hat?.draw(pic, a, b);
+	if (!horns) return;
+	pic.paint(horns, p.horns === "antlers" ? "#a88455" : mix(BONE, "#4b3b3b", p.horns === "small" ? 0.1 : 0.35));
+	if (p.horns === "ram" || p.horns === "curved") pic.pair([[13, 11], [10, 9], [9, 12], [9, 15], [9, 18]].filter(([x, y]) => has(horns, x, y)), "#6b5a50");
+}
+
+/** The colors of all pixels, row by row, for a finished set of parts as `avatarFor` returns it. */
+export function drawAvatar (p) {
+	const pic = new Picture();
+	const a = CLOTH[p.color1];
+	const b = CLOTH[p.color2];
+	const skin = skinOf(p);
+
+	drawScene(pic, p.scene, CLOTH[p.sceneColor]);
+	BACKS[p.back]?.(pic, a);
+	GEARS[p.gear]?.(pic, a, b);
+	drawHairBehind(pic, p);
+	if (p.neck === "cloak") pic.paint(both(poly([[24, 32], [16, 32], [9, 38], [24, 42]])), mix(b, "#120f22", 0.35));
+	pic.paint(NECK, skin);
+	pic.fill(cut(NECK, (x, y) => y <= 35), ramp(skin).dark);
+	OUTFITS[p.outfit](pic, a, b, skin);
+	NECKS[p.neck]?.(pic, a, b);
+
+	drawHead(pic, p);
+	drawShaved(pic, p);
+	drawFace(pic, p);
+	if (FACE.has(p.head)) drawBeard(pic, p);
+	drawHairFront(pic, p);
+	drawWorn(pic, p);
+	drawHorns(pic, p);
+	HATS[p.hat]?.draw(pic, a, b);
+	return pic.px;
+}
+
+// --- One part alone, for the buttons of the editor --------------------------------------------------------------
+
+/** The head without a color of its own. It only shows where the part sits. */
+export const GHOST = "rgba(128, 132, 145, 0.28)";
+
+/** What a button shows of the picture, as [x, y, width, height]. The same for most values, so they compare well. */
+const PART_VIEWS = {
+	head: [8, 4, 32, 32], ears: [2, 9, 44, 26], horns: [3, 0, 42, 32], eyes: [14, 15, 20, 11], mouth: [16, 23, 16, 11], mark: [12, 10, 24, 23],
+	hair: [3, 0, 42, 48], beard: [10, 17, 28, 30], hat: [2, 0, 44, 44], outfit: [2, 31, 44, 17], neck: [0, 30, 48, 18],
+	gear: [0, 0, 48, 48], back: [0, 0, 48, 48], scene: [0, 0, 48, 48],
+};
+/** Values that are much larger or smaller than the others of their part. The shape of the view stays the same. */
+const VALUE_VIEWS = {head: {dragon: [2, 0, 44, 44], bird: [6, 0, 36, 36]}, neck: {amulet: [8, 35, 32, 12], beads: [8, 35, 32, 12]}, gear: {book: [21, 11, 27, 27]}};
+export const partView = (part, value) => VALUE_VIEWS[part]?.[value] || PART_VIEWS[part];
+
+/** The pixels of one part alone, as `drawAvatar` paints it. A pixel without a color is null. */
+export function drawPart (p, part) {
+	const pic = new Picture();
+	const a = CLOTH[p.color1];
+	const b = CLOTH[p.color2];
+	const head = HEADS[p.head];
+	// Without a hat, so that the hat does not cover the hair.
+	const bare = {...p, hat: "none", ears: "none", mark: "none", mouth: "none", beard: "none"};
+	const ghost = () => pic.fill(head, GHOST);
+	const draw = {
+		scene: () => drawScene(pic, p.scene, CLOTH[p.sceneColor]),
+		back: () => BACKS[p.back]?.(pic, a),
+		gear: () => GEARS[p.gear]?.(pic, a, b),
+		outfit: () => OUTFITS[p.outfit](pic, a, b, skinOf(p)),
+		neck: () => NECKS[p.neck]?.(pic, a, b),
+		head: () => {
+			drawHead(pic, bare);
+			drawFace(pic, {...bare, mouth: "calm"});
+		},
+		ears: () => {
+			if (EARS[p.ears]) drawHead(pic, p);
+			pic.fill(head, null);
+			ghost();
+		},
+		eyes: () => {
+			drawHead(pic, bare);
+			drawEyes(pic, p);
+		},
+		mouth: () => {
+			drawHead(pic, bare);
+			drawMouth(pic, p.mouth, ramp(skinOf(p)));
+		},
+		mark: () => {
+			drawHead(pic, bare);
+			drawMarkUnder(pic, p);
+			drawScar(pic, p);
+			drawWorn(pic, p);
+		},
+		hair: () => {
+			drawHairBehind(pic, bare);
+			pic.fill(head, null);
+			ghost();
+			drawShaved(pic, p);
+			drawHairFront(pic, bare);
+		},
+		beard: () => {
+			ghost();
+			drawBeard(pic, p);
+		},
+		horns: () => {
+			ghost();
+			drawHorns(pic, p);
+		},
+		hat: () => {
+			ghost();
+			HATS[p.hat]?.draw(pic, a, b);
+		},
+	};
+	draw[part]?.();
 	return pic.px;
 }

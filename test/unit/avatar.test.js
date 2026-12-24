@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {AVATAR_COLORS, AVATAR_GROUPS, AVATAR_NAMES, AVATAR_PARTS, avatarFor, cleanAvatar, hiddenParts, pictureKind, shuffleAvatar} from "../../shared/avatar.js";
-import {AVATAR_PALETTE, SIZE, drawAvatar} from "../../client/src/lib/avatar-art.js";
+import {AVATAR_PALETTE, GHOST, SIZE, drawAvatar, drawPart, partView} from "../../client/src/lib/avatar-art.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 import en from "../../client/src/i18n/en.js";
 
@@ -38,6 +38,23 @@ test("avatar: every value has a name, a place in the editor, and changes the pic
 			return px.join();
 		});
 		assert.equal(new Set(pictures).size, pictures.length, `${part}: two values look the same`);
+	}
+});
+
+test("avatar: a button of the editor shows only its part, and its view cuts nothing off", () => {
+	const base = {...avatarFor(hero), head: "oval", hat: "none", eyes: "calm"};
+	for (const part of AVATAR_NAMES.filter(n => !AVATAR_COLORS.has(n))) {
+		const seen = AVATAR_PARTS[part].map(v => {
+			const [left, top, width, height] = partView(part, v);
+			const px = drawPart({...base, [part]: v}, part);
+			// The face parts lie on the skin, and the view shows only the place around them.
+			if (!["eyes", "mouth", "mark", "outfit", "neck", "gear", "back", "scene"].includes(part)) {
+				const lost = px.findIndex((c, i) => c && c !== GHOST && (i % SIZE < left || i % SIZE >= left + width || Math.floor(i / SIZE) < top || Math.floor(i / SIZE) >= top + height));
+				assert.equal(lost, -1, `${part} ${v}: cut off at ${lost % SIZE}, ${Math.floor(lost / SIZE)}`);
+			}
+			return px.filter((c, i) => i % SIZE >= left && i % SIZE < left + width && Math.floor(i / SIZE) >= top && Math.floor(i / SIZE) < top + height).join();
+		});
+		assert.equal(new Set(seen).size, seen.length, `${part}: two buttons look the same`);
 	}
 });
 
