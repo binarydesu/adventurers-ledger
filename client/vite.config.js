@@ -1,5 +1,6 @@
 import {defineConfig} from "vite";
 import react from "@vitejs/plugin-react";
+import fs from "node:fs";
 import path from "node:path";
 
 const here = p => path.resolve(import.meta.dirname, p);
@@ -29,19 +30,39 @@ const siteFiles = {
 	assetFileNames: asset => (asset.names?.some(n => n.endsWith(".css")) ? "css/ledger/[name][extname]" : "js/ledger/[name][extname]"),
 };
 
-// `vite build client` builds the normal edition. `vite build client --mode static` builds the edition without a server.
+/**
+ * The hosted edition is a page of its own, so its page is the "index.html" of the folder. The icons are the ones of the
+ * server edition. The licenses come along, because people copy this folder to a web server.
+ */
+const hostedFiles = {
+	name: "ledger-hosted-files",
+	generateBundle: {
+		order: "post",
+		handler (_, bundle) {
+			bundle["hosted.html"].fileName = "index.html";
+			for (const f of ["icon-192.png", "icon-512.png", "icon-maskable-512.png"]) this.emitFile({type: "asset", fileName: `icons/${f}`, source: fs.readFileSync(here(`public/icons/${f}`))});
+			for (const f of ["LICENSE", "NOTICE.md"]) this.emitFile({type: "asset", fileName: f, source: fs.readFileSync(here(`../${f}`))});
+		},
+	},
+};
+
+// `vite build client` builds the server edition. Two modes build an edition without a Ledger server: `--mode static` for a
+// page of a 5etools site, and `--mode hosted` for a page of its own.
 export default defineConfig(({mode}) => {
-	const isStatic = mode === "static";
+	const inSite = mode === "static";
+	const hosted = mode === "hosted";
+	const isStatic = inSite || hosted;
 	return {
 		root: here("."),
 		base: isStatic ? "./" : "/",
-		publicDir: isStatic ? "public-static" : "public",
-		plugins: [react()],
-		css: isStatic ? {postcss: {plugins: [scopedStyles]}} : {},
+		publicDir: inSite ? "public-static" : hosted ? "public-hosted" : "public",
+		plugins: [react(), ...(hosted ? [hostedFiles] : [])],
+		css: inSite ? {postcss: {plugins: [scopedStyles]}} : {},
 		resolve: {alias: [
 			{find: "@shared", replacement: here("../shared")},
 			{find: "@backend", replacement: here(isStatic ? "src/backend/static.js" : "src/backend/server.js")},
-			// The static edition runs the API and the data build of the server in the browser. The API gets another
+			{find: "@source", replacement: here(`src/backend/static/${hosted ? "hosted" : "site"}-source.js`)},
+			// Without a server, the app runs the API and the data build of the server in the browser. The API gets another
 			// HTTP module and no backup routes, and every module of Node is a stand-in.
 			...(isStatic ? [
 				{find: /^node:.+$/, replacement: here("src/backend/static/node-shims.js")},
@@ -49,15 +70,15 @@ export default defineConfig(({mode}) => {
 				{find: /^\.\/backup-api\.js$/, replacement: here("src/backend/static/no-backup.js")},
 			] : []),
 		]},
-		worker: {format: "es", rolldownOptions: isStatic ? {output: siteFiles} : {}},
+		worker: {format: "es", rolldownOptions: inSite ? {output: siteFiles} : {}},
 		server: {
 			port: 5173,
 			fs: {allow: [here("..")]},
 			proxy: {"/api": {target: "http://127.0.0.1:8080", changeOrigin: false}},
 		},
 		build: {
-			outDir: here(isStatic ? "dist-static" : "dist"),
-			rolldownOptions: isStatic ? {input: here("ledger.html"), output: siteFiles} : {},
+			outDir: here(inSite ? "dist-static" : hosted ? "dist-hosted" : "dist"),
+			rolldownOptions: inSite ? {input: here("ledger.html"), output: siteFiles} : hosted ? {input: here("hosted.html")} : {},
 			emptyOutDir: true,
 			sourcemap: false,
 			chunkSizeWarningLimit: 1200,

@@ -41,7 +41,7 @@ createRoot(document.getElementById("root")).render(
 );
 
 // Service worker: installable app + offline app shell. Only in production builds and secure contexts.
-// In the static edition, the service worker of the 5etools site is in charge.
+// On a page of a 5etools site, the service worker of that site is in charge. The hosted edition has none.
 if (!STATIC && "serviceWorker" in navigator && import.meta.env.PROD && window.isSecureContext) {
 	window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
 }

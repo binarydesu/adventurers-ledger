@@ -41,7 +41,7 @@ A fight that the DM prepares: monsters with their numbers, the characters that t
 _Avoid_: battle, combat
 
 **Table**:
-The open connection of a party in the static edition. It runs in the browser of the DM, and the players connect to it.
+The open connection of a party in the static edition and in the hosted edition. It runs in the browser of the DM, and the players connect to it.
 _Avoid_: room, session, lobby
 
 **Invite link**:

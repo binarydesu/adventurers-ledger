@@ -1,0 +1,134 @@
+// The hosted edition has no data of its own. On this page, the user chooses the source of the rules data and adds
+// homebrew. It is also the first page of a new user, and it works without rules data.
+import {useCallback, useEffect, useRef, useState} from "react";
+import {addBrew, chooseAddress, chooseZip, currentChoice, deleteBrew, listBrews} from "../backend/static/hosted-source.js";
+import {get} from "../lib/api.js";
+import {useApp} from "../lib/app.jsx";
+import {useRoute} from "../lib/router.js";
+import {useT} from "../i18n/index.js";
+import {Confirm, Icon, IconButton} from "../components/ui.jsx";
+import {LocalBackup} from "../components/LocalBackup.jsx";
+
+/** Every part of the app gets the new data, and no part keeps the old ones. */
+const startAgain = () => window.location.reload();
+
+/** A button that opens the file dialog of the browser. */
+function FileButton ({label, accept, multiple = false, disabled, primary = false, onFiles}) {
+	const ref = useRef(null);
+	return <>
+		<button type="button" className={`btn${primary ? " btn-primary" : ""}`} disabled={disabled} onClick={() => ref.current?.click()}><Icon name="upload" size={16} /> {label}</button>
+		<input ref={ref} type="file" accept={accept} multiple={multiple} className="hidden" aria-label={label} onChange={e => {
+			const files = [...e.target.files];
+			e.target.value = "";
+			if (files.length) onFiles(files);
+		}} />
+	</>;
+}
+
+function SourceForm ({choice}) {
+	const t = useT();
+	const [kind, setKind] = useState(choice?.kind || "url");
+	const [url, setUrl] = useState(choice?.url || "");
+	const [images, setImages] = useState(choice?.images || "");
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState(null);
+	const use = async job => {
+		setBusy(true);
+		setError(null);
+		try {
+			await job();
+			startAgain();
+		} catch (e) {
+			setError(e.code && typeof e.code === "string" ? t(`source.error.${e.code}`) : e.message);
+			setBusy(false);
+		}
+	};
+	return <form onSubmit={e => {
+		e.preventDefault();
+		if (kind === "url") use(() => chooseAddress(url, images));
+	}}>
+		<div className="btn-group mb" role="group" aria-label={t("source.kind")}>
+			{["url", "zip"].map(k => <button key={k} type="button" className={`btn${kind === k ? " active" : ""}`} aria-pressed={kind === k} disabled={busy} onClick={() => {
+				setKind(k);
+				setError(null);
+			}}>{t(`source.kind.${k}`)}</button>)}
+		</div>
+		{error ? <div className="alert alert-danger" role="alert">{error}</div> : null}
+		{kind === "url" ? <div className="field"><label htmlFor="source-url">{t("source.url")}</label>
+			<input id="source-url" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} required placeholder="https://" value={url} onChange={e => setUrl(e.target.value)} />
+			<span className="hint">{t("source.urlHint")}</span></div> : null}
+		<div className="field"><label htmlFor="source-images">{t("source.images")}</label>
+			<input id="source-images" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="https://" value={images} onChange={e => setImages(e.target.value)} />
+			<span className="hint">{t(`source.imagesHint.${kind}`)}</span></div>
+		{kind === "url" ? <button className="btn btn-primary" disabled={busy}>{t("source.use")}</button> : <>
+			<p className="small muted">{t("source.zipHint")}</p>
+			<FileButton label={t("source.zip")} accept=".zip,application/zip" primary disabled={busy} onFiles={([file]) => use(() => chooseZip(file, images))} />
+		</>}
+		<p className="small muted mt" role="status">{busy ? t("source.checking") : t("data.legal")}</p>
+	</form>;
+}
+
+function Homebrew () {
+	const t = useT();
+	const {toast} = useApp();
+	const [list, setList] = useState(null);
+	const [busy, setBusy] = useState(false);
+	const [asked, setAsked] = useState(null);
+	const load = useCallback(() => listBrews().then(setList, e => toast(e.message, "error")), [toast]);
+	useEffect(() => {
+		load();
+	}, [load]);
+	const add = async files => {
+		setBusy(true);
+		const failed = [];
+		for (const file of files) await addBrew(file).catch(e => failed.push(e.message));
+		if (!failed.length) return startAgain();
+		// The page stays, so that the user can read why. The next start has the files that worked.
+		for (const message of failed) toast(message, "error");
+		if (failed.length < files.length) setTimeout(startAgain, 7000);
+		else setBusy(false);
+		return load();
+	};
+	return <div className="panel" data-testid="homebrew">
+		<div className="panel__head"><h2 className="panel__title">{t("source.brewTitle")}</h2></div>
+		<div className="panel__body">
+			<p className="small">{t("source.brewIntro")}</p>
+			{list?.length ? <table className="table"><tbody>{list.map(b => <tr key={b.id}><td>{b.name}</td><td className="right"><IconButton icon="trash" variant="danger" label={t("source.brewDelete", {name: b.name})} onClick={() => setAsked(b)} /></td></tr>)}</tbody></table> : <p className="muted">{t("source.brewNone")}</p>}
+			<FileButton label={t("source.brewAdd")} accept="application/json,.json" multiple disabled={busy || !list} onFiles={add} />
+		</div>
+		{asked ? <Confirm message={t("common.confirmDelete", {name: asked.name})} onNo={() => setAsked(null)} onYes={() => deleteBrew(asked.id).then(startAgain, e => toast(e.message, "error"))} /> : null}
+	</div>;
+}
+
+export function GameDataPage () {
+	const t = useT();
+	const route = useRoute();
+	const {toast} = useApp();
+	const choice = currentChoice();
+	const [count, setCount] = useState(null);
+	const load = useCallback(() => get("/api/characters").then(r => setCount(r.characters.length), e => toast(e.message, "error")), [toast]);
+	useEffect(() => {
+		load();
+	}, [load]);
+	return <div className="game-data">
+		{choice ? null : <>
+			<h2 className="section-title">{t("source.welcome")}</h2>
+			<p>{t("source.intro")}</p>
+			{route.name === "join" ? <div className="alert alert-info">{t("source.invite")}</div> : null}
+		</>}
+		<div className="panel" data-testid="source">
+			<div className="panel__head"><h2 className="panel__title">{t("source.title")}</h2></div>
+			<div className="panel__body">
+				{choice ? <p data-testid="source-now">{t(`source.now.${choice.kind}`, {name: choice.url || choice.name})}</p> : null}
+				<SourceForm choice={choice} />
+			</div>
+		</div>
+		{choice || count ? <>
+			<h2 className="section-title">{t("source.characters")}</h2>
+			<LocalBackup canSave={count > 0} onRestored={load} onCharacter={() => {
+				throw new Error(t("source.dataFirst"));
+			}} />
+		</> : null}
+		{choice ? <Homebrew /> : null}
+	</div>;
+}

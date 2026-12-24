@@ -1,0 +1,22 @@
+// Where the page of a 5etools site gets its rules data from: the site around it. `client/vite.config.js` puts this file
+// or `hosted-source.js` behind the name `@source`. Both have the same exports.
+import {readSiteContent} from "./site-content.js";
+
+/** The folder of the 5etools site. The page lies beside its other pages. */
+const site = () => new URL("./", document.baseURI);
+
+/** The build puts the script of the app into the head of the page, so it starts before the scripts of the site. */
+const siteScripts = () => new Promise(resolve => {
+	if (document.readyState === "complete") return void resolve();
+	document.addEventListener("DOMContentLoaded", resolve, {once: true});
+	addEventListener("load", resolve, {once: true});
+});
+
+/** `data` is for the worker, `images` is the folder of the pictures, and `website` gets the links to the pages of 5etools. */
+export const readSource = () => ({data: {base: new URL("data/", site()).href}, images: new URL("img/", site()).href, website: site().href});
+
+/** {files, blocklist, problems} */
+export async function readContent () {
+	await siteScripts();
+	return readSiteContent();
+}

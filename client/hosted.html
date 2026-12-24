@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+
+<!-- The page of the hosted edition. It works in any folder of a web server, so all addresses are relative.
+     A static web server such as GitHub Pages sends no security headers, so the policy is in the page. The 5etools data and
+     its pictures come from the address that the user chooses. The broker of PeerJS needs "wss:". -->
+<head>
+	<meta charset="utf-8">
+	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https: http:; font-src 'self'; connect-src 'self' https: http: wss:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+	<meta name="referrer" content="no-referrer">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="theme-color" content="#006bc4">
+	<meta name="color-scheme" content="light dark">
+	<title>Adventurer's Ledger</title>
+	<link rel="manifest" href="manifest.webmanifest" vite-ignore>
+	<link rel="icon" href="icons/icon-192.png" vite-ignore>
+	<link rel="apple-touch-icon" href="icons/icon-192.png" vite-ignore>
+</head>
+<body>
+	<div id="root"></div>
+	<script type="module" src="/src/main.jsx"></script>
+</body>
+</html>

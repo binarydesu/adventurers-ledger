@@ -12,6 +12,11 @@
   - It works without a connection when the site has built its service worker with the page.
   - `node scripts/package-site.mjs` makes a zip for the folder of a 5etools site.
   - The files of the page have fixed names. Before you unpack a new zip over an older one, delete the old folders `js/ledger` and `css/ledger`.
+- A prototype of a hosted edition: the Ledger as a page of its own on any web server, for example GitHub Pages, without a server and without a 5etools site around it. `npm run build:hosted` builds it. See `docs/hosted/README.md`.
+  - The page has no game content. On the first start, each person enters the address of a 5etools copy or picks a ZIP file of one. The app keeps only the rules data of a ZIP file, in the browser.
+  - The new page "Game data" changes the source, adds homebrew files and saves all characters to a file. It also works when the source is gone.
+  - Parties work over a direct connection, as in the static edition.
+  - On GitHub, a push to the branch `master` runs all tests and then puts the page on GitHub Pages. The checks of the repository now also start on this branch.
 - The game master decides how the characters of a party gain levels. The button "Levels" on the party page has three ways: freely as before, by milestone, or by experience points. Restart the server after the update.
   - By milestone, the game master releases the next level for one character or for all. By experience points, a level opens when a character has enough. The game master can still release one by hand. The numbers come from your data.
   - The game master gives points to each character, or one sum that the group shares. An encounter has the button "Give the XP" for it.

@@ -1,5 +1,5 @@
-// Reads the data files of a 5etools site in the browser. It has the two methods of DataLoader (server/data/loader.js)
-// that the data build uses. The files come from the site that serves this app, so there is no cache and no login here.
+// Reads the data files of a 5etools copy in the browser. It has the two methods of DataLoader (server/data/loader.js)
+// that the data build uses. There is no cache and no login here.
 import {safeJsonParse} from "../../../../server/data/sanitize.js";
 
 const FILE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.json$/;

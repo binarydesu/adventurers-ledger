@@ -1,5 +1,11 @@
-/**
- * True in the static edition (`npm run build:static`). It has no server, so it has no accounts, homebrew page or
- * admin page. Homebrew comes from the 5etools site. It has no tools page either, because the 5etools site has these tools. The build replaces the mode, so the pages of the other edition are not in the files.
- */
-export const STATIC = import.meta.env?.MODE === "static";
+// Which edition this is. The build replaces the mode, so the pages of the other editions are not in the files.
+const MODE = import.meta.env?.MODE;
+
+/** A page of a 5etools site (`npm run build:static`). The site has the header, the menu, the night mode, the homebrew and the tools. */
+export const IN_SITE = MODE === "static";
+
+/** A page of its own on any web server (`npm run build:hosted`). The user chooses the 5etools data in the app. */
+export const HOSTED = MODE === "hosted";
+
+/** No Ledger server: no accounts, no admin page, and parties over a direct connection. */
+export const STATIC = IN_SITE || HOSTED;

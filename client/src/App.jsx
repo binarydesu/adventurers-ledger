@@ -1,7 +1,7 @@
 import {useApp} from "./lib/app.jsx";
 import {useRoute, navigate} from "./lib/router.js";
 import {post} from "./lib/api.js";
-import {STATIC} from "./lib/edition.js";
+import {HOSTED, IN_SITE, STATIC} from "./lib/edition.js";
 import {useT} from "./i18n/index.js";
 import {Toasts, Spinner, DieIcon, Icon} from "./components/ui.jsx";
 import {ErrorBoundary} from "./components/ErrorBoundary.jsx";
@@ -24,8 +24,9 @@ import {ToolsPage} from "./pages/Tools.jsx";
 import {AdminPage, DataSourceForm} from "./pages/Admin.jsx";
 import {AccountPage} from "./pages/Account.jsx";
 import {UsersPage} from "./pages/Users.jsx";
+import {GameDataPage} from "./pages/GameData.jsx";
 
-const NAV_ICONS = {roster: "sheet", parties: "users", tools: "search", homebrew: "star", users: "lock", admin: "build"};
+const NAV_ICONS = {roster: "sheet", parties: "users", tools: "search", homebrew: "star", data: "star", users: "lock", admin: "build"};
 
 function Nav ({route}) {
 	const t = useT();
@@ -34,13 +35,14 @@ function Nav ({route}) {
 	return <nav className="page__nav app-nav no-print">
 		{link("/", "roster", t("nav.roster"))}
 		{link("/parties", "parties", t("nav.parties"))}
-		{STATIC ? null : link("/tools", "tools", t("nav.tools"))}
+		{IN_SITE ? null : link("/tools", "tools", t("nav.tools"))}
 		{STATIC ? null : link("/homebrew", "homebrew", t("nav.homebrew"))}
+		{HOSTED ? link("/data", "data", t("nav.data")) : null}
 		{session?.user?.role === "admin" ? <>{link("/users", "users", t("nav.users"))}{link("/admin", "admin", t("nav.admin"))}</> : null}
 		<span className="spacer" />
 		<button className="nav-btn" aria-expanded={diceOpen === "all"} onClick={() => setDiceOpen(diceOpen === "all" ? false : "all")}><DieIcon /> {t("nav.dice")}</button>
-		{STATIC ? null : <><button className="nav-btn" onClick={() => setNight(!night)}>{night ? t("nav.day") : t("nav.night")}</button>
-		<a href="#/account" className={route.name === "account" ? "active" : ""}>{session?.user?.username}</a>
+		{IN_SITE ? null : <button className="nav-btn" onClick={() => setNight(!night)}>{night ? t("nav.day") : t("nav.night")}</button>}
+		{STATIC ? null : <><a href="#/account" className={route.name === "account" ? "active" : ""}>{session?.user?.username}</a>
 		<button className="nav-btn" onClick={async () => {
 			await post("/api/logout").catch(() => {});
 			setIdx(null);
@@ -50,11 +52,10 @@ function Nav ({route}) {
 	</nav>;
 }
 
-/** The pages that need the server, and the tools, which a 5etools site has itself. */
+/** The pages that need the server. */
 function ServerPage ({route}) {
 	switch (route.name) {
 		case "homebrew": return <HomebrewPage />;
-		case "tools": return <ToolsPage />;
 		case "users": return <UsersPage />;
 		case "admin": return <AdminPage />;
 		case "account": return <AccountPage />;
@@ -78,7 +79,9 @@ function Page ({route}) {
 		case "partySettings": return <PartySettingsPage id={route.params.id} />;
 		case "partyNotes": return <PartyNotesPage id={route.params.id} />;
 		case "initiative": return <InitiativePage id={route.params.id} />;
-		// The invite link of the static edition.
+		// A 5etools site has these tools itself.
+		case "tools": return IN_SITE ? <NotFound /> : <ToolsPage />;
+		// The invite link of a table.
 		case "join": return STATIC ? <PartiesPage key={route.params.invite} invite={route.params.invite} /> : <NotFound />;
 		default: return STATIC ? <NotFound /> : <ServerPage route={route} />;
 	}
@@ -86,7 +89,7 @@ function Page ({route}) {
 
 function DataError ({message, onRetry}) {
 	const t = useT();
-	return <div className="alert alert-danger">{message} <button className="btn btn-sm" onClick={onRetry}>{t("common.retry")}</button></div>;
+	return <div className="alert alert-danger">{message} <button className="btn btn-sm" onClick={onRetry}>{t("common.retry")}</button>{HOSTED ? <> <a className="btn btn-sm" href="#/data">{t("source.other")}</a></> : null}</div>;
 }
 
 export function App () {
@@ -96,6 +99,8 @@ export function App () {
 
 	let content;
 	if (!session) content = <Spinner label={t("common.loading")} />;
+	// This page needs no data: the user can change a source that is gone, and still save the characters.
+	else if (HOSTED && (session.data === "unconfigured" || route.name === "data")) content = <GameDataPage />;
 	else if (STATIC) content = idx ? <Page route={route} /> : dataError ? <DataError message={dataError} onRetry={loadData} /> : <Spinner label={t("data.loading")} />;
 	else if (!session.user && session.unreachable) content = <div className="alert alert-warning" role="alert">{t("app.unreachable")} <button className="btn btn-sm" onClick={reloadSession}>{t("common.retry")}</button></div>;
 	else if (!session.user && session.needsSetup) content = <SetupPage />;
@@ -106,11 +111,11 @@ export function App () {
 	else content = <Page route={route} />;
 
 	return <>
-		{STATIC ? null : <header className="page__header no-print">
+		{IN_SITE ? null : <header className="page__header no-print">
 			<h1 className="page__title" onClick={() => navigate("/")}>{t("app.name")}</h1>
 			<span className="page__subtitle">{t("app.tagline")}</span>
 		</header>}
-		{session?.user && !session.user.mustChangePassword ? <Nav route={route} /> : null}
+		{session?.user && !session.user.mustChangePassword && !(HOSTED && session.data === "unconfigured") ? <Nav route={route} /> : null}
 		{/* A page that fails must not take the menu with it. Another page starts anew. */}
 		<main>{session?.user ? <DataFormatNotice /> : null}<ErrorBoundary key={JSON.stringify(route)}>{content}</ErrorBoundary></main>
 		<DiceLog />

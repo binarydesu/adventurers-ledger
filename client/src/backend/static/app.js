@@ -17,8 +17,12 @@ export const PICTURE_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$
 export class LedgerApp {
 	#asked = new Set(); // marks of pictures that a table was asked for
 
-	/** `db` has the rows, `transport` makes the direct connections, `channel` is a BroadcastChannel or null. */
-	constructor ({db, transport, compendium, siteUrl, channel = null}) {
+	/**
+	 * `db` has the rows, `transport` makes the direct connections, `channel` is a BroadcastChannel or null.
+	 * `dataState` is "unconfigured" while the user has not chosen the rules data.
+	 */
+	constructor ({db, transport, compendium, siteUrl, dataState = "ready", channel = null}) {
+		this.dataState = dataState;
 		this.live = new TabLive({usersOf: id => this.ledger.usersOf(id), copy: data => this.ledger.copy(data), channel});
 		this.store = new TabStore(db, {live: this.live});
 		this.ledger = new Ledger({store: this.store, live: this.live, compendium, siteUrl});
@@ -52,7 +56,7 @@ export class LedgerApp {
 		const {pathname} = new URL(path, "http://local.invalid");
 		if (pathname === "/api/session") {
 			await ledger.step(() => {}); // the name is in the database
-			return {user: {id: ledger.me.id, username: ledger.name, named: ledger.hasName, role: "user"}, needsSetup: false, homebrewUploads: "admins", data: "ready", fivetoolsUrl: ledger.siteUrl};
+			return {user: {id: ledger.me.id, username: ledger.name, named: ledger.hasName, role: "user"}, needsSetup: false, homebrewUploads: "admins", data: this.dataState, fivetoolsUrl: ledger.siteUrl};
 		}
 		if (pathname.startsWith("/api/local/")) return this.#own(method, pathname, body);
 		if (pathname === "/api/parties/join" && method === "POST") return this.#join(body);
