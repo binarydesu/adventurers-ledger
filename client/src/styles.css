@@ -4,7 +4,7 @@
 :root {
 	--c-header: rgb(0 107 196);
 	--c-text: #333;
-	--c-muted: #777;
+	--c-muted: #6e6e6e;
 	--c-bg: #fff;
 	--c-bg-body: #fff;
 	--c-bg-alt: #f5f5f5;
@@ -34,7 +34,7 @@
 
 html.night {
 	--c-text: #bbb;
-	--c-muted: #9a9a9a;
+	--c-muted: #a6a6a6;
 	--c-bg: #222;
 	--c-bg-body: #1c1c1c;
 	--c-bg-alt: #383838;

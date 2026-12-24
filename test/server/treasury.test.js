@@ -407,6 +407,15 @@ test("give: an own item or a full bag moves into the treasury, and another playe
 	assert.equal((await send(bob, {...body, version: version - 1})).status, 409, "an old version");
 	assert.equal((await send(bob, {...body, qty: 6})).status, 409, "more than the character has");
 
+	// A full treasury takes nothing more, and the item stays with the character.
+	const treasury = app.store.parties.get(party.id).treasury;
+	const {items} = treasury;
+	treasury.items = Array.from({length: 200}, (_, i) => ({id: `fullitem${i}`.padEnd(12, "0"), name: `Item ${i}`, qty: 1, note: null, key: null}));
+	const full = await send(bob, body);
+	treasury.items = items;
+	assert.ok(full.status >= 400 && /full/.test(JSON.stringify(full.data)), JSON.stringify(full.data));
+	assert.equal((await charOf(bob, bobChar.id)).data.inventory.find(e => e.id === "torches").qty, 5);
+
 	// A name from the client counts only when it names the same item.
 	const given = await send(bob, {...body, names: {torches: "Vorpal Sword"}});
 	assert.equal(given.status, 200, JSON.stringify(given.data));

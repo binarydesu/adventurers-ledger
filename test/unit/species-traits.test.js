@@ -14,7 +14,7 @@ import {newCharacter, validateCharacter} from "../../shared/character.js";
 const again = (...entries) => ({type: "entries", name: "More", entries});
 const trait = (name, entries, type = ["KIN", "C"]) => ({name, source: "HB", featureType: type, entries: [].concat(entries)});
 const TRAITS = [
-	trait("Gloom Eyes", ["You like the dark. You can see in {@variantrule Dim Light|XPHB} within 60 feet of you as if it were bright light, and in darkness within 60 feet of you as if it were dim light.", again("If you take this trait twice, the range of your {@sense Darkvision|XPHB} increases to 120 feet.")]),
+	trait("Gloom Eyes", ["You like the dark. You can see in {@variantrule Dim Light|XPHB} within 60 feet of you as if it were bright light, and in darkness you see grey shapes.", again("If you take this trait twice, the range of your {@sense Darkvision|XPHB} increases to 120 feet.")]),
 	trait("Quiet Feet", ["You have proficiency in the {@skill Stealth|XPHB} skill.", again("If you take this trait twice, you have advantage on Stealth checks.")]),
 	trait("Thick Blood", ["Your {@variantrule Hit Points|XPHB|Hit Point} maximum increases by 1, and it increases by 1 each time you gain a level.", again("If you take this trait twice, your Hit Point maximum increases by 2 instead of 1, and it increases by 2 each time you gain a level.")]),
 	trait("Many Tongues", ["You learn two languages of your choice.", again("If you take this trait multiple times, you learn two new languages each time.")]),

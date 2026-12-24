@@ -51,6 +51,7 @@ export const SOURCE_NAMES = {
 "MGELFT": "Muk's Guide To Everything He Learned From Tasha",
 "MM": "Monster Manual (2014)",
 "MisMV1": "Misplaced Monsters: Volume 1",
+"MisMV2": "Misplaced Monsters: Volume 2",
 "NRH": "NERDS Restoring Harmony",
 "MOT": "Mythic Odysseys of Theros",
 "MPMM": "Mordenkainen Presents: Monsters of the Multiverse",

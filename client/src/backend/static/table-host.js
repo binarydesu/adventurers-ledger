@@ -159,12 +159,13 @@ export class TableHost {
 		const alike = [...place.lines].filter(l => (known ? l.player.id === who.user : !l.known));
 		if (alike.length >= (known ? MAX_LINES_OF_PLAYER : MAX_NEW)) alike[0].channel.close();
 		place.lines.add(guest);
-		if (!known) setTimeout(() => guest.known || channel.close(), JOIN_MS);
+		const joinTimer = known ? null : setTimeout(() => guest.known || channel.close(), JOIN_MS);
 		const timer = setInterval(() => {
 			if (Date.now() - guest.heard > SILENCE_MS) channel.close();
 		}, SILENCE_MS / 2);
 		channel.listen(message => this.#answer(partyId, guest, message), () => {
 			clearInterval(timer);
+			clearTimeout(joinTimer);
 			place.lines.delete(guest);
 			this.onState(partyId);
 		});

@@ -187,7 +187,7 @@ const USES_SLOTS = /\b(?:using|use) (?:any )?spell slots you have\b|\bif you hav
 
 /**
  * Whether the text of a species or a feat lets the character cast its spells with spell slots too, after the free
- * use: "You can also cast the spell using any spell slots you have". The data has no field for this. The text counts
+ * use. The sentence has the words "using any spell slots you have". The data has no field for this. The text counts
  * for every spell of the entry with a free use.
  */
 export const allowsSlots = entries => texts(entries).some(text => USES_SLOTS.test(text));

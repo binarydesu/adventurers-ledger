@@ -3,7 +3,7 @@
 // A backup is one gzip-compressed JSON bundle. The bundle holds accounts, characters, parties,
 // homebrew and the content policy. It never holds sessions, caches, the data source settings,
 // the registration code, invite codes or the setup token. Password hashes are optional.
-// See SECURITY.md ("Backup and restore") for the reasons.
+// See docs/server/SECURITY.md ("Backup and restore") for the reasons.
 //
 // A restore has two steps. `plan` validates the bundle and describes what would change. It writes
 // nothing. `apply` runs the same plan again, checks that the admin confirmed exactly this plan,

@@ -190,7 +190,17 @@ test("party roles: members cannot act as DM; secrets and hidden combatants stay 
 	assert.equal(gob.ac, undefined);
 	assert.equal(gob.status, "bloodied");
 	assert.equal(seen.data.initiative.currentId, null, "current hidden combatant is not revealed");
+	assert.equal((await bob.req("GET", `/api/characters/${bobChar.id}/portrait`)).status, 404, "no picture yet");
+	const own = (await bob.req("GET", `/api/characters/${bobChar.id}`)).data.character;
+	assert.equal((await bob.req("PUT", `/api/characters/${bobChar.id}`, {body: {data: {...own.data, portrait: "data:image/png;base64,iVBORw0KGgo="}, version: own.version}})).status, 200);
+	assert.equal((await bob.req("GET", `/api/characters/${bobChar.id}/portrait`)).status, 200);
+	assert.equal((await alice.req("GET", `/api/characters/${bobChar.id}/portrait`)).status, 200, "the DM sees it too");
 	// A list from the table: a player without a character, open values, and a monster without hit points.
+	const put2 = async initiative => alice.req("PUT", `/api/parties/${party.id}/initiative`, {body: {initiative, version: (await alice.req("GET", `/api/parties/${party.id}/initiative`)).data.initiative.version}});
+	const limits = (await put2({round: 5, turn: 0, combatants: [{kind: "npc", name: "x".repeat(80), init: 1, initBonus: 4}, {kind: "npc", name: "High", init: 1, initBonus: 99}, {kind: "npc", name: "Low", init: 1, initBonus: -99}]})).data.initiative;
+	assert.deepEqual([limits.round, limits.combatants.map(c => c.initBonus)], [5, [4, 30, -20]]);
+	assert.equal((await put2({round: 1, turn: 0, combatants: [{kind: "npc", name: "x".repeat(81), init: 1}]})).status, 400, "a name of 81 characters");
+	put.data.initiative.version = limits.version;
 	const table = {round: 1, turn: 0, started: false, combatants: [
 		{kind: "pc", name: "Anna", init: null}, {kind: "npc", name: "Shadow", init: "", hp: null, hpMax: null, ac: null, group: "group-0001"},
 	]};

@@ -113,6 +113,8 @@ test("without the table the player goes on, and both copies meet again later", a
 	await until(() => player.tables.state(party.id) === "offline", "the end of the connection");
 	assert.equal((await player.api("GET", base)).party.name, "Fellowship");
 	assert.equal((await player.api("POST", `${base}/rolls`, {expression: "1d4"})).roll.local, true);
+	const {roll} = await player.api("POST", `${base}/rolls`, {expression: "1d4", label: "Luck", kind: "check", characterId: hero.id});
+	assert.deepEqual([roll.label, roll.kind, roll.characterId], ["Luck", "check", hero.id], "a roll without the table keeps what it was for");
 	for (const [view, key] of [["treasury", "treasury"], ["log", "log"], ["notes", "notes"], ["initiative", "initiative"]]) assert.ok((await player.api("GET", `${base}/${view}`))[key], view);
 	await fails(player.api("POST", `${base}/treasury/claim`, {characterId: hero.id, coins: {gp: 1}}), 503);
 	await change(player, hero.id, d => ({...d, name: "Frodo offline"}));
