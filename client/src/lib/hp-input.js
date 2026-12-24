@@ -32,10 +32,16 @@ export function parseHpText (text, fallbackKind = "damage") {
 	return {kind, n};
 }
 
+/** The current hit points. A lower maximum, for example from the books that a party allows, also caps them. */
+export function currentHp (state, max) {
+	const cur = state?.hp?.current ?? max;
+	return max > 0 ? Math.min(cur, max) : cur;
+}
+
 /** Apply a change to a state object (it changes `s` in place). `max` is the hit point maximum. */
 export function applyHpOp (s, max, op) {
 	if (!op || !Number.isInteger(op.n) || op.n < 0) return;
-	const current = s.hp.current ?? max;
+	const current = currentHp(s, max);
 	if (op.kind === "damage") {
 		const fromTemp = Math.min(s.hp.temp || 0, op.n);
 		s.hp.temp = (s.hp.temp || 0) - fromTemp;

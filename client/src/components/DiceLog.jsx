@@ -1,5 +1,6 @@
 import {useState} from "react";
 import {useApp} from "../lib/app.jsx";
+import {isAway, useTable} from "../lib/table.js";
 import {useT} from "../i18n/index.js";
 import {describeRoll} from "@shared/dice.js";
 
@@ -17,10 +18,10 @@ function RollEntry ({e}) {
 
 export function DiceLog () {
 	const t = useT();
-	const {diceLog, diceOpen, setDiceOpen, roll, rollTarget} = useApp();
+	const {diceLog, diceOpen, setDiceOpen, roll, rollParty} = useApp();
+	const [table] = useTable(diceOpen ? rollParty?.id : null);
 	const [expr, setExpr] = useState("");
 	if (!diceOpen) return null;
-	const target = rollTarget.current;
 	return <div className="dice-panel" role="complementary" aria-label={t("nav.dice")}>
 		<div className="dice-panel__head">
 			<b className="grow">{t("dice.title")}</b>
@@ -33,7 +34,7 @@ export function DiceLog () {
 			<input type="text" value={expr} onChange={e => setExpr(e.target.value)} placeholder={t("dice.expression")} className="grow" maxLength={80} aria-label={t("dice.expression")} />
 			<button className="btn btn-sm btn-primary">{t("common.roll")}</button>
 		</form>
-		<div className="small muted" style={{padding: "0 8px 4px"}}>{target?.partyId ? t("dice.toParty", {party: target.partyName || ""}) : t("dice.local")}</div>
+		<div className="small muted" style={{padding: "0 8px 4px"}}>{!rollParty ? t("dice.local") : isAway(table) ? t("dice.tableClosed") : t("dice.toParty", {party: rollParty.name})}</div>
 		<div className="dice-panel__body">{diceLog.length ? diceLog.map(e => <RollEntry key={e.id} e={e} />) : <p className="muted">{t("dice.empty")}</p>}</div>
 	</div>;
 }

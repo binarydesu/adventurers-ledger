@@ -41,6 +41,18 @@ test("a player joins: both sides see the party, and the journal stays at home", 
 	assert.equal((await load(player, hero.id)).shop, false);
 });
 
+test("a player sees the own character with its newest values, also while the table does not know them yet", async t => {
+	const {gm, player, base, hero} = await table(t);
+	const {version} = await load(player, hero.id);
+	await player.api("PATCH", `/api/characters/${hero.id}`, {sender: "tab-of-the-test", version, changes: [], summary: {level: 1, hpMax: 7}});
+	const mine = async () => (await player.api("GET", base)).party.members[0].summary.hpMax;
+	assert.equal(await mine(), 7);
+	await until(async () => (await gm.api("GET", base)).party.members[0].summary.hpMax === 7, "the new value at the table");
+	await gm.api("POST", base.replace("/api/parties", "/api/local/table"), {open: false});
+	await until(async () => (await player.api("GET", base.replace("/api/parties", "/api/local/table"))).state !== "online", "the closed table");
+	assert.equal(await mine(), 7);
+});
+
 test("changes of the hit points go both ways, and the game master cannot change more", async t => {
 	const {gm, player, hero} = await table(t);
 	await change(gm, hero.id, d => ({...d, state: {...d.state, hp: {...d.state.hp, current: 3}}}));

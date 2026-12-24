@@ -112,8 +112,18 @@ test("save all to a file, delete, and load the file again", async () => {
 	await expect(page.locator(".card__name")).toHaveText("Ser Static");
 
 	await load(Buffer.from("{}"));
-	await expect(page.getByText("This is not a backup file of this app").first()).toBeVisible();
+	await expect(page.getByText("This is not the file of a character").first()).toBeVisible();
+	await load(Buffer.from("no json"));
+	await expect(page.getByText("The file is damaged").first()).toBeVisible();
 	await expect(page.locator(".card__name")).toHaveText("Ser Static");
+
+	// The same button takes the file of one character. It becomes a new one.
+	await load(Buffer.from(JSON.stringify({...saved.characters[0].data, name: "Ser Single"})));
+	await expect(page.getByText("Ser Single is in your roster now.")).toBeVisible();
+	await expect(page.locator(".card__name")).toHaveText(["Ser Static", "Ser Single"].sort());
+	await page.locator(".card", {hasText: "Ser Single"}).getByRole("button", {name: "Delete"}).click();
+	await page.getByRole("dialog").getByRole("button", {name: "Delete", exact: true}).click();
+	await expect(page.locator(".card__name")).toHaveText(["Ser Static"]);
 });
 
 test("a page of the server edition is not there", async () => {

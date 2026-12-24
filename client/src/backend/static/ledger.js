@@ -59,6 +59,10 @@ export class Ledger {
 		return this.store.settings.get(PROFILE)?.name || "Player";
 	}
 
+	get hasName () {
+		return Boolean(this.store.settings.get(PROFILE)?.name);
+	}
+
 	#findUser (id) {
 		if (id === LOCAL_USER) return this.me;
 		for (const party of this.store.parties.all()) {
@@ -187,7 +191,7 @@ export class Ledger {
 		const {id, data, summary} = character || {};
 		if (!isId(id)) throw new HttpError(400, "invalid", "Invalid character");
 		const have = this.store.characters.get(id);
-		if (have && have.ownerId !== player.id) throw new HttpError(409, "conflict", "This character is already in a party of this game master, from another browser or an earlier visit. The game master has to remove it there first.");
+		if (have && have.ownerId !== player.id) throw new HttpError(409, "conflict", "This character is already in a party of this DM, from another browser or an earlier visit. The DM has to remove it there first.");
 		const checked = {...withoutPrivate(validateCharacter(withoutPrivate(data || {}))), journal: []};
 		if (JSON.stringify(checked).length > MAX_CHARACTER_BYTES) throw new HttpError(413, "too_large", "The character is too large");
 		const at = new Date(this.now()).toISOString();

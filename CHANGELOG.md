@@ -6,6 +6,7 @@
 
 - A prototype of a static edition: the Ledger as a page of a 5etools site, with its header, menu and night mode, and without a server. The characters stay in the browser, and you can save all of them to a file. See the README.
   - Parties work over a direct connection between the browsers. The game master opens the table and sends an invite link. A player goes on without the table, and both copies meet again later.
+  - The party page shows who is connected, and it says why a table cannot be reached.
   - It uses the homebrew and the blocklist that you set on the 5etools site.
   - It works without a connection when the site has built its service worker with the page.
   - `node scripts/package-site.mjs` makes a zip for the folder of a 5etools site.
@@ -26,7 +27,7 @@
   - A trait that gives a cantrip from any spell list takes the spellcasting ability from the list of the cantrip. The app asks only when the cantrip stands on lists with different abilities. A second pick also offers a level 1 spell from the same list, with one free use for each long rest.
 - "Official sheet" accepts the character sheet that D&D Beyond offers for download today, and links to it. Before, it accepted only another edition of the file with other field names. `npm run test:sheet` loads the sheet, checks its fields and fills it.
 - A question for a spellcasting ability names the spells that it is for. A decision of a species trait names the trait.
-- The step "Spells & Options" has the part "From your game master". There you add a boon, a transformation, a gift or a feat that your class and level do not give. The entry then works like all others. It is never an open decision.
+- The step "Spells & Options" has the part "From your DM". There you add a boon, a transformation, a gift or a feat that your class and level do not give. The entry then works like all others. It is never an open decision.
 - The app reads what an optional feature gives only in its text: skills, tools, weapons, armor, languages, resistances, darkvision, speed, hit points, initiative, armor class and unarmed strikes. It reads only sentences with a clear form.
 - A page that you open while the server builds the data now waits for them. Before, it stayed at "Loading rules data..." until the next reload.
 - The lists show the names of homebrew option types, not their codes. Upload the homebrew file again to get the names.
@@ -149,6 +150,7 @@
 
 **Changed**
 
+- A character joins a party that does not allow all of its books: the app names the parts that this switches off, and the player can leave again. The sheet and the builder name them too. Before, a subclass, a feat or a spell went missing without a word.
 - The editor for the character picture shows only the part that a button changes, larger than before and with its name below.
 - The buttons of the main menu look like buttons and have icons. The open page has a filled button.
 - The party page has a new layout. Restart the server after the update.
@@ -166,6 +168,8 @@
 
 **Fixed**
 
+- The current hit points stay at the maximum when the maximum falls, for example because the party does not allow a feat. The party page shows the new values directly after a character joins.
+- A page that fails shows its error below the menu, so the other pages stay in reach.
 - A free language choice, such as the one of a feat, no longer offers the tongues of single monsters. A character that chose one before keeps it.
 - The Champion of the 2024 rules gets the second Fighting Style at level 7. The invocation Lessons of the First Ones gives its Origin feat.
 - Homebrew features of classes and subclasses give the skills, tools, languages, expertise and resistances in their data fields. A resistance that counts only for a time is not on the sheet, and the sheet says so. Your character can have a new open decision because of this.

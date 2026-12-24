@@ -8,7 +8,8 @@ import {Icon} from "./ui.jsx";
 
 const MAX_BYTES = 100 * 1024 * 1024;
 
-export function LocalBackup ({canSave, onRestored}) {
+/** `onCharacter(file)` loads the file of one character, of this app or of Foundry VTT. */
+export function LocalBackup ({canSave, onRestored, onCharacter}) {
 	const t = useT();
 	const {toast} = useApp();
 	const [busy, setBusy] = useState(false);
@@ -31,8 +32,9 @@ export function LocalBackup ({canSave, onRestored}) {
 		} catch {
 			throw new Error(t("local.badFile"));
 		}
+		if (data?.kind !== "backup") return onCharacter(file);
 		toast(t("local.restored", await post("/api/local/restore", data)), "success");
-		await onRestored();
+		return onRestored();
 	};
 	return <div className="alert alert-info row" data-testid="local-backup">
 		<span className="grow" style={{flexBasis: 260}}>{t("local.note")}</span>

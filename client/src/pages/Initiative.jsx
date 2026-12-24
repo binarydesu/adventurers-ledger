@@ -5,8 +5,12 @@ import {imageUrl} from "@backend";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {get, put, post, storage} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
+import {STATIC} from "../lib/edition.js";
+import {isAway, useTable} from "../lib/table.js";
+import {TableNotice} from "../components/TableBox.jsx";
 import {useT} from "../i18n/index.js";
 import {usePartyEvents} from "../lib/live.js";
+import {navigate} from "../lib/router.js";
 import {InitSync} from "../lib/init-sync.js";
 import {Confirm, DieIcon, Icon, Spinner} from "../components/ui.jsx";
 import {HpField} from "../components/HpField.jsx";
@@ -220,7 +224,7 @@ function DmTracker ({party, init, change, net, t}) {
 }
 
 /** The own value of a player: typed after a roll at the table, or rolled in the app. */
-function OwnValue ({party, member, value, t}) {
+function OwnValue ({party, member, value, closed, t}) {
 	const {toast, roll} = useApp();
 	const [text, setText] = useState("");
 	const bonus = member.summary?.initiative || 0;
@@ -241,9 +245,9 @@ function OwnValue ({party, member, value, t}) {
 		<b className="grow">{member.name}{value != null ? <span className="small muted"> {t("init.mine", {n: value})}</span> : null}</b>
 		<label className="init-field"><span>{t("init.total", {bonus: fmtMod(bonus)})}</span>
 			<input type="number" inputMode="numeric" min={-20} max={60} value={text} onChange={e => setText(e.target.value)} /></label>
-		<button className="btn btn-primary" disabled={typed == null}>{t("init.submit")}</button>
+		<button className="btn btn-primary" disabled={typed == null || closed}>{t("init.submit")}</button>
 		<span className="small muted">{t("init.or")}</span>
-		<button type="button" className="btn" onClick={async () => {
+		<button type="button" className="btn" disabled={closed} onClick={async () => {
 			const e = await roll({expression: d20Expr(bonus), label: `${member.name}: initiative`, kind: "initiative"});
 			if (e) await send(e.result.total);
 		}}><DieIcon /> {t("init.rollInit")} ({fmtMod(bonus)})</button>
@@ -251,12 +255,13 @@ function OwnValue ({party, member, value, t}) {
 }
 
 function PlayerView ({party, init, t}) {
+	const [table] = useTable(party.id);
 	const mine = party.members.filter(m => party.myCharacters.includes(m.characterId));
 	const running = isRunning(init);
 	const current = init.combatants.find(c => c.id === init.currentId);
 	return <>
 		<div className="init-bar"><span className="init-bar__state"><b>{running ? t("init.round", {n: init.round || 1}) : t("init.before")}</b>{running && current ? <span>{t("init.turnOf", {name: current.name})}</span> : null}</span></div>
-		{mine.map(m => <OwnValue key={m.characterId} party={party} member={m} value={init.combatants.find(c => c.characterId === m.characterId)?.init} t={t} />)}
+		{mine.map(m => <OwnValue key={m.characterId} party={party} member={m} value={init.combatants.find(c => c.characterId === m.characterId)?.init} closed={isAway(table)} t={t} />)}
 		<div className="panel init-list"><div className="panel__body" style={{padding: 0}}>
 			{init.combatants.length ? init.combatants.map(c => <div key={c.id} className={`init-row init-row--view${c.id === init.currentId ? " current" : ""}`} aria-current={c.id === init.currentId ? "true" : undefined}>
 				<b className="init-row__number">{c.init ?? "–"}</b>
@@ -297,6 +302,10 @@ export function InitiativePage ({id}) {
 	const connected = usePartyEvents(id, {
 		initiative: data => (sync.current ? sync.current.receive(data) : !master && setInit(data)),
 		roll: e => pushRoll(e),
+		party: e => {
+			if (e.gone) toast(t("table.gone", {party: e.gone}));
+			if (e.deleted) navigate("/parties");
+		},
 		character: e => setParty(p => (p ? {...p, members: p.members.map(m => (m.characterId === e.id ? {...m, name: e.name, summary: e.summary, state: e.state} : m))} : p)),
 	});
 	// Live events of the time without a connection are gone, so the page asks again when the connection is back.
@@ -312,6 +321,7 @@ export function InitiativePage ({id}) {
 	if (!party || !init) return <Spinner label={t("common.loading")} />;
 	return <div>
 		<div className="section-title"><span className="grow">{t("init.title")}: {party.name}</span><a className="btn btn-sm" href={`#/party/${id}`}>{t("party.dashboard")}</a></div>
+		{STATIC ? <TableNotice partyId={id} /> : null}
 		{master ? <DmTracker party={party} init={init} change={fn => sync.current?.change(fn)} net={net} t={t} /> : <PlayerView party={party} init={init} t={t} />}
 	</div>;
 }

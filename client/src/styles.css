@@ -112,6 +112,8 @@ label { font-weight: 600; font-size: 13px; }
 .muted { color: var(--c-muted); }
 .text-danger { color: #a94442; }
 html.night .text-danger { color: #ff8a80; }
+.field-error { margin: 4px 0; color: #a94442; }
+html.night .field-error { color: #ff8a80; }
 .small { font-size: 12px; }
 .right { text-align: right; }
 .center { text-align: center; }

@@ -1,32 +1,48 @@
 // The parts of a party that only the static edition has: the table that the game master opens for the browsers of the
 // players, and the name that the others see.
-import {useCallback, useEffect, useState} from "react";
+import {useEffect, useState} from "react";
 import {inviteUrl} from "@backend";
-import {get, post, put} from "../lib/api.js";
+import {post, put} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
-import {usePartyEvents} from "../lib/live.js";
+import {useTable} from "../lib/table.js";
 import {useT} from "../i18n/index.js";
 import {Confirm, Icon} from "./ui.jsx";
 
+/** Whether the browser has a network at all. */
+function useOnline () {
+	const [online, setOnline] = useState(navigator.onLine);
+	useEffect(() => {
+		const update = () => setOnline(navigator.onLine);
+		addEventListener("online", update);
+		addEventListener("offline", update);
+		return () => {
+			removeEventListener("online", update);
+			removeEventListener("offline", update);
+		};
+	}, []);
+	return online;
+}
+
+/** For a page that does not need the table itself. */
+export function TableNotice ({partyId}) {
+	const [table, setTable] = useTable(partyId);
+	return table?.role === "member" ? <TableBox partyId={partyId} table={table} onTable={setTable} /> : null;
+}
+
 /** Shows whether the table is open. The game master also opens it, and gets the link for the players. */
-export function TableBox ({partyId}) {
+export function TableBox ({partyId, table, onTable}) {
 	const t = useT();
 	const {toast} = useApp();
-	const [table, setTable] = useState(null);
+	const online = useOnline();
 	const [busy, setBusy] = useState(false);
-	const [renewing, setRenewing] = useState(false);
-	const path = `/api/local/table/${partyId}`;
-	const load = useCallback(() => get(path).then(setTable).catch(() => {}), [path]); // the party can be gone
-	useEffect(() => {
-		load();
-	}, [load]);
-	usePartyEvents(partyId, {table: load});
+	const [asking, setAsking] = useState(null); // "renew" or "move"
 	if (!table) return null;
 
+	const path = `/api/local/table/${partyId}`;
 	const send = async (to, body, message) => {
 		setBusy(true);
 		try {
-			setTable(await post(to, body));
+			onTable(await post(to, body));
 			if (message) toast(message, "success");
 		} catch (e) {
 			toast(e.message, "error");
@@ -35,18 +51,24 @@ export function TableBox ({partyId}) {
 		}
 	};
 	if (table.role === "member") {
-		if (table.state === "online" || table.state === "connecting") return null;
-		return <div className="alert alert-warning" role="status" data-testid="table">{t(`table.member.${table.state === "refused" ? "refused" : "offline"}`)}</div>;
+		if (table.state === "online" && table.trouble) return <div className="alert alert-warning" role="status" data-testid="table">{t("table.member.trouble", {message: table.trouble})}</div>;
+		if (table.state === "online" || (online && table.state === "connecting")) return null;
+		return <div className="alert alert-warning row" role="status" data-testid="table">
+			<span className="grow table-text">{t(online ? `table.member.${table.state === "refused" ? "refused" : "offline"}` : "table.member.noInternet")}</span>
+			<button type="button" className="btn btn-sm" disabled={busy || table.busy} onClick={() => send(path)}>{t(table.busy ? "table.trying" : "table.retry")}</button>
+		</div>;
 	}
 	if (table.state === "off") return <div className="alert alert-info row" data-testid="table">
 		<span className="grow table-text">{t("table.closed")} {t("table.address")}</span>
 		<button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => send(path, {open: true})}><Icon name="users" size={16} /> {t("table.open")}</button>
 	</div>;
 	const url = inviteUrl(table.invite);
+	const [renewText, moveText] = [t("table.renew"), t("table.move")];
 	return <div className="alert alert-info" data-testid="table">
 		<div className="row">
-			<span className="grow table-text" role="status">{t(`table.state.${table.state}`, {n: table.players})}</span>
-			<button type="button" className="btn btn-sm" disabled={busy} onClick={() => setRenewing(true)}>{t("table.renew")}</button>
+			<span className="grow table-text" role="status">{online ? t(`table.state.${table.state}`, {n: table.players}) : t("table.noInternet")}</span>
+			{table.state === "elsewhere" ? <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAsking("move")}>{moveText}</button>
+				: <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAsking("renew")}>{renewText}</button>}
 			<button type="button" className="btn btn-sm" disabled={busy} onClick={() => send(path, {open: false})}>{t("table.close")}</button>
 		</div>
 		<div className="row mt">
@@ -63,28 +85,48 @@ export function TableBox ({partyId}) {
 				toast(t("table.copied"), "success");
 			}}>{t("table.copy")}</button>
 		</div>
-		{renewing ? <Confirm action={t("table.renew")} message={t("table.renewConfirm")} onNo={() => setRenewing(false)} onYes={() => {
-			setRenewing(false);
-			send(`${path}/renew`, undefined, t("table.renewed"));
+		{asking ? <Confirm action={asking === "move" ? moveText : renewText} message={t(`table.${asking}Confirm`)} onNo={() => setAsking(null)} onYes={() => {
+			setAsking(null);
+			send(`${path}/renew`, {address: asking === "move"}, t("table.renewed"));
 		}} /> : null}
 	</div>;
 }
 
-/** The name that the others at a table see. */
-export function PlayerName () {
-	const t = useT();
+/** The name that the others at a table see. A party needs one, so the form of the page checks it with `check()`. */
+export function usePlayerName () {
 	const {session, reloadSession, toast} = useApp();
-	const saved = session.user.username;
+	const saved = session.user.named === false ? "" : session.user.username;
 	const [name, setName] = useState(saved);
+	const [missing, setMissing] = useState(false);
+	const save = async () => {
+		if (!name.trim() || name === saved) return;
+		try {
+			setName((await put("/api/local/name", {name})).name);
+			await reloadSession();
+		} catch (e) {
+			toast(e.message, "error");
+		}
+	};
+	return {
+		name, missing, save, isNew: !saved,
+		set: value => {
+			setName(value);
+			setMissing(false);
+		},
+		/** False when the name is missing. The field then has the focus and says so. */
+		check: () => {
+			if (name.trim()) return true;
+			setMissing(true);
+			document.getElementById("player-name")?.focus();
+			return false;
+		},
+	};
+}
+
+export function PlayerName ({player}) {
+	const t = useT();
 	return <div className="field player-name"><label htmlFor="player-name">{t("table.name")}</label>
-		<input id="player-name" type="text" maxLength={40} value={name} onChange={e => setName(e.target.value)} onBlur={async () => {
-			if (name === saved) return;
-			try {
-				setName((await put("/api/local/name", {name})).name);
-				await reloadSession();
-			} catch (e) {
-				toast(e.message, "error");
-			}
-		}} />
+		<input id="player-name" type="text" maxLength={40} autoComplete="nickname" value={player.name} aria-invalid={player.missing} aria-describedby={player.missing ? "player-name-error" : undefined} onChange={e => player.set(e.target.value)} onBlur={player.save} />
+		{player.missing ? <div id="player-name-error" className="field-error" role="alert">{t("table.nameMissing")}</div> : null}
 	</div>;
 }

@@ -86,8 +86,11 @@ export function AppProvider ({children}) {
 		return () => clearTimeout(timer);
 	}, [session, idx, loadData, t]);
 
+	const [rollParty, setRollParty] = useState(null); // {id, name}: the dice panel says who sees the rolls
 	const setRollTarget = useCallback(target => {
 		rollTarget.current = target;
+		const next = target?.partyId ? {id: target.partyId, name: target.partyName || ""} : null;
+		setRollParty(now => (now?.id === next?.id && now?.name === next?.name ? now : next));
 	}, []);
 
 	/** Roll dice: shared to the party log when a party target is set, otherwise local only. */
@@ -129,9 +132,9 @@ export function AppProvider ({children}) {
 
 	const value = useMemo(() => ({
 		session, setSession, reloadSession, idx, loadData, dataError, setIdx,
-		toast, toasts, roll, pushRoll, diceLog, setDiceLog, diceOpen, setDiceOpen, setRollTarget, rollTarget,
+		toast, toasts, roll, pushRoll, diceLog, setDiceLog, diceOpen, setDiceOpen, setRollTarget, rollParty,
 		popover, setPopover, night, setNight,
-	}), [session, reloadSession, idx, loadData, dataError, toast, toasts, roll, pushRoll, diceLog, diceOpen, setRollTarget, popover, night]);
+	}), [session, reloadSession, idx, loadData, dataError, toast, toasts, roll, pushRoll, diceLog, diceOpen, setRollTarget, rollParty, popover, night]);
 
 	return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

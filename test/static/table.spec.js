@@ -17,8 +17,8 @@ test.beforeAll(async ({browser}) => {
 	[gm, player] = [await open(), await open()];
 });
 
-async function quickBuild (page, name) {
-	await page.goto("/ledger.html#/new");
+async function quickBuild (page, name, {fresh = true} = {}) {
+	if (fresh) await page.goto("/ledger.html#/new");
 	await page.locator("button.method", {hasText: "Quick build"}).click();
 	await page.selectOption("select[aria-label='Class']", {label: "Fighter (TST)"});
 	await page.selectOption("select[aria-label='Species']", {label: "Testling (TST)"});
@@ -36,11 +36,16 @@ const setHp = async (page, value) => {
 
 test("the game master makes a party and opens the table", async () => {
 	await gm.goto("/ledger.html#/parties");
-	await gm.fill("#player-name", "Mira");
+	await expect(gm.locator("#player-name")).toHaveValue("");
 	await gm.fill("#pc-name", "The Testers");
 	await gm.getByRole("button", {name: "Create party"}).click();
-	await gm.getByRole("button", {name: "Save", exact: true}).waitFor();
-	await gm.getByRole("link", {name: "Back"}).click();
+	await expect(gm.getByText("Enter the name that the others see.")).toBeVisible();
+	await expect(gm.locator("#player-name")).toBeFocused();
+	await gm.fill("#player-name", "Mira");
+	await gm.getByRole("button", {name: "Create party"}).click();
+	await expect(gm.locator(".party-head__name")).toHaveText("The Testers");
+	await expect(gm.locator(".party-head")).toContainText("Allowed books: 3");
+	await expect(gm.locator(".party-head .live-dot")).toHaveText("table closed");
 	await expect(gm.getByText("Invite code")).toHaveCount(0);
 	await gm.getByRole("button", {name: "Open the table"}).click();
 	await expect(gm.getByTestId("table")).toContainText("The table is open. Players connected: 0");
@@ -48,19 +53,39 @@ test("the game master makes a party and opens the table", async () => {
 	expect(link).toMatch(/\/ledger\.html#\/join\/[A-Z2-7]{26}\.[A-Z2-7]{26}$/);
 });
 
-test("the player joins with the link", async () => {
-	await quickBuild(player, "Ser Remote");
+test("the player joins with the link, and makes the character on the way", async () => {
 	await player.goto(link);
+	await player.getByRole("link", {name: "New character"}).click();
+	await quickBuild(player, "Ser Remote", {fresh: false});
+	await player.goto("/ledger.html#/parties");
 	await expect(player.locator("#pj-code")).toHaveValue(link.split("/join/")[1]);
-	await player.fill("#player-name", "Paul");
 	await player.selectOption("#pj-char", {index: 1});
 	await player.getByRole("button", {name: "Join party"}).click();
+	await expect(player.getByText("Enter the name that the others see.")).toBeVisible();
+	await player.fill("#player-name", "Paul");
+	await player.getByRole("button", {name: "Join party"}).click();
+	// The party allows only the core books, and the subclass is from another one.
+	const dialog = player.getByRole("dialog");
+	await expect(dialog).toContainText("The Testers does not allow some parts of this character");
+	await expect(dialog).toContainText("(TST)");
+	await dialog.getByRole("button", {name: "Stay in the party"}).click();
 	await expect(player.locator(".party-head__name")).toHaveText("The Testers");
 	await expect(player.locator(".party-head")).toContainText("DM: Mira");
-	await expect(player.locator(".live-dot")).toHaveText("live");
+	await expect(player.locator(".party-head .live-dot")).toHaveText("live");
 	await expect(gm.getByTestId("table")).toContainText("Players connected: 1");
 	await expect(gm.getByText("Ser Remote").first()).toBeVisible();
+	await expect(gm.locator(".crew-row")).toContainText("connected");
 	await expect(player.getByTestId("table")).toHaveCount(0);
+
+	// Who opens the link again is in the party already.
+	await player.goto("/ledger.html#/");
+	await player.goto(link);
+	await expect(player.locator(".party-head__name")).toHaveText("The Testers");
+	await player.goto("/ledger.html#/");
+	await player.locator(".card__name").click();
+	await expect(player.getByTestId("blocked-parts")).toContainText("(TST)");
+	// The DM sees the values without these parts.
+	await expect(gm.locator(".crew-hp__text")).toContainText((await player.locator(".hp-max").textContent()).replace(/\s/g, ""));
 });
 
 test("hit points, rolls and coins go both ways", async () => {
@@ -82,13 +107,13 @@ test("hit points, rolls and coins go both ways", async () => {
 	await expect(gm.getByTestId("treasury-gp")).toHaveText("0");
 	await expect(gm.getByText("No rolls yet")).toBeHidden();
 	await expect(gm.getByText("No prepared loot yet")).toBeHidden();
-	await expect(gm.locator(".live-dot")).toHaveText("live");
+	await expect(gm.locator(".party-head .live-dot")).toHaveText("table open");
 });
 
 test("after a reload the table opens again, and the player comes back", async () => {
 	await gm.reload();
 	await expect(gm.getByTestId("table")).toContainText("The table is open");
-	await expect(player.locator(".live-dot")).toHaveText("live", {timeout: 20_000});
+	await expect(player.locator(".party-head .live-dot")).toHaveText("live", {timeout: 20_000});
 	await expect(gm.getByTestId("table")).toContainText("Players connected: 1", {timeout: 20_000});
 });
 
@@ -96,10 +121,36 @@ test("a closed table says so, and the player can leave without it", async () => 
 	await gm.getByRole("button", {name: "Close the table"}).click();
 	await expect(gm.getByTestId("table")).toContainText("The table is closed");
 	await expect(player.getByTestId("table")).toContainText("The table of the DM is not open now");
+	await expect(player.locator(".party-head .live-dot")).toHaveText("table closed");
+	await player.getByRole("tab", {name: "Treasury"}).click();
+	await expect(player.getByRole("button", {name: "All coins"})).toBeDisabled();
+	await player.getByRole("button", {name: /^Dice/}).first().click();
+	await expect(player.getByText("The table is closed. Only you see your rolls.")).toBeVisible();
+	await player.getByRole("link", {name: "Initiative"}).click();
+	await expect(player.getByTestId("table")).toContainText("The table of the DM is not open now");
+	await expect(player.getByRole("button", {name: /Roll in the app/})).toBeDisabled();
+	await player.goBack();
 	await player.reload();
 	await expect(player.locator(".party-head__name")).toHaveText("The Testers");
 	await player.getByRole("button", {name: "More"}).first().click();
 	await player.getByRole("button", {name: "Leave party"}).click();
 	await player.getByRole("dialog").getByRole("button", {name: "Leave party"}).click();
+	await expect(player.getByText("You are in no party yet.")).toBeVisible();
+});
+
+test("a player that the DM removes gets a message", async () => {
+	await gm.getByRole("button", {name: "Open the table"}).click();
+	await expect(gm.getByTestId("table")).toContainText("The table is open");
+	await player.goto(link);
+	await player.selectOption("#pj-char", {index: 1});
+	await player.getByRole("button", {name: "Join party"}).click();
+	await player.getByRole("button", {name: "Stay in the party"}).click();
+	await expect(player.locator(".party-head__name")).toHaveText("The Testers");
+	const row = gm.locator(".crew-row", {hasText: "Ser Remote"});
+	await expect(row).toContainText("connected");
+	await row.getByRole("button", {name: /More/}).click();
+	await row.getByRole("button", {name: "Remove from party"}).click();
+	await gm.getByRole("dialog").getByRole("button", {name: "Remove from party"}).click();
+	await expect(player.getByText("You are no longer in the party The Testers.")).toBeVisible();
 	await expect(player.getByText("You are in no party yet.")).toBeVisible();
 });

@@ -32,6 +32,11 @@ export class LedgerApp {
 		await Promise.all([this.host.refresh(), this.tables.start()]);
 	}
 
+	/** The internet is back. */
+	retry () {
+		this.tables.retry();
+	}
+
 	/** End all connections. */
 	close () {
 		this.host.close();
@@ -47,7 +52,7 @@ export class LedgerApp {
 		const {pathname} = new URL(path, "http://local.invalid");
 		if (pathname === "/api/session") {
 			await ledger.step(() => {}); // the name is in the database
-			return {user: {id: ledger.me.id, username: ledger.name, role: "user"}, needsSetup: false, homebrewUploads: "admins", data: "ready", fivetoolsUrl: ledger.siteUrl};
+			return {user: {id: ledger.me.id, username: ledger.name, named: ledger.hasName, role: "user"}, needsSetup: false, homebrewUploads: "admins", data: "ready", fivetoolsUrl: ledger.siteUrl};
 		}
 		if (pathname.startsWith("/api/local/")) return this.#own(method, pathname, body);
 		if (pathname === "/api/parties/join" && method === "POST") return this.#join(body);
@@ -94,7 +99,9 @@ export class LedgerApp {
 		if (method === "POST" && pathname === "/api/local/invite") return {partyId: await tables.findParty(parseInvite(body?.code)?.code)};
 		const [, partyId, renew] = TABLE_RE.exec(pathname) || [];
 		if (!partyId) throw new ApiError(404, "not_found", "Not found");
-		if (await tables.has(partyId)) return {role: "member", state: tables.state(partyId), trouble: tables.trouble(partyId)};
+		const member = await tables.has(partyId);
+		if (member && method === "POST") tables.retry(partyId);
+		if (member) return {role: "member", state: tables.state(partyId), busy: tables.isBusy(partyId), trouble: tables.trouble(partyId)};
 		if (method === "POST") await (renew ? host.renew(partyId, {address: body?.address === true}) : host.setOpen(partyId, body?.open === true));
 		const invite = await host.invite(partyId);
 		return {role: "dm", invite, ...host.state(partyId)};

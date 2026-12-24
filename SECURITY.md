@@ -101,10 +101,12 @@ The design assumes these actors:
 **Direct connection (static edition)**
 
 - The API of the server also runs here. A player is a normal user for it, so the same checks count. The table answers only requests for its own party and for characters in it.
-- An invite has a random address and a random secret of 128 bits each. Every player gets an own key on the first join. A new invite link locks the old one out, and removing a player deletes the key.
+- An invite has a random address and a random secret of 128 bits each. Every player gets an own key on the first join. A new invite link locks the old one out, also for a browser that is already connected and has not joined yet. Removing a player deletes the key and ends the connection.
 - Both sides prove that they know the secret before any other data goes over the line. The secret itself never does. The proof covers the fingerprints of the encryption on both sides, so a broker that puts itself in between fails.
-- Before the proof, a stranger can send at most 4 KB in 15 seconds, and only 10 strangers can wait at the same time. After it, size, number and nesting of the messages have limits.
+- Before the proof, a stranger can send at most 4 KB in 15 seconds, and only 20 strangers can wait at the same time. The oldest one makes room for a new one. After the proof, the size, the number of values and the nesting of the messages have limits, and so does the amount in a period. The table also limits the requests of each player.
 - The browser of a player sends the character without the journal. It takes from the table only changes of the play state, the inventory and the coins, and it validates them.
+- The browser of a player builds every view and every live event again from the fields that it knows, with a limit for each. Other fields do not reach the pages.
+- A player can always leave a party, also while the table is closed. The table learns it at the next connection.
 - An uploaded picture has the hash of its content as its name. The browser of a player drops a picture with another hash.
 - Homebrew of the site goes through the homebrew validator of the server, in a worker with a time limit.
 

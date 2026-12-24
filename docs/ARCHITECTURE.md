@@ -107,7 +107,7 @@ A party over a direct connection has these parts:
 
 - `peer.js` connects two browsers with the PeerJS library of the 5etools site. `channel.js` proves on both sides that they know the same secret, and sends JSON messages.
 - `table-host.js` runs in the browser of the game master. It gives the requests of a player to the API, with the player as a normal user.
-- `tables.js` runs in the browser of a player. The own document of the character stays the one that counts. The table gets a copy without the journal, and can change only the play state, the inventory and the coins.
+- `tables.js` runs in the browser of a player. The own document of the character stays the one that counts. The table gets a copy without the journal, and can change only the play state, the inventory and the coins. `counts.js` adds up coins and quantities that changed on both sides. `answers.js` builds what comes from the table again, field by field.
 - `live.js` sends the live events to the pages, to the other tabs and to the players.
 - `test/table-pair.mjs` connects several of these apps in one process for tests.
 

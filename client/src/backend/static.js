@@ -95,6 +95,7 @@ const app = new LedgerApp({
 	channel: "BroadcastChannel" in globalThis ? new BroadcastChannel("adventurers-ledger") : null,
 });
 app.start().catch(console.error);
+addEventListener("online", () => app.retry());
 
 export async function request (path, {method = "GET", body} = {}) {
 	// The page keeps its objects. A copy goes to the store, as it does with a real server.

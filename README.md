@@ -310,6 +310,8 @@ You can restore the file on the same server or on a new one. See [SECURITY.md](S
 
 One repository builds both editions from the same code. A feature of the rules, the sheet or the party page comes to both.
 
+![Both editions share the pages, the rules engine, the API and the data build. They differ in the backend, the storage, the parties and the source of the data.](docs/overview.svg)
+
 | | Server edition | Static edition (prototype) |
 |---|---|---|
 | What it is | An own server with accounts | A page of a 5etools site, without a Ledger server |
@@ -333,15 +335,17 @@ The static edition has the header, the menu and the night mode of the 5etools si
 
 **Characters**
 
-The characters are only in the browser. The page "Roster" saves all of them to a file and loads them again. Parties are not in the file.
+The characters are only in the browser. The page "Roster" saves all of them to a file. "Load from a file" reads this file, the file of one character and an actor file of Foundry VTT. Parties are not in the file.
 
 **Parties**
 
-1. The game master creates a party and selects "Open the table".
-2. The game master sends the invite link to the players.
-3. Each player opens the link, selects a character and joins.
+1. The game master creates a party and checks the allowed books. A new party allows only the core books.
+2. The game master selects "Open the table" and sends the invite link to the players.
+3. Each player opens the link, selects a character and joins. If the party does not allow a part of the character, the app names it.
 
-The party is in the browser of the game master, so the table is open only while the Ledger is open there. Without the table, a player plays on with the character. The app brings both copies together later.
+The party is in the browser of the game master, so the table is open only while the Ledger is open there. Without the table, a player plays on with the character. The app brings both copies together later. Coins and quantities that changed on both sides add up. For any other value, the newer change counts, and the sheet names a value of the player that got lost.
+
+"New link" makes a new invite link, and the old one stops working. If somebody else uses the address of the table, "New address" moves the table. Every player then opens the new link once.
 
 The browsers find each other through the public broker of PeerJS and then talk directly. They learn the internet address of each other. Some networks do not allow such connections. See [SECURITY.md](SECURITY.md).
 
@@ -369,7 +373,7 @@ The tests use synthetic data. The repository never contains 5etools data.
 | `test` | Unit, server, browser and real-data tests |
 | `portable`, `scripts` | Start scripts, packaging, backup |
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the design.
+[CONTRIBUTING.md](CONTRIBUTING.md) helps you with the first change. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the design.
 
 ## License
 

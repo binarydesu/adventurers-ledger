@@ -39,7 +39,9 @@ export class TableHost {
 	/** "off", "starting", "open", "elsewhere" (another tab has the table) or "error". */
 	state (partyId) {
 		const place = this.#places.get(partyId);
-		return place ? {state: place.state, players: new Set([...place.lines].map(l => l.player.id)).size} : {state: "off", players: 0};
+		// The ids of the players with a connection.
+		const online = [...new Set([...(place?.lines || [])].filter(l => l.known).map(l => l.player.id))];
+		return {state: place?.state || "off", players: online.length, online};
 	}
 
 	/** Open or close the tables as the documents say. */
@@ -217,6 +219,7 @@ export class TableHost {
 				return this.ledger.admit(party, {id: guest.player.id, key: guest.player.key, name}, body?.character);
 			});
 			guest.known = true;
+			this.onState(partyId);
 			return {...res, user: guest.player.id, key: guest.player.key};
 		}
 		// The check and the API must see the same path, so dots and other hosts are gone before both.

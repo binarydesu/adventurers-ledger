@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {parseHpText, applyHpOp, parseCounterText} from "../../client/src/lib/hp-input.js";
+import {parseHpText, applyHpOp, currentHp, parseCounterText} from "../../client/src/lib/hp-input.js";
 
 test("hp input: a sign sets the kind of the change", () => {
 	assert.deepEqual(parseHpText("-5"), {kind: "damage", n: 5});
@@ -75,4 +75,14 @@ test("counter input: a sign changes the remaining uses, a plain number sets them
 	assert.equal(parseCounterText("99", 20, 25), 25);
 	assert.equal(parseCounterText("−2", 20, 25), 18);
 	for (const bad of ["", "x", "-", "1.5", null, undefined]) assert.equal(parseCounterText(bad, 20, 25), null, String(bad));
+});
+
+test("currentHp: a lower maximum caps the current hit points, and damage counts from there", () => {
+	assert.equal(currentHp({hp: {current: 59}}, 44), 44);
+	assert.equal(currentHp({hp: {current: 12}}, 44), 12);
+	assert.equal(currentHp({hp: {current: null}}, 44), 44);
+	assert.equal(currentHp({hp: {current: 12}}, 0), 12); // the maximum is not known
+	const s = {hp: {current: 59, temp: 0}, deathSaves: {success: 0, fail: 0}};
+	applyHpOp(s, 44, {kind: "damage", n: 3});
+	assert.equal(s.hp.current, 41);
 });
