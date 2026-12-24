@@ -13,7 +13,7 @@ function loadLibrary (site) {
 		const script = document.createElement("script");
 		script.src = new URL("lib/peerjs.js", site).href;
 		script.onload = () => (globalThis.Peer ? resolve() : reject(new Error("PeerJS is missing")));
-		script.onerror = () => reject(new Error("This 5etools site has no file lib/peerjs.js"));
+		script.onerror = () => reject(Object.assign(new Error("This 5etools site has no file lib/peerjs.js"), {type: "library"}));
 		document.head.append(script);
 	}).catch(e => {
 		library = null;

@@ -3,15 +3,20 @@ import {useEffect, useState} from "react";
 import {get, post} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
+import {STATIC} from "../lib/edition.js";
+import {refreshSummary} from "../lib/character.js";
+import {waitingInvite} from "../lib/table.js";
 import {InviteInput, inviteLabel} from "./InviteInput.jsx";
+import {PlayerName, usePlayerName} from "./TableBox.jsx";
 import {Modal, Spinner} from "./ui.jsx";
 
 export function PartyAssign ({character, onClose, onChanged}) {
 	const t = useT();
-	const {toast} = useApp();
+	const {toast, idx} = useApp();
 	const [parties, setParties] = useState(null);
 	const [choice, setChoice] = useState("");
-	const [code, setCode] = useState("");
+	const [code, setCode] = useState(waitingInvite.get);
+	const player = usePlayerName();
 	const [busy, setBusy] = useState(false);
 	useEffect(() => {
 		get("/api/parties").then(r => setParties(r.parties)).catch(e => {
@@ -22,6 +27,10 @@ export function PartyAssign ({character, onClose, onChanged}) {
 
 	const current = parties?.find(p => p.id === character.partyId) || null;
 	const fitting = (parties || []).filter(p => p.ruleset === character.ruleset);
+	const join = async body => {
+		const {party} = await post("/api/parties/join", {...body, characterId: character.id});
+		await refreshSummary(character.id, party, idx);
+	};
 	const run = async (fn, message) => {
 		setBusy(true);
 		try {
@@ -46,7 +55,7 @@ export function PartyAssign ({character, onClose, onChanged}) {
 			<h4 className="section-title">{t("party.assign.pick")}</h4>
 			{fitting.length ? <form className="row" onSubmit={e => {
 				e.preventDefault();
-				if (choice) run(() => post("/api/parties/join", {partyId: choice, characterId: character.id}), t("party.assign.joined"));
+				if (choice) run(() => join({partyId: choice}), t("party.assign.joined"));
 			}}>
 				<select aria-label={t("party.assign.pick")} value={choice} onChange={e => setChoice(e.target.value)}>
 					<option value="">{t("party.assign.choose")}</option>
@@ -54,10 +63,15 @@ export function PartyAssign ({character, onClose, onChanged}) {
 				</select>
 				<button className="btn btn-primary" disabled={!choice || busy}>{t("party.assign.add")}</button>
 			</form> : <p className="muted small">{t("party.assign.none", {ruleset: character.ruleset})}</p>}
-			<h4 className="section-title">{t("party.assign.code")}</h4>
+			<h4 className="section-title">{t(STATIC ? "table.assign" : "party.assign.code")}</h4>
+			{STATIC && player.isNew ? <PlayerName player={player} /> : null}
 			<form className="row" onSubmit={e => {
 				e.preventDefault();
-				if (code.trim()) run(() => post("/api/parties/join", {code: code.trim(), characterId: character.id}), t("party.assign.joined"));
+				if (STATIC && !player.check()) return;
+				if (code.trim()) run(async () => {
+					await join({code: code.trim(), ...(STATIC ? {name: player.name} : {})});
+					waitingInvite.set("");
+				}, t("party.assign.joined"));
 			}}>
 				<InviteInput value={code} placeholder={inviteLabel(t)} aria-label={inviteLabel(t)} onChange={setCode} />
 				<button className="btn" disabled={!code.trim() || busy}>{t("party.join")}</button>

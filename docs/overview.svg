@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 740" width="920" height="740" role="img" aria-label="Both editions share the pages, the rules engine, the API and the data build. They differ in the backend, the storage, the parties and the source of the data.">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#555"/></marker></defs>
+<style>text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:#222}.h{font-size:17px;font-weight:700;text-anchor:middle}.t{font-size:15px;font-weight:600;text-anchor:middle}.s{font-size:13px;text-anchor:middle}.n{font-size:12.5px;fill:#444}</style>
+<rect width="920" height="740" rx="8" fill="#fbfbfb"/>
+<text x="235" y="32" class="h">Server edition</text>
+<text x="685" y="32" class="h">Static edition (page of a 5etools site)</text>
+<rect x="30" y="48" width="860" height="62" rx="6" fill="#e8f0f8" stroke="#337ab7" stroke-width="1.5"/>
+<text x="460" y="72" class="t">Pages: client/src</text>
+<text x="460" y="92" class="s">React. Roster, builder, sheet, party. The browser runs the rules engine, shared/engine.</text>
+<path d="M235 113V147" stroke="#555" stroke-width="1.5" fill="none" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="247" y="134" class="n">HTTP and live events</text>
+<path d="M685 113V147" stroke="#555" stroke-width="1.5" fill="none" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="697" y="134" class="n">function calls in the same tab</text>
+<rect x="30" y="150" width="410" height="62" rx="6" fill="#ffffff" stroke="#8a8a8a" stroke-width="1.5"/>
+<text x="235" y="174" class="t">Server: server/index.js</text>
+<text x="235" y="194" class="s">Accounts, sessions, limits. Node.js without packages.</text>
+<rect x="480" y="150" width="410" height="62" rx="6" fill="#ffffff" stroke="#8a8a8a" stroke-width="1.5"/>
+<text x="685" y="174" class="t">Browser backend: client/src/backend/static</text>
+<text x="685" y="194" class="s">No server and no accounts.</text>
+<path d="M235 215V243" stroke="#555" stroke-width="1.5" fill="none" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M685 215V243" stroke="#555" stroke-width="1.5" fill="none" marker-end="url(#a)" marker-start="url(#a)"/>
+<rect x="30" y="246" width="860" height="62" rx="6" fill="#e8f0f8" stroke="#337ab7" stroke-width="1.5"/>
+<text x="460" y="270" class="t">API: server/api.js</text>
+<text x="460" y="290" class="s">The same routes, checks and party rules in both editions. shared/character.js checks each character.</text>
+<path d="M235 311V339" stroke="#555" stroke-width="1.5" fill="none" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M685 311V339" stroke="#555" stroke-width="1.5" fill="none" marker-end="url(#a)" marker-start="url(#a)"/>
+<rect x="30" y="342" width="410" height="62" rx="6" fill="#ffffff" stroke="#8a8a8a" stroke-width="1.5"/>
+<text x="235" y="366" class="t">Storage: files in STORAGE_DIR</text>
+<text x="235" y="386" class="s">Accounts, characters, parties, homebrew.</text>
+<rect x="480" y="342" width="410" height="62" rx="6" fill="#ffffff" stroke="#8a8a8a" stroke-width="1.5"/>
+<text x="685" y="366" class="t">Storage: IndexedDB of the browser</text>
+<text x="685" y="386" class="s">Own characters, own parties, last known state of others.</text>
+<rect x="30" y="424" width="410" height="62" rx="6" fill="#ffffff" stroke="#8a8a8a" stroke-width="1.5"/>
+<text x="235" y="448" class="t">Parties: over the server</text>
+<text x="235" y="468" class="s">The players sign in and join with an invite code.</text>
+<rect x="480" y="424" width="410" height="62" rx="6" fill="#ffffff" stroke="#8a8a8a" stroke-width="1.5"/>
+<text x="685" y="448" class="t">Parties: directly between the browsers</text>
+<text x="685" y="468" class="s">The DM opens the table and sends an invite link.</text>
+<rect x="30" y="526" width="860" height="62" rx="6" fill="#e8f0f8" stroke="#337ab7" stroke-width="1.5"/>
+<text x="460" y="550" class="t">Data build: server/data</text>
+<text x="460" y="570" class="s">Reads the 5etools files and homebrew, checks each entry, and makes one bundle for the engine.</text>
+<path d="M235 625V591" stroke="#555" stroke-width="1.5" fill="none" marker-end="url(#a)"/><text x="247" y="612" class="n">a local folder, or safeFetch</text>
+<path d="M685 625V591" stroke="#555" stroke-width="1.5" fill="none" marker-end="url(#a)"/><text x="697" y="612" class="n">a worker loads the files of the site</text>
+<rect x="30" y="628" width="410" height="62" rx="6" fill="#fdf3e1" stroke="#d08a1d" stroke-width="1.5"/>
+<text x="235" y="652" class="t">5etools source of the operator</text>
+<text x="235" y="672" class="s">Not in this repository.</text>
+<rect x="480" y="628" width="410" height="62" rx="6" fill="#fdf3e1" stroke="#d08a1d" stroke-width="1.5"/>
+<text x="685" y="652" class="t">Data files of the 5etools site</text>
+<text x="685" y="672" class="s">Not in this repository. With the homebrew of the site.</text>
+<rect x="30" y="708" width="16" height="16" rx="3" fill="#e8f0f8" stroke="#337ab7" stroke-width="1.5"/><text x="54" y="721" class="n">same code in both editions</text>
+<rect x="280" y="708" width="16" height="16" rx="3" fill="#ffffff" stroke="#8a8a8a" stroke-width="1.5"/><text x="304" y="721" class="n">part of one edition</text>
+<rect x="530" y="708" width="16" height="16" rx="3" fill="#fdf3e1" stroke="#d08a1d" stroke-width="1.5"/><text x="554" y="721" class="n">game data from outside</text>
+</svg>

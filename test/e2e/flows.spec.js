@@ -1736,6 +1736,9 @@ test("party treasury: the DM adds coins and loot, and a character claims them", 
 	const serTest = await page.locator("#pj-char option", {hasText: "Ser Test"}).first().getAttribute("value");
 	await page.selectOption("#pj-char", serTest);
 	await page.locator("form", {has: page.locator("#pj-code")}).getByRole("button", {name: "Join party"}).click();
+	// The party allows only the core books. The dialog names what it switches off.
+	await expect(page.getByRole("dialog")).toContainText("Champion (TST)");
+	await page.getByRole("button", {name: "Stay in the party"}).click();
 	const treasury = page.locator(".treasury");
 	await expect(treasury).toBeVisible();
 	const gold = treasury.locator("[data-testid='treasury-gp']");
@@ -2051,6 +2054,7 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 	await player.fill("#pj-code", code);
 	await player.selectOption("#pj-char", charId);
 	await player.locator("form", {has: player.locator("#pj-code")}).getByRole("button", {name: "Join party"}).click();
+	await player.getByRole("button", {name: "Stay in the party"}).click();
 	const theirs = player.locator(".treasury");
 	await expect(theirs).toBeVisible();
 	const theirParty = player.url();

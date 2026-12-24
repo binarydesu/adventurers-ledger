@@ -4,6 +4,7 @@ import {post} from "./lib/api.js";
 import {STATIC} from "./lib/edition.js";
 import {useT} from "./i18n/index.js";
 import {Toasts, Spinner, DieIcon, Icon} from "./components/ui.jsx";
+import {ErrorBoundary} from "./components/ErrorBoundary.jsx";
 import {DiceLog} from "./components/DiceLog.jsx";
 import {EntityPopover} from "./components/EntityView.jsx";
 import {LoginPage, SetupPage, ForcePasswordPage} from "./pages/Auth.jsx";
@@ -109,7 +110,8 @@ export function App () {
 			<span className="page__subtitle">{t("app.tagline")}</span>
 		</header>}
 		{session?.user && !session.user.mustChangePassword ? <Nav route={route} /> : null}
-		<main>{content}</main>
+		{/* A page that fails must not take the menu with it. Another page starts anew. */}
+		<main><ErrorBoundary key={JSON.stringify(route)}>{content}</ErrorBoundary></main>
 		<DiceLog />
 		<EntityPopover />
 		<Toasts />

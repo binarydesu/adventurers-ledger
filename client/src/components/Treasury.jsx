@@ -51,7 +51,8 @@ function HistoryLine ({e, t}) {
 	return <div className="small treasury__line"><span>{text}</span> <span className="muted">{new Date(e.at).toLocaleString([], {dateStyle: "short", timeStyle: "short"})}</span></div>;
 }
 
-export function Treasury ({party, treasury, onChange}) {
+/** `closed`: the table of the game master is not open, so nothing can move. */
+export function Treasury ({party, treasury, closed = false, onChange}) {
 	const t = useT();
 	const {toast} = useApp();
 	const isDm = party.role === "dm";
@@ -65,7 +66,8 @@ export function Treasury ({party, treasury, onChange}) {
 	const [removeBag, setRemoveBag] = useState(null);
 	const [confirmSplit, setConfirmSplit] = useState(false);
 	const [giving, setGiving] = useState(false);
-	const [busy, setBusy] = useState(false);
+	const [sending, setBusy] = useState(false);
+	const busy = sending || closed;
 
 	if (!treasury) return null;
 	const reload = async () => {
@@ -125,7 +127,7 @@ export function Treasury ({party, treasury, onChange}) {
 				{mine.length > 1 ? <label className="row small">{t("treasury.claimFor")} <select value={claimChar} onChange={e => setCharId(e.target.value)}>{mine.map(m => <option key={m.characterId} value={m.characterId}>{m.name}</option>)}</select></label>
 					: <span className="small">{t("treasury.claimFor")} <b>{mine[0].name}</b></span>}
 				<span className="grow" />
-				<button type="button" className="btn btn-sm" onClick={() => setGiving(true)}>{t("give.open")}</button>
+				<button type="button" className="btn btn-sm" disabled={busy} onClick={() => setGiving(true)}>{t("give.open")}</button>
 			</div> : isDm ? null : <p className="small muted">{t("treasury.noCharacter")}</p>}
 			<CoinTable coins={treasury.coins} form={isDm || mine.length ? coins : null} onChange={setCoins} />
 			{isDm || mine.length ? <div className="row treasury__buttons">

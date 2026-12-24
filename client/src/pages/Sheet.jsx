@@ -6,6 +6,7 @@ import {FilterList, itemColumns, itemFilterDefs, itemRow} from "../components/Fi
 import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
 import {useCharacter} from "../lib/character.js";
+import {BlockedParts} from "../components/BlockedParts.jsx";
 import {SaveConflicts} from "../components/SaveConflicts.jsx";
 import {usePartyEvents} from "../lib/live.js";
 import {XpLine, isGated} from "../components/Levels.jsx";
@@ -44,7 +45,7 @@ import {AbilityCards, HitDice, Inspiration, MoreMenu, SheetTabs, StatStrip} from
 import {ConcentrationCheck} from "../components/ConcentrationCheck.jsx";
 import {RestDialog} from "../components/RestDialog.jsx";
 import {samePlayState} from "@shared/engine/rest.js";
-import {applyHpOp} from "../lib/hp-input.js";
+import {applyHpOp, currentHp} from "../lib/hp-input.js";
 import {Counter} from "../components/Counter.jsx";
 import {downloadSheetPdf} from "../lib/pdf-download.js";
 import {OfficialSheetDialog} from "../components/OfficialSheetDialog.jsx";
@@ -63,7 +64,7 @@ function HpBox ({char, sheet, setState, t}) {
 	const [help, setHelp] = useState(false);
 	const st = char.state || newState();
 	const max = sheet.hp.max;
-	const cur = st.hp.current ?? max;
+	const cur = currentHp(st, max);
 	const temp = st.hp.temp || 0;
 	// One scale for both segments: the bar is as long as the larger of max HP and current plus temporary HP.
 	const scale = Math.max(max, cur + temp) || 1;
@@ -639,7 +640,10 @@ export function SheetPage ({id}) {
 	const partySignal = usePartySignal(id, C.party);
 	usePartyEvents(C.doc?.partyId, {
 		signal: partySignal.receive,
-		party: e => !e.deleted && C.reloadParty(),
+		party: e => {
+			if (e.gone) toast(t("table.gone", {party: e.gone}));
+			if (!e.deleted) C.reloadParty();
+		},
 		roll: e => pushRoll(e),
 		character: e => {
 			if (e.id === id) C.changedTo(e.version);
@@ -671,7 +675,7 @@ export function SheetPage ({id}) {
 	const attacks = attackRolls({sheet, roll, modeOf, change: readOnly ? null : change, critical, setCritical, t});
 	const st = char.state || newState();
 
-	const cur = st.hp.current ?? sheet.hp.max;
+	const cur = currentHp(st, sheet.hp.max);
 	// A phone has no space for a row of buttons, so these stand in the menu there.
 	const actions = [
 		...(C.canEditState ? [["sheet.shortRest", "hourglass", () => setRestKind("short")], ["sheet.longRest", "moon", () => setRestKind("long")]] : []),
@@ -725,6 +729,7 @@ export function SheetPage ({id}) {
 			{sheet.rollMods.some(m => m.source === "condition") ? <button type="button" className={`btn btn-sm${ignoreConditions ? " active" : ""}`} aria-pressed={ignoreConditions} title={t("sheet.ignoreConditionsHelp")} onClick={() => setIgnoreConditions(!ignoreConditions)}>{t("sheet.ignoreConditions")}</button> : null}
 		</div>
 		<SaveConflicts C={C} />
+		<BlockedParts char={char} party={C.party} />
 		{partySignal.signal && !readOnly ? <div className="alert alert-info party-signal no-print" role="status" data-testid="party-signal">
 			<span className="grow">{t(`signal.got.${partySignal.signal.kind}`)}</span>
 			{partySignal.signal.kind === "level" ? <a className="btn btn-sm btn-primary" href={`#/c/${id}/levelup`} onClick={partySignal.dismiss}>{t("sheet.levelUp")}</a>

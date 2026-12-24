@@ -1,7 +1,7 @@
 // Client-side character handling: loading, evaluating, saving. A save sends only the fields that changed (save-queue.js).
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {get, patch} from "./api.js";
-import {SaveQueue} from "./save-queue.js";
+import {SaveQueue, makeSender} from "./save-queue.js";
 import {evaluate} from "@shared/engine/evaluate.js";
 import {repairItemRefs} from "@shared/engine/equipment.js";
 import {pruneState} from "@shared/character.js";
@@ -51,6 +51,17 @@ function levelingOf (id, char, party, idx) {
 /** Source policy that applies to a character: its party's (if any) or its own. */
 export function effectivePolicy (char, party) {
 	return party?.sourcePolicy || char?.sourcePolicy || {mode: "all", list: []};
+}
+
+/**
+ * After a character joined a party: its books can change the values, so the summary that the others see is saved
+ * again. Returns the data of the character.
+ */
+export async function refreshSummary (id, party, idx) {
+	const {character: {data, version}} = await get(`/api/characters/${encodeURIComponent(id)}`);
+	const summary = computeSummary(evaluate(data, idx, {sourcePolicy: effectivePolicy(data, party)}), data);
+	await patch(`/api/characters/${encodeURIComponent(id)}`, {sender: makeSender(), version, changes: [], summary});
+	return data;
 }
 
 /** The changes that wait for the server, for each character of this tab. A page takes over what the last page left. */
@@ -201,5 +212,7 @@ export function useCharacter (id) {
 	}, [queue]);
 
 	const clearConflicts = useCallback(() => setConflicts([]), []);
-	return {doc, char: data || null, party, partyKnown, reloadParty, leveling: levelingOf(id, data, party, idx), result, error, saving, unsaved, conflicts, clearConflicts, update, changedTo, policy, readOnly: doc ? doc.access !== "owner" : true, canShop: Boolean(doc?.shop), canAddItems: doc ? doc.addItems !== false : true, canEditState: doc ? ["owner", "dm"].includes(doc.access) : false};
+	/** Values that got lost at the table of another browser (static edition). */
+	const addConflicts = useCallback(list => setConflicts(now => [...now, ...list].slice(-20)), []);
+	return {doc, addConflicts, char: data || null, party, partyKnown, reloadParty, leveling: levelingOf(id, data, party, idx), result, error, saving, unsaved, conflicts, clearConflicts, update, changedTo, policy, readOnly: doc ? doc.access !== "owner" : true, canShop: Boolean(doc?.shop), canAddItems: doc ? doc.addItems !== false : true, canEditState: doc ? ["owner", "dm"].includes(doc.access) : false};
 }

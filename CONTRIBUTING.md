@@ -1,0 +1,59 @@
+# Contributing
+
+This page gets you from a fresh clone to a tested change. `CLAUDE.md` has the hard rules in short form, for people and for coding agents. `docs/ARCHITECTURE.md` explains the design.
+
+## Start without your own data
+
+You need Node.js 22 or newer. You do not need a 5etools copy: the tests write synthetic data.
+
+```sh
+npm ci
+npm run build:static
+node test/static/site-server.mjs
+```
+
+Open `http://127.0.0.1:8098/ledger.html`. This is the static edition with the synthetic data, without a login.
+
+For the server edition with hot reload, run `FIVETOOLS_DIR=/path/to/5etools npm run dev` and open `http://127.0.0.1:5173`. The first page creates the admin account.
+
+## Find the right place
+
+![The parts of both editions](docs/overview.svg)
+
+| You want to change | Look here |
+|---|---|
+| A rule or a number on the sheet | `shared/engine`, entry point `evaluate.js` |
+| A page | `client/src/pages` and `client/src/components` |
+| A text | `client/src/i18n/en.js` |
+| A route, a right or a party rule | `server/api.js` and the files that it imports |
+| The format of a character | `shared/character.js` and `shared/character-fields.js` |
+| How the app reads 5etools data | `server/data` |
+| The static edition and its direct connection | `client/src/backend/static` |
+
+A change of a page, a rule or a route comes to both editions. Use `STATIC` from `client/src/lib/edition.js` only where the editions must differ.
+
+## Make a change
+
+1. Make a branch from the default branch.
+2. Write a test that fails without your change. Then make the change.
+3. Run the tests that the table names.
+4. Look at a changed page in a wide window and at a width of 390 pixels. `docs/UI-CHECKLIST.md` has the questions to ask.
+5. Add a line to the section "Unreleased" in `CHANGELOG.md`.
+6. Open a merge request or pull request. Say what changes for the user and how you tested it.
+
+| You changed | Run |
+|---|---|
+| Anything | `npm test` |
+| A page of the server edition | `npm run build && npm run test:e2e` |
+| A page, the API or the static backend | `npm run build:static && npm run test:static` |
+| The rules or the data build, and you have a 5etools copy | `FIVETOOLS_DIR=/path/to/5etools npm run test:realdata` |
+
+The browser tests need `npx playwright install chromium` once.
+
+## What does not go into the repository
+
+- Game content: text, tables, pictures or data files from books, also not in a test or an example.
+- Secrets, addresses of your own servers, and names from your own campaigns.
+- New packages without a talk with the owner first.
+
+Report a security problem in private. `SECURITY.md` says how. Do not describe it in an issue, a commit or a pull request.

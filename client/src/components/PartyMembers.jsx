@@ -7,6 +7,7 @@ import {navigate} from "../lib/router.js";
 import {MoreMenu} from "./SheetTop.jsx";
 import {Icon} from "./ui.jsx";
 import {memberReady, xpText} from "./Levels.jsx";
+import {currentHp} from "../lib/hp-input.js";
 import {countedXp} from "@shared/leveling.js";
 
 const nameOf = key => String(key).split("|")[0];
@@ -14,7 +15,7 @@ const left = (max, used) => Math.max(0, max - (used || 0));
 
 /** The state of a character in one word, or null while more than half of the hit points are left. */
 export function statusOf (state, max) {
-	const cur = state.hp?.current ?? max;
+	const cur = currentHp(state, max);
 	if (!max || cur * 2 > max) return null;
 	if (cur > 0) return "bloodied";
 	if ((state.deathSaves?.fail || 0) >= 3) return "dead";
@@ -30,12 +31,12 @@ function Slots ({label, name, max, used}) {
 	</span>;
 }
 
-function Member ({m, leveling, onKick}) {
+function Member ({m, leveling, here, onKick}) {
 	const t = useT();
 	const s = m.summary || {};
 	const st = m.state || {};
 	const max = s.hpMax || 0;
-	const cur = st.hp?.current ?? max;
+	const cur = currentHp(st, max);
 	const pct = max ? Math.max(0, Math.min(100, (cur / max) * 100)) : 0;
 	const status = statusOf(st, max);
 	const saves = st.deathSaves || {};
@@ -50,6 +51,7 @@ function Member ({m, leveling, onKick}) {
 		<div className="crew-who">
 			<a className="crew-who__name" href={`#/c/${m.characterId}/sheet`}>{m.name}</a>
 			<div className="small muted crew-who__sub">{[s.species, s.classes, m.player, leveling?.mode === "xp" ? xpText(t, countedXp(st.xp, m.level, leveling.steps), m.level, leveling.steps) : null].filter(Boolean).join(" · ")}</div>
+			{here === null ? null : <span className={`small live-dot${here ? "" : " live-dot--off"}`}>{t(here ? "table.here" : "table.away")}</span>}
 			{memberReady(m, leveling) ? <span className="pill pill--ok">{t("party.levelOpen")}</span> : null}
 		</div>
 		<div className="crew-hp">
@@ -77,10 +79,13 @@ function Member ({m, leveling, onKick}) {
 	</article>;
 }
 
-/** `onKick` gets the member. Without it, the rows have no menu. */
-export function PartyMembers ({members, leveling, onKick}) {
+/**
+ * `onKick` gets the member. Without it, the rows have no menu. `isHere(member)` says whether the player is connected,
+ * or null when nobody knows.
+ */
+export function PartyMembers ({members, leveling, isHere = () => null, onKick}) {
 	const t = useT();
 	return <section className={`crew${onKick ? " crew--menu" : ""}`} aria-label={t("party.members")}>
-		{members.map(m => <Member key={m.characterId} m={m} leveling={leveling} onKick={onKick ? () => onKick(m) : null} />)}
+		{members.map(m => <Member key={m.characterId} m={m} leveling={leveling} here={isHere(m)} onKick={onKick ? () => onKick(m) : null} />)}
 	</section>;
 }

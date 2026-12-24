@@ -5,13 +5,17 @@ import {STATIC} from "../lib/edition.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
+import {refreshSummary} from "../lib/character.js";
 import {usePartyEvents} from "../lib/live.js";
 import {useNarrow} from "../lib/narrow.js";
-import {Spinner, Confirm, Icon} from "../components/ui.jsx";
+import {Spinner, Confirm, Icon, Modal} from "../components/ui.jsx";
 import {MoreMenu} from "../components/SheetTop.jsx";
 import {PartyMembers} from "../components/PartyMembers.jsx";
 import {InviteInput, inviteLabel} from "../components/InviteInput.jsx";
-import {PlayerName, TableBox} from "../components/TableBox.jsx";
+import {blockedText} from "../components/BlockedParts.jsx";
+import {PlayerName, TableBox, usePlayerName} from "../components/TableBox.jsx";
+import {isAway, useTable, waitingInvite} from "../lib/table.js";
+import {blockedParts} from "@shared/engine/blocked-parts.js";
 import {CharPortrait} from "./Roster.jsx";
 import {Treasury} from "../components/Treasury.jsx";
 import {LootDrops} from "../components/LootDrops.jsx";
@@ -92,7 +96,15 @@ export function PartiesPage ({invite = ""}) {
 	const [parties, setParties] = useState(null);
 	const [chars, setChars] = useState([]);
 	const [create, setCreate] = useState({name: "", ruleset: "2024"});
-	const [join, setJoin] = useState({code: invite, characterId: ""});
+	const {idx} = useApp();
+	const player = usePlayerName();
+	const [join, setJoin] = useState({code: invite || waitingInvite.get(), characterId: ""});
+	const [joinError, setJoinError] = useState(null);
+	const [joined, setJoined] = useState(null); // {party, parts}: joined, but the party does not allow some parts
+	// A player of the party opens the link again, or the party has a new address.
+	useEffect(() => {
+		if (invite) post("/api/local/invite", {code: invite}).then(r => r.partyId && navigate(`/party/${r.partyId}`), () => {});
+	}, [invite]);
 	const load = useCallback(async () => {
 		const [p, c] = await Promise.all([get("/api/parties"), get("/api/characters")]);
 		setParties(p.parties);
@@ -104,9 +116,11 @@ export function PartiesPage ({invite = ""}) {
 	if (!parties) return <Spinner label={t("common.loading")} />;
 	// Without a party, both forms are open. Later they stay folded below the list.
 	const first = !parties.length;
+	const free = chars.filter(c => !c.partyId);
+	const hasInvite = Boolean(join.code) && STATIC;
 	return <div>
 		<h2 className="section-title">{t("party.title")}</h2>
-		{STATIC ? <PlayerName /> : null}
+		{STATIC ? <PlayerName player={player} /> : null}
 		{first ? <p className="muted">{t(STATIC ? "table.none" : "party.none")}</p> : <div className="cards party-cards mb">{parties.map(p => <div key={p.id} className="card card--link">
 			<div className="card__body">
 				<div className="card__name"><a className="card__link" href={`#/party/${p.id}`}>{p.name}</a></div>
@@ -120,12 +134,14 @@ export function PartiesPage ({invite = ""}) {
 			</div>
 		</div>)}</div>}
 		<div className="party-forms">
-			<details className="panel" open={first && !invite}><summary className="panel__head"><span className="panel__title">{t("party.create")}</span></summary>
+			<details className="panel" open={first && !hasInvite}><summary className="panel__head"><span className="panel__title">{t("party.create")}</span></summary>
 			<form onSubmit={async e => {
 				e.preventDefault();
+				if (STATIC && !player.check()) return;
 				try {
+					if (STATIC) await player.save();
 					const res = await post("/api/parties", {name: create.name, ruleset: create.ruleset, sourcePolicy: {mode: "whitelist", list: defaultCoreSources(create.ruleset)}});
-					navigate(`/party/${res.party.id}/settings`);
+					navigate(`/party/${res.party.id}${STATIC ? "" : "/settings"}`);
 				} catch (err) {
 					toast(err.message, "error");
 				}
@@ -136,27 +152,45 @@ export function PartiesPage ({invite = ""}) {
 					<button className="btn btn-primary">{t("party.create")}</button>
 				</div>
 			</form></details>
-			<details className="panel" open={first || Boolean(invite)}><summary className="panel__head"><span className="panel__title">{t("party.join")}</span></summary>
+			<details className="panel" open={first || hasInvite}><summary className="panel__head"><span className="panel__title">{t("party.join")}</span></summary>
 			<form onSubmit={async e => {
 				e.preventDefault();
+				if (STATIC && !player.check()) return;
+				setJoinError(null);
 				try {
-					const res = await post("/api/parties/join", join);
-					navigate(`/party/${res.party.id}`);
+					const res = await post("/api/parties/join", {...join, ...(STATIC ? {name: player.name} : {})});
+					waitingInvite.set("");
+					const parts = blockedParts(await refreshSummary(join.characterId, res.party, idx), idx, res.party.sourcePolicy);
+					if (parts.length) setJoined({party: res.party, parts});
+					else navigate(`/party/${res.party.id}`);
 				} catch (err) {
-					toast(err.message, "error");
+					setJoinError(err.message);
 				}
 			}}>
 				<div className="panel__body">
 					<div className="field"><label htmlFor="pj-code">{inviteLabel(t)}</label><InviteInput id="pj-code" required value={join.code} onChange={code => setJoin({...join, code})} /></div>
-					<div className="field"><label htmlFor="pj-char">{t("party.selectCharacter")}</label><select id="pj-char" required value={join.characterId} onChange={e => setJoin({...join, characterId: e.target.value})}>
+					{free.length ? <div className="field"><label htmlFor="pj-char">{t("party.selectCharacter")}</label><select id="pj-char" required value={join.characterId} onChange={e => setJoin({...join, characterId: e.target.value})}>
 						<option value="">{"—"}</option>
-						{chars.filter(c => !c.partyId).map(c => <option key={c.id} value={c.id}>{c.name} ({c.ruleset})</option>)}
-					</select></div>
+						{free.map(c => <option key={c.id} value={c.id}>{c.name} ({c.ruleset})</option>)}
+					</select></div> : <div className="field"><p>{t(STATIC && join.code ? "party.needCharacterInvite" : "party.needCharacter")}</p>
+						<a className="btn btn-primary" href="#/new" onClick={() => waitingInvite.set(STATIC ? join.code : "")}><Icon name="plus" size={16} /> {t("roster.new")}</a></div>}
 					{STATIC ? <p className="small muted">{t("table.address")}</p> : null}
-					<button className="btn btn-primary">{t("party.join")}</button>
+					{joinError ? <div className="field-error" role="alert">{joinError}</div> : null}
+					{free.length ? <button className="btn btn-primary">{t("party.join")}</button> : null}
 				</div>
 			</form></details>
 		</div>
+		{joined ? <Modal title={t("blocked.title", {party: joined.party.name})} onClose={() => navigate(`/party/${joined.party.id}`)} footer={<>
+			<button type="button" className="btn" onClick={async () => {
+				await post(`/api/parties/${joined.party.id}/leave`, {characterId: join.characterId}).catch(e => toast(e.message, "error"));
+				setJoined(null);
+				load().catch(e => toast(e.message, "error"));
+			}}>{t("blocked.leave")}</button>
+			<button type="button" className="btn btn-primary" onClick={() => navigate(`/party/${joined.party.id}`)}>{t("blocked.stay")}</button>
+		</>}>
+			<p>{blockedText(t, joined.parts)}</p>
+			<p>{t("blocked.hint")}</p>
+		</Modal> : null}
 	</div>;
 }
 
@@ -185,6 +219,7 @@ export function PartyPage ({id}) {
 	const [tab, setTab] = useState(null);
 	const narrow = useNarrow();
 	const [treasury, setTreasury] = useState(null);
+	const [table, setTable] = useTable(id);
 	const [drops, setDrops] = useState([]);
 	const [openedDrop, setOpenedDrop] = useState(null);
 	// A live update or a response may arrive late: only a newer version replaces the shown one.
@@ -214,6 +249,7 @@ export function PartyPage ({id}) {
 			pushRoll(e);
 		},
 		party: e => {
+			if (e.gone) toast(t("table.gone", {party: e.gone}));
 			if (e.deleted) navigate("/parties");
 			else load();
 		},
@@ -221,7 +257,7 @@ export function PartyPage ({id}) {
 	});
 	if (!party) return <Spinner label={t("common.loading")} />;
 	const isDm = party.role === "dm";
-	const members = party.members.length ? <PartyMembers members={party.members} leveling={party.leveling} onKick={isDm ? setKick : null} /> : <p className="muted">{t(STATIC ? "table.noMembers" : "party.noMembers")}</p>;
+	const members = party.members.length ? <PartyMembers members={party.members} leveling={party.leveling} isHere={m => (table?.online && m.userId !== party.dmId ? table.online.includes(m.userId) : null)} onKick={isDm ? setKick : null} /> : <p className="muted">{t(STATIC ? "table.noMembers" : "party.noMembers")}</p>;
 	// On a phone the group is a tab like the others. On a wide window it always shows, above the tabs.
 	const tabs = [...(narrow ? ["group"] : []), "treasury", ...(isDm ? ["encounters", "loot"] : []), "rolls"];
 	const shown = tabs.includes(tab) ? tab : tabs[0];
@@ -254,9 +290,12 @@ export function PartyPage ({id}) {
 			<div className="party-head__who">
 				<h2 className="party-head__name">{party.name}</h2>
 				<div className="small muted party-head__sub">
-					<span className={`live-dot${connected ? "" : " live-dot--off"}`}>{connected ? t("party.live") : t("party.offline")}</span>
+					{table?.role === "dm" ? <span className={`live-dot${table.state === "open" ? "" : " live-dot--off"}`}>{t(table.state === "open" ? "table.dot.open" : "table.dot.closed")}</span>
+						: isAway(table) ? <span className="live-dot live-dot--off">{t(table.state === "connecting" ? "party.offline" : "table.dot.closed")}</span>
+							: <span className={`live-dot${connected ? "" : " live-dot--off"}`}>{connected ? t("party.live") : t("party.offline")}</span>}
 					<span>{isDm ? t("party.youAreDm") : t("party.dm", {name: party.dm})}</span>
 					<span>{t("party.rules", {ruleset: party.ruleset})}</span>
+					{isDm && STATIC && party.sourcePolicy.mode === "whitelist" ? <span>{t("table.books", {n: party.sourcePolicy.list.length})} <a href={`#/party/${id}/settings`}>{t("table.booksChange")}</a></span> : null}
 					{isDm && !STATIC ? <span>{t("party.inviteCode")}: <b className="invite-code" data-testid="invite-code">{party.inviteCode}</b></span> : null}
 				</div>
 			</div>
@@ -276,14 +315,14 @@ export function PartyPage ({id}) {
 				</MoreMenu> : null}
 			</div>
 		</header>
-		{STATIC ? <TableBox partyId={id} /> : null}
+		{STATIC ? <TableBox partyId={id} table={table} onTable={setTable} /> : null}
 		{narrow ? null : members}
 		<div className="sheet-tabs party-tabs no-print"><div className="tabs" role="tablist">{tabs.map(k => <button key={k} type="button" role="tab" aria-selected={shown === k} className={shown === k ? "active" : ""} onClick={() => setTab(k)}>
 			{t(`party.tab.${k}`)}{k === "treasury" && treasury?.items.length ? <span className="tab-count" aria-hidden="true">{treasury.items.length}</span> : null}
 		</button>)}</div></div>
 		{narrow && shown === "group" ? members : null}
 		{/* The other parts stay on the page while their tab is closed, so that half filled forms keep their text. */}
-		<div hidden={shown !== "treasury"}><Treasury party={party} treasury={treasury} onChange={showTreasury} /></div>
+		<div hidden={shown !== "treasury"}><Treasury party={party} treasury={treasury} closed={isAway(table)} onChange={showTreasury} /></div>
 		{isDm ? <div hidden={shown !== "encounters"}><Encounters key={party.id} party={party} onParty={setParty} active={shown === "encounters"} drops={drops} onDrop={(dropId, show) => {
 			setOpenedDrop({id: dropId});
 			if (show) setTab("loot");
@@ -292,7 +331,7 @@ export function PartyPage ({id}) {
 		<div hidden={shown !== "rolls"}><RollLog log={log} /></div>
 		{levels ? <LevelsDialog party={party} onParty={setParty} onClose={() => setLevels(false)} /> : null}
 		{renewing ? <Confirm action={t("party.newCode")} message={t("party.newCodeConfirm")} onNo={() => setRenewing(false)} onYes={newCode} /> : null}
-		{leaving ? <Confirm action={t("party.leave")} message={`${t("party.leave")}: ${party.name}?`} onNo={() => setLeaving(false)} onYes={leave} /> : null}
+		{leaving ? <Confirm action={t("party.leave")} message={t("party.leaveConfirm", {party: party.name})} onNo={() => setLeaving(false)} onYes={leave} /> : null}
 		{kick ? <Confirm action={t("party.remove")} message={`${t("party.remove")}: ${kick.name}?`} onNo={() => setKick(null)} onYes={async () => {
 			const m = kick;
 			setKick(null);

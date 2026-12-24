@@ -1,5 +1,8 @@
 // Tells the player which value got lost when two writers changed the same field.
+import {useEffect} from "react";
+import {post} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
+import {STATIC} from "../lib/edition.js";
 import {useT} from "../i18n/index.js";
 import {parseField} from "@shared/character-fields.js";
 import {displayName} from "@shared/util.js";
@@ -33,6 +36,11 @@ function valueText (t, v) {
 export function SaveConflicts ({C}) {
 	const t = useT();
 	const {idx} = useApp();
+	const {addConflicts, doc} = C;
+	const id = STATIC && doc?.access === "owner" && doc.partyId ? doc.id : null;
+	useEffect(() => {
+		if (id) post(`/api/local/notices/${id}`).then(r => r.notices.length && addConflicts(r.notices), () => {});
+	}, [id, doc?.version, addConflicts]);
 	if (!C.conflicts.length) return null;
 	return <div className="alert alert-warning save-conflicts no-print" role="alert" data-testid="save-conflicts">
 		<div className="grow">
