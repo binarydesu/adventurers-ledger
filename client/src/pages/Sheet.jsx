@@ -31,7 +31,7 @@ import {FavoritesPanel, FavoritesProvider, Star} from "../components/FavoritesPa
 import {AmmoField, DrinkButton} from "../components/Consumables.jsx";
 import {shoot} from "@shared/engine/consumables.js";
 import {moveEntry, removeEntries, setBagMark, canMoveEntry} from "@shared/engine/bags.js";
-import {unpackEntry} from "@shared/engine/packs.js";
+import {MAX_ENTRIES, unpackEntry, unpackNew} from "@shared/engine/packs.js";
 import {editEntry, ownEntry} from "@shared/engine/own-items.js";
 import {resolveItem} from "@shared/engine/items.js";
 import {variantKey} from "@shared/engine/data-index.js";
@@ -390,13 +390,12 @@ function InventoryTab ({char, sheet, update, change, setState, canEditState, rea
 				<div className={it.bag || handle ? "inv-item__main inv-item__main--slot" : "inv-item__main"}>
 					{handle ? <span className="inv-drag" data-drag-id={it.id} aria-hidden="true" title={t("sheet.dragItem", {name: it.name})}><Icon name="grip" size={16} /></span> : null}
 					{it.bag ? <button type="button" className="plain-btn inv-item__fold" aria-expanded={open} aria-label={t(open ? "sheet.bagClose" : "sheet.bagOpen", {name})} onClick={() => setBagOpen(it.id, !open)}>{open ? "▾" : "▸"}</button> : null}
-					<button className="rd__ref" onClick={() => setPopover({kind: "item", entity: idx.items.get(entry?.ref) || idx.baseitems.get(entry?.ref) || {name: it.name, source: it.source, entries: it.entries}})}>{name}</button> <SourceBadge source={it.source} />{it.dataName ? <span className="small muted inv-item__data"> {it.dataName}</span> : null}
+					<button className="rd__ref" onClick={() => setPopover({kind: "item", entity: idx.items.get(entry?.ref) || idx.baseitems.get(entry?.ref) || {name: it.name, source: it.custom ? null : it.source, entries: it.entries}})}>{name}</button>{it.custom ? null : <> <SourceBadge source={it.source} /></>}{it.dataName ? <span className="small muted inv-item__data"> {it.dataName}</span> : null}
 					{!readOnly && it.packSize ? <> <button type="button" className="inv-item__mark" aria-label={t("sheet.unpackOf", {name})} title={t("sheet.unpackHelp", {n: it.packSize})} onClick={() => {
 						const next = unpackEntry(char, idx, it.id);
 						if (next) update(next);
 						else toast(t("sheet.unpackFull"), "error");
 					}}><Icon name="bag" size={13} />{t("sheet.unpack")}</button></> : null}
-					{!readOnly && (it.custom || (it.bag && !it.dataBag)) ? <> <button type="button" className="inv-item__mark" aria-pressed={it.bag} aria-label={t("sheet.useAsBag", {name})} title={t("sheet.useAsBag", {name})} onClick={() => setInv(setBagMark(inv, it.id, !it.bag))}><Icon name="bag" size={13} />{t(it.bag ? "sheet.bag" : "sheet.markAsBag")}</button></> : null}
 					<Star kind="item" id={it.id} name={name} /> <DrinkButton item={it} sheet={sheet} roll={roll} change={change} />
 					{found && it.container ? <div className="small muted inv-item__info">{t("sheet.inBag", {name: bagNames.get(it.container)})}</div> : null}
 					{it.note ? <div className="small muted inv-item__info inv-item__note" title={it.note}>{it.note}</div> : null}
@@ -441,7 +440,7 @@ function InventoryTab ({char, sheet, update, change, setState, canEditState, rea
 				action={{
 					label: () => `+ ${t("common.add")}`,
 					onClick: r => {
-						setInv([...inv, {id: newItemId(), ref: r.key, qty: 1, equipped: false, attuned: false}]);
+						setInv([...inv, ...unpackNew([{id: newItemId(), ref: r.key, qty: 1, equipped: false, attuned: false}], idx, MAX_ENTRIES - inv.length)]);
 						setAdded(r.name);
 					},
 				}} />
@@ -478,8 +477,9 @@ function InventoryTab ({char, sheet, update, change, setState, canEditState, rea
 			const entry = itemDialog.entryId ? inv.find(e => e.id === itemDialog.entryId) : null;
 			if (itemDialog.entryId && !entry) return null;
 			const data = entry && !entry.custom ? resolveItem(idx, {...entry, name: undefined, weight: undefined}) : null;
-			return <ItemDialog key={itemDialog.entryId || "new"} entry={entry} data={data} onClose={() => setItemDialog(null)} onSave={fields => {
-				setInv(entry ? inv.map(e => (e.id === entry.id ? editEntry(e, fields) : e)) : [...inv, ownEntry(fields, newItemId())]);
+			return <ItemDialog key={itemDialog.entryId || "new"} entry={entry} data={data} canBeBag={!entry || Boolean(entry.custom || entry.bag)} onClose={() => setItemDialog(null)} onSave={fields => {
+				const edited = entry && inv.map(e => (e.id === entry.id ? editEntry(e, fields) : e));
+				setInv(edited ? (fields.bag === (entry.bag === true) ? edited : setBagMark(edited, entry.id, fields.bag)) : [...inv, ownEntry(fields, newItemId())]);
 				if (!entry) setAdded(fields.name.trim());
 				setItemDialog(null);
 			}} />;

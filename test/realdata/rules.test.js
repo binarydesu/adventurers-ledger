@@ -256,7 +256,7 @@ test("packs: every pack of the data unpacks, and its parts are items of the data
 	const sheet = evaluate(validateCharacter(out), idx).sheet;
 	const bag = sheet.inventory.find(i => i.name === "Backpack");
 	assert.equal(bag.bag, true);
-	assert.deepEqual(sheet.inventory.filter(i => i.container === bag.id).map(i => `${i.qty} ${i.name}`), ["1 Bedroll", "1 Mess Kit", "1 Tinderbox", "10 Torch", "10 Rations (1 day)", "1 Waterskin", "1 Hempen Rope (50 feet)"]);
+	assert.deepEqual(sheet.inventory.filter(i => i.id !== bag.id).map(i => `${i.qty} ${i.name}`), ["1 Bedroll", "1 Mess Kit", "1 Tinderbox", "10 Torch", "10 Rations (1 day)", "1 Waterskin", "1 Hempen Rope (50 feet)"]);
 	assert.equal(sheet.carry.weight, 59, "unpacking changes no weight");
 	// No pack leaves an entry that points into a bag where it cannot be.
 	for (const item of packs) {

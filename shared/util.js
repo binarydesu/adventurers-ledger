@@ -246,3 +246,6 @@ export function summarizeEntries (entries, max = 220) {
 	return end > max * 0.4 ? cut.slice(0, end + 1) : `${cut.replace(/\s+\S*$/, "")}…`;
 }
 
+
+/** The text with a capital letter at its start. */
+export const capital = text => text.charAt(0).toUpperCase() + text.slice(1);

@@ -448,7 +448,6 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .inv-item__fold { font-size: 16px; width: calc(var(--fold) - 4px); margin-right: 4px; padding: 0; }
 .inv-item__mark { display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; min-height: 22px; padding: 0 7px; font: inherit; font-size: 11px; color: var(--c-muted); background: none; border: 1px solid var(--c-border); border-radius: 11px; cursor: pointer; }
 .inv-item__mark .icon { fill: none; }
-.inv-item__mark[aria-pressed="true"] { color: var(--c-link); border-color: var(--c-link); background: var(--c-bg-alt); }
 .inv-table .inv-row--bag td { background: var(--c-bg-alt); }
 .inv-row--inside .inv-item { margin-left: 11px; padding-left: 24px; border-left: 2px solid var(--c-border); }
 .inv-table input.inv-qty { width: 64px; }
