@@ -1,6 +1,6 @@
 # A second test of the static table has a fixed wait (XS)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -26,3 +26,5 @@ comes in this time. On a very busy machine, the message can come later.
 
 - The test did not fail in 15 runs on a busy machine.
 - This finding comes from the work on ticket 01.
+- The test waits until the player has the answer of the table. It passed 12 times at the same time on a busy machine.
+- The test fails when the app forgets what it has not shown yet (`unseen` in `tables.js`).
