@@ -282,8 +282,12 @@ test("a change of the table is not lost when the player takes an own change back
 	await gm.api("POST", `${base}/treasury/split`, {});
 	await held;
 	await setCoins(player, hero.id, 4);
+	// The player keeps the version that the table told last, so a new one means that the answer came in.
+	const known = () => [...player.db.rows.values()].find(r => r.key.startsWith("tables/") && r.doc).doc.characters[hero.id].version;
+	const old = known();
 	release();
-	await wait(100);
+	await until(() => known() !== old, "the answer of the table");
+	assert.equal(await coins(player, hero.id), 4, "the own change stays");
 	await setCoins(player, hero.id, 5);
 	await until(async () => await coins(player, hero.id) === 15, "the coins of the split");
 	assert.equal(await coins(gm, hero.id), 15);
