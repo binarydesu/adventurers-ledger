@@ -1,0 +1,35 @@
+# The Psi Warrior of the 2024 rules has no counter for the Psionic Energy Dice (S)
+
+**Status:** ready-for-agent
+
+**Category:** bug
+
+**Blocked by:** None
+
+**Value:** The player counts the dice on the sheet.
+
+**Problem:** The number of dice stands in a table in the text of "Psionic Power". No source of the counters reads it.
+
+**Reproduce:** Build a fighter of level 3 with the subclass Psi Warrior (2024 rules).
+
+Result: The counters are only Second Wind, Action Surge and Telekinetic Movement.
+
+**Data:** Yes. Checked with a local 5etools copy, version 2.42.0.
+
+**Build:** Give the counter: the number of dice for the level, one back on a short rest, all back on a long rest.
+Check the Soulknife of the 2024 rules too.
+
+**Accept when:**
+
+- The Psi Warrior and the Soulknife of the 2024 rules have the counter with the correct number at each level.
+- The subclasses of the 2014 rules keep their counters and ids.
+- The sheet names the size of the die, if other counters of this kind do it.
+
+**Start:** `RESOURCE_COLUMNS` and `FEATURE_RESOURCES` in `shared/engine/curated.js`, `buildCounters` in
+`shared/engine/counters.js`.
+
+## Comments
+
+2026-12-25:
+
+- This finding comes from the work on `.scratch/evaluate-audit/issues/22-features-behind-two-references.md`.

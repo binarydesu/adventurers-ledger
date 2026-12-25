@@ -7,7 +7,7 @@
 - The sheet shows resistances, senses and speeds that a class or subclass feature always gives, also when only its text says so. This works for homebrew too. If you added such a speed by hand as a custom modifier, remove it, because it now counts twice.
 - The sheet has a counter for each class or subclass feature whose text clearly says how often you can use it, and a rest gives the uses back. This works for homebrew too. If you added such a counter by hand, you can delete it.
 - The Foundry VTT export has the uses of features and free spells: the maximum, the spent uses and the rest that gives them back. The import reads the spent uses. Nobody tested this in a running Foundry yet.
-- The ki, focus and sorcery points and the charges of magic items go to Foundry and back too. The initiative in Foundry has the bonuses of the sheet.
+- The ki, focus and sorcery points and the charges of magic items go to Foundry and back too. The initiative in Foundry has the bonuses of the sheet. The speed and the hit points go there without exhaustion and conditions, because Foundry counts these itself.
 - The admin can block a single magic variant, such as "+1 Weapon". A 5etools blocklist can do this too. The treasure tables then do not name its items.
 - You can add resistances and immunities by hand on the "Modifiers" tab, for what the app does not know. They count like the ones from the data.
 - The warning about the prerequisite of a feat says when only an item gives the score, and what to do after a tome raised it for ever.
@@ -17,6 +17,10 @@
 
 - A feat that the DM gives now opens its list of options, and you can choose from it. The same is true for a feat that an optional feature gives.
 - An optional feature from the part "From your DM" now opens its own list of options and its choice of a feat.
+- Features of a subclass that only the text of another feature names now count, in 46 subclasses. The 2024 bard of the College of Dance has the correct armor class, and the 2024 shadow monk has darkvision. The box "Actions" shows more of these features.
+- The sheet shows immunities that stand only in the text of a class or subclass feature.
+- The artificer of the 2024 rules gets uses of Flash of Genius back on a short rest from level 14.
+- A homebrew subclass gives the feats of the levels before the player chooses it.
 - A second class without spell slots at its level no longer lowers the spell slots of a multiclass character, for example paladin 5 with ranger 1 in the 2014 rules. In a 2024 character, a 2014 class without spell slots at its level no longer adds slots.
 - A magic item that you use now gives its immunities to damage and conditions. The sheet, the print view, the PDF and the Foundry export show them. The print view did not show any immunities before.
 - A class that gives weapons by property now gives the proficiency with each of the properties, and with simple and martial weapons if it names both.
