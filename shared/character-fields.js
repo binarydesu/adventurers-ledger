@@ -18,11 +18,11 @@ const MAPS = [
 	"state.hitDiceUsed", "state.slotsUsed", "state.resourcesUsed", "state.companionHp",
 ];
 /** Lists of objects with an id. Each entry is a field. */
-const LISTS = ["inventory", "customModifiers", "customResources", "effects", "companions", "journal", "state.concentrationChecks"];
+const LISTS = ["inventory", "customModifiers", "customDefenses", "customResources", "effects", "companions", "journal", "state.concentrationChecks"];
 /** Lists of plain texts without a fixed order. Each text is a field with the value true. */
 const SETS = ["favorites", "state.conditions", "state.activeEffects"];
 /** The order of these lists is a field of its own: "order:inventory" has the ids. */
-const ORDERED = ["inventory", "customModifiers", "customResources", "effects", "companions", "journal"];
+const ORDERED = ["inventory", "customModifiers", "customDefenses", "customResources", "effects", "companions", "journal"];
 
 const KINDS = new Map([
 	...WHOLE.map(g => [g, "whole"]), ...MAPS.map(g => [g, "map"]), ...LISTS.map(g => [g, "list"]), ...SETS.map(g => [g, "set"]),

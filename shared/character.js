@@ -7,6 +7,7 @@ import {cleanWeight} from "./engine/own-items.js";
 import {ACTION_TYPES} from "./engine/actions.js";
 import {counterOwner} from "./engine/counters.js";
 import {FAVORITE_RE} from "./engine/favorites.js";
+import {isDefense} from "./engine/own-defenses.js";
 import {cleanCrest} from "./crest.js";
 import {PICTURES, cleanAvatar} from "./avatar.js";
 import {MAX_XP} from "./leveling.js";
@@ -24,6 +25,7 @@ export const LIMITS = Object.freeze({
 	pools: 200,
 	poolItems: 200,
 	customModifiers: 100,
+	customDefenses: 60,
 	effects: 40,
 	favorites: 60,
 	effectChanges: 12,
@@ -359,6 +361,15 @@ export function validateCharacter (input) {
 		return {id: str(m.id, 40, `customModifiers[${i}].id`, {allowNull: false}), target: m.target, value: int(m.value, -99, 99, `customModifiers[${i}].value`), note: str(m.note ?? null, LIMITS.shortText, `customModifiers[${i}].note`)};
 	});
 
+	// Only a character with own resistances or immunities gets the field.
+	if (c.customDefenses != null) {
+		if (!Array.isArray(c.customDefenses)) throw new ValidationError("must be an array", "customDefenses");
+		if (c.customDefenses.length > LIMITS.customDefenses) throw new ValidationError("too many resistances and immunities", "customDefenses");
+		const defenses = c.customDefenses.map((e, i) => validateDefense(e, `customDefenses[${i}]`));
+		if (new Set(defenses.map(e => e.id)).size !== defenses.length) throw new ValidationError("duplicate id", "customDefenses");
+		if (defenses.length) out.customDefenses = defenses;
+	}
+
 	if (Array.isArray(c.favorites)) {
 		if (c.favorites.length > LIMITS.favorites) throw new ValidationError("too many favorites", "favorites");
 		const favorites = [...new Set(c.favorites.filter(f => typeof f === "string" && FAVORITE_RE.test(f)))];
@@ -406,6 +417,14 @@ export function validateCharacter (input) {
 	const size = JSON.stringify(out).length;
 	if (size > LIMITS.documentBytes) throw new ValidationError("character too large", "document");
 	return out;
+}
+
+/** A resistance or an immunity that the player added: its kind, a damage type or a condition, and a note. */
+function validateDefense (e, path) {
+	if (!isObj(e)) throw new ValidationError("invalid resistance or immunity", path);
+	if (typeof e.id !== "string" || !NOTE_ID_RE.test(e.id)) throw new ValidationError("invalid id", `${path}.id`);
+	if (!isDefense(e.kind, e.value)) throw new ValidationError("unknown damage type or condition", path);
+	return {id: e.id, kind: e.kind, value: e.value, note: str(e.note ?? null, LIMITS.shortText, `${path}.note`)};
 }
 
 /** An effect that the player switches on and off: a name, when it ends, and what it changes. */

@@ -209,7 +209,7 @@ function readHint (flag, name, notes) {
 	try {
 		return validateCharacter({
 			...newCharacter({name}), ruleset: flag.ruleset, abilities: flag.abilities, species: {key: flag.species}, background: {key: flag.background, customName: flag.backgroundCustomName},
-			levels: flag.levels, subclasses: flag.subclasses, choices: flag.choices, pools: flag.pools, copiedSpells: flag.copiedSpells, customModifiers: flag.customModifiers, effects: flag.effects, customResources: flag.customResources,
+			levels: flag.levels, subclasses: flag.subclasses, choices: flag.choices, pools: flag.pools, copiedSpells: flag.copiedSpells, customModifiers: flag.customModifiers, customDefenses: flag.customDefenses, effects: flag.effects, customResources: flag.customResources,
 		});
 	} catch (e) {
 		if (!(e instanceof ValidationError)) throw e;
@@ -409,6 +409,7 @@ export function importFoundryActor (raw, idx, opts = {}) {
 	if (hint) {
 		char.customModifiers = hint.customModifiers;
 		char.customResources = hint.customResources;
+		if (hint.customDefenses) char.customDefenses = hint.customDefenses;
 		if (hint.effects) char.effects = hint.effects;
 		if (hint.copiedSpells) char.copiedSpells = hint.copiedSpells;
 	}

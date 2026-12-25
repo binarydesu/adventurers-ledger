@@ -3457,6 +3457,44 @@ test("spells and features: filter chips and the feature search", async () => {
 	await expect(page.getByText("No feature has")).toBeVisible();
 });
 
+test("custom resistances: added on the Modifiers tab, they change the damage, stand on paper, and go again", async () => {
+	await importCharacter({
+		...newCharacter({ruleset: "2024", name: "Hardy Hana"}), species: {key: "testling|tst"}, levels: [{class: "fighter|tst", hp: null}],
+	});
+	const sheet = page.url();
+	await page.getByRole("tab", {name: "Modifiers"}).click();
+	const panel = page.locator(".panel", {hasText: "Custom resistances and immunities"});
+	const add = async (kind, value, note) => {
+		await panel.getByLabel("Resistance or immunity").selectOption(kind);
+		await panel.getByLabel("Damage type or condition").selectOption(value);
+		await panel.getByLabel("Reason").fill(note);
+		await panel.getByRole("button", {name: "Add"}).click();
+	};
+	await add("Resistance", "Cold", "From the land");
+	await add("Immunity to damage", "Acid", "");
+	await add("Immunity to a condition", "Poisoned", "");
+	await expect(panel.getByRole("listitem")).toHaveText([/^Resistance: Cold \(From the land\)/, /^Immunity to damage: Acid/, /^Immunity to a condition: Poisoned/]);
+	await panel.getByLabel("Resistance or immunity").selectOption("Resistance");
+	await expect(panel.getByLabel("Damage type or condition").getByRole("option", {name: "Cold"})).toHaveCount(0);
+
+	const hp = page.getByLabel("Current", {exact: true});
+	const full = Number(await hp.inputValue());
+	await hp.fill("5");
+	await page.getByRole("button", {name: "Cold: −2"}).click();
+	await expect(hp).toHaveValue(String(full - 2));
+
+	await page.goto(sheet.replace(/\/sheet.*$/, "/print"));
+	await expect(page.locator(".print")).toContainText("Resistances: cold");
+	await expect(page.locator(".print")).toContainText("Immunities: acid, poisoned");
+	await page.goto(sheet);
+	await expect(page.locator(".skills-panel")).toContainText("Resistances: Cold");
+	await page.getByRole("tab", {name: "Modifiers"}).click();
+	await panel.getByRole("button", {name: "Remove: Resistance: Cold"}).click();
+	await expect(panel.getByRole("listitem")).toHaveCount(2);
+	await expect(page.locator(".skills-panel")).not.toContainText("Resistances:");
+	await expect(page.locator(".skills-panel")).toContainText("Immunities: Acid, Poisoned");
+});
+
 test("print view renders", async () => {
 	await page.goto("/#/");
 	await (await cardMenu(page.locator(".card", {hasText: "Ser Test"}), "Print")).click();

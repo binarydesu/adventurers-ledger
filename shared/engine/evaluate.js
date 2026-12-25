@@ -20,6 +20,7 @@ import {packParts} from "./packs.js";
 import {healingDice, weaponAmmo} from "./consumables.js";
 import {activeEffects, conditionRules, effectValues, rollMods} from "./roll-mods.js";
 import {plainName} from "./data-check.js";
+import {ownDefenses} from "./own-defenses.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -1491,6 +1492,7 @@ export class Evaluation {
 			this.processFeatQueue();
 		}
 		this.processInventory();
+		for (const {kind, value} of ownDefenses(this.char)) this[kind].add(value);
 		this.computeAbilities();
 		this.checkBaseScores();
 		this.collectNamedEffects();
