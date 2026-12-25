@@ -8,6 +8,16 @@
 - A second class without spell slots at its level no longer lowers the spell slots of a multiclass character, for example paladin 5 with ranger 1 in the 2014 rules. In a 2024 character, a 2014 class without spell slots at its level no longer adds slots.
 - A magic item that you use now gives its immunities to damage and conditions. The sheet, the print view, the PDF and the Foundry export show them. The print view did not show any immunities before.
 - A class that gives weapons by property now gives the proficiency with each of the properties, and with simple and martial weapons if it names both.
+- The order of the inventory no longer changes an ability score. The bonuses of items count first, then the highest fixed score. A bonus stops at the maximum that the text of the item names.
+- An item that sets a speed, gives a speed as fast as walking, or adds to another speed than walking now changes the sheet. The sheet shows this speed all the time, also when the item gives it only for a time.
+- An item bonus to ability checks now counts for the initiative.
+- Natural armor also counts beside worn armor when the text of the species allows it.
+- A character with "Unarmored Defense" from two classes uses only the one that came first.
+- The two-handed damage of a monk weapon uses the martial arts die when it is better.
+- In the 2024 rules, level 19 offers the other feats beside the epic boons. An "Ability Score Improvement" at character level 19 or higher also offers epic boons.
+- The prerequisite of a feat uses the ability scores that the character has before the feat. The feat itself, items, active effects and later levels no longer count, so the sheet can show a new warning.
+- An option that opens a list of its own keeps its choices when you remove another option. Choose again once in such a list: the app does not take over the old choice.
+- A homebrew subclass gives its features also at levels where the class has no place for them. The sheet names a feature whose level comes before the choice of the subclass.
 
 ## 0.4.0 (2026-12-25)
 
