@@ -1,6 +1,6 @@
 # The Foundry export has no bonus to the initiative (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -32,3 +32,5 @@ Result: The sheet has +7. `system.attributes.init` is not in the file.
 2026-12-25:
 
 - This finding comes from the work on `.scratch/evaluate-audit/issues/07-check-bonus-misses-initiative.md`.
+- The file has `system.attributes.init.bonus`. Foundry adds the Dexterity modifier and the exhaustion of the 2024 rules
+  by itself, so the bonus has only the rest. The tests are in `test/unit/foundry-more.test.js`.

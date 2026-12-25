@@ -8,7 +8,7 @@ The code is in `shared/foundry.js` (export) and `shared/foundry-import.js` (impo
 
 - Game system: `dnd5e` 6.1.1 (released 2026-11-16). It needs Foundry VTT v14.
 - The system 5.3.x line (Foundry v13) reads the same file. The export uses the field forms that both lines accept.
-  The 6.x data models migrate the older forms (`movement.walk`, `senses.darkvision`, `ac.calc: "flat"`) when they load an actor.
+  The 6.x data models migrate the older forms (`movement.walk`, `senses.darkvision`, `ac.calc: "flat"`, `init.bonus`) when they load an actor.
 - The field names come from the system source at tag `release-6.1.1` (see Sources).
   Nobody tested the file in a running Foundry yet. See "Open points".
 
@@ -34,6 +34,7 @@ Foundry reads it with "Import Data" in the context menu of an actor.
 | `system.attributes.hp` | `max` is the computed maximum, `value` and `temp` are the play state |
 | `system.attributes.ac` | `calc: "flat"` with the computed armor class |
 | `system.attributes.movement`, `senses` | Speeds and senses in feet. A speed or a sense of 0 is not in the file, but a walking speed of 0 is |
+| `system.attributes.init.bonus` | The bonus to the initiative as text, only if there is one. See "Initiative" |
 | `system.attributes.death`, `inspiration`, `exhaustion` | Play state |
 | `system.attributes.spellcasting` | Spellcasting ability of the first caster class |
 | `system.spells.spell1` to `spell9`, `pact` | `override` is the slot count, `value` is what is left |
@@ -57,6 +58,20 @@ The class item has no advancement. Foundry therefore asks for no choices when it
 The hit point maximum and the armor class are fixed numbers, not formulas.
 The token has a width, a height and a depth. The file names no core version, so Foundry migrates it like old data. One
 migration computes the depth from the width and the height. Without these numbers, Foundry 14 refuses the actor.
+
+### Initiative
+
+Foundry computes the initiative (`prepareInitiative` in `module/data/actor/templates/attributes.mjs`). It adds the
+Dexterity modifier and the bonus of the actor. A world with the 2024 rules also takes 2 off for each level of exhaustion.
+The bonus in the file is the initiative of the sheet without these two parts. It has feats, class features, items, custom
+modifiers and active effects of the player as one number.
+
+- Foundry adds the Alert feat, Jack of All Trades and Remarkable Athlete only when the actor has a flag for them
+  (`flags.dnd5e`). The file has no such flag and no active effect, so nothing counts twice. If a player replaces an
+  item of the file with one of a Foundry compendium, the player must correct the bonus.
+- Version 5.3 stores the bonus in `init.bonus`. Version 6.x moves it to `init.roll.bonus`
+  (`module/data/actor/templates/common.mjs`).
+- The importer does not read the bonus. The feats, the items and the custom modifiers of the flag give it again.
 
 ### Uses of features
 
@@ -125,6 +140,7 @@ The report lists names without a match, for class, subclass, species, background
 - Charges of items.
 - Ability score increases of a file without the flag. Foundry stores the final score.
   The importer keeps it as the base score. The decisions for increases stay open, and the report says so.
+- A bonus to the initiative of a file without the flag. The importer cannot tell whether a feat gave it.
 - Foundry compendium links. All items are plain copies without a source id.
 
 ## Sources

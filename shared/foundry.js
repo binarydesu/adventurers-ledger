@@ -374,6 +374,8 @@ export function exportFoundryActor (char, result, idx) {
 
 	const movement = {units: "ft", ...(walk === null ? {} : {walk})};
 	for (const k of ["burrow", "climb", "fly", "swim"]) if (Number(sheet.speed[k]) > 0) movement[k] = Number(sheet.speed[k]);
+	// Foundry adds the Dexterity modifier, and it takes exhaustion of the 2024 rules off. The bonus has all the rest.
+	const initBonus = sheet.initiative - sheet.mod.dex + (ruleset === "2024" ? 2 * sheet.exhaustion : 0);
 	const senses = {units: "ft", special: ""};
 	for (const [k, v] of Object.entries(sheet.senses)) if (SENSE_KEYS.has(k) && Number(v) > 0) senses[k] = Number(v);
 
@@ -415,6 +417,7 @@ export function exportFoundryActor (char, result, idx) {
 				death: {success: Number(st.deathSaves?.success) || 0, failure: Number(st.deathSaves?.fail) || 0},
 				inspiration: Boolean(st.inspiration),
 				exhaustion: Math.max(0, Number(st.exhaustion) || 0),
+				...(initBonus ? {init: {bonus: String(initBonus)}} : {}),
 				movement, senses,
 				spellcasting: firstCaster?.ability || "",
 				attunement: {max: sheet.attunement.max},

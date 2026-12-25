@@ -55,4 +55,7 @@ Steps for the person, with `dnd5e` 6.1.1 on Foundry v14:
 7. Spend one use of Second Wind. Export the actor from Foundry and load the file in the app. The sheet shows one spent use.
 8. Do steps 2 to 6 again with a character that has a free spell from a feature. Cast the spell from its item. One cast
    spends one use.
-9. If all steps pass, set the status to `done` and correct "Target version" and "Open points" in `docs/FOUNDRY.md`.
+9. Make a character with Dexterity 14 and a custom modifier of 5 for the initiative. Export and import it as in steps 2
+   and 3. Foundry shows an initiative of +7. A roll in a combat adds 7. With one level of exhaustion and the 2024 rules,
+   both programs show +5.
+10. If all steps pass, set the status to `done` and correct "Target version" and "Open points" in `docs/FOUNDRY.md`.
