@@ -9,6 +9,9 @@ import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 import {exportFoundryActor} from "../../shared/foundry.js";
 import {importFoundryActor} from "../../shared/foundry-import.js";
+import {entryCharges} from "../../shared/foundry-uses.js";
+import {resolveItem} from "../../shared/engine/items.js";
+import {parseDice} from "../../shared/dice.js";
 
 const dir = process.env.FIVETOOLS_DIR;
 const opts = {skip: dir ? false : "FIVETOOLS_DIR is not set"};
@@ -35,4 +38,30 @@ test("the points of a monk and of a sorcerer are at their feature, and come back
 		assert.deepEqual(importFoundryActor(actor, idx).char.state.resourcesUsed, {[id]: 2}, cls);
 		assert.equal(file(at(1)).items.some(i => i.name === feature), false, cls);
 	}
+});
+
+test("every item with charges has them in the file, in a type that has uses in Foundry, and they come back", opts, () => {
+	const keys = [...idx.items.keys()].filter(key => entryCharges({id: "a", qty: 1}, resolveItem(idx, {ref: key})));
+	assert.ok(keys.length > 100, `${keys.length} items with charges`);
+	const c = newCharacter({ruleset: "2024", name: "Cara"});
+	for (let at = 0; at < keys.length; at += 100) {
+		const part = keys.slice(at, at + 100);
+		const inventory = part.map((ref, i) => ({id: `i${i}`, ref, qty: 1, equipped: false, attuned: i % 2 === 0, notes: null}));
+		const actor = file(validateCharacter({...c, inventory, state: {...c.state, resourcesUsed: Object.fromEntries(part.map((_, i) => [`item:i${i}`, 1]))}}));
+		for (const item of actor.items) {
+			assert.ok(["weapon", "equipment", "tool", "consumable"].includes(item.type), `${item.name}: ${item.type}`);
+			assert.equal(item.system.uses.spent, 1, item.name);
+			for (const {type, formula} of item.system.uses.recovery) if (type === "formula") parseDice(formula);
+		}
+		const {char} = importFoundryActor(actor, idx);
+		assert.deepEqual(char.inventory.map(e => char.state.resourcesUsed[`item:${e.id}`]), part.map(() => 1));
+	}
+});
+
+test("a wand has the charges and the recovery of its text", opts, () => {
+	const c = newCharacter({ruleset: "2024", name: "Cara"});
+	const inventory = [{id: "w", ref: "wand of magic missiles|xdmg", qty: 1, equipped: true, attuned: false, notes: null}];
+	const [wand] = file(validateCharacter({...c, inventory, state: {...c.state, resourcesUsed: {"item:w": 2}}})).items;
+	assert.deepEqual([wand.type, wand.system.type.value], ["equipment", "wand"]);
+	assert.deepEqual(wand.system.uses, {max: "7", spent: 2, recovery: [{period: "dawn", type: "formula", formula: "1d6+1"}]});
 });

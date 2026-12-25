@@ -1,6 +1,6 @@
 # The Foundry export has no charges of items (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -35,3 +35,5 @@ Result: The sheet has a counter of 7. The item in the file has no `system.uses`.
 
 - Ticket 02 leaves out these charges on purpose. Its test in a running Foundry is open. Do this ticket after that
   test, or test both together.
+- The items have `system.uses`, and the import reads the spent charges for each entry. Foundry has no uses for the type
+  `loot`, so an item with charges is now `equipment`. The steps for the running Foundry are in ticket 02.

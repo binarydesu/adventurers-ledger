@@ -49,6 +49,7 @@ Foundry reads it with "Import Data" in the context menu of an actor.
 | Item `spell` | Level, school, casting time, range, duration, components, `method`, `prepared` |
 | `system.uses` of an item `feat` or `spell` | The counter of the feature or of the free spell. See "Uses of features" |
 | Items `weapon`, `equipment`, `tool`, `consumable`, `loot` | Inventory with quantity, weight, price, `equipped`, `attuned` |
+| `system.uses` of an item of the inventory | The charges of the item. See "Charges of items" |
 | Item `container` | Bags, with capacity and `weightlessContents`. The contents point to it with `system.container` |
 
 A bag that is also a weapon or armor keeps that type. The export does not put its contents into it.
@@ -99,6 +100,29 @@ text, not a formula. `spent` is the number of spent uses, from 0 to the maximum.
 - An item has one counter, and a counter goes to one item. The first counter of the sheet wins.
 - A counter without an item and a counter without a limit are not in the file.
 
+### Charges of items
+
+An item of the inventory with charges has `system.uses` too: `max` is the number of charges, and `spent` is the number
+of spent charges.
+
+| Item gets charges back | `recovery` |
+|---|---|
+| At dawn | `dawn`, with the number or the dice of the data as `formula`, or with `recoverAll` |
+| At dusk | `dusk`, in the same way |
+| At midnight | `day`, in the same way. Foundry has no period for midnight |
+| On a short or a long rest | `sr` or `lr` with `recoverAll` |
+| Never by itself, or in a special way | An empty list |
+
+- Foundry gives `day`, `dawn` and `dusk` back at a long rest with a new day (`_getRestItemUsesRecovery` in
+  `module/documents/actor/actor.mjs`). A world with the calendar of version 6 can do it when the time goes on.
+- The Foundry types `loot` and `container` have no uses (`module/data/item/loot.mjs`, `container.mjs`). An item with
+  charges that would be `loot` is therefore `equipment` of the type `wand`, `rod`, `ring`, `wondrous` or `trinket`
+  (`miscEquipmentTypes` in `module/config.mjs`). The importer reads both types in the same way.
+- A bag with charges stays a container. Its charges are in the file, but Foundry drops them.
+- An item that needs attunement has its charges in the file also when it is not attuned. The sheet shows no counter then.
+- A stack is one item with one counter. Two items with the same name have their own charges.
+- The importer takes the number of charges from the data of this app, not from the file.
+
 ### The flag of this app
 
 The actor has a flag `flags["adventurers-ledger"]`. Foundry ignores it. It holds the decisions of the character:
@@ -123,7 +147,7 @@ It never copies keys from the file, so a key such as `__proto__` has no effect.
 4. Without the flag, the importer answers open decisions with names that the actor lists: skills, languages,
    feats, spells, expertise and weapon masteries. A feat that another pick already grants does not fill a second decision.
 5. Inventory items match by name against base items and magic items. An unknown item becomes a custom item (name, quantity, weight).
-6. Play state (hit points, death saves, inspiration, exhaustion, spell slots, hit dice, spent uses) goes into the character state.
+6. Play state (hit points, death saves, inspiration, exhaustion, spell slots, hit dice, spent uses, spent charges) goes into the character state.
    Spent uses come from `system.uses.spent`. The importer finds the counter of an item with the rule of the export, also
    in a file without the flag. The maximum comes from the rules of this app, not from the file.
 7. `validateCharacter` checks the result. The server checks it again when it saves the character.
@@ -140,7 +164,6 @@ The report lists names without a match, for class, subclass, species, background
 - Tool proficiencies, bastions, favorites, group and vehicle actors, conditions, concentration.
 - Counters that have no feature item in the file, for example those of the first feature of a subclass. An import then
   starts with no spent uses for them.
-- Charges of items.
 - Ability score increases of a file without the flag. Foundry stores the final score.
   The importer keeps it as the base score. The decisions for increases stay open, and the report says so.
 - A bonus to the initiative of a file without the flag. The importer cannot tell whether a feat gave it.
@@ -150,13 +173,14 @@ The report lists names without a match, for class, subclass, species, background
 
 - https://github.com/foundryvtt/dnd5e/releases (releases 5.x and 6.x, Foundry version notes)
 - https://github.com/foundryvtt/dnd5e/tree/release-6.1.1/module/data (data models of actors and items)
-- https://github.com/foundryvtt/dnd5e/blob/release-6.1.1/module/config.mjs (skill, language, trait and spell keys, rest types and recovery periods)
+- https://github.com/foundryvtt/dnd5e/blob/release-6.1.1/module/config.mjs (skill, language, trait and spell keys, rest types, recovery periods and equipment types)
 - https://github.com/foundryvtt/dnd5e/blob/release-6.1.1/module/data/shared/uses-field.mjs (fields and recovery of uses)
 
 ## Open points
 
 - A test in a running Foundry v13 and v14 is still open. Check the import of each item type and the slot counts.
-  Check also that a short and a long rest give the uses of features back.
+  Check also that a short and a long rest give the uses of features and the charges of items back. The steps are in
+  `.scratch/foundry-export/issues/02-export-the-uses-of-features.md`.
 - Spell activities and weapon damage would make items rollable in Foundry. They need a mapping of the 5etools damage and save data.
 - The importer cannot tell which source gave a skill or a language. It fills decisions with the first fit.
 

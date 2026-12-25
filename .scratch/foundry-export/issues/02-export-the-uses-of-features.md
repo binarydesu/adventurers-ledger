@@ -60,4 +60,9 @@ Steps for the person, with `dnd5e` 6.1.1 on Foundry v14:
    both programs show +5.
 10. Do steps 2 to 6 again with a level 5 monk and a level 5 sorcerer that have spent two points. "Monk's Focus" and
     "Font of Magic" have 3 of 5 uses. A short rest gives the points of the monk back, and a long rest those of both.
-11. If all steps pass, set the status to `done` and correct "Target version" and "Open points" in `docs/FOUNDRY.md`.
+11. Give a character two Wands of Magic Missiles. Spend two charges of the first one and five charges of the second one.
+    Export and import the character. The wands have 5 of 7 and 2 of 7 charges. Take a long rest with a new day. Foundry
+    rolls 1d6 + 1 for each wand and gives the charges back.
+12. Export this actor from Foundry and load the file in the app. Each wand has the spent charges of Foundry.
+13. Give a character a custom modifier of -99 for the speed. Export and import it. Foundry shows a walking speed of 0.
+14. If all steps pass, set the status to `done` and correct "Target version" and "Open points" in `docs/FOUNDRY.md`.

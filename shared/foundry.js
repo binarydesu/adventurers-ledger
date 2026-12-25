@@ -5,7 +5,7 @@
 import {ABILITIES, SKILLS, stripTags, entKey} from "./util.js";
 import {resolveItem, itemTypeCode, propertyCodes, isArmor, isShield, itemLabel} from "./engine/items.js";
 import {spentUses} from "./engine/counters.js";
-import {placeCounters, usesField} from "./foundry-uses.js";
+import {chargesField, entryCharges, placeCounters, usesField} from "./foundry-uses.js";
 
 /** The Foundry dnd5e release that the field names follow (Foundry v14). The importer also reads 5.x (Foundry v13) files. */
 export const FOUNDRY_TARGET = Object.freeze({system: "dnd5e", systemVersion: "6.1.1", foundry: "14"});
@@ -45,6 +45,8 @@ function prototypeToken (name, size) {
 const DAMAGE_TRAITS = new Set(["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"]);
 const CONDITION_TRAITS = new Set(["blinded", "charmed", "deafened", "diseased", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"]);
 const SENSE_KEYS = new Set(["darkvision", "blindsight", "tremorsense", "truesight"]);
+/** The equipment types of the dnd5e system for items with charges. */
+const CHARGED_TYPES = Object.freeze({WD: "wand", RD: "rod", RG: "ring"});
 const CASTER_PROGRESSION = Object.freeze({"full": "full", "1/2": "half", "1/3": "third", "artificer": "artificer", "pact": "pact"});
 
 const IMG_ACTOR = "icons/svg/mystery-man.svg";
@@ -328,6 +330,7 @@ export function exportFoundryActor (char, result, idx) {
 		if (!entry.custom && entry.notes) physical.description = {...physical.description, value: `${textToHtml(entry.notes)}${physical.description.value}`};
 		const label = itemLabel(item);
 		const place = places.get(entry.id);
+		const charges = entryCharges(entry, item);
 		const custom = entry.custom ? {description: {value: textToHtml(entry.custom.description || ""), chat: ""}, source: {book: "", page: "", custom: "", license: "", rules: ruleset}} : {};
 		// A bag that is also a weapon or armor keeps that type. Its contents then stay outside.
 		if (place?.bag && (entry.custom || !(item.weapon || ["M", "R"].includes(code) || isArmor(item) || isShield(item)))) {
@@ -346,10 +349,14 @@ export function exportFoundryActor (char, result, idx) {
 			add("tool", label, {...physical, type: {value: {GS: "game", AT: "art", INS: "music", T: ""}[code], baseItem: ""}, properties: magic}, flags, IMG_ITEM, `item|${entry.id}`);
 		} else if (["P", "SC", "A", "AF"].includes(code)) {
 			add("consumable", label, {...physical, type: {value: {P: "potion", SC: "scroll", A: "ammo", AF: "ammo"}[code], subtype: ""}, properties: magic}, flags, IMG_ITEM, `item|${entry.id}`);
+		} else if (charges) {
+			// Foundry has no uses for the type "loot".
+			add("equipment", label, {...physical, type: {value: CHARGED_TYPES[code] || (item.wondrous ? "wondrous" : "trinket"), baseItem: ""}, properties: magic}, flags, IMG_ITEM, `item|${entry.id}`);
 		} else {
 			add("loot", label, {...physical, type: {value: "gear", subtype: ""}, properties: magic}, flags, IMG_ITEM, `item|${entry.id}`);
 		}
 		// Each branch added exactly one item.
+		if (charges) items[items.length - 1].system.uses = chargesField(charges, item, char.state);
 		if (place?.container) contained.push([items[items.length - 1], place.container]);
 	}
 	for (const [foundryItem, bagId] of contained) {
