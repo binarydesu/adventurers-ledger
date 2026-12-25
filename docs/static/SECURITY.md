@@ -59,4 +59,4 @@ The design assumes these actors:
 - The characters, the parties and the keys of the players are in the browser storage of the 5etools site. Every script of that site can read them.
 - Whoever has the invite link can join. Send it only to your players, and make a new link when it got into other hands.
 - The browsers at a table learn the internet address of each other. The broker of PeerJS learns the addresses and the time, but not the content.
-- The file of "Save all to a file" is not encrypted. It holds the journals of your characters.
+- The file of "Save all to a file" is not encrypted. It holds the journals of your characters, and the hidden notes, the encounters and the prepared loot of your parties. Do not give it to your players. It has no invite link and no keys of players.

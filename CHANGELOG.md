@@ -12,6 +12,8 @@
   - It works without a connection when the site has built its service worker with the page.
   - `node scripts/package-site.mjs` makes a zip for the folder of a 5etools site.
   - The files of the page have fixed names. Before you unpack a new zip over an older one, delete the old folders `js/ledger` and `css/ledger`.
+- In the static edition and in the hosted edition, "Save all to a file" also saves the parties of the DM: the rules, the treasury, the prepared loot, the encounters and the notes. The keys and the characters of the players are not in the file. After you load a party in another browser, each player leaves the party and joins again with the new invite link.
+- A release on GitHub also has the zip of the static edition.
 - A prototype of a hosted edition: the Ledger as a page of its own on any web server, for example GitHub Pages, without a server and without a 5etools site around it. `npm run build:hosted` builds it. See `docs/hosted/README.md`.
   - The page has no game content. On the first start, each person enters the address of a 5etools copy or picks a ZIP file of one. The link of a public GitHub repository works as an address too. The app keeps only the rules data of a ZIP file, in the browser.
   - The new page "Game data" changes the source, adds homebrew files and saves all characters to a file. Homebrew comes from your device, from the address of a file, or from the list of a homebrew repository on GitHub. One button loads all partner content of the repository. It also works when the source is gone.

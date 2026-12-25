@@ -301,10 +301,12 @@ export default {
 
 	// Roster
 	// The static edition: a page of a 5etools site, without a server.
-	"local.note": "Your characters are only in this browser. If you clear its data, they are gone. Save them to a file from time to time. Parties are not in the file.",
+	"local.note": "Your characters are only in this browser. The same is true for the parties that you run as the DM. If you clear its data, they are gone. Save them to a file from time to time. The characters of your players are not in the file.",
 	"local.save": "Save all to a file",
 	"local.restore": "Load from a file",
-	"local.restored": "{added} added, {updated} updated, {kept} kept as they are.",
+	"local.restored": "Characters: {added} added, {updated} updated, {kept} kept as they are.",
+	"local.restoredParties": "Parties: {added} added, {updated} updated, {kept} kept as they are.",
+	"local.rejoin": "To play on with a party that was added, open its table and send your players the new invite link. A player who was in the party leaves it first and then opens the link.",
 	"local.tooLarge": "The file is too large.",
 	"local.badFile": "The file is damaged, or it is not a JSON file.",
 
@@ -357,7 +359,7 @@ export default {
 	"source.brewDelete": "Delete {name}",
 	"source.brewNone": "No homebrew files yet.",
 	"source.brewInUse": "Homebrew files in use: {files}.",
-	"source.characters": "Your characters",
+	"source.characters": "Your characters and parties",
 	"source.dataFirst": "This is the file of one character. Choose the rules data first, then load the file on the page \"Roster\".",
 	"source.safari": "Safari can also delete them when you do not open this page for 7 days.",
 	"source.savedAt": "Last saved to a file: {day}.",

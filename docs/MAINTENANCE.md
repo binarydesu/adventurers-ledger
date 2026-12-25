@@ -108,6 +108,12 @@ console.log(result.choices.filter(c => c.missing).map(c => c.id));
 
 Increase `SCHEMA_VERSION` and use `migrate` only when an existing field changes its meaning.
 
+### A new field of a party
+
+1. Set it in a route of `server/api.js`, and add it to `partyView` when a page needs it.
+2. Decide if a backup has it. If yes, add it to `partyContent` in `server/backup-party.js`, and to `CONTENT` in `client/src/backend/static/ledger.js`. A key or a secret never goes into a backup.
+3. Test it in `test/server/backup.test.js` and `test/unit/party-backup.test.js`.
+
 ### A new route of the API
 
 1. Add it in `server/api.js` or in the file of its area, such as `server/treasury.js`. Copy the form of a route beside it: check the user, check the access to the object, limit the rate, read the body, validate, save, publish the live event.
@@ -206,8 +212,8 @@ The workflows in `.github/workflows` run only on GitHub. GitLab does not read th
 If you use the workflows on GitHub, know these things:
 
 - `ci.yml` starts on a push to the branch `main` and on each pull request.
+- `release.yml` starts on a tag `v*`. It builds the portable package, the zip of the static edition and the Docker image. The release on GitHub has both zip files.
 - `pages.yml` puts the hosted edition on GitHub Pages. `ci.yml` calls it after all tests, for the branch `main` only. The page is the build that the tests used. When a test fails, the old page stays online. Before the first run, select **Settings > Pages > Source: GitHub Actions** in the repository. Without this setting, the last step fails.
-- `release.yml` builds the portable package and the Docker image, but not the package of the static edition.
 
 ## Why it is built this way
 

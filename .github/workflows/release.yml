@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   portable:
-    name: Portable package
+    name: Portable package and page for a 5etools site
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -33,6 +33,9 @@ jobs:
         env:
           NODE_PIN: ${{ steps.node.outputs.version }}
         run: node scripts/package-portable.mjs --node-version "$NODE_PIN"
+      # The page has only files of the Ledger. package-site.mjs stops when a file could replace one of the 5etools site.
+      - name: Build the zip of the static edition
+        run: npm run build:static && node scripts/package-site.mjs
       - uses: softprops/action-gh-release@v3
         with:
           files: release/*.zip
