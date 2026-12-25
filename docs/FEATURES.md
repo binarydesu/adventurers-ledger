@@ -18,7 +18,7 @@ All editions have the features on this page. What only one edition has is in its
 - Custom background by the 2014 or the 2024 rules.
 - Optional class features, for example from Tasha's Cauldron of Everything. The builder says which standard feature they replace.
 - Lists like the 5etools list pages for spells, feats, invocations and items: search, sortable columns, and filters that include or exclude a value.
-- Allowed sources for each character without a party: all, only some, or all except some.
+- Allowed sources for each character without a party: all, only some, or all except some. The list has a search and filters for the kind of source and the rules version.
 - Starting equipment with item groups, such as your druidic focus, arcane focus or holy symbol.
 - Name generator and backstory generator from the tables of your data.
 - A character editor in pixel art for the picture, a crest editor, or an own picture.

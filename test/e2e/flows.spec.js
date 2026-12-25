@@ -3990,6 +3990,50 @@ test("links to the own 5etools website: an entry links to the same entry there",
 	await setWebsite("");
 });
 
+test("list of sources: the search and the filters make it short, and a box selects what they show", async () => {
+	const list = page.getByRole("group", {name: "List of sources"});
+	const box = id => list.locator(`label[title="${id}"] input`);
+	const all = list.getByRole("checkbox", {name: /^Select all/});
+	const rows = list.locator("label[title]");
+	await page.goto("/#/new");
+	await page.getByTestId("own-sources").locator("summary").click();
+	const mode = page.getByRole("combobox", {name: "Allowed sources"});
+	await mode.selectOption("whitelist");
+	await page.getByTestId("own-sources").getByRole("button", {name: "Clear", exact: true}).click();
+	const total = await rows.count();
+	expect(total).toBeGreaterThan(2);
+
+	// The search finds the abbreviation, in any case. A selection goes only to the rows that show.
+	await list.getByRole("searchbox").fill("tsw");
+	await expect(box("TSW")).toBeVisible();
+	expect(await rows.count()).toBeLessThan(total);
+	const found = await rows.count();
+	await all.click();
+	await expect(page.getByText(`${found} selected`, {exact: true})).toBeVisible();
+	await list.getByRole("button", {name: "Clear filters"}).click();
+	await expect(rows).toHaveCount(total);
+	await expect(list.locator("label[title] input:checked")).toHaveCount(found);
+	expect(await all.evaluate(el => el.indeterminate), "some of the sources are selected").toBe(true);
+
+	await list.getByRole("checkbox", {name: "Only selected"}).check();
+	await expect(rows).toHaveCount(found);
+	await list.getByRole("button", {name: "Clear filters"}).click();
+	await list.getByRole("combobox", {name: "Rules version"}).selectOption("2014");
+	await expect(rows.filter({hasText: /· 2024/})).toHaveCount(0);
+	await list.getByRole("searchbox").fill("no such book");
+	await expect(list).toContainText("No source matches the search and filters.");
+	await expect(all).toBeDisabled();
+
+	// The content settings of the server have the same list. Nothing is saved before "Save".
+	await page.goto("/#/admin");
+	await list.getByRole("searchbox").fill("tsw");
+	await expect(rows).toHaveCount(found);
+	await box("TSW").check();
+	await expect(page.getByText(/1 source blocked/)).toBeVisible();
+	await page.reload();
+	await expect(box("TSW")).not.toBeChecked();
+});
+
 test("5etools blocklist: import into the sources of a party and into the content settings", async () => {
 	const rule = (category, displayName, source, hash = "mock_hash") => ({displayName, hash, category, source, isAuto: false});
 	const whole = source => rule("*", "*", source, "*");

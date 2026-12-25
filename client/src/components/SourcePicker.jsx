@@ -5,31 +5,20 @@ import {useT} from "../i18n/index.js";
 import {defaultCoreSources, sourcesOfEdition, addSources} from "@shared/engine/sources.js";
 import {mergeIntoSourcePolicy, POLICY_LIMITS} from "@shared/engine/blocklist.js";
 import {BlocklistImport, countText} from "./BlocklistImport.jsx";
+import {SourceList} from "./SourceList.jsx";
 import {Modal} from "./ui.jsx";
-
-/** The groups of sources that 5etools knows. A source of any other group is in "Other". */
-const GROUP_LABELS = {core: "Core", supplement: "Supplements", setting: "Settings", "setting-alt": "Other settings", "supplement-alt": "Other supplements", adventure: "Adventures", ua: "Unearthed Arcana", other: "Other", homebrew: "Homebrew"};
 
 /** `forParty`: a 5etools blocklist can fill the list. */
 export function SourcePicker ({policy, onChange, ruleset, forParty = false}) {
 	const t = useT();
 	const {idx} = useApp();
 	// Sources the admin blocked for the whole server are not offered.
-	const sources = (idx?.sources || []).filter(s => !s.blocked);
+	const sources = useMemo(() => (idx?.sources || []).filter(s => !s.blocked), [idx]);
 	const set = new Set((policy.list || []).map(s => s.toLowerCase()));
-	const toggle = id => {
-		const next = set.has(id.toLowerCase()) ? policy.list.filter(s => s.toLowerCase() !== id.toLowerCase()) : [...policy.list, id];
-		onChange({...policy, list: next});
+	const pick = (ids, on) => {
+		const gone = new Set(ids.map(id => id.toLowerCase()));
+		onChange({...policy, list: on ? addSources(policy.list, ids) : policy.list.filter(id => !gone.has(id.toLowerCase()))});
 	};
-	const groups = useMemo(() => {
-		const out = new Map();
-		for (const s of sources) {
-			const g = s.homebrew ? "homebrew" : Object.hasOwn(GROUP_LABELS, s.group || "") ? s.group : "other";
-			if (!out.has(g)) out.set(g, []);
-			out.get(g).push(s);
-		}
-		return [...out.entries()];
-	}, [sources]);
 	/** A 5etools blocklist gives a party whole sources only. */
 	const planImport = parsed => {
 		// The server already hides these sources from every party.
@@ -67,10 +56,7 @@ export function SourcePicker ({policy, onChange, ruleset, forParty = false}) {
 			<span className="grow" />
 			{forParty ? <BlocklistImport knownIds={(idx?.sources || []).map(s => s.id)} plan={planImport} /> : null}
 		</div>
-		{policy.mode !== "all" ? <div className="sources-list">{groups.map(([g, list]) => <div key={g}>
-			<div className="sources-group">{GROUP_LABELS[g]}</div>
-			{list.map(s => <label key={s.id} title={s.id}><input type="checkbox" checked={set.has(s.id.toLowerCase())} onChange={() => toggle(s.id)} /> {s.name} <span className="small muted">{s.abbreviation || s.id}{s.edition ? ` · ${s.edition}` : ""}</span></label>)}
-		</div>)}</div> : null}
+		{policy.mode !== "all" ? <SourceList sources={sources} picked={set} onPick={pick} /> : null}
 	</div>;
 }
 
