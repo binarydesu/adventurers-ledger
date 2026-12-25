@@ -587,6 +587,7 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .app-nav .more-menu__list :is(a, button.nav-btn) { min-height: 40px; padding: 4px 10px; border: 0; background: none; color: inherit; font-size: 15px; font-weight: 400; }
 .app-nav .more-menu__list a.active { font-weight: 700; }
 .app-nav .more-menu > .btn { min-height: 36px; }
+.app-nav .more-menu__list { right: auto; left: 0; }
 .crew-row .more-menu > .btn { min-width: 34px; justify-content: center; }
 @media (max-width: 1100px) {
 	.crew, .crew--menu { grid-template-columns: 58px minmax(0, 1fr) 130px auto auto; }
