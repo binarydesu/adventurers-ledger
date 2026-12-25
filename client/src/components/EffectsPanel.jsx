@@ -3,18 +3,18 @@
 import {useState} from "react";
 import {useT} from "../i18n/index.js";
 import {Icon, Modal} from "./ui.jsx";
-import {ABILITIES, SKILLS, fmtMod} from "@shared/util.js";
+import {ABILITIES, displayName, fmtMod} from "@shared/util.js";
 import {LIMITS} from "@shared/character.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {EFFECT_DICE_RE, isRollTarget} from "@shared/engine/roll-mods.js";
 
-/** What a bonus can change, in groups for a list. */
-export const TARGETS = [
+/** What a bonus can change for a character, in groups for a list. */
+export const targetsOf = sheet => [
 	["effects.group.rolls", ["attack", "damage", "spellAttack", "check", "save", "initiative"]],
 	["effects.group.numbers", ["ac", "hp", "speed", "spellDc", "passive.perception"]],
 	["sheet.saves", ABILITIES.map(a => `save.${a}`)],
 	["effects.group.abilities", ABILITIES.map(a => `ability.${a}`)],
-	["sheet.skills", Object.keys(SKILLS).map(s => `skill.${s}`)],
+	["sheet.skills", Object.keys(sheet.skills).map(s => `skill.${s}`)],
 ];
 
 /** The name of such a value for the player. */
@@ -22,7 +22,7 @@ export function targetLabel (t, target) {
 	const [kind, of] = target.split(".");
 	if (kind === "save" && of) return t("effects.target.saveOf", {ability: t(`ability.${of}`)});
 	if (kind === "ability") return t("effects.target.score", {ability: t(`ability.${of}`)});
-	if (kind === "skill") return t(`skill.${of}`);
+	if (kind === "skill") return t(`skill.${of}`, {fallback: displayName(of)});
 	return t(`effects.target.${kind}`);
 }
 
@@ -36,7 +36,7 @@ function parseAmount (target, text) {
 	return EFFECT_DICE_RE.test(clean) && isRollTarget(target) ? {target, dice: clean} : null;
 }
 
-function EffectDialog ({effect, onSave, onClose}) {
+function EffectDialog ({sheet, effect, onSave, onClose}) {
 	const t = useT();
 	const [name, setName] = useState(effect?.name || "");
 	const [until, setUntil] = useState(effect?.until || "");
@@ -57,7 +57,7 @@ function EffectDialog ({effect, onSave, onClose}) {
 			<fieldset className="effect-dialog__changes"><legend>{t("effects.changes")}</legend>
 				{rows.map((r, i) => <div key={i} className="effect-dialog__row">
 					<select aria-label={t("effects.what", {n: i + 1})} value={r.target} onChange={e => setRow(i, {target: e.target.value, how: canMode(e.target.value) ? r.how : "bonus"})}>
-						{TARGETS.map(([label, list]) => <optgroup key={label} label={t(label)}>{list.map(x => <option key={x} value={x}>{targetLabel(t, x)}</option>)}</optgroup>)}
+						{targetsOf(sheet).map(([label, list]) => <optgroup key={label} label={t(label)}>{list.map(x => <option key={x} value={x}>{targetLabel(t, x)}</option>)}</optgroup>)}
 					</select>
 					<select aria-label={t("effects.how", {n: i + 1})} value={r.how} disabled={!canMode(r.target)} onChange={e => setRow(i, {how: e.target.value})}>
 						<option value="bonus">{t("effects.bonus")}</option>
@@ -108,6 +108,6 @@ export function EffectsPanel ({char, sheet, update, setState}) {
 				</> : null}
 			</li>)}</ul> : <p className="small muted">{t("effects.none")}</p>}
 		</div>
-		{dialog ? <EffectDialog effect={dialog.effect} onSave={save} onClose={() => setDialog(null)} /> : null}
+		{dialog ? <EffectDialog sheet={sheet} effect={dialog.effect} onSave={save} onClose={() => setDialog(null)} /> : null}
 	</div>;
 }

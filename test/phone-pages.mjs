@@ -20,7 +20,7 @@ export const BREW = {
 		spell("Quick Misunderstanding of Everything", {time: [{number: 1, unit: "bonus"}], savingThrow: ["wisdom"]}),
 		spell("Word of Radiance and Radishes", {level: 0}),
 	],
-	race: [{name: `Halfling ${LONG}`, ...src, size: ["M"], speed: 30, entries: [{type: "entries", name: `Resourcefulness ${LONG}`, entries}]}],
+	race: [{name: `Halfling ${LONG}`, ...src, skillProficiencies: [{"underwater basket weaving": true}], size: ["M"], speed: 30, entries: [{type: "entries", name: `Resourcefulness ${LONG}`, entries}]}],
 	feat: [{name: `Alertness ${LONG}`, ...src, category: "G", entries}],
 	item: [{name: `Staff ${LONG}`, ...src, rarity: "very rare", reqAttune: true, wondrous: true, weight: 4, entries}, {name: `Rope ${LONG}`, ...src, type: "G", rarity: "none", weight: 10, value: 100, entries}],
 };
@@ -75,6 +75,8 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await page.locator("input[type=file]").setInputFiles(json("character", character));
 	await expect(page.locator(".sheet-name")).toHaveText(character.name);
 	const home = page.url().replace(/\/sheet.*$/, "");
+	// The app does not know this skill, so the banner is above every tab.
+	await expect(page.getByTestId("not-applied-banner")).toBeVisible();
 	for (const tab of await page.getByRole("tab").allTextContents()) {
 		await page.getByRole("tab", {name: tab, exact: true}).click();
 		await expect(page.getByRole("tab", {name: tab, exact: true})).toHaveAttribute("aria-selected", "true");
@@ -121,6 +123,15 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await page.goto(party);
 	await expect(page.locator(".party-head__name")).toBeVisible();
 	await check("party");
+	await page.goto(`${app}#/new`);
+	await page.locator("#nc-party").selectOption(party.split("#/party/")[1]);
+	await page.fill("#nc-name", `Maximiliana ${LONG}`);
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await expect(page).toHaveURL(/\/build\/class$/);
+	await page.goto(party);
+	await expect(page.getByRole("button", {name: "Save all characters"})).toBeVisible();
+	await expect(page.locator(".crew-row")).toHaveCount(1);
+	await check("party with a character");
 	for (const part of ["initiative", "settings", "notes"]) {
 		await page.goto(`${party}/${part}`);
 		await expect(page.locator("main")).toContainText(/\w/);

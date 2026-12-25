@@ -181,13 +181,18 @@ export class TableHost {
 		const alike = [...place.lines].filter(l => (known ? l.player.id === who.user : !l.known));
 		if (alike.length >= (known ? MAX_LINES_OF_PLAYER : MAX_NEW)) alike[0].channel.close();
 		place.lines.add(guest);
-		const joinTimer = known ? null : setTimeout(() => guest.known || channel.close(), JOIN_MS);
+		/** A guest with the invite has some time to join. Each part of the homebrew starts it again, because a slow line needs longer. */
+		guest.waitForJoin = () => {
+			clearTimeout(guest.joinTimer);
+			if (!guest.known) guest.joinTimer = setTimeout(() => guest.known || channel.close(), JOIN_MS);
+		};
+		guest.waitForJoin();
 		const timer = setInterval(() => {
 			if (Date.now() - guest.heard > SILENCE_MS) channel.close();
 		}, SILENCE_MS / 2);
 		channel.listen(message => this.#answer(partyId, guest, message), () => {
 			clearInterval(timer);
-			clearTimeout(joinTimer);
+			clearTimeout(guest.joinTimer);
 			place.lines.delete(guest);
 			this.onState(partyId);
 		});
@@ -249,6 +254,14 @@ export class TableHost {
 			this.onState(partyId);
 			return {...res, user: guest.player.id, key: guest.player.key};
 		}
+		if (method === "POST" && path === "/table/party") {
+			return this.ledger.step(() => {
+				const party = this.#party(partyId);
+				if (guest.known) player();
+				else checkInvite(party);
+				return {party: {name: party.name, ruleset: party.ruleset, sourcePolicy: party.sourcePolicy}};
+			});
+		}
 		if (method === "POST" && (path === "/table/source" || path === "/table/homebrew")) {
 			const on = this.sharing && await this.ledger.step(() => {
 				const party = this.#party(partyId);
@@ -261,6 +274,7 @@ export class TableHost {
 			const at = Number.isSafeInteger(body?.at) && body.at > 0 ? body.at : 0;
 			const text = Number.isSafeInteger(body?.id) ? await this.sharing.brew(body.id) : null;
 			if (text === null) throw new HttpError(404, "not_found", "Not found");
+			guest.waitForJoin();
 			return {text: text.slice(at, at + BREW_PART), size: text.length};
 		}
 		// The check and the API must see the same path, so dots and other hosts are gone before both.

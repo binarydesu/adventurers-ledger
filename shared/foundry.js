@@ -370,7 +370,11 @@ export function exportFoundryActor (char, result, idx) {
 	const abilities = {};
 	for (const ab of ABILITIES) abilities[ab] = {value: sheet.scores[ab], proficient: sheet.saves[ab]?.prof ? 1 : 0};
 	const skills = {};
-	for (const sk of Object.keys(SKILLS)) skills[SKILL_KEYS[sk]] = {value: Math.min(2, Math.max(0, Number(sheet.skills[sk]?.prof) || 0))};
+	// Foundry has no place for the skills of homebrew.
+	for (const [sk, ability] of Object.entries(SKILLS)) {
+		const own = sheet.skills[sk];
+		skills[SKILL_KEYS[sk]] = {value: Math.min(2, Math.max(0, Number(own?.prof) || 0)), ...(own && own.ability !== ability ? {ability: own.ability} : {})};
+	}
 
 	// Traits
 	const languages = [];

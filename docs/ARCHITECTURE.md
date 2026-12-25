@@ -126,7 +126,8 @@ A party over a direct connection has these parts:
 
 - `peer.js` connects two browsers with the PeerJS library of the 5etools site. `channel.js` proves on both sides that they know the same secret, and sends JSON messages.
 - `table-host.js` runs in the browser of the DM. It gives the requests of a player to the API, with the player as a normal user.
-- In the hosted edition, `table-host.js` also tells a new player where the rules data of the DM is, and sends the homebrew files (`sharing` in `hosted-source.js`). The page asks through `/api/local/invite/source` and `/api/local/invite/homebrew`.
+- In the hosted edition, `table-host.js` also tells a new player where the rules data of the DM is, and sends the homebrew files (`sharing` in `hosted-source.js`). The page asks through `/api/local/invite/source` and `/api/local/invite/homebrew`. One answer has at most 8 MB of homebrew, so the page asks again until it has all files.
+- `/api/parties/look` gives the name, the rules version and the allowed books of the party behind an invite. The page "New character" uses it in all editions.
 - `tables.js` runs in the browser of a player. The own document of the character stays the one that counts. The table gets a copy without the journal, and can change only the play state, the inventory and the coins. `counts.js` adds up coins and quantities that changed on both sides. `answers.js` builds what comes from the table again, field by field.
 - `live.js` sends the live events to the pages, to the other tabs and to the players.
 - `test/table-pair.mjs` connects several of these apps in one process for tests.

@@ -5,7 +5,7 @@
 // A note is {code, field, value}. The codes:
 //   shape  the field has a form that the app does not know
 //   value  the app does not know this value ("skill: riding")
-//   skills the entry gives expertise for a tool or an own skill, but the app has it only for the standard skills
+//   skills the entry gives expertise for a tool, but the app has it only for skills
 //   ref    the entry names something that the data does not have
 //   copy   the entry is a copy, and the app could not build it completely
 //   time   the entry gives a resistance only for a time, so the sheet does not have it (from the engine)
@@ -15,6 +15,7 @@
 import {ABILITIES, DAMAGE_TYPES, SKILLS, entKey, parseUid} from "../util.js";
 import {classFeatureId, parseClassFeatureRef, parseSubclassFeatureRef, sourceOf, subclassFeatureId} from "./data-index.js";
 import {readFormula} from "./item-formula.js";
+import {addedSkills, skillOf} from "./skills.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 const isObj = v => Boolean(v) && typeof v === "object" && !Array.isArray(v);
@@ -46,11 +47,11 @@ const ANY_KEYS = {
 };
 
 /** The known name for a name in the data, or null. Languages, tools and weapons have open lists: each name counts. */
-function knownName (kind, name) {
+function knownName (kind, name, ctx) {
 	const word = String(name).split("|")[0].trim();
 	switch (kind) {
 		case "skill":
-		case "expertise": return SKILL_BY_LETTERS.get(letters(word)) || null;
+		case "expertise": return SKILL_BY_LETTERS.get(letters(word)) || skillOf(word, ctx?.skills);
 		case "save": return ABILITY_BY_NAME.get(lc(word)) || null;
 		case "armor": return ARMOR.get(lc(word)) || null;
 		default: return word ? name : null;
@@ -125,10 +126,10 @@ const forms = table => new Map(Object.entries(table));
 const count = v => (Number(v) >= 1 && Number(v) <= 30 ? Math.floor(Number(v)) : 1);
 
 /** One entry of a proficiency list, such as {arcana: true, choose: {from: ["history"], count: 1}}. */
-const grant = kind => (obj, note) => {
+const grant = kind => (obj, note, ctx) => {
 	if (!isObj(obj)) {
 		// "arcana" instead of {arcana: true}
-		const name = typeof obj === "string" ? knownName(kind, obj) : null;
+		const name = typeof obj === "string" ? knownName(kind, obj, ctx) : null;
 		if (name) return Object.fromEntries([[name, true]]);
 		note(typeof obj === "string" ? "value" : "shape", obj);
 		return undefined;
@@ -137,15 +138,15 @@ const grant = kind => (obj, note) => {
 	for (const [k, v] of Object.entries(obj)) {
 		if (v == null || v === false) continue;
 		if (k === "choose" || (k === "all" && kind === "weapon")) {
-			const chosen = grantChoice(kind, v, note);
+			const chosen = grantChoice(kind, v, note, ctx);
 			if (chosen) out.push([k, chosen]);
 		} else if (ANY_KEYS[kind].includes(k)) out.push([k, count(v)]);
-		else if (kind === "expertise" && !knownName(kind, k)) note("skills", k === "anyProficientTool" ? "" : k.split("|")[0]);
+		else if (kind === "expertise" && !knownName(kind, k, ctx)) note("skills", k === "anyProficientTool" ? "" : k.split("|")[0]);
 		else if (k === "other" && kind === "language") out.push([k, v]);
 		else if (/^any([A-Z]|$)/.test(k)) note("value", k);
 		else if (v !== true && typeof v !== "number") note("shape", k);
 		else {
-			const name = knownName(kind, k);
+			const name = knownName(kind, k, ctx);
 			if (name) out.push([name, true]);
 			else note("value", k.split("|")[0]);
 		}
@@ -154,7 +155,7 @@ const grant = kind => (obj, note) => {
 	return out.length || !Object.keys(obj).length ? Object.fromEntries(out) : undefined;
 };
 
-function grantChoice (kind, v, note) {
+function grantChoice (kind, v, note, ctx) {
 	if (isObj(v) && kind === "weapon" && typeof v.fromFilter === "string") return {...v, count: count(v.count)};
 	const from = isObj(v) ? v.from : v;
 	if (!Array.isArray(from)) {
@@ -164,7 +165,7 @@ function grantChoice (kind, v, note) {
 	const names = [];
 	for (const x of from) {
 		if (typeof x !== "string") continue;
-		const name = kind === "skill" && lc(x) === "anyskill" ? x : knownName(kind, x);
+		const name = kind === "skill" && lc(x) === "anyskill" ? x : knownName(kind, x, ctx);
 		if (name) names.push(name);
 		else note("value", x.split("|")[0]);
 	}
@@ -553,6 +554,7 @@ export function referenceIndex (lists) {
 			features[kind].get(id).push(f);
 		}
 	}
+	const skills = addedSkills(lists.skill);
 	const spells = new Set((lists.spell || []).map(s => plainName(s.name)));
 	const uidOf = {
 		classFeature: f => [f.name, f.className, f.classSource, f.level, f.source].join("|"),
@@ -566,7 +568,7 @@ export function referenceIndex (lists) {
 	};
 	return {
 		for: ent => ({
-			spells,
+			spells, skills,
 			/** The reference itself when it is exact, else the reference to the entry with the same name, or null. */
 			find (kind, uid) {
 				const {name, key} = parseUid(uid, "PHB");

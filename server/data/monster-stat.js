@@ -174,6 +174,20 @@ function listType (type) {
 /** Short words of the data, such as the places where a monster lives. */
 const listWords = v => (Array.isArray(v) ? [...new Set(v.slice(0, 20).map(x => text(x, 40).toLowerCase()).filter(Boolean))] : []);
 
+// The words of 5etools for the places. Homebrew also writes "hills", "coast" or "planar (fey)" for the same place.
+const PLACES = new Set(["any", "arctic", "coastal", "desert", "forest", "grassland", "hill", "mountain", "swamp", "underdark", "underwater", "urban"]);
+const PLACE_NAMES = new Map(Object.entries({coast: "coastal", "jungle/tropical": "jungle", marsh: "swamp", marshes: "swamp", "outer planes": "planar", plains: "grassland"}));
+const PLANE_NAMES = new Map(Object.entries({fey: "feywild", shadow: "shadowfell", "lower planes": "lower", "lower levels": "lower", "upper planes": "upper"}));
+
+/** One place in the words of 5etools. A place that only one book has stays as it is. */
+function placeWord (word) {
+	const plane = /^planar\s*[(,]\s*([^)]+?)\s*\)?$/.exec(word)?.[1].replace(/^elemental plane of /, "");
+	if (plane) return `planar, ${PLANE_NAMES.get(plane) || plane}`;
+	const one = word.replace(/s$/, "");
+	return PLACE_NAMES.get(word) || (PLACES.has(one) ? one : word);
+}
+const placeWords = v => [...new Set(listWords(v).map(placeWord))];
+
 /**
  * The monster browser filters in the browser, so it gets the whole bestiary in one answer. `index` is the monster
  * index of the compendium. A row is a short list, because there are thousands of them:
@@ -192,7 +206,7 @@ export function monsterListRows (index) {
 		const sizes = (typeof m.size === "string" ? m.size.split("/") : []).filter(s => Object.hasOwn(SIZE_NAMES, s));
 		const row = [name, source, listCr(m.cr), sizes.join(""), listType(m.type), num(m.hp, 0, 99999), MOVES.slice(1).filter(k => moveValue(m.speed?.[k])).map(k => k[0]).join("")];
 		const key = entKey(name, source) !== m.k ? String(m.k) : null;
-		const more = [listWords(m.places), listWords(m.treasure), `${m.named ? "n" : ""}${m.legendary ? "l" : ""}`];
+		const more = [placeWords(m.places), listWords(m.treasure), `${m.named ? "n" : ""}${m.legendary ? "l" : ""}`];
 		if (more.some(v => v.length)) row.push(key, ...more);
 		else if (key) row.push(key);
 		rows.set(m.k, row); // a later entry with the same key replaces the first one, as in the stat blocks
@@ -292,7 +306,9 @@ export function monsterListAnswer (index, raws) {
 		const raw = raws.get(k);
 		for (const [group, words] of Object.entries(raw ? monsterTags(raw) : {})) {
 			for (const word of words.filter(Boolean).slice(0, MAX_WORDS)) {
-				const tag = `${group}:${word}`;
+				let tag = `${group}:${word}`;
+				// Homebrew writes "Red Dragon" for the group "Red Dragons".
+				if (group === "family" && !tags.has(tag)) tag = [`${tag}s`, tag.replace(/s$/, "")].find(x => tags.has(x)) || tag;
 				if (!tags.has(tag) && tags.size < MAX_TAGS) tags.set(tag, tags.size);
 				if (tags.has(tag)) ids.add(tags.get(tag));
 			}

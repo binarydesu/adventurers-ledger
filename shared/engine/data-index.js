@@ -1,6 +1,7 @@
 // Lookup structures over a compendium bundle (5etools format, pre-resolved by the server).
 
 import {entKey} from "../util.js";
+import {addedSkills} from "./skills.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -67,6 +68,7 @@ export function createIndex (bundle) {
 		baseitems: mapBy(bundle.baseitem, e => entKey(e.name, e.source)),
 		itemGroups: mapBy(bundle.itemGroup, e => entKey(e.name, e.source)),
 		magicvariants: mapBy(bundle.magicvariant, variantKey),
+		skills: addedSkills(bundle.skill),
 		languages: mapBy(bundle.language, e => entKey(e.name, e.source)),
 		conditions: mapBy([...(bundle.condition || []), ...(bundle.status || [])], e => entKey(e.name, e.source)),
 		actions: bundle.action || [],

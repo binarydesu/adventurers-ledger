@@ -400,6 +400,12 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .findings { list-style: none; padding: 0; margin: 0; }
 .findings li { display: flex; flex-direction: column; padding: 5px 0; border-bottom: 1px solid var(--c-border-row); overflow-wrap: anywhere; }
 .findings li:last-child { border-bottom: 0; }
+/* A long name of a party does not make the page wider. */
+.field--party, .field--party select { max-width: 100%; }
+/* The banner about parts that the app does not apply. It stays until the player confirms it. */
+.not-applied { padding: 14px 16px; border-width: 2px; }
+.not-applied__title { margin: 0 0 6px; font-size: 18px; }
+.not-applied .findings { margin-bottom: 10px; }
 .brew-findings { padding-left: 0; margin-left: -1px; text-align: left; }
 .prof-dot { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--c-muted); display: inline-block; flex-shrink: 0; }
 .prof-dot.on { background: var(--c-text); border-color: var(--c-text); }

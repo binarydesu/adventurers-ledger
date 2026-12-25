@@ -6,6 +6,7 @@ import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
 import {refreshSummary} from "../lib/character.js";
+import {savePartyFiles} from "../lib/character-file.js";
 import {usePartyEvents} from "../lib/live.js";
 import {useNarrow} from "../lib/narrow.js";
 import {Spinner, Confirm, DieIcon, Icon, Modal} from "../components/ui.jsx";
@@ -111,8 +112,8 @@ export function PartiesPage ({invite = ""}) {
 					{free.length ? <div className="field"><label htmlFor="pj-char">{t("party.selectCharacter")}</label><select id="pj-char" required value={join.characterId} onChange={e => setJoin({...join, characterId: e.target.value})}>
 						<option value="">{"—"}</option>
 						{free.map(c => <option key={c.id} value={c.id}>{c.name} ({c.ruleset})</option>)}
-					</select></div> : <div className="field"><p>{t(STATIC && join.code ? "party.needCharacterInvite" : "party.needCharacter")}</p>
-						<a className="btn btn-primary" href="#/new" onClick={() => waitingInvite.set(STATIC ? join.code : "")}><Icon name="plus" size={16} /> {t("roster.new")}</a></div>}
+					</select></div> : <div className="field"><p>{t(join.code ? "party.needCharacterInvite" : "party.needCharacter")}</p>
+						<a className="btn btn-primary" href="#/new" onClick={() => waitingInvite.set(join.code)}><Icon name="plus" size={16} /> {t("roster.new")}</a></div>}
 					{STATIC ? <p className="small muted">{t("table.address")}</p> : null}
 					{joinError ? <div className="field-error" role="alert">{joinError}</div> : null}
 					{free.length ? <button className="btn btn-primary" disabled={joining}>{t(joining ? "party.joining" : "party.join")}</button> : null}
@@ -154,6 +155,7 @@ export function PartyPage ({id}) {
 	const [kick, setKick] = useState(null);
 	const [leaving, setLeaving] = useState(false);
 	const [renewing, setRenewing] = useState(false);
+	const [saving, setSaving] = useState(false);
 	const [levels, setLevels] = useState(false);
 	const [tab, setTab] = useState(null);
 	const narrow = useNarrow();
@@ -196,7 +198,14 @@ export function PartyPage ({id}) {
 	});
 	if (!party) return <Spinner label={t("common.loading")} />;
 	const isDm = party.role === "dm";
-	const members = party.members.length ? <PartyMembers members={party.members} leveling={party.leveling} isHere={m => (table?.online && m.userId !== party.dmId ? table.online.includes(m.userId) : null)} onKick={isDm ? setKick : null} /> : <p className="muted">{t(STATIC ? "table.noMembers" : "party.noMembers")}</p>;
+	const save = async list => {
+		setSaving(true);
+		await savePartyFiles(list).catch(e => toast(e.message, "error"));
+		setSaving(false);
+	};
+	const members = party.members.length ? <><PartyMembers members={party.members} leveling={party.leveling} isHere={m => (table?.online && m.userId !== party.dmId ? table.online.includes(m.userId) : null)} onKick={isDm ? setKick : null} onSave={m => save([m])} />
+		{isDm ? <div className="row mb"><button type="button" className="btn btn-sm" disabled={saving} onClick={() => save(party.members)}><Icon name="download" size={16} /> {t("party.saveAll")}</button><span className="grow small muted">{t("party.saveHint")}</span></div> : null}
+	</> : <p className="muted">{t(STATIC ? "table.noMembers" : "party.noMembers")}</p>;
 	// On a phone the group is a tab like the others. On a wide window it always shows, above the tabs.
 	const tabs = [...(narrow ? ["group"] : []), "treasury", ...(isDm ? ["encounters", "loot"] : []), "rolls"];
 	const shown = tabs.includes(tab) ? tab : tabs[0];

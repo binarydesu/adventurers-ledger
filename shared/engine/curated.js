@@ -252,3 +252,13 @@ export const OPTIONAL_FEATURE_REPLACES = {
 	"blessed strikes|tce": ["Divine Strike", "Potent Spellcasting"],
 };
 
+/**
+ * Books that change the standard skills. Their data has the new skills, but only their text says which standard skills
+ * they replace. Key: the source in lower case. `instead`: a skill with a new name. `without`: skills that the book does
+ * not use. `abilities`: skills with another ability.
+ */
+export const SKILL_SETTINGS = {
+	__proto__: null,
+	// The Lord of the Rings Roleplaying: three skills of the book take the place of Survival.
+	tlotrr: {instead: {history: "old lore"}, without: ["arcana", "religion", "survival"], abilities: {medicine: "int"}},
+};

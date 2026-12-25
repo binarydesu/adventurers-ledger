@@ -78,7 +78,7 @@ A browser without rules data asks the table of the DM when it opens the invite l
 - The data itself still comes from the address, so the player must be able to reach it. The homebrew files come from the browser of the DM.
 - For an address with a login, the player also enters the user name and the password. The app does not send them, so the DM tells them to the players.
 - Data from a ZIP file, or from an address on the computer of the DM, cannot go to the players. They take over only the homebrew, and choose their own rules data.
-- Homebrew files with more than 8 MB together do not all fit. The page names the files that stay out.
+- The homebrew comes file by file, and the page shows the progress. A file with more than 8 MB stays out, and the page names it.
 - The checkbox "New players can use my rules data and my homebrew" below the invite link switches this off.
 
 The party is in the browser of the DM, so the table is open only while the Ledger is open there. Without the table, a player plays on with the character. The app brings both copies together later. Coins and quantities that changed on both sides add up. For any other value, the newer change counts, and the sheet names a value of the player that got lost.

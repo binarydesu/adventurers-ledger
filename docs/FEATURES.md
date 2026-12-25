@@ -52,6 +52,7 @@ All editions have the features on this page. What only one edition has is in its
 
 - Each party uses the 2014 or the 2024 rules. Live updates show changes at once. Each character has one row with hit points, armor class, initiative, passive values, save DC, spell slots, resources and conditions.
 - Initiative tracker with typed or rolled values, shared and private notes, dice log with secret rolls.
+- A character that a player makes after an invite joins the party right away. The DM can save the characters of the players as files, for a player who has no backup.
 - Treasury with coins and loot. Players claim what they take, and can put own items and bags in for others.
 - A setting for each party keeps players from adding items on their sheet.
 - Loot drops: the DM prepares coins, items and bags, and drops them after a fight. A generator suggests hoards and what monsters carry.
@@ -64,6 +65,8 @@ All editions have the features on this page. What only one edition has is in its
 
 ## Homebrew
 
+- Skills of homebrew books work like the standard ones. A character of The Lord of the Rings Roleplaying gets the skills of that book, for example Old Lore in the place of History.
+- A banner above the sheet names the parts of a character that the app does not apply.
 - The app reads files in the 5etools homebrew format. A homebrew file can add only entries of its own sources.
 - A data check finds what the app cannot read or apply. The sheet names the part that belongs to the character.
 

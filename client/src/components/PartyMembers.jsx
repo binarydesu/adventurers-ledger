@@ -32,7 +32,7 @@ function Slots ({label, name, max, used}) {
 	</span>;
 }
 
-function Member ({m, leveling, here, onKick}) {
+function Member ({m, leveling, here, onKick, onSave}) {
 	const t = useT();
 	const s = m.summary || {};
 	const st = m.state || {};
@@ -74,18 +74,19 @@ function Member ({m, leveling, here, onKick}) {
 		</div>
 		{onKick ? <MoreMenu label="⋯" name={t("party.memberMenu", {name: m.name})}>
 			<button type="button" onClick={() => navigate(`/c/${m.characterId}/sheet`)}><Icon name="sheet" />{t("party.viewSheet")}</button>
+			<button type="button" onClick={onSave}><Icon name="download" />{t("party.saveMember")}</button>
 			<button type="button" onClick={onKick}><Icon name="leave" />{t("party.remove")}</button>
 		</MoreMenu> : null}
 	</article>;
 }
 
 /**
- * `onKick` gets the member. Without it, the rows have no menu. `isHere(member)` says whether the player is connected,
+ * `onKick` and `onSave` get the member. Without `onKick`, the rows have no menu. `isHere(member)` says whether the player is connected,
  * or null when nobody knows.
  */
-export function PartyMembers ({members, leveling, isHere = () => null, onKick}) {
+export function PartyMembers ({members, leveling, isHere = () => null, onKick, onSave}) {
 	const t = useT();
 	return <section className={`crew${onKick ? " crew--menu" : ""}`} aria-label={t("party.members")}>
-		{members.map(m => <Member key={m.characterId} m={m} leveling={leveling} here={isHere(m)} onKick={onKick ? () => onKick(m) : null} />)}
+		{members.map(m => <Member key={m.characterId} m={m} leveling={leveling} here={isHere(m)} onKick={onKick ? () => onKick(m) : null} onSave={() => onSave(m)} />)}
 	</section>;
 }

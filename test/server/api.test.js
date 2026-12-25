@@ -163,6 +163,11 @@ test("party roles: members cannot act as DM; secrets and hidden combatants stay 
 	// Bob cannot join with Alice's character, but can with his own.
 	assert.equal((await bob.req("POST", "/api/parties/join", {body: {code: party.inviteCode, characterId: aliceChar.id}})).status, 404);
 	assert.equal((await bob.req("POST", "/api/parties/join", {body: {code: "AAAAAAAA", characterId: bobChar.id}})).status, 404);
+	// A new character asks first what the party allows.
+	const looked = await bob.req("POST", "/api/parties/look", {body: {code: party.inviteCode.toLowerCase()}});
+	assert.deepEqual(looked.data, {party: {name: "Table", ruleset: "2024", sourcePolicy: party.sourcePolicy}});
+	assert.equal((await bob.req("POST", "/api/parties/look", {body: {code: "AAAAAAAA"}})).status, 404);
+	assert.equal((await bob.req("POST", "/api/parties/look", {body: {code: "no"}})).status, 400);
 	const joined = await bob.req("POST", "/api/parties/join", {body: {code: party.inviteCode, characterId: bobChar.id}});
 	assert.equal(joined.status, 200);
 	assert.equal(joined.data.party.inviteCode, undefined, "players do not see the invite code");

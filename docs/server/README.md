@@ -172,7 +172,7 @@ With HTTPS the session cookie gets the `Secure` flag automatically. `HSTS=true` 
 - Registration is closed by default. The admin creates accounts with a one-time password. The user sets a new
   password at the first sign-in.
 - `REGISTRATION=code` allows sign-up with a code. `REGISTRATION=open` allows sign-up for everyone who can reach the server.
-- Each party has its own DM. Any user can create a party and invite players with the invite code.
+- Each party has its own DM. Any user can create a party and invite players with the invite code. A character that a player makes after the invite joins the party right away.
 - By default only admins can upload homebrew. **Admin > Registration** can allow it for all users.
 
 ## Configuration

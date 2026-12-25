@@ -409,6 +409,7 @@ test("two browsers at one table: the player opens the link and takes over the da
 	await third.context().close();
 	await player.goto(link);
 	await player.getByRole("link", {name: "New character"}).click();
+	await player.selectOption("#nc-party", "");
 	await quickBuild(player, "Ser Remote");
 	await player.goto(`${PAGE}#/parties`);
 	await player.selectOption("#pj-char", {index: 1});

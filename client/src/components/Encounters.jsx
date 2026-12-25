@@ -111,7 +111,7 @@ function Suggestions ({entries, levels, party, tables, hasMonsters, onUse, onRea
 	}), [byBooks, from, party.ruleset, tables, idx]);
 	const lists = useMemo(() => {
 		const sorted = values => [...new Set(values)].filter(Boolean).sort();
-		return {types: sorted(pool.flatMap(m => [m.type].flat())), places: sorted(pool.flatMap(m => m.places || []).filter(p => p !== "any" && !p.includes(",")))};
+		return {types: sorted(pool.flatMap(m => [m.type].flat())), places: sorted(pool.flatMap(m => m.places || []).filter(p => p !== "any").map(p => p.split(",")[0]))};
 	}, [pool]);
 	const choice = (label, value, set, options, any) => <label className="init-field"><span>{label}</span><select value={value} onChange={e => set(e.target.value)}>
 		{any ? <option value="">{any}</option> : null}{options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
