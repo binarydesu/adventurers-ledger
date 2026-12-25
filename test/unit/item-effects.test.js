@@ -5,6 +5,9 @@ import {fixtureIndex} from "../helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";
 import {createIndex} from "../../shared/engine/data-index.js";
+import {buildSheetPdf} from "../../shared/sheet-pdf.js";
+import {exportFoundryActor} from "../../shared/foundry.js";
+import {t} from "../../client/src/i18n/index.js";
 import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
 
@@ -81,4 +84,69 @@ test("a wrong type in the scores or in the text of an item never stops the sheet
 	const odd = JSON.parse('{"toString": 1, "valueOf": 1}');
 	for (const bad of [null, 7, "x", [], [null], {static: null}, {static: 5}, {static: {str: odd}}, {static: {str: "x"}}, {str: "2"}, {str: odd}]) assert.equal(strOf(12, [{ability: bad}]), 12, JSON.stringify(bad));
 	for (const bad of [null, 7, "x", {}, [null, 7, {entries: 5}], odd]) assert.equal(strOf(20, [{ability: {str: 2}, entries: bad}]), 22, JSON.stringify(bad));
+});
+
+/* Speed. A testling walks 30 feet and has no other speed. */
+
+const speedOf = (items, options) => sheetWith(items.map(modifySpeed => ({modifySpeed})), options).speed;
+/** The index of the fixtures with one more species that has these speeds. */
+const withSpecies = speed => ({...idx, races: new Map(idx.races).set("mover|hb", {...idx.races.get("testling|tst"), name: "Mover", source: "HB", speed})});
+const mover = (speed, options = {}) => ({...options, index: withSpecies(speed), char: {species: {key: "mover|hb"}, ...options.char}});
+const FLY_AS_WALK = {equal: {fly: "walk"}};
+const WALK_40 = {static: {walk: 40}};
+
+test("an active item sets a fixed speed, and never lowers a higher one", () => {
+	assert.deepEqual(speedOf([WALK_40]), {walk: 40});
+	assert.deepEqual(speedOf([{static: {walk: 25}}]), {walk: 30});
+	assert.deepEqual(speedOf([{static: {fly: 60, swim: "20"}}]), {walk: 30, fly: 60, swim: 20});
+	assert.deepEqual(speedOf([{static: {fly: 40}}], mover({walk: 30, fly: 50})), {walk: 30, fly: 50});
+	assert.deepEqual(speedOf([WALK_40], {entry: {equipped: false}}), {walk: 30}, "not equipped");
+});
+
+test("an active item gives a speed that equals the final walking speed", () => {
+	assert.deepEqual(speedOf([FLY_AS_WALK]), {walk: 30, fly: 30});
+	for (const items of [[FLY_AS_WALK, WALK_40, {bonus: {walk: 15}}], [{bonus: {walk: 15}}, WALK_40, FLY_AS_WALK]]) assert.deepEqual(speedOf(items), {walk: 45, fly: 45}, "in every order");
+	assert.deepEqual(speedOf([FLY_AS_WALK], mover({walk: 30, fly: 50})), {walk: 30, fly: 50}, "it never lowers a higher speed");
+	assert.deepEqual(speedOf([WALK_40], mover({walk: 30, swim: true})), {walk: 40, swim: 40}, "a species that swims as fast as it walks");
+	assert.deepEqual(speedOf([FLY_AS_WALK], {entry: {attuned: false}}), {walk: 30, fly: 30}, "no attunement needed");
+	assert.deepEqual(sheetWith([{modifySpeed: FLY_AS_WALK, reqAttune: true}], {entry: {attuned: false}}).speed, {walk: 30}, "not attuned");
+});
+
+test("a bonus counts for its kind of speed, and only when the character has this speed", () => {
+	assert.deepEqual(speedOf([{bonus: {walk: 10}}], mover({walk: 30, fly: 50})), {walk: 40, fly: 50});
+	assert.deepEqual(speedOf([{bonus: {fly: 10}}], mover({walk: 30, fly: 50})), {walk: 30, fly: 60});
+	assert.deepEqual(speedOf([{bonus: {fly: 10}}]), {walk: 30});
+	assert.deepEqual(speedOf([{bonus: {fly: 10}}, {static: {fly: 40}}]), {walk: 30, fly: 50}, "a speed from another item");
+	assert.deepEqual(speedOf([{bonus: {"*": 10}}], mover({walk: 30, fly: 50, swim: true})), {walk: 40, fly: 60, swim: 40}, "all kinds, once each");
+});
+
+test("own modifiers and effects count after a fixed walking speed", () => {
+	assert.deepEqual(speedOf([WALK_40], {char: {customModifiers: [{target: "speed", value: -10}]}}), {walk: 30});
+	assert.deepEqual(speedOf([WALK_40], {char: {effects: [{id: "e", name: "Fast", changes: [{target: "speed", value: 10}]}], state: {activeEffects: ["e"]}}}), {walk: 50});
+});
+
+test("exhaustion and a condition with speed 0 count after the items", () => {
+	const items = [WALK_40, FLY_AS_WALK, {static: {swim: 60}}];
+	assert.deepEqual(speedOf(items, {char: {state: {exhaustion: 2}}}), {walk: 30, fly: 30, swim: 50});
+	assert.deepEqual(speedOf(items, {char: {ruleset: "2014", state: {exhaustion: 2}}}), {walk: 20, fly: 20, swim: 30});
+	assert.deepEqual(speedOf(items, {char: {ruleset: "2014", state: {exhaustion: 5}}}), {walk: 0, fly: 0, swim: 0});
+	assert.deepEqual(speedOf(items, {char: {state: {conditions: ["grappled|tst"]}}}), {walk: 0, fly: 0, swim: 0});
+});
+
+test("a form that the engine does not know changes nothing and never stops the sheet", () => {
+	const odd = JSON.parse('{"toString": 1, "valueOf": 1}');
+	const forms = [
+		null, 7, "x", [], [null], {multiply: {walk: 2}}, {other: {walk: 60}}, {static: null, equal: 5, bonus: "x"}, {static: {walk: odd, fly: "fast", hover: 30}}, {static: {fly: -20}},
+		{equal: {fly: "constructor", swim: null, climb: odd, teleport: "walk"}}, {bonus: {"*": odd, walk: "x", fly: []}}, JSON.parse('{"static": {"walk": 1e999, "__proto__": {"fly": 60}}}'),
+	];
+	for (const form of forms) assert.deepEqual(speedOf([form]), {walk: 30}, JSON.stringify(form));
+});
+
+test("the PDF and the Foundry export show the speeds of an item", () => {
+	const item = {name: "Wings", source: "HB", modifySpeed: FLY_AS_WALK, entries: ["Test."]};
+	const own = {...idx, items: new Map(idx.items).set("wings|hb", item)};
+	const char = {...newCharacter({ruleset: "2024", name: "Items"}), levels: [{class: "fighter|tst"}], inventory: [{id: "a", ref: "wings|hb", qty: 1, equipped: true}]};
+	const result = evaluate(char, own);
+	assert.match(Buffer.from(buildSheetPdf({char, result, idx: own, t})).toString("latin1"), /\(fly 30\)/);
+	assert.deepEqual(exportFoundryActor(char, result, own).system.attributes.movement, {units: "ft", walk: 30, fly: 30});
 });

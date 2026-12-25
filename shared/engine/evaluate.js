@@ -1867,18 +1867,28 @@ export class Evaluation {
 			const v = tableValue(cls, "unarmored movement", this.classLevels.get(ck));
 			if (v && v.type === "bonusSpeed" && !anyArmor && !shield) bonus += Number(v.value) || 0;
 		}
-		for (const {item, active} of this.inventory) {
-			if (!active || !item.modifySpeed) continue;
-			if (item.modifySpeed.bonus?.["*"]) bonus += Number(item.modifySpeed.bonus["*"]) || 0;
-			if (item.modifySpeed.bonus?.walk) bonus += Number(item.modifySpeed.bonus.walk) || 0;
-		}
-		bonus += sumArr(this.customMods("speed"));
+		// The speeds that items change: `static` sets one, `equal` gives one as fast as walking, and `bonus` adds to one or
+		// to all ("*"). `multiply` stays out: such an item often works only after an action, and the player has effects.
+		const byItems = this.inventory.filter(i => i.active && i.item.modifySpeed).map(i => i.item.modifySpeed);
+		const itemPlus = kind => sumArr(byItems.map(m => dataNumber(m.bonus?.[kind])));
+		const itemFixed = kind => Math.max(0, ...byItems.map(m => dataNumber(m.static?.[kind])));
+		bonus += itemPlus("*") + itemPlus("walk");
 		let penalty = 0;
 		const dwarfExempt = this.ruleset === "2014" && lc(this.species?.name).includes("dwarf");
 		if (heavy && Number(heavy.item.strength) > (this.scores.str || 0) && !dwarfExempt) penalty = 10;
-		const walk = Math.max(0, (Number(this.speed.walk) || 30) + bonus - penalty);
+		let walk = (Number(this.speed.walk) || 30) + bonus - penalty;
+		if (itemFixed("walk")) walk = Math.max(walk, itemFixed("walk"));
+		walk = Math.max(0, walk + sumArr(this.customMods("speed")));
 		for (const [k, v] of Object.entries(this.speed)) out[k] = v === "walk" ? walk : k === "walk" ? walk : v;
 		out.walk = walk;
+		if (byItems.length) {
+			for (const k of ["burrow", "climb", "fly", "swim"]) {
+				const own = Math.max(dataNumber(this.speed[k]), itemFixed(k));
+				const asWalk = this.speed[k] === "walk" || byItems.some(m => m.equal?.[k] === "walk");
+				// `walk` has the bonus on all speeds already.
+				if (own || asWalk) out[k] = Math.max(0, Math.max(own && own + itemPlus("*"), asWalk ? walk : 0) + itemPlus(k));
+			}
+		}
 		if (this.ruleset === "2024" && exhaustion) for (const k of Object.keys(out)) out[k] = Math.max(0, out[k] - 5 * exhaustion);
 		if (this.ruleset === "2014") {
 			if (exhaustion >= 5) for (const k of Object.keys(out)) out[k] = 0;
