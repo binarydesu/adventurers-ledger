@@ -250,7 +250,7 @@ export function officialSheetValues ({char, result, idx, t, form}) {
 	values[FIELDS.hpTemp] = middle(state.hp?.temp ? numberText(state.hp.temp) : "");
 	const dice = Object.entries(object(s.hitDice)).slice(0, 6);
 	values[FIELDS.hitDiceMax] = middle(dice.map(([die, n]) => `${n}${cut(die, 5)}`).join(" + "));
-	const spent = dice.map(([die]) => [die, state.hitDiceUsed?.[die] || 0]).filter(([, n]) => n);
+	const spent = dice.map(([die, n]) => [die, Math.min(n, state.hitDiceUsed?.[die] || 0)]).filter(([, n]) => n);
 	values[FIELDS.hitDiceSpent] = middle(spent.map(([die, n]) => `${n}${cut(die, 5)}`).join(" + ") || "0");
 	FIELDS.deathSuccess.forEach((name, i) => { values[name] = i < (state.deathSaves?.success || 0); });
 	FIELDS.deathFail.forEach((name, i) => { values[name] = i < (state.deathSaves?.fail || 0); });

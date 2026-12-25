@@ -142,3 +142,9 @@ test("official sheet: a broken character does not break the export", async () =>
 	const {values: v} = officialSheetValues({char: {...char, details: null, currency: null, state: null}, result: broken, idx, t, form});
 	assert.equal(textOf(v[FIELDS.name]), "Fig");
 });
+
+test("official sheet: no more spent hit dice than the character has", async () => {
+	const char = fighter();
+	const {values: v, result} = await values({...char, state: {...char.state, hitDiceUsed: {d10: 9}}});
+	assert.equal(textOf(v[FIELDS.hitDiceSpent]), `${result.sheet.hitDice.d10}d10`);
+});

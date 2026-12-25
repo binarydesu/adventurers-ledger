@@ -1169,6 +1169,40 @@ test("foundry: export an actor file, import it again as a new character, then de
 	await expect(page.locator(".card", {hasText: "Foundry Copy"})).toHaveCount(0);
 });
 
+test("foundry: the actor file has only what the allowed sources of the party leave on the sheet", async () => {
+	const call = (url, body, method = "POST") => page.evaluate(async ([u, b, m]) => (await fetch(u, {method: m, headers: {"Content-Type": "application/json", "X-Requested-With": "ledger"}, body: b && JSON.stringify(b)})).json(), [url, body, method]);
+	const pools = {"spells:priest|tst:cantrips": ["holy flicker|tst"], "spells:priest|tst:prepared": ["mend wounds|tst", "quick word|tst"]};
+	const {character} = await call("/api/characters", {data: {...newCharacter({ruleset: "2024", name: "Export Test"}), species: {key: "testling|tst"}, levels: [1, 2].map(() => ({class: "priest|tst", hp: null})), pools}});
+	const {party} = await call("/api/parties", {name: "Export Party", ruleset: "2024"});
+	const card = page.locator(".card", {hasText: "Export Test"});
+	const spellsIn = async click => {
+		const [download] = await Promise.all([page.waitForEvent("download"), click()]);
+		const actor = JSON.parse(await fs.readFile(await download.path(), "utf8"));
+		return actor.items.filter(i => i.type === "spell").length;
+	};
+	const fromRoster = async () => {
+		await page.goto("/#/parties");
+		await page.goto("/#/");
+		return spellsIn(async () => (await cardMenu(card, "Export for Foundry VTT (actor file)")).click());
+	};
+	const fromSheet = async () => {
+		await page.goto(`/#/c/${character.id}/sheet`);
+		await page.reload();
+		await expect(page.locator(".sheet-name")).toHaveText("Export Test");
+		await page.getByRole("button", {name: "More"}).click();
+		return spellsIn(() => page.getByRole("button", {name: "Export for Foundry", exact: true}).click());
+	};
+	try {
+		expect([await fromRoster(), await fromSheet()]).toEqual([3, 3]);
+		await call("/api/parties/join", {code: party.inviteCode, characterId: character.id});
+		await call(`/api/parties/${party.id}`, {sourcePolicy: {mode: "blacklist", list: ["TST"]}}, "PUT");
+		expect([await fromRoster(), await fromSheet()]).toEqual([0, 0]);
+	} finally {
+		await call(`/api/parties/${party.id}`, null, "DELETE");
+		await call(`/api/characters/${character.id}`, null, "DELETE");
+	}
+});
+
 test("builder: after a pick the list folds away, and open decisions are easy to find", async () => {
 	await page.goto("/#/new");
 	await page.fill("#nc-name", "Pathfinder");

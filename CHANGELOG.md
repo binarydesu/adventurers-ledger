@@ -181,6 +181,9 @@
 
 **Fixed**
 
+- A rest counts no more spent hit dice and uses than the character has. Before, a character that lost levels could still have spent hit dice after a long rest.
+- The export for Foundry VTT follows the allowed sources of the party, as the sheet does. Before, it also had the spells and options that the sheet leaves out.
+- The sheet warns when a feat needs another species. The sheet and the random character now check the prerequisites of a feat in the same way.
 - On a phone, the bar at the top no longer hides its last entries. In the server edition, the menu "More" has the rare ones.
 - A homebrew subclass can list its spells by spell level, or without a level. The character now gets or chooses such a spell only when the class has slots of that level.
 - On a phone, a long spell name no longer lies on top of the next lines. The name has more space, and the time is in the second line.

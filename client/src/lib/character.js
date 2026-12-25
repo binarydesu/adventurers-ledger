@@ -64,6 +64,14 @@ export async function refreshSummary (id, party, idx) {
 	return data;
 }
 
+/** A stored character and its result as the sheet shows them, with the allowed sources of its party. */
+export async function loadEvaluated (id, idx) {
+	const {character} = await get(`/api/characters/${encodeURIComponent(id)}`);
+	const party = character.partyId ? (await get(`/api/parties/${character.partyId}`)).party : null;
+	const char = repairItemRefs(character.data, idx);
+	return {char, result: evaluate(char, idx, {sourcePolicy: effectivePolicy(char, party)})};
+}
+
 /** The changes that wait for the server, for each character of this tab. A page takes over what the last page left. */
 const queues = new Map();
 

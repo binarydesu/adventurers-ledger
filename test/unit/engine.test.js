@@ -1,7 +1,7 @@
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex, seededRand} from "../helpers.mjs";
-import {evaluate, evalPreparedFormula} from "../../shared/engine/evaluate.js";
+import {evaluate, evalPreparedFormula, prereqMetBySheet} from "../../shared/engine/evaluate.js";
 import {randomCharacter} from "../../shared/engine/random-character.js";
 import {fill} from "../../shared/engine/decisions.js";
 import {applyStartingEquipment} from "../../shared/engine/equipment.js";
@@ -283,6 +283,37 @@ test("feat choices leave out feats above the character level, keep a stored one,
 		for (const f of extra) idx.feats.delete(`${f.name}|${f.source}`.toLowerCase());
 		idx.backgrounds.delete("open door|tst");
 	}
+});
+
+test("feat prerequisites: the sheet and the random character use one check", () => {
+	const NEEDS = {
+		elf: [{race: [{name: "elf"}]}], orc: [{race: [{name: "orc"}, {name: "elf"}]}], half: [{race: [{name: "half-elf"}]}], small: [{race: [{name: "small race", displayEntry: "a Small race"}]}],
+		spell: [{spellcasting: true}], armor: [{proficiency: [{armor: "heavy"}]}], strong: [{ability: [{str: 13}]}], unknown: [{campaign: ["Test"]}], nameless: [{race: [{displayEntry: "a test"}]}],
+	};
+	const race = (name, more = {}) => ({name, source: "TST", size: ["M"], speed: 30, entries: [], ...more});
+	const RACES = {
+		human: race("Human"), elf: race("Elf (High)"), lineage: race("Elf; Wood Elf Lineage"), sea: race("Sea Elf"), tagged: race("Deepfolk", {creatureTypeTags: ["elf"]}),
+		half: race("Half-Elf"), shelf: race("Shelfling", {creatureTypeTags: {odd: "elf"}}), tiny: race("Pebble", {size: ["S"]}), caster: race("Sparkling", {additionalSpells: [{known: {_: ["spark|tst"]}}]}),
+	};
+	const own = {...idx, races: new Map(idx.races), feats: new Map(idx.feats)};
+	for (const [key, ent] of Object.entries(RACES)) own.races.set(`${key}|tst`, ent);
+	for (const [key, prerequisite] of Object.entries(NEEDS)) own.feats.set(`${key}|ts1`, {name: key, source: "TS1", category: "O", prerequisite, entries: []});
+	const met = (species, feat, more = {}) => {
+		const char = {...newCharacter({ruleset: "2014", name: "A"}), species: {key: `${species}|tst`}, levels: [{class: "fighter|tst", hp: null}], pools: {"extra:feats": [`${feat}|ts1`]}, ...more};
+		const r = evaluate(char, own);
+		assert.ok(r.features.some(f => f.name === feat), `${species} has the feat ${feat}`);
+		const warned = r.warnings.some(w => w.key === "warn.featPrereq" && w.params.feat === feat);
+		assert.equal(prereqMetBySheet(NEEDS[feat], r.sheet, 1), !warned, `${species}, ${feat}: both answers`);
+		return !warned;
+	};
+	const table = {elf: ["elf", "lineage", "sea", "tagged"], orc: ["elf"], half: ["half"], small: ["tiny"], spell: ["caster"], unknown: Object.keys(RACES), nameless: Object.keys(RACES)};
+	for (const [feat, fits] of Object.entries(table)) {
+		for (const species of Object.keys(RACES)) if (feat !== "orc" || species === "elf" || species === "human") assert.equal(met(species, feat), fits.includes(species), `${species}, ${feat}`);
+	}
+	assert.equal(met("caster", "spell", {ruleset: "2024"}), false, "2024 needs the Spellcasting feature");
+	assert.equal(met("human", "spell", {ruleset: "2024", levels: [{class: "wizard|tst", hp: null}]}), true);
+	assert.equal(met("human", "strong", {abilities: {method: "manual", base: {str: 15, dex: 10, con: 10, int: 10, wis: 10, cha: 10}}}), true);
+	assert.equal(met("human", "strong", {abilities: {method: "manual", base: {str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10}}}), false);
 });
 
 test("weapon mastery offers kinds of weapons: no silvered copies, no blocked sources", () => {
