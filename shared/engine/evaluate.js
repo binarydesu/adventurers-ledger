@@ -2115,8 +2115,10 @@ export class Evaluation {
 			const prof = this.isProficientWeapon(item);
 			const magic = active ? itemBonus(item, "bonusWeapon") : 0;
 			const toHit = this.mod[ab] + (prof ? this.pb : 0) + magic + (active ? itemBonus(item, "bonusWeaponAttack") : 0) + (archery && ranged ? 2 : 0) + customAtk;
-			let die = item.dmg1 || null;
-			if (isMonkWeapon && die && dieAverage(martialArts) > dieAverage(die)) die = martialArts;
+			// A monk weapon uses the martial arts die when it is better, in one hand and in two hands.
+			const betterDie = d => (isMonkWeapon && d && dieAverage(martialArts) > dieAverage(d) ? martialArts : d || null);
+			const die = betterDie(item.dmg1);
+			const twoHanded = betterDie(item.dmg2);
 			const thrown = props.includes("T");
 			const dmgBonus = this.mod[ab] + magic + (active ? itemBonus(item, "bonusWeaponDamage") : 0) + customDmg + (thrown && ranged ? thrownBonus : 0);
 			// The chosen kind counts for each of its weapons, also for a magic weapon made from one of them.
@@ -2129,7 +2131,7 @@ export class Evaluation {
 				proficient: prof,
 				toHit,
 				damage: die ? withMod(die, dmgBonus) : null,
-				versatile: item.dmg2 ? withMod(item.dmg2, dmgBonus) : null,
+				versatile: twoHanded ? withMod(twoHanded, dmgBonus) : null,
 				// A melee weapon with the Thrown property gets Thrown Weapon Fighting only when thrown.
 				thrownDamage: die && thrown && !ranged && thrownBonus ? withMod(die, dmgBonus + thrownBonus) : null,
 				// A second light weapon in the other hand: its damage gets no ability bonus without the fighting style.
