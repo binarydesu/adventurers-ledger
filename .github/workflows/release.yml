@@ -1,15 +1,51 @@
 name: Release
 
+# Two ways to start: push a tag "v<version>", or "Run workflow" on the branch main. The second way takes the version from
+# package.json, and it makes the tag together with the release.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
+  version:
+    name: Version and tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # A start by hand works only on main, and only for a version that has no tag. A tag must match package.json.
+      - name: Check the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -r .version package.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::package.json has no release version"; exit 1; }
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Start the release on the branch main"; exit 1; }
+            found=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$version" --jq "[.[] | select(.ref == \"refs/tags/v$version\")] | length")
+            [ "$found" = 0 ] || { echo "::error::The tag v$version exists already"; exit 1; }
+          else
+            [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::The tag does not match the version in package.json"; exit 1; }
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
   portable:
     name: Portable package and page for a 5etools site
+    needs: version
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -36,20 +72,25 @@ jobs:
       # The page has only files of the Ledger. package-site.mjs stops when a file could replace one of the 5etools site.
       - name: Build the zip of the static edition
         run: npm run build:static && node scripts/package-site.mjs
-      # The part "In short" of the version in CHANGELOG.md. The step stops when the tag has no section there.
+      # The part "In short" of the version in CHANGELOG.md. The step stops when the version has no section there.
       - name: Write the release notes
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          awk -v v="${GITHUB_REF_NAME#v}" '/^## /{on = ($2 == v); next} on && /^\*\*(Added|New|Changed|Fixed)/{exit} on' CHANGELOG.md > notes.md
+          awk -v v="$VERSION" '/^## /{on = ($2 == v); next} on && /^\*\*(Added|New|Changed|Fixed)/{exit} on' CHANGELOG.md > notes.md
           grep -q '[^[:space:]]' notes.md
-          test "v$(jq -r .version package.json)" = "$GITHUB_REF_NAME"
-          echo "All changes: https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md" >> notes.md
+          echo "All changes: https://github.com/$GITHUB_REPOSITORY/blob/v$VERSION/CHANGELOG.md" >> notes.md
       - uses: softprops/action-gh-release@v3
         with:
+          tag_name: ${{ needs.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           files: release/*.zip
           body_path: notes.md
 
   image:
     name: Docker image (amd64, arm64)
+    # The tests run in the job before. An image never goes out without them.
+    needs: [version, portable]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -70,8 +111,8 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{version}},value=${{ needs.version.outputs.tag }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ needs.version.outputs.tag }}
             type=raw,value=latest
       - uses: docker/build-push-action@v7
         with:
