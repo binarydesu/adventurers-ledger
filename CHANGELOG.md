@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.6.1 (2026-12-25)
+
+**In short**
+
+- Packs of the starting equipment, such as the Explorer's Pack, come as single items. The backpack is one of them, and it is empty.
+- Own items look like the other items: without the label "Custom" and without the button "Use as bag". To make an own item a bag, select "Edit".
+- Starting equipment that the data has only as a text begins with a capital letter.
+
+The packs and bags of your characters stay as they are. The button "Unpack" puts the contents of a pack beside the other items.
+
+Before you update a server, download a backup or copy the storage folder. Restart the server after the update, and reload each open page.
 
 **Changed**
 
