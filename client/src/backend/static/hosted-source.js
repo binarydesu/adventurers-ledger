@@ -16,7 +16,16 @@ const problem = (code, message = code) => Object.assign(new Error(message), {cod
 const isLocal = ({hostname}) => hostname === "localhost" || hostname.endsWith(".localhost") || hostname === "[::1]" || /^127(\.\d+){3}$/.test(hostname);
 
 /**
- * The folder of a 5etools copy from what a person types: the address of a page in it is fine too. `secure` says that this
+ * GitHub lets no other page read github.com, but it serves the files of a public repository on another host. A link without
+ * a branch means the default branch, which has the name HEAD there. Any other address stays as it is.
+ */
+function filesOfRepo (url) {
+	const [, owner, repo, folder] = /^\/([\w-]+)\/([\w.-]+?)(?:\.git)?(?:\/(?:tree|blob)\/(.+?))?\/*$/.exec(url.pathname) || [];
+	return /^(www\.)?github\.com$/.test(url.hostname) && repo ? new URL(`https://raw.githubusercontent.com/${owner}/${repo}/${folder || "HEAD"}`) : url;
+}
+
+/**
+ * The folder of a 5etools copy from what a person types: the address of a page in it is fine too, and so is a GitHub link. `secure` says that this
  * page came over HTTPS. A browser then blocks an address without it, except on the same computer.
  */
 export function cleanAddress (text, {secure}) {
@@ -29,6 +38,7 @@ export function cleanAddress (text, {secure}) {
 	if (!["http:", "https:"].includes(url.protocol)) throw problem("address");
 	if (url.username || url.password) throw problem("password");
 	if (secure && url.protocol === "http:" && !isLocal(url)) throw problem("https");
+	url = filesOfRepo(url);
 	const folder = url.pathname.replace(/[^/]*\.html?$/i, "").replace(/\/*$/, "/");
 	return url.origin + folder;
 }

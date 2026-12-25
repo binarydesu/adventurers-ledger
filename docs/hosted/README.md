@@ -20,6 +20,8 @@ Open the page and choose the rules data. You do this once in each browser.
 
 If the page has an `https://` address, the 5etools copy needs one too. The browser blocks other addresses, except on the same computer. An address with a user name and a password does not work. For a copy in your home network, some browsers ask for a permission first.
 
+**GitHub.** The link of a public GitHub repository works as the address too, for example `https://github.com/<user>/<repository>`. The app then reads the files from `raw.githubusercontent.com`. A link without a branch means the default branch. If the pictures are in a second repository, enter its link in the field "Address of the pictures".
+
 **ZIP file.** The app reads only the parts of the file that it needs, so a large file is no problem for a phone. The browser needs `DecompressionStream`: Chrome 103, Safari 16.4 or Firefox 113, or a newer version. To get newer data later, pick a new ZIP file on the page "Game data".
 
 **Pictures.** They come from the folder `img/` of the address, or from the address in the field "Address of the pictures". Without one, data from a ZIP file has no pictures.
