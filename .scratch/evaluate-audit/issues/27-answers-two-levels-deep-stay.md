@@ -1,6 +1,6 @@
 # Old Answers two levels deep stay after a new background (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -29,3 +29,5 @@ option that comes from a feat, which comes from the background, has two steps. I
 - This finding comes from reading the code. Reproduce it first.
 - The old Answers have no effect while nothing opens their Decision. They count again when the same feat comes back.
 - This finding comes from the work on ticket 15.
+- Done: the fault occurred as described, for the species, the background and the class.
+- Official data has it too: a feat that an invocation gives kept its Answers after a new class.
