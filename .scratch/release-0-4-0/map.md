@@ -20,6 +20,6 @@ The owner confirmed the plan. The party backup and the zip in the release are bu
 ## Next
 
 1. Fix bugs only, until the release.
-2. The owner runs `npm run test:realdata` with their own 5etools copy.
+2. Done on 2026-12-25 for 0.4.0: at the request of the owner, an agent ran `npm run test:realdata` with a temporary copy of 5etools 2.42.0. All 60 tests passed. The three editions also opened with this data.
 3. The version and `CHANGELOG.md` are ready. On the day of the release, check the date there. The owner says yes to the merge and to the tag `v0.4.0`. The tag starts `release.yml`.
 4. After 0.4.0: the game evening, the Dockerfile for a build at home, and smaller parts of `shared/engine/evaluate.js`.
