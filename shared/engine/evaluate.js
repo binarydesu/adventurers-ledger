@@ -317,7 +317,7 @@ export class Evaluation {
 		this.applyGrants(ent, idPrefix, origin);
 		for (const mode of grants.speeds || []) if (typeof this.speed[mode] !== "number") this.speed[mode] = "walk";
 		if (grants.rules || grants.armorClass || grants.unarmed) this.textEffects.push({name: of.name, rules: grants.rules || [], armorClass: grants.armorClass || null, unarmed: grants.unarmed || null});
-		if (!own && origin.type === "optionalfeature") this.openFromOption(of, pickId(entKey(of.name, of.source), pick), idPrefix, origin);
+		if (!own) this.openFromOption(of, pickId(entKey(of.name, of.source), pick), idPrefix, origin);
 	}
 
 	/**

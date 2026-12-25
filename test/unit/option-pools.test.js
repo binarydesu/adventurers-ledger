@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {fixtureIndex, seededRand} from "../helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {createIndex} from "../../shared/engine/data-index.js";
-import {answer, fill} from "../../shared/engine/decisions.js";
+import {answer, fill, pick} from "../../shared/engine/decisions.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 import en from "../../client/src/i18n/en.js";
 
@@ -26,6 +26,9 @@ before(async () => {
 	add("Old Words", "T1", {languageProficiencies: [{any: 1}], entries: ["You can learn this infusion multiple times; each time you do so, choose another language."]});
 	add("Deep Skin", "T1", {entries: ["Your hit point maximum increases by 1, and it increases by 1 each time you gain a level.", {type: "entries", entries: ["If you take this option twice, your hit point maximum increases by 2 instead of 1, and it increases by 2 each time you gain a level."]}]});
 	add("Mirror", "T1", {optionalfeatureProgression: [pool("Inside", "T1")]});
+	add("Open Trait", "KIN", {featProgression: gift, optionalfeatureProgression: [pool("Sub", "S")]});
+	add("Twin Trait", "KIN", {featProgression: gift, optionalfeatureProgression: [pool("Sub", "S")], entries: [{type: "entries", entries: ["If you take this trait twice, you learn one language of your choice."]}]});
+	data.race.push({name: "Mirefolk", source: "TST", size: ["M"], speed: 30, entries: ["Build it around {@filter any two traits|optionalfeatures|source=TST|feature type=kin}."]});
 	add("One", "S");
 	add("Two", "S");
 	idx = createIndex(data);
@@ -106,4 +109,34 @@ test("random Answers do not take an option in two Pools", () => {
 		const {result} = fill(fighter(), idx, {rand: seededRand(seed)});
 		assert.deepEqual([notes(result), result.pools.filter(p => p.missing).length], [[], 0], String(seed));
 	}
+});
+
+const mirefolk = (traits, pools = {}, choices = {}) => ({...fighter({"species:traits": traits, ...pools}, choices), species: {key: "mirefolk|tst"}});
+
+test("a species trait opens its Pool and its feat choice, and the stored Answers count", () => {
+	const [sub, feat] = ["opt:optf|open trait|tst:sub", "species:trait:open-trait-tst:fp:gift:0"];
+	const open = evaluate(mirefolk(["open trait|tst"]), idx);
+	assert.deepEqual([find(open, sub)?.missing, open.choices.find(c => c.id === feat)?.missing], [true, true]);
+	const char = validateCharacter(mirefolk(["open trait|tst"], {[sub]: ["one|tst"]}, {[feat]: "alert|tst"}));
+	const res = evaluate(char, idx);
+	assert.deepEqual([find(res, sub).value, res.choices.find(c => c.id === feat).value], [["one|tst"], "alert|tst"]);
+	assert.deepEqual(["Open Trait", "One", "Alert"].map(n => count(res, n)), [1, 1, 1]);
+	eachIdOnce(res);
+	const other = pick(char, idx, "species", "testling|tst").char;
+	assert.deepEqual([other.pools, other.choices], [{}, {}], "a new species takes the Answers with it");
+});
+
+test("the Pools of a species trait change no other id", () => {
+	const ids = traits => evaluate(mirefolk(traits, {[TOP]: ["mirror|tst"]}), idx).pools.map(p => p.id);
+	const before = ids([]);
+	assert.deepEqual(before.filter(id => /^(species|opt|extra):/.test(id)), ["species:traits", TOP, SIDE, "opt:optf|mirror|tst:inside", DM, "extra:feats"]);
+	assert.deepEqual(ids(["open trait|tst"]).filter(id => id !== "opt:optf|open trait|tst:sub"), before);
+});
+
+test("a trait that the player takes twice opens its Pool and its feat choice once", () => {
+	const res = evaluate(mirefolk(["twin trait|tst", "twin trait|tst*2"]), idx);
+	assert.deepEqual(find(res, "species:traits").value.length, 2);
+	assert.deepEqual(res.pools.filter(p => /twin/.test(p.id)).map(p => [p.id, p.limit]), [["opt:optf|twin trait|tst:sub", 1]]);
+	assert.deepEqual(res.choices.filter(c => /twin/.test(c.id)).map(c => c.id), ["species:trait:twin-trait-tst:fp:gift:0", "species:trait:twin-trait-tst-2:language:0"]);
+	eachIdOnce(res);
 });
