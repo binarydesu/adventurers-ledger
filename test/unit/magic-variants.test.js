@@ -163,3 +163,23 @@ test("the sheet counts the changed weight, and the treasure finds the changed na
 	const own = createIndex({...idx.bundle, magicvariant: [armor({source: "XDMG", nameRemove: " Armor", nameSuffix: " Barding"})]});
 	assert.deepEqual(hoardOf(own, "Bent Plate Barding|xdmg"), [{variant: "doubled armor|xdmg", base: "bent plate armor|hb", name: "Bent Plate Barding"}]);
 });
+
+/* The treasure generator. */
+
+test("the treasure gives the official item when homebrew has the same full name", async () => {
+	const official = variant("+1 Weapon", {source: "XDMG"});
+	const other = (name, more) => variant(name, {source: "XDMG", namePrefix: "+1 ", entries: ["Not this one."]}, {source: "HB", ...more});
+	const copyOfDagger = {name: "Dagger", source: "HB", weapon: true, type: "M"};
+	const {idx} = await load([official], [other("Fake Weapon"), other("Other Weapon"), variant("Own Weapon", {source: "XDMG"}, {source: "HB"})], {more: {baseitem: [copyOfDagger]}});
+	const {magicvariant, baseitem} = idx.bundle;
+	for (const ix of [idx, createIndex({...idx.bundle, magicvariant: [...magicvariant].reverse(), baseitem: [...baseitem].reverse()})]) {
+		assert.deepEqual(hoardOf(ix, "+1 Dagger|XDMG"), [{name: "+1 Dagger", variant: "+1 weapon|xdmg", base: "dagger|tst"}]);
+		// A name that no official item has can be of homebrew, and an official base item comes first there too.
+		assert.deepEqual(hoardOf(ix, "Own Dagger|XDMG"), [{name: "Own Dagger", variant: "own weapon|xdmg", base: "dagger|tst"}]);
+	}
+	// Without the official variant, the homebrew counts, and the order does not matter there either.
+	for (const list of [magicvariant, [...magicvariant].reverse()]) {
+		const ix = createIndex({...idx.bundle, magicvariant: list.filter(v => v._brew)});
+		assert.deepEqual(hoardOf(ix, "+1 Dagger|XDMG"), [{name: "+1 Dagger", variant: "fake weapon|xdmg", base: "dagger|tst"}]);
+	}
+});
