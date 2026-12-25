@@ -1528,12 +1528,24 @@ test("homebrew: the data check tells the uploader and the player what the app ca
 	}
 });
 
+// The tests of the variants share one party, because an account can make only ten of them in an hour. The last test deletes it.
+let sharedParty = null;
+async function variantParty (name) {
+	const headers = {"X-Requested-With": "ledger"};
+	const res = sharedParty
+		? await page.request.put(`/api/parties/${sharedParty.id}`, {headers, data: {name, variants: null}})
+		: await page.request.post("/api/parties", {headers, data: {name, ruleset: "2024"}});
+	({party: sharedParty} = await res.json());
+	expect(sharedParty.members).toEqual([]);
+	return sharedParty;
+}
+
 test("party settings: the DM chooses a variant of the rules, and every sheet of the party follows", async () => {
 	const headers = {"X-Requested-With": "ledger"};
 	const call = async (method, path, data) => (await page.request[method](`/api${path}`, {headers, data})).json();
 	const skill = [["Old Lore", "int"], ["Riddle", "int"], ["Explore", "wis"], ["Hunting", "wis"], ["Travel", "wis"]].map(([name, ability]) => ({name, source: "TLotRR", ability, entries: ["x"]}));
 	const {homebrew} = await call("post", "/homebrew", {name: "Ring Test", json: JSON.stringify({_meta: {sources: [{json: "TLotRR", abbreviation: "RT", full: "Ring Test"}], edition: "one"}, skill, race: [{name: "Ringfolk", source: "TLotRR", edition: "one", size: ["M"], speed: 30, entries: ["x"]}]})});
-	const {party} = await call("post", "/parties", {name: "Ring Group", ruleset: "2024"});
+	const party = await variantParty("Ring Group");
 	const {character} = await call("post", "/characters", {data: {schema: 1, name: "Ring Hero", ruleset: "2024", species: {key: "testling|tst"}, levels: [{class: "fighter|tst", hp: 10}]}});
 	await call("post", "/parties/join", {partyId: party.id, characterId: character.id});
 	const skills = page.locator(".skill-list li");
@@ -1555,7 +1567,6 @@ test("party settings: the DM chooses a variant of the rules, and every sheet of 
 		await expect(skills.filter({hasText: "History"})).toHaveCount(0);
 	} finally {
 		await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers});
-		await page.request.delete(`/api/parties/${party.id}`, {headers});
 		await page.request.delete(`/api/characters/${character.id}`, {headers});
 	}
 });
@@ -1563,7 +1574,7 @@ test("party settings: the DM chooses a variant of the rules, and every sheet of 
 test("proficiency dice: the sheet shows the die and rolls it, and the DM sees it for initiative", async () => {
 	const headers = {"X-Requested-With": "ledger"};
 	const call = async (method, path, data) => (await page.request[method](`/api${path}`, {headers, data})).json();
-	const {party} = await call("post", "/parties", {name: "Dice Group", ruleset: "2024"});
+	const party = await variantParty("Dice Group");
 	const levels = Array.from({length: 5}, () => ({class: "fighter|tst", hp: 8}));
 	const base = {str: 16, dex: 14, con: 12, int: 10, wis: 8, cha: 10};
 	const {character} = await call("post", "/characters", {data: {schema: 1, name: "Dice Hero", ruleset: "2024", species: {key: "testling|tst"}, abilities: {method: "manual", base}, levels, pools: {"extra:feats": ["alert|tst"]}}});
@@ -1592,7 +1603,6 @@ test("proficiency dice: the sheet shows the die and rolls it, and the DM sees it
 		await page.getByRole("tab", {name: "Rolls"}).click();
 		await expect(page.locator(".roll-log")).toContainText("1d20+3+1d6 · advantage");
 	} finally {
-		await page.request.delete(`/api/parties/${party.id}`, {headers});
 		await page.request.delete(`/api/characters/${character.id}`, {headers});
 	}
 });
@@ -1600,7 +1610,7 @@ test("proficiency dice: the sheet shows the die and rolls it, and the DM sees it
 test("a variant for the rests: the dialog shows the time and the spell slots that return", async () => {
 	const headers = {"X-Requested-With": "ledger"};
 	const call = async (method, path, data) => (await page.request[method](`/api${path}`, {headers, data})).json();
-	const {party} = await call("post", "/parties", {name: "Rest Group", ruleset: "2024"});
+	const party = await variantParty("Rest Group");
 	await call("put", `/parties/${party.id}`, {variants: {rests: "heroic"}});
 	const {character} = await call("post", "/characters", {data: {schema: 1, name: "Rest Hero", ruleset: "2024", species: {key: "testling|tst"}, levels: [{class: "wizard|tst", hp: 6}, {class: "wizard|tst", hp: 4}, {class: "wizard|tst", hp: 4}], state: {slotsUsed: [3, 1, 0, 0, 0, 0, 0, 0, 0]}}});
 	await call("post", "/parties/join", {partyId: party.id, characterId: character.id});
@@ -1631,7 +1641,6 @@ test("a variant for the rests: the dialog shows the time and the spell slots tha
 		await expect(page.getByTestId("rest-time")).toHaveCount(0);
 		await dialog.getByRole("button", {name: "Cancel"}).click();
 	} finally {
-		await page.request.delete(`/api/parties/${party.id}`, {headers});
 		await page.request.delete(`/api/characters/${character.id}`, {headers});
 	}
 });
@@ -1639,7 +1648,7 @@ test("a variant for the rests: the dialog shows the time and the spell slots tha
 test("party settings: Honor and Sanity are abilities of each character, from the builder to the list of the DM", async () => {
 	const headers = {"X-Requested-With": "ledger"};
 	const call = async (method, path, data) => (await page.request[method](`/api${path}`, {headers, data})).json();
-	const {party} = await call("post", "/parties", {name: "Honor Group", ruleset: "2024"});
+	const party = await variantParty("Honor Group");
 	const base = {str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10};
 	const {character} = await call("post", "/characters", {data: {schema: 1, name: "Honor Hero", ruleset: "2024", abilities: {method: "standard", base}, species: {key: "testling|tst"}, levels: [{class: "fighter|tst", hp: 10}]}});
 	await call("post", "/parties/join", {partyId: party.id, characterId: character.id});
@@ -1690,7 +1699,6 @@ test("party settings: Honor and Sanity are abilities of each character, from the
 		await expect(page.locator(".ability-card")).toHaveCount(7);
 		expect((await call("get", `/characters/${character.id}`)).character.data.abilities.more).toEqual({hon: 11, san: 15});
 	} finally {
-		await page.request.delete(`/api/parties/${party.id}`, {headers});
 		await page.request.delete(`/api/characters/${character.id}`, {headers});
 	}
 });
@@ -1698,7 +1706,7 @@ test("party settings: Honor and Sanity are abilities of each character, from the
 test("party settings: with spell points, a cast spends points, and without them the spell slots are back", async () => {
 	const headers = {"X-Requested-With": "ledger"};
 	const call = async (method, path, data) => (await page.request[method](`/api${path}`, {headers, data})).json();
-	const {party} = await call("post", "/parties", {name: "Points Group", ruleset: "2024"});
+	const party = await variantParty("Points Group");
 	const priest = priestCharacter("Points Priest");
 	const {character} = await call("post", "/characters", {data: {...priest, state: {...priest.state, slotsUsed: [1, 0, 0, 0, 0, 0, 0, 0, 0]}}});
 	await call("post", "/parties/join", {partyId: party.id, characterId: character.id});
@@ -1748,7 +1756,6 @@ test("party settings: with spell points, a cast spends points, and without them 
 		await expect(panel).toHaveCount(0);
 		await expect(page.getByRole("group", {name: "1st slots"}).locator(".pip.used")).toHaveCount(1);
 	} finally {
-		await page.request.delete(`/api/parties/${party.id}`, {headers});
 		await page.request.delete(`/api/characters/${character.id}`, {headers});
 	}
 });
@@ -1758,7 +1765,7 @@ test("party settings: a book adds its skills to every sheet, and a new character
 	const call = async (method, path, data) => (await page.request[method](`/api${path}`, {headers, data})).json();
 	const skill = [["Cooking", "wis"], ["Harvesting", "dex"]].map(([name, ability]) => ({name, source: "Arcadia11", ability, entries: ["x"]}));
 	const {homebrew} = await call("post", "/homebrew", {name: "Kitchen Test", json: JSON.stringify({_meta: {sources: [{json: "Arcadia11", abbreviation: "KT", full: "Kitchen Test"}], edition: "one"}, skill})});
-	const {party} = await call("post", "/parties", {name: "Kitchen Group", ruleset: "2024"});
+	const party = await variantParty("Kitchen Group");
 	const {character} = await call("post", "/characters", {data: {schema: 1, name: "Kitchen Hero", ruleset: "2024", species: {key: "testling|tst"}, background: {key: "sentinel|tst"}, levels: [{class: "fighter|tst", hp: 10}]}});
 	await call("post", "/parties/join", {partyId: party.id, characterId: character.id});
 	const skills = page.locator(".skill-list li");
