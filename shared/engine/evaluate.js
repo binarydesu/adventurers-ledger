@@ -421,9 +421,14 @@ export class Evaluation {
 		return out.sort().map(v => ({value: v, label: byName.get(v)?.name || displayName(v)}));
 	}
 
-	/** Base weapons matching a 5etools filter such as "type=martial weapon;mundane weapon|miscellaneous=mundane". */
-	weaponFilterOptions (filterStr) {
-		const cats = readWeaponFilter(filterStr).categories;
+	/**
+	 * Base weapons matching a 5etools filter such as "type=martial weapon;mundane weapon|miscellaneous=mundane".
+	 * `id` is the id of the Choice: a weapon that the player chose there before the app read the properties stays.
+	 */
+	weaponFilterOptions (filterStr, id) {
+		const filter = readWeaponFilter(filterStr);
+		const cats = filter.categories;
+		const stored = new Set([].concat(this.stored(id) ?? []));
 		const byName = new Map();
 		for (const w of this.idx.baseitems.values()) {
 			if (!isWeapon(w) || !w.weaponCategory) continue;
@@ -434,7 +439,7 @@ export class Evaluation {
 			const name = lc(w.name);
 			if (!byName.has(name) || (this.ruleset === "2024" && ed === "2024")) byName.set(name, w);
 		}
-		return [...byName.keys()].sort().map(n => ({value: n, label: byName.get(n)?.name || displayName(n)}));
+		return [...byName.keys()].filter(n => stored.has(n) || fitsWeaponFilter(byName.get(n), filter)).sort().map(n => ({value: n, label: byName.get(n)?.name || displayName(n)}));
 	}
 
 	toolOptionList (category) {
@@ -475,7 +480,7 @@ export class Evaluation {
 				const from = (v.from || []).map(x => lc(String(x).split("|")[0]));
 				const count = v.count || 1;
 				if (kind === "skill") pick("choice.skills", count, this.skillOptions(from.includes("anyskill") ? null : from));
-				else if (kind === "weapon" && v.fromFilter) pick("choice.weapon", count, this.weaponFilterOptions(v.fromFilter));
+				else if (kind === "weapon" && v.fromFilter) pick("choice.weapon", count, this.weaponFilterOptions(v.fromFilter, `${idPrefix}:${kind}:${n}`));
 				else pick(`choice.${kind}`, count, from.map(x => ({value: x, label: displayName(x)})));
 			} else if (k === "any" || k === "anySkill") {
 				const count = Number(v) || 1;
@@ -486,8 +491,9 @@ export class Evaluation {
 			} else if (k === "all" && kind === "weapon" && v?.fromFilter) {
 				const filter = readWeaponFilter(v.fromFilter);
 				// A filter without a known category or property fits every weapon, so it gives nothing.
-				if (!filter.categories.length && (filter.types.length || !filter.properties.length)) continue;
-				if (!filter.properties.length) filter.categories.forEach(grant); // the same as the categories by name
+				const {categories, ranges, properties, without} = filter;
+				if (!categories.length && !ranges.length && (filter.types.length || !properties.length)) continue;
+				if (!ranges.length && !properties.length && !without.length) categories.forEach(grant); // the same as the categories by name
 				else this.prof.weaponFilters.push(filter);
 			} else if (k === "anyStandard") pick("choice.language", Number(v) || 1, this.languageOptions("standard"));
 			else if (k === "anyExotic" || k === "anyRare") pick("choice.language", Number(v) || 1, this.languageOptions("exotic"));
@@ -1726,15 +1732,7 @@ export class Evaluation {
 		const name = lc(w.name);
 		if (this.prof.weaponNames.has(name) || this.prof.weaponNames.has(name.replace(/s$/, ""))) return true;
 		if (w.firearm && this.prof.weapons.has("firearms")) return true;
-		const PROP = {light: "L", finesse: "F", thrown: "T", versatile: "V", heavy: "H", reach: "R", "two-handed": "2H"};
-		const props = propertyCodes(w);
-		for (const f of this.prof.weaponFilters) {
-			if (f.categories.length && !f.categories.includes(lc(w.weaponCategory))) continue;
-			// One of the properties is enough.
-			if (f.properties.length && !f.properties.some(p => props.includes(PROP[p] || p.toUpperCase()))) continue;
-			return true;
-		}
-		return false;
+		return this.prof.weaponFilters.some(f => fitsWeaponFilter(w, f));
 	}
 
 	hasEffect (pred) {
@@ -2533,7 +2531,14 @@ const PROF_WORDS = new Map([
 	["anyProficientSkill", ["skill that you are proficient in", "skills that you are proficient in"]],
 ]);
 
-/** Reads a 5etools weapon filter such as "type=simple weapon;martial weapon|property=finesse;light". */
+// The names of the weapon properties in a filter, by the code that a weapon has.
+const WEAPON_PROPERTIES = new Map([["A", "ammunition"], ["AF", "ammunition"], ["BF", "burst fire"], ["F", "finesse"], ["H", "heavy"], ["L", "light"], ["LD", "loading"],
+	["R", "reach"], ["RLD", "reload"], ["S", "special"], ["T", "thrown"], ["2H", "two-handed"], ["V", "versatile"]]);
+
+/**
+ * Reads a 5etools weapon filter such as "type=simple weapon;martial weapon|property=finesse;!heavy". `ranges` has "melee"
+ * or "ranged", and `without` has the properties with "!" (not).
+ */
 function readWeaponFilter (text) {
 	const parts = new Map(); // The keys come from data.
 	for (const part of (typeof text === "string" ? text : "").split("|")) {
@@ -2542,15 +2547,26 @@ function readWeaponFilter (text) {
 	}
 	const types = parts.get("type") || [];
 	const categories = types.map(t => (/martial/.test(t) ? "martial" : /simple/.test(t) ? "simple" : null)).filter(Boolean);
-	return {types, categories, properties: parts.get("property") || []};
+	const ranges = ["melee", "ranged"].filter(r => types.includes(`${r} weapon`));
+	const properties = parts.get("property") || [];
+	return {types, categories, ranges, properties: properties.filter(p => !p.startsWith("!")), without: properties.filter(p => p.startsWith("!")).map(p => p.slice(1).trim())};
 }
 
-/** The weapons of a filter in words, such as "Martial weapons (Finesse or Light)". */
-function describeWeaponFilter ({categories, properties}) {
-	const kinds = ["simple", "martial"].filter(c => categories.includes(c)).join(" and ");
-	const names = [...new Set(properties)].sort().map(displayName).join(" or ");
-	const text = kinds ? `${kinds} weapons` : "weapons";
-	return `${text[0].toUpperCase()}${text.slice(1)}${names ? ` (${names})` : ""}`;
+/** Whether a weapon is in a filter: its category, melee or ranged, one of the properties, and none of those with "!". */
+function fitsWeaponFilter (w, {categories, ranges, properties, without}) {
+	const props = propertyCodes(w).flatMap(code => [lc(code), WEAPON_PROPERTIES.get(code)]);
+	return (!categories.length || categories.includes(lc(w.weaponCategory)))
+		&& (!ranges.length || ranges.includes(isRangedWeapon(w) ? "ranged" : "melee"))
+		&& (!properties.length || properties.some(p => props.includes(p)))
+		&& !without.some(p => props.includes(p));
+}
+
+/** The weapons of a filter in words, such as "Martial weapons (Finesse or Light, not Heavy)". */
+function describeWeaponFilter ({categories, ranges, properties, without}) {
+	const kinds = [["simple", "martial"].filter(c => categories.includes(c)).join(" and "), ranges.length === 1 ? ranges[0] : "", "weapons"].filter(Boolean).join(" ");
+	const names = list => [...new Set(list)].sort().map(displayName).join(" or ");
+	const limits = [names(properties), without.length ? `not ${names(without)}` : ""].filter(Boolean).join(", ");
+	return `${kinds[0].toUpperCase()}${kinds.slice(1)}${limits ? ` (${limits})` : ""}`;
 }
 
 /** A short text for one option of an either-or proficiency grant, such as {anyArtisansTool: 1}. */
