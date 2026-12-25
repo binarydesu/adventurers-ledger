@@ -1,6 +1,7 @@
 // Curated rules: mechanics that 5etools only describes in prose.
 // Matching is by feature name (case-insensitive) plus optional class / ruleset / origin constraints.
 // Anything not covered here can still be handled on the sheet with custom modifiers.
+// A table with a name from the data as its key has `__proto__: null`, so it does not find "constructor" and the like.
 
 /**
  * What a condition does to the rolls and the speed of the character, by its name. attack, check, save and initiative:
@@ -71,10 +72,11 @@ export const LEVEL_SWAPS = {
 };
 
 /** Features that make a weapon attack a critical hit on a lower roll than 20. */
-export const CRITICAL_FEATURES = {"improved critical": 19, "superior critical": 18};
+export const CRITICAL_FEATURES = {__proto__: null, "improved critical": 19, "superior critical": 18};
 
 /** Class table columns that represent limited-use resources. recharge: short | long | short1 (one use back on a short rest, all on a long rest) */
 export const RESOURCE_COLUMNS = {
+	__proto__: null,
 	"rages": {recharge: {"2014": "long", "2024": "short1"}},
 	"ki points": {recharge: "short"},
 	"focus points": {recharge: "short"},
@@ -208,6 +210,7 @@ export const EXPERTISE_FEATURES = [
 
 /** Number of attacks from Extra Attack-style features (highest wins). */
 export const EXTRA_ATTACK_FEATURES = {
+	__proto__: null,
 	"extra attack": 2,
 	"extra attack (2)": 3,
 	"two extra attacks": 3,
@@ -241,6 +244,7 @@ export function matchesRule (rule, {name, cls, ruleset, origin}) {
  * says so in a line that the 5etools data does not keep. Key: "name|source" of the optional feature.
  */
 export const OPTIONAL_FEATURE_REPLACES = {
+	__proto__: null,
 	"favored foe|tce": ["Favored Enemy"],
 	"deft explorer|tce": ["Natural Explorer"],
 	"primal awareness|tce": ["Primeval Awareness"],
