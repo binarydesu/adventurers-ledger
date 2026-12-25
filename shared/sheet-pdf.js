@@ -23,7 +23,8 @@ const ORD = ["Cantrip", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", 
 const SCHOOLS = {A: "Abjuration", C: "Conjuration", D: "Divination", E: "Enchantment", V: "Evocation", I: "Illusion", N: "Necromancy", T: "Transmutation", P: "Psionic"};
 
 const isNum = v => typeof v === "number" && Number.isFinite(v);
-const mod = v => (isNum(v) ? fmtMod(v) : "-");
+/** A bonus, or its text with proficiency dice such as "+3+1d4". */
+const mod = v => (isNum(v) || typeof v === "string" ? fmtMod(v) : "-");
 const list = v => (Array.isArray(v) ? v : []);
 /** Room for weapons by property, such as "Simple and martial weapons (Finesse or Light, not Heavy)". */
 export const WEAPON_TEXT = 160;
@@ -177,9 +178,9 @@ export function buildSheetPdf ({char, result, idx, t, paper = "a4"}) {
 	const boxes = [
 		[t("sheet.ac"), isNum(s.ac?.value) ? String(s.ac.value) : "-", cut(s.ac?.label, 24)],
 		[t("sheet.hp"), isNum(s.hp?.max) ? String(s.hp.max) : "-", hitDice],
-		[t("sheet.initiative"), mod(s.initiative), ""],
+		[t("sheet.initiative"), mod(s.initiativeDice ?? s.initiative), ""],
 		[t("sheet.speed"), isNum(s.speed?.walk) ? String(s.speed.walk) : "-", otherSpeeds.join(", ") || "ft."],
-		[t("sheet.pb"), mod(s.pb), ""],
+		[t("sheet.pb"), s.pbDie || mod(s.pb), s.pbDie ? t("sheet.pbDieSub", {bonus: mod(s.pb)}) : ""],
 		[`${t("sheet.passives")} ${t("sheet.passive.perception")}`, isNum(s.passives?.perception) ? String(s.passives.perception) : "-", ""],
 	];
 	const gap = 6;
@@ -188,7 +189,7 @@ export function buildSheetPdf ({char, result, idx, t, paper = "a4"}) {
 		const x = M + i * (bw + gap);
 		doc.rect(x, y, bw, 46, {fill: PANEL, stroke: RULE});
 		doc.text(x, y + 10, label.toUpperCase(), {font: "bold", size: 6.5, color: MUTED, align: "center", width: bw});
-		doc.text(x, y + 30, value, {font: "bold", size: 17, color: INK, align: "center", width: bw});
+		doc.text(x, y + 30, value, {font: "bold", size: value.length > 8 ? 11 : 17, color: INK, align: "center", width: bw});
 		if (sub) doc.text(x, y + 41, sub, {size: 7, color: MUTED, align: "center", width: bw});
 	});
 	y += 46 + 8;
@@ -205,7 +206,7 @@ export function buildSheetPdf ({char, result, idx, t, paper = "a4"}) {
 		doc.text(x, y + 43, isNum(s.scores?.[a]) ? String(s.scores[a]) : "-", {size: 8, color: MUTED, align: "center", width: aw});
 		doc.line(x + 6, y + 47, x + aw - 6, y + 47, {width: 0.4, color: RULE});
 		doc.circle(x + 12, y + 55, 2.6, {fill: save.prof ? INK : null, stroke: INK, lineWidth: 0.6});
-		doc.text(x + 18, y + 58, `${t("pdf.save")} ${mod(save.total)}`, {size: 7.5, color: INK});
+		doc.text(x + 18, y + 58, `${t("pdf.save")} ${mod(save.dice ?? save.total)}`, {size: 7.5, color: INK});
 	});
 	y += 62 + 10;
 
@@ -214,14 +215,15 @@ export function buildSheetPdf ({char, result, idx, t, paper = "a4"}) {
 	const leftW = 168;
 	const left = newFlow(M, leftW, y);
 	heading(left, t("sheet.skills"));
+	const wide = s.pbDie ? 22 : 0; // proficiency dice need more room
 	for (const [key, v] of Object.entries(s.skills || {}).slice(0, 30)) {
 		if (!ensure(left, 12)) break;
 		left.y += 11.5;
 		const rowY = left.y;
 		doc.circle(left.left + 4, rowY - 3, 2.6, {fill: v.prof ? INK : null, stroke: INK, lineWidth: 0.6});
 		if (v.prof === 2) doc.circle(left.left + 4, rowY - 3, 4.3, {fill: null, stroke: INK, lineWidth: 0.5});
-		doc.text(left.left + 10, rowY, mod(v.total), {font: "bold", size: 8.5, color: INK, align: "right", width: 20});
-		doc.text(left.left + 36, rowY, `${t(`skill.${key}`, {fallback: displayName(key)})} (${t(`abilityShort.${v.ability}`, {fallback: ""})})`, {size: 8.5, color: INK});
+		doc.text(left.left + 10, rowY, mod(v.dice ?? v.total), {font: "bold", size: 8.5, color: INK, align: "right", width: 20 + wide});
+		doc.text(left.left + 36 + wide, rowY, `${t(`skill.${key}`, {fallback: displayName(key)})} (${t(`abilityShort.${v.ability}`, {fallback: ""})})`, {size: 8.5, color: INK});
 	}
 	left.y += 4;
 	const pp = s.passives || {};
@@ -234,8 +236,8 @@ export function buildSheetPdf ({char, result, idx, t, paper = "a4"}) {
 		const dmg = `${cut(a.damage, 30)} ${cut(DMG_TYPE_CODES[a.damageType] || a.damageType, 20)}${a.versatile ? ` / ${cut(a.versatile, 20)}` : ""}${a.thrownDamage ? ` / ${cut(a.thrownDamage, 20)} ${t("sheet.thrown")}` : ""}`.trim();
 		right.y += 11;
 		doc.text(right.left, right.y, cut(a.name, 40), {font: "bold", size: 9, color: INK});
-		doc.text(right.left + right.width * 0.42, right.y, mod(a.toHit), {font: "bold", size: 9, color: INK});
-		doc.text(right.left + right.width * 0.42 + 30, right.y, dmg, {size: 9, color: INK});
+		doc.text(right.left + right.width * 0.42, right.y, mod(a.toHitDice ?? a.toHit), {font: "bold", size: 9, color: INK});
+		doc.text(right.left + right.width * 0.42 + 30 + wide, right.y, dmg, {size: 9, color: INK});
 		if (list(a.mastery).length) {
 			right.y += 9.5;
 			doc.text(right.left + 6, right.y, list(a.mastery).map(m => cut(m, 20)).join(", "), {font: "italic", size: 7.5, color: MUTED});
@@ -324,7 +326,7 @@ export function buildSheetPdf ({char, result, idx, t, paper = "a4"}) {
 		}
 		let spellCount = 0;
 		for (const {block: b, ready, book} of sections) {
-			para(main, b ? `${cut(b.className, 40)}: ${t("sheet.spellDc")} ${isNum(b.dc) ? b.dc : "-"}, ${t("sheet.spellAttack")} ${mod(b.attack)}` : t("sheet.otherSpells"), {font: "bold", size: 10, color: INK, gap: 2});
+			para(main, b ? `${cut(b.className, 40)}: ${t("sheet.spellDc")} ${isNum(b.dc) ? b.dc : "-"}, ${t("sheet.spellAttack")} ${mod(b.attackDice ?? b.attack)}` : t("sheet.otherSpells"), {font: "bold", size: 10, color: INK, gap: 2});
 			for (const [label, spells] of [[null, ready], [t("pdf.spellbook"), book]]) {
 				if (label && spells.length) para(main, label, {font: "italic", size: 9, color: MUTED, gap: 1});
 				let lastLevel = -1;

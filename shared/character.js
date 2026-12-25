@@ -13,6 +13,7 @@ import {PICTURES, cleanAvatar} from "./avatar.js";
 import {MAX_XP} from "./leveling.js";
 import {EFFECT_DICE_RE, isRollTarget} from "./engine/roll-mods.js";
 import {MORE_ABILITIES} from "./engine/more-abilities.js";
+import {PROFICIENCY_ROLL_RE} from "./engine/proficiency.js";
 
 export const SCHEMA_VERSION = 1;
 
@@ -624,6 +625,7 @@ export function validateSummary (s) {
 	out.passiveInsight = int(s.passiveInsight ?? 0, 0, 99, "summary.passiveInsight");
 	out.passiveInvestigation = int(s.passiveInvestigation ?? 0, 0, 99, "summary.passiveInvestigation");
 	out.initiative = int(s.initiative ?? 0, -20, 40, "summary.initiative");
+	if (typeof s.initiativeDice === "string" && PROFICIENCY_ROLL_RE.test(s.initiativeDice)) out.initiativeDice = s.initiativeDice;
 	out.speed = int(s.speed ?? 0, 0, 999, "summary.speed");
 	out.spellDc = s.spellDc == null ? null : int(s.spellDc, 0, 99, "summary.spellDc");
 	// The scores of the additional abilities. The DM sees them in the list of the party.

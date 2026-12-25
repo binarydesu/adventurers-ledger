@@ -349,6 +349,8 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .stat-strip { display: grid; grid-template-columns: repeat(var(--cells), minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-border-row); }
 .stat-strip .stat { border: 0; border-radius: 0; justify-content: center; padding: 6px 2px; }
 .stat-strip .stat .value { font-size: 24px; }
+/* Proficiency dice: "+3+1d4" needs more room than "+5". It breaks before a die where the cell is narrow. */
+.stat-strip .value:has(.bonus-dice) { font-size: 17px; line-height: 1.05; text-align: center; }
 .stat-strip .stat .sub { min-height: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .stat-strip .stat:not(:has(.sub))::after { content: ""; min-height: 13px; }
 .sheet-vitals__side { display: flex; gap: 12px; }
@@ -370,6 +372,7 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .ability-card .score { font-size: 21px; font-weight: 700; }
 .ability-card .ability-save { flex: 1; min-height: 28px; padding: 2px 0; border-top: 1px solid var(--c-border-row); background: var(--c-bg-alt); font-size: 13px; white-space: nowrap; }
 .ability-save__name { font-size: 11px; color: var(--c-muted); }
+.ability-save:has(.bonus-dice) .ability-save__name { display: block; line-height: 1; }
 .ability-save b { color: var(--c-link); }
 .ability-save .prof-dot { width: 7px; height: 7px; margin-right: 4px; vertical-align: 1px; }
 .ability-card .ability-save:hover { background: var(--c-select); }
@@ -590,6 +593,7 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .crew-stats > div + div { border-left: 1px solid var(--c-border-row); }
 .crew-stats dt { font-size: 10px; font-weight: 400; text-transform: uppercase; color: var(--c-muted); }
 .crew-stats dd { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.2; }
+.crew-stats dd:has(.bonus-dice) { font-size: 11px; }
 .crew-more { display: grid; gap: 4px; }
 .crew-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .crew-cap { text-transform: capitalize; }
@@ -1297,6 +1301,8 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 @media (max-width: 520px) {
 	.attack-cols__name { width: 31%; }
 	.attack-cols__hit { width: 15%; }
+	.attack-cols:has(.bonus-dice) .attack-cols__hit { width: 21%; }
+	.attack-cols .rollable:has(.bonus-dice) { font-size: 13px; }
 }
 .attacks__text { overflow-wrap: anywhere; }
 .conc-check ul { margin: 6px 0; }
@@ -1389,6 +1395,8 @@ input[type=search].inv-search { width: 100%; max-width: 340px; margin-bottom: 8p
 /* In the skill list the star stands before the number, so that the dots line up with the saving throws. */
 .roll-list li { position: relative; }
 .roll-list .fav-star { position: absolute; right: 40px; top: 50%; transform: translateY(-50%); }
+.roll-list:has(.bonus-dice) .fav-star { right: 74px; }
+.roll-value .bonus-dice { white-space: nowrap; }
 .fav-star:hover, .fav-star:focus-visible { opacity: 1; }
 .fav-star .icon { fill: none; }
 .fav-star:disabled { cursor: not-allowed; opacity: .25; }
@@ -1612,6 +1620,7 @@ html.night .cast__time--reaction { color: #d58be0; }
 	.sheet-vitals .label__short, .ability-card .label__short { display: inline; }
 	.stat-strip .stat { justify-content: flex-start; padding: 5px 1px; }
 	.stat-strip .stat .value { min-height: 26px; font-size: 20px; }
+	.stat-strip .value:has(.bonus-dice) { font-size: 14px; }
 	.stat-strip .stat .sub { min-height: 0; font-size: 10px; }
 	.stat-strip .stat:not(:has(.sub))::after { content: none; }
 	.sheet-vitals__side { display: flex; gap: 6px; }

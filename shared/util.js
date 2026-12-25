@@ -56,7 +56,9 @@ export function profBonus (totalLevel) {
 	return 2 + Math.floor((lvl - 1) / 4);
 }
 
+/** "+3", and "+3+1d4" for a text with dice (see engine/proficiency.js). */
 export function fmtMod (n) {
+	if (typeof n === "string") return n.replace(/-/g, "−");
 	const v = Number(n) || 0;
 	return v >= 0 ? `+${v}` : `−${Math.abs(v)}`;
 }

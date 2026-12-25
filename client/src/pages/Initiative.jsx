@@ -13,6 +13,7 @@ import {sourceText} from "../lib/source-text.js";
 import {usePartyEvents} from "../lib/live.js";
 import {navigate} from "../lib/router.js";
 import {currentHp} from "../lib/hp-input.js";
+import {memberInitiative} from "../lib/character.js";
 import {InitSync} from "../lib/init-sync.js";
 import {Confirm, DieIcon, Icon, Modal, Spinner} from "../components/ui.jsx";
 import {HpField} from "../components/HpField.jsx";
@@ -22,6 +23,8 @@ import {newItemId} from "@shared/engine/item-id.js";
 import {addCombatants, endFight, isRunning, monsterFields, moveCombatant, newMonsters, newPlayer, readInit, removeCombatant, setInits, sortInitiative, startFight, stepTurn, EMPTY_INITIATIVE, MAX_COMBATANTS} from "@shared/initiative.js";
 
 const rollInit = bonus => rollDice(d20Expr(bonus || 0)).total;
+/** The bonus for the roll of a combatant. A character of the party has its newest one, which can have dice. */
+const bonusOf = (party, c, member) => (member ? memberInitiative(party, member) : c.initBonus);
 
 function Token ({path}) {
 	return path ? <DataImage className="token" path={path} /> : null;
@@ -54,7 +57,7 @@ function nextOpenField (from) {
 	next?.focus();
 }
 
-function CombatantRow ({c, i, init, member, change, t}) {
+function CombatantRow ({c, i, init, party, member, change, t}) {
 	const running = isRunning(init);
 	const [open, setOpen] = useState(false); // a phone shows the tools of a row only on demand
 	const current = running && i === init.turn;
@@ -67,12 +70,13 @@ function CombatantRow ({c, i, init, member, change, t}) {
 		return patch({hp: op.kind === "damage" ? Math.max(0, c.hp - op.n) : Math.min(c.hpMax, c.hp + op.n)});
 	};
 	const ac = c.kind === "npc" ? c.ac : member?.summary?.ac;
+	const bonus = bonusOf(party, c, member);
 	const life = member ? `${currentHp(member.state, member.summary?.hpMax) ?? "?"}/${member.summary?.hpMax ?? "?"}` : null;
-	const facts = [c.initBonus ? t("init.bonus", {n: fmtMod(c.initBonus)}) : null, ac != null ? t("init.acOf", {n: ac}) : null, life ? t("init.hpOf", {n: life}) : null].filter(Boolean);
+	const facts = [bonus ? t("init.bonus", {n: fmtMod(bonus)}) : null, ac != null ? t("init.acOf", {n: ac}) : null, life ? t("init.hpOf", {n: life}) : null].filter(Boolean);
 	return <div className={`init-row${current ? " current" : ""}${c.hidden ? " hiddenc" : ""}`} data-open={open || undefined} aria-current={current ? "true" : undefined}>
 		<span className="init-row__val">
 			<InitInput value={c.init} label={t("init.valueOf", {name: c.name})} onCommit={setValue} onNext={nextOpenField} />
-			<button type="button" className="btn init-die" aria-label={t("init.rollFor", {name: c.name})} title={t("init.rollFor", {name: c.name})} onClick={() => setValue(rollInit(c.initBonus))}><DieIcon /></button>
+			<button type="button" className="btn init-die" aria-label={t("init.rollFor", {name: c.name})} title={t("init.rollFor", {name: c.name})} onClick={() => setValue(rollInit(bonus))}><DieIcon /></button>
 		</span>
 		<span className="init-row__who"><Token path={c.token} /><span><b>{c.name}</b>{c.kind === "pc" ? <span className="tag tag-optional">{t("init.player")}</span> : null}{c.hidden ? <span className="tag tag-off">{t("init.hidden")}</span> : null}
 			{facts.length ? <span className="small muted init-row__facts">{facts.join(" · ")}</span> : null}</span></span>
@@ -190,7 +194,7 @@ function DmTracker ({party, init, change, net, t}) {
 		const values = {};
 		for (const c of now.combatants) {
 			if (c.init != null) continue;
-			const value = groups.get(c.group) ?? rollInit(c.initBonus);
+			const value = groups.get(c.group) ?? rollInit(bonusOf(party, c, members.get(c.characterId)));
 			if (c.group) groups.set(c.group, value);
 			values[c.id] = value;
 		}
@@ -214,7 +218,7 @@ function DmTracker ({party, init, change, net, t}) {
 		</div>
 		{net === "offline" ? <p className="alert" role="status">{t("init.offline")}</p> : null}
 		<div className="panel init-list"><div className="panel__body" style={{padding: 0}}>
-			{list.length ? list.map((c, i) => <CombatantRow key={c.id} c={c} i={i} init={init} member={members.get(c.characterId)} change={change} t={t} />)
+			{list.length ? list.map((c, i) => <CombatantRow key={c.id} c={c} i={i} init={init} party={party} member={members.get(c.characterId)} change={change} t={t} />)
 				: <p className="muted" style={{padding: 10}}>{t("init.emptyDm")}</p>}
 		</div></div>
 		{list.length ? <p className="small muted">{t("init.help")}</p> : null}
@@ -243,7 +247,7 @@ function DmTracker ({party, init, change, net, t}) {
 function OwnValue ({party, member, value, closed, t}) {
 	const {toast, roll} = useApp();
 	const [text, setText] = useState("");
-	const bonus = member.summary?.initiative || 0;
+	const bonus = memberInitiative(party, member);
 	const send = async n => {
 		try {
 			await post(`/api/parties/${party.id}/initiative/submit`, {characterId: member.characterId, value: n});

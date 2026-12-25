@@ -68,6 +68,8 @@ Dexterity modifier and the bonus of the actor. A world with the 2024 rules also 
 The bonus in the file is the initiative of the sheet without these two parts. It has feats, class features, items, custom
 modifiers and active effects of the player as one number.
 
+With the variant "Proficiency dice" of a party, the file has the fixed bonus. Foundry has its own setting for proficiency dice.
+
 - Foundry adds the Alert feat, Jack of All Trades and Remarkable Athlete only when the actor has a flag for them
   (`flags.dnd5e`). The file has no such flag and no active effect, so nothing counts twice. If a player replaces an
   item of the file with one of a Foundry compendium, the player must correct the bonus.

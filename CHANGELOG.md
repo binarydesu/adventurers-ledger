@@ -12,6 +12,7 @@
 - The DM can switch a party to spell points in the place of spell slots.
 - The DM can switch on the abilities Honor and Sanity for a party.
 - The DM can change the length of the rests of a party: Epic Heroism or Gritty Realism.
+- The DM can let a party roll proficiency dice in the place of the proficiency bonus.
 - The app knows the skills of homebrew books. For a file that you have already, delete it and load it again.
 - In the hosted edition, the list of your homebrew files has a search, and you can delete several files at once.
 
@@ -36,6 +37,8 @@
 - The tab "Spells" shows the pool, and you can change it by hand. "Use" and "Give back" are for features that use a spell slot or give one back, for example Divine Smite or Arcane Recovery. The DM sees the points of each character on the page of the party. The printed sheet, the PDF files and the Foundry VTT export have the points too.
 - A switch to spell points counts the slots that are spent already. After a switch back, the spell slots are as they were.
 - "Variants of the rules" has the part "Rests". With "Epic heroism", a short rest takes 5 minutes and a long rest takes 1 hour. Such a long rest gives back half of the spell slots of each level up to level 5, rounded down. A box in the dialog is for a rest of 8 hours, which gives back all slots. With "Gritty realism", a short rest takes 8 hours and a long rest takes 7 days. Items then get charges back for each new day of a rest. The dialog of a rest shows the time, and so does the call for a rest from the DM.
+- "Variants of the rules" has the part "Proficiency bonus". With "Proficiency dice", a die takes the place of the bonus in ability checks, attack rolls and saving throws: a d4 at level 1, up to a d12 at level 17. The sheet shows the roll as "+3+1d4", and a click rolls it. Expertise gives two dice. Half of the bonus is a die with half as many sides. Save DCs and passive values keep the bonus, and monsters and companions keep their numbers. The printed sheet, the PDF files and the initiative list of the DM show the die too.
+- After a change of the variants, the page of the party shows the new values of all characters right away.
 
 **Changed**
 

@@ -1,13 +1,13 @@
 // The characters of a party, one row each: hit points, the values that the game master asks for, spell slots,
 // resources and conditions. On a phone the same row stands in short lines.
 import {useT} from "../i18n/index.js";
-import {fmtMod} from "@shared/util.js";
 import {CharPortrait} from "../pages/Roster.jsx";
 import {navigate} from "../lib/router.js";
 import {MoreMenu} from "./SheetTop.jsx";
-import {Icon} from "./ui.jsx";
+import {Bonus, Icon} from "./ui.jsx";
 import {memberReady, xpText} from "./Levels.jsx";
 import {currentHp} from "../lib/hp-input.js";
+import {memberInitiative} from "../lib/character.js";
 import {HpBar} from "./HpBar.jsx";
 import {countedXp} from "@shared/leveling.js";
 import {pointPool, spentPoints} from "@shared/engine/spell-points.js";
@@ -43,7 +43,7 @@ function Member ({m, leveling, variants, here, onKick, onSave}) {
 	const status = statusOf(st, max);
 	const saves = st.deathSaves || {};
 	const stats = [
-		["ac", s.ac], ["initiative", fmtMod(s.initiative || 0)], ["perception", s.passivePerception], ["insight", s.passiveInsight],
+		["ac", s.ac], ["initiative", <Bonus value={memberInitiative({variants}, m)} />], ["perception", s.passivePerception], ["insight", s.passiveInsight],
 		["investigation", s.passiveInvestigation], ["spellDc", s.spellDc || "–"],
 		...moreAbilities(variants).map(ab => [ab, s.more?.[ab]]),
 	];

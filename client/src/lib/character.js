@@ -26,6 +26,7 @@ export function computeSummary (res, char) {
 		passiveInsight: clamp(s.passives.insight, 0, 99),
 		passiveInvestigation: clamp(s.passives.investigation, 0, 99),
 		initiative: clamp(s.initiative, -20, 40),
+		...(s.initiativeDice ? {initiativeDice: s.initiativeDice} : {}),
 		speed: clamp(s.speed.walk || 0, 0, 999),
 		spellDc: s.spellcasting.classes[0]?.dc ?? null,
 		pending: Math.min(9999, res.pending),
@@ -34,6 +35,9 @@ export function computeSummary (res, char) {
 		resources: s.resources.filter(r => !r.unlimited).slice(0, 20).map(r => ({name: String(r.name).slice(0, 80), max: Math.min(999, r.max), used: Math.min(999, spentUses(char.state, r))})),
 	};
 }
+
+/** The initiative bonus of a member of a party. With proficiency dice, it is a text such as "+3+1d4". */
+export const memberInitiative = (party, member) => (party.variants?.proficiency === "dice" && member?.summary?.initiativeDice) || member?.summary?.initiative || 0;
 
 function clamp (n, a, b) {
 	return Math.max(a, Math.min(b, Number(n) || 0));

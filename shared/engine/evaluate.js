@@ -24,6 +24,7 @@ import {plainName} from "./data-check.js";
 import {skillsOf} from "./skills.js";
 import {ownDefenses} from "./own-defenses.js";
 import {MAX_SCORE, MIN_SCORE, RAISED_BY_LEVELS, baseScore, moreAbilities, openAbilities, pointBudget, pointsSpent, scoresFit} from "./more-abilities.js";
+import {proficiencyDie, proficiencyRoll} from "./proficiency.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -1892,6 +1893,12 @@ export class Evaluation {
 		return this.effects.filter(e => pred(e.rule));
 	}
 
+	/** With proficiency dice, the roll for a number that has these parts of the bonus in it: {[key]: "+3+1d4"}. */
+	withDie (key, total, ...parts) {
+		const text = this.variants.proficiency === "dice" ? proficiencyRoll(this.pb, total, parts) : null;
+		return text ? {[key]: text} : {};
+	}
+
 	computeSheet () {
 		const pb = this.pb;
 		const ruleset = this.ruleset;
@@ -1910,7 +1917,7 @@ export class Evaluation {
 		for (const ab of this.abilities) {
 			const prof = this.prof.saves.has(ab);
 			const total = this.mod[ab] + (prof ? pb : 0) + saveBonusFlat + sumArr(this.customMods(`save.${ab}`)) + sumArr(this.customMods("save")) + d20Penalty;
-			saves[ab] = {prof, total};
+			saves[ab] = {prof, total, ...this.withDie("dice", total, {bonus: prof ? pb : 0, times: 1})};
 		}
 
 		// Skills
@@ -1928,7 +1935,7 @@ export class Evaluation {
 				else if (jack) bonus = Math.floor(pb / 2);
 			}
 			const total = this.mod[ab] + bonus + itemCheckBonus + sumArr([sk, ...this.skills.was(sk)].flatMap(name => this.customMods(`skill.${name}`))) + sumArr(this.customMods("check")) + d20Penalty;
-			skills[sk] = {ability: ab, prof: level, total};
+			skills[sk] = {ability: ab, prof: level, total, ...this.withDie("dice", total, {bonus, times: level || 0.5})};
 		}
 		const passiveBonus = this.hasEffect(r => r.passive).reduce((a, e) => a + e.rule.passive, 0);
 		const passives = {
@@ -1941,12 +1948,17 @@ export class Evaluation {
 		const ac = this.computeAc(ctx);
 
 		// Initiative
-		let initiative = this.mod.dex + this.hasEffect(r => r.initiative).reduce((a, e) => a + e.rule.initiative(ctx), 0) + sumArr(this.customMods("initiative")) + d20Penalty;
+		const initiativeOf = c => this.hasEffect(r => r.initiative).reduce((a, e) => a + e.rule.initiative(c), 0);
+		const fromFeatures = initiativeOf(ctx);
+		let initiative = this.mod.dex + fromFeatures + sumArr(this.customMods("initiative")) + d20Penalty;
 		// Initiative is a Dexterity check, so an effect and an item bonus on checks count too.
 		initiative += sumArr(effectValues(this.activeEffects, "check")) + itemCheckBonus;
 		// 2024 Jack of All Trades only applies to checks that use a skill, so not to initiative.
-		if (remarkable) initiative += Math.ceil(pb / 2);
-		else if (jack && ruleset === "2014") initiative += Math.floor(pb / 2);
+		const halfBonus = remarkable ? Math.ceil(pb / 2) : jack && ruleset === "2014" ? Math.floor(pb / 2) : 0;
+		initiative += halfBonus;
+		// What the features add less without a proficiency bonus is the bonus that they give, for example with Alert.
+		const fromProficiency = fromFeatures - initiativeOf({...ctx, pb: 0});
+		const initiativeRoll = this.withDie("initiativeDice", initiative, {bonus: fromProficiency, times: fromProficiency / pb}, {bonus: halfBonus, times: 0.5});
 
 		// Hit points
 		const conMod = this.mod.con;
@@ -1972,7 +1984,7 @@ export class Evaluation {
 		for (const r of this.hpLevelRolls) hitDice[`d${r.faces}`] = (hitDice[`d${r.faces}`] || 0) + 1;
 
 		const spellcasting = this.computeSpellcasting(ctx, d20Penalty);
-		const scrolls = this.scrollInfos(spellcasting, {jack, itemCheckBonus, d20Penalty, arcana: skills.arcana?.total ?? this.mod.int});
+		const scrolls = this.scrollInfos(spellcasting, {jack, itemCheckBonus, d20Penalty, arcana: skills.arcana?.total ?? this.mod.int, arcanaDice: skills.arcana?.dice});
 		const attacks = this.computeAttacks(ctx, d20Penalty);
 		const resources = buildCounters({
 			ruleset, mod: this.mod, pb, totalLevel: this.totalLevel,
@@ -2021,6 +2033,7 @@ export class Evaluation {
 			ruleset,
 			totalLevel: this.totalLevel,
 			pb,
+			...(this.variants.proficiency === "dice" ? {pbDie: proficiencyDie(pb)} : {}),
 			species: this.species ? {name: this.species.name, source: this.species.source, size: this.size, countsAs: [this.species.creatureTypeTags].flat().filter(x => typeof x === "string")} : null,
 			background: this.background ? {name: (this.char.background?.customName && String(this.char.background.customName).slice(0, 80)) || this.background.name, source: this.background.source, custom: Boolean(this.background._custom)} : null,
 			classes,
@@ -2031,6 +2044,7 @@ export class Evaluation {
 			passives,
 			ac,
 			initiative,
+			...initiativeRoll,
 			hp: {max: hpMax, whole: hpWhole, levels: this.hpLevelRolls},
 			hitDice,
 			speed,
@@ -2182,9 +2196,10 @@ export class Evaluation {
 		const itemAtk = this.sumActiveItems("bonusSpellAttack");
 		const dcBonus = itemDc + sumArr(this.customMods("spellDc"));
 		const atkBonus = itemAtk + sumArr(this.customMods("spellAttack")) + d20Penalty;
+		const attackDie = attack => this.withDie("attackDice", attack, {bonus: this.pb, times: 1});
 		/** Save DC and spell attack with an ability. No numbers when the ability is not known. */
 		const spellStats = ab => (ABILITIES.includes(ab)
-			? {ability: ab, dc: 8 + this.pb + this.mod[ab] + dcBonus, attack: this.pb + this.mod[ab] + atkBonus}
+			? {ability: ab, dc: 8 + this.pb + this.mod[ab] + dcBonus, attack: this.pb + this.mod[ab] + atkBonus, ...attackDie(this.pb + this.mod[ab] + atkBonus)}
 			: {ability: null, dc: null, attack: null});
 
 		for (const ck of this.classOrder) {
@@ -2278,7 +2293,7 @@ export class Evaluation {
 			const prepareChange = prepareRule(src, featureRefs.filter(Boolean));
 			const ritual = ritualRule(this.ruleset, featureRefs.filter(Boolean));
 			const spellbook = book ? [...(bookPool?.value || []), ...copied] : [];
-			blocks.push({classKey: ck, className: cls.name, ability, dc, attack, cantrips, prepared, known, book, spellbook, maxLevel, progression, alwaysPrepared: [...new Set(always)], alwaysListed, bonusKnown: [...new Set(bonusKnown)], grants, prepareChange, ritual, listKey, pools: pools.map(p => p.id)});
+			blocks.push({classKey: ck, className: cls.name, ability, dc, attack, ...attackDie(attack), cantrips, prepared, known, book, spellbook, maxLevel, progression, alwaysPrepared: [...new Set(always)], alwaysListed, bonusKnown: [...new Set(bonusKnown)], grants, prepareChange, ritual, listKey, pools: pools.map(p => p.id)});
 		}
 
 		let slots = [0, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -2354,14 +2369,18 @@ export class Evaluation {
 	}
 
 	/** What the sheet shows for each spell scroll: inventory id -> info. */
-	scrollInfos (spellcasting, {jack, itemCheckBonus, d20Penalty, arcana}) {
+	scrollInfos (spellcasting, {jack, itemCheckBonus, d20Penalty, arcana, arcanaDice}) {
 		const held = this.inventory.filter(i => scrollLevel(i.item) !== null);
 		if (!held.length) return new Map();
 		// A check with the spellcasting ability uses no skill, so only the 2014 Jack of All Trades adds to it.
-		const flat = (jack && this.ruleset === "2014" ? Math.floor(this.pb / 2) : 0) + itemCheckBonus + sumArr(this.customMods("check")) + d20Penalty;
+		const half = jack && this.ruleset === "2014" ? Math.floor(this.pb / 2) : 0;
+		const flat = half + itemCheckBonus + sumArr(this.customMods("check")) + d20Penalty;
 		const context = {
-			casters: this.scrollCasters(spellcasting), ruleset: this.ruleset, features: this.features, arcana,
-			checkBonus: ab => (this.mod[ab] || 0) + flat,
+			casters: this.scrollCasters(spellcasting), ruleset: this.ruleset, features: this.features, arcana: {bonus: arcana, ...(arcanaDice ? {dice: arcanaDice} : {})},
+			checkBonus: ab => {
+				const bonus = (this.mod[ab] || 0) + flat;
+				return {bonus, ...this.withDie("dice", bonus, {bonus: half, times: 0.5})};
+			},
 			usable: sp => this.allowSource(sp.source) && this.spellFits(sp),
 		};
 		return new Map(held.map(({entry, item}) => [entry.id, scrollInfo(this.idx, {...context, entry, item})]));
@@ -2427,6 +2446,7 @@ export class Evaluation {
 				ability: ab,
 				proficient: prof,
 				toHit,
+				...this.withDie("toHitDice", toHit, {bonus: prof ? this.pb : 0, times: 1}),
 				damage: die ? withMod(die, dmgBonus) : null,
 				versatile: twoHanded ? withMod(twoHanded, dmgBonus) : null,
 				// A melee weapon with the Thrown property gets Thrown Weapon Fighting only when thrown.
@@ -2448,7 +2468,8 @@ export class Evaluation {
 		const natural = this.textEffects.find(e => e.unarmed)?.unarmed || null;
 		const uab = (martialArts || natural?.dex) && this.mod.dex > this.mod.str ? "dex" : "str";
 		const udie = [martialArts, natural?.die].filter(Boolean).sort((a, b) => dieFaces(b) - dieFaces(a))[0] || null;
-		out.push({id: "unarmed", name: "Unarmed Strike", ability: uab, proficient: true, toHit: this.mod[uab] + this.pb + customAtk, damage: udie ? withMod(udie, this.mod[uab] + customDmg) : String(Math.max(1, 1 + this.mod.str + customDmg)), damageType: "B", properties: [], mastery: [], unarmed: true});
+		const unarmedHit = this.mod[uab] + this.pb + customAtk;
+		out.push({id: "unarmed", name: "Unarmed Strike", ability: uab, proficient: true, toHit: unarmedHit, ...this.withDie("toHitDice", unarmedHit, {bonus: this.pb, times: 1}), damage: udie ? withMod(udie, this.mod[uab] + customDmg) : String(Math.max(1, 1 + this.mod.str + customDmg)), damageType: "B", properties: [], mastery: [], unarmed: true});
 		return out;
 	}
 
