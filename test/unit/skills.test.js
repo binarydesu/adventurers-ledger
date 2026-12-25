@@ -13,7 +13,7 @@ import {newCharacter} from "../../shared/character.js";
 
 async function withBrew (data, source) {
 	const {dir} = await fixtureIndex();
-	const res = await buildCompendium(new DataLoader({dir}), [{id: "b1", name: "Brew", data: {_meta: {sources: [{json: source}], edition: "one"}, ...data}}], () => {});
+	const res = await buildCompendium(new DataLoader({dir}), [{id: "b1", name: "Brew", data: {_meta: {sources: [{json: source}, {json: "OtherBook"}], edition: "one"}, ...data}}], () => {});
 	return createIndex(JSON.parse(res.json));
 }
 const race = (source, skill) => ({name: "Walker", source, edition: "one", size: ["M"], speed: 30, skillProficiencies: [{[skill]: true}], entries: ["x"]});
@@ -85,6 +85,76 @@ test("an answer and a modifier stay when the DM changes the variant", async () =
 	assert.deepEqual(proficient(on), ["old lore"]);
 	assert.equal(on.sheet.skills["old lore"].total, 7);
 	assert.deepEqual(proficient(evaluate({...hero, choices: {[id]: ["old lore"]}}, idx)), ["history"]);
+});
+
+/** Skills of a book, and a character of the party that plays its variant. */
+const bookData = (source, skills, more = {}) => withBrew({skill: skills.map(([name, ability]) => ({name, source, ability, entries: ["x"]})), ...more}, source);
+const playing = skills => ({sourcePolicy: {mode: "all", list: [], variants: {skills}}});
+const optionsOf = (res, id) => res.choices.find(c => c.id === id)?.options.map(o => o.value);
+const CLASS_SKILLS = "L1:class:skill:0";
+
+test("Crystalpunk: one skill takes the place of one other, and an answer fits in both directions", async () => {
+	const idx = await bookData("ccg", [["Navigation", "wis"], ["Streetwise", "wis"]], {race: [{...race("ccg", "x"), skillProficiencies: [{"animal handling": true}]}]});
+	assert.deepEqual(variantsIn(idx.skills), ["ccg"]);
+	const hero = walker("ccg", {choices: {[CLASS_SKILLS]: ["survival", "athletics"]}});
+	const off = evaluate(hero, idx);
+	assert.deepEqual(proficient(off), ["animal handling", "athletics", "survival"]);
+	assert.deepEqual(skillsOf(off.sheet), Object.keys(SKILLS));
+	const on = evaluate(hero, idx, playing("ccg"));
+	assert.deepEqual(proficient(on), ["athletics", "navigation", "streetwise"]);
+	assert.equal(skillsOf(on.sheet).length, Object.keys(SKILLS).length);
+	assert.ok(optionsOf(on, CLASS_SKILLS).includes("navigation"));
+	assert.ok(!optionsOf(on, CLASS_SKILLS).includes("survival"));
+	assert.deepEqual(proficient(evaluate({...hero, choices: {[CLASS_SKILLS]: ["navigation", "athletics"]}}, idx)), ["animal handling", "athletics", "survival"]);
+});
+
+test("a book that only adds skills: every sheet and every free choice has them, and nothing else changes", async () => {
+	const idx = await bookData("NeonOdyssey", [["Computers", "int"], ["Technology", "int"]], {race: [{...race("OtherBook", "x"), skillProficiencies: [{any: 1}]}, race("NeonOdyssey", "stealth")]});
+	assert.deepEqual(variantsIn(idx.skills), ["neonodyssey"]);
+	for (const ruleset of ["2014", "2024"]) {
+		const hero = walker("OtherBook", {ruleset});
+		const [off, on] = [evaluate(hero, idx), evaluate(hero, idx, playing("neonodyssey"))];
+		assert.deepEqual(skillsOf(off.sheet), Object.keys(SKILLS));
+		assert.deepEqual(skillsOf(on.sheet), [...Object.keys(SKILLS), "computers", "technology"].sort());
+		assert.deepEqual(optionsOf(on, "species:skill:0"), skillsOf(on.sheet));
+		assert.deepEqual(optionsOf(on, CLASS_SKILLS), optionsOf(off, CLASS_SKILLS));
+	}
+	// A character of the book has them without the variant too.
+	assert.ok(skillsOf(evaluate(walker("NeonOdyssey"), idx).sheet).includes("computers"));
+	// A book of the list without its skills in the data is not offered.
+	assert.deepEqual(variantsIn((await bookData("DarkMatter", [])).skills), []);
+});
+
+test("Dark Matter: a class can choose its new skills at level 1", async () => {
+	const skills = [["Data", "int"], ["Piloting", "dex"], ["Technology", "int"]];
+	for (const source of ["DarkMatter", "DarkMatter24"]) {
+		const idx = await bookData(source, skills);
+		const variant = source.toLowerCase();
+		assert.deepEqual(variantsIn(idx.skills), [variant]);
+		const added = key => optionsOf(evaluate(walker("nobody", {levels: [{class: key, hp: 10}]}), idx, playing(variant)), CLASS_SKILLS).filter(s => !SKILLS[s]).sort();
+		assert.deepEqual(added("fighter|tst"), ["piloting", "technology"]);
+		assert.deepEqual(added("wizard|tst"), ["data", "piloting", "technology"]);
+	}
+});
+
+test("Arcadia: a new character takes Cooking in the place of a skill of its class or background, or of cook's utensils", async () => {
+	const background = [{name: "Cook", source: "Arcadia11", edition: "one", skillProficiencies: [{history: true, insight: true}], toolProficiencies: [{"cook's utensils": true, "constructor": true}], entries: ["x"]}];
+	const idx = await bookData("Arcadia11", [["Cooking", "wis"], ["Harvesting", "dex"]], {background});
+	const cook = choices => walker("nobody", {background: {key: "cook|arcadia11"}, choices});
+	const res = evaluate(cook({}), idx, playing("arcadia11"));
+	assert.deepEqual(optionsOf(res, CLASS_SKILLS).slice(-2), ["cooking", "harvesting"]);
+	assert.deepEqual(optionsOf(res, "bg:skill:swap:history"), ["cooking", "harvesting"]);
+	assert.deepEqual(optionsOf(res, "bg:tool:swap:cook-s-utensils"), ["cooking"]);
+	assert.ok(res.choices.filter(c => c.id.includes(":swap:")).every(c => c.optional && !c.missing), "no open decision");
+	assert.deepEqual(proficient(res), ["history", "insight"]);
+	const swapped = cook({"bg:skill:swap:history": ["harvesting"], "bg:tool:swap:cook-s-utensils": ["cooking"]});
+	const on = evaluate(swapped, idx, playing("arcadia11"));
+	assert.deepEqual(proficient(on), ["cooking", "harvesting", "insight"]);
+	assert.ok(!on.sheet.proficiencies.tools.includes("cook's utensils"));
+	const off = evaluate(swapped, idx);
+	assert.deepEqual(proficient(off), ["history", "insight"]);
+	assert.ok(off.sheet.proficiencies.tools.includes("cook's utensils"));
+	assert.ok(!off.choices.some(c => c.id.includes(":swap:")));
 });
 
 test("a name of the data that is no skill name does not become one", async () => {

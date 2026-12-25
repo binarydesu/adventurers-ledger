@@ -27,7 +27,10 @@ export function skillOf (name, added) {
 }
 
 /** The variants of the rules whose skills the data has. */
-export const variantsIn = added => Object.keys(SKILL_VARIANTS).filter(v => Object.values(SKILL_VARIANTS[v].instead).flat().every(name => added?.has(name)));
+export function variantsIn (added) {
+	const books = new Set([...added?.values() || []].flatMap(s => [...s.sources]));
+	return Object.keys(SKILL_VARIANTS).filter(v => books.has(v) && Object.values(SKILL_VARIANTS[v].instead || {}).flat().every(name => added.has(name)));
+}
 
 /**
  * The skills of a character. `variant` is the variant of the rules that the party plays, or null.
@@ -37,14 +40,17 @@ export const variantsIn = added => Object.keys(SKILL_VARIANTS).filter(v => Objec
  * - `replaces(name)`: true when the variant does not have this skill.
  * - `find(name)`: the first of them, or null.
  * - `was(skill)`: the other names that count as this skill, for answers and modifiers from before a change of the variant.
+ * - `ofClass(name)`: the skills that a class can choose at level 1, besides the ones in its data.
+ * - `swaps`: the skills that a new character can take in the place of one of its class or background.
+ * - `forTool(name)`: the skills that can take the place of a tool.
  *
  * Without the variant, the skills of its book count as the standard skills that they replace.
  */
 export function skillsOf (char, added = new Map(), variant = null) {
 	const rules = variantsIn(added).includes(variant) ? SKILL_VARIANTS[variant] : null;
-	const other = new Map(rules ? Object.entries(rules.instead) : []);
+	const other = new Map(rules ? Object.entries(rules.instead || {}) : []);
 	for (const sk of rules?.without || []) other.set(sk, []);
-	for (const [book, {instead}] of Object.entries(SKILL_VARIANTS)) {
+	for (const [book, {instead = {}}] of Object.entries(SKILL_VARIANTS)) {
 		if (rules && book === variant) continue;
 		// Another book can have a skill with the same name. Then the name stays.
 		for (const [sk, names] of Object.entries(instead)) for (const name of names) if (added.has(name) && [...added.get(name).sources].every(s => s === book)) other.set(name, other.get(sk) || [sk]);
@@ -53,17 +59,20 @@ export function skillsOf (char, added = new Map(), variant = null) {
 		const sk = skillOf(name, added);
 		return sk ? other.get(sk) || [sk] : [];
 	};
-	const books = new Set([...(char.levels || []).map(l => l?.class), char.species?.key, char.background?.key].map(key => lc(key).split("|")[1]).filter(b => b && !(b in SKILL_VARIANTS)));
+	const books = new Set([...(char.levels || []).map(l => l?.class), char.species?.key, char.background?.key].map(key => lc(key).split("|")[1]).filter(b => b && !SKILL_VARIANTS[b]?.instead));
 	if (rules) books.add(variant);
 	const own = [...added].filter(([name, s]) => !other.has(name) && [...s.sources].some(b => books.has(b))).map(([name]) => name);
 	const standard = Object.keys(SKILLS).filter(sk => !other.has(sk));
 	const names = [...other.keys()];
 	return {
 		list: own.length ? [...standard, ...own].sort() : standard,
-		abilityOf: sk => (rules && Object.hasOwn(rules.abilities, sk) ? rules.abilities[sk] : SKILLS[sk] || added.get(sk)?.ability),
+		abilityOf: sk => (rules?.abilities && Object.hasOwn(rules.abilities, sk) ? rules.abilities[sk] : SKILLS[sk] || added.get(sk)?.ability),
 		all,
 		replaces: name => other.has(skillOf(name, added)),
 		find: name => all(name)[0] || null,
 		was: sk => names.filter(name => all(name)[0] === sk),
+		ofClass: name => Object.entries(rules?.classes || {}).filter(([, classes]) => classes.includes(lc(name))).map(([sk]) => sk),
+		swaps: rules?.swaps || [],
+		forTool: name => rules?.forTools?.[name] || [],
 	};
 }

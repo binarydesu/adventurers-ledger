@@ -8,6 +8,7 @@
 - Any amount of homebrew goes from the DM to a new player. Before, the app stopped at 8 MB.
 - The DM can save the characters of the players as files.
 - The DM can switch a party to the skills of The Lord of the Rings Roleplaying.
+- The DM can also switch a party to the skills of the Crystalpunk Campaign Guide, Dark Matter, Neon Odyssey, Obojima or Arcadia Issue 11.
 - The app knows the skills of homebrew books. For a file that you have already, delete it and load it again.
 - In the hosted edition, the list of your homebrew files has a search, and you can delete several files at once.
 
@@ -18,6 +19,13 @@
 - Skills of homebrew books are on the sheet, in the choices, in the favorites, in the effects and in the dice roller. The PDF sheet lists them beside the tools. Foundry VTT has no place for them, so the export leaves them out.
 - The settings of a party have the part "Variants of the rules". With "Skills: The Lord of the Rings Roleplaying", all characters of the party have the skills of this book: Old Lore in the place of History, the skills Explore, Hunting and Travel in the place of Survival, the new skill Riddle, and Medicine with Intelligence. Arcana and Religion are not there. A character that gets such a skill from another book chooses one in its place.
 - Without this variant, a character with a class or a species of that book has the standard skills. Old Lore then counts as History, and Explore, Hunting and Travel count as Survival.
+- The variant "Skills" has more books. Each one shows only when your data has it.
+  - Crystalpunk Campaign Guide: Navigation takes the place of Survival, and Streetwise takes the place of Animal Handling. Answers of the players stay when you change the variant. Without the variant, the two skills count as the standard ones.
+  - Dark Matter (2014 and 2024): every sheet has Data, Piloting and Technology. A class of the list in the book can choose them at level 1.
+  - Neon Odyssey: every sheet has Computers and Technology.
+  - Obojima: every sheet has Mechanics and Salvage.
+  - Arcadia Issue 11: every sheet has Cooking and Harvesting. A new character can take one of them in the place of a skill of its class or background. Cooking can also take the place of cook's utensils.
+- With each of these books, a choice of any skill also has the new skills.
 
 **Changed**
 
@@ -30,6 +38,7 @@
 **Fixed**
 
 - The place filter of the monster list has each place once. Homebrew writes "hills" for "hill" or "coast" for "coastal". The filter for groups has "Chromatic Dragons" once too.
+- An optional decision has no button "Randomize". The button only removed the answer.
 
 ## 0.6.1 (2026-12-25)
 
