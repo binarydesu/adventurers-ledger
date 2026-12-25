@@ -3,8 +3,9 @@
 import {useState} from "react";
 import {useT} from "../i18n/index.js";
 import {Icon, Modal} from "./ui.jsx";
-import {ABILITIES, displayName, fmtMod} from "@shared/util.js";
+import {displayName, fmtMod} from "@shared/util.js";
 import {LIMITS} from "@shared/character.js";
+import {abilitiesOf} from "@shared/engine/more-abilities.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {EFFECT_DICE_RE, isRollTarget} from "@shared/engine/roll-mods.js";
 
@@ -12,8 +13,8 @@ import {EFFECT_DICE_RE, isRollTarget} from "@shared/engine/roll-mods.js";
 export const targetsOf = sheet => [
 	["effects.group.rolls", ["attack", "damage", "spellAttack", "check", "save", "initiative"]],
 	["effects.group.numbers", ["ac", "hp", "speed", "spellDc", "passive.perception"]],
-	["sheet.saves", ABILITIES.map(a => `save.${a}`)],
-	["effects.group.abilities", ABILITIES.map(a => `ability.${a}`)],
+	["sheet.saves", abilitiesOf(sheet).map(a => `save.${a}`)],
+	["effects.group.abilities", abilitiesOf(sheet).map(a => `ability.${a}`)],
 	["sheet.skills", Object.keys(sheet.skills).map(s => `skill.${s}`)],
 ];
 
@@ -57,6 +58,7 @@ function EffectDialog ({sheet, effect, onSave, onClose}) {
 			<fieldset className="effect-dialog__changes"><legend>{t("effects.changes")}</legend>
 				{rows.map((r, i) => <div key={i} className="effect-dialog__row">
 					<select aria-label={t("effects.what", {n: i + 1})} value={r.target} onChange={e => setRow(i, {target: e.target.value, how: canMode(e.target.value) ? r.how : "bonus"})}>
+						{targetsOf(sheet).some(([, list]) => list.includes(r.target)) ? null : <option value={r.target}>{targetLabel(t, r.target)}</option>}
 						{targetsOf(sheet).map(([label, list]) => <optgroup key={label} label={t(label)}>{list.map(x => <option key={x} value={x}>{targetLabel(t, x)}</option>)}</optgroup>)}
 					</select>
 					<select aria-label={t("effects.how", {n: i + 1})} value={r.how} disabled={!canMode(r.target)} onChange={e => setRow(i, {how: e.target.value})}>

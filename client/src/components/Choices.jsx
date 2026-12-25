@@ -207,7 +207,7 @@ function AsiChoice ({choice, onSet}) {
 			</select>) : <div className="row">{[0, 1].map(i => <label key={i} className="row small">+1
 			<select value={picks[i] || ""} onChange={e => setPick(i, e.target.value)}>
 				<option value="">{"—"}</option>
-				{ABILITIES.map(ab => <option key={ab} value={ab}>{t(`ability.${ab}`)}</option>)}
+				{(choice.from || ABILITIES).map(ab => <option key={ab} value={ab}>{t(`ability.${ab}`)}</option>)}
 			</select></label>)}</div>}
 	</div>;
 }

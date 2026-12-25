@@ -11,6 +11,7 @@ import {currentHp} from "../lib/hp-input.js";
 import {HpBar} from "./HpBar.jsx";
 import {countedXp} from "@shared/leveling.js";
 import {pointPool, spentPoints} from "@shared/engine/spell-points.js";
+import {moreAbilities} from "@shared/engine/more-abilities.js";
 
 const nameOf = key => String(key).split("|")[0];
 const left = (max, used) => Math.max(0, max - (used || 0));
@@ -44,6 +45,7 @@ function Member ({m, leveling, variants, here, onKick, onSave}) {
 	const stats = [
 		["ac", s.ac], ["initiative", fmtMod(s.initiative || 0)], ["perception", s.passivePerception], ["insight", s.passiveInsight],
 		["investigation", s.passiveInvestigation], ["spellDc", s.spellDc || "–"],
+		...moreAbilities(variants).map(ab => [ab, s.more?.[ab]]),
 	];
 	const slots = (s.slots || []).map((n, i) => ({n, level: i + 1, used: st.slotsUsed?.[i]})).filter(x => x.n);
 	const points = variants?.spells === "points" && s.slots ? pointPool(s.slots) : null;
@@ -60,7 +62,7 @@ function Member ({m, leveling, variants, here, onKick, onSave}) {
 			<div className="crew-hp__text"><Icon name="heart" size={14} /> <b>{cur}</b><span className="muted">/{max}</span>{st.hp?.temp ? <span className="crew-hp__temp" title={t("party.tempHp")}>+{st.hp.temp}</span> : null}</div>
 			<HpBar cur={cur} max={max} temp={st.hp?.temp} />
 		</div>
-		<dl className="crew-stats">{stats.map(([k, v]) => <div key={k} title={t(`party.stat.${k}`)}><dt>{t(`party.short.${k}`)}</dt><dd>{v ?? "–"}</dd></div>)}</dl>
+		<dl className="crew-stats" style={stats.length > 6 ? {"--stats": stats.length} : undefined}>{stats.map(([k, v]) => <div key={k} title={t(`party.stat.${k}`)}><dt>{t(`party.short.${k}`)}</dt><dd>{v ?? "–"}</dd></div>)}</dl>
 		<div className="crew-more small">
 			{status || st.conditions?.length || st.exhaustion || st.concentration ? <div className="crew-tags">
 				{status ? <span className={`crew-status crew-status--${status}`}>{t(`party.status.${status}`)}{status === "down" && (saves.success || saves.fail) ? ` ${t("party.deathSaves", {success: saves.success || 0, fail: saves.fail || 0})}` : ""}</span> : null}

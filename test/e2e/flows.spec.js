@@ -1560,6 +1560,65 @@ test("party settings: the DM chooses a variant of the rules, and every sheet of 
 	}
 });
 
+test("party settings: Honor and Sanity are abilities of each character, from the builder to the list of the DM", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const call = async (method, path, data) => (await page.request[method](`/api${path}`, {headers, data})).json();
+	const {party} = await call("post", "/parties", {name: "Honor Group", ruleset: "2024"});
+	const base = {str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10};
+	const {character} = await call("post", "/characters", {data: {schema: 1, name: "Honor Hero", ruleset: "2024", abilities: {method: "standard", base}, species: {key: "testling|tst"}, levels: [{class: "fighter|tst", hp: 10}]}});
+	await call("post", "/parties/join", {partyId: party.id, characterId: character.id});
+	const card = name => page.locator(".ability-card", {hasText: name});
+	const setVariant = async (label, value) => {
+		await page.goto(`/#/party/${party.id}/settings`);
+		await page.getByLabel(label, {exact: true}).selectOption({label: value});
+		const saved = page.waitForResponse(r => r.request().method() === "PATCH" && r.url().includes(character.id));
+		await page.getByRole("button", {name: "Save", exact: true}).click();
+		expect((await saved).status()).toBe(200);
+	};
+	try {
+		await page.goto(`/#/c/${character.id}/sheet`);
+		await page.reload();
+		await expect(page.locator(".ability-card")).toHaveCount(6);
+		await setVariant("Honor", "Honor score");
+		await setVariant("Sanity", "Sanity score");
+		// The DM sees the score that counts until the player answers.
+		const row = page.locator(".crew-row", {hasText: "Honor Hero"});
+		await page.goto(`/#/party/${party.id}`);
+		await expect(row).toContainText(/HON\s*11/i);
+		await expect(row).toContainText(/SAN\s*11/i);
+
+		await page.goto(`/#/c/${character.id}/build/abilities`);
+		await expect(page.getByText("New in your party: Honor, Sanity.")).toBeVisible();
+		await page.getByRole("button", {name: "Keep 11 for Honor"}).click();
+		await expect(page.getByText("New in your party: Sanity.")).toBeVisible();
+		await page.getByRole("combobox", {name: "Sanity"}).selectOption("15");
+		await expect(page.getByText(/New in your party/)).toHaveCount(0);
+		await expect(page.getByRole("combobox", {name: "Strength"})).toHaveValue("11");
+
+		await page.goto(`/#/c/${character.id}/sheet`);
+		await expect(page.locator(".ability-card")).toHaveCount(8);
+		await expect(card("Sanity")).toContainText("15");
+		await page.getByRole("button", {name: "Advantage", exact: true}).click();
+		await card("Sanity").getByTitle(/ability check/i).click();
+		await expect(page.getByText(/Sanity check/).first()).toBeVisible();
+		await card("Honor").locator(".ability-save").click();
+		await expect(page.getByText(/Honor save/i).first()).toBeVisible();
+		await page.getByRole("button", {name: "Sanity - 1"}).click();
+		await expect(card("Sanity")).toContainText("14");
+		await expect(card("Sanity").getByRole("group")).toContainText("−1");
+		await expect.poll(async () => (await call("get", `/characters/${character.id}`)).character.data.state.scoreChange).toEqual({san: -1});
+
+		// Without Honor, its score stays in the document. Later the DM takes it back in.
+		await setVariant("Honor", "None - the standard rules");
+		await page.goto(`/#/c/${character.id}/sheet`);
+		await expect(page.locator(".ability-card")).toHaveCount(7);
+		expect((await call("get", `/characters/${character.id}`)).character.data.abilities.more).toEqual({hon: 11, san: 15});
+	} finally {
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+		await page.request.delete(`/api/characters/${character.id}`, {headers});
+	}
+});
+
 test("party settings: with spell points, a cast spends points, and without them the spell slots are back", async () => {
 	const headers = {"X-Requested-With": "ledger"};
 	const call = async (method, path, data) => (await page.request[method](`/api${path}`, {headers, data})).json();

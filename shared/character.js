@@ -12,6 +12,7 @@ import {cleanCrest} from "./crest.js";
 import {PICTURES, cleanAvatar} from "./avatar.js";
 import {MAX_XP} from "./leveling.js";
 import {EFFECT_DICE_RE, isRollTarget} from "./engine/roll-mods.js";
+import {MORE_ABILITIES} from "./engine/more-abilities.js";
 
 export const SCHEMA_VERSION = 1;
 
@@ -49,7 +50,7 @@ export const LIMITS = Object.freeze({
 
 const ABILS = ["str", "dex", "con", "int", "wis", "cha"];
 const DETAIL_FIELDS = ["alignment", "age", "height", "weight", "eyes", "skin", "hair", "faith", "appearance", "personality", "ideals", "bonds", "flaws", "backstory", "allies", "notes", "player"];
-const MOD_TARGETS_RE = /^(ac|hp|initiative|speed|attack|damage|spellDc|spellAttack|check|save|passive\.perception|save\.(str|dex|con|int|wis|cha)|skill\.[a-z ]{3,20}|ability\.(str|dex|con|int|wis|cha))$/;
+const MOD_TARGETS_RE = /^(ac|hp|initiative|speed|attack|damage|spellDc|spellAttack|check|save|passive\.perception|save\.(str|dex|con|int|wis|cha|hon|san)|skill\.[a-z ]{3,20}|ability\.(str|dex|con|int|wis|cha|hon|san))$/;
 const NOTE_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 // Titles and dates take no control characters and no bidirectional overrides. Text may also have tabs and line breaks.
 const NOTE_LINE_BAD_RE = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
@@ -212,6 +213,14 @@ function validateActionList (a) {
 	return hidden.length || added.length ? {hidden, added} : null;
 }
 
+/** A value for each additional ability that has one, or null: only a character of a party with this variant gets the field. */
+function moreValues (v, min, max, path) {
+	if (v == null) return null;
+	if (!isObj(v)) throw new ValidationError("must be an object", path);
+	const known = MORE_ABILITIES.filter(a => Object.hasOwn(v, a) && v[a] != null);
+	return known.length ? Object.fromEntries(known.map(a => [a, int(v[a], min, max, `${path}.${a}`)])) : null;
+}
+
 /** The build of a character or of its plan: class levels, subclasses and the answers. `at` names the part for the errors. */
 function validateBuild (c, at = "") {
 	const out = {};
@@ -277,6 +286,10 @@ export function validateCharacter (input) {
 	for (const a of ABILS) out.abilities.base[a] = int(ab.base?.[a] ?? 10, 1, 30, `abilities.base.${a}`, 10);
 	// Custom formulas (e.g. 1d20 or 2d6+6) can give values outside 3-18.
 	if (Array.isArray(ab.rolled)) out.abilities.rolled = ab.rolled.slice(0, 6).map((v, i) => int(v, 1, 30, `abilities.rolled[${i}]`, 10));
+	for (const f of ["more", "moreRolled"]) {
+		const values = moreValues(ab[f], 1, 30, `abilities.${f}`);
+		if (values) out.abilities[f] = values;
+	}
 	if (typeof ab.rollFormula === "string" && /^[0-9dklh+\- ]{1,30}$/i.test(ab.rollFormula)) out.abilities.rollFormula = ab.rollFormula.trim();
 
 	out.species = {key: key(c.species?.key, "species.key")};
@@ -524,6 +537,9 @@ export function validateState (s, owner = null) {
 	out.inspiration = bool(st.inspiration);
 	// Only a character that counts experience points gets the field.
 	if (st.xp != null) out.xp = int(st.xp, 0, MAX_XP, "state.xp");
+	// What the DM gave or took from an additional ability during play.
+	const scoreChange = moreValues(st.scoreChange, -29, 29, "state.scoreChange");
+	if (scoreChange) out.scoreChange = scoreChange;
 	if (Array.isArray(st.activeEffects)) {
 		if (st.activeEffects.length > LIMITS.effects) throw new ValidationError("too many effects", "state.activeEffects");
 		out.activeEffects = [...new Set(st.activeEffects.filter(id => typeof id === "string" && NOTE_ID_RE.test(id)))];
@@ -610,6 +626,9 @@ export function validateSummary (s) {
 	out.initiative = int(s.initiative ?? 0, -20, 40, "summary.initiative");
 	out.speed = int(s.speed ?? 0, 0, 999, "summary.speed");
 	out.spellDc = s.spellDc == null ? null : int(s.spellDc, 0, 99, "summary.spellDc");
+	// The scores of the additional abilities. The DM sees them in the list of the party.
+	const more = moreValues(s.more, -99, 199, "summary.more");
+	if (more) out.more = more;
 	out.pending = int(s.pending ?? 0, 0, 9999, "summary.pending");
 	out.slots = Array.isArray(s.slots) ? s.slots.slice(0, 9).map((n, i) => int(n, 0, 20, `summary.slots[${i}]`)) : [];
 	out.pact = isObj(s.pact) ? {level: int(s.pact.level, 0, 9, "summary.pact.level"), count: int(s.pact.count, 0, 20, "summary.pact.count")} : null;

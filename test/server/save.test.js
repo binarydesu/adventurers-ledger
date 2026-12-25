@@ -101,6 +101,19 @@ test("save: the owner changes everything, the DM only the play state, the others
 	assert.ok(!("times" in doc), "the times stay on the server");
 });
 
+test("save: the DM changes an additional ability score during play, but not the score of the player", async () => {
+	const id = bobChar.id;
+	assert.equal((await save(dm, id, [change("abilities", {method: "manual", base: {}}, {method: "manual", base: {}, more: {hon: 20}})])).status, 403);
+	assert.equal((await save(carol, id, [change("state.scoreChange/hon", null, 1)])).status, 403, "another player of the party");
+	assert.equal((await save(dm, id, [change("state.scoreChange/hon", null, 1)], {summary: {more: {hon: 12, luck: 3}}})).status, 200);
+	assert.deepEqual((await charOf(bob, id)).data.state.scoreChange, {hon: 1});
+	const members = async client => (await client.req("GET", `/api/parties/${party.id}`)).data.party.members;
+	assert.deepEqual((await members(dm)).find(m => m.characterId === id).summary.more, {hon: 12});
+	for (const bad of [30, "1", 1.5, {}]) assert.equal((await save(dm, id, [change("state.scoreChange/hon", 1, bad)])).status, 400, JSON.stringify(bad));
+	assert.equal((await save(dm, id, [change("state.scoreChange/hon", 1, null)])).status, 200);
+	assert.equal("scoreChange" in (await charOf(bob, id)).data.state, false);
+});
+
 test("save: only known fields and valid values, and a refused save changes nothing", async () => {
 	const id = bobChar.id;
 	const before = await charOf(bob, id);

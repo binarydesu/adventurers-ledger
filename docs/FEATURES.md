@@ -66,4 +66,18 @@ All editions have the features on this page. What only one edition has is in its
 ## Homebrew
 
 - Skills of homebrew books work like the standard ones.
- With spell points, each caster has one pool of points in the place of spell slots.
+- The DM can choose variants of the rules for a party. A party can have several of them. With The Lord of the Rings Roleplaying, all characters of the party have the skills of that book, for example Old Lore in the place of History. The skills of the Crystalpunk Campaign Guide, Dark Matter, Neon Odyssey, Obojima and Arcadia Issue 11 work in the same way. The data must have the book. With spell points, each caster has one pool of points in the place of spell slots. With Honor or Sanity, each character has an additional ability score with checks and saving throws, and the DM changes it during play.
+- A banner above the sheet names the parts of a character that the app does not apply.
+- The app reads files in the 5etools homebrew format. A homebrew file can add only entries of its own sources.
+- A data check finds what the app cannot read or apply. The sheet names the part that belongs to the character.
+
+## Export and import
+
+- Printable sheet and PDF download.
+- Fills the official 2024 character sheet. The player brings their own copy of that PDF.
+- Character export for Foundry VTT (`dnd5e` system) and import of Foundry actors and of character files. The uses of features and the charges of items go with the character in both directions. See [FOUNDRY.md](FOUNDRY.md).
+
+## Interface
+
+- Works on phones and tablets, with controls that are large enough for touch (WCAG 2.2 target size).
+- English. You can add other languages, see [TRANSLATING.md](TRANSLATING.md).

@@ -6,6 +6,7 @@ import {cryptoRandInt} from "../dice.js";
 import {prereqMetBySheet, backgroundFits, isEpicBoon} from "./evaluate.js";
 import {makeSourceFilter, fitsRuleset} from "./sources.js";
 import {isOlderPrint, speciesFits} from "./species.js";
+import {MORE_SCORE, openAbilities, scoresFit, withScores} from "./more-abilities.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -53,6 +54,33 @@ export function assignArray (values, priority) {
 	priority.forEach((ab, i) => (base[ab] = sorted[i] ?? 10));
 	for (const ab of ABILITIES) if (base[ab] == null) base[ab] = 10;
 	return base;
+}
+
+/**
+ * The scores of the method in the order that a class wants. An additional ability of the party (`more`) takes the value
+ * that the rule adds for it, or its own roll. Without a roll, it stays open.
+ */
+export function placeScores (abilities, priority, more = []) {
+	const rolled = abilities?.method === "roll" && abilities.rolled?.length === 6;
+	return withScores(abilities, {
+		...assignArray(rolled ? abilities.rolled : STANDARD_ARRAY, priority),
+		...Object.fromEntries(more.map(ab => [ab, rolled ? abilities.moreRolled?.[ab] ?? null : MORE_SCORE])),
+	});
+}
+
+/** One roll for each of these additional abilities. */
+export const rollMore = (more, rand = cryptoRandInt) => Object.fromEntries(more.map(ab => [ab, rollAbilityScores(rand)[0]]));
+
+/** The scores without an open one. Six scores that fit their method stay, and only the additional abilities get a value. */
+export function fillScores (abilities, priority, more, rand = cryptoRandInt) {
+	const open = openAbilities(abilities, more);
+	const keep = open.length > 0 && scoresFit(abilities, more.filter(ab => !open.includes(ab)));
+	const next = {...abilities};
+	if (!keep && !(next.method === "roll" && next.rolled?.length === 6)) next.method = "standard";
+	const unrolled = next.method === "roll" ? more.filter(ab => next.moreRolled?.[ab] == null) : [];
+	if (unrolled.length) next.moreRolled = {...next.moreRolled, ...rollMore(unrolled, rand)};
+	if (!keep) return placeScores(next, priority, more);
+	return withScores(next, Object.fromEntries(open.map(ab => [ab, next.method === "roll" ? next.moreRolled[ab] : MORE_SCORE])));
 }
 
 function eligible (map, pred) {

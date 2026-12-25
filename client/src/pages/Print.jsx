@@ -6,6 +6,7 @@ import {useCharacter} from "../lib/character.js";
 import {Spinner} from "../components/ui.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {ABILITIES, fmtMod, displayName} from "@shared/util.js";
+import {abilitiesOf} from "@shared/engine/more-abilities.js";
 import {sheetSpells} from "@shared/engine/spell-list.js";
 import {pointsText} from "@shared/sheet-pdf.js";
 import {spellLevelLabel, coinsText, damageType} from "../lib/format.js";
@@ -50,6 +51,7 @@ export function PrintPage ({id}) {
 					<tr>{ABILITIES.map(a => <td key={a}><b>{s.scores[a]}</b> ({fmtMod(s.mod[a])})</td>)}</tr>
 					<tr>{ABILITIES.map(a => <td key={a}>{t("sheet.saves")} {fmtMod(s.saves[a].total)}{s.saves[a].prof ? "*" : ""}</td>)}</tr>
 				</tbody></table>
+				{abilitiesOf(s).slice(ABILITIES.length).map(a => <p key={a}><b>{t(`ability.${a}`)}:</b> {s.scores[a]} ({fmtMod(s.mod[a])}), {t("pdf.save")} {fmtMod(s.saves[a].total)}{s.saves[a].prof ? "*" : ""}</p>)}
 				<p><b>{t("sheet.skills")}:</b> {Object.entries(s.skills).map(([k, v]) => `${t(`skill.${k}`, {fallback: displayName(k)})} ${fmtMod(v.total)}${v.prof === 2 ? "**" : v.prof ? "*" : ""}`).join(", ")}</p>
 				<p><b>{t("sheet.passives")}:</b> {["perception", "investigation", "insight"].map(p => `${t(`sheet.passive.${p}`)} ${s.passives[p]}`).join(", ")}{Object.keys(s.senses).length ? `; ${Object.entries(s.senses).map(([k, v]) => `${k} ${v} ft.`).join(", ")}` : ""}</p>
 				<p><b>{t("sheet.proficiencies")}:</b> {[...s.proficiencies.armor, ...s.proficiencies.weapons, ...s.proficiencies.weaponNames, ...s.proficiencies.tools].map(displayName).join(", ")}. <b>{t("sheet.languages")}:</b> {s.proficiencies.languages.map(displayName).join(", ")}</p>

@@ -5,7 +5,8 @@
 // string to WinAnsi and escapes it. This module also cuts the lengths and the counts, so that a hostile
 // character cannot make a huge file.
 import {createPdf, winAnsi, measure} from "./pdf.js";
-import {ABILITIES, fmtMod, displayName, stripTags, summarizeEntries, DMG_TYPE_CODES} from "./util.js";
+import {fmtMod, displayName, stripTags, summarizeEntries, DMG_TYPE_CODES} from "./util.js";
+import {abilitiesOf} from "./engine/more-abilities.js";
 import {sheetSpells} from "./engine/spell-list.js";
 import {HIGH_LEVEL, pointCost} from "./engine/spell-points.js";
 
@@ -193,8 +194,9 @@ export function buildSheetPdf ({char, result, idx, t, paper = "a4"}) {
 	y += 46 + 8;
 
 	// ----- Ability scores and saves -----
-	const aw = (W - gap * 5) / 6;
-	ABILITIES.forEach((a, i) => {
+	const abilities = abilitiesOf(s);
+	const aw = (W - gap * (abilities.length - 1)) / abilities.length;
+	abilities.forEach((a, i) => {
 		const x = M + i * (aw + gap);
 		const save = s.saves?.[a] || {};
 		doc.rect(x, y, aw, 62, {fill: null, stroke: RULE, lineWidth: 0.8});

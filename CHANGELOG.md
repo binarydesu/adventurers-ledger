@@ -10,6 +10,7 @@
 - The DM can switch a party to the skills of The Lord of the Rings Roleplaying.
 - The DM can also switch a party to the skills of the Crystalpunk Campaign Guide, Dark Matter, Neon Odyssey, Obojima or Arcadia Issue 11.
 - The DM can switch a party to spell points in the place of spell slots.
+- The DM can switch on the abilities Honor and Sanity for a party.
 - The app knows the skills of homebrew books. For a file that you have already, delete it and load it again.
 - In the hosted edition, the list of your homebrew files has a search, and you can delete several files at once.
 
@@ -19,6 +20,9 @@
 - The party page has the button "Save all characters" for the DM, and the menu of each character has "Save as a file". The private notes of the players are not in the files. A player loads a file with "Import" on the page "New character".
 - Skills of homebrew books are on the sheet, in the choices, in the favorites, in the effects and in the dice roller. The PDF sheet lists them beside the tools. Foundry VTT has no place for them, so the export leaves them out.
 - The settings of a party have the part "Variants of the rules". With "Skills: The Lord of the Rings Roleplaying", all characters of the party have the skills of this book: Old Lore in the place of History, the skills Explore, Hunting and Travel in the place of Survival, the new skill Riddle, and Medicine with Intelligence. Arcana and Religion are not there. A character that gets such a skill from another book chooses one in its place.
+- The variants of a party have "Honor" and "Sanity". Each one gives every character of the party an additional ability score. The standard array has an 11 more for each one, the point buy has 3 points more, and the dice give one roll more. A character that is ready gets an open decision, and its score counts as 11 until the answer. The other scores stay as they are.
+- The sheet shows Honor and Sanity beside the six abilities, with a check, a saving throw and the buttons "−" and "+" for a change during play. The DM and the player can use them. The score stays between 1 and 20. New levels can raise Sanity, but not Honor. No class is proficient in the new saving throws, but a bonus to all saving throws counts for them.
+- The list of the party, the printed sheet, the PDF files, the custom modifiers, the effects and the Foundry VTT export have the two abilities too. If the DM switches a variant off, the score goes from the sheet and stays in the character.
 - Without this variant, a character with a class or a species of that book has the standard skills. Old Lore then counts as History, and Explore, Hunting and Travel count as Survival.
 - The variant "Skills" has more books. Each one shows only when your data has it.
   - Crystalpunk Campaign Guide: Navigation takes the place of Survival, and Streetwise takes the place of Animal Handling. Answers of the players stay when you change the variant. Without the variant, the two skills count as the standard ones.

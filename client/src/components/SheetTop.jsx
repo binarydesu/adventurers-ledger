@@ -4,6 +4,7 @@ import {pageScroller} from "../lib/page.js";
 import {Fragment, useEffect, useRef, useState} from "react";
 import {useT} from "../i18n/index.js";
 import {ABILITIES, fmtMod, profBonus} from "@shared/util.js";
+import {MAX_SCORE, MIN_SCORE, abilitiesOf} from "@shared/engine/more-abilities.js";
 import {d20Expr} from "@shared/dice.js";
 import {DieIcon, Icon, Pips} from "./ui.jsx";
 
@@ -96,10 +97,32 @@ export function Inspiration ({st, setState, canEdit, ruleset}) {
 	</button>;
 }
 
-/** Six cards. The upper part rolls the ability check, and the lower part rolls the saving throw. */
-export function AbilityCards ({sheet, roll, modeOf}) {
+/**
+ * A line below an additional ability: what happened to its score during play, with a button for one less and one more.
+ * The rule leaves this to the DM, so it is play state.
+ */
+function ScoreChange ({ab, score, change, setState}) {
 	const t = useT();
-	return <div className="ability-cards">{ABILITIES.map(ab => {
+	const ability = t(`ability.${ab}`);
+	const step = (by, off, label, sign) => <button type="button" disabled={off} title={t(label, {ability})} aria-label={t(label, {ability})} onClick={() => setState(s => {
+		const {[ab]: now = 0, ...others} = s.scoreChange || {};
+		s.scoreChange = now + by ? {...others, [ab]: now + by} : others;
+	})}>{sign}</button>;
+	return <div className="ability-change" role="group" aria-label={t("sheet.scoreChange", {ability})}>
+		{step(-1, score <= MIN_SCORE, "sheet.scoreDown", "−")}
+		<span className="small muted" title={t("sheet.scoreChange", {ability})}>{change ? fmtMod(change) : "±0"}</span>
+		{step(1, score >= MAX_SCORE, "sheet.scoreUp", "+")}
+	</div>;
+}
+
+/**
+ * Six cards, and one for each additional ability of the party. The upper part rolls the ability check, and the lower
+ * part rolls the saving throw. `setState` is null for a viewer who cannot change the play state.
+ */
+export function AbilityCards ({sheet, roll, modeOf, scoreChange, setState}) {
+	const t = useT();
+	const abilities = abilitiesOf(sheet);
+	return <div className={`ability-cards${abilities.length > ABILITIES.length ? " ability-cards--more" : ""}`}>{abilities.map(ab => {
 		const save = sheet.saves[ab];
 		const name = t(`ability.${ab}`);
 		return <div key={ab} className="ability-card">
@@ -112,6 +135,7 @@ export function AbilityCards ({sheet, roll, modeOf}) {
 				onClick={e => roll({expression: d20Expr(save.total), label: `${name} save`, kind: "save", tags: ["save", `save.${ab}`], mode: modeOf(e)})}>
 				<span className="ability-save__name">{save.prof ? <span className="prof-dot on" /> : null}{t("sheet.saveShort")}</span> <b>{fmtMod(save.total)}</b>
 			</button>
+			{setState && !ABILITIES.includes(ab) ? <ScoreChange ab={ab} score={sheet.scores[ab]} change={scoreChange?.[ab] || 0} setState={setState} /> : null}
 		</div>;
 	})}</div>;
 }

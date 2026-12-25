@@ -709,7 +709,7 @@ export function SheetPage ({id}) {
 	// A signal of the game master lights the button up as well, as long as the player did not answer it.
 	const levelUp = !readOnly && (leveling.ready || (partySignal.signal?.kind === "level" && !isGated(leveling.rule)));
 	const glow = key => (levelUp && key === "sheet.levelUp" ? " btn-glow" : "");
-	const cards = <AbilityCards sheet={sheet} roll={roll} modeOf={modeOf} />;
+	const cards = <AbilityCards sheet={sheet} roll={roll} modeOf={modeOf} scoreChange={st.scoreChange} setState={C.canEditState ? setState : null} />;
 	const tabs = ["main", ...(narrow ? ["skills"] : []), "spells", "features", "inventory", "companions", "details", ...(readOnly ? [] : ["journal"]), "settings"];
 	// A wide window has the skills beside the tabs, so it has no tab for them.
 	const tab = tabs.includes(chosenTab) ? chosenTab : "main";

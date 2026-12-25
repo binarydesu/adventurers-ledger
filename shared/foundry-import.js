@@ -12,6 +12,7 @@ import {newItemId} from "./engine/equipment.js";
 import {resolveItem} from "./engine/items.js";
 import {isBag, isContainerItem} from "./engine/bags.js";
 import {ABILITIES} from "./util.js";
+import {MORE_ABILITIES} from "./engine/more-abilities.js";
 import {FOUNDRY_FLAG, FOUNDRY_FORMAT, FOUNDRY_LIMITS, SKILL_KEYS, LANGUAGE_KEYS, isFoundryActor} from "./foundry.js";
 import {entryCharges, placeCounters} from "./foundry-uses.js";
 
@@ -210,6 +211,7 @@ function readHint (flag, name, notes) {
 		return validateCharacter({
 			...newCharacter({name}), ruleset: flag.ruleset, abilities: flag.abilities, species: {key: flag.species}, background: {key: flag.background, customName: flag.backgroundCustomName},
 			levels: flag.levels, subclasses: flag.subclasses, choices: flag.choices, pools: flag.pools, copiedSpells: flag.copiedSpells, customModifiers: flag.customModifiers, customDefenses: flag.customDefenses, effects: flag.effects, customResources: flag.customResources,
+			state: {scoreChange: flag.scoreChange},
 		});
 	} catch (e) {
 		if (!(e instanceof ValidationError)) throw e;
@@ -253,6 +255,9 @@ export function importFoundryActor (raw, idx, opts = {}) {
 		const base = {};
 		for (const ab of ABILITIES) base[ab] = int(at(system, "abilities", ab, "value"), 1, 30, 10);
 		char.abilities = {method: "manual", base};
+		// Only a Foundry world with these optional abilities has them.
+		const more = MORE_ABILITIES.map(ab => [ab, int(at(system, "abilities", ab, "value"), 1, 30, null)]).filter(([, v]) => v !== null);
+		if (more.length) char.abilities.more = Object.fromEntries(more);
 		notes.add("scoresFinal");
 	}
 
@@ -460,6 +465,7 @@ export function importFoundryActor (raw, idx, opts = {}) {
 		state.resourcesUsed[charges.id] = spent;
 		--room;
 	});
+	if (hint?.state.scoreChange) state.scoreChange = hint.state.scoreChange;
 	char.state = validateState(state);
 
 	try {

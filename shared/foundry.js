@@ -2,7 +2,8 @@
 // Pure functions. No server or client code. Game text comes only from the data index at run time.
 // The mapping and its limits are in docs/FOUNDRY.md. The importer is in foundry-import.js.
 
-import {ABILITIES, SKILLS, stripTags, entKey} from "./util.js";
+import {SKILLS, stripTags, entKey} from "./util.js";
+import {abilitiesOf} from "./engine/more-abilities.js";
 import {resolveItem, itemTypeCode, propertyCodes, isArmor, isShield, itemLabel} from "./engine/items.js";
 import {spentUses} from "./engine/counters.js";
 import {spentPoints} from "./engine/spell-points.js";
@@ -375,7 +376,8 @@ export function exportFoundryActor (char, result, idx) {
 
 	// Ability scores, skills, saving throws
 	const abilities = {};
-	for (const ab of ABILITIES) abilities[ab] = {value: sheet.scores[ab], proficient: sheet.saves[ab]?.prof ? 1 : 0};
+	// Foundry calls Honor and Sanity "hon" and "san" too. A world without its own setting for them leaves them out.
+	for (const ab of abilitiesOf(sheet)) abilities[ab] = {value: sheet.scores[ab], proficient: sheet.saves[ab]?.prof ? 1 : 0};
 	const skills = {};
 	// Foundry has no place for the skills of homebrew.
 	for (const [sk, ability] of Object.entries(SKILLS)) {
@@ -415,7 +417,8 @@ export function exportFoundryActor (char, result, idx) {
 	const firstCaster = sheet.spellcasting.classes[0];
 	const hint = {
 		format: FOUNDRY_FORMAT, app: "adventurers-ledger", ruleset,
-		abilities: {method: char.abilities?.method, base: char.abilities?.base, ...(Array.isArray(char.abilities?.rolled) ? {rolled: char.abilities.rolled} : {})},
+		abilities: {method: char.abilities?.method, base: char.abilities?.base, ...(Array.isArray(char.abilities?.rolled) ? {rolled: char.abilities.rolled} : {}), ...(char.abilities?.more ? {more: char.abilities.more} : {}), ...(char.abilities?.moreRolled ? {moreRolled: char.abilities.moreRolled} : {})},
+		...(char.state?.scoreChange ? {scoreChange: char.state.scoreChange} : {}),
 		species: char.species?.key ?? null, background: char.background?.key ?? null, backgroundCustomName: char.background?.customName ?? null,
 		levels: char.levels, subclasses: char.subclasses, choices: char.choices, pools: char.pools,
 		customModifiers: char.customModifiers, ...(char.customDefenses?.length ? {customDefenses: char.customDefenses} : {}), ...(char.effects?.length ? {effects: char.effects} : {}), customResources: char.customResources, ...(char.copiedSpells ? {copiedSpells: char.copiedSpells} : {}),
