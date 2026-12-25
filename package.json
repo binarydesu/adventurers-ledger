@@ -1,6 +1,6 @@
 {
   "name": "adventurers-ledger",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "private": true,
   "description": "Self-hosted D&D 5e character builder, sheet and party tracker that uses 5etools data",
   "type": "module",
