@@ -8,7 +8,7 @@
 import {ABILITIES, fmtMod, displayName, stripTags, summarizeEntries, DMG_TYPE_CODES} from "./util.js";
 import {readPdfForm, fillPdfForm} from "./pdf-form.js";
 import {winAnsi, wrap} from "./pdf.js";
-import {WEAPON_TEXT, spellRange, spellDuration} from "./sheet-pdf.js";
+import {WEAPON_TEXT, pointsText, spellRange, spellDuration} from "./sheet-pdf.js";
 
 /** The publisher's own download of the sheet. The app links to it and never loads or ships it. */
 export const OFFICIAL_SHEET_URL = "https://media.dndbeyond.com/compendium-images/free-rules/downloads/2024-character-sheet.pdf";
@@ -312,7 +312,8 @@ export function officialSheetValues ({char, result, idx, t, form}) {
 	const defenses = [["sheet.resistances", s.resist], ["sheet.immunities", [...list(s.immune), ...list(s.conditionImmune)]]]
 		.map(([label, values]) => [t(label), joinNames(values)]).filter(([, names]) => names).map(parts => parts.join(": "));
 	const groups = [
-		[FIELDS.classFeatures, shown.filter(f => !["species", "feat", "background"].includes(typeOf(f)))],
+		// The sheet has no field for spell points either. They stand above the class features.
+		[FIELDS.classFeatures, shown.filter(f => !["species", "feat", "background"].includes(typeOf(f))), casting.points ? [`${t("points.title")}: ${pointsText(t, casting.points)}`] : []],
 		[[FIELDS.speciesTraits], shown.filter(f => typeOf(f) === "species"), defenses],
 		[[FIELDS.feats], shown.filter(f => typeOf(f) === "feat" || typeOf(f) === "background")],
 	];
@@ -330,7 +331,7 @@ export function officialSheetValues ({char, result, idx, t, form}) {
 	values[FIELDS.spellModifier] = middle(unique(c => signed(s.mod?.[c.ability])));
 	values[FIELDS.spellDc] = middle(unique(c => numberText(c.dc)));
 	values[FIELDS.spellAttack] = middle(unique(c => signed(c.attack)));
-	const slots = list(casting.slots);
+	const slots = casting.points ? [] : list(casting.slots);
 	const pact = casting.pact && isNum(casting.pact.count) ? casting.pact : null;
 	FIELDS.slotTotal.forEach((name, i) => {
 		const normal = slots[i] > 0 ? slots[i] : 0;

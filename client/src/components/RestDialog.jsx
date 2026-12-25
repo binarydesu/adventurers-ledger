@@ -9,6 +9,7 @@ import {dayRolls, usesLeft} from "@shared/engine/counters.js";
 
 function changeText (t, change, idx) {
 	if (change.kind === "slots") return t("rest.change.slots", {level: spellLevelLabel(change.level), count: change.count});
+	if (change.kind === "highSlot") return t("rest.change.highSlot", {level: spellLevelLabel(change.level)});
 	if (change.kind === "concentration") return t("rest.change.concentration", {spell: idx.spells.get(change.spell)?.name || change.spell});
 	return t(`rest.change.${change.kind}`, change);
 }

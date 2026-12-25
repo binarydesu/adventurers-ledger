@@ -123,9 +123,9 @@ const CHARGES = new Set(["charge", "charges"]);
  * One row for each spell of one origin. Two usages of the same spell from the same origin (always prepared, and
  * once per long rest without a slot) are two notes of one row. Another ability or cast level is another row.
  * Equal items share a row. Its `charges` say which inventory entries can pay for the spell, and how much. Its
- * `freeUses` say the same for the counters of the free uses.
+ * `freeUses` say the same for the counters of the free uses. `points`: spell points take the place of the slots.
  */
-function grantedRows (grants, box) {
+function grantedRows (grants, box, points) {
 	const rows = new Map();
 	for (const g of grants) {
 		const from = {type: g.origin?.type || "", name: g.origin?.name || ""};
@@ -139,7 +139,7 @@ function grantedRows (grants, box) {
 			row = {id, key: g.key, from, usage: [], charges: [], freeUses: [], castLevel, ability: g.ability, dc: g.dc, attack: g.attack, differs};
 			rows.set(id, row);
 		}
-		for (const note of g.slots ? [usage, {id: "slots"}] : [usage]) if (!row.usage.some(u => JSON.stringify(u) === JSON.stringify(note))) row.usage.push(note);
+		for (const note of g.slots ? [usage, {id: points ? "spellPoints" : "slots"}] : [usage]) if (!row.usage.some(u => JSON.stringify(u) === JSON.stringify(note))) row.usage.push(note);
 		if (g.origin?.entryId && CHARGES.has(usage.id)) row.charges.push({id: chargeId(g.origin.entryId), count: usage.count || 1});
 		if (g.counterId && !row.freeUses.some(u => u.id === g.counterId)) row.freeUses.push({id: g.counterId, count: 1});
 	}
@@ -161,7 +161,7 @@ export function spellBoxes (result, idx) {
 		const chosen = [...(id("cantrips") || []), ...(id("prepared") || id("known") || [])].map((key, i) => ({
 			id: `chosen|${i}|${key}`, key, from: null, usage: [], castLevel: null, ability: block.ability, dc: block.dc, attack: block.attack, differs: false,
 		}));
-		const granted = grantedRows([...block.grants, ...(single ? outside : [])], block);
+		const granted = grantedRows([...block.grants, ...(single ? outside : [])], block, sc.points);
 		// A row that is no ritual, such as the spell of an item, does not replace the ritual of the book.
 		const asRitual = new Set([...chosen, ...granted].filter(r => canRitual(idx.spells.get(r.key), r, {ruleset: result.ruleset, block})).map(r => r.key));
 		const rituals = (block.ritual === "book" ? block.spellbook || [] : []).filter(key => !asRitual.has(key) && idx.spells.get(key)?.meta?.ritual).map(key => ({
@@ -169,7 +169,7 @@ export function spellBoxes (result, idx) {
 		}));
 		return {block, groups: groupByLevel([...chosen, ...granted, ...rituals], idx)};
 	});
-	const groups = single ? [] : groupByLevel(grantedRows(outside, null), idx);
+	const groups = single ? [] : groupByLevel(grantedRows(outside, null, sc.points), idx);
 	return {boxes, other: groups.length ? {groups} : null};
 }
 

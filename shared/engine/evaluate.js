@@ -10,6 +10,7 @@ import {scrollLevel, scrollInfo} from "./scrolls.js";
 import {AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, CRITICAL_FEATURES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
 import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems, meleeOnlyMastery, isRangedWeapon, attunementLimit, itemLabel} from "./items.js";
 import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js";
+import {pointPool} from "./spell-points.js";
 import {allowsSlots, grantUsage, parseAttachedSpells, prepareRule, ritualRule} from "./spell-list.js";
 import {classDice} from "./class-dice.js";
 import {settleVariant, speciesTraits, speciesVariants, withoutVariantOptions, variantOfOptions} from "./species.js";
@@ -2299,6 +2300,8 @@ export class Evaluation {
 		}).filter(Boolean));
 		return {
 			classes: blocks, slots, pact,
+			// The pool of the variant "spell points". `slots` stays, because it has the levels that the caster reaches.
+			...(this.variants.spells === "points" && pointPool(slots) ? {points: pointPool(slots)} : {}),
 			other: dedupeBy(other, g => `${g.key}|${g.kind}|${g.origin?.name}`),
 			itemSpells: dedupeBy(itemSpells, g => `${g.key}|${g.origin.name}|${g.origin.entryId}|${JSON.stringify(g.usage)}|${g.castLevel}`),
 			missing: [...this.missingSpells.values()],

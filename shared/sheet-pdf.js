@@ -7,6 +7,7 @@
 import {createPdf, winAnsi, measure} from "./pdf.js";
 import {ABILITIES, fmtMod, displayName, stripTags, summarizeEntries, DMG_TYPE_CODES} from "./util.js";
 import {sheetSpells} from "./engine/spell-list.js";
+import {HIGH_LEVEL, pointCost} from "./engine/spell-points.js";
 
 export const SHEET_LIMITS = {pages: 12, features: 120, spells: 160, inventory: 150, featureChars: 320, detailChars: 2500, nameChars: 80};
 
@@ -26,6 +27,12 @@ const list = v => (Array.isArray(v) ? v : []);
 /** Room for weapons by property, such as "Simple and martial weapons (Finesse or Light, not Heavy)". */
 export const WEAPON_TEXT = 160;
 const cut = (v, n) => winAnsi(typeof v === "string" ? stripTags(v) : v, n);
+
+/** The pool of the variant "spell points" for paper: "27 for each long rest. Cost of a slot: 1st 2, 2nd 3, 3rd 5". */
+export function pointsText (t, {max, level}) {
+	const costs = Array.from({length: level}, (_, i) => `${ORD[i + 1]} ${i + 1 < HIGH_LEVEL ? pointCost(i + 1) : t("points.once", {cost: pointCost(i + 1)})}`);
+	return t("points.print", {max, costs: costs.join(", ")});
+}
 
 export function spellRange (sp) {
 	const r = sp?.range;
@@ -285,7 +292,8 @@ export function buildSheetPdf ({char, result, idx, t, paper = "a4"}) {
 	const missing = list(sc.missing).slice(0, 30);
 	if (sections.length || missing.length) {
 		heading(main, t("sheet.spellcasting"), 12);
-		const slots = list(sc.slots).slice(0, 9);
+		if (sc.points) labeled(main, t("points.title"), pointsText(t, sc.points));
+		const slots = sc.points ? [] : list(sc.slots).slice(0, 9);
 		if (slots.some(n => n > 0) || sc.pact) {
 			if (ensure(main, 18)) {
 				main.y += 12;

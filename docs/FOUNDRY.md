@@ -119,6 +119,16 @@ text, not a formula. `spent` is the number of spent uses, from 0 to the maximum.
 - An item has one counter, and a counter goes to one item. The first counter of the sheet wins.
 - A counter without an item and a counter without a limit are not in the file.
 
+### Spell points
+
+Foundry has no spell points. For a character of a party with this variant, the file has the feature "Spell Points" with
+`system.uses`: `max` is the pool, `spent` is the number of spent points, and `recovery` is `lr` with `recoverAll`. The
+flag of the item (`spellPoints`) has the levels from 6 up whose slot was made since the last long rest. The importer
+reads both.
+
+`system.spells` keeps the spell slots of the class, and the ones that were spent before the variant. Foundry spends them
+at a cast and does not know the pool. The player changes the uses of the feature by hand.
+
 ### Charges of items
 
 An item of the inventory with charges has `system.uses` too: `max` is the number of charges, and `spent` is the number

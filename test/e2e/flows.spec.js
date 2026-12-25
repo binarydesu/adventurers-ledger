@@ -1560,6 +1560,64 @@ test("party settings: the DM chooses a variant of the rules, and every sheet of 
 	}
 });
 
+test("party settings: with spell points, a cast spends points, and without them the spell slots are back", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const call = async (method, path, data) => (await page.request[method](`/api${path}`, {headers, data})).json();
+	const {party} = await call("post", "/parties", {name: "Points Group", ruleset: "2024"});
+	const priest = priestCharacter("Points Priest");
+	const {character} = await call("post", "/characters", {data: {...priest, state: {...priest.state, slotsUsed: [1, 0, 0, 0, 0, 0, 0, 0, 0]}}});
+	await call("post", "/parties/join", {partyId: party.id, characterId: character.id});
+	const panel = page.getByTestId("spell-points");
+	const dialog = page.getByRole("dialog");
+	const setVariant = async label => {
+		await page.goto(`/#/party/${party.id}/settings`);
+		await page.getByLabel("Spell slots", {exact: true}).selectOption({label});
+		await page.getByRole("button", {name: "Save", exact: true}).click();
+		await expect(page.getByText("Saved").first()).toBeVisible();
+	};
+	const openSpells = async () => {
+		await page.goto(`/#/c/${character.id}/sheet`);
+		await expect(page.locator(".sheet-name")).toHaveText("Points Priest");
+		await page.getByRole("tab", {name: "Spells"}).click();
+	};
+	try {
+		await setVariant("Spell points");
+		await openSpells();
+		// Level 3 has 14 points. The spent slot of level 1 counts as 2 of them.
+		await expect(panel.locator(".counter")).toContainText("12 / 14");
+		await expect(page.getByRole("heading", {name: "Spell slots"})).toHaveCount(0);
+		await page.getByRole("button", {name: "Cast Quick Word", exact: true}).click();
+		await expect(dialog.getByText("1st-level slot: 2 spell points (12 of 14 left)")).toBeVisible();
+		await dialog.getByText("2nd-level slot: 3 spell points").click();
+		await dialog.getByRole("button", {name: "Cast", exact: true}).click();
+		await expect(dialog.getByRole("status")).toContainText("Cast at 2nd level for 3 spell points.");
+		await dialog.getByRole("button", {name: "Close", exact: true}).last().click();
+		await expect(panel.locator(".counter")).toContainText("9 / 14");
+		await panel.getByRole("button", {name: "Give a 1st-level spell slot back"}).click();
+		await expect(panel.locator(".counter")).toContainText("11 / 14");
+		// Without enough points, the cast is off.
+		const change = panel.getByLabel("Spell points change");
+		await change.fill("=1");
+		await change.press("Enter");
+		await expect(panel.getByRole("button", {name: "Use a 1st-level spell slot"})).toBeDisabled();
+		await page.getByRole("button", {name: "Cast Quick Word", exact: true}).click();
+		await expect(dialog.getByTestId("cast-no-slot")).toContainText("cannot make a slot of level 1 or higher");
+		await expect(dialog.getByRole("button", {name: "Cast", exact: true})).toBeDisabled();
+		await dialog.getByRole("button", {name: "Cancel"}).click();
+		await expect.poll(async () => (await call("get", `/characters/${character.id}`)).character.data.state.spellPoints).toEqual({used: 13, high: []});
+		await page.goto(`/#/party/${party.id}`);
+		await expect(page.locator(".crew-row")).toContainText("Spell points 1/14");
+		// Without the variant, the slots are as they were.
+		await setVariant("None - the standard rules");
+		await openSpells();
+		await expect(panel).toHaveCount(0);
+		await expect(page.getByRole("group", {name: "1st slots"}).locator(".pip.used")).toHaveCount(1);
+	} finally {
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+		await page.request.delete(`/api/characters/${character.id}`, {headers});
+	}
+});
+
 test("party settings: a book adds its skills to every sheet, and a new character takes one in the place of another", async () => {
 	const headers = {"X-Requested-With": "ledger"};
 	const call = async (method, path, data) => (await page.request[method](`/api${path}`, {headers, data})).json();

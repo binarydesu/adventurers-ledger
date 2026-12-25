@@ -405,6 +405,11 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 /* The variants of the rules in the settings of a party. */
 .variant-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 0 16px; }
 .variant-fields select { width: 100%; }
+/* Spell points: one row for each level of a slot. */
+.spell-pool .panel__head { flex-wrap: wrap; }
+.spell-pool .panel__title { white-space: nowrap; }
+.spell-points { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr)); gap: 0 24px; }
+.spell-points li:last-child { border-bottom: 1px solid var(--c-border-row); }
 /* The banner about parts that the app does not apply. It stays until the player confirms it. */
 .not-applied { padding: 14px 16px; border-width: 2px; }
 .not-applied__title { margin: 0 0 6px; font-size: 18px; }
@@ -589,6 +594,7 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .crew-slots__level { margin-right: 2px; font-size: 11px; color: var(--c-muted); }
 .crew-slots i { width: 9px; height: 9px; border: 1px solid var(--c-link); border-radius: 50%; background: var(--c-link); }
 .crew-slots i.used { background: none; opacity: .55; }
+.crew-points { white-space: nowrap; }
 .crew-resources { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.35; }
 .crew-row .more-menu, .party-head .more-menu, .app-nav .more-menu { position: relative; }
 /* In the menu, the entries of the bar look like the other entries of a menu. */

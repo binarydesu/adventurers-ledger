@@ -186,6 +186,11 @@ test("party roles: members cannot act as DM; secrets and hidden combatants stay 
 	// DM can see the member's character and change its play state, but not its build
 	assert.equal((await alice.req("GET", `/api/characters/${bobChar.id}`)).status, 200);
 	assert.equal((await alice.req("PATCH", `/api/characters/${bobChar.id}/state`, {body: {state: {hp: {current: 3, temp: 0}}}})).status, 200);
+	const points = async spellPoints => (await alice.req("PATCH", `/api/characters/${bobChar.id}/state`, {body: {state: {hp: {current: 3, temp: 0}, spellPoints}}}));
+	assert.deepEqual((await points({used: 5, high: [6], other: 1})).data.state.spellPoints, {used: 5, high: [6]});
+	assert.deepEqual((await bob.req("GET", `/api/parties/${party.id}`)).data.party.members[0].state.spellPoints, {used: 5, high: [6]}, "the group sees them");
+	for (const bad of [{used: -1}, {used: "5"}, {used: 1, high: [10]}]) assert.equal((await points(bad)).status, 400);
+	assert.equal("spellPoints" in (await points(undefined)).data.state, false);
 	assert.equal((await alice.req("PUT", `/api/characters/${bobChar.id}`, {body: {data: newCharacter({name: "x"}), version: 2}})).status, 403);
 	// Initiative redaction
 	const init = {round: 1, turn: 0, combatants: [

@@ -5,6 +5,7 @@ import {stripTags} from "../util.js";
 import {parseDice} from "../dice.js";
 import {setConcentration} from "./concentration.js";
 import {countersNamed, spendUses, usesLeft} from "./counters.js";
+import {canMakeSlot, makeSlot, pointCost, spentPoints} from "./spell-points.js";
 
 // -------------------------------------------------------------------------------------------------
 // What a cast can spend
@@ -12,7 +13,7 @@ import {countersNamed, spendUses, usesLeft} from "./counters.js";
 /** Usage notes that a character pays with the uses of a resource of the sheet. */
 const LIMITED = new Set(["longRest", "shortRest", "per"]);
 /** Usage notes of a granted spell that the character can also cast with its spell slots. */
-const WITH_SLOTS = new Set(["always", "known", "slots"]);
+const WITH_SLOTS = new Set(["always", "known", "slots", "spellPoints"]);
 /** Usage notes that cost nothing. */
 const FREE = new Set(["will", "innate"]);
 
@@ -31,8 +32,9 @@ export function canRitual (spell, row, {ruleset, block}) {
 const left = (max, used) => Math.max(0, max - Math.max(0, used || 0));
 
 /**
- * The ways to cast the spell of a row. `kind` is "slot", "pact", "use" (a resource of the sheet), "free",
- * "ritual" or "dice" (no cost, for a use that Ledger does not know). A slot or use that is spent is not listed.
+ * The ways to cast the spell of a row. `kind` is "slot", "points" (a slot that spell points make), "pact", "use" (a
+ * resource of the sheet), "free", "ritual" or "dice" (no cost, for a use that Ledger does not know). A slot or use that
+ * is spent is not listed.
  * `slotsFit` tells whether this spell can use spell slots at all, so that the client can say when none is free.
  * `spent` is the name of a use that has too few left for this cast, or null.
  */
@@ -76,15 +78,18 @@ export function castChoices ({spell, row, sheet, state, ruleset, block = null}) 
 	const slotsFit = !row.from || usage.some(u => WITH_SLOTS.has(u.id));
 	if (slotsFit) {
 		const slots = [];
-		const {slots: max = [], pact} = sheet.spellcasting;
+		const {slots: max = [], pact, points} = sheet.spellcasting;
 		if (pact && pact.level >= spell.level) {
 			const free = left(pact.count, state.pactUsed);
 			if (free) slots.push({id: "pact", kind: "pact", level: pact.level, left: free, max: pact.count});
 		}
 		max.forEach((n, i) => {
-			const free = left(n, state.slotsUsed?.[i]);
+			const free = points ? 0 : left(n, state.slotsUsed?.[i]);
 			if (i + 1 >= spell.level && free) slots.push({id: `slot:${i + 1}`, kind: "slot", level: i + 1, left: free, max: n});
 		});
+		for (let level = Math.max(1, spell.level); points && level <= points.level; ++level) {
+			if (canMakeSlot(state, max, level)) slots.push({id: `points:${level}`, kind: "points", level, count: pointCost(level), left: spentPoints(state, max).left, max: points.max});
+		}
 		// The lowest level first. At the same level the pact slot comes first: a short rest gives it back.
 		choices.push(...slots.sort((a, b) => a.level - b.level || (a.kind === "pact" ? -1 : 1)));
 	}
@@ -100,10 +105,11 @@ export function defaultChoice (choices) {
 	return choices.find(c => c.kind !== "dice" && c.kind !== "ritual") || null;
 }
 
-/** Spend what a cast costs, and start the concentration. "dice only" is no cast and changes nothing. */
-export function applyCast (s, choice, {key, concentration}) {
+/** Spend what a cast costs, and start the concentration. "dice only" is no cast and changes nothing. Spell points need the `slots` of the sheet. */
+export function applyCast (s, choice, {key, concentration, slots}) {
 	if (!choice || choice.kind === "dice") return;
 	if (choice.kind === "slot") s.slotsUsed[choice.level - 1] = (s.slotsUsed[choice.level - 1] || 0) + 1;
+	if (choice.kind === "points") makeSlot(s, slots, choice.level);
 	if (choice.kind === "pact") s.pactUsed = (s.pactUsed || 0) + 1;
 	if (choice.kind === "use") spendUses(s, {id: choice.resourceId, max: choice.max}, choice.count);
 	if (concentration) setConcentration(s, key);
