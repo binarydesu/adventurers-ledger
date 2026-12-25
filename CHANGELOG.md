@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+**In short**
+
+- The list of sources has a search and filters, as in 5etools.
+
+**Added**
+
+- The list of sources has a search for the name and the abbreviation, and filters for the kind of source, the rules version and the selected sources. A box selects all shown sources, and each group has a box too. This is in the settings of a party, in the sources of a character and in the content settings of the server.
+
 ## 0.7.0 (2026-12-25)
 
 **In short**

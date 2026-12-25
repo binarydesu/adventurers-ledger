@@ -5,6 +5,7 @@ import {useT} from "../i18n/index.js";
 import {Spinner, Confirm} from "../components/ui.jsx";
 import {BackupPanel} from "../components/BackupPanel.jsx";
 import {BlocklistImport, countText} from "../components/BlocklistImport.jsx";
+import {SourceList} from "../components/SourceList.jsx";
 import {FindingsDialog} from "../components/Findings.jsx";
 import {sourceOf} from "@shared/engine/data-index.js";
 import {sourcesOfEdition, addSources} from "@shared/engine/sources.js";
@@ -175,7 +176,6 @@ export function AdminPage () {
 	</div>;
 }
 
-const GROUP_ORDER = ["core", "supplement", "setting", "supplement-alt", "adventure", "ua", "homebrew", "other"];
 const ENTITY_KINDS = [["class", "classes"], ["subclass", "subclasses"], ["race", "races"], ["background", "backgrounds"], ["feat", "feats"], ["optionalfeature", "optionalfeatures"], ["spell", "spells"], ["item", "items"], ["baseitem", "baseitems"], ["magicvariant", "magicvariants"]];
 
 /** Server-wide block list or allow list of sources, plus single blocked entries (like the 5etools block list). */
@@ -184,7 +184,6 @@ export function ContentPolicyPanel () {
 	const {toast, idx, loadData} = useApp();
 	const [state, setState] = useState(null);
 	const [policy, setPolicy] = useState(null);
-	const [filter, setFilter] = useState("");
 	const [query, setQuery] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [imported, setImported] = useState(false);
@@ -198,18 +197,6 @@ export function ContentPolicyPanel () {
 		load().catch(e => toast(e.message, "error"));
 	}, [load, toast]);
 	const listed = useMemo(() => new Set((policy?.sources || []).map(x => x.toLowerCase())), [policy]);
-	const groups = useMemo(() => {
-		const out = new Map();
-		const f = filter.trim().toLowerCase();
-		for (const src of state?.sources || []) {
-			if (f && !src.name.toLowerCase().includes(f) && !src.id.toLowerCase().includes(f)) continue;
-			const g = src.group || "other";
-			if (!out.has(g)) out.set(g, []);
-			out.get(g).push(src);
-		}
-		for (const list of out.values()) list.sort((a, b) => a.name.localeCompare(b.name));
-		return [...out.entries()].sort((a, b) => GROUP_ORDER.indexOf(a[0]) - GROUP_ORDER.indexOf(b[0]));
-	}, [state, filter]);
 	const matches = useMemo(() => {
 		const q = query.trim().toLowerCase();
 		if (!idx || q.length < 2) return [];
@@ -238,7 +225,10 @@ export function ContentPolicyPanel () {
 		setPolicy({...policy, entities: policy.entities.filter(e => !gone.has(keyOf(e)))});
 	};
 	const setSources = list => setPolicy({...policy, sources: [...new Set(list)]});
-	const toggle = id => setSources(listed.has(id.toLowerCase()) ? policy.sources.filter(x => x.toLowerCase() !== id.toLowerCase()) : [...policy.sources, id]);
+	const pick = (ids, on) => {
+		const gone = new Set(ids.map(id => id.toLowerCase()));
+		setSources(on ? addSources(policy.sources, ids) : policy.sources.filter(id => !gone.has(id.toLowerCase())));
+	};
 	const idsOf = pred => (state.sources || []).filter(pred).map(x => x.id);
 	const save = async () => {
 		setBusy(true);
@@ -304,14 +294,7 @@ export function ContentPolicyPanel () {
 				<button type="button" className="btn btn-xs" onClick={() => setSources([])}>{t("content.quick.clear")}</button>
 				<span className="small muted">{t(white ? "content.countAllowed" : "content.countBlocked", {n: policy.sources.length, s: policy.sources.length === 1 ? "" : "s"})}</span>
 			</div>
-			<input type="search" placeholder={t("content.filterSources")} value={filter} onChange={e => setFilter(e.target.value)} className="mb" style={{maxWidth: 320}} />
-			<div className="sources-list">{groups.map(([g, list]) => <div key={g}>
-				<div className="sources-group">{t(`content.group.${g}`, {fallback: g})}</div>
-				{list.map(src => <label key={src.id} title={src.id}>
-					<input type="checkbox" checked={listed.has(src.id.toLowerCase())} onChange={() => toggle(src.id)} />
-					{" "}{src.name} <span className="small muted">{src.id}{src.edition ? ` · ${src.edition}` : ""} · {src.count}</span>
-				</label>)}
-			</div>)}</div>
+			<SourceList sources={state.sources || []} picked={listed} onPick={pick} />
 
 			<h3 className="section-title mt">{t("content.entities")}</h3>
 			<p className="small muted">{t("content.entitiesHint")}</p>

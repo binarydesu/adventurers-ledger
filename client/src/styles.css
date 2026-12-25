@@ -685,6 +685,11 @@ details[open] > summary.panel__head::before { content: "▾"; }
 .sources-list { max-height: 60vh; overflow-y: auto; overflow-x: hidden; border: 1px solid var(--c-border); border-radius: 4px; padding: 6px 8px; }
 .sources-list > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); column-gap: 16px; }
 .sources-list label { display: flex; gap: 6px; font-weight: 400; padding: 2px 0; align-items: baseline; min-width: 0; overflow-wrap: anywhere; }
+.sources-list .sources-all, .sources-filter .sources-all, .sources-bar .sources-all { display: inline-flex; gap: 6px; align-items: center; padding: 0; margin: 0; }
+.sources-filter { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 6px; }
+.sources-filter input[type=search] { flex: 1 1 220px; min-width: 0; }
+.sources-filter select { flex: 0 1 auto; width: auto; max-width: 100%; }
+.sources-bar { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 0 9px 6px; min-height: 28px; }
 .sources-group { grid-column: 1 / -1; font-weight: 700; margin-top: 6px; color: var(--c-name); font-family: var(--font-name); font-variant: small-caps; }
 
 /* ---------- Dice log, modal, toasts ---------- */
