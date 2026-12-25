@@ -1,6 +1,6 @@
 # A class without spell slots lowers the slots of a multiclass character (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -34,3 +34,5 @@ commit `a77d2c8`.
 
 - This ticket comes from a review of all of `shared/engine/evaluate.js`.
 - The probe used synthetic data and is not in the repository. Nobody checked this with real data yet.
+- Done: Only classes with spell slots at their level count for the multiclass table. One such class uses its own table.
+- The tests are in `test/unit/multiclass-slots.test.js`. The test with real data did not run, because no data was available.
