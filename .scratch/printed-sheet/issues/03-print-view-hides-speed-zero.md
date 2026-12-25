@@ -1,6 +1,6 @@
 # The print view hides a walking speed of 0 (XS)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -31,3 +31,4 @@ Result: The text after "Speed" is empty.
 
 - This finding comes from the work on `.scratch/printed-sheet/issues/01-first-speed-is-not-walking.md`.
 - Read `docs/UI-CHECKLIST.md` first.
+- Done: the text comes from `sheetSpeedText` in `client/src/lib/speed.js`, which has a unit test.
