@@ -65,6 +65,8 @@ const MAX_LISTED_SPELLS = 60;
 /** Text of a feature that gives a resistance only for a time. */
 /** How many entries the player can add for what the game master gives. */
 const EXTRA_LIMIT = 40;
+/** How many times the engine reads the Pools that late feats open. */
+const LATE_ROUNDS = 20;
 /** The spellcasting ability that belongs to the spell list of a class. */
 const LIST_ABILITY = new Map([["wizard", "int"], ["cleric", "wis"], ["druid", "wis"], ["bard", "cha"], ["sorcerer", "cha"], ["warlock", "cha"]]);
 const dieFaces = die => Number(String(die).split("d")[1]) || 0;
@@ -97,6 +99,7 @@ export class Evaluation {
 		this.subclassByClass = new Map();
 		this.textEffects = []; // {name, rules?, armorClass?, unarmed?} that an optional feature has only in its text
 		this.optPools = []; // {id, label, types, limit, origin}
+		this.optPoolsRead = 0; // how many of them processOptionalFeatures has read
 		this.expertiseGrants = []; // {count, from?, origin}
 		// Weapon Mastery: the kinds of each class, by class key, and those that a feat adds. They add up.
 		this.classMasteries = new Map();
@@ -1316,13 +1319,16 @@ export class Evaluation {
 	// ---------------------------------------------------------------------------------------------
 	// Optional features (pools)
 
-	processOptionalFeatures () {
-		for (const pool of this.optPools) {
+	/** Reads each Pool once. A `late` Pool does not offer what the character has, so nothing counts twice. */
+	processOptionalFeatures ({late = false} = {}) {
+		while (this.optPoolsRead < this.optPools.length) {
+			const pool = this.optPools[this.optPoolsRead++];
+			const taken = new Set(late ? this.pools.filter(p => p.kind === "optionalfeature").flatMap(p => p.value) : []);
 			const options = [];
 			for (const of of this.idx.optionalfeatures.values()) {
 				if (!(of.featureType || []).some(t => pool.types.includes(t))) continue;
 				if (!this.allowSource(of.source)) continue;
-				if (!this.fits(of, "optionalfeature")) continue;
+				if (!this.fits(of, "optionalfeature") || taken.has(entKey(of.name, of.source))) continue;
 				options.push({value: entKey(of.name, of.source), label: of.name, source: of.source, entity: {kind: "optionalfeature", key: entKey(of.name, of.source)}});
 			}
 			options.sort((a, b) => a.label.localeCompare(b.label));
@@ -1400,6 +1406,11 @@ export class Evaluation {
 		this.processOptionalFeatures();
 		this.processExtras();
 		this.processFeatQueue();
+		// The feats of the last two steps can open Pools, and an option of such a Pool can give a feat again.
+		for (let round = 0; round < LATE_ROUNDS && this.optPoolsRead < this.optPools.length; ++round) {
+			this.processOptionalFeatures({late: true});
+			this.processFeatQueue();
+		}
 		this.processInventory();
 		this.computeAbilities();
 		this.checkBaseScores();

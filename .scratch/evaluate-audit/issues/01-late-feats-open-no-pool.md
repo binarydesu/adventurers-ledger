@@ -1,6 +1,6 @@
 # A feat from the DM opens no option Pool (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -35,3 +35,5 @@ the number of rounds.
 
 - This ticket comes from a review of all of `shared/engine/evaluate.js`.
 - The probe used synthetic data and is not in the repository. Nobody checked this with real data yet.
+- The engine now reads the Pools that late feats open. `test/unit/extra-feats.test.js` has the tests.
+- A late Pool does not offer an option that the character has from another Pool.
