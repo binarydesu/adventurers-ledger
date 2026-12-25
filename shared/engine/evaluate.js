@@ -256,12 +256,12 @@ export class Evaluation {
 		return feature;
 	}
 
-	/** Resistances, senses and speeds that stand only in the text of a class feature. A field of the data counts first. */
+	/** Resistances, immunities, senses and speeds that stand only in the text of a class feature. A field of the data counts first. */
 	applyFixedValues (ent, ck) {
 		if (this.valuesRead.has(ent)) return;
 		this.valuesRead.add(ent);
-		const {resist, senses, speeds, walk} = fixedValues(ent);
-		if (!ent.resist?.length) for (const type of resist) this.resist.add(type);
+		const {senses, speeds, walk, ...defenses} = fixedValues(ent);
+		for (const field of ["resist", "immune", "conditionImmune"]) if (!ent[field]?.length) for (const type of defenses[field]) this[field].add(type);
 		for (const {sense, feet, more, ofSpecies} of ent.senses?.length || ent.bonusSenses?.length ? [] : senses) {
 			if (ent[sense]) continue;
 			const has = this.senses.get(sense) || 0;

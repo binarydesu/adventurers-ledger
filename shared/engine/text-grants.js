@@ -8,6 +8,8 @@ const lc = s => String(s ?? "").toLowerCase();
 const NUMBERS = new Map(["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"].map((w, i) => [w, i + 1]));
 const DAMAGE = new Set(["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"]);
 
+const CONDITIONS = new Set(["blinded", "charmed", "deafened", "disease", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"]);
+
 /** "eight" or "8" as a number. An unknown word gives 0. */
 export const numberOf = word => NUMBERS.get(lc(word)) || (/^\d+$/.test(word || "") ? Number(word) : 0);
 
@@ -119,10 +121,10 @@ export function textGrants (ent) {
 	return hit;
 }
 
-/* Features of classes and subclasses: resistances, senses and speeds that are always on */
+/* Features of classes and subclasses: resistances, immunities, senses and speeds that are always on */
 
 /** "At 6th level, " before a value. The number must not be higher than the level of the feature. */
-const AT_LEVEL = /^(?:(?:starting|beginning) (?:at|from)|at|by|from) (\d+)(?:st|nd|rd|th) level, /i;
+const AT_LEVEL = /^(?:(?:starting|beginning) (?:at|from)|at|by|from|when you reach) (\d+)(?:st|nd|rd|th) level, /i;
 const JOINED = /^(?:in addition|additionally|also|moreover|furthermore), /i;
 /** Not a state of the character: how the feature starts, and a limit that belongs to its own sentence only. */
 const HARMLESS = /\beven (?:when|while|if)\b[^.]*|\bwhen you (?:choose|select|join|adopt|take|reach)\b[^,.]*\blevel\b|(?<=\S )while you (?:aren['’]t|are not) (?:wearing|wielding)\b[^.]*|\bif you already have\b[^.]*/gi;
@@ -134,7 +136,7 @@ const PICK = /\b(?:choose|chooses|chosen|choice|select|selected|one of (?:the fo
 const UNARMORED = /^(?:while|when) you (?:aren['’]t|are not) (?:wearing|wielding)\b[^,.]*, you (?:gain|have) the following benefits?:?$/i;
 const CHOICE = /\b(?:choose|chosen|choice|chooses|one of|two of|either|your current|random(?:ly)?)\b/i;
 /** A sentence that limits what stands before it: "This benefit lasts for 1 hour", "To use this speed, ...". */
-const LIMITS = /^(?:it|they|to use (?:this|these|it))\b[^.]*\b(?:lasts?|ends?|wear(?:ing)?)\b|\b(?:this|these|that)(?: \w+){0,3} (?:benefits?|effects?|resistances?|senses?|darkvision|blindsight|speeds?|increases?|bonus|features?)\b[^.]*\b(?:lasts?|ends?|until|while|when|if|unless|only|wearing)\b|\bto use (?:this|these)\b|\byou lose (?:this|these|it)\b/i;
+const LIMITS = /^(?:it|they|to use (?:this|these|it))\b[^.]*\b(?:lasts?|ends?|wear(?:ing)?)\b|\b(?:this|these|that)(?: \w+){0,3} (?:benefits?|effects?|resistances?|immunit(?:y|ies)|senses?|darkvision|blindsight|speeds?|increases?|bonus|features?)\b[^.]*\b(?:lasts?|ends?|until|while|when|if|unless|only|wearing)\b|\bto use (?:this|these)\b|\byou lose (?:this|these|it)\b/i;
 const MAX_SENTENCE = 600;
 /** What makes a second clause a condition of the first one. */
 const LIMITED_CLAUSE = /\b(?:while|until|if|unless|during|only|for (?:the next |up to )?(?:\d+|one|an?) (?:minute|hour|round|turn|day)s?)\b/i;
@@ -144,9 +146,25 @@ const SENSES = new RegExp(`^you (?:have|gain) ${RANGE}(?: and ${RANGE})?$`, "i")
 const GRANTED_SENSE = new RegExp(`^your [a-z' ]{1,80} grants? you ${RANGE}$`, "i");
 const WIDER_SENSE = /^if you already have (darkvision|blindsight|tremorsense|truesight)(?: when you gain this feature|( from your (?:race|species)))?, its range increases by (\d+) feet$/i;
 const RESISTANCE = /^you (?:have|gain) resistance to ([a-z, ]{1,120}) damage$/i;
+const IMMUNITY = /^(?:you (?:are |become )?|(?:your|the) [a-z' ]{1,80} (?:flowing|that flows) through you makes you )(?:immune|(?:have|gain) immunity) to ([a-z, ]{1,160})$/i;
+/** What only some attackers cannot do is no immunity, but it does not bind the rest of the sentence. */
+const PROTECTED = /^you can['’]t be [a-z ]{1,40} by [a-z ]{1,60}$/i;
 const MODE = "(climb|swim|fly|burrow)(?:m?ing)?";
 const SPEEDS = new RegExp(`^you (?:have|gain) an? (?:magical )?${MODE} speed(?: and an? ${MODE} speed)? (?:equal to your (?:current )?(?:walking )?speed|of (\\d+) feet)(?: and can hover)?$`, "i");
 const WALK = /^your (?:walking )?speed increases by (\d+)(?: feet)?$/i;
+
+/** "disease, poison damage, and the poisoned condition" as {immune, conditionImmune}, or null. "Poison" alone is both. */
+function immunities (text) {
+	const out = {immune: [], conditionImmune: []};
+	for (const part of lc(text).split(/,\s*(?:(?:and|or) )?|\s+(?:and|or)\s+/)) {
+		const word = part.replace(/^(?:the|being) /, "").replace(/ (?:damage|conditions?)$/, "").trim();
+		if (DAMAGE.has(word)) out.immune.push(word);
+		else if (CONDITIONS.has(word)) out.conditionImmune.push(word);
+		else return null;
+		if (word === "poison" && !/\bdamage\b/i.test(text)) out.conditionImmune.push("poisoned");
+	}
+	return out;
+}
 
 /** Reads "you have ..., and you gain ...". True when the sentence gives a value. */
 function readValue (text, out) {
@@ -160,6 +178,11 @@ function readValue (text, out) {
 		const types = lc(m[1]).split(/,\s*(?:and )?|\s+and\s+/).map(x => x.replace(/ damage$/, "").trim());
 		if (!types.every(x => DAMAGE.has(x))) return false;
 		out.resist.push(...types);
+	} else if ((m = IMMUNITY.exec(head))) {
+		const found = immunities(m[1]);
+		if (!found) return false;
+		out.immune.push(...found.immune);
+		out.conditionImmune.push(...found.conditionImmune);
 	} else if ((m = SENSES.exec(head) || GRANTED_SENSE.exec(head))) {
 		if (/\b(?:while|when|if)\b/i.test(head)) return false;
 		for (let i = 1; i < m.length; i += 2) if (m[i]) out.senses.push({sense: lc(m[i]), feet: Number(m[i + 1])});
@@ -170,7 +193,7 @@ function readValue (text, out) {
 		same.ofSpecies = Boolean(m[2]);
 	} else if ((m = SPEEDS.exec(head))) for (const mode of [m[1], m[2]]) mode && out.speeds.push({mode: lc(mode), feet: Number(m[3]) || null});
 	else if ((m = WALK.exec(head))) out.walk += Number(m[1]);
-	else return false;
+	else if (!own || !PROTECTED.test(head)) return false;
 	if (own) readValue(tail, out);
 	return true;
 }
@@ -184,7 +207,7 @@ function readEntries (entries, state, out, level, depth) {
 	entries.forEach((e, i) => {
 		for (const line of texts[i] || []) {
 			const at = AT_LEVEL.exec(line);
-			const body = line.slice(at?.[0].length || 0).replace(JOINED, "").replace(/\.$/, "");
+			const body = line.slice(at?.[0].length || 0).replace(JOINED, "").replace(entries.length === 1 ? /[.,]$/ : /\.$/, "");
 			if (!now.time && !now.choice && !now.unarmored && (!at || Number(at[1]) <= level) && readValue(body, out)) continue;
 			const rest = line.slice(0, MAX_SENTENCE).replace(HARMLESS, "");
 			if (PICK.test(rest)) now.pick = true;
@@ -213,7 +236,7 @@ function readEntries (entries, state, out, level, depth) {
 
 const fixedCache = new WeakMap();
 /**
- * What a feature of a class or a subclass always gives: {resist, senses: [{sense, feet, more?, ofSpecies?}], speeds:
+ * What a feature of a class or a subclass always gives: {resist, immune, conditionImmune, senses: [{sense, feet, more?, ofSpecies?}], speeds:
  * [{mode, feet}], walk, bound, picks}. `more` counts instead of `feet` for a character that has the sense already. `feet` null
  * is a speed equal to the walking speed. `walk` is added to it. A value that depends on an action, a time, a state or a
  * choice gives nothing. `bound` has the features that the text names after such words, with "time", "choice" or
@@ -222,7 +245,7 @@ const fixedCache = new WeakMap();
 export function fixedValues (ent) {
 	let hit = fixedCache.get(ent);
 	if (hit) return hit;
-	hit = {resist: [], senses: [], speeds: [], walk: 0, bound: new Map(), picks: new Set()};
+	hit = {resist: [], immune: [], conditionImmune: [], senses: [], speeds: [], walk: 0, bound: new Map(), picks: new Set()};
 	if (Array.isArray(ent.entries)) readEntries(ent.entries, {}, hit, Number(ent.level) || 0, 0);
 	fixedCache.set(ent, hit);
 	return hit;

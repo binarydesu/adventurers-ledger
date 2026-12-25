@@ -1,4 +1,4 @@
-// Resistances, senses and speeds that a feature of a class or a subclass always gives, and names only in its text.
+// Resistances, immunities, senses and speeds that a feature of a class or a subclass always gives, and names only in its text.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers.mjs";
@@ -205,4 +205,42 @@ test("the values stand on the sheet only: no new Decision, and wrong types in ho
 	let deep = "You have resistance to fire damage.";
 	for (let i = 0; i < 50; ++i) deep = {type: "entries", entries: [deep]};
 	assert.deepEqual(after(deep), {});
+});
+
+/* Immunities */
+
+/** The immunities of the sheet after features with these texts: to damage, and to conditions. */
+const immune = (...features) => {
+	const s = sheet({features});
+	return [s.immune, s.conditionImmune];
+};
+
+test("a feature gives the immunity to damage and to conditions that its text names", () => {
+	assert.deepEqual(immune("You gain immunity to fire damage.", ["At 1st level, you have {@variantrule Immunity|XPHB} to lightning and thunder damage."]), [["fire", "lightning", "thunder"], []]);
+	assert.deepEqual(immune("You have {@variantrule Immunity|XPHB} to the {@condition Charmed|XPHB} and {@condition Frightened|XPHB} conditions."), [[], ["charmed", "frightened"]]);
+	assert.deepEqual(immune("You also gain Immunity to the Prone condition.", "You are immune to being charmed, and when a creature tries it, you can use your reaction to laugh."), [[], ["charmed", "prone"]]);
+	assert.deepEqual(immune("You are immune to disease, poison damage, and the poisoned condition."), [["poison"], ["disease", "poisoned"]]);
+	assert.deepEqual(immune("Your roots make you slow. At 1st level, the sap that flows through you makes you immune to disease and poison."), [["poison"], ["disease", "poisoned"]], "poison alone is the damage and the condition");
+	assert.deepEqual(immune("You have resistance to acid damage, and you are immune to cold damage."), [["cold"], []]);
+	assert.deepEqual(immune("When you reach 1st level, you can't be charmed or frightened by plants, and you are immune to disease."), [[], ["disease"]], "the first part depends on the attacker");
+	assert.deepEqual(immune([{type: "list", items: ["You gain immunity to fire damage,", "You grow leaves."]}]), [["fire"], []], "a point of a list can end with a comma");
+});
+
+test("an immunity with a condition, a time, a choice or another form gives nothing", () => {
+	for (const text of [
+		"You have immunity to cold damage while you are in the form.", "While raging, you are immune to the frightened condition.",
+		"As a bonus action, you glow. You have immunity to radiant damage.", "For 1 minute, you are immune to fire damage.",
+		"You have immunity to cold damage. This immunity ends when you sleep.", "You have immunity to cold damage, and it lasts until you finish a long rest.",
+		"Choose cold or fire. You have immunity to fire damage.", "You have immunity to a damage type of your choice.", "At 9th level, you are immune to fire damage.",
+		"You and your allies have immunity to the charmed condition.", "The creature is immune to fire damage.", "You are immune to being magically aged.",
+		"You have immunity to fire damage from nonmagical flames.", "You are immune to all conditions.", "You are immune to Magic Missile.", "You are immune to fire damage,",
+		"If you are asleep, you become immune to cold damage.", "Your attacks ignore immunity to fire damage.", "You are immune to the charmed condition unless you are asleep.",
+	]) assert.deepEqual(immune(["Text.", text, "More."]), [[], []], text);
+});
+
+test("an immunity that the sheet has already counts once, and a field of the data counts first", () => {
+	const both = sheet({features: ["You are immune to poison.", "You are immune to poison."], species: {immune: ["poison"], conditionImmune: ["poisoned"]}});
+	assert.deepEqual([both.immune, both.conditionImmune], [["poison"], ["poisoned"]]);
+	const field = sheet({features: [{entries: ["You have immunity to cold damage.", "You are immune to the prone condition."], immune: ["fire"]}]});
+	assert.deepEqual([field.immune, field.conditionImmune], [["fire"], ["prone"]]);
 });

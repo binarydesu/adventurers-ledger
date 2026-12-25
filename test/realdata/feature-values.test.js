@@ -1,4 +1,4 @@
-// Resistances, senses and speeds from the text of class features, compared with the always-on effects of the Foundry
+// Resistances, immunities, senses and speeds from the text of class features, compared with the always-on effects of the Foundry
 // files of a real 5etools copy. The app does not read these files.
 //   FIVETOOLS_DIR=/path/to/5etools npm run test:realdata
 import {test} from "node:test";
@@ -30,6 +30,7 @@ const DIFFERENT = new Map([
 	["unarmored movement|xphb", "only without armor: the class table"],
 	["roving|xphb", "only without heavy armor: curated.js. The other speeds come from the text."],
 	["dragon wings|phb", "only after an action"],
+	["self-restoration|xphb", "hunger and thirst are no conditions of the sheet"],
 	["aura of warding|xphb", "only in the aura"],
 	["transmuter's stone|au", "a choice, for the one who carries the stone"],
 	["pet specialization|wow", "a choice"],
@@ -39,6 +40,9 @@ const DIFFERENT = new Map([
 function factOf ({key, value}) {
 	const k = String(key).split(".");
 	if (/\.traits\.dr\b/.test(key)) return `resist ${lc(value)}`;
+	if (/\.traits\.di\b/.test(key)) return `immune ${lc(value)}`;
+	// The files name the poison for the condition too.
+	if (/\.traits\.ci\b/.test(key)) return `immune ${{diseased: "disease", poison: "poisoned"}[value] || lc(value)}`;
 	if (/attributes\.senses\b/.test(key)) return `sense ${lc(k.at(-1))} ${value}`;
 	if (/attributes\.movement\.(walk|bonus)$/.test(key)) return `speed walk ${value}`;
 	if (/attributes\.movement\.(speeds\.)?(climb|swim|fly|burrow)$/.test(key)) return `speed ${k.at(-1)}`;
@@ -56,7 +60,7 @@ test("the text gives what the Foundry files have as always on", opts, async () =
 		const f = own.get(id(entry));
 		assert.ok(f, id(entry));
 		const v = fixedValues(f);
-		const read = new Set([...v.resist.map(x => `resist ${x}`), ...v.senses.map(s => `sense ${s.sense} ${s.feet}`), ...v.speeds.map(s => `speed ${s.mode}`), `speed walk ${v.walk}`]);
+		const read = new Set([...v.resist.map(x => `resist ${x}`), ...[...v.immune, ...v.conditionImmune].map(x => `immune ${x}`), ...v.senses.map(s => `sense ${s.sense} ${s.feet}`), ...v.speeds.map(s => `speed ${s.mode}`), `speed walk ${v.walk}`]);
 		if (facts.every(x => read.has(x))) ++same;
 		else other.add(`${lc(entry.name)}|${lc(entry.source)}`);
 	}
@@ -70,6 +74,23 @@ test("features for a time, with a choice or with a limit give nothing", opts, ()
 		const v = fixedValues(f);
 		if (names.has(f.name) || (f.name === "Stormborn")) assert.deepEqual([v.resist, v.senses, v.speeds, v.walk], [[], [], [], 0], id(f));
 	}
+});
+
+/** Read by a person: each of them is always on. The last level is that of the feature. */
+const IMMUNE = {
+	"ancient might|rhw|ranger|15": "exhaustion", "beguiling defenses|phb|warlock|10": "charmed", "beguiling defenses|xphb|warlock|10": "charmed", "chemical mastery|efa|artificer|15": "poisoned",
+	"chemical mastery|tce|artificer|15": "poisoned", "divine health|phb|paladin|3": "disease", "fiery soul|psk|sorcerer|18": "fire", "inspiring commander|frhof|fighter|18": "charmed frightened",
+	"nature's ward|phb|druid|10": "disease poison poisoned", "nature's ward|xphb|druid|10": "poisoned", "psionic body|uathemysticclass|mystic|20": "disease poison poisoned",
+	"purity of body|phb|monk|10": "disease poison poisoned", "saint of forge and fire|xge|cleric|17": "fire", "wind soul|xge|sorcerer|18": "lightning thunder",
+};
+
+test("only the features of the list give an immunity", opts, () => {
+	const found = new Map();
+	for (const f of [...idx.classFeatures.values(), ...idx.subclassFeatures.values()]) {
+		const {immune, conditionImmune} = fixedValues(f);
+		if (immune.length + conditionImmune.length) found.set([f.name, f.source, f.className, f.level].map(lc).join("|"), [...immune, ...conditionImmune].sort().join(" "));
+	}
+	assert.deepEqual(Object.fromEntries([...found].sort()), IMMUNE);
 });
 
 test("the sheet has the values of class features once", opts, () => {
@@ -87,6 +108,8 @@ test("the sheet has the values of class features once", opts, () => {
 	assert.equal(sheet("2024", "barbarian|xphb", null, 5, "human|xphb").speed.walk, 40);
 	assert.equal(sheet("2024", "paladin|xphb", "glory|xphb", 7, "human|xphb").speed.walk, 40);
 	assert.deepEqual(sheet("2024", "fighter|xphb", "psi warrior|xphb", 10, "human|xphb").resist, ["psychic"]);
+	const land = sheet("2014", "druid|phb", "land|phb", 10, "yuan-ti|mpmm");
+	assert.deepEqual([land.immune, land.conditionImmune], [["poison"], ["disease", "poisoned"]]);
 	// The feature that introduces a subclass names this one. The model of an armor is a choice.
 	assert.equal(sheet("2014", "warlock|phb", "fathomless|tce", 1, "human|phb").speed.swim, 40);
 	assert.equal(sheet("2014", "artificer|tce", "armorer|tce", 3, "human|phb").speed.walk, 30);

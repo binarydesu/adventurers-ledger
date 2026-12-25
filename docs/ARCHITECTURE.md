@@ -54,8 +54,10 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   A new rule in the engine therefore appears in every part of the interface without extra code.
 - `text-grants.js` reads what an optional feature gives only in its text, such as "You have proficiency in the Stealth
   skill". It knows whole sentences with a fixed form. A field of the data always counts before the text. For the features
-  of classes and subclasses, it reads only resistances, senses and speeds that are always on. A value after an action, a
-  time, a state or a choice gives nothing.
+  of classes and subclasses, it reads only resistances, immunities, senses and speeds that are always on. A value after an
+  action, a time, a state or a choice gives nothing.
+- A subclass feature can name other features, and these can name more. `processSubclass` follows the references to the end.
+  Such a feature is `nested`. When the text binds it to a form or a pick, it has a `state` and changes no number.
 - `text-uses.js` reads how often a character can use a class feature, when only the text says it. A text that is not
   clear gives no counter.
 - `counters.js` has all sources of the counters, such as rages and the charges of a wand. `buildCounters` gets plain
