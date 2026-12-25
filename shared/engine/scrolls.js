@@ -100,7 +100,7 @@ export function copyCost (spell, features, classKey) {
 /**
  * What the sheet shows for a scroll entry. `casters` are the classes with a spell list:
  * {classKey, className, ability, maxLevel, spells (the keys of the whole list), book (the keys in the spellbook, or
- * null)}. `checkBonus(ability)` is the bonus of an ability check, `arcana` the bonus of the Arcana skill, and
+ * null)}. `checkBonus(ability)` is {bonus, dice?} of an ability check, `arcana` the same of the Arcana skill, and
  * `usable(spell)` says whether the character can add the spell (sources and rules year).
  * `state`: "none" (no spell chosen), "missing" (the data does not have it), "unreadable" (on no list of a class),
  * "ready" or "check" (above the level that a class with this spell can cast).
@@ -121,13 +121,13 @@ export function scrollInfo (idx, {entry, item, casters, ruleset, features, check
 	if (lists.some(c => level <= c.maxLevel)) out.state = "ready";
 	else {
 		// With two such classes, the texts do not say which ability counts. The better one does.
-		const [best] = lists.map(c => ({ability: c.ability, bonus: checkBonus(c.ability)})).sort((a, b) => b.bonus - a.bonus);
+		const [best] = lists.map(c => ({ability: c.ability, ...checkBonus(c.ability)})).sort((a, b) => b.bonus - a.bonus);
 		out.state = "check";
 		out.check = {...best, dc: numbers.checkDc};
 	}
 	const wizard = lists.find(c => c.book && level >= 1 && level <= c.maxLevel && !c.book.has(key));
 	if (wizard && numbers.copyDc !== null && usable(sp)) {
-		out.copy = {classKey: wizard.classKey, className: wizard.className, dc: numbers.copyDc, bonus: arcana, ...copyCost(sp, features, wizard.classKey)};
+		out.copy = {classKey: wizard.classKey, className: wizard.className, dc: numbers.copyDc, ...arcana, ...copyCost(sp, features, wizard.classKey)};
 	}
 	return out;
 }

@@ -119,6 +119,9 @@ function groupByLevel (rows, idx) {
 
 const CHARGES = new Set(["charge", "charges"]);
 
+/** The numbers for a spell. `attackDice` is there only with proficiency dice. */
+const numbersOf = ({ability, dc, attack, attackDice}) => ({ability, dc, attack, ...(attackDice ? {attackDice} : {})});
+
 /**
  * One row for each spell of one origin. Two usages of the same spell from the same origin (always prepared, and
  * once per long rest without a slot) are two notes of one row. Another ability or cast level is another row.
@@ -136,7 +139,7 @@ function grantedRows (grants, box, points) {
 		if (!row) {
 			// The numbers of a row show only when the head of the box does not give them.
 			const differs = Boolean(g.ability) && (!box || g.ability !== box.ability || g.dc !== box.dc || g.attack !== box.attack);
-			row = {id, key: g.key, from, usage: [], charges: [], freeUses: [], castLevel, ability: g.ability, dc: g.dc, attack: g.attack, differs};
+			row = {id, key: g.key, from, usage: [], charges: [], freeUses: [], castLevel, ...numbersOf(g), differs};
 			rows.set(id, row);
 		}
 		for (const note of g.slots ? [usage, {id: points ? "spellPoints" : "slots"}] : [usage]) if (!row.usage.some(u => JSON.stringify(u) === JSON.stringify(note))) row.usage.push(note);
@@ -159,13 +162,13 @@ export function spellBoxes (result, idx) {
 	const boxes = sc.classes.map(block => {
 		const id = suffix => pools.get(`spells:${block.classKey}:${suffix}`);
 		const chosen = [...(id("cantrips") || []), ...(id("prepared") || id("known") || [])].map((key, i) => ({
-			id: `chosen|${i}|${key}`, key, from: null, usage: [], castLevel: null, ability: block.ability, dc: block.dc, attack: block.attack, differs: false,
+			id: `chosen|${i}|${key}`, key, from: null, usage: [], castLevel: null, ...numbersOf(block), differs: false,
 		}));
 		const granted = grantedRows([...block.grants, ...(single ? outside : [])], block, sc.points);
 		// A row that is no ritual, such as the spell of an item, does not replace the ritual of the book.
 		const asRitual = new Set([...chosen, ...granted].filter(r => canRitual(idx.spells.get(r.key), r, {ruleset: result.ruleset, block})).map(r => r.key));
 		const rituals = (block.ritual === "book" ? block.spellbook || [] : []).filter(key => !asRitual.has(key) && idx.spells.get(key)?.meta?.ritual).map(key => ({
-			id: `book|${key}`, key, from: {type: "spellbook", name: ""}, usage: [{id: "ritual"}], castLevel: null, ability: block.ability, dc: block.dc, attack: block.attack, differs: false,
+			id: `book|${key}`, key, from: {type: "spellbook", name: ""}, usage: [{id: "ritual"}], castLevel: null, ...numbersOf(block), differs: false,
 		}));
 		return {block, groups: groupByLevel([...chosen, ...granted, ...rituals], idx)};
 	});

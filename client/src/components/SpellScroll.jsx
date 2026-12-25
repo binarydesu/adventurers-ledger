@@ -98,7 +98,7 @@ export function ScrollDialog ({kind, entryId, scroll, char, update, roll, rollMo
 		let total = null;
 		if (need) {
 			const label = copy ? t("scroll.rollCopy", {spell: scroll.name, dc: need.dc}) : t("scroll.rollUse", {spell: scroll.name, dc: need.dc});
-			const entry = await roll({expression: d20Expr(need.bonus), label: label.slice(0, 80), kind: "check", tags: ["check"], mode: rollMode(event)});
+			const entry = await roll({expression: d20Expr(need.dice ?? need.bonus), label: label.slice(0, 80), kind: "check", tags: ["check"], mode: rollMode(event)});
 			// The roll did not work, for example without a connection. The scroll stays.
 			if (!entry) return setBusy(false);
 			total = entry.result.total;
@@ -136,7 +136,7 @@ export function ScrollDialog ({kind, entryId, scroll, char, update, roll, rollMo
 				<dl className="scroll-dialog__facts">
 					<dt>{t("scroll.copyTime")}</dt><dd>{t("scroll.hours", {hours: copy.hours})}</dd>
 					<dt>{t("scroll.copyCost")}</dt><dd>{formatCp(price)} <span className="muted">{t("scroll.youHave", {money: formatCp(money)})}</span></dd>
-					<dt>{t("scroll.copyCheck")}</dt><dd>{t("scroll.copyCheckText", {bonus: fmtMod(copy.bonus), dc: copy.dc})}</dd>
+					<dt>{t("scroll.copyCheck")}</dt><dd>{t("scroll.copyCheckText", {bonus: fmtMod(copy.dice ?? copy.bonus), dc: copy.dc})}</dd>
 				</dl>
 				{copy.halved ? <p>{t("scroll.copyHalved")}</p> : null}
 				<p>{t("scroll.copyDestroyed")}</p>
@@ -144,7 +144,7 @@ export function ScrollDialog ({kind, entryId, scroll, char, update, roll, rollMo
 				{poor ? <p className="alert alert-warning" role="alert">{t("scroll.copyPoor")}</p> : null}
 			</> : <>
 				<p>{t("scroll.castingTime", {time: spell ? spellTime(spell) : ""})} {t("scroll.noMaterial")}</p>
-				{check ? <p>{t("scroll.useCheck", {ability, bonus: fmtMod(check.bonus), dc: check.dc})}</p> : null}
+				{check ? <p>{t("scroll.useCheck", {ability, bonus: fmtMod(check.dice ?? check.bonus), dc: check.dc})}</p> : null}
 				{scroll.concentration ? <p>{concentrating && concentrating !== scroll.spell
 					? t("scroll.concentrationEnds", {spell: idx.spells.get(concentrating)?.name || concentrating})
 					: t("scroll.concentration")}</p> : null}

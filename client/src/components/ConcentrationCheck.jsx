@@ -6,14 +6,18 @@ import {useT} from "../i18n/index.js";
 import {SavedNumber} from "./ui.jsx";
 import {abilityMod, fmtMod} from "@shared/util.js";
 import {d20Expr} from "@shared/dice.js";
+import {proficiencyRoll} from "@shared/engine/proficiency.js";
 import {concentrationDc, pendingChecks, canAdjustHp, correctHit, mergeHits, closeCheck, setConcentration} from "@shared/engine/concentration.js";
 
-/** The Constitution save bonus. In a Wild Shape form, the Constitution of the form counts. */
+/** The Constitution save bonus, or its roll with proficiency dice. In a Wild Shape form, the Constitution of the form counts. */
 function saveBonus (sheet, form) {
-	if (!form) return sheet.saves.con.total;
-	const fromForm = abilityMod(form.abil[2]) + (sheet.saves.con.prof ? sheet.pb : 0);
+	const {con} = sheet.saves;
+	if (!form) return con.dice ?? con.total;
+	const fromForm = abilityMod(form.abil[2]) + (con.prof ? sheet.pb : 0);
 	const printed = Number(form.saves.find(([k]) => k === "con")?.[1]);
-	return Number.isFinite(printed) ? Math.max(fromForm, printed) : fromForm;
+	// The number of the form has no die. It counts when it is better than the own one.
+	if (printed > fromForm) return printed;
+	return con.prof && sheet.pbDie ? proficiencyRoll(sheet.pb, fromForm, [{bonus: sheet.pb, times: 1}]) : fromForm;
 }
 
 export function ConcentrationCheck ({char, sheet, features, form, setState, roll, modeOf, idx, canEdit}) {

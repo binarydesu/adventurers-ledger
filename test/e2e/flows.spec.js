@@ -1560,6 +1560,43 @@ test("party settings: the DM chooses a variant of the rules, and every sheet of 
 	}
 });
 
+test("proficiency dice: the sheet shows the die and rolls it, and the DM sees it for initiative", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const call = async (method, path, data) => (await page.request[method](`/api${path}`, {headers, data})).json();
+	const {party} = await call("post", "/parties", {name: "Dice Group", ruleset: "2024"});
+	const levels = Array.from({length: 5}, () => ({class: "fighter|tst", hp: 8}));
+	const base = {str: 16, dex: 14, con: 12, int: 10, wis: 8, cha: 10};
+	const {character} = await call("post", "/characters", {data: {schema: 1, name: "Dice Hero", ruleset: "2024", species: {key: "testling|tst"}, abilities: {method: "manual", base}, levels, pools: {"extra:feats": ["alert|tst"]}}});
+	await call("post", "/parties/join", {partyId: party.id, characterId: character.id});
+	const save = page.getByRole("button", {name: /^Strength saving throw/});
+	const initiative = page.locator(".stat-strip button", {hasText: "Initiative"});
+	try {
+		await page.goto(`/#/c/${character.id}/sheet`);
+		await page.reload();
+		await expect(page.locator(".sheet-name")).toHaveText("Dice Hero");
+		await expect(save).toContainText("+6");
+		await page.goto(`/#/party/${party.id}/settings`);
+		await page.getByLabel("Proficiency bonus", {exact: true}).selectOption({label: "Proficiency dice"});
+		await page.getByRole("button", {name: "Save", exact: true}).click();
+		// The DM gets the new values without a change of the player.
+		await page.goto(`/#/party/${party.id}`);
+		await expect(page.locator(".crew-stats")).toContainText("+2+1d6");
+		await page.goto(`/#/c/${character.id}/sheet`);
+		await expect(save).toContainText("+3+1d6");
+		await expect(initiative).toContainText("+2+1d6");
+		await expect(page.locator(".stat-strip .stat", {hasText: "Proficiency"})).toContainText("1d6");
+		await page.getByRole("button", {name: "Advantage", exact: true}).click();
+		const [request] = await Promise.all([page.waitForRequest(r => /\/roll/.test(r.url()) && r.method() === "POST"), save.click()]);
+		expect(request.postDataJSON()).toMatchObject({expression: "1d20+3+1d6", mode: "advantage"});
+		await page.goto(`/#/party/${party.id}`);
+		await page.getByRole("tab", {name: "Rolls"}).click();
+		await expect(page.locator(".roll-log")).toContainText("1d20+3+1d6 · advantage");
+	} finally {
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+		await page.request.delete(`/api/characters/${character.id}`, {headers});
+	}
+});
+
 test("a variant for the rests: the dialog shows the time and the spell slots that return", async () => {
 	const headers = {"X-Requested-With": "ledger"};
 	const call = async (method, path, data) => (await page.request[method](`/api${path}`, {headers, data})).json();

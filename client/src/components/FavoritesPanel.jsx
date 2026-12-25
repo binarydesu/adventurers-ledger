@@ -75,12 +75,12 @@ export function FavoritesPanel ({char, sheet, result, idx, attacks, rollSkill, c
 		<div className="panel__head"><h3 className="panel__title">{t("favorites.title")}</h3></div>
 		<div className="panel__body"><ul className="list-plain">
 			{rows.attack.map(a => line("attack", a.id, a.name, <b>{a.name}</b>, <>
-				<button type="button" className="rollable" title={t("sheet.toHit")} aria-label={`${a.name}: ${t("sheet.toHit")}`} onClick={e => attacks.attack(e, a)}>{fmtMod(a.toHit)}</button>
+				<button type="button" className="rollable" title={t("sheet.toHit")} aria-label={`${a.name}: ${t("sheet.toHit")}`} onClick={e => attacks.attack(e, a)}>{fmtMod(a.toHitDice ?? a.toHit)}</button>
 				{a.damage ? <span><button type="button" className="rollable" title={t("sheet.damage")} aria-label={`${a.name}: ${t("sheet.damage")}`} onClick={() => attacks.damage(a, a.damage)}>{a.damage}</button> <span className="small muted">{damageType(a.damageType)}</span></span> : null}
 			</>))}
 			{rows.skill.map(s => {
 				const name = t(`skill.${s.id}`, {fallback: displayName(s.id)});
-				return line("skill", s.id, name, <b>{name}</b>, <button type="button" className="rollable" aria-label={`${name}: ${t("common.roll")}`} onClick={e => rollSkill(e, s.id)}>{fmtMod(s.total)}</button>);
+				return line("skill", s.id, name, <b>{name}</b>, <button type="button" className="rollable" aria-label={`${name}: ${t("common.roll")}`} onClick={e => rollSkill(e, s.id)}>{fmtMod(s.dice ?? s.total)}</button>);
 			})}
 			{rows.spell.map(({row, block}) => {
 				const sp = idx.spells.get(row.key);

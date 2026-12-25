@@ -11,7 +11,7 @@ import {SaveConflicts} from "../components/SaveConflicts.jsx";
 import {usePartyEvents} from "../lib/live.js";
 import {XpLine, isGated} from "../components/Levels.jsx";
 import {countedXp} from "@shared/leveling.js";
-import {Spinner, SourceBadge, DieIcon, Icon, IntField, Pips} from "../components/ui.jsx";
+import {Spinner, SourceBadge, DieIcon, Icon, IntField, Pips, Bonus} from "../components/ui.jsx";
 import {SpellsTab} from "../components/SpellsTab.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {EntityView} from "../components/EntityView.jsx";
@@ -116,7 +116,7 @@ function SkillsPanel ({sheet, rollSkill, t, children = null}) {
 		<ul className="list-plain roll-list skill-list">{Object.entries(sheet.skills).map(([sk, v]) => <li key={sk}><Star kind="skill" id={sk} name={t(`skill.${sk}`, {fallback: displayName(sk)})} /><button type="button" className="roll-row" onClick={e => rollSkill(e, sk)}>
 			<span className={`prof-dot${v.prof === 2 ? " exp" : v.prof ? " on" : ""}`} title={v.prof === 2 ? "Expertise" : v.prof ? "Proficient" : ""} />
 			<span className="grow">{t(`skill.${sk}`, {fallback: displayName(sk)})} <span className="small muted">({t(`abilityShort.${v.ability}`)})</span></span>
-			<span className="roll-value">{fmtMod(v.total)}</span>
+			<span className="roll-value"><Bonus value={v.dice ?? v.total} /></span>
 		</button></li>)}</ul>
 		<h4 className="section-title">{t("sheet.passives")}</h4>
 		<p className="small">{["perception", "investigation", "insight"].map(p => `${t(`sheet.passive.${p}`)} ${sheet.passives[p]}`).join(" · ")}</p>
@@ -138,7 +138,7 @@ function unarmedLines (a, sheet, t) {
 	const other = a.toHit - sheet.mod[a.ability] - sheet.pb;
 	const die = /^\d+d\d+/.exec(a.damage)?.[0];
 	return [
-		t("sheet.unarmed.toHit", {total: fmtMod(a.toHit), ability, mod, pb: fmtMod(sheet.pb)}) + (other ? ` ${t("sheet.unarmed.other", {bonus: fmtMod(other)})}` : ""),
+		t("sheet.unarmed.toHit", {total: fmtMod(a.toHitDice ?? a.toHit), ability, mod, pb: sheet.pbDie || fmtMod(sheet.pb)}) + (other ? ` ${t("sheet.unarmed.other", {bonus: fmtMod(other)})}` : ""),
 		t("sheet.unarmed.damage", {damage: a.damage, base: die || "1", ability, mod}),
 	];
 }
@@ -148,7 +148,7 @@ function attackRolls ({sheet, roll, modeOf, change, critical, setCritical, t}) {
 	return {
 		critical,
 		attack: async (e, a) => {
-			const entry = await roll({expression: d20Expr(a.toHit), label: `${a.name} attack`, kind: "attack", tags: ["attack"], mode: modeOf(e)});
+			const entry = await roll({expression: d20Expr(a.toHitDice ?? a.toHit), label: `${a.name} attack`, kind: "attack", tags: ["attack"], mode: modeOf(e)});
 			if (!entry) return;
 			setCritical(entry.result.natural >= sheet.criticalFrom ? a.id : null);
 			if (change && a.ammo?.id && a.ammo.qty > 0) change(c => shoot(c, a.ammo.id));
@@ -178,7 +178,7 @@ function AttacksPanel ({sheet, roll, t, idx, features, attacks, change}) {
 		<div className="panel__body"><table className="table attack-cols"><AttackColumns /><thead><tr><th /><th>{t("sheet.toHit")}</th><th>{t("sheet.damage")}</th><th>{t("sheet.range")}</th></tr></thead><tbody>
 			{sheet.attacks.map(a => <tr key={a.id}>
 				<td>{a.unarmed || itemOf(a) || features?.some(f => f.name === a.name) ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => showDetails(a)}><b>{a.name}</b> <span className="small muted">ⓘ</span></button> : <b>{a.name}</b>}{a.mastery.length ? <span className="small muted"> · {a.mastery.join(", ")}</span> : null}{!a.proficient ? <span className="small" style={{color: "var(--c-danger)"}}> (not proficient)</span> : null}<Star kind="attack" id={a.id} name={a.name} /><AmmoField attack={a} change={change} /></td>
-				<td><button className="rollable" onClick={e => attack(e, a)}>{fmtMod(a.toHit)}</button></td>
+				<td><button className="rollable" onClick={e => attack(e, a)}><Bonus value={a.toHitDice ?? a.toHit} /></button></td>
 				<td>{a.damage ? <button className="rollable" onClick={() => damage(a, a.damage)}>{a.damage}</button> : "—"} <span className="small muted">{damageType(a.damageType)}</span>
 					{a.versatile ? <> / <button className="rollable" onClick={() => damage(a, a.versatile, " (two-handed)")}>{a.versatile}</button></> : null}
 					{a.thrownDamage ? <> / <button className="rollable" title={t("sheet.thrown")} onClick={() => damage(a, a.thrownDamage, " (thrown)")}>{a.thrownDamage}</button> <span className="small muted">{t("sheet.thrown")}</span></> : null}
@@ -695,7 +695,7 @@ export function SheetPage ({id}) {
 		return rollRaw({...opts, expression: next.expression, mode: next.mode, label});
 	};
 	const modeOf = e => (e?.shiftKey ? "advantage" : e?.ctrlKey ? "disadvantage" : rollMode);
-	const rollSkill = (e, sk) => roll({expression: d20Expr(sheet.skills[sk].total), label: t(`skill.${sk}`, {fallback: displayName(sk)}), kind: "check", tags: ["check", `skill.${sk}`], mode: modeOf(e)});
+	const rollSkill = (e, sk) => roll({expression: d20Expr(sheet.skills[sk].dice ?? sheet.skills[sk].total), label: t(`skill.${sk}`, {fallback: displayName(sk)}), kind: "check", tags: ["check", `skill.${sk}`], mode: modeOf(e)});
 	const attacks = attackRolls({sheet, roll, modeOf, change: readOnly ? null : change, critical, setCritical, t});
 	const st = char.state || newState();
 

@@ -146,7 +146,8 @@ const isNum = v => typeof v === "number" && Number.isFinite(v);
 const list = v => (Array.isArray(v) ? v : []);
 const object = v => (v && typeof v === "object" ? v : {});
 const cut = (v, n = 80) => winAnsi(typeof v === "string" ? stripTags(v) : v, n).trim();
-const signed = v => (isNum(v) ? fmtMod(v) : "");
+/** A bonus, or its text with proficiency dice such as "+3+1d4". */
+const signed = v => (isNum(v) || typeof v === "string" ? fmtMod(v) : "");
 const numberText = v => (isNum(v) ? String(v) : "");
 const joinNames = (values, max = 60) => [...new Set(list(values).map(v => cut(displayName(typeof v === "string" ? v : v?.name), max)).filter(Boolean))].join(", ");
 
@@ -256,8 +257,8 @@ export function officialSheetValues ({char, result, idx, t, form}) {
 	values[FIELDS.hitDiceSpent] = middle(spent.map(([die, n]) => `${n}${cut(die, 5)}`).join(" + ") || "0");
 	FIELDS.deathSuccess.forEach((name, i) => { values[name] = i < (state.deathSaves?.success || 0); });
 	FIELDS.deathFail.forEach((name, i) => { values[name] = i < (state.deathSaves?.fail || 0); });
-	values[FIELDS.pb] = big(signed(s.pb));
-	values[FIELDS.initiative] = big(signed(s.initiative));
+	values[FIELDS.pb] = big(s.pbDie || signed(s.pb));
+	values[FIELDS.initiative] = big(signed(s.initiativeDice ?? s.initiative));
 	const speed = object(s.speed);
 	const otherSpeeds = Object.entries(speed).filter(([k, v]) => k !== "walk" && isNum(v) && v).map(([k, v]) => `${cut(k, 8)} ${v}`);
 	values[FIELDS.speed] = {text: [isNum(speed.walk) ? `${speed.walk} ft.` : "", ...otherSpeeds].filter(Boolean).join(", "), maxSize: 14, align: 1};
@@ -270,11 +271,11 @@ export function officialSheetValues ({char, result, idx, t, form}) {
 		values[FIELDS.mod[a]] = big(signed(s.mod?.[a]));
 		values[FIELDS.score[a]] = middle(numberText(s.scores?.[a]));
 		const [value, mark] = FIELDS.save[a];
-		values[value] = middle(signed(s.saves?.[a]?.total));
+		values[value] = middle(signed(s.saves?.[a]?.dice ?? s.saves?.[a]?.total));
 		values[mark] = Boolean(s.saves?.[a]?.prof);
 	}
 	for (const [skill, [value, mark]] of Object.entries(FIELDS.skill)) {
-		values[value] = middle(signed(s.skills?.[skill]?.total));
+		values[value] = middle(signed(s.skills?.[skill]?.dice ?? s.skills?.[skill]?.total));
 		values[mark] = Boolean(s.skills?.[skill]?.prof);
 	}
 
@@ -284,7 +285,7 @@ export function officialSheetValues ({char, result, idx, t, form}) {
 	const masteries = joinNames(s.masteries);
 	values[FIELDS.weaponProficiencies] = block([joinNames([...list(proficiencies.weapons), ...list(proficiencies.weaponNames)], WEAPON_TEXT), masteries ? `${t("pdf.official.mastery")}: ${masteries}` : ""].filter(Boolean).join("\n"));
 	// The form has only the standard skills. The others stand with the tools.
-	const more = Object.entries(s.skills || {}).filter(([sk, v]) => !Object.hasOwn(FIELDS.skill, sk) && v?.prof).map(([sk, v]) => `${displayName(sk)} ${signed(v.total)}`);
+	const more = Object.entries(s.skills || {}).filter(([sk, v]) => !Object.hasOwn(FIELDS.skill, sk) && v?.prof).map(([sk, v]) => `${displayName(sk)} ${signed(v.dice ?? v.total)}`);
 	values[FIELDS.toolProficiencies] = block([joinNames(proficiencies.tools), more.length ? `${t("sheet.skills")}: ${more.join(", ")}` : ""].filter(Boolean).join("\n"));
 	values[FIELDS.languages] = block(joinNames(proficiencies.languages), 8);
 
@@ -302,7 +303,7 @@ export function officialSheetValues ({char, result, idx, t, form}) {
 			a.thrownDamage ? `${t("sheet.thrown")} ${cut(a.thrownDamage, 20)}` : "",
 			a.proficient === false ? t("pdf.official.notProficient") : "",
 		].filter(Boolean).join(", ");
-		[cut(a.name, 40), signed(a.toHit), damage, notes].forEach((value, col) => { values[row[col]] = {text: value, maxSize: 9, align: col === 1 ? 1 : 0}; });
+		[cut(a.name, 40), signed(a.toHitDice ?? a.toHit), damage, notes].forEach((value, col) => { values[row[col]] = {text: value, maxSize: 9, align: col === 1 ? 1 : 0}; });
 	});
 	left.attacks = ordered.slice(FIELDS.weapons.length).map(a => cut(a.name, 40));
 
@@ -310,7 +311,7 @@ export function officialSheetValues ({char, result, idx, t, form}) {
 	const shown = list(result.features).filter(f => f && !f.hiddenInList).slice(0, 120);
 	const typeOf = f => f.origin?.type;
 	// The sheet has no field for resistances and immunities, so they stand above the species traits. Honor and Sanity too.
-	const extraScores = abilitiesOf(s).slice(ABILITIES.length).map(a => `${t(`ability.${a}`)}: ${numberText(s.scores[a])} (${signed(s.mod?.[a])}), ${t("pdf.save")} ${signed(s.saves?.[a]?.total)}`);
+	const extraScores = abilitiesOf(s).slice(ABILITIES.length).map(a => `${t(`ability.${a}`)}: ${numberText(s.scores[a])} (${signed(s.mod?.[a])}), ${t("pdf.save")} ${signed(s.saves?.[a]?.dice ?? s.saves?.[a]?.total)}`);
 	const defenses = [["sheet.resistances", s.resist], ["sheet.immunities", [...list(s.immune), ...list(s.conditionImmune)]]]
 		.map(([label, values]) => [t(label), joinNames(values)]).filter(([, names]) => names).map(parts => parts.join(": "));
 	const groups = [
@@ -332,7 +333,7 @@ export function officialSheetValues ({char, result, idx, t, form}) {
 	values[FIELDS.spellAbility] = line(unique(c => (c.ability ? t(`ability.${c.ability}`, {fallback: cut(c.ability, 3)}) : "")));
 	values[FIELDS.spellModifier] = middle(unique(c => signed(s.mod?.[c.ability])));
 	values[FIELDS.spellDc] = middle(unique(c => numberText(c.dc)));
-	values[FIELDS.spellAttack] = middle(unique(c => signed(c.attack)));
+	values[FIELDS.spellAttack] = middle(unique(c => signed(c.attackDice ?? c.attack)));
 	const slots = casting.points ? [] : list(casting.slots);
 	const pact = casting.pact && isNum(casting.pact.count) ? casting.pact : null;
 	FIELDS.slotTotal.forEach((name, i) => {

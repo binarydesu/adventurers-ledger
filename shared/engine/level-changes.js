@@ -13,6 +13,7 @@ export function levelChanges (before, after) {
 	};
 	add("hp", a.hp.max, b.hp.max);
 	add("pb", a.pb, b.pb);
+	add("pbDie", a.pbDie, b.pbDie);
 	const [ptsA, ptsB] = [a.spellcasting.points, b.spellcasting.points];
 	add("spellPoints", ptsA?.max || 0, ptsB?.max || 0);
 	add("spellPointsLevel", ptsA?.level || 0, ptsB?.level || 0);

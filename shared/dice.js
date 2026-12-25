@@ -114,8 +114,9 @@ export function normaliseExpression (expression) {
 	return String(expression).replace(/\s+/g, "").replace(/−/g, "-").toLowerCase();
 }
 
-/** Build "1d20+5" style expression from a modifier. */
+/** Build "1d20+5" style expression from a modifier. A modifier with dice is a text such as "+3+1d4". */
 export function d20Expr (mod) {
+	if (typeof mod === "string") return `1d20${mod}`;
 	const m = Number(mod) || 0;
 	return m === 0 ? "1d20" : `1d20${m > 0 ? "+" : "-"}${Math.abs(m)}`;
 }

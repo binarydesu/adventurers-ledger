@@ -69,8 +69,8 @@ function Preview ({result, char}) {
 				<dt>{t("sheet.ac")}</dt><dd>{s.ac.value}</dd>
 				<dt>{t("sheet.hp")}</dt><dd>{s.hp.max}</dd>
 				<dt>{t("sheet.speed")}</dt><dd>{s.speed.walk} ft.</dd>
-				<dt>{t("sheet.initiative")}</dt><dd>{fmtMod(s.initiative)}</dd>
-				<dt>{t("sheet.pb")}</dt><dd>{fmtMod(s.pb)}</dd>
+				<dt>{t("sheet.initiative")}</dt><dd>{fmtMod(s.initiativeDice ?? s.initiative)}</dd>
+				<dt>{t("sheet.pb")}</dt><dd>{s.pbDie || fmtMod(s.pb)}</dd>
 			</dl>
 			<div className="ability-grid" style={{gridTemplateColumns: "repeat(3, 1fr)"}}>{abilitiesOf(s).map(ab => <div key={ab} className="ability-box">
 				<div className="abbr">{t(`abilityShort.${ab}`)}</div><div className="score" style={{fontSize: 17}}>{s.scores[ab]}</div><div className="mod">{fmtMod(s.mod[ab])}</div>
@@ -445,7 +445,7 @@ function SpellsStep ({ctx}) {
 	const extras = result.pools.filter(p => p.optional);
 	const sc = result.sheet.spellcasting;
 	return <>
-		{sc.classes.map(b => <p key={b.classKey} className="small"><b>{b.className}</b>: {t("sheet.spellDc")} {b.dc}, {t("sheet.spellAttack")} {fmtMod(b.attack)}{b.maxLevel ? `, max level ${b.maxLevel}` : ""}</p>)}
+		{sc.classes.map(b => <p key={b.classKey} className="small"><b>{b.className}</b>: {t("sheet.spellDc")} {b.dc}, {t("sheet.spellAttack")} {fmtMod(b.attackDice ?? b.attack)}{b.maxLevel ? `, max level ${b.maxLevel}` : ""}</p>)}
 		{hasAny ? <ChoiceList result={result} char={char} onChange={update} filter={c => stepOf(c) === "spells" && !isExtra(c)} poolFilter={own} sourcePolicy={ctx.policy} />
 			: <p className="muted">{t("builder.spellsNone")}</p>}
 		<section className="extras" data-testid="extras">
