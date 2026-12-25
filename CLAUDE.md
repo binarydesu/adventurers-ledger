@@ -16,6 +16,7 @@ Three editions come from the same code: the server edition, a static edition tha
 ## Where things go
 
 - Rules go in `shared/engine`, which has no dependency on the server or the client. The client imports it as `@shared/...` and runs `evaluate(char, idx)` in the browser. The server validates character documents with `shared/character.js`.
+- Before you change a page or a dialog, read the rules in `docs/UI-CHECKLIST.md`. Add each new page and dialog to `test/phone-pages.mjs`.
 - UI text goes in `client/src/i18n/en.js`. The game master is "the DM" in every text. `test/unit/i18n.test.js` fails when the code uses a key that `en.js` does not have. Translations: `docs/TRANSLATING.md`.
 - Code that only one edition has: `client/src/backend/server.js` and `client/src/backend/static.js` stand behind the name `@backend`. `site-source.js` and `hosted-source.js` in `client/src/backend/static` stand behind the name `@source`. The pages use the switches of `client/src/lib/edition.js`: `STATIC` (no server), `IN_SITE` (page of a 5etools site) and `HOSTED` (page of its own).
 - The hosted edition has no button, preset or link for a copy of the 5etools data of others. `test/hosted` checks this. The owner decides about a change.

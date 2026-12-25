@@ -50,9 +50,11 @@ A change of a page, a rule or a route comes to all editions. Use the switches of
 | Anything | `npm test` |
 | A page of the server edition | `npm run build && npm run test:e2e` |
 | A page, the API or the static backend | `npm run build:static && npm run test:static`, and `npm run build:hosted && npm run test:hosted` |
-| The rules or the data build, and you have a 5etools copy | `FIVETOOLS_DIR=/path/to/5etools npm run test:realdata` |
+| The rules or the data build, and you have a 5etools copy | `FIVETOOLS_DIR=/path/to/5etools npm run test:realdata`. `HOMEBREW_DIR=/path/to/files` adds your homebrew files to the check of the spell slots. |
 
 The browser tests need `npx playwright install chromium` once.
+
+The computers of GitHub are slower than yours. Run a new browser test many times under load before you push it, for example `npm run test:hosted -- -g "name of the test" --repeat-each 10 --workers 4`. A test that fails one time in ten waits for the wrong thing: wait for what the user sees or for the saved value, not for a time.
 
 ## What does not go into the repository
 

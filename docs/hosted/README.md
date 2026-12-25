@@ -80,7 +80,7 @@ You can put the page on any static web server, also in a folder.
 1. Run `npm ci` and `npm run build:hosted`.
 2. Copy the content of `client/dist-hosted` to the web server.
 
-For GitHub Pages, the workflow `.github/workflows/pages.yml` does this after each push to the branch `main`. Before the first run, select **Settings > Pages > Source: GitHub Actions** in the repository. The address is then `https://<user>.github.io/<repository>/`.
+For GitHub Pages, the workflow `.github/workflows/ci.yml` does this after each push to the branch `main`, when all tests are good. Before the first run, select **Settings > Pages > Source: GitHub Actions** in the repository. The address is then `https://<user>.github.io/<repository>/`.
 
 Never put 5etools data beside the page on a public host.
 
