@@ -120,6 +120,13 @@ test("the address of a 5etools copy, as people type it", () => {
 	assert.equal(clean("http://localhost:8080/5e"), "http://localhost:8080/5e/");
 	assert.equal(clean("http://127.0.0.1/"), "http://127.0.0.1/");
 	assert.equal(cleanAddress("http://nas.example/", {secure: false}), "http://nas.example/");
+	const files = "https://raw.githubusercontent.com/me/my.copy";
+	for (const text of ["https://github.com/me/my.copy", "https://www.github.com/me/my.copy/", "https://github.com/me/my.copy.git", "https://github.com/me/my.copy?tab=readme#start"]) assert.equal(clean(text), `${files}/HEAD/`, text);
+	assert.equal(clean("https://github.com/me/my.copy/tree/main"), `${files}/main/`);
+	assert.equal(clean("https://github.com/me/my.copy/tree/v1.2/site/"), `${files}/v1.2/site/`);
+	assert.equal(clean("https://github.com/me/my.copy/blob/main/index.html"), `${files}/main/`);
+	assert.equal(clean(`${files}/main`), `${files}/main/`);
+	for (const text of ["https://github.com/me/", "https://github.com.example/me/copy/", "https://mygithub.com/me/copy/"]) assert.equal(clean(text), text);
 	for (const text of ["", "5e.example", "ftp://5e.example/", "javascript:alert(1)", "file:///C:/5etools/"]) assert.throws(() => clean(text), code("address"), text);
 	assert.throws(() => clean("https://user:secret@5e.example/"), code("password"));
 	for (const text of ["http://nas.example/", "http://127.evil.example/", "http://localhost.example/"]) assert.throws(() => clean(text), code("https"), text);

@@ -79,7 +79,7 @@ test.describe("one browser with an address", () => {
 		await expect(page.getByRole("heading", {name: "Welcome to the Adventurer's Ledger"})).toBeVisible();
 		await expect(page.locator(".page__header")).toContainText("Adventurer's Ledger");
 		await expect(page.locator(".app-nav")).toHaveCount(0);
-		await expect(page.getByText(/github/i)).toHaveCount(0);
+		for (const role of ["button", "link"]) await expect(page.getByRole(role, {name: /github|mirror/i})).toHaveCount(0);
 		const built = path.resolve(import.meta.dirname, "../../client/dist-hosted/assets");
 		for (const f of await fs.readdir(built)) expect(await fs.readFile(path.join(built, f), "utf8"), f).not.toContain("5etools-mirror");
 		expect(new Set(requests.map(u => u.origin)).size, "no request to another host before the choice").toBe(1);
@@ -107,6 +107,19 @@ test.describe("one browser with an address", () => {
 		await expect(page.getByRole("heading", {name: "Tools"})).toBeVisible();
 		await page.goto(`${PAGE}#/admin`);
 		await expect(page.getByText("Not found.")).toBeVisible();
+	});
+
+	test("the link of a GitHub repository works as the address", async ({browser}) => {
+		const other = await open(browser);
+		await other.page.goto(PAGE);
+		await other.page.context().route("https://raw.githubusercontent.com/**", async route => {
+			const rel = new URL(route.request().url()).pathname.replace("/me/copy/HEAD/", "");
+			const res = await fetch(DATA + rel);
+			await route.fulfill({status: res.status, body: Buffer.from(await res.arrayBuffer()), headers: {"Access-Control-Allow-Origin": "*"}});
+		});
+		await useAddress(other.page, "https://github.com/me/copy");
+		await expect(other.page.getByText("No characters yet.")).toBeVisible();
+		await other.page.context().close();
 	});
 
 	test("the night mode is a switch of the app", async () => {
