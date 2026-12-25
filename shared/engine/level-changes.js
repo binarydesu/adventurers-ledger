@@ -13,7 +13,10 @@ export function levelChanges (before, after) {
 	};
 	add("hp", a.hp.max, b.hp.max);
 	add("pb", a.pb, b.pb);
-	for (let i = 0; i < 9; ++i) add("slots", a.spellcasting.slots[i] || 0, b.spellcasting.slots[i] || 0, {level: i + 1});
+	const [ptsA, ptsB] = [a.spellcasting.points, b.spellcasting.points];
+	add("spellPoints", ptsA?.max || 0, ptsB?.max || 0);
+	add("spellPointsLevel", ptsA?.level || 0, ptsB?.level || 0);
+	for (let i = 0; i < 9 && !ptsA && !ptsB; ++i) add("slots", a.spellcasting.slots[i] || 0, b.spellcasting.slots[i] || 0, {level: i + 1});
 	const [pa, pb] = [a.spellcasting.pact, b.spellcasting.pact];
 	add("pactCount", pa?.count || 0, pb?.count || 0);
 	add("pactLevel", pa?.level || 0, pb?.level || 0);

@@ -5,6 +5,7 @@
 import {ABILITIES, SKILLS, stripTags, entKey} from "./util.js";
 import {resolveItem, itemTypeCode, propertyCodes, isArmor, isShield, itemLabel} from "./engine/items.js";
 import {spentUses} from "./engine/counters.js";
+import {spentPoints} from "./engine/spell-points.js";
 import {chargesField, entryCharges, placeCounters, usesField} from "./foundry-uses.js";
 
 /** The Foundry dnd5e release that the field names follow (Foundry v14). The importer also reads 5.x (Foundry v13) files. */
@@ -309,6 +310,12 @@ export function exportFoundryActor (char, result, idx) {
 
 	// The uses of features and free spells
 	for (const [counter, item] of placeCounters(sheet.resources, items)) item.system.uses = usesField(counter, spentUses(char.state, counter));
+
+	// Foundry has no spell points, so the pool of the variant is a feature with uses. The slots stay as they were.
+	if (sheet.spellcasting.points) {
+		const {used, high} = spentPoints(char.state, sheet.spellcasting.slots);
+		add("feat", "Spell Points", {identifier: "spell-points", description: {value: "", chat: ""}, type: {value: "class", subtype: ""}, uses: usesField({max: sheet.spellcasting.points.max, recharge: "long"}, used)}, {kind: "class", spellPoints: high}, IMG_FEAT);
+	}
 
 	// Inventory. A bag becomes a container, and its contents point to it.
 	const places = new Map(sheet.inventory.map(i => [i.id, i]));

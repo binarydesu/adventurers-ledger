@@ -3,11 +3,11 @@ import {useState} from "react";
 import {Pips} from "./ui.jsx";
 import {parseCounterText} from "../lib/hp-input.js";
 
-/** A counter with markers for a few uses, and a meter with a typed change ("-5", "+3", "=10") for a large pool such as Lay on Hands. */
-export function Counter ({max, used, onSet, label, variant = "gem"}) {
+/** A counter with markers for a few uses, and a meter with a typed change ("-5", "+3", "=10") for a large pool such as Lay on Hands. `meter`: also a small pool gets the meter. */
+export function Counter ({max, used, onSet, label, variant = "gem", meter = false}) {
 	const [text, setText] = useState("");
 	const [invalid, setInvalid] = useState(false);
-	if (max <= 12) return <Pips max={max} used={used} onSet={onSet} label={label} variant={variant} />;
+	if (max <= 12 && !meter) return <Pips max={max} used={used} onSet={onSet} label={label} variant={variant} />;
 	const left = max - used;
 	const commit = () => {
 		const next = parseCounterText(text, left, max);

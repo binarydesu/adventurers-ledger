@@ -7,6 +7,7 @@ import {SourceBadge, Modal, Pips} from "./ui.jsx";
 import {EntityView} from "./EntityView.jsx";
 import {spellLevelLabel, spellTime, isConcentration, isRitual, fmtMod} from "../lib/format.js";
 import {CastDialog, useCast} from "./CastDialog.jsx";
+import {SpellPoints} from "./SpellPoints.jsx";
 import {Star} from "./FavoritesPanel.jsx";
 import {d20Expr} from "@shared/dice.js";
 import {newState} from "@shared/character.js";
@@ -219,7 +220,7 @@ export function SpellsTab ({char, sheet, result, setState, update, policy, roll,
 			if (next) update(next.char);
 		} : null} onClose={() => setOpenBook(null)} t={t} idx={idx} /> : null}
 		<p className="small muted">{t("sheet.spellLegend")}{table.show.from ? ` ${t("sheet.spellLegendFrom")}` : ""}</p>
-		{sc.slots.some(n => n) ? <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.slots")}</h3></div><div className="panel__body"><ul className="list-plain">
+		{sc.points ? <SpellPoints casting={sc} state={st} setState={setState} /> : sc.slots.some(n => n) ? <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.slots")}</h3></div><div className="panel__body"><ul className="list-plain">
 			{sc.slots.map((n, i) => (n ? <li key={i}><span className="grow">{spellLevelLabel(i + 1)}</span><Pips variant="orb" max={n} used={Math.min(n, st.slotsUsed[i] || 0)} label={`${spellLevelLabel(i + 1)} slots`} onSet={v => setState(s => {
 				s.slotsUsed[i] = v;
 			})} /></li> : null))}

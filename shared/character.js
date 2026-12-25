@@ -502,6 +502,11 @@ export function validateState (s, owner = null) {
 	}
 	if (Array.isArray(st.slotsUsed)) out.slotsUsed = Array.from({length: 9}, (_, i) => int(st.slotsUsed[i] ?? 0, 0, 20, `state.slotsUsed[${i}]`));
 	out.pactUsed = int(st.pactUsed ?? 0, 0, 10, "state.pactUsed");
+	// Only a character that uses the variant "spell points" gets the field. See shared/engine/spell-points.js.
+	if (isObj(st.spellPoints)) {
+		const high = Array.isArray(st.spellPoints.high) ? st.spellPoints.high.slice(0, 20).map((n, i) => int(n, 6, 9, `state.spellPoints.high[${i}]`)) : [];
+		out.spellPoints = {used: int(st.spellPoints.used ?? 0, 0, 9999, "state.spellPoints.used"), high: [...new Set(high)]};
+	}
 	if (isObj(st.resourcesUsed)) {
 		const entries = Object.entries(st.resourcesUsed);
 		if (entries.length > 200) throw new ValidationError("too many resources", "state.resourcesUsed");

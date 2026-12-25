@@ -3,6 +3,7 @@
 import {newState, validateState} from "../character.js";
 import {setConcentration} from "./concentration.js";
 import {newDayCounters, restCounters, usesLeft} from "./counters.js";
+import {spentPoints} from "./spell-points.js";
 
 const freeDice = (state, die, total) => Math.max(0, total - Math.min(total, state.hitDiceUsed?.[die] || 0));
 
@@ -55,6 +56,7 @@ export function restState (char, sheet, kind, {hitDice = [], newDay = false, reg
 	s.hp.current = char.ruleset === "2014" && s.exhaustion < 4 ? sheet.hp.whole ?? sheet.hp.max : sheet.hp.max;
 	s.hp.temp = 0;
 	s.slotsUsed = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+	delete s.spellPoints;
 	s.deathSaves = {success: 0, fail: 0};
 	setConcentration(s, null);
 	s.wildShape = null;
@@ -76,7 +78,12 @@ export function restChanges (before, after, sheet) {
 		const [from, to] = [freeDice(a, die, total), freeDice(b, die, total)];
 		if (from !== to) out.push({kind: "hitDice", die, from, to});
 	}
-	(sheet.spellcasting?.slots || []).forEach((max, i) => {
+	const {slots = [], points} = sheet.spellcasting || {};
+	if (points) {
+		const [from, to] = [spentPoints(a, slots), spentPoints(b, slots)];
+		if (from.left !== to.left) out.push({kind: "spellPoints", from: from.left, to: to.left});
+		for (const level of from.high) if (!to.high.includes(level)) out.push({kind: "highSlot", level});
+	} else slots.forEach((max, i) => {
 		const back = Math.min(max, a.slotsUsed[i] || 0) - Math.min(max, b.slotsUsed[i] || 0);
 		if (back) out.push({kind: "slots", level: i + 1, count: back});
 	});

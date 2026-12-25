@@ -10,6 +10,7 @@ import {memberReady, xpText} from "./Levels.jsx";
 import {currentHp} from "../lib/hp-input.js";
 import {HpBar} from "./HpBar.jsx";
 import {countedXp} from "@shared/leveling.js";
+import {pointPool, spentPoints} from "@shared/engine/spell-points.js";
 
 const nameOf = key => String(key).split("|")[0];
 const left = (max, used) => Math.max(0, max - (used || 0));
@@ -32,7 +33,7 @@ function Slots ({label, name, max, used}) {
 	</span>;
 }
 
-function Member ({m, leveling, here, onKick, onSave}) {
+function Member ({m, leveling, variants, here, onKick, onSave}) {
 	const t = useT();
 	const s = m.summary || {};
 	const st = m.state || {};
@@ -45,6 +46,7 @@ function Member ({m, leveling, here, onKick, onSave}) {
 		["investigation", s.passiveInvestigation], ["spellDc", s.spellDc || "–"],
 	];
 	const slots = (s.slots || []).map((n, i) => ({n, level: i + 1, used: st.slotsUsed?.[i]})).filter(x => x.n);
+	const points = variants?.spells === "points" && s.slots ? pointPool(s.slots) : null;
 	const resources = (s.resources || []).map(r => `${r.name} ${left(r.max, r.used)}/${r.max}`).join(" · ");
 	return <article className={`crew-row${status ? ` crew-row--${status}` : ""}`} aria-label={m.name}>
 		<CharPortrait id={m.characterId} char={m} size={48} />
@@ -67,7 +69,7 @@ function Member ({m, leveling, here, onKick, onSave}) {
 				{st.concentration ? <span className="pill">{t("sheet.concentratingOn")} <span className="crew-cap">{nameOf(st.concentration)}</span></span> : null}
 			</div> : null}
 			{slots.length || s.pact ? <div className="crew-tags">
-				{slots.map(x => <Slots key={x.level} label={x.level} name={t("party.slotLevel", {level: x.level})} max={x.n} used={x.used} />)}
+				{points ? <span className="crew-points" title={t("points.title")}>{t("points.left", {left: spentPoints(st, s.slots).left, max: points.max})}</span> : slots.map(x => <Slots key={x.level} label={x.level} name={t("party.slotLevel", {level: x.level})} max={x.n} used={x.used} />)}
 				{s.pact ? <Slots label={t("party.pactShort", {level: s.pact.level})} name={t("sheet.pactSlots", {level: s.pact.level})} max={s.pact.count} used={st.pactUsed} /> : null}
 			</div> : null}
 			{resources ? <div className="crew-resources" title={resources}>{resources}</div> : null}
@@ -82,11 +84,11 @@ function Member ({m, leveling, here, onKick, onSave}) {
 
 /**
  * `onKick` and `onSave` get the member. Without `onKick`, the rows have no menu. `isHere(member)` says whether the player is connected,
- * or null when nobody knows.
+ * or null when nobody knows. `variants` are those of the party.
  */
-export function PartyMembers ({members, leveling, isHere = () => null, onKick, onSave}) {
+export function PartyMembers ({members, leveling, variants, isHere = () => null, onKick, onSave}) {
 	const t = useT();
 	return <section className={`crew${onKick ? " crew--menu" : ""}`} aria-label={t("party.members")}>
-		{members.map(m => <Member key={m.characterId} m={m} leveling={leveling} here={isHere(m)} onKick={onKick ? () => onKick(m) : null} onSave={() => onSave(m)} />)}
+		{members.map(m => <Member key={m.characterId} m={m} leveling={leveling} variants={variants} here={isHere(m)} onKick={onKick ? () => onKick(m) : null} onSave={() => onSave(m)} />)}
 	</section>;
 }

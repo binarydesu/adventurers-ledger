@@ -204,7 +204,7 @@ export function PartyPage ({id}) {
 		await savePartyFiles(list).catch(e => toast(e.message, "error"));
 		setSaving(false);
 	};
-	const members = party.members.length ? <><PartyMembers members={party.members} leveling={party.leveling} isHere={m => (table?.online && m.userId !== party.dmId ? table.online.includes(m.userId) : null)} onKick={isDm ? setKick : null} onSave={m => save([m])} />
+	const members = party.members.length ? <><PartyMembers members={party.members} leveling={party.leveling} variants={party.variants} isHere={m => (table?.online && m.userId !== party.dmId ? table.online.includes(m.userId) : null)} onKick={isDm ? setKick : null} onSave={m => save([m])} />
 		{isDm ? <div className="row mb"><button type="button" className="btn btn-sm" disabled={saving} onClick={() => save(party.members)}><Icon name="download" size={16} /> {t("party.saveAll")}</button><span className="grow small muted">{t("party.saveHint")}</span></div> : null}
 	</> : <p className="muted">{t(STATIC ? "table.noMembers" : "party.noMembers")}</p>;
 	// On a phone the group is a tab like the others. On a wide window it always shows, above the tabs.

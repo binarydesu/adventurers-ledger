@@ -444,7 +444,10 @@ export function importFoundryActor (raw, idx, opts = {}) {
 		const die = `d${cls.hd?.faces || 8}`;
 		state.hitDiceUsed[die] = Math.min(40, (state.hitDiceUsed[die] || 0) + spent);
 	}
-	for (const [counter, item] of placeCounters(sheet.resources, items).slice(0, MAX_COUNTERS)) {
+	// The pool of the variant "spell points", from an export of this app.
+	const pool = items.find(i => i.type === "feat" && Array.isArray(i.flags.spellPoints));
+	if (pool) state.spellPoints = {used: int(at(pool.system, "uses", "spent"), 0, 9999, 0), high: pool.flags.spellPoints.filter(n => Number.isInteger(n) && n >= 6 && n <= 9)};
+	for (const [counter, item] of placeCounters(sheet.resources, items.filter(i => i !== pool)).slice(0, MAX_COUNTERS)) {
 		const spent = int(at(item.system, "uses", "spent"), 0, counter.max, 0);
 		if (spent) state.resourcesUsed[counter.id] = spent;
 	}

@@ -7,6 +7,7 @@ import {Spinner} from "../components/ui.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {ABILITIES, fmtMod, displayName} from "@shared/util.js";
 import {sheetSpells} from "@shared/engine/spell-list.js";
+import {pointsText} from "@shared/sheet-pdf.js";
 import {spellLevelLabel, coinsText, damageType} from "../lib/format.js";
 import {sheetSpeedText} from "../lib/speed.js";
 import {downloadSheetPdf} from "../lib/pdf-download.js";
@@ -26,7 +27,9 @@ export function PrintPage ({id}) {
 	const s = result.sheet;
 	const spells = sheetSpells(result, idx);
 	const missing = s.spellcasting.missing;
-	const hasSlots = s.spellcasting.slots.some(n => n) || Boolean(s.spellcasting.pact);
+	const {points} = s.spellcasting;
+	const slots = points ? [] : s.spellcasting.slots;
+	const hasSlots = slots.some(n => n) || Boolean(s.spellcasting.pact);
 	const spellRows = list => list.map(({key, spell, from}) => <div key={key} data-spell={key}><b>{spell.name}</b> <i className="small">({[spellLevelLabel(spell.level), ...from].join(", ")})</i><Entries entries={spell.entries} /></div>);
 	const d = char.details || {};
 	return <div className="print">
@@ -61,7 +64,8 @@ export function PrintPage ({id}) {
 		</div>
 		{spells.length || missing.length ? <div className="print-page" data-testid="print-spells"><div className="stats">
 			<div className="stats__name"><span>{t("sheet.spellcasting")}</span></div>
-			{hasSlots ? <p>{t("sheet.slots")}: {s.spellcasting.slots.map((n, i) => (n ? `${spellLevelLabel(i + 1)} ${"☐".repeat(n)}` : null)).filter(Boolean).join("  ")}{s.spellcasting.pact ? `  ${t("sheet.pactSlots", {level: s.spellcasting.pact.level})} ${"☐".repeat(s.spellcasting.pact.count)}` : ""}</p> : null}
+			{points ? <p>{t("points.title")}: {pointsText(t, points)}</p> : null}
+			{hasSlots ? <p>{t("sheet.slots")}: {slots.map((n, i) => (n ? `${spellLevelLabel(i + 1)} ${"☐".repeat(n)}` : null)).filter(Boolean).join("  ")}{s.spellcasting.pact ? `  ${t("sheet.pactSlots", {level: s.spellcasting.pact.level})} ${"☐".repeat(s.spellcasting.pact.count)}` : ""}</p> : null}
 			{spells.map(({block: b, ready, book}) => <div key={b?.classKey || "other"}>
 				<h4 className="rd__h rd__h--1">{b ? `${b.className} (${t("sheet.spellDc")} ${b.dc}, ${t("sheet.spellAttack")} ${fmtMod(b.attack)})` : t("sheet.otherSpells")}</h4>
 				{spellRows(ready)}

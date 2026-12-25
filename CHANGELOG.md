@@ -9,6 +9,7 @@
 - The DM can save the characters of the players as files.
 - The DM can switch a party to the skills of The Lord of the Rings Roleplaying.
 - The DM can also switch a party to the skills of the Crystalpunk Campaign Guide, Dark Matter, Neon Odyssey, Obojima or Arcadia Issue 11.
+- The DM can switch a party to spell points in the place of spell slots.
 - The app knows the skills of homebrew books. For a file that you have already, delete it and load it again.
 - In the hosted edition, the list of your homebrew files has a search, and you can delete several files at once.
 
@@ -26,6 +27,9 @@
   - Obojima: every sheet has Mechanics and Salvage.
   - Arcadia Issue 11: every sheet has Cooking and Harvesting. A new character can take one of them in the place of a skill of its class or background. Cooking can also take the place of cook's utensils.
 - With each of these books, a choice of any skill also has the new skills.
+- With "Spell slots: Spell points" in the variants of a party, each caster has one pool of points. The number of points and the cost of each level come from the spell slots of the character. The cast dialog shows what each level costs, and it offers only what the points allow. A slot of level 6 or higher comes once for each long rest. A long rest gives all points back. Rituals, free uses and Pact Magic stay as they are.
+- The tab "Spells" shows the pool, and you can change it by hand. "Use" and "Give back" are for features that use a spell slot or give one back, for example Divine Smite or Arcane Recovery. The DM sees the points of each character on the page of the party. The printed sheet, the PDF files and the Foundry VTT export have the points too.
+- A switch to spell points counts the slots that are spent already. After a switch back, the spell slots are as they were.
 
 **Changed**
 

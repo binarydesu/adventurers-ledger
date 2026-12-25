@@ -10,7 +10,7 @@
 /** One field each, with one value. */
 const WHOLE = [
 	"name", "ruleset", "sourcePolicy", "abilities", "species", "background", "levels", "plan", "startingGear", "actionList", "portrait", "crest", "avatar", "picture",
-	"state.hp.current", "state.hp.temp", "state.deathSaves", "state.pactUsed", "state.exhaustion", "state.concentration", "state.inspiration", "state.wildShape", "state.xp",
+	"state.hp.current", "state.hp.temp", "state.deathSaves", "state.pactUsed", "state.exhaustion", "state.concentration", "state.inspiration", "state.wildShape", "state.xp", "state.spellPoints",
 ];
 /** Each key is a field. The spell slots are an array, and each index is a key. */
 const MAPS = [
@@ -178,7 +178,7 @@ export function applyFields (data, changes) {
 		const f = parseField(c.field);
 		if (!f) continue;
 		if (f.kind === "order") orders.push([f.group.slice(6), c.value]);
-		else if (f.kind === "whole") out = write(out, f.group, c.value ?? (["startingGear", "actionList", "plan", "state.xp"].includes(f.group) ? undefined : null));
+		else if (f.kind === "whole") out = write(out, f.group, c.value ?? (["startingGear", "actionList", "plan", "state.xp", "state.spellPoints"].includes(f.group) ? undefined : null));
 		else groups.set(f.group, [...(groups.get(f.group) || []), {kind: f.kind, key: f.key, value: c.value ?? null}]);
 	}
 	for (const [group, list] of groups) {
