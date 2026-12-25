@@ -13,7 +13,7 @@
 // {code: "source"} for homebrew entries with the source of another file, and {code: "clash"} for homebrew that is not used.
 
 import {ABILITIES, DAMAGE_TYPES, SKILLS, entKey, parseUid} from "../util.js";
-import {classFeatureId, parseClassFeatureRef, parseSubclassFeatureRef, subclassFeatureId} from "./data-index.js";
+import {classFeatureId, parseClassFeatureRef, parseSubclassFeatureRef, sourceOf, subclassFeatureId} from "./data-index.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 const isObj = v => Boolean(v) && typeof v === "object" && !Array.isArray(v);
@@ -23,7 +23,7 @@ const MAX_ROWS = 300;
 const MAX_NAMES = 5;
 
 /** The entry kinds that the engine reads for a character. */
-export const CHECKED_KINDS = ["class", "subclass", "classFeature", "subclassFeature", "race", "subrace", "background", "feat", "optionalfeature", "spell", "item", "baseitem"];
+export const CHECKED_KINDS = ["class", "subclass", "classFeature", "subclassFeature", "race", "subrace", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "magicvariant"];
 
 /** A name for a comparison. Homebrew uses other apostrophes and spaces than the books. */
 export const plainName = s => lc(s).replace(/[\u2018\u2019\u0060\u00b4]/g, "'").replace(/\s+/g, " ").trim();
@@ -471,7 +471,10 @@ const KNOWN_FIELDS = new Set([
 	..."atomicPackContents barDimensions bonusProficiencyBonus bonusSavingThrowConcentration bonusSpellDamage capCargo capPassenger carryingCapacity classFeatures crew crewMax crewMin critThreshold curse customProperties detail1 detail2 dexterityMax firearm focus grantsLanguage grantsProficiency hasRefs poison poisonTypes reach reqAttuneAlt reqAttuneTags scfType seeAlsoDeck seeAlsoVehicle sentient shippingCost staff stealth tattoo tier travelCost valueRarity vehAc vehDmgThresh vehHp vehSpeed weightNote wondrous".split(" "),
 	..."armor arrow axe bolt bow bulletFirearm bulletSling cellEnergy club crossbow currencyConversion dagger hammer lance mace needleBlowgun net polearm rapier reload spear sword weapon".split(" "),
 ]);
-const isKnownField = k => KNOWN_FIELDS.has(k) || k.startsWith("_") || k.startsWith("foundry");
+/** A magic variant gives the fields of `inherits` to an item, so they have the same rules. */
+FORMS.magicvariant = forms({...COMMON, type: plain, requires: list(map), excludes: map, inherits: forms({...COMMON, ...ITEM, namePrefix: plain, nameSuffix: plain, source: plain})});
+const VARIANT_FIELDS = new Set("ammo barding excludes inherits lootTables namePrefix nameRemove nameSuffix propertyAdd propertyRemove requires valueExpression valueMult weightExpression weightMult".split(" "));
+const isKnownField = (k, kind) => KNOWN_FIELDS.has(k) || k.startsWith("_") || k.startsWith("foundry") || (kind === "magicvariant" && VARIANT_FIELDS.has(k));
 
 // --- The check ------------------------------------------------------------------------------------------
 
@@ -490,18 +493,25 @@ export function checkEntry (kind, ent, ctx = null) {
 		field = "_copy";
 		note("copy", ent._copyIssue);
 	}
-	const table = FORMS[kind];
-	let changed = false;
-	const out = [];
-	for (const [k, v] of Object.entries(ent)) {
-		const form = table.get(k);
-		field = k;
-		const next = form ? form(v, note, ctx?.for(ent)) : v;
-		if (next !== v) changed = true;
-		if (next !== undefined) out.push([k, next]);
-	}
-	if (notes.size) out.push(["_check", [...notes.values()]]);
-	return changed || notes.size ? Object.fromEntries(out) : ent;
+	/** Apply a table of forms. A table in it is for the fields of the object there, and a note names the inner field. */
+	const apply = (obj, table) => {
+		let changed = false;
+		const out = [];
+		for (const [k, v] of Object.entries(obj)) {
+			const form = table.get(k);
+			field = k;
+			let next = v;
+			// Only the check writes notes. Homebrew cannot bring its own.
+			if (k === "_check") next = undefined;
+			else if (form instanceof Map) next = isObj(v) ? apply(v, form) : map(v, note);
+			else if (form) next = form(v, note, ctx?.for(ent));
+			if (next !== v) changed = true;
+			if (next !== undefined) out.push([k, next]);
+		}
+		return changed ? Object.fromEntries(out) : obj;
+	};
+	const out = apply(ent, FORMS[kind]);
+	return notes.size ? {...out, _check: [...notes.values()]} : out;
 }
 
 /** Finds the entry that a name in the data means. `lists` has the entries by kind, before any content is blocked. */
@@ -593,13 +603,14 @@ export function checkData (lists) {
 		out[kind] = [];
 		for (const ent of lists[kind] || []) {
 			// Without a name and a source nothing can refer to the entry.
-			if (!isObj(ent) || typeof ent.name !== "string" || !ent.name || typeof ent.source !== "string" || !ent.source) {
+			if (!isObj(ent) || typeof ent.name !== "string" || !ent.name || typeof sourceOf(kind, ent) !== "string" || !sourceOf(kind, ent)) {
 				add(ent, kind, {code: "shape", field: "name"});
 				continue;
 			}
 			const checked = checkEntry(kind, ent, ctx);
 			for (const row of checked._check || []) add(ent, kind, row);
-			for (const k of Object.keys(ent)) if (!isKnownField(k)) add(ent, kind, {code: "field", field: k.slice(0, 80)});
+			const names = new Set([...Object.keys(ent), ...(kind === "magicvariant" && isObj(ent.inherits) ? Object.keys(ent.inherits) : [])]);
+			for (const k of names) if (!isKnownField(k, kind)) add(ent, kind, {code: "field", field: k.slice(0, 80)});
 			out[kind].push(checked);
 		}
 	}

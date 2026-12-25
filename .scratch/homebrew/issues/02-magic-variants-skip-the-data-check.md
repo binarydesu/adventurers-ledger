@@ -1,6 +1,6 @@
 # The data check does not read magic variants (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -30,3 +30,5 @@ Result: No note.
 2026-12-25:
 
 - This finding comes from the same work as ticket 01, by reading the code. Reproduce it first.
+- The missing note was real. The check now also covers `requires` and `excludes`, and the sheet names the finding.
+- The official data of 5etools 2.42.0 has 0 notes before and after.

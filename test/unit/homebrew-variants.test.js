@@ -10,6 +10,7 @@ import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
 import {DataService} from "../../server/datasvc.js";
 import {createIndex} from "../../shared/engine/data-index.js";
+import {basesFor} from "../../shared/engine/loot-generator.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";
 
@@ -83,4 +84,49 @@ test("the blocks of the admin and the source list use the source of a magic vari
 	const entry = res.sources.find(s => s.id === "HB");
 	assert.deepEqual([entry?.name, entry?.group, entry?.abbreviation, entry?.counts, entry?.monstersOnly], ["Test Brew", "homebrew", "TB", {magicvariant: 1}, false]);
 	assert.equal("magicvariant" in res.sources.find(s => s.id === "TST").counts, false);
+});
+
+/* The data check. */
+
+const rows = report => report.rows.map(r => [r.code, r.field, r.value, r.n]);
+
+test("the data check gives the same notes for `inherits` as for an item", async () => {
+	const values = {resist: ["fire", "unknown word"], conditionImmune: "charmed", charges: {a: 1}, weight: "3 lb.", mystery: 1};
+	const {report, idx} = await load([variant("Quiet Weapon", values)], {more: {item: [{name: "Quiet Ring", source: "HB", rarity: "rare", entries: ["A test."], ...values}]}});
+	const of = kind => rows({rows: report.rows.filter(r => r.kind === kind)});
+	assert.deepEqual(of("magicvariant"), [["shape", "charges", undefined, 1], ["field", "mystery", undefined, 1], ["value", "resist", "unknown word", 1]]);
+	assert.deepEqual(of("magicvariant"), of("item"));
+	assert.deepEqual(report.rows.find(r => r.kind === "magicvariant").names, ["Quiet Weapon"]);
+	// The sheet gets the known values, and it names the others.
+	const {sheet, warnings} = sheetWith(idx, "quiet weapon|hb");
+	assert.deepEqual([sheet.resist, sheet.inventory[0].name], [["fire"], "Quiet Dagger"]);
+	assert.deepEqual(warnings.filter(w => w.key === "warn.data").map(w => [w.params.name, w.params.field, w.params.value]), [["Quiet Dagger", "resist", "unknown word"], ["Quiet Dagger", "charges", ""]]);
+});
+
+test("the usual fields of a magic variant give no note", async () => {
+	const {report} = await load([variant("Quiet Weapon", {nameSuffix: " of Rest", nameRemove: "x", bonusWeapon: "+1", valueExpression: "[[value]] * 2", weightMult: 2, propertyAdd: ["T"], lootTables: ["A"], tier: "major"}, {excludes: {property: ["2H"]}, ammo: true})]);
+	assert.deepEqual(report, {total: 0, rows: []});
+});
+
+test("no wrong form of a field of a magic variant stops the check, the sheet or the treasure", async () => {
+	const BAD = ["text", 7, true, null, {}, [], [null], ["x"], [7], [{}], {a: null}, {choose: {from: "x"}}, {toString: 1, valueOf: 1}, {length: 3}];
+	const INNER = ["namePrefix", "nameSuffix", "source", "entries", "rarity", "reqAttune", "resist", "immune", "conditionImmune", "vulnerable", "ability", "modifySpeed", "property", "mastery", "type", "ac", "weight", "charges", "recharge", "attachedSpells", "bonusWeapon", "bonusAc", "light", "strength", "dmg1", "baseItem", "packContents", "containerCapacity", "toString", "constructor", "_check"];
+	const OUTER = ["inherits", "requires", "excludes", "type", "entries", "edition", "_check"];
+	const list = [];
+	for (const [i, bad] of BAD.entries()) {
+		for (const f of INNER) list.push(variant(`Odd${i} in ${f}`, {[f]: bad}, {source: "HB"}));
+		for (const f of OUTER) list.push(variant(`Odd${i} out ${f}`, {}, {source: "HB", [f]: bad}));
+	}
+	const {idx, problems, report} = await load(list);
+	assert.deepEqual(problems, []);
+	assert.ok(report.total > 30, `${report.total} notes`);
+	const own = [...idx.magicvariants].filter(([, v]) => v.name.startsWith("Odd"));
+	assert.equal(own.length, list.length);
+	for (const [key, v] of own) {
+		let sheet;
+		assert.doesNotThrow(() => (sheet = sheetWith(idx, key).sheet), v.name);
+		assert.equal(typeof sheet.inventory[0]?.name, "string", v.name);
+		assert.notEqual(typeof sheet.inventory[0].source, "object", v.name);
+		assert.doesNotThrow(() => basesFor(idx, v, "2024"), v.name);
+	}
 });
