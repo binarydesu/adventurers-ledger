@@ -1,6 +1,6 @@
 # A weapon filter with two properties never fits (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -39,3 +39,5 @@ The line numbers are for commit `a77d2c8`.
 
 - This ticket comes from a review of all of `shared/engine/evaluate.js`.
 - The probe used synthetic data and is not in the repository. Nobody checked this with real data yet.
+- Done: one function reads the filter for both places. A filter without a known category or property gives no weapon.
+- The test with real data is in `test/realdata/weapon-filters.test.js`. It has not run yet, so the question about the data stays open.
