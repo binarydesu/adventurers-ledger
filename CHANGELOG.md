@@ -7,17 +7,23 @@
 - A character that a player makes after an invite joins the party right away.
 - Any amount of homebrew goes from the DM to a new player. Before, the app stopped at 8 MB.
 - The DM can save the characters of the players as files.
-- The app knows the skills of homebrew books, for example Old Lore, Riddle and Hunting of The Lord of the Rings Roleplaying.
+- The DM can switch a party to the skills of The Lord of the Rings Roleplaying.
+- The app knows the skills of homebrew books. For a file that you have already, delete it and load it again.
+- In the hosted edition, the list of your homebrew files has a search, and you can delete several files at once.
 
 **Added**
 
 - The page "New character" asks for the party of an open invite. It takes the rules version and the allowed books of this party, and the new character joins it. You can also select no party. If the table is closed, the character stays, and the invite waits on the page "Parties".
 - The party page has the button "Save all characters" for the DM, and the menu of each character has "Save as a file". The private notes of the players are not in the files. A player loads a file with "Import" on the page "New character".
 - Skills of homebrew books are on the sheet, in the choices, in the favorites, in the effects and in the dice roller. The PDF sheet lists them beside the tools. Foundry VTT has no place for them, so the export leaves them out.
-- A character with a class of The Lord of the Rings Roleplaying has the skills of this book: Old Lore in the place of History, new skills such as Riddle, and Medicine with Intelligence. Arcana, Religion and Survival are not there.
+- The settings of a party have the switch "Variant of the rules". It shows when your data has the book The Lord of the Rings Roleplaying. Then all characters of the party have the skills of this book: Old Lore in the place of History, the skills Explore, Hunting and Travel in the place of Survival, the new skill Riddle, and Medicine with Intelligence. Arcana and Religion are not there. A character that gets such a skill from another book chooses one in its place.
+- Without this switch, a character with a class or a species of that book has the standard skills. Old Lore then counts as History, and Explore, Hunting and Travel count as Survival.
 
 **Changed**
 
+- Hosted edition: the homebrew files on the page "Game data" have a search, a box for each file and a box for all shown files. One button deletes the selected files. A long list scrolls in its own box.
+- The app keeps the skills of a homebrew file. Before, it dropped them when you loaded the file. So a file from before this version has its skills only after you load it again.
+- On the page "New character", the allowed sources stand below the class, the species and the background.
 - When the app does not apply a part of a character, a banner above the sheet says so until you confirm it. It comes back when the character gets another such part. The full list stays on the tab "Features".
 - Homebrew of the DM comes file by file. The page shows the progress, and after an interruption the next try goes on with the rest.
 

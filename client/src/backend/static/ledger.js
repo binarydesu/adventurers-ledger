@@ -20,7 +20,7 @@ export const MAX_PARTIES = 100;
 const MAX_CHARACTER_BYTES = 1.5 * 1024 * 1024;
 const PROFILE = "profile0";
 /** What a backup file has of a party besides its id and its times. */
-const CONTENT = ["notes", "treasury", "loot", "encounters", "playersAddItems", "leveling"];
+const CONTENT = ["notes", "treasury", "loot", "encounters", "playersAddItems", "leveling", "variant"];
 const ROUTES_RE = /^\/api\/(data|characters|parties)(\/|$)/;
 /** A list names an uploaded picture by the start of its hash. The pages get the picture itself from `pictures`. */
 export const MARK_LENGTH = 32;
@@ -292,7 +292,7 @@ export class Ledger {
 				// The route checks the change and tells the players. The members and their keys stay, and with members also the
 				// rules version.
 				const {name, sourcePolicy, ruleset} = rules;
-				await this.handle(this.me, "PUT", `/api/parties/${p.id}`, {name, sourcePolicy, ...(old.members.length ? {} : {ruleset}), playersAddItems: content.playersAddItems !== false, leveling: content.leveling ?? null});
+				await this.handle(this.me, "PUT", `/api/parties/${p.id}`, {name, sourcePolicy, ...(old.members.length ? {} : {ruleset}), playersAddItems: content.playersAddItems !== false, leveling: content.leveling ?? null, variant: content.variant ?? null});
 				for (const k of ["notes", "loot", "encounters"]) {
 					if (content[k]) old[k] = content[k];
 					else delete old[k];

@@ -165,7 +165,7 @@ test("party roles: members cannot act as DM; secrets and hidden combatants stay 
 	assert.equal((await bob.req("POST", "/api/parties/join", {body: {code: "AAAAAAAA", characterId: bobChar.id}})).status, 404);
 	// A new character asks first what the party allows.
 	const looked = await bob.req("POST", "/api/parties/look", {body: {code: party.inviteCode.toLowerCase()}});
-	assert.deepEqual(looked.data, {party: {name: "Table", ruleset: "2024", sourcePolicy: party.sourcePolicy}});
+	assert.deepEqual(looked.data, {party: {name: "Table", ruleset: "2024", sourcePolicy: party.sourcePolicy, variant: null}});
 	assert.equal((await bob.req("POST", "/api/parties/look", {body: {code: "AAAAAAAA"}})).status, 404);
 	assert.equal((await bob.req("POST", "/api/parties/look", {body: {code: "no"}})).status, 400);
 	const joined = await bob.req("POST", "/api/parties/join", {body: {code: party.inviteCode, characterId: bobChar.id}});
@@ -174,6 +174,13 @@ test("party roles: members cannot act as DM; secrets and hidden combatants stay 
 	// DM-only actions
 	assert.equal((await bob.req("PUT", `/api/parties/${party.id}`, {body: {name: "Mine now"}})).status, 403);
 	assert.equal((await bob.req("PUT", `/api/parties/${party.id}/initiative`, {body: {initiative: {combatants: []}}})).status, 403);
+	// A variant of the rules
+	const variantOf = async variant => (await alice.req("PUT", `/api/parties/${party.id}`, {body: {variant}})).data.party?.variant;
+	assert.equal(await variantOf("tlotrr"), "tlotrr");
+	assert.equal((await bob.req("GET", `/api/parties/${party.id}`)).data.party.variant, "tlotrr");
+	for (const bad of ["constructor", 5, {}]) assert.equal((await alice.req("PUT", `/api/parties/${party.id}`, {body: {variant: bad}})).status, 400);
+	assert.equal(await variantOf(undefined), "tlotrr", "a change of another field keeps it");
+	assert.equal(await variantOf(null), null);
 	// DM can see the member's character and change its play state, but not its build
 	assert.equal((await alice.req("GET", `/api/characters/${bobChar.id}`)).status, 200);
 	assert.equal((await alice.req("PATCH", `/api/characters/${bobChar.id}/state`, {body: {state: {hp: {current: 3, temp: 0}}}})).status, 200);

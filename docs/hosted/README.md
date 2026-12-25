@@ -56,7 +56,7 @@ To move to another browser, save the file, open the page there and load the file
 
 ## Homebrew
 
-Add homebrew files in the 5etools format on the page "Game data". There are three ways:
+Add homebrew files in the 5etools format on the page "Game data". The list of your files has a search. You can select several files, or all that the list shows, and delete them together. There are three ways to add files:
 
 - Choose files on your device.
 - Enter the address of one `.json` file. The link of a file on GitHub works too.

@@ -15,7 +15,7 @@ import {assertAllowedHost as guardAllowedHost} from "./data/net-guard.js";
 /** Source ids that are always treated as official, even before any data was loaded. */
 const KNOWN_OFFICIAL = new Set(Object.keys(SOURCE_NAMES).map(s => s.toLowerCase()));
 
-const BREW_PROPS = ["class", "subclass", "classFeature", "subclassFeature", "race", "subrace", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "magicvariant", "monster", "language", "condition"];
+const BREW_PROPS = ["class", "subclass", "classFeature", "subclassFeature", "race", "subrace", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "magicvariant", "monster", "language", "condition", "skill"];
 export const HOMEBREW_MAX_FILES = 100;
 // The largest file of the public homebrew list has 39 sources.
 const HOMEBREW_MAX_SOURCES = 50;

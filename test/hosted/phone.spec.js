@@ -22,9 +22,14 @@ for (const width of WIDTHS) {
 		await page.goto(`${PAGE}#/data`);
 		const brews = page.getByTestId("homebrew");
 		await brews.locator("input[type=file]").setInputFiles([json(`The Handbook ${LONG}`, BREW), json("Dungeons of Testheim In Search of the Smuggler's Secrets", small(1)), json("Testlands Sagas", small(2))]);
-		await expect(brews.getByRole("button", {name: /^Delete/})).toHaveCount(3);
+		await expect(brews.getByRole("button", {name: /^Delete ./})).toHaveCount(3);
 		await expect(brews.getByRole("button", {name: "Add homebrew files"})).toBeEnabled();
 		await check("game data");
+		await brews.getByLabel("Select all (3)").check();
+		await brews.getByRole("button", {name: "Delete", exact: true}).click();
+		await expect(page.getByRole("dialog").locator("li")).toHaveCount(3);
+		await check("delete homebrew files");
+		await page.getByRole("dialog").getByRole("button", {name: "Cancel"}).click();
 
 		await walkPages(page, check, PAGE);
 		await done();

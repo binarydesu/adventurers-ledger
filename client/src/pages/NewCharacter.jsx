@@ -11,7 +11,7 @@ import {fill} from "@shared/engine/decisions.js";
 import {randomName} from "@shared/engine/generators.js";
 import {entKey} from "@shared/util.js";
 import {classKey} from "@shared/engine/data-index.js";
-import {computeSummary} from "../lib/character.js";
+import {computeSummary, effectivePolicy} from "../lib/character.js";
 import {sourceText} from "../lib/source-text.js";
 import {STATIC} from "../lib/edition.js";
 import {importCharacterFile, importReportMessage} from "./Roster.jsx";
@@ -42,7 +42,7 @@ export function NewCharacterPage () {
 	}, []);
 	// The user opened an invite and had no character for it. The new one joins this party.
 	const [invite] = useState(waitingInvite.get);
-	const [invited, setInvited] = useState(null); // {name, ruleset, sourcePolicy} or {error}
+	const [invited, setInvited] = useState(null); // {name, ruleset, sourcePolicy, variant} or {error}
 	const player = usePlayerName();
 	useEffect(() => {
 		let live = true;
@@ -63,12 +63,12 @@ export function NewCharacterPage () {
 	useEffect(() => {
 		if (!partyId) return setPartyPolicy(null);
 		if (partyId === INVITE) {
-			setPartyPolicy(invited.sourcePolicy);
+			setPartyPolicy(effectivePolicy(null, invited));
 			setRuleset(invited.ruleset);
 			return;
 		}
 		get(`/api/parties/${partyId}`).then(r => {
-			setPartyPolicy(r.party.sourcePolicy);
+			setPartyPolicy(effectivePolicy(null, r.party));
 			setRuleset(r.party.ruleset);
 		}).catch(() => setPartyPolicy(null));
 	}, [partyId, invited]);
@@ -175,15 +175,6 @@ export function NewCharacterPage () {
 				<div className="field grow"><label htmlFor="nc-name">{t("details.name")}</label><input id="nc-name" type="text" value={name} maxLength={80} onChange={e => setName(e.target.value)} placeholder={method === "guided" ? "" : t("details.randomName")} /></div>
 				{method !== "guided" ? <div className="field"><label htmlFor="nc-level">{t("new.level")}</label><IntField id="nc-level" min={1} max={20} value={level} onCommit={setLevel} /></div> : null}
 			</div>
-			{partyId ? null : <details className="mb" data-testid="own-sources">
-				<summary>{sourcesText(t, ownPolicy)}</summary>
-				<p className="small muted">{t("sources.newHint")}</p>
-				<SourcePicker policy={ownPolicy} ruleset={ruleset} onChange={next => {
-					setOwnPolicy(next);
-					setLock({cls: "", species: "", bg: ""});
-				}} />
-				{problem ? <p className="small text-danger" role="status">{problem}</p> : null}
-			</details>}
 			{method === "quick" || method === "random" ? <div className="row mb">
 				<select value={lock.cls} onChange={e => setLock({...lock, cls: e.target.value})} aria-label={t("builder.step.class")}>
 					<option value="">{method === "random" ? t("new.anyClass") : `${t("builder.step.class")}...`}</option>
@@ -199,6 +190,15 @@ export function NewCharacterPage () {
 				</select>
 			</div> : null}
 			{method === "random" ? <label className="row small mb" style={{fontWeight: 400}}><input type="checkbox" checked={roll} onChange={e => setRoll(e.target.checked)} /> {t("new.rollStats")}</label> : null}
+			{partyId ? null : <details className="mb" data-testid="own-sources">
+				<summary>{sourcesText(t, ownPolicy)}</summary>
+				<p className="small muted">{t("sources.newHint")}</p>
+				<SourcePicker policy={ownPolicy} ruleset={ruleset} onChange={next => {
+					setOwnPolicy(next);
+					setLock({cls: "", species: "", bg: ""});
+				}} />
+				{problem ? <p className="small text-danger" role="status">{problem}</p> : null}
+			</details>}
 			<button className="btn btn-primary" disabled={busy || asking || Boolean(problem) || (method === "quick" && (!lock.cls || !lock.species || !lock.bg))} onClick={create}>{busy ? t("common.saving") : t("new.create")}</button>
 		</div></div>
 	</div>;

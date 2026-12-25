@@ -846,7 +846,7 @@ input[aria-invalid="true"] { border-color: var(--c-danger); }
 	.sheet-name { font-size: 22px; }
 	.cards { grid-template-columns: minmax(0, 1fr); }
 	main, .page__main { padding-left: 8px; padding-right: 8px; }
-	.table:not(.flist__table):not(.inv-table):not(.spell-table):not(.own-brews) { display: block; overflow-x: auto; }
+	.table:not(.flist__table):not(.inv-table):not(.spell-table) { display: block; overflow-x: auto; }
 	.action-bar { margin-left: -8px; margin-right: -8px; border-radius: 0; }
 }
 @media (max-width: 480px) {
@@ -1020,10 +1020,11 @@ html.night .icon-btn[data-tip]:hover::after, html.night .icon-btn[data-tip]:focu
 .icon-row { display: flex; gap: 4px; flex-wrap: wrap; }
 .card .icon-btn { min-width: 30px; min-height: 30px; padding: 3px 5px; }
 
-/* The homebrew files in this browser: the name takes the space that the button leaves. */
-.own-brews { width: 100%; }
-.own-brews td { overflow-wrap: anywhere; }
-.own-brews td.right { width: 1%; }
+/* The homebrew files in this browser. A long list scrolls in its box, so the buttons below it stay near. */
+.own-brews__list { list-style: none; margin: 4px 0 0; padding: 0; max-height: 420px; overflow-y: auto; }
+.own-brews__list li { display: flex; align-items: center; gap: 8px; padding: 0 6px 0 0; border-bottom: 1px solid var(--c-border-row); }
+.own-brews__list li.selected { background: var(--c-select); }
+.own-brews__list .brew-check { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 /* ---------- Homebrew: the files on the server and the bar for the selected ones ---------- */
 .brew-search { width: 100%; max-width: 360px; margin-bottom: 6px; }

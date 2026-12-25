@@ -20,7 +20,7 @@ import {packParts} from "./packs.js";
 import {healingDice, weaponAmmo} from "./consumables.js";
 import {activeEffects, conditionRules, effectValues, rollMods} from "./roll-mods.js";
 import {plainName} from "./data-check.js";
-import {skillOf, skillsOf} from "./skills.js";
+import {skillsOf} from "./skills.js";
 import {ownDefenses} from "./own-defenses.js";
 
 const lc = s => String(s ?? "").toLowerCase();
@@ -82,6 +82,12 @@ const dataNumber = v => (["number", "string"].includes(typeof v) && Number.isFin
 const dieFaces = die => Number(String(die).split("d")[1]) || 0;
 const FOR_A_TIME = /\b(while|until|as a reaction|bonus action|for (the next )?(\d+|one|a) (minute|hour|round|turn)s?)\b/i;
 
+/** An option with `was` also takes the answers with its older names. */
+function currentName (options) {
+	const names = new Map((options || []).flatMap(o => (o.was || []).map(w => [String(w), String(o.value)])));
+	return v => names.get(v) ?? v;
+}
+
 export class Evaluation {
 	constructor (char, idx, opts = {}) {
 		this.char = char || {};
@@ -99,7 +105,7 @@ export class Evaluation {
 		this.spellGrants = [];
 		this.listSpells = new Map();
 		this.prof = {skills: new Map(), saves: new Set(), armor: new Set(), weapons: new Set(), weaponNames: new Set(), weaponFilters: [], tools: new Set(), languages: new Set()};
-		this.skills = skillsOf(this.char, idx?.skills);
+		this.skills = skillsOf(this.char, idx?.skills, opts.sourcePolicy?.variant);
 		this.resist = new Set();
 		this.immune = new Set();
 		this.conditionImmune = new Set();
@@ -151,7 +157,8 @@ export class Evaluation {
 		switch (def.type) {
 			case "pick": {
 				const count = def.count ?? 1;
-				const arr = Array.isArray(raw) ? [...new Set(raw.map(prim))].filter(v => v != null && optionValues.has(v)).slice(0, count) : [];
+				const now = currentName(def.options);
+				const arr = Array.isArray(raw) ? [...new Set(raw.map(prim).map(now))].filter(v => v != null && optionValues.has(v)).slice(0, count) : [];
 				value = arr;
 				missing = arr.length < Math.min(count, def.options.length);
 				break;
@@ -434,9 +441,14 @@ export class Evaluation {
 	// ---------------------------------------------------------------------------------------------
 	// Grant parsing (5etools proficiency / ability / spell structures)
 
+	skillOption (s) {
+		const was = this.skills.was(s);
+		return {value: s, label: displayName(s), labelKey: `skill.${s}`, ...(was.length ? {was} : {})};
+	}
+
 	skillOptions (from) {
-		const list = from ? [...new Set(from.map(s => this.skills.find(s)).filter(Boolean))] : this.skills.list;
-		return list.map(s => ({value: s, label: displayName(s), labelKey: `skill.${s}`}));
+		const list = from ? [...new Set(from.flatMap(s => this.skills.all(s)))] : this.skills.list;
+		return list.map(s => this.skillOption(s));
 	}
 
 	languageOptions (kind) {
@@ -554,6 +566,10 @@ export class Evaluation {
 			else if (k === "anyTool") pick("choice.tool", Number(v) || 1, this.toolOptionList("any"));
 			else if (k === "other" || k === "anyLanguage") {
 				if (k === "anyLanguage") pick("choice.language", Number(v) || 1, this.languageOptions());
+			} else if ((v === true || typeof v === "number") && kind === "skill" && this.skills.all(k).length !== 1 && this.skills.replaces(k)) {
+				// The variant of the party has no such skill. The player chooses among the ones in its place, or any other one.
+				const instead = this.skills.all(k);
+				(this.choose({id: `${idPrefix}:skill:instead:${slug(k)}`, type: "pick", labelKey: "choice.skills", params: {count: 1}, count: 1, options: this.skillOptions(instead.length ? instead : null), origin}) || []).forEach(grant);
 			} else if (v === true || typeof v === "number") grant(k);
 		}
 	}
@@ -581,7 +597,7 @@ export class Evaluation {
 		(obj.choose || []).forEach((ch, i) => {
 			const options = [];
 			for (const f of ch.from || []) {
-				if (f === "anySkill") options.push(...this.skillOptions().map(o => ({...o, value: `skill:${o.value}`})));
+				if (f === "anySkill") options.push(...this.skillOptions().map(o => ({...o, value: `skill:${o.value}`, ...(o.was ? {was: o.was.map(w => `skill:${w}`)} : {})})));
 				else if (f === "anyTool") options.push(...this.toolOptionList("any").map(o => ({value: `tool:${o.value}`, label: o.label})));
 				else if (f === "anyLanguage") options.push(...this.languageOptions().map(o => ({value: `language:${o.value}`, label: o.label})));
 			}
@@ -1567,7 +1583,7 @@ export class Evaluation {
 	poolValue (id, options, limit) {
 		const raw = this.char.pools?.[id];
 		const allowed = new Set(options.map(o => String(o.value)));
-		const arr = Array.isArray(raw) ? [...new Set(raw.map(String))].filter(v => allowed.has(v)) : [];
+		const arr = Array.isArray(raw) ? [...new Set(raw.map(String).map(currentName(options)))].filter(v => allowed.has(v)) : [];
 		if (arr.length > limit) this.warn("warn.poolOver", {pool: id, limit});
 		return arr;
 	}
@@ -1805,7 +1821,7 @@ export class Evaluation {
 		for (const g of this.expertiseGrants) expertiseCount += g.count;
 		const proficientSkills = [...this.prof.skills.keys()];
 		const makePool = (id, limit, from, anySkill = false) => {
-			const opts = (anySkill && from ? from : proficientSkills.filter(s => !from || from.includes(s))).map(s => ({value: s, label: displayName(s), labelKey: `skill.${s}`}));
+			const opts = (anySkill && from ? from : proficientSkills.filter(s => !from || from.includes(s))).map(s => this.skillOption(s));
 			const value = this.poolValue(id, opts, limit);
 			this.pools.push({id, kind: "expertise", labelKey: "pool.expertise", limit, options: opts, value});
 			value.forEach(s => this.addSkill(s, 2));
@@ -1878,7 +1894,7 @@ export class Evaluation {
 		const skills = {};
 		// Another skill shows only with a proficiency, or with a custom modifier or an effect.
 		const changed = [...(this.char.customModifiers || []), ...(this.char.effects || []).flatMap(e => e?.changes || [])]
-			.map(c => (String(c?.target).startsWith("skill.") ? skillOf(c.target.slice(6), this.idx?.skills) : null)).filter(Boolean);
+			.map(c => (String(c?.target).startsWith("skill.") ? this.skills.find(c.target.slice(6)) : null)).filter(Boolean);
 		const more = [...new Set([...this.prof.skills.keys(), ...changed])].filter(sk => !this.skills.list.includes(sk));
 		for (const sk of more.length ? [...this.skills.list, ...more].sort() : this.skills.list) {
 			const ab = this.skills.abilityOf(sk);
@@ -1888,7 +1904,7 @@ export class Evaluation {
 				if (remarkable && ["str", "dex", "con"].includes(ab)) bonus = Math.ceil(pb / 2);
 				else if (jack) bonus = Math.floor(pb / 2);
 			}
-			const total = this.mod[ab] + bonus + itemCheckBonus + sumArr(this.customMods(`skill.${sk}`)) + sumArr(this.customMods("check")) + d20Penalty;
+			const total = this.mod[ab] + bonus + itemCheckBonus + sumArr([sk, ...this.skills.was(sk)].flatMap(name => this.customMods(`skill.${name}`))) + sumArr(this.customMods("check")) + d20Penalty;
 			skills[sk] = {ability: ab, prof: level, total};
 		}
 		const passiveBonus = this.hasEffect(r => r.passive).reduce((a, e) => a + e.rule.passive, 0);

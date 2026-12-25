@@ -183,9 +183,9 @@ export async function listBrews () {
 	return [...known];
 }
 
-export async function deleteBrew (id) {
+export async function deleteBrews (ids) {
 	known = null;
-	await removeBrew(id);
+	for (const id of ids) await removeBrew(id);
 }
 
 /** Store a homebrew file. The checks are the ones of an upload in the server edition, and only the parts that the app uses stay. */

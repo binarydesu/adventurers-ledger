@@ -1528,6 +1528,38 @@ test("homebrew: the data check tells the uploader and the player what the app ca
 	}
 });
 
+test("party settings: the DM chooses a variant of the rules, and every sheet of the party follows", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const call = async (method, path, data) => (await page.request[method](`/api${path}`, {headers, data})).json();
+	const skill = [["Old Lore", "int"], ["Riddle", "int"], ["Explore", "wis"], ["Hunting", "wis"], ["Travel", "wis"]].map(([name, ability]) => ({name, source: "TLotRR", ability, entries: ["x"]}));
+	const {homebrew} = await call("post", "/homebrew", {name: "Ring Test", json: JSON.stringify({_meta: {sources: [{json: "TLotRR", abbreviation: "RT", full: "Ring Test"}], edition: "one"}, skill, race: [{name: "Ringfolk", source: "TLotRR", edition: "one", size: ["M"], speed: 30, entries: ["x"]}]})});
+	const {party} = await call("post", "/parties", {name: "Ring Group", ruleset: "2024"});
+	const {character} = await call("post", "/characters", {data: {schema: 1, name: "Ring Hero", ruleset: "2024", species: {key: "testling|tst"}, levels: [{class: "fighter|tst", hp: 10}]}});
+	await call("post", "/parties/join", {partyId: party.id, characterId: character.id});
+	const skills = page.locator(".skill-list li");
+	try {
+		await expect.poll(async () => (await (await page.request.get("/api/data/compendium")).text()).includes("Old Lore")).toBe(true);
+		await page.goto(`/#/c/${character.id}/sheet`);
+		await page.reload();
+		await expect(page.locator(".sheet-name")).toHaveText("Ring Hero");
+		await expect(skills.filter({hasText: "History"})).toBeVisible();
+		await expect(skills.filter({hasText: "Old Lore"})).toHaveCount(0);
+		await page.goto(`/#/party/${party.id}/settings`);
+		await page.getByLabel("Variant of the rules").selectOption({label: "The Lord of the Rings Roleplaying"});
+		await page.getByRole("button", {name: "Save", exact: true}).click();
+		await expect(page.getByText("Saved").first()).toBeVisible();
+		await page.goto(`/#/party/${party.id}`);
+		await expect(page.getByTestId("party-variant")).toHaveText("The Lord of the Rings Roleplaying");
+		await page.goto(`/#/c/${character.id}/sheet`);
+		await expect(skills.filter({hasText: "Old Lore"})).toBeVisible();
+		await expect(skills.filter({hasText: "History"})).toHaveCount(0);
+	} finally {
+		await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers});
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+		await page.request.delete(`/api/characters/${character.id}`, {headers});
+	}
+});
+
 test("builder: a species from a list of traits, and options from the game master", async () => {
 	const headers = {"X-Requested-With": "ledger"};
 	const trait = (name, text) => ({name, source: "KinBook", featureType: ["KIN"], entries: [text]});

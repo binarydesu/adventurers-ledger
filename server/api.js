@@ -12,6 +12,7 @@ import {newId, isId} from "./store.js";
 import {DataError} from "./data/sanitize.js";
 import {HOMEBREW_MAX_FILES} from "./datasvc.js";
 import {crToNumber} from "../shared/util.js";
+import {readVariant} from "../shared/engine/curated.js";
 import {SOURCE_ID_RE} from "../shared/engine/sources.js";
 import {addCombatants, isRunning, readInit, setInits, EMPTY_INITIATIVE} from "../shared/initiative.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
@@ -639,6 +640,7 @@ export function registerApi (router, deps) {
 			sourcePolicy: party.sourcePolicy,
 			playersAddItems: party.playersAddItems !== false,
 			leveling: party.leveling || null,
+			variant: readVariant(party.variant),
 			dm: usernameOf(party.dmId),
 			dmId: party.dmId,
 			role,
@@ -707,7 +709,10 @@ export function registerApi (router, deps) {
 		const {party} = getParty(ctx, ctx.params.id, {dm: true});
 		const body = await readJson(ctx.req);
 		if (body.playersAddItems != null && typeof body.playersAddItems !== "boolean") throw new HttpError(400, "invalid", "playersAddItems must be true or false");
+		if (body.variant != null && !readVariant(body.variant)) throw new HttpError(400, "invalid", "Unknown variant of the rules");
 		if (body.name != null) party.name = strField(body.name, 80, "name", {required: true});
+		if (body.variant) party.variant = body.variant;
+		else if (body.variant === null) delete party.variant;
 		if (body.playersAddItems != null) party.playersAddItems = body.playersAddItems;
 		if (body.leveling !== undefined) {
 			const leveling = checkedLeveling(body.leveling);
@@ -761,8 +766,8 @@ export function registerApi (router, deps) {
 		const user = requireUser(ctx);
 		limit(`look:${user.id}`, 10, 15 * 60e3);
 		limit(`look-ip:${ctx.ip}`, 30, 15 * 60e3);
-		const {name, ruleset, sourcePolicy} = partyOfCode((await readJson(ctx.req)).code);
-		sendJson(ctx.res, 200, {party: {name, ruleset, sourcePolicy}});
+		const {name, ruleset, sourcePolicy, variant} = partyOfCode((await readJson(ctx.req)).code);
+		sendJson(ctx.res, 200, {party: {name, ruleset, sourcePolicy, variant: readVariant(variant)}});
 	});
 
 	router.add("POST", "/api/parties/join", async ctx => {

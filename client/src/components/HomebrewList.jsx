@@ -4,7 +4,8 @@ import {useEffect, useState} from "react";
 import {post, put, del} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
-import {Confirm, Icon, IconButton, Modal} from "./ui.jsx";
+import {BrewBar, BrewSearch, DeleteBrews, useBrewSelection} from "./BrewSelection.jsx";
+import {Confirm, Icon, IconButton} from "./ui.jsx";
 import {FindingsDialog} from "./Findings.jsx";
 
 /** Height of the page menu, which sticks to the top of the window. It can take two lines. */
@@ -20,15 +21,13 @@ function useMenuHeight () {
 	return height;
 }
 
-const searchText = b => [b.name, b.uploadedBy, ...b.sources.flatMap(s => [s.json, s.abbreviation, s.full])].join("\n").toLowerCase();
+const searchText = b => [b.name, b.uploadedBy, ...b.sources.flatMap(s => [s.json, s.abbreviation, s.full])].join("\n");
 const sourceIds = b => b.sources.map(s => s.json).join(", ");
 
 export function HomebrewList ({list, isAdmin, reload}) {
 	const t = useT();
 	const {toast, loadData} = useApp();
 	const menuHeight = useMenuHeight();
-	const [search, setSearch] = useState("");
-	const [picked, setPicked] = useState(() => new Set());
 	const [askMany, setAskMany] = useState(null);
 	const [askOne, setAskOne] = useState(null);
 	const [showFindings, setShowFindings] = useState(null);
@@ -36,25 +35,10 @@ export function HomebrewList ({list, isAdmin, reload}) {
 	const [busy, setBusy] = useState(false);
 
 	const mayManage = b => b.mine || isAdmin;
-	const needle = search.trim().toLowerCase();
-	const shown = needle ? list.filter(b => searchText(b).includes(needle)) : list;
-	const selectable = list.some(mayManage);
-	const shownOwn = shown.filter(mayManage);
-	// A file that is gone from the list is gone from the selection too.
-	const selected = list.filter(b => mayManage(b) && picked.has(b.id));
-	const hidden = selected.filter(b => !shown.includes(b)).length;
-	const allShown = shownOwn.length > 0 && shownOwn.every(b => picked.has(b.id));
-	const someShown = shownOwn.some(b => picked.has(b.id));
+	const selection = useBrewSelection(list, searchText, mayManage);
+	const {shown, selected, selectable, pick} = selection;
 	const canSwitch = off => selected.some(b => !b.quarantined && Boolean(b.disabled) !== off);
 
-	const pick = (ids, on) => setPicked(before => {
-		const next = new Set(before);
-		for (const id of ids) {
-			if (on) next.add(id);
-			else next.delete(id);
-		}
-		return next;
-	});
 	const refresh = () => reload().catch(e => toast(e.message, "error"));
 
 	/** Delete, switch off or switch on several files with one request. */
@@ -84,27 +68,13 @@ export function HomebrewList ({list, isAdmin, reload}) {
 
 	// An empty list keeps the rest of the page: a failure of the last action must stay in sight.
 	return <div>
-		{list.length ? <input type="search" className="brew-search" placeholder={t("brew.search")} aria-label={t("brew.search")} value={search} onChange={e => setSearch(e.target.value)} /> : null}
+		{list.length ? <BrewSearch selection={selection} /> : null}
 		{selectable || failed.length ? <div className="brew-sticky" style={{top: menuHeight}}>
-			{selectable ? <div className="brew-bar" role="group" aria-label={t("brew.selection")}>
-				<label className="brew-check">
-					<input type="checkbox" checked={allShown} disabled={busy || !shownOwn.length}
-						ref={el => {
-							if (el) el.indeterminate = someShown && !allShown;
-						}}
-						onChange={() => pick(shownOwn.map(b => b.id), !allShown)} />
-					<span>{t(needle ? "brew.selectShown" : "brew.selectAll", {n: shownOwn.length})}</span>
-				</label>
-				<span className="brew-bar__count small">
-					<span role="status">{hidden ? t("brew.selectedHidden", {n: selected.length, hidden}) : t("brew.selected", {n: selected.length})}</span>
-					{selected.length ? <button type="button" className="btn btn-sm btn-link" onClick={() => setPicked(new Set())}>{t("brew.clearSelection")}</button> : null}
-				</span>
-				<span className="brew-bar__actions">
-					<button type="button" className="btn btn-sm" disabled={busy || !canSwitch(false)} onClick={() => changeMany("enable", selected)}><Icon name="eye" size={14} /> {t("brew.switchOn")}</button>
-					<button type="button" className="btn btn-sm" disabled={busy || !canSwitch(true)} onClick={() => changeMany("disable", selected)}><Icon name="eyeoff" size={14} /> {t("brew.switchOff")}</button>
-					<button type="button" className="btn btn-sm btn-danger" disabled={busy || !selected.length} onClick={() => setAskMany(selected)}><Icon name="trash" size={14} /> {t("common.delete")}</button>
-				</span>
-			</div> : null}
+			{selectable ? <BrewBar selection={selection} busy={busy}>
+				<button type="button" className="btn btn-sm" disabled={busy || !canSwitch(false)} onClick={() => changeMany("enable", selected)}><Icon name="eye" size={14} /> {t("brew.switchOn")}</button>
+				<button type="button" className="btn btn-sm" disabled={busy || !canSwitch(true)} onClick={() => changeMany("disable", selected)}><Icon name="eyeoff" size={14} /> {t("brew.switchOff")}</button>
+				<button type="button" className="btn btn-sm btn-danger" disabled={busy || !selected.length} onClick={() => setAskMany(selected)}><Icon name="trash" size={14} /> {t("common.delete")}</button>
+			</BrewBar> : null}
 			{failed.length ? <div className="alert alert-warning brew-failed" role="alert">
 				<div className="brew-failed__head"><b>{t("brew.failed.title")}</b><button type="button" className="plain-btn" aria-label={t("common.close")} onClick={() => setFailed([])}>{"✕"}</button></div>
 				<ul>{failed.map(f => <li key={f.id}>{t("brew.failed.line", {name: f.name || f.id, reason: t(`brew.failed.${f.reason}`)})}</li>)}</ul>
@@ -113,9 +83,9 @@ export function HomebrewList ({list, isAdmin, reload}) {
 		{shown.length ? <table className={selectable ? "table brew-table brew-table--select" : "table brew-table"}><tbody>{shown.map(b => {
 			const own = mayManage(b);
 			const boxId = `brew-${b.id}`;
-			return <tr key={b.id} className={[b.disabled ? "row--off" : "", own && picked.has(b.id) ? "selected" : ""].join(" ").trim() || undefined}>
+			return <tr key={b.id} className={[b.disabled ? "row--off" : "", own && selection.has(b) ? "selected" : ""].join(" ").trim() || undefined}>
 				{selectable ? <td className="brew-cell-check">{own ? <label className="brew-check">
-					<input type="checkbox" id={boxId} aria-label={t("brew.selectOne", {name: b.name})} checked={picked.has(b.id)} disabled={busy} onChange={e => pick([b.id], e.target.checked)} />
+					<input type="checkbox" id={boxId} aria-label={t("brew.selectOne", {name: b.name})} checked={selection.has(b)} disabled={busy} onChange={e => pick([b.id], e.target.checked)} />
 				</label> : null}</td> : null}
 				<td className="brew-cell-main">
 					{own ? <label className="brew-name" htmlFor={boxId}><b>{b.name}</b></label> : <span className="brew-name"><b>{b.name}</b></span>}
@@ -152,16 +122,10 @@ export function HomebrewList ({list, isAdmin, reload}) {
 			await refresh();
 			setTimeout(loadData, 1500);
 		}} /> : null}
-		{askMany ? <Modal title={t("brew.delete.title")} onClose={() => setAskMany(null)} footer={<>
-			<button className="btn" onClick={() => setAskMany(null)}>{t("common.cancel")}</button>
-			<button className="btn btn-danger" onClick={() => {
-				const files = askMany;
-				setAskMany(null);
-				changeMany("delete", files);
-			}}>{t("brew.delete.button", {n: askMany.length})}</button>
-		</>}>
-			<p>{t("brew.delete.confirm")}</p>
-			<ul className="brew-delete-list">{askMany.map(b => <li key={b.id}><b>{b.name}</b> <span className="small muted">{sourceIds(b)}</span></li>)}</ul>
-		</Modal> : null}
+		{askMany ? <DeleteBrews files={askMany} idsOf={sourceIds} text={t("brew.delete.confirm")} onNo={() => setAskMany(null)} onYes={() => {
+			const files = askMany;
+			setAskMany(null);
+			changeMany("delete", files);
+		}} /> : null}
 	</div>;
 }
