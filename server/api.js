@@ -12,6 +12,7 @@ import {newId, isId} from "./store.js";
 import {DataError} from "./data/sanitize.js";
 import {HOMEBREW_MAX_FILES} from "./datasvc.js";
 import {crToNumber} from "../shared/util.js";
+import {SOURCE_ID_RE} from "../shared/engine/sources.js";
 import {addCombatants, isRunning, readInit, setInits, EMPTY_INITIATIVE} from "../shared/initiative.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
 import {registerNotes} from "./notes.js";
@@ -21,8 +22,6 @@ import {registerEncounters} from "./encounters.js";
 import {websiteOfSource, cleanWebsiteUrl} from "./website.js";
 import {registerBackupApi} from "./backup-api.js";
 
-// Source ids as in 5etools and homebrew (same rule as for homebrew uploads).
-const POLICY_SOURCE_RE = /^[A-Za-z0-9_\-.:'() ]{1,80}$/;
 // Control characters and bidirectional overrides have no place in entry names.
 const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
 
@@ -1051,7 +1050,7 @@ export function registerApi (router, deps) {
 		const kinds = new Set(["class", "subclass", "race", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "monster"]);
 		const sourceId = x => {
 			const v = strField(x, 80, "source", {required: true});
-			if (!POLICY_SOURCE_RE.test(v)) throw new HttpError(400, "invalid", "Invalid source id");
+			if (!SOURCE_ID_RE.test(v)) throw new HttpError(400, "invalid", "Invalid source id");
 			return v;
 		};
 		const sources = [...new Set(body.sources.map(sourceId))];

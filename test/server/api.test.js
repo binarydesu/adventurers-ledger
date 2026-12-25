@@ -449,7 +449,7 @@ test("content policy input: source ids and names without control characters", as
 	assert.equal((await put({sources: ["T\u0435st\u202e"]})).status, 400, "bidi override and Cyrillic letters");
 	assert.equal((await put({sources: ["x".repeat(81)]})).status, 400);
 	assert.equal((await put({entities: [{kind: "spell", name: "Bolt\u202e", source: "TST"}]})).status, 400);
-	assert.equal((await put({sources: ["HomebrewSource-2 (v1.5)"], entities: [{kind: "spell", name: "Bigby's Hånd", source: "TST"}]})).status, 202);
+	assert.equal((await put({sources: ["HomebrewSource-2 (v1.5)", "Mock+", "Mock&Brew!"], entities: [{kind: "spell", name: "Bigby's Hånd", source: "TST"}]})).status, 202);
 	assert.equal((await put({})).status, 202);
 	await app.data.rebuild();
 });
