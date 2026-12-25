@@ -1,0 +1,208 @@
+// Resistances, senses and speeds that a feature of a class or a subclass always gives, and names only in its text.
+import {test, before} from "node:test";
+import assert from "node:assert/strict";
+import {fixtureIndex} from "../helpers.mjs";
+import {evaluate} from "../../shared/engine/evaluate.js";
+import {newCharacter} from "../../shared/character.js";
+import {createIndex} from "../../shared/engine/data-index.js";
+
+let bundle;
+before(async () => {
+	bundle = (await fixtureIndex()).res.json;
+});
+
+const SUB = {className: "Keeper", classSource: "HB", subclassShortName: "Oak", subclassSource: "HB"};
+/** A feature of the class: its text, or an object with more fields. */
+const feature = (f, i) => ({name: `Feature ${i}`, source: "HB", className: "Keeper", classSource: "HB", level: 1, ...(Array.isArray(f) ? {entries: f} : typeof f === "object" ? f : {entries: [f]})});
+
+/**
+ * The result for a character of an invented class. `features` are the features of the class, `sub` those of its
+ * subclass, `parts` the features that only another feature names. A feature is a text, entries or an entry.
+ */
+function run ({features = [], sub = [], parts = [], level = 6, species = {}, cls = {}, items = [], char = {}}) {
+	const data = JSON.parse(bundle);
+	const own = features.map(feature);
+	const subs = sub.map((f, i) => ({...feature(f, i), name: f.name || `Sub ${i}`, ...SUB}));
+	data.race.push({name: "Folk", source: "HB", size: ["M"], speed: 30, entries: [], ...species});
+	data.class.push({name: "Keeper", source: "HB", hd: {number: 1, faces: 8}, proficiency: ["str"], startingProficiencies: {}, ...cls,
+		classFeatures: [...own.map(f => `${f.name}|Keeper|HB|${f.level}`), ...[1, 3].map(n => ({classFeature: `Path|Keeper|HB|${n}`, gainSubclassFeature: true}))]});
+	data.classFeature.push(...own, ...[1, 3].map(level => feature({name: "Path", entries: [], level})));
+	data.item.push(...items.map((item, i) => ({name: `Item ${i}`, source: "HB", rarity: "rare", entries: ["Test."], ...item})));
+	data.subclass.push({name: "Oak", shortName: "Oak", source: "HB", className: "Keeper", classSource: "HB", subclassFeatures: subs.map(f => `${f.name}|Keeper|HB|Oak|HB|${f.level}`)});
+	data.subclassFeature.push(...subs, ...parts.map((f, i) => ({...feature(f, i), ...SUB})));
+	return evaluate({
+		...newCharacter({ruleset: "2024", name: "Values"}), species: {key: "folk|hb"}, levels: Array.from({length: level}, () => ({class: "keeper|hb", hp: null})),
+		inventory: items.map((item, i) => ({id: `i${i}`, ref: `item ${i}|hb`, qty: 1, equipped: true, attuned: true})),
+		subclasses: {"keeper|hb": "keeper|hb|oak|hb"}, ...char,
+	}, createIndex(data));
+}
+const sheet = opts => run(opts).sheet;
+/** What the sheet has after one feature with this text. */
+const after = (...entries) => {
+	const s = sheet({features: [entries]});
+	return {...(s.resist.length ? {resist: s.resist} : {}), ...s.senses, ...(s.speed.walk === 30 ? {} : {walk: s.speed.walk}), ...Object.fromEntries(Object.entries(s.speed).filter(([k]) => k !== "walk"))};
+};
+
+/* Resistances */
+
+test("a feature of a class and of a subclass gives the resistance that its text names", () => {
+	assert.deepEqual(sheet({features: ["You have resistance to cold damage."], sub: ["You gain {@variantrule Resistance|XPHB} to Fire damage."]}).resist, ["cold", "fire"]);
+	assert.deepEqual(after("Your bark is thick.", "At 6th level, you gain resistance to acid damage and poison damage, and you are immune to the poisoned condition."), {}, "a later level than that of the feature");
+	assert.deepEqual(after("Starting at 1st level, you gain resistance to lightning and thunder damage, and you have advantage on saving throws against wind."), {resist: ["lightning", "thunder"]});
+	assert.deepEqual(after("You also have Resistance to Bludgeoning, Piercing, and Slashing damage, and whenever a creature hits you, it takes 1 damage."), {resist: ["bludgeoning", "piercing", "slashing"]});
+});
+
+test("the number of a level before a value counts, and a class of a lower level has nothing", () => {
+	const sub = [{name: "Late", level: 3, entries: ["At 3rd level, you gain resistance to fire damage. At 7th level, you gain resistance to cold damage."]}];
+	assert.deepEqual([2, 3, 8].map(level => sheet({sub, level}).resist), [[], ["fire"], ["fire"]]);
+});
+
+test("a condition, a time, a choice or another form gives nothing", () => {
+	for (const text of [
+		"While raging, you have resistance to fire damage.",
+		"You have resistance to fire damage while you are raging.",
+		"You have resistance to fire damage until the end of your next turn.",
+		"You have resistance to fire damage for 1 minute.",
+		"When you enter your form, you gain resistance to fire damage.",
+		"If you wear no armor, you have resistance to fire damage.",
+		"As a bonus action, you gain resistance to fire damage.",
+		"You gain resistance to one of the following damage types of your choice: fire or cold.",
+		"You have resistance to all damage.",
+		"You have resistance to lies damage.",
+		"You have resistance to bludgeoning damage from nonmagical attacks.",
+		"You have resistance to fire damage, and you glow while you are angry.",
+		"You and your allies have resistance to fire damage.",
+		"Your companion has resistance to fire damage.",
+		// The state stands in another sentence.
+		"As a bonus action, you turn into smoke. You have resistance to fire damage.",
+		"While you rage, your skin is stone. You have resistance to fire damage.",
+		"You have resistance to fire damage. This benefit lasts for 1 hour.",
+		"You have a fly speed of 60 feet. To use this speed, you can't be wearing heavy armor.",
+		"You have a fly speed of 60 feet. You can't use this flying speed while wearing heavy armor.",
+		"While in dim light, you have darkvision with a range of 60 feet.",
+		"You have darkvision with a range of 60 feet when it is dark.",
+		"Your speed increases by 10 feet while you aren't wearing heavy armor.",
+		"As an action, your speed increases by 10 feet.",
+		"The target's speed increases by 10 feet.",
+		"You have a flying speed equal to twice your walking speed.",
+		"You gain a flying speed of 60 feet until the end of the turn.",
+	]) assert.deepEqual(after(text), {}, text);
+});
+
+const list = (...items) => ({type: "list", items});
+const part = (name, ...entries) => ({type: "entries", name, entries});
+
+test("a list and named parts give their values, but not after a state or a choice", () => {
+	const benefits = [part("Fire", "You have resistance to fire damage."), list("While you hold a shield, you glow.", "You gain blindsight out to 10 feet.", {type: "item", name: "Wings", entry: "You have a fly speed of 40 feet and can hover."})];
+	assert.deepEqual(after("You gain the following benefits:", ...benefits), {resist: ["fire"], blindsight: 10, fly: 40});
+	for (const intro of ["As a bonus action, you take on a form with these benefits:", "You gain these benefits while the form is active:", "Choose one of these benefits:", "You gain one of the following options of your choice."]) {
+		assert.deepEqual(after(intro, ...benefits), {}, intro);
+	}
+	assert.deepEqual(after("Your form changes.", ...benefits, "These benefits last for 10 minutes."), {});
+	assert.deepEqual(after({type: "options", entries: benefits}), {});
+	assert.deepEqual(after(part("Charge", "As an action, you run."), part("Hide", "You have resistance to cold damage.")), {resist: ["cold"]}, "one part does not limit the next one");
+	assert.deepEqual(after({type: "table", rows: [["You have resistance to cold damage."]]}, {type: "inset", entries: ["You have resistance to cold damage."]}), {});
+});
+
+test("a feature that another feature names: the state and the choice of the other one count", () => {
+	const ref = name => ({type: "refSubclassFeature", subclassFeature: `${name}|Keeper|HB|Oak|HB|1`});
+	const parts = [{name: "Ember", entries: ["You have resistance to fire damage."]}, {name: "Ice", entries: ["You have resistance to cold damage."]}];
+	const of = (entries, more = {}) => sheet({sub: [{name: "Gift", entries, ...more}], parts, level: 1, char: more.char}).resist;
+	assert.deepEqual(of(["You gain two gifts.", ref("Ember"), ref("Ice")]), ["cold", "fire"]);
+	assert.deepEqual(of(["Your armor has one of these models. Its benefits count while you wear it.", ref("Ember"), ref("Ice")]), []);
+	assert.deepEqual(of(["Keepers of the oak choose a quiet life when they can.", ref("Ember")], {name: "Oak"}), ["fire"], "the feature that introduces the subclass");
+	const options = intro => [intro, {type: "options", count: 1, entries: [ref("Ember"), ref("Ice")]}];
+	const char = {choices: {"L1:sfo:gift": ["Ice|Keeper|HB|Oak|HB|1"]}};
+	assert.deepEqual(of(options("Choose one gift, even when you are not active.")), [], "no answer yet");
+	assert.deepEqual(of(options("Choose one gift."), {char}), ["cold"]);
+	assert.deepEqual(of(options("While your storm is active, you have the gift that you choose."), {char}), []);
+});
+
+/* Senses */
+
+const GAIN_60 = "You gain {@sense Darkvision|XPHB} with a range of 60 feet.";
+const WIDER = "If you already have Darkvision, its range increases by 60 feet.";
+const folk = darkvision => ({darkvision});
+
+test("a sense: the forms of the sentence, and two senses at once", () => {
+	assert.deepEqual(after("You have darkvision out to a range of 300 feet."), {darkvision: 300});
+	assert.deepEqual(after("You have Darkvision with a range of 120 feet and Blindsight with a range of 10 feet. In addition, if it is dark, you smile."), {darkvision: 120, blindsight: 10});
+	assert.deepEqual(after("Your bond with the old trees grants you Blindsight with a range of 30 feet."), {blindsight: 30});
+	assert.deepEqual(after("You gain truesight with a range of 30 feet, and you gain tremorsense out to 20 feet."), {truesight: 30, tremorsense: 20});
+});
+
+test("darkvision: the larger range wins, and a wider range counts once", () => {
+	const dark = (texts, species) => sheet({features: texts.map(t => [t]), species}).senses.darkvision;
+	assert.equal(dark(["You have darkvision with a range of 60 feet."], folk(120)), 120);
+	assert.equal(dark(["You have darkvision with a range of 120 feet."], folk(60)), 120);
+	assert.equal(dark([`${GAIN_60} ${WIDER}`]), 60, "no darkvision before: only the first sentence");
+	assert.equal(dark([`${GAIN_60} ${WIDER}`], folk(60)), 120);
+	assert.equal(dark([GAIN_60, `${GAIN_60} ${WIDER}`]), 120, "darkvision from an earlier class feature");
+	const race = "At 1st level, you gain darkvision out to a range of 60 feet. If you already have darkvision from your race, its range increases by 30 feet.";
+	assert.deepEqual([dark([race]), dark([race], folk(60)), dark([GAIN_60, race])], [60, 90, 60], "only the darkvision of the species gets wider");
+	assert.equal(dark([WIDER], folk(60)), 60, "a sentence without its first half has no known form");
+});
+
+/* Speeds */
+
+test("the walking speed, and speeds of their own", () => {
+	assert.deepEqual(after("Your walking speed increases by 10 feet."), {walk: 40});
+	assert.deepEqual(after("Your walking speed increases by 5, and you gain a climbing speed and a swimming speed equal to your walking speed."), {walk: 35, climb: 35, swim: 35});
+	assert.deepEqual(after("Your Speed increases by 10 feet while you aren't wearing Heavy armor. You also have a Climb Speed and a Swim Speed equal to your Speed."), {climb: 30, swim: 30});
+	assert.deepEqual(after("You gain a swimming speed of 40 feet, and you can breathe underwater."), {swim: 40});
+	assert.deepEqual(after("In addition, you gain a magical flying speed of 60 feet."), {fly: 60});
+});
+
+test("a speed that the character has already: the higher one counts, also with an item", () => {
+	const speeds = (texts, speed, ...items) => sheet({features: texts, species: {speed}, items}).speed;
+	const equal = "You have a Climb Speed equal to your Speed.";
+	assert.equal(speeds([equal, "Your speed increases by 10 feet."], {walk: 30, climb: 20}).climb, 40);
+	assert.equal(speeds([equal], {walk: 30, climb: 50}).climb, 50);
+	assert.equal(speeds(["You have a climbing speed of 20 feet."], {walk: 30, climb: true}).climb, 30);
+	const faster = {modifySpeed: {bonus: {"*": 10}}};
+	assert.deepEqual(speeds([equal, "You have a flying speed of 60 feet."], 30, faster), {walk: 40, climb: 40, fly: 70});
+	assert.equal(speeds([equal], 30, {modifySpeed: {static: {climb: 50}}}).climb, 50);
+});
+
+/* No value counts twice */
+
+test("a field of the data counts before the text", () => {
+	const wide = {entries: [`${GAIN_60} ${WIDER}`], bonusSenses: [{darkvision: 60}]};
+	assert.equal(sheet({features: [wide], species: folk(60)}).senses.darkvision, 120);
+	assert.equal(sheet({features: [{entries: ["You have darkvision with a range of 120 feet."], senses: [{darkvision: 60}]}]}).senses.darkvision, 60);
+	assert.deepEqual(sheet({features: [{entries: ["You have resistance to fire damage."], resist: ["cold"]}]}).resist, ["cold"]);
+});
+
+test("a speed of curated.js and of the class table counts once", () => {
+	const plus = "Your speed increases by 10 feet.";
+	const barbarian = JSON.parse(bundle).classFeature.find(f => f.name === "Fast Movement");
+	assert.ok(barbarian, "the test data has the feature");
+	const table = {classTableGroups: [{colLabels: ["Unarmored Movement"], rows: Array.from({length: 20}, () => [{type: "bonusSpeed", value: 10}])}]};
+	assert.equal(sheet({features: [{name: "Unarmored Movement", entries: [plus]}], cls: table}).speed.walk, 40);
+	assert.equal(sheet({features: [{name: "Unarmored Movement", entries: [plus]}]}).speed.walk, 40, "without a table, the text counts");
+	const data = JSON.parse(bundle);
+	for (const f of data.classFeature) if (f.name === "Fast Movement") f.entries = [plus];
+	const char = {...newCharacter({ruleset: "2014", name: "Fast"}), species: {key: "testling|tst"}, levels: Array.from({length: 5}, () => ({class: "barbarian|ts1", hp: null}))};
+	assert.equal(evaluate(char, createIndex(data)).sheet.speed.walk - evaluate({...char, levels: char.levels.slice(1)}, createIndex(data)).sheet.speed.walk, 10);
+});
+
+test("two features with the same resistance or sense give it once, and the same feature gives its speed once", () => {
+	const text = ["You have resistance to fire damage. You have blindsight with a range of 10 feet. Your speed increases by 10 feet."];
+	const s = sheet({features: [text], sub: [text]});
+	assert.deepEqual([s.resist, s.senses.blindsight, s.speed.walk], [["fire"], 10, 50]);
+	const ref = {type: "refSubclassFeature", subclassFeature: "Root|Keeper|HB|Oak|HB|1"};
+	const root = {name: "Root", entries: text};
+	assert.equal(sheet({sub: [{name: "Gift", entries: ["You gain a gift.", ref]}, {name: "Gift again", entries: ["You keep the gift.", ref]}], parts: [root]}).speed.walk, 40);
+});
+
+test("the values stand on the sheet only: no new Decision, and wrong types in homebrew change nothing", () => {
+	const text = "You have resistance to fire damage. You have proficiency in the Stealth skill.";
+	const [plain, full] = ["Nothing.", text].map(x => run({features: [x]}));
+	assert.deepEqual([full.choices, full.pools], [plain.choices, plain.pools]);
+	for (const entries of [null, 5, "You have resistance to fire damage.", {}, [null, 7, [], {type: 3}, {items: "x", entries: {a: 1}, entry: 5}, {type: "refSubclassFeature"}], ["You have resistance to toString damage."], ["this benefit ".repeat(20000)]]) {
+		assert.deepEqual(sheet({features: [{entries}]}).resist, []);
+	}
+	let deep = "You have resistance to fire damage.";
+	for (let i = 0; i < 50; ++i) deep = {type: "entries", entries: [deep]};
+	assert.deepEqual(after(deep), {});
+});

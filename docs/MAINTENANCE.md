@@ -59,7 +59,7 @@ A rule can come from three places. Look in this order:
 
 1. **A field of the data**, such as `skillProficiencies`. `evaluate.js` reads it.
 2. **A curated table** in `shared/engine/curated.js`. It has what 5etools says only in prose, such as "Tough gives 2 hit points for each level". The key is the English name of the feature.
-3. **The text of an entry.** `text-grants.js` and `actions.js` read a few fixed sentence forms.
+3. **The text of an entry.** `text-grants.js` and `actions.js` read a few fixed sentence forms. For class features, `fixedValues` in `text-grants.js` reads resistances, senses and speeds that are always on. If one is missing, look at the sentence there first.
 
 ### Words of the 5etools data
 
