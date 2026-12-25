@@ -1096,7 +1096,9 @@ export class Evaluation {
 					}
 				});
 			}
-			if (gainsSubclass) this.processSubclass(cls, cl, n, P, origin);
+			if (gainsSubclass && !this.subclassByClass.has(ck)) this.chooseSubclass(cls, cl, n, origin);
+			// Homebrew can have subclass features at a level where the class has no place for them.
+			if (this.subclassByClass.has(ck)) this.processSubclass(cls, cl, n, P, gainsSubclass);
 
 			// Feat progression (2024: Fighting Style, Epic Boon, ...)
 			this.chooseProgressionFeats(cls, P, origin, n, progression => progressionAt(progression, cl) - progressionAt(progression, cl - 1));
@@ -1162,7 +1164,8 @@ export class Evaluation {
 		}
 	}
 
-	processSubclass (cls, cl, n, P, origin) {
+	/** The Decision for the subclass, at the first level where the class has a place for it. */
+	chooseSubclass (cls, cl, n, origin) {
 		const ck = classKey(cls);
 		// The same subclass can exist in a 2014 and a 2024 book: offer the version of the ruleset.
 		// A reskinned class also offers the subclasses of its base class (includeSubclassesFrom).
@@ -1190,22 +1193,31 @@ export class Evaluation {
 				else options.push(opt);
 			}
 		}
-		if (!this.subclassByClass.has(ck)) {
-			// Only one open decision per class, even if several subclass levels have passed.
-			this.subclassAsked = this.subclassAsked || new Set();
-			if (this.subclassAsked.has(ck)) return;
-			this.subclassAsked.add(ck);
-			const firstLevel = cl;
-			const stored = this.char.subclasses?.[ck];
-			const valid = options.some(o => o.value === stored);
-			this.choices.push({id: `subclass:${ck}`, type: "entity", kind: "subclass", labelKey: "choice.subclass", params: {cls: cls.name, title: cls.subclassTitle || "Subclass"}, origin, options, value: valid ? stored : null, missing: !valid, level: n, storage: "subclasses"});
-			if (!valid) return;
-			const sc = this.idx.subclasses.get(stored);
-			this.subclassByClass.set(ck, {sc, firstLevel});
-			this.noteData(sc);
-		}
-		const {sc} = this.subclassByClass.get(ck);
+		// Only one open decision per class, even if several subclass levels have passed.
+		this.subclassAsked = this.subclassAsked || new Set();
+		if (this.subclassAsked.has(ck)) return;
+		this.subclassAsked.add(ck);
+		const firstLevel = cl;
+		const stored = this.char.subclasses?.[ck];
+		const valid = options.some(o => o.value === stored);
+		this.choices.push({id: `subclass:${ck}`, type: "entity", kind: "subclass", labelKey: "choice.subclass", params: {cls: cls.name, title: cls.subclassTitle || "Subclass"}, origin, options, value: valid ? stored : null, missing: !valid, level: n, storage: "subclasses"});
+		if (!valid) return;
+		const sc = this.idx.subclasses.get(stored);
+		this.subclassByClass.set(ck, {sc, firstLevel, given: new Set()});
+		this.noteData(sc);
+	}
+
+	/** What the chosen subclass gives at one level. `expected` tells if the class has a place for subclass features there. */
+	processSubclass (cls, cl, n, P, expected) {
+		const ck = classKey(cls);
+		const {sc, given} = this.subclassByClass.get(ck);
 		const scOrigin = {type: "subclass", name: sc.name, className: cls.name, level: cl, charLevel: n, classKey: ck};
+		const give = (feat, extra) => {
+			given.add(feat);
+			this.gainFeature(feat, scOrigin, {classKey: ck, subclass: true, ...extra}, P);
+		};
+		// A feature between the places of the class can come through the text of an earlier one.
+		const again = feat => !expected && given.has(feat);
 		for (const ref of sc.subclassFeatures || []) {
 			const lvl = Number(String(ref).split("|")[5]);
 			if (lvl !== cl) continue;
@@ -1214,16 +1226,17 @@ export class Evaluation {
 				this.warn("warn.missingFeature", {uid: ref});
 				continue;
 			}
-			this.gainFeature(f, scOrigin, {classKey: ck, subclass: true}, P);
+			if (again(f)) continue;
+			give(f);
 			const options = feat => this.chooseFeatureOptions(feat, `${P}:sfo`, scOrigin, ck, ref => {
 				const sf = getSubclassFeature(this.idx, ref) || getClassFeature(this.idx, ref);
-				this.gainFeature(sf, scOrigin, {classKey: ck, subclass: true}, P);
+				give(sf);
 			});
 			options(f);
 			for (const sub of collectRefs(f.entries, {skipOptions: true})) {
 				const sf = sub.type === "refSubclassFeature" ? getSubclassFeature(this.idx, sub.ref) : getClassFeature(this.idx, sub.ref);
-				if (!sf) continue;
-				this.gainFeature(sf, scOrigin, {classKey: ck, subclass: true, hiddenInList: true}, P);
+				if (!sf || again(sf)) continue;
+				give(sf, {hiddenInList: true});
 				options(sf);
 			}
 		}
@@ -1271,9 +1284,15 @@ export class Evaluation {
 				this.grantRuleProficiencies(rule);
 			}
 		}
-		for (const [ck, {sc}] of this.subclassByClass) {
+		for (const [ck, {sc, firstLevel, given}] of this.subclassByClass) {
 			const cl = this.classLevels.get(ck) || 0;
 			const cls = this.idx.classes.get(ck);
+			// The character had no subclass at these levels, so the player decides what to do with the feature.
+			for (const ref of sc.subclassFeatures || []) {
+				const level = Number(String(ref).split("|")[5]);
+				const f = level < firstLevel ? getSubclassFeature(this.idx, ref) : null;
+				if (f && !given.has(f)) this.dataNote(f.name, "early", "subclassFeatures", level);
+			}
 			for (const op of sc.optionalfeatureProgression || []) this.registerOptPool(op, `${ck}|sub`, cl, {type: "subclass", name: sc.name, classKey: ck});
 			if (sc.additionalSpells) this.applyAdditionalSpells(sc.additionalSpells, `sub:${slug(sc.shortName)}`, {type: "subclass", name: sc.name, classKey: ck}, {currentLevel: cl, alwaysPreparedClass: ck, inheritAbility: cls?.spellcastingAbility});
 		}
