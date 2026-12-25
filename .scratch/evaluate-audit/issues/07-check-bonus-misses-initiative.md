@@ -1,6 +1,6 @@
 # An item bonus to ability checks does not count for initiative (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -35,3 +35,4 @@ Result: Acrobatics is +3 and initiative is +2. Correct is +3 for both.
 
 - This ticket comes from a review of all of `shared/engine/evaluate.js`.
 - The probe used synthetic data and is not in the repository. Nobody checked this with real data yet.
+- Done with the proposal of open point 1: a custom modifier for "check" does not count for initiative.
