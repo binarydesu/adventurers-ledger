@@ -2,6 +2,7 @@ import {useCallback, useEffect, useRef, useState} from "react";
 import {portraitUrl} from "@backend";
 import {get, post, del} from "../lib/api.js";
 import {downloadJson} from "../lib/download.js";
+import {saveCharacterFile} from "../lib/character-file.js";
 import {STATIC} from "../lib/edition.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
@@ -99,8 +100,7 @@ export function RosterPage () {
 		await post(`/api/characters/${c.id}/clone`);
 		await load();
 	});
-	const documentOf = async c => (await get(`/api/characters/${c.id}`)).character.data;
-	const saveFile = c => attempt(async () => downloadJson(`${(c.name || "character").replace(/[^\w\- ]+/g, "_")}.json`, {app: "adventurers-ledger", data: await documentOf(c)}));
+	const saveFile = c => attempt(() => saveCharacterFile(c.id, c.name));
 	const saveFoundry = c => attempt(async () => {
 		const {char, result} = await loadEvaluated(c.id, idx);
 		downloadFoundryActor(char, result, idx);

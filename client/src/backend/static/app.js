@@ -61,6 +61,7 @@ export class LedgerApp {
 		}
 		if (pathname.startsWith("/api/local/")) return this.#own(method, pathname, body);
 		if (pathname === "/api/parties/join" && method === "POST") return this.#join(body);
+		if (pathname === "/api/parties/look" && method === "POST" && isInvite(body?.code)) return tables.look(body.code);
 
 		const partyId = PARTY_RE.exec(pathname)?.[1];
 		if (partyId && await tables.has(partyId)) {
@@ -104,7 +105,7 @@ export class LedgerApp {
 		if (method === "POST" && pathname === "/api/local/invite") return {partyId: await tables.findParty(parseInvite(body?.code)?.code)};
 		// The rules data of the DM behind an invite, for a player who has none yet.
 		if (method === "POST" && pathname === "/api/local/invite/source") return {source: await tables.sourceOf(body?.code)};
-		if (method === "POST" && pathname === "/api/local/invite/homebrew") return tables.brewsOf(body?.code);
+		if (method === "POST" && pathname === "/api/local/invite/homebrew") return tables.brewsOf(body?.code, body?.ids);
 		const [, partyId, renew] = TABLE_RE.exec(pathname) || [];
 		if (!partyId) throw new ApiError(404, "not_found", "Not found");
 		const member = await tables.has(partyId);

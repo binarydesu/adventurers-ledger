@@ -15,17 +15,17 @@ import {Spinner, SourceBadge, DieIcon, Icon, IntField, Pips} from "../components
 import {SpellsTab} from "../components/SpellsTab.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {EntityView} from "../components/EntityView.jsx";
-import {NotAppliedPanel} from "../components/Findings.jsx";
+import {NotAppliedBanner, NotAppliedPanel} from "../components/Findings.jsx";
 import {DetailsEditor} from "./Builder.jsx";
 import {downloadFoundryActor} from "./Roster.jsx";
 import {JournalTab} from "../components/Journal.jsx";
-import {SKILLS, fmtMod, entKey, displayName} from "@shared/util.js";
+import {fmtMod, entKey, displayName} from "@shared/util.js";
 import {d20Expr, criticalDice, cryptoRandInt} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {adjustRoll} from "@shared/engine/roll-mods.js";
 import {applyDeathSave, hitWhileDown, resistedDamage} from "@shared/engine/damage.js";
 import {DEFENSE_KINDS, defenseOptions} from "@shared/engine/own-defenses.js";
-import {EffectsPanel, TARGETS, targetLabel} from "../components/EffectsPanel.jsx";
+import {EffectsPanel, targetLabel, targetsOf} from "../components/EffectsPanel.jsx";
 import {sourceText} from "../lib/source-text.js";
 import {FavoritesPanel, FavoritesProvider, Star} from "../components/FavoritesPanel.jsx";
 import {AmmoField, DrinkButton} from "../components/Consumables.jsx";
@@ -115,7 +115,7 @@ function SkillsPanel ({sheet, rollSkill, t, children = null}) {
 		<h4 className="section-title">{t("sheet.skills")}</h4>
 		<ul className="list-plain roll-list skill-list">{Object.entries(sheet.skills).map(([sk, v]) => <li key={sk}><Star kind="skill" id={sk} name={t(`skill.${sk}`, {fallback: displayName(sk)})} /><button type="button" className="roll-row" onClick={e => rollSkill(e, sk)}>
 			<span className={`prof-dot${v.prof === 2 ? " exp" : v.prof ? " on" : ""}`} title={v.prof === 2 ? "Expertise" : v.prof ? "Proficient" : ""} />
-			<span className="grow">{t(`skill.${sk}`, {fallback: displayName(sk)})} <span className="small muted">({t(`abilityShort.${SKILLS[sk]}`)})</span></span>
+			<span className="grow">{t(`skill.${sk}`, {fallback: displayName(sk)})} <span className="small muted">({t(`abilityShort.${v.ability}`)})</span></span>
 			<span className="roll-value">{fmtMod(v.total)}</span>
 		</button></li>)}</ul>
 		<h4 className="section-title">{t("sheet.passives")}</h4>
@@ -532,7 +532,7 @@ function SettingsTab ({char, sheet, update, t, idx}) {
 				update({...char, customModifiers: [...mods, {id: newItemId(), target: m.target, value: Math.max(-99, Math.min(99, Math.trunc(Number(m.value) || 0))), note: m.note.slice(0, 500) || null}]});
 				setM({...m, note: ""});
 			}}>
-				<select aria-label={t("sheet.modTarget")} value={m.target} onChange={e => setM({...m, target: e.target.value})}>{TARGETS.map(([label, list]) => <optgroup key={label} label={t(label)}>{list.map(x => <option key={x} value={x}>{targetLabel(t, x)}</option>)}</optgroup>)}</select>
+				<select aria-label={t("sheet.modTarget")} value={m.target} onChange={e => setM({...m, target: e.target.value})}>{targetsOf(sheet).map(([label, list]) => <optgroup key={label} label={t(label)}>{list.map(x => <option key={x} value={x}>{targetLabel(t, x)}</option>)}</optgroup>)}</select>
 				<input type="number" aria-label={t("sheet.modValue")} min={-99} max={99} value={m.value} onChange={e => setM({...m, value: e.target.value})} />
 				<input type="text" aria-label={t("sheet.modReason")} placeholder={t("sheet.modReason")} maxLength={200} value={m.note} onChange={e => setM({...m, note: e.target.value})} />
 				<button className="btn btn-sm">{t("common.add")}</button>
@@ -756,6 +756,7 @@ export function SheetPage ({id}) {
 		</div>
 		<SaveConflicts C={C} />
 		<BlockedParts char={char} party={C.party} />
+		{readOnly ? null : <NotAppliedBanner key={id} id={id} warnings={result.warnings} />}
 		{partySignal.signal && !readOnly ? <div className="alert alert-info party-signal no-print" role="status" data-testid="party-signal">
 			<span className="grow">{t(`signal.got.${partySignal.signal.kind}`)}</span>
 			{partySignal.signal.kind === "level" ? <a className="btn btn-sm btn-primary" href={`#/c/${id}/levelup`} onClick={partySignal.dismiss}>{t("sheet.levelUp")}</a>

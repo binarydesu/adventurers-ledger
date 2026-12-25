@@ -16,7 +16,12 @@ import {sourceText} from "../lib/source-text.js";
 import {STATIC} from "../lib/edition.js";
 import {importCharacterFile, importReportMessage} from "./Roster.jsx";
 import {SourcePicker, sourcesProblem, sourcesText} from "../components/SourcePicker.jsx";
+import {PlayerName, usePlayerName} from "../components/TableBox.jsx";
 import {IntField} from "../components/ui.jsx";
+import {waitingInvite} from "../lib/table.js";
+
+/** Stands for the party of a waiting invite in the list of parties. */
+const INVITE = "invite";
 
 export function NewCharacterPage () {
 	const t = useT();
@@ -35,31 +40,64 @@ export function NewCharacterPage () {
 	useEffect(() => {
 		get("/api/parties").then(r => setParties(r.parties)).catch(() => {});
 	}, []);
+	// The user opened an invite and had no character for it. The new one joins this party.
+	const [invite] = useState(waitingInvite.get);
+	const [invited, setInvited] = useState(null); // {name, ruleset, sourcePolicy} or {error}
+	const player = usePlayerName();
+	useEffect(() => {
+		let live = true;
+		if (invite) post("/api/parties/look", {code: invite}).then(r => {
+			if (!live) return;
+			setInvited(r.party);
+			setPartyId(INVITE);
+		}, e => live && setInvited({error: e.message}));
+		return () => {
+			live = false;
+		};
+	}, [invite]);
+	const asking = Boolean(invite) && !invited;
+	const joinsInvite = partyId === INVITE;
 
-	const party = parties.find(p => p.id === partyId) || null;
+	const party = joinsInvite ? invited : parties.find(p => p.id === partyId) || null;
 	const [partyPolicy, setPartyPolicy] = useState(null);
 	useEffect(() => {
 		if (!partyId) return setPartyPolicy(null);
+		if (partyId === INVITE) {
+			setPartyPolicy(invited.sourcePolicy);
+			setRuleset(invited.ruleset);
+			return;
+		}
 		get(`/api/parties/${partyId}`).then(r => {
 			setPartyPolicy(r.party.sourcePolicy);
 			setRuleset(r.party.ruleset);
 		}).catch(() => setPartyPolicy(null));
-	}, [partyId]);
+	}, [partyId, invited]);
 	const [ownPolicy, setOwnPolicy] = useState({mode: "all", list: []});
 	const policy = partyPolicy || ownPolicy;
 	const problem = partyId ? null : sourcesProblem(t, ownPolicy);
 	const opts = useMemo(() => availableOptions(idx, ruleset, policy), [idx, ruleset, policy]);
 	const sortBy = arr => [...arr].sort((a, b) => a.name.localeCompare(b.name));
 
+	/** Without the party, the character stays, and the invite waits. */
+	const enter = async characterId => {
+		try {
+			await post("/api/parties/join", joinsInvite ? {code: invite, characterId, ...(STATIC ? {name: player.name} : {})} : {partyId, characterId});
+			if (joinsInvite) waitingInvite.set("");
+		} catch (e) {
+			toast(joinsInvite ? t("new.invite.failed", {message: e.message}) : e.message, "error");
+		}
+	};
 	const finish = async data => {
 		const res = evaluate(data, idx, {sourcePolicy: policy});
 		const created = await post("/api/characters", {data, summary: computeSummary(res, data)});
 		const id = created.character.id;
-		if (partyId) await post("/api/parties/join", {partyId, characterId: id}).catch(e => toast(e.message, "error"));
+		if (partyId) await enter(id);
 		return id;
 	};
 
+	const nameMissing = () => STATIC && joinsInvite && !player.check();
 	const create = async () => {
+		if (nameMissing()) return;
 		setBusy(true);
 		try {
 			let data;
@@ -103,21 +141,25 @@ export function NewCharacterPage () {
 		<input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={async e => {
 			const f = e.target.files?.[0];
 			e.target.value = "";
-			if (!f) return;
+			if (!f || nameMissing()) return;
 			try {
 				const res = await importCharacterFile(f, idx);
 				const message = importReportMessage(t, res.report);
 				if (message) toast(message, res.report.unmatched.length || res.report.pending ? "error" : "info");
+				if (joinsInvite) await enter(res.character.id);
 				navigate(`/c/${res.character.id}/sheet`);
 			} catch (err) {
 				toast(t("roster.importFailed", {message: err.message}), "error");
 			}
 		}} />
+		{invite ? <div className={`alert ${invited?.error ? "alert-warning" : "alert-info"}`} role="status" data-testid="invited">{asking ? t("new.invite.asking") : invited.error ? t("new.invite.closed", {message: invited.error}) : t("new.invite.joins", {party: invited.name})}</div> : null}
 		<div className="panel"><div className="panel__body">
+			{STATIC && joinsInvite && player.isNew ? <PlayerName player={player} /> : null}
 			<div className="row mb">
-				{STATIC && !parties.length ? null : <div className="field"><label htmlFor="nc-party">{t("new.party")}</label>
+				{STATIC && !parties.length && !invited?.name ? null : <div className="field field--party"><label htmlFor="nc-party">{t("new.party")}</label>
 					<select id="nc-party" value={partyId} onChange={e => setPartyId(e.target.value)}>
 						<option value="">{t("new.noParty")}</option>
+						{invited?.name ? <option value={INVITE}>{invited.name} ({invited.ruleset})</option> : null}
 						{parties.map(p => <option key={p.id} value={p.id}>{p.name} ({p.ruleset})</option>)}
 					</select>
 				</div>}
@@ -157,7 +199,7 @@ export function NewCharacterPage () {
 				</select>
 			</div> : null}
 			{method === "random" ? <label className="row small mb" style={{fontWeight: 400}}><input type="checkbox" checked={roll} onChange={e => setRoll(e.target.checked)} /> {t("new.rollStats")}</label> : null}
-			<button className="btn btn-primary" disabled={busy || Boolean(problem) || (method === "quick" && (!lock.cls || !lock.species || !lock.bg))} onClick={create}>{busy ? t("common.saving") : t("new.create")}</button>
+			<button className="btn btn-primary" disabled={busy || asking || Boolean(problem) || (method === "quick" && (!lock.cls || !lock.species || !lock.bg))} onClick={create}>{busy ? t("common.saving") : t("new.create")}</button>
 		</div></div>
 	</div>;
 }

@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+**In short**
+
+- A character that a player makes after an invite joins the party right away.
+- Any amount of homebrew goes from the DM to a new player. Before, the app stopped at 8 MB.
+- The DM can save the characters of the players as files.
+- The app knows the skills of homebrew books, for example Old Lore, Riddle and Hunting of The Lord of the Rings Roleplaying.
+
+**Added**
+
+- The page "New character" asks for the party of an open invite. It takes the rules version and the allowed books of this party, and the new character joins it. You can also select no party. If the table is closed, the character stays, and the invite waits on the page "Parties".
+- The party page has the button "Save all characters" for the DM, and the menu of each character has "Save as a file". The private notes of the players are not in the files. A player loads a file with "Import" on the page "New character".
+- Skills of homebrew books are on the sheet, in the choices, in the favorites, in the effects and in the dice roller. The PDF sheet lists them beside the tools. Foundry VTT has no place for them, so the export leaves them out.
+- A character with a class of The Lord of the Rings Roleplaying has the skills of this book: Old Lore in the place of History, new skills such as Riddle, and Medicine with Intelligence. Arcana, Religion and Survival are not there.
+
+**Changed**
+
+- When the app does not apply a part of a character, a banner above the sheet says so until you confirm it. It comes back when the character gets another such part. The full list stays on the tab "Features".
+- Homebrew of the DM comes file by file. The page shows the progress, and after an interruption the next try goes on with the rest.
+
+**Fixed**
+
+- The place filter of the monster list has each place once. Homebrew writes "hills" for "hill" or "coast" for "coastal". The filter for groups has "Chromatic Dragons" once too.
+
 ## 0.6.1 (2026-12-25)
 
 **In short**

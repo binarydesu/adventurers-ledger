@@ -2,6 +2,7 @@
 // homebrew. It is also the first page of a new user, and it works without rules data.
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {addBrew, addBrewFrom, brewAddress, chooseAddress, chooseZip, currentChoice, deleteBrew, keepBrewAddress, lastBrewAddress, listBrews, loginFor, takeBrews} from "../backend/static/hosted-source.js";
+import {MAX_BREWS_SIZE} from "../backend/static/tables.js";
 import {loginHeaders} from "../backend/static/fetch-loader.js";
 import {get, post} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
@@ -50,6 +51,8 @@ function DataOfDm ({invite}) {
 	const [error, setError] = useState(null);
 	const [done, setDone] = useState(false);
 	const [login, setLogin] = useState(NO_LOGIN);
+	const taken = useRef(new Set()); // the ids of the homebrew files that are in this browser already
+	const [count, setCount] = useState(0);
 	useEffect(() => {
 		let live = true;
 		setOffer(null);
@@ -64,10 +67,21 @@ function DataOfDm ({invite}) {
 		setBusy(true);
 		setError(null);
 		try {
-			// The files first: when the table closes now, nothing has changed yet.
-			const {files, missing} = source.brews.length ? await post("/api/local/invite/homebrew", {code: invite}) : {files: [], missing: []};
+			// The files first, some at a time: when the table closes now, the next try goes on with the rest.
+			const problems = [];
+			let rest = source.brews.filter(b => !taken.current.has(b.id) && b.size <= MAX_BREWS_SIZE);
+			while (rest.length) {
+				setCount(taken.current.size + 1);
+				const {files} = await post("/api/local/invite/homebrew", {code: invite, ids: rest.map(b => b.id)});
+				if (!files.length) break;
+				problems.push(...await takeBrews(files));
+				for (const {id} of files) taken.current.add(id);
+				rest = rest.filter(b => !taken.current.has(b.id));
+			}
+			setCount(0);
+			const missing = source.brews.filter(b => !taken.current.has(b.id)).map(b => b.name);
+			if (missing.length) problems.push(t("source.dm.missing", {files: missing.join(", ")}));
 			if (readable) await chooseAddress(source.url, source.images || "", {login});
-			const problems = [...await takeBrews(files), ...(missing.length ? [t("source.dm.missing", {files: missing.join(", ")})] : [])];
 			for (const message of problems) toast(message, "error");
 			if (readable) setTimeout(startAgain, problems.length ? 7000 : 0);
 			else {
@@ -75,7 +89,8 @@ function DataOfDm ({invite}) {
 				setBusy(false);
 			}
 		} catch (e) {
-			setError(errorText(t, e));
+			setCount(0);
+			setError([errorText(t, e), taken.current.size ? t("source.dm.goOn", {n: taken.current.size, total: source.brews.length}) : ""].filter(Boolean).join(" "));
 			setBusy(false);
 		}
 	};
@@ -93,7 +108,7 @@ function DataOfDm ({invite}) {
 				{source.kind === "login" ? <><p>{t("source.dm.loginNeeded")}</p><LoginFields value={login} onChange={setLogin} required /></> : null}
 				{error ? <div className="alert alert-danger" role="alert">{error}</div> : null}
 				{done ? <p role="status">{t("source.dm.done")}</p> : readable || source.brews.length ? <button type="button" className="btn btn-primary" disabled={busy || (source.kind === "login" && !login.user && !login.pass)} onClick={take}>{t(readable ? "source.dm.use" : "source.dm.useBrews")}</button> : null}
-				<p className="small muted mt" role="status">{busy ? t("source.checking") : readable ? t("source.dm.hint") : ""}</p>
+				<p className="small muted mt" role="status">{count ? t("source.dm.loading", {n: count, total: source.brews.length}) : busy ? t("source.checking") : readable ? t("source.dm.hint") : ""}</p>
 			</>}
 		</div>
 	</div>;

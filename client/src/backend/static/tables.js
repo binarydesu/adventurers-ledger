@@ -8,7 +8,7 @@ import {ApiError} from "../../lib/api-error.js";
 import {makeSender} from "../../lib/save-queue.js";
 import {LOCAL_USER} from "./db.js";
 import {newId} from "../../../../server/store.js";
-import {readAnswer, readCharacter, readEvent, readParty, readSourceOffer} from "./answers.js";
+import {readAnswer, readCharacter, readEvent, readInvitedParty, readParty, readSourceOffer} from "./answers.js";
 import {Channel, greetHost} from "./channel.js";
 
 const INVITE_RE = /(?:^|\/)([A-Z2-7]{26})\.([A-Z2-7]{26})$/i;
@@ -26,8 +26,8 @@ const LEAVE_MS = 5000;
 /** A sync that failed for a reason that can pass, such as too many requests. */
 const AGAIN_MS = 10_000;
 const MAX_NOTICES = 20;
-/** The homebrew that a new player takes over from the DM, in characters. More would end the connection (channel.js). */
-const MAX_BREWS_SIZE = 8e6;
+/** The homebrew that comes over one connection, in characters. More would end the connection (channel.js). */
+export const MAX_BREWS_SIZE = 8e6;
 
 /** The invite of a link or of a pasted code, or null. */
 export function parseInvite (text) {
@@ -177,6 +177,14 @@ export class Tables {
 		}
 	}
 
+	/** The party behind an invite, for a new character: {name, ruleset, sourcePolicy}. */
+	look (text) {
+		return this.#askInvite(text, async ask => {
+			const {party} = await ask("/table/party") || {};
+			return {party: this.#checked(() => readInvitedParty(party))};
+		});
+	}
+
 	/** Where the DM behind an invite has the rules data from, or null when the DM does not share it. */
 	sourceOf (text) {
 		return this.#askInvite(text, async ask => {
@@ -190,18 +198,19 @@ export class Tables {
 		});
 	}
 
-	/** The homebrew files of the DM: {files: [{name, text}], missing: [name]}. A file that is too large is missing. */
-	brewsOf (text) {
+	/**
+	 * The homebrew files of the DM with these ids: {files: [{id, name, text}]}, in this order. A file that does not fit
+	 * into this connection stays out, so the page asks again for the rest.
+	 */
+	brewsOf (text, ids) {
 		return this.#askInvite(text, async ask => {
 			const {source} = await ask("/table/source") || {};
 			const files = [];
-			const missing = [];
 			let left = MAX_BREWS_SIZE;
-			for (const {id, name, size} of this.#checked(() => readSourceOffer(source)).brews) {
-				if (size > left) {
-					missing.push(name);
-					continue;
-				}
+			const offered = this.#checked(() => readSourceOffer(source)).brews;
+			for (const wanted of Array.isArray(ids) ? ids : []) {
+				const {id, name, size} = offered.find(b => b.id === wanted) || {size: Infinity};
+				if (size > left) continue;
 				left -= size;
 				let whole = "";
 				while (whole.length < size) {
@@ -209,9 +218,9 @@ export class Tables {
 					if (typeof part !== "string" || !part || whole.length + part.length > size) throw new ApiError(502, "table_failed", "The table sent an answer that this app does not understand: not a file");
 					whole += part;
 				}
-				files.push({name, text: whole});
+				files.push({id, name, text: whole});
 			}
-			return {files, missing};
+			return {files};
 		});
 	}
 

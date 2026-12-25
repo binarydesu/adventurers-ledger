@@ -44,13 +44,23 @@ function readMember (m) {
 
 const readSignal = s => (isObj(s) && isId(s.id) && ["short", "long", "level"].includes(s.kind) ? {id: s.id, kind: s.kind, at: time(s.at)} : null);
 
+function readPolicy (policy) {
+	const mode = oneOf(policy?.mode, ["all", "whitelist", "blacklist"]);
+	if (!mode) throw new Error("not a list of sources");
+	return {mode, list: texts(policy.list, 300)};
+}
+
+/** What a new character needs to know about the party of an invite, or an error. */
+export function readInvitedParty (p) {
+	if (!isObj(p) || typeof p.name !== "string" || !["2014", "2024"].includes(p.ruleset)) throw new Error("not a party");
+	return {name: text(p.name), ruleset: p.ruleset, sourcePolicy: readPolicy(p.sourcePolicy)};
+}
+
 /** A party, or an error when it is not one. */
 export function readParty (p) {
 	if (!isObj(p) || !isId(p.id) || typeof p.name !== "string" || typeof p.dm !== "string" || !["2014", "2024"].includes(p.ruleset) || !Array.isArray(p.members)) throw new Error("not a party");
-	const mode = oneOf(p.sourcePolicy?.mode, ["all", "whitelist", "blacklist"]);
-	if (!mode) throw new Error("not a list of sources");
 	return {
-		id: p.id, name: text(p.name), ruleset: p.ruleset, sourcePolicy: {mode, list: texts(p.sourcePolicy.list, 300)}, playersAddItems: p.playersAddItems !== false, leveling: parseLeveling(p.leveling),
+		id: p.id, name: text(p.name), ruleset: p.ruleset, sourcePolicy: readPolicy(p.sourcePolicy), playersAddItems: p.playersAddItems !== false, leveling: parseLeveling(p.leveling),
 		dm: text(p.dm), role: "member", members: each(p.members, 12, readMember), signal: readSignal(p.signal), myCharacters: texts(p.myCharacters, 12, 64).filter(isId),
 	};
 }

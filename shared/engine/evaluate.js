@@ -3,7 +3,7 @@
 // Pure function of (character, data, options) - no I/O, no framework.
 
 import {multiclassRequirement, meetsRequirement} from "./multiclass.js";
-import {ABILITIES, SKILLS, abilityMod, profBonus, entKey, parseUid, progressionAt, stripTags, crToPb, STANDARD_ARRAY, POINT_COST, POINT_BUY_BUDGET, displayName, summarizeEntries, slug} from "../util.js";
+import {ABILITIES, abilityMod, profBonus, entKey, parseUid, progressionAt, stripTags, crToPb, STANDARD_ARRAY, POINT_COST, POINT_BUY_BUDGET, displayName, summarizeEntries, slug} from "../util.js";
 import {classKey, subclassKey, getClassFeature, getSubclassFeature, getEntity, flexibleAbility} from "./data-index.js";
 import {makeSourceFilter, fitsRuleset, spellFitsRuleset} from "./sources.js";
 import {scrollLevel, scrollInfo} from "./scrolls.js";
@@ -20,6 +20,7 @@ import {packParts} from "./packs.js";
 import {healingDice, weaponAmmo} from "./consumables.js";
 import {activeEffects, conditionRules, effectValues, rollMods} from "./roll-mods.js";
 import {plainName} from "./data-check.js";
+import {skillOf, skillsOf} from "./skills.js";
 import {ownDefenses} from "./own-defenses.js";
 
 const lc = s => String(s ?? "").toLowerCase();
@@ -58,7 +59,6 @@ function subclassClassKeys (cls) {
 	}
 	return [...new Set(keys)];
 }
-const SKILL_LIST = Object.keys(SKILLS);
 // The keys come from the data. `__proto__: null` keeps "constructor" and the like out.
 const SIZE_NAMES = {__proto__: null, T: "Tiny", S: "Small", M: "Medium", L: "Large", H: "Huge", G: "Gargantuan"};
 const SIZE_LOADS = {__proto__: null, T: 0.5, S: 1, M: 1, L: 2, H: 4, G: 8};
@@ -99,6 +99,7 @@ export class Evaluation {
 		this.spellGrants = [];
 		this.listSpells = new Map();
 		this.prof = {skills: new Map(), saves: new Set(), armor: new Set(), weapons: new Set(), weaponNames: new Set(), weaponFilters: [], tools: new Set(), languages: new Set()};
+		this.skills = skillsOf(this.char, idx?.skills);
 		this.resist = new Set();
 		this.immune = new Set();
 		this.conditionImmune = new Set();
@@ -393,7 +394,7 @@ export class Evaluation {
 			obj = arr[i];
 		}
 		if (obj.anyProficientSkill) this.expertiseGrants.push({count: Number(obj.anyProficientSkill) || 1, origin});
-		for (const [k, v] of Object.entries(obj)) if (v === true && SKILLS[k]) this.addSkill(k, 2);
+		for (const [k, v] of Object.entries(obj)) if (v === true && this.skills.find(k)) this.addSkill(k, 2);
 	}
 
 	/**
@@ -434,7 +435,8 @@ export class Evaluation {
 	// Grant parsing (5etools proficiency / ability / spell structures)
 
 	skillOptions (from) {
-		return (from || SKILL_LIST).filter(s => SKILLS[s]).map(s => ({value: s, label: displayName(s), labelKey: `skill.${s}`}));
+		const list = from ? [...new Set(from.map(s => this.skills.find(s)).filter(Boolean))] : this.skills.list;
+		return list.map(s => ({value: s, label: displayName(s), labelKey: `skill.${s}`}));
 	}
 
 	languageOptions (kind) {
@@ -497,7 +499,9 @@ export class Evaluation {
 		});
 	}
 
-	addSkill (skill, level = 1) {
+	addSkill (name, level = 1) {
+		const skill = this.skills.find(name);
+		if (!skill) return;
 		const cur = this.prof.skills.get(skill) || 0;
 		this.prof.skills.set(skill, Math.max(cur, level));
 	}
@@ -557,7 +561,7 @@ export class Evaluation {
 	grantProficiency (kind, value) {
 		const v = lc(String(value).split("|")[0]);
 		switch (kind) {
-			case "skill": if (SKILLS[v]) this.addSkill(v); break;
+			case "skill": this.addSkill(v); break;
 			case "language": this.prof.languages.add(v); break;
 			case "tool": this.prof.tools.add(v); break;
 			case "armor": this.prof.armor.add(v === "shields" ? "shield" : v); break;
@@ -577,7 +581,7 @@ export class Evaluation {
 		(obj.choose || []).forEach((ch, i) => {
 			const options = [];
 			for (const f of ch.from || []) {
-				if (f === "anySkill") options.push(...SKILL_LIST.map(s => ({value: `skill:${s}`, label: displayName(s), labelKey: `skill.${s}`})));
+				if (f === "anySkill") options.push(...this.skillOptions().map(o => ({...o, value: `skill:${o.value}`})));
 				else if (f === "anyTool") options.push(...this.toolOptionList("any").map(o => ({value: `tool:${o.value}`, label: o.label})));
 				else if (f === "anyLanguage") options.push(...this.languageOptions().map(o => ({value: `language:${o.value}`, label: o.label})));
 			}
@@ -1872,8 +1876,12 @@ export class Evaluation {
 
 		// Skills
 		const skills = {};
-		for (const sk of SKILL_LIST) {
-			const ab = SKILLS[sk];
+		// Another skill shows only with a proficiency, or with a custom modifier or an effect.
+		const changed = [...(this.char.customModifiers || []), ...(this.char.effects || []).flatMap(e => e?.changes || [])]
+			.map(c => (String(c?.target).startsWith("skill.") ? skillOf(c.target.slice(6), this.idx?.skills) : null)).filter(Boolean);
+		const more = [...new Set([...this.prof.skills.keys(), ...changed])].filter(sk => !this.skills.list.includes(sk));
+		for (const sk of more.length ? [...this.skills.list, ...more].sort() : this.skills.list) {
+			const ab = this.skills.abilityOf(sk);
 			const level = this.prof.skills.get(sk) || 0;
 			let bonus = level === 2 ? 2 * pb : level === 1 ? pb : 0;
 			if (!level) {

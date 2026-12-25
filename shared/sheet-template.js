@@ -282,7 +282,9 @@ export function officialSheetValues ({char, result, idx, t, form}) {
 	for (const [kind, name] of Object.entries(FIELDS.armorTraining)) values[name] = armor.includes(kind);
 	const masteries = joinNames(s.masteries);
 	values[FIELDS.weaponProficiencies] = block([joinNames([...list(proficiencies.weapons), ...list(proficiencies.weaponNames)], WEAPON_TEXT), masteries ? `${t("pdf.official.mastery")}: ${masteries}` : ""].filter(Boolean).join("\n"));
-	values[FIELDS.toolProficiencies] = block(joinNames(proficiencies.tools));
+	// The form has only the standard skills. The others stand with the tools.
+	const more = Object.entries(s.skills || {}).filter(([sk, v]) => !Object.hasOwn(FIELDS.skill, sk) && v?.prof).map(([sk, v]) => `${displayName(sk)} ${signed(v.total)}`);
+	values[FIELDS.toolProficiencies] = block([joinNames(proficiencies.tools), more.length ? `${t("sheet.skills")}: ${more.join(", ")}` : ""].filter(Boolean).join("\n"));
 	values[FIELDS.languages] = block(joinNames(proficiencies.languages), 8);
 
 	// ----- Weapons -----

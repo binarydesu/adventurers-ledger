@@ -1508,6 +1508,15 @@ test("homebrew: the data check tells the uploader and the player what the app ca
 
 		// The player reads it on the Features tab and in the notes of the builder.
 		await importCharacter({schema: 1, name: "Check Rider", ruleset: "2024", species: {key: "riderfolk|checkbook"}, background: {key: "sentinel|tst"}, levels: [{class: "fighter|tst", hp: 10}]});
+		// A banner says it until the player confirms it.
+		const banner = page.getByTestId("not-applied-banner");
+		await expect(banner).toContainText("The app does not apply all parts of this character");
+		await expect(banner).toContainText("the app does not know \"riding\"");
+		await banner.getByRole("button", {name: "Got it"}).click();
+		await expect(banner).toHaveCount(0);
+		await page.reload();
+		await expect(page.locator(".sheet-name")).toHaveText("Check Rider");
+		await expect(banner).toHaveCount(0);
 		await page.getByRole("tab", {name: "Features"}).click();
 		await expect(page.getByTestId("not-applied")).toContainText("Riderfolk");
 		await expect(page.getByTestId("not-applied")).toContainText("the app does not know \"riding\"");

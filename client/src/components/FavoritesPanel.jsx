@@ -9,7 +9,7 @@ import {Counter} from "./Counter.jsx";
 import {CastDialog, useCast} from "./CastDialog.jsx";
 import {DrinkButton} from "./Consumables.jsx";
 import {damageType} from "../lib/format.js";
-import {fmtMod} from "@shared/util.js";
+import {displayName, fmtMod} from "@shared/util.js";
 import {FAVORITE_KINDS, FAVORITE_RE, MAX_FAVORITES, favoriteId, favoriteRows, favoritesOf, toggleFavorite} from "@shared/engine/favorites.js";
 import {spellBoxes} from "@shared/engine/spell-list.js";
 import {setSpent, spentUses, usesLeft} from "@shared/engine/counters.js";
@@ -78,7 +78,10 @@ export function FavoritesPanel ({char, sheet, result, idx, attacks, rollSkill, c
 				<button type="button" className="rollable" title={t("sheet.toHit")} aria-label={`${a.name}: ${t("sheet.toHit")}`} onClick={e => attacks.attack(e, a)}>{fmtMod(a.toHit)}</button>
 				{a.damage ? <span><button type="button" className="rollable" title={t("sheet.damage")} aria-label={`${a.name}: ${t("sheet.damage")}`} onClick={() => attacks.damage(a, a.damage)}>{a.damage}</button> <span className="small muted">{damageType(a.damageType)}</span></span> : null}
 			</>))}
-			{rows.skill.map(s => line("skill", s.id, t(`skill.${s.id}`), <b>{t(`skill.${s.id}`)}</b>, <button type="button" className="rollable" aria-label={`${t(`skill.${s.id}`)}: ${t("common.roll")}`} onClick={e => rollSkill(e, s.id)}>{fmtMod(s.total)}</button>))}
+			{rows.skill.map(s => {
+				const name = t(`skill.${s.id}`, {fallback: displayName(s.id)});
+				return line("skill", s.id, name, <b>{name}</b>, <button type="button" className="rollable" aria-label={`${name}: ${t("common.roll")}`} onClick={e => rollSkill(e, s.id)}>{fmtMod(s.total)}</button>);
+			})}
 			{rows.spell.map(({row, block}) => {
 				const sp = idx.spells.get(row.key);
 				return line("spell", row.key, sp.name, <button type="button" className="rd__ref" onClick={() => setPopover({kind: "spell", entity: sp})}>{sp.name}</button>,

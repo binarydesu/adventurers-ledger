@@ -70,6 +70,13 @@ test("hostile monster data gives bounded rows of plain values and never throws",
 	assert.equal(rows.length, 5, "entries without a name or a source are left out");
 });
 
+test("the spellings of a place become one place", () => {
+	const places = list => monsterListRows([indexed({places: list})])[0][8];
+	assert.deepEqual(places(["Hills", "hill", "Coast", "coastal", "grasslands", "Swamp", "Any"]), ["hill", "coastal", "grassland", "swamp", "any"]);
+	assert.deepEqual(places(["planar (fey)", "planar, feywild", "Planar (Elemental Plane of Fire)", "planar"]), ["planar, feywild", "planar, fire", "planar"]);
+	assert.deepEqual(places(["badlands", "constructor", "__proto__"]), ["badlands", "constructor", "__proto__"]);
+});
+
 test("a key stands in the list once, with the entry that the stat blocks use (the last one)", () => {
 	const rows = monsterListRows([indexed({hp: 1}), indexed({hp: 2})]);
 	assert.equal(rows.length, 1);

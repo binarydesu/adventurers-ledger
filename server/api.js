@@ -748,6 +748,23 @@ export function registerApi (router, deps) {
 		sendJson(ctx.res, 200, {ok: true});
 	});
 
+	const partyOfCode = text => {
+		const code = textOf(text).toUpperCase().trim();
+		if (!INVITE_RE.test(code)) throw new HttpError(400, "invalid", "Invalid invite code");
+		const party = store.parties.all().find(p => timingSafeEqualStr(p.inviteCode, code));
+		if (!party) throw new HttpError(404, "not_found", "No party with this invite code");
+		return party;
+	};
+
+	// What a new character needs to know about the party that it joins.
+	router.add("POST", "/api/parties/look", async ctx => {
+		const user = requireUser(ctx);
+		limit(`look:${user.id}`, 10, 15 * 60e3);
+		limit(`look-ip:${ctx.ip}`, 30, 15 * 60e3);
+		const {name, ruleset, sourcePolicy} = partyOfCode((await readJson(ctx.req)).code);
+		sendJson(ctx.res, 200, {party: {name, ruleset, sourcePolicy}});
+	});
+
 	router.add("POST", "/api/parties/join", async ctx => {
 		const user = requireUser(ctx);
 		limit(`join:${user.id}`, 10, 15 * 60e3);
@@ -759,10 +776,7 @@ export function registerApi (router, deps) {
 			party = store.parties.get(textOf(body.partyId));
 			if (!party || !partyRole(party, user)) throw new HttpError(404, "not_found", "Party not found");
 		} else {
-			const code = textOf(body.code).toUpperCase().trim();
-			if (!INVITE_RE.test(code)) throw new HttpError(400, "invalid", "Invalid invite code");
-			party = store.parties.all().find(p => timingSafeEqualStr(p.inviteCode, code));
-			if (!party) throw new HttpError(404, "not_found", "No party with this invite code");
+			party = partyOfCode(body.code);
 		}
 		const {doc} = getChar(ctx, textOf(body.characterId), "write");
 		if (doc.partyId && doc.partyId !== party.id) throw new HttpError(400, "invalid", "Character is already in another party");

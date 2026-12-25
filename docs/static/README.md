@@ -31,7 +31,7 @@ The Ledger uses the homebrew and the blocklist that you set on the 5etools site.
 ## Parties
 
 1. The DM creates a party and checks the allowed books. A new party allows only the core books.
-2. The DM selects "Open the table" and sends the invite link to the players.
+2. The DM selects "Open the table" and sends the invite link to the players. A character that a player makes after opening the link joins the party right away.
 3. Each player opens the link, selects a character and joins. If the party does not allow a part of the character, the app names it.
 
 The party is in the browser of the DM, so the table is open only while the Ledger is open there. Without the table, a player plays on with the character. The app brings both copies together later. Coins and quantities that changed on both sides add up. For any other value, the newer change counts, and the sheet names a value of the player that got lost.

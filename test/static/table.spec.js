@@ -1,4 +1,5 @@
 // A party between two browsers over a direct connection: the game master in one, a player in the other.
+import {readFile} from "node:fs/promises";
 import {test, expect} from "@playwright/test";
 
 test.describe.configure({mode: "serial"});
@@ -56,6 +57,9 @@ test("the game master makes a party and opens the table", async () => {
 test("the player joins with the link, and makes the character on the way", async () => {
 	await player.goto(link);
 	await player.getByRole("link", {name: "New character"}).click();
+	// The party allows only the core books. This player wants another one, and joins later.
+	await expect(player.getByTestId("invited")).toContainText("The new character joins the party \"The Testers\" right away.");
+	await player.selectOption("#nc-party", "");
 	await quickBuild(player, "Ser Remote", {fresh: false});
 	await player.goto("/ledger.html#/parties");
 	await expect(player.locator("#pj-code")).toHaveValue(link.split("/join/")[1]);
@@ -137,9 +141,44 @@ test("a closed table says so, and the player can leave without it", async () => 
 	await expect(player.getByText("You are in no party yet.")).toBeVisible();
 });
 
-test("a player that the DM removes gets a message", async () => {
+test("a character that a player makes after the link joins the party right away", async ({browser}) => {
 	await gm.getByRole("button", {name: "Open the table"}).click();
 	await expect(gm.getByTestId("table")).toContainText("The table is open");
+	const page = await (await browser.newContext({viewport: {width: 390, height: 800}})).newPage();
+	await page.goto(link);
+	await page.getByRole("link", {name: "New character"}).click();
+	await expect(page.getByTestId("invited")).toContainText("The new character joins the party \"The Testers\" right away.");
+	await expect(page.locator("#nc-party")).toHaveValue("invite");
+	await expect(page.locator("#nc-rules")).toBeDisabled();
+	expect(await page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+	await page.fill("#nc-name", "Newcomer");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await expect(page.getByText("Enter the name that the others see.")).toBeVisible();
+	await page.fill("#player-name", "Nora");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await expect(page).toHaveURL(/\/build\/class$/);
+	await expect(gm.locator(".crew-row", {hasText: "Newcomer"})).toContainText("connected");
+	// The invite waits no longer.
+	await page.goto("/ledger.html#/new");
+	await expect(page.locator("#nc-party")).toHaveValue("");
+	await expect(page.getByTestId("invited")).toHaveCount(0);
+	await page.context().close();
+
+	// The DM saves the character, for a player who loses it.
+	const row = gm.locator(".crew-row", {hasText: "Newcomer"});
+	const files = [];
+	gm.on("download", file => files.push(file));
+	await gm.getByRole("button", {name: "Save all characters"}).click();
+	await expect.poll(() => files.map(f => f.suggestedFilename())).toEqual(["Ser Remote.json", "Newcomer.json"]);
+	const saved = JSON.parse(await readFile(await files[1].path(), "utf8"));
+	expect([saved.app, saved.data.name]).toEqual(["adventurers-ledger", "Newcomer"]);
+	await row.getByRole("button", {name: /More/}).click();
+	const second = gm.waitForEvent("download");
+	await row.getByRole("button", {name: "Save as a file"}).click();
+	expect((await second).suggestedFilename()).toBe("Newcomer.json");
+});
+
+test("a player that the DM removes gets a message", async () => {
 	await player.goto(link);
 	await player.selectOption("#pj-char", {index: 1});
 	await player.getByRole("button", {name: "Join party"}).click();
