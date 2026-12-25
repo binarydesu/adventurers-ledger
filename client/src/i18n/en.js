@@ -724,6 +724,7 @@ export default {
 	"finding.time": "{field}: it counts only for a time, so it is not on the sheet.",
 	"finding.early": "The character does not get this feature, because its level comes before the choice of the subclass.",
 	"finding.early.value": "The character does not get this feature, because its level ({value}) comes before the choice of the subclass.",
+	"finding.twice": "It is in more than one list, but it counts only once. Choose another option in one of the lists.",
 	"finding.source": "Left out at the upload: no name, or a source that the file does not list.",
 	"finding.clash": "The file is not used: its source belongs to the 5etools data.",
 	"finding.clash.value": "The file is not used: its source {value} belongs to the 5etools data.",

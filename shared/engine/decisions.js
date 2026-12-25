@@ -222,6 +222,7 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 		let changed = false;
 		const primary = classAbilityPriority(idx.classes.get(char.levels?.[0]?.class));
 		const taken = spellsOf(res);
+		const options = new Set(); // The optional features of this round. The next round does not offer them again.
 		for (const c of res.choices) {
 			if (!c.missing || (only && !only.has(c.id))) continue;
 			if (c.id === "abilities") {
@@ -250,7 +251,7 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 		for (const p of res.pools) {
 			if (!p.missing || (only && !only.has(p.id))) continue;
 			const need = Math.min(p.limit, p.options.length) - p.value.length;
-			const left = p.options.map(o => o.value).filter(v => !p.value.includes(v));
+			const left = p.options.map(o => o.value).filter(v => !p.value.includes(v) && !options.has(v));
 			const remaining = p.kind === "spell" ? freshOnly(left, need, taken) : left;
 			if (need <= 0 || !remaining.length) continue;
 			// A species with usual traits gets these. Random traits would make no typical member of the species.
@@ -259,6 +260,7 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 			if (!added.length) continue;
 			char.pools[p.id] = [...p.value, ...added];
 			if (p.kind === "spell") for (const key of added) taken.add(key);
+			if (p.kind === "optionalfeature") for (const key of added) options.add(key);
 			changed = true;
 		}
 		if (!changed) break;
