@@ -1,6 +1,6 @@
 # Unarmored Defense of a second class counts too (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -31,3 +31,5 @@ line numbers are for commit `a77d2c8`.
 
 - This ticket comes from a review of all of `shared/engine/evaluate.js`.
 - The probe used synthetic data and is not in the repository. Nobody checked this with real data yet.
+- Done: only the first "Unarmored Defense" that the character got counts. The class features stand in the order of the levels.
+- A homebrew class with this feature can come first. Then the formula of the second class does not count.
