@@ -1,33 +1,36 @@
-// Browse the public 5etools homebrew repository, as the 5etools homebrew manager does: a filterable
-// list built from the repository's index files, details beside it, and "Load" to add a file to this
-// server. The browser loads the index and the files straight from GitHub (the host must be in
-// HOMEBREW_HOSTS); the server only receives the chosen file, like any other upload.
+// Browse a homebrew repository, as the 5etools homebrew manager does: a filterable list built from the
+// repository's index files, details beside it, and "Load" to add a file. In the server edition, the browser loads
+// the index and the files straight from GitHub (the host must be in HOMEBREW_HOSTS), and the server only receives
+// the chosen file, like any other upload. In the hosted edition, the user names the repository, so its index can
+// have anything in it.
 import {useEffect, useMemo, useState} from "react";
 import {FilterList} from "./FilterList.jsx";
 import {Modal} from "./ui.jsx";
 import {useT} from "../i18n/index.js";
-import {HOMEBREW_REPO, HOMEBREW_INDEXES} from "../lib/public-repos.js";
+import {HOMEBREW_INDEXES} from "../lib/public-repos.js";
 
 // Content types that the Ledger uses. Files with none of them are left out of the list.
 const USED_PROPS = ["class", "subclass", "race", "subrace", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "itemGroup", "magicvariant", "monster"];
 
-async function fetchRepo (path, as = "json") {
-	const url = HOMEBREW_REPO + path.split("/").map(encodeURIComponent).join("/");
+async function fetchRepo (repo, path, as = "json") {
+	const url = repo + path.split("/").map(encodeURIComponent).join("/");
 	const res = await fetch(url, {credentials: "omit", referrerPolicy: "no-referrer", cache: "no-cache"});
 	if (!res.ok) throw new Error(`HTTP ${res.status}`);
 	return as === "json" ? res.json() : res.text();
 }
 
-const day = sec => (sec ? new Date(sec * 1000).toISOString().slice(0, 10) : "");
+const day = sec => (sec > 0 && sec < 1e11 ? new Date(sec * 1000).toISOString().slice(0, 10) : "");
 
 /**
- * installedSources: Set of lower-case source abbreviations already on the server.
+ * repo: the address of the folder with the files, with a "/" at its end.
+ * intro, installedLabel, errorText(message): the texts that differ between the editions.
+ * installedSources: Set of lower-case source abbreviations that are there already.
  * upload(text, name, {more}): stores one file on the server (throws on error). With `more`, further files
  * follow, so the app loads the new data only after the last one.
  * finish(): load the new data after a series of uploads.
  * bulk: whether to offer "load all partner content" (admins, who have room for that many uploads).
  */
-export function HomebrewBrowser ({installedSources, upload, finish, bulk = false}) {
+export function HomebrewBrowser ({repo, intro, installedLabel, errorText, installedSources, upload, finish, bulk = false}) {
 	const t = useT();
 	const [ask, setAsk] = useState(false);
 	const [progress, setProgress] = useState(null); // {done, total} while all partner files load.
@@ -38,13 +41,13 @@ export function HomebrewBrowser ({installedSources, upload, finish, bulk = false
 	const [log, setLog] = useState([]);
 	useEffect(() => {
 		let alive = true;
-		Promise.all(HOMEBREW_INDEXES.map(path => fetchRepo(path)))
+		Promise.all(HOMEBREW_INDEXES.map(path => fetchRepo(repo, path)))
 			.then(([meta, props, sources, times]) => alive && setIndex({meta, props, sources, times}))
 			.catch(e => alive && setError(e.message));
 		return () => {
 			alive = false;
 		};
-	}, []);
+	}, [repo]);
 
 	const {rows, hidden} = useMemo(() => {
 		if (!index) return {rows: [], hidden: 0};
@@ -87,7 +90,7 @@ export function HomebrewBrowser ({installedSources, upload, finish, bulk = false
 				name: title,
 				values: {category: folder, contains: contains.map(p => t(`brew.prop.${p}`, {fallback: p})), edition, status: status || t("brew.status.ok"), installed: installed ? t("common.yes") : t("common.no"), partnered: m.p ? t("common.yes") : t("common.no")},
 				cells: {
-					name: <>{title}{installed ? <span className="tag tag-ok" title={t("brew.installed")}>{"✓"}</span> : null}{status ? <span className="tag tag-optional">{t(`brew.status.${status}`, {fallback: status})}</span> : null}</>,
+					name: <>{title}{installed ? <span className="tag tag-ok" title={installedLabel}>{"✓"}</span> : null}{status ? <span className="tag tag-optional">{t(`brew.status.${status}`, {fallback: status})}</span> : null}</>,
 					author, category: folder, edition, modified: day(ts?.m),
 				},
 				sort: {name: title.toLowerCase(), author: author.toLowerCase(), category: folder, edition, modified: ts?.m || 0},
@@ -95,7 +98,7 @@ export function HomebrewBrowser ({installedSources, upload, finish, bulk = false
 			});
 		}
 		return {rows: out, hidden: skipped};
-	}, [index, installedSources, t]);
+	}, [index, installedSources, installedLabel, t]);
 
 	const filters = useMemo(() => {
 		const uniq = key => [...new Set(rows.flatMap(r => [].concat(r.values[key])))].sort();
@@ -104,10 +107,10 @@ export function HomebrewBrowser ({installedSources, upload, finish, bulk = false
 			{id: "contains", label: t("brew.contains"), options: uniq("contains").map(v => ({value: v, label: v}))},
 			{id: "edition", label: t("brew.edition"), options: uniq("edition").map(v => ({value: v, label: v}))},
 			{id: "status", label: t("brew.status"), options: uniq("status").map(v => ({value: v, label: v}))},
-			{id: "installed", label: t("brew.installed"), options: uniq("installed").map(v => ({value: v, label: v}))},
+			{id: "installed", label: installedLabel, options: uniq("installed").map(v => ({value: v, label: v}))},
 			{id: "partnered", label: t("brew.partnered"), options: uniq("partnered").map(v => ({value: v, label: v}))},
 		];
-	}, [rows, t]);
+	}, [rows, installedLabel, t]);
 
 	const partners = useMemo(() => rows.filter(r => r.brew.partnered && !r.brew.installed).map(r => r.brew), [rows]);
 
@@ -115,7 +118,7 @@ export function HomebrewBrowser ({installedSources, upload, finish, bulk = false
 	const load = async (brew, seen = new Set(), options = {}) => {
 		if (seen.has(brew.path)) return;
 		seen.add(brew.path);
-		const text = await fetchRepo(brew.path, "text");
+		const text = await fetchRepo(repo, brew.path, "text");
 		let deps = [];
 		try {
 			const meta = JSON.parse(text)?._meta;
@@ -168,10 +171,10 @@ export function HomebrewBrowser ({installedSources, upload, finish, bulk = false
 		finish?.();
 	};
 
-	if (error) return <p className="alert alert-danger">{t("brew.repoError", {message: error})}</p>;
+	if (error) return <p className="alert alert-danger">{errorText(error)}</p>;
 	if (!index) return <p className="muted">{t("common.loading")}</p>;
 	return <div>
-		<p className="small muted">{t("brew.repoIntro")} {hidden ? t("brew.repoHidden", {n: hidden}) : ""}</p>
+		<p className="small muted">{intro} {hidden ? t("brew.repoHidden", {n: hidden}) : ""}</p>
 		{bulk ? <div className="row mb">
 			<button type="button" className="btn btn-sm" disabled={!partners.length || Boolean(loading)} onClick={() => setAsk(true)}>{t("brew.partners.load", {n: partners.length})}</button>
 			{progress ? <span className="small muted" role="status">{t("brew.partners.progress", {done: progress.done + 1, total: progress.total})}</span> : null}
@@ -194,7 +197,7 @@ export function HomebrewBrowser ({installedSources, upload, finish, bulk = false
 			]}
 			renderDetail={r => <BrewDetail brew={r.brew} />}
 			action={{
-				label: r => (loading === r.key ? t("brew.loading") : r.brew.installed ? t("brew.installed") : t("brew.load")),
+				label: r => (loading === r.key ? t("brew.loading") : r.brew.installed ? installedLabel : t("brew.load")),
 				active: r => r.brew.installed,
 				disabled: r => Boolean(loading) || r.brew.installed,
 				onClick: async r => {

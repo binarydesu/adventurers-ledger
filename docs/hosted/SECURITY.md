@@ -48,6 +48,7 @@ The design assumes these actors:
 - A ZIP file is read with limits for the number of files and for each size. A file that unpacks to more than the ZIP file says stops the import. The app takes only the names of files that the data build reads.
 - The browser sends no cookies and no sign-in to the address of the data on another host. A new address counts only after the app has read data from it.
 - The rules data and the homebrew files are in another database than the characters.
+- Homebrew from an address loads only when you ask for it, without cookies and without the address of this page. The list of a repository is plain text on the page.
 - Homebrew goes through the same validator as an upload in the server edition, in a worker with a time limit. When homebrew breaks the data build, the build runs again without it.
 - `_mod` property paths cannot reach prototypes. Homebrew regular expressions run only without quantifiers and with few alternatives, so their run time stays small. The app matches other patterns as plain text. A replacement in homebrew cannot make a text longer than 50,000 characters.
 - The browser re-encodes a character picture as a small WebP or JPEG file. This removes metadata such as the GPS position of a photo.

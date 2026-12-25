@@ -81,7 +81,7 @@ test.describe("one browser with an address", () => {
 		await expect(page.locator(".app-nav")).toHaveCount(0);
 		for (const role of ["button", "link"]) await expect(page.getByRole(role, {name: /github|mirror/i})).toHaveCount(0);
 		const built = path.resolve(import.meta.dirname, "../../client/dist-hosted/assets");
-		for (const f of await fs.readdir(built)) expect(await fs.readFile(path.join(built, f), "utf8"), f).not.toContain("5etools-mirror");
+		for (const f of await fs.readdir(built)) expect(await fs.readFile(path.join(built, f), "utf8"), f).not.toMatch(/5etools-mirror|TheGiddyLimit/);
 		expect(new Set(requests.map(u => u.origin)).size, "no request to another host before the choice").toBe(1);
 	});
 
@@ -196,6 +196,50 @@ test.describe("one browser with an address", () => {
 		await page.goto(`${PAGE}#/`);
 		await expect(page.locator(".card__name")).toHaveText("Ada Hosted");
 		await expect(page.getByTestId("site-content")).toHaveCount(0);
+	});
+
+	test("homebrew from GitHub: one file, and the list of a repository", async ({browser}) => {
+		const brew = (id, extra = {}) => ({_meta: {sources: [{json: id, full: `Brew ${id}`, abbreviation: id}], ...extra}, race: [{name: `Ling ${id}`, source: id, size: ["M"], speed: 30, entries: ["A test."]}]});
+		const paths = {HBA: "race/Tester; First.json", HBB: "race/Tester; Second.json"};
+		const files = {
+			"_generated/index-meta.json": {"Tester; First.json": {n: ["Brew HBA"], a: ["HBA"]}, "Tester; Second.json": {n: ["Brew HBB"], a: ["HBB"], e: 1}},
+			"_generated/index-props.json": {race: {[paths.HBA]: "race", [paths.HBB]: "race"}},
+			"_generated/index-sources.json": paths,
+			"_generated/index-timestamps.json": {[paths.HBA]: {a: 1700000000, m: 1760000000}, [paths.HBB]: {a: 1700000000, m: 1e300}},
+			[paths.HBA]: brew("HBA"),
+			[paths.HBB]: brew("HBB", {dependencies: {race: ["HBA"]}}),
+			"race/Tester; Third.json": brew("HBC"),
+		};
+		const other = (await open(browser)).page;
+		await other.context().route("https://raw.githubusercontent.com/me/brew/**", route => {
+			const body = files[decodeURIComponent(new URL(route.request().url()).pathname).replace(/^\/me\/brew\/(HEAD|main)\//, "")];
+			return route.fulfill({status: body ? 200 : 404, body: JSON.stringify(body || null), headers: {"Access-Control-Allow-Origin": "*"}});
+		});
+		await other.goto(PAGE);
+		await useAddress(other);
+		await expect(other.getByText("No characters yet.")).toBeVisible();
+		await other.goto(`${PAGE}#/data`);
+		const panel = other.getByTestId("homebrew");
+		const openAddress = async address => {
+			await panel.getByLabel("Address of a homebrew file or repository").fill(address);
+			await panel.getByRole("button", {name: "Open the address"}).click();
+		};
+		await openAddress("https://github.com/me/brew/blob/main/race/Nothing.json");
+		await expect(panel.getByRole("alert")).toContainText("There is no file at this address.");
+		await openAddress("https://github.com/me/brew/tree/main/race");
+		await expect(panel).toContainText("There is no list of homebrew files at this address");
+		await openAddress("https://github.com/me/brew/blob/main/race/Tester;%20Third.json");
+		await expect(panel.getByRole("button", {name: "Delete Tester; Third"})).toBeVisible();
+
+		await openAddress("https://github.com/me/brew");
+		await panel.locator("tr", {hasText: "Second"}).getByRole("button", {name: "Load"}).click();
+		await expect(panel).toContainText("Loading a file it needs first: First");
+		for (const name of ["First", "Second", "Tester; Third"]) await expect(panel.getByRole("button", {name: `Delete ${name}`})).toBeVisible();
+		await expect(panel.getByRole("button", {name: "In this browser"})).toHaveCount(2);
+		await panel.getByRole("button", {name: "Start again now"}).click();
+		await other.goto(`${PAGE}#/`);
+		await expect(other.getByTestId("site-content")).toContainText("Homebrew files in use: 3.");
+		await other.context().close();
 	});
 
 	test("the app asks only its own folder and the address of the user", async () => {

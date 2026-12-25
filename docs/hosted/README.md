@@ -39,7 +39,13 @@ To move to another browser, save the file, open the page there and load the file
 
 ## Homebrew
 
-Add homebrew files in the 5etools format on the page "Game data". They stay in your browser. Everybody at a table needs the same files, because each browser builds its own rules data.
+Add homebrew files in the 5etools format on the page "Game data". There are three ways:
+
+- Choose files on your device.
+- Enter the address of one `.json` file. The link of a file on GitHub works too.
+- Enter the link of a public GitHub repository that has the format of the 5etools homebrew repository. The page shows a list of its files with search and filters. "Load" adds a file and the files it needs. Select "Start again now" when you have all files.
+
+The files stay in your browser. Everybody at a table needs the same files, because each browser builds its own rules data.
 
 ## Parties
 
@@ -55,7 +61,6 @@ The browsers find each other through the public broker of PeerJS and then talk d
 
 - Start without a connection. The app has no service worker. When it is open, you can play on.
 - Read an address that needs a sign-in, or whose host does not allow requests from other pages.
-- Load homebrew from the list of the public homebrew repository. Download a file there and add it.
 - Import a 5etools blocklist. The DM can still choose the allowed books of a party.
 - Keep characters or parties on a server, or show one character on two devices. Move a character with a file.
 - Save a party to a file.
