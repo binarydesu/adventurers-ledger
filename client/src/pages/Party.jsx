@@ -23,6 +23,7 @@ import {Treasury} from "../components/Treasury.jsx";
 import {LootDrops} from "../components/LootDrops.jsx";
 import {Encounters} from "../components/Encounters.jsx";
 import {LevelsDialog, isGated} from "../components/Levels.jsx";
+import {restTime} from "../components/RestDialog.jsx";
 import {SourcePicker} from "../components/SourcePicker.jsx";
 import {defaultCoreSources} from "@shared/engine/sources.js";
 
@@ -253,7 +254,7 @@ export function PartyPage ({id}) {
 				{isDm ? <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setLevels(true)}>{t("levels.button")}</button> : null}
 				{isDm && party.members.length ? <MoreMenu label={t("signal.group")}>
 					{/* With a rule for the levels, the game master releases them. A signal would only promise one. */}
-					{SIGNALS.filter(([kind]) => kind !== "level" || !isGated(party.leveling)).map(([kind, icon]) => <button key={kind} type="button" title={t("signal.help")} onClick={() => signal(kind)}><Icon name={icon} />{t(`signal.send.${kind}`)}</button>)}
+					{SIGNALS.filter(([kind]) => kind !== "level" || !isGated(party.leveling)).map(([kind, icon]) => <button key={kind} type="button" title={t("signal.help")} onClick={() => signal(kind)}><Icon name={icon} />{t(`signal.send.${kind}`)}{party.variants?.rests && kind !== "level" ? ` (${restTime(t, kind, party.variants.rests)})` : null}</button>)}
 					<p className="small muted more-menu__note">{t("signal.help")}</p>
 				</MoreMenu> : null}
 				{/* The table box of the static edition has the button for a new link, so the menu would have one entry only. */}

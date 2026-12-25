@@ -4,8 +4,11 @@ import {useRef, useState} from "react";
 import {useT} from "../i18n/index.js";
 import {Modal, DieIcon} from "./ui.jsx";
 import {spellLevelLabel, fmtMod} from "../lib/format.js";
-import {restState, restChanges, hitDieHeal} from "@shared/engine/rest.js";
-import {dayRolls, usesLeft} from "@shared/engine/counters.js";
+import {restState, restChanges, hitDieHeal, newDaysOf} from "@shared/engine/rest.js";
+import {dayAmount, dayRolls, usesLeft} from "@shared/engine/counters.js";
+
+/** How long a rest takes in a party with a variant for the rests, or null. The standard length needs no text. */
+export const restTime = (t, kind, rests) => (rests ? t(`rest.time.${rests}.${kind}`) : null);
 
 function changeText (t, change, idx) {
 	if (change.kind === "slots") return t("rest.change.slots", {level: spellLevelLabel(change.level), count: change.count});
@@ -14,15 +17,20 @@ function changeText (t, change, idx) {
 	return t(`rest.change.${change.kind}`, change);
 }
 
-export function RestDialog ({kind, char, sheet, idx, roll, onTake, onClose}) {
+export function RestDialog ({kind, rests, char, sheet, idx, roll, onTake, onClose}) {
 	const t = useT();
 	const [dice, setDice] = useState([]); // the hit dice rolled in this dialog: {id, die, total}
 	const [busy, setBusy] = useState(false);
-	// A new day comes with most long rests. A short rest has none.
-	const [newDay, setNewDay] = useState(kind === "long");
+	// A new day comes with most long rests. A standard short rest has none.
+	const newDays = newDaysOf(kind, rests);
+	const [newDay, setNewDay] = useState(Boolean(newDays?.usual));
+	const days = newDay ? newDays.days : 0;
+	const [fullNight, setFullNight] = useState(false); // Epic Heroism: 8 hours in the place of one
+	const asksNight = rests === "heroic" && kind === "long" && sheet.spellcasting.slots.some(n => n > 0);
+	const rules = {hitDice: dice, newDay: days, halfSlots: asksNight && !fullNight};
 	const hasDaily = sheet.resources.some(r => r.recharge === "day");
 	const state = char.state || {};
-	const after = restState(char, sheet, kind, {hitDice: dice, newDay});
+	const after = restState(char, sheet, kind, rules);
 	const changes = restChanges(state, after, sheet);
 	// These charges are rolled with the confirmation.
 	const rolls = newDay ? dayRolls(state, sheet.resources) : [];
@@ -44,13 +52,13 @@ export function RestDialog ({kind, char, sheet, idx, roll, onTake, onClose}) {
 		setBusy(true);
 		const regained = {};
 		for (const r of rolls) {
-			const entry = await roll({expression: r.amount, label: t("rest.chargeRoll", {name: r.name}).slice(0, 80), kind: "other"});
+			const entry = await roll({expression: dayAmount(r, days), label: t("rest.chargeRoll", {name: r.name}).slice(0, 80), kind: "other"});
 			// The roll did not work, for example without a connection. The sheet stays as it is.
 			if (!entry) return setBusy(false);
 			regained[r.id] = Math.max(0, entry.result.total);
 		}
 		setBusy(false);
-		return onTake(restState(latest.current, sheet, kind, {hitDice: dice, newDay, regained}));
+		return onTake(restState(latest.current, sheet, kind, {...rules, regained}));
 	};
 
 	return <Modal title={t(`rest.title.${kind}`)} onClose={() => !busy && onClose()} footer={<>
@@ -58,6 +66,7 @@ export function RestDialog ({kind, char, sheet, idx, roll, onTake, onClose}) {
 		<button type="button" className="btn btn-primary" disabled={busy} onClick={take}>{t(`rest.confirm.${kind}`)}</button>
 	</>}>
 		<div className="rest-dialog">
+			{rests ? <p className="small muted" data-testid="rest-time">{t(`rest.takes.${kind}`, {variant: t(`variant.rests.${rests}`), time: restTime(t, kind, rests)})}</p> : null}
 			{kind === "short" ? <>
 				<h4 className="section-title">{t("sheet.hitDice")}</h4>
 				<ul className="list-plain rest-dice">{Object.entries(sheet.hitDice).map(([die, total]) => <li key={die}>
@@ -69,11 +78,15 @@ export function RestDialog ({kind, char, sheet, idx, roll, onTake, onClose}) {
 					<p className="small muted">{t("rest.pendingNote")}</p>
 				</> : null}
 			</> : null}
-			{kind === "long" && hasDaily ? <label className="rest-newday"><input type="checkbox" checked={newDay} disabled={busy} onChange={e => setNewDay(e.target.checked)} /> <span>{t("rest.newDay")}</span></label> : null}
+			{asksNight ? <label className="rest-newday"><input type="checkbox" checked={fullNight} disabled={busy} onChange={e => {
+				setFullNight(e.target.checked);
+				setNewDay(e.target.checked);
+			}} /> <span>{t("rest.fullNight")}</span></label> : null}
+			{newDays && hasDaily ? <label className="rest-newday"><input type="checkbox" checked={newDay} disabled={busy} onChange={e => setNewDay(e.target.checked)} /> <span>{newDays.days > 1 ? t("rest.newDays", {n: newDays.days}) : t("rest.newDay")}</span></label> : null}
 			<h4 className="section-title">{t("rest.changes")}</h4>
 			{changes.length || rolls.length ? <ul className="rest-changes" data-testid="rest-changes">
 				{changes.map((c, i) => <li key={i}>{changeText(t, c, idx)}</li>)}
-				{rolls.map(r => <li key={r.id}>{t("rest.change.rolled", {name: r.name, amount: r.amount, left: usesLeft(state, r), max: r.max})}</li>)}
+				{rolls.map(r => <li key={r.id}>{t("rest.change.rolled", {name: r.name, amount: dayAmount(r, days), left: usesLeft(state, r), max: r.max})}</li>)}
 			</ul> : <p className="muted" data-testid="rest-changes">{t("rest.nothing")}</p>}
 		</div>
 	</Modal>;

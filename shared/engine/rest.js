@@ -3,7 +3,21 @@
 import {newState, validateState} from "../character.js";
 import {setConcentration} from "./concentration.js";
 import {newDayCounters, restCounters, usesLeft} from "./counters.js";
-import {spentPoints} from "./spell-points.js";
+import {setPoints, spentPoints} from "./spell-points.js";
+
+/** The new days in a rest of each kind: how many can come, and whether they usually do. `rests` is the variant of the party. */
+const NEW_DAYS = {
+	standard: {short: null, long: {days: 1, usual: true}},
+	heroic: {short: null, long: {days: 1, usual: false}},
+	gritty: {short: {days: 1, usual: true}, long: {days: 7, usual: true}},
+};
+export const newDaysOf = (kind, rests) => (NEW_DAYS[rests] || NEW_DAYS.standard)[kind];
+
+/** With Epic Heroism, a long rest without a full night gives back half of the slots of a level, and none above level 5. With spell points, half of the pool comes back. */
+const slotsAfterBreak = (used, max, i) => {
+	const spent = Math.min(max, used || 0);
+	return i < 5 ? Math.max(0, spent - Math.floor(max / 2)) : spent;
+};
 
 const freeDice = (state, die, total) => Math.max(0, total - Math.min(total, state.hitDiceUsed?.[die] || 0));
 
@@ -27,10 +41,10 @@ export const hitDieHeal = (total, ruleset) => Math.max(ruleset === "2024" ? 1 : 
 
 /**
  * The play state after a rest. `hitDice` are the dice that the player rolled in a short rest: {die, total}, where
- * `total` has the Constitution modifier. With `newDay`, items get charges back. `regained` has the rolled numbers
- * of those that roll them: resource id -> number. The state of `char` stays as it is.
+ * `total` has the Constitution modifier. With `newDay` (true, or a number of days), items get charges back. `regained` has the rolled numbers
+ * of those that roll them: resource id -> number. `halfSlots` is for a long rest of one hour (Epic Heroism). The state of `char` stays as it is.
  */
-export function restState (char, sheet, kind, {hitDice = [], newDay = false, regained = {}} = {}) {
+export function restState (char, sheet, kind, {hitDice = [], newDay = false, regained = {}, halfSlots = false} = {}) {
 	const s = {...newState(), ...structuredClone(char.state || {})};
 	// The state can have more spent than there is, for example when the character lost levels. Only what there is comes back.
 	for (const [die, n] of Object.entries(s.hitDiceUsed)) s.hitDiceUsed[die] = Math.min(sheet.hitDice[die] || 0, n);
@@ -39,7 +53,7 @@ export function restState (char, sheet, kind, {hitDice = [], newDay = false, reg
 	// An effect ends at the rest that its player chose. A long rest also ends what a short rest ends.
 	const ends = new Set((sheet.effects || []).filter(e => e.until === kind || (e.until && kind === "long")).map(e => e.id));
 	s.activeEffects = s.activeEffects.filter(id => !ends.has(id));
-	if (newDay) newDayCounters(s, sheet.resources, regained);
+	if (newDay) newDayCounters(s, sheet.resources, regained, Number(newDay));
 	if (kind === "short") {
 		for (const {die, total} of hitDice) {
 			if (!freeDice(s, die, sheet.hitDice[die] || 0)) continue;
@@ -55,8 +69,11 @@ export function restState (char, sheet, kind, {hitDice = [], newDay = false, reg
 	// 2014: exhaustion 4 halves the maximum. The rest fills up to the maximum that applies after it.
 	s.hp.current = char.ruleset === "2014" && s.exhaustion < 4 ? sheet.hp.whole ?? sheet.hp.max : sheet.hp.max;
 	s.hp.temp = 0;
-	s.slotsUsed = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+	const {slots = [], points} = sheet.spellcasting || {};
+	const pool = halfSlots && points ? spentPoints(s, slots) : null;
+	s.slotsUsed = s.slotsUsed.map((used, i) => (halfSlots ? slotsAfterBreak(used, slots[i] || 0, i) : 0));
 	delete s.spellPoints;
+	if (pool) setPoints(s, slots, pool.used - Math.floor(points.max / 2), pool.high);
 	s.deathSaves = {success: 0, fail: 0};
 	setConcentration(s, null);
 	s.wildShape = null;

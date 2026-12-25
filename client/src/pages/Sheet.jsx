@@ -46,7 +46,7 @@ import {hpSnapshot, noteHit, setConcentration} from "@shared/engine/concentratio
 import {useNarrow, usePhone} from "../lib/narrow.js";
 import {AbilityCards, HitDice, Inspiration, MoreMenu, SheetTabs, StatStrip} from "../components/SheetTop.jsx";
 import {ConcentrationCheck} from "../components/ConcentrationCheck.jsx";
-import {RestDialog} from "../components/RestDialog.jsx";
+import {RestDialog, restTime} from "../components/RestDialog.jsx";
 import {samePlayState} from "@shared/engine/rest.js";
 import {setSpent, spentUses, usesLeft} from "@shared/engine/counters.js";
 import {applyHpOp, currentHp} from "../lib/hp-input.js";
@@ -700,6 +700,9 @@ export function SheetPage ({id}) {
 	const st = char.state || newState();
 
 	const cur = currentHp(st, sheet.hp.max);
+	// How long the rests take, when the party plays with a variant for them.
+	const {rests} = C.policy.variants || {};
+	const restTitle = key => (rests && key.endsWith("Rest") ? t("rest.takesTime", {time: restTime(t, key === "sheet.longRest" ? "long" : "short", rests)}) : undefined);
 	// A phone has no space for a row of buttons, so these stand in the menu there.
 	const actions = [
 		...(C.canEditState ? [["sheet.shortRest", "hourglass", () => setRestKind("short")], ["sheet.longRest", "moon", () => setRestKind("long")]] : []),
@@ -731,9 +734,9 @@ export function SheetPage ({id}) {
 			<div className="sheet-actions no-print">
 				{readOnly ? <span className="pill">{t("sheet.readOnly")}</span> : null}
 				{/* On a phone the button leaves the menu when a level is open, so that the player sees it. */}
-				{actions.filter(([key]) => !phone || glow(key)).map(([key, , open]) => <button key={key} type="button" className={`btn btn-sm${glow(key)}`} title={glow(key) ? t("sheet.levelUpNow") : undefined} onClick={open}>{t(key)}</button>)}
+				{actions.filter(([key]) => !phone || glow(key)).map(([key, , open]) => <button key={key} type="button" className={`btn btn-sm${glow(key)}`} title={glow(key) ? t("sheet.levelUpNow") : restTitle(key)} onClick={open}>{t(key)}</button>)}
 				<MoreMenu>
-					{phone ? actions.filter(([key]) => !glow(key)).map(([key, icon, open]) => <button key={key} type="button" onClick={open}><Icon name={icon} /> {t(key)}</button>) : null}
+					{phone ? actions.filter(([key]) => !glow(key)).map(([key, icon, open]) => <button key={key} type="button" title={restTitle(key)} onClick={open}><Icon name={icon} /> {t(key)}</button>) : null}
 					{readOnly ? null : <button type="button" onClick={() => navigate(`/c/${id}/plan`)}><Icon name="eye" /> {t("plan.button")}</button>}
 					{!readOnly && leveling.xp === null && leveling.ownXp && leveling.steps ? <button type="button" onClick={() => setState(s => {
 						s.xp = countedXp(0, leveling.level, leveling.steps);
@@ -758,7 +761,7 @@ export function SheetPage ({id}) {
 		<BlockedParts char={char} party={C.party} />
 		{readOnly ? null : <NotAppliedBanner key={id} id={id} warnings={result.warnings} />}
 		{partySignal.signal && !readOnly ? <div className="alert alert-info party-signal no-print" role="status" data-testid="party-signal">
-			<span className="grow">{t(`signal.got.${partySignal.signal.kind}`)}</span>
+			<span className="grow">{t(`signal.got.${partySignal.signal.kind}`)}{rests && partySignal.signal.kind !== "level" ? ` ${t("rest.takesTime", {time: restTime(t, partySignal.signal.kind, rests)})}` : null}</span>
 			{partySignal.signal.kind === "level" ? <a className="btn btn-sm btn-primary" href={`#/c/${id}/levelup`} onClick={partySignal.dismiss}>{t("sheet.levelUp")}</a>
 				: <button type="button" className="btn btn-sm btn-primary" aria-haspopup="dialog" onClick={() => setRestKind(partySignal.signal.kind)}>{t("signal.open")}</button>}
 			<button type="button" className="btn btn-sm" onClick={partySignal.dismiss}>{t("signal.dismiss")}</button>
@@ -770,7 +773,7 @@ export function SheetPage ({id}) {
 				setRestUndo(null);
 			}}>{t("rest.undo")}</button>
 		</div> : null}
-		{restKind && C.canEditState ? <RestDialog kind={restKind} char={{...char, state: st}} sheet={sheet} idx={idx} roll={roll} onClose={() => setRestKind(null)} onTake={after => {
+		{restKind && C.canEditState ? <RestDialog kind={restKind} rests={rests} char={{...char, state: st}} sheet={sheet} idx={idx} roll={roll} onClose={() => setRestKind(null)} onTake={after => {
 			setState(s => Object.assign(s, structuredClone(after)));
 			setRestUndo({kind: restKind, before: st, after});
 			if (partySignal.signal?.kind === restKind) partySignal.dismiss();

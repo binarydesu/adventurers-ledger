@@ -1,7 +1,8 @@
 // Short and long rests: what comes back, what ends, and the comparison for the undo.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {hitDiceRegained, hitDieHeal, restChanges, restState, samePlayState} from "../../shared/engine/rest.js";
+import {hitDiceRegained, hitDieHeal, restChanges, restState, samePlayState, newDaysOf} from "../../shared/engine/rest.js";
+import {dayAmount} from "../../shared/engine/counters.js";
 import {newState} from "../../shared/character.js";
 
 const sheet = {
@@ -95,4 +96,28 @@ test("a character that lost levels: a rest counts no more spent dice and uses th
 	assert.deepEqual(restState(char("2024", lost), sheet, "long").hitDiceUsed, {d10: 0, d6: 0, d12: 0});
 	assert.deepEqual(restState(char("2014", lost), sheet, "long").hitDiceUsed, {d10: 1, d6: 1, d12: 0}, "2014 gives back half of 5 dice");
 	assert.equal(restState(char("2024", lost), sheet, "short").resourcesUsed.one, 2, "a short rest gives back one of 3");
+});
+
+test("Epic Heroism: a long rest without a full night gives back half of the slots of a level, and none above level 5", () => {
+	const caster = {...sheet, spellcasting: {slots: [4, 3, 3, 3, 2, 1, 1, 0, 0], pact: null}};
+	const state = {...tired(), slotsUsed: [4, 3, 1, 0, 2, 1, 1, 0, 2]};
+	const after = restState(char("2024", state), caster, "long", {halfSlots: true});
+	assert.deepEqual(after.slotsUsed, [2, 2, 0, 0, 1, 1, 1, 0, 0]);
+	assert.equal(after.hp.current, 40, "everything else comes back as always");
+	assert.deepEqual(restChanges(state, after, caster).filter(c => c.kind === "slots"), [{kind: "slots", level: 1, count: 2}, {kind: "slots", level: 2, count: 1}, {kind: "slots", level: 3, count: 1}, {kind: "slots", level: 5, count: 1}]);
+	assert.deepEqual(restState(char("2024", state), caster, "long").slotsUsed, [0, 0, 0, 0, 0, 0, 0, 0, 0], "a full night");
+});
+
+test("the variants of the rests change how many new days a rest has", () => {
+	assert.deepEqual([newDaysOf("short"), newDaysOf("long")], [null, {days: 1, usual: true}]);
+	assert.deepEqual([newDaysOf("short", "heroic"), newDaysOf("long", "heroic").usual], [null, false]);
+	assert.deepEqual([newDaysOf("short", "gritty").days, newDaysOf("long", "gritty").days], [1, 7]);
+	const wands = {...sheet, resources: [{id: "wand", max: 20, recharge: "day", amount: "1d6+1"}, {id: "rod", max: 20, recharge: "day", amount: "2"}, {id: "gem", max: 3, recharge: "day"}]};
+	assert.equal(dayAmount(wands.resources[0]), "1d6+1");
+	assert.equal(dayAmount(wands.resources[0], 7), "7d6+7");
+	const spent = {...newState(), resourcesUsed: {wand: 20, rod: 20, gem: 3}};
+	const used = newDay => restState(char("2024", spent), wands, "long", {newDay, regained: {wand: 5}}).resourcesUsed;
+	assert.deepEqual(used(true), {wand: 15, rod: 18, gem: 0});
+	assert.deepEqual(used(7), {wand: 15, rod: 6, gem: 0});
+	assert.deepEqual(used(0), {wand: 20, rod: 20, gem: 3});
 });

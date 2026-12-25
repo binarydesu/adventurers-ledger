@@ -1560,6 +1560,45 @@ test("party settings: the DM chooses a variant of the rules, and every sheet of 
 	}
 });
 
+test("a variant for the rests: the dialog shows the time and the spell slots that return", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const call = async (method, path, data) => (await page.request[method](`/api${path}`, {headers, data})).json();
+	const {party} = await call("post", "/parties", {name: "Rest Group", ruleset: "2024"});
+	await call("put", `/parties/${party.id}`, {variants: {rests: "heroic"}});
+	const {character} = await call("post", "/characters", {data: {schema: 1, name: "Rest Hero", ruleset: "2024", species: {key: "testling|tst"}, levels: [{class: "wizard|tst", hp: 6}, {class: "wizard|tst", hp: 4}, {class: "wizard|tst", hp: 4}], state: {slotsUsed: [3, 1, 0, 0, 0, 0, 0, 0, 0]}}});
+	await call("post", "/parties/join", {partyId: party.id, characterId: character.id});
+	const rest = name => page.getByRole("button", {name, exact: true}).first();
+	const dialog = page.getByRole("dialog");
+	try {
+		await page.goto(`/#/c/${character.id}/sheet`);
+		await page.reload();
+		await expect(page.locator(".sheet-name")).toHaveText("Rest Hero");
+		await rest("Short rest").click();
+		await expect(page.getByTestId("rest-time")).toHaveText("Epic heroism: a short rest takes 5 minutes.");
+		await dialog.getByRole("button", {name: "Cancel"}).click();
+		await rest("Long rest").click();
+		await expect(page.getByTestId("rest-time")).toContainText("1 hour");
+		await expect(page.getByTestId("rest-changes")).toContainText("1st-level spell slots that return: 2");
+		await dialog.getByRole("checkbox", {name: /8 hours/}).check();
+		await expect(page.getByTestId("rest-changes")).toContainText("1st-level spell slots that return: 3");
+		await dialog.getByRole("button", {name: "Cancel"}).click();
+		await page.goto(`/#/party/${party.id}`);
+		await page.getByRole("button", {name: "Tell the group"}).click();
+		await page.getByRole("button", {name: "Long rest (1 hour)"}).click();
+		await page.goto(`/#/c/${character.id}/sheet`);
+		await expect(page.getByTestId("party-signal")).toContainText("It takes 1 hour.");
+		await call("put", `/parties/${party.id}`, {variants: null});
+		await page.reload();
+		await rest("Long rest").click();
+		await expect(page.getByTestId("rest-changes")).toContainText("1st-level spell slots that return: 3");
+		await expect(page.getByTestId("rest-time")).toHaveCount(0);
+		await dialog.getByRole("button", {name: "Cancel"}).click();
+	} finally {
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+		await page.request.delete(`/api/characters/${character.id}`, {headers});
+	}
+});
+
 test("party settings: Honor and Sanity are abilities of each character, from the builder to the list of the DM", async () => {
 	const headers = {"X-Requested-With": "ledger"};
 	const call = async (method, path, data) => (await page.request[method](`/api${path}`, {headers, data})).json();

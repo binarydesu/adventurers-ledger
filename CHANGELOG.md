@@ -11,6 +11,7 @@
 - The DM can also switch a party to the skills of the Crystalpunk Campaign Guide, Dark Matter, Neon Odyssey, Obojima or Arcadia Issue 11.
 - The DM can switch a party to spell points in the place of spell slots.
 - The DM can switch on the abilities Honor and Sanity for a party.
+- The DM can change the length of the rests of a party: Epic Heroism or Gritty Realism.
 - The app knows the skills of homebrew books. For a file that you have already, delete it and load it again.
 - In the hosted edition, the list of your homebrew files has a search, and you can delete several files at once.
 
@@ -34,6 +35,7 @@
 - With "Spell slots: Spell points" in the variants of a party, each caster has one pool of points. The number of points and the cost of each level come from the spell slots of the character. The cast dialog shows what each level costs, and it offers only what the points allow. A slot of level 6 or higher comes once for each long rest. A long rest gives all points back. Rituals, free uses and Pact Magic stay as they are.
 - The tab "Spells" shows the pool, and you can change it by hand. "Use" and "Give back" are for features that use a spell slot or give one back, for example Divine Smite or Arcane Recovery. The DM sees the points of each character on the page of the party. The printed sheet, the PDF files and the Foundry VTT export have the points too.
 - A switch to spell points counts the slots that are spent already. After a switch back, the spell slots are as they were.
+- "Variants of the rules" has the part "Rests". With "Epic heroism", a short rest takes 5 minutes and a long rest takes 1 hour. Such a long rest gives back half of the spell slots of each level up to level 5, rounded down. A box in the dialog is for a rest of 8 hours, which gives back all slots. With "Gritty realism", a short rest takes 8 hours and a long rest takes 7 days. Items then get charges back for each new day of a rest. The dialog of a rest shows the time, and so does the call for a rest from the DM.
 
 **Changed**
 
