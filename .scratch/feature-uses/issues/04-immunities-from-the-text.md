@@ -1,6 +1,6 @@
 # Immunities that stand only in the text are missing (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -33,3 +33,5 @@ action or a choice.
 
 - Checked with a local 5etools copy, version 2.42.0.
 - This finding comes from the work on ticket 02.
+- Fixed. 14 official features give an immunity now. A person read each of them, and `test/realdata` has the list.
+- "Immune to poison" without the word "damage" gives the damage type and the condition.
