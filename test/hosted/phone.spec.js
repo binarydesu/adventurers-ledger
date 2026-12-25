@@ -73,6 +73,9 @@ for (const width of [360, 412]) {
 		await page.goto(`${PAGE}#/new`);
 		await expect(page.locator("button.method").first()).toBeVisible();
 		await check("new character");
+		await page.getByTestId("own-sources").locator("summary").click();
+		await page.getByRole("combobox", {name: "Allowed sources"}).selectOption("blacklist");
+		await check("new character, sources");
 		await page.locator("input[type=file]").setInputFiles(json("character", character));
 		await expect(page.locator(".sheet-name")).toHaveText(character.name);
 		const home = page.url().replace(/\/sheet.*$/, "");
@@ -91,6 +94,12 @@ for (const width of [360, 412]) {
 			await dialog.getByRole("button", {name: "Close"}).first().click();
 			await expect(dialog).toHaveCount(0);
 		}
+
+		await page.getByRole("button", {name: "More", exact: true}).click();
+		await page.getByRole("button", {name: "Allowed sources"}).click();
+		await page.getByRole("combobox", {name: "Allowed sources"}).selectOption("whitelist");
+		await check("sources dialog");
+		await page.getByRole("button", {name: "Cancel", exact: true}).click();
 
 		for (const step of ["class", "background", "species", "abilities", "equipment", "spells", "details", "review"]) {
 			await page.goto(`${home}/build/${step}`);

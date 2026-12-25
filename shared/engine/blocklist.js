@@ -7,7 +7,7 @@ import {addSources} from "./sources.js";
 export const BLOCKLIST_LIMITS = Object.freeze({bytes: 2 * 1024 * 1024, entries: 10000});
 
 // The limits of PUT /api/admin/content and of the source policy of a party (server/api.js).
-const POLICY_LIMITS = Object.freeze({sources: 2000, entities: 5000, partySources: 300});
+export const POLICY_LIMITS = Object.freeze({sources: 2000, entities: 5000, partySources: 300});
 
 // The entity kinds of the content policy. A unit test compares them with the list of the server.
 const KINDS = new Set(["class", "subclass", "race", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "monster"]);

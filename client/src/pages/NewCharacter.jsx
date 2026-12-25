@@ -15,6 +15,7 @@ import {computeSummary} from "../lib/character.js";
 import {sourceText} from "../lib/source-text.js";
 import {STATIC} from "../lib/edition.js";
 import {importCharacterFile, importReportMessage} from "./Roster.jsx";
+import {SourcePicker, sourcesProblem, sourcesText} from "../components/SourcePicker.jsx";
 import {IntField} from "../components/ui.jsx";
 
 export function NewCharacterPage () {
@@ -44,7 +45,9 @@ export function NewCharacterPage () {
 			setRuleset(r.party.ruleset);
 		}).catch(() => setPartyPolicy(null));
 	}, [partyId]);
-	const policy = partyPolicy || {mode: "blacklist", list: []};
+	const [ownPolicy, setOwnPolicy] = useState({mode: "all", list: []});
+	const policy = partyPolicy || ownPolicy;
+	const problem = partyId ? null : sourcesProblem(t, ownPolicy);
 	const opts = useMemo(() => availableOptions(idx, ruleset, policy), [idx, ruleset, policy]);
 	const sortBy = arr => [...arr].sort((a, b) => a.name.localeCompare(b.name));
 
@@ -61,7 +64,7 @@ export function NewCharacterPage () {
 		try {
 			let data;
 			if (method === "guided") {
-				data = newCharacter({name: name || "New character", ruleset, sourcePolicy: partyId ? policy : {mode: "all", list: []}});
+				data = newCharacter({name: name || "New character", ruleset, sourcePolicy: policy});
 				const id = await finish(data);
 				return navigate(`/c/${id}/build/class`);
 			}
@@ -72,7 +75,7 @@ export function NewCharacterPage () {
 				// Quick build: user picks class/species/background, the rest is filled with sensible defaults.
 				const cls = idx.classes.get(lock.cls);
 				if (!cls || !lock.species || !lock.bg) throw new Error("Choose class, species and background");
-				data = newCharacter({ruleset, sourcePolicy: partyId ? policy : {mode: "all", list: []}});
+				data = newCharacter({ruleset, sourcePolicy: policy});
 				data.species = {key: lock.species};
 				data.background = {key: lock.bg};
 				data.levels = Array.from({length: level}, () => ({class: classKey(cls), hp: null}));
@@ -81,7 +84,7 @@ export function NewCharacterPage () {
 				data = randomStartingEquipment(data, idx);
 				data.name = name || randomName(idx, {species: idx.races.get(lock.species)?.name}) || "New character";
 			}
-			data.sourcePolicy = partyId ? policy : {mode: "all", list: []};
+			data.sourcePolicy = policy;
 			const id = await finish(data);
 			navigate(`/c/${id}/sheet`);
 		} catch (e) {
@@ -130,6 +133,15 @@ export function NewCharacterPage () {
 				<div className="field grow"><label htmlFor="nc-name">{t("details.name")}</label><input id="nc-name" type="text" value={name} maxLength={80} onChange={e => setName(e.target.value)} placeholder={method === "guided" ? "" : t("details.randomName")} /></div>
 				{method !== "guided" ? <div className="field"><label htmlFor="nc-level">{t("new.level")}</label><IntField id="nc-level" min={1} max={20} value={level} onCommit={setLevel} /></div> : null}
 			</div>
+			{partyId ? null : <details className="mb" data-testid="own-sources">
+				<summary>{sourcesText(t, ownPolicy)}</summary>
+				<p className="small muted">{t("sources.newHint")}</p>
+				<SourcePicker policy={ownPolicy} ruleset={ruleset} onChange={next => {
+					setOwnPolicy(next);
+					setLock({cls: "", species: "", bg: ""});
+				}} />
+				{problem ? <p className="small text-danger" role="status">{problem}</p> : null}
+			</details>}
 			{method === "quick" || method === "random" ? <div className="row mb">
 				<select value={lock.cls} onChange={e => setLock({...lock, cls: e.target.value})} aria-label={t("builder.step.class")}>
 					<option value="">{method === "random" ? t("new.anyClass") : `${t("builder.step.class")}...`}</option>
@@ -145,7 +157,7 @@ export function NewCharacterPage () {
 				</select>
 			</div> : null}
 			{method === "random" ? <label className="row small mb" style={{fontWeight: 400}}><input type="checkbox" checked={roll} onChange={e => setRoll(e.target.checked)} /> {t("new.rollStats")}</label> : null}
-			<button className="btn btn-primary" disabled={busy || (method === "quick" && (!lock.cls || !lock.species || !lock.bg))} onClick={create}>{busy ? t("common.saving") : t("new.create")}</button>
+			<button className="btn btn-primary" disabled={busy || Boolean(problem) || (method === "quick" && (!lock.cls || !lock.species || !lock.bg))} onClick={create}>{busy ? t("common.saving") : t("new.create")}</button>
 		</div></div>
 	</div>;
 }

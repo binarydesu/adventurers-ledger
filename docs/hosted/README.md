@@ -61,7 +61,7 @@ The browsers find each other through the public broker of PeerJS and then talk d
 
 - Start without a connection. The app has no service worker. When it is open, you can play on.
 - Read an address that needs a sign-in, or whose host does not allow requests from other pages.
-- Import a 5etools blocklist. The DM can still choose the allowed books of a party.
+- Import a 5etools blocklist. The DM can still choose the allowed books of a party, and each character without a party has its own choice.
 - Keep characters or parties on a server, or show one character on two devices. Move a character with a file.
 - Save a party to a file.
 
