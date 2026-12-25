@@ -56,6 +56,8 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   skill". It knows whole sentences with a fixed form. A field of the data always counts before the text. For the features
   of classes and subclasses, it reads only resistances, senses and speeds that are always on. A value after an action, a
   time, a state or a choice gives nothing.
+- `text-uses.js` reads how often a character can use a class feature, when only the text says it. A text that is not
+  clear gives no counter.
 - `counters.js` has all sources of the counters, such as rages and the charges of a wand. `buildCounters` gets plain
   values and returns the list for `sheet.resources`. `counterOwner` says what the id of a counter belongs to. ADR 0003
   tells why these ids must stay the same.

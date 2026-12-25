@@ -1616,7 +1616,7 @@ export class Evaluation {
 			else if (o.type === "background") origin = "background";
 			const ck = f.classKey || o.classKey || null;
 			const cls = ck ? lc(this.idx.classes.get(ck)?.name) : null;
-			this.named.push({name: f.name, origin, cls, classKey: ck, feature: f});
+			this.named.push({name: f.name, origin, cls, classKey: ck, entries: f.entries, feature: f});
 		}
 		for (const rule of FEATURE_PROFICIENCIES) {
 			if (!rule.feature || (rule.ruleset && rule.ruleset !== this.ruleset)) continue;

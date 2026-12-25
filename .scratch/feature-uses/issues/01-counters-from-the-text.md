@@ -1,6 +1,6 @@
 # Class features with limited uses have no counter (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -49,3 +49,24 @@ only checked that a feature has such a sentence. Nobody checked the numbers that
 2026-12-25:
 
 - The owner decided to move the counters into `shared/engine/counters.js` first. See `.scratch/counters/spec.md`.
+
+2026-12-25:
+
+- Done for class and subclass features. `shared/engine/text-uses.js` reads the text, and `buildCounters` uses it.
+- With 5etools 2.42.0, 227 of 2254 class and subclass features give uses from the text. An agent read each of them.
+  Some have a rule in `curated.js`, and this rule wins.
+- `test/realdata/feature-uses.test.js` compares with `class/foundry.json`: 33 counters agree, and no counter differs.
+  9 more have the same rest, but a formula that the test does not read.
+- 21 entries with uses in that file have no counter on the sheet:
+  - 13 have no number or a formula from a table. Most are pools of dice or points, or they spend another counter:
+    "Harness Divine Power", "Infuse Item", "Death Coil", "Rage" (its counter has the name "Rages"),
+    "Balm of the Summer Court", "Arcane Ward" (2014 and 2024), "Soul Fragments", "Warrior of the Gods",
+    "Protective Field", "Psionic Strike", "Psi-Bolstered Knack" and "Healing Light".
+  - "Psychic Whispers" spends the dice of another feature.
+  - "Telekinetic Movement" (2024) is behind two references. The engine does not read the second one.
+  - "Sneak Attack" and "Overchannel" have no limit for each rest.
+  - "Paladin's Smite" and "Refined Reanimation" are free spells in a form that the module does not read.
+  - "Pet Specialization" has three limits, and "Dispersion" spends hit dice.
+- Species, feats, backgrounds and optional features have no counter from the text. A check found 217 hits. Some of them
+  are free spells that have a counter already, or a limit under the wrong heading.
+- The time of `evaluate` at level 20 went from 6.0 ms to 6.3 ms (median).

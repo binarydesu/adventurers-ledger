@@ -6,6 +6,7 @@ import {slug, stripTags} from "../util.js";
 import {parseDice} from "../dice.js";
 import {FEATURE_RESOURCES, RESOURCE_COLUMNS, SHARED_BY_CLASSES, matchesRule} from "./curated.js";
 import {itemLabel} from "./items.js";
+import {textUses} from "./text-uses.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -76,7 +77,8 @@ function ownMax (raw) {
  * The counters of a character, in the order of the sheet: {id, name, max, recharge, origin}. A counter without a limit
  * has `unlimited` and the maximum 0. Charges can have `amount`, what a new day gives back.
  * `classes` are {key, level, cls, subclass} with the entries of the data, and `features` are {name, origin, cls,
- * classKey}, as `matchesRule` reads them. `granted` are the spells from features, `inventory` has {entry, item}, and
+ * classKey, entries}, as `matchesRule` reads them. A class feature without a rule can have its uses in the text of
+ * `entries`. `granted` are the spells from features, `inventory` has {entry, item}, and
  * `own` are the counters that the player added.
  */
 export function buildCounters ({ruleset, classes = [], features = [], granted = [], inventory = [], own = [], mod, pb, totalLevel}) {
@@ -116,19 +118,28 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 			});
 		}
 	}
+	// "resource" spells cost points of another counter.
+	const limited = granted.filter(g => g.kind === "innate" && g.uses?.per && g.uses.per !== "resource");
 	// Features
 	const levels = new Map(classes.map(c => [c.key, c.level]));
+	const texts = textUses(features.filter(n => n.origin === "class" && n.classKey));
 	for (const n of features) {
 		const rule = FEATURE_RESOURCES.find(r => matchesRule(r, {name: n.name, cls: n.cls, ruleset, origin: n.origin}));
-		if (!rule) continue;
+		if (!rule) {
+			const text = texts.get(n);
+			// "Rages" of the class table is the counter of Rage. A free spell with uses in the data has a counter below.
+			if (!text || seen.has(`${lc(n.name)}s|${n.classKey}`) || limited.some(g => g.origin?.classKey === n.classKey && text.spells.has(lc(g.name)))) continue;
+			const max = text.count || (text.pb ? pb : Math.max(text.min, mod[text.ability] || 0));
+			add(`res:${slug(n.name)}:${n.classKey}`, text.part ? `${n.name}: ${text.part}` : n.name, max, text.recharge, {type: n.origin, name: n.name, ...(text.part ? {part: text.part} : {})}, n.classKey);
+			continue;
+		}
 		const level = n.classKey ? levels.get(n.classKey) || 0 : totalLevel;
 		const name = rule.label || rule.feature;
 		const recharge = typeof rule.recharge === "function" ? rule.recharge(level) : rule.recharge;
 		add(`res:${slug(name)}:${n.classKey || n.origin}`, name, rule.uses(level, {mod, pb, totalLevel}), recharge, {type: n.origin, name: n.name}, n.classKey || "");
 	}
-	// Free spells with limited uses. "resource" spells cost points of another counter.
-	for (const g of granted) {
-		if (g.kind !== "innate" || !g.uses?.per || g.uses.per === "resource") continue;
+	// Free spells with limited uses
+	for (const g of limited) {
 		add(`res:spell:${slug(g.key)}`, `${g.name}`, g.uses.count || 1, g.uses.per === "rest" ? "short" : "long", {type: g.origin?.type, name: g.origin?.name, spell: g.key});
 	}
 	// Charges of items. Two items of one name get a number, like two bags.

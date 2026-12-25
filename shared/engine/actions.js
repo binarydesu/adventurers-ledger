@@ -229,7 +229,7 @@ export function rowResources (row, resources) {
 		if (r.origin?.type === "item") return false;
 		const name = lc(r.name).replace(/\s*\(.*\)$/, "");
 		// "Rages" of the class table is the counter of Rage.
-		if (names.some(n => n === name || `${n}s` === name || n === lc(r.origin?.name))) return true;
+		if (names.some(n => (r.origin?.part ? n === lc(r.origin.part) : n === name || `${n}s` === name || n === lc(r.origin?.name)))) return true;
 		return Boolean(SPENDS.get(name)?.test(text));
 	}).map(r => r.id);
 }
