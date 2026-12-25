@@ -1,5 +1,6 @@
-// Without a server, the characters are only in this browser. This box says so and saves all of them to one file.
-import {useRef, useState} from "react";
+// Without a server, the characters and the parties of the DM are only in this browser. This box says so and saves all of
+// them to one file.
+import {useEffect, useRef, useState} from "react";
 import {get, post, storage} from "../lib/api.js";
 import {HOSTED} from "../lib/edition.js";
 import {useApp} from "../lib/app.jsx";
@@ -10,13 +11,23 @@ import {Icon} from "./ui.jsx";
 const MAX_BYTES = 100 * 1024 * 1024;
 const SAVED_AT = "ledger.savedAt";
 
-/** `onCharacter(file)` loads the file of one character, of this app or of Foundry VTT. */
+/** The number of parties that this person runs as the DM. */
+export const countOwnParties = async () => (await get("/api/parties")).parties.filter(p => p.role === "dm").length;
+
+/** `canSave`: there is a character. `onCharacter(file)` loads the file of one character, of this app or of Foundry VTT. */
 export function LocalBackup ({canSave, onRestored, onCharacter}) {
 	const t = useT();
 	const {toast} = useApp();
 	const [busy, setBusy] = useState(false);
 	const [savedAt, setSavedAt] = useState(() => storage.get(SAVED_AT));
+	const [hasParty, setHasParty] = useState(false);
+	const [rejoin, setRejoin] = useState(false); // the file added a party
 	const fileRef = useRef(null);
+	const hasContent = canSave || hasParty;
+	const look = () => countOwnParties().then(n => setHasParty(n > 0), () => {});
+	useEffect(() => {
+		look();
+	}, []);
 	const save = async () => {
 		const today = new Date().toISOString().slice(0, 10);
 		downloadJson(`adventurers-ledger-${today}.json`, await get("/api/local/backup"));
@@ -42,17 +53,22 @@ export function LocalBackup ({canSave, onRestored, onCharacter}) {
 			throw new Error(t("local.badFile"));
 		}
 		if (data?.kind !== "backup") return onCharacter(file);
-		toast(t("local.restored", await post("/api/local/restore", data)), "success");
+		const {parties, ...characters} = await post("/api/local/restore", data);
+		toast(t("local.restored", characters), "success");
+		if (parties) toast(t("local.restoredParties", parties), "success");
+		setRejoin(parties?.added > 0);
+		look();
 		return onRestored();
 	};
-	return <div className="alert alert-info row" data-testid="local-backup">
-		<span className="grow" style={{flexBasis: 260}}>{t("local.note")}{HOSTED ? <> {t("source.safari")}{canSave ? <> <b>{savedAt ? t("source.savedAt", {day: savedAt}) : t("source.savedNever")}</b></> : null}</> : null}</span>
-		<button type="button" className="btn btn-sm" disabled={busy || !canSave} onClick={() => run(save)}><Icon name="download" size={16} /> {t("local.save")}</button>
+	return <><div className="alert alert-info row" data-testid="local-backup">
+		<span className="grow" style={{flexBasis: 260}}>{t("local.note")}{HOSTED ? <> {t("source.safari")}{hasContent ? <> <b>{savedAt ? t("source.savedAt", {day: savedAt}) : t("source.savedNever")}</b></> : null}</> : null}</span>
+		<button type="button" className="btn btn-sm" disabled={busy || !hasContent} onClick={() => run(save)}><Icon name="download" size={16} /> {t("local.save")}</button>
 		<button type="button" className="btn btn-sm" disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="upload" size={16} /> {t("local.restore")}</button>
 		<input ref={fileRef} type="file" accept="application/json,.json" className="hidden" aria-label={t("local.restore")} onChange={e => {
 			const f = e.target.files?.[0];
 			e.target.value = "";
 			if (f) run(() => restore(f));
 		}} />
-	</div>;
+	</div>
+	{rejoin ? <div className="alert alert-info" role="status">{t("local.rejoin")}</div> : null}</>;
 }

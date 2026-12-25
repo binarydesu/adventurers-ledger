@@ -17,16 +17,12 @@ import zlib from "node:zlib";
 import {promisify} from "node:util";
 import {HttpError, jsonNestingDepth, sha256} from "./http.js";
 import {isId, newId, atomicWrite} from "./store.js";
+import {bad, date, int, inviteCode, isObj, partyContent, partyRules, str} from "./backup-party.js";
 import {USERNAME_RE, PASSHASH_RE} from "./auth.js";
 import {DataError} from "./data/sanitize.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
-import {validateCharacter, validateSummary, validateNoteEntry, ValidationError} from "../shared/character.js";
-import {TREASURY_LIMITS, COINS, TreasuryError, newTreasury, parseEntry, countEntries} from "../shared/treasury.js";
+import {validateCharacter, validateSummary, ValidationError} from "../shared/character.js";
 import {isRunning, readInit} from "../shared/initiative.js";
-import {LOOT_LIMITS, parseDrop, countDropEntries} from "../shared/loot.js";
-import {ENCOUNTER_LIMITS, parseEncounter} from "../shared/encounter-plan.js";
-import {LevelingError, parseLeveling} from "../shared/leveling.js";
-import {NOTE_LIMITS} from "./notes.js";
 
 const gzip = promisify(zlib.gzip);
 const gunzip = promisify(zlib.gunzip);
@@ -56,13 +52,10 @@ const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const TOP_KEYS = new Set(["format", "version", "createdAt", "appVersion", "passwordHashes", "counts", "sha256", "data"]);
 const DATA_KEYS = new Set(["users", "characters", "parties", "homebrew", "settings"]);
 const POLICY_SOURCE_RE = /^[A-Za-z0-9_\-.:'() ]{1,80}$/;
-const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/;
 const POLICY_KINDS = new Set(["class", "subclass", "race", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "monster"]);
 const ROLL_KINDS = new Set(["attack", "damage", "check", "save", "initiative", "other"]);
 const SHA_RE = /^[0-9a-f]{64}$/;
 
-const bad = message => new HttpError(400, "invalid_backup", message);
-const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 
 function appVersion () {
 	try {
@@ -72,56 +65,8 @@ function appVersion () {
 	}
 }
 
-function str (v, max, name, {required = false} = {}) {
-	if (v == null || v === "") {
-		if (required) throw bad(`${name} is required`);
-		return null;
-	}
-	if (typeof v !== "string" || v.length > max || CONTROL_CHARS_RE.test(v)) throw bad(`${name} is invalid`);
-	return v;
-}
-
-const HISTORY_KEY_RE = /^[A-Za-z][A-Za-z0-9]{0,23}$/;
-
-/** A value of a treasury history entry: text, number, flag, or a small object of those. Keys must be plain words. */
-function cleanHistoryValue (v, depth) {
-	if (v === null || typeof v === "boolean") return v;
-	if (typeof v === "number") return Number.isFinite(v) ? v : null;
-	if (typeof v === "string") return str(v, 200, "treasury history text");
-	if (isObj(v) && depth < 2) {
-		const keys = Object.keys(v);
-		if (keys.length > 16) throw bad("a treasury history entry has too many fields");
-		const out = {};
-		for (const k of keys) {
-			if (!HISTORY_KEY_RE.test(k)) throw bad("a treasury history entry has an invalid field name");
-			// defineProperty, because names such as "constructor" cannot be assigned on a plain object here.
-			Object.defineProperty(out, k, {value: cleanHistoryValue(v[k], depth + 1), enumerable: true, writable: true, configurable: true});
-		}
-		return out;
-	}
-	throw bad("a treasury history entry has an invalid value");
-}
-
-function date (v, name) {
-	if (typeof v !== "string" || v.length > 40 || Number.isNaN(Date.parse(v))) throw bad(`${name} is not a date`);
-	return v;
-}
-
-function int (v, min, max, name) {
-	const n = Number(v);
-	if (!Number.isInteger(n) || n < min || n > max) throw bad(`${name} is out of range`);
-	return n;
-}
-
 function clampInt (v, min, max) {
 	return Math.max(min, Math.min(max, Math.trunc(Number(v) || 0)));
-}
-
-function inviteCode () {
-	const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-	let s = "";
-	for (let i = 0; i < 8; ++i) s += alphabet[crypto.randomInt(alphabet.length)];
-	return s;
 }
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -336,8 +281,6 @@ export class BackupService {
 			if (!isObj(p)) throw bad(`${what} is not an object`);
 			if (!isId(p.id)) throw bad(`${what} has an invalid id`);
 			if (parties.has(p.id)) throw bad(`${what} is a duplicate`);
-			const sp = p.sourcePolicy == null ? {mode: "all", list: []} : p.sourcePolicy;
-			if (!isObj(sp) || !["all", "whitelist", "blacklist"].includes(sp.mode) || !Array.isArray(sp.list) || sp.list.length > 300) throw bad(`${what} has an invalid source policy`);
 			if (!Array.isArray(p.members) || p.members.length > lim.partyMembers) throw bad(`${what} has an invalid member list`);
 			if (!Array.isArray(p.log) || p.log.length > lim.partyLog) throw bad(`${what} has an invalid log`);
 			let code = localInvite.get(p.id);
@@ -347,9 +290,7 @@ export class BackupService {
 			}
 			const party = {
 				id: p.id,
-				name: str(p.name, 80, `${what} name`, {required: true}),
-				ruleset: p.ruleset === "2014" ? "2014" : "2024",
-				sourcePolicy: {mode: sp.mode, list: sp.list.map(s => str(s, 80, `${what} source`, {required: true}))},
+				...partyRules(p, what),
 				dmId: mapUser(p.dmId, what),
 				inviteCode: code,
 				members: p.members.map(m => {
@@ -377,21 +318,7 @@ export class BackupService {
 				initiative: null,
 				createdAt: date(p.createdAt, `${what} createdAt`),
 			};
-			// Only parties that had notes, a treasury or loot drops get them back, so an identical bundle changes nothing.
-			if (p.notes != null) party.notes = this.#notes(p.notes, what);
-			if (p.treasury != null) party.treasury = this.#treasury(p.treasury, what);
-			if (p.loot != null) party.loot = this.#loot(p.loot, what);
-			if (p.encounters != null) party.encounters = this.#encounters(p.encounters, what);
-			if (p.playersAddItems === false) party.playersAddItems = false;
-			if (p.leveling != null) {
-				try {
-					const leveling = parseLeveling(p.leveling);
-					if (leveling) party.leveling = leveling;
-				} catch (e) {
-					if (e instanceof LevelingError) throw bad(`${what}: ${e.message}`);
-					throw e;
-				}
-			}
+			Object.assign(party, partyContent(p, what));
 			if (p.signal != null) {
 				if (!isObj(p.signal) || !isId(p.signal.id) || !["short", "long", "level"].includes(p.signal.kind)) throw bad(`${what} has an invalid signal`);
 				party.signal = {id: p.signal.id, kind: p.signal.kind, at: date(p.signal.at, `${what} signal time`)};
@@ -556,97 +483,6 @@ export class BackupService {
 	}
 
 	/** Party notes: every note is checked like a note from the API, and the totals keep the party file small. */
-	#notes (list, what) {
-		if (list == null) return [];
-		if (!Array.isArray(list) || list.length > NOTE_LIMITS.count) throw bad(`${what} has invalid notes`);
-		const seen = new Set();
-		let total = 0;
-		return list.map((n, i) => {
-			const where = `${what} note ${i + 1}`;
-			if (!isObj(n) || !isId(n.id) || seen.has(n.id) || typeof n.visible !== "boolean") throw bad(`${where} is invalid`);
-			seen.add(n.id);
-			let fields;
-			try {
-				fields = validateNoteEntry(n, where);
-			} catch (e) {
-				if (e instanceof ValidationError) throw bad(`${where}: ${e.message}`);
-				throw e;
-			}
-			total += fields.title.length + fields.text.length;
-			if (total > NOTE_LIMITS.totalChars) throw bad(`${what} has too much note text`);
-			return {id: n.id, ...fields, visible: n.visible, createdAt: date(n.createdAt, `${where} createdAt`), updatedAt: date(n.updatedAt, `${where} updatedAt`)};
-		});
-	}
-
-	/** Prepared loot drops, with the same limits as the loot API. */
-	#loot (list, what) {
-		if (!Array.isArray(list) || list.length > LOOT_LIMITS.drops) throw bad(`${what} has invalid loot drops`);
-		const seen = new Set();
-		const drops = list.map((d, i) => {
-			if (!isObj(d) || !isId(d.id) || seen.has(d.id)) throw bad(`${what} loot drop ${i + 1} is invalid`);
-			seen.add(d.id);
-			try {
-				return parseDrop(d, {id: d.id, version: int(d.version, 1, 1e9, `${what} loot drop version`), newId, isId});
-			} catch (e) {
-				if (e instanceof TreasuryError) throw bad(`${what} loot drop ${i + 1}: ${e.message}`);
-				throw e;
-			}
-		});
-		if (countDropEntries(drops) > LOOT_LIMITS.total) throw bad(`${what} has too much prepared loot`);
-		return drops;
-	}
-
-	/** Prepared encounters, with the same limits as their API. */
-	#encounters (list, what) {
-		if (!Array.isArray(list) || list.length > ENCOUNTER_LIMITS.encounters) throw bad(`${what} has invalid encounters`);
-		const seen = new Set();
-		return list.map((x, i) => {
-			if (!isObj(x) || !isId(x.id) || seen.has(x.id)) throw bad(`${what} encounter ${i + 1} is invalid`);
-			seen.add(x.id);
-			try {
-				return parseEncounter(x, {id: x.id, version: int(x.version, 1, 1e9, `${what} encounter version`), isId});
-			} catch (e) {
-				if (e instanceof TreasuryError) throw bad(`${what} encounter ${i + 1}: ${e.message}`);
-				throw e;
-			}
-		});
-	}
-
-	/** The party treasury: coins, items and history, with the same limits as the treasury API. */
-	#treasury (t, what) {
-		if (t == null) return newTreasury();
-		if (!isObj(t) || !isObj(t.coins) || !Array.isArray(t.items) || t.items.length > TREASURY_LIMITS.items || !Array.isArray(t.history) || t.history.length > TREASURY_LIMITS.history) throw bad(`${what} has an invalid treasury`);
-		for (const k of Object.keys(t.coins)) if (!COINS.includes(k)) throw bad(`${what} treasury has an unknown coin`);
-		const coins = {};
-		for (const k of COINS) {
-			const v = t.coins[k] ?? 0;
-			if (!Number.isSafeInteger(v) || v < 0 || v > TREASURY_LIMITS.coin) throw bad(`${what} treasury has an invalid ${k} amount`);
-			coins[k] = v;
-		}
-		const seen = new Set();
-		const items = t.items.map((it, i) => {
-			try {
-				// A restore keeps the ids, so an entry without a valid one of its own makes the file invalid.
-				return parseEntry(it, raw => {
-					if (!isId(raw.id) || seen.has(raw.id)) throw bad(`${what} treasury item ${i + 1} is invalid`);
-					seen.add(raw.id);
-					return raw.id;
-				});
-			} catch (e) {
-				if (e instanceof TreasuryError) throw bad(`${what} treasury item ${i + 1}: ${e.message}`);
-				throw e;
-			}
-		});
-		if (countEntries(items) > TREASURY_LIMITS.entries) throw bad(`${what} has an invalid treasury`);
-		const history = t.history.map((h, i) => {
-			const entry = cleanHistoryValue(h, 0);
-			if (!isObj(entry) || !isId(entry.id)) throw bad(`${what} treasury history entry ${i + 1} is invalid`);
-			date(entry.at, `${what} treasury history time`);
-			return entry;
-		});
-		return {coins, items, history, version: Number.isSafeInteger(t.version) && t.version >= 1 ? t.version : 1};
-	}
-
 	#initiative (init, party, what) {
 		if (!isObj(init) || !Array.isArray(init.combatants) || init.combatants.length > this.limits.combatants) throw bad(`${what} has an invalid initiative state`);
 		const out = {round: clampInt(init.round || 1, 1, 999), turn: 0, started: isRunning(init), combatants: []};

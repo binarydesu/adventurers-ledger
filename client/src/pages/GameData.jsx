@@ -8,7 +8,7 @@ import {useRoute} from "../lib/router.js";
 import {useT} from "../i18n/index.js";
 import {Confirm, Icon, IconButton} from "../components/ui.jsx";
 import {HomebrewBrowser} from "../components/HomebrewBrowser.jsx";
-import {LocalBackup} from "../components/LocalBackup.jsx";
+import {countOwnParties, LocalBackup} from "../components/LocalBackup.jsx";
 
 /** Every part of the app gets the new data, and no part keeps the old ones. */
 const startAgain = () => window.location.reload();
@@ -155,7 +155,7 @@ export function GameDataPage () {
 	const {toast} = useApp();
 	const choice = currentChoice();
 	const [count, setCount] = useState(null);
-	const load = useCallback(() => get("/api/characters").then(r => setCount(r.characters.length), e => toast(e.message, "error")), [toast]);
+	const load = useCallback(() => Promise.all([get("/api/characters"), countOwnParties()]).then(([r, parties]) => setCount({characters: r.characters.length, parties}), e => toast(e.message, "error")), [toast]);
 	useEffect(() => {
 		load();
 	}, [load]);
@@ -172,9 +172,9 @@ export function GameDataPage () {
 				<SourceForm choice={choice} />
 			</div>
 		</div>
-		{choice || count ? <>
+		{choice || count?.characters || count?.parties ? <>
 			<h2 className="section-title">{t("source.characters")}</h2>
-			<LocalBackup canSave={count > 0} onRestored={load} onCharacter={() => {
+			<LocalBackup canSave={count?.characters > 0} onRestored={load} onCharacter={() => {
 				throw new Error(t("source.dataFirst"));
 			}} />
 		</> : null}

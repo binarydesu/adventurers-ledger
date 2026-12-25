@@ -145,6 +145,34 @@ test("save all to a file, delete, and load the file again", async () => {
 	await expect(page.locator(".card__name")).toHaveText(["Ser Static"]);
 });
 
+test("the file also brings back a party", async ({browser}) => {
+	const context = await browser.newContext();
+	const dm = await context.newPage();
+	await dm.goto("/ledger.html#/");
+	const save = dm.getByRole("button", {name: "Save all to a file"});
+	await expect(save).toBeDisabled();
+	await dm.goto("/ledger.html#/parties");
+	await dm.getByLabel("Your name at the table").fill("Gandalf");
+	await dm.getByLabel("Party name").fill("Fellowship");
+	await dm.getByRole("button", {name: "Create party"}).click();
+	await expect(dm.getByRole("heading", {name: "Fellowship"})).toBeVisible();
+	await dm.goto("/ledger.html#/");
+	const download = dm.waitForEvent("download");
+	await save.click(); // also without a character
+	const buffer = await fs.readFile(await (await download).path());
+	await context.close();
+
+	const other = await browser.newContext();
+	const page2 = await other.newPage();
+	await page2.goto("/ledger.html#/");
+	await page2.getByTestId("local-backup").locator("input[type=file]").setInputFiles({name: "backup.json", mimeType: "application/json", buffer});
+	await expect(page2.getByText("Parties: 1 added, 0 updated, 0 kept as they are.")).toBeVisible();
+	await expect(page2.getByText("send your players the new invite link")).toBeVisible();
+	await page2.goto("/ledger.html#/parties");
+	await expect(page2.locator(".card__name")).toHaveText("Fellowship");
+	await other.close();
+});
+
 test("a page of the server edition is not there", async () => {
 	for (const name of ["admin", "tools"]) {
 		await page.goto("/ledger.html#/");

@@ -30,9 +30,9 @@ You are responsible for the data that you connect.
 
 ## Characters
 
-The characters are only in your browser. If you clear its data, they are gone. Safari can also delete them when you do not open the page for 7 days. If you add the page to the home screen of an iPhone or iPad, use it only from there: the icon has its own storage.
+The characters and the parties of the DM are only in your browser. If you clear its data, they are gone. Safari can also delete them when you do not open the page for 7 days. If you add the page to the home screen of an iPhone or iPad, use it only from there: the icon has its own storage.
 
-- "Save all to a file" is on the pages "Roster" and "Game data". Do this from time to time. The page says when you did it last. Parties and homebrew are not in the file.
+- "Save all to a file" is on the pages "Roster" and "Game data". It saves all characters and the parties that you run as the DM. Do this from time to time. The page says when you did it last. Homebrew is not in the file.
 - "Load from a file" reads this file. On the page "Roster", it also reads the file of one character and an actor file of Foundry VTT.
 
 To move to another browser, save the file, open the page there and load the file.
@@ -57,13 +57,21 @@ The party is in the browser of the DM, so the table is open only while the Ledge
 
 The browsers find each other through the public broker of PeerJS and then talk directly. They learn the internet address of each other. Some networks do not allow such connections. See [SECURITY.md](SECURITY.md).
 
+### Bring back a party from a file
+
+The file has the name, the allowed books, the rule for levels, the treasury, the prepared loot, the encounters and the notes of each party. It does not have the characters of the players, their keys, the rolls and the initiative. If the party is still in the browser, the newer one stays.
+
+1. The DM loads the file with "Load from a file". A character of the DM joins the party again by hand.
+2. The DM opens the table and sends the new invite link to the players.
+3. Each player selects "Leave party" on the page of the party. The character stays.
+4. Each player opens the new link and joins again.
+
 ## What this edition cannot do
 
 - Start without a connection. The app has no service worker. When it is open, you can play on.
 - Read an address that needs a sign-in, or whose host does not allow requests from other pages.
 - Import a 5etools blocklist. The DM can still choose the allowed books of a party, and each character without a party has its own choice.
 - Keep characters or parties on a server, or show one character on two devices. Move a character with a file.
-- Save a party to a file.
 
 ## Install
 

@@ -2,7 +2,7 @@
 
 ## Notes
 
-This is a plan. The owner has not asked for the build yet.
+The owner confirmed the plan. The party backup and the zip in the release are built on a branch.
 
 ## Decisions so far
 
@@ -14,8 +14,12 @@ This is a plan. The owner has not asked for the build yet.
 - Release 0.4.0 has the zip of the static edition. The Dockerfile for a build at home comes later. No image of the static edition is published. See `docs/adr/0002-container-of-the-static-edition.md`.
 - `npm run test:realdata` must pass before each release. The owner runs it on their own computer with their own 5etools copy. It does not run on GitHub.
 - `shared/engine/evaluate.js` stays as it is until 0.4.0. After that, each larger change of a rule takes out the part that it touches. There is no large rewrite.
+- The game evening does not have to come before release 0.4.0. Until then, both editions keep the name "prototype".
+- A restore keeps the newer party, as it does for characters.
 
-## Fog
+## Next
 
-- If the real game evening must come before release 0.4.0.
-- What a restore does with a party that is still in the browser.
+1. Fix bugs only, until the release.
+2. The owner runs `npm run test:realdata` with their own 5etools copy.
+3. Set the version and the date in `CHANGELOG.md`. The owner says yes to the merge and to the tag.
+4. After 0.4.0: the game evening, the Dockerfile for a build at home, and smaller parts of `shared/engine/evaluate.js`.
