@@ -230,8 +230,7 @@ test.describe("one browser with an address", () => {
 	test("homebrew files: search, select all and delete the selected ones", async ({browser}) => {
 		const {page: other} = await open(browser);
 		await other.goto(`${PAGE}#/data`);
-		await useAddress(other);
-		await other.goto(`${PAGE}#/data`);
+		await useAddress(other); // the app starts again on this page, and then it has the homebrew
 		const panel = other.getByTestId("homebrew");
 		const file = (name, source) => ({name: `${name}.json`, mimeType: "application/json", buffer: Buffer.from(JSON.stringify({_meta: {sources: [{json: source, full: name, abbreviation: source}]}, feat: [{name, source, entries: ["x"]}]}))});
 		await panel.locator("input[type=file]").setInputFiles([file("Red Book", "RedB"), file("Red Atlas", "RedA"), file("Blue Book", "BluB")]);
