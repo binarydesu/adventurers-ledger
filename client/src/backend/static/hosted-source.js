@@ -2,7 +2,7 @@
 // 5etools copy or picks a ZIP file with one. The choice is in localStorage, and the files are in data-files.js.
 import {websiteOfSource} from "../../../../server/website.js";
 import {FetchLoader} from "./fetch-loader.js";
-import {STORED_BASE, clearFiles, dataOfZip, deleteBrew, listBrews, saveBrew, saveFiles} from "./data-files.js";
+import {STORED_BASE, clearFiles, dataOfZip, deleteBrew as removeBrew, listBrews as storedBrews, saveBrew, saveFiles} from "./data-files.js";
 import {checkBrews} from "./site-content.js";
 import {unpackText} from "./zip.js";
 
@@ -119,24 +119,33 @@ export async function addBrewFrom (address, {fetchFile = (...args) => fetch(...a
 
 const sourcesOf = brew => (brew.data._meta.sources || []).map(s => s.json.toLowerCase());
 
-/** The sources of the stored homebrew files, in lower case. */
-export const installedSources = files => new Set(checkBrews(files).brews.flatMap(sourcesOf));
+// The stored files without their text: [{id, name, sources}]. With many files, a read of all texts for each new file takes too long.
+let known = null;
 
-/** Store a homebrew file. The checks are the ones of an upload in the server edition. */
+/** The stored homebrew files: [{id, name, sources}], with the sources in lower case. */
+export async function listBrews () {
+	known ||= (await storedBrews()).map(({id, name, text, sources}) => ({id, name, sources: sources || checkBrews([{name, text}]).brews.flatMap(sourcesOf)}));
+	return [...known];
+}
+
+export async function deleteBrew (id) {
+	known = null;
+	await removeBrew(id);
+}
+
+/** Store a homebrew file. The checks are the ones of an upload in the server edition, and only the parts that the app uses stay. */
 export async function addBrew (file) {
 	if (file.size > MAX_BREW_BYTES) throw new Error("File too large");
-	const brew = {name: String(file.name || "Homebrew").replace(/\.json$/i, "").slice(0, 120), text: await file.text()};
-	const {brews: [checked], problems} = checkBrews([brew]);
+	const name = String(file.name || "Homebrew").replace(/\.json$/i, "").slice(0, 120);
+	const {brews: [checked], problems} = checkBrews([{name, text: await file.text()}]);
 	if (!checked) throw new Error(problems[0]);
 	const have = await listBrews();
 	if (have.length >= MAX_BREWS) throw new Error(`Too many homebrew files (max ${MAX_BREWS})`);
-	const taken = sourcesOf(checked);
-	const clash = checkBrews(have).brews.find(b => sourcesOf(b).some(s => taken.includes(s)));
-	if (clash) throw new Error(`${brew.name}: "${clash.name}" has this source already`);
-	await saveBrew(brew);
+	const sources = sourcesOf(checked);
+	const clash = have.find(b => b.sources.some(s => sources.includes(s)));
+	if (clash) throw new Error(`${name}: "${clash.name}" has this source already`);
+	known.push({id: await saveBrew({name, sources, text: JSON.stringify(checked.data)}), name, sources});
 }
-
-export {deleteBrew, listBrews};
 
 /** The same as in `site-source.js`, or null when the user has not chosen yet. */
 export function readSource () {
@@ -148,7 +157,7 @@ export function readSource () {
 
 export async function readContent () {
 	try {
-		return {files: await listBrews(), blocklist: [], problems: []};
+		return {files: await storedBrews(), blocklist: [], problems: []};
 	} catch (e) {
 		return {files: [], blocklist: [], problems: [`Homebrew: ${e.message}`]};
 	}

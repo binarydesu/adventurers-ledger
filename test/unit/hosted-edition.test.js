@@ -9,6 +9,7 @@ import {buildCompendium} from "../../server/data/compendium.js";
 import {STORED_BASE, dataOfZip} from "../../client/src/backend/static/data-files.js";
 import {FetchLoader} from "../../client/src/backend/static/fetch-loader.js";
 import {addBrewFrom, brewAddress, chooseAddress, cleanAddress, currentChoice, readSource} from "../../client/src/backend/static/hosted-source.js";
+import {checkBrews} from "../../client/src/backend/static/site-content.js";
 import {ZipError, listZip, takeFile, unpackText} from "../../client/src/backend/static/zip.js";
 import {writeZip} from "../../scripts/zip.mjs";
 import {fixtureFiles} from "../fixtures/make-fixtures.mjs";
@@ -130,6 +131,19 @@ test("the address of a 5etools copy, as people type it", () => {
 	for (const text of ["", "5e.example", "ftp://5e.example/", "javascript:alert(1)", "file:///C:/5etools/"]) assert.throws(() => clean(text), code("address"), text);
 	assert.throws(() => clean("https://user:secret@5e.example/"), code("password"));
 	for (const text of ["http://nas.example/", "http://127.evil.example/", "http://localhost.example/"]) assert.throws(() => clean(text), code("https"), text);
+});
+
+test("the part of a homebrew file that the browser keeps gives the same homebrew again", () => {
+	const text = JSON.stringify({
+		_meta: {sources: [{json: "HBX", full: "Test Brew", abbreviation: "HB", authors: ["A"], version: 2}], edition: "one", optionalFeatureTypes: {HT: "Heritage Trait"}},
+		race: [{name: "Brewling", source: "HBX", entries: ["A test."]}, {name: "Foreign", source: "PHB"}],
+		raceFluff: [{name: "Brewling", source: "HBX", entries: ["Long text"], images: [{type: "image", href: {type: "external", url: "https://raw.githubusercontent.com/me/brew/main/a.png"}}]}],
+		adventureData: [{data: ["not used"]}],
+	});
+	const {brews: [first]} = checkBrews([{name: "a", text}]);
+	assert.equal(first.data.adventureData, undefined);
+	assert.equal(first.data.raceFluff.length, 1);
+	assert.deepEqual(checkBrews([{name: "a", text: JSON.stringify(first.data)}]).brews[0].data, first.data);
 });
 
 test("the address of homebrew names a file or a repository", async () => {

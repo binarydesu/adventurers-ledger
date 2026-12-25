@@ -23,15 +23,16 @@ const day = sec => (sec > 0 && sec < 1e11 ? new Date(sec * 1000).toISOString().s
 
 /**
  * repo: the address of the folder with the files, with a "/" at its end.
- * intro, installedLabel, errorText(message): the texts that differ between the editions.
+ * texts: the texts that differ between the editions: intro, installed, error(message), confirm(n), stopped(n).
  * installedSources: Set of lower-case source abbreviations that are there already.
- * upload(text, name, {more}): stores one file on the server (throws on error). With `more`, further files
+ * upload(text, name, {more}): stores one file (throws on error). With `more`, further files
  * follow, so the app loads the new data only after the last one.
  * finish(): load the new data after a series of uploads.
- * bulk: whether to offer "load all partner content" (admins, who have room for that many uploads).
+ * bulk: whether to offer "load all partner content" (in the server edition for admins, who have room for that many uploads).
  */
-export function HomebrewBrowser ({repo, intro, installedLabel, errorText, installedSources, upload, finish, bulk = false}) {
+export function HomebrewBrowser ({repo, texts, installedSources, upload, finish, bulk = false}) {
 	const t = useT();
+	const installedLabel = texts.installed;
 	const [ask, setAsk] = useState(false);
 	const [progress, setProgress] = useState(null); // {done, total} while all partner files load.
 	const [summary, setSummary] = useState([]);
@@ -160,7 +161,7 @@ export function HomebrewBrowser ({repo, intro, installedLabel, errorText, instal
 			} catch (e) {
 				failures.push(t("brew.loadFailed", {name: brew.title, message: e.message}));
 				if (e.status === 429 || /too many homebrew/i.test(e.message)) {
-					failures.push(t("brew.partners.stopped", {n: todo.length - i - 1}));
+					failures.push(texts.stopped(todo.length - i - 1));
 					break;
 				}
 			}
@@ -171,10 +172,10 @@ export function HomebrewBrowser ({repo, intro, installedLabel, errorText, instal
 		finish?.();
 	};
 
-	if (error) return <p className="alert alert-danger">{errorText(error)}</p>;
+	if (error) return <p className="alert alert-danger">{texts.error(error)}</p>;
 	if (!index) return <p className="muted">{t("common.loading")}</p>;
 	return <div>
-		<p className="small muted">{intro} {hidden ? t("brew.repoHidden", {n: hidden}) : ""}</p>
+		<p className="small muted">{texts.intro} {hidden ? t("brew.repoHidden", {n: hidden}) : ""}</p>
 		{bulk ? <div className="row mb">
 			<button type="button" className="btn btn-sm" disabled={!partners.length || Boolean(loading)} onClick={() => setAsk(true)}>{t("brew.partners.load", {n: partners.length})}</button>
 			{progress ? <span className="small muted" role="status">{t("brew.partners.progress", {done: progress.done + 1, total: progress.total})}</span> : null}
@@ -183,7 +184,7 @@ export function HomebrewBrowser ({repo, intro, installedLabel, errorText, instal
 			<button type="button" className="btn" onClick={() => setAsk(false)}>{t("common.cancel")}</button>
 			<button type="button" className="btn btn-primary" onClick={loadPartners}>{t("brew.load")}</button>
 		</>}>
-			<p>{t("brew.partners.confirm", {n: partners.length})}</p>
+			<p>{texts.confirm(partners.length)}</p>
 		</Modal> : null}
 		{summary.length ? <ul className="small list-plain mb alert alert-info" role="status">{summary.map((line, i) => <li key={i}>{line}</li>)}</ul> : null}
 		{log.length ? <ul className="small list-plain mb" role="status">{log.slice(-4).map((l, i) => <li key={i}>{l}</li>)}</ul> : null}
