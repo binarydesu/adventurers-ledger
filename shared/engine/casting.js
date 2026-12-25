@@ -4,6 +4,7 @@
 import {slug, stripTags} from "../util.js";
 import {parseDice} from "../dice.js";
 import {setConcentration} from "./concentration.js";
+import {spendUses, usesLeft} from "./counters.js";
 
 // -------------------------------------------------------------------------------------------------
 // What a cast can spend
@@ -45,7 +46,7 @@ export function castChoices ({spell, row, sheet, state, ruleset, block = null}) 
 	let spent = null;
 	const addUse = (res, count) => {
 		if (!res) return false;
-		const free = left(res.max, state.resourcesUsed?.[res.id]);
+		const free = usesLeft(state, res);
 		if (free < count) spent = res.name;
 		else choices.push({id: `use:${res.id}`, kind: "use", level: row.castLevel || spell.level, resourceId: res.id, name: res.name, count, left: free, max: res.max});
 		return true;
@@ -102,7 +103,7 @@ export function applyCast (s, choice, {key, concentration}) {
 	if (!choice || choice.kind === "dice") return;
 	if (choice.kind === "slot") s.slotsUsed[choice.level - 1] = (s.slotsUsed[choice.level - 1] || 0) + 1;
 	if (choice.kind === "pact") s.pactUsed = (s.pactUsed || 0) + 1;
-	if (choice.kind === "use") s.resourcesUsed[choice.resourceId] = (s.resourcesUsed[choice.resourceId] || 0) + choice.count;
+	if (choice.kind === "use") spendUses(s, {id: choice.resourceId, max: choice.max}, choice.count);
 	if (concentration) setConcentration(s, key);
 }
 

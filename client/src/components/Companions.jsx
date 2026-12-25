@@ -16,6 +16,7 @@ import {d20Expr} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {hpSnapshot, noteHit} from "@shared/engine/concentration.js";
 import {resistedDamage} from "@shared/engine/damage.js";
+import {spendUses} from "@shared/engine/counters.js";
 import {LIMITS} from "@shared/character.js";
 import {
 	COMPANION_ROLES, companionHp, changeCompanionHp, monsterAttacks, formExtras, plainEntry, wildShapeInfo, formProblems,
@@ -374,7 +375,7 @@ export function WildShapePanel ({char, result, setState, roll, modeOf, canEditSt
 	const assume = ({m, hpMax, pool, spend, resource}) => {
 		setState(s => {
 			Object.assign(s, startWildShape(s, {form: m.k, name: m.name, hpMax, pool}));
-			if (spend && resource) s.resourcesUsed[resource.id] = Math.min(resource.max, (s.resourcesUsed[resource.id] || 0) + 1);
+			if (spend && resource) spendUses(s, resource);
 		});
 		setPicking(false);
 	};

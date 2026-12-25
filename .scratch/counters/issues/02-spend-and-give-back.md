@@ -1,6 +1,6 @@
 # Counters: one place for spent uses (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -36,3 +36,9 @@ client files above.
 The line numbers are for commit `a77d2c8`.
 
 ## Comments
+
+2026-12-25:
+
+- `counters.js` reads and changes all spent uses. `packs.js` and `treasury.js` ask it for the spent charges of an item.
+- The sheets, rests, new days, casts and moved items of random characters are the same as before. This is true for
+  synthetic data and for a 5etools copy, also with more spent than the maximum.

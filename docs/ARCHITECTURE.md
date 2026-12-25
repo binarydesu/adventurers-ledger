@@ -60,7 +60,9 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   clear gives no counter.
 - `counters.js` has all sources of the counters, such as rages and the charges of a wand. `buildCounters` gets plain
   values and returns the list for `sheet.resources`. `counterOwner` says what the id of a counter belongs to. ADR 0003
-  tells why these ids must stay the same.
+  tells why these ids must stay the same. The module also says how many uses are left, and it is the only one that
+  changes the spent uses in a play state: by hand, for a cast, after a rest and with a new day. `rest.js` leads the
+  rest, and `casting.js` leads the cast.
 - `species.js` finds a species that the player builds from a list of traits. The engine then opens the Pool
   `species:traits`. The Pools `extra:options` and `extra:feats` are for what the DM gives. They have
   `optional`, so they are never an open Decision.

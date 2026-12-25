@@ -3,8 +3,8 @@ import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {itemCharges, rechargeAmount} from "../../shared/engine/counters.js";
-import {dayRolls, restState} from "../../shared/engine/rest.js";
+import {dayRolls, itemCharges, rechargeAmount} from "../../shared/engine/counters.js";
+import {restState} from "../../shared/engine/rest.js";
 import {applyCast, castChoices, defaultChoice} from "../../shared/engine/casting.js";
 import {spellBoxes} from "../../shared/engine/spell-list.js";
 import {creditItem, takeEntry, takeFromCharacter} from "../../shared/treasury.js";
@@ -50,7 +50,7 @@ test("a short rest leaves the charges, and a new day gives back the rolled or th
 	const sheet = evaluate(char, idx).sheet;
 	assert.deepEqual(restState(char, sheet, "short").resourcesUsed, state.resourcesUsed);
 	assert.deepEqual(restState(char, sheet, "long").resourcesUsed, state.resourcesUsed, "no new day, no charges");
-	assert.deepEqual(dayRolls(state, sheet).map(r => r.id), ["item:wand"]);
+	assert.deepEqual(dayRolls(state, sheet.resources).map(r => r.id), ["item:wand"]);
 	assert.deepEqual(restState(char, sheet, "long", {newDay: true, regained: {"item:wand": 4}}).resourcesUsed, {"item:wand": 2, "item:a": 1});
 	// Never more than the maximum.
 	assert.equal(restState(char, sheet, "long", {newDay: true, regained: {"item:wand": 99}}).resourcesUsed["item:wand"], 0);

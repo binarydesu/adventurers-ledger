@@ -4,7 +4,8 @@ import {useRef, useState} from "react";
 import {useT} from "../i18n/index.js";
 import {Modal, DieIcon} from "./ui.jsx";
 import {spellLevelLabel, fmtMod} from "../lib/format.js";
-import {restState, restChanges, dayRolls, hitDieHeal} from "@shared/engine/rest.js";
+import {restState, restChanges, hitDieHeal} from "@shared/engine/rest.js";
+import {dayRolls, usesLeft} from "@shared/engine/counters.js";
 
 function changeText (t, change, idx) {
 	if (change.kind === "slots") return t("rest.change.slots", {level: spellLevelLabel(change.level), count: change.count});
@@ -23,7 +24,7 @@ export function RestDialog ({kind, char, sheet, idx, roll, onTake, onClose}) {
 	const after = restState(char, sheet, kind, {hitDice: dice, newDay});
 	const changes = restChanges(state, after, sheet);
 	// These charges are rolled with the confirmation.
-	const rolls = newDay ? dayRolls(state, sheet) : [];
+	const rolls = newDay ? dayRolls(state, sheet.resources) : [];
 	// A roll of a party goes through the server. The character can change while it is on its way.
 	const latest = useRef(char);
 	latest.current = char;
@@ -71,7 +72,7 @@ export function RestDialog ({kind, char, sheet, idx, roll, onTake, onClose}) {
 			<h4 className="section-title">{t("rest.changes")}</h4>
 			{changes.length || rolls.length ? <ul className="rest-changes" data-testid="rest-changes">
 				{changes.map((c, i) => <li key={i}>{changeText(t, c, idx)}</li>)}
-				{rolls.map(r => <li key={r.id}>{t("rest.change.rolled", {name: r.name, amount: r.amount, left: r.max - Math.min(r.max, state.resourcesUsed[r.id]), max: r.max})}</li>)}
+				{rolls.map(r => <li key={r.id}>{t("rest.change.rolled", {name: r.name, amount: r.amount, left: usesLeft(state, r), max: r.max})}</li>)}
 			</ul> : <p className="muted" data-testid="rest-changes">{t("rest.nothing")}</p>}
 		</div>
 	</Modal>;

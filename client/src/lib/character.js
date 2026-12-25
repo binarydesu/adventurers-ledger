@@ -3,6 +3,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {get, patch} from "./api.js";
 import {SaveQueue, makeSender} from "./save-queue.js";
 import {evaluate} from "@shared/engine/evaluate.js";
+import {spentUses} from "@shared/engine/counters.js";
 import {repairItemRefs} from "@shared/engine/equipment.js";
 import {pruneState} from "@shared/character.js";
 import {diffFields, sameValue} from "@shared/character-fields.js";
@@ -12,7 +13,6 @@ import {useApp} from "./app.jsx";
 
 export function computeSummary (res, char) {
 	const s = res.sheet;
-	const used = char.state?.resourcesUsed || {};
 	return {
 		level: s.totalLevel,
 		classes: s.classes.map(c => `${c.name} ${c.level}${c.subclass ? ` (${c.subclass.shortName || c.subclass.name})` : ""}`).join(" / ").slice(0, 200),
@@ -28,7 +28,7 @@ export function computeSummary (res, char) {
 		pending: Math.min(9999, res.pending),
 		slots: s.spellcasting.slots.slice(0, 9),
 		pact: s.spellcasting.pact?.count ? {level: clamp(s.spellcasting.pact.level, 0, 9), count: clamp(s.spellcasting.pact.count, 0, 20)} : null,
-		resources: s.resources.filter(r => !r.unlimited).slice(0, 20).map(r => ({name: String(r.name).slice(0, 80), max: Math.min(999, r.max), used: Math.min(999, used[r.id] || 0)})),
+		resources: s.resources.filter(r => !r.unlimited).slice(0, 20).map(r => ({name: String(r.name).slice(0, 80), max: Math.min(999, r.max), used: Math.min(999, spentUses(char.state, r))})),
 	};
 }
 

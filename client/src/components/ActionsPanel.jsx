@@ -8,6 +8,7 @@ import {spellLevelLabel} from "../lib/format.js";
 import {Counter} from "./Counter.jsx";
 import {CastDialog, useCast} from "./CastDialog.jsx";
 import {ACTION_TYPES, actionItems, addAction, featureId, hideAction, showAction} from "@shared/engine/actions.js";
+import {setSpent, spentUses, usesLeft} from "@shared/engine/counters.js";
 
 /** The heading under which the sheet lists a feature: its class, its subclass, "Species: Dwarf" and so on. */
 export function originGroup (origin, t) {
@@ -32,7 +33,7 @@ function rowOrigin (row, t) {
 }
 
 /** The counters of the resources that a row uses. A shared pool has the same counter in every row that spends it. */
-function Uses ({row, resources, used, setState}) {
+function Uses ({row, resources, state, setState}) {
 	const t = useT();
 	// The counter of the row itself needs no name: "Lay on Hands (pool)" in the row of Lay on Hands, or the charges
 	// of a wand in the row of a spell that the wand gives, which names the wand already. Two equal items need names.
@@ -43,10 +44,10 @@ function Uses ({row, resources, used, setState}) {
 	return resources.map(r => <span key={r.id} className="action-use">
 		{named(r.name) ? <span className="small muted">{r.name}</span> : null}
 		{r.unlimited ? <span className="small">{t("sheet.unlimited")}</span>
-			: setState ? <Counter max={r.max} used={Math.min(r.max, used[r.id] || 0)} label={sameName(r.name) ? t("sheet.actions.usesOwn", {name: row.name}) : t("sheet.actions.usesOf", {pool: r.name, name: row.name})} onSet={n => setState(s => {
-				s.resourcesUsed[r.id] = n;
+			: setState ? <Counter max={r.max} used={spentUses(state, r)} label={sameName(r.name) ? t("sheet.actions.usesOwn", {name: row.name}) : t("sheet.actions.usesOf", {pool: r.name, name: row.name})} onSet={n => setState(s => {
+				setSpent(s, r, n);
 			})} />
-				: <span className="small">{r.max - Math.min(r.max, used[r.id] || 0)} / {r.max}</span>}
+				: <span className="small">{usesLeft(state, r)} / {r.max}</span>}
 	</span>);
 }
 
@@ -91,7 +92,6 @@ export function ActionsPanel ({char, sheet, features, update, setState, canEditS
 	const edit = editing && Boolean(update);
 	const groups = ACTION_TYPES.map(type => ({type, list: rows.filter(row => row.type === type), standard: sheet.standardActions.filter(a => a.type === type)}))
 		.filter(g => g.list.length || g.standard.length);
-	const used = char.state?.resourcesUsed || {};
 	const resourcesOf = row => (row.uses || []).map(id => sheet.resources.find(r => r.id === id)).filter(Boolean);
 	const showUses = rows.some(row => row.uses?.length || (row.spell && canEditState));
 	const columns = 2 + (showUses ? 1 : 0) + (edit ? 1 : 0);
@@ -115,7 +115,7 @@ export function ActionsPanel ({char, sheet, features, update, setState, canEditS
 						<td><button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => show(row)}><b>{row.name}</b> <span className="small muted">ⓘ</span></button></td>
 						<td className="small muted">{rowOrigin(row, t)}</td>
 						{showUses ? <td className="action-cols__use">{row.uses?.length || (row.spell && canEditState) ? <div className="action-cols__box">
-							{row.uses?.length ? <Uses row={row} resources={resourcesOf(row)} used={used} setState={canEditState ? setState : null} /> : null}
+							{row.uses?.length ? <Uses row={row} resources={resourcesOf(row)} state={char.state} setState={canEditState ? setState : null} /> : null}
 							{row.spell && canEditState ? <button type="button" className="btn btn-xs" aria-haspopup="dialog" aria-label={t("cast.title", {spell: row.name})} onClick={() => casting.open(row.spell.row, classBox(row))}>{t("cast.button")}</button> : null}
 						</div> : null}</td> : null}
 						{edit ? <td className="action-cols__hide"><button type="button" className="btn btn-xs" aria-label={t(row.manual ? "sheet.actions.removeOf" : "sheet.actions.hideOf", {name: row.name})} onClick={() => update(hideAction(char, row))}>{t(row.manual ? "common.remove" : "sheet.actions.hide")}</button></td> : null}
