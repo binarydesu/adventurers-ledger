@@ -196,7 +196,7 @@ test("a row shows the counter of its own uses, or of the pool that it spends fro
 test("spells with a bonus action or a reaction give their own rows", () => {
 	const spell = (name, level, unit, extra = {}) => [`${name.toLowerCase()}|tst`, {name, source: "TST", level, time: [{number: 1, unit, ...extra}], entries: ["Test."]}];
 	const idx = {spells: new Map([spell("Quick Test", 1, "bonus"), spell("Slow Test", 1, "action"), spell("Shield Test", 1, "reaction", {condition: "which you take when {@i hit}"}), spell("Blink Test", 0, "bonus")])};
-	const block = {classKey: "mage|tst", className: "Mage", ability: "int", dc: 12, attack: 4, grants: [{key: "quick test|tst", kind: "innate", origin: {type: "species", name: "Elf Test"}, uses: {per: "daily"}}]};
+	const block = {classKey: "mage|tst", className: "Mage", ability: "int", dc: 12, attack: 4, grants: [{key: "quick test|tst", kind: "innate", origin: {type: "species", name: "Elf Test"}, uses: {per: "daily"}, counterId: "res:spell:quick-test-tst"}]};
 	const result = {sheet: {spellcasting: {classes: [block], other: [], itemSpells: []}}, pools: [{id: "spells:mage|tst:cantrips", value: ["blink test|tst"]}, {id: "spells:mage|tst:prepared", value: ["quick test|tst", "slow test|tst", "shield test|tst"]}]};
 	const rows = spellActions(result, idx);
 	assert.deepEqual(rows.map(r => [r.type, r.name, r.origin.name, r.spell.level]), [["bonus", "Blink Test", "Mage", 0], ["bonus", "Quick Test", "Mage", 1], ["bonus", "Quick Test", "Elf Test", 1], ["reaction", "Shield Test", "Mage", 1]]);

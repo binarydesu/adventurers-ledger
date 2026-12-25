@@ -15,7 +15,7 @@ import {classDice} from "./class-dice.js";
 import {settleVariant, speciesTraits, speciesVariants, withoutVariantOptions, variantOfOptions} from "./species.js";
 import {abilityMaximum, fixedValues, textGrants} from "./text-grants.js";
 import {actionItems, actionList, rowResources, spellActions, standardActions} from "./actions.js";
-import {buildCounters, chargeId} from "./counters.js";
+import {buildCounters, chargeId, freeUseCounters} from "./counters.js";
 import {packParts} from "./packs.js";
 import {healingDice, weaponAmmo} from "./consumables.js";
 import {activeEffects, conditionRules, effectValues, rollMods} from "./roll-mods.js";
@@ -2126,8 +2126,9 @@ export class Evaluation {
 		// Every granted spell that no class box has. This includes the spells that a class without spellcasting gets.
 		const boxed = new Set(blocks.map(b => b.classKey));
 		const hasSlots = Boolean(pact) || slots.some(n => n > 0);
+		const counterIds = freeUseCounters(this.spellGrants);
 		const other = this.spellGrants.filter(g => g.kind !== "expanded" && !(boxed.has(g.alwaysPreparedClass) && (g.kind === "prepared" || g.kind === "known")))
-			.map(g => ({key: g.key, name: g.name, source: g.source, kind: g.kind, uses: g.uses || null, origin: g.origin, minLevel: g.minLevel, ...(g.slots && hasSlots ? {slots: true} : {}), ...spellStats(g.ability)}));
+			.map(g => ({key: g.key, name: g.name, source: g.source, kind: g.kind, uses: g.uses || null, origin: g.origin, minLevel: g.minLevel, ...(g.slots && hasSlots ? {slots: true} : {}), ...(counterIds.has(g) ? {counterId: counterIds.get(g)} : {}), ...spellStats(g.ability)}));
 		const itemSpells = this.itemSpells.flatMap(({item, entryId, ability, spells}) => spells.map(spell => {
 			const {ent, key, name, source} = this.findSpell(spell.uid);
 			if (!ent) this.missingSpell({key, name, source, origin: {type: "item", name: item}, usage: spell.usage});
