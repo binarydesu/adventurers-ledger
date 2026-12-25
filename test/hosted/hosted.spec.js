@@ -200,14 +200,16 @@ test.describe("one browser with an address", () => {
 
 	test("homebrew from GitHub: one file, and the list of a repository", async ({browser}) => {
 		const brew = (id, extra = {}) => ({_meta: {sources: [{json: id, full: `Brew ${id}`, abbreviation: id}], ...extra}, race: [{name: `Ling ${id}`, source: id, size: ["M"], speed: 30, entries: ["A test."]}]});
-		const paths = {HBA: "race/Tester; First.json", HBB: "race/Tester; Second.json"};
+		const paths = {HBA: "race/Tester; First.json", HBB: "race/Tester; Second.json", HBD: "race/Tester; Fourth.json", HBE: "race/Tester; Broken.json"};
 		const files = {
-			"_generated/index-meta.json": {"Tester; First.json": {n: ["Brew HBA"], a: ["HBA"]}, "Tester; Second.json": {n: ["Brew HBB"], a: ["HBB"], e: 1}},
-			"_generated/index-props.json": {race: {[paths.HBA]: "race", [paths.HBB]: "race"}},
+			"_generated/index-meta.json": {"Tester; First.json": {n: ["Brew HBA"], a: ["HBA"]}, "Tester; Second.json": {n: ["Brew HBB"], a: ["HBB"], e: 1}, "Tester; Fourth.json": {n: ["Brew HBD"], a: ["HBD"], p: 1}, "Tester; Broken.json": {n: ["Brew HBE"], a: ["HBE"], p: 1}},
+			"_generated/index-props.json": {race: {[paths.HBA]: "race", [paths.HBB]: "race", [paths.HBD]: "race", [paths.HBE]: "race"}},
 			"_generated/index-sources.json": paths,
-			"_generated/index-timestamps.json": {[paths.HBA]: {a: 1700000000, m: 1760000000}, [paths.HBB]: {a: 1700000000, m: 1e300}},
+			"_generated/index-timestamps.json": {[paths.HBA]: {a: 1700000000, m: 1760000000}, [paths.HBB]: {a: 1700000000, m: 1e300}, [paths.HBD]: {m: 1760000000}, [paths.HBE]: {m: 1760000000}},
 			[paths.HBA]: brew("HBA"),
 			[paths.HBB]: brew("HBB", {dependencies: {race: ["HBA"]}}),
+			[paths.HBD]: brew("HBD"),
+			[paths.HBE]: {_meta: {sources: []}},
 			"race/Tester; Third.json": brew("HBC"),
 		};
 		const other = (await open(browser)).page;
@@ -236,9 +238,16 @@ test.describe("one browser with an address", () => {
 		await expect(panel).toContainText("Loading a file it needs first: First");
 		for (const name of ["First", "Second", "Tester; Third"]) await expect(panel.getByRole("button", {name: `Delete ${name}`})).toBeVisible();
 		await expect(panel.getByRole("button", {name: "In this browser"})).toHaveCount(2);
+		// A partner file that does not work does not stop the others.
+		await panel.getByRole("button", {name: "Load all partner content (2)"}).click();
+		await expect(other.getByRole("dialog")).toContainText("to this browser");
+		await other.getByRole("dialog").getByRole("button", {name: "Load", exact: true}).click();
+		await expect(panel).toContainText("Partner content: 1 of 2 files loaded.");
+		await expect(panel).toContainText("Could not load Broken");
+		await expect(panel.getByRole("button", {name: "Load all partner content (1)"})).toBeVisible();
 		await panel.getByRole("button", {name: "Start again now"}).click();
 		await other.goto(`${PAGE}#/`);
-		await expect(other.getByTestId("site-content")).toContainText("Homebrew files in use: 3.");
+		await expect(other.getByTestId("site-content")).toContainText("Homebrew files in use: 4.");
 		await other.context().close();
 	});
 

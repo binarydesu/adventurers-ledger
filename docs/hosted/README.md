@@ -43,7 +43,7 @@ Add homebrew files in the 5etools format on the page "Game data". There are thre
 
 - Choose files on your device.
 - Enter the address of one `.json` file. The link of a file on GitHub works too.
-- Enter the link of a public GitHub repository that has the format of the 5etools homebrew repository. The page shows a list of its files with search and filters. "Load" adds a file and the files it needs. Select "Start again now" when you have all files.
+- Enter the link of a public GitHub repository that has the format of the 5etools homebrew repository. The page shows a list of its files with search and filters. "Load" adds a file and the files it needs. "Load all partner content" adds all partner files of the repository. The app keeps at most 100 files, and with many files each start takes longer. Select "Start again now" when you have all files.
 
 The files stay in your browser. Everybody at a table needs the same files, because each browser builds its own rules data.
 

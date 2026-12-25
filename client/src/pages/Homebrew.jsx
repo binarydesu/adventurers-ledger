@@ -51,7 +51,7 @@ export function HomebrewPage () {
 			<button type="button" role="tab" aria-selected={tab === "installed"} onClick={() => setTab("installed")}>{t("brew.tab.installed", {n: list.length})}</button>
 			<button type="button" role="tab" aria-selected={tab === "browse"} onClick={() => setTab("browse")}>{t("brew.tab.browse")}</button>
 		</div> : null}
-		{tab === "browse" && canUpload ? <HomebrewBrowser repo={HOMEBREW_REPO} intro={t("brew.repoIntro")} installedLabel={t("brew.installed")} errorText={message => t("brew.repoError", {message})} installedSources={installedSources} upload={store} finish={() => setTimeout(loadData, 1500)} bulk={isAdmin} /> : <>
+		{tab === "browse" && canUpload ? <HomebrewBrowser repo={HOMEBREW_REPO} texts={{intro: t("brew.repoIntro"), installed: t("brew.installed"), error: message => t("brew.repoError", {message}), confirm: n => t("brew.partners.confirm", {n}), stopped: n => t("brew.partners.stopped", {n})}} installedSources={installedSources} upload={store} finish={() => setTimeout(loadData, 1500)} bulk={isAdmin} /> : <>
 		{!canUpload ? <p className="alert alert-info">{t("brew.adminsOnly")}</p> : <><div className="row mb">
 			<label className="btn btn-primary">{t("brew.upload")}<input type="file" accept="application/json,.json" className="hidden" onChange={async e => {
 				const f = e.target.files?.[0];

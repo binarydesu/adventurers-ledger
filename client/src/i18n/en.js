@@ -349,6 +349,8 @@ export default {
 	"source.brewRepoIntro": "The list comes from {address}. \"Load\" adds a file to this browser, together with the files it needs.",
 	"source.brewRepoError": "There is no list of homebrew files at this address ({message}). For a single file, enter the address of the .json file.",
 	"source.brewInstalled": "In this browser",
+	"source.brewPartners": "This loads {n} partner files from the repository to this browser, together with the files they need. It can take a few minutes. Keep this page open. After that, each start of the app takes longer, above all on a phone. The app keeps at most 100 homebrew files.",
+	"source.brewPartnersStopped": "The app keeps at most 100 homebrew files. {n} files were not tried.",
 	"source.brewAdded": "The app uses the new files after it starts again.",
 	"source.brewApply": "Start again now",
 	"source.brewDelete": "Delete {name}",
