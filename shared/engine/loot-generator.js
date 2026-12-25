@@ -51,11 +51,17 @@ function byFullName (idx, ruleset, name) {
 		const core = ruleset === "2024" ? "xdmg" : "dmg";
 		for (const [key, variant] of idx.magicvariants) {
 			if (!key.endsWith(`|${core}`)) continue;
-			for (const base of basesFor(idx, variant, ruleset)) names.set(lc(variantName(base, variant)), {variant: key, base: entKey(base.name, base.source)});
+			for (const base of basesFor(idx, variant, ruleset)) {
+				const made = {variant: key, base: entKey(base.name, base.source)};
+				// Homebrew can have the name of an official item. That item comes first, whatever the order of the data.
+				const order = `${variant._brew ? 1 : 0}${base._brew ? 1 : 0}|${made.variant}|${made.base}`;
+				const name = lc(variantName(base, variant));
+				if (!names.has(name) || order < names.get(name).order) names.set(name, {made, order});
+			}
 		}
 		have.set(ruleset, names);
 	}
-	return have.get(ruleset).get(lc(name)) || null;
+	return have.get(ruleset).get(lc(name))?.made || null;
 }
 
 /** An entry for "Name|source": linked to the item when the data has it, otherwise only the name. */

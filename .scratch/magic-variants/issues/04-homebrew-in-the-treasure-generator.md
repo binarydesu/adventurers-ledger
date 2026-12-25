@@ -1,6 +1,6 @@
 # A homebrew variant can take the place of an official one in the treasure (XS)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -29,3 +29,5 @@ same full name wins.
 - This finding comes from reading the code. Reproduce it first.
 - This finding comes from the work on `.scratch/homebrew/issues/01-magic-variants-disappear.md`.
 - The keys of the variants must stay the same, because characters store them.
+- The finding was correct. A homebrew base item with the name of an official one had the same effect, and it now comes second too.
+- The real data has no two items with the same full name, so the generator gives the same as before.
