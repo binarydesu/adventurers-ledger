@@ -1589,6 +1589,31 @@ test("app: a page that opens while the server builds the data waits for them", a
 	}
 });
 
+test("homebrew: a feature whose text names itself shows once", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const ref = {type: "refClassFeature", classFeature: "Echo|Fighter|TST|1|LoopBook"};
+	const json = JSON.stringify({
+		_meta: {sources: [{json: "LoopBook", abbreviation: "LOO", full: "Loop Book"}], edition: "one"},
+		classFeature: [{name: "Echo", source: "LoopBook", className: "Fighter", classSource: "TST", level: 1, entries: ["The echo answers.", ref]}],
+		feat: [{name: "Echo Feat", source: "LoopBook", edition: "one", entries: ["You hear it.", ref]}],
+	});
+	const res = await page.request.post("/api/homebrew", {headers, data: {json, name: "Loop Book"}});
+	expect(res.status()).toBe(201);
+	const {id} = (await res.json()).homebrew;
+	try {
+		await expect.poll(async () => (await page.request.get(`/api/homebrew/${id}/findings`)).status()).toBe(200);
+		await page.goto("/#/");
+		await page.reload();
+		await importCharacter({schema: 1, name: "Echo Hero", ruleset: "2024", levels: [{class: "fighter|tst", hp: 10}], pools: {"extra:feats": ["echo feat|loopbook"]}});
+		await page.getByRole("tab", {name: "Features"}).click();
+		await page.getByText("Echo Feat").first().click();
+		await expect(page.getByText("The echo answers.")).toHaveCount(1);
+		await expect(page.getByRole("tab", {name: "Features"})).toBeVisible();
+	} finally {
+		await page.request.delete(`/api/homebrew/${id}`, {headers});
+	}
+});
+
 test("homebrew: select several files, switch them off and on, and delete them in one step", async () => {
 	// Own files for this test. The files of the tests above stay: later tests use them.
 	const headers = {"X-Requested-With": "ledger"};

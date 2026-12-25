@@ -65,6 +65,8 @@ const SIZE_LOADS = {__proto__: null, T: 0.5, S: 1, M: 1, L: 2, H: 4, G: 8};
 const ABILITY_WORDS = {__proto__: null, strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha"};
 /** The most names of a fixed spell choice list. The data is untrusted, and each unknown name costs a search. */
 const MAX_LISTED_SPELLS = 60;
+/** The most feats that one level table gives at once. The data check does not limit its numbers. */
+const MAX_FEATS = 20;
 
 /** Choice ids are stable strings; values are stored in character.choices[id]. */
 /** Text of a feature that gives a resistance only for a time. */
@@ -401,7 +403,7 @@ export class Evaluation {
 	chooseProgressionFeats (ent, idPrefix, origin, level, at, numbers = new Map()) {
 		for (const fp of ent.featProgression || []) {
 			const name = slug(fp.name);
-			for (let left = at(fp.progression); left > 0; --left) {
+			for (let left = Math.min(at(fp.progression), MAX_FEATS); left > 0; --left) {
 				const j = numbers.get(name) || 0;
 				numbers.set(name, j + 1);
 				// In the 2024 rules, the "Epic Boon" feature of a class also lets the player take another feat.
