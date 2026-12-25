@@ -7,12 +7,7 @@
 - A character that a player makes after an invite joins the party right away.
 - Any amount of homebrew goes from the DM to a new player. Before, the app stopped at 8 MB.
 - The DM can save the characters of the players as files.
-- The DM can switch a party to the skills of The Lord of the Rings Roleplaying.
-- The DM can also switch a party to the skills of the Crystalpunk Campaign Guide, Dark Matter, Neon Odyssey, Obojima or Arcadia Issue 11.
-- The DM can switch a party to spell points in the place of spell slots.
-- The DM can switch on the abilities Honor and Sanity for a party.
-- The DM can change the length of the rests of a party: Epic Heroism or Gritty Realism.
-- The DM can let a party roll proficiency dice in the place of the proficiency bonus.
+- The DM can choose variants of the rules for a party: the skills of seven books such as The Lord of the Rings Roleplaying, spell points, proficiency dice, shorter or longer rests, and the abilities Honor and Sanity.
 - The app knows the skills of homebrew books. For a file that you have already, delete it and load it again.
 - In the hosted edition, the list of your homebrew files has a search, and you can delete several files at once.
 
@@ -22,9 +17,6 @@
 - The party page has the button "Save all characters" for the DM, and the menu of each character has "Save as a file". The private notes of the players are not in the files. A player loads a file with "Import" on the page "New character".
 - Skills of homebrew books are on the sheet, in the choices, in the favorites, in the effects and in the dice roller. The PDF sheet lists them beside the tools. Foundry VTT has no place for them, so the export leaves them out.
 - The settings of a party have the part "Variants of the rules". With "Skills: The Lord of the Rings Roleplaying", all characters of the party have the skills of this book: Old Lore in the place of History, the skills Explore, Hunting and Travel in the place of Survival, the new skill Riddle, and Medicine with Intelligence. Arcana and Religion are not there. A character that gets such a skill from another book chooses one in its place.
-- The variants of a party have "Honor" and "Sanity". Each one gives every character of the party an additional ability score. The standard array has an 11 more for each one, the point buy has 3 points more, and the dice give one roll more. A character that is ready gets an open decision, and its score counts as 11 until the answer. The other scores stay as they are.
-- The sheet shows Honor and Sanity beside the six abilities, with a check, a saving throw and the buttons "−" and "+" for a change during play. The DM and the player can use them. The score stays between 1 and 20. New levels can raise Sanity, but not Honor. No class is proficient in the new saving throws, but a bonus to all saving throws counts for them.
-- The list of the party, the printed sheet, the PDF files, the custom modifiers, the effects and the Foundry VTT export have the two abilities too. If the DM switches a variant off, the score goes from the sheet and stays in the character.
 - Without this variant, a character with a class or a species of that book has the standard skills. Old Lore then counts as History, and Explore, Hunting and Travel count as Survival.
 - The variant "Skills" has more books. Each one shows only when your data has it.
   - Crystalpunk Campaign Guide: Navigation takes the place of Survival, and Streetwise takes the place of Animal Handling. Answers of the players stay when you change the variant. Without the variant, the two skills count as the standard ones.
@@ -38,6 +30,9 @@
 - A switch to spell points counts the slots that are spent already. After a switch back, the spell slots are as they were.
 - "Variants of the rules" has the part "Rests". With "Epic heroism", a short rest takes 5 minutes and a long rest takes 1 hour. Such a long rest gives back half of the spell slots of each level up to level 5, rounded down. A box in the dialog is for a rest of 8 hours, which gives back all slots. With "Gritty realism", a short rest takes 8 hours and a long rest takes 7 days. Items then get charges back for each new day of a rest. The dialog of a rest shows the time, and so does the call for a rest from the DM.
 - "Variants of the rules" has the part "Proficiency bonus". With "Proficiency dice", a die takes the place of the bonus in ability checks, attack rolls and saving throws: a d4 at level 1, up to a d12 at level 17. The sheet shows the roll as "+3+1d4", and a click rolls it. Expertise gives two dice. Half of the bonus is a die with half as many sides. Save DCs and passive values keep the bonus, and monsters and companions keep their numbers. The printed sheet, the PDF files and the initiative list of the DM show the die too.
+- The variants of a party have "Honor" and "Sanity". Each one gives every character of the party an additional ability score. The standard array has an 11 more for each one, the point buy has 3 points more, and the dice give one roll more. A character that is ready gets an open decision, and its score counts as 11 until the answer. The other scores stay as they are.
+- The sheet shows Honor and Sanity beside the six abilities, with a check, a saving throw and the buttons "−" and "+" for a change during play. The DM and the player can use them. The score stays between 1 and 20. New levels can raise Sanity, but not Honor. No class is proficient in the new saving throws, but a bonus to all saving throws counts for them.
+- The list of the party, the printed sheet, the PDF files, the custom modifiers, the effects and the Foundry VTT export have the two abilities too. If the DM switches a variant off, the score goes from the sheet and stays in the character.
 - After a change of the variants, the page of the party shows the new values of all characters right away.
 
 **Changed**
@@ -51,6 +46,7 @@
 **Fixed**
 
 - The place filter of the monster list has each place once. Homebrew writes "hills" for "hill" or "coast" for "coastal". The filter for groups has "Chromatic Dragons" once too.
+- On a phone, the menu "Tell the group" of a party is not cut off at the left edge.
 - An optional decision has no button "Randomize". The button only removed the answer.
 
 ## 0.6.1 (2026-12-25)
