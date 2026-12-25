@@ -180,6 +180,7 @@
 
 **Fixed**
 
+- On a phone, a long spell name no longer lies on top of the next lines. The name has more space, and the time is in the second line.
 - A damaged link shows "Not found" with the menu. Before, the page kept an error, also after a reload.
 - The checks of homebrew files, of requests and of the texts in the server log are stricter. A request with a wrong type gets the answer "bad request".
 - The current hit points stay at the maximum when the maximum falls, for example because the party does not allow a feat. The party page shows the new values directly after a character joins.

@@ -830,13 +830,15 @@ input[aria-invalid="true"] { border-color: var(--c-danger); }
 	.page__nav { overflow-x: auto; flex-wrap: nowrap; padding: 4px 8px; }
 	.page__nav a, .page__nav button.nav-btn { white-space: nowrap; flex: none; padding: 5px 10px; font-size: 14px; }
 	.page__nav a .icon { display: none; }
+	/* Without a server, the menu is short: two lines show all of it. */
+	.app-nav--wrap { flex-wrap: wrap; }
 	.ld__list { max-height: 45vh; }
 	.stat-row { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
 	.sheet-head { gap: 8px; }
 	.sheet-name { font-size: 22px; }
 	.cards { grid-template-columns: minmax(0, 1fr); }
 	main, .page__main { padding-left: 8px; padding-right: 8px; }
-	.table:not(.flist__table):not(.inv-table):not(.spell-table) { display: block; overflow-x: auto; }
+	.table:not(.flist__table):not(.inv-table):not(.spell-table):not(.own-brews) { display: block; overflow-x: auto; }
 	.action-bar { margin-left: -8px; margin-right: -8px; border-radius: 0; }
 }
 @media (max-width: 480px) {
@@ -1000,11 +1002,16 @@ html.night .fchip--in { background: #3d6b94; border-color: #3d6b94; }
 html.night .icon-btn[data-tip]:hover::after, html.night .icon-btn[data-tip]:focus-visible::after { background: #eee; color: #111; }
 @media (hover: none) {
 	.icon-btn { min-width: 44px; min-height: 44px; }
-	.icon-btn__label { position: static; width: auto; height: auto; clip: auto; font-size: 10px; line-height: 1.1; }
+	.icon-btn__label { position: static; width: auto; max-width: 84px; height: auto; clip: auto; font-size: 10px; line-height: 1.1; white-space: normal; text-align: center; overflow-wrap: anywhere; }
 	.icon-btn[data-tip]:hover::after { display: none; }
 }
 .icon-row { display: flex; gap: 4px; flex-wrap: wrap; }
 .card .icon-btn { min-width: 30px; min-height: 30px; padding: 3px 5px; }
+
+/* The homebrew files in this browser: the name takes the space that the button leaves. */
+.own-brews { width: 100%; }
+.own-brews td { overflow-wrap: anywhere; }
+.own-brews td.right { width: 1%; }
 
 /* ---------- Homebrew: the files on the server and the bar for the selected ones ---------- */
 .brew-search { width: 100%; max-width: 360px; margin-bottom: 6px; }
@@ -1383,41 +1390,42 @@ html.night .cast__time--reaction { color: #d58be0; }
 .spell-nums { display: flex; flex-wrap: wrap; align-items: center; column-gap: 5px; font-size: 12px; }
 .spell-nums__dc { white-space: nowrap; }
 .spell-nums__ability { font-size: 11px; font-weight: 700; color: var(--c-muted); }
-/* A narrow tab (phones, and tablets beside the abilities): each spell has two lines. The second line has the
-   origin and the source. */
+/* A narrow tab (phones, and tablets beside the abilities): each spell has two lines. The first line has the
+   name, which can take more lines. The second line has the time, the origin and the source. */
 @container spells (max-width: 760px) {
 	.spell-table, .spell-table thead, .spell-table tbody { display: block; }
 	.spell-table colgroup { display: none; }
-	.spell-table tr { display: grid; grid-template-columns: minmax(0, 1fr) 56px 84px 48px; align-items: center; }
+	.spell-table tr { display: grid; grid-template-columns: max-content minmax(0, 1fr) 84px 48px; align-items: center; }
 	.spell-table thead th, .spell-table tbody td { min-width: 0; padding: 0 3px; border: 0; }
 	.spell-table thead tr { border-bottom: 1px solid var(--c-border); padding-bottom: 3px; }
-	.spell-table thead .col-from, .spell-table thead .col-source { display: none; }
-	.spell-table .spell-table__row { grid-template-rows: 34px 18px; padding-bottom: 3px; border-bottom: 1px solid var(--c-border-row); }
+	.spell-table thead .col-time, .spell-table thead .col-from, .spell-table thead .col-source { display: none; }
+	.spell-table .spell-table__row { grid-template-rows: minmax(34px, auto) minmax(18px, auto); padding-bottom: 3px; border-bottom: 1px solid var(--c-border-row); }
 	/* The cells do not fill the whole line, so the line itself shows the pointer. */
 	.spell-table tr:hover td { background: none; }
 	.spell-table .spell-table__row:hover:not(.spell-table__on) { background: var(--c-stripe); }
 	.spell-table tbody .spell-table__row td { height: auto; }
-	.spell-table .col-name { grid-area: 1 / 1; }
-	.spell-table .col-time { grid-area: 1 / 2; }
+	.spell-table .col-name { grid-area: 1 / 1 / 2 / 3; }
+	.spell-table tbody .spell-table__name { padding-top: 3px; padding-bottom: 3px; }
+	.spell-table .col-time { grid-area: 2 / 1; }
 	.spell-table .col-props { grid-area: 1 / 3; }
 	.spell-table .col-roll { grid-area: 1 / 4; }
-	.spell-table tbody .col-from { grid-area: 2 / 1 / 3 / 4; }
+	.spell-table tbody .col-from { grid-area: 2 / 2 / 3 / 4; }
 	.spell-table tbody .col-source { grid-area: 2 / 4; text-align: right; }
 	.spell-table__group th { grid-column: 1 / -1; }
 	/* With the Cast buttons, they stand in a column of their own beside both lines of a spell. */
-	.spell-table--cast tr { grid-template-columns: 46px minmax(0, 1fr) 56px 84px 48px; }
+	.spell-table--cast tr { grid-template-columns: 46px max-content minmax(0, 1fr) 84px 48px; }
 	.spell-table--cast .col-cast { grid-area: 1 / 1 / 3 / 2; }
 	.spell-table--cast thead .col-cast { overflow: hidden; font-size: 0; }
-	.spell-table--cast .col-name { grid-area: 1 / 2; }
-	.spell-table--cast .col-time { grid-area: 1 / 3; }
+	.spell-table--cast .col-name { grid-area: 1 / 2 / 2 / 4; }
+	.spell-table--cast .col-time { grid-area: 2 / 2; }
 	.spell-table--cast .col-props { grid-area: 1 / 4; }
 	.spell-table--cast .col-roll { grid-area: 1 / 5; }
-	.spell-table--cast tbody .col-from { grid-area: 2 / 2 / 3 / 5; }
+	.spell-table--cast tbody .col-from { grid-area: 2 / 3 / 3 / 5; }
 	.spell-table--cast tbody .col-source { grid-area: 2 / 5; }
 	.spell-table--cast .spell-cast { min-width: 0; padding-left: 5px; padding-right: 5px; }
 	.spell-props { grid-template-columns: repeat(3, 24px); gap: 3px; }
 	.cast { font-size: 11px; line-height: 13px; }
-	.spell-table .spell-from { -webkit-line-clamp: 1; font-size: 11px; }
+	.spell-table .spell-from { -webkit-line-clamp: 3; font-size: 11px; line-height: 14px; }
 	.spell-nums { flex-direction: column; row-gap: 0; font-size: 11px; line-height: 12px; }
 	.spell-table .col-roll .btn-xs { min-width: 32px; }
 	/* A button with an ability below it has to fit into the first line. */

@@ -32,7 +32,7 @@ function Nav ({route}) {
 	const t = useT();
 	const {session, reloadSession, night, setNight, setDiceOpen, diceOpen, setIdx} = useApp();
 	const link = (href, name, label) => <a href={`#${href}`} className={route.name === name ? "active" : ""} aria-current={route.name === name ? "page" : undefined}><Icon name={NAV_ICONS[name]} size={16} /> {label}</a>;
-	return <nav className="page__nav app-nav no-print">
+	return <nav className={`page__nav app-nav no-print${STATIC ? " app-nav--wrap" : ""}`}>
 		{link("/", "roster", t("nav.roster"))}
 		{link("/parties", "parties", t("nav.parties"))}
 		{IN_SITE ? null : link("/tools", "tools", t("nav.tools"))}
