@@ -63,7 +63,7 @@ test("the ids and the order of all other Pools stay the same", async () => {
 	const idx = await moreIndex();
 	idx.optionalfeatures.get("plain|tst").optionalfeatureProgression = opens("Sub", "EI");
 	const ids = pools => evaluate(fighter({"opt:fighter|tst:top": ["plain|tst"], ...pools}), idx).pools.map(p => p.id).filter(id => /^(opt|extra):/.test(id));
-	const before = ["opt:fighter|tst:top", "opt:optf|0:sub", "extra:options", "extra:feats"];
+	const before = ["opt:fighter|tst:top", "opt:optf|plain|tst:sub", "extra:options", "extra:feats"];
 	assert.deepEqual(ids({}), before);
 	assert.deepEqual(ids({"extra:feats": ["alert|tst", "initiate|tst"]}), [...before, "opt:feat|extra-initiate-tst:test-invocations"]);
 });

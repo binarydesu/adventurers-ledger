@@ -1349,14 +1349,15 @@ export class Evaluation {
 			options.sort((a, b) => a.label.localeCompare(b.label));
 			const selected = this.poolValue(pool.id, options, pool.limit);
 			this.pools.push({id: pool.id, kind: "optionalfeature", labelKey: "pool.optionalfeature", params: {name: pool.name}, limit: pool.limit, options, value: selected, origin: pool.origin, types: pool.types});
-			selected.forEach((key, i) => {
+			selected.forEach(key => {
 				const of = this.idx.optionalfeatures.get(key);
 				if (!of) return;
 				const origin = {type: "optionalfeature", name: of.name, pool: pool.name, from: pool.origin};
 				const P = `optf:${slug(key)}`;
 				this.gainOption(of, P, origin, {optionalfeature: true});
 				this.chooseProgressionFeats(of, P, {...origin, charLevel: Math.max(1, this.totalLevel)}, this.totalLevel, progression => progressionAt(progression, Math.max(1, this.totalLevel)));
-				for (const op of of.optionalfeatureProgression || []) this.registerOptPool(op, `optf|${i}`, Math.max(1, this.totalLevel), origin);
+				// The id has the key and not the place in the list, so an Answer stays with its feature.
+				for (const op of of.optionalfeatureProgression || []) this.registerOptPool(op, `optf|${key}`, Math.max(1, this.totalLevel), origin);
 			});
 		}
 	}
