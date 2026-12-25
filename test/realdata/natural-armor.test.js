@@ -1,0 +1,56 @@
+// The natural armor of every species, against a real 5etools copy.
+//   FIVETOOLS_DIR=/path/to/5etools npm run test:realdata
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {DataLoader} from "../../server/data/loader.js";
+import {buildCompendium} from "../../server/data/compendium.js";
+import {createIndex} from "../../shared/engine/data-index.js";
+import {evaluate} from "../../shared/engine/evaluate.js";
+import {NATURAL_ARMOR_TRAITS} from "../../shared/engine/curated.js";
+import {newCharacter} from "../../shared/character.js";
+import {exportFoundryActor} from "../../shared/foundry.js";
+import {stripTags} from "../../shared/util.js";
+
+const lc = s => String(s ?? "").toLowerCase();
+
+const dir = process.env.FIVETOOLS_DIR;
+const opts = {skip: dir ? false : "FIVETOOLS_DIR is not set"};
+let idx;
+
+test("load data", opts, async () => {
+	idx = createIndex(JSON.parse((await buildCompendium(new DataLoader({dir}), [])).json));
+});
+
+const hero = (species, ruleset = "2014") => ({
+	...newCharacter({ruleset, name: "Shell"}), abilities: {method: "manual", base: {str: 10, dex: 14, con: 10, int: 10, wis: 10, cha: 10}},
+	species: {key: species}, levels: [{class: ruleset === "2014" ? "fighter|phb" : "fighter|xphb", hp: null}],
+});
+
+test("each natural armor trait that names an armor class gives a formula", opts, () => {
+	let checked = 0;
+	for (const [key, race] of idx.races) {
+		for (const trait of race.entries || []) {
+			if (!NATURAL_ARMOR_TRAITS.includes(lc(trait?.name))) continue;
+			// "+1 bonus to Armor Class" raises an armor class and names none.
+			const text = stripTags(JSON.stringify(trait.entries)).replace(/\+\d+ bonus to (your )?(AC|Armor Class)/gi, "");
+			if (!/\bAC\b|Armor Class/i.test(text)) continue;
+			checked++;
+			for (const ruleset of ["2014", "2024"]) {
+				const labels = evaluate(hero(key, ruleset), idx).sheet.ac.candidates.map(c => c.label);
+				assert.ok(labels.includes(trait.name), `${key} ${ruleset}: ${trait.name}`);
+			}
+		}
+	}
+	assert.ok(checked >= 8, String(checked));
+});
+
+test("the two species that write the long words have 13 plus Dexterity, also in the Foundry export", opts, () => {
+	for (const key of ["thri-kreen|aag", "autognome|aag"]) {
+		for (const ruleset of ["2014", "2024"]) {
+			const char = hero(key, ruleset);
+			const result = evaluate(char, idx);
+			assert.equal(result.sheet.ac.value, 15, `${key} ${ruleset}`);
+			assert.deepEqual(exportFoundryActor(char, result, idx).system.attributes.ac, {calc: "flat", flat: 15});
+		}
+	}
+});
