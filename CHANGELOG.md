@@ -1,12 +1,23 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-25)
+
+**In short**
+
+- The Ledger now also runs without a server: as a page of its own on any web server (hosted edition), or as a page of a 5etools site (static edition). Both are prototypes. Save your characters to a file from time to time.
+- The sheet does more at the table: cast a spell with its slot, an "Actions" box, conditions and effects, death saves, rests with a preview, favorites, bags and spell scrolls.
+- The DM has encounters, prepared loot, a party treasury, party notes and three ways to gain levels.
+- Players plan later levels, choose the allowed sources of a character, and keep a journal.
+- Characters go to Foundry VTT and back, and onto the official character sheet.
+- The app is easier to use on a phone.
+
+Before you update a server, download a backup or copy the storage folder. Restart the server after the update, and reload each open page.
 
 **Added**
 
 - The app says when a new version of 5etools has changed its data format. A line above each page names the values that the app does not find, such as spell slots or weapon damage. Before, these values were empty on the sheet without a word. Restart the server after the update.
 - A prototype of a static edition: the Ledger as a page of a 5etools site, with its header, menu and night mode, and without a server. The characters stay in the browser, and you can save all of them to a file. See the README.
-  - Parties work over a direct connection between the browsers. The game master opens the table and sends an invite link. A player goes on without the table, and both copies meet again later.
+  - Parties work over a direct connection between the browsers. The DM opens the table and sends an invite link. A player goes on without the table, and both copies meet again later.
   - The party page shows who is connected, and it says why a table cannot be reached.
   - It uses the homebrew and the blocklist that you set on the 5etools site.
   - It works without a connection when the site has built its service worker with the page.
@@ -19,16 +30,16 @@
   - The new page "Game data" changes the source, adds homebrew files and saves all characters to a file. Homebrew comes from your device, from the address of a file, or from the list of a homebrew repository on GitHub. One button loads all partner content of the repository. It also works when the source is gone.
   - Parties work over a direct connection, as in the static edition. The page brings the PeerJS library for it.
   - On GitHub, a push to the branch `main` runs all tests and then puts the page on GitHub Pages. The checks of the repository now also start on this branch.
-- The game master decides how the characters of a party gain levels. The button "Levels" on the party page has three ways: freely as before, by milestone, or by experience points. Restart the server after the update.
-  - By milestone, the game master releases the next level for one character or for all. By experience points, a level opens when a character has enough. The game master can still release one by hand. The numbers come from your data.
-  - The game master gives points to each character, or one sum that the group shares. An encounter has the button "Give the XP" for it.
+- The DM decides how the characters of a party gain levels. The button "Levels" on the party page has three ways: freely as before, by milestone, or by experience points. Restart the server after the update.
+  - By milestone, the DM releases the next level for one character or for all. By experience points, a level opens when a character has enough. The DM can still release one by hand. The numbers come from your data.
+  - The DM gives points to each character, or one sum that the group shares. An encounter has the button "Give the XP" for it.
   - Two more switches: average hit points without a roll, and no second class.
   - The server keeps a level out that is not open. The other changes of the player still count, and the sheet says why.
   - The level-up button lights up on the sheet and on the roster when a level is open.
   - A character without such a party can count its points too: "Count experience points" in the menu of the sheet.
 - A character without a party has its own allowed sources: all, only the selected ones, or all except the selected ones. Choose them on the page "Create a character", with the button "Sources" in the builder, or in the menu "More" of the sheet. In a party, the sources of the party count.
 - "Plan levels" on the sheet plans the levels to come, also while a level is not open. The player chooses the class and the decisions of each later level. The character does not change. At the level-up, one switch takes over what the plan has for this level. If your data or the sources of the party lost a planned entry, the page names it and asks again. Only the player sees the plan.
-- The party page has the tab "Encounters" for the game master. Plan a fight: choose who takes part, add monsters, and see how hard it is.
+- The party page has the tab "Encounters" for the DM. Plan a fight: choose who takes part, add monsters, and see how hard it is.
   - The difficulty uses the experience point tables of your data, by the 2014 or the 2024 rules. A second line gives the Lazy Encounter Benchmark of Sly Flourish. Hints name known problems, such as one monster alone or more than two monsters for each character.
   - "Suggest monsters" makes complete fights for a difficulty, a shape, a creature type and a place. "Add an idea" gives an idea for the place.
   - "Show to players in initiative" puts the characters and the monsters on the initiative list. The players see them at once, and there you can hide each monster.
@@ -114,7 +125,7 @@
 - The spell filter spells out the components: "V (Verbal)", "S (Somatic)" and "M (Material)".
 - The choice of weapon mastery is a list with columns for weapon, mastery, damage, category and source, with filters, in place of a field of buttons. A list explains each mastery property. Silvered and wooden copies of a weapon are no choices of their own, and a choice counts for them. Modern and futuristic firearms show on request.
 - The Wild Shape box and the companion cards show the attacks of a monster in columns for to hit, damage and range, like the Attacks table of the sheet. Its further actions and its traits follow below. A stat block without attacks says so.
-- The game master prepares loot drops on the party page: coins, items and bags with items in them. After a fight, "Drop all" or the button of one entry moves the loot into the party treasury. Only then do the players see it. The server sends prepared loot to the game master only.
+- The DM prepares loot drops on the party page: coins, items and bags with items in them. After a fight, "Drop all" or the button of one entry moves the loot into the party treasury. Only then do the players see it. The server sends prepared loot to the DM only.
 - A bag in the treasury opens and shows what is inside. Players take single items out of it, or take the bag with everything in it.
 - A quantity in the party treasury now saves on Enter or when the field loses the focus. Before, a number with two digits could save only its first digit.
 - The Class step of the builder has a list for the level of the character, from 1 to 20. All levels up to it come in one step, and their decisions open. A lower level keeps the answers, so that a higher level brings them back. A character with more than one class changes levels with "Add level" and "Remove last level".
@@ -128,7 +139,7 @@
 - The Features tab has buttons that open or close all features, or the features of one category.
 - The user accounts and the registration have their own page "Users" for admins. The temporary password of a new or reset user shows only in the row of that user.
 - The builder has a "Finish" button. It opens the sheet from any step. With open decisions, it shows the review step first.
-- The Equipment step of the builder has an equipment shop for the game master. It shows for an own character in an own party. For an own character in no party, it shows to an admin and to the game master of a party. Players do not see it. The character buys items with its coins, and the prices come from your rules data. What was bought while the shop is open can be returned for the full price. Magic items show on request. Treasure, items without a price and items of later ages are not on sale.
+- The Equipment step of the builder has an equipment shop for the DM. It shows for an own character in an own party. For an own character in no party, it shows to an admin and to the DM of a party. Players do not see it. The character buys items with its coins, and the prices come from your rules data. What was bought while the shop is open can be returned for the full price. Magic items show on request. Treasure, items without a price and items of later ages are not on sale.
 - A feat choice no longer offers a feat that needs a higher character level, for example an Epic Boon at level 1. A feat that is already chosen stays, and the sheet warns about it. The label of the choice names the categories, such as "General, Origin", instead of their codes.
 - "Add starting equipment" now replaces the starting equipment on a second click. Before, each click added the items and the money again. If part of the starting money is spent, the builder says so and changes nothing.
 - The lists have no button for more entries. A long list opens at once: it draws the first entries, and the rest appears while you scroll. The search and the filters cover all entries. Before, a list with thousands of items took seconds to open.
@@ -137,10 +148,10 @@
 - The button "Official sheet" on the Sheet page and the Print page fills the official D&D character sheet (2024, English, two pages) with the character. The app does not include the sheet. The player chooses their own copy of the fillable PDF, and the browser keeps it for the next time. The dialog lists what the sheet has no room for.
 - You can export a character for Foundry VTT. The button "Export for Foundry" on the roster card and on the sheet saves an actor file for the `dnd5e` game system (version 6.1, Foundry v14, and 5.3 on v13). The file has ability scores, hit points, skills, proficiencies, spells, inventory and currency. The game text comes from your data source, never from the app. The portrait is not part of the file.
 - "Import JSON" and "Import" on the new character page also read a Foundry actor file. The app matches class, subclass, species, background, feats, spells and items by name and source. It shows what it could not match. A file that this app wrote returns the same decisions. See `docs/FOUNDRY.md`.
-- Every character has a journal with dated entries (date, title, text). It is a new tab on the sheet. Only the owner can read and edit it. The Dungeon Master and the other players do not get the journal when they open the sheet. Older characters get an empty journal.
-- The Dungeon Master of a party can write notes for the party (session recaps and handouts). Each note is hidden or visible to the players. The players read the visible notes on the new Notes page of the party. Changes reach all open party pages at once.
+- Every character has a journal with dated entries (date, title, text). It is a new tab on the sheet. Only the owner can read and edit it. The DM and the other players do not get the journal when they open the sheet. Older characters get an empty journal.
+- The DM of a party can write notes for the party (session recaps and handouts). Each note is hidden or visible to the players. The players read the visible notes on the new Notes page of the party. Changes reach all open party pages at once.
 - The Sheet page and the Print page have a Download PDF button. The browser builds a PDF of the sheet of one to two pages without a library: header, combat values, ability scores and saves, skills, attacks, resources, proficiencies, inventory, spells with slots, features and details. The PDF writer replaces characters that WinAnsi cannot show and escapes every string.
-- A party has a treasury with coins and a list of loot items. The Dungeon Master edits it, and the players see changes live on the party page. A player claims an item or an amount of coins for one of their characters, and the server moves it into the inventory or the coins of that character. The Dungeon Master can split the coins evenly among the characters. The treasury keeps the last 100 changes (who took what, and when).
+- A party has a treasury with coins and a list of loot items. The DM edits it, and the players see changes live on the party page. A player claims an item or an amount of coins for one of their characters, and the server moves it into the inventory or the coins of that character. The DM can split the coins evenly among the characters. The treasury keeps the last 100 changes (who took what, and when).
 - The admin page has a Backup and restore section. It downloads accounts, characters, parties, homebrew and the content list as one gzip file, without sessions, caches, data source settings, registration code and invite codes. Password hashes are optional. A restore shows a preview with counts, conflicts and new accounts first. It saves the current data in the `pre-restore` folder and then writes all changes or none. It never changes an existing account.
 - A character can have companions (familiar, animal companion, summoned creature, mount) from the bestiary. The new Companions tab shows a compact card for each one: hit points, AC, speed, abilities and attacks that roll. A button opens the full entry. Wild Shape has a form picker that reads the limits table of the Wild Shape feature (maximum CR, no flying, no swimming) and shows the form with its own hit point pool. At 0 hit points the form ends, and the excess damage goes to the own hit points. A Revert button ends the form. If the class data has no table that the app can read, the player chooses freely. A "Show all monsters" switch ignores the limits. The hit points of a form and of a companion use the same typed field as those of the character: "-5" is damage, "+8" is healing and a plain number sets the value.
 - You can switch a homebrew file off and on again on the Homebrew page. A switched-off file stays on the server, but its content leaves the data.

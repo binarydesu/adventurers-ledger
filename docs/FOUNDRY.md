@@ -109,4 +109,4 @@ The report lists names without a match, for class, subclass, species, background
 - Spell activities and weapon damage would make items rollable in Foundry. They need a mapping of the 5etools damage and save data.
 - The importer cannot tell which source gave a skill or a language. It fills decisions with the first fit.
 
-Version notes: first version 0.3.0 (Unreleased).
+Version notes: first version 0.4.0.
