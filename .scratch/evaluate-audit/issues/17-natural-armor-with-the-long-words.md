@@ -1,6 +1,6 @@
 # Two species have no natural armor (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -31,3 +31,5 @@ Result: Armor class 12. Correct is 15.
 
 - Checked with a local 5etools copy, version 2.42.0.
 - The Foundry export takes the armor class from the sheet, so check it too.
+- Done: the engine reads "Armor Class" like "AC". With real data, only these two species change.
+- A shield counts too. Worn armor replaces this natural armor, because the text does not allow both.

@@ -2456,10 +2456,11 @@ export function tableValue (cls, label, level) {
 }
 
 /** The full sentence that lets natural armor count beside worn armor. Another form does not count. */
-const OVER_ARMOR = /(?:"|[.!?]\s+)you can use your natural armor to determine your (?:ac|armor class) if the armor you wear would leave you with a lower (?:ac|armor class)\./i;
+const OVER_ARMOR = /(?:"|[.!?]\s+)you can use your natural armor to determine your ac if the armor you wear would leave you with a lower ac\./i;
 
 function parseNaturalArmor (entries) {
-	const text = stripTags(JSON.stringify(entries || []));
+	// The books write "AC" and "Armor Class" for the same thing.
+	const text = stripTags(JSON.stringify(entries || [])).replace(/\barmor class\b/gi, "AC");
 	const overArmor = OVER_ARMOR.test(text);
 	let m = /AC (?:of|equal to|is)?\s*(\d+)\s*\+\s*your (\w+) modifier/i.exec(text);
 	if (m) {
