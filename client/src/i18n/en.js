@@ -721,6 +721,8 @@ export default {
 	"finding.skills.value": "{field}: the app cannot give it to \"{value}\", only to the standard skills.",
 	"finding.field": "The app does not know the field {field}.",
 	"finding.time": "{field}: it counts only for a time, so it is not on the sheet.",
+	"finding.early": "The character does not get this feature, because its level comes before the choice of the subclass.",
+	"finding.early.value": "The character does not get this feature, because its level ({value}) comes before the choice of the subclass.",
 	"finding.source": "Left out at the upload: no name, or a source that the file does not list.",
 	"finding.clash": "The file is not used: its source belongs to the 5etools data.",
 	"finding.clash.value": "The file is not used: its source {value} belongs to the 5etools data.",

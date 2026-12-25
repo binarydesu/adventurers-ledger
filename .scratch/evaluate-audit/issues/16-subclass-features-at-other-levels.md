@@ -1,6 +1,6 @@
 # Subclass features at an unexpected level are lost without a message (S)
 
-**Status:** needs-triage
+**Status:** done
 
 **Category:** bug
 
@@ -37,3 +37,5 @@ commit `a77d2c8`.
 
 - This ticket comes from a review of all of `shared/engine/evaluate.js`.
 - The probe used synthetic data and is not in the repository. Nobody checked this with real data yet.
+- The owner decided: the character gets the feature at its own level when it has the subclass by then. A feature from before the choice gives a warning on the sheet, and the character does not get it.
+- With real data, all 367 subclasses give the same result as before at level 20, without a new warning.
