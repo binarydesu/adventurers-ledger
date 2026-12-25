@@ -13,7 +13,7 @@ import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js
 import {allowsSlots, grantUsage, parseAttachedSpells, prepareRule, ritualRule} from "./spell-list.js";
 import {classDice} from "./class-dice.js";
 import {settleVariant, speciesTraits, speciesVariants, withoutVariantOptions, variantOfOptions} from "./species.js";
-import {abilityMaximum, textGrants} from "./text-grants.js";
+import {abilityMaximum, fixedValues, textGrants} from "./text-grants.js";
 import {actionItems, actionList, rowResources, spellActions, standardActions} from "./actions.js";
 import {buildCounters, chargeId} from "./counters.js";
 import {packParts} from "./packs.js";
@@ -100,7 +100,9 @@ export class Evaluation {
 		this.classLevels = new Map(); // classKey -> level
 		this.classOrder = [];
 		this.subclassByClass = new Map();
-		this.textEffects = []; // {name, rules?, armorClass?, unarmed?} that an optional feature has only in its text
+		this.textEffects = []; // {name, rules?, armorClass?, unarmed?, classKey?} that a feature has only in its text
+		this.textSpeeds = []; // {mode, feet} from the text of class features. `feet` null: equal to the walking speed.
+		this.valuesRead = new Set(); // the class features whose text has given its values
 		this.optPools = []; // {id, label, types, limit, origin}
 		this.optPoolsRead = 0; // how many of them processOptionalFeatures has read
 		this.expertiseGrants = []; // {count, from?, origin}
@@ -237,14 +239,32 @@ export class Evaluation {
 
 	/**
 	 * A feature of a class or a subclass. The books give most of its effects as text (see curated.js), but homebrew
-	 * often has them as fields, like a feat.
+	 * often has them as fields, like a feat. `bound`: another feature gives it only for a time or by a choice, so the
+	 * values in its text do not count.
 	 */
-	gainFeature (ent, origin, extra, idPrefix) {
+	gainFeature (ent, origin, extra, idPrefix, bound = false) {
 		if (!ent) return;
 		this.addFeature(ent, origin, extra);
 		const id = `${idPrefix}:gain:${slug(ent.name)}`;
 		this.applyAbility(ent.ability, id, origin);
 		this.applyGrants(this.withLastingDefenses(ent), id, origin);
+		if (!bound) this.applyFixedValues(ent, extra.classKey);
+	}
+
+	/** Resistances, senses and speeds that stand only in the text of a class feature. A field of the data counts first. */
+	applyFixedValues (ent, ck) {
+		if (this.valuesRead.has(ent)) return;
+		this.valuesRead.add(ent);
+		const {resist, senses, speeds, walk} = fixedValues(ent);
+		if (!ent.resist?.length) for (const type of resist) this.resist.add(type);
+		for (const {sense, feet, more, ofSpecies} of ent.senses?.length || ent.bonusSenses?.length ? [] : senses) {
+			if (ent[sense]) continue;
+			const has = this.senses.get(sense) || 0;
+			const wider = more && has && (!ofSpecies || this.speciesSenses.has(sense));
+			this.senses.set(sense, wider ? has + more : Math.max(has, feet));
+		}
+		this.textSpeeds.push(...speeds);
+		if (walk) this.textEffects.push({name: ent.name, rules: [{speed: walk}], classKey: ck});
 	}
 
 	/**
@@ -1091,7 +1111,7 @@ export class Evaluation {
 				this.chooseFeatureOptions(feat, `${P}:fo`, origin, ck, ref => {
 					const sub = getClassFeature(this.idx, ref);
 					if (sub) {
-						this.gainFeature(sub, origin, {classKey: ck}, P);
+						this.gainFeature(sub, origin, {classKey: ck}, P, fixedValues(feat).bound.get(ref) === "time");
 						this.handleClassFeature(sub, cls, cl, n, P, origin);
 					}
 				});
@@ -1212,9 +1232,9 @@ export class Evaluation {
 		const ck = classKey(cls);
 		const {sc, given} = this.subclassByClass.get(ck);
 		const scOrigin = {type: "subclass", name: sc.name, className: cls.name, level: cl, charLevel: n, classKey: ck};
-		const give = (feat, extra) => {
+		const give = (feat, extra, bound) => {
 			given.add(feat);
-			this.gainFeature(feat, scOrigin, {classKey: ck, subclass: true, ...extra}, P);
+			this.gainFeature(feat, scOrigin, {classKey: ck, subclass: true, ...extra}, P, bound);
 		};
 		// A feature between the places of the class can come through the text of an earlier one.
 		const again = feat => !expected && given.has(feat);
@@ -1230,13 +1250,15 @@ export class Evaluation {
 			give(f);
 			const options = feat => this.chooseFeatureOptions(feat, `${P}:sfo`, scOrigin, ck, ref => {
 				const sf = getSubclassFeature(this.idx, ref) || getClassFeature(this.idx, ref);
-				give(sf);
+				give(sf, {}, fixedValues(feat).bound.get(ref) === "time");
 			});
 			options(f);
+			// The feature with the name of the subclass only introduces it and lists the first features.
+			const header = lc(f.name) === lc(sc.name);
 			for (const sub of collectRefs(f.entries, {skipOptions: true})) {
 				const sf = sub.type === "refSubclassFeature" ? getSubclassFeature(this.idx, sub.ref) : getClassFeature(this.idx, sub.ref);
 				if (!sf || again(sf)) continue;
-				give(sf, {hiddenInList: true});
+				give(sf, {hiddenInList: true}, !header && fixedValues(f).bound.has(sub.ref));
 				options(sf);
 			}
 		}
@@ -1433,6 +1455,7 @@ export class Evaluation {
 
 	run () {
 		this.processSpecies();
+		this.speciesSenses = new Set(this.senses.keys());
 		this.processBackground();
 		this.processCreationLanguages();
 		this.processLevels();
@@ -1614,9 +1637,20 @@ export class Evaluation {
 		}
 	}
 
-	/** The effects that stand only in the text of an optional feature work like the ones of curated.js. */
+	/** The effects that stand only in the text of a feature work like the ones of curated.js. */
 	addTextEffects () {
-		for (const {name, rules} of this.textEffects) for (const rule of rules) this.effects.push({rule, named: {name, origin: "optionalfeature", cls: null, classKey: null}});
+		const curated = new Set(this.effects.filter(e => e.rule.speed && e.named.origin === "class").map(e => lc(e.named.name)));
+		for (const {name, rules, classKey: ck} of this.textEffects) {
+			// A speed that curated.js or the class table has already does not count again.
+			if (ck && (curated.has(lc(name)) || (/^unarmored movement/i.test(name) && this.unarmoredMovement(ck)))) continue;
+			for (const rule of rules) this.effects.push({rule, named: {name, origin: ck ? "class" : "optionalfeature", cls: null, classKey: ck || null}});
+		}
+	}
+
+	/** The bonus to the speed in the class table, such as that of the Monk. */
+	unarmoredMovement (ck) {
+		const v = tableValue(this.idx.classes.get(ck), "unarmored movement", this.classLevels.get(ck));
+		return v?.type === "bonusSpeed" ? Number(v.value) || 0 : 0;
 	}
 
 	computeProficiencyPools () {
@@ -1930,9 +1964,7 @@ export class Evaluation {
 		}
 		// Monk-style unarmored movement from class table columns
 		for (const ck of this.classOrder) {
-			const cls = this.idx.classes.get(ck);
-			const v = tableValue(cls, "unarmored movement", this.classLevels.get(ck));
-			if (v && v.type === "bonusSpeed" && !anyArmor && !shield) bonus += Number(v.value) || 0;
+			if (!anyArmor && !shield) bonus += this.unarmoredMovement(ck);
 		}
 		// The speeds that items change: `static` sets one, `equal` gives one as fast as walking, and `bonus` adds to one or
 		// to all ("*"). `multiply` stays out: such an item often works only after an action, and the player has effects.
@@ -1948,10 +1980,12 @@ export class Evaluation {
 		walk = Math.max(0, walk + sumArr(this.customMods("speed")));
 		for (const [k, v] of Object.entries(this.speed)) out[k] = v === "walk" ? walk : k === "walk" ? walk : v;
 		out.walk = walk;
+		// The text of a class feature: the higher speed counts.
+		for (const {mode, feet} of this.textSpeeds) out[mode] = Math.max(dataNumber(out[mode]), feet ?? walk);
 		if (byItems.length) {
 			for (const k of ["burrow", "climb", "fly", "swim"]) {
-				const own = Math.max(dataNumber(this.speed[k]), itemFixed(k));
-				const asWalk = this.speed[k] === "walk" || byItems.some(m => m.equal?.[k] === "walk");
+				const own = Math.max(dataNumber(this.speed[k]), itemFixed(k), ...this.textSpeeds.map(s => (s.mode === k ? s.feet || 0 : 0)));
+				const asWalk = this.speed[k] === "walk" || this.textSpeeds.some(s => s.mode === k && s.feet == null) || byItems.some(m => m.equal?.[k] === "walk");
 				// `walk` has the bonus on all speeds already.
 				if (own || asWalk) out[k] = Math.max(0, Math.max(own && own + itemPlus("*"), asWalk ? walk : 0) + itemPlus(k));
 			}

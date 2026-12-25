@@ -1,6 +1,7 @@
-// What an optional feature gives only in its text. 5etools has fields for proficiencies, resistances and senses, but
-// homebrew often leaves them empty and writes "You have proficiency in the Stealth skill". This module reads a small
-// set of fixed sentences. A sentence with another form gives nothing: a missing bonus is better than a wrong one.
+// What a feature gives only in its text. 5etools has fields for proficiencies, resistances and senses, but homebrew often
+// leaves them empty and writes "You have proficiency in the Stealth skill", and the books do the same in the features of
+// classes. This module reads a small set of fixed sentences. A sentence with another form gives nothing: a missing bonus
+// is better than a wrong one. `textGrants` reads optional features, `fixedValues` the features of classes and subclasses.
 import {ABILITIES, SKILLS, stripTags} from "../util.js";
 
 const lc = s => String(s ?? "").toLowerCase();
@@ -115,6 +116,104 @@ export function textGrants (ent) {
 	if (/\beach time\b/i.test(more[0] || "") && !Object.keys(again).length) Object.assign(again, first);
 	hit = {first, again, times};
 	cache.set(ent, hit);
+	return hit;
+}
+
+/* Features of classes and subclasses: resistances, senses and speeds that are always on */
+
+/** "At 6th level, " before a value. The number must not be higher than the level of the feature. */
+const AT_LEVEL = /^(?:(?:starting|beginning) (?:at|from)|at|by|from) (\d+)(?:st|nd|rd|th) level, /i;
+const JOINED = /^(?:in addition|additionally|also|moreover|furthermore), /i;
+/** Not a state of the character: how the feature starts, and a limit that belongs to its own sentence only. */
+const HARMLESS = /\beven (?:when|while|if)\b[^.]*|\bwhen you (?:choose|select|join|adopt|take|reach)\b[^,.]*\blevel\b|(?<=\S )while you (?:aren['’]t|are not) (?:wearing|wielding)\b[^.]*|\bif you already have\b[^.]*/gi;
+/** A sentence that starts something: what follows it can depend on an action, a time or a state. */
+const STARTS = /\b(?:while|when|whenever|if|until|during|once|(?:re)?actions?|duration|lasts?|active|activated?|expend|spend|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?)\b/i;
+const CHOICE = /\b(?:choose|chosen|choice|chooses|one of|two of|either|your current|random(?:ly)?)\b/i;
+/** A sentence that limits what stands before it: "This benefit lasts for 1 hour", "To use this speed, ...". */
+const LIMITS = /^(?:it|they|to use (?:this|these|it))\b[^.]*\b(?:lasts?|ends?|wear(?:ing)?)\b|\b(?:this|these|that)(?: \w+){0,3} (?:benefits?|effects?|resistances?|senses?|darkvision|blindsight|speeds?|increases?|bonus|features?)\b[^.]*\b(?:lasts?|ends?|until|while|when|if|unless|only|wearing)\b|\bto use (?:this|these)\b|\byou lose (?:this|these|it)\b/i;
+const MAX_SENTENCE = 600;
+/** What makes a second clause a condition of the first one. */
+const LIMITED_CLAUSE = /\b(?:while|until|if|unless|during|only|for (?:the next |up to )?(?:\d+|one|an?) (?:minute|hour|round|turn|day)s?)\b/i;
+
+const RANGE = "(darkvision|blindsight|tremorsense|truesight) (?:with a range of|out to(?: a range of)?|to a range of|of|within) (\\d+) feet";
+const SENSES = new RegExp(`^you (?:have|gain) ${RANGE}(?: and ${RANGE})?$`, "i");
+const GRANTED_SENSE = new RegExp(`^your [a-z' ]{1,80} grants? you ${RANGE}$`, "i");
+const WIDER_SENSE = /^if you already have (darkvision|blindsight|tremorsense|truesight)(?: when you gain this feature|( from your (?:race|species)))?, its range increases by (\d+) feet$/i;
+const RESISTANCE = /^you (?:have|gain) resistance to ([a-z, ]{1,120}) damage$/i;
+const MODE = "(climb|swim|fly|burrow)(?:m?ing)?";
+const SPEEDS = new RegExp(`^you (?:have|gain) an? (?:magical )?${MODE} speed(?: and an? ${MODE} speed)? (?:equal to your (?:current )?(?:walking )?speed|of (\\d+) feet)(?: and can hover)?$`, "i");
+const WALK = /^your (?:walking )?speed increases by (\d+)(?: feet)?$/i;
+
+/** Reads "you have ..., and you gain ...". True when the sentence gives a value. */
+function readValue (text, out) {
+	const cut = text.search(/, and (?:you|your|when|whenever)\b/i);
+	const head = (cut < 0 ? text : text.slice(0, cut)).replace(/^you (?:also|now) /i, "you ");
+	const tail = cut < 0 ? "" : text.slice(cut + 6);
+	const own = /^your?\b/i.test(tail);
+	if (own && LIMITED_CLAUSE.test(tail)) return false;
+	let m;
+	if ((m = RESISTANCE.exec(head))) {
+		const types = lc(m[1]).split(/,\s*(?:and )?|\s+and\s+/).map(x => x.replace(/ damage$/, "").trim());
+		if (!types.every(x => DAMAGE.has(x))) return false;
+		out.resist.push(...types);
+	} else if ((m = SENSES.exec(head) || GRANTED_SENSE.exec(head))) {
+		if (/\b(?:while|when|if)\b/i.test(head)) return false;
+		for (let i = 1; i < m.length; i += 2) if (m[i]) out.senses.push({sense: lc(m[i]), feet: Number(m[i + 1])});
+	} else if ((m = WIDER_SENSE.exec(head))) {
+		const same = out.senses.find(s => s.sense === lc(m[1]));
+		if (!same) return false;
+		same.more = Number(m[3]);
+		same.ofSpecies = Boolean(m[2]);
+	} else if ((m = SPEEDS.exec(head))) for (const mode of [m[1], m[2]]) mode && out.speeds.push({mode: lc(mode), feet: Number(m[3]) || null});
+	else if ((m = WALK.exec(head))) out.walk += Number(m[1]);
+	else return false;
+	if (own) readValue(tail, out);
+	return true;
+}
+
+/** `state` tells what the text before this entry started: `time` for an action or a state, `choice` for a choice. */
+function readEntries (entries, state, out, level, depth) {
+	const now = {...state};
+	const texts = entries.map(e => (typeof e === "string" ? sentences(e) : null));
+	// A very long sentence has no known form, and it can say anything.
+	if (texts.some(lines => lines?.some(line => line.length > MAX_SENTENCE || LIMITS.test(line)))) now.time = true;
+	entries.forEach((e, i) => {
+		for (const line of texts[i] || []) {
+			const at = AT_LEVEL.exec(line);
+			const body = line.slice(at?.[0].length || 0).replace(JOINED, "").replace(/\.$/, "");
+			if (!now.time && !now.choice && (!at || Number(at[1]) <= level) && readValue(body, out)) continue;
+			const rest = line.slice(0, MAX_SENTENCE).replace(HARMLESS, "");
+			if (STARTS.test(rest)) now.time = true;
+			if (CHOICE.test(rest)) now.choice = true;
+		}
+		if (!e || typeof e !== "object" || depth > 6) return;
+		const ref = e.type === "refClassFeature" ? e.classFeature : e.type === "refSubclassFeature" ? e.subclassFeature : null;
+		if (ref) {
+			if (now.time || now.choice) out.bound.set(String(ref), now.time ? "time" : "choice");
+			return;
+		}
+		if (![undefined, "entries", "section", "options", "list", "item"].includes(e.type)) return;
+		const inner = {time: now.time, choice: now.choice || e.type === "options"};
+		// The points of a list do not depend on each other.
+		if (Array.isArray(e.items)) for (const item of e.items) readEntries([item], inner, out, level, depth + 1);
+		if (Array.isArray(e.entries)) readEntries(e.entries, inner, out, level, depth + 1);
+		if (typeof e.entry === "string") readEntries([e.entry], inner, out, level, depth + 1);
+	});
+}
+
+const fixedCache = new WeakMap();
+/**
+ * What a feature of a class or a subclass always gives: {resist, senses: [{sense, feet, more?, ofSpecies?}], speeds:
+ * [{mode, feet}], walk, bound}. `more` counts instead of `feet` for a character that has the sense already. `feet` null
+ * is a speed equal to the walking speed. `walk` is added to it. A value that depends on an action, a time, a state or a
+ * choice gives nothing. `bound` has the features that the text names after such words, with "time" or "choice".
+ */
+export function fixedValues (ent) {
+	let hit = fixedCache.get(ent);
+	if (hit) return hit;
+	hit = {resist: [], senses: [], speeds: [], walk: 0, bound: new Map()};
+	if (Array.isArray(ent.entries)) readEntries(ent.entries, {time: false, choice: false}, hit, Number(ent.level) || 0, 0);
+	fixedCache.set(ent, hit);
 	return hit;
 }
 

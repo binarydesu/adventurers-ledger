@@ -53,7 +53,9 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - The builder, the level-up dialog and the randomizer all work on this list of decisions.
   A new rule in the engine therefore appears in every part of the interface without extra code.
 - `text-grants.js` reads what an optional feature gives only in its text, such as "You have proficiency in the Stealth
-  skill". It knows whole sentences with a fixed form. A field of the data always counts before the text.
+  skill". It knows whole sentences with a fixed form. A field of the data always counts before the text. For the features
+  of classes and subclasses, it reads only resistances, senses and speeds that are always on. A value after an action, a
+  time, a state or a choice gives nothing.
 - `counters.js` has all sources of the counters, such as rages and the charges of a wand. `buildCounters` gets plain
   values and returns the list for `sheet.resources`. `counterOwner` says what the id of a counter belongs to. ADR 0003
   tells why these ids must stay the same.
