@@ -486,7 +486,9 @@ export class Evaluation {
 			} else if (k === "all" && kind === "weapon" && v?.fromFilter) {
 				const filter = readWeaponFilter(v.fromFilter);
 				// A filter without a known category or property fits every weapon, so it gives nothing.
-				if (filter.categories.length || (!filter.types.length && filter.properties.length)) this.prof.weaponFilters.push(filter);
+				if (!filter.categories.length && (filter.types.length || !filter.properties.length)) continue;
+				if (!filter.properties.length) filter.categories.forEach(grant); // the same as the categories by name
+				else this.prof.weaponFilters.push(filter);
 			} else if (k === "anyStandard") pick("choice.language", Number(v) || 1, this.languageOptions("standard"));
 			else if (k === "anyExotic" || k === "anyRare") pick("choice.language", Number(v) || 1, this.languageOptions("exotic"));
 			else if (k === "anyArtisansTool") pick("choice.tool", Number(v) || 1, this.toolOptionList("artisan"));
@@ -1888,7 +1890,7 @@ export class Evaluation {
 			proficiencies: {
 				armor: [...this.prof.armor].sort(),
 				weapons: [...this.prof.weapons].sort(),
-				weaponNames: [...this.prof.weaponNames].sort(),
+				weaponNames: [...new Set([...[...this.prof.weaponNames].sort(), ...this.prof.weaponFilters.map(describeWeaponFilter)])],
 				tools: [...this.prof.tools].sort(),
 				languages: [...this.prof.languages].sort(),
 			},
@@ -2536,11 +2538,19 @@ function readWeaponFilter (text) {
 	const parts = new Map(); // The keys come from data.
 	for (const part of (typeof text === "string" ? text : "").split("|")) {
 		const [k, v] = part.split("=");
-		if (k && v) parts.set(lc(k).trim(), v.split(";").map(x => lc(x).trim()));
+		if (k && v) parts.set(lc(k).trim(), v.split(";").map(x => lc(x).trim()).filter(Boolean));
 	}
 	const types = parts.get("type") || [];
 	const categories = types.map(t => (/martial/.test(t) ? "martial" : /simple/.test(t) ? "simple" : null)).filter(Boolean);
 	return {types, categories, properties: parts.get("property") || []};
+}
+
+/** The weapons of a filter in words, such as "Martial weapons (Finesse or Light)". */
+function describeWeaponFilter ({categories, properties}) {
+	const kinds = ["simple", "martial"].filter(c => categories.includes(c)).join(" and ");
+	const names = [...new Set(properties)].sort().map(displayName).join(" or ");
+	const text = kinds ? `${kinds} weapons` : "weapons";
+	return `${text[0].toUpperCase()}${text.slice(1)}${names ? ` (${names})` : ""}`;
 }
 
 /** A short text for one option of an either-or proficiency grant, such as {anyArtisansTool: 1}. */
@@ -2556,6 +2566,7 @@ export function describeProfObject (o) {
 			const n = Number(v.count) || 1;
 			return from.length ? `${n} of: ${from.join(", ")}` : `${n} of your choice`;
 		}
+		if (k === "all" && v?.fromFilter) return describeWeaponFilter(readWeaponFilter(v.fromFilter));
 		return displayName(k);
 	}).join(", ");
 }
