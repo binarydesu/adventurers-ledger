@@ -92,6 +92,7 @@ export const SHARED_BY_CLASSES = {"2014": ["channel divinity"]};
 
 /**
  * Feature-based resources. `uses` receives (classLevel, ctx) where ctx = {mod, pb, totalLevel}.
+ * `recharge` can be a function of (classLevel, {classKey, attuned}). `attuned` is true with at least one attuned item.
  * origin: "class" (default, requires class match), "species", "feat", "any"
  */
 export const FEATURE_RESOURCES = [
@@ -108,7 +109,8 @@ export const FEATURE_RESOURCES = [
 	{feature: "Arcane Recovery", cls: "wizard", uses: () => 1, recharge: "long"},
 	{feature: "Innate Sorcery", cls: "sorcerer", ruleset: "2024", uses: () => 2, recharge: "long"},
 	{feature: "Magical Cunning", cls: "warlock", ruleset: "2024", uses: () => 1, recharge: "long"},
-	{feature: "Flash of Genius", cls: "artificer", uses: (l, c) => Math.max(1, c.mod.int), recharge: "long"},
+	// Only the artificer of the 2024 rules gets uses back on a short rest, at level 20 all of them with an attuned item.
+	{feature: "Flash of Genius", cls: "artificer", uses: (l, c) => Math.max(1, c.mod.int), recharge: (l, c) => (l < 14 || c.classKey !== "artificer|efa" ? "long" : l >= 20 && c.attuned ? "short" : "short1")},
 	{feature: "Stroke of Luck", cls: "rogue", uses: () => 1, recharge: "short"},
 	{feature: "Tireless", cls: "ranger", ruleset: "2024", uses: (l, c) => Math.max(1, c.mod.wis), recharge: "long"},
 	{feature: "Breath Weapon", origin: "species", ruleset: "2014", uses: () => 1, recharge: "short"},

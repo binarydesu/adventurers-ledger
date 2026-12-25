@@ -173,6 +173,7 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 		}
 	}
 	const free = freeUseGroups(granted);
+	const attuned = inventory.some(({entry, item}) => entry?.attuned && item?.reqAttune);
 	// Features
 	const levels = new Map(classes.map(c => [c.key, c.level]));
 	const texts = textUses(features.filter(n => n.origin === "class" && n.classKey));
@@ -188,7 +189,7 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 		}
 		const level = n.classKey ? levels.get(n.classKey) || 0 : totalLevel;
 		const name = rule.label || rule.feature;
-		const recharge = typeof rule.recharge === "function" ? rule.recharge(level) : rule.recharge;
+		const recharge = typeof rule.recharge === "function" ? rule.recharge(level, {classKey: n.classKey, attuned}) : rule.recharge;
 		add(`res:${slug(name)}:${n.classKey || n.origin}`, name, rule.uses(level, {mod, pb, totalLevel}), recharge, {type: n.origin, name: n.name}, n.classKey || "");
 	}
 	// Free spells with limited uses
