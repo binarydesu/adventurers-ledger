@@ -124,7 +124,7 @@ function Homebrew () {
 		<div className="panel__head"><h2 className="panel__title">{t("source.brewTitle")}</h2></div>
 		<div className="panel__body">
 			<p className="small">{t("source.brewIntro")}</p>
-			{list?.length ? <table className="table"><tbody>{list.map(b => <tr key={b.id}><td>{b.name}</td><td className="right"><IconButton icon="trash" variant="danger" label={t("source.brewDelete", {name: b.name})} onClick={() => setAsked(b)} /></td></tr>)}</tbody></table> : <p className="muted">{t("source.brewNone")}</p>}
+			{list?.length ? <table className="table own-brews mb"><tbody>{list.map(b => <tr key={b.id}><td>{b.name}</td><td className="right"><IconButton icon="trash" variant="danger" label={t("common.delete")} aria-label={t("source.brewDelete", {name: b.name})} onClick={() => setAsked(b)} /></td></tr>)}</tbody></table> : <p className="muted">{t("source.brewNone")}</p>}
 			<FileButton label={t("source.brewAdd")} accept="application/json,.json" multiple disabled={busy || !list} onFiles={add} />
 			<form className="mt" onSubmit={e => {
 				e.preventDefault();

@@ -2557,7 +2557,7 @@ async function importCharacter (character) {
  * The boxes of every spell table: the header cells, the three places for C, R and M in each row, the row heights,
  * and how far the middle of the marks and buttons of a row is from the middle of its name.
  */
-const measureSpellTables = () => page.evaluate(() => {
+const measureSpellTables = phone => page.evaluate(phone => {
 	const round = n => Math.round(n * 10) / 10;
 	const box = el => el.getBoundingClientRect();
 	const middle = el => box(el).y + box(el).height / 2;
@@ -2569,23 +2569,26 @@ const measureSpellTables = () => page.evaluate(() => {
 			heights: rows.map(row => round(box(row).height)),
 			offsets: rows.map(row => {
 				const name = middle(row.querySelector(".col-name button"));
-				return Math.max(...[...row.querySelectorAll(".spell-prop:not(.spell-prop--none), .col-time .cast, .col-roll .spell-nums")].map(el => Math.abs(middle(el) - name)), 0);
+				return Math.max(...[...row.querySelectorAll(`.spell-prop:not(.spell-prop--none), ${phone ? "" : ".col-time .cast, "}.col-roll .spell-nums`)].map(el => Math.abs(middle(el) - name)), 0);
 			}),
 		};
 	});
-});
+}, phone);
 
-/** All tables have the same columns, the same places for C, R and M, one row height, and centred rows. */
-async function expectAligned (boxes) {
+/**
+ * All tables have the same columns, the same places for C, R and M, one row height, and centred rows. On a phone, the time
+ * is in the second line, and a long name or origin makes its row higher (test/hosted/phone.spec.js).
+ */
+async function expectAligned (boxes, {phone = false} = {}) {
 	await expect(page.locator(".spell-table")).toHaveCount(boxes);
-	const tables = await measureSpellTables();
+	const tables = await measureSpellTables(phone);
 	for (const table of tables) expect(table.heads).toEqual(tables[0].heads);
 	const slots = tables.flatMap(table => table.slots);
 	expect(slots[0]).toHaveLength(3);
 	expect(slots[1][0]).toBeGreaterThan(0);
 	for (const places of slots) expect(places).toEqual(slots[0]);
 	const heights = tables.flatMap(table => table.heights);
-	expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(0.5);
+	if (!phone) expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(0.5);
 	expect(Math.max(...tables.flatMap(table => table.offsets))).toBeLessThanOrEqual(2);
 }
 
@@ -2634,7 +2637,7 @@ test("spells: the columns of all boxes line up, on a desktop and on a phone", as
 	await expectAligned(3);
 	await page.setViewportSize({width: 390, height: 844});
 	await noSideScrollNow();
-	await expectAligned(3);
+	await expectAligned(3, {phone: true});
 	// Nothing of a table is wider than its box.
 	const cut = await page.evaluate(() => [...document.querySelectorAll(".spell-table")].filter(table => table.scrollWidth > table.clientWidth + 1).length);
 	expect(cut).toBe(0);
@@ -2817,7 +2820,7 @@ test("spells: Cast spends the chosen slot, asks before it ends a concentration, 
 	// On a phone the Cast buttons stay inside the tables.
 	await page.setViewportSize({width: 390, height: 844});
 	await noSideScrollNow();
-	await expectAligned(3);
+	await expectAligned(3, {phone: true});
 	await page.setViewportSize({width: 1280, height: 720});
 });
 

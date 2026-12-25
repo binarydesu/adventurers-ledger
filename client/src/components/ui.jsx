@@ -160,7 +160,8 @@ export function Icon ({name, size = 18}) {
 
 /**
  * A button with an icon. The label is the accessible name and shows as a tooltip on hover and
- * keyboard focus. On touch screens (no hover) the label shows under the icon.
+ * keyboard focus. On touch screens (no hover) the label shows under the icon, so it is one or two short words. In a
+ * list, `aria-label` can add the name of the row.
  */
 export function IconButton ({icon, label, onClick, variant = "", disabled, href, ...rest}) {
 	const cls = `icon-btn${variant ? ` icon-btn--${variant}` : ""}`;
