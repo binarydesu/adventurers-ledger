@@ -10,6 +10,7 @@ import {isOlderPrint, speciesFits} from "./species.js";
 const lc = s => String(s ?? "").toLowerCase();
 
 const PRIMARY_2014 = {
+	__proto__: null, // The name of a class comes from the data.
 	barbarian: ["str", "con"], bard: ["cha", "dex"], cleric: ["wis", "con"], druid: ["wis", "con"], fighter: ["str", "con"],
 	monk: ["dex", "wis"], paladin: ["str", "cha"], ranger: ["dex", "wis"], rogue: ["dex", "int"], sorcerer: ["cha", "con"],
 	warlock: ["cha", "con"], wizard: ["int", "con"], artificer: ["int", "con"],

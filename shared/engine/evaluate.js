@@ -59,6 +59,10 @@ function subclassClassKeys (cls) {
 	return [...new Set(keys)];
 }
 const SKILL_LIST = Object.keys(SKILLS);
+// The keys come from the data. `__proto__: null` keeps "constructor" and the like out.
+const SIZE_NAMES = {__proto__: null, T: "Tiny", S: "Small", M: "Medium", L: "Large", H: "Huge", G: "Gargantuan"};
+const SIZE_LOADS = {__proto__: null, T: 0.5, S: 1, M: 1, L: 2, H: 4, G: 8};
+const ABILITY_WORDS = {__proto__: null, strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha"};
 /** The most names of a fixed spell choice list. The data is untrusted, and each unknown name costs a search. */
 const MAX_LISTED_SPELLS = 60;
 
@@ -947,7 +951,7 @@ export class Evaluation {
 
 		const sizes = (race.size || ["M"]).map(String);
 		if (sizes.length > 1) {
-			const v = this.choose({id: `${P}:size`, type: "pick", count: 1, params: {count: 1}, labelKey: "choice.size", origin, options: sizes.map(s => ({value: s, label: {T: "Tiny", S: "Small", M: "Medium", L: "Large", H: "Huge", G: "Gargantuan"}[s] || s, labelKey: `size.${s}`}))});
+			const v = this.choose({id: `${P}:size`, type: "pick", count: 1, params: {count: 1}, labelKey: "choice.size", origin, options: sizes.map(s => ({value: s, label: SIZE_NAMES[s] || s, labelKey: `size.${s}`}))});
 			this.size = v?.[0] || sizes[sizes.length - 1];
 		} else this.size = sizes[0];
 
@@ -1940,7 +1944,7 @@ export class Evaluation {
 		// The contents of a Bag of Holding and the like add nothing. A bag with quantity 0 is not there.
 		const weightless = new Set(this.inventory.filter(i => i.bag && isWeightlessBag(i.item) && clampInt(i.entry.qty, 0, 9999, 1) > 0).map(i => i.entry.id));
 		const carry = (() => {
-			const sizeMult = {T: 0.5, S: 1, M: 1, L: 2, H: 4, G: 8}[this.size || "M"] || 1;
+			const sizeMult = SIZE_LOADS[this.size || "M"] || 1;
 			const weight = this.inventory.reduce((a, i) => a + (weightless.has(i.container) ? 0 : weightOf(i)), 0);
 			return {capacity: this.scores.str * 15 * sizeMult, weight: round(weight)};
 		})();
@@ -2596,7 +2600,7 @@ function parseNaturalArmor (entries) {
 	const overArmor = OVER_ARMOR.test(text);
 	let m = /AC (?:of|equal to|is)?\s*(\d+)\s*\+\s*your (\w+) modifier/i.exec(text);
 	if (m) {
-		const ab = {strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha"}[lc(m[2])];
+		const ab = ABILITY_WORDS[lc(m[2])];
 		return {base: Number(m[1]), ability: ab || null, overArmor};
 	}
 	m = /base AC of (\d+)/i.exec(text) || /AC (?:of|is) (\d+)/i.exec(text);

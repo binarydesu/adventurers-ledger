@@ -20,7 +20,9 @@ export const POINT_COST = {8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9}
 export const POINT_BUY_BUDGET = 27;
 
 // Skill names as used by 5etools (lower case) -> governing ability.
+// The keys of these two tables come from the data. `__proto__: null` keeps "constructor" and the like out.
 export const SKILLS = {
+	__proto__: null,
 	"acrobatics": "dex",
 	"animal handling": "wis",
 	"arcana": "int",
@@ -43,7 +45,7 @@ export const SKILLS = {
 
 export const DAMAGE_TYPES = ["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"];
 
-export const DMG_TYPE_CODES = {A: "acid", B: "bludgeoning", C: "cold", F: "fire", O: "force", L: "lightning", N: "necrotic", P: "piercing", I: "poison", Y: "psychic", R: "radiant", S: "slashing", T: "thunder"};
+export const DMG_TYPE_CODES = {__proto__: null, A: "acid", B: "bludgeoning", C: "cold", F: "fire", O: "force", L: "lightning", N: "necrotic", P: "piercing", I: "poison", Y: "psychic", R: "radiant", S: "slashing", T: "thunder"};
 
 export function abilityMod (score) {
 	return Math.floor((Number(score) - 10) / 2);

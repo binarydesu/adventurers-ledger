@@ -1,6 +1,6 @@
 # A class table column with the name "Constructor" becomes a counter (XS)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -33,3 +33,5 @@ a name from the data as a key.
 2026-12-25:
 
 - This finding comes from the work on `.scratch/counters/issues/01-build-the-list.md`.
+- Done: the tables have `__proto__: null`. This covers columns, features, class names, skills, sizes, damage types and ability words.
+- The names of features and classes had the same fault, with worse results: no number of attacks, and an error for a random character.
