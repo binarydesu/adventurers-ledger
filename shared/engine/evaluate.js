@@ -13,7 +13,7 @@ import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js
 import {allowsSlots, grantUsage, parseAttachedSpells, prepareRule, ritualRule} from "./spell-list.js";
 import {classDice} from "./class-dice.js";
 import {settleVariant, speciesTraits, speciesVariants, withoutVariantOptions, variantOfOptions} from "./species.js";
-import {abilityMaximum, fixedValues, textGrants} from "./text-grants.js";
+import {abilityMaximum, fixedValues, sentences, textGrants} from "./text-grants.js";
 import {actionItems, actionList, rowResources, spellActions, standardActions} from "./actions.js";
 import {buildCounters, chargeId, freeUseCounters} from "./counters.js";
 import {packParts} from "./packs.js";
@@ -2031,7 +2031,9 @@ export class Evaluation {
 			.filter(i => !(NO_ARMOR_ITEMS.has(lc(i.item.name)) && (armor || shield)))
 			.reduce((a, i) => a + itemBonus(i.item, "bonusAc"), 0);
 		const shieldBonus = shield ? (Number(shield.item.ac) || 2) + (shield.active ? itemBonus(shield.item, "bonusAc") : 0) : 0;
-		const flatWith = worn => this.effects.reduce((a, e) => a + (e.rule.ac && (!e.rule.requiresArmor || worn) ? e.rule.ac : 0), 0) + sumArr(this.customMods("ac"));
+		const natural = this.named.filter(n => n.origin === "species" && NATURAL_ARMOR_TRAITS.includes(lc(n.name)));
+		const naturalBonus = sumArr(natural.map(n => naturalArmorBonus(n.feature.entries)).filter(b => b && !(armor && b.noArmor)).map(b => b.bonus));
+		const flatWith = worn => this.effects.reduce((a, e) => a + (e.rule.ac && (!e.rule.requiresArmor || worn) ? e.rule.ac : 0), 0) + sumArr(this.customMods("ac")) + naturalBonus;
 		const flat = flatWith(armor);
 		const candidates = [];
 		const medCap = Math.max(2, ...this.effects.filter(e => e.rule.mediumArmorDexCap).map(e => e.rule.mediumArmorDexCap));
@@ -2057,8 +2059,7 @@ export class Evaluation {
 		}
 		// Some natural armor also counts beside worn armor. An effect that needs armor does not raise it.
 		const naturalFlat = flatWith(null);
-		for (const n of this.named) {
-			if (n.origin !== "species" || !NATURAL_ARMOR_TRAITS.includes(lc(n.name))) continue;
+		for (const n of natural) {
 			const parsed = parseNaturalArmor(n.feature.entries);
 			if (!parsed || (armor && !parsed.overArmor)) continue;
 			const v = parsed.base + (parsed.ability ? this.mod[parsed.ability] : 0) + shieldBonus + otherBonus + naturalFlat;
@@ -2598,7 +2599,7 @@ function parseNaturalArmor (entries) {
 	// The books write "AC" and "Armor Class" for the same thing.
 	const text = stripTags(JSON.stringify(entries || [])).replace(/\barmor class\b/gi, "AC");
 	const overArmor = OVER_ARMOR.test(text);
-	let m = /AC (?:of|equal to|is)?\s*(\d+)\s*\+\s*your (\w+) modifier/i.exec(text);
+	let m = /AC (?:of|(?:is )?equal to|is)?\s*(\d+)\s*\+\s*(?:your )?(\w+) modifier/i.exec(text);
 	if (m) {
 		const ab = ABILITY_WORDS[lc(m[2])];
 		return {base: Number(m[1]), ability: ab || null, overArmor};
@@ -2621,6 +2622,23 @@ function stateOf (feat, ref) {
 
 /** True when a feature that the player chose counts only in a state. The choice itself does not bind it. */
 const boundByState = (feat, ref) => ["time", "unarmored"].includes(fixedValues(feat).bound.get(String(ref)));
+
+/** "Your hide grants you a +1 bonus to AC." No condition may stand in the trait, except that the character wears no armor. */
+const AC_BONUS = /\b(?:you (?:gain|have)|(?:grants?|granting|gives?|giving) you) an? \+(\d+) bonus to (?:your )?AC\s*\.?$/i;
+const NO_ARMOR = /(?:^|\s)(?:while|when|as long as) you(?:(?: are|['’]re) not| aren['’]t) wearing (?:any )?armor\b,?/i;
+const CONDITION = /\b(?:while|when(?:ever)?|if|until|unless|during|once|as long as|(?:re)?actions?|(?:minute|hour|round|turn)s?|only|except|against|choose|one of)\b/i;
+
+/** The bonus to the armor class in the text of a trait: {bonus, noArmor}, or null. */
+function naturalArmorBonus (entries) {
+	if (!Array.isArray(entries) || !entries.every(e => typeof e === "string")) return null;
+	const lines = entries.flatMap(sentences).map(line => line.replace(/\barmor class\b/gi, "AC"));
+	if (lines.some(line => CONDITION.test(line.replace(NO_ARMOR, "")))) return null;
+	for (const line of lines) {
+		const m = AC_BONUS.exec(line.replace(NO_ARMOR, ""));
+		if (m) return {bonus: Number(m[1]), noArmor: NO_ARMOR.test(line)};
+	}
+	return null;
+}
 
 /** Feature references in entries. With skipOptions, "choose N of these" blocks are left out (they are decisions). */
 function collectRefs (entries, {skipOptions = false} = {}, out = []) {

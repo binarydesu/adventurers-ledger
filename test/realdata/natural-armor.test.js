@@ -44,6 +44,18 @@ test("each natural armor trait that names an armor class gives a formula", opts,
 	assert.ok(checked >= 8, String(checked));
 });
 
+test("the species with other words for their natural armor have the value of the text", opts, () => {
+	const worn = [[], ["shield|phb"], ["leather armor|phb"], ["plate armor|phb"]];
+	for (const [key, values] of [
+		["lizardfolk|mpmm", [15, 17, 15, 18]], ["lizardfolk|dmg", [15, 17, 16, 21]], ["troglodyte|dmg", [13, 15, 14, 19]], ["goblin|psz", [13, 15, 13, 18]],
+	]) {
+		for (const ruleset of ["2014", "2024"]) {
+			const got = worn.map(refs => evaluate({...hero(key, ruleset), inventory: refs.map((ref, i) => ({id: `i${i}`, ref, qty: 1, equipped: true}))}, idx).sheet.ac.value);
+			assert.deepEqual(got, values, `${key} ${ruleset}`);
+		}
+	}
+});
+
 test("the two species that write the long words have 13 plus Dexterity, also in the Foundry export", opts, () => {
 	for (const key of ["thri-kreen|aag", "autognome|aag"]) {
 		for (const ruleset of ["2014", "2024"]) {
