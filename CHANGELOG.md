@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+**Changed**
+
+- Packs of the starting equipment, such as the Explorer's Pack, come as single items. The backpack is one of them, and it is empty. The same counts for a pack that you add on the Inventory tab, and for ammunition such as Arrows (20). A pack that you have already keeps its button "Unpack", and this button puts the contents beside the other items too.
+- The switch that makes an own item a bag is in the dialog "Edit", not in the row of the item. Own items have no label "Custom" any more.
+
+**Fixed**
+
+- Starting equipment that the data has only as a text, such as "oiled leather wading boots", begins with a capital letter. This also corrects the characters that you have.
+
 ## 0.6.0 (2026-12-25)
 
 **In short**

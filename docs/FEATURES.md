@@ -38,6 +38,7 @@ All editions have the features on this page. What only one edition has is in its
 - A mark names each spell that comes from a species, a feat, a feature, a subclass or an item, and how you use it.
 - A spellbook view lists the spells that a caster could prepare after the next long rest.
 - Inventory with bags and containers, weight, coins and attunement.
+- Packs of the starting equipment come as single items.
 - Drag and drop moves items into bags and out of them, with a mouse or a finger.
 - Each bag shows its load, and its weight limit if the data has one.
 - A spell scroll stores its spell. The row shows if the character can read it, with the save DC and the attack bonus.

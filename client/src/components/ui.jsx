@@ -66,6 +66,7 @@ export function Spinner ({label}) {
 
 export function SourceBadge ({source}) {
 	const {idx} = useApp();
+	if (!source) return null; // an own item
 	const s = idx?.sourceById.get(String(source || "").toLowerCase());
 	const cls = s?.homebrew ? "src-badge src-badge--brew" : s?.group === "ua" ? "src-badge src-badge--ua" : "src-badge";
 	return <span className={cls} title={s?.name || source}>{sourceText(idx, source)}</span>;

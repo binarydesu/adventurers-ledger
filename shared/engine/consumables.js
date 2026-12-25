@@ -7,7 +7,7 @@ import {itemLabel, itemTypeCode} from "./items.js";
 const lc = s => String(s ?? "").toLowerCase();
 // "You regain {@dice 2d4 + 2} hit points when you drink this potion".
 const REGAIN = /\bregains? \{@(?:dice|heal) ([^}|]{1,40})/;
-const AMMO_TYPES = new Set(["A", "AF"]);
+export const AMMO_TYPES = new Set(["A", "AF"]);
 /** The answer "do not count my ammunition" of a weapon. */
 export const NO_AMMO_COUNT = "off";
 

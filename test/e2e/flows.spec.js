@@ -470,17 +470,21 @@ test("inventory: items go into bags, with the right weight, and stay when a bag 
 	await page.getByRole("button", {name: "Close", exact: true}).click();
 	await expect.poll(weight).toBe(start + 5 + 15 + 3);
 
-	// The data makes two bags. A custom item becomes one with its button.
+	// The data makes two bags. An own item becomes one in its dialog.
 	await expect(row("Test Backpack")).toContainText("0 inside · 0 / 30 lb.");
 	await expect(row("Test Backpack").getByRole("combobox")).toHaveCount(0);
-	await expect(row("Test Backpack").getByRole("button", {name: /as a bag$/})).toHaveCount(0);
-	const mark = page.getByRole("button", {name: "Use Saddlebags as a bag"});
-	await expect(mark).toHaveAttribute("aria-pressed", "false");
-	// Off, the switch says what it does, so that it does not read as a label of the item.
-	await expect(mark).toHaveText("Use as bag");
-	await mark.click();
-	await expect(mark).toHaveAttribute("aria-pressed", "true");
-	await expect(mark).toHaveText("Bag");
+	await expect(row("Saddlebags")).not.toContainText(/custom|bag$/i);
+	const useAsBag = page.getByRole("dialog").getByLabel("It is a bag that holds other items");
+	for (const on of [true, false, true]) {
+		await row("Saddlebags").getByRole("button", {name: "Edit Saddlebags"}).click();
+		await expect(useAsBag).toBeChecked({checked: !on});
+		await useAsBag.setChecked(on);
+		await page.getByRole("dialog").getByRole("button", {name: "Save"}).click();
+		await expect(row("Saddlebags").getByRole("button", {name: "Close Saddlebags"})).toHaveCount(on ? 1 : 0);
+	}
+	await row("Test Backpack").getByRole("button", {name: "Edit Test Backpack"}).click();
+	await expect(useAsBag).toHaveCount(0);
+	await page.getByRole("dialog").getByRole("button", {name: "Cancel"}).click();
 
 	// Into a bag, into another one, and out again. Items move by dragging only: no row has a list of bags.
 	await expect(table.locator("select")).toHaveCount(0);
@@ -3104,9 +3108,21 @@ test("inventory: packs unpack, items get own names, and own items have text and 
 	const row = name => table.locator("tbody tr").filter({has: page.locator(".rd__ref", {hasText: new RegExp(`^${name}$`)})});
 	await row("Test Pack").getByRole("button", {name: "Unpack Test Pack"}).click();
 	await expect(row("Test Pack")).toHaveCount(0);
-	await expect(row("Test Backpack")).toContainText("2 inside · 3 / 30 lb.");
+	await expect(row("Test Backpack")).toContainText("0 inside · 0 / 30 lb.");
 	await expect(row("Dagger").getByLabel("Quantity of Dagger")).toHaveValue("3");
-	await expect(row("Ten feet of string")).toHaveAttribute("data-drop-bag", /.+/);
+	await expect(row("Ten feet of string")).toHaveAttribute("data-drop-bag", "");
+	// A new pack comes unpacked.
+	await page.getByRole("button", {name: "+ Add item"}).click();
+	await page.locator(".flist").getByRole("searchbox").fill("Test Pack");
+	await page.locator(".flist__table tbody tr", {hasText: "Test Pack"}).getByRole("button", {name: "+ Add"}).click();
+	await expect(row("Test Pack")).toHaveCount(0);
+	// Two bags with one name get a number.
+	await expect(table.getByRole("button", {name: /^Test Backpack/})).toHaveCount(2);
+	await page.getByRole("button", {name: "Close", exact: true}).click();
+	await expect(row("Ten feet of string")).toHaveCount(2);
+	for (const name of ["Dagger", "Ten feet of string"]) await row(name).last().getByRole("button", {name: "Remove"}).click();
+	await table.locator("tbody tr", {has: page.getByRole("button", {name: "Test Backpack (2)", exact: true})}).getByRole("button", {name: "Remove"}).click();
+	await expect(row("Test Backpack")).toHaveCount(1);
 
 	// An own name, note and weight for an item of the data. The attack carries the name, and its numbers stay.
 	const dialog = page.getByRole("dialog");

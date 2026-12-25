@@ -3,7 +3,8 @@ import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {packParts, unpackEntry} from "../../shared/engine/packs.js";
+import {packParts, unpackEntry, unpackNew} from "../../shared/engine/packs.js";
+import {repairItemRefs, replaceStartingEquipment} from "../../shared/engine/equipment.js";
 import {editEntry, ownEntry, parseWeightText} from "../../shared/engine/own-items.js";
 import {buy} from "../../shared/engine/shop.js";
 import {creditItem, takeFromCharacter} from "../../shared/treasury.js";
@@ -19,6 +20,7 @@ before(async () => {
 	pack("Test Pack", ["test backpack|tst", {item: "dagger|tst", quantity: 3}, {special: "ten feet of string"}, "no such thing|tst"]);
 	pack("Test Bundle", [{item: "dagger|tst", quantity: 20}]);
 	pack("Test Deck", ["dagger|tst"], {rarity: "legendary"});
+	pack("Test Quiver Load", [{item: "dagger|tst", quantity: 20}], {type: "A|TST"});
 });
 
 let n = 0;
@@ -33,18 +35,45 @@ test("the parts of a pack are items of the data, or names for the rest", () => {
 	assert.equal(packParts(idx, null), null);
 });
 
-test("the container of a pack becomes the bag of everything else, where the pack was", () => {
+test("the contents of a pack come one by one, where the pack was, and its container stays empty", () => {
 	n = 0;
 	const char = hero([{id: "a", ref: "dagger|tst", qty: 1}, {id: "p", ref: "test pack|tst", qty: 1, notes: "from the start"}, {id: "z", ref: "shield|tst", qty: 1}], {startingGear: {ids: ["p"], cp: 0}});
 	const out = unpackEntry(char, idx, "p", makeId);
-	assert.deepEqual(places(out.inventory), [["dagger|tst", 1, ""], ["test backpack|tst", 1, ""], ["dagger|tst", 3, "n1"], ["Ten feet of string", 1, "n1"], ["No such thing", 1, "n1"], ["shield|tst", 1, ""]]);
+	assert.deepEqual(places(out.inventory), [["dagger|tst", 1, ""], ["test backpack|tst", 1, ""], ["dagger|tst", 3, ""], ["Ten feet of string", 1, ""], ["No such thing", 1, ""], ["shield|tst", 1, ""]]);
 	assert.equal(out.inventory[1].notes, "from the start");
 	// The builder takes the contents back too, when it replaces the starting equipment.
 	assert.deepEqual(out.startingGear.ids, ["p", "n1", "n2", "n3", "n4"]);
 	const sheet = evaluate(validateCharacter(out), idx).sheet;
 	assert.equal(sheet.inventory[1].bag, true);
-	assert.deepEqual(sheet.inventory.filter(i => i.container === "n1").map(i => i.name), ["Dagger", "Ten feet of string", "No such thing"]);
 	assert.equal(char.inventory.length, 3, "the old character stays as it was");
+	// In a bag, the contents stay in this bag. A bag never goes into a bag.
+	const inside = unpackEntry(hero([{id: "b", ref: "test backpack|tst", qty: 1}, {id: "p", ref: "test pack|tst", qty: 1, container: "b"}]), idx, "p", makeId);
+	assert.deepEqual(places(inside.inventory).map(r => r[2]), ["", "", "b", "b", "b"]);
+});
+
+test("new equipment comes unpacked: packs and ammunition, but no other bundle", () => {
+	n = 0;
+	const fresh = ref => unpackNew([{id: "p", ref, qty: 1}], idx, 500, makeId).map(e => [e.ref || e.custom.name, e.qty]);
+	assert.deepEqual(fresh("test pack|tst"), [["test backpack|tst", 1], ["dagger|tst", 3], ["Ten feet of string", 1], ["No such thing", 1]]);
+	assert.deepEqual(fresh("test quiver load|tst"), [["dagger|tst", 20]]);
+	assert.deepEqual(fresh("test bundle|tst"), [["test bundle|tst", 1]]);
+	assert.deepEqual(unpackNew([{id: "p", ref: "test pack|tst", qty: 1}], idx, 3, makeId).map(e => e.id), ["p"], "no room for the contents");
+	assert.deepEqual(unpackNew([{id: "p", ref: "test pack|tst", qty: 2}], idx, 500, makeId).filter(e => e.ref === "dagger|tst").map(e => e.qty), [6]);
+});
+
+test("starting equipment: a pack comes as single items, a free text has a capital letter, and a second time replaces all of it", () => {
+	const lines = [{_: ["test pack|tst", {special: "oiled leather wading boots"}]}];
+	const own = hero([{id: "mine", ref: "dagger|tst", qty: 1}]);
+	const first = replaceStartingEquipment(own, idx, [[lines, {lines: {}, picks: {}}]]).char;
+	assert.deepEqual(places(first.inventory), [["dagger|tst", 1, ""], ["test backpack|tst", 1, ""], ["dagger|tst", 3, ""], ["Ten feet of string", 1, ""], ["No such thing", 1, ""], ["Oiled leather wading boots", 1, ""]]);
+	assert.deepEqual(first.startingGear.ids, first.inventory.slice(1).map(e => e.id));
+	assert.deepEqual(places(replaceStartingEquipment(first, idx, [[lines, {lines: {}, picks: {}}]]).char.inventory), places(first.inventory));
+	assert.deepEqual(replaceStartingEquipment(first, idx, []).char.inventory, own.inventory);
+	// A character from an older version. The name that a player typed stays.
+	const old = hero([{id: "s", custom: {name: "oiled leather wading boots", description: null}, qty: 1}, {id: "t", custom: {name: "my hat", description: null}, qty: 1}], {startingGear: {ids: ["s"], cp: 0}});
+	const fixed = repairItemRefs(old, idx);
+	assert.deepEqual(fixed.inventory.map(e => e.custom.name), ["Oiled leather wading boots", "my hat"]);
+	assert.equal(repairItemRefs(fixed, idx), fixed);
 });
 
 test("one of two packs unpacks, and a bundle joins the stack beside it", () => {

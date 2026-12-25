@@ -7,9 +7,9 @@ import {ITEM_DESCRIPTION_MAX, ITEM_NAME_MAX, ITEM_NOTE_MAX, parseWeightText} fro
 
 /**
  * `entry` is the inventory entry to change, or null for a new own item. `data` is the item as the data has it,
- * {name, weight}, for an entry that is not an own item. `onSave(fields)` gets {name, text, weight, qty, bag}.
+ * {name, weight}, for an entry that is not an own item. `canBeBag` offers to use the item as a bag. `onSave(fields)` gets {name, text, weight, qty, bag}.
  */
-export function ItemDialog ({entry, data, onSave, onClose}) {
+export function ItemDialog ({entry, data, canBeBag = !entry, onSave, onClose}) {
 	const t = useT();
 	const own = !entry || Boolean(entry.custom);
 	const [name, setName] = useState((own ? entry?.custom.name : entry.name) || "");
@@ -17,7 +17,7 @@ export function ItemDialog ({entry, data, onSave, onClose}) {
 	const startWeight = own ? entry?.custom.weight || "" : entry.weight ?? "";
 	const [weightText, setWeightText] = useState(String(startWeight));
 	const [qty, setQty] = useState("1");
-	const [bag, setBag] = useState(false);
+	const [bag, setBag] = useState(entry?.bag === true);
 	const weight = parseWeightText(weightText);
 	const count = /^\d{1,5}$/.test(qty.trim()) ? Number(qty) : 0;
 	const ready = Boolean(weight) && (!own || Boolean(name.trim())) && (Boolean(entry) || count > 0);
@@ -49,7 +49,7 @@ export function ItemDialog ({entry, data, onSave, onClose}) {
 			</div>
 			{!weight ? <p className="small text-danger" role="alert">{t("item.weightBad")}</p>
 				: own ? null : <p className="small muted">{t("item.weightDataHint", {weight: data?.weight || 0})}</p>}
-			{entry ? null : <label className="item-dialog__check"><input type="checkbox" checked={bag} onChange={e => setBag(e.target.checked)} /> <span>{t("item.bag")}</span></label>}
+			{!canBeBag ? null : <label className="item-dialog__check"><input type="checkbox" checked={bag} onChange={e => setBag(e.target.checked)} /> <span>{t("item.bag")}</span></label>}
 		</form>
 	</Modal>;
 }

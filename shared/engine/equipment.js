@@ -1,11 +1,12 @@
 // Starting equipment: turns 5etools `startingEquipment` (class / background) into selectable options
 // and applies a selection to the character's inventory.
 
-import {parseUid} from "../util.js";
+import {capital, parseUid} from "../util.js";
 import {getAnyItem} from "./data-index.js";
 import {equipmentTypeOptions, isArmor, isShield, isWeapon} from "./items.js";
 import {newItemId} from "./item-id.js";
 import {removeEntries} from "./bags.js";
+import {MAX_ENTRIES, unpackNew} from "./packs.js";
 import {pay, walletCp} from "./shop.js";
 
 const lc = s => String(s ?? "").toLowerCase();
@@ -35,7 +36,7 @@ function normaliseGrant (g) {
 	if (g.special) {
 		const qty = Number(g.quantity) || 1;
 		const ref = textItemRef(g.special);
-		return ref ? {ref, qty, text: String(g.special)} : {special: String(g.special), qty};
+		return ref ? {ref, qty, text: String(g.special)} : {special: capital(String(g.special).trim()), qty};
 	}
 	return null;
 }
@@ -50,13 +51,23 @@ export function textItemRef (text) {
 	return parseUid(value, "PHB").key;
 }
 
-/** Own items whose name is such a reference become the item. Returns `char` itself when there is nothing to repair. */
+/**
+ * Own items whose name is such a reference become the item. The names of starting equipment that has only a text
+ * ("oiled leather wading boots") get a capital letter. Returns `char` itself when there is nothing to repair.
+ */
 export function repairItemRefs (char, idx) {
 	let changed = false;
+	const starting = new Set(char?.startingGear?.ids);
+	const named = entry => {
+		const name = starting.has(entry.id) && entry.custom ? capital(entry.custom.name) : null;
+		if (name === null || name === entry.custom.name) return entry;
+		changed = true;
+		return {...entry, custom: {...entry.custom, name}};
+	};
 	const inventory = (char?.inventory || []).map(entry => {
-		if (!entry.custom || entry.custom.description || entry.custom.weight) return entry;
+		if (!entry.custom || entry.custom.description || entry.custom.weight) return named(entry);
 		const ref = textItemRef(entry.custom.name);
-		if (!ref || !getAnyItem(idx, ref)) return entry;
+		if (!ref || !getAnyItem(idx, ref)) return named(entry);
 		changed = true;
 		const {custom, ...rest} = entry;
 		return {...rest, ref};
@@ -116,7 +127,10 @@ export function replaceStartingEquipment (char, idx, parts, options) {
 	let next = base;
 	for (const [equipment, selection] of parts) next = applyStartingEquipment(next, idx, equipment, selection, options);
 	const own = new Set(base.inventory.map(e => e.id));
-	return {char: {...next, startingGear: {ids: next.inventory.filter(e => !own.has(e.id)).map(e => e.id), cp: walletCp(next.currency) - walletCp(base.currency)}}};
+	// A pack such as the Explorer's Pack comes as its single items.
+	const fresh = unpackNew(next.inventory.filter(e => !own.has(e.id)), idx, MAX_ENTRIES - base.inventory.length);
+	next = {...next, inventory: [...base.inventory, ...fresh]};
+	return {char: {...next, startingGear: {ids: fresh.map(e => e.id), cp: walletCp(next.currency) - walletCp(base.currency)}}};
 }
 
 /**
