@@ -5,6 +5,7 @@
 **Added**
 
 - The sheet shows resistances, senses and speeds that a class or subclass feature always gives, also when only its text says so. This works for homebrew too. If you added such a speed by hand as a custom modifier, remove it, because it now counts twice.
+- The sheet has a counter for each class or subclass feature whose text clearly says how often you can use it, and a rest gives the uses back. This works for homebrew too. If you added such a counter by hand, you can delete it.
 - The Foundry VTT export has the uses of features and free spells: the maximum, the spent uses and the rest that gives them back. The import reads the spent uses. Nobody tested this in a running Foundry yet.
 
 **Fixed**
@@ -19,6 +20,7 @@
 - Natural armor also counts beside worn armor when the text of the species allows it.
 - A character with "Unarmored Defense" from two classes uses only the one that came first.
 - The two-handed damage of a monk weapon uses the martial arts die when it is better.
+- In the 2014 rules, two classes with Channel Divinity share one counter with the highest number of uses.
 - In the 2024 rules, level 19 offers the other feats beside the epic boons. An "Ability Score Improvement" at character level 19 or higher also offers epic boons.
 - The prerequisite of a feat uses the ability scores that the character has before the feat. The feat itself, items, active effects and later levels no longer count, so the sheet can show a new warning.
 - An option that opens a list of its own keeps its choices when you remove another option. Choose again once in such a list: the app does not take over the old choice.
