@@ -60,7 +60,7 @@ export class TableHost {
 		await this.ledger.step(async () => {
 			const party = this.#party(partyId);
 			party.table = {code: party.table?.code || randomCode(), secret: party.table?.secret || randomCode(), open: Boolean(open)};
-			await this.ledger.store.parties.put(party);
+			await this.#keep(party);
 		});
 		await this.refresh();
 		this.live.tabs(partyId, "hosting");
@@ -74,7 +74,7 @@ export class TableHost {
 		await this.ledger.step(async () => {
 			const party = this.#party(partyId);
 			if (party.table) party.table = {...party.table, secret: randomCode(), ...(address ? {code: randomCode()} : {})};
-			await this.ledger.store.parties.put(party);
+			await this.#keep(party);
 		});
 		await this.refresh();
 		this.live.tabs(partyId, "hosting");
@@ -86,6 +86,11 @@ export class TableHost {
 			const {table} = this.#party(partyId);
 			return table ? `${table.code}.${table.secret}` : null;
 		});
+	}
+
+	/** The table is not in a backup file, so the party does not get newer by it. */
+	#keep (party) {
+		return this.ledger.store.parties.put(party, {updatedAt: party.updatedAt || party.createdAt});
 	}
 
 	#party (partyId) {

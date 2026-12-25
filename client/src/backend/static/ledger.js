@@ -5,16 +5,22 @@ import {registerApi} from "../../../../server/api.js";
 import {HttpError, RateLimiter, Router} from "../../../../server/http.js";
 import {DataService} from "../../../../server/datasvc.js";
 import {isId} from "../../../../server/store.js";
+import {inviteCode, partyContent, partyRules} from "../../../../server/backup-party.js";
 import {validateCharacter, validateSummary} from "../../../../shared/character.js";
 import {withoutPrivate} from "../../../../shared/character-fields.js";
+import {EMPTY_INITIATIVE} from "../../../../shared/initiative.js";
+import {newTreasury} from "../../../../shared/treasury.js";
 import {ApiError} from "../../lib/api-error.js";
 import {addCounts} from "./counts.js";
 import {LOCAL_USER} from "./db.js";
 import {sha256} from "./sha256.js";
 
 export const MAX_CHARACTERS = 200;
+export const MAX_PARTIES = 100;
 const MAX_CHARACTER_BYTES = 1.5 * 1024 * 1024;
 const PROFILE = "profile0";
+/** What a backup file has of a party besides its id and its times. */
+const CONTENT = ["notes", "treasury", "loot", "encounters", "playersAddItems", "leveling"];
 const ROUTES_RE = /^\/api\/(data|characters|parties)(\/|$)/;
 /** A list names an uploaded picture by the start of its hash. The pages get the picture itself from `pictures`. */
 export const MARK_LENGTH = 32;
@@ -221,15 +227,22 @@ export class Ledger {
 	// ----------------------------------------------------------------------------------------------
 	// Backup
 
-	/** The own characters. Parties stay out: a party file would hold the keys of the players. */
+	/**
+	 * The own characters, and the parties of this DM. The keys of the players, the secret of the invite link and the
+	 * characters of the players stay out: whoever has the file could else take the place of a player.
+	 */
 	backup () {
 		return this.step(() => ({
 			app: "adventurers-ledger", kind: "backup",
 			characters: this.store.characters.all().filter(c => c.ownerId === LOCAL_USER).map(({id, createdAt, updatedAt, data, summary}) => ({id, createdAt, updatedAt, data, summary})),
+			parties: this.store.parties.all().map(p => ({
+				id: p.id, createdAt: p.createdAt, updatedAt: p.updatedAt || p.createdAt, name: p.name, ruleset: p.ruleset, sourcePolicy: p.sourcePolicy,
+				...Object.fromEntries(CONTENT.filter(k => p[k] !== undefined).map(k => [k, p[k]])),
+			})),
 		}));
 	}
 
-	/** Load a backup file. A character that is here already stays, unless the one in the file is newer. */
+	/** Load a backup file. What is here already stays, unless the character or the party in the file is newer. */
 	restore (file) {
 		return this.step(async () => {
 			const bad = message => new HttpError(400, "invalid", message);
@@ -257,7 +270,44 @@ export class Ledger {
 				}
 			}
 			if (own.length + result.added > MAX_CHARACTERS) throw new HttpError(400, "too_many", `Character limit reached (${MAX_CHARACTERS})`);
-			return result;
+			// A file from before 0.4.0 has no parties.
+			return file.parties === undefined || file.parties?.length === 0 ? result : {...result, parties: await this.#restoreParties(file.parties, bad)};
 		});
+	}
+
+	async #restoreParties (list, bad) {
+		if (!Array.isArray(list) || list.length > MAX_PARTIES) throw bad("The backup file is damaged");
+		const {parties, tables} = this.store;
+		const result = {added: 0, updated: 0, kept: 0};
+		for (const [i, p] of list.entries()) {
+			if (!isId(p?.id) || Number.isNaN(Date.parse(p.updatedAt)) || Number.isNaN(Date.parse(p.createdAt))) throw bad("The backup file is damaged");
+			const what = `Party #${i + 1}`;
+			const rules = partyRules(p, what);
+			const content = partyContent(p, what);
+			const updatedAt = new Date(p.updatedAt).toISOString();
+			const old = parties.get(p.id);
+			// This browser is a player in the party `tables`, so the party of the file cannot also be here.
+			if (tables.get(p.id) || (old && (old.updatedAt || old.createdAt) >= updatedAt)) result.kept++;
+			else if (old) {
+				// The route checks the change and tells the players. The members and their keys stay, and with members also the
+				// rules version.
+				const {name, sourcePolicy, ruleset} = rules;
+				await this.handle(this.me, "PUT", `/api/parties/${p.id}`, {name, sourcePolicy, ...(old.members.length ? {} : {ruleset}), playersAddItems: content.playersAddItems !== false, leveling: content.leveling ?? null});
+				for (const k of ["notes", "loot", "encounters"]) {
+					if (content[k]) old[k] = content[k];
+					else delete old[k];
+				}
+				// An open page takes only a newer treasury.
+				const treasury = content.treasury || newTreasury();
+				old.treasury = {...treasury, version: Math.max(old.treasury?.version || 0, treasury.version) + 1};
+				await parties.put(old, {updatedAt});
+				result.updated++;
+			} else {
+				await parties.put({id: p.id, ...rules, dmId: LOCAL_USER, inviteCode: inviteCode(), members: [], log: [], initiative: {...EMPTY_INITIATIVE, combatants: []}, createdAt: new Date(p.createdAt).toISOString(), ...content}, {updatedAt});
+				result.added++;
+			}
+		}
+		if (result.added && parties.all().length > MAX_PARTIES) throw new HttpError(400, "too_many", `Party limit reached (${MAX_PARTIES})`);
+		return result;
 	}
 }

@@ -18,7 +18,9 @@ class Collection {
 		return [...this.docs.values()];
 	}
 
-	async put (doc) {
+	/** A party has the time of its last change, for the backup file. `updatedAt` keeps another time. */
+	async put (doc, {updatedAt = new Date().toISOString()} = {}) {
+		if (this.kind === "parties") doc.updatedAt = updatedAt;
 		this.docs.set(doc.id, doc);
 		this.changed.add(doc.id);
 		return doc;
