@@ -7,6 +7,8 @@
 - The sheet shows resistances, senses and speeds that a class or subclass feature always gives, also when only its text says so. This works for homebrew too. If you added such a speed by hand as a custom modifier, remove it, because it now counts twice.
 - The sheet has a counter for each class or subclass feature whose text clearly says how often you can use it, and a rest gives the uses back. This works for homebrew too. If you added such a counter by hand, you can delete it.
 - The Foundry VTT export has the uses of features and free spells: the maximum, the spent uses and the rest that gives them back. The import reads the spent uses. Nobody tested this in a running Foundry yet.
+- The ki, focus and sorcery points and the charges of magic items go to Foundry and back too. The initiative in Foundry has the bonuses of the sheet.
+- The admin can block a single magic variant, such as "+1 Weapon". A 5etools blocklist can do this too. The treasure tables then do not name its items.
 - You can add resistances and immunities by hand on the "Modifiers" tab, for what the app does not know. They count like the ones from the data.
 - The warning about the prerequisite of a feat says when only an item gives the score, and what to do after a tome raised it for ever.
 - The filled official sheet shows resistances and immunities above the species traits.
@@ -21,6 +23,9 @@
 - The sheet, the print view, the PDF and the Foundry export name the weapons that a class gives by property, for example "Martial weapons (Finesse or Light)".
 - A weapon choice offers only the weapons that the text allows, by property and by melee or ranged. A weapon that you chose before stays.
 - The view of a species shows the correct speed when it flies, climbs or swims as fast as it walks. Before, it showed "true ft.".
+- A magic variant that copies another one has its texts and effects. Five official variants gave only the plain item.
+- A magic variant changes the name, the weight, the value and the properties of the plain item, for example barding.
+- The treasure generator gives the official item when homebrew has an item with the same name.
 - The PDF always shows the walking speed as the large number, also when it is 0. The print view shows it too.
 - The order of the inventory no longer changes an ability score. The bonuses of items count first, then the highest fixed score. A bonus stops at the maximum that the text of the item names.
 - An item that sets a speed, gives a speed as fast as walking, or adds to another speed than walking now changes the sheet. The sheet shows this speed all the time, also when the item gives it only for a time.
