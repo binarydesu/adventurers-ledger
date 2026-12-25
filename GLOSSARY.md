@@ -59,3 +59,7 @@ _Avoid_: build, draft
 **Released level**:
 The highest level that the DM lets a character reach.
 _Avoid_: unlocked level, cap
+
+**Edition**:
+One of the three forms of the app that the same code builds: the server edition, the static edition and the hosted edition.
+_Avoid_: version, variant

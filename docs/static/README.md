@@ -19,9 +19,9 @@ To update, delete the folders `js/ledger` and `css/ledger`, unpack the new zip a
 
 ## Characters
 
-The characters are only in your browser. If you clear its data, they are gone.
+The characters and the parties of the DM are only in your browser. If you clear its data, they are gone.
 
-- "Save all to a file" on the page "Roster" saves all characters. Do this from time to time. Parties are not in the file.
+- "Save all to a file" on the page "Roster" saves all characters and the parties that you run as the DM. Do this from time to time.
 - "Load from a file" reads this file, the file of one character and an actor file of Foundry VTT.
 
 ## Homebrew and blocklist
@@ -39,6 +39,15 @@ The party is in the browser of the DM, so the table is open only while the Ledge
 "New link" makes a new invite link, and the old one stops working. If somebody else uses the address of the table, "New address" moves the table. Every player then opens the new link once.
 
 The browsers find each other through the public broker of PeerJS and then talk directly. They learn the internet address of each other. Some networks do not allow such connections. See [SECURITY.md](SECURITY.md).
+
+### Bring back a party from a file
+
+The file has the name, the allowed books, the rule for levels, the treasury, the prepared loot, the encounters and the notes of each party. It does not have the characters of the players, their keys, the rolls and the initiative. If the party is still in the browser, the newer one stays.
+
+1. The DM loads the file with "Load from a file". A character of the DM joins the party again by hand.
+2. The DM opens the table and sends the new invite link to the players.
+3. Each player selects "Leave party" on the page of the party. The character stays.
+4. Each player opens the new link and joins again.
 
 ## License
 

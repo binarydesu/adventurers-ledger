@@ -101,6 +101,7 @@ This separation makes the engine a candidate for reuse in other tools that read 
 - The first build leaves out the bestiary. A second build reads it when a page asks for monsters.
 - The API of the server (`server/api.js`) runs in the browser, so both editions have the same routes, rules and checks. `client/vite.config.js` replaces the modules of Node and `server/http.js` with the small files in `client/src/backend/static`. `ledger.js` gives the API its store, its data and its user.
 - The documents are in IndexedDB (`db.js`, `store.js`). One request is one step. When another tab saved in between, the step runs again.
+- `ledger.js` also makes the file of "Save all to a file" and loads it. A party in the file has no keys and no members. `server/backup-party.js` checks the parts of a party, for this file and for the backup of the server.
 - `site-source.js` says where the data of the site is. `site-content.js` reads homebrew and the blocklist through the scripts of the 5etools site. The worker checks them like an upload. When homebrew breaks the build, the build runs again without it.
 - `client/ledger.html` has the frame of a 5etools page and loads its scripts and styles. `client/public-static/css/ledger/site.css` takes these styles back inside `#ledger-app`. The ID makes its rules stronger than the classes of the site.
 - The build puts `#ledger-app` before each selector of the app, so the styles of the app do not reach the site. Open dialogs with `portalRoot()`, because they get no styles outside `#ledger-app`.
