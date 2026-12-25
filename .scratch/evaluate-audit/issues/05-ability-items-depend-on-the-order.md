@@ -1,6 +1,6 @@
 # The order of the inventory changes an ability score (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -33,3 +33,5 @@ item, with a fixed sentence form.
 
 - This ticket comes from a review of all of `shared/engine/evaluate.js`.
 - The probe used synthetic data and is not in the repository. Nobody checked this with real data yet.
+- Done. The penalties of items count first, then the bonuses, then the highest fixed score.
+- `abilityMaximum` in `shared/engine/text-grants.js` reads "Your Strength score increases by 2, to a maximum of 20".

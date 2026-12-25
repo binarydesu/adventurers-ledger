@@ -13,7 +13,7 @@ import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js
 import {allowsSlots, grantUsage, parseAttachedSpells, prepareRule, ritualRule} from "./spell-list.js";
 import {classDice} from "./class-dice.js";
 import {settleVariant, speciesTraits, speciesVariants, withoutVariantOptions, variantOfOptions} from "./species.js";
-import {textGrants} from "./text-grants.js";
+import {abilityMaximum, textGrants} from "./text-grants.js";
 import {actionItems, actionList, rowResources, spellActions, standardActions} from "./actions.js";
 import {buildCounters, chargeId} from "./counters.js";
 import {packParts} from "./packs.js";
@@ -69,6 +69,8 @@ const EXTRA_LIMIT = 40;
 const LATE_ROUNDS = 20;
 /** The spellcasting ability that belongs to the spell list of a class. */
 const LIST_ABILITY = new Map([["wizard", "int"], ["cleric", "wis"], ["druid", "wis"], ["bard", "cha"], ["sorcerer", "cha"], ["warlock", "cha"]]);
+/** A number of the data, also as text such as "+10". Everything else counts as 0. */
+const dataNumber = v => (["number", "string"].includes(typeof v) && Number.isFinite(Number(v)) ? Number(v) : 0);
 const dieFaces = die => Number(String(die).split("d")[1]) || 0;
 const FOR_A_TIME = /\b(while|until|as a reaction|bonus action|for (the next )?(\d+|one|a) (minute|hour|round|turn)s?)\b/i;
 
@@ -1460,11 +1462,13 @@ export class Evaluation {
 				s = Math.min(s + part.amount, Math.max(cap, s));
 			}
 			for (const m of this.customMods(`ability.${ab}`)) s += m;
-			for (const {item, active} of this.inventory) {
-				if (!active || !item.ability) continue;
-				if (item.ability.static?.[ab]) s = Math.max(s, Number(item.ability.static[ab]) || 0);
-				if (typeof item.ability[ab] === "number") s += item.ability[ab];
-			}
+			// The order of the inventory must not matter: first all bonuses, then the highest fixed score.
+			const items = this.inventory.filter(i => i.active && i.item.ability).map(i => i.item);
+			// A penalty counts first, and a bonus with a low maximum before one with a higher maximum.
+			const bonuses = items.filter(i => typeof i.ability[ab] === "number").map(i => ({amount: i.ability[ab], max: abilityMaximum(i.entries, ab, i.ability[ab])}));
+			bonuses.sort((a, b) => (a.amount > 0) - (b.amount > 0) || (a.max > b.max) - (a.max < b.max));
+			for (const {amount, max} of bonuses) s = amount > 0 ? Math.max(s, Math.min(s + amount, max)) : s + amount;
+			for (const item of items) s = Math.max(s, dataNumber(item.ability.static?.[ab]));
 			this.scores[ab] = s;
 		}
 		this.mod = Object.fromEntries(ABILITIES.map(ab => [ab, abilityMod(this.scores[ab])]));
