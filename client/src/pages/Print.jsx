@@ -8,6 +8,7 @@ import {Entries} from "../components/Entries.jsx";
 import {ABILITIES, fmtMod, displayName} from "@shared/util.js";
 import {sheetSpells} from "@shared/engine/spell-list.js";
 import {spellLevelLabel, coinsText, damageType} from "../lib/format.js";
+import {sheetSpeedText} from "../lib/speed.js";
 import {downloadSheetPdf} from "../lib/pdf-download.js";
 import {OfficialSheetDialog} from "../components/OfficialSheetDialog.jsx";
 
@@ -38,7 +39,7 @@ export function PrintPage ({id}) {
 				<dl className="stats__meta">
 					<dt>{t("sheet.ac")}</dt><dd>{s.ac.value}</dd>
 					<dt>{t("sheet.hp")}</dt><dd>{s.hp.max} ({Object.entries(s.hitDice).map(([k, v]) => `${v}${k}`).join(" + ")})</dd>
-					<dt>{t("sheet.speed")}</dt><dd>{Object.entries(s.speed).filter(([, v]) => v).map(([k, v]) => `${k} ${v} ft.`).join(", ")}</dd>
+					<dt>{t("sheet.speed")}</dt><dd>{sheetSpeedText(s.speed)}</dd>
 					<dt>{t("sheet.initiative")}</dt><dd>{fmtMod(s.initiative)}</dd>
 					<dt>{t("sheet.pb")}</dt><dd>{fmtMod(s.pb)}</dd>
 				</dl>
