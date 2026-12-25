@@ -1543,8 +1543,8 @@ export class Evaluation {
 		this.mod = Object.fromEntries(ABILITIES.map(ab => [ab, abilityMod(this.scores[ab])]));
 	}
 
-	/** The ability scores with these increases. `lasting` leaves out what can end: the items and the active effects. */
-	scoresWith (parts, {lasting = false} = {}) {
+	/** The ability scores with these increases. `lasting` leaves out what can end: the items and the active effects. `items` keeps the items. */
+	scoresWith (parts, {lasting = false, items: withItems = !lasting} = {}) {
 		const base = this.char.abilities?.base || {};
 		const scores = {};
 		for (const ab of ABILITIES) {
@@ -1556,7 +1556,7 @@ export class Evaluation {
 			}
 			for (const m of this.customMods(`ability.${ab}`, {lasting})) s += m;
 			// The order of the inventory must not matter: first all bonuses, then the highest fixed score.
-			const items = (lasting ? [] : this.inventory).filter(i => i.active && i.item.ability).map(i => i.item);
+			const items = (withItems ? this.inventory : []).filter(i => i.active && i.item.ability).map(i => i.item);
 			// A penalty counts first, and a bonus with a low maximum before one with a higher maximum.
 			const bonuses = items.filter(i => typeof i.ability[ab] === "number").map(i => ({amount: i.ability[ab], max: abilityMaximum(i.entries, ab, i.ability[ab])}));
 			bonuses.sort((a, b) => (a.amount > 0) - (b.amount > 0) || (a.max > b.max) - (a.max < b.max));
@@ -1571,15 +1571,16 @@ export class Evaluation {
 	 * The ability scores that the character has before a feat (an entry of the feat queue). Increases of the same level
 	 * count in the order of the queue. An increase without a known level counts. For a feat without a known level, all
 	 * increases but its own count. A feat from the DM can come at any time, so there the scores of the sheet count.
+	 * With `items`, the active items count too.
 	 */
-	scoresBefore (q) {
+	scoresBefore (q, {items = false} = {}) {
 		if (fromExtra(q.origin)) return this.scores;
 		const at = originLevel(q.origin);
 		return this.scoresWith(this.abilityParts.filter((part, i) => {
 			if (i >= q.partsBefore && i < q.partsAfter) return false;
 			const level = originLevel(part.origin);
 			return at === null || level === null || level < at || (level === at && i < q.partsBefore);
-		}), {lasting: true});
+		}), {lasting: true, items});
 	}
 
 	/** Base scores must match the chosen generation method; otherwise the step stays open. */
@@ -1603,7 +1604,11 @@ export class Evaluation {
 			if (!meetsRequirement(requirement, this.scores)) this.warn("warn.multiclassPrereq", {cls: cls.name});
 		}
 		for (const {feat, q} of this.featPrereqChecks || []) {
-			if (!prereqMetBySheet(feat.prerequisite, sheet, q.level || this.totalLevel, this.scoresBefore(q))) this.warn("warn.featPrereq", {feat: feat.name});
+			const fits = scores => prereqMetBySheet(feat.prerequisite, sheet, q.level || this.totalLevel, scores);
+			if (fits(this.scoresBefore(q))) continue;
+			// With `item`, the warning says why the score of the sheet is not enough.
+			const item = fits(this.scores) && fits(this.scoresBefore(q, {items: true}));
+			this.warn("warn.featPrereq", {feat: feat.name, ...(item ? {item} : {})});
 		}
 		// The random character checks the feats of an open Decision with the same scores.
 		for (const q of this.openFeats) {

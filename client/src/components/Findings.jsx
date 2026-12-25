@@ -11,9 +11,10 @@ export function findingText (t, {code, field, value}) {
 	return t(value ? `finding.${code}.value` : `finding.${code}`, {field: name, value, fallback: t(`finding.${code}`, {field: name, value: ""})});
 }
 
-/** The text of a warning of the rules engine. A finding of the data check needs its own words. */
+/** The text of a warning of the rules engine. A finding of the data check needs its own words, and so does a score from an item. */
 export function warningText (t, {key, params}) {
-	return key === "warn.data" ? t(key, {name: params.name, text: findingText(t, params)}) : t(key, params);
+	if (key === "warn.data") return t(key, {name: params.name, text: findingText(t, params)});
+	return key === "warn.featPrereq" && params.item ? t("warn.featPrereq.item", params) : t(key, params);
 }
 
 /** What the app could not apply to this character. The starting equipment is only a question of the builder. */

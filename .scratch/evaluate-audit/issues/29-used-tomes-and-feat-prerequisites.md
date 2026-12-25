@@ -1,6 +1,6 @@
 # A read tome does not count for the prerequisite of a feat (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -54,13 +54,18 @@ inactive, so that the increase does not count twice.
 
 **Acceptance criteria:**
 
-- [ ] The example above gives the warning with the hint.
-- [ ] The same character without the item gets the warning without the hint.
-- [ ] A later ability score increase that would reach the score gives the warning without the hint.
-- [ ] With the custom modifier there is no warning.
-- [ ] Each place that shows warnings shows the hint.
+- [x] The example above gives the warning with the hint.
+- [x] The same character without the item gets the warning without the hint.
+- [x] A later ability score increase that would reach the score gives the warning without the hint.
+- [x] With the custom modifier there is no warning.
+- [x] Each place that shows warnings shows the hint.
 
 **Out of scope:**
 
 - A way to recognize a tome in the data.
 - A change of what counts for a prerequisite.
+
+Done, 2026-12-25:
+
+- Done: the warning has the parameter `item`, and the app then shows the text `warn.featPrereq.item`.
+- Only the review step of the builder shows this warning. The sheet and the level-up dialog do not show it.

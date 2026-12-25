@@ -695,6 +695,7 @@ export default {
 	"warn.attunement": "Attuned to {count} items (maximum {max}).",
 	"warn.multiclassPrereq": "Multiclass requirements for {cls} are not met.",
 	"warn.featPrereq": "Prerequisites for {feat} are not met.",
+	"warn.featPrereq.item": "Prerequisites for {feat} are not met. Items do not count for a prerequisite. Did a tome or a manual raise the score for ever? Then add a custom modifier for the ability on the Modifiers tab, and remove the item or do not equip it. Otherwise the increase counts twice.",
 	"warn.noOptions": "A decision has no options with the allowed sources ({id}).",
 	"warn.pointBuy": "Point buy uses {cost} of {budget} points, or a score is outside 8–15.",
 	"warn.armorProficiency": "Not proficient with {item}: disadvantage on STR/DEX rolls and no spellcasting.",
