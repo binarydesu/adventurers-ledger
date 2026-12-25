@@ -1,6 +1,21 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-25)
+
+**In short**
+
+- The sheet knows much more by itself: counters, resistances, immunities, senses and speeds that stand only in the text of a class feature, and many features of subclasses that were missing before. This works for homebrew too.
+- You can add your own resistances and immunities by hand.
+- The Foundry VTT export and import also have the spent uses of features, ki and sorcery points, and the charges of magic items. Nobody tested this in a running Foundry yet.
+- Many corrections for armor class, spell slots, natural armor, magic items and lists of options.
+
+The rules changed at many places, so a number on your sheet can be different after the update. Look at these points:
+
+- Remove a custom speed or a custom counter that the app now adds itself. A speed counts twice otherwise.
+- Look for decisions that are open again, for example an option that another option gives.
+- Upload homebrew files with own magic variants again.
+
+Before you update a server, download a backup or copy the storage folder. Restart the server after the update, and reload each open page.
 
 **Added**
 
@@ -17,6 +32,9 @@
 
 - A feat that the DM gives now opens its list of options, and you can choose from it. The same is true for a feat that an optional feature gives.
 - An optional feature from the part "From your DM" now opens its own list of options and its choice of a feat.
+- An option that stands in two lists of a character counts once. The sheet names the second pick, and other lists do not offer the option again. An option whose text lets you take it again still counts twice.
+- A species trait from a list opens its own options and its choice of a feat.
+- After a new species, background or class, the app also deletes the choices of an option that came through a feat.
 - Features of a subclass that only the text of another feature names now count, in 46 subclasses. The 2024 bard of the College of Dance has the correct armor class, and the 2024 shadow monk has darkvision. The box "Actions" shows more of these features.
 - The sheet shows immunities that stand only in the text of a class or subclass feature.
 - The artificer of the 2024 rules gets uses of Flash of Genius back on a short rest from level 14.
@@ -34,7 +52,7 @@
 - The order of the inventory no longer changes an ability score. The bonuses of items count first, then the highest fixed score. A bonus stops at the maximum that the text of the item names.
 - An item that sets a speed, gives a speed as fast as walking, or adds to another speed than walking now changes the sheet. The sheet shows this speed all the time, also when the item gives it only for a time.
 - An item bonus to ability checks now counts for the initiative.
-- The thri-kreen and the autognome have their natural armor. The same is true for each species whose text writes "Armor Class" in full.
+- The thri-kreen and the autognome have their natural armor. The same is true for each species whose text writes "Armor Class" in full. The lizardfolk of the newer books, the troglodyte and the goblins of Zendikar have it too.
 - Natural armor also counts beside worn armor when the text of the species allows it.
 - A character with "Unarmored Defense" from two classes uses only the one that came first.
 - The two-handed damage of a monk weapon uses the martial arts die when it is better.
@@ -46,6 +64,7 @@
 - Magic variants of a homebrew, such as an own "+1 Weapon", no longer disappear when their source is only in `inherits`. Upload such a homebrew file again.
 - A blocked source now also hides its magic variants, also the official ones. A character that has such an item loses it, as with other blocked items. A homebrew with only magic variants is in the source list.
 - The data check also reads magic variants.
+- Homebrew with a class, a feature, a column or a size named "Constructor" no longer gives wrong numbers.
 - A homebrew subclass gives its features also at levels where the class has no place for them. The sheet names a feature whose level comes before the choice of the subclass.
 
 ## 0.4.0 (2026-12-25)
