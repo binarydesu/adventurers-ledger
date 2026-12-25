@@ -329,6 +329,7 @@ test("a character without a party has its own allowed sources", async ({browser}
 	const {page} = await open(browser);
 	await page.goto(PAGE);
 	await useAddress(page);
+	await expect(page.getByText("No characters yet.")).toBeVisible(); // the app opens the roster when the data is there
 	await page.goto(`${PAGE}#/new`);
 	const mode = page.getByRole("combobox", {name: "Allowed sources"});
 	const source = id => page.locator(`.sources-list label[title="${id}"] input`);
@@ -368,6 +369,17 @@ test("a character without a party has its own allowed sources", async ({browser}
 	await save().click();
 	const off = page.getByTestId("blocked-parts");
 	await expect(off).toContainText("Your allowed sources switch off some parts of this character");
+	// The app saves a moment after the change. A reload before that would lose it.
+	await expect.poll(() => page.evaluate(() => new Promise(resolve => {
+		const open = indexedDB.open("adventurers-ledger");
+		open.onsuccess = () => {
+			const all = open.result.transaction("rows").objectStore("rows").getAll();
+			all.onsuccess = () => {
+				open.result.close();
+				resolve(all.result.find(r => r.key.startsWith("characters/")).doc.data.sourcePolicy.mode);
+			};
+		};
+	}))).toBe("blacklist");
 	await page.reload();
 	await expect(off).toBeVisible();
 	await choose("all");
