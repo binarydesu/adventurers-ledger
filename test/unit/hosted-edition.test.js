@@ -8,7 +8,7 @@ import path from "node:path";
 import {buildCompendium} from "../../server/data/compendium.js";
 import {STORED_BASE, dataOfZip} from "../../client/src/backend/static/data-files.js";
 import {FetchLoader} from "../../client/src/backend/static/fetch-loader.js";
-import {chooseAddress, cleanAddress, currentChoice, readSource} from "../../client/src/backend/static/hosted-source.js";
+import {addBrewFrom, brewAddress, chooseAddress, cleanAddress, currentChoice, readSource} from "../../client/src/backend/static/hosted-source.js";
 import {ZipError, listZip, takeFile, unpackText} from "../../client/src/backend/static/zip.js";
 import {writeZip} from "../../scripts/zip.mjs";
 import {fixtureFiles} from "../fixtures/make-fixtures.mjs";
@@ -130,6 +130,22 @@ test("the address of a 5etools copy, as people type it", () => {
 	for (const text of ["", "5e.example", "ftp://5e.example/", "javascript:alert(1)", "file:///C:/5etools/"]) assert.throws(() => clean(text), code("address"), text);
 	assert.throws(() => clean("https://user:secret@5e.example/"), code("password"));
 	for (const text of ["http://nas.example/", "http://127.evil.example/", "http://localhost.example/"]) assert.throws(() => clean(text), code("https"), text);
+});
+
+test("the address of homebrew names a file or a repository", async () => {
+	const of = text => brewAddress(text, {secure: true});
+	const raw = "https://raw.githubusercontent.com/me/brew";
+	assert.deepEqual(of("https://github.com/me/brew"), {repo: `${raw}/HEAD/`});
+	assert.deepEqual(of("https://github.com/me/brew/tree/main"), {repo: `${raw}/main/`});
+	assert.deepEqual(of("https://github.com/me/brew/blob/main/class/Tester;%20A%20Class.json?raw=true"), {file: `${raw}/main/class/Tester;%20A%20Class.json`});
+	assert.deepEqual(of("https://files.example/a.json?key=1#x"), {file: "https://files.example/a.json?key=1"});
+	assert.throws(() => of("http://files.example/a.json"), code("https"));
+	assert.throws(() => of("a.json"), code("address"));
+	await assert.rejects(addBrewFrom("https://files.example/a.json", {fetchFile: async () => new Response("", {status: 404})}), code("brewMissing"));
+	await assert.rejects(addBrewFrom("https://files.example/a.json", {fetchFile: async () => {
+		throw new TypeError("Failed to fetch");
+	}}), code("brewUnreachable"));
+	await assert.rejects(addBrewFrom("https://files.example/My%20Brew.json", {fetchFile: async () => new Response("<html>")}), /My Brew: Invalid JSON/);
 });
 
 test("an address counts only when the data is there", async t => {

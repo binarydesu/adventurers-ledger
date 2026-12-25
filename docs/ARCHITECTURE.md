@@ -121,7 +121,7 @@ A party over a direct connection has these parts:
 
 - `client/hosted.html` is the page. The header and the night mode are the ones of the server edition. A policy in the page takes the place of the security headers, because a static web server does not send them.
 - The name `@source` says where the data is. It means `site-source.js` in the static edition and `hosted-source.js` in the hosted edition. Both files have the same exports.
-- `client/src/pages/GameData.jsx` is the first page. The user enters an address or picks a ZIP file. The page also has the homebrew files and the backup, and it works without rules data. After each change, the page loads again, so no part keeps old data.
+- `client/src/pages/GameData.jsx` is the first page. The user enters an address or picks a ZIP file. The page also has the homebrew files, the list of a homebrew repository (`HomebrewBrowser.jsx`, which the server edition uses too) and the backup, and it works without rules data. After each change, the page loads again, so no part keeps old data.
 - For an address, `FetchLoader` reads the files from the other host at each start. The host must allow this (CORS).
 - For a ZIP file, `zip.js` reads the list at the end of the file and then only the wanted files. So the size of the ZIP file does not matter for the memory. `data-files.js` keeps these files, still packed, in a second database. The database of the characters stays separate.
 - `client/src/lib/edition.js` has three switches. `STATIC` means "no Ledger server". `IN_SITE` means "a page of a 5etools site". `HOSTED` means "a page of its own".

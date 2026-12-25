@@ -24,11 +24,8 @@ function filesOfRepo (url) {
 	return /^(www\.)?github\.com$/.test(url.hostname) && repo ? new URL(`https://raw.githubusercontent.com/${owner}/${repo}/${folder || "HEAD"}`) : url;
 }
 
-/**
- * The folder of a 5etools copy from what a person types: the address of a page in it is fine too, and so is a GitHub link. `secure` says that this
- * page came over HTTPS. A browser then blocks an address without it, except on the same computer.
- */
-export function cleanAddress (text, {secure}) {
+/** An address that a person types. `secure` says that this page came over HTTPS. A browser then blocks an address without it, except on the same computer. */
+function parseAddress (text, {secure}) {
 	let url;
 	try {
 		url = new URL(text.trim());
@@ -38,7 +35,12 @@ export function cleanAddress (text, {secure}) {
 	if (!["http:", "https:"].includes(url.protocol)) throw problem("address");
 	if (url.username || url.password) throw problem("password");
 	if (secure && url.protocol === "http:" && !isLocal(url)) throw problem("https");
-	url = filesOfRepo(url);
+	return filesOfRepo(url);
+}
+
+/** The folder of a 5etools copy from what a person types: the address of a page in it is fine too, and so is a GitHub link. */
+export function cleanAddress (text, options) {
+	const url = parseAddress(text, options);
 	const folder = url.pathname.replace(/[^/]*\.html?$/i, "").replace(/\/*$/, "/");
 	return url.origin + folder;
 }
@@ -91,6 +93,35 @@ export async function chooseZip (file, images) {
 	choose(choice);
 }
 
+/** What the address of homebrew names: {file: address} for a JSON file, or {repo: folder} for a repository with many files. */
+export function brewAddress (text, options = {secure: secure()}) {
+	const url = parseAddress(text, options);
+	return /\.json$/i.test(url.pathname) ? {file: url.origin + url.pathname + url.search} : {repo: cleanAddress(text, options)};
+}
+
+/** Load one homebrew file from an address and store it. */
+export async function addBrewFrom (address, {fetchFile = (...args) => fetch(...args)} = {}) {
+	let file;
+	try {
+		const res = await fetchFile(address, {credentials: "omit", referrerPolicy: "no-referrer"});
+		if (!res.ok) throw problem("brewMissing", `HTTP ${res.status}`);
+		file = await res.blob();
+	} catch (e) {
+		throw e.code === "brewMissing" ? e : problem("brewUnreachable", e.message);
+	}
+	const name = new URL(address).pathname.split("/").pop();
+	let plain = name;
+	try {
+		plain = decodeURIComponent(name);
+	} catch { /* the name stays as it is in the address */ }
+	return addBrew(new File([file], plain));
+}
+
+const sourcesOf = brew => (brew.data._meta.sources || []).map(s => s.json.toLowerCase());
+
+/** The sources of the stored homebrew files, in lower case. */
+export const installedSources = files => new Set(checkBrews(files).brews.flatMap(sourcesOf));
+
 /** Store a homebrew file. The checks are the ones of an upload in the server edition. */
 export async function addBrew (file) {
 	if (file.size > MAX_BREW_BYTES) throw new Error("File too large");
@@ -99,9 +130,8 @@ export async function addBrew (file) {
 	if (!checked) throw new Error(problems[0]);
 	const have = await listBrews();
 	if (have.length >= MAX_BREWS) throw new Error(`Too many homebrew files (max ${MAX_BREWS})`);
-	const sources = b => (b.data._meta.sources || []).map(s => s.json.toLowerCase());
-	const taken = sources(checked);
-	const clash = checkBrews(have).brews.find(b => sources(b).some(s => taken.includes(s)));
+	const taken = sourcesOf(checked);
+	const clash = checkBrews(have).brews.find(b => sourcesOf(b).some(s => taken.includes(s)));
 	if (clash) throw new Error(`${brew.name}: "${clash.name}" has this source already`);
 	await saveBrew(brew);
 }

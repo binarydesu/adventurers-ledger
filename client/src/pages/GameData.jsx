@@ -1,16 +1,19 @@
 // The hosted edition has no data of its own. On this page, the user chooses the source of the rules data and adds
 // homebrew. It is also the first page of a new user, and it works without rules data.
-import {useCallback, useEffect, useRef, useState} from "react";
-import {addBrew, chooseAddress, chooseZip, currentChoice, deleteBrew, listBrews} from "../backend/static/hosted-source.js";
+import {useCallback, useEffect, useMemo, useRef, useState} from "react";
+import {addBrew, addBrewFrom, brewAddress, chooseAddress, chooseZip, currentChoice, deleteBrew, installedSources, listBrews} from "../backend/static/hosted-source.js";
 import {get} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useRoute} from "../lib/router.js";
 import {useT} from "../i18n/index.js";
 import {Confirm, Icon, IconButton} from "../components/ui.jsx";
+import {HomebrewBrowser} from "../components/HomebrewBrowser.jsx";
 import {LocalBackup} from "../components/LocalBackup.jsx";
 
 /** Every part of the app gets the new data, and no part keeps the old ones. */
 const startAgain = () => window.location.reload();
+
+const errorText = (t, e) => (typeof e.code === "string" ? t(`source.error.${e.code}`) : e.message);
 
 /** A button that opens the file dialog of the browser. */
 function FileButton ({label, accept, multiple = false, disabled, primary = false, onFiles}) {
@@ -39,7 +42,7 @@ function SourceForm ({choice}) {
 			await job();
 			startAgain();
 		} catch (e) {
-			setError(e.code && typeof e.code === "string" ? t(`source.error.${e.code}`) : e.message);
+			setError(errorText(t, e));
 			setBusy(false);
 		}
 	};
@@ -74,6 +77,11 @@ function Homebrew () {
 	const [list, setList] = useState(null);
 	const [busy, setBusy] = useState(false);
 	const [asked, setAsked] = useState(null);
+	const [address, setAddress] = useState("");
+	const [error, setError] = useState(null);
+	const [repo, setRepo] = useState(null);
+	const [added, setAdded] = useState(false); // files from the list that the app uses after the next start
+	const installed = useMemo(() => installedSources(list || []), [list]);
 	const load = useCallback(() => listBrews().then(setList, e => toast(e.message, "error")), [toast]);
 	useEffect(() => {
 		load();
@@ -89,12 +97,45 @@ function Homebrew () {
 		else setBusy(false);
 		return load();
 	};
+	const addFrom = async () => {
+		setError(null);
+		setRepo(null);
+		setBusy(true);
+		try {
+			const {file, repo: folder} = brewAddress(address);
+			if (file) {
+				await addBrewFrom(file);
+				return startAgain();
+			}
+			setRepo(folder);
+		} catch (e) {
+			setError(errorText(t, e));
+		}
+		return setBusy(false);
+	};
+	const addFromList = async (text, name) => {
+		await addBrew(new File([text], name));
+		setAdded(true);
+		await load();
+	};
 	return <div className="panel" data-testid="homebrew">
 		<div className="panel__head"><h2 className="panel__title">{t("source.brewTitle")}</h2></div>
 		<div className="panel__body">
 			<p className="small">{t("source.brewIntro")}</p>
 			{list?.length ? <table className="table"><tbody>{list.map(b => <tr key={b.id}><td>{b.name}</td><td className="right"><IconButton icon="trash" variant="danger" label={t("source.brewDelete", {name: b.name})} onClick={() => setAsked(b)} /></td></tr>)}</tbody></table> : <p className="muted">{t("source.brewNone")}</p>}
 			<FileButton label={t("source.brewAdd")} accept="application/json,.json" multiple disabled={busy || !list} onFiles={add} />
+			<form className="mt" onSubmit={e => {
+				e.preventDefault();
+				addFrom();
+			}}>
+				<div className="field"><label htmlFor="brew-address">{t("source.brewAddress")}</label>
+					<input id="brew-address" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} required placeholder="https://" value={address} onChange={e => setAddress(e.target.value)} />
+					<span className="hint">{t("source.brewAddressHint")}</span></div>
+				{error ? <div className="alert alert-danger" role="alert">{error}</div> : null}
+				<button className="btn" disabled={busy || !list}>{t("source.brewOpen")}</button>
+			</form>
+			{added ? <div className="alert alert-info mt" role="status">{t("source.brewAdded")} <button type="button" className="btn btn-sm btn-primary" onClick={startAgain}>{t("source.brewApply")}</button></div> : null}
+			{repo ? <div className="mt"><HomebrewBrowser key={repo} repo={repo} intro={t("source.brewRepoIntro", {address: repo})} installedLabel={t("source.brewInstalled")} errorText={message => t("source.brewRepoError", {message})} installedSources={installed} upload={addFromList} /></div> : null}
 		</div>
 		{asked ? <Confirm message={t("common.confirmDelete", {name: asked.name})} onNo={() => setAsked(null)} onYes={() => deleteBrew(asked.id).then(startAgain, e => toast(e.message, "error"))} /> : null}
 	</div>;
