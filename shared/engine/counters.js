@@ -265,15 +265,21 @@ export function restCounters (state, counters, kind) {
 	}
 }
 
+/** The charges of several new days as one amount: "1d6+1" gives "7d6+7" for seven days. */
+const ofDays = (amount, days) => amount.replace(/(\d*)(d\d+)|\d+/g, (number, count, die) => (die ? `${(count || 1) * days}${die}` : `${number * days}`));
+
 /** The counters that get a rolled number of charges back with a new day. Only those with spent charges are in the list. */
 export const dayRolls = (state, counters) => counters.filter(c => c.recharge === "day" && /d/.test(c.amount || "") && spentUses(state, c) > 0);
 
-/** A new day gives back all charges, a fixed number of them, or the number that was rolled: `regained`, counter id -> number. */
-export function newDayCounters (state, counters, regained = {}) {
+/** What the player rolls for the charges of such a counter after this number of new days. */
+export const dayAmount = (counter, days = 1) => (days > 1 ? ofDays(counter.amount, days) : counter.amount);
+
+/** A new day gives back all charges, a fixed number of them, or the number that was rolled: `regained`, counter id -> number. `days` is the number of new days. */
+export function newDayCounters (state, counters, regained = {}, days = 1) {
 	for (const c of counters) {
 		const spent = spentUses(state, c);
 		if (c.recharge !== "day" || !spent) continue;
-		const back = !c.amount ? spent : /^\d+$/.test(c.amount) ? Number(c.amount) : Math.max(0, regained[c.id] || 0);
+		const back = !c.amount ? spent : /^\d+$/.test(c.amount) ? Number(c.amount) * days : Math.max(0, regained[c.id] || 0);
 		setSpent(state, c, spent - back);
 	}
 }
