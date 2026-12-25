@@ -1,6 +1,6 @@
 # The PDF can show another speed as the walking speed (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -30,3 +30,5 @@ Result: The box "Speed" shows 40.
 
 - This finding comes from the work on ticket `.scratch/evaluate-audit/issues/06-items-that-set-a-speed.md`, by reading the
   code. Reproduce it first.
+- Reproduced, also with a flying speed that stands first in the list.
+- Done: the large field reads only the walking speed. A character that cannot move shows 0, and not a dash.

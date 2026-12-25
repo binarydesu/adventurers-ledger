@@ -162,13 +162,13 @@ export function buildSheetPdf ({char, result, idx, t, paper = "a4"}) {
 	y += 8;
 
 	// ----- Combat values -----
-	const speeds = Object.entries(s.speed || {}).filter(([, v]) => isNum(v) && v).map(([k, v]) => `${cut(k, 12)} ${v}`);
+	const otherSpeeds = Object.entries(s.speed || {}).filter(([k, v]) => k !== "walk" && isNum(v) && v).map(([k, v]) => `${cut(k, 12)} ${v}`);
 	const hitDice = Object.entries(s.hitDice || {}).map(([k, v]) => `${v}${cut(k, 6)}`).join(" + ");
 	const boxes = [
 		[t("sheet.ac"), isNum(s.ac?.value) ? String(s.ac.value) : "-", cut(s.ac?.label, 24)],
 		[t("sheet.hp"), isNum(s.hp?.max) ? String(s.hp.max) : "-", hitDice],
 		[t("sheet.initiative"), mod(s.initiative), ""],
-		[t("sheet.speed"), speeds[0] ? speeds[0].replace(/^\S+ /, "") : "-", speeds.slice(1).join(", ") || "ft."],
+		[t("sheet.speed"), isNum(s.speed?.walk) ? String(s.speed.walk) : "-", otherSpeeds.join(", ") || "ft."],
 		[t("sheet.pb"), mod(s.pb), ""],
 		[`${t("sheet.passives")} ${t("sheet.passive.perception")}`, isNum(s.passives?.perception) ? String(s.passives.perception) : "-", ""],
 	];
