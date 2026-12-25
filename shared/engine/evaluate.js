@@ -87,6 +87,7 @@ export class Evaluation {
 		this.warnings = [];
 		this.abilityParts = [];
 		this.featQueue = [];
+		this.openFeats = [];
 		this.spellGrants = [];
 		this.listSpells = new Map();
 		this.prof = {skills: new Map(), saves: new Set(), armor: new Set(), weapons: new Set(), weaponNames: new Set(), weaponFilters: [], tools: new Set(), languages: new Set()};
@@ -594,7 +595,7 @@ export class Evaluation {
 		// Species and backgrounds grant their feats at level 1. A class grants them at the level that reaches the feature.
 		const options = this.featOptions(categories, origin?.charLevel ?? 1, this.stored(id));
 		const key = this.choose({id, type: "entity", kind: "feat", labelKey: categories ? "choice.featCategory" : "choice.feat", params: {categories: names}, origin, options, level});
-		if (key) this.featQueue.push({key, originId: id, origin, level});
+		this.featQueue.push({key, originId: id, origin, level});
 		return key;
 	}
 
@@ -1156,6 +1157,7 @@ export class Evaluation {
 				const v = this.choose({id: `${P}:asi`, type: "asi", labelKey: "choice.asiOrFeat", origin: {...origin, feature: feat.name}, options: opts, level: n});
 				if (v?.mode === "asi") for (const [ab, amt] of Object.entries(v.bonuses)) this.abilityParts.push({ability: ab, amount: amt, origin});
 				else if (v?.mode === "feat") this.featQueue.push({key: v.feat, originId: `${P}:asi`, origin, level: n});
+				else if (!v) this.featQueue.push({key: null, originId: `${P}:asi`, origin, level: n});
 			}
 		}
 	}
@@ -1289,10 +1291,17 @@ export class Evaluation {
 	// ---------------------------------------------------------------------------------------------
 	// Feats
 
+	/** The queue also has the open Decisions about a feat. They only keep their place among the increases. */
 	processFeatQueue () {
 		let guard = 0;
-		while (this.featQueue.length && guard++ < 100) {
+		while (this.featQueue.length && guard < 100) {
 			const q = this.featQueue.shift();
+			q.partsBefore = q.partsAfter = this.abilityParts.length;
+			if (q.key == null) {
+				this.openFeats.push(q);
+				continue;
+			}
+			guard++;
 			const feat = this.idx.feats.get(lc(q.key));
 			if (!feat) {
 				this.warn("warn.unknownFeat", {key: q.key});
@@ -1302,6 +1311,7 @@ export class Evaluation {
 			this.addFeature(feat, origin, {feat: true});
 			const P = `feat:${q.originId}`;
 			this.applyAbility(feat.ability, P, origin);
+			q.partsAfter = this.abilityParts.length;
 			const abilityChoice = this.choices.find(c => c.id === `${P}:ability` && !c.missing);
 			const chosenAbility = abilityChoice ? Object.keys(abilityChoice.value || {}).find(a => ABILITIES.includes(a)) || null : null;
 			// Resilient: the saving throw belongs to the ability that increases (one decision, not two).
@@ -1463,26 +1473,47 @@ export class Evaluation {
 	}
 
 	computeAbilities () {
+		this.scores = this.scoresWith(this.abilityParts);
+		this.mod = Object.fromEntries(ABILITIES.map(ab => [ab, abilityMod(this.scores[ab])]));
+	}
+
+	/** The ability scores with these increases. `lasting` leaves out what can end: the items and the active effects. */
+	scoresWith (parts, {lasting = false} = {}) {
 		const base = this.char.abilities?.base || {};
-		this.scores = {};
+		const scores = {};
 		for (const ab of ABILITIES) {
 			let s = clampInt(base[ab], 1, 30, 10);
-			for (const part of this.abilityParts) {
+			for (const part of parts) {
 				if (part.ability !== ab) continue;
 				const cap = Math.max(part.max || 20, 20);
 				s = Math.min(s + part.amount, Math.max(cap, s));
 			}
-			for (const m of this.customMods(`ability.${ab}`)) s += m;
+			for (const m of this.customMods(`ability.${ab}`, {lasting})) s += m;
 			// The order of the inventory must not matter: first all bonuses, then the highest fixed score.
-			const items = this.inventory.filter(i => i.active && i.item.ability).map(i => i.item);
+			const items = (lasting ? [] : this.inventory).filter(i => i.active && i.item.ability).map(i => i.item);
 			// A penalty counts first, and a bonus with a low maximum before one with a higher maximum.
 			const bonuses = items.filter(i => typeof i.ability[ab] === "number").map(i => ({amount: i.ability[ab], max: abilityMaximum(i.entries, ab, i.ability[ab])}));
 			bonuses.sort((a, b) => (a.amount > 0) - (b.amount > 0) || (a.max > b.max) - (a.max < b.max));
 			for (const {amount, max} of bonuses) s = amount > 0 ? Math.max(s, Math.min(s + amount, max)) : s + amount;
 			for (const item of items) s = Math.max(s, dataNumber(item.ability.static?.[ab]));
-			this.scores[ab] = s;
+			scores[ab] = s;
 		}
-		this.mod = Object.fromEntries(ABILITIES.map(ab => [ab, abilityMod(this.scores[ab])]));
+		return scores;
+	}
+
+	/**
+	 * The ability scores that the character has before a feat (an entry of the feat queue). Increases of the same level
+	 * count in the order of the queue. An increase without a known level counts. For a feat without a known level, all
+	 * increases but its own count. A feat from the DM can come at any time, so there the scores of the sheet count.
+	 */
+	scoresBefore (q) {
+		if (fromExtra(q.origin)) return this.scores;
+		const at = originLevel(q.origin);
+		return this.scoresWith(this.abilityParts.filter((part, i) => {
+			if (i >= q.partsBefore && i < q.partsAfter) return false;
+			const level = originLevel(part.origin);
+			return at === null || level === null || level < at || (level === at && i < q.partsBefore);
+		}), {lasting: true});
 	}
 
 	/** Base scores must match the chosen generation method; otherwise the step stays open. */
@@ -1506,14 +1537,19 @@ export class Evaluation {
 			if (!meetsRequirement(requirement, this.scores)) this.warn("warn.multiclassPrereq", {cls: cls.name});
 		}
 		for (const {feat, q} of this.featPrereqChecks || []) {
-			if (!prereqMetBySheet(feat.prerequisite, sheet, q.level || this.totalLevel)) this.warn("warn.featPrereq", {feat: feat.name});
+			if (!prereqMetBySheet(feat.prerequisite, sheet, q.level || this.totalLevel, this.scoresBefore(q))) this.warn("warn.featPrereq", {feat: feat.name});
+		}
+		// The random character checks the feats of an open Decision with the same scores.
+		for (const q of this.openFeats) {
+			const choice = this.choices.find(c => c.id === q.originId);
+			if (choice) choice.scoresBefore = this.scoresBefore(q);
 		}
 	}
 
-	/** The numbers of the custom modifiers and of the active effects for a target. */
-	customMods (target) {
+	/** The numbers of the custom modifiers and of the active effects for a target. `lasting` leaves out the effects. */
+	customMods (target, {lasting = false} = {}) {
 		const fixed = (this.char.customModifiers || []).filter(m => m && m.target === target).map(m => clampInt(m.value, -99, 99, 0));
-		return [...fixed, ...effectValues(this.activeEffects, target)];
+		return lasting ? fixed : [...fixed, ...effectValues(this.activeEffects, target)];
 	}
 
 	grantRuleProficiencies (rule) {
@@ -2489,15 +2525,36 @@ function speciesIs (species, wanted) {
 	return [species.name, ...species.countsAs].some(n => words(n).includes(words(name)));
 }
 
-/** Check 5etools feat/optional-feature prerequisites against a computed sheet. Unknown prerequisite types pass. */
-export function prereqMetBySheet (prereqs, sheet, level) {
+/**
+ * The character level at which something was gained, or null when the character does not tell it: an optional feature
+ * can come at any level of its Pool, and so can what it gives. A feat has the level of what gave the feat.
+ */
+function originLevel (origin) {
+	let o = origin;
+	while (o?.type === "feat") o = o.from;
+	if (o?.type === "species" || o?.type === "background") return 1;
+	return o?.type === "class" || o?.type === "subclass" ? o.charLevel ?? null : null;
+}
+
+/** Whether the DM gave a feat, or the feat that gave it. */
+function fromExtra (origin) {
+	let o = origin;
+	while (o?.from) o = o.from;
+	return o?.type === "extra";
+}
+
+/**
+ * Check 5etools feat/optional-feature prerequisites against a computed sheet. Unknown prerequisite types pass.
+ * `scores` are the ability scores that count: those before the feat (see `scoresBefore`), or those of the sheet.
+ */
+export function prereqMetBySheet (prereqs, sheet, level, scores = sheet.scores) {
 	if (!Array.isArray(prereqs) || !prereqs.length) return true;
 	return prereqs.some(p => {
 		if (p.level) {
 			const need = typeof p.level === "number" ? p.level : p.level.level;
 			if (need && (level ?? sheet.totalLevel) < need) return false;
 		}
-		if (p.ability && !p.ability.some(a => Object.entries(a).every(([ab, v]) => (sheet.scores?.[ab] ?? 0) >= v))) return false;
+		if (p.ability && !p.ability.some(a => Object.entries(a).every(([ab, v]) => (scores?.[ab] ?? 0) >= v))) return false;
 		if (p.spellcasting || p.spellcasting2020 || p.spellcastingFeature) {
 			// 2014 "the ability to cast at least one spell" is also met by species or feat spells.
 			const anySpell = p.spellcasting && sheet.ruleset === "2014" && sheet.spellcasting?.other?.length > 0;

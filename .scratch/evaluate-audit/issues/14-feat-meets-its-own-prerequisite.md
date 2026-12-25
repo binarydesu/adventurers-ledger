@@ -1,6 +1,6 @@
 # A feat meets its own prerequisite (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -33,3 +33,5 @@ items and without later levels.
 
 - This ticket comes from a review of all of `shared/engine/evaluate.js`.
 - The probe used synthetic data and is not in the repository. Nobody checked this with real data yet.
+- The sheet and the random character use the scores before the feat. A custom modifier and an increase without a known level count.
+- A feat from the DM has no level, so the final scores still count there. Tests: `test/unit/feat-prerequisite.test.js`.

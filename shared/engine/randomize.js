@@ -99,7 +99,7 @@ export function randomChoiceValue (c, res, primary, rand = cryptoRandInt) {
 		case "entity": {
 			if (!c.options.length) return undefined;
 			if (c.kind === "feat" && res.idx) {
-				const ok = c.options.filter(o => prereqMetBySheet(res.idx.feats.get(o.value)?.prerequisite, res.sheet, c.level));
+				const ok = c.options.filter(o => prereqMetBySheet(res.idx.feats.get(o.value)?.prerequisite, res.sheet, c.level, c.scoresBefore));
 				if (ok.length) c = {...c, options: ok};
 				// The player can take another feat instead of an epic boon. A random character takes the epic boon.
 				const boons = isEpicBoon(c.origin?.feature) ? c.options.filter(o => res.idx.feats.get(o.value)?.category === "EB") : [];
@@ -132,7 +132,7 @@ export function randomChoiceValue (c, res, primary, rand = cryptoRandInt) {
 			}
 			let feats = c.options.filter(o => o.value !== "asi");
 			if (res.idx) {
-				const ok = feats.filter(o => prereqMetBySheet(res.idx.feats.get(o.value)?.prerequisite, res.sheet, c.level));
+				const ok = feats.filter(o => prereqMetBySheet(res.idx.feats.get(o.value)?.prerequisite, res.sheet, c.level, c.scoresBefore));
 				feats = ok;
 			}
 			return feats.length ? {mode: "feat", feat: pickOne(feats, rand).value} : {mode: "asi", bonuses: {[primary[0]]: 2}};
