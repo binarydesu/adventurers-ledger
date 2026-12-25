@@ -1,6 +1,6 @@
 # Free uses of granted spells have wrong counters (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -44,3 +44,7 @@ The names of counters:
 - This ticket comes from a review of all of `shared/engine/evaluate.js`.
 - The probe used synthetic data and is not in the repository. Nobody checked this with real data yet.
 - The owner decided about the ids and the names on 2026-12-25. The code is in `shared/engine/counters.js` then.
+- `freeUseGroups` in `counters.js` makes the counters. The names have the origin when two origins give a spell of the
+  same name. A list with more than four spells names the first four.
+- With a 5etools copy, only one subclass of two classes has a list with shared uses. 679 random characters with one
+  origin for each spell have the same counters as before.
