@@ -37,3 +37,4 @@ counter at the item of the subclass if Foundry reads uses there.
 2026-12-25:
 
 - This finding comes from the work on the tickets of `.scratch/foundry-export/`.
+- Another example: "Telekinetic Movement" of the Psi Warrior.
