@@ -2,7 +2,7 @@
 // server or into the sources of a party. The file comes from outside: every field is checked, and no text of
 // the file becomes a property name. The server checks the result again when it is saved.
 
-import {addSources} from "./sources.js";
+import {SOURCE_ID_RE, addSources} from "./sources.js";
 
 export const BLOCKLIST_LIMITS = Object.freeze({bytes: 2 * 1024 * 1024, entries: 10000});
 
@@ -11,8 +11,7 @@ export const POLICY_LIMITS = Object.freeze({sources: 2000, entities: 5000, party
 
 // The entity kinds of the content policy. A unit test compares them with the list of the server.
 const KINDS = new Set(["class", "subclass", "race", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "monster"]);
-// The same two rules as in server/api.js.
-const SOURCE_ID_RE = /^[A-Za-z0-9_\-.:'() ]{1,80}$/;
+// The same rule as in server/api.js.
 const CONTROL_CHARS_RE = /[\x00-\x1f\x7f-\x9f\u{200e}\u{200f}\u{202a}-\u{202e}\u{2066}-\u{2069}]/u;
 const CATEGORY_MAX = 60;
 const NAME_MAX = 200;

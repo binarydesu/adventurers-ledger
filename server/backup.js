@@ -22,6 +22,7 @@ import {USERNAME_RE, PASSHASH_RE} from "./auth.js";
 import {DataError} from "./data/sanitize.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
 import {validateCharacter, validateSummary, ValidationError} from "../shared/character.js";
+import {SOURCE_ID_RE} from "../shared/engine/sources.js";
 import {isRunning, readInit} from "../shared/initiative.js";
 
 const gzip = promisify(zlib.gzip);
@@ -51,7 +52,6 @@ export const BACKUP_LIMITS = Object.freeze({
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const TOP_KEYS = new Set(["format", "version", "createdAt", "appVersion", "passwordHashes", "counts", "sha256", "data"]);
 const DATA_KEYS = new Set(["users", "characters", "parties", "homebrew", "settings"]);
-const POLICY_SOURCE_RE = /^[A-Za-z0-9_\-.:'() ]{1,80}$/;
 const POLICY_KINDS = new Set(["class", "subclass", "race", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "monster"]);
 const ROLL_KINDS = new Set(["attack", "damage", "check", "save", "initiative", "other"]);
 const SHA_RE = /^[0-9a-f]{64}$/;
@@ -469,7 +469,7 @@ export class BackupService {
 		if (!Array.isArray(p.entities) || p.entities.length > this.limits.policyEntities) throw bad("Invalid content policy entries");
 		const sourceId = x => {
 			const v = str(x, 80, "policy source", {required: true});
-			if (!POLICY_SOURCE_RE.test(v)) throw bad("Invalid source id in the content policy");
+			if (!SOURCE_ID_RE.test(v)) throw bad("Invalid source id in the content policy");
 			return v;
 		};
 		return {

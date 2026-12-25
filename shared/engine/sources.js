@@ -5,6 +5,12 @@ const lc = s => String(s ?? "").toLowerCase();
 export const RULESETS = ["2014", "2024"];
 
 /**
+ * A source id as in 5etools and in homebrew ("Brew+", "Herbs&Potions"). The upload of homebrew, the content settings,
+ * the backup and the import of a blocklist use this one rule: a source that one of them takes must work in all.
+ */
+export const SOURCE_ID_RE = /^[A-Za-z0-9_\-.:'()&+! ]{1,80}$/;
+
+/**
  * @param {{mode?: "all"|"whitelist"|"blacklist", list?: string[]}} [policy]
  * @returns {(source: string) => boolean}
  */

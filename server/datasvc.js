@@ -8,14 +8,16 @@ import {safeJsonParse, DataError} from "./data/sanitize.js";
 import {oneLine, quoted} from "./http.js";
 import {newId} from "./store.js";
 import {SOURCE_NAMES} from "../shared/source-names.js";
+import {SOURCE_ID_RE} from "../shared/engine/sources.js";
 import {assertAllowedHost as guardAllowedHost} from "./data/net-guard.js";
 
 /** Source ids that are always treated as official, even before any data was loaded. */
 const KNOWN_OFFICIAL = new Set(Object.keys(SOURCE_NAMES).map(s => s.toLowerCase()));
 
 const BREW_PROPS = ["class", "subclass", "classFeature", "subclassFeature", "race", "subrace", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "magicvariant", "monster", "language", "condition"];
-const SOURCE_ID_RE = /^[A-Za-z0-9_\-.:'() ]{1,80}$/;
 export const HOMEBREW_MAX_FILES = 100;
+// The largest file of the public homebrew list has 39 sources.
+const HOMEBREW_MAX_SOURCES = 50;
 
 /** A label in a homebrew file is a text or a number, for example a version. */
 const labelOf = v => (["string", "number"].includes(typeof v) ? String(v) : "");
@@ -346,7 +348,7 @@ export class DataService {
 		const json = safeJsonParse(text, {maxDepth: 40, maxBytes});
 		if (!json || typeof json !== "object" || Array.isArray(json)) throw new DataError("Homebrew must be a JSON object");
 		const sources = json._meta?.sources;
-		if (!Array.isArray(sources) || !sources.length || sources.length > 20) throw new DataError("Homebrew needs _meta.sources (1-20 entries)");
+		if (!Array.isArray(sources) || !sources.length || sources.length > HOMEBREW_MAX_SOURCES) throw new DataError(`Homebrew needs _meta.sources (1-${HOMEBREW_MAX_SOURCES} entries)`);
 		const ids = new Set();
 		const metaSources = [];
 		for (const s of sources) {

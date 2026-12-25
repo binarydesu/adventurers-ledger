@@ -203,3 +203,14 @@ test("an address counts only when the data is there", async t => {
 	stored.set("ledger.source", JSON.stringify({kind: "zip", name: "a.zip", images: null}));
 	assert.deepEqual(readSource(), {data: {base: STORED_BASE, stored: true}, images: null, website: null});
 });
+
+test("homebrew with special characters in the source id, or with many sources, is accepted", () => {
+	const brew = ids => ({name: "a", text: JSON.stringify({_meta: {sources: ids.map(json => ({json}))}, feat: ids.map(source => ({name: "Mock Feat", source, entries: ["A test."]}))})});
+	const many = n => Array.from({length: n}, (_, i) => `Mock${i}`);
+	for (const ids of [["Mock+"], ["Mock&Brew"], ["MOCK!"], many(50)]) {
+		const {brews, problems} = checkBrews([brew(ids)]);
+		assert.deepEqual(problems, []);
+		assert.equal(brews[0].data.feat.length, ids.length);
+	}
+	for (const ids of [["Mock|Brew"], ["<b>"], ["Mock\"Brew"], ["Mock/Brew"], ["x".repeat(81)], many(51)]) assert.equal(checkBrews([brew(ids)]).problems.length, 1, ids[0]);
+});

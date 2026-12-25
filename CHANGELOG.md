@@ -194,6 +194,7 @@ Before you update a server, download a backup or copy the storage folder. Restar
 
 **Fixed**
 
+- Homebrew files with `+`, `&` or `!` in a source id now load, and one file can have up to 50 sources. Before, the app refused these characters and more than 20 sources.
 - A rest counts no more spent hit dice and uses than the character has. Before, a character that lost levels could still have spent hit dice after a long rest.
 - The export for Foundry VTT follows the allowed sources of the party, as the sheet does. Before, it also had the spells and options that the sheet leaves out.
 - The sheet warns when a feat needs another species. The sheet and the random character now check the prerequisites of a feat in the same way.
