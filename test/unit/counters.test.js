@@ -94,3 +94,16 @@ test("an id says whether the counter belongs to an item, to an own counter or to
 	assert.deepEqual(counterOwner("custom:r1"), {type: "custom", id: "r1"});
 	assert.deepEqual(["res:spell:veil-tst", "res:barbarian|tst:rages", "items", ""].map(counterOwner), [null, null, null, null]);
 });
+
+test("Flash of Genius of the 2024 artificer comes back on a short rest at higher levels", () => {
+	const ring = attuned => [{entry: {id: "a", attuned}, item: {name: "Ring", reqAttune: true}}];
+	const flash = (level, source = "efa", inventory = []) => {
+		const key = `artificer|${source}`;
+		return counters({classes: [{key, level, cls: {name: "Artificer"}}], features: [{...feature("Flash of Genius", "artificer"), classKey: key}], mod: {int: 4}, totalLevel: 20, inventory}).map(r => [r.id, r.max, r.recharge]);
+	};
+	const id = "res:flash-of-genius:artificer|efa";
+	assert.deepEqual([flash(7), flash(13), flash(14), flash(19, "efa", ring(true))], [[[id, 4, "long"]], [[id, 4, "long"]], [[id, 4, "short1"]], [[id, 4, "short1"]]]);
+	assert.deepEqual(flash(20, "efa", ring(true)), [[id, 4, "short"]], "all uses, with an attuned item");
+	assert.deepEqual([flash(20)[0][2], flash(20, "efa", ring(false))[0][2]], ["short1", "short1"], "one use without an attuned item");
+	assert.deepEqual([flash(14, "tce")[0][2], flash(20, "tce", ring(true))[0][2]], ["long", "long"]);
+});

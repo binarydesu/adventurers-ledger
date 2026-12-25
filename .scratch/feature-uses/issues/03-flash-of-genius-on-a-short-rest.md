@@ -1,6 +1,6 @@
 # Flash of Genius comes back too seldom at higher levels (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -34,3 +34,5 @@ level 14 and 20 for the correct values.
 
 - Checked with a local 5etools copy, version 2.42.0.
 - This finding comes from the work on ticket 01.
+- Fixed. From level 14 on, a short rest gives back one use. At level 20 it gives back all uses while the character is
+  attuned to an item, as the text says.
