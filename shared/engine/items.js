@@ -3,6 +3,7 @@
 import {getAnyItem} from "./data-index.js";
 import {entKey, DMG_TYPE_CODES, stripTags} from "../util.js";
 import {ITEM_NAME_MAX, cleanWeight} from "./own-items.js";
+import {readFormula} from "./item-formula.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -50,6 +51,38 @@ export function resolveItem (idx, entry) {
 	return {...item, ...(label === null ? {} : {displayName: label}), ...(weight === null ? {} : {weight})};
 }
 
+/** The name of a base item in a magic form, such as "+1 Shield". `nameRemove` is a plain text and counts first. */
+export function variantName (base, variant) {
+	const {namePrefix, nameSuffix, nameRemove} = variant.inherits || {};
+	const name = typeof nameRemove === "string" && nameRemove ? String(base.name).replaceAll(nameRemove, "") : base.name;
+	const full = `${namePrefix || ""}${name}${nameSuffix || ""}`;
+	return full.trim() ? full : base.name;
+}
+
+/** The fields of a magic variant that change a value of the base item. The finished item does not have them. */
+const CHANGES = ["namePrefix", "nameSuffix", "nameRemove", "propertyAdd", "propertyRemove", "weightMult", "weightExpression", "valueMult", "valueExpression"];
+
+/** Apply these fields to an item that has the values of the variant already. A formula comes before a factor. */
+function applyChanges (item, inh) {
+	const changed = {};
+	for (const field of ["weight", "value"]) {
+		const factor = inh[`${field}Mult`];
+		const result = readFormula(inh[`${field}Expression`], item) ?? (inh[field] == null && typeof factor === "number" && typeof item[field] === "number" ? item[field] * factor : null);
+		const rounded = result === null ? NaN : Math.round(result * 100) / 100;
+		if (Number.isFinite(rounded) && rounded >= 0) changed[field] = rounded;
+	}
+	Object.assign(item, changed);
+	const listOf = v => (Array.isArray(v) ? v : []);
+	const [remove, add] = [listOf(inh.propertyRemove), listOf(inh.propertyAdd)];
+	if (remove.length || add.length) {
+		const uid = p => p?.uid || p;
+		const left = listOf(item.property).filter(p => !remove.includes(uid(p)));
+		item.property = [...left, ...add.filter(p => !left.some(l => uid(l) === uid(p)))];
+		if (!item.property.length) delete item.property;
+	}
+	for (const field of CHANGES) delete item[field];
+}
+
 /** The item as the data has it, or the own item of an entry. */
 function dataItem (idx, entry) {
 	if (!entry) return null;
@@ -68,15 +101,14 @@ function dataItem (idx, entry) {
 		if (!base || !variant) return null;
 		const inh = variant.inherits || {};
 		const merged = {...base, ...inh};
-		merged.name = `${inh.namePrefix || ""}${base.name}${inh.nameSuffix || ""}`;
+		merged.name = variantName(base, variant);
 		merged.source = inh.source || variant.source || base.source;
 		merged._baseKey = entKey(base.name, base.source);
 		merged._variantKey = lc(entry.variant);
 		// What the data check found in the variant goes to the sheet, as for an item.
 		if (variant._check) merged._check = [...(base._check || []), ...variant._check];
 		merged.entries = [...(base.entries || []), ...(inh.entries || []).map(e => (typeof e === "string" ? e.replace(/\{=(\w+)\}/g, (m, k) => String(merged[k] ?? m)) : e))];
-		delete merged.namePrefix;
-		delete merged.nameSuffix;
+		applyChanges(merged, inh);
 		return merged;
 	}
 	const item = getAnyItem(idx, entry.ref);
