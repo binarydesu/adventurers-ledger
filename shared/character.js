@@ -5,6 +5,7 @@ import {repairContainers} from "./engine/bags.js";
 import {CHECK_LIMIT} from "./engine/concentration.js";
 import {cleanWeight} from "./engine/own-items.js";
 import {ACTION_TYPES} from "./engine/actions.js";
+import {counterOwner} from "./engine/counters.js";
 import {FAVORITE_RE} from "./engine/favorites.js";
 import {cleanCrest} from "./crest.js";
 import {PICTURES, cleanAvatar} from "./avatar.js";
@@ -432,9 +433,13 @@ function validateEffect (e, path) {
 /** Whether the character still has what a counter of the play state belongs to. Counters of the rules always count. */
 function hasOwner (char) {
 	const ids = list => new Set((Array.isArray(list) ? list : []).map(e => e?.id));
-	const [items, own, companions, effects] = [ids(char.inventory), ids(char.customResources), ids(char.companions), ids(char.effects)];
+	const [companions, effects] = [ids(char.companions), ids(char.effects)];
+	const owners = {item: ids(char.inventory), custom: ids(char.customResources)};
 	return {
-		resource: key => (key.startsWith("item:") ? items.has(key.slice(5)) : key.startsWith("custom:") ? own.has(key.slice(7)) : true),
+		resource: key => {
+			const owner = counterOwner(key);
+			return !owner || owners[owner.type].has(owner.id);
+		},
 		companion: id => companions.has(id),
 		effect: id => effects.has(id),
 	};

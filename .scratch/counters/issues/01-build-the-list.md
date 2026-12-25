@@ -1,6 +1,6 @@
 # Counters: build the list in a module of its own (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -32,3 +32,8 @@ module gets plain values. `evaluate.js` collects these values and puts the resul
 The line numbers are for commit `a77d2c8`.
 
 ## Comments
+
+2026-12-25:
+
+- `shared/engine/counters.js` builds the list. 4000 random characters with synthetic data have the same result as before.
+- Nobody compared the sheets with a 5etools copy yet, because this environment has no copy.

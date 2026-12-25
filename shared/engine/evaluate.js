@@ -7,7 +7,7 @@ import {ABILITIES, SKILLS, abilityMod, profBonus, entKey, parseUid, progressionA
 import {classKey, subclassKey, getClassFeature, getSubclassFeature, getEntity, flexibleAbility} from "./data-index.js";
 import {makeSourceFilter, fitsRuleset, spellFitsRuleset} from "./sources.js";
 import {scrollLevel, scrollInfo} from "./scrolls.js";
-import {RESOURCE_COLUMNS, FEATURE_RESOURCES, AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, CRITICAL_FEATURES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
+import {AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, CRITICAL_FEATURES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
 import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems, meleeOnlyMastery, isRangedWeapon, attunementLimit, itemLabel} from "./items.js";
 import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js";
 import {allowsSlots, grantUsage, parseAttachedSpells, prepareRule, ritualRule} from "./spell-list.js";
@@ -15,7 +15,7 @@ import {classDice} from "./class-dice.js";
 import {settleVariant, speciesTraits, speciesVariants, withoutVariantOptions, variantOfOptions} from "./species.js";
 import {textGrants} from "./text-grants.js";
 import {actionItems, actionList, rowResources, spellActions, standardActions} from "./actions.js";
-import {chargeId, itemCharges} from "./charges.js";
+import {buildCounters, chargeId} from "./counters.js";
 import {packParts} from "./packs.js";
 import {healingDice, weaponAmmo} from "./consumables.js";
 import {activeEffects, conditionRules, effectValues, rollMods} from "./roll-mods.js";
@@ -1699,7 +1699,11 @@ export class Evaluation {
 		const spellcasting = this.computeSpellcasting(ctx, d20Penalty);
 		const scrolls = this.scrollInfos(spellcasting, {jack, itemCheckBonus, d20Penalty, arcana: skills.arcana?.total ?? this.mod.int});
 		const attacks = this.computeAttacks(ctx, d20Penalty);
-		const resources = this.computeResources(ctx);
+		const resources = buildCounters({
+			ruleset, mod: this.mod, pb, totalLevel: this.totalLevel,
+			classes: this.classOrder.map(ck => ({key: ck, level: this.classLevels.get(ck), cls: this.idx.classes.get(ck), subclass: this.subclassByClass.get(ck)?.sc})),
+			features: this.named, granted: this.spellGrants, inventory: this.inventory, own: this.char.customResources || [],
+		});
 
 		const classes = this.classOrder.map(ck => {
 			const cls = this.idx.classes.get(ck);
@@ -2168,76 +2172,6 @@ export class Evaluation {
 		if (t !== "M") return false;
 		if (this.ruleset === "2024") return item.weaponCategory === "simple" || (item.weaponCategory === "martial" && props.includes("L"));
 		return (item.weaponCategory === "simple" && !props.includes("2H") && !props.includes("H")) || lc(item.name) === "shortsword";
-	}
-
-	computeResources (ctx) {
-		const out = [];
-		const seen = new Set();
-		const add = (id, name, max, recharge, origin, owner = "") => {
-			const nameKey = `${lc(name)}|${owner}`;
-			if (!max || seen.has(id) || (owner && seen.has(nameKey))) return;
-			seen.add(id);
-			if (owner) seen.add(nameKey);
-			out.push({id, name, max, recharge, origin});
-		};
-		// Class table columns
-		for (const ck of this.classOrder) {
-			const cls = this.idx.classes.get(ck);
-			const cl = this.classLevels.get(ck);
-			const groups = [...(cls.classTableGroups || [])];
-			const sc = this.subclassByClass.get(ck)?.sc;
-			for (const g of sc?.subclassTableGroups || []) groups.push(g);
-			for (const g of groups) {
-				(g.colLabels || []).forEach((label, ci) => {
-					const name = stripTags(label);
-					const def = RESOURCE_COLUMNS[lc(name)];
-					if (!def) return;
-					const row = (g.rows || g.rowsSpellProgression || [])[cl - 1];
-					const cell = row?.[ci];
-					const text = typeof cell === "string" ? cell : typeof cell?.value === "string" ? cell.value : "";
-					const recharge = typeof def.recharge === "object" ? def.recharge[this.ruleset] : def.recharge;
-					if (/unlimited/i.test(text)) {
-						out.push({id: `res:${ck}:${slug(name)}`, name, max: 0, unlimited: true, recharge, origin: {type: "class", name: cls.name}});
-						seen.add(`${lc(name)}|${ck}`);
-						return;
-					}
-					const n = typeof cell === "number" ? cell : typeof cell === "string" ? parseInt(cell, 10) : cell?.value;
-					if (!Number.isFinite(n) || n <= 0) return;
-					add(`res:${ck}:${slug(name)}`, name, n, recharge, {type: "class", name: cls.name}, ck);
-				});
-			}
-		}
-		// Feature-based
-		for (const n of this.named) {
-			for (const rule of FEATURE_RESOURCES) {
-				if (!matchesRule(rule, {name: n.name, cls: n.cls, ruleset: this.ruleset, origin: n.origin})) continue;
-				const cl = n.classKey ? this.classLevels.get(n.classKey) || 0 : this.totalLevel;
-				const max = rule.uses(cl, ctx);
-				const recharge = typeof rule.recharge === "function" ? rule.recharge(cl) : rule.recharge;
-				add(`res:${slug(rule.label || rule.feature)}:${n.classKey || n.origin}`, rule.label || rule.feature, max, recharge, {type: n.origin, name: n.name}, n.classKey || "");
-				break;
-			}
-		}
-		// Innate spells with limited uses
-		for (const g of this.spellGrants) {
-			if (g.kind !== "innate" || !g.uses?.per || g.uses.per === "resource") continue;
-			const recharge = g.uses.per === "rest" ? "short" : "long";
-			add(`res:spell:${slug(g.key)}`, `${g.name}`, g.uses.count || 1, recharge, {type: g.origin?.type, name: g.origin?.name, spell: g.key});
-		}
-		// Charges of items. Two items of one name get a number, like two bags.
-		const charged = this.inventory.map(i => ({...i, charges: itemCharges(i.entry, i.item)})).filter(i => i.charges);
-		for (const i of charged) {
-			const label = itemLabel(i.item);
-			const same = charged.filter(x => itemLabel(x.item) === label);
-			const name = same.length > 1 ? `${label} (${same.indexOf(i) + 1})` : label;
-			const {max, recharge, amount} = i.charges;
-			out.push({id: chargeId(i.entry.id), name, max, recharge, ...(amount ? {amount} : {}), origin: {type: "item", name: label, entryId: i.entry.id}});
-		}
-		// Custom
-		for (const r of this.char.customResources || []) {
-			if (r && r.id && r.name) add(`custom:${r.id}`, String(r.name).slice(0, 60), clampInt(r.max, 1, 999, 1), ["short", "long", "short1", "none"].includes(r.recharge) ? r.recharge : "long", {type: "custom"});
-		}
-		return out;
 	}
 }
 

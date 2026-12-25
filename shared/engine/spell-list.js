@@ -3,7 +3,7 @@
 // numbers. The client turns them into text. The data is untrusted, so every field is checked.
 import {ABILITIES, stripTags} from "../util.js";
 import {canRitual} from "./casting.js";
-import {chargeId} from "./charges.js";
+import {chargeId} from "./counters.js";
 
 // -------------------------------------------------------------------------------------------------
 // Casting time

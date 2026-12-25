@@ -3,7 +3,7 @@ import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {itemCharges, rechargeAmount} from "../../shared/engine/charges.js";
+import {itemCharges, rechargeAmount} from "../../shared/engine/counters.js";
 import {dayRolls, restState} from "../../shared/engine/rest.js";
 import {applyCast, castChoices, defaultChoice} from "../../shared/engine/casting.js";
 import {spellBoxes} from "../../shared/engine/spell-list.js";

@@ -47,7 +47,7 @@ In the static edition and in the hosted edition, step 6 runs in the same tab, st
 | `processInventory` | Find the items and the ones that are active |
 | `computeAbilities`, `checkBaseScores`, `checkPrereqs` | Final ability scores and the warnings about them |
 | `collectNamedEffects`, `addTextEffects`, `computeProficiencyPools` | Match features with the curated rules |
-| `computeSheet` | Armor class, attacks, spells, resources and all other numbers |
+| `computeSheet` | Armor class, attacks, spells, resources and all other numbers. `shared/engine/counters.js` builds the list of the resources. |
 
 Three methods occur everywhere:
 
@@ -80,7 +80,7 @@ Write the test first, and see it fail. All tests use the synthetic data of `test
 
 1. Reproduce it in a unit test. `test/unit/engine.test.js` has examples. `fixtureIndex()` in `test/helpers.mjs` gives the test data.
 2. Find out which of the three places above must know the rule.
-3. For a feature that the data has only as text, add one row to a table in `curated.js`. `FLAT_EFFECTS` has fixed bonuses, `FEATURE_RESOURCES` has counters, and `AC_FORMULAS` has armor class. Set `ruleset` if the rule differs between 2014 and 2024.
+3. For a feature that the data has only as text, add one row to a table in `curated.js`. `FLAT_EFFECTS` has fixed bonuses, `FEATURE_RESOURCES` has counters, and `AC_FORMULAS` has armor class. Only `shared/engine/counters.js` reads `FEATURE_RESOURCES` and `RESOURCE_COLUMNS`. Its tests are in `test/unit/counters.test.js`, and they need no index. Set `ruleset` if the rule differs between 2014 and 2024.
 4. If you have a 5etools copy, run `npm run test:realdata`.
 
 To see the result of the engine without the app, save this as `try.mjs` in the main folder and run `node try.mjs`. Do not commit the file.

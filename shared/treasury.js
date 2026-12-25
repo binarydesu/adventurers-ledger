@@ -3,7 +3,7 @@
 // All input is untrusted: the parse functions accept only known keys and fixed limits.
 
 import {repairContainers} from "./engine/bags.js";
-import {chargeId} from "./engine/charges.js";
+import {chargeId} from "./engine/counters.js";
 import {cleanWeight, isChanged} from "./engine/own-items.js";
 
 export const COINS = Object.freeze(["cp", "sp", "ep", "gp", "pp"]);
