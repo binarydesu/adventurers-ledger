@@ -1,6 +1,6 @@
 # The species view shows "fly true ft." (XS)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -34,3 +34,5 @@ as `canHover`.
 2026-12-25:
 
 - This finding comes from the work on `.scratch/evaluate-audit/issues/21-hover-counts-as-a-speed.md`.
+- Done: `speedText` is now in `client/src/lib/speed.js` and has a unit test. It does not show the condition of a speed.
+- With the official data, only the 16 entries of this ticket have a new text.

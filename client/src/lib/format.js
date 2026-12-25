@@ -91,11 +91,6 @@ export function plusMinus (n) {
 	return fmtMod(n);
 }
 
-export function speedText (speed) {
-	if (!speed) return "";
-	return Object.entries(speed).filter(([, v]) => v).map(([k, v]) => (k === "walk" ? `${v} ft.` : `${k} ${v} ft.`)).join(", ");
-}
-
 export function coinsText (c) {
 	return ["pp", "gp", "ep", "sp", "cp"].filter(k => c?.[k]).map(k => `${c[k]} ${k}`).join(" ") || "0 gp";
 }

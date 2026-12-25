@@ -5,7 +5,8 @@ import {Entries, RenderString, FIVETOOLS_PAGES, safeHttpUrl} from "./Entries.jsx
 import {useT} from "../i18n/index.js";
 import {Modal, SourceBadge} from "./ui.jsx";
 import {useApp} from "../lib/app.jsx";
-import {spellLevelSchool, spellTime, spellRange, spellComponents, spellDuration, itemTypeLine, damageType, speedText} from "../lib/format.js";
+import {spellLevelSchool, spellTime, spellRange, spellComponents, spellDuration, itemTypeLine, damageType} from "../lib/format.js";
+import {speedText} from "../lib/speed.js";
 import {picturesFor} from "../lib/pictures.js";
 import {stripTags} from "@shared/util.js";
 
@@ -127,7 +128,7 @@ export function entityFacts (kind, e) {
 		if (pre) meta.push(["Prerequisite", pre]);
 		if (e.ability) meta.push(["Ability", abilityText(e.ability)]);
 	} else if (kind === "race" || kind === "subrace") {
-		meta.push(["Size", (e.size || []).join(" or ")], ["Speed", typeof e.speed === "number" ? `${e.speed} ft.` : speedText(e.speed)]);
+		meta.push(["Size", (e.size || []).join(" or ")], ["Speed", speedText(e.speed)]);
 		if (e.darkvision) meta.push(["Darkvision", `${e.darkvision} ft.`]);
 		if (e.ability) meta.push(["Ability Scores", abilityText(e.ability)]);
 		if (e.skillProficiencies) meta.push(["Skills", profList(e.skillProficiencies)]);
