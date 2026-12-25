@@ -1,6 +1,6 @@
 # Some fields of a magic variant have no effect (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -37,3 +37,5 @@ Result: "Plate Armor Barding" with the weight and the value of the armor. Its va
 
 - Checked with a local 5etools copy, version 2.42.0.
 - This finding comes from the work on `.scratch/homebrew/issues/01-magic-variants-disappear.md`.
+- `shared/engine/item-formula.js` reads a formula with numbers, `weight`, `value` and + - * /. It reads no other formula, and the data check then gives a note.
+- Two more official variants have a `valueExpression`. Their value is now correct too.

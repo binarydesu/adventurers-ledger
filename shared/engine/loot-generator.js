@@ -3,7 +3,7 @@
 // can change all of it.
 import {entKey} from "../util.js";
 import {cryptoRandInt, rollDice} from "../dice.js";
-import {resolveItem} from "./items.js";
+import {resolveItem, variantName} from "./items.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -51,7 +51,7 @@ function byFullName (idx, ruleset, name) {
 		const core = ruleset === "2024" ? "xdmg" : "dmg";
 		for (const [key, variant] of idx.magicvariants) {
 			if (!key.endsWith(`|${core}`)) continue;
-			for (const base of basesFor(idx, variant, ruleset)) names.set(lc(`${variant.inherits?.namePrefix || ""}${base.name}${variant.inherits?.nameSuffix || ""}`), {variant: key, base: entKey(base.name, base.source)});
+			for (const base of basesFor(idx, variant, ruleset)) names.set(lc(variantName(base, variant)), {variant: key, base: entKey(base.name, base.source)});
 		}
 		have.set(ruleset, names);
 	}

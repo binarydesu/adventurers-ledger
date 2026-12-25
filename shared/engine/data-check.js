@@ -14,6 +14,7 @@
 
 import {ABILITIES, DAMAGE_TYPES, SKILLS, entKey, parseUid} from "../util.js";
 import {classFeatureId, parseClassFeatureRef, parseSubclassFeatureRef, sourceOf, subclassFeatureId} from "./data-index.js";
+import {readFormula} from "./item-formula.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 const isObj = v => Boolean(v) && typeof v === "object" && !Array.isArray(v);
@@ -471,8 +472,15 @@ const KNOWN_FIELDS = new Set([
 	..."atomicPackContents barDimensions bonusProficiencyBonus bonusSavingThrowConcentration bonusSpellDamage capCargo capPassenger carryingCapacity classFeatures crew crewMax crewMin critThreshold curse customProperties detail1 detail2 dexterityMax firearm focus grantsLanguage grantsProficiency hasRefs poison poisonTypes reach reqAttuneAlt reqAttuneTags scfType seeAlsoDeck seeAlsoVehicle sentient shippingCost staff stealth tattoo tier travelCost valueRarity vehAc vehDmgThresh vehHp vehSpeed weightNote wondrous".split(" "),
 	..."armor arrow axe bolt bow bulletFirearm bulletSling cellEnergy club crossbow currencyConversion dagger hammer lance mace needleBlowgun net polearm rapier reload spear sword weapon".split(" "),
 ]);
+/** A formula that the app can read, with any values in the item. */
+const formula = (v, note) => {
+	if (v == null || readFormula(v, {weight: 1, value: 1}) !== null) return v;
+	note("value", v);
+	return undefined;
+};
+const CHANGES = {nameRemove: plain, propertyAdd: list(textOrMap), propertyRemove: list(textOrMap), weightMult: number, valueMult: number, weightExpression: formula, valueExpression: formula};
 /** A magic variant gives the fields of `inherits` to an item, so they have the same rules. */
-FORMS.magicvariant = forms({...COMMON, type: plain, requires: list(map), excludes: map, inherits: forms({...COMMON, ...ITEM, namePrefix: plain, nameSuffix: plain, source: plain})});
+FORMS.magicvariant = forms({...COMMON, type: plain, requires: list(map), excludes: map, inherits: forms({...COMMON, ...ITEM, ...CHANGES, namePrefix: plain, nameSuffix: plain, source: plain})});
 const VARIANT_FIELDS = new Set("ammo barding excludes inherits lootTables namePrefix nameRemove nameSuffix propertyAdd propertyRemove requires valueExpression valueMult weightExpression weightMult".split(" "));
 const isKnownField = (k, kind) => KNOWN_FIELDS.has(k) || k.startsWith("_") || k.startsWith("foundry") || (kind === "magicvariant" && VARIANT_FIELDS.has(k));
 

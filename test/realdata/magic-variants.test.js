@@ -35,3 +35,27 @@ test("the variants that copy another one have its fields, and each variant keeps
 		for (const {base, item} of items) assert.deepEqual([item.name, item.source, item.rarity], [`${done.inherits.namePrefix}${base.name}${done.inherits.nameSuffix}`, v.source, v._copy._mod["inherits.rarity"].value]);
 	}
 });
+
+test("the fields that change a value of the base item have an effect, and the other variants keep its values", opts, async () => {
+	const {idx} = await load();
+	const seen = new Set();
+	for (const variant of idx.magicvariants.values()) {
+		const inh = variant.inherits;
+		for (const {base, item} of itemsOf(idx, variant)) {
+			const what = `${item.name} (${variant.name})`;
+			const start = inh.nameRemove ? base.name.replaceAll(inh.nameRemove, "") : base.name;
+			assert.equal(item.name, `${inh.namePrefix || ""}${start}${inh.nameSuffix || ""}`, what);
+			for (const field of ["weight", "value"]) {
+				const m = /^\[\[baseItem\.\w+\]\] ([*+]) (\d+)$/.exec(inh[`${field}Expression`] || "");
+				assert.equal(Boolean(inh[`${field}Expression`]), Boolean(m), `the data has only formulas that this test knows (${what})`);
+				const from = inh[field] ?? base[field];
+				const want = m && typeof from === "number" ? (m[1] === "*" ? from * m[2] : from + Number(m[2])) : from;
+				assert.equal(item[field], want, `${field} of ${what}`);
+				if (m) seen.add(`${field}${m[1]}`);
+			}
+			assert.deepEqual(item.property, inh.propertyAdd ? [...(base.property || []), ...inh.propertyAdd] : inh.property || base.property, what);
+			if (inh.propertyAdd) seen.add("property");
+		}
+	}
+	assert.deepEqual([...seen].sort(), ["property", "value*", "value+", "weight*"]);
+});
