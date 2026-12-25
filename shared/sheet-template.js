@@ -8,7 +8,7 @@
 import {ABILITIES, fmtMod, displayName, stripTags, summarizeEntries, DMG_TYPE_CODES} from "./util.js";
 import {readPdfForm, fillPdfForm} from "./pdf-form.js";
 import {winAnsi, wrap} from "./pdf.js";
-import {spellRange, spellDuration} from "./sheet-pdf.js";
+import {WEAPON_TEXT, spellRange, spellDuration} from "./sheet-pdf.js";
 
 /** The publisher's own download of the sheet. The app links to it and never loads or ships it. */
 export const OFFICIAL_SHEET_URL = "https://media.dndbeyond.com/compendium-images/free-rules/downloads/2024-character-sheet.pdf";
@@ -147,7 +147,7 @@ const object = v => (v && typeof v === "object" ? v : {});
 const cut = (v, n = 80) => winAnsi(typeof v === "string" ? stripTags(v) : v, n).trim();
 const signed = v => (isNum(v) ? fmtMod(v) : "");
 const numberText = v => (isNum(v) ? String(v) : "");
-const joinNames = values => [...new Set(list(values).map(v => cut(displayName(typeof v === "string" ? v : v?.name), 60)).filter(Boolean))].join(", ");
+const joinNames = (values, max = 60) => [...new Set(list(values).map(v => cut(displayName(typeof v === "string" ? v : v?.name), max)).filter(Boolean))].join(", ");
 
 const SIZES = {T: "Tiny", S: "Small", M: "Medium", L: "Large", H: "Huge", G: "Gargantuan"};
 const big = value => ({text: value, maxSize: 18, align: 1});
@@ -281,7 +281,7 @@ export function officialSheetValues ({char, result, idx, t, form}) {
 	const armor = list(proficiencies.armor);
 	for (const [kind, name] of Object.entries(FIELDS.armorTraining)) values[name] = armor.includes(kind);
 	const masteries = joinNames(s.masteries);
-	values[FIELDS.weaponProficiencies] = block([joinNames([...list(proficiencies.weapons), ...list(proficiencies.weaponNames)]), masteries ? `${t("pdf.official.mastery")}: ${masteries}` : ""].filter(Boolean).join("\n"));
+	values[FIELDS.weaponProficiencies] = block([joinNames([...list(proficiencies.weapons), ...list(proficiencies.weaponNames)], WEAPON_TEXT), masteries ? `${t("pdf.official.mastery")}: ${masteries}` : ""].filter(Boolean).join("\n"));
 	values[FIELDS.toolProficiencies] = block(joinNames(proficiencies.tools));
 	values[FIELDS.languages] = block(joinNames(proficiencies.languages), 8);
 

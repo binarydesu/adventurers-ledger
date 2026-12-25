@@ -7,6 +7,7 @@ import {fighter} from "../sheet-characters.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {readPdfForm} from "../../shared/pdf-form.js";
 import {FIELDS, templateFields, fillOfficialSheet, officialSheetValues} from "../../shared/sheet-template.js";
+import {buildSheetPdf} from "../../shared/sheet-pdf.js";
 import {t} from "../../client/src/i18n/index.js";
 
 let idx;
@@ -53,4 +54,35 @@ test("official sheet: broken lists change nothing", async () => {
 		const {text} = await traitsOf({resist: bad, immune: bad, conditionImmune: bad});
 		assert.ok(text.endsWith(plain.text), JSON.stringify(bad));
 	}
+});
+
+/** The class of a hero whose only weapon proficiency is this one, and the text of the PDF without the line breaks. */
+function withWeapons (weaponProficiencies) {
+	const own = {...idx, classes: new Map(idx.classes)};
+	const cls = idx.classes.get("fighter|tst");
+	own.classes.set("fighter|tst", {...cls, startingProficiencies: {...cls.startingProficiencies, weaponProficiencies}});
+	const char = {...fighter(), inventory: []};
+	const result = evaluate(char, own);
+	const pdf = Buffer.from(buildSheetPdf({char, result, idx: own, t})).toString("latin1");
+	const text = [...pdf.matchAll(/\(([^()]*)\) Tj/g)].map(m => m[1].replace(/\\(\d{3})/g, (_, code) => String.fromCharCode(parseInt(code, 8))).trim()).join(" ");
+	return {char, own, result, text};
+}
+
+const FILTER = {all: {fromFilter: "type=simple weapon;martial weapon|property=ammunition;finesse;two-handed"}};
+const NAMED = "Simple and Martial Weapons (Ammunition or Finesse or Two-handed)";
+
+test("a long weapon proficiency is complete in the PDF and on the official sheet", async () => {
+	const {char, own, result, text} = withWeapons([FILTER]);
+	assert.ok(text.includes(NAMED), text);
+	const {values} = officialSheetValues({char, result, idx: own, t, form: await readPdfForm(template())});
+	assert.ok(values[FIELDS.weaponProficiencies].text.includes(NAMED), values[FIELDS.weaponProficiencies].text);
+});
+
+test("a proficiency from untrusted data still has a limit", () => {
+	const longest = (part, text) => Math.max(...[...text.matchAll(new RegExp(`${part}+`, "g"))].map(m => m[0].length));
+	const {char, own, result} = withWeapons([]);
+	const names = ["q".repeat(5000)];
+	const pdf = Buffer.from(buildSheetPdf({char, idx: own, t, result: {...result, sheet: {...result.sheet, proficiencies: {...result.sheet.proficiencies, weaponNames: names, tools: ["zz".repeat(5000)]}}}})).toString("latin1");
+	assert.ok(pdf.split("q").length <= 161, "weapons");
+	assert.ok(longest("z", pdf) <= 40, "tools");
 });
