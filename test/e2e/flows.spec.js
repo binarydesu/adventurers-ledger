@@ -1560,6 +1560,39 @@ test("party settings: the DM chooses a variant of the rules, and every sheet of 
 	}
 });
 
+test("party settings: a book adds its skills to every sheet, and a new character takes one in the place of another", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const call = async (method, path, data) => (await page.request[method](`/api${path}`, {headers, data})).json();
+	const skill = [["Cooking", "wis"], ["Harvesting", "dex"]].map(([name, ability]) => ({name, source: "Arcadia11", ability, entries: ["x"]}));
+	const {homebrew} = await call("post", "/homebrew", {name: "Kitchen Test", json: JSON.stringify({_meta: {sources: [{json: "Arcadia11", abbreviation: "KT", full: "Kitchen Test"}], edition: "one"}, skill})});
+	const {party} = await call("post", "/parties", {name: "Kitchen Group", ruleset: "2024"});
+	const {character} = await call("post", "/characters", {data: {schema: 1, name: "Kitchen Hero", ruleset: "2024", species: {key: "testling|tst"}, background: {key: "sentinel|tst"}, levels: [{class: "fighter|tst", hp: 10}]}});
+	await call("post", "/parties/join", {partyId: party.id, characterId: character.id});
+	const skills = page.locator(".skill-list li");
+	try {
+		await expect.poll(async () => (await (await page.request.get("/api/data/compendium")).text()).includes("Harvesting")).toBe(true);
+		await page.goto(`/#/party/${party.id}/settings`);
+		await page.reload();
+		const list = page.getByLabel("Skills", {exact: true});
+		await expect(list.locator("option")).toHaveText(["None - the standard rules", "Arcadia Issue 11"]);
+		await list.selectOption({label: "Arcadia Issue 11"});
+		await page.getByRole("button", {name: "Save", exact: true}).click();
+		await expect(page.getByText("Saved").first()).toBeVisible();
+		await page.goto(`/#/c/${character.id}/sheet`);
+		await expect(skills.filter({hasText: "Cooking"})).toBeVisible();
+		await expect(skills.filter({hasText: "Athletics"}).getByTitle("Proficient")).toHaveCount(1);
+		await page.goto(`/#/c/${character.id}/build/background`);
+		await page.locator(".choice[data-choice='bg:skill:swap:athletics']").getByRole("button", {name: "Cooking"}).click();
+		await page.goto(`/#/c/${character.id}/sheet`);
+		await expect(skills.filter({hasText: "Cooking"}).getByTitle("Proficient")).toHaveCount(1);
+		await expect(skills.filter({hasText: "Athletics"}).getByTitle("Proficient")).toHaveCount(0);
+	} finally {
+		await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers});
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+		await page.request.delete(`/api/characters/${character.id}`, {headers});
+	}
+});
+
 test("builder: a species from a list of traits, and options from the game master", async () => {
 	const headers = {"X-Requested-With": "ledger"};
 	const trait = (name, text) => ({name, source: "KinBook", featureType: ["KIN"], entries: [text]});

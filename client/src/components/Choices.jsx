@@ -281,7 +281,7 @@ export function ChoiceCard ({choice, char, onChange, sourcePolicy}) {
 			<span className="choice__origin">{originLabel(t, choice.origin)}</span>
 			<CompareButton title={t(choice.labelKey, choice.params)} options={comparable.options} current={chosen[0]} chosen={chosen} entityOf={comparable.entityOf}
 				onChoose={count > 1 && chosen.length >= count ? null : fromCompare} />
-			<DiceButton onClick={() => onChange(fill(char, idx, {ids: [choice.id], sourcePolicy}).char)} />
+			{choice.optional ? null : <DiceButton onClick={() => onChange(fill(char, idx, {ids: [choice.id], sourcePolicy}).char)} />}
 		</div>
 		<ChoiceHelp help={choice.help} />
 		{body}

@@ -252,10 +252,18 @@ export const OPTIONAL_FEATURE_REPLACES = {
 	"blessed strikes|tce": ["Divine Strike", "Potent Spellcasting"],
 };
 
+// The classes that can choose the skills of Dark Matter.
+const DARK_MATTER_DATA = ["alchemist", "bard", "channeler", "rogue", "sorcerer", "warlock", "warmage", "witch", "wizard"];
+const DARK_MATTER_TECHNOLOGY = [...DARK_MATTER_DATA, "craftsman", "fighter", "gunslinger", "paladin", "ranger"];
+const DARK_MATTER_CLASSES = {data: DARK_MATTER_DATA, piloting: [...DARK_MATTER_TECHNOLOGY, "barbarian", "monk", "warden"], technology: DARK_MATTER_TECHNOLOGY};
+
 /**
  * Skills of a book that the DM can choose for a party, see `shared/variants.js`. Key: the source of the book in lower
- * case. The data of the book has the new skills, but only its text says which standard skills they replace. `instead`: a skill and the ones
- * that take its place. `without`: skills that the variant does not use. `abilities`: skills with another ability.
+ * case. The data of the book has the new skills, but only its text says which standard skills they replace. A book
+ * without other fields only adds its skills. `instead`: a skill and the ones that take its place. `without`: skills that
+ * the variant does not use. `abilities`: skills with another ability. `classes`: a skill and the names of the classes
+ * that can choose it at level 1. `swaps`: skills that a new character can take in the place of a skill of its class or
+ * background. `forTools`: a tool, and the skills that can take its place.
  */
 export const SKILL_VARIANTS = {
 	__proto__: null,
@@ -263,4 +271,10 @@ export const SKILL_VARIANTS = {
 		name: "The Lord of the Rings Roleplaying",
 		instead: {history: ["old lore"], survival: ["explore", "hunting", "travel"]}, without: ["arcana", "religion"], abilities: {medicine: "int"},
 	},
+	ccg: {name: "Crystalpunk Campaign Guide", instead: {survival: ["navigation"], "animal handling": ["streetwise"]}},
+	darkmatter: {name: "Dark Matter (2014)", classes: DARK_MATTER_CLASSES},
+	darkmatter24: {name: "Dark Matter (2024)", classes: DARK_MATTER_CLASSES},
+	neonodyssey: {name: "Neon Odyssey"},
+	obojimatallgrass: {name: "Obojima: Tales from the Tall Grass"},
+	arcadia11: {name: "Arcadia Issue 11", swaps: ["cooking", "harvesting"], forTools: {__proto__: null, "cook's utensils": ["cooking"]}},
 };

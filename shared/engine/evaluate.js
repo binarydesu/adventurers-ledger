@@ -533,6 +533,10 @@ export class Evaluation {
 		}
 		if (!obj || typeof obj !== "object") return;
 		const grant = v => this.grantProficiency(kind, v);
+		// What the variant of the party adds for a new character: skills of its class, and skills in the place of others.
+		const ofClass = kind === "skill" && idPrefix.endsWith(":class");
+		const swaps = ofClass || (kind === "skill" && origin?.type === "background") ? this.skills.swaps : [];
+		const added = ofClass ? [...swaps, ...this.skills.ofClass(origin.name)] : swaps;
 		let n = 0;
 		const pick = (labelKey, count, options) => {
 			const id = `${idPrefix}:${kind}:${n++}`;
@@ -543,7 +547,7 @@ export class Evaluation {
 			if (k === "choose") {
 				const from = (v.from || []).map(x => lc(String(x).split("|")[0]));
 				const count = v.count || 1;
-				if (kind === "skill") pick("choice.skills", count, this.skillOptions(from.includes("anyskill") ? null : from));
+				if (kind === "skill") pick("choice.skills", count, this.skillOptions(from.includes("anyskill") ? null : [...from, ...added]));
 				else if (kind === "weapon" && v.fromFilter) pick("choice.weapon", count, this.weaponFilterOptions(v.fromFilter, `${idPrefix}:${kind}:${n}`));
 				else pick(`choice.${kind}`, count, from.map(x => ({value: x, label: displayName(x)})));
 			} else if (k === "any" || k === "anySkill") {
@@ -571,7 +575,13 @@ export class Evaluation {
 				// The variant of the party has no such skill. The player chooses among the ones in its place, or any other one.
 				const instead = this.skills.all(k);
 				(this.choose({id: `${idPrefix}:skill:instead:${slug(k)}`, type: "pick", labelKey: "choice.skills", params: {count: 1}, count: 1, options: this.skillOptions(instead.length ? instead : null), origin}) || []).forEach(grant);
-			} else if (v === true || typeof v === "number") grant(k);
+			} else if (v === true || typeof v === "number") {
+				const name = lc(k.split("|")[0]);
+				const instead = kind === "tool" ? this.skills.forTool(name) : swaps;
+				const [skill] = (instead.length && this.choose({id: `${idPrefix}:${kind}:swap:${slug(name)}`, type: "pick", labelKey: "choice.skillSwap", params: {name: displayName(name)}, count: 1, options: this.skillOptions(instead), optional: true, origin})) || [];
+				if (skill) this.addSkill(skill);
+				else grant(k);
+			}
 		}
 	}
 
