@@ -1,6 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-25)
+
+**In short**
+
+- The monster list has the filters of the 5etools bestiary, in the encounter planner, for Wild Shape and for companions.
+- A star marks favorite monsters. A druid assumes a favorite form with one click.
+- The box "Actions" separates "Action", "Bonus Action" and "Reaction" clearly. "Initiative" and "Notes" stand beside the tabs of the party page.
+- Hosted edition: a new player who opens an invite link can take over the rules data and the homebrew of the DM with one click.
+- Hosted edition: the rules data can come from an address with a login (Basic Auth).
+
+If you are the DM in the hosted edition, look at this point: whoever has your invite link can see the address of your rules data and your homebrew files. This is on by default, also for parties that you have already. The checkbox "New players can use my rules data and my homebrew" below the invite link switches it off. The app never sends your login to the players.
+
+Before you update a server, download a backup or copy the storage folder. Restart the server after the update, and reload each open page.
 
 **Added**
 
