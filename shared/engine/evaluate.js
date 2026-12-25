@@ -1401,11 +1401,17 @@ export class Evaluation {
 				const origin = {type: "optionalfeature", name: of.name, pool: pool.name, from: pool.origin};
 				const P = `optf:${slug(key)}`;
 				this.gainOption(of, P, origin, {optionalfeature: true});
-				this.chooseProgressionFeats(of, P, {...origin, charLevel: Math.max(1, this.totalLevel)}, this.totalLevel, progression => progressionAt(progression, Math.max(1, this.totalLevel)));
-				// The id has the key and not the place in the list, so an Answer stays with its feature.
-				for (const op of of.optionalfeatureProgression || []) this.registerOptPool(op, `optf|${key}`, Math.max(1, this.totalLevel), origin);
+				this.openFromOption(of, key, P, origin);
 			});
 		}
+	}
+
+	/** The feat choices and the Pools that an optional feature opens. A later step reads both. */
+	openFromOption (of, key, idPrefix, origin) {
+		const level = Math.max(1, this.totalLevel);
+		this.chooseProgressionFeats(of, idPrefix, {...origin, charLevel: level}, this.totalLevel, progression => progressionAt(progression, level));
+		// The id has the key and not the place in the list, so an Answer stays with its feature.
+		for (const op of of.optionalfeatureProgression || []) this.registerOptPool(op, `optf|${key}`, level, origin);
 	}
 
 	/**
@@ -1435,7 +1441,9 @@ export class Evaluation {
 			.sort((a, b) => a.label.localeCompare(b.label)));
 		for (const key of options) {
 			const of = this.idx.optionalfeatures.get(key);
-			this.gainOption(of, `extra:${slug(key)}`, {type: "optionalfeature", name: of.name, from}, {optionalfeature: true});
+			const origin = {type: "optionalfeature", name: of.name, from};
+			this.gainOption(of, `extra:${slug(key)}`, origin, {optionalfeature: true});
+			this.openFromOption(of, key, `extra:${slug(key)}`, origin);
 		}
 		for (const key of open("extra:feats", "pool.extraFeats", "feat", e => e.featOptions(null, 20))) this.featQueue.push({key, originId: `extra:${slug(key)}`, origin: from, level: 20});
 	}
