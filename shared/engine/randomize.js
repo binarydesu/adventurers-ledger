@@ -3,7 +3,7 @@
 
 import {ABILITIES, STANDARD_ARRAY} from "../util.js";
 import {cryptoRandInt} from "../dice.js";
-import {prereqMetBySheet, backgroundFits} from "./evaluate.js";
+import {prereqMetBySheet, backgroundFits, isEpicBoon} from "./evaluate.js";
 import {makeSourceFilter, fitsRuleset} from "./sources.js";
 import {isOlderPrint, speciesFits} from "./species.js";
 
@@ -101,6 +101,9 @@ export function randomChoiceValue (c, res, primary, rand = cryptoRandInt) {
 			if (c.kind === "feat" && res.idx) {
 				const ok = c.options.filter(o => prereqMetBySheet(res.idx.feats.get(o.value)?.prerequisite, res.sheet, c.level));
 				if (ok.length) c = {...c, options: ok};
+				// The player can take another feat instead of an epic boon. A random character takes the epic boon.
+				const boons = isEpicBoon(c.origin?.feature) ? c.options.filter(o => res.idx.feats.get(o.value)?.category === "EB") : [];
+				if (boons.length) c = {...c, options: boons};
 			}
 			const asi = c.options.find(o => /^ability score improvement\|/.test(o.value));
 			if (asi && rand(10) <= 6) return asi.value;

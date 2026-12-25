@@ -337,9 +337,28 @@ export class Evaluation {
 	chooseProgressionFeats (ent, idPrefix, origin, level, at) {
 		for (const fp of ent.featProgression || []) {
 			for (let j = 0; j < at(fp.progression); ++j) {
-				this.chooseFeat({id: `${idPrefix}:fp:${slug(fp.name)}:${j}`, categories: fp.category, origin: {...origin, feature: fp.name}, level});
+				// In the 2024 rules, the "Epic Boon" feature of a class also lets the player take another feat.
+				const any = this.ruleset === "2024" && origin.type === "class" && isEpicBoon(fp.name);
+				const categories = any ? [...new Set([...(Array.isArray(fp.category) ? fp.category : []), ...this.anyFeatCategories(origin.charLevel)])] : fp.category;
+				this.chooseFeat({id: `${idPrefix}:fp:${slug(fp.name)}:${j}`, categories, origin: {...origin, feature: fp.name}, level});
 			}
 		}
+	}
+
+	/**
+	 * The categories of "any feat for which you qualify" in the 2024 rules: epic boons from character level 19, and the
+	 * fighting styles that a class of the character gives.
+	 */
+	anyFeatCategories (charLevel) {
+		const categories = [...(charLevel >= 19 ? ["EB"] : []), "G", "O"];
+		for (const ck of this.classOrder) {
+			const cls = this.idx.classes.get(ck);
+			for (const fp of cls?.featProgression || []) {
+				if (progressionAt(fp.progression, this.classLevels.get(ck) || 0) <= 0 || !Array.isArray(fp.category)) continue;
+				for (const cat of fp.category) if (/^FS/.test(cat) && !categories.includes(cat)) categories.push(cat);
+			}
+		}
+		return categories;
 	}
 
 	// ---------------------------------------------------------------------------------------------
@@ -1131,15 +1150,7 @@ export class Evaluation {
 		if (name === "ability score improvement") {
 			if (this.ruleset === "2024") {
 				// In the 2024 rules, this feature gives any feat that the character qualifies for, not only the one of the same name.
-				const categories = ["G", "O"];
-				for (const ck2 of this.classOrder) {
-					const c2 = this.idx.classes.get(ck2);
-					for (const fp of c2?.featProgression || []) {
-						if (progressionAt(fp.progression, this.classLevels.get(ck2) || 0) <= 0) continue;
-						for (const cat of fp.category || []) if (/^FS/.test(cat) && !categories.includes(cat)) categories.push(cat);
-					}
-				}
-				this.chooseFeat({id: `${P}:asi`, categories, origin: {...origin, feature: feat.name}, level: n});
+				this.chooseFeat({id: `${P}:asi`, categories: this.anyFeatCategories(n), origin: {...origin, feature: feat.name}, level: n});
 			} else {
 				const opts = [{value: "asi", label: "asi"}, ...this.featOptions(null, origin.charLevel, this.stored(`${P}:asi`)?.feat)];
 				const v = this.choose({id: `${P}:asi`, type: "asi", labelKey: "choice.asiOrFeat", origin: {...origin, feature: feat.name}, options: opts, level: n});
@@ -2452,6 +2463,9 @@ export function evaluate (char, idx, opts) {
 export {crToPb};
 
 const FEAT_CATEGORY_NAMES = new Map([["G", "General"], ["O", "Origin"], ["FS", "Fighting Style"], ["FS:P", "Fighting Style"], ["FS:R", "Fighting Style"], ["EB", "Epic Boon"], ["D", "Dragonmark"]]);
+
+/** Whether a class feature is the "Epic Boon" of the 2024 rules: an epic boon or another feat. */
+export const isEpicBoon = name => lc(name) === "epic boon";
 
 /**
  * The lowest character level at which a feat can be taken: the lowest level among its alternative

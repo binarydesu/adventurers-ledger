@@ -1,6 +1,6 @@
 # The epic boon at level 19 allows no other feat (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -40,3 +40,5 @@ are for commit `a77d2c8`.
 
 - This ticket comes from a review of all of `shared/engine/evaluate.js`.
 - The probe used synthetic data and is not in the repository. Nobody checked this with real data yet.
+- Both places now use one list of categories. The label names all of them.
+- A random character still takes an epic boon at level 19. Tests: `test/unit/epic-boon-choice.test.js`.
