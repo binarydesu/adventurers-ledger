@@ -1,6 +1,6 @@
 # A test of the static table can fail on a busy machine (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -28,3 +28,5 @@ message. On a busy machine, the message comes later, and the test fails.
 2026-12-25:
 
 - This finding comes from the work on `.scratch/evaluate-audit/issues/04-weapon-filter-with-two-properties.md`.
+- With load on all cores, the old test failed in 20 of 42 runs, and the new one in 0 of 83.
+- The last test of the file had the same fixed wait before the end of a line. It now waits for the end itself.
