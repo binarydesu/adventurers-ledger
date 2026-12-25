@@ -55,12 +55,6 @@ function ownVariant (raw, out) {
 	return kept;
 }
 
-/** A magic variant of a brew. The item shows the source in `inherits`, so this is a source of the same file too. */
-function variantOfBrew (v, own) {
-	const source = v.inherits?.source;
-	return source == null || own.has(lc(source)) ? v : {...v, inherits: {...v.inherits, source: v.source}};
-}
-
 // --- Subraces (port of 5etools Renderer.race._getMergedSubrace, MIT) ---------------------------------
 
 export function getSubraceName (raceName, subraceName) {
@@ -478,7 +472,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 	const safeBrews = [];
 	const ownSources = new Map(); // id of a brew -> its sources
 	/** An entry that comes from a brew entry, such as a version of it. It has a source of the same file, and it stays marked. */
-	const fromBrew = (child, {_brew, source}) => (_brew ? {...child, _brew, source: ownSources.get(_brew)?.has(lc(child.source)) ? child.source : source} : child);
+	const fromBrew = (child, {_brew, source}) => (_brew ? {...child, _brew, source: ownSources.get(_brew)?.has(typeof child.source === "string" ? lc(child.source) : "") ? child.source : source} : child);
 	const copiesOf = (list, ...rest) => resolveCopies(list, ...rest).map((e, i) => (list[i]._brew && e !== list[i] ? {...e, _brew: list[i]._brew, source: list[i].source} : e));
 	const clashes = new Map();
 	const brewImages = new BrewImages(imageHosts);
@@ -499,7 +493,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 		brewImages.localize(brew.data);
 		for (const prop of Object.keys(raw)) {
 			const list = brew.data?.[prop];
-			if (Array.isArray(list)) push(prop, list.filter(e => e && ownSet.has(lc(sourceOf(prop, e)))).map(e => (prop === "magicvariant" ? variantOfBrew(e, ownSet) : e)), brew.id);
+			if (Array.isArray(list)) push(prop, list.filter(e => e && ownSet.has(lc(sourceOf(prop, e)))), brew.id);
 		}
 		safeBrews.push(brew);
 	}

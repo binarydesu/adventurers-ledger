@@ -21,12 +21,12 @@ const data = {
 		{name: "Many", source: "OWN", entries: ["x"], _versions: [{name: "Many; One", source: "TST"}, {name: "Many; Two", source: "OWN2"}, {name: "Many; Three", source: "OWN", _brew: null}]},
 	],
 	race: [{name: "Riderfolk", source: "OWN", size: ["M"], speed: 30, entries: [], subraces: [{name: "Hill", source: "TST"}, {name: "Dale", source: "OWN2"}, {name: "Lake"}], _versions: [{name: "Riderfolk; Old", source: "TST"}]}],
-	magicvariant: [{name: "Own Form", source: "OWN", type: "GV|DMG", requires: [{weapon: true}], inherits: {namePrefix: "Own ", source: "TST"}}, {name: "Second Form", type: "GV|DMG", source: "OWN", requires: [{weapon: true}], inherits: {namePrefix: "Second ", source: "OWN2"}}],
+	magicvariant: [{name: "Own Form", source: "OWN", type: "GV|DMG", requires: [{weapon: true}], inherits: {namePrefix: "Own ", source: "OWN"}}, {name: "Second Form", source: "OWN", _copy: {name: "Own Form", source: "OWN", _mod: mod}}, {name: "+1 Weapon", source: "OWN", type: "GV|DMG", requires: [{weapon: true}], inherits: {namePrefix: "False ", source: "TST"}}],
 };
 const names = ["Copied Feat", "Marked Feat", "Many; One", "Many; Two", "Many; Three", "Riderfolk (Hill)", "Riderfolk (Dale)", "Riderfolk (Lake)", "Riderfolk; Old", "Own Form", "Second Form"];
 const found = bundle => Object.fromEntries(["feat", "race", "subrace", "magicvariant"].flatMap(kind => bundle[kind]).filter(e => names.includes(e.name)).map(e => [e.name, e]));
 
-test("a copy, a version, a subrace and a magic variant of homebrew keep a source of their file", async () => {
+test("a copy, a version and a subrace of homebrew keep a source of their file", async () => {
 	const all = found(await build(data));
 	assert.deepEqual(Object.keys(all).sort(), [...names].sort());
 	for (const [name, e] of Object.entries(all)) {
@@ -36,7 +36,11 @@ test("a copy, a version, a subrace and a magic variant of homebrew keep a source
 	assert.equal(all["Many; Two"].source, "OWN2", "a second source of the file stays");
 	assert.equal(all["Riderfolk (Dale)"].source, "OWN2");
 	assert.equal(all["Own Form"].inherits.source, "OWN");
-	assert.equal(all["Second Form"].inherits.source, "OWN2");
+	assert.equal(all["Second Form"].inherits.source, "OWN");
+});
+
+test("a magic variant of homebrew never replaces an official one", async () => {
+	assert.equal(createIndex(await build(data)).magicvariants.get("+1 weapon|tst")._brew, undefined);
 });
 
 test("the block of the sources of a file reaches all its entries", async () => {

@@ -65,7 +65,7 @@ Before you update a server, download a backup or copy the storage folder. Restar
 - A blocked source now also hides its magic variants, also the official ones. A character that has such an item loses it, as with other blocked items. A homebrew with only magic variants is in the source list.
 - The data check also reads magic variants.
 - Homebrew with a class, a feature, a column or a size named "Constructor" no longer gives wrong numbers.
-- A homebrew file gives entries only under its own sources, also through copies, versions, subraces and magic variants. A block of its sources reaches all of them.
+- A homebrew file gives entries only under its own sources, also through copies, versions and subraces. A block of its sources reaches all of them.
 - A homebrew feature whose text names itself, or a very large number of feats, no longer stops the page.
 - A homebrew subclass gives its features also at levels where the class has no place for them. The sheet names a feature whose level comes before the choice of the subclass.
 
