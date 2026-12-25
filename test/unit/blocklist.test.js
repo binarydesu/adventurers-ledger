@@ -48,7 +48,7 @@ test("blocklist: a single entry of a source that is not in the data is skipped a
 });
 
 test("blocklist: other categories are skipped, never guessed", () => {
-	const others = ["subrace", "classFeature", "subclassFeature", "itemGroup", "magicvariant", "condition", "Spell", "creature"];
+	const others = ["subrace", "classFeature", "subclassFeature", "itemGroup", "condition", "Spell", "creature"];
 	const res = parse(...others.map(category => single(category, "Mock Thing", "MockWorld")));
 	assert.deepEqual(res.entities, []);
 	assert.deepEqual(res.skipped, others.map(category => ({reason: "category", category})));

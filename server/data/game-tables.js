@@ -193,7 +193,7 @@ export function buildGameTables ({xdmg, dmg, xmm, loot, itemGroups = []}, policy
 		source: id => typeof id === "string" && policy.allowSource(id),
 		item: ref => {
 			const [name, source] = ref.split("|");
-			return !source || (policy.allowSource(source) && !["item", "baseitem"].some(kind => policy.blocks(kind, {name, source})));
+			return (!source || policy.allowSource(source)) && !["item", "baseitem"].some(kind => policy.blocks(kind, {name, source}));
 		},
 	};
 	return {

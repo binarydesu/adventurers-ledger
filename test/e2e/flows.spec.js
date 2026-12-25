@@ -3578,6 +3578,10 @@ test("admin: all shown hits and all blocked entries are blocked or unblocked in 
 	await panel.getByRole("button", {name: `Block all shown (${n})`}).click();
 	await panel.getByRole("button", {name: `Unblock all ${n} entries`}).click();
 	await expect(panel.getByText("No single entries blocked.")).toBeVisible();
+	// A magic variant is an item there.
+	await panel.getByPlaceholder("Search entries").fill("+1 Weapon");
+	await panel.locator("li", {hasText: "+1 Weapon"}).getByRole("button", {name: "Block", exact: true}).click();
+	await expect(panel.locator("li", {hasText: "+1 Weapon Item · TST"}).getByRole("button", {name: "Remove"})).toBeVisible();
 	// Nothing is saved without "Save".
 });
 
