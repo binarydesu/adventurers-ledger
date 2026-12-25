@@ -13,7 +13,7 @@ import {resolveItem} from "./engine/items.js";
 import {isBag, isContainerItem} from "./engine/bags.js";
 import {ABILITIES} from "./util.js";
 import {FOUNDRY_FLAG, FOUNDRY_FORMAT, FOUNDRY_LIMITS, SKILL_KEYS, LANGUAGE_KEYS, isFoundryActor} from "./foundry.js";
-import {placeCounters} from "./foundry-uses.js";
+import {entryCharges, placeCounters} from "./foundry-uses.js";
 
 export class FoundryImportError extends Error {
 	constructor (code, message) {
@@ -449,6 +449,15 @@ export function importFoundryActor (raw, idx, opts = {}) {
 		const spent = int(at(item.system, "uses", "spent"), 0, counter.max, 0);
 		if (spent) state.resourcesUsed[counter.id] = spent;
 	}
+	// The charges of an item stay with its entry. `sources` has the Foundry item of each entry.
+	let room = MAX_COUNTERS - Object.keys(state.resourcesUsed).length;
+	char.inventory.forEach((entry, i) => {
+		const charges = entryCharges(entry, resolveItem(idx, entry));
+		const spent = charges ? int(at(sources[i].system, "uses", "spent"), 0, charges.max, 0) : 0;
+		if (!spent || room <= 0) return;
+		state.resourcesUsed[charges.id] = spent;
+		--room;
+	});
 	char.state = validateState(state);
 
 	try {

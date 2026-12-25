@@ -166,3 +166,105 @@ test("export: without the feature, or for another class, the points have no item
 	named.classFeatures.set(key, {...named.classFeatures.get(key), name: "Font of Magic"});
 	assert.equal(usesOf(exported(own, named))["Font of Magic"], undefined);
 });
+
+// -------------------------------------------------------------------------------------------------
+// Charges of items
+
+/** Items with charges, for a copy of the index. */
+const CHARGED = {
+	"spark stick": {type: "WD", charges: 7, recharge: "dawn", rechargeAmount: "{@dice 1d6 + 1}", rarity: "uncommon"},
+	"dusk rod": {type: "RD", charges: 4, recharge: "dusk", rechargeAmount: 3},
+	"night ring": {type: "RG", charges: 3, recharge: "midnight", rechargeAmount: "1d3", reqAttune: true},
+	"odd eye": {wondrous: true, charges: 2, recharge: "dawn"},
+	"rest bell": {charges: 5, recharge: "restLong"},
+	"last coin": {charges: 5},
+	"spark blade": {type: "M", weapon: true, weaponCategory: "martial", charges: 6, recharge: "dawn", rechargeAmount: "1d6"},
+	"deep sack": {wondrous: true, charges: 3, containerCapacity: {weight: [50]}},
+	"dull stick": {type: "WD"},
+};
+const chargedIndex = () => ({...idx, items: new Map([...idx.items, ...Object.entries(CHARGED).map(([name, item]) => [`${name}|tst`, {name, source: "TST", weight: 1, ...item}])])});
+/** A character with these items: [id, name, more of the entry]. `spent` has the spent charges of the ids. */
+const carrier = (items, spent = {}) => {
+	const c = newCharacter({ruleset: "2024", name: "Cara"});
+	return validateCharacter({
+		...c, inventory: items.map(([id, name, more]) => ({id, ref: `${name}|tst`, qty: 1, equipped: true, attuned: false, notes: null, ...more})),
+		state: {...c.state, resourcesUsed: Object.fromEntries(Object.entries(spent).map(([id, n]) => [`item:${id}`, n]))},
+	});
+};
+/** The spent charges of a character in the order of its inventory. */
+const spentOf = char => char.inventory.map(e => char.state.resourcesUsed[`item:${e.id}`]);
+
+test("export: an item has the maximum, the spent charges and the recovery of its charges", () => {
+	const actor = exported(carrier(Object.keys(CHARGED).map(name => [name.slice(0, 5), name, {attuned: true}]), {spark: 0, "dusk ": 1, night: 3}), chargedIndex());
+	const uses = usesOf(actor);
+	assert.deepEqual(uses["dusk rod"], {max: "4", spent: 1, recovery: [{period: "dusk", type: "formula", formula: "3"}]});
+	assert.deepEqual(uses["night ring"], {max: "3", spent: 3, recovery: [{period: "day", type: "formula", formula: "1d3"}]});
+	assert.deepEqual(uses["odd eye"], {max: "2", spent: 0, recovery: [{period: "dawn", type: "recoverAll"}]});
+	assert.deepEqual(uses["rest bell"], {max: "5", spent: 0, recovery: [{period: "lr", type: "recoverAll"}]});
+	assert.deepEqual(uses["last coin"], {max: "5", spent: 0, recovery: []});
+	assert.deepEqual(uses["spark blade"].recovery, [{period: "dawn", type: "formula", formula: "1d6"}]);
+	const wand = usesOf(exported(carrier([["w", "spark stick"]], {w: 2}), chargedIndex()));
+	assert.deepEqual(wand, {"spark stick": {max: "7", spent: 2, recovery: [{period: "dawn", type: "formula", formula: "1d6+1"}]}});
+});
+
+test("export: an item with charges has a type that has uses in Foundry", () => {
+	const actor = exported(carrier(Object.keys(CHARGED).map((name, i) => [`i${i}`, name])), chargedIndex());
+	assert.deepEqual(Object.fromEntries(actor.items.map(i => [i.name, `${i.type} ${i.system.type?.value ?? ""}`.trim()])), {
+		"spark stick": "equipment wand", "dusk rod": "equipment rod", "night ring": "equipment ring", "odd eye": "equipment wondrous", "rest bell": "equipment trinket",
+		"last coin": "equipment trinket", "spark blade": "weapon martialM", "deep sack": "container", "dull stick": "loot gear",
+	});
+});
+
+test("export: an item without charges is as before", () => {
+	const plain = exported(carrier([["a", "dull stick"], ["b", "cloak of testing"], ["c", "longsword"]]), chargedIndex());
+	assert.deepEqual(usesOf(plain), {});
+	assert.deepEqual(plain.items.map(i => i.type), ["loot", "loot", "weapon"]);
+	// An entry with no item left has no charges. Bad data gives none.
+	assert.deepEqual(usesOf(exported(carrier([["a", "spark stick", {qty: 0}]]), chargedIndex())), {});
+	for (const charges of ["7", 0, -1, 2.5, 1e9, null, {}, [7]]) {
+		const index = chargedIndex();
+		index.items.set("bad|tst", {name: "bad", source: "TST", charges, recharge: {a: 1}, rechargeAmount: [1]});
+		assert.deepEqual(usesOf(exported(carrier([["a", "bad"]]), index)), {});
+	}
+});
+
+test("round trip: each entry keeps its spent charges, also with the same name, in a bag, as a stack and not attuned", () => {
+	const index = chargedIndex();
+	const c = carrier([
+		["w1", "spark stick"], ["w2", "spark stick"], ["w3", "spark stick", {container: "sack"}], ["sack", "deep sack"],
+		["many", "last coin", {qty: 4}], ["ring", "night ring"], ["ring2", "night ring", {attuned: true}], ["named", "spark stick", {name: "Old Faithful"}],
+	], {w1: 2, w2: 5, w3: 7, sack: 1, many: 3, ring: 2, ring2: 1, named: 4});
+	const actor = exported(c, index);
+	const {char, result} = importFoundryActor(actor, index);
+	assert.deepEqual(spentOf(char), [2, 5, 7, 1, 3, 2, 1, 4]);
+	assert.equal(char.inventory[2].container, char.inventory[3].id);
+	// The ring that is not attuned has no counter on the sheet. Its charges wait for the attunement.
+	assert.equal(evaluate(c, index).sheet.resources.filter(r => r.origin.name === "night ring").length, 1);
+	assert.equal(result.sheet.resources.filter(r => r.origin.name === "night ring").length, 1);
+	assert.deepEqual(exported(char, index).items.map(i => i.system.uses), actor.items.map(i => i.system.uses));
+});
+
+test("import: a file from another program gives the spent charges by name, within the charges of the data", () => {
+	const index = chargedIndex();
+	const actor = exported(carrier([["w1", "spark stick"], ["w2", "dull stick"]]), index);
+	delete actor.flags;
+	for (const it of actor.items) delete it.flags;
+	const spent = (uses, edit = () => {}) => {
+		const next = structuredClone(actor);
+		for (const it of next.items) it.system.uses = uses;
+		edit(next);
+		return spentOf(importFoundryActor(next, index).char);
+	};
+	assert.deepEqual(spent({spent: 3, max: "@prof"}), [3, undefined]);
+	assert.deepEqual(spent({spent: "3"}), [3, undefined]);
+	assert.deepEqual(spent({spent: 1e30, max: 1e30}), [7, undefined]);
+	for (const uses of [null, 5, "x", [], {}, {spent: null}, {spent: -3}, {spent: "many"}, {spent: {a: 1}}, {spent: [2]}, {spent: 0.5}, JSON.parse('{"__proto__": {"spent": 2}}')]) {
+		assert.deepEqual(spent(uses), [undefined, undefined], JSON.stringify(uses));
+	}
+	// The own item of an unknown name has no charges.
+	assert.deepEqual(spent({spent: 3}, next => { next.items[0].name = "Unknown Thing"; }), [undefined, undefined]);
+	// The play state has a limit for the counters.
+	const many = spent({spent: 1}, next => { next.items = Array.from({length: 450}, () => structuredClone(next.items[0])); });
+	assert.equal(many.length, 450);
+	assert.equal(many.filter(n => n === 1).length, 200);
+});

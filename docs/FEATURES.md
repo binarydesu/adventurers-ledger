@@ -69,7 +69,7 @@ All editions have the features on this page. What only one edition has is in its
 
 - Printable sheet and PDF download.
 - Fills the official 2024 character sheet. The player brings their own copy of that PDF.
-- Character export for Foundry VTT (`dnd5e` system) and import of Foundry actors and of character files. The uses of features go with the character in both directions. See [FOUNDRY.md](FOUNDRY.md).
+- Character export for Foundry VTT (`dnd5e` system) and import of Foundry actors and of character files. The uses of features and the charges of items go with the character in both directions. See [FOUNDRY.md](FOUNDRY.md).
 
 ## Interface
 

@@ -1,6 +1,8 @@
 // The counters of a sheet and the field `system.uses` of Foundry items, in both directions. Export and import use the
 // same rule for the item of a counter, so the file needs no own field for it. See docs/FOUNDRY.md.
 
+import {chargeId, itemCharges, spentUses} from "./engine/counters.js";
+
 const lc = s => String(s ?? "").toLowerCase();
 
 /** What Foundry does at a rest. It takes the first entry that fits, and at a long rest it also reads "sr". */
@@ -24,6 +26,26 @@ const POINTS = new Map([
 /** `system.uses` of an item for a counter. */
 export function usesField (counter, spent) {
 	return {max: String(counter.max), spent, recovery: (RECOVERY.get(counter.recharge) || []).map(r => ({...r}))};
+}
+
+/** When Foundry gives charges back. It has no midnight, but it has a new day. */
+const DAY_PERIODS = new Map([["dawn", "dawn"], ["dusk", "dusk"], ["midnight", "day"]]);
+
+/**
+ * The charges of an inventory entry as Foundry sees them, or null: {id, max, recharge, amount}. In Foundry an item has
+ * its charges also without the attunement. The sheet shows no counter then, but the play state keeps the spent ones.
+ */
+export function entryCharges (entry, item) {
+	const charges = itemCharges({...entry, attuned: true}, item);
+	return charges && {id: chargeId(entry.id), ...charges};
+}
+
+/** `system.uses` of an inventory entry with charges. */
+export function chargesField (charges, item, state) {
+	const field = usesField(charges, spentUses(state, charges));
+	const period = DAY_PERIODS.get(item.recharge);
+	if (period) field.recovery = [{period, ...(charges.amount ? {type: "formula", formula: charges.amount} : {type: "recoverAll"})}];
+	return field;
 }
 
 /** True when a feature has the name of a counter or of its origin. "Rages" of the class table is the counter of Rage. Points have their own table. */
