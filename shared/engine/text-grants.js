@@ -14,7 +14,7 @@ export const numberOf = word => NUMBERS.get(lc(word)) || (/^\d+$/.test(word || "
 /** "If you take this trait twice, ..." stands before the effect of a second pick. */
 const AGAIN = /^if you (?:take|choose|select|gain) this (?:trait|feature|option|boon) (twice|again|a second time|multiple times|more than once), /i;
 
-const sentences = text => stripTags(text).split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean);
+export const sentences = text => stripTags(text).split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean);
 
 const TOOL = "((?:[a-z][a-z']*s?['’]?s? )(?:tools|supplies|utensils|kit))";
 /** [sentence, (match, out) => void]. Every expression starts at the start of a sentence. */

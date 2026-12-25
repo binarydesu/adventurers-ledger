@@ -59,7 +59,7 @@ A rule can come from three places. Look in this order:
 
 1. **A field of the data**, such as `skillProficiencies`. `evaluate.js` reads it.
 2. **A curated table** in `shared/engine/curated.js`. It has what 5etools says only in prose, such as "Tough gives 2 hit points for each level". The key is the English name of the feature.
-3. **The text of an entry.** `text-grants.js` and `actions.js` read a few fixed sentence forms. For class features, `fixedValues` in `text-grants.js` reads resistances, senses and speeds that are always on. If one is missing, look at the sentence there first.
+3. **The text of an entry.** `text-grants.js`, `text-uses.js` and `actions.js` read a few fixed sentence forms. For class features, `fixedValues` in `text-grants.js` reads resistances, senses and speeds that are always on. If one is missing, look at the sentence there first.
 
 ### Words of the 5etools data
 
@@ -80,7 +80,7 @@ Write the test first, and see it fail. All tests use the synthetic data of `test
 
 1. Reproduce it in a unit test. `test/unit/engine.test.js` has examples. `fixtureIndex()` in `test/helpers.mjs` gives the test data.
 2. Find out which of the three places above must know the rule.
-3. For a feature that the data has only as text, add one row to a table in `curated.js`. `FLAT_EFFECTS` has fixed bonuses, `FEATURE_RESOURCES` has counters, and `AC_FORMULAS` has armor class. `SHARED_BY_CLASSES` has the counters that several classes share. Only `shared/engine/counters.js` reads `FEATURE_RESOURCES`, `RESOURCE_COLUMNS` and `SHARED_BY_CLASSES`. Its tests are in `test/unit/counters.test.js`, and they need no index. Set `ruleset` if the rule differs between 2014 and 2024.
+3. For a feature that the data has only as text, add one row to a table in `curated.js`. `FLAT_EFFECTS` has fixed bonuses, `FEATURE_RESOURCES` has counters, and `AC_FORMULAS` has armor class. `SHARED_BY_CLASSES` has the counters that several classes share. Only `shared/engine/counters.js` reads `FEATURE_RESOURCES`, `RESOURCE_COLUMNS` and `SHARED_BY_CLASSES`. Its tests are in `test/unit/counters.test.js`, and they need no index. `text-uses.js` reads the uses of a class feature from its text. A row in `FEATURE_RESOURCES` wins over the text, so use a row to correct a counter. Set `ruleset` if the rule differs between 2014 and 2024.
 4. If you have a 5etools copy, run `npm run test:realdata`.
 
 To see the result of the engine without the app, save this as `try.mjs` in the main folder and run `node try.mjs`. Do not commit the file.
