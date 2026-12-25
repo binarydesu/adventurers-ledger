@@ -129,6 +129,7 @@ export const FEATURE_RESOURCES = [
 export const AC_FORMULAS = [
 	{feature: "Unarmored Defense", cls: "barbarian", base: 10, abilities: ["dex", "con"], shield: true},
 	{feature: "Unarmored Defense", cls: "monk", base: 10, abilities: ["dex", "wis"], shield: false},
+	{feature: "Unarmored Defense", cls: "bard", ruleset: "2024", base: 10, abilities: ["dex", "cha"], shield: false},
 	{feature: "Draconic Resilience", cls: "sorcerer", ruleset: "2014", base: 13, abilities: ["dex"], shield: true},
 	{feature: "Draconic Resilience", cls: "sorcerer", ruleset: "2024", base: 10, abilities: ["dex", "cha"], shield: true},
 ];
