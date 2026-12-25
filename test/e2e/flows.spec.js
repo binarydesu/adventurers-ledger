@@ -3118,7 +3118,7 @@ test("inventory: packs unpack, items get own names, and own items have text and 
 	await expect(row("Test Pack")).toHaveCount(0);
 	// Two bags with one name get a number.
 	await expect(table.getByRole("button", {name: /^Test Backpack/})).toHaveCount(2);
-	await page.getByRole("button", {name: "Close", exact: true}).click();
+	await page.locator(".panel__head").getByRole("button", {name: "Close", exact: true}).click();
 	await expect(row("Ten feet of string")).toHaveCount(2);
 	for (const name of ["Dagger", "Ten feet of string"]) await row(name).last().getByRole("button", {name: "Remove"}).click();
 	await table.locator("tbody tr", {has: page.getByRole("button", {name: "Test Backpack (2)", exact: true})}).getByRole("button", {name: "Remove"}).click();
