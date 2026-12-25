@@ -6,6 +6,7 @@ import {Spinner, Confirm} from "../components/ui.jsx";
 import {BackupPanel} from "../components/BackupPanel.jsx";
 import {BlocklistImport, countText} from "../components/BlocklistImport.jsx";
 import {FindingsDialog} from "../components/Findings.jsx";
+import {sourceOf} from "@shared/engine/data-index.js";
 import {sourcesOfEdition, addSources} from "@shared/engine/sources.js";
 import {mergeIntoContentPolicy} from "@shared/engine/blocklist.js";
 import {GITHUB_SOURCE} from "../lib/public-repos.js";
@@ -175,7 +176,7 @@ export function AdminPage () {
 }
 
 const GROUP_ORDER = ["core", "supplement", "setting", "supplement-alt", "adventure", "ua", "homebrew", "other"];
-const ENTITY_KINDS = [["class", "classes"], ["subclass", "subclasses"], ["race", "races"], ["background", "backgrounds"], ["feat", "feats"], ["optionalfeature", "optionalfeatures"], ["spell", "spells"], ["item", "items"], ["baseitem", "baseitems"]];
+const ENTITY_KINDS = [["class", "classes"], ["subclass", "subclasses"], ["race", "races"], ["background", "backgrounds"], ["feat", "feats"], ["optionalfeature", "optionalfeatures"], ["spell", "spells"], ["item", "items"], ["baseitem", "baseitems"], ["magicvariant", "magicvariants"]];
 
 /** Server-wide block list or allow list of sources, plus single blocked entries (like the 5etools block list). */
 export function ContentPolicyPanel () {
@@ -216,7 +217,10 @@ export function ContentPolicyPanel () {
 		for (const [kind, prop] of ENTITY_KINDS) {
 			for (const e of idx[prop]?.values?.() || []) {
 				if (!e?.name || !e.name.toLowerCase().includes(q) || e._versionOf) continue;
-				out.push({kind, name: e.name, source: e.source});
+				// A magic variant is blocked as an item. Homebrew can have an item of the same name.
+				const hit = {kind: kind === "magicvariant" ? "item" : kind, name: e.name, source: sourceOf(kind, e)};
+				if (kind === "magicvariant" && out.some(o => o.kind === "item" && o.name.toLowerCase() === hit.name.toLowerCase() && String(o.source).toLowerCase() === hit.source.toLowerCase())) continue;
+				out.push(hit);
 				if (out.length >= MAX_HITS) return out;
 			}
 		}

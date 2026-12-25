@@ -7,6 +7,7 @@ import {tempDir} from "../helpers.mjs";
 import {writeFixtures} from "../fixtures/make-fixtures.mjs";
 import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
+import {parseBlocklist} from "../../shared/engine/blocklist.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {resolveItem} from "../../shared/engine/items.js";
@@ -17,9 +18,10 @@ import {newCharacter} from "../../shared/character.js";
 const variant = (name, inherits = {}, more = {}) => ({name, type: "GV|DMG", requires: [{weapon: true}], inherits: {namePrefix: `${name.split(" ")[0]} `, source: "TST", rarity: "rare", entries: ["A test."], ...inherits}, ...more});
 
 /** The data build with these official variants and these of one homebrew file with the source HB. */
-async function load (official, homebrew = [], {contentPolicy = null, more = {}} = {}) {
+async function load (official, homebrew = [], {contentPolicy = null, more = {}, loot = null} = {}) {
 	const dir = await writeFixtures(await tempDir("ledger-variants-"));
 	await fs.writeFile(path.join(dir, "data", "magicvariants.json"), JSON.stringify({magicvariant: official}));
+	if (loot) await fs.writeFile(path.join(dir, "data", "loot.json"), JSON.stringify(loot));
 	const brews = homebrew.length || Object.keys(more).length ? [{id: "b", name: "Brew", data: {_meta: {sources: [{json: "HB", full: "Test Brew"}]}, magicvariant: homebrew, ...JSON.parse(JSON.stringify(more))}}] : [];
 	const res = await buildCompendium(new DataLoader({dir}), brews, () => {}, {contentPolicy});
 	return {res, report: res.report, idx: createIndex(JSON.parse(res.json))};
@@ -182,4 +184,55 @@ test("the treasure gives the official item when homebrew has the same full name"
 		const ix = createIndex({...idx.bundle, magicvariant: list.filter(v => v._brew)});
 		assert.deepEqual(hoardOf(ix, "+1 Dagger|XDMG"), [{name: "+1 Dagger", variant: "fake weapon|xdmg", base: "dagger|tst"}]);
 	}
+});
+
+/* The block of one variant. */
+
+const block = (name, source, kind = "item") => ({mode: "blacklist", sources: [], entities: [{kind, name, source}]});
+
+test("a block of the kind `item` hides the magic variant with this name and source", async () => {
+	const list = [variant("Quiet Weapon"), variant("Loud Weapon", {}, {source: "TST"})];
+	const homebrew = [variant("Quiet Weapon", {source: "HB"}), variant("Mixed Weapon", {source: "TST"}, {source: "HB"})];
+	const ALL = ["quiet weapon|tst", "loud weapon|tst", "quiet weapon|hb", "mixed weapon|tst"];
+	const left = async (...args) => [...(await load(list, homebrew, {contentPolicy: block(...args)})).idx.magicvariants.keys()];
+	const without = (...keys) => ALL.filter(k => !keys.includes(k));
+	assert.deepEqual(await left("Quiet Weapon", "TST"), without("quiet weapon|tst"));
+	assert.deepEqual(await left("LOUD weapon", "tst"), without("loud weapon|tst"));
+	assert.deepEqual(await left("Quiet Weapon", "HB"), without("quiet weapon|hb"));
+	// Both sources of a variant are its own.
+	assert.deepEqual([await left("Mixed Weapon", "HB"), await left("Mixed Weapon", "TST")], [without("mixed weapon|tst"), without("mixed weapon|tst")]);
+	for (const other of [["Quiet", "TST"], ["Quiet Weapon", "TS1"], ["Quiet Weapon", "TST", "baseitem"], ["Quiet Weapon", "TST", "spell"]]) assert.deepEqual(await left(...other), ALL, other.join());
+	// A copy of a blocked variant stays, as for items.
+	const {idx} = await load([ROOT, FIRST], [], {contentPolicy: block("Quiet Weapon", "TST")});
+	assert.deepEqual([[...idx.magicvariants.keys()], dagger(idx, "bright blade|au").bonusWeapon], [["bright blade|au"], "+1"]);
+});
+
+test("a character with a blocked variant is like one with another blocked item", async () => {
+	const {idx} = await load([variant("Quiet Weapon", {resist: ["fire"]})], [], {contentPolicy: {mode: "blacklist", sources: [], entities: [{kind: "item", name: "Quiet Weapon", source: "TST"}, {kind: "baseitem", name: "Shortsword", source: "TST"}]}});
+	const of = entry => {
+		const {sheet, warnings} = evaluate({...newCharacter({ruleset: "2024", name: "A"}), levels: [{class: "fighter|tst"}], inventory: [{id: "i", qty: 1, equipped: true, attuned: true, ...entry}]}, idx);
+		return [sheet.inventory, sheet.resist, sheet.attacks.filter(a => a.itemId), warnings.map(w => w.key)];
+	};
+	assert.deepEqual(of({variant: "quiet weapon|tst", base: "dagger|tst"}), of({ref: "shortsword|tst"}));
+	assert.ok(of({ref: "shortsword|tst"})[3].includes("warn.unknownItem"));
+});
+
+test("the treasure tables do not name a finished item of a blocked variant", async () => {
+	const names = ["+1 Dagger|XDMG", "Quiet Dagger|XDMG", "+1 Weapon|XDMG", "Quiet Weapon|XDMG", "Loose Dagger"];
+	const loot = {magicItems: [{type: "A", source: "XDMG", table: names.map((name, i) => ({min: i + 1, max: i + 1, item: name.includes("|") ? `{@item ${name}}` : name}))}, {type: "B", source: "XDMG", table: [{min: 1, max: 100, choose: {fromGeneric: ["+1 Weapon|XDMG", "Quiet Weapon|XDMG"]}}]}]};
+	const official = [variant("+1 Weapon", {source: "XDMG"}), variant("Quiet Weapon", {source: "XDMG"}), variant("Loose Weapon", {source: "XDMG"})];
+	const tables = async (contentPolicy, homebrew) => JSON.parse((await load(official, homebrew, {contentPolicy, loot})).res.gameTables.json).tables.loot[2024].magic.map(([, rows]) => rows.flatMap(r => r[2].items || r[2].variants));
+	assert.deepEqual(await tables(null), [names, ["+1 Weapon|XDMG", "Quiet Weapon|XDMG"]]);
+	assert.deepEqual(await tables(block("+1 Weapon", "XDMG")), [["Quiet Dagger|XDMG", "Quiet Weapon|XDMG", "Loose Dagger"], ["Quiet Weapon|XDMG"]]);
+	assert.deepEqual((await tables(block("Loose Weapon", "XDMG")))[0], names.slice(0, 4));
+	assert.deepEqual((await tables(block("+1 Weapon", "XPHB")))[0], names);
+	// Another variant that nobody blocked can still make the item.
+	assert.deepEqual((await tables(block("+1 Weapon", "XDMG"), [variant("Fake Weapon", {source: "XDMG", namePrefix: "+1 "}, {source: "HB"})]))[0], names.filter(n => n !== "+1 Weapon|XDMG"));
+});
+
+test("a 5etools blocklist blocks a magic variant", async () => {
+	const {entities, skipped} = parseBlocklist({fileType: "content-blocklist", blocklist: [{displayName: "Quiet Weapon", hash: "x", category: "magicvariant", source: "TST"}]}, ["TST"]);
+	assert.deepEqual([entities, skipped], [[{kind: "item", name: "Quiet Weapon", source: "TST"}], []]);
+	const {idx} = await load([variant("Quiet Weapon"), variant("Loud Weapon")], [], {contentPolicy: {mode: "blacklist", sources: [], entities}});
+	assert.deepEqual([...idx.magicvariants.keys()], ["loud weapon|tst"]);
 });

@@ -1,6 +1,6 @@
 # The admin cannot block a single magic variant (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -28,3 +28,5 @@ the data build asks for the kind `magicvariant`. Only the block of a complete so
 
 - This finding comes from reading the code. Reproduce it first.
 - This finding comes from the work on `.scratch/homebrew/issues/01-magic-variants-disappear.md`.
+- The finding was correct. The treasure tables also lose the finished items that only a blocked variant can make.
+- A 5etools blocklist names such a variant with the category `magicvariant`. The app now reads it as a block of an item. The hosted edition has no blocklist.

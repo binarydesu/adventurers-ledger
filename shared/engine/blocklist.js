@@ -13,6 +13,8 @@ export const POLICY_LIMITS = Object.freeze({sources: 2000, entities: 5000, party
 const KINDS = new Set(["class", "subclass", "race", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "monster"]);
 // The same rule as in server/api.js.
 const CONTROL_CHARS_RE = /[\x00-\x1f\x7f-\x9f\u{200e}\u{200f}\u{202a}-\u{202e}\u{2066}-\u{2069}]/u;
+// A block of the kind "item" counts for magic variants too.
+const kindOf = category => (category === "magicvariant" ? "item" : category);
 const CATEGORY_MAX = 60;
 const NAME_MAX = 200;
 
@@ -43,11 +45,11 @@ function readEntry (raw) {
 	if (source !== "*" && (!SOURCE_ID_RE.test(source) || isProtoName(source))) return {reason: "invalid"};
 	// Category "*" with hash "*" blocks a whole source.
 	if (category === "*") return hash === "*" && source !== "*" ? {source} : {reason: "wildcard"};
-	if (!KINDS.has(category)) return {reason: "category", category};
+	if (!KINDS.has(kindOf(category))) return {reason: "category", category};
 	// For example "all spells of a source": the content policy has no such rule.
 	if (hash === "*" || name === "*" || source === "*") return {reason: "wildcard"};
 	if (!isCleanText(name, NAME_MAX)) return {reason: "invalid"};
-	return {source, entity: {kind: category, name}};
+	return {source, entity: {kind: kindOf(category), name}};
 }
 
 /**
