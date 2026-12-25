@@ -23,6 +23,8 @@ const SCHOOLS = {A: "Abjuration", C: "Conjuration", D: "Divination", E: "Enchant
 const isNum = v => typeof v === "number" && Number.isFinite(v);
 const mod = v => (isNum(v) ? fmtMod(v) : "-");
 const list = v => (Array.isArray(v) ? v : []);
+/** Room for weapons by property, such as "Simple and martial weapons (Finesse or Light, not Heavy)". */
+export const WEAPON_TEXT = 160;
 const cut = (v, n) => winAnsi(typeof v === "string" ? stripTags(v) : v, n);
 
 export function spellRange (sp) {
@@ -255,9 +257,9 @@ export function buildSheetPdf ({char, result, idx, t, paper = "a4"}) {
 	}
 	const prof = s.proficiencies || {};
 	heading(right, t("sheet.proficiencies"));
-	const names = arr => list(arr).map(displayName).map(v => cut(v, 40)).filter(Boolean).join(", ");
+	const names = (arr, max = 40) => list(arr).map(displayName).map(v => cut(v, max)).filter(Boolean).join(", ");
 	labeled(right, t("sheet.armor"), names(prof.armor));
-	labeled(right, t("sheet.weapons"), names([...list(prof.weapons), ...list(prof.weaponNames)]));
+	labeled(right, t("sheet.weapons"), names([...list(prof.weapons), ...list(prof.weaponNames)], WEAPON_TEXT));
 	labeled(right, t("sheet.tools"), names(prof.tools));
 	labeled(right, t("sheet.languages"), names(prof.languages));
 	labeled(right, t("sheet.senses"), Object.entries(s.senses || {}).map(([k, v]) => `${displayName(cut(k, 24))} ${isNum(v) ? v : ""} ft.`).join(", "));
