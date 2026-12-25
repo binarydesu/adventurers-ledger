@@ -1,6 +1,6 @@
 # A subclass feat before the choice of the subclass is lost (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -34,3 +34,4 @@ rule for features.
 2026-12-25:
 
 - This finding comes from the work on ticket 16.
+- Fixed. The feats of the earlier levels come last at the level of the choice, so the ids of the others stay the same.
