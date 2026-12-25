@@ -1,6 +1,6 @@
 # The same option in two Pools counts twice (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -34,3 +34,5 @@ more than one pick.
 2026-12-25:
 
 - This finding comes from the work on tickets 15 and 20.
+- Done: the engine counts the picks of each option. A stored second pick stays in its Pool, has no effect, and has a note under "Not applied by the app".
+- A further pick that the text allows has Decisions with ids of its own (`...-2`).

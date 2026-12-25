@@ -107,6 +107,7 @@ export class Evaluation {
 		this.valuesRead = new Set(); // the class features whose text has given its values
 		this.optPools = []; // {id, label, types, limit, origin}
 		this.optPoolsRead = 0; // how many of them processOptionalFeatures has read
+		this.optionPicks = new Map(); // key of an optional feature -> how often the character has it
 		this.expertiseGrants = []; // {count, from?, origin}
 		// Weapon Mastery: the kinds of each class, by class key, and those that a feat adds. They add up.
 		this.classMasteries = new Map();
@@ -273,20 +274,50 @@ export class Evaluation {
 	}
 
 	/**
+	 * Counts one more pick of an optional feature: 1 for the first, and more where the text lets the player take it
+	 * again. 0 when the character has it already. Then it counts once, and a note names it.
+	 */
+	nextPick (of, key) {
+		const pick = (this.optionPicks.get(key) || 0) + 1;
+		if (pick > optionTimes(of)) {
+			this.dataNote(of.name, "twice", "featureType");
+			return 0;
+		}
+		this.optionPicks.set(key, pick);
+		return pick;
+	}
+
+	/** Whether the character can take an optional feature one more time. */
+	canTakeOption (key) {
+		return !this.optionPicks.has(key) || this.optionPicks.get(key) < optionTimes(this.idx.optionalfeatures.get(key));
+	}
+
+	/** No Pool offers an option that the character has from another one, except where its text allows one more pick. */
+	hideTakenOptions () {
+		for (const p of this.pools) {
+			if (p.kind !== "optionalfeature" || p.optional) continue;
+			p.options = p.options.filter(o => p.value.includes(o.value) || this.canTakeOption(o.entity.key));
+			if (p.suggested) p.suggested = p.suggested.filter(v => p.value.includes(v) || this.canTakeOption(v.split("*")[0]));
+		}
+	}
+
+	/**
 	 * An optional feature with all that it gives. `pick` is 1 for the first time, and more for a feature that the player
 	 * takes again. The fields of the data count first. The text counts for the fields that the data leaves empty.
 	 */
 	gainOption (of, idPrefix, origin, extra, pick = 1) {
 		const text = textGrants(of);
-		const grants = pick === 1 ? text.first : text.again;
-		const ent = pick === 1 ? {...grants, ...of} : grants;
+		const own = pick > 1 && text.times > 1; // The text has an effect of its own for a further pick.
+		const grants = own ? text.again : text.first;
+		const ent = own ? grants : {...grants, ...of};
 		if (pick === 1) this.addFeature(of, origin, extra);
 		this.applyAdditionalSpells(ent.additionalSpells, idPrefix, origin, {entries: of.entries});
 		if (grants.listSpell && !of.additionalSpells) this.chooseListSpell(grants.listSpell, entKey(of.name, of.source), idPrefix, origin);
-		if (pick === 1) this.applyAbility(of.ability, idPrefix, origin);
+		if (!own) this.applyAbility(of.ability, idPrefix, origin);
 		this.applyGrants(ent, idPrefix, origin);
 		for (const mode of grants.speeds || []) if (typeof this.speed[mode] !== "number") this.speed[mode] = "walk";
 		if (grants.rules || grants.armorClass || grants.unarmed) this.textEffects.push({name: of.name, rules: grants.rules || [], armorClass: grants.armorClass || null, unarmed: grants.unarmed || null});
+		if (!own && origin.type === "optionalfeature") this.openFromOption(of, pickId(entKey(of.name, of.source), pick), idPrefix, origin);
 	}
 
 	/**
@@ -999,6 +1030,7 @@ export class Evaluation {
 		const picks = value.map(v => ({v, key: v.split("*")[0], n: Number(v.split("*")[1]) || 1})).sort((a, b) => a.n - b.n);
 		for (const {v, key, n} of picks) {
 			const of = this.idx.optionalfeatures.get(key);
+			this.optionPicks.set(key, n);
 			// The decisions of a trait name the trait, not only the species.
 			this.gainOption(of, `species:trait:${slug(v)}`, {...origin, feature: n > 1 ? `${of.name} (×${n})` : of.name}, {optionalfeature: true, speciesTrait: true}, n);
 		}
@@ -1444,33 +1476,37 @@ export class Evaluation {
 	// ---------------------------------------------------------------------------------------------
 	// Optional features (pools)
 
-	/** Reads each Pool once. A `late` Pool does not offer what the character has, so nothing counts twice. */
-	processOptionalFeatures ({late = false} = {}) {
+	/** Reads each Pool once. An option that the character has from another Pool stays an Answer, but it counts once. */
+	processOptionalFeatures () {
 		while (this.optPoolsRead < this.optPools.length) {
 			const pool = this.optPools[this.optPoolsRead++];
-			const taken = new Set(late ? this.pools.filter(p => p.kind === "optionalfeature").flatMap(p => p.value) : []);
 			const options = [];
 			for (const of of this.idx.optionalfeatures.values()) {
 				if (!(of.featureType || []).some(t => pool.types.includes(t))) continue;
 				if (!this.allowSource(of.source)) continue;
-				if (!this.fits(of, "optionalfeature") || taken.has(entKey(of.name, of.source))) continue;
-				options.push({value: entKey(of.name, of.source), label: of.name, source: of.source, entity: {kind: "optionalfeature", key: entKey(of.name, of.source)}});
+				if (!this.fits(of, "optionalfeature")) continue;
+				const key = entKey(of.name, of.source);
+				// A Pool that exists only through an option does not offer this option.
+				if (!this.canTakeOption(key) && comesFromOption(pool.origin, of.name)) {
+					if ([].concat(this.char.pools?.[pool.id] ?? []).includes(key)) this.nextPick(of, key);
+					continue;
+				}
+				options.push({value: key, label: of.name, source: of.source, entity: {kind: "optionalfeature", key}});
 			}
 			options.sort((a, b) => a.label.localeCompare(b.label));
 			const selected = this.poolValue(pool.id, options, pool.limit);
 			this.pools.push({id: pool.id, kind: "optionalfeature", labelKey: "pool.optionalfeature", params: {name: pool.name}, limit: pool.limit, options, value: selected, origin: pool.origin, types: pool.types});
 			selected.forEach(key => {
 				const of = this.idx.optionalfeatures.get(key);
-				if (!of) return;
-				const origin = {type: "optionalfeature", name: of.name, pool: pool.name, from: pool.origin};
-				const P = `optf:${slug(key)}`;
-				this.gainOption(of, P, origin, {optionalfeature: true});
-				this.openFromOption(of, key, P, origin);
+				const pick = of ? this.nextPick(of, key) : 0;
+				if (!pick) return;
+				const origin = {type: "optionalfeature", name: pickName(of.name, pick), pool: pool.name, from: pool.origin};
+				this.gainOption(of, `optf:${slug(pickId(key, pick))}`, origin, {optionalfeature: true}, pick);
 			});
 		}
 	}
 
-	/** The feat choices and the Pools that an optional feature opens. A later step reads both. */
+	/** The feat choices and the Pools that an optional feature opens. A later step reads both. `key` is its `pickId`. */
 	openFromOption (of, key, idPrefix, origin) {
 		const level = Math.max(1, this.totalLevel);
 		this.chooseProgressionFeats(of, idPrefix, {...origin, charLevel: level}, this.totalLevel, progression => progressionAt(progression, level));
@@ -1488,26 +1524,25 @@ export class Evaluation {
 			let options = null;
 			const engine = this;
 			const pool = {id, kind, labelKey, limit: EXTRA_LIMIT, optional: true, value: [], origin: {type: "extra"}, get options () {
-				return (options ||= list(engine));
+				return (options ||= list(engine, raw));
 			}};
 			if (raw.length) {
 				const known = new Set(pool.options.map(o => o.value));
 				pool.value = raw.filter(v => known.has(v));
+				options = null; // A Pool that comes later can take an option.
 			}
 			this.pools.push(pool);
 			return pool.value;
 		};
-		const taken = new Set(this.pools.filter(p => p.kind === "optionalfeature").flatMap(p => p.value));
 		const from = {type: "extra"};
-		const options = open("extra:options", "pool.extraOptions", "optionalfeature", e => [...e.idx.optionalfeatures.values()]
-			.filter(of => e.allowSource(of.source) && e.fits(of, "optionalfeature") && !taken.has(entKey(of.name, of.source)))
+		const options = open("extra:options", "pool.extraOptions", "optionalfeature", (e, stored) => [...e.idx.optionalfeatures.values()]
+			.filter(of => e.allowSource(of.source) && e.fits(of, "optionalfeature") && (stored.includes(entKey(of.name, of.source)) || e.canTakeOption(entKey(of.name, of.source))))
 			.map(of => ({value: entKey(of.name, of.source), label: of.name, source: of.source, entity: {kind: "optionalfeature", key: entKey(of.name, of.source)}}))
 			.sort((a, b) => a.label.localeCompare(b.label)));
 		for (const key of options) {
 			const of = this.idx.optionalfeatures.get(key);
-			const origin = {type: "optionalfeature", name: of.name, from};
-			this.gainOption(of, `extra:${slug(key)}`, origin, {optionalfeature: true});
-			this.openFromOption(of, key, `extra:${slug(key)}`, origin);
+			const pick = this.nextPick(of, key);
+			if (pick) this.gainOption(of, `extra:${slug(key)}`, {type: "optionalfeature", name: pickName(of.name, pick), from}, {optionalfeature: true}, pick);
 		}
 		for (const key of open("extra:feats", "pool.extraFeats", "feat", e => e.featOptions(null, 20))) this.featQueue.push({key, originId: `extra:${slug(key)}`, origin: from, level: 20});
 	}
@@ -1543,9 +1578,10 @@ export class Evaluation {
 		this.processFeatQueue();
 		// The feats of the last two steps can open Pools, and an option of such a Pool can give a feat again.
 		for (let round = 0; round < LATE_ROUNDS && this.optPoolsRead < this.optPools.length; ++round) {
-			this.processOptionalFeatures({late: true});
+			this.processOptionalFeatures();
 			this.processFeatQueue();
 		}
+		this.hideTakenOptions();
 		this.processInventory();
 		for (const {kind, value} of ownDefenses(this.char)) this[kind].add(value);
 		this.computeAbilities();
@@ -2379,6 +2415,20 @@ export class Evaluation {
 // -------------------------------------------------------------------------------------------------
 // Helpers
 
+/** "You can gain this invocation more than once. Each time ..." A further pick then gives the same as the first. */
+const TAKE_AGAIN = /\byou (?:can|may) (?:gain|learn|take|choose|select|pick) this (?:[a-z]+ ){1,3}(?:(twice)|more than once|multiple times)\b/i;
+
+/** How often a character can take an optional feature. */
+function optionTimes (of) {
+	const {times} = textGrants(of);
+	const m = times > 1 ? null : TAKE_AGAIN.exec(stripTags(JSON.stringify(of.entries || [])));
+	return m ? (m[1] ? 2 : 8) : times;
+}
+
+/** The first pick of an option has its key as the id, so the ids of Pools and Choices stay the same. */
+const pickId = (key, pick) => (pick > 1 ? `${key}*${pick}` : key);
+const pickName = (name, pick) => (pick > 1 ? `${name} (×${pick})` : name);
+
 function clampInt (v, min, max, dflt) {
 	const n = Math.trunc(Number(v));
 	if (!Number.isFinite(n)) return dflt;
@@ -2716,6 +2766,13 @@ function originLevel (origin) {
 	while (o?.type === "feat") o = o.from;
 	if (o?.type === "species" || o?.type === "background") return 1;
 	return o?.type === "class" || o?.type === "subclass" ? o.charLevel ?? null : null;
+}
+
+/** Whether something comes from an optional feature with this name, also through a feat or another option. */
+function comesFromOption (origin, name) {
+	let o = origin;
+	while (o && !(o.type === "optionalfeature" && o.name === name)) o = o.from;
+	return Boolean(o);
 }
 
 /** Whether the DM gave a feat, or the feat that gave it. */
