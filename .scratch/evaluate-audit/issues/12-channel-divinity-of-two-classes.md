@@ -4,7 +4,7 @@
 
 **Category:** bug
 
-**Blocked by:** None. Proposed for after release 0.4.0.
+**Blocked by:** `.scratch/counters/issues/01-build-the-list.md`
 
 **Value:** A multiclass character has the correct number of uses.
 
@@ -33,3 +33,4 @@ Result: Two counters with one use each. Correct is one use in total.
 
 - This ticket comes from a review of all of `shared/engine/evaluate.js`.
 - The probe used synthetic data and is not in the repository. Nobody checked this with real data yet.
+- After the ticket above, the code is in `shared/engine/counters.js`.

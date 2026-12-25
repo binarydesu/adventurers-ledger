@@ -4,7 +4,7 @@
 
 **Category:** enhancement
 
-**Blocked by:** None. Start after release 0.4.0. It gives more value after `.scratch/feature-uses/issues/01-counters-from-the-text.md`.
+**Blocked by:** `.scratch/counters/issues/01-build-the-list.md`. It gives more value after `.scratch/feature-uses/issues/01-counters-from-the-text.md`.
 
 **Value:** A player can spend and recover the uses of a feature in Foundry.
 
@@ -29,3 +29,7 @@ the format of Foundry, so a later ticket can add them at run time.
 **Start:** `shared/foundry.js`, `shared/foundry-import.js` and `computeResources` in `shared/engine/evaluate.js`.
 
 ## Comments
+
+2026-12-25:
+
+- The counters move into `shared/engine/counters.js` first. See `.scratch/counters/spec.md`.

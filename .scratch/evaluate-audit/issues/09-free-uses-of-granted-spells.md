@@ -4,7 +4,7 @@
 
 **Category:** bug
 
-**Blocked by:** None. Proposed for after release 0.4.0.
+**Blocked by:** `.scratch/counters/issues/03-link-to-spells-and-features.md`
 
 **Value:** The player can mark each free use of a spell, and not more than that.
 
@@ -18,7 +18,13 @@ spell, the second counter is lost. Second, the data marks uses for each spell wi
 Result: One counter for Spark and one for Light, both from the species. Correct is one shared counter for the species
 and one for the feat.
 
-**Build:** Give the counter an id with its origin. Make one counter for a list with shared uses.
+**Build:** Follow `docs/adr/0003-ids-of-counters.md`: the first origin keeps the old id, and each further origin gets an
+id with its origin. Make one counter for a list with shared uses. It keeps the id of the first spell.
+
+The names of counters:
+
+- When two counters have the same name, each name has the origin: "Spark (Sprite)" and "Spark (Gift)".
+- A counter for a list names its spells: "Spark / Light".
 
 **Accept when:**
 
@@ -26,6 +32,7 @@ and one for the feat.
 - A cast from the sheet takes the use from the counter of the chosen origin.
 - Spent uses of a character with only one origin stay after the update.
 - A rest gives the uses back.
+- The names are as above. A character with one origin for each spell sees no change.
 
 **Start:** `computeResources` (shared/engine/evaluate.js, line 2208), `actions.js` (line 217) and `casting.js` (line
 63) in `shared/engine`. Both files build the same id. The line numbers are for commit `a77d2c8`.
@@ -36,3 +43,4 @@ and one for the feat.
 
 - This ticket comes from a review of all of `shared/engine/evaluate.js`.
 - The probe used synthetic data and is not in the repository. Nobody checked this with real data yet.
+- The owner decided about the ids and the names on 2026-12-25. The code is in `shared/engine/counters.js` then.
