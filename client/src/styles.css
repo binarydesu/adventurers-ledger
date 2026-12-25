@@ -244,6 +244,7 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .choices { display: flex; flex-direction: column; gap: 8px; }
 .choice { border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-bg); padding: 6px 10px; }
 .choice.missing { border-left: 4px solid var(--c-warning); }
+.ability-box--open { border-color: var(--c-warning); box-shadow: 0 0 0 1px var(--c-warning); }
 .choice__head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .choice__label { font-weight: 700; flex: 1; }
 .choice__origin { color: var(--c-muted); font-size: 12px; }
@@ -372,6 +373,10 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .ability-save b { color: var(--c-link); }
 .ability-save .prof-dot { width: 7px; height: 7px; margin-right: 4px; vertical-align: 1px; }
 .ability-card .ability-save:hover { background: var(--c-select); }
+.ability-change { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--c-border-row); }
+.ability-change button { min-width: 28px; min-height: 26px; padding: 0; font-weight: 700; color: var(--c-link); }
+.ability-change button:hover:not(:disabled) { background: var(--c-select); }
+.ability-change button:disabled { color: var(--c-muted); opacity: .5; cursor: default; }
 
 /* ---------- Sheet: menu and tab bar ---------- */
 .sheet-name-row { display: flex; align-items: baseline; gap: 8px; }
@@ -580,7 +585,7 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .crew-hp__text .icon { margin-right: 5px; align-self: center; color: var(--c-danger); }
 .crew-hp__temp { margin-left: 4px; font-weight: 700; color: #3a7fc0; }
 .crew-hp .hp-bar { margin: 1px 0 0; }
-.crew-stats { display: grid; grid-template-columns: repeat(6, 42px); margin: 0; border: 1px solid var(--c-border-row); border-radius: 4px; text-align: center; }
+.crew-stats { display: grid; grid-template-columns: repeat(var(--stats, 6), 42px); margin: 0; border: 1px solid var(--c-border-row); border-radius: 4px; text-align: center; }
 .crew-stats > div { padding: 2px 0 3px; }
 .crew-stats > div + div { border-left: 1px solid var(--c-border-row); }
 .crew-stats dt { font-size: 10px; font-weight: 400; text-transform: uppercase; color: var(--c-muted); }
@@ -619,7 +624,7 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 	.crew-hp { grid-row: 1; grid-column: 3; min-width: 84px; }
 	.crew-hp__text { justify-content: flex-end; }
 	.crew-row > .more-menu { grid-row: 1; grid-column: 4; }
-	.crew-stats { grid-row: 2; grid-column: 1 / -1; grid-template-columns: repeat(6, 1fr); border-width: 1px 0; border-radius: 0; }
+	.crew-stats { grid-row: 2; grid-column: 1 / -1; grid-template-columns: repeat(var(--stats, 6), 1fr); border-width: 1px 0; border-radius: 0; }
 	.crew-stats > div { display: flex; justify-content: center; align-items: baseline; gap: 4px; padding: 2px 0; }
 	.crew-stats dt { font-size: 9px; }
 	.crew-stats dd { font-size: 13px; }
@@ -1585,6 +1590,7 @@ html.night .cast__time--reaction { color: #d58be0; }
 	.stat-row .stat .value { min-height: 28px; }
 	.sheet-grid { gap: 8px; }
 	.ability-cards { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+	.ability-cards--more { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 	.ability-card .ability-save { min-height: 34px; }
 	/* The tab bar takes the place of the navigation at the top. */
 	body:has(.sheet-tabs) .page__nav { position: static; }
@@ -1638,6 +1644,7 @@ html.night .cast__time--reaction { color: #d58be0; }
 	.hp-hits .btn { width: auto; }
 	.hp-help { margin: -8px 0; padding: 8px 12px; }
 	.ability-card .ability-save { min-height: 40px; }
+	.ability-change button { min-width: 34px; min-height: 36px; }
 }
 
 /* ---------- Levels, experience points and the plan ---------- */

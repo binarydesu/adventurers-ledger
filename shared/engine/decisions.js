@@ -3,9 +3,10 @@
 // and returns the next document with a fresh `evaluate` result, so no caller holds a stale result.
 import {evaluate} from "./evaluate.js";
 import {cryptoRandInt} from "../dice.js";
-import {entKey, STANDARD_ARRAY} from "../util.js";
+import {entKey} from "../util.js";
 import {classKey} from "./data-index.js";
-import {availableOptions, assignArray, classAbilityPriority, pickOne, pickMany, randomChoiceValue, rollAbilityScores} from "./randomize.js";
+import {availableOptions, classAbilityPriority, fillScores, pickOne, pickMany, placeScores, randomChoiceValue, rollAbilityScores, rollMore} from "./randomize.js";
+import {moreAbilities} from "./more-abilities.js";
 
 const isEmpty = value => value == null || (Array.isArray(value) && value.length === 0);
 
@@ -223,7 +224,8 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 	char.pools = char.pools || {};
 	char.subclasses = char.subclasses || {};
 	const only = ids ? new Set(ids) : null;
-	for (const id of only || []) clear(char, idx, id, rand);
+	const more = moreAbilities(sourcePolicy?.variants);
+	for (const id of only || []) clear(char, idx, id, rand, more);
 	for (let round = 0; round < 12; ++round) {
 		const res = run(char, idx, {sourcePolicy});
 		let changed = false;
@@ -235,9 +237,7 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 			if (c.id === "abilities") {
 				// The class may have been picked in this round: use its priorities, not the old ones.
 				const prio = classAbilityPriority(idx.classes.get(char.levels?.[0]?.class));
-				const ab = char.abilities || {};
-				const values = ab.method === "roll" && Array.isArray(ab.rolled) && ab.rolled.length === 6 ? ab.rolled : STANDARD_ARRAY;
-				char.abilities = {...ab, method: values === STANDARD_ARRAY ? "standard" : "roll", base: assignArray(values, prio)};
+				char.abilities = fillScores(char.abilities || {}, prio, more, rand);
 				changed = true;
 			} else if (c.id === "species" || c.id === "background" || c.id === "class") {
 				if (fillPick(char, c.id, idx, sourcePolicy ?? char.sourcePolicy, rand)) changed = true;
@@ -276,10 +276,12 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 }
 
 /** Clear one Decision before a re-roll. The ids come from the caller, so only delete, never assign. */
-function clear (char, idx, id, rand) {
+function clear (char, idx, id, rand, more) {
 	if (id === "abilities") {
 		const rolled = rollAbilityScores(rand);
-		char.abilities = {method: "roll", rolled, base: assignArray(rolled, classAbilityPriority(idx.classes.get(char.levels?.[0]?.class)))};
+		const {more: scores, moreRolled} = char.abilities || {};
+		const kept = {...(scores ? {more: scores} : {}), ...(moreRolled || more.length ? {moreRolled: {...moreRolled, ...rollMore(more, rand)}} : {})};
+		char.abilities = placeScores({method: "roll", rolled, ...kept}, classAbilityPriority(idx.classes.get(char.levels?.[0]?.class)), more);
 	} else if (id.startsWith("subclass:")) delete char.subclasses[id.slice("subclass:".length)];
 	else if (Object.hasOwn(char.pools, id)) char.pools[id] = [];
 	else delete char.choices[id];

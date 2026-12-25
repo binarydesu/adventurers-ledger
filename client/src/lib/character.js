@@ -3,6 +3,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {get, patch} from "./api.js";
 import {SaveQueue, makeSender} from "./save-queue.js";
 import {evaluate} from "@shared/engine/evaluate.js";
+import {MORE_ABILITIES} from "@shared/engine/more-abilities.js";
 import {spentUses} from "@shared/engine/counters.js";
 import {repairItemRefs} from "@shared/engine/equipment.js";
 import {pruneState} from "@shared/character.js";
@@ -13,7 +14,9 @@ import {useApp} from "./app.jsx";
 
 export function computeSummary (res, char) {
 	const s = res.sheet;
+	const more = MORE_ABILITIES.filter(ab => Object.hasOwn(s.scores, ab)).map(ab => [ab, clamp(s.scores[ab], -99, 199)]);
 	return {
+		...(more.length ? {more: Object.fromEntries(more)} : {}),
 		level: s.totalLevel,
 		classes: s.classes.map(c => `${c.name} ${c.level}${c.subclass ? ` (${c.subclass.shortName || c.subclass.name})` : ""}`).join(" / ").slice(0, 200),
 		species: s.species?.name?.slice(0, 120) || "",

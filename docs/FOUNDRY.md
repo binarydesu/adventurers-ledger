@@ -30,6 +30,7 @@ Foundry reads it with "Import Data" in the context menu of an actor.
 |---|---|
 | `system.abilities.<ab>.value` | Final score (base score and all increases) |
 | `system.abilities.<ab>.proficient` | Saving throw proficiency |
+| `system.abilities.hon`, `san` | Honor and Sanity, only if the party plays with them |
 | `system.skills.<key>.value` | 0 none, 1 proficient, 2 expertise |
 | `system.attributes.hp` | `max` is the computed maximum without exhaustion, `value` and `temp` are the play state. See "Exhaustion and conditions" |
 | `system.attributes.ac` | `calc: "flat"` with the computed armor class |
@@ -158,6 +159,7 @@ The actor has a flag `flags["adventurers-ledger"]`. Foundry ignores it. It holds
 ability score method and base scores, species, background, class levels with hit point rolls, subclass, all
 answers to choices and pools, custom modifiers and resources, custom resistances and immunities,
 and three texts (allies, notes, player).
+If the party plays with Honor or Sanity, the flag also has these scores, their rolls and their changes during play.
 Each inventory item has a flag with its reference (`ref`, or `variant` and `base`). A spell scroll also has `spell`.
 If the player changed them, the flag also has the own name (`name`), the own weight (`weight`) and the note (`notes`).
 An own item has only `custom`, because its name, weight and text are in the item itself.

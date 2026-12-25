@@ -3,7 +3,7 @@
 // Pure function of (character, data, options) - no I/O, no framework.
 
 import {multiclassRequirement, meetsRequirement} from "./multiclass.js";
-import {ABILITIES, abilityMod, profBonus, entKey, parseUid, progressionAt, stripTags, crToPb, STANDARD_ARRAY, POINT_COST, POINT_BUY_BUDGET, displayName, summarizeEntries, slug} from "../util.js";
+import {ABILITIES, abilityMod, profBonus, entKey, parseUid, progressionAt, stripTags, crToPb, displayName, summarizeEntries, slug} from "../util.js";
 import {classKey, subclassKey, getClassFeature, getSubclassFeature, getEntity, flexibleAbility} from "./data-index.js";
 import {makeSourceFilter, fitsRuleset, spellFitsRuleset} from "./sources.js";
 import {scrollLevel, scrollInfo} from "./scrolls.js";
@@ -23,6 +23,7 @@ import {activeEffects, conditionRules, effectValues, rollMods} from "./roll-mods
 import {plainName} from "./data-check.js";
 import {skillsOf} from "./skills.js";
 import {ownDefenses} from "./own-defenses.js";
+import {MAX_SCORE, MIN_SCORE, RAISED_BY_LEVELS, baseScore, moreAbilities, openAbilities, pointBudget, pointsSpent, scoresFit} from "./more-abilities.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -108,6 +109,9 @@ export class Evaluation {
 		this.prof = {skills: new Map(), saves: new Set(), armor: new Set(), weapons: new Set(), weaponNames: new Set(), weaponFilters: [], tools: new Set(), languages: new Set()};
 		this.variants = opts.sourcePolicy?.variants || {}; // of the party, see shared/variants.js
 		this.skills = skillsOf(this.char, idx?.skills, this.variants.skills);
+		this.more = moreAbilities(this.variants); // Honor and Sanity
+		this.abilities = [...ABILITIES, ...this.more];
+		this.freeAbilities = this.abilities.filter(ab => ABILITIES.includes(ab) || RAISED_BY_LEVELS.includes(ab)); // where "an ability of your choice" can go
 		this.resist = new Set();
 		this.immune = new Set();
 		this.conditionImmune = new Set();
@@ -181,7 +185,7 @@ export class Evaluation {
 				break;
 			}
 			case "asi": {
-				const res = validateAsiValue(raw, optionValues);
+				const res = validateAsiValue(raw, optionValues, this.freeAbilities);
 				value = res.value;
 				missing = !res.complete;
 				break;
@@ -550,13 +554,13 @@ export class Evaluation {
 				const count = v.count || 1;
 				if (kind === "skill") pick("choice.skills", count, this.skillOptions(from.includes("anyskill") ? null : [...from, ...added]));
 				else if (kind === "weapon" && v.fromFilter) pick("choice.weapon", count, this.weaponFilterOptions(v.fromFilter, `${idPrefix}:${kind}:${n}`));
-				else pick(`choice.${kind}`, count, from.map(x => ({value: x, label: displayName(x)})));
+				else pick(`choice.${kind}`, count, (kind === "save" ? this.withFree(from) : from).map(x => ({value: x, label: displayName(x)})));
 			} else if (k === "any" || k === "anySkill") {
 				const count = Number(v) || 1;
 				if (kind === "skill") pick("choice.skills", count, this.skillOptions());
 				else if (kind === "language") pick("choice.language", count, this.languageOptions());
 				else if (kind === "tool") pick("choice.tool", count, this.toolOptionList("any"));
-				else if (kind === "save") pick("choice.save", count, ABILITIES.map(a => ({value: a, label: a})));
+				else if (kind === "save") pick("choice.save", count, this.freeAbilities.map(a => ({value: a, label: a})));
 			} else if (k === "all" && kind === "weapon" && v?.fromFilter) {
 				const filter = readWeaponFilter(v.fromFilter);
 				// A filter without a known category or property fits every weapon, so it gives nothing.
@@ -593,7 +597,7 @@ export class Evaluation {
 			case "language": this.prof.languages.add(v); break;
 			case "tool": this.prof.tools.add(v); break;
 			case "armor": this.prof.armor.add(v === "shields" ? "shield" : v); break;
-			case "save": if (ABILITIES.includes(v)) this.prof.saves.add(v); break;
+			case "save": if (this.abilities.includes(v)) this.prof.saves.add(v); break;
 			case "weapon":
 				if (["simple", "martial", "firearms"].includes(v)) this.prof.weapons.add(v);
 				else this.prof.weaponNames.add(v.replace(/s$/, ""));
@@ -622,6 +626,11 @@ export class Evaluation {
 		});
 	}
 
+	/** A list that has all six abilities has Sanity too. */
+	withFree (from) {
+		return ABILITIES.every(ab => from.includes(ab)) ? [...new Set([...from, ...this.freeAbilities])] : from;
+	}
+
 	/** Ability score increases: `ability` is an array of alternatives. */
 	applyAbility (arr, idPrefix, origin) {
 		if (!Array.isArray(arr) || !arr.length) return;
@@ -636,6 +645,7 @@ export class Evaluation {
 		}
 		if (alt.choose) {
 			const spec = normaliseAbilitySpec(alt.choose);
+			spec.from = this.withFree(spec.from);
 			const val = this.choose({id: `${idPrefix}:ability`, type: "ability", labelKey: "choice.ability", origin, spec, params: {summary: describeAbilityAlt({choose: alt.choose})}});
 			if (val) for (const [ab, amt] of Object.entries(val)) this.abilityParts.push({ability: ab, amount: amt, origin, max: alt.max || alt.choose.max});
 		}
@@ -1269,7 +1279,7 @@ export class Evaluation {
 				this.chooseFeat({id: `${P}:asi`, categories: this.anyFeatCategories(n), origin: {...origin, feature: feat.name}, level: n});
 			} else {
 				const opts = [{value: "asi", label: "asi"}, ...this.featOptions(null, origin.charLevel, this.stored(`${P}:asi`)?.feat)];
-				const v = this.choose({id: `${P}:asi`, type: "asi", labelKey: "choice.asiOrFeat", origin: {...origin, feature: feat.name}, options: opts, level: n});
+				const v = this.choose({id: `${P}:asi`, type: "asi", labelKey: "choice.asiOrFeat", origin: {...origin, feature: feat.name}, options: opts, level: n, ...(this.more.length ? {from: this.freeAbilities} : {})});
 				if (v?.mode === "asi") for (const [ab, amt] of Object.entries(v.bonuses)) this.abilityParts.push({ability: ab, amount: amt, origin});
 				else if (v?.mode === "feat") this.featQueue.push({key: v.feat, originId: `${P}:asi`, origin, level: n});
 				else if (!v) this.featQueue.push({key: null, originId: `${P}:asi`, origin, level: n});
@@ -1493,7 +1503,7 @@ export class Evaluation {
 			this.applyAbility(feat.ability, P, origin);
 			q.partsAfter = this.abilityParts.length;
 			const abilityChoice = this.choices.find(c => c.id === `${P}:ability` && !c.missing);
-			const chosenAbility = abilityChoice ? Object.keys(abilityChoice.value || {}).find(a => ABILITIES.includes(a)) || null : null;
+			const chosenAbility = abilityChoice ? Object.keys(abilityChoice.value || {}).find(a => this.abilities.includes(a)) || null : null;
 			// Resilient: the saving throw belongs to the ability that increases (one decision, not two).
 			const resilient = lc(feat.name) === "resilient";
 			if (resilient && chosenAbility) this.prof.saves.add(chosenAbility);
@@ -1669,15 +1679,16 @@ export class Evaluation {
 
 	computeAbilities () {
 		this.scores = this.scoresWith(this.abilityParts);
-		this.mod = Object.fromEntries(ABILITIES.map(ab => [ab, abilityMod(this.scores[ab])]));
+		this.mod = Object.fromEntries(this.abilities.map(ab => [ab, abilityMod(this.scores[ab])]));
 	}
 
 	/** The ability scores with these increases. `lasting` leaves out what can end: the items and the active effects. `items` keeps the items. */
 	scoresWith (parts, {lasting = false, items: withItems = !lasting} = {}) {
-		const base = this.char.abilities?.base || {};
 		const scores = {};
-		for (const ab of ABILITIES) {
-			let s = clampInt(base[ab], 1, 30, 10);
+		for (const ab of this.abilities) {
+			let s = baseScore(this.char.abilities, ab);
+			// What the DM gave or took during play counts first, so that a later increase of a level is not lost at the maximum.
+			if (this.more.includes(ab)) s = Math.max(MIN_SCORE, s + clampInt(this.char.state?.scoreChange?.[ab], -29, 29, 0));
 			for (const part of parts) {
 				if (part.ability !== ab) continue;
 				const cap = Math.max(part.max || 20, 20);
@@ -1691,7 +1702,8 @@ export class Evaluation {
 			bonuses.sort((a, b) => (a.amount > 0) - (b.amount > 0) || (a.max > b.max) - (a.max < b.max));
 			for (const {amount, max} of bonuses) s = amount > 0 ? Math.max(s, Math.min(s + amount, max)) : s + amount;
 			for (const item of items) s = Math.max(s, dataNumber(item.ability.static?.[ab]));
-			scores[ab] = s;
+			// Honor never leaves its limits. Another score can go over 20, for example with an epic boon.
+			scores[ab] = !this.more.includes(ab) ? s : Math.max(MIN_SCORE, this.freeAbilities.includes(ab) ? s : Math.min(MAX_SCORE, s));
 		}
 		return scores;
 	}
@@ -1715,17 +1727,16 @@ export class Evaluation {
 	/** Base scores must match the chosen generation method; otherwise the step stays open. */
 	checkBaseScores () {
 		const ab = this.char.abilities || {};
-		const base = ABILITIES.map(a => clampInt(ab.base?.[a], 1, 30, 10));
-		const sorted = arr => [...arr].map(Number).sort((x, y) => x - y);
-		const same = (a, b) => a.length === b.length && sorted(a).every((v, i) => v === sorted(b)[i]);
-		let assigned = true;
-		if (ab.method === "standard") assigned = same(base, STANDARD_ARRAY);
-		else if (ab.method === "roll") assigned = Array.isArray(ab.rolled) && ab.rolled.length === 6 && same(base, ab.rolled);
-		else if (ab.method === "pointbuy") {
-			const cost = base.reduce((s, v) => s + (POINT_COST[v] ?? 99), 0);
-			if (cost > POINT_BUY_BUDGET || base.some(v => v < 8 || v > 15)) this.warn("warn.pointBuy", {cost: Math.min(cost, 999), budget: POINT_BUY_BUDGET});
+		if (ab.method === "pointbuy") {
+			const base = this.abilities.map(a => baseScore(ab, a));
+			const [cost, budget] = [pointsSpent(ab, this.more), pointBudget(this.more)];
+			if (cost > budget || base.some(v => v < 8 || v > 15)) this.warn("warn.pointBuy", {cost: Math.min(cost, 999), budget});
 		}
-		if (!assigned) this.choices.push({id: "abilities", type: "abilities", labelKey: "choice.abilities", origin: {type: "abilities"}, missing: true, value: null});
+		if (scoresFit(ab, this.more)) return;
+		// A character from before the variant needs only the additional score. The six stay as they are.
+		const open = openAbilities(ab, this.more);
+		const onlyMore = open.length && scoresFit(ab, this.more.filter(a => !open.includes(a)));
+		this.choices.push({id: "abilities", type: "abilities", labelKey: onlyMore ? "choice.moreAbilities" : "choice.abilities", origin: {type: "abilities"}, missing: true, value: null});
 	}
 
 	checkPrereqs (sheet) {
@@ -1896,7 +1907,7 @@ export class Evaluation {
 		// Saving throws
 		const saveBonusFlat = this.sumActiveItems("bonusSavingThrow") + this.hasEffect(r => r.saveBonus).reduce((a, e) => a + e.rule.saveBonus(ctx), 0);
 		const saves = {};
-		for (const ab of ABILITIES) {
+		for (const ab of this.abilities) {
 			const prof = this.prof.saves.has(ab);
 			const total = this.mod[ab] + (prof ? pb : 0) + saveBonusFlat + sumArr(this.customMods(`save.${ab}`)) + sumArr(this.customMods("save")) + d20Penalty;
 			saves[ab] = {prof, total};
@@ -2530,7 +2541,7 @@ export function validateAbilityValue (spec, raw) {
 }
 
 /** 2014 ASI: {mode: "asi", bonuses: {str: 2}} | {mode: "asi", bonuses: {str: 1, dex: 1}} | {mode: "feat", feat: key} */
-export function validateAsiValue (raw, optionValues) {
+export function validateAsiValue (raw, optionValues, abilities = ABILITIES) {
 	if (!raw || typeof raw !== "object") return {value: null, complete: false};
 	if (raw.mode === "feat") {
 		if (typeof raw.feat === "string" && optionValues.has(raw.feat)) return {value: {mode: "feat", feat: raw.feat}, complete: true};
@@ -2540,7 +2551,7 @@ export function validateAsiValue (raw, optionValues) {
 		const bonuses = {};
 		let total = 0;
 		for (const [ab, v] of Object.entries(raw.bonuses || {})) {
-			if (!ABILITIES.includes(ab) || !Number.isInteger(v) || v < 1 || v > 2) continue;
+			if (!abilities.includes(ab) || !Number.isInteger(v) || v < 1 || v > 2) continue;
 			if (total + v > 2) continue;
 			bonuses[ab] = v;
 			total += v;

@@ -1,5 +1,5 @@
 // Parties: list/create/join, live dashboard (DM view), settings with source white/blacklists.
-import {useCallback, useEffect, useMemo, useState} from "react";
+import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {get, post, put, del} from "../lib/api.js";
 import {STATIC} from "../lib/edition.js";
 import {useApp} from "../lib/app.jsx";
@@ -303,11 +303,15 @@ export function PartyPage ({id}) {
 
 export function PartySettingsPage ({id}) {
 	const t = useT();
-	const {toast} = useApp();
+	const {toast, idx} = useApp();
 	const [party, setParty] = useState(null);
 	const [confirm, setConfirm] = useState(false);
+	const counted = useRef(""); // the variants that the values in the list of the party have
 	useEffect(() => {
-		get(`/api/parties/${id}`).then(r => setParty(r.party)).catch(e => toast(e.message, "error"));
+		get(`/api/parties/${id}`).then(r => {
+			counted.current = JSON.stringify(r.party.variants || null);
+			setParty(r.party);
+		}).catch(e => toast(e.message, "error"));
 	}, [id, toast]);
 	if (!party) return <Spinner label={t("common.loading")} />;
 	if (party.role !== "dm") return <div className="alert alert-warning">DM only.</div>;
@@ -319,6 +323,11 @@ export function PartySettingsPage ({id}) {
 				const res = await put(`/api/parties/${id}`, {name: party.name, sourcePolicy: party.sourcePolicy, ruleset: party.ruleset, playersAddItems: party.playersAddItems, variants: party.variants});
 				setParty({...party, ...res.party});
 				toast(t("common.saved"), "success");
+				const variants = JSON.stringify(res.party.variants || null);
+				if (variants === counted.current || !idx) return;
+				counted.current = variants;
+				// The list of the party shows the values with the new rules before the players open their sheets. A failure costs only that.
+				for (const m of res.party.members) await refreshSummary(m.characterId, res.party, idx).catch(() => {});
 			} catch (err) {
 				toast(err.message, "error");
 			}

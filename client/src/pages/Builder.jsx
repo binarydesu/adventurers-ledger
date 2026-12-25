@@ -15,7 +15,8 @@ import {EntityImage, EntityView} from "../components/EntityView.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {ChoiceList, PoolCard} from "../components/Choices.jsx";
 import {fill, pick, open, setLevel} from "@shared/engine/decisions.js";
-import {availableOptions, assignArray, STANDARD_ARRAY, classAbilityPriority} from "@shared/engine/randomize.js";
+import {availableOptions, assignArray, STANDARD_ARRAY, classAbilityPriority, placeScores} from "@shared/engine/randomize.js";
+import {MAX_SCORE, MORE_SCORE, abilitiesOf, baseScore, moreAbilities, openAbilities, pointBudget, pointsSpent, rolledScores, scoresFit, standardArray, withScores} from "@shared/engine/more-abilities.js";
 import {equipmentLines, equipmentMissing, equipmentTypeChoices, replaceStartingEquipment, itemGroupChoices, itemRefName, humanizeEquipmentType} from "@shared/engine/equipment.js";
 import {PortraitPicker} from "../components/Portrait.jsx";
 import {ShopPanel} from "../components/Shop.jsx";
@@ -71,7 +72,7 @@ function Preview ({result, char}) {
 				<dt>{t("sheet.initiative")}</dt><dd>{fmtMod(s.initiative)}</dd>
 				<dt>{t("sheet.pb")}</dt><dd>{fmtMod(s.pb)}</dd>
 			</dl>
-			<div className="ability-grid" style={{gridTemplateColumns: "repeat(3, 1fr)"}}>{ABILITIES.map(ab => <div key={ab} className="ability-box">
+			<div className="ability-grid" style={{gridTemplateColumns: "repeat(3, 1fr)"}}>{abilitiesOf(s).map(ab => <div key={ab} className="ability-box">
 				<div className="abbr">{t(`abilityShort.${ab}`)}</div><div className="score" style={{fontSize: 17}}>{s.scores[ab]}</div><div className="mod">{fmtMod(s.mod[ab])}</div>
 			</div>)}</div>
 			<p className="small mt">{t("sheet.skills")}: {Object.entries(s.skills).filter(([, v]) => v.prof).map(([k, v]) => `${k}${v.prof === 2 ? "*" : ""}`).join(", ") || "—"}</p>
@@ -135,8 +136,9 @@ function ClassStep ({ctx}) {
 		if (!levels.length) {
 			const ab = next.abilities || {};
 			const prio = classAbilityPriority(idx.classes.get(key));
-			if ((ab.method || "standard") === "standard") next.abilities = {...ab, method: "standard", base: assignArray(STANDARD_ARRAY, prio)};
-			else if (ab.method === "roll" && ab.rolled?.length === 6) next.abilities = {...ab, base: assignArray(ab.rolled, prio)};
+			const more = moreAbilities(ctx.policy.variants);
+			if ((ab.method || "standard") === "standard") next.abilities = placeScores({...ab, method: "standard"}, prio, more);
+			else if (ab.method === "roll" && ab.rolled?.length === 6) next.abilities = placeScores(ab, prio, more);
 		}
 		update(next);
 	};
@@ -184,7 +186,7 @@ function ClassStep ({ctx}) {
 
 function BaseAbilitiesInline ({result}) {
 	const t = useT();
-	return <div className="small muted mb">{ABILITIES.map(ab => `${t(`abilityShort.${ab}`)} ${result.sheet.scores[ab]}`).join(" · ")}</div>;
+	return <div className="small muted mb">{abilitiesOf(result.sheet).map(ab => `${t(`abilityShort.${ab}`)} ${result.sheet.scores[ab]}`).join(" · ")}</div>;
 }
 
 function BackgroundStep ({ctx}) {
@@ -247,19 +249,24 @@ function AbilitiesStep ({ctx}) {
 	const {idx} = useApp();
 	const {char, update, result} = ctx;
 	const method = char.abilities?.method || "standard";
-	const base = char.abilities?.base || {};
 	const cls = idx.classes.get(char.levels?.[0]?.class);
-	const setBase = (nextBase, extra = {}) => update({...char, abilities: {...char.abilities, ...extra, base: nextBase}});
+	// Honor and Sanity, when the party plays with them. They stand beside the six scores in every method.
+	const more = moreAbilities(ctx.policy.variants);
+	const all = [...ABILITIES, ...more];
+	const openMore = openAbilities(char.abilities, more);
+	const scoreOf = ab => baseScore(char.abilities, ab);
+	const setAbilities = abilities => update({...char, abilities});
+	const setScores = scores => setAbilities(withScores(char.abilities, scores));
 	const setMethod = m => {
-		const prio = classAbilityPriority(cls);
-		if (m === "standard") setBase(assignArray(STANDARD_ARRAY, prio), {method: m});
-		else if (m === "pointbuy") setBase(Object.fromEntries(ABILITIES.map(a => [a, 8])), {method: m});
+		const next = {...char.abilities, method: m};
+		if (m === "standard") setAbilities(placeScores(next, classAbilityPriority(cls), more));
+		else if (m === "pointbuy") setAbilities(withScores(next, Object.fromEntries(all.map(a => [a, 8]))));
 		// Back to dice: the scores are the rolled ones again, so the lists match.
-		else if (m === "roll" && char.abilities?.rolled?.length === 6) setBase(assignArray(char.abilities.rolled, prio), {method: m});
-		else setBase({...base}, {method: m});
+		else if (m === "roll" && char.abilities?.rolled?.length === 6) setAbilities(placeScores(next, classAbilityPriority(cls), more));
+		else setAbilities(next);
 	};
-	const values = method === "roll" ? (char.abilities?.rolled || []) : STANDARD_ARRAY;
-	const spent = ABILITIES.reduce((a, ab) => a + (POINT_COST[base[ab]] ?? 99), 0);
+	const values = method === "roll" ? rolledScores(char.abilities, more) : standardArray(more);
+	const left = pointBudget(more) - pointsSpent(char.abilities, more);
 	// The formula text is local while the user types; only valid formulas are stored.
 	const [formula, setFormula] = useState(char.abilities?.rollFormula || "4d6kh3");
 	const formulaError = (() => {
@@ -272,58 +279,73 @@ function AbilitiesStep ({ctx}) {
 		}
 	})();
 	const [clamped, setClamped] = useState(false);
-	// Roll six scores with the formula and place them by the class's priorities.
+	const inRange = v => Math.max(1, Math.min(30, v));
+	const noteRange = raw => setClamped(raw.some(v => v !== inRange(v)) ? "clamped" : raw.some(v => v < 3 || v > 18) ? "unusual" : false);
+	// Roll six scores, and one for each additional ability, with the formula and place them by the class's priorities.
 	const rollAll = () => {
 		if (formulaError) return;
-		const raw = Array.from({length: 6}, () => rollDice(formula).total);
-		const rolled = raw.map(v => Math.max(1, Math.min(30, v)));
-		setClamped(raw.some((v, i) => v !== rolled[i]) ? "clamped" : rolled.some(v => v < 3 || v > 18) ? "unusual" : false);
-		update({...char, abilities: {method: "roll", rollFormula: formula, rolled, base: assignArray(rolled, classAbilityPriority(cls))}});
+		const raw = all.map(() => rollDice(formula).total);
+		noteRange(raw);
+		const rolled = raw.map(inRange);
+		const moreRolled = {...char.abilities?.moreRolled, ...Object.fromEntries(more.map((ab, i) => [ab, rolled[6 + i]]))};
+		setAbilities(placeScores({...char.abilities, method: "roll", rollFormula: formula, rolled: rolled.slice(0, 6), ...(Object.keys(moreRolled).length ? {moreRolled} : {})}, classAbilityPriority(cls), more));
+	};
+	// A character from before the variant rolls only for the additional ability. The six scores stay.
+	const rollOne = ab => {
+		if (formulaError) return;
+		const raw = rollDice(formula).total;
+		noteRange([raw]);
+		setAbilities({...withScores(char.abilities, {[ab]: inRange(raw)}), moreRolled: {...char.abilities.moreRolled, [ab]: inRange(raw)}});
 	};
 	const recommend = () => {
-		if (method === "roll" && values.length !== 6) return rollAll();
-		if (method === "roll") return setBase(assignArray(values, classAbilityPriority(cls)));
-		if (method === "pointbuy") return setBase(pointBuyFor(classAbilityPriority(cls)));
-		if (method === "manual") return setBase(assignArray(STANDARD_ARRAY, classAbilityPriority(cls)));
-		return setBase(assignArray(STANDARD_ARRAY, classAbilityPriority(cls)), {method: "standard"});
+		const prio = classAbilityPriority(cls);
+		if (method === "roll" && char.abilities?.rolled?.length !== 6) return rollAll();
+		const extra = Object.fromEntries(more.map(ab => [ab, MORE_SCORE]));
+		if (method === "pointbuy") return setScores({...pointBuyFor(prio), ...extra});
+		if (method === "manual") return setScores({...assignArray(STANDARD_ARRAY, prio), ...extra});
+		return setAbilities(placeScores({...char.abilities, method}, prio, more));
 	};
 	const swap = (ab, v) => {
-		const next = {...base};
-		const other = ABILITIES.find(x => x !== ab && next[x] === v);
-		if (other) next[other] = next[ab];
-		next[ab] = v;
-		setBase(next);
+		const other = all.find(x => x !== ab && scoreOf(x) === v);
+		setScores({[ab]: v, ...(other ? {[other]: scoreOf(ab)} : {})});
 	};
+	const onlyMoreOpen = openMore.length > 0 && scoresFit(char.abilities, more.filter(ab => !openMore.includes(ab)));
 	return <>
-		<div className="row mb" data-open={result.choices.find(c => c.id === "abilities")?.missing ? "true" : "false"}>
+		<div className="row mb" data-open={result.choices.find(c => c.id === "abilities")?.missing && !onlyMoreOpen ? "true" : "false"}>
 			<b>{t("abilities.method")}:</b>
 			<div className="btn-group">{["standard", "pointbuy", "roll", "manual"].map(m => <button key={m} className={`btn btn-sm${method === m ? " active" : ""}`} onClick={() => setMethod(m)}>{t(`abilities.method.${m}`)}</button>)}</div>
 			{cls ? <button className="btn btn-sm" onClick={recommend}>{t("abilities.suggest", {cls: cls.name})}</button> : null}
 		</div>
-		{method === "pointbuy" ? <p className={spent > 27 ? "alert alert-danger" : "small"}>{t("abilities.pointsLeft", {n: 27 - spent})}</p> : null}
+		{method === "pointbuy" ? <p className={left < 0 ? "alert alert-danger" : "small"}>{t("abilities.pointsLeft", {n: left})}</p> : null}
 		{method === "roll" ? <div className="row mb roll-row">
 			<label className="field" style={{margin: 0}}>
 				<span className="small"><b>{t("abilities.formula")}</b></span>
 				<input type="text" value={formula} maxLength={30} spellCheck={false} autoCapitalize="none" aria-invalid={Boolean(formulaError)} aria-describedby="formula-help"
 					onChange={e => setFormula(e.target.value.replace(/[^0-9dklhDKLH+\- ]/g, ""))} style={{width: 130}} />
 			</label>
-			<button className="btn btn-primary" disabled={Boolean(formulaError)} onClick={rollAll}><DieIcon /> {t("abilities.rollAll")}</button>
+			<button className="btn btn-primary" disabled={Boolean(formulaError)} onClick={rollAll}><DieIcon /> {more.length ? t("abilities.rollAllMore", {n: all.length}) : t("abilities.rollAll")}</button>
 			<span className="muted">{values.length ? values.join(", ") : t("abilities.rollFirst")}</span>
 			<span id="formula-help" className={`small${formulaError ? " text-danger" : " muted"}`} style={{flexBasis: "100%"}}>{formulaError ? `${t("abilities.formulaInvalid")} ${formulaError}` : t("abilities.formulaHint")}</span>
 			{clamped ? <span className="small text-warning" role="status" style={{flexBasis: "100%"}}>{t(clamped === "clamped" ? "abilities.clamped" : "abilities.unusual")}</span> : null}
 		</div> : null}
-		<div className="ability-grid">{ABILITIES.map(ab => {
+		{onlyMoreOpen ? <p className="alert alert-warning" role="status">{t("abilities.moreOpen", {names: openMore.map(ab => t(`ability.${ab}`)).join(", "), n: MORE_SCORE})}</p> : null}
+		<div className="ability-grid">{all.map(ab => {
 			const total = result.sheet.scores[ab];
-			const bonus = total - (base[ab] ?? 10);
-			return <div key={ab} className="ability-box">
+			const score = scoreOf(ab);
+			const bonus = total - score;
+			const open = onlyMoreOpen && openMore.includes(ab);
+			// The score of a character can come from another variant of the rules. Then no value of the list fits.
+			const list = [...new Set(values.length && !open ? [...values, score] : values)].sort((a, b) => b - a);
+			return <div key={ab} className={`ability-box${open ? " ability-box--open" : ""}`} data-open={open ? "true" : undefined}>
 				<div className="abbr">{t(`ability.${ab}`)}</div>
-				{method === "standard" || method === "roll" ? <select value={base[ab] ?? ""} onChange={e => swap(ab, Number(e.target.value))} aria-label={t(`ability.${ab}`)}>
-					{[...new Set(values)].sort((a, b) => b - a).map(v => <option key={v} value={v}>{v}</option>)}
+				{open && method === "roll" ? <button type="button" className="btn btn-sm" disabled={Boolean(formulaError)} aria-label={t("abilities.rollOne", {ability: t(`ability.${ab}`)})} onClick={() => rollOne(ab)}><DieIcon /> {t("abilities.roll")}</button> : method === "standard" || method === "roll" ? <select value={score} onChange={e => swap(ab, Number(e.target.value))} aria-label={t(`ability.${ab}`)}>
+					{list.map(v => <option key={v} value={v}>{v}</option>)}
 				</select> : method === "pointbuy" ? <div className="row" style={{justifyContent: "center"}}>
-					<button className="btn btn-xs" disabled={(base[ab] ?? 8) <= 8} onClick={() => setBase({...base, [ab]: (base[ab] ?? 8) - 1})}>{"−"}</button>
-					<b>{base[ab] ?? 8}</b>
-					<button className="btn btn-xs" disabled={(base[ab] ?? 8) >= 15 || spent - (POINT_COST[base[ab]] ?? 0) + (POINT_COST[(base[ab] ?? 8) + 1] ?? 99) > 27} onClick={() => setBase({...base, [ab]: (base[ab] ?? 8) + 1})}>+</button>
-				</div> : <IntField min={1} max={30} value={base[ab] ?? 10} onCommit={n => setBase({...base, [ab]: n})} aria-label={t(`ability.${ab}`)} />}
+					<button className="btn btn-xs" disabled={score <= 8} onClick={() => setScores({[ab]: score - 1})}>{"−"}</button>
+					<b>{score}</b>
+					<button className="btn btn-xs" disabled={score >= 15 || (POINT_COST[score + 1] ?? 99) - (POINT_COST[score] ?? 0) > left} onClick={() => setScores({[ab]: score + 1})}>+</button>
+				</div> : <IntField min={1} max={more.includes(ab) ? MAX_SCORE : 30} value={score} onCommit={n => setScores({[ab]: n})} aria-label={t(`ability.${ab}`)} />}
+				{open && method !== "roll" ? <button type="button" className="btn btn-xs" aria-label={t("abilities.keepOf", {n: score, ability: t(`ability.${ab}`)})} onClick={() => setScores({[ab]: score})}>{t("abilities.keep", {n: score})}</button> : null}
 				<div className="small muted">{t("abilities.bonus")}: {bonus >= 0 ? `+${bonus}` : bonus}</div>
 				<div className="score">{total}</div>
 				<div className="mod">{fmtMod(abilityMod(total))}</div>

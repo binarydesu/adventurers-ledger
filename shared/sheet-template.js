@@ -6,6 +6,7 @@
 // Everything that comes from the character or from the data is untrusted text. `fillPdfForm` converts and
 // escapes it. This module cuts the lengths and the counts.
 import {ABILITIES, fmtMod, displayName, stripTags, summarizeEntries, DMG_TYPE_CODES} from "./util.js";
+import {abilitiesOf} from "./engine/more-abilities.js";
 import {readPdfForm, fillPdfForm} from "./pdf-form.js";
 import {winAnsi, wrap} from "./pdf.js";
 import {WEAPON_TEXT, pointsText, spellRange, spellDuration} from "./sheet-pdf.js";
@@ -308,13 +309,14 @@ export function officialSheetValues ({char, result, idx, t, form}) {
 	// ----- Features -----
 	const shown = list(result.features).filter(f => f && !f.hiddenInList).slice(0, 120);
 	const typeOf = f => f.origin?.type;
-	// The sheet has no field for resistances and immunities, so they stand above the species traits.
+	// The sheet has no field for resistances and immunities, so they stand above the species traits. Honor and Sanity too.
+	const extraScores = abilitiesOf(s).slice(ABILITIES.length).map(a => `${t(`ability.${a}`)}: ${numberText(s.scores[a])} (${signed(s.mod?.[a])}), ${t("pdf.save")} ${signed(s.saves?.[a]?.total)}`);
 	const defenses = [["sheet.resistances", s.resist], ["sheet.immunities", [...list(s.immune), ...list(s.conditionImmune)]]]
 		.map(([label, values]) => [t(label), joinNames(values)]).filter(([, names]) => names).map(parts => parts.join(": "));
 	const groups = [
 		// The sheet has no field for spell points either. They stand above the class features.
 		[FIELDS.classFeatures, shown.filter(f => !["species", "feat", "background"].includes(typeOf(f))), casting.points ? [`${t("points.title")}: ${pointsText(t, casting.points)}`] : []],
-		[[FIELDS.speciesTraits], shown.filter(f => typeOf(f) === "species"), defenses],
+		[[FIELDS.speciesTraits], shown.filter(f => typeOf(f) === "species"), [...extraScores, ...defenses]],
 		[[FIELDS.feats], shown.filter(f => typeOf(f) === "feat" || typeOf(f) === "background")],
 	];
 	for (const [fields, features, first] of groups) {
