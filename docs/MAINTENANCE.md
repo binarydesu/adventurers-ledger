@@ -203,7 +203,7 @@ The Node.js version is in several places: `engines` in `package.json`, `Dockerfi
 3. Run all tests: `npm test`, `npm run build && npm run test:e2e`, `npm run build:static && npm run test:static`, `npm run build:hosted && npm run test:hosted`, and with a 5etools copy `npm run test:realdata`.
 4. Build the packages: `node scripts/package-portable.mjs` and `node scripts/package-site.mjs`. They are in `release/`.
 5. Make sure that the packages have the correct README. Start the portable package once from a new folder. Open the static edition once in a 5etools site.
-6. Commit, and set the tag `v<version>`.
+6. Commit, and merge into `main`. Then start the workflow "Release" on GitHub: "Actions", "Release", "Run workflow", branch `main`. It makes the tag `v<version>` and the release. You can also push the tag yourself.
 
 ### Automatic checks
 
@@ -212,7 +212,7 @@ The workflows in `.github/workflows` run only on GitHub. GitLab does not read th
 If you use the workflows on GitHub, know these things:
 
 - `ci.yml` starts on a push to the branch `main` and on each pull request.
-- `release.yml` starts on a tag `v*`. It builds the portable package, the zip of the static edition and the Docker image. The release on GitHub has both zip files.
+- `release.yml` starts on a tag `v*`, or by hand on the branch `main`. By hand, it takes the version from `package.json` and stops when the tag exists. It builds the portable package, the zip of the static edition and the Docker image. The release on GitHub has both zip files.
 - `pages.yml` puts the hosted edition on GitHub Pages. `ci.yml` calls it after all tests, for the branch `main` only. The page is the build that the tests used. When a test fails, the old page stays online. Before the first run, select **Settings > Pages > Source: GitHub Actions** in the repository. Without this setting, the last step fails.
 
 ## Why it is built this way
