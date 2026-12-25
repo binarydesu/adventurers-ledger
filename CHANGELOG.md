@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+**Added**
+
+- The monster list has the filters of the 5etools bestiary: ranges for CR, armor class, hit points, speed, passive Perception and ability scores, and groups for tags, environment, resistances, immunities, traits, actions, spellcasting, alignment, saving throws, skills, senses, languages, damage and conditions. This counts for the encounter planner, Wild Shape and companions.
+- A star marks favorite monsters. The Wild Shape box has a button for each favorite form, and one click assumes it. Favorite companions have such a button too. The favorites of the encounter planner stay in the browser of the DM.
+- Hosted edition: a new player who opens an invite link can take over the rules data and the homebrew of the DM with one click. The table of the DM must be open. The DM can switch this off below the invite link.
+
+**Changed**
+
+- The box "Actions" shows "Action", "Bonus Action" and "Reaction" as clearly separate parts, each with its own color and shape.
+- "Initiative" and "Notes" stand beside the tabs of the party page, in the same size.
+- The page "Game data" of the hosted edition shows homebrew directly below the rules data, not below the characters.
+- The address of homebrew stays in its field.
+
 ## 0.5.0 (2026-12-25)
 
 **In short**

@@ -63,8 +63,8 @@ export class FakeNet {
 	}
 }
 
-export function makeApp (net, {db = new MemoryDb(), compendium = async () => null, channel = null} = {}) {
-	const app = new LedgerApp({db, transport: net.transport(), compendium, siteUrl: "https://site.example/", channel});
+export function makeApp (net, {db = new MemoryDb(), compendium = async () => null, channel = null, sharing = null} = {}) {
+	const app = new LedgerApp({db, transport: net.transport(), compendium, siteUrl: "https://site.example/", channel, sharing});
 	return Object.assign(app, {db, api: (method, path, body) => app.request(method, path, body === undefined ? undefined : structuredClone(body))});
 }
 
@@ -88,7 +88,7 @@ export async function change (app, id, fn) {
 }
 
 /** A game master with an open party, and a player with a character in it. */
-export async function table (t) {
+export async function table (t, {sharing = null} = {}) {
 	const net = new FakeNet();
 	const apps = [];
 	const open = options => {
@@ -99,7 +99,7 @@ export async function table (t) {
 	t.after(() => {
 		for (const app of apps) app.close();
 	});
-	const gm = open();
+	const gm = open({sharing});
 	const player = open();
 	await gm.api("PUT", "/api/local/name", {name: "Gandalf"});
 	const {party} = await gm.api("POST", "/api/parties", {name: "Fellowship", ruleset: "2024"});

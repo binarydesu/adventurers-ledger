@@ -6,7 +6,7 @@ import {CHECK_LIMIT} from "./engine/concentration.js";
 import {cleanWeight} from "./engine/own-items.js";
 import {ACTION_TYPES} from "./engine/actions.js";
 import {counterOwner} from "./engine/counters.js";
-import {FAVORITE_RE} from "./engine/favorites.js";
+import {FAVORITE_RE, MAX_FAVORITES} from "./engine/favorites.js";
 import {isDefense} from "./engine/own-defenses.js";
 import {cleanCrest} from "./crest.js";
 import {PICTURES, cleanAvatar} from "./avatar.js";
@@ -27,7 +27,7 @@ export const LIMITS = Object.freeze({
 	customModifiers: 100,
 	customDefenses: 60,
 	effects: 40,
-	favorites: 60,
+	favorites: MAX_FAVORITES,
 	effectChanges: 12,
 	customResources: 50,
 	companions: 12,

@@ -8,7 +8,7 @@ import {ApiError} from "../../lib/api-error.js";
 import {makeSender} from "../../lib/save-queue.js";
 import {LOCAL_USER} from "./db.js";
 import {newId} from "../../../../server/store.js";
-import {readAnswer, readCharacter, readEvent, readParty} from "./answers.js";
+import {readAnswer, readCharacter, readEvent, readParty, readSourceOffer} from "./answers.js";
 import {Channel, greetHost} from "./channel.js";
 
 const INVITE_RE = /(?:^|\/)([A-Z2-7]{26})\.([A-Z2-7]{26})$/i;
@@ -26,6 +26,8 @@ const LEAVE_MS = 5000;
 /** A sync that failed for a reason that can pass, such as too many requests. */
 const AGAIN_MS = 10_000;
 const MAX_NOTICES = 20;
+/** The homebrew that a new player takes over from the DM, in characters. More would end the connection (channel.js). */
+const MAX_BREWS_SIZE = 8e6;
 
 /** The invite of a link or of a pasted code, or null. */
 export function parseInvite (text) {
@@ -128,6 +130,23 @@ export class Tables {
 		const known = await this.findParty(invite.code);
 		if (known) return this.add(known, characterId);
 		for (const note of await this.#left()) if (note.code === invite.code) await this.#sayLeft(note).catch(() => {});
+		const channel = await this.#visit(invite);
+		const place = this.#place(channel);
+		try {
+			const answer = await this.#admit(place, null, characterId, invite.code);
+			this.#drop(answer.party.id);
+			this.#lines.set(answer.party.id, place);
+			this.#listen(answer.party.id, place);
+			await this.#keepViews(answer.party.id, place);
+			return {party: answer.party};
+		} catch (e) {
+			channel.close();
+			throw e;
+		}
+	}
+
+	/** A connection to the table behind an invite, before this browser is a player there. */
+	async #visit (invite) {
 		let line;
 		try {
 			line = await this.transport.connect(invite.code);
@@ -142,18 +161,58 @@ export class Tables {
 		} catch (e) {
 			throw e.refused ? new ApiError(404, "not_found", "This invite is not valid any more. Ask your DM for a new link.") : new ApiError(502, "table_failed", "The connection to the table of the DM ended too early. Try again.");
 		}
+		return channel;
+	}
+
+	/** Ask the table behind an invite something. The connection ends after that. */
+	async #askInvite (text, ask) {
+		const invite = parseInvite(text);
+		if (!invite) throw new ApiError(400, "invalid", "This is not an invite link. Copy the whole link from your DM.");
+		const channel = await this.#visit(invite);
 		const place = this.#place(channel);
 		try {
-			const answer = await this.#admit(place, null, characterId, invite.code);
-			this.#drop(answer.party.id);
-			this.#lines.set(answer.party.id, place);
-			this.#listen(answer.party.id, place);
-			await this.#keepViews(answer.party.id, place);
-			return {party: answer.party};
-		} catch (e) {
+			return await ask(async (path, body) => this.#ask(place, "POST", path, body));
+		} finally {
 			channel.close();
-			throw e;
 		}
+	}
+
+	/** Where the DM behind an invite has the rules data from, or null when the DM does not share it. */
+	sourceOf (text) {
+		return this.#askInvite(text, async ask => {
+			try {
+				const {source} = await ask("/table/source") || {};
+				return this.#checked(() => readSourceOffer(source));
+			} catch (e) {
+				if (e.status === 404) return null;
+				throw e;
+			}
+		});
+	}
+
+	/** The homebrew files of the DM: {files: [{name, text}], missing: [name]}. A file that is too large is missing. */
+	brewsOf (text) {
+		return this.#askInvite(text, async ask => {
+			const {source} = await ask("/table/source") || {};
+			const files = [];
+			const missing = [];
+			let left = MAX_BREWS_SIZE;
+			for (const {id, name, size} of this.#checked(() => readSourceOffer(source)).brews) {
+				if (size > left) {
+					missing.push(name);
+					continue;
+				}
+				left -= size;
+				let whole = "";
+				while (whole.length < size) {
+					const part = (await ask("/table/homebrew", {id, at: whole.length}))?.text;
+					if (typeof part !== "string" || !part || whole.length + part.length > size) throw new ApiError(502, "table_failed", "The table sent an answer that this app does not understand: not a file");
+					whole += part;
+				}
+				files.push({name, text: whole});
+			}
+			return {files, missing};
+		});
 	}
 
 	/**

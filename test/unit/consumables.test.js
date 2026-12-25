@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {chooseAmmo, drinkPotion, healingDice, shoot} from "../../shared/engine/consumables.js";
-import {favoriteRows, toggleFavorite} from "../../shared/engine/favorites.js";
+import {favoriteRows, favoritesOf, toggleFavorite} from "../../shared/engine/favorites.js";
 import {levelChanges, levelSwaps, swapped} from "../../shared/engine/level-changes.js";
 import {passesChips} from "../../shared/engine/spell-list.js";
 import {newCharacter, newState, validateCharacter} from "../../shared/character.js";
@@ -45,6 +45,14 @@ test("a bow counts its ammunition", () => {
 	assert.deepEqual([ammoOf(archer([bow])).id, ammoOf(archer([bow])).options], [null, []]);
 	assert.equal(evaluate(archer([{id: "d", ref: "dagger|tst", qty: 1, equipped: true}]), idx).sheet.attacks[0].ammo, null);
 	assert.equal(validateCharacter(archer([{...bow, ammo: "<b>"}])).inventory[0].ammo, undefined);
+});
+
+test("favorite forms and companions stay with the character, but not in the box of the favorites", () => {
+	const char = validateCharacter({...newCharacter({name: "Dru"}), favorites: ["form:mock wolf|tst", "companion:mock raven|tst", "item:p"]});
+	assert.deepEqual(favoritesOf(char.favorites, "form"), ["mock wolf|tst"]);
+	assert.deepEqual(favoritesOf(char.favorites, "companion"), ["mock raven|tst"]);
+	assert.equal(Object.values(favoriteRows(char, evaluate(char, idx).sheet, new Map())).flat().length, 0);
+	assert.deepEqual(favoritesOf(undefined, "form"), []);
 });
 
 test("favorites show what the character still has", () => {

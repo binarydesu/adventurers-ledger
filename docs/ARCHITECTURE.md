@@ -33,6 +33,7 @@ the other layers.
   field, add a check there and a text `data.missing.<name>`.
 - If new 5etools data has less than half of the entries of a list, the server keeps the previous bundle.
 - `monster-stat.js` makes one small stat block for each monster (companion cards, Wild Shape forms). It copies only known fields and cuts every text to a size limit. The server sends one stat block per request (`/api/data/monster`), never all of them. It also makes one short row for each monster. The monster browser gets all rows in one compressed answer (`/api/data/monsters?list=1`) and filters them in the browser.
+- `monsterListAnswer` in `monster-stat.js` makes the list for the monster browser: one short row for each monster, and beside it the numbers and words of the filters. Each word stands in the answer once, and the monsters name its number.
 - `game-tables.js` reads the tables of the encounter planner and the loot generator from the books and from `loot.json`:
   experience points, encounter budgets, treasure. It finds a table by its caption. The repository has no copy of the
   numbers. A table that is missing is null. The client then shows only the benchmark, or no loot suggestions.
@@ -125,6 +126,7 @@ A party over a direct connection has these parts:
 
 - `peer.js` connects two browsers with the PeerJS library of the 5etools site. `channel.js` proves on both sides that they know the same secret, and sends JSON messages.
 - `table-host.js` runs in the browser of the DM. It gives the requests of a player to the API, with the player as a normal user.
+- In the hosted edition, `table-host.js` also tells a new player where the rules data of the DM is, and sends the homebrew files (`sharing` in `hosted-source.js`). The page asks through `/api/local/invite/source` and `/api/local/invite/homebrew`.
 - `tables.js` runs in the browser of a player. The own document of the character stays the one that counts. The table gets a copy without the journal, and can change only the play state, the inventory and the coins. `counts.js` adds up coins and quantities that changed on both sides. `answers.js` builds what comes from the table again, field by field.
 - `live.js` sends the live events to the pages, to the other tabs and to the players.
 - `test/table-pair.mjs` connects several of these apps in one process for tests.

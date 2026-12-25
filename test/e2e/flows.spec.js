@@ -2055,9 +2055,29 @@ test("encounters: suggest monsters, read the difficulty, keep loot, and send the
 	const card = panel.getByRole("region", {name: "Bridge fight"});
 	await expect(card.getByText("Low: up to")).toBeVisible();
 
-	// By hand: two goblins from the monster list. The dialog stays open and counts them.
+	// The filters of the monster list: ranges, and the words of the stat blocks.
 	await card.getByRole("button", {name: "+ Add monsters"}).click();
 	const dialog = page.getByRole("dialog");
+	const names = () => dialog.locator(".flist__name").allTextContents();
+	await dialog.getByRole("button", {name: "Filter", exact: true}).click();
+	const filters = page.getByRole("dialog", {name: "Filters"});
+	await filters.getByLabel("CR: From").selectOption({label: "1/2"});
+	await filters.getByLabel("CR: To").selectOption({label: "1"});
+	await filters.getByRole("button", {name: "Done"}).click();
+	expect(await names()).toEqual(["Mock Bear", "Mock Crocodile", "Mock Eagle", "Mock Imp"]);
+	await dialog.getByRole("button", {name: "CR: 1/2 – 1 ✕"}).click();
+	await dialog.getByRole("button", {name: "Filter", exact: true}).click();
+	await filters.getByLabel("Average hit points: From").fill("100");
+	await filters.getByRole("button", {name: "Done"}).click();
+	expect(await names()).toEqual(["Test Dragon"]);
+	await dialog.getByRole("button", {name: "Reset"}).click();
+	// Favorites of the DM stay in this browser.
+	await dialog.getByRole("button", {name: "Add Test Goblin to the favorites"}).click();
+	await dialog.getByRole("button", {name: "Only favorites (1)"}).click();
+	expect(await names()).toEqual(["Test Goblin"]);
+	await dialog.getByRole("button", {name: "Remove Test Goblin from the favorites"}).click();
+
+	// By hand: two goblins from the monster list. The dialog stays open and counts them.
 	await dialog.getByPlaceholder("Search monsters...").fill("test goblin");
 	const row = dialog.locator("tr", {hasText: "Test Goblin"});
 	await row.getByRole("button", {name: "+ Add"}).click();
@@ -2371,7 +2391,7 @@ test("Wild Shape: limits from the class table, a separate hit point pool, carry-
 	// The limits of the level are filters that the player sees, and one button brings them back.
 	const pills = dialog.getByRole("group", {name: "Active filters"});
 	await expect(pills).toContainText("Type: Beast");
-	await expect(pills).toContainText("CR: 1/2");
+	await expect(pills).toContainText("CR: ≤ 1/2");
 	await expect(pills).toContainText("− Movement: Fly");
 	const mine = dialog.getByRole("button", {name: "My limits"});
 	await expect(mine).toHaveAttribute("aria-pressed", "true");
@@ -2447,6 +2467,9 @@ test("Wild Shape: limits from the class table, a separate hit point pool, carry-
 	// The dialog opens with the limits again.
 	await expect(page.locator(".modal").getByRole("button", {name: "My limits"})).toHaveAttribute("aria-pressed", "true");
 	await page.locator(".modal").getByRole("searchbox").fill("rat");
+	// The star does not select the row. It makes the form a favorite for later.
+	await page.locator(".modal").getByRole("button", {name: "Add Mock Rat to the favorites"}).click();
+	await expect(page.locator(".modal").getByRole("button", {name: "Assume form"})).toBeDisabled();
 	await page.locator(".modal").getByRole("row", {name: /Mock Rat/}).getByRole("button", {name: "Select"}).click();
 	await page.locator(".modal").getByRole("button", {name: "Assume form"}).click();
 	await expect(formField).toHaveValue("2");
@@ -2454,6 +2477,20 @@ test("Wild Shape: limits from the class table, a separate hit point pool, carry-
 	await page.getByTestId("ws-revert").click();
 	await expect(page.getByTestId("form-hp-box")).toHaveCount(0);
 	await expect(own).toHaveValue(`${ownMax - 3}`);
+
+	// One click assumes a favorite form. The star at the button removes it.
+	const favorite = panel.getByRole("button", {name: "Assume the form Mock Rat"});
+	// Both uses are gone, and the box says so. A rest gives them back.
+	await expect(favorite).toBeDisabled();
+	await expect(panel).toContainText("No use of Wild Shape is left.");
+	await page.getByRole("button", {name: "Long rest"}).click();
+	await page.getByRole("dialog").getByRole("button", {name: "Long rest"}).click();
+	await favorite.click();
+	await expect(formField).toHaveValue("2");
+	await page.getByTestId("ws-revert").click();
+	await panel.getByRole("button", {name: "Remove Mock Rat from the favorites"}).click();
+	await expect(favorite).toHaveCount(0);
+	await expect(panel).toContainText("Tip: mark a form with the star");
 });
 
 test("companions: add from the monster browser, hit points, full entry, and they stay after a reload", async () => {

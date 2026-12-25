@@ -45,13 +45,23 @@ Add homebrew files in the 5etools format on the page "Game data". There are thre
 - Enter the address of one `.json` file. The link of a file on GitHub works too.
 - Enter the link of a public GitHub repository that has the format of the 5etools homebrew repository. The page shows a list of its files with search and filters. "Load" adds a file and the files it needs. "Load all partner content" adds all partner files of the repository. The app keeps at most 100 files, and with many files each start takes longer. Select "Start again now" when you have all files.
 
-The files stay in your browser. Everybody at a table needs the same files, because each browser builds its own rules data.
+The app keeps the files in your browser. Everybody at a table needs the same files, because each browser builds its own rules data. A new player can take them over from the DM, see [Parties](#parties).
 
 ## Parties
 
 1. The DM creates a party and checks the allowed books. A new party allows only the core books.
 2. The DM selects "Open the table" and sends the invite link to the players.
-3. Each player opens the link. A new player chooses the rules data first. Then the player selects a character and joins.
+3. Each player opens the link. A new player needs rules data first, and "Use the data of my DM" takes it over. Then the player selects a character and joins.
+
+### Take over the data of the DM
+
+A browser without rules data asks the table of the DM when it opens the invite link. The page shows the address of the data and the names of the homebrew files. Nothing changes before the player selects the button.
+
+- The table of the DM must be open.
+- The data itself still comes from the address, so the player must be able to reach it. The homebrew files come from the browser of the DM.
+- Data from a ZIP file, or from an address on the computer of the DM, cannot go to the players. They take over only the homebrew, and choose their own rules data.
+- Homebrew files with more than 8 MB together do not all fit. The page names the files that stay out.
+- The checkbox "New players can use my rules data and my homebrew" below the invite link switches this off.
 
 The party is in the browser of the DM, so the table is open only while the Ledger is open there. Without the table, a player plays on with the character. The app brings both copies together later. Coins and quantities that changed on both sides add up. For any other value, the newer change counts, and the sheet names a value of the player that got lost.
 

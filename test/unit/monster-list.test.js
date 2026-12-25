@@ -6,7 +6,7 @@ import {fixtureIndex} from "../helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {wildShapeInfo, formProblems} from "../../shared/engine/companions.js";
 import {newCharacter} from "../../shared/character.js";
-import {monsterListRows} from "../../server/data/monster-stat.js";
+import {monsterListAnswer, monsterListRows, monsterTags} from "../../server/data/monster-stat.js";
 import {rowMatches, sameFilterState} from "../../client/src/lib/filter-logic.js";
 import {NO_CR, decodeMonsterList, monsterRow, monsterColumns, monsterFilterDefs, wildShapePreset} from "../../client/src/lib/monster-list.js";
 import {allowedMonsters} from "../../client/src/lib/monster-list.js";
@@ -41,7 +41,7 @@ test("the list has one short row for every monster: name, source, CR, size, type
 test("the list has no stat blocks, and it is compressed once with its own ETag", () => {
 	assert.ok(!res.monsterList.json.includes("Sharp Nose"), "no traits");
 	assert.ok(!res.monsterList.json.includes("Bite"), "no actions");
-	assert.ok(res.monsterList.json.length < res.monsterStats.length * 90, `short rows (${res.monsterList.json.length} bytes)`);
+	assert.ok(res.monsterList.json.length < res.monsterStats.length * 160, `short rows (${res.monsterList.json.length} bytes)`);
 	assert.equal(zlib.gunzipSync(res.monsterList.gzip).toString(), res.monsterList.json);
 	assert.match(res.monsterList.etag, /^"[\w-]{20,}"$/);
 	assert.notEqual(res.monsterList.etag, res.etag);
@@ -95,11 +95,12 @@ test("a row has the five columns of the list and the values of the filters", () 
 	const row = monsterRow(entries().find(m => m.name === "Mock Eagle"));
 	assert.equal(row.key, "mock eagle|tst");
 	assert.deepEqual(row.cells, {name: "Mock Eagle", cr: "1/2", type: "Beast", size: "Small", source: "TST"});
-	assert.deepEqual(row.values, {cr: "1/2", type: ["beast"], size: ["S"], move: ["fly"], source: "TST"});
+	const {cr, type, size, move, source, hp, ac, dex} = row.values;
+	assert.deepEqual({cr, type, size, move, source, hp, ac, dex}, {cr: 0.5, type: ["beast"], size: ["S"], move: ["fly"], source: "TST", hp: 14, ac: res.monsterIndex.find(m => m.k === row.key).ac, dex: res.monsterIndex.find(m => m.k === row.key).abil[1]});
 	assert.equal(row.sub, "Small beast");
 	const odd = monsterRow(decodeMonsterList({monsters: [["Spirit", "TST", null, "SM", ["celestial", "fiend"], null, ""]]})[0]);
 	assert.deepEqual([odd.cells.cr, odd.cells.type, odd.cells.size], ["—", "Celestial or fiend", "Small/Medium"]);
-	assert.deepEqual([odd.values.cr, odd.values.type, odd.values.size], [NO_CR, ["celestial", "fiend"], ["S", "M"]]);
+	assert.deepEqual([odd.values.cr, odd.values.misc, odd.values.type, odd.values.size], [0, [NO_CR], ["celestial", "fiend"], ["S", "M"]]);
 });
 
 test("CR sorts as a number, and a monster without CR comes last", () => {
@@ -114,12 +115,14 @@ test("size sorts from Tiny to Gargantuan", () => {
 	assert.deepEqual(sorted, ["Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan"]);
 });
 
-test("the filter groups are CR, type, size, movement and source", () => {
+test("without more data, the filter groups are CR, type, hit points, size, movement and source", () => {
 	const list = decodeMonsterList({monsters: [["A", "TST", "10", "G", "beast", 1, ""], ["B", "XXX", null, "T", ["fiend", "fey"], 1, "f"], ["C", "TST", "1/8", "M", "dragon", 1, ""], ["D", "TST", "2", "M", "", 1, ""]]});
 	const defs = monsterFilterDefs(list.map(m => monsterRow(m)), t);
-	assert.deepEqual(defs.map(d => d.id), ["cr", "type", "size", "move", "source"]);
+	assert.deepEqual(defs.map(d => d.id), ["cr", "type", "hp", "misc", "size", "move", "source"]);
 	const values = id => defs.find(d => d.id === id).options.map(o => o.value);
-	assert.deepEqual(values("cr"), ["1/8", "2", "10", NO_CR]);
+	assert.deepEqual(values("cr"), [0, 0.125, 2, 10]);
+	assert.deepEqual(defs.find(d => d.id === "cr").options.map(o => o.label), ["0", "1/8", "2", "10"]);
+	assert.deepEqual(values("misc"), [NO_CR]);
 	assert.deepEqual(values("type"), ["beast", "dragon", "fey", "fiend"]);
 	assert.deepEqual(values("size"), ["T", "M", "G"]);
 	assert.deepEqual(values("move"), ["fly", "swim", "climb", "burrow"], "the movement group always has all four, so that a limit can exclude them");
@@ -128,25 +131,71 @@ test("the filter groups are CR, type, size, movement and source", () => {
 
 test("the filter groups keep the values of a preset that no monster has", () => {
 	const rows = [monsterRow(decodeMonsterList({monsters: [["A", "TST", "5", "M", "fiend", 1, ""]]})[0])];
-	const preset = {type: {beast: "in"}, cr: {"1/2": "in"}};
+	const preset = {type: {beast: "in"}, cr: {to: 0.5}};
 	const defs = monsterFilterDefs(rows, t, preset);
 	assert.deepEqual(defs.find(d => d.id === "type").options.map(o => o.value), ["beast", "fiend"]);
-	assert.deepEqual(defs.find(d => d.id === "cr").options.map(o => o.value), ["1/2", "5"]);
+	assert.deepEqual(defs.find(d => d.id === "cr").options.map(o => o.label), ["1/2", "5"]);
+});
+
+// --- The further filters, as on the bestiary page of 5etools --------------------------------------------
+
+const RAW = {
+	name: "Mock Horror", source: "TST", type: {type: "fiend", tags: ["Demon", {tag: "elf", prefix: "wood"}]}, group: ["Horrors"],
+	resist: ["cold", {resist: ["fire", {special: "x"}], note: "while bloodied"}], immune: ["poison"], conditionImmune: ["poisoned", {conditionImmune: ["charmed"]}],
+	traitTags: ["Pack Tactics"], actionTags: ["Multiattack"], miscTags: ["AOE", "XYZ"], legendary: [{name: "a"}], spellcastingTags: ["CW"], alignment: ["C", "E"],
+	save: {dex: "+4"}, skill: {perception: "+3", other: [{}]}, senses: ["darkvision 60 ft."], languageTags: ["AB", "TP"], damageTags: ["F"], damageTagsSpell: ["C", "F"],
+	conditionInflict: ["prone"], savingThrowForced: ["dexterity"],
+};
+
+test("the list has the words of the further filters, each word once", () => {
+	const k = "mock horror|tst";
+	const index = [indexed({k, name: "Mock Horror", ac: 17, passive: 13, abil: [10, 18, 12, 8, 14, 16], speed: {walk: 30, fly: 60}}), indexed({places: ["forest"]})];
+	const answer = JSON.parse(JSON.stringify(monsterListAnswer(index, new Map([[k, RAW]]))));
+	assert.equal(new Set(answer.tags).size, answer.tags.length);
+	const [entry, plain] = decodeMonsterList(answer);
+	const {values} = monsterRow(entry);
+	assert.deepEqual([values.ac, values.passive, values.fastest, values.str, values.dex, values.cha], [17, 13, 60, 10, 18, 16]);
+	const {tag, family, resist, immune, conditionImmune, trait, action, misc, casting, alignment, save, skill, sense, language, damage, condition, forced} = values;
+	assert.deepEqual({tag, family, resist, immune, conditionImmune, trait, action, misc, casting, alignment, save, skill, sense, language, damage, condition, forced}, {
+		tag: ["demon", "elf"], family: ["Horrors"], resist: ["cold", "fire"], immune: ["poison"], conditionImmune: ["poisoned", "charmed"], trait: ["Pack Tactics"], action: ["Multiattack"],
+		misc: ["Legendary actions", "Areas of effect"], casting: ["Wizard"], alignment: ["chaotic", "evil"], save: ["dex"], skill: ["perception"], sense: ["darkvision"], language: ["Abyssal", "Telepathy"],
+		damage: ["fire", "cold"], condition: ["prone"], forced: ["dex"],
+	});
+	assert.equal(monsterRow(plain).values.resist, undefined);
+	assert.deepEqual(monsterRow(plain).values.place, ["forest"]);
+	const defs = monsterFilterDefs([entry, plain].map(monsterRow), t);
+	assert.deepEqual(defs.filter(d => d.kind === "range").map(d => d.id), ["cr", "ac", "hp", "passive", "fastest", "str", "dex", "con", "int", "wis", "cha"]);
+	assert.deepEqual(defs.find(d => d.id === "place").options, [{value: "forest", label: "Forest"}]);
+	assert.equal(rowMatches(monsterRow(entry), {ac: {from: 15}, resist: {fire: "in"}, language: {Common: "out"}}, {}, "and"), true);
+	assert.equal(rowMatches(monsterRow(entry), {ac: {from: 18}}, {}, "and"), false);
+});
+
+test("hostile data gives only plain words, and a broken answer gives no words", () => {
+	const loop = {resist: []};
+	loop.resist.push(loop);
+	const bad = {name: "x", source: "y", type: 5, group: [{}, 5], resist: loop.resist, immune: "fire", alignment: [{alignment: [{alignment: ["L"]}]}], save: [], skill: "x", traitTags: {toString: 1}, senses: [5, null], languageTags: ["constructor", "__proto__"], miscTags: [["AOE"]], savingThrowForced: [{}], conditionInflict: ["<b>"]};
+	const tags = monsterTags(bad);
+	for (const [group, words] of Object.entries(tags)) for (const w of words.filter(Boolean)) assert.equal(typeof w, "string", group);
+	assert.deepEqual([tags.resist, tags.immune, tags.language.filter(Boolean), tags.condition], [[], ["fire"], [], []]);
+	const rows = [["A", "TST", "1", "M", "beast", 1, ""], ["B", "TST", "1", "M", "beast", 1, ""]];
+	const [a, b] = decodeMonsterList({monsters: rows, details: [["x", 5, null, 1, 2, 3, 4, 5, 6, 0, 1, 2, 99, "0"], 7], tags: ["constructor:x", "tag:demon", 5]});
+	assert.deepEqual([a.tags, a.numbers.ac, a.numbers.passive], [{tag: ["demon"]}, null, 5]);
+	assert.deepEqual(b.tags, {});
 });
 
 // --- Wild Shape: the filters of "my limits" -----------------------------------------------------------
 
 test("the preset of a druid level is type beast, the CR up to the maximum and no forbidden movement", () => {
-	assert.deepEqual(wildShapePreset(druidInfo(5), entries()), {type: {beast: "in"}, cr: {"0": "in", "1/4": "in", "1/2": "in"}, move: {fly: "out"}});
-	assert.deepEqual(wildShapePreset(druidInfo(2), entries()).move, {fly: "out", swim: "out"});
-	assert.equal(wildShapePreset(druidInfo(9), entries()).move, undefined);
-	assert.deepEqual(wildShapePreset({available: true, limit: null}, entries()), {type: {beast: "in"}}, "without a limits table only the type");
+	assert.deepEqual(wildShapePreset(druidInfo(5)), {type: {beast: "in"}, cr: {to: 0.5}, move: {fly: "out"}});
+	assert.deepEqual(wildShapePreset(druidInfo(2)).move, {fly: "out", swim: "out"});
+	assert.equal(wildShapePreset(druidInfo(9)).move, undefined);
+	assert.deepEqual(wildShapePreset({available: true, limit: null}), {type: {beast: "in"}}, "without a limits table only the type");
 });
 
 test("a limit that no monster reaches still filters by CR", () => {
 	const only = decodeMonsterList({monsters: [["A", "TST", "5", "M", "beast", 1, ""]]});
-	const preset = wildShapePreset(druidInfo(2), only);
-	assert.deepEqual(preset.cr, {"1/8": "in"});
+	const preset = wildShapePreset(druidInfo(2));
+	assert.deepEqual(preset.cr, {to: 0.125});
 	assert.equal(rowMatches(monsterRow(only[0]), preset, {}, "and"), false);
 });
 
@@ -154,12 +203,12 @@ test("the preset shows exactly the monsters without a form problem", () => {
 	// The fixtures, a beast without CR (it counts as CR 0, as in formProblems) and a monster with a choice of types.
 	const list = entries().concat(decodeMonsterList({monsters: [["Mock Spirit", "TST", null, "M", "beast", 5, ""], ["Mock Chosen", "TST", "0", "M", ["beast", "fey"], 5, ""], ["Mock Drake", "TST", "30", "H", "dragon", 5, "fs"]]}));
 	for (const info of [druidInfo(2), druidInfo(5), druidInfo(9), {available: true, limit: null}]) {
-		const preset = wildShapePreset(info, list);
+		const preset = wildShapePreset(info);
 		const shown = list.filter(m => rowMatches(monsterRow(m), preset, {}, "and")).map(m => m.name).sort();
 		const fits = list.filter(m => !formProblems(m, info).length).map(m => m.name).sort();
 		assert.deepEqual(shown, fits, `level ${info.classLevel ?? "without limits"}`);
 	}
-	const shownAt5 = list.filter(m => rowMatches(monsterRow(m), wildShapePreset(druidInfo(5), list), {}, "and")).map(m => m.name).sort();
+	const shownAt5 = list.filter(m => rowMatches(monsterRow(m), wildShapePreset(druidInfo(5)), {}, "and")).map(m => m.name).sort();
 	assert.deepEqual(shownAt5, ["Mock Chosen", "Mock Crocodile", "Mock Rat", "Mock Spirit", "Mock Wolf"], "no raven (it flies), no bear (CR 1)");
 });
 

@@ -6,7 +6,7 @@ import {ApiError} from "../lib/api-error.js";
 import {LedgerApp} from "./static/app.js";
 import {BrowserDb} from "./static/db.js";
 import {createTransport} from "./static/peer.js";
-import {readContent, readSource} from "@source";
+import {readContent, readSource, sharing} from "@source";
 
 /** The folder of this page. */
 const PAGE = new URL("./", document.baseURI);
@@ -86,6 +86,7 @@ const app = new LedgerApp({
 	transport: createTransport(PAGE),
 	compendium: once(() => buildPart("monsters")),
 	siteUrl: source?.website || null,
+	sharing,
 	dataState: source ? "ready" : "unconfigured",
 	channel: "BroadcastChannel" in globalThis ? new BroadcastChannel("adventurers-ledger") : null,
 });
