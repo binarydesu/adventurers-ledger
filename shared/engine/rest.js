@@ -51,9 +51,11 @@ export const hitDieHeal = (total, ruleset) => Math.max(ruleset === "2024" ? 1 : 
  */
 export function restState (char, sheet, kind, {hitDice = [], newDay = false, regained = {}} = {}) {
 	const s = {...newState(), ...structuredClone(char.state || {})};
+	// The state can have more spent than there is, for example when the character lost levels. Only what there is comes back.
+	for (const [die, n] of Object.entries(s.hitDiceUsed)) s.hitDiceUsed[die] = Math.min(sheet.hitDice[die] || 0, n);
 	for (const r of sheet.resources) {
 		if (!REST_RECHARGE[kind].includes(r.recharge)) continue;
-		const used = s.resourcesUsed[r.id] || 0;
+		const used = r.unlimited ? 0 : Math.min(r.max, s.resourcesUsed[r.id] || 0);
 		if (!used) continue;
 		s.resourcesUsed[r.id] = r.recharge === "short1" && kind === "short" ? used - 1 : 0;
 	}

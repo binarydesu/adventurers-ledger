@@ -10,10 +10,9 @@ import {Confirm, Icon, Spinner} from "../components/ui.jsx";
 import {validateCharacter} from "@shared/character.js";
 import {levelIsReady} from "@shared/leveling.js";
 import {evaluate} from "@shared/engine/evaluate.js";
-import {repairItemRefs} from "@shared/engine/equipment.js";
 import {exportFoundryActor, isFoundryActor, foundryFileName, FOUNDRY_LIMITS} from "@shared/foundry.js";
 import {importFoundryActor, parseFoundryText} from "@shared/foundry-import.js";
-import {computeSummary} from "../lib/character.js";
+import {computeSummary, loadEvaluated} from "../lib/character.js";
 import {MoreMenu} from "../components/SheetTop.jsx";
 import {CharacterPicture} from "../components/Portrait.jsx";
 import {PartyAssign} from "../components/PartyAssign.jsx";
@@ -25,10 +24,9 @@ export function CharPortrait ({id, char, size = 64}) {
 	return <CharacterPicture id={id} char={char} src={portraitUrl(id, char)} name={char.name} classes={char.summary?.classes} species={char.summary?.species} size={size} />;
 }
 
-/** Save the character as a Foundry VTT actor file (dnd5e system). The picture is not part of it. */
-export function downloadFoundryActor (data, idx) {
-	const char = repairItemRefs(data, idx);
-	downloadJson(foundryFileName(char.name), exportFoundryActor(char, evaluate(char, idx), idx));
+/** Save the character as a Foundry VTT actor file (dnd5e system), as the sheet shows it. The picture is not part of it. */
+export function downloadFoundryActor (char, result, idx) {
+	downloadJson(foundryFileName(char.name), exportFoundryActor(char, result, idx));
 }
 
 /** One line for a toast: what an import from Foundry could not match. Null for a file of this app. */
@@ -103,7 +101,10 @@ export function RosterPage () {
 	});
 	const documentOf = async c => (await get(`/api/characters/${c.id}`)).character.data;
 	const saveFile = c => attempt(async () => downloadJson(`${(c.name || "character").replace(/[^\w\- ]+/g, "_")}.json`, {app: "adventurers-ledger", data: await documentOf(c)}));
-	const saveFoundry = c => attempt(async () => downloadFoundryActor(await documentOf(c), idx));
+	const saveFoundry = c => attempt(async () => {
+		const {char, result} = await loadEvaluated(c.id, idx);
+		downloadFoundryActor(char, result, idx);
+	});
 
 	if (!list) return <Spinner label={t("common.loading")} />;
 	return <div>

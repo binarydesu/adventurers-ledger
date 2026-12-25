@@ -716,7 +716,7 @@ export function SheetPage ({id}) {
 					<button type="button" onClick={() => navigate(`/c/${id}/print`)}><Icon name="print" /> {t("sheet.print")}</button>
 					<button type="button" onClick={() => downloadSheetPdf({char, result, idx, t, toast})}><Icon name="download" /> {t("pdf.download")}</button>
 					<button type="button" onClick={() => setOfficial(true)}><Icon name="sheet" /> {t("pdf.official.button")}</button>
-					<button type="button" onClick={() => downloadFoundryActor(char, idx)}><Icon name="vtt" /> {t("sheet.exportFoundry")}</button>
+					<button type="button" onClick={() => downloadFoundryActor(char, result, idx)}><Icon name="vtt" /> {t("sheet.exportFoundry")}</button>
 				</MoreMenu>
 				{sources ? <SourcesDialog char={char} party={C.party} update={update} onClose={() => setSources(false)} /> : null}
 				{official ? <OfficialSheetDialog char={char} result={result} idx={idx} onClose={() => setOfficial(false)} /> : null}

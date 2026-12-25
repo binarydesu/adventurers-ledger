@@ -88,3 +88,11 @@ test("a long rest fills the hit points up to the maximum after the rest", () => 
 	const before = {...tired(), exhaustion: 4};
 	assert.deepEqual(restChanges(before, restState(char("2014", before), halved, "long"), halved).find(c => c.kind === "hp"), {kind: "hp", from: 5, to: 40});
 });
+
+test("a character that lost levels: a rest counts no more spent dice and uses than the character has", () => {
+	// Stored before the levels went away: 8 dice of a kind with 3, dice of a class that is gone, and more uses than there are.
+	const lost = {...tired(), hitDiceUsed: {d10: 8, d6: 1, d12: 4}, resourcesUsed: {short: 2, one: 9, long: 1, manual: 4}};
+	assert.deepEqual(restState(char("2024", lost), sheet, "long").hitDiceUsed, {d10: 0, d6: 0, d12: 0});
+	assert.deepEqual(restState(char("2014", lost), sheet, "long").hitDiceUsed, {d10: 1, d6: 1, d12: 0}, "2014 gives back half of 5 dice");
+	assert.equal(restState(char("2024", lost), sheet, "short").resourcesUsed.one, 2, "a short rest gives back one of 3");
+});

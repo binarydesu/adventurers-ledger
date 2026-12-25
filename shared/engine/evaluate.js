@@ -1403,11 +1403,11 @@ export class Evaluation {
 		this.processInventory();
 		this.computeAbilities();
 		this.checkBaseScores();
-		this.checkPrereqs();
 		this.collectNamedEffects();
 		this.addTextEffects();
 		this.computeProficiencyPools();
 		const sheet = this.computeSheet();
+		this.checkPrereqs(sheet);
 		// A Pool is open when it holds fewer values than its limit allows. Same flag as a Choice.
 		for (const p of this.pools) p.missing = !p.optional && p.value.length < Math.min(p.limit, p.options.length);
 		const pending = this.choices.filter(c => c.missing).length + this.pools.filter(p => p.missing).length;
@@ -1483,33 +1483,13 @@ export class Evaluation {
 		if (!assigned) this.choices.push({id: "abilities", type: "abilities", labelKey: "choice.abilities", origin: {type: "abilities"}, missing: true, value: null});
 	}
 
-	checkPrereqs () {
+	checkPrereqs (sheet) {
 		for (const {cls, requirement} of this.multiclassChecks || []) {
 			if (!meetsRequirement(requirement, this.scores)) this.warn("warn.multiclassPrereq", {cls: cls.name});
 		}
 		for (const {feat, q} of this.featPrereqChecks || []) {
-			const ok = (feat.prerequisite || []).some(p => this.prereqMet(p, q.level || this.totalLevel));
-			if (!ok) this.warn("warn.featPrereq", {feat: feat.name});
+			if (!prereqMetBySheet(feat.prerequisite, sheet, q.level || this.totalLevel)) this.warn("warn.featPrereq", {feat: feat.name});
 		}
-	}
-
-	prereqMet (p, level) {
-		if (p.level) {
-			const need = typeof p.level === "number" ? p.level : p.level.level;
-			if (need && level < need) return false;
-		}
-		if (p.ability && !p.ability.some(a => Object.entries(a).every(([ab, v]) => (this.scores?.[ab] ?? 0) >= v))) return false;
-		if (p.spellcasting || p.spellcasting2020 || p.spellcastingFeature) {
-			const caster = this.classOrder.some(ck => this.idx.classes.get(ck)?.casterProgression || this.subclassByClass.get(ck)?.sc?.casterProgression);
-			// 2014 "the ability to cast at least one spell" is also met by species or feat spells.
-			const anySpell = p.spellcasting && this.ruleset === "2014" && this.spellGrants.some(g => g.kind !== "expanded");
-			if (!caster && !anySpell) return false;
-		}
-		if (p.proficiency) {
-			const ok = p.proficiency.some(pr => Object.entries(pr).every(([k, v]) => (k === "armor" ? this.prof.armor.has(lc(v)) : k === "weapon" ? this.prof.weapons.has(lc(v)) : true)));
-			if (!ok) return false;
-		}
-		return true;
 	}
 
 	/** The numbers of the custom modifiers and of the active effects for a target. */
@@ -1758,7 +1738,7 @@ export class Evaluation {
 			ruleset,
 			totalLevel: this.totalLevel,
 			pb,
-			species: this.species ? {name: this.species.name, source: this.species.source, size: this.size} : null,
+			species: this.species ? {name: this.species.name, source: this.species.source, size: this.size, countsAs: [this.species.creatureTypeTags].flat().filter(x => typeof x === "string")} : null,
 			background: this.background ? {name: (this.char.background?.customName && String(this.char.background.customName).slice(0, 80)) || this.background.name, source: this.background.source, custom: Boolean(this.background._custom)} : null,
 			classes,
 			scores: this.scores,
@@ -2502,6 +2482,18 @@ export function featLevel (feat) {
 	return Math.min(...needs);
 }
 
+/**
+ * Whether a species is of the kind that a prerequisite names. "Elf (High)" and "Sea Elf" are elves, a "Half-Elf" is not.
+ * `countsAs` has the kinds that stand only in the data. "small race" means the size.
+ */
+function speciesIs (species, wanted) {
+	const name = lc(wanted).trim();
+	if (!name) return true;
+	if (name === "small race") return species.size === "S";
+	const words = text => ` ${lc(text).split(/[^\p{L}\p{N}'’-]+/u).join(" ")} `;
+	return [species.name, ...species.countsAs].some(n => words(n).includes(words(name)));
+}
+
 /** Check 5etools feat/optional-feature prerequisites against a computed sheet. Unknown prerequisite types pass. */
 export function prereqMetBySheet (prereqs, sheet, level) {
 	if (!Array.isArray(prereqs) || !prereqs.length) return true;
@@ -2511,9 +2503,13 @@ export function prereqMetBySheet (prereqs, sheet, level) {
 			if (need && (level ?? sheet.totalLevel) < need) return false;
 		}
 		if (p.ability && !p.ability.some(a => Object.entries(a).every(([ab, v]) => (sheet.scores?.[ab] ?? 0) >= v))) return false;
-		if ((p.spellcasting || p.spellcasting2020 || p.spellcastingFeature) && !sheet.spellcasting?.classes?.length) return false;
+		if (p.spellcasting || p.spellcasting2020 || p.spellcastingFeature) {
+			// 2014 "the ability to cast at least one spell" is also met by species or feat spells.
+			const anySpell = p.spellcasting && sheet.ruleset === "2014" && sheet.spellcasting?.other?.length > 0;
+			if (!sheet.spellcasting?.classes?.length && !anySpell) return false;
+		}
 		if (p.proficiency && !p.proficiency.some(pr => Object.entries(pr).every(([k, v]) => (k === "armor" ? sheet.proficiencies?.armor?.includes(String(v).toLowerCase()) : k === "weapon" ? sheet.proficiencies?.weapons?.includes(String(v).toLowerCase()) : true)))) return false;
-		if (p.race && sheet.species && !p.race.some(r => String(sheet.species.name).toLowerCase().startsWith(String(r.name).toLowerCase()))) return false;
+		if (p.race && sheet.species && !p.race.some(r => speciesIs(sheet.species, r.name))) return false;
 		return true;
 	});
 }
