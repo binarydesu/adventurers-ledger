@@ -1,6 +1,6 @@
 # The immunities of items are not on the sheet (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -31,3 +31,5 @@ Result: The sheet has the resistance, but no immunity.
 
 - This ticket comes from a review of all of `shared/engine/evaluate.js`.
 - The probe used synthetic data and is not in the repository. Nobody checked this with real data yet.
+- Done: `processInventory` reads `immune` and `conditionImmune` of an active item in the same way as `resist`.
+- The print view now shows immunities. The Foundry export writes `disease` as `diseased`. Tests: `test/unit/item-immunities.test.js`.
