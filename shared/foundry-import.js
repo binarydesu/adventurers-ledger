@@ -422,16 +422,15 @@ export function importFoundryActor (raw, idx, opts = {}) {
 		}
 	}
 
-	// Play state
-	let result = evaluate(char, idx);
+	// Play state. Exhaustion comes first, because it can lower the maximum of the hit points.
+	const state = {...newState(), exhaustion: int(at(system, "attributes", "exhaustion"), 0, 10, 0)};
+	let result = evaluate({...char, state}, idx);
 	const sheet = result.sheet;
-	const state = newState();
 	const hpNow = at(system, "attributes", "hp", "value");
 	if (hpNow != null) state.hp.current = int(hpNow, 0, Math.max(0, sheet.hp.max), null);
 	state.hp.temp = int(at(system, "attributes", "hp", "temp"), 0, 9999, 0);
 	state.deathSaves = {success: int(at(system, "attributes", "death", "success"), 0, 3, 0), fail: int(at(system, "attributes", "death", "failure"), 0, 3, 0)};
 	state.inspiration = bool(at(system, "attributes", "inspiration"));
-	state.exhaustion = int(at(system, "attributes", "exhaustion"), 0, 10, 0);
 	state.slotsUsed = sheet.spellcasting.slots.slice(0, 9).map((max, i) => {
 		const left = at(system, "spells", `spell${i + 1}`, "value");
 		return left == null ? 0 : Math.max(0, Math.min(20, max - int(left, 0, 99, max)));

@@ -65,4 +65,8 @@ Steps for the person, with `dnd5e` 6.1.1 on Foundry v14:
     rolls 1d6 + 1 for each wand and gives the charges back.
 12. Export this actor from Foundry and load the file in the app. Each wand has the spent charges of Foundry.
 13. Give a character a custom modifier of -99 for the speed. Export and import it. Foundry shows a walking speed of 0.
-14. If all steps pass, set the status to `done` and correct "Target version" and "Open points" in `docs/FOUNDRY.md`.
+14. Give a character of the 2024 rules two levels of exhaustion and the condition "Grappled". Give a character of the 2014
+    rules four levels of exhaustion. Export and import both, each into a world with its rules. The first one has its
+    speed minus 10 feet and is not grappled. The second one has half its speed and half its hit point maximum. Set the
+    exhaustion to 0. Both have their full speed and their full hit point maximum.
+15. If all steps pass, set the status to `done` and correct "Target version" and "Open points" in `docs/FOUNDRY.md`.

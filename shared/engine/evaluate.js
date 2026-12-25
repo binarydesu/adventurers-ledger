@@ -1945,6 +1945,7 @@ export class Evaluation {
 			hp: {max: hpMax, whole: hpWhole, levels: this.hpLevelRolls},
 			hitDice,
 			speed,
+			speedWhole: this.speedWhole,
 			speedZero: this.stillFrom,
 			effects: (Array.isArray(this.char.effects) ? this.char.effects : []).map(e => ({...e, on: this.activeEffects.includes(e)})),
 			rollMods: rollMods(this.activeEffects, this.conditionRules),
@@ -2072,6 +2073,8 @@ export class Evaluation {
 				if (own || asWalk) out[k] = Math.max(0, Math.max(own && own + itemPlus("*"), asWalk ? walk : 0) + itemPlus(k));
 			}
 		}
+		// The speeds without exhaustion and without a condition that stops the character.
+		this.speedWhole = {...out};
 		if (this.ruleset === "2024" && exhaustion) for (const k of Object.keys(out)) out[k] = Math.max(0, out[k] - 5 * exhaustion);
 		if (this.ruleset === "2014") {
 			if (exhaustion >= 5) for (const k of Object.keys(out)) out[k] = 0;

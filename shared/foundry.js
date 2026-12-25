@@ -242,8 +242,10 @@ export function exportFoundryActor (char, result, idx) {
 	};
 	const desc = entries => ({value: entriesToHtml(entries), chat: ""});
 
+	// Foundry lowers the speeds and the hit points for the exhaustion by itself, so the file has them without it.
+	const speeds = sheet.speedWhole;
 	// Foundry takes the speed of the species item when the actor has none, so a walking speed of 0 stands in both.
-	const walk = Number.isFinite(sheet.speed.walk) ? Math.max(0, sheet.speed.walk) : null;
+	const walk = Number.isFinite(speeds.walk) ? Math.max(0, speeds.walk) : null;
 
 	// Species, background, classes, subclasses
 	const raceEnt = char.species?.key ? idx.races.get(lc(char.species.key)) : null;
@@ -380,7 +382,7 @@ export function exportFoundryActor (char, result, idx) {
 	const trait = (list, allowed) => ({value: [...new Set(list.filter(v => allowed.has(v)))], custom: list.filter(v => !allowed.has(v)).join(";").slice(0, 200)});
 
 	const movement = {units: "ft", ...(walk === null ? {} : {walk})};
-	for (const k of ["burrow", "climb", "fly", "swim"]) if (Number(sheet.speed[k]) > 0) movement[k] = Number(sheet.speed[k]);
+	for (const k of ["burrow", "climb", "fly", "swim"]) if (Number(speeds[k]) > 0) movement[k] = Number(speeds[k]);
 	// Foundry adds the Dexterity modifier, and it takes exhaustion of the 2024 rules off. The bonus has all the rest.
 	const initBonus = sheet.initiative - sheet.mod.dex + (ruleset === "2024" ? 2 * sheet.exhaustion : 0);
 	const senses = {units: "ft", special: ""};
@@ -398,8 +400,7 @@ export function exportFoundryActor (char, result, idx) {
 
 	const st = char.state || {};
 	const d = char.details || {};
-	const hpMax = sheet.hp.max;
-	const hpNow = st.hp?.current ?? hpMax;
+	const hpNow = Math.min(st.hp?.current ?? sheet.hp.max, sheet.hp.max);
 	const firstCaster = sheet.spellcasting.classes[0];
 	const hint = {
 		format: FOUNDRY_FORMAT, app: "adventurers-ledger", ruleset,
@@ -420,7 +421,7 @@ export function exportFoundryActor (char, result, idx) {
 			abilities, skills,
 			attributes: {
 				ac: {calc: "flat", flat: sheet.ac.value},
-				hp: {value: Math.max(0, Math.min(hpNow, hpMax)), max: hpMax, temp: Math.max(0, Number(st.hp?.temp) || 0), tempmax: 0},
+				hp: {value: Math.max(0, hpNow), max: sheet.hp.whole, temp: Math.max(0, Number(st.hp?.temp) || 0), tempmax: 0},
 				death: {success: Number(st.deathSaves?.success) || 0, failure: Number(st.deathSaves?.fail) || 0},
 				inspiration: Boolean(st.inspiration),
 				exhaustion: Math.max(0, Number(st.exhaustion) || 0),

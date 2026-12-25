@@ -35,7 +35,7 @@ const modifier = (target, value) => ({id: `m-${target}`, target, value, note: nu
 
 test("export: a walking speed of 0 is 0 at the actor and at the species, and other speeds of 0 stay out", () => {
 	const speeds = speed => {
-		const actor = exportJson(fighter(), res => { res.sheet.speed = speed; });
+		const actor = exportJson(fighter(), res => { res.sheet.speedWhole = speed; });
 		return [actor.system.attributes.movement, actor.items.find(i => i.type === "race").system.movement];
 	};
 	assert.deepEqual(speeds({walk: 0, fly: 40, swim: 0}), [{units: "ft", walk: 0, fly: 40}, {walk: 0, units: "ft"}]);
@@ -48,6 +48,74 @@ test("export: a custom modifier that takes the whole speed away gives 0", () => 
 	const actor = exportJson(fighter({customModifiers: [modifier("speed", -99)]}));
 	assert.equal(actor.system.attributes.movement.walk, 0);
 	assert.equal(actor.items.find(i => i.type === "race").system.movement.walk, 0);
+});
+
+/** The speeds and the hit points that dnd5e computes from the file, with what exhaustion does in a world of the ruleset. */
+function foundryBody (actor) {
+	const {movement, hp, exhaustion} = actor.system.attributes;
+	const modern = actor.flags[FOUNDRY_FLAG].ruleset === "2024";
+	// The app rounds half a speed down. Foundry keeps it.
+	const slow = feet => (modern ? Math.max(0, feet - 5 * exhaustion) : exhaustion >= 5 ? 0 : exhaustion >= 2 ? Math.floor(feet / 2) : feet);
+	const max = !modern && exhaustion >= 4 ? Math.floor(hp.max / 2) : hp.max;
+	return {speed: Object.fromEntries(Object.entries(movement).filter(([k]) => k !== "units").map(([k, feet]) => [k, slow(feet)])), max, value: Math.min(hp.value, max)};
+}
+const raceSpeed = actor => actor.items.find(i => i.type === "race").system.movement.walk;
+
+test("export: exhaustion counts once, for the speeds and the hit points of both rulesets", () => {
+	for (const make of [fighter, barbarian]) {
+		const rested = exportJson(make()).system.attributes;
+		for (let exhaustion = 0; exhaustion <= 6; ++exhaustion) {
+			const c = make({state: {exhaustion}});
+			const actor = exportJson(c);
+			const {speed, hp} = evaluate(c, idx).sheet;
+			const label = `${c.ruleset} level ${exhaustion}`;
+			assert.deepEqual(actor.system.attributes.movement, rested.movement, label);
+			assert.equal(raceSpeed(actor), rested.movement.walk, label);
+			assert.equal(actor.system.attributes.hp.max, rested.hp.max, label);
+			const body = foundryBody(actor);
+			assert.deepEqual([body.speed.walk, body.max, body.value], [speed.walk, hp.max, hp.max], label);
+		}
+	}
+});
+
+test("export: a condition that stops movement does not stay in the speeds, because the file has no conditions", () => {
+	for (const [make, condition] of [[fighter, "grappled|xphb"], [fighter, "restrained|xphb"], [fighter, "paralyzed|xphb"], [barbarian, "stunned|phb"]]) {
+		const c = make({state: {conditions: [condition]}});
+		assert.equal(evaluate(c, idx).sheet.speed.walk, 0);
+		const actor = exportJson(c);
+		assert.deepEqual(actor.system.attributes.movement, exportJson(make()).system.attributes.movement);
+		assert.ok(raceSpeed(actor) > 0);
+	}
+});
+
+test("export: a custom modifier and an active effect of the player stay in the speeds", () => {
+	const effects = [{id: "slow", name: "Slow", until: "long", changes: [{target: "speed", value: -10}]}];
+	const plain = exportJson(fighter()).system.attributes.movement.walk;
+	const state = {exhaustion: 1, conditions: ["grappled|xphb"]};
+	assert.equal(exportJson(fighter({effects, state: {...state, activeEffects: ["slow"]}})).system.attributes.movement.walk, plain - 10);
+	const none = exportJson(fighter({customModifiers: [modifier("speed", -99)], state}));
+	assert.deepEqual([none.system.attributes.movement.walk, raceSpeed(none)], [0, 0]);
+});
+
+test("round trip: a character with exhaustion has the same hit points and the same exhaustion", () => {
+	for (const make of [fighter, barbarian]) {
+		const {max} = evaluate(make(), idx).sheet.hp;
+		for (const exhaustion of [0, 1, 4, 5]) {
+			for (const current of [null, 0, 7, max]) {
+				const c = make({state: {exhaustion, hp: {current, temp: 3}}});
+				const had = evaluate(c, idx).sheet;
+				const {char, result} = importFoundryActor(exportJson(c), idx);
+				assert.deepEqual(char.state.hp, {current: Math.min(current ?? had.hp.max, had.hp.max), temp: 3});
+				assert.equal(char.state.exhaustion, exhaustion);
+				assert.deepEqual([result.sheet.hp.max, result.sheet.speed], [had.hp.max, had.speed]);
+			}
+		}
+	}
+	// Foundry stores hit points above the lowered maximum too. The sheet has never more than its maximum.
+	const actor = exportJson(barbarian({state: {exhaustion: 4}}));
+	actor.system.attributes.hp.value = actor.system.attributes.hp.max;
+	const {char, result} = importFoundryActor(actor, idx);
+	assert.equal(char.state.hp.current, result.sheet.hp.max);
 });
 
 // -------------------------------------------------------------------------------------------------
