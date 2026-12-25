@@ -69,11 +69,18 @@ const PICKS = {
 	class: {map: "classes", prefixes: []},
 };
 
-/** The pick that produced a Decision. A feat Decision belongs to the pick that granted the feat. */
-const rootOf = d => d.origin?.from ?? d.origin;
+/**
+ * The first origin of a Decision. A feat Decision belongs to the pick that granted the feat, and an option in a Pool of
+ * this feat too.
+ */
+export function rootOf (d) {
+	let origin = d.origin;
+	for (const seen = new Set(); origin?.from && !seen.has(origin); origin = origin.from) seen.add(origin);
+	return origin;
+}
 
 /**
- * True when a Decision came from the old pick. `rootOf` finds the pick behind a feat.
+ * True when a Decision came from the old pick. `rootOf` finds the pick behind a feat or an option.
  * For a class change, only the old class counts (a multiclass character keeps the other classes), and so does its subclass.
  * A Decision with no origin (weapon mastery, expertise, spells) depends on the class, so only a Pool can match that way.
  */
