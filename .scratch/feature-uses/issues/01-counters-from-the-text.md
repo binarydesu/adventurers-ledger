@@ -4,7 +4,7 @@
 
 **Category:** enhancement
 
-**Blocked by:** None. Start after release 0.4.0.
+**Blocked by:** `.scratch/counters/issues/01-build-the-list.md`
 
 **Value:** The player marks each use of a feature on the sheet, and a rest gives the uses back. This also works for homebrew.
 
@@ -45,3 +45,7 @@ only checked that a feature has such a sentence. Nobody checked the numbers that
 **Rules:** Take no code from another project. Do not copy game content into the repository.
 
 ## Comments
+
+2026-12-25:
+
+- The owner decided to move the counters into `shared/engine/counters.js` first. See `.scratch/counters/spec.md`.
