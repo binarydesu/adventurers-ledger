@@ -1,6 +1,6 @@
 # A species trait from the list opens no Pool and no feat choice (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -30,3 +30,5 @@ options from the DM.
 
 - This finding comes from reading the code. Reproduce it first.
 - This finding comes from the work on ticket 20.
+- Done: the fault occurred as described. A trait now uses the same code as an option of a class.
+- A second pick that has its own text gives only what this text says, so it opens no second Pool.
