@@ -1,6 +1,6 @@
 # A removed option gives its Answer to the next one (S)
 
-**Status:** needs-triage
+**Status:** done
 
 **Category:** bug
 
@@ -37,3 +37,5 @@ Result: The second feature now has "One".
 
 - This ticket comes from a review of all of `shared/engine/evaluate.js`.
 - The probe used synthetic data and is not in the repository. Nobody checked this with real data yet.
+- The owner decided: the engine does not move or read old Answers. The player answers again.
+- The id now has the key of the feature. An Answer with the old id stays stored and has no effect.
