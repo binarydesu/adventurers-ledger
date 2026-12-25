@@ -432,6 +432,8 @@ test("a failed write rolls everything back", async () => {
 	assert.deepEqual(JSON.parse(await fs.readFile(path.join(app.store.root, "settings.json"), "utf8")).contentPolicy.sources, ["UA2099"]);
 	const first = aliceChar.id;
 	assert.notEqual(JSON.parse(await fs.readFile(path.join(app.store.root, "characters", `${first}.json`), "utf8")).data.name, "Changed in the bundle");
+	// The server writes the sessions a short time after a request. This file is not one of the restore, so let it finish.
+	await app.store.flush();
 	for (const dir of ["", "characters"]) assert.deepEqual((await fs.readdir(path.join(app.store.root, dir))).filter(f => f.endsWith(".tmp")), []);
 	// The server still works.
 	assert.equal((await alice.req("GET", "/api/characters")).status, 200);
