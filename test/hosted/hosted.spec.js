@@ -220,11 +220,42 @@ test.describe("one browser with an address", () => {
 
 		await page.goto(`${PAGE}#/data`);
 		await page.getByRole("button", {name: "Delete my-brew"}).click();
-		await page.getByRole("dialog").getByRole("button", {name: "Delete", exact: true}).click();
+		await page.getByRole("dialog").getByRole("button", {name: "Delete files (1)"}).click();
 		await expect(page.getByTestId("homebrew")).toContainText("No homebrew files yet.");
 		await page.goto(`${PAGE}#/`);
 		await expect(page.locator(".card__name")).toHaveText("Ada Hosted");
 		await expect(page.getByTestId("site-content")).toHaveCount(0);
+	});
+
+	test("homebrew files: search, select all and delete the selected ones", async ({browser}) => {
+		const {page: other} = await open(browser);
+		await other.goto(`${PAGE}#/data`);
+		await useAddress(other);
+		await other.goto(`${PAGE}#/data`);
+		const panel = other.getByTestId("homebrew");
+		const file = (name, source) => ({name: `${name}.json`, mimeType: "application/json", buffer: Buffer.from(JSON.stringify({_meta: {sources: [{json: source, full: name, abbreviation: source}]}, feat: [{name, source, entries: ["x"]}]}))});
+		await panel.locator("input[type=file]").setInputFiles([file("Red Book", "RedB"), file("Red Atlas", "RedA"), file("Blue Book", "BluB")]);
+		const rows = panel.locator(".own-brews__list li");
+		await expect(rows).toHaveCount(3);
+		await expect(panel.getByRole("button", {name: "Delete", exact: true})).toBeDisabled();
+		// "Select all" counts only for what the search shows.
+		await panel.getByLabel("Search the files").fill("red");
+		await expect(rows).toHaveCount(2);
+		await panel.getByLabel("Select all shown (2)").check();
+		await panel.getByLabel("Search the files").fill("");
+		await expect(panel.getByLabel("Select all (3)")).not.toBeChecked();
+		await expect(panel.getByRole("status").filter({hasText: "2 selected"})).toBeVisible();
+		await panel.getByRole("button", {name: "Delete", exact: true}).click();
+		const dialog = other.getByRole("dialog");
+		await expect(dialog.locator("li")).toHaveCount(2);
+		await dialog.getByRole("button", {name: "Delete files (2)"}).click();
+		await expect(rows).toHaveCount(1);
+		await expect(rows).toContainText("Blue Book");
+		await panel.getByLabel("Select all (1)").check();
+		await panel.getByRole("button", {name: "Delete", exact: true}).click();
+		await dialog.getByRole("button", {name: "Delete files (1)"}).click();
+		await expect(panel).toContainText("No homebrew files yet.");
+		await other.context().close();
 	});
 
 	test("homebrew from GitHub: one file, and the list of a repository", async ({browser}) => {
@@ -394,7 +425,10 @@ test("two browsers at one table: the player opens the link and takes over the da
 	await dm.goto(`${PAGE}#/data`);
 	await dm.getByLabel("User name (optional)").fill("reader");
 	await dm.getByLabel("Password (optional)").fill("secret");
+	// The app starts again. The page looks the same before and after that.
+	const started = dm.waitForEvent("load");
 	await useAddress(dm, FAR);
+	await started;
 	await expect(dm.getByTestId("homebrew")).toBeVisible();
 	await dm.goto(partyUrl);
 	await expect(dm.getByTestId("table")).toContainText("The app does not send your user name and your password.");

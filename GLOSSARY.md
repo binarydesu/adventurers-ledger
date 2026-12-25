@@ -36,6 +36,10 @@ _Avoid_: unresolved, unanswered
 The Dungeon Master, the person who runs a party. Each party has one.
 _Avoid_: game master, GM
 
+**Variant**:
+A change of the standard rules by a book, for example other skills. The **DM** chooses it for a party, and it counts for all characters of the party.
+_Avoid_: setting, rules version (this is 2014 or 2024)
+
 **Counter**:
 A limited number of uses that a character spends and gets back, for example rages, the charges of a wand or the free use of a spell. Spell slots and hit dice are no **Counters**.
 _Avoid_: resource (the heading in the app and the stored field names keep this word)

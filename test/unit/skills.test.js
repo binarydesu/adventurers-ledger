@@ -5,6 +5,7 @@ import {fixtureIndex} from "../helpers.mjs";
 import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
 import {createIndex} from "../../shared/engine/data-index.js";
+import {variantsIn} from "../../shared/engine/skills.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {SKILLS} from "../../shared/util.js";
 import {exportFoundryActor} from "../../shared/foundry.js";
@@ -37,18 +38,53 @@ test("a skill of a homebrew book counts when the character has it, with the abil
 	assert.equal(JSON.stringify(actor.system.skills).includes("star"), false);
 });
 
-test("a book that replaces standard skills: Old Lore in the place of History, and Medicine with Intelligence", async () => {
-	const skill = [["Old Lore", "int"], ["Riddle", "int"], ["Explore", "wis"], ["Hunting", "wis"], ["Travel", "wis"]].map(([name, ability]) => ({name, source: "TLotRR", ability, entries: ["x"]}));
-	const idx = await withBrew({skill, race: [race("TLotRR", "history")]}, "TLotRR");
-	const {sheet} = evaluate(walker("TLotRR", {levels: []}), idx);
+const LOTR = [["Old Lore", "int"], ["Riddle", "int"], ["Explore", "wis"], ["Hunting", "wis"], ["Travel", "wis"]].map(([name, ability]) => ({name, source: "TLotRR", ability, entries: ["x"]}));
+const ringData = skillProficiencies => withBrew({skill: LOTR, race: [{...race("TLotRR", "x"), skillProficiencies}]}, "TLotRR");
+const VARIANT = {sourcePolicy: {mode: "all", list: [], variant: "tlotrr"}};
+const proficient = ({sheet}) => Object.entries(sheet.skills).filter(([, v]) => v.prof).map(([k]) => k);
+
+test("without the variant, the skills of the book count as the standard skills that they replace", async () => {
+	const idx = await ringData([{"old lore|tlotrr": true, "travel|tlotrr": true, "riddle|tlotrr": true}]);
+	const res = evaluate(walker("TLotRR", {levels: []}), idx);
+	assert.deepEqual(proficient(res), ["history", "riddle", "survival"]);
+	assert.equal(res.sheet.skills.medicine.ability, "wis");
+	assert.deepEqual(skillsOf(res.sheet).filter(s => !SKILLS[s]), ["riddle"], "a new skill shows only with a proficiency");
+	const options = evaluate(walker("TLotRR", {levels: []}), await ringData([{choose: {from: ["explore|tlotrr", "hunting|tlotrr", "stealth"], count: 1}}])).choices.find(c => c.labelKey === "choice.skills").options;
+	assert.deepEqual(options.map(o => o.value), ["survival", "stealth"]);
+	assert.deepEqual(variantsIn(idx.skills), ["tlotrr"]);
+	assert.deepEqual(variantsIn((await fixtureIndex()).idx.skills), []);
+});
+
+test("the variant of the party counts for every character, also for one of another book", async () => {
+	const idx = await ringData([{history: true, survival: true, arcana: true}]);
+	const hero = walker("TLotRR");
+	const {sheet, choices} = evaluate(hero, idx, VARIANT);
 	const names = skillsOf(sheet);
 	for (const gone of ["arcana", "history", "religion", "survival"]) assert.ok(!names.includes(gone), gone);
-	for (const s of skill) assert.ok(names.includes(s.name.toLowerCase()), s.name);
+	for (const s of LOTR) assert.ok(names.includes(s.name.toLowerCase()), s.name);
 	assert.equal(sheet.skills["old lore"].total, 5, "a grant of History gives Old Lore");
 	assert.equal(sheet.skills.medicine.ability, "int");
-	// The class decides about the setting: a Fighter of the fixtures has the standard skills.
-	const usual = skillsOf(evaluate(walker("nobody"), idx).sheet);
-	assert.ok(usual.includes("history") && !usual.includes("riddle"));
+	// Three skills replace Survival, and nothing replaces Arcana: the player chooses.
+	const instead = choices.filter(c => c.id.includes(":instead:"));
+	assert.deepEqual(instead.map(c => c.options.length), [3, names.length]);
+	const chosen = evaluate({...hero, choices: {[instead[0].id]: ["hunting"]}}, idx, VARIANT);
+	assert.equal(chosen.sheet.skills.hunting.prof, 1);
+	const other = skillsOf(evaluate(walker("nobody"), idx, VARIANT).sheet);
+	assert.deepEqual(other, names);
+	// Without the book, the variant changes nothing.
+	assert.deepEqual(skillsOf(evaluate(walker("nobody"), (await fixtureIndex()).idx, VARIANT).sheet), Object.keys(SKILLS));
+});
+
+test("an answer and a modifier stay when the DM changes the variant", async () => {
+	const idx = await ringData([{choose: {from: ["old lore|tlotrr", "stealth"], count: 1}}]);
+	const hero = walker("TLotRR", {levels: [], customModifiers: [{id: "m", target: "skill.history", value: 2}]});
+	const {id} = evaluate(hero, idx).choices.find(c => c.labelKey === "choice.skills");
+	const before = {...hero, choices: {[id]: ["history"]}};
+	assert.deepEqual(proficient(evaluate(before, idx)), ["history"]);
+	const on = evaluate(before, idx, VARIANT);
+	assert.deepEqual(proficient(on), ["old lore"]);
+	assert.equal(on.sheet.skills["old lore"].total, 7);
+	assert.deepEqual(proficient(evaluate({...hero, choices: {[id]: ["old lore"]}}, idx)), ["history"]);
 });
 
 test("a name of the data that is no skill name does not become one", async () => {

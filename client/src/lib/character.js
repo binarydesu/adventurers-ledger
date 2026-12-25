@@ -48,9 +48,13 @@ function levelingOf (id, char, party, idx) {
 	return {rule, steps, byXp, level: now.level, xp: now.xp, max: mayReach(now), ready: levelIsReady({...now, steps}), ownXp: !(byXp && rule)};
 }
 
-/** Source policy that applies to a character: its party's (if any) or its own. */
+/**
+ * The rules that apply to a character: the allowed sources of its party (if any) or its own, and the variant of the rules
+ * that the party plays.
+ */
 export function effectivePolicy (char, party) {
-	return party?.sourcePolicy || char?.sourcePolicy || {mode: "all", list: []};
+	const policy = party?.sourcePolicy || char?.sourcePolicy || {mode: "all", list: []};
+	return party?.variant ? {...policy, variant: party.variant} : policy;
 }
 
 /**
@@ -120,7 +124,8 @@ export function useCharacter (id) {
 		load();
 	}, [load]);
 
-	const policy = effectivePolicy(doc?.data, party);
+	const ownPolicy = doc?.data?.sourcePolicy;
+	const policy = useMemo(() => effectivePolicy({sourcePolicy: ownPolicy}, party), [ownPolicy, party]);
 	// Own items that are only an item reference in text (from the starting equipment of some data) read as
 	// that item. The next change of the character stores them this way.
 	const data = useMemo(() => (doc && idx ? repairItemRefs(doc.data, idx) : doc?.data), [doc, idx]);

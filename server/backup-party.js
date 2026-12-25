@@ -9,6 +9,7 @@ import {validateNoteEntry, ValidationError} from "../shared/character.js";
 import {TREASURY_LIMITS, COINS, TreasuryError, newTreasury, parseEntry, countEntries} from "../shared/treasury.js";
 import {LOOT_LIMITS, parseDrop, countDropEntries} from "../shared/loot.js";
 import {ENCOUNTER_LIMITS, parseEncounter} from "../shared/encounter-plan.js";
+import {readVariant} from "../shared/engine/curated.js";
 import {LevelingError, parseLeveling} from "../shared/leveling.js";
 
 const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/;
@@ -176,6 +177,7 @@ export function partyContent (p, what) {
 	if (p.treasury != null) content.treasury = treasury(p.treasury, what);
 	if (p.loot != null) content.loot = loot(p.loot, what);
 	if (p.encounters != null) content.encounters = encounters(p.encounters, what);
+	if (readVariant(p.variant)) content.variant = p.variant;
 	if (p.playersAddItems === false) content.playersAddItems = false;
 	if (p.leveling != null) {
 		try {

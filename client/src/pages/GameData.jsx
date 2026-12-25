@@ -1,14 +1,15 @@
 // The hosted edition has no data of its own. On this page, the user chooses the source of the rules data and adds
 // homebrew. It is also the first page of a new user, and it works without rules data.
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {addBrew, addBrewFrom, brewAddress, chooseAddress, chooseZip, currentChoice, deleteBrew, keepBrewAddress, lastBrewAddress, listBrews, loginFor, takeBrews} from "../backend/static/hosted-source.js";
+import {addBrew, addBrewFrom, brewAddress, chooseAddress, chooseZip, currentChoice, deleteBrews, keepBrewAddress, lastBrewAddress, listBrews, loginFor, takeBrews} from "../backend/static/hosted-source.js";
 import {MAX_BREWS_SIZE} from "../backend/static/tables.js";
 import {loginHeaders} from "../backend/static/fetch-loader.js";
 import {get, post} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useRoute} from "../lib/router.js";
 import {useT} from "../i18n/index.js";
-import {Confirm, Icon, IconButton} from "../components/ui.jsx";
+import {Icon, IconButton} from "../components/ui.jsx";
+import {BrewBar, BrewSearch, DeleteBrews, useBrewSelection} from "../components/BrewSelection.jsx";
 import {HomebrewBrowser} from "../components/HomebrewBrowser.jsx";
 import {countOwnParties, LocalBackup} from "../components/LocalBackup.jsx";
 
@@ -164,6 +165,24 @@ function SourceForm ({choice}) {
 	</form>;
 }
 
+/** The files in this browser. `onDelete` gets the files that the user wants to delete. */
+function BrewFiles ({list, busy, onDelete}) {
+	const t = useT();
+	const sorted = useMemo(() => [...list].sort((a, b) => a.name.localeCompare(b.name)), [list]);
+	const selection = useBrewSelection(sorted, b => [b.name, ...b.sources].join("\n"));
+	const {shown, selected, pick, has} = selection;
+	return <div className="own-brews mb">
+		<BrewSearch selection={selection} />
+		<BrewBar selection={selection} busy={busy}>
+			<button type="button" className="btn btn-sm btn-danger" disabled={busy || !selected.length} onClick={() => onDelete(selected)}><Icon name="trash" size={14} /> {t("common.delete")}</button>
+		</BrewBar>
+		{shown.length ? <ul className="own-brews__list">{shown.map(b => <li key={b.id} className={has(b) ? "selected" : undefined}>
+			<label className="brew-check"><input type="checkbox" checked={has(b)} disabled={busy} onChange={e => pick([b.id], e.target.checked)} /><span>{b.name}</span></label>
+			<IconButton icon="trash" variant="danger" label={t("common.delete")} aria-label={t("source.brewDelete", {name: b.name})} disabled={busy} onClick={() => onDelete([b])} />
+		</li>)}</ul> : <p className="muted">{t("brew.noMatch")}</p>}
+	</div>;
+}
+
 function Homebrew () {
 	const t = useT();
 	const {toast} = useApp();
@@ -217,7 +236,7 @@ function Homebrew () {
 		<div className="panel__head"><h2 className="panel__title">{t("source.brewTitle")}</h2></div>
 		<div className="panel__body">
 			<p className="small">{t("source.brewIntro")}</p>
-			{list?.length ? <table className="table own-brews mb"><tbody>{list.map(b => <tr key={b.id}><td>{b.name}</td><td className="right"><IconButton icon="trash" variant="danger" label={t("common.delete")} aria-label={t("source.brewDelete", {name: b.name})} onClick={() => setAsked(b)} /></td></tr>)}</tbody></table> : <p className="muted">{t("source.brewNone")}</p>}
+			{list?.length ? <BrewFiles list={list} busy={busy} onDelete={setAsked} /> : <p className="muted">{t("source.brewNone")}</p>}
 			<FileButton label={t("source.brewAdd")} accept="application/json,.json" multiple disabled={busy || !list} onFiles={add} />
 			<form className="mt" onSubmit={e => {
 				e.preventDefault();
@@ -238,7 +257,15 @@ function Homebrew () {
 				stopped: n => t("source.brewPartnersStopped", {n}),
 			}} /></div> : null}
 		</div>
-		{asked ? <Confirm message={t("common.confirmDelete", {name: asked.name})} onNo={() => setAsked(null)} onYes={() => deleteBrew(asked.id).then(startAgain, e => toast(e.message, "error"))} /> : null}
+		{asked ? <DeleteBrews files={asked} idsOf={b => b.sources.join(", ")} text={t("source.brewDeleteConfirm")} onNo={() => setAsked(null)} onYes={() => {
+			setBusy(true);
+			deleteBrews(asked.map(b => b.id)).then(startAgain, e => {
+				toast(e.message, "error");
+				setAsked(null);
+				setBusy(false);
+				load();
+			});
+		}} /> : null}
 	</div>;
 }
 

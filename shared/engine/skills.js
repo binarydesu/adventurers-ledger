@@ -2,7 +2,7 @@
 // its name in lower case. The skills of a homebrew file are on the sheet when the character comes from this file, or
 // when something gives a proficiency in one of them.
 import {ABILITIES, SKILLS} from "../util.js";
-import {SKILL_SETTINGS} from "./curated.js";
+import {RULE_VARIANTS, readVariant} from "./curated.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 /** Custom modifiers and effects name a skill in the same form (MOD_TARGETS_RE of shared/character.js). */
@@ -26,28 +26,44 @@ export function skillOf (name, added) {
 	return SKILLS[key] || added?.has(key) ? key : null;
 }
 
-/** The book that sets the skills of a character: the one of the first class, or of the species and the background before that. */
-function settingOf (char, added) {
-	const source = key => lc(key).split("|")[1] || "";
-	const cls = char.levels?.[0]?.class;
-	const from = cls ? [cls] : [char.species?.key, char.background?.key];
-	const setting = from.map(key => SKILL_SETTINGS[source(key)]).find(Boolean);
-	// Without the skills of the book, the standard ones stay.
-	return setting && Object.values(setting.instead).every(name => added.has(name)) ? setting : null;
-}
+/** The variants of the rules whose skills the data has. */
+export const variantsIn = added => Object.keys(RULE_VARIANTS).filter(v => Object.values(RULE_VARIANTS[v].instead).flat().every(name => added?.has(name)));
 
-/** {list, abilityOf(skill), find(name)} for a character. `list` has the skills that every such character has. */
-export function skillsOf (char, added = new Map()) {
-	const sources = new Set([...(char.levels || []).map(l => l?.class), char.species?.key, char.background?.key].map(key => lc(key).split("|")[1]).filter(Boolean));
-	const setting = settingOf(char, added);
-	const standard = Object.keys(SKILLS).filter(sk => !setting || !(setting.without.includes(sk) || Object.hasOwn(setting.instead, sk)));
-	const own = [...added].filter(([, s]) => [...s.sources].some(x => sources.has(x))).map(([name]) => name);
+/**
+ * The skills of a character. `variant` is the variant of the rules that the party plays, or null.
+ * - `list`: the skills that every such character has.
+ * - `abilityOf(skill)`
+ * - `all(name)`: the skills that stand for a name of the data. More than one when the player must choose.
+ * - `replaces(name)`: true when the variant does not have this skill.
+ * - `find(name)`: the first of them, or null.
+ * - `was(skill)`: the other names that count as this skill, for answers and modifiers from before a change of the variant.
+ *
+ * Without the variant, the skills of its book count as the standard skills that they replace.
+ */
+export function skillsOf (char, added = new Map(), variant = null) {
+	const rules = variantsIn(added).includes(variant) ? RULE_VARIANTS[variant] : null;
+	const other = new Map(rules ? Object.entries(rules.instead) : []);
+	for (const sk of rules?.without || []) other.set(sk, []);
+	for (const [book, {instead}] of Object.entries(RULE_VARIANTS)) {
+		if (rules && book === variant) continue;
+		// Another book can have a skill with the same name. Then the name stays.
+		for (const [sk, names] of Object.entries(instead)) for (const name of names) if (added.has(name) && [...added.get(name).sources].every(s => s === book)) other.set(name, other.get(sk) || [sk]);
+	}
+	const all = name => {
+		const sk = skillOf(name, added);
+		return sk ? other.get(sk) || [sk] : [];
+	};
+	const books = new Set([...(char.levels || []).map(l => l?.class), char.species?.key, char.background?.key].map(key => lc(key).split("|")[1]).filter(b => b && !readVariant(b)));
+	if (rules) books.add(variant);
+	const own = [...added].filter(([name, s]) => !other.has(name) && [...s.sources].some(b => books.has(b))).map(([name]) => name);
+	const standard = Object.keys(SKILLS).filter(sk => !other.has(sk));
+	const names = [...other.keys()];
 	return {
 		list: own.length ? [...standard, ...own].sort() : standard,
-		abilityOf: sk => (setting && Object.hasOwn(setting.abilities, sk) ? setting.abilities[sk] : SKILLS[sk] || added.get(sk)?.ability),
-		find (name) {
-			const sk = skillOf(name, added);
-			return sk && setting && Object.hasOwn(setting.instead, sk) ? setting.instead[sk] : sk;
-		},
+		abilityOf: sk => (rules && Object.hasOwn(rules.abilities, sk) ? rules.abilities[sk] : SKILLS[sk] || added.get(sk)?.ability),
+		all,
+		replaces: name => other.has(skillOf(name, added)),
+		find: name => all(name)[0] || null,
+		was: sk => names.filter(name => all(name)[0] === sk),
 	};
 }

@@ -11,7 +11,7 @@ const docOf = (app, id) => app.db.rows.get(`parties/${id}`).doc;
 
 /** A party with something in each part of it. */
 async function fill (gm, base) {
-	await gm.api("PUT", base, {sourcePolicy: {mode: "whitelist", list: ["TST"]}, playersAddItems: false, leveling: {mode: "milestone"}});
+	await gm.api("PUT", base, {sourcePolicy: {mode: "whitelist", list: ["TST"]}, playersAddItems: false, variant: "tlotrr", leveling: {mode: "milestone"}});
 	await gm.api("POST", `${base}/notes`, {title: "The mole", text: "Hidden note", visible: false});
 	await gm.api("POST", `${base}/treasury/coins`, {delta: {gp: 70}});
 	await gm.api("POST", `${base}/loot`, {name: "Chest", coins: {gp: 5}, items: []});
@@ -23,7 +23,7 @@ test("the file has the party, but no key, no invite and no character of a player
 	await fill(gm, base);
 	const file = await save(gm);
 	const [saved] = file.parties;
-	assert.deepEqual([saved.id, saved.name, saved.leveling.mode, saved.playersAddItems, saved.treasury.coins.gp], [party.id, "Fellowship", "milestone", false, 70]);
+	assert.deepEqual([saved.id, saved.name, saved.leveling.mode, saved.playersAddItems, saved.variant, saved.treasury.coins.gp], [party.id, "Fellowship", "milestone", false, "tlotrr", 70]);
 	assert.deepEqual([saved.notes.length, saved.loot.length, saved.encounters.length, file.characters.length], [1, 1, 1, 0]);
 	const {key, user} = keyOf(player);
 	const text = JSON.stringify(file);
