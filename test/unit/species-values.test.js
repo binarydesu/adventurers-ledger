@@ -48,3 +48,32 @@ test("the Foundry export has the natural armor", () => {
 	const actor = exportFoundryActor(hero(), evaluate(hero(), index), index);
 	assert.deepEqual(actor.system.attributes.ac, {calc: "flat", flat: 15});
 });
+
+const speed = (value, worn = [], index = withSpecies({speed: value})) => evaluate(hero(worn), index).sheet.speed;
+
+test("only the known kinds of speed are speeds", () => {
+	assert.deepEqual(speed({walk: 30, fly: 30, canHover: true}), {walk: 30, fly: 30});
+	assert.deepEqual(speed({walk: 30, fly: true, canHover: true}), {walk: 30, fly: 30});
+	assert.deepEqual(speed({canHover: true}), {walk: 30});
+	assert.deepEqual(speed({walk: 25, hover: 40, alternate: {fly: [{number: 60}]}, choose: {number: 20}, constructor: 5}), {walk: 25});
+});
+
+test("a number, `true` and a number with a condition work for each kind of speed", () => {
+	for (const kind of ["burrow", "climb", "fly", "swim"]) {
+		assert.deepEqual(speed({walk: 35, [kind]: 20}), {walk: 35, [kind]: 20}, kind);
+		assert.deepEqual(speed({walk: 35, [kind]: true}), {walk: 35, [kind]: 35}, kind);
+		assert.deepEqual(speed({walk: 35, [kind]: {number: 50, condition: "(in the dark)"}}), {walk: 35, [kind]: 50}, kind);
+	}
+	assert.deepEqual(speed({walk: {number: 40, condition: "(on ice)"}, fly: true}), {walk: 40, fly: 40});
+	assert.deepEqual(speed(25), {walk: 25});
+	for (const odd of [null, "fast", [], {walk: "x", fly: [], swim: null, climb: "20"}]) assert.deepEqual(speed(odd), {walk: 30});
+});
+
+test("a species that hovers stays right with an item that changes all speeds", () => {
+	const index = withSpecies({speed: {walk: 30, fly: 40, canHover: true}});
+	index.items = new Map(idx.items).set("fast cloak|hb", {name: "Fast Cloak", source: "HB", rarity: "rare", wondrous: true, modifySpeed: {bonus: {"*": 10}}});
+	assert.deepEqual(speed(null, ["fast cloak|hb"], index), {walk: 40, fly: 50});
+	const char = hero(["fast cloak|hb"]);
+	const actor = exportFoundryActor(char, evaluate(char, index), index);
+	assert.deepEqual(actor.system.attributes.movement, {units: "ft", walk: 40, fly: 50});
+});

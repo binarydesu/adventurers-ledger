@@ -67,6 +67,7 @@ const MAX_LISTED_SPELLS = 60;
 const EXTRA_LIMIT = 40;
 /** How many times the engine reads the Pools that late feats open. */
 const LATE_ROUNDS = 20;
+const SPEED_KINDS = new Set(["walk", "burrow", "climb", "fly", "swim"]);
 /** The spellcasting ability that belongs to the spell list of a class. */
 const LIST_ABILITY = new Map([["wizard", "int"], ["cleric", "wis"], ["druid", "wis"], ["bard", "cha"], ["sorcerer", "cha"], ["warlock", "cha"]]);
 /** A number of the data, also as text such as "+10". Everything else counts as 0. */
@@ -905,6 +906,7 @@ export class Evaluation {
 		else if (race.speed && typeof race.speed === "object") {
 			this.speed = {};
 			for (const [k, v] of Object.entries(race.speed)) {
+				if (!SPEED_KINDS.has(k)) continue; // `canHover` is no speed
 				if (typeof v === "number") this.speed[k] = v;
 				else if (v === true) this.speed[k] = "walk";
 				else if (v?.number) this.speed[k] = v.number;
