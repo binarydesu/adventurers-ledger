@@ -43,3 +43,23 @@ test("no subclass gives a spell above the slots of its class, at any level", opt
 	assert.ok(checked > 0, "no subclass with spells");
 	assert.deepEqual(problems, [], `${problems.length} problems:\n${problems.slice(0, 60).join("\n")}`);
 });
+
+test("a second class without slots at level 1 does not change the slots of the first class", opts, async () => {
+	const idx = createIndex(JSON.parse((await buildCompendium(new DataLoader({dir}), await homebrew(process.env.HOMEBREW_DIR))).json));
+	const slots = (ruleset, ...keys) => evaluate({...newCharacter({ruleset, name: "A"}), levels: keys.map(cls => ({class: cls, hp: null}))}, idx).sheet.spellcasting.slots;
+	const tables = [...idx.classes].map(([key, cls]) => ({key, ruleset: cls.edition === "one" ? "2024" : "2014", rows: (cls.classTableGroups || []).find(g => g.rowsSpellProgression)?.rowsSpellProgression})).filter(c => c.rows);
+	const late = tables.filter(c => c.rows[0].every(n => !n));
+	assert.ok(late.length > 0, "no class that gets its slots after level 1");
+	const problems = [];
+	for (const {key, ruleset} of tables) {
+		for (const second of late) {
+			if (second.key === key) continue;
+			for (const level of [5, 11]) {
+				const first = Array(level).fill(key);
+				const [alone, both] = [slots(ruleset, ...first), slots(ruleset, ...first, second.key)];
+				if (alone.join() !== both.join()) problems.push(`${key} ${level} and ${second.key} 1: ${both}, not ${alone}`);
+			}
+		}
+	}
+	assert.deepEqual(problems, []);
+});

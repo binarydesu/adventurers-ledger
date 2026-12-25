@@ -1916,9 +1916,10 @@ export class Evaluation {
 			if (Array.isArray(src.spellsKnownProgressionFixed)) book = src.spellsKnownProgressionFixed.slice(0, cl).reduce((a, b) => a + (Number(b) || 0), 0);
 
 			const ownSlots = slotRowAt(src, cl);
-			const maxLevel = this.slotLevelOf(ck) || 0;
+			const slotLevel = this.slotLevelOf(ck);
+			const maxLevel = slotLevel || 0;
 			if (progression === "pact") pact = pactSlotsAt(cls, cl) || pact;
-			else casters.push({ck, progression, cl, ownSlots});
+			else casters.push({ck, progression, cl, ownSlots, slotLevel});
 			// No spellcasting yet at this class level (2014 paladin and ranger at level 1).
 			if (!maxLevel && !cantrips) continue;
 			if (!maxLevel) {
@@ -1986,10 +1987,12 @@ export class Evaluation {
 		}
 
 		let slots = [0, 0, 0, 0, 0, 0, 0, 0, 0];
-		if (casters.length === 1) slots = (casters[0].ownSlots || slots).slice(0, 9);
-		else if (casters.length > 1) {
+		// Only classes with slots at their level count. Without a table in the data (null), a class counts too.
+		const counted = casters.filter(c => c.slotLevel !== 0);
+		if (counted.length === 1 && (counted[0].ownSlots || casters.length === 1)) slots = (counted[0].ownSlots || slots).slice(0, 9);
+		else if (counted.length) {
 			let lvl = 0;
-			for (const c of casters) {
+			for (const c of counted) {
 				const isArtificer = lc(this.idx.classes.get(c.ck)?.name) === "artificer" || c.progression === "artificer";
 				if (c.progression === "full") lvl += c.cl;
 				else if (c.progression === "1/2") lvl += isArtificer || this.ruleset === "2024" ? Math.ceil(c.cl / 2) : Math.floor(c.cl / 2);
