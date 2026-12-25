@@ -65,11 +65,56 @@ export function itemCharges (entry, item) {
 // -------------------------------------------------------------------------------------------------
 // Free uses of granted spells
 
-/** The counters of granted spells with limited free uses: grant -> id. "resource" spells cost points of another counter. */
-export function freeUseCounters (granted) {
-	const limited = granted.filter(g => g.kind === "innate" && g.uses?.per && g.uses.per !== "resource");
-	return new Map(limited.map(g => [g, `res:spell:${slug(g.key)}`]));
+const originOf = g => `${g.origin?.type ?? ""}|${g.origin?.name ?? ""}`;
+const spellId = key => `res:spell:${slug(key)}`;
+/** How many spells the name of a counter for a list has. The play state and the favorites store ids up to a length. */
+const [LIST_NAMES, MAX_ID] = [4, 180];
+
+/**
+ * The counters of granted spells with limited free uses: {id, name, grants}. "resource" spells cost points of another
+ * counter. Grants with the same `useList` share their uses. An origin has one counter for a spell. The first origin of a
+ * spell keeps the id without the origin (docs/adr/0003-ids-of-counters.md).
+ */
+function freeUseGroups (granted) {
+	const groups = [];
+	const bySpell = new Map(); // origin and spell -> group
+	const byList = new Map();
+	for (const g of granted) {
+		if (g.kind !== "innate" || !g.uses?.per || g.uses.per === "resource") continue;
+		const origin = originOf(g);
+		let group = bySpell.get(`${origin}|${g.key}`) || (g.useList && byList.get(`${origin}|${g.useList}`));
+		if (!group) {
+			group = {origin, grants: [], spells: new Map()};
+			groups.push(group);
+			if (g.useList) byList.set(`${origin}|${g.useList}`, group);
+		}
+		bySpell.set(`${origin}|${g.key}`, group);
+		group.grants.push(g);
+		group.spells.set(spellId(g.key), `${g.name}`);
+	}
+	const origins = new Map(); // name of a spell -> the origins that have a counter for it
+	for (const {origin, spells} of groups) for (const name of spells.values()) origins.set(lc(name), (origins.get(lc(name)) || new Set()).add(origin));
+	const taken = new Set();
+	const had = new Set(); // the spells of the groups before
+	for (const group of groups) {
+		const [first] = group.grants;
+		const own = spellId(first.key);
+		const id = had.has(own) ? `${own}:${slug(first.origin?.type)}:${slug(first.origin?.name)}`.slice(0, MAX_ID) : own;
+		group.id = id;
+		for (let n = 2; taken.has(group.id); ++n) group.id = `${id}:${n}`;
+		taken.add(group.id);
+		for (const spell of group.spells.keys()) had.add(spell);
+		// Two counters with a spell of the same name also have the name of the origin.
+		const names = [...new Set(group.spells.values())];
+		const twice = names.some(name => origins.get(lc(name)).size > 1);
+		const list = names.length > LIST_NAMES ? [...names.slice(0, LIST_NAMES), "…"] : names;
+		group.name = `${list.join(" / ")}${twice && first.origin?.name ? ` (${first.origin.name})` : ""}`;
+	}
+	return groups;
 }
+
+/** The counter that pays for the free uses of a granted spell: grant -> id. */
+export const freeUseCounters = granted => new Map(freeUseGroups(granted).flatMap(({id, grants}) => grants.map(g => [g, id])));
 
 // -------------------------------------------------------------------------------------------------
 // The list
@@ -127,7 +172,7 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 			});
 		}
 	}
-	const free = freeUseCounters(granted);
+	const free = freeUseGroups(granted);
 	// Features
 	const levels = new Map(classes.map(c => [c.key, c.level]));
 	const texts = textUses(features.filter(n => n.origin === "class" && n.classKey));
@@ -136,7 +181,7 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 		if (!rule) {
 			const text = texts.get(n);
 			// "Rages" of the class table is the counter of Rage. A free spell with uses in the data has a counter below.
-			if (!text || seen.has(`${lc(n.name)}s|${n.classKey}`) || [...free.keys()].some(g => g.origin?.classKey === n.classKey && text.spells.has(lc(g.name)))) continue;
+			if (!text || seen.has(`${lc(n.name)}s|${n.classKey}`) || free.some(({grants}) => grants.some(g => g.origin?.classKey === n.classKey && text.spells.has(lc(g.name))))) continue;
 			const max = text.count || (text.pb ? pb : Math.max(text.min, mod[text.ability] || 0));
 			add(`res:${slug(n.name)}:${n.classKey}`, text.part ? `${n.name}: ${text.part}` : n.name, max, text.recharge, {type: n.origin, name: n.name, ...(text.part ? {part: text.part} : {})}, n.classKey);
 			continue;
@@ -147,8 +192,8 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 		add(`res:${slug(name)}:${n.classKey || n.origin}`, name, rule.uses(level, {mod, pb, totalLevel}), recharge, {type: n.origin, name: n.name}, n.classKey || "");
 	}
 	// Free spells with limited uses
-	for (const [g, id] of free) {
-		add(id, `${g.name}`, g.uses.count || 1, g.uses.per === "rest" ? "short" : "long", {type: g.origin?.type, name: g.origin?.name, spell: g.key});
+	for (const {id, name, grants: [g]} of free) {
+		add(id, name, g.uses.count || 1, g.uses.per === "rest" ? "short" : "long", {type: g.origin?.type, name: g.origin?.name, spell: g.key});
 	}
 	// Charges of items. Two items of one name get a number, like two bags.
 	const charged = inventory.map(({entry, item}) => ({entry, label: itemLabel(item), charges: itemCharges(entry, item)})).filter(i => i.charges);
