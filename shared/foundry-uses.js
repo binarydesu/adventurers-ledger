@@ -16,15 +16,22 @@ const SUBTYPES = new Map([
 	["species", ["race"]], ["background", ["background"]], ["feat", ["feat"]],
 ]);
 
+/** The feature that has the points of a class table column in the dnd5e system: class and column -> feature. */
+const POINTS = new Map([
+	["monk|ki points", "ki"], ["monk|focus points", "monk's focus"], ["sorcerer|sorcery points", "font of magic"],
+]);
+
 /** `system.uses` of an item for a counter. */
 export function usesField (counter, spent) {
 	return {max: String(counter.max), spent, recovery: (RECOVERY.get(counter.recharge) || []).map(r => ({...r}))};
 }
 
-/** True when a feature has the name of a counter or of its origin. "Rages" of the class table is the counter of Rage. */
+/** True when a feature has the name of a counter or of its origin. "Rages" of the class table is the counter of Rage. Points have their own table. */
 function namesFeature (counter, feature) {
 	const name = lc(counter.name).replace(/\s*\(.*\)$/, "");
-	return feature === name || `${feature}s` === name || feature === `${name}s` || feature === lc(counter.origin?.name);
+	const origin = lc(counter.origin?.name);
+	return feature === name || `${feature}s` === name || feature === `${name}s` || feature === origin
+		|| (counter.origin?.type === "class" && feature === POINTS.get(`${origin}|${name}`));
 }
 
 /**

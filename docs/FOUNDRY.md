@@ -89,6 +89,9 @@ text, not a formula. `spent` is the number of spent uses, from 0 to the maximum.
 - A counter without an item of its own, such as a class table column or an own counter of the player, goes to the
   feature with the same name. "Rages" goes to "Rage". The origin of the counter must fit the type of the item. An own
   counter fits each type.
+- The points of two classes have a feature with another name. A small table names the feature that has them in the
+  compendiums of `dnd5e`: "Ki" for the ki points and "Monk's Focus" for the focus points of a monk, and "Font of Magic"
+  for the sorcery points of a sorcerer (`packs/_source/classfeatures` and `packs/_source/classes24`).
 - The free uses of a spell go to the spell item, but only if its `method` is `innate`. Foundry makes an activity from
   the casting time of a spell, and this activity spends a use of the item at each cast. A character that also casts the
   spell with spell slots must not lose a free use then. The counter then goes to the
@@ -135,8 +138,8 @@ The report lists names without a match, for class, subclass, species, background
 - Spells that only an item gives. The item itself is in the export.
 - Advancement of classes, subclasses and species. Hit points are one number.
 - Tool proficiencies, bastions, favorites, group and vehicle actors, conditions, concentration.
-- Counters that have no feature of the same name, for example "Ki Points" of the class table. An import then starts with
-  no spent uses for them.
+- Counters that have no feature item in the file, for example those of the first feature of a subclass. An import then
+  starts with no spent uses for them.
 - Charges of items.
 - Ability score increases of a file without the flag. Foundry stores the final score.
   The importer keeps it as the base score. The decisions for increases stay open, and the report says so.

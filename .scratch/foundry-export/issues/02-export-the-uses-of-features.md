@@ -58,4 +58,6 @@ Steps for the person, with `dnd5e` 6.1.1 on Foundry v14:
 9. Make a character with Dexterity 14 and a custom modifier of 5 for the initiative. Export and import it as in steps 2
    and 3. Foundry shows an initiative of +7. A roll in a combat adds 7. With one level of exhaustion and the 2024 rules,
    both programs show +5.
-10. If all steps pass, set the status to `done` and correct "Target version" and "Open points" in `docs/FOUNDRY.md`.
+10. Do steps 2 to 6 again with a level 5 monk and a level 5 sorcerer that have spent two points. "Monk's Focus" and
+    "Font of Magic" have 3 of 5 uses. A short rest gives the points of the monk back, and a long rest those of both.
+11. If all steps pass, set the status to `done` and correct "Target version" and "Open points" in `docs/FOUNDRY.md`.

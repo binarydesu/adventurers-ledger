@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {fixtureIndex, seededRand} from "../helpers.mjs";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
+import {classFeatureId, parseClassFeatureRef} from "../../shared/engine/data-index.js";
 import {randomCharacter} from "../../shared/engine/random-character.js";
 import {exportFoundryActor, FOUNDRY_FLAG} from "../../shared/foundry.js";
 import {importFoundryActor} from "../../shared/foundry-import.js";
@@ -106,4 +107,62 @@ test("round trip: the bonus to the initiative counts once, and a number in the f
 		actor.system.attributes.init = init;
 		assert.equal(importFoundryActor(actor, idx).result.sheet.initiative, 2);
 	}
+});
+
+// -------------------------------------------------------------------------------------------------
+// The points of classes
+
+/** An index with one more class. It has a column for its points, and the features {name: level}. */
+function withClass (name, ruleset, column, features) {
+	const copy = {...idx, classes: new Map(idx.classes), classFeatures: new Map(idx.classFeatures)};
+	const base = {...idx.classes.get("fighter|tst"), name, edition: ruleset === "2024" ? "one" : "classic", featProgression: [], itemMasteriesProgression: undefined};
+	const uids = Object.entries(features).map(([feature, level]) => [`${feature}|${name}|TST|${level}`, {name: feature, source: "TST", className: name, classSource: "TST", level, entries: ["Test feature."]}]);
+	for (const [uid, feature] of uids) copy.classFeatures.set(classFeatureId(parseClassFeatureRef(uid)), feature);
+	copy.classes.set(`${name.toLowerCase()}|tst`, {...base, classTableGroups: [{colLabels: [column], rows: Array.from({length: 20}, (_, i) => [i ? i + 1 : 0])}], classFeatures: uids.map(([uid]) => uid)});
+	return copy;
+}
+/** A level 5 character of these classes, with all points of `spent` spent. */
+const pointed = (ruleset, classes, spent = {}, extra = {}) => {
+	const c = newCharacter({ruleset, name: "Pat"});
+	return validateCharacter({...c, levels: classes.flatMap(([name, n]) => Array.from({length: n}, () => ({class: `${name}|tst`, hp: null}))), ...extra, state: {...c.state, resourcesUsed: spent}});
+};
+const exported = (char, index) => JSON.parse(JSON.stringify(exportFoundryActor(char, evaluate(char, index), index)));
+const usesOf = actor => Object.fromEntries(actor.items.filter(i => i.system.uses).map(i => [i.name, i.system.uses]));
+
+const POINTS = [
+	["Monk", "2014", "Ki Points", "Ki", "sr"], ["Monk", "2024", "Focus Points", "Monk's Focus", "sr"],
+	["Sorcerer", "2014", "Sorcery Points", "Font of Magic", "lr"], ["Sorcerer", "2024", "Sorcery Points", "Font of Magic", "lr"],
+];
+
+test("round trip: the points of a monk and of a sorcerer are at the feature that has them in Foundry", () => {
+	for (const [name, ruleset, column, feature, period] of POINTS) {
+		const index = withClass(name, ruleset, column, {"Another Feature": 1, [feature]: 2});
+		const id = `res:${name.toLowerCase()}|tst:${column.toLowerCase().replace(" ", "-")}`;
+		const c = pointed(ruleset, [[name.toLowerCase(), 5]], {[id]: 2});
+		const actor = exported(c, index);
+		assert.deepEqual(usesOf(actor), {[feature]: {max: "5", spent: 2, recovery: [{period, type: "recoverAll"}]}}, `${name} ${ruleset}`);
+		assert.deepEqual(importFoundryActor(actor, index).char.state.resourcesUsed, {[id]: 2});
+		// The same for a file from another program.
+		delete actor.flags[FOUNDRY_FLAG];
+		assert.deepEqual(importFoundryActor(actor, index).char.state.resourcesUsed, {[id]: 2});
+	}
+});
+
+test("export: without the feature, or for another class, the points have no item", () => {
+	const none = withClass("Monk", "2024", "Focus Points", {"Another Feature": 2, Ki: 2});
+	assert.deepEqual(usesOf(exported(pointed("2024", [["monk", 5]]), none)), {});
+	// The first level has no points yet.
+	const early = withClass("Monk", "2024", "Focus Points", {"Monk's Focus": 1});
+	assert.deepEqual(usesOf(exported(pointed("2024", [["monk", 1]]), early)), {});
+	// Another class with points of this name does not take the feature of the sorcerer.
+	const caller = withClass("Caller", "2024", "Sorcery Points", {"Another Feature": 1});
+	const both = withClass("Sorcerer", "2024", "Sorcery Points", {"Font of Magic": 2});
+	const index = {...both, classes: new Map([...both.classes, ...caller.classes]), classFeatures: new Map([...both.classFeatures, ...caller.classFeatures])};
+	assert.equal(usesOf(exported(pointed("2024", [["caller", 5], ["sorcerer", 3]]), index))["Font of Magic"].max, "3");
+	// An own counter of the player with this name is not the points of the class.
+	const own = pointed("2024", [["fighter", 5]], {}, {customResources: [{id: "a", name: "Sorcery Points", max: 4, recharge: "long"}]});
+	const named = {...idx, classFeatures: new Map(idx.classFeatures)};
+	const [key] = [...named.classFeatures.keys()].filter(k => k.startsWith("extra attack|fighter"));
+	named.classFeatures.set(key, {...named.classFeatures.get(key), name: "Font of Magic"});
+	assert.equal(usesOf(exported(own, named))["Font of Magic"], undefined);
 });

@@ -1,6 +1,6 @@
 # Sorcery points, focus points and ki points are not in the Foundry export (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -30,3 +30,6 @@ Foundry system `dnd5e`.
 2026-12-25:
 
 - This finding comes from the work on ticket 02.
+- A small table in `shared/foundry-uses.js` names the features: "Ki", "Monk's Focus" and "Font of Magic". The `dnd5e`
+  compendiums have the uses at these features. The tests are in `test/unit/foundry-more.test.js` and
+  `test/realdata/foundry-uses.test.js`.
