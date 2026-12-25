@@ -82,7 +82,7 @@ test("a message with too many values, or too many characters, ends the line", as
 	channel.listen(m => got.push(m), () => {});
 	const sender = new Channel(a);
 	sender.send({list: Array(1000).fill({})});
-	await wait(20);
+	await until(() => got.length, "the message");
 	assert.equal(got.length, 1);
 	sender.send({list: Array(300_000).fill({})});
 	await until(() => channel.closed, "the end of the line");
@@ -307,11 +307,12 @@ test("the limit for a stranger is for the whole handshake", async t => {
 	const {net, invite} = await table(t);
 	const channel = new Channel(await net.transport().connect(invite.split(".")[0]));
 	const pad = "x".repeat(3000);
-	channel.onMessage = () => {};
+	const got = [];
+	channel.onMessage = m => got.push(m.t);
 	channel.send({t: "hello", v: "ledger-table-1", mode: "invite", user: "", nonce: "0".repeat(32), pad});
-	await wait(30);
+	await until(() => got.length, "the challenge");
 	assert.equal(channel.closed, false);
 	channel.send({t: "proof", proof: "0".repeat(64), pad});
-	await wait(30);
-	assert.equal(channel.closed, true, "closed at once, without the answer and the pause of a wrong proof");
+	await until(() => channel.closed, "the end of the line");
+	assert.deepEqual(got, ["challenge"], "closed without the answer to a wrong proof");
 });
