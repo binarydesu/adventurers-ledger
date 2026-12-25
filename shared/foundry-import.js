@@ -13,6 +13,7 @@ import {resolveItem} from "./engine/items.js";
 import {isBag, isContainerItem} from "./engine/bags.js";
 import {ABILITIES} from "./util.js";
 import {FOUNDRY_FLAG, FOUNDRY_FORMAT, FOUNDRY_LIMITS, SKILL_KEYS, LANGUAGE_KEYS, isFoundryActor} from "./foundry.js";
+import {placeCounters} from "./foundry-uses.js";
 
 export class FoundryImportError extends Error {
 	constructor (code, message) {
@@ -33,6 +34,8 @@ const bool = v => v === true;
 /** A name as a comparison key: "Heavy Crossbow" and "heavy-crossbow" are the same. Empty text gives an empty key. */
 const norm = s => lc(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const MAX_UNMATCHED = 200;
+/** The state of a character has at most 200 counters. */
+const MAX_COUNTERS = 200;
 
 /** A whole number in a range. Numbers and plain numeric strings count. Everything else gives the default. */
 function int (v, min, max, dflt) {
@@ -440,6 +443,10 @@ export function importFoundryActor (raw, idx, opts = {}) {
 		if (!cls || !spent) continue;
 		const die = `d${cls.hd?.faces || 8}`;
 		state.hitDiceUsed[die] = Math.min(40, (state.hitDiceUsed[die] || 0) + spent);
+	}
+	for (const [counter, item] of placeCounters(sheet.resources, items).slice(0, MAX_COUNTERS)) {
+		const spent = int(at(item.system, "uses", "spent"), 0, counter.max, 0);
+		if (spent) state.resourcesUsed[counter.id] = spent;
 	}
 	char.state = validateState(state);
 

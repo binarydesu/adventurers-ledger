@@ -33,3 +33,26 @@ the format of Foundry, so a later ticket can add them at run time.
 2026-12-25:
 
 - The counters move into `shared/engine/counters.js` first. See `.scratch/counters/spec.md`.
+
+2026-12-25:
+
+- The code is ready, with tests in `test/unit/foundry-uses.test.js`. The status stays `ready-for-human`, because a
+  person must do the test in a running Foundry.
+- The form of `system.uses` and the periods `sr` and `lr` come from the `dnd5e` source at the tags `release-6.1.1` and
+  `release-5.3.0`. Nobody saw them work in a running Foundry.
+- 700 random characters with real data had 1601 counters. 1490 of them have an item. Sorcery points, focus points and
+  ki points make 96 of the other 111, because no feature has their name.
+- Decision: a counter without a limit has no uses in the file. Charges of items are not part of this ticket.
+
+Steps for the person, with `dnd5e` 6.1.1 on Foundry v14:
+
+1. Make a level 5 Fighter of the 2024 rules. Spend two uses of Second Wind and the use of Action Surge.
+2. Export the character for Foundry VTT.
+3. Make an empty actor of type character in Foundry. Open its context menu, select "Import Data" and use the file.
+4. Look at the features. Second Wind has 1 of 3 uses. Action Surge has 0 of 1.
+5. Take a short rest. Second Wind has 2 of 3 uses. Action Surge has 1 of 1.
+6. Spend one more use of Second Wind and the use of Action Surge. Take a long rest. All uses are back.
+7. Spend one use of Second Wind. Export the actor from Foundry and load the file in the app. The sheet shows one spent use.
+8. Do steps 2 to 6 again with a character that has a free spell from a feature. Cast the spell from its item. One cast
+   spends one use.
+9. If all steps pass, set the status to `done` and correct "Target version" and "Open points" in `docs/FOUNDRY.md`.
