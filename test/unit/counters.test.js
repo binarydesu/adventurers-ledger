@@ -46,7 +46,7 @@ test("a feature without a class counts with the proficiency bonus and the rules 
 test("a class has one counter of a name, and the table comes before the feature", () => {
 	const features = [feature("Channel Divinity", "cleric"), feature("Channel Divinity", "paladin"), feature("Channel Divinity", "paladin")];
 	const classes = [classRow("Cleric", 1, ["Channel Divinity"], [[2]]), {key: "paladin|tst", level: 3, cls: {name: "Paladin"}}];
-	assert.deepEqual(counters({ruleset: "2014", classes, features}).map(r => [r.id, r.max]), [["res:cleric|tst:channel-divinity", 2], ["res:channel-divinity:paladin|tst", 1]]);
+	assert.deepEqual(counters({ruleset: "2014", classes, features}).map(r => [r.id, r.max]), [["res:cleric|tst:channel-divinity", 2]], "two classes share this counter in the 2014 rules");
 	const druid = [classRow("Druid", 1, ["Wild Shape"], [["Unlimited"]])];
 	assert.deepEqual(counters({ruleset: "2014", classes: druid, features: [feature("Wild Shape", "druid")]}).map(r => [r.id, r.unlimited]), [["res:druid|tst:wild-shape", true]]);
 });

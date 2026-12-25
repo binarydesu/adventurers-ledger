@@ -87,6 +87,9 @@ export const RESOURCE_COLUMNS = {
 	"psionic energy dice": {recharge: "long"},
 };
 
+/** Counters that all classes of a character share. A second class with the feature gives its effects, but no more uses. */
+export const SHARED_BY_CLASSES = {"2014": ["channel divinity"]};
+
 /**
  * Feature-based resources. `uses` receives (classLevel, ctx) where ctx = {mod, pb, totalLevel}.
  * origin: "class" (default, requires class match), "species", "feat", "any"
