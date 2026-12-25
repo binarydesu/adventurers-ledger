@@ -2,6 +2,7 @@
 
 This note describes how the app maps a character to a Foundry VTT actor of the `dnd5e` game system, and back.
 The code is in `shared/foundry.js` (export) and `shared/foundry-import.js` (import).
+`shared/foundry-uses.js` finds the item of each counter, for both directions.
 
 ## Target version
 
@@ -45,6 +46,7 @@ Foundry reads it with "Import Data" in the context menu of an actor.
 | Item `subclass` | Name, `classIdentifier`, spellcasting progression |
 | Item `feat` | Chosen feats (`type.value: "feat"`) and all class, subclass, species and background features |
 | Item `spell` | Level, school, casting time, range, duration, components, `method`, `prepared` |
+| `system.uses` of an item `feat` or `spell` | The counter of the feature or of the free spell. See "Uses of features" |
 | Items `weapon`, `equipment`, `tool`, `consumable`, `loot` | Inventory with quantity, weight, price, `equipped`, `attuned` |
 | Item `container` | Bags, with capacity and `weightlessContents`. The contents point to it with `system.container` |
 
@@ -55,6 +57,29 @@ The class item has no advancement. Foundry therefore asks for no choices when it
 The hit point maximum and the armor class are fixed numbers, not formulas.
 The token has a width, a height and a depth. The file names no core version, so Foundry migrates it like old data. One
 migration computes the depth from the width and the height. Without these numbers, Foundry 14 refuses the actor.
+
+### Uses of features
+
+A counter of the sheet becomes `system.uses` of one item: `{max, spent, recovery}`. `max` is the computed maximum as
+text, not a formula. `spent` is the number of spent uses, from 0 to the maximum.
+
+| Counter comes back | `recovery` |
+|---|---|
+| On a short rest | `sr` with `recoverAll`. Foundry also reads `sr` at a long rest |
+| One use on a short rest, all on a long rest | `lr` with `recoverAll`, then `sr` with `formula: "1"` |
+| On a long rest | `lr` with `recoverAll` |
+| Never by itself | An empty list |
+
+- The counter of a feature goes to the item of this feature.
+- A counter without an item of its own, such as a class table column or an own counter of the player, goes to the
+  feature with the same name. "Rages" goes to "Rage". The origin of the counter must fit the type of the item. An own
+  counter fits each type.
+- The free uses of a spell go to the spell item, but only if its `method` is `innate`. Foundry makes an activity from
+  the casting time of a spell, and this activity spends a use of the item at each cast. A character that also casts the
+  spell with spell slots must not lose a free use then. The counter then goes to the
+  feature that gives the spell, if this feature has an item.
+- An item has one counter, and a counter goes to one item. The first counter of the sheet wins.
+- A counter without an item and a counter without a limit are not in the file.
 
 ### The flag of this app
 
@@ -79,7 +104,9 @@ It never copies keys from the file, so a key such as `__proto__` has no effect.
 4. Without the flag, the importer answers open decisions with names that the actor lists: skills, languages,
    feats, spells, expertise and weapon masteries. A feat that another pick already grants does not fill a second decision.
 5. Inventory items match by name against base items and magic items. An unknown item becomes a custom item (name, quantity, weight).
-6. Play state (hit points, death saves, inspiration, exhaustion, spell slots, hit dice) goes into the character state.
+6. Play state (hit points, death saves, inspiration, exhaustion, spell slots, hit dice, spent uses) goes into the character state.
+   Spent uses come from `system.uses.spent`. The importer finds the counter of an item with the rule of the export, also
+   in a file without the flag. The maximum comes from the rules of this app, not from the file.
 7. `validateCharacter` checks the result. The server checks it again when it saves the character.
 
 Matching by name prefers the source named in the file, then the ruleset, then the source policy.
@@ -91,8 +118,10 @@ The report lists names without a match, for class, subclass, species, background
 - Activities (attack, damage and save rolls of items and spells), item damage, and active effects.
 - Spells that only an item gives. The item itself is in the export.
 - Advancement of classes, subclasses and species. Hit points are one number.
-- Tool proficiencies, bastions, favorites, resources, group and vehicle actors, conditions, concentration.
-- Uses of features (for example Second Wind). The features are items without a use counter.
+- Tool proficiencies, bastions, favorites, group and vehicle actors, conditions, concentration.
+- Counters that have no feature of the same name, for example "Ki Points" of the class table. An import then starts with
+  no spent uses for them.
+- Charges of items.
 - Ability score increases of a file without the flag. Foundry stores the final score.
   The importer keeps it as the base score. The decisions for increases stay open, and the report says so.
 - Foundry compendium links. All items are plain copies without a source id.
@@ -101,11 +130,13 @@ The report lists names without a match, for class, subclass, species, background
 
 - https://github.com/foundryvtt/dnd5e/releases (releases 5.x and 6.x, Foundry version notes)
 - https://github.com/foundryvtt/dnd5e/tree/release-6.1.1/module/data (data models of actors and items)
-- https://github.com/foundryvtt/dnd5e/blob/release-6.1.1/module/config.mjs (skill, language, trait and spell keys)
+- https://github.com/foundryvtt/dnd5e/blob/release-6.1.1/module/config.mjs (skill, language, trait and spell keys, rest types and recovery periods)
+- https://github.com/foundryvtt/dnd5e/blob/release-6.1.1/module/data/shared/uses-field.mjs (fields and recovery of uses)
 
 ## Open points
 
 - A test in a running Foundry v13 and v14 is still open. Check the import of each item type and the slot counts.
+  Check also that a short and a long rest give the uses of features back.
 - Spell activities and weapon damage would make items rollable in Foundry. They need a mapping of the 5etools damage and save data.
 - The importer cannot tell which source gave a skill or a language. It fills decisions with the first fit.
 

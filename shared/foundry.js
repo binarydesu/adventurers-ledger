@@ -4,6 +4,7 @@
 
 import {ABILITIES, SKILLS, stripTags, entKey} from "./util.js";
 import {resolveItem, itemTypeCode, propertyCodes, isArmor, isShield, itemLabel} from "./engine/items.js";
+import {placeCounters, spentUses, usesField} from "./foundry-uses.js";
 
 /** The Foundry dnd5e release that the field names follow (Foundry v14). The importer also reads 5.x (Foundry v13) files. */
 export const FOUNDRY_TARGET = Object.freeze({system: "dnd5e", systemVersion: "6.1.1", foundry: "14"});
@@ -297,6 +298,9 @@ export function exportFoundryActor (char, result, idx) {
 			sourceItem: cls ? `class:${slug(cls.name)}` : "",
 		}, {key}, IMG_SPELL);
 	}
+
+	// The uses of features and free spells
+	for (const [counter, item] of placeCounters(sheet.resources, items)) item.system.uses = usesField(counter, spentUses(char, counter));
 
 	// Inventory. A bag becomes a container, and its contents point to it.
 	const places = new Map(sheet.inventory.map(i => [i.id, i]));
