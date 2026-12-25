@@ -42,7 +42,7 @@ export function NewCharacterPage () {
 	}, []);
 	// The user opened an invite and had no character for it. The new one joins this party.
 	const [invite] = useState(waitingInvite.get);
-	const [invited, setInvited] = useState(null); // {name, ruleset, sourcePolicy, variant} or {error}
+	const [invited, setInvited] = useState(null); // {name, ruleset, sourcePolicy, variants} or {error}
 	const player = usePlayerName();
 	useEffect(() => {
 		let live = true;

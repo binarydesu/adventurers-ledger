@@ -105,7 +105,8 @@ export class Evaluation {
 		this.spellGrants = [];
 		this.listSpells = new Map();
 		this.prof = {skills: new Map(), saves: new Set(), armor: new Set(), weapons: new Set(), weaponNames: new Set(), weaponFilters: [], tools: new Set(), languages: new Set()};
-		this.skills = skillsOf(this.char, idx?.skills, opts.sourcePolicy?.variant);
+		this.variants = opts.sourcePolicy?.variants || {}; // of the party, see shared/variants.js
+		this.skills = skillsOf(this.char, idx?.skills, this.variants.skills);
 		this.resist = new Set();
 		this.immune = new Set();
 		this.conditionImmune = new Set();

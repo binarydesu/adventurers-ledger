@@ -1545,11 +1545,11 @@ test("party settings: the DM chooses a variant of the rules, and every sheet of 
 		await expect(skills.filter({hasText: "History"})).toBeVisible();
 		await expect(skills.filter({hasText: "Old Lore"})).toHaveCount(0);
 		await page.goto(`/#/party/${party.id}/settings`);
-		await page.getByLabel("Variant of the rules").selectOption({label: "The Lord of the Rings Roleplaying"});
+		await page.getByLabel("Skills", {exact: true}).selectOption({label: "The Lord of the Rings Roleplaying"});
 		await page.getByRole("button", {name: "Save", exact: true}).click();
 		await expect(page.getByText("Saved").first()).toBeVisible();
 		await page.goto(`/#/party/${party.id}`);
-		await expect(page.getByTestId("party-variant")).toHaveText("The Lord of the Rings Roleplaying");
+		await expect(page.getByTestId("party-variants")).toHaveText("The Lord of the Rings Roleplaying");
 		await page.goto(`/#/c/${character.id}/sheet`);
 		await expect(skills.filter({hasText: "Old Lore"})).toBeVisible();
 		await expect(skills.filter({hasText: "History"})).toHaveCount(0);

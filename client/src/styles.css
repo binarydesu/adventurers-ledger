@@ -402,6 +402,9 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .findings li:last-child { border-bottom: 0; }
 /* A long name of a party does not make the page wider. */
 .field--party, .field--party select { max-width: 100%; }
+/* The variants of the rules in the settings of a party. */
+.variant-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 0 16px; }
+.variant-fields select { width: 100%; }
 /* The banner about parts that the app does not apply. It stays until the player confirms it. */
 .not-applied { padding: 14px 16px; border-width: 2px; }
 .not-applied__title { margin: 0 0 6px; font-size: 18px; }

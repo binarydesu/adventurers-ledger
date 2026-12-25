@@ -16,8 +16,8 @@
 - The page "New character" asks for the party of an open invite. It takes the rules version and the allowed books of this party, and the new character joins it. You can also select no party. If the table is closed, the character stays, and the invite waits on the page "Parties".
 - The party page has the button "Save all characters" for the DM, and the menu of each character has "Save as a file". The private notes of the players are not in the files. A player loads a file with "Import" on the page "New character".
 - Skills of homebrew books are on the sheet, in the choices, in the favorites, in the effects and in the dice roller. The PDF sheet lists them beside the tools. Foundry VTT has no place for them, so the export leaves them out.
-- The settings of a party have the switch "Variant of the rules". It shows when your data has the book The Lord of the Rings Roleplaying. Then all characters of the party have the skills of this book: Old Lore in the place of History, the skills Explore, Hunting and Travel in the place of Survival, the new skill Riddle, and Medicine with Intelligence. Arcana and Religion are not there. A character that gets such a skill from another book chooses one in its place.
-- Without this switch, a character with a class or a species of that book has the standard skills. Old Lore then counts as History, and Explore, Hunting and Travel count as Survival.
+- The settings of a party have the part "Variants of the rules". With "Skills: The Lord of the Rings Roleplaying", all characters of the party have the skills of this book: Old Lore in the place of History, the skills Explore, Hunting and Travel in the place of Survival, the new skill Riddle, and Medicine with Intelligence. Arcana and Religion are not there. A character that gets such a skill from another book chooses one in its place.
+- Without this variant, a character with a class or a species of that book has the standard skills. Old Lore then counts as History, and Explore, Hunting and Travel count as Survival.
 
 **Changed**
 
