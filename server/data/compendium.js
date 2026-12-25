@@ -37,7 +37,20 @@ const copySubclass = c => `${lc(c.className)}|${lc(c.classSource || "PHB")}|${lc
 const idClassFeature = e => `${lc(e.name)}|${lc(e.className)}|${lc(e.classSource)}|${e.level}|${lc(e.source)}`;
 const idSubclassFeature = e => `${lc(e.name)}|${lc(e.className)}|${lc(e.classSource)}|${lc(e.subclassShortName)}|${lc(e.subclassSource)}|${e.level}|${lc(e.source)}`;
 const idSubrace = e => `${lc(e.name)}|${lc(e.source)}|${lc(e.raceName)}|${lc(e.raceSource)}`;
+const idVariant = e => `${lc(e.name)}|${lc(sourceOf("magicvariant", e))}`;
 const copySubrace = c => `${lc(c.name)}|${lc(c.source)}|${lc(c.raceName)}|${lc(c.raceSource)}`;
+
+/**
+ * A magic variant after its `_copy`. It keeps its own name and source, because the `inherits` of the other variant
+ * names the source of that one. Characters store the key, and homebrew never gets an entry in an official source.
+ */
+function ownVariant (raw, out) {
+	if (!raw._copy) return out;
+	const kept = {...out, name: raw.name, source: raw.source};
+	if (raw.source === undefined) delete kept.source;
+	if (out.inherits && typeof out.inherits === "object" && !Array.isArray(out.inherits)) kept.inherits = {...out.inherits, source: raw.inherits?.source || raw.source};
+	return kept;
+}
 
 // --- Subraces (port of 5etools Renderer.race._getMergedSubrace, MIT) ---------------------------------
 
@@ -500,7 +513,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 	out.itemProperty = raw.itemProperty;
 	out.itemType = raw.itemType;
 	out.itemMastery = raw.itemMastery;
-	out.magicvariant = raw.magicvariant;
+	out.magicvariant = resolveCopies(raw.magicvariant, idVariant, copyNameSource, warnings).map((v, i) => ownVariant(raw.magicvariant[i], v));
 
 	// --- Races: _copy, versions, subraces
 	const racesResolved = resolveCopies(raw.race, idNameSource, copyNameSource, warnings).map(applyLegacyLineage);
