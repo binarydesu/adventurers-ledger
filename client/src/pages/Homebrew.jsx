@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
-import {get, post} from "../lib/api.js";
+import {get, post, storage} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {Spinner} from "../components/ui.jsx";
@@ -15,7 +15,7 @@ export function HomebrewPage () {
 	const isAdmin = session?.user?.role === "admin";
 	const canUpload = isAdmin || session?.homebrewUploads === "users";
 	const [list, setList] = useState(null);
-	const [url, setUrl] = useState("");
+	const [url, setUrl] = useState(() => String(storage.get("ledger.brewAddress", "")));
 	const [busy, setBusy] = useState(false);
 	const [tab, setTab] = useState("installed");
 	const load = useCallback(async () => setList((await get("/api/homebrew")).homebrew), []);
@@ -73,7 +73,7 @@ export function HomebrewPage () {
 					if (!res.ok) throw new Error(`HTTP ${res.status}`);
 					const text = await res.text();
 					await upload(text, decodeURIComponent(u.pathname.split("/").pop() || "homebrew").replace(/\.json$/i, ""));
-					setUrl("");
+					storage.set("ledger.brewAddress", url);
 				} catch (err) {
 					toast(err.message, "error");
 					setBusy(false);

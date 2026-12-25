@@ -11,6 +11,7 @@ import {useGameTables} from "../lib/game-tables.js";
 import {allowedMonsters} from "../lib/monster-list.js";
 import {Confirm, DieIcon, Icon, Modal, Spinner} from "./ui.jsx";
 import {MonsterBrowser, MonsterModal, useMonsterList} from "./Companions.jsx";
+import {BrowserFavorites} from "./FavoritesPanel.jsx";
 import {LootGenerator} from "./LootGenerator.jsx";
 import {assess, carriesTreasure, suggestEncounters, suggestionPool, xpTable, DIFFICULTIES, SHAPES} from "@shared/engine/encounter.js";
 import {ENCOUNTER_LIMITS, fighters} from "@shared/encounter-plan.js";
@@ -145,7 +146,7 @@ function AddMonsters ({encounter, onAdd, onClose, t}) {
 		<div className="picker__chosen small">{monsters.length ? monsters.map(m => `${m.count}× ${m.name}`).join(", ") : <span className="muted">{t("enc.noMonsters")}</span>}</div>
 		<button type="button" className="btn btn-primary" onClick={onClose}>{t("common.done")}</button>
 	</>}>
-		<MonsterBrowser marksFor={marksFor} action={{label: () => `+ ${t("common.add")}`, onClick: r => onAdd(r.entry)}} />
+		<BrowserFavorites storeKey="ledger.monsterFavorites"><MonsterBrowser favorites="monster" marksFor={marksFor} action={{label: () => `+ ${t("common.add")}`, onClick: r => onAdd(r.entry)}} /></BrowserFavorites>
 	</Modal>;
 }
 

@@ -1,8 +1,8 @@
 // The hosted edition has no data of its own. On this page, the user chooses the source of the rules data and adds
 // homebrew. It is also the first page of a new user, and it works without rules data.
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {addBrew, addBrewFrom, brewAddress, chooseAddress, chooseZip, currentChoice, deleteBrew, listBrews} from "../backend/static/hosted-source.js";
-import {get} from "../lib/api.js";
+import {addBrew, addBrewFrom, brewAddress, chooseAddress, chooseZip, currentChoice, deleteBrew, keepBrewAddress, lastBrewAddress, listBrews, takeBrews} from "../backend/static/hosted-source.js";
+import {get, post} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useRoute} from "../lib/router.js";
 import {useT} from "../i18n/index.js";
@@ -26,6 +26,63 @@ function FileButton ({label, accept, multiple = false, disabled, primary = false
 			if (files.length) onFiles(files);
 		}} />
 	</>;
+}
+
+/** The rules data of the DM, for a player who opened an invite link and has no data yet. */
+function DataOfDm ({invite}) {
+	const t = useT();
+	const {toast} = useApp();
+	const [offer, setOffer] = useState(null); // null while the table is asked, then {source} or {error}
+	const [attempt, setAttempt] = useState(0);
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState(null);
+	const [done, setDone] = useState(false);
+	useEffect(() => {
+		let live = true;
+		setOffer(null);
+		post("/api/local/invite/source", {code: invite}).then(r => live && setOffer(r), e => live && setOffer({error: e.message}));
+		return () => {
+			live = false;
+		};
+	}, [invite, attempt]);
+	const {source} = offer || {};
+	const take = async () => {
+		setBusy(true);
+		setError(null);
+		try {
+			// The files first: when the table closes now, nothing has changed yet.
+			const {files, missing} = source.brews.length ? await post("/api/local/invite/homebrew", {code: invite}) : {files: [], missing: []};
+			if (source.kind === "url") await chooseAddress(source.url, source.images || "");
+			const problems = [...await takeBrews(files), ...(missing.length ? [t("source.dm.missing", {files: missing.join(", ")})] : [])];
+			for (const message of problems) toast(message, "error");
+			if (source.kind === "url") setTimeout(startAgain, problems.length ? 7000 : 0);
+			else {
+				setDone(true);
+				setBusy(false);
+			}
+		} catch (e) {
+			setError(errorText(t, e));
+			setBusy(false);
+		}
+	};
+	const readable = source?.kind === "url";
+	return <div className="panel" data-testid="dm-data">
+		<div className="panel__head"><h2 className="panel__title">{t("source.dm.title")}</h2></div>
+		<div className="panel__body">
+			{!offer ? <p role="status">{t("source.dm.asking")}</p> : offer.error ? <>
+				<div className="alert alert-warning" role="alert">{offer.error}</div>
+				<p>{t("source.dm.closed")}</p>
+				<button type="button" className="btn" onClick={() => setAttempt(attempt + 1)}>{t("common.retry")}</button>
+			</> : !source ? <p>{t("source.dm.off")}</p> : <>
+				<p>{t(`source.dm.${source.kind}`)}</p>
+				{readable ? <p><b className="wrap-any">{source.url}</b></p> : null}
+				{source.brews.length ? <p>{t("source.dm.brews", {n: source.brews.length, files: source.brews.map(b => b.name).join(", ")})}</p> : null}
+				{error ? <div className="alert alert-danger" role="alert">{error}</div> : null}
+				{done ? <p role="status">{t("source.dm.done")}</p> : readable || source.brews.length ? <button type="button" className="btn btn-primary" disabled={busy} onClick={take}>{t(readable ? "source.dm.use" : "source.dm.useBrews")}</button> : null}
+				<p className="small muted mt" role="status">{busy ? t("source.checking") : readable ? t("source.dm.hint") : ""}</p>
+			</>}
+		</div>
+	</div>;
 }
 
 function SourceForm ({choice}) {
@@ -77,7 +134,7 @@ function Homebrew () {
 	const [list, setList] = useState(null);
 	const [busy, setBusy] = useState(false);
 	const [asked, setAsked] = useState(null);
-	const [address, setAddress] = useState("");
+	const [address, setAddress] = useState(lastBrewAddress);
 	const [error, setError] = useState(null);
 	const [repo, setRepo] = useState(null);
 	const [added, setAdded] = useState(false); // files from the list that the app uses after the next start
@@ -104,10 +161,9 @@ function Homebrew () {
 		setBusy(true);
 		try {
 			const {file, repo: folder} = brewAddress(address);
-			if (file) {
-				await addBrewFrom(file);
-				return startAgain();
-			}
+			if (file) await addBrewFrom(file);
+			keepBrewAddress(address);
+			if (file) return startAgain();
 			setRepo(folder);
 		} catch (e) {
 			setError(errorText(t, e));
@@ -163,21 +219,21 @@ export function GameDataPage () {
 		{choice ? null : <>
 			<h2 className="section-title">{t("source.welcome")}</h2>
 			<p>{t("source.intro")}</p>
-			{route.name === "join" ? <div className="alert alert-info">{t("source.invite")}</div> : null}
+			{route.name === "join" ? <><div className="alert alert-info">{t("source.invite")}</div><DataOfDm invite={route.params.invite} /></> : null}
 		</>}
 		<div className="panel" data-testid="source">
-			<div className="panel__head"><h2 className="panel__title">{t("source.title")}</h2></div>
+			<div className="panel__head"><h2 className="panel__title">{t(!choice && route.name === "join" ? "source.own" : "source.title")}</h2></div>
 			<div className="panel__body">
 				{choice ? <p data-testid="source-now">{t(`source.now.${choice.kind}`, {name: choice.url || choice.name})}</p> : null}
 				<SourceForm choice={choice} />
 			</div>
 		</div>
+		{choice ? <Homebrew /> : null}
 		{choice || count?.characters || count?.parties ? <>
 			<h2 className="section-title">{t("source.characters")}</h2>
 			<LocalBackup canSave={count?.characters > 0} onRestored={load} onCharacter={() => {
 				throw new Error(t("source.dataFirst"));
 			}} />
 		</> : null}
-		{choice ? <Homebrew /> : null}
 	</div>;
 }

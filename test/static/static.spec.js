@@ -103,7 +103,7 @@ test("the bestiary loads only when a companion needs it", async () => {
 	const bestiary = () => requests.filter(u => u.pathname.startsWith("/data/bestiary/") && !u.pathname.endsWith("/index.json")).length;
 	expect(bestiary()).toBe(0);
 	await page.getByRole("tab", {name: /Companions/}).click();
-	await expect(page.getByRole("button", {name: "Mock Bear"})).toBeVisible();
+	await expect(page.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
 	expect(bestiary()).toBeGreaterThan(0);
 });
 

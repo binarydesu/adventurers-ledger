@@ -136,7 +136,7 @@ test.describe("one browser with an address", () => {
 		await page.getByRole("button", {name: "New character"}).click();
 		await quickBuild(page, "Ada Hosted");
 		await page.getByRole("tab", {name: /Companions/}).click();
-		await expect(page.getByRole("button", {name: "Mock Bear"})).toBeVisible();
+		await expect(page.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
 		await setHp(page, "9");
 		await page.goto(page.url().replace(/sheet.*$/, "build/species"));
 		await expect(page.locator(".picture img").first()).toHaveAttribute("src", `${DATA}img/races/TST/Testling.png`);
@@ -232,6 +232,9 @@ test.describe("one browser with an address", () => {
 		await expect(panel).toContainText("There is no list of homebrew files at this address");
 		await openAddress("https://github.com/me/brew/blob/main/race/Tester;%20Third.json");
 		await expect(panel.getByRole("button", {name: "Delete Tester; Third"})).toBeVisible();
+		// The address stays in its field after the new start, and homebrew stands above the characters.
+		await expect(panel.getByLabel("Address of a homebrew file or repository")).toHaveValue("https://github.com/me/brew/blob/main/race/Tester;%20Third.json");
+		expect(await other.locator(".game-data .panel__title, .game-data .section-title").allTextContents()).toEqual(["Source of the rules data", "Homebrew", "Your characters and parties"]);
 
 		await openAddress("https://github.com/me/brew");
 		await panel.locator("tr", {hasText: "Second"}).getByRole("button", {name: "Load"}).click();
@@ -276,7 +279,7 @@ test("a ZIP file on a phone: the data stays in the browser", async ({browser}, i
 	await page.getByRole("button", {name: "New character"}).click();
 	await quickBuild(page, "Zip Hero");
 	await page.getByRole("tab", {name: /Companions/}).click();
-	await expect(page.getByRole("button", {name: "Mock Bear"})).toBeVisible();
+	await expect(page.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
 	// No pictures, and no empty frames for them.
 	await page.goto(page.url().replace(/sheet.*$/, "build/species"));
 	await expect(page.locator(".action-bar")).toBeVisible();
@@ -288,22 +291,75 @@ test("a ZIP file on a phone: the data stays in the browser", async ({browser}, i
 	await page.context().close();
 });
 
-test("two browsers at one table: the player opens the link and chooses the data first", async ({browser}) => {
-	const [{page: dm}, {page: player}] = [await open(browser), await open(browser)];
+test("two browsers at one table: the player opens the link and takes over the data of the DM", async ({browser}) => {
+	const [{page: dm}, {page: player}, {page: late}] = [await open(browser), await open(browser), await open(browser)];
+	// The same data at an address that is not on this computer.
+	const FAR = "https://data.example/5etools/";
+	for (const page of [dm, player]) {
+		await page.context().route(`${FAR}**`, async route => {
+			const response = await page.request.get(route.request().url().replace(FAR, DATA));
+			await route.fulfill({status: response.status(), body: await response.body(), headers: {"Access-Control-Allow-Origin": "*"}});
+		});
+	}
 	await dm.goto(`${PAGE}#/parties`);
 	await useAddress(dm);
+	await expect(dm.locator("#player-name")).toBeVisible();
+	await dm.goto(`${PAGE}#/data`);
+	const brew = {_meta: {sources: [{json: "HBT", full: "Table Brew", abbreviation: "HBT"}]}, race: [{name: "Tableling", source: "HBT", size: ["M"], speed: 30, entries: ["A test."]}]};
+	await dm.getByTestId("homebrew").locator("input[type=file]").setInputFiles({name: "table-brew.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(brew))});
+	await expect(dm.getByRole("button", {name: "Delete table-brew"})).toBeVisible();
+	await dm.goto(`${PAGE}#/parties`);
 	await dm.fill("#player-name", "Mira");
 	await dm.fill("#pc-name", "The Testers");
 	await dm.getByRole("button", {name: "Create party"}).click();
 	await expect(dm.locator(".party-head__name")).toHaveText("The Testers");
 	await dm.getByRole("button", {name: "Open the table"}).click();
 	await expect(dm.getByTestId("table")).toContainText("The table is open.");
+	const share = dm.getByLabel("New players can use my rules data and my homebrew");
+	await expect(share).toBeChecked();
 	const link = await dm.getByLabel("Invite link").inputValue();
 	expect(link).toMatch(/\/adventurers-ledger\/#\/join\/[A-Z2-7]{26}\.[A-Z2-7]{26}$/);
 
+	// No other computer can read the address of the tests, so the player gets only the homebrew.
+	await expect(dm.getByTestId("table")).toContainText("Only this computer can read the address of your data");
+	await late.goto(link);
+	await expect(late.getByTestId("dm-data")).toContainText("only their own computer can read");
+	await late.getByRole("button", {name: "Load the homebrew of my DM"}).click();
+	await expect(late.getByTestId("dm-data")).toContainText("Now choose your rules data below.");
+	await late.context().close();
+	const partyUrl = dm.url();
+	await dm.goto(`${PAGE}#/data`);
+	await useAddress(dm, FAR);
+	await expect(dm.getByTestId("source-now")).toContainText(FAR);
+	await dm.goto(partyUrl);
+	await expect(dm.getByTestId("table")).toContainText("Whoever opens the invite link sees the address of your data");
+	await expect(dm.getByTestId("table")).toContainText("The table is open.");
+
 	await player.goto(link);
 	await expect(player.getByText("You opened an invite link.")).toBeVisible();
-	await useAddress(player);
+	const offer = player.getByTestId("dm-data");
+	await expect(offer).toContainText(FAR);
+	await expect(offer).toContainText("Homebrew files (1): table-brew.");
+	const size = player.viewportSize();
+	await player.setViewportSize({width: 390, height: 800});
+	expect(await player.evaluate(() => document.scrollingElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+	await player.setViewportSize(size);
+	// The DM can switch it off, and the player then chooses the data.
+	await share.click();
+	await expect(share).not.toBeChecked();
+	await player.reload();
+	await expect(offer).toContainText("Your DM does not share the rules data.");
+	await expect(player.getByLabel("Address of the 5etools copy")).toHaveValue("");
+	await share.click();
+	await expect(share).toBeChecked();
+	await player.reload();
+	await offer.getByRole("button", {name: "Use the data of my DM"}).click();
+	// The page of the party follows by itself, with the invite in its field.
+	await expect(player.locator("#pj-code")).toHaveValue(link.split("/join/")[1]);
+	await player.goto(`${PAGE}#/data`);
+	await expect(player.getByTestId("source-now")).toContainText(FAR);
+	await expect(player.getByRole("button", {name: "Delete table-brew"})).toBeVisible();
+	await player.goto(link);
 	await player.getByRole("link", {name: "New character"}).click();
 	await quickBuild(player, "Ser Remote");
 	await player.goto(`${PAGE}#/parties`);

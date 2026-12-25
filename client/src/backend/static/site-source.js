@@ -15,6 +15,9 @@ const siteScripts = () => new Promise(resolve => {
 /** `data` is for the worker, `images` is the folder of the pictures, and `website` gets the links to the pages of 5etools. */
 export const readSource = () => ({data: {base: new URL("data/", site()).href}, images: new URL("img/", site()).href, website: site().href});
 
+/** The invite link leads the players to this site, so they have its data already. */
+export const sharing = null;
+
 /** {files, blocklist, problems} */
 export async function readContent () {
 	await siteScripts();

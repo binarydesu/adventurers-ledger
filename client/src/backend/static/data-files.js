@@ -69,6 +69,7 @@ export async function storedFile (url) {
 	return row ? {ok: true, status: 200, text: () => unpackText(row)} : {ok: false, status: 404};
 }
 
+export const readBrew = id => transaction(BREWS, "readonly", s => done(s.get(id)));
 export const listBrews = () => transaction(BREWS, "readonly", s => done(s.getAll()));
 export const saveBrew = brew => transaction(BREWS, "readwrite", s => done(s.add(brew)));
 export const deleteBrew = id => transaction(BREWS, "readwrite", s => done(s.delete(id)));

@@ -122,6 +122,22 @@ export function readAnswer (answer) {
 	return out;
 }
 
+const address = v => {
+	try {
+		return typeof v === "string" && v.length <= 500 && ["http:", "https:"].includes(new URL(v).protocol) ? v : null;
+	} catch {
+		return null;
+	}
+};
+
+/** Where the DM has the rules data from: {kind, url, images, brews: [{id, name, size}]}. The page shows it, and the user decides. */
+export function readSourceOffer (s) {
+	const kind = oneOf(s?.kind, ["url", "zip", "local"]);
+	const url = kind === "url" ? address(s.url) : null;
+	if (!kind || (kind === "url" && !url)) throw new Error("not a source of data");
+	return {kind, url, images: url ? address(s.images) : null, brews: each(s.brews, 100, b => (whole(b.id, 0, 1e12) === null ? null : {id: b.id, name: text(b.name, 120) || "?", size: whole(b.size, 0, 1e9) ?? 0}))};
+}
+
 /** A live event for the pages, or null. */
 export function readEvent (event, data) {
 	switch (event) {

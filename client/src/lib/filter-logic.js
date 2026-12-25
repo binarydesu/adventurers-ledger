@@ -1,5 +1,6 @@
 // The rules of a 5etools-style filter. A filter state maps a group id to {value: "in" | "out"}.
-// Each group has a mode for included values ("or", "and", "xor") and one for excluded values ("or", "and").
+// A group for numbers, such as the armor class, maps to {from, to} instead. Each side can be missing.
+// Each other group has a mode for included values ("or", "and", "xor") and one for excluded values ("or", "and").
 // The groups themselves combine with "and" or "or". This file has no React code, so tests can run it.
 
 export const MODES_IN = ["or", "and", "xor"];
@@ -7,10 +8,22 @@ export const MODES_OUT = ["or", "and"];
 
 const asList = raw => (Array.isArray(raw) ? raw : raw == null ? [] : [raw]).map(String);
 
+/** Whether the picked part of a group is a range of numbers. */
+const isRange = picked => Number.isFinite(picked?.from) || Number.isFinite(picked?.to);
+
+/** The two sides of a range. "15 to 12" means 12 to 15, so that a half typed number does no harm. */
+const sides = ({from, to}) => (from != null && to != null && from > to ? {from: to, to: from} : {from, to});
+
 /** True when a row passes the filters. `row.values[groupId]` is a value or a list of values. */
 export function rowMatches (row, state, modes, combine) {
 	const results = [];
 	for (const [group, picked] of Object.entries(state)) {
+		if (isRange(picked)) {
+			const n = row.values?.[group];
+			const {from, to} = sides(picked);
+			results.push(typeof n === "number" && n >= (from ?? -Infinity) && n <= (to ?? Infinity));
+			continue;
+		}
 		const entries = Object.entries(picked || {});
 		if (!entries.length) continue;
 		const has = new Set(asList(row.values?.[group]));
@@ -54,6 +67,27 @@ export function setValues (state, group, values, to, additive = false) {
 	return {...state, [group]: picked};
 }
 
+/** Set one side of a range: `side` is "from" or "to", and null opens this side. */
+export function setRange (state, group, side, value) {
+	return {...state, [group]: Object.fromEntries(Object.entries({...state[group], [side]: value}).filter(([, v]) => Number.isFinite(v)))};
+}
+
+/** "2 – 5", "≥ 2" or "≤ 5". `options` can have names for the numbers, such as "1/4". */
+export function rangeText (range, options = []) {
+	const {from, to} = sides(range);
+	const name = n => options.find(o => o.value === n)?.label ?? String(n);
+	if (from == null) return `≤ ${name(to)}`;
+	return to == null ? `≥ ${name(from)}` : from === to ? name(from) : `${name(from)} – ${name(to)}`;
+}
+
+/** The state without one entry of the summary: a value, or the whole range. */
+export function removePill (state, pill) {
+	const picked = {...(state[pill.groupId] || {})};
+	if (pill.state === "range") return {...state, [pill.groupId]: {}};
+	delete picked[pill.value];
+	return {...state, [pill.groupId]: picked};
+}
+
 // The quick buttons of the source group. A source belongs to the first button that lists its group.
 export const SOURCE_QUICK = [
 	{id: "core", groups: ["core", "supplement", "setting", "setting-alt", "supplement-alt", "other"]},
@@ -75,12 +109,13 @@ export function sameFilterState (a, b) {
 	return flat(a) === flat(b);
 }
 
-/** The active values of all groups as a flat list for the summary: [{group, groupId, value, label, state}]. */
+/** The active values of all groups as a flat list for the summary: [{group, groupId, value, label, state}]. A range is one entry. */
 export function activePills (filters, state) {
 	const out = [];
 	for (const f of filters) {
 		const picked = state[f.id] || {};
-		for (const o of f.options) {
+		if (isRange(picked)) out.push({groupId: f.id, group: f.label, value: "range", label: rangeText(picked, f.options), state: "range"});
+		else for (const o of f.options) {
 			const s = picked[String(o.value)];
 			if (s) out.push({groupId: f.id, group: f.label, value: String(o.value), label: o.label, state: s});
 		}

@@ -17,6 +17,8 @@ const JOIN_MS = 60_000;
 const RETRY_MS = 15_000;
 const SILENCE_MS = 60_000;
 const GRACE_MS = 500;
+/** A homebrew file goes to a player in parts of this length. */
+const BREW_PART = 500_000;
 
 /** What a player may ask for. Inside a party, the API decides by the role of the user. */
 const isAllowed = (partyId, method, pathname) => {
@@ -27,8 +29,8 @@ const isAllowed = (partyId, method, pathname) => {
 export class TableHost {
 	#places = new Map(); // partyId -> {code, stop, lines: Set, strangers: Set, state}
 
-	constructor ({ledger, live, transport, onState = () => {}}) {
-		Object.assign(this, {ledger, live, transport, onState});
+	constructor ({ledger, live, transport, sharing = null, onState = () => {}}) {
+		Object.assign(this, {ledger, live, transport, sharing, onState});
 		live.listen(e => {
 			// Another tab opened or closed the table, or deleted the party.
 			if (e.userId === LOCAL_USER && (e.event === "hosting" || (e.event === "party" && e.data.deleted))) this.refresh().catch(console.error);
@@ -59,7 +61,7 @@ export class TableHost {
 	async setOpen (partyId, open) {
 		await this.ledger.step(async () => {
 			const party = this.#party(partyId);
-			party.table = {code: party.table?.code || randomCode(), secret: party.table?.secret || randomCode(), open: Boolean(open)};
+			party.table = {...party.table, code: party.table?.code || randomCode(), secret: party.table?.secret || randomCode(), open: Boolean(open)};
 			await this.#keep(party);
 		});
 		await this.refresh();
@@ -78,6 +80,21 @@ export class TableHost {
 		});
 		await this.refresh();
 		this.live.tabs(partyId, "hosting");
+	}
+
+	/** Whether players may take over the rules data and the homebrew of this browser. */
+	async setShare (partyId, share) {
+		await this.ledger.step(async () => {
+			const party = this.#party(partyId);
+			if (party.table) party.table = {...party.table, share};
+			await this.#keep(party);
+		});
+		this.live.tabs(partyId, "hosting");
+	}
+
+	/** {on, kind}, or null when there is nothing to share. The kind says what a player gets (hosted-source.js). */
+	shares (partyId) {
+		return this.sharing && this.ledger.step(() => ({on: this.#party(partyId).table?.share !== false, kind: this.sharing.kind()}));
 	}
 
 	/** The code of the invite link, or null before the first opening. */
@@ -198,6 +215,10 @@ export class TableHost {
 	async #run (partyId, guest, {method, path, body}) {
 		if (typeof method !== "string" || typeof path !== "string" || path.length > 500 || !path.startsWith("/")) throw new HttpError(400, "invalid", "Invalid request");
 		if (guest.gone) throw new HttpError(403, "forbidden", "You are no longer in this party");
+		/** The invite can have changed since the handshake. */
+		const checkInvite = party => {
+			if (!party.table?.open || !sameText(party.table.secret, guest.secret)) throw new HttpError(403, "forbidden", "This invite is not valid any more");
+		};
 		const player = () => {
 			const found = this.#party(partyId).players?.find(p => p.id === guest.player.id);
 			if (!found) throw new HttpError(403, "forbidden", "You are no longer in this party");
@@ -219,14 +240,28 @@ export class TableHost {
 			const res = await this.ledger.step(() => {
 				const party = this.#party(partyId);
 				if (guest.gone) throw new HttpError(403, "forbidden", "You are no longer in this party");
-				// The invite can have changed since the handshake, and so can the players: the game master removed one.
+				// The players can have changed since the handshake: the game master removed one.
 				if (guest.known) player();
-				else if (!party.table?.open || !sameText(party.table.secret, guest.secret)) throw new HttpError(403, "forbidden", "This invite is not valid any more");
+				else checkInvite(party);
 				return this.ledger.admit(party, {id: guest.player.id, key: guest.player.key, name}, body?.character);
 			});
 			guest.known = true;
 			this.onState(partyId);
 			return {...res, user: guest.player.id, key: guest.player.key};
+		}
+		if (method === "POST" && (path === "/table/source" || path === "/table/homebrew")) {
+			const on = this.sharing && await this.ledger.step(() => {
+				const party = this.#party(partyId);
+				if (guest.known) player();
+				else checkInvite(party);
+				return party.table?.share !== false;
+			});
+			if (!on) throw new HttpError(404, "not_found", "Not found");
+			if (path === "/table/source") return {source: await this.sharing.offer()};
+			const at = Number.isSafeInteger(body?.at) && body.at > 0 ? body.at : 0;
+			const text = Number.isSafeInteger(body?.id) ? await this.sharing.brew(body.id) : null;
+			if (text === null) throw new HttpError(404, "not_found", "Not found");
+			return {text: text.slice(at, at + BREW_PART), size: text.length};
 		}
 		// The check and the API must see the same path, so dots and other hosts are gone before both.
 		const {pathname, search} = new URL(path, "http://local.invalid");

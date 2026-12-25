@@ -81,6 +81,15 @@ function AddRow ({sources, onAdd}) {
 	</div>;
 }
 
+/** One shape for each type of action, so that the groups differ also without their color. */
+const TYPE_SHAPES = {
+	action: <circle cx="8" cy="8" r="6" fill="currentColor" />,
+	bonus: <path d="M8 2 15 14H1Z" fill="currentColor" />,
+	reaction: <path d="M3 8a5 5 0 1 0 2-4M5 1v3.5h3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
+	other: <path d="M8 1.5 14.5 8 8 14.5 1.5 8Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />,
+};
+const TypeIcon = ({type}) => <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false">{TYPE_SHAPES[type]}</svg>;
+
 /** `update` is null in a read-only view. `canEditState` allows counters and casts, as for the owner and the DM. */
 export function ActionsPanel ({char, sheet, features, update, setState, canEditState, roll, modeOf, idx}) {
 	const t = useT();
@@ -109,8 +118,8 @@ export function ActionsPanel ({char, sheet, features, update, setState, canEditS
 			{rows.length ? null : <p className="small muted">{t(update ? "sheet.actions.noneEdit" : "sheet.actions.none")}</p>}
 			{groups.length ? <table className={`table action-cols${showUses ? " action-cols--uses" : ""}${edit ? " action-cols--edit" : ""}`}>
 				<colgroup><col className="attack-cols__name" /><col />{showUses ? <col className="action-cols__uses" /> : null}{edit ? <col className="action-cols__tool" /> : null}</colgroup>
-				{groups.map(({type, list, standard}) => <tbody key={type}>
-					<tr className="action-cols__group"><th scope="rowgroup" colSpan={columns}>{t(`sheet.actionType.${type}`)}</th></tr>
+				{groups.map(({type, list, standard}) => <tbody key={type} className={`action-cols__type action-cols__type--${type}`}>
+					<tr className="action-cols__group"><th scope="rowgroup" colSpan={columns}><span className="action-cols__title"><TypeIcon type={type} /> {t(`sheet.actionType.${type}`)}</span></th></tr>
 					{list.map(row => <tr key={row.id} className="action-cols__row">
 						<td><button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => show(row)}><b>{row.name}</b> <span className="small muted">ⓘ</span></button></td>
 						<td className="small muted">{rowOrigin(row, t)}</td>

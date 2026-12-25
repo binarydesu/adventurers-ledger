@@ -85,6 +85,10 @@ export function TableBox ({partyId, table, onTable}) {
 				toast(t("table.copied"), "success");
 			}}>{t("table.copy")}</button>
 		</div>
+		{table.sharing ? <div className="mt">
+			<label className="row"><input type="checkbox" checked={table.sharing.on} disabled={busy} onChange={e => send(path, {share: e.target.checked})} /> <span>{t("table.share")}</span></label>
+			<div className="small">{t(`table.share.${table.sharing.on ? table.sharing.kind : "off"}`)}</div>
+		</div> : null}
 		{asking ? <Confirm action={asking === "move" ? moveText : renewText} message={t(`table.${asking}Confirm`)} onNo={() => setAsking(null)} onYes={() => {
 			setAsking(null);
 			send(`${path}/renew`, {address: asking === "move"}, t("table.renewed"));

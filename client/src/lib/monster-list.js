@@ -6,25 +6,48 @@ import {entKey, crToNumber} from "../../../shared/util.js";
 import {wildShapeFilters} from "../../../shared/engine/companions.js";
 import {makeSourceFilter} from "../../../shared/engine/sources.js";
 
-/** The CR filter value of a monster without a challenge rating. */
-export const NO_CR = "none";
-
 const SIZES = new Map([["T", "Tiny"], ["S", "Small"], ["M", "Medium"], ["L", "Large"], ["H", "Huge"], ["G", "Gargantuan"], ["V", "Varies"]]);
 const SIZE_ORDER = [...SIZES.keys()];
+const CR_FRACTIONS = new Map([[0.125, "1/8"], [0.25, "1/4"], [0.5, "1/2"]]);
 const MOVE_LETTERS = new Map([["f", "fly"], ["s", "swim"], ["c", "climb"], ["b", "burrow"]]);
 
 const isText = v => typeof v === "string";
 const capitalize = s => (s ? s[0].toUpperCase() + s.slice(1) : "");
 
+/** The filter groups of single words, in the order of the 5etools bestiary. `folded` ones start closed. */
+const TAG_GROUPS = [
+	["tag", true], ["family", true], ["place"], ["vulnerable", true], ["resist", true], ["immune", true], ["conditionImmune", true], ["trait", true], ["action", true], ["misc"], ["casting", true],
+	["size"], ["move"], ["alignment", true], ["save", true], ["skill", true], ["sense", true], ["language", true], ["damage", true], ["condition", true], ["forced", true], ["treasure", true],
+];
+const ABILITY_KEYS = ["str", "dex", "con", "int", "wis", "cha"];
+const NUMBERS = ["ac", "passive", "fastest", ...ABILITY_KEYS];
+
 /**
- * The answer of /api/data/monsters?list=1 as entries: {k, name, source, cr, crNum, type, sizes, hp, speed, places?,
- * treasure?, named?, legendary?}.
+ * What the filters know besides the row: {numbers: {ac, passive, ...}, tags: {group: [words]}}. The format is described
+ * at monsterListAnswer (server/data/monster-stat.js).
+ */
+function decodeDetails (detail, words) {
+	const list = Array.isArray(detail) ? detail : [];
+	const numbers = Object.fromEntries(NUMBERS.map((key, i) => [key, Number.isFinite(list[i]) ? list[i] : null]));
+	const tags = {};
+	for (const id of list.slice(NUMBERS.length)) {
+		const word = Array.isArray(words) ? words[id] : null;
+		const at = isText(word) ? word.indexOf(":") : -1;
+		const group = at > 0 ? word.slice(0, at) : null;
+		if (TAG_GROUPS.some(([g]) => g === group)) (tags[group] ||= []).push(word.slice(at + 1));
+	}
+	return {numbers, tags};
+}
+
+/**
+ * The answer of /api/data/monsters?list=1 as entries: {k, name, source, cr, crNum, type, sizes, hp, speed, numbers,
+ * tags, places?, treasure?, named?, legendary?}.
  * The row format is described at monsterListRows (server/data/monster-stat.js). `speed` has only the ways to
  * move besides walking, so that formProblems can read it.
  */
 export function decodeMonsterList (payload) {
 	const out = [];
-	for (const row of Array.isArray(payload?.monsters) ? payload.monsters : []) {
+	for (const [i, row] of (Array.isArray(payload?.monsters) ? payload.monsters : []).entries()) {
 		if (!Array.isArray(row)) continue;
 		const [name, source, cr, sizes, type, hp, move, key, places, treasure, marks] = row;
 		if (!isText(name) || !name || !isText(source) || !source) continue;
@@ -38,6 +61,7 @@ export function decodeMonsterList (payload) {
 			sizes: isText(sizes) ? [...sizes].filter(s => SIZES.has(s)) : [],
 			hp: Number.isFinite(hp) ? hp : null,
 			speed: Object.fromEntries([...(isText(move) ? move : "")].filter(c => MOVE_LETTERS.has(c)).map(c => [MOVE_LETTERS.get(c), true])),
+			...decodeDetails(payload.details?.[i], payload.tags),
 			// Only where the data has it: the places of the monster, its treasure, and whether it is a single person or legendary.
 			...(Array.isArray(places) && places.length ? {places: places.filter(isText)} : {}),
 			...(Array.isArray(treasure) && treasure.length ? {treasure: treasure.filter(isText)} : {}),
@@ -54,6 +78,9 @@ export function allowedMonsters (entries, policy) {
 	return entries.filter(m => allowed(m.source));
 }
 
+/** The word in the group "Miscellaneous" for a monster without a challenge rating. */
+export const NO_CR = "No challenge rating";
+
 /** One entry as a row of FilterList. `sub` is the line below the name when a narrow list hides type and size. */
 export function monsterRow (entry) {
 	const types = [entry.type].flat().filter(Boolean);
@@ -64,7 +91,11 @@ export function monsterRow (entry) {
 		key: entry.k,
 		name: entry.name,
 		entry,
-		values: {cr: entry.cr ?? NO_CR, type: types, size: entry.sizes, move: Object.keys(entry.speed), source: entry.source},
+		// A monster without CR counts as CR 0, as for the limits of Wild Shape.
+		values: {
+			cr: entry.crNum, type: types, size: entry.sizes, move: Object.keys(entry.speed), source: entry.source, hp: entry.hp, ...entry.numbers, ...entry.tags,
+			misc: [...(entry.tags?.misc || []), ...(entry.cr == null ? [NO_CR] : [])], place: entry.places || [], treasure: entry.treasure || [],
+		},
 		cells: {name: entry.name, cr: entry.cr ?? "—", type, size, source: entry.source},
 		// A monster without CR comes after all others.
 		sort: {name: entry.name, cr: entry.cr == null ? 10000 : entry.crNum, type, size: rank, source: entry.source},
@@ -82,17 +113,37 @@ export function monsterColumns (t) {
 	];
 }
 
-/** The filter groups of the list. `preset` is a filter state: its values stay options, also when no row has them. */
+/**
+ * The filter groups of the list, as on the bestiary page of 5etools. A group without a value in the rows stays out. `preset`
+ * is a filter state: its values stay options, also when no row has them.
+ */
 export function monsterFilterDefs (rows, t, preset = null) {
-	const present = id => [...new Set(rows.flatMap(r => r.values[id]).concat(Object.keys(preset?.[id] || {})))];
-	const crRank = v => (v === NO_CR ? Infinity : crToNumber(v));
-	const options = (values, label = v => v) => values.map(v => ({value: v, label: label(v)}));
+	const seen = new Map(); // group -> its values
+	for (const id of ["cr", "type", "source", ...TAG_GROUPS.map(([g]) => g)]) {
+		const set = new Set();
+		for (const r of rows) for (const v of [r.values[id]].flat()) if (v != null && v !== "") set.add(v);
+		seen.set(id, set);
+	}
+	for (const [id, picked] of Object.entries(preset || {})) for (const [k, v] of Object.entries(picked)) seen.get(id)?.add(typeof v === "number" ? v : k);
+	const text = v => t(`abilityShort.${v}`);
+	const LABELS = {size: v => SIZES.get(v) || v, move: v => t(`comp.move.${v}`), save: text, forced: text};
+	const ORDERS = {size: SIZE_ORDER, move: [...MOVE_LETTERS.values()], save: ABILITY_KEYS, forced: ABILITY_KEYS, alignment: ["lawful", "neutral", "chaotic", "good", "evil", "unaligned", "any"]};
+	const group = (id, label, folded = false) => {
+		const rank = v => (ORDERS[id] ? ORDERS[id].indexOf(v) : 0);
+		const values = [...(id === "move" ? ORDERS.move : seen.get(id))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+		return values.length ? [{id, label, folded, options: values.map(v => ({value: v, label: LABELS[id]?.(v) ?? (id === "source" ? v : capitalize(v))}))}] : [];
+	};
+	const names = new Map(rows.map(r => [r.entry.crNum, r.entry.cr]).filter(([, cr]) => cr != null));
+	const crs = [...seen.get("cr")].sort((a, b) => a - b).map(n => ({value: n, label: names.get(n) ?? CR_FRACTIONS.get(n) ?? String(n)}));
+	const number = (id, label, folded = false) => (rows.some(r => r.values[id] != null) ? [{id, label, kind: "range", folded, options: []}] : []);
 	return [
-		{id: "cr", label: t("comp.cr"), options: options(present("cr").sort((a, b) => crRank(a) - crRank(b)), v => (v === NO_CR ? t("comp.noCr") : v))},
-		{id: "type", label: t("filter.type"), options: options(present("type").sort((a, b) => a.localeCompare(b)), capitalize)},
-		{id: "size", label: t("comp.col.size"), options: options(present("size").sort((a, b) => SIZE_ORDER.indexOf(a) - SIZE_ORDER.indexOf(b)), v => SIZES.get(v) || v)},
-		{id: "move", label: t("comp.filter.movement"), options: options([...MOVE_LETTERS.values()], v => t(`comp.move.${v}`))},
-		{id: "source", label: t("filter.source"), options: options(present("source").sort((a, b) => a.localeCompare(b)))},
+		...(crs.length ? [{id: "cr", label: t("comp.cr"), kind: "range", options: crs}] : []),
+		...group("type", t("filter.type")),
+		...["ac", "hp"].flatMap(id => number(id, t(`comp.filter.${id}`))),
+		...TAG_GROUPS.flatMap(([id, folded]) => group(id, t(id === "size" ? "comp.col.size" : id === "move" ? "comp.filter.movement" : `comp.filter.${id}`), folded)),
+		...["passive", "fastest"].flatMap(id => number(id, t(`comp.filter.${id}`), true)),
+		...ABILITY_KEYS.flatMap(a => number(a, t(`ability.${a}`), true)),
+		...group("source", t("filter.source")),
 	];
 }
 
@@ -100,16 +151,10 @@ export function monsterFilterDefs (rows, t, preset = null) {
  * The filter state that matches the Wild Shape limits of a druid level: it shows exactly the entries for which
  * formProblems(entry, info) is empty. So a monster without CR counts as CR 0.
  */
-export function wildShapePreset (info, entries) {
+export function wildShapePreset (info) {
 	const limits = wildShapeFilters(info);
 	const preset = {type: {[limits.type]: "in"}};
-	if (limits.maxCr != null) {
-		const max = crToNumber(limits.maxCr);
-		const allowed = new Set(entries.filter(m => m.crNum <= max).map(m => m.cr ?? NO_CR));
-		// With no value at all, the CR group would not filter.
-		if (!allowed.size) allowed.add(limits.maxCr);
-		preset.cr = Object.fromEntries([...allowed].map(v => [v, "in"]));
-	}
+	if (limits.maxCr != null) preset.cr = {to: crToNumber(limits.maxCr)};
 	const move = {...(limits.noFly ? {fly: "out"} : {}), ...(limits.noSwim ? {swim: "out"} : {})};
 	if (Object.keys(move).length) preset.move = move;
 	return preset;

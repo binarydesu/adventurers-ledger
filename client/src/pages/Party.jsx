@@ -8,7 +8,7 @@ import {navigate} from "../lib/router.js";
 import {refreshSummary} from "../lib/character.js";
 import {usePartyEvents} from "../lib/live.js";
 import {useNarrow} from "../lib/narrow.js";
-import {Spinner, Confirm, Icon, Modal} from "../components/ui.jsx";
+import {Spinner, Confirm, DieIcon, Icon, Modal} from "../components/ui.jsx";
 import {MoreMenu} from "../components/SheetTop.jsx";
 import {PartyMembers} from "../components/PartyMembers.jsx";
 import {InviteInput, inviteLabel} from "../components/InviteInput.jsx";
@@ -66,7 +66,7 @@ export function PartiesPage ({invite = ""}) {
 					{p.members > p.faces.length ? <span className="muted">+{p.members - p.faces.length}</span> : null}
 					{p.members ? null : <span className="small muted">{t("party.count", {n: 0})}</span>}
 				</div>
-				<div className="card__actions"><a className="btn btn-sm" href={`#/party/${p.id}/initiative`}>{t("party.initiative")}</a><a className="btn btn-sm" href={`#/party/${p.id}/notes`}>{t("pnotes.title")}</a></div>
+				<div className="card__actions"><a className="btn btn-primary" href={`#/party/${p.id}/initiative`}><DieIcon /> {t("party.initiative")}</a><a className="btn" href={`#/party/${p.id}/notes`}>{t("pnotes.title")}</a></div>
 			</div>
 		</div>)}</div>}
 		<div className="party-forms">
@@ -239,8 +239,6 @@ export function PartyPage ({id}) {
 				</div>
 			</div>
 			<div className="party-head__actions">
-				<a className="btn btn-sm btn-primary" href={`#/party/${id}/initiative`}>{t("party.initiative")}</a>
-				<a className="btn btn-sm" href={`#/party/${id}/notes`}>{t("pnotes.title")}</a>
 				{isDm ? <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setLevels(true)}>{t("levels.button")}</button> : null}
 				{isDm && party.members.length ? <MoreMenu label={t("signal.group")}>
 					{/* With a rule for the levels, the game master releases them. A signal would only promise one. */}
@@ -258,9 +256,19 @@ export function PartyPage ({id}) {
 		</header>
 		{STATIC ? <TableBox partyId={id} table={table} onTable={setTable} /> : null}
 		{narrow ? null : members}
-		<div className="sheet-tabs party-tabs no-print"><div className="tabs" role="tablist">{tabs.map(k => <button key={k} type="button" role="tab" aria-selected={shown === k} className={shown === k ? "active" : ""} onClick={() => setTab(k)}>
+		{/* Initiative and the notes are pages of their own, so they are links beside the tabs, with the same size. */}
+		<div className="sheet-tabs party-tabs no-print"><div className="tabs">
+			<nav className="tabs__part" aria-label={t("party.pages")}>
+				<a className="tabs__main" href={`#/party/${id}/initiative`}><DieIcon /> {t("party.initiative")}</a>
+				<a href={`#/party/${id}/notes`}>{t("pnotes.title")}</a>
+			</nav>
+			<div className="tabs__part" role="tablist">{tabs.map(k => <button key={k} type="button" role="tab" aria-selected={shown === k} className={shown === k ? "active" : ""} onClick={e => {
+				setTab(k);
+				e.currentTarget.scrollIntoView({block: "nearest", inline: "nearest"});
+			}}>
 			{t(`party.tab.${k}`)}{k === "treasury" && treasury?.items.length ? <span className="tab-count" aria-hidden="true">{treasury.items.length}</span> : null}
-		</button>)}</div></div>
+		</button>)}</div>
+		</div></div>
 		{narrow && shown === "group" ? members : null}
 		{/* The other parts stay on the page while their tab is closed, so that half filled forms keep their text. */}
 		<div hidden={shown !== "treasury"}><Treasury party={party} treasury={treasury} closed={isAway(table)} onChange={showTreasury} /></div>

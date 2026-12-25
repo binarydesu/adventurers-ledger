@@ -19,15 +19,16 @@ export class LedgerApp {
 
 	/**
 	 * `db` has the rows, `transport` makes the direct connections, `channel` is a BroadcastChannel or null.
-	 * `dataState` is "unconfigured" while the user has not chosen the rules data.
+	 * `dataState` is "unconfigured" while the user has not chosen the rules data. `sharing` tells players at the own
+	 * tables where the rules data is (hosted-source.js), or is null.
 	 */
-	constructor ({db, transport, compendium, siteUrl, dataState = "ready", channel = null}) {
+	constructor ({db, transport, compendium, siteUrl, dataState = "ready", channel = null, sharing = null}) {
 		this.dataState = dataState;
 		this.live = new TabLive({usersOf: id => this.ledger.usersOf(id), copy: data => this.ledger.copy(data), channel});
 		this.store = new TabStore(db, {live: this.live});
 		this.ledger = new Ledger({store: this.store, live: this.live, compendium, siteUrl});
 		const onState = partyId => this.live.page(partyId, "table", {});
-		this.host = new TableHost({ledger: this.ledger, live: this.live, transport, onState});
+		this.host = new TableHost({ledger: this.ledger, live: this.live, transport, sharing, onState});
 		this.tables = new Tables({ledger: this.ledger, live: this.live, transport, onState});
 	}
 
@@ -101,14 +102,18 @@ export class LedgerApp {
 		if (notices && method === "POST") return {notices: await tables.takeNotices(notices)};
 		// Whether an invite leads to a party of this player.
 		if (method === "POST" && pathname === "/api/local/invite") return {partyId: await tables.findParty(parseInvite(body?.code)?.code)};
+		// The rules data of the DM behind an invite, for a player who has none yet.
+		if (method === "POST" && pathname === "/api/local/invite/source") return {source: await tables.sourceOf(body?.code)};
+		if (method === "POST" && pathname === "/api/local/invite/homebrew") return tables.brewsOf(body?.code);
 		const [, partyId, renew] = TABLE_RE.exec(pathname) || [];
 		if (!partyId) throw new ApiError(404, "not_found", "Not found");
 		const member = await tables.has(partyId);
 		if (member && method === "POST") tables.retry(partyId);
 		if (member) return {role: "member", state: tables.state(partyId), busy: tables.isBusy(partyId), trouble: tables.trouble(partyId)};
-		if (method === "POST") await (renew ? host.renew(partyId, {address: body?.address === true}) : host.setOpen(partyId, body?.open === true));
+		if (method === "POST" && typeof body?.share === "boolean") await host.setShare(partyId, body.share);
+		else if (method === "POST") await (renew ? host.renew(partyId, {address: body?.address === true}) : host.setOpen(partyId, body?.open === true));
 		const invite = await host.invite(partyId);
-		return {role: "dm", invite, ...host.state(partyId)};
+		return {role: "dm", invite, ...host.state(partyId), sharing: await host.shares(partyId)};
 	}
 
 	async #join (body) {

@@ -2,7 +2,7 @@
 // The data layer keeps one stat block per monster of the (policy-filtered) bestiary. Monster data is
 // untrusted (homebrew), so every value is type-checked, cut to a size limit and copied into plain objects.
 
-import {stripTags, crToNumber, entKey} from "../../shared/util.js";
+import {DAMAGE_TYPES, stripTags, crToNumber, entKey} from "../../shared/util.js";
 
 const SIZE_NAMES = {T: "Tiny", S: "Small", M: "Medium", L: "Large", H: "Huge", G: "Gargantuan"};
 const MOVES = ["walk", "fly", "swim", "climb", "burrow"];
@@ -198,6 +198,108 @@ export function monsterListRows (index) {
 		rows.set(m.k, row); // a later entry with the same key replaces the first one, as in the stat blocks
 	}
 	return [...rows.values()];
+}
+
+// --- The filters of the monster browser ----------------------------------------------------------------
+
+// The short codes of the 5etools data, in words.
+const DAMAGE_CODES = new Map(Object.entries({A: "acid", B: "bludgeoning", C: "cold", F: "fire", O: "force", L: "lightning", N: "necrotic", P: "piercing", I: "poison", Y: "psychic", R: "radiant", S: "slashing", T: "thunder"}));
+const SENSE_CODES = new Map(Object.entries({B: "blindsight", D: "darkvision", SD: "superior darkvision", T: "tremorsense", U: "truesight"}));
+const ALIGNMENT_CODES = new Map(Object.entries({L: "lawful", N: "neutral", NX: "neutral", NY: "neutral", C: "chaotic", G: "good", E: "evil", U: "unaligned", A: "any"}));
+const LANGUAGE_CODES = new Map(Object.entries({
+	AB: "Abyssal", AQ: "Aquan", AU: "Auran", C: "Common", CE: "Celestial", CS: "Cannot speak", CSL: "Common Sign Language", D: "Dwarvish", DR: "Draconic", DS: "Deep Speech", DU: "Druidic", E: "Elvish",
+	G: "Gnomish", GI: "Giant", GO: "Goblin", GTH: "Gith", H: "Halfling", I: "Infernal", IG: "Ignan", LF: "Known in life", O: "Orc", OTH: "Other", P: "Primordial", S: "Sylvan", T: "Terran",
+	TC: "Thieves' Cant", TP: "Telepathy", U: "Undercommon", X: "Any (choose)", XX: "All",
+}));
+const SPELL_CODES = new Map(Object.entries({
+	P: "Psionics", I: "Innate", F: "Form only", S: "Shared", O: "Other", CA: "Artificer", CB: "Bard", CC: "Cleric", CD: "Druid", CP: "Paladin", CR: "Ranger", CS: "Sorcerer", CL: "Warlock", CW: "Wizard",
+}));
+const MISC_CODES = new Map(Object.entries({
+	AOE: "Areas of effect", CUR: "Inflicts a curse", DIS: "Inflicts a disease", HPR: "Lowers the hit point maximum", MW: "Melee weapon attacks", RW: "Ranged weapon attacks", MA: "Melee attacks", RA: "Ranged attacks",
+	MLW: "Melee weapons", RNG: "Ranged weapons", RCH: "Reach attacks", THW: "Thrown weapons",
+}));
+const CONDITIONS = ["blinded", "charmed", "deafened", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"];
+const MAX_WORDS = 40;
+/** A file with more different words than this gets no further ones, because each of them is a button. */
+const MAX_TAGS = 4000;
+
+const listOf = v => (Array.isArray(v) ? v.slice(0, 200) : v == null ? [] : [v]);
+const coded = (codes, ...lists) => lists.flatMap(listOf).map(c => (typeof c === "string" ? codes.get(c) : null));
+const known = (list, ...values) => values.flatMap(listOf).map(v => (typeof v === "string" ? v.toLowerCase() : null)).filter(v => list.includes(v));
+const named = v => listOf(v).map(x => (typeof x === "string" ? text(x, 40) : null));
+
+/** The plain words of a list of resistances. A part with a condition counts too, as on 5etools. */
+function defenseWords (list, key, words, depth = 0) {
+	if (depth > 3) return [];
+	return listOf(list).flatMap(x => (isObj(x) ? defenseWords(x[key], key, words, depth + 1) : known(words, x)));
+}
+
+function alignmentWords (list, depth = 0) {
+	if (depth > 2) return [];
+	return listOf(list).flatMap(a => (isObj(a) ? alignmentWords(a.alignment, depth + 1) : coded(ALIGNMENT_CODES, a)));
+}
+
+/** Homebrew often has no `senseTags`. Then the text of the senses says it. */
+const senseWords = m => (Array.isArray(m.senseTags) ? coded(SENSE_CODES, m.senseTags)
+	: listOf(m.senses).filter(s => typeof s === "string").flatMap(s => ["blindsight", "darkvision", "tremorsense", "truesight"].filter(w => s.slice(0, 200).toLowerCase().includes(w))));
+
+const has = v => Array.isArray(v) && v.length > 0;
+
+/** What the filters of the monster browser know of one raw monster besides its row: {group: [words]}. */
+export function monsterTags (m) {
+	const type = isObj(m.type) ? m.type : {};
+	return {
+		tag: listOf(type.tags).map(t => text(isObj(t) ? t.tag : t, 40).toLowerCase()),
+		family: named(m.group),
+		vulnerable: defenseWords(m.vulnerable, "vulnerable", DAMAGE_TYPES),
+		resist: defenseWords(m.resist, "resist", DAMAGE_TYPES),
+		immune: defenseWords(m.immune, "immune", DAMAGE_TYPES),
+		conditionImmune: defenseWords(m.conditionImmune, "conditionImmune", CONDITIONS),
+		trait: named(m.traitTags),
+		action: named(m.actionTags),
+		misc: [
+			has(m.legendary) && "Legendary actions", has(m.mythic) && "Mythic actions", isObj(m.legendaryGroup) && "Lair or regional effects", has(m.bonus) && "Bonus actions", has(m.reaction) && "Reactions",
+			(m.isNpc || m.isNamedCreature) && "Named person", m.familiar === true && "Familiar", type.swarmSize && "Swarm", ...coded(MISC_CODES, m.miscTags),
+		],
+		casting: coded(SPELL_CODES, m.spellcastingTags),
+		alignment: alignmentWords(m.alignment),
+		save: isObj(m.save) ? ABILS.filter(a => Object.hasOwn(m.save, a)) : [],
+		skill: isObj(m.skill) ? Object.keys(m.skill).slice(0, 30).filter(k => k !== "other").map(k => text(k, 40).toLowerCase()) : [],
+		sense: senseWords(m),
+		language: coded(LANGUAGE_CODES, m.languageTags),
+		damage: coded(DAMAGE_CODES, m.damageTags, m.damageTagsSpell, m.damageTagsLegendary),
+		condition: known(CONDITIONS, m.conditionInflict, m.conditionInflictSpell, m.conditionInflictLegendary),
+		forced: listOf([m.savingThrowForced, m.savingThrowForcedSpell, m.savingThrowForcedLegendary].flat()).map(v => (typeof v === "string" ? v.slice(0, 3).toLowerCase() : null)).filter(a => ABILS.includes(a)),
+	};
+}
+
+/**
+ * The answer for the monster browser: {monsters, tags, details}. `details` has one entry for each row of `monsters`:
+ * [armor class, passive Perception, fastest speed, the six ability scores] and then the numbers of its words in `tags`.
+ * A word is "group:word". So the list stays small, although many monsters share their words. `raws` maps the key of
+ * a monster to its raw entry.
+ */
+export function monsterListAnswer (index, raws) {
+	const monsters = monsterListRows(index);
+	const byKey = new Map((index || []).filter(isObj).map(m => [m.k, m]));
+	const tags = new Map(); // word -> its number
+	const details = monsters.map(row => {
+		const k = row[7] || entKey(row[0], row[1]);
+		const m = byKey.get(k);
+		const speed = Math.max(0, ...MOVES.map(move => moveValue(m?.speed?.[move])));
+		const numbers = [num(m?.ac, 0, 99), num(m?.passive, 0, 99), speed, ...ABILS.map((a, i) => num(m?.abil?.[i], 0, 99) ?? 10)];
+		const ids = new Set();
+		const raw = raws.get(k);
+		for (const [group, words] of Object.entries(raw ? monsterTags(raw) : {})) {
+			for (const word of words.filter(Boolean).slice(0, MAX_WORDS)) {
+				const tag = `${group}:${word}`;
+				if (!tags.has(tag) && tags.size < MAX_TAGS) tags.set(tag, tags.size);
+				if (tags.has(tag)) ids.add(tags.get(tag));
+			}
+		}
+		return [...numbers, ...ids];
+	});
+	return {monsters, tags: [...tags.keys()], details};
 }
 
 const pairs = (obj, max = 20) =>(isObj(obj) ? Object.entries(obj).slice(0, max).filter(([, v]) => typeof v === "string").map(([k, v]) => [text(k, 30), text(v, 20)]) : []);

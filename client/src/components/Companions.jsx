@@ -2,21 +2,22 @@
 // The rules are in shared/engine/companions.js. This file only shows them and writes the play state.
 // All text from the data (monster names, entries) is rendered as text, never as HTML.
 import {useCallback, useEffect, useMemo, useState} from "react";
-import {get} from "../lib/api.js";
+import {get, storage} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
-import {Modal, SourceBadge, IntField, Spinner} from "./ui.jsx";
+import {Icon, Modal, SourceBadge, IntField, Spinner} from "./ui.jsx";
 import {Entries} from "./Entries.jsx";
 import {HpBar} from "./HpBar.jsx";
 import {HpField} from "./HpField.jsx";
 import {FilterList} from "./FilterList.jsx";
+import {Star, useFavorites} from "./FavoritesPanel.jsx";
 import {decodeMonsterList, allowedMonsters, monsterRow, monsterColumns, monsterFilterDefs, wildShapePreset} from "../lib/monster-list.js";
 import {ABILITIES, DAMAGE_TYPES, abilityMod, fmtMod, displayName} from "@shared/util.js";
 import {d20Expr} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {hpSnapshot, noteHit} from "@shared/engine/concentration.js";
 import {resistedDamage} from "@shared/engine/damage.js";
-import {countersNamed, spendUses} from "@shared/engine/counters.js";
+import {countersNamed, spendUses, usesLeft} from "@shared/engine/counters.js";
 import {LIMITS} from "@shared/character.js";
 import {
 	COMPANION_ROLES, companionHp, changeCompanionHp, monsterAttacks, formExtras, plainEntry, wildShapeInfo, formProblems,
@@ -135,10 +136,11 @@ export function useMonsterList () {
 /**
  * A list like the 5etools bestiary, with the stat block beside the list or in a dialog. `presetFor(entries)` gives
  * the filter state that the list starts with, and `marksFor(entry)` the marks beside a name. Both must keep their
- * identity between renders. `sources` is {policy, inParty}: the allowed sources and whose they are. All other
- * props go to FilterList.
+ * identity between renders. `sources` is {policy, inParty}: the allowed sources and whose they are. `favorites` is the
+ * kind of the favorites: each monster then has a star, and a button shows only the favorites. All other props go to
+ * FilterList.
  */
-export function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, sources, ...listProps}) {
+export function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, sources, favorites, ...listProps}) {
 	const t = useT();
 	const {entries: all, error, retry} = useMonsterList();
 	// By content: a character without a source policy gets a new, equal object on each render.
@@ -146,8 +148,14 @@ export function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, s
 	const entries = useMemo(() => (all ? allowedMonsters(all, JSON.parse(policyKey)) : null), [all, policyKey]);
 	const preset = useMemo(() => (entries && presetFor ? {state: presetFor(entries), label: presetLabel, clearLabel} : null), [entries, presetFor, presetLabel, clearLabel]);
 	const plainRows = useMemo(() => (entries || []).map(monsterRow), [entries]);
-	const rows = useMemo(() => (marksFor ? plainRows.map(r => ({...r, marks: marksFor(r.entry)})) : plainRows), [plainRows, marksFor]);
-	const filters = useMemo(() => monsterFilterDefs(rows, t, preset?.state), [rows, t, preset?.state]);
+	const stars = useFavorites(favorites);
+	const [onlyStars, setOnlyStars] = useState(false);
+	const markedRows = useMemo(() => (marksFor || favorites ? plainRows.map(r => ({...r, marks: <>
+		{favorites ? <Star kind={favorites} id={r.key} name={r.name} /> : null}{marksFor?.(r.entry)}
+	</>})) : plainRows), [plainRows, marksFor, favorites]);
+	const showStars = onlyStars && stars.length > 0;
+	const rows = useMemo(() => (showStars ? markedRows.filter(r => stars.includes(r.key)) : markedRows), [markedRows, showStars, stars]);
+	const filters = useMemo(() => monsterFilterDefs(plainRows, t, preset?.state), [plainRows, t, preset?.state]);
 	if (error) return <div className="alert alert-danger" role="alert">{error} <button type="button" className="btn btn-sm" onClick={retry}>{t("common.retry")}</button></div>;
 	if (!entries) return <p><Spinner label={t("comp.loadingList")} /></p>;
 	const hidden = all.length - entries.length;
@@ -157,8 +165,32 @@ export function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, s
 			{entries.length ? t(`comp.sources.hidden.${whose}`, {n: hidden}) : t(`comp.sources.none.${whose}`)}
 		</p> : null}
 		<FilterList rows={rows} columns={monsterColumns(t)} filters={filters} preset={preset} className="flist--monsters"
+			header={favorites && stars.length ? <button type="button" className={`btn flist__stars${showStars ? " active" : ""}`} aria-pressed={showStars} onClick={() => setOnlyStars(!showStars)}><Icon name="star" size={15} /> {t("comp.onlyFavorites", {n: stars.length})}</button> : null}
 			searchLabel={t("comp.search")} renderDetail={r => <MonsterPreview k={r.key} />} {...listProps} />
 	</>;
+}
+
+/**
+ * The favorite monsters as buttons, for a choice with one click. Those from a source that is not allowed stay out, as in
+ * the list. `check(stat)` gives {off, note}: whether the button is off, and the text that says why.
+ */
+function FavoriteMonsters ({kind, label, action, check, onPick, sources}) {
+	const ids = allowedMonsters(useFavorites(kind).map(k => ({k, source: k.split("|")[1] || ""})), sources?.policy).map(x => x.k);
+	return ids.length ? <div className="fav-monsters" role="group" aria-label={label}>
+		{ids.map(k => <FavoriteMonster key={k} k={k} kind={kind} action={action} check={check} onPick={onPick} />)}
+	</div> : null;
+}
+
+function FavoriteMonster ({k, kind, action, check, onPick}) {
+	const t = useT();
+	const {stat, error} = useMonsterStat(k);
+	const {off = false, note = null} = stat ? check?.(stat) || {} : {};
+	const name = stat?.name || displayName(k.split("|")[0]);
+	return <span className="fav-monster">
+		<button type="button" className="btn btn-sm" disabled={!stat || off} aria-label={t(action, {name})} title={t(action, {name})} onClick={() => onPick(stat)}><b>{name}</b> <span className="small muted">{error ? t("comp.notInData") : stat ? t("enc.cr", {cr: stat.cr ?? "—"}) : ""}</span></button>
+		{note}
+		<Star kind={kind} id={k} name={name} />
+	</span>;
 }
 
 // --- Compact card -------------------------------------------------------------------------------------
@@ -275,7 +307,8 @@ function AddCompanion ({char, update, sources, t}) {
 	const [added, setAdded] = useState(null);
 	const [reading, setReading] = useState(null);
 	const full = char.companions.length >= LIMITS.companions;
-	const add = ({entry: m}) => {
+	const favorites = useFavorites("companion").length > 0;
+	const add = m => {
 		update({...char, companions: [...char.companions, {id: newItemId(), monster: m.k, name: m.name.slice(0, LIMITS.name), role, hpMax: Math.max(0, Math.min(9999, m.hp ?? 1)), notes: null}]});
 		setAdded(m.name);
 	};
@@ -283,7 +316,7 @@ function AddCompanion ({char, update, sources, t}) {
 		<div className="panel__head"><h3 className="panel__title">{t("comp.add")}</h3><span className="small muted">{char.companions.length} / {LIMITS.companions}</span>
 			<button type="button" className="btn btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t("common.close") : t("comp.browse")}</button>
 		</div>
-		{open ? <div className="panel__body">
+		{open || favorites ? <div className="panel__body">
 			<div className="row wrap mb">
 				<label className="row small">{t("comp.roleLabel")}
 					<select value={role} onChange={e => setRole(e.target.value)}>{COMPANION_ROLES.map(r => <option key={r} value={r}>{t(`comp.role.${r}`)}</option>)}</select>
@@ -291,8 +324,9 @@ function AddCompanion ({char, update, sources, t}) {
 				{added ? <span className="small text-success" role="status">{t("comp.added", {name: added})}</span> : null}
 			</div>
 			{full ? <p className="small text-danger">{t("comp.full", {max: LIMITS.companions})}</p> : null}
-			<MonsterBrowser sources={sources} onShow={r => setReading(r.key)}
-				action={{label: () => `+ ${t("common.add")}`, disabled: () => full, onClick: add}} />
+			<FavoriteMonsters kind="companion" label={t("comp.favorites")} action="comp.addOne" sources={sources} check={() => ({off: full})} onPick={add} />
+			{open ? <MonsterBrowser sources={sources} favorites="companion" onShow={r => setReading(r.key)}
+				action={{label: () => `+ ${t("common.add")}`, disabled: () => full, onClick: r => add(r.entry)}} /> : null}
 		</div> : null}
 		{reading ? <MonsterModal k={reading} onClose={() => setReading(null)} /> : null}
 	</div>;
@@ -321,20 +355,26 @@ function limitText (info, t) {
 	return t("comp.ws.limits", {level: info.classLevel, limits: parts.join(", ")});
 }
 
+/** The last choice for the hit points of a form, for the next form and for the favorites. */
+const OWN_POOL = "ledger.formPool";
+const formHp = m => Math.max(0, Math.min(9999, m.hp ?? 1));
+/** The counter of Wild Shape, or undefined when the character can change without a limit. */
+const wildShapeUses = result => countersNamed(result.sheet.resources, "Wild Shape").find(r => !r.unlimited);
+
 function FormPicker ({info, result, sources, onPick, onClose, t}) {
 	const [chosen, setChosen] = useState(null);
 	const [hpMax, setHpMax] = useState(1);
-	const [pool, setPool] = useState(true);
+	const [pool, setPool] = useState(() => storage.get(OWN_POOL, true) !== false);
 	const [spend, setSpend] = useState(true);
 	const [reading, setReading] = useState(false);
-	const resource = countersNamed(result.sheet.resources, "Wild Shape").find(r => !r.unlimited);
-	const presetFor = useCallback(entries => wildShapePreset(info, entries), [info]);
+	const resource = wildShapeUses(result);
+	const presetFor = useCallback(() => wildShapePreset(info), [info]);
 	// A form beyond the limits has a mark, whatever the filters show.
 	const marksFor = useCallback(m => formProblems(m, info).map(p => <span key={p} className="pill pill--warn">{t(PROBLEM_KEYS[p])}</span>), [info, t]);
 	const choose = ({entry: m}) => {
 		if (chosen?.k === m.k) return;
 		setChosen(m);
-		setHpMax(Math.max(0, Math.min(9999, m.hp ?? 1)));
+		setHpMax(formHp(m));
 	};
 	return <>
 		<Modal title={t("comp.ws.choose")} onClose={onClose} variant="picker" footer={<>
@@ -345,13 +385,16 @@ function FormPicker ({info, result, sources, onPick, onClose, t}) {
 			</> : <span className="small muted">{t("comp.ws.pickFirst")}</span>}</div>
 			{chosen ? <>
 				<label className="row small">{t("comp.ws.formHp")} <IntField min={0} max={9999} value={hpMax} onCommit={setHpMax} style={{width: 72}} /></label>
-				<label className="row small"><input type="checkbox" checked={pool} onChange={e => setPool(e.target.checked)} /> {t("comp.ws.pool")}</label>
+				<label className="row small"><input type="checkbox" checked={pool} onChange={e => {
+					setPool(e.target.checked);
+					storage.set(OWN_POOL, e.target.checked);
+				}} /> {t("comp.ws.pool")}</label>
 				{resource ? <label className="row small"><input type="checkbox" checked={spend} onChange={e => setSpend(e.target.checked)} /> {t("comp.ws.spend")}</label> : null}
 			</> : null}
 			<button type="button" className="btn btn-primary picker__assume" disabled={!chosen} onClick={() => onPick({m: chosen, hpMax, pool, spend: Boolean(resource) && spend, resource})}>{t("comp.ws.assume")}</button>
 		</>}>
 			<p className="small muted picker__limits">{limitText(info, t)}</p>
-			<MonsterBrowser sources={sources} presetFor={presetFor} presetLabel={t("comp.ws.myLimits")} clearLabel={t("comp.ws.showAll")} marksFor={marksFor}
+			<MonsterBrowser sources={sources} favorites="form" presetFor={presetFor} presetLabel={t("comp.ws.myLimits")} clearLabel={t("comp.ws.showAll")} marksFor={marksFor}
 				initialSort="cr" pickOnShow emptyText={t("comp.ws.noResults")}
 				action={{label: () => t("common.select"), active: r => chosen?.k === r.key, onClick: choose}} />
 		</Modal>
@@ -367,6 +410,7 @@ export function WildShapePanel ({char, result, setState, roll, modeOf, canEditSt
 	const ws = st.wildShape;
 	const {stat} = useMonsterStat(ws?.form || null);
 	const [picking, setPicking] = useState(false);
+	const hasFavorites = useFavorites("form").length > 0;
 	if (!info.available && !ws) return null;
 	const own = st.hp.current ?? result.sheet.hp.max;
 	const revert = () => setState(s => {
@@ -379,6 +423,13 @@ export function WildShapePanel ({char, result, setState, roll, modeOf, canEditSt
 		});
 		setPicking(false);
 	};
+	const resource = wildShapeUses(result);
+	const spent = Boolean(resource) && usesLeft(st, resource) < 1;
+	const checkForm = m => {
+		const problems = formProblems(m, info);
+		return {off: spent || problems.length > 0, note: problems.map(p => <span key={p} className="pill pill--warn">{t(PROBLEM_KEYS[p])}</span>)};
+	};
+	const assumeFavorite = m => assume({m, hpMax: formHp(m), pool: storage.get(OWN_POOL, true) !== false, spend: true, resource});
 	return <div className="panel" data-testid="wild-shape">
 		<div className="panel__head"><h3 className="panel__title">{t("comp.ws.title")}</h3>
 			{ws ? <span className="pill pill--ok">{ws.name}</span> : null}
@@ -393,6 +444,10 @@ export function WildShapePanel ({char, result, setState, roll, modeOf, canEditSt
 				{!ws.pool ? <p className="small muted">{t("comp.ws.noPool")}</p> : null}
 			</> : <>
 				<p className="small muted">{limitText(info, t)}</p>
+				{canEditState ? <>
+					<FavoriteMonsters kind="form" label={t("comp.ws.favorites")} action="comp.ws.assumeOne" sources={sources} check={checkForm} onPick={assumeFavorite} />
+					<p className="small muted">{t(!hasFavorites ? "comp.ws.favoritesHint" : spent ? "comp.ws.noUses" : resource ? "comp.ws.favoritesUse" : "comp.ws.favoritesFree")}</p>
+				</> : null}
 				{canEditState ? <button className="btn btn-sm" data-testid="ws-assume" onClick={() => setPicking(true)}>{t("comp.ws.assumeBtn")}</button> : null}
 			</>}
 		</div>

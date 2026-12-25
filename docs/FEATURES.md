@@ -43,7 +43,8 @@ All editions have the features on this page. What only one edition has is in its
 - A spell scroll stores its spell. The row shows if the character can read it, with the save DC and the attack bonus.
 - Use a spell scroll with its ability check, or copy it into the spellbook of a wizard for the time and the coins.
 - Custom modifiers, counters, resistances and immunities for what the app does not know.
-- Companions and Wild Shape with a monster browser (CR, type, size, movement, source).
+- Companions and Wild Shape with a monster browser. It has the filters of the 5etools bestiary, for example ranges for CR, armor class and hit points.
+- A star marks favorites: attacks, skills, spells, resources, items, forms and companions. One click assumes a favorite form.
 - A private journal.
 
 ## Party
@@ -53,7 +54,7 @@ All editions have the features on this page. What only one edition has is in its
 - Treasury with coins and loot. Players claim what they take, and can put own items and bags in for others.
 - A setting for each party keeps players from adding items on their sheet.
 - Loot drops: the DM prepares coins, items and bags, and drops them after a fight. A generator suggests hoards and what monsters carry.
-- Encounter planner for the DM: difficulty by the 2014 or 2024 rules, a second opinion by the Lazy Encounter Benchmark, hints, suggested monsters, notes, loot, and one button that fills the initiative tracker.
+- Encounter planner for the DM: difficulty by the 2014 or 2024 rules, a second opinion by the Lazy Encounter Benchmark, hints, a monster list with filters and favorites, suggested monsters, notes, loot, and one button that fills the initiative tracker.
 - Levels: free, by milestone or by experience points. The DM releases levels, gives points, and can ask for average hit points and one class.
 - A private plan for later levels. At the level-up, the player takes over what it has for this level.
 - An equipment shop for the DM in the builder.

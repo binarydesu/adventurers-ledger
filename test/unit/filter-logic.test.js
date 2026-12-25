@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {rowMatches, cycleValue, setGroup, setValues, quickGroups, activePills, MODES_IN, MODES_OUT} from "../../client/src/lib/filter-logic.js";
+import {rowMatches, cycleValue, setGroup, setRange, setValues, quickGroups, activePills, rangeText, removePill, MODES_IN, MODES_OUT} from "../../client/src/lib/filter-logic.js";
 
 const row = values => ({values});
 const st = (fid, pairs) => ({[fid]: Object.fromEntries(pairs)});
@@ -81,6 +81,25 @@ test("filter: the summary lists the active values with their state", () => {
 	const pills = activePills(filters, state);
 	assert.deepEqual(pills.map(p => [p.group, p.label, p.state]), [["Level", "1", "in"], ["Level", "2", "out"], ["School", "Evocation", "in"]]);
 	assert.deepEqual(activePills(filters, {}), []);
+});
+
+test("filter: a range shows the numbers between its sides, and each side can stay open", () => {
+	const at = n => ({values: {ac: n}});
+	const shown = range => [10, 12, 15, null].filter(n => rowMatches(at(n), {ac: range}, {}, "and"));
+	assert.deepEqual(shown({from: 12}), [12, 15]);
+	assert.deepEqual(shown({to: 12}), [10, 12]);
+	assert.deepEqual(shown({from: 12, to: 12}), [12]);
+	assert.deepEqual(shown({from: 15, to: 12}), [12, 15], "the sides can stand in the wrong order");
+	assert.deepEqual(shown({}), [10, 12, 15, null], "an open range is no filter");
+	const state = setRange(setRange({}, "ac", "from", 0), "ac", "to", 5);
+	assert.deepEqual(state, {ac: {from: 0, to: 5}});
+	assert.deepEqual(setRange(state, "ac", "from", null), {ac: {to: 5}});
+	const defs = [{id: "ac", label: "AC", kind: "range", options: []}];
+	const [pill] = activePills(defs, state);
+	assert.deepEqual([pill.label, pill.state], ["0 – 5", "range"]);
+	assert.deepEqual(activePills(defs, removePill(state, pill)), []);
+	const crs = [{value: 0.25, label: "1/4"}];
+	assert.deepEqual([rangeText({to: 0.25}, crs), rangeText({from: 0.25}, crs), rangeText({from: 0.25, to: 0.25}, crs)], ["≤ 1/4", "≥ 1/4", "1/4"]);
 });
 
 test("filter: a quick button sets exactly the sources of its group", () => {

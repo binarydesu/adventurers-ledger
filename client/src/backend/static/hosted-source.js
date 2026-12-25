@@ -2,11 +2,12 @@
 // 5etools copy or picks a ZIP file with one. The choice is in localStorage, and the files are in data-files.js.
 import {websiteOfSource} from "../../../../server/website.js";
 import {FetchLoader} from "./fetch-loader.js";
-import {STORED_BASE, clearFiles, dataOfZip, deleteBrew as removeBrew, listBrews as storedBrews, saveBrew, saveFiles} from "./data-files.js";
+import {STORED_BASE, clearFiles, dataOfZip, deleteBrew as removeBrew, listBrews as storedBrews, readBrew, saveBrew, saveFiles} from "./data-files.js";
 import {checkBrews} from "./site-content.js";
 import {unpackText} from "./zip.js";
 
 const KEY = "ledger.source";
+const BREW_KEY = "ledger.brewAddress";
 const MAX_BREWS = 100;
 const MAX_BREW_BYTES = 50 * 1024 * 1024;
 
@@ -99,6 +100,21 @@ export function brewAddress (text, options = {secure: secure()}) {
 	return /\.json$/i.test(url.pathname) ? {file: url.origin + url.pathname + url.search} : {repo: cleanAddress(text, options)};
 }
 
+/** The last address of homebrew, for its field. The page starts again after each change, so the field alone would forget it. */
+export function lastBrewAddress () {
+	try {
+		return localStorage.getItem(BREW_KEY) || "";
+	} catch {
+		return "";
+	}
+}
+
+export function keepBrewAddress (address) {
+	try {
+		localStorage.setItem(BREW_KEY, address.trim());
+	} catch { /* only a help for the next time */ }
+}
+
 /** Load one homebrew file from an address and store it. */
 export async function addBrewFrom (address, {fetchFile = (...args) => fetch(...args)} = {}) {
 	let file;
@@ -119,12 +135,12 @@ export async function addBrewFrom (address, {fetchFile = (...args) => fetch(...a
 
 const sourcesOf = brew => (brew.data._meta.sources || []).map(s => s.json.toLowerCase());
 
-// The stored files without their text: [{id, name, sources}]. With many files, a read of all texts for each new file takes too long.
+// The stored files without their text: [{id, name, size, sources}]. With many files, a read of all texts for each new file takes too long.
 let known = null;
 
-/** The stored homebrew files: [{id, name, sources}], with the sources in lower case. */
+/** The stored homebrew files: [{id, name, size, sources}], with the sources in lower case. */
 export async function listBrews () {
-	known ||= (await storedBrews()).map(({id, name, text, sources}) => ({id, name, sources: sources || checkBrews([{name, text}]).brews.flatMap(sourcesOf)}));
+	known ||= (await storedBrews()).map(({id, name, text, sources}) => ({id, name, size: text.length, sources: sources || checkBrews([{name, text}]).brews.flatMap(sourcesOf)}));
 	return [...known];
 }
 
@@ -143,9 +159,45 @@ export async function addBrew (file) {
 	if (have.length >= MAX_BREWS) throw new Error(`Too many homebrew files (max ${MAX_BREWS})`);
 	const sources = sourcesOf(checked);
 	const clash = have.find(b => b.sources.some(s => sources.includes(s)));
-	if (clash) throw new Error(`${name}: "${clash.name}" has this source already`);
-	known.push({id: await saveBrew({name, sources, text: JSON.stringify(checked.data)}), name, sources});
+	if (clash) throw Object.assign(new Error(`${name}: "${clash.name}" has this source already`), {clash: true});
+	const text = JSON.stringify(checked.data);
+	known.push({id: await saveBrew({name, sources, text}), name, size: text.length, sources});
 }
+
+/** Store the homebrew files of the DM: [{name, text}]. A file whose source is there already is no problem. Returns the messages of the others. */
+export async function takeBrews (files) {
+	const failed = [];
+	for (const {name, text} of files) {
+		await addBrew(new File([text], name)).catch(e => {
+			if (!e.clash) failed.push(e.message);
+		});
+	}
+	return failed;
+}
+
+let lastBrew = null; // the parts of one file come one after another
+
+/**
+ * What the table of this browser tells players who have no rules data yet (table-host.js). `offer()` gives {kind, url,
+ * images, brews: [{id, name, size}]}. The kind is "url", or "zip" or "local" for data that no other browser can read.
+ */
+export const sharing = {
+	kind () {
+		const choice = currentChoice();
+		return choice?.kind === "url" ? (isLocal(new URL(choice.url)) ? "local" : "url") : "zip";
+	},
+	async offer () {
+		const kind = this.kind();
+		const {url, images} = currentChoice() || {};
+		const brews = (await listBrews()).map(({id, name, size}) => ({id, name, size}));
+		return {kind, ...(kind === "url" ? {url, images: images && !isLocal(new URL(images)) ? images : null} : {}), brews};
+	},
+	/** The text of one homebrew file, or null. */
+	async brew (id) {
+		if (lastBrew?.id !== id) lastBrew = await readBrew(id) || null;
+		return lastBrew?.text ?? null;
+	},
+};
 
 /** The same as in `site-source.js`, or null when the user has not chosen yet. */
 export function readSource () {

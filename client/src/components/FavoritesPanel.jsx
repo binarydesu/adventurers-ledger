@@ -1,6 +1,7 @@
 // The stars on the sheet and the "Favorites" box of the Main tab. A row of the box does the same as the row of the
 // original list, because both get the same functions. The rules are in @shared/engine/favorites.js.
-import {createContext, useContext, useMemo} from "react";
+import {createContext, useContext, useMemo, useState} from "react";
+import {storage} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {Icon} from "./ui.jsx";
@@ -9,7 +10,7 @@ import {CastDialog, useCast} from "./CastDialog.jsx";
 import {DrinkButton} from "./Consumables.jsx";
 import {damageType} from "../lib/format.js";
 import {fmtMod} from "@shared/util.js";
-import {FAVORITE_KINDS, favoriteId, favoriteRows, toggleFavorite} from "@shared/engine/favorites.js";
+import {FAVORITE_KINDS, FAVORITE_RE, MAX_FAVORITES, favoriteId, favoriteRows, favoritesOf, toggleFavorite} from "@shared/engine/favorites.js";
 import {spellBoxes} from "@shared/engine/spell-list.js";
 import {setSpent, spentUses, usesLeft} from "@shared/engine/counters.js";
 
@@ -21,14 +22,35 @@ export function FavoritesProvider ({char, change, children}) {
 	return <Favorites.Provider value={value}>{children}</Favorites.Provider>;
 }
 
+/** Favorites that belong to the user of this browser and not to a character, for example the monsters of the DM. */
+export function BrowserFavorites ({storeKey, children}) {
+	const [list, setList] = useState(() => {
+		const saved = storage.get(storeKey, []);
+		return Array.isArray(saved) ? saved.filter(f => typeof f === "string" && FAVORITE_RE.test(f)).slice(0, MAX_FAVORITES) : [];
+	});
+	const value = useMemo(() => ({list, toggle: id => {
+		const next = list.includes(id) ? list.filter(x => x !== id) : [...list, id];
+		storage.set(storeKey, next);
+		setList(next);
+	}}), [list, storeKey]);
+	return <Favorites.Provider value={value}>{children}</Favorites.Provider>;
+}
+
+/** The ids of the favorites of one kind. */
+export function useFavorites (kind) {
+	const {list} = useContext(Favorites);
+	return useMemo(() => favoritesOf(list, kind), [list, kind]);
+}
+
 export function Star ({kind, id, name}) {
 	const t = useT();
 	const {list, toggle} = useContext(Favorites);
 	if (!toggle) return null;
 	const key = favoriteId(kind, id);
 	const on = list.includes(key);
-	const label = t(on ? "favorites.remove" : "favorites.add", {name});
-	return <button type="button" className={`fav-star no-print${on ? " on" : ""}`} aria-pressed={on} aria-label={label} title={label} onClick={() => toggle(key)}><Icon name="star" size={15} /></button>;
+	const full = !on && list.length >= MAX_FAVORITES;
+	const label = full ? t("favorites.full", {max: MAX_FAVORITES}) : t(on ? "favorites.remove" : "favorites.add", {name});
+	return <button type="button" className={`fav-star no-print${on ? " on" : ""}`} aria-pressed={on} aria-label={label} title={label} disabled={full} onClick={() => toggle(key)}><Icon name="star" size={15} /></button>;
 }
 
 /** `attacks` and `rollSkill` are the functions that the Attacks box and the skill list use. */

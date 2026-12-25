@@ -8,7 +8,7 @@ import {resolveCopies, expandVersions} from "./copy.js";
 import {SOURCE_ABBREVIATIONS, SOURCE_NAMES} from "../../shared/source-names.js";
 import {entKey, deepClone, crToNumber, crToPb, abilityMod} from "../../shared/util.js";
 import {BrewImages} from "./brew-images.js";
-import {buildMonsterStat, monsterListRows, speedNumbers} from "./monster-stat.js";
+import {buildMonsterStat, monsterListAnswer, speedNumbers} from "./monster-stat.js";
 import {buildGameTables, levelXp} from "./game-tables.js";
 import {missingCoreValues} from "../../shared/engine/core-values.js";
 import {checkData, plainName} from "../../shared/engine/data-check.js";
@@ -671,11 +671,13 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 	// Monsters for the initiative tracker (server-side search only).
 	let monsterIndex = [];
 	let monsterStats = [];
+	const rawMonsters = new Map(); // key -> the raw entry, for the filters of the monster browser
 	try {
 		if (bestiaryError) throw bestiaryError;
 		const allowed = monsters.filter(m => m?.source && policy.allowSource(m.source) && !policy.blocks("monster", m));
 		monsterIndex = buildMonsterIndex(allowed);
 		// Stat blocks for companion cards and Wild Shape forms (served one by one, never in the bundle).
+		for (const m of allowed) if (m.name) rawMonsters.set(entKey(m.name, m.source), m);
 		monsterStats = allowed.filter(m => m?.name && m?.source).map(m => buildMonsterStat(m, entKey(m.name, m.source))).filter(Boolean);
 		log(`Bestiary: ${monsterIndex.length} monsters indexed`);
 	} catch (e) {
@@ -683,7 +685,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 	}
 
 	// The monster browser gets this list in one request.
-	const monsterList = precompressed(JSON.stringify({monsters: monsterListRows(monsterIndex)}));
+	const monsterList = precompressed(JSON.stringify(monsterListAnswer(monsterIndex, rawMonsters)));
 
 	// The tables of the encounter planner and the loot generator. A copy of the data without the books has none.
 	let gameTables = {};
