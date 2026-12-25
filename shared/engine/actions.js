@@ -2,7 +2,8 @@
 // item, with a spell, and what everybody can do. The data has a field for this only for spells and for the standard
 // actions. For the rest, the rule text is read. The list is a help, not a ruling: the player can hide a row and add
 // one by hand. The data is untrusted, so the walk and the length of every pattern test have limits.
-import {slug, stripTags} from "../util.js";
+import {stripTags} from "../util.js";
+import {countersNamed} from "./counters.js";
 import {castingTimes, spellBoxes} from "./spell-list.js";
 
 /** "other" is for the rows that a player adds, such as Action Surge. The text never gives it. */
@@ -212,10 +213,8 @@ const textOf = (node, out = [], depth = 0) => {
 
 /** The uses of a spell outside the spell slots, as castChoices pays them: charges of its item and free uses. */
 function spellResources (spell, resources) {
-	const {usage = [], charges = []} = spell.row;
-	const items = charges.map(c => resources.find(r => r.id === c.id));
-	const free = usage.some(u => ["longRest", "shortRest", "per"].includes(u.id)) ? resources.find(r => r.id === `res:spell:${slug(spell.key)}`) : null;
-	return [...new Set([...items, free].filter(Boolean).map(r => r.id))];
+	const {charges = [], freeUses = []} = spell.row;
+	return [...new Set([...charges, ...freeUses].map(c => c.id))].filter(id => resources.some(r => r.id === id));
 }
 
 /** The ids of the resources of the sheet that a row uses: its own uses, a shared pool, or the charges of its item. */
@@ -223,15 +222,10 @@ export function rowResources (row, resources) {
 	if (row.spell) return spellResources(row.spell, resources);
 	if (row.chargeIds) return row.chargeIds.filter(id => resources.some(r => r.id === id));
 	if (row.origin?.type === "item") return [];
-	const names = [row.name, row.from].filter(Boolean).map(lc);
 	const text = lc(stripTags(textOf(row.entries).join(" ").slice(0, MAX_TEXT)));
-	return resources.filter(r => {
-		if (r.origin?.type === "item") return false;
-		const name = lc(r.name).replace(/\s*\(.*\)$/, "");
-		// "Rages" of the class table is the counter of Rage.
-		if (names.some(n => (r.origin?.part ? n === lc(r.origin.part) : n === name || `${n}s` === name || n === lc(r.origin?.name)))) return true;
-		return Boolean(SPENDS.get(name)?.test(text));
-	}).map(r => r.id);
+	const pools = [...SPENDS].map(([pool, spends]) => [countersNamed(resources, pool), spends]).filter(([found, spends]) => found.length && spends.test(text));
+	const used = new Set([...countersNamed(resources, row.name), ...countersNamed(resources, row.from), ...pools.flatMap(([found]) => found)]);
+	return resources.filter(r => used.has(r)).map(r => r.id);
 }
 
 // -------------------------------------------------------------------------------------------------

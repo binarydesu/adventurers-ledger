@@ -1,10 +1,10 @@
 // Casting a spell from the sheet: what a cast can spend, the dice of a spell at a slot level, and the change of
 // the play state. The results hold ids and numbers. The client turns them into text. The data is untrusted,
 // so every field is checked.
-import {slug, stripTags} from "../util.js";
+import {stripTags} from "../util.js";
 import {parseDice} from "../dice.js";
 import {setConcentration} from "./concentration.js";
-import {spendUses, usesLeft} from "./counters.js";
+import {countersNamed, spendUses, usesLeft} from "./counters.js";
 
 // -------------------------------------------------------------------------------------------------
 // What a cast can spend
@@ -42,7 +42,8 @@ export function castChoices ({spell, row, sheet, state, ruleset, block = null}) 
 	if (!spell.level && !row.charges?.length) return {choices: [{id: "free", kind: "free", level: 0}], slotsFit: false, spent: null};
 	const usage = row.usage || [];
 	const choices = [];
-	const resource = id => sheet.resources.find(r => r.id === id && !r.unlimited);
+	const limited = sheet.resources.filter(r => !r.unlimited);
+	const resource = id => limited.find(r => r.id === id);
 	let spent = null;
 	const addUse = (res, count) => {
 		if (!res) return false;
@@ -57,14 +58,15 @@ export function castChoices ({spell, row, sheet, state, ruleset, block = null}) 
 	const charges = row.charges || [];
 	for (const {id, count} of charges) if (!addUse(resource(id), count)) unknownCost = true;
 	if (spent && charges.length > 1) spent = row.from.name;
+	const freeUses = row.freeUses || [];
+	for (const {id, count} of freeUses) if (!addUse(resource(id), count)) unknownCost = true;
 	for (const u of usage) {
 		if (row.from?.type === "item" && (u.id === "charge" || u.id === "charges")) {
 			if (!charges.length) unknownCost = true;
 		} else if (LIMITED.has(u.id)) {
-			if (!addUse(resource(`res:spell:${slug(row.key)}`), 1)) unknownCost = true;
+			if (!freeUses.length) unknownCost = true;
 		} else if (u.id === "resource") {
-			const name = String(u.resource || "").toLowerCase();
-			if (!addUse(name ? sheet.resources.find(r => !r.unlimited && r.name.toLowerCase().includes(name)) : null, u.count || 1)) unknownCost = true;
+			if (!addUse(countersNamed(limited, u.resource, {part: true})[0], u.count || 1)) unknownCost = true;
 		} else if (row.from?.type === "item" && !FREE.has(u.id) && u.id !== "ritual") {
 			unknownCost = true;
 		}

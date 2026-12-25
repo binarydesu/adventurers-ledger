@@ -1,6 +1,6 @@
 # Counters: spells and features find their counter in one way (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -33,3 +33,10 @@ reads the text of a feature to find out what it spends.
 The line numbers are for commit `a77d2c8`.
 
 ## Comments
+
+2026-12-25:
+
+- A granted spell with a free use has `counterId`, and its row has `freeUses`. The sheets of random characters have no
+  other difference, with synthetic data and with a 5etools copy. All casts and action rows use the same counters.
+- `countersNamed` is the search by name. When no name fits, a spell can still name a part, such as "Ki" for "Ki Points".
+- The charges of an item never pay for the points of a spell, and an item with free uses never spends another counter.

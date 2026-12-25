@@ -63,6 +63,15 @@ export function itemCharges (entry, item) {
 }
 
 // -------------------------------------------------------------------------------------------------
+// Free uses of granted spells
+
+/** The counters of granted spells with limited free uses: grant -> id. "resource" spells cost points of another counter. */
+export function freeUseCounters (granted) {
+	const limited = granted.filter(g => g.kind === "innate" && g.uses?.per && g.uses.per !== "resource");
+	return new Map(limited.map(g => [g, `res:spell:${slug(g.key)}`]));
+}
+
+// -------------------------------------------------------------------------------------------------
 // The list
 
 const OWN_RECHARGES = ["short", "long", "short1", "none"];
@@ -118,8 +127,7 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 			});
 		}
 	}
-	// "resource" spells cost points of another counter.
-	const limited = granted.filter(g => g.kind === "innate" && g.uses?.per && g.uses.per !== "resource");
+	const free = freeUseCounters(granted);
 	// Features
 	const levels = new Map(classes.map(c => [c.key, c.level]));
 	const texts = textUses(features.filter(n => n.origin === "class" && n.classKey));
@@ -128,7 +136,7 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 		if (!rule) {
 			const text = texts.get(n);
 			// "Rages" of the class table is the counter of Rage. A free spell with uses in the data has a counter below.
-			if (!text || seen.has(`${lc(n.name)}s|${n.classKey}`) || limited.some(g => g.origin?.classKey === n.classKey && text.spells.has(lc(g.name)))) continue;
+			if (!text || seen.has(`${lc(n.name)}s|${n.classKey}`) || [...free.keys()].some(g => g.origin?.classKey === n.classKey && text.spells.has(lc(g.name)))) continue;
 			const max = text.count || (text.pb ? pb : Math.max(text.min, mod[text.ability] || 0));
 			add(`res:${slug(n.name)}:${n.classKey}`, text.part ? `${n.name}: ${text.part}` : n.name, max, text.recharge, {type: n.origin, name: n.name, ...(text.part ? {part: text.part} : {})}, n.classKey);
 			continue;
@@ -139,8 +147,8 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 		add(`res:${slug(name)}:${n.classKey || n.origin}`, name, rule.uses(level, {mod, pb, totalLevel}), recharge, {type: n.origin, name: n.name}, n.classKey || "");
 	}
 	// Free spells with limited uses
-	for (const g of limited) {
-		add(`res:spell:${slug(g.key)}`, `${g.name}`, g.uses.count || 1, g.uses.per === "rest" ? "short" : "long", {type: g.origin?.type, name: g.origin?.name, spell: g.key});
+	for (const [g, id] of free) {
+		add(id, `${g.name}`, g.uses.count || 1, g.uses.per === "rest" ? "short" : "long", {type: g.origin?.type, name: g.origin?.name, spell: g.key});
 	}
 	// Charges of items. Two items of one name get a number, like two bags.
 	const charged = inventory.map(({entry, item}) => ({entry, label: itemLabel(item), charges: itemCharges(entry, item)})).filter(i => i.charges);
@@ -155,6 +163,26 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 		if (r && r.id && r.name) add(`${OWN}${r.id}`, String(r.name).slice(0, 60), ownMax(r.max), OWN_RECHARGES.includes(r.recharge) ? r.recharge : "long", {type: "custom"});
 	}
 	return out;
+}
+
+// -------------------------------------------------------------------------------------------------
+// Search by name
+
+/**
+ * The counters that a name of the rules means, in the order of the sheet. "Rage" means "Rages", and "Lay on Hands" means
+ * "Lay on Hands (pool)". The name of the feature that a counter comes from counts too, but a counter for one part of
+ * a feature has only the name of this part. The charges of an item never match. With `part`, a part of the name is enough when no counter fits: the spells say "Ki" for "Ki Points".
+ */
+export function countersNamed (counters, name, {part = false} = {}) {
+	const wanted = lc(name);
+	if (!wanted) return [];
+	const own = counters.filter(c => c.origin?.type !== "item");
+	const found = own.filter(c => {
+		if (c.origin?.part) return lc(c.origin.part) === wanted;
+		const plain = lc(c.name).replace(/\s*\(.*\)$/, "");
+		return plain === wanted || plain === `${wanted}s` || lc(c.origin?.name) === wanted;
+	});
+	return found.length || !part ? found : own.filter(c => lc(c.name).includes(wanted));
 }
 
 // -------------------------------------------------------------------------------------------------

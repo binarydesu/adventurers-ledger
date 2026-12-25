@@ -16,7 +16,7 @@ import {d20Expr} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {hpSnapshot, noteHit} from "@shared/engine/concentration.js";
 import {resistedDamage} from "@shared/engine/damage.js";
-import {spendUses} from "@shared/engine/counters.js";
+import {countersNamed, spendUses} from "@shared/engine/counters.js";
 import {LIMITS} from "@shared/character.js";
 import {
 	COMPANION_ROLES, companionHp, changeCompanionHp, monsterAttacks, formExtras, plainEntry, wildShapeInfo, formProblems,
@@ -327,7 +327,7 @@ function FormPicker ({info, result, sources, onPick, onClose, t}) {
 	const [pool, setPool] = useState(true);
 	const [spend, setSpend] = useState(true);
 	const [reading, setReading] = useState(false);
-	const resource = result.sheet.resources.find(r => /^wild shape$/i.test(r.name) && !r.unlimited);
+	const resource = countersNamed(result.sheet.resources, "Wild Shape").find(r => !r.unlimited);
 	const presetFor = useCallback(entries => wildShapePreset(info, entries), [info]);
 	// A form beyond the limits has a mark, whatever the filters show.
 	const marksFor = useCallback(m => formProblems(m, info).map(p => <span key={p} className="pill pill--warn">{t(PROBLEM_KEYS[p])}</span>), [info, t]);

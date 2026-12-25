@@ -43,17 +43,18 @@ test("pact slots fit up to their level, and come before a slot of the same level
 
 test("a granted spell with a use per long rest spends that use, not a slot", () => {
 	const resources = [{id: "res:spell:bolt-tst", name: "Bolt", max: 1}];
+	const free = usage => ({...granted(usage), freeUses: [{id: "res:spell:bolt-tst", count: 1}]});
 	const state = newState();
-	const result = castChoices({spell: bolt, row: granted([{id: "longRest", count: 1}]), sheet: sheet({resources}), state, ruleset: "2024"});
+	const result = castChoices({spell: bolt, row: free([{id: "longRest", count: 1}]), sheet: sheet({resources}), state, ruleset: "2024"});
 	assert.deepEqual(ids(result), ["use:res:spell:bolt-tst"]);
 	assert.equal(result.slotsFit, false);
 	applyCast(state, result.choices[0], {key: "bolt|tst"});
 	assert.equal(state.resourcesUsed["res:spell:bolt-tst"], 1);
 	// With the use spent, only the dice stay, and the dialog can name what is empty.
-	const empty = castChoices({spell: bolt, row: granted([{id: "longRest", count: 1}]), sheet: sheet({resources}), state, ruleset: "2024"});
+	const empty = castChoices({spell: bolt, row: free([{id: "longRest", count: 1}]), sheet: sheet({resources}), state, ruleset: "2024"});
 	assert.deepEqual([ids(empty), empty.spent], [["dice"], "Bolt"]);
 	// With "always prepared" as well, the slots are possible too.
-	const both = castChoices({spell: bolt, row: granted([{id: "always"}, {id: "longRest", count: 1}]), sheet: sheet({resources}), state: newState(), ruleset: "2024"});
+	const both = castChoices({spell: bolt, row: free([{id: "always"}, {id: "longRest", count: 1}]), sheet: sheet({resources}), state: newState(), ruleset: "2024"});
 	assert.deepEqual(ids(both), ["use:res:spell:bolt-tst", "slot:1", "slot:2", "dice"]);
 });
 
