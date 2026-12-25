@@ -15,6 +15,9 @@
 - A second class without spell slots at its level no longer lowers the spell slots of a multiclass character, for example paladin 5 with ranger 1 in the 2014 rules. In a 2024 character, a 2014 class without spell slots at its level no longer adds slots.
 - A magic item that you use now gives its immunities to damage and conditions. The sheet, the print view, the PDF and the Foundry export show them. The print view did not show any immunities before.
 - A class that gives weapons by property now gives the proficiency with each of the properties, and with simple and martial weapons if it names both.
+- The sheet, the print view, the PDF and the Foundry export name the weapons that a class gives by property, for example "Martial weapons (Finesse or Light)".
+- A weapon choice offers only the weapons that the text allows, by property and by melee or ranged. A weapon that you chose before stays.
+- The PDF always shows the walking speed as the large number, also when it is 0.
 - The order of the inventory no longer changes an ability score. The bonuses of items count first, then the highest fixed score. A bonus stops at the maximum that the text of the item names.
 - An item that sets a speed, gives a speed as fast as walking, or adds to another speed than walking now changes the sheet. The sheet shows this speed all the time, also when the item gives it only for a time.
 - An item bonus to ability checks now counts for the initiative.
