@@ -359,14 +359,20 @@ export class Evaluation {
 		for (const [k, v] of Object.entries(obj)) if (v === true && SKILLS[k]) this.addSkill(k, 2);
 	}
 
-	/** Feats that an entry gives by level, such as the second Fighting Style of the Champion. `at` tells how many are due. */
-	chooseProgressionFeats (ent, idPrefix, origin, level, at) {
+	/**
+	 * Feats that an entry gives by level, such as the second Fighting Style of the Champion. `at` tells how many are due.
+	 * `numbers` counts the ids of each name, for two calls with one `idPrefix`.
+	 */
+	chooseProgressionFeats (ent, idPrefix, origin, level, at, numbers = new Map()) {
 		for (const fp of ent.featProgression || []) {
-			for (let j = 0; j < at(fp.progression); ++j) {
+			const name = slug(fp.name);
+			for (let left = at(fp.progression); left > 0; --left) {
+				const j = numbers.get(name) || 0;
+				numbers.set(name, j + 1);
 				// In the 2024 rules, the "Epic Boon" feature of a class also lets the player take another feat.
 				const any = this.ruleset === "2024" && origin.type === "class" && isEpicBoon(fp.name);
 				const categories = any ? [...new Set([...(Array.isArray(fp.category) ? fp.category : []), ...this.anyFeatCategories(origin.charLevel)])] : fp.category;
-				this.chooseFeat({id: `${idPrefix}:fp:${slug(fp.name)}:${j}`, categories, origin: {...origin, feature: fp.name}, level});
+				this.chooseFeat({id: `${idPrefix}:fp:${name}:${j}`, categories, origin: {...origin, feature: fp.name}, level});
 			}
 		}
 	}
@@ -1247,7 +1253,7 @@ export class Evaluation {
 	/** What the chosen subclass gives at one level. `expected` tells if the class has a place for subclass features there. */
 	processSubclass (cls, cl, n, P, expected) {
 		const ck = classKey(cls);
-		const {sc, given, nested, later} = this.subclassByClass.get(ck);
+		const {sc, firstLevel, given, nested, later} = this.subclassByClass.get(ck);
 		const scOrigin = {type: "subclass", name: sc.name, className: cls.name, level: cl, charLevel: n, classKey: ck};
 		const give = (feat, extra, bound) => {
 			given.add(feat);
@@ -1309,7 +1315,10 @@ export class Evaluation {
 			const header = this.introducesSubclass(feat, sc);
 			for (const {ref, feat: sf} of this.featuresIn(feat)) reach(sf, strongerState(state, header ? null : stateOf(feat, ref)));
 		}
-		this.chooseProgressionFeats(sc, `${P}:sub`, scOrigin, n, progression => progressionAt(progression, cl) - progressionAt(progression, cl - 1));
+		const numbers = new Map();
+		this.chooseProgressionFeats(sc, `${P}:sub`, scOrigin, n, progression => progressionAt(progression, cl) - progressionAt(progression, cl - 1), numbers);
+		// The feats of the levels before the choice of the subclass. They come last, so the ids of the others stay.
+		if (cl === firstLevel) this.chooseProgressionFeats(sc, `${P}:sub`, scOrigin, n, progression => progressionAt(progression, cl - 1), numbers);
 	}
 
 	/** The features that the text of a feature names, as {ref, feat}, without those of a "choose one" block. */
