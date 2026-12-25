@@ -24,6 +24,7 @@
   - The server keeps a level out that is not open. The other changes of the player still count, and the sheet says why.
   - The level-up button lights up on the sheet and on the roster when a level is open.
   - A character without such a party can count its points too: "Count experience points" in the menu of the sheet.
+- A character without a party has its own allowed sources: all, only the selected ones, or all except the selected ones. Choose them on the page "Create a character", with the button "Sources" in the builder, or in the menu "More" of the sheet. In a party, the sources of the party count.
 - "Plan levels" on the sheet plans the levels to come, also while a level is not open. The player chooses the class and the decisions of each later level. The character does not change. At the level-up, one switch takes over what the plan has for this level. If your data or the sources of the party lost a planned entry, the page names it and asks again. Only the player sees the plan.
 - The party page has the tab "Encounters" for the game master. Plan a fight: choose who takes part, add monsters, and see how hard it is.
   - The difficulty uses the experience point tables of your data, by the 2014 or the 2024 rules. A second line gives the Lazy Encounter Benchmark of Sly Flourish. Hints name known problems, such as one monster alone or more than two monsters for each character.

@@ -21,75 +21,8 @@ import {Treasury} from "../components/Treasury.jsx";
 import {LootDrops} from "../components/LootDrops.jsx";
 import {Encounters} from "../components/Encounters.jsx";
 import {LevelsDialog, isGated} from "../components/Levels.jsx";
-import {BlocklistImport, countText} from "../components/BlocklistImport.jsx";
-import {defaultCoreSources, sourcesOfEdition, addSources} from "@shared/engine/sources.js";
-import {mergeIntoSourcePolicy} from "@shared/engine/blocklist.js";
-
-/** The groups of sources that 5etools knows. A source of any other group is in "Other". */
-const GROUP_LABELS = {core: "Core", supplement: "Supplements", setting: "Settings", "setting-alt": "Other settings", "supplement-alt": "Other supplements", adventure: "Adventures", ua: "Unearthed Arcana", other: "Other", homebrew: "Homebrew"};
-
-export function SourcePicker ({policy, onChange, ruleset}) {
-	const t = useT();
-	const {idx} = useApp();
-	// Sources the admin blocked for the whole server are not offered.
-	const sources = (idx?.sources || []).filter(s => !s.blocked);
-	const set = new Set((policy.list || []).map(s => s.toLowerCase()));
-	const toggle = id => {
-		const next = set.has(id.toLowerCase()) ? policy.list.filter(s => s.toLowerCase() !== id.toLowerCase()) : [...policy.list, id];
-		onChange({...policy, list: next});
-	};
-	const groups = useMemo(() => {
-		const out = new Map();
-		for (const s of sources) {
-			const g = s.homebrew ? "homebrew" : Object.hasOwn(GROUP_LABELS, s.group || "") ? s.group : "other";
-			if (!out.has(g)) out.set(g, []);
-			out.get(g).push(s);
-		}
-		return [...out.entries()];
-	}, [sources]);
-	/** A 5etools blocklist gives a party whole sources only. */
-	const planImport = parsed => {
-		// The server already hides these sources from every party.
-		const closed = new Set((idx?.sources || []).filter(s => s.blocked).map(s => s.id));
-		const res = mergeIntoSourcePolicy(policy, parsed.sources.filter(id => !closed.has(id)));
-		const count = n => countText(t, "sources", n);
-		const entries = parsed.entities.length + parsed.skipped.filter(s => s.reason === "unknownSource").length;
-		const closedCount = parsed.sources.filter(id => closed.has(id)).length;
-		const notes = [entries ? t("content.import.partyEntries", {entries: countText(t, "entries", entries)}) : t("content.import.partyNoEntries")];
-		if (res.sources.already) notes.push(t("content.import.alreadySources", {sources: count(res.sources.already)}));
-		if (closedCount) notes.push(t("content.import.partyServerBlocked", {sources: count(closedCount)}));
-		if (policy.mode === "all" && res.sources.blocked) notes.push(t("content.import.partyNewMode"));
-		const problems = {allowListEmptied: t("content.import.problem.partyEmptied"), tooLong: t("content.import.problem.tooLong")};
-		return {
-			headline: t("content.import.willBlockSources", {sources: count(res.sources.blocked)}),
-			warning: res.problem ? problems[res.problem] : null,
-			notes,
-			apply: res.sources.blocked ? () => onChange(res.policy) : null,
-		};
-	};
-	return <div>
-		<div className="row mb">
-			<select value={policy.mode} onChange={e => onChange({...policy, mode: e.target.value})} aria-label={t("party.sources")}>
-				<option value="all">{t("party.sources.all")}</option>
-				<option value="whitelist">{t("party.sources.whitelist")}</option>
-				<option value="blacklist">{t("party.sources.blacklist")}</option>
-			</select>
-			<span className="small muted">{t("party.sources.preset")}:</span>
-			<button type="button" className="btn btn-xs" onClick={() => onChange({mode: "whitelist", list: defaultCoreSources(ruleset)})}>{t("party.sources.core")}</button>
-			<button type="button" className="btn btn-xs" onClick={() => onChange({mode: "blacklist", list: sources.filter(s => s.homebrew || s.group === "ua").map(s => s.id)})}>{t("party.sources.official")}</button>
-			{/* These two add to the checked sources, so that both together give all of 2014 and 2024. With "all sources" they start an allow list. */}
-			{["2014", "2024"].map(year => <button key={year} type="button" className="btn btn-xs" onClick={() => onChange(policy.mode === "all" ? {mode: "whitelist", list: sourcesOfEdition(sources, year)} : {...policy, list: addSources(policy.list, sourcesOfEdition(sources, year))})}>{t("party.sources.year", {year})}</button>)}
-			<button type="button" className="btn btn-xs" onClick={() => onChange({...policy, list: []})}>{t("party.sources.none")}</button>
-			<span className="small muted">{t("party.sources.count", {n: policy.list.length})}</span>
-			<span className="grow" />
-			<BlocklistImport knownIds={(idx?.sources || []).map(s => s.id)} plan={planImport} />
-		</div>
-		{policy.mode !== "all" ? <div className="sources-list">{groups.map(([g, list]) => <div key={g}>
-			<div className="sources-group">{GROUP_LABELS[g]}</div>
-			{list.map(s => <label key={s.id} title={s.id}><input type="checkbox" checked={set.has(s.id.toLowerCase())} onChange={() => toggle(s.id)} /> {s.name} <span className="small muted">{s.abbreviation || s.id}{s.edition ? ` · ${s.edition}` : ""}</span></label>)}
-		</div>)}</div> : null}
-	</div>;
-}
+import {SourcePicker} from "../components/SourcePicker.jsx";
+import {defaultCoreSources} from "@shared/engine/sources.js";
 
 /** `invite` comes from an invite link of the static edition. */
 export function PartiesPage ({invite = ""}) {
@@ -379,7 +312,7 @@ export function PartySettingsPage ({id}) {
 				<label className="row small mb"><input type="checkbox" checked={party.playersAddItems !== false} onChange={e => setParty({...party, playersAddItems: e.target.checked})} /> {t("party.playersAddItems")}</label>
 				<p className="small muted">{t("party.playersAddItemsHint")}</p>
 				<h3 className="section-title">{t("party.sources")}</h3>
-				<SourcePicker policy={party.sourcePolicy} ruleset={party.ruleset} onChange={sp => setParty({...party, sourcePolicy: sp})} />
+				<SourcePicker forParty policy={party.sourcePolicy} ruleset={party.ruleset} onChange={sp => setParty({...party, sourcePolicy: sp})} />
 				<div className="row mt">
 					<button className="btn btn-primary">{t("common.save")}</button>
 					<a className="btn" href={`#/party/${id}`}>{t("common.back")}</a>

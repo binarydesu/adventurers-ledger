@@ -5,6 +5,7 @@ import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
 import {useCharacter} from "../lib/character.js";
 import {sourceText} from "../lib/source-text.js";
+import {SourcesDialog, sourcesText} from "../components/SourcePicker.jsx";
 import {BlockedParts} from "../components/BlockedParts.jsx";
 import {SaveConflicts} from "../components/SaveConflicts.jsx";
 import {Spinner, DiceButton, SourceBadge, DieIcon, IntField} from "../components/ui.jsx";
@@ -524,6 +525,7 @@ export function BuilderPage ({id, step: rawStep}) {
 	// "Next" with open decisions first shows them; a second click goes on.
 	const [nudged, setNudged] = useState(null);
 	useEffect(() => setNudged(null), [step]);
+	const [sources, setSources] = useState(false);
 	// The entry that the player looks at in the list of a step, but did not select: {name, select}.
 	const [marked, setMarked] = useState(null);
 	const opts = useMemo(() => (C.char && idx ? availableOptions(idx, C.char.ruleset, C.policy) : null), [C.char?.ruleset, C.policy, idx]);
@@ -543,8 +545,10 @@ export function BuilderPage ({id, step: rawStep}) {
 				<h2 className="section-title grow" style={{margin: 0}}>{t(`builder.step.${step}`)}</h2>
 				{C.unsaved ? <span className="small text-danger" role="status">{t("common.notSaved")}</span> : C.saving ? <span className="small muted">{t("common.saving")}</span> : null}
 				{C.party ? <span className="pill">{t("sheet.party", {name: C.party.name})}</span> : null}
+				<button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setSources(true)}>{sourcesText(t, C.policy)}</button>
 				<SourceBadge source={C.char.ruleset} />
 			</div>
+			{sources ? <SourcesDialog char={C.char} party={C.party} update={C.update} onClose={() => setSources(false)} /> : null}
 			<SaveConflicts C={C} />
 			<BlockedParts char={C.char} party={C.party} />
 			{/* Narrow screens have no side column: the summary folds open here instead. */}

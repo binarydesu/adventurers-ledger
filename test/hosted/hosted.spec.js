@@ -324,3 +324,64 @@ test("two browsers at one table: the player opens the link and chooses the data 
 	await dm.context().close();
 	await player.context().close();
 });
+
+test("a character without a party has its own allowed sources", async ({browser}) => {
+	const {page} = await open(browser);
+	await page.goto(PAGE);
+	await useAddress(page);
+	await page.goto(`${PAGE}#/new`);
+	const mode = page.getByRole("combobox", {name: "Allowed sources"});
+	const source = id => page.locator(`.sources-list label[title="${id}"] input`);
+	const species = page.locator("select[aria-label='Species']");
+
+	// The choice counts for the lists of the page, and an empty list is no choice.
+	await page.locator("button.method", {hasText: "Quick build"}).click();
+	await expect(species).toContainText("Testling (TST)");
+	const own = page.getByTestId("own-sources");
+	await own.locator("summary").click();
+	await mode.selectOption("whitelist");
+	await expect(own).toContainText("Select at least one source.");
+	await expect(species.locator("option")).toHaveCount(1);
+	await source("TST").check();
+	await expect(own.locator("summary")).toHaveText("Sources: 1 selected");
+	await expect(species).toContainText("Testling (TST)");
+	await expect(species).not.toContainText("(TS1)");
+	await quickBuild(page, "Own Books");
+
+	// The builder has the same choice, and the lists follow it.
+	const address = page.url().replace(/\/sheet.*$/, "");
+	await page.goto(`${address}/build/class`);
+	await page.getByRole("button", {name: "Sources: 1 selected"}).click();
+	await expect(source("TST")).toBeChecked();
+	await page.getByRole("dialog").getByRole("button", {name: "Cancel"}).click();
+
+	// On the sheet, a source that is off switches off its parts. They come back with the source.
+	const choose = async value => {
+		await page.getByRole("button", {name: "More", exact: true}).click();
+		await page.getByRole("button", {name: "Allowed sources"}).click();
+		await mode.selectOption(value);
+	};
+	const save = () => page.getByRole("dialog").getByRole("button", {name: "Save", exact: true});
+	await page.goto(`${address}/sheet`);
+	await choose("blacklist");
+	await expect(source("TST")).toBeChecked();
+	await save().click();
+	const off = page.getByTestId("blocked-parts");
+	await expect(off).toContainText("Your allowed sources switch off some parts of this character");
+	await page.reload();
+	await expect(off).toBeVisible();
+	await choose("all");
+	await save().click();
+	await expect(off).toHaveCount(0);
+
+	// In a party, the sources of the party count.
+	await page.goto(`${PAGE}#/parties`);
+	await page.fill("#player-name", "Mira");
+	await page.fill("#pc-name", "The Testers");
+	await page.getByRole("button", {name: "Create party"}).click();
+	await expect(page.locator(".party-head__name")).toBeVisible();
+	await page.goto(`${PAGE}#/new`);
+	await page.selectOption("#nc-party", {label: "The Testers (2024)"});
+	await expect(own).toHaveCount(0);
+	await page.context().close();
+});
