@@ -138,8 +138,8 @@ export const AC_FORMULAS = [
 	{feature: "Draconic Resilience", cls: "sorcerer", ruleset: "2024", base: 10, abilities: ["dex", "cha"], shield: true},
 ];
 
-/** Species traits with natural armor: the AC formula is parsed from the trait text when possible. */
-export const NATURAL_ARMOR_TRAITS = ["natural armor", "armored casing", "chameleon carapace", "shell defense"];
+/** Species traits with natural armor: the AC formula, or the bonus to the AC, is parsed from the trait text when possible. */
+export const NATURAL_ARMOR_TRAITS = ["natural armor", "armored casing", "chameleon carapace", "shell defense", "grit"];
 
 /** Flat bonuses keyed by feature name. */
 export const FLAT_EFFECTS = [

@@ -1,6 +1,6 @@
 # Four species have a wrong natural armor (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -36,3 +36,5 @@ and `test/realdata/natural-armor.test.js`.
 
 - Checked with a local 5etools copy, version 2.42.0.
 - This finding comes from the work on ticket 17.
+- Done: the four species have the value of their text. A comparison of all 429 species and variants, in both rulesets and with five sets of armor, shows no other change, except in the three tribes and one subrace of the goblin with the same trait.
+- A test in `test/unit/species-values.test.js` expected no effect for "+3 bonus to Armor Class". It now expects the bonus.

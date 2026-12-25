@@ -38,9 +38,35 @@ test("a trait that writes the armor class in long words gives natural armor", ()
 });
 
 test("a bonus to the armor class is no natural armor", () => {
-	for (const text of ["Your hide gives you a +3 bonus to Armor Class.", "Until you emerge, you gain a +4 bonus to your Armor Class."]) {
-		assert.deepEqual(ac(withTrait(text)).candidates, [{label: "unarmored", value: 12}], text);
-	}
+	assert.deepEqual(ac(withTrait("Your hide gives you a +3 bonus to Armor Class.")).candidates, [{label: "unarmored", value: 15}]);
+	assert.deepEqual(ac(withTrait("Until you emerge, you gain a +4 bonus to your Armor Class.")).candidates, [{label: "unarmored", value: 12}]);
+});
+
+test("a formula without \"your\" before the ability, and one with \"is equal to\"", () => {
+	const scales = withTrait("When you aren't wearing armor, your base AC is 13 + Dexterity modifier. You can use your natural armor to determine your AC if the armor you wear would leave you with a lower AC.");
+	assert.deepEqual([[], ["shield|tst"], ["leather armor|tst"]].map(worn => ac(scales, worn).value), [15, 17, 15]);
+	const grit = withTrait("You have resistance to fire damage. In addition, when you are wearing no armor, your AC is equal to 11 + your Dexterity modifier.", "Grit");
+	assert.deepEqual([[], ["shield|tst"], ["leather armor|tst"]].map(worn => ac(grit, worn).value), [13, 15, 13]);
+	assert.deepEqual(ac(grit, ["leather armor|tst"]).candidates, [{label: "Leather Armor", value: 13}]);
+	assert.equal(ac(withTrait("You have a lot of it.", "Grit")).value, 12);
+});
+
+test("a bonus to the armor class counts beside worn armor, except where the text asks for no armor", () => {
+	const values = text => [[], ["shield|tst"], ["leather armor|tst"]].map(worn => ac(withTrait(text), worn).value);
+	for (const text of [
+		"Your scales work as natural armor, granting you a +2 bonus to {@variantrule Armor Class|XPHB}.",
+		"Your thick hide grants you a +2 bonus to your AC.", "You have a hard shell. You gain a +2 bonus to Armor Class.",
+	]) assert.deepEqual(values(text), [14, 16, 15], text);
+	for (const text of ["While you aren't wearing armor, you gain a +2 bonus to AC.", "You have a +2 bonus to AC when you are not wearing any armor."]) assert.deepEqual(values(text), [14, 16, 13], text);
+});
+
+test("a bonus that needs an action, a time or a state does not count", () => {
+	for (const text of [
+		"As an action, you harden your skin. You gain a +2 bonus to AC. This lasts for 1 minute.", "While you are in water, you gain a +2 bonus to AC.",
+		"You gain a +2 bonus to AC against ranged attacks.", "You gain a +2 bonus to AC if you do not move.", "You gain a +2 bonus to AC when you aren't wearing heavy armor.",
+	]) assert.equal(ac(withTrait(text)).value, 12, text);
+	const odd = withSpecies({entries: [{type: "entries", name: "Natural Armor", entries: "You gain a +2 bonus to AC."}, {type: "entries", name: "Natural Armor", entries: [null, 5, {type: "list"}]}]});
+	assert.equal(ac(odd).value, 12, "a wrong type gives nothing");
 });
 
 test("the Foundry export has the natural armor", () => {
