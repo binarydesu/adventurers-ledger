@@ -1,6 +1,6 @@
 # Magic variants that copy another variant are empty (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -36,3 +36,5 @@ and the code that resolves `_copy` there.
 
 - Checked with a local 5etools copy, version 2.42.0.
 - This finding comes from the work on `.scratch/homebrew/issues/01-magic-variants-disappear.md`.
+- The build resolves the copies. A copy keeps its own name and source, so its key stays the same.
+- The real data has the same 230 keys as before. Only the 5 copies give another item.
