@@ -5,6 +5,7 @@ import {STATIC} from "../lib/edition.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
+import {VariantFields, variantNames} from "../components/Variants.jsx";
 import {refreshSummary} from "../lib/character.js";
 import {savePartyFiles} from "../lib/character-file.js";
 import {usePartyEvents} from "../lib/live.js";
@@ -23,8 +24,6 @@ import {LootDrops} from "../components/LootDrops.jsx";
 import {Encounters} from "../components/Encounters.jsx";
 import {LevelsDialog, isGated} from "../components/Levels.jsx";
 import {SourcePicker} from "../components/SourcePicker.jsx";
-import {RULE_VARIANTS} from "@shared/engine/curated.js";
-import {variantsIn} from "@shared/engine/skills.js";
 import {defaultCoreSources} from "@shared/engine/sources.js";
 
 /** `invite` comes from an invite link of the static edition. */
@@ -245,7 +244,7 @@ export function PartyPage ({id}) {
 							: <span className={`live-dot${connected ? "" : " live-dot--off"}`}>{connected ? t("party.live") : t("party.offline")}</span>}
 					<span>{isDm ? t("party.youAreDm") : t("party.dm", {name: party.dm})}</span>
 					<span>{t("party.rules", {ruleset: party.ruleset})}</span>
-					{party.variant ? <span data-testid="party-variant">{RULE_VARIANTS[party.variant].name}</span> : null}
+					{party.variants ? <span data-testid="party-variants">{variantNames(t, party.variants).join(", ")}</span> : null}
 					{isDm && STATIC && party.sourcePolicy.mode === "whitelist" ? <span>{t("table.books", {n: party.sourcePolicy.list.length})} <a href={`#/party/${id}/settings`}>{t("table.booksChange")}</a></span> : null}
 					{isDm && !STATIC ? <span>{t("party.inviteCode")}: <b className="invite-code" data-testid="invite-code">{party.inviteCode}</b></span> : null}
 				</div>
@@ -304,7 +303,7 @@ export function PartyPage ({id}) {
 
 export function PartySettingsPage ({id}) {
 	const t = useT();
-	const {toast, idx} = useApp();
+	const {toast} = useApp();
 	const [party, setParty] = useState(null);
 	const [confirm, setConfirm] = useState(false);
 	useEffect(() => {
@@ -312,13 +311,12 @@ export function PartySettingsPage ({id}) {
 	}, [id, toast]);
 	if (!party) return <Spinner label={t("common.loading")} />;
 	if (party.role !== "dm") return <div className="alert alert-warning">DM only.</div>;
-	const variants = [...new Set([...variantsIn(idx?.skills), ...(party.variant ? [party.variant] : [])])];
 	return <div>
 		<h2 className="section-title">{party.name}: {t("party.settings")}</h2>
 		<form className="panel" onSubmit={async e => {
 			e.preventDefault();
 			try {
-				const res = await put(`/api/parties/${id}`, {name: party.name, sourcePolicy: party.sourcePolicy, ruleset: party.ruleset, playersAddItems: party.playersAddItems, variant: party.variant});
+				const res = await put(`/api/parties/${id}`, {name: party.name, sourcePolicy: party.sourcePolicy, ruleset: party.ruleset, playersAddItems: party.playersAddItems, variants: party.variants});
 				setParty({...party, ...res.party});
 				toast(t("common.saved"), "success");
 			} catch (err) {
@@ -332,13 +330,7 @@ export function PartySettingsPage ({id}) {
 				</div>
 				<label className="row small mb"><input type="checkbox" checked={party.playersAddItems !== false} onChange={e => setParty({...party, playersAddItems: e.target.checked})} /> {t("party.playersAddItems")}</label>
 				<p className="small muted">{t("party.playersAddItemsHint")}</p>
-				{variants.length ? <div className="field field--party" data-testid="variant"><label htmlFor="ps-variant">{t("party.variant")}</label>
-					<select id="ps-variant" value={party.variant || ""} onChange={e => setParty({...party, variant: e.target.value || null})}>
-						<option value="">{t("party.variant.none")}</option>
-						{variants.map(v => <option key={v} value={v}>{RULE_VARIANTS[v].name}</option>)}
-					</select>
-					<p className="small muted">{t("party.variantHint")}</p>
-				</div> : null}
+				<VariantFields variants={party.variants} onChange={variants => setParty({...party, variants})} />
 				<h3 className="section-title">{t("party.sources")}</h3>
 				<SourcePicker forParty policy={party.sourcePolicy} ruleset={party.ruleset} onChange={sp => setParty({...party, sourcePolicy: sp})} />
 				<div className="row mt">

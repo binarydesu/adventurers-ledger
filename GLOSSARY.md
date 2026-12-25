@@ -37,7 +37,7 @@ The Dungeon Master, the person who runs a party. Each party has one.
 _Avoid_: game master, GM
 
 **Variant**:
-A change of the standard rules by a book, for example other skills. The **DM** chooses it for a party, and it counts for all characters of the party.
+A change of the standard rules, for example the skills of a book or spell points. The **DM** chooses the variants of a party, and they count for all characters of the party.
 _Avoid_: setting, rules version (this is 2014 or 2024)
 
 **Counter**:

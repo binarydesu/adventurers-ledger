@@ -40,7 +40,7 @@ test("a skill of a homebrew book counts when the character has it, with the abil
 
 const LOTR = [["Old Lore", "int"], ["Riddle", "int"], ["Explore", "wis"], ["Hunting", "wis"], ["Travel", "wis"]].map(([name, ability]) => ({name, source: "TLotRR", ability, entries: ["x"]}));
 const ringData = skillProficiencies => withBrew({skill: LOTR, race: [{...race("TLotRR", "x"), skillProficiencies}]}, "TLotRR");
-const VARIANT = {sourcePolicy: {mode: "all", list: [], variant: "tlotrr"}};
+const VARIANT = {sourcePolicy: {mode: "all", list: [], variants: {skills: "tlotrr"}}};
 const proficient = ({sheet}) => Object.entries(sheet.skills).filter(([, v]) => v.prof).map(([k]) => k);
 
 test("without the variant, the skills of the book count as the standard skills that they replace", async () => {

@@ -253,17 +253,14 @@ export const OPTIONAL_FEATURE_REPLACES = {
 };
 
 /**
- * Variants of the rules that the DM can choose for a party. Key: the source of the book in lower case. The data of the
- * book has the new skills, but only its text says which standard skills they replace. `instead`: a skill and the ones
+ * Skills of a book that the DM can choose for a party, see `shared/variants.js`. Key: the source of the book in lower
+ * case. The data of the book has the new skills, but only its text says which standard skills they replace. `instead`: a skill and the ones
  * that take its place. `without`: skills that the variant does not use. `abilities`: skills with another ability.
  */
-export const RULE_VARIANTS = {
+export const SKILL_VARIANTS = {
 	__proto__: null,
 	tlotrr: {
 		name: "The Lord of the Rings Roleplaying",
 		instead: {history: ["old lore"], survival: ["explore", "hunting", "travel"]}, without: ["arcana", "religion"], abilities: {medicine: "int"},
 	},
 };
-
-/** A known variant, or null for the standard rules. */
-export const readVariant = v => (typeof v === "string" && Object.hasOwn(RULE_VARIANTS, v) ? v : null);

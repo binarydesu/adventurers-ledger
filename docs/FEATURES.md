@@ -66,7 +66,7 @@ All editions have the features on this page. What only one edition has is in its
 ## Homebrew
 
 - Skills of homebrew books work like the standard ones.
-- The DM can choose a variant of the rules for a party. With The Lord of the Rings Roleplaying, all characters of the party have the skills of that book, for example Old Lore in the place of History. The data must have the book.
+- The DM can choose variants of the rules for a party. A party can have several of them. With The Lord of the Rings Roleplaying, all characters of the party have the skills of that book, for example Old Lore in the place of History. The data must have the book.
 - A banner above the sheet names the parts of a character that the app does not apply.
 - The app reads files in the 5etools homebrew format. A homebrew file can add only entries of its own sources.
 - A data check finds what the app cannot read or apply. The sheet names the part that belongs to the character.

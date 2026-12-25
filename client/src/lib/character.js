@@ -49,12 +49,12 @@ function levelingOf (id, char, party, idx) {
 }
 
 /**
- * The rules that apply to a character: the allowed sources of its party (if any) or its own, and the variant of the rules
+ * The rules that apply to a character: the allowed sources of its party (if any) or its own, and the variants of the rules
  * that the party plays.
  */
 export function effectivePolicy (char, party) {
 	const policy = party?.sourcePolicy || char?.sourcePolicy || {mode: "all", list: []};
-	return party?.variant ? {...policy, variant: party.variant} : policy;
+	return party?.variants ? {...policy, variants: party.variants} : policy;
 }
 
 /**

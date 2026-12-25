@@ -2,7 +2,7 @@
 // its name in lower case. The skills of a homebrew file are on the sheet when the character comes from this file, or
 // when something gives a proficiency in one of them.
 import {ABILITIES, SKILLS} from "../util.js";
-import {RULE_VARIANTS, readVariant} from "./curated.js";
+import {SKILL_VARIANTS} from "./curated.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 /** Custom modifiers and effects name a skill in the same form (MOD_TARGETS_RE of shared/character.js). */
@@ -27,7 +27,7 @@ export function skillOf (name, added) {
 }
 
 /** The variants of the rules whose skills the data has. */
-export const variantsIn = added => Object.keys(RULE_VARIANTS).filter(v => Object.values(RULE_VARIANTS[v].instead).flat().every(name => added?.has(name)));
+export const variantsIn = added => Object.keys(SKILL_VARIANTS).filter(v => Object.values(SKILL_VARIANTS[v].instead).flat().every(name => added?.has(name)));
 
 /**
  * The skills of a character. `variant` is the variant of the rules that the party plays, or null.
@@ -41,10 +41,10 @@ export const variantsIn = added => Object.keys(RULE_VARIANTS).filter(v => Object
  * Without the variant, the skills of its book count as the standard skills that they replace.
  */
 export function skillsOf (char, added = new Map(), variant = null) {
-	const rules = variantsIn(added).includes(variant) ? RULE_VARIANTS[variant] : null;
+	const rules = variantsIn(added).includes(variant) ? SKILL_VARIANTS[variant] : null;
 	const other = new Map(rules ? Object.entries(rules.instead) : []);
 	for (const sk of rules?.without || []) other.set(sk, []);
-	for (const [book, {instead}] of Object.entries(RULE_VARIANTS)) {
+	for (const [book, {instead}] of Object.entries(SKILL_VARIANTS)) {
 		if (rules && book === variant) continue;
 		// Another book can have a skill with the same name. Then the name stays.
 		for (const [sk, names] of Object.entries(instead)) for (const name of names) if (added.has(name) && [...added.get(name).sources].every(s => s === book)) other.set(name, other.get(sk) || [sk]);
@@ -53,7 +53,7 @@ export function skillsOf (char, added = new Map(), variant = null) {
 		const sk = skillOf(name, added);
 		return sk ? other.get(sk) || [sk] : [];
 	};
-	const books = new Set([...(char.levels || []).map(l => l?.class), char.species?.key, char.background?.key].map(key => lc(key).split("|")[1]).filter(b => b && !readVariant(b)));
+	const books = new Set([...(char.levels || []).map(l => l?.class), char.species?.key, char.background?.key].map(key => lc(key).split("|")[1]).filter(b => b && !(b in SKILL_VARIANTS)));
 	if (rules) books.add(variant);
 	const own = [...added].filter(([name, s]) => !other.has(name) && [...s.sources].some(b => books.has(b))).map(([name]) => name);
 	const standard = Object.keys(SKILLS).filter(sk => !other.has(sk));

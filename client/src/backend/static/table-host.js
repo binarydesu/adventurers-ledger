@@ -259,7 +259,7 @@ export class TableHost {
 				const party = this.#party(partyId);
 				if (guest.known) player();
 				else checkInvite(party);
-				return {party: {name: party.name, ruleset: party.ruleset, sourcePolicy: party.sourcePolicy, variant: party.variant || null}};
+				return {party: {name: party.name, ruleset: party.ruleset, sourcePolicy: party.sourcePolicy, variants: party.variants || null}};
 			});
 		}
 		if (method === "POST" && (path === "/table/source" || path === "/table/homebrew")) {

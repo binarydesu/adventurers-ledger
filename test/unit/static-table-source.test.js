@@ -80,9 +80,9 @@ test("an invite tells the name, the rules and the books of its party, and nothin
 	const {open, invite, gm, party} = await table(t);
 	const player = open();
 	const {party: seen} = await player.api("POST", "/api/parties/look", {code: invite});
-	assert.deepEqual(seen, {name: party.name, ruleset: party.ruleset, sourcePolicy: party.sourcePolicy, variant: null});
-	await gm.api("PUT", `/api/parties/${party.id}`, {variant: "tlotrr"});
-	assert.equal((await player.api("POST", "/api/parties/look", {code: invite})).party.variant, "tlotrr");
+	assert.deepEqual(seen, {name: party.name, ruleset: party.ruleset, sourcePolicy: party.sourcePolicy, variants: null});
+	await gm.api("PUT", `/api/parties/${party.id}`, {variants: {skills: "tlotrr"}});
+	assert.equal((await player.api("POST", "/api/parties/look", {code: invite})).party.variants.skills, "tlotrr");
 	assert.equal((await gm.api("GET", `/api/parties/${party.id}`)).party.members.length, 1, "the question alone is no join");
 	await gm.api("POST", `/api/local/table/${party.id}/renew`, {});
 	await fails(player.api("POST", "/api/parties/look", {code: invite}), 404);
