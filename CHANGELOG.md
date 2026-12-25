@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Added**
+
+- The sheet shows resistances, senses and speeds that a class or subclass feature always gives, also when only its text says so. This works for homebrew too. If you added such a speed by hand as a custom modifier, remove it, because it now counts twice.
+- The Foundry VTT export has the uses of features and free spells: the maximum, the spent uses and the rest that gives them back. The import reads the spent uses. Nobody tested this in a running Foundry yet.
+
 **Fixed**
 
 - A feat that the DM gives now opens its list of options, and you can choose from it. The same is true for a feat that an optional feature gives.
