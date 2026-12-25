@@ -199,7 +199,7 @@ The Node.js version is in several places: `engines` in `package.json`, `Dockerfi
 ### Make a release
 
 1. Set the version in `package.json` and `package-lock.json`.
-2. Rename "Unreleased" in `CHANGELOG.md` to the version and the date.
+2. Rename "Unreleased" in `CHANGELOG.md` to the version and the date. Write the part "In short" below it. It becomes the text of the release on GitHub.
 3. Run all tests: `npm test`, `npm run build && npm run test:e2e`, `npm run build:static && npm run test:static`, `npm run build:hosted && npm run test:hosted`, and with a 5etools copy `npm run test:realdata`.
 4. Build the packages: `node scripts/package-portable.mjs` and `node scripts/package-site.mjs`. They are in `release/`.
 5. Make sure that the packages have the correct README. Start the portable package once from a new folder. Open the static edition once in a 5etools site.

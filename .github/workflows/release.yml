@@ -36,10 +36,17 @@ jobs:
       # The page has only files of the Ledger. package-site.mjs stops when a file could replace one of the 5etools site.
       - name: Build the zip of the static edition
         run: npm run build:static && node scripts/package-site.mjs
+      # The part "In short" of the version in CHANGELOG.md. The step stops when the tag has no section there.
+      - name: Write the release notes
+        run: |
+          awk -v v="${GITHUB_REF_NAME#v}" '/^## /{on = ($2 == v); next} on && /^\*\*(Added|New|Changed|Fixed)/{exit} on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md
+          test "v$(jq -r .version package.json)" = "$GITHUB_REF_NAME"
+          echo "All changes: https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md" >> notes.md
       - uses: softprops/action-gh-release@v3
         with:
           files: release/*.zip
-          generate_release_notes: true
+          body_path: notes.md
 
   image:
     name: Docker image (amd64, arm64)

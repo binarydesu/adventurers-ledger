@@ -21,5 +21,5 @@ The owner confirmed the plan. The party backup and the zip in the release are bu
 
 1. Fix bugs only, until the release.
 2. The owner runs `npm run test:realdata` with their own 5etools copy.
-3. Set the version and the date in `CHANGELOG.md`. The owner says yes to the merge and to the tag.
+3. The version and `CHANGELOG.md` are ready. On the day of the release, check the date there. The owner says yes to the merge and to the tag `v0.4.0`. The tag starts `release.yml`.
 4. After 0.4.0: the game evening, the Dockerfile for a build at home, and smaller parts of `shared/engine/evaluate.js`.
