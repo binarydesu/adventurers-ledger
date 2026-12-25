@@ -16,11 +16,6 @@ const SUBTYPES = new Map([
 	["species", ["race"]], ["background", ["background"]], ["feat", ["feat"]],
 ]);
 
-/** The spent uses of a counter. The state can have more than there are, for example after a lost level. */
-export function spentUses (char, counter) {
-	return Math.max(0, Math.min(counter.max, Math.trunc(Number(char.state?.resourcesUsed?.[counter.id])) || 0));
-}
-
 /** `system.uses` of an item for a counter. */
 export function usesField (counter, spent) {
 	return {max: String(counter.max), spent, recovery: (RECOVERY.get(counter.recharge) || []).map(r => ({...r}))};

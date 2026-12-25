@@ -239,7 +239,7 @@ export function countersNamed (counters, name, {part = false} = {}) {
 
 /** The spent uses of a counter, never more than it has. A counter without a limit spends nothing. */
 export function spentUses (state, counter) {
-	return counter.unlimited ? 0 : Math.min(counter.max, Math.max(0, state?.resourcesUsed?.[counter.id] || 0));
+	return counter.unlimited ? 0 : Math.min(counter.max, Math.max(0, Math.trunc(Number(state?.resourcesUsed?.[counter.id])) || 0));
 }
 
 /** How many uses of a counter are left. */

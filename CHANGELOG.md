@@ -21,6 +21,7 @@
 - A character with "Unarmored Defense" from two classes uses only the one that came first.
 - The two-handed damage of a monk weapon uses the martial arts die when it is better.
 - In the 2014 rules, two classes with Channel Divinity share one counter with the highest number of uses.
+- When two origins give the same spell, each one has its own counter for the free uses. A list of spells that shares its uses has one counter.
 - In the 2024 rules, level 19 offers the other feats beside the epic boons. An "Ability Score Improvement" at character level 19 or higher also offers epic boons.
 - The prerequisite of a feat uses the ability scores that the character has before the feat. The feat itself, items, active effects and later levels no longer count, so the sheet can show a new warning.
 - An option that opens a list of its own keeps its choices when you remove another option. Choose again once in such a list: the app does not take over the old choice.
