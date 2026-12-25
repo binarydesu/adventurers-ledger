@@ -1,7 +1,7 @@
 // What an optional feature gives only in its text. 5etools has fields for proficiencies, resistances and senses, but
 // homebrew often leaves them empty and writes "You have proficiency in the Stealth skill". This module reads a small
 // set of fixed sentences. A sentence with another form gives nothing: a missing bonus is better than a wrong one.
-import {SKILLS, stripTags} from "../util.js";
+import {ABILITIES, SKILLS, stripTags} from "../util.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 const NUMBERS = new Map(["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"].map((w, i) => [w, i + 1]));
@@ -116,4 +116,23 @@ export function textGrants (ent) {
 	hit = {first, again, times};
 	cache.set(ent, hit);
 	return hit;
+}
+
+const ABILITY_BONUS = /^(?:(?:while|when) [^,]{1,100}, )?your (strength|dexterity|constitution|intelligence|wisdom|charisma)(?: score)? increases by (\w+), to a maximum of (\d+)(?=[.,]| while |$)/i;
+/**
+ * The maximum that the text of an item names for its bonus to an ability score, for example "Your Strength score
+ * increases by 2, to a maximum of 20." The data has no field for it. Infinity when no sentence has this form.
+ */
+export function abilityMaximum (entries, ability, amount) {
+	const found = [];
+	const walk = (node, depth) => {
+		if (typeof node === "string") {
+			for (const line of sentences(node)) {
+				const m = ABILITY_BONUS.exec(line);
+				if (m && ABILITIES.find(ab => lc(m[1]).startsWith(ab)) === ability && numberOf(m[2]) === amount) found.push(Number(m[3]));
+			}
+		} else if (node && typeof node === "object" && depth < 8) for (const child of Object.values(node)) walk(child, depth + 1);
+	};
+	walk(entries, 0);
+	return found.length ? Math.max(...found) : Infinity;
 }
