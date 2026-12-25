@@ -5,7 +5,7 @@ import {parseUid} from "../util.js";
 import {getAnyItem} from "./data-index.js";
 import {resolveItem} from "./items.js";
 import {isContainerItem, removeEntries} from "./bags.js";
-import {chargeId} from "./charges.js";
+import {chargeId} from "./counters.js";
 import {newItemId} from "./item-id.js";
 
 const MAX_PARTS = 60;

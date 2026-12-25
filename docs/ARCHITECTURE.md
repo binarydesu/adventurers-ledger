@@ -54,6 +54,9 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   A new rule in the engine therefore appears in every part of the interface without extra code.
 - `text-grants.js` reads what an optional feature gives only in its text, such as "You have proficiency in the Stealth
   skill". It knows whole sentences with a fixed form. A field of the data always counts before the text.
+- `counters.js` has all sources of the counters, such as rages and the charges of a wand. `buildCounters` gets plain
+  values and returns the list for `sheet.resources`. `counterOwner` says what the id of a counter belongs to. ADR 0003
+  tells why these ids must stay the same.
 - `species.js` finds a species that the player builds from a list of traits. The engine then opens the Pool
   `species:traits`. The Pools `extra:options` and `extra:feats` are for what the DM gives. They have
   `optional`, so they are never an open Decision.
