@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+**Fixed**
+
+- A feat that the DM gives now opens its list of options, and you can choose from it. The same is true for a feat that an optional feature gives.
+- A second class without spell slots at its level no longer lowers the spell slots of a multiclass character, for example paladin 5 with ranger 1 in the 2014 rules. In a 2024 character, a 2014 class without spell slots at its level no longer adds slots.
+- A magic item that you use now gives its immunities to damage and conditions. The sheet, the print view, the PDF and the Foundry export show them. The print view did not show any immunities before.
+- A class that gives weapons by property now gives the proficiency with each of the properties, and with simple and martial weapons if it names both.
+
 ## 0.4.0 (2026-12-25)
 
 **In short**
