@@ -11,12 +11,14 @@
 **Fixed**
 
 - A feat that the DM gives now opens its list of options, and you can choose from it. The same is true for a feat that an optional feature gives.
+- An optional feature from the part "From your DM" now opens its own list of options and its choice of a feat.
 - A second class without spell slots at its level no longer lowers the spell slots of a multiclass character, for example paladin 5 with ranger 1 in the 2014 rules. In a 2024 character, a 2014 class without spell slots at its level no longer adds slots.
 - A magic item that you use now gives its immunities to damage and conditions. The sheet, the print view, the PDF and the Foundry export show them. The print view did not show any immunities before.
 - A class that gives weapons by property now gives the proficiency with each of the properties, and with simple and martial weapons if it names both.
 - The order of the inventory no longer changes an ability score. The bonuses of items count first, then the highest fixed score. A bonus stops at the maximum that the text of the item names.
 - An item that sets a speed, gives a speed as fast as walking, or adds to another speed than walking now changes the sheet. The sheet shows this speed all the time, also when the item gives it only for a time.
 - An item bonus to ability checks now counts for the initiative.
+- The thri-kreen and the autognome have their natural armor. The same is true for each species whose text writes "Armor Class" in full.
 - Natural armor also counts beside worn armor when the text of the species allows it.
 - A character with "Unarmored Defense" from two classes uses only the one that came first.
 - The two-handed damage of a monk weapon uses the martial arts die when it is better.

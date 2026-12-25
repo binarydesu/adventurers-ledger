@@ -32,3 +32,4 @@ Result: `sheet.speed` has `canHover: 30`.
 
 - This finding comes from the work on ticket 06.
 - Done: the engine reads only walking, burrowing, climbing, flying and swimming. Other fields of `speed` have no effect.
+- The data check already removes `canHover` from loaded data. The fault did not occur in the app, only in the engine alone.
