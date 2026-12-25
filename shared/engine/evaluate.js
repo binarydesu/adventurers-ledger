@@ -1811,9 +1811,12 @@ export class Evaluation {
 			if (!this.prof.armor.has({LA: "light", MA: "medium", HA: "heavy"}[t]) && !armor.item.grantsProficiency) this.warn("warn.armorProficiency", {item: armor.item.name});
 		} else {
 			candidates.push({label: "unarmored", value: 10 + this.mod.dex + shieldBonus + otherBonus + flat});
+			// Nobody gets "Unarmored Defense" again from another class. The features stand in the order of the levels.
+			const isDefense = n => lc(n.name) === "unarmored defense";
+			const firstDefense = this.named.find(n => n.origin === "class" && isDefense(n));
 			for (const rule of AC_FORMULAS) {
 				const hit = this.named.find(n => matchesRule(rule, {name: n.name, cls: n.cls, ruleset: this.ruleset, origin: n.origin}));
-				if (!hit) continue;
+				if (!hit || (isDefense(hit) && hit !== firstDefense)) continue;
 				if (!rule.shield && shield) continue;
 				const v = rule.base + rule.abilities.reduce((a, ab) => a + this.mod[ab], 0) + (rule.shield ? shieldBonus : 0) + otherBonus + flat;
 				candidates.push({label: rule.feature, value: v});
