@@ -1,6 +1,6 @@
 # Items that set a speed change nothing (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -37,3 +37,5 @@ Result: The speed stays 30 feet on foot, without flying.
 
 - This ticket comes from a review of all of `shared/engine/evaluate.js`.
 - The probe used synthetic data and is not in the repository. Nobody checked this with real data yet.
+- Done with the proposal of open point 1: `multiply` changes nothing. `equal` knows only "as fast as walking".
+- A fixed walking speed counts after the bonuses of features and items, and before own modifiers and effects.
