@@ -180,6 +180,7 @@
 
 **Fixed**
 
+- A homebrew subclass can list its always prepared spells by spell level, or without a level. The character now gets such a spell only when the class has slots of that level.
 - On a phone, a long spell name no longer lies on top of the next lines. The name has more space, and the time is in the second line.
 - A damaged link shows "Not found" with the menu. Before, the page kept an error, also after a reload.
 - The checks of homebrew files, of requests and of the texts in the server log are stricter. A request with a wrong type gets the answer "bad request".

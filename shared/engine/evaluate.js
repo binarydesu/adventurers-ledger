@@ -621,11 +621,14 @@ export class Evaluation {
 		if (!ability && (block.ability == null || block.ability === "inherit")) ability = this.classSpellAbility(origin);
 		const lvl = currentLevel ?? this.totalLevel;
 		const counted = countsAgainstKnown && alwaysPreparedClass;
+		const slotLevel = alwaysPreparedClass ? this.slotLevelOf(alwaysPreparedClass) : null;
 		const handleList = (list, kind, lvlKey, uses) => {
 			const slots = withSlots && kind === "innate" && Boolean(uses?.per) && uses.per !== "resource";
 			(Array.isArray(list) ? list : []).forEach((sp, i) => {
 				if (typeof sp === "string") {
 					const {ent, key, name, source} = this.findSpell(sp);
+					// A list without class levels: a class prepares a spell only when it has slots of the level of the spell.
+					if (kind === "prepared" && lvlKey === "_" && slotLevel !== null && ent?.level > slotLevel) return;
 					if (!ent && kind !== "expanded") this.missingSpell({key, name, source, origin, usage: grantUsage({kind, uses})});
 					this.spellGrants.push({key, name, source, kind, uses, slots, ability, origin, minLevel: lvlKey, alwaysPreparedClass, cantrip: sp.includes("#c")});
 					if (counted && kind === "known") this.reserveKnown(alwaysPreparedClass, 1);
@@ -651,13 +654,14 @@ export class Evaluation {
 				}
 			});
 		};
-		// "s1".."s9" keys (expanded lists) are spell levels: the class's slot levels limit them later.
-		const levelOk = k => k === "_" || /^s\d$/.test(k) || Number(k) <= lvl;
+		// "s1".."s9" keys are spell levels: the spells come when the class has slots of this level. `spellListOptions` limits
+		// the expanded lists, because a spell scroll needs the whole list.
+		const levelOk = (k, kind) => k === "_" || (/^s\d$/.test(k) ? kind === "expanded" || slotLevel === null || Number(k.slice(1)) <= slotLevel : Number(k) <= lvl);
 		for (const kind of ["known", "prepared", "expanded"]) {
 			const byLevel = block[kind];
 			if (!byLevel) continue;
 			for (const [k, list] of Object.entries(byLevel)) {
-				if (!levelOk(k)) continue;
+				if (!levelOk(k, kind)) continue;
 				if (Array.isArray(list)) handleList(list, kind, k);
 				else if (list && typeof list === "object") {
 					for (const [sub, sublist] of Object.entries(list)) handleList(sublist, kind, `${k}${sub === "_" ? "" : `-${sub}`}`);
@@ -666,7 +670,7 @@ export class Evaluation {
 		}
 		if (block.innate) {
 			for (const [k, byFreq] of Object.entries(block.innate)) {
-				if (!levelOk(k)) continue;
+				if (!levelOk(k, "innate")) continue;
 				if (Array.isArray(byFreq)) {
 					handleList(byFreq, "innate", k, {will: true});
 					continue;
@@ -683,6 +687,22 @@ export class Evaluation {
 		// The question for the ability names the spells that it is for.
 		const asked = this.choices.find(c => c.id === abilityId);
 		if (asked) asked.spells = [...new Set(this.spellGrants.slice(firstGrant).filter(g => !g.viaAll).map(g => g.name))];
+	}
+
+	/** The class or its subclass, whichever has the spellcasting, or null. */
+	casterOf (ck) {
+		const cls = this.idx.classes.get(ck);
+		const sc = this.subclassByClass.get(ck)?.sc;
+		return cls?.casterProgression ? cls : sc?.casterProgression ? sc : null;
+	}
+
+	/** The highest level of the spell slots that a class has at its level. 0: no slots yet. null: no spellcasting, or no table of slots. */
+	slotLevelOf (ck) {
+		const src = this.casterOf(ck);
+		if (!src) return null;
+		const cl = this.classLevels.get(ck) || 0;
+		if (src.casterProgression === "pact") return pactSlotsAt(this.idx.classes.get(ck), cl)?.level ?? null;
+		return slotRowAt(src, cl)?.reduce((max, n, i) => (n > 0 ? i + 1 : max), 0) ?? null;
 	}
 
 	/**
@@ -1884,7 +1904,7 @@ export class Evaluation {
 			const cls = this.idx.classes.get(ck);
 			const cl = this.classLevels.get(ck);
 			const sc = this.subclassByClass.get(ck)?.sc;
-			const src = cls.casterProgression ? cls : sc?.casterProgression ? sc : null;
+			const src = this.casterOf(ck);
 			if (!src) continue;
 			const progression = src.casterProgression;
 			const ability = src.spellcastingAbility || cls.spellcastingAbility || "int";
@@ -1904,19 +1924,9 @@ export class Evaluation {
 			if (Array.isArray(src.spellsKnownProgressionFixed)) book = src.spellsKnownProgressionFixed.slice(0, cl).reduce((a, b) => a + (Number(b) || 0), 0);
 
 			const ownSlots = slotRowAt(src, cl);
-			let maxLevel = 0;
-			if (progression === "pact") {
-				const p = pactSlotsAt(cls, cl);
-				if (p) {
-					pact = p;
-					maxLevel = p.level;
-				}
-			} else {
-				ownSlots?.forEach((n, i) => {
-					if (n > 0) maxLevel = i + 1;
-				});
-				casters.push({ck, progression, cl, ownSlots});
-			}
+			const maxLevel = this.slotLevelOf(ck) || 0;
+			if (progression === "pact") pact = pactSlotsAt(cls, cl) || pact;
+			else casters.push({ck, progression, cl, ownSlots});
 			// No spellcasting yet at this class level (2014 paladin and ranger at level 1).
 			if (!maxLevel && !cantrips) continue;
 			if (!maxLevel) {
