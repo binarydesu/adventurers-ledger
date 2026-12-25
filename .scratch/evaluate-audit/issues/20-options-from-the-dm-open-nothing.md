@@ -1,6 +1,6 @@
 # An option from the DM opens no Pool and no feat choice (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -34,3 +34,5 @@ case for feats.
 2026-12-25:
 
 - This finding comes from the work on ticket 01, by reading the code. Reproduce it first.
+- Done: the fault occurred as described. An option from the DM now uses the same code as an option of a class.
+- The Pool has the same id in both cases, so an Answer stays when the option moves from the DM to a class.
