@@ -12,6 +12,7 @@ import {buildMonsterStat, monsterListRows, speedNumbers} from "./monster-stat.js
 import {buildGameTables, levelXp} from "./game-tables.js";
 import {missingCoreValues} from "../../shared/engine/core-values.js";
 import {checkData, plainName} from "../../shared/engine/data-check.js";
+import {sourceOf} from "../../shared/engine/data-index.js";
 
 const STRIP_PROPS = new Set([
 	"page", "otherSources", "referenceSources", "additionalSources", "hasFluff", "hasFluffImages", "fluff",
@@ -183,7 +184,7 @@ function editionOf (ent) {
 	return null;
 }
 
-function buildSources ({lists, monsters = [], monsterSources = [], books, adventures, brews}) {
+function buildSources ({lists, variants = [], monsters = [], monsterSources = [], books, adventures, brews}) {
 	const meta = new Map();
 	for (const b of books || []) meta.set(lc(b.id), {name: b.name, group: b.group || "supplement", published: b.published || null});
 	for (const a of adventures || []) meta.set(lc(a.id), {name: a.name, group: "adventure", published: a.published || null});
@@ -197,17 +198,21 @@ function buildSources ({lists, monsters = [], monsterSources = [], books, advent
 	}
 
 	const stats = new Map();
-	for (const [type, list] of Object.entries(lists)) {
+	const add = (type, list) => {
 		for (const ent of list) {
-			if (!ent?.source) continue;
-			const id = String(ent.source);
+			const source = sourceOf(type, ent);
+			if (!source) continue;
+			const id = String(source);
 			const st = stats.get(lc(id)) || {id, counts: {}, editions: {2014: 0, 2024: 0}};
 			st.counts[type] = (st.counts[type] || 0) + 1;
 			const ed = editionOf(ent);
 			if (ed) st.editions[ed]++;
 			stats.set(lc(id), st);
 		}
-	}
+	};
+	for (const [type, list] of Object.entries(lists)) add(type, list);
+	// A source with magic variants only is listed too, as one with monsters only.
+	add("magicvariant", variants.filter(v => !stats.has(lc(sourceOf("magicvariant", v)))));
 
 	// A source with monsters only is listed too: otherwise no block and no import could reach its monsters.
 	for (const m of monsters) {
@@ -445,7 +450,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 	// source (known by name, or present in the loaded data) is ignored, so a brew can never replace
 	// official entries - even if it was uploaded before the official data was available.
 	const official = new Set(Object.keys(SOURCE_NAMES).map(lc));
-	for (const list of Object.values(raw)) for (const ent of list) if (typeof ent.source === "string") official.add(lc(ent.source));
+	for (const [prop, list] of Object.entries(raw)) for (const ent of list) if (typeof sourceOf(prop, ent) === "string") official.add(lc(sourceOf(prop, ent)));
 	for (const b of books?.book || []) if (typeof b?.id === "string") official.add(lc(b.id));
 	for (const a of adventures?.adventure || []) if (typeof a?.id === "string") official.add(lc(a.id));
 	const safeBrews = [];
@@ -467,7 +472,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 		brewImages.localize(brew.data);
 		for (const prop of Object.keys(raw)) {
 			const list = brew.data?.[prop];
-			if (Array.isArray(list)) push(prop, list.filter(e => e && ownSet.has(lc(e.source))), brew.id);
+			if (Array.isArray(list)) push(prop, list.filter(e => e && ownSet.has(lc(sourceOf(prop, e)))), brew.id);
 		}
 		safeBrews.push(brew);
 	}
@@ -585,6 +590,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 		monsters,
 		monsterSources,
 		lists: {class: out.class, subclass: out.subclass, race: out.race.concat(out.subrace), background: out.background, feat: out.feat, optionalfeature: out.optionalfeature, spell: out.spell, item: out.item.concat(out.baseitem)},
+		variants: out.magicvariant,
 		books: books?.book,
 		adventures: adventures?.adventure,
 		brews,
@@ -732,7 +738,10 @@ function applyContentPolicy (out, policy) {
 		if (!Array.isArray(list)) continue;
 		const kind = prop === "subrace" ? "race" : prop === "itemGroup" ? "item" : prop;
 		const kept = list.filter(e => {
-			if (!e || typeof e !== "object" || typeof e.source !== "string") return true;
+			if (!e || typeof e !== "object") return true;
+			// A magic variant can name two sources. The item shows the one in `inherits`.
+			if (kind === "magicvariant" && typeof e.inherits?.source === "string" && !policy.allowSource(e.inherits.source)) return false;
+			if (typeof e.source !== "string") return true;
 			if (!policy.allowSource(e.source)) return false;
 			if (policy.blocks(kind, e)) return false;
 			// A blocked base species also hides its subraces and lineages.

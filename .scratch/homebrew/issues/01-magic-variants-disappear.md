@@ -1,6 +1,6 @@
 # Magic variants of a homebrew can disappear (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -36,3 +36,5 @@ index already reads `inherits.source`.
 2026-12-25:
 
 - This finding comes from the work on ticket `.scratch/evaluate-audit/issues/03-item-immunities-are-missing.md`.
+- The check of an upload dropped these variants too, so the stored files do not have them. Upload such a file again.
+- `sourceOf` in `shared/engine/data-index.js` gives the source. A block of a source now also hides its magic variants.

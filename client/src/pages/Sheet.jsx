@@ -33,6 +33,7 @@ import {moveEntry, removeEntries, setBagMark, canMoveEntry} from "@shared/engine
 import {unpackEntry} from "@shared/engine/packs.js";
 import {editEntry, ownEntry} from "@shared/engine/own-items.js";
 import {resolveItem} from "@shared/engine/items.js";
+import {variantKey} from "@shared/engine/data-index.js";
 import {ItemDialog} from "../components/ItemDialog.jsx";
 import {BagDrag} from "../components/BagDrag.jsx";
 import {ActionsPanel, originGroup} from "../components/ActionsPanel.jsx";
@@ -446,7 +447,7 @@ function InventoryTab ({char, sheet, update, change, setState, canEditState, rea
 			<div className="row mt">
 				<select value={variant.v} onChange={e => setVariant({...variant, v: e.target.value})} aria-label={t("sheet.magicVariant")}>
 					<option value="">{t("sheet.magicVariant")}</option>
-					{variants.map(v => <option key={entKey(v.name, v.inherits?.source || v.source || "DMG")} value={entKey(v.name, v.inherits?.source || v.source || "DMG")}>{v.name}</option>)}
+					{variants.map(v => <option key={variantKey(v)} value={variantKey(v)}>{v.name}</option>)}
 				</select>
 				<select value={variant.base} onChange={e => setVariant({...variant, base: e.target.value})} aria-label="Base item">
 					<option value="">Base item</option>

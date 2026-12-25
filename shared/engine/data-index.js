@@ -29,6 +29,15 @@ export function parseSubclassFeatureRef (ref) {
 export const classFeatureId = f => `${lc(f.name)}|${lc(f.className)}|${lc(f.classSource)}|${f.level}|${lc(f.source)}`;
 export const subclassFeatureId = f => `${lc(f.name)}|${lc(f.className)}|${lc(f.classSource)}|${lc(f.subclassShortName)}|${lc(f.subclassSource)}|${f.level}|${lc(f.source)}`;
 
+/** The source that an entry belongs to. Most magic variants name it only in `inherits`. */
+export function sourceOf (kind, ent) {
+	const inherited = kind === "magicvariant" ? ent?.inherits?.source : null;
+	return ent?.source ?? (typeof inherited === "string" ? inherited : null);
+}
+
+/** The key of a magic variant. Characters and treasure store it. */
+export const variantKey = v => entKey(v.name, v.inherits?.source || v.source || "DMG");
+
 function mapBy (list, keyFn) {
 	const m = new Map();
 	for (const e of list || []) {
@@ -57,7 +66,7 @@ export function createIndex (bundle) {
 		items: mapBy(bundle.item, e => entKey(e.name, e.source)),
 		baseitems: mapBy(bundle.baseitem, e => entKey(e.name, e.source)),
 		itemGroups: mapBy(bundle.itemGroup, e => entKey(e.name, e.source)),
-		magicvariants: mapBy(bundle.magicvariant, e => entKey(e.name, e.inherits?.source || e.source || "DMG")),
+		magicvariants: mapBy(bundle.magicvariant, variantKey),
 		languages: mapBy(bundle.language, e => entKey(e.name, e.source)),
 		conditions: mapBy([...(bundle.condition || []), ...(bundle.status || [])], e => entKey(e.name, e.source)),
 		actions: bundle.action || [],

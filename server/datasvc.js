@@ -9,6 +9,7 @@ import {oneLine, quoted} from "./http.js";
 import {newId} from "./store.js";
 import {SOURCE_NAMES} from "../shared/source-names.js";
 import {SOURCE_ID_RE} from "../shared/engine/sources.js";
+import {sourceOf} from "../shared/engine/data-index.js";
 import {assertAllowedHost as guardAllowedHost} from "./data/net-guard.js";
 
 /** Source ids that are always treated as official, even before any data was loaded. */
@@ -366,9 +367,10 @@ export class DataService {
 		let count = 0;
 		// Entries without a usable name, or with a source that `_meta.sources` does not have.
 		const leftOut = {n: 0, names: []};
+		const isOwn = source => typeof source === "string" && ids.has(source.toLowerCase());
 		for (const prop of BREW_PROPS) {
 			if (!Array.isArray(json[prop])) continue;
-			const list = json[prop].filter(e => e && typeof e === "object" && !Array.isArray(e) && typeof e.name === "string" && e.name.length <= 200 && typeof e.source === "string" && ids.has(e.source.toLowerCase()));
+			const list = json[prop].filter(e => e && typeof e === "object" && !Array.isArray(e) && typeof e.name === "string" && e.name.length <= 200 && isOwn(sourceOf(prop, e)));
 			if (list.length) clean[prop] = list.slice(0, 5000);
 			count += list.length;
 			leftOut.n += json[prop].length - list.length;
