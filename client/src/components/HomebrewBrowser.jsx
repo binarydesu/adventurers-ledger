@@ -188,7 +188,7 @@ export function HomebrewBrowser ({repo, texts, installedSources, upload, finish,
 		</Modal> : null}
 		{summary.length ? <ul className="small list-plain mb alert alert-info" role="status">{summary.map((line, i) => <li key={i}>{line}</li>)}</ul> : null}
 		{log.length ? <ul className="small list-plain mb" role="status">{log.slice(-4).map((l, i) => <li key={i}>{l}</li>)}</ul> : null}
-		<FilterList rows={rows} filters={filters} initialSort="-modified" detailBelow
+		<FilterList rows={rows} filters={filters} initialSort="-modified" detailBelow random={false}
 			columns={[
 				{id: "name", label: t("filter.col.name")},
 				{id: "author", label: t("brew.col.author"), className: "hide-sm"},
