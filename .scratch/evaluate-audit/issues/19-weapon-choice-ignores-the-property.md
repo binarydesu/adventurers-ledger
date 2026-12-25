@@ -1,6 +1,6 @@
 # A weapon choice offers weapons that the text does not allow (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -35,3 +35,5 @@ Result: The list has all martial weapons.
 2026-12-25:
 
 - This finding comes from the work on ticket 04.
+- Done: one function decides for a grant and for a choice. A property with "!", "melee weapon" and "ranged weapon" count.
+- An Answer from before stays in the list of its choice, as with weapon masteries.
