@@ -1,9 +1,10 @@
 // Renders 5etools "entries" (strings with {@tag} markup and typed entry objects) as React elements.
 // Never uses innerHTML: all data (including homebrew) is rendered as text nodes.
 import {imageUrl} from "@backend";
-import {Fragment} from "react";
+import {Fragment, createContext, useContext} from "react";
 import {useApp} from "../lib/app.jsx";
 import {tagDisplayText, entKey, parseUid} from "@shared/util.js";
+import {nextTrail} from "../lib/ref-trail.js";
 import {getClassFeature, getSubclassFeature, getEntity} from "@shared/engine/data-index.js";
 
 const ENTITY_TAGS = {spell: "spell", item: "item", feat: "feat", condition: "condition", status: "condition", race: "race", background: "background", optfeature: "optionalfeature", class: "class"};
@@ -148,6 +149,15 @@ function Cell ({cell, ctx}) {
 	return <Entry entry={cell} ctx={ctx} />;
 }
 
+/** The features around an entry that a reference has opened, from outside to inside. */
+const Trail = createContext([]);
+
+function NamedFeature ({feature, depth, ctx}) {
+	const trail = nextTrail(useContext(Trail), feature);
+	if (!trail) return <p>{feature.name}</p>;
+	return <Trail.Provider value={trail}><Entry entry={{type: "entries", name: feature.name, entries: feature.entries}} depth={Math.max(1, depth)} ctx={ctx} /></Trail.Provider>;
+}
+
 export function Entry ({entry, depth = 0, ctx}) {
 	const {idx} = useApp();
 	if (entry == null) return null;
@@ -197,13 +207,13 @@ export function Entry ({entry, depth = 0, ctx}) {
 		case "refClassFeature": case "refSubclassFeature": {
 			const f = entry.type === "refClassFeature" ? getClassFeature(idx, entry.classFeature) : getSubclassFeature(idx, entry.subclassFeature);
 			if (!f) return null;
-			return <Entry entry={{type: "entries", name: f.name, entries: f.entries}} depth={Math.max(1, depth)} ctx={ctx} />;
+			return <NamedFeature feature={f} depth={depth} ctx={ctx} />;
 		}
 		case "refOptionalfeature": {
 			const {key} = parseUid(entry.optionalfeature, "PHB");
 			const f = idx?.optionalfeatures.get(key);
 			if (!f) return <p>{tagDisplayText("optfeature", entry.optionalfeature)}</p>;
-			return <Entry entry={{type: "entries", name: f.name, entries: f.entries}} depth={Math.max(1, depth)} ctx={ctx} />;
+			return <NamedFeature feature={f} depth={depth} ctx={ctx} />;
 		}
 		case "abilityDc":
 			return <p className="rd__ability-formula"><b>{name} save DC</b> = 8 + your proficiency bonus + your {(entry.attributes || []).join(" or ")} modifier</p>;

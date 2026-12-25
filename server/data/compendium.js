@@ -50,8 +50,15 @@ function ownVariant (raw, out) {
 	if (!raw._copy) return out;
 	const kept = {...out, name: raw.name, source: raw.source};
 	if (raw.source === undefined) delete kept.source;
+	if (raw._brew) kept._brew = raw._brew;
 	if (out.inherits && typeof out.inherits === "object" && !Array.isArray(out.inherits)) kept.inherits = {...out.inherits, source: raw.inherits?.source || raw.source};
 	return kept;
+}
+
+/** A magic variant of a brew. The item shows the source in `inherits`, so this is a source of the same file too. */
+function variantOfBrew (v, own) {
+	const source = v.inherits?.source;
+	return source == null || own.has(lc(source)) ? v : {...v, inherits: {...v.inherits, source: v.source}};
 }
 
 // --- Subraces (port of 5etools Renderer.race._getMergedSubrace, MIT) ---------------------------------
@@ -469,6 +476,10 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 	for (const b of books?.book || []) if (typeof b?.id === "string") official.add(lc(b.id));
 	for (const a of adventures?.adventure || []) if (typeof a?.id === "string") official.add(lc(a.id));
 	const safeBrews = [];
+	const ownSources = new Map(); // id of a brew -> its sources
+	/** An entry that comes from a brew entry, such as a version of it. It has a source of the same file, and it stays marked. */
+	const fromBrew = (child, {_brew, source}) => (_brew ? {...child, _brew, source: ownSources.get(_brew)?.has(lc(child.source)) ? child.source : source} : child);
+	const copiesOf = (list, ...rest) => resolveCopies(list, ...rest).map((e, i) => (list[i]._brew && e !== list[i] ? {...e, _brew: list[i]._brew, source: list[i].source} : e));
 	const clashes = new Map();
 	const brewImages = new BrewImages(imageHosts);
 	const brewFluff = prop => safeBrews.flatMap(b => {
@@ -484,10 +495,11 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 			continue;
 		}
 		const ownSet = new Set(own);
+		ownSources.set(brew.id, ownSet);
 		brewImages.localize(brew.data);
 		for (const prop of Object.keys(raw)) {
 			const list = brew.data?.[prop];
-			if (Array.isArray(list)) push(prop, list.filter(e => e && ownSet.has(lc(sourceOf(prop, e)))), brew.id);
+			if (Array.isArray(list)) push(prop, list.filter(e => e && ownSet.has(lc(sourceOf(prop, e)))).map(e => (prop === "magicvariant" ? variantOfBrew(e, ownSet) : e)), brew.id);
 		}
 		safeBrews.push(brew);
 	}
@@ -495,17 +507,17 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 
 	// --- _copy resolution
 	const out = {};
-	out.class = resolveCopies(raw.class, idNameSource, copyNameSource, warnings);
-	out.subclass = resolveCopies(raw.subclass, idSubclass, copySubclass, warnings);
-	out.classFeature = resolveCopies(raw.classFeature, idClassFeature, c => idClassFeature(c), warnings);
-	out.subclassFeature = resolveCopies(raw.subclassFeature, idSubclassFeature, c => idSubclassFeature(c), warnings);
+	out.class = copiesOf(raw.class, idNameSource, copyNameSource, warnings);
+	out.subclass = copiesOf(raw.subclass, idSubclass, copySubclass, warnings);
+	out.classFeature = copiesOf(raw.classFeature, idClassFeature, c => idClassFeature(c), warnings);
+	out.subclassFeature = copiesOf(raw.subclassFeature, idSubclassFeature, c => idSubclassFeature(c), warnings);
 	for (const prop of ["background", "feat", "optionalfeature", "spell", "item", "baseitem", "itemGroup", "language", "condition", "status", "disease", "sense", "skill", "action"]) {
-		out[prop] = resolveCopies(raw[prop], idNameSource, copyNameSource, warnings);
+		out[prop] = copiesOf(raw[prop], idNameSource, copyNameSource, warnings);
 	}
 	// Expand `_versions` (e.g. "Magic Initiate; Wizard") for entity types that use them.
 	for (const prop of ["feat", "background", "optionalfeature"]) {
 		const extra = [];
-		for (const ent of out[prop]) for (const ver of expandVersions(ent, warnings)) extra.push(ver);
+		for (const ent of out[prop]) for (const ver of expandVersions(ent, warnings)) extra.push(fromBrew(ver, ent));
 		out[prop] = out[prop].map(e => {
 			const c = {...e};
 			delete c._versions;
@@ -518,8 +530,8 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 	out.magicvariant = resolveCopies(raw.magicvariant, idVariant, copyNameSource, warnings).map((v, i) => ownVariant(raw.magicvariant[i], v));
 
 	// --- Races: _copy, versions, subraces
-	const racesResolved = resolveCopies(raw.race, idNameSource, copyNameSource, warnings).map(applyLegacyLineage);
-	const subracesResolved = resolveCopies(raw.subrace, idSubrace, copySubrace, warnings);
+	const racesResolved = copiesOf(raw.race, idNameSource, copyNameSource, warnings).map(applyLegacyLineage);
+	const subracesResolved = copiesOf(raw.subrace, idSubrace, copySubrace, warnings);
 	const subracesByRace = new Map();
 	for (const sr of subracesResolved) {
 		const k = `${lc(sr.raceName)}|${lc(sr.raceSource)}`;
@@ -530,7 +542,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 	const subraceList = [];
 	for (const race of racesResolved) {
 		const k = idNameSource(race);
-		const subs = (subracesByRace.get(k) || []).concat(race.subraces || []);
+		const subs = (subracesByRace.get(k) || []).concat((race.subraces || []).map(sr => fromBrew(sr, race)));
 		const base = {...race};
 		delete base.subraces;
 		if (subs.length) {
@@ -545,7 +557,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 		}
 		raceList.push(strip(base));
 		for (const ver of expandVersions(race, warnings)) {
-			const v = {...ver};
+			const v = {...fromBrew(ver, race)};
 			delete v.subraces;
 			v._baseKey = k;
 			raceList.push(strip(v));
@@ -596,7 +608,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 			const own = new Set((brew.data?._meta?.sources || []).map(s => lc(s?.json)).filter(Boolean));
 			for (const m of brew.data?.monster || []) if (m && typeof m === "object" && own.has(lc(m.source))) monstersRaw.push({...m, _brew: brew.id});
 		}
-		monsters = resolveCopies(monstersRaw, idNameSource, copyNameSource, []);
+		monsters = copiesOf(monstersRaw, idNameSource, copyNameSource, []);
 	} catch (e) {
 		bestiaryError = e;
 	}
