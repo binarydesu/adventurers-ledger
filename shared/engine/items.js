@@ -72,6 +72,8 @@ function dataItem (idx, entry) {
 		merged.source = inh.source || variant.source || base.source;
 		merged._baseKey = entKey(base.name, base.source);
 		merged._variantKey = lc(entry.variant);
+		// What the data check found in the variant goes to the sheet, as for an item.
+		if (variant._check) merged._check = [...(base._check || []), ...variant._check];
 		merged.entries = [...(base.entries || []), ...(inh.entries || []).map(e => (typeof e === "string" ? e.replace(/\{=(\w+)\}/g, (m, k) => String(merged[k] ?? m)) : e))];
 		delete merged.namePrefix;
 		delete merged.nameSuffix;
