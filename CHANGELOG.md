@@ -30,6 +30,9 @@
 - In the 2024 rules, level 19 offers the other feats beside the epic boons. An "Ability Score Improvement" at character level 19 or higher also offers epic boons.
 - The prerequisite of a feat uses the ability scores that the character has before the feat. The feat itself, items, active effects and later levels no longer count, so the sheet can show a new warning.
 - An option that opens a list of its own keeps its choices when you remove another option. Choose again once in such a list: the app does not take over the old choice.
+- Magic variants of a homebrew, such as an own "+1 Weapon", no longer disappear when their source is only in `inherits`. Upload such a homebrew file again.
+- A blocked source now also hides its magic variants, also the official ones. A character that has such an item loses it, as with other blocked items. A homebrew with only magic variants is in the source list.
+- The data check also reads magic variants.
 - A homebrew subclass gives its features also at levels where the class has no place for them. The sheet names a feature whose level comes before the choice of the subclass.
 
 ## 0.4.0 (2026-12-25)
