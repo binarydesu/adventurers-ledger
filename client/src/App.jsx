@@ -11,6 +11,8 @@ import {EntityPopover} from "./components/EntityView.jsx";
 import {LoginPage, SetupPage, ForcePasswordPage} from "./pages/Auth.jsx";
 import {RosterPage} from "./pages/Roster.jsx";
 import {NewCharacterPage} from "./pages/NewCharacter.jsx";
+import {MoreMenu} from "./components/SheetTop.jsx";
+import {usePhone} from "./lib/narrow.js";
 import {BuilderPage} from "./pages/Builder.jsx";
 import {SheetPage} from "./pages/Sheet.jsx";
 import {LevelUpPage} from "./pages/LevelUp.jsx";
@@ -31,16 +33,10 @@ const NAV_ICONS = {roster: "sheet", parties: "users", tools: "search", homebrew:
 function Nav ({route}) {
 	const t = useT();
 	const {session, reloadSession, night, setNight, setDiceOpen, diceOpen, setIdx} = useApp();
+	const phone = usePhone();
 	const link = (href, name, label) => <a href={`#${href}`} className={route.name === name ? "active" : ""} aria-current={route.name === name ? "page" : undefined}><Icon name={NAV_ICONS[name]} size={16} /> {label}</a>;
-	return <nav className={`page__nav app-nav no-print${STATIC ? " app-nav--wrap" : ""}`}>
-		{link("/", "roster", t("nav.roster"))}
-		{link("/parties", "parties", t("nav.parties"))}
-		{IN_SITE ? null : link("/tools", "tools", t("nav.tools"))}
-		{STATIC ? null : link("/homebrew", "homebrew", t("nav.homebrew"))}
-		{HOSTED ? link("/data", "data", t("nav.data")) : null}
-		{session?.user?.role === "admin" ? <>{link("/users", "users", t("nav.users"))}{link("/admin", "admin", t("nav.admin"))}</> : null}
-		<span className="spacer" />
-		<button className="nav-btn" aria-expanded={diceOpen === "all"} onClick={() => setDiceOpen(diceOpen === "all" ? false : "all")}><DieIcon /> {t("nav.dice")}</button>
+	const admin = session?.user?.role === "admin" ? <>{link("/users", "users", t("nav.users"))}{link("/admin", "admin", t("nav.admin"))}</> : null;
+	const rest = <>
 		{IN_SITE ? null : <button className="nav-btn" onClick={() => setNight(!night)}>{night ? t("nav.day") : t("nav.night")}</button>}
 		{STATIC ? null : <><a href="#/account" className={route.name === "account" ? "active" : ""}>{session?.user?.username}</a>
 		<button className="nav-btn" onClick={async () => {
@@ -49,6 +45,19 @@ function Nav ({route}) {
 			await reloadSession();
 			navigate("/");
 		}}>{t("nav.logout")}</button></>}
+	</>;
+	// The server edition has too many entries for a phone, so the rare ones stand in a menu there.
+	const inMenu = phone && !STATIC;
+	return <nav className="page__nav app-nav no-print">
+		{link("/", "roster", t("nav.roster"))}
+		{link("/parties", "parties", t("nav.parties"))}
+		{IN_SITE ? null : link("/tools", "tools", t("nav.tools"))}
+		{STATIC ? null : link("/homebrew", "homebrew", t("nav.homebrew"))}
+		{HOSTED ? link("/data", "data", t("nav.data")) : null}
+		{inMenu ? null : admin}
+		<span className="spacer" />
+		<button className="nav-btn" aria-expanded={diceOpen === "all"} onClick={() => setDiceOpen(diceOpen === "all" ? false : "all")}><DieIcon /> {t("nav.dice")}</button>
+		{inMenu ? <MoreMenu name={t("nav.more")}>{admin}{rest}</MoreMenu> : rest}
 	</nav>;
 }
 

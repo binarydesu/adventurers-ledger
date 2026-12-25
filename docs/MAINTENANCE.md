@@ -143,7 +143,7 @@ The app depends on things that others change. These are the usual reasons for a 
 | A new book appears | A source shows only its id | Add it to `shared/source-names.js`. |
 | 5etools changes its page frame, scripts or styles | The static edition looks wrong or does not start | `client/ledger.html`, `client/public-static/css/ledger/site.css`, `site-content.js` |
 | 5etools changes or removes `lib/peerjs.js`, a new PeerJS version works in another way, or the PeerJS broker is down | No table opens. Characters still work. | `client/src/backend/static/peer.js` |
-| GitHub changes GitHub Pages or its actions | The workflow `pages.yml` fails. The old page stays online. | `.github/workflows/pages.yml` |
+| GitHub changes GitHub Pages or its actions | The last job of the workflow `ci.yml` fails. The old page stays online. | `.github/workflows/pages.yml` |
 | A linked GitHub repository moves or is gone | "Use GitHub" or the homebrew list fails. `npm run test:links` names the address. | Change the address in `client/src/lib/public-repos.js`. For the mirror, also change `docs/server/README.md`, `docker-compose.yml` and `portable/ledger.env.example`. |
 | D&D Beyond changes the official sheet | "Official sheet" refuses the file. `npm run test:sheet` fails. | Add an edition to `shared/sheet-template.js`. |
 | Foundry VTT or `dnd5e` changes its format | The import into Foundry fails or loses values | `shared/foundry.js`, and the steps in [FOUNDRY.md](FOUNDRY.md) |
@@ -206,7 +206,7 @@ The workflows in `.github/workflows` run only on GitHub. GitLab does not read th
 If you use the workflows on GitHub, know these things:
 
 - `ci.yml` starts on a push to the branch `main` and on each pull request.
-- `pages.yml` starts on a push to the branch `main`. It runs all tests, builds the hosted edition and puts it on GitHub Pages. When a test fails, the old page stays online. Before the first run, select **Settings > Pages > Source: GitHub Actions** in the repository. Without this setting, the last step fails.
+- `pages.yml` puts the hosted edition on GitHub Pages. `ci.yml` calls it after all tests, for the branch `main` only. The page is the build that the tests used. When a test fails, the old page stays online. Before the first run, select **Settings > Pages > Source: GitHub Actions** in the repository. Without this setting, the last step fails.
 - `release.yml` builds the portable package and the Docker image, but not the package of the static edition.
 
 ## Why it is built this way

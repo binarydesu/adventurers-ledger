@@ -44,6 +44,7 @@ export default {
 	"abilities.unusual": "Some scores are outside 3 to 18, the usual range for new characters. Check this with your DM.",
 	"abilities.rollFirst": "Roll the scores first.",
 	"account.language": "Language",
+	"nav.more": "More pages",
 	"nav.logout": "Sign out",
 	"nav.night": "Night mode",
 	"nav.day": "Day mode",
