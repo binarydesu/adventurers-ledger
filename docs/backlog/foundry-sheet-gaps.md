@@ -208,7 +208,7 @@ Add "New day" to the rest dialog.
 - A short rest does not change an item that recharges at dawn.
 - The spent charges stay with the item when it moves into a bag.
 
-**Start:** `evaluate.js` (`computeResources`, item loop near line 1123), `shared/character.js` (inventory entry and
+**Start:** `shared/engine/counters.js` (`buildCounters`, `itemCharges`), `shared/character.js` (inventory entry and
 `newState`), `Sheet.jsx` (`ResourcesPanel`, `InventoryTab`).
 
 **Data:** Yes. `data/items.json` has 2607 items. 293 have `charges`, and 267 of these also have `recharge`.
