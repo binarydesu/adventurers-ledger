@@ -68,3 +68,63 @@ test("formulas with another name still count beside Unarmored Defense", () => {
 	assert.deepEqual(labels(natural), ["Natural Armor", DEFENSE, "unarmored"]);
 	assert.equal(natural.value, 17);
 });
+
+const SCALES = "You have scales. When you aren't wearing armor, your AC is 13 + your Dexterity modifier.";
+const OVER = "You can use your natural armor to determine your AC if the armor you wear would leave you with a lower AC.";
+const lizard = (worn, extra = {}) => hero(["fighter|tst"], {}, {...LIZARD, ...wear(...worn), ...extra});
+
+test("natural armor counts beside worn armor when its text allows it", () => {
+	const index = withTrait([`${SCALES} ${OVER} A shield's benefits apply as normal while you use your natural armor.`]);
+	assert.equal(ac(lizard([]), index).value, 15);
+	const worn = ac(lizard(["leather armor|tst"]), index);
+	assert.deepEqual([worn.value, worn.label, worn.armor], [15, "Natural Armor", "Leather Armor"]);
+	assert.deepEqual(worn.candidates, [{label: "Natural Armor", value: 15}, {label: "Leather Armor", value: 13}]);
+	const better = ac(lizard(["chain mail|tst"]), index);
+	assert.deepEqual([better.value, better.label], [16, "Chain Mail"]);
+});
+
+test("natural armor whose text does not clearly allow worn armor works as before", () => {
+	for (const text of [
+		SCALES,
+		`${SCALES} You can't use your natural armor to determine your AC if the armor you wear would leave you with a lower AC.`,
+		`${SCALES} While you rage, you can use your natural armor to determine your AC if the armor you wear would leave you with a lower AC.`,
+		`${SCALES} You can use your natural armor to determine your AC if the armor you wear would leave you with a lower AC and is made of wood.`,
+		"Your shell gives you a base AC of 17. You can't wear light, medium, or heavy armor.",
+	]) assert.deepEqual(ac(lizard(["leather armor|tst"]), withTrait([text])).candidates, [{label: "Leather Armor", value: 13}], text);
+	assert.deepEqual(labels(ac(lizard(["leather armor|tst"]), withTrait([SCALES, OVER], "Thick Skin"))), ["Leather Armor"], "a trait with an unknown name");
+});
+
+test("the sentence can stand in its own paragraph and with tags", () => {
+	const tagged = OVER.replaceAll("AC", "{@variantrule Armor Class|XPHB|AC}");
+	for (const entries of [[SCALES, OVER], [SCALES, tagged], [SCALES, {type: "list", items: [OVER]}]]) assert.equal(ac(lizard(["leather armor|tst"]), withTrait(entries)).value, 15);
+	for (const bad of [null, 7, {}, [null, 5, {entries: 3}]]) assert.equal(ac(lizard(["leather armor|tst"]), withTrait(bad)).value, 13);
+});
+
+test("a shield counts once for each candidate", () => {
+	const index = withTrait([SCALES, OVER]);
+	assert.deepEqual(ac(lizard(["leather armor|tst", "shield|tst"]), index).candidates, [{label: "Natural Armor", value: 17}, {label: "Leather Armor", value: 15}]);
+});
+
+test("what needs or belongs to worn armor does not raise the natural armor", () => {
+	const index = withTrait([SCALES, OVER]);
+	index.optionalfeatures = new Map(idx.optionalfeatures).set("defense|hb", {name: "Defense", source: "HB", featureType: ["FS:F"], entries: ["Test."]});
+	index.items = new Map(idx.items)
+		.set("magic leather|hb", {name: "Magic Leather", source: "HB", type: "LA", ac: 11, armor: true, rarity: "rare", bonusAc: "+1"})
+		.set("bracers of defense|hb", {name: "Bracers of Defense", source: "HB", rarity: "rare", wondrous: true, reqAttune: true, bonusAc: "+2"});
+	const values = (worn, extra) => Object.fromEntries(ac(lizard(worn, extra), index).candidates.map(c => [c.label, c.value]));
+	const style = {pools: {"extra:options": ["defense|hb"]}};
+	assert.deepEqual(values(["leather armor|tst"], style), {"Leather Armor": 14, "Natural Armor": 15});
+	assert.deepEqual(values(["magic leather|hb"]), {"Magic Leather": 14, "Natural Armor": 15});
+	assert.deepEqual(values(["leather armor|tst", "bracers of defense|hb"]), {"Leather Armor": 13, "Natural Armor": 15});
+	assert.deepEqual(values(["leather armor|tst", "cloak of testing|tst"]), {"Leather Armor": 14, "Natural Armor": 16}, "a cloak helps both");
+	assert.deepEqual(values(["bracers of defense|hb"]), {unarmored: 14, "Natural Armor": 17});
+});
+
+test("the worn armor keeps its drawbacks while the natural armor counts", () => {
+	const strong = withTrait([SCALES.replace("13", "17"), OVER]);
+	const char = lizard(["chain mail|tst"]);
+	const {sheet} = evaluate({...char, levels: [{class: "wizard|tst", hp: null}]}, strong);
+	assert.deepEqual([sheet.ac.value, sheet.ac.label], [19, "Natural Armor"]);
+	assert.equal(sheet.speed.walk, 20, "too little Strength for the heavy armor");
+	assert.ok(evaluate({...char, levels: [{class: "wizard|tst", hp: null}]}, strong).warnings.some(w => w.key === "warn.armorProficiency"));
+});

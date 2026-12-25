@@ -1,6 +1,6 @@
 # Natural armor does not count when the character wears armor (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -33,3 +33,5 @@ Result: Armor class 13. Without the leather armor, it is 15.
 
 - This ticket comes from a review of all of `shared/engine/evaluate.js`.
 - The probe used synthetic data and is not in the repository. Nobody checked this with real data yet.
+- Done: natural armor counts beside worn armor when its text has one fixed sentence. All other texts work as before.
+- The Defense fighting style and the magic bonus of the worn armor do not raise the natural armor.

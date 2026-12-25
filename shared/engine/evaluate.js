@@ -1800,7 +1800,8 @@ export class Evaluation {
 			.filter(i => !(NO_ARMOR_ITEMS.has(lc(i.item.name)) && (armor || shield)))
 			.reduce((a, i) => a + itemBonus(i.item, "bonusAc"), 0);
 		const shieldBonus = shield ? (Number(shield.item.ac) || 2) + (shield.active ? itemBonus(shield.item, "bonusAc") : 0) : 0;
-		const flat = this.effects.reduce((a, e) => a + (e.rule.ac && (!e.rule.requiresArmor || armor) ? e.rule.ac : 0), 0) + sumArr(this.customMods("ac"));
+		const flatWith = worn => this.effects.reduce((a, e) => a + (e.rule.ac && (!e.rule.requiresArmor || worn) ? e.rule.ac : 0), 0) + sumArr(this.customMods("ac"));
+		const flat = flatWith(armor);
 		const candidates = [];
 		const medCap = Math.max(2, ...this.effects.filter(e => e.rule.mediumArmorDexCap).map(e => e.rule.mediumArmorDexCap));
 		if (armor) {
@@ -1821,13 +1822,17 @@ export class Evaluation {
 				const v = rule.base + rule.abilities.reduce((a, ab) => a + this.mod[ab], 0) + (rule.shield ? shieldBonus : 0) + otherBonus + flat;
 				candidates.push({label: rule.feature, value: v});
 			}
-			for (const n of this.named) {
-				if (n.origin !== "species" || !NATURAL_ARMOR_TRAITS.includes(lc(n.name))) continue;
-				const parsed = parseNaturalArmor(n.feature.entries);
-				if (!parsed) continue;
-				const v = parsed.base + (parsed.ability ? this.mod[parsed.ability] : 0) + shieldBonus + otherBonus + flat;
-				candidates.push({label: n.name, value: v});
-			}
+		}
+		// Some natural armor also counts beside worn armor. An effect that needs armor does not raise it.
+		const naturalFlat = flatWith(null);
+		for (const n of this.named) {
+			if (n.origin !== "species" || !NATURAL_ARMOR_TRAITS.includes(lc(n.name))) continue;
+			const parsed = parseNaturalArmor(n.feature.entries);
+			if (!parsed || (armor && !parsed.overArmor)) continue;
+			const v = parsed.base + (parsed.ability ? this.mod[parsed.ability] : 0) + shieldBonus + otherBonus + naturalFlat;
+			candidates.push({label: n.name, value: v});
+		}
+		if (!armor) {
 			for (const {name, armorClass} of this.textEffects) {
 				if (armorClass) candidates.push({label: name, value: armorClass.base + this.mod[armorClass.ability] + shieldBonus + otherBonus + flat});
 			}
@@ -2395,15 +2400,19 @@ export function tableValue (cls, label, level) {
 	return null;
 }
 
+/** The full sentence that lets natural armor count beside worn armor. Another form does not count. */
+const OVER_ARMOR = /(?:"|[.!?]\s+)you can use your natural armor to determine your (?:ac|armor class) if the armor you wear would leave you with a lower (?:ac|armor class)\./i;
+
 function parseNaturalArmor (entries) {
 	const text = stripTags(JSON.stringify(entries || []));
+	const overArmor = OVER_ARMOR.test(text);
 	let m = /AC (?:of|equal to|is)?\s*(\d+)\s*\+\s*your (\w+) modifier/i.exec(text);
 	if (m) {
 		const ab = {strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha"}[lc(m[2])];
-		return {base: Number(m[1]), ability: ab || null};
+		return {base: Number(m[1]), ability: ab || null, overArmor};
 	}
 	m = /base AC of (\d+)/i.exec(text) || /AC (?:of|is) (\d+)/i.exec(text);
-	if (m) return {base: Number(m[1]), ability: null};
+	if (m) return {base: Number(m[1]), ability: null, overArmor};
 	return null;
 }
 
