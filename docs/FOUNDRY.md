@@ -39,7 +39,7 @@ Foundry reads it with "Import Data" in the context menu of an actor.
 | `system.spells.spell1` to `spell9`, `pact` | `override` is the slot count, `value` is what is left |
 | `system.details` | Alignment, age, height, weight, eyes, skin, hair, faith, appearance, personality (`trait`), ideals, bonds, flaws, backstory (`biography.value`) |
 | `system.details.race`, `background`, `originalClass` | Ids of the species, background and first class items |
-| `system.traits` | Size, languages, weapon and armor proficiencies, weapon masteries, resistances, immunities |
+| `system.traits` | Size, languages, weapon and armor proficiencies, weapon masteries, resistances, immunities. Weapons by name or by property go into `weaponProf.custom` |
 | `system.currency` | Coins |
 | Item `race`, `background` | Species and background, with description |
 | Item `class` | Name, `levels`, hit die, hit dice spent, spellcasting progression and ability |

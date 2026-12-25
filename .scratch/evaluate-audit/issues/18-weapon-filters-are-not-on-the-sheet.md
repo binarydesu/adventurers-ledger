@@ -1,6 +1,6 @@
 # Weapons that a class gives by property are not on the sheet (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -34,3 +34,5 @@ a filter only as "All".
 
 - Checked with a local 5etools copy, version 2.42.0.
 - This finding comes from the work on ticket 04.
+- Done: `proficiencies.weaponNames` has a text for each filter, so all pages and exports show it. Foundry gets it in the custom field.
+- A filter that has only categories counts as these categories.
