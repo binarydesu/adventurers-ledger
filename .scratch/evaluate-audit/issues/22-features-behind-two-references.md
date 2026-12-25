@@ -1,6 +1,6 @@
 # Subclass features behind two references are missing (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -42,3 +42,6 @@ which knows features that depend on a choice.
 - Look at classes too: `collectRefs` has the same limit there, but no official class needs it.
 - The action list already reads the text of such features. An action must not be there twice after the change.
 - This finding comes from the work on `.scratch/feature-uses/issues/01-counters-from-the-text.md`.
+- Fixed. A feature that depends on a form or on a time gives no value, but it can have a counter. One of several
+  features that the player picks at the table gives nothing. The engine marks both with `nested` and `state`.
+- The armor class of the bard also needed a row in `AC_FORMULAS`. Classes stay as they are: `collectRefs` never read them.

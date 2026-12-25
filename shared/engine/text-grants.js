@@ -128,6 +128,10 @@ const JOINED = /^(?:in addition|additionally|also|moreover|furthermore), /i;
 const HARMLESS = /\beven (?:when|while|if)\b[^.]*|\bwhen you (?:choose|select|join|adopt|take|reach)\b[^,.]*\blevel\b|(?<=\S )while you (?:aren['’]t|are not) (?:wearing|wielding)\b[^.]*|\bif you already have\b[^.]*/gi;
 /** A sentence that starts something: what follows it can depend on an action, a time or a state. */
 const STARTS = /\b(?:while|when|whenever|if|until|during|once|(?:re)?actions?|duration|lasts?|active|activated?|expend|spend|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?)\b/i;
+/** The player takes only some of the features that come after it. */
+const PICK = /\b(?:choose|chooses|chosen|choice|select|selected|one of (?:the following|these))\b/i;
+/** The only condition is that the character wears no armor. */
+const UNARMORED = /^(?:while|when) you (?:aren['’]t|are not) (?:wearing|wielding)\b[^,.]*, you (?:gain|have) the following benefits?:?$/i;
 const CHOICE = /\b(?:choose|chosen|choice|chooses|one of|two of|either|your current|random(?:ly)?)\b/i;
 /** A sentence that limits what stands before it: "This benefit lasts for 1 hour", "To use this speed, ...". */
 const LIMITS = /^(?:it|they|to use (?:this|these|it))\b[^.]*\b(?:lasts?|ends?|wear(?:ing)?)\b|\b(?:this|these|that)(?: \w+){0,3} (?:benefits?|effects?|resistances?|senses?|darkvision|blindsight|speeds?|increases?|bonus|features?)\b[^.]*\b(?:lasts?|ends?|until|while|when|if|unless|only|wearing)\b|\bto use (?:this|these)\b|\byou lose (?:this|these|it)\b/i;
@@ -171,7 +175,7 @@ function readValue (text, out) {
 	return true;
 }
 
-/** `state` tells what the text before this entry started: `time` for an action or a state, `choice` for a choice. */
+/** `state` tells what the text before this entry started: `time` for an action or a state, `choice` for a choice, `unarmored`. */
 function readEntries (entries, state, out, level, depth) {
 	const now = {...state};
 	const texts = entries.map(e => (typeof e === "string" ? sentences(e) : null));
@@ -181,19 +185,25 @@ function readEntries (entries, state, out, level, depth) {
 		for (const line of texts[i] || []) {
 			const at = AT_LEVEL.exec(line);
 			const body = line.slice(at?.[0].length || 0).replace(JOINED, "").replace(/\.$/, "");
-			if (!now.time && !now.choice && (!at || Number(at[1]) <= level) && readValue(body, out)) continue;
+			if (!now.time && !now.choice && !now.unarmored && (!at || Number(at[1]) <= level) && readValue(body, out)) continue;
 			const rest = line.slice(0, MAX_SENTENCE).replace(HARMLESS, "");
+			if (PICK.test(rest)) now.pick = true;
+			if (UNARMORED.test(body)) {
+				now.unarmored = true;
+				continue;
+			}
 			if (STARTS.test(rest)) now.time = true;
 			if (CHOICE.test(rest)) now.choice = true;
 		}
 		if (!e || typeof e !== "object" || depth > 6) return;
 		const ref = e.type === "refClassFeature" ? e.classFeature : e.type === "refSubclassFeature" ? e.subclassFeature : null;
 		if (ref) {
-			if (now.time || now.choice) out.bound.set(String(ref), now.time ? "time" : "choice");
+			if (now.time || now.choice || now.unarmored) out.bound.set(String(ref), now.time ? "time" : now.choice ? "choice" : "unarmored");
+			if (now.pick) out.picks.add(String(ref));
 			return;
 		}
 		if (![undefined, "entries", "section", "options", "list", "item"].includes(e.type)) return;
-		const inner = {time: now.time, choice: now.choice || e.type === "options"};
+		const inner = {...now, choice: now.choice || e.type === "options"};
 		// The points of a list do not depend on each other.
 		if (Array.isArray(e.items)) for (const item of e.items) readEntries([item], inner, out, level, depth + 1);
 		if (Array.isArray(e.entries)) readEntries(e.entries, inner, out, level, depth + 1);
@@ -204,15 +214,16 @@ function readEntries (entries, state, out, level, depth) {
 const fixedCache = new WeakMap();
 /**
  * What a feature of a class or a subclass always gives: {resist, senses: [{sense, feet, more?, ofSpecies?}], speeds:
- * [{mode, feet}], walk, bound}. `more` counts instead of `feet` for a character that has the sense already. `feet` null
+ * [{mode, feet}], walk, bound, picks}. `more` counts instead of `feet` for a character that has the sense already. `feet` null
  * is a speed equal to the walking speed. `walk` is added to it. A value that depends on an action, a time, a state or a
- * choice gives nothing. `bound` has the features that the text names after such words, with "time" or "choice".
+ * choice gives nothing. `bound` has the features that the text names after such words, with "time", "choice" or
+ * "unarmored" (no armor is the only condition). `picks` has the ones of which the player takes only some.
  */
 export function fixedValues (ent) {
 	let hit = fixedCache.get(ent);
 	if (hit) return hit;
-	hit = {resist: [], senses: [], speeds: [], walk: 0, bound: new Map()};
-	if (Array.isArray(ent.entries)) readEntries(ent.entries, {time: false, choice: false}, hit, Number(ent.level) || 0, 0);
+	hit = {resist: [], senses: [], speeds: [], walk: 0, bound: new Map(), picks: new Set()};
+	if (Array.isArray(ent.entries)) readEntries(ent.entries, {}, hit, Number(ent.level) || 0, 0);
 	fixedCache.set(ent, hit);
 	return hit;
 }

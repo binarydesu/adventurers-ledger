@@ -230,13 +230,15 @@ export class Evaluation {
 		if (!found || found.isClassFeatureVariant) return null;
 		if (parent.classKey && Number(uid.split("|")[bySubclass ? 5 : 3]) > (this.classLevels.get(parent.classKey) || 0)) return null;
 		if (lc(found.source) !== lc(parent.source) && !this.allowSource(found.source)) return null;
-		return this.features.some(f => lc(f.name) === lc(found.name) && lc(f.source) === lc(found.source)) ? null : found;
+		return this.features.some(f => !f.nested && lc(f.name) === lc(found.name) && lc(f.source) === lc(found.source)) ? null : found;
 	}
 
 	addFeature (ent, origin, extra = {}) {
-		if (!ent) return;
+		if (!ent) return null;
 		this.noteData(ent);
-		this.features.push({name: ent.name, source: ent.source, origin, entries: ent.entries || [], ...extra});
+		const feature = {name: ent.name, source: ent.source, origin, entries: ent.entries || [], ...extra};
+		this.features.push(feature);
+		return feature;
 	}
 
 	/**
@@ -245,12 +247,13 @@ export class Evaluation {
 	 * values in its text do not count.
 	 */
 	gainFeature (ent, origin, extra, idPrefix, bound = false) {
-		if (!ent) return;
-		this.addFeature(ent, origin, extra);
+		if (!ent) return null;
+		const feature = this.addFeature(ent, origin, extra);
 		const id = `${idPrefix}:gain:${slug(ent.name)}`;
 		this.applyAbility(ent.ability, id, origin);
 		this.applyGrants(this.withLastingDefenses(ent), id, origin);
 		if (!bound) this.applyFixedValues(ent, extra.classKey);
+		return feature;
 	}
 
 	/** Resistances, senses and speeds that stand only in the text of a class feature. A field of the data counts first. */
@@ -1125,7 +1128,7 @@ export class Evaluation {
 				this.chooseFeatureOptions(feat, `${P}:fo`, origin, ck, ref => {
 					const sub = getClassFeature(this.idx, ref);
 					if (sub) {
-						this.gainFeature(sub, origin, {classKey: ck}, P, fixedValues(feat).bound.get(ref) === "time");
+						this.gainFeature(sub, origin, {classKey: ck}, P, boundByState(feat, ref));
 						this.handleClassFeature(sub, cls, cl, n, P, origin);
 					}
 				});
@@ -1237,21 +1240,38 @@ export class Evaluation {
 		this.choices.push({id: `subclass:${ck}`, type: "entity", kind: "subclass", labelKey: "choice.subclass", params: {cls: cls.name, title: cls.subclassTitle || "Subclass"}, origin, options, value: valid ? stored : null, missing: !valid, level: n, storage: "subclasses"});
 		if (!valid) return;
 		const sc = this.idx.subclasses.get(stored);
-		this.subclassByClass.set(ck, {sc, firstLevel, given: new Set()});
+		this.subclassByClass.set(ck, {sc, firstLevel, given: new Set(), nested: new Map(), later: []});
 		this.noteData(sc);
 	}
 
 	/** What the chosen subclass gives at one level. `expected` tells if the class has a place for subclass features there. */
 	processSubclass (cls, cl, n, P, expected) {
 		const ck = classKey(cls);
-		const {sc, given} = this.subclassByClass.get(ck);
+		const {sc, given, nested, later} = this.subclassByClass.get(ck);
 		const scOrigin = {type: "subclass", name: sc.name, className: cls.name, level: cl, charLevel: n, classKey: ck};
 		const give = (feat, extra, bound) => {
 			given.add(feat);
-			this.gainFeature(feat, scOrigin, {classKey: ck, subclass: true, ...extra}, P, bound);
+			return this.gainFeature(feat, scOrigin, {classKey: ck, subclass: true, ...extra}, P, bound);
 		};
 		// A feature between the places of the class can come through the text of an earlier one.
 		const again = feat => !expected && given.has(feat);
+		const open = []; // {feat, state}: the features whose references are still to follow
+		const options = feat => this.chooseFeatureOptions(feat, `${P}:sfo`, scOrigin, ck, ref => {
+			const sf = getSubclassFeature(this.idx, ref) || getClassFeature(this.idx, ref);
+			const bound = boundByState(feat, ref);
+			give(sf, {}, bound);
+			open.push({feat: sf, state: bound ? "time" : null});
+		});
+		// True when a nested feature is new, or when it had a state before and now has none.
+		const isNew = (feat, state) => {
+			const before = nested.get(feat);
+			if (!before) return true;
+			if (state || !before.state) return false;
+			this.features = this.features.filter(f => f !== before.feature);
+			nested.delete(feat);
+			given.delete(feat);
+			return true;
+		};
 		for (const ref of sc.subclassFeatures || []) {
 			const lvl = Number(String(ref).split("|")[5]);
 			if (lvl !== cl) continue;
@@ -1262,21 +1282,47 @@ export class Evaluation {
 			}
 			if (again(f)) continue;
 			give(f);
-			const options = feat => this.chooseFeatureOptions(feat, `${P}:sfo`, scOrigin, ck, ref => {
-				const sf = getSubclassFeature(this.idx, ref) || getClassFeature(this.idx, ref);
-				give(sf, {}, fixedValues(feat).bound.get(ref) === "time");
-			});
 			options(f);
-			// The feature with the name of the subclass only introduces it and lists the first features.
-			const header = lc(f.name) === lc(sc.name);
-			for (const sub of collectRefs(f.entries, {skipOptions: true})) {
-				const sf = sub.type === "refSubclassFeature" ? getSubclassFeature(this.idx, sub.ref) : getClassFeature(this.idx, sub.ref);
-				if (!sf || again(sf)) continue;
-				give(sf, {hiddenInList: true}, !header && fixedValues(f).bound.has(sub.ref));
+			const header = this.introducesSubclass(f, sc);
+			for (const {ref: subRef, feat: sf} of this.featuresIn(f)) {
+				if (again(sf) || !isNew(sf, null)) continue;
+				give(sf, {hiddenInList: true}, !header && fixedValues(f).bound.has(subRef));
 				options(sf);
+				open.push({feat: sf, state: header ? null : stateOf(f, subRef)});
 			}
 		}
+		// What these features name, to the end. A feature with a state is only text: it has no value and no Decision.
+		const reach = (feat, state) => {
+			if (!isNew(feat, state) || given.has(feat)) return;
+			if (Number(feat.level) > cl) {
+				if (!(sc.subclassFeatures || []).some(ref => getSubclassFeature(this.idx, ref) === feat)) later.push({feat, state});
+				return;
+			}
+			const extra = {hiddenInList: true, nested: true};
+			if (state) given.add(feat);
+			nested.set(feat, {state, feature: state ? this.addFeature(feat, scOrigin, {classKey: ck, subclass: true, ...extra, state}) : give(feat, extra)});
+			if (!state) options(feat);
+			open.push({feat, state});
+		};
+		for (const {feat, state} of later.splice(0)) reach(feat, state);
+		for (const {feat, state} of open) {
+			const header = this.introducesSubclass(feat, sc);
+			for (const {ref, feat: sf} of this.featuresIn(feat)) reach(sf, strongerState(state, header ? null : stateOf(feat, ref)));
+		}
 		this.chooseProgressionFeats(sc, `${P}:sub`, scOrigin, n, progression => progressionAt(progression, cl) - progressionAt(progression, cl - 1));
+	}
+
+	/** The features that the text of a feature names, as {ref, feat}, without those of a "choose one" block. */
+	featuresIn ({entries}) {
+		return collectRefs(entries, {skipOptions: true})
+			.map(({type, ref}) => ({ref, feat: type === "refSubclassFeature" ? getSubclassFeature(this.idx, ref) : getClassFeature(this.idx, ref)}))
+			.filter(r => r.feat);
+	}
+
+	/** The feature with the name of the subclass only introduces it and lists the first features. */
+	introducesSubclass (feat, sc) {
+		const own = feat.subclassShortName ? this.idx.subclasses.get(subclassKey({...feat, shortName: feat.subclassShortName, source: feat.subclassSource || "PHB"})) : null;
+		return [sc, own].some(s => s && lc(feat.name) === lc(s.name));
 	}
 
 	/**
@@ -1632,10 +1678,15 @@ export class Evaluation {
 		for (const sk of rule.expertise || []) this.addSkill(sk, 2);
 	}
 
-	/** Collect names of all features (class/subclass/species/feat/optional) for curated effect matching. */
+	/**
+	 * Collect names of all features (class/subclass/species/feat/optional) for curated effect matching. A nested feature
+	 * that counts only in a state has no lasting effect, but its uses can have a counter: `withUses` has it too. One of
+	 * several features that the player picks at the table is in neither list.
+	 */
 	collectNamedEffects () {
-		this.named = [];
+		this.withUses = [];
 		for (const f of this.features) {
+			if (f.state === "choice") continue;
 			const o = f.origin || {};
 			let origin = "class";
 			if (o.type === "species") origin = "species";
@@ -1644,8 +1695,9 @@ export class Evaluation {
 			else if (o.type === "background") origin = "background";
 			const ck = f.classKey || o.classKey || null;
 			const cls = ck ? lc(this.idx.classes.get(ck)?.name) : null;
-			this.named.push({name: f.name, origin, cls, classKey: ck, entries: f.entries, feature: f});
+			this.withUses.push({name: f.name, origin, cls, classKey: ck, entries: f.entries, feature: f});
 		}
+		this.named = this.withUses.filter(n => !n.feature.state);
 		for (const rule of FEATURE_PROFICIENCIES) {
 			if (!rule.feature || (rule.ruleset && rule.ruleset !== this.ruleset)) continue;
 			if (this.named.some(n => lc(n.name) === lc(rule.feature) && n.origin === "class" && (!rule.cls || rule.cls === n.cls))) this.grantRuleProficiencies(rule);
@@ -1827,7 +1879,7 @@ export class Evaluation {
 		const resources = buildCounters({
 			ruleset, mod: this.mod, pb, totalLevel: this.totalLevel,
 			classes: this.classOrder.map(ck => ({key: ck, level: this.classLevels.get(ck), cls: this.idx.classes.get(ck), subclass: this.subclassByClass.get(ck)?.sc})),
-			features: this.named, granted: this.spellGrants, inventory: this.inventory, own: this.char.customResources || [],
+			features: this.withUses, granted: this.spellGrants, inventory: this.inventory, own: this.char.customResources || [],
 		});
 
 		const classes = this.classOrder.map(ck => {
@@ -1943,9 +1995,10 @@ export class Evaluation {
 			candidates.push({label: "unarmored", value: 10 + this.mod.dex + shieldBonus + otherBonus + flat});
 			// Nobody gets "Unarmored Defense" again from another class. The features stand in the order of the levels.
 			const isDefense = n => lc(n.name) === "unarmored defense";
-			const firstDefense = this.named.find(n => n.origin === "class" && isDefense(n));
+			const named = this.withUses.filter(n => !n.feature.state || n.feature.state === "unarmored");
+			const firstDefense = named.find(n => n.origin === "class" && isDefense(n));
 			for (const rule of AC_FORMULAS) {
-				const hit = this.named.find(n => matchesRule(rule, {name: n.name, cls: n.cls, ruleset: this.ruleset, origin: n.origin}));
+				const hit = named.find(n => matchesRule(rule, {name: n.name, cls: n.cls, ruleset: this.ruleset, origin: n.origin}));
 				if (!hit || (isDefense(hit) && hit !== firstDefense)) continue;
 				if (!rule.shield && shield) continue;
 				const v = rule.base + rule.abilities.reduce((a, ab) => a + this.mod[ab], 0) + (rule.shield ? shieldBonus : 0) + otherBonus + flat;
@@ -2488,6 +2541,20 @@ function parseNaturalArmor (entries) {
 	if (m) return {base: Number(m[1]), ability: null, overArmor};
 	return null;
 }
+
+/** What binds a feature behind a reference, from weak to strong: see `fixedValues`. "choice" says that the player picks only some. */
+const STATES = [null, "unarmored", "time", "choice"];
+const strongerState = (a, b) => STATES[Math.max(STATES.indexOf(a), STATES.indexOf(b))];
+
+function stateOf (feat, ref) {
+	const {bound, picks} = fixedValues(feat);
+	if (picks.has(String(ref))) return "choice";
+	const state = bound.get(String(ref));
+	return state === "unarmored" ? state : state ? "time" : null;
+}
+
+/** True when a feature that the player chose counts only in a state. The choice itself does not bind it. */
+const boundByState = (feat, ref) => ["time", "unarmored"].includes(fixedValues(feat).bound.get(String(ref)));
 
 /** Feature references in entries. With skipOptions, "choose N of these" blocks are left out (they are decisions). */
 function collectRefs (entries, {skipOptions = false} = {}, out = []) {

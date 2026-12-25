@@ -108,16 +108,27 @@ const rowOf = (feature, id, key, type, named, entries, manual) => ({id: key, fea
 /** The rows that the texts of the features give, in the order of the features. */
 export function featureActions (features, expand = null) {
 	const rows = new Map();
+	// A nested feature has its rows below the feature that names it, where `expand` finds it. Otherwise it has its own.
+	const shown = new Set();
+	const once = expand && ((node, feature) => {
+		const found = expand(node, feature);
+		const id = found && featureId({...found, classKey: feature.classKey});
+		if (!found || shown.has(id)) return null;
+		shown.add(id);
+		return found;
+	});
 	for (const feature of features || []) {
 		if (!feature?.name) continue;
 		const id = featureId(feature);
+		if (feature.nested && shown.has(id)) continue;
+		shown.add(id);
 		let found = false;
 		const add = (type, named, entries) => {
 			const key = `${id}|${lc(named)}|${type}`;
 			found = true;
 			if (!rows.has(key)) rows.set(key, rowOf(feature, id, key, type, named, entries, false));
 		};
-		for (const part of partsOf(feature, expand)) {
+		for (const part of partsOf(feature, once)) {
 			const types = new Set(part.texts.flatMap(typesOfText));
 			// The named blocks of an item belong to the item: nobody looks for the "Spells" of a staff.
 			const named = !feature.whole && part.name && lc(part.name) !== lc(feature.name) && !PLAIN_PART.test(part.name) ? part.name : null;
