@@ -157,6 +157,7 @@
 
 **Changed**
 
+- The list of the homebrew repository no longer has the button for a random entry.
 - A character joins a party that does not allow all of its books: the app names the parts that this switches off, and the player can leave again. The sheet and the builder name them too. Before, a subclass, a feat or a spell went missing without a word.
 - The editor for the character picture shows only the part that a button changes, larger than before and with its name below.
 - The buttons of the main menu look like buttons and have icons. The open page has a filled button.

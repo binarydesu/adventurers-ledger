@@ -238,6 +238,7 @@ test.describe("one browser with an address", () => {
 		await expect(panel).toContainText("Loading a file it needs first: First");
 		for (const name of ["First", "Second", "Tester; Third"]) await expect(panel.getByRole("button", {name: `Delete ${name}`})).toBeVisible();
 		await expect(panel.getByRole("button", {name: "In this browser"})).toHaveCount(2);
+		await expect(panel.getByRole("button", {name: "Show a random entry of the list"})).toHaveCount(0);
 		// A partner file that does not work does not stop the others.
 		await panel.getByRole("button", {name: "Load all partner content (2)"}).click();
 		await expect(other.getByRole("dialog")).toContainText("to this browser");

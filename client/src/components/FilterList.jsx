@@ -25,11 +25,12 @@ import {rowMatches, cycleValue, setGroup, setValues, quickGroups, activePills, s
  *          one shows everything.
  * pickOnShow: a single choice. The entry that the list shows (click, keys, random) is the chosen one, and
  *          `action.onClick` chooses it.
+ * random:  whether the list has the button that shows a random entry.
  */
 /** Rows that a list draws at once. A long list draws the rest while the user scrolls toward its end. */
 const CHUNK = 150;
 
-export function FilterList ({rows, columns, filters = [], action, onShow, renderDetail, initialSort = "name", header = null, emptyText, detailBelow = false, preset = null, pickOnShow = false, searchLabel, className = ""}) {
+export function FilterList ({rows, columns, filters = [], action, onShow, renderDetail, initialSort = "name", header = null, emptyText, detailBelow = false, preset = null, pickOnShow = false, random = true, searchLabel, className = ""}) {
 	const t = useT();
 	const {idx} = useApp();
 	const pane = useRef(null);
@@ -146,7 +147,7 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 				<input type="search" placeholder={searchLabel || t("common.search")} value={q} onChange={e => setQ(e.target.value)} aria-label={searchLabel || t("common.search")} />
 				<span className="flist__count" title={t("filter.count", {n: shown.length, total: rows.length})}>{shown.length}/{rows.length}</span>
 			</div>
-			<button type="button" className="btn flist__randombtn" title={t("filter.randomEntry")} aria-label={t("filter.randomEntry")} disabled={!shown.length} onClick={randomEntry}><Icon name="shuffle" size={16} /></button>
+			{random ? <button type="button" className="btn flist__randombtn" title={t("filter.randomEntry")} aria-label={t("filter.randomEntry")} disabled={!shown.length} onClick={randomEntry}><Icon name="shuffle" size={16} /></button> : null}
 			{renderDetail ? <button type="button" className="btn flist__hidebtn" aria-pressed={hideList} onClick={() => setHideList(!hideList)}>{hideList ? t("filter.showList") : t("filter.hideList")}</button> : null}
 			{preset ? <span className="fdlg__seg flist__preset">
 				<button type="button" className={`btn${atPreset ? " active" : ""}`} aria-pressed={atPreset} onClick={() => resetFilters(preset.state)}>{preset.label}</button>
