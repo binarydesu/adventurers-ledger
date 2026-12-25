@@ -5,12 +5,13 @@ import {IMAGE_PATH_RE} from "../../../server/data/loader.js";
 import {ApiError} from "../lib/api-error.js";
 import {LedgerApp} from "./static/app.js";
 import {BrowserDb} from "./static/db.js";
+import {loginHeaders} from "./static/fetch-loader.js";
 import {createTransport} from "./static/peer.js";
 import {readContent, readSource, sharing} from "@source";
 
 /** The folder of this page. */
 const PAGE = new URL("./", document.baseURI);
-/** {data, images, website}, or null while the user has not chosen the data. */
+/** {data, images, imageLogin, website}, or null while the user has not chosen the data. */
 const source = readSource();
 /** The data build with homebrew gets this time. Then it runs without homebrew. */
 const BREW_MS = 90_000;
@@ -108,6 +109,17 @@ export const imageUrl = path => {
 	if (!IMAGE_PATH_RE.test(path)) return "";
 	// Data from a ZIP file has no pictures. This address fails at once, and the pages then hide the picture.
 	return brewImages.get(path) || (source?.images ? new URL(path.split("/").map(encodeURIComponent).join("/"), source.images).href : "data:,");
+};
+
+/** For pictures behind a login: a function (signal) that reads the picture as a Blob. Otherwise null, and `imageUrl` is enough. */
+export const loadImage = path => {
+	if (!source?.imageLogin || brewImages.has(path)) return null;
+	return async signal => {
+		const url = imageUrl(path);
+		const res = url && await fetch(url, {credentials: "omit", headers: loginHeaders(source.imageLogin), signal});
+		if (!res?.ok) throw new Error("no picture");
+		return res.blob();
+	};
 };
 
 /** The rows have a mark of the picture. The backend knows the picture that belongs to it. */

@@ -1,5 +1,5 @@
 // Reads the data files of a 5etools copy in the browser. It has the two methods of DataLoader (server/data/loader.js)
-// that the data build uses. There is no cache and no login here.
+// that the data build uses. There is no cache here.
 import {safeJsonParse} from "../../../../server/data/sanitize.js";
 
 const FILE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.json$/;
@@ -12,13 +12,16 @@ export const BIG = ["bestiary", "loot.json", "book/book-xdmg.json", "book/book-d
 /** The books of the bestiary, from its small index. The source list names them, also when the monsters are not loaded. */
 export const monsterSources = async loader => Object.keys(await loader.loadJson("bestiary/index.json", {optional: true}) || {});
 
+/** The header for an address with Basic Auth. `login` is {user, pass} or null. */
+export const loginHeaders = login => (login ? {Authorization: `Basic ${btoa(String.fromCharCode(...new TextEncoder().encode(`${login.user}:${login.pass}`)))}`} : {});
+
 export class FetchLoader {
 	#free = PARALLEL;
 	#queue = [];
 
-	/** `skip` lists folders that count as empty and files that count as missing. */
-	constructor (base, {skip = [], fetchFile = (...args) => fetch(...args)} = {}) {
-		Object.assign(this, {base, skip: new Set(skip), fetchFile});
+	/** `skip` lists folders that count as empty and files that count as missing. `login` is {user, pass} for Basic Auth. */
+	constructor (base, {skip = [], login = null, fetchFile = (...args) => fetch(...args)} = {}) {
+		Object.assign(this, {base, skip: new Set(skip), fetchFile, headers: loginHeaders(login)});
 	}
 
 	async #limited (run) {
@@ -39,7 +42,7 @@ export class FetchLoader {
 		let text;
 		try {
 			text = await this.#limited(async () => {
-				const res = await this.fetchFile(new URL(rel, this.base).href, {credentials: "same-origin"});
+				const res = await this.fetchFile(new URL(rel, this.base).href, {credentials: "same-origin", headers: this.headers});
 				if (res.status === 404 && optional) return null;
 				if (!res.ok) throw new Error(`HTTP ${res.status}`);
 				return res.text();

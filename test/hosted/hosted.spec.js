@@ -122,6 +122,35 @@ test.describe("one browser with an address", () => {
 		await other.page.context().close();
 	});
 
+	test("an address with a login: the data, the bestiary and the pictures", async ({browser}) => {
+		const {page: other} = await open(browser);
+		await other.goto(PAGE);
+		const LOGIN = DATA.replace("5etools", "login");
+		await useAddress(other, LOGIN);
+		await expect(other.getByRole("alert")).toContainText("The address wants a login.");
+		await other.getByLabel("User name (optional)").fill("reader");
+		await other.getByLabel("Password (optional)").fill("wrong");
+		await other.getByRole("button", {name: "Use this data"}).click();
+		await expect(other.getByRole("alert")).toContainText("does not accept this user name and this password");
+		await other.getByLabel("Password (optional)").fill("pässword");
+		await other.getByRole("button", {name: "Use this data"}).click();
+		await other.getByRole("button", {name: "New character"}).click();
+		await quickBuild(other, "Ada Login");
+		await other.getByRole("tab", {name: /Companions/}).click();
+		await expect(other.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
+		await other.goto(other.url().replace(/sheet.*$/, "build/species"));
+		const picture = other.locator(".picture img").first();
+		await expect(picture).toHaveAttribute("src", /^blob:/);
+		await expect.poll(() => picture.evaluate(i => i.naturalWidth)).toBeGreaterThan(0);
+		// The fields keep the login, but not for another host.
+		await nav(other, "Game data").click();
+		await expect(other.getByTestId("source-now")).toHaveText(`The data comes from ${LOGIN}.`);
+		await expect(other.getByLabel("Password (optional)")).toHaveValue("pässword");
+		await other.getByLabel("Address of the 5etools copy").fill("https://other.example/");
+		await expect(other.getByLabel("Password (optional)")).toHaveValue("");
+		await other.context().close();
+	});
+
 	test("the night mode is a switch of the app", async () => {
 		await page.goto(`${PAGE}#/`);
 		await nav(page, "Night mode").click();
@@ -295,7 +324,8 @@ test("two browsers at one table: the player opens the link and takes over the da
 	const [{page: dm}, {page: player}, {page: late}] = [await open(browser), await open(browser), await open(browser)];
 	// The same data at an address that is not on this computer.
 	const FAR = "https://data.example/5etools/";
-	for (const page of [dm, player]) {
+	const {page: third} = await open(browser);
+	for (const page of [dm, player, third]) {
 		await page.context().route(`${FAR}**`, async route => {
 			const response = await page.request.get(route.request().url().replace(FAR, DATA));
 			await route.fulfill({status: response.status(), body: await response.body(), headers: {"Access-Control-Allow-Origin": "*"}});
@@ -359,6 +389,24 @@ test("two browsers at one table: the player opens the link and takes over the da
 	await player.goto(`${PAGE}#/data`);
 	await expect(player.getByTestId("source-now")).toContainText(FAR);
 	await expect(player.getByRole("button", {name: "Delete table-brew"})).toBeVisible();
+
+	// An address with a login: the table does not send the login, and the player enters it.
+	await dm.goto(`${PAGE}#/data`);
+	await dm.getByLabel("User name (optional)").fill("reader");
+	await dm.getByLabel("Password (optional)").fill("secret");
+	await useAddress(dm, FAR);
+	await expect(dm.getByTestId("homebrew")).toBeVisible();
+	await dm.goto(partyUrl);
+	await expect(dm.getByTestId("table")).toContainText("The app does not send your user name and your password.");
+	await expect(dm.getByTestId("table")).toContainText("The table is open.");
+	await third.goto(link);
+	const useIt = third.getByRole("button", {name: "Use the data of my DM"});
+	await expect(useIt).toBeDisabled();
+	await third.getByTestId("dm-data").getByLabel("User name").fill("reader");
+	await third.getByTestId("dm-data").getByLabel("Password").fill("secret");
+	await useIt.click();
+	await expect(third.locator("#pj-code")).toHaveValue(link.split("/join/")[1]);
+	await third.context().close();
 	await player.goto(link);
 	await player.getByRole("link", {name: "New character"}).click();
 	await quickBuild(player, "Ser Remote");

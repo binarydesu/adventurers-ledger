@@ -1,7 +1,7 @@
 // Initiative tracker for a table with real dice, for an online game, and for both at once. Every value can be typed.
 // A die button rolls a value in the app instead. The game master runs the list. The players see a redacted live view
 // and can send their own value.
-import {imageUrl} from "@backend";
+import {DataImage} from "../components/DataImage.jsx";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {get, put, post, storage} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
@@ -24,7 +24,7 @@ import {addCombatants, endFight, isRunning, monsterFields, moveCombatant, newMon
 const rollInit = bonus => rollDice(d20Expr(bonus || 0)).total;
 
 function Token ({path}) {
-	return path ? <img className="token" src={imageUrl(path)} alt="" onError={e => (e.currentTarget.style.display = "none")} /> : null;
+	return path ? <DataImage className="token" path={path} /> : null;
 }
 
 /** The typed value of one combatant. It counts on Enter and when the field loses the focus, so that the row does not move while the user types. */

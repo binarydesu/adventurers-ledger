@@ -28,6 +28,9 @@ export const loadBundle = () => request("/api/data/compendium");
 /** The address of a picture of the data source. */
 export const imageUrl = path => `/api/img/${path.split("/").map(encodeURIComponent).join("/")}`;
 
+/** The server reads the pictures and has the login of the data source, so the address is always enough. */
+export const loadImage = () => null;
+
 /** The address of the uploaded picture of a character. `char` is a row of the API. */
 export const portraitUrl = (id, char) => (char.portrait ? `/api/characters/${id}/portrait` : null);
 

@@ -1,7 +1,8 @@
 // The hosted edition has no data of its own. On this page, the user chooses the source of the rules data and adds
 // homebrew. It is also the first page of a new user, and it works without rules data.
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {addBrew, addBrewFrom, brewAddress, chooseAddress, chooseZip, currentChoice, deleteBrew, keepBrewAddress, lastBrewAddress, listBrews, takeBrews} from "../backend/static/hosted-source.js";
+import {addBrew, addBrewFrom, brewAddress, chooseAddress, chooseZip, currentChoice, deleteBrew, keepBrewAddress, lastBrewAddress, listBrews, loginFor, takeBrews} from "../backend/static/hosted-source.js";
+import {loginHeaders} from "../backend/static/fetch-loader.js";
 import {get, post} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useRoute} from "../lib/router.js";
@@ -28,6 +29,17 @@ function FileButton ({label, accept, multiple = false, disabled, primary = false
 	</>;
 }
 
+const NO_LOGIN = {user: "", pass: ""};
+
+/** The user name and the password for an address with Basic Auth. */
+function LoginFields ({value, onChange, required = false}) {
+	const t = useT();
+	return <div className="row">{["user", "pass"].map(key => <div key={key} className="field grow">
+		<label htmlFor={`source-${key}`}>{t(`source.${key}${required ? "" : ".optional"}`)}</label>
+		<input id={`source-${key}`} type={key === "pass" ? "password" : "text"} autoComplete={key === "pass" ? "new-password" : "off"} autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={200} value={value[key]} onChange={e => onChange({...value, [key]: e.target.value})} />
+	</div>)}</div>;
+}
+
 /** The rules data of the DM, for a player who opened an invite link and has no data yet. */
 function DataOfDm ({invite}) {
 	const t = useT();
@@ -37,6 +49,7 @@ function DataOfDm ({invite}) {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState(null);
 	const [done, setDone] = useState(false);
+	const [login, setLogin] = useState(NO_LOGIN);
 	useEffect(() => {
 		let live = true;
 		setOffer(null);
@@ -46,16 +59,17 @@ function DataOfDm ({invite}) {
 		};
 	}, [invite, attempt]);
 	const {source} = offer || {};
+	const readable = source?.kind === "url" || source?.kind === "login";
 	const take = async () => {
 		setBusy(true);
 		setError(null);
 		try {
 			// The files first: when the table closes now, nothing has changed yet.
 			const {files, missing} = source.brews.length ? await post("/api/local/invite/homebrew", {code: invite}) : {files: [], missing: []};
-			if (source.kind === "url") await chooseAddress(source.url, source.images || "");
+			if (readable) await chooseAddress(source.url, source.images || "", {login});
 			const problems = [...await takeBrews(files), ...(missing.length ? [t("source.dm.missing", {files: missing.join(", ")})] : [])];
 			for (const message of problems) toast(message, "error");
-			if (source.kind === "url") setTimeout(startAgain, problems.length ? 7000 : 0);
+			if (readable) setTimeout(startAgain, problems.length ? 7000 : 0);
 			else {
 				setDone(true);
 				setBusy(false);
@@ -65,7 +79,6 @@ function DataOfDm ({invite}) {
 			setBusy(false);
 		}
 	};
-	const readable = source?.kind === "url";
 	return <div className="panel" data-testid="dm-data">
 		<div className="panel__head"><h2 className="panel__title">{t("source.dm.title")}</h2></div>
 		<div className="panel__body">
@@ -77,8 +90,9 @@ function DataOfDm ({invite}) {
 				<p>{t(`source.dm.${source.kind}`)}</p>
 				{readable ? <p><b className="wrap-any">{source.url}</b></p> : null}
 				{source.brews.length ? <p>{t("source.dm.brews", {n: source.brews.length, files: source.brews.map(b => b.name).join(", ")})}</p> : null}
+				{source.kind === "login" ? <><p>{t("source.dm.loginNeeded")}</p><LoginFields value={login} onChange={setLogin} required /></> : null}
 				{error ? <div className="alert alert-danger" role="alert">{error}</div> : null}
-				{done ? <p role="status">{t("source.dm.done")}</p> : readable || source.brews.length ? <button type="button" className="btn btn-primary" disabled={busy} onClick={take}>{t(readable ? "source.dm.use" : "source.dm.useBrews")}</button> : null}
+				{done ? <p role="status">{t("source.dm.done")}</p> : readable || source.brews.length ? <button type="button" className="btn btn-primary" disabled={busy || (source.kind === "login" && !login.user && !login.pass)} onClick={take}>{t(readable ? "source.dm.use" : "source.dm.useBrews")}</button> : null}
 				<p className="small muted mt" role="status">{busy ? t("source.checking") : readable ? t("source.dm.hint") : ""}</p>
 			</>}
 		</div>
@@ -90,6 +104,12 @@ function SourceForm ({choice}) {
 	const [kind, setKind] = useState(choice?.kind || "url");
 	const [url, setUrl] = useState(choice?.url || "");
 	const [images, setImages] = useState(choice?.images || "");
+	const [login, setLogin] = useState(choice?.login || NO_LOGIN);
+	const typeUrl = text => {
+		setUrl(text);
+		// The stored login is for one host. It must not go to another one by accident.
+		if (choice?.login && !loginFor(text, choice) && login.pass === choice.login.pass) setLogin(NO_LOGIN);
+	};
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState(null);
 	const use = async job => {
@@ -105,7 +125,7 @@ function SourceForm ({choice}) {
 	};
 	return <form onSubmit={e => {
 		e.preventDefault();
-		if (kind === "url") use(() => chooseAddress(url, images));
+		if (kind === "url") use(() => chooseAddress(url, images, {login}));
 	}}>
 		<div className="btn-group mb" role="group" aria-label={t("source.kind")}>
 			{["url", "zip"].map(k => <button key={k} type="button" className={`btn${kind === k ? " active" : ""}`} aria-pressed={kind === k} disabled={busy} onClick={() => {
@@ -115,8 +135,9 @@ function SourceForm ({choice}) {
 		</div>
 		{error ? <div className="alert alert-danger" role="alert">{error}</div> : null}
 		{kind === "url" ? <div className="field"><label htmlFor="source-url">{t("source.url")}</label>
-			<input id="source-url" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} required placeholder="https://" value={url} onChange={e => setUrl(e.target.value)} />
+			<input id="source-url" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} required placeholder="https://" value={url} onChange={e => typeUrl(e.target.value)} />
 			<span className="hint">{t("source.urlHint")}</span></div> : null}
+		{kind === "url" ? <><LoginFields value={login} onChange={setLogin} /><p className="small muted">{t("source.loginHint")}</p></> : null}
 		<div className="field"><label htmlFor="source-images">{t("source.images")}</label>
 			<input id="source-images" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="https://" value={images} onChange={e => setImages(e.target.value)} />
 			<span className="hint">{t(`source.imagesHint.${kind}`)}</span></div>
@@ -137,6 +158,7 @@ function Homebrew () {
 	const [address, setAddress] = useState(lastBrewAddress);
 	const [error, setError] = useState(null);
 	const [repo, setRepo] = useState(null);
+	const headers = useMemo(() => (repo ? loginHeaders(loginFor(repo)) : {}), [repo]);
 	const [added, setAdded] = useState(false); // files from the list that the app uses after the next start
 	const fresh = useRef(0);
 	const installed = useMemo(() => new Set((list || []).flatMap(b => b.sources)), [list]);
@@ -193,7 +215,7 @@ function Homebrew () {
 				<button className="btn" disabled={busy || !list}>{t("source.brewOpen")}</button>
 			</form>
 			{added ? <div className="alert alert-info mt" role="status">{t("source.brewAdded")} <button type="button" className="btn btn-sm btn-primary" onClick={startAgain}>{t("source.brewApply")}</button></div> : null}
-			{repo ? <div className="mt"><HomebrewBrowser key={repo} repo={repo} installedSources={installed} upload={addFromList} finish={() => setAdded(fresh.current > 0)} bulk texts={{
+			{repo ? <div className="mt"><HomebrewBrowser key={repo} repo={repo} installedSources={installed} headers={headers} upload={addFromList} finish={() => setAdded(fresh.current > 0)} bulk texts={{
 				intro: t("source.brewRepoIntro", {address: repo}),
 				installed: t("source.brewInstalled"),
 				error: message => t("source.brewRepoError", {message}),

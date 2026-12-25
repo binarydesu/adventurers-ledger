@@ -12,9 +12,9 @@ import {HOMEBREW_INDEXES} from "../lib/public-repos.js";
 // Content types that the Ledger uses. Files with none of them are left out of the list.
 const USED_PROPS = ["class", "subclass", "race", "subrace", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "itemGroup", "magicvariant", "monster"];
 
-async function fetchRepo (repo, path, as = "json") {
+async function fetchRepo (repo, path, {as = "json", headers} = {}) {
 	const url = repo + path.split("/").map(encodeURIComponent).join("/");
-	const res = await fetch(url, {credentials: "omit", referrerPolicy: "no-referrer", cache: "no-cache"});
+	const res = await fetch(url, {credentials: "omit", referrerPolicy: "no-referrer", cache: "no-cache", headers});
 	if (!res.ok) throw new Error(`HTTP ${res.status}`);
 	return as === "json" ? res.json() : res.text();
 }
@@ -28,9 +28,10 @@ const day = sec => (sec > 0 && sec < 1e11 ? new Date(sec * 1000).toISOString().s
  * upload(text, name, {more}): stores one file (throws on error). With `more`, further files
  * follow, so the app loads the new data only after the last one.
  * finish(): load the new data after a series of uploads.
+ * headers: the headers for the address of the files, the same object at each render.
  * bulk: whether to offer "load all partner content" (in the server edition for admins, who have room for that many uploads).
  */
-export function HomebrewBrowser ({repo, texts, installedSources, upload, finish, bulk = false}) {
+export function HomebrewBrowser ({repo, texts, installedSources, upload, finish, bulk = false, headers}) {
 	const t = useT();
 	const installedLabel = texts.installed;
 	const [ask, setAsk] = useState(false);
@@ -42,13 +43,13 @@ export function HomebrewBrowser ({repo, texts, installedSources, upload, finish,
 	const [log, setLog] = useState([]);
 	useEffect(() => {
 		let alive = true;
-		Promise.all(HOMEBREW_INDEXES.map(path => fetchRepo(repo, path)))
+		Promise.all(HOMEBREW_INDEXES.map(path => fetchRepo(repo, path, {headers})))
 			.then(([meta, props, sources, times]) => alive && setIndex({meta, props, sources, times}))
 			.catch(e => alive && setError(e.message));
 		return () => {
 			alive = false;
 		};
-	}, [repo]);
+	}, [repo, headers]);
 
 	const {rows, hidden} = useMemo(() => {
 		if (!index) return {rows: [], hidden: 0};
@@ -119,7 +120,7 @@ export function HomebrewBrowser ({repo, texts, installedSources, upload, finish,
 	const load = async (brew, seen = new Set(), options = {}) => {
 		if (seen.has(brew.path)) return;
 		seen.add(brew.path);
-		const text = await fetchRepo(repo, brew.path, "text");
+		const text = await fetchRepo(repo, brew.path, {as: "text", headers});
 		let deps = [];
 		try {
 			const meta = JSON.parse(text)?._meta;

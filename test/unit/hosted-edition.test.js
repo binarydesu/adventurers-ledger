@@ -8,7 +8,7 @@ import path from "node:path";
 import {buildCompendium} from "../../server/data/compendium.js";
 import {STORED_BASE, dataOfZip} from "../../client/src/backend/static/data-files.js";
 import {FetchLoader} from "../../client/src/backend/static/fetch-loader.js";
-import {addBrewFrom, brewAddress, chooseAddress, cleanAddress, currentChoice, readSource} from "../../client/src/backend/static/hosted-source.js";
+import {addBrewFrom, brewAddress, chooseAddress, cleanAddress, currentChoice, loginFor, readSource, sharing} from "../../client/src/backend/static/hosted-source.js";
 import {checkBrews} from "../../client/src/backend/static/site-content.js";
 import {ZipError, listZip, takeFile, unpackText} from "../../client/src/backend/static/zip.js";
 import {writeZip} from "../../scripts/zip.mjs";
@@ -197,6 +197,29 @@ test("an address counts only when the data is there", async t => {
 	// The pictures can lie elsewhere, and a host for files has no pages for links.
 	await chooseAddress("https://raw.githubusercontent.com/me/copy/main", "https://img.example/x", answer(() => new Response("{\"a\":\"b\"}")));
 	assert.deepEqual(readSource(), {data: {base: "https://raw.githubusercontent.com/me/copy/main/data/"}, images: "https://img.example/x/", website: null});
+
+	// Basic Auth: in the fields or in the address. Only the host of the data gets the login.
+	const sent = [];
+	const guarded = {fetchFile: async (url, {headers}) => {
+		sent.push([url, headers.Authorization]);
+		return headers.Authorization === `Basic ${Buffer.from("me:pä:ss").toString("base64")}` ? new Response("{\"a\":\"b\"}") : new Response("", {status: 401});
+	}};
+	const login = {user: "me", pass: "pä:ss"};
+	await assert.rejects(chooseAddress("https://safe.example/", "", guarded), code("login"));
+	await assert.rejects(chooseAddress("https://safe.example/", "", {...guarded, login: {user: "me", pass: "no"}}), code("loginWrong"));
+	await assert.rejects(chooseAddress("https://safe.example/", "", {login, fetchFile: async () => {
+		throw new TypeError("Failed to fetch");
+	}}), code("unreachableLogin"));
+	for (const [address, options] of [["https://me:p%C3%A4%3Ass@safe.example/5e", {}], ["https://safe.example/5e/", {login}]]) {
+		await chooseAddress(address, "", {...guarded, ...options});
+		assert.deepEqual(currentChoice(), {kind: "url", url: "https://safe.example/5e/", images: null, login});
+	}
+	assert.equal(sent.at(-1)[0], "https://safe.example/5e/data/class/index.json");
+	assert.deepEqual(readSource(), {data: {base: "https://safe.example/5e/data/", login}, images: "https://safe.example/5e/img/", imageLogin: login, website: "https://safe.example/5e/"});
+	assert.deepEqual([loginFor("https://safe.example/brew.json"), loginFor("https://safe.example:8443/"), loginFor("http://safe.example/"), loginFor("nonsense")], [login, null, null, null]);
+	assert.equal(sharing.kind(), "login");
+	await chooseAddress("https://safe.example/", "https://img.example/", {...guarded, login});
+	assert.equal(readSource().imageLogin, undefined);
 
 	stored.set("ledger.source", "no json");
 	assert.equal(currentChoice(), null);

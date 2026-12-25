@@ -3,6 +3,7 @@
 //
 //   /5etools/   other pages may read it (CORS)
 //   /closed/    the same data without this permission
+//   /login/     the same data behind Basic Auth: user "reader", password "pässword"
 //
 //   npm run build:hosted && node test/hosted/hosted-server.mjs
 import fs from "node:fs/promises";
@@ -35,6 +36,12 @@ http.createServer((req, res) => {
 
 http.createServer((req, res) => {
 	const [, folder, rel] = /^\/([^/]*)\/(.*)$/.exec(new URL(req.url, "http://localhost").pathname) || [];
+	if (folder === "login") {
+		const cors = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization"};
+		if (req.method === "OPTIONS") return res.writeHead(204, cors).end();
+		if (req.headers.authorization !== `Basic ${Buffer.from("reader:pässword").toString("base64")}`) return res.writeHead(401, {...cors, "WWW-Authenticate": "Basic realm=\"5etools\""}).end();
+		return send(res, data, rel, cors);
+	}
 	if (!["5etools", "closed"].includes(folder)) return send(res, data, "no-such-file");
 	return send(res, data, rel, folder === "5etools" ? {"Access-Control-Allow-Origin": "*"} : {});
 }).listen(port + 1, "127.0.0.1", () => console.log(`5etools stand-in: http://127.0.0.1:${port + 1}/5etools/`));

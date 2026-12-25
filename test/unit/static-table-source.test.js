@@ -27,6 +27,11 @@ test("a new player gets the address and the homebrew files of the DM with the in
 	await fails(ask(fresh, "source", "nonsense"), 400);
 });
 
+test("a DM whose address has a login shares the address without the login", async t => {
+	const {open, invite} = await table(t, {sharing: sharingOf({kind: "login", brews: [], login: {user: "me", pass: "secret"}})});
+	assert.deepEqual((await ask(open(), "source", invite)).source, {kind: "login", url: "https://data.example/5e/", images: null, brews: []});
+});
+
 test("the DM can switch it off, and closing the table or a new link does not switch it on again", async t => {
 	const {open, invite, gm, party, net} = await table(t, {sharing: sharingOf()});
 	const path = `/api/local/table/${party.id}`;

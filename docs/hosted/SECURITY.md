@@ -48,7 +48,8 @@ The design assumes these actors:
 
 - The client shows rule text from the data as plain text, never as HTML.
 - A ZIP file is read with limits for the number of files and for each size. A file that unpacks to more than the ZIP file says stops the import. The app takes only the names of files that the data build reads.
-- The browser sends no cookies and no sign-in to the address of the data on another host. A new address counts only after the app has read data from it.
+- The browser sends no cookies to the address of the data on another host, and a login only when you enter one. A new address counts only after the app has read data from it.
+- A user name and a password for the address of the data are in the storage of this browser, without encryption. The app sends them only to the host of this address. They are not in the backup file, and a player who takes over the data of the DM does not get them.
 - The rules data and the homebrew files are in another database than the characters.
 - Homebrew from an address loads only when you ask for it, without cookies and without the address of this page. The list of a repository is plain text on the page.
 - Homebrew goes through the same validator as an upload in the server edition, in a worker with a time limit. When homebrew breaks the data build, the build runs again without it.

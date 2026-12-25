@@ -11,7 +11,7 @@ Object.freeze(Object.prototype);
 // The pictures of homebrew come from the hosts that the server allows by default.
 const IMAGE_HOSTS = ["https://raw.githubusercontent.com"];
 
-self.onmessage = async ({data: {part, base, stored, files, blocklist}}) => {
+self.onmessage = async ({data: {part, base, login, stored, files, blocklist}}) => {
 	try {
 		const {brews, problems} = checkBrews(files);
 		let contentPolicy = null;
@@ -20,7 +20,7 @@ self.onmessage = async ({data: {part, base, stored, files, blocklist}}) => {
 		} catch (e) {
 			problems.push(`Blocklist: ${e.message}`);
 		}
-		const loader = new FetchLoader(base, {skip: part === "bundle" ? BIG : [], ...(stored ? {fetchFile: storedFile} : {})});
+		const loader = new FetchLoader(base, {skip: part === "bundle" ? BIG : [], login, ...(stored ? {fetchFile: storedFile} : {})});
 		const built = await buildCompendium(loader, brews, () => {}, {contentPolicy, imageHosts: IMAGE_HOSTS, monsterSources: part === "bundle" ? await monsterSources(loader) : []});
 		if (part === "bundle") {
 			for (const [id, {rows}] of Object.entries(built.report.brews)) if (rows.some(r => r.code === "clash")) problems.push(`${brews.find(b => b.id === id)?.name}: the 5etools data has this source already`);
@@ -31,6 +31,6 @@ self.onmessage = async ({data: {part, base, stored, files, blocklist}}) => {
 			self.postMessage({result: {monsterIndex, monsterStats: new Map(monsterStats.map(m => [m.k, m])), monsterList: {json: monsterList.json}, gameTables: {json: gameTables.json}, imageUrls}});
 		}
 	} catch (e) {
-		self.postMessage({error: String(e.message)});
+		self.postMessage({error: `${e.message}${/HTTP 401$/.test(e.message) ? ". The address wants a user name and a password, or the ones you entered are wrong." : ""}`});
 	}
 };

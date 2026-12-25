@@ -18,7 +18,24 @@ Open the page and choose the rules data. You do this once in each browser.
 
 `Access-Control-Allow-Origin: *`
 
-If the page has an `https://` address, the 5etools copy needs one too. The browser blocks other addresses, except on the same computer. An address with a user name and a password does not work. For a copy in your home network, some browsers ask for a permission first.
+If the page has an `https://` address, the 5etools copy needs one too. The browser blocks other addresses, except on the same computer. For a copy in your home network, some browsers ask for a permission first.
+
+**Address with a login.** The app supports Basic Auth. Enter the user name and the password in their fields, or in the address as `https://user:password@host/`. The app keeps them in this browser, so use a login that is only for the 5etools copy. Use an `https://` address, because others in the network can read the password without it.
+
+Before each file, the browser asks the host for permission with an `OPTIONS` request, and this request has no login. So the host must answer it without a login, and it must allow the header `Authorization`. The answer 401 needs the CORS header too, or the app cannot say that the password is wrong. An example for nginx:
+
+```nginx
+location / {
+    add_header Access-Control-Allow-Origin "*" always;
+    add_header Access-Control-Allow-Headers "Authorization" always;
+    add_header Access-Control-Max-Age 86400 always;
+    if ($request_method = OPTIONS) { return 204; }
+    auth_basic "5etools";
+    auth_basic_user_file /etc/nginx/5etools.htpasswd;
+}
+```
+
+The pictures use the same login when they are on the same host. For homebrew on this host, the app uses it too.
 
 **GitHub.** The link of a public GitHub repository works as the address too, for example `https://github.com/<user>/<repository>`. The app then reads the files from `raw.githubusercontent.com`. A link without a branch means the default branch. If the pictures are in a second repository, enter its link in the field "Address of the pictures".
 
@@ -59,6 +76,7 @@ A browser without rules data asks the table of the DM when it opens the invite l
 
 - The table of the DM must be open.
 - The data itself still comes from the address, so the player must be able to reach it. The homebrew files come from the browser of the DM.
+- For an address with a login, the player also enters the user name and the password. The app does not send them, so the DM tells them to the players.
 - Data from a ZIP file, or from an address on the computer of the DM, cannot go to the players. They take over only the homebrew, and choose their own rules data.
 - Homebrew files with more than 8 MB together do not all fit. The page names the files that stay out.
 - The checkbox "New players can use my rules data and my homebrew" below the invite link switches this off.

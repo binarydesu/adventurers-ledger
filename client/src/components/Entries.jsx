@@ -1,6 +1,6 @@
 // Renders 5etools "entries" (strings with {@tag} markup and typed entry objects) as React elements.
 // Never uses innerHTML: all data (including homebrew) is rendered as text nodes.
-import {imageUrl} from "@backend";
+import {DataImage} from "./DataImage.jsx";
 import {Fragment, createContext, useContext} from "react";
 import {useApp} from "../lib/app.jsx";
 import {tagDisplayText, entKey, parseUid} from "@shared/util.js";
@@ -131,7 +131,7 @@ export function RenderString ({str, ctx}) {
 function ImageEntry ({entry}) {
 	const href = entry.href;
 	if (href?.type === "internal" && typeof href.path === "string") {
-		return <figure className="rd__image"><img loading="lazy" src={imageUrl(href.path)} alt={entry.title || ""} onError={e => (e.currentTarget.style.display = "none")} />{entry.title ? <figcaption>{entry.title}</figcaption> : null}</figure>;
+		return <figure className="rd__image"><DataImage loading="lazy" path={href.path} alt={entry.title || ""} />{entry.title ? <figcaption>{entry.title}</figcaption> : null}</figure>;
 	}
 	return null;
 }
