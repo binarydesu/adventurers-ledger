@@ -1,6 +1,6 @@
 # The backlog and the release map describe an old state (XS)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -26,3 +26,5 @@ more. `.scratch/release-0-4-0/map.md` says what to do before release 0.4.0. This
 2026-12-25:
 
 - This finding comes from the work on `.scratch/counters/issues/01-build-the-list.md`.
+- The backlog now names `shared/engine/counters.js`. The map says that 0.4.0 is out, and "Next" has only open work.
+- The older tickets keep the old names.
