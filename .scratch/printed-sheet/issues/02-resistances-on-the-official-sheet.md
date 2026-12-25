@@ -1,6 +1,6 @@
 # The filled official sheet has no resistances and immunities (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -30,3 +30,5 @@ character has some.
 2026-12-25:
 
 - This finding comes from the work on `.scratch/evaluate-audit/issues/03-item-immunities-are-missing.md`.
+- Done: the lines stand above the species traits, one for the resistances and one for the immunities.
+- With the official data, 2 of 162 species with a resistance lose their short descriptions there. The names of the traits stay.

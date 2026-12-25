@@ -171,9 +171,10 @@ function summary (feature) {
 
 /**
  * Lines for a list of features in one or more boxes. With room, every name gets a short description.
- * Without room, only the names. Returns the texts per box and whether names had to be cut.
+ * Without room, only the names. The lines in `first` always stand at the top. Returns the texts per box and whether
+ * names had to be cut.
  */
-function featureBoxes (features, rects) {
+function featureBoxes (features, rects, first = []) {
 	const size = 7;
 	const spread = entries => {
 		const texts = rects.map(() => []);
@@ -185,12 +186,12 @@ function featureBoxes (features, rects) {
 		const ok = texts.every((part, i) => fits(part.join("\n"), rects[i], size));
 		return {texts: texts.map(part => part.join("\n")), ok};
 	};
-	const long = spread(features.map(f => {
+	const long = spread([...first, ...features.map(f => {
 		const body = summary(f);
 		return body ? `${cut(f.name)}: ${body}` : cut(f.name);
-	}));
+	})]);
 	if (long.ok) return long;
-	return spread(features.map(f => cut(f.name)));
+	return spread([...first, ...features.map(f => cut(f.name))]);
 }
 
 const TIME_UNITS = {action: "Action", bonus: "Bonus", reaction: "Reaction", minute: "min", hour: "h"};
@@ -305,13 +306,16 @@ export function officialSheetValues ({char, result, idx, t, form}) {
 	// ----- Features -----
 	const shown = list(result.features).filter(f => f && !f.hiddenInList).slice(0, 120);
 	const typeOf = f => f.origin?.type;
+	// The sheet has no field for resistances and immunities, so they stand above the species traits.
+	const defenses = [["sheet.resistances", s.resist], ["sheet.immunities", [...list(s.immune), ...list(s.conditionImmune)]]]
+		.map(([label, values]) => [t(label), joinNames(values)]).filter(([, names]) => names).map(parts => parts.join(": "));
 	const groups = [
 		[FIELDS.classFeatures, shown.filter(f => !["species", "feat", "background"].includes(typeOf(f)))],
-		[[FIELDS.speciesTraits], shown.filter(f => typeOf(f) === "species")],
+		[[FIELDS.speciesTraits], shown.filter(f => typeOf(f) === "species"), defenses],
 		[[FIELDS.feats], shown.filter(f => typeOf(f) === "feat" || typeOf(f) === "background")],
 	];
-	for (const [fields, features] of groups) {
-		const {texts, ok} = featureBoxes(features, fields.map(name => rects.get(name)));
+	for (const [fields, features, first] of groups) {
+		const {texts, ok} = featureBoxes(features, fields.map(name => rects.get(name)), first);
 		fields.forEach((name, i) => { values[name] = block(texts[i], 7); });
 		if (!ok) left.features = true;
 	}
