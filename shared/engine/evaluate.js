@@ -1452,7 +1452,7 @@ export class Evaluation {
 		this.attunedCount = this.inventory.filter(i => i.entry.attuned && i.item.reqAttune).length;
 		for (const {entry, item, active} of this.inventory) {
 			if (!active) continue;
-			if (Array.isArray(item.resist)) item.resist.forEach(r => typeof r === "string" && this.resist.add(lc(r)));
+			for (const f of ["resist", "immune", "conditionImmune"]) if (Array.isArray(item[f])) item[f].forEach(v => typeof v === "string" && this[f].add(lc(v)));
 			if (item.attachedSpells) this.itemSpells.push({item: itemLabel(item), entryId: entry.id, ...parseAttachedSpells(item.attachedSpells)});
 		}
 	}

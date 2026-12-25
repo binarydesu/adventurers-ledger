@@ -426,7 +426,8 @@ export function exportFoundryActor (char, result, idx) {
 				dr: {value: sheet.resist.filter(v => DAMAGE_TRAITS.has(v)), custom: sheet.resist.filter(v => !DAMAGE_TRAITS.has(v)).join(";").slice(0, 200)},
 				di: {value: sheet.immune.filter(v => DAMAGE_TRAITS.has(v)), custom: sheet.immune.filter(v => !DAMAGE_TRAITS.has(v)).join(";").slice(0, 200)},
 				dv: {value: [], custom: ""},
-				ci: {value: sheet.conditionImmune.filter(v => CONDITION_TRAITS.has(v)), custom: ""},
+				// The data calls it "disease", Foundry calls it "diseased".
+				ci: {value: sheet.conditionImmune.map(v => (v === "disease" ? "diseased" : v)).filter(v => CONDITION_TRAITS.has(v)), custom: ""},
 			},
 			currency: {pp: char.currency?.pp || 0, gp: char.currency?.gp || 0, ep: char.currency?.ep || 0, sp: char.currency?.sp || 0, cp: char.currency?.cp || 0},
 			spells: spellSlots,

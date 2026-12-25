@@ -50,6 +50,7 @@ export function PrintPage ({id}) {
 				<p><b>{t("sheet.passives")}:</b> {["perception", "investigation", "insight"].map(p => `${t(`sheet.passive.${p}`)} ${s.passives[p]}`).join(", ")}{Object.keys(s.senses).length ? `; ${Object.entries(s.senses).map(([k, v]) => `${k} ${v} ft.`).join(", ")}` : ""}</p>
 				<p><b>{t("sheet.proficiencies")}:</b> {[...s.proficiencies.armor, ...s.proficiencies.weapons, ...s.proficiencies.weaponNames, ...s.proficiencies.tools].map(displayName).join(", ")}. <b>{t("sheet.languages")}:</b> {s.proficiencies.languages.map(displayName).join(", ")}</p>
 				{s.resist.length ? <p><b>{t("sheet.resistances")}:</b> {s.resist.join(", ")}</p> : null}
+				{s.immune.length || s.conditionImmune.length ? <p><b>{t("sheet.immunities")}:</b> {[...s.immune, ...s.conditionImmune].join(", ")}</p> : null}
 				<h4 className="rd__h rd__h--1">{t("sheet.attacks")}</h4>
 				<table className="rd__table"><tbody>{s.attacks.map(a => <tr key={a.id}><td>{a.name}</td><td>{fmtMod(a.toHit)}</td><td>{a.damage} {damageType(a.damageType)}{a.versatile ? ` / ${a.versatile}` : ""}{a.thrownDamage ? ` / ${a.thrownDamage} ${t("sheet.thrown")}` : ""}</td><td>{a.mastery.join(", ")}</td></tr>)}</tbody></table>
 				{s.resources.length ? <><h4 className="rd__h rd__h--1">{t("sheet.resources")}</h4><p>{s.resources.map(r => (r.unlimited ? `${r.name}: ${t("sheet.unlimited")}` : `${r.name}: ${"☐".repeat(Math.min(r.max, 20))}${r.max > 20 ? ` (${r.max})` : ""} (${t(`sheet.recharge.${r.recharge}`)})`)).join("; ")}</p></> : null}
