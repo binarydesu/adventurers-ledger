@@ -1671,8 +1671,8 @@ export class Evaluation {
 
 		// Initiative
 		let initiative = this.mod.dex + this.hasEffect(r => r.initiative).reduce((a, e) => a + e.rule.initiative(ctx), 0) + sumArr(this.customMods("initiative")) + d20Penalty;
-		// Initiative is a Dexterity check, so an effect on checks counts too.
-		initiative += sumArr(effectValues(this.activeEffects, "check"));
+		// Initiative is a Dexterity check, so an effect and an item bonus on checks count too.
+		initiative += sumArr(effectValues(this.activeEffects, "check")) + itemCheckBonus;
 		// 2024 Jack of All Trades only applies to checks that use a skill, so not to initiative.
 		if (remarkable) initiative += Math.ceil(pb / 2);
 		else if (jack && ruleset === "2014") initiative += Math.floor(pb / 2);

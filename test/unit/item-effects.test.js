@@ -150,3 +150,28 @@ test("the PDF and the Foundry export show the speeds of an item", () => {
 	assert.match(Buffer.from(buildSheetPdf({char, result, idx: own, t})).toString("latin1"), /\(fly 30\)/);
 	assert.deepEqual(exportFoundryActor(char, result, own).system.attributes.movement, {units: "ft", walk: 30, fly: 30});
 });
+
+/* Initiative */
+
+const LUCKY = {bonusAbilityCheck: "+1"};
+const quick = {abilities: {base: {str: 10, dex: 14, con: 10, int: 10, wis: 10, cha: 10}}};
+const initOf = (items, options = {}) => {
+	const {initiative, skills} = sheetWith(items, {...options, char: {...quick, ...options.char}});
+	return [initiative, skills.acrobatics.total];
+};
+
+test("an item bonus to ability checks counts for the initiative, as for a skill", () => {
+	assert.deepEqual(initOf([]), [2, 2]);
+	assert.deepEqual(initOf([LUCKY]), [3, 3]);
+	assert.deepEqual(initOf([LUCKY], {char: {ruleset: "2014"}}), [3, 3]);
+	assert.deepEqual(initOf([LUCKY, {bonusAbilityCheck: "+2"}]), [5, 5]);
+	assert.deepEqual(initOf([LUCKY], {entry: {equipped: false}}), [2, 2], "not equipped");
+	assert.deepEqual(initOf([{...LUCKY, reqAttune: true}], {entry: {attuned: false}}), [2, 2], "not attuned");
+});
+
+test("the item bonus counts once beside the other bonuses to the initiative", () => {
+	const effect = {effects: [{id: "e", name: "Luck", changes: [{target: "check", value: 3}]}], state: {activeEffects: ["e"]}};
+	assert.deepEqual(initOf([LUCKY], {char: effect}), [6, 6]);
+	assert.deepEqual(initOf([LUCKY], {char: {customModifiers: [{target: "initiative", value: 4}]}}), [7, 3]);
+	assert.deepEqual(initOf([LUCKY], {char: {customModifiers: [{target: "check", value: 4}]}}), [3, 7], "an own modifier for checks does not count for initiative");
+});
