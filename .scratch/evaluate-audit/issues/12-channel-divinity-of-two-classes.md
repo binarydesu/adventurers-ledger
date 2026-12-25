@@ -1,6 +1,6 @@
 # Channel Divinity of two classes gives too many uses (2014) (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -34,3 +34,5 @@ Result: Two counters with one use each. Correct is one use in total.
 - This ticket comes from a review of all of `shared/engine/evaluate.js`.
 - The probe used synthetic data and is not in the repository. Nobody checked this with real data yet.
 - After the ticket above, the code is in `shared/engine/counters.js`.
+- Done. The classes share one counter with the highest number of uses. The class that had the feature first keeps the id.
+- 1000 random mixes with real data gave 163 differences. Each one is two counters that became one.

@@ -4,7 +4,7 @@
 // This module gets plain values and never changes them. The data and the character are untrusted.
 import {slug, stripTags} from "../util.js";
 import {parseDice} from "../dice.js";
-import {FEATURE_RESOURCES, RESOURCE_COLUMNS, matchesRule} from "./curated.js";
+import {FEATURE_RESOURCES, RESOURCE_COLUMNS, SHARED_BY_CLASSES, matchesRule} from "./curated.js";
 import {itemLabel} from "./items.js";
 
 const lc = s => String(s ?? "").toLowerCase();
@@ -88,7 +88,10 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 		if (!max || seen.has(id) || (owner && seen.has(nameKey))) return;
 		seen.add(id);
 		if (owner) seen.add(nameKey);
-		out.push({id, name, max, recharge, origin});
+		// Another class can have this counter already. Then the first one keeps its id, and the higher number counts.
+		const shared = owner && SHARED_BY_CLASSES[ruleset]?.includes(lc(name)) ? out.find(r => lc(r.name) === lc(name)) : null;
+		if (!shared) out.push({id, name, max, recharge, origin});
+		else if (!shared.unlimited && max > shared.max) Object.assign(shared, {max, recharge});
 	};
 	// Class table columns
 	for (const {key, level, cls, subclass} of classes) {
