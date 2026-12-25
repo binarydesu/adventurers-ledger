@@ -496,3 +496,27 @@ test("a granted spell with a free use also offers spell slots, but only where th
 	const fighter = choicesOf({...wizard(newState()), levels: levels("fighter|tst", 3)}, open);
 	assert.deepEqual([fighter.row.usage.map(u => u.id), ids(fighter), fighter.slotsFit], [["longRest"], ["use:res:spell:veil-tst"], false]);
 });
+
+test("always prepared spells of a subclass come with the slots of the class, also in a list without class levels", () => {
+	const always = (list, level, cls = {}) => {
+		const classes = new Map(idx.classes);
+		classes.set("priest|tst", {...idx.classes.get("priest|tst"), ...cls});
+		const subclasses = new Map(idx.subclasses);
+		subclasses.set("priest|tst|dawn|tst", {...idx.subclasses.get("priest|tst|dawn|tst"), additionalSpells: [list]});
+		const char = {...newCharacter({ruleset: "2024", name: "A"}), species: {key: "testling|tst"}, levels: Array(level).fill({class: "priest|tst", hp: null}), subclasses: {"priest|tst": "priest|tst|dawn|tst"}};
+		const {sheet} = evaluate(char, {...idx, classes, subclasses});
+		return {spells: sheet.spellcasting.classes[0].alwaysPrepared.map(key => idx.spells.get(key).level), missing: sheet.spellcasting.missing.map(m => m.name)};
+	};
+	const bySlot = {prepared: {s0: ["holy flicker|tst#c"], s1: ["bolt|tst"], s2: ["burst|tst"], s3: ["veil|tst", "gone|zzz"]}};
+	const flat = {prepared: {_: ["holy flicker|tst#c", "bolt|tst", "burst|tst"]}};
+	const highest = level => ({spells: [0, 1, 2].slice(0, level + 1), missing: []});
+	assert.deepEqual(always(bySlot, 4), highest(2));
+	assert.deepEqual(always(flat, 4), highest(2));
+	// Pact slots: the level of the slots counts, not their number.
+	const pact = {casterProgression: "pact", classTableGroups: [{colLabels: ["Spell Slots", "Slot Level"], rows: Array.from({length: 20}, (_, i) => [2, i < 4 ? "1st" : "2nd"])}]};
+	assert.deepEqual(always(bySlot, 4, pact), highest(1));
+	assert.deepEqual(always(flat, 4, pact), highest(1));
+	assert.deepEqual(always(bySlot, 5, pact), highest(2));
+	// A class level in the data is the rule of the subclass, so the slots do not count there.
+	assert.deepEqual(always({prepared: {3: ["bolt|tst", "burst|tst"]}}, 4, pact).spells, [1, 2]);
+});
