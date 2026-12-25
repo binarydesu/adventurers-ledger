@@ -132,9 +132,10 @@ const address = v => {
 
 /** Where the DM has the rules data from: {kind, url, images, brews: [{id, name, size}]}. The page shows it, and the user decides. */
 export function readSourceOffer (s) {
-	const kind = oneOf(s?.kind, ["url", "zip", "local"]);
-	const url = kind === "url" ? address(s.url) : null;
-	if (!kind || (kind === "url" && !url)) throw new Error("not a source of data");
+	const kind = oneOf(s?.kind, ["url", "login", "zip", "local"]);
+	const remote = kind === "url" || kind === "login";
+	const url = remote ? address(s.url) : null;
+	if (!kind || (remote && !url)) throw new Error("not a source of data");
 	return {kind, url, images: url ? address(s.images) : null, brews: each(s.brews, 100, b => (whole(b.id, 0, 1e12) === null ? null : {id: b.id, name: text(b.name, 120) || "?", size: whole(b.size, 0, 1e9) ?? 0}))};
 }
 

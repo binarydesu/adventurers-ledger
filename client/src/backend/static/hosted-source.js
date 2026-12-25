@@ -1,7 +1,7 @@
 // Where the hosted edition gets its rules data from. The page has no data of its own. The user names the address of a
 // 5etools copy or picks a ZIP file with one. The choice is in localStorage, and the files are in data-files.js.
 import {websiteOfSource} from "../../../../server/website.js";
-import {FetchLoader} from "./fetch-loader.js";
+import {FetchLoader, loginHeaders} from "./fetch-loader.js";
 import {STORED_BASE, clearFiles, dataOfZip, deleteBrew as removeBrew, listBrews as storedBrews, readBrew, saveBrew, saveFiles} from "./data-files.js";
 import {checkBrews} from "./site-content.js";
 import {unpackText} from "./zip.js";
@@ -46,7 +46,7 @@ export function cleanAddress (text, options) {
 	return url.origin + folder;
 }
 
-/** The stored choice: {kind: "url", url, images} or {kind: "zip", name, images}, or null. */
+/** The stored choice: {kind: "url", url, images, login: {user, pass} for Basic Auth} or {kind: "zip", name, images}, or null. */
 export function currentChoice () {
 	try {
 		const choice = JSON.parse(localStorage.getItem(KEY));
@@ -69,16 +69,55 @@ const isData = index => index && typeof index === "object" && !Array.isArray(ind
 const secure = () => location.protocol === "https:";
 const imagesOf = text => (text.trim() ? cleanAddress(text, {secure: secure()}) : null);
 
-/** Read one file from the address first. A wrong address must not take the place of a working one. */
-export async function chooseAddress (address, images, {fetchFile} = {}) {
+/** An address can have the login in it: "https://user:password@host/". Returns the address without it, and the login or null. */
+function splitLogin (text) {
+	let url;
+	try {
+		url = new URL(text.trim());
+	} catch {
+		return {address: text, login: null};
+	}
+	const plain = part => {
+		try {
+			return decodeURIComponent(part);
+		} catch {
+			return part;
+		}
+	};
+	const login = url.username || url.password ? {user: plain(url.username), pass: plain(url.password)} : null;
+	url.username = url.password = "";
+	return {address: login ? url.href : text, login};
+}
+
+const originOf = address => {
+	try {
+		return new URL(address).origin;
+	} catch {
+		return null;
+	}
+};
+
+/** The login of the data for another address on the same host, or null. No other host gets it. */
+export function loginFor (address, choice = currentChoice()) {
+	return choice?.login && originOf(address) === originOf(choice.url) ? choice.login : null;
+}
+
+/**
+ * Read one file from the address first. A wrong address must not take the place of a working one. `login` is {user, pass}
+ * for Basic Auth, and a login in the address counts when `login` is empty.
+ */
+export async function chooseAddress (typed, images, {login: given = null, fetchFile} = {}) {
+	const {address, login: inside} = splitLogin(typed);
+	const login = given?.user || given?.pass ? {user: given.user, pass: given.pass} : inside;
 	const url = cleanAddress(address, {secure: secure()}).replace(/\/data\/$/, "/");
-	const choice = {kind: "url", url, images: imagesOf(images)};
+	const choice = {kind: "url", url, images: imagesOf(images), ...(login ? {login} : {})};
 	let index;
 	try {
-		index = await new FetchLoader(`${url}data/`, {fetchFile}).loadJson("class/index.json", {optional: true});
+		index = await new FetchLoader(`${url}data/`, {login, fetchFile}).loadJson("class/index.json", {optional: true});
 	} catch (e) {
+		if (/HTTP 401$/.test(e.message)) throw problem(login ? "loginWrong" : "login", e.message);
 		// A browser does not say why another host gives no answer. Without its permission (CORS), it looks the same.
-		throw /HTTP \d+$/.test(e.message) ? problem("noData", e.message) : problem("unreachable", e.message);
+		throw /HTTP \d+$/.test(e.message) ? problem("noData", e.message) : problem(login ? "unreachableLogin" : "unreachable", e.message);
 	}
 	if (!isData(index)) throw problem("noData");
 	choose(choice);
@@ -119,7 +158,7 @@ export function keepBrewAddress (address) {
 export async function addBrewFrom (address, {fetchFile = (...args) => fetch(...args)} = {}) {
 	let file;
 	try {
-		const res = await fetchFile(address, {credentials: "omit", referrerPolicy: "no-referrer"});
+		const res = await fetchFile(address, {credentials: "omit", referrerPolicy: "no-referrer", headers: loginHeaders(loginFor(address))});
 		if (!res.ok) throw problem("brewMissing", `HTTP ${res.status}`);
 		file = await res.blob();
 	} catch (e) {
@@ -179,18 +218,20 @@ let lastBrew = null; // the parts of one file come one after another
 
 /**
  * What the table of this browser tells players who have no rules data yet (table-host.js). `offer()` gives {kind, url,
- * images, brews: [{id, name, size}]}. The kind is "url", or "zip" or "local" for data that no other browser can read.
+ * images, brews: [{id, name, size}]}. The kind is "url", or "login" for an address that
+ * also needs a user name and a password. The login itself never goes to a player. "zip" and "local" stand for data that
+ * no other browser can read.
  */
 export const sharing = {
 	kind () {
 		const choice = currentChoice();
-		return choice?.kind === "url" ? (isLocal(new URL(choice.url)) ? "local" : "url") : "zip";
+		return choice?.kind === "url" ? (isLocal(new URL(choice.url)) ? "local" : choice.login ? "login" : "url") : "zip";
 	},
 	async offer () {
 		const kind = this.kind();
 		const {url, images} = currentChoice() || {};
 		const brews = (await listBrews()).map(({id, name, size}) => ({id, name, size}));
-		return {kind, ...(kind === "url" ? {url, images: images && !isLocal(new URL(images)) ? images : null} : {}), brews};
+		return {kind, ...(url && kind !== "local" ? {url, images: images && !isLocal(new URL(images)) ? images : null} : {}), brews};
 	},
 	/** The text of one homebrew file, or null. */
 	async brew (id) {
@@ -204,7 +245,9 @@ export function readSource () {
 	const choice = currentChoice();
 	if (!choice) return null;
 	if (choice.kind === "zip") return {data: {base: STORED_BASE, stored: true}, images: choice.images, website: null};
-	return {data: {base: `${choice.url}data/`}, images: choice.images || `${choice.url}img/`, website: websiteOfSource({mode: "url", location: choice.url})};
+	const {login} = choice;
+	const images = choice.images || `${choice.url}img/`;
+	return {data: {base: `${choice.url}data/`, ...(login ? {login} : {})}, images, ...(loginFor(images, choice) ? {imageLogin: login} : {}), website: websiteOfSource({mode: "url", location: choice.url})};
 }
 
 export async function readContent () {
