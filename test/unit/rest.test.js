@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {hitDiceRegained, hitDieHeal, restChanges, restState, samePlayState, newDaysOf} from "../../shared/engine/rest.js";
 import {dayAmount} from "../../shared/engine/counters.js";
 import {newState} from "../../shared/character.js";
+import {spentPoints} from "../../shared/engine/spell-points.js";
 
 const sheet = {
 	hp: {max: 40}, hitDice: {d10: 3, d6: 2}, mod: {con: 2},
@@ -120,4 +121,16 @@ test("the variants of the rests change how many new days a rest has", () => {
 	assert.deepEqual(used(true), {wand: 15, rod: 18, gem: 0});
 	assert.deepEqual(used(7), {wand: 15, rod: 6, gem: 0});
 	assert.deepEqual(used(0), {wand: 20, rod: 20, gem: 3});
+});
+
+test("Epic Heroism with spell points: half of the pool comes back, and a slot of level 6 does not", () => {
+	const slots = [4, 3, 3, 3, 2, 1, 0, 0, 0];
+	const caster = {...sheet, spellcasting: {slots, points: {max: 73, level: 6}, pact: null}};
+	const before = char("2014", {...newState(), slotsUsed: [2, 0, 0, 0, 0, 0, 0, 0, 0], spellPoints: {used: 50, high: [6]}});
+	const short = restState(before, caster, "long", {halfSlots: true});
+	assert.deepEqual(spentPoints(short, slots), {used: 14, high: [6], left: 59});
+	assert.deepEqual(short.slotsUsed, [0, 0, 0, 0, 0, 0, 0, 0, 0]);
+	const night = restState(before, caster, "long");
+	assert.deepEqual(spentPoints(night, slots), {used: 0, high: [], left: 73});
+	assert.equal(night.spellPoints, undefined);
 });

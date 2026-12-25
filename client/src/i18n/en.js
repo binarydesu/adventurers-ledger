@@ -1241,6 +1241,7 @@ export default {
 	"rest.time.gritty.short": "8 hours",
 	"rest.time.gritty.long": "7 days",
 	"rest.fullNight": "You rest for 8 hours: all spell slots return, not only half of the levels 1 to 5.",
+	"rest.fullNightPoints": "You rest for 8 hours: all spell points return, not only half of them, and the slots of level 6 or higher too.",
 	"rest.newDays": "{n} new days start: items get charges back for each of them.",
 	"rest.hitDiceFree": "{die}: {free} of {total} free",
 	"rest.rollDie": "Roll {die}{mod}",

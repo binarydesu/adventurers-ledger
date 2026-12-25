@@ -81,7 +81,7 @@ export function RestDialog ({kind, rests, char, sheet, idx, roll, onTake, onClos
 			{asksNight ? <label className="rest-newday"><input type="checkbox" checked={fullNight} disabled={busy} onChange={e => {
 				setFullNight(e.target.checked);
 				setNewDay(e.target.checked);
-			}} /> <span>{t("rest.fullNight")}</span></label> : null}
+			}} /> <span>{t(sheet.spellcasting.points ? "rest.fullNightPoints" : "rest.fullNight")}</span></label> : null}
 			{newDays && hasDaily ? <label className="rest-newday"><input type="checkbox" checked={newDay} disabled={busy} onChange={e => setNewDay(e.target.checked)} /> <span>{newDays.days > 1 ? t("rest.newDays", {n: newDays.days}) : t("rest.newDay")}</span></label> : null}
 			<h4 className="section-title">{t("rest.changes")}</h4>
 			{changes.length || rolls.length ? <ul className="rest-changes" data-testid="rest-changes">

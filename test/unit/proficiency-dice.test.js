@@ -25,7 +25,7 @@ before(async () => {
 		_meta: {sources: [{json: "PdBook"}], edition: "one"},
 		class: ["one", "classic"].map(edition => ({
 			name: "Bard", source: edition === "one" ? "PdBook" : "PdOld", edition, hd: {number: 1, faces: 8}, proficiency: ["dex", "cha"], startingProficiencies: {weapons: ["simple"]},
-			spellcastingAbility: "cha", casterProgression: "full", cantripProgression: Array(20).fill(2), classFeatures: [`Jack of All Trades|Bard|${edition === "one" ? "PdBook" : "PdOld"}|1`],
+			spellcastingAbility: "cha", casterProgression: "full", cantripProgression: Array(20).fill(2), classTableGroups: [{rowsSpellProgression: Array(20).fill([4, 3, 2])}], classFeatures: [`Jack of All Trades|Bard|${edition === "one" ? "PdBook" : "PdOld"}|1`],
 		})),
 		classFeature: ["PdBook", "PdOld"].map(source => ({name: "Jack of All Trades", source, className: "Bard", classSource: source, level: 1, entries: ["x"]})),
 		race: [{name: "Walker", source: "PdBook", edition: "one", size: ["M"], speed: 30, skillProficiencies: [{stealth: true, perception: true}], expertise: [{stealth: true}], entries: ["x"]}],
@@ -113,4 +113,13 @@ test("both PDF sheets show the die", () => {
 	assert.equal(values[FIELDS.skill.stealth[0]].text, "+2+2d6");
 	const pdf = Buffer.from(buildSheetPdf({char, result, idx, t})).toString("latin1");
 	assert.ok(pdf.includes("(+3+1d6)") && pdf.includes("(+2+2d6)"));
+});
+
+test("all variants work at the same time", () => {
+	const all = {sourcePolicy: {mode: "all", list: [], variants: {proficiency: "dice", spells: "points", rests: "heroic", honor: "on", sanity: "on"}}};
+	const {sheet} = evaluate(hero("bard|pdbook", 5, {customModifiers: [{target: "save.san", value: 2, label: "x"}]}), idx, all);
+	assert.deepEqual([sheet.pbDie, sheet.spellcasting.points, sheet.scores.hon, sheet.saves.san.total], ["1d6", {max: 27, level: 3}, 11, 2]);
+	assert.equal(sheet.saves.cha.dice, "+3+1d6");
+	assert.equal(sheet.saves.hon.dice, undefined, "no class gives proficiency in it");
+	for (const kind of [officialSheetValues, buildSheetPdf]) assert.ok(kind({char: hero("bard|pdbook", 5), result: evaluate(hero("bard|pdbook", 5), idx, all), idx, t, form: {fields: []}}));
 });
