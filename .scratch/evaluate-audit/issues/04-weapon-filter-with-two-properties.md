@@ -41,3 +41,4 @@ The line numbers are for commit `a77d2c8`.
 - The probe used synthetic data and is not in the repository. Nobody checked this with real data yet.
 - Done: one function reads the filter for both places. A filter without a known category or property gives no weapon.
 - The test with real data is in `test/realdata/weapon-filters.test.js`. It has not run yet, so the question about the data stays open.
+- The test with real data ran and passed with 5etools 2.42.0. The official data has such a filter, for the 2024 rogue.
