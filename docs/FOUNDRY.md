@@ -31,9 +31,9 @@ Foundry reads it with "Import Data" in the context menu of an actor.
 | `system.abilities.<ab>.value` | Final score (base score and all increases) |
 | `system.abilities.<ab>.proficient` | Saving throw proficiency |
 | `system.skills.<key>.value` | 0 none, 1 proficient, 2 expertise |
-| `system.attributes.hp` | `max` is the computed maximum, `value` and `temp` are the play state |
+| `system.attributes.hp` | `max` is the computed maximum without exhaustion, `value` and `temp` are the play state. See "Exhaustion and conditions" |
 | `system.attributes.ac` | `calc: "flat"` with the computed armor class |
-| `system.attributes.movement`, `senses` | Speeds and senses in feet. A speed or a sense of 0 is not in the file, but a walking speed of 0 is |
+| `system.attributes.movement`, `senses` | Speeds and senses in feet, the speeds without exhaustion and without conditions. A speed or a sense of 0 is not in the file, but a walking speed of 0 is |
 | `system.attributes.init.bonus` | The bonus to the initiative as text, only if there is one. See "Initiative" |
 | `system.attributes.death`, `inspiration`, `exhaustion` | Play state |
 | `system.attributes.spellcasting` | Spellcasting ability of the first caster class |
@@ -73,6 +73,25 @@ modifiers and active effects of the player as one number.
 - Version 5.3 stores the bonus in `init.bonus`. Version 6.x moves it to `init.roll.bonus`
   (`module/data/actor/templates/common.mjs`).
 - The importer does not read the bonus. The feats, the items and the custom modifiers of the flag give it again.
+
+### Exhaustion and conditions
+
+The file has the level of exhaustion, and Foundry lowers the numbers by itself. The speeds and the hit point maximum in
+the file are therefore without exhaustion.
+
+| Rules of the world | What Foundry does |
+|---|---|
+| 2024 | It takes 5 feet off each speed for each level |
+| 2014 | It halves the speeds from level 2, sets them to 0 from level 5, and halves the hit point maximum from level 4 |
+
+- Versions 6.1.1 and 5.3 do the same (`prepareMovement` and `prepareHitPoints` in
+  `module/data/actor/templates/attributes.mjs`, `conditionEffects` and `conditionTypes` in `module/config.mjs`, and the
+  2014 rules of version 6.1.1 in `module/settings.mjs`).
+- The rules of the world must be the rules of the character. Foundry keeps half a foot, and the sheet rounds down.
+- `hp.value` is never more than the maximum of the sheet, which exhaustion can lower.
+- The file has no conditions. The speeds are therefore those without a condition that stops movement, such as
+  "grappled". A custom modifier or an active effect of the player stays in the speeds.
+- The importer reads the exhaustion first, because it lowers the limit of the hit points.
 
 ### Uses of features
 
