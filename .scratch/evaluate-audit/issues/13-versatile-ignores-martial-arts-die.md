@@ -1,6 +1,6 @@
 # The two-handed damage ignores the martial arts die (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -31,3 +31,4 @@ Result: 1d10 in one hand and 1d8 in two hands.
 
 - This ticket comes from a review of all of `shared/engine/evaluate.js`.
 - The probe used synthetic data and is not in the repository. Nobody checked this with real data yet.
+- Done: the two-handed damage takes the martial arts die when it is better. The compare is the same as for one hand.
