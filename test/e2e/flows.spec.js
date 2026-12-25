@@ -108,7 +108,8 @@ test("the dice panel shows the newest roll, and the log stays over a reload", as
 	await page.locator("button.stat--btn", {hasText: "Initiative"}).click();
 	await page.locator("button.stat--btn", {hasText: "Initiative"}).click();
 	await expect(panel.locator(".roll")).toHaveCount(1);
-	expect((await panel.boundingBox()).height).toBeLessThan(140);
+	// The page keeps 170 px free for the panel and its margin of 12 px. A natural 1 or 20 adds a line to the roll.
+	expect((await panel.boundingBox()).height).toBeLessThan(170 - 12);
 	await panel.getByRole("button", {name: "Show all"}).click();
 	await expect(panel.locator(".roll")).toHaveCount(3);
 	await page.keyboard.press("Escape");
