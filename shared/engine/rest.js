@@ -1,30 +1,10 @@
 // Short and long rests: the new play state, what a rest changes, and whether a state is still the one after a
-// rest, so that the sheet can undo it.
+// rest, so that the sheet can undo it. What a rest does to the counters is in counters.js.
 import {newState, validateState} from "../character.js";
 import {setConcentration} from "./concentration.js";
-
-/** The recharge kinds of a resource that a rest gives back. */
-const REST_RECHARGE = {short: ["short", "short1"], long: ["short", "short1", "long"]};
+import {newDayCounters, restCounters, usesLeft} from "./counters.js";
 
 const freeDice = (state, die, total) => Math.max(0, total - Math.min(total, state.hitDiceUsed?.[die] || 0));
-
-/**
- * The resources that get a rolled number of charges back with a new day: {id, name, max, amount}. Only those with
- * spent charges are in the list.
- */
-export function dayRolls (state, sheet) {
-	return sheet.resources.filter(r => r.recharge === "day" && /d/.test(r.amount || "") && (state.resourcesUsed?.[r.id] || 0) > 0);
-}
-
-/** A new day gives back all charges, a fixed number of them, or the number that was rolled for the resource. */
-function newDayCharges (s, sheet, regained) {
-	for (const r of sheet.resources) {
-		const used = Math.min(r.max, s.resourcesUsed[r.id] || 0);
-		if (r.recharge !== "day" || !used) continue;
-		const back = !r.amount ? used : /^\d+$/.test(r.amount) ? Number(r.amount) : Math.max(0, regained[r.id] || 0);
-		s.resourcesUsed[r.id] = Math.max(0, used - back);
-	}
-}
 
 /**
  * The hit dice that a long rest gives back, per die. 2024 gives all of them back. 2014 gives back half of the total
@@ -53,17 +33,12 @@ export function restState (char, sheet, kind, {hitDice = [], newDay = false, reg
 	const s = {...newState(), ...structuredClone(char.state || {})};
 	// The state can have more spent than there is, for example when the character lost levels. Only what there is comes back.
 	for (const [die, n] of Object.entries(s.hitDiceUsed)) s.hitDiceUsed[die] = Math.min(sheet.hitDice[die] || 0, n);
-	for (const r of sheet.resources) {
-		if (!REST_RECHARGE[kind].includes(r.recharge)) continue;
-		const used = r.unlimited ? 0 : Math.min(r.max, s.resourcesUsed[r.id] || 0);
-		if (!used) continue;
-		s.resourcesUsed[r.id] = r.recharge === "short1" && kind === "short" ? used - 1 : 0;
-	}
+	restCounters(s, sheet.resources, kind);
 	s.pactUsed = 0;
 	// An effect ends at the rest that its player chose. A long rest also ends what a short rest ends.
 	const ends = new Set((sheet.effects || []).filter(e => e.until === kind || (e.until && kind === "long")).map(e => e.id));
 	s.activeEffects = s.activeEffects.filter(id => !ends.has(id));
-	if (newDay) newDayCharges(s, sheet, regained);
+	if (newDay) newDayCounters(s, sheet.resources, regained);
 	if (kind === "short") {
 		for (const {die, total} of hitDice) {
 			if (!freeDice(s, die, sheet.hitDice[die] || 0)) continue;
@@ -110,8 +85,8 @@ export function restChanges (before, after, sheet) {
 	if (pactBack) out.push({kind: "pact", count: pactBack});
 	for (const r of sheet.resources) {
 		if (r.unlimited) continue;
-		const left = s => r.max - Math.min(r.max, s.resourcesUsed[r.id] || 0);
-		if (left(a) !== left(b)) out.push({kind: "resource", id: r.id, name: r.name, from: left(a), to: left(b)});
+		const [from, to] = [usesLeft(a, r), usesLeft(b, r)];
+		if (from !== to) out.push({kind: "resource", id: r.id, name: r.name, from, to});
 	}
 	if (a.exhaustion !== b.exhaustion) out.push({kind: "exhaustion", from: a.exhaustion, to: b.exhaustion});
 	if (a.concentration && !b.concentration) out.push({kind: "concentration", spell: a.concentration});

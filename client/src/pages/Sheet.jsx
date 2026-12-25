@@ -46,6 +46,7 @@ import {AbilityCards, HitDice, Inspiration, MoreMenu, SheetTabs, StatStrip} from
 import {ConcentrationCheck} from "../components/ConcentrationCheck.jsx";
 import {RestDialog} from "../components/RestDialog.jsx";
 import {samePlayState} from "@shared/engine/rest.js";
+import {setSpent, spentUses, usesLeft} from "@shared/engine/counters.js";
 import {applyHpOp, currentHp} from "../lib/hp-input.js";
 import {HpBar} from "../components/HpBar.jsx";
 import {Counter} from "../components/Counter.jsx";
@@ -204,7 +205,6 @@ function rechargeText (t, r) {
 
 function ResourcesPanel ({char, sheet, setState, t, features, idx}) {
 	const {setPopover} = useApp();
-	const used = char.state?.resourcesUsed || {};
 	if (!sheet.resources.length) return null;
 	return <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.resources")}</h3></div>
 		<div className="panel__body"><ul className="list-plain">{sheet.resources.map(r => {
@@ -216,8 +216,8 @@ function ResourcesPanel ({char, sheet, setState, t, features, idx}) {
 			const details = spell ? {kind: "spell", entity: spell} : item ? {kind: "item", entity: item} : feature ? {kind: "feature", entity: feature} : null;
 			return <li key={r.id}>
 			<span className="grow">{details ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => setPopover(details)}><b>{r.name}</b> <span className="small muted">ⓘ</span></button> : <b>{r.name}</b>} <span className="small muted">({r.origin?.spell ? `${t("sheet.resourceSpell")}, ` : ""}{rechargeText(t, r)})</span><Star kind="resource" id={r.id} name={r.name} /></span>
-			{r.unlimited ? <span className="small">{t("sheet.unlimited")}</span> : <Counter max={r.max} used={Math.min(r.max, used[r.id] || 0)} label={r.name} onSet={n => setState(s => {
-				s.resourcesUsed[r.id] = n;
+			{r.unlimited ? <span className="small">{t("sheet.unlimited")}</span> : <Counter max={r.max} used={spentUses(char.state, r)} label={r.name} onSet={n => setState(s => {
+				setSpent(s, r, n);
 			})} />}
 		</li>;
 		})}</ul></div>
@@ -368,11 +368,10 @@ function InventoryTab ({char, sheet, update, change, setState, canEditState, rea
 	const chargeLine = (it, name) => {
 		const r = sheet.resources.find(x => x.id === it.chargeId);
 		if (!r) return null;
-		const used = Math.min(r.max, char.state?.resourcesUsed?.[r.id] || 0);
 		return <div className="small inv-item__info inv-charges">
-			<span className="muted">{t("sheet.chargesLeft", {left: r.max - used, max: r.max})}</span>
-			{canEditState ? <Counter max={r.max} used={used} label={t("sheet.chargesOf", {name})} onSet={n => setState(s => {
-				s.resourcesUsed[r.id] = n;
+			<span className="muted">{t("sheet.chargesLeft", {left: usesLeft(char.state, r), max: r.max})}</span>
+			{canEditState ? <Counter max={r.max} used={spentUses(char.state, r)} label={t("sheet.chargesOf", {name})} onSet={n => setState(s => {
+				setSpent(s, r, n);
 			})} /> : null}
 		</div>;
 	};

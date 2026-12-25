@@ -5,7 +5,7 @@ import {parseUid} from "../util.js";
 import {getAnyItem} from "./data-index.js";
 import {resolveItem} from "./items.js";
 import {isContainerItem, removeEntries} from "./bags.js";
-import {chargeId} from "./counters.js";
+import {spentCharges} from "./counters.js";
 import {newItemId} from "./item-id.js";
 
 const MAX_PARTS = 60;
@@ -41,9 +41,9 @@ export function packParts (idx, item) {
 const holderOf = (idx, parts) => (parts.length > 1 ? parts.find(p => p.ref && p.qty === 1 && isContainerItem(getAnyItem(idx, p.ref))) || null : null);
 
 /** Whether an unpacked item can join this stack: the same item, in the same place, with nothing of its own. */
-function joins (entry, part, place, inventory, used) {
+function joins (entry, part, place, inventory, state) {
 	return entry.ref === part.ref && (entry.container ?? null) === place && !entry.custom && !entry.variant && !entry.bag && !entry.spell && !entry.name && entry.weight === undefined && !entry.notes
-		&& !inventory.some(x => x.container === entry.id) && !(used?.[chargeId(entry.id)] > 0);
+		&& !inventory.some(x => x.container === entry.id) && !spentCharges(state, entry.id);
 }
 
 /**
@@ -73,7 +73,7 @@ export function unpackEntry (char, idx, entryId, makeId = newItemId) {
 	} else {
 		const place = entry.container ?? null;
 		for (const part of parts) {
-			const i = part.ref ? next.findIndex(e => joins(e, part, place, next, char.state?.resourcesUsed)) : -1;
+			const i = part.ref ? next.findIndex(e => joins(e, part, place, next, char.state)) : -1;
 			if (i >= 0 && (next[i].qty ?? 1) + part.qty <= MAX_QTY) next[i] = {...next[i], qty: (next[i].qty ?? 1) + part.qty};
 			else created.push(fresh(part, place));
 		}

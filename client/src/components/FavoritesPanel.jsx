@@ -11,6 +11,7 @@ import {damageType} from "../lib/format.js";
 import {fmtMod} from "@shared/util.js";
 import {FAVORITE_KINDS, favoriteId, favoriteRows, toggleFavorite} from "@shared/engine/favorites.js";
 import {spellBoxes} from "@shared/engine/spell-list.js";
+import {setSpent, spentUses, usesLeft} from "@shared/engine/counters.js";
 
 /** {list, toggle} of the open sheet. `toggle` is null in a read-only view, and then no star shows. */
 const Favorites = createContext({list: [], toggle: null});
@@ -47,7 +48,6 @@ export function FavoritesPanel ({char, sheet, result, idx, attacks, rollSkill, c
 	}, [result, idx, wanted]);
 	const rows = favoriteRows(char, sheet, spells);
 	if (!FAVORITE_KINDS.some(kind => rows[kind].length)) return null;
-	const used = char.state?.resourcesUsed || {};
 	const line = (kind, id, name, main, more) => <li key={`${kind}:${id}`} data-favorite={kind}><Star kind={kind} id={id} name={name} /><span className="grow">{main}</span>{more}</li>;
 	return <div className="panel favorites-panel" data-testid="favorites">
 		<div className="panel__head"><h3 className="panel__title">{t("favorites.title")}</h3></div>
@@ -63,9 +63,9 @@ export function FavoritesPanel ({char, sheet, result, idx, attacks, rollSkill, c
 					canEditState ? <button type="button" className="btn btn-xs" aria-haspopup="dialog" aria-label={t("cast.title", {spell: sp.name})} onClick={() => casting.open(row, block)}>{t("cast.button")}</button> : null);
 			})}
 			{rows.resource.map(r => line("resource", r.id, r.name, <b>{r.name}</b>, r.unlimited ? <span className="small">{t("sheet.unlimited")}</span>
-				: canEditState ? <Counter max={r.max} used={Math.min(r.max, used[r.id] || 0)} label={r.name} onSet={n => setState(s => {
-					s.resourcesUsed[r.id] = n;
-				})} /> : <span className="small">{r.max - Math.min(r.max, used[r.id] || 0)} / {r.max}</span>))}
+				: canEditState ? <Counter max={r.max} used={spentUses(char.state, r)} label={r.name} onSet={n => setState(s => {
+					setSpent(s, r, n);
+				})} /> : <span className="small">{usesLeft(char.state, r)} / {r.max}</span>))}
 			{rows.item.map(it => {
 				const entry = char.inventory.find(e => e.id === it.id);
 				return line("item", it.id, it.name, <><button type="button" className="rd__ref" onClick={() => setPopover({kind: "item", entity: idx.items.get(entry?.ref) || idx.baseitems.get(entry?.ref) || {name: it.name, source: it.source, entries: it.entries}})}>{it.name}</button>{it.qty === 1 ? null : <span className="small muted"> × {it.qty}</span>}</>,

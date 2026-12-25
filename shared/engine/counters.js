@@ -1,7 +1,7 @@
 // The counters of a character: what the sheet shows under "Resources". A counter has an id, a maximum and a
 // recharge: "short", "short1" (one use on a short rest, all on a long rest), "long", "day" or "none". The play state
 // stores the spent uses under the id, so the form of an id must not change (docs/adr/0003-ids-of-counters.md).
-// This module gets plain values and never changes them. The data and the character are untrusted.
+// `buildCounters` gets plain values and never changes them. The data and the character are untrusted.
 import {slug, stripTags} from "../util.js";
 import {parseDice} from "../dice.js";
 import {FEATURE_RESOURCES, RESOURCE_COLUMNS, SHARED_BY_CLASSES, matchesRule} from "./curated.js";
@@ -155,4 +155,66 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 		if (r && r.id && r.name) add(`${OWN}${r.id}`, String(r.name).slice(0, 60), ownMax(r.max), OWN_RECHARGES.includes(r.recharge) ? r.recharge : "long", {type: "custom"});
 	}
 	return out;
+}
+
+// -------------------------------------------------------------------------------------------------
+// Spent uses
+//
+// The play state can have more spent than there is, for example when the character lost levels. Then no use is left.
+// The stored number stays until something changes the counter, and then it goes down to the maximum first.
+// The functions that change a play state change the one that they get, like `setConcentration`.
+
+/** The spent uses of a counter, never more than it has. A counter without a limit spends nothing. */
+export function spentUses (state, counter) {
+	return counter.unlimited ? 0 : Math.min(counter.max, Math.max(0, state?.resourcesUsed?.[counter.id] || 0));
+}
+
+/** How many uses of a counter are left. */
+export const usesLeft = (state, counter) => counter.max - spentUses(state, counter);
+
+/** Set the spent uses of a counter, within its limits. */
+export function setSpent (state, counter, spent) {
+	if (!counter.unlimited) state.resourcesUsed[counter.id] = Math.min(counter.max, Math.max(0, spent));
+}
+
+/** Spend uses of a counter. */
+export const spendUses = (state, counter, count = 1) => setSpent(state, counter, spentUses(state, counter) + count);
+
+/** The recharge kinds that a rest gives back. */
+const REST_RECHARGE = {short: ["short", "short1"], long: ["short", "short1", "long"]};
+
+/** What a "short" or "long" rest gives back. */
+export function restCounters (state, counters, kind) {
+	for (const c of counters) {
+		if (!REST_RECHARGE[kind].includes(c.recharge) || !spentUses(state, c)) continue;
+		setSpent(state, c, c.recharge === "short1" && kind === "short" ? spentUses(state, c) - 1 : 0);
+	}
+}
+
+/** The counters that get a rolled number of charges back with a new day. Only those with spent charges are in the list. */
+export const dayRolls = (state, counters) => counters.filter(c => c.recharge === "day" && /d/.test(c.amount || "") && spentUses(state, c) > 0);
+
+/** A new day gives back all charges, a fixed number of them, or the number that was rolled: `regained`, counter id -> number. */
+export function newDayCounters (state, counters, regained = {}) {
+	for (const c of counters) {
+		const spent = spentUses(state, c);
+		if (c.recharge !== "day" || !spent) continue;
+		const back = !c.amount ? spent : /^\d+$/.test(c.amount) ? Number(c.amount) : Math.max(0, regained[c.id] || 0);
+		setSpent(state, c, spent - back);
+	}
+}
+
+// The spent charges of an item move with it. These three read and write the stored number, without a maximum.
+
+export const spentCharges = (state, entryId) => state?.resourcesUsed?.[chargeId(entryId)] || 0;
+
+/** The play state with these spent charges of an inventory entry. The input stays as it is. */
+export const withCharges = (state, entryId, spent) => ({...state, resourcesUsed: {...state?.resourcesUsed, [chargeId(entryId)]: spent}});
+
+/** The play state without the spent charges of these inventory entries. The input stays as it is. */
+export function withoutCharges (state, entryIds) {
+	if (!state?.resourcesUsed) return state;
+	const resourcesUsed = {...state.resourcesUsed};
+	for (const id of entryIds) delete resourcesUsed[chargeId(id)];
+	return {...state, resourcesUsed};
 }
