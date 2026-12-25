@@ -582,7 +582,12 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .crew-slots i { width: 9px; height: 9px; border: 1px solid var(--c-link); border-radius: 50%; background: var(--c-link); }
 .crew-slots i.used { background: none; opacity: .55; }
 .crew-resources { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.35; }
-.crew-row .more-menu, .party-head .more-menu { position: relative; }
+.crew-row .more-menu, .party-head .more-menu, .app-nav .more-menu { position: relative; }
+/* In the menu, the entries of the bar look like the other entries of a menu. */
+.app-nav .more-menu__list :is(a, button.nav-btn) { min-height: 40px; padding: 4px 10px; border: 0; background: none; color: inherit; font-size: 15px; font-weight: 400; }
+.app-nav .more-menu__list a.active { font-weight: 700; }
+.app-nav .more-menu > .btn { min-height: 36px; }
+.app-nav .more-menu__list { right: auto; left: 0; }
 .crew-row .more-menu > .btn { min-width: 34px; justify-content: center; }
 @media (max-width: 1100px) {
 	.crew, .crew--menu { grid-template-columns: 58px minmax(0, 1fr) 130px auto auto; }
@@ -827,11 +832,9 @@ input[aria-invalid="true"] { border-color: var(--c-danger); }
 }
 @media (max-width: 800px) {
 	.page__header { padding: 6px 10px 4px; }
-	.page__nav { overflow-x: auto; flex-wrap: nowrap; padding: 4px 8px; }
+	.page__nav { padding: 4px 8px; }
 	.page__nav a, .page__nav button.nav-btn { white-space: nowrap; flex: none; padding: 5px 10px; font-size: 14px; }
 	.page__nav a .icon { display: none; }
-	/* Without a server, the menu is short: two lines show all of it. */
-	.app-nav--wrap { flex-wrap: wrap; }
 	.ld__list { max-height: 45vh; }
 	.stat-row { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
 	.sheet-head { gap: 8px; }

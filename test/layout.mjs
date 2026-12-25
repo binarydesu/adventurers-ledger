@@ -30,6 +30,7 @@ export const layoutProblems = page => page.evaluate(sideScroll => {
 			bottom = Math.min(bottom, b.bottom);
 			if (right - left < 1 || bottom - top < 1) return null;
 		}
+		if (left < -1.5 || right > window.innerWidth + 1.5) problems.add(`outside the window: ${say(el)}`);
 		return {left, top, right, bottom};
 	};
 	/** Bars and dialogs lie over the page on purpose, so only things of the same layer count. */

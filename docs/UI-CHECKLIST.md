@@ -28,7 +28,7 @@ Use this list to check a change of the user interface, or to review the app. It 
 - T5. Static edition and hosted edition: the table closes during the game. Say what still works, and leave the party.
 - T6. Static edition and hosted edition: save all characters to a file and load them again.
 - T7. Hosted edition: open an invite link in a new browser. Choose the data, make a character and join.
-- T7. Something fails: a wrong invite code or link, a broken file, no internet.
+- T8. Something fails: a wrong invite code or link, a broken file, no internet.
 
 ## Rules
 
@@ -55,7 +55,7 @@ Use this list to check a change of the user interface, or to review the app. It 
 - R10. The main action of a page is visible without scrolling, and it is the only primary button of its group. In a dialog, the title and the buttons stay visible in a low window.
 - R11. Things that belong together stand together. Rare functions go into a menu.
 - R12. Fields, tables and boxes of one page share their edges. Table lines have no gaps.
-- R13. The page has no horizontal scroll at 390 px, and no text is cut off without a way to read it. No text lies on top of other text, also with long names. `test/hosted/phone.spec.js` checks this on a touch screen. Add each new page and dialog there.
+- R13. The page has no horizontal scroll at 390 px, and no text is cut off without a way to read it. No text lies on top of other text, also with long names. `test/phone-pages.mjs` checks this on a touch screen in all editions. Add each new page and dialog there.
 
 **Same as the site**
 
