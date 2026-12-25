@@ -33,7 +33,7 @@ Foundry reads it with "Import Data" in the context menu of an actor.
 | `system.skills.<key>.value` | 0 none, 1 proficient, 2 expertise |
 | `system.attributes.hp` | `max` is the computed maximum, `value` and `temp` are the play state |
 | `system.attributes.ac` | `calc: "flat"` with the computed armor class |
-| `system.attributes.movement`, `senses` | Speeds and senses in feet |
+| `system.attributes.movement`, `senses` | Speeds and senses in feet. A speed or a sense of 0 is not in the file, but a walking speed of 0 is |
 | `system.attributes.death`, `inspiration`, `exhaustion` | Play state |
 | `system.attributes.spellcasting` | Spellcasting ability of the first caster class |
 | `system.spells.spell1` to `spell9`, `pact` | `override` is the slot count, `value` is what is left |
@@ -41,7 +41,7 @@ Foundry reads it with "Import Data" in the context menu of an actor.
 | `system.details.race`, `background`, `originalClass` | Ids of the species, background and first class items |
 | `system.traits` | Size, languages, weapon and armor proficiencies, weapon masteries, resistances, immunities. Weapons by name or by property go into `weaponProf.custom` |
 | `system.currency` | Coins |
-| Item `race`, `background` | Species and background, with description |
+| Item `race`, `background` | Species and background, with description. The species also has the walking speed (`movement.walk`), because Foundry takes it when the actor has none (`module/data/actor/templates/attributes.mjs`) |
 | Item `class` | Name, `levels`, hit die, hit dice spent, spellcasting progression and ability |
 | Item `subclass` | Name, `classIdentifier`, spellcasting progression |
 | Item `feat` | Chosen feats (`type.value: "feat"`) and all class, subclass, species and background features |

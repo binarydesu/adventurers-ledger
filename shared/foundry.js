@@ -240,11 +240,14 @@ export function exportFoundryActor (char, result, idx) {
 	};
 	const desc = entries => ({value: entriesToHtml(entries), chat: ""});
 
+	// Foundry takes the speed of the species item when the actor has none, so a walking speed of 0 stands in both.
+	const walk = Number.isFinite(sheet.speed.walk) ? Math.max(0, sheet.speed.walk) : null;
+
 	// Species, background, classes, subclasses
 	const raceEnt = char.species?.key ? idx.races.get(lc(char.species.key)) : null;
 	let raceItem = null;
 	if (raceEnt && sheet.species) {
-		raceItem = add("race", raceEnt.name, {identifier: slug(raceEnt.name), description: desc(raceEnt.entries), source: sourceBlock(raceEnt, ruleset), type: {value: "humanoid", subtype: ""}, movement: {walk: Number(sheet.speed.walk) || 30, units: "ft"}}, {key: entKey(raceEnt.name, raceEnt.source)}, IMG_FEAT);
+		raceItem = add("race", raceEnt.name, {identifier: slug(raceEnt.name), description: desc(raceEnt.entries), source: sourceBlock(raceEnt, ruleset), type: {value: "humanoid", subtype: ""}, movement: {walk: walk ?? 30, units: "ft"}}, {key: entKey(raceEnt.name, raceEnt.source)}, IMG_FEAT);
 	}
 	const bgEnt = char.background?.key ? idx.backgrounds.get(lc(char.background.key)) : null;
 	let bgItem = null;
@@ -369,8 +372,8 @@ export function exportFoundryActor (char, result, idx) {
 	const armorProf = sheet.proficiencies.armor.map(a => ARMOR_PROF[a]).filter(Boolean);
 	const trait = (list, allowed) => ({value: [...new Set(list.filter(v => allowed.has(v)))], custom: list.filter(v => !allowed.has(v)).join(";").slice(0, 200)});
 
-	const movement = {units: "ft"};
-	for (const k of ["walk", "burrow", "climb", "fly", "swim"]) if (Number(sheet.speed[k]) > 0) movement[k] = Number(sheet.speed[k]);
+	const movement = {units: "ft", ...(walk === null ? {} : {walk})};
+	for (const k of ["burrow", "climb", "fly", "swim"]) if (Number(sheet.speed[k]) > 0) movement[k] = Number(sheet.speed[k]);
 	const senses = {units: "ft", special: ""};
 	for (const [k, v] of Object.entries(sheet.senses)) if (SENSE_KEYS.has(k) && Number(v) > 0) senses[k] = Number(v);
 

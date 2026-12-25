@@ -1,6 +1,6 @@
 # A walking speed of 0 becomes 30 in the Foundry export (XS)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -31,3 +31,5 @@ number.
 2026-12-25:
 
 - This finding comes from the work on `.scratch/printed-sheet/issues/01-first-speed-is-not-walking.md`.
+- The export writes 0 in both places. The species item has 30 only when the sheet has no number. The tests are in
+  `test/unit/foundry-more.test.js`.
