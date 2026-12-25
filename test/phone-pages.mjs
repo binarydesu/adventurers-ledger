@@ -42,6 +42,7 @@ const character = {
 		{id: "rope", ref: `rope ${LONG.toLowerCase()}|hblong`, qty: 12},
 		{id: "sword", ref: "longsword|tst", qty: 1, equipped: true},
 	],
+	customDefenses: [{id: "cold", kind: "resist", value: "bludgeoning", note: `From the land ${LONG}`}, {id: "sick", kind: "conditionImmune", value: "poisoned", note: null}],
 };
 
 export const json = (name, data) => ({name: `${name}.json`, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data))});

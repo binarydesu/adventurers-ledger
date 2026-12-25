@@ -1,6 +1,6 @@
 # The player cannot add a resistance or an immunity by hand (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -57,16 +57,21 @@ them to the three lists of the sheet. They then have the same effect as the ones
 
 **Acceptance criteria:**
 
-- [ ] An own resistance and an own immunity are on the sheet, in the print view, in the PDF and in the Foundry export.
-- [ ] Damage of this type changes the hit points as with a resistance from the data.
-- [ ] A value that the data gives too is there only once. After the player removes the own entry, the one from the data stays.
-- [ ] Wrong types, unknown damage types and too many entries give a validation error, and `evaluate` does not stop.
-- [ ] A copy, a backup and a Foundry export with import keep the entries.
-- [ ] The dialog works on a phone. `test/phone-pages.mjs` has it, if it is a new dialog.
-- [ ] It works in all three editions. In a party, the DM sees what the player sees.
+- [x] An own resistance and an own immunity are on the sheet, in the print view, in the PDF and in the Foundry export.
+- [x] Damage of this type changes the hit points as with a resistance from the data.
+- [x] A value that the data gives too is there only once. After the player removes the own entry, the one from the data stays.
+- [x] Wrong types, unknown damage types and too many entries give a validation error, and `evaluate` does not stop.
+- [x] A copy, a backup and a Foundry export with import keep the entries.
+- [x] The dialog works on a phone. `test/phone-pages.mjs` has it, if it is a new dialog.
+- [x] It works in all three editions. In a party, the DM sees what the player sees.
 
 **Out of scope:**
 
 - Rules for single features, and a choice at a rest.
 - Resistances with a condition, such as "only from nonmagical attacks". The note can name the condition.
 - Vulnerabilities.
+
+Done, 2026-12-25:
+
+- Done: the field `customDefenses` and a box on the Modifiers tab. The box is no new dialog.
+- The rules of the field are in `shared/engine/own-defenses.js`.

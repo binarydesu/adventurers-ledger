@@ -85,7 +85,8 @@ text, not a formula. `spent` is the number of spent uses, from 0 to the maximum.
 
 The actor has a flag `flags["adventurers-ledger"]`. Foundry ignores it. It holds the decisions of the character:
 ability score method and base scores, species, background, class levels with hit point rolls, subclass, all
-answers to choices and pools, custom modifiers and resources, and three texts (allies, notes, player).
+answers to choices and pools, custom modifiers and resources, custom resistances and immunities,
+and three texts (allies, notes, player).
 Each inventory item has a flag with its reference (`ref`, or `variant` and `base`). A spell scroll also has `spell`.
 If the player changed them, the flag also has the own name (`name`), the own weight (`weight`) and the note (`notes`).
 An own item has only `custom`, because its name, weight and text are in the item itself.

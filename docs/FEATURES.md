@@ -42,6 +42,7 @@ All editions have the features on this page. What only one edition has is in its
 - Each bag shows its load, and its weight limit if the data has one.
 - A spell scroll stores its spell. The row shows if the character can read it, with the save DC and the attack bonus.
 - Use a spell scroll with its ability check, or copy it into the spellbook of a wizard for the time and the coins.
+- Custom modifiers, counters, resistances and immunities for what the app does not know.
 - Companions and Wild Shape with a monster browser (CR, type, size, movement, source).
 - A private journal.
 

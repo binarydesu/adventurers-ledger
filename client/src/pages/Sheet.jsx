@@ -24,6 +24,7 @@ import {d20Expr, criticalDice, cryptoRandInt} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {adjustRoll} from "@shared/engine/roll-mods.js";
 import {applyDeathSave, hitWhileDown, resistedDamage} from "@shared/engine/damage.js";
+import {DEFENSE_KINDS, defenseOptions} from "@shared/engine/own-defenses.js";
 import {EffectsPanel, TARGETS, targetLabel} from "../components/EffectsPanel.jsx";
 import {sourceText} from "../lib/source-text.js";
 import {FavoritesPanel, FavoritesProvider, Star} from "../components/FavoritesPanel.jsx";
@@ -40,7 +41,7 @@ import {ActionsPanel, originGroup} from "../components/ActionsPanel.jsx";
 import {ScrollLine, ScrollPicker, ScrollDialog} from "../components/SpellScroll.jsx";
 import {setScrollSpell} from "@shared/engine/scrolls.js";
 import {damageType} from "../lib/format.js";
-import {newState} from "@shared/character.js";
+import {LIMITS, newState} from "@shared/character.js";
 import {hpSnapshot, noteHit, setConcentration} from "@shared/engine/concentration.js";
 import {useNarrow, usePhone} from "../lib/narrow.js";
 import {AbilityCards, HitDice, Inspiration, MoreMenu, SheetTabs, StatStrip} from "../components/SheetTop.jsx";
@@ -493,7 +494,31 @@ function InventoryTab ({char, sheet, update, change, setState, canEditState, rea
 	</>;
 }
 
-function SettingsTab ({char, sheet, update, t}) {
+/** The resistances and immunities that the player adds by hand. The list offers only values that are not there yet. */
+function DefensesPanel ({char, update, t, idx}) {
+	const list = char.customDefenses || [];
+	const [d, setD] = useState({kind: "resist", value: "", note: ""});
+	const options = useMemo(() => defenseOptions(idx, d.kind), [idx, d.kind]).filter(v => !list.some(x => x.kind === d.kind && x.value === v));
+	const value = options.includes(d.value) ? d.value : options[0];
+	const nameOf = x => `${t(`sheet.defense.${x.kind}`)}: ${displayName(x.value)}`;
+	return <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.defenses")}</h3></div><div className="panel__body">
+		<p className="small muted">{t("sheet.defensesHint")}</p>
+		<ul className="list-plain">{list.map(x => <li key={x.id}><span className="grow">{nameOf(x)} {x.note ? <span className="muted">({x.note})</span> : null}</span><button className="plain-btn" aria-label={`${t("common.remove")}: ${nameOf(x)}`} onClick={() => update({...char, customDefenses: list.filter(y => y.id !== x.id)})}>{"✕"}</button></li>)}</ul>
+		<form className="row mt" onSubmit={e => {
+			e.preventDefault();
+			if (!value) return;
+			update({...char, customDefenses: [...list, {id: newItemId(), kind: d.kind, value, note: d.note.trim() || null}]});
+			setD({...d, note: ""});
+		}}>
+			<select aria-label={t("sheet.defenseKind")} value={d.kind} onChange={e => setD({...d, kind: e.target.value})}>{DEFENSE_KINDS.map(x => <option key={x} value={x}>{t(`sheet.defense.${x}`)}</option>)}</select>
+			<select aria-label={t("sheet.defenseValue")} value={value || ""} onChange={e => setD({...d, value: e.target.value})}>{options.map(x => <option key={x} value={x}>{displayName(x)}</option>)}</select>
+			<input type="text" aria-label={t("sheet.modReason")} placeholder={t("sheet.modReason")} maxLength={200} value={d.note} onChange={e => setD({...d, note: e.target.value})} />
+			<button className="btn btn-sm" disabled={!value || list.length >= LIMITS.customDefenses}>{t("common.add")}</button>
+		</form>
+	</div></div>;
+}
+
+function SettingsTab ({char, sheet, update, t, idx}) {
 	const mods = char.customModifiers || [];
 	const res = char.customResources || [];
 	const [m, setM] = useState({target: "ac", value: 1, note: ""});
@@ -513,6 +538,7 @@ function SettingsTab ({char, sheet, update, t}) {
 				<button className="btn btn-sm">{t("common.add")}</button>
 			</form>
 		</div></div>
+		<DefensesPanel char={char} update={update} t={t} idx={idx} />
 		<div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.customResources")}</h3></div><div className="panel__body">
 			<ul className="list-plain">{res.map(x => <li key={x.id}><span className="grow">{x.name} ({x.max}, {t(`sheet.recharge.${x.recharge}`)})</span><button className="plain-btn" aria-label={`${t("common.remove")}: ${x.name}`} onClick={() => update({...char, customResources: res.filter(y => y.id !== x.id)})}>{"✕"}</button></li>)}</ul>
 			<form className="row mt" onSubmit={e => {
@@ -798,7 +824,7 @@ export function SheetPage ({id}) {
 				{tab === "companions" ? <CompanionsTab char={{...char, state: st}} update={update} setState={setState} roll={roll} modeOf={modeOf} readOnly={readOnly} canEditState={C.canEditState} sources={{policy: C.policy, inParty: Boolean(C.party)}} /> : null}
 				{tab === "details" ? (readOnly ? <div className="panel panel__body">{Object.entries(char.details || {}).map(([k, v]) => (v ? <p key={k}><b>{t(`details.${k}`)}:</b> {v}</p> : null))}</div> : <DetailsEditor id={id} char={char} update={update} result={result} />) : null}
 				{tab === "journal" && !readOnly ? <JournalTab char={char} update={update} /> : null}
-				{tab === "settings" && !readOnly ? <SettingsTab char={char} sheet={sheet} update={update} t={t} /> : null}
+				{tab === "settings" && !readOnly ? <SettingsTab char={char} sheet={sheet} update={update} t={t} idx={idx} /> : null}
 			</div>
 		</div>
 	</div></FavoritesProvider>;
