@@ -1,52 +1,23 @@
 name: Pages
 
-# Puts the hosted edition on GitHub Pages. The page has no game content. The repository setting "Pages" must have the
-# source "GitHub Actions".
+# Puts the hosted edition on GitHub Pages. The workflow "CI" calls this after all its tests, for the branch main only. So
+# one test run decides, and the page is the build that this run tested. The page has no game content. The repository
+# setting "Pages" must have the source "GitHub Actions".
 on:
-  push:
-    branches: [main]
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
-# A deployment that runs already comes to its end.
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
-  build:
-    name: Test and build
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run build
-      - run: npm test
-      - run: npm run test:e2e
-      - run: npm run build:static
-      - run: npm run test:static
-      - run: npm run build:hosted
-      - run: npm run test:hosted
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: client/dist-hosted
-
   deploy:
     name: Deploy
-    if: github.ref == 'refs/heads/main'
-    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # A deployment that runs already comes to its end.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write

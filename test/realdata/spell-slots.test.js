@@ -1,0 +1,45 @@
+// No subclass gives a spell above the spell slots of its class: the rule of test/unit/spell-notations.test.js on real data.
+//   FIVETOOLS_DIR=/path/to/5etools npm run test:realdata
+//   HOMEBREW_DIR=/path/to/files also reads the homebrew files (.json) of that folder.
+import fs from "node:fs/promises";
+import path from "node:path";
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {DataLoader} from "../../server/data/loader.js";
+import {buildCompendium} from "../../server/data/compendium.js";
+import {createIndex} from "../../shared/engine/data-index.js";
+import {evaluate} from "../../shared/engine/evaluate.js";
+import {newCharacter} from "../../shared/character.js";
+import {spellsAboveSlots} from "../spell-slots.mjs";
+
+const dir = process.env.FIVETOOLS_DIR;
+const opts = {skip: dir ? false : "FIVETOOLS_DIR is not set"};
+
+async function homebrew (folder) {
+	const files = folder ? (await fs.readdir(folder, {recursive: true})).filter(f => f.endsWith(".json")) : [];
+	return Promise.all(files.map(async (name, i) => ({id: `b${i}`, name, data: JSON.parse(await fs.readFile(path.join(folder, name), "utf8"))})));
+}
+
+test("no subclass gives a spell above the slots of its class, at any level", opts, async () => {
+	const idx = createIndex(JSON.parse((await buildCompendium(new DataLoader({dir}), await homebrew(process.env.HOMEBREW_DIR))).json));
+	const problems = [];
+	let checked = 0;
+	for (const [key, sc] of idx.subclasses) {
+		if (!sc.additionalSpells) continue;
+		const cls = key.split("|").slice(0, 2).join("|");
+		if (!idx.classes.has(cls)) continue;
+		checked++;
+		for (let level = 1; level <= 20; level++) {
+			// A block of its own choice, such as the land of a druid, is an answer.
+			const alternatives = Array.isArray(sc.additionalSpells) ? sc.additionalSpells.length : 1;
+			for (let alt = 0; alt < alternatives; alt++) {
+				const char = {...newCharacter({ruleset: idx.classes.get(cls).edition === "one" ? "2024" : "2014", name: "A"}), levels: Array(level).fill({class: cls, hp: null}), subclasses: {[cls]: key}};
+				const open = evaluate(char, idx).choices.find(c => c.id.startsWith("sub:") && c.id.endsWith(":spells:alt"));
+				if (open) char.choices[open.id] = alt;
+				for (const problem of spellsAboveSlots(evaluate(char, idx), idx)) problems.push(`${sc.name} (${sc.source}), level ${level}: ${problem}`);
+			}
+		}
+	}
+	assert.ok(checked > 0, "no subclass with spells");
+	assert.deepEqual(problems, [], `${problems.length} problems:\n${problems.slice(0, 60).join("\n")}`);
+});

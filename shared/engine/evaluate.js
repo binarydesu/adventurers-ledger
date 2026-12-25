@@ -624,11 +624,12 @@ export class Evaluation {
 		const slotLevel = alwaysPreparedClass ? this.slotLevelOf(alwaysPreparedClass) : null;
 		const handleList = (list, kind, lvlKey, uses) => {
 			const slots = withSlots && kind === "innate" && Boolean(uses?.per) && uses.per !== "resource";
+			// A list without class levels: a class has a spell only when its slots reach the level of the spell.
+			const inReach = level => !lvlKey.startsWith("_") || !["known", "prepared"].includes(kind) || slotLevel === null || !(level > slotLevel);
 			(Array.isArray(list) ? list : []).forEach((sp, i) => {
 				if (typeof sp === "string") {
 					const {ent, key, name, source} = this.findSpell(sp);
-					// A list without class levels: a class prepares a spell only when it has slots of the level of the spell.
-					if (kind === "prepared" && lvlKey === "_" && slotLevel !== null && ent?.level > slotLevel) return;
+					if (!inReach(ent?.level)) return;
 					if (!ent && kind !== "expanded") this.missingSpell({key, name, source, origin, usage: grantUsage({kind, uses})});
 					this.spellGrants.push({key, name, source, kind, uses, slots, ability, origin, minLevel: lvlKey, alwaysPreparedClass, cantrip: sp.includes("#c")});
 					if (counted && kind === "known") this.reserveKnown(alwaysPreparedClass, 1);
@@ -641,7 +642,7 @@ export class Evaluation {
 					const count = sp.count || sp.choose.count || 1;
 					// Ritual Caster: the spells can only be cast as rituals, so they have no daily uses.
 					const ritualOnly = filter !== null && /components & miscellaneous=[^|]*ritual/i.test(filter);
-					const options = from ? this.fixedListOptions(from) : this.spellChoiceOptions(filter);
+					const options = (from ? this.fixedListOptions(from) : this.spellChoiceOptions(filter)).filter(o => inReach(this.idx.spells.get(o.value)?.level));
 					const v = this.choose({id: `${idPrefix}:spells:${kind}:${lvlKey}:${i}`, type: "pick", kind: "spell", count, params: {count}, labelKey: "choice.spell", origin, options});
 					for (const key of v || []) {
 						const s = this.idx.spells.get(key);
@@ -650,7 +651,7 @@ export class Evaluation {
 					if (counted && kind === "known") this.reserveKnown(alwaysPreparedClass, count);
 				} else if (sp?.all != null) {
 					// Every spell matching the filter (e.g. Divine Soul: all cleric spells join the sorcerer list).
-					for (const o of this.spellChoiceOptions(String(sp.all))) this.spellGrants.push({key: o.value, name: o.label, source: o.source, kind, uses, ability, origin, minLevel: lvlKey, alwaysPreparedClass, viaAll: true});
+					for (const o of this.spellChoiceOptions(String(sp.all))) if (inReach(this.idx.spells.get(o.value)?.level)) this.spellGrants.push({key: o.value, name: o.label, source: o.source, kind, uses, ability, origin, minLevel: lvlKey, alwaysPreparedClass, viaAll: true});
 				}
 			});
 		};
