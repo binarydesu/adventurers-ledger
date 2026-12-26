@@ -105,6 +105,9 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   roll. The page of the DM does this before it sends the roll, because the server does not know which NPC rolls.
 - The picture of an NPC (`token`) is the path of a picture of the data. `parseNpc` checks it with `IMAGE_PATH_RE` of
   `shared/util.js`, as every other picture.
+- `shared/npc-rating.js` gives the old and the new values of an NPC for another challenge rating. The averages are the
+  part `monsterAverages` of `/api/data/game-tables`. `server/data/monster-averages.js` computes them once for each build,
+  from all official monsters. `shared/npc-numbers.js` finds the save DCs and the other numbers in the texts.
 - Source policies (allow list or block list) and the ruleset (2014 or 2024) filter every option list.
 
 This separation makes the engine a candidate for reuse in other tools that read 5etools data.

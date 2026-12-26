@@ -12,6 +12,7 @@ import {Confirm, Modal} from "./ui.jsx";
 import {NpcPicture, PicturePicker} from "./NpcPicture.jsx";
 import {MonsterView, SIGN, rollMask} from "./MonsterStat.jsx";
 import {EntityView} from "./EntityView.jsx";
+import {NpcRating} from "./NpcRating.jsx";
 import {FilterList, spellColumns, spellFilterDefs, spellRow} from "./FilterList.jsx";
 import {ATTACK_LISTS, NPC_LIMITS, NPC_LISTS, npcStat} from "@shared/npc.js";
 import {insertSpell} from "@shared/npc-text.js";
@@ -63,6 +64,7 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 	const [picking, setPicking] = useState(false); // the choice of a picture is open
 	const [leaving, setLeaving] = useState(null); // what to do after the question
 	const [spellFor, setSpellFor] = useState(null); // the text that gets a spell: {list, entry, from, to}
+	const [rating, setRating] = useState(false); // the dialog for another challenge rating
 	const cursors = useRef(new Map()); // the place of the cursor in each text when the DM left it
 	const formRef = useRef(null);
 	const valid = useRef(new Map());
@@ -116,16 +118,18 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 		setOpen(null);
 		setFailed(null);
 	};
+	/** Shows the messages of these fields and goes to the first one. False without a wrong field. */
+	const showWrong = (wrong, message) => {
+		if (!wrong.length) return false;
+		setLeft(Object.fromEntries(wrong.map(k => [k, true])));
+		setFailed({message: errors.all || t(message)});
+		// A field of a closed entry is not on the page yet. The entries are the last groups of the form.
+		const first = [...formRef.current.querySelectorAll("[data-field]")].map(x => x.dataset.field).find(k => wrong.includes(k)) || wrong.find(k => k !== "all");
+		if (first) goTo(first);
+		return true;
+	};
 	const save = async ({asNew = false} = {}) => {
-		const wrong = Object.keys(errors);
-		if (wrong.length) {
-			setLeft(Object.fromEntries(wrong.map(k => [k, true])));
-			setFailed({message: errors.all || t("npc.wrong")});
-			// A field of a closed entry is not on the page yet. The entries are the last groups of the form.
-			const first = [...formRef.current.querySelectorAll("[data-field]")].map(x => x.dataset.field).find(k => wrong.includes(k)) || wrong.find(k => k !== "all");
-			if (first) goTo(first);
-			return;
-		}
+		if (showWrong(Object.keys(errors), "npc.wrong")) return;
 		setBusy(true);
 		setFailed(null);
 		try {
@@ -341,6 +345,7 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 					{field("playersName", t("npc.playersName"), {maxLength: NPC_LIMITS.name, cls: "npc-wide", placeholder: t("common.optional"), hint: t("npc.playersNameHint")})}
 					<NpcPicture form={form} error={problem("token")} onPick={() => setPicking(true)} onRemove={() => set({token: ""})} />
 				</div>
+				<div className="row mb"><button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => showWrong(Object.keys(errors).filter(k => k !== "name"), "npc.rating.wrong") || setRating(true)}>{t("npc.rating.open")}</button></div>
 				<div className="field">
 					<label htmlFor={`${uid}note`}>{t("npc.note")}</label>
 					<textarea {...bind("note")} rows={3} maxLength={NPC_LIMITS.note} placeholder={t("npc.noteExample")} />
@@ -415,6 +420,11 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 	{picking ? <PicturePicker onClose={() => setPicking(false)} onChoose={token => {
 		set({token});
 		setPicking(false);
+	}} /> : null}
+	{rating ? <NpcRating npc={data} onClose={() => setRating(false)} onApply={next => {
+		// A new NPC can have no name yet, or a wrong one.
+		set(now => ({...npcForm(next), name: now.name}));
+		setRating(false);
 	}} /> : null}
 	{leaving ? <Confirm action={t("npc.discard")} message={t("npc.discardConfirm", {name: form.name.trim() || t("npc.one")})} onNo={() => setLeaving(null)} onYes={() => {
 		setLeaving(null);
