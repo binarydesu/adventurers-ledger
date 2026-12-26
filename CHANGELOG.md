@@ -42,7 +42,7 @@
 - The button at the end of the filter window shows how many entries are left.
 - A filter group does not show when all entries of the list have the same value.
 - When two books have an item of the same name, the lists of the starting equipment show the book.
-- The list of conditions on the sheet has the conditions of homebrew too.
+- The box "Conditions" on the sheet has the conditions of the allowed homebrew too. A condition whose homebrew is gone stays in the box until the player removes it.
 
 **Fixed**
 

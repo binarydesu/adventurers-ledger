@@ -1959,7 +1959,7 @@ export default {
 	"init.conditionsOf": "Conditions: {name}",
 	"init.conditionsHint": "The players see the conditions at once.",
 	"init.conditionsHidden": "This figure is hidden. The players do not see its conditions.",
-	"init.noConditions": "The game data has no conditions for the rules of this party.",
+	"init.noConditions": "The game data has no conditions for these rules.",
 	"init.player": "Player",
 	"init.addPlayers": "Add players",
 	"init.addPcs": "Add the party",

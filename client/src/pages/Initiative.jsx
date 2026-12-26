@@ -247,7 +247,7 @@ function DmTracker ({party, init, change, undo, lastStep, net, t}) {
 		{list.length ? <p className="small muted">{t("init.help")}</p> : null}
 		<AddPanels party={party} init={init} change={change} t={t} />
 		{reading ? <MonsterModal k={reading} onClose={() => setReading(null)} /> : null}
-		{marked ? <ConditionsDialog name={marked.name} value={marked.conditions || []} ruleset={party.ruleset} hidden={marked.hidden} onToggle={(key, name, on) => change(now => toggleCondition(now, marked.id, key), t(on ? "init.step.unmark" : "init.step.mark", {name: marked.name, condition: name}))} onClose={() => setMarking(null)} /> : null}
+		{marked ? <ConditionsDialog name={marked.name} value={marked.conditions || []} ruleset={party.ruleset} policy={party.sourcePolicy} hidden={marked.hidden} onToggle={(key, name, on) => change(now => toggleCondition(now, marked.id, key), t(on ? "init.step.unmark" : "init.step.mark", {name: marked.name, condition: name}))} onClose={() => setMarking(null)} /> : null}
 		{starting ? <Modal title={t("init.start")} onClose={() => setStarting(false)} footer={<>
 			<button type="button" className="btn" onClick={() => setStarting(false)}>{t("common.cancel")}</button>
 			<button type="button" className="btn" onClick={() => {

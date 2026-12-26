@@ -1,9 +1,10 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createIndex} from "../../shared/engine/data-index.js";
-import {conditionsFor} from "../../shared/engine/conditions.js";
+import {conditionChoices, conditionsFor} from "../../shared/engine/conditions.js";
 import {mergeInitiative, toggleCondition} from "../../shared/initiative.js";
 
+const index = condition => createIndex({condition, sources: [{id: "PHB"}, {id: "XPHB"}, {id: "TST"}, {id: "HB", homebrew: {brewId: "b"}}]});
 const c = (id, extra = {}) => ({id, kind: "npc", name: id, init: null, initBonus: 0, conditions: [], ...extra});
 const list = (...combatants) => ({round: 1, turn: 0, started: true, version: 1, combatants});
 const marks = init => init.combatants.map(x => `${x.id}:${x.conditions.join(",")}`).join(" ");
@@ -13,10 +14,21 @@ test("the list has the conditions of the rules version and those of the homebrew
 		{name: "Wobbly", source: "PHB"}, {name: "Wobbly", source: "XPHB"}, {name: "Other book", source: "TST"},
 		{name: "Dizzy", source: "HB"}, {name: "Newer", source: "HB", edition: "one"}, {name: "Older", source: "HB", edition: "classic"},
 	];
-	const idx = createIndex({condition, sources: [{id: "PHB"}, {id: "XPHB"}, {id: "TST"}, {id: "HB", homebrew: {brewId: "b"}}]});
-	const show = ruleset => conditionsFor(idx, ruleset).map(x => `${x.name}|${x.source}`);
+	const show = (ruleset, policy) => conditionsFor(index(condition), {ruleset, policy}).map(x => `${x.name}|${x.source}`);
 	assert.deepEqual(show("2014"), ["Dizzy|HB", "Older|HB", "Wobbly|PHB"]);
 	assert.deepEqual(show("2024"), ["Dizzy|HB", "Newer|HB", "Wobbly|XPHB"]);
+	// A homebrew that the character or the party does not allow gives nothing. The books of the rules always count.
+	assert.deepEqual(show("2024", {mode: "blacklist", list: ["hb"]}), ["Wobbly|XPHB"]);
+	assert.deepEqual(show("2024", {mode: "whitelist", list: ["TST"]}), ["Wobbly|XPHB"]);
+	assert.deepEqual(show("2024", {mode: "whitelist", list: ["HB"]}), ["Dizzy|HB", "Newer|HB", "Wobbly|XPHB"]);
+});
+
+test("a stored condition that the list does not have is there once, so that the user can remove it", () => {
+	const idx = index([{name: "Wobbly", source: "PHB"}, {name: "Wobbly", source: "XPHB"}, {name: "Dizzy", source: "HB"}]);
+	const keys = (value, policy) => conditionChoices(idx, {ruleset: "2024", policy, value}).map(x => `${x.name}:${x.key}`);
+	assert.deepEqual(keys([]), ["Dizzy:dizzy|hb", "Wobbly:wobbly|xphb"]);
+	assert.deepEqual(keys(["gone away|old", "dizzy|hb"], {mode: "blacklist", list: ["HB"]}), ["Dizzy:dizzy|hb", "Gone Away:gone away|old", "Wobbly:wobbly|xphb"]);
+	assert.deepEqual(keys(["wobbly|phb"]), ["Dizzy:dizzy|hb", "Wobbly:wobbly|phb"], "the character had the other rules before");
 });
 
 test("a condition goes on and off again", () => {
