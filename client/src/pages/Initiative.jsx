@@ -223,7 +223,7 @@ function DmTracker ({party, init, change, net, t}) {
 		</div></div>
 		{list.length ? <p className="small muted">{t("init.help")}</p> : null}
 		<AddPanels party={party} init={init} change={change} t={t} />
-		{reading ? <MonsterModal k={reading} onClose={() => setReading(null)} /> : null}
+		{reading ? <MonsterModal k={reading} forDm onClose={() => setReading(null)} /> : null}
 		{starting ? <Modal title={t("init.start")} onClose={() => setStarting(false)} footer={<>
 			<button type="button" className="btn" onClick={() => setStarting(false)}>{t("common.cancel")}</button>
 			<button type="button" className="btn" onClick={() => {

@@ -163,7 +163,18 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	const stat = page.getByRole("dialog", {name: monster});
 	await expect(stat).toContainText("Scimitar");
 	await check("initiative, stat block");
+	// A secret roll, in the dice log and on the page of the party.
+	await stat.getByRole("button", {name: "+4"}).click();
+	await expect(page.locator(".toast")).toContainText("(secret)");
 	await page.keyboard.press("Escape");
 	await expect(stat).toHaveCount(0);
 	await expect(row.getByRole("button", {name: monster, exact: true})).toBeFocused();
+	await page.getByRole("button", {name: /^Dice/}).first().click();
+	await page.locator(".dice-panel").getByLabel("Secret").check();
+	await expect(page.locator(".dice-panel").getByRole("button", {name: /^Show to the players/})).toBeVisible();
+	await check("dice log with a secret roll");
+	await page.locator(".dice-panel").getByLabel("Secret").uncheck();
+	await page.goto(party);
+	await expect(page.locator(".roll-log").getByRole("button", {name: /^Show to the players/})).toBeVisible();
+	await check("party, group with a secret roll");
 }

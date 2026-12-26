@@ -660,9 +660,9 @@ export function SheetPage ({id}) {
 
 	useEffect(() => {
 		if (!C.doc) return undefined;
-		setRollTarget({partyId: C.doc.partyId || null, partyName: C.party?.name, characterId: C.doc.access === "owner" ? C.doc.id : null, characterName: C.doc.data.name});
+		setRollTarget({partyId: C.doc.partyId || null, partyName: C.party?.name, dm: C.party?.role === "dm", characterId: C.doc.access === "owner" ? C.doc.id : null, characterName: C.doc.data.name});
 		return () => setRollTarget(null);
-	}, [C.doc?.id, C.doc?.partyId, C.party?.name, C.doc?.data?.name, setRollTarget]);
+	}, [C.doc?.id, C.doc?.partyId, C.party?.name, C.party?.role, C.doc?.data?.name, setRollTarget]);
 
 	const partySignal = usePartySignal(id, C.party);
 	usePartyEvents(C.doc?.partyId, {
@@ -671,7 +671,7 @@ export function SheetPage ({id}) {
 			if (e.gone) toast(t("table.gone", {party: e.gone}));
 			if (!e.deleted) C.reloadParty();
 		},
-		roll: e => pushRoll(e),
+		roll: e => pushRoll(e, C.doc.partyId),
 		character: e => {
 			if (e.id === id) C.changedTo(e.version);
 		},

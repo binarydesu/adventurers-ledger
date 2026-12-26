@@ -47,12 +47,12 @@ export function safeHttpUrl (u) {
 	}
 }
 
-function RollableTag ({text, expression, label, kind}) {
+function RollableTag ({text, expression, ctx, kind}) {
 	const {roll} = useApp();
 	if (!expression) return <span>{text}</span>;
 	return <button type="button" className="rd__roller" title={`Roll ${expression}`} onClick={e => {
 		e.stopPropagation();
-		roll({expression, label: label || text, kind, mode: e.shiftKey ? "advantage" : e.ctrlKey ? "disadvantage" : "normal"});
+		roll({expression, label: ctx?.label || text, kind, secret: ctx?.secret, mode: e.shiftKey ? "advantage" : e.ctrlKey ? "disadvantage" : "normal"});
 	}}>{text}</button>;
 }
 
@@ -76,12 +76,12 @@ function Tag ({tag, body, ctx}) {
 		case "note": return <i className="rd__note"><RenderString str={body} ctx={ctx} /></i>;
 		case "dice": case "damage": case "autodice": {
 			const expr = diceExpr(parts[0]);
-			return <RollableTag text={text} expression={expr} label={ctx?.label} kind={tag === "damage" ? "damage" : "other"} />;
+			return <RollableTag text={text} expression={expr} ctx={ctx} kind={tag === "damage" ? "damage" : "other"} />;
 		}
 		case "hit": case "d20": {
 			const n = Number(String(parts[0]).replace(/\s|\+/g, "").replace(/−/, "-"));
 			const t = parts[1] || (n >= 0 ? `+${n}` : String(n));
-			return <RollableTag text={t} expression={Number.isFinite(n) ? `1d20${n >= 0 ? "+" : ""}${n}` : null} label={ctx?.label} kind="attack" />;
+			return <RollableTag text={t} expression={Number.isFinite(n) ? `1d20${n >= 0 ? "+" : ""}${n}` : null} ctx={ctx} kind="attack" />;
 		}
 		case "dc": return <span>DC {parts[1] || parts[0]}</span>;
 		case "chance": return <span>{parts[1] || `${parts[0]} percent`}</span>;
@@ -93,7 +93,7 @@ function Tag ({tag, body, ctx}) {
 		case "filter": return <span>{parts[0]}</span>;
 		case "classFeature": case "subclassFeature": {
 			const f = tag === "classFeature" ? getClassFeature(idx, body) : getSubclassFeature(idx, body);
-			return f ? <button type="button" className="rd__ref" onClick={() => setPopover({kind: "feature", entity: f})}>{text}</button> : <span>{text}</span>;
+			return f ? <button type="button" className="rd__ref" onClick={() => setPopover({kind: "feature", entity: f, secret: ctx?.secret})}>{text}</button> : <span>{text}</span>;
 		}
 		default: {
 			const kind = ENTITY_TAGS[tag];
@@ -102,7 +102,7 @@ function Tag ({tag, body, ctx}) {
 				const ent = getEntity(idx, kind, key) || (kind === "item" ? idx.baseitems.get(key) : null);
 				if (ent) return <button type="button" className="rd__ref" onClick={e => {
 					e.stopPropagation();
-					setPopover({kind, entity: ent});
+					setPopover({kind, entity: ent, secret: ctx?.secret});
 				}}>{text}</button>;
 			}
 			const page = FIVETOOLS_PAGES[tag];
@@ -242,6 +242,7 @@ export function Entry ({entry, depth = 0, ctx}) {
 	}
 }
 
+/** `ctx` is {label, secret}: what a roll in this text is for, and whether only the DM sees it. */
 export function Entries ({entries, ctx}) {
 	if (!Array.isArray(entries)) return null;
 	return <div className="rd">{entries.map((e, i) => <Entry key={i} entry={e} depth={0} ctx={ctx} />)}</div>;

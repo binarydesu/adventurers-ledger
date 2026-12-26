@@ -310,6 +310,50 @@ test("party: secret rolls stay with the DM, and nobody rolls as the character of
 	assert.equal((await bob.req("POST", `/api/parties/${party.id}/rolls`, {body: {expression: "999d999999"}})).status, 400);
 });
 
+test("party: the DM shows a secret roll later, and it stands in the log with its real time", async () => {
+	const at = `/api/parties/${party.id}`;
+	const streams = [];
+	const listen = async client => {
+		const stop = new AbortController();
+		const res = await fetch(`${base}${at}/events`, {headers: {Cookie: client.cookie}, signal: stop.signal});
+		const seen = {text: "", stop};
+		(async () => {
+			for await (const part of res.body) seen.text += Buffer.from(part).toString();
+		})().catch(() => {});
+		streams.push(seen);
+		return seen;
+	};
+	try {
+		const [player, dm] = [await listen(bob), await listen(alice)];
+		const {roll} = (await alice.req("POST", `${at}/rolls`, {body: {expression: "1d20+4", label: "Claw of the beast", kind: "attack", secret: true}})).data;
+		const open = (await bob.req("POST", `${at}/rolls`, {body: {expression: "1d6", label: "After the claw"}})).data.roll;
+		const until = async (seen, text) => {
+			for (let i = 0; i < 100 && !seen.text.includes(text); i++) await new Promise(resolve => setTimeout(resolve, 20));
+			assert.ok(seen.text.includes(text), text);
+		};
+		await until(player, open.id);
+		await until(dm, roll.id);
+		assert.doesNotMatch(player.text, /Claw of the beast/);
+		assert.ok(!player.text.includes(roll.id));
+		for (const part of ["", "/log", "/initiative", "/treasury", "/notes"]) assert.doesNotMatch(JSON.stringify((await bob.req("GET", `${at}${part}`)).data), /Claw of the beast/, part);
+
+		const show = `${at}/rolls/${roll.id}/show`;
+		assert.equal((await bob.req("POST", show)).status, 403, "a player cannot show it");
+		assert.equal((await new Client().req("POST", show)).status, 401);
+		assert.equal((await alice.req("POST", `${at}/rolls/nothing00001/show`)).status, 404);
+		assert.doesNotMatch(JSON.stringify((await bob.req("GET", `${at}/log`)).data), /Claw of the beast/);
+		const shown = await alice.req("POST", show);
+		assert.equal(shown.status, 200);
+		assert.deepEqual(shown.data.roll, {...roll, secret: false});
+		await until(player, roll.id);
+		const {log} = (await bob.req("GET", `${at}/log`)).data;
+		assert.deepEqual(log.slice(-2).map(e => [e.id, e.at]), [[roll.id, roll.at], [open.id, open.at]], "before the later roll");
+		assert.equal((await alice.req("POST", show)).status, 200, "a second click changes nothing");
+	} finally {
+		for (const s of streams) s.stop.abort();
+	}
+});
+
 test("homebrew uploads are validated and cannot shadow official sources", async () => {
 	const plain = {_meta: {sources: [{json: "PlainBrew"}]}, feat: [{name: "Plain", source: "PlainBrew", entries: ["x"]}]};
 	assert.equal((await bob.req("POST", "/api/homebrew", {body: {json: JSON.stringify(plain)}})).status, 403, "only admins upload by default");

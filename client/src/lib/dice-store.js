@@ -9,7 +9,7 @@ const isText = value => value == null || typeof value === "string";
 /** True for an entry that the dice panel can show. */
 function isRoll (e) {
 	try {
-		return typeof e.id === "string" && [e.label, e.username, e.characterName, e.result.mode, e.result.expression].every(isText)
+		return typeof e.id === "string" && [e.label, e.username, e.characterName, e.partyId, e.result.mode, e.result.expression].every(isText)
 			&& Number.isFinite(e.result.total) && typeof describeRoll(e.result) === "string";
 	} catch {
 		return false;

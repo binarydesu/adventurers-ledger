@@ -139,12 +139,21 @@ test("the DM reads the stat block of a monster in the initiative, and the player
 	await gm.locator("li", {hasText: "Test Goblin"}).getByRole("button", {name: "Add"}).click();
 	await gm.locator(".init-row__who").getByRole("button", {name: "Test Goblin", exact: true}).click();
 	await expect(gm.getByRole("dialog").locator(".stats__name")).toContainText("Test Goblin");
+	await gm.getByRole("dialog").getByRole("button", {name: "+4"}).click();
+	await expect(gm.locator(".toast")).toContainText(/Test Blade: \d+ \(secret\)/);
 	await gm.keyboard.press("Escape");
 	await expect(gm.getByRole("dialog")).toHaveCount(0);
 	await expect(player.locator(".init-row", {hasText: "Test Goblin"})).toBeVisible();
 	await expect(player.locator(".init-row").getByRole("button")).toHaveCount(0);
 	await partyPage(gm, "Group").click();
 	await partyPage(player, "Group").click();
+	// The roll from the stat block is secret until the DM shows it.
+	await expect(gm.locator(".roll-log__row").first()).toContainText("Test Blade");
+	await expect(player.locator(".roll-log")).toBeVisible();
+	await expect(player.locator("body")).not.toContainText("Test Blade");
+	await gm.locator(".roll-log__row").first().getByRole("button", {name: "Show to the players: Test Blade"}).click();
+	await expect(player.locator(".roll-log__row").first()).toContainText("Test Blade");
+	await expect(player.getByRole("button", {name: /Show to the players/})).toHaveCount(0);
 });
 
 test("after a reload the table opens again, and the player comes back", async () => {

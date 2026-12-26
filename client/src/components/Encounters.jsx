@@ -147,7 +147,7 @@ function AddMonsters ({encounter, onAdd, onClose, t}) {
 		<div className="picker__chosen small">{monsters.length ? monsters.map(m => `${m.count}× ${m.name}`).join(", ") : <span className="muted">{t("enc.noMonsters")}</span>}</div>
 		<button type="button" className="btn btn-primary" onClick={onClose}>{t("common.done")}</button>
 	</>}>
-		<BrowserFavorites storeKey="ledger.monsterFavorites"><MonsterBrowser favorites="monster" marksFor={marksFor} action={{label: () => `+ ${t("common.add")}`, onClick: r => onAdd(r.entry)}} /></BrowserFavorites>
+		<BrowserFavorites storeKey="ledger.monsterFavorites"><MonsterBrowser favorites="monster" forDm marksFor={marksFor} action={{label: () => `+ ${t("common.add")}`, onClick: r => onAdd(r.entry)}} /></BrowserFavorites>
 	</Modal>;
 }
 
@@ -337,7 +337,7 @@ function Planner ({party, onParty, drops, onDrop}) {
 			<p className="small muted enc__credit">{t("enc.credit")}</p>
 		</div>
 		{editing ? <AddMonsters encounter={editing} onAdd={m => addMonster(editing.id, m)} onClose={() => setAdding(null)} t={t} /> : null}
-		{reading ? <MonsterModal k={reading} onClose={() => setReading(null)} /> : null}
+		{reading ? <MonsterModal k={reading} forDm onClose={() => setReading(null)} /> : null}
 		{award ? <AwardDialog party={party} start={award} onParty={onParty} onClose={() => setAward(null)} /> : null}
 		{removing ? <Confirm message={t("enc.deleteConfirm", {name: removing.name})} onNo={() => setRemoving(null)} onYes={() => {
 			queue(() => del(`${base}/${removing.id}`));

@@ -911,6 +911,19 @@ export function registerApi (router, deps) {
 		sendJson(ctx.res, 201, {roll: entry});
 	});
 
+	// A secret roll goes to the players. It keeps its time and its place in the log.
+	router.add("POST", "/api/parties/:id/rolls/:rollId/show", async ctx => {
+		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		const entry = party.log.find(e => e.id === ctx.params.rollId);
+		if (!entry) throw new HttpError(404, "not_found", "This roll is no longer in the log");
+		if (entry.secret) {
+			entry.secret = false;
+			await store.parties.put(party);
+			live.publish(party.id, "roll", entry);
+		}
+		sendJson(ctx.res, 200, {roll: entry});
+	});
+
 	// --- Initiative
 	const redactInitiative = (init, role) => {
 		if (role === "dm") return init;
