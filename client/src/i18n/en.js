@@ -307,7 +307,8 @@ export default {
 
 	// Roster
 	// The static edition: a page of a 5etools site, without a server.
-	"local.note": "Your characters are only in this browser. The same is true for the parties that you run as the DM. If you clear its data, they are gone. Save them to a file from time to time. The characters of your players are not in the file.",
+	"local.note": "Your characters are only in this browser.",
+	"local.noteMore": "The parties that you run as the DM are also only here. If you clear the data of the browser, all of them are gone. Save them to a file from time to time. The characters of your players are not in the file.",
 	"local.save": "Save all to a file",
 	"local.restore": "Load from a file",
 	"local.restored": "Characters: {added} added, {updated} updated, {kept} kept as they are.",
@@ -394,7 +395,7 @@ export default {
 	"source.brewInUse": "Homebrew files in use: {files}.",
 	"source.characters": "Your characters and parties",
 	"source.dataFirst": "This is the file of one character. Choose the rules data first, then load the file on the page \"Roster\".",
-	"source.safari": "Safari can also delete them when you do not open this page for 7 days.",
+	"source.safari": "Safari can also delete your characters and parties when you do not open this page for 7 days.",
 	"source.savedAt": "Last saved to a file: {day}.",
 	"source.savedNever": "You have not saved them to a file yet.",
 

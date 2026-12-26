@@ -31,6 +31,17 @@ for (const width of WIDTHS) {
 		await check("delete homebrew files");
 		await page.getByRole("dialog").getByRole("button", {name: "Cancel"}).click();
 
+		// The box about the characters in the browser stays small above the roster. A tap shows all of it.
+		await page.goto(PAGE);
+		const box = page.getByTestId("local-backup");
+		const rest = box.getByText("If you clear the data of the browser");
+		await expect(box).toContainText("Your characters are only in this browser.");
+		await expect(rest).toBeHidden();
+		expect((await box.boundingBox()).height).toBeLessThan(125);
+		await box.getByRole("button", {name: "Details"}).click();
+		await expect(rest).toBeVisible();
+		await check("roster, details of the backup");
+
 		await walkPages(page, check, PAGE);
 		await done();
 	});
