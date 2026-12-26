@@ -182,6 +182,30 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await page.goto(party);
 	await expect(page.getByRole("list", {name: "Clocks"})).toContainText("2 of 2 · full");
 	await check("party with a clock");
+	// The roll tables of the DM: the form with a mistake, and the list with a long name and a long result.
+	await page.goto(`${party}/prepare`);
+	const tables = page.getByRole("region", {name: "Roll tables"});
+	const rumors = `Rumors ${LONG} `.repeat(2).slice(0, 80).trim();
+	await tables.getByRole("button", {name: "New roll table"}).click();
+	const tableForm = page.getByRole("dialog", {name: "New roll table"});
+	await tableForm.getByLabel("Name").fill(rumors);
+	await tableForm.getByLabel("Results").fill(`1-3 ${"A long rumor. ".repeat(20)}\nA line without a number ${LONG}`);
+	await expect(tableForm).toContainText("has no number");
+	await check("roll table, form with a mistake");
+	await tableForm.getByLabel("Results").fill(`1-3 ${"A long rumor. ".repeat(20)}\n4-6 ${"Another rumor. ".repeat(19)}`);
+	await expect(tableForm).toContainText("rolls a d6");
+	await check("roll table, form");
+	await tableForm.getByRole("button", {name: "Save"}).click();
+	await tables.getByRole("button", {name: /^Roll d6/}).click();
+	await expect(tables.getByRole("button", {name: /^Show to the players/})).toBeVisible();
+	await check("roll tables with a result");
+	// Later, the log must have one secret roll only.
+	await tables.getByRole("button", {name: /^Show to the players/}).click();
+	await expect(tables).toContainText("The players see this");
+	await check("roll tables with a shown result");
+	await tables.getByRole("button", {name: /^Delete/}).click(); // the next width starts without a table
+	await page.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
+	await expect(tables).toContainText("No roll tables yet");
 	// The stat block of a homebrew monster, from its name in the initiative.
 	const monster = BREW.monster[0].name;
 	await page.goto(`${party}/initiative`);

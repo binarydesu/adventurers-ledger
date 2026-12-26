@@ -17,8 +17,11 @@ export const lastSaved = () => storage.get(SAVED_AT) || null;
 /** True when there is no file yet, or only an old one. */
 export const saveIsDue = (day, now = Date.now()) => !(now - Date.parse(day) < REMIND_DAYS * 86400000);
 
-/** The number of parties that this person runs as the DM. */
-export const countOwnParties = async () => (await get("/api/parties")).parties.filter(p => p.role === "dm").length;
+/** The number of parties and roll tables that this person has as the DM. */
+export const countOfDm = async () => {
+	const [{parties}, {rollTables}] = await Promise.all([get("/api/parties"), get("/api/roll-tables")]);
+	return parties.filter(p => p.role === "dm").length + rollTables.length;
+};
 
 /**
  * `canSave`: there is a character. `onCharacter(file)` loads the file of one character, of this app or of Foundry VTT.
@@ -29,12 +32,12 @@ export function LocalBackup ({canSave, onRestored, onCharacter, onSaved}) {
 	const {toast} = useApp();
 	const [busy, setBusy] = useState(false);
 	const [savedAt, setSavedAt] = useState(lastSaved);
-	const [hasParty, setHasParty] = useState(false);
+	const [isDm, setIsDm] = useState(false);
 	const [rejoin, setRejoin] = useState(false); // the file added a party
 	const [open, setOpen] = useState(false);
 	const fileRef = useRef(null);
-	const hasContent = canSave || hasParty;
-	const look = () => countOwnParties().then(n => setHasParty(n > 0), () => {});
+	const hasContent = canSave || isDm;
+	const look = () => countOfDm().then(n => setIsDm(n > 0), () => {});
 	useEffect(() => {
 		look();
 	}, []);
@@ -64,9 +67,10 @@ export function LocalBackup ({canSave, onRestored, onCharacter, onSaved}) {
 			throw new Error(t("local.badFile"));
 		}
 		if (data?.kind !== "backup") return onCharacter(file);
-		const {parties, ...characters} = await post("/api/local/restore", data);
+		const {parties, rollTables, ...characters} = await post("/api/local/restore", data);
 		toast(t("local.restored", characters), "success");
 		if (parties) toast(t("local.restoredParties", parties), "success");
+		if (rollTables) toast(t("local.restoredRollTables", rollTables), "success");
 		setRejoin(parties?.added > 0);
 		look();
 		return onRestored();

@@ -11,6 +11,7 @@
 - The DM opens the stat block of a monster in the initiative.
 - The DM rolls in secret, and can show a roll to the players later.
 - A click on the die of a table rolls on this table.
+- The DM makes own roll tables, for example for rumors.
 
 **Added**
 
@@ -27,6 +28,7 @@
 - The rolls from the stat blocks on "Initiative" and "Prepare" are secret, also when the switch is off. The box "Secret rolls" above the stat block changes this for this browser.
 - A table with a die in its head has a roll button there, for example a table of random effects. A click rolls and marks the line with the result. The dice log has the name of the table and the text of the line. A table that the app cannot read has no button.
 - A secret roll has the button "Show to the players". The roll then stands in the log of the players with the time of the roll.
+- The page "Prepare" has the list "Roll tables". The DM types or pastes one result in each line. A line can start with its numbers, such as 1-3. One click rolls in secret and shows the line, and "Show to the players" puts the result into the log of the party. The tables belong to the DM, so each party of the DM has them. No player and no admin sees them in the app. The backup of the server and "Save all to a file" have the roll tables.
 
 **Changed**
 
