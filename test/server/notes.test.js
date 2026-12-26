@@ -1,4 +1,4 @@
-// Integration tests for the character journal and the party notes: who can read and who can write.
+// Integration tests for the character journal, the party notes and the clocks: who can read and who can write.
 import {test, before, after} from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -287,6 +287,71 @@ test("party notes: live updates reach players only for visible notes", async () 
 		assert.deepEqual(pl.map(e => e.op), ["upsert", "upsert", "delete", "delete"], "the player gets only changes of notes that they can see");
 		assert.deepEqual(pl.map(e => e.note?.title ?? e.id), ["Recap", "Revealed", hidden.id, shown.id]);
 		assert.doesNotMatch(JSON.stringify(playerStream.events), /vampire|Hidden plot/);
+	} finally {
+		await dmStream.close();
+		await playerStream.close();
+	}
+});
+
+test("clocks: only the DM changes them, and players see the visible ones", async () => {
+	const url = `/api/parties/${party.id}/clocks`;
+	const post = async body => (await alice.req("POST", url, {body})).data.clock;
+	const plot = await post({name: " The coup ", steps: 4});
+	assert.deepEqual([plot.name, plot.steps, plot.value, plot.visible], ["The coup", 4, 0, false], "a new clock is empty and hidden");
+	const ritual = await post({name: "The ritual", steps: 6, visible: true});
+	const move = (by, id = ritual.id) => alice.req("POST", `${url}/${id}/move`, {body: {by}});
+	assert.equal((await move(-1)).data.clock.value, 0, "not below nothing");
+	await Promise.all([move(1), move(1), move(1)]);
+	assert.equal((await move(1)).data.clock.value, 4, "each click counts");
+	assert.deepEqual((await alice.req("GET", url)).data.clocks.map(c => c.name), ["The coup", "The ritual"]);
+	const seen = (await bob.req("GET", url)).data.clocks;
+	assert.deepEqual(seen.map(c => [c.name, c.value, c.steps]), [["The ritual", 4, 6]]);
+	// Fewer steps: the clock is full, and goes no further.
+	const edit = body => alice.req("PUT", `${url}/${ritual.id}`, {body: {name: "The ritual", steps: 6, visible: true, ...body}});
+	const less = (await edit({steps: 3, value: 1})).data.clock;
+	assert.deepEqual([less.steps, less.value, less.createdAt], [3, 3, ritual.createdAt]);
+	assert.equal((await move(1)).data.clock.value, 3);
+
+	for (const [method, path] of [["POST", url], ["PUT", `${url}/${ritual.id}`], ["DELETE", `${url}/${ritual.id}`], ["POST", `${url}/${ritual.id}/move`], ["POST", `${url}/${plot.id}/move`]]) {
+		assert.equal((await bob.req(method, path, {body: {name: "x", steps: 4, by: 1}})).status, 403, `${method} by a player`);
+	}
+	assert.equal((await dave.req("GET", url)).status, 404);
+	assert.equal((await new Client().req("GET", url)).status, 401);
+	assert.doesNotMatch(JSON.stringify((await bob.req("GET", `/api/parties/${party.id}`)).data), /coup|ritual/);
+
+	for (const body of [null, [], {}, {name: "x"}, {name: "  ", steps: 4}, {name: "x", steps: 1}, {name: "x", steps: 13}, {name: "x", steps: 2.5}, {name: "x", steps: "4"}, {name: "a\nb", steps: 4}, {name: "x".repeat(81), steps: 4}, {name: "x", steps: 4, visible: "yes"}]) {
+		assert.equal((await alice.req("POST", url, {body})).status, 400, JSON.stringify(body));
+	}
+	for (const by of [0, 2, "1", null]) assert.equal((await move(by)).status, 400);
+	assert.equal((await move(1, "0123456789abcdef")).status, 404);
+	for (const id of [plot.id, ritual.id]) assert.equal((await alice.req("DELETE", `${url}/${id}`)).status, 200);
+	assert.deepEqual((await alice.req("GET", url)).data.clocks, []);
+});
+
+test("clocks: a party has 20 at most", async () => {
+	const own = (await alice.req("POST", "/api/parties", {body: {name: "Many clocks", ruleset: "2024"}})).data.party;
+	const add = () => alice.req("POST", `/api/parties/${own.id}/clocks`, {body: {name: "Tick", steps: 12}});
+	const results = await Promise.all(Array.from({length: 22}, add));
+	assert.deepEqual([201, 400].map(status => results.filter(r => r.status === status).length), [20, 2]);
+	assert.equal((await alice.req("GET", `/api/parties/${own.id}/clocks`)).data.clocks.length, 20);
+});
+
+test("clocks: a live update about a hidden clock goes only to the DM", async () => {
+	const url = `/api/parties/${party.id}/clocks`;
+	const [dmStream, playerStream] = [await alice.stream(party.id), await bob.stream(party.id)];
+	try {
+		const clocks = stream => stream.events.filter(e => e.event === "clocks").map(e => e.data);
+		const {clock} = (await alice.req("POST", url, {body: {name: "Secret coup", steps: 4}})).data;
+		await alice.req("POST", `${url}/${clock.id}/move`, {body: {by: 1}});
+		await alice.req("PUT", `${url}/${clock.id}`, {body: {name: "Unrest", steps: 4, visible: true}});
+		await alice.req("POST", `${url}/${clock.id}/move`, {body: {by: 1}});
+		await alice.req("PUT", `${url}/${clock.id}`, {body: {name: "Secret coup", steps: 4, visible: false}});
+		await alice.req("DELETE", `${url}/${clock.id}`);
+		for (let i = 0; i < 200 && (clocks(dmStream).length < 6 || clocks(playerStream).length < 3); i++) await sleep(10);
+		await sleep(50); // one event too much would come now
+		assert.deepEqual(clocks(dmStream).map(e => e.op), ["upsert", "upsert", "upsert", "upsert", "upsert", "delete"]);
+		assert.deepEqual(clocks(playerStream).map(e => [e.op, e.clock?.name ?? e.id, e.clock?.value]), [["upsert", "Unrest", 1], ["upsert", "Unrest", 2], ["delete", clock.id, undefined]]);
+		assert.doesNotMatch(JSON.stringify(playerStream.events), /coup/);
 	} finally {
 		await dmStream.close();
 		await playerStream.close();

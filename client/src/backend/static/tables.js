@@ -20,7 +20,7 @@ const SYNC_MS = 400;
 /** The fields that the table may change here: the play state, and what the treasury gives and takes. */
 const FROM_TABLE = /^(state\.|inventory\/|order:inventory$|currency\/)/;
 /** The parts of a party that the pages can show without the table, as they were last. */
-const VIEWS = ["/treasury", "/log", "/notes", "/initiative"];
+const VIEWS = ["/treasury", "/log", "/notes", "/clocks", "/initiative"];
 /** The tables that do not know yet that a character left. */
 const LEFT = "left0000";
 const LEAVE_MS = 5000;
@@ -548,8 +548,12 @@ export class Tables {
 	/** Load the parts once, so that every page of the party opens later without the table. */
 	#keepViews (partyId, place) {
 		return Promise.all(VIEWS.map(async view => {
-			const answer = await this.#ask(place, "GET", `/api/parties/${partyId}${view}`);
-			await this.#keepView(partyId, view, this.#checked(() => readAnswer(answer)));
+			const answer = await this.#ask(place, "GET", `/api/parties/${partyId}${view}`).catch(e => {
+				// The app of the DM can be older than this one. Then it does not have every part.
+				if (e.status === 404) return null;
+				throw e;
+			});
+			if (answer) await this.#keepView(partyId, view, this.#checked(() => readAnswer(answer)));
 		}));
 	}
 

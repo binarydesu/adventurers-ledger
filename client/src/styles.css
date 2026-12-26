@@ -1257,6 +1257,47 @@ label.brew-name { cursor: pointer; }
 .note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .journal__entry textarea, .party-note textarea { width: 100%; box-sizing: border-box; }
 .party-note summary, details > summary.panel__head { cursor: pointer; }
+
+/* --- Clocks of a party --- */
+.clock { --clock-on: var(--c-link); display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.clock--full { --clock-on: #b35c00; }
+html.night .clock--full { --clock-on: #eba75a; }
+.clock__face { flex: none; }
+/* The parts have a gap between them, so that each step counts also at this size. The ring closes the circle. */
+.clock__face path { stroke: var(--c-bg); stroke-width: 1.5; stroke-linejoin: round; }
+.clock__ring { fill: none; stroke: var(--c-muted); }
+.clock__on { fill: var(--clock-on); }
+.clock__off { fill: var(--c-border-row); }
+@media (forced-colors: active) {
+	.clock__face path, .clock__ring { stroke: CanvasText; }
+	.clock__on { fill: Highlight; }
+	.clock__off { fill: Canvas; }
+}
+.clock__text { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+.clock__name { overflow-wrap: anywhere; }
+.clock__value { color: var(--c-muted); }
+.clock--full .clock__value { color: var(--clock-on); }
+.clock-row { list-style: none; display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0 0 14px; padding: 0; }
+.clock-row li { display: flex; min-width: 0; max-width: 100%; }
+/* The lines of the DM share their columns: the clock, the two buttons, who sees it, and the rare actions. */
+.clocks__intro { margin: 0 0 8px; }
+.clock-lines { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; column-gap: 14px; margin: 0 0 12px; padding: 0; }
+.clock-line { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--c-border-row); }
+.clock-line > .clock-form { grid-column: 1 / -1; }
+.clock-line__move { flex-wrap: nowrap; }
+.clock-line__move .btn { min-width: 36px; min-height: 32px; justify-content: center; font-size: 16px; font-weight: 700; line-height: 1; }
+.clock-line__tools { display: inline-flex; justify-content: flex-end; gap: 6px; }
+.clock-line__tools .btn { min-height: 24px; }
+.clock-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.clock-form .field { margin-bottom: 0; }
+.clock-form__name { flex: 0 1 320px; min-width: 160px; }
+.clock-form .btn { min-height: 30px; }
+@media (max-width: 700px) {
+	.clock-line { display: flex; flex-wrap: wrap; gap: 8px; }
+	.clock-line > .clock { flex: 1 1 calc(100% - 90px); }
+	.clock-line__tools { margin-left: auto; }
+	.clock-form__name { flex: 1 1 160px; }
+}
 /* === Party treasury === */
 .treasury__sub { margin: 14px 0 6px; font-size: 14px; }
 /* The cell stays a table cell. As a flex box, it lost its height, and the line below the row broke apart. */

@@ -34,7 +34,7 @@ export const loadImage = () => null;
 /** The address of the uploaded picture of a character. `char` is a row of the API. */
 export const portraitUrl = (id, char) => (char.portrait ? `/api/characters/${id}/portrait` : null);
 
-const EVENTS = ["character", "roll", "initiative", "party", "notes", "treasury", "signal"];
+const EVENTS = ["character", "roll", "initiative", "party", "notes", "clocks", "treasury", "signal"];
 
 /** The live events of a party: `onEvent(name, data)` and `onState(connected)`. The browser connects again by itself. */
 export function openEvents (partyId, onEvent, onState) {

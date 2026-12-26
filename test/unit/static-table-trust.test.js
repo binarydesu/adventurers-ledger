@@ -255,6 +255,9 @@ test("the pages get only what they understand from a table", () => {
 	assert.deepEqual([log[0].username.length, log[0].extra, log[0].result.parts[0].kept], [80, undefined, [0]]);
 	assert.deepEqual(readAnswer({treasury: {coins: {gp: "x", sp: 3}, items: [{id: "item00001", name: "Rope", qty: 1}, {id: 5}], history: [{kind: "toString"}]}}).treasury, {coins: {cp: 0, sp: 3, ep: 0, gp: 0, pp: 0}, version: 0, items: [{id: "item00001", name: "Rope", qty: 1, note: null, key: null}], history: []});
 	assert.deepEqual(readAnswer({initiative: null, notes: {}, constructor: 1}), {ok: true, notes: [], initiative: {round: 1, started: false, currentId: null, combatants: []}});
+	const clock = {id: "clock0001", name: "The ritual", steps: 6, value: 4, visible: false, version: 3, createdAt: "2026-01-01T00:00:00Z", secret: 1};
+	assert.deepEqual(readAnswer({clocks: [clock, {...clock, steps: 1e9}, {...clock, value: 7}, {...clock, name: "x".repeat(200)}, {...clock, id: "../x"}, null]}).clocks, [{id: "clock0001", name: "The ritual", steps: 6, value: 4, visible: true, version: 3, createdAt: "2026-01-01T00:00:00.000Z"}]);
+	assert.throws(() => readEvent("clocks", {op: "upsert", clock: {...clock, steps: 13}}));
 	const token = readAnswer({initiative: {combatants: [{id: "npc000001", name: "Orc", token: "https://evil.example/x.png"}]}}).initiative.combatants[0].token;
 	assert.equal(token, null);
 	const fight = {combatants: ["npc", "pc"].map((kind, i) => ({id: `figure00${i}`, kind, name: "Orc", monsterKey: "orc|tst", ac: 13, hp: 15}))};

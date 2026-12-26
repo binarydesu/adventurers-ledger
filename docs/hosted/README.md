@@ -87,7 +87,7 @@ The browsers find each other through the public broker of PeerJS and then talk d
 
 ### Bring back a party from a file
 
-The file has the name, the allowed books, the rule for levels, the treasury, the prepared loot, the encounters and the notes of each party. It does not have the characters of the players, their keys, the rolls and the initiative. If the party is still in the browser, the newer one stays.
+The file has the name, the allowed books, the rule for levels, the treasury, the prepared loot, the encounters, the notes and the clocks of each party. It does not have the characters of the players, their keys, the rolls and the initiative. If the party is still in the browser, the newer one stays.
 
 1. The DM loads the file with "Load from a file". A character of the DM joins the party again by hand.
 2. The DM opens the table and sends the new invite link to the players.
