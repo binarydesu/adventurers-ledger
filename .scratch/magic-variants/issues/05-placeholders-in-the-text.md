@@ -1,6 +1,6 @@
 # The text of some magic variants shows a placeholder or a letter code (XS)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -34,3 +34,9 @@ text.
 2026-12-25:
 
 - This finding comes from the work on the tickets of `.scratch/magic-variants/`.
+
+2026-12-26:
+
+- The letters after the slash count from left to right, as in 5etools: `at` makes "An" of "Arrow".
+- A placeholder without a value leaves the text, with the space before it. A weapon without a damage type then has "an extra 7 damage".
+- A test with real data checks each variant with each of its base items.
