@@ -27,9 +27,10 @@ export function EntityImage ({kind, entity, size}) {
 	const fail = p => setFailed(old => new Set(old).add(p));
 	const label = t("picture.open", {name: entity.name});
 	const large = !size && LARGE.has(kind);
-	return <figure className={`picture picture--${size || (large ? "large" : "small")}`}>
+	const many = large && paths.length > 1;
+	return <figure className={`picture picture--${size || (large ? "large" : "small")}${many ? " picture--many" : ""}`}>
 		<button type="button" className="plain-btn picture__open" aria-label={label} title={label} onClick={() => setFull(true)}><DataImage loading="lazy" path={path} onError={() => fail(path)} /></button>
-		{large && paths.length > 1 ? <span className="picture__more">{paths.map((p, i) => <button key={p} type="button" className="plain-btn" aria-pressed={p === path} aria-label={t("picture.number", {n: i + 1})} onClick={() => setAt(i)}><DataImage loading="lazy" path={p} onError={() => fail(p)} /></button>)}</span> : null}
+		{many ? <span className="picture__more">{paths.map((p, i) => <button key={p} type="button" className="plain-btn" aria-pressed={p === path} aria-label={t("picture.number", {n: i + 1})} onClick={() => setAt(i)}><DataImage loading="lazy" path={p} onError={() => fail(p)} /></button>)}</span> : null}
 		{large && found.of ? <figcaption className="small muted">{t("picture.of", {name: found.of.name, source: found.of.source})}</figcaption> : null}
 		{full ? <Modal title={entity.name} variant="picture" onClose={() => setFull(false)}><DataImage path={path} /></Modal> : null}
 	</figure>;

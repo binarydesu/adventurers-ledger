@@ -1,5 +1,5 @@
 // Guided character builder: steps in 2024-PHB order, freely navigable, with a live preview.
-import {useEffect, useMemo, useState} from "react";
+import {useEffect, useMemo, useRef, useState} from "react";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
@@ -178,7 +178,7 @@ function ClassStep ({ctx}) {
 			{multiclass ? null : <p className="small muted">{t(levels.length > 1 ? "builder.startLevelHp" : "builder.startLevelHint")}</p>}
 		</div></div> : null}
 		{!multiclass ? <PickStep chosenItem={items.find(i => i.key === firstKey) || null} detail={renderDetail}
-			list={after => <ListDetail listLabel={t("builder.step.class")} items={items} filters={filters} entityOf={key => ({kind: "class", entity: idx.classes.get(key)})} chosenKey={firstKey} onMark={ctx.onMark} onChoose={key => {
+			list={after => <ListDetail listLabel={t("builder.step.class")} items={items} filters={filters} entityOf={key => ({kind: "class", entity: idx.classes.get(key)})} chosenKey={firstKey} onMark={ctx.onMark} onKeep={after} onChoose={key => {
 				choose(key);
 				after();
 			}} renderDetail={renderDetail} />} /> : null}
@@ -203,7 +203,7 @@ function BackgroundStep ({ctx}) {
 	return <>
 		{items.some(i => i.custom) ? <p className="small muted">{t("bg.customHint")}</p> : null}
 		<PickStep chosenItem={items.find(i => i.key === char.background?.key) || null} detail={item => <EntityView kind="background" entity={idx.backgrounds.get(item.key)} />}
-			list={after => <ListDetail listLabel={t("builder.step.background")} items={items} filters={filters} entityOf={key => ({kind: "background", entity: idx.backgrounds.get(key)})} chosenKey={char.background?.key || null} onMark={ctx.onMark} onChoose={key => {
+			list={after => <ListDetail listLabel={t("builder.step.background")} items={items} filters={filters} entityOf={key => ({kind: "background", entity: idx.backgrounds.get(key)})} chosenKey={char.background?.key || null} onMark={ctx.onMark} onKeep={after} onChoose={key => {
 				update(pick(char, idx, "background", key, {sourcePolicy: ctx.policy}).char);
 				after();
 			}} renderDetail={item => <EntityView kind="background" entity={idx.backgrounds.get(item.key)} />} />} />
@@ -229,7 +229,7 @@ function SpeciesStep ({ctx}) {
 	const shown = idx.races.get(variant) || idx.subraces.get(variant) || idx.races.get(char.species?.key);
 	return <>
 		<PickStep chosenItem={items.find(i => i.key === char.species?.key) || null} picture={shown ? <EntityImage key={`${shown.name}|${shown.source}`} kind="race" entity={shown} size="card" /> : null} detail={item => <EntityView kind="race" entity={idx.races.get(item.key)} />}
-			list={after => <ListDetail listLabel={t("builder.step.species")} items={items} filters={filters} entityOf={key => ({kind: "race", entity: idx.races.get(key)})} chosenKey={char.species?.key || null} onMark={ctx.onMark} onChoose={key => {
+			list={after => <ListDetail listLabel={t("builder.step.species")} items={items} filters={filters} entityOf={key => ({kind: "race", entity: idx.races.get(key)})} chosenKey={char.species?.key || null} onMark={ctx.onMark} onKeep={after} onChoose={key => {
 				update(pick(char, idx, "species", key, {sourcePolicy: ctx.policy}).char);
 				after();
 			}} renderDetail={item => <EntityView kind="race" entity={idx.races.get(item.key)} />} />} />
@@ -561,7 +561,8 @@ export function BuilderPage ({id, step: rawStep}) {
 	useEffect(() => setNudged(null), [step]);
 	const [sources, setSources] = useState(false);
 	const [discarding, setDiscarding] = useState(false);
-	// The entry that the player looks at in the list of a step, but did not select: {name, select}.
+	const justSelected = useRef(false);
+	// The entry that the player looks at in the list of a step, but did not select, see ListDetail.
 	const [marked, setMarked] = useState(null);
 	const opts = useMemo(() => (C.char && idx ? availableOptions(idx, C.char.ruleset, C.policy) : null), [C.char?.ruleset, C.policy, idx]);
 	if (C.error) return <div className="alert alert-danger">{C.error}</div>;
@@ -610,24 +611,30 @@ export function BuilderPage ({id, step: rawStep}) {
 						? <button type="button" className="btn btn-sm btn-open" title={t("builder.openJumpHelp")} onClick={jumpToOpen}>{t("builder.openJump", {n: counts[step]})}</button>
 						: <span>{t("builder.stepOf", {n: ix + 1, total: STEPS.length})}</span>}
 					{/* A click in the list only shows an entry. So the way to select it is always in view, also below a long text. */}
-					{marked ? <span className="action-bar__hint" data-testid="not-selected"><span className={nudged === step ? "text-warning" : undefined}>{t(nudged === step ? "builder.notSelectedNext" : "builder.notSelected", {name: marked.name})}</span>
+					{marked ? <span className="action-bar__hint" data-testid="not-selected"><span>{t("builder.notSelected", {name: marked.name})}</span>
 						{marked.compare ? <button type="button" className="btn" aria-haspopup="dialog" onClick={marked.compare}>{t("compare.button")}</button> : null}
-						<button type="button" className="btn btn-primary" onClick={() => {
-							marked.select();
-							setNudged(null);
-						}}>{t("builder.selectNow", {name: marked.name})}</button></span>
+						{marked.keep ? <button type="button" className="btn action-bar__keep" onClick={marked.keep.click}>{t("builder.keep", {name: marked.keep.name})}</button> : null}</span>
 						: nudged === step && counts[step] ? <span className="action-bar__hint">{t("builder.stillOpen")}</span> : null}
 				</span>
 				{/* After a change on an earlier step, "Finish" skips the other steps. Open decisions lead to the review step, which lists them. */}
 				{step !== "review" ? <button className="btn" title={t("builder.finishHelp")} onClick={() => navigate(open(C.result).length || counts.equipment ? `/c/${id}/build/review` : `/c/${id}/sheet`)}>{t("builder.finish")}</button> : null}
 				{ix < STEPS.length - 1
-					? <button className={`btn${marked ? "" : " btn-primary"}`} onClick={() => {
-						if (nudged !== step && (marked || (counts[step] && step !== "review" && jumpToOpen()))) {
+					// While the list shows an entry that is not selected, "Select" has the place of "Next".
+					? <button type="button" className="btn btn-primary action-bar__next" onClick={e => {
+						// The second click of a double click on "Select" does not go to the next step.
+						if (e.detail > 1 && justSelected.current) return;
+						justSelected.current = Boolean(marked);
+						if (marked) {
+							marked.select();
+							setNudged(null);
+							return;
+						}
+						if (nudged !== step && counts[step] && step !== "review" && jumpToOpen()) {
 							setNudged(step);
 							return;
 						}
 						navigate(`/c/${id}/build/${STEPS[ix + 1]}`);
-					}}>{t("common.next")} {"→"}</button>
+					}}>{marked ? t("builder.selectNow", {name: marked.name}) : <>{t("common.next")} {"→"}</>}</button>
 					: <button className="btn btn-primary" onClick={() => navigate(`/c/${id}/sheet`)}>{t("builder.toSheet")}</button>}
 			</div>
 		</div>
