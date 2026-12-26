@@ -11,7 +11,7 @@ import {useT} from "../i18n/index.js";
 import {Icon, IconButton} from "../components/ui.jsx";
 import {BrewBar, BrewSearch, DeleteBrews, useBrewSelection} from "../components/BrewSelection.jsx";
 import {HomebrewBrowser} from "../components/HomebrewBrowser.jsx";
-import {countOwnParties, LocalBackup} from "../components/LocalBackup.jsx";
+import {countOfDm, LocalBackup} from "../components/LocalBackup.jsx";
 
 /** Every part of the app gets the new data, and no part keeps the old ones. */
 const startAgain = () => window.location.reload();
@@ -275,7 +275,7 @@ export function GameDataPage () {
 	const {toast} = useApp();
 	const choice = currentChoice();
 	const [count, setCount] = useState(null);
-	const load = useCallback(() => Promise.all([get("/api/characters"), countOwnParties()]).then(([r, parties]) => setCount({characters: r.characters.length, parties}), e => toast(e.message, "error")), [toast]);
+	const load = useCallback(() => Promise.all([get("/api/characters"), countOfDm()]).then(([r, ofDm]) => setCount({characters: r.characters.length, ofDm}), e => toast(e.message, "error")), [toast]);
 	useEffect(() => {
 		load();
 	}, [load]);
@@ -293,7 +293,7 @@ export function GameDataPage () {
 			</div>
 		</div>
 		{choice ? <Homebrew /> : null}
-		{choice || count?.characters || count?.parties ? <>
+		{choice || count?.characters || count?.ofDm ? <>
 			<h2 className="section-title">{t("source.characters")}</h2>
 			<LocalBackup canSave={count?.characters > 0} onRestored={load} onCharacter={() => {
 				throw new Error(t("source.dataFirst"));

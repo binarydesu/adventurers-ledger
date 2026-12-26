@@ -1,6 +1,6 @@
 # Own roll tables of the DM (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -39,3 +39,8 @@ shows the line. "Show to the players" puts the result into the dice log of the p
 - The idea comes from a comparison with COMP/CON, the companion app of the game Lancer. Its code has the GPL and this
   repository has the MIT license. Take ideas only, and copy no code, text or picture.
 - The owner decided the open points.
+- Decisions of the work: A table has the store and the backup of `shared/dm-docs.js`, as the NPCs. The server stores the
+  lines with their numbers, and the form writes them as text again. A number at the start of a line can also be a part of
+  the text ("3 wolves"). So a table has numbers when one line has a range or a sign such as "1.", or when all lines count
+  from 1 without a gap. The form always says how it reads the table. A result needs a line for each number from 1. A line
+  has at most 300 characters, because the dice log keeps no more.

@@ -3109,6 +3109,93 @@ test("initiative: the end of a fight becomes a hidden note, and only on a click"
 	}
 });
 
+test("roll tables: the DM pastes a list, rolls in secret and shows the result", async ({browser}) => {
+	const call = (p, url, body, method = "POST") => p.evaluate(async ([u, b, m]) => (await fetch(u, {method: m, headers: {"Content-Type": "application/json", "X-Requested-With": "ledger"}, body: b && JSON.stringify(b)})).json(), [url, body, method]);
+	// The DM is an account of its own, because an account can make only some parties in an hour.
+	const contexts = [];
+	const signIn = async username => {
+		const {tempPassword} = await call(page, "/api/admin/users", {username});
+		contexts.push(await browser.newContext());
+		const p = await contexts.at(-1).newPage();
+		await p.goto("/#/");
+		await call(p, "/api/login", {username, password: tempPassword});
+		await call(p, "/api/account/password", {current: tempPassword, next: `${username} has a long passphrase`});
+		return p;
+	};
+	const [dm, p] = [await signIn("rumormonger"), await signIn("listener")];
+	const {party} = await call(dm, "/api/parties", {name: "Rumor mill", ruleset: "2024"});
+	const {party: second} = await call(dm, "/api/parties", {name: "Second mill", ruleset: "2014"});
+	const {character} = await call(p, "/api/characters", {data: newCharacter({ruleset: "2024", name: "Lina Listen"})});
+	await call(p, "/api/parties/join", {code: party.inviteCode, characterId: character.id});
+	await p.goto(`/#/party/${party.id}`);
+	await p.reload();
+	await expect(p.locator(".crew-row")).toHaveCount(1);
+
+	await dm.goto(`/#/party/${party.id}/prepare`);
+	await dm.reload();
+	const box = dm.getByRole("region", {name: "Roll tables"});
+	const form = dm.getByRole("dialog", {name: /roll table/});
+	const save = form.getByRole("button", {name: "Save"});
+	await expect(box).toContainText("you find them in each of your parties");
+	await expect(box).toContainText("No roll tables yet");
+	await box.getByRole("button", {name: "New roll table"}).click();
+	await expect(form.getByLabel("Name")).toBeFocused();
+	await expect(save).toBeDisabled();
+	await dm.keyboard.type("Rumors");
+	const results = form.getByLabel("Results");
+	await results.fill("The well\nThe well\nThe well\n\nThe well\nThe well\nThe well\n");
+	await expect(form).toContainText("This table rolls a d6. Each line counts once.");
+
+	// A gap and an overlap have a message, and the form does not save them.
+	await results.fill("1-3 The well\n5-8 The well");
+	await expect(form.getByRole("status")).toHaveText("No line has the number 4.");
+	await expect(save).toBeDisabled();
+	await results.fill("1-4 The well\n4-8 The well");
+	await expect(form.getByRole("status")).toHaveText("Lines 1 and 2 both have the number 4.");
+	await results.fill("1-4 The well\n5-8 The well");
+	await expect(form.getByRole("status")).toHaveText("This table rolls a d8. The lines have their own numbers.");
+	// Escape does not lose the text.
+	await dm.keyboard.press("Escape");
+	const question = dm.getByRole("dialog", {name: "Discard the changes"});
+	await question.getByRole("button", {name: "Cancel"}).click();
+	await save.click();
+	await expect(form).toHaveCount(0);
+
+	await box.getByRole("button", {name: "Roll d8: Rumors"}).click();
+	const line = box.getByRole("listitem").filter({hasText: "Rumors"});
+	await expect(line.locator(".rtab__result")).toContainText("The well");
+	await expect(p.locator(".roll-log")).toHaveCount(1);
+	expect(JSON.stringify(await call(p, `/api/parties/${party.id}/log`, undefined, "GET"))).not.toMatch(/Rumors|The well/);
+	await expect(p.locator("main")).not.toContainText("The well");
+	await line.getByRole("button", {name: "Show to the players: Rumors"}).click();
+	await expect(line).toContainText("The players see this");
+	await expect(p.locator(".roll-log__row").first()).toContainText("The well");
+	await p.goto(`/#/party/${party.id}/prepare`);
+	await expect(p.locator("main")).toContainText("Only the DM");
+	await expect(p.getByRole("region", {name: "Roll tables"})).toHaveCount(0);
+
+	// The other party of this DM has the table too. A change in another tab stops the first save, and the next one replaces it.
+	await dm.goto(`/#/party/${second.id}/prepare`);
+	await box.getByRole("button", {name: "Edit: Rumors"}).click();
+	await expect(results).toHaveValue("1-4 The well\n5-8 The well");
+	const [table] = (await call(dm, "/api/roll-tables", undefined, "GET")).rollTables;
+	await call(dm, `/api/roll-tables/${table.id}`, {...table, name: "Gossip"}, "PUT");
+	await results.fill("3 wolves\n2 bears");
+	await expect(form).toContainText("This table rolls a d2. Each line counts once.");
+	await save.click();
+	await expect(form.getByRole("alert")).toContainText("changed in another tab");
+	await expect(box.locator(".rtab__name")).toHaveText("Gossip");
+	await save.click();
+	await expect(form).toHaveCount(0);
+	await expect(box.locator(".rtab__name")).toHaveText("Rumors");
+	await expect(box.getByRole("button", {name: "Roll d2: Rumors"})).toBeVisible();
+
+	await box.getByRole("button", {name: "Delete Rumors"}).click();
+	await dm.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
+	await expect(box).toContainText("No roll tables yet");
+	for (const context of contexts) await context.close();
+});
+
 test("loot drops and the shop: a player sees neither, and a dropped bag opens in the treasury", async ({browser}) => {
 	// A second account, for a player. The temporary password and the new one exist only in this test.
 	await page.goto("/#/users");

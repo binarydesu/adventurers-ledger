@@ -5,11 +5,12 @@ import {registerApi} from "../../../../server/api.js";
 import {HttpError, RateLimiter, Router} from "../../../../server/http.js";
 import {DataService} from "../../../../server/datasvc.js";
 import {isId} from "../../../../server/store.js";
-import {PARTY_CONTENT, inviteCode, partyContent, partyRules} from "../../../../server/backup-party.js";
+import {PARTY_CONTENT, dmDocs, inviteCode, partyContent, partyRules} from "../../../../server/backup-party.js";
 import {validateCharacter, validateSummary} from "../../../../shared/character.js";
 import {withoutPrivate} from "../../../../shared/character-fields.js";
 import {EMPTY_INITIATIVE} from "../../../../shared/initiative.js";
 import {newTreasury} from "../../../../shared/treasury.js";
+import {DM_DOCS} from "../../../../shared/dm-docs.js";
 import {ApiError} from "../../lib/api-error.js";
 import {addCounts} from "./counts.js";
 import {LOCAL_USER} from "./db.js";
@@ -19,7 +20,7 @@ export const MAX_CHARACTERS = 200;
 export const MAX_PARTIES = 100;
 const MAX_CHARACTER_BYTES = 1.5 * 1024 * 1024;
 const PROFILE = "profile0";
-const ROUTES_RE = /^\/api\/(data|characters|parties|trash)(\/|$)/;
+const ROUTES_RE = /^\/api\/(data|characters|parties|trash|roll-tables)(\/|$)/;
 /** A list names an uploaded picture by the start of its hash. The pages get the picture itself from `pictures`. */
 export const MARK_LENGTH = 32;
 // Control characters and bidirectional overrides have no place in a name.
@@ -226,7 +227,7 @@ export class Ledger {
 	// Backup
 
 	/**
-	 * The own characters, and the parties of this DM. The keys of the players, the secret of the invite link and the
+	 * The own characters, the parties of this DM, and what belongs to the DM and to no party. The keys of the players, the secret of the invite link and the
 	 * characters of the players stay out: whoever has the file could else take the place of a player.
 	 */
 	backup () {
@@ -237,6 +238,7 @@ export class Ledger {
 				id: p.id, createdAt: p.createdAt, updatedAt: p.updatedAt || p.createdAt, name: p.name, ruleset: p.ruleset, sourcePolicy: p.sourcePolicy,
 				...Object.fromEntries(PARTY_CONTENT.filter(k => p[k] !== undefined).map(k => [k, p[k]])),
 			})),
+			...Object.fromEntries(DM_DOCS.map(({key}) => [key, this.store[key].all().filter(x => x.ownerId === LOCAL_USER).map(({id, createdAt, updatedAt, data}) => ({id, createdAt, updatedAt, data}))])),
 		}));
 	}
 
@@ -268,9 +270,29 @@ export class Ledger {
 				}
 			}
 			if (own.length + result.added > MAX_CHARACTERS) throw new HttpError(400, "too_many", `Character limit reached (${MAX_CHARACTERS})`);
+			for (const kind of DM_DOCS) if (file[kind.key] !== undefined && file[kind.key]?.length !== 0) result[kind.key] = await this.#restoreDmDocs(kind, file[kind.key]);
 			// A file from before 0.4.0 has no parties.
 			return file.parties === undefined || file.parties?.length === 0 ? result : {...result, parties: await this.#restoreParties(file.parties, bad)};
 		});
+	}
+
+	/** What belongs to a DM and to no party (shared/dm-docs.js). A file from before such a kind has no list of it. */
+	async #restoreDmDocs (kind, list) {
+		const docs = this.store[kind.key];
+		const result = {added: 0, updated: 0, kept: 0};
+		for (const {id, data, ...times} of dmDocs(kind, list)) {
+			const [createdAt, updatedAt] = [times.createdAt, times.updatedAt].map(x => new Date(x).toISOString());
+			const old = docs.get(id);
+			if (old && old.updatedAt >= updatedAt) {
+				result.kept++;
+				continue;
+			}
+			result[old ? "updated" : "added"]++;
+			// The next version, so that an open form does not overwrite it.
+			await docs.put({id, ownerId: LOCAL_USER, version: (old?.version || 0) + 1, createdAt, updatedAt, data});
+		}
+		if (result.added && docs.all().length > kind.max) throw new HttpError(400, "too_many", `${kind.word} limit reached (${kind.max})`);
+		return result;
 	}
 
 	async #restoreParties (list, bad) {

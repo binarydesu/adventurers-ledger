@@ -5,6 +5,7 @@ import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import {DM_DOCS} from "../shared/dm-docs.js";
 
 const ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
@@ -116,6 +117,7 @@ export class Store {
 		this.parties = new Collection(path.join(root, "parties"));
 		this.homebrew = new Collection(path.join(root, "homebrew"));
 		this.trash = new Collection(path.join(root, "trash"));
+		for (const {key} of DM_DOCS) this[key] = new Collection(path.join(root, key));
 		this.users = new SingleFile(path.join(root, "users.json"), {users: []});
 		this.sessions = new SingleFile(path.join(root, "sessions.json"), {sessions: {}});
 		this.settings = new SingleFile(path.join(root, "settings.json"), {});
@@ -126,7 +128,7 @@ export class Store {
 		try {
 			fsSync.chmodSync(this.root, 0o700);
 		} catch { /* best effort (e.g. Windows) */ }
-		await Promise.all([this.characters.load(), this.parties.load(), this.homebrew.load(), this.trash.load(), this.users.load(), this.sessions.load(), this.settings.load()]);
+		await Promise.all([this.characters.load(), this.parties.load(), this.homebrew.load(), this.trash.load(), ...DM_DOCS.map(({key}) => this[key].load()), this.users.load(), this.sessions.load(), this.settings.load()]);
 	}
 
 	async flush () {
