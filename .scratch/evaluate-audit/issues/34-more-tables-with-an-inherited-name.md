@@ -1,6 +1,6 @@
 # More tables find a name that every object has (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -30,3 +30,11 @@ tables in `client/src/components/FilterList.jsx` and `client/src/components/Entr
 
 - This finding comes from the work on the tickets 23, 24 and 26 to 28 of `.scratch/evaluate-audit/`.
 - This finding comes from reading the code. Reproduce it first.
+
+2026-12-26:
+
+- Reproduced: each new test failed before the change. The worst result was `spellLevelSchool`, which stopped with an error for a school "constructor". Links of unknown tags went to a page named after the source code of a function.
+- `dataItem` has the check since ticket 05 of `.scratch/magic-variants/`.
+- More tables than the ticket names have it now: `format.js`, `EntityView.jsx`, `core-values.js`, the sizes of stat blocks, the kinds of `_mod` and the order of the sources.
+- A filter showed the value "constructor" as picked, and nobody could pick it. The filter now counts only what the player picked.
+- The test reads the pages with Vite, which is a development dependency already. It takes about one second.

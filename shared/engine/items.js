@@ -206,7 +206,7 @@ export function masteryWeapons (idx, ruleset) {
 
 /** Tool items by category for proficiency choices: [{name (lower case), item}], sorted by name. */
 export function toolOptionItems (idx, ruleset, category) {
-	const codes = {artisan: ["AT"], instrument: ["INS"], gaming: ["GS"], any: ["AT", "INS", "GS", "T"]}[category] || ["AT", "INS", "GS", "T"];
+	const codes = {__proto__: null, artisan: ["AT"], instrument: ["INS"], gaming: ["GS"], any: ["AT", "INS", "GS", "T"]}[category] || ["AT", "INS", "GS", "T"];
 	const seen = new Set();
 	const out = [];
 	for (const it of [...idx.baseitems.values(), ...idx.items.values()]) {

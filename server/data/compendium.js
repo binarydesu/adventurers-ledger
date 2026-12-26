@@ -269,7 +269,7 @@ function buildSources ({lists, variants = [], monsters = [], monsterSources = []
 			monstersOnly: Boolean(st.monstersOnly),
 		});
 	}
-	const groupOrder = {core: 0, supplement: 1, setting: 2, "supplement-alt": 3, adventure: 4, ua: 5, other: 6, homebrew: 7};
+	const groupOrder = {__proto__: null, core: 0, supplement: 1, setting: 2, "supplement-alt": 3, adventure: 4, ua: 5, other: 6, homebrew: 7};
 	out.sort((a, b) => (groupOrder[a.group] ?? 6) - (groupOrder[b.group] ?? 6) || String(a.published || "").localeCompare(String(b.published || "")) || a.name.localeCompare(b.name));
 	return out;
 }

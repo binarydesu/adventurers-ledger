@@ -182,6 +182,7 @@ function walkStrings (node, fn) {
 }
 
 const MODS = {
+	__proto__: null,
 	appendStr ({copyTo, modInfo, propPath}) {
 		const existing = getPath(copyTo, propPath);
 		setPath(copyTo, propPath, existing ? `${existing}${modInfo.joiner || ""}${modInfo.str}` : modInfo.str);

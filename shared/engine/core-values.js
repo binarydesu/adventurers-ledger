@@ -95,7 +95,7 @@ const CHECKS = [
 /** The names of all checks. Each has a text "data.missing.<name>". */
 export const CORE_VALUES = [...new Set([...CHECKS.map(c => c.what), "edition", "action"])];
 
-const YEAR = {one: "2024", classic: "2014"};
+const YEAR = {__proto__: null, one: "2024", classic: "2014"};
 const lc = s => String(s ?? "").toLowerCase();
 /** A copy with fewer classes is a part of the data, for example for tests. It says nothing about the format. */
 const MIN_CLASSES = 8;

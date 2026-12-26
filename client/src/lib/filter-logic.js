@@ -8,6 +8,9 @@ export const MODES_OUT = ["or", "and"];
 
 const asList = raw => (Array.isArray(raw) ? raw : raw == null ? [] : [raw]).map(String);
 
+/** "in", "out" or nothing for a value of a group. The values come from the data, so only what the player picked counts. */
+export const pickedAs = (picked, value) => (Object.hasOwn(picked, String(value)) ? picked[String(value)] : null);
+
 /** Whether the picked part of a group is a range of numbers. */
 const isRange = picked => Number.isFinite(picked?.from) || Number.isFinite(picked?.to);
 
@@ -47,8 +50,9 @@ export function rowMatches (row, state, modes, combine) {
 export function cycleValue (state, group, value) {
 	const picked = {...(state[group] || {})};
 	const key = String(value);
-	if (!picked[key]) picked[key] = "in";
-	else if (picked[key] === "in") picked[key] = "out";
+	const now = pickedAs(picked, key);
+	if (!now) picked[key] = "in";
+	else if (now === "in") picked[key] = "out";
 	else delete picked[key];
 	return {...state, [group]: picked};
 }
@@ -168,7 +172,7 @@ export function activePills (filters, state) {
 		const picked = state[f.id] || {};
 		if (isRange(picked)) out.push({groupId: f.id, group: f.label, value: "range", label: rangeText(picked, f), state: "range"});
 		else for (const o of f.options) {
-			const s = picked[String(o.value)];
+			const s = pickedAs(picked, o.value);
 			if (s) out.push({groupId: f.id, group: f.label, value: String(o.value), label: o.label, state: s});
 		}
 	}
