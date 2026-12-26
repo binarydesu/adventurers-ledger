@@ -9,7 +9,7 @@ All editions have the features on this page. What only one edition has is in its
 
 ## Character builder
 
-- Four ways to start: guided steps, quick build, random character, or import of an exported character.
+- Four ways to start: guided steps, quick build, random character, or import of an exported character. You can discard a character in the guided steps.
 - Guided steps: class, background, species, ability scores, equipment, spells and options, details, review.
 - Any start level from 1 to 20, and characters with more than one class.
 - The builder shows each open decision and says what it is for. A live preview shows the result. Feat choices respect level prerequisites.

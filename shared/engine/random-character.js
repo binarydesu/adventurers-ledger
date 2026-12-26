@@ -4,7 +4,8 @@
 import {entKey, STANDARD_ARRAY} from "../util.js";
 import {cryptoRandInt} from "../dice.js";
 import {classKey} from "./data-index.js";
-import {equipmentLines, equipmentTypeChoices, replaceStartingEquipment, itemGroupChoices} from "./equipment.js";
+import {equipmentLines, grantChoices, replaceStartingEquipment, toolPicks} from "./equipment.js";
+import {evaluate} from "./evaluate.js";
 import {newCharacter} from "../character.js";
 import {randomName} from "./generators.js";
 import {availableOptions, assignArray, classAbilityPriority, pickOne, rollAbilityScores} from "./randomize.js";
@@ -17,8 +18,10 @@ export function randomStartingEquipment (char, idx, rand = cryptoRandInt) {
 	const parts = [];
 	const cls = idx.classes.get(char.levels?.[0]?.class);
 	const bg = idx.backgrounds.get(char.background?.key);
-	for (const src of [cls?.startingEquipment, bg?.startingEquipment]) {
+	const {choices} = evaluate(char, idx);
+	for (const [type, src] of [["class", cls?.startingEquipment], ["background", bg?.startingEquipment]]) {
 		if (!src) continue;
+		const own = toolPicks(idx, char.ruleset, src, choices, type);
 		const lines = equipmentLines(src);
 		const selection = {lines: {}, picks: {}};
 		lines.forEach(line => {
@@ -28,9 +31,10 @@ export function randomStartingEquipment (char, idx, rand = cryptoRandInt) {
 			const oi = pool.length > 1 ? pool[rand(pool.length) - 1] : pool[0] ?? 0;
 			selection.lines[line.id] = oi;
 			line.options[oi]?.grants.forEach((g, gi) => {
-				const members = g.ref ? itemGroupChoices(idx, g.ref) : null;
-				const opts = g.equipmentType ? equipmentTypeChoices(idx, char.ruleset, g.equipmentType) : members || [];
-				if (opts.length) selection.picks[`${line.id}:${oi}:${gi}`] = pickOne(opts, rand);
+				const key = `${line.id}:${oi}:${gi}`;
+				const opts = grantChoices(idx, char.ruleset, g);
+				if (own[key]) selection.picks[key] = own[key].item;
+				else if (opts.length) selection.picks[key] = pickOne(opts, rand);
 			});
 		});
 		parts.push([src, selection]);

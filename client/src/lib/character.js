@@ -1,6 +1,6 @@
 // Client-side character handling: loading, evaluating, saving. A save sends only the fields that changed (save-queue.js).
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {get, patch} from "./api.js";
+import {del, get, patch} from "./api.js";
 import {SaveQueue, makeSender} from "./save-queue.js";
 import {evaluate} from "@shared/engine/evaluate.js";
 import {MORE_ABILITIES} from "@shared/engine/more-abilities.js";
@@ -231,8 +231,10 @@ export function useCharacter (id) {
 		};
 	}, [queue]);
 
+	const discard = useCallback(() => queue.discard(() => del(`/api/characters/${encodeURIComponent(id)}`)), [queue, id]);
+
 	const clearConflicts = useCallback(() => setConflicts([]), []);
 	/** Values that got lost at the table of another browser (static edition). */
 	const addConflicts = useCallback(list => setConflicts(now => [...now, ...list].slice(-20)), []);
-	return {doc, addConflicts, char: data || null, party, partyKnown, reloadParty, leveling: levelingOf(id, data, party, idx), result, error, saving, unsaved, conflicts, clearConflicts, update, changedTo, policy, readOnly: doc ? doc.access !== "owner" : true, canShop: Boolean(doc?.shop), canAddItems: doc ? doc.addItems !== false : true, canEditState: doc ? ["owner", "dm"].includes(doc.access) : false};
+	return {doc, addConflicts, char: data || null, party, partyKnown, reloadParty, leveling: levelingOf(id, data, party, idx), result, error, saving, unsaved, conflicts, clearConflicts, update, discard, changedTo, policy, readOnly: doc ? doc.access !== "owner" : true, canShop: Boolean(doc?.shop), canAddItems: doc ? doc.addItems !== false : true, canEditState: doc ? ["owner", "dm"].includes(doc.access) : false};
 }

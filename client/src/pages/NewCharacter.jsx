@@ -19,6 +19,7 @@ import {SourcePicker, sourcesProblem, sourcesText} from "../components/SourcePic
 import {PlayerName, usePlayerName} from "../components/TableBox.jsx";
 import {Icon, IntField} from "../components/ui.jsx";
 import {waitingInvite} from "../lib/table.js";
+import {newCharacterId} from "../lib/new-character.js";
 
 /** Stands for the party of a waiting invite in the list of parties. */
 const INVITE = "invite";
@@ -104,6 +105,7 @@ export function NewCharacterPage () {
 			if (method === "guided") {
 				data = newCharacter({name: name || "New character", ruleset, sourcePolicy: policy});
 				const id = await finish(data);
+				newCharacterId.set(id);
 				return navigate(`/c/${id}/build/class`);
 			}
 			if (method === "random") {

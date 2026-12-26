@@ -4,11 +4,12 @@ import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
 import {useCharacter} from "../lib/character.js";
+import {newCharacterId} from "../lib/new-character.js";
 import {sourceText} from "../lib/source-text.js";
 import {SourcesDialog, sourcesText} from "../components/SourcePicker.jsx";
 import {BlockedParts} from "../components/BlockedParts.jsx";
 import {SaveConflicts} from "../components/SaveConflicts.jsx";
-import {Spinner, DiceButton, SourceBadge, DieIcon, IntField} from "../components/ui.jsx";
+import {Confirm, Icon, Spinner, DiceButton, SourceBadge, DieIcon, IntField} from "../components/ui.jsx";
 import {warningText} from "../components/Findings.jsx";
 import {ListDetail} from "../components/ListDetail.jsx";
 import {EntityImage, EntityView} from "../components/EntityView.jsx";
@@ -17,7 +18,7 @@ import {ChoiceList, PoolCard} from "../components/Choices.jsx";
 import {fill, pick, open, setLevel} from "@shared/engine/decisions.js";
 import {availableOptions, assignArray, STANDARD_ARRAY, classAbilityPriority, placeScores} from "@shared/engine/randomize.js";
 import {MAX_SCORE, MORE_SCORE, abilitiesOf, baseScore, moreAbilities, openAbilities, pointBudget, pointsSpent, rolledScores, scoresFit, standardArray, withScores} from "@shared/engine/more-abilities.js";
-import {equipmentLines, equipmentMissing, equipmentTypeChoices, replaceStartingEquipment, itemGroupChoices, itemRefName, humanizeEquipmentType} from "@shared/engine/equipment.js";
+import {equipmentLines, equipmentMissing, grantChoices, replaceStartingEquipment, toolPicks, itemRefName, humanizeEquipmentType} from "@shared/engine/equipment.js";
 import {PortraitPicker} from "../components/Portrait.jsx";
 import {ShopPanel} from "../components/Shop.jsx";
 import {getClassFeature, classKey} from "@shared/engine/data-index.js";
@@ -317,12 +318,10 @@ function AbilitiesStep ({ctx}) {
 			{cls ? <button className="btn btn-sm" onClick={recommend}>{t("abilities.suggest", {cls: cls.name})}</button> : null}
 		</div>
 		{method === "pointbuy" ? <p className={left < 0 ? "alert alert-danger" : "small"}>{t("abilities.pointsLeft", {n: left})}</p> : null}
-		{method === "roll" ? <div className="row mb roll-row">
-			<label className="field" style={{margin: 0}}>
-				<span className="small"><b>{t("abilities.formula")}</b></span>
-				<input type="text" value={formula} maxLength={30} spellCheck={false} autoCapitalize="none" aria-invalid={Boolean(formulaError)} aria-describedby="formula-help"
-					onChange={e => setFormula(e.target.value.replace(/[^0-9dklhDKLH+\- ]/g, ""))} style={{width: 130}} />
-			</label>
+		{method === "roll" ? <div className="row mb roll-scores">
+			<label htmlFor="ab-formula">{t("abilities.formula")}</label>
+			<input id="ab-formula" type="text" value={formula} maxLength={30} spellCheck={false} autoCapitalize="none" aria-invalid={Boolean(formulaError)} aria-describedby="formula-help"
+				onChange={e => setFormula(e.target.value.replace(/[^0-9dklhDKLH+\- ]/g, ""))} />
 			<button className="btn btn-primary" disabled={Boolean(formulaError)} onClick={rollAll}><DieIcon /> {more.length ? t("abilities.rollAllMore", {n: all.length}) : t("abilities.rollAll")}</button>
 			<span className="muted">{values.length ? values.join(", ") : t("abilities.rollFirst")}</span>
 			<span id="formula-help" className={`small${formulaError ? " text-danger" : " muted"}`} style={{flexBasis: "100%"}}>{formulaError ? `${t("abilities.formulaInvalid")} ${formulaError}` : t("abilities.formulaHint")}</span>
@@ -356,7 +355,8 @@ function AbilitiesStep ({ctx}) {
 	</>;
 }
 
-function EquipmentLines ({source, sel, setSel, label}) {
+/** `own` has the tools that the player chose before (see `toolPicks`). */
+function EquipmentLines ({source, sel, setSel, label, own, step}) {
 	const t = useT();
 	const {idx} = useApp();
 	const lines = equipmentLines(source);
@@ -369,35 +369,38 @@ function EquipmentLines ({source, sel, setSel, label}) {
 				{line.options.map((o, i) => (oi === i ? <ul key={i} className="rd__list">{o.grants.map((g, gi) => {
 					if (g.gold) return <li key={gi}>{t("builder.goldOnly", {gp: g.gold / 100})}</li>;
 					if (g.special) return <li key={gi}>{g.special}</li>;
-					if (g.equipmentType) {
-						const choices = equipmentTypeChoices(idx, ctxRuleset(sel), g.equipmentType);
-						const k = `${line.id}:${i}:${gi}`;
-						return <li key={gi}>{g.qty > 1 ? `${g.qty}× ` : ""}<select value={sel.picks[k] || ""} onChange={e => setSel({...sel, picks: {...sel.picks, [k]: e.target.value}})}>
-							<option value="">{t("builder.pickItem")} ({t(`equip.type.${g.equipmentType}`, {fallback: humanizeEquipmentType(g.equipmentType)})}){choices.length ? "" : ` – ${t("builder.noItemOfType")}`}</option>
-							{choices.map(c => <option key={c} value={c}>{getAnyItem(idx, c)?.name || c}</option>)}
+					const k = `${line.id}:${i}:${gi}`;
+					const count = g.qty > 1 ? `${g.qty}× ` : "";
+					if (own[k]?.fixed) return <li key={gi}>{count}{itemRefName(idx, own[k].item)} <span className="small muted">({t("builder.ownTool", {step: t(`builder.step.${step}`)})})</span></li>;
+					const choices = grantChoices(idx, sel.ruleset, g);
+					// Two books can have an item of the same name. Then the list says the book.
+					const names = choices.map(c => getAnyItem(idx, c)?.name || c);
+					const labels = names.map((name, n) => (names.indexOf(name) === names.lastIndexOf(name) ? name : `${name} (${sourceText(idx, getAnyItem(idx, choices[n]).source)})`));
+					if (g.equipmentTypes) {
+						const type = g.equipmentTypes.map(x => t(`equip.type.${x}`, {fallback: humanizeEquipmentType(x)})).join(t("builder.orItem"));
+						return <li key={gi}>{count}<select aria-label={type} value={sel.picks[k] ?? own[k]?.item ?? ""} onChange={e => setSel({...sel, picks: {...sel.picks, [k]: e.target.value}})}>
+							<option value="">{t("builder.pickItem")} ({type}){choices.length ? "" : ` – ${t("builder.noItemOfType")}`}</option>
+							{choices.map((c, n) => <option key={c} value={c}>{labels[n]}</option>)}
 						</select></li>;
 					}
-					const k = `${line.id}:${i}:${gi}`;
-					const members = getAnyItem(idx, g.ref) ? null : itemGroupChoices(idx, g.ref);
-					if (members?.length) {
+					if (choices.length) {
 						// An item group such as "Druidic Focus": pick the item (the first one by default).
-						return <li key={gi}>{g.qty > 1 ? `${g.qty}× ` : ""}{itemRefName(idx, g.ref)}:{" "}
-							<select aria-label={itemRefName(idx, g.ref)} value={sel.picks[k] || members[0]} onChange={e => setSel({...sel, picks: {...sel.picks, [k]: e.target.value}})}>
-								{members.map(m => <option key={m} value={m}>{getAnyItem(idx, m)?.name || m}</option>)}
+						return <li key={gi}>{count}{itemRefName(idx, g.ref)}:{" "}
+							<select aria-label={itemRefName(idx, g.ref)} value={sel.picks[k] || own[k]?.item || choices[0]} onChange={e => setSel({...sel, picks: {...sel.picks, [k]: e.target.value}})}>
+								{choices.map((c, n) => <option key={c} value={c}>{labels[n]}</option>)}
 							</select></li>;
 					}
-					return <li key={gi}>{g.qty > 1 ? `${g.qty}× ` : ""}{itemRefName(idx, g.ref)}</li>;
+					return <li key={gi}>{count}{itemRefName(idx, g.ref)}</li>;
 				})}</ul> : null))}
 			</div>;
 		})}</div>
 	</div>;
 }
-const ctxRuleset = sel => sel.ruleset;
 
 function EquipmentStep ({ctx}) {
 	const t = useT();
 	const {idx, toast} = useApp();
-	const {char, update} = ctx;
+	const {char, update, result} = ctx;
 	const cls = idx.classes.get(char.levels?.[0]?.class);
 	const chosenBg = idx.backgrounds.get(char.background?.key);
 	// 2014 custom background: "the equipment package from any background".
@@ -408,6 +411,8 @@ function EquipmentStep ({ctx}) {
 	const bg = packages.length ? idx.backgrounds.get(pkgFrom) : chosenBg;
 	const [selCls, setSelCls] = useState({lines: {}, picks: {}, ruleset: char.ruleset});
 	const [selBg, setSelBg] = useState({lines: {}, picks: {}, ruleset: char.ruleset});
+	const ownCls = toolPicks(idx, char.ruleset, cls?.startingEquipment, result.choices, "class");
+	const ownBg = toolPicks(idx, char.ruleset, bg?.startingEquipment, result.choices, "background");
 	return <>
 		<p className="small muted">{t("builder.inventoryHint")}</p>
 		{packages.length ? <div className="field" style={{maxWidth: 420}}>
@@ -417,14 +422,16 @@ function EquipmentStep ({ctx}) {
 				{packages.map(b => <option key={entKey(b.name, b.source)} value={entKey(b.name, b.source)}>{b.name} ({sourceText(idx, b.source)})</option>)}
 			</select>
 		</div> : null}
-		{cls?.startingEquipment ? <EquipmentLines source={cls.startingEquipment} sel={selCls} setSel={setSelCls} label={cls.name} /> : null}
-		{bg?.startingEquipment ? <EquipmentLines source={bg.startingEquipment} sel={selBg} setSel={setSelBg} label={bg.name} /> : null}
+		{cls?.startingEquipment ? <EquipmentLines source={cls.startingEquipment} sel={selCls} setSel={setSelCls} label={cls.name} own={ownCls} step="class" /> : null}
+		{bg?.startingEquipment ? <EquipmentLines source={bg.startingEquipment} sel={selBg} setSel={setSelBg} label={bg.name} own={ownBg} step="background" /> : null}
 		{equipmentMissing(char, idx) ? <p className="small"><span className="tag tag-open">{t("choice.openTag")}</span> {t("builder.equipmentNotAdded")}</p> : null}
 		<div className="row" data-open={equipmentMissing(char, idx) ? "true" : "false"}>
 			<button className="btn btn-primary" onClick={() => {
 				// Lines with several options use option A unless the player picked another one.
-				const withDefaults = (src, sel) => ({...sel, lines: Object.fromEntries(equipmentLines(src).map(l => [l.id, sel.lines[l.id] ?? 0]))});
-				const parts = [[cls, selCls], [bg, selBg]].filter(([source]) => source?.startingEquipment).map(([source, sel]) => [source.startingEquipment, withDefaults(source.startingEquipment, sel)]);
+				// The tools of the character stand in the fields already, so they count without a click.
+				const itemsOf = (own, all) => Object.fromEntries(Object.entries(own).filter(([, p]) => all || p.fixed).map(([k, p]) => [k, p.item]));
+				const withDefaults = (src, sel, own) => ({picks: {...itemsOf(own, true), ...sel.picks, ...itemsOf(own, false)}, lines: Object.fromEntries(equipmentLines(src).map(l => [l.id, sel.lines[l.id] ?? 0]))});
+				const parts = [[cls, selCls, ownCls], [bg, selBg, ownBg]].filter(([source]) => source?.startingEquipment).map(([source, sel, own]) => [source.startingEquipment, withDefaults(source.startingEquipment, sel, own)]);
 				const out = replaceStartingEquipment(char, idx, parts);
 				if (out.error) return toast(t("builder.equipmentSpent"), "error");
 				update(out.char);
@@ -529,7 +536,8 @@ function ReviewStep ({ctx}) {
 function jumpToOpen () {
 	const el = document.querySelector(".builder__main .choice.missing, .builder__main [data-open='true']");
 	if (!el) return false;
-	el.scrollIntoView({behavior: "smooth", block: "center"});
+	// The start of a tall part shows, for example of a list. A low one goes to the middle.
+	el.scrollIntoView({behavior: "smooth", block: el.offsetHeight > window.innerHeight / 2 ? "start" : "center"});
 	el.classList.remove("flash");
 	void el.offsetWidth; // restart the animation
 	el.classList.add("flash");
@@ -539,7 +547,7 @@ function jumpToOpen () {
 
 export function BuilderPage ({id, step: rawStep}) {
 	const t = useT();
-	const {idx} = useApp();
+	const {idx, toast} = useApp();
 	const C = useCharacter(id);
 	const counts = useStepCounts(C.result, C.char, idx);
 	// An unknown step in the address shows the first step.
@@ -548,6 +556,7 @@ export function BuilderPage ({id, step: rawStep}) {
 	const [nudged, setNudged] = useState(null);
 	useEffect(() => setNudged(null), [step]);
 	const [sources, setSources] = useState(false);
+	const [discarding, setDiscarding] = useState(false);
 	// The entry that the player looks at in the list of a step, but did not select: {name, select}.
 	const [marked, setMarked] = useState(null);
 	const opts = useMemo(() => (C.char && idx ? availableOptions(idx, C.char.ruleset, C.policy) : null), [C.char?.ruleset, C.policy, idx]);
@@ -569,7 +578,18 @@ export function BuilderPage ({id, step: rawStep}) {
 				{C.party ? <span className="pill">{t("sheet.party", {name: C.party.name})}</span> : null}
 				<button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setSources(true)}>{sourcesText(t, C.policy)}</button>
 				<SourceBadge source={C.char.ruleset} />
+				{newCharacterId.is(id) ? <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setDiscarding(true)}><Icon name="trash" size={16} /> {t("builder.discard")}</button> : null}
 			</div>
+			{discarding ? <Confirm action={t("builder.discard")} message={t("builder.discardConfirm", {name: C.char.name})} onNo={() => setDiscarding(false)} onYes={async () => {
+				setDiscarding(false);
+				try {
+					await C.discard();
+					newCharacterId.done(id);
+					navigate("/");
+				} catch (e) {
+					toast(e.message, "error");
+				}
+			}} /> : null}
 			{sources ? <SourcesDialog char={C.char} party={C.party} update={C.update} onClose={() => setSources(false)} /> : null}
 			<SaveConflicts C={C} />
 			<BlockedParts char={C.char} party={C.party} />
@@ -582,20 +602,21 @@ export function BuilderPage ({id, step: rawStep}) {
 			<div className="action-bar" role="navigation" aria-label={t("builder.stepNav")}>
 				<button className="btn" disabled={ix <= 0} onClick={() => navigate(`/c/${id}/build/${STEPS[ix - 1]}`)}>{"←"} {t("common.back")}</button>
 				<span className="action-bar__status" aria-live="polite">
-					{nudged === step && marked ? null : counts[step] && step !== "review"
-						? <button type="button" className="btn btn-sm btn-open" onClick={jumpToOpen}>{t("builder.openJump", {n: counts[step]})}</button>
+					{marked ? null : counts[step] && step !== "review"
+						? <button type="button" className="btn btn-sm btn-open" title={t("builder.openJumpHelp")} onClick={jumpToOpen}>{t("builder.openJump", {n: counts[step]})}</button>
 						: <span>{t("builder.stepOf", {n: ix + 1, total: STEPS.length})}</span>}
-					{nudged !== step ? null : marked ? <span className="action-bar__hint" data-testid="not-selected"><span>{t("builder.notSelected", {name: marked.name})}</span>
-						<button type="button" className="btn btn-sm btn-primary" onClick={() => {
+					{/* A click in the list only shows an entry. So the way to select it is always in view, also below a long text. */}
+					{marked ? <span className="action-bar__hint" data-testid="not-selected"><span className={nudged === step ? "text-warning" : undefined}>{t(nudged === step ? "builder.notSelectedNext" : "builder.notSelected", {name: marked.name})}</span>
+						<button type="button" className="btn btn-primary" onClick={() => {
 							marked.select();
 							setNudged(null);
 						}}>{t("builder.selectNow", {name: marked.name})}</button></span>
-						: counts[step] ? <span className="action-bar__hint">{t("builder.stillOpen")}</span> : null}
+						: nudged === step && counts[step] ? <span className="action-bar__hint">{t("builder.stillOpen")}</span> : null}
 				</span>
 				{/* After a change on an earlier step, "Finish" skips the other steps. Open decisions lead to the review step, which lists them. */}
 				{step !== "review" ? <button className="btn" title={t("builder.finishHelp")} onClick={() => navigate(open(C.result).length || counts.equipment ? `/c/${id}/build/review` : `/c/${id}/sheet`)}>{t("builder.finish")}</button> : null}
 				{ix < STEPS.length - 1
-					? <button className="btn btn-primary" onClick={() => {
+					? <button className={`btn${marked ? "" : " btn-primary"}`} onClick={() => {
 						if (nudged !== step && (marked || (counts[step] && step !== "review" && jumpToOpen()))) {
 							setNudged(step);
 							return;

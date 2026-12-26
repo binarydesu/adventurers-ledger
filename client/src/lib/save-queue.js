@@ -81,6 +81,17 @@ export class SaveQueue {
 		return this.active;
 	}
 
+	/** The character goes away: save nothing more. `remove` deletes it. When that fails, the changes still wait. */
+	async discard (remove) {
+		this.clearTimer(this.timer);
+		await this.active;
+		this.clearTimer(this.timer);
+		await remove();
+		this.waiting.clear();
+		this.summaryDue = false;
+		this.unsaved = false;
+	}
+
 	async #run () {
 		do {
 			this.again = false;

@@ -13,7 +13,7 @@ const lc = s => String(s ?? "").toLowerCase();
 
 /**
  * Normalise startingEquipment into "lines"; each line has options (A/B/C...), each option a list of grants.
- * grant: {ref, qty} | {equipmentType, qty} | {gold: cp} | {special: text}
+ * grant: {ref, qty} | {equipmentTypes, qty} | {gold: cp} | {special: text}
  */
 export function equipmentLines (startingEquipment) {
 	const data = Array.isArray(startingEquipment) ? startingEquipment : startingEquipment?.defaultData;
@@ -31,7 +31,8 @@ function normaliseGrant (g) {
 	if (typeof g === "string") return {ref: parseUid(g, "PHB").key, qty: 1};
 	if (!g || typeof g !== "object") return null;
 	if (g.item) return {ref: parseUid(g.item, "PHB").key, qty: Number(g.quantity) || 1, containsValue: g.containsValue || null};
-	if (g.equipmentType) return {equipmentType: g.equipmentType, qty: Number(g.quantity) || 1};
+	const types = [g.equipmentTypes ?? g.equipmentType].flat().filter(x => x && typeof x === "string");
+	if (types.length) return {equipmentTypes: types, qty: Number(g.quantity) || 1};
 	if (g.value != null) return {gold: Number(g.value) || 0};
 	if (g.special) {
 		const qty = Number(g.quantity) || 1;
@@ -99,9 +100,29 @@ export function humanizeEquipmentType (type) {
 	return words ? words[0].toUpperCase() + words.slice(1) : "";
 }
 
-/** Options for an equipmentType placeholder ("a martial weapon"). */
-export function equipmentTypeChoices (idx, ruleset, equipmentType) {
-	return equipmentTypeOptions(idx, ruleset, equipmentType);
+/** The items that the player can choose for a grant: of its types ("a martial weapon") or of its item group. */
+export function grantChoices (idx, ruleset, grant) {
+	if (grant.equipmentTypes) return [...new Set(grant.equipmentTypes.flatMap(type => equipmentTypeOptions(idx, ruleset, type)))].sort();
+	return grant.ref && !getAnyItem(idx, grant.ref) ? itemGroupChoices(idx, grant.ref) || [] : [];
+}
+
+/**
+ * The items that the character chose before as a tool proficiency, for the starting equipment of the same class or
+ * background. The 2024 rules say "same as above", so the choice is `fixed`. In the 2014 rules it is only the first
+ * proposal. `choices` and `type` ("class" or "background") are from `evaluate`. Returns {"lineId:optionIndex:grantIndex": {item, fixed}}.
+ */
+export function toolPicks (idx, ruleset, source, choices, type) {
+	const tools = new Map(choices.filter(c => c.labelKey === "choice.tool" && c.origin?.type === type && !c.id.includes(":mc:"))
+		.flatMap(c => (c.value || []).map(name => [name, c.options?.find(o => o.value === name)?.itemKey])));
+	const out = {};
+	if (!tools.size) return out;
+	for (const line of equipmentLines(source)) {
+		line.options.forEach((option, oi) => option.grants.forEach((grant, gi) => {
+			const own = grantChoices(idx, ruleset, grant).filter(key => tools.has(lc(getAnyItem(idx, key)?.name)));
+			if (own.length) out[`${line.id}:${oi}:${gi}`] = {item: own.find(key => key === tools.get(lc(getAnyItem(idx, key).name))) || own[0], fixed: ruleset === "2024" && new Set(own.map(key => lc(getAnyItem(idx, key).name))).size === 1};
+		}));
+	}
+	return out;
 }
 
 export {newItemId};
@@ -152,7 +173,7 @@ export function applyStartingEquipment (char, idx, startingEquipment, selection,
 			}
 			let ref = g.ref;
 			const pick = selection?.picks?.[`${line.id}:${oi}:${gi}`];
-			if (g.equipmentType) ref = pick || null;
+			if (g.equipmentTypes) ref = pick || null;
 			if (g.special) {
 				const name = g.special.length > 80 ? `${g.special.slice(0, 77).trim()}...` : g.special;
 				next.inventory.push({id: newItemId(), custom: {name, description: g.special.length > 80 ? g.special.slice(0, 1900) : null}, qty: g.qty || 1, equipped: false, attuned: false});

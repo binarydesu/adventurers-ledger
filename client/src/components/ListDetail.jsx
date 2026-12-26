@@ -95,7 +95,7 @@ export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, 
 		<div className="ld__detail">
 			{current ? <>
 				{onChoose ? <div className="row mb">
-					<button className="btn btn-primary" disabled={current.key === chosenKey || current.disabled} onClick={() => choose(current.key)}>{current.key === chosenKey ? t("builder.chosen") : (chooseLabel || t("common.select"))}</button>
+					<button className="btn btn-primary ld__choose" disabled={current.key === chosenKey || current.disabled} onClick={() => choose(current.key)}>{current.key === chosenKey ? t("builder.chosen") : (chooseLabel || t("common.select"))}</button>
 					{entityOf ? <CompareButton title={listLabel} options={comparable} current={current.key} chosen={chosenKey ? [chosenKey] : []} entityOf={entityOf} onChoose={choose} /> : null}
 				</div> : null}
 				{renderDetail(current)}
