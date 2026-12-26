@@ -40,7 +40,7 @@ The design assumes these actors:
 **Party**
 
 - Players never receive secret rolls, hidden combatants, or monster hit points and armor class. The table removes them before it sends party data.
-- Prepared loot, encounters, hidden party notes, hidden clocks and roll tables are for the DM only. The browser of the DM does not answer a player who asks for a roll table.
+- Prepared loot, encounters, hidden party notes, hidden clocks, NPCs and roll tables are for the DM only. The browser of the DM does not answer a player who asks for an NPC or a roll table.
 - The party treasury changes only through the table. A player claims for their own characters only. The table checks and applies a claim in one step, so two claims for the last item cannot both win.
 - With a rule for levels, the table refuses class levels that the DM did not open, and experience points that a player sets.
 
@@ -75,4 +75,4 @@ The design assumes these actors:
 - A browser without rules data connects to the table as soon as it opens an invite link. Both sides then learn the internet address of each other.
 - Whoever has the invite link can join. Send it only to your players, and make a new link when it got into other hands.
 - The browsers at a table learn the internet address of each other. The broker of PeerJS learns the addresses and the time, but not the content. PeerJS also uses a server of Google and relay servers of PeerJS to find a way between the browsers. They learn the same, and the content stays encrypted.
-- The file of "Save all to a file" is not encrypted. It holds the journals of your characters, and the hidden notes, the hidden clocks, the encounters and the prepared loot of your parties, and your roll tables. Do not give it to your players. It has no invite link and no keys of players.
+- The file of "Save all to a file" is not encrypted. It holds the journals of your characters, and the hidden notes, the hidden clocks, the encounters and the prepared loot of your parties, your NPCs and your roll tables. Do not give it to your players. It has no invite link and no keys of players.

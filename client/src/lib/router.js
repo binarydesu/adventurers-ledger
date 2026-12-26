@@ -61,6 +61,35 @@ export function navigate (path) {
 	if (`#${path}` !== window.location.hash) window.location.hash = path;
 }
 
+let hold = null; // {hash, ask} while something on the page is not saved
+
+/**
+ * Keeps the page while something on it is not saved. A link or "Back" then calls `ask(leave)`, and `leave()` goes on to the
+ * other page. Returns a function that ends it.
+ */
+export function holdPage (ask) {
+	const mine = {hash: window.location.hash, ask};
+	hold = mine;
+	return () => {
+		if (hold === mine) hold = null;
+	};
+}
+
+// The first listener of the window, so it can stop the event before a page hears of it (useRoute).
+if (typeof window !== "undefined") {
+	window.addEventListener("hashchange", e => {
+		if (!hold) return;
+		e.stopImmediatePropagation();
+		const wanted = window.location.hash;
+		if (wanted === hold.hash) return;
+		window.history.pushState(null, "", hold.hash);
+		hold.ask(() => {
+			hold = null;
+			window.location.hash = wanted;
+		});
+	});
+}
+
 export function useRoute () {
 	const [route, setRoute] = useState(() => parseHash(window.location.hash));
 	useEffect(() => {

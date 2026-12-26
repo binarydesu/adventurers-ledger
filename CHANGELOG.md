@@ -19,6 +19,7 @@
 - You can print the spells of a character as cards.
 - An armorer picks the armor model on the sheet.
 - The DM makes own roll tables, for example for rumors.
+- The DM makes NPCs from copies of monsters.
 
 **Added**
 
@@ -44,6 +45,7 @@
 - The print view has a choice between "Sheet" and "Spell cards". A card has the size of a trading card (63 x 88 mm). Nine of them are on a page of A4 or Letter, with thin lines to cut along. At the start, the prepared spells and the spells that are always ready are chosen. You add spells of the spellbook or take spells away, and the page says how many cards and pages this gives. A long text goes on to more cards, with "1/2" and "2/2" beside the name. The app does not store the choice.
 - The tab "Features" of an armorer has a list with the models of the armor. The sheet has the speed, the counters and the actions of the model in the list, and not those of the other ones. You can change it at any time, and the dialog of a short or a long rest also has the list. The spent uses of a model stay until the rest that gives them back. Without a model, the sheet is as before.
 - The page "Prepare" has the list "Roll tables". The DM types or pastes one result in each line. A line can start with its numbers, such as 1-3. One click rolls in secret and shows the line, and "Show to the players" puts the result into the log of the party. The tables belong to the DM, so each party of the DM has them. No player and no admin sees them in the app. The backup of the server and "Save all to a file" have the roll tables.
+- The page "Prepare" has the list "NPCs". "New NPC" copies a monster with all of its values. The DM changes the copy in a form and sees the new stat block beside it. An attack has fields for the bonus, the reach, the range and the damage, and the app writes the sentence in the form of the 2014 or 2024 rules. An NPC belongs to the DM, so each party of the DM has it. No player and no admin sees it in the app. The NPC stays the same when the monster changes or its book is gone. The backup of the server and "Save all to a file" have the NPCs.
 
 **Changed**
 
@@ -72,6 +74,7 @@
 - The result of a roll in a dialog shows as a short message, because the dialog covers the dice log.
 - A reference to an area of a map has the number of the area. Before, some of them showed only "x".
 - A block of an ordinary weapon or armor also works when an imported 5etools block list names it as an item.
+- The stat block of a monster shows "(Recharge 5–6)" beside the name of an action. Before, it showed only "5".
 - The page does not move when you change the picture of a class, species or background.
 - A paladin of the Noble Genies has the armor class of "Genie's Splendor" without armor: 10 plus Dexterity and Charisma, also with a shield. An immortal mystic has the one of "Immortal Durability".
 - "Randomize" does not choose a skill, tool or language that your character has already.

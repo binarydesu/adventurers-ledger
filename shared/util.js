@@ -161,6 +161,7 @@ function statBlockText (tag, body) {
 		case "actSaveSuccessOrFail": return "Failure or Success:";
 		case "actTrigger": return "Trigger:";
 		case "actResponse": return "Response:";
+		case "recharge": return `(Recharge ${/^[1-5]/.test(arg) ? `${arg[0]}–6` : 6})`;
 		default: return null;
 	}
 }
@@ -173,7 +174,7 @@ export function tagDisplayText (tag, body) {
 	switch (tag) {
 		case "b": case "bold": case "i": case "italic": case "u": case "s": case "strike": case "sup": case "sub": case "kbd": case "code": case "note": case "tip":
 			return body;
-		case "dice": case "damage": case "d20": case "hit": case "chance": case "recharge": case "autodice":
+		case "dice": case "damage": case "d20": case "hit": case "chance": case "autodice":
 			return parts[1] || parts[0];
 		case "dc":
 			return `DC ${parts[1] || parts[0]}`;

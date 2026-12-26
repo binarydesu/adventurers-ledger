@@ -23,6 +23,7 @@ import {registerRollTables} from "./roll-tables.js";
 import {registerTreasury} from "./treasury.js";
 import {registerLoot} from "./loot.js";
 import {registerEncounters} from "./encounters.js";
+import {registerNpcs} from "./npcs.js";
 import {moveToTrash, registerTrash} from "./trash.js";
 import {PARTY_CONTENT} from "./backup-party.js";
 import {websiteOfSource, cleanWebsiteUrl} from "./website.js";
@@ -1190,6 +1191,7 @@ export function registerApi (router, deps) {
 	registerTreasury(router, deps, {requireUser, getParty, limit, publishCharacter, setData});
 	registerLoot(router, deps, {requireUser, getParty, limit});
 	registerEncounters(router, deps, {requireUser, getParty, limit});
+	registerNpcs(router, deps, {requireUser, limit});
 	registerBackupApi(router, deps);
 	registerTrash(router, deps, {requireUser, limit, kinds: new Map([
 		["character", {

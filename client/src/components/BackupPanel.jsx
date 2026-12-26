@@ -4,7 +4,7 @@ import {useT} from "../i18n/index.js";
 import {downloadBackup, previewRestore, applyRestore} from "../lib/backup.js";
 import {Modal} from "./ui.jsx";
 
-const KINDS = [["characters", "backup.row.characters"], ["parties", "backup.row.parties"], ["homebrew", "backup.row.homebrew"], ["rollTables", "backup.row.rollTables"]];
+const KINDS = [["characters", "backup.row.characters"], ["parties", "backup.row.parties"], ["homebrew", "backup.row.homebrew"], ["npcs", "backup.row.npcs"], ["rollTables", "backup.row.rollTables"]];
 
 /** Admin page: download a backup, check a backup file, and restore it after a confirmation. */
 export function BackupPanel ({onRestored}) {
@@ -123,7 +123,7 @@ export function BackupPanel ({onRestored}) {
 			<button className="btn" onClick={() => setAskConfirm(false)}>{t("common.cancel")}</button>
 			<button className="btn btn-danger" onClick={restore}>{t("backup.restoreNow")}</button>
 		</>}>
-			<p>{t("backup.confirmText", {c: s.characters.added + s.characters.overwritten.length, p: s.parties.added + s.parties.overwritten.length, h: s.homebrew.added + s.homebrew.overwritten.length, r: s.rollTables.added + s.rollTables.overwritten.length, u: s.users.added.length})}</p>
+			<p>{t("backup.confirmText", {c: s.characters.added + s.characters.overwritten.length, p: s.parties.added + s.parties.overwritten.length, h: s.homebrew.added + s.homebrew.overwritten.length, n: s.npcs.added + s.npcs.overwritten.length, r: s.rollTables.added + s.rollTables.overwritten.length, u: s.users.added.length})}</p>
 			{s.newAdmins.length ? <p><b>{t("backup.newAdmins", {n: s.newAdmins.length, names: s.newAdmins.join(", ")})}</b></p> : null}
 		</Modal> : null}
 	</div>;

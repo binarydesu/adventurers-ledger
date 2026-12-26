@@ -20,7 +20,7 @@ export const MAX_CHARACTERS = 200;
 export const MAX_PARTIES = 100;
 const MAX_CHARACTER_BYTES = 1.5 * 1024 * 1024;
 const PROFILE = "profile0";
-const ROUTES_RE = /^\/api\/(data|characters|parties|trash|roll-tables)(\/|$)/;
+const ROUTES_RE = /^\/api\/(data|characters|parties|trash|npcs|roll-tables)(\/|$)/;
 /** A list names an uploaded picture by the start of its hash. The pages get the picture itself from `pictures`. */
 export const MARK_LENGTH = 32;
 // Control characters and bidirectional overrides have no place in a name.

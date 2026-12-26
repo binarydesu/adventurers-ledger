@@ -1,6 +1,6 @@
 # The DM copies a monster to an NPC and changes it (L)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -34,3 +34,23 @@ for traits, actions, bonus actions, reactions and legendary actions. In this tic
 **Start:** `server/encounters.js` (pattern for the routes), `server/store.js`, `server/backup.js`,
 `client/src/backend/static/ledger.js` and `client/src/backend/static/store.js`, `buildMonsterStat` in
 `server/data/monster-stat.js`, `client/src/components/Encounters.jsx`.
+
+## Comments
+
+2026-12-26:
+
+- Done. `shared/npc.js` has the form of an NPC and the check of each field. The fields have the names of the 5etools
+  format. `npcStat` gives the same kind of stat block as `buildMonsterStat` for a monster, with an empty source and without
+  the private note.
+- `shared/dm-docs.js` lists the kinds of documents that belong to a DM. A second kind needs a line there, its routes and
+  its name in the summaries of the two backups.
+- Routes: `GET /api/npcs` (short rows), `GET /api/npcs/:id`, `POST /api/npcs` with `{data}`, `PUT /api/npcs/:id` with
+  `{version, data}`, and `DELETE /api/npcs/:id`. An old version gives 409.
+- The copy is a draft in the form until the DM saves it. A draft without a change closes without a question.
+- An NPC has at most 23,000 characters in its texts. A stat block of a monster never has more.
+- The texts in the form have the tags in square brackets, for example `[2d6 + 3]`. The form keeps the tag behind each text,
+  so a link to a spell stays a link. The DM can type dice, a bonus or a DC in brackets, and they can be rolled.
+- The list has a search from the ninth NPC.
+- A bundle of the server backup has `npcs` only when there is one, so an older server can read a bundle without NPCs.
+- The summary of a restore shows only the number of NPCs to the admin, not their names.
+- "Recharge 5–6" was only "5" in the names of actions. This was older than the ticket, and the copy needed it.

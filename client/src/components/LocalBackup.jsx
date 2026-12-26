@@ -17,10 +17,10 @@ export const lastSaved = () => storage.get(SAVED_AT) || null;
 /** True when there is no file yet, or only an old one. */
 export const saveIsDue = (day, now = Date.now()) => !(now - Date.parse(day) < REMIND_DAYS * 86400000);
 
-/** The number of parties and roll tables that this person has as the DM. */
+/** The number of parties, NPCs and roll tables that this person has as the DM. */
 export const countOfDm = async () => {
-	const [{parties}, {rollTables}] = await Promise.all([get("/api/parties"), get("/api/roll-tables")]);
-	return parties.filter(p => p.role === "dm").length + rollTables.length;
+	const [{parties}, {npcs}, {rollTables}] = await Promise.all([get("/api/parties"), get("/api/npcs"), get("/api/roll-tables")]);
+	return parties.filter(p => p.role === "dm").length + npcs.length + rollTables.length;
 };
 
 /**
@@ -67,9 +67,10 @@ export function LocalBackup ({canSave, onRestored, onCharacter, onSaved}) {
 			throw new Error(t("local.badFile"));
 		}
 		if (data?.kind !== "backup") return onCharacter(file);
-		const {parties, rollTables, ...characters} = await post("/api/local/restore", data);
+		const {parties, npcs, rollTables, ...characters} = await post("/api/local/restore", data);
 		toast(t("local.restored", characters), "success");
 		if (parties) toast(t("local.restoredParties", parties), "success");
+		if (npcs) toast(t("local.restoredNpcs", npcs), "success");
 		if (rollTables) toast(t("local.restoredRollTables", rollTables), "success");
 		setRejoin(parties?.added > 0);
 		look();

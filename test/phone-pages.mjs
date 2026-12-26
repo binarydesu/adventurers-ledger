@@ -298,6 +298,48 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await expect(page.getByLabel("Text")).toHaveValue(/Rounds: 2/);
 	await check("a note with the report of a fight");
 
+	// An NPC from this monster: the list of the DM, the monster browser, the form and the stat block behind its button.
+	{
+		await page.goto(`${party}/prepare`);
+		const npcs = page.getByRole("region", {name: "NPCs", exact: true});
+		await npcs.getByRole("button", {name: "New NPC"}).click();
+		const picker = page.getByRole("dialog", {name: "New NPC: choose the monster to copy"});
+		await picker.getByPlaceholder("Search monsters...").fill("goblin of");
+		await picker.locator("tr", {hasText: monster}).getByRole("button", {name: "Copy"}).click();
+		const npc = page.getByRole("dialog", {name: monster});
+		await expect(npc.getByLabel("Name", {exact: true})).toHaveValue(monster);
+		await check("NPC, form");
+		for (const entry of ["Nimbleness", "Scimitar"]) {
+			await npc.getByRole("button", {name: new RegExp(`^${entry}`)}).click();
+			await check(`NPC, ${entry}`);
+		}
+		await npc.getByLabel("Range (ft.)").fill("far");
+		await npc.getByRole("button", {name: "Add damage"}).click();
+		await npc.getByLabel("Dice of damage 2").fill("2x6");
+		await npc.getByRole("button", {name: "Save", exact: true}).click();
+		await expect(npc.getByText("The range is a number")).toBeInViewport();
+		await check("NPC, wrong attack");
+		await npc.getByLabel("Range (ft.)").fill("20/60");
+		await npc.getByRole("button", {name: "Remove damage 2"}).click();
+		await npc.getByLabel("STR", {exact: true}).fill("x");
+		await npc.getByRole("button", {name: "Save", exact: true}).click();
+		await expect(npc.getByText("An ability score must be a whole number")).toBeInViewport();
+		await check("NPC, wrong field");
+		await npc.getByLabel("STR", {exact: true}).fill("12");
+		await npc.getByRole("button", {name: "Stat block"}).click();
+		await expect(npc.locator(".stats")).toContainText("Nimbleness");
+		await check("NPC, stat block");
+		await npc.getByRole("button", {name: "Save", exact: true}).click();
+		await expect(npc.getByText("Saved", {exact: true})).toBeVisible();
+		await npc.getByRole("button", {name: "Close", exact: true}).last().click();
+		await npcs.scrollIntoViewIfNeeded();
+		await expect(npcs.getByRole("button", {name: monster, exact: true})).toBeVisible();
+		await check("NPC, list");
+		await npcs.getByRole("button", {name: `Delete ${monster}`}).click(); // the next width starts without an NPC
+		await page.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
+		await expect(npcs).toContainText("No NPCs yet");
+	}
+
 	// The trash: its line, its list and the confirmations. A party comes back without its members.
 	const trash = page.getByTestId("trash");
 	await page.goto(`${party}/settings`);
