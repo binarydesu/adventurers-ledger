@@ -170,7 +170,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await row.getByRole("button", {name: monster, exact: true}).click();
 	const stat = page.getByRole("dialog", {name: monster});
 	await expect(stat).toContainText("Scimitar");
-	await check("initiative, stat block");
+	await check("initiative, stat block"); // the button "Undo" names a step with the long name
 	await page.keyboard.press("Escape");
 	await expect(stat).toHaveCount(0);
 	await expect(row.getByRole("button", {name: monster, exact: true})).toBeFocused();

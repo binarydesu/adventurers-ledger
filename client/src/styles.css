@@ -727,6 +727,7 @@ details[open] > summary.panel__head::before { content: "▾"; }
 .init-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 .init-bar__state { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin-right: 6px; }
 .init-bar__state b { font-size: 18px; }
+.init-undo span { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .init-row { display: grid; grid-template-columns: 104px minmax(0, 1fr) 196px auto; gap: 10px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--c-border-row); }
 .init-row--view { grid-template-columns: 44px minmax(0, 1fr) auto; }
 .init-row__number { font-size: 18px; text-align: center; }
@@ -815,6 +816,9 @@ main:has(~ .dice-panel--last) { padding-bottom: 170px; }
 	.dice-panel { width: calc(100% - 24px); }
 }
 @media (max-width: 640px) {
+	.init-bar__state { flex: 1 1 100%; }
+	.init-undo { order: 1; flex: 1 1 100%; white-space: normal; text-align: left; } /* a phone has no tooltip, so the whole name shows */
+	.init-undo span { max-width: none; overflow-wrap: anywhere; white-space: normal; }
 	.init-row:not(.init-row--view) { grid-template-columns: 104px minmax(0, 1fr) auto; }
 	.init-row__more { display: inline-flex; min-width: 38px; min-height: 40px; justify-content: center; }
 	.init-row:not(.init-row--view) .init-row__hp { grid-column: 1 / -1; }

@@ -176,3 +176,28 @@ export function mergeInitiative (base, mine, theirs) {
 	for (const id of late) out.combatants = placeOne(out.combatants, id);
 	return withTurn(out, out.combatants, turnId);
 }
+
+/**
+ * Take one step back. `before` and `after` are the list before and after the step, `now` is the list of now. Only what
+ * the step changed goes back. What somebody changed after it stays, for example a value that a player sent.
+ */
+export function undoStep ({before, after}, now) {
+	const mapOf = init => new Map(init.combatants.map(c => [c.id, c]));
+	const [old, was, current] = [mapOf(after), mapOf(before), mapOf(now)];
+	const newer = (id, key) => old.has(id) && current.has(id) && !same(current.get(id)[key], old.get(id)[key]);
+	const combatants = before.combatants.map(c => ({...c, ...Object.fromEntries(Object.entries(current.get(c.id) || {}).filter(([key]) => newer(c.id, key)))}));
+	const out = mergeInitiative(after, {...before, combatants}, now);
+	const idOf = init => init.combatants[init.turn]?.id;
+	const goneOn = isRunning(now) && (idOf(now) !== idOf(after) || now.round !== after.round);
+	const turnId = goneOn ? idOf(now) : idOf(out);
+	const order = init => init.combatants.map(c => c.id);
+	let list = out.combatants;
+	if (!same(order(before), order(after))) {
+		// The order from before the step. What is new since then stands at its value, or at the end before the fight.
+		const kept = mapOf(out);
+		const late = list.filter(c => !was.has(c.id) || newer(c.id, "init"));
+		list = [...order(before).filter(id => kept.has(id)).map(id => kept.get(id)), ...late.filter(c => !was.has(c.id))];
+		if (isRunning(out)) for (const c of late) list = placeOne(list, c.id);
+	}
+	return withTurn({...out, round: goneOn ? now.round : out.round}, list, turnId);
+}

@@ -1,6 +1,6 @@
 # Undo the last step in the initiative (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -33,3 +33,12 @@ other list is the one of now.
 
 - The idea comes from a comparison with COMP/CON, the companion app of the game Lancer. Its code has the GPL and this
   repository has the MIT license. Take ideas only, and copy no code, text or picture.
+
+2026-12-26, implementation:
+
+- `undoStep` in `shared/initiative.js` uses `mergeInitiative` and adds two rules. A value that somebody changed after
+  the step stays. A figure comes back to its old place in the list.
+- The steps are in the memory of the browser tab, for each party. They stay when the DM opens another page of the app. A
+  reload of the browser tab removes them.
+- There is no "Redo".
+- "Empty the list" still asks first, because the undo is gone after a reload.

@@ -10,6 +10,7 @@
 - When you look at a class in the list, the bar at the bottom has the button to select it.
 - The DM opens the stat block of a monster in the initiative.
 - The initiative shows the conditions of monsters and players, also for the players.
+- The DM can take back the last steps in the initiative.
 
 **Added**
 
@@ -21,6 +22,7 @@
 - More filters for items, feats and class options: damage dice, benefits, and the kind of prerequisite.
 - On the page "Initiative", a click on the name of a monster opens its stat block. Only the DM has this. A monster that you typed by hand has no stat block.
 - On the page "Initiative", the button "Conditions" sets the conditions of a monster, or of a player without a character in the app. They are labels in the row, and a click on a label opens the rule. The players see the labels too, but not those of a hidden monster. A character of the app has the conditions of its sheet.
+- On the page "Initiative", the button "Undo" takes back the last step of the DM, for example a wrong damage number, a removed monster or "End the fight". The button names the step. It keeps the last 30 steps until you close or reload the browser tab. A value that a player sent in the meantime stays.
 
 **Changed**
 
