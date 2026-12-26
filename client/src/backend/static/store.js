@@ -1,6 +1,6 @@
 // The documents of the static edition. It looks like the store of the server (server/store.js), so that the API of the
 // server can use it. One request runs at a time. Its changes go to the database together, or not at all.
-const KINDS = ["characters", "parties", "tables", "settings"];
+const KINDS = ["characters", "parties", "trash", "tables", "settings"];
 const TRIES = 8;
 
 class Collection {
@@ -47,7 +47,7 @@ export class TabStore {
 
 	/** The view of this store for the API of the server, which has its own meaning of `settings`. */
 	forApi () {
-		return {characters: this.characters, parties: this.parties, homebrew: this.homebrew, settings: this.serverSettings};
+		return {characters: this.characters, parties: this.parties, trash: this.trash, homebrew: this.homebrew, settings: this.serverSettings};
 	}
 
 	/** Runs `fn` as one step. When another tab saved in between, `fn` runs again with the new documents. */

@@ -188,4 +188,19 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await page.keyboard.press("Escape");
 	await expect(stat).toHaveCount(0);
 	await expect(row.getByRole("button", {name: monster, exact: true})).toBeFocused();
+
+	// The trash: its line, its list and both confirmations.
+	const trash = page.getByTestId("trash");
+	await page.goto(`${app}#/`);
+	const cards = page.locator(".card", {hasText: `Maximiliana ${LONG}`});
+	await cards.first().getByRole("button", {name: /^More for/}).click();
+	await page.getByRole("button", {name: "Delete", exact: true}).click();
+	await check("delete a character");
+	await page.getByRole("dialog").getByRole("button", {name: "Delete", exact: true}).click();
+	await trash.getByRole("button", {name: /^Deleted characters/}).click();
+	await expect(trash.locator("li").first()).toContainText("Gone for good on");
+	await check("roster, trash");
+	await trash.getByRole("button", {name: "Delete for good"}).first().click();
+	await check("delete a character for good");
+	await page.getByRole("dialog").getByRole("button", {name: "Cancel"}).click();
 }

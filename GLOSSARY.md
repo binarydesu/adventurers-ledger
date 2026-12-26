@@ -32,6 +32,10 @@ _Avoid_: base choice
 A **Decision** with fewer **Answers** than it needs. `evaluate` marks it with `missing`, for **Choices** and **Pools** alike.
 _Avoid_: unresolved, unanswered
 
+**Trash**:
+The place of a deleted character for 30 days. Only its owner sees it there and can restore it.
+_Avoid_: recycle bin, archive
+
 **DM**:
 The Dungeon Master, the person who runs a party. Each party has one.
 _Avoid_: game master, GM

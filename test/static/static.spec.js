@@ -195,6 +195,18 @@ test("save all to a file, delete, and load the file again", async () => {
 	await page.locator(".card", {hasText: "Ser Single"}).getByRole("button", {name: "Delete"}).click();
 	await page.getByRole("dialog").getByRole("button", {name: "Delete", exact: true}).click();
 	await expect(page.locator(".card__name")).toHaveText(["Ser Static"]);
+
+	// The trash is in the browser too: it is there after a reload.
+	await page.reload();
+	const trash = page.getByTestId("trash");
+	await trash.getByRole("button", {name: "Deleted characters (2)"}).click();
+	await trash.locator("li", {hasText: "Ser Single"}).getByRole("button", {name: "Restore"}).click();
+	await expect(page.locator(".card__name")).toHaveCount(2);
+	await expect(trash).toContainText("Deleted characters (1)");
+	await page.locator(".card", {hasText: "Ser Single"}).getByRole("button", {name: /^More for/}).click();
+	await page.locator(".card", {hasText: "Ser Single"}).getByRole("button", {name: "Delete"}).click();
+	await page.getByRole("dialog").getByRole("button", {name: "Delete", exact: true}).click();
+	await expect(page.locator(".card__name")).toHaveText(["Ser Static"]);
 });
 
 test("the file also brings back a party", async ({browser}) => {

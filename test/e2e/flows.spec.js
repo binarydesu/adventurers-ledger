@@ -1367,6 +1367,34 @@ test("foundry: export an actor file, import it again as a new character, then de
 	await expect(page.locator(".card", {hasText: "Foundry Copy"})).toHaveCount(0);
 });
 
+test("trash: a deleted character comes back with one click, or goes for good", async () => {
+	const card = page.locator(".card", {hasText: "Foundry Copy"});
+	const line = page.getByTestId("trash");
+	const toggle = line.getByRole("button", {name: /^Deleted characters/});
+	await page.goto("/#/");
+	await toggle.click();
+	const row = line.locator("li", {hasText: "Foundry Copy"});
+	await expect(row).toContainText(`Gone for good on ${new Date(Date.now() + 30 * 86400e3).toISOString().slice(0, 7)}`);
+	await expect(line).not.toContainText("Short Lived"); // "Discard" in the builder needs no trash
+	await row.getByRole("button", {name: "Restore"}).click();
+	await expect(page.getByText("Foundry Copy is back.")).toBeVisible();
+	await expect(card).toHaveCount(1);
+	await expect(row).toHaveCount(0);
+
+	await (await cardMenu(card, "Delete")).click();
+	await expect(page.getByRole("dialog")).toContainText("The character stays in the trash for 30 days");
+	await page.getByRole("dialog").getByRole("button", {name: "Delete", exact: true}).click();
+	await expect(card).toHaveCount(0);
+	await expect(row).toBeVisible().catch(() => toggle.click());
+	await row.getByRole("button", {name: "Delete for good"}).click();
+	await expect(page.getByRole("dialog")).toContainText("This cannot be undone.");
+	await page.getByRole("dialog").getByRole("button", {name: "Delete for good"}).click();
+	await expect(row).toHaveCount(0);
+	await page.reload();
+	await expect(page.locator(".card").first()).toBeVisible();
+	await expect(page.getByText("Foundry Copy")).toHaveCount(0);
+});
+
 test("foundry: the actor file has only what the allowed sources of the party leave on the sheet", async () => {
 	const call = (url, body, method = "POST") => page.evaluate(async ([u, b, m]) => (await fetch(u, {method: m, headers: {"Content-Type": "application/json", "X-Requested-With": "ledger"}, body: b && JSON.stringify(b)})).json(), [url, body, method]);
 	const pools = {"spells:priest|tst:cantrips": ["holy flicker|tst"], "spells:priest|tst:prepared": ["mend wounds|tst", "quick word|tst"]};
