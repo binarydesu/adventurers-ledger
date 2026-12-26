@@ -1,5 +1,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {fixtureIndex} from "../helpers.mjs";
+import {buildCompendium} from "../../server/data/compendium.js";
+import {DataLoader} from "../../server/data/loader.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {conditionChoices, conditionsFor} from "../../shared/engine/conditions.js";
 import {mergeInitiative, toggleCondition} from "../../shared/initiative.js";
@@ -41,4 +44,14 @@ test("two tabs of the DM change different monsters at the same time", () => {
 	const base = list(c("a", {conditions: ["wobbly|hb"]}), c("b"));
 	const theirs = {...toggleCondition(base, "b", "dizzy|hb"), version: 2};
 	assert.equal(marks(mergeInitiative(base, toggleCondition(base, "a", "wobbly|hb"), theirs)), "a: b:dizzy|hb");
+});
+
+test("homebrew that has only conditions is in the list of the sources, so its conditions are offered", async () => {
+	const {dir} = await fixtureIndex();
+	const data = {_meta: {sources: [{json: "HBDizzy", full: "Book of Dizzy"}], edition: "one"}, condition: [{name: "Moss Dizzy", source: "HBDizzy", entries: ["A test."]}]};
+	const {json} = await buildCompendium(new DataLoader({dir}), [{id: "b", name: "Brew", data}], () => {});
+	const idx = createIndex(JSON.parse(json));
+	const names = policy => conditionsFor(idx, {ruleset: "2024", policy}).map(c => c.name);
+	assert.ok(names(null).includes("Moss Dizzy"));
+	assert.ok(!names({mode: "blacklist", list: ["HBDizzy"]}).includes("Moss Dizzy"));
 });
