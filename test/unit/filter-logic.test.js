@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {rowMatches, cycleValue, setGroup, setRange, setValues, quickGroups, activePills, rangeText, removePill, MODES_IN, MODES_OUT} from "../../client/src/lib/filter-logic.js";
+import {rowMatches, cycleValue, setGroup, setRange, setValues, quickGroups, activePills, rangeText, removePill, handlesOf, moveHandle, nearestHandle, choiceGroup, rangeGroup, MODES_IN, MODES_OUT} from "../../client/src/lib/filter-logic.js";
 
 const row = values => ({values});
 const st = (fid, pairs) => ({[fid]: Object.fromEntries(pairs)});
@@ -98,8 +98,30 @@ test("filter: a range shows the numbers between its sides, and each side can sta
 	const [pill] = activePills(defs, state);
 	assert.deepEqual([pill.label, pill.state], ["0 – 5", "range"]);
 	assert.deepEqual(activePills(defs, removePill(state, pill)), []);
-	const crs = [{value: 0.25, label: "1/4"}];
+	const crs = {options: [{value: 0.25, label: "1/4"}]};
 	assert.deepEqual([rangeText({to: 0.25}, crs), rangeText({from: 0.25}, crs), rangeText({from: 0.25, to: 0.25}, crs)], ["≤ 1/4", "≥ 1/4", "1/4"]);
+});
+
+test("filter: the handles of a slider follow the range, and an end leaves the side open", () => {
+	const steps = [0.01, 1, 5, 50, 1000];
+	assert.deepEqual([handlesOf(steps, {}), handlesOf(steps, {from: 5}), handlesOf(steps, {to: 5}), handlesOf(steps, {from: 2, to: 60})], [[0, 4], [2, 4], [0, 2], [2, 3]]);
+	assert.deepEqual([handlesOf(steps, {from: 2000}), handlesOf(steps, {to: 0})], [[4, 4], [0, 0]], "a typed number can lie outside the steps");
+	let s = moveHandle({}, "cost", steps, "to", 3);
+	assert.deepEqual(s, {cost: {to: 50}});
+	s = moveHandle(s, "cost", steps, "from", 1);
+	assert.deepEqual(s, {cost: {to: 50, from: 1}});
+	assert.deepEqual(moveHandle(s, "cost", steps, "from", 4), {cost: {to: 50, from: 50}}, "a handle stops at the other one");
+	assert.deepEqual(moveHandle(moveHandle(s, "cost", steps, "from", 0), "cost", steps, "to", 4), {cost: {}}, "both at their ends: no filter");
+	assert.deepEqual([nearestHandle([1, 3], 1.4), nearestHandle([1, 3], 2.8), nearestHandle([2, 2], 1), nearestHandle([2, 2], 3), nearestHandle([2, 2], 2)], ["from", "to", "from", "to", null]);
+});
+
+test("filter: a group shows only when it can split the list", () => {
+	const rows = [{values: {type: "b", n: 2, tag: ["x"]}}, {values: {type: "a", n: 10, tag: []}}, {values: {type: "a", n: null}}];
+	assert.deepEqual(choiceGroup(rows, "type", "Type", {order: ["b"], names: new Map([["a", "A!"]]), folded: true}), [{id: "type", label: "Type", options: [{value: "b", label: "b"}, {value: "a", label: "A!"}], folded: true}]);
+	assert.equal(choiceGroup(rows, "tag", "Tag").length, 1, "one value that not all rows have");
+	assert.deepEqual([choiceGroup(rows.slice(1), "type", "Type"), choiceGroup(rows, "ghost", "Ghost")], [[], []]);
+	assert.deepEqual(rangeGroup(rows, "n", "N")[0].steps, [2, 10]);
+	assert.deepEqual(rangeGroup(rows.slice(0, 1), "n", "N"), []);
 });
 
 test("filter: a quick button sets exactly the sources of its group", () => {

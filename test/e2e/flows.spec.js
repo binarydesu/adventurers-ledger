@@ -17,10 +17,12 @@ test.beforeAll(async ({browser}) => {
 	});
 });
 
-/** The Filter button of a list, the group of a filter in the dialog, and the Done button of the dialog. */
+/** The Filter button of a list, the group of a filter in the dialog, and the button that closes the dialog. */
 const filterButton = scope => scope.getByRole("button", {name: /^Filter\b/});
 const groupChip = (group, value) => page.locator(".flist__group", {hasText: group}).getByRole("button", {name: value, exact: true});
-const doneButton = () => page.getByRole("button", {name: "Done", exact: true});
+const doneButton = () => page.getByRole("button", {name: /^Show results/});
+/** The button of the builder that chooses the marked entry of the list. */
+const selectMarked = () => page.locator(".action-bar").getByRole("button", {name: /^Select /}).click();
 
 /** An entry in the "More" menu of a character on the roster. */
 const cardMenu = async (card, name) => {
@@ -305,7 +307,7 @@ test("species: one decision for the variant, large pictures, and a comparison", 
 	await expect(p.getByRole("dialog", {name: "Forkling"}).locator("img")).toBeVisible();
 	await p.keyboard.press("Escape");
 	// Two species side by side, and a choice from there.
-	await p.locator(".ld__detail").getByRole("button", {name: "Compare"}).click();
+	await p.locator(".action-bar").getByRole("button", {name: "Compare"}).click();
 	const window = p.getByRole("dialog", {name: /^Compare/});
 	await window.getByLabel("Entry in column 2").selectOption({label: "Testling (TST)"});
 	await expect(window.locator(".compare")).toContainText("You are hard to test.");
@@ -765,8 +767,43 @@ test("shop: buy with the character's coins, and return for the full price", asyn
 	const filters = page.getByRole("dialog");
 	await filters.locator("[data-group=weapon]").getByRole("button", {name: "Martial"}).click();
 	await filters.locator("[data-group=property]").getByRole("button", {name: "Versatile"}).click();
-	await filters.getByRole("button", {name: "Done"}).click();
+	await filters.getByRole("button", {name: /^Show results/}).click();
 	await expect(shop.locator(".flist__name")).toHaveText(["Longsword"]);
+	await shop.getByRole("button", {name: "Reset", exact: true}).click();
+	// The price stands above the list: a button for the own money, a field for an exact price, and a track with two handles.
+	const price = side => shop.getByRole("spinbutton", {name: `Price: ${side}`});
+	await expect(row("Chain Mail")).toHaveCount(1);
+	await shop.getByRole("button", {name: "Up to my money"}).click();
+	await expect(price("To")).toHaveValue("20");
+	await expect(row("Chain Mail")).toHaveCount(0);
+	await expect(row("Longsword")).toHaveCount(1);
+	await price("From").fill("15");
+	await expect(row("Dagger")).toHaveCount(0);
+	await expect(row("Longsword")).toHaveCount(1);
+	await expect(shop.getByRole("button", {name: "Filter (1)"})).toBeVisible();
+	await price("From").fill("");
+	// The keyboard moves a handle to the next price of the list. At the end the side is open again.
+	await shop.getByRole("slider", {name: "Price: To"}).focus();
+	await page.keyboard.press("End");
+	await expect(price("To")).toHaveValue("");
+	await expect(row("Chain Mail")).toHaveCount(1);
+	await page.keyboard.press("ArrowLeft");
+	await expect(price("To")).not.toHaveValue("");
+	await page.keyboard.press("End");
+	// The mouse drags the nearer handle, also from beside it. The two handles do not pass each other.
+	const track = await shop.locator(".frange__slider").boundingBox();
+	const at = part => [track.x + track.width * part, track.y + track.height / 2];
+	await page.mouse.move(...at(0.9));
+	await page.mouse.down();
+	await page.mouse.move(...at(0.5), {steps: 4});
+	await page.mouse.up();
+	const most = Number(await price("To").inputValue());
+	expect(most).toBeGreaterThan(0);
+	await page.mouse.move(...at(0.05));
+	await page.mouse.down();
+	await page.mouse.move(...at(1), {steps: 4});
+	await page.mouse.up();
+	await expect(price("From")).toHaveValue(String(most));
 	await shop.getByRole("button", {name: "Reset", exact: true}).click();
 	await buyIn("Longsword").click();
 	await expect(money).toHaveText("5 gp");
@@ -897,7 +934,7 @@ test("abilities: own roll formula, and the class suggestion closes the step", as
 	await page.fill("#nc-name", "Roller");
 	await page.getByRole("button", {name: "Create", exact: true}).click();
 	await listRow("Fighter").click();
-	await page.getByRole("button", {name: "Select", exact: true}).click();
+	await selectMarked();
 	await page.locator(".steps a", {hasText: "Ability Scores"}).click();
 	await page.getByRole("button", {name: "Roll dice"}).click();
 	await expect(page.locator(".steps a", {hasText: "Ability Scores"}).locator(".badge-open")).toBeVisible();
@@ -923,7 +960,7 @@ test("background: the custom background comes first", async () => {
 	await page.locator(".steps a", {hasText: "Background"}).click();
 	await expect(page.locator(".ld__row").first()).toContainText("Custom Background");
 	await page.locator(".ld__row").first().click();
-	await page.getByRole("button", {name: "Select", exact: true}).click();
+	await selectMarked();
 	await expect(page.getByLabel("Name of your background")).toBeVisible();
 	await page.getByLabel("Name of your background").fill("Monster Hunter");
 	await expect(page.locator(".builder > .preview")).toContainText("Monster Hunter");
@@ -934,12 +971,12 @@ test("spells: 5etools-style list with search, filters and selection", async () =
 	await page.fill("#nc-name", "Spellbook");
 	await page.getByRole("button", {name: "Create", exact: true}).click();
 	await listRow("Wizard").click();
-	await page.getByRole("button", {name: "Select", exact: true}).click();
+	await selectMarked();
 	await page.locator(".steps a", {hasText: "Spells"}).click();
 	const list = page.locator(".flist").first();
 	await expect(list).toBeVisible();
 	await filterButton(list).click();
-	await groupChip("Ritual", "Yes").click();
+	await groupChip("Components", "Ritual").click();
 	await doneButton().click();
 	await expect(list.locator(".flist__table tbody tr")).toHaveCount(4);
 	await list.locator(".flist__table tbody tr", {hasText: "Practice Spell A"}).getByRole("button", {name: "Select"}).click();
@@ -958,7 +995,7 @@ test("filter dialog: group buttons, combine switch, hide and the summary pills",
 	await page.fill("#nc-name", "Filterer");
 	await page.getByRole("button", {name: "Create", exact: true}).click();
 	await listRow("Wizard").click();
-	await page.getByRole("button", {name: "Select", exact: true}).click();
+	await selectMarked();
 	await page.locator(".steps a", {hasText: "Spells"}).click();
 	const list = page.locator(".flist").first();
 	const count = async () => Number((await list.locator(".flist__count").textContent()).split("/")[0]);
@@ -967,28 +1004,29 @@ test("filter dialog: group buttons, combine switch, hide and the summary pills",
 	await filterButton(list).click();
 	await expect(page.getByRole("dialog", {name: "Filters"})).toBeVisible();
 	// The groups come from the data of the list.
-	await expect(groupChip("Casting time", "Action")).toBeVisible();
-	await expect(groupChip("Duration", "Instantaneous")).toBeVisible();
-	for (const name of ["V (Verbal)", "S (Somatic)"]) await expect(groupChip("Components", name)).toBeVisible();
+	await expect(groupChip("Components", "Ritual")).toBeVisible();
+	// All spells of this list have the same casting time, so this group could not split the list.
+	await expect(page.locator("[data-group=time]")).toHaveCount(0);
 	// Two groups with AND: fewer rows than with the first group alone.
-	await groupChip("Level", "1").click();
-	const level1 = await page.evaluate(() => Number(document.querySelector(".flist__count").textContent.split("/")[0]));
-	await groupChip("School", "Evocation").click();
-	await expect.poll(count).toBeLessThan(level1);
+	await groupChip("Components", "Ritual").click();
+	await expect.poll(count).toBeLessThan(total);
+	const rituals = await count();
+	await groupChip("School", "Abjuration").click();
+	await expect.poll(count).toBeLessThan(rituals);
 	const both = await count();
 	expect(both).toBeGreaterThan(0);
-	// OR shows more rows than AND. Every Evocation spell of this list is also level 1, so OR gives the level 1 rows.
+	// OR shows more rows than AND, and also those that only have the school.
 	await page.getByRole("button", {name: "AND", exact: true}).click();
 	await expect.poll(count).toBeGreaterThan(both);
-	expect(await count()).toBe(level1);
+	expect(await count()).toBeGreaterThan(rituals);
 	await page.getByRole("button", {name: "OR", exact: true}).first().click();
 	await expect.poll(count).toBe(both);
 	// Hide a group: its values go away and come back with Show.
-	const levelGroup = page.locator(".flist__group", {hasText: "Level"});
-	await levelGroup.getByRole("button", {name: "Hide"}).click();
-	await expect(groupChip("Level", "1")).toHaveCount(0);
-	await levelGroup.getByRole("button", {name: "Show"}).click();
-	await expect(groupChip("Level", "1")).toBeVisible();
+	const schoolGroup = page.locator("[data-group=school]");
+	await schoolGroup.getByRole("button", {name: "Hide"}).click();
+	await expect(groupChip("School", "Abjuration")).toHaveCount(0);
+	await schoolGroup.getByRole("button", {name: "Show"}).click();
+	await expect(groupChip("School", "Abjuration")).toBeVisible();
 	await doneButton().click();
 	// The summary lists both filters, and a click on a pill removes it.
 	await expect(list.locator(".flist__pills .fchip")).toHaveCount(2);
@@ -1000,20 +1038,48 @@ test("filter dialog: group buttons, combine switch, hide and the summary pills",
 	await expect(list.locator(".flist__pills .fchip")).toHaveCount(2);
 	await list.locator(".flist__pills .fchip", {hasText: "School"}).click();
 	await expect(list.locator(".flist__pills .fchip")).toHaveCount(1);
-	await expect.poll(count).toBe(level1);
+	await expect.poll(count).toBe(rituals);
 	// None excludes every value of a group, Clear resets the group.
 	await filterButton(list).click();
-	await page.locator(".flist__group", {hasText: "Ritual"}).getByRole("button", {name: "None", exact: true}).click();
+	await schoolGroup.getByRole("button", {name: "None", exact: true}).click();
 	await expect.poll(count).toBe(0);
-	await page.locator(".flist__group", {hasText: "Ritual"}).getByRole("button", {name: "Clear", exact: true}).click();
-	await expect.poll(count).toBe(level1);
-	// A quick button of the source group selects the sources of its kind.
-	await page.locator(".flist__group", {hasText: "Source"}).getByRole("button", {name: "Core/Supplements"}).click();
-	await expect(groupChip("Source", "TST")).toHaveAttribute("aria-pressed", "true");
-	await expect(page.locator(".flist__group", {hasText: "Source"}).getByRole("button", {name: "Homebrew"})).toHaveCount(0);
+	await schoolGroup.getByRole("button", {name: "Clear", exact: true}).click();
+	await expect.poll(count).toBe(rituals);
 	await page.getByRole("dialog").getByRole("button", {name: "Reset", exact: true}).click();
 	await expect.poll(count).toBe(total);
 	await doneButton().click();
+});
+
+test("builder lists: they have the filters too, and one place for the choice", async () => {
+	await page.goto("/#/new");
+	await page.fill("#nc-name", "Chooser");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	const list = page.locator(".ld__list");
+	await expect(listRow("Brawler")).toBeVisible();
+	const all = await list.locator(".ld__row").count();
+	await filterButton(list).click();
+	// A quick button of the source group selects the sources of its kind.
+	const source = page.locator("[data-group=source]");
+	await source.getByRole("button", {name: "Core/Supplements"}).click();
+	await expect(groupChip("Source", "TST")).toHaveAttribute("aria-pressed", "true");
+	await expect(source.getByRole("button", {name: "Homebrew"})).toHaveCount(0);
+	await source.getByRole("button", {name: "Clear", exact: true}).click();
+	// Two clicks exclude a value. The button that closes the window says what is left.
+	await groupChip("Source", "TSW").click();
+	await groupChip("Source", "TSW").click();
+	await expect(doneButton()).toHaveText(`Show results (${all - 1})`);
+	await doneButton().click();
+	await expect(list.locator(".ld__row")).toHaveCount(all - 1);
+	await list.getByRole("button", {name: /^− Source/}).click();
+	await expect(list.locator(".ld__row")).toHaveCount(all);
+	// The buttons for the marked entry are in the bar, and nowhere else.
+	await listRow("Brawler").click();
+	await expect(page.locator(".ld__detail").getByRole("button", {name: /Select|Compare/})).toHaveCount(0);
+	await page.locator(".action-bar").getByRole("button", {name: "Compare"}).click();
+	await expect(page.getByRole("dialog", {name: /^Compare/}).getByLabel("Entry in column 1")).toHaveValue(/brawler/i);
+	await page.keyboard.press("Escape");
+	await selectMarked();
+	await expect(page.locator(".chosen-summary")).toContainText("Brawler");
 });
 
 test("list: random entry, the j and k keys, and the Hide button", async () => {
@@ -1021,7 +1087,7 @@ test("list: random entry, the j and k keys, and the Hide button", async () => {
 	await page.fill("#nc-name", "Keys");
 	await page.getByRole("button", {name: "Create", exact: true}).click();
 	await listRow("Wizard").click();
-	await page.getByRole("button", {name: "Select", exact: true}).click();
+	await selectMarked();
 	await page.locator(".steps a", {hasText: "Spells"}).click();
 	const list = page.locator(".flist").first();
 	const rows = list.locator(".flist__table tbody tr");
@@ -1084,7 +1150,7 @@ test("builder details: the name field keeps the focus while the player types", a
 	await page.fill("#nc-name", "Typist");
 	await page.getByRole("button", {name: "Create", exact: true}).click();
 	await listRow("Wizard").click();
-	await page.getByRole("button", {name: "Select", exact: true}).click();
+	await selectMarked();
 	await page.locator(".steps a", {hasText: "Details"}).click();
 	const name = page.locator("#d-name");
 	await name.fill("");
@@ -1146,7 +1212,7 @@ test("guided builder shows steps and open decisions", async () => {
 	const next = page.locator(".action-bar").getByRole("button", {name: /Next/});
 	await listRow("Wizard").click();
 	// The bar says at once that a click in the list only shows the class, and it has the button to select it.
-	await expect(page.getByTestId("not-selected")).toHaveText("Wizard is not selected yet.Select Wizard");
+	await expect(page.getByTestId("not-selected")).toHaveText("Wizard is not selected yet.CompareSelect Wizard");
 	await expect(page.locator(".btn-open")).toHaveCount(0);
 	await next.click();
 	await expect(page.getByTestId("not-selected")).toContainText("Click Next again to go on without it.");
@@ -1262,7 +1328,7 @@ test("builder: after a pick the list folds away, and open decisions are easy to 
 	await page.fill("#nc-name", "Pathfinder");
 	await page.getByRole("button", {name: "Create", exact: true}).click();
 	await listRow("Fighter").click();
-	await page.getByRole("button", {name: "Select", exact: true}).click();
+	await selectMarked();
 	await expect(page.locator(".chosen-summary")).toContainText("Fighter");
 	await expect(page.locator(".ld")).toHaveCount(0);
 	await expect(page.locator(".choice.missing").first()).toContainText("Open");
@@ -1296,7 +1362,7 @@ async function startBuilder (name) {
 async function pickFromList (name, {change = false} = {}) {
 	if (change) await page.getByRole("button", {name: "Change"}).click();
 	await listRow(name).click();
-	await page.getByRole("button", {name: "Select", exact: true}).click();
+	await selectMarked();
 	await expect(page.locator(".chosen-summary")).toContainText(name);
 }
 
@@ -1415,7 +1481,7 @@ test("equipment: an item group (arcane focus) lets the player pick the item", as
 	await page.fill("#nc-name", "Focus Test");
 	await page.getByRole("button", {name: "Create", exact: true}).click();
 	await listRow("Wizard").click();
-	await page.getByRole("button", {name: "Select", exact: true}).click();
+	await selectMarked();
 	await page.locator(".steps a", {hasText: "Equipment"}).click();
 	await expect(page.getByText("No equipment yet")).toBeVisible();
 	await page.getByLabel("Arcane Focus").selectOption({label: "Test Wand"});
@@ -2399,14 +2465,14 @@ test("encounters: suggest monsters, read the difficulty, keep loot, and send the
 	const names = () => dialog.locator(".flist__name").allTextContents();
 	await dialog.getByRole("button", {name: "Filter", exact: true}).click();
 	const filters = page.getByRole("dialog", {name: "Filters"});
-	await filters.getByLabel("CR: From").selectOption({label: "1/2"});
-	await filters.getByLabel("CR: To").selectOption({label: "1"});
-	await filters.getByRole("button", {name: "Done"}).click();
+	await filters.getByRole("combobox", {name: "CR: From"}).selectOption({label: "1/2"});
+	await filters.getByRole("combobox", {name: "CR: To"}).selectOption({label: "1"});
+	await filters.getByRole("button", {name: /^Show results/}).click();
 	expect(await names()).toEqual(["Mock Bear", "Mock Crocodile", "Mock Eagle", "Mock Imp"]);
 	await dialog.getByRole("button", {name: "CR: 1/2 – 1 ✕"}).click();
 	await dialog.getByRole("button", {name: "Filter", exact: true}).click();
-	await filters.getByLabel("Average hit points: From").fill("100");
-	await filters.getByRole("button", {name: "Done"}).click();
+	await filters.getByRole("spinbutton", {name: "Average hit points: From"}).fill("100");
+	await filters.getByRole("button", {name: /^Show results/}).click();
 	expect(await names()).toEqual(["Test Dragon"]);
 	await dialog.getByRole("button", {name: "Reset"}).click();
 	// Favorites of the DM stay in this browser.
@@ -2842,7 +2908,7 @@ test("companions: add from the monster browser, hit points, full entry, and they
 	// A filter of the filter window: only monsters that can fly.
 	await browser.getByRole("button", {name: "Filter", exact: true}).click();
 	await page.locator(".modal [data-group='move']").getByRole("button", {name: "Fly", exact: true}).click();
-	await page.locator(".modal").getByRole("button", {name: "Done"}).click();
+	await doneButton().click();
 	await expect(browser.getByRole("row", {name: /Mock Wolf/})).toHaveCount(0);
 	await browser.getByRole("searchbox", {name: "Search monsters..."}).fill("raven");
 	const raven = browser.getByRole("row", {name: /Mock Raven/});

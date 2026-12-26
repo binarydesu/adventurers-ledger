@@ -1,22 +1,22 @@
 // 5etools-style list page: searchable/filterable list on the left, detail on the right.
 import {useEffect, useId, useMemo, useRef, useState} from "react";
 import {SourceBadge, DiceButton} from "./ui.jsx";
-import {CompareButton} from "./Compare.jsx";
+import {CompareDialog, startColumns} from "./Compare.jsx";
+import {FilterButton, FilterPills, useFilters} from "./Filters.jsx";
 import {useT} from "../i18n/index.js";
-import {useApp} from "../lib/app.jsx";
-import {sourceText} from "../lib/source-text.js";
+import {rowMatches} from "../lib/filter-logic.js";
 import {cryptoRandInt} from "@shared/dice.js";
 
 /**
- * items: [{key, name, source, meta?, group?, disabled?}]
+ * items: [{key, name, source, values, meta?, disabled?, older?}]. `values` has the values for `filters`, see `useFilters`.
  * renderDetail(item) -> element; chosenKey highlights the chosen item; onChoose(key)
- * entityOf(key) -> {kind, entity} adds a button that compares entries side by side.
+ * entityOf(key) -> {kind, entity} for the window that compares entries side by side.
  * A list with `older` entries hides them behind a check box.
- * `onMark` gets {name, select} while the shown entry is not the chosen one, and null otherwise.
+ * `onMark` gets {name, select, compare} while the shown entry is not the chosen one, and null otherwise. The page has the
+ * buttons for them in its bar, so that they are in view also below a long text.
  */
-export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, emptyText, chooseLabel, extraFilter, listLabel, entityOf, onMark}) {
+export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, emptyText, listLabel, entityOf, onMark}) {
 	const t = useT();
-	const {idx} = useApp();
 	const uid = useId();
 	const rowsRef = useRef(null);
 	const rowId = key => `${uid}-${String(key).replace(/[^a-z0-9]+/gi, "-")}`;
@@ -24,45 +24,44 @@ export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, 
 	const choose = key => {
 		const it = items.find(i => i.key === key);
 		if (!it || it.disabled || key === chosenKey) return;
-		onChoose?.(key);
+		onChoose(key);
 	};
 	const [q, setQ] = useState("");
 	const [sel, setSel] = useState(chosenKey || null);
-	const [src, setSrc] = useState("");
+	const f = useFilters(filters);
+	const [comparing, setComparing] = useState(false);
 	const [withOlder, setWithOlder] = useState(false);
 	const older = items.filter(i => i.older && i.key !== chosenKey).length;
-	const sources = useMemo(() => [...new Set(items.map(i => i.source))].sort(), [items]);
 	const comparable = useMemo(() => items.map(i => ({key: i.key, label: i.name, source: i.source})), [items]);
 	const shown = useMemo(() => {
 		const needle = q.trim().toLowerCase();
-		return items.filter(i => (!needle || i.name.toLowerCase().includes(needle)) && (!src || i.source === src) && (!extraFilter || extraFilter(i)) && (withOlder || !i.older || i.key === chosenKey));
-	}, [items, q, src, extraFilter, withOlder, chosenKey]);
+		return items.filter(i => (!needle || i.name.toLowerCase().includes(needle)) && rowMatches(i, f.state, f.modes, f.combine) && (withOlder || !i.older || i.key === chosenKey));
+	}, [items, q, f.state, f.modes, f.combine, withOlder, chosenKey]);
 	const current = items.find(i => i.key === sel) || items.find(i => i.key === chosenKey) || null;
 	const latest = useRef(choose);
 	latest.current = choose;
+	const canCompare = items.length > 1;
 	const markedKey = current && !current.disabled && current.key !== chosenKey ? current.key : null;
 	const markedName = markedKey == null ? "" : current.name;
 	useEffect(() => {
-		if (!onMark || markedKey == null) return undefined;
-		onMark({name: markedName, select: () => latest.current(markedKey)});
+		if (markedKey == null) return undefined;
+		onMark({name: markedName, select: () => latest.current(markedKey), compare: canCompare ? () => setComparing(true) : null});
 		return () => onMark(null);
-	}, [onMark, markedKey, markedName]);
-	return <div className="ld" data-open={onMark && !chosenKey ? "true" : undefined}>
+	}, [onMark, markedKey, markedName, canCompare]);
+	return <div className="ld" data-open={!chosenKey ? "true" : undefined}>
 		<div className="ld__list">
 			<div className="ld__filters">
 				<input type="search" placeholder={t("common.search")} value={q} onChange={e => setQ(e.target.value)} aria-label={t("common.search")} />
-				{sources.length > 1 ? <select value={src} onChange={e => setSrc(e.target.value)} aria-label={t("common.source")}>
-					<option value="">{t("common.source")}: {t("common.all")}</option>
-					{sources.map(s => <option key={s} value={s}>{sourceText(idx, s)}</option>)}
-				</select> : null}
-				{filters}
-				{onChoose ? <DiceButton onClick={() => {
+				<FilterButton f={f} shown={shown.length} />
+				<DiceButton onClick={() => {
 					const pool = shown.filter(i => !i.disabled);
 					if (!pool.length) return;
 					const it = pool[cryptoRandInt(pool.length) - 1];
 					setSel(it.key);
 					onChoose(it.key);
-				}} /> : null}
+				}} />
+				{f.count ? <button type="button" className="btn btn-sm" onClick={() => f.reset()}>{t("filter.resetShort")}</button> : null}
+				<FilterPills f={f} />
 				{older ? <label className="row small ld__older"><input type="checkbox" checked={withOlder} onChange={e => setWithOlder(e.target.checked)} /> {t("builder.olderPrints", {n: older})}</label> : null}
 			</div>
 			<div className="ld__rows" role="listbox" ref={rowsRef} tabIndex={0} aria-label={listLabel || t("common.list")}
@@ -89,17 +88,12 @@ export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, 
 					<span className="ld__name">{i.name}</span>
 					{i.meta ? <span className="ld__meta" title={i.meta}>{i.meta}</span> : null}
 					<SourceBadge source={i.source} />
-				</div>) : <div className="ld__empty">{emptyText || t("common.none")}</div>}
+				</div>) : <div className="ld__empty">{emptyText || t("filter.none")}</div>}
 			</div>
 		</div>
 		<div className="ld__detail">
-			{current ? <>
-				{onChoose ? <div className="row mb">
-					<button className="btn btn-primary ld__choose" disabled={current.key === chosenKey || current.disabled} onClick={() => choose(current.key)}>{current.key === chosenKey ? t("builder.chosen") : (chooseLabel || t("common.select"))}</button>
-					{entityOf ? <CompareButton title={listLabel} options={comparable} current={current.key} chosen={chosenKey ? [chosenKey] : []} entityOf={entityOf} onChoose={choose} /> : null}
-				</div> : null}
-				{renderDetail(current)}
-			</> : <div className="ld__empty">{emptyText}</div>}
+			{current ? renderDetail(current) : <div className="ld__empty">{emptyText || t("filter.pickToRead")}</div>}
 		</div>
+		{comparing && current ? <CompareDialog title={`${t("compare.button")}: ${listLabel}`} options={comparable} start={startColumns(comparable, current.key, chosenKey)} chosen={chosenKey ? [chosenKey] : []} entityOf={entityOf} onChoose={choose} onClose={() => setComparing(false)} /> : null}
 	</div>;
 }

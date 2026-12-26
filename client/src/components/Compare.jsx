@@ -10,8 +10,9 @@ import {Modal} from "./ui.jsx";
 
 const narrow = () => window.innerWidth < 700;
 
-/** The first columns: the current entry, then the next ones of the list. */
-export function startColumns (options, current) {
+/** The first columns: the current entry, then the chosen one if there is another, or the next ones of the list. */
+export function startColumns (options, current, chosen = null) {
+	if (chosen && chosen !== current && options.some(o => o.key === chosen)) return [current, chosen];
 	const max = options.length === 3 && !narrow() ? 3 : 2;
 	const at = Math.max(0, options.findIndex(o => o.key === current));
 	return [...options.slice(at), ...options.slice(0, at)].slice(0, max).map(o => o.key);

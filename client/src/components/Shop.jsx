@@ -50,7 +50,8 @@ function Shop ({char, update, policy}) {
 		return [...found];
 	}, [idx, char.ruleset, policy]);
 	const rows = useMemo(() => goods.filter(([, item]) => magic || !isMagic(item)).map(([key, item]) => itemRow(item, key, idx)), [goods, magic, idx]);
-	const filters = useMemo(() => itemFilterDefs(rows, t), [rows, t]);
+	// The price is the filter that a buyer needs most, so it stands above the list.
+	const filters = useMemo(() => itemFilterDefs(rows, t).map(f => (f.id === "cost" ? {...f, inline: true, quick: wallet ? [{label: t("shop.affordable"), range: {to: wallet / 100}}] : []} : f)), [rows, wallet, t]);
 	const priceOfRow = r => priceOf(r.entity.entity);
 
 	const purchase = r => {

@@ -123,7 +123,7 @@ test("size sorts from Tiny to Gargantuan", () => {
 });
 
 test("without more data, the filter groups are CR, type, hit points, size, movement and source", () => {
-	const list = decodeMonsterList({monsters: [["A", "TST", "10", "G", "beast", 1, ""], ["B", "XXX", null, "T", ["fiend", "fey"], 1, "f"], ["C", "TST", "1/8", "M", "dragon", 1, ""], ["D", "TST", "2", "M", "", 1, ""]]});
+	const list = decodeMonsterList({monsters: [["A", "TST", "10", "G", "beast", 1, ""], ["B", "XXX", null, "T", ["fiend", "fey"], 1, "f"], ["C", "TST", "1/8", "M", "dragon", 1, ""], ["D", "TST", "2", "M", "", 30, ""]]});
 	const defs = monsterFilterDefs(list.map(m => monsterRow(m)), t);
 	assert.deepEqual(defs.map(d => d.id), ["cr", "type", "hp", "misc", "size", "move", "source"]);
 	const values = id => defs.find(d => d.id === id).options.map(o => o.value);
@@ -156,7 +156,7 @@ const RAW = {
 
 test("the list has the words of the further filters, each word once", () => {
 	const k = "mock horror|tst";
-	const index = [indexed({k, name: "Mock Horror", ac: 17, passive: 13, abil: [10, 18, 12, 8, 14, 16], speed: {walk: 30, fly: 60}}), indexed({places: ["forest"]})];
+	const index = [indexed({k, name: "Mock Horror", ac: 17, passive: 13, abil: [10, 18, 12, 8, 14, 16], speed: {walk: 30, fly: 60}}), indexed({hp: 12, ac: 11, passive: 10, abil: [11, 11, 11, 11, 11, 11], speed: {walk: 30}, places: ["forest"]})];
 	const answer = JSON.parse(JSON.stringify(monsterListAnswer(index, new Map([[k, RAW]]))));
 	assert.equal(new Set(answer.tags).size, answer.tags.length);
 	const [entry, plain] = decodeMonsterList(answer);
