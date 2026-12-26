@@ -113,6 +113,7 @@ Increase `SCHEMA_VERSION` and use `migrate` only when an existing field changes 
 1. Set it in a route of `server/api.js`, and add it to `partyView` when a page needs it.
 2. Decide if a backup has it. If yes, add it to `partyContent` in `server/backup-party.js`, and to `CONTENT` in `client/src/backend/static/ledger.js`. A key or a secret never goes into a backup.
 3. Test it in `test/server/backup.test.js` and `test/unit/party-backup.test.js`.
+4. A new kind of document that belongs to a DM and to no party needs a line in `shared/dm-docs.js`. Then both backups have it. It also needs its routes, as in `server/roll-tables.js`, and a name in `BackupPanel.jsx` and `LocalBackup.jsx`.
 
 ### A new route of the API
 
@@ -178,7 +179,7 @@ Everything is in `STORAGE_DIR` as plain JSON. You can read it with an editor. St
 
 | Path | Content |
 |---|---|
-| `characters/<id>.json`, `parties/<id>.json`, `homebrew/<id>.json` | One file for each document |
+| `characters/<id>.json`, `parties/<id>.json`, `homebrew/<id>.json`, `rollTables/<id>.json` | One file for each document |
 | `users.json`, `sessions.json`, `settings.json` | Accounts, sessions, and settings with the password of the data source |
 | `cache/` | Data and images from the source. You can delete it while the server is stopped. The server loads it again. |
 | `pre-restore/` | Copies that the server made before a restore |

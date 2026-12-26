@@ -192,6 +192,22 @@ test("the own turn clears the switches of the player, and a clock of the DM show
 	await partyPage(gm, "Group").click();
 });
 
+test("the DM rolls on an own table, and the player sees the result only when the DM shows it", async () => {
+	await partyPage(gm, "Prepare").click();
+	const box = gm.getByRole("region", {name: "Roll tables"});
+	await box.getByRole("button", {name: "New roll table"}).click();
+	const form = gm.getByRole("dialog");
+	await form.getByLabel("Name").fill("Rumors");
+	await form.getByLabel("Results").fill("The well is dry\nThe well is dry");
+	await form.getByRole("button", {name: "Save"}).click();
+	await box.getByRole("button", {name: "Roll d2: Rumors"}).click();
+	await expect(box.locator(".rtab__result")).toContainText("The well is dry");
+	await expect(player.locator("body")).not.toContainText("The well is dry");
+	await box.getByRole("button", {name: "Show to the players: Rumors"}).click();
+	await expect(player.locator(".roll-log__row").first()).toContainText("The well is dry");
+	await partyPage(gm, "Group").click();
+});
+
 test("after a reload the table opens again, and the player comes back", async () => {
 	await gm.reload();
 	await expect(gm.getByTestId("table")).toContainText("The table is open");

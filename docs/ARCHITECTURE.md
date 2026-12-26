@@ -92,6 +92,8 @@ This separation makes the engine a candidate for reuse in other tools that read 
 
 - Node.js built-in modules only. No npm packages at run time.
 - JSON document store with atomic writes. A group-sized installation needs no database.
+- `shared/dm-docs.js` lists the kinds of documents that belong to a DM and to no party. Roll tables are such a kind
+  (`server/roll-tables.js`, `shared/dm-tables.js`). Both stores and both kinds of backup read this list.
 - A save sends only the fields that changed (`PATCH /api/characters/:id`). `shared/character-fields.js` has the list
   of all fields and the merge. It knows no rules, so the server does not run the rules engine. A new part of a
   character needs an entry in that list, or the app never saves it. `test/unit/save-merge.test.js` checks this.
