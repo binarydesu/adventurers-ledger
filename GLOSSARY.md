@@ -56,6 +56,14 @@ _Avoid_: own monster, custom monster, villain
 An **NPC** with a sidekick class and a level that travels with a party. The **DM** builds it and can share it with one player or with the whole party.
 _Avoid_: companion (this is a monster of one character), hireling
 
+**Clock**:
+A name with a number of steps that shows the progress of a danger or a plan, for example 4 of 6. The **DM** moves it.
+_Avoid_: progress bar, timer, countdown
+
+**Roll table**:
+A list of results with a die that chooses one, from a book or from the **DM**.
+_Avoid_: table (this is the open connection of a party), random table
+
 **Table**:
 The open connection of a party in the static edition and in the hosted edition. It runs in the browser of the DM, and the players connect to it.
 _Avoid_: room, session, lobby

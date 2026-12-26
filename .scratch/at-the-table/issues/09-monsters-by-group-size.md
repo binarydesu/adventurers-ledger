@@ -1,6 +1,6 @@
 # Monsters that take part only in a large group (S)
 
-**Status:** needs-triage
+**Status:** wontfix
 
 **Category:** enhancement
 
@@ -31,3 +31,8 @@ when enough characters take part, and shows it pale otherwise.
 
 - The idea comes from a comparison with COMP/CON, the companion app of the game Lancer. Its code has the GPL and this
   repository has the MIT license. Take ideas only, and copy no code, text or picture.
+
+2026-12-26, decision of the owner:
+
+- Nobody will do this. The DM changes the number of monsters with one click, and the planner computes the difficulty
+  again at once. A field for the size of the group makes each encounter harder to read and saves little.
