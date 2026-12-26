@@ -509,7 +509,7 @@ export class Evaluation {
 			if (kind === "exotic" && !special) continue;
 			const ask = group === "exotic" ? kind !== "exotic" : group === "rare" && kind === "standard";
 			const more = ask || !near.has(name) || (kind === "standard" && l.type !== "standard");
-			out.push({value: name, label: l.name || displayName(name), group, ...(ask ? {ask} : {}), ...(more ? {more} : {}), ...(group === "homebrew" ? {source: l.source} : {})});
+			out.push({value: name, label: l.name || displayName(name), group, ...(ask ? {ask} : {}), ...(more ? {more} : {}), source: l.source});
 		}
 		return out.sort((a, b) => (a.value < b.value ? -1 : 1));
 	}
