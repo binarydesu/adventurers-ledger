@@ -283,6 +283,20 @@ test("party: hidden combatants stay hidden, and a player sends only the initiati
 	assert.equal(before.combatants.find(c => c.name === "Shadow").status, null);
 });
 
+test("party: the players see the conditions of a visible monster, and a character has those of its sheet", async () => {
+	const url = `/api/parties/${party.id}/initiative`;
+	const {version} = (await alice.req("GET", url)).data.initiative;
+	const long = `${"x".repeat(100)}|homebrew`;
+	const put = await alice.req("PUT", url, {body: {version, initiative: {combatants: [
+		{kind: "npc", name: "Goblin", conditions: ["prone|xphb", "prone|xphb", long]}, {kind: "npc", name: "Ambusher", hidden: true, conditions: ["invisible|xphb"]},
+		{kind: "pc", name: "Anna", conditions: ["poisoned|xphb"]}, {kind: "pc", name: "Bob's Hero", characterId: bobChar.id, conditions: ["stunned|xphb"]},
+	]}}});
+	assert.deepEqual(put.data.initiative.combatants.map(c => c.conditions), [["prone|xphb", long], ["invisible|xphb"], ["poisoned|xphb"], []]);
+	const seen = (await bob.req("GET", url)).data;
+	assert.deepEqual(seen.initiative.combatants.map(c => [c.name, c.conditions]), [["Goblin", ["prone|xphb", long]], ["Anna", ["poisoned|xphb"]], ["Bob's Hero", []]]);
+	assert.doesNotMatch(JSON.stringify(seen), /invisible|Ambusher/);
+});
+
 test("party: only the DM calls the group to a rest or a new level", async () => {
 	// The members see the last call.
 	assert.equal((await bob.req("POST", `/api/parties/${party.id}/signal`, {body: {kind: "long"}})).status, 403);

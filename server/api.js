@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import crypto from "node:crypto";
 import path from "node:path";
 import {HttpError, oneLine, quoted, readJson, sendJson, timingSafeEqualStr, randomToken} from "./http.js";
-import {validateCharacter, validateState, validateSummary, ValidationError} from "../shared/character.js";
+import {validateCharacter, validateState, validateSummary, ValidationError, LIMITS} from "../shared/character.js";
 import {FieldError, isStateField, mergeChanges, parseChanges, sameValue, stampChanges, withoutPrivate} from "../shared/character-fields.js";
 import {rollDice, DiceError} from "../shared/dice.js";
 import {LevelingError, MAX_XP, countedXp, levelIsReady, levelProblem, parseLeveling} from "../shared/leveling.js";
@@ -943,7 +943,8 @@ export function registerApi (router, deps) {
 				name: strField(c.name, 80, "name", {required: true}),
 				init: readInit(c.init),
 				initBonus: Math.max(-20, Math.min(30, Math.trunc(Number(c.initBonus) || 0))),
-				conditions: Array.isArray(c.conditions) ? c.conditions.slice(0, 12).map(x => strField(x, 60, "condition", {required: true})) : [],
+				// A character of the app has its conditions on the sheet only.
+				conditions: Array.isArray(c.conditions) && c.characterId == null ? [...new Set(c.conditions.slice(0, LIMITS.conditions).map(x => strField(x, LIMITS.key, "condition", {required: true})))] : [],
 				hidden: c.hidden === true,
 				note: strField(c.note, 200, "note"),
 			};

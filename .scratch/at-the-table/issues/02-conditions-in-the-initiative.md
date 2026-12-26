@@ -1,6 +1,6 @@
 # Conditions of monsters in the initiative (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -34,3 +34,11 @@ shows the labels too.
 
 - The idea comes from a comparison with COMP/CON, the companion app of the game Lancer. Its code has the GPL and this
   repository has the MIT license. Take ideas only, and copy no code, text or picture.
+
+2026-12-26, implementation:
+
+- The sheet and the initiative use the same list (`shared/engine/conditions.js`). So the sheet has the conditions of
+  homebrew too.
+- A combatant stores the key of a condition, as the sheet does. The limits are those of the sheet.
+- The server removes conditions from a combatant with a character of the app.
+- "Exhaustion" is a label without a level for a monster. For a character, the label has the level of the sheet.

@@ -15,14 +15,21 @@ import {InitSync} from "../lib/init-sync.js";
 import {Confirm, DieIcon, Icon, Modal, Spinner} from "../components/ui.jsx";
 import {HpField} from "../components/HpField.jsx";
 import {MonsterModal} from "../components/MonsterStat.jsx";
+import {ConditionLabels, ConditionsDialog} from "../components/Conditions.jsx";
 import {rollDice, d20Expr} from "@shared/dice.js";
 import {fmtMod} from "@shared/util.js";
 import {newItemId} from "@shared/engine/item-id.js";
-import {addCombatants, endFight, isRunning, monsterFields, moveCombatant, newMonsters, newPlayer, readInit, removeCombatant, setInits, sortInitiative, startFight, stepTurn, EMPTY_INITIATIVE, MAX_COMBATANTS} from "@shared/initiative.js";
+import {addCombatants, endFight, isRunning, monsterFields, moveCombatant, newMonsters, newPlayer, readInit, removeCombatant, setInits, sortInitiative, startFight, stepTurn, toggleCondition, EMPTY_INITIATIVE, MAX_COMBATANTS} from "@shared/initiative.js";
 
 const rollInit = bonus => rollDice(d20Expr(bonus || 0)).total;
 /** The bonus for the roll of a combatant. A character of the party has its newest one, which can have dice. */
 const bonusOf = (party, c, member) => (member ? memberInitiative(party, member) : c.initBonus);
+
+/** The conditions of a combatant. A character of the app has those of its sheet, and the list has no second ones. */
+function Conditions ({c, member}) {
+	if (!c.characterId) return <ConditionLabels value={c.conditions} who={c.name} />;
+	return member ? <ConditionLabels value={member.state?.conditions} exhaustion={member.state?.exhaustion} who={c.name} /> : null;
+}
 
 function Token ({path}) {
 	return path ? <DataImage className="token" path={path} /> : null;
@@ -55,8 +62,8 @@ function nextOpenField (from) {
 	next?.focus();
 }
 
-/** `onRead(key)` opens the stat block of a monster. A monster that the DM typed has no key. */
-function CombatantRow ({c, i, init, party, member, change, onRead, t}) {
+/** `onRead(key)` opens the stat block of a monster. A monster that the DM typed has no key. `onMark(id)` opens the conditions. */
+function CombatantRow ({c, i, init, party, member, change, onRead, onMark, t}) {
 	const running = isRunning(init);
 	const [open, setOpen] = useState(false); // a phone shows the tools of a row only on demand
 	const current = running && i === init.turn;
@@ -82,11 +89,13 @@ function CombatantRow ({c, i, init, party, member, change, onRead, t}) {
 		<button type="button" className="btn btn-sm init-row__more" aria-expanded={open} aria-label={t("init.more", {name: c.name})} onClick={() => setOpen(!open)}>{"⋯"}</button>
 		<span className="init-row__hp">{c.kind === "npc" ? <><HpField value={c.hp ?? ""} label={t("init.hpField", {name: c.name})} title={t("init.hpHint")} who={c.name} onApply={hp} />{c.hpMax == null ? null : <span className="small muted">/ {c.hpMax}</span>}</> : null}</span>
 		<span className="init-row__tools">
+			{c.characterId ? null : <button type="button" className="btn btn-sm" aria-haspopup="dialog" aria-label={t("init.conditionsOf", {name: c.name})} onClick={() => onMark(c.id)}>{t("sheet.conditions")}</button>}
 			<button type="button" className="btn btn-sm" aria-label={t("init.up", {name: c.name})} title={t("init.up", {name: c.name})} disabled={i === 0} onClick={() => change(now => moveCombatant(now, c.id, -1))}>{"↑"}</button>
 			<button type="button" className="btn btn-sm" aria-label={t("init.down", {name: c.name})} title={t("init.down", {name: c.name})} disabled={i === init.combatants.length - 1} onClick={() => change(now => moveCombatant(now, c.id, 1))}>{"↓"}</button>
 			<button type="button" className={`btn btn-sm${c.hidden ? " active" : ""}`} aria-pressed={c.hidden} aria-label={t("init.hide", {name: c.name})} title={t("init.hide", {name: c.name})} onClick={() => patch({hidden: !c.hidden})}><Icon name={c.hidden ? "eyeoff" : "eye"} size={15} /></button>
 			<button type="button" className="btn btn-sm" aria-label={t("init.removeOne", {name: c.name})} title={t("init.removeOne", {name: c.name})} onClick={() => change(now => removeCombatant(now, c.id))}>{"✕"}</button>
 		</span>
+		<Conditions c={c} member={member} />
 	</div>;
 }
 
@@ -185,10 +194,12 @@ function DmTracker ({party, init, change, net, t}) {
 	const [asking, setAsking] = useState(false);
 	const [starting, setStarting] = useState(false);
 	const [reading, setReading] = useState(null);
+	const [marking, setMarking] = useState(null); // the id of the combatant whose conditions are open
 	const list = init.combatants;
 	const running = isRunning(init);
 	const open = list.filter(c => c.init == null).length;
 	const members = new Map(party.members.map(m => [m.characterId, m]));
+	const marked = list.find(c => c.id === marking);
 	const withRolls = now => {
 		const groups = new Map();
 		const values = {};
@@ -218,12 +229,13 @@ function DmTracker ({party, init, change, net, t}) {
 		</div>
 		{net === "offline" ? <p className="alert" role="status">{t("init.offline")}</p> : null}
 		<div className="panel init-list"><div className="panel__body" style={{padding: 0}}>
-			{list.length ? list.map((c, i) => <CombatantRow key={c.id} c={c} i={i} init={init} party={party} member={members.get(c.characterId)} change={change} onRead={setReading} t={t} />)
+			{list.length ? list.map((c, i) => <CombatantRow key={c.id} c={c} i={i} init={init} party={party} member={members.get(c.characterId)} change={change} onRead={setReading} onMark={setMarking} t={t} />)
 				: <p className="muted" style={{padding: 10}}>{t("init.emptyDm")}</p>}
 		</div></div>
 		{list.length ? <p className="small muted">{t("init.help")}</p> : null}
 		<AddPanels party={party} init={init} change={change} t={t} />
 		{reading ? <MonsterModal k={reading} onClose={() => setReading(null)} /> : null}
+		{marked ? <ConditionsDialog name={marked.name} value={marked.conditions || []} ruleset={party.ruleset} hidden={marked.hidden} onToggle={key => change(now => toggleCondition(now, marked.id, key))} onClose={() => setMarking(null)} /> : null}
 		{starting ? <Modal title={t("init.start")} onClose={() => setStarting(false)} footer={<>
 			<button type="button" className="btn" onClick={() => setStarting(false)}>{t("common.cancel")}</button>
 			<button type="button" className="btn" onClick={() => {
@@ -288,6 +300,7 @@ function PlayerView ({party, init, t}) {
 				<b className="init-row__number">{c.init ?? "–"}</b>
 				<span className="init-row__who"><Token path={c.token} /><b>{c.name}</b></span>
 				<span className="small muted">{c.kind === "pc" ? t("init.player") : c.status ? t(`party.status.${c.status}`) : ""}</span>
+				<Conditions c={c} member={party.members.find(m => m.characterId === c.characterId)} />
 			</div>) : <p className="muted" style={{padding: 10}}>{t("init.empty")}</p>}
 		</div></div>
 	</>;

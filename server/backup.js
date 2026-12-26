@@ -21,7 +21,7 @@ import {bad, date, int, inviteCode, isObj, partyContent, partyRules, str} from "
 import {USERNAME_RE, PASSHASH_RE} from "./auth.js";
 import {DataError} from "./data/sanitize.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
-import {validateCharacter, validateSummary, ValidationError} from "../shared/character.js";
+import {validateCharacter, validateSummary, ValidationError, LIMITS} from "../shared/character.js";
 import {SOURCE_ID_RE} from "../shared/engine/sources.js";
 import {isRunning, readInit} from "../shared/initiative.js";
 
@@ -497,7 +497,7 @@ export class BackupService {
 				name: str(c.name, 80, `${what} combatant name`, {required: true}),
 				init: readInit(c.init),
 				initBonus: clampInt(c.initBonus, -20, 30),
-				conditions: Array.isArray(c.conditions) ? c.conditions.slice(0, 12).map(x => str(x, 60, `${what} condition`, {required: true})) : [],
+				conditions: Array.isArray(c.conditions) && c.characterId == null ? c.conditions.slice(0, LIMITS.conditions).map(x => str(x, LIMITS.key, `${what} condition`, {required: true})) : [],
 				hidden: c.hidden === true,
 				note: str(c.note, 200, `${what} note`),
 			};

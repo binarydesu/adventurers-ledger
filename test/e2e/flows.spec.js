@@ -2304,6 +2304,54 @@ test("party with live dashboard and initiative tracker", async () => {
 	await expect(value("Anna")).toHaveValue("");
 });
 
+test("initiative: the DM sets conditions with the mouse and the keyboard, and a character has those of its sheet", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const json = JSON.stringify({_meta: {sources: [{json: "HBDizzy", full: "Book of Dizzy", abbreviation: "DIZ"}], edition: "one"}, condition: [{name: "Moss Dizzy", source: "HBDizzy", entries: ["You turn in circles."]}]});
+	const {homebrew} = await (await page.request.post("/api/homebrew", {headers, data: {json, name: "Book of Dizzy"}})).json();
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Dizzy Walk", ruleset: "2024"}})).json();
+	const {character} = await (await page.request.post("/api/characters", {headers, data: {data: {...newCharacter({ruleset: "2024", name: "Wobbly Wim"}), state: {...newState(), conditions: ["poisoned|tst"], exhaustion: 2}}}})).json();
+	await page.request.post("/api/parties/join", {headers, data: {partyId: party.id, characterId: character.id}});
+	const row = name => page.locator(".init-row", {hasText: name});
+	const labels = name => row(name).locator(".cond-chip");
+	const dialog = name => page.getByRole("dialog", {name: `Conditions: ${name}`});
+	try {
+		await page.goto(`/#/party/${party.id}/initiative`);
+		await page.reload(); // the data now has the homebrew
+		await page.getByRole("button", {name: "Add the party"}).click();
+		await page.getByLabel("Players without a character in the app").fill("Anna");
+		await page.getByRole("button", {name: "Add names"}).click();
+		await page.locator(".init-own").getByLabel("Name").fill("Shadow");
+		await page.locator(".init-own").getByRole("button", {name: "Add"}).click();
+		await expect(labels("Wobbly Wim")).toHaveText(["Poisoned", "Exhaustion 2"]);
+		await expect(row("Wobbly Wim").getByRole("button", {name: "Conditions: Wobbly Wim"})).toHaveCount(0);
+		await row("Shadow").getByRole("button", {name: "Conditions: Shadow"}).click();
+		// The rules of the party and the homebrew, but not the conditions of the old rules.
+		await expect(dialog("Shadow").locator(".chip")).toHaveText(["Moss Dizzy", "Test Wobble"]);
+		await dialog("Shadow").getByRole("button", {name: "Test Wobble", exact: true}).click();
+		await dialog("Shadow").getByRole("button", {name: "Moss Dizzy", exact: true}).click();
+		await dialog("Shadow").getByRole("button", {name: "Done"}).click();
+		await expect(labels("Shadow")).toHaveText(["Test Wobble", "Moss Dizzy"]);
+		await labels("Shadow").last().click();
+		await expect(page.getByRole("dialog")).toContainText("You turn in circles.");
+		await page.keyboard.press("Escape");
+		// The keyboard, for a player without a character in the app.
+		await row("Anna").getByRole("button", {name: "Conditions: Anna"}).press("Enter");
+		await dialog("Anna").getByRole("button", {name: "Test Wobble", exact: true}).press("Space");
+		await page.keyboard.press("Escape");
+		await expect(row("Anna").getByRole("button", {name: "Conditions: Anna"})).toBeFocused();
+		await expect(labels("Anna")).toHaveText(["Test Wobble"]);
+		await row("Shadow").getByRole("button", {name: "Conditions: Shadow"}).click();
+		await dialog("Shadow").getByRole("button", {name: "Moss Dizzy", exact: true}).click();
+		await page.keyboard.press("Escape");
+		await expect(labels("Shadow")).toHaveText(["Test Wobble"]);
+		await expect.poll(async () => (await (await page.request.get(`/api/parties/${party.id}/initiative`)).json()).initiative.combatants.map(c => c.conditions)).toEqual([[], ["test wobble|xphb"], ["test wobble|xphb"]]);
+	} finally {
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+		await page.request.delete(`/api/characters/${character.id}`, {headers});
+		await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers});
+	}
+});
+
 test("initiative: the name of a monster opens its stat block for the DM", async () => {
 	const headers = {"X-Requested-With": "ledger"};
 	const monster = {name: "Moss Lurker", source: "HBMoss", size: ["M"], type: "plant", ac: [12], hp: {average: 9, formula: "2d8"}, dex: 12, cr: "1/2", action: [{name: "Moss Slap", entries: ["A test."]}]};

@@ -119,6 +119,12 @@ export function moveCombatant (init, id, by) {
 	return withTurn(init, list, init.combatants[init.turn]?.id);
 }
 
+/** Set a condition of a combatant, or take it away. `key` is the one of the sheet: "name|source". */
+export function toggleCondition (init, id, key) {
+	const next = list => (list.includes(key) ? list.filter(x => x !== key) : [...list, key]);
+	return {...init, combatants: init.combatants.map(c => (c.id === id ? {...c, conditions: next(c.conditions || [])} : c))};
+}
+
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /**

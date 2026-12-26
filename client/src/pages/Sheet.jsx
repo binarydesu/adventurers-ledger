@@ -26,6 +26,7 @@ import {newItemId} from "@shared/engine/equipment.js";
 import {adjustRoll} from "@shared/engine/roll-mods.js";
 import {applyDeathSave, hitWhileDown, resistedDamage} from "@shared/engine/damage.js";
 import {DEFENSE_KINDS, defenseOptions} from "@shared/engine/own-defenses.js";
+import {ConditionChips, useConditionList} from "../components/Conditions.jsx";
 import {EffectsPanel, targetLabel, targetsOf} from "../components/EffectsPanel.jsx";
 import {sourceText} from "../lib/source-text.js";
 import {FavoritesPanel, FavoritesProvider, Star} from "../components/FavoritesPanel.jsx";
@@ -243,20 +244,12 @@ function conditionLines (sheet, t) {
 
 function ConditionsPanel ({char, sheet, setState, t, idx}) {
 	const st = char.state || newState();
-	const conds = useMemo(() => [...idx.conditions.values()].filter(c => (char.ruleset === "2024" ? c.source === "XPHB" : c.source === "PHB")).sort((a, b) => a.name.localeCompare(b.name)), [idx, char.ruleset]);
-	const {setPopover} = useApp();
+	const conds = useConditionList(char.ruleset);
 	return <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.conditions")}</h3></div>
 		<div className="panel__body">
-			<div className="chips">{conds.filter(c => c.name !== "Exhaustion").map(c => {
-				const k = entKey(c.name, c.source);
-				const on = st.conditions.includes(k);
-				return <span key={k} className="row" style={{gap: 0}}>
-					<button className={`chip${on ? " on" : ""}`} onClick={() => setState(s => {
-						s.conditions = on ? s.conditions.filter(x => x !== k) : [...s.conditions, k];
-					})}>{c.name}</button>
-					{on ? <button className="plain-btn" aria-label={`${t("common.details")}: ${c.name}`} onClick={() => setPopover({kind: "condition", entity: c})}>{"ⓘ"}</button> : null}
-				</span>;
-			})}</div>
+			<ConditionChips list={conds.filter(c => c.name !== "Exhaustion")} value={st.conditions} onToggle={k => setState(s => {
+				s.conditions = s.conditions.includes(k) ? s.conditions.filter(x => x !== k) : [...s.conditions, k];
+			})} />
 			<div className="row mt">
 				<label className="row small">{t("sheet.exhaustion")} <IntField min={0} max={6} value={st.exhaustion} onCommit={n => setState(s => {
 					s.exhaustion = n;
