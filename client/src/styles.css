@@ -1559,7 +1559,7 @@ html.night .clock--full { --clock-on: #eba75a; }
 .attack-cols__hit { width: 12%; }
 .attack-cols__range { width: 22%; }
 .mon-actions__or { margin-top: 2px; }
-/* The action list shares the name column with the attacks above it. A heading row starts each group. */
+/* The action list shares its first columns with the attacks of a Wild Shape form. A heading row starts each group. */
 .action-cols { table-layout: fixed; width: 100%; }
 .action-cols td { vertical-align: middle; overflow-wrap: anywhere; }
 .action-cols .attack-name { padding: 0; text-align: left; }
@@ -1576,9 +1576,19 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .action-cols tbody:first-of-type .action-cols__group th { padding-top: 0; }
 .action-cols__title { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-left: 4px solid var(--type); border-radius: 3px 3px 0 0; background: var(--type-bg); color: var(--c-text); font-size: 15px; font-weight: 700; }
 .action-cols__title svg { flex: none; color: var(--type); }
-.action-cols__type > tr:not(.action-cols__group) > td:first-child { box-shadow: inset 4px 0 0 var(--type); padding-left: 14px; }
+.action-cols__count { font-weight: 400; }
+.action-cols__type > tr:not(.action-cols__group) > :first-child { box-shadow: inset 4px 0 0 var(--type); padding-left: 14px; }
+/* The parts of a group: weapons, spells and features. */
+.action-cols .action-cols__part th { padding-top: 9px; padding-bottom: 1px; border: 0; background: none; color: var(--c-muted); font-size: 11px; font-weight: 400; letter-spacing: .06em; text-align: left; text-transform: uppercase; }
+.action-cols__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.action-cols__levels { display: inline-flex; flex-wrap: wrap; gap: 3px; letter-spacing: 0; text-transform: none; }
+.action-cols__sub { line-height: 1.35; }
+.action-cols__damage, .action-cols__hit { font-size: 14px; }
+.action-cols__save { color: var(--c-text); }
+.conc-mark { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border: 1px solid currentColor; border-radius: 50%; font-size: 10px; line-height: 1; vertical-align: 1px; }
+.action-cols__reach { width: 11.5%; }
 .action-cols__tool { width: 78px; }
-.action-cols__uses { width: 32%; }
+.action-cols__uses { width: 24.5%; }
 .action-cols--edit .action-cols__hide { text-align: right; }
 /* Markers have no text, so a box in the cell centres them with the names of the pools and the "Cast" button. */
 .action-cols__box { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; justify-content: flex-end; text-align: right; }
@@ -1587,6 +1597,11 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .action-cols .action-cols__standard td { padding-top: 6px; padding-bottom: 6px; }
 .action-cols .action-cols__standard:hover td { background: none; }
 .action-cols__standard .chips { align-items: center; }
+.action-cols__standard .class-dice { margin-top: 0; }
+.chip--more { border-style: dashed; color: var(--c-link); }
+/* The spell slots above the groups. */
+.slot-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-bottom: 12px; }
+.slot-line__one { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 /* What is used in this turn. The three switches stay together, and "New turn" stands at the end of the line. */
 .actions-used { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin-bottom: 10px; }
 .actions-used__set, .actions-used__switches { display: inline-flex; align-items: center; gap: 6px; }
@@ -1608,18 +1623,24 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .actions-panel__note { margin: 0 0 6px; }
 .actions-add .actions-add__feature { flex: 1 1 180px; min-width: 0; }
 .actions-hidden .chip { white-space: normal; text-align: left; }
-/* On a phone the name column is too narrow for more columns, so where a row comes from and its counter stand below its name. */
+/* On a phone a row has two lines: the name with the button, and below them the to-hit value, the damage and the range. */
 @media (max-width: 520px) {
-	.action-cols tbody, .action-cols .action-cols__group, .action-cols .action-cols__group th, .action-cols .action-cols__standard, .action-cols .action-cols__standard td { display: block; }
+	.action-cols tbody, .action-cols tr:not(.action-cols__row), .action-cols tr:not(.action-cols__row) > :is(th, td) { display: block; }
 	.action-cols colgroup { display: none; }
-	.action-cols__type > tr.action-cols__row:not(.action-cols__group) > td:first-child { box-shadow: none; padding-left: 0; }
-	.action-cols .action-cols__row { box-shadow: inset 4px 0 0 var(--type); display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; padding: 3px 0 3px 14px; border-bottom: 1px solid var(--c-border-row); }
-	.action-cols .action-cols__row td { grid-column: 1; padding-top: 0; padding-bottom: 0; border-bottom: 0; }
-	.action-cols .action-cols__row .action-cols__use { grid-column: 1 / span 2; }
-	.action-cols .action-cols__row .action-cols__use:empty { display: none; }
-	.action-cols__box { justify-content: flex-start; text-align: left; margin-top: 3px; }
-	.action-use { justify-content: flex-start; }
-	.action-cols .action-cols__row .action-cols__hide { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+	.action-cols .action-cols__row { display: grid; grid-template-columns: minmax(56px, auto) minmax(0, 1fr) auto auto; gap: 2px 10px; padding: 6px 4px 6px 14px; border-bottom: 1px solid var(--c-border-row); box-shadow: inset 4px 0 0 var(--type); }
+	.action-cols__type > .action-cols__row:not(.action-cols__group) > td { align-self: center; padding: 0; border: 0; box-shadow: none; }
+	.action-cols .action-cols__row > td:empty { display: none; }
+	.action-cols .action-cols__row > .action-cols__name { grid-area: 1 / 1 / 2 / 4; }
+	.action-cols .action-cols__row > .action-cols__use { grid-area: 1 / 4; }
+	.action-cols .action-cols__row > .action-cols__use:not(.action-cols__use--wide) .action-use > .muted { display: none; }
+	.action-cols .action-cols__row > .action-cols__use--wide { grid-area: 3 / 1 / 4 / 5; }
+	.action-cols__use--wide .action-cols__box { justify-content: flex-start; text-align: left; }
+	.action-cols .action-cols__row > .action-cols__hit { grid-area: 2 / 1; }
+	.action-cols .action-cols__row > .action-cols__damage { grid-area: 2 / 2; }
+	.action-cols .action-cols__row > .action-cols__range { grid-area: 2 / 3 / 3 / 5; text-align: right; }
+	.action-cols--edit .action-cols__row { grid-template-columns: minmax(56px, auto) minmax(0, 1fr) auto auto auto; }
+	.action-cols .action-cols__row .action-cols__hide { grid-area: 1 / 5; }
+	.action-cols--edit .action-cols__row > .action-cols__range { grid-column-end: 6; }
 }
 @media (max-width: 520px) {
 	.attack-cols__name { width: 31%; }

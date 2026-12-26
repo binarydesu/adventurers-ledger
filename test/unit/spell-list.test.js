@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers.mjs";
 import {classFeatureId, parseClassFeatureRef} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {allowsSlots, castingTimes, grantUsage, parseAttachedSpells, prepareRule, sheetSpells, spellBoxes, preparableSpells} from "../../shared/engine/spell-list.js";
+import {allowsSlots, castingTimes, grantUsage, itemSpellNumbers, parseAttachedSpells, prepareRule, sheetSpells, spellBoxes, preparableSpells} from "../../shared/engine/spell-list.js";
 import {castChoices, defaultChoice} from "../../shared/engine/casting.js";
 import {togglePrepared} from "../../shared/engine/decisions.js";
 import {makeSourceFilter} from "../../shared/engine/sources.js";
@@ -519,4 +519,14 @@ test("always prepared spells of a subclass come with the slots of the class, als
 	assert.deepEqual(always(bySlot, 5, pact), highest(2));
 	// A class level in the data is the rule of the subclass, so the slots do not count there.
 	assert.deepEqual(always({prepared: {3: ["bolt|tst", "burst|tst"]}}, 4, pact).spells, [1, 2]);
+});
+
+test("the text of an item gives the numbers of its spells", () => {
+	assert.deepEqual(itemSpellNumbers(["You cast it (save {@dc 15}) from the wand."]), {dc: 15});
+	assert.deepEqual(itemSpellNumbers([{type: "entries", entries: ["You cast it ({@hit 5} to hit)."]}]), {attack: 5});
+	assert.deepEqual(itemSpellNumbers(["You cast it, using your spell save DC."]), {own: true});
+	// Two numbers: the text does not say which spell has which. A check is no save.
+	assert.deepEqual(itemSpellNumbers(["One (save {@dc 15}).", "Two (save {@dc 17})."]), {});
+	assert.deepEqual(itemSpellNumbers(["Make a {@dc 12} check."]), {});
+	for (const bad of [null, 5, {a: {b: null}}]) assert.deepEqual(itemSpellNumbers(bad), {});
 });

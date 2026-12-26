@@ -11,7 +11,7 @@ import {AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXT
 import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems, meleeOnlyMastery, isRangedWeapon, attunementLimit, itemLabel} from "./items.js";
 import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js";
 import {pointPool} from "./spell-points.js";
-import {allowsSlots, grantUsage, parseAttachedSpells, prepareRule, ritualRule, spellBlockLabel} from "./spell-list.js";
+import {allowsSlots, grantUsage, itemSpellNumbers, parseAttachedSpells, prepareRule, ritualRule, spellBlockLabel} from "./spell-list.js";
 import {classDice} from "./class-dice.js";
 import {settleVariant, speciesTraits, traitOptions, speciesVariants, withoutVariantOptions, variantOfOptions} from "./species.js";
 import {abilityMaximum, fixedValues, sentences, textGrants} from "./text-grants.js";
@@ -1848,7 +1848,7 @@ export class Evaluation {
 		for (const {entry, item, active} of this.inventory) {
 			if (!active) continue;
 			for (const f of ["resist", "immune", "conditionImmune"]) if (Array.isArray(item[f])) item[f].forEach(v => typeof v === "string" && this[f].add(lc(v)));
-			if (item.attachedSpells) this.itemSpells.push({item: itemLabel(item), entryId: entry.id, ...parseAttachedSpells(item.attachedSpells)});
+			if (item.attachedSpells) this.itemSpells.push({item: itemLabel(item), entryId: entry.id, numbers: itemSpellNumbers(item.entries), ...parseAttachedSpells(item.attachedSpells)});
 		}
 	}
 
@@ -2533,10 +2533,12 @@ export class Evaluation {
 		const counterIds = freeUseCounters(this.spellGrants);
 		const other = this.spellGrants.filter(g => g.kind !== "expanded" && !(boxed.has(g.alwaysPreparedClass) && (g.kind === "prepared" || g.kind === "known")))
 			.map(g => ({key: g.key, name: g.name, source: g.source, kind: g.kind, uses: g.uses || null, origin: g.origin, minLevel: g.minLevel, ...(g.slots && hasSlots ? {slots: true} : {}), ...(counterIds.has(g) ? {counterId: counterIds.get(g)} : {}), ...spellStats(g.ability)}));
-		const itemSpells = this.itemSpells.flatMap(({item, entryId, ability, spells}) => spells.map(spell => {
+		// An item can use the numbers of its caster. With two caster classes, the text does not say which one.
+		const statsOf = ({ability, numbers: {own, ...fixed}}) => ({...spellStats(ability || (own && blocks.length === 1 ? blocks[0].ability : null)), ...(ability ? {} : fixed)});
+		const itemSpells = this.itemSpells.flatMap(({item, entryId, spells, ...by}) => spells.map(spell => {
 			const {ent, key, name, source} = this.findSpell(spell.uid);
 			if (!ent) this.missingSpell({key, name, source, origin: {type: "item", name: item}, usage: spell.usage});
-			return ent ? {key, name, source, usage: spell.usage, castLevel: spell.castLevel, origin: {type: "item", name: item, entryId}, ...spellStats(ability)} : null;
+			return ent ? {key, name, source, usage: spell.usage, castLevel: spell.castLevel, origin: {type: "item", name: item, entryId}, ...statsOf(by)} : null;
 		}).filter(Boolean));
 		return {
 			classes: blocks, slots, pact,
@@ -2634,6 +2636,7 @@ export class Evaluation {
 		const customDmg = sumArr(this.customMods("damage"));
 		const lightWeapons = this.inventory.filter(i => i.entry.equipped && isWeapon(i.item) && propertyCodes(i.item).includes("L") && (this.ruleset === "2024" || itemTypeCode(i.item) === "M"));
 		const twoWeaponFighting = this.named.some(n => lc(n.name) === "two-weapon fighting");
+		const longLimbs = this.named.some(n => lc(n.name) === "long-limbed") ? 5 : 0;
 		const weapons = this.inventory.filter(i => isWeapon(i.item) && (i.entry.equipped || !this.inventory.some(x => x.entry.equipped && isWeapon(x.item))));
 		for (const {entry, item, active} of weapons) {
 			const props = propertyCodes(item);
@@ -2670,6 +2673,7 @@ export class Evaluation {
 					? withMod(die, dmgBonus - (twoWeaponFighting ? 0 : Math.max(0, this.mod[ab]))) : null,
 				damageType: item.dmgType || null,
 				range: item.range || null,
+				reach: ranged ? null : (props.includes("R") ? 10 : 5) + longLimbs,
 				properties: props,
 				mastery,
 				duelingApplies: dueling && !ranged && !props.includes("2H"),
@@ -2683,7 +2687,7 @@ export class Evaluation {
 		const uab = (martialArts || natural?.dex) && this.mod.dex > this.mod.str ? "dex" : "str";
 		const udie = [martialArts, natural?.die].filter(Boolean).sort((a, b) => dieFaces(b) - dieFaces(a))[0] || null;
 		const unarmedHit = this.mod[uab] + this.pb + customAtk;
-		out.push({id: "unarmed", name: "Unarmed Strike", ability: uab, proficient: true, toHit: unarmedHit, ...this.withDie("toHitDice", unarmedHit, {bonus: this.pb, times: 1}), damage: udie ? withMod(udie, this.mod[uab] + customDmg) : String(Math.max(1, 1 + this.mod.str + customDmg)), damageType: "B", properties: [], mastery: [], unarmed: true});
+		out.push({id: "unarmed", name: "Unarmed Strike", ability: uab, proficient: true, toHit: unarmedHit, ...this.withDie("toHitDice", unarmedHit, {bonus: this.pb, times: 1}), damage: udie ? withMod(udie, this.mod[uab] + customDmg) : String(Math.max(1, 1 + this.mod.str + customDmg)), damageType: "B", reach: 5 + longLimbs, properties: [], mastery: [], unarmed: true});
 		return out;
 	}
 

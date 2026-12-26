@@ -4,6 +4,7 @@
 // one by hand. The data is untrusted, so the walk and the length of every pattern test have limits.
 import {stripTags} from "../util.js";
 import {countersNamed} from "./counters.js";
+import {spellRolls} from "./casting.js";
 import {castingTimes, spellBoxes} from "./spell-list.js";
 
 /** "other" is for the rows that a player adds, such as Action Surge. The text never gives it. */
@@ -162,12 +163,11 @@ export function actionItems (inventory, ruleset = "2024") {
 // -------------------------------------------------------------------------------------------------
 // Spells
 
-const QUICK = new Set(["bonus", "reaction"]);
+const TURN = new Set(["action", "bonus", "reaction"]);
 
 /**
- * The spells of the Spells tab that cost a bonus action or a reaction, and the spells of items that cost an action.
- * Other spells that cost an action are too many for this list, and the Spells tab has them. `result` needs the
- * spellcasting of the sheet and the pools.
+ * The spells of the Spells tab that cost an action, a bonus action or a reaction: cantrips first, then by level and
+ * by name. `result` needs the spellcasting of the sheet and the pools.
  */
 export function spellActions (result, idx) {
 	const {boxes, other} = spellBoxes(result, idx);
@@ -178,7 +178,7 @@ export function spellActions (result, idx) {
 			if (spellRow.from?.type === "spellbook") continue;
 			const sp = idx.spells.get(spellRow.key);
 			for (const {type} of castingTimes(sp)) {
-				if (!QUICK.has(type) && !(type === "action" && spellRow.from?.type === "item")) continue;
+				if (!TURN.has(type)) continue;
 				const id = `spell:${spellRow.key}|${lc(spellRow.from?.type)}|${lc(spellRow.from?.name)}|${type}`;
 				if (rows.has(id)) continue;
 				const when = sp.time.find(t => t?.unit === type)?.condition;
@@ -190,8 +190,56 @@ export function spellActions (result, idx) {
 	return [...rows.values()].sort((a, b) => a.spell.level - b.spell.level || a.name.localeCompare(b.name));
 }
 
+const SHORT_ABILITY = new Map([["strength", "str"], ["dexterity", "dex"], ["constitution", "con"], ["intelligence", "int"], ["wisdom", "wis"], ["charisma", "cha"]]);
+const texts = list => (Array.isArray(list) ? list : []).filter(x => typeof x === "string").map(lc);
+
+/**
+ * The values of a spell row: the spell attack, the save, and the dice for damage and healing at the lowest level of the
+ * spell. `kinds` says what the spell does where its text has no dice, such as "cold" or "heal". `cast`: a roll needs
+ * the dialog "Cast" first, because the spell has a cost. `row` tells whether there is a value to show at all.
+ */
+export function spellValues (spell, listRow, {characterLevel = 1, mod = {}} = {}) {
+	const attack = Boolean(spell.spellAttack?.length) && listRow.attack != null ? listRow.attackDice ?? listRow.attack : null;
+	const abilities = [...new Set(texts(spell.savingThrow).map(a => SHORT_ABILITY.get(a)).filter(Boolean))];
+	const slotLevel = listRow.castLevel || spell.level;
+	const types = texts(spell.damageInflict);
+	const rolls = spellRolls(spell, {slotLevel, characterLevel, abilityMod: listRow.ability ? mod[listRow.ability] : null}).rolls.filter(r => r.kind !== "other")
+		.map(r => (r.kind === "damage" && !r.type && types.length === 1 ? {...r, type: types[0]} : r));
+	const kinds = rolls.length ? [] : [...types, ...(spell.miscTags?.includes?.("HL") ? ["heal"] : [])];
+	return {attack, save: abilities.length ? {abilities, dc: listRow.dc ?? null} : null, rolls, kinds, cast: Boolean(spell.level || listRow.charges?.length), row: attack != null || abilities.length > 0 || rolls.length > 0 || kinds.length > 0};
+}
+
+// -------------------------------------------------------------------------------------------------
+// Weapons
+
+/** An attack as a row of the action list. The player hides it like a feature. */
+const attackRow = attack => ({id: `attack:${attack.id}`, type: "action", name: attack.name, attack});
+
+/** The attacks of a sheet as rows: {rows, hidden}. A hidden attack is hidden in the action list only. */
+export function attackRows (attacks, own) {
+	const hidden = new Set(own?.hidden || []);
+	const all = (attacks || []).map(attackRow);
+	return {rows: all.filter(row => !hidden.has(row.id)), hidden: all.filter(row => hidden.has(row.id))};
+}
+
 // -------------------------------------------------------------------------------------------------
 // Standard actions
+
+/** The standard actions that most turns need. The others wait behind a button. */
+const COMMON = new Set(["dash", "disengage", "dodge", "help", "hide", "ready", "search"]);
+/** Fewer others than this are no reason for a button. */
+const FEW = 3;
+
+/**
+ * The standard actions of one group: {common, more}. "Attack" and "Magic" say nothing beside a list of the weapons and
+ * the spells.
+ */
+export function splitStandard (list, {weapons = false, spells = false} = {}) {
+	const useful = list.filter(a => !(weapons && lc(a.name) === "attack") && !(spells && ["magic", "cast a spell"].includes(lc(a.name))));
+	const common = useful.filter(a => COMMON.has(lc(a.name)));
+	const more = useful.filter(a => !common.includes(a));
+	return common.length && more.length >= FEW ? {common, more} : {common: useful, more: []};
+}
 
 /** What every character can do, from the core book of the ruleset. */
 export function standardActions (actions, ruleset) {
@@ -257,10 +305,8 @@ export function actionList (sources, own, expand = null, spells = []) {
 		if (!source || byKey.has(key)) continue;
 		byKey.set(key, rowOf(source, id, key, type, null, source.entries, true));
 	}
-	// An item whose text gives an action has its row already, so its spells that cost an action add nothing.
-	const items = new Set([...byKey.values()].filter(row => row.origin?.type === "item" && row.type === "action").map(row => row.origin.name));
 	const hidden = new Set(own?.hidden || []);
-	const all = [...byKey.values(), ...spells.filter(row => !(row.type === "action" && items.has(row.origin.name)))];
+	const all = [...byKey.values(), ...spells];
 	return {rows: all.filter(row => !hidden.has(row.id)), hidden: all.filter(row => hidden.has(row.id))};
 }
 

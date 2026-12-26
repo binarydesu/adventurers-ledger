@@ -34,6 +34,11 @@ export function spellRange (sp) {
 	return `${d.amount} ${d.type}`;
 }
 
+/** The range of a spell in the short form of a table: "60 ft." or "Self, 15 ft. cone". */
+export function spellRangeShort (sp) {
+	return spellRange(sp).replace(/ feet$/, " ft.").replace(/ miles?$/, " mi.").replace(/^Self \((\d+)-foot (.*)\)$/, "Self, $1 ft. $2") || "—";
+}
+
 export function spellComponents (sp) {
 	const c = sp.components || {};
 	const parts = [];

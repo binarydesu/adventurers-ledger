@@ -7,6 +7,7 @@
 - The lists have the filters of 5etools. The shop has a bar for the lowest and the highest price.
 - The starting equipment uses the tool that you chose before, and does not ask for it again.
 - You can discard a character that you just make.
+- The box "Actions" has the weapons, the spells and the features of a turn in one list.
 - When you look at a class in the list, the bar at the bottom has the button to select it.
 - The DM opens the stat block of a monster in the initiative.
 - The DM rolls in secret, and can show a roll to the players later.
@@ -71,6 +72,9 @@
 
 **Changed**
 
+- The box "Attacks" is now a part of the box "Actions". Each group (action, bonus action, reaction) has its weapons, its spells and its features, with the to-hit value or the save, the damage and the range in the same columns. Spells that cost an action are in the list too. The other spells are buttons in one line. A cantrip rolls with one click. A spell with a level opens "Cast".
+- The box "Actions" shows the spell slots, the pact slots or the spell points, as on the tab "Spells". The first standard actions show at once, and the rare ones after a click. "Edit" can also hide weapons and spells. A group with many spells has buttons for the spell levels.
+- A spell of an item shows the save DC or the attack bonus that the text of the item names.
 - You can close the messages above the page. "Long rest taken" with "Undo the rest" goes by itself after one minute, and a call of the DM for a rest after one hour.
 - With the 2024 rules, a tool that you chose as a proficiency is in the starting equipment of the same class or background. With the 2014 rules, the list starts with this tool. "Quick build" and "Random" do the same.
 - A click in the list of classes, backgrounds or species only shows the entry. The bar at the bottom now says at once that it is not selected yet, and has a button to select it in the place of "Next". The button "Select" beside the text is gone, and "Compare" is in the bar too. When another entry is selected already, "Keep" goes back to it.

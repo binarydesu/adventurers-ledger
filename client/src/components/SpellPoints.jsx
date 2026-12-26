@@ -1,16 +1,16 @@
 // The pool of the variant "spell points" on the Spells tab: the counter, and one row for each level of a slot. A cast
 // spends points by itself. The buttons are for features that use a spell slot or give one back.
 import {useT} from "../i18n/index.js";
-import {Counter} from "./Counter.jsx";
+import {PointCounter} from "./SpellSlots.jsx";
 import {spellLevelLabel} from "../lib/format.js";
-import {HIGH_LEVEL, canMakeSlot, canReturnSlot, makeSlot, pointCost, returnSlot, setPoints, spentPoints} from "@shared/engine/spell-points.js";
+import {HIGH_LEVEL, canMakeSlot, canReturnSlot, makeSlot, pointCost, returnSlot, spentPoints} from "@shared/engine/spell-points.js";
 
 export function SpellPoints ({casting, state, setState}) {
 	const t = useT();
 	const {slots, points} = casting;
-	const {used, high, left} = spentPoints(state, slots);
+	const {high, left} = spentPoints(state, slots);
 	return <div className="panel spell-pool" data-testid="spell-points">
-		<div className="panel__head"><h3 className="panel__title">{t("points.title")}</h3><Counter max={points.max} used={used} meter label={t("points.title")} onSet={v => setState(s => setPoints(s, slots, v))} /></div>
+		<div className="panel__head"><h3 className="panel__title">{t("points.title")}</h3><PointCounter casting={casting} state={state} setState={setState} /></div>
 		<div className="panel__body">
 			<p className="small muted">{t("points.hint")}{points.level >= HIGH_LEVEL ? ` ${t("points.hintHigh", {level: HIGH_LEVEL})}` : ""}</p>
 			<ul className="list-plain spell-points">{Array.from({length: points.level}, (_, i) => i + 1).map(level => {
