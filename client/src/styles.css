@@ -1487,6 +1487,66 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 	.modal--picker .flist__pills { display: none; }
 }
 
+/* --- NPCs of the DM (Npcs.jsx, NpcForm.jsx) --- */
+.npcs { margin-bottom: 14px; }
+.npcs__find { min-width: 0; }
+.npcs__table { table-layout: fixed; }
+.npcs__table td { overflow-wrap: anywhere; }
+.npcs__table .rd__ref { text-align: left; padding: 2px 0; }
+.npcs__number { width: 54px; }
+.npcs__tools { width: 92px; }
+.npcs__type { display: block; }
+.npcs__buttons { display: flex; gap: 6px; justify-content: flex-end; }
+/* The form and the stat block scroll on their own, and the buttons below them stay in sight. */
+.modal--npc { width: min(1180px, 100%); height: calc(100vh - 80px); height: calc(100dvh - 80px); max-height: 1000px; }
+.modal--npc .modal__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 410px); padding: 0; overflow: hidden; }
+.npc-form, .npc-stat { overflow-y: auto; min-height: 0; padding: 10px 12px; }
+.npc-stat { border-left: 1px solid var(--c-border); background: var(--c-bg-alt); }
+.npc-stat .stats { font-size: 13px; }
+.npc-stat .ability-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.npc-form[hidden], .npc-stat[hidden] { display: none; }
+.npc-group { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
+.npc-group > legend { width: 100%; padding: 0 0 2px; margin-bottom: 8px; border-bottom: 1px solid var(--c-statblock); font-family: var(--font-name); font-variant: small-caps; font-size: 17px; color: var(--c-name); }
+.npc-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 10px; align-items: start; }
+.npc-fields--short { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.npc-fields :is(input[type="text"], select), .npc-entry__body input[type="text"] { width: 100%; }
+.npc-wide { grid-column: span 2; min-width: 0; }
+.npc-most { grid-column: span 3; }
+.npc-full { grid-column: 1 / -1; }
+.npc-check { display: flex; align-items: center; gap: 6px; font-weight: 400; margin-top: 22px; }
+.npc-origin { margin: 0; }
+.npc-abilities { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.npc-abilities .ability-box { display: flex; flex-direction: column; gap: 3px; }
+.npc-abilities input { padding: 5px 2px; }
+.npc-skills { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.npc-skill { display: inline-flex; align-items: center; gap: 5px; }
+.npc-skill input { width: 56px; text-align: center; }
+.npc-entries { margin: 0 0 8px; }
+.npc-entries > .npc-entry { display: block; padding: 0; border: 1px solid var(--c-border-row); border-radius: 4px; margin-bottom: 4px; }
+.npc-entry__head { display: block; width: 100%; min-height: 32px; padding: 5px 8px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.npc-entry__head[aria-expanded="true"] { white-space: normal; overflow-wrap: anywhere; }
+.npc-entry__body { padding: 4px 8px 8px; }
+.npc-entry > .field-error { padding: 0 8px; }
+.npc-state { flex: 1; }
+.npc-failed { flex: 1 1 100%; margin: 0; }
+.npc-failed .row { margin-top: 6px; }
+@media (max-width: 800px) {
+	.modal-back--npc { padding: 8px; }
+	.modal--npc { height: calc(100vh - 16px); height: calc(100dvh - 16px); max-height: none; }
+	.modal--npc .modal__body { grid-template-columns: minmax(0, 1fr); }
+	.npc-stat { border-left: 0; background: none; }
+}
+@media (max-width: 520px) {
+	.npcs__number { width: 38px; }
+	.npc-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.npc-most { grid-column: 1 / -1; }
+	.npc-fields--short, .npc-abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+	.npc-stat .ability-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 370px) {
+	.npcs__table :is(col, th, td):nth-child(n + 3):nth-child(-n + 4) { display: none; }
+}
+
 /* --- Coins (Coins.jsx) --- */
 .coin { display: inline-block; vertical-align: -3px; flex: none; }
 .money { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; }

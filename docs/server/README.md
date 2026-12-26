@@ -20,7 +20,7 @@ The Dungeon Master (DM) sees the party live and runs initiative. The app install
   cannot read or apply in a file.
 - Homebrew browser, like the one on 5etools: search and filter the public 5etools homebrew repository,
   read the details, and load a file (and the files it needs) with one click.
-- Backup and restore in the admin page: one file with accounts, characters, parties and homebrew, without
+- Backup and restore in the admin page: one file with accounts, characters, parties, homebrew and NPCs, without
   secrets. A restore shows a preview first and saves the current data before it writes.
 - Tools page with a name generator and a backstory generator.
 - Links from an entry to the same entry on your own 5etools website.

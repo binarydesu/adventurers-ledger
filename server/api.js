@@ -20,6 +20,7 @@ import {registerNotes} from "./notes.js";
 import {registerTreasury} from "./treasury.js";
 import {registerLoot} from "./loot.js";
 import {registerEncounters} from "./encounters.js";
+import {registerNpcs} from "./npcs.js";
 import {websiteOfSource, cleanWebsiteUrl} from "./website.js";
 import {registerBackupApi} from "./backup-api.js";
 
@@ -1157,6 +1158,7 @@ export function registerApi (router, deps) {
 	registerTreasury(router, deps, {requireUser, getParty, limit, publishCharacter, setData});
 	registerLoot(router, deps, {requireUser, getParty, limit});
 	registerEncounters(router, deps, {requireUser, getParty, limit});
+	registerNpcs(router, deps, {requireUser, limit});
 	registerBackupApi(router, deps);
 
 	// Validation errors from shared/character.js map to 400.

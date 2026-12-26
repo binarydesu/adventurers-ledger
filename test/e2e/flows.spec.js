@@ -2691,6 +2691,108 @@ test("encounters: suggest monsters, read the difficulty, keep loot, and send the
 	await expect(card).toHaveCount(0);
 });
 
+test("NPCs: the DM copies a monster, changes the copy, and does not lose a change", async ({browser}) => {
+	const npcs = page.getByRole("region", {name: "NPCs", exact: true});
+	const form = page.locator(".modal--npc");
+	const save = form.getByRole("button", {name: "Save", exact: true});
+	const prepare = async () => {
+		await page.goto("/#/parties");
+		await page.getByRole("link", {name: "Friday Group"}).click();
+		await partyPage("Prepare").click();
+	};
+	await prepare();
+	await expect(npcs).toContainText("you find them in each of your parties");
+	await expect(npcs).toContainText("No NPCs yet");
+	await npcs.getByRole("button", {name: "New NPC"}).click();
+	const picker = page.getByRole("dialog", {name: "New NPC: choose the monster to copy"});
+	await picker.getByPlaceholder("Search monsters...").fill("test goblin");
+	await picker.locator("tr", {hasText: "Test Goblin"}).first().getByRole("button", {name: "Copy"}).click();
+
+	// The stat block beside the form follows each key.
+	const stat = form.locator(".npc-stat");
+	await expect(form.getByLabel("Name", {exact: true})).toHaveValue("Test Goblin");
+	await form.getByLabel("Name", {exact: true}).fill("Snik the Sly");
+	await form.getByLabel("Private note").fill("Works for the mayor");
+	await form.getByLabel("DEX", {exact: true}).fill("18");
+	await form.getByLabel("Armor class", {exact: true}).fill("17 (chain mail)");
+	await form.getByLabel("Add a skill").selectOption("arcana");
+	await expect(stat).toContainText("Snik the Sly");
+	await expect(stat).toContainText("17 (chain mail)");
+	await expect(stat).toContainText("Arcana +");
+	await expect(stat).not.toContainText("mayor");
+	await form.getByRole("button", {name: "Add a trait"}).click();
+	await expect(form.locator(".npc-entry").getByLabel("Name", {exact: true})).toBeFocused();
+	await page.keyboard.type("Sneaky");
+	await form.getByLabel("Text", {exact: true}).fill("Deals [2d6] extra damage.");
+	await expect(stat.getByRole("button", {name: "2d6"})).toBeVisible();
+
+	// A wrong field stops the save, and the message is at the field.
+	await form.getByLabel("Hit points", {exact: true}).fill("many");
+	await save.click();
+	await expect(form.locator(".field", {hasText: "Hit points"}).getByText("must be a whole number")).toBeVisible();
+	await expect(form.getByLabel("Hit points", {exact: true})).toBeFocused();
+	await form.getByLabel("Hit points", {exact: true}).fill("31");
+	await page.keyboard.press("Enter"); // Enter saves
+	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
+
+	// "Back", Escape and a reload do not lose a change.
+	await form.getByLabel("STR", {exact: true}).fill("19");
+	const question = page.getByRole("dialog", {name: "Discard the changes"});
+	await page.evaluate(() => window.history.back());
+	await question.getByRole("button", {name: "Cancel"}).click();
+	await expect(partyPage("Prepare")).toHaveAttribute("aria-current", "page");
+	await expect(form.getByLabel("STR", {exact: true})).toHaveValue("19");
+	await page.keyboard.press("Escape");
+	await expect(question).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(question).toHaveCount(0);
+
+	// A second tab saves first. Then this tab does not overwrite it, and can keep its own state as a new NPC.
+	const context = await browser.newContext({storageState: await page.context().storageState()});
+	const other = await context.newPage();
+	await other.goto(page.url());
+	await other.getByRole("region", {name: "NPCs", exact: true}).getByRole("button", {name: "Snik the Sly", exact: true}).click();
+	await other.locator(".modal--npc").getByLabel("Name", {exact: true}).fill("Snik the Second");
+	await other.locator(".modal--npc").getByRole("button", {name: "Save", exact: true}).click();
+	await expect(other.locator(".modal--npc").getByText("Saved", {exact: true})).toBeVisible();
+	await context.close();
+	await save.click();
+	await expect(form.getByRole("alert")).toContainText("changed in another tab");
+	await form.getByRole("button", {name: "Save as a new NPC"}).click();
+	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(form).toHaveCount(0);
+	const row = name => npcs.locator("tbody tr").filter({has: page.getByRole("button", {name, exact: true})});
+	await expect(npcs.locator("tbody tr")).toHaveCount(2);
+	await expect(row("Snik the Sly")).toContainText("31");
+
+	await npcs.getByRole("button", {name: "Duplicate Snik the Sly"}).click();
+	await expect(row("Snik the Sly (2)")).toBeVisible();
+	await npcs.getByRole("button", {name: "Delete Snik the Sly", exact: true}).click();
+	await page.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
+	await expect(row("Snik the Sly")).toHaveCount(0);
+	await npcs.getByRole("button", {name: "Snik the Sly (2)", exact: true}).click();
+	await expect(form.getByLabel("Private note")).toHaveValue("Works for the mayor");
+	await expect(form.locator(".npc-entry", {hasText: "Sneaky"})).toContainText("Deals [2d6] extra damage.");
+	// Without a change, a link closes the form and no question comes.
+	await page.evaluate(() => window.history.back());
+	await expect(form).toHaveCount(0);
+	await expect(question).toHaveCount(0);
+
+	// A long list has a search.
+	await page.evaluate(async () => {
+		for (let i = 1; i <= 8; i++) await fetch("/api/npcs", {method: "POST", headers: {"X-Requested-With": "ledger", "Content-Type": "application/json"}, body: JSON.stringify({data: {name: `Guard ${i}`}})});
+	});
+	await prepare();
+	await page.reload();
+	await npcs.getByRole("searchbox", {name: "Search NPCs..."}).fill("guard 7");
+	await expect(npcs.locator("tbody tr")).toHaveCount(1);
+	await page.evaluate(async () => {
+		const headers = {"X-Requested-With": "ledger"};
+		for (const {id} of (await (await fetch("/api/npcs", {headers})).json()).npcs) await fetch(`/api/npcs/${id}`, {method: "DELETE", headers});
+	});
+});
+
 test("loot drops and the shop: a player sees neither, and a dropped bag opens in the treasury", async ({browser}) => {
 	// A second account, for a player. The temporary password and the new one exist only in this test.
 	await page.goto("/#/users");

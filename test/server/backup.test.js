@@ -154,7 +154,7 @@ test("the bundle has the documented shape and counts", async () => {
 	assert.equal(b.passwordHashes, false);
 	assert.match(b.createdAt, /^\d{4}-\d\d-\d\dT/);
 	assert.match(b.appVersion, /^\d+\.\d+\.\d+/);
-	assert.deepEqual(b.counts, {users: 3, characters: 2, parties: 1, homebrew: 1});
+	assert.deepEqual(b.counts, {users: 3, characters: 2, parties: 1, homebrew: 1, npcs: 0});
 	assert.equal(b.sha256, sha(JSON.stringify(b.data)));
 	assert.deepEqual(Object.keys(b.data).sort(), ["characters", "homebrew", "parties", "settings", "users"]);
 	assert.deepEqual(b.data.settings, {contentPolicy: {mode: "blacklist", sources: ["UA2099"], entities: []}});

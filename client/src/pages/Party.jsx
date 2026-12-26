@@ -25,6 +25,7 @@ import {CharPortrait} from "./Roster.jsx";
 import {Treasury} from "../components/Treasury.jsx";
 import {LootDrops} from "../components/LootDrops.jsx";
 import {Encounters} from "../components/Encounters.jsx";
+import {Npcs} from "../components/Npcs.jsx";
 import {LevelsDialog, isGated} from "../components/Levels.jsx";
 import {restTime} from "../components/RestDialog.jsx";
 import {SourcePicker} from "../components/SourcePicker.jsx";
@@ -321,6 +322,7 @@ export function PartyPage ({id, view}) {
 				setOpenedDrop({id: dropId});
 				if (show) lootRef.current?.scrollIntoView({block: "start"});
 			}} />
+			<Npcs party={party} active={view === "prepare"} />
 			<div ref={lootRef} className="party-loot"><LootDrops party={party} onTreasury={showTreasury} onDrops={setDrops} opened={openedDrop} /></div>
 		</div></ErrorBoundary> : null}
 		{levels ? <LevelsDialog party={party} onParty={setParty} onClose={() => setLevels(false)} /> : null}

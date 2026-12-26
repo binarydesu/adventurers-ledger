@@ -113,6 +113,7 @@ Increase `SCHEMA_VERSION` and use `migrate` only when an existing field changes 
 1. Set it in a route of `server/api.js`, and add it to `partyView` when a page needs it.
 2. Decide if a backup has it. If yes, add it to `partyContent` in `server/backup-party.js`, and to `CONTENT` in `client/src/backend/static/ledger.js`. A key or a secret never goes into a backup.
 3. Test it in `test/server/backup.test.js` and `test/unit/party-backup.test.js`.
+4. A new kind of document that belongs to a DM and to no party needs a line in `shared/dm-docs.js`. Then both backups have it. It also needs its routes, as in `server/npcs.js`, and a name in `BackupPanel.jsx` and `LocalBackup.jsx`.
 
 ### A new route of the API
 
