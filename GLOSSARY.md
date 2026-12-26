@@ -44,6 +44,10 @@ _Avoid_: setting, rules version (this is 2014 or 2024)
 A limited number of uses that a character spends and gets back, for example rages, the charges of a wand or the free use of a spell. Spell slots and hit dice are no **Counters**.
 _Avoid_: resource (the heading in the app and the stored field names keep this word)
 
+**Mode**:
+What a player picks for a feature during play and can change again, for example the model of an armor. It is a part of the play state. A **Mode** is not a **Decision**.
+_Avoid_: pick, stance, form
+
 **Encounter**:
 A fight that the DM prepares: monsters with their numbers, the characters that take part, and a note.
 _Avoid_: battle, combat
