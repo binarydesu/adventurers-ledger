@@ -1,5 +1,5 @@
 import {useApp} from "./lib/app.jsx";
-import {useRoute, navigate} from "./lib/router.js";
+import {PARTY_VIEWS, useRoute, navigate} from "./lib/router.js";
 import {post} from "./lib/api.js";
 import {HOSTED, IN_SITE, STATIC} from "./lib/edition.js";
 import {useT} from "./i18n/index.js";
@@ -18,9 +18,7 @@ import {SheetPage} from "./pages/Sheet.jsx";
 import {LevelUpPage} from "./pages/LevelUp.jsx";
 import {PlanPage} from "./pages/Plan.jsx";
 import {PrintPage} from "./pages/Print.jsx";
-import {PartiesPage, PartyPage, PartySettingsPage} from "./pages/Party.jsx";
-import {PartyNotesPage} from "./pages/PartyNotes.jsx";
-import {InitiativePage} from "./pages/Initiative.jsx";
+import {PartiesPage, PartyPage} from "./pages/Party.jsx";
 import {HomebrewPage} from "./pages/Homebrew.jsx";
 import {ToolsPage} from "./pages/Tools.jsx";
 import {AdminPage, DataSourceForm} from "./pages/Admin.jsx";
@@ -34,7 +32,8 @@ function Nav ({route}) {
 	const t = useT();
 	const {session, reloadSession, night, setNight, setDiceOpen, diceOpen, setIdx} = useApp();
 	const phone = usePhone();
-	const link = (href, name, label) => <a href={`#${href}`} className={route.name === name ? "active" : ""} aria-current={route.name === name ? "page" : undefined}><Icon name={NAV_ICONS[name]} size={16} /> {label}</a>;
+	const inside = Object.hasOwn(PARTY_VIEWS, route.name) ? "parties" : null; // a party is a part of "Parties"
+	const link = (href, name, label) => <a href={`#${href}`} className={[route.name, inside].includes(name) ? "active" : ""} aria-current={route.name === name ? "page" : inside === name ? "true" : undefined}><Icon name={NAV_ICONS[name]} size={16} /> {label}</a>;
 	const admin = session?.user?.role === "admin" ? <>{link("/users", "users", t("nav.users"))}{link("/admin", "admin", t("nav.admin"))}</> : null;
 	const rest = <>
 		{IN_SITE ? null : <button className="nav-btn" onClick={() => setNight(!night)}>{night ? t("nav.day") : t("nav.night")}</button>}
@@ -75,6 +74,7 @@ function ServerPage ({route}) {
 const NotFound = () => <p>Not found. <a href="#/">Back</a></p>;
 
 function Page ({route}) {
+	if (Object.hasOwn(PARTY_VIEWS, route.name)) return <PartyPage key={route.params.id} id={route.params.id} view={PARTY_VIEWS[route.name]} />;
 	switch (route.name) {
 		case "roster": return <RosterPage />;
 		case "new": return <NewCharacterPage route={route} />;
@@ -84,10 +84,6 @@ function Page ({route}) {
 		case "plan": return <PlanPage id={route.params.id} />;
 		case "print": return <PrintPage id={route.params.id} />;
 		case "parties": return <PartiesPage />;
-		case "party": return <PartyPage key={route.params.id} id={route.params.id} />;
-		case "partySettings": return <PartySettingsPage id={route.params.id} />;
-		case "partyNotes": return <PartyNotesPage id={route.params.id} />;
-		case "initiative": return <InitiativePage id={route.params.id} />;
 		// A 5etools site has these tools itself.
 		case "tools": return IN_SITE ? <NotFound /> : <ToolsPage />;
 		// The invite link of a table.
@@ -126,7 +122,7 @@ export function App () {
 		</header>}
 		{session?.user && !session.user.mustChangePassword && !(HOSTED && session.data === "unconfigured") ? <Nav route={route} /> : null}
 		{/* A page that fails must not take the menu with it. Another page starts anew. */}
-		<main>{session?.user ? <DataFormatNotice /> : null}<ErrorBoundary key={JSON.stringify(route)}>{content}</ErrorBoundary></main>
+		<main>{session?.user ? <DataFormatNotice /> : null}<ErrorBoundary key={Object.hasOwn(PARTY_VIEWS, route.name) ? `party/${route.params.id}` : JSON.stringify(route)}>{content}</ErrorBoundary></main>
 		<DiceLog />
 		<EntityPopover />
 		<Toasts />

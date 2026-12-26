@@ -51,6 +51,7 @@ All editions have the features on this page. What only one edition has is in its
 ## Party
 
 - Each party uses the 2014 or the 2024 rules. Live updates show changes at once. Each character has one row with hit points, armor class, initiative, passive values, save DC, spell slots, resources and conditions.
+- The pages of a party are Group, Initiative, Treasury, Notes and, for the DM, Prepare. The same row of links is on each of them.
 - Initiative tracker with typed or rolled values, shared and private notes, dice log with secret rolls.
 - A character that a player makes after an invite joins the party right away. The DM can save the characters of the players as files, for a player who has no backup.
 - Treasury with coins and loot. Players claim what they take, and can put own items and bags in for others.

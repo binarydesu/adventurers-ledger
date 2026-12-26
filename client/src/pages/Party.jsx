@@ -9,7 +9,10 @@ import {VariantFields, variantNames} from "../components/Variants.jsx";
 import {refreshSummary} from "../lib/character.js";
 import {savePartyFiles} from "../lib/character-file.js";
 import {usePartyEvents} from "../lib/live.js";
-import {useNarrow} from "../lib/narrow.js";
+import {ErrorBoundary} from "../components/ErrorBoundary.jsx";
+import {Initiative} from "./Initiative.jsx";
+import {PartyNotes} from "./PartyNotes.jsx";
+import {isRunning} from "@shared/initiative.js";
 import {Spinner, Confirm, DieIcon, Icon, Modal} from "../components/ui.jsx";
 import {MoreMenu} from "../components/SheetTop.jsx";
 import {PartyMembers} from "../components/PartyMembers.jsx";
@@ -139,17 +142,40 @@ export function PartiesPage ({invite = ""}) {
 /** The kinds of a signal to the group, with their icons. */
 const SIGNALS = [["short", "hourglass"], ["long", "moon"], ["level", "levelup"]];
 
+const ROLLS_AT_FIRST = 10;
+
 function RollLog ({log}) {
 	const t = useT();
-	return <section className="panel" aria-label={t("party.tab.rolls")}><div className="panel__body roll-log">{log.length ? log.map(e => <div key={e.id} className="roll-log__row">
-		<b className="roll-log__total">{e.result.total}</b>
-		<div><b>{e.characterName || e.username}</b> <span>{e.label || e.result.expression}</span>
-			<div className="small muted">{e.result.expression}{e.result.mode !== "normal" ? ` · ${e.result.mode}` : ""}{e.secret ? ` · ${t("party.secretRoll")}` : ""}</div></div>
-		<span className="small muted">{new Date(e.at).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}</span>
-	</div>) : <p className="muted">{t("dice.empty")}</p>}</div></section>;
+	const [all, setAll] = useState(false);
+	return <section className="panel" aria-label={t("party.rolls")}>
+		<div className="panel__head"><h3 className="panel__title">{t("party.rolls")}</h3></div>
+		<div className="panel__body roll-log">
+			{log.length ? (all ? log : log.slice(0, ROLLS_AT_FIRST)).map(e => <div key={e.id} className="roll-log__row">
+				<b className="roll-log__total">{e.result.total}</b>
+				<div><b>{e.characterName || e.username}</b> <span>{e.label || e.result.expression}</span>
+					<div className="small muted">{e.result.expression}{e.result.mode !== "normal" ? ` · ${e.result.mode}` : ""}{e.secret ? ` · ${t("party.secretRoll")}` : ""}</div></div>
+				<span className="small muted">{new Date(e.at).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}</span>
+			</div>) : <p className="muted">{t("dice.empty")}</p>}
+			{!all && log.length > ROLLS_AT_FIRST ? <button type="button" className="btn btn-sm mt" onClick={() => setAll(true)}>{t("party.rollsAll", {n: log.length})}</button> : null}
+		</div>
+	</section>;
 }
 
-export function PartyPage ({id}) {
+/** The pages of a party. Each one has an address, so "Back" and a link work. A phone shows all of them without scrolling. */
+function PartyNav ({id, view, isDm, fight, loot}) {
+	const t = useT();
+	const pages = [["group", ""], ["initiative", "/initiative"], ["treasury", "/treasury"], ["notes", "/notes"], ...(isDm ? [["prepare", "/prepare"]] : [])];
+	return <nav className="sheet-tabs party-nav no-print" aria-label={t("party.pages")}><div className="tabs">
+		{pages.map(([key, path]) => <a key={key} href={`#/party/${id}${path}`} aria-current={view === key ? "page" : undefined}>
+			{t(`party.page.${key}`)}
+			{key === "initiative" && fight ? <span className="party-nav__fight" role="img" aria-label={t("party.fight")} title={t("party.fight")} /> : null}
+			{key === "treasury" && loot ? <span className="tab-count" aria-hidden="true">{loot}</span> : null}
+		</a>)}
+	</div></nav>;
+}
+
+/** All pages of a party. The treasury and the preparation stay while another page is open, so that half filled forms keep their text. */
+export function PartyPage ({id, view}) {
 	const t = useT();
 	const {toast, pushRoll, setRollTarget} = useApp();
 	const [party, setParty] = useState(null);
@@ -159,8 +185,8 @@ export function PartyPage ({id}) {
 	const [renewing, setRenewing] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [levels, setLevels] = useState(false);
-	const [tab, setTab] = useState(null);
-	const narrow = useNarrow();
+	const [fight, setFight] = useState(false);
+	const lootRef = useRef(null);
 	const [treasury, setTreasury] = useState(null);
 	const [table, setTable] = useTable(id);
 	const [drops, setDrops] = useState([]);
@@ -169,10 +195,11 @@ export function PartyPage ({id}) {
 	const showTreasury = useCallback(next => setTreasury(cur => (cur && next.version < cur.version ? cur : next)), []);
 	const load = useCallback(async () => {
 		try {
-			const [p, l, tr] = await Promise.all([get(`/api/parties/${id}`), get(`/api/parties/${id}/log`), get(`/api/parties/${id}/treasury`)]);
+			const [p, l, tr, i] = await Promise.all(["", "/log", "/treasury", "/initiative"].map(part => get(`/api/parties/${id}${part}`)));
 			setParty(p.party);
 			setLog(l.log.slice().reverse());
 			setTreasury(tr.treasury);
+			setFight(isRunning(i.initiative));
 		} catch (e) {
 			toast(e.message, "error");
 		}
@@ -197,7 +224,17 @@ export function PartyPage ({id}) {
 			else load();
 		},
 		treasury: showTreasury,
+		initiative: data => setFight(isRunning(data)),
 	});
+	// Live events of the time without a connection are gone, so the page asks again when the connection is back.
+	const lost = useRef(false);
+	useEffect(() => {
+		if (!connected) lost.current = Boolean(party);
+		else if (lost.current) {
+			lost.current = false;
+			load();
+		}
+	}, [connected]);
 	if (!party) return <Spinner label={t("common.loading")} />;
 	const isDm = party.role === "dm";
 	const save = async list => {
@@ -205,12 +242,8 @@ export function PartyPage ({id}) {
 		await savePartyFiles(list).catch(e => toast(e.message, "error"));
 		setSaving(false);
 	};
-	const members = party.members.length ? <><PartyMembers members={party.members} leveling={party.leveling} variants={party.variants} isHere={m => (table?.online && m.userId !== party.dmId ? table.online.includes(m.userId) : null)} onKick={isDm ? setKick : null} onSave={m => save([m])} />
-		{isDm ? <div className="row mb"><button type="button" className="btn btn-sm" disabled={saving} onClick={() => save(party.members)}><Icon name="download" size={16} /> {t("party.saveAll")}</button><span className="grow small muted">{t("party.saveHint")}</span></div> : null}
-	</> : <p className="muted">{t(STATIC ? "table.noMembers" : "party.noMembers")}</p>;
-	// On a phone the group is a tab like the others. On a wide window it always shows, above the tabs.
-	const tabs = [...(narrow ? ["group"] : []), "treasury", ...(isDm ? ["encounters", "loot"] : []), "rolls"];
-	const shown = tabs.includes(tab) ? tab : tabs[0];
+	const members = party.members.length ? <PartyMembers members={party.members} leveling={party.leveling} variants={party.variants} isHere={m => (table?.online && m.userId !== party.dmId ? table.online.includes(m.userId) : null)} onKick={isDm ? setKick : null} onSave={m => save([m])} />
+		: <p className="muted">{t(STATIC ? "table.noMembers" : "party.noMembers")}</p>;
 	const newCode = async () => {
 		setRenewing(false);
 		try {
@@ -235,61 +268,62 @@ export function PartyPage ({id}) {
 		navigate("/parties");
 	};
 	const canLeave = !isDm && party.myCharacters.length > 0;
+	const dot = table?.role === "dm" ? [table.state === "open", t(table.state === "open" ? "table.dot.open" : "table.dot.closed")]
+		: isAway(table) ? [false, t(table.state === "connecting" ? "party.offline" : "table.dot.closed")] : [connected, t(connected ? "party.live" : "party.offline")];
+	const mine = isDm ? [] : party.members.filter(m => party.myCharacters.includes(m.characterId));
 	return <div>
 		<header className="party-head">
-			<div className="party-head__who">
-				<h2 className="party-head__name">{party.name}</h2>
-				<div className="small muted party-head__sub">
-					{table?.role === "dm" ? <span className={`live-dot${table.state === "open" ? "" : " live-dot--off"}`}>{t(table.state === "open" ? "table.dot.open" : "table.dot.closed")}</span>
-						: isAway(table) ? <span className="live-dot live-dot--off">{t(table.state === "connecting" ? "party.offline" : "table.dot.closed")}</span>
-							: <span className={`live-dot${connected ? "" : " live-dot--off"}`}>{connected ? t("party.live") : t("party.offline")}</span>}
-					<span>{isDm ? t("party.youAreDm") : t("party.dm", {name: party.dm})}</span>
-					<span>{t("party.rules", {ruleset: party.ruleset})}</span>
-					{party.variants ? <span data-testid="party-variants">{variantNames(t, party.variants).join(", ")}</span> : null}
-					{isDm && STATIC && party.sourcePolicy.mode === "whitelist" ? <span>{t("table.books", {n: party.sourcePolicy.list.length})} <a href={`#/party/${id}/settings`}>{t("table.booksChange")}</a></span> : null}
-					{isDm && !STATIC ? <span>{t("party.inviteCode")}: <b className="invite-code" data-testid="invite-code">{party.inviteCode}</b></span> : null}
-				</div>
-			</div>
-			<div className="party-head__actions">
-				{isDm ? <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setLevels(true)}>{t("levels.button")}</button> : null}
-				{isDm && party.members.length ? <MoreMenu label={t("signal.group")}>
-					{/* With a rule for the levels, the game master releases them. A signal would only promise one. */}
-					{SIGNALS.filter(([kind]) => kind !== "level" || !isGated(party.leveling)).map(([kind, icon]) => <button key={kind} type="button" title={t("signal.help")} onClick={() => signal(kind)}><Icon name={icon} />{t(`signal.send.${kind}`)}{party.variants?.rests && kind !== "level" ? ` (${restTime(t, kind, party.variants.rests)})` : null}</button>)}
-					<p className="small muted more-menu__note">{t("signal.help")}</p>
-				</MoreMenu> : null}
-				{/* The table box of the static edition has the button for a new link, so the menu would have one entry only. */}
-				{isDm && STATIC ? <a className="btn btn-sm" href={`#/party/${id}/settings`}>{t("party.settings")}</a> : null}
-				{isDm && !STATIC ? <MoreMenu>
-					<a href={`#/party/${id}/settings`}><Icon name="build" />{t("party.settings")}</a>
-					<button type="button" onClick={() => setRenewing(true)}><Icon name="shuffle" />{t("party.newCode")}</button>
-				</MoreMenu> : null}
-				{canLeave ? <button type="button" className="btn btn-sm" onClick={() => setLeaving(true)}>{t("party.leave")}</button> : null}
-			</div>
+			<h2 className="party-head__name">{party.name}</h2>
+			<span className={`small muted live-dot${dot[0] ? "" : " live-dot--off"}`}>{dot[1]}</span>
 		</header>
-		{STATIC ? <TableBox partyId={id} table={table} onTable={setTable} /> : null}
-		{narrow ? null : members}
-		{/* Initiative and the notes are pages of their own, so they are links beside the tabs, with the same size. */}
-		<div className="sheet-tabs party-tabs no-print"><div className="tabs">
-			<nav className="tabs__part" aria-label={t("party.pages")}>
-				<a className="tabs__main" href={`#/party/${id}/initiative`}><DieIcon /> {t("party.initiative")}</a>
-				<a href={`#/party/${id}/notes`}>{t("pnotes.title")}</a>
-			</nav>
-			<div className="tabs__part" role="tablist">{tabs.map(k => <button key={k} type="button" role="tab" aria-selected={shown === k} className={shown === k ? "active" : ""} onClick={e => {
-				setTab(k);
-				e.currentTarget.scrollIntoView({block: "nearest", inline: "nearest"});
-			}}>
-			{t(`party.tab.${k}`)}{k === "treasury" && treasury?.items.length ? <span className="tab-count" aria-hidden="true">{treasury.items.length}</span> : null}
-		</button>)}</div>
-		</div></div>
-		{narrow && shown === "group" ? members : null}
-		{/* The other parts stay on the page while their tab is closed, so that half filled forms keep their text. */}
-		<div hidden={shown !== "treasury"}><Treasury party={party} treasury={treasury} closed={isAway(table)} onChange={showTreasury} /></div>
-		{isDm ? <div hidden={shown !== "encounters"}><Encounters key={party.id} party={party} onParty={setParty} active={shown === "encounters"} drops={drops} onDrop={(dropId, show) => {
-			setOpenedDrop({id: dropId});
-			if (show) setTab("loot");
-		}} /></div> : null}
-		{isDm ? <div hidden={shown !== "loot"}><LootDrops key={party.id} party={party} onTreasury={showTreasury} onDrops={setDrops} opened={openedDrop} /></div> : null}
-		<div hidden={shown !== "rolls"}><RollLog log={log} /></div>
+		<PartyNav id={id} view={view} isDm={isDm} fight={fight} loot={treasury?.items.length} />
+		{STATIC && (view === "group" || table?.role === "member") ? <TableBox partyId={id} table={table} onTable={setTable} /> : null}
+		<ErrorBoundary key={view}>
+			{view === "group" ? <>
+				<div className="party-bar">
+					<div className="small muted party-bar__facts">
+						<span>{isDm ? t("party.youAreDm") : t("party.dm", {name: party.dm})}</span>
+						<span>{t("party.rules", {ruleset: party.ruleset})}</span>
+						{party.variants ? <span data-testid="party-variants">{variantNames(t, party.variants).join(", ")}</span> : null}
+						{isDm && STATIC && party.sourcePolicy.mode === "whitelist" ? <span>{t("table.books", {n: party.sourcePolicy.list.length})} <a href={`#/party/${id}/settings`}>{t("table.booksChange")}</a></span> : null}
+						{isDm && !STATIC ? <span>{t("party.inviteCode")}: <b className="invite-code" data-testid="invite-code">{party.inviteCode}</b></span> : null}
+					</div>
+					<div className="party-bar__actions">
+						{mine.length === 1 ? <a className="btn btn-sm btn-primary" href={`#/c/${mine[0].characterId}/sheet`}><Icon name="sheet" size={16} /> {t("party.mySheet")}</a> : null}
+						{isDm && party.members.length ? <MoreMenu label={t("signal.group")}>
+							{/* With a rule for the levels, the game master releases them. A signal would only promise one. */}
+							{SIGNALS.filter(([kind]) => kind !== "level" || !isGated(party.leveling)).map(([kind, icon]) => <button key={kind} type="button" title={t("signal.help")} onClick={() => signal(kind)}><Icon name={icon} />{t(`signal.send.${kind}`)}{party.variants?.rests && kind !== "level" ? ` (${restTime(t, kind, party.variants.rests)})` : null}</button>)}
+							<p className="small muted more-menu__note">{t("signal.help")}</p>
+						</MoreMenu> : null}
+						{isDm ? <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setLevels(true)}>{t("levels.button")}</button> : null}
+						{isDm || canLeave ? <MoreMenu>
+							{isDm ? <a href={`#/party/${id}/settings`}><Icon name="build" />{t("party.settings")}</a> : null}
+							{/* In the static edition, the table box has the button for a new link. */}
+							{isDm && !STATIC ? <button type="button" onClick={() => setRenewing(true)}><Icon name="shuffle" />{t("party.newCode")}</button> : null}
+							{isDm && party.members.length ? <>
+								<button type="button" disabled={saving} onClick={() => save(party.members)}><Icon name="download" />{t("party.saveAll")}</button>
+								<p className="small muted more-menu__note">{t("party.saveHint")}</p>
+							</> : null}
+							{canLeave ? <button type="button" onClick={() => setLeaving(true)}><Icon name="leave" />{t("party.leave")}</button> : null}
+						</MoreMenu> : null}
+					</div>
+				</div>
+				{members}
+				<RollLog log={log} />
+			</> : null}
+			{view === "initiative" ? <Initiative party={party} /> : null}
+			{view === "notes" ? <PartyNotes party={party} /> : null}
+			{view === "settings" ? <PartySettings start={party} onParty={setParty} /> : null}
+			{view === "prepare" && !isDm ? <div className="alert alert-warning">{t("party.dmOnly")}</div> : null}
+		</ErrorBoundary>
+		<ErrorBoundary><div hidden={view !== "treasury"}><Treasury party={party} treasury={treasury} closed={isAway(table)} onChange={showTreasury} /></div></ErrorBoundary>
+		{isDm ? <ErrorBoundary><div hidden={view !== "prepare"}>
+			<Encounters party={party} onParty={setParty} active={view === "prepare"} drops={drops} onDrop={(dropId, show) => {
+				setOpenedDrop({id: dropId});
+				if (show) lootRef.current?.scrollIntoView({block: "start"});
+			}} />
+			<div ref={lootRef} className="party-loot"><LootDrops party={party} onTreasury={showTreasury} onDrops={setDrops} opened={openedDrop} /></div>
+		</div></ErrorBoundary> : null}
 		{levels ? <LevelsDialog party={party} onParty={setParty} onClose={() => setLevels(false)} /> : null}
 		{renewing ? <Confirm action={t("party.newCode")} message={t("party.newCodeConfirm")} onNo={() => setRenewing(false)} onYes={newCode} /> : null}
 		{leaving ? <Confirm action={t("party.leave")} message={t("party.leaveConfirm", {party: party.name})} onNo={() => setLeaving(false)} onYes={leave} /> : null}
@@ -302,27 +336,22 @@ export function PartyPage ({id}) {
 	</div>;
 }
 
-export function PartySettingsPage ({id}) {
+function PartySettings ({start, onParty}) {
 	const t = useT();
 	const {toast, idx} = useApp();
-	const [party, setParty] = useState(null);
+	const {id} = start;
+	const [party, setParty] = useState(start); // a live change of the party keeps what the DM typed
 	const [confirm, setConfirm] = useState(false);
-	const counted = useRef(""); // the variants that the values in the list of the party have
-	useEffect(() => {
-		get(`/api/parties/${id}`).then(r => {
-			counted.current = JSON.stringify(r.party.variants || null);
-			setParty(r.party);
-		}).catch(e => toast(e.message, "error"));
-	}, [id, toast]);
-	if (!party) return <Spinner label={t("common.loading")} />;
-	if (party.role !== "dm") return <div className="alert alert-warning">DM only.</div>;
+	const counted = useRef(JSON.stringify(start.variants || null)); // the variants that the values in the list of the party have
+	if (party.role !== "dm") return <div className="alert alert-warning">{t("party.dmOnly")}</div>;
 	return <div>
-		<h2 className="section-title">{party.name}: {t("party.settings")}</h2>
+		<h3 className="section-title">{t("party.settings")}</h3>
 		<form className="panel" onSubmit={async e => {
 			e.preventDefault();
 			try {
 				const res = await put(`/api/parties/${id}`, {name: party.name, sourcePolicy: party.sourcePolicy, ruleset: party.ruleset, playersAddItems: party.playersAddItems, variants: party.variants});
 				setParty({...party, ...res.party});
+				onParty(cur => ({...cur, ...res.party}));
 				toast(t("common.saved"), "success");
 				const variants = JSON.stringify(res.party.variants || null);
 				if (variants === counted.current || !idx) return;

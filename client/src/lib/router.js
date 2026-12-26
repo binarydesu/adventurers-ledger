@@ -16,6 +16,8 @@ const ROUTES = [
 	["/party/:id/initiative", "initiative"],
 	["/party/:id/settings", "partySettings"],
 	["/party/:id/notes", "partyNotes"],
+	["/party/:id/treasury", "partyTreasury"],
+	["/party/:id/prepare", "partyPrepare"],
 	["/party/:id", "party"],
 	["/data", "data"],
 	["/homebrew", "homebrew"],
@@ -24,6 +26,9 @@ const ROUTES = [
 	["/admin", "admin"],
 	["/account", "account"],
 ];
+
+/** The pages of one party. They share their head and their navigation. */
+export const PARTY_VIEWS = {party: "group", initiative: "initiative", partyTreasury: "treasury", partyNotes: "notes", partyPrepare: "prepare", partySettings: "settings"};
 
 const compiled = ROUTES.map(([pattern, name]) => {
 	const keys = [];

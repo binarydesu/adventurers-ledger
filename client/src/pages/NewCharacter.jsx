@@ -17,7 +17,7 @@ import {STATIC} from "../lib/edition.js";
 import {importCharacterFile, importReportMessage} from "./Roster.jsx";
 import {SourcePicker, sourcesProblem, sourcesText} from "../components/SourcePicker.jsx";
 import {PlayerName, usePlayerName} from "../components/TableBox.jsx";
-import {IntField} from "../components/ui.jsx";
+import {Icon, IntField} from "../components/ui.jsx";
 import {waitingInvite} from "../lib/table.js";
 
 /** Stands for the party of a waiting invite in the list of parties. */
@@ -132,12 +132,13 @@ export function NewCharacterPage () {
 		}
 	};
 
-	const methods = [["guided", t("new.guided"), t("new.guidedText")], ["quick", t("new.quick"), t("new.quickText")], ["random", t("new.random"), t("new.randomText")], ["import", t("new.import"), t("new.importText")]];
+	const methods = [["guided", t("new.guided"), t("new.guidedText")], ["quick", t("new.quick"), t("new.quickText")], ["random", t("new.random"), t("new.randomText")]];
 	return <div>
-		<h2 className="section-title">{t("new.title")}</h2>
-		<div className="method-grid mb">{methods.map(([k, label, text]) => <button key={k} type="button" className={`method${method === k ? " on" : ""}`} onClick={() => (k === "import" ? fileRef.current?.click() : setMethod(k))}>
-			<h3>{label}</h3><div className="small">{text}</div>
+		<div className="section-title new-head"><h2>{t("new.title")}</h2><button type="button" className="btn btn-sm" title={t("new.importText")} onClick={() => fileRef.current?.click()}><Icon name="upload" size={16} /> {t("new.import")}</button></div>
+		<div className="method-grid mb" role="group" aria-label={t("new.way")}>{methods.map(([k, label, text]) => <button key={k} type="button" className={`method${method === k ? " on" : ""}`} aria-pressed={method === k} onClick={() => setMethod(k)}>
+			<h3>{label}</h3><div className="small method__text">{text}</div>
 		</button>)}</div>
+		<p className="small muted method__now">{methods.find(([k]) => k === method)[2]}</p>
 		<input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={async e => {
 			const f = e.target.files?.[0];
 			e.target.value = "";
@@ -155,7 +156,7 @@ export function NewCharacterPage () {
 		{invite ? <div className={`alert ${invited?.error ? "alert-warning" : "alert-info"}`} role="status" data-testid="invited">{asking ? t("new.invite.asking") : invited.error ? t("new.invite.closed", {message: invited.error}) : t("new.invite.joins", {party: invited.name})}</div> : null}
 		<div className="panel"><div className="panel__body">
 			{STATIC && joinsInvite && player.isNew ? <PlayerName player={player} /> : null}
-			<div className="row mb">
+			<div className="new-fields">
 				{STATIC && !parties.length && !invited?.name ? null : <div className="field field--party"><label htmlFor="nc-party">{t("new.party")}</label>
 					<select id="nc-party" value={partyId} onChange={e => setPartyId(e.target.value)}>
 						<option value="">{t("new.noParty")}</option>
@@ -172,23 +173,23 @@ export function NewCharacterPage () {
 						<option value="2014">{t("new.ruleset.2014")}</option>
 					</select>
 				</div>
-				<div className="field grow"><label htmlFor="nc-name">{t("details.name")}</label><input id="nc-name" type="text" value={name} maxLength={80} onChange={e => setName(e.target.value)} placeholder={method === "guided" ? "" : t("details.randomName")} /></div>
-				{method !== "guided" ? <div className="field"><label htmlFor="nc-level">{t("new.level")}</label><IntField id="nc-level" min={1} max={20} value={level} onCommit={setLevel} /></div> : null}
+				<div className="field field--name"><label htmlFor="nc-name">{t("details.name")}</label><input id="nc-name" type="text" value={name} maxLength={80} onChange={e => setName(e.target.value)} placeholder={method === "guided" ? "" : t("details.randomName")} /></div>
+				{method === "guided" ? null : <div className="field field--level"><label htmlFor="nc-level">{t("new.level")}</label><IntField id="nc-level" min={1} max={20} value={level} onCommit={setLevel} /></div>}
 			</div>
-			{method === "quick" || method === "random" ? <div className="row mb">
-				<select value={lock.cls} onChange={e => setLock({...lock, cls: e.target.value})} aria-label={t("builder.step.class")}>
-					<option value="">{method === "random" ? t("new.anyClass") : `${t("builder.step.class")}...`}</option>
+			{method === "guided" ? null : <div className="new-fields">
+				<div className="field field--wide"><label htmlFor="nc-cls">{t("builder.step.class")}</label><select id="nc-cls" value={lock.cls} onChange={e => setLock({...lock, cls: e.target.value})} aria-label={t("builder.step.class")}>
+					<option value="">{method === "random" ? t("new.anyClass") : t("new.choose")}</option>
 					{sortBy(opts.classes).map(c => <option key={classKey(c)} value={classKey(c)}>{c.name} ({sourceText(idx, c.source)})</option>)}
-				</select>
-				<select value={lock.species} onChange={e => setLock({...lock, species: e.target.value})} aria-label={t("builder.step.species")}>
-					<option value="">{method === "random" ? t("new.anySpecies") : `${t("builder.step.species")}...`}</option>
+				</select></div>
+				<div className="field field--wide"><label htmlFor="nc-species">{t("builder.step.species")}</label><select id="nc-species" value={lock.species} onChange={e => setLock({...lock, species: e.target.value})} aria-label={t("builder.step.species")}>
+					<option value="">{method === "random" ? t("new.anySpecies") : t("new.choose")}</option>
 					{sortBy(opts.species.filter(r => !opts.olderSpecies.has(r))).map(r => <option key={entKey(r.name, r.source)} value={entKey(r.name, r.source)}>{r.name} ({sourceText(idx, r.source)})</option>)}
-				</select>
-				<select value={lock.bg} onChange={e => setLock({...lock, bg: e.target.value})} aria-label={t("builder.step.background")}>
-					<option value="">{method === "random" ? t("new.anyBackground") : `${t("builder.step.background")}...`}</option>
+				</select></div>
+				<div className="field field--wide"><label htmlFor="nc-bg">{t("builder.step.background")}</label><select id="nc-bg" value={lock.bg} onChange={e => setLock({...lock, bg: e.target.value})} aria-label={t("builder.step.background")}>
+					<option value="">{method === "random" ? t("new.anyBackground") : t("new.choose")}</option>
 					{sortBy(opts.backgrounds).map(b => <option key={entKey(b.name, b.source)} value={entKey(b.name, b.source)}>{b.name} ({sourceText(idx, b.source)})</option>)}
-				</select>
-			</div> : null}
+				</select></div>
+			</div>}
 			{method === "random" ? <label className="row small mb" style={{fontWeight: 400}}><input type="checkbox" checked={roll} onChange={e => setRoll(e.target.checked)} /> {t("new.rollStats")}</label> : null}
 			{partyId ? null : <details className="mb" data-testid="own-sources">
 				<summary>{sourcesText(t, ownPolicy)}</summary>

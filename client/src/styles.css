@@ -289,10 +289,36 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .pill--ok { border-color: var(--c-success); color: var(--c-success-text); }
 .pill--warn { border-color: var(--c-warning); color: #b07020; }
 .pill--bad { border-color: var(--c-danger); color: var(--c-text); background: color-mix(in srgb, var(--c-danger) 25%, transparent); }
+.new-head { display: flex; align-items: center; gap: 10px; }
+.new-head h2 { flex: 1; margin: 0; border: 0; font: inherit; }
+.method__now { display: none; }
+.new-fields { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.new-fields .field { flex: 1 1 200px; min-width: 0; }
+.new-fields .field--name { flex-grow: 2; }
+.new-fields .field--level { flex: 0 0 110px; }
+.new-fields select, .new-fields input { width: 100%; }
 .method-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
-.method { border: 1px solid var(--c-border); border-radius: 4px; padding: 10px; background: var(--c-bg); cursor: pointer; text-align: left; font: inherit; color: var(--c-text); }
+.method { display: flex; flex-direction: column; border: 1px solid var(--c-border); border-radius: 4px; padding: 10px; background: var(--c-bg); cursor: pointer; text-align: left; font: inherit; color: var(--c-text); }
 .method:hover, .method.on { border-color: var(--c-link); background: var(--c-select); }
 .method h3 { font-family: var(--font-name); font-variant: small-caps; color: var(--c-name); font-size: 19px; margin-bottom: 4px; }
+/* A phone shows the ways to make a character as one row, and the text of the chosen one below. So the fields are on the first screen. */
+@media (max-width: 600px) {
+	.method-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin-bottom: 6px; }
+	.method { justify-content: center; padding: 10px 4px; border-radius: 0; text-align: center; }
+	.method + .method { margin-left: -1px; }
+	.method:first-child { border-radius: 4px 0 0 4px; }
+	.method:last-child { border-radius: 0 4px 4px 0; }
+	.method.on { position: relative; background: var(--c-primary); border-color: var(--c-primary); }
+	.method.on h3 { color: #fff; }
+	.method h3 { margin: 0; font: 700 14px/1.3 var(--font-body, inherit); font-variant: normal; color: var(--c-link); }
+	.method__text { display: none; }
+	.method__now { display: block; margin: 0 0 10px; }
+	.new-fields { gap: 0 8px; }
+	.new-fields .field { flex-basis: 40%; margin-bottom: 8px; }
+	.new-fields .field--name { flex-basis: calc(100% - 118px); }
+	.new-fields .field--wide { flex-basis: 100%; }
+	.new-fields .field--level { flex-basis: 110px; }
+}
 
 /* ---------- Sheet ---------- */
 .sheet-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
@@ -571,11 +597,16 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .cond-chip { background: var(--c-danger); color: #fff; border-radius: 10px; padding: 0 8px; font-size: 12px; }
 
 /* ---------- Party ---------- */
-.party-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 16px; margin: 12px 0 10px; }
-.party-head__who { flex: 1 1 320px; min-width: 0; }
+.party-head { display: flex; align-items: baseline; gap: 6px 14px; margin: 12px 0 8px; }
+.party-head .live-dot { flex: none; }
+.party-nav .tabs a[aria-current] { border: 1px solid var(--c-border); border-bottom: 0; margin-bottom: -1px; background: var(--c-bg); color: var(--c-text); font-weight: 700; }
+.party-nav__fight { width: 9px; height: 9px; border-radius: 50%; background: var(--c-danger); }
+.party-nav .tab-count { margin-left: 0; }
+.party-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin-bottom: 10px; }
+.party-bar__facts, .party-bar__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.party-bar__actions { position: relative; gap: 6px; }
+.party-loot { margin-top: 14px; }
 .party-head__name { margin: 0; font-family: var(--font-name); font-variant: small-caps; font-size: 24px; line-height: 1.2; color: var(--c-name); overflow-wrap: anywhere; }
-.party-head__sub { display: flex; flex-wrap: wrap; gap: 0 14px; }
-.party-head__actions { position: relative; display: flex; flex-wrap: wrap; gap: 6px; }
 .invite-code { color: var(--c-text); letter-spacing: 2px; user-select: all; }
 .table-text { flex-basis: 280px; }
 .player-name { max-width: 320px; }
@@ -615,7 +646,7 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .crew-slots i.used { background: none; opacity: .55; }
 .crew-points { white-space: nowrap; }
 .crew-resources { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.35; }
-.crew-row .more-menu, .party-head .more-menu, .app-nav .more-menu { position: relative; }
+.crew-row .more-menu, .party-bar .more-menu, .app-nav .more-menu { position: relative; }
 /* In the menu, the entries of the bar look like the other entries of a menu. */
 .app-nav .more-menu__list :is(a, button.nav-btn) { min-height: 40px; padding: 4px 10px; border: 0; background: none; color: inherit; font-size: 15px; font-weight: 400; }
 .app-nav .more-menu__list a.active { font-weight: 700; }
@@ -630,9 +661,8 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 @media (max-width: 800px) {
 	.party-head { margin-top: 4px; }
 	.party-head__name { font-size: 21px; }
-	.party-head__actions { width: 100%; }
-	/* The buttons can stand at the left edge. So their menus open at the right edge of the row. */
-	.party-head .more-menu { position: static; }
+		/* The buttons can stand at the left edge. So their menus open at the right edge of the row. */
+	.party-bar .more-menu { position: static; }
 	.crew, .crew--menu { display: block; }
 	.crew-row { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 5px 10px; padding: 8px 8px 9px 6px; }
 	.crew--menu .crew-row { grid-template-columns: 44px minmax(0, 1fr) auto auto; }
@@ -1130,11 +1160,8 @@ label.brew-name { cursor: pointer; }
 .tag-ok { background: var(--c-success); color: #fff; margin-left: 6px; }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--c-border); margin-bottom: 10px; }
 .tabs button { font: inherit; padding: 6px 14px; border: 1px solid transparent; border-bottom: 0; border-radius: 4px 4px 0 0; background: none; color: var(--c-link); cursor: pointer; margin-bottom: -1px; min-height: 36px; }
-.tabs__part { display: contents; }
 .tabs a { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px; border-radius: 4px 4px 0 0; color: var(--c-link); text-decoration: none; }
 .tabs a:hover { background: var(--c-bg-alt); }
-.tabs a.tabs__main { background: var(--c-primary); color: #fff; font-weight: 700; }
-.tabs a.tabs__main:hover { filter: brightness(1.08); }
 .tabs button[aria-selected="true"] { border-color: var(--c-border); background: var(--c-bg); color: var(--c-text); font-weight: 700; }
 @media (max-width: 800px) {
 	/* The dice log leaves the bottom bar free. */
@@ -1623,6 +1650,9 @@ html.night .cast__time--reaction { color: #d58be0; }
 	.sheet-tabs .tabs { flex: 1; min-width: 0; flex-wrap: nowrap; gap: 0; margin: 0; padding: 0 8px; border: 0; overflow-x: auto; scrollbar-width: none; }
 	.sheet-tabs .tabs::-webkit-scrollbar { display: none; }
 	.sheet-tabs .tabs a { flex: none; min-height: 44px; padding: 6px 11px; border-bottom: 3px solid transparent; }
+	/* Five pages at most: each one has the same width, and none is outside the window. */
+	.party-nav .tabs a { flex: 1 1 auto; justify-content: center; gap: 4px; padding: 6px 2px; font-size: 14px; }
+	.party-nav .tabs a[aria-current] { margin: 0; border: 0; border-bottom: 3px solid var(--c-link); border-radius: 0; background: none; }
 	.sheet-tabs .tabs button { flex: none; margin: 0; min-height: 44px; padding: 6px 11px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; }
 	.sheet-tabs .tabs button[aria-selected="true"] { border-bottom-color: var(--c-link); }
 }

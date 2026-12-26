@@ -4,11 +4,23 @@
 
 **In short**
 
+- All pages of a party have the same row of links: Group, Initiative, Treasury, Notes and, for the DM, Prepare. A phone shows all of them.
+- On a phone, the page "Create a character" starts with the fields and not with four large boxes.
 - On a phone, the message that your characters are only in this browser is half as high.
 
 **Changed**
 
+- The initiative and the notes of a party are no longer pages without the way to the other parts. Each part of a party has its own address, so "Back" and a bookmark work. Text that you did not send yet stays in the treasury and in "Prepare" while you look at another part.
+- "Prepare" has the encounters and the prepared loot of the DM. The rolls are on the page "Group", below the characters.
+- A point at "Initiative" shows that a fight runs.
+- A player has the button "My sheet" on the page of the party.
+- "Save all characters", "New invite code", "Settings" and "Leave party" are in the menu "More" of the page "Group".
+- "Create a character" has three ways to start in one row. "Import" is a button beside the title. Class, species and background have labels.
 - On a phone, the box about the characters in the browser shows one sentence, the date of the last file and the two buttons. The button "Details" shows the rest. A wide window shows the full text as before. This is in the static edition and in the hosted edition.
+
+**Fixed**
+
+- An open menu closes when "Back" leads to another page. Before, it covered that page.
 
 ## 0.7.1 (2026-12-25)
 

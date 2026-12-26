@@ -4,7 +4,6 @@ import {useEffect, useState} from "react";
 import {inviteUrl} from "@backend";
 import {post, put} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
-import {useTable} from "../lib/table.js";
 import {useT} from "../i18n/index.js";
 import {Confirm, Icon} from "./ui.jsx";
 
@@ -21,12 +20,6 @@ function useOnline () {
 		};
 	}, []);
 	return online;
-}
-
-/** For a page that does not need the table itself. */
-export function TableNotice ({partyId}) {
-	const [table, setTable] = useTable(partyId);
-	return table?.role === "member" ? <TableBox partyId={partyId} table={table} onTable={setTable} /> : null;
 }
 
 /** Shows whether the table is open. The game master also opens it, and gets the link for the players. */

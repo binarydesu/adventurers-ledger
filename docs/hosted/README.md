@@ -91,7 +91,7 @@ The file has the name, the allowed books, the rule for levels, the treasury, the
 
 1. The DM loads the file with "Load from a file". A character of the DM joins the party again by hand.
 2. The DM opens the table and sends the new invite link to the players.
-3. Each player selects "Leave party" on the page of the party. The character stays.
+3. Each player selects "More" and then "Leave party" on the page of the party. The character stays.
 4. Each player opens the new link and joins again.
 
 ## What this edition cannot do
