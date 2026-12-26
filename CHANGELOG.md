@@ -45,7 +45,7 @@
 - A filter group does not show when all entries of the list have the same value.
 - When two books have an item of the same name, the lists of the starting equipment show the book.
 - On a phone, a monster of an encounter has two lines, so its name has more room.
-- The box "Conditions" on the sheet has the conditions of the allowed homebrew too. A condition whose homebrew is gone stays in the box until the player removes it.
+- The box "Conditions" on the sheet has the conditions of the allowed homebrew too. A condition whose homebrew is gone stays in the box until the player removes it. The list of the sources names homebrew that has only conditions.
 
 **Fixed**
 
