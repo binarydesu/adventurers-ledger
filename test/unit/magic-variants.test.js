@@ -215,6 +215,9 @@ test("a character with a blocked variant is like one with another blocked item",
 	};
 	assert.deepEqual(of({variant: "quiet weapon|tst", base: "dagger|tst"}), of({ref: "shortsword|tst"}));
 	assert.ok(of({ref: "shortsword|tst"})[3].includes("warn.unknownItem"));
+	const missing = entry => evaluate({...newCharacter({ruleset: "2024", name: "A"}), inventory: [{id: "i", qty: 1, ...entry}]}, idx).warnings.filter(w => w.key === "warn.unknownItem").map(w => w.params.ref);
+	assert.deepEqual(missing({variant: "quiet weapon|tst", base: "dagger|tst"}), ["quiet weapon|tst"], "only the variant is missing");
+	assert.deepEqual(missing({variant: "quiet weapon|tst", base: "shortsword|tst"}), ["shortsword|tst"], "the base item is missing too");
 });
 
 test("the treasure tables do not name a finished item of a blocked variant", async () => {

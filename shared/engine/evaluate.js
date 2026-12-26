@@ -4,7 +4,7 @@
 
 import {multiclassRequirement, meetsRequirement} from "./multiclass.js";
 import {ABILITIES, abilityMod, profBonus, entKey, parseUid, progressionAt, stripTags, crToPb, displayName, summarizeEntries, slug} from "../util.js";
-import {classKey, subclassKey, getClassFeature, getSubclassFeature, getEntity, flexibleAbility} from "./data-index.js";
+import {classKey, subclassKey, getClassFeature, getSubclassFeature, getEntity, flexibleAbility, getAnyItem} from "./data-index.js";
 import {makeSourceFilter, fitsRuleset, spellFitsRuleset} from "./sources.js";
 import {scrollLevel, scrollInfo} from "./scrolls.js";
 import {AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, CRITICAL_FEATURES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
@@ -1776,7 +1776,9 @@ export class Evaluation {
 		for (const entry of Array.isArray(this.char.inventory) ? this.char.inventory : []) {
 			const item = resolveItem(this.idx, entry);
 			if (!item) {
-				this.warn("warn.unknownItem", {ref: entry?.ref || entry?.base});
+				// An item from a base item and a magic variant: the base item counts first.
+				const madeOf = entry?.variant && entry.base ? (getAnyItem(this.idx, entry.base) ? entry.variant : entry.base) : null;
+				this.warn("warn.unknownItem", {ref: madeOf || entry?.ref || entry?.base});
 				continue;
 			}
 			this.noteData(item);
