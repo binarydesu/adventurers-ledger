@@ -152,6 +152,10 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await page.waitForTimeout(150);
 		await check(`party, ${part}`);
 	}
+	// A new party allows only the core books. The homebrew has a condition with a long name.
+	await page.getByRole("combobox", {name: "Allowed sources"}).selectOption("all");
+	await page.getByRole("button", {name: "Save", exact: true}).click();
+	await expect(page.getByText("Saved", {exact: true}).first()).toBeVisible();
 	// The stat block of a homebrew monster, from its name in the initiative.
 	const monster = BREW.monster[0].name;
 	await page.goto(`${party}/initiative`);
