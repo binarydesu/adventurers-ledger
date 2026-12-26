@@ -8,6 +8,7 @@ import {usePartyEvents} from "../lib/live.js";
 import {Spinner, Confirm} from "../components/ui.jsx";
 import {Clocks} from "../components/Clocks.jsx";
 import {todayText} from "../components/Journal.jsx";
+import {dropNote, startedNote} from "../lib/note-draft.js";
 import {LIMITS} from "@shared/character.js";
 
 const newest = (a, b) => String(b.createdAt).localeCompare(String(a.createdAt));
@@ -69,6 +70,10 @@ export function PartyNotes ({party, clocks}) {
 	const [notes, setNotes] = useState(null);
 	const [confirm, setConfirm] = useState(null);
 	const [formKey, setFormKey] = useState(0);
+	const [started, setStarted] = useState(() => startedNote(id));
+	useEffect(() => {
+		dropNote(id);
+	}, [id]);
 	const load = useCallback(async () => {
 		try {
 			setNotes((await get(`/api/parties/${id}/notes`)).notes);
@@ -103,10 +108,12 @@ export function PartyNotes ({party, clocks}) {
 	return <div>
 		<Clocks clocks={clocks} isDm={isDm} />
 		<p className="small muted">{isDm ? t("pnotes.introDm") : t("pnotes.introPlayer")}</p>
-		{isDm ? <details className="panel mb">
+		{isDm ? <details className="panel mb" open={Boolean(started)}>
 			<summary className="panel__head"><span className="panel__title">{t("pnotes.new")}</span></summary>
-			<NoteForm key={formKey} initial={{id: "", date: todayText(), title: "", text: "", visible: false}} submitLabel={t("pnotes.create")} onSave={async fields => {
-				if (await save(null, fields)) setFormKey(k => k + 1);
+			<NoteForm key={formKey} initial={{id: "", date: todayText(), title: "", text: "", ...started, visible: false}} submitLabel={t("pnotes.create")} onSave={async fields => {
+				if (!await save(null, fields)) return;
+				setStarted(null);
+				setFormKey(k => k + 1);
 			}} />
 		</details> : null}
 		{notes.length ? notes.slice().sort(newest).map(n => <NoteCard key={n.id} note={n} isDm={isDm} onSave={save} onDelete={setConfirm} />) : <p className="muted">{isDm ? t("pnotes.empty") : t("pnotes.emptyPlayer")}</p>}

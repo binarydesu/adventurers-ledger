@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import crypto from "node:crypto";
 import path from "node:path";
 import {HttpError, oneLine, quoted, readJson, sendJson, timingSafeEqualStr, randomToken} from "./http.js";
-import {validateCharacter, validateState, validateSummary, ValidationError} from "../shared/character.js";
+import {validateCharacter, validateState, validateSummary, ValidationError, LIMITS} from "../shared/character.js";
 import {FieldError, isStateField, mergeChanges, parseChanges, sameValue, stampChanges, withoutPrivate} from "../shared/character-fields.js";
 import {rollDice, DiceError} from "../shared/dice.js";
 import {lineText} from "../shared/roll-table.js";
@@ -15,7 +15,7 @@ import {HOMEBREW_MAX_FILES} from "./datasvc.js";
 import {crToNumber} from "../shared/util.js";
 import {areVariants, readVariants} from "../shared/variants.js";
 import {SOURCE_ID_RE} from "../shared/engine/sources.js";
-import {addCombatants, isRunning, readInit, setInits, EMPTY_INITIATIVE} from "../shared/initiative.js";
+import {addCombatants, isRunning, readInit, setInits, EMPTY_INITIATIVE, MAX_COMBATANTS, MAX_REMOVED} from "../shared/initiative.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
 import {registerNotes} from "./notes.js";
 import {registerClocks} from "./clocks.js";
@@ -947,12 +947,12 @@ export function registerApi (router, deps) {
 	};
 
 	const validateInitiative = (body, party) => {
-		if (!body || typeof body !== "object" || !Array.isArray(body.combatants) || body.combatants.length > 60) throw new HttpError(400, "invalid", "Invalid initiative state");
-		const out = {round: Math.max(1, Math.min(999, Math.trunc(Number(body.round) || 1))), turn: 0, started: isRunning(body), version: (party.initiative?.version || 0) + 1, combatants: []};
+		if (!body || typeof body !== "object" || !Array.isArray(body.combatants) || body.combatants.length > MAX_COMBATANTS) throw new HttpError(400, "invalid", "Invalid initiative state");
+		const out = {round: Math.max(1, Math.min(999, Math.trunc(Number(body.round) || 1))), turn: 0, started: isRunning(body), version: (party.initiative?.version || 0) + 1, combatants: [], waiting: [], removed: []};
 		const number = (value, min, max) => (value == null || value === "" ? null : Math.max(min, Math.min(max, Math.trunc(Number(value) || 0))));
 		const characters = new Set();
-		for (const c of body.combatants) {
-			if (!c || typeof c !== "object") continue;
+		const read = c => {
+			if (!c || typeof c !== "object") return null;
 			const kind = c.kind === "pc" ? "pc" : "npc";
 			const item = {
 				id: isId(c.id) ? c.id : newId(),
@@ -960,7 +960,8 @@ export function registerApi (router, deps) {
 				name: strField(c.name, 80, "name", {required: true}),
 				init: readInit(c.init),
 				initBonus: Math.max(-20, Math.min(30, Math.trunc(Number(c.initBonus) || 0))),
-				conditions: Array.isArray(c.conditions) ? c.conditions.slice(0, 12).map(x => strField(x, 60, "condition", {required: true})) : [],
+				// A character of the app has its conditions on the sheet only.
+				conditions: Array.isArray(c.conditions) && c.characterId == null ? [...new Set(c.conditions.slice(0, LIMITS.conditions).map(x => strField(x, LIMITS.key, "condition", {required: true})))] : [],
 				hidden: c.hidden === true,
 				note: strField(c.note, 200, "note"),
 			};
@@ -969,7 +970,7 @@ export function registerApi (router, deps) {
 			if (kind === "pc") {
 				// A player without a character in the app has only a name.
 				if (c.characterId != null) {
-					if (characters.has(c.characterId) || !party.members.some(m => m.characterId === c.characterId)) continue;
+					if (characters.has(c.characterId) || !party.members.some(m => m.characterId === c.characterId)) return null;
 					characters.add(c.characterId);
 					item.characterId = c.characterId;
 				}
@@ -980,7 +981,17 @@ export function registerApi (router, deps) {
 				item.monsterKey = strField(c.monsterKey, 200, "monsterKey");
 				item.token = c.token && IMAGE_PATH_RE.test(String(c.token)) ? String(c.token) : null;
 			}
-			out.combatants.push(item);
+			return item;
+		};
+		out.combatants = body.combatants.map(read).filter(Boolean);
+		const present = new Set(out.combatants.map(c => c.id));
+		for (const c of Array.isArray(body.waiting) ? body.waiting.slice(0, MAX_COMBATANTS) : []) {
+			const item = c?.kind === "pc" ? null : read(c);
+			if (item && !present.has(item.id)) out.waiting.push({...item, arrives: number(c.arrives, 1, 999) ?? 1, ...(c.told === true ? {told: true} : {})});
+		}
+		// Only a running fight has removed monsters.
+		for (const c of out.started && Array.isArray(body.removed) ? body.removed.slice(-MAX_REMOVED) : []) {
+			if (c && typeof c === "object" && isId(c.id) && !present.has(c.id)) out.removed.push({id: c.id, name: strField(c.name, 80, "name", {required: true}), hidden: Boolean(c.hidden), defeated: Boolean(c.defeated)});
 		}
 		out.turn = Math.max(0, Math.min(out.combatants.length - 1, Math.trunc(Number(body.turn) || 0)));
 		return out;

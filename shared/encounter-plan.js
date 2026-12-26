@@ -2,7 +2,7 @@
 // server checks every request and every backup with them, and keeps the encounters away from the players.
 import {TreasuryError, parseName} from "./treasury.js";
 
-export const ENCOUNTER_LIMITS = Object.freeze({encounters: 40, monsters: 15, count: 30, guests: 10, note: 2000});
+export const ENCOUNTER_LIMITS = Object.freeze({encounters: 40, monsters: 15, count: 30, arrives: 99, guests: 10, note: 2000});
 
 const CR_RE = /^(\d{1,3}|1\/[248])$/;
 const KEY_BAD_RE = /[\u0000-\u001f\u007f<>]/;
@@ -25,7 +25,11 @@ function parseMonster (m) {
 	if (!isObj(m)) throw new TreasuryError("a monster must be an object");
 	if (typeof m.key !== "string" || !m.key || m.key.length > 200 || KEY_BAD_RE.test(m.key)) throw new TreasuryError("invalid monster key");
 	if (m.cr != null && (typeof m.cr !== "string" || !CR_RE.test(m.cr))) throw new TreasuryError("invalid challenge rating");
-	return {key: m.key.toLowerCase(), name: parseName(m.name), cr: m.cr ?? null, count: whole(m.count, 1, ENCOUNTER_LIMITS.count, "the number of monsters")};
+	return {
+		key: m.key.toLowerCase(), name: parseName(m.name), cr: m.cr ?? null, count: whole(m.count, 1, ENCOUNTER_LIMITS.count, "the number of monsters"),
+		// Without a round, the monsters are there from the start.
+		...(m.arrives == null ? {} : {arrives: whole(m.arrives, 2, ENCOUNTER_LIMITS.arrives, "the round of the arrival")}),
+	};
 }
 
 /** A whole encounter from a request or a backup. `isId` checks the ids of characters and of the loot drop. */

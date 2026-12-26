@@ -21,9 +21,9 @@ import {bad, date, int, inviteCode, isObj, partyContent, partyRules, str} from "
 import {USERNAME_RE, PASSHASH_RE} from "./auth.js";
 import {DataError} from "./data/sanitize.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
-import {validateCharacter, validateSummary, ValidationError} from "../shared/character.js";
+import {validateCharacter, validateSummary, ValidationError, LIMITS} from "../shared/character.js";
 import {SOURCE_ID_RE} from "../shared/engine/sources.js";
-import {isRunning, readInit} from "../shared/initiative.js";
+import {isRunning, readInit, MAX_REMOVED} from "../shared/initiative.js";
 import {ROLL_TEXT_MAX} from "../shared/roll-table.js";
 
 const gzip = promisify(zlib.gzip);
@@ -490,8 +490,8 @@ export class BackupService {
 		const out = {round: clampInt(init.round || 1, 1, 999), turn: 0, started: isRunning(init), combatants: []};
 		const orNull = (value, min, max) => (value == null ? null : clampInt(value, min, max));
 		const seen = new Set();
-		for (const c of init.combatants) {
-			if (!isObj(c)) continue;
+		const read = c => {
+			if (!isObj(c)) return null;
 			const kind = c.kind === "pc" ? "pc" : "npc";
 			const item = {
 				id: isId(c.id) && !seen.has(c.id) ? c.id : newId(),
@@ -499,7 +499,7 @@ export class BackupService {
 				name: str(c.name, 80, `${what} combatant name`, {required: true}),
 				init: readInit(c.init),
 				initBonus: clampInt(c.initBonus, -20, 30),
-				conditions: Array.isArray(c.conditions) ? c.conditions.slice(0, 12).map(x => str(x, 60, `${what} condition`, {required: true})) : [],
+				conditions: Array.isArray(c.conditions) && c.characterId == null ? c.conditions.slice(0, LIMITS.conditions).map(x => str(x, LIMITS.key, `${what} condition`, {required: true})) : [],
 				hidden: c.hidden === true,
 				note: str(c.note, 200, `${what} note`),
 			};
@@ -507,7 +507,7 @@ export class BackupService {
 			if (isId(c.group)) item.group = c.group;
 			if (kind === "pc") {
 				if (c.characterId != null) {
-					if (!isId(c.characterId)) continue;
+					if (!isId(c.characterId)) return null;
 					item.characterId = c.characterId;
 				}
 			} else {
@@ -517,8 +517,17 @@ export class BackupService {
 				item.monsterKey = str(c.monsterKey, 200, `${what} monster`);
 				item.token = typeof c.token === "string" && IMAGE_PATH_RE.test(c.token) ? c.token : null;
 			}
-			out.combatants.push(item);
+			return item;
+		};
+		out.combatants = init.combatants.map(read).filter(Boolean);
+		// The monsters that arrive in a later round. An older list has no such field, and it stays as it is.
+		if (Array.isArray(init.waiting)) out.waiting = [];
+		for (const c of Array.isArray(init.waiting) ? init.waiting.slice(0, this.limits.combatants) : []) {
+			const item = c?.kind === "pc" ? null : read(c);
+			if (item) out.waiting.push({...item, arrives: clampInt(c.arrives, 1, 999), ...(c.told === true ? {told: true} : {})});
 		}
+		// The monsters that the DM removed during the fight.
+		if (Array.isArray(init.removed)) out.removed = init.removed.slice(0, MAX_REMOVED).filter(c => isObj(c) && isId(c.id)).map(c => ({id: c.id, name: str(c.name, 80, `${what} monster`, {required: true}), hidden: Boolean(c.hidden), defeated: Boolean(c.defeated)}));
 		out.turn = clampInt(init.turn, 0, Math.max(0, out.combatants.length - 1));
 		return out;
 	}

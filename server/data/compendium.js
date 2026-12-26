@@ -200,7 +200,7 @@ function editionOf (ent) {
 	return null;
 }
 
-function buildSources ({lists, variants = [], monsters = [], monsterSources = [], books, adventures, brews}) {
+function buildSources ({lists, variants = [], conditions = [], monsters = [], monsterSources = [], books, adventures, brews}) {
 	const meta = new Map();
 	for (const b of books || []) meta.set(lc(b.id), {name: b.name, group: b.group || "supplement", published: b.published || null});
 	for (const a of adventures || []) meta.set(lc(a.id), {name: a.name, group: "adventure", published: a.published || null});
@@ -229,6 +229,9 @@ function buildSources ({lists, variants = [], monsters = [], monsterSources = []
 	for (const [type, list] of Object.entries(lists)) add(type, list);
 	// A source with magic variants only is listed too, as one with monsters only.
 	add("magicvariant", variants.filter(v => !stats.has(lc(sourceOf("magicvariant", v)))));
+
+	// Homebrew can have conditions only. Without its source in the list, nobody could allow it or switch it off.
+	add("condition", conditions.filter(c => brewMeta.has(lc(sourceOf("condition", c))) && !stats.has(lc(sourceOf("condition", c)))));
 
 	// A source with monsters only is listed too: otherwise no block and no import could reach its monsters.
 	for (const m of monsters) {
@@ -612,6 +615,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 		monsterSources,
 		lists: {class: out.class, subclass: out.subclass, race: out.race.concat(out.subrace), background: out.background, feat: out.feat, optionalfeature: out.optionalfeature, spell: out.spell, item: out.item.concat(out.baseitem)},
 		variants: out.magicvariant,
+		conditions: out.condition,
 		books: books?.book,
 		adventures: adventures?.adventure,
 		brews,

@@ -23,6 +23,7 @@ export const BREW = {
 	race: [{name: `Halfling ${LONG}`, ...src, skillProficiencies: [{"underwater basket weaving": true}], size: ["M"], speed: 30, entries: [{type: "entries", name: `Resourcefulness ${LONG}`, entries}]}],
 	feat: [{name: `Alertness ${LONG}`, ...src, category: "G", entries}],
 	item: [{name: `Staff ${LONG}`, ...src, rarity: "very rare", reqAttune: true, wondrous: true, weight: 4, entries: [...entries, {type: "table", caption: `Effects of the ${LONG}`, colLabels: ["d100", `Effect ${LONG}`, "More"], rows: [["01-50", `A long effect. ${LONG} `.repeat(4), LONG], ["51-00", LONG, "No more"]]}]}, {name: `Rope ${LONG}`, ...src, type: "G", rarity: "none", weight: 10, value: 100, entries}],
+	condition: [{name: `Entangled ${LONG}`, ...src, entries}],
 	monster: [{
 		name: `Goblin ${LONG}`, ...src, size: ["S"], type: {type: "humanoid", tags: ["goblinoid"]}, alignment: ["N"], ac: [{ac: 15, from: ["leather armor", `shield ${LONG}`]}], hp: {average: 7, formula: "2d6"},
 		speed: {walk: 30, climb: 20, swim: 20}, str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8, save: {dex: "+4", wis: "+1"}, skill: {stealth: "+6", perception: "+1"},
@@ -182,6 +183,10 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await page.goto(party);
 	await expect(page.getByRole("list", {name: "Clocks"})).toContainText("2 of 2 · full");
 	await check("party with a clock");
+	// A new party allows only the core books. The homebrew has a condition with a long name.
+	await page.getByRole("combobox", {name: "Allowed sources"}).selectOption("all");
+	await page.getByRole("button", {name: "Save", exact: true}).click();
+	await expect(page.getByText("Saved", {exact: true}).first()).toBeVisible();
 	// The stat block of a homebrew monster, from its name in the initiative.
 	const monster = BREW.monster[0].name;
 	await page.goto(`${party}/initiative`);
@@ -190,6 +195,13 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	const row = page.locator(".init-row", {hasText: monster});
 	await row.getByRole("button", {name: `More for ${monster}`}).click();
 	await check("initiative with a monster");
+	await row.getByRole("button", {name: `Conditions: ${monster}`}).click();
+	const marks = page.getByRole("dialog", {name: `Conditions: ${monster}`});
+	await marks.getByRole("button", {name: `Entangled ${LONG}`, exact: true}).click();
+	await marks.getByRole("button", {name: "Test Wobble", exact: true}).click();
+	await check("initiative, conditions");
+	await marks.getByRole("button", {name: "Done"}).click();
+	await check("initiative with conditions");
 	await row.getByRole("button", {name: monster, exact: true}).click();
 	const stat = page.getByRole("dialog", {name: monster});
 	await expect(stat).toContainText("Scimitar");
@@ -208,4 +220,32 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await page.goto(party);
 	await expect(page.locator(".roll-log").getByRole("button", {name: /^Show to the players/})).toBeVisible();
 	await check("party, group with a secret roll");
+	// The same monster in an encounter, once for the start and once for a later round.
+	await page.goto(`${party}/prepare`);
+	await page.getByLabel("Name of the new encounter").fill(`Bridge ${LONG}`);
+	await page.getByRole("button", {name: "New encounter"}).click();
+	const card = page.getByRole("region", {name: `Bridge ${LONG}`});
+	await card.getByRole("button", {name: "+ Add monsters"}).click();
+	const picker = page.getByRole("dialog");
+	await picker.getByPlaceholder("Search monsters...").fill("goblin of");
+	await picker.locator("tr", {hasText: monster}).getByRole("button", {name: "+ Add"}).click();
+	await expect(picker.locator(".picker__chosen")).toContainText(monster);
+	await picker.getByRole("button", {name: "Done"}).click();
+	const round = card.getByLabel(`Arrives in round: ${monster}`);
+	await round.fill("2");
+	await round.press("Enter");
+	await expect(card).toContainText("also those that arrive later: 1.");
+	await check("encounter with a monster that arrives later");
+	await card.getByRole("button", {name: "Show to players in initiative"}).click();
+	await expect(page.getByRole("region", {name: "Later"})).toBeVisible();
+	await page.getByRole("button", {name: "Start the fight"}).click();
+	await page.getByRole("button", {name: "Start without them"}).click();
+	for (let i = await page.locator(".init-row").count(); i > 0; i--) await page.getByRole("button", {name: /^Next turn/}).click();
+	await expect(page.getByRole("alert")).toContainText("Round 2. These monsters arrive now");
+	await check("initiative, a monster arrives");
+	await page.getByRole("button", {name: "End the fight"}).click();
+	await check("the end of a fight");
+	await page.getByRole("dialog").getByRole("button", {name: "Save as a note"}).click();
+	await expect(page.getByLabel("Text")).toHaveValue(/Rounds: 2/);
+	await check("a note with the report of a fight");
 }

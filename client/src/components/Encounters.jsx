@@ -1,6 +1,6 @@
 // The encounter planner of the game master: monsters against the group, how hard the fight is, suggestions, a note and
 // loot. Only the game master sees it. The rules are in shared/engine/encounter.js.
-import {useCallback, useMemo, useState} from "react";
+import {useCallback, useEffect, useMemo, useState} from "react";
 import {get, post, put, del, storage} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
@@ -16,7 +16,7 @@ import {BrowserFavorites} from "./FavoritesPanel.jsx";
 import {LootGenerator} from "./LootGenerator.jsx";
 import {assess, carriesTreasure, suggestEncounters, suggestionPool, xpTable, DIFFICULTIES, SHAPES} from "@shared/engine/encounter.js";
 import {ENCOUNTER_LIMITS, fighters} from "@shared/encounter-plan.js";
-import {addCombatants, monsterFields, newMonsters, newPlayer, MAX_COMBATANTS} from "@shared/initiative.js";
+import {addCombatants, addWaiting, monsterFields, newMonsters, newPlayer, waitingOf, MAX_COMBATANTS} from "@shared/initiative.js";
 import {newItemId} from "@shared/engine/item-id.js";
 import {rollDice, d20Expr} from "@shared/dice.js";
 import {crToNumber} from "@shared/util.js";
@@ -49,7 +49,21 @@ function Scale ({result, ruleset, t}) {
 	</div>;
 }
 
-function Difficulty ({result, ruleset, t}) {
+/** The round in which a monster arrives. An empty field and round 1 mean that it is there from the start. */
+function ArrivalField ({value, name, onSave, t}) {
+	const [text, setText] = useState(String(value ?? ""));
+	useEffect(() => setText(String(value ?? "")), [value]);
+	const save = () => {
+		const n = Math.trunc(Number(text));
+		const next = text.trim() && n > 1 ? Math.min(ENCOUNTER_LIMITS.arrives, n) : undefined;
+		setText(String(next ?? ""));
+		if (next !== value) onSave(next);
+	};
+	return <input type="number" inputMode="numeric" min={1} max={ENCOUNTER_LIMITS.arrives} placeholder="1" value={text} aria-label={t("enc.arrivesOf", {name})} title={t("enc.arrivesHelp")}
+		onChange={e => setText(e.target.value)} onBlur={save} onKeyDown={e => e.key === "Enter" && save()} />;
+}
+
+function Difficulty ({result, later, ruleset, t}) {
 	const b = result.benchmark;
 	if (!b) return <p className="small muted">{t("enc.noFighters")}</p>;
 	return <>
@@ -57,6 +71,7 @@ function Difficulty ({result, ruleset, t}) {
 		{result.count ? <>
 			<p className="enc-sum">{result.budgets ? <><b>{t("enc.xp", {xp: result.xp.toLocaleString()})}</b> · {t("enc.xpEach", {xp: result.each.toLocaleString()})}{result.factor !== 1 ? ` · ${t("enc.adjusted", {factor: result.factor, xp: result.adjusted.toLocaleString()})}` : ""}</> : null}</p>
 			<ul className="enc-hints small">
+				{later ? <li>{t("enc.later", {n: later})}</li> : null}
 				<li className={b.deadly ? "enc-hints__hot" : ""}>{t(b.total > b.limit ? "enc.bench.over" : b.deadly ? "enc.bench.single" : "enc.bench.fine", {total: short(b.total), limit: short(b.limit), top: short(b.top), single: short(b.single)})}</li>
 				{result.hints.map(h => <li key={h}>{t(`enc.hint.${h}`)}</li>)}
 				{result.unknown ? <li>{t("enc.hint.unknown", {n: result.unknown})}</li> : null}
@@ -231,9 +246,15 @@ function Planner ({party, onParty, drops, onDrop}) {
 			for (let tries = 0; tries < 4; tries++) {
 				const have = new Set(initiative.combatants.map(c => c.characterId).filter(Boolean));
 				const added = fighters(encounter, party.members).present.filter(m => !have.has(m.characterId)).map(m => newPlayer({name: m.name, characterId: m.characterId, initBonus: m.summary?.initiative || 0}, newItemId));
-				for (const m of encounter.monsters) added.push(...newMonsters(initiative.combatants, m.name, m.count, monsterFields(found.get(m.key) || {k: m.key}), {group, roll, newId: newItemId}));
-				if (initiative.combatants.length + added.length > MAX_COMBATANTS) return toast(t("init.full", {n: MAX_COMBATANTS}), "error");
-				const res = await put(url, {initiative: addCombatants(initiative, added), version: initiative.version || 0});
+				const later = [];
+				const everybody = [...initiative.combatants, ...waitingOf(initiative)];
+				for (const m of encounter.monsters) {
+					const made = newMonsters(everybody, m.name, m.count, monsterFields(found.get(m.key) || {k: m.key}), {group, roll, newId: newItemId});
+					if (m.arrives) later.push(...made.map(c => ({...c, arrives: m.arrives})));
+					else added.push(...made);
+				}
+				if (everybody.length + added.length + later.length > MAX_COMBATANTS) return toast(t("init.full", {n: MAX_COMBATANTS}), "error");
+				const res = await put(url, {initiative: addWaiting(addCombatants(initiative, added), later), version: initiative.version || 0});
 				if (!res.stale) return navigate(`/party/${party.id}/initiative`);
 				initiative = res.initiative;
 			}
@@ -263,15 +284,16 @@ function Planner ({party, onParty, drops, onDrop}) {
 	};
 
 	const monsterTable = encounter => <table className="table loot-cols enc-monsters">
-		<colgroup><col /><col className="enc-monsters__cr" /><col className="enc-monsters__xp" /><col className="enc-monsters__count" /></colgroup>
-		<thead><tr><th>{t("enc.monster")}</th><th>{t("enc.crHead")}</th><th className="enc-monsters__xp">{t("enc.xpHead")}</th><th>{t("treasury.itemQty")}</th></tr></thead>
+		<colgroup><col /><col className="enc-monsters__cr" /><col className="enc-monsters__xp" /><col className="enc-monsters__arrives" /><col className="enc-monsters__count" /></colgroup>
+		<thead><tr><th>{t("enc.monster")}</th><th className="enc-monsters__cr">{t("enc.crHead")}</th><th className="enc-monsters__xp">{t("enc.xpHead")}</th><th className="enc-monsters__arrives">{t("enc.arrives")}</th><th className="enc-monsters__count">{t("treasury.itemQty")}</th></tr></thead>
 		<tbody>{encounter.monsters.map(m => {
 			const xp = xpTable(tables)(m.cr);
 			return <tr key={m.key}>
 				<td>{byKey.has(m.key) ? <button type="button" className="rd__ref" onClick={() => setReading({k: m.key, name: m.name})}>{m.name}</button> : <>{m.name} <span className="small muted">{t("enc.gone")}</span></>}</td>
-				<td>{m.cr ?? "–"}</td>
+				<td className="enc-monsters__cr">{m.cr ?? "–"}</td>
 				<td className="enc-monsters__xp">{xp == null ? "–" : (xp * m.count).toLocaleString()}</td>
-				<td><span className="enc-count">
+				<td className="enc-monsters__arrives"><ArrivalField value={m.arrives} name={m.name} onSave={arrives => save(encounter.id, x => ({monsters: x.monsters.map(y => (y.key === m.key ? {...y, arrives} : y))}))} t={t} /></td>
+				<td className="enc-monsters__count"><span className="enc-count">
 					<button type="button" className="btn btn-xs" aria-label={t("enc.fewer", {name: m.name})} disabled={m.count <= 1} onClick={() => setCount(encounter.id, m.key, -1)}>−</button>
 					<b>{m.count}</b>
 					<button type="button" className="btn btn-xs" aria-label={t("enc.more", {name: m.name})} disabled={m.count >= ENCOUNTER_LIMITS.count} onClick={() => setCount(encounter.id, m.key, 1)}>+</button>
@@ -301,7 +323,7 @@ function Planner ({party, onParty, drops, onDrop}) {
 			</div>
 			{shown ? <div className="loot__body">
 				<Group encounter={encounter} party={party} save={change => save(encounter.id, change)} t={t} />
-				<Difficulty result={result} ruleset={party.ruleset} t={t} />
+				<Difficulty result={result} later={monsters.reduce((n, m) => n + (m.arrives ? m.count : 0), 0)} ruleset={party.ruleset} t={t} />
 				{monsters.length ? monsterTable(encounter) : null}
 				<div className="row wrap enc__buttons">
 					<button type="button" className="btn btn-sm" onClick={() => setAdding(encounter.id)}>+ {t("enc.addMonster")}</button>
