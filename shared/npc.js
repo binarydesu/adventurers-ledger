@@ -1,9 +1,10 @@
 // The NPCs of a DM: figures with a full stat block that belong to the DM and to no party. Pure functions. The fields have
 // the names of the 5etools format, so `npcMonster` gives an entry like one of the bestiary, and the same function that
 // builds the stat block of a monster builds the one of an NPC. The server checks every request and every backup with
-// `parseNpc`. An NPC also has fields of the app: `ruleset`, the private `note`, `from`, the monster that it is a copy of, and
-// `pb`, `prof` and `own` for the values that the app computes (npc-values.js).
-import {ABILITIES, DAMAGE_TYPES} from "./util.js";
+// `parseNpc`. An NPC also has fields of the app: `ruleset`, `playersName`, `token`, the path of a picture of the data, the
+// private `note`, `from`, the monster that it is a copy of, and `pb`, `prof` and `own` for the values that the app computes
+// (npc-values.js).
+import {ABILITIES, DAMAGE_TYPES, IMAGE_PATH_RE} from "./util.js";
 import {ValidationError} from "./character.js";
 import {ATTACK_KINDS, MAX_DAMAGE, RANGE_RE, readAttack, tidyDice, writeAttack} from "./npc-attack.js";
 import {MAX_HIT_DICE, canCompute, readValues, withComputed} from "./npc-values.js";
@@ -154,8 +155,11 @@ export function parseNpc (input) {
 	if (!size.every(s => typeof s === "string" && Object.hasOwn(SIZE_NAMES, s))) fail("The size is not valid");
 	if (input.cr != null && (typeof input.cr !== "string" || !CR_RE.test(input.cr))) fail("The challenge rating is not valid");
 	const from = isObj(input.from) ? {key: line(input.from.key, 200, "The monster of the copy", {required: true}), name: line(input.from.name, 120, "The monster of the copy", {required: true})} : null;
+	const playersName = line(input.playersName, NPC_LIMITS.name, "The name for the players");
+	const token = input.token || null;
+	if (token && (typeof token !== "string" || !IMAGE_PATH_RE.test(token))) fail("The picture is not one of the data");
 	const fields = {
-		name: line(input.name, NPC_LIMITS.name, "The name", {required: true}),
+		name: line(input.name, NPC_LIMITS.name, "The name", {required: true}), ...(playersName ? {playersName} : {}), ...(token ? {token} : {}),
 		ruleset: input.ruleset === "2014" ? "2014" : "2024",
 		note, from,
 		size: [...size],
@@ -251,7 +255,7 @@ export function emptyNpc (ruleset) {
 }
 
 /** The NPC as an entry of the bestiary, without the fields of the app. */
-export function npcMonster ({ruleset, note: _note, from: _from, pb: _pb, prof: _prof, own: _own, ...monster}) {
+export function npcMonster ({ruleset, note: _note, from: _from, playersName: _playersName, token: _token, pb: _pb, prof: _prof, own: _own, ...monster}) {
 	return {...monster, ...Object.fromEntries(Object.keys(NPC_LISTS).map(key => [key, monster[key].map(x => ({name: x.name, entries: entriesOf(x, ruleset)}))])), source: ""};
 }
 

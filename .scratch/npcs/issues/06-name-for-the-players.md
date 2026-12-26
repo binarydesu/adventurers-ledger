@@ -1,6 +1,6 @@
 # A name for the players, and the real name during a fight (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -23,3 +23,19 @@ see only this one. The row of the NPC has a button "Show the real name". The DM 
 
 **Start:** `redactInitiative` and `validateInitiative` in `server/api.js`, `numbered` in `shared/initiative.js`,
 `CombatantRow` in `client/src/pages/Initiative.jsx`.
+
+## Comments
+
+2026-12-26:
+
+- Done. The NPC stores `playersName`, and a combatant has a copy of it. `revealed: true` is the click. Each row has its own
+  click, also when several rows come from one NPC.
+- A roll from the stat block goes into the dice log with the name for the players in the place of the real name. So the
+  DM can show the roll to the players later. In the planner and in the form, this is always so. In a fight, it is so until
+  the click.
+- A word of the real name counts as the real name. "Mira of the Moor" goes as a whole, and also "Mira" and "Moor" with a
+  capital letter. A word that the name for the players also has can stay.
+- The players do not get a picture whose file name has a word of the real name. They get it after the click.
+- The report of a fight has the names that the players saw, because the DM can show the note to the players.
+- The first NPC with a name for the players has no number when it comes alone. The next one has "2". This is as for monsters.
+- "Show the real name" and "Hide it again" are steps for "Undo".

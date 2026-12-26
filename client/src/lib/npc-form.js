@@ -111,7 +111,7 @@ export const ownCount = form => Object.keys(form.own).filter(canCompute).length;
 export function npcForm (npc) {
 	const stat = npcStat(npc);
 	return {
-		name: npc.name, note: npc.note, ruleset: npc.ruleset,
+		name: npc.name, playersName: npc.playersName || "", token: npc.token || "", note: npc.note, ruleset: npc.ruleset,
 		size: npc.size.join(","), kind: str(npc.type.type ?? npc.type), tags: (npc.type.tags || []).join(", "), cr: str(npc.cr),
 		ac: stat.acText, dice: str(hitDiceCount(npc.hp.formula)),
 		...Object.fromEntries(MOVES.map(k => [k, npc.speed[k] ? str(npc.speed[k]) : ""])), hover: npc.speed.canHover === true,
@@ -127,6 +127,8 @@ export function npcForm (npc) {
 /** The parts of an NPC: which fields of the form they come from, and how. The error of a part shows at its first field. */
 const PARTS = [
 	{fields: ["name"], value: f => ({name: f.name})},
+	{fields: ["playersName"], value: f => ({playersName: f.playersName})},
+	{fields: ["token"], value: f => ({token: f.token})},
 	{fields: ["note"], value: f => ({note: f.note})},
 	{fields: ["ruleset"], value: f => ({ruleset: f.ruleset})},
 	{fields: ["size"], value: f => ({size: f.size.split(",").filter(Boolean)})},

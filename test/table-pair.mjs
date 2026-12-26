@@ -13,7 +13,8 @@ export class FakeNet {
 	constructor () {
 		this.places = new Map();
 		this.count = 0;
-		this.sent = [];
+		this.sent = []; // from a player to the DM
+		this.answered = []; // from the DM to a player
 	}
 
 	pair (prints = null) {
@@ -33,11 +34,13 @@ export class FakeNet {
 		const b = make(h, p);
 		a.other = b;
 		b.other = a;
-		const {send} = a;
-		a.send = text => {
-			this.sent.push(text);
-			send.call(a, text);
-		};
+		for (const [side, log] of [[a, this.sent], [b, this.answered]]) {
+			const {send} = side;
+			side.send = text => {
+				log.push(text);
+				send.call(side, text);
+			};
+		}
 		return [a, b];
 	}
 

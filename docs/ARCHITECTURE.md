@@ -97,6 +97,14 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   stores the values, the proficiencies (`prof`) and the keys of the values that the DM has overwritten (`own`). `parseNpc`
   computes all other values again, so a change of a score needs no other change. An NPC without `own` is from before these
   fields. It keeps its values, and the ones that differ from the computed ones count as overwritten.
+- An encounter and a combatant name an NPC with `npcId`, in the place of the key of a monster. Name, challenge rating, hit
+  points, armor class and bonus are copies. `redactInitiative` in `server/api.js` builds a combatant without a player field
+  by field for the players, so the id stays with the DM.
+- `shared/npc-names.js` has the name for the players (`playersName`). `shownTo` gives the name and the picture that the
+  players get before and after the DM shows the real name (`revealed`). `maskName` takes the real name out of the texts of a
+  roll. The page of the DM does this before it sends the roll, because the server does not know which NPC rolls.
+- The picture of an NPC (`token`) is the path of a picture of the data. `parseNpc` checks it with `IMAGE_PATH_RE` of
+  `shared/util.js`, as every other picture.
 - Source policies (allow list or block list) and the ruleset (2014 or 2024) filter every option list.
 
 This separation makes the engine a candidate for reuse in other tools that read 5etools data.
