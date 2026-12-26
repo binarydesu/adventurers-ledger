@@ -64,3 +64,8 @@ test("only the known form of the text gives options", () => {
 	assert.deepEqual(traitOptions(null), []);
 	assert.deepEqual(traitOptions(GRAFTS).map(l => [l.level, l.options.length]), [[1, 3], [5, 5]]);
 });
+
+test("a list that comes at a later level says its level, so that two lists of one trait are not the same", () => {
+	const labels = asked(evaluate(hero(5), idx)).map(c => [c.labelKey, c.params.level]);
+	assert.deepEqual(labels, [["choice.featureOption", 1], ["choice.featureOptionLevel", 5]]);
+});
