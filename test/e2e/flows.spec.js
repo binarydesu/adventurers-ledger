@@ -1352,6 +1352,25 @@ test("roster: the whole card opens the sheet, and the rare actions are in a menu
 	await expect(page.locator(".sheet-name")).toHaveText("Ser Test");
 });
 
+test("roster: the labels and the buttons of the cards in one row are on one line", async () => {
+	const card = (id, name, species) => ({id, name, ruleset: "2024", version: 1, summary: {species, classes: "Fighter 1", pending: 0}});
+	await page.route("**/api/characters", route => route.fulfill({json: {characters: [card("a", "Short", "Human"), card("b", "Long", "A species with a very long name that needs more than one line on its card")]}}));
+	try {
+		await page.goto("/#/");
+		await page.reload();
+		const cards = page.locator(".card");
+		await expect(cards).toHaveCount(2);
+		const lines = await cards.evaluateAll(list => list.map(el => [el, el.querySelector(".card__sub"), el.querySelector(".pill"), el.querySelector(".card__actions")].map(x => x.getBoundingClientRect())).map(([box, sub, label, buttons]) => ({top: box.y, text: sub.height, label: label.y, buttons: buttons.y})));
+		expect(lines[1].top).toBe(lines[0].top);
+		expect(lines[1].text).toBeGreaterThan(lines[0].text);
+		expect(Math.abs(lines[1].label - lines[0].label)).toBeLessThan(1);
+		expect(Math.abs(lines[1].buttons - lines[0].buttons)).toBeLessThan(1);
+	} finally {
+		await page.unroute("**/api/characters");
+		await page.reload();
+	}
+});
+
 test("foundry: export an actor file, import it again as a new character, then delete the copy", async () => {
 	await page.goto("/#/");
 	const card = page.locator(".card", {hasText: "Ser Test"});

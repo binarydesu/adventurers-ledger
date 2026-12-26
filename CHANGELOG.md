@@ -90,6 +90,8 @@
 
 **Fixed**
 
+- The labels and the buttons of the cards on the roster and on the page "Parties" are on one line in each row.
+- A dialog also closes when you press Escape right after it opens.
 - When a stat block does not load, for example without a connection, the app says so and offers "Try again". Before, it said that the data has no such monster. The title of the dialog is the name of the monster.
 - The result of a roll in a dialog shows as a short message, because the dialog covers the dice log.
 - A reference to an area of a map has the number of the area. Before, some of them showed only "x".
