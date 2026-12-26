@@ -68,3 +68,19 @@ test("the counters from the text agree with the Foundry files", opts, async () =
 	assert.deepEqual(seen.different, []);
 	assert.ok(seen.same > seen.none.length, `${seen.same} counters agree, ${seen.none.length} are missing:\n${seen.none.join("\n")}`);
 });
+
+test("the Psionic Energy Dice of the 2024 rules are the numbers of the table in the text", opts, async () => {
+	const idx = createIndex(JSON.parse((await buildCompendium(new DataLoader({dir}), [])).json));
+	const counters = (ruleset, cls, sub, level) => evaluate({...newCharacter({ruleset}), levels: Array.from({length: level}, () => ({class: cls, hp: null})), subclasses: {[cls]: `${cls}|${sub}`}}, idx).sheet.resources;
+	for (const [cls, sub] of [["fighter|xphb", "psi warrior|xphb"], ["rogue|xphb", "soulknife|xphb"]]) {
+		const feature = idx.bundle.subclassFeature.find(f => f.name === "Psionic Power" && `${f.className}|${f.classSource}|${f.subclassShortName}|${f.subclassSource}`.toLowerCase() === `${cls}|${sub}`);
+		const {rows} = feature.entries.find(e => e?.type === "table");
+		assert.ok(rows.length >= 6);
+		for (let level = 3; level <= 20; level++) {
+			const want = Number(rows.filter(r => Number(r[0]) <= level).at(-1)[2]);
+			assert.deepEqual(counters("2024", cls, sub, level).filter(c => /psionic energy/i.test(c.name)).map(c => [c.id, c.max, c.recharge]), [[`res:psionic-energy-dice:${cls}`, want, "short1"]], `${cls} ${level}`);
+		}
+	}
+	assert.deepEqual(counters("2014", "fighter|phb", "psi warrior|tce", 7).map(c => c.id), ["second-wind", "action-surge", "telekinetic-movement", "psi-powered-leap"].map(id => `res:${id}:fighter|phb`));
+	assert.deepEqual(counters("2014", "rogue|phb", "soulknife|tce", 13).map(c => c.id), ["res:psychic-veil:rogue|phb"]);
+});

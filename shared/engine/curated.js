@@ -102,6 +102,7 @@ export const FEATURE_RESOURCES = [
 	{feature: "Indomitable", cls: "fighter", uses: l => (l >= 17 ? 3 : l >= 13 ? 2 : 1), recharge: "long"},
 	{feature: "Second Wind", cls: "fighter", ruleset: "2014", uses: () => 1, recharge: "short"},
 	{feature: "Combat Superiority", cls: "fighter", label: "Superiority Dice", uses: l => (l >= 15 ? 6 : l >= 7 ? 5 : 4), recharge: "short"},
+	...["fighter", "rogue"].map(cls => ({feature: "Psionic Power", cls, ruleset: "2024", label: "Psionic Energy Dice", uses: l => (l >= 17 ? 12 : l >= 13 ? 10 : l >= 9 ? 8 : l >= 5 ? 6 : 4), recharge: "short1"})),
 	{feature: "Bardic Inspiration", cls: "bard", uses: (l, c) => Math.max(1, c.mod.cha), recharge: l => (l >= 5 ? "short" : "long")},
 	{feature: "Channel Divinity", cls: "cleric", ruleset: "2014", uses: l => (l >= 18 ? 3 : l >= 6 ? 2 : 1), recharge: "short"},
 	{feature: "Channel Divinity", cls: "paladin", ruleset: "2014", uses: () => 1, recharge: "short"},
