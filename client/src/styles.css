@@ -104,6 +104,14 @@ main { padding: 12px 15px 40px; max-width: 1500px; margin: 0 auto; }
 input[type=text], input[type=password], input[type=number], input[type=search], input[type=url], select, textarea, .form-control {
 	font: inherit; font-size: 13px; color: var(--c-text); background: var(--c-bg); border: 1px solid var(--c-border); border-radius: 4px; padding: 5px 8px; box-shadow: inset 0 1px 1px rgb(0 0 0 / 7.5%); max-width: 100%;
 }
+/* The arrow of the browser stands too near to the border. This one is drawn from two gradients, so it has the color of
+   the text and needs no picture. */
+select {
+	appearance: none; padding-right: 28px; text-overflow: ellipsis;
+	background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+	background-repeat: no-repeat; background-size: 5px 5px; background-position: right 15px center, right 10px center;
+}
+@media (forced-colors: active) { select { appearance: auto; padding-right: 8px; background-image: none; } }
 input:focus, select:focus, textarea:focus { border-color: #66afe9; outline: 0; box-shadow: inset 0 1px 1px rgb(0 0 0 / 7.5%), 0 0 6px rgb(102 175 233 / 60%); }
 input[type=number] { width: 70px; }
 textarea { width: 100%; min-height: 80px; resize: vertical; }
@@ -972,7 +980,7 @@ input[aria-invalid="true"] { border-color: var(--c-danger); }
 .frange { display: flex; flex: 1; align-items: center; gap: 4px 12px; min-width: 0; }
 .frange__end { flex: none; display: inline-flex; align-items: center; gap: 4px; }
 .frange__end input { width: 78px; }
-select.frange__end { width: 84px; }
+select.frange__end { width: 96px; }
 /* The whole height moves a handle. A finger that goes up or down still scrolls the page. */
 .frange__slider { flex: 1 1 140px; min-width: 100px; padding: 0 9px; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .frange__track { position: relative; height: 32px; }
@@ -1507,7 +1515,7 @@ input[type=search].inv-search { width: 100%; max-width: 340px; margin-bottom: 8p
 .fav-star.on { color: #d9a100; opacity: 1; }
 .fav-star.on .icon { fill: #f2c230; }
 .attack-ammo { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; margin-top: 2px; }
-.attack-ammo select { max-width: 100%; font-size: 12px; padding: 1px 4px; }
+.attack-ammo select { max-width: 100%; font-size: 12px; padding: 1px 26px 1px 4px; }
 .attack-ammo__empty { color: var(--c-danger); }
 .favorites-panel li { flex-wrap: wrap; }
 .level-changes { margin: 0; padding-left: 18px; }
