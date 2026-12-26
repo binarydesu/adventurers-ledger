@@ -4,7 +4,7 @@ import {DMG_TYPE_CODES} from "@shared/util.js";
 
 export {fmtMod};
 
-const SCHOOLS = {A: "Abjuration", C: "Conjuration", D: "Divination", E: "Enchantment", V: "Evocation", I: "Illusion", N: "Necromancy", T: "Transmutation", P: "Psionic"};
+const SCHOOLS = {__proto__: null, A: "Abjuration", C: "Conjuration", D: "Divination", E: "Enchantment", V: "Evocation", I: "Illusion", N: "Necromancy", T: "Transmutation", P: "Psionic"};
 const ORD = ["Cantrip", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"];
 
 export function spellLevelSchool (sp) {
@@ -71,7 +71,7 @@ export const RARITY = r => (r && r !== "none" ? r : "");
 export function itemTypeLine (item) {
 	const parts = [];
 	const t = String(item.type || "").split("|")[0];
-	const TYPES = {LA: "Light armor", MA: "Medium armor", HA: "Heavy armor", S: "Shield", M: "Melee weapon", R: "Ranged weapon", A: "Ammunition", AT: "Artisan's tools", INS: "Instrument", GS: "Gaming set", T: "Tool", SCF: "Spellcasting focus", G: "Adventuring gear", P: "Potion", RG: "Ring", RD: "Rod", WD: "Wand", SC: "Scroll", ST: "Staff", W: "Wondrous item", TAH: "Tack and harness", FD: "Food and drink", TG: "Trade good", MNT: "Mount", VEH: "Vehicle", SHP: "Ship", AF: "Ammunition", EXP: "Explosive", OTH: "Other"};
+	const TYPES = {__proto__: null, LA: "Light armor", MA: "Medium armor", HA: "Heavy armor", S: "Shield", M: "Melee weapon", R: "Ranged weapon", A: "Ammunition", AT: "Artisan's tools", INS: "Instrument", GS: "Gaming set", T: "Tool", SCF: "Spellcasting focus", G: "Adventuring gear", P: "Potion", RG: "Ring", RD: "Rod", WD: "Wand", SC: "Scroll", ST: "Staff", W: "Wondrous item", TAH: "Tack and harness", FD: "Food and drink", TG: "Trade good", MNT: "Mount", VEH: "Vehicle", SHP: "Ship", AF: "Ammunition", EXP: "Explosive", OTH: "Other"};
 	if (item.wondrous) parts.push("Wondrous item");
 	else if (TYPES[t]) parts.push(`${item.weaponCategory ? `${item.weaponCategory[0].toUpperCase()}${item.weaponCategory.slice(1)} ` : ""}${TYPES[t].toLowerCase()}`.replace(/^\w/, c => c.toUpperCase()));
 	if (RARITY(item.rarity)) parts.push(item.rarity);

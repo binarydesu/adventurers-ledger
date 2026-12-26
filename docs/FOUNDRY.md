@@ -21,7 +21,9 @@ Foundry reads it with "Import Data" in the context menu of an actor.
 - The actor has no picture. Foundry shows its default icon.
 - All game text (descriptions of classes, features, spells and items) comes from the data index at run time.
   The repository contains none. 5etools tags become plain text. Tables and images are left out.
-  A description has at most 4000 characters.
+  A description has at most 4000 characters, and the one of a feature has at most 8000.
+- The first feature of a subclass often names other features by reference. Its item has the text of each of them once,
+  under their names. The features of a choice are not in this text, because the chosen ones have an item of their own.
 - Free text of the player is escaped before it goes into an HTML field.
 
 ### Field mapping
@@ -41,7 +43,7 @@ Foundry reads it with "Import Data" in the context menu of an actor.
 | `system.spells.spell1` to `spell9`, `pact` | `override` is the slot count, `value` is what is left |
 | `system.details` | Alignment, age, height, weight, eyes, skin, hair, faith, appearance, personality (`trait`), ideals, bonds, flaws, backstory (`biography.value`) |
 | `system.details.race`, `background`, `originalClass` | Ids of the species, background and first class items |
-| `system.traits` | Size, languages, weapon and armor proficiencies, weapon masteries, resistances, immunities. Weapons by name or by property go into `weaponProf.custom` |
+| `system.traits` | Size, languages, weapon and armor proficiencies, weapon masteries, resistances, immunities. Weapons by name or by property go into `weaponProf.custom`. Damage types and conditions that Foundry does not know go into the field `custom` of `dr`, `di` and `ci` |
 | `system.currency` | Coins |
 | Item `race`, `background` | Species and background, with description. The species also has the walking speed (`movement.walk`), because Foundry takes it when the actor has none (`module/data/actor/templates/attributes.mjs`) |
 | Item `class` | Name, `levels`, hit die, hit dice spent, spellcasting progression and ability |
@@ -53,6 +55,7 @@ Foundry reads it with "Import Data" in the context menu of an actor.
 | `system.uses` of an item of the inventory | The charges of the item. See "Charges of items" |
 | Item `container` | Bags, with capacity and `weightlessContents`. The contents point to it with `system.container` |
 
+A magic item has a price of 0 when the data gives none. The export does not write the price of the plain item.
 A bag that is also a weapon or armor keeps that type. The export does not put its contents into it.
 The importer reads `container` and `backpack` items as bags. A bag in a container goes outside and keeps its own contents.
 
@@ -96,6 +99,18 @@ the file are therefore without exhaustion.
   "grappled". A custom modifier or an active effect of the player stays in the speeds.
 - The importer reads the exhaustion first, because it lowers the limit of the hit points.
 
+### Heavy armor
+
+Heavy armor that needs more Strength than the character has takes 10 feet off the speed. The speeds in the file have
+this already. Version 6.1.1 takes 10 feet off again (`prepareMovement` in
+`module/data/actor/templates/attributes.mjs`), and version 5.3.0 does not.
+
+- When the character wears such armor, the actor has the flag `flags.dnd5e.ignoreArmorSpeedReduction`. Version 6 has it in
+  the special traits of the actor. Version 5.3 does not know it and ignores it.
+- A dwarf of the 2014 rules keeps the full speed in heavy armor. The file has the flag for this dwarf too.
+- When the player takes the armor off in Foundry, the speed stays as it is in the file. The player must correct it.
+- The importer does not read the flag. The rules of this app give the speed again.
+
 ### Uses of features
 
 A counter of the sheet becomes `system.uses` of one item: `{max, spent, recovery}`. `max` is the computed maximum as
@@ -109,6 +124,8 @@ text, not a formula. `spent` is the number of spent uses, from 0 to the maximum.
 | Never by itself | An empty list |
 
 - The counter of a feature goes to the item of this feature.
+- The first feature of a subclass names other features in its text. Such a feature has an item of its own only when it
+  has a counter that fits no other item. The other ones are only in the text.
 - A counter without an item of its own, such as a class table column or an own counter of the player, goes to the
   feature with the same name. "Rages" goes to "Rage". The origin of the counter must fit the type of the item. An own
   counter fits each type.
@@ -195,8 +212,9 @@ The report lists names without a match, for class, subclass, species, background
 - Spells that only an item gives. The item itself is in the export.
 - Advancement of classes, subclasses and species. Hit points are one number.
 - Tool proficiencies, bastions, favorites, group and vehicle actors, conditions, concentration.
-- Counters that have no feature item in the file, for example those of the first feature of a subclass. An import then
-  starts with no spent uses for them.
+- Counters that fit no item in the file, for example the free use of a spell that the character also casts with slots,
+  when the feature behind it has no item. An import then starts with no spent uses for them.
+- Items for features without a counter that only the text of another feature names.
 - Ability score increases of a file without the flag. Foundry stores the final score.
   The importer keeps it as the base score. The decisions for increases stay open, and the report says so.
 - A bonus to the initiative of a file without the flag. The importer cannot tell whether a feat gave it.

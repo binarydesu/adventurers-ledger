@@ -1,6 +1,6 @@
 # Heavy armor without enough Strength lowers the speed twice in Foundry 6 (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -35,3 +35,10 @@ versions. A dwarf of the 2014 rules has no such reduction.
 
 - This finding comes from the work on the tickets of `.scratch/foundry-export/`.
 - What Foundry does comes from reading its code.
+
+2026-12-26:
+
+- The actor has the flag `flags.dnd5e.ignoreArmorSpeedReduction` when it wears armor that needs more Strength than it has. Version 6.1.1 reads it (`prepareMovement`). Version 5.3.0 has neither the reduction nor the flag.
+- A dwarf of the 2014 rules gets the flag too, because Foundry does not know the exception. Without the armor, the file has no flag, so Foundry lowers the speed when the player puts it on later.
+- When the player takes the armor off in Foundry, the speed of the file stays. `docs/FOUNDRY.md` says so.
+- The behavior comes from the source at both tags. Step 15 of ticket 02 checks it in a running Foundry.

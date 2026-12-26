@@ -49,7 +49,8 @@ test("the fields that change a value of the base item have an effect, and the ot
 				const m = /^\[\[baseItem\.\w+\]\] ([*+]) (\d+)$/.exec(inh[`${field}Expression`] || "");
 				assert.equal(Boolean(inh[`${field}Expression`]), Boolean(m), `the data has only formulas that this test knows (${what})`);
 				const from = inh[field] ?? base[field];
-				const want = m && typeof from === "number" ? (m[1] === "*" ? from * m[2] : from + Number(m[2])) : from;
+				// The price of the plain item is only for the formula.
+				const want = m && typeof from === "number" ? (m[1] === "*" ? from * m[2] : from + Number(m[2])) : field === "value" ? inh.value : from;
 				assert.equal(item[field], want, `${field} of ${what}`);
 				if (m) seen.add(`${field}${m[1]}`);
 			}
@@ -58,4 +59,18 @@ test("the fields that change a value of the base item have an effect, and the ot
 		}
 	}
 	assert.deepEqual([...seen].sort(), ["property", "value*", "value+", "weight*"]);
+});
+
+test("no text of a variant has a placeholder or the code of a damage type", opts, async () => {
+	const {idx} = await load();
+	const words = new Set();
+	for (const variant of idx.magicvariants.values()) for (const {item} of itemsOf(idx, variant)) {
+		const text = JSON.stringify(item.entries);
+		assert.ok(!text.includes("{="), item.name);
+		if (/slaying/i.test(item.name)) words.add(/"(An? [a-z -]+) of slaying is/.exec(text)?.[1]);
+		const kind = /takes an extra 7 (\w*) ?damage/.exec(text);
+		if (kind) assert.match(kind[1], /^(|piercing|slashing|bludgeoning|radiant|necrotic|force|cold|fire|lightning|acid|poison|psychic|thunder)$/, item.name);
+		if (kind) words.add(kind[1]);
+	}
+	for (const word of ["An arrow", "A crossbow bolt", "slashing"]) assert.ok(words.has(word), `${word}: ${[...words]}`);
 });

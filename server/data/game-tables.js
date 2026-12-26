@@ -164,14 +164,14 @@ function treasure (loot, {membersOf, allows}) {
 		});
 	}
 	for (const [key, raw] of [["gems", loot?.gems], ["art", loot?.artObjects]]) {
-		for (const t of list(raw)) if (editionOf(t) && number(t.type) > 0) part(editionOf(t))[key].push([number(t.type), refs(t.table).filter(allows.item)]);
+		for (const t of list(raw)) if (editionOf(t) && number(t.type) > 0) part(editionOf(t))[key].push([number(t.type), refs(t.table).filter(allows.itemOf(t.source))]);
 	}
 	for (const t of list(loot?.magicItems)) {
 		if (!editionOf(t) || typeof t.type !== "string") continue;
 		const rows = [];
 		for (const row of t.table.filter(isObj)) {
 			const pick = pickOf(row, membersOf);
-			for (const key of ["items", "variants"]) if (pick[key]) pick[key] = pick[key].filter(allows.item);
+			for (const key of ["items", "variants"]) if (pick[key]) pick[key] = pick[key].filter(allows.itemOf(t.source));
 			if (pick.rarity || pick.items?.length || pick.variants?.length) rows.push([...range(row), pick]);
 		}
 		part(editionOf(t)).magic.push([t.type.slice(0, 40), rows]);
@@ -191,9 +191,10 @@ export function buildGameTables ({xdmg, dmg, xmm, loot, itemGroups = []}, policy
 	const membersOf = ref => refs(groups.get(lc(full(ref)))?.items).map(full);
 	const allows = {
 		source: id => typeof id === "string" && policy.allowSource(id),
-		item: ref => {
-			const [name, source] = ref.split("|");
-			return (!source || policy.allowSource(source)) && !["item", "baseitem"].some(kind => policy.blocks(kind, {name, source}));
+		// A name without a source is an item of the book that has the table.
+		itemOf: book => ref => {
+			const [name, source = book] = ref.split("|");
+			return policy.allowSource(source) && !["item", "baseitem"].some(kind => policy.blocks(kind, {name, source}));
 		},
 	};
 	return {

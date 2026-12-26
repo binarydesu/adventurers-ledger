@@ -56,7 +56,7 @@ function prereqText (prereqs) {
 	}).filter(Boolean).join("; or ");
 }
 
-const FEAT_CATEGORY_NAMES = {O: "Origin", G: "General", FS: "Fighting Style", EB: "Epic Boon", D: "Dragonmark"};
+const FEAT_CATEGORY_NAMES = {__proto__: null, O: "Origin", G: "General", FS: "Fighting Style", EB: "Epic Boon", D: "Dragonmark"};
 
 function profList (arr) {
 	if (!Array.isArray(arr)) return null;
@@ -125,7 +125,7 @@ export function entityFacts (kind, e) {
 		if (e.value) meta.push(["Value", `${e.value >= 100 ? `${e.value / 100} gp` : `${e.value} cp`}`]);
 	} else if (kind === "feat" || kind === "optionalfeature") {
 		const pre = prereqText(e.prerequisite);
-		if (e.category) sub = {O: "Origin feat", G: "General feat", FS: "Fighting Style feat", EB: "Epic Boon feat"}[e.category] || `${e.category} feat`;
+		if (e.category) sub = {__proto__: null, O: "Origin feat", G: "General feat", FS: "Fighting Style feat", EB: "Epic Boon feat"}[e.category] || `${e.category} feat`;
 		if (pre) meta.push(["Prerequisite", pre]);
 		if (e.ability) meta.push(["Ability", abilityText(e.ability)]);
 	} else if (kind === "race" || kind === "subrace") {
