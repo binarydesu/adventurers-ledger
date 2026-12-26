@@ -76,6 +76,7 @@ Use this list to check a change of the user interface, or to review the app. It 
 - R22. On a phone, the first field of a form is on the first screen. A choice between ways to do a task is one low row, and only the selected way has its text. An action, such as "Import", is not in that row.
 - R23. A click that only shows a thing does not look like a selection. The page says at once that the thing is not selected, and the button to select it is in view, also below a long text. There is only one such button for a list. While the shown entry is not selected, it has the place of "Next". The button that adds the starting equipment has this place too.
 - R24. A part that changes its content after a click keeps its height, for example a picture with more than one view. The page does not move below the pointer.
+- R25. A colored box is only for a message about something that happened or that the user must do. What is always true stands as plain text, below the main content.
 
 ## Sources
 
@@ -84,4 +85,4 @@ Use this list to check a change of the user interface, or to review the app. It 
 - [Severity ratings](https://www.nngroup.com/articles/how-to-rate-the-severity-of-usability-problems/), [empty states](https://www.nngroup.com/articles/empty-state-interface-design/) (R2), [confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/) (R5, R9)
 - [WCAG 2.2](https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/) (R15 to R18), [GOV.UK error messages](https://design-system.service.gov.uk/components/error-message) (R7)
 - [Apple: segmented controls](https://developer.apple.com/design/human-interface-guidelines/segmented-controls) (R19, R20, R22), [tabs](https://www.nngroup.com/articles/tabs-used-right/) (R19, R20), [hidden navigation](https://www.nngroup.com/articles/find-navigation-mobile-even-hamburger/) (R20), [progressive disclosure](https://www.nngroup.com/videos/progressive-disclosure/) (R21)
-- Reports of users of this app (R10, R12, R13, R22, R23, R24)
+- Reports of users of this app (R10, R12, R13, R22, R23, R24, R25)

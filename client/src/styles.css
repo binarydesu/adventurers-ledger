@@ -134,15 +134,18 @@ html.night .field-error { color: #ff8a80; }
 .mb { margin-bottom: 10px; }
 
 .alert { padding: 8px 12px; border: 1px solid; border-radius: 4px; margin-bottom: 10px; }
+/* What is always true about the storage stands below the characters as plain text. A box is only for a message. */
+.roster-foot { margin-top: 20px; padding-top: 10px; border-top: 1px solid var(--c-border); }
+.local-backup, .site-content { font-size: 13px; color: var(--c-muted); }
+.local-backup { gap: 8px; margin-bottom: 8px; }
 .local-backup__text { flex: 1 1 260px; }
-.local-backup__more { display: none; }
+.local-backup__more { padding: 4px 6px; color: var(--c-link); font-size: inherit; }
+.local-backup__details { display: block; margin-top: 4px; max-width: 900px; }
 @media (max-width: 600px) {
-	.local-backup { padding: 6px 10px; gap: 6px; font-size: 13px; }
 	.local-backup__text { flex-basis: 100%; }
-	.local-backup__more { display: inline-block; padding: 6px; margin: -6px; font-size: inherit; }
-	.local-backup__details:not(.open) { display: none; }
-	.local-backup__details { display: block; margin-top: 4px; }
 	.local-backup .btn { flex: 1 1 auto; justify-content: center; }
+	.roster-title { flex-wrap: wrap; }
+	.roster-title__due { order: 1; flex-basis: 100%; justify-content: flex-start; padding-left: 0; }
 }
 .alert-info { color: #31708f; background: #d9edf7; border-color: #bce8f1; }
 .alert-warning { color: #8a6d3b; background: #fcf8e3; border-color: #faebcc; }
@@ -167,6 +170,7 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .stats__meta dd { margin: 0; }
 .section-title { font-family: var(--font-name); font-variant: small-caps; color: var(--c-name); font-size: 18px; border-bottom: 1px solid var(--c-statblock); margin: 12px 0 6px; padding-bottom: 2px; display: flex; align-items: baseline; gap: 8px; }
 .section-title .grow { flex: 1; }
+.roster-title__due { font-family: var(--font); font-variant: normal; }
 /* A button in a heading keeps the letters of all other buttons. */
 :is(.section-title, .panel__title) .btn { font-family: var(--font); font-variant: normal; }
 

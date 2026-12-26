@@ -4,12 +4,20 @@ import {siteContentInfo} from "@backend";
 import {HOSTED} from "../lib/edition.js";
 import {useT} from "../i18n/index.js";
 
+/** The line with the number of the homebrew files. */
 export function SiteContent () {
 	const t = useT();
 	const info = siteContentInfo();
 	if (!info || !(info.files || info.blocked || info.problems.length)) return null;
-	return <div className={`alert ${info.problems.length ? "alert-warning" : "alert-info"} small`} data-testid="site-content">
+	return <div className="site-content" data-testid="site-content">
 		{HOSTED ? <>{t("source.brewInUse", {files: info.files})} <a href="#/data">{t("table.booksChange")}</a></> : t("site.content", {files: info.files, blocked: info.blocked})}
-		{info.problems.length ? <details><summary>{t("site.problems", {n: info.problems.length})}</summary><ul>{info.problems.map((p, i) => <li key={i}>{p}</li>)}</ul></details> : null}
 	</div>;
+}
+
+/** The files that the app cannot use. This is a message, so it is above the content of the page. */
+export function SiteProblems () {
+	const t = useT();
+	const problems = siteContentInfo()?.problems;
+	if (!problems?.length) return null;
+	return <details className="alert alert-warning small" data-testid="site-problems"><summary>{t("site.problems", {n: problems.length})}</summary><ul>{problems.map((p, i) => <li key={i}>{p}</li>)}</ul></details>;
 }
