@@ -50,6 +50,7 @@
 - On a very narrow phone, all buttons of the bar at the bottom are in view.
 - In the step "Ability scores", the field for the dice, the button "Roll all six" and the results are on one line.
 - A tortle has the armor class of its shell in any armor, and a shield counts. The app says so when the rules do not let the tortle wear the armor.
+- A simic hybrid chooses its animal enhancement at level 1 and at level 5, and the sheet has the speeds and the armor class of the choice. A taunka has its bonus to the armor class.
 
 ## 0.8.0 (2026-12-26)
 

@@ -13,7 +13,7 @@ import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js
 import {pointPool} from "./spell-points.js";
 import {allowsSlots, grantUsage, parseAttachedSpells, prepareRule, ritualRule, spellBlockLabel} from "./spell-list.js";
 import {classDice} from "./class-dice.js";
-import {settleVariant, speciesTraits, speciesVariants, withoutVariantOptions, variantOfOptions} from "./species.js";
+import {settleVariant, speciesTraits, traitOptions, speciesVariants, withoutVariantOptions, variantOfOptions} from "./species.js";
 import {abilityMaximum, fixedValues, sentences, textGrants} from "./text-grants.js";
 import {actionItems, actionList, rowResources, spellActions, standardActions} from "./actions.js";
 import {buildCounters, chargeId, freeUseCounters} from "./counters.js";
@@ -1101,7 +1101,9 @@ export class Evaluation {
 		for (const ent of race.entries || []) {
 			// The list of the usual traits is no trait: the ones that the player chose stand on their own.
 			if (traits && /\{@optfeature |\|optionalfeatures\|/.test(JSON.stringify(ent))) continue;
-			if (ent?.name && !FLUFF_TRAITS.has(lc(ent.name))) this.features.push({name: ent.name, source: race.source, origin, entries: ent.entries || [], speciesTrait: true});
+			if (!ent?.name || FLUFF_TRAITS.has(lc(ent.name))) continue;
+			this.features.push({name: ent.name, source: race.source, origin, entries: ent.entries || [], speciesTrait: true});
+			this.chooseTraitOptions(ent, race, origin);
 		}
 		// A lineage picked as a spell alternative (e.g. 2024 elf "Drow") also has the other effects of the
 		// matching version entity ("Elf; Drow Lineage": darkvision 120, Wood Elf speed 35).
@@ -1113,6 +1115,25 @@ export class Evaluation {
 				if (ver.darkvision) this.senses.set("darkvision", Math.max(this.senses.get("darkvision") || 0, Number(ver.darkvision) || 0));
 				const vs = typeof ver.speed === "number" ? ver.speed : ver.speed?.walk;
 				if (typeof vs === "number") this.speed.walk = Math.max(this.speed.walk, vs);
+			}
+		}
+	}
+
+	/** The options that a trait gives for good at a level. Each one is a trait of its own, with the values in its text. */
+	chooseTraitOptions (trait, race, origin) {
+		const taken = new Set();
+		for (const {level, options} of traitOptions(trait)) {
+			if (Math.max(1, this.totalLevel) < level) continue;
+			const left = new Map(options.map(o => [slug(o.name), o]).filter(([value]) => !taken.has(value)));
+			const picked = this.choose({
+				id: `species:option:${slug(trait.name)}:${level}`, type: "pick", count: 1, params: {count: 1, name: trait.name}, labelKey: "choice.featureOption", origin: {...origin, feature: trait.name},
+				options: [...left].map(([value, o]) => ({value, label: o.name, source: race.source, summary: summarizeEntries(o.entries, 200)})),
+			});
+			for (const value of picked || []) {
+				taken.add(value);
+				const option = {...left.get(value), source: race.source};
+				this.addFeature(option, origin, {speciesTrait: true, traitOption: true});
+				this.applyFixedValues(option);
 			}
 		}
 	}
@@ -2169,8 +2190,9 @@ export class Evaluation {
 			.filter(i => !(NO_ARMOR_ITEMS.has(lc(i.item.name)) && (armor || shield)))
 			.reduce((a, i) => a + itemBonus(i.item, "bonusAc"), 0);
 		const shieldBonus = shield ? (Number(shield.item.ac) || 2) + (shield.active ? itemBonus(shield.item, "bonusAc") : 0) : 0;
-		const natural = this.named.filter(n => n.origin === "species" && NATURAL_ARMOR_TRAITS.includes(lc(n.name)));
-		const naturalBonus = sumArr(natural.map(n => naturalArmorBonus(n.feature.entries)).filter(b => b && !(armor && b.noArmor)).map(b => b.bonus));
+		const natural = this.named.filter(n => n.origin === "species" && (n.feature.traitOption || NATURAL_ARMOR_TRAITS.includes(lc(n.name))));
+		const heavy = armor && itemTypeCode(armor.item) === "HA";
+		const naturalBonus = sumArr(natural.map(n => naturalArmorBonus(n.feature.entries)).filter(b => b && !(armor && b.noArmor) && !(heavy && b.noHeavy)).map(b => b.bonus));
 		const flatWith = worn => this.effects.reduce((a, e) => a + (e.rule.ac && (!e.rule.requiresArmor || worn) ? e.rule.ac : 0), 0) + sumArr(this.customMods("ac")) + naturalBonus;
 		const flat = flatWith(armor);
 		const shells = natural.map(n => ({name: n.name, ...parseNaturalArmor(n.feature.entries)})).filter(n => n.base);
@@ -2784,19 +2806,22 @@ function stateOf (feat, ref) {
 /** True when a feature that the player chose counts only in a state. The choice itself does not bind it. */
 const boundByState = (feat, ref) => ["time", "unarmored"].includes(fixedValues(feat).bound.get(String(ref)));
 
-/** "Your hide grants you a +1 bonus to AC." No condition may stand in the trait, except that the character wears no armor. */
-const AC_BONUS = /\b(?:you (?:gain|have)|(?:grants?|granting|gives?|giving) you) an? \+(\d+) bonus to (?:your )?AC\s*\.?$/i;
-const NO_ARMOR = /(?:^|\s)(?:while|when|as long as) you(?:(?: are|['’]re) not| aren['’]t) wearing (?:any )?armor\b,?/i;
+/** "Your hide grants you a +1 bonus to AC." No condition may stand in the trait, except that the character wears no armor, or no heavy armor. */
+const AC_BONUS = /\b(?:you (?:gain|have)|(?:grants?|granting|gives?|giving) you) an? \+(\d+) bonus to (?:your )?AC(?: and resistance to [a-z]+ damage)?\s*\.?$/i;
+const NO_ARMOR = /(?:^|\s)(?:while|when|as long as) you(?:(?: are|['’]re) not| aren['’]t) wearing (?:any )?(heavy )?armor\b,?/i;
+/** This sentence is about the other options of a lineage. It is no condition for a bonus. */
+const LINEAGE_DC = /^if your lineage grants you an ability that allows a saving throw, the DC equals\b/i;
 const CONDITION = /\b(?:while|when(?:ever)?|if|until|unless|during|once|as long as|(?:re)?actions?|(?:minute|hour|round|turn)s?|only|except|against|choose|one of)\b/i;
 
-/** The bonus to the armor class in the text of a trait: {bonus, noArmor}, or null. */
+/** The bonus to the armor class in the text of a trait: {bonus, noArmor, noHeavy}, or null. */
 function naturalArmorBonus (entries) {
 	if (!Array.isArray(entries) || !entries.every(e => typeof e === "string")) return null;
-	const lines = entries.flatMap(sentences).map(line => line.replace(/\barmor class\b/gi, "AC"));
+	const lines = entries.flatMap(sentences).filter(line => !LINEAGE_DC.test(line)).map(line => line.replace(/\barmor class\b/gi, "AC"));
 	if (lines.some(line => CONDITION.test(line.replace(NO_ARMOR, "")))) return null;
 	for (const line of lines) {
 		const m = AC_BONUS.exec(line.replace(NO_ARMOR, ""));
-		if (m) return {bonus: Number(m[1]), noArmor: NO_ARMOR.test(line)};
+		const worn = NO_ARMOR.exec(line);
+		if (m) return {bonus: Number(m[1]), noArmor: Boolean(worn && !worn[1]), noHeavy: Boolean(worn?.[1])};
 	}
 	return null;
 }

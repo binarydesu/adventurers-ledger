@@ -7,6 +7,7 @@ import {buildCompendium} from "../../server/data/compendium.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {NATURAL_ARMOR_TRAITS} from "../../shared/engine/curated.js";
+import {traitOptions} from "../../shared/engine/species.js";
 import {newCharacter} from "../../shared/character.js";
 import {exportFoundryActor} from "../../shared/foundry.js";
 import {stripTags} from "../../shared/util.js";
@@ -74,4 +75,27 @@ test("a tortle has the armor class of its shell in any armor, and a shield count
 		assert.deepEqual(got.map(r => r.sheet.ac.value), [17, 17, 17, 19, 19], key);
 		assert.deepEqual(got.map(r => r.warnings.filter(w => w.key === "warn.armorForbidden").length), warnings, key);
 	}
+});
+
+test("a simic hybrid picks an enhancement at level 1 and at level 5, with the values of its text", opts, () => {
+	const simic = (levels, choices, refs = []) => evaluate({...hero("simic hybrid|ggr"), levels: Array.from({length: levels}, () => ({class: "fighter|phb", hp: null})), choices, inventory: refs.map((ref, i) => ({id: `i${i}`, ref, qty: 1, equipped: true}))}, idx);
+	const asked = simic(5, {}).choices.filter(c => c.id.startsWith("species:option:"));
+	assert.deepEqual(asked.map(c => c.options.length), [3, 6]);
+	assert.equal(simic(4, {}).choices.filter(c => c.id.startsWith("species:option:")).length, 1);
+	const [one, five] = asked.map(c => c.id);
+	assert.deepEqual(simic(5, {[one]: ["nimble-climber"], [five]: ["underwater-adaptation"]}).sheet.speed, {walk: 30, climb: 30, swim: 30});
+	const gliding = refs => simic(5, {[one]: ["manta-glide"], [five]: ["carapace"]}, refs);
+	assert.deepEqual([[], ["leather armor|phb"], ["plate armor|phb"]].map(refs => gliding(refs).sheet.ac.value), [13, 14, 18]);
+	assert.deepEqual(gliding([]).features.filter(f => f.traitOption).map(f => f.name), ["Manta Glide", "Carapace"]);
+	// No other species has a trait of this form.
+	const others = [...idx.races.values(), ...idx.subraces.values(), ...[...idx.versionsByBase.values()].flat()].filter(r => (r.entries || []).some(e => traitOptions(e).length)).map(r => r.name);
+	assert.deepEqual([...new Set(others)], ["Simic Hybrid"]);
+});
+
+test("the lineage with a bonus to the armor class has it, also in armor", opts, () => {
+	const version = idx.versionsByBase.get("tauren|wow").find(v => /taunka/i.test(v.name));
+	const tauren = (choices, refs = []) => evaluate({...hero("tauren|wow", "2024"), choices, inventory: refs.map((ref, i) => ({id: `i${i}`, ref, qty: 1, equipped: true}))}, idx).sheet.ac.value;
+	const lineage = {"species:version": `${lc(version.name)}|wow`};
+	assert.deepEqual([[], ["leather armor|phb"], ["plate armor|phb"]].map(refs => tauren(lineage, refs)), [13, 14, 19]);
+	assert.equal(tauren({}), 12, "the lineage is open");
 });
