@@ -6,6 +6,8 @@
 // `waiting` has the monsters that arrive in a later round: combatants with `arrives`, the round, and `told`, when the
 // DM saw the message. `removed` has the monsters that the DM removed during the fight: {id, name, hidden, defeated}.
 // Only the DM gets these two lists, and an old list does not have them.
+// A sidekick that travels with the party is a combatant of the kind "npc" with `sidekick: true` and its `npcId`. The server
+// takes its name, hit points and armor class from its card for each answer, so nobody changes them in this list.
 // An NPC can have `playersName`, the name for the players. They see `name` when it also has `revealed` (npc-names.js).
 
 import {baseName, shownTo} from "./npc-names.js";
@@ -43,9 +45,15 @@ export function startFight (init) {
 	return {...init, started: true, round: 1, turn: 0, combatants: sortCombatants(init.combatants), ...(init.removed ? {removed: []} : {})};
 }
 
-/** The fight is over: the monsters go, also those that wait, the players stay for the next fight without a value. */
+/** On the side of the group: a player, or a sidekick that travels with the party. */
+export const isFriend = c => c.kind === "pc" || c.sidekick === true;
+
+/** What stands in the list only once: the id of a character, or of the NPC of a sidekick. */
+const onceId = c => c.characterId || (c.sidekick ? c.npcId : null);
+
+/** The fight is over: the monsters go, also those that wait. The players and the sidekicks stay for the next fight without a value. */
 export function endFight (init) {
-	return {...init, started: false, round: 1, turn: 0, combatants: init.combatants.filter(c => c.kind === "pc").map(c => ({...c, init: null, conditions: []})), ...(init.waiting ? {waiting: []} : {}), ...(init.removed ? {removed: []} : {})};
+	return {...init, started: false, round: 1, turn: 0, combatants: init.combatants.filter(isFriend).map(c => ({...c, init: null, conditions: []})), ...(init.waiting ? {waiting: []} : {}), ...(init.removed ? {removed: []} : {})};
 }
 
 /** The list without anybody. */
@@ -97,6 +105,9 @@ function numbered (list, name, count) {
 /** A new combatant for a character. `fields` has the name, and for a character of the app its id and its bonus. */
 export const newPlayer = (fields, newId) => ({id: newId(), kind: "pc", init: null, initBonus: 0, conditions: [], hidden: false, ...fields});
 
+/** A new combatant for a sidekick, from its card on the page of the DM (sidekick-share.js). */
+export const newSidekick = (card, newId) => ({id: newId(), kind: "npc", sidekick: true, npcId: card.id, name: card.name, ...(card.playersName && card.playersName !== card.name ? {playersName: card.playersName} : {}), token: card.token, ac: card.ac, hp: card.hp, hpMax: card.hpMax, init: null, initBonus: card.init || 0, conditions: [], hidden: false});
+
 /** The values of a combatant from the entry of a monster in the search of the server. */
 export const monsterFields = m => ({initBonus: m.init || 0, hp: m.hp ?? null, hpMax: m.hp ?? null, ac: m.ac ?? null, monsterKey: m.k, token: m.token || null});
 
@@ -127,7 +138,7 @@ export function removeCombatant (init, id) {
 	const combatants = init.combatants.filter(c => c.id !== id);
 	const turn = at < init.turn ? init.turn - 1 : init.turn;
 	const c = init.combatants[at];
-	const gone = isRunning(init) && c.kind === "npc" ? {removed: [...removedOf(init), {id, name: shownTo(c).name, hidden: Boolean(c.hidden), defeated: isDefeated(c)}].slice(-MAX_REMOVED)} : {};
+	const gone = isRunning(init) && !isFriend(c) ? {removed: [...removedOf(init), {id, name: shownTo(c).name, hidden: Boolean(c.hidden), defeated: isDefeated(c)}].slice(-MAX_REMOVED)} : {};
 	return {...init, combatants, turn: turn < combatants.length ? turn : 0, ...gone};
 }
 
@@ -138,10 +149,10 @@ export function removeCombatant (init, id) {
  */
 export function fightReport (init) {
 	const entry = c => ({name: shownTo(c).name, hidden: Boolean(c.hidden)});
-	const of = kind => init.combatants.filter(c => (c.kind === "pc") === (kind === "pc"));
+	const of = friends => init.combatants.filter(c => isFriend(c) === friends);
 	return {
-		rounds: init.round, characters: of("pc").map(entry),
-		monsters: [...of("npc").map(c => ({...entry(c), state: isDefeated(c) ? "defeated" : "alive"})), ...removedOf(init).map(c => ({...entry(c), state: c.defeated ? "defeated" : "removed"}))],
+		rounds: init.round, characters: of(true).map(entry),
+		monsters: [...of(false).map(c => ({...entry(c), state: isDefeated(c) ? "defeated" : "alive"})), ...removedOf(init).map(c => ({...entry(c), state: c.defeated ? "defeated" : "removed"}))],
 	};
 }
 
@@ -224,16 +235,16 @@ function bothSides (base, mine, theirs) {
  */
 export function mergeInitiative (base, mine, theirs) {
 	// Both sides can add the same character at the same time: the game master adds the party while a player sends a value.
-	const added = new Map(theirs.combatants.filter(c => c.characterId).map(c => [c.characterId, c.id]));
-	const twice = mine.combatants.filter(c => c.characterId && added.has(c.characterId) && added.get(c.characterId) !== c.id);
+	const added = new Map(theirs.combatants.filter(onceId).map(c => [onceId(c), c.id]));
+	const twice = mine.combatants.filter(c => onceId(c) && added.has(onceId(c)) && added.get(onceId(c)) !== c.id);
 	if (twice.length) {
-		const valueOf = new Map(twice.map(c => [added.get(c.characterId), c.init]));
+		const valueOf = new Map(twice.map(c => [added.get(onceId(c)), c.init]));
 		const turnId = mine.combatants[mine.turn]?.id;
 		const onTurn = twice.find(c => c.id === turnId);
 		const list = mine.combatants.filter(c => !twice.includes(c));
 		theirs = {...theirs, combatants: theirs.combatants.map(c => (c.init == null && valueOf.get(c.id) != null ? {...c, init: valueOf.get(c.id)} : c))};
 		const merged = mergeInitiative(base, withTurn(mine, list, turnId), theirs);
-		return onTurn ? withTurn(merged, merged.combatants, added.get(onTurn.characterId)) : merged;
+		return onTurn ? withTurn(merged, merged.combatants, added.get(onceId(onTurn))) : merged;
 	}
 	const {old, own, other, keep, one} = bothSides(base.combatants, mine.combatants, theirs.combatants);
 	const order = init => init.combatants.map(c => c.id);

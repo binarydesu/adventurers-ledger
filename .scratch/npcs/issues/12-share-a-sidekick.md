@@ -1,6 +1,6 @@
 # Share a sidekick with a player or with the party (L)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -30,3 +30,25 @@ The players with access change the hit points.
 
 **Start:** `server/notes.js` (pattern for hidden and visible), `client/src/backend/static/answers.js`, the list of
 requests that a player may send in the static edition, `changeCompanionHp` in `shared/engine/companions.js`.
+
+## Comments
+
+2026-12-26:
+
+- Done. The page "Group" has a part "Sidekicks" below the characters. The DM sees each sidekick that travels with the party and
+  the setting "Shared with". A player sees only the ones with access, and nothing says that there are others.
+- A party stores `sidekicks: [{npcId, sharedWith, hp, version}]`. `sharedWith` is null, "all" or the id of a user. The access is
+  not stored anywhere else. The server asks for it at each request and at each live event.
+- The page sends a change of the hit points and not the new value ("5 damage"), so two players at the same time both count. The
+  server keeps the value from 0 to the maximum.
+- `hp: null` is a sidekick without damage. It stays full when a level raises the maximum. A hurt one keeps its value, and a lower
+  maximum caps it. This is the same as for a character.
+- An NPC whose hit points are no number has a card without a field for them.
+- "All players" also counts for a player who joins later. A share with one player ends with the last character of the player in the
+  party, and it does not come back when the player joins again. It is also not in the trash and not in the file of the static
+  edition, because a party comes back from there without its players.
+- A sidekick that does not travel with the party any more loses its share and its hit points there.
+- With a name for the players, the real name and the name of the copied monster go out of all texts of the stat block at every
+  depth. The picture stays away when its address tells one of them. A word of a name with a small letter is not a name, so there
+  only the whole name counts. Without a name for the players, they read the texts of the DM as they are.
+- The card has no key of the class, no key of a monster and no source.

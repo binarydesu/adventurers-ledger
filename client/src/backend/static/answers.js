@@ -10,6 +10,8 @@ import {cleanCrest} from "../../../../shared/crest.js";
 import {readVariants} from "../../../../shared/variants.js";
 import {parseLeveling} from "../../../../shared/leveling.js";
 import {ROLL_TEXT_MAX} from "../../../../shared/roll-table.js";
+import {copyStat} from "../../../../shared/monster-stat.js";
+import {NPC_LIMITS} from "../../../../shared/npc.js";
 import {COINS, emptyCoins, parseEntry} from "../../../../shared/treasury.js";
 
 const MARK_RE = /^[0-9a-f]{32}$/;
@@ -105,6 +107,24 @@ const readNote = n => (isId(n?.id) ? {id: n.id, ...validateNoteEntry(n, "note"),
 
 const readClock = c => (isId(c?.id) ? {...parseClock({...c, visible: true}), createdAt: time(c.createdAt)} : null);
 
+/** The hit points of a sidekick: {hp, hpMax}. The pages draw them as a part of the maximum, so both must fit. */
+function readHp (s) {
+	const hpMax = whole(s.hpMax, 0, 99999);
+	return {hp: hpMax === null ? null : whole(s.hp, 0, hpMax) ?? 0, hpMax};
+}
+
+/** The card of a shared sidekick with its stat block. */
+function readSidekick (s) {
+	// A name for the players that is longer than the real one can make the texts longer than those of an NPC.
+	const stat = isId(s?.id) ? copyStat(s.stat, {entryChars: 2 * NPC_LIMITS.chars}) : null;
+	if (!stat) return null;
+	return {
+		id: s.id, version: whole(s.version, 0, 1e9) ?? 0, name: text(s.name) || "?", token: typeof s.token === "string" && IMAGE_PATH_RE.test(s.token) ? s.token : null,
+		ac: whole(s.ac, 0, 99), ...readHp(s), init: whole(s.init, -20, 99) ?? 0,
+		sidekick: {name: text(s.sidekick?.name, 120) || "?", level: whole(s.sidekick?.level, 1, 20) ?? 1}, stat,
+	};
+}
+
 function readInitiative (init) {
 	const number = v => (typeof v === "number" && Number.isFinite(v) && Math.abs(v) < 1000 ? v : null);
 	return {
@@ -112,7 +132,7 @@ function readInitiative (init) {
 		combatants: each(init?.combatants, 60, c => (isId(c.id) ? {
 			id: c.id, kind: c.kind === "pc" ? "pc" : "npc", name: text(c.name) || "?", init: number(c.init), conditions: texts(c.conditions, LIMITS.conditions, LIMITS.key), hidden: false,
 			...(c.kind === "pc" ? {initBonus: number(c.initBonus) ?? 0, note: text(c.note, 200), ...(isId(c.characterId) ? {characterId: c.characterId} : {})}
-				: {token: typeof c.token === "string" && IMAGE_PATH_RE.test(c.token) ? c.token : null, status: oneOf(c.status, ["down", "bloodied", "healthy"])}),
+				: {token: typeof c.token === "string" && IMAGE_PATH_RE.test(c.token) ? c.token : null, status: oneOf(c.status, ["down", "bloodied", "healthy"]), ...(isId(c.sidekickId) ? {sidekickId: c.sidekickId, ...readHp(c)} : {})}),
 			...(isId(c.group) ? {group: c.group} : {}),
 		} : null)),
 	};
@@ -126,6 +146,8 @@ const PARTS = {
 	roll: readRoll,
 	notes: list => each(list, 100, readNote),
 	clocks: list => each(list, CLOCK_LIMITS.count, readClock),
+	sidekicks: list => each(list, NPC_LIMITS.npcs, readSidekick),
+	sidekick: readSidekick,
 	initiative: readInitiative,
 };
 
@@ -172,6 +194,11 @@ export function readEvent (event, data) {
 			if (data.op === "delete") return isId(data.id) ? {op: "delete", id: data.id} : null;
 			const clock = readClock(data.clock);
 			return clock && {op: "upsert", clock};
+		}
+		case "sidekicks": {
+			if (data.op === "delete") return isId(data.id) ? {op: "delete", id: data.id} : null;
+			const sidekick = readSidekick(data.sidekick);
+			return sidekick && {op: "upsert", sidekick};
 		}
 		case "character": return isId(data.id) ? {id: data.id, name: text(data.name) || "?", summary: validateSummary(data.summary), state: validateState(data.state), look: lookOf(data.look), level: whole(data.level, 0, 20) ?? 0, version: whole(data.version, 0, 1e9) ?? 0} : null;
 		default: return null;

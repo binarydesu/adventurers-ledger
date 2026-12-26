@@ -148,6 +148,16 @@ test("fighters are the members that take part and the guests", () => {
 	assert.deepEqual([present.map(p => p.characterId), levels], [["a", "c"], [4, 1, 2]]);
 });
 
+test("a sidekick counts as a character of its level, until the DM leaves it out", () => {
+	const members = [{characterId: "a", summary: {level: 4}}];
+	const sidekicks = [{id: "n1", sidekick: {name: "x", level: 3}}, {id: "n2", sidekick: {name: "x", level: 6}}];
+	const of = absent => {
+		const {helpers, levels} = fighters({absent, guests: [2]}, members, sidekicks);
+		return [helpers.map(x => x.id), levels];
+	};
+	assert.deepEqual([of([]), of(["n1"]), of(["a", "n1", "n2"])], [[["n1", "n2"], [4, 3, 6, 2]], [["n2"], [4, 6, 2]], [[], [2]]]);
+});
+
 test("new combatants: numbers go on, and a group shares one value", () => {
 	let n = 0;
 	const newId = () => `id${++n}`;
