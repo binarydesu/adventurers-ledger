@@ -1,6 +1,6 @@
 # The hosted edition starts without a connection (L)
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 **Category:** enhancement
 
@@ -8,27 +8,32 @@
 
 **Value:** A player opens the character in a place without internet.
 
-**Problem:** The hosted edition has no service worker. When the page is open, a player can play on, but a reload without
-a connection shows nothing. `docs/hosted/README.md` says so.
+**Problem:** The hosted edition has no service worker. When the page is open, a player can play on, but a reload
+without a connection shows nothing. `docs/hosted/README.md` says so.
 
-**Build:** A service worker keeps the files of the app. The rules data stays available for the source that the user
-chose.
+**Build:** A service worker keeps the files of the app and the pictures that the user saw. In this ticket, a user with
+the rules data from a ZIP file can start without a connection, because this data is on the device already.
 
 **Accept when:**
 
-- After one visit with a connection, the app starts without one and opens a character with all its rules.
-- A new version of the app loads at the next start with a connection. No old file stays with a new one.
-- The test page and the real page do not share files.
-- The party page says that there is no connection.
+- After one visit with a connection, the app starts without one. The user opens, plays and changes the own characters.
+- A new version of the app loads at the next start with a connection. The files of two versions never mix.
+- The test page and the real page do not share files, and a new test page does not break the real page.
+- The cache has at most 400 pictures. It has only pictures that the user saw, and no picture that needed a login.
+- The party page says that the party needs a connection.
+- With an address as the source, the app says without a connection that the rules data needs one, until ticket 02 is
+  done.
+- `docs/hosted/README.md` and `docs/hosted/SECURITY.md` say what the browser keeps and how to delete it.
 
-**Open points:**
+**Notes:**
 
-1. How large is the rules data in the cache, and does Safari keep it? Measure this first.
-2. What happens with a data address that needs a login? The login must not be in a cache.
-3. Are the pictures available too? Recommendation: only those that the user saw.
+- The page of the project is in a folder of the host. The scope of the worker must be this folder, and the names of
+  the caches need it too.
+- A picture of another host gives an answer that the worker cannot read. Such an answer can count as several megabytes
+  of storage. Measure this first.
 
-**Start:** `client/public/sw.js` (server edition), `scripts/`, `client/src/backend/static/hosted-source.js`,
-`docs/hosted/README.md`, `docs/hosted/SECURITY.md`.
+**Start:** `client/public/sw.js` (server edition), `client/src/main.jsx`, the build of the hosted edition in
+`scripts/` and `client/`, `docs/hosted/`.
 
 ## Comments
 
@@ -36,3 +41,4 @@ chose.
 
 - The idea comes from a comparison with COMP/CON, the companion app of the game Lancer. Its code has the GPL and this
   repository has the MIT license. Take ideas only, and copy no code, text or picture.
+- The owner decided the open points.

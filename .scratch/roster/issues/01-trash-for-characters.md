@@ -1,6 +1,6 @@
 # A trash for deleted characters (M)
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 **Category:** enhancement
 
@@ -10,23 +10,24 @@
 
 **Problem:** The app asks before it deletes a character. After that, the character is gone. Only a backup helps.
 
-**Build:** "Delete" moves a character to a trash. The trash is a list on the page "Roster" with "Restore" and "Delete
-for good". The app removes a character from the trash after 30 days.
+**Build:** "Delete" moves a character to the trash. At the end of the page "Roster", a line "Deleted characters (2)"
+opens the list with "Restore" and "Delete for good". The app deletes a character for good after 30 days. The line is
+there only when the trash has something.
 
 **Accept when:**
 
-- A restored character is as it was before, but it is in no party.
-- A character in the trash is in no list, no party and no search.
+- A restored character is as it was before, but it is in no party. The player joins again.
+- A character in the trash is in no list, no party, no search and no count of a limit. Only its owner sees it in the
+  trash.
+- The list says when each character goes away for good.
 - The trash works in all editions, and also after a restart of the server.
-- A new character is still possible when the trash is full.
+- A full trash does not stop a new character or a deletion. The oldest one then goes first.
+- No kind of backup has the trash. A restore of a backup does not empty it.
+- The confirmation before the deletion says that the character stays in the trash for 30 days.
+- "Discard" in the builder and "Delete for good" delete at once.
 
-**Open points:**
-
-1. Are 30 days right?
-2. Do the backups hold the trash? Recommendation: no.
-
-**Start:** The route `DELETE /api/characters/:id` in `server/api.js`, `client/src/pages/Roster.jsx`,
-`client/src/backend/static/ledger.js`, `server/backup.js`.
+**Start:** the route `DELETE /api/characters/:id` in `server/api.js`, `server/store.js`,
+`client/src/pages/Roster.jsx`, `client/src/backend/static/ledger.js`, `server/backup.js`.
 
 ## Comments
 
@@ -34,3 +35,4 @@ for good". The app removes a character from the trash after 30 days.
 
 - The idea comes from a comparison with COMP/CON, the companion app of the game Lancer. Its code has the GPL and this
   repository has the MIT license. Take ideas only, and copy no code, text or picture.
+- The owner decided the open points.
