@@ -1,10 +1,12 @@
 // The NPCs of a DM: figures with a full stat block that belong to the DM and to no party. Pure functions. The fields have
 // the names of the 5etools format, so `npcMonster` gives an entry like one of the bestiary, and the same function that
 // builds the stat block of a monster builds the one of an NPC. The server checks every request and every backup with
-// `parseNpc`. An NPC also has fields of the app: `ruleset`, the private `note`, and `from`, the monster that it is a copy of.
+// `parseNpc`. An NPC also has fields of the app: `ruleset`, the private `note`, `from`, the monster that it is a copy of, and
+// `pb`, `prof` and `own` for the values that the app computes (npc-values.js).
 import {ABILITIES, DAMAGE_TYPES} from "./util.js";
 import {ValidationError} from "./character.js";
 import {ATTACK_KINDS, MAX_DAMAGE, RANGE_RE, readAttack, tidyDice, writeAttack} from "./npc-attack.js";
+import {MAX_HIT_DICE, canCompute, readValues, withComputed} from "./npc-values.js";
 import {MOVES, SIZE_NAMES, STAT_LIMITS, buildMonsterStat, cleanEntries, isObj, text} from "./monster-stat.js";
 
 export const NPC_LIMITS = Object.freeze({
@@ -44,6 +46,9 @@ function whole (v, min, max, what) {
 	return v;
 }
 const wholeOrNull = (v, min, max, what) => (v == null ? null : whole(v, min, max, what));
+
+/** Throws when the hit dice cannot have this number of dice. Null is no hit dice at all. */
+export const checkHitDice = count => wholeOrNull(count, 1, MAX_HIT_DICE, "The number of hit dice");
 
 function list (v, max, what) {
 	if (v == null) return [];
@@ -123,7 +128,20 @@ export const entriesOf = (x, ruleset) => (x.attack ? writeAttack(x.attack, rules
 /** The number of characters in all lists of an NPC. */
 const charsOf = npc => Object.keys(NPC_LISTS).reduce((sum, key) => sum + npc[key].reduce((n, x) => n + measure(entriesOf(x, npc.ruleset), x.name), 0), 0);
 
-/** A whole NPC from a request or a backup. Throws a ValidationError. Unknown fields go away. */
+/** The proficiencies of an NPC and its overwritten values. Only what belongs to a value of this NPC stays. */
+function parseProf (prof, npc) {
+	const has = (kind, name) => isObj(prof) && isObj(prof[kind]) && Object.hasOwn(prof[kind], name) ? prof[kind][name] : 0;
+	return {
+		save: Object.fromEntries(ABILITIES.filter(a => has("save", a)).map(a => [a, 1])),
+		skill: Object.fromEntries(Object.keys(npc.skill).filter(k => canCompute(`skill.${k}`)).map(k => [k, has("skill", k) === 2 ? 2 : 1])),
+		initiative: isObj(prof) && [1, 2].includes(prof.initiative) ? prof.initiative : 0,
+	};
+}
+
+/**
+ * A whole NPC from a request or a backup. Throws a ValidationError. Unknown fields go away. It computes each value that is
+ * not in `own`. An NPC without `own` is from before the app computed values, and it keeps all of its values.
+ */
 export function parseNpc (input) {
 	if (!isObj(input)) fail("An NPC must be an object");
 	const note = input.note ?? "";
@@ -136,7 +154,7 @@ export function parseNpc (input) {
 	if (!size.every(s => typeof s === "string" && Object.hasOwn(SIZE_NAMES, s))) fail("The size is not valid");
 	if (input.cr != null && (typeof input.cr !== "string" || !CR_RE.test(input.cr))) fail("The challenge rating is not valid");
 	const from = isObj(input.from) ? {key: line(input.from.key, 200, "The monster of the copy", {required: true}), name: line(input.from.name, 120, "The monster of the copy", {required: true})} : null;
-	const npc = {
+	const fields = {
 		name: line(input.name, NPC_LIMITS.name, "The name", {required: true}),
 		ruleset: input.ruleset === "2014" ? "2014" : "2024",
 		note, from,
@@ -144,17 +162,20 @@ export function parseNpc (input) {
 		type: parseType(input.type),
 		cr: input.cr ?? null,
 		ac: list(input.ac, 5, "The armor class").map(parseArmor),
-		hp: {average: wholeOrNull(hp.average, 0, 99999, "The hit points"), ...(formula ? {formula} : {}), ...(special ? {special} : {})},
+		hp: {average: hp.average === undefined ? undefined : wholeOrNull(hp.average, 0, 99999, "The hit points"), ...(formula ? {formula} : {}), ...(special ? {special} : {})},
 		speed: {...Object.fromEntries(MOVES.map(k => [k, whole(speed[k] ?? 0, 0, 999, "A speed")])), ...(speed.canHover === true ? {canHover: true} : {})},
 		...Object.fromEntries(ABILITIES.map(a => [a, whole(input[a] ?? 10, 0, 99, "An ability score")])),
 		save: values(input.save, 6, k => ABILITIES.includes(k), "Saving throws"),
 		skill: values(input.skill, 20, k => SKILL_RE.test(k), "Skills"),
 		senses: list(input.senses, 10, "The senses").map(x => line(x, 200, "A sense", {required: true})),
-		passive: wholeOrNull(input.passive, 0, 99, "Passive Perception"),
+		pb: wholeOrNull(input.pb, 0, 30, "The proficiency bonus") ?? undefined,
+		initiative: wholeOrNull(input.initiative, -20, 99, "The initiative") ?? undefined,
+		passive: input.passive === undefined ? undefined : wholeOrNull(input.passive, 0, 99, "Passive Perception"),
 		languages: list(input.languages, 15, "The languages").map(x => line(x, 200, "A language", {required: true})),
 		...Object.fromEntries(DEFENSES.map(key => [key, list(input[key], 30, "A list of defenses").map(x => (isObj(x) ? {special: line(x.special, 100, "A defense", {required: true})} : line(x, 60, "A defense", {required: true})))])),
 		...Object.fromEntries(Object.keys(NPC_LISTS).map(key => [key, list(input[key], STAT_LIMITS.sections, `The list of ${NPC_LISTS[key]}`).map(x => parseEntry(x, NPC_LISTS[key], ATTACK_LISTS.includes(key)))])),
 	};
+	const npc = withComputed(Array.isArray(input.own) ? {...fields, prof: parseProf(input.prof, fields), own: input.own} : readValues(fields));
 	if (charsOf(npc) > NPC_LIMITS.chars) fail(`The texts of an NPC have at most ${NPC_LIMITS.chars.toLocaleString("en")} characters together`);
 	return npc;
 }
@@ -218,14 +239,19 @@ export function npcFromStat (stat, {ruleset}) {
 		...Object.fromEntries(ABILITIES.map((a, i) => [a, stat.abil[i]])),
 		save: Object.fromEntries(stat.saves.map(([k, v]) => [k.toLowerCase(), v]).filter(([k, v]) => v && ABILITIES.includes(k))),
 		skill: Object.fromEntries(stat.skills.map(([k, v]) => [k.toLowerCase(), v]).filter(([k, v]) => v && SKILL_RE.test(k) && !(k in {}))),
-		senses: wordList(stat.senses), passive: stat.passive, languages: wordList(stat.languages),
+		senses: wordList(stat.senses), initiative: stat.initiative, passive: stat.passive, languages: wordList(stat.languages),
 		...Object.fromEntries(DEFENSES.map(key => [key, defenseList(stat[key], key === "conditionImmune" ? CONDITIONS : DAMAGE_TYPES)])),
 		...Object.fromEntries(Object.entries(NPC_LISTS).map(([key, from]) => [key, stat[from].filter(x => x.name).map(x => npcEntry(key, x))])),
 	});
 }
 
+/** An NPC from an empty form. It needs only a name, and all other fields have a value that works. */
+export function emptyNpc (ruleset) {
+	return {...parseNpc({name: "x", ruleset, size: ["M"], type: "humanoid", cr: "0", ac: [10], hp: {formula: "1d8"}, speed: {walk: 30}}), name: ""};
+}
+
 /** The NPC as an entry of the bestiary, without the fields of the app. */
-export function npcMonster ({ruleset, note: _note, from: _from, ...monster}) {
+export function npcMonster ({ruleset, note: _note, from: _from, pb: _pb, prof: _prof, own: _own, ...monster}) {
 	return {...monster, ...Object.fromEntries(Object.keys(NPC_LISTS).map(key => [key, monster[key].map(x => ({name: x.name, entries: entriesOf(x, ruleset)}))])), source: ""};
 }
 

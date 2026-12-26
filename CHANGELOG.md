@@ -19,7 +19,7 @@
 - You can print the spells of a character as cards.
 - An armorer picks the armor model on the sheet.
 - The DM makes own roll tables, for example for rumors.
-- The DM makes NPCs from copies of monsters.
+- The DM makes NPCs from copies of monsters or from an empty form.
 
 **Added**
 
@@ -46,6 +46,8 @@
 - The tab "Features" of an armorer has a list with the models of the armor. The sheet has the speed, the counters and the actions of the model in the list, and not those of the other ones. You can change it at any time, and the dialog of a short or a long rest also has the list. The spent uses of a model stay until the rest that gives them back. Without a model, the sheet is as before.
 - The page "Prepare" has the list "Roll tables". The DM types or pastes one result in each line. A line can start with its numbers, such as 1-3. One click rolls in secret and shows the line, and "Show to the players" puts the result into the log of the party. The tables belong to the DM, so each party of the DM has them. No player and no admin sees them in the app. The backup of the server and "Save all to a file" have the roll tables.
 - The page "Prepare" has the list "NPCs". "New NPC" copies a monster with all of its values. The DM changes the copy in a form and sees the new stat block beside it. An attack has fields for the bonus, the reach, the range and the damage, and the app writes the sentence in the form of the 2014 or 2024 rules. An NPC belongs to the DM, so each party of the DM has it. No player and no admin sees it in the app. The NPC stays the same when the monster changes or its book is gone. The backup of the server and "Save all to a file" have the NPCs.
+- "New NPC" also offers an empty form. It needs only a name. The app computes the proficiency bonus from the challenge rating, and the saves, the skills, the initiative, passive Perception and the hit points from the scores. The DM chooses the proficiencies. The DM can overwrite each of these values. An overwritten value has the button "↺", which computes it again. A copy of a monster keeps the values of the book, and the form says how many of them do not follow the scores. The DM can change the rules version of an NPC.
+- A stat block shows the initiative.
 
 **Changed**
 

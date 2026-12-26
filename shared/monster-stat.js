@@ -1,7 +1,7 @@
 // Compact stat blocks of monsters and of the NPCs of a DM. Monster data is untrusted (homebrew), so every value is
 // type-checked, cut to a size limit and copied into plain objects. The browser uses this file for the preview of an NPC.
 
-import {ABILITIES, stripTags, crToNumber} from "./util.js";
+import {ABILITIES, abilityMod, stripTags, crToNumber, crToPb} from "./util.js";
 
 export const SIZE_NAMES = {__proto__: null, T: "Tiny", S: "Small", M: "Medium", L: "Large", H: "Huge", G: "Gargantuan"};
 export const MOVES = ["walk", "fly", "swim", "climb", "burrow"];
@@ -153,6 +153,16 @@ function spellcastingTraits (list, budget) {
 	return out;
 }
 
+/** The bonus to the initiative: as the data says it, or from Dexterity. */
+export function initiativeBonus (m) {
+	const dexMod = abilityMod(m.dex ?? 10);
+	const ini = m.initiative;
+	if (typeof ini === "number") return ini;
+	if (ini && typeof ini.initiative === "number") return ini.initiative;
+	if (ini && typeof ini.proficiency === "number") return dexMod + ini.proficiency * crToPb(m.cr);
+	return dexMod;
+}
+
 const pairs = (obj, max = 20) => (isObj(obj) ? Object.entries(obj).slice(0, max).filter(([, v]) => typeof v === "string").map(([k, v]) => [text(k, 30), text(v, 20)]) : []);
 
 /**
@@ -180,6 +190,7 @@ export function buildMonsterStat (m, k, {entryChars = STAT_LIMITS.entryChars} = 
 		acText: ac.text,
 		hp: num(hp.average, 0, 99999),
 		hpFormula: typeof hp.formula === "string" ? text(hp.formula, 40) : null,
+		initiative: num(initiativeBonus(m), -20, 99) ?? abilityMod(abil[ABILITIES.indexOf("dex")]),
 		hpSpecial: typeof hp.special === "string" ? text(hp.special, 100) : null,
 		speed,
 		speedText: speedLine(speed),

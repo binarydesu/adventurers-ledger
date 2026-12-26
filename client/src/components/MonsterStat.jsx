@@ -70,6 +70,7 @@ function Section ({title, list, secret}) {
 export function MonsterView ({stat, secret = false, t}) {
 	const meta = [];
 	meta.push([t("comp.ac"), stat.acText || (stat.ac != null ? String(stat.ac) : "—")]);
+	if (stat.initiative != null) meta.push([t("comp.initiative"), SIGN(stat.initiative)]);
 	meta.push([t("comp.hp"), `${stat.hp ?? "—"}${stat.hpFormula ? ` (${stat.hpFormula})` : ""}${stat.hpSpecial ? ` ${stat.hpSpecial}` : ""}`]);
 	meta.push([t("comp.speed"), stat.speedText]);
 	if (stat.saves.length) meta.push([t("comp.saves"), stat.saves.map(([k, v]) => `${k.toUpperCase()} ${v}`).join(", ")]);
