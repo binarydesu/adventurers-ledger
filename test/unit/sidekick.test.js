@@ -39,7 +39,7 @@ test("a level says what it gives and what the DM chooses", () => {
 	assert.deepEqual(levelPlan(idx, cls, 2).decisions, [], "a sentence about a later level does not count");
 	assert.deepEqual([3, 4, 6, 10].map(n => levelPlan(idx, cls, n).decisions.map(d => [d.kind, d.count])), [[["expertise", 1]], [["scores", 2]], [["scores", 2]], [["saves", 1]]]);
 	assert.equal(levelPlan(idx, cls, 8).decisions[0].from.length, 8);
-	assert.deepEqual(levelPlan(idx, cls, 5), {level: 5, notes: [], features: [], decisions: []});
+	assert.deepEqual(levelPlan(idx, cls, 5), {level: 5, notes: [], features: [], decisions: [], cast: null});
 });
 
 test("a level changes the hit points, the proficiency bonus, the choices and the attacks with fields", () => {

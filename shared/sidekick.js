@@ -5,10 +5,10 @@
 // `takeSteps` gives an NPC its next levels one by one, and `takeBack` takes the last one back. Both change the values of
 // the NPC by the same differences, so a start at level 10 is the same as ten steps, and a value that the DM has changed in
 // the meantime keeps the change. The stored form is in sidekick-data.js.
-import {ABILITIES, SKILLS, abilityMod, crToNumber, entKey, stripTags} from "./util.js";
+import {ABILITIES, SKILLS, abilityMod, crToNumber, entKey, progressionAt, stripTags} from "./util.js";
 import {NPC_LISTS, parseNpc} from "./npc.js";
 import {canCompute, computedValue, hitDie, hitDiceCount, valueKeys, valueOf} from "./npc-values.js";
-import {MAX_SIDEKICK_LEVEL, attackBonus, levelHp} from "./sidekick-data.js";
+import {MAX_SIDEKICK_LEVEL, attackBonus, levelHp, sidekickCasting} from "./sidekick-data.js";
 import {getClassFeature} from "./engine/data-index.js";
 import {numberOf, sentences} from "./engine/text-grants.js";
 
@@ -48,6 +48,42 @@ function listsOf (node) {
 	return Array.isArray(node.items) && node.items.length > 1 && node.items.every(x => isObj(x) && typeof x.name === "string") ? [node.items] : [];
 }
 
+/** The tables in an entry. */
+const tablesOf = node => (Array.isArray(node) ? node.flatMap(tablesOf) : !isObj(node) ? [] : node.type === "table" ? [node] : tablesOf(node.entries));
+
+/**
+ * The roles of a class that casts spells, from a table with the spell list and the ability of each one:
+ * [{name, ability, classes, text}]. The link in the cell names the classes. [] when a row has another form.
+ */
+function rolesOf (entries) {
+	for (const {colLabels, rows} of tablesOf(entries)) {
+		const labels = (Array.isArray(colLabels) ? colLabels : []).map(l => stripTags(String(l)).toLowerCase());
+		const [spells, score] = [labels.findIndex(l => l.includes("spell")), labels.findIndex(l => l.includes("ability"))];
+		if (spells < 0 || score < 0 || !Array.isArray(rows)) continue;
+		const roles = rows.filter(Array.isArray).map(row => {
+			const cell = String(row[spells]);
+			const classes = /\{@filter [^{}]*\|class=([^|{}]+)/i.exec(cell)?.[1].split(";") || stripTags(cell).split(/,|\band\b|\bor\b/);
+			return {
+				name: stripTags(String(row[0])), ability: ABILITIES[ABILITY_NAMES.indexOf(stripTags(String(row[score])).trim().toLowerCase())],
+				classes: classes.map(c => c.trim().toLowerCase()).filter(Boolean), text: `${stripTags(cell)}, ${stripTags(String(row[score]))}`,
+			};
+		});
+		if (roles.length && roles.every(r => r.name && r.ability && r.classes.length)) return roles;
+	}
+	return [];
+}
+
+/** How many cantrips and spells a level of the class knows, and its slots. Null for a class that casts no spells. */
+function castOf (cls, level) {
+	const slots = (cls.classTableGroups || []).map(g => {
+		if (Array.isArray(g?.rowsSpellProgression)) return g.rowsSpellProgression[level - 1];
+		const labels = Array.isArray(g?.colLabels) ? g.colLabels.map(l => stripTags(String(l)).trim()) : [];
+		return labels.length && labels.every(l => /^\d(?:st|nd|rd|th)$/.test(l)) ? g.rows?.[level - 1] : null;
+	}).find(Array.isArray)?.map(n => Number(n) || 0) || [];
+	const cast = {cantrips: progressionAt(cls.cantripProgression, level), spells: progressionAt(cls.spellsKnownProgression ?? cls.preparedSpellsProgression, level), slots: slots.slice(0, slots.findLastIndex(n => n > 0) + 1)};
+	return cast.cantrips || cast.spells || cast.slots.length ? cast : null;
+}
+
 /** "At 15th level, ..." is about this level only when it names it. */
 function countsAt (sentence, level) {
 	if (!/^(?:starting )?at \d+(?:st|nd|rd|th) level\b/i.test(sentence)) return true;
@@ -79,11 +115,12 @@ const acOf = text => sentences(text).reduce((sum, s) => sum + Number(/^the \w+['
 const bodyOf = entries => (typeof entries[0] === "string" && /^\{@i [^{}]*\}$/.test(entries[0].trim()) ? entries.slice(1) : entries);
 
 /**
- * What a level of a class gives: {level, notes, features, decisions}. `notes` are texts about the class itself, such as what
+ * What a level of a class gives: {level, notes, features, decisions, cast}. `notes` are texts about the class itself, such as what
  * a creature needs for it. A decision is {id, kind, feature, count, from}, and "option" has `options` with the texts to choose from.
+ * "role" has `roles`, and "ability" is the question for the score of the spells when the app cannot read the roles.
  */
 export function levelPlan (idx, cls, level) {
-	const plan = {level, notes: [], features: [], decisions: []};
+	const plan = {level, notes: [], features: [], decisions: [], cast: castOf(cls, level)};
 	for (const ref of cls.classFeatures) {
 		const f = getClassFeature(idx, isObj(ref) ? ref.classFeature : ref);
 		if (f?.level !== level || !Array.isArray(f.entries)) continue;
@@ -98,6 +135,9 @@ export function levelPlan (idx, cls, level) {
 		for (const s of all) for (const [re, read] of CHOICES) if (re.test(s)) add(read(re.exec(s)));
 		const [options] = listsOf(entries);
 		if (options && all.some(s => /^choose one of the following\b/i.test(s))) add({kind: "option", count: 1, from: options.map(o => stripTags(o.name)), options: options.map(o => ({name: stripTags(o.name), entries: [o.entry ?? o.entries ?? []].flat()}))});
+		const roles = plan.cast ? rolesOf(entries) : [];
+		if (roles.length) add({kind: "role", count: 1, from: roles.map(r => r.name), roles});
+		else if (plan.cast && /^spellcasting\b/i.test(f.name)) add({kind: "ability", count: 1, from: ["int", "wis", "cha"]});
 	}
 	return plan;
 }
@@ -113,6 +153,7 @@ function decisionsFor (npc, plan, answers) {
 			case "skills": return {...d, from: d.from.filter(k => !(k in npc.skill))};
 			case "expertise": return {...d, from: Object.keys(SKILLS).filter(k => npc.prof.skill[k] === 1 || (!(k in npc.skill) && chosen("skills").includes(k)))};
 			case "scores": return {...d, room: Object.fromEntries(ABILITIES.map(a => [a, Math.max(0, 20 - npc[a])])), from: ABILITIES.filter(a => npc[a] < 20)};
+			case "ability": return sidekickCasting(npc) ? {...d, from: []} : d; // a later text about the same spells
 			default: return d;
 		}
 	}).map(d => ({...d, count: Math.min(d.count, d.kind === "scores" ? Object.values(d.room).reduce((a, b) => a + b) : d.from.length)})).filter(d => d.count);
@@ -130,24 +171,30 @@ function valid (d, answer = []) {
 
 /** The stored level from the answers of the DM. */
 function levelFrom (npc, plan, decisions, answers) {
-	const level = {hp: answers.hp ?? null, scores: {}, saves: [], skills: [], expertise: [], attack: 0, ac: 0, features: []};
+	const level = {hp: answers.hp ?? null, scores: {}, saves: [], skills: [], expertise: [], attack: 0, ac: 0, features: [], cast: plan.cast};
 	const features = [...plan.features];
 	for (const d of decisions) {
 		const picks = valid(d, answers[d.id]);
 		if (d.kind === "scores") for (const a of picks) level.scores[a] = (level.scores[a] || 0) + 1;
-		else if (d.kind !== "option") level[d.kind].push(...picks);
+		else if (d.kind === "role" || d.kind === "ability") {
+			if (!picks.length) continue;
+			// The stat block has the spells in the place of the text that says how to choose them.
+			const {name, ability, classes} = d.roles?.[d.from.indexOf(picks[0])] || {name: "", ability: picks[0], classes: []};
+			level.role = {name, ability, classes, title: plan.features[d.feature].name};
+			features[d.feature] = null;
+		} else if (d.kind !== "option") level[d.kind].push(...picks);
 		else if (picks.length) {
 			const {name, entries} = plan.features[d.feature];
 			features[d.feature] = {name: `${name}: ${picks[0]}`, entries: d.options?.[d.from.indexOf(picks[0])].entries || entries};
 		}
 	}
 	// An option counts only when the DM has chosen it. Until then, its text is in a list, and textsOf leaves it out.
-	for (const text of features.flatMap(f => textsOf(f.entries))) {
+	for (const text of features.filter(Boolean).flatMap(f => textsOf(f.entries))) {
 		level.attack += attackOf(text);
 		level.ac += acOf(text);
 	}
 	const before = JSON.stringify((npc.sidekick?.levels || []).flatMap(x => x.features || []));
-	level.features = features.filter(f => !before.includes(JSON.stringify(f)));
+	level.features = features.filter(f => f && !before.includes(JSON.stringify(f)));
 	return level;
 }
 
@@ -275,7 +322,7 @@ export function takeSteps (npc, {idx, cls, to, answers = {}, parties = []}) {
 		const attacks = unclearAttacks(now, movedScores(now, level, 1));
 		missing += decisions.reduce((sum, d) => sum + d.count - valid(d, mine[d.id]).length, 0) + attacks.filter(x => !answers.attacks?.[x.key]).length;
 		steps.push({...plan, decisions, attacks, faces: hitDie(now)});
-		const sidekick = now.sidekick || {class: {key: entKey(cls.name, cls.source), name: cls.name}, levels: [], parties};
+		const sidekick = now.sidekick || {class: {key: entKey(cls.name, cls.source), name: cls.name}, levels: [], spells: [], parties};
 		now = move(withScores(now, attacks, answers.attacks), {...sidekick, levels: [...sidekick.levels, level]}, level, 1);
 	}
 	return {npc: now, steps, missing};
@@ -300,7 +347,7 @@ const dcs = x => JSON.stringify(x.attack ? x.attack.extra : x.entries).match(/\{
 /**
  * The values that differ: [{id, name, from, to, own}]. `id` is the key of a value (npc-values.js), "ac", a score such as
  * "str", "attack:action.0" with the fields of an attack, or "dc:action.0" with a text. `own` marks a value that would follow,
- * but the DM has overwritten it.
+ * but the DM has overwritten it. The spells of a sidekick have "dc" and "toHit", "cantrips", "spells" and "slots".
  */
 export function changedValues (before, after) {
 	const rows = [];
@@ -326,5 +373,20 @@ export function changedValues (before, after) {
 			add(`dc:${list}.${i}`, dcs(old), dcs(x), {name: x.name});
 		});
 	}
+	const [old, now] = [sidekickCasting(before), sidekickCasting(after)];
+	for (const id of ["dc", "toHit", "cantrips", "spells"]) add(id, old?.[id] ?? null, now?.[id] ?? null);
+	add("slots", old?.slots ?? [], now?.slots ?? []);
 	return rows;
+}
+
+// --- The spells of a sidekick -----------------------------------------------------------------------------
+
+const levelOf = spell => (Number.isInteger(spell?.level) ? spell.level : 0);
+/** A spell of the data for the list of the sidekick. */
+export const spellEntry = spell => ({name: spell.name, source: spell.source, level: levelOf(spell)});
+
+/** Whether the sidekick can choose a spell: one of its role, and a cantrip or a level with slots. */
+export function canChoose ({role, maxLevel, cantrips}, spell) {
+	const classes = [...(spell._classes || []), ...(spell._classVariants || [])].map(k => k.split("|")[0]);
+	return (levelOf(spell) ? levelOf(spell) <= maxLevel : cantrips > 0) && (!role.classes.length || role.classes.some(c => classes.includes(c)));
 }

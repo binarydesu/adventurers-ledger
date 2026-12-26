@@ -28,7 +28,7 @@ test("the app reads each choice of the classes", opts, () => {
 		const count = kind => plans.flatMap(p => p.decisions).filter(d => d.kind === kind).reduce((sum, d) => sum + d.count, 0);
 		assert.ok(count("saves") >= 1 && count("skills") >= 2 && count("scores") >= 10, key);
 		// A feature that says "choose" or "of your choice" has a decision. Tools are not a part of a stat block.
-		for (const plan of plans) for (const [i, f] of plan.features.entries()) if (!(cls.casterProgression && plan.level === 1) && /\bchoose|of your choice/i.test(JSON.stringify(f.entries))) assert.ok(plan.decisions.some(d => d.feature === i), `${key} ${plan.level}`);
+		for (const plan of plans) for (const [i, f] of plan.features.entries()) if (/\bchoose|of your choice/i.test(JSON.stringify(f.entries))) assert.ok(plan.decisions.some(d => d.feature === i), `${key} ${plan.level}`);
 	}
 });
 

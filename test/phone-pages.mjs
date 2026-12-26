@@ -3,7 +3,7 @@
 import {expect} from "@playwright/test";
 import {newCharacter} from "../shared/character.js";
 import {modeCharacter, modeData} from "./fixtures/mode-fixtures.mjs";
-import {sidekickData} from "./fixtures/sidekick-fixtures.mjs";
+import {casterData, sidekickData} from "./fixtures/sidekick-fixtures.mjs";
 import {layoutProblems} from "./layout.mjs";
 
 export const WIDTHS = [320, 360, 412];
@@ -13,7 +13,7 @@ const src = {source: "HBLong"};
 const entries = ["A test."];
 const spell = (name, extra = {}) => ({name, ...src, level: 1, school: "A", time: [{number: 1, unit: "action"}], range: {type: "point", distance: {type: "self"}}, components: {v: true, m: "a bit of dust"}, duration: [{type: "instant"}], entries, classes: {fromClassList: [{name: "Priest", source: "TST"}]}, ...extra});
 const held = {duration: [{type: "timed", duration: {type: "minute", amount: 10}, concentration: true}], meta: {ritual: true}};
-const [plates, lamps] = [modeData("HBLong", {more: ` ${LONG}`}), sidekickData("HBLong", {more: ` ${LONG}`})];
+const [plates, lamps, moss] = [modeData, sidekickData, casterData].map(make => make("HBLong", {more: ` ${LONG}`}));
 /** A homebrew file with long names in every place. */
 export const BREW = {
 	_meta: {sources: [{json: "HBLong", full: `The Handbook ${LONG}`, abbreviation: "HBLong'24"}], edition: "one"},
@@ -34,8 +34,8 @@ export const BREW = {
 		trait: [{name: `Nimbleness ${LONG}`, entries}], action: [{name: `Scimitar ${LONG}`, entries: ["{@atk mw} {@hit 4} to hit, reach 5 ft., one target. {@h}5 ({@damage 1d6 + 2}) slashing damage."]}],
 	}],
 	...plates,
-	class: [...plates.class, ...lamps.class],
-	classFeature: [...plates.classFeature, ...lamps.classFeature],
+	class: [...plates.class, ...lamps.class, ...moss.class],
+	classFeature: [...plates.classFeature, ...lamps.classFeature, ...moss.classFeature],
 };
 /** A character with a Mode, which the Features tab and the dialog of a rest show. */
 const plated = {...newCharacter({ruleset: "2024", name: `Platina ${LONG}`}), ...modeCharacter("HBLong", 5)};
@@ -355,6 +355,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		// It becomes a sidekick: the choices of its levels with the old and new values, and the way back.
 		await npc.getByRole("button", {name: "Make it a sidekick"}).click();
 		const levels = page.locator(".modal--side");
+		await levels.getByLabel("Class", {exact: true}).selectOption({label: `Lantern Bearer ${LONG} (HBLong)`});
 		await levels.getByLabel("Level", {exact: true}).selectOption("9");
 		await levels.getByLabel("Skills 1").selectOption("animal handling");
 		await levels.getByLabel(/^Way of Light/).selectOption("Dim");
@@ -373,6 +374,32 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await npc.getByRole("button", {name: "Stat block"}).click();
 		await expect(npc.locator(".stats")).toContainText("Nimbleness");
 		await expect(npc.locator(".stats")).toContainText("Thick Coat");
+		// A second one casts spells. The first one gives its levels back before that.
+		await npc.getByRole("button", {name: "Form", exact: true}).click();
+		for (let n = 8; n; n--) {
+			await npc.getByRole("button", {name: `Take level ${n} back`}).click();
+			await levels.getByRole("button", {name: `Take level ${n} back`}).click();
+		}
+		await npc.getByRole("button", {name: "Make it a sidekick"}).click();
+		await levels.getByLabel("Class", {exact: true}).selectOption({label: `Moss Speaker ${LONG} (HBLong)`});
+		await levels.getByLabel("Level", {exact: true}).selectOption("5");
+		await levels.getByLabel("Spellcasting", {exact: true}).selectOption(`Dry ${LONG}`);
+		await check("sidekick, a role");
+		await levels.getByLabel("Spellcasting", {exact: true}).selectOption("Wet");
+		await levels.getByRole("button", {name: "Apply level 5"}).click();
+		await npc.getByRole("button", {name: "Add a spell"}).first().click();
+		const own = page.locator(".modal--picker");
+		await expect(own).toContainText("up to level 2");
+		await check("sidekick, choose the spells");
+		for (const name of ["Comprehendingly", "Protection from", "Quick Mis", "Word of Rad"]) {
+			await own.getByRole("searchbox").fill(name);
+			await own.locator("tbody tr").first().getByRole("button", {name: "Add", exact: true}).click();
+		}
+		await page.keyboard.press("Escape");
+		await expect(npc.locator(".side-spell")).toHaveCount(4);
+		await check("sidekick, spells");
+		await npc.getByRole("button", {name: "Stat block"}).click();
+		await expect(npc.locator(".stats")).toContainText("Level 2 (2 slots)");
 		await check("NPC, stat block");
 		await npc.getByRole("button", {name: "Save", exact: true}).click();
 		await expect(npc.getByText("Saved", {exact: true})).toBeVisible();

@@ -1738,6 +1738,12 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .side-features { margin-bottom: 8px; }
 .side-features summary { padding: 3px 0; font-weight: 600; }
 .side-option { margin-top: 4px; }
+.side-spells { margin-top: 12px; }
+.side-spells > p { margin: 4px 0 6px; }
+.side-spells__row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 3px 0; border-top: 1px solid var(--c-border-row); }
+.side-spells__row > ul { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 0; }
+.side-spells__row > ul > li.side-spell { display: flex; align-items: center; gap: 2px; padding: 0; border: 0; min-width: 0; }
+.side-spell .rd__ref { text-align: left; overflow-wrap: anywhere; }
 @media (max-width: 800px) {
 	.modal-back--npc { padding: 8px; }
 	.modal--npc { height: calc(100vh - 16px); height: calc(100dvh - 16px); max-height: none; }
