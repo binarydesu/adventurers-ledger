@@ -642,7 +642,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 
 	// The admin's global content policy: blocked sources and entries never reach the clients.
 	const policy = normaliseContentPolicy(contentPolicy);
-	const blockedForms = formsOfBlockedVariants(out, policy);
+	const blockedItems = blockedFinishedItems(out, policy);
 	const removed = applyContentPolicy(out, policy);
 	for (const src of sources) src.blocked = !policy.allowSource(src.id);
 	if (removed) log(`Content policy: ${removed} entries hidden`);
@@ -690,7 +690,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 	// The tables of the encounter planner and the loot generator. A copy of the data without the books has none.
 	let gameTables = {};
 	try {
-		gameTables = buildGameTables({xdmg: bookXdmg, dmg: bookDmg, xmm: bookXmm, loot, itemGroups: raw.itemGroup}, {...policy, blocks: (kind, e) => policy.blocks(kind, e) || (kind === "item" && blockedForms.has(`${lc(e.name)}|${lc(e.source)}`))});
+		gameTables = buildGameTables({xdmg: bookXdmg, dmg: bookDmg, xmm: bookXmm, loot, itemGroups: raw.itemGroup}, {...policy, blocks: (kind, e) => policy.blocks(kind, e) || (kind === "item" && blockedItems.has(idNameSource(e)))});
 	} catch (e) {
 		warnings.push(`Encounter and loot tables not loaded: ${e.message}`);
 	}
@@ -757,18 +757,26 @@ function collectImagePaths (root, out) {
 /** Whether the admin blocked this magic variant: as an item, by its name and one of its sources. */
 const blocksVariant = (policy, v) => [v.source, v.inherits?.source].some(source => typeof source === "string" && policy.blocks("item", {name: v.name, source}));
 
+/** The rules version of a book with treasure tables. Its variants only make items from the base items of this version. */
+const RULESET_OF_BOOK = new Map([["xdmg", ["2024"]], ["dmg", ["2014"]]]);
+
 /**
- * The finished items that only blocked magic variants can make, such as "+1 shield|xdmg", and "+1 shield|" for a text
- * without a source. The tables of the books name such items, and the bundle has no entry for them.
+ * The finished items that nothing can make any more because the admin blocked the magic variant or the base item, such as
+ * "+1 shield|xdmg". The tables of the books name such items, and the bundle has no entry for them.
  */
-function formsOfBlockedVariants ({magicvariant, baseitem, item}, policy) {
-	const blocked = magicvariant.filter(v => blocksVariant(policy, v));
-	if (!blocked.length) return new Set();
+function blockedFinishedItems ({magicvariant, baseitem, item}, policy) {
 	const idx = {baseitems: new Map(baseitem.map((b, i) => [i, b]))};
-	const forms = list => new Set(list.flatMap(v => ["2014", "2024"].flatMap(ruleset => basesFor(idx, v, ruleset)).flatMap(base => [v.inherits?.source, ""].map(source => `${lc(variantName(base, v))}|${lc(source)}`))));
-	const left = forms(magicvariant.filter(v => !blocked.includes(v)));
-	for (const e of item) left.add(idNameSource(e));
-	return new Set([...forms(blocked)].filter(form => !left.has(form)));
+	const blockedBases = new Set(baseitem.filter(b => policy.blocks("baseitem", b) || (typeof b.source === "string" && !policy.allowSource(b.source))));
+	const blockedVariants = new Set(magicvariant.filter(v => blocksVariant(policy, v)));
+	const [blocked, left] = [new Set(), new Set(item.map(idNameSource))];
+	if (!blockedBases.size && !blockedVariants.size) return blocked;
+	for (const v of magicvariant) {
+		const source = lc(v.inherits?.source);
+		for (const base of (RULESET_OF_BOOK.get(source) || ["2014", "2024"]).flatMap(ruleset => basesFor(idx, v, ruleset))) {
+			(blockedVariants.has(v) || blockedBases.has(base) ? blocked : left).add(`${lc(variantName(base, v))}|${source}`);
+		}
+	}
+	return new Set([...blocked].filter(form => !left.has(form)));
 }
 
 /** Remove blocked entries from the bundle lists. Returns the number of removed entries. */
