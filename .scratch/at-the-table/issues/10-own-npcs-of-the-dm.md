@@ -54,3 +54,14 @@ sees), `MonsterView` in `client/src/components/Companions.jsx`, `client/src/lib/
 
 - The owner asked for this after a comparison with COMP/CON, the companion app of the game Lancer. Its code has the GPL
   and this repository has the MIT license. Take ideas only, and copy no code, text or picture.
+
+2026-12-26, decisions of the owner, round 1:
+
+- An NPC belongs to the DM and is there in each party of this DM. This answers open point 1.
+- An NPC has a stat block and a note that only the DM sees. A person without a stat block belongs in the notes.
+- The first version has both ways to start: from a monster and from an empty form. This answers open point 4.
+- An NPC from a monster is a full copy. A backup then has text of the books.
+- An attack has fields for the bonus, the reach or range, the damage and its type. The app writes the sentence from them.
+  All other entries are free text.
+- A change of an NPC does not change the values of a fight that runs. The open stat block shows the new state.
+- Players do not get an NPC in the first version, also not as a companion.

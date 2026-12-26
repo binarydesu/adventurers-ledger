@@ -48,6 +48,10 @@ _Avoid_: resource (the heading in the app and the stored field names keep this w
 A fight that the DM prepares: monsters with their numbers, the characters that take part, and a note.
 _Avoid_: battle, combat
 
+**NPC**:
+A figure with a full stat block that a **DM** makes, for use in any party of this **DM**. It starts empty or as a copy of a monster, and it stays the same when the monster changes. Only the **DM** sees it. A person without a stat block belongs in the notes of the party.
+_Avoid_: own monster, custom monster, villain
+
 **Table**:
 The open connection of a party in the static edition and in the hosted edition. It runs in the browser of the DM, and the players connect to it.
 _Avoid_: room, session, lobby
