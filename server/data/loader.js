@@ -7,6 +7,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {safeJsonParse, DataError} from "./sanitize.js";
 import {safeFetch} from "./net-guard.js";
+import {IMAGE_PATH_RE} from "../../shared/util.js";
 
 const FILE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.json$/;
 const MAX_FILE_BYTES = 80 * 1024 * 1024;
@@ -33,7 +34,7 @@ export async function fetchBrewImage (url) {
 	return {buf: res.buf, type};
 }
 
-export const IMAGE_PATH_RE = /^(?!.*\.\.)(?!\/)[A-Za-z0-9 _\-.'(),&!+%;~@/]{1,300}\.(webp|png|jpe?g|gif)$/i;
+export {IMAGE_PATH_RE};
 const IMAGE_TYPES = new Set(["image/webp", "image/png", "image/jpeg", "image/gif"]);
 
 export function isAllowedDataPath (rel) {

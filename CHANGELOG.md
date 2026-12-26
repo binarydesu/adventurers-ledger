@@ -22,6 +22,7 @@
 - The DM makes NPCs from copies of monsters.
 - The DM uses NPCs in encounters and in the initiative.
 - An NPC can have a name for the players, and the DM shows the real name during the fight.
+- An NPC can have the picture of a monster.
 
 **Added**
 
@@ -50,6 +51,7 @@
 - The page "Prepare" has the list "NPCs". "New NPC" copies a monster with all of its values. The DM changes the copy in a form and sees the new stat block beside it. An attack has fields for the bonus, the reach, the range and the damage, and the app writes the sentence in the form of the 2014 or 2024 rules. An NPC belongs to the DM, so each party of the DM has it. No player and no admin sees it in the app. The NPC stays the same when the monster changes or its book is gone. The backup of the server and "Save all to a file" have the NPCs.
 - The search for monsters in an encounter and on the page "Initiative" also finds the NPCs of the DM, with the label "NPC". An NPC counts for the difficulty with its challenge rating. In the initiative, it has its hit points, its armor class and its bonus, and a click on its name opens its stat block. A later change of the NPC shows in the stat block, but the values of the fight stay. Before the DM deletes an NPC, the app names the encounters that have it. There, the NPC then has the label "deleted". It still counts for the difficulty and does not go to the initiative. The players see an NPC like a monster, without its stat block and without its note.
 - An NPC has the optional field "Name for players". In the initiative, the DM sees both names, and the players see only this one. "Show the real name" in the row gives the players the real name at once, and "Hide it again" takes it back. The next fight starts with the name for the players again. The dice log, the report of the fight and the address of a picture do not tell the real name before the click.
+- The form of an NPC has the field "Picture". The DM chooses a monster of the data, and the NPC uses its picture. A copy has the picture of its monster from the start. "Remove" takes it away. The picture is in the list of NPCs, in the encounters and in the initiative, also for the players.
 
 **Changed**
 

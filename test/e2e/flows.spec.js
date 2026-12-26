@@ -3407,10 +3407,39 @@ test("NPCs in a fight: the DM plans one and runs it, and the player sees only wh
 	await npcs.getByRole("button", {name: "Footman", exact: true}).click();
 	await form.getByLabel("Name", {exact: true}).fill("Baron Vesper");
 	await form.getByLabel("Name for players").fill("Masked guest");
+	// The picture comes from a monster of the data. There is no upload and no field for an address.
+	const picture = form.getByRole("group", {name: "Picture", exact: true});
+	await expect(picture.locator("input")).toHaveCount(0);
+	const pictures = dm.getByRole("dialog", {name: "Picture: choose the monster to take it from"});
+	const use = async name => {
+		await pictures.getByPlaceholder("Search monsters...").fill(name);
+		await pictures.locator("tbody tr", {hasText: name}).first().getByRole("button", {name: "Use picture"}).click();
+	};
+	await picture.getByRole("button", {name: "Choose a monster"}).click();
+	await use("Test Dragon");
+	await expect(dm.locator(".toast").last()).toContainText("Test Dragon has no picture in your data.");
+	await use("Test Goblin");
+	await expect(pictures).toHaveCount(0);
+	const isShown = async image => {
+		await expect(image).toBeVisible();
+		await expect.poll(() => image.evaluate(x => x.naturalWidth)).toBeGreaterThan(0);
+	};
+	await isShown(picture.locator(".token"));
+	await expect(picture).toContainText("The players can find the name of the monster in the address of its picture.");
+	await form.getByLabel("Name", {exact: true}).fill("Goblin Baron");
+	await expect(picture).toContainText("The players get the picture after you show the real name.");
+	await form.getByLabel("Name", {exact: true}).fill("Baron Vesper");
+	await picture.getByRole("button", {name: "Remove"}).click();
+	await expect(picture.locator(".token")).toHaveCount(0);
+	await picture.getByRole("button", {name: "Choose a monster"}).click();
+	await use("Test Goblin");
 	await form.getByRole("button", {name: "Save", exact: true}).click();
 	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
 	await dm.keyboard.press("Escape");
 	await expect(npcs.locator("tr", {hasText: "Baron Vesper"})).toContainText("Players see: Masked guest");
+	await isShown(npcs.locator("tr", {hasText: "Baron Vesper"}).locator(".token"));
+	await isShown(planned("Baron Vesper").locator(".token"));
+	await expect(planned("Lady Vesper").locator(".token")).toHaveCount(0);
 	await dm.goto(`/#/party/${party.id}/initiative`);
 	await dm.getByPlaceholder("Search monsters...").fill("baron");
 	await dm.getByLabel("How many").fill("2");
@@ -3418,6 +3447,8 @@ test("NPCs in a fight: the DM plans one and runs it, and the player sees only wh
 	await expect(row("Baron Vesper 2")).toContainText("Players see: Masked guest 2");
 	const guests = p.locator(".init-row", {hasText: "Masked guest"});
 	await expect(guests).toHaveCount(2);
+	await isShown(row("Baron Vesper 2").locator(".token"));
+	await isShown(guests.first().locator(".token"));
 	await row("Baron Vesper 1").getByRole("button", {name: "Baron Vesper 1", exact: true}).click();
 	await dm.getByRole("dialog", {name: "Baron Vesper 1"}).getByRole("button", {name: "+5"}).click();
 	await expect(dm.locator(".toast").last()).toContainText("Masked guest's Kiss");

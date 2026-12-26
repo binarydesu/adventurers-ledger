@@ -53,8 +53,8 @@ test("the player at the table gets no id, no stat block and no note of an NPC in
 });
 
 test("the player at the table gets the real name only after the click of the DM", async t => {
-	const {row, view, save, sent, made} = await withNpc(t, {playersName: "Hooded figure"});
-	const [a, b] = add(row, 2).map(c => ({...c, token: "bestiary/tokens/T/Mira.webp"}));
+	const {row, view, save, sent, made} = await withNpc(t, {playersName: "Hooded figure", token: "bestiary/tokens/T/Mira.webp"});
+	const [a, b] = add(row, 2);
 	const names = list => list.combatants.map(c => [c.name, c.token]);
 	const secret = [["Hooded figure 1", null], ["Hooded figure 2", null]];
 	const hidden = () => {
@@ -72,4 +72,9 @@ test("the player at the table gets the real name only after the click of the DM"
 	assert.deepEqual(names((await save({started: true, combatants: [a, b]})).live), secret);
 	await view();
 	hidden();
+});
+
+test("the player at the table gets the picture of an NPC when its address does not tell the real name", async t => {
+	const {row, save} = await withNpc(t, {playersName: "Hooded figure", token: "bestiary/tokens/T/Noble.webp"});
+	assert.deepEqual((await save({combatants: add(row)})).live.combatants.map(c => [c.name, c.token]), [["Hooded figure", "bestiary/tokens/T/Noble.webp"]]);
 });

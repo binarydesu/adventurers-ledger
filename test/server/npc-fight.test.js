@@ -199,3 +199,16 @@ test("the server refuses a wrong name for the players, and drops a click without
 	assert.deepEqual(combatants.map(c => [c.playersName, c.revealed]), [[undefined, undefined], [undefined, undefined], ["X", undefined]]);
 	await save({combatants: []});
 });
+
+test("the picture of an NPC is in its row and in the fight, also for the player, and the server refuses an address", async () => {
+	const [{token}] = (await dm.req("GET", `/api/data/monsters?k=${encodeURIComponent("test goblin|tst")}`)).data.results;
+	assert.equal(token, "bestiary/tokens/TST/Test Goblin.png");
+	const made = await make({token});
+	const row = await rowOf(made.id);
+	assert.equal(row.token, token);
+	await save({combatants: add(row)});
+	assert.deepEqual((await bob.req("GET", P("/initiative"))).data.initiative.combatants.map(c => [c.name, c.token]), [["Mira the Mole", token]]);
+	assert.equal((await bob.req("GET", `/api/img/${encodeURIComponent(token)}`)).status, 200);
+	for (const bad of ["https://evil.example/x.png", "../x.png", 5]) assert.equal((await dm.req("POST", "/api/npcs", {data: npc({token: bad})})).status, 400, String(bad));
+	await save({combatants: []});
+});
