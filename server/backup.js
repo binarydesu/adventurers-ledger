@@ -23,7 +23,7 @@ import {DataError} from "./data/sanitize.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
 import {validateCharacter, validateSummary, ValidationError, LIMITS} from "../shared/character.js";
 import {SOURCE_ID_RE} from "../shared/engine/sources.js";
-import {isRunning, readInit} from "../shared/initiative.js";
+import {isRunning, readInit, MAX_REMOVED} from "../shared/initiative.js";
 
 const gzip = promisify(zlib.gzip);
 const gunzip = promisify(zlib.gunzip);
@@ -524,6 +524,8 @@ export class BackupService {
 			const item = c?.kind === "pc" ? null : read(c);
 			if (item) out.waiting.push({...item, arrives: clampInt(c.arrives, 1, 999), ...(c.told === true ? {told: true} : {})});
 		}
+		// The monsters that the DM removed during the fight.
+		if (Array.isArray(init.removed)) out.removed = init.removed.slice(0, MAX_REMOVED).filter(c => isObj(c) && isId(c.id)).map(c => ({id: c.id, name: str(c.name, 80, `${what} monster`, {required: true}), hidden: Boolean(c.hidden), defeated: Boolean(c.defeated)}));
 		out.turn = clampInt(init.turn, 0, Math.max(0, out.combatants.length - 1));
 		return out;
 	}

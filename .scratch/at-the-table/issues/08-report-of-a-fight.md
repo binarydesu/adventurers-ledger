@@ -1,6 +1,6 @@
 # Save a fight as a note (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -40,3 +40,12 @@ it.
 - The idea comes from a comparison with COMP/CON, the companion app of the game Lancer. Its code has the GPL and this
   repository has the MIT license. Take ideas only, and copy no code, text or picture.
 - The owner decided the open points.
+
+2026-12-26, implementation:
+
+- The removed monsters are in the list `removed` of the initiative: id, name, `hidden` and `defeated`. Only a running
+  fight has the list, and it has at most 100 entries.
+- A monster that has 0 hit points when the DM removes it counts as defeated.
+- A monster that waits for a later round and did not arrive is not in the note.
+- "Save as a note" ends the fight too. The text stays in the memory of the browser tab until the DM saves the note.
+- "Save as a note" is off while the server does not answer, because the page "Notes" cannot open then.

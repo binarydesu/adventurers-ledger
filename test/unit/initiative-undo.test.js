@@ -23,9 +23,10 @@ test("the undo takes back each kind of step", () => {
 		value: i => setInits(i, {d: 30}), added: i => addCombatants(i, [c("new", 17)]), condition: i => toggleCondition(i, "b", "dizzy|hb"),
 	};
 	for (const [name, step] of Object.entries(steps)) {
-		const {version, ...back} = undone(fight, step);
+		const {version, removed = [], ...back} = undone(fight, step);
 		const {version: _, ...was} = fight;
 		assert.deepEqual(back, was, name);
+		assert.deepEqual(removed, [], "a monster that is back is not a removed one");
 		assert.equal(version, 2, "the undo goes on top of the newest list");
 	}
 	const round = stepTurn(stepTurn(fight, 1), 1);
