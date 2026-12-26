@@ -180,6 +180,14 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await npc.getByRole("button", {name: new RegExp(`^${entry}`)}).click();
 		await check(`NPC, ${entry}`);
 	}
+	await npc.getByLabel("Range (ft.)").fill("far");
+	await npc.getByRole("button", {name: "Add damage"}).click();
+	await npc.getByLabel("Dice of damage 2").fill("2x6");
+	await npc.getByRole("button", {name: "Save", exact: true}).click();
+	await expect(npc.getByText("The range is a number")).toBeInViewport();
+	await check("NPC, wrong attack");
+	await npc.getByLabel("Range (ft.)").fill("20/60");
+	await npc.getByRole("button", {name: "Remove damage 2"}).click();
 	await npc.getByLabel("STR", {exact: true}).fill("x");
 	await npc.getByRole("button", {name: "Save", exact: true}).click();
 	await expect(npc.getByText("An ability score must be a whole number")).toBeInViewport();

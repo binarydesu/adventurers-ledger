@@ -1,6 +1,6 @@
 # Attacks of an NPC with fields (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -27,3 +27,20 @@ version. A copy of a monster reads its attacks into the fields.
 - A damage with "or" is a second way to hit and no part of the sum. Keep it in "Extra".
 
 **Start:** `monsterAttacks` in `shared/engine/companions.js` (it already reads the attacks), `shared/dice.js`.
+
+## Comments
+
+2026-12-26:
+
+- Done. An entry of `action`, `bonus` or `reaction` is `{name, entries}` or `{name, attack}`. An attack is `{kind, toHit,
+  reach, range, target, damage: [{dice, type}], extra}`. `extra` is a list of entries. `npcStat` writes the sentence from it,
+  so the rest of the app sees no difference.
+- `readAttack` takes a sentence only when `writeAttack` gives the same words again. Small slips of a book, such as "ranged
+  20/60 ft.", do not count. All other attacks stay free text. With the data of version 2.42.0, 97 of 100 attacks fit.
+- An attack has one more field, "Target", because the 2014 form says "one target" or "one creature". The 2024 form shows it
+  only when a copy has one.
+- The app computes the average of the damage. When a book has another average, the attack stays free text.
+- The fields do not know a weapon or a spell in the 2024 form, because the sentence does not name it. A 2024 attack is
+  stored as a weapon attack.
+- "Change to an attack" on a free text that is no attack sets new fields and puts the text into "Extra".
+- The rules version of a copy comes from the form of its attacks, then from its book, then from the party.

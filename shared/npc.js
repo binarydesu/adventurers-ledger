@@ -4,6 +4,7 @@
 // `parseNpc`. An NPC also has fields of the app: `ruleset`, the private `note`, and `from`, the monster that it is a copy of.
 import {ABILITIES, DAMAGE_TYPES} from "./util.js";
 import {ValidationError} from "./character.js";
+import {ATTACK_KINDS, MAX_DAMAGE, RANGE_RE, readAttack, tidyDice, writeAttack} from "./npc-attack.js";
 import {MOVES, SIZE_NAMES, STAT_LIMITS, buildMonsterStat, cleanEntries, isObj, text} from "./monster-stat.js";
 
 export const NPC_LIMITS = Object.freeze({
@@ -15,6 +16,8 @@ export const NPC_LIMITS = Object.freeze({
 
 /** The lists of an NPC, and their names in a stat block. */
 export const NPC_LISTS = Object.freeze({trait: "traits", action: "actions", bonus: "bonus", reaction: "reactions", legendary: "legendary"});
+/** The lists where an entry can be an attack with fields: {name, attack} instead of {name, entries}. */
+export const ATTACK_LISTS = ["action", "bonus", "reaction"];
 export const DEFENSES = ["vulnerable", "resist", "immune", "conditionImmune"];
 export const CONDITIONS = ["blinded", "charmed", "deafened", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"];
 
@@ -84,16 +87,41 @@ function measure (node, what, depth = 0) {
 	return parts.reduce((sum, x) => sum + measure(x, what, depth + 1), 0);
 }
 
-function parseEntry (x, what) {
+/** The fields of an attack (npc-attack.js). */
+function parseAttack (a, name) {
+	const what = `"${name}"`;
+	if (!isObj(a) || !ATTACK_KINDS.includes(a.kind)) fail(`The attack ${what} is not valid`);
+	if (a.range != null && (typeof a.range !== "string" || !RANGE_RE.test(a.range))) fail("The range is a number, or two numbers such as 20/60");
+	const extra = Array.isArray(a.extra) ? a.extra : [];
+	measure(extra, what);
+	const attack = {
+		kind: a.kind, toHit: whole(a.toHit, -20, 99, "The attack bonus"), reach: wholeOrNull(a.reach, 0, 999, "The reach"), range: a.range ?? null, target: line(a.target, 200, "The target"),
+		damage: list(a.damage, MAX_DAMAGE, "The damage").map(d => {
+			const dice = typeof d?.dice === "string" ? tidyDice(d.dice) : null;
+			if (dice === null) fail("The damage is dice such as 1d8 + 3, or a number");
+			if (d.type && !DAMAGE_TYPES.includes(d.type)) fail("The damage type is not valid");
+			return {dice, type: d.type || ""};
+		}),
+		extra: cleanEntries(extra, {chars: NPC_LIMITS.chars}),
+	};
+	for (const ruleset of ["2014", "2024"]) measure(writeAttack(attack, ruleset), what);
+	return attack;
+}
+
+function parseEntry (x, what, canAttack) {
 	if (!isObj(x)) fail(`An entry of ${what} is not valid`);
 	const name = text(line(x.name, NPC_LIMITS.line, `The name of an entry of ${what}`, {required: true}), NPC_LIMITS.entryName);
+	if (x.attack !== undefined && canAttack) return {name, attack: parseAttack(x.attack, name)};
 	const entries = Array.isArray(x.entries) ? x.entries : [];
 	measure(entries, `"${name}"`);
 	return {name, entries: cleanEntries(entries, {chars: NPC_LIMITS.chars})};
 }
 
+/** The entries of a trait or an action for a stat block. An attack with fields gets its sentence here. */
+export const entriesOf = (x, ruleset) => (x.attack ? writeAttack(x.attack, ruleset) : x.entries);
+
 /** The number of characters in all lists of an NPC. */
-const charsOf = npc => Object.keys(NPC_LISTS).reduce((sum, key) => sum + npc[key].reduce((n, x) => n + measure(x.entries, x.name), 0), 0);
+const charsOf = npc => Object.keys(NPC_LISTS).reduce((sum, key) => sum + npc[key].reduce((n, x) => n + measure(entriesOf(x, npc.ruleset), x.name), 0), 0);
 
 /** A whole NPC from a request or a backup. Throws a ValidationError. Unknown fields go away. */
 export function parseNpc (input) {
@@ -125,7 +153,7 @@ export function parseNpc (input) {
 		passive: wholeOrNull(input.passive, 0, 99, "Passive Perception"),
 		languages: list(input.languages, 15, "The languages").map(x => line(x, 200, "A language", {required: true})),
 		...Object.fromEntries(DEFENSES.map(key => [key, list(input[key], 30, "A list of defenses").map(x => (isObj(x) ? {special: line(x.special, 100, "A defense", {required: true})} : line(x, 60, "A defense", {required: true})))])),
-		...Object.fromEntries(Object.keys(NPC_LISTS).map(key => [key, list(input[key], STAT_LIMITS.sections, `The list of ${NPC_LISTS[key]}`).map(x => parseEntry(x, NPC_LISTS[key]))])),
+		...Object.fromEntries(Object.keys(NPC_LISTS).map(key => [key, list(input[key], STAT_LIMITS.sections, `The list of ${NPC_LISTS[key]}`).map(x => parseEntry(x, NPC_LISTS[key], ATTACK_LISTS.includes(key)))])),
 	};
 	if (charsOf(npc) > NPC_LIMITS.chars) fail(`The texts of an NPC have at most ${NPC_LIMITS.chars.toLocaleString("en")} characters together`);
 	return npc;
@@ -162,6 +190,18 @@ export function typeOf (kind, tags) {
 	return tags.length ? {type: kind, tags} : kind;
 }
 
+/** The rules version of a stat block from the form of its attacks, or null. Not every book is for one version. */
+export function statRuleset (stat) {
+	const text = JSON.stringify(ATTACK_LISTS.map(key => stat[NPC_LISTS[key]]));
+	return text.includes("{@atkr ") ? "2024" : text.includes("{@atk ") ? "2014" : null;
+}
+
+/** An entry of a stat block for an NPC. An attack gets its fields when they say all that its sentence says. */
+export function npcEntry (key, {name, entries}) {
+	const attack = ATTACK_LISTS.includes(key) ? readAttack(entries) : null;
+	return attack ? {name, attack} : {name, entries};
+}
+
 /** A full copy of a monster from its compact stat block (buildMonsterStat). It does not need the data of the monster again. */
 export function npcFromStat (stat, {ruleset}) {
 	const [, kind, tags] = /^(.*?)(?: \((.*)\))?$/.exec(stat.type);
@@ -180,13 +220,13 @@ export function npcFromStat (stat, {ruleset}) {
 		skill: Object.fromEntries(stat.skills.map(([k, v]) => [k.toLowerCase(), v]).filter(([k, v]) => v && SKILL_RE.test(k) && !(k in {}))),
 		senses: wordList(stat.senses), passive: stat.passive, languages: wordList(stat.languages),
 		...Object.fromEntries(DEFENSES.map(key => [key, defenseList(stat[key], key === "conditionImmune" ? CONDITIONS : DAMAGE_TYPES)])),
-		...Object.fromEntries(Object.entries(NPC_LISTS).map(([key, from]) => [key, stat[from].filter(x => x.name).map(x => ({name: x.name, entries: x.entries}))])),
+		...Object.fromEntries(Object.entries(NPC_LISTS).map(([key, from]) => [key, stat[from].filter(x => x.name).map(x => npcEntry(key, x))])),
 	});
 }
 
 /** The NPC as an entry of the bestiary, without the fields of the app. */
-export function npcMonster ({ruleset: _ruleset, note: _note, from: _from, ...monster}) {
-	return {...monster, source: ""};
+export function npcMonster ({ruleset, note: _note, from: _from, ...monster}) {
+	return {...monster, ...Object.fromEntries(Object.keys(NPC_LISTS).map(key => [key, monster[key].map(x => ({name: x.name, entries: entriesOf(x, ruleset)}))])), source: ""};
 }
 
 /** The stat block of an NPC, in the same form as the one of a monster. The private note is not in it. */

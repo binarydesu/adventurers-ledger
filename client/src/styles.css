@@ -1527,6 +1527,12 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .npc-entry__head[aria-expanded="true"] { white-space: normal; overflow-wrap: anywhere; }
 .npc-entry__body { padding: 4px 8px 8px; }
 .npc-entry > .field-error { padding: 0 8px; }
+.npc-form textarea { field-sizing: content; max-height: 340px; }
+.npc-form .npc-attack__kind { min-width: 0; }
+.npc-label { font-weight: 600; font-size: 13px; }
+.npc-damage { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.npc-damage__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 150px) auto; gap: 6px; align-items: center; width: 100%; max-width: 420px; }
+.npc-damage__row > .field-error { grid-column: 1 / -1; margin: 0; }
 .npc-state { flex: 1; }
 .npc-failed { flex: 1 1 100%; margin: 0; }
 .npc-failed .row { margin-top: 6px; }
@@ -1539,7 +1545,8 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 @media (max-width: 520px) {
 	.npcs__number { width: 38px; }
 	.npc-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-	.npc-most { grid-column: 1 / -1; }
+	.npc-most, .npc-attack__kind { grid-column: 1 / -1; }
+	.npc-attack { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 	.npc-fields--short, .npc-abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 	.npc-stat .ability-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
