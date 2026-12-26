@@ -1544,13 +1544,13 @@ html.night .clock--full { --clock-on: #eba75a; }
 .action-cols td { vertical-align: middle; overflow-wrap: anywhere; }
 .action-cols .attack-name { padding: 0; text-align: left; }
 /* Each group has a colored band with its shape, and a line in the same color beside its rows. */
-.action-cols__type { --type: #2f6fab; --type-bg: #e3eef8; }
-.action-cols__type--bonus { --type: #a85a00; --type-bg: #fbecd9; }
-.action-cols__type--reaction { --type: #7a3fa0; --type-bg: #f1e6f8; }
+.action-cols__type, .actions-used__one { --type: #2f6fab; --type-bg: #e3eef8; }
+.action-cols__type--bonus, .actions-used__one--bonus { --type: #a85a00; --type-bg: #fbecd9; }
+.action-cols__type--reaction, .actions-used__one--reaction { --type: #7a3fa0; --type-bg: #f1e6f8; }
 .action-cols__type--other { --type: #5b6670; --type-bg: #ebeef0; }
-html.night .action-cols__type { --type: #7db4e6; --type-bg: #1f3347; }
-html.night .action-cols__type--bonus { --type: #eba75a; --type-bg: #42301a; }
-html.night .action-cols__type--reaction { --type: #cb9be8; --type-bg: #38264a; }
+html.night .action-cols__type, html.night .actions-used__one { --type: #7db4e6; --type-bg: #1f3347; }
+html.night .action-cols__type--bonus, html.night .actions-used__one--bonus { --type: #eba75a; --type-bg: #42301a; }
+html.night .action-cols__type--reaction, html.night .actions-used__one--reaction { --type: #cb9be8; --type-bg: #38264a; }
 html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .action-cols .action-cols__group th { padding: 14px 0 0; border: 0; text-align: left; background: none; }
 .action-cols tbody:first-of-type .action-cols__group th { padding-top: 0; }
@@ -1571,7 +1571,12 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .actions-used { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin-bottom: 10px; }
 .actions-used__set, .actions-used__switches { display: inline-flex; align-items: center; gap: 6px; }
 .actions-used .btn { min-height: 28px; }
-.actions-used .btn.active { color: var(--c-link); }
+/* Free ones have the color of their group below. Used ones are gray, with a check mark. */
+.actions-used .actions-used__one { border-color: var(--type); background: var(--type-bg); color: var(--c-text); font-weight: 600; }
+.actions-used .actions-used__one svg { color: var(--type); }
+.actions-used .actions-used__one:hover { box-shadow: inset 0 0 0 1px var(--type); }
+.actions-used .actions-used__one.active { border: 1px dashed var(--c-border); background: none; color: var(--c-muted); box-shadow: none; }
+.actions-used .actions-used__one.active svg { color: inherit; }
 /* On a phone, "New turn" stands beside the title, and the three switches share the line below. */
 @media (max-width: 520px) {
 	.actions-used { display: grid; grid-template-columns: 1fr auto; }

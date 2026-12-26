@@ -101,7 +101,7 @@ function UsedActions ({turn}) {
 			<span className="small muted" aria-hidden="true">{t("sheet.actions.used")}:</span>
 			<span className="actions-used__switches">{TURN_ACTIONS.map(type => {
 				const used = turn.used.includes(type);
-				return <button key={type} type="button" className={`btn btn-sm${used ? " active" : ""}`} aria-pressed={used} onClick={() => turn.toggle(type)}>{used ? <Icon name="check" size={14} /> : <TypeIcon type={type} />} {t(`sheet.actionType.${type}`)}</button>;
+				return <button key={type} type="button" className={`btn btn-sm actions-used__one actions-used__one--${type}${used ? " active" : ""}`} aria-pressed={used} onClick={() => turn.toggle(type)}>{used ? <Icon name="check" size={14} /> : <TypeIcon type={type} />} {t(`sheet.actionType.${type}`)}</button>;
 			})}</span>
 		</span>
 		<button type="button" className="btn btn-sm" title={t("sheet.actions.newTurnHelp")} onClick={turn.clear}>{t("sheet.actions.newTurn")}</button>
