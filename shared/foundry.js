@@ -408,6 +408,10 @@ export function exportFoundryActor (char, result, idx) {
 		skills[SKILL_KEYS[sk]] = {value: Math.min(2, Math.max(0, Number(own?.prof) || 0)), ...(own && own.ability !== ability ? {ability: own.ability} : {})};
 	}
 
+	// Foundry 6 also takes 10 feet off for worn armor that needs more Strength. The speeds of the sheet have this already,
+	// or a rule of the character says that it does not count, so Foundry must not do it.
+	const heavyArmor = items.some(i => i.type === "equipment" && i.system.equipped && i.system.armor && i.system.type.value !== "shield" && i.system.strength > abilities.str.value);
+
 	// Traits
 	const languages = [];
 	const customLanguages = [];
@@ -494,7 +498,7 @@ export function exportFoundryActor (char, result, idx) {
 		folder: null,
 		sort: 0,
 		ownership: {default: 0},
-		flags: {[FOUNDRY_FLAG]: hint},
+		flags: {[FOUNDRY_FLAG]: hint, ...(heavyArmor ? {dnd5e: {ignoreArmorSpeedReduction: true}} : {})},
 		_stats: {systemId: FOUNDRY_TARGET.system},
 	};
 	return actor;

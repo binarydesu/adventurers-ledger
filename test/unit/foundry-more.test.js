@@ -97,6 +97,26 @@ test("export: a custom modifier that takes the whole speed away gives 0", () => 
 	assert.equal(actor.items.find(i => i.type === "race").system.movement.walk, 0);
 });
 
+test("export: heavy armor without enough Strength lowers the speed once", () => {
+	const flag = {ignoreArmorSpeedReduction: true};
+	const wear = (str, {equipped = true, ruleset = "2024", dwarf = false} = {}) => {
+		const base = {str, dex: 10, con: 10, int: 10, wis: 10, cha: 10};
+		const inventory = [{id: "m", ref: "chain mail|tst", qty: 1, equipped, attuned: false, notes: null}, {id: "s", ref: "shield|tst", qty: 1, equipped: true, attuned: false, notes: null}];
+		const c = validateCharacter({...newCharacter({ruleset, name: "Mail"}), species: {key: "testling|tst"}, levels: [{class: "fighter|tst", hp: null}], abilities: {method: "manual", base, rolled: null}, inventory});
+		const own = dwarf ? {...idx, races: new Map([...idx.races].map(([k, r]) => [k, {...r, name: "Test Dwarf"}]))} : idx;
+		const result = evaluate(c, own);
+		const actor = JSON.parse(JSON.stringify(exportFoundryActor(c, result, own)));
+		const {char} = importFoundryActor(actor, own);
+		assert.equal(evaluate(char, own).sheet.speed.walk, result.sheet.speed.walk, "after the import");
+		return {speed: result.sheet.speed.walk, foundry5: actor.system.attributes.movement.walk, foundry6: speedInFoundry6(actor), flags: actor.flags.dnd5e};
+	};
+	assert.deepEqual(wear(10), {speed: 20, foundry5: 20, foundry6: 20, flags: flag});
+	assert.deepEqual(wear(13), {speed: 30, foundry5: 30, foundry6: 30, flags: undefined});
+	assert.deepEqual(wear(10, {equipped: false}), {speed: 30, foundry5: 30, foundry6: 30, flags: undefined});
+	// A dwarf of the 2014 rules has its full speed in heavy armor. Foundry does not know this without the flag.
+	assert.deepEqual(wear(10, {ruleset: "2014", dwarf: true}), {speed: 30, foundry5: 30, foundry6: 30, flags: flag});
+});
+
 /** The speeds and the hit points that dnd5e computes from the file, with what exhaustion does in a world of the ruleset. */
 function foundryBody (actor) {
 	const {movement, hp, exhaustion} = actor.system.attributes;
@@ -105,6 +125,12 @@ function foundryBody (actor) {
 	const slow = feet => (modern ? Math.max(0, feet - 5 * exhaustion) : exhaustion >= 5 ? 0 : exhaustion >= 2 ? Math.floor(feet / 2) : feet);
 	const max = !modern && exhaustion >= 4 ? Math.floor(hp.max / 2) : hp.max;
 	return {speed: Object.fromEntries(Object.entries(movement).filter(([k]) => k !== "units").map(([k, feet]) => [k, slow(feet)])), max, value: Math.min(hp.value, max)};
+}
+/** The walking speed that version 6.1.1 of dnd5e makes of the file, with what heavy armor does there (`prepareMovement`). */
+function speedInFoundry6 (actor) {
+	const armor = actor.items.find(i => i.type === "equipment" && i.system.equipped && ["light", "medium", "heavy", "natural"].includes(i.system.type.value));
+	const less = (armor?.system.strength ?? 0) > actor.system.abilities.str.value && !actor.flags.dnd5e?.ignoreArmorSpeedReduction ? 10 : 0;
+	return Math.max(0, actor.system.attributes.movement.walk - less);
 }
 const raceSpeed = actor => actor.items.find(i => i.type === "race").system.movement.walk;
 

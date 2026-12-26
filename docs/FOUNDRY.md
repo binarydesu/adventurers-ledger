@@ -99,6 +99,18 @@ the file are therefore without exhaustion.
   "grappled". A custom modifier or an active effect of the player stays in the speeds.
 - The importer reads the exhaustion first, because it lowers the limit of the hit points.
 
+### Heavy armor
+
+Heavy armor that needs more Strength than the character has takes 10 feet off the speed. The speeds in the file have
+this already. Version 6.1.1 takes 10 feet off again (`prepareMovement` in
+`module/data/actor/templates/attributes.mjs`), and version 5.3.0 does not.
+
+- When the character wears such armor, the actor has the flag `flags.dnd5e.ignoreArmorSpeedReduction`. Version 6 has it in
+  the special traits of the actor. Version 5.3 does not know it and ignores it.
+- A dwarf of the 2014 rules keeps the full speed in heavy armor. The file has the flag for this dwarf too.
+- When the player takes the armor off in Foundry, the speed stays as it is in the file. The player must correct it.
+- The importer does not read the flag. The rules of this app give the speed again.
+
 ### Uses of features
 
 A counter of the sheet becomes `system.uses` of one item: `{max, spent, recovery}`. `max` is the computed maximum as
