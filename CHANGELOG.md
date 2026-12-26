@@ -50,6 +50,7 @@
 - On a very narrow phone, all buttons of the bar at the bottom are in view.
 - In the step "Ability scores", the field for the dice, the button "Roll all six" and the results are on one line.
 - The text of a magic item such as an Arrow of Slaying has the name of the base item, and a Vicious weapon has its damage type as a word.
+- A magic item shows no price when the data has none. Before, it showed the price of the plain item, also in the Foundry export.
 
 ## 0.8.0 (2026-12-26)
 

@@ -49,7 +49,8 @@ test("the fields that change a value of the base item have an effect, and the ot
 				const m = /^\[\[baseItem\.\w+\]\] ([*+]) (\d+)$/.exec(inh[`${field}Expression`] || "");
 				assert.equal(Boolean(inh[`${field}Expression`]), Boolean(m), `the data has only formulas that this test knows (${what})`);
 				const from = inh[field] ?? base[field];
-				const want = m && typeof from === "number" ? (m[1] === "*" ? from * m[2] : from + Number(m[2])) : from;
+				// The price of the plain item is only for the formula.
+				const want = m && typeof from === "number" ? (m[1] === "*" ? from * m[2] : from + Number(m[2])) : field === "value" ? inh.value : from;
 				assert.equal(item[field], want, `${field} of ${what}`);
 				if (m) seen.add(`${field}${m[1]}`);
 			}

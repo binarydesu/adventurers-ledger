@@ -53,6 +53,7 @@ Foundry reads it with "Import Data" in the context menu of an actor.
 | `system.uses` of an item of the inventory | The charges of the item. See "Charges of items" |
 | Item `container` | Bags, with capacity and `weightlessContents`. The contents point to it with `system.container` |
 
+A magic item has a price of 0 when the data gives none. The export does not write the price of the plain item.
 A bag that is also a weapon or armor keeps that type. The export does not put its contents into it.
 The importer reads `container` and `backpack` items as bags. A bag in a container goes outside and keeps its own contents.
 
