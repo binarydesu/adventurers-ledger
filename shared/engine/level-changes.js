@@ -4,6 +4,12 @@ import {LEVEL_SWAPS} from "./curated.js";
 
 const SPELL_POOL = /^spells:.*:(cantrips|known|prepared|book)$/;
 
+/** The value of the next pick of the same option in a Pool: "key", then "key*2". */
+const furtherPick = value => {
+	const [, key, n] = /^(.*?)(?:\*(\d+))?$/s.exec(String(value));
+	return `${key}*${(Number(n) || 1) + 1}`;
+};
+
 /** The values that change: [{kind, from, to, name?, level?, labelKey?, params?}]. */
 export function levelChanges (before, after) {
 	const out = [];
@@ -41,8 +47,9 @@ export function levelSwaps (before, after, classKey) {
 	const out = [];
 	const offer = (d, old, value, choice) => {
 		const options = d.options.filter(o => !value.includes(o.value) && !old.includes(o.value));
-		// Only what the character had before this level can go. A choice of the new level is still open.
-		const mine = old.filter(v => value.includes(v));
+		// Only what the character had before this level can go. A choice of the new level is still open. Of an option that the
+		// character has more than once, the last pick can go.
+		const mine = old.filter(v => value.includes(v) && !value.includes(furtherPick(v)));
 		if (mine.length && options.length) out.push({id: d.id, choice, labelKey: d.labelKey, params: d.params, value: mine.map(v => ({value: v, label: d.options.find(o => o.value === v)?.label || v})), options});
 	};
 	for (const rule of rules) {
@@ -63,5 +70,7 @@ export function levelSwaps (before, after, classKey) {
 export function swapped (result, swap, from, to) {
 	if (swap.choice) return to;
 	const pool = result.pools.find(p => p.id === swap.id);
+	// One more pick of the option that goes is the same option.
+	if (to === furtherPick(from)) return pool.value;
 	return pool.value.map(v => (v === from ? to : v));
 }

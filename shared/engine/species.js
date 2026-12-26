@@ -94,6 +94,26 @@ export function isOlderPrint (idx, ent, list) {
 
 export const speciesFits = (idx, ent, ruleset) => fitsRuleset(ent, ruleset, uid => getEntity(idx, "race", parseUid(uid).key));
 
+const NTH = "(\\d+)(?:st|nd|rd|th) level";
+const TRAIT_OPTIONS = new RegExp(`^at ${NTH}, .*\\bchoose one of (the options you didn['’]t take at ${NTH}, or one of )?the following options:$`, "i");
+
+/**
+ * The lists in the text of a trait from which the player picks one entry for good: "At 5th level, choose one of the
+ * following options:" and then the list. [{level, options: [{name, entries}]}]. A list can also offer the options that
+ * are left from the ones before. Another form, such as "choose one each time", gives nothing.
+ */
+export function traitOptions (trait) {
+	const out = [];
+	const entries = Array.isArray(trait?.entries) ? trait.entries : [];
+	entries.forEach((e, i) => {
+		const m = typeof e === "string" ? TRAIT_OPTIONS.exec(stripTags(e)) : null;
+		const items = m && entries[i + 1]?.type === "list" && Array.isArray(entries[i + 1].items) ? entries[i + 1].items : [];
+		const own = items.filter(o => typeof o?.name === "string" && o.name).map(o => ({name: o.name, entries: Array.isArray(o.entries) ? o.entries : [o.entry].filter(x => typeof x === "string")}));
+		if (own.length > 1 && own.length === items.length) out.push({level: Number(m[1]), options: [...own, ...(m[2] ? out.flatMap(l => l.options) : [])]});
+	});
+	return out;
+}
+
 const TRAIT_COUNT = /\b(?:any|choose|select|pick)\s+(\w+)\s+(?:\w+\s+)?traits\b/i;
 
 /**

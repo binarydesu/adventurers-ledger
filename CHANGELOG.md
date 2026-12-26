@@ -69,6 +69,12 @@
 - In the Foundry export, the first feature of a subclass has the text of all features that it names. The PDF of the app shows these features too, each below the one that names it.
 - In version 6 of `dnd5e`, heavy armor without enough Strength lowers the speed of an exported character once, not twice.
 - Homebrew with an unusual code such as "constructor" shows this code in the lists, the filters, the PDFs and the Foundry export. Before, a spell with such a school stopped its page.
+- A tortle has the armor class of its shell in any armor, and a shield counts. The app says so when the rules do not let the tortle wear the armor.
+- A simic hybrid chooses its animal enhancement at level 1 and at level 5, and the sheet has the speeds and the armor class of the choice. A taunka has its bonus to the armor class.
+- A player can take an option more than once from the same list when its text allows it, for example the invocation "Agonizing Blast" for a second cantrip.
+- The sheet of a Psi Warrior and of a Soulknife with the 2024 rules counts the Psionic Energy Dice. The features that expend a die show this counter too.
+- When the data has the base item of a magic item but not its magic form, the note names the magic form, for example "+1 weapon". Before, it named the base item, which exists.
+- In the guided steps, each choice behind a feat or an option from the DM stands in the part "From your DM", also when another feat gives it. Such a choice behind a feat of a species stands in the step of the species.
 
 ## 0.8.0 (2026-12-26)
 

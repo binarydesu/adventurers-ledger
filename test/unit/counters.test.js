@@ -37,6 +37,16 @@ test("a feature gives the uses of the curated rule at the level of its class", (
 	assert.equal(uses(4, {cha: -1})[0].max, 1, "at least one use");
 });
 
+test("the dice of a psionic subclass follow the level of its class, only with the 2024 rules", () => {
+	const dice = (cls, level, ruleset = "2024") => counters({ruleset, classes: [{key: `${cls}|tst`, level, cls: {name: cls}}], features: [feature("Psionic Power", cls)], pb: 6, totalLevel: 20});
+	for (const cls of ["fighter", "rogue"]) {
+		assert.deepEqual(dice(cls, 3), [{id: `res:psionic-energy-dice:${cls}|tst`, name: "Psionic Energy Dice", max: 4, recharge: "short1", origin: {type: "class", name: "Psionic Power"}}]);
+		assert.deepEqual([4, 5, 8, 9, 12, 13, 16, 17, 20].map(level => dice(cls, level)[0].max), [4, 6, 6, 8, 8, 10, 10, 12, 12]);
+		assert.deepEqual(dice(cls, 5, "2014"), []);
+	}
+	assert.deepEqual(dice("wizard", 5), []);
+});
+
 test("a feature without a class counts with the proficiency bonus and the rules year", () => {
 	const breath = ruleset => counters({ruleset, features: [{name: "Breath Weapon", origin: "species", cls: null, classKey: null}], pb: 4});
 	assert.deepEqual(breath("2024"), [{id: "res:breath-weapon:species", name: "Breath Weapon", max: 4, recharge: "long", origin: {type: "species", name: "Breath Weapon"}}]);

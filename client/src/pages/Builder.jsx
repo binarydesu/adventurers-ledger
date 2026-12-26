@@ -13,6 +13,7 @@ import {Confirm, Icon, Spinner, DiceButton, SourceBadge, DieIcon, IntField} from
 import {warningText} from "../components/Findings.jsx";
 import {ListDetail} from "../components/ListDetail.jsx";
 import {originFilterDefs, originValues} from "../lib/origin-filters.js";
+import {STEPS, isExtra, stepOf} from "../lib/builder-steps.js";
 import {EntityImage, EntityView} from "../components/EntityView.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {ChoiceList, PoolCard} from "../components/Choices.jsx";
@@ -28,24 +29,6 @@ import {randomStartingEquipment} from "@shared/engine/random-character.js";
 import {randomName, generateBackstory} from "@shared/engine/generators.js";
 import {ABILITIES, entKey, fmtMod, abilityMod, POINT_COST} from "@shared/util.js";
 import {cryptoRandInt, parseDice, rollDice} from "@shared/dice.js";
-
-export const STEPS = ["class", "background", "species", "abilities", "equipment", "spells", "details", "review"];
-
-/** Which builder step a choice or pool belongs to. */
-export function stepOf (c) {
-	if ((c.origin?.type === "optionalfeature" || c.origin?.type === "feat" ? c.origin.from : c.origin)?.type === "extra") return "spells";
-	if (c.id === "species:traits") return "species";
-	if (c.withSpell || c.kind === "spell" || c.kind === "optionalfeature" || c.kind === "mastery" || c.kind === "expertise") return "spells";
-	if (c.id === "abilities") return "abilities";
-	if (c.id === "species") return "species";
-	if (c.id === "background") return "background";
-	const o = c.origin || {};
-	const root = o.type === "feat" ? o.from || {} : o;
-	if (root.type === "species") return "species";
-	if (root.type === "background") return "background";
-	if (root.type === "optionalfeature") return "spells";
-	return "class";
-}
 
 function useStepCounts (result, char, idx) {
 	return useMemo(() => {
@@ -474,7 +457,6 @@ function SpellsStep ({ctx}) {
 	const t = useT();
 	const {char, update, result} = ctx;
 	const own = p => !p.optional && stepOf(p) === "spells";
-	const isExtra = c => (c.origin?.from || c.origin)?.type === "extra";
 	const hasAny = result.pools.some(own) || result.choices.some(c => stepOf(c) === "spells" && !isExtra(c));
 	const extras = result.pools.filter(p => p.optional);
 	const sc = result.sheet.spellcasting;

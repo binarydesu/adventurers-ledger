@@ -1,6 +1,6 @@
 # The warning for a missing magic variant names the base item (XS)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -31,3 +31,8 @@ Result: The warning says that `dagger|xphb` is unknown.
 2026-12-25:
 
 - This finding comes from the work on the tickets of `.scratch/magic-variants/`.
+
+2026-12-26:
+
+- The note has the key of the variant with its source, like each other unknown item.
+- When both are missing, the note names the base item.
