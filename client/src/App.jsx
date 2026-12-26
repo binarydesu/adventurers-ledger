@@ -1,7 +1,7 @@
 import {useApp} from "./lib/app.jsx";
 import {PARTY_VIEWS, useRoute, navigate} from "./lib/router.js";
 import {post} from "./lib/api.js";
-import {HOSTED, IN_SITE, STATIC} from "./lib/edition.js";
+import {HOSTED, IN_SITE, STATIC, TEST_PAGE} from "./lib/edition.js";
 import {useT} from "./i18n/index.js";
 import {Toasts, Spinner, DieIcon, Icon} from "./components/ui.jsx";
 import {ErrorBoundary} from "./components/ErrorBoundary.jsx";
@@ -118,7 +118,7 @@ export function App () {
 	return <>
 		{IN_SITE ? null : <header className="page__header no-print">
 			<h1 className="page__title" onClick={() => navigate("/")}>{t("app.name")}</h1>
-			<span className="page__subtitle">{t("app.tagline")}</span>
+			{TEST_PAGE ? <span className="page__test">{t("app.testPage", {state: TEST_PAGE})}</span> : <span className="page__subtitle">{t("app.tagline")}</span>}
 		</header>}
 		{session?.user && !session.user.mustChangePassword && !(HOSTED && session.data === "unconfigured") ? <Nav route={route} /> : null}
 		{/* A page that fails must not take the menu with it. Another page starts anew. */}

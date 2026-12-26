@@ -1,3 +1,4 @@
+import "./lib/test-page.js";
 import {StrictMode, useMemo, useState} from "react";
 import {createRoot} from "react-dom/client";
 import {AppProvider} from "./lib/app.jsx";

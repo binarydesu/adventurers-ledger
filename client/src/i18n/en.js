@@ -2,6 +2,7 @@
 export default {
 	"app.name": "Adventurer's Ledger",
 	"app.tagline": "Character builder & party tracker",
+	"app.testPage": "Test page ({state})",
 
 	// Navigation
 	"nav.roster": "Roster",

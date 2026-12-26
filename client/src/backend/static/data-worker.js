@@ -1,5 +1,6 @@
 // Runs the data build of the server in a worker of the browser: first the part "bundle" without the big files, and the
 // part "monsters" when a page needs it.
+import "../../lib/test-page.js";
 import {buildCompendium} from "../../../../server/data/compendium.js";
 import {BIG, FetchLoader, monsterSources} from "./fetch-loader.js";
 import {storedFile} from "./data-files.js";

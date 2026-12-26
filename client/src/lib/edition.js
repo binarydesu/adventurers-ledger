@@ -9,3 +9,6 @@ export const HOSTED = MODE === "hosted";
 
 /** No Ledger server: no accounts, no admin page, and parties over a direct connection. */
 export const STATIC = IN_SITE || HOSTED;
+
+/** The state of the code, such as "cfdac7e", when this build is the test page beside the real page. See test-page.js. */
+export const TEST_PAGE = (HOSTED && import.meta.env?.VITE_TEST_PAGE) || "";
