@@ -1,6 +1,6 @@
 // Generic renderers for the engine's choices and selection pools.
 import {MasteryPicker} from "./MasteryPicker.jsx";
-import {useMemo, useState} from "react";
+import {Fragment, useId, useMemo, useState} from "react";
 import {useT} from "../i18n/index.js";
 import {useApp} from "../lib/app.jsx";
 import {DiceButton, SourceBadge} from "./ui.jsx";
@@ -112,13 +112,23 @@ function subclassEntries (idx, sc) {
 	return out;
 }
 
+const GROUPS = ["skill", "tool", "standard", "exotic", "rare", "other", "homebrew"];
+
+/** The options in their parts, such as standard and rare languages: [{id, label, options}]. One part needs no label. */
+function optionGroups (options, t) {
+	const groups = GROUPS.map(id => ({id, options: options.filter(o => o.group === id)})).filter(g => g.options.length);
+	if (groups.length < 2) return [{id: "all", label: null, options}];
+	return groups.map(g => ({...g, label: t(g.options.some(o => o.ask) ? "choice.group.ask" : `choice.group.${g.id}`, {group: t(`choice.group.${g.id}`)})}));
+}
+
 function PickChoice ({choice, onSet}) {
 	const t = useT();
 	const {idx} = useApp();
 	const value = choice.value || [];
 	const count = choice.count || 1;
-	const [withMore, setWithMore] = useState(false);
-	const more = choice.options.filter(o => o.more && !value.includes(o.value)).length;
+	const labels = useId();
+	const groups = optionGroups(choice.options, t);
+	const homebrew = choice.options.filter(o => o.group === "homebrew").length;
 	if ((choice.kind === "spell" || choice.kind === "feat" || choice.kind === "optionalfeature") && choice.options.length > LIST_THRESHOLD) {
 		return <ChosenAndList options={choice.options} value={value} limit={count} kind={choice.kind} startOpen={value.length < count}
 			onToggle={v => {
@@ -127,7 +137,7 @@ function PickChoice ({choice, onSet}) {
 				else if (value.length < count) onSet([...value, v]);
 			}} />;
 	}
-	if (choice.options.length - more > 30) {
+	if (choice.options.length - homebrew > 30) {
 		const slots = Array.from({length: count}, (_, i) => value[i] || "");
 		return <div className="row">{slots.map((v, i) => <select key={i} value={v} onChange={e => {
 			const next = [...slots];
@@ -135,19 +145,24 @@ function PickChoice ({choice, onSet}) {
 			onSet(next.filter(Boolean));
 		}} aria-label={`${t(choice.labelKey, choice.params)} ${i + 1}`}>
 			<option value="">{"—"}</option>
-			{choice.options.map(o => <option key={o.value} value={o.value} title={o.summary || undefined} disabled={o.value !== v && slots.includes(o.value)}>{optLabel(o, t)}{o.source ? ` (${sourceText(idx, o.source)})` : ""}</option>)}
+			{groups.map(g => {
+				const list = g.options.map(o => <option key={o.value} value={o.value} title={o.summary || undefined} disabled={o.value !== v && slots.includes(o.value)}>{optLabel(o, t)}{o.source ? ` (${sourceText(idx, o.source)})` : ""}</option>);
+				return g.label ? <optgroup key={g.id} label={g.label}>{list}</optgroup> : list;
+			})}
 		</select>)}</div>;
 	}
-	return <div className="chips">{choice.options.filter(o => withMore || !o.more || value.includes(o.value)).map(o => {
+	const chips = options => options.map(o => {
 		const on = value.includes(o.value);
 		return <button type="button" key={o.value} className={`chip${on ? " on" : ""}`} aria-pressed={on} title={o.summary || (o.source ? sourceText(idx, o.source) : undefined)} disabled={!on && value.length >= count && count > 1} onClick={() => {
 			if (on) onSet(value.filter(v => v !== o.value));
 			else if (count === 1) onSet([o.value]);
 			else onSet([...value, o.value]);
 		}}>{optLabel(o, t)}</button>;
-	})}
-	{more ? <button type="button" className="btn btn-sm" aria-expanded={withMore} onClick={() => setWithMore(!withMore)}>{withMore ? t("choice.lessHomebrew") : t("choice.moreHomebrew", {n: more})}</button> : null}
-	</div>;
+	});
+	return groups.map(g => <Fragment key={g.id}>
+		{g.label ? <div className="choice__group" id={`${labels}-${g.id}`}>{g.label}</div> : null}
+		<div className="chips" role={g.label ? "group" : undefined} aria-labelledby={g.label ? `${labels}-${g.id}` : undefined}>{chips(g.options)}</div>
+	</Fragment>);
 }
 
 function AbilityChoice ({choice, onSet}) {

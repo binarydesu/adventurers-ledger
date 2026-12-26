@@ -466,8 +466,10 @@ export class Evaluation {
 	}
 
 	/**
-	 * The languages of a free choice. `more` marks those of a homebrew world that the character has nothing from: the
-	 * page shows them only on request, and a random choice leaves them out.
+	 * The languages of a free choice. `group` is the part of the page where a language stands: the tables of the rules
+	 * ("standard", and "exotic" in 2014 or "rare" in 2024), "other" without a table, and "homebrew". `ask` marks the
+	 * ones that the rules give only with the permission of the DM. A random choice leaves out the ones with `more`:
+	 * those with `ask`, and those of a homebrew world that the character has nothing from.
 	 */
 	languageOptions (kind) {
 		// Several books define the same language with different types (Sylvan is standard in GGR, rare in
@@ -493,14 +495,23 @@ export class Evaluation {
 			const prev = byName.get(name);
 			if (!prev || (lc(l.source) === core && lc(prev.source) !== core)) byName.set(name, l);
 		}
+		const groupOf = l => {
+			if (this.idx.sourceById?.get(lc(l.source))?.group === "homebrew") return "homebrew";
+			if (l.type === "standard") return "standard";
+			return ["exotic", "rare"].includes(l.type) ? (this.ruleset === "2024" ? "rare" : "exotic") : "other";
+		};
 		const out = [];
 		for (const [name, l] of byName) {
 			if (l.type === "secret" || name === "druidic" || name === "thieves' cant") continue;
-			if (kind === "standard" && l.type !== "standard") continue;
-			if (kind === "exotic" && !["exotic", "rare"].includes(l.type)) continue;
-			out.push(name);
+			const group = groupOf(l);
+			const special = ["exotic", "rare"].includes(l.type);
+			if (kind === "standard" && group === "other") continue;
+			if (kind === "exotic" && !special) continue;
+			const ask = group === "exotic" ? kind !== "exotic" : group === "rare" && kind === "standard";
+			const more = ask || !near.has(name) || (kind === "standard" && l.type !== "standard");
+			out.push({value: name, label: l.name || displayName(name), group, ...(ask ? {ask} : {}), ...(more ? {more} : {}), ...(group === "homebrew" ? {source: l.source} : {})});
 		}
-		return out.sort().map(v => ({value: v, label: byName.get(v)?.name || displayName(v), ...(near.has(v) ? {} : {more: true, source: byName.get(v).source})}));
+		return out.sort((a, b) => (a.value < b.value ? -1 : 1));
 	}
 
 	/**
@@ -628,8 +639,8 @@ export class Evaluation {
 		(obj.choose || []).forEach((ch, i) => {
 			const options = [];
 			for (const f of ch.from || []) {
-				if (f === "anySkill") options.push(...this.skillOptions().map(o => ({...o, value: `skill:${o.value}`, ...(o.was ? {was: o.was.map(w => `skill:${w}`)} : {})})));
-				else if (f === "anyTool") options.push(...this.toolOptionList("any").map(o => ({value: `tool:${o.value}`, label: o.label})));
+				if (f === "anySkill") options.push(...this.skillOptions().map(o => ({...o, group: "skill", value: `skill:${o.value}`, ...(o.was ? {was: o.was.map(w => `skill:${w}`)} : {})})));
+				else if (f === "anyTool") options.push(...this.toolOptionList("any").map(o => ({value: `tool:${o.value}`, label: o.label, group: "tool"})));
 				else if (f === "anyLanguage") options.push(...this.languageOptions().map(o => ({...o, value: `language:${o.value}`})));
 			}
 			const count = ch.count || 1;

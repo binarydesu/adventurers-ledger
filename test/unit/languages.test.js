@@ -68,9 +68,29 @@ test("languages: those of a homebrew world are marked, until the character has s
 	};
 	const choice = (over = {}, policy = {mode: "all", list: []}) => evaluate({...char(policy), ...over}, own).choices.find(d => d.id === "origin:languages");
 	const marked = c => c.options.filter(o => o.more).map(o => o.value);
-	assert.deepEqual(marked(choice()), ["moss speech"], "a language that the core book has too is not marked");
+	assert.deepEqual(choice().options.filter(o => o.group === "homebrew").map(o => [o.value, o.group, o.source]), [["moss speech", "homebrew", "BRW"]], "the page shows them in a part of their own");
+	assert.deepEqual(marked(choice()), ["draconic", "moss speech"], "the rare ones need the DM, and a language that the core book has too is not marked");
 	assert.deepEqual(choice({choices: {"origin:languages": ["moss speech", "elvish"]}}).value, ["moss speech", "elvish"], "the player can still choose it");
-	assert.deepEqual(marked(choice({background: {key: "mossling|brw"}})), []);
-	assert.deepEqual(marked(choice({}, {mode: "whitelist", list: ["TST", "BRW"]})), [], "a party that allows the book wants its languages");
-	for (let i = 1; i <= 40; i++) assert.ok(!randomChoiceValue(choice(), {}, [], n => 1 + (i * 7) % n).includes("moss speech"), "a random choice leaves it out");
+	assert.deepEqual(marked(choice({background: {key: "mossling|brw"}})), ["draconic"]);
+	assert.deepEqual(marked(choice({}, {mode: "whitelist", list: ["TST", "BRW"]})), ["draconic"], "a party that allows the book wants its languages");
+	for (let i = 1; i <= 40; i++) assert.ok(!randomChoiceValue(choice(), {}, [], n => 1 + (i * 7) % n).some(v => ["moss speech", "draconic"].includes(v)), "a random choice leaves both out");
+});
+
+test("languages: each one names its table of the rules, and whether the DM must allow it", () => {
+	const own = {
+		...idx,
+		languages: new Map([...idx.languages, ["bark|brw", {name: "Bark", source: "BRW"}], ["root|brw", {name: "Root", source: "BRW", type: "exotic"}], ["hush|brw", {name: "Hush", source: "BRW", type: "secret"}]]),
+		sourceById: new Map([...idx.sourceById, ["brw", {id: "BRW", name: "Brew World", group: "homebrew"}]]),
+	};
+	const options = (ruleset, grant) => {
+		own.races = new Map(idx.races).set("babbler|tst", {name: "Babbler", source: "TST", size: ["M"], speed: 30, languageProficiencies: [grant], entries: []});
+		const {choices} = evaluate({...char({mode: "all", list: []}), ruleset, species: {key: "babbler|tst"}}, own);
+		return choices.find(c => c.id.startsWith("species") && c.labelKey === "choice.language").options;
+	};
+	const look = (ruleset, grant) => Object.fromEntries(options(ruleset, grant).filter(o => ["elvish", "draconic", "bark", "root", "hush"].includes(o.value)).map(o => [o.value, `${o.group}${o.ask ? " ask" : ""}${o.more ? " more" : ""}`]));
+	assert.deepEqual(look("2024", {any: 1}), {bark: "homebrew more", draconic: "rare", elvish: "standard", root: "homebrew more"});
+	assert.deepEqual(look("2024", {anyStandard: 1}), {bark: "homebrew more", draconic: "rare ask more", elvish: "standard", root: "homebrew more"});
+	assert.deepEqual(look("2014", {any: 1}), {bark: "homebrew more", draconic: "exotic ask more", elvish: "standard", root: "homebrew more"});
+	assert.deepEqual(look("2014", {anyStandard: 1}), look("2014", {any: 1}));
+	assert.deepEqual(look("2024", {anyRare: 1}), {draconic: "rare", root: "homebrew more"});
 });

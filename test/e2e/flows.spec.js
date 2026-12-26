@@ -10,12 +10,29 @@ import {readPdfForm} from "../../shared/pdf-form.js";
 test.describe.configure({mode: "serial"});
 
 let page;
+let saving = 0; // the saves of a character that wait for the answer of the server
 test.beforeAll(async ({browser}) => {
 	page = await browser.newPage();
+	const isSave = r => r.method() === "PATCH" && /\/api\/characters\/[^/]+$/.test(r.url());
+	page.on("request", r => isSave(r) && saving++);
+	for (const end of ["requestfinished", "requestfailed"]) page.on(end, r => isSave(r) && saving--);
 	page.on("pageerror", e => {
 		throw e;
 	});
 });
+
+/**
+ * Waits until the server has every change of the open sheet. A sheet saves after a short delay. When the page is about to
+ * close, it saves at once and says whether a change waits.
+ */
+const saved = async () => {
+	let quiet = 0;
+	await expect.poll(async () => {
+		const waits = await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", {cancelable: true})));
+		quiet = waits || saving ? 0 : quiet + 1;
+		return quiet;
+	}, {intervals: [50]}).toBeGreaterThan(1);
+};
 
 /** The Filter button of a list, the group of a filter in the dialog, and the button that closes the dialog. */
 const filterButton = scope => scope.getByRole("button", {name: /^Filter\b/});
@@ -241,7 +258,7 @@ test("sheet: change the character picture", async () => {
 	await use();
 	expect(await pixels(drawn)).toBe(chosen);
 	expect(chosen).not.toBe(automatic);
-	await page.waitForTimeout(1500); // the sheet saves after a short delay
+	await saved();
 	await page.reload();
 	await expect(drawn).toBeVisible();
 	expect(await pixels(drawn)).toBe(chosen);
@@ -254,7 +271,7 @@ test("sheet: change the character picture", async () => {
 	await dialog.locator("input[type=file]").setInputFiles({name: "me.png", mimeType: "image/png", buffer: png});
 	await use();
 	await expect(head.locator("img.card__portrait")).toBeVisible();
-	await page.waitForTimeout(1500);
+	await saved();
 	await page.reload();
 	await expect(head.locator("img.card__portrait")).toBeVisible();
 
@@ -268,7 +285,7 @@ test("sheet: change the character picture", async () => {
 	await expect(dialog.getByRole("combobox", {name: "Figure", exact: true})).toHaveValue("owl");
 	const top = await dialog.getByRole("combobox", {name: "On the shield"}).inputValue();
 	await use();
-	await page.waitForTimeout(1500);
+	await saved();
 	await page.reload();
 	await expect(head.locator("svg.crest")).toBeVisible();
 	await change.click();
@@ -282,7 +299,7 @@ test("sheet: change the character picture", async () => {
 	await dialog.getByRole("button", {name: "Back to the automatic picture"}).click();
 	await use();
 	expect(await pixels(drawn)).toBe(automatic);
-	await page.waitForTimeout(1200);
+	await saved();
 	// The list of all characters shows the same picture.
 	const sheet = page.url();
 	await page.goto("/#/");
@@ -516,7 +533,7 @@ test("inventory: items go into bags, with the right weight, and stay when a bag 
 
 	await dragItem(row("Test Orb"), row("Saddlebags"));
 	await dragItem(row("Lucky pebble"), row("Test Backpack"));
-	await page.waitForTimeout(1500); // the sheet saves after a short delay
+	await saved();
 	await page.reload();
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await expect(row("Saddlebags")).toContainText("1 inside · 3 lb.");
@@ -546,7 +563,7 @@ test("inventory: items go into bags, with the right weight, and stay when a bag 
 	for (const name of ["Test Backpack", "Test Sack of Holding", "Test Orb", "Lucky pebble"]) await row(name).getByRole("button", {name: "Remove"}).click();
 	await expect.poll(names).toEqual(namesBefore);
 	await expect.poll(weight).toBe(start);
-	await page.waitForTimeout(1500);
+	await saved();
 	await page.getByRole("tab", {name: "Main"}).click();
 });
 
@@ -729,14 +746,14 @@ test("inventory: a pointer drag moves items into a bag and out again, and a bag 
 	await page.setViewportSize({width: 1280, height: 720});
 
 	// The drag saves like the list does.
-	await page.waitForTimeout(1500);
+	await saved();
 	await page.reload();
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await expect.poll(() => placeOf("Test Orb")).toBe("In: Test Backpack");
 
 	for (const name of added) await row(name).getByRole("button", {name: "Remove"}).click();
 	await expect.poll(names).toEqual(namesBefore);
-	await page.waitForTimeout(1500);
+	await saved();
 	await page.getByRole("tab", {name: "Main"}).click();
 });
 
@@ -818,7 +835,7 @@ test("shop: buy with the character's coins, and return for the full price", asyn
 	await expect(bought).toHaveCount(0);
 	for (const [coin, value] of Object.entries(before)) await field(coin).fill(value);
 	await page.getByRole("button", {name: "Close the shop"}).click();
-	await page.waitForTimeout(1200);
+	await saved();
 	await page.goto(sheet);
 	await page.getByRole("tab", {name: "Main"}).click();
 });
@@ -919,7 +936,7 @@ test("level-up: the decisions of the new level stand apart from the older open o
 	// A choice made here brings its own decision into the same part, and a reload keeps the two parts.
 	await fresh.locator(".choice").first().locator("select").first().selectOption({label: "Ability Score Improvement (TST)"});
 	await expect.poll(() => fresh.locator(".choice").count()).toBeGreaterThanOrEqual(newCount);
-	await page.waitForTimeout(1200);
+	await saved();
 	await page.reload();
 	await expect(fresh.locator(".choice").first()).toBeVisible();
 	await expect(older.locator("summary")).toBeVisible();
@@ -1155,7 +1172,7 @@ test("builder: a chosen tool shows what it does, with a button for the full entr
 	await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("languages: those of a homebrew world wait behind a button", async () => {
+test("languages: those of a homebrew world have a part of their own", async () => {
 	await page.route("**/api/data/compendium", async route => {
 		const response = await route.fetch();
 		const bundle = await response.json();
@@ -1169,10 +1186,10 @@ test("languages: those of a homebrew world wait behind a button", async () => {
 	await page.locator(".steps a", {hasText: "Background"}).click();
 	await pickFromList("Sentinel");
 	const box = page.locator("[data-choice='origin:languages']");
-	await expect(chip(box, "Elvish")).toBeVisible();
-	await expect(chip(box, "Moss Speech")).toHaveCount(0);
-	await box.getByRole("button", {name: "Show more from homebrew (1)"}).click();
-	await chip(box, "Moss Speech").click();
+	await expect(chip(box.getByRole("group", {name: "Standard languages"}), "Elvish")).toBeVisible();
+	const homebrew = box.getByRole("group", {name: "Homebrew languages"});
+	await expect(homebrew.getByRole("button")).toHaveText(["Moss Speech"]);
+	await chip(homebrew, "Moss Speech").click();
 	await expect(chip(box, "Moss Speech")).toHaveAttribute("aria-pressed", "true");
 	await page.unroute("**/api/data/compendium");
 	await page.reload();
@@ -1415,7 +1432,7 @@ test("builder: the start level adds all levels at once, and their decisions open
 	await level.selectOption("3");
 	await expect(page.locator(".choice[data-choice='L4:asi']")).toHaveCount(0);
 	// The level is saved with the character.
-	await page.waitForTimeout(1500);
+	await saved();
 	await page.reload();
 	await expect(page.getByLabel("Level of the character")).toHaveValue("3");
 });
@@ -1978,7 +1995,7 @@ test("builder: a species from a list of traits, and options from the game master
 		await extras.getByRole("button", {name: "Add: Boons, transformations and other options"}).click();
 		await chip(extras, "Ash Crown").click();
 		await expect(chip(extras, "Ash Crown ✕")).toBeVisible();
-		await page.waitForTimeout(1500);
+		await saved();
 
 		await page.goto(sheet);
 		await page.reload();
@@ -2254,11 +2271,9 @@ test("journal: add an entry on the sheet and find it again after a reload", asyn
 	await page.getByRole("tab", {name: "Journal"}).click();
 	await expect(page.getByText("The journal has no entries yet.")).toBeVisible();
 	await page.getByRole("button", {name: "New entry"}).click();
-	const saved = page.waitForResponse(r => r.request().method() === "PATCH" && /\/api\/characters\/[^/]+$/.test(r.url()) && r.ok());
 	await page.getByLabel("Title").fill("The bridge <b>fight</b>");
 	await page.getByLabel("Text").fill("We crossed the bridge.\nSecond line.");
-	await saved;
-	await page.waitForTimeout(1200);
+	await saved();
 	await page.reload();
 	await page.getByRole("tab", {name: "Journal"}).click();
 	await expect(page.getByLabel("Title")).toHaveValue("The bridge <b>fight</b>");
@@ -2964,7 +2979,7 @@ test("companions: add from the monster browser, hit points, full entry, and they
 	await expect(page.locator(".modal")).toContainText("Mock Raven");
 	await expect(page.locator(".modal")).toContainText("Sharp Nose");
 	await page.locator(".modal .modal__close").click();
-	await page.waitForTimeout(1500); // the sheet saves after a short delay
+	await saved();
 	await page.reload();
 	await page.getByRole("tab", {name: "Companions"}).click();
 	await expect(page.getByTestId("companion-card").getByLabel("Name of the companion")).toHaveValue("Poe");
@@ -3039,7 +3054,7 @@ test("spells: C starts and ends concentration with feedback, and the properties 
 	await check.getByRole("button", {name: "These were one hit"}).click();
 	await expect(check.getByTestId("concentration-hit")).toHaveCount(1);
 	await expect(check.getByLabel("Damage")).toHaveValue("7");
-	await page.waitForTimeout(1200);
+	await saved();
 	await page.reload();
 	await expect(check.getByLabel("Damage")).toHaveValue("7");
 	// Rolling here shows the result, and the player decides.
@@ -3781,7 +3796,7 @@ test("spell scrolls: a wizard copies a scroll into the spellbook and pays for it
 	await expect(bolt.getByRole("button", {name: "Use scroll: Bolt"})).toBeVisible();
 	await expect(bolt.getByRole("button", {name: /^Copy into spellbook/})).toHaveCount(0);
 
-	await page.waitForTimeout(1200);
+	await saved();
 	await page.reload();
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await expect(bolt.getByRole("spinbutton")).toHaveValue("1");
@@ -3938,7 +3953,7 @@ test("potions, ammunition and favorites: a use changes the quantity, and the fav
 	await box.getByRole("button", {name: "Use Potion of Test Healing"}).click();
 	await expect(hp).toHaveValue("21");
 	await expect(box.locator("li")).toHaveCount(2);
-	await page.waitForTimeout(1200);
+	await saved();
 	await page.reload();
 	await expect(page.getByTestId("favorites").locator("li")).toHaveCount(2);
 });
@@ -4108,7 +4123,7 @@ test("admin: block an entry for the whole server", async () => {
 	await panel.getByRole("button", {name: "Save"}).click();
 	await expect(page.getByText("Saved. The data is being rebuilt.")).toBeVisible();
 	// After the rebuild, the spell is gone from the lists.
-	await page.waitForTimeout(4000);
+	await expect.poll(() => page.evaluate(async () => (await (await fetch("/api/admin/status")).json()).data.state), {timeout: 20_000}).toBe("ready");
 	await page.goto("/#/");
 	await page.reload();
 	await page.locator(".card", {hasText: "Spellbook"}).getByRole("button", {name: "Build"}).click();
@@ -4442,7 +4457,7 @@ test("actions: the main tab lists what the features give, and the player hides r
 	await expect(box.getByRole("button", {name: "Hide Action Surge"})).toHaveCount(0);
 
 	// The server keeps both changes.
-	await page.waitForTimeout(1500);
+	await saved();
 	await page.reload();
 	await expect(groups).toHaveText(["Action", "Reaction", "Other"]);
 	await expect(rows.first()).toContainText("Action Surge");
