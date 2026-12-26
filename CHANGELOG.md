@@ -23,6 +23,7 @@
 - With the 2024 rules, a tool that you chose as a proficiency is in the starting equipment of the same class or background. With the 2014 rules, the list starts with this tool. "Quick build" and "Random" do the same.
 - A click in the list of classes, backgrounds or species only shows the entry. The bar at the bottom now says at once that it is not selected yet, and has a button to select it in the place of "Next". The button "Select" beside the text is gone, and "Compare" is in the bar too. When another entry is selected already, "Keep" goes back to it.
 - In the step "Equipment", "Add starting equipment" has the place of "Next" until the equipment is there. When a field for an item is empty, the first click shows this field. Before, the app left this item out without a message.
+- On the page "Roster", the text about the characters in the browser and the number of homebrew files are below the characters, without a colored box. Beside the title, a short text says when there is no file yet or when the last one is older than 30 days. This is in the static edition and in the hosted edition.
 - The arrow of each drop-down list has more distance from the border.
 - The button "1 open" in the bar is now "1 to do". It goes to the start of the list, not to its middle.
 - "Compare" puts the shown entry beside the selected one.

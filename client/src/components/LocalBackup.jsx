@@ -1,5 +1,5 @@
-// Without a server, the characters and the parties of the DM are only in this browser. This box says so and saves all of
-// them to one file.
+// Without a server, the characters and the parties of the DM are only in this browser. This part says so and saves all of
+// them to one file. It is always there, so it does not look like a message.
 import {useEffect, useRef, useState} from "react";
 import {get, post, storage} from "../lib/api.js";
 import {HOSTED} from "../lib/edition.js";
@@ -10,16 +10,25 @@ import {Icon} from "./ui.jsx";
 
 const MAX_BYTES = 100 * 1024 * 1024;
 const SAVED_AT = "ledger.savedAt";
+const REMIND_DAYS = 30;
+
+/** The day of the last file, such as "2026-12-26", or null. */
+export const lastSaved = () => storage.get(SAVED_AT) || null;
+/** True when there is no file yet, or only an old one. */
+export const saveIsDue = (day, now = Date.now()) => !(now - Date.parse(day) < REMIND_DAYS * 86400000);
 
 /** The number of parties that this person runs as the DM. */
 export const countOwnParties = async () => (await get("/api/parties")).parties.filter(p => p.role === "dm").length;
 
-/** `canSave`: there is a character. `onCharacter(file)` loads the file of one character, of this app or of Foundry VTT. */
-export function LocalBackup ({canSave, onRestored, onCharacter}) {
+/**
+ * `canSave`: there is a character. `onCharacter(file)` loads the file of one character, of this app or of Foundry VTT.
+ * `onSaved(day)`: all of them are in a file now.
+ */
+export function LocalBackup ({canSave, onRestored, onCharacter, onSaved}) {
 	const t = useT();
 	const {toast} = useApp();
 	const [busy, setBusy] = useState(false);
-	const [savedAt, setSavedAt] = useState(() => storage.get(SAVED_AT));
+	const [savedAt, setSavedAt] = useState(lastSaved);
 	const [hasParty, setHasParty] = useState(false);
 	const [rejoin, setRejoin] = useState(false); // the file added a party
 	const [open, setOpen] = useState(false);
@@ -34,6 +43,7 @@ export function LocalBackup ({canSave, onRestored, onCharacter}) {
 		downloadJson(`adventurers-ledger-${today}.json`, await get("/api/local/backup"));
 		storage.set(SAVED_AT, today);
 		setSavedAt(today);
+		onSaved?.(today);
 	};
 	const run = async job => {
 		setBusy(true);
@@ -61,12 +71,11 @@ export function LocalBackup ({canSave, onRestored, onCharacter}) {
 		look();
 		return onRestored();
 	};
-	return <><div className="alert alert-info row local-backup" data-testid="local-backup">
+	return <><div className="row local-backup" id="local-backup" data-testid="local-backup">
 		<span className="local-backup__text">
-			{t("local.note")}{HOSTED && hasContent ? <> <b>{savedAt ? t("source.savedAt", {day: savedAt}) : t("source.savedNever")}</b></> : null}
-			{/* A phone shows the rest only after a tap: the box is above the characters. */}
-			{" "}<button type="button" className="btn-link local-backup__more" aria-expanded={open} onClick={() => setOpen(!open)}>{t("common.details")}</button>
-			<span className={`local-backup__details${open ? " open" : ""}`}>{t("local.noteMore")}{HOSTED ? <> {t("source.safari")}</> : null}</span>
+			{t("local.note")}{hasContent ? <> <b>{savedAt ? t("source.savedAt", {day: savedAt}) : t("source.savedNever")}</b></> : null}
+			{" "}<button type="button" className="plain-btn local-backup__more" aria-expanded={open} onClick={() => setOpen(!open)}>{t("common.details")}</button>
+			{open ? <span className="local-backup__details">{t("local.noteMore")}{HOSTED ? <> {t("source.safari")}</> : null}</span> : null}
 		</span>
 		<button type="button" className="btn btn-sm" disabled={busy || !hasContent} onClick={() => run(save)}><Icon name="download" size={16} /> {t("local.save")}</button>
 		<button type="button" className="btn btn-sm" disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="upload" size={16} /> {t("local.restore")}</button>

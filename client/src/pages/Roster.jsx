@@ -18,8 +18,8 @@ import {computeSummary} from "../lib/summary.js";
 import {MoreMenu} from "../components/SheetTop.jsx";
 import {CharacterPicture} from "../components/Portrait.jsx";
 import {PartyAssign} from "../components/PartyAssign.jsx";
-import {LocalBackup} from "../components/LocalBackup.jsx";
-import {SiteContent} from "../components/SiteContent.jsx";
+import {LocalBackup, lastSaved, saveIsDue} from "../components/LocalBackup.jsx";
+import {SiteContent, SiteProblems} from "../components/SiteContent.jsx";
 
 /** The picture of a character in a list. `char` is a row of the API. */
 export function CharPortrait ({id, char, size = 64}) {
@@ -71,6 +71,7 @@ export function RosterPage () {
 	const levelReady = c => c.levelReady ?? levelIsReady({level: c.summary?.level || 0, xp: c.xp, steps: idx?.levelXp?.[c.ruleset]});
 	const [confirm, setConfirm] = useState(null);
 	const [assign, setAssign] = useState(null);
+	const [savedAt, setSavedAt] = useState(lastSaved);
 	const fileRef = useRef(null);
 	const load = useCallback(async () => {
 		try {
@@ -83,6 +84,14 @@ export function RosterPage () {
 		load();
 	}, [load]);
 
+	const showBackup = () => {
+		const part = document.getElementById("local-backup");
+		part.scrollIntoView({behavior: "smooth", block: "center"});
+		part.classList.remove("flash");
+		void part.offsetWidth; // restart the animation
+		part.classList.add("flash");
+		part.querySelector(".btn").focus({preventScroll: true});
+	};
 	const importFile = async file => {
 		const res = await importCharacterFile(file, idx);
 		const message = importReportMessage(t, res.report);
@@ -109,9 +118,11 @@ export function RosterPage () {
 
 	if (!list) return <Spinner label={t("common.loading")} />;
 	return <div>
-		<div className="section-title"><span className="grow">{t("roster.title")}</span>
+		<div className="section-title roster-title"><span className="grow">{t("roster.title")}</span>
+			{/* The part below the characters can be out of view, so a short text leads to it while a file is due. */}
+			{STATIC && list.length && saveIsDue(savedAt) ? <button type="button" className="btn btn-sm btn-link roster-title__due" onClick={showBackup}>{savedAt ? t("source.savedAt", {day: savedAt}) : t("local.due")}</button> : null}
 			<button className="btn btn-primary" onClick={() => navigate("/new")}><Icon name="plus" size={16} /> {t("roster.new")}</button>
-			{/* The static edition has one button for every file, in the box below. */}
+			{/* The static edition has one button for every file, below the characters. */}
 			{STATIC ? null : <button className="btn" title={t("roster.importJsonTip")} onClick={() => fileRef.current?.click()}><Icon name="upload" size={16} /> {t("roster.importJson")}</button>}
 			<input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={async e => {
 				const f = e.target.files?.[0];
@@ -119,7 +130,7 @@ export function RosterPage () {
 				if (f) await importFile(f).catch(err => toast(t("roster.importFailed", {message: err.message}), "error"));
 			}} />
 		</div>
-		{STATIC ? <><LocalBackup canSave={list.length > 0} onRestored={load} onCharacter={importFile} /><SiteContent /></> : null}
+		{STATIC ? <SiteProblems /> : null}
 		{!list.length ? <p className="muted">{t("roster.empty")}</p> : null}
 		<div className="cards">{list.map(c => {
 			const s = c.summary || {};
@@ -151,6 +162,7 @@ export function RosterPage () {
 				</div>
 			</div>;
 		})}</div>
+		{STATIC ? <div className="roster-foot"><LocalBackup canSave={list.length > 0} onRestored={load} onCharacter={importFile} onSaved={setSavedAt} /><SiteContent /></div> : null}
 		{assign ? <PartyAssign character={assign} onClose={() => setAssign(null)} onChanged={load} /> : null}
 		{confirm ? <Confirm message={t("common.confirmDelete", {name: confirm.name})} onNo={() => setConfirm(null)} onYes={async () => {
 			const c = confirm;

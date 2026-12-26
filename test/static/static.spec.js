@@ -150,10 +150,21 @@ test("the bestiary loads only when a companion needs it", async () => {
 
 test("save all to a file, delete, and load the file again", async () => {
 	await page.goto("/ledger.html#/");
+	// The text beside the title leads to the button below the characters, until there is a file.
+	const due = page.getByRole("button", {name: "Not saved to a file yet"});
+	await due.click();
+	await expect(page.getByRole("button", {name: "Save all to a file"})).toBeFocused();
+	await expect(page.getByTestId("local-backup")).toContainText("You have not saved them to a file yet.");
 	const download = page.waitForEvent("download");
 	await page.getByRole("button", {name: "Save all to a file"}).click();
 	const file = await (await download).path();
 	savedFile = file;
+	await expect(due).toHaveCount(0);
+	await expect(page.getByTestId("local-backup")).toContainText("Last saved to a file: 20");
+	// After a month, the day of the last file is beside the title.
+	await page.evaluate(() => localStorage.setItem("ledger.savedAt", JSON.stringify("2020-01-02")));
+	await page.reload();
+	await expect(page.locator(".roster-title").getByRole("button", {name: "Last saved to a file: 2020-01-02."})).toBeVisible();
 	const saved = JSON.parse(await fs.readFile(file, "utf8"));
 	expect(saved.characters.map(c => c.data.name)).toEqual(["Ser Static"]);
 
@@ -256,8 +267,9 @@ test("homebrew and the blocklist of the site count, and a broken file says so", 
 	]);
 	await own.goto("/ledger.html");
 	await expect(own.getByTestId("site-content")).toContainText("Homebrew files: 1. Blocklist entries: 1.");
+	// Files that do not work are a message above the characters. The number of files is only a line below them.
 	await own.getByText("Not used: 1").click();
-	await expect(own.getByTestId("site-content")).toContainText("Broken Brew: No usable entities found");
+	await expect(own.getByTestId("site-problems")).toContainText("Broken Brew: No usable entities found");
 	await own.getByRole("button", {name: "New character"}).click();
 	await own.locator("button.method", {hasText: "Quick build"}).click();
 	const species = own.locator("select[aria-label='Species'] option");

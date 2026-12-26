@@ -309,6 +309,7 @@ export default {
 	// Roster
 	// The static edition: a page of a 5etools site, without a server.
 	"local.note": "Your characters are only in this browser.",
+	"local.due": "Not saved to a file yet",
 	"local.noteMore": "The parties that you run as the DM are also only here. If you clear the data of the browser, all of them are gone. Save them to a file from time to time. The characters of your players are not in the file.",
 	"local.save": "Save all to a file",
 	"local.restore": "Load from a file",
