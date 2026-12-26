@@ -24,6 +24,7 @@ import {IMAGE_PATH_RE} from "./data/loader.js";
 import {validateCharacter, validateSummary, ValidationError} from "../shared/character.js";
 import {SOURCE_ID_RE} from "../shared/engine/sources.js";
 import {isRunning, readInit} from "../shared/initiative.js";
+import {ROLL_TEXT_MAX} from "../shared/roll-table.js";
 
 const gzip = promisify(zlib.gzip);
 const gunzip = promisify(zlib.gunzip);
@@ -308,6 +309,7 @@ export class BackupService {
 						characterId: e.characterId == null || isId(e.characterId) ? e.characterId ?? null : undefined,
 						characterName: str(e.characterName, 80, `${what} log name`),
 						label: str(e.label, 80, `${what} log label`),
+						text: str(e.text, ROLL_TEXT_MAX, `${what} log text`),
 						kind: ROLL_KINDS.has(e.kind) ? e.kind : "other",
 						secret: e.secret === true,
 						result: e.result,

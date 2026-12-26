@@ -34,6 +34,7 @@ All editions have the features on this page. What only one edition has is in its
 - A Constitution saving throw after damage during concentration. A wrong damage number can be corrected.
 - Switches for the action, the bonus action and the reaction that you used in this turn. In a fight of the party, they clear when your turn starts.
 - Attacks, resources, conditions and a dice roller. Click an ability, save, skill or initiative box to roll.
+- Roll on a table of the books with a click on the die in its head. The line with the result has a mark, and the dice log has its text.
 - Spells in tables by level, with concentration, ritual and material marks. The columns of all boxes line up.
 - A casting time column: Action, Bonus action, Reaction or a longer time.
 - A mark names each spell that comes from a species, a feat, a feature, a subclass or an item, and how you use it.
@@ -54,7 +55,7 @@ All editions have the features on this page. What only one edition has is in its
 - Each party uses the 2014 or the 2024 rules. Live updates show changes at once. Each character has one row with hit points, armor class, initiative, passive values, save DC, spell slots, resources and conditions.
 - The pages of a party are Group, Initiative, Treasury, Notes and, for the DM, Prepare. The same row of links is on each of them.
 - Initiative tracker with typed or rolled values. The DM opens the stat block of a monster with a click on its name.
-- Shared and private notes, and a dice log with secret rolls.
+- Shared and private notes, and a dice log. The DM can roll in secret: a switch in the dice log makes all rolls of the DM secret, and the rolls from the stat blocks of monsters are secret by default. The DM can show a secret roll to the players later.
 - A character that a player makes after an invite joins the party right away. The DM can save the characters of the players as files, for a player who has no backup.
 - Treasury with coins and loot. Players claim what they take, and can put own items and bags in for others.
 - A setting for each party keeps players from adding items on their sheet.

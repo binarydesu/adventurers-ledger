@@ -9,7 +9,7 @@ import {Icon, Modal, SourceBadge, IntField, Spinner} from "./ui.jsx";
 import {HpBar} from "./HpBar.jsx";
 import {HpField} from "./HpField.jsx";
 import {FilterList} from "./FilterList.jsx";
-import {MonsterEntry, MonsterModal, SIGN, useMonsterStat} from "./MonsterStat.jsx";
+import {MonsterEntry, MonsterModal, NoStat, SIGN, useMonsterStat} from "./MonsterStat.jsx";
 import {Star, useFavorites} from "./FavoritesPanel.jsx";
 import {decodeMonsterList, allowedMonsters, monsterRow, monsterColumns, monsterFilterDefs, wildShapePreset} from "../lib/monster-list.js";
 import {ABILITIES, DAMAGE_TYPES, abilityMod, fmtMod, displayName} from "@shared/util.js";
@@ -28,13 +28,13 @@ import {damageType} from "../lib/format.js";
 // --- Monster browser ------------------------------------------------------------------------------------
 
 /** The preview follows the list after a short pause: a held arrow key must not ask for every stat block. */
-function MonsterPreview ({k}) {
+function MonsterPreview ({k, forDm}) {
 	const [settled, setSettled] = useState(k);
 	useEffect(() => {
 		const timer = setTimeout(() => setSettled(k), 120);
 		return () => clearTimeout(timer);
 	}, [k]);
-	return <MonsterEntry k={settled} />;
+	return <MonsterEntry k={settled} forDm={forDm} />;
 }
 
 /** All monsters as short entries. The server sends an ETag, so a second look costs only a short check. */
@@ -58,10 +58,10 @@ export function useMonsterList () {
  * A list like the 5etools bestiary, with the stat block beside the list or in a dialog. `presetFor(entries)` gives
  * the filter state that the list starts with, and `marksFor(entry)` the marks beside a name. Both must keep their
  * identity between renders. `sources` is {policy, inParty}: the allowed sources and whose they are. `favorites` is the
- * kind of the favorites: each monster then has a star, and a button shows only the favorites. All other props go to
- * FilterList.
+ * kind of the favorites: each monster then has a star, and a button shows only the favorites. `forDm` is for the pages of
+ * the DM: the stat blocks then have the control for secret rolls. All other props go to FilterList.
  */
-export function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, sources, favorites, ...listProps}) {
+export function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, sources, favorites, forDm, ...listProps}) {
 	const t = useT();
 	const {entries: all, error, retry} = useMonsterList();
 	// By content: a character without a source policy gets a new, equal object on each render.
@@ -87,7 +87,7 @@ export function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, s
 		</p> : null}
 		<FilterList rows={rows} columns={monsterColumns(t)} filters={filters} preset={preset} className="flist--monsters"
 			header={favorites && stars.length ? <button type="button" className={`btn flist__stars${showStars ? " active" : ""}`} aria-pressed={showStars} onClick={() => setOnlyStars(!showStars)}><Icon name="star" size={15} /> {t("comp.onlyFavorites", {n: stars.length})}</button> : null}
-			searchLabel={t("comp.search")} renderDetail={r => <MonsterPreview k={r.key} />} {...listProps} />
+			searchLabel={t("comp.search")} renderDetail={r => <MonsterPreview k={r.key} forDm={forDm} />} {...listProps} />
 	</>;
 }
 
@@ -104,11 +104,12 @@ function FavoriteMonsters ({kind, label, action, check, onPick, sources}) {
 
 function FavoriteMonster ({k, kind, action, check, onPick}) {
 	const t = useT();
-	const {stat, error} = useMonsterStat(k);
+	const {stat, error, retry} = useMonsterStat(k);
 	const {off = false, note = null} = stat ? check?.(stat) || {} : {};
 	const name = stat?.name || displayName(k.split("|")[0]);
 	return <span className="fav-monster">
-		<button type="button" className="btn btn-sm" disabled={!stat || off} aria-label={t(action, {name})} title={t(action, {name})} onClick={() => onPick(stat)}><b>{name}</b> <span className="small muted">{error ? t("comp.notInData") : stat ? t("enc.cr", {cr: stat.cr ?? "—"}) : ""}</span></button>
+		{error === "failed" ? <button type="button" className="btn btn-sm" title={t("comp.notLoaded")} onClick={retry}><b>{name}</b> <span className="small muted">{t("common.retry")}</span></button>
+			: <button type="button" className="btn btn-sm" disabled={!stat || off} aria-label={t(action, {name})} title={t(action, {name})} onClick={() => onPick(stat)}><b>{name}</b> <span className="small muted">{error ? t("comp.notInData") : stat ? t("enc.cr", {cr: stat.cr ?? "—"}) : ""}</span></button>}
 		{note}
 		<Star kind={kind} id={k} name={name} />
 	</span>;
@@ -180,7 +181,7 @@ export function MonsterMini ({stat, roll, who, modeOf, abilities = ABILITIES}) {
 
 function CompanionCard ({comp, char, update, setState, roll, modeOf, readOnly, canEditState, t}) {
 	const st = char.state;
-	const {stat, error} = useMonsterStat(comp.monster);
+	const {stat, error, retry} = useMonsterStat(comp.monster);
 	const [full, setFull] = useState(false);
 	const hp = companionHp(st, comp);
 	const edit = patch => update({...char, companions: char.companions.map(c => (c.id === comp.id ? {...c, ...patch} : c))});
@@ -213,11 +214,11 @@ function CompanionCard ({comp, char, update, setState, roll, modeOf, readOnly, c
 				<HpBar cur={hp.current} max={hp.max} />
 				{!readOnly ? <label className="row small">{t("comp.hpMax")} <IntField min={0} max={9999} value={comp.hpMax} onCommit={n => edit({hpMax: n})} style={{width: 64}} /></label> : null}
 			</div>
-			{error ? <p className="small muted">{t("comp.notFound")}</p> : stat ? <MonsterMini stat={stat} roll={roll} who={comp.name || stat.name} modeOf={modeOf} /> : <p className="small muted">{t("common.loading")}</p>}
+			{error === "missing" ? <p className="small muted">{t("comp.notFound")}</p> : error ? <NoStat error={error} retry={retry} /> : stat ? <MonsterMini stat={stat} roll={roll} who={comp.name || stat.name} modeOf={modeOf} /> : <p className="small muted">{t("common.loading")}</p>}
 			{readOnly ? (comp.notes ? <p className="small" style={{whiteSpace: "pre-wrap"}}>{comp.notes}</p> : null)
 				: <textarea rows={2} className="companion__notes" maxLength={LIMITS.companionNotes} placeholder={t("comp.notes")} aria-label={t("comp.notes")} value={comp.notes || ""} onChange={e => edit({notes: e.target.value || null})} />}
 		</div>
-		{full ? <MonsterModal k={comp.monster} onClose={() => setFull(false)} /> : null}
+		{full ? <MonsterModal k={comp.monster} name={comp.name} onClose={() => setFull(false)} /> : null}
 	</div>;
 }
 
@@ -246,10 +247,10 @@ function AddCompanion ({char, update, sources, t}) {
 			</div>
 			{full ? <p className="small text-danger">{t("comp.full", {max: LIMITS.companions})}</p> : null}
 			<FavoriteMonsters kind="companion" label={t("comp.favorites")} action="comp.addOne" sources={sources} check={() => ({off: full})} onPick={add} />
-			{open ? <MonsterBrowser sources={sources} favorites="companion" onShow={r => setReading(r.key)}
+			{open ? <MonsterBrowser sources={sources} favorites="companion" onShow={setReading}
 				action={{label: () => `+ ${t("common.add")}`, disabled: () => full, onClick: r => add(r.entry)}} /> : null}
 		</div> : null}
-		{reading ? <MonsterModal k={reading} onClose={() => setReading(null)} /> : null}
+		{reading ? <MonsterModal k={reading.key} name={reading.name} onClose={() => setReading(null)} /> : null}
 	</div>;
 }
 
@@ -319,7 +320,7 @@ function FormPicker ({info, result, sources, onPick, onClose, t}) {
 				initialSort="cr" pickOnShow emptyText={t("comp.ws.noResults")}
 				action={{label: () => t("common.select"), active: r => chosen?.k === r.key, onClick: choose}} />
 		</Modal>
-		{reading && chosen ? <MonsterModal k={chosen.k} onClose={() => setReading(false)} /> : null}
+		{reading && chosen ? <MonsterModal k={chosen.k} name={chosen.name} onClose={() => setReading(false)} /> : null}
 	</>;
 }
 
@@ -329,7 +330,7 @@ export function WildShapePanel ({char, result, setState, roll, modeOf, canEditSt
 	const info = useMemo(() => wildShapeInfo(result), [result]);
 	const st = char.state;
 	const ws = st.wildShape;
-	const {stat} = useMonsterStat(ws?.form || null);
+	const {stat, error, retry} = useMonsterStat(ws?.form || null);
 	const [picking, setPicking] = useState(false);
 	const hasFavorites = useFavorites("form").length > 0;
 	if (!info.available && !ws) return null;
@@ -361,7 +362,7 @@ export function WildShapePanel ({char, result, setState, roll, modeOf, canEditSt
 					<span className="grow">{t("comp.ws.active", {name: ws.name})} <span className="small muted">{t("comp.ws.ownHp", {cur: own, max: result.sheet.hp.max})}</span></span>
 					{canEditState ? <button className="btn btn-sm" data-testid="ws-revert" onClick={revert}>{t("comp.ws.revert")}</button> : null}
 				</div>
-				{stat ? <MonsterMini stat={stat} roll={roll} who={ws.name} modeOf={modeOf} abilities={["str", "dex", "con"]} /> : <p className="small muted">{t("common.loading")}</p>}
+				{stat ? <MonsterMini stat={stat} roll={roll} who={ws.name} modeOf={modeOf} abilities={["str", "dex", "con"]} /> : error ? <NoStat error={error} retry={retry} /> : <p className="small muted">{t("common.loading")}</p>}
 				{!ws.pool ? <p className="small muted">{t("comp.ws.noPool")}</p> : null}
 			</> : <>
 				<p className="small muted">{limitText(info, t)}</p>

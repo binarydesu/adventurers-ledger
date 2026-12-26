@@ -21,7 +21,7 @@ test("the rolls come back for the same user only, newest first and at most 50", 
 test("damaged entries stay out, and damaged storage gives an empty log", () => {
 	const storage = memory();
 	const good = roll("good");
-	const broken = [null, 3, {}, {id: "a"}, {...good, id: 5}, {...good, label: {a: 1}}, {...good, result: {total: 3}}, {...good, result: {...good.result, total: "3"}}, {...good, result: {...good.result, parts: [{type: "dice"}]}}];
+	const broken = [null, 3, {}, {id: "a"}, {...good, id: 5}, {...good, label: {a: 1}}, {...good, text: {a: 1}}, {...good, result: {total: 3}}, {...good, result: {...good.result, total: "3"}}, {...good, result: {...good.result, parts: [{type: "dice"}]}}];
 	saveRolls("u1", [...broken, good], storage);
 	assert.deepEqual(readRolls("u1", storage), [good]);
 	for (const text of ["", "{", "null", "[]", "{\"user\":\"u1\"}", "{\"user\":\"u1\",\"rolls\":5}"]) {

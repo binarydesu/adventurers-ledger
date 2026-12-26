@@ -1,6 +1,6 @@
 # Roll on a table of the books (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -39,3 +39,9 @@ user.
 2026-12-26:
 
 - This is the first half of the idea of own roll tables. The owner decided the open points.
+- Decisions of the work: The server rolls, so the page sends the lines of the table with the roll, and the server picks
+  the text. The log keeps only this text, with at most 300 characters. The page shows the button only when each result of
+  the die has exactly one line. A table without a caption has the name of its entry and the head of its second column. A
+  line without a number ("—") gets no roll. The table of a stat block follows the box "Secret rolls".
+- Result of the test with real data: The app can read 538 of 539 tables with a die in its own entries, and 2259 of 2294
+  in the texts of the books and adventures. The others have a level in the die, two dice, groups of lines or a gap.

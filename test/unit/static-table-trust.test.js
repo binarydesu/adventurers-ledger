@@ -262,6 +262,8 @@ test("the pages get only what they understand from a table", () => {
 	assert.equal(token, null);
 	const fight = {combatants: ["npc", "pc"].map((kind, i) => ({id: `figure00${i}`, kind, name: "Orc", monsterKey: "orc|tst", ac: 13, hp: 15}))};
 	for (const read of [readAnswer({initiative: fight}).initiative, readEvent("initiative", fight)]) assert.doesNotMatch(JSON.stringify(read), /monsterKey|orc\|tst|"ac"|"hp"/);
+	const textOf = value => readEvent("roll", {...roll, text: value}).text;
+	assert.deepEqual([textOf("A map"), textOf("x".repeat(5000)).length, textOf({a: 1}), textOf(undefined)], ["A map", 300, null, null]);
 	assert.throws(() => readAnswer({roll: {result: null}}));
 	assert.throws(() => readAnswer({party: {}}));
 	assert.equal(readEvent("roll", {id: "x"}), null);

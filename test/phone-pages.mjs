@@ -22,7 +22,7 @@ export const BREW = {
 	],
 	race: [{name: `Halfling ${LONG}`, ...src, skillProficiencies: [{"underwater basket weaving": true}], size: ["M"], speed: 30, entries: [{type: "entries", name: `Resourcefulness ${LONG}`, entries}]}],
 	feat: [{name: `Alertness ${LONG}`, ...src, category: "G", entries}],
-	item: [{name: `Staff ${LONG}`, ...src, rarity: "very rare", reqAttune: true, wondrous: true, weight: 4, entries}, {name: `Rope ${LONG}`, ...src, type: "G", rarity: "none", weight: 10, value: 100, entries}],
+	item: [{name: `Staff ${LONG}`, ...src, rarity: "very rare", reqAttune: true, wondrous: true, weight: 4, entries: [...entries, {type: "table", caption: `Effects of the ${LONG}`, colLabels: ["d100", `Effect ${LONG}`, "More"], rows: [["01-50", `A long effect. ${LONG} `.repeat(4), LONG], ["51-00", LONG, "No more"]]}]}, {name: `Rope ${LONG}`, ...src, type: "G", rarity: "none", weight: 10, value: 100, entries}],
 	monster: [{
 		name: `Goblin ${LONG}`, ...src, size: ["S"], type: {type: "humanoid", tags: ["goblinoid"]}, alignment: ["N"], ac: [{ac: 15, from: ["leather armor", `shield ${LONG}`]}], hp: {average: 7, formula: "2d6"},
 		speed: {walk: 30, climb: 20, swim: 20}, str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8, save: {dex: "+4", wis: "+1"}, skill: {stealth: "+6", perception: "+1"},
@@ -101,6 +101,15 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await dialog.getByRole("button", {name: "Close"}).first().click();
 		await expect(dialog).toHaveCount(0);
 	}
+	// An item with a roll table, before and after a roll.
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	await page.getByRole("button", {name: `Staff ${LONG}`, exact: true}).first().click();
+	const item = page.getByRole("dialog");
+	await item.getByRole("button", {name: /^Roll d100/}).click();
+	await expect(item.locator("tr[aria-current]")).toBeInViewport();
+	await check("roll table in a dialog");
+	await page.keyboard.press("Escape");
+	await expect(item).toHaveCount(0);
 
 	await page.getByRole("button", {name: "More", exact: true}).click();
 	await page.getByRole("button", {name: "Allowed sources"}).click();
@@ -185,7 +194,18 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	const stat = page.getByRole("dialog", {name: monster});
 	await expect(stat).toContainText("Scimitar");
 	await check("initiative, stat block");
+	// A secret roll, in the dice log and on the page of the party.
+	await stat.getByRole("button", {name: "+4"}).click();
+	await expect(page.locator(".toast").last()).toContainText("(secret)");
 	await page.keyboard.press("Escape");
 	await expect(stat).toHaveCount(0);
 	await expect(row.getByRole("button", {name: monster, exact: true})).toBeFocused();
+	await page.getByRole("button", {name: /^Dice/}).first().click();
+	await page.locator(".dice-panel").getByLabel("Secret").check();
+	await expect(page.locator(".dice-panel").getByRole("button", {name: /^Show to the players/})).toBeVisible();
+	await check("dice log with a secret roll");
+	await page.locator(".dice-panel").getByLabel("Secret").uncheck();
+	await page.goto(party);
+	await expect(page.locator(".roll-log").getByRole("button", {name: /^Show to the players/})).toBeVisible();
+	await check("party, group with a secret roll");
 }

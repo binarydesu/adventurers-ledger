@@ -1,9 +1,12 @@
 // Renders 5etools "entries" (strings with {@tag} markup and typed entry objects) as React elements.
 // Never uses innerHTML: all data (including homebrew) is rendered as text nodes.
 import {DataImage} from "./DataImage.jsx";
-import {Fragment, createContext, useContext} from "react";
+import {Fragment, createContext, useContext, useEffect, useMemo, useRef, useState} from "react";
+import {DieIcon} from "./ui.jsx";
 import {useApp} from "../lib/app.jsx";
-import {tagDisplayText, entKey, parseUid} from "@shared/util.js";
+import {useT} from "../i18n/index.js";
+import {tagDisplayText, entKey, parseUid, stripTags} from "@shared/util.js";
+import {cellsOf, cutText, lineAt, readRollTable} from "@shared/roll-table.js";
 import {nextTrail} from "../lib/ref-trail.js";
 import {getClassFeature, getSubclassFeature, getEntity} from "@shared/engine/data-index.js";
 
@@ -47,12 +50,12 @@ export function safeHttpUrl (u) {
 	}
 }
 
-function RollableTag ({text, expression, label, kind}) {
+function RollableTag ({text, expression, ctx, kind}) {
 	const {roll} = useApp();
 	if (!expression) return <span>{text}</span>;
 	return <button type="button" className="rd__roller" title={`Roll ${expression}`} onClick={e => {
 		e.stopPropagation();
-		roll({expression, label: label || text, kind, mode: e.shiftKey ? "advantage" : e.ctrlKey ? "disadvantage" : "normal"});
+		roll({expression, label: ctx?.label || text, kind, secret: ctx?.secret, mode: e.shiftKey ? "advantage" : e.ctrlKey ? "disadvantage" : "normal"});
 	}}>{text}</button>;
 }
 
@@ -76,12 +79,12 @@ function Tag ({tag, body, ctx}) {
 		case "note": return <i className="rd__note"><RenderString str={body} ctx={ctx} /></i>;
 		case "dice": case "damage": case "autodice": {
 			const expr = diceExpr(parts[0]);
-			return <RollableTag text={text} expression={expr} label={ctx?.label} kind={tag === "damage" ? "damage" : "other"} />;
+			return <RollableTag text={text} expression={expr} ctx={ctx} kind={tag === "damage" ? "damage" : "other"} />;
 		}
 		case "hit": case "d20": {
 			const n = Number(String(parts[0]).replace(/\s|\+/g, "").replace(/−/, "-"));
 			const t = parts[1] || (n >= 0 ? `+${n}` : String(n));
-			return <RollableTag text={t} expression={Number.isFinite(n) ? `1d20${n >= 0 ? "+" : ""}${n}` : null} label={ctx?.label} kind="attack" />;
+			return <RollableTag text={t} expression={Number.isFinite(n) ? `1d20${n >= 0 ? "+" : ""}${n}` : null} ctx={ctx} kind="attack" />;
 		}
 		case "dc": return <span>DC {parts[1] || parts[0]}</span>;
 		case "chance": return <span>{parts[1] || `${parts[0]} percent`}</span>;
@@ -93,7 +96,7 @@ function Tag ({tag, body, ctx}) {
 		case "filter": return <span>{parts[0]}</span>;
 		case "classFeature": case "subclassFeature": {
 			const f = tag === "classFeature" ? getClassFeature(idx, body) : getSubclassFeature(idx, body);
-			return f ? <button type="button" className="rd__ref" onClick={() => setPopover({kind: "feature", entity: f})}>{text}</button> : <span>{text}</span>;
+			return f ? <button type="button" className="rd__ref" onClick={() => setPopover({kind: "feature", entity: f, secret: ctx?.secret})}>{text}</button> : <span>{text}</span>;
 		}
 		default: {
 			const kind = ENTITY_TAGS[tag];
@@ -102,7 +105,7 @@ function Tag ({tag, body, ctx}) {
 				const ent = getEntity(idx, kind, key) || (kind === "item" ? idx.baseitems.get(key) : null);
 				if (ent) return <button type="button" className="rd__ref" onClick={e => {
 					e.stopPropagation();
-					setPopover({kind, entity: ent});
+					setPopover({kind, entity: ent, secret: ctx?.secret});
 				}}>{text}</button>;
 			}
 			const page = FIVETOOLS_PAGES[tag];
@@ -149,6 +152,43 @@ function Cell ({cell, ctx}) {
 	return <Entry entry={cell} ctx={ctx} />;
 }
 
+/** What the log calls a roll on this table: its caption, or the text that it belongs to and the head of its second column. */
+function tableName (table, ctx, t) {
+	const head = stripTags(table.colLabels?.[1]);
+	return cutText(stripTags(table.caption) || [ctx?.label, head].filter(Boolean).join(": ") || t("dice.rollTable"), 80);
+}
+
+/** A table. With a die in the head of its first column, a click on the die rolls, and the line of the result gets a mark. */
+function Table ({table, ctx}) {
+	const t = useT();
+	const {roll} = useApp();
+	const rollTable = useMemo(() => readRollTable(table), [table]);
+	const [last, setLast] = useState(null); // the last roll: {table, id, total, at}
+	const hit = last?.table === table ? last : null; // the page can show another table in the same place
+	const line = useRef(null);
+	useEffect(() => {
+		line.current?.scrollIntoView({block: "nearest"});
+	}, [hit]);
+	const name = rollTable ? tableName(table, ctx, t) : null;
+	const onRoll = async e => {
+		e.stopPropagation();
+		const {expression, lines} = rollTable;
+		const made = await roll({expression, label: name, kind: "other", secret: ctx?.secret, lines: lines.filter(Boolean)});
+		if (made) setLast({table, id: made.id, total: made.result.total, at: lineAt(lines, made.result.total)});
+	};
+	const head = (label, i) => (rollTable && i === 0
+		? <button type="button" className="btn btn-xs rd__table-die" aria-label={t("dice.rollOn", {name, die: rollTable.die})} title={t("dice.rollOn", {name, die: rollTable.die})} onClick={onRoll}><DieIcon size={14} /> {rollTable.die}</button>
+		: <RenderString str={String(label)} ctx={ctx} />);
+	return <>
+		<table className="rd__table">
+			{table.caption ? <caption><RenderString str={table.caption} ctx={ctx} /></caption> : null}
+			{table.colLabels ? <thead><tr>{table.colLabels.map((l, i) => <th key={i}>{head(l, i)}</th>)}</tr></thead> : null}
+			<tbody>{(table.rows || []).map((row, i) => <tr key={i} {...(hit?.at === i ? {ref: line, className: "rd__hit", "aria-current": "true"} : {})}>{cellsOf(row).map((c, j) => <td key={j}><Cell cell={c} ctx={ctx} /></td>)}</tr>)}</tbody>
+		</table>
+		{rollTable ? <p className="only-heard" role="status">{hit ? <span key={hit.id}>{t("dice.result", {total: hit.total, text: rollTable.lines[hit.at]?.text || ""})}</span> : null}</p> : null}
+	</>;
+}
+
 /** The features around an entry that a reference has opened, from outside to inside. */
 const Trail = createContext([]);
 
@@ -193,13 +233,9 @@ export function Entry ({entry, depth = 0, ctx}) {
 			return <ul className={cls}>{(entry.items || []).map((it, i) => <li key={i}>{typeof it === "string" ? <RenderString str={it} ctx={ctx} /> : <Entry entry={it} depth={depth + 1} ctx={ctx} />}</li>)}</ul>;
 		}
 		case "table":
-			return <table className="rd__table">
-				{entry.caption ? <caption><RenderString str={entry.caption} ctx={ctx} /></caption> : null}
-				{entry.colLabels ? <thead><tr>{entry.colLabels.map((l, i) => <th key={i}><RenderString str={String(l)} ctx={ctx} /></th>)}</tr></thead> : null}
-				<tbody>{(entry.rows || []).map((row, i) => <tr key={i}>{(Array.isArray(row) ? row : row?.row || []).map((c, j) => <td key={j}><Cell cell={c} ctx={ctx} /></td>)}</tr>)}</tbody>
-			</table>;
+			return <Table table={entry} ctx={ctx} />;
 		case "tableGroup":
-			return <>{(entry.tables || []).map((tb, i) => <Entry key={i} entry={{...tb, type: "table"}} ctx={ctx} />)}</>;
+			return <>{(entry.tables || []).map((tb, i) => <Table key={i} table={tb} ctx={ctx} />)}</>;
 		case "image":
 			return <ImageEntry entry={entry} />;
 		case "gallery":
@@ -242,6 +278,7 @@ export function Entry ({entry, depth = 0, ctx}) {
 	}
 }
 
+/** `ctx` is {label, secret}: what a roll in this text is for, and whether only the DM sees it. */
 export function Entries ({entries, ctx}) {
 	if (!Array.isArray(entries)) return null;
 	return <div className="rd">{entries.map((e, i) => <Entry key={i} entry={e} depth={0} ctx={ctx} />)}</div>;
