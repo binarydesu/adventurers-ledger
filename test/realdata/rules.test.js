@@ -156,8 +156,9 @@ test("sheet values: resources, initiative, speed, attacks", opts, () => {
 	assert.equal(ev({ruleset: "2014", levels: lv("monk|phb", 3), subclasses: {"monk|phb": "monk|phb|shadow|phb"}}).sheet.resources.filter(x => /darkness|silence/i.test(x.name)).length, 0);
 	assert.deepEqual(ev({ruleset: "2014", levels: [{class: "fighter|phb"}, {class: "wizard|phb"}], base: {int: 16}}).warnings.filter(w => w.key === "warn.multiclassPrereq").map(w => w.params.cls), ["Fighter"]);
 	assert.deepEqual(ev({ruleset: "2014", levels: lv("wizard|phb", 1), inventory: [{id: "a", ref: "elven chain|dmg", qty: 1, equipped: true}]}).warnings, []);
-	const langs = ev({levels: lv("wizard|xphb", 1)}).choices.find(c => c.id === "origin:languages").options.map(o => o.value);
-	assert.ok(!langs.includes("sylvan") && langs.includes("elvish"));
+	const langs = ev({levels: lv("wizard|xphb", 1)}).choices.find(c => c.id === "origin:languages").options;
+	const look = name => langs.filter(o => o.value === name).map(o => [o.group, Boolean(o.ask), Boolean(o.more)]);
+	assert.deepEqual([look("elvish"), look("sylvan")], [[["standard", false, false]], [["rare", true, true]]], "the core book decides, also when another book calls Sylvan a standard language");
 });
 
 test("multiclassing: every core class has its prerequisite, in the 2024 and in the 2014 rules", opts, () => {
