@@ -3399,6 +3399,78 @@ test("NPCs: an empty form computes its values, and the DM overwrites one and tak
 	await expect(npcs).toContainText("No NPCs yet");
 });
 
+test("NPCs: another challenge rating shows old and new values, and the DM takes only some", async () => {
+	const npcs = page.getByRole("region", {name: "NPCs", exact: true});
+	const form = page.locator(".modal--npc");
+	const stat = form.locator(".npc-stat");
+	const dialog = page.getByRole("dialog", {name: "Change the challenge rating"});
+	const row = name => dialog.getByRole("row").filter({hasText: name});
+	const open = () => form.getByRole("button", {name: "Change the challenge rating"}).click();
+	await npcs.getByRole("button", {name: "New NPC"}).click();
+	await npcs.getByRole("button", {name: "From a monster"}).click();
+	const picker = page.getByRole("dialog", {name: "New NPC: choose the monster to copy"});
+	await picker.getByPlaceholder("Search monsters...").fill("mock imp");
+	await picker.locator("tr", {hasText: "Mock Imp"}).first().getByRole("button", {name: "Copy"}).click();
+	await expect(form.getByLabel("Name", {exact: true})).toHaveValue("Mock Imp");
+	await form.getByRole("button", {name: "Add a trait"}).click();
+	await expect(form.locator(".npc-entry").getByLabel("Name", {exact: true})).toBeFocused();
+	await page.keyboard.type("Howl");
+	await form.getByLabel("Text", {exact: true}).fill("It lasts 1 minute. A foe takes [2d6] thunder damage.");
+	// A wrong field comes first.
+	await form.getByLabel("STR", {exact: true}).fill("x");
+	await open();
+	await expect(form.getByText("Correct the marked fields. Then change the challenge rating.")).toBeVisible();
+	await expect(form.getByLabel("STR", {exact: true})).toBeFocused();
+	await form.getByLabel("STR", {exact: true}).fill("6");
+
+	await open();
+	await expect(dialog.getByRole("button", {name: "Apply"})).toBeDisabled();
+	await dialog.getByLabel("New challenge rating").selectOption("0");
+	await expect(dialog).toContainText("Fewer than 5 monsters have the rating 0. Its averages come from these ratings: 0, 1/4, 1/2.");
+	await expect(row("Hit points")).toContainText("10 (3d4 + 3)7 (2d4 + 2)");
+	await expect(row("Sting: damage")).toContainText("5 (1d4 + 3) piercing + 10 (3d6) poison");
+	await expect(dialog).toContainText("Howl. A foe takes 2d6 thunder damage.");
+	await dialog.getByRole("button", {name: "Apply"}).click();
+	await expect(form.getByLabel("Challenge rating")).toHaveValue("0");
+	await expect(stat).toContainText("7 (2d4 + 2)");
+	await expect(form.getByRole("button", {name: "Change the challenge rating"})).toBeFocused();
+
+	// An overwritten value has no check mark. A bonus without a check mark stays, so it becomes an overwritten one.
+	await form.getByLabel("Hit points", {exact: true}).fill("30");
+	await open();
+	await dialog.getByLabel("New challenge rating").selectOption("5");
+	await expect(dialog.getByRole("checkbox", {name: "Hit points"})).not.toBeChecked();
+	await expect(row("Hit points")).toContainText("Overwritten");
+	await dialog.getByRole("checkbox", {name: "Proficiency bonus"}).uncheck();
+	await dialog.getByRole("button", {name: "Apply"}).click();
+	await expect(form.getByLabel("Challenge rating")).toHaveValue("5");
+	await expect(form.getByLabel("Hit points", {exact: true})).toHaveValue("30");
+	await expect(form.getByLabel("Proficiency bonus", {exact: true})).toHaveValue("+2");
+	await expect(form).toContainText("2 values are overwritten");
+	await form.getByRole("button", {name: "Save", exact: true}).click();
+	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(npcs.locator("tbody tr")).toContainText(["Mock Imp"]);
+
+	// An empty form gets the averages, and the test data has no other monster for the 2024 rules.
+	await npcs.getByRole("button", {name: "New NPC"}).click();
+	await npcs.getByRole("button", {name: "Empty", exact: true}).click();
+	await form.getByLabel("Private note").fill("No name yet");
+	await open();
+	await dialog.getByLabel("New challenge rating").selectOption("17");
+	await expect(dialog).toContainText("The new values are the averages");
+	await dialog.getByRole("button", {name: "Apply"}).click();
+	await expect(form.getByLabel("Number of hit dice")).toHaveValue("57");
+	await expect(form.getByLabel("Armor class", {exact: true})).toHaveValue("19");
+	await expect(form.getByLabel("Proficiency bonus", {exact: true})).toHaveValue("+6");
+	await expect(form.getByLabel("Private note")).toHaveValue("No name yet");
+	await form.getByRole("button", {name: "Close", exact: true}).last().click();
+	await page.getByRole("dialog", {name: "Discard the changes"}).getByRole("button", {name: "Discard the changes"}).click();
+	await npcs.getByRole("button", {name: "Delete Mock Imp"}).click();
+	await page.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
+	await expect(npcs).toContainText("No NPCs yet");
+});
+
 test("NPCs: a spell goes into a text at the place of the cursor, and the stat block opens it", async () => {
 	const npcs = page.getByRole("region", {name: "NPCs", exact: true});
 	const form = page.locator(".modal--npc");

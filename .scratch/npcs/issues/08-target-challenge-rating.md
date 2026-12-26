@@ -1,6 +1,6 @@
 # A target challenge rating for an NPC (L)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -31,3 +31,26 @@ with a check mark. "Apply" takes the checked ones.
 
 **Start:** `buildMonsterIndex` in `server/data/compendium.js`, `GET /api/data/game-tables` (pattern for data that only
 the planner needs), `monsterAttacks` in `shared/engine/companions.js`.
+
+## Comments
+
+2026-12-26:
+
+- Done. The rules are in `shared/npc-rating.js` and `shared/npc-numbers.js`. The averages are in
+  `server/data/monster-averages.js`. They go to the browser as `monsterAverages` in the answer of `/api/data/game-tables`.
+- The averages count each official monster once, also one with many attacks. Homebrew does not count, because an upload
+  would change the values for each DM. The damage is the damage of one hit, not of a round.
+- Each value looks for its own 5 monsters. Many monsters have no save DC, so this value can need more ratings than the hit
+  points. The row then says so.
+- The proficiency bonus follows the rating by the rule, not by an average. Without a check mark, the old bonus becomes an
+  overwritten value. Saves, skills, initiative and passive Perception follow the bonus as in the form.
+- A save DC is in a text. The app changes a DC tag beside a saving throw and leaves the DC of a check or an escape. Each
+  different DC has one row.
+- An NPC from an empty form gets the averages while its rating is 0, or while its armor class and its hit dice are the ones
+  of the empty form. After that, the DM has chosen values, and the ratio counts, as for a copy. An NPC without a rating also
+  gets the averages.
+- One die is the lowest damage. Dice without a bonus get none, so their average is up to half a die away. The next damage
+  part of the same attack makes this good.
+- Another rating and back: the hit points are at most one hit die away, and all other values at most 1.
+- The list of free texts has only sentences with dice, a DC, a bonus, an armor class, damage or hit points. Distances and
+  times are not in it.
