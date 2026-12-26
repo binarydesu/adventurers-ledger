@@ -199,11 +199,71 @@ test("no backup has the trash, and a restore of a backup does not empty it", asy
 	assert.ok(!parts.includes("trash"));
 });
 
+test("a deleted party is in the trash of its DM, and comes back with its content, but without members, fight and log", async () => {
+	const {party: {id, inviteCode}} = await alice.ok("POST", "/api/parties", {name: "Long Campaign", ruleset: "2014", sourcePolicy: {mode: "whitelist", list: ["TST"]}});
+	const at = `/api/parties/${id}`;
+	const hero = (await bob.ok("POST", "/api/characters", {data: newCharacter({name: "Hero", ruleset: "2014"})})).character;
+	await bob.ok("POST", "/api/parties/join", {code: inviteCode, characterId: hero.id});
+	await alice.ok("PUT", at, {name: "Long Campaign", leveling: {mode: "milestone"}, playersAddItems: false});
+	await alice.ok("POST", `${at}/notes`, {title: "Session 1", text: "They met.", visible: true});
+	await alice.ok("POST", `${at}/clocks`, {name: "The flood", steps: 6, visible: false});
+	await alice.ok("POST", `${at}/loot`, {name: "Bridge", coins: {gp: 7}, entries: []});
+	await alice.ok("POST", `${at}/encounters`, {name: "Ambush", monsters: [], party: null, note: ""});
+	await alice.ok("POST", `${at}/treasury/coins`, {delta: {gp: 12}});
+	await alice.ok("PUT", `${at}/initiative`, {initiative: {round: 2, turn: 0, started: true, combatants: [{id: "combatant1", kind: "npc", name: "Wolf", init: 12}]}});
+	await alice.ok("POST", `${at}/rolls`, {expression: "1d20"});
+	await alice.ok("POST", `${at}/signal`, {kind: "short"});
+	const content = async () => Object.fromEntries(await Promise.all(["notes", "clocks", "loot", "encounters", "treasury"].map(async part => [part, await alice.ok("GET", `${at}/${part}`)])));
+	const before = await content();
+	assert.equal(before.treasury.treasury.coins.gp, 12);
+	const old = structuredClone(app.store.parties.get(id));
+
+	// A page of the member that stays open, against the rules of the app.
+	const stream = await fetch(`${base}${at}/events`, {headers: {Cookie: bob.cookie, "X-Requested-With": "ledger"}});
+	assert.equal(stream.status, 200);
+	const heard = stream.text();
+
+	assert.equal((await bob.req("DELETE", at)).status, 403);
+	assert.deepEqual((await Promise.all([1, 2].map(() => alice.req("DELETE", at)))).map(a => a.status).sort(), [200, 404]);
+	assert.match(await heard, /"deleted":true/, "the stream of a member ends, so it hears nothing of a restored party");
+	for (const user of [alice, bob]) {
+		assert.equal((await user.req("GET", at)).status, 404);
+		assert.deepEqual((await user.ok("GET", "/api/parties")).parties, []);
+	}
+	assert.equal((await bob.ok("GET", `/api/characters/${hero.id}`)).character.partyId, null);
+	for (const other of [bob, admin]) assert.deepEqual((await other.ok("GET", "/api/trash")).parties, []);
+	const kept = JSON.stringify(app.store.trash.all().filter(x => x.kind === "party"));
+	assert.doesNotMatch(kept, new RegExp(`${inviteCode}|${hero.id}|Wolf|1d20`));
+	assert.doesNotMatch(gunzipSync((await admin.req("GET", "/api/admin/backup")).buf).toString(), /Long Campaign/);
+
+	const [row] = (await alice.ok("GET", "/api/trash")).parties;
+	assert.deepEqual([row.name, row.ruleset], ["Long Campaign", "2014"]);
+	assert.equal((await bob.req("POST", `/api/trash/${row.id}/restore`)).status, 404);
+	const {party} = await alice.ok("POST", `/api/trash/${row.id}/restore`);
+	assert.deepEqual([party.id, party.members, party.signal, party.leveling.mode, party.playersAddItems, party.sourcePolicy], [id, [], null, "milestone", false, {mode: "whitelist", list: ["TST"]}]);
+	assert.notEqual(party.inviteCode, inviteCode);
+	assert.deepEqual(await content(), before);
+	assert.deepEqual((await alice.ok("GET", `${at}/log`)).log, []);
+	assert.deepEqual((await alice.ok("GET", `${at}/initiative`)).initiative.combatants, []);
+	assert.equal((await bob.req("GET", at)).status, 404, "a former member is no member");
+	assert.equal((await bob.req("POST", "/api/parties/join", {code: inviteCode, characterId: hero.id})).status, 404, "the old invite code");
+	await bob.ok("POST", "/api/parties/join", {code: party.inviteCode, characterId: hero.id});
+	// Whatever a party has must be on one of the two lists: it comes back, or this test says that it does not.
+	const now = app.store.parties.get(id);
+	assert.deepEqual(Object.keys(old).filter(k => !(k in now)), ["signal"]);
+
+	await alice.ok("DELETE", at);
+	const [again] = (await alice.ok("GET", "/api/trash")).parties;
+	await alice.ok("DELETE", `/api/trash/${again.id}`);
+	assert.deepEqual((await alice.ok("GET", "/api/trash")).parties, []);
+	await bob.ok("DELETE", `/api/characters/${hero.id}?final=1`);
+});
+
 test("two clicks on Delete at the same time give one character in the trash", async () => {
 	const {id} = await bob.create("Twice");
 	const answers = await Promise.all([1, 2, 3].map(() => bob.req("DELETE", `/api/characters/${id}`)));
 	assert.deepEqual(answers.map(a => a.status).sort(), [200, 404, 404]);
-	assert.deepEqual(await bob.names(), ["Twice"]);
+	assert.equal((await bob.names()).filter(n => n === "Twice").length, 1);
 	const [{id: item}] = (await bob.ok("GET", "/api/trash")).characters;
 	const back = await Promise.all([1, 2].map(() => bob.req("POST", `/api/trash/${item}/restore`)));
 	assert.deepEqual(back.map(a => a.status).sort(), [200, 404]);

@@ -1,7 +1,7 @@
-// The trash: a deleted character stays there for some days, and its owner can bring it back. It is a collection of its
-// own, so no list, limit, party or backup sees what is in it. A document of the trash:
-//   {id, kind: "character", ownerId, deletedAt, doc}
-// `doc` is what comes back. It has no party.
+// The trash: a deleted character or party stays there for some days, and its owner can bring it back. It is a collection
+// of its own, so no list, limit, party or backup sees what is in it. A document of the trash:
+//   {id, kind: "character" | "party", ownerId, deletedAt, doc}
+// `doc` is what comes back: a character without its party, or a party without its members, its invite and its game.
 
 import {HttpError, sendJson} from "./http.js";
 import {newId} from "./store.js";
