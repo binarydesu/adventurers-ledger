@@ -22,13 +22,14 @@ function useOnline () {
 	return online;
 }
 
-/** Shows whether the table is open. The game master also opens it, and gets the link for the players. */
+/** One line that says whether the table is open. The game master also opens it there, and gets the link for the players. */
 export function TableBox ({partyId, table, onTable}) {
 	const t = useT();
 	const {toast} = useApp();
 	const online = useOnline();
 	const [busy, setBusy] = useState(false);
 	const [asking, setAsking] = useState(null); // "renew" or "move"
+	const [invite, setInvite] = useState(false); // the link and what goes with it, open after "Open the table"
 	if (!table) return null;
 
 	const path = `/api/local/table/${partyId}`;
@@ -51,37 +52,48 @@ export function TableBox ({partyId, table, onTable}) {
 			<button type="button" className="btn btn-sm" disabled={busy || table.busy} onClick={() => send(path)}>{t(table.busy ? "table.trying" : "table.retry")}</button>
 		</div>;
 	}
-	if (table.state === "off") return <div className="alert alert-info row" data-testid="table">
-		<span className="grow table-text">{t("table.closed")} {t("table.address")}</span>
-		<button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => send(path, {open: true})}><Icon name="users" size={16} /> {t("table.open")}</button>
+	if (table.state === "off") return <div className="table-line" data-testid="table">
+		<div className="row">
+			<span className="live-dot live-dot--off" role="status">{t("table.closed")}</span>
+			<button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => {
+				setInvite(true);
+				send(path, {open: true});
+			}}><Icon name="users" size={16} /> {t("table.open")}</button>
+		</div>
 	</div>;
 	const url = inviteUrl(table.invite);
 	const [renewText, moveText] = [t("table.renew"), t("table.move")];
-	return <div className="alert alert-info" data-testid="table">
+	// Only what stops the table is a message with a colored box.
+	const trouble = !online || table.state === "elsewhere" || table.state === "error";
+	return <div className={`table-line${trouble ? " alert alert-warning" : ""}`} data-testid="table">
 		<div className="row">
-			<span className="grow table-text" role="status">{online ? t(`table.state.${table.state}`, {n: table.players}) : t("table.noInternet")}</span>
-			{table.state === "elsewhere" ? <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAsking("move")}>{moveText}</button>
-				: <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAsking("renew")}>{renewText}</button>}
+			<span className={trouble ? "grow table-text" : `live-dot${table.state === "open" ? "" : " live-dot--off"}`} role="status">{online ? t(`table.state.${table.state}`, {n: table.players}) : t("table.noInternet")}</span>
+			{table.state === "elsewhere" ? <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAsking("move")}>{moveText}</button> : null}
+			<button type="button" className="btn btn-sm" aria-expanded={invite} onClick={() => setInvite(!invite)}>{t("table.invite")} <span aria-hidden="true">{invite ? "▴" : "▾"}</span></button>
 			<button type="button" className="btn btn-sm" disabled={busy} onClick={() => send(path, {open: false})}>{t("table.close")}</button>
 		</div>
-		<div className="row mt">
-			<input type="text" readOnly className="grow" value={url} aria-label={t("table.invite")} onFocus={e => e.target.select()} />
-			<button type="button" className="btn btn-sm btn-primary" onClick={async e => {
-				const input = e.currentTarget.previousSibling;
-				try {
-					await navigator.clipboard.writeText(url);
-				} catch {
-					// Without HTTPS, the browser has only the old way.
-					input.select();
-					document.execCommand("copy");
-				}
-				toast(t("table.copied"), "success");
-			}}>{t("table.copy")}</button>
+		<div className="table-line__invite" hidden={!invite}>
+			<div className="row">
+				<input type="text" readOnly className="grow" value={url} aria-label={t("table.invite")} onFocus={e => e.target.select()} />
+				<button type="button" className="btn btn-sm btn-primary" onClick={async e => {
+					const input = e.currentTarget.previousSibling;
+					try {
+						await navigator.clipboard.writeText(url);
+					} catch {
+						// Without HTTPS, the browser has only the old way.
+						input.select();
+						document.execCommand("copy");
+					}
+					toast(t("table.copied"), "success");
+				}}>{t("table.copy")}</button>
+				{table.state === "elsewhere" ? null : <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAsking("renew")}>{renewText}</button>}
+			</div>
+			<p className="small muted">{t("table.openHint")} {t("table.address")}</p>
+			{table.sharing ? <>
+				<label className="row"><input type="checkbox" checked={table.sharing.on} disabled={busy} onChange={e => send(path, {share: e.target.checked})} /> <span>{t("table.share")}</span></label>
+				<div className="small muted">{t(`table.share.${table.sharing.on ? table.sharing.kind : "off"}`)}</div>
+			</> : null}
 		</div>
-		{table.sharing ? <div className="mt">
-			<label className="row"><input type="checkbox" checked={table.sharing.on} disabled={busy} onChange={e => send(path, {share: e.target.checked})} /> <span>{t("table.share")}</span></label>
-			<div className="small">{t(`table.share.${table.sharing.on ? table.sharing.kind : "off"}`)}</div>
-		</div> : null}
 		{asking ? <Confirm action={asking === "move" ? moveText : renewText} message={t(`table.${asking}Confirm`)} onNo={() => setAsking(null)} onYes={() => {
 			setAsking(null);
 			send(`${path}/renew`, {address: asking === "move"}, t("table.renewed"));

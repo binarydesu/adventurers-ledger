@@ -2424,7 +2424,7 @@ test("party page: one row for each character, and tabs that hold the group too o
 	const size = page.viewportSize();
 	for (const width of [320, 390]) {
 		await page.setViewportSize({width, height: 800});
-		await expect(page.locator(".party-nav a")).toHaveText(["Group", "Initiative", "Treasury", "Notes", "Prepare"]);
+		await expect(page.locator(".party-nav a")).toHaveText(["Group", "Initiative", "Treasury", "Notes", "Prepare", "Settings"]);
 		for (const link of await page.locator(".party-nav a").all()) {
 			const {x, width: w} = await link.boundingBox();
 			expect(x).toBeGreaterThanOrEqual(0);
@@ -4290,7 +4290,6 @@ test("5etools blocklist: import into the sources of a party and into the content
 	// A party takes the sources only.
 	await page.goto("/#/parties");
 	await page.getByRole("link", {name: "Friday Group"}).click();
-	await page.getByRole("button", {name: "More", exact: true}).click();
 	await page.getByRole("link", {name: "Settings", exact: true}).click();
 	const partyUrl = `/api/parties/${new URL(page.url()).hash.split("/")[2]}`;
 	const storedParty = (await read(partyUrl)).party.sourcePolicy;

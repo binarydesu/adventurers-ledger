@@ -406,6 +406,7 @@ test("two browsers at one table: the player opens the link and takes over the da
 	expect(await player.evaluate(() => document.scrollingElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 	await player.setViewportSize(size);
 	// The DM can switch it off, and the player then chooses the data.
+	await dm.getByRole("button", {name: "Invite link"}).click();
 	await share.click();
 	await expect(share).not.toBeChecked();
 	await player.reload();

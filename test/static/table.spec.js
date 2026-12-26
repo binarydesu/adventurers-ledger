@@ -47,8 +47,8 @@ test("the game master makes a party and opens the table", async () => {
 	await gm.fill("#player-name", "Mira");
 	await gm.getByRole("button", {name: "Create party"}).click();
 	await expect(gm.locator(".party-head__name")).toHaveText("The Testers");
-	await expect(gm.locator(".party-bar")).toContainText("Allowed books: 3");
-	await expect(gm.locator(".party-head .live-dot")).toHaveText("table closed");
+	await expect(gm.locator(".party-facts")).toContainText("Allowed books: 3");
+	await expect(gm.getByTestId("table")).toContainText("The table is closed.");
 	await expect(gm.getByText("Invite code")).toHaveCount(0);
 	await gm.getByRole("button", {name: "Open the table"}).click();
 	await expect(gm.getByTestId("table")).toContainText("The table is open. Players connected: 0");
@@ -76,7 +76,7 @@ test("the player joins with the link, and makes the character on the way", async
 	await expect(dialog).toContainText("(TST)");
 	await dialog.getByRole("button", {name: "Stay in the party"}).click();
 	await expect(player.locator(".party-head__name")).toHaveText("The Testers");
-	await expect(player.locator(".party-bar")).toContainText("DM: Mira");
+	await expect(player.locator(".party-facts")).toContainText("DM: Mira");
 	await expect(player.locator(".party-head .live-dot")).toHaveText("live");
 	await expect(gm.getByTestId("table")).toContainText("Players connected: 1");
 	await expect(gm.getByText("Ser Remote").first()).toBeVisible();
@@ -112,7 +112,23 @@ test("hit points, rolls and coins go both ways", async () => {
 	await expect(gm.getByTestId("treasury-gp")).toHaveText("0");
 	await expect(gm.getByText("No rolls yet")).toBeHidden();
 	await expect(gm.getByText("No prepared loot yet")).toBeHidden();
-	await expect(gm.locator(".party-head .live-dot")).toHaveText("table open");
+	// The line of the table and the facts are on every page. The link is there after a click.
+	await expect(gm.getByTestId("table")).toContainText("The table is open. Players connected: 1");
+	await partyPage(gm, "Settings").click();
+	await expect(gm.locator(".party-facts")).toContainText("Allowed books: 3");
+	await expect(gm.getByTestId("table")).toBeVisible();
+	const invite = gm.getByRole("button", {name: "Invite link"});
+	await expect(gm.getByLabel("Invite link")).toBeHidden();
+	await invite.click();
+	await expect(gm.getByLabel("Invite link")).toBeVisible();
+	await invite.click();
+	// The settings keep what the DM typed while another page is open.
+	await gm.fill("#ps-name", "The New Testers");
+	await partyPage(gm, "Group").click();
+	await expect(gm.locator("#ps-name")).toBeHidden();
+	await partyPage(gm, "Settings").click();
+	await expect(gm.locator("#ps-name")).toHaveValue("The New Testers");
+	await gm.fill("#ps-name", "The Testers");
 	await partyPage(gm, "Group").click();
 });
 

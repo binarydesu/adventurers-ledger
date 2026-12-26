@@ -627,9 +627,15 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .party-nav .tabs a[aria-current] { border: 1px solid var(--c-border); border-bottom: 0; margin-bottom: -1px; background: var(--c-bg); color: var(--c-text); font-weight: 700; }
 .party-nav__fight { width: 9px; height: 9px; border-radius: 50%; background: var(--c-danger); }
 .party-nav .tab-count { margin-left: 0; }
-.party-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin-bottom: 10px; }
-.party-bar__facts, .party-bar__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
-.party-bar__actions { position: relative; gap: 6px; }
+/* What counts for all pages of the party is above their links. */
+.party-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: 8px; }
+.table-line { margin-bottom: 8px; }
+.table-line .live-dot { margin-right: auto; }
+.table-line__invite { margin-top: 8px; padding: 10px; border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-bg); }
+.table-line__invite p { margin: 6px 0; }
+.table-line__invite label.row { flex-wrap: nowrap; }
+.party-bar { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; margin-bottom: 10px; }
+.party-bar:empty { display: none; }
 .party-loot { margin-top: 14px; }
 .party-head__name { margin: 0; font-family: var(--font-name); font-variant: small-caps; font-size: 24px; line-height: 1.2; color: var(--c-name); overflow-wrap: anywhere; }
 .invite-code { color: var(--c-text); letter-spacing: 2px; user-select: all; }
@@ -1719,11 +1725,16 @@ html.night .cast__time--reaction { color: #d58be0; }
 	.sheet-tabs .tabs { flex: 1; min-width: 0; flex-wrap: nowrap; gap: 0; margin: 0; padding: 0 8px; border: 0; overflow-x: auto; scrollbar-width: none; }
 	.sheet-tabs .tabs::-webkit-scrollbar { display: none; }
 	.sheet-tabs .tabs a { flex: none; min-height: 44px; padding: 6px 11px; border-bottom: 3px solid transparent; }
-	/* Five pages at most: each one has the same width, and none is outside the window. */
+	/* Six pages at most: each one has the same width, and none is outside the window. */
 	.party-nav .tabs a { flex: 1 1 auto; justify-content: center; gap: 4px; padding: 6px 2px; font-size: 14px; }
 	.party-nav .tabs a[aria-current] { margin: 0; border: 0; border-bottom: 3px solid var(--c-link); border-radius: 0; background: none; }
 	.sheet-tabs .tabs button { flex: none; margin: 0; min-height: 44px; padding: 6px 11px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; }
 	.sheet-tabs .tabs button[aria-selected="true"] { border-bottom-color: var(--c-link); }
+}
+@media (max-width: 370px) {
+	.party-nav .tabs { padding: 0 2px; }
+	.party-nav .tabs a { padding: 6px 1px; font-size: 12px; }
+	.party-nav .tab-count { min-width: 14px; padding: 0 3px; }
 }
 @media (min-width: 560px) and (max-width: 800px) {
 	.skill-list { columns: 2; column-gap: 20px; }
