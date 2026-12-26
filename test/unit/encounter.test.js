@@ -67,6 +67,7 @@ test("hints name what goes wrong at the table", () => {
 	assert.deepEqual(has([5, 5, 5, 5], [m("1", 9)]), ["many"]);
 	assert.deepEqual(has([1, 1, 1, 1], [m("1/8", 5)]), ["fragile"]);
 	assert.deepEqual(has([5, 5, 5, 5], [m("6")]), ["strong", "alone"]);
+	assert.deepEqual(has([5, 5, 5, 5], [m("1/4"), m("6")]), ["strong"], "one strong monster in the group is enough");
 	assert.deepEqual(has([5, 5, 5, 5], [m("4", 1, {legendary: true})]), ["aloneLegendary"]);
 	assert.deepEqual(has([5, 5], [m("4")]), []);
 	assert.deepEqual(has([5, 5, 5, 5], ["1", "2", "3", "4"].map(cr => m(cr))), ["kinds"]);

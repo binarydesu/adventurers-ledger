@@ -196,11 +196,6 @@ export function masteryWeapons (idx, ruleset) {
 	return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Tool names (lower case) by category for proficiency choices. */
-export function toolOptions (idx, ruleset, category) {
-	return toolOptionItems(idx, ruleset, category).map(o => o.name);
-}
-
 /** Tool items by category for proficiency choices: [{name (lower case), item}], sorted by name. */
 export function toolOptionItems (idx, ruleset, category) {
 	const codes = {artisan: ["AT"], instrument: ["INS"], gaming: ["GS"], any: ["AT", "INS", "GS", "T"]}[category] || ["AT", "INS", "GS", "T"];

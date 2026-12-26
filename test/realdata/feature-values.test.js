@@ -69,10 +69,12 @@ test("the text gives what the Foundry files have as always on", opts, async () =
 });
 
 test("features for a time, with a choice or with a limit give nothing", opts, () => {
-	const names = new Set(["Rage", "Superior Defense", "Wild Shape", "Steady Aim", "Umbral Form", "Rage of the Gods", "Aspect of the Wilds", "Bestial Soul", "Bladesong", "Avenging Angel", "Revelation in Flesh", "Spirit Projection", "Superior Dread", "Ghost Walk", "The Third Eye", "Transmuter's Stone", "Lunar Empowerment", "Nature's Ward", "Fiendish Resilience", "Elemental Affinity", "Dread Allegiance", "Dragon Wings", "Wings Unfurled", "Exalted Champion", "Mortal Bulwark", "Noble Scion", "Crown of Spellfire"]);
-	for (const f of [...idx.classFeatures.values(), ...idx.subclassFeatures.values()]) {
+	const names = new Set(["Rage", "Superior Defense", "Wild Shape", "Steady Aim", "Umbral Form", "Rage of the Gods", "Aspect of the Wilds", "Bestial Soul", "Bladesong", "Avenging Angel", "Revelation in Flesh", "Spirit Projection", "Superior Dread", "Ghost Walk", "The Third Eye", "Transmuter's Stone", "Lunar Empowerment", "Nature's Ward", "Fiendish Resilience", "Elemental Affinity", "Dread Allegiance", "Dragon Wings", "Wings Unfurled", "Exalted Champion", "Mortal Bulwark", "Noble Scion", "Crown of Spellfire", "Stormborn"]);
+	const found = [...idx.classFeatures.values(), ...idx.subclassFeatures.values()].filter(f => names.has(f.name));
+	assert.deepEqual([...names].filter(n => !found.some(f => f.name === n)), [], "the data has each of them");
+	for (const f of found) {
 		const v = fixedValues(f);
-		if (names.has(f.name) || (f.name === "Stormborn")) assert.deepEqual([v.resist, v.senses, v.speeds, v.walk], [[], [], [], 0], id(f));
+		assert.deepEqual([v.resist, v.senses, v.speeds, v.walk], [[], [], [], 0], id(f));
 	}
 });
 

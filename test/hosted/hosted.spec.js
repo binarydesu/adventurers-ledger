@@ -351,6 +351,7 @@ test("a ZIP file on a phone: the data stays in the browser", async ({browser}, i
 });
 
 test("two browsers at one table: the player opens the link and takes over the data of the DM", async ({browser}) => {
+	test.slow(); // it takes about 13 seconds, also on an idle computer
 	const [{page: dm}, {page: player}, {page: late}] = [await open(browser), await open(browser), await open(browser)];
 	// The same data at an address that is not on this computer.
 	const FAR = "https://data.example/5etools/";

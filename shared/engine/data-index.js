@@ -139,8 +139,6 @@ export function flexibleAbility (from) {
 	return [{choose: {weighted: {from: [...from], weights: [2, 1]}}}, {choose: {weighted: {from: [...from], weights: [1, 1, 1]}}}];
 }
 
-export const CUSTOM_BACKGROUND_2024 = "custom background|xdmg";
-
 /**
  * Custom backgrounds. 2024: the server adds "Custom Background" (XDMG) to the bundle. 2014: the data has
  * "Custom Background" (PHB); its tool/language options are corrected to the rule "a total of two tool

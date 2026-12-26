@@ -2,7 +2,8 @@
 import {useCallback, useEffect, useState} from "react";
 import {get, patch, post} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
-import {computeSummary, effectivePolicy} from "../lib/character.js";
+import {effectivePolicy} from "../lib/character.js";
+import {computeSummary} from "../lib/summary.js";
 import {makeSender} from "../lib/save-queue.js";
 import {useT} from "../i18n/index.js";
 import {Modal, Spinner} from "./ui.jsx";

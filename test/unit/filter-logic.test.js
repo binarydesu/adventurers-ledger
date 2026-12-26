@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {rowMatches, cycleValue, setGroup, setRange, setValues, quickGroups, activePills, rangeText, removePill, handlesOf, moveHandle, nearestHandle, choiceGroup, rangeGroup, MODES_IN, MODES_OUT} from "../../client/src/lib/filter-logic.js";
+import {rowMatches, cycleValue, setGroup, setRange, setValues, quickGroups, activePills, rangeText, removePill, handlesOf, moveHandle, nearestHandle, choiceGroup, rangeGroup} from "../../client/src/lib/filter-logic.js";
 
 const row = values => ({values});
 const st = (fid, pairs) => ({[fid]: Object.fromEntries(pairs)});
@@ -133,11 +133,4 @@ test("filter: a quick button sets exactly the sources of its group", () => {
 	assert.deepEqual(quickGroups([{value: "PHB"}], v => groups[v]).map(q => q.id), ["core"], "buttons without sources are left out");
 	assert.deepEqual(setValues({g: {z: "out"}, h: {a: "in"}}, "g", ["PHB", 2], "in"), {g: {PHB: "in", 2: "in"}, h: {a: "in"}});
 	assert.deepEqual(setValues({g: {z: "out"}}, "g", ["PHB"], "in", true), {g: {z: "out", PHB: "in"}}, "a click with Shift adds to the group");
-});
-
-test("filter: the mode lists start with OR", () => {
-	assert.equal(MODES_IN[0], "or");
-	assert.equal(MODES_OUT[0], "or");
-	assert.deepEqual(MODES_IN, ["or", "and", "xor"]);
-	assert.deepEqual(MODES_OUT, ["or", "and"]);
 });

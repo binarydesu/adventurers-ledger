@@ -46,3 +46,22 @@ test("a choice in a form that the app does not know offers nothing, instead of e
 	// A filter as text still works, and an empty one means every spell.
 	assert.ok(run({choose: "level=0"}).choice.options.length > 0);
 });
+
+test("a filter can leave out a source", () => {
+	idx.spells.set("other spark|oth", {name: "Other Spark", source: "OTH", level: 0, school: "V", entries: ["Test."]});
+	const sources = filter => [...new Set(run({choose: filter}).choice.options.map(o => o.value.split("|")[1]))].sort();
+	assert.ok(sources("level=0").includes("oth"));
+	assert.ok(!sources("level=0|source=!OTH").includes("oth"));
+	assert.deepEqual(sources("level=0|source=OTH"), ["oth"]);
+});
+
+test("spells that a class feature gives as known count against the spells known", () => {
+	const wizard = idx.classes.get("wizard|tst");
+	const limit = additionalSpells => {
+		const cls = {...wizard, preparedSpells: undefined, preparedSpellsProgression: undefined, spellsKnownProgressionFixed: undefined, spellsKnownProgression: [6, 6], ...(additionalSpells ? {additionalSpells} : {})};
+		const own = {...idx, classes: new Map(idx.classes).set("wizard|tst", cls)};
+		const char = {...newCharacter({ruleset: "2024", name: "Secret"}), levels: [{class: "wizard|tst", hp: null}]};
+		return new Evaluation(validateCharacter(char), own).run().pools.filter(p => p.kind === "spell").map(p => p.limit);
+	};
+	assert.deepEqual([limit(), limit([{known: {1: [{choose: "level=1"}, "bolt|tst"]}}])], [[3, 6], [3, 4]]);
+});

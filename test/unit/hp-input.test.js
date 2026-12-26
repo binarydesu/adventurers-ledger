@@ -51,8 +51,9 @@ test("hp change: temporary hit points do not stack, and set clamps to the maximu
 	assert.equal(s.hp.temp, 9);
 	applyHpOp(s, 20, {kind: "set", n: 99});
 	assert.equal(s.hp.current, 20);
+	s.deathSaves = {success: 1, fail: 2};
 	applyHpOp(s, 20, {kind: "set", n: 0});
-	assert.equal(s.hp.current, 0);
+	assert.deepEqual([s.hp.current, s.deathSaves], [0, {success: 1, fail: 2}], "at 0 the death saves go on");
 });
 
 test("hp change: a missing current value counts as the maximum, and a bad operation changes nothing", () => {

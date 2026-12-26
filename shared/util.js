@@ -108,14 +108,6 @@ export function uniq (arr) {
 	return [...new Set(arr)];
 }
 
-export function sum (arr) {
-	return arr.reduce((a, b) => a + (Number(b) || 0), 0);
-}
-
-export function titleCase (str) {
-	return String(str).replace(/\b([a-z])/g, (m, c) => c.toUpperCase());
-}
-
 /** Convert a progression given either as array (index = level-1) or object {level: value} to a value at `level` (cumulative). */
 export function progressionAt (progression, level) {
 	if (progression == null) return 0;

@@ -12,6 +12,7 @@ import {readAnswer, readCharacter, readEvent, readInvitedParty, readParty, readS
 import {Channel, greetHost} from "./channel.js";
 
 const INVITE_RE = /(?:^|\/)([A-Z2-7]{26})\.([A-Z2-7]{26})$/i;
+/** The pauses before the next try to connect, in seconds. */
 const RETRY = [2, 5, 10, 20, 30];
 const PING_MS = 20_000;
 const ANSWER_MS = 25_000;
@@ -55,7 +56,7 @@ export class Tables {
 	#count = 0;
 
 	constructor ({ledger, live, transport, onState = () => {}}) {
-		Object.assign(this, {ledger, store: ledger.store, live, transport, onState});
+		Object.assign(this, {ledger, store: ledger.store, live, transport, onState, retryAfter: RETRY});
 		// A save of an own character in this tab. The event names the local user, because the party is not in this store.
 		live.listen(({partyId, event, data, userId}) => {
 			if (event === "character" && userId === LOCAL_USER && this.#lines.has(partyId)) this.#plan(partyId, data.id);
@@ -394,7 +395,7 @@ export class Tables {
 	#retry (partyId, place, state) {
 		if (this.#lines.get(partyId) !== place || place.timer) return;
 		Object.assign(place, {state, trying: false});
-		place.timer = setTimeout(() => this.#connect(partyId), RETRY[Math.min(place.failures++, RETRY.length - 1)] * 1000);
+		place.timer = setTimeout(() => this.#connect(partyId), this.retryAfter[Math.min(place.failures++, this.retryAfter.length - 1)] * 1000);
 		this.onState(partyId);
 	}
 

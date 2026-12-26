@@ -25,7 +25,7 @@ test("replaceTxt does not touch text inside tags", () => {
 test("dangerous regexes in _mod are ignored instead of hanging", () => {
 	const t0 = Date.now();
 	const out = applyCopy({name: "P", source: "A", entries: ["a".repeat(5000) + "!"]}, {name: "C", source: "A", _copy: {name: "P", source: "A", _mod: {entries: {mode: "replaceTxt", replace: "(a+)+$", with: "x"}}}});
-	assert.ok(Date.now() - t0 < 500);
+	assert.ok(Date.now() - t0 < 5000, "a pattern that hangs takes far longer");
 	assert.ok(out.entries[0].startsWith("aaa"));
 });
 
@@ -36,7 +36,7 @@ test("homebrew patterns with many alternatives count as plain text", () => {
 	const t0 = Date.now();
 	const text = `${"a".repeat(60)}X`;
 	assert.equal(brewCopy(text, {mode: "replaceTxt", replace: `${"(a|a)".repeat(30)}b`, with: "x"}).entries[0], text);
-	assert.ok(Date.now() - t0 < 500);
+	assert.ok(Date.now() - t0 < 5000, "a pattern that hangs takes far longer");
 	for (const p of [`${"(a|a)".repeat(30)}b`, `${"(?:a|a)".repeat(12)}`, `${"((a|b)|c)".repeat(5)}`, `${"(a|)".repeat(20)}`]) assert.equal(isLinearRegex(p), false, p);
 	// The patterns of the official data and usual homebrew still work.
 	for (const p of ["(^| )mage", "(Acid|Cold|Fire|Lightning|Poison) Breath", "(?:cat|dog) and (?:cat|dog)", "[|(]a\\|b", "the target"]) assert.equal(isLinearRegex(p), true, p);

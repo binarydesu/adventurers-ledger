@@ -20,8 +20,20 @@ async function homebrew (folder) {
 	return Promise.all(files.map(async (name, i) => ({id: `b${i}`, name, data: JSON.parse(await fs.readFile(path.join(folder, name), "utf8"))})));
 }
 
+let index;
+const load = () => (index ||= (async () => createIndex(JSON.parse((await buildCompendium(new DataLoader({dir}), await homebrew(process.env.HOMEBREW_DIR))).json)))());
+
+/**
+ * The levels where a new spell or new slots can come: the levels that the data names, and the odd ones, where all
+ * classes get their slots. The slots never go down, so a spell that is too high is so at the level where it comes.
+ */
+function levelsOf (additionalSpells) {
+	const named = [...JSON.stringify(additionalSpells).matchAll(/"(\d+)":/g)].map(m => Number(m[1])).filter(n => n >= 1 && n <= 20);
+	return [...new Set([1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 20, ...named])];
+}
+
 test("no subclass gives a spell above the slots of its class, at any level", opts, async () => {
-	const idx = createIndex(JSON.parse((await buildCompendium(new DataLoader({dir}), await homebrew(process.env.HOMEBREW_DIR))).json));
+	const idx = await load();
 	const problems = [];
 	let checked = 0;
 	for (const [key, sc] of idx.subclasses) {
@@ -29,12 +41,12 @@ test("no subclass gives a spell above the slots of its class, at any level", opt
 		const cls = key.split("|").slice(0, 2).join("|");
 		if (!idx.classes.has(cls)) continue;
 		checked++;
-		for (let level = 1; level <= 20; level++) {
-			// A block of its own choice, such as the land of a druid, is an answer.
-			const alternatives = Array.isArray(sc.additionalSpells) ? sc.additionalSpells.length : 1;
+		// A block of its own choice, such as the land of a druid, is an answer.
+		const alternatives = Array.isArray(sc.additionalSpells) ? sc.additionalSpells.length : 1;
+		for (const level of levelsOf(sc.additionalSpells)) {
 			for (let alt = 0; alt < alternatives; alt++) {
 				const char = {...newCharacter({ruleset: idx.classes.get(cls).edition === "one" ? "2024" : "2014", name: "A"}), levels: Array(level).fill({class: cls, hp: null}), subclasses: {[cls]: key}};
-				const open = evaluate(char, idx).choices.find(c => c.id.startsWith("sub:") && c.id.endsWith(":spells:alt"));
+				const open = alternatives > 1 && evaluate(char, idx).choices.find(c => c.id.startsWith("sub:") && c.id.endsWith(":spells:alt"));
 				if (open) char.choices[open.id] = alt;
 				for (const problem of spellsAboveSlots(evaluate(char, idx), idx)) problems.push(`${sc.name} (${sc.source}), level ${level}: ${problem}`);
 			}
@@ -45,7 +57,7 @@ test("no subclass gives a spell above the slots of its class, at any level", opt
 });
 
 test("a second class without slots at level 1 does not change the slots of the first class", opts, async () => {
-	const idx = createIndex(JSON.parse((await buildCompendium(new DataLoader({dir}), await homebrew(process.env.HOMEBREW_DIR))).json));
+	const idx = await load();
 	const slots = (ruleset, ...keys) => evaluate({...newCharacter({ruleset, name: "A"}), levels: keys.map(cls => ({class: cls, hp: null}))}, idx).sheet.spellcasting.slots;
 	const tables = [...idx.classes].map(([key, cls]) => ({key, ruleset: cls.edition === "one" ? "2024" : "2014", rows: (cls.classTableGroups || []).find(g => g.rowsSpellProgression)?.rowsSpellProgression})).filter(c => c.rows);
 	const late = tables.filter(c => c.rows[0].every(n => !n));

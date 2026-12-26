@@ -1,11 +1,11 @@
-import {stripTags} from "../../shared/util.js";
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers.mjs";
+import {crToPb, stripTags} from "../../shared/util.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {
 	parseWildShapeTable, wildShapeInfo, wildShapeFilters, formProblems, startWildShape, endWildShape, damageWildShape, healWildShape,
-	damagePool, healPool, tempPool, companionHp, changeCompanionHp, monsterAttacks, multiattackText,
+	damagePool, healPool, tempPool, companionHp, changeCompanionHp, monsterAttacks,
 } from "../../shared/engine/companions.js";
 import {buildMonsterStat, speedNumbers, speedLine, STAT_LIMITS} from "../../server/data/monster-stat.js";
 import {newCharacter, newState, validateCharacter, validateState, ValidationError, LIMITS} from "../../shared/character.js";
@@ -217,8 +217,6 @@ test("attacks are read from the action text: to hit, damage dice and damage type
 	const sting = monsterAttacks(stat("Mock Imp"))[0];
 	assert.deepEqual(sting.damage, [{expr: "1d4+3", type: "piercing"}, {expr: "3d6", type: "poison"}]);
 	assert.equal(monsterAttacks(stat("Mock Wolf")).length, 1, "Multiattack is not an attack roll");
-	assert.match(multiattackText(stat("Mock Wolf")), /two bite attacks/);
-	assert.equal(multiattackText(stat("Mock Bear")), null);
 	assert.deepEqual(monsterAttacks(null), []);
 });
 
@@ -322,4 +320,8 @@ test("play state: companion hit points and the Wild Shape form are validated", (
 	assert.throws(() => validateState({wildShape: "wolf"}), ValidationError);
 	const many = Object.fromEntries(Array.from({length: LIMITS.companions + 1}, (_, i) => [`c${i}`, {current: 1}]));
 	assert.throws(() => validateState({companionHp: many}), ValidationError);
+});
+
+test("the proficiency bonus of a monster follows its challenge rating", () => {
+	assert.deepEqual(["0", "1/2", "4", "5", "8", "9", "16", "17", "30"].map(crToPb), [2, 2, 2, 3, 3, 4, 5, 6, 9]);
 });

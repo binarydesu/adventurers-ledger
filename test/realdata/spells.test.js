@@ -96,6 +96,8 @@ test("a granted spell uses the ability of its class, and none when nothing names
 	assert.ok(block.grants.every(g => g.ability === "wis" && g.dc === block.dc));
 	const boxes = spellBoxes(cleric, idx);
 	assert.ok(boxes.boxes[0].groups.flatMap(g => g.rows).filter(r => r.from).every(r => r.from.name === "Light Domain" && !r.differs));
-	// Ring of Spell Storing and similar items name no ability. No granted spell gets the ability of another source.
-	for (const g of cleric.sheet.spellcasting.itemSpells) assert.equal(g.ability, null);
+	// The Circlet of Blasting and similar items name no ability. No granted spell gets the ability of another source.
+	const worn = ev({levels: lv("cleric|xphb", 5), inventory: [{id: "blast", ref: "circlet of blasting|xdmg", qty: 1, equipped: true}]});
+	assert.deepEqual(worn.sheet.spellcasting.itemSpells.map(g => g.key), ["scorching ray|xphb"]);
+	for (const g of worn.sheet.spellcasting.itemSpells) assert.equal(g.ability, null);
 });

@@ -98,6 +98,47 @@ test("a change of the sheet is still there after a reload", async () => {
 	await expect(page.getByLabel("Current", {exact: true})).toHaveValue(`${max - 5}`);
 });
 
+test("a tab that saves at the same moment as another one does not overwrite it", async () => {
+	// The other tab gets its save in just before the write of this tab, so this tab started from an old revision.
+	await page.evaluate(() => {
+		const {transaction} = IDBDatabase.prototype;
+		IDBDatabase.prototype.transaction = function (stores, mode) {
+			if (mode === "readwrite") {
+				IDBDatabase.prototype.transaction = transaction;
+				const rows = this.transaction("rows", "readwrite").objectStore("rows");
+				rows.get("#rev").onsuccess = e => {
+					const rev = e.target.result.value + 1;
+					rows.getAll().onsuccess = all => {
+						const row = all.target.result.find(r => r.key.startsWith("characters/"));
+						row.doc.version++;
+						row.doc.data.currency = {...row.doc.data.currency, gp: 77};
+						rows.put({...row, rev});
+						rows.put({key: "#rev", value: rev});
+						window.otherTabSaved = true;
+					};
+				};
+			}
+			return transaction.call(this, stores, mode);
+		};
+	});
+	const temp = page.getByLabel("Temp", {exact: true});
+	await temp.fill("6");
+	await temp.press("Enter");
+	await expect.poll(() => page.evaluate(() => new Promise(resolve => {
+		const open = indexedDB.open("adventurers-ledger");
+		open.onsuccess = () => {
+			const all = open.result.transaction("rows").objectStore("rows").getAll();
+			all.onsuccess = () => {
+				open.result.close();
+				const {data} = all.result.find(r => r.key.startsWith("characters/")).doc;
+				resolve([window.otherTabSaved, data.currency.gp, data.state.hp.temp]);
+			};
+		};
+	}))).toEqual([true, 77, 6]);
+	await temp.fill("0");
+	await temp.press("Enter");
+});
+
 test("the bestiary loads only when a companion needs it", async () => {
 	// The list of the books needs the small index from the start.
 	const bestiary = () => requests.filter(u => u.pathname.startsWith("/data/bestiary/") && !u.pathname.endsWith("/index.json")).length;

@@ -279,7 +279,8 @@ test("party notes: live updates reach players only for visible notes", async () 
 		await alice.req("PUT", `${url}/${hidden.id}`, {body: {title: "Revealed", text: "now known", visible: true}});
 		await alice.req("PUT", `${url}/${hidden.id}`, {body: {title: "Revealed", text: "now known", visible: false}});
 		await alice.req("DELETE", `${url}/${shown.id}`);
-		await sleep(300);
+		for (let i = 0; i < 200 && (notes(dmStream.events).length < 6 || notes(playerStream.events).length < 4); i++) await sleep(10);
+		await sleep(50); // one event too much would come now
 		const dm = notes(dmStream.events);
 		const pl = notes(playerStream.events);
 		assert.deepEqual(dm.map(e => e.op), ["upsert", "upsert", "upsert", "upsert", "upsert", "delete"], "the DM gets every change");

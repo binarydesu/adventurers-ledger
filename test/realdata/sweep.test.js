@@ -101,7 +101,7 @@ test("starting equipment: the 2024 rules ask for a tool once, as a decision and 
 /** A label that is a raw id: a tag, a key with a bar, or a camelCase word. */
 const rawLike = text => /[|]|\{@/.test(text) || /^[a-z]+[A-Z][A-Za-z]*$/.test(text);
 
-test("choices and pools: no label is a raw id, and every label key exists", opts, async () => {
+test("choices and pools: every decision has options, no label is a raw id, and every key of a label or a warning exists", opts, async () => {
 	await load();
 	const bad = new Set();
 	for (const ruleset of ["2014", "2024"]) {
@@ -118,19 +118,6 @@ test("choices and pools: no label is a raw id, and every label key exists", opts
 					else if (rawLike(label)) bad.add(`${ruleset} ${d.id}: raw label "${label}"`);
 				}
 			}
-		}
-	}
-	assert.deepEqual([...bad], [], `${bad.size} problems:\n${[...bad].slice(0, 60).join("\n")}`);
-});
-
-test("choices: no decision is left without any option, and the warnings carry known keys", opts, async () => {
-	await load();
-	const bad = new Set();
-	for (const ruleset of ["2014", "2024"]) {
-		const rand = seededRand(ruleset === "2024" ? 21 : 22);
-		for (let i = 0; i < 120; i++) {
-			const c = randomCharacter(idx, {ruleset, level: 1 + (i % 20), sourcePolicy: POLICY, rand});
-			const r = evaluate(c, idx, {sourcePolicy: POLICY});
 			for (const w of r.warnings) {
 				if (w.key === "warn.noOptions") bad.add(`${ruleset} ${w.params?.id}: no option at all`);
 				else if (!(w.key in en)) bad.add(`${ruleset}: warning key "${w.key}" is missing in en.js`);

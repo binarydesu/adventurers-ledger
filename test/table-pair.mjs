@@ -65,6 +65,7 @@ export class FakeNet {
 
 export function makeApp (net, {db = new MemoryDb(), compendium = async () => null, channel = null, sharing = null} = {}) {
 	const app = new LedgerApp({db, transport: net.transport(), compendium, siteUrl: "https://site.example/", channel, sharing});
+	app.tables.retryAfter = [0.05]; // seconds: a test does not wait as long as a player does
 	return Object.assign(app, {db, api: (method, path, body) => app.request(method, path, body === undefined ? undefined : structuredClone(body))});
 }
 
