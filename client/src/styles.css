@@ -71,6 +71,7 @@ code, pre { font-family: Consolas, Menlo, monospace; font-size: 12px; }
 .page__title { font-size: 26px; margin: 0; font-weight: 500; cursor: pointer; }
 .page__title::after { content: "."; color: #e0e0e0; }
 .page__subtitle { font-style: italic; color: #d0d0d0; font-size: 14px; }
+.page__test { padding: 2px 8px; border-radius: 4px; background: #ffd34d; color: #222; font-size: 13px; font-weight: 700; }
 .page__nav { display: flex; gap: 6px; padding: 6px 15px; background: var(--c-bg); border-bottom: 1px solid var(--c-border); flex-wrap: wrap; align-items: center; position: sticky; top: 0; z-index: 20; }
 .page__nav a, .page__nav button.nav-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 5px 14px; border: 1px solid var(--c-border); border-radius: 4px; color: var(--c-text); background: var(--c-bg-alt); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 .page__nav button.nav-btn, .page__nav .spacer ~ a:not(.active) { background: none; font-weight: 400; }

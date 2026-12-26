@@ -42,6 +42,8 @@ const licenseOf = name => `${name} ${JSON.parse(packageFile(name, "package.json"
  */
 const hostedFiles = {
 	name: "ledger-hosted-files",
+	// The test page beside the real page, see src/lib/test-page.js. Search engines leave it out.
+	transformIndexHtml: html => (process.env.VITE_TEST_PAGE ? html.replace("<title>", "<meta name=\"robots\" content=\"noindex\">\n\t<title>Test: ") : html),
 	generateBundle: {
 		order: "post",
 		handler (_, bundle) {
