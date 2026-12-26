@@ -266,6 +266,34 @@ test("the treasure tables do not name a finished item of a blocked variant", asy
 	assert.deepEqual((await tables(block("+1 Weapon", "XDMG"), [variant("Fake Weapon", {source: "XDMG", namePrefix: "+1 "}, {source: "HB"})]))[0], names.filter(n => n !== "+1 Weapon|XDMG"));
 });
 
+test("the treasure does not name a finished item whose only base item is blocked", async () => {
+	const names = ["+1 Dagger|XDMG", "+1 Pike|XDMG", "+1 Pike", "+1 Old Sword|DMG", "+1 Old Sword"];
+	const loot = {magicItems: ["XDMG", "DMG"].map(source => ({type: "A", source, table: names.map((name, i) => ({min: i + 1, max: i + 1, item: name.includes("|") ? `{@item ${name}}` : name}))}))};
+	const old = more => ({name: "Old Sword", source: "HB", type: "M", weapon: true, ...more});
+	const more = {_meta: {sources: ["HB", "HB2", "HB3"].map(json => ({json, full: json}))}, baseitem: [{name: "Pike", source: "HB2", type: "M", weapon: true}, old({edition: "classic"}), {...old({edition: "one"}), source: "HB2"}]};
+	const official = [variant("+1 Weapon", {source: "XDMG"}), {...variant("+1 Weapon", {source: "DMG"}), source: "DMG"}];
+	const build = async (entities, sources = [], own = more) => {
+		const {idx, res} = await load(official, [], {contentPolicy: {mode: "blacklist", sources, entities}, loot, more: own});
+		const {tables} = JSON.parse(res.gameTables.json);
+		return {idx, tables, left: ["2024", "2014"].map(r => tables.loot[r].magic.flatMap(([, rows]) => rows.flatMap(row => row[2].items)))};
+	};
+	const base = (name, source) => ({kind: "baseitem", name, source});
+	assert.deepEqual((await build([])).left, [names, names]);
+	const pikes = await build([base("Pike", "HB2")]);
+	assert.deepEqual(pikes.left, [names.filter(n => !n.includes("Pike")), names.filter(n => !n.includes("Pike"))]);
+	// What the generator makes: other weapons stay, and none is a pike.
+	const made = new Set(Array.from({length: 40}, (_, i) => hoardLoot({tables: {loot: {2024: {...pikes.tables.loot[2024], hoard: [{min: 0, max: 30, coins: {}, rows: [[1, 100, {magic: [["A", "1"]]}]]}]}}}, ruleset: "2024", idx: pikes.idx, rand: n => (i % n) + 1}, {cr: 1, level: 1}).entries.map(e => e.name)).flat());
+	assert.ok(made.has("+1 Dagger") && ![...made].some(n => n.includes("Pike")), [...made].join());
+	// A base item of the other rules version is no replacement. A name without a source is an item of the book of the table.
+	assert.deepEqual((await build([base("Old Sword", "HB")])).left, [names.filter(n => n !== "+1 Old Sword|DMG"), names.filter(n => !n.includes("Old Sword"))]);
+	assert.deepEqual((await build([base("Old Sword", "HB2")])).left, [names.slice(0, 4), names]);
+	// Without its source, a base item is not there either. Another base item with the name can still make the item.
+	assert.deepEqual((await build([], ["HB"])).left, [names.filter(n => n !== "+1 Old Sword|DMG"), names.filter(n => !n.includes("Old Sword"))]);
+	assert.deepEqual((await build([base("Old Sword", "HB")], [], {...more, baseitem: [...more.baseitem, {...old({}), source: "HB3"}]})).left, [names, names]);
+	// A block of the pike as an item is a block of another entry, as everywhere.
+	assert.deepEqual((await build([{...base("Pike", "HB2"), kind: "item"}])).left, [names, names]);
+});
+
 test("a 5etools blocklist blocks a magic variant", async () => {
 	const {entities, skipped} = parseBlocklist({fileType: "content-blocklist", blocklist: [{displayName: "Quiet Weapon", hash: "x", category: "magicvariant", source: "TST"}]}, ["TST"]);
 	assert.deepEqual([entities, skipped], [[{kind: "item", name: "Quiet Weapon", source: "TST"}], []]);
