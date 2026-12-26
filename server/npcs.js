@@ -1,7 +1,7 @@
 // The NPCs of a DM. An NPC belongs to a user and not to a party, so each party of this DM has it. Nobody else can read
-// one, also not an admin: every route looks only at the NPCs of the user who asks, and no live event has one. In the
-// editions without a server, a player at the table cannot call these routes (table-host.js). The version of an NPC stops
-// a second tab with an old state.
+// one here, also not an admin: every route looks only at the NPCs of the user who asks. In the editions without a server,
+// a player at the table cannot call these routes (table-host.js). What the players get of a shared sidekick comes from
+// sidekicks.js. The version of an NPC stops a second tab with an old state.
 
 import {HttpError, readJson, sendJson} from "./http.js";
 import {newId} from "./store.js";
@@ -17,7 +17,8 @@ function row ({id, version, updatedAt, data}) {
 /** One NPC with all of its fields. An NPC from before a field was there gets it here (`parseNpc`). */
 const whole = ({id, version, data}) => ({id, version, data: parseNpc(data)});
 
-export function registerNpcs (router, {store}, {requireUser, limit}) {
+/** `follow` tells the parties about a change of a sidekick (sidekicks.js). */
+export function registerNpcs (router, {store}, {requireUser, limit, follow}) {
 	const ofUser = user => store.npcs.all().filter(x => x.ownerId === user.id);
 	const find = ({user, params}) => {
 		const doc = store.npcs.get(params.npcId);
@@ -51,7 +52,9 @@ export function registerNpcs (router, {store}, {requireUser, limit}) {
 		if (ofUser(ctx.user).length >= NPC_LIMITS.npcs) throw new HttpError(400, "too_many", `You can have at most ${NPC_LIMITS.npcs} NPCs. Delete one that you do not need any more.`);
 		const now = new Date().toISOString();
 		const doc = {id: newId(), ownerId: ctx.user.id, version: 1, createdAt: now, updatedAt: now, data: parseNpc(body?.data)};
-		await store.npcs.put(doc);
+		const tell = follow(doc);
+		const saved = store.npcs.put(doc);
+		await Promise.all([saved, tell()]);
 		send(ctx, 201, doc);
 	});
 
@@ -62,20 +65,27 @@ export function registerNpcs (router, {store}, {requireUser, limit}) {
 		const old = find(ctx);
 		if (body?.version !== old.version) throw new HttpError(409, "conflict", "This NPC has changed in the meantime");
 		const doc = {...old, version: old.version + 1, updatedAt: new Date().toISOString(), data: parseNpc(body.data)};
-		await store.npcs.put(doc);
+		const tell = follow(doc);
+		// The memory has the new NPC at once, so the access of a player ends before anything waits for the disk.
+		const saved = store.npcs.put(doc);
+		await Promise.all([saved, tell()]);
 		send(ctx, 200, doc);
 	});
 
 	route("DELETE", "/api/npcs/:npcId", async ctx => {
-		const {id, data} = find(ctx);
-		// The encounters keep the last name and the last rating.
+		const doc = find(ctx);
+		const {id, data} = doc;
+		const tell = follow(doc);
+		// The encounters keep the last name and the last rating. The file of the NPC goes after they are on the disk.
+		const kept = [];
 		for (const party of partiesOf(ctx.user)) {
 			const next = keepNpc(party.encounters, id, data);
 			if (!next) continue;
 			party.encounters = next;
-			await store.parties.put(party);
+			kept.push(store.parties.put(party));
 		}
-		await store.npcs.delete(id);
+		const gone = store.npcs.delete(id, {after: Promise.all(kept)});
+		await Promise.all([gone, tell()]);
 		send(ctx, 200);
 	});
 }

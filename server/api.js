@@ -15,8 +15,7 @@ import {HOMEBREW_MAX_FILES} from "./datasvc.js";
 import {crToNumber} from "../shared/util.js";
 import {areVariants, readVariants} from "../shared/variants.js";
 import {SOURCE_ID_RE} from "../shared/engine/sources.js";
-import {addCombatants, isRunning, readInit, setInits, EMPTY_INITIATIVE, MAX_COMBATANTS, MAX_REMOVED} from "../shared/initiative.js";
-import {shownTo} from "../shared/npc-names.js";
+import {addCombatants, isRunning, newSidekick, readInit, setInits, EMPTY_INITIATIVE, MAX_COMBATANTS, MAX_REMOVED} from "../shared/initiative.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
 import {registerNotes} from "./notes.js";
 import {registerClocks} from "./clocks.js";
@@ -25,6 +24,8 @@ import {registerTreasury} from "./treasury.js";
 import {registerLoot} from "./loot.js";
 import {registerEncounters} from "./encounters.js";
 import {registerNpcs} from "./npcs.js";
+import {endShares, registerSidekicks, sidekicksIn} from "./sidekicks.js";
+import {dmCard, withoutPlayers} from "../shared/sidekick-share.js";
 import {moveToTrash, registerTrash} from "./trash.js";
 import {PARTY_CONTENT} from "./backup-party.js";
 import {websiteOfSource, cleanWebsiteUrl} from "./website.js";
@@ -189,6 +190,7 @@ export function registerApi (router, deps) {
 	const publishCharacter = doc => {
 		if (doc.partyId) live.publish(doc.partyId, "character", {id: doc.id, name: doc.data.name, summary: doc.summary, state: doc.data.state, look: lookOf(doc.data), level: doc.data.levels.length, version: doc.version});
 	};
+	const sidekicks = sidekicksIn(deps);
 	const usernameOf = id => auth.findUser(id)?.username || "?";
 
 	// ============================================================================================
@@ -618,7 +620,10 @@ export function registerApi (router, deps) {
 		const party = doc.partyId ? store.parties.get(doc.partyId) : null;
 		// No `await` before the character is gone from the list: a second request must not find it.
 		const kept = ctx.url.searchParams.get("final") === "1" ? null : moveToTrash(store, "character", doc.ownerId, {...doc, partyId: null});
-		if (party) party.members = party.members.filter(m => m.characterId !== doc.id);
+		if (party) {
+			party.members = party.members.filter(m => m.characterId !== doc.id);
+			endShares(party, doc.ownerId);
+		}
 		await Promise.all([store.characters.delete(doc.id, {after: kept}), party ? store.parties.put(party) : null]);
 		if (party) live.publish(party.id, "party", {reload: true});
 		sendJson(ctx.res, 200, {ok: true});
@@ -759,6 +764,7 @@ export function registerApi (router, deps) {
 		for (const userId of new Set(party.members.map(m => m.userId))) live.kick(party.id, userId);
 		// The invite, the keys of the players, the fight and the dice log do not go to the trash.
 		const doc = Object.fromEntries(["id", "name", "ruleset", "sourcePolicy", "createdAt", ...PARTY_CONTENT].filter(k => party[k] !== undefined).map(k => [k, party[k]]));
+		if (doc.sidekicks) doc.sidekicks = withoutPlayers(doc.sidekicks);
 		const kept = moveToTrash(store, "party", party.dmId, doc);
 		await Promise.all([...freed.map(c => store.characters.put(c)), store.parties.delete(party.id, {after: kept})]);
 		sendJson(ctx.res, 200, {ok: true});
@@ -813,6 +819,7 @@ export function registerApi (router, deps) {
 		if (!member) throw new HttpError(404, "not_found", "Character not in party");
 		if (role !== "dm" && member.userId !== ctx.user.id) throw new HttpError(403, "forbidden", "Not allowed");
 		party.members = party.members.filter(m => m !== member);
+		endShares(party, member.userId);
 		const c = store.characters.get(member.characterId);
 		if (c) {
 			c.partyId = null;
@@ -934,29 +941,12 @@ export function registerApi (router, deps) {
 	});
 
 	// --- Initiative
-	const redactInitiative = (init, role) => {
-		if (role === "dm") return init;
-		const visible = init.combatants.filter(c => !c.hidden);
-		const current = init.combatants[init.turn];
-		return {
-			round: init.round,
-			started: isRunning(init),
-			currentId: isRunning(init) && current && !current.hidden ? current.id : null,
-			combatants: visible.map(c => {
-				if (c.kind === "pc") return c;
-				// The game master can leave the hit points out and count them on paper. Then there is no status.
-				const status = c.hpMax == null ? null : c.hp <= 0 ? "down" : c.hpMax && c.hp / c.hpMax <= 0.5 ? "bloodied" : "healthy";
-				return {id: c.id, kind: c.kind, ...shownTo(c), init: c.init, conditions: c.conditions, status};
-			}),
-		};
-	};
-
 	const validateInitiative = (body, party) => {
 		if (!body || typeof body !== "object" || !Array.isArray(body.combatants) || body.combatants.length > MAX_COMBATANTS) throw new HttpError(400, "invalid", "Invalid initiative state");
 		const out = {round: Math.max(1, Math.min(999, Math.trunc(Number(body.round) || 1))), turn: 0, started: isRunning(body), version: (party.initiative?.version || 0) + 1, combatants: [], waiting: [], removed: []};
 		const number = (value, min, max) => (value == null || value === "" ? null : Math.max(min, Math.min(max, Math.trunc(Number(value) || 0))));
 		const characters = new Set();
-		const read = c => {
+		const read = (c, later = false) => {
 			if (!c || typeof c !== "object") return null;
 			const kind = c.kind === "pc" ? "pc" : "npc";
 			const item = {
@@ -985,16 +975,22 @@ export function registerApi (router, deps) {
 				item.ac = number(c.ac, 0, 99);
 				item.monsterKey = strField(c.monsterKey, 200, "monsterKey");
 				if (isId(c.npcId)) item.npcId = c.npcId; // only for the DM, as the key
+				// A sidekick that travels with the party is in the list once. Its values come from its card (initiative-view.js).
+				if (!later && c.sidekick === true && sidekicks.find(party, item.npcId)) {
+					if (characters.has(item.npcId)) return null;
+					characters.add(item.npcId);
+					item.sidekick = true;
+				}
 				if (c.playersName) item.playersName = strField(c.playersName, 80, "playersName");
 				if (c.playersName && c.revealed === true) item.revealed = true;
 				item.token = c.token && IMAGE_PATH_RE.test(String(c.token)) ? String(c.token) : null;
 			}
 			return item;
 		};
-		out.combatants = body.combatants.map(read).filter(Boolean);
+		out.combatants = body.combatants.map(c => read(c)).filter(Boolean);
 		const present = new Set(out.combatants.map(c => c.id));
 		for (const c of Array.isArray(body.waiting) ? body.waiting.slice(0, MAX_COMBATANTS) : []) {
-			const item = c?.kind === "pc" ? null : read(c);
+			const item = c?.kind === "pc" ? null : read(c, true);
 			if (item && !present.has(item.id)) out.waiting.push({...item, arrives: number(c.arrives, 1, 999) ?? 1, ...(c.told === true ? {told: true} : {})});
 		}
 		// Only a running fight has removed monsters.
@@ -1006,8 +1002,8 @@ export function registerApi (router, deps) {
 	};
 
 	router.add("GET", "/api/parties/:id/initiative", async ctx => {
-		const {party, role} = getParty(ctx, ctx.params.id);
-		sendJson(ctx.res, 200, {initiative: redactInitiative(party.initiative, role)});
+		const {party} = getParty(ctx, ctx.params.id);
+		sendJson(ctx.res, 200, {initiative: sidekicks.initiative.view(party, ctx.user.id)});
 	});
 
 	router.add("PUT", "/api/parties/:id/initiative", async ctx => {
@@ -1015,34 +1011,38 @@ export function registerApi (router, deps) {
 		limit(`init:${ctx.user.id}`, 240, 60e3);
 		const body = await readJson(ctx.req, 128 * 1024);
 		// Another writer was faster, for example a player who sent a roll. The client puts its changes on top and sends again.
-		if (body.version !== undefined && body.version !== (party.initiative.version || 0)) return sendJson(ctx.res, 200, {initiative: party.initiative, stale: true});
+		if (body.version !== undefined && body.version !== (party.initiative.version || 0)) return sendJson(ctx.res, 200, {initiative: sidekicks.initiative.current(party), stale: true});
 		party.initiative = validateInitiative(body.initiative, party);
+		party.initiative = sidekicks.initiative.current(party);
 		await store.parties.put(party);
-		// DM gets the full state, everyone else the redacted view.
-		live.publishEach(party.id, "initiative", c => redactInitiative(party.initiative, c.userId === party.dmId ? "dm" : "member"));
-		sendJson(ctx.res, 200, {initiative: party.initiative});
+		sidekicks.publishInitiative(party);
+		sendJson(ctx.res, 200, {initiative: sidekicks.initiative.current(party)});
 	});
 
 	router.add("POST", "/api/parties/:id/initiative/submit", async ctx => {
 		const {party} = getParty(ctx, ctx.params.id);
 		const body = await readJson(ctx.req, 4096);
-		const m = party.members.find(x => x.characterId === body.characterId && x.userId === ctx.user.id);
-		if (!m) throw new HttpError(403, "forbidden", "Not your character");
 		const value = readInit(body.value);
+		// A player also sends the value of a sidekick that the DM shares.
+		const forSidekick = body.sidekickId != null;
+		if (forSidekick && !sidekicks.mayUse(party, body.sidekickId, ctx.user.id)) throw new HttpError(404, "not_found", "Sidekick not found");
+		const m = forSidekick ? null : party.members.find(x => x.characterId === body.characterId && x.userId === ctx.user.id);
+		if (!forSidekick && !m) throw new HttpError(403, "forbidden", "Not your character");
 		if (value == null) throw new HttpError(400, "invalid", "The initiative must be a number");
-		const name = store.characters.get(m.characterId)?.data.name || "?";
-		const existing = party.initiative.combatants.find(c => c.kind === "pc" && c.characterId === m.characterId);
-		const bonus = store.characters.get(m.characterId)?.summary?.initiative || 0;
+		const existing = party.initiative.combatants.find(c => (forSidekick ? c.sidekick && c.npcId === body.sidekickId : c.kind === "pc" && c.characterId === m.characterId));
 		const running = isRunning(party.initiative);
 		if (existing) party.initiative = setInits(party.initiative, {[existing.id]: value});
 		else {
 			if (party.initiative.combatants.length >= 60) throw new HttpError(400, "invalid", "The initiative list is full");
-			party.initiative = addCombatants(party.initiative, [{id: newId(), kind: "pc", name, characterId: m.characterId, init: value, initBonus: bonus, conditions: [], hidden: false, note: null}]);
+			const doc = m && store.characters.get(m.characterId);
+			const added = forSidekick ? {...newSidekick(dmCard(sidekicks.find(party, body.sidekickId), sidekicks.entryOf(party, body.sidekickId)), newId), init: value, note: null, monsterKey: null}
+				: {id: newId(), kind: "pc", name: doc?.data.name || "?", characterId: m.characterId, init: value, initBonus: doc?.summary?.initiative || 0, conditions: [], hidden: false, note: null};
+			party.initiative = addCombatants(party.initiative, [added]);
 		}
 		party.initiative.started = running;
 		party.initiative.version = (party.initiative.version || 0) + 1;
 		await store.parties.put(party);
-		live.publishEach(party.id, "initiative", c => redactInitiative(party.initiative, c.userId === party.dmId ? "dm" : "member"));
+		sidekicks.publishInitiative(party);
 		sendJson(ctx.res, 200, {ok: true});
 	});
 
@@ -1195,7 +1195,8 @@ export function registerApi (router, deps) {
 	registerTreasury(router, deps, {requireUser, getParty, limit, publishCharacter, setData});
 	registerLoot(router, deps, {requireUser, getParty, limit});
 	registerEncounters(router, deps, {requireUser, getParty, limit});
-	registerNpcs(router, deps, {requireUser, limit});
+	const follow = registerSidekicks(router, deps, {getParty, limit, sidekicks});
+	registerNpcs(router, deps, {requireUser, limit, follow});
 	registerBackupApi(router, deps);
 	registerTrash(router, deps, {requireUser, limit, kinds: new Map([
 		["character", {

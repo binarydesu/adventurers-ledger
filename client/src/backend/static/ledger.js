@@ -10,6 +10,7 @@ import {validateCharacter, validateSummary} from "../../../../shared/character.j
 import {withoutPrivate} from "../../../../shared/character-fields.js";
 import {EMPTY_INITIATIVE} from "../../../../shared/initiative.js";
 import {newTreasury} from "../../../../shared/treasury.js";
+import {withoutPlayers} from "../../../../shared/sidekick-share.js";
 import {DM_DOCS} from "../../../../shared/dm-docs.js";
 import {ApiError} from "../../lib/api-error.js";
 import {addCounts} from "./counts.js";
@@ -236,7 +237,7 @@ export class Ledger {
 			characters: this.store.characters.all().filter(c => c.ownerId === LOCAL_USER).map(({id, createdAt, updatedAt, data, summary}) => ({id, createdAt, updatedAt, data, summary})),
 			parties: this.store.parties.all().map(p => ({
 				id: p.id, createdAt: p.createdAt, updatedAt: p.updatedAt || p.createdAt, name: p.name, ruleset: p.ruleset, sourcePolicy: p.sourcePolicy,
-				...Object.fromEntries(PARTY_CONTENT.filter(k => p[k] !== undefined).map(k => [k, p[k]])),
+				...Object.fromEntries(PARTY_CONTENT.filter(k => p[k] !== undefined).map(k => [k, k === "sidekicks" ? withoutPlayers(p[k]) : p[k]])),
 			})),
 			...Object.fromEntries(DM_DOCS.map(({key}) => [key, this.store[key].all().filter(x => x.ownerId === LOCAL_USER).map(({id, createdAt, updatedAt, data}) => ({id, createdAt, updatedAt, data}))])),
 		}));
@@ -291,6 +292,8 @@ export class Ledger {
 			// The next version, so that an open form does not overwrite it.
 			await docs.put({id, ownerId: LOCAL_USER, version: (old?.version || 0) + 1, createdAt, updatedAt, data});
 		}
+		// The pages of the parties show the sidekicks, which are NPCs.
+		if (kind.key === "npcs" && result.added + result.updated) for (const p of this.store.parties.all()) this.live.publish(p.id, "party", {reload: true});
 		if (result.added && docs.all().length > kind.max) throw new HttpError(400, "too_many", `${kind.word} limit reached (${kind.max})`);
 		return result;
 	}
@@ -313,7 +316,7 @@ export class Ledger {
 				// rules version.
 				const {name, sourcePolicy, ruleset} = rules;
 				await this.handle(this.me, "PUT", `/api/parties/${p.id}`, {name, sourcePolicy, ...(old.members.length ? {} : {ruleset}), playersAddItems: content.playersAddItems !== false, leveling: content.leveling ?? null, variants: content.variants ?? null});
-				for (const k of ["notes", "clocks", "loot", "encounters"]) {
+				for (const k of ["notes", "clocks", "loot", "encounters", "sidekicks"]) {
 					if (content[k]) old[k] = content[k];
 					else delete old[k];
 				}

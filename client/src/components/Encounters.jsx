@@ -17,7 +17,7 @@ import {BrowserFavorites} from "./FavoritesPanel.jsx";
 import {LootGenerator} from "./LootGenerator.jsx";
 import {assess, carriesTreasure, suggestEncounters, suggestionPool, xpTable, DIFFICULTIES, SHAPES} from "@shared/engine/encounter.js";
 import {ENCOUNTER_LIMITS, fighters, monsterId} from "@shared/encounter-plan.js";
-import {addCombatants, addWaiting, monsterFields, newMonsters, newPlayer, npcFields, waitingOf, MAX_COMBATANTS} from "@shared/initiative.js";
+import {addCombatants, addWaiting, monsterFields, newMonsters, newPlayer, newSidekick, npcFields, waitingOf, MAX_COMBATANTS} from "@shared/initiative.js";
 import {newItemId} from "@shared/engine/item-id.js";
 import {rollDice, d20Expr} from "@shared/dice.js";
 import {crToNumber} from "@shared/util.js";
@@ -81,19 +81,20 @@ function Difficulty ({result, later, ruleset, t}) {
 	</>;
 }
 
-/** Who of the group takes part, and characters that are not in the app. */
-function Group ({encounter, party, save, t}) {
+/** Who of the group takes part, also the sidekicks, and characters that are not in the app. */
+function Group ({encounter, party, sidekicks, save, t}) {
 	const [level, setLevel] = useState("");
-	const {levels} = fighters(encounter, party.members);
+	const {levels} = fighters(encounter, party.members, sidekicks);
 	const next = level || String(levels[0] || 1);
 	return <div className="enc-group">
 		<div className="chips" role="group" aria-label={t("enc.group")}>
-			{party.members.map(m => {
-				const on = !encounter.absent.includes(m.characterId);
-				return <button key={m.characterId} type="button" className={`chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => save(e => ({absent: on ? [...e.absent, m.characterId] : e.absent.filter(x => x !== m.characterId)}))}>{m.name} · {t("enc.level", {n: m.summary?.level || 1})}</button>;
+			{[...party.members.map(m => ({id: m.characterId, name: m.name, level: m.summary?.level || 1})), ...sidekicks.map(x => ({id: x.id, name: x.name, level: x.sidekick.level, helper: true}))].map(({id, name, level: n, helper}) => {
+				const on = !encounter.absent.includes(id);
+				return <button key={id} type="button" className={`chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => save(e => ({absent: on ? [...e.absent, id] : e.absent.filter(x => x !== id)}))}>{name} · {t(helper ? "enc.sidekick" : "enc.level", {n})}</button>;
 			})}
 			{encounter.guests.map((n, i) => <button key={`guest${i}`} type="button" className="chip on" aria-label={t("enc.removeGuest", {n})} title={t("enc.removeGuest", {n})} onClick={() => save(e => ({guests: e.guests.filter((_, j) => j !== i)}))}>{t("enc.guest", {n})} ✕</button>)}
 		</div>
+		{sidekicks.length ? <p className="small muted">{t("enc.sidekickHint")}</p> : null}
 		{encounter.guests.length < ENCOUNTER_LIMITS.guests ? <form className="row small enc-group__add" onSubmit={e => {
 			e.preventDefault();
 			save(x => ({guests: [...x.guests, Number(next)]}));
@@ -199,7 +200,7 @@ export function Encounters ({active, ...props}) {
 	return seen || active ? <Planner {...props} /> : null;
 }
 
-function Planner ({party, onParty, npcsAt, drops, onDrop}) {
+function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop}) {
 	const t = useT();
 	const {toast, idx} = useApp();
 	const tokenOf = useTokens();
@@ -266,7 +267,9 @@ function Planner ({party, onParty, npcsAt, drops, onDrop}) {
 			// A player can send a value at the same moment. Then the server refuses, and the next try starts from its list.
 			for (let tries = 0; tries < 4; tries++) {
 				const have = new Set(initiative.combatants.map(c => c.characterId).filter(Boolean));
-				const added = fighters(encounter, party.members).present.filter(m => !have.has(m.characterId)).map(m => newPlayer({name: m.name, characterId: m.characterId, initBonus: m.summary?.initiative || 0}, newItemId));
+				const inList = new Set(initiative.combatants.filter(c => c.sidekick).map(c => c.npcId));
+				const {present, helpers} = fighters(encounter, party.members, sidekicks);
+				const added = [...present.filter(m => !have.has(m.characterId)).map(m => newPlayer({name: m.name, characterId: m.characterId, initBonus: m.summary?.initiative || 0}, newItemId)), ...helpers.filter(x => !inList.has(x.id)).map(x => newSidekick(x, newItemId))];
 				const later = [];
 				const everybody = [...initiative.combatants, ...waitingOf(initiative)];
 				for (const m of monsters) {
@@ -329,7 +332,7 @@ function Planner ({party, onParty, npcsAt, drops, onDrop}) {
 
 	const card = encounter => {
 		const shown = open[encounter.id] ?? list.length === 1;
-		const {levels} = fighters(encounter, party.members);
+		const {levels, helpers} = fighters(encounter, party.members, sidekicks);
 		const monsters = encounter.monsters.map(m => withFacts(m, byKey, npcById));
 		const gone = monsters.filter(m => m.deleted);
 		const result = assess({levels, monsters, ruleset: party.ruleset, tables});
@@ -347,14 +350,14 @@ function Planner ({party, onParty, npcsAt, drops, onDrop}) {
 				<button type="button" className="btn btn-sm" aria-label={t("loot.deleteName", {name: encounter.name})} title={t("loot.deleteName", {name: encounter.name})} onClick={() => setRemoving(encounter)}><Icon name="trash" size={15} /></button>
 			</div>
 			{shown ? <div className="loot__body">
-				<Group encounter={encounter} party={party} save={change => save(encounter.id, change)} t={t} />
+				<Group encounter={encounter} party={party} sidekicks={sidekicks} save={change => save(encounter.id, change)} t={t} />
 				<Difficulty result={result} later={monsters.reduce((n, m) => n + (m.arrives ? m.count : 0), 0)} ruleset={party.ruleset} t={t} />
 				{monsters.length ? monsterTable(encounter, monsters) : null}
 				{gone.length ? <p className="small muted">{t("enc.deletedHint", {names: gone.map(m => m.name).join(", ")})}</p> : null}
 				<div className="row wrap enc__buttons">
 					<button type="button" className="btn btn-sm" onClick={() => setAdding(encounter.id)}>+ {t("enc.addMonster")}</button>
 					{canSuggest ? <button type="button" className="btn btn-sm" aria-expanded={suggest} onClick={() => setSuggesting({...suggesting, [encounter.id]: !suggest})}>{t("enc.suggest")}</button> : null}
-					{party.leveling?.mode === "xp" && result.xp && party.members.length ? <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setAward({xp: result.xp, share: true, absent: encounter.absent, guests: encounter.guests.length})}>{t("enc.giveXp")}</button> : null}
+					{party.leveling?.mode === "xp" && result.xp && party.members.length ? <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setAward({xp: result.xp, share: true, absent: encounter.absent, guests: encounter.guests.length + helpers.length})}>{t("enc.giveXp")}</button> : null}
 				</div>
 				{suggest ? <Suggestions entries={entries} levels={levels} party={party} tables={tables} hasMonsters={monsters.length > 0} onRead={setReading} t={t}
 					onUse={picked => save(encounter.id, () => ({monsters: picked.map(m => asRow(m, m.count))}))} /> : null}

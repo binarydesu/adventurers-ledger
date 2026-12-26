@@ -98,7 +98,7 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   computes all other values again, so a change of a score needs no other change. An NPC without `own` is from before these
   fields. It keeps its values, and the ones that differ from the computed ones count as overwritten.
 - An encounter and a combatant name an NPC with `npcId`, in the place of the key of a monster. Name, challenge rating, hit
-  points, armor class and bonus are copies. `redactInitiative` in `server/api.js` builds a combatant without a player field
+  points, armor class and bonus are copies. `server/initiative-view.js` builds a combatant without a player field
   by field for the players, so the id stays with the DM.
 - `shared/npc-names.js` has the name for the players (`playersName`). `shownTo` gives the name and the picture that the
   players get before and after the DM shows the real name (`revealed`). `maskName` takes the real name out of the texts of a
@@ -115,6 +115,16 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   without the class in the data. For a class that casts spells, a level also stores the numbers of cantrips, spells and slots,
   and the role with its ability and its spell lists. The list of the spells belongs to the sidekick and not to a level.
   `shared/npc-numbers.js` finds the texts with numbers that no such change touches.
+- `shared/sidekick-share.js` has what a party stores of a sidekick: whom the DM shares it with, and the hit points. Both
+  belong to the party, so a change of a player gives the NPC no new version. `playerCard` builds what a player gets, field
+  by field with `copyStat` of `shared/monster-stat.js`. The static edition reads the card with the same function again.
+  `server/sidekicks.js` asks for each answer and each live event who has access, and it stores the access nowhere else. A
+  new field of an NPC goes to no player until `copyStat` or the card names it.
+- A sidekick in the initiative is a combatant with `sidekick: true` and `npcId`. The list has only its place, its value and its
+  conditions. `server/initiative-view.js` takes the name, the hit points and the armor class from the card for each answer,
+  and the server does not take them from a list that the page sends. So the page of the DM changes the hit points at the
+  card, and the undo of such a step goes there too. A sidekick that stops to travel with the party stays in the fight as a
+  monster with its last values.
 - Source policies (allow list or block list) and the ruleset (2014 or 2024) filter every option list.
 
 This separation makes the engine a candidate for reuse in other tools that read 5etools data.

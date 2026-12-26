@@ -21,7 +21,7 @@ const SYNC_MS = 400;
 /** The fields that the table may change here: the play state, and what the treasury gives and takes. */
 const FROM_TABLE = /^(state\.|inventory\/|order:inventory$|currency\/)/;
 /** The parts of a party that the pages can show without the table, as they were last. */
-const VIEWS = ["/treasury", "/log", "/notes", "/clocks", "/initiative"];
+const VIEWS = ["/treasury", "/log", "/notes", "/clocks", "/sidekicks", "/initiative"];
 /** The tables that do not know yet that a character left. */
 const LEFT = "left0000";
 const LEAVE_MS = 5000;
@@ -585,6 +585,9 @@ export class Tables {
 			// For example a level that is open now. This browser checks it too.
 			if (event === "party") await this.#keepParty(partyId, (await this.ask(partyId, "GET", `/api/parties/${partyId}`)).party);
 			const checked = readEvent(event, data);
+			// This browser keeps no copy of a sidekick that the DM does not share any more.
+			const kept = event === "sidekicks" && checked?.op === "delete" ? (await this.#table(partyId)).views?.["/sidekicks"] : null;
+			if (kept) await this.#keepView(partyId, "/sidekicks", {...kept, sidekicks: kept.sidekicks.filter(x => x.id !== checked.id)});
 			if (checked) this.live.page(partyId, event, checked);
 		} catch { /* the party is gone in the meantime, or the event is not one of this app */ }
 	}
