@@ -4585,6 +4585,81 @@ test("actions: the main tab lists what the features give, and the player hides r
 	await page.setViewportSize({width: 1280, height: 720});
 });
 
+test("actions: the switches for this turn clear with the button and with the own turn of a fight", async ({browser}) => {
+	const call = (p, url, body, method = "POST") => p.evaluate(async ([u, b, m]) => (await fetch(u, {method: m, headers: {"Content-Type": "application/json", "X-Requested-With": "ledger"}, body: b && JSON.stringify(b)})).json(), [url, body, method]);
+	const {party} = await call(page, "/api/parties", {name: "Turn takers", ruleset: "2024"});
+	const {tempPassword} = await call(page, "/api/admin/users", {username: "turntaker"});
+	const context = await browser.newContext();
+	const p = await context.newPage();
+	await p.goto("/#/");
+	await call(p, "/api/login", {username: "turntaker", password: tempPassword});
+	await call(p, "/api/account/password", {current: tempPassword, next: "turntaker has a long passphrase"});
+	const {character} = await call(p, "/api/characters", {data: {...newCharacter({ruleset: "2024", name: "Tess Turn"}), species: {key: "forkling; ember legacy|tst"}, levels: [1, 2].map(() => ({class: "fighter|tst", hp: null}))}});
+	await p.goto(`/#/c/${character.id}/sheet`);
+	await p.reload();
+
+	// Without a party: the mouse and the keyboard set them, they stay after a reload, and only the button clears them.
+	const box = p.locator(".actions-panel");
+	const set = box.getByRole("group", {name: "Used this turn"});
+	const used = async () => (await set.getByRole("button", {pressed: true}).allTextContents()).map(text => text.trim());
+	await expect(set.getByRole("button")).toHaveText(["Action", "Bonus Action", "Reaction"]);
+	await set.getByRole("button", {name: "Action", exact: true}).click();
+	await set.getByRole("button", {name: "Reaction"}).focus();
+	await p.keyboard.press("Space");
+	await expect.poll(used).toEqual(["Action", "Reaction"]);
+	await p.reload();
+	await expect.poll(used).toEqual(["Action", "Reaction"]);
+	// A used action does not lock its rows, and the character itself does not change.
+	await expect(box.locator(".action-cols button:disabled")).toHaveCount(0);
+	expect((await call(p, `/api/characters/${character.id}`, undefined, "GET")).character.version).toBe(character.version);
+	await box.getByRole("button", {name: "New turn"}).click();
+	await expect.poll(used).toEqual([]);
+
+	// With a fight: the turn of somebody else changes nothing, the own turn clears them at once.
+	await call(p, "/api/parties/join", {code: party.inviteCode, characterId: character.id});
+	const hero = {id: "aaaaaaaaaaaaaaaa", kind: "pc", name: "Tess Turn", characterId: character.id, init: 10};
+	const wolf = {id: "bbbbbbbbbbbbbbbb", kind: "npc", name: "Grey", init: 20};
+	const fight = (round, turn, ...combatants) => call(page, `/api/parties/${party.id}/initiative`, {initiative: {started: true, round, turn, combatants}}, "PUT");
+	await p.reload();
+	await expect(p.getByRole("link", {name: "Party: Turn takers"})).toBeVisible();
+	await set.getByRole("button", {name: "Reaction"}).click();
+	await fight(1, 0, wolf, hero);
+	await p.waitForTimeout(500);
+	expect(await used()).toEqual(["Reaction"]);
+	await fight(1, 1, wolf, hero);
+	await expect.poll(used).toEqual([]);
+	await set.getByRole("button", {name: "Bonus Action"}).click();
+	await fight(2, 0, wolf, hero);
+	await p.waitForTimeout(500);
+	expect(await used()).toEqual(["Bonus Action"]);
+	// The own turn begins while the sheet is closed.
+	await p.goto("/#/");
+	await expect(p.locator(".card", {hasText: "Tess Turn"})).toBeVisible();
+	await fight(2, 1, wolf, hero);
+	await p.goto(`/#/c/${character.id}/sheet`);
+	await expect(set).toBeVisible();
+	await expect.poll(used).toEqual([]);
+	// The last one in the fight: each round is a new turn.
+	await fight(2, 0, hero);
+	await p.waitForTimeout(500);
+	await set.getByRole("button", {name: "Action", exact: true}).click();
+	await expect.poll(used).toEqual(["Action"]);
+	await fight(3, 0, hero);
+	await expect.poll(used).toEqual([]);
+
+	// On a phone, the switches are large enough and nothing scrolls sideways.
+	await p.setViewportSize({width: 390, height: 844});
+	for (const button of await box.locator(".actions-used button").all()) expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(24);
+	expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+	// The DM only reads this sheet.
+	await page.goto(`/#/c/${character.id}/sheet`);
+	await expect(page.locator(".sheet-name")).toHaveText("Tess Turn");
+	await expect(page.locator(".actions-panel")).toBeVisible();
+	await expect(page.locator(".actions-used")).toHaveCount(0);
+	await context.close();
+});
+
 test("actions: standard actions, quick spells with their cast button, spells of items and shared counters", async () => {
 	await importCharacter(priestCharacter("Action Priest"));
 	await page.getByRole("tab", {name: "Main"}).click();

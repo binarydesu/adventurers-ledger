@@ -10,6 +10,7 @@ import {newCharacterId} from "../lib/new-character.js";
 import {BlockedParts} from "../components/BlockedParts.jsx";
 import {SaveConflicts} from "../components/SaveConflicts.jsx";
 import {usePartyEvents} from "../lib/live.js";
+import {useUsedActions} from "../lib/used-actions.js";
 import {XpLine, isGated} from "../components/Levels.jsx";
 import {countedXp} from "@shared/leveling.js";
 import {Spinner, SourceBadge, DieIcon, Icon, IntField, Pips, Bonus} from "../components/ui.jsx";
@@ -664,6 +665,7 @@ export function SheetPage ({id}) {
 		return () => setRollTarget(null);
 	}, [C.doc?.id, C.doc?.partyId, C.party?.name, C.doc?.data?.name, setRollTarget]);
 
+	const usedActions = useUsedActions(id, C.readOnly ? null : C.doc?.partyId);
 	const partySignal = usePartySignal(id, C.party);
 	usePartyEvents(C.doc?.partyId, {
 		signal: partySignal.receive,
@@ -817,7 +819,7 @@ export function SheetPage ({id}) {
 					<WildShapePanel char={{...char, state: st}} result={result} setState={setState} roll={opts => roll({tags: [opts.kind], ...opts})} modeOf={modeOf} canEditState={C.canEditState} sources={{policy: C.policy, inParty: Boolean(C.party)}} />
 					<FavoritesPanel char={{...char, state: st}} sheet={sheet} result={result} idx={idx} attacks={attacks} rollSkill={rollSkill} change={readOnly ? null : change} setState={setState} canEditState={C.canEditState} roll={roll} modeOf={modeOf} />
 					<AttacksPanel sheet={sheet} roll={roll} t={t} idx={idx} features={result.features} attacks={attacks} change={readOnly ? null : change} />
-					<ActionsPanel char={{...char, state: st}} sheet={sheet} features={result.features} update={readOnly ? null : update} setState={setState} canEditState={C.canEditState} roll={roll} modeOf={modeOf} idx={idx} />
+					<ActionsPanel char={{...char, state: st}} sheet={sheet} features={result.features} update={readOnly ? null : update} setState={setState} canEditState={C.canEditState} turn={readOnly ? null : usedActions} roll={roll} modeOf={modeOf} idx={idx} />
 					<EffectsPanel char={{...char, state: st}} sheet={sheet} update={readOnly ? null : update} setState={C.canEditState ? setState : null} />
 					<ResourcesPanel char={char} sheet={sheet} setState={setState} t={t} features={result.features} idx={idx} />
 					<ConditionsPanel char={char} sheet={sheet} setState={setState} t={t} idx={idx} />

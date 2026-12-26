@@ -19,6 +19,7 @@
 - More filters for spells: range, area style, spell attack, ability check, class, creature types, and the group "Components & miscellaneous".
 - More filters for items, feats and class options: damage dice, benefits, and the kind of prerequisite.
 - On the page "Initiative", a click on the name of a monster opens its stat block. Only the DM has this. A monster that you typed by hand has no stat block.
+- The box "Actions" on the sheet has a switch for the action, the bonus action and the reaction. It shows what you used in this turn. "New turn" clears all three. In a fight of the party, they clear when your turn starts. The switches stay in the browser tab, so the DM and the other players do not see them.
 
 **Changed**
 
