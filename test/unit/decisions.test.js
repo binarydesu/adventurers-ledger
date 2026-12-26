@@ -335,6 +335,26 @@ test("the same increase for each ability of the list leaves nothing to choose", 
 	assert.equal(decision(evaluate(fighter5(), idx), "bg:ability").fixed, null, "+2/+1 is a choice");
 });
 
+test("known: a choice marks what the character has from somewhere else, and an answer that gives nothing new", () => {
+	const race = {name: "Babbler", source: "TST", size: ["M"], speed: 30, languageProficiencies: [{elvish: true, anyStandard: 1}], skillProficiencies: [{arcana: true, any: 1}], entries: []};
+	const few = {...race, name: "Mimic", languageProficiencies: [{choose: {from: ["common", "elvish"], count: 1}, elvish: true}]};
+	const own = {...idx, races: new Map(idx.races).set("babbler|tst", race).set("mimic|tst", few)};
+	const marks = (choices, species = "babbler|tst") => {
+		const res = evaluate({...newCharacter({ruleset: "2024", name: "Polyglot"}), species: {key: species}, choices}, own);
+		return (id, key) => (res.choices.find(c => c.id === id)[key] || []).map(k => [k.value, k.origin.type]);
+	};
+	const SPECIES = "species:language:0";
+	const fresh = marks({});
+	assert.deepEqual([fresh(SPECIES, "known"), fresh("origin:languages", "known"), fresh("species:skill:0", "known")], [[["common", "rules"], ["elvish", "species"]], [["common", "rules"], ["elvish", "species"]], [["arcana", "species"]]].map(m => m.sort()));
+	// An answer of one choice is known in the other one, but not in its own.
+	const one = marks({[SPECIES]: ["dwarvish"]});
+	assert.deepEqual([one(SPECIES, "known").length, one("origin:languages", "known").map(([v]) => v).sort()], [2, ["common", "dwarvish", "elvish"]]);
+	// An answer from before stays an answer, and the later one is the one to change.
+	const both = marks({[SPECIES]: ["dwarvish"], "origin:languages": ["dwarvish", "elvish"]});
+	assert.deepEqual([both(SPECIES, "twice"), both("origin:languages", "twice").sort(), both("origin:languages", "known")], [[], [["dwarvish", "species"], ["elvish", "species"]], [["common", "rules"]]]);
+	assert.deepEqual(marks({}, "mimic|tst")(SPECIES, "known"), [], "with nothing new to choose, every option stays open");
+});
+
 test("fill: a random language is one that the character does not have", () => {
 	const own = {...idx, races: new Map(idx.races).set("babbler|tst", {name: "Babbler", source: "TST", size: ["M"], speed: 30, languageProficiencies: [{elvish: true, anyStandard: 1}], entries: []})};
 	const char = {...newCharacter({ruleset: "2024", name: "Polyglot"}), species: {key: "babbler|tst"}, background: {key: "sentinel|tst"}};

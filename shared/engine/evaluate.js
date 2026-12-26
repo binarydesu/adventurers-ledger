@@ -108,6 +108,7 @@ export class Evaluation {
 		this.spellGrants = [];
 		this.listSpells = new Map();
 		this.prof = {skills: new Map(), saves: new Set(), armor: new Set(), weapons: new Set(), weaponNames: new Set(), weaponFilters: [], tools: new Set(), languages: new Set()};
+		this.gained = new Map(); // "language:elvish" -> [{id, origin}], see gain
 		this.variants = opts.sourcePolicy?.variants || {}; // of the party, see shared/variants.js
 		this.skills = skillsOf(this.char, idx?.skills, this.variants.skills);
 		this.more = moreAbilities(this.variants); // Honor and Sanity
@@ -152,7 +153,8 @@ export class Evaluation {
 	/**
 	 * Register a choice and return its validated value (or null when unset/invalid).
 	 * def: {id, type, labelKey, params?, origin, count?, options?, spec?, fallback?, fixed?}. The fallback counts while nothing
-	 * is stored. `fixed` is the only possible answer: it counts in any case.
+	 * is stored. `fixed` is the only possible answer: it counts in any case. `given` are options that every character has,
+	 * so they are never an answer.
 	 */
 	choose (def) {
 		const {fallback, ...shown} = def;
@@ -166,9 +168,10 @@ export class Evaluation {
 			case "pick": {
 				const count = def.count ?? 1;
 				const now = currentName(def.options);
-				const arr = Array.isArray(raw) ? [...new Set(raw.map(prim).map(now))].filter(v => v != null && optionValues.has(v)).slice(0, count) : [];
+				const given = def.given || [];
+				const arr = Array.isArray(raw) ? [...new Set(raw.map(prim).map(now))].filter(v => v != null && optionValues.has(v) && !given.includes(v)).slice(0, count) : [];
 				value = arr;
-				missing = arr.length < Math.min(count, def.options.length);
+				missing = arr.length < Math.min(count, def.options.length - given.length);
 				break;
 			}
 			case "alt":
@@ -543,6 +546,40 @@ export class Evaluation {
 		});
 	}
 
+	/** Note where a skill, a tool or a language comes from. `from`: {id, origin}, with the id of the Choice, if one gives it. */
+	gain (kind, name, from = {}) {
+		const key = `${kind}:${name}`;
+		if (!this.gained.has(key)) this.gained.set(key, []);
+		this.gained.get(key).push(from);
+	}
+
+	/**
+	 * Mark in each Choice of skills, tools and languages what the character has from somewhere else. `known` has the
+	 * options that would give nothing new. `twice` has those that are an answer already. Both: [{value, origin}]. A
+	 * Choice with too few other options has no marks, so the player can still answer it.
+	 */
+	markKnown () {
+		const place = new Map(this.choices.map((c, i) => [c.id, i]));
+		this.choices.forEach((c, i) => {
+			if (c.type !== "pick" || !GAIN_KINDS.has(c.labelKey)) return;
+			const elsewhere = new Map();
+			for (const {value} of c.options) {
+				const from = (this.gained.get(gainKey(c, value)) || []).filter(g => g.id !== c.id);
+				if (from.length) elsewhere.set(value, from);
+			}
+			const enough = c.options.length - elsewhere.size >= (c.count || 1);
+			const marks = [...elsewhere].filter(([value]) => enough || c.given?.includes(value));
+			const known = marks.filter(([value]) => !c.value.includes(value)).map(([value, from]) => ({value, origin: from[0].origin || null}));
+			// Of two Choices with the same answer, the later one is the one to change.
+			const twice = marks.filter(([value]) => c.value.includes(value)).flatMap(([value, from]) => {
+				const first = from.find(g => !g.id || place.get(g.id) < i);
+				return first ? [{value, origin: first.origin || null}] : [];
+			});
+			if (known.length) c.known = known;
+			if (twice.length) c.twice = twice;
+		});
+	}
+
 	addSkill (name, level = 1) {
 		const skill = this.skills.find(name);
 		if (!skill) return;
@@ -563,7 +600,7 @@ export class Evaluation {
 			obj = arr[i];
 		}
 		if (!obj || typeof obj !== "object") return;
-		const grant = v => this.grantProficiency(kind, v);
+		const grant = v => this.grantProficiency(kind, v, {origin});
 		// What the variant of the party adds for a new character: skills of its class, and skills in the place of others.
 		const ofClass = kind === "skill" && idPrefix.endsWith(":class");
 		const swaps = ofClass || (kind === "skill" && origin?.type === "background") ? this.skills.swaps : [];
@@ -572,7 +609,7 @@ export class Evaluation {
 		const pick = (labelKey, count, options) => {
 			const id = `${idPrefix}:${kind}:${n++}`;
 			const val = this.choose({id, type: "pick", labelKey, params: {count}, count, options, origin});
-			(val || []).forEach(grant);
+			(val || []).forEach(v => this.grantProficiency(kind, v, {id, origin}));
 		};
 		for (const [k, v] of Object.entries(obj)) {
 			if (k === "choose") {
@@ -605,19 +642,22 @@ export class Evaluation {
 			} else if ((v === true || typeof v === "number") && kind === "skill" && this.skills.all(k).length !== 1 && this.skills.replaces(k)) {
 				// The variant of the party has no such skill. The player chooses among the ones in its place, or any other one.
 				const instead = this.skills.all(k);
-				(this.choose({id: `${idPrefix}:skill:instead:${slug(k)}`, type: "pick", labelKey: "choice.skills", params: {count: 1}, count: 1, options: this.skillOptions(instead.length ? instead : null), origin}) || []).forEach(grant);
+				const id = `${idPrefix}:skill:instead:${slug(k)}`;
+				(this.choose({id, type: "pick", labelKey: "choice.skills", params: {count: 1}, count: 1, options: this.skillOptions(instead.length ? instead : null), origin}) || []).forEach(v => this.grantProficiency(kind, v, {id, origin}));
 			} else if (v === true || typeof v === "number") {
 				const name = lc(k.split("|")[0]);
 				const instead = kind === "tool" ? this.skills.forTool(name) : swaps;
-				const [skill] = (instead.length && this.choose({id: `${idPrefix}:${kind}:swap:${slug(name)}`, type: "pick", labelKey: "choice.skillSwap", params: {name: displayName(name)}, count: 1, options: this.skillOptions(instead), optional: true, origin})) || [];
-				if (skill) this.addSkill(skill);
+				const id = `${idPrefix}:${kind}:swap:${slug(name)}`;
+				const [skill] = (instead.length && this.choose({id, type: "pick", labelKey: "choice.skillSwap", params: {name: displayName(name)}, count: 1, options: this.skillOptions(instead), optional: true, origin})) || [];
+				if (skill) this.grantProficiency("skill", skill, {id, origin});
 				else grant(k);
 			}
 		}
 	}
 
-	grantProficiency (kind, value) {
+	grantProficiency (kind, value, from) {
 		const v = lc(String(value).split("|")[0]);
+		if (["skill", "tool", "language"].includes(kind)) this.gain(kind, (kind === "skill" && this.skills.find(v)) || v, from);
 		switch (kind) {
 			case "skill": this.addSkill(v); break;
 			case "language": this.prof.languages.add(v); break;
@@ -644,10 +684,11 @@ export class Evaluation {
 				else if (f === "anyLanguage") options.push(...this.languageOptions().map(o => ({...o, value: `language:${o.value}`})));
 			}
 			const count = ch.count || 1;
-			const val = this.choose({id: `${idPrefix}:stl:${i}`, type: "pick", labelKey: "choice.skillToolLanguage", params: {count}, count, options, origin});
+			const id = `${idPrefix}:stl:${i}`;
+			const val = this.choose({id, type: "pick", labelKey: "choice.skillToolLanguage", params: {count}, count, options, origin});
 			for (const v of val || []) {
 				const [kind, name] = v.split(/:(.+)/);
-				this.grantProficiency(kind, name);
+				this.grantProficiency(kind, name, {id, origin});
 			}
 		});
 	}
@@ -1123,10 +1164,11 @@ export class Evaluation {
 	/** 2024 rules: every character knows Common plus two standard languages (PHB 2024, step 2). */
 	processCreationLanguages () {
 		if (this.ruleset !== "2024") return;
-		this.prof.languages.add("common");
-		const options = this.languageOptions("standard").filter(o => o.value !== "common");
-		const v = this.choose({id: "origin:languages", type: "pick", count: 2, params: {count: 2}, labelKey: "choice.language", origin: {type: "background", name: "Languages"}, options});
-		(v || []).forEach(l => this.prof.languages.add(l));
+		this.grantProficiency("language", "common", {origin: {type: "rules"}});
+		const [id, origin, options] = ["origin:languages", {type: "background", name: "Languages"}, this.languageOptions("standard")];
+		const given = options.filter(o => o.value === "common").map(o => o.value);
+		const v = this.choose({id, type: "pick", count: 2, params: {count: 2}, labelKey: "choice.language", origin, options, given});
+		(v || []).forEach(l => this.grantProficiency("language", l, {id, origin}));
 	}
 
 	processBackground () {
@@ -1278,7 +1320,7 @@ export class Evaluation {
 		if (sp.weaponProficiencies) this.applyProficiencies("weapon", sp.weaponProficiencies, `${P}:class`, origin);
 		else for (const w of sp.weapons || []) this.grantProficiency("weapon", stripTags(typeof w === "string" ? w : w?.proficiency || ""));
 		if (sp.toolProficiencies) this.applyProficiencies("tool", sp.toolProficiencies, `${P}:class`, origin);
-		else for (const t of sp.tools || []) this.grantProficiency("tool", stripTags(String(t)));
+		else for (const t of sp.tools || []) this.grantProficiency("tool", stripTags(String(t)), {origin});
 		if (sp.skills) this.applyProficiencies("skill", sp.skills, `${P}:class`, origin);
 	}
 
@@ -1300,7 +1342,7 @@ export class Evaluation {
 		if (g.weaponProficiencies) this.applyProficiencies("weapon", g.weaponProficiencies, `${P}:mc`, origin);
 		else for (const w of g.weapons || []) this.grantProficiency("weapon", stripTags(typeof w === "string" ? w : w?.proficiency || ""));
 		if (g.toolProficiencies) this.applyProficiencies("tool", g.toolProficiencies, `${P}:mc`, origin);
-		else for (const t of g.tools || []) this.grantProficiency("tool", stripTags(String(t)));
+		else for (const t of g.tools || []) this.grantProficiency("tool", stripTags(String(t)), {origin});
 		if (g.skills) this.applyProficiencies("skill", g.skills, `${P}:mc`, origin);
 	}
 
@@ -1671,6 +1713,7 @@ export class Evaluation {
 		this.addTextEffects();
 		this.computeProficiencyPools();
 		const sheet = this.computeSheet();
+		this.markKnown();
 		this.checkPrereqs(sheet);
 		// A Pool is open when it holds fewer values than its limit allows. Same flag as a Choice.
 		for (const p of this.pools) p.missing = !p.optional && p.value.length < Math.min(p.limit, p.options.length);
@@ -1801,7 +1844,7 @@ export class Evaluation {
 		for (const w of rule.weapons || []) this.grantProficiency("weapon", w);
 		for (const w of rule.weaponNames || []) this.prof.weaponNames.add(lc(w));
 		for (const t of rule.tools || []) this.grantProficiency("tool", t);
-		for (const sk of rule.skills || []) this.addSkill(sk, 1);
+		for (const sk of rule.skills || []) this.grantProficiency("skill", sk);
 		for (const sk of rule.expertise || []) this.addSkill(sk, 2);
 	}
 
@@ -2853,6 +2896,16 @@ export function describeProfObject (o) {
 		if (k === "all" && v?.fromFilter) return describeWeaponFilter(readWeaponFilter(v.fromFilter));
 		return displayName(k);
 	}).join(", ");
+}
+
+/** The Choices that give a skill, a tool or a language, and which of them. null: each value names its kind. */
+const GAIN_KINDS = new Map([["choice.skills", "skill"], ["choice.skillSwap", "skill"], ["choice.tool", "tool"], ["choice.language", "language"], ["choice.skillToolLanguage", null]]);
+
+/** What a value of such a Choice gives, such as "language:elvish". null for another Choice. */
+export function gainKey (choice, value) {
+	if (!GAIN_KINDS.has(choice.labelKey)) return null;
+	const kind = GAIN_KINDS.get(choice.labelKey);
+	return kind ? `${kind}:${value}` : String(value);
 }
 
 /** Convenience wrapper. */

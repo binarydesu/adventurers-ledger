@@ -272,7 +272,8 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .chips--one > .chip:not(.on) { border-color: var(--c-border-row); color: var(--c-muted); }
 html.night .chips--one > .chip:not(.on):not(:hover, :focus-visible) { color: #8c8c8c; } /* 4.7 to 1 on the page */
 .chips--one > .chip:not(.on):is(:hover, :focus-visible) { border-color: var(--c-link); color: var(--c-text); }
-.chip--granted { border-style: dashed; }
+/* The character has it from somewhere else. It is on, and the player cannot change it here. */
+.chip--granted, .chip--granted:disabled { opacity: 1; cursor: default; border-style: dashed; border-color: var(--c-link); background: var(--c-select); color: var(--c-text); }
 .ability-grid { display: grid; grid-template-columns: repeat(6, minmax(70px, 1fr)); gap: 6px; }
 .ability-box { border: 1px solid var(--c-border); border-radius: 4px; text-align: center; padding: 4px; background: var(--c-bg); }
 .ability-box .abbr { font-size: 11px; font-weight: 700; color: var(--c-muted); }

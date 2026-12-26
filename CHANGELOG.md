@@ -25,7 +25,8 @@
 - The button "1 open" in the bar is now "1 to do". It goes to the start of the list, not to its middle.
 - "Compare" puts the shown entry beside the selected one.
 - The way to increase the ability scores and the abilities are in one box. When "+1/+1/+1" leaves nothing to choose, the app fills it in.
-- A language choice has a part for each kind of language: standard, exotic (2014) or rare (2024), and homebrew. Each part names its book. When a part has languages of more than one book, each language names its own. Where the rules give only a standard language, the part of the exotic or rare ones says that you must ask the DM first. A random choice leaves these out. It takes a homebrew language only when your character has a class, species or background from the same book.
+- A language choice has a part for each kind of language: standard, exotic (2014) or rare (2024), and homebrew. Each part names the book that most of its languages come from. A language of another book names its own. Where the rules give only a standard language, the part of the exotic or rare ones says that you must ask the DM first. A random choice leaves these out. It takes a homebrew language only when your character has a class, species or background from the same book.
+- A choice of skills, tools or languages marks what your character already has from somewhere else, such as Common. You cannot choose it again, and a line says where it comes from.
 - When a species, class or feat gives a choice of spells without a name for each option, the options name the spells. Before, they were "Option 1" and "Option 2".
 - The button at the end of the filter window shows how many entries are left.
 - A filter group does not show when all entries of the list have the same value.
@@ -33,7 +34,7 @@
 
 **Fixed**
 
-- "Randomize" does not choose a language that your character has already.
+- "Randomize" does not choose a skill, tool or language that your character has already.
 - When you can choose only one option and have chosen it, the other options are pale. A click still changes to them.
 - The Monk of the 2024 rules did not get the choice of a tool or an instrument in the starting equipment.
 - The app reports a part of the starting equipment that it does not know. Before, it left this part out without a message.

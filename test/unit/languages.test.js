@@ -32,10 +32,11 @@ test("languages: a party that allows a setting book gets its languages", () => {
 	assert.ok(!languages(char({mode: "whitelist", list: ["TST"]})).includes("worldspeak"), "a source that is not on the list stays out");
 });
 
-test("languages: the choice never offers Common again or a secret language", () => {
+test("languages: Common is known and no possible answer, and the choice never offers a secret language", () => {
 	for (const policy of [{mode: "all", list: []}, {mode: "whitelist", list: ["TST", "TSW"]}]) {
 		const options = languages(char(policy));
-		assert.ok(!options.includes("common"));
+		const choice = evaluate({...char(policy), choices: {"origin:languages": ["common", "elvish"]}}, idx).choices.find(d => d.id === "origin:languages");
+		assert.deepEqual([choice.value, choice.missing, choice.known], [["elvish"], true, [{value: "common", origin: {type: "rules"}}]]);
 		assert.ok(!options.includes("thieves' cant") && !options.includes("druidic"));
 	}
 });

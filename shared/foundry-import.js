@@ -180,11 +180,12 @@ function fillFromFacts (char, idx, facts) {
 			if (!isPool && d.type !== "pick" && d.type !== "entity") continue;
 			const set = d.kind === "expertise" ? facts.expertise : d.kind === "mastery" && facts.mastery.size ? facts.mastery : d.id.endsWith(":prepared") ? facts.prepared : facts.names;
 			const have = new Set((Array.isArray(d.value) ? d.value : d.value != null ? [d.value] : []).map(String));
-			// A feat that a pick already grants cannot fill another Decision. A skill that is not yet proficient comes first.
+			// A feat that a pick already grants cannot fill another Decision. A skill, tool or language that
+			// the character does not have yet comes first.
 			const granted = new Set(res.features.filter(f => f.feat).map(f => norm(f.name)));
-			const held = o => (Object.hasOwn(res.sheet.skills, o.value) ? res.sheet.skills[o.value].prof > 0 : false);
+			const held = o => Boolean(d.known?.some(k => k.value === o.value)) || (Object.hasOwn(res.sheet.skills, o.value) && res.sheet.skills[o.value].prof > 0);
 			const matches = d.options
-				.filter(o => !have.has(String(o.value)) && (set.has(norm(o.label)) || set.has(norm(String(o.value).split(":").pop()))) && !(o.entity?.kind === "feat" && granted.has(norm(o.label))))
+				.filter(o => !have.has(String(o.value)) && !d.given?.includes(o.value) && (set.has(norm(o.label)) || set.has(norm(String(o.value).split(":").pop()))) && !(o.entity?.kind === "feat" && granted.has(norm(o.label))))
 				.sort((a, b) => Number(held(a)) - Number(held(b)))
 				.map(o => o.value);
 			const room = d.type === "entity" ? 1 : Math.max(0, (isPool ? d.limit : d.count ?? 1) - have.size);
