@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+**In short**
+
+- On a phone, the message that your characters are only in this browser is half as high.
+
+**Changed**
+
+- On a phone, the box about the characters in the browser shows one sentence, the date of the last file and the two buttons. The button "Details" shows the rest. A wide window shows the full text as before. This is in the static edition and in the hosted edition.
+
 ## 0.7.1 (2026-12-25)
 
 **In short**

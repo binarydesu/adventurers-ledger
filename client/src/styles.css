@@ -125,6 +125,16 @@ html.night .field-error { color: #ff8a80; }
 .mb { margin-bottom: 10px; }
 
 .alert { padding: 8px 12px; border: 1px solid; border-radius: 4px; margin-bottom: 10px; }
+.local-backup__text { flex: 1 1 260px; }
+.local-backup__more { display: none; }
+@media (max-width: 600px) {
+	.local-backup { padding: 6px 10px; gap: 6px; font-size: 13px; }
+	.local-backup__text { flex-basis: 100%; }
+	.local-backup__more { display: inline-block; padding: 6px; margin: -6px; font-size: inherit; }
+	.local-backup__details:not(.open) { display: none; }
+	.local-backup__details { display: block; margin-top: 4px; }
+	.local-backup .btn { flex: 1 1 auto; justify-content: center; }
+}
 .alert-info { color: #31708f; background: #d9edf7; border-color: #bce8f1; }
 .alert-warning { color: #8a6d3b; background: #fcf8e3; border-color: #faebcc; }
 .alert-danger { color: #a94442; background: #f2dede; border-color: #ebccd1; }

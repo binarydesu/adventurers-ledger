@@ -22,6 +22,7 @@ export function LocalBackup ({canSave, onRestored, onCharacter}) {
 	const [savedAt, setSavedAt] = useState(() => storage.get(SAVED_AT));
 	const [hasParty, setHasParty] = useState(false);
 	const [rejoin, setRejoin] = useState(false); // the file added a party
+	const [open, setOpen] = useState(false);
 	const fileRef = useRef(null);
 	const hasContent = canSave || hasParty;
 	const look = () => countOwnParties().then(n => setHasParty(n > 0), () => {});
@@ -60,8 +61,13 @@ export function LocalBackup ({canSave, onRestored, onCharacter}) {
 		look();
 		return onRestored();
 	};
-	return <><div className="alert alert-info row" data-testid="local-backup">
-		<span className="grow" style={{flexBasis: 260}}>{t("local.note")}{HOSTED ? <> {t("source.safari")}{hasContent ? <> <b>{savedAt ? t("source.savedAt", {day: savedAt}) : t("source.savedNever")}</b></> : null}</> : null}</span>
+	return <><div className="alert alert-info row local-backup" data-testid="local-backup">
+		<span className="local-backup__text">
+			{t("local.note")}{HOSTED && hasContent ? <> <b>{savedAt ? t("source.savedAt", {day: savedAt}) : t("source.savedNever")}</b></> : null}
+			{/* A phone shows the rest only after a tap: the box is above the characters. */}
+			{" "}<button type="button" className="btn-link local-backup__more" aria-expanded={open} onClick={() => setOpen(!open)}>{t("common.details")}</button>
+			<span className={`local-backup__details${open ? " open" : ""}`}>{t("local.noteMore")}{HOSTED ? <> {t("source.safari")}</> : null}</span>
+		</span>
 		<button type="button" className="btn btn-sm" disabled={busy || !hasContent} onClick={() => run(save)}><Icon name="download" size={16} /> {t("local.save")}</button>
 		<button type="button" className="btn btn-sm" disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="upload" size={16} /> {t("local.restore")}</button>
 		<input ref={fileRef} type="file" accept="application/json,.json" className="hidden" aria-label={t("local.restore")} onChange={e => {
