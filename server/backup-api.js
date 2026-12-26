@@ -41,7 +41,7 @@ export function registerBackupApi (router, deps) {
 		const includePasswords = ctx.url.searchParams.get("passwords") === "1";
 		const {buffer, counts} = await backup.create({includePasswords});
 		const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*$/, "").replace("T", "-");
-		console.log(`[audit] backup downloaded by "${admin.username}" (${counts.users} users, ${counts.characters} characters, ${counts.parties} parties, ${counts.homebrew} homebrew, ${counts.rollTables} roll tables, password hashes ${includePasswords ? "included" : "excluded"})`);
+		console.log(`[audit] backup downloaded by "${admin.username}" (${counts.users} users, ${counts.characters} characters, ${counts.parties} parties, ${counts.homebrew} homebrew, ${counts.npcs} NPCs, ${counts.rollTables} roll tables, password hashes ${includePasswords ? "included" : "excluded"})`);
 		ctx.res.writeHead(200, {
 			"Content-Type": "application/gzip",
 			"Content-Disposition": `attachment; filename="ledger-backup-${stamp}.json.gz"`,

@@ -1,7 +1,7 @@
 // Backup and restore of the server data (admin only). Pure logic: the routes are in backup-api.js.
 //
 // A backup is one gzip-compressed JSON bundle. The bundle holds accounts, characters, parties,
-// homebrew, the roll tables of the DMs and the content policy. It never holds sessions, caches, the data source settings,
+// homebrew, the NPCs and the roll tables of the DMs and the content policy. It never holds sessions, caches, the data source settings,
 // the registration code, invite codes or the setup token. Password hashes are optional.
 // See docs/server/SECURITY.md ("Backup and restore") for the reasons.
 //

@@ -1,159 +1,10 @@
-// Compact stat blocks of monsters for companions and Wild Shape forms.
-// The data layer keeps one stat block per monster of the (policy-filtered) bestiary. Monster data is
-// untrusted (homebrew), so every value is type-checked, cut to a size limit and copied into plain objects.
+// The data layer keeps one stat block per monster of the (policy-filtered) bestiary (shared/monster-stat.js), and the
+// short list of all monsters for the monster browser. Monster data is untrusted (homebrew).
 
-import {DAMAGE_TYPES, stripTags, crToNumber, entKey} from "../../shared/util.js";
+import {ABILITIES, DAMAGE_TYPES, entKey} from "../../shared/util.js";
+import {MOVES, SIZE_NAMES, isObj, moveValue, num, text} from "../../shared/monster-stat.js";
 
-const SIZE_NAMES = {__proto__: null, T: "Tiny", S: "Small", M: "Medium", L: "Large", H: "Huge", G: "Gargantuan"};
-const MOVES = ["walk", "fly", "swim", "climb", "burrow"];
-const ABILS = ["str", "dex", "con", "int", "wis", "cha"];
-const ENTRY_TYPES = new Set(["entries", "list", "table", "item", "itemSub", "inset", "insetReadaloud", "quote", "cell", "section"]);
-const ENTRY_KEYS = ["type", "name", "entries", "items", "entry", "caption", "colLabels", "rows", "style"];
-
-export const STAT_LIMITS = Object.freeze({entryChars: 20000, string: 3000, items: 60, depth: 6, sections: 30});
-
-const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
-const text = (v, max = 300) => (typeof v === "string" ? stripTags(v).replace(/\s+/g, " ").trim().slice(0, max) : "");
-const num = (v, min, max) => (typeof v === "number" && Number.isFinite(v) ? Math.max(min, Math.min(max, Math.trunc(v))) : null);
-
-function moveValue (v) {
-	if (typeof v === "number") return Math.max(0, Math.min(999, Math.trunc(v)));
-	if (isObj(v) && typeof v.number === "number") return Math.max(0, Math.min(999, Math.trunc(v.number)));
-	return 0;
-}
-
-/** Speed of a monster as plain numbers: {walk, fly, swim, climb, burrow, hover}. Missing movement is 0. */
-export function speedNumbers (speed) {
-	const out = {walk: 0, fly: 0, swim: 0, climb: 0, burrow: 0, hover: false};
-	if (typeof speed === "number") {
-		out.walk = moveValue(speed);
-		return out;
-	}
-	if (!isObj(speed)) return out;
-	for (const k of MOVES) out[k] = moveValue(speed[k]);
-	out.hover = speed.canHover === true;
-	return out;
-}
-
-/** "30 ft., fly 60 ft. (hover)" */
-export function speedLine (sp) {
-	const parts = [];
-	if (sp.walk) parts.push(`${sp.walk} ft.`);
-	for (const k of MOVES.slice(1)) if (sp[k]) parts.push(`${k} ${sp[k]} ft.${k === "fly" && sp.hover ? " (hover)" : ""}`);
-	return parts.join(", ") || "0 ft.";
-}
-
-function sizeText (size) {
-	const list = Array.isArray(size) ? size : [size];
-	return list.filter(s => typeof s === "string").map(s => SIZE_NAMES[s] || text(s, 20)).join(" or ").slice(0, 60);
-}
-
-function typeText (type) {
-	if (typeof type === "string") return text(type, 40);
-	if (!isObj(type)) return "";
-	let base = "";
-	if (typeof type.type === "string") base = text(type.type, 40);
-	else if (isObj(type.type) && Array.isArray(type.type.choose)) base = type.type.choose.filter(s => typeof s === "string").map(s => text(s, 40)).join(" or ");
-	const tags = Array.isArray(type.tags) ? type.tags.map(t => (typeof t === "string" ? text(t, 30) : text(t?.tag, 30))).filter(Boolean) : [];
-	return `${base}${tags.length ? ` (${tags.join(", ")})` : ""}`.slice(0, 100);
-}
-
-/** Armor class: a number for the first entry, and the text of all entries. */
-function armorClass (ac) {
-	if (!Array.isArray(ac) || !ac.length) return {value: null, text: ""};
-	let value = null;
-	const parts = [];
-	for (const a of ac.slice(0, 5)) {
-		if (typeof a === "number") {
-			if (value == null) value = a;
-			parts.push(String(a));
-		} else if (isObj(a)) {
-			if (typeof a.ac === "number") {
-				if (value == null) value = a.ac;
-				const from = Array.isArray(a.from) ? a.from.filter(s => typeof s === "string").map(s => text(s, 60)).join(", ") : "";
-				parts.push(`${a.ac}${from ? ` (${from})` : ""}${typeof a.condition === "string" ? ` ${text(a.condition, 60)}` : ""}`);
-			} else if (typeof a.special === "string") parts.push(text(a.special, 80));
-		}
-	}
-	return {value: value == null ? null : Math.max(0, Math.min(99, value)), text: parts.join(", ").slice(0, 200)};
-}
-
-/** Flatten a 5etools resist / immune / vulnerable list into one line. */
-function damageText (list, depth = 0) {
-	if (!Array.isArray(list) || depth > 3) return "";
-	const parts = [];
-	for (const x of list.slice(0, 30)) {
-		if (typeof x === "string") parts.push(text(x, 60));
-		else if (isObj(x)) {
-			for (const key of ["resist", "immune", "vulnerable", "conditionImmune"]) if (Array.isArray(x[key])) parts.push(damageText(x[key], depth + 1));
-			if (typeof x.note === "string") parts.push(text(x.note, 100));
-			if (typeof x.special === "string") parts.push(text(x.special, 100));
-		}
-	}
-	return parts.filter(Boolean).join(", ").slice(0, 400);
-}
-
-/** Copy entries with a size budget. Unknown entry types and keys are dropped. */
-function cleanEntries (node, budget, depth = 0) {
-	if (node == null || depth > STAT_LIMITS.depth || budget.chars <= 0) return null;
-	if (typeof node === "string") {
-		const s = node.slice(0, STAT_LIMITS.string);
-		budget.chars -= s.length;
-		return s;
-	}
-	if (typeof node === "number") return node;
-	if (Array.isArray(node)) {
-		const out = [];
-		for (const x of node.slice(0, STAT_LIMITS.items)) {
-			const c = cleanEntries(x, budget, depth + 1);
-			if (c != null) out.push(c);
-		}
-		return out;
-	}
-	if (!isObj(node) || typeof node.type !== "string" || !ENTRY_TYPES.has(node.type)) return null;
-	const out = {};
-	for (const k of ENTRY_KEYS) {
-		if (node[k] == null) continue;
-		const c = cleanEntries(node[k], budget, depth + 1);
-		if (c != null) out[k] = c;
-	}
-	return out;
-}
-
-function cleanSection (list, budget) {
-	if (!Array.isArray(list)) return [];
-	const out = [];
-	for (const x of list.slice(0, STAT_LIMITS.sections)) {
-		if (!isObj(x) || typeof x.name !== "string") continue;
-		const entries = cleanEntries(x.entries, budget);
-		out.push({name: text(x.name, 120), entries: Array.isArray(entries) ? entries : []});
-	}
-	return out;
-}
-
-/** Spellcasting blocks of a monster become trait entries (header text and spell lines). */
-function spellcastingTraits (list, budget) {
-	if (!Array.isArray(list)) return [];
-	const out = [];
-	for (const sc of list.slice(0, 5)) {
-		if (!isObj(sc)) continue;
-		const lines = [];
-		const names = arr => (Array.isArray(arr) ? arr.filter(s => typeof s === "string").slice(0, 40).join(", ") : "");
-		if (Array.isArray(sc.headerEntries)) for (const h of sc.headerEntries.slice(0, 5)) if (typeof h === "string") lines.push(h.slice(0, 1000));
-		if (names(sc.will)) lines.push(`At will: ${names(sc.will)}`);
-		if (isObj(sc.daily)) for (const [k, v] of Object.entries(sc.daily).slice(0, 10)) if (names(v)) lines.push(`${text(k, 6).replace(/e$/, "")}/day${k.endsWith("e") ? " each" : ""}: ${names(v)}`);
-		if (isObj(sc.spells)) {
-			for (const [lvl, v] of Object.entries(sc.spells).slice(0, 10)) {
-				const list2 = names(v?.spells);
-				if (list2) lines.push(`${lvl === "0" ? "Cantrips" : `Level ${text(lvl, 3)}`}${typeof v.slots === "number" ? ` (${v.slots} slots)` : ""}: ${list2}`);
-			}
-		}
-		if (!lines.length) continue;
-		const entries = cleanEntries(lines, budget);
-		out.push({name: text(sc.name || "Spellcasting", 120), entries: Array.isArray(entries) ? entries : []});
-	}
-	return out;
-}
+export {STAT_LIMITS, buildMonsterStat, speedLine, speedNumbers} from "../../shared/monster-stat.js";
 
 // --- The light list of the monster browser ------------------------------------------------------------
 
@@ -277,13 +128,13 @@ export function monsterTags (m) {
 		],
 		casting: coded(SPELL_CODES, m.spellcastingTags),
 		alignment: alignmentWords(m.alignment),
-		save: isObj(m.save) ? ABILS.filter(a => Object.hasOwn(m.save, a)) : [],
+		save: isObj(m.save) ? ABILITIES.filter(a => Object.hasOwn(m.save, a)) : [],
 		skill: isObj(m.skill) ? Object.keys(m.skill).slice(0, 30).filter(k => k !== "other").map(k => text(k, 40).toLowerCase()) : [],
 		sense: senseWords(m),
 		language: coded(LANGUAGE_CODES, m.languageTags),
 		damage: coded(DAMAGE_CODES, m.damageTags, m.damageTagsSpell, m.damageTagsLegendary),
 		condition: known(CONDITIONS, m.conditionInflict, m.conditionInflictSpell, m.conditionInflictLegendary),
-		forced: listOf([m.savingThrowForced, m.savingThrowForcedSpell, m.savingThrowForcedLegendary].flat()).map(v => (typeof v === "string" ? v.slice(0, 3).toLowerCase() : null)).filter(a => ABILS.includes(a)),
+		forced: listOf([m.savingThrowForced, m.savingThrowForcedSpell, m.savingThrowForcedLegendary].flat()).map(v => (typeof v === "string" ? v.slice(0, 3).toLowerCase() : null)).filter(a => ABILITIES.includes(a)),
 	};
 }
 
@@ -301,7 +152,7 @@ export function monsterListAnswer (index, raws) {
 		const k = row[7] || entKey(row[0], row[1]);
 		const m = byKey.get(k);
 		const speed = Math.max(0, ...MOVES.map(move => moveValue(m?.speed?.[move])));
-		const numbers = [num(m?.ac, 0, 99), num(m?.passive, 0, 99), speed, ...ABILS.map((a, i) => num(m?.abil?.[i], 0, 99) ?? 10)];
+		const numbers = [num(m?.ac, 0, 99), num(m?.passive, 0, 99), speed, ...ABILITIES.map((a, i) => num(m?.abil?.[i], 0, 99) ?? 10)];
 		const ids = new Set();
 		const raw = raws.get(k);
 		for (const [group, words] of Object.entries(raw ? monsterTags(raw) : {})) {
@@ -316,49 +167,4 @@ export function monsterListAnswer (index, raws) {
 		return [...numbers, ...ids];
 	});
 	return {monsters, tags: [...tags.keys()], details};
-}
-
-const pairs = (obj, max = 20) =>(isObj(obj) ? Object.entries(obj).slice(0, max).filter(([, v]) => typeof v === "string").map(([k, v]) => [text(k, 30), text(v, 20)]) : []);
-
-/** Stat block of one raw 5etools monster (already resolved for _copy). Returns null for unusable input. */
-export function buildMonsterStat (m, k) {
-	if (!isObj(m) || typeof m.name !== "string" || typeof m.source !== "string") return null;
-	const budget = {chars: STAT_LIMITS.entryChars};
-	const ac = armorClass(m.ac);
-	const speed = speedNumbers(m.speed);
-	const hp = isObj(m.hp) ? m.hp : {};
-	const abil = ABILS.map(a => num(m[a], 0, 99) ?? 10);
-	const traits = cleanSection(m.trait, budget).concat(spellcastingTraits(m.spellcasting, budget)).slice(0, STAT_LIMITS.sections);
-	const legendaryRaw = cleanSection(m.legendary, budget);
-	return {
-		k,
-		name: text(m.name, 120),
-		source: text(m.source, 40),
-		size: sizeText(m.size),
-		type: typeText(m.type),
-		cr: m.cr == null ? null : text(String(typeof m.cr === "object" ? m.cr.cr ?? "" : m.cr), 8),
-		crNum: crToNumber(m.cr),
-		ac: ac.value,
-		acText: ac.text,
-		hp: num(hp.average, 0, 99999),
-		hpFormula: typeof hp.formula === "string" ? text(hp.formula, 40) : null,
-		hpSpecial: typeof hp.special === "string" ? text(hp.special, 100) : null,
-		speed,
-		speedText: speedLine(speed),
-		abil,
-		saves: pairs(m.save),
-		skills: pairs(m.skill),
-		senses: Array.isArray(m.senses) ? m.senses.filter(s => typeof s === "string").slice(0, 10).map(s => text(s, 60)).join(", ") : "",
-		passive: num(m.passive, 0, 99),
-		languages: Array.isArray(m.languages) ? m.languages.filter(s => typeof s === "string").slice(0, 15).map(s => text(s, 60)).join(", ") : "",
-		resist: damageText(m.resist),
-		immune: damageText(m.immune),
-		vulnerable: damageText(m.vulnerable),
-		conditionImmune: damageText(m.conditionImmune),
-		traits,
-		actions: cleanSection(m.action, budget),
-		bonus: cleanSection(m.bonus, budget),
-		reactions: cleanSection(m.reaction, budget),
-		legendary: legendaryRaw,
-	};
 }

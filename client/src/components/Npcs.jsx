@@ -1,0 +1,99 @@
+// The NPCs of the DM on the page "Prepare": the list, the monster browser for a copy, and the form (NpcForm.jsx).
+// They belong to the DM and not to the party, so each party of this DM shows the same list.
+import {useEffect, useState} from "react";
+import {del, get, post} from "../lib/api.js";
+import {useApp} from "../lib/app.jsx";
+import {useT} from "../i18n/index.js";
+import {useSavedList} from "../lib/saved-list.js";
+import {nextName} from "../lib/npc-form.js";
+import {Confirm, Icon, Modal, Spinner} from "./ui.jsx";
+import {MonsterBrowser} from "./Companions.jsx";
+import {BrowserFavorites} from "./FavoritesPanel.jsx";
+import {NpcForm} from "./NpcForm.jsx";
+import {NPC_LIMITS, npcFromStat, statRuleset} from "@shared/npc.js";
+
+const LONG = 8; // from this number of NPCs, the list has a search
+
+export function Npcs ({active, party}) {
+	// The list loads when the DM opens the page for the first time.
+	const [seen, setSeen] = useState(active);
+	if (active && !seen) setSeen(true);
+	return seen || active ? <NpcList active={active} party={party} /> : null;
+}
+
+function NpcList ({active, party}) {
+	const t = useT();
+	const {toast, idx} = useApp();
+	const {list, latest, queue, reload} = useSavedList("/api/npcs", "npcs");
+	const [find, setFind] = useState("");
+	const [picking, setPicking] = useState(false);
+	const [form, setForm] = useState(null); // {npc: {id, version, data}}, without an id for a new one
+	const [busy, setBusy] = useState(false);
+	const [removing, setRemoving] = useState(null);
+	// A dialog of this page closes with the page. The form asks before that when it has changes.
+	useEffect(() => {
+		if (active) return;
+		setPicking(false);
+		setForm(null);
+	}, [active]);
+
+	const run = async job => {
+		setBusy(true);
+		try {
+			await job();
+		} catch (e) {
+			toast(e.message, "error");
+			reload();
+		} finally {
+			setBusy(false);
+		}
+	};
+	const open = id => run(async () => setForm(await get(`/api/npcs/${id}`)));
+	const copy = k => run(async () => {
+		const {monster} = await get(`/api/data/monster?k=${encodeURIComponent(k)}`);
+		const versions = [statRuleset(monster), idx?.sourceById.get(monster.source.toLowerCase())?.edition, party.ruleset];
+		setForm({npc: {id: null, version: 0, data: npcFromStat(monster, {ruleset: versions.find(x => ["2014", "2024"].includes(x))})}});
+		setPicking(false);
+	});
+	const duplicate = id => run(async () => {
+		const {npc} = await get(`/api/npcs/${id}`);
+		const name = nextName(npc.data.name, latest.current.map(x => x.name), NPC_LIMITS.name);
+		await queue(() => post("/api/npcs", {data: {...npc.data, name}}));
+	});
+
+	const words = find.toLowerCase().split(/\s+/).filter(Boolean);
+	const shown = (list || []).filter(x => words.every(w => `${x.name} ${x.type}`.toLowerCase().includes(w)));
+	return <section className="panel npcs" aria-label={t("npc.title")}>
+		<div className="panel__head"><h3 className="panel__title">{t("npc.title")}</h3><span className="grow" /><span className="pill">{t("loot.private")}</span></div>
+		<div className="panel__body">
+			<p className="small muted">{t("npc.intro")}</p>
+			<div className="row mb">
+				<button type="button" className="btn btn-sm btn-primary" disabled={!list || busy} onClick={() => setPicking(true)}>{t("npc.new")}</button>
+				{list?.length > LONG ? <input type="search" className="grow npcs__find" value={find} placeholder={t("npc.find")} aria-label={t("npc.find")} onChange={e => setFind(e.target.value)} /> : null}
+			</div>
+			{!list ? <p><Spinner label={t("common.loading")} /></p> : shown.length ? <table className="table npcs__table">
+				<colgroup><col /><col className="npcs__number" /><col className="npcs__number" /><col className="npcs__number" /><col className="npcs__tools" /></colgroup>
+				<thead><tr><th>{t("npc.one")}</th><th>{t("comp.cr")}</th><th>{t("comp.ac")}</th><th>{t("comp.hp")}</th><th /></tr></thead>
+				<tbody>{shown.map(x => <tr key={x.id}>
+					<td>
+						<button type="button" className="rd__ref" disabled={busy} aria-haspopup="dialog" onClick={() => open(x.id)}>{x.name}</button>
+						<span className="small muted npcs__type">{[x.size, x.type].filter(Boolean).join(" ")}{x.ruleset !== party.ruleset ? <> <span className="pill">{t("party.rules", {ruleset: x.ruleset})}</span></> : null}</span>
+					</td>
+					<td>{x.cr ?? "–"}</td><td>{x.ac ?? "–"}</td><td>{x.hp ?? "–"}</td>
+					<td><span className="npcs__buttons">
+						<button type="button" className="btn btn-sm" disabled={busy} aria-label={t("npc.duplicate", {name: x.name})} title={t("npc.duplicate", {name: x.name})} onClick={() => duplicate(x.id)}><Icon name="clone" size={15} /></button>
+						<button type="button" className="btn btn-sm" disabled={busy} aria-label={t("loot.deleteName", {name: x.name})} title={t("loot.deleteName", {name: x.name})} onClick={() => setRemoving(x)}><Icon name="trash" size={15} /></button>
+					</span></td>
+				</tr>)}</tbody>
+			</table> : <p className="small muted">{t(list.length ? "npc.noneFound" : "npc.empty")}</p>}
+		</div>
+		{active && picking ? <Modal title={t("npc.pickTitle")} onClose={() => setPicking(false)} variant="picker">
+			<BrowserFavorites storeKey="ledger.monsterFavorites"><MonsterBrowser favorites="monster" action={{label: () => t("npc.copy"), onClick: r => busy || copy(r.entry.k)}} /></BrowserFavorites>
+		</Modal> : null}
+		{active && form ? <NpcForm npc={form.npc} party={party} onClose={() => setForm(null)} onSaved={res => queue(() => res)} onGone={reload} /> : null}
+		{removing ? <Confirm message={t("npc.deleteConfirm", {name: removing.name})} onNo={() => setRemoving(null)} onYes={() => {
+			queue(() => del(`/api/npcs/${removing.id}`));
+			setRemoving(null);
+		}} /> : null}
+	</section>;
+}
