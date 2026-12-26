@@ -310,6 +310,11 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await expect(npc.getByLabel("Name", {exact: true})).toHaveValue(monster);
 		await npc.getByLabel("Name for players").fill("A stranger in the long gray cloak of the northern road wardens");
 		await check("NPC, form");
+		await npc.getByRole("button", {name: "Choose a monster"}).click();
+		const pictures = page.getByRole("dialog", {name: /^Picture: choose/});
+		await expect(pictures.locator("tbody tr").first()).toBeVisible();
+		await check("NPC, choose a picture");
+		await page.keyboard.press("Escape");
 		for (const entry of ["Nimbleness", "Scimitar"]) {
 			await npc.getByRole("button", {name: new RegExp(`^${entry}`)}).click();
 			await check(`NPC, ${entry}`);

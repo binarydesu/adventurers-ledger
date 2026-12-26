@@ -12,6 +12,7 @@ import {allowedMonsters, npcType} from "../lib/monster-list.js";
 import {Confirm, DieIcon, Icon, Modal, Spinner} from "./ui.jsx";
 import {MonsterBrowser, useMonsterList} from "./Companions.jsx";
 import {MonsterModal} from "./MonsterStat.jsx";
+import {useTokens} from "./Token.jsx";
 import {BrowserFavorites} from "./FavoritesPanel.jsx";
 import {LootGenerator} from "./LootGenerator.jsx";
 import {assess, carriesTreasure, suggestEncounters, suggestionPool, xpTable, DIFFICULTIES, SHAPES} from "@shared/engine/encounter.js";
@@ -201,6 +202,7 @@ export function Encounters ({active, ...props}) {
 function Planner ({party, onParty, npcsAt, drops, onDrop}) {
 	const t = useT();
 	const {toast, idx} = useApp();
+	const tokenOf = useTokens();
 	const base = `/api/parties/${party.id}/encounters`;
 	const {list, latest, queue, reload} = useSavedList(base, "encounters");
 	const {list: npcs, reload: reloadNpcs} = useSavedList("/api/npcs", "npcs");
@@ -311,7 +313,7 @@ function Planner ({party, onParty, npcsAt, drops, onDrop}) {
 			const xp = xpTable(tables)(m.cr);
 			const id = monsterId(m);
 			return <tr key={id}>
-				<td>{monsterName(m)} {m.npcId ? <span className="pill">{t("npc.one")}</span> : m.entry ? null : <span className="small muted">{t("enc.gone")}</span>} {m.deleted ? <span className="pill pill--warn">{t("enc.deleted")}</span> : null}</td>
+				<td><span className="with-token">{tokenOf(m.npc?.token)}<span>{monsterName(m)} {m.npcId ? <span className="pill">{t("npc.one")}</span> : m.entry ? null : <span className="small muted">{t("enc.gone")}</span>} {m.deleted ? <span className="pill pill--warn">{t("enc.deleted")}</span> : null}</span></span></td>
 				<td className="enc-monsters__cr">{m.cr ?? "–"}</td>
 				<td className="enc-monsters__xp">{xp == null ? "–" : (xp * m.count).toLocaleString()}</td>
 				<td className="enc-monsters__arrives"><ArrivalField value={m.arrives} name={m.name} onSave={arrives => save(encounter.id, x => ({monsters: x.monsters.map(y => (monsterId(y) === id ? {...y, arrives} : y))}))} t={t} /></td>

@@ -1,7 +1,6 @@
 // Initiative tracker for a table with real dice, for an online game, and for both at once. Every value can be typed.
 // A die button rolls a value in the app instead. The game master runs the list. The players see a redacted live view
 // and can send their own value.
-import {DataImage} from "../components/DataImage.jsx";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {get, put, post, storage} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
@@ -17,6 +16,7 @@ import {navigate} from "../lib/router.js";
 import {Confirm, DieIcon, Icon, Modal, SavedNumber, Spinner} from "../components/ui.jsx";
 import {HpField} from "../components/HpField.jsx";
 import {MonsterModal} from "../components/MonsterStat.jsx";
+import {Token} from "../components/Token.jsx";
 import {ConditionLabels, ConditionsDialog} from "../components/Conditions.jsx";
 import {rollDice, d20Expr} from "@shared/dice.js";
 import {fmtMod} from "@shared/util.js";
@@ -39,10 +39,6 @@ const bonusOf = (party, c, member) => (member ? memberInitiative(party, member) 
 function Conditions ({c, member}) {
 	if (!c.characterId) return <ConditionLabels value={c.conditions} who={c.name} />;
 	return member ? <ConditionLabels value={member.state?.conditions} exhaustion={member.state?.exhaustion} who={c.name} /> : null;
-}
-
-function Token ({path}) {
-	return path ? <DataImage className="token" path={path} /> : null;
 }
 
 /** The typed value of one combatant. It counts on Enter and when the field loses the focus, so that the row does not move while the user types. */

@@ -98,6 +98,8 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - `shared/npc-names.js` has the name for the players (`playersName`). `shownTo` gives the name and the picture that the
   players get before and after the DM shows the real name (`revealed`). `maskName` takes the real name out of the texts of a
   roll. The page of the DM does this before it sends the roll, because the server does not know which NPC rolls.
+- The picture of an NPC (`token`) is the path of a picture of the data. `parseNpc` checks it with `IMAGE_PATH_RE` of
+  `shared/util.js`, as every other picture.
 - Source policies (allow list or block list) and the ruleset (2014 or 2024) filter every option list.
 
 This separation makes the engine a candidate for reuse in other tools that read 5etools data.

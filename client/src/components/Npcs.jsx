@@ -10,6 +10,8 @@ import {Confirm, Icon, Modal, Spinner} from "./ui.jsx";
 import {MonsterBrowser} from "./Companions.jsx";
 import {BrowserFavorites} from "./FavoritesPanel.jsx";
 import {NpcForm} from "./NpcForm.jsx";
+import {monsterPicture} from "./NpcPicture.jsx";
+import {useTokens} from "./Token.jsx";
 import {NPC_LIMITS, npcFromStat, statRuleset} from "@shared/npc.js";
 
 const LONG = 8; // from this number of NPCs, the list has a search
@@ -25,6 +27,7 @@ export function Npcs ({active, party, onChange}) {
 function NpcList ({active, party, onChange}) {
 	const t = useT();
 	const {toast, idx} = useApp();
+	const tokenOf = useTokens();
 	const {list, latest, queue, reload} = useSavedList("/api/npcs", "npcs", onChange);
 	const [find, setFind] = useState("");
 	const [picking, setPicking] = useState(false);
@@ -51,9 +54,9 @@ function NpcList ({active, party, onChange}) {
 	};
 	const open = id => run(async () => setForm(await get(`/api/npcs/${id}`)));
 	const copy = k => run(async () => {
-		const {monster} = await get(`/api/data/monster?k=${encodeURIComponent(k)}`);
+		const [{monster}, token] = await Promise.all([get(`/api/data/monster?k=${encodeURIComponent(k)}`), monsterPicture(k)]);
 		const versions = [statRuleset(monster), idx?.sourceById.get(monster.source.toLowerCase())?.edition, party.ruleset];
-		setForm({npc: {id: null, version: 0, data: npcFromStat(monster, {ruleset: versions.find(x => ["2014", "2024"].includes(x))})}});
+		setForm({npc: {id: null, version: 0, data: {...npcFromStat(monster, {ruleset: versions.find(x => ["2014", "2024"].includes(x))}), ...(token ? {token} : {})}}});
 		setPicking(false);
 	});
 	const duplicate = id => run(async () => {
@@ -79,11 +82,11 @@ function NpcList ({active, party, onChange}) {
 				<colgroup><col /><col className="npcs__number" /><col className="npcs__number" /><col className="npcs__number" /><col className="npcs__tools" /></colgroup>
 				<thead><tr><th>{t("npc.one")}</th><th>{t("comp.cr")}</th><th>{t("comp.ac")}</th><th>{t("comp.hp")}</th><th /></tr></thead>
 				<tbody>{shown.map(x => <tr key={x.id}>
-					<td>
+					<td><span className="with-token">{tokenOf(x.token)}<span>
 						<button type="button" className="rd__ref" disabled={busy} aria-haspopup="dialog" onClick={() => open(x.id)}>{x.name}</button>
 						<span className="small muted npcs__type">{[x.size, x.type].filter(Boolean).join(" ")}{x.ruleset !== party.ruleset ? <> <span className="pill">{t("party.rules", {ruleset: x.ruleset})}</span></> : null}</span>
 						{x.playersName ? <span className="small muted npcs__type">{t("init.playersSee", {name: x.playersName})}</span> : null}
-					</td>
+					</span></span></td>
 					<td>{x.cr ?? "–"}</td><td>{x.ac ?? "–"}</td><td>{x.hp ?? "–"}</td>
 					<td><span className="npcs__buttons">
 						<button type="button" className="btn btn-sm" disabled={busy} aria-label={t("npc.duplicate", {name: x.name})} title={t("npc.duplicate", {name: x.name})} onClick={() => duplicate(x.id)}><Icon name="clone" size={15} /></button>
