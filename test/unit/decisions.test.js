@@ -324,3 +324,13 @@ test("random starting equipment counts as starting equipment, so the builder can
 	assert.ok(Object.values(again.currency).every(v => !v));
 	assert.equal(equipmentMissing({...none, currency: {gp: 3}}, idx), false, "a character with money has made its choice");
 });
+
+test("the same increase for each ability of the list leaves nothing to choose", () => {
+	const c = fighter5();
+	c.choices["bg:ability:alt"] = 1; // "+1/+1/+1" on three abilities, with the answer to "+2/+1" still there
+	const three = evaluate(c, idx);
+	const {fixed, value, missing} = decision(three, "bg:ability");
+	assert.deepEqual([fixed, value, missing], [{str: 1, con: 1, wis: 1}, {str: 1, con: 1, wis: 1}, false]);
+	assert.equal(three.sheet.scores.wis, evaluate(fighter5(), idx).sheet.scores.wis + 1);
+	assert.equal(decision(evaluate(fighter5(), idx), "bg:ability").fixed, null, "+2/+1 is a choice");
+});

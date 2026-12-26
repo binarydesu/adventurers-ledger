@@ -151,11 +151,12 @@ export class Evaluation {
 
 	/**
 	 * Register a choice and return its validated value (or null when unset/invalid).
-	 * def: {id, type, labelKey, params?, origin, count?, options?, spec?, fallback?}. The fallback counts while nothing is stored.
+	 * def: {id, type, labelKey, params?, origin, count?, options?, spec?, fallback?, fixed?}. The fallback counts while nothing
+	 * is stored. `fixed` is the only possible answer: it counts in any case.
 	 */
 	choose (def) {
 		const {fallback, ...shown} = def;
-		const raw = this.stored(def.id) ?? fallback;
+		const raw = def.fixed ?? this.stored(def.id) ?? fallback;
 		let value = null;
 		let missing = true;
 		const optionValues = def.options ? new Set(def.options.map(o => String(o.value))) : null;
@@ -458,6 +459,16 @@ export class Evaluation {
 		return list.map(s => this.skillOption(s));
 	}
 
+	/** The sources that a character belongs to: its class, species and background, and the skill list of the party. */
+	ownSources () {
+		const keys = [this.char.species?.key, this.char.background?.key, ...(this.char.levels || []).map(l => l?.class)];
+		return new Set([...keys.map(k => lc(String(k ?? "").split("|")[1] ?? "")), lc(this.variants.skills || "")].filter(Boolean));
+	}
+
+	/**
+	 * The languages of a free choice. `more` marks those of a homebrew world that the character has nothing from: the
+	 * page shows them only on request, and a random choice leaves them out.
+	 */
 	languageOptions (kind) {
 		// Several books define the same language with different types (Sylvan is standard in GGR, rare in
 		// XPHB). The core book of the ruleset decides; otherwise the first definition counts.
@@ -466,6 +477,8 @@ export class Evaluation {
 		// only the core books and homebrew count. A party that allows a book on purpose gets its languages.
 		const explicit = (this.opts.sourcePolicy || this.char.sourcePolicy)?.mode === "whitelist";
 		const chosen = new Set(Object.values(this.char.choices || {}).flat());
+		const own = this.ownSources();
+		const near = new Set();
 		const byName = new Map();
 		for (const l of this.idx.languages.values()) {
 			if (!fitsRuleset(l, this.ruleset)) continue;
@@ -476,6 +489,7 @@ export class Evaluation {
 			// A core language without a type is the tongue of one kind of monster (Blink Dog, Otyugh). The language
 			// tables of the rules do not have it. A character that chose one before keeps it.
 			if (!l.type && group === "core" && !chosen.has(name) && !chosen.has(`language:${name}`)) continue;
+			if (explicit || group === "core" || own.has(lc(l.source))) near.add(name);
 			const prev = byName.get(name);
 			if (!prev || (lc(l.source) === core && lc(prev.source) !== core)) byName.set(name, l);
 		}
@@ -486,7 +500,7 @@ export class Evaluation {
 			if (kind === "exotic" && !["exotic", "rare"].includes(l.type)) continue;
 			out.push(name);
 		}
-		return out.sort().map(v => ({value: v, label: byName.get(v)?.name || displayName(v)}));
+		return out.sort().map(v => ({value: v, label: byName.get(v)?.name || displayName(v), ...(near.has(v) ? {} : {more: true, source: byName.get(v).source})}));
 	}
 
 	/**
@@ -616,7 +630,7 @@ export class Evaluation {
 			for (const f of ch.from || []) {
 				if (f === "anySkill") options.push(...this.skillOptions().map(o => ({...o, value: `skill:${o.value}`, ...(o.was ? {was: o.was.map(w => `skill:${w}`)} : {})})));
 				else if (f === "anyTool") options.push(...this.toolOptionList("any").map(o => ({value: `tool:${o.value}`, label: o.label})));
-				else if (f === "anyLanguage") options.push(...this.languageOptions().map(o => ({value: `language:${o.value}`, label: o.label})));
+				else if (f === "anyLanguage") options.push(...this.languageOptions().map(o => ({...o, value: `language:${o.value}`})));
 			}
 			const count = ch.count || 1;
 			const val = this.choose({id: `${idPrefix}:stl:${i}`, type: "pick", labelKey: "choice.skillToolLanguage", params: {count}, count, options, origin});
@@ -637,7 +651,7 @@ export class Evaluation {
 		if (!Array.isArray(arr) || !arr.length) return;
 		let alt = arr[0];
 		if (arr.length > 1) {
-			const i = this.choose({id: `${idPrefix}:ability:alt`, type: "alt", labelKey: "choice.abilityOption", origin, options: arr.map((a, ix) => ({value: ix, label: describeAbilityAlt(a)}))});
+			const i = this.choose({id: `${idPrefix}:ability:alt`, type: "alt", labelKey: "choice.ability", origin, options: arr.map((a, ix) => ({value: ix, label: describeAbilityAlt(a)}))});
 			if (i == null) return;
 			alt = arr[i];
 		}
@@ -647,7 +661,7 @@ export class Evaluation {
 		if (alt.choose) {
 			const spec = normaliseAbilitySpec(alt.choose);
 			spec.from = this.withFree(spec.from);
-			const val = this.choose({id: `${idPrefix}:ability`, type: "ability", labelKey: "choice.ability", origin, spec, params: {summary: describeAbilityAlt({choose: alt.choose})}});
+			const val = this.choose({id: `${idPrefix}:ability`, type: "ability", labelKey: "choice.ability", origin, spec, fixed: onlyAbilityValue(spec), params: {summary: describeAbilityAlt({choose: alt.choose})}});
 			if (val) for (const [ab, amt] of Object.entries(val)) this.abilityParts.push({ability: ab, amount: amt, origin, max: alt.max || alt.choose.max});
 		}
 	}
@@ -2540,6 +2554,12 @@ function dieAverage (d) {
 export function normaliseAbilitySpec (choose) {
 	if (choose.weighted) return {kind: "weighted", from: choose.weighted.from || ABILITIES, weights: choose.weighted.weights || [1]};
 	return {kind: "choose", from: choose.from || ABILITIES, count: choose.count || 1, amount: choose.amount || 1};
+}
+
+/** The increases when each ability of the list gets the same one, as with "+1/+1/+1" on three abilities. Otherwise null. */
+function onlyAbilityValue ({kind, from, weights, count, amount}) {
+	const each = kind === "weighted" ? weights : Array(count).fill(amount);
+	return from.length === each.length && each.every(w => w === each[0]) ? Object.fromEntries(from.map(ab => [ab, each[0]])) : null;
 }
 
 export function validateAbilityValue (spec, raw) {

@@ -355,7 +355,7 @@ function AbilitiesStep ({ctx}) {
 			</div>;
 		})}</div>
 		<h3 className="section-title">{t("builder.decisions")}</h3>
-		<ChoiceList result={result} char={char} onChange={update} filter={c => c.type === "ability" || c.type === "asi"} sourcePolicy={ctx.policy} />
+		<ChoiceList result={result} char={char} onChange={update} filter={c => c.type === "ability" || c.type === "asi" || c.id.endsWith(":ability:alt")} sourcePolicy={ctx.policy} />
 	</>;
 }
 
