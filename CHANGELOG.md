@@ -20,7 +20,7 @@
 - More filters for spells: range, area style, spell attack, ability check, class, creature types, and the group "Components & miscellaneous".
 - More filters for items, feats and class options: damage dice, benefits, and the kind of prerequisite.
 - On the page "Initiative", a click on the name of a monster opens its stat block. Only the DM has this. A monster that you typed by hand has no stat block.
-- The page "Prepare" has the list "NPCs". "New NPC" copies a monster with all of its values. The DM changes the copy in a form and sees the new stat block beside it. An NPC belongs to the DM, so each party of the DM has it. No player and no admin sees it in the app. The NPC stays the same when the monster changes or its book is gone. The backup of the server and "Save all to a file" have the NPCs.
+- The page "Prepare" has the list "NPCs". "New NPC" copies a monster with all of its values. The DM changes the copy in a form and sees the new stat block beside it. An attack has fields for the bonus, the reach, the range and the damage, and the app writes the sentence in the form of the 2014 or 2024 rules. An NPC belongs to the DM, so each party of the DM has it. No player and no admin sees it in the app. The NPC stays the same when the monster changes or its book is gone. The backup of the server and "Save all to a file" have the NPCs.
 
 **Changed**
 

@@ -2,7 +2,7 @@
 // as it is, so a copy of a monster loses nothing. `npcOf` gives the NPC and the errors at the fields. The messages are the
 // ones of the server, because both use the same check.
 import {MOVES, SIZE_NAMES} from "../../../shared/monster-stat.js";
-import {CONDITIONS, DEFENSES, NPC_LISTS, armorList, commaParts, defenseList, npcStat, parseNpc, typeOf, wordList} from "../../../shared/npc.js";
+import {CONDITIONS, DEFENSES, NPC_LISTS, armorList, commaParts, defenseList, entriesOf, npcEntry, npcStat, parseNpc, typeOf, wordList} from "../../../shared/npc.js";
 import {entriesToText, textToEntries} from "../../../shared/npc-text.js";
 import {parseDice} from "../../../shared/dice.js";
 import {ABILITIES, DAMAGE_TYPES, SKILLS, abilityMod, crToPb, fmtMod} from "../../../shared/util.js";
@@ -29,12 +29,60 @@ const isDice = v => {
 let lastId = 0;
 const newId = () => `e${++lastId}`;
 
-/** One trait, action or reaction in the form. `was` is what the stored entry shows, and `links` are the tags of its text. */
-export function entryForm ({name, entries} = {name: "", entries: []}) {
-	const {text, links} = entriesToText(entries);
-	return {id: newId(), name, text, links, was: {text, entries}};
+/**
+ * One trait, action or reaction in the form. `was` is what the stored entry shows, and `links` are the tags of its text.
+ * `attack` has the fields of an attack, and then the text is the "Extra" behind its damage.
+ */
+export function entryForm ({name, entries, attack} = {name: "", entries: []}) {
+	const stored = attack ? attack.extra : entries;
+	const {text, links} = entriesToText(stored);
+	return {id: newId(), name, text, links, was: {text, entries: stored}, attack: attack ? {
+		kind: attack.kind, toHit: fmtMod(attack.toHit), reach: str(attack.reach), range: str(attack.range), target: attack.target, damage: attack.damage.map(d => ({...d})),
+	} : null};
 }
-const entryOf = e => ({name: e.name, entries: e.text === e.was.text ? e.was.entries : textToEntries(e.text, e.links)});
+
+/** The parts of an attack: the field of the form, and its value. */
+const ATTACK_PARTS = {
+	kind: a => a.kind, toHit: a => (/^[+-]?\d+$/.test(a.toHit.trim().replace("−", "-")) ? Number(a.toHit.replace("−", "-")) : NaN), reach: a => numberOrNull(a.reach),
+	range: a => a.range.replace(/\s+|ft\.?$/g, "") || null, target: a => a.target, damage: a => a.damage,
+};
+function entryOf (e) {
+	const entries = e.text === e.was.text ? e.was.entries : textToEntries(e.text, e.links);
+	return e.attack ? {name: e.name, attack: {...Object.fromEntries(Object.entries(ATTACK_PARTS).map(([key, value]) => [key, value(e.attack)])), extra: entries}} : {name: e.name, entries};
+}
+
+/** The errors of an entry by the name of its field: the id of the entry, or the id with "-reach", "-dice0" and so on. */
+function entryErrors (key, e, entry) {
+	const errors = {};
+	const test = (id, part) => {
+		const error = check({[key]: [part]});
+		if (error) errors[id] = error;
+	};
+	if (entry.attack) {
+		const empty = {kind: "mw", toHit: 0, damage: [], extra: []};
+		test(e.id, {name: e.name, entries: []});
+		for (const part of ["toHit", "reach", "range", "target"]) test(`${e.id}-${part}`, {name: "x", attack: {...empty, [part]: entry.attack[part]}});
+		entry.attack.damage.forEach((d, i) => test(`${e.id}-dice${i}`, {name: "x", attack: {...empty, damage: [d]}}));
+		if (!Object.keys(errors).length) test(`${e.id}-text`, entry);
+	} else {
+		test(e.id, {name: e.name, entries: []});
+		if (!errors[e.id]) test(`${e.id}-text`, entry);
+	}
+	return errors;
+}
+
+/** Attack fields for an entry that is free text. They come from its sentence, or the whole text goes into "Extra". */
+export function toAttack (key, e, form) {
+	const {attack} = npcEntry(key, entryOf(e));
+	if (attack) return {...entryForm({name: e.name, attack}), id: e.id};
+	const mod = abilityMod(numberOf(form.str)) || 0;
+	return {...e, attack: {kind: "mw", toHit: fmtMod(mod + crToPb(form.cr || null)), reach: "5", range: "", target: "", damage: [{dice: `1d6${mod ? ` ${mod > 0 ? "+" : "-"} ${Math.abs(mod)}` : ""}`, type: "slashing"}]}};
+}
+/** The sentence of an attack without errors as free text. It comes from the checked attack, as in the stat block. */
+export function toText (e, ruleset) {
+	const [checked] = parseNpc({name: "x", action: [{...entryOf(e), name: "x"}]}).action;
+	return {...entryForm({name: e.name, entries: entriesOf(checked, ruleset)}), id: e.id};
+}
 
 /** The form of an NPC. */
 export function npcForm (npc) {
@@ -83,10 +131,11 @@ const same = (a, b, fields) => fields.every(k => JSON.stringify(a[k]) === JSON.s
 
 /**
  * The NPC of a form. `base` is the stored NPC, and `start` is its form. An invalid field has a message in `errors` (by the
- * name of the field, or by the id of an entry), and `npc` keeps the stored value there, so that the preview always shows.
+ * name of the field, or see `entryErrors`), and `npc` keeps the stored value there, so that the preview always shows.
+ * `valid` remembers the last valid state of each entry for the same reason.
  * @returns {{npc: object, errors: Record<string, string>}} `errors.all` is about the whole NPC
  */
-export function npcOf (form, base, start) {
+export function npcOf (form, base, start, valid = new Map()) {
 	const errors = {};
 	let npc = {...base};
 	for (const {fields, value} of PARTS) {
@@ -99,9 +148,10 @@ export function npcOf (form, base, start) {
 	for (const key of LISTS) {
 		npc[key] = form[key].flatMap(e => {
 			const entry = entryOf(e);
-			const error = check({[key]: [entry]});
-			if (error) errors[e.id] = error;
-			return error ? [] : [entry];
+			const wrong = entryErrors(key, e, entry);
+			Object.assign(errors, wrong);
+			if (!Object.keys(wrong).length) valid.set(e.id, entry);
+			return valid.has(e.id) ? [valid.get(e.id)] : [];
 		});
 	}
 	try {

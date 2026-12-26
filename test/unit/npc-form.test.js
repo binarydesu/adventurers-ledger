@@ -2,8 +2,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers.mjs";
-import {crChoices, entryForm, isChanged, nextName, npcForm, npcOf, sizeChoices, skillBonus} from "../../client/src/lib/npc-form.js";
-import {npcFromStat, parseNpc} from "../../shared/npc.js";
+import {crChoices, entryForm, isChanged, nextName, npcForm, npcOf, sizeChoices, skillBonus, toAttack, toText} from "../../client/src/lib/npc-form.js";
+import {npcFromStat, npcStat, parseNpc} from "../../shared/npc.js";
 
 const {res} = await fixtureIndex();
 const imp = npcFromStat(res.monsterStats.find(m => m.name === "Mock Imp"), {ruleset: "2014"});
@@ -54,21 +54,61 @@ test("a wrong field has a message, and the preview keeps the stored value", () =
 
 test("entries come, change and go", () => {
 	const {npc, errors} = edit(imp, f => ({
-		trait: [], action: [{...f.action[0], text: f.action[0].text.replace("piercing", "cold")}, {...entryForm(), name: "Bite", text: "Deals [1d4] damage."}], reaction: [{...entryForm(), name: "Duck", text: "Down."}],
+		trait: [], action: [f.action[0], {...entryForm(), name: "Bite", text: "Deals [1d4] damage."}], reaction: [{...entryForm(), name: "Duck", text: "Down."}],
 	}));
 	assert.deepEqual(errors, {});
 	assert.deepEqual([npc.trait, npc.reaction], [[], [{name: "Duck", entries: ["Down."]}]]);
-	assert.equal(npc.action[0].entries[0], imp.action[0].entries[0].replace("piercing", "cold"), "the other tags stay");
 	assert.deepEqual(npc.action[1], {name: "Bite", entries: ["Deals {@damage 1d4} damage."]});
 
 	const bad = {...entryForm(), name: "Long", text: "x".repeat(3001)};
 	const nameless = entryForm();
 	const wrong = edit(imp, f => ({action: [...f.action, bad, nameless]}));
-	assert.match(wrong.errors[bad.id], /at most 3000/);
+	assert.match(wrong.errors[`${bad.id}-text`], /at most 3000/);
 	assert.match(wrong.errors[nameless.id], /missing/);
 	assert.equal(wrong.npc.action.length, imp.action.length);
 	const large = edit(imp, {trait: Array.from({length: 9}, (_, i) => ({...entryForm(), name: `T${i}`, text: "x".repeat(2900)}))});
 	assert.match(large.errors.all, /characters together/);
+});
+
+test("an attack has fields, and each wrong field has its own message", () => {
+	const sting = {...imp, action: [{name: "Sting", attack: {kind: "mw", toHit: 5, reach: 5, range: null, target: "", damage: [{dice: "1d4 + 3", type: "piercing"}, {dice: "3d6", type: "poison"}], extra: [", and it is {@condition prone}."]}}]};
+	const [e] = npcForm(sting).action;
+	assert.deepEqual([e.attack.toHit, e.attack.reach, e.attack.range, e.attack.damage.length, e.text], ["+5", "5", "", 2, ", and it is [prone]."]);
+	const change = part => edit(sting, f => ({action: [{...f.action[0], attack: {...f.action[0].attack, ...part}}]}));
+	assert.deepEqual(change({toHit: "−1", reach: "", range: "20 / 60 ft.", kind: "rs", damage: [{dice: "2D8+1", type: ""}]}).npc.action[0].attack,
+		{...sting.action[0].attack, kind: "rs", toHit: -1, reach: null, range: "20/60", damage: [{dice: "2d8 + 1", type: ""}]});
+	const {errors, npc} = change({toHit: "many", reach: "-1", range: "far", damage: [{dice: "1d4 + 3", type: ""}, {dice: "2x6", type: ""}]});
+	assert.deepEqual(Object.keys(errors).map(k => k.split("-")[1]).sort(), ["dice1", "range", "reach", "toHit"]);
+	assert.match(Object.values(errors).join(), /The damage is dice such as 1d8 \+ 3/);
+	assert.deepEqual(npc.action, []);
+
+	// While the DM types, the stat block shows the last valid state of the attack.
+	const start = npcForm(sting);
+	const valid = new Map();
+	npcOf(start, sting, start, valid);
+	const typing = {...start, action: [{...start.action[0], attack: {...start.action[0].attack, damage: [{dice: "2d", type: "cold"}]}}]};
+	assert.deepEqual(npcOf(typing, sting, start, valid).npc.action, sting.action);
+});
+
+test("an attack becomes free text with the same sentence, and free text becomes an attack", () => {
+	const form = npcForm(imp);
+	const attack = form.action.find(x => x.attack);
+	assert.ok(attack, "the copy reads the sentence into fields");
+	const start = npcForm(imp);
+	const at = start.action.findIndex(x => x.attack);
+	const asText = toText(start.action[at], "2014");
+	assert.equal(asText.attack, null);
+	assert.equal(asText.id, start.action[at].id);
+	const {npc} = npcOf({...start, action: start.action.with(at, asText)}, imp, start);
+	assert.deepEqual([npc.action[at].attack, npcStat(npc)], [undefined, npcStat(imp)], "the stat block does not change");
+	assert.deepEqual(toAttack("action", asText, start).attack, attack.attack);
+	// The stat block shows tidy dice, so the free text has them too.
+	const typed = {...start.action[at], name: "", attack: {...start.action[at].attack, damage: [{dice: "2d6+3", type: "cold"}]}};
+	assert.match(toText(typed, "2014").text, /10 \(\[2d6 \+ 3\]\) cold damage/);
+
+	const other = toAttack("action", {...entryForm(), name: "Shove", text: "The target falls."}, {str: "18", cr: "5"});
+	assert.deepEqual([other.attack, other.text], [{kind: "mw", toHit: "+7", reach: "5", range: "", target: "", damage: [{dice: "1d6 + 4", type: "slashing"}]}, "The target falls."], "the text is not lost");
+	assert.equal(toAttack("action", entryForm(), {str: "8", cr: ""}).attack.damage[0].dice, "1d6 - 1");
 });
 
 test("the choices, the bonus of a new skill, and the name of a duplicate", () => {

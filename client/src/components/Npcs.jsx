@@ -10,7 +10,7 @@ import {Confirm, Icon, Modal, Spinner} from "./ui.jsx";
 import {MonsterBrowser} from "./Companions.jsx";
 import {BrowserFavorites} from "./FavoritesPanel.jsx";
 import {NpcForm} from "./NpcForm.jsx";
-import {NPC_LIMITS, npcFromStat} from "@shared/npc.js";
+import {NPC_LIMITS, npcFromStat, statRuleset} from "@shared/npc.js";
 
 const LONG = 8; // from this number of NPCs, the list has a search
 
@@ -51,8 +51,8 @@ function NpcList ({active, party}) {
 	const open = id => run(async () => setForm(await get(`/api/npcs/${id}`)));
 	const copy = k => run(async () => {
 		const {monster} = await get(`/api/data/monster?k=${encodeURIComponent(k)}`);
-		const edition = idx?.sourceById.get(monster.source.toLowerCase())?.edition;
-		setForm({npc: {id: null, version: 0, data: npcFromStat(monster, {ruleset: ["2014", "2024"].includes(edition) ? edition : party.ruleset})}});
+		const versions = [statRuleset(monster), idx?.sourceById.get(monster.source.toLowerCase())?.edition, party.ruleset];
+		setForm({npc: {id: null, version: 0, data: npcFromStat(monster, {ruleset: versions.find(x => ["2014", "2024"].includes(x))})}});
 		setPicking(false);
 	});
 	const duplicate = id => run(async () => {

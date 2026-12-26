@@ -2705,12 +2705,12 @@ test("NPCs: the DM copies a monster, changes the copy, and does not lose a chang
 	await expect(npcs).toContainText("No NPCs yet");
 	await npcs.getByRole("button", {name: "New NPC"}).click();
 	const picker = page.getByRole("dialog", {name: "New NPC: choose the monster to copy"});
-	await picker.getByPlaceholder("Search monsters...").fill("test goblin");
-	await picker.locator("tr", {hasText: "Test Goblin"}).first().getByRole("button", {name: "Copy"}).click();
+	await picker.getByPlaceholder("Search monsters...").fill("mock eagle");
+	await picker.locator("tr", {hasText: "Mock Eagle"}).first().getByRole("button", {name: "Copy"}).click();
 
 	// The stat block beside the form follows each key.
 	const stat = form.locator(".npc-stat");
-	await expect(form.getByLabel("Name", {exact: true})).toHaveValue("Test Goblin");
+	await expect(form.getByLabel("Name", {exact: true})).toHaveValue("Mock Eagle");
 	await form.getByLabel("Name", {exact: true}).fill("Snik the Sly");
 	await form.getByLabel("Private note").fill("Works for the mayor");
 	await form.getByLabel("DEX", {exact: true}).fill("18");
@@ -2718,13 +2718,43 @@ test("NPCs: the DM copies a monster, changes the copy, and does not lose a chang
 	await form.getByLabel("Add a skill").selectOption("arcana");
 	await expect(stat).toContainText("Snik the Sly");
 	await expect(stat).toContainText("17 (chain mail)");
-	await expect(stat).toContainText("Arcana +");
+	await expect(stat).toContainText("Arcana -2");
 	await expect(stat).not.toContainText("mayor");
 	await form.getByRole("button", {name: "Add a trait"}).click();
 	await expect(form.locator(".npc-entry").getByLabel("Name", {exact: true})).toBeFocused();
 	await page.keyboard.type("Sneaky");
 	await form.getByLabel("Text", {exact: true}).fill("Deals [2d6] extra damage.");
 	await expect(stat.getByRole("button", {name: "2d6"})).toBeVisible();
+
+	// The copy has its attack in fields. A changed field changes the sentence.
+	const entry = form.locator(".npc-entry").filter({has: page.getByRole("button", {name: /^Talons/})});
+	await entry.getByRole("button", {name: /^Talons/}).click();
+	await entry.getByLabel("To hit").fill("9");
+	// The message of a wrong field appears when the DM leaves it, and does not take the click away from the button below.
+	await entry.getByLabel("Range (ft.)").fill("far");
+	await entry.getByRole("button", {name: "Add damage"}).click();
+	await expect(entry.getByText("The range is a number")).toBeVisible();
+	await entry.getByRole("button", {name: "Remove damage 2"}).click();
+	await entry.getByLabel("Range (ft.)").fill("30");
+	await entry.getByLabel("Dice of damage 1").fill("2x6");
+	await save.click();
+	await expect(entry.getByText("The damage is dice such as 1d8 + 3, or a number")).toBeVisible();
+	await expect(entry.getByLabel("Dice of damage 1")).toBeFocused();
+	await entry.getByLabel("Dice of damage 1").fill("2d6+3");
+	await entry.getByRole("button", {name: "Add damage"}).click();
+	await expect(entry.getByLabel("Dice of damage 2")).toBeFocused();
+	await expect(entry.getByText("The damage is dice such as")).toHaveCount(0);
+	await page.keyboard.type("1d4");
+	await entry.getByLabel("Type of damage 2").selectOption("fire");
+	await entry.getByLabel("Extra").fill(", and the target is afraid.");
+	const attack = stat.locator(".mon-entry", {hasText: "Talons"});
+	const sentence = /\+9 to hit, reach 5 ft\. or range 30 ft\., one target\. Hit: 10 \(2d6 \+ 3\) slashing damage plus 2 \(1d4\) fire damage, and the target is afraid\./;
+	await expect(attack).toContainText(sentence);
+	await entry.getByRole("button", {name: "Change to free text"}).click();
+	await expect(entry.getByLabel("Extra")).toHaveCount(0);
+	await expect(attack).toContainText(sentence);
+	await entry.getByRole("button", {name: "Change to an attack"}).click();
+	await expect(entry.getByLabel("Range (ft.)")).toHaveValue("30");
 
 	// A wrong field stops the save, and the message is at the field.
 	await form.getByLabel("Hit points", {exact: true}).fill("many");
