@@ -52,6 +52,7 @@
 - The text of a magic item such as an Arrow of Slaying has the name of the base item, and a Vicious weapon has its damage type as a word.
 - A magic item shows no price when the data has none. Before, it showed the price of the plain item, also in the Foundry export.
 - The treasure tables do not name a magic form of a base item that the admin blocked, such as "+1 Shield" with a blocked shield.
+- The Foundry export has an immunity to a homebrew condition, as text.
 
 ## 0.8.0 (2026-12-26)
 
