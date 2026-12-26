@@ -164,7 +164,7 @@ function RollLog ({log}) {
 /** The pages of a party. Each one has an address, so "Back" and a link work. A phone shows all of them without scrolling. */
 function PartyNav ({id, view, isDm, fight, loot}) {
 	const t = useT();
-	const pages = [["group", ""], ["initiative", "/initiative"], ["treasury", "/treasury"], ["notes", "/notes"], ...(isDm ? [["prepare", "/prepare"]] : [])];
+	const pages = [["group", ""], ["initiative", "/initiative"], ["treasury", "/treasury"], ["notes", "/notes"], ...(isDm ? [["prepare", "/prepare"], ["settings", "/settings"]] : [])];
 	return <nav className="sheet-tabs party-nav no-print" aria-label={t("party.pages")}><div className="tabs">
 		{pages.map(([key, path]) => <a key={key} href={`#/party/${id}${path}`} aria-current={view === key ? "page" : undefined}>
 			{t(`party.page.${key}`)}
@@ -174,7 +174,7 @@ function PartyNav ({id, view, isDm, fight, loot}) {
 	</div></nav>;
 }
 
-/** All pages of a party. The treasury and the preparation stay while another page is open, so that half filled forms keep their text. */
+/** All pages of a party. The treasury, the preparation and the settings stay while another page is open, so that half filled forms keep their text. */
 export function PartyPage ({id, view}) {
 	const t = useT();
 	const {toast, pushRoll, setRollTarget} = useApp();
@@ -187,6 +187,7 @@ export function PartyPage ({id, view}) {
 	const [levels, setLevels] = useState(false);
 	const [fight, setFight] = useState(false);
 	const lootRef = useRef(null);
+	const settingsSeen = useRef(false); // the list of the books is large, so the settings load with the first visit
 	const [treasury, setTreasury] = useState(null);
 	const [table, setTable] = useTable(id);
 	const [drops, setDrops] = useState([]);
@@ -237,6 +238,7 @@ export function PartyPage ({id, view}) {
 	}, [connected]);
 	if (!party) return <Spinner label={t("common.loading")} />;
 	const isDm = party.role === "dm";
+	if (view === "settings") settingsSeen.current = true;
 	const save = async list => {
 		setSaving(true);
 		await savePartyFiles(list).catch(e => toast(e.message, "error"));
@@ -268,55 +270,52 @@ export function PartyPage ({id, view}) {
 		navigate("/parties");
 	};
 	const canLeave = !isDm && party.myCharacters.length > 0;
-	const dot = table?.role === "dm" ? [table.state === "open", t(table.state === "open" ? "table.dot.open" : "table.dot.closed")]
-		: isAway(table) ? [false, t(table.state === "connecting" ? "party.offline" : "table.dot.closed")] : [connected, t(connected ? "party.live" : "party.offline")];
+	const dot = isAway(table) ? [false, t(table.state === "connecting" ? "party.offline" : "table.dot.closed")] : [connected, t(connected ? "party.live" : "party.offline")];
 	const mine = isDm ? [] : party.members.filter(m => party.myCharacters.includes(m.characterId));
 	return <div>
 		<header className="party-head">
 			<h2 className="party-head__name">{party.name}</h2>
-			<span className={`small muted live-dot${dot[0] ? "" : " live-dot--off"}`}>{dot[1]}</span>
+			{/* The line of the table says the same to the DM. */}
+			{table?.role === "dm" ? null : <span className={`small muted live-dot${dot[0] ? "" : " live-dot--off"}`}>{dot[1]}</span>}
 		</header>
+		{STATIC ? <TableBox partyId={id} table={table} onTable={setTable} /> : null}
+		<div className="small muted party-facts">
+			<span>{isDm ? t("party.youAreDm") : t("party.dm", {name: party.dm})}</span>
+			<span>{t("party.rules", {ruleset: party.ruleset})}</span>
+			{party.variants ? <span data-testid="party-variants">{variantNames(t, party.variants).join(", ")}</span> : null}
+			{isDm && STATIC && party.sourcePolicy.mode === "whitelist" ? <span>{t("table.books", {n: party.sourcePolicy.list.length})} <a href={`#/party/${id}/settings`}>{t("table.booksChange")}</a></span> : null}
+			{isDm && !STATIC ? <span>{t("party.inviteCode")}: <b className="invite-code" data-testid="invite-code">{party.inviteCode}</b></span> : null}
+		</div>
 		<PartyNav id={id} view={view} isDm={isDm} fight={fight} loot={treasury?.items.length} />
-		{STATIC && (view === "group" || table?.role === "member") ? <TableBox partyId={id} table={table} onTable={setTable} /> : null}
 		<ErrorBoundary key={view}>
 			{view === "group" ? <>
 				<div className="party-bar">
-					<div className="small muted party-bar__facts">
-						<span>{isDm ? t("party.youAreDm") : t("party.dm", {name: party.dm})}</span>
-						<span>{t("party.rules", {ruleset: party.ruleset})}</span>
-						{party.variants ? <span data-testid="party-variants">{variantNames(t, party.variants).join(", ")}</span> : null}
-						{isDm && STATIC && party.sourcePolicy.mode === "whitelist" ? <span>{t("table.books", {n: party.sourcePolicy.list.length})} <a href={`#/party/${id}/settings`}>{t("table.booksChange")}</a></span> : null}
-						{isDm && !STATIC ? <span>{t("party.inviteCode")}: <b className="invite-code" data-testid="invite-code">{party.inviteCode}</b></span> : null}
-					</div>
-					<div className="party-bar__actions">
-						{mine.length === 1 ? <a className="btn btn-sm btn-primary" href={`#/c/${mine[0].characterId}/sheet`}><Icon name="sheet" size={16} /> {t("party.mySheet")}</a> : null}
-						{isDm && party.members.length ? <MoreMenu label={t("signal.group")}>
-							{/* With a rule for the levels, the game master releases them. A signal would only promise one. */}
-							{SIGNALS.filter(([kind]) => kind !== "level" || !isGated(party.leveling)).map(([kind, icon]) => <button key={kind} type="button" title={t("signal.help")} onClick={() => signal(kind)}><Icon name={icon} />{t(`signal.send.${kind}`)}{party.variants?.rests && kind !== "level" ? ` (${restTime(t, kind, party.variants.rests)})` : null}</button>)}
-							<p className="small muted more-menu__note">{t("signal.help")}</p>
-						</MoreMenu> : null}
-						{isDm ? <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setLevels(true)}>{t("levels.button")}</button> : null}
-						{isDm || canLeave ? <MoreMenu>
-							{isDm ? <a href={`#/party/${id}/settings`}><Icon name="build" />{t("party.settings")}</a> : null}
-							{/* In the static edition, the table box has the button for a new link. */}
-							{isDm && !STATIC ? <button type="button" onClick={() => setRenewing(true)}><Icon name="shuffle" />{t("party.newCode")}</button> : null}
-							{isDm && party.members.length ? <>
-								<button type="button" disabled={saving} onClick={() => save(party.members)}><Icon name="download" />{t("party.saveAll")}</button>
-								<p className="small muted more-menu__note">{t("party.saveHint")}</p>
-							</> : null}
-							{canLeave ? <button type="button" onClick={() => setLeaving(true)}><Icon name="leave" />{t("party.leave")}</button> : null}
-						</MoreMenu> : null}
-					</div>
+					{mine.length === 1 ? <a className="btn btn-sm btn-primary" href={`#/c/${mine[0].characterId}/sheet`}><Icon name="sheet" size={16} /> {t("party.mySheet")}</a> : null}
+					{isDm && party.members.length ? <MoreMenu label={t("signal.group")}>
+						{/* With a rule for the levels, the game master releases them. A signal would only promise one. */}
+						{SIGNALS.filter(([kind]) => kind !== "level" || !isGated(party.leveling)).map(([kind, icon]) => <button key={kind} type="button" title={t("signal.help")} onClick={() => signal(kind)}><Icon name={icon} />{t(`signal.send.${kind}`)}{party.variants?.rests && kind !== "level" ? ` (${restTime(t, kind, party.variants.rests)})` : null}</button>)}
+						<p className="small muted more-menu__note">{t("signal.help")}</p>
+					</MoreMenu> : null}
+					{isDm ? <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setLevels(true)}>{t("levels.button")}</button> : null}
+					{(isDm && (!STATIC || party.members.length)) || canLeave ? <MoreMenu>
+						{/* In the static edition, the line of the table has the button for a new link. */}
+						{isDm && !STATIC ? <button type="button" onClick={() => setRenewing(true)}><Icon name="shuffle" />{t("party.newCode")}</button> : null}
+						{isDm && party.members.length ? <>
+							<button type="button" disabled={saving} onClick={() => save(party.members)}><Icon name="download" />{t("party.saveAll")}</button>
+							<p className="small muted more-menu__note">{t("party.saveHint")}</p>
+						</> : null}
+						{canLeave ? <button type="button" onClick={() => setLeaving(true)}><Icon name="leave" />{t("party.leave")}</button> : null}
+					</MoreMenu> : null}
 				</div>
 				{members}
 				<RollLog log={log} />
 			</> : null}
 			{view === "initiative" ? <Initiative party={party} /> : null}
 			{view === "notes" ? <PartyNotes party={party} /> : null}
-			{view === "settings" ? <PartySettings start={party} onParty={setParty} /> : null}
-			{view === "prepare" && !isDm ? <div className="alert alert-warning">{t("party.dmOnly")}</div> : null}
+			{(view === "prepare" || view === "settings") && !isDm ? <div className="alert alert-warning">{t("party.dmOnly")}</div> : null}
 		</ErrorBoundary>
 		<ErrorBoundary><div hidden={view !== "treasury"}><Treasury party={party} treasury={treasury} closed={isAway(table)} onChange={showTreasury} /></div></ErrorBoundary>
+		{isDm && settingsSeen.current ? <ErrorBoundary><div hidden={view !== "settings"}><PartySettings key={party.id} saved={party} onParty={setParty} /></div></ErrorBoundary> : null}
 		{isDm ? <ErrorBoundary><div hidden={view !== "prepare"}>
 			<Encounters party={party} onParty={setParty} active={view === "prepare"} drops={drops} onDrop={(dropId, show) => {
 				setOpenedDrop({id: dropId});
@@ -336,22 +335,23 @@ export function PartyPage ({id, view}) {
 	</div>;
 }
 
-function PartySettings ({start, onParty}) {
+function PartySettings ({saved, onParty}) {
 	const t = useT();
 	const {toast, idx} = useApp();
-	const {id} = start;
-	const [party, setParty] = useState(start); // a live change of the party keeps what the DM typed
+	const {id} = saved;
+	const [edits, setEdits] = useState({}); // a live change of the party keeps what the DM typed
+	const party = {...saved, ...edits};
+	const change = part => setEdits(cur => ({...cur, ...part}));
 	const [confirm, setConfirm] = useState(false);
-	const counted = useRef(JSON.stringify(start.variants || null)); // the variants that the values in the list of the party have
-	if (party.role !== "dm") return <div className="alert alert-warning">{t("party.dmOnly")}</div>;
+	const counted = useRef(JSON.stringify(saved.variants || null)); // the variants that the values in the list of the party have
 	return <div>
 		<h3 className="section-title">{t("party.settings")}</h3>
 		<form className="panel" onSubmit={async e => {
 			e.preventDefault();
 			try {
 				const res = await put(`/api/parties/${id}`, {name: party.name, sourcePolicy: party.sourcePolicy, ruleset: party.ruleset, playersAddItems: party.playersAddItems, variants: party.variants});
-				setParty({...party, ...res.party});
 				onParty(cur => ({...cur, ...res.party}));
+				setEdits({});
 				toast(t("common.saved"), "success");
 				const variants = JSON.stringify(res.party.variants || null);
 				if (variants === counted.current || !idx) return;
@@ -364,17 +364,16 @@ function PartySettings ({start, onParty}) {
 		}}>
 			<div className="panel__body">
 				<div className="row">
-					<div className="field grow"><label htmlFor="ps-name">{t("party.name")}</label><input id="ps-name" type="text" maxLength={80} value={party.name} onChange={e => setParty({...party, name: e.target.value})} /></div>
-					<div className="field"><label htmlFor="ps-rules">{t("party.ruleset")}</label><select id="ps-rules" value={party.ruleset} disabled={party.members.length > 0} onChange={e => setParty({...party, ruleset: e.target.value})}><option value="2024">{t("new.ruleset.2024")}</option><option value="2014">{t("new.ruleset.2014")}</option></select></div>
+					<div className="field grow"><label htmlFor="ps-name">{t("party.name")}</label><input id="ps-name" type="text" maxLength={80} value={party.name} onChange={e => change({name: e.target.value})} /></div>
+					<div className="field"><label htmlFor="ps-rules">{t("party.ruleset")}</label><select id="ps-rules" value={party.ruleset} disabled={party.members.length > 0} onChange={e => change({ruleset: e.target.value})}><option value="2024">{t("new.ruleset.2024")}</option><option value="2014">{t("new.ruleset.2014")}</option></select></div>
 				</div>
-				<label className="row small mb"><input type="checkbox" checked={party.playersAddItems !== false} onChange={e => setParty({...party, playersAddItems: e.target.checked})} /> {t("party.playersAddItems")}</label>
+				<label className="row small mb"><input type="checkbox" checked={party.playersAddItems !== false} onChange={e => change({playersAddItems: e.target.checked})} /> {t("party.playersAddItems")}</label>
 				<p className="small muted">{t("party.playersAddItemsHint")}</p>
-				<VariantFields variants={party.variants} onChange={variants => setParty({...party, variants})} />
+				<VariantFields variants={party.variants} onChange={variants => change({variants})} />
 				<h3 className="section-title">{t("party.sources")}</h3>
-				<SourcePicker forParty policy={party.sourcePolicy} ruleset={party.ruleset} onChange={sp => setParty({...party, sourcePolicy: sp})} />
+				<SourcePicker forParty policy={party.sourcePolicy} ruleset={party.ruleset} onChange={sp => change({sourcePolicy: sp})} />
 				<div className="row mt">
 					<button className="btn btn-primary">{t("common.save")}</button>
-					<a className="btn" href={`#/party/${id}`}>{t("common.back")}</a>
 					<span className="grow" />
 					<button type="button" className="btn btn-danger" onClick={() => setConfirm(true)}>{t("party.deleteParty")}</button>
 				</div>

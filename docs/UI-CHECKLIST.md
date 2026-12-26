@@ -70,8 +70,8 @@ Use this list to check a change of the user interface, or to review the app. It 
 
 ### Getting around
 
-- R19. The pages of one thing, for example of a party, have the same row of links in the same place and in the same order. The current page is marked. Each page has an address, so "Back" and a link work.
-- R20. On a phone, this row has at most five links, and all of them show without scrolling. A thing with more pages puts two together or moves a rare one into the menu "More".
+- R19. The pages of one thing, for example of a party, have the same row of links in the same place and in the same order. The current page is marked. What counts for all of these pages, for example whether the table is open, is above the row and stays there on each page. Each page has an address, so "Back" and a link work.
+- R20. On a phone, this row has at most six links, and all of them show without scrolling. A thing with more pages puts two together or moves a rare one into the menu "More".
 - R21. The things that a user needs in each session are on the page. Rare or final actions, such as "Leave party", are in the menu "More".
 - R22. On a phone, the first field of a form is on the first screen. A choice between ways to do a task is one low row, and only the selected way has its text. An action, such as "Import", is not in that row.
 - R23. A click that only shows a thing does not look like a selection. The page says at once that the thing is not selected, and the button to select it is in view, also below a long text. There is only one such button for a list. While the shown entry is not selected, it has the place of "Next". The button that adds the starting equipment has this place too.
