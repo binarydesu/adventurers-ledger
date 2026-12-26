@@ -1,6 +1,6 @@
 # Two subclasses have no formula for the armor class without armor (XS)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -34,3 +34,8 @@ Result: Both have an armor class of 12. Correct are 15 and 14.
 2026-12-25:
 
 - This finding comes from the work on `.scratch/evaluate-audit/issues/22-features-behind-two-references.md`.
+
+2026-12-26:
+
+- Done: `AC_FORMULAS` has both rows. A shield counts for "Genie's Splendor" and not for "Immortal Durability".
+- `test/realdata/armor-class-formulas.test.js` reads the formula from the text of each official class feature and compares it with the table. It found no other missing row.

@@ -136,6 +136,8 @@ export const AC_FORMULAS = [
 	{feature: "Unarmored Defense", cls: "bard", ruleset: "2024", base: 10, abilities: ["dex", "cha"], shield: false},
 	{feature: "Draconic Resilience", cls: "sorcerer", ruleset: "2014", base: 13, abilities: ["dex"], shield: true},
 	{feature: "Draconic Resilience", cls: "sorcerer", ruleset: "2024", base: 10, abilities: ["dex", "cha"], shield: true},
+	{feature: "Genie's Splendor", cls: "paladin", base: 10, abilities: ["dex", "cha"], shield: true},
+	{feature: "Immortal Durability", cls: "mystic", base: 10, abilities: ["dex", "con"], shield: false},
 ];
 
 /** Species traits with natural armor: the AC formula, or the bonus to the AC, is parsed from the trait text when possible. */

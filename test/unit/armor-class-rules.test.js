@@ -19,6 +19,8 @@ before(async () => {
 	add("Barbarian", [[DEFENSE, 2]]);
 	add("Shellguard", [[DEFENSE, 1]]);
 	add("Sorcerer", [["Draconic Resilience", 1]]);
+	add("Paladin", [["Genie's Splendor", 1]]);
+	add("Mystic", [["Immortal Durability", 1]]);
 	idx = createIndex(data);
 });
 
@@ -67,6 +69,16 @@ test("formulas with another name still count beside Unarmored Defense", () => {
 	const natural = ac(hero(["monk|hb", "barbarian|ts1"], {}, LIZARD), scales);
 	assert.deepEqual(labels(natural), ["Natural Armor", DEFENSE, "unarmored"]);
 	assert.equal(natural.value, 17);
+});
+
+test("the subclasses with a formula of their own have it only without armor, and with a shield only where the text says so", () => {
+	const genie = extra => ac(hero(["paladin|hb"], {cha: 16}, extra));
+	assert.deepEqual([genie().value, genie().label], [15, "Genie's Splendor"], "10 + 2 Dexterity + 3 Charisma");
+	assert.equal(genie(wear("shield|tst")).value, 17, "a shield counts too");
+	const immortal = extra => ac(hero(["mystic|hb"], {}, extra));
+	assert.deepEqual([immortal().value, immortal().label], [16, "Immortal Durability"], "10 + 2 Dexterity + 4 Constitution");
+	assert.deepEqual([immortal(wear("shield|tst")).value, immortal(wear("shield|tst")).label], [14, "unarmored"], "not with a shield");
+	for (const [cls, name] of [["paladin|hb", "Genie's Splendor"], ["mystic|hb", "Immortal Durability"]]) assert.ok(!labels(ac(hero([cls], {cha: 16}, wear("chain mail|tst")))).includes(name), `${name}: not in armor`);
 });
 
 const SCALES = "You have scales. When you aren't wearing armor, your AC is 13 + your Dexterity modifier.";
