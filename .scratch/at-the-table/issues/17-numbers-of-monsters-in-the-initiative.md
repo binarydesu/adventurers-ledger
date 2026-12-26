@@ -13,8 +13,8 @@ do not see.
 next bandit can get the number of another one. The count also has hidden monsters, so the players can see "Bandit 1"
 and "Bandit 3".
 
-**Build:** A new monster gets the first number above the highest one. Decide how the players see the numbers of
-visible monsters while others are hidden.
+**Build:** A new monster gets the first number above the highest one that this fight had for this name. Nothing uses
+the number of a removed monster again. A number never changes, and the players see the same number as the DM.
 
 **Accept when:**
 
@@ -29,3 +29,6 @@ visible monsters while others are hidden.
 2026-12-26:
 
 - This finding comes from the work on the NPCs and on the tools for the table.
+- Decision: The players can see a gap, for example "Bandit 1" and "Bandit 3". A gap also comes from a monster that the
+  DM removed, so it does not prove that a monster hides. A number that changes when the DM shows a monster would be
+  worse, because the DM and the players would then talk about different monsters.
