@@ -10,7 +10,7 @@ const groupOf = s => (s.homebrew ? "homebrew" : GROUPS.includes(s.group) ? s.gro
 const plain = text => text.toLowerCase().replaceAll("’", "'");
 
 /** A box for several sources. It has a third state when only some of them are selected. */
-function ManyBox ({list, isPicked, onPick, children}) {
+export function ManyBox ({list, isPicked, onPick, children}) {
 	const n = list.filter(isPicked).length;
 	const all = list.length > 0 && n === list.length;
 	return <label className="sources-all">

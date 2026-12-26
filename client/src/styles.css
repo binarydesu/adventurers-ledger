@@ -843,6 +843,46 @@ main:has(~ .dice-panel--last) { padding-bottom: 170px; }
 	a { color: #000; }
 }
 
+/* Spell cards for paper: 63 x 88 mm, three by three on A4 and on Letter. The screen shows the same cards in rows that fit.
+   Every size of a card is absolute, so a card on the screen breaks its lines as on paper. No text is below 6.5 pt. */
+.spell-cards-choice { margin-bottom: 16px; }
+.spell-cards-choice .sources-list > div { display: block; }
+.spell-cards-choice__part > div, .spell-cards-choice details > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); column-gap: 16px; }
+.spell-cards-choice h4 { grid-column: 1 / -1; margin: 4px 0; }
+.spell-cards-choice summary { padding: 4px 0; cursor: pointer; }
+.spell-cards__page { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.spell-cards--ruler { position: fixed; top: 0; left: -200mm; visibility: hidden; contain: strict; width: 100mm; height: 100mm; }
+.spell-card { display: flex; flex-direction: column; box-sizing: border-box; flex: none; width: 63mm; height: 88mm; padding: 3mm 3.2mm; border: .1mm solid #777; background: #fff; color: #000; font: 7pt/1.2 Arial, "Liberation Sans", Helvetica, sans-serif; text-size-adjust: 100%; -webkit-text-size-adjust: 100%; overflow-wrap: anywhere; text-align: left; }
+.spell-card * { color: #000; }
+.spell-card__head { display: flex; gap: 2mm; align-items: baseline; border-bottom: .3mm solid #000; padding-bottom: .5mm; margin-bottom: .8mm; }
+.spell-card__head h3 { flex: 1; margin: 0; font: 700 9pt/1.1 Arial, "Liberation Sans", Helvetica, sans-serif; }
+.spell-card__part { font-size: 7pt; font-weight: 700; white-space: nowrap; }
+.spell-card__body { flex: 1; min-height: 0; }
+.spell-card__body > div { display: flow-root; }
+.spell-card p, .spell-card h4 { margin: 0 0 .8mm; font: inherit; }
+.spell-card h4 { font-weight: 700; margin-top: .4mm; }
+.spell-card p.spell-card__fact { margin: 0; font-size: 6.5pt; }
+.spell-card p.spell-card__fact--last { padding-bottom: .6mm; margin-bottom: .8mm; border-bottom: .1mm solid #777; }
+.spell-card__in1 { margin-left: 2.4mm !important; }
+.spell-card__in2 { margin-left: 4.8mm !important; }
+.spell-card__in3 { margin-left: 7.2mm !important; }
+.spell-card__text--bullet { position: relative; }
+.spell-card__text--bullet::before { content: "•"; position: absolute; left: -1.8mm; }
+.spell-card .spell-card__boxed { border-left: .3mm solid #777; padding-left: 1.2mm; }
+.spell-card table { width: 100%; border-collapse: collapse; margin: 0 0 1mm; font-size: 6.5pt; line-height: 1.15; }
+.spell-card th, .spell-card td { padding: .2mm .8mm .2mm 0; border: 0; border-bottom: .1mm solid #aaa; background: none; vertical-align: top; text-align: left; overflow-wrap: break-word; hyphens: auto; }
+@page spell-cards { margin: 7mm; }
+@media print {
+	/* The night mode would make the edge of the paper dark. */
+	html.night { color-scheme: light; background: #fff; }
+	.spell-cards { page: spell-cards; }
+	.spell-cards__page { display: grid; grid-template-columns: repeat(3, 63mm); grid-auto-rows: 88mm; justify-content: center; gap: 0; margin: 0; break-inside: avoid; }
+	.spell-cards__page + .spell-cards__page { break-before: page; }
+	/* One line between two cards. */
+	.spell-card:not(:nth-child(3n + 1)) { border-left-color: transparent; }
+	.spell-card:nth-child(n + 4) { border-top-color: transparent; }
+}
+
 /* ---------- Dice button and icon ---------- */
 .die-icon { display: inline-block; vertical-align: -3px; flex: none; }
 .btn-dice { min-height: 30px; padding: 4px 10px; font-weight: 600; color: var(--c-link); border-color: var(--c-link); }

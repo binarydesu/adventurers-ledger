@@ -1,5 +1,5 @@
 // Printer-friendly character sheet (use the browser's "Save as PDF").
-import {useEffect, useState} from "react";
+import {useEffect, useMemo, useState} from "react";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {useCharacter} from "../lib/character.js";
@@ -13,12 +13,15 @@ import {spellLevelLabel, coinsText, damageType} from "../lib/format.js";
 import {sheetSpeedText} from "../lib/speed.js";
 import {downloadSheetPdf} from "../lib/pdf-download.js";
 import {OfficialSheetDialog} from "../components/OfficialSheetDialog.jsx";
+import {SpellCards} from "../components/SpellCards.jsx";
 
 export function PrintPage ({id}) {
 	const t = useT();
 	const {idx, toast} = useApp();
 	const C = useCharacter(id);
 	const [official, setOfficial] = useState(false);
+	const [view, setView] = useState("sheet");
+	const spells = useMemo(() => (C.result && idx ? sheetSpells(C.result, idx) : []), [C.result, idx]);
 	useEffect(() => {
 		document.title = C.char?.name ? `${C.char.name} - ${t("app.name")}` : t("app.name");
 		return () => (document.title = t("app.name"));
@@ -26,14 +29,20 @@ export function PrintPage ({id}) {
 	if (!C.char || !C.result) return <Spinner label={t("common.loading")} />;
 	const {char, result} = C;
 	const s = result.sheet;
-	const spells = sheetSpells(result, idx);
 	const missing = s.spellcasting.missing;
 	const {points} = s.spellcasting;
 	const slots = points ? [] : s.spellcasting.slots;
 	const hasSlots = slots.some(n => n) || Boolean(s.spellcasting.pact);
 	const spellRows = list => list.map(({key, spell, from}) => <div key={key} data-spell={key}><b>{spell.name}</b> <i className="small">({[spellLevelLabel(spell.level), ...from].join(", ")})</i><Entries entries={spell.entries} /></div>);
 	const d = char.details || {};
+	const hasSpells = spells.some(x => x.ready.length || x.book.length);
+	const choice = hasSpells ? <div className="row no-print mb print-choice" role="group" aria-label={t("cards.what")}>
+		{["sheet", "cards"].map(v => <button key={v} type="button" className={`btn${view === v ? " active" : ""}`} aria-pressed={view === v} onClick={() => setView(v)}>{t(`cards.view.${v}`)}</button>)}
+		{view === "cards" ? <a href={`#/c/${id}/sheet`}>{t("common.back")}</a> : null}
+	</div> : null;
+	if (hasSpells && view === "cards") return <div className="print">{choice}<SpellCards result={result} idx={idx} spells={spells} /></div>;
 	return <div className="print">
+		{choice}
 		<div className="row no-print mb"><button className="btn btn-primary" onClick={() => window.print()}>{t("sheet.print")}</button><button className="btn" onClick={() => downloadSheetPdf({char, result, idx, t, toast})}>{t("pdf.download")}</button><button className="btn" onClick={() => setOfficial(true)}>{t("pdf.official.button")}</button><a href={`#/c/${id}/sheet`}>{t("common.back")}</a></div>
 		{official ? <OfficialSheetDialog char={char} result={result} idx={idx} onClose={() => setOfficial(false)} /> : null}
 		<div className="print-page">
