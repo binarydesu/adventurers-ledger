@@ -48,7 +48,8 @@ export function restState (char, sheet, kind, {hitDice = [], newDay = false, reg
 	const s = {...newState(), ...structuredClone(char.state || {})};
 	// The state can have more spent than there is, for example when the character lost levels. Only what there is comes back.
 	for (const [die, n] of Object.entries(s.hitDiceUsed)) s.hitDiceUsed[die] = Math.min(sheet.hitDice[die] || 0, n);
-	restCounters(s, sheet.resources, kind);
+	// The options of a Mode that are not in use also get their uses back.
+	restCounters(s, [...sheet.resources, ...(sheet.idleCounters || [])], kind);
 	s.pactUsed = 0;
 	// An effect ends at the rest that its player chose. A long rest also ends what a short rest ends.
 	const ends = new Set((sheet.effects || []).filter(e => e.until === kind || (e.until && kind === "long")).map(e => e.id));
@@ -118,6 +119,12 @@ export function restChanges (before, after, sheet) {
 	if (a.wildShape && !b.wildShape) out.push({kind: "wildShape", name: a.wildShape.name || ""});
 	if ((a.deathSaves.success || a.deathSaves.fail) && !b.deathSaves.success && !b.deathSaves.fail) out.push({kind: "deathSaves"});
 	return out;
+}
+
+/** Turn a play state into another one. A field that the other one does not have goes too, such as spent spell points. */
+export function replaceState (state, next) {
+	for (const field of Object.keys(state)) if (!Object.hasOwn(next, field)) delete state[field];
+	Object.assign(state, structuredClone(next));
 }
 
 /** The same text for the same content, whatever the order of the keys. */

@@ -3,7 +3,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {newCharacter} from "../../shared/character.js";
-import {readAnswer, readEvent} from "../../client/src/backend/static/answers.js";
+import {readAnswer, readCharacter, readEvent} from "../../client/src/backend/static/answers.js";
 import {Budget, Channel} from "../../client/src/backend/static/channel.js";
 import {addCounts} from "../../client/src/backend/static/counts.js";
 import {FakeNet, change, create, fails, keyOf, load, makeApp, rawClient, table, until} from "../table-pair.mjs";
@@ -123,6 +123,21 @@ test("coins and items at the table: the difference counts, also when an answer g
 	assert.deepEqual(values(save(4, [["currency/gp", 44, 43]], first.synced)), [[44, 43]]);
 	assert.equal(save(4, [["currency/gp", 44, "x"]]).changes[0].value, "x", "the API refuses a wrong value");
 	assert.throws(() => save(4, [["nothing", 1, 2]]));
+});
+
+test("the Mode of a feature goes to the table and back, and a broken one does not", async t => {
+	const {gm, player, hero} = await table(t);
+	const id = "armor-model:artificer|hb";
+	const modes = value => d => ({...d, state: {...d.state, modes: {[id]: value}}});
+	const at = async app => (await load(app, hero.id)).data.state.modes?.[id];
+	await change(player, hero.id, modes("bulwark"));
+	await until(async () => await at(gm) === "bulwark", "the Mode at the table");
+	await change(gm, hero.id, modes("shade"));
+	await until(async () => await at(player) === "shade", "the Mode of the DM");
+	const doc = await load(gm, hero.id);
+	assert.deepEqual(readCharacter(doc, hero.id, null).data.state.modes, {[id]: "shade"});
+	const character = readCharacter({...doc, data: modes("<b>")(doc.data)}, hero.id, null);
+	assert.equal("modes" in character.data.state, false);
 });
 
 test("a value that got lost comes to the page of the character, once", async t => {

@@ -132,7 +132,8 @@ function ownMax (raw) {
  * has `unlimited` and the maximum 0. Charges can have `amount`, what a new day gives back.
  * `classes` are {key, level, cls, subclass} with the entries of the data, and `features` are {name, origin, cls,
  * classKey, entries}, as `matchesRule` reads them. A class feature without a rule can have its uses in the text of
- * `entries`. `granted` are the spells from features, `inventory` has {entry, item}, and
+ * `entries`. The part of a feature for one option of a Mode has its own name, and `of` and `part` say where it stands.
+ * `granted` are the spells from features, `inventory` has {entry, item}, and
  * `own` are the counters that the player added.
  */
 export function buildCounters ({ruleset, classes = [], features = [], granted = [], inventory = [], own = [], mod, pb, totalLevel}) {
@@ -184,7 +185,8 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 			// "Rages" of the class table is the counter of Rage. A free spell with uses in the data has a counter below.
 			if (!text || seen.has(`${lc(n.name)}s|${n.classKey}`) || free.some(({grants}) => grants.some(g => g.origin?.classKey === n.classKey && text.spells.has(lc(g.name))))) continue;
 			const max = text.count || (text.pb ? pb : Math.max(text.min, mod[text.ability] || 0));
-			add(`res:${slug(n.name)}:${n.classKey}`, text.part ? `${n.name}: ${text.part}` : n.name, max, text.recharge, {type: n.origin, name: n.name, ...(text.part ? {part: text.part} : {})}, n.classKey);
+			const part = text.part || n.part;
+			add(`res:${slug(n.name)}:${n.classKey}`, text.part ? `${n.name}: ${text.part}` : n.name, max, text.recharge, {type: n.origin, name: n.of || n.name, ...(part ? {part} : {})}, n.classKey);
 			continue;
 		}
 		const level = n.classKey ? levels.get(n.classKey) || 0 : totalLevel;

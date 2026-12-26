@@ -4,6 +4,7 @@ import {test, expect} from "@playwright/test";
 import {play2014} from "../rules-2014.mjs";
 import {newCharacter, newState} from "../../shared/character.js";
 import {makeFieldsPdf} from "../fixtures/make-form-pdf.mjs";
+import {modeCharacter, modeData} from "../fixtures/mode-fixtures.mjs";
 import {FIELDS, templateFields} from "../../shared/sheet-template.js";
 import {readPdfForm} from "../../shared/pdf-form.js";
 
@@ -3763,6 +3764,99 @@ test("rests: the dialog shows what changes, nothing happens before the confirmat
 	await noSideScrollNow();
 	await dialog.getByRole("button", {name: "Cancel"}).click();
 	await page.setViewportSize({width: 1280, height: 720});
+});
+
+test("a Mode: the sheet has the values of the picked armor model only, and a rest names the choice", async ({browser}) => {
+	const headers = {"X-Requested-With": "ledger"};
+	const res = await page.request.post("/api/homebrew", {headers, data: {name: "Plate Book", json: JSON.stringify({_meta: {sources: [{json: "PlateBook", abbreviation: "PLA", full: "Plate Book"}], edition: "one"}, ...modeData("PlateBook")})}});
+	expect(res.status()).toBe(201);
+	const {id} = (await res.json()).homebrew;
+	const model = page.getByTestId("mode").getByRole("combobox", {name: "Armor Model"});
+	const tab = name => page.getByRole("tab", {name, exact: true}).click();
+	const speed = page.locator(".stat", {hasText: "Speed"}).locator(".value");
+	const counters = page.locator(".panel", {has: page.getByRole("heading", {name: "Resources", exact: true})});
+	const dialog = page.getByRole("dialog");
+	const rest = async name => {
+		await tab("Main");
+		await page.getByRole("button", {name, exact: true}).click();
+	};
+	/** Do something, and wait until the server has it. */
+	const saved = async act => {
+		const answer = page.waitForResponse(r => r.request().method() === "PATCH" && /\/api\/characters\/[^/]+$/.test(r.url()) && r.ok());
+		await act();
+		await answer;
+	};
+	try {
+		await expect.poll(async () => (await page.request.get(`/api/homebrew/${id}/findings`)).status()).toBe(200);
+		await page.goto("/#/");
+		await page.reload();
+		await importCharacter({...newCharacter({ruleset: "2024", name: "Plated Hero"}), ...modeCharacter("PlateBook", 5), species: {key: "human|tst"}});
+		await expect(speed).toHaveText("30");
+		await tab("Features");
+		await expect(model).toHaveValue("");
+		await saved(() => model.selectOption("Shade"));
+		await expect(speed).toHaveText("35");
+		await saved(() => model.selectOption("Bulwark"));
+		await expect(speed).toHaveText("30");
+		await page.reload();
+		await tab("Features");
+		await expect(model).toHaveValue("bulwark");
+		// The name opens the text of the feature, and the search finds the Mode.
+		await page.getByTestId("mode").getByRole("button", {name: /^Armor Model/}).click();
+		await expect(dialog).toContainText("choose one of the following models");
+		await page.keyboard.press("Escape");
+		await page.getByLabel("Search features by name").fill("armor mod");
+		await expect(model).toBeVisible();
+		await page.getByLabel("Search features by name").fill("nothing");
+		await expect(model).toHaveCount(0);
+		await page.getByLabel("Search features by name").fill("");
+
+		// A rest names the choice. It counts with the confirmation only, and the undo brings the old one back.
+		await tab("Main");
+		await expect(counters).toContainText("Bulwark: Shove Field");
+		await expect(counters).not.toContainText("Perfected Armor: Shade");
+		await rest("Long rest");
+		await expect(dialog).toContainText("You can change after this rest");
+		await dialog.getByRole("combobox", {name: "Armor Model"}).selectOption("Shade");
+		await dialog.getByRole("button", {name: "Cancel"}).click();
+		await expect(speed).toHaveText("30");
+		await rest("Long rest");
+		await expect(dialog.getByRole("combobox", {name: "Armor Model"})).toHaveValue("bulwark");
+		await dialog.getByRole("combobox", {name: "Armor Model"}).selectOption("Shade");
+		await dialog.getByRole("button", {name: "Take long rest"}).click();
+		await expect(speed).toHaveText("35");
+		await expect(counters).toContainText("Perfected Armor: Shade");
+		await expect(counters).not.toContainText("Shove Field");
+		await page.getByTestId("rest-undo").getByRole("button", {name: "Undo the rest"}).click();
+		await expect(speed).toHaveText("30");
+		// The undo also takes away a pick that the rest brought.
+		await tab("Features");
+		await saved(() => model.selectOption({label: "Not chosen"}));
+		await rest("Short rest");
+		await dialog.getByRole("combobox", {name: "Armor Model"}).selectOption("Shade");
+		await dialog.getByRole("button", {name: "Take short rest"}).click();
+		await expect(speed).toHaveText("35");
+		await page.getByTestId("rest-undo").getByRole("button", {name: "Undo the rest"}).click();
+		await expect(speed).toHaveText("30");
+		await tab("Features");
+		await expect(model).toHaveValue("");
+		await saved(() => model.selectOption("Shade"));
+
+		// Somebody who only reads the sheet sees the Mode as text.
+		await page.route(/\/api\/characters\/[^/]+$/, async route => {
+			const response = await route.fetch();
+			const {character} = await response.json();
+			await route.fulfill({response, json: {character: {...character, access: "partymember"}}});
+		});
+		await page.reload();
+		await expect(page.getByText("Read-only view")).toBeVisible();
+		await tab("Features");
+		await expect(page.getByTestId("mode")).toContainText("Shade");
+		await expect(model).toHaveCount(0);
+	} finally {
+		await page.unroute(/\/api\/characters\/[^/]+$/);
+		await page.request.delete(`/api/homebrew/${id}`, {headers});
+	}
 });
 
 test("class dice: the sheet shows the die of the class level below the attacks, and a click rolls it", async () => {

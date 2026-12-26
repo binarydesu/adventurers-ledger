@@ -2,6 +2,7 @@
 // and nothing may be cut off. Each edition runs this in its own `phone.spec.js`. Add each new page and dialog here.
 import {expect} from "@playwright/test";
 import {newCharacter} from "../shared/character.js";
+import {modeCharacter, modeData} from "./fixtures/mode-fixtures.mjs";
 import {layoutProblems} from "./layout.mjs";
 
 export const WIDTHS = [320, 360, 412];
@@ -29,7 +30,10 @@ export const BREW = {
 		immune: ["poison", "psychic"], conditionImmune: ["frightened", "poisoned"], senses: ["darkvision 60 ft."], passive: 9, languages: ["Common", "Goblin"], cr: "1/4",
 		trait: [{name: `Nimbleness ${LONG}`, entries}], action: [{name: `Scimitar ${LONG}`, entries: ["{@atk mw} {@hit 4} to hit, reach 5 ft., one target. {@h}5 ({@damage 1d6 + 2}) slashing damage."]}],
 	}],
+	...modeData("HBLong", {more: ` ${LONG}`}),
 };
+/** A character with a Mode, which the Features tab and the dialog of a rest show. */
+const plated = {...newCharacter({ruleset: "2024", name: `Platina ${LONG}`}), ...modeCharacter("HBLong", 5)};
 const character = {
 	...newCharacter({ruleset: "2024", name: `Maximiliana ${LONG}`}),
 	species: {key: `halfling ${LONG.toLowerCase()}|hblong`},
@@ -122,6 +126,20 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await expect(page.locator(".action-bar")).toBeVisible();
 		await check(`builder, ${step}`);
 	}
+	await page.goto(`${app}#/new`);
+	await page.locator("input[type=file]").setInputFiles(json("plated", plated));
+	await expect(page.locator(".sheet-name")).toHaveText(plated.name);
+	await page.getByRole("tab", {name: "Features"}).click();
+	const model = page.getByTestId("mode").getByRole("combobox");
+	await model.selectOption({label: `Shade ${LONG}`});
+	await expect(model).toHaveValue(/^shade-/);
+	await check("sheet, a Mode");
+	await page.getByRole("button", {name: "More", exact: true}).click();
+	await page.getByRole("button", {name: "Long rest", exact: true}).click();
+	await expect(page.getByRole("dialog").getByTestId("mode")).toBeVisible();
+	await check("rest dialog with a Mode");
+	await page.getByRole("dialog").getByRole("button", {name: "Cancel"}).click();
+
 	for (const [where, address] of [["level up", `${home}/levelup`], ["plan", `${home}/plan`], ["roster", `${app}#/`], ["parties", `${app}#/parties`], ...(tools ? [["tools", `${app}#/tools`]] : [])]) {
 		await page.goto(address);
 		await expect(page.locator(".app-nav")).toBeVisible();
