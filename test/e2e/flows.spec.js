@@ -1188,6 +1188,7 @@ test("languages: those of a homebrew world have a part of their own", async () =
 	const box = page.locator("[data-choice='origin:languages']");
 	await expect(chip(box.getByRole("group", {name: "Standard languages"}), "Elvish")).toBeVisible();
 	const homebrew = box.getByRole("group", {name: "Homebrew languages"});
+	await expect(box.locator(".choice__group", {hasText: "Homebrew languages"}).locator(".src-badge")).toHaveAttribute("title", "Book of Moss");
 	await expect(homebrew.getByRole("button")).toHaveText(["Moss Speech"]);
 	await chip(homebrew, "Moss Speech").click();
 	await expect(chip(box, "Moss Speech")).toHaveAttribute("aria-pressed", "true");

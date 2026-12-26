@@ -114,11 +114,14 @@ function subclassEntries (idx, sc) {
 
 const GROUPS = ["skill", "tool", "standard", "exotic", "rare", "other", "homebrew"];
 
-/** The options in their parts, such as standard and rare languages: [{id, label, options}]. One part needs no label. */
+/**
+ * The options in their parts, such as standard and rare languages: [{id, label, options, source}]. One part needs no
+ * label. `source` is the book when all options of a part with a label come from the same one.
+ */
 function optionGroups (options, t) {
 	const groups = GROUPS.map(id => ({id, options: options.filter(o => o.group === id)})).filter(g => g.options.length);
 	if (groups.length < 2) return [{id: "all", label: null, options}];
-	return groups.map(g => ({...g, label: t(g.options.some(o => o.ask) ? "choice.group.ask" : `choice.group.${g.id}`, {group: t(`choice.group.${g.id}`)})}));
+	return groups.map(g => ({...g, source: new Set(g.options.map(o => o.source)).size === 1 ? g.options[0].source : null, label: t(g.options.some(o => o.ask) ? "choice.group.ask" : `choice.group.${g.id}`, {group: t(`choice.group.${g.id}`)})}));
 }
 
 function PickChoice ({choice, onSet}) {
@@ -151,17 +154,17 @@ function PickChoice ({choice, onSet}) {
 			})}
 		</select>)}</div>;
 	}
-	const chips = options => options.map(o => {
+	const chips = g => g.options.map(o => {
 		const on = value.includes(o.value);
-		return <button type="button" key={o.value} className={`chip${on ? " on" : ""}`} aria-pressed={on} title={o.summary || (o.source ? sourceText(idx, o.source) : undefined)} disabled={!on && value.length >= count && count > 1} onClick={() => {
+		return <button type="button" key={o.value} className={`chip${on ? " on" : ""}`} aria-pressed={on} title={o.summary || (o.source ? idx.sourceById.get(o.source.toLowerCase())?.name || o.source : undefined)} disabled={!on && value.length >= count && count > 1} onClick={() => {
 			if (on) onSet(value.filter(v => v !== o.value));
 			else if (count === 1) onSet([o.value]);
 			else onSet([...value, o.value]);
-		}}>{optLabel(o, t)}</button>;
+		}}>{optLabel(o, t)}{o.source && !g.source ? <span aria-hidden="true"> <SourceBadge source={o.source} /></span> : null}</button>;
 	});
 	return groups.map(g => <Fragment key={g.id}>
-		{g.label ? <div className="choice__group" id={`${labels}-${g.id}`}>{g.label}</div> : null}
-		<div className="chips" role={g.label ? "group" : undefined} aria-labelledby={g.label ? `${labels}-${g.id}` : undefined}>{chips(g.options)}</div>
+		{g.label ? <div className="choice__group" id={`${labels}-${g.id}`}>{g.label} {g.source ? <SourceBadge source={g.source} /> : null}</div> : null}
+		<div className="chips" role={g.label ? "group" : undefined} aria-labelledby={g.label ? `${labels}-${g.id}` : undefined}>{chips(g)}</div>
 	</Fragment>);
 }
 
