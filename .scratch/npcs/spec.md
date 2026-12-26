@@ -42,6 +42,11 @@ players see only what they see of a monster.
 21. As a DM, I want my NPCs in the backup, so that they are safe.
 22. As a DM with a phone, I want to change an NPC there, so that I can prepare on the way.
 23. As a player, I want to see an NPC in the initiative like any other figure, so that nothing gives it away.
+24. As a DM, I want to give an NPC a sidekick class and a level, so that it can travel with the party.
+25. As a DM, I want the app to compute a new level of a sidekick, so that I do not change ten values by hand.
+26. As a DM, I want a hint when a sidekick is behind the party, so that I do not forget its level.
+27. As a DM, I want to share a sidekick with a player, so that I have one figure less to run.
+28. As a player, I want to see the stat block of a shared sidekick and change its hit points, so that I can play it.
 
 ## Decisions
 
@@ -90,6 +95,22 @@ players see only what they see of a monster.
 - The app changes hit points, armor class, attack bonus, damage, save DC and the proficiency bonus. It lists numbers
   in free text for the DM and does not change them.
 
+**Sidekicks**
+
+- A sidekick is an NPC with one of the sidekick classes of the data and a level. The app reads the classes and their
+  features from the data and has no text or table of them.
+- The app uses only the rules with sidekick classes. The older rules with a fixed table for each level are not a part
+  of this. The classes have the label of the 2014 rules and also work in a party with the 2024 rules.
+- The base can be any NPC. With a challenge rating above 1/2, the app warns and does not stop the DM.
+- A new level changes hit points, proficiency bonus, attack bonuses, save DCs and features. The DM chooses skills,
+  saves, the role, ability scores and spells. The DM sees old and new values before the change.
+- The level does not rise by itself. When the average level of the party is higher, the app says so and offers the
+  step.
+- The DM can share a sidekick with one player or with the whole party. They then see the stat block and change the hit
+  points. Only the DM builds it and gives it levels. The private note never goes to a player.
+- The planner counts a sidekick as a character of its level. In the initiative, the players see the hit points of a
+  shared sidekick.
+
 ## Tests
 
 - The main seam is the HTTP API, as for encounters. The static edition and the hosted edition run the same code, so
@@ -104,7 +125,8 @@ players see only what they see of a monster.
 ## Not in this work
 
 - Persons without a stat block. The notes of a party have them.
-- NPCs as companions of a character, or a stat block that the DM shows to the players.
+- NPCs as companions of a character. A stat block that the DM shows to the players, except for a shared sidekick.
+- Death saves, feats and own equipment of a sidekick.
 - A real choice of spells with slots.
 - An upload of pictures.
 - The export of a single NPC and the import from another DM.
@@ -115,4 +137,5 @@ players see only what they see of a monster.
 - Step 1: tickets 01 to 03. The DM copies a monster, changes it and uses it in a fight.
 - Step 2: tickets 04 and 05. The empty form with computed values, and spells in texts.
 - Step 3: tickets 06 and 07. The name for the players and the picture.
-- Step 4: ticket 08. The target challenge rating.
+- Step 4: tickets 09 to 13. Sidekicks.
+- Step 5: ticket 08. The target challenge rating.
