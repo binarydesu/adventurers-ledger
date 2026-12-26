@@ -2173,13 +2173,17 @@ export class Evaluation {
 		const naturalBonus = sumArr(natural.map(n => naturalArmorBonus(n.feature.entries)).filter(b => b && !(armor && b.noArmor)).map(b => b.bonus));
 		const flatWith = worn => this.effects.reduce((a, e) => a + (e.rule.ac && (!e.rule.requiresArmor || worn) ? e.rule.ac : 0), 0) + sumArr(this.customMods("ac")) + naturalBonus;
 		const flat = flatWith(armor);
+		const shells = natural.map(n => ({name: n.name, ...parseNaturalArmor(n.feature.entries)})).filter(n => n.base);
+		// The text of a shell can leave worn armor without a benefit. Then only the shell counts.
+		const instead = armor ? shells.find(n => n.wornArmor) : null;
+		if (instead?.wornArmor === "forbidden") this.warn("warn.armorForbidden", {name: instead.name, item: armor.item.name});
 		const candidates = [];
 		const medCap = Math.max(2, ...this.effects.filter(e => e.rule.mediumArmorDexCap).map(e => e.rule.mediumArmorDexCap));
 		if (armor) {
 			const t = itemTypeCode(armor.item);
 			const dex = t === "LA" ? this.mod.dex : t === "MA" ? Math.min(this.mod.dex, medCap) : 0;
 			const base = (Number(armor.item.ac) || 10) + (armor.active ? itemBonus(armor.item, "bonusAc") : 0);
-			candidates.push({label: armor.item.name, value: base + dex + shieldBonus + otherBonus + flat});
+			if (!instead) candidates.push({label: armor.item.name, value: base + dex + shieldBonus + otherBonus + flat});
 			if (!this.prof.armor.has({LA: "light", MA: "medium", HA: "heavy"}[t]) && !armor.item.grantsProficiency) this.warn("warn.armorProficiency", {item: armor.item.name});
 		} else {
 			candidates.push({label: "unarmored", value: 10 + this.mod.dex + shieldBonus + otherBonus + flat});
@@ -2197,10 +2201,9 @@ export class Evaluation {
 		}
 		// Some natural armor also counts beside worn armor. An effect that needs armor does not raise it.
 		const naturalFlat = flatWith(null);
-		for (const n of natural) {
-			const parsed = parseNaturalArmor(n.feature.entries);
-			if (!parsed || (armor && !parsed.overArmor)) continue;
-			const v = parsed.base + (parsed.ability ? this.mod[parsed.ability] : 0) + shieldBonus + otherBonus + naturalFlat;
+		for (const n of shells) {
+			if (armor && !n.overArmor && !n.wornArmor) continue;
+			const v = n.base + (n.ability ? this.mod[n.ability] : 0) + shieldBonus + otherBonus + naturalFlat;
 			candidates.push({label: n.name, value: v});
 		}
 		if (!armor) {
@@ -2747,18 +2750,23 @@ export function tableValue (cls, label, level) {
 
 /** The full sentence that lets natural armor count beside worn armor. Another form does not count. */
 const OVER_ARMOR = /(?:"|[.!?]\s+)you can use your natural armor to determine your ac if the armor you wear would leave you with a lower ac\./i;
+/** The full sentences that leave worn armor without a benefit, or that forbid it. A shield can follow, but no other condition. */
+const USELESS_ARMOR = /(?:"|[.!?]\s+)you gain no benefit from wearing armor(?:\.|, but if you are using a shield\b)/i;
+const NO_WORN_ARMOR = /(?:"|[.!?]\s+)you can['’]t wear (?:light, medium, or heavy )?armor(?:\.|, but if you are using a shield\b)/i;
 
+/** The armor class in the text of a natural armor: {base, ability, overArmor, wornArmor}, or null. `wornArmor`: "useless", "forbidden" or null. */
 function parseNaturalArmor (entries) {
 	// The books write "AC" and "Armor Class" for the same thing.
 	const text = stripTags(JSON.stringify(entries || [])).replace(/\barmor class\b/gi, "AC");
 	const overArmor = OVER_ARMOR.test(text);
+	const wornArmor = NO_WORN_ARMOR.test(text) ? "forbidden" : USELESS_ARMOR.test(text) ? "useless" : null;
 	let m = /AC (?:of|(?:is )?equal to|is)?\s*(\d+)\s*\+\s*(?:your )?(\w+) modifier/i.exec(text);
 	if (m) {
 		const ab = ABILITY_WORDS[lc(m[2])];
-		return {base: Number(m[1]), ability: ab || null, overArmor};
+		return {base: Number(m[1]), ability: ab || null, overArmor, wornArmor};
 	}
 	m = /base AC of (\d+)/i.exec(text) || /AC (?:of|is) (\d+)/i.exec(text);
-	if (m) return {base: Number(m[1]), ability: null, overArmor};
+	if (m) return {base: Number(m[1]), ability: null, overArmor, wornArmor};
 	return null;
 }
 

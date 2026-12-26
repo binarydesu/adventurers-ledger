@@ -66,3 +66,12 @@ test("the two species that write the long words have 13 plus Dexterity, also in 
 		}
 	}
 });
+
+test("a tortle has the armor class of its shell in any armor, and a shield counts", opts, () => {
+	const worn = [[], ["leather armor|phb"], ["plate armor|phb"], ["shield|phb"], ["plate armor|phb", "shield|phb"]];
+	for (const [key, warnings] of [["tortle|ttp", [0, 0, 0, 0, 0]], ["tortle|mpmm", [0, 1, 1, 0, 1]]]) {
+		const got = worn.map(refs => evaluate({...hero(key), inventory: refs.map((ref, i) => ({id: `i${i}`, ref, qty: 1, equipped: true}))}, idx));
+		assert.deepEqual(got.map(r => r.sheet.ac.value), [17, 17, 17, 19, 19], key);
+		assert.deepEqual(got.map(r => r.warnings.filter(w => w.key === "warn.armorForbidden").length), warnings, key);
+	}
+});

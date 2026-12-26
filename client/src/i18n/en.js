@@ -767,6 +767,7 @@ export default {
 	"warn.noOptions": "A decision has no options with the allowed sources ({id}).",
 	"warn.pointBuy": "Point buy uses {cost} of {budget} points, or a score is outside 8–15.",
 	"warn.armorProficiency": "Not proficient with {item}: disadvantage on STR/DEX rolls and no spellcasting.",
+	"warn.armorForbidden": "{name}: you cannot wear armor. {item} does not count for the armor class.",
 	"warn.shieldProficiency": "Not proficient with shields.",
 	"warn.data": "{name}: {text}",
 	"finding.title": "Data check: {name}",
