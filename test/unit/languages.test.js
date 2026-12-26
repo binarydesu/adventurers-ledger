@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";
+import {randomChoiceValue} from "../../shared/engine/randomize.js";
 
 let idx;
 before(async () => {
@@ -55,4 +56,21 @@ test("languages: a free choice leaves out the tongues of single monsters, but ke
 	const world = run({mode: "whitelist", list: ["TST", "TSW"]}).options;
 	assert.ok(world.includes("hill dialect") && !world.includes("gelatinous"), "a dialect of an allowed setting book stays");
 	assert.ok(run({mode: "all", list: []}, {[all.id]: ["gelatinous"]}).known.includes("gelatinous"));
+});
+
+test("languages: those of a homebrew world are marked, until the character has something from it", () => {
+	const brew = {name: "Moss Speech", source: "BRW", type: "standard"};
+	const own = {
+		...idx,
+		languages: new Map([...idx.languages, ["moss speech|brw", brew], ["elvish|brw", {...brew, name: "Elvish"}]]),
+		sourceById: new Map([...idx.sourceById, ["brw", {id: "BRW", name: "Brew World", group: "homebrew"}]]),
+		backgrounds: new Map([...idx.backgrounds, ["mossling|brw", {name: "Mossling", source: "BRW", edition: "one", entries: []}]]),
+	};
+	const choice = (over = {}, policy = {mode: "all", list: []}) => evaluate({...char(policy), ...over}, own).choices.find(d => d.id === "origin:languages");
+	const marked = c => c.options.filter(o => o.more).map(o => o.value);
+	assert.deepEqual(marked(choice()), ["moss speech"], "a language that the core book has too is not marked");
+	assert.deepEqual(choice({choices: {"origin:languages": ["moss speech", "elvish"]}}).value, ["moss speech", "elvish"], "the player can still choose it");
+	assert.deepEqual(marked(choice({background: {key: "mossling|brw"}})), []);
+	assert.deepEqual(marked(choice({}, {mode: "whitelist", list: ["TST", "BRW"]})), [], "a party that allows the book wants its languages");
+	for (let i = 1; i <= 40; i++) assert.ok(!randomChoiceValue(choice(), {}, [], n => 1 + (i * 7) % n).includes("moss speech"), "a random choice leaves it out");
 });

@@ -1135,6 +1135,16 @@ test("builder: a chosen tool shows what it does, with a button for the full entr
 	await pickFromList("Fighter");
 	await page.locator(".steps a", {hasText: "Background"}).click();
 	await pickFromList("Sentinel");
+	// The way to increase the ability scores and the abilities share one box.
+	const box = page.locator("[data-choice^='bg:ability']");
+	await expect(box).toHaveCount(1);
+	await chip(box, "+2/+1").click();
+	await expect(box).toHaveCount(1);
+	await expect(box.locator("select")).toHaveCount(2);
+	await chip(box, "+1/+1/+1").click();
+	await expect(box).toContainText("+1 Strength, +1 Constitution, +1 Wisdom");
+	await expect(box.locator("select")).toHaveCount(0);
+	await expect(box.getByText("Open", {exact: true})).toHaveCount(0);
 	const tool = page.locator(".choice[data-choice='bg:tool:0']");
 	await expect(tool).toBeVisible();
 	await chip(tool, "Test Dice Set").click();
@@ -1143,6 +1153,29 @@ test("builder: a chosen tool shows what it does, with a button for the full entr
 	await expect(page.getByRole("dialog")).toContainText("dice for games of chance");
 	await page.keyboard.press("Escape");
 	await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("languages: those of a homebrew world wait behind a button", async () => {
+	await page.route("**/api/data/compendium", async route => {
+		const response = await route.fetch();
+		const bundle = await response.json();
+		bundle.sources.push({id: "MOSSBOOK", name: "Book of Moss", group: "homebrew", edition: "2024"});
+		bundle.language.push({name: "Moss Speech", source: "MOSSBOOK", type: "standard"});
+		await route.fulfill({response, json: bundle});
+	});
+	await page.goto("/#/new");
+	await page.reload();
+	await startBuilder("Linguist");
+	await page.locator(".steps a", {hasText: "Background"}).click();
+	await pickFromList("Sentinel");
+	const box = page.locator("[data-choice='origin:languages']");
+	await expect(chip(box, "Elvish")).toBeVisible();
+	await expect(chip(box, "Moss Speech")).toHaveCount(0);
+	await box.getByRole("button", {name: "Show more from homebrew (1)"}).click();
+	await chip(box, "Moss Speech").click();
+	await expect(chip(box, "Moss Speech")).toHaveAttribute("aria-pressed", "true");
+	await page.unroute("**/api/data/compendium");
+	await page.reload();
 });
 
 test("builder details: the name field keeps the focus while the player types", async () => {

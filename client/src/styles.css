@@ -258,6 +258,7 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .ability-box--open { border-color: var(--c-warning); box-shadow: 0 0 0 1px var(--c-warning); }
 .choice__head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .choice__label { font-weight: 700; flex: 1; }
+.choice > .chips + .row { margin-top: 8px; }
 .choice__origin { color: var(--c-muted); font-size: 12px; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .chip { border: 1px solid var(--c-border); border-radius: 12px; padding: 1px 9px; background: var(--c-bg); cursor: pointer; font-size: 12.5px; color: var(--c-text); }
@@ -1065,7 +1066,12 @@ html.night .school--I { color: #5ab0ff; } html.night .school--N { color: #b982ff
 .choice__options dt { font-weight: 700; }
 .choice__options dd { margin: 0; color: var(--c-muted); }
 .choice__options > div.on dd { color: var(--c-text); }
-@media (max-width: 520px) { .choice__options > div { grid-template-columns: 1fr; gap: 0; } }
+@media (max-width: 520px) {
+	.choice__options > div { grid-template-columns: 1fr; gap: 0; }
+	/* The question keeps the first line, and where it comes from stands below. */
+	.choice__head { flex-wrap: wrap; gap: 2px 8px; }
+	.choice__origin { order: 1; flex-basis: 100%; }
+}
 @keyframes choice-flash { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 30% { box-shadow: 0 0 0 4px var(--c-warning); } }
 .flash { animation: choice-flash 1.2s ease-out 1; }
 .btn-open { background: var(--c-warning); border-color: var(--c-warning); color: #2b1a00; font-weight: 700; }

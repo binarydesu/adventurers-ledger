@@ -24,6 +24,8 @@
 - A click in the list of classes, backgrounds or species only shows the entry. The bar at the bottom now says at once that it is not selected yet, and has a button to select it. The button "Select" beside the text is gone, and "Compare" is in the bar too.
 - The button "1 open" in the bar is now "1 to do". It goes to the start of the list, not to its middle.
 - "Compare" puts the shown entry beside the selected one.
+- The way to increase the ability scores and the abilities are in one box. When "+1/+1/+1" leaves nothing to choose, the app fills it in.
+- A language choice shows the languages of the rules first. The languages of a homebrew world are behind the button "Show more from homebrew", until your character has a class, species or background from this book. A random choice leaves them out.
 - The button at the end of the filter window shows how many entries are left.
 - A filter group does not show when all entries of the list have the same value.
 - When two books have an item of the same name, the lists of the starting equipment show the book.

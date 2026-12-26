@@ -117,6 +117,8 @@ function PickChoice ({choice, onSet}) {
 	const {idx} = useApp();
 	const value = choice.value || [];
 	const count = choice.count || 1;
+	const [withMore, setWithMore] = useState(false);
+	const more = choice.options.filter(o => o.more && !value.includes(o.value)).length;
 	if ((choice.kind === "spell" || choice.kind === "feat" || choice.kind === "optionalfeature") && choice.options.length > LIST_THRESHOLD) {
 		return <ChosenAndList options={choice.options} value={value} limit={count} kind={choice.kind} startOpen={value.length < count}
 			onToggle={v => {
@@ -125,7 +127,7 @@ function PickChoice ({choice, onSet}) {
 				else if (value.length < count) onSet([...value, v]);
 			}} />;
 	}
-	if (choice.options.length > 30) {
+	if (choice.options.length - more > 30) {
 		const slots = Array.from({length: count}, (_, i) => value[i] || "");
 		return <div className="row">{slots.map((v, i) => <select key={i} value={v} onChange={e => {
 			const next = [...slots];
@@ -136,20 +138,24 @@ function PickChoice ({choice, onSet}) {
 			{choice.options.map(o => <option key={o.value} value={o.value} title={o.summary || undefined} disabled={o.value !== v && slots.includes(o.value)}>{optLabel(o, t)}{o.source ? ` (${sourceText(idx, o.source)})` : ""}</option>)}
 		</select>)}</div>;
 	}
-	return <div className="chips">{choice.options.map(o => {
+	return <div className="chips">{choice.options.filter(o => withMore || !o.more || value.includes(o.value)).map(o => {
 		const on = value.includes(o.value);
-		return <button type="button" key={o.value} className={`chip${on ? " on" : ""}`} aria-pressed={on} title={o.summary || undefined} disabled={!on && value.length >= count && count > 1} onClick={() => {
+		return <button type="button" key={o.value} className={`chip${on ? " on" : ""}`} aria-pressed={on} title={o.summary || (o.source ? sourceText(idx, o.source) : undefined)} disabled={!on && value.length >= count && count > 1} onClick={() => {
 			if (on) onSet(value.filter(v => v !== o.value));
 			else if (count === 1) onSet([o.value]);
 			else onSet([...value, o.value]);
 		}}>{optLabel(o, t)}</button>;
-	})}</div>;
+	})}
+	{more ? <button type="button" className="btn btn-sm" aria-expanded={withMore} onClick={() => setWithMore(!withMore)}>{withMore ? t("choice.lessHomebrew") : t("choice.moreHomebrew", {n: more})}</button> : null}
+	</div>;
 }
 
 function AbilityChoice ({choice, onSet}) {
 	const t = useT();
 	const spec = choice.spec;
 	const value = choice.value || {};
+	// The option leaves nothing to choose.
+	if (choice.fixed) return <div className="row">{Object.entries(value).map(([ab, n]) => `+${n} ${t(`ability.${ab}`)}`).join(", ")}</div>;
 	if (spec.kind === "weighted") {
 		const weights = [...spec.weights].sort((a, b) => b - a);
 		const assigned = weights.map((w, i) => Object.entries(value).filter(([, v]) => v === w).map(([k]) => k)[weights.slice(0, i).filter(x => x === w).length] || "");
@@ -259,7 +265,14 @@ function useComparable (choice) {
 	}, [choice, idx, t]);
 }
 
-export function ChoiceCard ({choice, char, onChange, sourcePolicy}) {
+/** The options of a decision between a few ways, such as "+2/+1" and "+1/+1/+1". */
+function AltChoice ({choice, onSet}) {
+	const t = useT();
+	return <div className="chips" role="group" aria-label={t(choice.labelKey, choice.params)}>{choice.options.map(o => <button type="button" key={o.value} aria-pressed={choice.value === o.value} title={o.summary || undefined} className={`chip${choice.value === o.value ? " on" : ""}`} onClick={() => onSet(o.value)}>{o.labelKey ? t(o.labelKey, o.params) : o.label || `#${o.value + 1}`}</button>)}</div>;
+}
+
+/** `way` is the decision that comes before this one, when both show in one box: the way to increase the ability scores. */
+export function ChoiceCard ({choice, way = null, char, onChange, sourcePolicy}) {
 	const t = useT();
 	const {idx} = useApp();
 	const onSet = v => onChange(answer(char, idx, choice.id, v, {sourcePolicy}).char);
@@ -269,7 +282,7 @@ export function ChoiceCard ({choice, char, onChange, sourcePolicy}) {
 	const fromCompare = key => onSet(choice.type === "entity" ? key : count === 1 ? [key] : [...chosen, key]);
 	let body = null;
 	if (choice.type === "pick") body = <PickChoice choice={choice} onSet={onSet} />;
-	else if (choice.type === "alt") body = <div className="chips" role="group" aria-label={t(choice.labelKey, choice.params)}>{choice.options.map(o => <button type="button" key={o.value} aria-pressed={choice.value === o.value} title={o.summary || undefined} className={`chip${choice.value === o.value ? " on" : ""}`} onClick={() => onSet(o.value)}>{o.labelKey ? t(o.labelKey, o.params) : o.label || `#${o.value + 1}`}</button>)}</div>;
+	else if (choice.type === "alt") body = <AltChoice choice={choice} onSet={onSet} />;
 	else if (choice.type === "entity") body = <EntityChoice choice={choice} onSet={onSet} />;
 	else if (choice.type === "ability") body = <AbilityChoice choice={choice} onSet={onSet} />;
 	else if (choice.type === "asi") body = <AsiChoice choice={choice} onSet={onSet} />;
@@ -281,9 +294,10 @@ export function ChoiceCard ({choice, char, onChange, sourcePolicy}) {
 			<span className="choice__origin">{originLabel(t, choice.origin)}</span>
 			<CompareButton title={t(choice.labelKey, choice.params)} options={comparable.options} current={chosen[0]} chosen={chosen} entityOf={comparable.entityOf}
 				onChoose={count > 1 && chosen.length >= count ? null : fromCompare} />
-			{choice.optional ? null : <DiceButton onClick={() => onChange(fill(char, idx, {ids: [choice.id], sourcePolicy}).char)} />}
+			{choice.optional ? null : <DiceButton onClick={() => onChange(fill(char, idx, {ids: way ? [way.id, choice.id] : [choice.id], sourcePolicy}).char)} />}
 		</div>
 		<ChoiceHelp help={choice.help} />
+		{way ? <AltChoice choice={way} onSet={v => onChange(answer(char, idx, way.id, v, {sourcePolicy}).char)} /> : null}
 		{body}
 		<OptionSummaries choice={choice} />
 		{choice.type === "entity" ? <EntitySummary choice={choice} /> : null}
@@ -373,10 +387,13 @@ export function optLabel (o, t) {
 export function ChoiceList ({result, char, onChange, filter, poolFilter, sourcePolicy, emptyText}) {
 	const t = useT();
 	const choices = result.choices.filter(c => !["species", "background", "class", "abilities"].includes(c.id) && (!filter || filter(c)));
+	// The way to increase the ability scores and the abilities are one question for the player, so they share a box.
+	const wayOf = c => (c.type === "ability" ? result.choices.find(w => w.id === `${c.id}:alt`) : null);
+	const inBox = new Set(choices.map(c => wayOf(c)?.id));
 	const pools = result.pools.filter(p => (poolFilter ? poolFilter(p) : false));
 	if (!choices.length && !pools.length) return <p className="muted">{emptyText ?? t("builder.noDecisions")}</p>;
 	return <div className="choices">
-		{choices.map(c => <ChoiceCard key={c.id} choice={c} char={char} onChange={onChange} sourcePolicy={sourcePolicy} />)}
+		{choices.filter(c => !inBox.has(c.id)).map(c => <ChoiceCard key={c.type === "alt" && c.id.endsWith(":ability:alt") ? c.id.slice(0, -4) : c.id} choice={c} way={wayOf(c)} char={char} onChange={onChange} sourcePolicy={sourcePolicy} />)}
 		{pools.map(p => <PoolCard key={p.id} pool={p} char={char} onChange={onChange} sourcePolicy={sourcePolicy} />)}
 	</div>;
 }

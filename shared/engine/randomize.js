@@ -115,7 +115,8 @@ export function availableOptions (idx, ruleset, sourcePolicy) {
 export function randomChoiceValue (c, res, primary, rand = cryptoRandInt) {
 	switch (c.type) {
 		case "pick": {
-			let opts = c.options.map(o => o.value);
+			const usual = c.options.filter(o => !o.more);
+			let opts = (usual.length >= (c.count || 1) ? usual : c.options).map(o => o.value);
 			if (c.labelKey === "choice.skills") {
 				const fresh = opts.filter(o => !res.sheet.skills[o]?.prof);
 				if (fresh.length >= (c.count || 1)) opts = fresh;
