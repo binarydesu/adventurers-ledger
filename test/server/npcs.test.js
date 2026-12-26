@@ -124,6 +124,16 @@ test("an NPC from before the computed values has all fields in the answer, with 
 	await clear(bob);
 });
 
+test("a sidekick has its class and its level in the list, and a wrong one is refused", async () => {
+	// Not the user of the other tests, because the server counts the requests of each user.
+	const sidekick = {class: {key: "gone|gone", name: "Lamp Bearer"}, levels: Array.from({length: 5}, () => ({hp: null})), spells: [], parties: [{id: party.id}]};
+	const {status, data} = await admin.req("POST", "/api/npcs", {data: npc({own: [], hp: {formula: "7d8"}, sidekick})});
+	assert.deepEqual([status, data.npcs[0].sidekick, data.npc.data.sidekick], [201, {name: "Lamp Bearer", level: 5, key: "gone|gone", parties: [party.id]}, sidekick], "without the class in the data");
+	assert.deepEqual([data.npc.data.pb, data.npcs[0].hp], [3, 9 + 5 * 5], "two hit dice of its own, and five averages");
+	assert.equal((await admin.req("POST", "/api/npcs", {data: npc({sidekick: {...sidekick, levels: []}})})).status, 400);
+	await clear(admin);
+});
+
 test("a change of an NPC sends no live event to the party", async () => {
 	const events = [];
 	const {publish, publishEach} = LiveHub.prototype;

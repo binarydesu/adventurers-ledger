@@ -102,6 +102,7 @@ export function MonsterView ({stat, secret = false, mask, t}) {
 	meta.push([t("comp.senses"), [stat.senses, stat.passive != null ? `passive Perception ${stat.passive}` : ""].filter(Boolean).join(", ") || "—"]);
 	if (stat.languages) meta.push([t("comp.languages"), stat.languages]);
 	meta.push([t("comp.cr"), stat.cr ?? "—"]);
+	if (stat.sidekick) meta.push([t("side.title"), t("side.classLevel", {name: stat.sidekick.name, n: stat.sidekick.level})]);
 	return <div className="stats">
 		<div className="stats__name"><span>{stat.name}</span><span className="src"><SourceBadge source={stat.source} /></span></div>
 		<div className="stats__sub">{[stat.size, stat.type].filter(Boolean).join(" ")}</div>

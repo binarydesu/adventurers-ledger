@@ -1,4 +1,5 @@
-// The values of an NPC that the app computes: the proficiency bonus from the challenge rating, and the saves, the skills,
+// The values of an NPC that the app computes: the proficiency bonus from the challenge rating or from the level of a
+// sidekick, and the saves, the skills,
 // the initiative, passive Perception and the hit points from the scores. Pure functions. Each value has a key: "pb",
 // "initiative", "passive", "hpDice" (the hit dice), "hp" (the hit points), "save.dex", "skill.stealth".
 //
@@ -7,7 +8,8 @@
 //   own:  ["hp", "save.dex"]                                     the keys of the values that the DM has overwritten
 // `withComputed` computes all values that are not in `own`. So a change of a score, of the challenge rating or of the hit
 // dice is a change of this one field, and `parseNpc` does the rest.
-import {ABILITIES, SKILLS, abilityMod, crToPb} from "./util.js";
+import {ABILITIES, SKILLS, abilityMod, crToPb, profBonus} from "./util.js";
+import {levelHp} from "./sidekick-data.js";
 
 const HIT_DICE = {__proto__: null, T: 4, S: 6, M: 8, L: 10, H: 12, G: 20};
 export const MAX_HIT_DICE = 999;
@@ -25,17 +27,33 @@ function terms (formula) {
 /** The number of hit dice in the text of the hit dice, or null. */
 export const hitDiceCount = formula => terms(formula)?.find(x => x.faces)?.count || null;
 
-/** The hit dice for this number of dice. The size says which die, and the larger one counts for "Medium or Small". */
+/** The hit die of a size. The larger one counts for "Medium or Small". */
+const dieOfSize = size => Math.max(0, ...size.map(s => HIT_DICE[s] || 0)) || HIT_DICE.M;
+/** The faces of the hit die of an NPC. Without hit dice, it is the one of the size. */
+export const hitDie = ({hp, size}) => terms(hp.formula)?.find(x => x.faces)?.faces || dieOfSize(size);
+
+/** The hit dice for this number of dice. */
 export function hitDice (count, {size, con}) {
 	const mod = count * abilityMod(con);
-	return `${count}d${Math.max(0, ...size.map(s => HIT_DICE[s] || 0)) || HIT_DICE.M}${mod ? ` ${mod < 0 ? "-" : "+"} ${Math.abs(mod)}` : ""}`;
+	return `${count}d${dieOfSize(size)}${mod ? ` ${mod < 0 ? "-" : "+"} ${Math.abs(mod)}` : ""}`;
 }
 
 /** The average of the hit dice, at least 1. Null for a text without dice. */
 export function averageHp (formula) {
+	const sum = average(formula);
+	return sum === null ? null : Math.min(99999, Math.max(1, Math.floor(sum)));
+}
+function average (formula) {
 	const all = terms(formula);
-	if (!all?.some(x => x.faces)) return null;
-	return Math.min(99999, Math.max(1, Math.floor(all.reduce((sum, {sign, count, faces}) => sum + sign * (faces ? count * (faces + 1) / 2 : count), 0))));
+	return all?.some(x => x.faces) ? all.reduce((sum, {sign, count, faces}) => sum + sign * (faces ? count * (faces + 1) / 2 : count), 0) : null;
+}
+
+/** The hit points of an NPC. The last hit dice of a sidekick are the ones of its levels, and each has a roll of its own. */
+function hitPoints ({hp, con, size, sidekick}) {
+	if (!sidekick || !hitDiceCount(hp.formula)) return averageHp(hp.formula);
+	const [faces, mod, {levels}] = [hitDie({hp, size}), abilityMod(con), sidekick];
+	const own = Math.floor(average(hp.formula) - levels.length * ((faces + 1) / 2 + mod));
+	return Math.min(99999, (hitDiceCount(hp.formula) > levels.length ? Math.max(1, own) : 0) + levelHp(levels, faces, mod));
 }
 
 /** The keys of all values of an NPC. A value comes after the ones that it depends on. */
@@ -49,7 +67,7 @@ export function computedValue (npc, key) {
 	const [kind, name] = key.split(".");
 	const mod = a => abilityMod(npc[a]);
 	switch (kind) {
-		case "pb": return crToPb(npc.cr);
+		case "pb": return npc.sidekick ? profBonus(npc.sidekick.levels.length) : crToPb(npc.cr);
 		case "save": return signed(mod(name) + (npc.prof.save[name] || 0) * npc.pb);
 		case "skill": return signed(mod(SKILLS[name]) + (npc.prof.skill[name] || 1) * npc.pb);
 		case "initiative": return mod("dex") + npc.prof.initiative * npc.pb; // the 2024 rules have the proficiency
@@ -59,7 +77,7 @@ export function computedValue (npc, key) {
 			const count = hitDiceCount(npc.hp.formula);
 			return count ? hitDice(Math.min(MAX_HIT_DICE, count), npc) : null;
 		}
-		default: return averageHp(npc.hp.formula);
+		default: return hitPoints(npc);
 	}
 }
 

@@ -52,6 +52,6 @@ export function textsWithNumbers (npc, {skipSaveDcs = false} = {}) {
 			sentences(str).forEach((sentence, i) => NUMBER_RE.test(counted ? counted[i] : sentence) && found.push(sentence));
 			return str;
 		});
-		return {name: x.name, text: found.join(" ")};
+		return {name: x.name, text: found.join(" ").replace(/^[\s,;:.]+/, "")};
 	}).filter(x => x.text);
 }
