@@ -1,14 +1,21 @@
 // The form of one NPC with its stat block beside it. On a narrow screen, a button changes between the two. Nothing is
-// stored before "Save", so the form asks before the DM leaves it with changes. The fields are in lib/npc-form.js.
+// stored before "Save", so the form asks before the DM leaves it with changes. The fields are in lib/npc-form.js. The app
+// computes some values (shared/npc-values.js). One that the DM has overwritten has the button to take it back beside it.
 import {useEffect, useId, useMemo, useRef, useState} from "react";
 import {get, post, put} from "../lib/api.js";
+import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {useNarrow} from "../lib/narrow.js";
 import {holdPage} from "../lib/router.js";
-import {LISTS, crChoices, entryForm, isChanged, npcForm, npcOf, sizeChoices, skillBonus, toAttack, toText} from "../lib/npc-form.js";
+import {LISTS, computedTexts, crChoices, entryForm, isChanged, npcForm, npcOf, overwrite, ownCount, sizeChoices, takeBack, toAttack, toText} from "../lib/npc-form.js";
 import {Confirm, Modal} from "./ui.jsx";
 import {MonsterView, SIGN} from "./MonsterStat.jsx";
+import {EntityView} from "./EntityView.jsx";
+import {FilterList, spellColumns, spellFilterDefs, spellRow} from "./FilterList.jsx";
 import {ATTACK_LISTS, NPC_LIMITS, NPC_LISTS, npcStat} from "@shared/npc.js";
+import {insertSpell} from "@shared/npc-text.js";
+import {spellFitsRuleset} from "@shared/engine/sources.js";
+import {canCompute} from "@shared/npc-values.js";
 import {ATTACK_KINDS, MAX_DAMAGE} from "@shared/npc-attack.js";
 import {MOVES} from "@shared/monster-stat.js";
 import {ABILITIES, DAMAGE_TYPES, SKILLS, abilityMod, displayName} from "@shared/util.js";
@@ -23,8 +30,24 @@ function Group ({title, children}) {
 	return <fieldset className="npc-group"><legend>{title}</legend>{children}</fieldset>;
 }
 
+/** All spells of the data. The ones of the rules version of the NPC come first. */
+function SpellPicker ({name, ruleset, onPick, onClose}) {
+	const t = useT();
+	const {idx, setPopover} = useApp();
+	const rows = useMemo(() => [...idx.spells].map(([key, spell]) => (spellFitsRuleset(idx, spell, ruleset) ? spellRow(spell, key)
+		: spellRow(spell, key, {row: {last: true, marks: <span className="pill">{t("party.rules", {ruleset: ruleset === "2014" ? "2024" : "2014"})}</span>}}))), [idx, ruleset, t]);
+	const filters = useMemo(() => spellFilterDefs(rows, t), [rows, t]);
+	return <Modal title={name ? t("npc.spell.title", {name}) : t("npc.spell.add")} onClose={onClose} variant="picker">
+		<div className="picker__limits"><p>{t("npc.spell.hint", {ruleset})}</p></div>
+		<FilterList rows={rows} columns={spellColumns(t)} filters={filters} onShow={r => setPopover(r.entity)}
+			renderDetail={r => <EntityView kind="spell" entity={r.entity.entity} />}
+			action={{label: () => t("common.add"), onClick: r => onPick(r.entity.entity)}} />
+	</Modal>;
+}
+
 export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 	const t = useT();
+	const {idx} = useApp();
 	const uid = useId();
 	const narrow = useNarrow();
 	const [doc, setDoc] = useState(npc); // the stored NPC. A new one has no id.
@@ -37,11 +60,14 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 	const [saved, setSaved] = useState(false);
 	const [failed, setFailed] = useState(null); // {message, conflict, gone}
 	const [leaving, setLeaving] = useState(null); // what to do after the question
+	const [spellFor, setSpellFor] = useState(null); // the text that gets a spell: {list, entry, from, to}
+	const cursors = useRef(new Map()); // the place of the cursor in each text when the DM left it
 	const formRef = useRef(null);
 	const valid = useRef(new Map());
 	const press = useRef(null); // the fields that the DM left with the press that is not over yet
 	const {npc: data, errors} = useMemo(() => npcOf(form, doc.data, start, valid.current), [form, doc, start]);
 	const block = useMemo(() => npcStat(data), [data]);
+	const texts = useMemo(() => computedTexts(data), [data]);
 	const changed = isChanged(form, start);
 	const set = part => {
 		setForm(now => ({...now, ...(typeof part === "function" ? part(now) : part)}));
@@ -62,6 +88,11 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 			release();
 		};
 	}, [changed]);
+
+	// An empty form starts at the name.
+	useEffect(() => {
+		if (!npc.id && !npc.data.name) formRef.current?.querySelector('[data-field="name"]')?.focus();
+	}, []);
 
 	/** Show the field with this key, also when it is in a closed entry or behind the stat block. */
 	const goTo = key => {
@@ -135,15 +166,30 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 	};
 
 	/** What every field has: its value, its name for the messages, and its message. */
-	const bind = (key, value = form[key], onText = text => set({[key]: text})) => {
+	const bind = (key, value = form[key], onText = text => set({[key]: text}), onLeave = () => leave(key)) => {
 		const wrong = left[key] && errors[key];
-		return {id: `${uid}${key}`, "data-field": key, value, "aria-invalid": Boolean(wrong), "aria-describedby": wrong ? `${uid}${key}-error` : undefined, onChange: e => onText(e.target.value), onBlur: () => leave(key)};
+		return {id: `${uid}${key}`, "data-field": key, value, "aria-invalid": Boolean(wrong), "aria-describedby": wrong ? `${uid}${key}-error` : undefined, onChange: e => onText(e.target.value), onBlur: onLeave};
 	};
+	/** The same for a value that the app computes. An empty field goes back to the computed value when the DM leaves it. */
+	const bindValue = key => bind(key, form.own[key] ?? texts[key] ?? "", text => set(now => overwrite(now, key, text)), () => {
+		if (form.own[key]?.trim() === "" && start.own[key] !== "" && canCompute(key)) set(now => takeBack(now, key));
+		else leave(key);
+	});
+	/** The mark of an overwritten value: the button that takes it back. */
+	const own = (key, name) => (key in form.own && canCompute(key) ? <button type="button" className="plain-btn npc-own" aria-label={t("npc.takeBack", {name})} title={t("npc.takeBack", {name})} onClick={() => {
+		set(now => takeBack(now, key));
+		setTimeout(() => formRef.current?.querySelector(`[data-field="${CSS.escape(key)}"]`)?.focus());
+	}}>↺</button> : null);
 	const problem = key => (left[key] && errors[key] ? <p className="field-error small" id={`${uid}${key}-error`}>{errors[key]}</p> : null);
 	const field = (key, label, {hint, cls = "", ...rest} = {}) => <div className={`field${cls ? ` ${cls}` : ""}`}>
 		<label htmlFor={`${uid}${key}`}>{label}</label>
 		<input type="text" autoComplete="off" {...bind(key)} {...rest} />
 		{hint ? <span className="hint">{hint}</span> : null}
+		{problem(key)}
+	</div>;
+	const value = (key, label, {cls = "", ...rest} = {}) => <div className={`field${cls ? ` ${cls}` : ""}`}>
+		<span className="npc-label-row"><label htmlFor={`${uid}${key}`}>{label}</label>{own(key, label)}</span>
+		<input type="text" autoComplete="off" {...bindValue(key)} {...rest} />
 		{problem(key)}
 	</div>;
 	const number = (key, label, rest) => field(key, label, {inputMode: "numeric", maxLength: 5, cls: "npc-short", ...rest});
@@ -158,7 +204,7 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 			<input type="text" autoComplete="off" {...bind(`${e.id}-${part}`, attack[part], text => put({[part]: text}))} {...rest} />
 		</div>;
 		const damage = (i, part) => put({damage: attack.damage.map((d, j) => (j === i ? {...d, ...part} : d))});
-		const old = doc.data.ruleset === "2014";
+		const old = data.ruleset === "2014";
 		return <>
 			<div className="npc-fields npc-attack">
 				<div className="field npc-attack__kind"><label htmlFor={`${uid}${e.id}-kind`}>{t("npc.attack.kind")}</label><select id={`${uid}${e.id}-kind`} value={attack.kind} onChange={x => put({kind: x.target.value})}>{ATTACK_KINDS.map(k => <option key={k} value={k}>{t(`npc.attack.${k.replace(",", "-")}`)}</option>)}</select></div>
@@ -187,6 +233,19 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 			{problem(`${e.id}-target`)}
 		</>;
 	};
+	/** Puts the spell where the cursor was, and the cursor behind it. */
+	const addSpell = spell => {
+		const {list, entry, from, to} = spellFor;
+		const {at, ...part} = insertSpell(entry, {from, to}, spell);
+		set(now => ({[list]: now[list].map(e => (e.id === entry.id ? {...e, ...part} : e))}));
+		cursors.current.set(entry.id, [at, at]);
+		setSpellFor(null);
+		setTimeout(() => {
+			const field = formRef.current?.querySelector(`[data-field="${entry.id}-text"]`);
+			field?.focus();
+			field?.setSelectionRange(at, at);
+		});
+	};
 	const entries = key => {
 		const list = form[key];
 		const change = (id, part) => set(now => ({[key]: now[key].map(e => (e.id === id ? {...e, ...part} : e))}));
@@ -203,21 +262,28 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 						<div className="field"><label htmlFor={`${uid}${e.id}`}>{t("npc.name")}</label><input type="text" autoComplete="off" maxLength={NPC_LIMITS.entryName} {...bind(e.id, e.name, text => change(e.id, {name: text}))} />{problem(e.id)}</div>
 						{e.attack ? attackFields(e, part => change(e.id, part)) : null}
 						<div className="field">
-							<label htmlFor={`${uid}${e.id}-text`}>{t(e.attack ? "npc.attack.extra" : "npc.text")}</label>
-							<textarea {...bind(`${e.id}-text`, e.text, text => change(e.id, {text}))} rows={Math.min(14, Math.max(e.attack ? 2 : 4, e.text.split("\n").reduce((n, line) => n + 1 + Math.floor(line.length / 70), 0)))} />
+							<span className="npc-label-row"><label htmlFor={`${uid}${e.id}-text`}>{t(e.attack ? "npc.attack.extra" : "npc.text")}</label>
+								<button type="button" className="btn btn-sm" disabled={!idx} onClick={() => {
+									const [from, to] = cursors.current.get(e.id) || [e.text.length, e.text.length];
+									setSpellFor({list: key, entry: e, from, to});
+								}}>+ {t("npc.spell.add")}</button></span>
+							<textarea {...bind(`${e.id}-text`, e.text, text => change(e.id, {text}), x => {
+								cursors.current.set(e.id, [x.target.selectionStart, x.target.selectionEnd]);
+								leave(`${e.id}-text`);
+							})} rows={Math.min(14, Math.max(e.attack ? 2 : 4, e.text.split("\n").reduce((n, line) => n + 1 + Math.floor(line.length / 70), 0)))} />
 							<span className="hint">{e.attack ? `${t("npc.attack.extraHint")} ` : ""}{t("npc.textHint")}</span>
 							{problem(`${e.id}-text`)}
 						</div>
 						<div className="row">
 							{i ? <button type="button" className="btn btn-sm" onClick={() => set(now => ({[key]: now[key].flatMap((x, j) => (j === i - 1 ? [now[key][i], x] : j === i ? [] : [x]))}))}>{t("npc.up")}</button> : null}
-							{!ATTACK_LISTS.includes(key) ? null : e.attack ? <button type="button" className="btn btn-sm" disabled={Object.keys(errors).some(k => k !== e.id && belongs(k, e))} onClick={() => change(e.id, toText(e, doc.data.ruleset))}>{t("npc.attack.toText")}</button>
-								: <button type="button" className="btn btn-sm" onClick={() => change(e.id, toAttack(key, e, form))}>{t("npc.attack.fromText")}</button>}
+							{!ATTACK_LISTS.includes(key) ? null : e.attack ? <button type="button" className="btn btn-sm" disabled={Object.keys(errors).some(k => k !== e.id && belongs(k, e))} onClick={() => change(e.id, toText(e, data.ruleset))}>{t("npc.attack.toText")}</button>
+								: <button type="button" className="btn btn-sm" onClick={() => change(e.id, toAttack(key, e, data))}>{t("npc.attack.fromText")}</button>}
 							<button type="button" className="btn btn-sm" aria-label={t("npc.removeName", {name})} onClick={() => set(now => ({[key]: now[key].filter(x => x.id !== e.id)}))}>{t("common.remove")}</button>
 						</div>
 					</div> : Object.keys(errors).filter(k => belongs(k, e)).map(k => <div key={k}>{problem(k)}</div>)}
 				</li>;
 			})}</ul> : null}
-			{list.length < 30 ? <div className="row">{[["", x => x], ...(ATTACK_LISTS.includes(key) ? [["Attack", x => toAttack(key, x, form)]] : [])].map(([kind, make]) => <button key={kind} type="button" className="btn btn-sm" onClick={() => {
+			{list.length < 30 ? <div className="row">{[["", x => x], ...(ATTACK_LISTS.includes(key) ? [["Attack", x => toAttack(key, x, data)]] : [])].map(([kind, make]) => <button key={kind} type="button" className="btn btn-sm" onClick={() => {
 				const made = make(entryForm());
 				set(now => ({[key]: [...now[key], made]}));
 				setOpen(made.id);
@@ -232,7 +298,17 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 	});
 
 	const skills = Object.keys(SKILLS).filter(k => !form.skills.some(x => x.key === k));
-	const setSkill = (key, value) => set(now => ({skills: now.skills.map(x => (x.key === key ? {...x, value} : x))}));
+	const setLevel = (key, level) => set(now => ({skills: now.skills.map(x => (x.key === key ? {...x, level} : x))}));
+	/** A row of the skills: the proficiency, the value, and what `children` has at the end. */
+	const skillRow = (key, name, level, onLevel, children) => <div key={key} className="npc-skill">
+		<label htmlFor={`${uid}${key}`}>{name}</label>
+		{canCompute(key) ? <select aria-label={t("npc.level", {name})} value={level} onChange={e => onLevel(Number(e.target.value))}>{(key === "initiative" ? [0, 1, 2] : [1, 2]).map(n => <option key={n} value={n}>{t(`npc.level.${n}`)}</option>)}</select> : <span />}
+		<input type="text" maxLength={20} autoComplete="off" {...bindValue(key)} />
+		<span className="npc-skill__own">{own(key, name)}</span>
+		<span>{children}</span>
+		{problem(key)}
+	</div>;
+	const overwritten = ownCount(form);
 	const formId = `${uid}form`;
 	return <><Modal title={form.name.trim() || t("npc.one")} onClose={close} variant="npc" footer={<>
 		{failed ? <div className="alert alert-danger npc-failed" role="alert">
@@ -255,21 +331,28 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 				<div className="npc-fields">
 					{field("name", t("npc.name"), {maxLength: NPC_LIMITS.name, cls: "npc-wide"})}
 					{choice("size", t("comp.col.size"), sizeChoices(start.size))}
+					<div className="field"><label htmlFor={`${uid}ruleset`}>{t("npc.rules")}</label><select {...bind("ruleset")}><option>2014</option><option>2024</option></select></div>
+					{field("kind", t("npc.kind"), {maxLength: 100, placeholder: t("npc.kindExample")})}
+					{field("tags", t("npc.tags"), {maxLength: 200, placeholder: t("npc.tagsExample")})}
 					{choice("cr", t("npc.cr"), crChoices(start.cr).map(x => [x, x]))}
-					{field("kind", t("npc.kind"), {maxLength: 100, cls: "npc-wide", placeholder: t("npc.kindExample")})}
-					{field("tags", t("npc.tags"), {maxLength: 200, cls: "npc-wide", placeholder: t("npc.tagsExample")})}
+					{value("pb", t("npc.pb"), {maxLength: 3})}
 				</div>
 				<div className="field">
 					<label htmlFor={`${uid}note`}>{t("npc.note")}</label>
 					<textarea {...bind("note")} rows={3} maxLength={NPC_LIMITS.note} placeholder={t("npc.noteExample")} />
 				</div>
-				<p className="small muted npc-origin">{doc.data.from ? `${t("npc.copyOf", {name: doc.data.from.name})} ` : ""}{t("npc.rules", {ruleset: doc.data.ruleset})}{doc.data.ruleset !== party.ruleset ? ` ${t("npc.otherRules", {ruleset: party.ruleset})}` : ""}</p>
+				<p className="small muted npc-origin">{[
+					doc.data.from ? t("npc.copyOf", {name: doc.data.from.name}) : "",
+					data.ruleset === party.ruleset ? "" : t("npc.otherRules", {ruleset: party.ruleset}),
+					data.ruleset === start.ruleset ? "" : t("npc.rulesChanged", {ruleset: data.ruleset}),
+				].filter(Boolean).join(" ")}</p>
 			</Group>
 			<Group title={t("npc.defenseTitle")}>
 				<div className="npc-fields">
-					{field("ac", t("npc.ac"), {maxLength: 300, cls: "npc-wide", placeholder: t("npc.acExample")})}
-					{number("hp", t("npc.hp"))}
-					{field("hpDice", t("npc.hpDice"), {maxLength: 100, placeholder: t("npc.hpDiceExample")})}
+					{field("ac", t("npc.ac"), {maxLength: 300, cls: "npc-full", placeholder: t("npc.acExample")})}
+					<div className="field"><label htmlFor={`${uid}dice`}>{t("npc.dice")}</label><input type="text" autoComplete="off" inputMode="numeric" maxLength={3} {...bind("dice", form.dice, text => set(now => ({...takeBack(now, "hpDice"), dice: text})))} />{problem("dice")}</div>
+					{value("hp", t("npc.hp"), {inputMode: "numeric", maxLength: 5})}
+					{value("hpDice", t("npc.hpDice"), {maxLength: 100, cls: "npc-wide", placeholder: t("npc.hpDiceExample")})}
 				</div>
 			</Group>
 			<Group title={t("npc.speeds")}>
@@ -285,30 +368,32 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 						<label className="abbr" htmlFor={`${uid}${a}`}>{t(`abilityShort.${a}`)}</label>
 						<input type="text" inputMode="numeric" maxLength={2} autoComplete="off" {...bind(a)} />
 						<div className="mod">{mod}</div>
-						<label className="abbr" htmlFor={`${uid}${a}Save`} aria-label={t("npc.saveOf", {ability: t(`ability.${a}`)})}>{t("npc.save")}</label>
-						<input type="text" maxLength={20} autoComplete="off" placeholder={mod} {...bind(`${a}Save`)} />
+						<span className="npc-save">
+							<input type="checkbox" aria-label={t("npc.saveProficient", {ability: t(`ability.${a}`)})} title={t("npc.saveProficient", {ability: t(`ability.${a}`)})} checked={form.saves.includes(a)} onChange={e => set(now => ({saves: ABILITIES.filter(x => (x === a ? e.target.checked : now.saves.includes(x)))}))} />
+							<label className="abbr" htmlFor={`${uid}save.${a}`}>{t("npc.save")}</label>
+							{own(`save.${a}`, t("npc.saveOf", {ability: t(`ability.${a}`)}))}
+						</span>
+						<input type="text" maxLength={20} autoComplete="off" aria-label={t("npc.saveOf", {ability: t(`ability.${a}`)})} {...bindValue(`save.${a}`)} />
 					</div>;
 				})}</div>
-				{ABILITIES.map(a => <div key={a}>{problem(a)}{problem(`${a}Save`)}</div>)}
+				{ABILITIES.map(a => <div key={a}>{problem(a)}{problem(`save.${a}`)}</div>)}
+				<p className="small muted npc-computed" role="status">{overwritten ? t(overwritten === 1 ? "npc.own.one" : "npc.own", {n: overwritten}) : t("npc.computed")}</p>
 			</Group>
-			<Group title={t("comp.skills")}>
+			<Group title={t("npc.skills")}>
 				<div className="npc-skills">
-					{form.skills.map(x => <span key={x.key} className="npc-skill">
-						<label htmlFor={`${uid}skill-${x.key}`}>{displayName(x.key)}</label>
-						<input id={`${uid}skill-${x.key}`} data-skill={x.key} type="text" maxLength={20} autoComplete="off" value={x.value} onChange={e => setSkill(x.key, e.target.value)} onBlur={() => leave("skills")} />
-						<button type="button" className="plain-btn" aria-label={t("npc.removeName", {name: displayName(x.key)})} title={t("npc.removeName", {name: displayName(x.key)})} onClick={() => set(now => ({skills: now.skills.filter(y => y.key !== x.key)}))}>✕</button>
-					</span>)}
-					{skills.length && form.skills.length < 20 ? <select data-field="skills" aria-label={t("npc.addSkill")} value="" onChange={e => {
-						const key = e.target.value;
-						set(now => ({skills: [...now.skills, {key, value: skillBonus(now, key)}]}));
-					}}><option value="">+ {t("npc.addSkill")}</option>{skills.map(k => <option key={k} value={k}>{displayName(k)}</option>)}</select> : null}
+					{skillRow("initiative", t("comp.initiative"), form.initiative, level => set({initiative: level}))}
+					{form.skills.map(x => skillRow(`skill.${x.key}`, displayName(x.key), x.level, level => setLevel(x.key, level),
+						<button type="button" className="plain-btn" aria-label={t("npc.removeName", {name: displayName(x.key)})} title={t("npc.removeName", {name: displayName(x.key)})} onClick={() => set(now => ({...takeBack(now, `skill.${x.key}`), skills: now.skills.filter(y => y.key !== x.key)}))}>✕</button>))}
 				</div>
-				{problem("skills")}
+				{skills.length && form.skills.length < 20 ? <select className="npc-add-skill" aria-label={t("npc.addSkill")} value="" onChange={e => {
+					const key = e.target.value;
+					set(now => ({skills: [...now.skills, {key, level: 1}]}));
+				}}><option value="">+ {t("npc.addSkill")}</option>{skills.map(k => <option key={k} value={k}>{displayName(k)}</option>)}</select> : null}
 			</Group>
 			<Group title={t("npc.sensesTitle")}>
 				<div className="npc-fields">
 					{field("senses", t("comp.senses"), {maxLength: 2000, cls: "npc-most", placeholder: t("npc.sensesExample")})}
-					{number("passive", t("npc.passive"), {maxLength: 2})}
+					{value("passive", t("npc.passive"), {inputMode: "numeric", maxLength: 2})}
 					{field("languages", t("comp.languages"), {maxLength: 3000, cls: "npc-full", placeholder: t("npc.languagesExample")})}
 				</div>
 			</Group>
@@ -322,6 +407,7 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 		</form>
 		<div className="npc-stat" hidden={narrow && !stat} role="region" aria-label={t("npc.showStat")} tabIndex={0}><MonsterView stat={block} t={t} /></div>
 	</Modal>
+	{spellFor ? <SpellPicker name={spellFor.entry.name.trim()} ruleset={data.ruleset} onPick={addSpell} onClose={() => setSpellFor(null)} /> : null}
 	{leaving ? <Confirm action={t("npc.discard")} message={t("npc.discardConfirm", {name: form.name.trim() || t("npc.one")})} onNo={() => setLeaving(null)} onYes={() => {
 		setLeaving(null);
 		leaving();

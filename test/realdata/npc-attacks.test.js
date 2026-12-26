@@ -61,7 +61,7 @@ test("a copy of each monster has the same stat block, apart from the way to writ
 	for (const stat of stats) {
 		const {k: _k, source: _source, hpSpecial: _hpSpecial, cr: _cr, ...copy} = npcStat(npcFromStat(stat, {ruleset: "2014"}));
 		for (const [key, value] of Object.entries(copy)) {
-			const [mine, book] = ["actions", "bonus", "reactions"].includes(key) ? [value, stat[key]].map(list => list.map(x => [x.name, readAttack(x.entries) || x.entries])) : [value, stat[key]];
+			const [mine, book] = ["actions", "bonus", "reactions"].includes(key) ? [value, stat[key]].map(list => list.map(x => [x.name, readAttack(x.entries) || x.entries])) : key === "skills" ? [value, stat[key].map(([k, v]) => [k, /^\d/.test(v) ? `+${v}` : v])] : [value, stat[key]];
 			if (JSON.stringify(mine) !== JSON.stringify(book)) other.push(`${stat.name}|${stat.source}: ${key}`);
 		}
 	}

@@ -4,7 +4,7 @@
 import {ABILITIES, DAMAGE_TYPES, entKey} from "../../shared/util.js";
 import {MOVES, SIZE_NAMES, isObj, moveValue, num, text} from "../../shared/monster-stat.js";
 
-export {STAT_LIMITS, buildMonsterStat, speedLine, speedNumbers} from "../../shared/monster-stat.js";
+export {STAT_LIMITS, buildMonsterStat, initiativeBonus, speedLine, speedNumbers} from "../../shared/monster-stat.js";
 
 // --- The light list of the monster browser ------------------------------------------------------------
 
