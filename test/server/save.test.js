@@ -114,6 +114,17 @@ test("save: the DM changes an additional ability score during play, but not the 
 	assert.equal("scoreChange" in (await charOf(bob, id)).data.state, false);
 });
 
+test("save: the DM changes a Mode of a feature like the rest of the play state, and another player does not", async () => {
+	const id = bobChar.id;
+	const field = "state.modes/armor-model:artificer|hb";
+	assert.equal((await save(carol, id, [change(field, null, "shade")])).status, 403);
+	assert.equal((await save(dm, id, [change(field, null, "shade")])).status, 200);
+	assert.deepEqual((await charOf(bob, id)).data.state.modes, {"armor-model:artificer|hb": "shade"});
+	assert.equal((await save(bob, id, [change("state.modes/toString", null, "shade")])).status, 400);
+	assert.equal((await save(bob, id, [change(field, "shade", null)])).status, 200);
+	assert.equal("modes" in (await charOf(bob, id)).data.state, false);
+});
+
 test("save: only known fields and valid values, and a refused save changes nothing", async () => {
 	const id = bobChar.id;
 	const before = await charOf(bob, id);

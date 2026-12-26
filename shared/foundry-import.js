@@ -212,7 +212,7 @@ function readHint (flag, name, notes) {
 		return validateCharacter({
 			...newCharacter({name}), ruleset: flag.ruleset, abilities: flag.abilities, species: {key: flag.species}, background: {key: flag.background, customName: flag.backgroundCustomName},
 			levels: flag.levels, subclasses: flag.subclasses, choices: flag.choices, pools: flag.pools, copiedSpells: flag.copiedSpells, customModifiers: flag.customModifiers, customDefenses: flag.customDefenses, effects: flag.effects, customResources: flag.customResources,
-			state: {scoreChange: flag.scoreChange},
+			state: {scoreChange: flag.scoreChange, modes: flag.modes},
 		});
 	} catch (e) {
 		if (!(e instanceof ValidationError)) throw e;
@@ -428,8 +428,8 @@ export function importFoundryActor (raw, idx, opts = {}) {
 		}
 	}
 
-	// Play state. Exhaustion comes first, because it can lower the maximum of the hit points.
-	const state = {...newState(), exhaustion: int(at(system, "attributes", "exhaustion"), 0, 10, 0)};
+	// Play state. Exhaustion comes first, because it can lower the maximum of the hit points, and the Modes, because they give counters.
+	const state = {...newState(), exhaustion: int(at(system, "attributes", "exhaustion"), 0, 10, 0), ...(hint?.state.modes ? {modes: hint.state.modes} : {})};
 	let result = evaluate({...char, state}, idx);
 	const sheet = result.sheet;
 	const hpNow = at(system, "attributes", "hp", "value");

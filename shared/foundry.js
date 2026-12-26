@@ -446,7 +446,7 @@ export function exportFoundryActor (char, result, idx) {
 	const hint = {
 		format: FOUNDRY_FORMAT, app: "adventurers-ledger", ruleset,
 		abilities: {method: char.abilities?.method, base: char.abilities?.base, ...(Array.isArray(char.abilities?.rolled) ? {rolled: char.abilities.rolled} : {}), ...(char.abilities?.more ? {more: char.abilities.more} : {}), ...(char.abilities?.moreRolled ? {moreRolled: char.abilities.moreRolled} : {})},
-		...(char.state?.scoreChange ? {scoreChange: char.state.scoreChange} : {}),
+		...(char.state?.scoreChange ? {scoreChange: char.state.scoreChange} : {}), ...(char.state?.modes ? {modes: char.state.modes} : {}),
 		species: char.species?.key ?? null, background: char.background?.key ?? null, backgroundCustomName: char.background?.customName ?? null,
 		levels: char.levels, subclasses: char.subclasses, choices: char.choices, pools: char.pools,
 		customModifiers: char.customModifiers, ...(char.customDefenses?.length ? {customDefenses: char.customDefenses} : {}), ...(char.effects?.length ? {effects: char.effects} : {}), customResources: char.customResources, ...(char.copiedSpells ? {copiedSpells: char.copiedSpells} : {}),

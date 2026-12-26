@@ -59,6 +59,10 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   action, a time, a state or a choice gives nothing.
 - A subclass feature can name other features, and these can name more. `processSubclass` follows the references to the end.
   Such a feature is `nested`. When the text binds it to a form or a pick, it has a `state` and changes no number.
+- `modes.js` has the Modes of features, for example the model of an armor. A Mode is play state: `state.modes` has the
+  value for each id. The options come from the data. The sheet applies only the option in use, and a Mode never opens a
+  Decision. `sheet.modes` has the Modes of the character. `sheet.idleCounters` has the counters of the options that are
+  not in use, so that a rest gives their uses back.
 - `text-uses.js` reads how often a character can use a class feature, when only the text says it. A text that is not
   clear gives no counter.
 - `counters.js` has all sources of the counters, such as rages and the charges of a wand. `buildCounters` gets plain

@@ -632,6 +632,9 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 }
 .feature summary .name { font-weight: 700; flex: 1; }
 .feature .body { padding: 4px 0 4px 14px; }
+/* The Mode of a feature: its name and the list of its options, on one line where both fit. */
+.mode-field { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 4px 0 8px; }
+.mode-field select { min-width: 160px; max-width: 100%; }
 .cond-chip { background: var(--c-danger); color: #fff; border-radius: 10px; padding: 0 8px; font-size: 12px; }
 .cond-list { display: flex; flex-wrap: wrap; gap: 4px; }
 .cond-list .cond-chip { display: inline-flex; align-items: center; min-height: 24px; border: 1px solid var(--c-danger); background: color-mix(in srgb, var(--c-danger) 14%, transparent); color: var(--c-text); font-family: inherit; }
