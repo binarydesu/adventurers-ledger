@@ -1,4 +1,4 @@
-import {Fragment, useId, useRef, useEffect, useState} from "react";
+import {Fragment, useId, useRef, useEffect, useLayoutEffect, useState} from "react";
 import {fmtMod} from "@shared/util.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
@@ -15,8 +15,9 @@ export function Modal ({title, onClose, children, footer, wide, variant}) {
 	const ref = useRef(null);
 	const closeRef = useRef(onClose);
 	closeRef.current = onClose;
-	// Focus moves into the dialog, Tab stays inside it, and the focus returns when it closes.
-	useEffect(() => {
+	// Focus moves into the dialog, Tab stays inside it, and the focus returns when it closes. A layout effect is
+	// there before the dialog is on the screen, so a fast Escape is not lost.
+	useLayoutEffect(() => {
 		const before = document.activeElement;
 		const box = ref.current;
 		box?.querySelector(".modal__close")?.focus();
