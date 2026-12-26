@@ -143,7 +143,8 @@ function spellcastingTraits (list, budget) {
 		if (isObj(sc.spells)) {
 			for (const [lvl, v] of Object.entries(sc.spells).slice(0, 10)) {
 				const list2 = names(v?.spells);
-				if (list2) lines.push(`${lvl === "0" ? "Cantrips" : `Level ${text(lvl, 3)}`}${typeof v.slots === "number" ? ` (${v.slots} slots)` : ""}: ${list2}`);
+				// A level with slots and without spells is still good for a spell of a lower level.
+				if (list2 || v?.slots > 0) lines.push(`${lvl === "0" ? "Cantrips" : `Level ${text(lvl, 3)}`}${typeof v.slots === "number" ? ` (${v.slots} slots)` : ""}${list2 ? `: ${list2}` : ""}`);
 			}
 		}
 		if (!lines.length) continue;

@@ -19,9 +19,9 @@ import {spellFitsRuleset} from "@shared/engine/sources.js";
 import {canCompute} from "@shared/npc-values.js";
 import {ATTACK_KINDS, MAX_DAMAGE} from "@shared/npc-attack.js";
 import {MOVES} from "@shared/monster-stat.js";
-import {MAX_SIDEKICK_LEVEL} from "@shared/sidekick-data.js";
-import {sidekickClass, sidekickClasses} from "@shared/sidekick.js";
-import {ABILITIES, DAMAGE_TYPES, SKILLS, abilityMod, displayName} from "@shared/util.js";
+import {MAX_SIDEKICK_LEVEL, missingSpells, sidekickCasting} from "@shared/sidekick-data.js";
+import {canChoose, sidekickClass, sidekickClasses, spellEntry} from "@shared/sidekick.js";
+import {ABILITIES, DAMAGE_TYPES, SKILLS, abilityMod, displayName, entKey} from "@shared/util.js";
 
 /** The names of the groups are the ones of the stat block. */
 const HEADS = {trait: "comp.traits", action: "comp.actions", bonus: "comp.bonusActions", reaction: "comp.reactions", legendary: "comp.legendary"};
@@ -33,19 +33,56 @@ function Group ({title, children}) {
 	return <fieldset className="npc-group"><legend>{title}</legend>{children}</fieldset>;
 }
 
-/** All spells of the data. The ones of the rules version of the NPC come first. */
-function SpellPicker ({name, ruleset, onPick, onClose}) {
+/**
+ * All spells of the data. The ones of the rules version of the NPC come first. With `casting`, these are only the spells
+ * that this sidekick can choose, until the DM wants all of them. `known` are the keys of the spells that it has.
+ */
+function SpellPicker ({title, ruleset, casting = null, known = null, onPick, onClose}) {
 	const t = useT();
 	const {idx, setPopover} = useApp();
-	const rows = useMemo(() => [...idx.spells].map(([key, spell]) => (spellFitsRuleset(idx, spell, ruleset) ? spellRow(spell, key)
-		: spellRow(spell, key, {row: {last: true, marks: <span className="pill">{t("party.rules", {ruleset: ruleset === "2014" ? "2024" : "2014"})}</span>}}))), [idx, ruleset, t]);
+	const [all, setAll] = useState(false);
+	const only = all ? null : casting;
+	const rows = useMemo(() => [...idx.spells].filter(([, spell]) => !only || canChoose(only, spell)).map(([key, spell]) => (spellFitsRuleset(idx, spell, ruleset) ? spellRow(spell, key)
+		: spellRow(spell, key, {row: {last: true, marks: <span className="pill">{t("party.rules", {ruleset: ruleset === "2014" ? "2024" : "2014"})}</span>}}))), [idx, ruleset, only, t]);
 	const filters = useMemo(() => spellFilterDefs(rows, t), [rows, t]);
-	return <Modal title={name ? t("npc.spell.title", {name}) : t("npc.spell.add")} onClose={onClose} variant="picker">
-		<div className="picker__limits"><p>{t("npc.spell.hint", {ruleset})}</p></div>
+	return <Modal title={title} onClose={onClose} variant="picker">
+		<div className="picker__limits">
+			{casting ? <>
+				<p>{t(casting.role.classes.length ? "side.pick.hint" : "side.pick.noRole", {classes: casting.role.classes.map(displayName).join(", "), level: casting.maxLevel})} {t("npc.spell.hint", {ruleset})}</p>
+				<label className="row small"><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} /> {t("side.pick.all")}</label>
+			</> : <p>{t("npc.spell.hint", {ruleset})}</p>}
+		</div>
 		<FilterList rows={rows} columns={spellColumns(t)} filters={filters} onShow={r => setPopover(r.entity)}
 			renderDetail={r => <EntityView kind="spell" entity={r.entity.entity} />}
-			action={{label: () => t("common.add"), onClick: r => onPick(r.entity.entity)}} />
+			action={{label: r => t(known?.has(r.key) ? "side.pick.known" : "common.add"), disabled: r => Boolean(known?.has(r.key)), onClick: r => onPick(r.entity.entity)}} />
 	</Modal>;
+}
+
+/** The spells of a sidekick: what its level allows, what is missing, and the list. `onChange` gets the new list. */
+function SidekickSpells ({npc, onChange, onAdd}) {
+	const t = useT();
+	const {idx, setPopover} = useApp();
+	const {role, cantrips, spells} = sidekickCasting(npc);
+	const list = npc.sidekick.spells;
+	const missing = missingSpells(npc);
+	const count = list.filter(s => !s.level).length;
+	const problems = ["cantrips", "spells"].filter(k => missing[k]).map(k => t(`side.${k}.${missing[k] > 0 ? "missing" : "extra"}`, {n: Math.abs(missing[k])}));
+	const levels = [...new Set(list.map(s => s.level))].sort((a, b) => a - b);
+	return <div className="side-spells">
+		<div className="npc-label-row"><span className="npc-label">{t("side.spells")}</span><button type="button" className="btn btn-sm" disabled={!idx} onClick={onAdd}>+ {t("npc.spell.add")}</button></div>
+		<p className="small muted">{[role.name && t("side.roleOf", {name: role.name, ability: t(`ability.${role.ability}`)}), t("side.known", {c: count, cantrips, s: list.length - count, spells})].filter(Boolean).join(" ")} <span role="status">{problems.length ? <b>{problems.join(" ")}</b> : null}</span></p>
+		{levels.map(level => <div key={level} className="side-spells__row">
+			<span className="small muted">{level ? t("side.spellLevel", {n: level}) : t("side.row.cantrips")}</span>
+			<ul className="list-plain">{list.filter(s => s.level === level).map(s => {
+				const key = entKey(s.name, s.source);
+				const entity = idx?.spells.get(key);
+				return <li key={key} className="side-spell">
+					{entity ? <button type="button" className="rd__ref" onClick={() => setPopover(spellRow(entity, key).entity)}>{s.name}</button> : <span>{s.name}</span>}
+					<button type="button" className="plain-btn" aria-label={t("npc.removeName", {name: s.name})} title={t("npc.removeName", {name: s.name})} onClick={() => onChange(list.filter(x => x !== s))}>✕</button>
+				</li>;
+			})}</ul>
+		</div>)}
+	</div>;
 }
 
 export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
@@ -64,6 +101,7 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 	const [failed, setFailed] = useState(null); // {message, conflict, gone}
 	const [leaving, setLeaving] = useState(null); // what to do after the question
 	const [spellFor, setSpellFor] = useState(null); // the text that gets a spell: {list, entry, from, to}
+	const [picking, setPicking] = useState(false); // the spells for a sidekick
 	const [leveling, setLeveling] = useState(null); // the dialog for the levels of a sidekick: "next" or "back"
 	const cursors = useRef(new Map()); // the place of the cursor in each text when the DM left it
 	const formRef = useRef(null);
@@ -314,6 +352,8 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 	</div>;
 	const overwritten = ownCount(form);
 	const {sidekick} = data;
+	const casting = useMemo(() => sidekickCasting(data), [data]);
+	const setSpells = change => set(now => ({sidekick: {...now.sidekick, spells: change(now.sidekick.spells)}}));
 	const canStep = sidekick && sidekick.levels.length < MAX_SIDEKICK_LEVEL && sidekickClass(idx, sidekick.class.key);
 	const wrong = Object.keys(errors).length > 0;
 	/** A button for the levels. The dialog starts with the values of the form, so they must be right first. */
@@ -364,6 +404,7 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 					{levelButton("back", t("side.back", {n: sidekick.levels.length}))}
 				</div>
 				<p className="small muted">{t(wrong ? "side.wrong" : !idx || canStep ? "side.hint" : sidekick.levels.length < MAX_SIDEKICK_LEVEL ? "side.gone" : "side.max", {name: sidekick.class.name})}</p>
+				{casting ? <SidekickSpells npc={data} onAdd={() => setPicking(true)} onChange={spells => setSpells(() => spells)} /> : null}
 			</Group> : null}
 			<Group title={t("npc.defenseTitle")}>
 				<div className="npc-fields">
@@ -425,7 +466,9 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 		</form>
 		<div className="npc-stat" hidden={narrow && !stat} role="region" aria-label={t("npc.showStat")} tabIndex={0}><MonsterView stat={block} t={t} /></div>
 	</Modal>
-	{spellFor ? <SpellPicker name={spellFor.entry.name.trim()} ruleset={data.ruleset} onPick={addSpell} onClose={() => setSpellFor(null)} /> : null}
+	{spellFor ? <SpellPicker title={spellFor.entry.name.trim() ? t("npc.spell.title", {name: spellFor.entry.name.trim()}) : t("npc.spell.add")} ruleset={data.ruleset} onPick={addSpell} onClose={() => setSpellFor(null)} /> : null}
+	{picking && casting ? <SpellPicker title={t("npc.spell.title", {name: data.name || t("npc.one")})} ruleset={data.ruleset} casting={casting} known={new Set(sidekick.spells.map(s => entKey(s.name, s.source)))} onClose={() => setPicking(false)}
+		onPick={spell => setSpells(now => [...now, spellEntry(spell)])} /> : null}
 	{leveling ? <SidekickDialog npc={data} party={party} back={leveling === "back"} onClose={() => setLeveling(null)} onApply={next => {
 		set(npcForm(next));
 		setLeveling(null);

@@ -21,16 +21,17 @@ function changeRows (t, before, after) {
 		if (ABILITIES.includes(id)) return t(`ability.${id}`);
 		if (kind === "save") return t("npc.saveOf", {ability: t(`ability.${k}`)});
 		if (kind === "skill") return displayName(k);
-		return t({hp: "comp.hp", ac: "comp.ac", pb: "npc.pb", initiative: "comp.initiative", passive: "npc.passive"}[id]);
+		return t({hp: "comp.hp", ac: "comp.ac", pb: "npc.pb", initiative: "comp.initiative", passive: "npc.passive", dc: "side.row.spellDc", toHit: "side.row.spellHit", cantrips: "side.row.cantrips", spells: "side.row.spells", slots: "side.row.slots"}[id]);
 	};
 	const text = (id, v) => {
 		if (v == null) return "–";
 		if (id === "hp") return `${v[0] ?? "–"}${v[1] ? ` (${v[1]})` : ""}`;
 		if (id === "ac") return v.map(a => a.ac ?? a.special ?? a).join(", ");
-		if (id === "pb" || id === "initiative") return fmtMod(v);
+		if (["pb", "initiative", "toHit"].includes(id)) return fmtMod(v);
+		if (id === "slots") return v.map((n, i) => t("side.slots", {n, level: i + 1})).join(", ") || "–";
 		return id.startsWith("attack:") ? attack(v) : String(v).replace(/^-/, "−");
 	};
-	return changedValues(before, after).map(r => ({id: r.id, label: label(r), from: text(r.id, r.from), to: text(r.id, r.to), note: r.own ? t("side.row.own") : undefined}));
+	return changedValues(before, after).map(r => ({id: r.id, label: label(r), from: text(r.id, r.from), to: text(r.id, r.to), note: r.own ? t("side.row.own") : ["cantrips", "spells"].includes(r.id) && r.to > r.from ? t("side.row.choose") : undefined}));
 }
 
 /** The free texts whose numbers can need a change: only when a value that they can come from changes. */
@@ -57,11 +58,12 @@ function AttackScores ({attacks, answers, onChange}) {
 function Level ({step, answers, onChange, hpError}) {
 	const t = useT();
 	const uid = useId();
-	const nameOf = (d, x) => (d.kind === "saves" || d.kind === "scores" ? t(`ability.${x}`) : d.kind === "option" ? x : displayName(x));
+	const nameOf = (d, x) => (["saves", "scores", "ability"].includes(d.kind) ? t(`ability.${x}`) : d.kind === "option" || d.kind === "role" ? x : displayName(x));
 	const choice = d => {
 		const picks = Array.from({length: d.count}, (_, i) => answers[d.id]?.[i] || "");
-		const label = d.kind === "option" ? step.features[d.feature].name : t(`side.${d.kind}`);
+		const label = d.kind === "option" || d.kind === "role" ? step.features[d.feature].name : t(`side.${d.kind}`);
 		const chosen = d.options?.find(o => o.name === picks[0]);
+		const role = d.roles?.find(r => r.name === picks[0]);
 		return <div key={d.id} className="field" {...(d.count > 1 ? {role: "group", "aria-labelledby": `${uid}${d.id}`} : {})}>
 			<span className="npc-label" id={`${uid}${d.id}`}>{label}</span>
 			<div className="side-selects">{picks.map((pick, i) => <select key={i} aria-label={d.count > 1 ? `${label} ${i + 1}` : label} value={pick} onChange={e => onChange({...answers, [d.id]: picks.map((x, j) => (j === i ? e.target.value : x))})}>
@@ -69,6 +71,8 @@ function Level ({step, answers, onChange, hpError}) {
 				{d.from.filter(x => picks.filter((p, j) => j !== i && p === x).length < (d.room ? d.room[x] : 1)).map(x => <option key={x} value={x}>{nameOf(d, x)}</option>)}
 			</select>)}</div>
 			{d.kind === "scores" && d.count > 1 ? <span className="hint">{t("side.scoresHint")}</span> : null}
+			{d.kind === "ability" ? <span className="hint">{t("side.abilityHint")}</span> : null}
+			{role ? <span className="hint">{t("side.role", {text: role.text})}</span> : null}
 			{chosen ? <div className="small side-option"><Entries entries={chosen.entries} /></div> : null}
 		</div>;
 	};
@@ -90,8 +94,7 @@ function Level ({step, answers, onChange, hpError}) {
 const rollOf = text => (!text?.trim() ? null : /^\d+$/.test(text.trim()) ? Number(text) : NaN);
 
 /**
- * With `back`, the dialog takes the last level back. `applyLabel` is the text of the button for a new level, when the
- * caller stores the NPC at once.
+ * With `back`, the dialog takes the last level back. `party` is the one of the open page.
  */
 export function SidekickDialog ({npc, party, back = false, busy = false, onApply, onClose}) {
 	const t = useT();
@@ -124,6 +127,8 @@ export function SidekickDialog ({npc, party, back = false, busy = false, onApply
 	const rows = useMemo(() => (result ? changeRows(t, npc, result.npc) : []), [result, npc, t]);
 	const title = back ? t("side.back.title", {name, n: old}) : old ? t("side.next.title", {name}) : t("side.make.title", {name});
 	const missing = result?.missing || 0;
+	// The spells of the class have the name of their feature. A copy of a monster can have such a trait already.
+	const twice = !back && npc.trait.find(x => steps.some(s => s.decisions.some(d => (d.kind === "role" || d.kind === "ability") && x.name.toLowerCase().startsWith(s.features[d.feature].name.toLowerCase()))));
 	return <Modal title={title} onClose={onClose} variant="side" footer={<>
 		<span className="small muted npc-state" role="status">{missing ? t(missing === 1 ? "side.missing.one" : "side.missing", {n: missing}) : ""}</span>
 		<button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
@@ -148,6 +153,7 @@ export function SidekickDialog ({npc, party, back = false, busy = false, onApply
 						{average ? <span className="hint">{t("side.partyLevel", {n: average})}</span> : null}
 					</div>
 				</div>
+				{twice ? <p className="small">{t("side.twice", {trait: twice.name})}</p> : null}
 				{steps[0]?.notes.length ? <div className="small side-notes"><Entries entries={steps[0].notes} /></div> : null}
 			</>}
 			{steps.map(step => <Level key={step.level} step={step} answers={levels[step.level] || {}} hpError={wrongHp(step)} onChange={x => setLevels(now => ({...now, [step.level]: x}))} />)}

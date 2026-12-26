@@ -5,7 +5,7 @@ import {play2014} from "../rules-2014.mjs";
 import {newCharacter, newState} from "../../shared/character.js";
 import {makeFieldsPdf} from "../fixtures/make-form-pdf.mjs";
 import {modeCharacter, modeData} from "../fixtures/mode-fixtures.mjs";
-import {sidekickData} from "../fixtures/sidekick-fixtures.mjs";
+import {casterData, sidekickData} from "../fixtures/sidekick-fixtures.mjs";
 import {FIELDS, templateFields} from "../../shared/sheet-template.js";
 import {readPdfForm} from "../../shared/pdf-form.js";
 import {longSpell} from "../fixtures/spell-fixtures.mjs";
@@ -3486,6 +3486,74 @@ test("NPCs: a sidekick gets a class, levels with old and new values, and keeps t
 	await npcs.getByRole("button", {name: "Delete Tib"}).click();
 	await page.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
 	await expect(npcs).toContainText("No NPCs yet");
+});
+
+test("NPCs: a sidekick that casts spells gets the numbers of its level and spells of its role", async () => {
+	const npcs = page.getByRole("region", {name: "NPCs", exact: true});
+	const form = page.locator(".modal--npc");
+	const spells = form.locator(".side-spells");
+	const dialog = page.locator(".modal--side");
+	const picker = page.getByRole("dialog", {name: "Add a spell to Mossy"});
+	const find = async text => picker.getByRole("searchbox").fill(text);
+	const add = name => picker.locator("tbody tr", {has: page.getByRole("button", {name, exact: true})}).getByRole("button", {name: "Add", exact: true}).click();
+	const headers = {"X-Requested-With": "ledger"};
+	const res = await page.request.post("/api/homebrew", {headers, data: {name: "Moss Book", json: JSON.stringify({_meta: {sources: [{json: "MossBook", abbreviation: "MOS", full: "Moss Book"}], edition: "classic"}, ...casterData("MossBook")})}});
+	expect(res.status()).toBe(201);
+	const {id} = (await res.json()).homebrew;
+	try {
+		await page.reload();
+		await npcs.getByRole("button", {name: "New NPC"}).click();
+		await npcs.getByRole("button", {name: "Empty", exact: true}).click();
+		await form.getByLabel("Name", {exact: true}).fill("Mossy");
+		await form.getByLabel("INT", {exact: true}).fill("14");
+		await form.getByRole("button", {name: "Make it a sidekick"}).click();
+		await dialog.getByLabel("Level", {exact: true}).selectOption("1");
+		await dialog.getByLabel("Spellcasting", {exact: true}).selectOption("Dry");
+		await expect(dialog).toContainText("Spells: Wizard, Intelligence.");
+		await expect(dialog.locator(".npc-changes tbody tr", {hasText: "Spell save DC"})).toContainText("12");
+		await dialog.getByRole("button", {name: "Apply level 1"}).click();
+		await expect(spells).toContainText("Cantrips: 0 of 1. Spells: 0 of 1.");
+		await expect(spells.getByRole("status")).toHaveText("Cantrips missing: 1. Spells missing: 1.");
+
+		// Only spells of the role, up to the highest level with slots. The DM can add another one on purpose.
+		await spells.getByRole("button", {name: "Add a spell"}).click();
+		await find("Mend Wounds");
+		await expect(picker.locator("tbody tr")).toHaveCount(0);
+		await find("Burst");
+		await expect(picker.locator("tbody tr")).toHaveCount(0);
+		await find("Spark");
+		await add("Spark");
+		await expect(picker.locator("tbody tr").first().getByRole("button", {name: "Added"})).toBeDisabled();
+		await find("Bolt");
+		await add("Bolt");
+		await picker.getByLabel("Show all spells").check();
+		await find("Mend Wounds");
+		await add("Mend Wounds");
+		await page.keyboard.press("Escape");
+		await expect(spells.getByRole("status")).toHaveText("Spells too many: 1.");
+		await spells.getByRole("button", {name: "Remove Mend Wounds"}).click();
+		await expect(spells.getByRole("status")).toHaveText("");
+
+		const stat = form.locator(".npc-stat");
+		await expect(stat).toContainText("Dry. The spellcasting ability is Intelligence (spell save DC 12, +4 to hit with spell attacks).");
+		await expect(stat).toContainText("Level 1 (2 slots): Bolt");
+		await form.getByLabel("INT", {exact: true}).fill("16");
+		await expect(stat).toContainText("spell save DC 13, +5 to hit");
+		await stat.getByRole("button", {name: "Bolt"}).click();
+		await expect(page.getByRole("dialog", {name: "Bolt"})).toBeVisible();
+		await page.keyboard.press("Escape");
+		await form.getByRole("button", {name: "Save", exact: true}).click();
+		await expect(form.getByText("Saved", {exact: true})).toBeVisible();
+		await page.keyboard.press("Escape");
+		await npcs.getByRole("button", {name: "Mossy", exact: true}).click();
+		await expect(spells).toContainText("Cantrips: 1 of 1. Spells: 1 of 1.");
+		await page.keyboard.press("Escape");
+		await npcs.getByRole("button", {name: "Delete Mossy"}).click();
+		await page.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
+		await expect(npcs).toContainText("No NPCs yet");
+	} finally {
+		await page.request.delete(`/api/homebrew/${id}`, {headers});
+	}
 });
 
 test("NPCs: a spell goes into a text at the place of the cursor, and the stat block opens it", async () => {
