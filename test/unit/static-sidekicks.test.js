@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {create, fails, keyOf, rawClient, table, until} from "../table-pair.mjs";
 import {readAnswer, readEvent} from "../../client/src/backend/static/answers.js";
 import {STAT_LIMITS} from "../../shared/monster-stat.js";
+import {addCombatants, newSidekick} from "../../shared/initiative.js";
 
 const SECRETS = ["Mira", "MIRA", "Mole", "murderer", "Tunnel Rat", "secretbook", "lamp|key", "playersName", "sharedWith", "ownerId", "parties\":[{\"id"];
 const npc = partyId => ({
@@ -159,4 +160,29 @@ test("the page of a player builds each field of a card again", () => {
 	assert.deepEqual(readAnswer({sidekicks: "x"}).sidekicks, []);
 	const long = "x".repeat(STAT_LIMITS.string * 3);
 	assert.ok(JSON.stringify(read({...good, name: long, stat: {...good.stat, languages: long.repeat(9), traits: Array.from({length: 500}, () => ({name: long, entries: Array.from({length: 500}, () => long)}))}})).length < 200_000);
+});
+
+test("at the table, the fight has the hit points of a shared sidekick, and the player sends its initiative", async t => {
+	const {gm, player, second, made, url, list, share, sent, base} = await withSidekick(t);
+	const {members} = (await gm.api("GET", base)).party;
+	await share(members.find(m => m.name === "Frodo").userId);
+	const [card] = await list(gm);
+	await gm.api("PUT", `${base}/initiative`, {initiative: addCombatants({round: 1, turn: 0, started: false, combatants: []}, [newSidekick(card, () => "combat000001")])});
+	const row = async app => (await app.api("GET", `${base}/initiative`)).initiative.combatants[0];
+	await player.api("POST", `${url}/hp`, {kind: "damage", n: 13});
+	assert.deepEqual(await row(player), {id: "combat000001", kind: "npc", name: "Hooded figure", init: null, conditions: [], hidden: false, token: null, status: "bloodied", sidekickId: made.id, hp: 7, hpMax: 20});
+	hides(sent());
+	assert.deepEqual(await row(second), {id: "combat000001", kind: "npc", name: "Hooded figure", init: null, conditions: [], hidden: false, token: null, status: "bloodied"});
+	await fails(second.api("POST", `${base}/initiative/submit`, {sidekickId: made.id, value: 3}), 404);
+	await player.api("POST", `${base}/initiative/submit`, {sidekickId: made.id, value: 14});
+	assert.equal((await row(gm)).init, 14);
+});
+
+test("the page of a player checks the hit points in a list from a DM whom nobody can check", () => {
+	const read = c => readAnswer({initiative: {combatants: [{id: "combat000001", kind: "npc", name: "x", ...c}]}}).initiative.combatants[0];
+	assert.deepEqual(["sidekickId", "hp", "hpMax"].filter(k => k in read({hp: 5, hpMax: 9, npcId: "aaaaaaaaaaaa", sidekick: true})), []);
+	const seen = read({sidekickId: "aaaaaaaaaaaa", hp: 900, hpMax: 9, npcId: "aaaaaaaaaaaa"});
+	assert.deepEqual([seen.sidekickId, seen.hp, seen.hpMax, "npcId" in seen], ["aaaaaaaaaaaa", 0, 9, false]);
+	assert.equal(read({sidekickId: "../x", hp: 1, hpMax: 2}).sidekickId, undefined);
+	assert.deepEqual([read({sidekickId: "aaaaaaaaaaaa", hp: "<b>", hpMax: {}}).hp, read({sidekickId: "aaaaaaaaaaaa"}).hpMax], [null, null]);
 });

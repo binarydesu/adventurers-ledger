@@ -337,14 +337,14 @@ export function PartyPage ({id, view}) {
 					if (shown) setLog(l => withRoll(l, shown, 200));
 				}} />
 			</> : null}
-			{view === "initiative" ? <Initiative party={party} /> : null}
+			{view === "initiative" ? <Initiative party={party} sidekicks={sidekicks} /> : null}
 			{view === "notes" ? <PartyNotes party={party} clocks={clocks} /> : null}
 			{(view === "prepare" || view === "settings") && !isDm ? <div className="alert alert-warning">{t("party.dmOnly")}</div> : null}
 		</ErrorBoundary>
 		<ErrorBoundary><div hidden={view !== "treasury"}><Treasury party={party} treasury={treasury} closed={isAway(table)} onChange={showTreasury} /></div></ErrorBoundary>
 		{isDm && settingsSeen.current ? <ErrorBoundary><div hidden={view !== "settings"}><PartySettings key={party.id} saved={party} onParty={setParty} /></div></ErrorBoundary> : null}
 		{isDm ? <ErrorBoundary><div hidden={view !== "prepare"}>
-			<Encounters party={party} onParty={setParty} npcsAt={npcsAt} active={view === "prepare"} drops={drops} onDrop={(dropId, show) => {
+			<Encounters party={party} sidekicks={sidekicks.list || []} onParty={setParty} npcsAt={npcsAt} active={view === "prepare"} drops={drops} onDrop={(dropId, show) => {
 				setOpenedDrop({id: dropId});
 				if (show) lootRef.current?.scrollIntoView({block: "start"});
 			}} />

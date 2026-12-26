@@ -4,6 +4,7 @@
 // For a sidekick that a player may not see, the answer is the same as for one that does not exist.
 
 import {HttpError, readJson, sendJson} from "./http.js";
+import {initiativeViews} from "./initiative-view.js";
 import {EVERYBODY, changeHp, dmCard, playerCard, sidekickHp} from "../shared/sidekick-share.js";
 import {npcStat} from "../shared/npc.js";
 
@@ -17,7 +18,7 @@ export function endShares (party, userId) {
 	if (!isPlayer(party, userId) && party.sidekicks?.some(x => x.sharedWith === userId)) party.sidekicks = party.sidekicks.map(x => (x.sharedWith === userId ? {...x, sharedWith: null, version: x.version + 1} : x));
 }
 
-/** What the routes of a party ask about its sidekicks. */
+/** What the routes of a party ask about its sidekicks and its initiative list. */
 export function sidekicksIn ({store, live}) {
 	const travels = (party, doc) => Boolean(doc) && doc.ownerId === party.dmId && Boolean(doc.data.sidekick?.parties.some(p => p.id === party.id));
 	const entryOf = (party, npcId) => party.sidekicks?.find(x => x.npcId === npcId) || {npcId, sharedWith: null, hp: null, version: 0};
@@ -47,22 +48,35 @@ export function sidekicksIn ({store, live}) {
 		change(party, npcId, {hp: hp >= max ? null : hp});
 	};
 	const same = (a, b) => JSON.stringify({...a, version: 0}) === JSON.stringify({...b, version: 0});
+	const initiative = initiativeViews({find, mayUse, entryOf});
+	/** Everybody gets the list as they may see it. */
+	const publishInitiative = party => live.publishEach(party.id, "initiative", ({userId}) => initiative.view(party, userId));
 	/**
 	 * Call it before a change. The function that it returns tells the live streams what is different for each of them after
-	 * it. Who had no access and has none gets nothing.
+	 * it, also in the initiative. Who sees no difference gets nothing.
 	 */
 	const watch = (party, npcId) => {
+		const inList = party.initiative.combatants.some(c => c.sidekick && c.npcId === npcId);
+		const list = userId => JSON.stringify({...initiative.view(party, userId), version: 0});
 		const users = new Set([party.dmId, ...party.members.map(m => m.userId)]);
 		const before = new Map([...users].map(id => [id, view(party, npcId, id)]));
 		// Most NPCs are no sidekicks, and most sidekicks are not in this party.
 		const isSeen = () => [...before.values()].some(Boolean) || find(party, npcId);
-		return () => isSeen() && live.publishEach(party.id, "sidekicks", ({userId}) => {
+		const lists = new Map(inList ? [...users].map(id => [id, list(id)]) : []);
+		const tellCards = () => isSeen() && live.publishEach(party.id, "sidekicks", ({userId}) => {
 			const [old, now] = [before.get(userId) ?? null, view(party, npcId, userId)];
 			if (!now) return old ? {op: "delete", id: npcId} : undefined;
 			return old && same(old, now) ? undefined : {op: "upsert", sidekick: now};
 		});
+		return () => {
+			tellCards();
+			if (!inList || [...users].every(id => lists.get(id) === list(id))) return;
+			// A new version, so that an older answer to the DM that is still on its way does not count.
+			party.initiative = {...party.initiative, version: (party.initiative.version || 0) + 1};
+			live.publishEach(party.id, "initiative", ({userId}) => (lists.get(userId) === list(userId) ? undefined : initiative.view(party, userId)));
+		};
 	};
-	return {find, mayUse, view, watch, change, setHp, entryOf, travels};
+	return {find, mayUse, view, watch, change, setHp, entryOf, initiative, publishInitiative};
 }
 
 /** Register the routes. `sidekicks` comes from `sidekicksIn`. */
@@ -108,12 +122,17 @@ export function registerSidekicks (router, {store}, {getParty, limit, sidekicks}
 	 * that does not travel with a party any more loses its share and its hit points there.
 	 */
 	return ({ownerId, id}) => {
-		const parties = store.parties.all().filter(p => p.dmId === ownerId).map(party => [party, sidekicks.watch(party, id)]);
-		return () => Promise.all(parties.map(([party, tell]) => {
-			const gone = !sidekicks.find(party, id) && party.sidekicks?.some(x => x.npcId === id);
-			if (gone) party.sidekicks = party.sidekicks.filter(x => x.npcId !== id);
+		const parties = store.parties.all().filter(p => p.dmId === ownerId).map(party => [party, sidekicks.watch(party, id), sidekicks.initiative.current(party)]);
+		return () => Promise.all(parties.map(([party, tell, last]) => {
+			const old = party.initiative;
+			const lost = !sidekicks.find(party, id);
+			const kept = lost && party.sidekicks?.some(x => x.npcId === id);
+			const fights = lost && last.combatants.some(c => c.sidekick && c.npcId === id);
+			if (kept) party.sidekicks = party.sidekicks.filter(x => x.npcId !== id);
+			// In the fight, it goes on as a monster with its last values.
+			if (fights) party.initiative = {...party.initiative, combatants: last.combatants.map(({sidekick, ...c}) => (c.npcId === id || !sidekick ? c : {...c, sidekick}))};
 			tell();
-			return gone ? store.parties.put(party) : null;
+			return kept || party.initiative !== old ? store.parties.put(party) : null;
 		}));
 	};
 }

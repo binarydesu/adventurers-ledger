@@ -105,3 +105,19 @@ test("sync: the last 30 steps stay, also when the page opens again", () => {
 	again.sync.undo();
 	assert.equal(again.shown.combatants[0].hp, 100 + MAX_STEPS + 3);
 });
+
+test("sync: a step at the card of a sidekick goes back there, and stays when that fails", async () => {
+	const s = page(startFight(list(c("a", 9), c("b", 4))));
+	const done = [];
+	let works = false;
+	s.sync.change(hp("a", 3), "a: 7 damage");
+	s.sync.addStep("Tib: 2 damage", async () => done.push("heal 2") && works);
+	assert.equal(s.sync.lastStep, "Tib: 2 damage");
+	await s.sync.undo();
+	assert.equal(s.sync.lastStep, "Tib: 2 damage");
+	works = true;
+	await s.sync.undo();
+	assert.deepEqual([s.sync.lastStep, done, s.shown.combatants[0].hp], ["a: 7 damage", ["heal 2", "heal 2"], 3]);
+	await s.sync.undo();
+	assert.equal(s.shown.combatants[0].hp, 10);
+});

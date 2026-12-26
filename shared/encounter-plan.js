@@ -40,7 +40,7 @@ function parseMonster (m, isId) {
 	};
 }
 
-/** A whole encounter from a request or a backup. `isId` checks the ids of characters and of the loot drop. */
+/** A whole encounter from a request or a backup. `isId` checks the ids of characters, sidekicks and the loot drop. */
 export function parseEncounter (input, {id, version, isId}) {
 	if (!isObj(input)) throw new TreasuryError("an encounter must be an object");
 	const monsters = list(input.monsters, ENCOUNTER_LIMITS.monsters, "monsters").map(m => parseMonster(m, isId));
@@ -80,8 +80,12 @@ export function keepNpc (encounters, npcId, {name, cr}) {
 	return changed ? list : null;
 }
 
-/** The members that take part, and the levels of all characters in the fight. */
-export function fighters (encounter, members) {
+/**
+ * The members and the sidekicks that take part, and the levels of all characters in the fight. A sidekick counts as a
+ * character of its level. `sidekicks` has the cards of the DM (sidekick-share.js).
+ */
+export function fighters (encounter, members, sidekicks = []) {
 	const present = members.filter(m => !encounter.absent.includes(m.characterId));
-	return {present, levels: [...present.map(m => Math.max(1, Math.min(20, m.summary?.level || 1))), ...encounter.guests]};
+	const helpers = sidekicks.filter(x => !encounter.absent.includes(x.id));
+	return {present, helpers, levels: [...present.map(m => Math.max(1, Math.min(20, m.summary?.level || 1))), ...helpers.map(x => x.sidekick.level), ...encounter.guests]};
 }

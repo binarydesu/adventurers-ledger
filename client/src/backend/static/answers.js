@@ -107,15 +107,20 @@ const readNote = n => (isId(n?.id) ? {id: n.id, ...validateNoteEntry(n, "note"),
 
 const readClock = c => (isId(c?.id) ? {...parseClock({...c, visible: true}), createdAt: time(c.createdAt)} : null);
 
-/** The card of a shared sidekick with its stat block. This side draws the hit points as a part of the maximum, so both must fit. */
+/** The hit points of a sidekick: {hp, hpMax}. The pages draw them as a part of the maximum, so both must fit. */
+function readHp (s) {
+	const hpMax = whole(s.hpMax, 0, 99999);
+	return {hp: hpMax === null ? null : whole(s.hp, 0, hpMax) ?? 0, hpMax};
+}
+
+/** The card of a shared sidekick with its stat block. */
 function readSidekick (s) {
 	// A name for the players that is longer than the real one can make the texts longer than those of an NPC.
 	const stat = isId(s?.id) ? copyStat(s.stat, {entryChars: 2 * NPC_LIMITS.chars}) : null;
 	if (!stat) return null;
-	const hpMax = whole(s.hpMax, 0, 99999);
 	return {
 		id: s.id, version: whole(s.version, 0, 1e9) ?? 0, name: text(s.name) || "?", token: typeof s.token === "string" && IMAGE_PATH_RE.test(s.token) ? s.token : null,
-		ac: whole(s.ac, 0, 99), hp: hpMax === null ? null : whole(s.hp, 0, hpMax) ?? 0, hpMax, init: whole(s.init, -20, 99) ?? 0,
+		ac: whole(s.ac, 0, 99), ...readHp(s), init: whole(s.init, -20, 99) ?? 0,
 		sidekick: {name: text(s.sidekick?.name, 120) || "?", level: whole(s.sidekick?.level, 1, 20) ?? 1}, stat,
 	};
 }
@@ -127,7 +132,7 @@ function readInitiative (init) {
 		combatants: each(init?.combatants, 60, c => (isId(c.id) ? {
 			id: c.id, kind: c.kind === "pc" ? "pc" : "npc", name: text(c.name) || "?", init: number(c.init), conditions: texts(c.conditions, LIMITS.conditions, LIMITS.key), hidden: false,
 			...(c.kind === "pc" ? {initBonus: number(c.initBonus) ?? 0, note: text(c.note, 200), ...(isId(c.characterId) ? {characterId: c.characterId} : {})}
-				: {token: typeof c.token === "string" && IMAGE_PATH_RE.test(c.token) ? c.token : null, status: oneOf(c.status, ["down", "bloodied", "healthy"])}),
+				: {token: typeof c.token === "string" && IMAGE_PATH_RE.test(c.token) ? c.token : null, status: oneOf(c.status, ["down", "bloodied", "healthy"]), ...(isId(c.sidekickId) ? {sidekickId: c.sidekickId, ...readHp(c)} : {})}),
 			...(isId(c.group) ? {group: c.group} : {}),
 		} : null)),
 	};

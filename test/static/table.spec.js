@@ -223,8 +223,22 @@ test("the DM shares a sidekick, and the player changes its hit points", async ()
 	await cards(player).getByRole("button", {name: "Quiet guide: stat block"}).click();
 	await expect(player.getByRole("dialog")).toContainText("Quiet guide's Knife");
 	await expect(player.locator("body")).not.toContainText(/Otto|Smuggler|sells the map/);
+	await player.keyboard.press("Escape");
+	// In the fight, the hit points are the ones of the card.
+	await partyPage(gm, "Initiative").click();
+	await partyPage(player, "Initiative").click();
+	await gm.getByPlaceholder("Search monsters...").fill("otto");
+	await gm.locator(".init-add li", {hasText: "Otto the Smuggler"}).getByRole("button", {name: "Add"}).click();
+	const seen = player.locator(".init-row", {hasText: "Quiet guide"});
+	await expect(seen).toContainText("HP 13/20");
+	await gm.locator(".init-row", {hasText: "Otto"}).getByRole("button", {name: "Take damage: Otto the Smuggler"}).click();
+	await expect(seen).toContainText("HP 12/20");
+	await expect(player.locator("body")).not.toContainText(/Otto|Smuggler/);
+	await gm.getByRole("button", {name: "Remove: Otto the Smuggler"}).click();
+	await expect(seen).toHaveCount(0);
+	for (const p of [gm, player]) await partyPage(p, "Group").click();
+	await expect(mine).toHaveValue("12");
 	await share.selectOption("Nobody");
-	await expect(player.getByRole("dialog")).toHaveCount(0);
 	await expect(cards(player)).toHaveCount(0);
 	// The DM deletes the sidekick while it is shared.
 	await share.selectOption("All players");
