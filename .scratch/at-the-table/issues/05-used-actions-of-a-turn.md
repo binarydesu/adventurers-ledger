@@ -1,6 +1,6 @@
 # Mark the action, bonus action and reaction as used (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -31,3 +31,8 @@ the browser tab, as the undo of a rest does. It is not a part of the character d
 
 - The idea comes from a comparison with COMP/CON, the companion app of the game Lancer. Its code has the GPL and this
   repository has the MIT license. Take ideas only, and copy no code, text or picture.
+- The switches show only on the sheet of the owner. The DM can change the state of a character, but these switches are in
+  the browser tab of the player, so the DM would see something else than the player.
+- The app remembers the round of the last own turn, not only the event. So a sheet that opens after the own turn began is
+  also right. When the DM goes back before the turn of the character, the switches clear too.
+- After the end of a fight, the switches stay until the next own turn or "New turn".

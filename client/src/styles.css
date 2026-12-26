@@ -1401,6 +1401,19 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .action-cols .action-cols__standard td { padding-top: 6px; padding-bottom: 6px; }
 .action-cols .action-cols__standard:hover td { background: none; }
 .action-cols__standard .chips { align-items: center; }
+/* What is used in this turn. The three switches stay together, and "New turn" stands at the end of the line. */
+.actions-used { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin-bottom: 10px; }
+.actions-used__set, .actions-used__switches { display: inline-flex; align-items: center; gap: 6px; }
+.actions-used .btn { min-height: 28px; }
+.actions-used .btn.active { color: var(--c-link); }
+/* On a phone, "New turn" stands beside the title, and the three switches share the line below. */
+@media (max-width: 520px) {
+	.actions-used { display: grid; grid-template-columns: 1fr auto; }
+	.actions-used__set { display: contents; }
+	.actions-used > .btn { grid-column: 2; grid-row: 1; }
+	.actions-used__switches { grid-column: 1 / span 2; }
+	.actions-used__switches .btn { flex: 1 1 auto; justify-content: center; min-height: 34px; padding: 3px 6px; }
+}
 .actions-panel__note { margin: 0 0 6px; }
 .actions-add .actions-add__feature { flex: 1 1 180px; min-width: 0; }
 .actions-hidden .chip { white-space: normal; text-align: left; }
