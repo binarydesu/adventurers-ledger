@@ -468,6 +468,8 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 	doc.loot = loot;
 	const encounters = [{id: "f".repeat(8) + "enco", version: 2, name: "Bridge", monsters: [{key: "test goblin|tst", name: "Test Goblin", cr: "1/4", count: 4}], note: "Fog", absent: [], guests: [3], lootId: loot[0].id}];
 	doc.encounters = encounters;
+	const clocks = [{id: "c".repeat(8) + "lock", name: "The ritual", steps: 6, value: 4, visible: false, version: 5, createdAt: "2026-11-25T10:00:00.000Z"}];
+	doc.clocks = clocks;
 	doc.playersAddItems = false;
 	const leveling = {mode: "xp", averageHp: true, multiclass: false, steps: Array.from({length: 20}, (_, i) => i * 100)};
 	doc.leveling = leveling;
@@ -479,6 +481,7 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 	delete doc.treasury;
 	delete doc.loot;
 	delete doc.encounters;
+	delete doc.clocks;
 	delete doc.playersAddItems;
 	delete doc.leveling;
 	delete doc.members[0].level;
@@ -491,6 +494,7 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 	assert.deepEqual(back.treasury, treasury, "the treasury is back");
 	assert.deepEqual(back.loot, loot, "the prepared loot is back");
 	assert.deepEqual(back.encounters, encounters, "the encounters are back");
+	assert.deepEqual(back.clocks, clocks, "the clocks are back");
 	assert.equal(back.playersAddItems, false, "the switch is back");
 	assert.deepEqual([back.leveling, back.members[0].level], [leveling, 4], "the rule for the levels is back");
 
@@ -512,6 +516,11 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 		["an encounter with too many monsters", p => (p.encounters[0].monsters[0].count = 1000)],
 		["two encounters with one id", p => p.encounters.push(p.encounters[0])],
 		["encounters that are no list", p => (p.encounters = {})],
+		["a clock with too many steps", p => (p.clocks[0].steps = 13)],
+		["a clock that is more than full", p => (p.clocks[0].value = 7)],
+		["a clock with a line break in the name", p => (p.clocks[0].name = "a\nb")],
+		["too many clocks", p => (p.clocks = Array.from({length: 21}, (_, i) => ({...clocks[0], id: `c${String(i).padStart(11, "0")}`})))],
+		["two clocks with one id", p => p.clocks.push(p.clocks[0])],
 		["a variant without a base item", p => delete p.loot[0].entries[0].contents[0].base],
 		["a coin that is no number", p => (p.treasury.coins.gp = "many")],
 		["a coin type that does not exist", p => (p.treasury.coins.zz = 5)],

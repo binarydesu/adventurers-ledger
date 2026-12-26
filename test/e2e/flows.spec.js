@@ -2405,6 +2405,81 @@ test("party notes: the DM adds a note, hides it and shows it", async () => {
 	await expect(page.locator(".party-note", {hasText: "Recap <i>one</i>"}).locator(".pill")).toHaveText("Visible");
 });
 
+test("clocks: the DM makes, moves, shows and deletes them, and the player sees the visible ones live", async ({browser}) => {
+	const call = (p, url, body, method = "POST") => p.evaluate(async ([u, b, m]) => (await fetch(u, {method: m, headers: {"Content-Type": "application/json", "X-Requested-With": "ledger"}, body: b && JSON.stringify(b)})).json(), [url, body, method]);
+	const {party} = await call(page, "/api/parties", {name: "Clock watchers", ruleset: "2024"});
+	const {tempPassword} = await call(page, "/api/admin/users", {username: "watcher"});
+	const context = await browser.newContext();
+	const p = await context.newPage();
+	await p.goto("/#/");
+	await call(p, "/api/login", {username: "watcher", password: tempPassword});
+	await call(p, "/api/account/password", {current: tempPassword, next: "watcher has a long passphrase"});
+	const {character} = await call(p, "/api/characters", {data: newCharacter({ruleset: "2024", name: "Wanda Watch"})});
+	await call(p, "/api/parties/join", {code: party.inviteCode, characterId: character.id});
+	await p.goto(`/#/party/${party.id}`);
+	await p.reload();
+	await expect(p.locator(".crew-row")).toHaveCount(1);
+	const shown = p.getByRole("list", {name: "Clocks"});
+
+	await page.goto(`/#/party/${party.id}/notes`);
+	const box = page.getByRole("region", {name: "Clocks"});
+	const line = name => box.getByRole("listitem").filter({hasText: name});
+	const add = async (name, steps) => {
+		await box.getByLabel("Name of the clock").fill(name);
+		await box.getByLabel("Steps").selectOption(String(steps));
+		await box.getByRole("button", {name: "Add clock"}).click();
+		await expect(line(name)).toContainText(`0 of ${steps}`);
+	};
+	await add("The coup", 4);
+	await add("The ritual", 3);
+	await expect(box.getByLabel("Name of the clock")).toHaveValue("");
+	await expect(line("The ritual").locator(".pill")).toHaveText("Hidden");
+	await expect(line("The ritual").locator(".clock__face path")).toHaveCount(3);
+	await expect(box.getByRole("button", {name: "One step less: The ritual"})).toBeDisabled();
+	await expect(shown).toHaveCount(0);
+
+	await box.getByRole("button", {name: "Show to players: The ritual"}).click();
+	await expect(shown).toHaveText("The ritual0 of 3");
+	// Fast clicks count each, and a full clock says so and goes no further.
+	const more = box.getByRole("button", {name: "One step more: The ritual"});
+	await more.dblclick();
+	await expect(shown).toContainText("2 of 3");
+	await more.click();
+	await expect(shown).toContainText("3 of 3 · full");
+	await expect(shown.locator(".clock--full .clock__on")).toHaveCount(3);
+	await expect(more).toBeDisabled();
+	await box.getByRole("button", {name: "One step less: The ritual"}).click();
+	await expect(shown).toContainText("2 of 3");
+	await expect(shown.locator(".clock--full")).toHaveCount(0);
+
+	await box.getByRole("button", {name: "Edit: The ritual"}).click();
+	const form = box.locator(".clock-line form");
+	await expect(form.getByLabel("Name of the clock")).toBeFocused();
+	await form.getByLabel("Name of the clock").fill("The summoning");
+	await form.getByLabel("Steps").selectOption("8");
+	await form.getByRole("button", {name: "Save"}).click();
+	await expect(shown).toHaveText("The summoning2 of 8");
+
+	// The page "Notes" of the player has the clock without a control. The page "Group" of the DM shows the same as the players see.
+	await p.goto(`/#/party/${party.id}/notes`);
+	await expect(shown).toHaveText("The summoning2 of 8");
+	await expect(p.getByRole("button", {name: /One step|Add clock/})).toHaveCount(0);
+	await expect(p.locator("main")).not.toContainText("The coup");
+	await page.goto(`/#/party/${party.id}`);
+	await expect(page.getByRole("list", {name: "Clocks"})).toHaveText("The summoning2 of 8");
+
+	await page.goto(`/#/party/${party.id}/notes`);
+	await box.getByRole("button", {name: "Hide from players: The summoning"}).click();
+	await expect(shown).toHaveCount(0);
+	await box.getByRole("button", {name: "Delete: The summoning"}).click();
+	await page.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
+	await expect(line("The summoning")).toHaveCount(0);
+	await page.reload();
+	await expect(line("The coup")).toContainText("0 of 4");
+	await expect(box.getByRole("listitem")).toHaveCount(1);
+	await context.close();
+});
+
 test("party treasury: the DM adds coins and loot, and a character claims them", async () => {
 	await page.goto("/#/parties");
 	await page.getByRole("link", {name: "Friday Group"}).click();
@@ -4583,6 +4658,81 @@ test("actions: the main tab lists what the features give, and the player hides r
 	const top = locator => locator.evaluate(el => el.getBoundingClientRect().top);
 	expect(await top(rows.first().locator("td").nth(1))).toBeGreaterThan(await top(rows.first().locator("td").nth(0)) + 5);
 	await page.setViewportSize({width: 1280, height: 720});
+});
+
+test("actions: the switches for this turn clear with the button and with the own turn of a fight", async ({browser}) => {
+	const call = (p, url, body, method = "POST") => p.evaluate(async ([u, b, m]) => (await fetch(u, {method: m, headers: {"Content-Type": "application/json", "X-Requested-With": "ledger"}, body: b && JSON.stringify(b)})).json(), [url, body, method]);
+	const {party} = await call(page, "/api/parties", {name: "Turn takers", ruleset: "2024"});
+	const {tempPassword} = await call(page, "/api/admin/users", {username: "turntaker"});
+	const context = await browser.newContext();
+	const p = await context.newPage();
+	await p.goto("/#/");
+	await call(p, "/api/login", {username: "turntaker", password: tempPassword});
+	await call(p, "/api/account/password", {current: tempPassword, next: "turntaker has a long passphrase"});
+	const {character} = await call(p, "/api/characters", {data: {...newCharacter({ruleset: "2024", name: "Tess Turn"}), species: {key: "forkling; ember legacy|tst"}, levels: [1, 2].map(() => ({class: "fighter|tst", hp: null}))}});
+	await p.goto(`/#/c/${character.id}/sheet`);
+	await p.reload();
+
+	// Without a party: the mouse and the keyboard set them, they stay after a reload, and only the button clears them.
+	const box = p.locator(".actions-panel");
+	const set = box.getByRole("group", {name: "Used this turn"});
+	const used = async () => (await set.getByRole("button", {pressed: true}).allTextContents()).map(text => text.trim());
+	await expect(set.getByRole("button")).toHaveText(["Action", "Bonus Action", "Reaction"]);
+	await set.getByRole("button", {name: "Action", exact: true}).click();
+	await set.getByRole("button", {name: "Reaction"}).focus();
+	await p.keyboard.press("Space");
+	await expect.poll(used).toEqual(["Action", "Reaction"]);
+	await p.reload();
+	await expect.poll(used).toEqual(["Action", "Reaction"]);
+	// A used action does not lock its rows, and the character itself does not change.
+	await expect(box.locator(".action-cols button:disabled")).toHaveCount(0);
+	expect((await call(p, `/api/characters/${character.id}`, undefined, "GET")).character.version).toBe(character.version);
+	await box.getByRole("button", {name: "New turn"}).click();
+	await expect.poll(used).toEqual([]);
+
+	// With a fight: the turn of somebody else changes nothing, the own turn clears them at once.
+	await call(p, "/api/parties/join", {code: party.inviteCode, characterId: character.id});
+	const hero = {id: "aaaaaaaaaaaaaaaa", kind: "pc", name: "Tess Turn", characterId: character.id, init: 10};
+	const wolf = {id: "bbbbbbbbbbbbbbbb", kind: "npc", name: "Grey", init: 20};
+	const fight = (round, turn, ...combatants) => call(page, `/api/parties/${party.id}/initiative`, {initiative: {started: true, round, turn, combatants}}, "PUT");
+	await p.reload();
+	await expect(p.getByRole("link", {name: "Party: Turn takers"})).toBeVisible();
+	await set.getByRole("button", {name: "Reaction"}).click();
+	await fight(1, 0, wolf, hero);
+	await p.waitForTimeout(500);
+	expect(await used()).toEqual(["Reaction"]);
+	await fight(1, 1, wolf, hero);
+	await expect.poll(used).toEqual([]);
+	await set.getByRole("button", {name: "Bonus Action"}).click();
+	await fight(2, 0, wolf, hero);
+	await p.waitForTimeout(500);
+	expect(await used()).toEqual(["Bonus Action"]);
+	// The own turn begins while the sheet is closed.
+	await p.goto("/#/");
+	await expect(p.locator(".card", {hasText: "Tess Turn"})).toBeVisible();
+	await fight(2, 1, wolf, hero);
+	await p.goto(`/#/c/${character.id}/sheet`);
+	await expect(set).toBeVisible();
+	await expect.poll(used).toEqual([]);
+	// The last one in the fight: each round is a new turn.
+	await fight(2, 0, hero);
+	await p.waitForTimeout(500);
+	await set.getByRole("button", {name: "Action", exact: true}).click();
+	await expect.poll(used).toEqual(["Action"]);
+	await fight(3, 0, hero);
+	await expect.poll(used).toEqual([]);
+
+	// On a phone, the switches are large enough and nothing scrolls sideways.
+	await p.setViewportSize({width: 390, height: 844});
+	for (const button of await box.locator(".actions-used button").all()) expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(24);
+	expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+	// The DM only reads this sheet.
+	await page.goto(`/#/c/${character.id}/sheet`);
+	await expect(page.locator(".sheet-name")).toHaveText("Tess Turn");
+	await expect(page.locator(".actions-panel")).toBeVisible();
+	await expect(page.locator(".actions-used")).toHaveCount(0);
+	await context.close();
 });
 
 test("actions: standard actions, quick spells with their cast button, spells of items and shared counters", async () => {

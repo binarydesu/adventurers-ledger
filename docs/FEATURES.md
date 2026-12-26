@@ -32,6 +32,7 @@ All editions have the features on this page. What only one edition has is in its
 
 - Hit points with a typed field ("-5" damage, "+8" healing), temporary hit points, hit dice, death saves, rests.
 - A Constitution saving throw after damage during concentration. A wrong damage number can be corrected.
+- Switches for the action, the bonus action and the reaction that you used in this turn. In a fight of the party, they clear when your turn starts.
 - Attacks, resources, conditions and a dice roller. Click an ability, save, skill or initiative box to roll.
 - Spells in tables by level, with concentration, ritual and material marks. The columns of all boxes line up.
 - A casting time column: Action, Bonus action, Reaction or a longer time.
@@ -63,6 +64,7 @@ All editions have the features on this page. What only one edition has is in its
 - A private plan for later levels. At the level-up, the player takes over what it has for this level.
 - An equipment shop for the DM in the builder.
 - Party notes: the DM writes session recaps and handouts and shows them to the players.
+- Clocks: a circle with 2 to 12 steps shows the progress of a danger or a plan. The DM moves it and decides whether the players see it.
 - Allowed or blocked sources for each party, also from a 5etools blocklist export.
 
 ## Homebrew

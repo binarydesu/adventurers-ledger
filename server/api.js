@@ -17,6 +17,7 @@ import {SOURCE_ID_RE} from "../shared/engine/sources.js";
 import {addCombatants, isRunning, readInit, setInits, EMPTY_INITIATIVE} from "../shared/initiative.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
 import {registerNotes} from "./notes.js";
+import {registerClocks} from "./clocks.js";
 import {registerTreasury} from "./treasury.js";
 import {registerLoot} from "./loot.js";
 import {registerEncounters} from "./encounters.js";
@@ -1153,6 +1154,7 @@ export function registerApi (router, deps) {
 	});
 
 	registerNotes(router, {store, live, getParty, limit});
+	registerClocks(router, {store, live, getParty, limit});
 	// Party treasury (server/treasury.js)
 	registerTreasury(router, deps, {requireUser, getParty, limit, publishCharacter, setData});
 	registerLoot(router, deps, {requireUser, getParty, limit});

@@ -6,6 +6,7 @@ import {HttpError} from "./http.js";
 import {isId, newId} from "./store.js";
 import {NOTE_LIMITS} from "./notes.js";
 import {validateNoteEntry, ValidationError} from "../shared/character.js";
+import {CLOCK_LIMITS, parseClock} from "../shared/clocks.js";
 import {TREASURY_LIMITS, COINS, TreasuryError, newTreasury, parseEntry, countEntries} from "../shared/treasury.js";
 import {LOOT_LIMITS, parseDrop, countDropEntries} from "../shared/loot.js";
 import {ENCOUNTER_LIMITS, parseEncounter} from "../shared/encounter-plan.js";
@@ -84,6 +85,24 @@ function notes (list, what) {
 		total += fields.title.length + fields.text.length;
 		if (total > NOTE_LIMITS.totalChars) throw bad(`${what} has too much note text`);
 		return {id: n.id, ...fields, visible: n.visible, createdAt: date(n.createdAt, `${where} createdAt`), updatedAt: date(n.updatedAt, `${where} updatedAt`)};
+	});
+}
+
+/** The clocks of a party, with the same limits as their API. */
+function clocks (list, what) {
+	if (!Array.isArray(list) || list.length > CLOCK_LIMITS.count) throw bad(`${what} has invalid clocks`);
+	const seen = new Set();
+	return list.map((c, i) => {
+		const where = `${what} clock ${i + 1}`;
+		if (!isObj(c) || !isId(c.id) || seen.has(c.id) || typeof c.visible !== "boolean") throw bad(`${where} is invalid`);
+		seen.add(c.id);
+		date(c.createdAt, `${where} createdAt`);
+		try {
+			return parseClock(c);
+		} catch (e) {
+			if (e instanceof ValidationError) throw bad(`${where}: ${e.message}`);
+			throw e;
+		}
 	});
 }
 
@@ -174,6 +193,7 @@ export function partyRules (p, what) {
 export function partyContent (p, what) {
 	const content = {};
 	if (p.notes != null) content.notes = notes(p.notes, what);
+	if (p.clocks != null) content.clocks = clocks(p.clocks, what);
 	if (p.treasury != null) content.treasury = treasury(p.treasury, what);
 	if (p.loot != null) content.loot = loot(p.loot, what);
 	if (p.encounters != null) content.encounters = encounters(p.encounters, what);
