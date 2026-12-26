@@ -22,7 +22,7 @@ import {DetailsEditor} from "./Builder.jsx";
 import {downloadFoundryActor} from "./Roster.jsx";
 import {JournalTab} from "../components/Journal.jsx";
 import {fmtMod, entKey, displayName} from "@shared/util.js";
-import {d20Expr, criticalDice, cryptoRandInt} from "@shared/dice.js";
+import {d20Expr, cryptoRandInt} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {adjustRoll} from "@shared/engine/roll-mods.js";
 import {applyDeathSave, hitWhileDown, resistedDamage} from "@shared/engine/damage.js";
@@ -31,7 +31,7 @@ import {ConditionChips} from "../components/Conditions.jsx";
 import {EffectsPanel, targetLabel, targetsOf} from "../components/EffectsPanel.jsx";
 import {sourceText} from "../lib/source-text.js";
 import {FavoritesPanel, FavoritesProvider, Star} from "../components/FavoritesPanel.jsx";
-import {AmmoField, DrinkButton} from "../components/Consumables.jsx";
+import {DrinkButton} from "../components/Consumables.jsx";
 import {shoot} from "@shared/engine/consumables.js";
 import {moveEntry, removeEntries, setBagMark, canMoveEntry} from "@shared/engine/bags.js";
 import {MAX_ENTRIES, unpackEntry, unpackNew} from "@shared/engine/packs.js";
@@ -40,10 +40,10 @@ import {resolveItem} from "@shared/engine/items.js";
 import {variantKey} from "@shared/engine/data-index.js";
 import {ItemDialog} from "../components/ItemDialog.jsx";
 import {BagDrag} from "../components/BagDrag.jsx";
-import {ActionsPanel, originGroup} from "../components/ActionsPanel.jsx";
+import {ActionsPanel} from "../components/ActionsPanel.jsx";
+import {originGroup} from "../components/ActionRows.jsx";
 import {ScrollLine, ScrollPicker, ScrollDialog} from "../components/SpellScroll.jsx";
 import {setScrollSpell} from "@shared/engine/scrolls.js";
-import {damageType} from "../lib/format.js";
 import {LIMITS, newState} from "@shared/character.js";
 import {hpSnapshot, noteHit, setConcentration} from "@shared/engine/concentration.js";
 import {useNarrow, usePhone} from "../lib/narrow.js";
@@ -61,7 +61,7 @@ import {SourcesDialog} from "../components/SourcePicker.jsx";
 import {OfficialSheetDialog} from "../components/OfficialSheetDialog.jsx";
 import {HpField} from "../components/HpField.jsx";
 import {MoneyPanel} from "../components/Coins.jsx";
-import {AttackColumns, CompanionsTab, WildShapePanel, FormHpBox} from "../components/Companions.jsx";
+import {CompanionsTab, WildShapePanel, FormHpBox} from "../components/Companions.jsx";
 import {useMonsterStat} from "../components/MonsterStat.jsx";
 
 function withState (char, fn) {
@@ -136,19 +136,7 @@ function SkillsPanel ({sheet, rollSkill, t, children = null}) {
 	</div></div>;
 }
 
-/** The computed parts of the unarmed strike, as text lines for the details popover. */
-function unarmedLines (a, sheet, t) {
-	const ability = t(`abilityShort.${a.ability}`);
-	const mod = fmtMod(sheet.mod[a.ability]);
-	const other = a.toHit - sheet.mod[a.ability] - sheet.pb;
-	const die = /^\d+d\d+/.exec(a.damage)?.[0];
-	return [
-		t("sheet.unarmed.toHit", {total: fmtMod(a.toHitDice ?? a.toHit), ability, mod, pb: sheet.pbDie || fmtMod(sheet.pb)}) + (other ? ` ${t("sheet.unarmed.other", {bonus: fmtMod(other)})}` : ""),
-		t("sheet.unarmed.damage", {damage: a.damage, base: die || "1", ability, mod}),
-	];
-}
-
-/** The rolls of the attacks, for the Attacks box and for the favorites. `change` is null in a read-only view. */
+/** The rolls of the attacks, for the Actions box and for the favorites. `change` is null in a read-only view. */
 function attackRolls ({sheet, roll, modeOf, change, critical, setCritical, t}) {
 	return {
 		critical,
@@ -163,46 +151,6 @@ function attackRolls ({sheet, roll, modeOf, change, critical, setCritical, t}) {
 			if (await roll({expression, label: t("sheet.criticalOf", {name: a.name}), kind: "damage", tags: ["damage"], critical: true})) setCritical(null);
 		},
 	};
-}
-
-function AttacksPanel ({sheet, roll, t, idx, features, attacks, change}) {
-	const {critical, attack, damage, criticalDamage} = attacks;
-	const {setPopover} = useApp();
-	const itemOf = a => (a.ref ? idx.items.get(a.ref) || idx.baseitems.get(a.ref) : null);
-	// A weapon opens its item details. The unarmed strike is no item, so it opens how its numbers add up.
-	const showDetails = a => {
-		const item = itemOf(a);
-		if (item) return setPopover({kind: "item", entity: item});
-		if (a.unarmed) return setPopover({kind: "feature", entity: {name: a.name, entries: unarmedLines(a, sheet, t)}});
-		const feature = features?.find(f => f.name === a.name);
-		if (feature) setPopover({kind: "feature", entity: feature});
-	};
-	const hasDice = expression => /d/.test(expression || "");
-	return <div className="panel">
-		<div className="panel__head"><h3 className="panel__title">{t("sheet.attacks")}</h3><span className="small muted">{t("sheet.attacksPerAction", {n: sheet.attacksPerAction})}</span></div>
-		<div className="panel__body"><table className="table attack-cols"><AttackColumns /><thead><tr><th /><th>{t("sheet.toHit")}</th><th>{t("sheet.damage")}</th><th>{t("sheet.range")}</th></tr></thead><tbody>
-			{sheet.attacks.map(a => <tr key={a.id}>
-				<td>{a.unarmed || itemOf(a) || features?.some(f => f.name === a.name) ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => showDetails(a)}><b>{a.name}</b> <span className="small muted">ⓘ</span></button> : <b>{a.name}</b>}{a.mastery.length ? <span className="small muted"> · {a.mastery.join(", ")}</span> : null}{!a.proficient ? <span className="small" style={{color: "var(--c-danger)"}}> (not proficient)</span> : null}<Star kind="attack" id={a.id} name={a.name} /><AmmoField attack={a} change={change} /></td>
-				<td><button className="rollable" onClick={e => attack(e, a)}><Bonus value={a.toHitDice ?? a.toHit} /></button></td>
-				<td>{a.damage ? <button className="rollable" onClick={() => damage(a, a.damage)}>{a.damage}</button> : "—"} <span className="small muted">{damageType(a.damageType)}</span>
-					{a.versatile ? <> / <button className="rollable" onClick={() => damage(a, a.versatile, " (two-handed)")}>{a.versatile}</button></> : null}
-					{a.thrownDamage ? <> / <button className="rollable" title={t("sheet.thrown")} onClick={() => damage(a, a.thrownDamage, " (thrown)")}>{a.thrownDamage}</button> <span className="small muted">{t("sheet.thrown")}</span></> : null}
-					{a.offhand ? <div className="small attack-offhand" title={t("sheet.offhandHelp")}><span className="muted">{t(a.mastery.some(m => /^nick$/i.test(m)) ? "sheet.offhandNick" : "sheet.offhand")}</span> <button className="rollable" aria-label={t("sheet.offhandOf", {name: a.name})} onClick={() => damage(a, a.offhand, " (off-hand)")}>{a.offhand}</button></div> : null}
-					{critical === a.id && hasDice(a.damage) ? <div className="attack-critical" role="status">{[a.damage, a.versatile, a.thrownDamage].filter(hasDice).map((x, i) => <button key={i} type="button" className="btn btn-xs btn-primary" onClick={() => criticalDamage(a, x)}>{t("sheet.critical")} <b>{criticalDice(x)}</b></button>)}</div> : null}
-					{a.duelingApplies ? <div className="small muted">+2 Dueling</div> : null}</td>
-				<td className="small muted">{a.range ? `${a.range} ft.` : "—"}</td>
-			</tr>)}
-		</tbody></table>
-		{sheet.classDice.length ? <div className="class-dice" role="group" aria-label={t("sheet.classDice")} data-testid="class-dice">
-			{sheet.classDice.map(d => {
-				const title = t("sheet.classDiceOf", {name: d.name, cls: d.className});
-				return d.dice
-					? <button key={d.id} type="button" className="btn btn-sm class-dice__die" title={title} onClick={() => roll({expression: d.value, label: d.name, kind: d.damage ? "damage" : "other"})}>{d.name} <b>{d.value}</b></button>
-					: <span key={d.id} className="class-dice__bonus small" title={title}>{d.name} <b>{d.value}</b></span>;
-			})}
-		</div> : null}
-		</div>
-	</div>;
 }
 
 /** "New day: +1d6+1" for the charges of an item, "Long rest" and so on for the other resources. */
@@ -816,8 +764,7 @@ export function SheetPage ({id}) {
 				{tab === "main" ? <>
 					<WildShapePanel char={{...char, state: st}} result={result} setState={setState} roll={opts => roll({tags: [opts.kind], ...opts})} modeOf={modeOf} canEditState={C.canEditState} sources={{policy: C.policy, inParty: Boolean(C.party)}} />
 					<FavoritesPanel char={{...char, state: st}} sheet={sheet} result={result} idx={idx} attacks={attacks} rollSkill={rollSkill} change={readOnly ? null : change} setState={setState} canEditState={C.canEditState} roll={roll} modeOf={modeOf} />
-					<AttacksPanel sheet={sheet} roll={roll} t={t} idx={idx} features={result.features} attacks={attacks} change={readOnly ? null : change} />
-					<ActionsPanel char={{...char, state: st}} sheet={sheet} features={result.features} update={readOnly ? null : update} setState={setState} canEditState={C.canEditState} turn={readOnly ? null : usedActions} roll={roll} modeOf={modeOf} idx={idx} />
+					<ActionsPanel char={{...char, state: st}} sheet={sheet} features={result.features} attacks={attacks} update={readOnly ? null : update} change={readOnly ? null : change} setState={setState} canEditState={C.canEditState} turn={readOnly ? null : usedActions} roll={roll} modeOf={modeOf} idx={idx} />
 					<EffectsPanel char={{...char, state: st}} sheet={sheet} update={readOnly ? null : update} setState={C.canEditState ? setState : null} />
 					<ResourcesPanel char={char} sheet={sheet} setState={setState} t={t} features={result.features} idx={idx} />
 					<ConditionsPanel char={char} sheet={sheet} setState={setState} policy={C.policy} t={t} idx={idx} />

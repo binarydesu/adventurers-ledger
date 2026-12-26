@@ -39,7 +39,7 @@ function doneText (t, c) {
 }
 
 /** "Fire damage 8d6", "Healing 2d8+3" or "Roll 1d4". */
-function rollName (t, r) {
+export function rollName (t, r) {
 	if (r.label) return r.label;
 	if (r.kind === "damage") return r.type ? t("cast.damageOf", {type: displayName(r.type)}) : t("cast.damage");
 	return t(r.kind === "heal" ? "cast.heal" : "cast.other");

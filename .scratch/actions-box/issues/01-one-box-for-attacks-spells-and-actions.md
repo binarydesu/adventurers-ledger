@@ -1,6 +1,6 @@
 # One box for attacks, spells and actions (L)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -55,3 +55,13 @@ and `actionList` in `shared/engine/actions.js`, `spellRolls` in `shared/engine/c
 2026-12-26:
 
 - The owner saw a picture of the new box and agreed. The decisions are in `../spec.md`.
+- Done. The rules are in `shared/engine/actions.js`, the rows in `client/src/components/ActionRows.jsx`, and the counters
+  of the tab "Spells" in `client/src/components/SpellSlots.jsx`.
+- A row of a feature has its name, its origin and its uses. It has no to-hit value, save or range, because the data has no
+  field for them, and a wrong value is worse than none.
+- A group with 11 or more spell rows has buttons for the spell levels in its head. The list starts with all levels.
+- The off-hand attack stays in the row of its weapon, below the damage, with the words "bonus action".
+- A pool with more than 7 uses shows as "10 / 10" in the row of a spell. "Cast" spends from it, and the box "Resources" has
+  the counter.
+- An item with one save DC or one attack bonus for its spells gives this number. An item with two numbers gives none.
+- The spells of an item are in the list also when the item has a row of its own.

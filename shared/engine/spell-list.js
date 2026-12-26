@@ -97,6 +97,32 @@ export function parseAttachedSpells (attached) {
 	return {ability: ABILITIES.includes(attached.ability) ? attached.ability : null, spells};
 }
 
+const ITEM_SAVE = /\bsav(?:e|ing throws?)(?: DC)?(?: of)? ?\(?\{@dc (\d{1,2})\}/gi;
+const ITEM_ATTACK = /\{@hit (\d{1,2})\} to hit|\battack bonus of \{@hit (\d{1,2})\}/gi;
+const OWN_NUMBERS = /\byour (?:own )?(?:normal )?spell(?:casting ability| save DC| attack)/i;
+
+/**
+ * The numbers for the spells of an item, from its text, because the data has no field for them: {dc, attack} of the
+ * item itself, or {own: true} when the spells use the numbers of the caster. An item with more than one save DC, such
+ * as an artifact, gives none: the text does not say which spell has which.
+ */
+export function itemSpellNumbers (entries) {
+	const found = {save: new Set(), attack: new Set()};
+	let own = false;
+	const walk = (node, depth) => {
+		if (typeof node === "string") {
+			const text = node.slice(0, 4000);
+			for (const m of text.matchAll(ITEM_SAVE)) found.save.add(Number(m[1]));
+			for (const m of text.matchAll(ITEM_ATTACK)) found.attack.add(Number(m[1] || m[2]));
+			own = own || OWN_NUMBERS.test(text);
+		} else if (node && typeof node === "object" && depth < 8) for (const child of Object.values(node)) walk(child, depth + 1);
+	};
+	walk(entries, 0);
+	const one = set => (set.size === 1 ? [...set][0] : null);
+	const [dc, attack] = [one(found.save), one(found.attack)];
+	return {...(dc != null ? {dc} : {}), ...(attack != null ? {attack} : {}), ...(own && !found.save.size && !found.attack.size ? {own} : {})};
+}
+
 // -------------------------------------------------------------------------------------------------
 // The boxes of the Spells tab
 

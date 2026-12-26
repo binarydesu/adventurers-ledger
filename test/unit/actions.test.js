@@ -1,7 +1,7 @@
 // The action list: which texts give an action, a bonus action or a reaction, and what the player changes by hand.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {actionItems, actionList, addAction, featureActions, featureId, hideAction, rowResources, showAction, spellActions, standardActions, typesOfText} from "../../shared/engine/actions.js";
+import {actionItems, actionList, addAction, attackRows, featureActions, featureId, hideAction, rowResources, showAction, spellActions, spellValues, splitStandard, standardActions, typesOfText} from "../../shared/engine/actions.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 
 const feature = (name, entries, extra = {}) => ({name, source: "TST", entries, origin: {type: "feat", name}, ...extra});
@@ -193,28 +193,70 @@ test("a row shows the counter of its own uses, or of the pool that it spends fro
 	assert.deepEqual(of("Calm Test", "As a bonus action, you rest. You regain all Focus Points later."), []);
 });
 
-test("spells with a bonus action or a reaction give their own rows", () => {
+test("spells that cost an action, a bonus action or a reaction give their own rows", () => {
 	const spell = (name, level, unit, extra = {}) => [`${name.toLowerCase()}|tst`, {name, source: "TST", level, time: [{number: 1, unit, ...extra}], entries: ["Test."]}];
 	const idx = {spells: new Map([spell("Quick Test", 1, "bonus"), spell("Slow Test", 1, "action"), spell("Shield Test", 1, "reaction", {condition: "which you take when {@i hit}"}), spell("Blink Test", 0, "bonus")])};
 	const block = {classKey: "mage|tst", className: "Mage", ability: "int", dc: 12, attack: 4, grants: [{key: "quick test|tst", kind: "innate", origin: {type: "species", name: "Elf Test"}, uses: {per: "daily"}, counterId: "res:spell:quick-test-tst"}]};
 	const result = {sheet: {spellcasting: {classes: [block], other: [], itemSpells: []}}, pools: [{id: "spells:mage|tst:cantrips", value: ["blink test|tst"]}, {id: "spells:mage|tst:prepared", value: ["quick test|tst", "slow test|tst", "shield test|tst"]}]};
 	const rows = spellActions(result, idx);
-	assert.deepEqual(rows.map(r => [r.type, r.name, r.origin.name, r.spell.level]), [["bonus", "Blink Test", "Mage", 0], ["bonus", "Quick Test", "Mage", 1], ["bonus", "Quick Test", "Elf Test", 1], ["reaction", "Shield Test", "Mage", 1]]);
+	assert.deepEqual(rows.map(r => [r.type, r.name, r.origin.name, r.spell.level]), [["bonus", "Blink Test", "Mage", 0], ["bonus", "Quick Test", "Mage", 1], ["bonus", "Quick Test", "Elf Test", 1], ["reaction", "Shield Test", "Mage", 1], ["action", "Slow Test", "Mage", 1]]);
 	assert.equal(rows[3].spell.when, "which you take when hit");
 	assert.deepEqual(rowResources(rows[0], []), []);
 
-	// A spell of an item that costs an action has a row, unless the text of the item gives an action already.
+	// A spell of an item has a row too, beside the row that the text of the item gives.
 	const withRod = spellActions({...result, sheet: {spellcasting: {classes: [block], other: [], itemSpells: [{key: "slow test|tst", origin: {type: "item", name: "Rod Test", entryId: "r"}, usage: {id: "charge", count: 1}}]}}}, idx);
 	const fromRod = list => list.filter(r => r.name === "Slow Test").map(r => [r.type, r.origin.name]);
-	assert.deepEqual(fromRod(withRod), [["action", "Rod Test"]]);
+	assert.deepEqual(fromRod(withRod), [["action", "Mage"], ["action", "Rod Test"]]);
 	// Its row counts the charges of the item, and a free use of a granted spell counts in its own row.
 	const counters = [{id: "item:r", name: "Rod Test", origin: {type: "item", name: "Rod Test"}}, {id: "res:spell:quick-test-tst", name: "Quick Test", origin: {type: "species", name: "Elf Test"}}];
 	assert.deepEqual(rowResources(withRod.find(r => r.origin.name === "Rod Test"), counters), ["item:r"]);
 	assert.deepEqual(withRod.filter(r => r.name === "Quick Test").map(r => rowResources(r, counters)), [[], ["res:spell:quick-test-tst"]]);
 	const rod = text => actionItems([{name: "Rod Test", source: "TST", type: "RD", qty: 1, active: true, entries: [text]}]);
-	assert.deepEqual(fromRod(actionList(rod("It hums."), null, null, withRod).rows), [["action", "Rod Test"]]);
-	assert.deepEqual(fromRod(actionList(rod("As an action, you wave it."), null, null, withRod).rows), []);
+	assert.deepEqual(fromRod(actionList(rod("As an action, you wave it."), null, null, withRod).rows), [["action", "Mage"], ["action", "Rod Test"]]);
 	// A hidden spell stays hidden.
 	const list = actionList([], {hidden: [rows[1].id]}, null, rows);
-	assert.deepEqual([list.rows.length, list.hidden.map(r => r.name)], [3, ["Quick Test"]]);
+	assert.deepEqual([list.rows.length, list.hidden.map(r => r.name)], [4, ["Quick Test"]]);
+});
+
+test("a spell row has the attack or the save, and the dice at the lowest level", () => {
+	const make = (level, more) => ({name: "Test", source: "TST", level, entries: [], ...more});
+	const row = {ability: "int", dc: 14, attack: 6};
+	const values = (spell, listRow = row, characterLevel = 5) => spellValues(spell, listRow, {characterLevel, mod: {int: 3}});
+	const bolt = values(make(0, {spellAttack: ["R"], damageInflict: ["fire"], entries: ["It takes {@damage 1d10} fire damage."], scalingLevelDice: {label: "fire damage", scaling: {1: "1d10", 5: "2d10"}}}));
+	assert.deepEqual([bolt.attack, bolt.save, bolt.rolls.map(r => [r.expression, r.type]), bolt.cast, bolt.row], [6, null, [["2d10", "fire"]], false, true]);
+	const blast = values(make(3, {savingThrow: ["dexterity", "nonsense"], entries: ["It takes {@damage 8d6} fire damage."], entriesHigherLevel: ["{@scaledamage 8d6|3-9|1d6}"]}));
+	assert.deepEqual([blast.attack, blast.save, blast.rolls.map(r => r.expression), blast.cast], [null, {abilities: ["dex"], dc: 14}, ["8d6"], true], "a spell with a level opens the dialog");
+	assert.deepEqual(values(make(3, {savingThrow: ["dexterity"], entries: ["{@damage 8d6}"], entriesHigherLevel: ["{@scaledamage 8d6|3-9|1d6}"]}), {...row, castLevel: 5}).rolls.map(r => r.expression), ["10d6"], "an item with a fixed level");
+	assert.deepEqual(values(make(1, {entries: ["It regains {@dice 2d8} plus your spellcasting ability modifier."]})).rolls.map(r => [r.kind, r.expression]), [["heal", "2d8+3"]]);
+	// Without dice, the data says what the spell does. The dice of a bonus are no damage.
+	assert.deepEqual([values(make(6, {miscTags: ["HL"]})).kinds, values(make(6, {miscTags: ["HL"]})).row], [["heal"], true]);
+	assert.equal(values(make(1, {entries: ["It adds {@dice 1d4} to a roll."]})).row, false);
+	// A cantrip that costs a charge of its item needs the dialog too, and a dice bonus stays a text.
+	const wand = values(make(0, {spellAttack: ["R"]}), {...row, attackDice: "3+1d6", charges: [{id: "item:w", count: 1}]});
+	assert.deepEqual([wand.attack, wand.cast], ["3+1d6", true]);
+	assert.equal(values(make(2, {spellAttack: ["R"]}), {ability: null, dc: null, attack: null}).row, false, "no number, no row");
+	for (const bad of [{savingThrow: "dexterity", damageInflict: "fire", miscTags: 5}, {savingThrow: [null, 3], damageInflict: [{}]}]) assert.equal(values(make(1, bad)).row, false);
+});
+
+test("the player hides a weapon in the list only, and gets it back", () => {
+	const attacks = [{id: "w1", name: "Axe Test"}, {id: "unarmed", name: "Unarmed Strike"}];
+	const row = attackRows(attacks, undefined).rows[0];
+	const char = hideAction(newCharacter({name: "Hider"}), row);
+	assert.deepEqual(validateCharacter(char).actionList, {hidden: ["attack:w1"], added: []});
+	const list = attackRows(attacks, char.actionList);
+	assert.deepEqual([list.rows.map(r => r.name), list.hidden.map(r => [r.name, r.type])], [["Unarmed Strike"], [["Axe Test", "action"]]]);
+	assert.equal(attackRows(attacks, showAction(char, row.id).actionList).rows.length, 2);
+});
+
+test("the common standard actions show, and the others wait behind a button", () => {
+	const list = names => names.map(name => ({name}));
+	const split = (names, has) => {
+		const {common, more} = splitStandard(list(names), has);
+		return [common.map(a => a.name), more.map(a => a.name)];
+	};
+	const all = ["Attack", "Dash", "Dodge", "Influence", "Magic", "Study", "Utilize"];
+	assert.deepEqual(split(all), [["Dash", "Dodge"], ["Attack", "Influence", "Magic", "Study", "Utilize"]]);
+	assert.deepEqual(split(all, {weapons: true, spells: true}), [["Dash", "Dodge"], ["Influence", "Study", "Utilize"]]);
+	assert.deepEqual(split(["Dash", "Study", "Utilize"]), [["Dash", "Study", "Utilize"], []], "a button for two is no help");
+	assert.deepEqual(split(["Swat Test", "A", "B", "C"]), [["Swat Test", "A", "B", "C"], []], "without a common one, all show");
 });

@@ -3,11 +3,12 @@
 import {Fragment, useMemo, useState} from "react";
 import {useApp} from "../lib/app.jsx";
 import {FilterList, spellColumns, spellFilterDefs, spellRow} from "./FilterList.jsx";
-import {SourceBadge, Modal, Pips} from "./ui.jsx";
+import {SourceBadge, Modal} from "./ui.jsx";
 import {EntityView} from "./EntityView.jsx";
 import {spellLevelLabel, spellTime, isConcentration, isRitual, fmtMod} from "../lib/format.js";
 import {CastDialog, useCast} from "./CastDialog.jsx";
 import {SpellPoints} from "./SpellPoints.jsx";
+import {PactCounter, SlotCounter, slotLevels} from "./SpellSlots.jsx";
 import {Star} from "./FavoritesPanel.jsx";
 import {d20Expr} from "@shared/dice.js";
 import {newState} from "@shared/character.js";
@@ -220,14 +221,10 @@ export function SpellsTab ({char, sheet, result, setState, update, policy, roll,
 			if (next) update(next.char);
 		} : null} onClose={() => setOpenBook(null)} t={t} idx={idx} /> : null}
 		<p className="small muted">{t("sheet.spellLegend")}{table.show.from ? ` ${t("sheet.spellLegendFrom")}` : ""}</p>
-		{sc.points ? <SpellPoints casting={sc} state={st} setState={setState} /> : sc.slots.some(n => n) ? <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.slots")}</h3></div><div className="panel__body"><ul className="list-plain">
-			{sc.slots.map((n, i) => (n ? <li key={i}><span className="grow">{spellLevelLabel(i + 1)}</span><Pips variant="orb" max={n} used={Math.min(n, st.slotsUsed[i] || 0)} label={`${spellLevelLabel(i + 1)} slots`} onSet={v => setState(s => {
-				s.slotsUsed[i] = v;
-			})} /></li> : null))}
+		{sc.points ? <SpellPoints casting={sc} state={st} setState={setState} /> : slotLevels(sc).length ? <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.slots")}</h3></div><div className="panel__body"><ul className="list-plain">
+			{slotLevels(sc).map(level => <li key={level}><span className="grow">{spellLevelLabel(level)}</span><SlotCounter casting={sc} level={level} state={st} setState={setState} /></li>)}
 		</ul></div></div> : null}
-		{sc.pact ? <div className="panel"><div className="panel__body row"><span className="grow">{t("sheet.pactSlots", {level: sc.pact.level})}</span><Pips variant="orb" max={sc.pact.count} used={Math.min(sc.pact.count, st.pactUsed || 0)} label="pact" onSet={v => setState(s => {
-			s.pactUsed = v;
-		})} /></div></div> : null}
+		{sc.pact ? <div className="panel"><div className="panel__body row"><span className="grow">{t("sheet.pactSlots", {level: sc.pact.level})}</span><PactCounter casting={sc} state={st} setState={setState} /></div></div> : null}
 		{offered.length ? <div className="chips spell-chips" role="group" aria-label={t("sheet.spellChips")}>
 			{offered.map(c => <button key={c} type="button" className={`chip${chips.has(c) ? " on" : ""}`} aria-pressed={chips.has(c)} onClick={() => setChips(before => {
 				const next = new Set(before);

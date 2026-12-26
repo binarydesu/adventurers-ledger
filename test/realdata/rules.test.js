@@ -62,12 +62,12 @@ test("the action list has the standard actions, quick spells, items, potions and
 	assert.ok(standard("2014", "action").includes("Use an Object") && !standard("2014", "action").includes("Utilize"));
 
 	const cleric = sheetOf({levels: lv("cleric|xphb", 5), pools: {"spells:cleric|xphb:prepared": ["healing word|xphb", "bless|xphb"]}, inventory: held("wand of magic missiles|xdmg")});
-	// The spells come by level and name. Bless costs an action, so it stays on the Spells tab.
-	assert.deepEqual(cleric.actions.rows.filter(r => r.spell).map(r => [r.type, r.name, r.origin.name]), [["bonus", "Healing Word", "Cleric"], ["action", "Magic Missile", "Wand of Magic Missiles"]]);
+	// The spells come by level and name.
+	assert.deepEqual(cleric.actions.rows.filter(r => r.spell).map(r => [r.type, r.name, r.origin.name]), [["action", "Bless", "Cleric"], ["bonus", "Healing Word", "Cleric"], ["action", "Magic Missile", "Wand of Magic Missiles"]]);
 	assert.deepEqual([counters(cleric, "Magic Missile"), counters(cleric, "Turn Undead")], [["Wand of Magic Missiles"], ["Channel Divinity"]]);
-	// The 2014 wand says "you can use an action", so it has a row of its own and its spell adds none.
+	// The 2014 wand says "you can use an action", so it has a row of its own beside the one of its spell.
 	const old = sheetOf({ruleset: "2014", levels: lv("rogue|phb", 3), inventory: held("wand of magic missiles|dmg")});
-	assert.deepEqual(old.actions.rows.filter(r => r.origin.type === "item" || r.spell).map(r => [r.type, r.name]), [["action", "Wand of Magic Missiles"]]);
+	assert.deepEqual(old.actions.rows.filter(r => r.origin.type === "item" || r.spell).map(r => [r.type, r.name]), [["action", "Wand of Magic Missiles"], ["action", "Magic Missile"]]);
 
 	// A potion counts without being equipped. The 2014 text names no action, so the rule of the book does.
 	const drink = (ruleset, ref) => sheetOf({ruleset, levels: [], inventory: [{id: "p", ref, qty: 2}]}).actions.rows.map(r => [r.type, r.name]);
