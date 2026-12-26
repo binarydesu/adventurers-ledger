@@ -34,3 +34,12 @@ several values, and the form shows the old and the new value of each one before 
 
 - The owner asked for this after a comparison with COMP/CON, the companion app of the game Lancer. Its code has the GPL
   and this repository has the MIT license. Take ideas only, and copy no code, text or picture.
+
+2026-12-26, decisions of the owner, round 1:
+
+- No templates with roles such as "Leader". The DM chooses a target challenge rating, sees the old and the new values side
+  by side, and takes what fits. This replaces the part "Build" and both open points.
+- Open point 2 was wrong: the 5etools data has a table with values for each challenge rating (`data/msbcr.json`).
+- A check with the data of version 2.42.0 shows that this table does not fit the monsters of the books. At challenge
+  rating 3 the table has 101 to 115 hit points, and the monsters have about 60 on average, in both rules versions. The
+  source of the values is open again.
