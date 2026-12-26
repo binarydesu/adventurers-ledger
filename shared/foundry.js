@@ -4,6 +4,7 @@
 
 import {SKILLS, stripTags, entKey} from "./util.js";
 import {abilitiesOf} from "./engine/more-abilities.js";
+import {getClassFeature, getSubclassFeature} from "./engine/data-index.js";
 import {resolveItem, itemTypeCode, propertyCodes, isArmor, isShield, itemLabel} from "./engine/items.js";
 import {spentUses} from "./engine/counters.js";
 import {spentPoints} from "./engine/spell-points.js";
@@ -56,7 +57,10 @@ const IMG_ITEM = "icons/svg/item-bag.svg";
 const IMG_SPELL = "icons/svg/book.svg";
 const IMG_FEAT = "icons/svg/aura.svg";
 
-export const FOUNDRY_LIMITS = Object.freeze({fileBytes: 8 * 1024 * 1024, items: 800, descriptionChars: 4000, features: 300});
+export const FOUNDRY_LIMITS = Object.freeze({fileBytes: 8 * 1024 * 1024, items: 800, descriptionChars: 4000, featureChars: 8000, features: 300});
+
+/** How many other features the text of one feature can name. A chain in homebrew ends there. */
+const NAMED_FEATURES = 60;
 
 const lc = s => String(s ?? "").toLowerCase();
 export const slug = s => lc(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "item";
@@ -72,8 +76,14 @@ export function textToHtml (text) {
 	return s ? s.split("\n").map(line => `<p>${escapeHtml(line)}</p>`).join("") : "";
 }
 
-/** 5etools entries to simple HTML. Tags become plain text. Tables and images are left out. */
-export function entriesToHtml (entries, max = FOUNDRY_LIMITS.descriptionChars) {
+/**
+ * 5etools entries to simple HTML. Tags become plain text. Tables and images are left out. With `idx`, the text of a class
+ * or subclass feature that the entries name is there too, each one once. A block that lets the player choose has none of
+ * its features: the chosen ones have their own item.
+ */
+export function entriesToHtml (entries, max = FOUNDRY_LIMITS.descriptionChars, idx = null) {
+	const told = new Set(); // The named features that are in the text already.
+	let choosing = 0;
 	let len = 0;
 	const out = [];
 	const push = html => {
@@ -104,10 +114,20 @@ export function entriesToHtml (entries, max = FOUNDRY_LIMITS.descriptionChars) {
 			if (rows.length) push(`<ul>${rows.map(r => `<li>${r}</li>`).join("")}</ul>`);
 			return;
 		}
-		if (["table", "image", "gallery", "refClassFeature", "refSubclassFeature", "refOptionalfeature", "statblock", "statblockInline"].includes(node.type)) return;
+		if (["refClassFeature", "refSubclassFeature"].includes(node.type)) {
+			if (!idx || choosing || told.size >= NAMED_FEATURES) return;
+			const feature = node.type === "refClassFeature" ? getClassFeature(idx, node.classFeature) : getSubclassFeature(idx, node.subclassFeature);
+			if (!feature || feature.entries === entries || told.has(feature)) return;
+			told.add(feature);
+			walk({name: feature.name, entries: feature.entries}, Math.min(depth, 3));
+			return;
+		}
+		if (["table", "image", "gallery", "refOptionalfeature", "statblock", "statblockInline"].includes(node.type)) return;
 		if (node.name && node.type !== "item") push(`<p><strong>${text(node.name)}</strong></p>`);
 		else if (node.name) push(`<p><strong>${text(String(node.name).replace(/[.:]\s*$/, ""))}.</strong> ${typeof node.entry === "string" ? text(node.entry) : ""}</p>`);
+		if (node.type === "options") ++choosing;
 		walk(node.type === "item" && typeof node.entry === "string" ? node.entries : (node.entries ?? node.entry), depth + 1);
+		if (node.type === "options") --choosing;
 	};
 	walk(entries, 0);
 	return out.join("").slice(0, max);
@@ -289,7 +309,7 @@ export function exportFoundryActor (char, result, idx) {
 		seen.add(sig);
 		const cls = f.classKey ? idx.classes.get(f.classKey) : null;
 		const requirements = type === "class" || type === "subclass" ? [cls?.name, f.origin?.level].filter(v => v != null && v !== "").join(" ") : "";
-		add("feat", f.name, {identifier: slug(f.name), description: desc(f.entries), source: sourceBlock(f, ruleset), type: {value: type === "feat" ? "feat" : type, subtype: ""}, requirements}, {kind: type, source: f.source}, IMG_FEAT, `feat|${sig}`);
+		add("feat", f.name, {identifier: slug(f.name), description: {value: entriesToHtml(f.entries, FOUNDRY_LIMITS.featureChars, idx), chat: ""}, source: sourceBlock(f, ruleset), type: {value: type === "feat" ? "feat" : type, subtype: ""}, requirements}, {kind: type, source: f.source}, IMG_FEAT, `feat|${sig}`);
 	};
 	for (const f of result.features) if (!f.hiddenInList) addFeature(f);
 

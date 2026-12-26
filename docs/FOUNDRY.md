@@ -21,7 +21,9 @@ Foundry reads it with "Import Data" in the context menu of an actor.
 - The actor has no picture. Foundry shows its default icon.
 - All game text (descriptions of classes, features, spells and items) comes from the data index at run time.
   The repository contains none. 5etools tags become plain text. Tables and images are left out.
-  A description has at most 4000 characters.
+  A description has at most 4000 characters, and the one of a feature has at most 8000.
+- The first feature of a subclass often names other features by reference. Its item has the text of each of them once,
+  under their names. The features of a choice are not in this text, because the chosen ones have an item of their own.
 - Free text of the player is escaped before it goes into an HTML field.
 
 ### Field mapping

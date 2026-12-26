@@ -351,18 +351,20 @@ export function buildSheetPdf ({char, result, idx, t, paper = "a4"}) {
 	}
 
 	// ----- Features -----
-	const features = list(result?.features).filter(f => f && !f.hiddenInList).slice(0, SHEET_LIMITS.features);
+	// A feature that only the text of another one names comes after it, a little to the right.
+	const features = list(result?.features).filter(Boolean).slice(0, SHEET_LIMITS.features);
 	if (features.length) {
 		heading(main, t("sheet.features"), 12);
 		for (const f of features) {
 			if (!ensure(main, 24)) break;
 			const origin = f.origin && typeof f.origin === "object" ? [cut(f.origin.name, 40), isNum(f.origin.level) ? f.origin.level : ""].filter(v => v !== "").join(" ") : "";
+			const left = main.left + (f.hiddenInList ? 8 : 0);
 			main.y += 10.5;
-			const nw = doc.text(main.left, main.y, cut(f.name, 80), {font: "bold", size: 9, color: INK});
-			if (origin) doc.text(main.left + nw + 6, main.y, `(${origin})`, {font: "italic", size: 7.5, color: MUTED});
+			const nw = doc.text(left, main.y, cut(f.name, 80), {font: "bold", size: 9, color: INK});
+			if (origin) doc.text(left + nw + 6, main.y, `(${origin})`, {font: "italic", size: 7.5, color: MUTED});
 			main.y += 1;
 			const text = plainText(f.entries, SHEET_LIMITS.featureChars);
-			if (text) para(main, text, {size: 8.5, color: INK, gap: 3, indent: 6});
+			if (text) para(main, text, {size: 8.5, color: INK, gap: 3, indent: left - main.left + 6});
 			else main.y += 2;
 		}
 	}

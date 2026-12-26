@@ -4,14 +4,16 @@ import assert from "node:assert/strict";
 import {fixtureIndex, seededRand} from "../helpers.mjs";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {classFeatureId, parseClassFeatureRef} from "../../shared/engine/data-index.js";
+import {classFeatureId, createIndex, parseClassFeatureRef} from "../../shared/engine/data-index.js";
 import {randomCharacter} from "../../shared/engine/random-character.js";
-import {exportFoundryActor, FOUNDRY_FLAG} from "../../shared/foundry.js";
+import {entriesToHtml, exportFoundryActor, FOUNDRY_FLAG, FOUNDRY_LIMITS} from "../../shared/foundry.js";
 import {importFoundryActor} from "../../shared/foundry-import.js";
 
-let idx;
+let idx, bundle;
 before(async () => {
-	({idx} = await fixtureIndex());
+	const fixture = await fixtureIndex();
+	({idx} = fixture);
+	bundle = fixture.res.json;
 });
 
 const make = (opts, extra = {}) => {
@@ -29,6 +31,51 @@ function exportJson (char, edit = () => {}) {
 }
 const itemOf = (actor, name) => actor.items.find(i => i.name === name);
 const modifier = (target, value) => ({id: `m-${target}`, target, value, note: null});
+
+// -------------------------------------------------------------------------------------------------
+// The text of features that another feature names
+
+const oakRef = name => ({type: "refSubclassFeature", subclassFeature: `${name}|Fighter|TST|Oak|HB|3`});
+/** A level 5 fighter with the subclass "Oak". `start` are the entries of its first feature, `parts` the features that it can name. */
+function oak (start, parts) {
+	const sub = {source: "HB", className: "Fighter", classSource: "TST", subclassShortName: "Oak", subclassSource: "HB", level: 3};
+	const all = JSON.parse(bundle);
+	all.subclass.push({name: "Oak", shortName: "Oak", source: "HB", className: "Fighter", classSource: "TST", subclassFeatures: ["Oak|Fighter|TST|Oak|HB|3"]});
+	all.subclassFeature.push({...sub, name: "Oak", entries: start}, ...parts.map(f => ({...sub, ...f})));
+	const own = createIndex(all);
+	const char = fighter({subclasses: {"fighter|tst": "fighter|tst|oak|hb"}});
+	const result = evaluate(char, own);
+	return {char, result, idx: own, actor: JSON.parse(JSON.stringify(exportFoundryActor(char, result, own)))};
+}
+const textOf = ({actor}, name = "Oak") => actor.items.find(i => i.type === "feat" && i.name === name).system.description.value;
+
+test("export: the item of a feature has the text of the features that it names", () => {
+	const file = oak(["The start.", oakRef("Roots"), "The end."], [{name: "Roots", entries: ["You stand <b>firm</b>.", oakRef("Bark")]}, {name: "Bark", entries: [{type: "list", items: ["Hard", "Dry"]}]}]);
+	assert.equal(textOf(file), "<p>The start.</p><p><strong>Roots</strong></p><p>You stand &lt;b&gt;firm&lt;/b&gt;.</p><p><strong>Bark</strong></p><ul><li>Hard</li><li>Dry</li></ul><p>The end.</p>");
+	// The item of the subclass has each feature on its own already.
+	const whole = file.actor.items.find(i => i.type === "subclass").system.description.value;
+	for (const part of ["The start.", "You stand", "Dry"]) assert.equal(whole.split(part).length, 2, part);
+});
+
+test("export: a feature that names itself, or an unknown one, does not stop the export", () => {
+	const loop = oak([oakRef("Oak"), oakRef("Roots"), oakRef("Nothing"), {type: "refSubclassFeature"}, {type: "refClassFeature", classFeature: 7}], [{name: "Roots", entries: ["Deep.", oakRef("Roots"), oakRef("Oak"), oakRef("Bark")]}, {name: "Bark", entries: [oakRef("Roots"), "Hard."]}]);
+	assert.equal(textOf(loop), "<p><strong>Roots</strong></p><p>Deep.</p><p><strong>Bark</strong></p><p>Hard.</p>");
+	const chain = Array.from({length: 3000}, (_, i) => ({name: `P${i}`, entries: [oakRef(`P${i + 1}`)]}));
+	const {idx: own} = oak([oakRef("P0")], chain);
+	assert.ok(entriesToHtml([oakRef("P0")], 1e6, own).endsWith("<p><strong>P59</strong></p>"));
+});
+
+test("export: the text of a choice does not have the features that the player can choose from", () => {
+	const file = oak(["The start.", {type: "options", count: 1, entries: ["Pick one.", oakRef("Leaf"), oakRef("Thorn")]}, oakRef("Bark")], [{name: "Leaf", entries: ["Soft."]}, {name: "Thorn", entries: ["Sharp."]}, {name: "Bark", entries: ["Hard."]}]);
+	assert.equal(textOf(file), "<p>The start.</p><p>Pick one.</p><p><strong>Bark</strong></p><p>Hard.</p>");
+});
+
+test("export: a long text stays below the limit", () => {
+	const parts = Array.from({length: 40}, (_, i) => ({name: `Part ${i}`, entries: ["word ".repeat(200)]}));
+	const text = textOf(oak(["The start.", ...parts.map(p => oakRef(p.name))], parts));
+	assert.equal(text.length, FOUNDRY_LIMITS.featureChars);
+	assert.ok(FOUNDRY_LIMITS.features * FOUNDRY_LIMITS.featureChars < FOUNDRY_LIMITS.fileBytes / 2);
+});
 
 // -------------------------------------------------------------------------------------------------
 // Speeds
