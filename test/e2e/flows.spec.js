@@ -3400,6 +3400,41 @@ test("NPCs in a fight: the DM plans one and runs it, and the player sees only wh
 	await dm.keyboard.press("Escape");
 	await expect(row("Lady Vesper 2").getByLabel("Hit points: Lady Vesper 2")).toHaveValue("30");
 
+	// With a name for the players, the player gets the real name only after the click, also in the dice log.
+	const npcs = dm.getByRole("region", {name: "NPCs", exact: true});
+	const form = dm.locator(".modal--npc");
+	await dm.goto(`/#/party/${party.id}/prepare`);
+	await npcs.getByRole("button", {name: "Footman", exact: true}).click();
+	await form.getByLabel("Name", {exact: true}).fill("Baron Vesper");
+	await form.getByLabel("Name for players").fill("Masked guest");
+	await form.getByRole("button", {name: "Save", exact: true}).click();
+	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
+	await dm.keyboard.press("Escape");
+	await expect(npcs.locator("tr", {hasText: "Baron Vesper"})).toContainText("Players see: Masked guest");
+	await dm.goto(`/#/party/${party.id}/initiative`);
+	await dm.getByPlaceholder("Search monsters...").fill("baron");
+	await dm.getByLabel("How many").fill("2");
+	await dm.locator(".init-add li", {hasText: "Baron Vesper"}).getByRole("button", {name: "Add"}).click();
+	await expect(row("Baron Vesper 2")).toContainText("Players see: Masked guest 2");
+	const guests = p.locator(".init-row", {hasText: "Masked guest"});
+	await expect(guests).toHaveCount(2);
+	await row("Baron Vesper 1").getByRole("button", {name: "Baron Vesper 1", exact: true}).click();
+	await dm.getByRole("dialog", {name: "Baron Vesper 1"}).getByRole("button", {name: "+5"}).click();
+	await expect(dm.locator(".toast").last()).toContainText("Masked guest's Kiss");
+	await dm.keyboard.press("Escape");
+	const {log} = await call(dm, `/api/parties/${party.id}/log`, undefined, "GET");
+	expect(log.at(-1)).toMatchObject({label: "Masked guest's Kiss", secret: true});
+	await call(dm, `/api/parties/${party.id}/rolls/${log.at(-1).id}/show`);
+	expect(JSON.stringify([await call(p, `/api/parties/${party.id}/log`, undefined, "GET"), await call(p, `/api/parties/${party.id}/initiative`, undefined, "GET")])).not.toContain("Baron");
+	await dm.getByRole("button", {name: "Show the real name: Baron Vesper 2"}).click();
+	await expect(p.locator(".init-row", {hasText: "Baron Vesper 2"})).toBeVisible();
+	await expect(guests).toHaveCount(1);
+	await dm.getByRole("button", {name: "Hide the real name again: Baron Vesper 2"}).click();
+	await expect(guests).toHaveCount(2);
+	await expect(p.locator("body")).not.toContainText("Baron");
+	await dm.getByRole("button", {name: "Undo"}).click(); // the step has a name, and the undo works for the players at once
+	await expect(p.locator(".init-row", {hasText: "Baron Vesper 2"})).toBeVisible();
+
 	// The app names the encounters before an NPC goes. Then the encounter keeps it as a deleted one.
 	await dm.goto(`/#/party/${party.id}/prepare`);
 	await dm.getByRole("button", {name: "Delete Lady Vesper"}).click();
@@ -3418,7 +3453,7 @@ test("NPCs in a fight: the DM plans one and runs it, and the player sees only wh
 	await expect(dm.locator(".init-row")).toHaveCount(0);
 	await dm.goto(`/#/party/${party.id}/prepare`);
 	await card.getByRole("button", {name: "Show to players in initiative"}).click();
-	await expect(dm.locator(".init-row")).toHaveCount(3); // the character, the footman and the goblin
+	await expect(dm.locator(".init-row")).toHaveCount(3); // the character, the baron and the goblin
 	await expect(row("Lady Vesper")).toHaveCount(0);
 	for (const context of contexts) await context.close();
 });

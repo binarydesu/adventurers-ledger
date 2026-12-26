@@ -308,6 +308,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await picker.locator("tr", {hasText: monster}).getByRole("button", {name: "Copy"}).click();
 		const npc = page.getByRole("dialog", {name: monster});
 		await expect(npc.getByLabel("Name", {exact: true})).toHaveValue(monster);
+		await npc.getByLabel("Name for players").fill("A stranger in the long gray cloak of the northern road wardens");
 		await check("NPC, form");
 		for (const entry of ["Nimbleness", "Scimitar"]) {
 			await npc.getByRole("button", {name: new RegExp(`^${entry}`)}).click();
@@ -349,6 +350,8 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await page.locator(".init-add li", {hasText: "NPC"}).getByRole("button", {name: "Add"}).click();
 		await page.locator(".init-row", {hasText: monster}).getByRole("button", {name: `More for ${monster}`}).click();
 		await check("initiative with an NPC");
+		await page.getByRole("button", {name: `Show the real name: ${monster}`}).click();
+		await check("initiative with the real name of an NPC");
 		await page.getByRole("button", {name: `Remove: ${monster}`}).click();
 		await page.goto(`${party}/prepare`);
 		await npcs.getByRole("button", {name: `Delete ${monster}`}).click(); // the next width starts without an NPC

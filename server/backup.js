@@ -536,6 +536,8 @@ export class BackupService {
 				item.ac = orNull(c.ac, 0, 99);
 				item.monsterKey = str(c.monsterKey, 200, `${what} monster`);
 				if (isId(c.npcId)) item.npcId = c.npcId;
+				if (c.playersName) item.playersName = str(c.playersName, 80, `${what} name for the players`);
+				if (c.playersName && c.revealed === true) item.revealed = true;
 				item.token = typeof c.token === "string" && IMAGE_PATH_RE.test(c.token) ? c.token : null;
 			}
 			return item;

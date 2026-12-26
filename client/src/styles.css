@@ -756,7 +756,9 @@ details[open] > summary.panel__head::before { content: "▾"; }
 .init-die { width: 40px; height: 36px; padding: 0; justify-content: center; border-left: 0; border-radius: 0 4px 4px 0; }
 .init-row__who { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
 .init-row__who .tag { margin-left: 6px; }
-.init-row__facts { display: block; }
+.init-row__facts, .init-row__names { display: block; }
+.init-row__names { font-weight: 400; }
+.init-row__names .rd__ref { padding: 3px 0; }
 .init-row__hp { display: inline-flex; align-items: center; gap: 6px; }
 .init-row__tools { display: inline-flex; gap: 4px; }
 .init-row__more { display: none; }

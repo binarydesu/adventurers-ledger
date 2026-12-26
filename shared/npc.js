@@ -1,7 +1,7 @@
 // The NPCs of a DM: figures with a full stat block that belong to the DM and to no party. Pure functions. The fields have
 // the names of the 5etools format, so `npcMonster` gives an entry like one of the bestiary, and the same function that
 // builds the stat block of a monster builds the one of an NPC. The server checks every request and every backup with
-// `parseNpc`. An NPC also has fields of the app: `ruleset`, the private `note`, and `from`, the monster that it is a copy of.
+// `parseNpc`. An NPC also has fields of the app: `ruleset`, `playersName`, the private `note`, and `from`, the monster that it is a copy of.
 import {ABILITIES, DAMAGE_TYPES, abilityMod} from "./util.js";
 import {ValidationError} from "./character.js";
 import {ATTACK_KINDS, MAX_DAMAGE, RANGE_RE, readAttack, tidyDice, writeAttack} from "./npc-attack.js";
@@ -136,8 +136,9 @@ export function parseNpc (input) {
 	if (!size.every(s => typeof s === "string" && Object.hasOwn(SIZE_NAMES, s))) fail("The size is not valid");
 	if (input.cr != null && (typeof input.cr !== "string" || !CR_RE.test(input.cr))) fail("The challenge rating is not valid");
 	const from = isObj(input.from) ? {key: line(input.from.key, 200, "The monster of the copy", {required: true}), name: line(input.from.name, 120, "The monster of the copy", {required: true})} : null;
+	const playersName = line(input.playersName, NPC_LIMITS.name, "The name for the players");
 	const npc = {
-		name: line(input.name, NPC_LIMITS.name, "The name", {required: true}),
+		name: line(input.name, NPC_LIMITS.name, "The name", {required: true}), ...(playersName ? {playersName} : {}),
 		ruleset: input.ruleset === "2014" ? "2014" : "2024",
 		note, from,
 		size: [...size],
@@ -225,7 +226,7 @@ export function npcFromStat (stat, {ruleset}) {
 }
 
 /** The NPC as an entry of the bestiary, without the fields of the app. */
-export function npcMonster ({ruleset, note: _note, from: _from, ...monster}) {
+export function npcMonster ({ruleset, note: _note, from: _from, playersName: _playersName, ...monster}) {
 	return {...monster, ...Object.fromEntries(Object.keys(NPC_LISTS).map(key => [key, monster[key].map(x => ({name: x.name, entries: entriesOf(x, ruleset)}))])), source: ""};
 }
 

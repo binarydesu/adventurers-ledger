@@ -88,7 +88,7 @@ export function toText (e, ruleset) {
 export function npcForm (npc) {
 	const stat = npcStat(npc);
 	return {
-		name: npc.name, note: npc.note,
+		name: npc.name, playersName: npc.playersName || "", note: npc.note,
 		size: npc.size.join(","), kind: str(npc.type.type ?? npc.type), tags: (npc.type.tags || []).join(", "), cr: str(npc.cr),
 		ac: stat.acText, hp: str(npc.hp.average), hpDice: npc.hp.formula || npc.hp.special || "",
 		...Object.fromEntries(MOVES.map(k => [k, npc.speed[k] ? str(npc.speed[k]) : ""])), hover: npc.speed.canHover === true,
@@ -103,6 +103,7 @@ export function npcForm (npc) {
 /** The parts of an NPC: which fields of the form they come from, and how. The error of a part shows at its first field. */
 const PARTS = [
 	{fields: ["name"], value: f => ({name: f.name})},
+	{fields: ["playersName"], value: f => ({playersName: f.playersName})},
 	{fields: ["note"], value: f => ({note: f.note})},
 	{fields: ["size"], value: f => ({size: f.size.split(",").filter(Boolean)})},
 	{fields: ["kind", "tags"], value: f => ({type: typeOf(f.kind, commaParts(f.tags))})},

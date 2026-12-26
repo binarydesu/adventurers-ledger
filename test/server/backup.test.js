@@ -472,7 +472,7 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 	const clocks = [{id: "c".repeat(8) + "lock", name: "The ritual", steps: 6, value: 4, visible: false, version: 5, createdAt: "2026-11-25T10:00:00.000Z"}];
 	doc.clocks = clocks;
 	const waiting = [{id: "w".repeat(8) + "wait", kind: "npc", name: "Reserve", init: null, initBonus: 1, conditions: [], hidden: false, note: null, hpMax: 9, hp: 5, ac: 12, monsterKey: "test goblin|tst", token: null, arrives: 3, told: true},
-		{id: "w".repeat(8) + "npc1", kind: "npc", name: "Mira", init: 4, initBonus: 3, conditions: [], hidden: false, note: null, hpMax: 9, hp: 5, ac: 12, monsterKey: null, npcId: "n".repeat(12), token: null, arrives: 4}];
+		{id: "w".repeat(8) + "npc1", kind: "npc", name: "Mira", init: 4, initBonus: 3, conditions: [], hidden: false, note: null, hpMax: 9, hp: 5, ac: 12, monsterKey: null, npcId: "n".repeat(12), playersName: "Hooded figure", revealed: true, token: null, arrives: 4}];
 	const removed = [{id: "r".repeat(8) + "gone", name: "Scout", hidden: true, defeated: false}];
 	doc.initiative = {round: 2, turn: 0, started: true, combatants: [], waiting, removed};
 	doc.playersAddItems = false;
