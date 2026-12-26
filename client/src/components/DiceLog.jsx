@@ -8,12 +8,13 @@ function RollEntry ({e}) {
 	const t = useT();
 	const {showRoll} = useApp();
 	const r = e.result;
-	const d20 = r.natural;
+	const d20 = e.text ? null : r.natural; // on a roll table, a 20 is only a line
 	const cls = d20 === 20 ? "roll roll--max" : d20 === 1 ? "roll roll--min" : "roll";
 	return <div className={cls}>
 		<div className="roll__label">{[e.characterName || e.username, e.label].filter(Boolean).join(" — ")}{e.secret ? ` (${t("dice.secretRoll")})` : ""}{r.mode !== "normal" ? ` (${t(`dice.${r.mode}`)})` : ""}</div>
 		<div className="row"><span className="roll__total">{r.total}</span><span className="roll__detail">{r.expression}: {describeRoll(r)}</span>
 			{e.secret && e.partyId ? <button type="button" className="btn btn-xs roll__show" aria-label={t("dice.showOne", {name: e.label || r.expression})} onClick={() => showRoll(e.id, e.partyId)}>{t("dice.show")}</button> : null}</div>
+		{e.text ? <div className="roll__text">{e.text}</div> : null}
 		{d20 === 20 ? <div className="small" style={{color: "var(--c-roll-max)"}}>{t("dice.nat20")}</div> : d20 === 1 ? <div className="small" style={{color: "var(--c-roll-min)"}}>{t("dice.nat1")}</div> : null}
 	</div>;
 }

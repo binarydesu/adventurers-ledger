@@ -10,6 +10,7 @@
 - When you look at a class in the list, the bar at the bottom has the button to select it.
 - The DM opens the stat block of a monster in the initiative.
 - The DM rolls in secret, and can show a roll to the players later.
+- A click on the die of a table rolls on this table.
 
 **Added**
 
@@ -22,6 +23,7 @@
 - On the page "Initiative", a click on the name of a monster opens its stat block. Only the DM has this. A monster that you typed by hand has no stat block.
 - The dice log has the switch "Secret" for the DM of a party. While it is on, only the DM sees the own rolls. The button "Dice log" at the top then has a mark.
 - The rolls from the stat blocks on "Initiative" and "Prepare" are secret, also when the switch is off. The box "Secret rolls" above the stat block changes this for this browser.
+- A table with a die in its head has a roll button there, for example a table of random effects. A click rolls and marks the line with the result. The dice log has the name of the table and the text of the line. A table that the app cannot read has no button.
 - A secret roll has the button "Show to the players". The roll then stands in the log of the players with the time of the roll.
 
 **Changed**

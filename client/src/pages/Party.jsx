@@ -155,6 +155,7 @@ function RollLog ({log, onShow}) {
 			{log.length ? (all ? log : log.slice(0, ROLLS_AT_FIRST)).map(e => <div key={e.id} className="roll-log__row">
 				<b className="roll-log__total">{e.result.total}</b>
 				<div className="roll-log__what"><div><b>{e.characterName || e.username}</b> <span>{e.label || e.result.expression}</span>
+					{e.text ? <div className="roll-log__text">{e.text}</div> : null}
 					<div className="small muted">{e.result.expression}{e.result.mode !== "normal" ? ` · ${e.result.mode}` : ""}{e.secret ? ` · ${t("party.secretRoll")}` : ""}</div></div>
 				{e.secret ? <button type="button" className="btn btn-xs" aria-label={t("dice.showOne", {name: e.label || e.result.expression})} onClick={() => onShow(e)}>{t("dice.show")}</button> : null}</div>
 				<span className="small muted">{new Date(e.at).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}</span>

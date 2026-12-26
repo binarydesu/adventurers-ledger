@@ -7,6 +7,7 @@ import {HttpError, oneLine, quoted, readJson, sendJson, timingSafeEqualStr, rand
 import {validateCharacter, validateState, validateSummary, ValidationError} from "../shared/character.js";
 import {FieldError, isStateField, mergeChanges, parseChanges, sameValue, stampChanges, withoutPrivate} from "../shared/character-fields.js";
 import {rollDice, DiceError} from "../shared/dice.js";
+import {lineText} from "../shared/roll-table.js";
 import {LevelingError, MAX_XP, countedXp, levelIsReady, levelProblem, parseLeveling} from "../shared/leveling.js";
 import {newId, isId} from "./store.js";
 import {DataError} from "./data/sanitize.js";
@@ -876,7 +877,7 @@ export function registerApi (router, deps) {
 	router.add("POST", "/api/parties/:id/rolls", async ctx => {
 		const {party, role} = getParty(ctx, ctx.params.id);
 		limit(`roll:${ctx.user.id}`, 60, 60e3);
-		const body = await readJson(ctx.req, 4096);
+		const body = await readJson(ctx.req, 200 * 1024); // a roll on a table comes with all its lines
 		let characterName = null;
 		if (body.characterId) {
 			const m = party.members.find(x => x.characterId === body.characterId && (x.userId === ctx.user.id || role === "dm"));
@@ -898,6 +899,7 @@ export function registerApi (router, deps) {
 			characterId: body.characterId || null,
 			characterName: role === "dm" && body.asName ? strField(body.asName, 60, "asName") : characterName,
 			label: strField(body.label, 80, "label"),
+			text: lineText(body.lines, result.total),
 			kind: ["attack", "damage", "check", "save", "initiative", "other"].includes(body.kind) ? body.kind : "other",
 			secret: role === "dm" && body.secret === true,
 			result,
