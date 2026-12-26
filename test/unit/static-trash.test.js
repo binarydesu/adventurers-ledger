@@ -76,3 +76,47 @@ test("a player at the table reaches no trash", async t => {
 	client.channel.close();
 	assert.deepEqual(await names(gm), ["Secret Villain"]);
 });
+
+test("a deleted party comes back without its players, and only the new invite link works", async t => {
+	const {net, gm, player, party, invite, hero, base} = await table(t);
+	await gm.api("POST", `${base}/notes`, {title: "Session 1", text: "They met.", visible: false});
+	const {key} = keyOf(player);
+	await gm.api("DELETE", base);
+	await until(async () => !(await player.api("GET", "/api/parties")).parties.length, "the player sees the party no more");
+	assert.equal((await load(player, hero.id)).partyId, null);
+	assert.deepEqual((await player.api("GET", "/api/trash")).parties, []);
+	const stored = JSON.stringify([...gm.db.rows.values()].map(r => r.doc).filter(Boolean));
+	const [code, secret] = invite.split(".");
+	for (const gone of [key, code, secret, hero.id]) assert.doesNotMatch(stored, new RegExp(gone));
+	assert.deepEqual((await gm.api("GET", "/api/local/backup")).parties, []);
+
+	const [row] = (await gm.api("GET", "/api/trash")).parties;
+	await gm.api("POST", `/api/trash/${row.id}/restore`);
+	const back = (await gm.api("GET", base)).party;
+	assert.deepEqual([back.name, back.members], ["Fellowship", []]);
+	assert.equal((await gm.api("GET", `${base}/notes`)).notes[0].title, "Session 1");
+	assert.equal((await gm.api("GET", `/api/local/table/${party.id}`)).state, "off", "the table is closed until the DM opens it");
+	const next = (await gm.api("POST", `/api/local/table/${party.id}`, {open: true})).invite;
+	assert.notEqual(next.split(".")[0], code);
+	await until(async () => (await gm.api("GET", `/api/local/table/${party.id}`)).state === "open", "the open table");
+	await until(() => !net.places.has(code), "the end of the old address");
+	await fails(player.api("POST", "/api/parties/join", {code: invite, characterId: hero.id}), 503);
+	await player.api("POST", "/api/parties/join", {code: next, characterId: hero.id});
+	assert.deepEqual((await gm.api("GET", base)).party.members.map(m => m.name), ["Frodo"]);
+});
+
+test("a player who was away during the deletion leaves the old party and joins with the new link", async t => {
+	const {gm, player, party, hero, base} = await table(t);
+	await player.close();
+	await gm.api("DELETE", base);
+	const [row] = (await gm.api("GET", "/api/trash")).parties;
+	await gm.api("POST", `/api/trash/${row.id}/restore`);
+	const {invite} = await gm.api("POST", `/api/local/table/${party.id}`, {open: true});
+	await until(async () => (await gm.api("GET", `/api/local/table/${party.id}`)).state === "open", "the open table");
+	await player.start();
+	await fails(player.api("POST", "/api/parties/join", {code: invite, characterId: hero.id}), 400);
+	await player.api("POST", `${base}/leave`, {characterId: hero.id});
+	await player.api("POST", "/api/parties/join", {code: invite, characterId: hero.id});
+	await player.tables.sync(party.id, hero.id);
+	assert.deepEqual((await gm.api("GET", base)).party.members.map(m => m.name), ["Frodo"]);
+});

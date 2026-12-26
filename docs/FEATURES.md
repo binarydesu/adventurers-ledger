@@ -58,6 +58,7 @@ All editions have the features on this page. What only one edition has is in its
 - Shared and private notes, and a dice log with secret rolls.
 - A character that a player makes after an invite joins the party right away. The DM can save the characters of the players as files, for a player who has no backup.
 - Treasury with coins and loot. Players claim what they take, and can put own items and bags in for others.
+- A trash keeps a deleted party for 30 days, with its notes, encounters, loot and treasury. Only the DM sees it.
 - A setting for each party keeps players from adding items on their sheet.
 - Loot drops: the DM prepares coins, items and bags, and drops them after a fight. A generator suggests hoards and what monsters carry.
 - Encounter planner for the DM: difficulty by the 2014 or 2024 rules, a second opinion by the Lazy Encounter Benchmark, hints, a monster list with filters and favorites, suggested monsters, notes, loot, and one button that fills the initiative tracker.

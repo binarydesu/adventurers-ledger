@@ -1,6 +1,6 @@
 # A trash for deleted parties (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -32,3 +32,12 @@ but no members.
 2026-12-26:
 
 - The owner decided this together with ticket 01.
+
+2026-12-26, decisions during the work:
+
+- The trash keeps only what a backup file has of a party (`PARTY_CONTENT` in `server/backup-party.js`). So the invite,
+  the keys of the players, the fight and the dice log are gone at the deletion, not only at the restore.
+- A restored party keeps its id. The live updates of the former members end at the deletion, so nobody hears of a party
+  that comes back.
+- A player whose browser was off during the deletion still sees the party in the static edition and in the hosted
+  edition. This player leaves it and then opens the new link. The message after a restore says so.

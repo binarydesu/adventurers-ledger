@@ -15,6 +15,9 @@ import {LevelingError, parseLeveling} from "../shared/leveling.js";
 
 const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/;
 
+/** What a party has besides its name, its rules, its members and its game: the part that a backup file and the trash keep. */
+export const PARTY_CONTENT = ["notes", "clocks", "treasury", "loot", "encounters", "playersAddItems", "leveling", "variants"];
+
 export const bad = message => new HttpError(400, "invalid_backup", message);
 export const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 

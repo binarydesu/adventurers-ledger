@@ -189,8 +189,26 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await expect(stat).toHaveCount(0);
 	await expect(row.getByRole("button", {name: monster, exact: true})).toBeFocused();
 
-	// The trash: its line, its list and both confirmations.
+	// The trash: its line, its list and the confirmations. A party comes back without its members.
 	const trash = page.getByTestId("trash");
+	await page.goto(`${party}/settings`);
+	await page.getByRole("button", {name: "Delete party"}).click();
+	await expect(page.getByRole("dialog")).toContainText("The party stays in the trash for 30 days");
+	await check("delete a party");
+	await page.getByRole("dialog").getByRole("button", {name: "Delete", exact: true}).click();
+	await expect(page).toHaveURL(/#\/parties$/);
+	const deleted = page.locator(".party-cards .card", {has: page.locator(`a[href="#/party/${party.split("#/party/")[1]}"]`)});
+	await expect(deleted).toHaveCount(0);
+	await trash.getByRole("button", {name: /^Deleted parties/}).click();
+	await check("parties, trash");
+	await trash.getByRole("button", {name: "Restore"}).first().click();
+	await expect(page.locator(".roster-foot")).toContainText(`The Company ${LONG} is back, without its members.`);
+	await expect(deleted).toHaveCount(1);
+	await check("parties, restored");
+	await deleted.locator(".card__link").click();
+	await expect(page.getByText(/^No characters yet/).first()).toBeVisible();
+	await page.goto(`${party}/notes`);
+	await expect(clocks).toContainText("2 of 2 · full");
 	await page.goto(`${app}#/`);
 	const cards = page.locator(".card", {hasText: `Maximiliana ${LONG}`});
 	await cards.first().getByRole("button", {name: /^More for/}).click();

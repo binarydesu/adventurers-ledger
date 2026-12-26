@@ -22,6 +22,7 @@ import {registerTreasury} from "./treasury.js";
 import {registerLoot} from "./loot.js";
 import {registerEncounters} from "./encounters.js";
 import {moveToTrash, registerTrash} from "./trash.js";
+import {PARTY_CONTENT} from "./backup-party.js";
 import {websiteOfSource, cleanWebsiteUrl} from "./website.js";
 import {registerBackupApi} from "./backup-api.js";
 
@@ -683,6 +684,9 @@ export function registerApi (router, deps) {
 		sendJson(ctx.res, 200, {parties: list});
 	});
 
+	/** What a party has at its start, besides its name and its rules. */
+	const emptyParty = user => ({dmId: user.id, inviteCode: inviteCode(), members: [], log: [], initiative: {...EMPTY_INITIATIVE, combatants: []}, createdAt: new Date().toISOString()});
+
 	router.add("POST", "/api/parties", async ctx => {
 		const user = requireUser(ctx);
 		limit(`partycreate:${user.id}`, 10, 60 * 60e3);
@@ -692,12 +696,7 @@ export function registerApi (router, deps) {
 			name: strField(body.name, 80, "name", {required: true}),
 			ruleset: body.ruleset === "2014" ? "2014" : "2024",
 			sourcePolicy: sourcePolicyField(body.sourcePolicy),
-			dmId: user.id,
-			inviteCode: inviteCode(),
-			members: [],
-			log: [],
-			initiative: {...EMPTY_INITIATIVE, combatants: []},
-			createdAt: new Date().toISOString(),
+			...emptyParty(user),
 		};
 		await store.parties.put(party);
 		sendJson(ctx.res, 201, {party: partyView(party, "dm", user)});
@@ -747,15 +746,16 @@ export function registerApi (router, deps) {
 
 	router.add("DELETE", "/api/parties/:id", async ctx => {
 		const {party} = getParty(ctx, ctx.params.id, {dm: true});
-		for (const m of party.members) {
-			const c = store.characters.get(m.characterId);
-			if (c) {
-				c.partyId = null;
-				await store.characters.put(c);
-			}
-		}
+		// No `await` before the party is gone: a second request must not find it.
+		const freed = party.members.map(m => store.characters.get(m.characterId)).filter(Boolean);
+		for (const c of freed) c.partyId = null;
 		live.publish(party.id, "party", {deleted: true});
-		await store.parties.delete(party.id);
+		// A restored party has the same id. An open stream of a former member must not hear of it.
+		for (const userId of new Set(party.members.map(m => m.userId))) live.kick(party.id, userId);
+		// The invite, the keys of the players, the fight and the dice log do not go to the trash.
+		const doc = Object.fromEntries(["id", "name", "ruleset", "sourcePolicy", "createdAt", ...PARTY_CONTENT].filter(k => party[k] !== undefined).map(k => [k, party[k]]));
+		const kept = moveToTrash(store, "party", party.dmId, doc);
+		await Promise.all([...freed.map(c => store.characters.put(c)), store.parties.delete(party.id, {after: kept})]);
 		sendJson(ctx.res, 200, {ok: true});
 	});
 
@@ -1172,6 +1172,16 @@ export function registerApi (router, deps) {
 				const doc = {...old, id: store.characters.get(old.id) ? newId() : old.id, version: old.version + 1};
 				await done(store.characters.put(doc));
 				sendJson(ctx.res, 200, {character: charListItem(doc)});
+			},
+		}],
+		["party", {
+			list: "parties",
+			row: ({name, ruleset}) => ({name, ruleset}),
+			restore: async (ctx, old, done) => {
+				const taken = store.parties.get(old.id) || deps.awayParty?.(old.id);
+				const party = {...emptyParty(ctx.user), ...old, id: taken ? newId() : old.id};
+				await done(store.parties.put(party));
+				sendJson(ctx.res, 200, {party: partyView(party, "dm", ctx.user)});
 			},
 		}],
 	])});

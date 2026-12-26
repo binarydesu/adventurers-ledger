@@ -33,7 +33,7 @@ A **Decision** with fewer **Answers** than it needs. `evaluate` marks it with `m
 _Avoid_: unresolved, unanswered
 
 **Trash**:
-The place of a deleted character for 30 days. Only its owner sees it there and can restore it.
+The place of a deleted character or party for 30 days. Only its owner sees it there and can restore it. For a party, this is the **DM**.
 _Avoid_: recycle bin, archive
 
 **DM**:
