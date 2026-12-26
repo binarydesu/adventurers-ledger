@@ -11,7 +11,7 @@ import {keepNpc} from "../shared/encounter-plan.js";
 /** A short row for the lists. The texts come with the single NPC. */
 function row ({id, version, updatedAt, data}) {
 	const stat = npcStat({...data, trait: [], action: [], bonus: [], reaction: [], legendary: []});
-	return {id, version, updatedAt, ruleset: data.ruleset, name: stat.name, ...(data.playersName ? {playersName: data.playersName} : {}), size: stat.size, type: stat.type, cr: stat.cr, ac: stat.ac, hp: stat.hp, ...(data.token ? {token: data.token} : {}), init: stat.initiative, legendary: data.legendary.length > 0};
+	return {id, version, updatedAt, ruleset: data.ruleset, name: stat.name, ...(data.playersName ? {playersName: data.playersName} : {}), size: stat.size, type: stat.type, cr: stat.cr, ac: stat.ac, hp: stat.hp, ...(data.token ? {token: data.token} : {}), init: stat.initiative, legendary: data.legendary.length > 0, ...(stat.sidekick ? {sidekick: {...stat.sidekick, key: data.sidekick.class.key, parties: data.sidekick.parties.map(p => p.id)}} : {})};
 }
 
 /** One NPC with all of its fields. An NPC from before a field was there gets it here (`parseNpc`). */

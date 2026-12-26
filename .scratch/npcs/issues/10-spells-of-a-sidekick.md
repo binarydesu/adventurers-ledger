@@ -1,6 +1,6 @@
 # Spells of a sidekick (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -26,3 +26,21 @@ with the slots, the save DC and the attack bonus.
 
 **Start:** `shared/engine/casting.js`, the spell picker of the builder, `spellcastingTraits` in
 `server/data/monster-stat.js`.
+
+## Comments
+
+2026-12-26:
+
+- Done. A level of a sidekick also has `cast: {cantrips, spells, slots}` and, where the DM chooses it, `role: {name, ability,
+  classes, title}`. An empty `classes` means all spells. `sidekick.spells` is the list: `[{name, source, level}]`.
+- A step back keeps the list of the spells. The app then says that there are too many.
+- The stat block has the spells in the place of the text of the feature that says how to choose them. Without a role, this
+  text stays. The save DC and the attack bonus are not stored. They follow the proficiency bonus and the ability. A bonus to
+  all attack rolls counts for the spell attacks too.
+- A level with slots and without a spell is in the stat block too, because a spell of a lower level can use the slot. This
+  also counts for monsters of the data.
+- When the app cannot read the table of the roles, the DM chooses the ability, and the choice has the spells of all classes
+  up to the highest level with slots.
+- A copied monster can already have its own spellcasting trait. The dialog says so, and the DM decides. The app does not
+  remove it.
+- A spell whose book is gone stays in the list with its name.

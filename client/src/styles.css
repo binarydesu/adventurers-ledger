@@ -1676,6 +1676,8 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .npcs__number { width: 54px; }
 .npcs__tools { width: 92px; }
 .npcs__type { display: block; }
+.npcs__hint { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; }
+.npcs__hint .btn { white-space: normal; text-align: left; }
 .npcs__buttons { display: flex; gap: 6px; justify-content: flex-end; }
 /* The form and the stat block scroll on their own, and the buttons below them stay in sight. */
 .modal--npc { width: min(1180px, 100%); height: calc(100vh - 80px); height: calc(100dvh - 80px); max-height: 1000px; }
@@ -1728,8 +1730,8 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .npc-changes { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; margin: 0 0 10px; }
 .npc-changes th { text-align: left; font-size: 12px; color: var(--c-muted); border-bottom: 1px solid var(--c-border); padding: 3px 6px; }
 .npc-changes td { border-bottom: 1px solid var(--c-border-row); padding: 4px 6px; vertical-align: top; overflow-wrap: anywhere; }
-.npc-changes :is(th, td):first-child { width: 28px; padding-left: 4px; padding-right: 0; }
-.npc-changes :is(th, td):nth-child(2) { width: 36%; }
+.npc-changes .npc-changes__check { width: 28px; padding-left: 4px; padding-right: 0; }
+.npc-changes :is(th, td):nth-last-child(3) { width: 36%; }
 .npc-changes input { width: 16px; height: 16px; min-height: 0; margin: 2px 0 0; display: block; cursor: pointer; }
 .npc-changes label { display: block; margin: 0; font-weight: 600; cursor: pointer; }
 .npc-changes__off { color: var(--c-muted); }
@@ -1738,11 +1740,41 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .npc-state { flex: 1; }
 .npc-failed { flex: 1 1 100%; margin: 0; }
 .npc-failed .row { margin-top: 6px; }
+.npc-changes__title { margin: 12px 0 6px; font-size: 14px; }
+.side-make { margin-top: 8px; }
+.side-line { margin-bottom: 6px; }
+.modal--side { width: min(1000px, 100%); height: calc(100vh - 80px); height: calc(100dvh - 80px); max-height: 900px; }
+.modal--side .modal__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); padding: 0; overflow: hidden; }
+.side-levels, .side-changes { overflow-y: auto; min-height: 0; padding: 12px; }
+.side-changes { border-left: 1px solid var(--c-border); background: var(--c-bg-alt); }
+.side-changes > .npc-changes__title { margin-top: 0; }
+.side-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: start; }
+.side-choices :is(input, select) { width: 100%; }
+.side-selects { display: grid; gap: 6px; }
+.side-notes { margin-bottom: 14px; }
+.side-features { margin-bottom: 8px; }
+.side-features summary { padding: 3px 0; font-weight: 600; }
+.side-option { margin-top: 4px; }
+.side-parties { margin-top: 12px; }
+.side-parties__list { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0; }
+.side-parties__list > label { display: flex; align-items: baseline; gap: 6px; margin: 0; font-weight: 400; min-width: 0; overflow-wrap: anywhere; }
+.side-parties__list > label > span { min-width: 0; }
+.side-spells { margin-top: 12px; }
+.side-spells > p { margin: 4px 0 6px; }
+.side-spells__row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 3px 0; border-top: 1px solid var(--c-border-row); }
+.side-spells__row > ul { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 0; }
+.side-spells__row > ul > li.side-spell { display: flex; align-items: center; gap: 2px; padding: 0; border: 0; min-width: 0; }
+.side-spell .rd__ref { text-align: left; overflow-wrap: anywhere; }
 @media (max-width: 800px) {
 	.modal-back--npc { padding: 8px; }
 	.modal--npc { height: calc(100vh - 16px); height: calc(100dvh - 16px); max-height: none; }
 	.modal--npc .modal__body { grid-template-columns: minmax(0, 1fr); }
 	.npc-stat { border-left: 0; background: none; }
+	.modal-back--side { padding: 8px; }
+	.modal--side { height: calc(100vh - 16px); height: calc(100dvh - 16px); max-height: none; }
+	.modal--side .modal__body { display: block; overflow-y: auto; }
+	.side-levels, .side-changes { overflow: visible; }
+	.side-changes { border-left: 0; border-top: 1px solid var(--c-border); background: none; }
 }
 @media (max-width: 520px) {
 	.npcs__number { width: 38px; }

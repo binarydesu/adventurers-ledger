@@ -54,3 +54,4 @@ the planner needs), `monsterAttacks` in `shared/engine/companions.js`.
 - Another rating and back: the hit points are at most one hit die away, and all other values at most 1.
 - The list of free texts has only sentences with dice, a DC, a bonus, an armor class, damage or hit points. Distances and
   times are not in it.
+- A sidekick has no button for another rating. Its strength follows its level, and the levels would not fit new hit points.

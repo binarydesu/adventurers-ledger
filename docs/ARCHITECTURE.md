@@ -108,6 +108,13 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - `shared/npc-rating.js` gives the old and the new values of an NPC for another challenge rating. The averages are the
   part `monsterAverages` of `/api/data/game-tables`. `server/data/monster-averages.js` computes them once for each build,
   from all official monsters. `shared/npc-numbers.js` finds the save DCs and the other numbers in the texts.
+- `shared/sidekick.js` gives an NPC the levels of a sidekick class and takes the last one back. It reads what a level gives
+  from the sentences of the features, because the data has no fields for it. Both ways change the values of the NPC by the
+  same differences, so a start at level 10 is the same as ten steps, and a value that the DM changed keeps the change. The
+  NPC stores the class, what each level has changed and the texts of its features (`shared/sidekick-data.js`), so it works
+  without the class in the data. For a class that casts spells, a level also stores the numbers of cantrips, spells and slots,
+  and the role with its ability and its spell lists. The list of the spells belongs to the sidekick and not to a level.
+  `shared/npc-numbers.js` finds the texts with numbers that no such change touches.
 - Source policies (allow list or block list) and the ruleset (2014 or 2024) filter every option list.
 
 This separation makes the engine a candidate for reuse in other tools that read 5etools data.
