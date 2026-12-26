@@ -268,6 +268,10 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .chip:hover { border-color: var(--c-link); }
 .chip.on { background: var(--c-primary); border-color: var(--c-primary-dark); color: #fff; }
 .chip:disabled { opacity: .45; cursor: not-allowed; }
+/* One choice is made. The others are pale, but a click still changes to them. */
+.chips--one > .chip:not(.on) { border-color: var(--c-border-row); color: var(--c-muted); }
+html.night .chips--one > .chip:not(.on):not(:hover, :focus-visible) { color: #8c8c8c; } /* 4.7 to 1 on the page */
+.chips--one > .chip:not(.on):is(:hover, :focus-visible) { border-color: var(--c-link); color: var(--c-text); }
 .chip--granted { border-style: dashed; }
 .ability-grid { display: grid; grid-template-columns: repeat(6, minmax(70px, 1fr)); gap: 6px; }
 .ability-box { border: 1px solid var(--c-border); border-radius: 4px; text-align: center; padding: 4px; background: var(--c-bg); }

@@ -214,7 +214,7 @@ function pickWithin (remaining, need, picked, caps, rand) {
 
 /**
  * Fill open Decisions with random valid Answers. A Decision can unlock another one, so this repeats until none is open.
- * A spell that the character has is not picked again from another list.
+ * A spell or a language that the character has is not picked again from another list.
  * With `ids`, only those Decisions change, and each one is cleared first (a re-roll). "abilities" rolls new scores.
  * `opts`: `{ids, rand, sourcePolicy}`. Returns `{char, result}` like `answer`.
  */
@@ -231,6 +231,7 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 		let changed = false;
 		const primary = classAbilityPriority(idx.classes.get(char.levels?.[0]?.class));
 		const taken = spellsOf(res);
+		const languages = new Set(res.sheet.proficiencies.languages);
 		const options = new Set(); // The optional features of this round. The next round does not offer them again.
 		for (const c of res.choices) {
 			if (!c.missing || (only && !only.has(c.id))) continue;
@@ -246,10 +247,14 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 				if (c.kind === "spell") {
 					const allowed = new Set(freshOnly(c.options.map(o => o.value), asksFor(c), taken));
 					offered = {...c, options: c.options.filter(o => allowed.has(o.value))};
+				} else if (c.labelKey === "choice.language") {
+					const fresh = c.options.filter(o => !languages.has(o.value));
+					if (fresh.filter(o => !o.more).length >= (c.count || 1)) offered = {...c, options: fresh};
 				}
 				const v = randomChoiceValue(offered, {...res, idx}, primary, rand);
 				if (v === undefined) continue;
 				if (c.kind === "spell") for (const key of [v].flat()) taken.add(key);
+				if (c.labelKey === "choice.language") for (const name of [v].flat()) languages.add(name);
 				if (c.storage === "subclasses") char.subclasses[c.id.slice("subclass:".length)] = v;
 				else char.choices[c.id] = v;
 				changed = true;

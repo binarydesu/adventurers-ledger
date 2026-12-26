@@ -33,6 +33,8 @@
 
 **Fixed**
 
+- "Randomize" does not choose a language that your character has already.
+- When you can choose only one option and have chosen it, the other options are pale. A click still changes to them.
 - The Monk of the 2024 rules did not get the choice of a tool or an instrument in the starting equipment.
 - The app reports a part of the starting equipment that it does not know. Before, it left this part out without a message.
 - On a very narrow phone, all buttons of the bar at the bottom are in view.
