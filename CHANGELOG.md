@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+**In short**
+
+- The starting equipment uses the tool that you chose before, and does not ask for it again.
+- You can discard a character that you just make.
+- When you look at a class in the list, the bar at the bottom has the button to select it.
+
+**Added**
+
+- The guided steps have the button "Discard". It deletes the new character. The button is there until you open the sheet for the first time.
+
+**Changed**
+
+- With the 2024 rules, a tool that you chose as a proficiency is in the starting equipment of the same class or background. With the 2014 rules, the list starts with this tool. "Quick build" and "Random" do the same.
+- A click in the list of classes, backgrounds or species only shows the entry. The bar at the bottom now says at once that it is not selected yet, and has a button to select it. The button "Select" beside the text is larger.
+- The button "1 open" in the bar is now "1 to do". It goes to the start of the list, not to its middle.
+- When two books have an item of the same name, the lists of the starting equipment show the book.
+
+**Fixed**
+
+- The Monk of the 2024 rules did not get the choice of a tool or an instrument in the starting equipment.
+- The app reports a part of the starting equipment that it does not know. Before, it left this part out without a message.
+- In the step "Ability scores", the field for the dice, the button "Roll all six" and the results are on one line.
+
 ## 0.8.0 (2026-12-26)
 
 **In short**

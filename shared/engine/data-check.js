@@ -358,10 +358,15 @@ const subclassFeatureRef = (v, note, ctx) => {
 	return found || undefined;
 };
 
-/** One thing of the starting equipment: an item name, or {item, quantity}, {value}, {equipmentType}, {special}. */
+/** One thing of the starting equipment: an item name, or {item, quantity}, {value}, {equipmentType}, {equipmentTypes}, {special}. */
+const EQUIPMENT_KEYS = ["equipmentType", "equipmentTypes", "value", "special"];
 const equipmentGrant = (v, note, ctx) => {
 	const ref = typeof v === "string" ? v : isObj(v) ? v.item : null;
-	if (ref == null) return isObj(v) ? v : undefined;
+	if (ref == null) {
+		// A form that the app does not know would vanish without a word, so it is a finding.
+		if (isObj(v) && !EQUIPMENT_KEYS.some(k => v[k] != null)) note("shape");
+		return isObj(v) ? v : undefined;
+	}
 	if (typeof ref !== "string") {
 		note("shape");
 		return undefined;

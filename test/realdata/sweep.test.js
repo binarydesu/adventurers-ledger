@@ -5,11 +5,13 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
-import {createIndex, getAnyItem} from "../../shared/engine/data-index.js";
+import {classKey, createIndex, getAnyItem} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {equipmentLines, equipmentTypeChoices} from "../../shared/engine/equipment.js";
+import {equipmentLines, grantChoices, toolPicks} from "../../shared/engine/equipment.js";
 import {randomCharacter} from "../../shared/engine/random-character.js";
+import {fill} from "../../shared/engine/decisions.js";
 import {newCharacter} from "../../shared/character.js";
+import {entKey} from "../../shared/util.js";
 import {availableOptions} from "../../shared/engine/randomize.js";
 import {seededRand} from "../helpers.mjs";
 import en from "../../client/src/i18n/en.js";
@@ -39,9 +41,9 @@ test("starting equipment: every placeholder has at least one item, and every ite
 			for (const line of equipmentLines(ent.startingEquipment)) {
 				for (const option of line.options) {
 					for (const g of option.grants) {
-						if (g.equipmentType) {
+						if (g.equipmentTypes) {
 							for (const rs of rulesetsOf(ent)) {
-								if (!equipmentTypeChoices(idx, rs, g.equipmentType).length) problems.push(`${kind} ${ent.name} (${ent.source}), ${rs}: "${g.equipmentType}" has no items`);
+								if (!grantChoices(idx, rs, g).length) problems.push(`${kind} ${ent.name} (${ent.source}), ${rs}: "${g.equipmentTypes}" has no items`);
 							}
 						} else if (g.ref && !getAnyItem(idx, g.ref) && !idx.itemGroups?.get(lc(g.ref))) {
 							problems.push(`${kind} ${ent.name} (${ent.source}): item "${g.ref}" is not in the data`);
@@ -52,6 +54,48 @@ test("starting equipment: every placeholder has at least one item, and every ite
 		}
 	}
 	assert.deepEqual(problems, [], `${problems.length} problems:\n${problems.slice(0, 60).join("\n")}`);
+});
+
+/** The things of one line in the data, as they stand there. */
+const rawGrants = source => (Array.isArray(source) ? source : source?.defaultData || []).flatMap(line => Object.values(line).flat());
+
+test("starting equipment: the app knows every form of the data and leaves nothing out", opts, async () => {
+	await load();
+	const lost = [];
+	for (const map of [idx.classes, idx.backgrounds]) {
+		for (const ent of map.values()) {
+			for (const raw of rawGrants(ent.startingEquipment)) {
+				if (!equipmentLines([{_: [raw]}])[0].options[0].grants.length) lost.push(`${ent.name} (${ent.source}): ${JSON.stringify(raw)}`);
+			}
+		}
+	}
+	assert.deepEqual(lost, []);
+});
+
+test("starting equipment: the 2024 rules ask for a tool once, as a decision and not again as an item", opts, async () => {
+	await load();
+	const twice = [];
+	let checked = 0;
+	const one = [...idx.classes.values()].filter(c => rulesetsOf(c).includes("2024"));
+	const plain = {class: one.find(c => c.name === "Fighter"), background: [...idx.backgrounds.values()].find(b => b.name === "Sage" && b.edition === "one")};
+	for (const [type, list] of [["class", one], ["background", [...idx.backgrounds.values()].filter(b => rulesetsOf(b).includes("2024"))]]) {
+		for (const ent of list) {
+			const {class: cls, background: bg} = {...plain, [type]: ent};
+			const char = fill({...newCharacter({ruleset: "2024"}), background: {key: entKey(bg.name, bg.source)}, levels: [{class: classKey(cls), hp: null}]}, idx).char;
+			const {choices} = evaluate(char, idx);
+			const tools = new Set(choices.filter(c => c.labelKey === "choice.tool" && c.origin?.type === type).flatMap(c => c.options.map(o => o.value)));
+			const picks = toolPicks(idx, "2024", ent.startingEquipment, choices, type);
+			for (const line of equipmentLines(ent.startingEquipment)) {
+				line.options.forEach((option, oi) => option.grants.forEach((g, gi) => {
+					if (!grantChoices(idx, "2024", g).some(key => tools.has(lc(getAnyItem(idx, key).name)))) return;
+					checked++;
+					if (!picks[`${line.id}:${oi}:${gi}`]) twice.push(`${type} ${ent.name} (${ent.source})`);
+				}));
+			}
+		}
+	}
+	assert.ok(checked > 5, `only ${checked} places`);
+	assert.deepEqual(twice, []);
 });
 
 /** A label that is a raw id: a tag, a key with a bar, or a camelCase word. */

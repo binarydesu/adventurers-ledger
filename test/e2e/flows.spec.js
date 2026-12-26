@@ -897,11 +897,17 @@ test("abilities: own roll formula, and the class suggestion closes the step", as
 	await page.fill("#nc-name", "Roller");
 	await page.getByRole("button", {name: "Create", exact: true}).click();
 	await listRow("Fighter").click();
-	await page.getByRole("button", {name: "Select"}).click();
+	await page.getByRole("button", {name: "Select", exact: true}).click();
 	await page.locator(".steps a", {hasText: "Ability Scores"}).click();
 	await page.getByRole("button", {name: "Roll dice"}).click();
 	await expect(page.locator(".steps a", {hasText: "Ability Scores"}).locator(".badge-open")).toBeVisible();
 	await page.getByLabel("Dice per score").fill("2d6+6");
+	// The field and its button are on one line.
+	const middle = async locator => {
+		const box = await locator.boundingBox();
+		return box.y + box.height / 2;
+	};
+	expect(Math.abs(await middle(page.getByLabel("Dice per score")) - await middle(page.getByRole("button", {name: "Roll all six"})))).toBeLessThan(1);
 	await page.getByRole("button", {name: "Suggested for Fighter"}).click();
 	await expect(page.locator(".steps a", {hasText: "Ability Scores"}).locator(".badge-done")).toBeVisible();
 	for (const v of await page.locator(".ability-grid select").evaluateAll(els => els.map(e => Number(e.value)))) {
@@ -917,7 +923,7 @@ test("background: the custom background comes first", async () => {
 	await page.locator(".steps a", {hasText: "Background"}).click();
 	await expect(page.locator(".ld__row").first()).toContainText("Custom Background");
 	await page.locator(".ld__row").first().click();
-	await page.getByRole("button", {name: "Select"}).click();
+	await page.getByRole("button", {name: "Select", exact: true}).click();
 	await expect(page.getByLabel("Name of your background")).toBeVisible();
 	await page.getByLabel("Name of your background").fill("Monster Hunter");
 	await expect(page.locator(".builder > .preview")).toContainText("Monster Hunter");
@@ -928,7 +934,7 @@ test("spells: 5etools-style list with search, filters and selection", async () =
 	await page.fill("#nc-name", "Spellbook");
 	await page.getByRole("button", {name: "Create", exact: true}).click();
 	await listRow("Wizard").click();
-	await page.getByRole("button", {name: "Select"}).click();
+	await page.getByRole("button", {name: "Select", exact: true}).click();
 	await page.locator(".steps a", {hasText: "Spells"}).click();
 	const list = page.locator(".flist").first();
 	await expect(list).toBeVisible();
@@ -952,7 +958,7 @@ test("filter dialog: group buttons, combine switch, hide and the summary pills",
 	await page.fill("#nc-name", "Filterer");
 	await page.getByRole("button", {name: "Create", exact: true}).click();
 	await listRow("Wizard").click();
-	await page.getByRole("button", {name: "Select"}).click();
+	await page.getByRole("button", {name: "Select", exact: true}).click();
 	await page.locator(".steps a", {hasText: "Spells"}).click();
 	const list = page.locator(".flist").first();
 	const count = async () => Number((await list.locator(".flist__count").textContent()).split("/")[0]);
@@ -1015,7 +1021,7 @@ test("list: random entry, the j and k keys, and the Hide button", async () => {
 	await page.fill("#nc-name", "Keys");
 	await page.getByRole("button", {name: "Create", exact: true}).click();
 	await listRow("Wizard").click();
-	await page.getByRole("button", {name: "Select"}).click();
+	await page.getByRole("button", {name: "Select", exact: true}).click();
 	await page.locator(".steps a", {hasText: "Spells"}).click();
 	const list = page.locator(".flist").first();
 	const rows = list.locator(".flist__table tbody tr");
@@ -1078,7 +1084,7 @@ test("builder details: the name field keeps the focus while the player types", a
 	await page.fill("#nc-name", "Typist");
 	await page.getByRole("button", {name: "Create", exact: true}).click();
 	await listRow("Wizard").click();
-	await page.getByRole("button", {name: "Select"}).click();
+	await page.getByRole("button", {name: "Select", exact: true}).click();
 	await page.locator(".steps a", {hasText: "Details"}).click();
 	const name = page.locator("#d-name");
 	await name.fill("");
@@ -1093,6 +1099,44 @@ test("builder details: the name field keeps the focus while the player types", a
 	await expect(age).toBeFocused();
 });
 
+test("a new character: Discard deletes it, and after the sheet the button is gone", async () => {
+	const make = async name => {
+		await page.goto("/#/new");
+		await page.fill("#nc-name", name);
+		await page.getByRole("button", {name: "Create", exact: true}).click();
+		await expect(page.locator(".steps")).toBeVisible();
+	};
+	const discard = page.locator(".builder").getByRole("button", {name: "Discard"});
+	const card = name => page.locator(".card", {hasText: name});
+	await make("Short Lived");
+	await listRow("Wizard").dblclick(); // this change is not saved yet when the character goes
+	await discard.click();
+	await page.getByRole("dialog").getByRole("button", {name: "Cancel"}).click();
+	await expect(discard).toBeVisible();
+	const saves = [];
+	page.on("request", r => r.method() === "PATCH" && saves.push(r.url()));
+	await discard.click();
+	await page.getByRole("dialog").getByRole("button", {name: "Discard"}).click();
+	await expect(page).toHaveURL(/#\/$/);
+	await expect(page.locator(".card").first()).toBeVisible();
+	await expect(card("Short Lived")).toHaveCount(0);
+	saves.length = 0;
+	await page.waitForTimeout(1000);
+	expect(saves).toEqual([]);
+
+	await make("Long Lived");
+	await page.reload();
+	await expect(discard).toBeVisible();
+	const builder = page.url();
+	await page.goto(builder.replace(/build.*/, "sheet"));
+	await expect(page.locator(".sheet-name")).toHaveText("Long Lived");
+	await page.goto(builder);
+	await expect(page.locator(".steps")).toBeVisible();
+	await expect(discard).toHaveCount(0);
+	await page.evaluate(async c => fetch(`/api/characters/${c}`, {method: "DELETE", headers: {"X-Requested-With": "ledger"}}), builder.match(/\/c\/([^/]+)/)[1]);
+	await page.goto("/#/");
+});
+
 test("guided builder shows steps and open decisions", async () => {
 	await page.goto("/#/new");
 	await page.fill("#nc-name", "Guided");
@@ -1101,8 +1145,11 @@ test("guided builder shows steps and open decisions", async () => {
 	// "Next" does not drop a class that is only highlighted.
 	const next = page.locator(".action-bar").getByRole("button", {name: /Next/});
 	await listRow("Wizard").click();
+	// The bar says at once that a click in the list only shows the class, and it has the button to select it.
+	await expect(page.getByTestId("not-selected")).toHaveText("Wizard is not selected yet.Select Wizard");
+	await expect(page.locator(".btn-open")).toHaveCount(0);
 	await next.click();
-	await expect(page.getByTestId("not-selected")).toContainText("Wizard is not selected yet.");
+	await expect(page.getByTestId("not-selected")).toContainText("Click Next again to go on without it.");
 	await expect(page).toHaveURL(/build\/class/);
 	await page.getByRole("button", {name: "Select Wizard"}).click();
 	await expect(page.locator(".builder > .preview")).toContainText("Wizard 1");
@@ -1215,12 +1262,12 @@ test("builder: after a pick the list folds away, and open decisions are easy to 
 	await page.fill("#nc-name", "Pathfinder");
 	await page.getByRole("button", {name: "Create", exact: true}).click();
 	await listRow("Fighter").click();
-	await page.getByRole("button", {name: "Select"}).click();
+	await page.getByRole("button", {name: "Select", exact: true}).click();
 	await expect(page.locator(".chosen-summary")).toContainText("Fighter");
 	await expect(page.locator(".ld")).toHaveCount(0);
 	await expect(page.locator(".choice.missing").first()).toContainText("Open");
 	// The bottom bar shows the open decisions; "Next" shows them first, a second click goes on.
-	await expect(page.locator(".action-bar .btn-open")).toContainText("open");
+	await expect(page.locator(".action-bar .btn-open")).toContainText("to do");
 	await page.locator(".action-bar").getByRole("button", {name: /Next/}).click();
 	await expect(page.locator(".action-bar__hint")).toBeVisible();
 	await expect(page).toHaveURL(/build\/class/);
@@ -1249,7 +1296,7 @@ async function startBuilder (name) {
 async function pickFromList (name, {change = false} = {}) {
 	if (change) await page.getByRole("button", {name: "Change"}).click();
 	await listRow(name).click();
-	await page.getByRole("button", {name: "Select"}).click();
+	await page.getByRole("button", {name: "Select", exact: true}).click();
 	await expect(page.locator(".chosen-summary")).toContainText(name);
 }
 
@@ -1368,7 +1415,7 @@ test("equipment: an item group (arcane focus) lets the player pick the item", as
 	await page.fill("#nc-name", "Focus Test");
 	await page.getByRole("button", {name: "Create", exact: true}).click();
 	await listRow("Wizard").click();
-	await page.getByRole("button", {name: "Select"}).click();
+	await page.getByRole("button", {name: "Select", exact: true}).click();
 	await page.locator(".steps a", {hasText: "Equipment"}).click();
 	await expect(page.getByText("No equipment yet")).toBeVisible();
 	await page.getByLabel("Arcane Focus").selectOption({label: "Test Wand"});

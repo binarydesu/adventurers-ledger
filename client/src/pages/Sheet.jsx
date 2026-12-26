@@ -6,6 +6,7 @@ import {FilterList, itemColumns, itemFilterDefs, itemRow} from "../components/Fi
 import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
 import {useCharacter} from "../lib/character.js";
+import {newCharacterId} from "../lib/new-character.js";
 import {BlockedParts} from "../components/BlockedParts.jsx";
 import {SaveConflicts} from "../components/SaveConflicts.jsx";
 import {usePartyEvents} from "../lib/live.js";
@@ -630,6 +631,7 @@ export function SheetPage ({id}) {
 	const t = useT();
 	const {idx, roll: rollRaw, setRollTarget, pushRoll, toast} = useApp();
 	const C = useCharacter(id);
+	useEffect(() => newCharacterId.done(id), [id]);
 	const narrow = useNarrow();
 	const phone = usePhone();
 	const vitals = useRef(null);

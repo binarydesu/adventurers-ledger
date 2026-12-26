@@ -2,7 +2,7 @@ import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers.mjs";
 import {equipmentTypeOptions} from "../../shared/engine/items.js";
-import {humanizeEquipmentType, applyStartingEquipment, repairItemRefs} from "../../shared/engine/equipment.js";
+import {humanizeEquipmentType, applyStartingEquipment, equipmentLines, grantChoices, repairItemRefs, toolPicks} from "../../shared/engine/equipment.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";
 
@@ -81,4 +81,24 @@ test("stored own items whose name is such a reference become the item, everythin
 	assert.deepEqual(fixed.inventory[0], {id: "a", ref: "dagger|tst", qty: 1, equipped: true, attuned: false, container: "z"});
 	assert.deepEqual(fixed.inventory.slice(1), char.inventory.slice(1));
 	assert.equal(repairItemRefs(fixed, idx), fixed, "a second run changes nothing and returns the same document");
+});
+
+test("starting equipment: the tool of the background is not asked again", () => {
+	const source = [{A: [{equipmentType: "setGaming"}, {item: "dagger|tst"}]}];
+	const decision = value => ({id: "bg:tool:0", labelKey: "choice.tool", origin: {type: "background"}, value});
+	const picks = (ruleset, choices, type = "background") => ({...toolPicks(idx, ruleset, source, choices, type)});
+	assert.deepEqual(picks("2024", [decision(["test dice set"])]), {"0:0:0": {item: "test dice set|tst", fixed: true}});
+	assert.deepEqual(picks("2024", [decision([])]), {}, "no tool chosen yet");
+	assert.deepEqual(picks("2024", [decision(["test dice set"])], "class"), {}, "the tool of the background is not for the class");
+	const old = {...idx, items: new Map([["old dice|ts1", {name: "Old Dice", source: "TS1", type: "GS", edition: "classic"}]])};
+	assert.deepEqual({...toolPicks(old, "2014", source, [decision(["old dice"])], "background")}, {"0:0:0": {item: "old dice|ts1", fixed: false}}, "the 2014 rules leave the choice open");
+	assert.equal(picks("2024", [decision(["dice set", "test dice set"])])["0:0:0"].fixed, false, "with two tools, the player chooses one");
+});
+
+test("starting equipment: one item of several types", () => {
+	const [{options: [{grants}]}] = equipmentLines([{A: [{equipmentTypes: ["setGaming", "weaponSimple"]}]}]);
+	assert.deepEqual(grants, [{equipmentTypes: ["setGaming", "weaponSimple"], qty: 1}]);
+	const items = grantChoices(idx, "2024", grants[0]);
+	assert.ok(items.includes("dice set|tst") && items.includes("dagger|tst"), items.join(", "));
+	assert.deepEqual(equipmentLines([{A: [{equipmentTypes: []}, {equipmentTypes: [7, null]}]}])[0].options[0].grants, []);
 });
