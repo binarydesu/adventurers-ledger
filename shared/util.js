@@ -247,3 +247,6 @@ export function summarizeEntries (entries, max = 220) {
 
 /** The text with a capital letter at its start. */
 export const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** The address of a picture of the data: a path inside the data, never a whole address. */
+export const IMAGE_PATH_RE = /^(?!.*\.\.)(?!\/)[A-Za-z0-9 _\-.'(),&!+%;~@/]{1,300}\.(webp|png|jpe?g|gif)$/i;

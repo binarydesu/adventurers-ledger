@@ -20,13 +20,21 @@ function list (v, max, what) {
 	return v;
 }
 
-/** A monster of an encounter. The name and the rating stay readable when the data loses the monster. */
-function parseMonster (m) {
+/** What a monster of an encounter is: its key in the data, or the id of an NPC of the DM. */
+export const monsterId = m => m.npcId || m.key;
+
+/**
+ * A monster of an encounter, or an NPC with `npcId` in the place of the key. The name and the rating stay readable when the
+ * data loses the monster, or when the DM deletes the NPC.
+ */
+function parseMonster (m, isId) {
 	if (!isObj(m)) throw new TreasuryError("a monster must be an object");
-	if (typeof m.key !== "string" || !m.key || m.key.length > 200 || KEY_BAD_RE.test(m.key)) throw new TreasuryError("invalid monster key");
+	if (m.npcId != null) {
+		if (!isId(m.npcId)) throw new TreasuryError("invalid id of an NPC");
+	} else if (typeof m.key !== "string" || !m.key || m.key.length > 200 || KEY_BAD_RE.test(m.key)) throw new TreasuryError("invalid monster key");
 	if (m.cr != null && (typeof m.cr !== "string" || !CR_RE.test(m.cr))) throw new TreasuryError("invalid challenge rating");
 	return {
-		key: m.key.toLowerCase(), name: parseName(m.name), cr: m.cr ?? null, count: whole(m.count, 1, ENCOUNTER_LIMITS.count, "the number of monsters"),
+		...(m.npcId != null ? {npcId: m.npcId} : {key: m.key.toLowerCase()}), name: parseName(m.name), cr: m.cr ?? null, count: whole(m.count, 1, ENCOUNTER_LIMITS.count, "the number of monsters"),
 		// Without a round, the monsters are there from the start.
 		...(m.arrives == null ? {} : {arrives: whole(m.arrives, 2, ENCOUNTER_LIMITS.arrives, "the round of the arrival")}),
 	};
@@ -35,8 +43,8 @@ function parseMonster (m) {
 /** A whole encounter from a request or a backup. `isId` checks the ids of characters and of the loot drop. */
 export function parseEncounter (input, {id, version, isId}) {
 	if (!isObj(input)) throw new TreasuryError("an encounter must be an object");
-	const monsters = list(input.monsters, ENCOUNTER_LIMITS.monsters, "monsters").map(parseMonster);
-	if (new Set(monsters.map(m => m.key)).size !== monsters.length) throw new TreasuryError("a monster stands in an encounter once, with its number");
+	const monsters = list(input.monsters, ENCOUNTER_LIMITS.monsters, "monsters").map(m => parseMonster(m, isId));
+	if (new Set(monsters.map(monsterId)).size !== monsters.length) throw new TreasuryError("a monster stands in an encounter once, with its number");
 	const note = input.note ?? "";
 	if (typeof note !== "string" || note.length > ENCOUNTER_LIMITS.note || NOTE_BAD_RE.test(note)) throw new TreasuryError(`a note must have at most ${ENCOUNTER_LIMITS.note} characters`);
 	const absent = [...new Set(list(input.absent, 60, "absent characters"))];
@@ -47,6 +55,29 @@ export function parseEncounter (input, {id, version, isId}) {
 		guests: list(input.guests, ENCOUNTER_LIMITS.guests, "guests").map(level => whole(level, 1, 20, "a level")),
 		lootId: input.lootId ?? null,
 	};
+}
+
+/**
+ * Give the encounters the last name and rating of an NPC that goes away, so that they stay right without it. Returns the
+ * changed list, or null when nothing changes.
+ */
+export function keepNpc (encounters, npcId, {name, cr}) {
+	const last = old => {
+		try {
+			return {name: parseName(name), cr};
+		} catch {
+			return {name: old.name, cr}; // an NPC can have a character in its name that an encounter does not take
+		}
+	};
+	let changed = false;
+	const list = encounters.map(x => {
+		const old = x.monsters.find(m => m.npcId === npcId);
+		const now = old && last(old);
+		if (!old || (old.name === now.name && old.cr === cr)) return x;
+		changed = true;
+		return {...x, version: x.version + 1, monsters: x.monsters.map(m => (m === old ? {...m, ...now} : m))};
+	});
+	return changed ? list : null;
 }
 
 /** The members that take part, and the levels of all characters in the fight. */

@@ -467,11 +467,12 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 		{id: "e".repeat(8) + "item", name: "Heirloom", qty: 1, note: "old", key: null, weight: 4},
 	]}];
 	doc.loot = loot;
-	const encounters = [{id: "f".repeat(8) + "enco", version: 2, name: "Bridge", monsters: [{key: "test goblin|tst", name: "Test Goblin", cr: "1/4", count: 4, arrives: 3}], note: "Fog", absent: [], guests: [3], lootId: loot[0].id}];
+	const encounters = [{id: "f".repeat(8) + "enco", version: 2, name: "Bridge", monsters: [{key: "test goblin|tst", name: "Test Goblin", cr: "1/4", count: 4, arrives: 3}, {npcId: "n".repeat(12), name: "An NPC that is not here", cr: null, count: 1}], note: "Fog", absent: [], guests: [3], lootId: loot[0].id}];
 	doc.encounters = encounters;
 	const clocks = [{id: "c".repeat(8) + "lock", name: "The ritual", steps: 6, value: 4, visible: false, version: 5, createdAt: "2026-11-25T10:00:00.000Z"}];
 	doc.clocks = clocks;
-	const waiting = [{id: "w".repeat(8) + "wait", kind: "npc", name: "Reserve", init: null, initBonus: 1, conditions: [], hidden: false, note: null, hpMax: 9, hp: 5, ac: 12, monsterKey: "test goblin|tst", token: null, arrives: 3, told: true}];
+	const waiting = [{id: "w".repeat(8) + "wait", kind: "npc", name: "Reserve", init: null, initBonus: 1, conditions: [], hidden: false, note: null, hpMax: 9, hp: 5, ac: 12, monsterKey: "test goblin|tst", token: null, arrives: 3, told: true},
+		{id: "w".repeat(8) + "npc1", kind: "npc", name: "Mira", init: 4, initBonus: 3, conditions: [], hidden: false, note: null, hpMax: 9, hp: 5, ac: 12, monsterKey: null, npcId: "n".repeat(12), playersName: "Hooded figure", revealed: true, token: null, arrives: 4}];
 	const removed = [{id: "r".repeat(8) + "gone", name: "Scout", hidden: true, defeated: false}];
 	doc.initiative = {round: 2, turn: 0, started: true, combatants: [], waiting, removed};
 	doc.playersAddItems = false;

@@ -73,6 +73,21 @@ export function decodeMonsterList (payload) {
 	return out;
 }
 
+/** The source of an NPC in the lists. It is the label too. */
+export const NPC_SOURCE = "NPC";
+
+/** The type of an NPC without its tags: "humanoid" for "humanoid (elf, wizard)". */
+export const npcType = npc => npc.type.replace(/ \(.*$/, "").toLowerCase();
+
+/** An NPC of the DM (a row of /api/npcs) as an entry of the monster browser. */
+export function npcListEntry (npc) {
+	const sizes = npc.size.split(" or ");
+	return {
+		k: npc.id, npcId: npc.id, name: npc.name, source: NPC_SOURCE, cr: npc.cr, crNum: crToNumber(npc.cr), type: npcType(npc),
+		sizes: SIZE_ORDER.filter(s => sizes.includes(SIZES.get(s))), hp: npc.hp, speed: {}, numbers: {ac: npc.ac}, tags: {},
+	};
+}
+
 /** The monsters from the sources that a party or a character allows, as in the lists of spells and items. */
 export function allowedMonsters (entries, policy) {
 	const allowed = makeSourceFilter(policy);

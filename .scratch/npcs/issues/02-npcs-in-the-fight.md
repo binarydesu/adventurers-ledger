@@ -1,6 +1,6 @@
 # NPCs in the planner and in the initiative (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -30,3 +30,17 @@
 **Start:** `parseEncounter` in `shared/encounter-plan.js`, `toInitiative` in `client/src/components/Encounters.jsx`,
 `shared/initiative.js`, `redactInitiative` and `validateInitiative` in `server/api.js`, `readInitiative` in
 `client/src/backend/static/answers.js`.
+
+## Comments
+
+2026-12-26:
+
+- Done. An NPC in an encounter is `{npcId, name, cr, count, arrives}` without `key`. A combatant has `npcId`, and its
+  `monsterKey` is null.
+- In the monster browser, an NPC has "NPC" as its source. So the filter for the source also finds only the NPCs.
+- An encounter shows the name and the rating of the NPC of now. When the DM deletes the NPC, the server writes its last
+  name and rating into the encounters of all parties of this DM.
+- `GET /api/npcs/:npcId/encounters` gives the encounters for the question before the deletion.
+- The bonus for the initiative is the Dexterity modifier (`npcInit` in `shared/npc.js`). Ticket 04 can change it there.
+- An NPC without a challenge rating is in the line "Monsters without a challenge rating are not in the sum".
+- The rolls from the stat block beside the form of an NPC are always secret.

@@ -324,7 +324,13 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await picker.locator("tr", {hasText: monster}).getByRole("button", {name: "Copy"}).click();
 		const npc = page.getByRole("dialog", {name: monster});
 		await expect(npc.getByLabel("Name", {exact: true})).toHaveValue(monster);
+		await npc.getByLabel("Name for players").fill("A stranger in the long gray cloak of the northern road wardens");
 		await check("NPC, form");
+		await npc.getByRole("button", {name: "Choose a monster"}).click();
+		const pictures = page.getByRole("dialog", {name: /^Picture: choose/});
+		await expect(pictures.locator("tbody tr").first()).toBeVisible();
+		await check("NPC, choose a picture");
+		await page.keyboard.press("Escape");
 		for (const entry of ["Nimbleness", "Scimitar"]) {
 			await npc.getByRole("button", {name: new RegExp(`^${entry}`)}).click();
 			await check(`NPC, ${entry}`);
@@ -357,9 +363,31 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await npcs.scrollIntoViewIfNeeded();
 		await expect(npcs.getByRole("button", {name: monster, exact: true})).toBeVisible();
 		await check("NPC, list");
+		// The NPC in an encounter and in the initiative.
+		await card.getByRole("button", {name: "+ Add monsters"}).click();
+		const add = page.getByRole("dialog", {name: /^Add monsters/});
+		await add.getByPlaceholder("Search monsters...").fill("goblin of");
+		await add.locator("tr", {hasText: "NPC"}).getByRole("button", {name: "+ Add"}).click();
+		await check("encounter, NPCs between the monsters");
+		await add.getByRole("button", {name: "Done"}).click();
+		await expect(card.locator(".enc-monsters tbody tr", {hasText: "NPC"})).toHaveCount(1);
+		await check("encounter with an NPC");
+		await page.goto(`${party}/initiative`);
+		await page.getByPlaceholder("Search monsters...").fill("goblin of");
+		await page.locator(".init-add li", {hasText: "NPC"}).getByRole("button", {name: "Add"}).click();
+		await page.locator(".init-row", {hasText: monster}).getByRole("button", {name: `More for ${monster}`}).click();
+		await check("initiative with an NPC");
+		await page.getByRole("button", {name: `Show the real name: ${monster}`}).click();
+		await check("initiative with the real name of an NPC");
+		await page.getByRole("button", {name: `Remove: ${monster}`}).click();
+		await page.goto(`${party}/prepare`);
 		await npcs.getByRole("button", {name: `Delete ${monster}`}).click(); // the next width starts without an NPC
+		await expect(page.getByRole("dialog")).toContainText("These encounters have it");
+		await check("delete an NPC");
 		await page.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
 		await expect(npcs).toContainText("No NPCs yet");
+		await expect(card).toContainText("You deleted this NPC");
+		await check("encounter with a deleted NPC");
 	}
 
 	// The trash: its line, its list and the confirmations. A party comes back without its members.

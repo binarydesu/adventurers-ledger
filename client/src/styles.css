@@ -756,7 +756,9 @@ details[open] > summary.panel__head::before { content: "▾"; }
 .init-die { width: 40px; height: 36px; padding: 0; justify-content: center; border-left: 0; border-radius: 0 4px 4px 0; }
 .init-row__who { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
 .init-row__who .tag { margin-left: 6px; }
-.init-row__facts { display: block; }
+.init-row__facts, .init-row__names { display: block; }
+.init-row__names { font-weight: 400; }
+.init-row__names .rd__ref { padding: 3px 0; }
 .init-row__hp { display: inline-flex; align-items: center; gap: 6px; }
 .init-row__tools { display: inline-flex; gap: 4px; }
 .init-row__more { display: none; }
@@ -783,7 +785,11 @@ details[open] > summary.panel__head::before { content: "▾"; }
 .init-row > .cond-list { grid-column: 2 / -1; margin-top: -4px; }
 .init-row.current { background: var(--c-select); box-shadow: inset 3px 0 0 var(--c-link); }
 .init-row.hiddenc { opacity: .6; }
-.token { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: var(--c-bg-alt); }
+.token-place { flex: none; width: 32px; height: 32px; }
+.token-place--open:empty { display: none; }
+.with-token { display: flex; align-items: center; gap: 8px; }
+.with-token > :last-child { min-width: 0; }
+.token { flex: none; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: var(--c-bg-alt); }
 /* Source lists scroll only up and down: each group is a grid that wraps into as many columns as fit. */
 .sources-list { max-height: 60vh; overflow-y: auto; overflow-x: hidden; border: 1px solid var(--c-border); border-radius: 4px; padding: 6px 8px; }
 .sources-list > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); column-gap: 16px; }
@@ -1685,6 +1691,8 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .npc-fields--short { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .npc-fields :is(input[type="text"], select), .npc-entry__body input[type="text"] { width: 100%; }
 .npc-wide { grid-column: span 2; min-width: 0; }
+.npc-picture { min-height: 34px; }
+.npc-picture .token-place { border-radius: 50%; background: var(--c-bg-alt); }
 .npc-most { grid-column: span 3; }
 .npc-full { grid-column: 1 / -1; }
 .npc-check { display: flex; align-items: center; gap: 6px; font-weight: 400; margin-top: 22px; }

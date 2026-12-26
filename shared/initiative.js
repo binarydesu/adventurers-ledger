@@ -6,6 +6,9 @@
 // `waiting` has the monsters that arrive in a later round: combatants with `arrives`, the round, and `told`, when the
 // DM saw the message. `removed` has the monsters that the DM removed during the fight: {id, name, hidden, defeated}.
 // Only the DM gets these two lists, and an old list does not have them.
+// An NPC can have `playersName`, the name for the players. They see `name` when it also has `revealed` (npc-names.js).
+
+import {baseName, shownTo} from "./npc-names.js";
 
 export const EMPTY_INITIATIVE = {round: 1, turn: 0, started: false, combatants: []};
 export const MAX_COMBATANTS = 60;
@@ -84,9 +87,10 @@ export function addCombatants (init, added) {
 	return withTurn(init, list, init.combatants[init.turn]?.id);
 }
 
-/** `count` entries with one name: "Bandit 1", "Bandit 2". The numbers go on after those in the list. */
+/** `count` entries with one name: "Bandit 1", "Bandit 2". The numbers go on after those in the list, for the DM or for the players. */
 function numbered (list, name, count) {
-	const taken = list.filter(c => c.name === name || (c.name.startsWith(`${name} `) && /^\d+$/.test(c.name.slice(name.length + 1)))).length;
+	const has = x => x === name || (x?.startsWith(`${name} `) && /^\d+$/.test(x.slice(name.length + 1)));
+	const taken = list.filter(c => has(c.name) || has(c.playersName)).length;
 	return Array.from({length: count}, (_, i) => (count > 1 || taken ? `${name} ${taken + i + 1}` : name).slice(0, 80));
 }
 
@@ -96,6 +100,9 @@ export const newPlayer = (fields, newId) => ({id: newId(), kind: "pc", init: nul
 /** The values of a combatant from the entry of a monster in the search of the server. */
 export const monsterFields = m => ({initBonus: m.init || 0, hp: m.hp ?? null, hpMax: m.hp ?? null, ac: m.ac ?? null, monsterKey: m.k, token: m.token || null});
 
+/** The same for an NPC, from its row in the list of the DM. They are a copy: a later change of the NPC does not change them. */
+export const npcFields = n => ({initBonus: n.init || 0, hp: n.hp ?? null, hpMax: n.hp ?? null, ac: n.ac ?? null, npcId: n.id, token: n.token || null, ...(n.playersName && n.playersName !== n.name ? {playersName: n.playersName} : {})});
+
 /**
  * New combatants for `count` monsters with one name. With `group`, all of them share one value. `roll` gets the bonus
  * and gives a value, or null for "roll at the table". A value in `fields.init` counts for all of them.
@@ -104,10 +111,11 @@ export function newMonsters (list, name, count, fields, {group, roll, newId}) {
 	const id = group && count > 1 ? newId() : null;
 	const value = () => fields.init ?? roll(fields.initBonus);
 	const shared = id ? value() : null;
-	return numbered(list, name, count).map(label => ({id: newId(), kind: "npc", conditions: [], hidden: false, ...fields, name: label, init: id ? shared : value(), ...(id ? {group: id} : {})}));
+	const others = fields.playersName ? numbered(list, fields.playersName, count) : null; // the names for the players have numbers of their own
+	return numbered(list, name, count).map((label, i) => ({id: newId(), kind: "npc", conditions: [], hidden: false, ...fields, name: label, ...(others ? {playersName: others[i]} : {}), init: id ? shared : value(), ...(id ? {group: id} : {})}));
 }
 
-/** The monsters that the DM removed during the fight. The report of the fight names them. */
+/** The monsters that the DM removed during the fight, with the name that the players saw. The report of the fight names them. */
 export const removedOf = init => init.removed || [];
 
 const isDefeated = c => c.hp != null && c.hp <= 0;
@@ -119,16 +127,17 @@ export function removeCombatant (init, id) {
 	const combatants = init.combatants.filter(c => c.id !== id);
 	const turn = at < init.turn ? init.turn - 1 : init.turn;
 	const c = init.combatants[at];
-	const gone = isRunning(init) && c.kind === "npc" ? {removed: [...removedOf(init), {id, name: c.name, hidden: Boolean(c.hidden), defeated: isDefeated(c)}].slice(-MAX_REMOVED)} : {};
+	const gone = isRunning(init) && c.kind === "npc" ? {removed: [...removedOf(init), {id, name: shownTo(c).name, hidden: Boolean(c.hidden), defeated: isDefeated(c)}].slice(-MAX_REMOVED)} : {};
 	return {...init, combatants, turn: turn < combatants.length ? turn : 0, ...gone};
 }
 
 /**
  * Who was in the fight, for a note: {rounds, characters: [{name, hidden}], monsters: [{name, hidden, state}]}. `state` is
- * "defeated", "removed" or "alive". A monster that did not arrive yet was not in the fight.
+ * "defeated", "removed" or "alive". A monster that did not arrive yet was not in the fight. The names are those that the
+ * players see, because the DM can show them the note.
  */
 export function fightReport (init) {
-	const entry = c => ({name: c.name, hidden: Boolean(c.hidden)});
+	const entry = c => ({name: shownTo(c).name, hidden: Boolean(c.hidden)});
 	const of = kind => init.combatants.filter(c => (c.kind === "pc") === (kind === "pc"));
 	return {
 		rounds: init.round, characters: of("pc").map(entry),
@@ -171,15 +180,18 @@ export function joinWaiting (init, ids) {
 /** The monsters whose round is there and that the DM did not see a message for yet. */
 export const arrivingNow = init => (isRunning(init) ? waitingOf(init).filter(c => c.arrives <= init.round && !c.told) : []);
 
-/** The waiting monsters, one entry for each kind and round, the next round first: [{arrives, name, ids, monsterKey}]. */
+/** The waiting monsters, one entry for each kind and round, the next round first: [{arrives, name, playersName, ids, monsterKey, npcId}]. */
 export function waves (init, list = waitingOf(init)) {
 	const out = new Map();
 	for (const c of list) {
-		const key = `${c.arrives}|${c.monsterKey || c.group || c.id}`;
-		if (!out.has(key)) out.set(key, {arrives: c.arrives, name: c.name, ids: [], monsterKey: c.monsterKey || null});
+		const key = `${c.arrives}|${c.npcId || c.monsterKey || c.group || c.id}`;
+		if (!out.has(key)) out.set(key, {arrives: c.arrives, name: c.name, ids: [], monsterKey: c.monsterKey || null, npcId: c.npcId || null, ...(c.playersName ? {playersName: c.playersName} : {})});
 		const wave = out.get(key);
 		wave.ids.push(c.id);
-		if (wave.ids.length === 2) wave.name = wave.name.replace(/ \d+$/, "");
+		if (wave.ids.length === 2) {
+			wave.name = baseName(wave.name);
+			if (wave.playersName) wave.playersName = baseName(wave.playersName);
+		}
 	}
 	return [...out.values()].sort((a, b) => a.arrives - b.arrives);
 }

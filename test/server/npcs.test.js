@@ -77,7 +77,7 @@ test("a DM copies a monster, changes the copy and deletes it", async () => {
 	assert.deepEqual([first.version, first.data.name, first.data.from.key], [1, "Test Goblin", "test goblin|tst"]);
 	const {updatedAt, ...row} = made.data.npcs[0];
 	assert.ok(Date.parse(updatedAt));
-	assert.deepEqual(row, {id: first.id, version: 1, ruleset: "2014", name: "Test Goblin", size: monster.size, type: monster.type, cr: "1/4", ac: 15, hp: 7});
+	assert.deepEqual(row, {id: first.id, version: 1, ruleset: "2014", name: "Test Goblin", size: monster.size, type: monster.type, cr: "1/4", ac: 15, hp: 7, init: 2, legendary: false});
 	const changed = await dm.req("PUT", `/api/npcs/${first.id}`, {version: 1, data: {...first.data, name: "Snik", str: 18}});
 	assert.deepEqual([changed.status, changed.data.npc.version, changed.data.npcs[0].name], [200, 2, "Snik"]);
 	assert.deepEqual((await dm.req("GET", `/api/npcs/${first.id}`)).data.npc.data, {...first.data, name: "Snik", str: 18});

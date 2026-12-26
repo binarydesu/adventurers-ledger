@@ -9,7 +9,8 @@ import {useNarrow} from "../lib/narrow.js";
 import {holdPage} from "../lib/router.js";
 import {LISTS, computedTexts, crChoices, entryForm, isChanged, npcForm, npcOf, overwrite, ownCount, sizeChoices, takeBack, toAttack, toText} from "../lib/npc-form.js";
 import {Confirm, Modal} from "./ui.jsx";
-import {MonsterView, SIGN} from "./MonsterStat.jsx";
+import {NpcPicture, PicturePicker} from "./NpcPicture.jsx";
+import {MonsterView, SIGN, rollMask} from "./MonsterStat.jsx";
 import {EntityView} from "./EntityView.jsx";
 import {FilterList, spellColumns, spellFilterDefs, spellRow} from "./FilterList.jsx";
 import {ATTACK_LISTS, NPC_LIMITS, NPC_LISTS, npcStat} from "@shared/npc.js";
@@ -59,6 +60,7 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 	const [busy, setBusy] = useState(false);
 	const [saved, setSaved] = useState(false);
 	const [failed, setFailed] = useState(null); // {message, conflict, gone}
+	const [picking, setPicking] = useState(false); // the choice of a picture is open
 	const [leaving, setLeaving] = useState(null); // what to do after the question
 	const [spellFor, setSpellFor] = useState(null); // the text that gets a spell: {list, entry, from, to}
 	const cursors = useRef(new Map()); // the place of the cursor in each text when the DM left it
@@ -336,6 +338,8 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 					{field("tags", t("npc.tags"), {maxLength: 200, placeholder: t("npc.tagsExample")})}
 					{choice("cr", t("npc.cr"), crChoices(start.cr).map(x => [x, x]))}
 					{value("pb", t("npc.pb"), {maxLength: 3})}
+					{field("playersName", t("npc.playersName"), {maxLength: NPC_LIMITS.name, cls: "npc-wide", placeholder: t("common.optional"), hint: t("npc.playersNameHint")})}
+					<NpcPicture form={form} error={problem("token")} onPick={() => setPicking(true)} onRemove={() => set({token: ""})} />
 				</div>
 				<div className="field">
 					<label htmlFor={`${uid}note`}>{t("npc.note")}</label>
@@ -405,9 +409,13 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 			</Group>
 			{Object.keys(NPC_LISTS).map(entries)}
 		</form>
-		<div className="npc-stat" hidden={narrow && !stat} role="region" aria-label={t("npc.showStat")} tabIndex={0}><MonsterView stat={block} t={t} /></div>
+		<div className="npc-stat" hidden={narrow && !stat} role="region" aria-label={t("npc.showStat")} tabIndex={0}><MonsterView stat={block} secret mask={rollMask(data)} t={t} /></div>
 	</Modal>
 	{spellFor ? <SpellPicker name={spellFor.entry.name.trim()} ruleset={data.ruleset} onPick={addSpell} onClose={() => setSpellFor(null)} /> : null}
+	{picking ? <PicturePicker onClose={() => setPicking(false)} onChoose={token => {
+		set({token});
+		setPicking(false);
+	}} /> : null}
 	{leaving ? <Confirm action={t("npc.discard")} message={t("npc.discardConfirm", {name: form.name.trim() || t("npc.one")})} onNo={() => setLeaving(null)} onYes={() => {
 		setLeaving(null);
 		leaving();

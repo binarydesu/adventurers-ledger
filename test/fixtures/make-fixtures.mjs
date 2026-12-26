@@ -176,7 +176,7 @@ export function fixtureFiles () {
 	files["adventures.json"] = {adventure: []};
 	files["bestiary/index.json"] = {tst: "bestiary-tst.json"};
 	files["bestiary/bestiary-tst.json"] = {monster: [
-		{name: "Test Goblin", source: "TST", size: ["S"], type: "humanoid", ac: [15], hp: {average: 7, formula: "2d6"}, dex: 14, cr: "1/4", environment: ["forest", "hill"], treasure: ["any"],
+		{name: "Test Goblin", source: "TST", size: ["S"], type: "humanoid", ac: [15], hp: {average: 7, formula: "2d6"}, dex: 14, cr: "1/4", environment: ["forest", "hill"], treasure: ["any"], tokenHref: {type: "internal", path: "bestiary/tokens/TST/Test Goblin.png"},
 			action: [{name: "Test Blade", entries: ["{@atk mw} {@hit 4} to hit, one target. {@h}5 ({@damage 1d6 + 2}) slashing damage."]}]},
 		{name: "Test Dragon", source: "TST", size: ["H"], type: {type: "dragon"}, ac: [19], hp: {average: 256, formula: "19d12 + 133"}, dex: 10, cr: {cr: "17"}, initiative: {proficiency: 2}},
 		...companionMonsters,
@@ -217,7 +217,7 @@ export function fixtureFiles () {
 
 // An 8×8 PNG. "Unused.png" exists on disk, but no data entry refers to it.
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4YaOBFTEMLQkAdntLARs7+acAAAAASUVORK5CYII=", "base64");
-export const FIXTURE_IMAGES = ["races/TST/Testling.png", "races/TST/Forkling.png", "races/TST/Forkling2.png", "races/TS1/Oldling.png", "races/TST/Unused.png"];
+export const FIXTURE_IMAGES = ["races/TST/Testling.png", "races/TST/Forkling.png", "races/TST/Forkling2.png", "races/TS1/Oldling.png", "races/TST/Unused.png", "bestiary/tokens/TST/Test Goblin.png"];
 
 export async function writeFixtures (dir) {
 	for (const [rel, data] of Object.entries(fixtureFiles())) {

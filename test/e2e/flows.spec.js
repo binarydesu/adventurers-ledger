@@ -3473,6 +3473,175 @@ test("NPCs: a spell goes into a text at the place of the cursor, and the stat bl
 	await expect(npcs).toContainText("No NPCs yet");
 });
 
+test("NPCs in a fight: the DM plans one and runs it, and the player sees only what the DM shows", async ({browser}) => {
+	const call = (p, url, body, method = "POST") => p.evaluate(async ([u, b, m]) => (await fetch(u, {method: m, headers: {"Content-Type": "application/json", "X-Requested-With": "ledger"}, body: b && JSON.stringify(b)})).json(), [url, body, method]);
+	const contexts = [];
+	const signIn = async username => {
+		const {tempPassword} = await call(page, "/api/admin/users", {username});
+		contexts.push(await browser.newContext());
+		const p = await contexts.at(-1).newPage();
+		await p.goto("/#/");
+		await call(p, "/api/login", {username, password: tempPassword});
+		await call(p, "/api/account/password", {current: tempPassword, next: `${username} has a long passphrase`});
+		return p;
+	};
+	const [dm, p] = [await signIn("puppeteer"), await signIn("spectator")];
+	const {party} = await call(dm, "/api/parties", {name: "Masked Ball", ruleset: "2024"});
+	const {character} = await call(p, "/api/characters", {data: newCharacter({ruleset: "2024", name: "Sam Spectator"})});
+	await call(p, "/api/parties/join", {code: party.inviteCode, characterId: character.id});
+	const npc = {name: "Lady Vesper", ruleset: "2024", note: "The murderer", trait: [{name: "Spells", entries: ["{@spell Bolt|TST}"]}], dex: 16, cr: "2", ac: [14], hp: {average: 30}, action: [{name: "Vesper's Kiss", attack: {kind: "mw", toHit: 5, reach: 5, range: null, target: "", damage: [{dice: "1d6 + 3", type: "piercing"}], extra: []}}]};
+	const {npc: vesper} = await call(dm, "/api/npcs", {data: npc});
+	await call(dm, "/api/npcs", {data: {...npc, name: "Footman", cr: null}});
+	await p.goto(`/#/party/${party.id}/initiative`);
+	await p.reload();
+	await expect(p.locator(".init-list")).toContainText("Nobody is in the list yet");
+
+	// The planner finds the NPCs between the monsters, and rates them.
+	await dm.goto(`/#/party/${party.id}/prepare`);
+	await dm.reload();
+	await dm.getByLabel("Name of the new encounter").fill("The ball");
+	await dm.getByRole("button", {name: "New encounter"}).click();
+	const card = dm.getByRole("region", {name: "The ball"});
+	await card.getByRole("button", {name: "+ Add monsters"}).click();
+	const picker = dm.getByRole("dialog", {name: "Add monsters: The ball"});
+	for (const [name, more] of [["Lady Vesper", "NPC"], ["Footman", "NPC"], ["Test Goblin", "TST"]]) {
+		await picker.getByPlaceholder("Search monsters...").fill(name);
+		const row = picker.locator("tbody tr", {hasText: name}).first();
+		await expect(row).toContainText(more);
+		await row.getByRole("button", {name: "+ Add"}).click();
+	}
+	await expect(picker.locator(".picker__chosen")).toHaveText("1× Lady Vesper, 1× Footman, 1× Test Goblin");
+	await picker.getByRole("button", {name: "Done"}).click();
+	const planned = name => card.locator(".enc-monsters tbody tr", {hasText: name});
+	await expect(planned("Lady Vesper")).toContainText("NPC");
+	await expect(planned("Lady Vesper").locator(".enc-monsters__cr")).toHaveText("2");
+	await expect(planned("Test Goblin")).not.toContainText("NPC");
+	await expect(card).toContainText("Monsters without a challenge rating are not in the sum: 1.");
+	await planned("Lady Vesper").getByRole("button", {name: "Lady Vesper", exact: true}).click();
+	await expect(dm.getByRole("dialog").locator(".stats")).toContainText("Vesper's Kiss");
+	const opensSpell = async () => {
+		await dm.locator(".stats").getByRole("button", {name: "Bolt", exact: true}).click();
+		await expect(dm.getByRole("dialog", {name: "Bolt"})).toContainText("Casting Time");
+		await dm.keyboard.press("Escape");
+		await expect(dm.getByRole("dialog", {name: "Bolt"})).toHaveCount(0);
+	};
+	await opensSpell();
+	await dm.keyboard.press("Escape");
+
+	// The initiative has a copy of the values. The player sees the figure like a monster.
+	await card.getByRole("button", {name: "Show to players in initiative"}).click();
+	const row = name => dm.locator(".init-row", {hasText: name});
+	await expect(row("Lady Vesper")).toContainText("Init +3 · AC 14");
+	await expect(row("Lady Vesper").getByLabel("Hit points: Lady Vesper")).toHaveValue("30");
+	await dm.getByPlaceholder("Search monsters...").fill("vesp");
+	await expect(dm.locator(".init-add li", {hasText: "Lady Vesper"})).toContainText("CR 2 · AC 14 · HP 30 · Init +3 NPC");
+	await dm.locator(".init-add li", {hasText: "Lady Vesper"}).getByRole("button", {name: "Add"}).click();
+	await expect(row("Lady Vesper 2")).toBeVisible();
+	const seen = p.locator(".init-row", {hasText: "Lady Vesper"});
+	await expect(seen).toHaveCount(2);
+	await expect(p.locator(".init-row").getByRole("button")).toHaveCount(0);
+	expect(JSON.stringify(await call(p, `/api/parties/${party.id}/initiative`, undefined, "GET"))).not.toMatch(new RegExp(`${vesper.id}|npcId`));
+
+	// A change of the NPC shows in the stat block and not in the fight.
+	await call(dm, `/api/npcs/${vesper.id}`, {version: 1, data: {...vesper.data, hp: {average: 44}, trait: [{name: "Second mask", entries: ["Casts {@spell Bolt|TST}."]}]}}, "PUT");
+	await row("Lady Vesper 2").getByRole("button", {name: "Lady Vesper 2", exact: true}).click();
+	const stat = dm.getByRole("dialog", {name: "Lady Vesper 2"});
+	await expect(stat).toContainText("Second mask");
+	await opensSpell();
+	await stat.getByRole("button", {name: "+5"}).click();
+	await expect(dm.locator(".toast").last()).toContainText("(secret)");
+	await dm.keyboard.press("Escape");
+	await expect(row("Lady Vesper 2").getByLabel("Hit points: Lady Vesper 2")).toHaveValue("30");
+
+	// With a name for the players, the player gets the real name only after the click, also in the dice log.
+	const npcs = dm.getByRole("region", {name: "NPCs", exact: true});
+	const form = dm.locator(".modal--npc");
+	await dm.goto(`/#/party/${party.id}/prepare`);
+	await npcs.getByRole("button", {name: "Footman", exact: true}).click();
+	await form.getByLabel("Name", {exact: true}).fill("Baron Vesper");
+	await form.getByLabel("Name for players").fill("Masked guest");
+	// The picture comes from a monster of the data. There is no upload and no field for an address.
+	const picture = form.getByRole("group", {name: "Picture", exact: true});
+	await expect(picture.locator("input")).toHaveCount(0);
+	const pictures = dm.getByRole("dialog", {name: "Picture: choose the monster to take it from"});
+	const use = async name => {
+		await pictures.getByPlaceholder("Search monsters...").fill(name);
+		await pictures.locator("tbody tr", {hasText: name}).first().getByRole("button", {name: "Use picture"}).click();
+	};
+	await picture.getByRole("button", {name: "Choose a monster"}).click();
+	await use("Test Dragon");
+	await expect(dm.locator(".toast").last()).toContainText("Test Dragon has no picture in your data.");
+	await use("Test Goblin");
+	await expect(pictures).toHaveCount(0);
+	const isShown = async image => {
+		await expect(image).toBeVisible();
+		await expect.poll(() => image.evaluate(x => x.naturalWidth)).toBeGreaterThan(0);
+	};
+	await isShown(picture.locator(".token"));
+	await expect(picture).toContainText("The players can find the name of the monster in the address of its picture.");
+	await form.getByLabel("Name", {exact: true}).fill("Goblin Baron");
+	await expect(picture).toContainText("The players get the picture after you show the real name.");
+	await form.getByLabel("Name", {exact: true}).fill("Baron Vesper");
+	await picture.getByRole("button", {name: "Remove"}).click();
+	await expect(picture.locator(".token")).toHaveCount(0);
+	await picture.getByRole("button", {name: "Choose a monster"}).click();
+	await use("Test Goblin");
+	await form.getByRole("button", {name: "Save", exact: true}).click();
+	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
+	await dm.keyboard.press("Escape");
+	await expect(npcs.locator("tr", {hasText: "Baron Vesper"})).toContainText("Players see: Masked guest");
+	await isShown(npcs.locator("tr", {hasText: "Baron Vesper"}).locator(".token"));
+	await isShown(planned("Baron Vesper").locator(".token"));
+	await expect(planned("Lady Vesper").locator(".token")).toHaveCount(0);
+	await dm.goto(`/#/party/${party.id}/initiative`);
+	await dm.getByPlaceholder("Search monsters...").fill("baron");
+	await dm.getByLabel("How many").fill("2");
+	await dm.locator(".init-add li", {hasText: "Baron Vesper"}).getByRole("button", {name: "Add"}).click();
+	await expect(row("Baron Vesper 2")).toContainText("Players see: Masked guest 2");
+	const guests = p.locator(".init-row", {hasText: "Masked guest"});
+	await expect(guests).toHaveCount(2);
+	await isShown(row("Baron Vesper 2").locator(".token"));
+	await isShown(guests.first().locator(".token"));
+	await row("Baron Vesper 1").getByRole("button", {name: "Baron Vesper 1", exact: true}).click();
+	await dm.getByRole("dialog", {name: "Baron Vesper 1"}).getByRole("button", {name: "+5"}).click();
+	await expect(dm.locator(".toast").last()).toContainText("Masked guest's Kiss");
+	await dm.keyboard.press("Escape");
+	const {log} = await call(dm, `/api/parties/${party.id}/log`, undefined, "GET");
+	expect(log.at(-1)).toMatchObject({label: "Masked guest's Kiss", secret: true});
+	await call(dm, `/api/parties/${party.id}/rolls/${log.at(-1).id}/show`);
+	expect(JSON.stringify([await call(p, `/api/parties/${party.id}/log`, undefined, "GET"), await call(p, `/api/parties/${party.id}/initiative`, undefined, "GET")])).not.toContain("Baron");
+	await dm.getByRole("button", {name: "Show the real name: Baron Vesper 2"}).click();
+	await expect(p.locator(".init-row", {hasText: "Baron Vesper 2"})).toBeVisible();
+	await expect(guests).toHaveCount(1);
+	await dm.getByRole("button", {name: "Hide the real name again: Baron Vesper 2"}).click();
+	await expect(guests).toHaveCount(2);
+	await expect(p.locator("body")).not.toContainText("Baron");
+	await dm.getByRole("button", {name: "Undo"}).click(); // the step has a name, and the undo works for the players at once
+	await expect(p.locator(".init-row", {hasText: "Baron Vesper 2"})).toBeVisible();
+
+	// The app names the encounters before an NPC goes. Then the encounter keeps it as a deleted one.
+	await dm.goto(`/#/party/${party.id}/prepare`);
+	await dm.getByRole("button", {name: "Delete Lady Vesper"}).click();
+	const question = dm.getByRole("dialog", {name: "Delete"});
+	await expect(question).toContainText("These encounters have it: The ball (party Masked Ball).");
+	await question.getByRole("button", {name: "Delete"}).click();
+	await expect(planned("Lady Vesper")).toContainText("deleted");
+	await expect(planned("Lady Vesper").locator(".enc-monsters__cr")).toHaveText("2");
+	await expect(card).toContainText("You deleted this NPC: Lady Vesper.");
+	await dm.goto(`/#/party/${party.id}/initiative`);
+	await row("Lady Vesper 2").getByRole("button", {name: "Lady Vesper 2", exact: true}).click();
+	await expect(dm.getByRole("dialog")).toContainText("This NPC is deleted");
+	await dm.keyboard.press("Escape");
+	await dm.getByRole("button", {name: "Empty the list"}).click();
+	await dm.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
+	await expect(dm.locator(".init-row")).toHaveCount(0);
+	await dm.goto(`/#/party/${party.id}/prepare`);
+	await card.getByRole("button", {name: "Show to players in initiative"}).click();
+	await expect(dm.locator(".init-row")).toHaveCount(3); // the character, the baron and the goblin
+	await expect(row("Lady Vesper")).toHaveCount(0);
+	for (const context of contexts) await context.close();
+});
+
 test("loot drops and the shop: a player sees neither, and a dropped bag opens in the treasury", async ({browser}) => {
 	// A second account, for a player. The temporary password and the new one exist only in this test.
 	await page.goto("/#/users");

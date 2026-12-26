@@ -16,6 +16,7 @@ import {crToNumber} from "../shared/util.js";
 import {areVariants, readVariants} from "../shared/variants.js";
 import {SOURCE_ID_RE} from "../shared/engine/sources.js";
 import {addCombatants, isRunning, readInit, setInits, EMPTY_INITIATIVE, MAX_COMBATANTS, MAX_REMOVED} from "../shared/initiative.js";
+import {shownTo} from "../shared/npc-names.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
 import {registerNotes} from "./notes.js";
 import {registerClocks} from "./clocks.js";
@@ -945,7 +946,7 @@ export function registerApi (router, deps) {
 				if (c.kind === "pc") return c;
 				// The game master can leave the hit points out and count them on paper. Then there is no status.
 				const status = c.hpMax == null ? null : c.hp <= 0 ? "down" : c.hpMax && c.hp / c.hpMax <= 0.5 ? "bloodied" : "healthy";
-				return {id: c.id, kind: c.kind, name: c.name, init: c.init, conditions: c.conditions, token: c.token, status};
+				return {id: c.id, kind: c.kind, ...shownTo(c), init: c.init, conditions: c.conditions, status};
 			}),
 		};
 	};
@@ -983,6 +984,9 @@ export function registerApi (router, deps) {
 				item.hp = item.hpMax == null ? null : number(c.hp ?? c.hpMax, -999, 99999);
 				item.ac = number(c.ac, 0, 99);
 				item.monsterKey = strField(c.monsterKey, 200, "monsterKey");
+				if (isId(c.npcId)) item.npcId = c.npcId; // only for the DM, as the key
+				if (c.playersName) item.playersName = strField(c.playersName, 80, "playersName");
+				if (c.playersName && c.revealed === true) item.revealed = true;
 				item.token = c.token && IMAGE_PATH_RE.test(String(c.token)) ? String(c.token) : null;
 			}
 			return item;

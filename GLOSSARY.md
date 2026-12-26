@@ -57,7 +57,7 @@ A fight that the DM prepares: monsters with their numbers, the characters that t
 _Avoid_: battle, combat
 
 **NPC**:
-A figure with a full stat block that a **DM** makes, for use in any party of this **DM**. It starts empty or as a copy of a monster, and it stays the same when the monster changes. Only the **DM** sees it, unless it is a shared **Sidekick**. A person without a stat block belongs in the notes of the party.
+A figure with a full stat block that a **DM** makes, for use in any party of this **DM**. It starts empty or as a copy of a monster, and it stays the same when the monster changes. Only the **DM** sees it, unless it is a shared **Sidekick**. It can have a name for the players, which stands for its real name until the **DM** shows this one. A person without a stat block belongs in the notes of the party.
 _Avoid_: own monster, custom monster, villain
 
 **Sidekick**:
