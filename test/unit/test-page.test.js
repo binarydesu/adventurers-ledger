@@ -38,6 +38,10 @@ test("test page: nothing gets past the marks", () => {
 	const other = /\bcaches\.|document\.cookie|navigator\.locks|(?:local|session)Storage\.(?:key|clear|length)\b|(?:local|session)Storage\[|indexedDB\.databases|new SharedWorker/;
 	const files = fs.readdirSync(src, {recursive: true}).filter(f => /\.jsx?$/.test(f));
 	assert.deepEqual(files.filter(f => other.test(read(f))), []);
+	// The service worker of the hosted edition has a file of its own. The names of its caches have the folder of the page.
+	const worker = read("../hosted-sw.js");
+	assert.match(worker, /const PREFIX = `ledger \$\{new URL\(PAGE\)\.pathname\} \| `;/);
+	assert.equal(worker.match(/caches\.keys\(\)/g).length, 1, "only ownCaches() reads the names, and it leaves out the ones of other pages");
 	const workers = files.filter(f => /new Worker\(/.test(read(f)));
 	assert.deepEqual(workers, [path.join("backend", "static.js")], "a new worker needs the import too");
 });

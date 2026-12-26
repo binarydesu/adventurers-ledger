@@ -52,10 +52,10 @@ export function TableBox ({partyId, table, onTable}) {
 			<button type="button" className="btn btn-sm" disabled={busy || table.busy} onClick={() => send(path)}>{t(table.busy ? "table.trying" : "table.retry")}</button>
 		</div>;
 	}
-	if (table.state === "off") return <div className="table-line" data-testid="table">
+	if (table.state === "off") return <div className={`table-line${online ? "" : " alert alert-warning"}`} data-testid="table">
 		<div className="row">
-			<span className="live-dot live-dot--off" role="status">{t("table.closed")}</span>
-			<button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => {
+			<span className={online ? "live-dot live-dot--off" : "grow table-text"} role="status">{t(online ? "table.closed" : "table.closedNoInternet")}</span>
+			<button type="button" className="btn btn-sm btn-primary" disabled={busy || !online} onClick={() => {
 				setInvite(true);
 				send(path, {open: true});
 			}}><Icon name="users" size={16} /> {t("table.open")}</button>

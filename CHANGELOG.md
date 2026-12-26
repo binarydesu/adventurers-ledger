@@ -20,6 +20,7 @@
 - An armorer picks the armor model on the sheet.
 - The DM makes own roll tables, for example for rumors.
 - The DM makes NPCs from copies of monsters.
+- The hosted edition starts without a connection, and it starts faster with one.
 
 **Added**
 
@@ -35,6 +36,8 @@
 - The dice log has the switch "Secret" for the DM of a party. While it is on, only the DM sees the own rolls. The button "Dice log" at the top then has a mark.
 - The rolls from the stat blocks on "Initiative" and "Prepare" are secret, also when the switch is off. The box "Secret rolls" above the stat block changes this for this browser.
 - A table with a die in its head has a roll button there, for example a table of random effects. A click rolls and marks the line with the result. The dice log has the name of the table and the text of the line. A table that the app cannot read has no button.
+- The hosted edition starts without a connection after one visit with one. You can open, play and change your characters. The browser keeps the files of the app and the last 400 pictures that you saw. With a connection, each start has the newest version of the app.
+- The hosted edition stores the finished rules data in the browser, so it also starts without a connection when the data comes from an address. With a connection, it looks in the background for new data and offers "Load again". With the full data of 5etools 2.42.0, a later start takes 0.3 seconds instead of 1.4 on a computer, and 1.1 seconds instead of 2.7 with the simulated speed of a phone.
 - A secret roll has the button "Show to the players". The roll then stands in the log of the players with the time of the roll.
 - On the page "Initiative", the button "Conditions" sets the conditions of a monster, or of a player without a character in the app. They are labels in the row, and a click on a label opens the rule. The players see the labels too, but not those of a hidden monster. A character of the app has the conditions of its sheet.
 - On the page "Initiative", the button "Undo" takes back the last step of the DM, for example a wrong damage number, a removed monster or "End the fight". The button names the step. It keeps the last 30 steps until you close or reload the browser tab. A value that a player sent in the meantime stays.
@@ -56,6 +59,7 @@
 - The settings of a party are a page in the row "Group", "Initiative", "Treasury". They keep what you typed while another page is open.
 - The table, the rules and the allowed books of a party are above this row, so each page shows them. The table is one line. "Invite link" opens the link and what goes with it.
 - The arrow of each drop-down list has more distance from the border.
+- Without a connection, the page of a party with a closed table says that the table needs one. When the address of the rules data gives no answer, the app says so in plain words. This is in the static edition and in the hosted edition.
 - The button "1 open" in the bar is now "1 to do". It goes to the start of the list, not to its middle.
 - "Compare" puts the shown entry beside the selected one.
 - The way to increase the ability scores and the abilities are in one box. When "+1/+1/+1" leaves nothing to choose, the app fills it in.

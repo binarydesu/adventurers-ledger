@@ -2,12 +2,15 @@
 // in this browser. `@source` says where the data is: the 5etools site around the page (site-source.js), or what the user
 // chose in the hosted edition (hosted-source.js). It has the same exports as `server.js`.
 import {IMAGE_PATH_RE} from "../../../server/data/loader.js";
+import {t} from "../i18n/index.js";
 import {ApiError} from "../lib/api-error.js";
 import {LedgerApp} from "./static/app.js";
 import {BrowserDb} from "./static/db.js";
-import {loginHeaders} from "./static/fetch-loader.js";
+import {NO_ANSWER, loginHeaders} from "./static/fetch-loader.js";
 import {createTransport} from "./static/peer.js";
-import {readContent, readSource, sharing} from "@source";
+import {openBuilt, readContent, readSource, sharing} from "@source";
+// The name of this file has a hash of the code of the data build. So finished data of another version never counts.
+import WORKER from "./static/data-worker.js?worker&url";
 
 /** The folder of this page. */
 const PAGE = new URL("./", document.baseURI);
@@ -15,28 +18,45 @@ const PAGE = new URL("./", document.baseURI);
 const source = readSource();
 /** The data build with homebrew gets this time. Then it runs without homebrew. */
 const BREW_MS = 90_000;
+/** The look for new data waits until the page is there. */
+const CHECK_MS = 1000;
 
-/** Build the rules data in a worker, so that the page stays responsive. `part` is "bundle" or "monsters". */
-function build (part, {files, blocklist}) {
+/**
+ * Build the rules data in a worker, so that the page stays responsive. `part` is "bundle" or "monsters". Gives {result,
+ * built}. `built` is a Promise for what `kept` stores, or for null. With `fresh`, it comes at once and there is no result.
+ */
+function build (part, {files, blocklist}, {fresh = false} = {}) {
 	return new Promise((resolve, reject) => {
-		const worker = new Worker(new URL("./static/data-worker.js", import.meta.url), {type: "module"});
-		const fail = message => {
+		const worker = new Worker(WORKER, {type: "module"});
+		let store;
+		const built = new Promise(done => {
+			store = done;
+		});
+		const fail = (message, code) => {
 			end();
-			reject(new ApiError(503, "data_unavailable", message));
+			// Without an answer, the name of a file does not help.
+			reject(code === NO_ANSWER && !source.data.stored ? new ApiError(503, NO_ANSWER, t("source.noAnswer")) : new ApiError(503, "data_unavailable", message));
 		};
 		const timer = files.length ? setTimeout(() => fail("The homebrew takes too long"), BREW_MS) : null;
 		const end = () => {
 			clearTimeout(timer);
 			worker.terminate();
+			store(null);
 		};
 		worker.onmessage = ({data}) => {
-			if (data.error) return fail(data.error);
+			if (data.error) return fail(data.error, data.code);
+			if (data.result) {
+				clearTimeout(timer);
+				resolve({result: data.result, built});
+				if (kept) return;
+			} else {
+				store(data.built);
+				if (fresh) resolve({built});
+			}
 			end();
-			for (const [path, url] of data.result.imageUrls) brewImages.set(path, url);
-			resolve(data.result);
 		};
 		worker.onerror = e => fail(e.message || "The rules data could not be read");
-		worker.postMessage({part, ...source.data, files, blocklist});
+		worker.postMessage({part, ...source.data, files, blocklist, keep: Boolean(kept), fresh});
 	});
 }
 
@@ -58,13 +78,50 @@ let content = null;
 let withoutBrews = false;
 
 const siteContent = once(readContent);
+
+let tellNew = null;
+let hasNew = false;
+/** The finished data of the last start, or null. */
+const kept = import.meta.env.DEV ? null : openBuilt({
+	app: WORKER.split("/").pop(),
+	build: async part => {
+		const {built} = await build(part, await readContent(), {fresh: true});
+		return await built || Promise.reject(new Error("A file did not load"));
+	},
+	onNew: () => {
+		hasNew = true;
+		tellNew?.();
+	},
+});
+/** `tell()` runs when the source has new data. This page keeps the old one until it starts again. */
+export function onNewData (tell) {
+	tellNew = tell;
+	if (hasNew) tell();
+}
+
+const asked = new Set(); // a second try never takes the stored data again
+let storing = Promise.resolve();
+async function loadPart (part) {
+	await storing; // the monsters belong to the bundle
+	const old = kept && !asked.has(part) ? await kept.read(part) : null;
+	asked.add(part);
+	if (old) setTimeout(() => kept.check(part), CHECK_MS);
+	const {result, built} = old ? {result: old} : await buildPart(part);
+	// Data without the homebrew is only for this start.
+	if (kept && built && !withoutBrews) storing = built.then(b => b && kept.keep(part, b));
+	for (const [path, url] of result.imageUrls) brewImages.set(path, url);
+	return result;
+}
+
+let readProblems = []; // of the homebrew and the blocklist, when this start has read them
 async function buildPart (part) {
 	const found = await siteContent();
+	readProblems = found.problems;
 	const plain = {...found, files: []};
 	try {
 		return await build(part, withoutBrews ? plain : found);
 	} catch (e) {
-		if (withoutBrews || !found.files.length) throw e;
+		if (withoutBrews || !found.files.length || e.code === NO_ANSWER) throw e;
 		const result = await build(part, plain);
 		withoutBrews = true;
 		found.problems.push(e.message);
@@ -73,9 +130,8 @@ async function buildPart (part) {
 }
 
 export async function loadBundle () {
-	const result = await buildPart("bundle");
-	const {problems} = await siteContent();
-	content = {...result.content, problems: [...problems, ...result.content.problems]};
+	const result = await loadPart("bundle");
+	content = {...result.content, problems: [...readProblems, ...result.content.problems]};
 	return result.bundle;
 }
 
@@ -85,7 +141,7 @@ export const siteContentInfo = () => content;
 const app = new LedgerApp({
 	db: new BrowserDb(),
 	transport: createTransport(PAGE),
-	compendium: once(() => buildPart("monsters")),
+	compendium: once(() => loadPart("monsters")),
 	siteUrl: source?.website || null,
 	sharing,
 	dataState: source ? "ready" : "unconfigured",
