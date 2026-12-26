@@ -233,6 +233,7 @@ test("the attack and saving throw tags of stat blocks read as words", () => {
 		["{@actTrigger} A hit. {@actResponse} A dodge.", "Trigger: A hit. Response: A dodge."],
 		["{@hom}1 damage.", "Hit or Miss: 1 damage."],
 		["a{@unknownTag}b", "ab"],
+		["Go to {@area 12|1a3|x}, then to {@area 4|1b2}. {@area 7|1c5|u} is empty.", "Go to 12, then to area 4. Area 7 is empty."],
 	]) assert.equal(stripTags(tags), words, tags);
 });
 
