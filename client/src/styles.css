@@ -1670,6 +1670,8 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .npcs__number { width: 54px; }
 .npcs__tools { width: 92px; }
 .npcs__type { display: block; }
+.npcs__hint { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; }
+.npcs__hint .btn { white-space: normal; text-align: left; }
 .npcs__buttons { display: flex; gap: 6px; justify-content: flex-end; }
 /* The form and the stat block scroll on their own, and the buttons below them stay in sight. */
 .modal--npc { width: min(1180px, 100%); height: calc(100vh - 80px); height: calc(100dvh - 80px); max-height: 1000px; }
@@ -1738,6 +1740,10 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .side-features { margin-bottom: 8px; }
 .side-features summary { padding: 3px 0; font-weight: 600; }
 .side-option { margin-top: 4px; }
+.side-parties { margin-top: 12px; }
+.side-parties__list { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0; }
+.side-parties__list > label { display: flex; align-items: baseline; gap: 6px; margin: 0; font-weight: 400; min-width: 0; overflow-wrap: anywhere; }
+.side-parties__list > label > span { min-width: 0; }
 .side-spells { margin-top: 12px; }
 .side-spells > p { margin: 4px 0 6px; }
 .side-spells__row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 3px 0; border-top: 1px solid var(--c-border-row); }

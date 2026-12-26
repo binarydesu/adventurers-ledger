@@ -407,6 +407,22 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await npcs.scrollIntoViewIfNeeded();
 		await expect(npcs.getByRole("button", {name: monster, exact: true})).toBeVisible();
 		await check("NPC, list");
+		// A second character raises the average level of the party: the hint at the sidekick, and its dialog.
+		await page.goto(`${app}#/new`);
+		await page.locator("button.method", {hasText: "Quick build"}).click();
+		await page.locator("#nc-party").selectOption(party.split("#/party/")[1]);
+		await page.fill("#nc-name", `Veteran ${LONG}`);
+		await page.fill("#nc-level", "11");
+		for (const [id, label] of [["#nc-cls", "Fighter (TST)"], ["#nc-species", "Testling (TST)"], ["#nc-bg", "Sentinel (TST)"]]) await page.locator(id).selectOption({label});
+		await page.getByRole("button", {name: "Create", exact: true}).click();
+		await expect(page.locator(".sheet-name")).toHaveText(`Veteran ${LONG}`);
+		await page.goto(`${party}/prepare`);
+		await npcs.locator(".npcs__hint").scrollIntoViewIfNeeded();
+		await expect(npcs.locator(".npcs__hint")).toContainText("has an average level of 6");
+		await check("NPC, a sidekick behind the party");
+		await npcs.getByRole("button", {name: `Give ${monster} level 6`}).click();
+		await check("sidekick, the next level from the list");
+		await levels.getByRole("button", {name: "Cancel"}).click();
 		await npcs.getByRole("button", {name: `Delete ${monster}`}).click(); // the next width starts without an NPC
 		await page.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
 		await expect(npcs).toContainText("No NPCs yet");

@@ -3556,6 +3556,78 @@ test("NPCs: a sidekick that casts spells gets the numbers of its level and spell
 	}
 });
 
+test("NPCs: the page says when a sidekick is behind the party where it travels, and gives it the next level", async ({browser}) => {
+	const call = (p, url, body, method = "POST") => p.evaluate(async ([u, b, m]) => (await fetch(u, {method: m, headers: {"Content-Type": "application/json", "X-Requested-With": "ledger"}, body: b && JSON.stringify(b)})).json(), [url, body, method]);
+	const {homebrew} = await call(page, "/api/homebrew", {name: "Hint Book", json: JSON.stringify({_meta: {sources: [{json: "HintBook", abbreviation: "HIN", full: "Hint Book"}], edition: "classic"}, ...sidekickData("HintBook")})});
+	// The DM is an account of its own, because an account can make and join only some parties in an hour.
+	const {tempPassword} = await call(page, "/api/admin/users", {username: "hinter"});
+	const context = await browser.newContext();
+	try {
+		const dm = await context.newPage();
+		await dm.goto("/#/");
+		await call(dm, "/api/login", {username: "hinter", password: tempPassword});
+		await call(dm, "/api/account/password", {current: tempPassword, next: "hinter has a long passphrase"});
+		// Two parties of this DM. The average of the levels 3 and 4 is 3.
+		const parties = [];
+		for (const [name, levels] of [["Hint Harbor", [3, 4]], ["Hint Hill", [2]]]) {
+			const {party} = await call(dm, "/api/parties", {name, ruleset: "2024"});
+			parties.push(party.id);
+			for (const n of levels) {
+				const {character} = await call(dm, "/api/characters", {data: {...newCharacter({ruleset: "2024", name: `Hero ${n}`}), levels: Array.from({length: n}, () => ({class: "wizard|tst", hp: null}))}});
+				await call(dm, "/api/parties/join", {partyId: party.id, characterId: character.id});
+			}
+		}
+		const sidekick = {class: {key: "lantern bearer|hintbook", name: "Lantern Bearer"}, levels: [{hp: null}], parties: [{id: parties[0]}]};
+		const {npc} = await call(dm, "/api/npcs", {data: {name: "Tib", sidekick}});
+
+		const npcs = dm.getByRole("region", {name: "NPCs", exact: true});
+		const row = npcs.locator("tbody tr");
+		const hint = npcs.locator(".npcs__hint");
+		const form = dm.locator(".modal--npc");
+		const dialog = dm.locator(".modal--side");
+		await dm.goto(`/#/party/${parties[1]}/prepare`);
+		await dm.reload();
+		await expect(row).toContainText("Lantern Bearer, level 1");
+		await npcs.getByRole("button", {name: "Tib", exact: true}).click();
+		await expect(form.getByRole("button", {name: "Give it level 2"})).toBeVisible(); // the rules data is here
+		await expect(hint).toHaveCount(0); // it does not travel with this party
+		await expect(form.getByLabel("Hint Harbor")).toBeChecked();
+		await form.getByLabel("Hint Hill").check();
+		await form.getByRole("button", {name: "Save", exact: true}).click();
+		await expect(form.getByText("Saved", {exact: true})).toBeVisible();
+		await dm.keyboard.press("Escape");
+		await expect(hint).toContainText("Hint Hill has an average level of 2.");
+
+		await dm.goto(`/#/party/${parties[0]}/prepare`);
+		await expect(hint).toContainText("Hint Harbor has an average level of 3.");
+		for (const n of [2, 3]) {
+			await npcs.getByRole("button", {name: `Give Tib level ${n}`}).click();
+			await expect(dialog.getByLabel("Up to level")).toHaveValue(String(n));
+			await dialog.getByRole("button", {name: `Apply level ${n}`}).click();
+			await expect(dialog).toHaveCount(0);
+			await expect(row).toContainText(`Lantern Bearer, level ${n}`);
+		}
+		await expect(hint).toHaveCount(0);
+
+		// Another tab changes the sidekick while the dialog is open: the server refuses the level.
+		const {npc: now} = await call(dm, `/api/npcs/${npc.id}`, undefined, "GET");
+		const one = {...now.data, sidekick: {...now.data.sidekick, levels: now.data.sidekick.levels.slice(0, 1)}};
+		const {npc: old} = await call(dm, `/api/npcs/${npc.id}`, {version: now.version, data: one}, "PUT");
+		await dm.reload();
+		await npcs.getByRole("button", {name: "Give Tib level 2"}).click();
+		await expect(dialog).toBeVisible();
+		await call(dm, `/api/npcs/${npc.id}`, {version: old.version, data: {...one, name: "Tibor"}}, "PUT");
+		await dialog.getByRole("button", {name: "Apply level 2"}).click();
+		await expect(dm.getByText("This NPC has changed in the meantime")).toBeVisible();
+		await expect(dialog).toHaveCount(0);
+		await expect(row).toContainText("Tibor");
+		await expect(row).toContainText("Lantern Bearer, level 1");
+	} finally {
+		await context.close();
+		await call(page, `/api/homebrew/${homebrew.id}`, undefined, "DELETE");
+	}
+});
+
 test("NPCs: a spell goes into a text at the place of the cursor, and the stat block opens it", async () => {
 	const npcs = page.getByRole("region", {name: "NPCs", exact: true});
 	const form = page.locator(".modal--npc");

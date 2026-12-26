@@ -3,7 +3,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {emptyNpc, npcStat, parseNpc} from "../../shared/npc.js";
-import {averageLevel, changedValues, isTooStrong, levelPlan, sidekickClass, sidekickClasses, takeBack, takeSteps} from "../../shared/sidekick.js";
+import {averageLevel, changedValues, isTooStrong, levelBehind, levelPlan, sidekickClass, sidekickClasses, takeBack, takeSteps} from "../../shared/sidekick.js";
 import {ValidationError} from "../../shared/character.js";
 import {textsWithNumbers} from "../../shared/npc-numbers.js";
 import {sidekickData, sidekickKey} from "../fixtures/sidekick-fixtures.mjs";
@@ -185,4 +185,18 @@ test("the free texts with a number, without distances and times", () => {
 test("the average level of a party, and the warning about a strong creature", () => {
 	assert.deepEqual([averageLevel([{level: 3}, {level: 4}, {level: 4}]), averageLevel([]), averageLevel(undefined)], [3, null, null]);
 	assert.deepEqual(["1/2", "1", null].map(cr => isTooStrong({cr})), [false, true, false]);
+});
+
+test("a sidekick is behind only the parties where it travels, and only when a new level is possible", () => {
+	const row = {name: "Lantern Bearer", key: sidekickKey("TSK"), level: 3, parties: ["a", "b"]};
+	const party = (id, ...levels) => ({id, members: levels.map(level => ({level}))});
+	assert.equal(levelBehind(row, party("a", 4, 5), idx), 4, "4.5 is 4");
+	assert.equal(levelBehind(row, party("b", 6, 6), idx), 6, "each party on its own");
+	assert.equal(levelBehind(row, party("a", 3, 4), idx), null);
+	assert.equal(levelBehind(row, party("a"), idx), null, "a party without characters");
+	assert.equal(levelBehind(row, party("c", 9), idx), null, "it does not travel with this party");
+	assert.equal(levelBehind(undefined, party("a", 9), idx), null, "no sidekick");
+	assert.equal(levelBehind({...row, key: "gone|gone"}, party("a", 9), idx), null, "the class is gone");
+	assert.equal(levelBehind(row, party("a", 9), null), null, "no data yet");
+	assert.equal(levelBehind({...row, level: 20}, party("a", 20, 21), idx), null, "the last level");
 });
