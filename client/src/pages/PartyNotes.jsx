@@ -6,6 +6,7 @@ import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {usePartyEvents} from "../lib/live.js";
 import {Spinner, Confirm} from "../components/ui.jsx";
+import {Clocks} from "../components/Clocks.jsx";
 import {todayText} from "../components/Journal.jsx";
 import {LIMITS} from "@shared/character.js";
 
@@ -60,7 +61,8 @@ function NoteCard ({note, isDm, onSave, onDelete}) {
 	</div>;
 }
 
-export function PartyNotes ({party}) {
+/** `clocks`: the clocks of the party (useClocks). The page "Group" shows them too. */
+export function PartyNotes ({party, clocks}) {
 	const t = useT();
 	const {toast} = useApp();
 	const {id} = party;
@@ -99,6 +101,7 @@ export function PartyNotes ({party}) {
 		}
 	};
 	return <div>
+		<Clocks clocks={clocks} isDm={isDm} />
 		<p className="small muted">{isDm ? t("pnotes.introDm") : t("pnotes.introPlayer")}</p>
 		{isDm ? <details className="panel mb">
 			<summary className="panel__head"><span className="panel__title">{t("pnotes.new")}</span></summary>

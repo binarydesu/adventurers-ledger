@@ -5,6 +5,7 @@ import {isId} from "../../../../server/store.js";
 import {PICTURES, cleanAvatar} from "../../../../shared/avatar.js";
 import {validateCharacter, validateNoteEntry, validateState, validateSummary} from "../../../../shared/character.js";
 import {withoutPrivate} from "../../../../shared/character-fields.js";
+import {CLOCK_LIMITS, parseClock} from "../../../../shared/clocks.js";
 import {cleanCrest} from "../../../../shared/crest.js";
 import {readVariants} from "../../../../shared/variants.js";
 import {parseLeveling} from "../../../../shared/leveling.js";
@@ -101,6 +102,8 @@ function readTreasury (tr) {
 
 const readNote = n => (isId(n?.id) ? {id: n.id, ...validateNoteEntry(n, "note"), visible: true, createdAt: time(n.createdAt), updatedAt: time(n.updatedAt)} : null);
 
+const readClock = c => (isId(c?.id) ? {...parseClock({...c, visible: true}), createdAt: time(c.createdAt)} : null);
+
 function readInitiative (init) {
 	const number = v => (typeof v === "number" && Number.isFinite(v) && Math.abs(v) < 1000 ? v : null);
 	return {
@@ -121,6 +124,7 @@ const PARTS = {
 	log: list => each(list, 200, readRoll),
 	roll: readRoll,
 	notes: list => each(list, 100, readNote),
+	clocks: list => each(list, CLOCK_LIMITS.count, readClock),
 	initiative: readInitiative,
 };
 
@@ -162,6 +166,11 @@ export function readEvent (event, data) {
 			if (data.op === "delete") return isId(data.id) ? {op: "delete", id: data.id} : null;
 			const note = readNote(data.note);
 			return note && {op: "upsert", note};
+		}
+		case "clocks": {
+			if (data.op === "delete") return isId(data.id) ? {op: "delete", id: data.id} : null;
+			const clock = readClock(data.clock);
+			return clock && {op: "upsert", clock};
 		}
 		case "character": return isId(data.id) ? {id: data.id, name: text(data.name) || "?", summary: validateSummary(data.summary), state: validateState(data.state), look: lookOf(data.look), level: whole(data.level, 0, 20) ?? 0, version: whole(data.version, 0, 1e9) ?? 0} : null;
 		default: return null;

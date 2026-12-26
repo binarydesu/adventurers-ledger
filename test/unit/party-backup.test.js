@@ -13,6 +13,7 @@ const docOf = (app, id) => app.db.rows.get(`parties/${id}`).doc;
 async function fill (gm, base) {
 	await gm.api("PUT", base, {sourcePolicy: {mode: "whitelist", list: ["TST"]}, playersAddItems: false, variants: {skills: "tlotrr"}, leveling: {mode: "milestone"}});
 	await gm.api("POST", `${base}/notes`, {title: "The mole", text: "Hidden note", visible: false});
+	await gm.api("POST", `${base}/clocks`, {name: "The ritual", steps: 6});
 	await gm.api("POST", `${base}/treasury/coins`, {delta: {gp: 70}});
 	await gm.api("POST", `${base}/loot`, {name: "Chest", coins: {gp: 5}, items: []});
 	await gm.api("POST", `${base}/encounters`, {name: "Bridge", monsters: []});
@@ -24,7 +25,7 @@ test("the file has the party, but no key, no invite and no character of a player
 	const file = await save(gm);
 	const [saved] = file.parties;
 	assert.deepEqual([saved.id, saved.name, saved.leveling.mode, saved.playersAddItems, saved.variants, saved.treasury.coins.gp], [party.id, "Fellowship", "milestone", false, {skills: "tlotrr"}, 70]);
-	assert.deepEqual([saved.notes.length, saved.loot.length, saved.encounters.length, file.characters.length], [1, 1, 1, 0]);
+	assert.deepEqual([saved.notes.length, saved.clocks.length, saved.loot.length, saved.encounters.length, file.characters.length], [1, 1, 1, 1, 0]);
 	const {key, user} = keyOf(player);
 	const text = JSON.stringify(file);
 	for (const secret of [key, user, ...invite.split("."), docOf(gm, party.id).inviteCode, hero.id]) assert.ok(!text.includes(secret), secret);
@@ -53,6 +54,7 @@ test("a new browser takes the party, and a player joins again with the new link"
 	assert.deepEqual((await gm2.api("GET", base)).party.members.map(m => m.name), ["Frodo"]);
 	assert.equal((await player.api("GET", `${base}/treasury`)).treasury.coins.gp, 70);
 	assert.deepEqual((await player.api("GET", `${base}/notes`)).notes, [], "a hidden note stays hidden");
+	assert.deepEqual((await player.api("GET", `${base}/clocks`)).clocks, [], "a hidden clock stays hidden");
 });
 
 test("the newer party wins, and the players at the table stay", async t => {
@@ -64,10 +66,10 @@ test("the newer party wins, and the players at the table stay", async t => {
 	const {version} = docOf(gm, party.id).treasury;
 
 	const saved = file.parties[0];
-	const {encounters: _omit, ...newer} = later({...saved, name: "Nine", ruleset: "2014", leveling: undefined, treasury: {...saved.treasury, coins: {gp: 9}}});
+	const {encounters: _omit, clocks: _clocks, ...newer} = later({...saved, name: "Nine", ruleset: "2014", leveling: undefined, treasury: {...saved.treasury, coins: {gp: 9}}});
 	assert.deepEqual((await restore(gm, {...file, parties: [newer]})).parties, {added: 0, updated: 1, kept: 0});
 	const doc = docOf(gm, party.id);
-	assert.deepEqual([doc.name, doc.ruleset, doc.leveling, doc.encounters, doc.treasury.coins.gp, doc.updatedAt], ["Nine", "2024", undefined, undefined, 9, newer.updatedAt]);
+	assert.deepEqual([doc.name, doc.ruleset, doc.leveling, doc.encounters, doc.clocks, doc.treasury.coins.gp, doc.updatedAt], ["Nine", "2024", undefined, undefined, undefined, 9, newer.updatedAt]);
 	assert.ok(doc.treasury.version > version, "an open page takes the new treasury");
 	assert.deepEqual([doc.players[0].key, doc.members[0].characterId, doc.members[0].level], [key, hero.id, undefined]);
 	await until(async () => (await player.api("GET", base)).party.name === "Nine", "the new name at the player");
@@ -115,7 +117,7 @@ test("a damaged or forged party changes nothing", async () => {
 	const file = await save(app);
 	const extra = {...file.parties[0], id: "another00"};
 	const hero = {...file.characters[0], id: "newhero00"};
-	const bad = [5, {...extra, id: "../x"}, {...extra, updatedAt: "never"}, {...extra, name: ""}, {...extra, sourcePolicy: {mode: "x"}}, {...extra, leveling: {mode: "xp"}}, {...extra, notes: [{id: "x"}]}, {...extra, treasury: {coins: {gp: -1}, items: [], history: []}}, {...extra, loot: {}}, {...extra, encounters: [{}]}];
+	const bad = [5, {...extra, id: "../x"}, {...extra, updatedAt: "never"}, {...extra, name: ""}, {...extra, sourcePolicy: {mode: "x"}}, {...extra, leveling: {mode: "xp"}}, {...extra, notes: [{id: "x"}]}, {...extra, clocks: [{id: "clock0001"}]}, {...extra, treasury: {coins: {gp: -1}, items: [], history: []}}, {...extra, loot: {}}, {...extra, encounters: [{}]}];
 	for (const p of bad) await fails(restore(app, {...file, characters: [hero], parties: [extra, p]}), 400);
 	await fails(restore(app, {...file, parties: {}}), 400);
 	await fails(restore(app, {...file, parties: Array.from({length: MAX_PARTIES}, (_, i) => ({...extra, id: `many${String(i).padStart(4, "0")}`}))}), 400);

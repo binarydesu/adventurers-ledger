@@ -12,6 +12,8 @@ import {usePartyEvents} from "../lib/live.js";
 import {ErrorBoundary} from "../components/ErrorBoundary.jsx";
 import {Initiative} from "./Initiative.jsx";
 import {PartyNotes} from "./PartyNotes.jsx";
+import {useClocks} from "../lib/clocks.js";
+import {ClockRow} from "../components/Clocks.jsx";
 import {isRunning} from "@shared/initiative.js";
 import {Spinner, Confirm, DieIcon, Icon, Modal} from "../components/ui.jsx";
 import {MoreMenu} from "../components/SheetTop.jsx";
@@ -213,6 +215,7 @@ export function PartyPage ({id, view}) {
 		setRollTarget({partyId: party.id, partyName: party.name, characterId: party.role === "dm" ? null : party.myCharacters[0] || null});
 		return () => setRollTarget(null);
 	}, [party?.id, party?.role, party?.name, setRollTarget]);
+	const clocks = useClocks(id);
 	const connected = usePartyEvents(id, {
 		character: e => setParty(p => (p ? {...p, members: p.members.map(m => (m.characterId === e.id ? {...m, name: e.name, summary: e.summary, state: e.state, level: e.level ?? m.level, ...e.look} : m))} : p)),
 		roll: e => {
@@ -289,6 +292,7 @@ export function PartyPage ({id, view}) {
 		<PartyNav id={id} view={view} isDm={isDm} fight={fight} loot={treasury?.items.length} />
 		<ErrorBoundary key={view}>
 			{view === "group" ? <>
+				<ClockRow clocks={clocks.list} />
 				<div className="party-bar">
 					{mine.length === 1 ? <a className="btn btn-sm btn-primary" href={`#/c/${mine[0].characterId}/sheet`}><Icon name="sheet" size={16} /> {t("party.mySheet")}</a> : null}
 					{isDm && party.members.length ? <MoreMenu label={t("signal.group")}>
@@ -311,7 +315,7 @@ export function PartyPage ({id, view}) {
 				<RollLog log={log} />
 			</> : null}
 			{view === "initiative" ? <Initiative party={party} /> : null}
-			{view === "notes" ? <PartyNotes party={party} /> : null}
+			{view === "notes" ? <PartyNotes party={party} clocks={clocks} /> : null}
 			{(view === "prepare" || view === "settings") && !isDm ? <div className="alert alert-warning">{t("party.dmOnly")}</div> : null}
 		</ErrorBoundary>
 		<ErrorBoundary><div hidden={view !== "treasury"}><Treasury party={party} treasury={treasury} closed={isAway(table)} onChange={showTreasury} /></div></ErrorBoundary>

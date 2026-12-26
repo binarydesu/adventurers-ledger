@@ -151,6 +151,28 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await page.waitForTimeout(150);
 		await check(`party, ${part}`);
 	}
+	// The clocks: with the controls of the DM, with the fields of a change, and as the players see them.
+	await page.goto(`${party}/notes`);
+	const clocks = page.getByRole("region", {name: "Clocks"});
+	const ritual = `The ritual ${LONG}`.slice(0, 80);
+	await clocks.getByLabel("Name of the clock").fill(ritual);
+	await clocks.getByLabel("Steps").selectOption("2");
+	await clocks.getByRole("button", {name: "Add clock"}).click();
+	const more = clocks.getByRole("button", {name: /^One step more/});
+	await more.click();
+	await expect(clocks).toContainText("1 of 2");
+	await more.click();
+	await expect(clocks).toContainText("2 of 2 · full");
+	await clocks.getByRole("button", {name: /^Show to players/}).click();
+	await expect(clocks.locator(".pill")).toHaveText("Visible");
+	await check("party, notes with a clock");
+	// The name has the width that the two buttons leave, also on a narrow phone.
+	expect((await clocks.locator(".clock__text").boundingBox()).width).toBeGreaterThan(130);
+	await clocks.getByRole("button", {name: /^Edit/}).click();
+	await check("party, notes with an open clock");
+	await page.goto(party);
+	await expect(page.getByRole("list", {name: "Clocks"})).toContainText("2 of 2 · full");
+	await check("party with a clock");
 	// The stat block of a homebrew monster, from its name in the initiative.
 	const monster = BREW.monster[0].name;
 	await page.goto(`${party}/initiative`);

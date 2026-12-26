@@ -5,9 +5,11 @@ import {useState} from "react";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {spellLevelLabel} from "../lib/format.js";
+import {Icon} from "./ui.jsx";
 import {Counter} from "./Counter.jsx";
 import {CastDialog, useCast} from "./CastDialog.jsx";
 import {ACTION_TYPES, actionItems, addAction, featureId, hideAction, showAction} from "@shared/engine/actions.js";
+import {TURN_ACTIONS} from "@shared/used-actions.js";
 import {setSpent, spentUses, usesLeft} from "@shared/engine/counters.js";
 
 /** The heading under which the sheet lists a feature: its class, its subclass, "Species: Dwarf" and so on. */
@@ -90,8 +92,26 @@ const TYPE_SHAPES = {
 };
 const TypeIcon = ({type}) => <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false">{TYPE_SHAPES[type]}</svg>;
 
-/** `update` is null in a read-only view. `canEditState` allows counters and casts, as for the owner and the DM. */
-export function ActionsPanel ({char, sheet, features, update, setState, canEditState, roll, modeOf, idx}) {
+/** What the player used in this turn. It only reminds: a used action does not lock a row. */
+function UsedActions ({turn}) {
+	const t = useT();
+	return <div className="actions-used no-print">
+		<span className="actions-used__set" role="group" aria-label={t("sheet.actions.used")} title={t("sheet.actions.usedHelp")}>
+			<span className="small muted" aria-hidden="true">{t("sheet.actions.used")}:</span>
+			<span className="actions-used__switches">{TURN_ACTIONS.map(type => {
+				const used = turn.used.includes(type);
+				return <button key={type} type="button" className={`btn btn-sm${used ? " active" : ""}`} aria-pressed={used} onClick={() => turn.toggle(type)}>{used ? <Icon name="check" size={14} /> : <TypeIcon type={type} />} {t(`sheet.actionType.${type}`)}</button>;
+			})}</span>
+		</span>
+		<button type="button" className="btn btn-sm" title={t("sheet.actions.newTurnHelp")} onClick={turn.clear}>{t("sheet.actions.newTurn")}</button>
+	</div>;
+}
+
+/**
+ * `update` is null in a read-only view. `canEditState` allows counters and casts, as for the owner and the DM. `turn` is
+ * what the player used in this turn (useUsedActions). Without it, the switches do not show.
+ */
+export function ActionsPanel ({char, sheet, features, update, setState, canEditState, turn = null, roll, modeOf, idx}) {
 	const t = useT();
 	const {setPopover} = useApp();
 	const [editing, setEditing] = useState(false);
@@ -114,6 +134,7 @@ export function ActionsPanel ({char, sheet, features, update, setState, canEditS
 			{update ? <button type="button" className="btn btn-sm no-print" aria-pressed={editing} title={t("sheet.actions.editHelp")} onClick={() => setEditing(!editing)}>{t(editing ? "common.done" : "common.edit")}</button> : null}
 		</div>
 		<div className="panel__body">
+			{turn ? <UsedActions turn={turn} /> : null}
 			{edit ? <p className="small muted actions-panel__note">{t("sheet.actions.note")}</p> : null}
 			{rows.length ? null : <p className="small muted">{t(update ? "sheet.actions.noneEdit" : "sheet.actions.none")}</p>}
 			{groups.length ? <table className={`table action-cols${showUses ? " action-cols--uses" : ""}${edit ? " action-cols--edit" : ""}`}>

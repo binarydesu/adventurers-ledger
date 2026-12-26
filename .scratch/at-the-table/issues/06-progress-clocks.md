@@ -1,6 +1,6 @@
 # Clocks for the progress of a danger or a plan (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -35,3 +35,9 @@ plus and minus. A new clock is hidden until the DM shows it. The players see a v
 - The idea comes from a comparison with COMP/CON, the companion app of the game Lancer. Its code has the GPL and this
   repository has the MIT license. Take ideas only, and copy no code, text or picture.
 - The owner decided the open points.
+- A clock moves with a request for one step, not with a new value. So two fast clicks, or two tabs of the DM, count both.
+- A change to fewer steps than the value makes the clock full.
+- A player gets no live update at all while a hidden clock changes.
+- For a player, the page "Notes" has the part "Clocks" only while there is a visible clock.
+- In the static edition and in the hosted edition, the app of the DM can be older than the app of a player. Such a table
+  has no clocks. The connection still works.
