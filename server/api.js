@@ -983,6 +983,7 @@ export function registerApi (router, deps) {
 				item.hp = item.hpMax == null ? null : number(c.hp ?? c.hpMax, -999, 99999);
 				item.ac = number(c.ac, 0, 99);
 				item.monsterKey = strField(c.monsterKey, 200, "monsterKey");
+				if (isId(c.npcId)) item.npcId = c.npcId; // only for the DM, as the key
 				item.token = c.token && IMAGE_PATH_RE.test(String(c.token)) ? String(c.token) : null;
 			}
 			return item;

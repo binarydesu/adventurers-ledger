@@ -209,6 +209,7 @@ export function PartyPage ({id, view}) {
 	const [table, setTable] = useTable(id);
 	const [drops, setDrops] = useState([]);
 	const [openedDrop, setOpenedDrop] = useState(null);
+	const [npcsAt, setNpcsAt] = useState(0); // goes up with each change of the NPCs
 	// A live update or a response may arrive late: only a newer version replaces the shown one.
 	const showTreasury = useCallback(next => setTreasury(cur => (cur && next.version < cur.version ? cur : next)), []);
 	const load = useCallback(async () => {
@@ -339,11 +340,11 @@ export function PartyPage ({id, view}) {
 		<ErrorBoundary><div hidden={view !== "treasury"}><Treasury party={party} treasury={treasury} closed={isAway(table)} onChange={showTreasury} /></div></ErrorBoundary>
 		{isDm && settingsSeen.current ? <ErrorBoundary><div hidden={view !== "settings"}><PartySettings key={party.id} saved={party} onParty={setParty} /></div></ErrorBoundary> : null}
 		{isDm ? <ErrorBoundary><div hidden={view !== "prepare"}>
-			<Encounters party={party} onParty={setParty} active={view === "prepare"} drops={drops} onDrop={(dropId, show) => {
+			<Encounters party={party} onParty={setParty} npcsAt={npcsAt} active={view === "prepare"} drops={drops} onDrop={(dropId, show) => {
 				setOpenedDrop({id: dropId});
 				if (show) lootRef.current?.scrollIntoView({block: "start"});
 			}} />
-			<Npcs party={party} active={view === "prepare"} />
+			<Npcs party={party} active={view === "prepare"} onChange={() => setNpcsAt(n => n + 1)} />
 			<RollTables party={party} active={view === "prepare"} />
 			<div ref={lootRef} className="party-loot"><LootDrops party={party} onTreasury={showTreasury} onDrops={setDrops} opened={openedDrop} /></div>
 		</div></ErrorBoundary> : null}

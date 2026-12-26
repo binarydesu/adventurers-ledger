@@ -8,15 +8,15 @@ import {navigate} from "../lib/router.js";
 import {AwardDialog} from "./Levels.jsx";
 import {useSavedList} from "../lib/saved-list.js";
 import {useGameTables} from "../lib/game-tables.js";
-import {allowedMonsters} from "../lib/monster-list.js";
+import {allowedMonsters, npcType} from "../lib/monster-list.js";
 import {Confirm, DieIcon, Icon, Modal, Spinner} from "./ui.jsx";
 import {MonsterBrowser, useMonsterList} from "./Companions.jsx";
 import {MonsterModal} from "./MonsterStat.jsx";
 import {BrowserFavorites} from "./FavoritesPanel.jsx";
 import {LootGenerator} from "./LootGenerator.jsx";
 import {assess, carriesTreasure, suggestEncounters, suggestionPool, xpTable, DIFFICULTIES, SHAPES} from "@shared/engine/encounter.js";
-import {ENCOUNTER_LIMITS, fighters} from "@shared/encounter-plan.js";
-import {addCombatants, addWaiting, monsterFields, newMonsters, newPlayer, waitingOf, MAX_COMBATANTS} from "@shared/initiative.js";
+import {ENCOUNTER_LIMITS, fighters, monsterId} from "@shared/encounter-plan.js";
+import {addCombatants, addWaiting, monsterFields, newMonsters, newPlayer, npcFields, waitingOf, MAX_COMBATANTS} from "@shared/initiative.js";
 import {newItemId} from "@shared/engine/item-id.js";
 import {rollDice, d20Expr} from "@shared/dice.js";
 import {crToNumber} from "@shared/util.js";
@@ -151,18 +151,27 @@ function Suggestions ({entries, levels, party, tables, hasMonsters, onUse, onRea
 	</div>;
 }
 
-/** The dialog with all monsters. It stays open, so that several kinds can be added one after another. */
-function AddMonsters ({encounter, onAdd, onClose, t}) {
-	const {monsters} = encounter;
+/**
+ * A monster of an encounter with what the lists know about it now: `entry` from the data, or `npc` from the NPCs of the DM. An
+ * NPC has its name and its rating of now. A deleted one has `deleted` and keeps the last ones.
+ */
+function withFacts (m, byKey, npcs) {
+	if (!m.npcId) return {...m, entry: byKey.get(m.key), legendary: byKey.get(m.key)?.legendary};
+	const npc = npcs?.get(m.npcId);
+	return npc ? {...m, npc, name: npc.name, cr: npc.cr, legendary: npc.legendary} : {...m, deleted: Boolean(npcs)};
+}
+
+/** The dialog with all monsters and the NPCs of the DM. It stays open, so that several kinds can be added one after another. */
+function AddMonsters ({encounter, monsters, npcs, onAdd, onClose, t}) {
 	const marksFor = useCallback(m => {
-		const have = monsters.find(x => x.key === m.k);
+		const have = monsters.find(x => monsterId(x) === m.k);
 		return have ? <span className="pill pill--ok">{have.count}×</span> : null;
 	}, [monsters]);
 	return <Modal title={t("enc.addTitle", {name: encounter.name})} onClose={onClose} variant="picker" footer={<>
 		<div className="picker__chosen small">{monsters.length ? monsters.map(m => `${m.count}× ${m.name}`).join(", ") : <span className="muted">{t("enc.noMonsters")}</span>}</div>
 		<button type="button" className="btn btn-primary" onClick={onClose}>{t("common.done")}</button>
 	</>}>
-		<BrowserFavorites storeKey="ledger.monsterFavorites"><MonsterBrowser favorites="monster" forDm marksFor={marksFor} action={{label: () => `+ ${t("common.add")}`, onClick: r => onAdd(r.entry)}} /></BrowserFavorites>
+		<BrowserFavorites storeKey="ledger.monsterFavorites"><MonsterBrowser favorites="monster" forDm npcs={npcs} marksFor={marksFor} action={{label: () => `+ ${t("common.add")}`, onClick: r => onAdd(r.entry)}} /></BrowserFavorites>
 	</Modal>;
 }
 
@@ -189,14 +198,22 @@ export function Encounters ({active, ...props}) {
 	return seen || active ? <Planner {...props} /> : null;
 }
 
-function Planner ({party, onParty, drops, onDrop}) {
+function Planner ({party, onParty, npcsAt, drops, onDrop}) {
 	const t = useT();
 	const {toast, idx} = useApp();
 	const base = `/api/parties/${party.id}/encounters`;
-	const {list, latest, queue} = useSavedList(base, "encounters");
+	const {list, latest, queue, reload} = useSavedList(base, "encounters");
+	const {list: npcs, reload: reloadNpcs} = useSavedList("/api/npcs", "npcs");
 	const tables = useGameTables();
 	const {entries, error, retry} = useMonsterList();
 	const byKey = useMemo(() => new Map((entries || []).map(m => [m.k, m])), [entries]);
+	const npcById = useMemo(() => npcs && new Map(npcs.map(x => [x.id, x])), [npcs]);
+	// The list of the NPCs is on the same page. An encounter also changes when the DM deletes one of its NPCs.
+	useEffect(() => {
+		if (!npcsAt) return;
+		reloadNpcs();
+		reload();
+	}, [npcsAt, reload, reloadNpcs]);
 	const [name, setName] = useState("");
 	const [open, setOpen] = useState({});
 	const [suggesting, setSuggesting] = useState({});
@@ -224,13 +241,13 @@ function Planner ({party, onParty, drops, onDrop}) {
 		setName("");
 		setOpen(o => ({...o, [made.id]: true}));
 	};
-	const asRow = (m, count = 1) => ({key: m.k, name: m.name.slice(0, 80), cr: m.cr, count: Math.min(ENCOUNTER_LIMITS.count, count)});
+	const asRow = (m, count = 1) => ({...(m.npcId ? {npcId: m.npcId} : {key: m.k}), name: m.name.slice(0, 80), cr: m.cr, count: Math.min(ENCOUNTER_LIMITS.count, count)});
 	const addMonster = (id, m) => {
 		const now = latest.current.find(x => x.id === id);
-		if (now && !now.monsters.some(x => x.key === m.k) && now.monsters.length >= ENCOUNTER_LIMITS.monsters) return toast(t("enc.full", {n: ENCOUNTER_LIMITS.monsters}), "error");
-		save(id, x => ({monsters: x.monsters.some(y => y.key === m.k) ? x.monsters.map(y => (y.key === m.k ? {...y, count: Math.min(ENCOUNTER_LIMITS.count, y.count + 1)} : y)) : [...x.monsters, asRow(m)]}));
+		if (now && !now.monsters.some(x => monsterId(x) === m.k) && now.monsters.length >= ENCOUNTER_LIMITS.monsters) return toast(t("enc.full", {n: ENCOUNTER_LIMITS.monsters}), "error");
+		save(id, x => ({monsters: x.monsters.some(y => monsterId(y) === m.k) ? x.monsters.map(y => (monsterId(y) === m.k ? {...y, count: Math.min(ENCOUNTER_LIMITS.count, y.count + 1)} : y)) : [...x.monsters, asRow(m)]}));
 	};
-	const setCount = (id, key, by) => save(id, x => ({monsters: x.monsters.map(m => (m.key === key ? {...m, count: Math.max(1, Math.min(ENCOUNTER_LIMITS.count, m.count + by))} : m))}));
+	const setCount = (id, key, by) => save(id, x => ({monsters: x.monsters.map(m => (monsterId(m) === key ? {...m, count: Math.max(1, Math.min(ENCOUNTER_LIMITS.count, m.count + by))} : m))}));
 
 	/** Put the characters and the monsters on the initiative list, next to what is there. */
 	const toInitiative = async encounter => {
@@ -240,7 +257,9 @@ function Planner ({party, onParty, drops, onDrop}) {
 		const roll = bonus => (auto ? rollDice(d20Expr(bonus || 0)).total : null);
 		setSending(true);
 		try {
-			const found = new Map((await get(`/api/data/monsters?${encounter.monsters.map(m => `k=${encodeURIComponent(m.key)}`).join("&")}`)).results.map(m => [m.k, m]));
+			const found = new Map((await get(`/api/data/monsters?${encounter.monsters.filter(m => m.key).map(m => `k=${encodeURIComponent(m.key)}`).join("&")}`)).results.map(m => [m.k, m]));
+			const own = encounter.monsters.some(m => m.npcId) ? new Map((await get("/api/npcs")).npcs.map(x => [x.id, x])) : null;
+			const monsters = encounter.monsters.map(m => withFacts(m, found, own)).filter(m => !m.deleted);
 			let {initiative} = await get(url);
 			// A player can send a value at the same moment. Then the server refuses, and the next try starts from its list.
 			for (let tries = 0; tries < 4; tries++) {
@@ -248,8 +267,8 @@ function Planner ({party, onParty, drops, onDrop}) {
 				const added = fighters(encounter, party.members).present.filter(m => !have.has(m.characterId)).map(m => newPlayer({name: m.name, characterId: m.characterId, initBonus: m.summary?.initiative || 0}, newItemId));
 				const later = [];
 				const everybody = [...initiative.combatants, ...waitingOf(initiative)];
-				for (const m of encounter.monsters) {
-					const made = newMonsters(everybody, m.name, m.count, monsterFields(found.get(m.key) || {k: m.key}), {group, roll, newId: newItemId});
+				for (const m of monsters) {
+					const made = newMonsters([...everybody, ...added, ...later], m.name, m.count, m.npc ? npcFields(m.npc) : monsterFields(m.entry || {k: m.key}), {group, roll, newId: newItemId});
 					if (m.arrives) later.push(...made.map(c => ({...c, arrives: m.arrives})));
 					else added.push(...made);
 				}
@@ -283,21 +302,24 @@ function Planner ({party, onParty, drops, onDrop}) {
 		}
 	};
 
-	const monsterTable = encounter => <table className="table loot-cols enc-monsters">
+	/** The name of a monster. It opens the stat block when there is one. */
+	const monsterName = m => (m.entry || m.npc ? <button type="button" className="rd__ref" onClick={() => setReading({k: m.key, npcId: m.npcId, name: m.name})}>{m.name}</button> : m.name);
+	const monsterTable = (encounter, monsters) => <table className="table loot-cols enc-monsters">
 		<colgroup><col /><col className="enc-monsters__cr" /><col className="enc-monsters__xp" /><col className="enc-monsters__arrives" /><col className="enc-monsters__count" /></colgroup>
 		<thead><tr><th>{t("enc.monster")}</th><th className="enc-monsters__cr">{t("enc.crHead")}</th><th className="enc-monsters__xp">{t("enc.xpHead")}</th><th className="enc-monsters__arrives">{t("enc.arrives")}</th><th className="enc-monsters__count">{t("treasury.itemQty")}</th></tr></thead>
-		<tbody>{encounter.monsters.map(m => {
+		<tbody>{monsters.map(m => {
 			const xp = xpTable(tables)(m.cr);
-			return <tr key={m.key}>
-				<td>{byKey.has(m.key) ? <button type="button" className="rd__ref" onClick={() => setReading({k: m.key, name: m.name})}>{m.name}</button> : <>{m.name} <span className="small muted">{t("enc.gone")}</span></>}</td>
+			const id = monsterId(m);
+			return <tr key={id}>
+				<td>{monsterName(m)} {m.npcId ? <span className="pill">{t("npc.one")}</span> : m.entry ? null : <span className="small muted">{t("enc.gone")}</span>} {m.deleted ? <span className="pill pill--warn">{t("enc.deleted")}</span> : null}</td>
 				<td className="enc-monsters__cr">{m.cr ?? "–"}</td>
 				<td className="enc-monsters__xp">{xp == null ? "–" : (xp * m.count).toLocaleString()}</td>
-				<td className="enc-monsters__arrives"><ArrivalField value={m.arrives} name={m.name} onSave={arrives => save(encounter.id, x => ({monsters: x.monsters.map(y => (y.key === m.key ? {...y, arrives} : y))}))} t={t} /></td>
+				<td className="enc-monsters__arrives"><ArrivalField value={m.arrives} name={m.name} onSave={arrives => save(encounter.id, x => ({monsters: x.monsters.map(y => (monsterId(y) === id ? {...y, arrives} : y))}))} t={t} /></td>
 				<td className="enc-monsters__count"><span className="enc-count">
-					<button type="button" className="btn btn-xs" aria-label={t("enc.fewer", {name: m.name})} disabled={m.count <= 1} onClick={() => setCount(encounter.id, m.key, -1)}>−</button>
+					<button type="button" className="btn btn-xs" aria-label={t("enc.fewer", {name: m.name})} disabled={m.count <= 1} onClick={() => setCount(encounter.id, id, -1)}>−</button>
 					<b>{m.count}</b>
-					<button type="button" className="btn btn-xs" aria-label={t("enc.more", {name: m.name})} disabled={m.count >= ENCOUNTER_LIMITS.count} onClick={() => setCount(encounter.id, m.key, 1)}>+</button>
-					<button type="button" className="plain-btn" aria-label={t("enc.remove", {name: m.name})} onClick={() => save(encounter.id, x => ({monsters: x.monsters.filter(y => y.key !== m.key)}))}>✕</button>
+					<button type="button" className="btn btn-xs" aria-label={t("enc.more", {name: m.name})} disabled={m.count >= ENCOUNTER_LIMITS.count} onClick={() => setCount(encounter.id, id, 1)}>+</button>
+					<button type="button" className="plain-btn" aria-label={t("enc.remove", {name: m.name})} onClick={() => save(encounter.id, x => ({monsters: x.monsters.filter(y => monsterId(y) !== id)}))}>✕</button>
 				</span></td>
 			</tr>;
 		})}</tbody>
@@ -306,7 +328,8 @@ function Planner ({party, onParty, drops, onDrop}) {
 	const card = encounter => {
 		const shown = open[encounter.id] ?? list.length === 1;
 		const {levels} = fighters(encounter, party.members);
-		const monsters = encounter.monsters.map(m => ({...m, legendary: byKey.get(m.key)?.legendary}));
+		const monsters = encounter.monsters.map(m => withFacts(m, byKey, npcById));
+		const gone = monsters.filter(m => m.deleted);
 		const result = assess({levels, monsters, ruleset: party.ruleset, tables});
 		const drop = drops.find(d => d.id === encounter.lootId);
 		const canSuggest = Boolean(result.budgets) && entries.length > 0;
@@ -318,13 +341,14 @@ function Planner ({party, onParty, drops, onDrop}) {
 				</button>
 				<Rating result={result} t={t} />
 				<span className="grow" />
-				<button type="button" className="btn btn-sm btn-primary" disabled={!result.count || sending} title={t("enc.toInitiativeHelp")} onClick={() => toInitiative(encounter)}>{t("enc.toInitiative")}</button>
+				<button type="button" className="btn btn-sm btn-primary" disabled={monsters.length === gone.length || sending} title={t("enc.toInitiativeHelp")} onClick={() => toInitiative(encounter)}>{t("enc.toInitiative")}</button>
 				<button type="button" className="btn btn-sm" aria-label={t("loot.deleteName", {name: encounter.name})} title={t("loot.deleteName", {name: encounter.name})} onClick={() => setRemoving(encounter)}><Icon name="trash" size={15} /></button>
 			</div>
 			{shown ? <div className="loot__body">
 				<Group encounter={encounter} party={party} save={change => save(encounter.id, change)} t={t} />
 				<Difficulty result={result} later={monsters.reduce((n, m) => n + (m.arrives ? m.count : 0), 0)} ruleset={party.ruleset} t={t} />
-				{monsters.length ? monsterTable(encounter) : null}
+				{monsters.length ? monsterTable(encounter, monsters) : null}
+				{gone.length ? <p className="small muted">{t("enc.deletedHint", {names: gone.map(m => m.name).join(", ")})}</p> : null}
 				<div className="row wrap enc__buttons">
 					<button type="button" className="btn btn-sm" onClick={() => setAdding(encounter.id)}>+ {t("enc.addMonster")}</button>
 					{canSuggest ? <button type="button" className="btn btn-sm" aria-expanded={suggest} onClick={() => setSuggesting({...suggesting, [encounter.id]: !suggest})}>{t("enc.suggest")}</button> : null}
@@ -338,8 +362,8 @@ function Planner ({party, onParty, drops, onDrop}) {
 				{drop ? <p className="row wrap"><span>{t("enc.lootReady", {name: drop.name, n: drop.entries.length})}</span> <button type="button" className="btn btn-sm" onClick={() => onDrop(drop.id, true)}>{t("enc.lootOpen")}</button></p>
 					: <LootGenerator party={party} level={levels.length ? Math.round(levels.reduce((a, b) => a + b, 0) / levels.length) : 1} cr={result.benchmark?.top || null}
 						monsters={monsters.length ? monsters.map(m => {
-							const entry = byKey.get(m.key);
-							return {cr: crToNumber(m.cr), count: m.count, carries: !entry || carriesTreasure(entry, idx?.sourceById.get(entry.source.toLowerCase())?.edition)};
+							const {entry, npc} = m;
+							return {cr: crToNumber(m.cr), count: m.count, carries: npc ? carriesTreasure({type: npcType(npc)}) : !entry || carriesTreasure(entry, idx?.sourceById.get(entry.source.toLowerCase())?.edition)};
 						}) : null}
 						onKeep={loot => keepLoot(encounter, loot)} />}
 			</div> : null}
@@ -358,8 +382,8 @@ function Planner ({party, onParty, drops, onDrop}) {
 			{list.length ? list.map(card) : <p className="small muted">{t("enc.empty")}</p>}
 			<p className="small muted enc__credit">{t("enc.credit")}</p>
 		</div>
-		{editing ? <AddMonsters encounter={editing} onAdd={m => addMonster(editing.id, m)} onClose={() => setAdding(null)} t={t} /> : null}
-		{reading ? <MonsterModal k={reading.k} name={reading.name} forDm onClose={() => setReading(null)} /> : null}
+		{editing ? <AddMonsters encounter={editing} monsters={editing.monsters.map(m => withFacts(m, byKey, npcById))} npcs={npcs} onAdd={m => addMonster(editing.id, m)} onClose={() => setAdding(null)} t={t} /> : null}
+		{reading ? <MonsterModal k={reading.k} npcId={reading.npcId} name={reading.name} forDm onClose={() => setReading(null)} /> : null}
 		{award ? <AwardDialog party={party} start={award} onParty={onParty} onClose={() => setAward(null)} /> : null}
 		{removing ? <Confirm message={t("enc.deleteConfirm", {name: removing.name})} onNo={() => setRemoving(null)} onYes={() => {
 			queue(() => del(`${base}/${removing.id}`));

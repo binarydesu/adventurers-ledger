@@ -535,6 +535,7 @@ export class BackupService {
 				item.hp = item.hpMax == null ? null : clampInt(c.hp, -999, 99999);
 				item.ac = orNull(c.ac, 0, 99);
 				item.monsterKey = str(c.monsterKey, 200, `${what} monster`);
+				if (isId(c.npcId)) item.npcId = c.npcId;
 				item.token = typeof c.token === "string" && IMAGE_PATH_RE.test(c.token) ? c.token : null;
 			}
 			return item;

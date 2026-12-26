@@ -165,6 +165,31 @@ test("the DM reads the stat block of a monster in the initiative, and the player
 	await expect(player.getByRole("button", {name: /Show to the players/})).toHaveCount(0);
 });
 
+test("the DM runs an NPC in the initiative, and nothing but its name comes to the player", async () => {
+	await partyPage(gm, "Prepare").click();
+	const npcs = gm.getByRole("region", {name: "NPCs", exact: true});
+	await npcs.getByRole("button", {name: "New NPC"}).click();
+	await gm.getByRole("dialog").getByPlaceholder("Search monsters...").fill("test gob");
+	await gm.getByRole("dialog").locator("tr", {hasText: "Test Goblin"}).getByRole("button", {name: "Copy"}).click();
+	const form = gm.locator(".modal--npc");
+	await form.getByLabel("Name", {exact: true}).fill("Snik the Spy");
+	await form.getByRole("button", {name: "Save", exact: true}).click();
+	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
+	await gm.keyboard.press("Escape");
+	await partyPage(gm, "Initiative").click();
+	await partyPage(player, "Initiative").click();
+	await gm.getByPlaceholder("Search monsters...").fill("snik");
+	await gm.locator(".init-add li", {hasText: "Snik the Spy"}).getByRole("button", {name: "Add"}).click();
+	await expect(player.locator(".init-row", {hasText: "Snik the Spy"})).toBeVisible();
+	await expect(player.locator(".init-row").getByRole("button")).toHaveCount(0);
+	await gm.locator(".init-row").getByRole("button", {name: "Snik the Spy", exact: true}).click();
+	await expect(gm.getByRole("dialog").locator(".stats")).toContainText("Test Blade");
+	await gm.keyboard.press("Escape");
+	await gm.getByRole("button", {name: "Remove: Snik the Spy"}).click();
+	await expect(player.locator(".init-row", {hasText: "Snik the Spy"})).toHaveCount(0);
+	for (const p of [gm, player]) await partyPage(p, "Group").click();
+});
+
 test("the own turn clears the switches of the player, and a clock of the DM shows and moves at the player", async () => {
 	const group = player.url();
 	await player.goto("/ledger.html#/");

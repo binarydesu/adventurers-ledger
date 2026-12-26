@@ -320,7 +320,7 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 			</Group>
 			{Object.keys(NPC_LISTS).map(entries)}
 		</form>
-		<div className="npc-stat" hidden={narrow && !stat} role="region" aria-label={t("npc.showStat")} tabIndex={0}><MonsterView stat={block} t={t} /></div>
+		<div className="npc-stat" hidden={narrow && !stat} role="region" aria-label={t("npc.showStat")} tabIndex={0}><MonsterView stat={block} secret t={t} /></div>
 	</Modal>
 	{leaving ? <Confirm action={t("npc.discard")} message={t("npc.discardConfirm", {name: form.name.trim() || t("npc.one")})} onNo={() => setLeaving(null)} onYes={() => {
 		setLeaving(null);
