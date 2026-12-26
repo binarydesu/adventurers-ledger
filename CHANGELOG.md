@@ -34,6 +34,7 @@
 
 **Fixed**
 
+- A paladin of the Noble Genies has the armor class of "Genie's Splendor" without armor: 10 plus Dexterity and Charisma, also with a shield. An immortal mystic has the one of "Immortal Durability".
 - "Randomize" does not choose a skill, tool or language that your character has already.
 - When you can choose only one option and have chosen it, the other options are pale. A click still changes to them.
 - The Monk of the 2024 rules did not get the choice of a tool or an instrument in the starting equipment.
