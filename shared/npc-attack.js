@@ -6,6 +6,8 @@ import {DAMAGE_TYPES} from "./util.js";
 
 /** Melee or ranged, with a weapon or a spell, as in the tags of 5etools. The 2024 form does not name the weapon or spell. */
 export const ATTACK_KINDS = ["mw", "rw", "mw,rw", "ms", "rs", "ms,rs"];
+/** The score that an attack uses, for a sidekick whose scores rise. "none" is an attack that uses no score. */
+export const ATTACK_SCORES = ["str", "dex", "con", "int", "wis", "cha", "none"];
 export const MAX_DAMAGE = 3;
 export const RANGE_RE = /^\d{1,4}(\/\d{1,4})?$/;
 const TARGET = "one target"; // what the 2014 form says without another text

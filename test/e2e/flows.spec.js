@@ -5,6 +5,7 @@ import {play2014} from "../rules-2014.mjs";
 import {newCharacter, newState} from "../../shared/character.js";
 import {makeFieldsPdf} from "../fixtures/make-form-pdf.mjs";
 import {modeCharacter, modeData} from "../fixtures/mode-fixtures.mjs";
+import {sidekickData} from "../fixtures/sidekick-fixtures.mjs";
 import {FIELDS, templateFields} from "../../shared/sheet-template.js";
 import {readPdfForm} from "../../shared/pdf-form.js";
 import {longSpell} from "../fixtures/spell-fixtures.mjs";
@@ -3395,6 +3396,94 @@ test("NPCs: an empty form computes its values, and the DM overwrites one and tak
 	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
 	await page.keyboard.press("Escape");
 	await npcs.getByRole("button", {name: "Delete Vess"}).click();
+	await page.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
+	await expect(npcs).toContainText("No NPCs yet");
+});
+
+test("NPCs: a sidekick gets a class, levels with old and new values, and keeps them without the class", async () => {
+	const npcs = page.getByRole("region", {name: "NPCs", exact: true});
+	const form = page.locator(".modal--npc");
+	const stat = form.locator(".npc-stat");
+	const dialog = page.locator(".modal--side");
+	const change = name => dialog.locator(".npc-changes tbody tr", {has: page.getByRole("cell", {name, exact: true})});
+	const headers = {"X-Requested-With": "ledger"};
+	await npcs.getByRole("button", {name: "New NPC"}).click();
+	await npcs.getByRole("button", {name: "Empty", exact: true}).click();
+	await expect(form.getByLabel("Name", {exact: true})).toBeFocused();
+	await expect(form.getByRole("button", {name: "Make it a sidekick"})).toHaveCount(0); // the data has no sidekick class
+	await page.keyboard.press("Escape");
+
+	const res = await page.request.post("/api/homebrew", {headers, data: {name: "Lamp Book", json: JSON.stringify({_meta: {sources: [{json: "LampBook", abbreviation: "LAM", full: "Lamp Book"}], edition: "classic"}, ...sidekickData("LampBook")})}});
+	expect(res.status()).toBe(201);
+	const {id} = (await res.json()).homebrew;
+	try {
+		await page.reload();
+		await npcs.getByRole("button", {name: "New NPC"}).click();
+		await npcs.getByRole("button", {name: "Empty", exact: true}).click();
+		await form.getByLabel("Name", {exact: true}).fill("Tib");
+		await form.getByLabel("Challenge rating").selectOption("1");
+		await form.getByLabel("STR", {exact: true}).fill("14");
+		await form.getByLabel("DEX", {exact: true}).fill("14");
+		await form.getByRole("button", {name: "Add an attack"}).first().click();
+		await form.locator(".npc-entry").getByLabel("Name", {exact: true}).fill("Knife");
+		await form.getByRole("button", {name: "Make it a sidekick"}).click();
+		await expect(dialog).toContainText("You can go on");
+		await expect(dialog).toContainText("The creature must like lamps");
+		await dialog.getByLabel("Level", {exact: true}).selectOption("4");
+		await expect(dialog.getByRole("status")).toHaveText("6 choices are missing. You can go on without them.");
+		await dialog.getByLabel("Save proficiency").selectOption("dex");
+		await dialog.getByLabel("Skills 1").selectOption("stealth");
+		await expect(dialog.getByLabel("Skills 2").locator("option", {hasText: "Stealth"})).toHaveCount(0);
+		await dialog.getByLabel("Skills 2").selectOption("nature");
+		await dialog.getByLabel("Way of Light").selectOption("Bright");
+		await dialog.getByLabel("Expertise").selectOption("stealth");
+		await dialog.getByLabel("Ability scores, +1 each 1").selectOption("dex");
+		await dialog.getByLabel("Ability scores, +1 each 2").selectOption("dex");
+		await expect(dialog.getByRole("status")).toHaveText("1 choice is missing. You can go on without it.");
+		await dialog.getByLabel("Score of the attack Knife").selectOption("dex");
+		await expect(dialog.getByRole("status")).toHaveText("");
+		const roll = dialog.getByLabel("Hit points: roll of the d8").nth(1);
+		await roll.fill("9");
+		await expect(dialog).toContainText("The roll is a number from 1 to 8");
+		await expect(dialog.getByRole("button", {name: "Apply level 4"})).toBeDisabled();
+		await roll.fill("8");
+		await expect(change("HP")).toContainText("4 (1d8)");
+		await expect(change("HP")).toContainText("27 (5d8)");
+		await expect(change("Stealth")).toContainText("+7");
+		await expect(change("Knife")).toContainText("+7 to hit, 1d6 + 3 slashing");
+		await dialog.getByRole("button", {name: "Apply level 4"}).click();
+		await expect(dialog).toHaveCount(0);
+		await expect(form.getByLabel("DEX", {exact: true})).toHaveValue("16");
+		await expect(stat).toContainText("Lantern Bearer, level 4");
+		await expect(stat).toContainText("Way of Light: Bright");
+
+		await form.getByRole("button", {name: "Give it level 5"}).click();
+		await expect(change("Proficiency bonus")).toContainText("+3");
+		await dialog.getByRole("button", {name: "Apply level 5"}).click();
+		await expect(form.getByLabel("Proficiency bonus", {exact: true})).toHaveValue("+3");
+		await form.getByRole("button", {name: "Save", exact: true}).click();
+		await expect(form.getByText("Saved", {exact: true})).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(npcs.locator("tbody tr")).toContainText("Lantern Bearer, level 5");
+	} finally {
+		await page.request.delete(`/api/homebrew/${id}`, {headers});
+	}
+
+	// The source of the class is gone. The sidekick keeps its values, and the last level can go back.
+	await page.reload();
+	await npcs.getByRole("button", {name: "Tib", exact: true}).click();
+	await expect(form).toContainText("The class Lantern Bearer is not in the rules data any more");
+	await expect(form.getByRole("button", {name: "Give it level 6"})).toHaveCount(0);
+	await expect(stat).toContainText("The helper gains a +2 bonus to all attack rolls.");
+	await form.getByRole("button", {name: "Take level 5 back"}).click();
+	await expect(change("HP")).toContainText("27 (5d8)");
+	await dialog.getByRole("button", {name: "Take level 5 back"}).click();
+	await expect(stat).toContainText("Lantern Bearer, level 4");
+	await expect(form.getByLabel("Proficiency bonus", {exact: true})).toHaveValue("+2");
+	await form.getByRole("button", {name: "Save", exact: true}).click();
+	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
+	await page.keyboard.press("Escape");
+	await npcs.getByRole("button", {name: "Delete Tib"}).click();
 	await page.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
 	await expect(npcs).toContainText("No NPCs yet");
 });

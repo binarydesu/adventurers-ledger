@@ -3,6 +3,7 @@
 import {expect} from "@playwright/test";
 import {newCharacter} from "../shared/character.js";
 import {modeCharacter, modeData} from "./fixtures/mode-fixtures.mjs";
+import {sidekickData} from "./fixtures/sidekick-fixtures.mjs";
 import {layoutProblems} from "./layout.mjs";
 
 export const WIDTHS = [320, 360, 412];
@@ -12,6 +13,7 @@ const src = {source: "HBLong"};
 const entries = ["A test."];
 const spell = (name, extra = {}) => ({name, ...src, level: 1, school: "A", time: [{number: 1, unit: "action"}], range: {type: "point", distance: {type: "self"}}, components: {v: true, m: "a bit of dust"}, duration: [{type: "instant"}], entries, classes: {fromClassList: [{name: "Priest", source: "TST"}]}, ...extra});
 const held = {duration: [{type: "timed", duration: {type: "minute", amount: 10}, concentration: true}], meta: {ritual: true}};
+const [plates, lamps] = [modeData("HBLong", {more: ` ${LONG}`}), sidekickData("HBLong", {more: ` ${LONG}`})];
 /** A homebrew file with long names in every place. */
 export const BREW = {
 	_meta: {sources: [{json: "HBLong", full: `The Handbook ${LONG}`, abbreviation: "HBLong'24"}], edition: "one"},
@@ -31,7 +33,9 @@ export const BREW = {
 		immune: ["poison", "psychic"], conditionImmune: ["frightened", "poisoned"], senses: ["darkvision 60 ft."], passive: 9, languages: ["Common", "Goblin"], cr: "1/4",
 		trait: [{name: `Nimbleness ${LONG}`, entries}], action: [{name: `Scimitar ${LONG}`, entries: ["{@atk mw} {@hit 4} to hit, reach 5 ft., one target. {@h}5 ({@damage 1d6 + 2}) slashing damage."]}],
 	}],
-	...modeData("HBLong", {more: ` ${LONG}`}),
+	...plates,
+	class: [...plates.class, ...lamps.class],
+	classFeature: [...plates.classFeature, ...lamps.classFeature],
 };
 /** A character with a Mode, which the Features tab and the dialog of a rest show. */
 const plated = {...newCharacter({ruleset: "2024", name: `Platina ${LONG}`}), ...modeCharacter("HBLong", 5)};
@@ -348,8 +352,27 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await expect(npc.getByText("An ability score must be a whole number")).toBeInViewport();
 		await check("NPC, wrong field");
 		await npc.getByLabel("STR", {exact: true}).fill("12");
+		// It becomes a sidekick: the choices of its levels with the old and new values, and the way back.
+		await npc.getByRole("button", {name: "Make it a sidekick"}).click();
+		const levels = page.locator(".modal--side");
+		await levels.getByLabel("Level", {exact: true}).selectOption("9");
+		await levels.getByLabel("Skills 1").selectOption("animal handling");
+		await levels.getByLabel(/^Way of Light/).selectOption("Dim");
+		await levels.getByLabel("Ability scores, +1 each 1").first().selectOption("dex");
+		await levels.getByLabel("Ability scores, +1 each 2").first().selectOption("dex");
+		await levels.getByLabel("Hit points: roll of the d6").nth(1).fill("9");
+		for (const line of await levels.locator("summary").all()) await line.click();
+		await check("sidekick, nine levels");
+		await levels.getByLabel("Hit points: roll of the d6").nth(1).fill("6");
+		await levels.getByRole("button", {name: "Apply level 9"}).click();
+		await check("NPC, sidekick");
+		await npc.getByRole("button", {name: "Take level 9 back"}).click();
+		await check("sidekick, a level back");
+		await levels.getByRole("button", {name: "Take level 9 back"}).click();
+		await expect(npc.getByRole("button", {name: "Give it level 9"})).toBeVisible();
 		await npc.getByRole("button", {name: "Stat block"}).click();
 		await expect(npc.locator(".stats")).toContainText("Nimbleness");
+		await expect(npc.locator(".stats")).toContainText("Thick Coat");
 		await check("NPC, stat block");
 		await npc.getByRole("button", {name: "Save", exact: true}).click();
 		await expect(npc.getByText("Saved", {exact: true})).toBeVisible();

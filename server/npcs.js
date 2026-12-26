@@ -10,7 +10,7 @@ import {NPC_LIMITS, npcStat, parseNpc} from "../shared/npc.js";
 /** A short row for the lists. The texts come with the single NPC. */
 function row ({id, version, updatedAt, data}) {
 	const stat = npcStat({...data, trait: [], action: [], bonus: [], reaction: [], legendary: []});
-	return {id, version, updatedAt, ruleset: data.ruleset, name: stat.name, size: stat.size, type: stat.type, cr: stat.cr, ac: stat.ac, hp: stat.hp};
+	return {id, version, updatedAt, ruleset: data.ruleset, name: stat.name, size: stat.size, type: stat.type, cr: stat.cr, ac: stat.ac, hp: stat.hp, ...(stat.sidekick ? {sidekick: stat.sidekick} : {})};
 }
 
 /** One NPC with all of its fields. An NPC from before a field was there gets it here (`parseNpc`). */

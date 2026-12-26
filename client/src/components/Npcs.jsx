@@ -81,7 +81,7 @@ function NpcList ({active, party}) {
 				<tbody>{shown.map(x => <tr key={x.id}>
 					<td>
 						<button type="button" className="rd__ref" disabled={busy} aria-haspopup="dialog" onClick={() => open(x.id)}>{x.name}</button>
-						<span className="small muted npcs__type">{[x.size, x.type].filter(Boolean).join(" ")}{x.ruleset !== party.ruleset ? <> <span className="pill">{t("party.rules", {ruleset: x.ruleset})}</span></> : null}</span>
+						<span className="small muted npcs__type">{[[x.size, x.type].filter(Boolean).join(" "), x.sidekick && t("side.classLevel", {name: x.sidekick.name, n: x.sidekick.level})].filter(Boolean).join(" · ")}{x.ruleset !== party.ruleset ? <> <span className="pill">{t("party.rules", {ruleset: x.ruleset})}</span></> : null}</span>
 					</td>
 					<td>{x.cr ?? "–"}</td><td>{x.ac ?? "–"}</td><td>{x.hp ?? "–"}</td>
 					<td><span className="npcs__buttons">

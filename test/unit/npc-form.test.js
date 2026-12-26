@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers.mjs";
 import {computedTexts, crChoices, entryForm, isChanged, nextName, npcForm, npcOf, overwrite, ownCount, sizeChoices, takeBack, toAttack, toText} from "../../client/src/lib/npc-form.js";
 import {emptyNpc, npcFromStat, npcStat, parseNpc} from "../../shared/npc.js";
+import {takeSteps} from "../../shared/sidekick.js";
+import {createIndex} from "../../shared/engine/data-index.js";
+import {sidekickData, sidekickKey} from "../fixtures/sidekick-fixtures.mjs";
 
 const {res} = await fixtureIndex();
 const imp = npcFromStat(res.monsterStats.find(m => m.name === "Mock Imp"), {ruleset: "2014"});
@@ -143,4 +146,22 @@ test("the choices, and the name of a duplicate", () => {
 	assert.deepEqual([sizeChoices("M,S").at(-1), sizeChoices("").length], [["M,S", "Medium / Small"], 6]);
 	assert.deepEqual([crChoices("").length, crChoices("50").at(-1)], [34, "50"]);
 	assert.deepEqual([nextName("Mira", ["Mira"], 80), nextName("Mira (2)", ["Mira", "Mira (2)"], 80), nextName("x".repeat(80), [], 80).length], ["Mira (2)", "Mira (3)", 80]);
+});
+
+test("the levels of a sidekick go into the form as a change that is not stored yet", async () => {
+	const {res} = await fixtureIndex();
+	const idx = createIndex(sidekickData("TSK"));
+	const cls = idx.classes.get(sidekickKey("TSK"));
+	const goblin = npcFromStat(res.monsterStats.find(s => s.k === "test goblin|tst"), {ruleset: "2014"});
+	const attack = {kind: "mw", toHit: 4, reach: 5, damage: [{dice: "1d4 + 2", type: "piercing"}], extra: []};
+	for (const npc of [goblin, parseNpc({...emptyNpc("2024"), name: "Tib", dex: 14, action: [{name: "Knife", attack}]}), parseNpc({name: "Odd", own: ["hp", "hpDice", "save.dex"], hp: {average: 9, special: "half of its master"}, save: {dex: "+2 plus PB"}})]) {
+		const start = npcForm(npc);
+		const next = takeSteps(npc, {idx, cls, to: 5, answers: {levels: {4: {"0-0": ["dex", "con"]}}, attacks: {"action.0": "none"}}}).npc;
+		const form = npcForm(next);
+		assert.deepEqual(npcOf(form, npc, start), {npc: next, errors: {}}, npc.name);
+		assert.ok(isChanged(form, start));
+		// The computed values follow the level, and not the challenge rating.
+		const stronger = npcOf({...form, cr: "20", con: "20"}, npc, start).npc;
+		assert.equal(stronger.pb, 3);
+	}
 });
