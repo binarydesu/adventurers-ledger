@@ -65,3 +65,19 @@ sees), `MonsterView` in `client/src/components/Companions.jsx`, `client/src/lib/
   All other entries are free text.
 - A change of an NPC does not change the values of a fight that runs. The open stat block shows the new state.
 - Players do not get an NPC in the first version, also not as a companion.
+
+2026-12-26, decisions of the owner, round 2:
+
+- The app computes saves, skills, passive Perception and the initiative from the scores and the challenge rating. The
+  DM can overwrite each value. An overwritten value has a mark and can go back. A copy of a monster keeps the values
+  of the book until the DM changes something.
+- The list is on the page "Prepare" below the encounters. It is the same list in each party of the DM, and the page
+  says so.
+- Spells are text. A search puts a spell into the text as a link. A real choice of spells is a later ticket.
+- Before the app deletes an NPC, it names the encounters that have it. After that, the encounter shows its name and
+  its challenge rating with the label "deleted". A fight that runs keeps its values, and only the stat block is gone.
+- An NPC has an optional name for the players. When it is empty, the players see the normal name.
+- An NPC can have the picture of any monster of the data. A copy of a monster has its picture from the start. There is
+  no upload. This answers open point 3.
+- There is no export of a single NPC in the first version. The fields stay near the 5etools format. This answers open
+  point 2.

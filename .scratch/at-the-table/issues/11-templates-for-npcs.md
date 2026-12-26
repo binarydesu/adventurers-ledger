@@ -43,3 +43,10 @@ several values, and the form shows the old and the new value of each one before 
 - A check with the data of version 2.42.0 shows that this table does not fit the monsters of the books. At challenge
   rating 3 the table has 101 to 115 hit points, and the monsters have about 60 on average, in both rules versions. The
   source of the values is open again.
+
+2026-12-26, decisions of the owner, round 2:
+
+- The values for a target challenge rating come from the monsters in the data of the operator, for the rules version
+  of the NPC. The app does not use the table.
+- The app uses the ratio of the averages of the two challenge ratings, so a tough monster stays tough. For an NPC from
+  an empty form, the app suggests the average.
