@@ -1662,6 +1662,8 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 /* --- NPCs of the DM (Npcs.jsx, NpcForm.jsx) --- */
 .npcs { margin-bottom: 14px; }
 .npcs__find { min-width: 0; }
+.npcs .more-menu { position: relative; }
+.npcs .more-menu__list { left: 0; right: auto; }
 .npcs__table { table-layout: fixed; }
 .npcs__table td { overflow-wrap: anywhere; }
 .npcs__table .rd__ref { text-align: left; padding: 2px 0; }
@@ -1690,9 +1692,18 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .npc-abilities { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .npc-abilities .ability-box { display: flex; flex-direction: column; gap: 3px; }
 .npc-abilities input { padding: 5px 2px; }
-.npc-skills { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
-.npc-skill { display: inline-flex; align-items: center; gap: 5px; }
-.npc-skill input { width: 56px; text-align: center; }
+.npc-save { display: flex; align-items: center; justify-content: center; gap: 4px; position: relative; min-height: 24px; }
+.npc-abilities .npc-save input { width: auto; margin: 0; }
+.npc-save .npc-own { position: absolute; right: -4px; }
+.npc-computed { margin: 8px 0 0; }
+.npc-label-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.npc-own { color: var(--c-link); font-weight: 700; }
+.npc-label-row .npc-own { margin: -6px 0; }
+.npc-skills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 22px; margin-bottom: 8px; }
+.npc-skill { display: grid; grid-template-columns: minmax(0, 1fr) 118px 56px 24px 24px; align-items: center; gap: 0 6px; }
+.npc-skill input { width: 100%; text-align: center; }
+.npc-skill > .field-error { grid-column: 1 / -1; margin: 2px 0 0; }
+.npc-add-skill { max-width: 220px; }
 .npc-entries { margin: 0 0 8px; }
 .npc-entries > .npc-entry { display: block; padding: 0; border: 1px solid var(--c-border-row); border-radius: 4px; margin-bottom: 4px; }
 .npc-entry__head { display: block; width: 100%; min-height: 32px; padding: 5px 8px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1721,9 +1732,12 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 	.npc-attack { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 	.npc-fields--short, .npc-abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 	.npc-stat .ability-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+	.npc-skills { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 370px) {
 	.npcs__table :is(col, th, td):nth-child(n + 3):nth-child(-n + 4) { display: none; }
+	.npc-skill { grid-template-columns: minmax(0, 1fr) 72px 24px 24px; }
+	.npc-skill > label { grid-column: 1 / -1; }
 }
 
 /* --- Coins (Coins.jsx) --- */

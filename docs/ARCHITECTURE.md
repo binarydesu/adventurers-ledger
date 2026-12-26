@@ -92,6 +92,10 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   `npcMonster` gives an entry like one of the bestiary. `shared/npc-text.js` shows the texts of an NPC as plain lines for
   the form, with the tags in square brackets, and reads them back. `shared/npc-attack.js` reads the sentence of an attack
   into fields, only when it can write the same sentence again. It writes the sentence in the 2014 or the 2024 form.
+- `shared/npc-values.js` computes the values of an NPC that follow its scores, its challenge rating and its hit dice. An NPC
+  stores the values, the proficiencies (`prof`) and the keys of the values that the DM has overwritten (`own`). `parseNpc`
+  computes all other values again, so a change of a score needs no other change. An NPC without `own` is from before these
+  fields. It keeps its values, and the ones that differ from the computed ones count as overwritten.
 - Source policies (allow list or block list) and the ruleset (2014 or 2024) filter every option list.
 
 This separation makes the engine a candidate for reuse in other tools that read 5etools data.
