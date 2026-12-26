@@ -40,14 +40,14 @@ export function entryForm ({name, entries, attack} = {name: "", entries: []}) {
 	const stored = attack ? attack.extra : entries;
 	const {text, links} = entriesToText(stored);
 	return {id: newId(), name, text, links, was: {text, entries: stored}, attack: attack ? {
-		kind: attack.kind, toHit: fmtMod(attack.toHit), reach: str(attack.reach), range: str(attack.range), target: attack.target, damage: attack.damage.map(d => ({...d})),
+		kind: attack.kind, toHit: fmtMod(attack.toHit), reach: str(attack.reach), range: str(attack.range), target: attack.target, damage: attack.damage.map(d => ({...d})), ability: attack.ability,
 	} : null};
 }
 
 /** The parts of an attack: the field of the form, and its value. */
 const ATTACK_PARTS = {
 	kind: a => a.kind, toHit: a => signedNumber(a.toHit), reach: a => numberOrNull(a.reach),
-	range: a => a.range.replace(/\s+|ft\.?$/g, "") || null, target: a => a.target, damage: a => a.damage,
+	range: a => a.range.replace(/\s+|ft\.?$/g, "") || null, target: a => a.target, damage: a => a.damage, ability: a => a.ability,
 };
 function entryOf (e) {
 	const entries = e.text === e.was.text ? e.was.entries : textToEntries(e.text, e.links);
@@ -111,7 +111,7 @@ export const ownCount = form => Object.keys(form.own).filter(canCompute).length;
 export function npcForm (npc) {
 	const stat = npcStat(npc);
 	return {
-		name: npc.name, note: npc.note, ruleset: npc.ruleset,
+		name: npc.name, note: npc.note, ruleset: npc.ruleset, sidekick: npc.sidekick,
 		size: npc.size.join(","), kind: str(npc.type.type ?? npc.type), tags: (npc.type.tags || []).join(", "), cr: str(npc.cr),
 		ac: stat.acText, dice: str(hitDiceCount(npc.hp.formula)),
 		...Object.fromEntries(MOVES.map(k => [k, npc.speed[k] ? str(npc.speed[k]) : ""])), hover: npc.speed.canHover === true,
@@ -129,6 +129,7 @@ const PARTS = [
 	{fields: ["name"], value: f => ({name: f.name})},
 	{fields: ["note"], value: f => ({note: f.note})},
 	{fields: ["ruleset"], value: f => ({ruleset: f.ruleset})},
+	{fields: ["sidekick"], value: f => ({sidekick: f.sidekick})},
 	{fields: ["size"], value: f => ({size: f.size.split(",").filter(Boolean)})},
 	{fields: ["kind", "tags"], value: f => ({type: typeOf(f.kind, commaParts(f.tags))})},
 	{fields: ["cr"], value: f => ({cr: f.cr || null})},

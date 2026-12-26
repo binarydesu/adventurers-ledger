@@ -97,6 +97,11 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   stores the values, the proficiencies (`prof`) and the keys of the values that the DM has overwritten (`own`). `parseNpc`
   computes all other values again, so a change of a score needs no other change. An NPC without `own` is from before these
   fields. It keeps its values, and the ones that differ from the computed ones count as overwritten.
+- `shared/sidekick.js` gives an NPC the levels of a sidekick class and takes the last one back. It reads what a level gives
+  from the sentences of the features, because the data has no fields for it. Both ways change the values of the NPC by the
+  same differences, so a start at level 10 is the same as ten steps, and a value that the DM changed keeps the change. The
+  NPC stores the class, what each level has changed and the texts of its features (`shared/sidekick-data.js`), so it works
+  without the class in the data. `shared/npc-numbers.js` finds the texts with numbers that no such change touches.
 - Source policies (allow list or block list) and the ruleset (2014 or 2024) filter every option list.
 
 This separation makes the engine a candidate for reuse in other tools that read 5etools data.

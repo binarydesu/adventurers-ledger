@@ -1719,11 +1719,35 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .npc-state { flex: 1; }
 .npc-failed { flex: 1 1 100%; margin: 0; }
 .npc-failed .row { margin-top: 6px; }
+.npc-changes td { overflow-wrap: anywhere; }
+.npc-changes__check { width: 30px; }
+.npc-changes__note { display: block; }
+.npc-changes__title { margin: 12px 0 6px; font-size: 14px; }
+.npc-changes__texts p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.side-make { margin-top: 8px; }
+.side-line { margin-bottom: 6px; }
+.modal--side { width: min(1000px, 100%); height: calc(100vh - 80px); height: calc(100dvh - 80px); max-height: 900px; }
+.modal--side .modal__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); padding: 0; overflow: hidden; }
+.side-levels, .side-changes { overflow-y: auto; min-height: 0; padding: 12px; }
+.side-changes { border-left: 1px solid var(--c-border); background: var(--c-bg-alt); }
+.side-changes > .npc-changes__title { margin-top: 0; }
+.side-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: start; }
+.side-choices :is(input, select) { width: 100%; }
+.side-selects { display: grid; gap: 6px; }
+.side-notes { margin-bottom: 14px; }
+.side-features { margin-bottom: 8px; }
+.side-features summary { padding: 3px 0; font-weight: 600; }
+.side-option { margin-top: 4px; }
 @media (max-width: 800px) {
 	.modal-back--npc { padding: 8px; }
 	.modal--npc { height: calc(100vh - 16px); height: calc(100dvh - 16px); max-height: none; }
 	.modal--npc .modal__body { grid-template-columns: minmax(0, 1fr); }
 	.npc-stat { border-left: 0; background: none; }
+	.modal-back--side { padding: 8px; }
+	.modal--side { height: calc(100vh - 16px); height: calc(100dvh - 16px); max-height: none; }
+	.modal--side .modal__body { display: block; overflow-y: auto; }
+	.side-levels, .side-changes { overflow: visible; }
+	.side-changes { border-left: 0; border-top: 1px solid var(--c-border); background: none; }
 }
 @media (max-width: 520px) {
 	.npcs__number { width: 38px; }

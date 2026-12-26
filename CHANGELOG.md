@@ -22,6 +22,7 @@
 - The DM makes NPCs from copies of monsters.
 - The hosted edition starts without a connection, and it starts faster with one.
 - The DM makes NPCs from copies of monsters or from an empty form.
+- The DM makes an NPC a sidekick with a class and levels.
 
 **Added**
 
@@ -52,6 +53,7 @@
 - The page "Prepare" has the list "NPCs". "New NPC" copies a monster with all of its values. The DM changes the copy in a form and sees the new stat block beside it. An attack has fields for the bonus, the reach, the range and the damage, and the app writes the sentence in the form of the 2014 or 2024 rules. An NPC belongs to the DM, so each party of the DM has it. No player and no admin sees it in the app. The NPC stays the same when the monster changes or its book is gone. The backup of the server and "Save all to a file" have the NPCs.
 - "New NPC" also offers an empty form. It needs only a name. The app computes the proficiency bonus from the challenge rating, and the saves, the skills, the initiative, passive Perception and the hit points from the scores. The DM chooses the proficiencies. The DM can overwrite each of these values. An overwritten value has the button "↺", which computes it again. A copy of a monster keeps the values of the book, and the form says how many of them do not follow the scores. The DM can change the rules version of an NPC.
 - Each text of an NPC has the button "Add a spell". The search has the spells of the rules version of the NPC first. The spell goes to the place of the cursor. In the stat block, its name is a link that opens the spell.
+- An NPC can be a sidekick. "Make it a sidekick" in its form has the sidekick classes of the rules data and suggests the average level of the party. A dialog asks for the choices of each level and shows the old and the new values. The hit points, the proficiency bonus, the saves, the skills, the attacks with fields and the save DCs follow the level, and the stat block has the features of the class. The same dialog gives the next level or takes the last one back. The sidekick keeps its values when the book of its class is gone. Without a sidekick class in the rules data, there is no button.
 - A stat block shows the initiative.
 
 **Changed**

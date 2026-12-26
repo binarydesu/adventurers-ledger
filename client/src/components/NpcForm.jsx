@@ -10,6 +10,7 @@ import {holdPage} from "../lib/router.js";
 import {LISTS, computedTexts, crChoices, entryForm, isChanged, npcForm, npcOf, overwrite, ownCount, sizeChoices, takeBack, toAttack, toText} from "../lib/npc-form.js";
 import {Confirm, Modal} from "./ui.jsx";
 import {MonsterView, SIGN} from "./MonsterStat.jsx";
+import {SidekickDialog} from "./SidekickDialog.jsx";
 import {EntityView} from "./EntityView.jsx";
 import {FilterList, spellColumns, spellFilterDefs, spellRow} from "./FilterList.jsx";
 import {ATTACK_LISTS, NPC_LIMITS, NPC_LISTS, npcStat} from "@shared/npc.js";
@@ -18,6 +19,8 @@ import {spellFitsRuleset} from "@shared/engine/sources.js";
 import {canCompute} from "@shared/npc-values.js";
 import {ATTACK_KINDS, MAX_DAMAGE} from "@shared/npc-attack.js";
 import {MOVES} from "@shared/monster-stat.js";
+import {MAX_SIDEKICK_LEVEL} from "@shared/sidekick-data.js";
+import {sidekickClass, sidekickClasses} from "@shared/sidekick.js";
 import {ABILITIES, DAMAGE_TYPES, SKILLS, abilityMod, displayName} from "@shared/util.js";
 
 /** The names of the groups are the ones of the stat block. */
@@ -61,6 +64,7 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 	const [failed, setFailed] = useState(null); // {message, conflict, gone}
 	const [leaving, setLeaving] = useState(null); // what to do after the question
 	const [spellFor, setSpellFor] = useState(null); // the text that gets a spell: {list, entry, from, to}
+	const [leveling, setLeveling] = useState(null); // the dialog for the levels of a sidekick: "next" or "back"
 	const cursors = useRef(new Map()); // the place of the cursor in each text when the DM left it
 	const formRef = useRef(null);
 	const valid = useRef(new Map());
@@ -207,7 +211,7 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 		const old = data.ruleset === "2014";
 		return <>
 			<div className="npc-fields npc-attack">
-				<div className="field npc-attack__kind"><label htmlFor={`${uid}${e.id}-kind`}>{t("npc.attack.kind")}</label><select id={`${uid}${e.id}-kind`} value={attack.kind} onChange={x => put({kind: x.target.value})}>{ATTACK_KINDS.map(k => <option key={k} value={k}>{t(`npc.attack.${k.replace(",", "-")}`)}</option>)}</select></div>
+				<div className="field npc-attack__kind"><label htmlFor={`${uid}${e.id}-kind`}>{t("npc.attack.kind")}</label><select id={`${uid}${e.id}-kind`} value={attack.kind} onChange={x => put({kind: x.target.value, ability: undefined})}>{ATTACK_KINDS.map(k => <option key={k} value={k}>{t(`npc.attack.${k.replace(",", "-")}`)}</option>)}</select></div>
 				{input("toHit", t("npc.attack.toHit"), {maxLength: 4})}
 				{input("reach", t("npc.attack.reach"), {maxLength: 3, inputMode: "numeric"})}
 				{input("range", t("npc.attack.range"), {maxLength: 12, placeholder: "20/60"})}
@@ -309,6 +313,11 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 		{problem(key)}
 	</div>;
 	const overwritten = ownCount(form);
+	const {sidekick} = data;
+	const canStep = sidekick && sidekick.levels.length < MAX_SIDEKICK_LEVEL && sidekickClass(idx, sidekick.class.key);
+	const wrong = Object.keys(errors).length > 0;
+	/** A button for the levels. The dialog starts with the values of the form, so they must be right first. */
+	const levelButton = (kind, label) => <button type="button" className="btn btn-sm" aria-haspopup="dialog" disabled={wrong} onClick={() => setLeveling(kind)}>{label}</button>;
 	const formId = `${uid}form`;
 	return <><Modal title={form.name.trim() || t("npc.one")} onClose={close} variant="npc" footer={<>
 		{failed ? <div className="alert alert-danger npc-failed" role="alert">
@@ -346,7 +355,16 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 					data.ruleset === party.ruleset ? "" : t("npc.otherRules", {ruleset: party.ruleset}),
 					data.ruleset === start.ruleset ? "" : t("npc.rulesChanged", {ruleset: data.ruleset}),
 				].filter(Boolean).join(" ")}</p>
+				{!sidekick && sidekickClasses(idx).length ? <div className="row side-make">{levelButton("next", t("side.make"))}<span className="small muted">{t(wrong ? "side.wrong" : "side.makeHint")}</span></div> : null}
 			</Group>
+			{sidekick ? <Group title={t("side.title")}>
+				<div className="row side-line">
+					<b className="grow">{t("side.classLevel", {name: sidekick.class.name, n: sidekick.levels.length})}</b>
+					{canStep ? levelButton("next", t("side.next", {n: sidekick.levels.length + 1})) : null}
+					{levelButton("back", t("side.back", {n: sidekick.levels.length}))}
+				</div>
+				<p className="small muted">{t(wrong ? "side.wrong" : !idx || canStep ? "side.hint" : sidekick.levels.length < MAX_SIDEKICK_LEVEL ? "side.gone" : "side.max", {name: sidekick.class.name})}</p>
+			</Group> : null}
 			<Group title={t("npc.defenseTitle")}>
 				<div className="npc-fields">
 					{field("ac", t("npc.ac"), {maxLength: 300, cls: "npc-full", placeholder: t("npc.acExample")})}
@@ -377,7 +395,7 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 					</div>;
 				})}</div>
 				{ABILITIES.map(a => <div key={a}>{problem(a)}{problem(`save.${a}`)}</div>)}
-				<p className="small muted npc-computed" role="status">{overwritten ? t(overwritten === 1 ? "npc.own.one" : "npc.own", {n: overwritten}) : t("npc.computed")}</p>
+				<p className="small muted npc-computed" role="status">{overwritten ? t(overwritten === 1 ? "npc.own.one" : "npc.own", {n: overwritten}) : t(sidekick ? "npc.computed.sidekick" : "npc.computed")}</p>
 			</Group>
 			<Group title={t("npc.skills")}>
 				<div className="npc-skills">
@@ -408,6 +426,10 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 		<div className="npc-stat" hidden={narrow && !stat} role="region" aria-label={t("npc.showStat")} tabIndex={0}><MonsterView stat={block} t={t} /></div>
 	</Modal>
 	{spellFor ? <SpellPicker name={spellFor.entry.name.trim()} ruleset={data.ruleset} onPick={addSpell} onClose={() => setSpellFor(null)} /> : null}
+	{leveling ? <SidekickDialog npc={data} party={party} back={leveling === "back"} onClose={() => setLeveling(null)} onApply={next => {
+		set(npcForm(next));
+		setLeveling(null);
+	}} /> : null}
 	{leaving ? <Confirm action={t("npc.discard")} message={t("npc.discardConfirm", {name: form.name.trim() || t("npc.one")})} onNo={() => setLeaving(null)} onYes={() => {
 		setLeaving(null);
 		leaving();
