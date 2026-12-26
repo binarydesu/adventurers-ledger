@@ -282,18 +282,16 @@ export function exportFoundryActor (char, result, idx) {
 
 	// Features and feats. A class feature is a "feat" item of subtype class, species, background or subclass.
 	const seen = new Set();
-	let featureCount = 0;
-	for (const f of result.features) {
-		if (f.hiddenInList || featureCount >= FOUNDRY_LIMITS.features) continue;
+	const addFeature = f => {
 		const type = baseFeatType(f);
 		const sig = `${type}|${lc(f.name)}|${lc(f.source)}`;
-		if (seen.has(sig)) continue;
+		if (seen.has(sig) || seen.size >= FOUNDRY_LIMITS.features) return;
 		seen.add(sig);
-		++featureCount;
 		const cls = f.classKey ? idx.classes.get(f.classKey) : null;
 		const requirements = type === "class" || type === "subclass" ? [cls?.name, f.origin?.level].filter(v => v != null && v !== "").join(" ") : "";
 		add("feat", f.name, {identifier: slug(f.name), description: desc(f.entries), source: sourceBlock(f, ruleset), type: {value: type === "feat" ? "feat" : type, subtype: ""}, requirements}, {kind: type, source: f.source}, IMG_FEAT, `feat|${sig}`);
-	}
+	};
+	for (const f of result.features) if (!f.hiddenInList) addFeature(f);
 
 	// Spells
 	for (const [key, info] of collectSpells(result)) {
@@ -308,6 +306,11 @@ export function exportFoundryActor (char, result, idx) {
 			sourceItem: cls ? `class:${slug(cls.name)}` : "",
 		}, {key}, IMG_SPELL);
 	}
+
+	// A feature that only the text of another one names has an item when it has a counter. It comes after the other items,
+	// so a counter goes to it only when no other item fits.
+	const named = result.features.filter(f => f.hiddenInList).map(f => ({type: "feat", name: f.name, system: {type: {value: baseFeatType(f)}}, feature: f}));
+	for (const [, {feature}] of placeCounters(sheet.resources, [...items, ...named])) if (feature) addFeature(feature);
 
 	// The uses of features and free spells
 	for (const [counter, item] of placeCounters(sheet.resources, items)) item.system.uses = usesField(counter, spentUses(char.state, counter));

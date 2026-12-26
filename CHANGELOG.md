@@ -53,6 +53,7 @@
 - A magic item shows no price when the data has none. Before, it showed the price of the plain item, also in the Foundry export.
 - The treasure tables do not name a magic form of a base item that the admin blocked, such as "+1 Shield" with a blocked shield.
 - The Foundry export has an immunity to a homebrew condition, as text.
+- The counters of the first features of a subclass are in the Foundry export, for example Channel Divinity of a paladin of 2014 and Bladesong. An import gives their spent uses back.
 
 ## 0.8.0 (2026-12-26)
 
