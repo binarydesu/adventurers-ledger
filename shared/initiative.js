@@ -3,9 +3,13 @@
 // {round, turn, started, version, combatants: [{id, kind, name, init, ...}]}
 // `init` is null until somebody enters or rolls it. `turn` is the index of the combatant whose turn it is.
 // Before the start, the list keeps the order in which the game master added the combatants.
+// `waiting` has the monsters that arrive in a later round: combatants with `arrives`, the round, and `told`, when the
+// DM saw the message. `removed` has the monsters that the DM removed during the fight: {id, name, hidden, defeated}.
+// Only the DM gets these two lists, and an old list does not have them.
 
 export const EMPTY_INITIATIVE = {round: 1, turn: 0, started: false, combatants: []};
 export const MAX_COMBATANTS = 60;
+export const MAX_REMOVED = 100;
 
 const low = -Infinity;
 const valueOf = c => c.init ?? low;
@@ -33,13 +37,16 @@ export function sortInitiative (init) {
 }
 
 export function startFight (init) {
-	return {...init, started: true, round: 1, turn: 0, combatants: sortCombatants(init.combatants)};
+	return {...init, started: true, round: 1, turn: 0, combatants: sortCombatants(init.combatants), ...(init.removed ? {removed: []} : {})};
 }
 
-/** The fight is over: the monsters go, the players stay for the next fight without a value. */
+/** The fight is over: the monsters go, also those that wait, the players stay for the next fight without a value. */
 export function endFight (init) {
-	return {...init, started: false, round: 1, turn: 0, combatants: init.combatants.filter(c => c.kind === "pc").map(c => ({...c, init: null, conditions: []}))};
+	return {...init, started: false, round: 1, turn: 0, combatants: init.combatants.filter(c => c.kind === "pc").map(c => ({...c, init: null, conditions: []})), ...(init.waiting ? {waiting: []} : {}), ...(init.removed ? {removed: []} : {})};
 }
+
+/** The list without anybody. */
+export const emptyList = init => ({...init, ...EMPTY_INITIATIVE, waiting: [], removed: []});
 
 /** The next turn (1) or the turn before (-1). The round goes on at the end of the list. */
 export function stepTurn (init, by) {
@@ -100,13 +107,33 @@ export function newMonsters (list, name, count, fields, {group, roll, newId}) {
 	return numbered(list, name, count).map(label => ({id: newId(), kind: "npc", conditions: [], hidden: false, ...fields, name: label, init: id ? shared : value(), ...(id ? {group: id} : {})}));
 }
 
+/** The monsters that the DM removed during the fight. The report of the fight names them. */
+export const removedOf = init => init.removed || [];
+
+const isDefeated = c => c.hp != null && c.hp <= 0;
+
 /** Without the combatant. If it was its turn, the turn goes to the next one. */
 export function removeCombatant (init, id) {
 	const at = init.combatants.findIndex(c => c.id === id);
 	if (at < 0) return init;
 	const combatants = init.combatants.filter(c => c.id !== id);
 	const turn = at < init.turn ? init.turn - 1 : init.turn;
-	return {...init, combatants, turn: turn < combatants.length ? turn : 0};
+	const c = init.combatants[at];
+	const gone = isRunning(init) && c.kind === "npc" ? {removed: [...removedOf(init), {id, name: c.name, hidden: Boolean(c.hidden), defeated: isDefeated(c)}].slice(-MAX_REMOVED)} : {};
+	return {...init, combatants, turn: turn < combatants.length ? turn : 0, ...gone};
+}
+
+/**
+ * Who was in the fight, for a note: {rounds, characters: [{name, hidden}], monsters: [{name, hidden, state}]}. `state` is
+ * "defeated", "removed" or "alive". A monster that did not arrive yet was not in the fight.
+ */
+export function fightReport (init) {
+	const entry = c => ({name: c.name, hidden: Boolean(c.hidden)});
+	const of = kind => init.combatants.filter(c => (c.kind === "pc") === (kind === "pc"));
+	return {
+		rounds: init.round, characters: of("pc").map(entry),
+		monsters: [...of("npc").map(c => ({...entry(c), state: isDefeated(c) ? "defeated" : "alive"})), ...removedOf(init).map(c => ({...entry(c), state: c.defeated ? "defeated" : "removed"}))],
+	};
 }
 
 /** Move a combatant one place up (-1) or down (1), for equal values or a held turn. */
@@ -119,7 +146,65 @@ export function moveCombatant (init, id, by) {
 	return withTurn(init, list, init.combatants[init.turn]?.id);
 }
 
+/** Set a condition of a combatant, or take it away. `key` is the one of the sheet: "name|source". */
+export function toggleCondition (init, id, key) {
+	const next = list => (list.includes(key) ? list.filter(x => x !== key) : [...list, key]);
+	return {...init, combatants: init.combatants.map(c => (c.id === id ? {...c, conditions: next(c.conditions || [])} : c))};
+}
+
+/** The monsters that wait for a later round. */
+export const waitingOf = init => init.waiting || [];
+
+export const addWaiting = (init, added) => (added.length ? {...init, waiting: [...waitingOf(init), ...added]} : init);
+
+/** Change waiting monsters. A new round needs `told: false`, so that the DM gets the message for it. */
+export const patchWaiting = (init, ids, fields) => ({...init, waiting: waitingOf(init).map(c => (ids.includes(c.id) ? {...c, ...fields} : c))});
+
+export const removeWaiting = (init, ids) => ({...init, waiting: waitingOf(init).filter(c => !ids.includes(c.id))});
+
+/** Waiting monsters join the list, each at the place of its value. */
+export function joinWaiting (init, ids) {
+	const added = waitingOf(init).filter(c => ids.includes(c.id)).map(({arrives, told, ...c}) => c);
+	return addCombatants(removeWaiting(init, ids), added);
+}
+
+/** The monsters whose round is there and that the DM did not see a message for yet. */
+export const arrivingNow = init => (isRunning(init) ? waitingOf(init).filter(c => c.arrives <= init.round && !c.told) : []);
+
+/** The waiting monsters, one entry for each kind and round, the next round first: [{arrives, name, ids, monsterKey}]. */
+export function waves (init, list = waitingOf(init)) {
+	const out = new Map();
+	for (const c of list) {
+		const key = `${c.arrives}|${c.monsterKey || c.group || c.id}`;
+		if (!out.has(key)) out.set(key, {arrives: c.arrives, name: c.name, ids: [], monsterKey: c.monsterKey || null});
+		const wave = out.get(key);
+		wave.ids.push(c.id);
+		if (wave.ids.length === 2) wave.name = wave.name.replace(/ \d+$/, "");
+	}
+	return [...out.values()].sort((a, b) => a.arrives - b.arrives);
+}
+
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/**
+ * Two lists of figures that both come from one list. `keep(id)` says if a figure is still there, `one(id)` gives it with
+ * the own changes on top of those of the other side.
+ */
+function bothSides (base, mine, theirs) {
+	const [old, own, other] = [base, mine, theirs].map(list => new Map(list.map(c => [c.id, c])));
+	return {
+		old, own, other,
+		// An entry that only one side has is new when the base does not have it. Otherwise the other side removed it.
+		keep: id => (own.has(id) && other.has(id)) || !old.has(id),
+		one: id => {
+			const [b, m, t] = [old.get(id), own.get(id), other.get(id)];
+			if (!m || !t) return m || t;
+			const out = {...t};
+			for (const key of new Set([...Object.keys(m), ...Object.keys(t)])) if (!same(m[key], b?.[key])) out[key] = m[key];
+			return out;
+		},
+	};
+}
 
 /**
  * Two writers changed the same list: `mine` and `theirs` both come from `base`. The own changes win for each value.
@@ -138,17 +223,7 @@ export function mergeInitiative (base, mine, theirs) {
 		const merged = mergeInitiative(base, withTurn(mine, list, turnId), theirs);
 		return onTurn ? withTurn(merged, merged.combatants, added.get(onTurn.characterId)) : merged;
 	}
-	const mapOf = init => new Map(init.combatants.map(c => [c.id, c]));
-	const [old, own, other] = [mapOf(base), mapOf(mine), mapOf(theirs)];
-	const one = id => {
-		const [b, m, t] = [old.get(id), own.get(id), other.get(id)];
-		if (!m || !t) return m || t;
-		const out = {...t};
-		for (const key of new Set([...Object.keys(m), ...Object.keys(t)])) if (!same(m[key], b?.[key])) out[key] = m[key];
-		return out;
-	};
-	// An entry that only one side has is new when the base does not have it. Otherwise the other side removed it.
-	const keep = id => (own.has(id) && other.has(id)) || !old.has(id);
+	const {old, own, other, keep, one} = bothSides(base.combatants, mine.combatants, theirs.combatants);
 	const order = init => init.combatants.map(c => c.id);
 	const common = list => list.filter(id => old.has(id) && own.has(id));
 	const moved = !same(common(order(base)), common(order(mine)));
@@ -157,7 +232,15 @@ export function mergeInitiative (base, mine, theirs) {
 	const value = key => (same(mine[key], base[key]) ? theirs[key] : mine[key]);
 	const turnOf = init => init.combatants[init.turn]?.id ?? null;
 	const running = isRunning(mine) !== isRunning(base) ? isRunning(mine) : isRunning(theirs);
-	const out = {...theirs, round: value("round"), started: running, combatants: ids.map(one)};
+	// One side can add a waiting monster to the fight while the other side changes its round. Then it is in the fight.
+	const later = bothSides(waitingOf(base), waitingOf(mine), waitingOf(theirs));
+	const waiting = [...new Set([...later.other.keys(), ...later.own.keys()])].filter(id => later.keep(id) && !ids.includes(id)).map(later.one);
+	const left = bothSides(removedOf(base), removedOf(mine), removedOf(theirs));
+	const removed = running ? [...new Set([...left.other.keys(), ...left.own.keys()])].filter(id => left.keep(id) && !ids.includes(id)).map(left.one).slice(-MAX_REMOVED) : [];
+	const out = {
+		...theirs, round: value("round"), started: running, combatants: ids.map(one),
+		...(waiting.length || theirs.waiting ? {waiting} : {}), ...(removed.length || theirs.removed ? {removed} : {}),
+	};
 	const turnId = same(turnOf(mine), turnOf(base)) && same(mine.round, base.round) ? turnOf(theirs) : turnOf(mine);
 	out.turn = Math.max(0, out.combatants.findIndex(c => c.id === turnId));
 	if (!running) return {...out, turn: 0};
@@ -169,4 +252,37 @@ export function mergeInitiative (base, mine, theirs) {
 	});
 	for (const id of late) out.combatants = placeOne(out.combatants, id);
 	return withTurn(out, out.combatants, turnId);
+}
+
+/**
+ * Take one step back. `before` and `after` are the list before and after the step, `now` is the list of now. Only what
+ * the step changed goes back. What somebody changed after it stays, for example a value that a player sent.
+ */
+export function undoStep ({before, after}, now) {
+	const mapOf = init => new Map(init.combatants.map(c => [c.id, c]));
+	const [old, was, current] = [mapOf(after), mapOf(before), mapOf(now)];
+	const newer = (id, key) => old.has(id) && current.has(id) && !same(current.get(id)[key], old.get(id)[key]);
+	const back = pick => {
+		const [then, today] = [after, now].map(init => new Map(pick(init).map(c => [c.id, c])));
+		return pick(before).map(c => {
+			const [a, n] = [then.get(c.id), today.get(c.id)];
+			return a && n ? {...c, ...Object.fromEntries(Object.entries(n).filter(([key, value]) => !same(value, a[key])))} : c;
+		});
+	};
+	const merged = mergeInitiative(after, {...before, combatants: back(init => init.combatants), waiting: back(waitingOf)}, now);
+	const places = waitingOf(before).map(c => c.id);
+	const out = {...merged, ...(merged.waiting ? {waiting: [...merged.waiting].sort((a, b) => (places.indexOf(a.id) + 1 || Infinity) - (places.indexOf(b.id) + 1 || Infinity) || 0)} : {})};
+	const idOf = init => init.combatants[init.turn]?.id;
+	const goneOn = isRunning(now) && (idOf(now) !== idOf(after) || now.round !== after.round);
+	const turnId = goneOn ? idOf(now) : idOf(out);
+	const order = init => init.combatants.map(c => c.id);
+	let list = out.combatants;
+	if (!same(order(before), order(after))) {
+		// The order from before the step. What is new since then stands at its value, or at the end before the fight.
+		const kept = mapOf(out);
+		const late = list.filter(c => !was.has(c.id) || newer(c.id, "init"));
+		list = [...order(before).filter(id => kept.has(id)).map(id => kept.get(id)), ...late.filter(c => !was.has(c.id))];
+		if (isRunning(out)) for (const c of late) list = placeOne(list, c.id);
+	}
+	return withTurn({...out, round: goneOn ? now.round : out.round}, list, turnId);
 }

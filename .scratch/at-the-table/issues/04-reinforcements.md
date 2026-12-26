@@ -1,6 +1,6 @@
 # Monsters that arrive in a later round (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -33,3 +33,13 @@ At the start of their round, the app tells the DM and offers "Add now". The DM c
 
 - The idea comes from a comparison with COMP/CON, the companion app of the game Lancer. Its code has the GPL and this
   repository has the MIT license. Take ideas only, and copy no code, text or picture.
+
+2026-12-26, implementation:
+
+- The waiting monsters are in the list `waiting` of the initiative, with `arrives` (the round) and `told` (the DM saw the
+  message). `mergeInitiative` and `undoStep` know the list.
+- The part "Later" has one line for all monsters of one kind that arrive together.
+- "Not now" closes the message. It comes again only when the DM gives the monster another round.
+- A message that the DM does not answer stays, also in the next round.
+- An encounter has each monster once. So one kind of monster arrives in one round, and the DM cannot split it.
+- The limit of 60 figures counts the waiting monsters too.

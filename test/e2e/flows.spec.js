@@ -2286,7 +2286,7 @@ test("party with live dashboard and initiative tracker", async () => {
 	await hp.fill("-3");
 	await hp.press("Enter");
 	await expect(hp).toHaveValue(String(full - 3));
-	for (let i = 0; i < 5; i++) await page.getByRole("button", {name: /Next turn/}).click();
+	for (let i = 0; i < 5; i++) await page.getByRole("button", {name: /^Next turn/}).click();
 	await expect(page.getByText("Round 2")).toBeVisible();
 	await page.waitForTimeout(1000);
 	await page.reload();
@@ -2295,6 +2295,7 @@ test("party with live dashboard and initiative tracker", async () => {
 	// Without a connection the list goes on, and it is sent later.
 	await page.context().setOffline(true);
 	await page.getByRole("button", {name: "End the fight"}).click();
+	await page.getByRole("dialog").getByRole("button", {name: "End the fight"}).click();
 	await expect(rows).toHaveCount(2);
 	await expect(page.getByText("The server does not answer.")).toBeVisible();
 	await page.context().setOffline(false);
@@ -2302,6 +2303,113 @@ test("party with live dashboard and initiative tracker", async () => {
 	await page.reload();
 	await expect.poll(names).toHaveLength(2);
 	await expect(value("Anna")).toHaveValue("");
+});
+
+test("initiative: the DM sets conditions with the mouse and the keyboard, and a character has those of its sheet", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const json = JSON.stringify({_meta: {sources: [{json: "HBDizzy", full: "Book of Dizzy", abbreviation: "DIZ"}], edition: "one"}, condition: [{name: "Moss Dizzy", source: "HBDizzy", entries: ["You turn in circles."]}]});
+	const {homebrew} = await (await page.request.post("/api/homebrew", {headers, data: {json, name: "Book of Dizzy"}})).json();
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Dizzy Walk", ruleset: "2024"}})).json();
+	const {character} = await (await page.request.post("/api/characters", {headers, data: {data: {...newCharacter({ruleset: "2024", name: "Wobbly Wim"}), state: {...newState(), conditions: ["poisoned|tst"], exhaustion: 2}}}})).json();
+	await page.request.post("/api/parties/join", {headers, data: {partyId: party.id, characterId: character.id}});
+	const row = name => page.locator(".init-row", {hasText: name});
+	const labels = name => row(name).locator(".cond-chip");
+	const dialog = name => page.getByRole("dialog", {name: `Conditions: ${name}`});
+	try {
+		await expect.poll(async () => (await (await page.request.get("/api/data/compendium")).text()).includes("Moss Dizzy")).toBe(true);
+		await page.goto(`/#/party/${party.id}/initiative`);
+		await page.reload(); // the data now has the homebrew
+		await page.getByRole("button", {name: "Add the party"}).click();
+		await page.getByLabel("Players without a character in the app").fill("Anna");
+		await page.getByRole("button", {name: "Add names"}).click();
+		await page.locator(".init-own").getByLabel("Name").fill("Shadow");
+		await page.locator(".init-own").getByRole("button", {name: "Add"}).click();
+		await expect(labels("Wobbly Wim")).toHaveText(["Poisoned", "Exhaustion 2"]);
+		await expect(row("Wobbly Wim").getByRole("button", {name: "Conditions: Wobbly Wim"})).toHaveCount(0);
+		await row("Shadow").getByRole("button", {name: "Conditions: Shadow"}).click();
+		// The rules of the party and the homebrew, but not the conditions of the old rules.
+		await expect(dialog("Shadow").locator(".chip")).toHaveText(["Moss Dizzy", "Test Wobble"]);
+		await dialog("Shadow").getByRole("button", {name: "Test Wobble", exact: true}).click();
+		await dialog("Shadow").getByRole("button", {name: "Moss Dizzy", exact: true}).click();
+		await dialog("Shadow").getByRole("button", {name: "Done"}).click();
+		await expect(labels("Shadow")).toHaveText(["Test Wobble", "Moss Dizzy"]);
+		await labels("Shadow").last().click();
+		await expect(page.getByRole("dialog")).toContainText("You turn in circles.");
+		await page.keyboard.press("Escape");
+		// The keyboard, for a player without a character in the app.
+		await row("Anna").getByRole("button", {name: "Conditions: Anna"}).press("Enter");
+		await dialog("Anna").getByRole("button", {name: "Test Wobble", exact: true}).press("Space");
+		await page.keyboard.press("Escape");
+		await expect(row("Anna").getByRole("button", {name: "Conditions: Anna"})).toBeFocused();
+		await expect(labels("Anna")).toHaveText(["Test Wobble"]);
+		await row("Shadow").getByRole("button", {name: "Conditions: Shadow"}).click();
+		await dialog("Shadow").getByRole("button", {name: "Moss Dizzy", exact: true}).click();
+		await page.keyboard.press("Escape");
+		await expect(labels("Shadow")).toHaveText(["Test Wobble"]);
+		await expect.poll(async () => (await (await page.request.get(`/api/parties/${party.id}/initiative`)).json()).initiative.combatants.map(c => c.conditions)).toEqual([[], ["test wobble|xphb"], ["test wobble|xphb"]]);
+	} finally {
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+		await page.request.delete(`/api/characters/${character.id}`, {headers});
+		await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers});
+	}
+});
+
+test("initiative: the DM takes steps back, and the value of a player stays", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Second Thoughts", ruleset: "2024"}})).json();
+	const {character} = await (await page.request.post("/api/characters", {headers, data: {data: newCharacter({ruleset: "2024", name: "Hasty Hal"})}})).json();
+	await page.request.post("/api/parties/join", {headers, data: {partyId: party.id, characterId: character.id}});
+	const names = () => page.locator(".init-row .init-row__who b").allTextContents();
+	const undo = page.locator(".init-undo");
+	const takeBack = async step => {
+		await expect(undo).toHaveAccessibleName(`Undo: ${step}`);
+		await undo.click();
+	};
+	try {
+		await page.goto(`/#/party/${party.id}/initiative`);
+		await expect(undo).toBeDisabled();
+		await page.getByRole("button", {name: "Add the party"}).click();
+		const own = page.locator(".init-own");
+		for (const [name, value] of [["Shadow", "15"], ["Lurker", "8"]]) {
+			await own.getByLabel("Name").fill(name);
+			await own.getByLabel("Initiative").fill(value);
+			await own.getByLabel("HP").fill("20");
+			await own.getByRole("button", {name: "Add"}).click();
+		}
+		await page.getByRole("button", {name: "Start the fight"}).click();
+		await page.getByRole("dialog").getByRole("button", {name: "Start without them"}).click();
+		await expect.poll(names).toEqual(["Shadow", "Lurker", "Hasty Hal"]);
+		const hp = page.getByLabel("Hit points: Shadow");
+		await hp.fill("-7");
+		await hp.press("Enter");
+		await page.getByRole("button", {name: "Remove: Lurker"}).click();
+		await page.getByRole("button", {name: /^Next turn/}).click();
+		await expect(page.locator(".init-row.current")).toContainText("Hasty Hal");
+		await expect(undo).toContainText("Next turn");
+		// The player is faster than the undo. The steps stay while the DM looks at another page.
+		await expect.poll(async () => (await (await page.request.get(`/api/parties/${party.id}/initiative`)).json()).initiative.turn).toBe(1);
+		await page.request.post(`/api/parties/${party.id}/initiative/submit`, {headers, data: {characterId: character.id, value: 18}});
+		await expect.poll(names).toEqual(["Hasty Hal", "Shadow"]);
+		await partyPage("Notes").click();
+		await partyPage("Initiative").click();
+		await takeBack("Next turn");
+		await expect(page.locator(".init-row.current")).toContainText("Shadow");
+		await takeBack("Lurker: removed");
+		await expect.poll(names).toEqual(["Hasty Hal", "Shadow", "Lurker"]);
+		await expect(hp).toHaveValue("13");
+		await takeBack("Shadow: 7 damage");
+		await expect(hp).toHaveValue("20");
+		await page.getByRole("button", {name: "End the fight"}).click();
+		await page.getByRole("dialog").getByRole("button", {name: "End the fight"}).click();
+		await expect.poll(names).toEqual(["Hasty Hal"]);
+		await takeBack("End the fight");
+		await expect.poll(names).toEqual(["Hasty Hal", "Shadow", "Lurker"]);
+		await expect(page.getByLabel("Initiative: Hasty Hal", {exact: true})).toHaveValue("18");
+		await expect.poll(async () => (await (await page.request.get(`/api/parties/${party.id}/initiative`)).json()).initiative.combatants.map(c => [c.name, c.init, c.hp])).toEqual([["Hasty Hal", 18, undefined], ["Shadow", 15, 20], ["Lurker", 8, 20]]);
+	} finally {
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+		await page.request.delete(`/api/characters/${character.id}`, {headers});
+	}
 });
 
 test("initiative: the name of a monster opens its stat block for the DM", async () => {
@@ -2858,6 +2966,116 @@ test("encounters: suggest monsters, read the difficulty, keep loot, and send the
 	await card.getByRole("button", {name: "Delete Bridge fight"}).click();
 	await page.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
 	await expect(card).toHaveCount(0);
+});
+
+test("encounters: monsters that arrive in a later round wait, and the DM adds them", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Second Wave", ruleset: "2024"}})).json();
+	const monsters = [{key: "test goblin|tst", name: "Test Goblin", cr: "1/4", count: 1}, {key: "mock bear|tst", name: "Mock Bear", cr: "1", count: 2}];
+	await page.request.post(`/api/parties/${party.id}/encounters`, {headers, data: {name: "Ford", monsters, guests: [3]}});
+	const names = () => page.locator(".init-row .init-row__who b").allTextContents();
+	const later = page.getByRole("region", {name: "Later"});
+	const message = page.locator(".init-arriving");
+	const next = page.getByRole("button", {name: /^Next turn/});
+	try {
+		await page.goto(`/#/party/${party.id}/prepare`);
+		const card = page.getByRole("region", {name: "Ford"});
+		await expect(card.getByText("arrive later")).toHaveCount(0);
+		const round = card.getByLabel("Arrives in round: Mock Bear");
+		await round.fill("2");
+		await round.press("Enter");
+		await expect(card.getByText("The difficulty counts all monsters, also those that arrive later: 2.")).toBeVisible();
+		await card.getByRole("button", {name: "Show to players in initiative"}).click();
+		await expect.poll(names).toEqual(["Test Goblin"]);
+		await expect(later).toContainText("2× Mock Bear");
+		await page.getByLabel("Players without a character in the app").fill("Anna");
+		await page.getByRole("button", {name: "Add names"}).click();
+		await page.getByLabel("Initiative: Anna", {exact: true}).fill("12");
+		await page.getByLabel("Initiative: Test Goblin", {exact: true}).fill("8");
+		await page.keyboard.press("Enter");
+		await page.getByRole("button", {name: "Start the fight"}).click();
+		await next.click();
+		await expect(message).toHaveCount(0);
+		await next.click();
+		await expect(message).toContainText("Round 2. These monsters arrive now: 2× Mock Bear.");
+		await expect.poll(names).toEqual(["Anna", "Test Goblin"]);
+		// The message comes once for a round. A new round gives a new one.
+		await message.getByRole("button", {name: "Not now"}).click();
+		await expect(message).toHaveCount(0);
+		await next.click();
+		await next.click();
+		await expect(page.getByText("Round 3", {exact: true})).toBeVisible();
+		await expect(message).toHaveCount(0);
+		await later.getByLabel("Arrives in round: 2× Mock Bear").fill("4");
+		await page.keyboard.press("Enter");
+		await next.click();
+		await next.click();
+		await message.getByRole("button", {name: "Add now"}).click();
+		await expect.poll(names).toEqual(["Anna", "Test Goblin", "Mock Bear 1", "Mock Bear 2"]);
+		await expect(page.locator(".init-row.current")).toContainText("Anna");
+		await expect(page.getByText("Round 4", {exact: true})).toBeVisible();
+		await expect(later).toHaveCount(0);
+		await page.locator(".init-undo").click();
+		await expect(later).toContainText("2× Mock Bear");
+		await page.getByRole("button", {name: "End the fight"}).click();
+		await page.getByRole("dialog").getByRole("button", {name: "End the fight"}).click();
+		await expect(later).toHaveCount(0);
+		await expect.poll(names).toEqual(["Anna"]);
+	} finally {
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+	}
+});
+
+test("initiative: the end of a fight becomes a hidden note, and only on a click", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Long Night", ruleset: "2024"}})).json();
+	const row = name => page.locator(".init-row", {hasText: name});
+	const dialog = page.getByRole("dialog", {name: "End the fight"});
+	const notes = async () => (await (await page.request.get(`/api/parties/${party.id}/notes`)).json()).notes;
+	try {
+		await page.goto(`/#/party/${party.id}/initiative`);
+		await page.getByLabel("Players without a character in the app").fill("Anna");
+		await page.getByRole("button", {name: "Add names"}).click();
+		const own = page.locator(".init-own");
+		for (const [name, hp] of [["Brute", "20"], ["Scout", "20"], ["Shade", ""]]) {
+			await own.getByLabel("Name").fill(name);
+			await own.getByLabel("HP").fill(hp);
+			await own.getByRole("button", {name: "Add"}).click();
+			await expect(row(name)).toBeVisible();
+		}
+		await row("Shade").getByRole("button", {name: "Hide from the players: Shade"}).click();
+		await page.getByRole("button", {name: "Start the fight"}).click();
+		await page.getByRole("button", {name: "Start without them"}).click();
+		await row("Brute").getByLabel("Hit points: Brute").fill("0");
+		await page.keyboard.press("Enter");
+		await row("Scout").getByRole("button", {name: "Remove: Scout"}).click();
+		await page.getByRole("button", {name: "End the fight"}).click();
+		await dialog.getByRole("button", {name: "Cancel"}).click();
+		await expect(row("Brute")).toBeVisible();
+		await page.getByRole("button", {name: "End the fight"}).click();
+		await dialog.getByRole("button", {name: "Save as a note"}).click();
+		await expect(page.getByLabel("Text")).toHaveValue("Rounds: 1\n\nCharacters:\n- Anna\n\nMonsters:\n- Brute: defeated\n- Shade: not defeated (hidden from the players)\n- Scout: removed");
+		await expect(page.getByRole("checkbox")).not.toBeChecked();
+		// The app keeps nothing before the DM saves it.
+		expect(await notes()).toEqual([]);
+		await page.getByLabel("Title").fill("The long night");
+		await page.getByRole("button", {name: "Add note"}).click();
+		await expect(page.locator(".party-note")).toContainText("Brute: defeated");
+		expect((await notes()).map(n => [n.title, n.visible])).toEqual([["The long night", false]]);
+		await expect(page.getByLabel("Text")).toBeHidden();
+		// A fight without a note.
+		await partyPage("Initiative").click();
+		await expect(page.locator(".init-row")).toHaveCount(1);
+		await page.getByRole("button", {name: "Start the fight"}).click();
+		await page.getByRole("button", {name: "Start without them"}).click();
+		await page.getByRole("button", {name: "End the fight"}).click();
+		await dialog.getByRole("button", {name: "End the fight"}).click();
+		await partyPage("Notes").click();
+		await expect(page.locator(".party-note")).toHaveCount(1);
+		await expect(page.getByLabel("Text")).toBeHidden();
+	} finally {
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+	}
 });
 
 test("loot drops and the shop: a player sees neither, and a dropped bag opens in the treasury", async ({browser}) => {
@@ -4139,6 +4357,46 @@ test("spell scrolls: a wizard copies a scroll into the spellbook and pays for it
 const fixDice = n => page.evaluate(value => {
 	crypto.getRandomValues = list => list.fill(value - 1);
 }, n);
+
+test("conditions: the sheet has those of the allowed homebrew, and one whose homebrew is gone can go too", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const compendium = async () => (await page.request.get("/api/data/compendium")).text();
+	const json = JSON.stringify({_meta: {sources: [{json: "HBSway", full: "Book of Sway", abbreviation: "SWA"}], edition: "one"}, condition: [{name: "Moss Sway", source: "HBSway", entries: ["You lean to one side."]}]});
+	const {homebrew} = await (await page.request.post("/api/homebrew", {headers, data: {json, name: "Book of Sway"}})).json();
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Sway Walk", ruleset: "2024"}})).json();
+	await expect.poll(async () => (await compendium()).includes("Moss Sway")).toBe(true);
+	const box = page.locator(".panel", {has: page.getByRole("heading", {name: "Conditions", exact: true})});
+	const chips = box.locator(".chip");
+	try {
+		await page.goto("/#/");
+		await page.reload(); // the data now has the homebrew
+		await importCharacter({...newCharacter({ruleset: "2024", name: "Swaying Sam"}), sourcePolicy: {mode: "blacklist", list: ["HBSway"]}, state: {...newState(), conditions: ["poisoned|tst"]}});
+		const id = page.url().split("/c/")[1].split("/")[0];
+		await page.getByRole("tab", {name: "Main"}).click();
+		await expect(chips).toHaveText(["Poisoned", "Test Wobble"]);
+		// The party allows the homebrew.
+		await page.request.post("/api/parties/join", {headers, data: {partyId: party.id, characterId: id}});
+		await page.reload();
+		await expect(chips).toHaveText(["Moss Sway", "Poisoned", "Test Wobble"]);
+		await chips.filter({hasText: "Moss Sway"}).click();
+		await box.getByRole("button", {name: "Details: Moss Sway"}).click();
+		await expect(page.getByRole("dialog")).toContainText("You lean to one side.");
+		await page.keyboard.press("Escape");
+		await expect.poll(async () => (await (await page.request.get(`/api/parties/${party.id}`)).json()).party.members[0].state.conditions).toEqual(["poisoned|tst", "moss sway|hbsway"]);
+		await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers});
+		await expect.poll(async () => (await compendium()).includes("Moss Sway")).toBe(false);
+		await page.reload();
+		await expect(chips.filter({hasText: "Moss Sway"})).toHaveAttribute("aria-pressed", "true");
+		await page.goto(`/#/party/${party.id}`);
+		await expect(page.locator(".crew-row .cond-chip")).toHaveText([/poisoned/i, /moss sway/i]);
+		await page.goto(`/#/c/${id}/sheet`);
+		await chips.filter({hasText: "Moss Sway"}).click();
+		await expect(chips).toHaveText(["Poisoned", "Test Wobble"]);
+	} finally {
+		await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers});
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+	}
+});
 
 test("effects and conditions: the numbers and rolls follow, a critical hit doubles the dice, and death saves count", async () => {
 	await importCharacter({

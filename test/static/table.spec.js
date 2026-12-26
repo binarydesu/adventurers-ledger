@@ -145,6 +145,15 @@ test("the DM reads the stat block of a monster in the initiative, and the player
 	await expect(gm.getByRole("dialog")).toHaveCount(0);
 	await expect(player.locator(".init-row", {hasText: "Test Goblin"})).toBeVisible();
 	await expect(player.locator(".init-row").getByRole("button")).toHaveCount(0);
+	// A condition shows for the player at once, with its rule. It goes when the DM hides the monster.
+	await gm.getByRole("button", {name: "Conditions: Test Goblin"}).click();
+	await gm.getByRole("dialog").getByRole("button", {name: "Test Wobble", exact: true}).click();
+	await gm.keyboard.press("Escape");
+	await player.locator(".init-row").getByRole("button", {name: "Test Wobble"}).click();
+	await expect(player.getByRole("dialog")).toContainText("A test condition of the new rules.");
+	await player.keyboard.press("Escape");
+	await gm.getByRole("button", {name: "Hide from the players: Test Goblin"}).click();
+	await expect(player.locator(".init-row")).toHaveCount(0);
 	await partyPage(gm, "Group").click();
 	await partyPage(player, "Group").click();
 	// The roll from the stat block is secret until the DM shows it.

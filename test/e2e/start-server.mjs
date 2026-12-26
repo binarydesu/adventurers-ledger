@@ -11,4 +11,10 @@ process.env.PORT = process.env.E2E_PORT || "8099";
 process.env.HOST = "127.0.0.1";
 process.env.LOG_REQUESTS = "false";
 process.env.STATIC_DIR = path.resolve(import.meta.dirname, "../../client/dist");
+// One user of the tests brings more characters into parties than the limit of the server allows in 15 minutes.
+const {RateLimiter} = await import("../../server/http.js");
+const {take} = RateLimiter.prototype;
+RateLimiter.prototype.take = function (key, capacity, ...rest) {
+	return take.call(this, key, key.startsWith("join:") ? capacity * 10 : capacity, ...rest);
+};
 await import("../../server/index.js").then(async m => (await m.createServer()).start());
