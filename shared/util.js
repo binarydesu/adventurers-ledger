@@ -193,8 +193,11 @@ export function tagDisplayText (tag, body) {
 			return parts[7] || parts[0];
 		case "class":
 			return parts[3] || parts[2] || parts[0];
-		case "area":
-			return parts[2] || parts[0];
+		case "area": {
+			// {@area 12|1a3|x}: the third part has flags. "x" is only the first part, and "u" starts with a capital letter.
+			const flags = parts[2] || "";
+			return flags.includes("x") ? parts[0] : `${flags.includes("u") ? "A" : "a"}rea ${parts[0]}`;
+		}
 		default:
 			return parts[2] || parts[0];
 	}
