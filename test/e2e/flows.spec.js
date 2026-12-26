@@ -6,6 +6,8 @@ import {newCharacter, newState} from "../../shared/character.js";
 import {makeFieldsPdf} from "../fixtures/make-form-pdf.mjs";
 import {FIELDS, templateFields} from "../../shared/sheet-template.js";
 import {readPdfForm} from "../../shared/pdf-form.js";
+import {longSpell} from "../fixtures/spell-fixtures.mjs";
+import {wordsOfEntries, wordsOfText} from "../spell-words.mjs";
 
 test.describe.configure({mode: "serial"});
 
@@ -3509,6 +3511,86 @@ test("print view: every spell of the character, each once and with what gives it
 	const fighter = await printed({...priestCharacter("Paper Fighter"), subclasses: {}, pools: {}, inventory: [lamp], levels: [{class: "fighter|tst", hp: null}]});
 	await expect(fighter.spells).toContainText("Other spells");
 	await expect(fighter.spells).not.toContainText("Spell slots");
+});
+
+test("print view: spell cards, with the choice of the spells, the count and the whole text", async () => {
+	await importCharacter({...priestCharacter("Card Wizard"), subclasses: {}, inventory: [],
+		levels: [1, 2, 3].map(() => ({class: "wizard|tst", hp: null})),
+		pools: {"spells:wizard|tst:cantrips": ["spark|tst"], "spells:wizard|tst:book": ["bolt|tst", "leap|tst", "practice spell a|tst", "blur test|tst"], "spells:wizard|tst:prepared": ["blur test|tst"]}});
+	const url = page.url().replace(/\/sheet.*$/, "/print");
+	await page.goto(url);
+	const cards = page.locator(".spell-cards:not(.spell-cards--ruler) .spell-card");
+	const count = page.locator(".spell-cards-choice").getByRole("status");
+	const openCards = async () => {
+		await page.getByRole("button", {name: "Spell cards", exact: true}).click();
+		await page.locator(".spell-cards-choice summary").click();
+	};
+	await expect(page.getByRole("button", {name: "Sheet", exact: true})).toHaveAttribute("aria-pressed", "true");
+	await openCards();
+	// At the start: the cantrip and the prepared spell. The rest of the spellbook has no mark.
+	await expect(count).toHaveText("Cards: 2 · Pages: 1");
+	await expect(cards.locator("h3")).toHaveText(["Spark", "Blur Test"]);
+	await expect(cards.nth(1)).toContainText("2nd-level illusion · Concentration");
+	for (const fact of ["Casting Time: 1 action", "Range: 60 feet", "Components: V, S", "Duration: Concentration, 1 minute"]) await expect(cards.nth(1)).toContainText(fact);
+
+	// A long spell needs more cards. All its words are there, in their order.
+	await page.getByRole("checkbox", {name: /^Practice Spell A/}).check();
+	await expect(cards.filter({hasText: "Practice Spell A"})).toContainText("1st-level conjuration · Ritual");
+	await page.getByRole("checkbox", {name: /^Practice Spell A/}).uncheck();
+	await page.getByRole("checkbox", {name: /^Bolt/}).check();
+	await page.getByRole("checkbox", {name: /^Spark/}).uncheck();
+	await expect(count).toHaveText("Cards: 2 · Pages: 1");
+	await page.getByRole("checkbox", {name: /^Leap/}).check();
+	const leap = cards.filter({has: page.getByRole("heading", {name: "Leap", exact: true})});
+	await expect(leap.first()).toContainText("1st-level transmutation");
+	const n = await leap.count();
+	expect(n).toBeGreaterThan(2);
+	await expect(leap.locator(".spell-card__part")).toHaveText(Array.from({length: n}, (_, i) => `${i + 1}/${n}`));
+	await expect(count).toHaveText(`Cards: ${n + 2} · Pages: ${Math.ceil((n + 2) / 9)}`);
+	const shown = wordsOfText((await leap.locator(".spell-card__body :is(p, h4, td)").allInnerTexts()).join(" "));
+	const own = shown.slice(shown.indexOf("leap0"));
+	expect(own).toEqual(wordsOfEntries([longSpell.entries, longSpell.entriesHigherLevel]).filter(w => !["d20", "Result"].includes(w)));
+	// A table that goes on has its head again.
+	for (const table of await leap.locator("table").all()) await expect(table.locator("th")).toHaveText(["d20", "Result"]);
+
+	// On paper: the size of a card, nothing cut off, no small text, black on white in the night mode too, and no cut card.
+	await page.evaluate(() => document.documentElement.classList.add("night"));
+	await page.emulateMedia({media: "print"});
+	const sizes = await cards.evaluateAll(els => els.map(el => {
+		const mm = px => Math.round(px / 96 * 254) / 10;
+		const box = el.getBoundingClientRect();
+		const body = el.querySelector(".spell-card__body");
+		const texts = [...el.querySelectorAll("*")].map(x => getComputedStyle(x));
+		return {
+			size: [mm(box.width), mm(box.height)],
+			over: Math.max(0, Math.round(body.firstChild.getBoundingClientRect().height - body.getBoundingClientRect().height), body.scrollWidth - body.clientWidth),
+			small: texts.some(s => parseFloat(s.fontSize) < 6.5 / 72 * 96 - .01),
+			colors: [...new Set([getComputedStyle(el).backgroundColor, ...texts.map(s => s.color)])],
+		};
+	}));
+	for (const s of sizes) expect(s).toEqual({size: [63, 88], over: 0, small: false, colors: ["rgb(255, 255, 255)", "rgb(0, 0, 0)"]});
+	expect(await page.evaluate(() => [getComputedStyle(document.documentElement), getComputedStyle(document.body)].map(s => s.backgroundColor))).toEqual(["rgb(255, 255, 255)", "rgb(255, 255, 255)"]);
+	expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("light");
+	for (const format of ["A4", "Letter"]) {
+		const pdf = (await page.pdf({format})).toString("latin1");
+		expect(pdf.match(/\/Type\s*\/Page\b/g), format).toHaveLength(Math.ceil((n + 2) / 9));
+	}
+	await page.emulateMedia({media: null});
+
+	// The choice is only for this print. No spell at all gives no card.
+	for (const name of [/^Blur Test/, /^Bolt/, /^Leap/]) await page.getByRole("checkbox", {name}).uncheck();
+	await expect(count).toHaveText("Choose at least one spell.");
+	await expect(cards).toHaveCount(0);
+	await page.reload();
+	await expect(page.getByTestId("print-spells")).toBeVisible();
+	await openCards();
+	await expect(cards.locator("h3")).toHaveText(["Spark", "Blur Test"]);
+
+	// A character without spells has no choice.
+	await importCharacter({...priestCharacter("Cardless Fighter"), subclasses: {}, pools: {}, inventory: [], levels: [{class: "fighter|tst", hp: null}]});
+	await page.goto(page.url().replace(/\/sheet.*$/, "/print"));
+	await expect(page.locator(".print-page").first()).toBeVisible();
+	await expect(page.getByRole("button", {name: "Spell cards", exact: true})).toHaveCount(0);
 });
 
 test("spells: Cast spends the chosen slot, asks before it ends a concentration, and shows the dice", async () => {

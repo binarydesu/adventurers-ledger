@@ -2436,6 +2436,16 @@ export default {
 	"sheet.resRecharge": "Recharge",
 
 	// PDF export of the sheet
+	"cards.what": "What to print",
+	"cards.view.sheet": "Sheet",
+	"cards.view.cards": "Spell cards",
+	"cards.print": "Print",
+	"cards.count": "Cards: {cards} · Pages: {pages}",
+	"cards.none": "Choose at least one spell.",
+	"cards.busy": "Making the cards...",
+	"cards.choose": "Spells for the cards",
+	"cards.all": "Select all",
+	"cards.hint": "Each card has the size of a trading card (63 x 88 mm). Print them at 100 %, on A4 or Letter in portrait, and cut along the lines. The app does not store this choice.",
 	"pdf.download": "Download PDF",
 	"pdf.official.button": "Official sheet…",
 	"pdf.official.title": "Official character sheet",

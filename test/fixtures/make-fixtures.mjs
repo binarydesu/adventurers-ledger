@@ -4,7 +4,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import {druid2014, druidFeatures, companionMonsters} from "./companion-fixtures.mjs";
-import {priest, priestSubclass, priestFeatures, priestSubclassFeatures, priestSpells, spellItems} from "./spell-fixtures.mjs";
+import {priest, priestSubclass, priestFeatures, priestSubclassFeatures, priestSpells, spellItems, longSpell} from "./spell-fixtures.mjs";
 import {scrollItems} from "./scroll-fixtures.mjs";
 
 const FULL_SLOTS = [
@@ -114,7 +114,7 @@ export function fixtureFiles () {
 	const spell = (name, level, school, extra = {}) => ({name, source: "TST", level, school, time: [{number: 1, unit: "action"}], range: {type: "point", distance: {type: "feet", amount: 60}}, components: {v: true, s: true}, duration: [{type: "instant"}], entries: [`Test spell ${name}.`], classes: {fromClassList: [{name: "Wizard", source: "TST"}]}, ...extra});
 	files["spells/spells-tst.json"] = {spell: [
 		spell("Spark", 0, "V", {spellAttack: ["R"], entries: ["Test spell Spark. It deals {@damage 1d10} fire damage."], scalingLevelDice: {label: "fire damage", scaling: {1: "1d10", 3: "2d10"}}}), spell("Glimmer", 0, "I"), spell("Chill", 0, "N"), spell("Mend Bit", 0, "T"),
-		spell("Bolt", 1, "V"), spell("Shield Wall", 1, "A"), spell("Veil", 1, "I"), spell("Sleepiness", 1, "E"), spell("Leap", 1, "T"),
+		spell("Bolt", 1, "V"), spell("Shield Wall", 1, "A"), spell("Veil", 1, "I"), spell("Sleepiness", 1, "E"), spell("Leap", 1, "T", longSpell),
 		spell("Burst", 2, "V", {savingThrow: ["dexterity"], entries: ["Test spell Burst. Each target takes {@damage 3d6} fire damage."], entriesHigherLevel: [{type: "entries", name: "Higher Test", entries: ["The damage increases by {@scaledamage 3d6|2-9|1d6}."]}]}), spell("Blur Test", 2, "I", {duration: [{type: "timed", duration: {type: "minute", amount: 1}, concentration: true}]}), spell("Fireflies", 3, "V"),
 		// Enough first-level spells for the filter list (more than 12 options).
 		...Array.from({length: 10}, (_, i) => spell(`Practice Spell ${String.fromCharCode(65 + i)}`, 1, "CDEAVITN"[i % 8], i % 3 === 0 ? {meta: {ritual: true}} : {})),
