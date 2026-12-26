@@ -2343,9 +2343,24 @@ test("initiative: the name of a monster opens its stat block for the DM", async 
 		await page.reload();
 		await nameOf("Moss Lurker").click();
 		await expect(dialog).toContainText("The data has no entry for this monster.");
+		await expect(dialog.getByRole("heading", {name: "Moss Lurker"})).toBeVisible();
+		await expect(dialog.getByRole("button", {name: "Try again"})).toHaveCount(0);
 		await page.keyboard.press("Escape");
 		await expect(nameOf("Moss Lurker")).toBeFocused();
+		// Without a connection, the monster is not missing. The stat block comes when the connection is back.
+		await page.context().setOffline(true);
+		await nameOf("Test Goblin").click();
+		await expect(dialog.getByRole("alert")).toContainText("The stat block did not load.");
+		await expect(dialog.getByRole("heading", {name: "Test Goblin"})).toBeVisible();
+		await dialog.getByRole("button", {name: "Try again"}).click();
+		await expect(dialog.getByRole("alert")).toContainText("The stat block did not load.");
+		await page.context().setOffline(false);
+		await dialog.getByRole("button", {name: "Try again"}).click();
+		await expect(dialog.locator(".stats__name")).toContainText("Test Goblin");
+		await expect(dialog.getByRole("alert")).toHaveCount(0);
+		await page.keyboard.press("Escape");
 	} finally {
+		await page.context().setOffline(false);
 		await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers});
 		await page.request.delete(`/api/parties/${party.id}`, {headers});
 	}
@@ -2714,6 +2729,17 @@ test("encounters: suggest monsters, read the difficulty, keep loot, and send the
 	await expect(goblin.locator(".enc-count b")).toHaveText("3");
 	await expect(card.locator(".loot__head")).toContainText("Monsters: 3");
 	await expect(card.locator(".loot__head .pill")).toBeVisible();
+	// The stat block of a monster in the plan, first with a server that is busy.
+	const busy = route => route.fulfill({status: 503, json: {error: "data_unavailable", message: "Data is still loading"}});
+	await page.route("**/api/data/monster?*", busy);
+	await page.reload();
+	await goblin.getByRole("button", {name: "Test Goblin", exact: true}).click();
+	const stat = page.getByRole("dialog", {name: "Test Goblin"});
+	await expect(stat).toContainText("The stat block did not load.");
+	await page.unroute("**/api/data/monster?*", busy);
+	await stat.getByRole("button", {name: "Try again"}).click();
+	await expect(stat).toContainText("Only you see the rolls from this stat block.");
+	await page.keyboard.press("Escape");
 	await expect(card.getByText("Benchmark: the challenge ratings add up to 0.75.")).toBeVisible();
 
 	// A guest makes the group stronger, and an idea goes into the note.
@@ -3181,6 +3207,26 @@ test("companions: add from the monster browser, hit points, full entry, and they
 	await page.getByRole("tab", {name: "Companions"}).click();
 	await expect(page.getByTestId("companion-card").getByLabel("Name of the companion")).toHaveValue("Poe");
 	await expect(page.getByTestId("companion-card").getByLabel("Current: Poe")).toHaveValue("0");
+
+	// A server that is busy: the card and the dialog offer a new try, and do not say that the monster is missing.
+	const busy = route => route.fulfill({status: 503, json: {error: "data_unavailable", message: "Data is still loading"}});
+	await page.route("**/api/data/monster?*", busy);
+	try {
+		await page.reload();
+		await page.getByRole("tab", {name: "Companions"}).click();
+		await expect(card).toContainText("The stat block did not load.");
+		await card.getByRole("button", {name: "Full entry"}).click();
+		const dialog = page.getByRole("dialog", {name: "Poe"});
+		await expect(dialog).toContainText("The stat block did not load.");
+		await page.unroute("**/api/data/monster?*", busy);
+		await dialog.getByRole("button", {name: "Try again"}).click();
+		await expect(dialog).toContainText("Sharp Nose");
+		await page.keyboard.press("Escape");
+		await card.getByRole("button", {name: "Try again"}).click();
+		await expect(card).toContainText("Beak");
+	} finally {
+		await page.unroute("**/api/data/monster?*", busy);
+	}
 });
 
 test("spells: C starts and ends concentration with feedback, and the properties have their own column", async () => {

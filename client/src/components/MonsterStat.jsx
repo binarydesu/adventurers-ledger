@@ -12,6 +12,9 @@ import {ABILITIES, abilityMod, displayName} from "@shared/util.js";
 
 const statCache = new Map();
 
+/** Whether the server says that the data has no such monster. A proxy can answer 404 too, but without this code. */
+const isMissing = e => e.status === 404 && e.code === "not_found";
+
 function loadStat (k) {
 	if (!statCache.has(k)) {
 		statCache.set(k, get(`/api/data/monster?k=${encodeURIComponent(k)}`).then(r => r.monster).catch(e => {
@@ -22,18 +25,33 @@ function loadStat (k) {
 	return statCache.get(k);
 }
 
-/** The stat block of the monster with this key: {stat, error}. Both are null while it loads. */
+const LOADING = {k: null, stat: null, error: null};
+
+/**
+ * The stat block of the monster with this key: {stat, error, retry}. `error` is "missing" when the data has no such
+ * monster, and "failed" when the stat block did not load, for example without a connection. `retry` then loads it again.
+ */
 export function useMonsterStat (k) {
-	const [res, setRes] = useState({k: null, stat: null, error: null});
+	const [res, setRes] = useState(LOADING);
+	const [attempt, setAttempt] = useState(0);
 	useEffect(() => {
 		if (!k) return undefined;
 		let live = true;
-		loadStat(k).then(stat => live && setRes({k, stat, error: null})).catch(e => live && setRes({k, stat: null, error: e.message}));
+		setRes(LOADING);
+		loadStat(k).then(stat => live && setRes({k, stat, error: null})).catch(e => live && setRes({k, stat: null, error: isMissing(e) ? "missing" : "failed"}));
 		return () => {
 			live = false;
 		};
-	}, [k]);
-	return res.k === k ? res : {stat: null, error: null};
+	}, [k, attempt]);
+	const {stat, error} = res.k === k ? res : LOADING;
+	return {stat, error, retry: () => setAttempt(n => n + 1)};
+}
+
+/** Why there is no stat block. Only a monster that the data does not have is missing. */
+export function NoStat ({error, retry}) {
+	const t = useT();
+	if (error === "missing") return <div className="alert alert-danger" role="alert">{t("comp.notFound")}</div>;
+	return <div className="alert alert-danger" role="alert">{t("comp.notLoaded")} <button type="button" className="btn btn-sm" onClick={retry}>{t("common.retry")}</button></div>;
 }
 
 export const SIGN = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
@@ -100,14 +118,15 @@ export function useStatRolls () {
 export function MonsterEntry ({k, forDm = false}) {
 	const t = useT();
 	const [secret, line] = useStatRolls();
-	const {stat, error} = useMonsterStat(k);
-	return error ? <div className="alert alert-danger">{t("comp.notFound")}</div> : stat ? <>{forDm ? line : null}<MonsterView stat={stat} secret={forDm && secret} t={t} /></> : <p className="muted">{t("common.loading")}</p>;
+	const {stat, error, retry} = useMonsterStat(k);
+	return error ? <NoStat error={error} retry={retry} /> : stat ? <>{forDm ? line : null}<MonsterView stat={stat} secret={forDm && secret} t={t} /></> : <p className="muted">{t("common.loading")}</p>;
 }
 
-export function MonsterModal ({k, forDm, onClose}) {
+/** `name` is the name of the monster in the list that the user came from. It is the title. */
+export function MonsterModal ({k, name, forDm, onClose}) {
 	const t = useT();
 	const {stat} = useMonsterStat(k);
-	return <Modal title={stat?.name || t("comp.fullEntry")} onClose={onClose} wide>
+	return <Modal title={name || stat?.name || t("comp.fullEntry")} onClose={onClose} wide>
 		<MonsterEntry k={k} forDm={forDm} />
 	</Modal>;
 }

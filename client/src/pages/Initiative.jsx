@@ -55,7 +55,7 @@ function nextOpenField (from) {
 	next?.focus();
 }
 
-/** `onRead(key)` opens the stat block of a monster. A monster that the DM typed has no key. */
+/** `onRead(combatant)` opens the stat block of a monster. A monster that the DM typed has no key. */
 function CombatantRow ({c, i, init, party, member, change, onRead, t}) {
 	const running = isRunning(init);
 	const [open, setOpen] = useState(false); // a phone shows the tools of a row only on demand
@@ -77,7 +77,7 @@ function CombatantRow ({c, i, init, party, member, change, onRead, t}) {
 			<InitInput value={c.init} label={t("init.valueOf", {name: c.name})} onCommit={setValue} onNext={nextOpenField} />
 			<button type="button" className="btn init-die" aria-label={t("init.rollFor", {name: c.name})} title={t("init.rollFor", {name: c.name})} onClick={() => setValue(rollInit(bonus))}><DieIcon /></button>
 		</span>
-		<span className="init-row__who"><Token path={c.token} /><span>{c.monsterKey ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => onRead(c.monsterKey)}><b>{c.name}</b> <span className="small muted" aria-hidden="true">ⓘ</span></button> : <b>{c.name}</b>}{c.kind === "pc" ? <span className="tag tag-optional">{t("init.player")}</span> : null}{c.hidden ? <span className="tag tag-off">{t("init.hidden")}</span> : null}
+		<span className="init-row__who"><Token path={c.token} /><span>{c.monsterKey ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => onRead(c)}><b>{c.name}</b> <span className="small muted" aria-hidden="true">ⓘ</span></button> : <b>{c.name}</b>}{c.kind === "pc" ? <span className="tag tag-optional">{t("init.player")}</span> : null}{c.hidden ? <span className="tag tag-off">{t("init.hidden")}</span> : null}
 			{facts.length ? <span className="small muted init-row__facts">{facts.join(" · ")}</span> : null}</span></span>
 		<button type="button" className="btn btn-sm init-row__more" aria-expanded={open} aria-label={t("init.more", {name: c.name})} onClick={() => setOpen(!open)}>{"⋯"}</button>
 		<span className="init-row__hp">{c.kind === "npc" ? <><HpField value={c.hp ?? ""} label={t("init.hpField", {name: c.name})} title={t("init.hpHint")} who={c.name} onApply={hp} />{c.hpMax == null ? null : <span className="small muted">/ {c.hpMax}</span>}</> : null}</span>
@@ -223,7 +223,7 @@ function DmTracker ({party, init, change, net, t}) {
 		</div></div>
 		{list.length ? <p className="small muted">{t("init.help")}</p> : null}
 		<AddPanels party={party} init={init} change={change} t={t} />
-		{reading ? <MonsterModal k={reading} forDm onClose={() => setReading(null)} /> : null}
+		{reading ? <MonsterModal k={reading.monsterKey} name={reading.name} forDm onClose={() => setReading(null)} /> : null}
 		{starting ? <Modal title={t("init.start")} onClose={() => setStarting(false)} footer={<>
 			<button type="button" className="btn" onClick={() => setStarting(false)}>{t("common.cancel")}</button>
 			<button type="button" className="btn" onClick={() => {

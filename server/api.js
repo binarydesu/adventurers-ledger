@@ -448,6 +448,7 @@ export function registerApi (router, deps) {
 		const user = requireUser(ctx);
 		limit(`monster:${user.id}`, 300, 60e3);
 		const k = String(ctx.url.searchParams.get("k") || "").slice(0, 200);
+		compiled(); // without data, nobody knows whether the monster is missing
 		const stat = k ? data.getMonsterStat(k) : null;
 		if (!stat) throw new HttpError(404, "not_found", "Monster not found");
 		sendJson(ctx.res, 200, {monster: stat});
