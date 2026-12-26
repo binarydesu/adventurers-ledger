@@ -10,6 +10,7 @@ import {FIELDS, templateFields} from "../../shared/sheet-template.js";
 import {readPdfForm} from "../../shared/pdf-form.js";
 import {longSpell} from "../fixtures/spell-fixtures.mjs";
 import {wordsOfEntries, wordsOfText} from "../spell-words.mjs";
+import {openPhone} from "../phone-pages.mjs";
 
 test.describe.configure({mode: "serial"});
 
@@ -3773,6 +3774,61 @@ test("NPCs: a spell goes into a text at the place of the cursor, and the stat bl
 	await npcs.getByRole("button", {name: "Delete Vess"}).click();
 	await page.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
 	await expect(npcs).toContainText("No NPCs yet");
+});
+
+test("sidekicks: the DM shares one on the page of the group, and a player on a phone reads it and changes its hit points", async ({browser}) => {
+	const call = (p, url, body, method = "POST") => p.evaluate(async ([u, b, m]) => (await fetch(u, {method: m, headers: {"Content-Type": "application/json", "X-Requested-With": "ledger"}, body: b && JSON.stringify(b)})).json(), [url, body, method]);
+	const signIn = async (p, username) => {
+		const {tempPassword} = await call(page, "/api/admin/users", {username});
+		await p.goto("/#/");
+		await call(p, "/api/login", {username, password: tempPassword});
+		await call(p, "/api/account/password", {current: tempPassword, next: `${username} has a long passphrase`});
+	};
+	const context = await browser.newContext();
+	const dm = await context.newPage();
+	const {page: p, check, done} = await openPhone(browser, 390);
+	await signIn(dm, "caravaneer");
+	await signIn(p, "passenger");
+	const {party} = await call(dm, "/api/parties", {name: "Caravan", ruleset: "2024"});
+	const {character} = await call(p, "/api/characters", {data: newCharacter({ruleset: "2024", name: "Pia Passenger"})});
+	await call(p, "/api/parties/join", {code: party.inviteCode, characterId: character.id});
+	await call(dm, "/api/npcs", {data: {
+		name: "Otto the Smuggler", playersName: "Quiet guide of the long and stony mountain road", note: "He sells the map", ac: [13], hp: {average: 20}, own: ["hp"], action: [{name: "Smuggler's Knife", entries: ["Otto the Smuggler rolls {@damage 1d6}."]}],
+		sidekick: {class: {key: "lantern bearer|hintbook", name: "Lantern Bearer"}, levels: [{hp: null}], parties: [{id: party.id}]},
+	}});
+	const cards = q => q.getByRole("region", {name: "Sidekicks"});
+	for (const q of [dm, p]) {
+		await q.goto(`/#/party/${party.id}`);
+		await q.reload();
+		await expect(q.locator(".party-head .live-dot, .crew-row").first()).toBeVisible();
+	}
+	const share = dm.getByLabel("Shared with: Otto the Smuggler");
+	await expect(share).toHaveValue("");
+	await expect(cards(p)).toHaveCount(0);
+	await expect(share.locator("option")).toHaveText(["Nobody", "All players", "passenger (Pia Passenger)"]);
+	await share.selectOption("passenger (Pia Passenger)");
+	const row = cards(p).locator(".crew-row");
+	await expect(row).toContainText("Quiet guide");
+	await expect(row).toContainText("Lantern Bearer, level 1");
+	await expect(p.getByLabel(/^Shared with/)).toHaveCount(0);
+	const [mine, theirs] = [p, dm].map(q => cards(q).getByRole("textbox"));
+	await mine.fill("-7");
+	await mine.press("Enter");
+	for (const field of [mine, theirs]) await expect(field).toHaveValue("13");
+	await cards(dm).getByRole("button", {name: "Heal: Otto the Smuggler"}).click();
+	for (const field of [mine, theirs]) await expect(field).toHaveValue("14");
+	await check("group, the card of a player");
+	await row.getByRole("button", {name: /: stat block$/}).click();
+	const stat = p.getByRole("dialog");
+	await expect(stat).toContainText("Quiet guide of the long and stony mountain road rolls 1d6");
+	await expect(p.locator("body")).not.toContainText(/Otto|Smuggler|sells the map/);
+	await check("the stat block of a player");
+	// The end of the sharing takes the card and the open stat block away.
+	await share.selectOption("Nobody");
+	await expect(stat).toHaveCount(0);
+	await expect(cards(p)).toHaveCount(0);
+	await done();
+	await context.close();
 });
 
 test("NPCs in a fight: the DM plans one and runs it, and the player sees only what the DM shows", async ({browser}) => {

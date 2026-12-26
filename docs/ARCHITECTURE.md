@@ -115,6 +115,11 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   without the class in the data. For a class that casts spells, a level also stores the numbers of cantrips, spells and slots,
   and the role with its ability and its spell lists. The list of the spells belongs to the sidekick and not to a level.
   `shared/npc-numbers.js` finds the texts with numbers that no such change touches.
+- `shared/sidekick-share.js` has what a party stores of a sidekick: whom the DM shares it with, and the hit points. Both
+  belong to the party, so a change of a player gives the NPC no new version. `playerCard` builds what a player gets, field
+  by field with `copyStat` of `shared/monster-stat.js`. The static edition reads the card with the same function again.
+  `server/sidekicks.js` asks for each answer and each live event who has access, and it stores the access nowhere else. A
+  new field of an NPC goes to no player until `copyStat` or the card names it.
 - Source policies (allow list or block list) and the ruleset (2014 or 2024) filter every option list.
 
 This separation makes the engine a candidate for reuse in other tools that read 5etools data.

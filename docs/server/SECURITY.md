@@ -42,7 +42,7 @@ The design assumes these actors:
 - A save of a character names each field. The server accepts only names from a fixed list. The DM of the party can change only fields of the play state, and gets the answer without the journal and the plan.
 - The party treasury changes only through the server. Only the DM edits it. A player claims for their own characters only. The server checks and applies a claim in one step, so two claims for the last item cannot both win. A claim that would break a character limit changes nothing.
 - Prepared loot and encounters are for the DM only. No other route and no live event sends them to a player.
-- An NPC and a roll table are for the user who made them. The app does not show them to another user or to an admin. The backup and the storage folder have them, so an admin can read them there.
+- An NPC and a roll table are for the user who made them. The app does not show them to another user or to an admin. A sidekick is different: the players with whom the DM shares it get its name for them, its picture, its values and its texts, and they change its hit points. They do not get the private note. Without a name for the players, they get the real name. The backup and the storage folder have them, so an admin can read them there.
 - Request bodies have size limits and a nesting limit. The server removes `__proto__`, `constructor` and `prototype` keys and validates every field.
 - `Object.prototype` is frozen at start-up. This stops prototype pollution even if a future bug allows a write.
 - Rate limits apply to the whole API, to sign-in, dice rolls, image requests and uploads.

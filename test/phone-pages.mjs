@@ -463,6 +463,17 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await npcs.getByRole("button", {name: `Give ${monster} level 6`}).click();
 		await check("sidekick, the next level from the list");
 		await levels.getByRole("button", {name: "Cancel"}).click();
+		// The card of the sidekick on the page "Group", with a player to share it with, and its stat block.
+		await page.goto(party);
+		const sidekicks = page.getByRole("region", {name: "Sidekicks"});
+		await sidekicks.getByLabel(`Shared with: ${monster}`).selectOption("All players");
+		await sidekicks.getByRole("button", {name: `Take damage: ${monster}`}).click();
+		await check("group, a sidekick");
+		await sidekicks.getByRole("button", {name: `${monster}: stat block`}).click();
+		await expect(page.getByRole("dialog").locator(".stats")).toBeVisible();
+		await check("group, the stat block of a sidekick");
+		await page.keyboard.press("Escape");
+		await page.goto(`${party}/prepare`);
 		await npcs.getByRole("button", {name: `Delete ${monster}`}).click(); // the next width starts without an NPC
 		await expect(page.getByRole("dialog")).toContainText("These encounters have it");
 		await check("delete an NPC");

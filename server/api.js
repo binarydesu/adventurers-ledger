@@ -25,6 +25,8 @@ import {registerTreasury} from "./treasury.js";
 import {registerLoot} from "./loot.js";
 import {registerEncounters} from "./encounters.js";
 import {registerNpcs} from "./npcs.js";
+import {endShares, registerSidekicks, sidekicksIn} from "./sidekicks.js";
+import {withoutPlayers} from "../shared/sidekick-share.js";
 import {moveToTrash, registerTrash} from "./trash.js";
 import {PARTY_CONTENT} from "./backup-party.js";
 import {websiteOfSource, cleanWebsiteUrl} from "./website.js";
@@ -189,6 +191,7 @@ export function registerApi (router, deps) {
 	const publishCharacter = doc => {
 		if (doc.partyId) live.publish(doc.partyId, "character", {id: doc.id, name: doc.data.name, summary: doc.summary, state: doc.data.state, look: lookOf(doc.data), level: doc.data.levels.length, version: doc.version});
 	};
+	const sidekicks = sidekicksIn(deps);
 	const usernameOf = id => auth.findUser(id)?.username || "?";
 
 	// ============================================================================================
@@ -618,7 +621,10 @@ export function registerApi (router, deps) {
 		const party = doc.partyId ? store.parties.get(doc.partyId) : null;
 		// No `await` before the character is gone from the list: a second request must not find it.
 		const kept = ctx.url.searchParams.get("final") === "1" ? null : moveToTrash(store, "character", doc.ownerId, {...doc, partyId: null});
-		if (party) party.members = party.members.filter(m => m.characterId !== doc.id);
+		if (party) {
+			party.members = party.members.filter(m => m.characterId !== doc.id);
+			endShares(party, doc.ownerId);
+		}
 		await Promise.all([store.characters.delete(doc.id, {after: kept}), party ? store.parties.put(party) : null]);
 		if (party) live.publish(party.id, "party", {reload: true});
 		sendJson(ctx.res, 200, {ok: true});
@@ -759,6 +765,7 @@ export function registerApi (router, deps) {
 		for (const userId of new Set(party.members.map(m => m.userId))) live.kick(party.id, userId);
 		// The invite, the keys of the players, the fight and the dice log do not go to the trash.
 		const doc = Object.fromEntries(["id", "name", "ruleset", "sourcePolicy", "createdAt", ...PARTY_CONTENT].filter(k => party[k] !== undefined).map(k => [k, party[k]]));
+		if (doc.sidekicks) doc.sidekicks = withoutPlayers(doc.sidekicks);
 		const kept = moveToTrash(store, "party", party.dmId, doc);
 		await Promise.all([...freed.map(c => store.characters.put(c)), store.parties.delete(party.id, {after: kept})]);
 		sendJson(ctx.res, 200, {ok: true});
@@ -813,6 +820,7 @@ export function registerApi (router, deps) {
 		if (!member) throw new HttpError(404, "not_found", "Character not in party");
 		if (role !== "dm" && member.userId !== ctx.user.id) throw new HttpError(403, "forbidden", "Not allowed");
 		party.members = party.members.filter(m => m !== member);
+		endShares(party, member.userId);
 		const c = store.characters.get(member.characterId);
 		if (c) {
 			c.partyId = null;
@@ -1195,7 +1203,8 @@ export function registerApi (router, deps) {
 	registerTreasury(router, deps, {requireUser, getParty, limit, publishCharacter, setData});
 	registerLoot(router, deps, {requireUser, getParty, limit});
 	registerEncounters(router, deps, {requireUser, getParty, limit});
-	registerNpcs(router, deps, {requireUser, limit});
+	const follow = registerSidekicks(router, deps, {getParty, limit, sidekicks});
+	registerNpcs(router, deps, {requireUser, limit, follow});
 	registerBackupApi(router, deps);
 	registerTrash(router, deps, {requireUser, limit, kinds: new Map([
 		["character", {

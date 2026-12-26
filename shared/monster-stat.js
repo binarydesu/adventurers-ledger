@@ -212,3 +212,36 @@ export function buildMonsterStat (m, k, {entryChars = STAT_LIMITS.entryChars} = 
 		legendary: legendaryRaw,
 	};
 }
+
+/** The same texts inside of entries, each changed by `word`. The kind of an entry and the look of a list are no texts. */
+function wordEntries (node, word) {
+	if (typeof node === "string") return word(node);
+	if (Array.isArray(node)) return node.map(x => wordEntries(x, word));
+	if (!isObj(node)) return node;
+	return Object.fromEntries(Object.entries(node).filter(([key, v]) => key !== "style" || /^list-[a-z-]{1,40}$/.test(v)).map(([key, v]) => [key, key === "type" || key === "style" ? v : wordEntries(v, word)]));
+}
+
+/**
+ * A stat block for somebody who may not trust it, or who may not get all of it: a new one from the known fields of `stat`,
+ * each with its type and its limit. A field that this list does not name stays out. `word` changes each line, and `inText`
+ * changes each text and each name of the traits and actions.
+ */
+export function copyStat (stat, {word = x => x, inText = word, entryChars = STAT_LIMITS.entryChars} = {}) {
+	if (!isObj(stat) || typeof stat.name !== "string") return null;
+	const budget = {chars: entryChars};
+	const line = (key, max) => word(text(stat[key], max));
+	const orNull = (key, max) => (typeof stat[key] === "string" ? line(key, max) : null);
+	const rows = list => (Array.isArray(list) ? list : []).slice(0, 20).filter(x => Array.isArray(x) && typeof x[0] === "string" && typeof x[1] === "string").map(([k, v]) => [word(text(k, 30)), word(text(v, 20))]);
+	const section = key => cleanSection(stat[key], budget).map(x => ({name: inText(x.name), entries: wordEntries(x.entries, inText)}));
+	const {sidekick} = stat;
+	return {
+		k: null, name: line("name", 120), source: "", size: line("size", 60), type: line("type", 100), cr: orNull("cr", 8), crNum: crToNumber(text(stat.cr, 8)),
+		ac: num(stat.ac, 0, 99), acText: line("acText", 200), hp: num(stat.hp, 0, 99999), hpFormula: orNull("hpFormula", 40), hpSpecial: orNull("hpSpecial", 100), initiative: num(stat.initiative, -20, 99),
+		speed: {...Object.fromEntries(MOVES.map(k => [k, moveValue(stat.speed?.[k])])), hover: stat.speed?.hover === true}, speedText: line("speedText", 200),
+		abil: ABILITIES.map((_, i) => num(stat.abil?.[i], 0, 99) ?? 10), saves: rows(stat.saves), skills: rows(stat.skills),
+		senses: line("senses", 2100), passive: num(stat.passive, 0, 99), languages: line("languages", 3100),
+		resist: line("resist", 400), immune: line("immune", 400), vulnerable: line("vulnerable", 400), conditionImmune: line("conditionImmune", 400),
+		traits: section("traits"), actions: section("actions"), bonus: section("bonus"), reactions: section("reactions"), legendary: section("legendary"),
+		...(isObj(sidekick) ? {sidekick: {name: word(text(sidekick.name, 120)), level: num(sidekick.level, 1, 20) ?? 1}} : {}),
+	};
+}
