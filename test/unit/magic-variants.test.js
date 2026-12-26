@@ -87,6 +87,26 @@ test("a copy of an unknown variant gives a note, and a copy of itself does not s
 	for (const key of loop.idx.magicvariants.keys()) assert.equal(typeof dagger(loop.idx, key).name, "string", key);
 });
 
+/* The text. */
+
+test("the text of a variant has the name of the base item and the damage type as words", async () => {
+	const text = async (entries, base = "dagger|tst", inherits = {}) => {
+		const {idx} = await load([variant("+1 Weapon", {bonusWeapon: "+1", entries, ...inherits})], [], {more: {baseitem: [{name: "Iron Arrow", source: "HB", type: "A", weapon: true, rarity: "none"}, {name: "Odd Club", source: "HB", type: "M", weapon: true, dmgType: "constructor"}]}});
+		return resolveItem(idx, {variant: "+1 weapon|tst", base}).entries;
+	};
+	assert.deepEqual(await text(["{=baseName/at} {=baseName/l} of light.", "One of {=baseName/a} {@i {=baseName/l}s} with {=bonusWeapon}, {=baseName}, {=baseName/u}."], "iron arrow|hb"),
+		["An iron arrow of light.", "One of an {@i iron arrows} with +1, Iron Arrow, IRON ARROW."]);
+	assert.deepEqual(await text(["{=baseName/at} {=baseName/l} deals 7 {=dmgType} damage."]), ["A dagger deals 7 piercing damage."]);
+	// The text below a heading has placeholders too.
+	assert.deepEqual(await text([{type: "entries", name: "{=baseName}", entries: ["Deals {=dmgType}."]}]), [{type: "entries", name: "Dagger", entries: ["Deals piercing."]}]);
+	// Ammunition has no damage type, and homebrew can have a wrong placeholder. Nothing of it stays in the text.
+	assert.deepEqual(await text(["Takes 7 {=dmgType} damage."], "iron arrow|hb"), ["Takes 7 damage."]);
+	assert.deepEqual(await text(["A {=constructor} b {=__proto__/l} c {=property} d {=} e {=/} f {=nothing/a} g."]), ["A b c d e f g."]);
+	assert.deepEqual(await text(["{=baseName/zl?}", 7, {a: null}]), ["dagger", 7, {a: null}]);
+	assert.deepEqual(await text(["{=dmgType}"], "odd club|hb"), ["constructor"]);
+	assert.deepEqual(await text([], undefined, {entries: "{=baseName/l}"}), ["dagger"]);
+});
+
 /* Fields that change a value of the base item. */
 
 const armor = (inherits, more) => variant("Doubled Armor", {namePrefix: "", ...inherits}, {requires: [{armor: true}], ...more});

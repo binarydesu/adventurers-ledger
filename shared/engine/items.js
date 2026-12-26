@@ -4,6 +4,7 @@ import {getAnyItem} from "./data-index.js";
 import {entKey, DMG_TYPE_CODES, stripTags} from "../util.js";
 import {ITEM_NAME_MAX, cleanWeight} from "./own-items.js";
 import {readFormula} from "./item-formula.js";
+import {fillPlaceholders} from "./item-text.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -107,7 +108,7 @@ function dataItem (idx, entry) {
 		merged._variantKey = lc(entry.variant);
 		// What the data check found in the variant goes to the sheet, as for an item.
 		if (variant._check) merged._check = [...(base._check || []), ...variant._check];
-		merged.entries = [...(base.entries || []), ...(inh.entries || []).map(e => (typeof e === "string" ? e.replace(/\{=(\w+)\}/g, (m, k) => String(merged[k] ?? m)) : e))];
+		merged.entries = [...(base.entries || []), ...[fillPlaceholders(inh.entries || [], {...merged, baseName: base.name, dmgType: damageTypeName(merged.dmgType)})].flat()];
 		applyChanges(merged, inh);
 		return merged;
 	}

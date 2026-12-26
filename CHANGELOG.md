@@ -49,6 +49,7 @@
 - The app reports a part of the starting equipment that it does not know. Before, it left this part out without a message.
 - On a very narrow phone, all buttons of the bar at the bottom are in view.
 - In the step "Ability scores", the field for the dice, the button "Roll all six" and the results are on one line.
+- The text of a magic item such as an Arrow of Slaying has the name of the base item, and a Vicious weapon has its damage type as a word.
 
 ## 0.8.0 (2026-12-26)
 
