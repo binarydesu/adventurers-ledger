@@ -24,7 +24,6 @@ for good". The app removes a character from the trash after 30 days.
 
 1. Are 30 days right?
 2. Do the backups hold the trash? Recommendation: no.
-3. Does a player who deletes the own account also delete the trash? It must, so a test covers it.
 
 **Start:** The route `DELETE /api/characters/:id` in `server/api.js`, `client/src/pages/Roster.jsx`,
 `client/src/backend/static/ledger.js`, `server/backup.js`.
