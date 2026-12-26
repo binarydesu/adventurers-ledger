@@ -354,6 +354,25 @@ test("party: the DM shows a secret roll later, and it stands in the log with its
 	}
 });
 
+test("party: a roll on a table has the text of the line with the result", async () => {
+	const at = `/api/parties/${party.id}`;
+	const send = async (client, more) => (await client.req("POST", `${at}/rolls`, {body: {expression: "1d4", label: "Test Finds", ...more}})).data.roll;
+	const lines = [{min: 1, max: 2, text: "A lamp"}, {min: 3, max: 4, text: `A map\u202e ${"of a long way ".repeat(40)}`}];
+	for (let i = 0; i < 12; i++) {
+		const {text, result} = await send(bob, {lines});
+		if (result.total < 3) assert.equal(text, "A lamp");
+		else assert.ok(text.startsWith("A map of a long way") && text.length <= 300 && text.endsWith("…"), text);
+	}
+	assert.match((await bob.req("GET", `${at}/log`)).data.log.at(-1).text, /^A (lamp|map)/);
+	for (const broken of [undefined, "x", 5, {}, [null, 3], [{min: 1, max: 4}], [{min: 1, max: 4, text: {a: 1}}], [{min: 7, max: 9, text: "no"}]]) assert.equal((await send(bob, {lines: broken})).text, null, JSON.stringify(broken));
+	// The largest table goes through, and the text of a secret roll stays with the DM.
+	const large = Array.from({length: 200}, (_, i) => ({min: i + 1, max: i + 1, text: "ä".repeat(300)}));
+	assert.equal((await send(alice, {expression: "1d200", lines: large})).text.length, 300);
+	const secret = await send(alice, {secret: true, lines: [{min: 1, max: 4, text: "The hidden door"}]});
+	assert.equal(secret.text, "The hidden door");
+	assert.doesNotMatch(JSON.stringify((await bob.req("GET", `${at}/log`)).data), /hidden door/);
+});
+
 test("homebrew uploads are validated and cannot shadow official sources", async () => {
 	const plain = {_meta: {sources: [{json: "PlainBrew"}]}, feat: [{name: "Plain", source: "PlainBrew", entries: ["x"]}]};
 	assert.equal((await bob.req("POST", "/api/homebrew", {body: {json: JSON.stringify(plain)}})).status, 403, "only admins upload by default");

@@ -5,6 +5,7 @@ import {get, post, storage} from "./api.js";
 import {IN_SITE} from "./edition.js";
 import {createIndex} from "@shared/engine/data-index.js";
 import {rollDice} from "@shared/dice.js";
+import {lineText} from "@shared/roll-table.js";
 import {readRolls, saveRolls} from "./dice-store.js";
 import {withRoll} from "./roll-log.js";
 import {useT} from "../i18n/index.js";
@@ -114,18 +115,19 @@ export function AppProvider ({children}) {
 
 	/**
 	 * Roll dice: shared to the party log when a party target is set, otherwise local only. With `secret`, only the DM of
-	 * the party sees the roll, also when the switch is off. The server ignores this for a player.
+	 * the party sees the roll, also when the switch is off. The server ignores this for a player. `lines` are the lines of
+	 * a roll table, [{min, max, text}]: the text of the one with the result is then the `text` of the roll.
 	 */
-	const roll = useCallback(async ({expression, label, kind = "other", mode = "normal", secret = false}) => {
+	const roll = useCallback(async ({expression, label, kind = "other", mode = "normal", secret = false, lines}) => {
 		const target = rollTarget.current;
 		try {
 			let entry;
 			if (target?.partyId) {
-				const res = await post(`/api/parties/${target.partyId}/rolls`, {expression, label, kind, mode, characterId: target.characterId || undefined, secret: secret || secretIn.includes(target.partyId)});
+				const res = await post(`/api/parties/${target.partyId}/rolls`, {expression, label, kind, mode, characterId: target.characterId || undefined, secret: secret || secretIn.includes(target.partyId), lines});
 				entry = {...res.roll, partyId: target.partyId};
 			} else {
 				const result = rollDice(expression, {mode});
-				entry = {id: `local-${Date.now()}-${Math.random()}`, at: new Date().toISOString(), label, kind, result, characterName: target?.characterName || null, local: true};
+				entry = {id: `local-${Date.now()}-${Math.random()}`, at: new Date().toISOString(), label, text: lineText(lines, result.total), kind, result, characterName: target?.characterName || null, local: true};
 			}
 			setDiceLog(log => [entry, ...log.filter(e => e.id !== entry.id)].slice(0, 100));
 			// On small screens the log would cover the page: show the result as a short message instead. A dialog covers the

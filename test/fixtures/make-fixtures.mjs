@@ -15,7 +15,10 @@ const FULL_SLOTS = [
 	[4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1],
 ];
 const ALL = ["str", "dex", "con", "int", "wis", "cha"];
-const feature = (name, cls, src, level, text) => ({name, source: src, className: cls, classSource: src, level, entries: [text || `Test feature ${name}.`]});
+const feature = (name, cls, src, level, text, ...more) => ({name, source: src, className: cls, classSource: src, level, entries: [text || `Test feature ${name}.`, ...more]});
+/** A roll table, and a table with a die that the app cannot read. */
+const rollTable = {type: "table", caption: "Test Finds", colLabels: ["{@dice d4}", "Find"], rows: [["1-2", "A copper {@item test lantern|TST|lamp}"], [3, "A wet map"], [{type: "cell", roll: {exact: 4}}, "Nothing at all"]]};
+const noRollTable = {type: "table", caption: "Test Gaps", colLabels: ["d4", "Gap"], rows: [["1", "One"], ["3-4", "Three"]]};
 
 export const fighter = {
 	name: "Fighter", source: "TST", edition: "one", hd: {number: 1, faces: 10}, proficiency: ["str", "con"],
@@ -70,7 +73,7 @@ export function fixtureFiles () {
 		subclass: [{name: "Champion", shortName: "Champion", source: "TST", className: "Fighter", classSource: "TST", subclassFeatures: ["Champion|Fighter|TST|Champion|TST|3"]}, {name: "Spellblade", shortName: "Spellblade", source: "TST", className: "Fighter", classSource: "TST", subclassFeatures: [], additionalSpells: [{known: {3: [{choose: "level=1|class=Wizard"}]}, ability: "int"}]}],
 		classFeature: ["Second Wind", "Weapon Mastery", "Action Surge", "Fighter Subclass", "Ability Score Improvement", "Extra Attack"].map((n, i) => feature(n, "Fighter", "TST", [1, 1, 2, 3, 4, 5][i],
 			// One feature names its action, for the action list. Action Surge names none, so a player adds it by hand.
-			n === "Second Wind" ? "Test feature Second Wind. As a {@variantrule Bonus Action|XPHB}, you catch your breath." : undefined)),
+			n === "Second Wind" ? "Test feature Second Wind. As a {@variantrule Bonus Action|XPHB}, you catch your breath." : undefined, ...(n === "Extra Attack" ? [rollTable, noRollTable] : []))),
 		subclassFeature: [{name: "Champion", source: "TST", className: "Fighter", classSource: "TST", subclassShortName: "Champion", subclassSource: "TST", level: 3, entries: ["Test subclass.", {type: "refSubclassFeature", subclassFeature: "Improved Critical|Fighter|TST|Champion|TST|3"}]}, {name: "Improved Critical", source: "TST", className: "Fighter", classSource: "TST", subclassShortName: "Champion", subclassSource: "TST", level: 3, entries: ["Crit on 19."]}],
 	};
 	files["class/class-wizard.json"] = {class: [wizard], classFeature: ["Spellcasting", "Arcane Recovery", "Ability Score Improvement"].map((n, i) => feature(n, "Wizard", "TST", [1, 1, 4][i]))};

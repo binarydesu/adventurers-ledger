@@ -121,6 +121,25 @@ test("rolls: the game master shows a secret roll later, with its real time", asy
 	assert.deepEqual((await player.api("GET", `${base}/log`)).log.map(e => [e.label, e.at]), [["hidden", roll.at], ["open", later.at]]);
 });
 
+test("rolls: the text of a roll table comes to the player, also without the table", async t => {
+	const {gm, player, party, base} = await table(t);
+	const seen = [];
+	t.after(player.events(party.id, (name, data) => name === "roll" && seen.push(data), () => {}));
+	const lines = [{min: 1, max: 4, text: "A wet map"}];
+	await gm.api("POST", `${base}/rolls`, {expression: "1d4", label: "Finds", lines});
+	await until(() => seen.length, "the roll of the game master");
+	assert.deepEqual([seen[0].label, seen[0].text], ["Finds", "A wet map"]);
+	assert.equal((await player.api("POST", `${base}/rolls`, {expression: "1d4", lines})).roll.text, "A wet map");
+	await gm.api("POST", `${base}/rolls`, {expression: "1d4", secret: true, lines: [{min: 1, max: 4, text: "hidden"}]});
+	const {log} = await player.api("GET", `${base}/log`);
+	assert.deepEqual(log.map(e => e.text), ["A wet map", "A wet map"]);
+	assert.doesNotMatch(JSON.stringify([log, seen]), /hidden/);
+	await gm.api("POST", `/api/local/table/${party.id}`, {open: false});
+	await until(() => player.tables.state(party.id) === "offline", "the end of the connection");
+	const {roll} = await player.api("POST", `${base}/rolls`, {expression: "1d4", lines});
+	assert.deepEqual([roll.text, roll.local], ["A wet map", true]);
+});
+
 test("initiative: the key of a monster stays with the game master, also in a live update", async t => {
 	const {gm, player, base} = await table(t);
 	const seen = [];

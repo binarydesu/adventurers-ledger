@@ -4229,6 +4229,52 @@ test("spells and features: filter chips and the feature search", async () => {
 	await expect(page.getByText("No feature has")).toBeVisible();
 });
 
+test("roll tables: the die in the head rolls, marks the line, and the log has its text", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Table Rollers", ruleset: "2024"}})).json();
+	await page.setViewportSize({width: 390, height: 500});
+	try {
+		await importCharacter({
+			...newCharacter({ruleset: "2024", name: "Lucky Lou"}), species: {key: "testling|tst"}, levels: Array.from({length: 5}, () => ({class: "fighter|tst", hp: null})),
+		});
+		const joined = await page.request.post("/api/parties/join", {headers, data: {code: party.inviteCode, characterId: page.url().match(/\/c\/([^/]+)/)[1]}});
+		expect(joined.ok()).toBe(true);
+		await page.reload();
+		await page.getByRole("tab", {name: "Features"}).click();
+		await page.locator("details.feature", {hasText: "Test Finds"}).locator("summary").click();
+		// The app cannot read a table with a gap. It has no button, and looks as before.
+		const gaps = page.locator(".rd__table", {hasText: "Test Gaps"});
+		await expect(gaps).toBeVisible();
+		await expect(gaps.getByRole("button")).toHaveCount(0);
+		await expect(gaps.locator("th").first()).toHaveText("d4");
+		const finds = page.locator(".rd__table", {hasText: "Test Finds"});
+		const die = finds.getByRole("button", {name: "Roll d4: Test Finds"});
+		const seen = new Set();
+		for (let i = 0; i < 6; i++) {
+			const answer = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/rolls"));
+			await die.press("Enter");
+			const {roll} = await (await answer).json();
+			const [line, text] = roll.result.total < 3 ? ["1-2", "A copper lamp"] : roll.result.total === 3 ? ["3", "A wet map"] : ["4", "Nothing at all"];
+			expect([roll.label, roll.text]).toEqual(["Test Finds", text]);
+			const hit = finds.locator("tr[aria-current]");
+			await expect(hit).toHaveCount(1);
+			await expect(hit).toHaveText(line + text);
+			await expect(hit).toBeInViewport({ratio: 1});
+			await expect(page.getByRole("status").filter({hasText: `Result ${roll.result.total}: ${text}`})).toHaveCount(1);
+			await expect(die).toBeFocused();
+			seen.add(text);
+		}
+		await page.goto(`/#/party/${party.id}`);
+		const newest = page.locator(".roll-log__row").first();
+		await expect(newest).toContainText("Lucky Lou");
+		await expect(newest).toContainText("Test Finds");
+		await expect(newest.locator(".roll-log__text")).toHaveText([...seen].length === 1 ? [...seen][0] : /A copper lamp|A wet map|Nothing at all/);
+	} finally {
+		await page.setViewportSize({width: 1280, height: 720});
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+	}
+});
+
 test("custom resistances: added on the Modifiers tab, they change the damage, stand on paper, and go again", async () => {
 	await importCharacter({
 		...newCharacter({ruleset: "2024", name: "Hardy Hana"}), species: {key: "testling|tst"}, levels: [{class: "fighter|tst", hp: null}],

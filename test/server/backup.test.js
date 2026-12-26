@@ -116,7 +116,7 @@ before(async () => {
 	inviteCode = party.inviteCode;
 	assert.equal((await bob.req("POST", "/api/parties/join", {body: {code: inviteCode, characterId: bobChar.id}})).status, 200);
 	assert.equal((await alice.req("POST", "/api/parties/join", {body: {code: inviteCode, characterId: aliceChar.id}})).status, 200);
-	assert.equal((await alice.req("POST", `/api/parties/${party.id}/rolls`, {body: {expression: "1d20", characterId: aliceChar.id}})).status, 201);
+	assert.equal((await alice.req("POST", `/api/parties/${party.id}/rolls`, {body: {expression: "1d20", characterId: aliceChar.id, lines: [{min: 1, max: 20, text: "A line of a table"}]}})).status, 201);
 	const brew = {_meta: {sources: [{json: "BkBrew", full: "Backup Brew"}]}, feat: [{name: "Backup Feat", source: "BkBrew", entries: ["x"]}]};
 	brewId = (await admin.req("POST", "/api/homebrew", {body: {json: JSON.stringify(brew), name: "Backup Brew"}})).data.homebrew.id;
 	assert.equal((await admin.req("PUT", "/api/admin/content", {body: {mode: "blacklist", sources: ["UA2099"], entities: []}})).status, 202);
@@ -223,6 +223,7 @@ test("round trip: a restore brings back deleted and changed data and keeps every
 	// Data is back.
 	assert.equal((await alice.req("GET", `/api/characters/${aliceChar.id}`)).data.character.name, "Alice's Hero");
 	assert.equal((await alice.req("GET", `/api/parties/${party.id}`)).data.party.name, "The Test Party");
+	assert.equal((await alice.req("GET", `/api/parties/${party.id}/log`)).data.log.at(-1).text, "A line of a table");
 	assert.equal(app.store.parties.get(party.id).inviteCode, inviteCode, "the local invite code stays");
 	assert.deepEqual(app.store.settings.data.contentPolicy.sources, ["UA2099"]);
 	// The files on disk match memory (a fresh store reads the same documents).

@@ -33,6 +33,7 @@ All editions have the features on this page. What only one edition has is in its
 - Hit points with a typed field ("-5" damage, "+8" healing), temporary hit points, hit dice, death saves, rests.
 - A Constitution saving throw after damage during concentration. A wrong damage number can be corrected.
 - Attacks, resources, conditions and a dice roller. Click an ability, save, skill or initiative box to roll.
+- Roll on a table of the books with a click on the die in its head. The line with the result has a mark, and the dice log has its text.
 - Spells in tables by level, with concentration, ritual and material marks. The columns of all boxes line up.
 - A casting time column: Action, Bonus action, Reaction or a longer time.
 - A mark names each spell that comes from a species, a feat, a feature, a subclass or an item, and how you use it.

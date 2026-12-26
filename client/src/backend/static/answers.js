@@ -8,6 +8,7 @@ import {withoutPrivate} from "../../../../shared/character-fields.js";
 import {cleanCrest} from "../../../../shared/crest.js";
 import {readVariants} from "../../../../shared/variants.js";
 import {parseLeveling} from "../../../../shared/leveling.js";
+import {ROLL_TEXT_MAX} from "../../../../shared/roll-table.js";
 import {COINS, emptyCoins, parseEntry} from "../../../../shared/treasury.js";
 
 const MARK_RE = /^[0-9a-f]{32}$/;
@@ -78,7 +79,7 @@ export function readRoll (r) {
 	if (!isObj(r) || !isId(r.id) || total === null) return null;
 	const {result} = r;
 	return {
-		id: r.id, at: time(r.at), userId: text(r.userId, 64), username: text(r.username) || "?", characterId: isId(r.characterId) ? r.characterId : null, characterName: text(r.characterName), label: text(r.label), kind: oneOf(r.kind, ROLL_KINDS) || "other", secret: false,
+		id: r.id, at: time(r.at), userId: text(r.userId, 64), username: text(r.username) || "?", characterId: isId(r.characterId) ? r.characterId : null, characterName: text(r.characterName), label: text(r.label), text: text(r.text, ROLL_TEXT_MAX), kind: oneOf(r.kind, ROLL_KINDS) || "other", secret: false,
 		result: {expression: text(result.expression, 200) || "", mode: oneOf(result.mode, ["advantage", "disadvantage"]) || "normal", total, parts: each(result.parts, 20, readPart), natural: whole(result.natural, 1, 20)},
 	};
 }
