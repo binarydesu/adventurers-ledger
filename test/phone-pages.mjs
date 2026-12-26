@@ -315,6 +315,15 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await empty.getByLabel("Passive Perception", {exact: true}).fill("20");
 		await expect(empty).toContainText("3 values are overwritten");
 		await check("NPC, empty form with overwritten values");
+		await empty.getByLabel("Rules", {exact: true}).selectOption("2014"); // the test data has attacks only for these rules
+		await empty.getByRole("button", {name: "Change the challenge rating"}).click();
+		const rating = page.getByRole("dialog", {name: "Change the challenge rating"});
+		await expect(rating).toContainText("Choose a rating to see");
+		await check("NPC, challenge rating, before the choice");
+		await rating.getByLabel("New challenge rating").selectOption("17");
+		await expect(rating).toContainText("Usual at this rating");
+		await check("NPC, challenge rating of an empty form");
+		await rating.getByRole("button", {name: "Cancel"}).click();
 		await empty.getByRole("button", {name: "Close", exact: true}).last().click();
 		await page.getByRole("dialog", {name: "Discard the changes"}).getByRole("button", {name: "Discard the changes"}).click();
 		await npcs.getByRole("button", {name: "New NPC"}).click();
@@ -348,6 +357,13 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await expect(npc.getByText("An ability score must be a whole number")).toBeInViewport();
 		await check("NPC, wrong field");
 		await npc.getByLabel("STR", {exact: true}).fill("12");
+		await npc.getByLabel("Extra", {exact: true}).fill(", and the target makes a [DC 12] Strength saving throw or takes 7 [2d6] thunder damage.");
+		await npc.getByRole("button", {name: "Change the challenge rating"}).click();
+		await rating.getByLabel("New challenge rating").selectOption("0");
+		await expect(rating.getByRole("row", {name: /Scimitar.*: damage/})).toBeVisible();
+		await expect(rating).toContainText("The other numbers in these texts do not change");
+		await check("NPC, challenge rating with old and new values");
+		await rating.getByRole("button", {name: "Cancel"}).click();
 		await npc.getByRole("button", {name: "Stat block"}).click();
 		await expect(npc.locator(".stats")).toContainText("Nimbleness");
 		await check("NPC, stat block");

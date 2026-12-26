@@ -10,6 +10,7 @@ import {entKey, deepClone, crToNumber} from "../../shared/util.js";
 import {BrewImages} from "./brew-images.js";
 import {buildMonsterStat, initiativeBonus, monsterListAnswer, speedNumbers} from "./monster-stat.js";
 import {buildGameTables, levelXp} from "./game-tables.js";
+import {monsterAverages} from "./monster-averages.js";
 import {missingCoreValues} from "../../shared/engine/core-values.js";
 import {checkData, plainName} from "../../shared/engine/data-check.js";
 import {sourceOf} from "../../shared/engine/data-index.js";
@@ -688,6 +689,11 @@ export async function buildCompendium (loader, brews = [], log = () => {}, {onPh
 		gameTables = buildGameTables({xdmg: bookXdmg, dmg: bookDmg, xmm: bookXmm, loot, itemGroups: raw.itemGroup}, {...policy, blocks: (kind, e) => policy.blocks(kind, e) || (kind === "item" && blockedItems.has(idNameSource(e)))});
 	} catch (e) {
 		warnings.push(`Encounter and loot tables not loaded: ${e.message}`);
+	}
+	try {
+		gameTables = {...gameTables, monsterAverages: monsterAverages(monsterStats, sources)};
+	} catch (e) {
+		warnings.push(`Averages of the monsters not computed: ${e.message}`);
 	}
 	gameTables = precompressed(JSON.stringify({tables: gameTables}));
 
