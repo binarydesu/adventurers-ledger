@@ -4623,6 +4623,29 @@ test("actions: standard actions, quick spells with their cast button, spells of 
 	await page.setViewportSize({width: 1280, height: 720});
 });
 
+test("actions: the own uses of a row have their name beside a shared pool", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const option = {name: "Mind Shove", source: "TwoUse", featureType: ["OTH"], entries: ["As an action, you shove with your mind. Without a use, you can expend a Psionic Energy Die."]};
+	const json = JSON.stringify({_meta: {sources: [{json: "TwoUse", abbreviation: "TWU", full: "Two Uses"}], edition: "one"}, optionalfeature: [option]});
+	const res = await page.request.post("/api/homebrew", {headers, data: {json, name: "Two Uses"}});
+	expect(res.status()).toBe(201);
+	const {id} = (await res.json()).homebrew;
+	try {
+		await page.goto("/#/");
+		await page.reload();
+		const own = (id, name, max) => ({id, name, max, recharge: "long"});
+		await importCharacter({...newCharacter({ruleset: "2024", name: "Mind Shover"}), levels: [{class: "fighter|tst", hp: 10}], pools: {"extra:options": ["mind shove|twouse"]}, customResources: [own("psi", "Psionic Energy Dice", 4), own("own", "Mind Shove", 1)]});
+		await page.getByRole("tab", {name: "Main"}).click();
+		const names = name => page.locator(".actions-panel .action-cols__row", {hasText: name}).locator(".action-use > .muted");
+		await expect(names("Mind Shove")).toHaveText(["Psionic Energy Dice", "Mind Shove"]);
+		// The only counter of a row needs no name.
+		await expect(page.locator(".actions-panel .action-cols__row", {hasText: "Second Wind"}).locator(".action-use")).toHaveCount(1);
+		await expect(names("Second Wind")).toHaveCount(0);
+	} finally {
+		await page.request.delete(`/api/homebrew/${id}`, {headers});
+	}
+});
+
 test("two windows: each field keeps its newest value, and the player reads which value got lost", async ({browser}) => {
 	const second = await browser.newContext({storageState: await page.context().storageState()});
 	const other = await second.newPage();
