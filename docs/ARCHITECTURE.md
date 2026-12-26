@@ -92,6 +92,9 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   `npcMonster` gives an entry like one of the bestiary. `shared/npc-text.js` shows the texts of an NPC as plain lines for
   the form, with the tags in square brackets, and reads them back. `shared/npc-attack.js` reads the sentence of an attack
   into fields, only when it can write the same sentence again. It writes the sentence in the 2014 or the 2024 form.
+- An encounter and a combatant name an NPC with `npcId`, in the place of the key of a monster. Name, challenge rating, hit
+  points, armor class and bonus are copies. `redactInitiative` in `server/api.js` builds a combatant without a player field
+  by field for the players, so the id stays with the DM.
 - Source policies (allow list or block list) and the ruleset (2014 or 2024) filter every option list.
 
 This separation makes the engine a candidate for reuse in other tools that read 5etools data.

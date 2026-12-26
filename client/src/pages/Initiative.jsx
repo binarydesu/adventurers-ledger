@@ -22,7 +22,7 @@ import {rollDice, d20Expr} from "@shared/dice.js";
 import {fmtMod} from "@shared/util.js";
 import {LIMITS} from "@shared/character.js";
 import {newItemId} from "@shared/engine/item-id.js";
-import {addCombatants, arrivingNow, emptyList, endFight, fightReport, isRunning, joinWaiting, monsterFields, moveCombatant, newMonsters, newPlayer, patchWaiting, readInit, removeCombatant, removeWaiting, setInits, sortInitiative, startFight, stepTurn, toggleCondition, waitingOf, waves, MAX_COMBATANTS} from "@shared/initiative.js";
+import {addCombatants, arrivingNow, emptyList, endFight, fightReport, isRunning, joinWaiting, monsterFields, moveCombatant, newMonsters, newPlayer, npcFields, patchWaiting, readInit, removeCombatant, removeWaiting, setInits, sortInitiative, startFight, stepTurn, toggleCondition, waitingOf, waves, MAX_COMBATANTS} from "@shared/initiative.js";
 
 /** The steps that the DM can take back in this browser tab, for each party. They stay while the DM looks at another page. */
 const STEPS = new Map();
@@ -72,6 +72,9 @@ function nextOpenField (from) {
 	next?.focus();
 }
 
+/** Whether a combatant or a wave has a stat block: of a monster, or of an NPC of the DM. */
+const hasStat = c => Boolean(c.monsterKey || c.npcId);
+
 /** `onRead(combatant)` opens the stat block of a monster. A monster that the DM typed has no key. `onMark(id)` opens the conditions. */
 function CombatantRow ({c, i, init, party, member, change, onRead, onMark, t}) {
 	const running = isRunning(init);
@@ -96,7 +99,7 @@ function CombatantRow ({c, i, init, party, member, change, onRead, onMark, t}) {
 			<InitInput value={c.init} label={t("init.valueOf", {name: c.name})} onCommit={setValue} onNext={nextOpenField} />
 			<button type="button" className="btn init-die" aria-label={t("init.rollFor", {name: c.name})} title={t("init.rollFor", {name: c.name})} onClick={() => setValue(rollInit(bonus))}><DieIcon /></button>
 		</span>
-		<span className="init-row__who"><Token path={c.token} /><span>{c.monsterKey ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => onRead(c)}><b>{c.name}</b> <span className="small muted" aria-hidden="true">ⓘ</span></button> : <b>{c.name}</b>}{c.kind === "pc" ? <span className="tag tag-optional">{t("init.player")}</span> : null}{c.hidden ? <span className="tag tag-off">{t("init.hidden")}</span> : null}
+		<span className="init-row__who"><Token path={c.token} /><span>{hasStat(c) ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => onRead(c)}><b>{c.name}</b> <span className="small muted" aria-hidden="true">ⓘ</span></button> : <b>{c.name}</b>}{c.kind === "pc" ? <span className="tag tag-optional">{t("init.player")}</span> : null}{c.hidden ? <span className="tag tag-off">{t("init.hidden")}</span> : null}
 			{facts.length ? <span className="small muted init-row__facts">{facts.join(" · ")}</span> : null}</span></span>
 		<button type="button" className="btn btn-sm init-row__more" aria-expanded={open} aria-label={t("init.more", {name: c.name})} onClick={() => setOpen(!open)}>{"⋯"}</button>
 		<span className="init-row__hp">{c.kind === "npc" ? <><HpField value={c.hp ?? ""} label={t("init.hpField", {name: c.name})} title={t("init.hpHint")} who={c.name} onApply={hp} />{c.hpMax == null ? null : <span className="small muted">/ {c.hpMax}</span>}</> : null}</span>
@@ -132,7 +135,7 @@ function Later ({init, change, onJoin, onRead, t}) {
 		<ul className="list-plain">{list.map(w => {
 			const name = waveName(w);
 			return <li key={w.ids[0]} className="init-later__row">
-				<b className="init-later__who">{w.monsterKey ? <button type="button" className="rd__ref" onClick={() => onRead(w)}>{name}</button> : name}</b>
+				<b className="init-later__who">{hasStat(w) ? <button type="button" className="rd__ref" onClick={() => onRead(w)}>{name}</button> : name}</b>
 				<label className="row small">{t("init.arrives")} <SavedNumber min={1} max={999} value={w.arrives} aria-label={t("init.arrivesOf", {name})} onSave={n => change(now => patchWaiting(now, w.ids, {arrives: n, told: false}), t("init.step.arrives", {name, n}))} /></label>
 				<button type="button" className="btn btn-sm" aria-label={t("init.addNowOf", {name})} onClick={() => onJoin(w.ids, name)}>{t("init.addNow")}</button>
 				<button type="button" className="btn btn-sm" aria-label={t("init.removeOne", {name})} title={t("init.removeOne", {name})} onClick={() => change(now => removeWaiting(now, w.ids), t("init.step.remove", {name}))}>{"✕"}</button>
@@ -155,7 +158,11 @@ function AddPanels ({party, init, change, t}) {
 	useEffect(() => {
 		if (q.trim().length < 2) return setResults([]);
 		let gone = false;
-		const timer = setTimeout(() => get(`/api/data/monsters?q=${encodeURIComponent(q.trim())}`).then(r => !gone && setResults(r.results)).catch(() => {}), 250);
+		const word = q.trim().toLowerCase();
+		const timer = setTimeout(async () => {
+			const [npcs, monsters] = await Promise.all([get("/api/npcs").then(r => r.npcs.filter(x => x.name.toLowerCase().includes(word)), () => []), get(`/api/data/monsters?q=${encodeURIComponent(q.trim())}`).then(r => r.results, () => [])]);
+			if (!gone) setResults([...npcs, ...monsters]);
+		}, 250);
 		return () => {
 			gone = true;
 			clearTimeout(timer);
@@ -213,10 +220,10 @@ function AddPanels ({party, init, change, t}) {
 				{option(auto, setAuto, "ledger.initAuto", t("init.auto"))}
 			</div>
 			<input type="search" className="init-search" placeholder={t("init.searchMonster")} aria-label={t("init.searchMonster")} value={q} onChange={e => setQ(e.target.value)} />
-			<ul className="list-plain">{results.map(m => <li key={m.k}>
+			<ul className="list-plain">{results.map(m => <li key={m.k || m.id}>
 				<Token path={m.token} />
-				<span className="grow">{m.name} <span className="small muted">CR {m.cr ?? "?"} · AC {m.ac ?? "?"} · HP {m.hp ?? "?"} · Init {fmtMod(m.init)} · {sourceText(idx, m.source)}</span></span>
-				<button type="button" className="btn btn-sm" onClick={() => addMonsters(m.name, monsterFields(m))}>{t("common.add")}</button>
+				<span className="grow">{m.name} <span className="small muted">CR {m.cr ?? "?"} · AC {m.ac ?? "?"} · HP {m.hp ?? "?"} · Init {fmtMod(m.init)}{m.k ? ` · ${sourceText(idx, m.source)}` : <> <span className="pill">{t("npc.one")}</span></>}</span></span>
+				<button type="button" className="btn btn-sm" onClick={() => addMonsters(m.name, m.k ? monsterFields(m) : npcFields(m))}>{t("common.add")}</button>
 			</li>)}</ul>
 			<form className="init-own" onSubmit={addEntry}>
 				<h4 className="rd__h">{t("init.custom")}</h4>
@@ -293,7 +300,7 @@ function DmTracker ({party, init, change, undo, lastStep, net, t}) {
 		{list.length ? <p className="small muted">{t("init.help")}</p> : null}
 		<Later init={init} change={change} onJoin={join} onRead={setReading} t={t} />
 		<AddPanels party={party} init={init} change={change} t={t} />
-		{reading ? <MonsterModal k={reading.monsterKey} name={reading.name} forDm onClose={() => setReading(null)} /> : null}
+		{reading ? <MonsterModal k={reading.monsterKey} npcId={reading.npcId} name={reading.name} forDm onClose={() => setReading(null)} /> : null}
 		{marked ? <ConditionsDialog name={marked.name} value={marked.conditions || []} ruleset={party.ruleset} policy={party.sourcePolicy} hidden={marked.hidden} onToggle={(key, name, on) => change(now => toggleCondition(now, marked.id, key), t(on ? "init.step.unmark" : "init.step.mark", {name: marked.name, condition: name}))} onClose={() => setMarking(null)} /> : null}
 		{starting ? <Modal title={t("init.start")} onClose={() => setStarting(false)} footer={<>
 			<button type="button" className="btn" onClick={() => setStarting(false)}>{t("common.cancel")}</button>

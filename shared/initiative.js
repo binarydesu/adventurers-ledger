@@ -96,6 +96,9 @@ export const newPlayer = (fields, newId) => ({id: newId(), kind: "pc", init: nul
 /** The values of a combatant from the entry of a monster in the search of the server. */
 export const monsterFields = m => ({initBonus: m.init || 0, hp: m.hp ?? null, hpMax: m.hp ?? null, ac: m.ac ?? null, monsterKey: m.k, token: m.token || null});
 
+/** The same for an NPC, from its row in the list of the DM. They are a copy: a later change of the NPC does not change them. */
+export const npcFields = n => ({initBonus: n.init || 0, hp: n.hp ?? null, hpMax: n.hp ?? null, ac: n.ac ?? null, npcId: n.id, token: n.token || null});
+
 /**
  * New combatants for `count` monsters with one name. With `group`, all of them share one value. `roll` gets the bonus
  * and gives a value, or null for "roll at the table". A value in `fields.init` counts for all of them.
@@ -171,12 +174,12 @@ export function joinWaiting (init, ids) {
 /** The monsters whose round is there and that the DM did not see a message for yet. */
 export const arrivingNow = init => (isRunning(init) ? waitingOf(init).filter(c => c.arrives <= init.round && !c.told) : []);
 
-/** The waiting monsters, one entry for each kind and round, the next round first: [{arrives, name, ids, monsterKey}]. */
+/** The waiting monsters, one entry for each kind and round, the next round first: [{arrives, name, ids, monsterKey, npcId}]. */
 export function waves (init, list = waitingOf(init)) {
 	const out = new Map();
 	for (const c of list) {
-		const key = `${c.arrives}|${c.monsterKey || c.group || c.id}`;
-		if (!out.has(key)) out.set(key, {arrives: c.arrives, name: c.name, ids: [], monsterKey: c.monsterKey || null});
+		const key = `${c.arrives}|${c.npcId || c.monsterKey || c.group || c.id}`;
+		if (!out.has(key)) out.set(key, {arrives: c.arrives, name: c.name, ids: [], monsterKey: c.monsterKey || null, npcId: c.npcId || null});
 		const wave = out.get(key);
 		wave.ids.push(c.id);
 		if (wave.ids.length === 2) wave.name = wave.name.replace(/ \d+$/, "");

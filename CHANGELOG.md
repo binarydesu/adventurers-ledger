@@ -20,6 +20,7 @@
 - An armorer picks the armor model on the sheet.
 - The DM makes own roll tables, for example for rumors.
 - The DM makes NPCs from copies of monsters.
+- The DM uses NPCs in encounters and in the initiative.
 
 **Added**
 
@@ -46,6 +47,7 @@
 - The tab "Features" of an armorer has a list with the models of the armor. The sheet has the speed, the counters and the actions of the model in the list, and not those of the other ones. You can change it at any time, and the dialog of a short or a long rest also has the list. The spent uses of a model stay until the rest that gives them back. Without a model, the sheet is as before.
 - The page "Prepare" has the list "Roll tables". The DM types or pastes one result in each line. A line can start with its numbers, such as 1-3. One click rolls in secret and shows the line, and "Show to the players" puts the result into the log of the party. The tables belong to the DM, so each party of the DM has them. No player and no admin sees them in the app. The backup of the server and "Save all to a file" have the roll tables.
 - The page "Prepare" has the list "NPCs". "New NPC" copies a monster with all of its values. The DM changes the copy in a form and sees the new stat block beside it. An attack has fields for the bonus, the reach, the range and the damage, and the app writes the sentence in the form of the 2014 or 2024 rules. An NPC belongs to the DM, so each party of the DM has it. No player and no admin sees it in the app. The NPC stays the same when the monster changes or its book is gone. The backup of the server and "Save all to a file" have the NPCs.
+- The search for monsters in an encounter and on the page "Initiative" also finds the NPCs of the DM, with the label "NPC". An NPC counts for the difficulty with its challenge rating. In the initiative, it has its hit points, its armor class and its bonus, and a click on its name opens its stat block. A later change of the NPC shows in the stat block, but the values of the fight stay. Before the DM deletes an NPC, the app names the encounters that have it. There, the NPC then has the label "deleted". It still counts for the difficulty and does not go to the initiative. The players see an NPC like a monster, without its stat block and without its note.
 
 **Changed**
 

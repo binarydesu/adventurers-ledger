@@ -25,7 +25,7 @@ test("a DM without a server makes, changes and deletes an NPC, and a second tab 
 test("a player at the table cannot call the routes of the NPCs", async t => {
 	const {net, gm, player, party, base} = await table(t);
 	const made = await make(gm);
-	const before = net.sent.length;
+	const before = net.answered.length;
 	const {code, user, key} = keyOf(player);
 	const evil = await rawClient(net, code, {mode: "player", user, key});
 	const own = `/api/npcs/${made.id}`;
@@ -40,7 +40,7 @@ test("a player at the table cannot call the routes of the NPCs", async t => {
 	for (const part of ["", "/notes", "/initiative", "/treasury", "/log"]) await player.api("GET", base + part);
 	assert.deepEqual((await gm.api("GET", own)).npc, made, "nothing changed");
 	assert.deepEqual(await names(gm), ["Mira the Mole"]);
-	const sent = net.sent.slice(before).join("\n");
+	const sent = net.answered.slice(before).join("\n");
 	assert.ok(sent.length > 0);
 	for (const secret of ["Mira", "murderer"]) assert.ok(!sent.includes(secret), secret);
 	assert.deepEqual(await names(player), [], "the player has a list of their own");

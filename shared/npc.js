@@ -2,7 +2,7 @@
 // the names of the 5etools format, so `npcMonster` gives an entry like one of the bestiary, and the same function that
 // builds the stat block of a monster builds the one of an NPC. The server checks every request and every backup with
 // `parseNpc`. An NPC also has fields of the app: `ruleset`, the private `note`, and `from`, the monster that it is a copy of.
-import {ABILITIES, DAMAGE_TYPES} from "./util.js";
+import {ABILITIES, DAMAGE_TYPES, abilityMod} from "./util.js";
 import {ValidationError} from "./character.js";
 import {ATTACK_KINDS, MAX_DAMAGE, RANGE_RE, readAttack, tidyDice, writeAttack} from "./npc-attack.js";
 import {MOVES, SIZE_NAMES, STAT_LIMITS, buildMonsterStat, cleanEntries, isObj, text} from "./monster-stat.js";
@@ -228,6 +228,9 @@ export function npcFromStat (stat, {ruleset}) {
 export function npcMonster ({ruleset, note: _note, from: _from, ...monster}) {
 	return {...monster, ...Object.fromEntries(Object.keys(NPC_LISTS).map(key => [key, monster[key].map(x => ({name: x.name, entries: entriesOf(x, ruleset)}))])), source: ""};
 }
+
+/** The bonus for the initiative. */
+export const npcInit = npc => abilityMod(npc.dex);
 
 /** The stat block of an NPC, in the same form as the one of a monster. The private note is not in it. */
 export function npcStat (npc, key = null) {

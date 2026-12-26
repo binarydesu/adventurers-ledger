@@ -5,12 +5,13 @@
 
 import {HttpError, readJson, sendJson} from "./http.js";
 import {newId} from "./store.js";
-import {NPC_LIMITS, npcStat, parseNpc} from "../shared/npc.js";
+import {NPC_LIMITS, npcInit, npcStat, parseNpc} from "../shared/npc.js";
+import {keepNpc} from "../shared/encounter-plan.js";
 
 /** A short row for the lists. The texts come with the single NPC. */
 function row ({id, version, updatedAt, data}) {
 	const stat = npcStat({...data, trait: [], action: [], bonus: [], reaction: [], legendary: []});
-	return {id, version, updatedAt, ruleset: data.ruleset, name: stat.name, size: stat.size, type: stat.type, cr: stat.cr, ac: stat.ac, hp: stat.hp};
+	return {id, version, updatedAt, ruleset: data.ruleset, name: stat.name, size: stat.size, type: stat.type, cr: stat.cr, ac: stat.ac, hp: stat.hp, init: npcInit(data), legendary: data.legendary.length > 0};
 }
 
 export function registerNpcs (router, {store}, {requireUser, limit}) {
@@ -20,6 +21,7 @@ export function registerNpcs (router, {store}, {requireUser, limit}) {
 		if (doc?.ownerId !== user.id) throw new HttpError(404, "not_found", "NPC not found");
 		return doc;
 	};
+	const partiesOf = user => store.parties.all().filter(p => p.dmId === user.id && p.encounters?.length);
 	const send = (ctx, status, doc) => sendJson(ctx.res, status, {
 		npcs: ofUser(ctx.user).map(row).sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1)),
 		...(doc ? {npc: {id: doc.id, version: doc.version, data: doc.data}} : {}),
@@ -34,6 +36,12 @@ export function registerNpcs (router, {store}, {requireUser, limit}) {
 	route("GET", "/api/npcs/:npcId", ctx => {
 		const {id, version, data} = find(ctx);
 		sendJson(ctx.res, 200, {npc: {id, version, data}});
+	});
+
+	// The encounters that have this NPC, for the question before the DM deletes it.
+	route("GET", "/api/npcs/:npcId/encounters", ctx => {
+		const {id} = find(ctx);
+		sendJson(ctx.res, 200, {encounters: partiesOf(ctx.user).flatMap(p => p.encounters.filter(x => x.monsters.some(m => m.npcId === id)).map(x => ({name: x.name, party: p.name})))});
 	});
 
 	route("POST", "/api/npcs", async ctx => {
@@ -57,7 +65,15 @@ export function registerNpcs (router, {store}, {requireUser, limit}) {
 	});
 
 	route("DELETE", "/api/npcs/:npcId", async ctx => {
-		await store.npcs.delete(find(ctx).id);
+		const {id, data} = find(ctx);
+		// The encounters keep the last name and the last rating.
+		for (const party of partiesOf(ctx.user)) {
+			const next = keepNpc(party.encounters, id, data);
+			if (!next) continue;
+			party.encounters = next;
+			await store.parties.put(party);
+		}
+		await store.npcs.delete(id);
 		send(ctx, 200);
 	});
 }

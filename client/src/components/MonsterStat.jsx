@@ -6,6 +6,7 @@ import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {Modal, SourceBadge} from "./ui.jsx";
 import {Entries} from "./Entries.jsx";
+import {npcStat} from "@shared/npc.js";
 import {ABILITIES, abilityMod, displayName} from "@shared/util.js";
 
 // --- Stat blocks: loaded one by one and kept for the session ----------------------------------------
@@ -25,32 +26,38 @@ function loadStat (k) {
 	return statCache.get(k);
 }
 
+/** The stat block of an NPC of the DM. It comes fresh each time, because the DM can change the NPC during a fight. */
+const loadNpc = async id => npcStat((await get(`/api/npcs/${encodeURIComponent(id)}`)).npc.data);
+
 const LOADING = {k: null, stat: null, error: null};
 
 /**
  * The stat block of the monster with this key: {stat, error, retry}. `error` is "missing" when the data has no such
  * monster, and "failed" when the stat block did not load, for example without a connection. `retry` then loads it again.
  */
-export function useMonsterStat (k) {
+export const useMonsterStat = k => useStat(k, loadStat);
+
+/** The same for one of the two loaders. `k` is the key of a monster or the id of an NPC. */
+function useStat (k, load) {
 	const [res, setRes] = useState(LOADING);
 	const [attempt, setAttempt] = useState(0);
 	useEffect(() => {
 		if (!k) return undefined;
 		let live = true;
 		setRes(LOADING);
-		loadStat(k).then(stat => live && setRes({k, stat, error: null})).catch(e => live && setRes({k, stat: null, error: isMissing(e) ? "missing" : "failed"}));
+		load(k).then(stat => live && setRes({k, stat, error: null})).catch(e => live && setRes({k, stat: null, error: isMissing(e) ? "missing" : "failed"}));
 		return () => {
 			live = false;
 		};
-	}, [k, attempt]);
+	}, [k, load, attempt]);
 	const {stat, error} = res.k === k ? res : LOADING;
 	return {stat, error, retry: () => setAttempt(n => n + 1)};
 }
 
 /** Why there is no stat block. Only a monster that the data does not have is missing. */
-export function NoStat ({error, retry}) {
+export function NoStat ({error, retry, npc = false}) {
 	const t = useT();
-	if (error === "missing") return <div className="alert alert-danger" role="alert">{t("comp.notFound")}</div>;
+	if (error === "missing") return <div className="alert alert-danger" role="alert">{t(npc ? "npc.noStat" : "comp.notFound")}</div>;
 	return <div className="alert alert-danger" role="alert">{t("comp.notLoaded")} <button type="button" className="btn btn-sm" onClick={retry}>{t("common.retry")}</button></div>;
 }
 
@@ -112,21 +119,21 @@ export function useStatRolls () {
 }
 
 /**
- * The stat block of the monster with this key: in the preview of the browser and in its own dialog. With `forDm`, it has
- * the control for secret rolls. Without it, the rolls are like all rolls of the user.
+ * The stat block of the monster with this key, or of an NPC of the DM with `npcId`: in the preview of the browser and in its
+ * own dialog. With `forDm`, it has the control for secret rolls. Without it, the rolls are like all rolls of the user.
  */
-export function MonsterEntry ({k, forDm = false}) {
+export function MonsterEntry ({k, npcId = null, forDm = false}) {
 	const t = useT();
 	const [secret, line] = useStatRolls();
-	const {stat, error, retry} = useMonsterStat(k);
-	return error ? <NoStat error={error} retry={retry} /> : stat ? <>{forDm ? line : null}<MonsterView stat={stat} secret={forDm && secret} t={t} /></> : <p className="muted">{t("common.loading")}</p>;
+	const {stat, error, retry} = useStat(npcId || k, npcId ? loadNpc : loadStat);
+	return error ? <NoStat error={error} retry={retry} npc={Boolean(npcId)} /> : stat ? <>{forDm ? line : null}<MonsterView stat={stat} secret={forDm && secret} t={t} /></> : <p className="muted">{t("common.loading")}</p>;
 }
 
 /** `name` is the name of the monster in the list that the user came from. It is the title. */
-export function MonsterModal ({k, name, forDm, onClose}) {
+export function MonsterModal ({k, npcId = null, name, forDm, onClose}) {
 	const t = useT();
-	const {stat} = useMonsterStat(k);
+	const {stat} = useMonsterStat(npcId ? null : k); // an NPC always comes with its name
 	return <Modal title={name || stat?.name || t("comp.fullEntry")} onClose={onClose} wide>
-		<MonsterEntry k={k} forDm={forDm} />
+		<MonsterEntry k={k} npcId={npcId} forDm={forDm} />
 	</Modal>;
 }
