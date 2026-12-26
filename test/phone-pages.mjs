@@ -329,6 +329,12 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 			await npc.getByRole("button", {name: new RegExp(`^${entry}`)}).click();
 			await check(`NPC, ${entry}`);
 		}
+		await npc.getByRole("button", {name: "Add a spell"}).click();
+		const spells = page.getByRole("dialog", {name: "Add a spell to Scimitar"});
+		await expect(spells.locator("tbody tr").first()).toBeVisible();
+		await check("NPC, add a spell");
+		await spells.locator("tbody tr").first().getByRole("button", {name: "Add", exact: true}).click();
+		await expect(npc.getByLabel("Extra", {exact: true})).toHaveValue(/\[.+\]$/);
 		await npc.getByLabel("Range (ft.)").fill("far");
 		await npc.getByRole("button", {name: "Add damage"}).click();
 		await npc.getByLabel("Dice of damage 2").fill("2x6");

@@ -3,13 +3,18 @@
 // computes some values (shared/npc-values.js). One that the DM has overwritten has the button to take it back beside it.
 import {useEffect, useId, useMemo, useRef, useState} from "react";
 import {get, post, put} from "../lib/api.js";
+import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {useNarrow} from "../lib/narrow.js";
 import {holdPage} from "../lib/router.js";
 import {LISTS, computedTexts, crChoices, entryForm, isChanged, npcForm, npcOf, overwrite, ownCount, sizeChoices, takeBack, toAttack, toText} from "../lib/npc-form.js";
 import {Confirm, Modal} from "./ui.jsx";
 import {MonsterView, SIGN} from "./MonsterStat.jsx";
+import {EntityView} from "./EntityView.jsx";
+import {FilterList, spellColumns, spellFilterDefs, spellRow} from "./FilterList.jsx";
 import {ATTACK_LISTS, NPC_LIMITS, NPC_LISTS, npcStat} from "@shared/npc.js";
+import {insertSpell} from "@shared/npc-text.js";
+import {spellFitsRuleset} from "@shared/engine/sources.js";
 import {canCompute} from "@shared/npc-values.js";
 import {ATTACK_KINDS, MAX_DAMAGE} from "@shared/npc-attack.js";
 import {MOVES} from "@shared/monster-stat.js";
@@ -25,8 +30,24 @@ function Group ({title, children}) {
 	return <fieldset className="npc-group"><legend>{title}</legend>{children}</fieldset>;
 }
 
+/** All spells of the data. The ones of the rules version of the NPC come first. */
+function SpellPicker ({name, ruleset, onPick, onClose}) {
+	const t = useT();
+	const {idx, setPopover} = useApp();
+	const rows = useMemo(() => [...idx.spells].map(([key, spell]) => (spellFitsRuleset(idx, spell, ruleset) ? spellRow(spell, key)
+		: spellRow(spell, key, {row: {last: true, marks: <span className="pill">{t("party.rules", {ruleset: ruleset === "2014" ? "2024" : "2014"})}</span>}}))), [idx, ruleset, t]);
+	const filters = useMemo(() => spellFilterDefs(rows, t), [rows, t]);
+	return <Modal title={name ? t("npc.spell.title", {name}) : t("npc.spell.add")} onClose={onClose} variant="picker">
+		<div className="picker__limits"><p>{t("npc.spell.hint", {ruleset})}</p></div>
+		<FilterList rows={rows} columns={spellColumns(t)} filters={filters} onShow={r => setPopover(r.entity)}
+			renderDetail={r => <EntityView kind="spell" entity={r.entity.entity} />}
+			action={{label: () => t("common.add"), onClick: r => onPick(r.entity.entity)}} />
+	</Modal>;
+}
+
 export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 	const t = useT();
+	const {idx} = useApp();
 	const uid = useId();
 	const narrow = useNarrow();
 	const [doc, setDoc] = useState(npc); // the stored NPC. A new one has no id.
@@ -39,6 +60,8 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 	const [saved, setSaved] = useState(false);
 	const [failed, setFailed] = useState(null); // {message, conflict, gone}
 	const [leaving, setLeaving] = useState(null); // what to do after the question
+	const [spellFor, setSpellFor] = useState(null); // the text that gets a spell: {list, entry, from, to}
+	const cursors = useRef(new Map()); // the place of the cursor in each text when the DM left it
 	const formRef = useRef(null);
 	const valid = useRef(new Map());
 	const press = useRef(null); // the fields that the DM left with the press that is not over yet
@@ -210,6 +233,19 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 			{problem(`${e.id}-target`)}
 		</>;
 	};
+	/** Puts the spell where the cursor was, and the cursor behind it. */
+	const addSpell = spell => {
+		const {list, entry, from, to} = spellFor;
+		const {at, ...part} = insertSpell(entry, {from, to}, spell);
+		set(now => ({[list]: now[list].map(e => (e.id === entry.id ? {...e, ...part} : e))}));
+		cursors.current.set(entry.id, [at, at]);
+		setSpellFor(null);
+		setTimeout(() => {
+			const field = formRef.current?.querySelector(`[data-field="${entry.id}-text"]`);
+			field?.focus();
+			field?.setSelectionRange(at, at);
+		});
+	};
 	const entries = key => {
 		const list = form[key];
 		const change = (id, part) => set(now => ({[key]: now[key].map(e => (e.id === id ? {...e, ...part} : e))}));
@@ -226,8 +262,15 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 						<div className="field"><label htmlFor={`${uid}${e.id}`}>{t("npc.name")}</label><input type="text" autoComplete="off" maxLength={NPC_LIMITS.entryName} {...bind(e.id, e.name, text => change(e.id, {name: text}))} />{problem(e.id)}</div>
 						{e.attack ? attackFields(e, part => change(e.id, part)) : null}
 						<div className="field">
-							<label htmlFor={`${uid}${e.id}-text`}>{t(e.attack ? "npc.attack.extra" : "npc.text")}</label>
-							<textarea {...bind(`${e.id}-text`, e.text, text => change(e.id, {text}))} rows={Math.min(14, Math.max(e.attack ? 2 : 4, e.text.split("\n").reduce((n, line) => n + 1 + Math.floor(line.length / 70), 0)))} />
+							<span className="npc-label-row"><label htmlFor={`${uid}${e.id}-text`}>{t(e.attack ? "npc.attack.extra" : "npc.text")}</label>
+								<button type="button" className="btn btn-sm" disabled={!idx} onClick={() => {
+									const [from, to] = cursors.current.get(e.id) || [e.text.length, e.text.length];
+									setSpellFor({list: key, entry: e, from, to});
+								}}>+ {t("npc.spell.add")}</button></span>
+							<textarea {...bind(`${e.id}-text`, e.text, text => change(e.id, {text}), x => {
+								cursors.current.set(e.id, [x.target.selectionStart, x.target.selectionEnd]);
+								leave(`${e.id}-text`);
+							})} rows={Math.min(14, Math.max(e.attack ? 2 : 4, e.text.split("\n").reduce((n, line) => n + 1 + Math.floor(line.length / 70), 0)))} />
 							<span className="hint">{e.attack ? `${t("npc.attack.extraHint")} ` : ""}{t("npc.textHint")}</span>
 							{problem(`${e.id}-text`)}
 						</div>
@@ -364,6 +407,7 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 		</form>
 		<div className="npc-stat" hidden={narrow && !stat} role="region" aria-label={t("npc.showStat")} tabIndex={0}><MonsterView stat={block} t={t} /></div>
 	</Modal>
+	{spellFor ? <SpellPicker name={spellFor.entry.name.trim()} ruleset={data.ruleset} onPick={addSpell} onClose={() => setSpellFor(null)} /> : null}
 	{leaving ? <Confirm action={t("npc.discard")} message={t("npc.discardConfirm", {name: form.name.trim() || t("npc.one")})} onNo={() => setLeaving(null)} onYes={() => {
 		setLeaving(null);
 		leaving();

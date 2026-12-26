@@ -14,7 +14,8 @@ import {rowMatches, choiceGroup, rangeGroup} from "../lib/filter-logic.js";
 
 /**
  * rows:    [{key, name, values: {filterId: value | value[]}, cells: {columnId: node}, sort: {columnId: value},
- *            marks?: node beside the name, sub?: text below the name in a narrow list}]
+ *            marks?: node beside the name, sub?: text below the name in a narrow list, last?: true for a row that comes
+ *            after all others in every order}]
  * columns: [{id, label, className}]  (the first column is the name)
  * filters: see `useFilters` in Filters.jsx
  * action:  {label(row), active(row), disabled(row), hidden(row), onClick(row)}. A hidden row has no button.
@@ -67,6 +68,7 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 		const out = rows.filter(r => (!needle || r.name.toLowerCase().includes(needle)) && rowMatches(r, state, modes, combine));
 		const key = r => r.sort?.[sort.id] ?? (sort.id === "name" ? r.name : "");
 		out.sort((a, b) => {
+			if (Boolean(a.last) !== Boolean(b.last)) return a.last ? 1 : -1;
 			const x = key(a);
 			const y = key(b);
 			const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));

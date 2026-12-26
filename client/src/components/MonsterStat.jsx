@@ -58,15 +58,15 @@ export const SIGN = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 // --- Full entry ---------------------------------------------------------------------------------------
 
-function Section ({title, list, secret}) {
+function Section ({title, list, secret, own}) {
 	if (!list?.length) return null;
 	return <>
 		<h4 className="rd__h rd__h--2">{title}</h4>
-		{list.map((x, i) => <div key={`${x.name}${i}`} className="mon-entry"><b><i>{x.name}.</i></b> <Entries entries={x.entries} ctx={{label: x.name, secret}} /></div>)}
+		{list.map((x, i) => <div key={`${x.name}${i}`} className="mon-entry"><b><i>{x.name}.</i></b> <Entries entries={x.entries} ctx={{label: x.name, secret, own}} /></div>)}
 	</>;
 }
 
-/** With `secret`, only the DM sees the rolls from this stat block. */
+/** With `secret`, only the DM sees the rolls from this stat block. The stat block of an NPC has no source. */
 export function MonsterView ({stat, secret = false, t}) {
 	const meta = [];
 	meta.push([t("comp.ac"), stat.acText || (stat.ac != null ? String(stat.ac) : "—")]);
@@ -84,11 +84,11 @@ export function MonsterView ({stat, secret = false, t}) {
 		<div className="stats__sub">{[stat.size, stat.type].filter(Boolean).join(" ")}</div>
 		<dl className="stats__meta">{meta.map(([k, v]) => <div key={k} style={{display: "contents"}}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
 		<div className="ability-grid">{ABILITIES.map((a, i) => <div key={a} className="ability-box"><span className="abbr">{t(`abilityShort.${a}`)}</span><div className="score">{stat.abil[i]}</div><div className="mod">{SIGN(abilityMod(stat.abil[i]))}</div></div>)}</div>
-		<Section title={t("comp.traits")} list={stat.traits} secret={secret} />
-		<Section title={t("comp.actions")} list={stat.actions} secret={secret} />
-		<Section title={t("comp.bonusActions")} list={stat.bonus} secret={secret} />
-		<Section title={t("comp.reactions")} list={stat.reactions} secret={secret} />
-		<Section title={t("comp.legendary")} list={stat.legendary} secret={secret} />
+		<Section title={t("comp.traits")} list={stat.traits} secret={secret} own={!stat.source} />
+		<Section title={t("comp.actions")} list={stat.actions} secret={secret} own={!stat.source} />
+		<Section title={t("comp.bonusActions")} list={stat.bonus} secret={secret} own={!stat.source} />
+		<Section title={t("comp.reactions")} list={stat.reactions} secret={secret} own={!stat.source} />
+		<Section title={t("comp.legendary")} list={stat.legendary} secret={secret} own={!stat.source} />
 	</div>;
 }
 
