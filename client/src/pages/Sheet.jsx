@@ -13,7 +13,7 @@ import {usePartyEvents} from "../lib/live.js";
 import {useUsedActions} from "../lib/used-actions.js";
 import {XpLine, isGated} from "../components/Levels.jsx";
 import {countedXp} from "@shared/leveling.js";
-import {Spinner, SourceBadge, DieIcon, Icon, IntField, Pips, Bonus} from "../components/ui.jsx";
+import {Banner, Spinner, SourceBadge, DieIcon, Icon, IntField, Pips, Bonus} from "../components/ui.jsx";
 import {SpellsTab} from "../components/SpellsTab.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {EntityView} from "../components/EntityView.jsx";
@@ -572,7 +572,10 @@ function SettingsTab ({char, sheet, update, t, idx}) {
 	</>;
 }
 
-/** The last rest of a character, so that it can be undone. It stays for this browser tab, also after a reload. */
+const REST_UNDO_MS = 60e3; // How long the sheet offers to undo a rest.
+const REST_CALL_MS = 3600e3; // How long a call of the DM for a rest shows. Later, the group went on.
+
+/** The last rest of a character, so that it can be undone for a moment, also after a reload of this browser tab. */
 function useRestUndo (id) {
 	const key = `rest-undo:${id}`;
 	const read = () => {
@@ -761,22 +764,21 @@ export function SheetPage ({id}) {
 		<SaveConflicts C={C} />
 		<BlockedParts char={char} party={C.party} />
 		{readOnly ? null : <NotAppliedBanner key={id} id={id} warnings={result.warnings} />}
-		{partySignal.signal && !readOnly ? <div className="alert alert-info party-signal no-print" role="status" data-testid="party-signal">
-			<span className="grow">{t(`signal.got.${partySignal.signal.kind}`)}{rests && partySignal.signal.kind !== "level" ? ` ${t("rest.takesTime", {time: restTime(t, partySignal.signal.kind, rests)})}` : null}</span>
+		{partySignal.signal && !readOnly ? <Banner key={partySignal.signal.id} testId="party-signal" onClose={partySignal.dismiss} hideAfter={partySignal.signal.kind === "level" ? null : REST_CALL_MS} since={Date.parse(partySignal.signal.at)}>
+			<span className="banner__text">{t(`signal.got.${partySignal.signal.kind}`)}{rests && partySignal.signal.kind !== "level" ? ` ${t("rest.takesTime", {time: restTime(t, partySignal.signal.kind, rests)})}` : null}</span>
 			{partySignal.signal.kind === "level" ? <a className="btn btn-sm btn-primary" href={`#/c/${id}/levelup`} onClick={partySignal.dismiss}>{t("sheet.levelUp")}</a>
 				: <button type="button" className="btn btn-sm btn-primary" aria-haspopup="dialog" onClick={() => setRestKind(partySignal.signal.kind)}>{t("signal.open")}</button>}
-			<button type="button" className="btn btn-sm" onClick={partySignal.dismiss}>{t("signal.dismiss")}</button>
-		</div> : null}
-		{C.canEditState && restUndo && samePlayState(st, restUndo.after) ? <div className="alert alert-info rest-undo no-print" role="status" data-testid="rest-undo">
-			<span className="grow">{t(`rest.done.${restUndo.kind}`)}</span>
+		</Banner> : null}
+		{C.canEditState && restUndo && samePlayState(st, restUndo.after) ? <Banner key={`rest-${restUndo.at}`} testId="rest-undo" onClose={() => setRestUndo(null)} hideAfter={REST_UNDO_MS} since={restUndo.at ?? null}>
+			<span className="banner__text">{t(`rest.done.${restUndo.kind}`)}</span>
 			<button type="button" className="btn btn-sm" onClick={() => {
 				setState(s => replaceState(s, restUndo.before));
 				setRestUndo(null);
 			}}>{t("rest.undo")}</button>
-		</div> : null}
+		</Banner> : null}
 		{restKind && C.canEditState ? <RestDialog kind={restKind} rests={rests} char={{...char, state: st}} sheet={sheet} idx={idx} roll={roll} onClose={() => setRestKind(null)} onTake={after => {
 			setState(s => replaceState(s, after));
-			setRestUndo({kind: restKind, before: st, after});
+			setRestUndo({kind: restKind, before: st, after, at: Date.now()});
 			if (partySignal.signal?.kind === restKind) partySignal.dismiss();
 			setRestKind(null);
 		}} /> : null}

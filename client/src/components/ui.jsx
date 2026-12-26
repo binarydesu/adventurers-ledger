@@ -57,6 +57,38 @@ export function Modal ({title, onClose, children, footer, wide, variant}) {
 	</div>;
 }
 
+const BANNER_WAIT = 5000; // ms. How long a banner waits when the pointer or the focus is on it.
+
+/**
+ * A message above the page that the user can close. With `hideAfter` (ms), it goes by itself, counted from `since` (ms, else
+ * from now). It stays while the pointer or the focus is on it, so that no button goes away below a click. Use it for what
+ * happened or what somebody asks. A message about a state that goes on, such as "offline", stays without a button.
+ */
+export function Banner ({kind = "info", onClose, hideAfter = null, since = null, testId, role = "status", children}) {
+	const t = useT();
+	const box = useRef(null);
+	const close = useRef(onClose);
+	close.current = onClose;
+	const over = hideAfter !== null && since !== null && Date.now() - since >= hideAfter;
+	const [late] = useState(over);
+	useEffect(() => {
+		if (hideAfter === null) return undefined;
+		let timer = 0;
+		const check = () => {
+			if (box.current?.matches(":hover, :focus-within")) timer = setTimeout(check, BANNER_WAIT);
+			else close.current();
+		};
+		timer = setTimeout(check, Math.max(0, (since ?? Date.now()) + hideAfter - Date.now()));
+		return () => clearTimeout(timer);
+	}, [hideAfter, since]);
+	// It was too old already when the page opened.
+	if (late && over) return null;
+	return <div ref={box} className={`alert alert-${kind} banner no-print`} role={role} data-testid={testId}>
+		<div className="banner__body">{children}</div>
+		<button type="button" className="plain-btn banner__close" aria-label={t("common.dismiss")} title={t("common.dismiss")} onClick={onClose}>{"✕"}</button>
+	</div>;
+}
+
 export function Toasts () {
 	const {toasts} = useApp();
 	return <div className="toasts" aria-live="polite">{toasts.map(t => <div key={t.id} className={`toast toast--${t.kind}`}>{t.message}</div>)}</div>;

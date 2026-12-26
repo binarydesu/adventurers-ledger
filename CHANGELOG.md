@@ -68,6 +68,7 @@
 
 **Changed**
 
+- You can close the messages above the page. "Long rest taken" with "Undo the rest" goes by itself after one minute, and a call of the DM for a rest after one hour.
 - With the 2024 rules, a tool that you chose as a proficiency is in the starting equipment of the same class or background. With the 2014 rules, the list starts with this tool. "Quick build" and "Random" do the same.
 - A click in the list of classes, backgrounds or species only shows the entry. The bar at the bottom now says at once that it is not selected yet, and has a button to select it in the place of "Next". The button "Select" beside the text is gone, and "Compare" is in the bar too. When another entry is selected already, "Keep" goes back to it.
 - In the step "Equipment", "Add starting equipment" has the place of "Next" until the equipment is there. When a field for an item is empty, the first click shows this field. Before, the app left this item out without a message.

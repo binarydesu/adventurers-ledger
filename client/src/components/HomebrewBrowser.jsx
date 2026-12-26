@@ -5,7 +5,7 @@
 // have anything in it.
 import {useEffect, useMemo, useState} from "react";
 import {FilterList} from "./FilterList.jsx";
-import {Modal} from "./ui.jsx";
+import {Banner, Modal} from "./ui.jsx";
 import {useT} from "../i18n/index.js";
 import {HOMEBREW_INDEXES} from "../lib/public-repos.js";
 
@@ -187,7 +187,7 @@ export function HomebrewBrowser ({repo, texts, installedSources, upload, finish,
 		</>}>
 			<p>{texts.confirm(partners.length)}</p>
 		</Modal> : null}
-		{summary.length ? <ul className="small list-plain mb alert alert-info" role="status">{summary.map((line, i) => <li key={i}>{line}</li>)}</ul> : null}
+		{summary.length ? <Banner onClose={() => setSummary([])}><ul className="small list-plain banner__text">{summary.map((line, i) => <li key={i}>{line}</li>)}</ul></Banner> : null}
 		{log.length ? <ul className="small list-plain mb" role="status">{log.slice(-4).map((l, i) => <li key={i}>{l}</li>)}</ul> : null}
 		<FilterList rows={rows} filters={filters} initialSort="-modified" detailBelow random={false}
 			columns={[
