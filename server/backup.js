@@ -488,8 +488,8 @@ export class BackupService {
 		const out = {round: clampInt(init.round || 1, 1, 999), turn: 0, started: isRunning(init), combatants: []};
 		const orNull = (value, min, max) => (value == null ? null : clampInt(value, min, max));
 		const seen = new Set();
-		for (const c of init.combatants) {
-			if (!isObj(c)) continue;
+		const read = c => {
+			if (!isObj(c)) return null;
 			const kind = c.kind === "pc" ? "pc" : "npc";
 			const item = {
 				id: isId(c.id) && !seen.has(c.id) ? c.id : newId(),
@@ -505,7 +505,7 @@ export class BackupService {
 			if (isId(c.group)) item.group = c.group;
 			if (kind === "pc") {
 				if (c.characterId != null) {
-					if (!isId(c.characterId)) continue;
+					if (!isId(c.characterId)) return null;
 					item.characterId = c.characterId;
 				}
 			} else {
@@ -515,7 +515,14 @@ export class BackupService {
 				item.monsterKey = str(c.monsterKey, 200, `${what} monster`);
 				item.token = typeof c.token === "string" && IMAGE_PATH_RE.test(c.token) ? c.token : null;
 			}
-			out.combatants.push(item);
+			return item;
+		};
+		out.combatants = init.combatants.map(read).filter(Boolean);
+		// The monsters that arrive in a later round. An older list has no such field, and it stays as it is.
+		if (Array.isArray(init.waiting)) out.waiting = [];
+		for (const c of Array.isArray(init.waiting) ? init.waiting.slice(0, this.limits.combatants) : []) {
+			const item = c?.kind === "pc" ? null : read(c);
+			if (item) out.waiting.push({...item, arrives: clampInt(c.arrives, 1, 999), ...(c.told === true ? {told: true} : {})});
 		}
 		out.turn = clampInt(init.turn, 0, Math.max(0, out.combatants.length - 1));
 		return out;

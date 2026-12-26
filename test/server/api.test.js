@@ -297,6 +297,23 @@ test("party: the players see the conditions of a visible monster, and a characte
 	assert.doesNotMatch(JSON.stringify(seen), /invisible|Ambusher/);
 });
 
+test("party: the monsters that arrive later are only for the DM, and a player who sends a value keeps them", async () => {
+	const url = `/api/parties/${party.id}/initiative`;
+	const save = async initiative => (await alice.req("PUT", url, {body: {initiative, version: (await alice.req("GET", url)).data.initiative.version}}));
+	const goblin = {id: "goblin00001", kind: "npc", name: "Goblin", hp: 7, hpMax: 7};
+	const {initiative} = (await save({round: 2, started: true, combatants: [goblin], waiting: [
+		{id: "reserve0001", name: "Reserve", kind: "npc", arrives: 3, told: true, hp: 5, hpMax: 9, monsterKey: "test goblin|tst"}, {name: "Late", arrives: 9999},
+		goblin, {kind: "pc", name: "Not a monster", arrives: 2}, null, "x",
+	]})).data;
+	assert.deepEqual(initiative.waiting.map(c => [c.name, c.arrives, c.told, c.hp]), [["Reserve", 3, true, 5], ["Late", 999, undefined, null]]);
+	assert.equal((await save({combatants: [], waiting: [{arrives: 2}]})).status, 400, "a name is necessary");
+	assert.equal((await bob.req("POST", `${url}/submit`, {body: {characterId: bobChar.id, value: 11}})).status, 200);
+	assert.equal((await alice.req("GET", url)).data.initiative.waiting.length, 2);
+	assert.doesNotMatch(JSON.stringify((await bob.req("GET", url)).data), /Reserve|Late|waiting|arrives/);
+	const old = (await save({combatants: [goblin]})).data.initiative;
+	assert.deepEqual(old.waiting, [], "a list of an older version has no such field");
+});
+
 test("party: only the DM calls the group to a rest or a new level", async () => {
 	// The members see the last call.
 	assert.equal((await bob.req("POST", `/api/parties/${party.id}/signal`, {body: {kind: "long"}})).status, 403);
