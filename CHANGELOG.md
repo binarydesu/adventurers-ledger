@@ -11,6 +11,7 @@
 - The DM opens the stat block of a monster in the initiative.
 - The DM rolls in secret, and can show a roll to the players later.
 - A click on the die of a table rolls on this table.
+- The hosted edition starts without a connection.
 
 **Added**
 
@@ -26,6 +27,7 @@
 - The dice log has the switch "Secret" for the DM of a party. While it is on, only the DM sees the own rolls. The button "Dice log" at the top then has a mark.
 - The rolls from the stat blocks on "Initiative" and "Prepare" are secret, also when the switch is off. The box "Secret rolls" above the stat block changes this for this browser.
 - A table with a die in its head has a roll button there, for example a table of random effects. A click rolls and marks the line with the result. The dice log has the name of the table and the text of the line. A table that the app cannot read has no button.
+- The hosted edition starts without a connection after one visit with one. You can open, play and change your characters. For this, the rules data must come from a ZIP file. The browser keeps the files of the app and the last 400 pictures that you saw. With a connection, each start has the newest version of the app.
 - A secret roll has the button "Show to the players". The roll then stands in the log of the players with the time of the roll.
 
 **Changed**
@@ -37,6 +39,7 @@
 - The settings of a party are a page in the row "Group", "Initiative", "Treasury". They keep what you typed while another page is open.
 - The table, the rules and the allowed books of a party are above this row, so each page shows them. The table is one line. "Invite link" opens the link and what goes with it.
 - The arrow of each drop-down list has more distance from the border.
+- Without a connection, the page of a party with a closed table says that the table needs one. When the address of the rules data gives no answer, the app says so in plain words. This is in the static edition and in the hosted edition.
 - The button "1 open" in the bar is now "1 to do". It goes to the start of the list, not to its middle.
 - "Compare" puts the shown entry beside the selected one.
 - The way to increase the ability scores and the abilities are in one box. When "+1/+1/+1" leaves nothing to choose, the app fills it in.

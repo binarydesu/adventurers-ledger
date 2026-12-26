@@ -1,6 +1,6 @@
 # The hosted edition starts without a connection (L)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -42,3 +42,8 @@ the rules data from a ZIP file can start without a connection, because this data
 - The idea comes from a comparison with COMP/CON, the companion app of the game Lancer. Its code has the GPL and this
   repository has the MIT license. Take ideas only, and copy no code, text or picture.
 - The owner decided the open points.
+- Measured in Chromium with a picture of 100 KB: an answer that the worker can read counts as 100 KB. One that it cannot read counts as 6.75 MB on average. So the worker loads pictures with CORS and keeps only those. Pictures of a host without CORS show only with a connection.
+- A start with a connection takes the page from the web server first, not from the cache. So a new version shows at the first start, and a fault in the worker cannot keep an old one.
+- Without an answer after 4 seconds, the kept version starts.
+- When the worker has a newer version than the one that the user saw last, a start without a connection has the older one. The rules data and the database in the browser belong to it.
+- When the web server has no `sw.js` any more, the worker removes itself.
