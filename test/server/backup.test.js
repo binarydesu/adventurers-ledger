@@ -466,8 +466,10 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 		{id: "e".repeat(8) + "item", name: "Heirloom", qty: 1, note: "old", key: null, weight: 4},
 	]}];
 	doc.loot = loot;
-	const encounters = [{id: "f".repeat(8) + "enco", version: 2, name: "Bridge", monsters: [{key: "test goblin|tst", name: "Test Goblin", cr: "1/4", count: 4}], note: "Fog", absent: [], guests: [3], lootId: loot[0].id}];
+	const encounters = [{id: "f".repeat(8) + "enco", version: 2, name: "Bridge", monsters: [{key: "test goblin|tst", name: "Test Goblin", cr: "1/4", count: 4, arrives: 3}], note: "Fog", absent: [], guests: [3], lootId: loot[0].id}];
 	doc.encounters = encounters;
+	const waiting = [{id: "w".repeat(8) + "wait", kind: "npc", name: "Reserve", init: null, initBonus: 1, conditions: [], hidden: false, note: null, hpMax: 9, hp: 5, ac: 12, monsterKey: "test goblin|tst", token: null, arrives: 3, told: true}];
+	doc.initiative = {round: 2, turn: 0, started: true, combatants: [], waiting};
 	doc.playersAddItems = false;
 	const leveling = {mode: "xp", averageHp: true, multiclass: false, steps: Array.from({length: 20}, (_, i) => i * 100)};
 	doc.leveling = leveling;
@@ -479,6 +481,7 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 	delete doc.treasury;
 	delete doc.loot;
 	delete doc.encounters;
+	doc.initiative = {round: 1, turn: 0, started: false, combatants: []};
 	delete doc.playersAddItems;
 	delete doc.leveling;
 	delete doc.members[0].level;
@@ -491,6 +494,7 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 	assert.deepEqual(back.treasury, treasury, "the treasury is back");
 	assert.deepEqual(back.loot, loot, "the prepared loot is back");
 	assert.deepEqual(back.encounters, encounters, "the encounters are back");
+	assert.deepEqual(back.initiative.waiting, waiting, "the monsters that arrive later are back");
 	assert.equal(back.playersAddItems, false, "the switch is back");
 	assert.deepEqual([back.leveling, back.members[0].level], [leveling, 4], "the rule for the levels is back");
 

@@ -742,6 +742,13 @@ details[open] > summary.panel__head::before { content: "▾"; }
 .init-row__tools { display: inline-flex; gap: 4px; }
 .init-row__more { display: none; }
 .init-row__tools .btn { min-width: 32px; min-height: 32px; justify-content: center; }
+.init-arriving { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.init-arriving__text { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.init-later .init-later__row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 10px; }
+.init-later .init-later__row:not(:last-child) { border-bottom: 1px solid var(--c-border-row); }
+.init-later__who { flex: 1 1 280px; min-width: 0; overflow-wrap: anywhere; }
+.init-later__who .rd__ref { text-align: left; font-weight: 700; }
+.init-later__row input { width: 60px; }
 .init-add { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); gap: 10px; align-items: start; }
 .init-field { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
 .init-field input { width: 100%; }
@@ -1336,6 +1343,9 @@ label.brew-name { cursor: pointer; }
 .enc-monsters__cr { width: 56px; }
 .enc-monsters__xp { width: 84px; }
 .enc-monsters th.enc-monsters__xp, .enc-monsters td.enc-monsters__xp { text-align: right; }
+.enc-monsters__arrives { width: 130px; }
+.enc-monsters th.enc-monsters__arrives, .enc-monsters td.enc-monsters__arrives { padding-left: 18px; }
+.enc-monsters__arrives input { width: 60px; }
 .enc-monsters__count { width: 150px; }
 .enc-monsters th:last-child, .enc-monsters td:last-child { padding-left: 18px; }
 .enc-count { display: inline-flex; align-items: center; gap: 6px; }
@@ -1353,6 +1363,13 @@ label.brew-name { cursor: pointer; }
 	.enc-monsters__cr { width: 42px; }
 	.enc-monsters__xp { width: 62px; }
 	.enc-monsters__count { width: 132px; }
+	/* A narrow table has two lines for each monster, and its head too: the name and the number, then the values. */
+	.enc-monsters, .enc-monsters thead, .enc-monsters tbody { display: block; }
+	.enc-monsters tr { display: grid; grid-template-columns: 42px 62px minmax(0, 1fr) 132px; align-items: center; border-bottom: 1px solid var(--c-border-row); }
+	.enc-monsters :is(th, td) { width: auto; border-bottom: 0; }
+	.enc-monsters :is(th, td):first-child { grid-column: 1 / 4; }
+	.enc-monsters :is(th, td).enc-monsters__count { grid-area: 1 / 4; }
+	.enc-monsters :is(th, td).enc-monsters__arrives { grid-column: 3 / -1; }
 	.enc-monsters th:last-child, .enc-monsters td:last-child { padding-left: 10px; }
 	.gen__form .init-field { flex: 1 1 130px; min-width: 0; }
 	.gen__form select { width: 100%; max-width: none; }

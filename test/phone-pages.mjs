@@ -174,4 +174,27 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await page.keyboard.press("Escape");
 	await expect(stat).toHaveCount(0);
 	await expect(row.getByRole("button", {name: monster, exact: true})).toBeFocused();
+	// The same monster in an encounter, once for the start and once for a later round.
+	await page.goto(`${party}/prepare`);
+	await page.getByLabel("Name of the new encounter").fill(`Bridge ${LONG}`);
+	await page.getByRole("button", {name: "New encounter"}).click();
+	const card = page.getByRole("region", {name: `Bridge ${LONG}`});
+	await card.getByRole("button", {name: "+ Add monsters"}).click();
+	const picker = page.getByRole("dialog");
+	await picker.getByPlaceholder("Search monsters...").fill("goblin of");
+	await picker.locator("tr", {hasText: monster}).getByRole("button", {name: "+ Add"}).click();
+	await expect(picker.locator(".picker__chosen")).toContainText(monster);
+	await picker.getByRole("button", {name: "Done"}).click();
+	const round = card.getByLabel(`Arrives in round: ${monster}`);
+	await round.fill("2");
+	await round.press("Enter");
+	await expect(card).toContainText("also those that arrive later: 1.");
+	await check("encounter with a monster that arrives later");
+	await card.getByRole("button", {name: "Show to players in initiative"}).click();
+	await expect(page.getByRole("region", {name: "Later"})).toBeVisible();
+	await page.getByRole("button", {name: "Start the fight"}).click();
+	await page.getByRole("button", {name: "Start without them"}).click();
+	for (let i = await page.locator(".init-row").count(); i > 0; i--) await page.getByRole("button", {name: /^Next turn/}).click();
+	await expect(page.getByRole("alert")).toContainText("Round 2. These monsters arrive now");
+	await check("initiative, a monster arrives");
 }

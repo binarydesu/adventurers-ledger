@@ -12,14 +12,14 @@ import {usePartyEvents} from "../lib/live.js";
 import {currentHp} from "../lib/hp-input.js";
 import {memberInitiative} from "../lib/character.js";
 import {InitSync} from "../lib/init-sync.js";
-import {Confirm, DieIcon, Icon, Modal, Spinner} from "../components/ui.jsx";
+import {Confirm, DieIcon, Icon, Modal, SavedNumber, Spinner} from "../components/ui.jsx";
 import {HpField} from "../components/HpField.jsx";
 import {MonsterModal} from "../components/MonsterStat.jsx";
 import {ConditionLabels, ConditionsDialog} from "../components/Conditions.jsx";
 import {rollDice, d20Expr} from "@shared/dice.js";
 import {fmtMod} from "@shared/util.js";
 import {newItemId} from "@shared/engine/item-id.js";
-import {addCombatants, endFight, isRunning, monsterFields, moveCombatant, newMonsters, newPlayer, readInit, removeCombatant, setInits, sortInitiative, startFight, stepTurn, toggleCondition, EMPTY_INITIATIVE, MAX_COMBATANTS} from "@shared/initiative.js";
+import {addCombatants, arrivingNow, endFight, isRunning, joinWaiting, monsterFields, moveCombatant, newMonsters, newPlayer, patchWaiting, readInit, removeCombatant, removeWaiting, setInits, sortInitiative, startFight, stepTurn, toggleCondition, waitingOf, waves, EMPTY_INITIATIVE, MAX_COMBATANTS} from "@shared/initiative.js";
 
 /** The steps that the DM can take back in this browser tab, for each party. They stay while the DM looks at another page. */
 const STEPS = new Map();
@@ -108,6 +108,27 @@ function CombatantRow ({c, i, init, party, member, change, onRead, onMark, t}) {
 	</div>;
 }
 
+/** Monsters of one kind in a text: "3× Goblin", or the name of a single one. */
+const waveName = w => (w.ids.length > 1 ? `${w.ids.length}× ${w.name}` : w.name);
+
+/** The monsters that arrive in a later round. Only the DM sees them. `onJoin(ids, step)` adds them to the fight. */
+function Later ({init, change, onJoin, onRead, t}) {
+	const list = waves(init);
+	if (!list.length) return null;
+	return <section className="panel init-later" aria-label={t("init.later")}>
+		<div className="panel__head"><h3 className="panel__title">{t("init.later")}</h3><span className="grow" /><span className="pill">{t("loot.private")}</span></div>
+		<ul className="list-plain">{list.map(w => {
+			const name = waveName(w);
+			return <li key={w.ids[0]} className="init-later__row">
+				<b className="init-later__who">{w.monsterKey ? <button type="button" className="rd__ref" onClick={() => onRead(w.monsterKey)}>{name}</button> : name}</b>
+				<label className="row small">{t("init.arrives")} <SavedNumber min={1} max={999} value={w.arrives} aria-label={t("init.arrivesOf", {name})} onSave={n => change(now => patchWaiting(now, w.ids, {arrives: n, told: false}), t("init.step.arrives", {name, n}))} /></label>
+				<button type="button" className="btn btn-sm" aria-label={t("init.addNowOf", {name})} onClick={() => onJoin(w.ids, name)}>{t("init.addNow")}</button>
+				<button type="button" className="btn btn-sm" aria-label={t("init.removeOne", {name})} title={t("init.removeOne", {name})} onClick={() => change(now => removeWaiting(now, w.ids), t("init.step.remove", {name}))}>{"✕"}</button>
+			</li>;
+		})}</ul>
+	</section>;
+}
+
 const NO_ENTRY = {name: "", init: "", bonus: "", hp: "", ac: ""};
 
 function AddPanels ({party, init, change, t}) {
@@ -129,11 +150,12 @@ function AddPanels ({party, init, change, t}) {
 		};
 	}, [q]);
 
+	const everybody = [...init.combatants, ...waitingOf(init)];
 	const have = new Set(init.combatants.map(c => c.characterId).filter(Boolean));
 	const missing = party.members.filter(m => !have.has(m.characterId));
 	/** `step` is the name of the step for the undo. */
 	const add = (list, step) => {
-		if (init.combatants.length + list.length > MAX_COMBATANTS) return toast(t("init.full", {n: MAX_COMBATANTS}), "error");
+		if (everybody.length + list.length > MAX_COMBATANTS) return toast(t("init.full", {n: MAX_COMBATANTS}), "error");
 		change(now => addCombatants(now, list), step);
 	};
 	const pc = fields => newPlayer(fields, newItemId);
@@ -147,7 +169,7 @@ function AddPanels ({party, init, change, t}) {
 	};
 	const addMonsters = (name, fields) => {
 		const n = Math.max(1, Math.min(20, Math.trunc(Number(count)) || 1));
-		add(newMonsters(init.combatants, name, n, fields, {group, roll: bonus => (auto ? rollInit(bonus) : null), newId: newItemId}), t("init.step.add", {name: n > 1 ? `${n}× ${name}` : name}));
+		add(newMonsters(everybody, name, n, fields, {group, roll: bonus => (auto ? rollInit(bonus) : null), newId: newItemId}), t("init.step.add", {name: n > 1 ? `${n}× ${name}` : name}));
 	};
 	const number = text => (String(text).trim() === "" ? null : Math.trunc(Number(text)) || 0);
 	const addEntry = e => {
@@ -210,6 +232,12 @@ function DmTracker ({party, init, change, undo, lastStep, net, t}) {
 	const running = isRunning(init);
 	const open = list.filter(c => c.init == null).length;
 	const members = new Map(party.members.map(m => [m.characterId, m]));
+	const {toast} = useApp();
+	const arriving = waves(init, arrivingNow(init));
+	const join = (ids, name) => {
+		if (list.length + ids.length > MAX_COMBATANTS) return toast(t("init.full", {n: MAX_COMBATANTS}), "error");
+		change(now => joinWaiting(now, ids), t("init.step.add", {name}));
+	};
 	const marked = list.find(c => c.id === marking);
 	const withRolls = now => {
 		const groups = new Map();
@@ -237,14 +265,20 @@ function DmTracker ({party, init, change, undo, lastStep, net, t}) {
 			<button type="button" className="btn init-undo" disabled={!lastStep} aria-label={lastStep ? t("init.undoStep", {step: lastStep}) : t("init.undo")} title={lastStep ? t("init.undoStep", {step: lastStep}) : t("init.undoNone")} onClick={undo}>{"↶"} {t("init.undo")}{lastStep ? <span className="small muted">{lastStep}</span> : null}</button>
 			{list.length > 1 ? <button type="button" className="btn" onClick={() => change(sortInitiative, t("init.sort"))}>{t("init.sort")}</button> : null}
 			{running ? <button type="button" className="btn" title={t("init.endHint")} onClick={() => change(endFight, t("init.clear"))}>{t("init.clear")}</button>
-				: list.length ? <button type="button" className="btn" onClick={() => setAsking(true)}>{t("init.empty.button")}</button> : null}
+				: list.length || waitingOf(init).length ? <button type="button" className="btn" onClick={() => setAsking(true)}>{t("init.empty.button")}</button> : null}
 		</div>
 		{net === "offline" ? <p className="alert" role="status">{t("init.offline")}</p> : null}
+		{arriving.length ? <div className="alert alert-info init-arriving" role="alert">
+			<span className="init-arriving__text">{t("init.arriving", {n: init.round, names: arriving.map(waveName).join(", ")})}</span>
+			<button type="button" className="btn btn-sm" onClick={() => join(arriving.flatMap(w => w.ids), arriving.map(waveName).join(", "))}>{t("init.addNow")}</button>
+			<button type="button" className="btn btn-sm" onClick={() => change(now => patchWaiting(now, arriving.flatMap(w => w.ids), {told: true}))}>{t("init.notNow")}</button>
+		</div> : null}
 		<div className="panel init-list"><div className="panel__body" style={{padding: 0}}>
 			{list.length ? list.map((c, i) => <CombatantRow key={c.id} c={c} i={i} init={init} party={party} member={members.get(c.characterId)} change={change} onRead={setReading} onMark={setMarking} t={t} />)
 				: <p className="muted" style={{padding: 10}}>{t("init.emptyDm")}</p>}
 		</div></div>
 		{list.length ? <p className="small muted">{t("init.help")}</p> : null}
+		<Later init={init} change={change} onJoin={join} onRead={setReading} t={t} />
 		<AddPanels party={party} init={init} change={change} t={t} />
 		{reading ? <MonsterModal k={reading} onClose={() => setReading(null)} /> : null}
 		{marked ? <ConditionsDialog name={marked.name} value={marked.conditions || []} ruleset={party.ruleset} policy={party.sourcePolicy} hidden={marked.hidden} onToggle={(key, name, on) => change(now => toggleCondition(now, marked.id, key), t(on ? "init.step.unmark" : "init.step.mark", {name: marked.name, condition: name}))} onClose={() => setMarking(null)} /> : null}
@@ -262,7 +296,7 @@ function DmTracker ({party, init, change, undo, lastStep, net, t}) {
 			<p>{t("init.startOpen", {n: open, total: list.length})}</p>
 		</Modal> : null}
 		{asking ? <Confirm message={t("init.empty.ask")} onNo={() => setAsking(false)} onYes={() => {
-			change(now => ({...now, ...EMPTY_INITIATIVE}), t("init.empty.button"));
+			change(now => ({...now, ...EMPTY_INITIATIVE, waiting: []}), t("init.empty.button"));
 			setAsking(false);
 		}} /> : null}
 	</>;

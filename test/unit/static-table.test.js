@@ -132,6 +132,20 @@ test("initiative: the conditions of a visible monster go to the player at once, 
 	}
 });
 
+test("initiative: a monster that arrives later is not in an answer or a live update for the player", async t => {
+	const {gm, player, base} = await table(t);
+	const seen = [];
+	t.after(player.events(base.split("/").pop(), (name, data) => name === "initiative" && seen.push(data), () => {}));
+	const waiting = [{kind: "npc", name: "Reserve", arrives: 3}];
+	const {initiative} = await gm.api("PUT", `${base}/initiative`, {initiative: {round: 3, started: true, combatants: [{kind: "npc", name: "Orc"}], waiting}});
+	assert.deepEqual(initiative.waiting.map(c => [c.name, c.arrives]), [["Reserve", 3]]);
+	await until(() => seen.length, "the live update");
+	for (const view of [seen.at(-1), (await player.api("GET", `${base}/initiative`)).initiative]) {
+		assert.deepEqual(view.combatants.map(c => c.name), ["Orc"]);
+		assert.doesNotMatch(JSON.stringify(view), /Reserve|waiting|arrives/);
+	}
+});
+
 test("without the table the player goes on, and both copies meet again later", async t => {
 	const {gm, player, base, party, hero} = await table(t);
 	await gm.api("POST", `/api/local/table/${party.id}`, {open: false});

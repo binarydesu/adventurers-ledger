@@ -2797,6 +2797,63 @@ test("encounters: suggest monsters, read the difficulty, keep loot, and send the
 	await expect(card).toHaveCount(0);
 });
 
+test("encounters: monsters that arrive in a later round wait, and the DM adds them", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Second Wave", ruleset: "2024"}})).json();
+	const monsters = [{key: "test goblin|tst", name: "Test Goblin", cr: "1/4", count: 1}, {key: "mock bear|tst", name: "Mock Bear", cr: "1", count: 2}];
+	await page.request.post(`/api/parties/${party.id}/encounters`, {headers, data: {name: "Ford", monsters, guests: [3]}});
+	const names = () => page.locator(".init-row .init-row__who b").allTextContents();
+	const later = page.getByRole("region", {name: "Later"});
+	const message = page.locator(".init-arriving");
+	const next = page.getByRole("button", {name: /^Next turn/});
+	try {
+		await page.goto(`/#/party/${party.id}/prepare`);
+		const card = page.getByRole("region", {name: "Ford"});
+		await expect(card.getByText("arrive later")).toHaveCount(0);
+		const round = card.getByLabel("Arrives in round: Mock Bear");
+		await round.fill("2");
+		await round.press("Enter");
+		await expect(card.getByText("The difficulty counts all monsters, also those that arrive later: 2.")).toBeVisible();
+		await card.getByRole("button", {name: "Show to players in initiative"}).click();
+		await expect.poll(names).toEqual(["Test Goblin"]);
+		await expect(later).toContainText("2× Mock Bear");
+		await page.getByLabel("Players without a character in the app").fill("Anna");
+		await page.getByRole("button", {name: "Add names"}).click();
+		await page.getByLabel("Initiative: Anna", {exact: true}).fill("12");
+		await page.getByLabel("Initiative: Test Goblin", {exact: true}).fill("8");
+		await page.keyboard.press("Enter");
+		await page.getByRole("button", {name: "Start the fight"}).click();
+		await next.click();
+		await expect(message).toHaveCount(0);
+		await next.click();
+		await expect(message).toContainText("Round 2. These monsters arrive now: 2× Mock Bear.");
+		await expect.poll(names).toEqual(["Anna", "Test Goblin"]);
+		// The message comes once for a round. A new round gives a new one.
+		await message.getByRole("button", {name: "Not now"}).click();
+		await expect(message).toHaveCount(0);
+		await next.click();
+		await next.click();
+		await expect(page.getByText("Round 3", {exact: true})).toBeVisible();
+		await expect(message).toHaveCount(0);
+		await later.getByLabel("Arrives in round: 2× Mock Bear").fill("4");
+		await page.keyboard.press("Enter");
+		await next.click();
+		await next.click();
+		await message.getByRole("button", {name: "Add now"}).click();
+		await expect.poll(names).toEqual(["Anna", "Test Goblin", "Mock Bear 1", "Mock Bear 2"]);
+		await expect(page.locator(".init-row.current")).toContainText("Anna");
+		await expect(page.getByText("Round 4", {exact: true})).toBeVisible();
+		await expect(later).toHaveCount(0);
+		await page.locator(".init-undo").click();
+		await expect(later).toContainText("2× Mock Bear");
+		await page.getByRole("button", {name: "End the fight"}).click();
+		await expect(later).toHaveCount(0);
+		await expect.poll(names).toEqual(["Anna"]);
+	} finally {
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+	}
+});
+
 test("loot drops and the shop: a player sees neither, and a dropped bag opens in the treasury", async ({browser}) => {
 	// A second account, for a player. The temporary password and the new one exist only in this test.
 	await page.goto("/#/users");
