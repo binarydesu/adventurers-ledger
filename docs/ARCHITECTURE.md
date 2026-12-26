@@ -82,6 +82,8 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   the character and names the ones that are no option any more.
 - `encounter.js` rates a fight and suggests monsters. `loot-generator.js` rolls treasure in the form of a loot drop. Both
   get the tables as an argument. `shared/encounter-plan.js` checks an encounter that the server stores.
+- `shared/roll-table.js` reads the die and the lines of a table. A roll with `lines` gets the text of the line with the
+  result as `text`. The server rolls, so it also picks the line.
 - Source policies (allow list or block list) and the ruleset (2014 or 2024) filter every option list.
 
 This separation makes the engine a candidate for reuse in other tools that read 5etools data.

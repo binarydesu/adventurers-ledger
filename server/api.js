@@ -7,6 +7,7 @@ import {HttpError, oneLine, quoted, readJson, sendJson, timingSafeEqualStr, rand
 import {validateCharacter, validateState, validateSummary, ValidationError} from "../shared/character.js";
 import {FieldError, isStateField, mergeChanges, parseChanges, sameValue, stampChanges, withoutPrivate} from "../shared/character-fields.js";
 import {rollDice, DiceError} from "../shared/dice.js";
+import {lineText} from "../shared/roll-table.js";
 import {LevelingError, MAX_XP, countedXp, levelIsReady, levelProblem, parseLeveling} from "../shared/leveling.js";
 import {newId, isId} from "./store.js";
 import {DataError} from "./data/sanitize.js";
@@ -449,6 +450,7 @@ export function registerApi (router, deps) {
 		const user = requireUser(ctx);
 		limit(`monster:${user.id}`, 300, 60e3);
 		const k = String(ctx.url.searchParams.get("k") || "").slice(0, 200);
+		compiled(); // without data, nobody knows whether the monster is missing
 		const stat = k ? data.getMonsterStat(k) : null;
 		if (!stat) throw new HttpError(404, "not_found", "Monster not found");
 		sendJson(ctx.res, 200, {monster: stat});
@@ -876,7 +878,7 @@ export function registerApi (router, deps) {
 	router.add("POST", "/api/parties/:id/rolls", async ctx => {
 		const {party, role} = getParty(ctx, ctx.params.id);
 		limit(`roll:${ctx.user.id}`, 60, 60e3);
-		const body = await readJson(ctx.req, 4096);
+		const body = await readJson(ctx.req, 200 * 1024); // a roll on a table comes with all its lines
 		let characterName = null;
 		if (body.characterId) {
 			const m = party.members.find(x => x.characterId === body.characterId && (x.userId === ctx.user.id || role === "dm"));
@@ -898,6 +900,7 @@ export function registerApi (router, deps) {
 			characterId: body.characterId || null,
 			characterName: role === "dm" && body.asName ? strField(body.asName, 60, "asName") : characterName,
 			label: strField(body.label, 80, "label"),
+			text: lineText(body.lines, result.total),
 			kind: ["attack", "damage", "check", "save", "initiative", "other"].includes(body.kind) ? body.kind : "other",
 			secret: role === "dm" && body.secret === true,
 			result,
@@ -910,6 +913,19 @@ export function registerApi (router, deps) {
 			live.publishEach(party.id, "roll", c => (c.userId === party.dmId ? entry : undefined));
 		} else live.publish(party.id, "roll", entry);
 		sendJson(ctx.res, 201, {roll: entry});
+	});
+
+	// A secret roll goes to the players. It keeps its time and its place in the log.
+	router.add("POST", "/api/parties/:id/rolls/:rollId/show", async ctx => {
+		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		const entry = party.log.find(e => e.id === ctx.params.rollId);
+		if (!entry) throw new HttpError(404, "not_found", "This roll is no longer in the log");
+		if (entry.secret) {
+			entry.secret = false;
+			await store.parties.put(party);
+			live.publish(party.id, "roll", entry);
+		}
+		sendJson(ctx.res, 200, {roll: entry});
 	});
 
 	// --- Initiative

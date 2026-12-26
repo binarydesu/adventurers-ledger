@@ -2343,10 +2343,93 @@ test("initiative: the name of a monster opens its stat block for the DM", async 
 		await page.reload();
 		await nameOf("Moss Lurker").click();
 		await expect(dialog).toContainText("The data has no entry for this monster.");
+		await expect(dialog.getByRole("heading", {name: "Moss Lurker"})).toBeVisible();
+		await expect(dialog.getByRole("button", {name: "Try again"})).toHaveCount(0);
 		await page.keyboard.press("Escape");
 		await expect(nameOf("Moss Lurker")).toBeFocused();
+		// Without a connection, the monster is not missing. The stat block comes when the connection is back.
+		await page.context().setOffline(true);
+		await nameOf("Test Goblin").click();
+		await expect(dialog.getByRole("alert")).toContainText("The stat block did not load.");
+		await expect(dialog.getByRole("heading", {name: "Test Goblin"})).toBeVisible();
+		await dialog.getByRole("button", {name: "Try again"}).click();
+		await expect(dialog.getByRole("alert")).toContainText("The stat block did not load.");
+		await page.context().setOffline(false);
+		await dialog.getByRole("button", {name: "Try again"}).click();
+		await expect(dialog.locator(".stats__name")).toContainText("Test Goblin");
+		await expect(dialog.getByRole("alert")).toHaveCount(0);
+		await page.keyboard.press("Escape");
 	} finally {
+		await page.context().setOffline(false);
 		await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers});
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+	}
+});
+
+test("secret rolls: the switch of the DM, the stat blocks, and the log of the party", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Quiet Dice", ruleset: "2024"}})).json();
+	const log = async () => (await (await page.request.get(`/api/parties/${party.id}/log`)).json()).log.map(e => [e.label, e.secret]);
+	const panel = page.locator(".dice-panel");
+	const rows = page.locator(".roll-log__row");
+	const dice = page.locator(".app-nav").getByRole("button", {name: /^Dice/});
+	const rollInPanel = async text => {
+		await panel.getByPlaceholder("e.g. 2d6+3").fill(text);
+		await panel.getByRole("button", {name: "Roll", exact: true}).click();
+	};
+	try {
+		await page.goto(`/#/party/${party.id}`);
+		await expect(page.locator(".party-head__name")).toHaveText("Quiet Dice");
+		if (!await panel.isVisible()) await dice.click();
+		await rollInPanel("1d4+1");
+		await expect(rows).toHaveCount(1);
+		await panel.getByLabel("Secret").check();
+		await expect(panel).toContainText("Only you see your rolls.");
+		await rollInPanel("1d4+2");
+		await expect(rows.first()).toContainText("Secret (DM only)");
+		expect(await log()).toEqual([["1d4+1", false], ["1d4+2", true]]);
+		// The switch stays over a reload, and the button of the dice log says it while the panel is closed.
+		await page.reload();
+		await expect(dice.getByRole("img", {name: "Your rolls are secret"})).toBeVisible();
+		await rows.first().getByRole("button", {name: "Show to the players: 1d4+2"}).click();
+		await expect(rows.first()).not.toContainText("Secret (DM only)");
+		await expect(rows.getByRole("button")).toHaveCount(0);
+		expect(await log()).toEqual([["1d4+1", false], ["1d4+2", false]]);
+
+		// A stat block has its own choice. While the switch is on, all rolls are secret.
+		await partyPage("Initiative").click();
+		await page.getByPlaceholder("Search monsters...").fill("test gob");
+		await page.locator("li", {hasText: "Test Goblin"}).getByRole("button", {name: "Add"}).click();
+		const openStat = () => page.locator(".init-row__who").getByRole("button", {name: "Test Goblin", exact: true}).click();
+		const stat = page.getByRole("dialog");
+		await openStat();
+		await expect(stat.getByLabel("Secret rolls")).toBeChecked();
+		await expect(stat.getByLabel("Secret rolls")).toBeDisabled();
+		await page.keyboard.press("Escape");
+		if (!await panel.isVisible()) await dice.click();
+		await panel.getByLabel("Secret").uncheck();
+		await openStat();
+		await expect(stat).toContainText("Only you see the rolls from this stat block.");
+		await stat.getByRole("button", {name: "+4"}).click();
+		await expect.poll(async () => (await log()).at(-1)).toEqual(["Test Blade", true]);
+		await stat.getByLabel("Secret rolls").uncheck();
+		await expect(stat).toContainText("The players see the rolls from this stat block.");
+		await stat.getByRole("button", {name: "1d6 + 2"}).click();
+		await expect.poll(log).toHaveLength(4);
+		expect((await log()).at(-1)).toEqual(["Test Blade", false]);
+		await page.keyboard.press("Escape");
+		// The choice stays in this browser, also for the planner of encounters.
+		await page.reload();
+		await openStat();
+		await expect(stat.getByLabel("Secret rolls")).not.toBeChecked();
+		await stat.getByLabel("Secret rolls").check();
+		// On a phone, the short message says it.
+		await page.setViewportSize({width: 390, height: 844});
+		await stat.getByRole("button", {name: "+4"}).click();
+		await expect(page.locator(".toast").last()).toContainText(/Test Blade: \d+ \(secret\)/);
+		await page.keyboard.press("Escape");
+	} finally {
+		await page.setViewportSize({width: 1280, height: 720});
 		await page.request.delete(`/api/parties/${party.id}`, {headers});
 	}
 });
@@ -2721,6 +2804,17 @@ test("encounters: suggest monsters, read the difficulty, keep loot, and send the
 	await expect(goblin.locator(".enc-count b")).toHaveText("3");
 	await expect(card.locator(".loot__head")).toContainText("Monsters: 3");
 	await expect(card.locator(".loot__head .pill")).toBeVisible();
+	// The stat block of a monster in the plan, first with a server that is busy.
+	const busy = route => route.fulfill({status: 503, json: {error: "data_unavailable", message: "Data is still loading"}});
+	await page.route("**/api/data/monster?*", busy);
+	await page.reload();
+	await goblin.getByRole("button", {name: "Test Goblin", exact: true}).click();
+	const stat = page.getByRole("dialog", {name: "Test Goblin"});
+	await expect(stat).toContainText("The stat block did not load.");
+	await page.unroute("**/api/data/monster?*", busy);
+	await stat.getByRole("button", {name: "Try again"}).click();
+	await expect(stat).toContainText("Only you see the rolls from this stat block.");
+	await page.keyboard.press("Escape");
 	await expect(card.getByText("Benchmark: the challenge ratings add up to 0.75.")).toBeVisible();
 
 	// A guest makes the group stronger, and an idea goes into the note.
@@ -2872,6 +2966,24 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 	await expect(player.locator(".init-row", {hasText: "Test Goblin"})).toBeVisible();
 	await expect(player.locator(".init-row").getByRole("button")).toHaveCount(0);
 	expect(await (await player.request.get(`/api/parties/${partyId}/initiative`)).text()).not.toContain("monsterKey");
+	// A roll from the stat block is secret. The player sees it when the DM shows it, and has no switch for own rolls.
+	await player.goto(`${theirParty}`);
+	const playerLog = player.locator(".roll-log");
+	await expect(playerLog).toBeVisible();
+	await master.locator(".init-row__who").getByRole("button", {name: "Test Goblin", exact: true}).click();
+	await master.getByRole("dialog").getByRole("button", {name: "+4"}).click();
+	await expect(master.locator(".toast")).toContainText(/Test Blade: \d+ \(secret\)/);
+	await master.keyboard.press("Escape");
+	await player.getByRole("button", {name: /^Dice/}).first().click();
+	await player.locator(".dice-panel").getByPlaceholder("e.g. 2d6+3").fill("1d4");
+	await player.locator(".dice-panel").getByRole("button", {name: "Roll", exact: true}).click();
+	await expect(playerLog.locator(".roll-log__row").first()).toContainText("1d4");
+	await expect(player.locator("body")).not.toContainText("Test Blade");
+	await expect(player.getByLabel("Secret")).toHaveCount(0);
+	await master.locator(".dice-panel").getByRole("button", {name: "Show all"}).click();
+	await master.locator(".dice-panel").getByRole("button", {name: "Show to the players: Test Blade"}).click();
+	await expect(playerLog.locator(".roll-log__row").nth(1)).toContainText("Test Blade");
+	await expect(player.getByRole("button", {name: /Show to the players/})).toHaveCount(0);
 	await masterContext.close();
 	await player.goto(`${theirParty}/treasury`);
 	await expect(theirs).toBeVisible();
@@ -3170,6 +3282,26 @@ test("companions: add from the monster browser, hit points, full entry, and they
 	await page.getByRole("tab", {name: "Companions"}).click();
 	await expect(page.getByTestId("companion-card").getByLabel("Name of the companion")).toHaveValue("Poe");
 	await expect(page.getByTestId("companion-card").getByLabel("Current: Poe")).toHaveValue("0");
+
+	// A server that is busy: the card and the dialog offer a new try, and do not say that the monster is missing.
+	const busy = route => route.fulfill({status: 503, json: {error: "data_unavailable", message: "Data is still loading"}});
+	await page.route("**/api/data/monster?*", busy);
+	try {
+		await page.reload();
+		await page.getByRole("tab", {name: "Companions"}).click();
+		await expect(card).toContainText("The stat block did not load.");
+		await card.getByRole("button", {name: "Full entry"}).click();
+		const dialog = page.getByRole("dialog", {name: "Poe"});
+		await expect(dialog).toContainText("The stat block did not load.");
+		await page.unroute("**/api/data/monster?*", busy);
+		await dialog.getByRole("button", {name: "Try again"}).click();
+		await expect(dialog).toContainText("Sharp Nose");
+		await page.keyboard.press("Escape");
+		await card.getByRole("button", {name: "Try again"}).click();
+		await expect(card).toContainText("Beak");
+	} finally {
+		await page.unroute("**/api/data/monster?*", busy);
+	}
 });
 
 test("spells: C starts and ends concentration with feedback, and the properties have their own column", async () => {
@@ -4170,6 +4302,52 @@ test("spells and features: filter chips and the feature search", async () => {
 	await page.getByRole("searchbox", {name: "Search features by name"}).fill("no such feature");
 	await expect(features).toHaveCount(0);
 	await expect(page.getByText("No feature has")).toBeVisible();
+});
+
+test("roll tables: the die in the head rolls, marks the line, and the log has its text", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Table Rollers", ruleset: "2024"}})).json();
+	await page.setViewportSize({width: 390, height: 500});
+	try {
+		await importCharacter({
+			...newCharacter({ruleset: "2024", name: "Lucky Lou"}), species: {key: "testling|tst"}, levels: Array.from({length: 5}, () => ({class: "fighter|tst", hp: null})),
+		});
+		const joined = await page.request.post("/api/parties/join", {headers, data: {code: party.inviteCode, characterId: page.url().match(/\/c\/([^/]+)/)[1]}});
+		expect(joined.ok()).toBe(true);
+		await page.reload();
+		await page.getByRole("tab", {name: "Features"}).click();
+		await page.locator("details.feature", {hasText: "Test Finds"}).locator("summary").click();
+		// The app cannot read a table with a gap. It has no button, and looks as before.
+		const gaps = page.locator(".rd__table", {hasText: "Test Gaps"});
+		await expect(gaps).toBeVisible();
+		await expect(gaps.getByRole("button")).toHaveCount(0);
+		await expect(gaps.locator("th").first()).toHaveText("d4");
+		const finds = page.locator(".rd__table", {hasText: "Test Finds"});
+		const die = finds.getByRole("button", {name: "Roll d4: Test Finds"});
+		const seen = new Set();
+		for (let i = 0; i < 6; i++) {
+			const answer = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/rolls"));
+			await die.press("Enter");
+			const {roll} = await (await answer).json();
+			const [line, text] = roll.result.total < 3 ? ["1-2", "A copper lamp"] : roll.result.total === 3 ? ["3", "A wet map"] : ["4", "Nothing at all"];
+			expect([roll.label, roll.text]).toEqual(["Test Finds", text]);
+			const hit = finds.locator("tr[aria-current]");
+			await expect(hit).toHaveCount(1);
+			await expect(hit).toHaveText(line + text);
+			await expect(hit).toBeInViewport({ratio: 1});
+			await expect(page.getByRole("status").filter({hasText: `Result ${roll.result.total}: ${text}`})).toHaveCount(1);
+			await expect(die).toBeFocused();
+			seen.add(text);
+		}
+		await page.goto(`/#/party/${party.id}`);
+		const newest = page.locator(".roll-log__row").first();
+		await expect(newest).toContainText("Lucky Lou");
+		await expect(newest).toContainText("Test Finds");
+		await expect(newest.locator(".roll-log__text")).toHaveText([...seen].length === 1 ? [...seen][0] : /A copper lamp|A wet map|Nothing at all/);
+	} finally {
+		await page.setViewportSize({width: 1280, height: 720});
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+	}
 });
 
 test("custom resistances: added on the Modifiers tab, they change the damage, stand on paper, and go again", async () => {

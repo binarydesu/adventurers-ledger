@@ -9,6 +9,8 @@
 - You can discard a character that you just make.
 - When you look at a class in the list, the bar at the bottom has the button to select it.
 - The DM opens the stat block of a monster in the initiative.
+- The DM rolls in secret, and can show a roll to the players later.
+- A click on the die of a table rolls on this table.
 
 **Added**
 
@@ -21,6 +23,10 @@
 - On the page "Initiative", a click on the name of a monster opens its stat block. Only the DM has this. A monster that you typed by hand has no stat block.
 - The box "Actions" on the sheet has a switch for the action, the bonus action and the reaction. It shows what you used in this turn. "New turn" clears all three. In a fight of the party, they clear when your turn starts. The switches stay in the browser tab, so the DM and the other players do not see them.
 - The page "Notes" has a part "Clocks". A clock shows the progress of a danger or a plan, for example 4 of 6 steps. The DM moves it, and shows it to the players or keeps it hidden. The players see the visible clocks on "Notes" and on top of "Group", and they change live. The clocks are in the backup and in the file of "Save all to a file".
+- The dice log has the switch "Secret" for the DM of a party. While it is on, only the DM sees the own rolls. The button "Dice log" at the top then has a mark.
+- The rolls from the stat blocks on "Initiative" and "Prepare" are secret, also when the switch is off. The box "Secret rolls" above the stat block changes this for this browser.
+- A table with a die in its head has a roll button there, for example a table of random effects. A click rolls and marks the line with the result. The dice log has the name of the table and the text of the line. A table that the app cannot read has no button.
+- A secret roll has the button "Show to the players". The roll then stands in the log of the players with the time of the roll.
 
 **Changed**
 
@@ -43,6 +49,8 @@
 
 **Fixed**
 
+- When a stat block does not load, for example without a connection, the app says so and offers "Try again". Before, it said that the data has no such monster. The title of the dialog is the name of the monster.
+- The result of a roll in a dialog shows as a short message, because the dialog covers the dice log.
 - The page does not move when you change the picture of a class, species or background.
 - A paladin of the Noble Genies has the armor class of "Genie's Splendor" without armor: 10 plus Dexterity and Charisma, also with a shield. An immortal mystic has the one of "Immortal Durability".
 - "Randomize" does not choose a skill, tool or language that your character has already.

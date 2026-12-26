@@ -192,6 +192,12 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .rd__table th { text-align: left; border-bottom: 1px solid var(--c-border); padding: 2px 6px; font-weight: 700; }
 .rd__table td { padding: 2px 6px; vertical-align: top; }
 .rd__table tbody tr:nth-child(odd) { background: var(--c-stripe); }
+/* The line that a roll on the table gave. The space around it keeps it clear of the dice log at the bottom. */
+.rd__hit { scroll-margin: 60px 0 190px; }
+.rd__table tbody tr.rd__hit { background: var(--c-select); outline: 2px solid var(--c-link); outline-offset: -2px; }
+.rd__hit td:first-child { font-weight: 700; }
+.rd__table-die { white-space: nowrap; }
+.only-heard { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .rd__roller, .rd__ref { border: 0; background: none; padding: 0; font: inherit; cursor: pointer; color: var(--c-link); }
 .rd__roller { font-weight: 700; }
 .rd__roller:hover, .rd__ref:hover { text-decoration: underline; }
@@ -719,6 +725,9 @@ details[open] > summary.panel__head::before { content: "▾"; }
 .roll-log { max-height: 60vh; overflow-y: auto; }
 .roll-log__row { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--c-border-row); }
 .roll-log__row:last-child { border-bottom: 0; }
+.roll-log__what { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.roll-log__what > div { flex: 1 1 160px; min-width: 0; }
+.roll-log__text { overflow-wrap: anywhere; }
 .roll-log__total { font-size: 20px; text-align: center; }
 .init-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 .init-bar__state { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin-right: 6px; }
@@ -768,12 +777,22 @@ details[open] > summary.panel__head::before { content: "▾"; }
 /* With the panel open, the end of the page can scroll out from under it. */
 main:has(~ .dice-panel) { padding-bottom: 62vh; }
 main:has(~ .dice-panel--last) { padding-bottom: 170px; }
+main:has(~ .dice-panel--last .roll__text) { padding-bottom: 290px; }
 .dice-panel__head { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-bottom: 1px solid var(--c-border); background: var(--c-bg-alt); }
 .dice-panel__body { overflow-y: auto; padding: 4px 8px; flex: 1; }
 .roll { border-bottom: 1px solid var(--c-border-row); padding: 4px 0; }
 .roll__label { font-size: 12px; color: var(--c-muted); }
 .roll__total { font-size: 20px; font-weight: 700; }
 .roll__detail { font-size: 12px; color: var(--c-muted); }
+.roll__text { font-size: 13px; overflow-wrap: anywhere; }
+.roll__show { margin-left: auto; flex: none; }
+/* Who sees the rolls, and the switch of the DM beside it. */
+.dice-panel__who { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.dice-panel__who label { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--c-text); cursor: pointer; }
+/* The DM chooses above a stat block who sees its rolls. */
+.stat-rolls { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin: 0 0 8px; }
+.stat-rolls label { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; }
+.stat-rolls input { margin: 0; }
 .roll--max .roll__total { color: var(--c-roll-max); }
 .roll--min .roll__total { color: var(--c-roll-min); }
 .modal-back { position: fixed; inset: 0; background: #45454588; z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding: 40px 12px; overflow-y: auto; }
@@ -834,6 +853,10 @@ main:has(~ .dice-panel--last) { padding-bottom: 170px; }
 	.print-page { page-break-after: always; }
 	.panel, .stat, .crew-row { break-inside: avoid; }
 	a { color: #000; }
+	.rd__table-die { padding: 0; border: 0; background: none; color: inherit; }
+	.rd__table-die svg { display: none; }
+	.rd__table tbody tr.rd__hit { outline: 0; background: none; }
+	.rd__hit td:first-child { font-weight: inherit; }
 }
 
 /* ---------- Dice button and icon ---------- */

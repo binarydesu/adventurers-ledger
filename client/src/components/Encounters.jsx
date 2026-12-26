@@ -128,7 +128,7 @@ function Suggestions ({entries, levels, party, tables, hasMonsters, onUse, onRea
 		</div>
 		{found?.length ? <ul className="list-plain enc-suggest__list">{found.map(s => <li key={s.monsters.map(m => `${m.count}${m.k}`).join()}>
 			<div className="enc-suggest__what">
-				<div>{s.monsters.map((m, i) => <span key={m.k}>{i ? ", " : ""}{m.count}× <button type="button" className="rd__ref" onClick={() => onRead(m.k)}>{m.name}</button> <span className="small muted">{t("enc.cr", {cr: m.cr})}</span></span>)}</div>
+				<div>{s.monsters.map((m, i) => <span key={m.k}>{i ? ", " : ""}{m.count}× <button type="button" className="rd__ref" onClick={() => onRead(m)}>{m.name}</button> <span className="small muted">{t("enc.cr", {cr: m.cr})}</span></span>)}</div>
 				<div className="small muted">{t(`enc.shape.${s.shape}`)} · {t("enc.xp", {xp: s.result.xp.toLocaleString()})}{s.result.benchmark.deadly ? ` · ${t("enc.canBeDeadly")}` : ""}</div>
 			</div>
 			<button type="button" className="btn btn-sm" onClick={() => onUse(s.monsters)}>{t(hasMonsters ? "enc.replace" : "enc.use")}</button>
@@ -147,7 +147,7 @@ function AddMonsters ({encounter, onAdd, onClose, t}) {
 		<div className="picker__chosen small">{monsters.length ? monsters.map(m => `${m.count}× ${m.name}`).join(", ") : <span className="muted">{t("enc.noMonsters")}</span>}</div>
 		<button type="button" className="btn btn-primary" onClick={onClose}>{t("common.done")}</button>
 	</>}>
-		<BrowserFavorites storeKey="ledger.monsterFavorites"><MonsterBrowser favorites="monster" marksFor={marksFor} action={{label: () => `+ ${t("common.add")}`, onClick: r => onAdd(r.entry)}} /></BrowserFavorites>
+		<BrowserFavorites storeKey="ledger.monsterFavorites"><MonsterBrowser favorites="monster" forDm marksFor={marksFor} action={{label: () => `+ ${t("common.add")}`, onClick: r => onAdd(r.entry)}} /></BrowserFavorites>
 	</Modal>;
 }
 
@@ -268,7 +268,7 @@ function Planner ({party, onParty, drops, onDrop}) {
 		<tbody>{encounter.monsters.map(m => {
 			const xp = xpTable(tables)(m.cr);
 			return <tr key={m.key}>
-				<td>{byKey.has(m.key) ? <button type="button" className="rd__ref" onClick={() => setReading(m.key)}>{m.name}</button> : <>{m.name} <span className="small muted">{t("enc.gone")}</span></>}</td>
+				<td>{byKey.has(m.key) ? <button type="button" className="rd__ref" onClick={() => setReading({k: m.key, name: m.name})}>{m.name}</button> : <>{m.name} <span className="small muted">{t("enc.gone")}</span></>}</td>
 				<td>{m.cr ?? "–"}</td>
 				<td className="enc-monsters__xp">{xp == null ? "–" : (xp * m.count).toLocaleString()}</td>
 				<td><span className="enc-count">
@@ -337,7 +337,7 @@ function Planner ({party, onParty, drops, onDrop}) {
 			<p className="small muted enc__credit">{t("enc.credit")}</p>
 		</div>
 		{editing ? <AddMonsters encounter={editing} onAdd={m => addMonster(editing.id, m)} onClose={() => setAdding(null)} t={t} /> : null}
-		{reading ? <MonsterModal k={reading} onClose={() => setReading(null)} /> : null}
+		{reading ? <MonsterModal k={reading.k} name={reading.name} forDm onClose={() => setReading(null)} /> : null}
 		{award ? <AwardDialog party={party} start={award} onParty={onParty} onClose={() => setAward(null)} /> : null}
 		{removing ? <Confirm message={t("enc.deleteConfirm", {name: removing.name})} onNo={() => setRemoving(null)} onYes={() => {
 			queue(() => del(`${base}/${removing.id}`));

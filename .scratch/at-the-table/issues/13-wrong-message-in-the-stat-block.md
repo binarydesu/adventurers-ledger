@@ -1,6 +1,6 @@
 # The stat block says "no entry" when the connection is lost (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -28,3 +28,6 @@ that the stat block did not load, with a button "Try again". The title is the na
 2026-12-26:
 
 - This finding comes from the work on ticket 01.
+- Decisions of the work: The title is the name from the list, also when the stat block is there, so it does not change
+  while the dialog is open. For a companion, this is its own name. The card of a companion, the Wild Shape form and the
+  favorites follow the same rule. A server without data answers 503, not 404.

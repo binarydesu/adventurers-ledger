@@ -4,6 +4,7 @@
 import {KEEP_MS, applyFields, diffFields, isPrivateField, stampChanges, withoutPrivate} from "../../../../shared/character-fields.js";
 import {validateCharacter, validateSummary} from "../../../../shared/character.js";
 import {rollDice} from "../../../../shared/dice.js";
+import {lineText} from "../../../../shared/roll-table.js";
 import {ApiError} from "../../lib/api-error.js";
 import {makeSender} from "../../lib/save-queue.js";
 import {LOCAL_USER} from "./db.js";
@@ -514,7 +515,7 @@ export class Tables {
 		} catch (e) {
 			throw new ApiError(400, "bad_dice", e.message);
 		}
-		return {id: newId(), at: new Date().toISOString(), label: body.label || null, kind: body.kind || "other", characterId: body.characterId || null, characterName: null, result, local: true};
+		return {id: newId(), at: new Date().toISOString(), label: body.label || null, text: lineText(body.lines, result.total), kind: body.kind || "other", characterId: body.characterId || null, characterName: null, result, local: true};
 	}
 
 	/** The pages read an answer without a check, so a wrong one ends here. */

@@ -30,7 +30,7 @@ const NAV_ICONS = {roster: "sheet", parties: "users", tools: "search", homebrew:
 
 function Nav ({route}) {
 	const t = useT();
-	const {session, reloadSession, night, setNight, setDiceOpen, diceOpen, setIdx} = useApp();
+	const {session, reloadSession, night, setNight, setDiceOpen, diceOpen, setIdx, allSecret} = useApp();
 	const phone = usePhone();
 	const inside = Object.hasOwn(PARTY_VIEWS, route.name) ? "parties" : null; // a party is a part of "Parties"
 	const link = (href, name, label) => <a href={`#${href}`} className={[route.name, inside].includes(name) ? "active" : ""} aria-current={route.name === name ? "page" : inside === name ? "true" : undefined}><Icon name={NAV_ICONS[name]} size={16} /> {label}</a>;
@@ -55,7 +55,7 @@ function Nav ({route}) {
 		{HOSTED ? link("/data", "data", t("nav.data")) : null}
 		{inMenu ? null : admin}
 		<span className="spacer" />
-		<button className="nav-btn" aria-expanded={diceOpen === "all"} onClick={() => setDiceOpen(diceOpen === "all" ? false : "all")}><DieIcon /> {t("nav.dice")}</button>
+		<button className="nav-btn" aria-expanded={diceOpen === "all"} onClick={() => setDiceOpen(diceOpen === "all" ? false : "all")}><DieIcon /> {t("nav.dice")}{allSecret ? <span role="img" aria-label={t("dice.secretOn")} title={t("dice.secretOn")}><Icon name="eyeoff" size={15} /></span> : null}</button>
 		{inMenu ? <MoreMenu name={t("nav.more")}>{admin}{rest}</MoreMenu> : rest}
 	</nav>;
 }
