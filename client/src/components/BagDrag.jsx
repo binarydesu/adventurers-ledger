@@ -63,6 +63,8 @@ export function BagDrag ({children, canDrop, onDrop, nameOf, placeLabel, outLabe
 		const whole = handle || down.target.closest?.("input, select, textarea, label") ? null : down.target.closest?.("[data-drag-row]");
 		if ((!handle && !whole) || disabled || stop.current || !down.isPrimary || down.button !== 0) return;
 		if (handle) down.preventDefault(); // no text selection
+		// With marked text on the page, the browser would drag this text in place of the item.
+		window.getSelection()?.removeAllRanges();
 		const root = down.currentTarget;
 		const id = handle ? handle.getAttribute("data-drag-id") : whole.getAttribute("data-drag-row");
 		const row = whole || handle.closest("tr");
@@ -219,7 +221,10 @@ export function BagDrag ({children, canDrop, onDrop, nameOf, placeLabel, outLabe
 		}
 	};
 
-	return <div ref={area} onPointerDown={start} onContextMenu={e => {
+	return <div ref={area} onPointerDown={start} onDragStart={e => {
+		// The drag of the browser would end the one of this component.
+		if (stop.current) e.preventDefault();
+	}} onContextMenu={e => {
 		// A long press on a handle or on a row must not open the menu of the browser.
 		if (stop.current || e.target.closest?.("[data-drag-id]")) e.preventDefault();
 	}}>

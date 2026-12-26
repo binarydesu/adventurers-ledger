@@ -654,6 +654,20 @@ test("inventory: a pointer drag moves items into a bag and out again, and a bag 
 	await expect(row("Test Sack of Holding")).toContainText("1 inside · 3 / 500 lb., not counted");
 	await expect(row("Test Backpack")).toContainText("0 inside · 0 / 30 lb.");
 
+	// Marked text on the page does not take part: the browser would drag the text in place of the item.
+	await page.evaluate(() => window.getSelection().selectAllChildren(document.body));
+	const gap = await row("Test Orb").locator(".inv-cell").boundingBox();
+	await page.mouse.move(gap.x + gap.width - 12, gap.y + gap.height / 2);
+	await page.mouse.down();
+	await moveOver(row("Test Backpack"));
+	await expect(ghost).toContainText("→ In: Test Backpack");
+	await page.mouse.up();
+	await expect(row("Test Backpack")).toContainText("1 inside");
+	expect(await page.evaluate(() => String(window.getSelection()))).toBe("");
+	await pickUp("Test Orb");
+	await moveOver(row("Test Sack of Holding"));
+	await page.mouse.up();
+
 	// Escape stops the drag without a change.
 	await pickUp("Test Orb");
 	await moveOver(row("Test Backpack"));

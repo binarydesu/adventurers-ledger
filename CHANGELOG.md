@@ -37,7 +37,7 @@
 - More filters for spells: range, area style, spell attack, ability check, class, creature types, and the group "Components & miscellaneous".
 - More filters for items, feats and class options: damage dice, benefits, and the kind of prerequisite.
 - On the page "Initiative", a click on the name of a monster opens its stat block. Only the DM has this. A monster that you typed by hand has no stat block.
-- The box "Actions" on the sheet has a switch for the action, the bonus action and the reaction. It shows what you used in this turn. "New turn" clears all three. In a fight of the party, they clear when your turn starts. The switches stay in the browser tab, so the DM and the other players do not see them.
+- The box "Actions" on the sheet has a switch for the action, the bonus action and the reaction. It shows what you used in this turn. A free one has the color of its group, and a used one is gray. "New turn" clears all three. In a fight of the party, they clear when your turn starts. The switches stay in the browser tab, so the DM and the other players do not see them.
 - The page "Notes" has a part "Clocks". A clock shows the progress of a danger or a plan, for example 4 of 6 steps. The DM moves it, and shows it to the players or keeps it hidden. The players see the visible clocks on "Notes" and on top of "Group", and they change live. The clocks are in the backup and in the file of "Save all to a file".
 - The dice log has the switch "Secret" for the DM of a party. While it is on, only the DM sees the own rolls. The button "Dice log" at the top then has a mark.
 - The rolls from the stat blocks on "Initiative" and "Prepare" are secret, also when the switch is off. The box "Secret rolls" above the stat block changes this for this browser.
@@ -90,6 +90,7 @@
 
 **Fixed**
 
+- An item goes into a bag also when text on the page is marked. Before, the browser moved the marked text, and nothing happened to the item.
 - The labels and the buttons of the cards on the roster and on the page "Parties" are on one line in each row.
 - A dialog also closes when you press Escape right after it opens.
 - When a stat block does not load, for example without a connection, the app says so and offers "Try again". Before, it said that the data has no such monster. The title of the dialog is the name of the monster.
