@@ -11,7 +11,7 @@
 - The DM opens the stat block of a monster in the initiative.
 - The DM rolls in secret, and can show a roll to the players later.
 - A click on the die of a table rolls on this table.
-- The hosted edition starts without a connection.
+- The hosted edition starts without a connection, and it starts faster with one.
 
 **Added**
 
@@ -27,7 +27,8 @@
 - The dice log has the switch "Secret" for the DM of a party. While it is on, only the DM sees the own rolls. The button "Dice log" at the top then has a mark.
 - The rolls from the stat blocks on "Initiative" and "Prepare" are secret, also when the switch is off. The box "Secret rolls" above the stat block changes this for this browser.
 - A table with a die in its head has a roll button there, for example a table of random effects. A click rolls and marks the line with the result. The dice log has the name of the table and the text of the line. A table that the app cannot read has no button.
-- The hosted edition starts without a connection after one visit with one. You can open, play and change your characters. For this, the rules data must come from a ZIP file. The browser keeps the files of the app and the last 400 pictures that you saw. With a connection, each start has the newest version of the app.
+- The hosted edition starts without a connection after one visit with one. You can open, play and change your characters. The browser keeps the files of the app and the last 400 pictures that you saw. With a connection, each start has the newest version of the app.
+- The hosted edition stores the finished rules data in the browser, so it also starts without a connection when the data comes from an address. With a connection, it looks in the background for new data and offers "Load again". With the full data of 5etools 2.42.0, a later start takes 0.3 seconds instead of 1.4 on a computer, and 1.1 seconds instead of 2.7 with the simulated speed of a phone.
 - A secret roll has the button "Show to the players". The roll then stands in the log of the players with the time of the roll.
 
 **Changed**

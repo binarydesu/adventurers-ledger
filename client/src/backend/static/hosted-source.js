@@ -2,7 +2,8 @@
 // 5etools copy or picks a ZIP file with one. The choice is in localStorage, and the files are in data-files.js.
 import {websiteOfSource} from "../../../../server/website.js";
 import {FetchLoader, loginHeaders} from "./fetch-loader.js";
-import {STORED_BASE, clearFiles, dataOfZip, deleteBrew as removeBrew, listBrews as storedBrews, readBrew, saveBrew, saveFiles} from "./data-files.js";
+import {BuiltData} from "./built-data.js";
+import {STORED_BASE, brewIds, builtRows, clearFiles, dataOfZip, deleteBrew as removeBrew, listBrews as storedBrews, readBrew, saveBrew, saveFiles} from "./data-files.js";
 import {checkBrews} from "./site-content.js";
 import {unpackText} from "./zip.js";
 
@@ -126,7 +127,8 @@ export async function chooseAddress (typed, images, {login: given = null, fetchF
 
 /** Keep the data files of the ZIP file in this browser. The ZIP file itself is not needed again. */
 export async function chooseZip (file, images) {
-	const choice = {kind: "zip", name: String(file.name || "ZIP").slice(0, 120), images: imagesOf(images)};
+	// The name of a newer file can be the same. The number tells the finished data of both apart.
+	const choice = {kind: "zip", id: Date.now(), name: String(file.name || "ZIP").slice(0, 120), images: imagesOf(images)};
 	const files = await dataOfZip(file);
 	if (!isData(JSON.parse(await unpackText(files.find(f => f.name === "class/index.json"))))) throw problem("zipEmpty");
 	await saveFiles(files);
@@ -248,6 +250,24 @@ export function readSource () {
 	const {login} = choice;
 	const images = choice.images || `${choice.url}img/`;
 	return {data: {base: `${choice.url}data/`, ...(login ? {login} : {})}, images, ...(loginFor(images, choice) ? {imageLogin: login} : {}), website: websiteOfSource({mode: "url", location: choice.url})};
+}
+
+/**
+ * The store for the finished rules data. `app` names the build of the app, and `build(part)` builds a part again. The
+ * address of the choice never has a login in it (chooseAddress).
+ */
+export function openBuilt ({app, build, onNew}) {
+	const source = readSource();
+	if (!source) return null;
+	const loader = source.data.stored ? null : new FetchLoader(source.data.base, {login: source.data.login});
+	return new BuiltData({
+		stamp: async () => {
+			const choice = currentChoice();
+			return JSON.stringify([app, choice?.url || `zip ${choice?.id}`, await brewIds()]);
+		},
+		db: builtRows, build, onNew,
+		look: loader && (name => loader.look(name)),
+	});
 }
 
 export async function readContent () {

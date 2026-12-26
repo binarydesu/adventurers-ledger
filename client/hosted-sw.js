@@ -4,6 +4,9 @@
 // - A start with a connection always takes the page from the web server. So a fault in here cannot keep an old version.
 // - Each version has a cache of its own, and the page and its files come from one version. The worker takes a version
 //   only when all its files are there and have the right content.
+// - The worker of a new version waits until no page has the old one. The old worker finds the files of the new version
+//   too, so nobody has to wait for it. Do not call "skipWaiting": Chrome then stops the old worker in the middle of its
+//   work, and a page that starts in this moment stays empty.
 // - The folder of the page can have other pages in it, such as the test page. This worker answers only for its own
 //   files and for the pictures of its own page.
 // - When the web server has no such script any more, the worker removes itself. See docs/MAINTENANCE.md.
@@ -25,20 +28,25 @@ const isPage = url => [PAGE, `${PAGE}index.html`].includes(url.split(/[?#]/)[0])
 const ownCaches = async () => (await caches.keys()).filter(key => key.startsWith(PREFIX));
 
 async function install () {
-	try {
-		const cache = await caches.open(OWN);
+	const cache = await caches.open(OWN);
+	const load = async ([name, integrity]) => {
 		// "integrity" refuses a file of another version, for example while the web server gets the new files.
-		await Promise.all(Object.entries(BUILD.files).map(async ([name, integrity]) => {
-			const request = new Request(new URL(name, PAGE), {cache: "no-cache", integrity});
-			const response = await fetch(request);
-			if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
-			await cache.put(request, response);
-		}));
-	} catch (e) {
-		await caches.delete(OWN);
-		throw e; // The old version stays. The browser tries again at the next start.
+		const request = new Request(new URL(name, PAGE), {cache: "no-cache", integrity});
+		const response = await fetch(request);
+		if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
+		await cache.put(request, response);
+	};
+	// The page comes last. So a version with a page is complete, also when the browser stops in the middle.
+	if (!await cache.match(PAGE)) {
+		const {"./": page, ...rest} = BUILD.files;
+		try {
+			await Promise.all(Object.entries(rest).map(load));
+			await load(["./", page]);
+		} catch (e) {
+			await caches.delete(OWN);
+			throw e; // The old version stays. The browser tries again at the next start.
+		}
 	}
-	await self.skipWaiting();
 }
 
 /** The cache of the version that ran last with a connection, or null. */
@@ -79,7 +87,7 @@ function inTime (load, kept) {
 }
 
 async function page (event) {
-	const load = fetch(event.request, {cache: "no-cache"});
+	const load = fetch(event.request.url, {cache: "no-cache", credentials: "same-origin", redirect: "manual", headers: {Accept: "text/html"}});
 	load.catch(() => {}); // "inTime" handles it
 	const kept = await caches.match(PAGE, {cacheName: await seenVersion() || OWN});
 	const response = await inTime(load, kept);
@@ -141,8 +149,10 @@ self.addEventListener("activate", event => event.waitUntil(activate()));
 self.addEventListener("fetch", event => {
 	const {request} = event;
 	if (request.method !== "GET") return;
+	// When the storage of the browser fails, everything works as without this worker.
+	const answer = response => event.respondWith(response.catch(() => fetch(request)));
 	if (request.mode === "navigate") {
-		if (isPage(request.url)) event.respondWith(page(event));
-	} else if (["assets/", "lib/"].some(folder => request.url.startsWith(PAGE + folder))) event.respondWith(file(request));
-	else if (request.destination === "image" && /^https?:/.test(request.url) && !request.url.startsWith(`${PAGE}icons/`)) event.respondWith(picture(event));
+		if (isPage(request.url)) answer(page(event));
+	} else if (["assets/", "lib/"].some(folder => request.url.startsWith(PAGE + folder))) answer(file(request));
+	else if (request.destination === "image" && /^https?:/.test(request.url) && !request.url.startsWith(`${PAGE}icons/`)) answer(picture(event));
 });

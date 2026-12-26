@@ -39,13 +39,14 @@ async function quickBuild (page, name) {
 	await expect(page.locator(".sheet-name")).toHaveText(name);
 }
 const cacheNames = page => page.evaluate(() => caches.keys());
-/** Waits until the worker of a version has all its files and answers for the page. */
+/** Waits until the browser has all files of a version, and a worker that answers for the page. The page comes last (hosted-sw.js). */
 async function ready (page, web, number, folder = "") {
 	const id = /"version":"(\w+)"/.exec(await fs.readFile(path.join(web.versions[number], "sw.js"), "utf8"))[1];
-	await expect.poll(() => page.evaluate(async () => {
-		const {installing, waiting, active} = await navigator.serviceWorker.getRegistration() || {};
-		return !installing && !waiting && active?.state === "activated" && navigator.serviceWorker.controller === active ? caches.keys() : [];
-	}), {timeout: 15_000}).toContain(`ledger /ledger/${folder} | files ${id}`);
+	await expect.poll(() => page.evaluate(async cacheName => {
+		const {active} = await navigator.serviceWorker.getRegistration() || {};
+		const answers = active?.state === "activated" && active.scriptURL === new URL("sw.js", location.href).href && navigator.serviceWorker.controller === active;
+		return answers && Boolean(await caches.match(location.href.split("#")[0], {cacheName}));
+	}, `ledger /ledger/${folder} | files ${id}`), {timeout: 15_000}).toBe(true);
 }
 /** The versions whose scripts and styles the page has. */
 const loaded = page => page.evaluate(() => [...new Set([...document.querySelectorAll("script[src], link[rel=stylesheet]")].map(e => /\/(v\d)-/.exec(e.src || e.href)?.[1]))]);
@@ -98,6 +99,7 @@ test("with an address and no rules data in the browser, the app says that the da
 	web.state.down = true;
 	await page.reload();
 	await expect(page.locator(".alert-danger")).toContainText("The rules data did not load, because its address gives no answer. It needs a connection.");
+	await expect(page.getByRole("link", {name: "Choose other data"})).toBeVisible();
 	web.state.down = false;
 	await page.getByRole("button", {name: "Try again"}).click();
 	await expect(page.getByText("No characters yet.")).toBeVisible();
@@ -114,6 +116,7 @@ test("the next start with a connection has the new version, and the start after 
 	web.state.down = true;
 	await page.reload();
 	await expectVersion(page, 2);
+
 	// Back to the old version: this also counts at once.
 	Object.assign(web.state, {down: false, version: 1});
 	await page.reload();
@@ -123,6 +126,29 @@ test("the next start with a connection has the new version, and the start after 
 	web.state.down = true;
 	await page.reload();
 	await expectVersion(page, 1);
+});
+
+test("the new worker takes over when no page is open, and deletes the files of older versions", async ({page, web, context}) => {
+	await page.goto(web.page);
+	await ready(page, web, 1);
+	const others = ["another page of this host", "ledger /ledger/test/ | files 0"];
+	await page.evaluate(names => Promise.all(names.map(n => caches.open(n))), [...others, "ledger /ledger/ | files 0"]);
+	web.state.version = 2;
+	await page.reload();
+	await ready(page, web, 2);
+	expect((await cacheNames(page)).filter(k => k.startsWith("ledger /ledger/ | files"))).toHaveLength(3);
+	// A start in the moment of the change must not stay empty.
+	for (let i = 0; i < 5; i++) {
+		await page.reload();
+		await expectVersion(page, 2);
+	}
+	await page.close();
+	const next = await context.newPage();
+	await next.goto(web.page);
+	await expectVersion(next, 2);
+	await expect.poll(async () => (await cacheNames(next)).filter(k => k.startsWith("ledger /ledger/ | files")).length).toBe(2);
+	expect(await cacheNames(next)).toEqual(expect.arrayContaining(others));
+	await ready(next, web, 2);
 });
 
 test("when a file of the new version does not load, the old version stays complete, and the next start tries again", async ({page, web}) => {
@@ -195,7 +221,7 @@ test("a later version without a worker takes the old worker and its files away",
 	const assets = path.join(web.versions[2], "assets");
 	for (const f of await fs.readdir(assets)) {
 		const code = await fs.readFile(path.join(assets, f), "utf8");
-		await fs.writeFile(path.join(assets, f), code.replace(/serviceWorker\.register\([^)]*\)/, "serviceWorker.getRegistration()"));
+		await fs.writeFile(path.join(assets, f), code.replace(/serviceWorker.register\([^)]*\)/, "serviceWorker.getRegistration()"));
 	}
 	web.state.version = 2;
 	await page.reload();
@@ -281,6 +307,11 @@ test("pictures: the ones that the user saw are there without a connection, at mo
 	await expect.poll(kept).toEqual([seen]);
 	expect(await show(many.slice(0, 300))).toBe(300);
 	await expect.poll(async () => (await kept()).length).toBe(301);
+	// The page has the picture in its memory and would not ask again.
+	const session = await page.context().newCDPSession(page);
+	await session.send("Network.enable");
+	await session.send("Network.setCacheDisabled", {cacheDisabled: true});
+	await page.reload();
 	expect(await show([seen])).toBe(1); // the user sees it again, so it stays
 	await expect.poll(async () => (await kept()).at(-1)).toBe(seen);
 	expect(await show(many.slice(300))).toBe(105);
@@ -307,4 +338,146 @@ test("the page of a party says that the party needs a connection", async ({page,
 	await expect(page.getByRole("button", {name: "Open the table"})).toBeDisabled();
 	await context.setOffline(false);
 	await expect(page.getByRole("button", {name: "Open the table"})).toBeEnabled();
+});
+
+/** The rules data that the browser keeps: the parts, and all of the database as one text. */
+const stored = page => page.evaluate(() => new Promise(resolve => {
+	const open = indexedDB.open("adventurers-ledger-data");
+	open.onsuccess = () => {
+		const all = open.result.transaction("files").objectStore("files").getAll();
+		all.onsuccess = async () => {
+			open.result.close();
+			const unpack = async ({bytes, ...rest}) => {
+				const packed = new Blob([bytes]).stream();
+				return JSON.stringify(rest) + await new Response(rest.method ? packed.pipeThrough(new DecompressionStream("deflate-raw")) : packed).text();
+			};
+			resolve({parts: all.result.map(r => r.name).filter(n => n.startsWith("#built/")), ids: all.result.map(r => r.id), text: (await Promise.all(all.result.map(unpack))).join("\n")});
+		};
+	};
+}));
+const keeps = (page, ...parts) => expect.poll(async () => (await stored(page)).parts).toEqual(parts.map(p => `#built/${p}`));
+const dataAsked = web => web.asked.filter(p => p.startsWith("/5etools/data/"));
+const speciesList = async page => {
+	await page.goto(`${page.url().split("#")[0]}#/new`);
+	await page.locator("button.method", {hasText: "Quick build"}).click();
+	return page.locator("select[aria-label='Species'] option");
+};
+
+test("with an address, the second start uses the stored data, also without a connection, and with the monsters", async ({page, web}) => {
+	await page.goto(web.page);
+	await useAddress(page, web.data);
+	await quickBuild(page, "Ada Stored");
+	await keeps(page, "bundle");
+	await page.getByRole("tab", {name: /Companions/}).click();
+	await expect(page.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
+	await keeps(page, "bundle", "monsters");
+	await ready(page, web, 1);
+	web.asked.length = 0;
+	const look = page.waitForRequest(r => r.method() === "HEAD" && r.url().includes("/bestiary/"));
+	await page.reload();
+	await page.getByRole("tab", {name: /Companions/}).click();
+	await expect(page.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
+	await look;
+	expect(dataAsked(web)).toEqual([]);
+	await expect(page.getByTestId("new-data")).toHaveCount(0);
+	web.state.down = true;
+	await page.reload();
+	await expect(page.locator(".sheet-name")).toHaveText("Ada Stored");
+	await page.getByRole("tab", {name: /Companions/}).click();
+	await expect(page.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
+});
+
+test("new data of the source: the page says so, and has it after \"Load again\"", async ({page, web}) => {
+	await page.goto(web.page);
+	await useAddress(page, web.data);
+	await keeps(page, "bundle");
+	const file = path.join(web.files, "races.json");
+	const data = JSON.parse(await fs.readFile(file, "utf8"));
+	data.race.push({...data.race.find(r => r.name === "Testling"), name: "Newling"});
+	await fs.writeFile(file, JSON.stringify(data));
+	await page.reload();
+	await expect(page.getByTestId("new-data")).toContainText("The address of your rules data has new data.");
+	const fresh = (await speciesList(page)).filter({hasText: "Newling"});
+	await expect(page.locator("select[aria-label='Species'] option").filter({hasText: "Testling"})).not.toHaveCount(0);
+	await expect(fresh, "the open page keeps its data").toHaveCount(0);
+	await page.getByRole("button", {name: "Load again"}).click();
+	await speciesList(page);
+	await expect(fresh).toHaveCount(1);
+	await expect(page.getByTestId("new-data")).toHaveCount(0);
+});
+
+test("other homebrew, another source and another version of the app do not get the old data", async ({page, web}, info) => {
+	web.state.age = "no-cache";
+	await page.goto(web.page);
+	await useAddress(page, web.data);
+	await keeps(page, "bundle");
+	const [first] = (await stored(page)).ids;
+	const brew = {_meta: {sources: [{json: "HBX", full: "Test Brew", abbreviation: "HBX"}]}, race: [{name: "Brewling", source: "HBX", size: ["M"], speed: 30, entries: ["A test."]}]};
+	await page.goto(`${web.page}#/data`);
+	await page.getByTestId("homebrew").locator("input[type=file]").setInputFiles({name: "my-brew.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(brew))});
+	await expect(page.getByRole("button", {name: "Delete my-brew"})).toBeVisible();
+	await expect((await speciesList(page)).filter({hasText: "Brewling"})).toHaveCount(1);
+	await expect.poll(async () => (await stored(page)).ids).not.toEqual([first]);
+	await page.reload();
+	await page.goto(`${web.page}#/`);
+	await expect(page.getByTestId("site-content")).toContainText("Homebrew files in use: 1.");
+
+	web.asked.length = 0;
+	web.state.version = 2;
+	await page.reload();
+	await expectVersion(page, 2);
+	await expect.poll(() => dataAsked(web).length).toBeGreaterThan(10);
+
+	await page.goto(`${web.page}#/data`);
+	await keeps(page, "bundle");
+	const old = (await stored(page)).ids.find(Boolean);
+	await page.getByRole("button", {name: "ZIP file"}).click();
+	const zip = info.outputPath("other.zip");
+	await writeZip(zip, "", [], Object.entries(fixtureFiles()).map(([name, data]) => [`data/${name}`, JSON.stringify(data)]));
+	await page.getByTestId("source").locator("input[type=file]").setInputFiles(zip);
+	await expect(page.getByTestId("source-now")).toContainText("other.zip");
+	const now = await stored(page);
+	expect(now.ids).not.toContain(old);
+	expect(now.text).not.toContain(web.data);
+});
+
+test("the user name and the password of an address are not in the stored data and not in a cache", async ({page, web}) => {
+	const address = `http://127.0.0.1:${Number(process.env.E2E_PORT || 8096) + 1}/login/`;
+	await page.goto(web.page);
+	await ready(page, web, 1);
+	await useAddress(page, address.replace("//", `//reader:${encodeURIComponent("pässword")}@`));
+	await quickBuild(page, "Ada Login");
+	await page.getByRole("tab", {name: /Companions/}).click();
+	await expect(page.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
+	await page.goto(page.url().replace(/sheet.*$/, "build/species"));
+	await expect.poll(() => page.locator(".picture img").first().evaluate(i => i.naturalWidth)).toBeGreaterThan(0);
+	await keeps(page, "bundle", "monsters");
+	const {text} = await stored(page);
+	expect(text).toContain(address);
+	const cached = await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async k => (await (await caches.open(k)).keys()).map(r => r.url + JSON.stringify([...r.headers]))))).flat());
+	expect(cached.length).toBeGreaterThan(3);
+	expect(cached.filter(u => u.includes("/login/"))).toEqual([]);
+	const secrets = ["reader:", "pässword", encodeURIComponent("pässword"), Buffer.from("reader:pässword").toString("base64"), "Authorization"];
+	for (const secret of secrets) for (const place of [text, cached.join("\n")]) expect(place.includes(secret), secret).toBe(false);
+});
+
+test("when the storage is full, the app works as without stored data", async ({page, web}) => {
+	web.state.age = "no-cache";
+	await page.addInitScript(() => {
+		const put = IDBObjectStore.prototype.put;
+		IDBObjectStore.prototype.put = function (value, ...rest) {
+			if (String(value?.name).startsWith("#built/")) throw new DOMException("Full", "QuotaExceededError");
+			return put.call(this, value, ...rest);
+		};
+	});
+	await page.goto(web.page);
+	await useAddress(page, web.data);
+	await quickBuild(page, "Ada Full");
+	web.asked.length = 0;
+	await page.reload();
+	await expect(page.locator(".sheet-name")).toHaveText("Ada Full");
+	expect(dataAsked(web).length).toBeGreaterThan(10);
+	await page.getByRole("tab", {name: /Companions/}).click();
+	await expect(page.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
+	await keeps(page);
 });

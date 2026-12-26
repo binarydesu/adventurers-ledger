@@ -27,20 +27,21 @@ async function makeVersion (dir, number) {
 
 /**
  * Starts the server. `state` says what it does: `version` is 1 or 2, `test` is the version in the folder "test/" or null,
- * `down` drops every request, `hang` never answers one, `broken` is a function (path) for files that fail, and `login` wants Basic Auth.
- * `asked` has the paths of all requests. The rules data and its pictures are in "/5etools/" and, without CORS, in "/closed/".
+ * `down` drops every request, `hang` never answers one, `broken` is a function (path) for files that fail, `login` wants Basic Auth, and `age` is how long
+ * the browser may use its own copy of the rules data.
+ * `asked` has the paths of all requests, without the ones that only ask for the state of a file (HEAD). The rules data and its pictures are in "/5etools/" and, without CORS, in "/closed/".
  */
 export async function startVersions (dir) {
 	const versions = {1: path.join(dir, "v1"), 2: path.join(dir, "v2")};
 	for (const number of [1, 2]) await makeVersion(versions[number], number);
 	const data = await writeFixtures(path.join(dir, "data"));
-	const state = {version: 1, test: null, down: false, hang: false, broken: () => false, login: false};
+	const state = {version: 1, test: null, down: false, hang: false, broken: () => false, login: false, age: "max-age=600"};
 	const asked = [];
 	const server = http.createServer(async (req, res) => {
 		const {pathname} = new URL(req.url, "http://localhost");
 		if (state.down) return req.socket.destroy();
 		if (state.hang) return undefined;
-		asked.push(pathname);
+		if (req.method !== "HEAD") asked.push(pathname);
 		const send = (status, body = "", headers = {}) => {
 			res.writeHead(status, {"Cache-Control": "max-age=600", ...headers});
 			res.end(body);
@@ -48,8 +49,10 @@ export async function startVersions (dir) {
 		const [, folder, rest] = /^\/([^/]*)\/(.*)$/.exec(pathname) || [];
 		if (["5etools", "closed"].includes(folder)) {
 			// A picture of any name, so that a test can use many.
-			const body = await fs.readFile(path.join(data, /\/many\//.test(pathname) ? "img/races/TST/Testling.png" : decodeURIComponent(rest))).catch(() => null);
-			return send(body ? 200 : 404, body || "", {"Content-Type": TYPES[path.extname(rest)] || "text/plain", ...(folder === "5etools" ? {"Access-Control-Allow-Origin": "*"} : {})});
+			const file = path.join(data, /\/many\//.test(pathname) ? "img/races/TST/Testling.png" : decodeURIComponent(rest));
+			const body = await fs.readFile(file).catch(() => null);
+			const fileState = body ? {"Content-Length": body.length, "Last-Modified": (await fs.stat(file)).mtime.toUTCString()} : {};
+			return send(body ? 200 : 404, body || "", {"Content-Type": TYPES[path.extname(rest)] || "text/plain", "Cache-Control": state.age, ...fileState, ...(folder === "5etools" ? {"Access-Control-Allow-Origin": "*"} : {})});
 		}
 		if (state.login && req.headers.authorization !== `Basic ${btoa("me:secret")}`) return send(401, "", {"WWW-Authenticate": "Basic realm=\"x\"", "Cache-Control": "no-store"});
 		if (!pathname.startsWith(FOLDER)) return send(404);
@@ -64,6 +67,8 @@ export async function startVersions (dir) {
 	const {port} = server.address();
 	return {
 		state, asked, versions,
+		/** The folder with the files of the rules data. */
+		files: path.join(data, "data"),
 		page: `http://127.0.0.1:${port}${FOLDER}`,
 		// Another host for the browser.
 		data: `http://localhost:${port}/5etools/`,

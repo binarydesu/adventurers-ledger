@@ -6,6 +6,8 @@ import {ZipError, listZip, takeFile, unpackText} from "./zip.js";
 const DB = "adventurers-ledger-data";
 const FILES = "files"; // {name, method, size, bytes}, packed as in the ZIP file
 const BREWS = "brews"; // {id, name, text}
+/** The finished rules data (built-data.js) lies beside the files, so a new choice deletes it in the same step. No data file has such a name. */
+const BUILT = "#built/";
 const MAX_PACKED_BYTES = 200 * 1024 * 1024;
 const ROOT_RE = /^((?:[^/]+\/)*)class\/index\.json$/;
 
@@ -62,6 +64,16 @@ export const saveFiles = files => transaction(FILES, "readwrite", async s => {
 
 export const clearFiles = () => saveFiles([]);
 
+/** The store for `BuiltData`. */
+export const builtRows = {
+	read: part => transaction(FILES, "readonly", s => done(s.get(BUILT + part))),
+	save: (rows, dropped) => transaction(FILES, "readwrite", async s => {
+		for (const part of dropped) s.delete(BUILT + part);
+		for (const row of rows) s.put({...row, name: BUILT + row.part});
+	}),
+	clear: () => transaction(FILES, "readwrite", async s => void s.delete(IDBKeyRange.bound(BUILT, `${BUILT}\uffff`))),
+};
+
 /** Takes the place of `fetch` in FetchLoader. */
 export async function storedFile (url) {
 	const name = decodeURIComponent(new URL(url).pathname.slice(1));
@@ -71,5 +83,7 @@ export async function storedFile (url) {
 
 export const readBrew = id => transaction(BREWS, "readonly", s => done(s.get(id)));
 export const listBrews = () => transaction(BREWS, "readonly", s => done(s.getAll()));
+/** A stored homebrew file never changes, and a new one gets a new number. So the numbers say which files there are. */
+export const brewIds = () => transaction(BREWS, "readonly", s => done(s.getAllKeys()));
 export const saveBrew = brew => transaction(BREWS, "readwrite", s => done(s.add(brew)));
 export const deleteBrew = id => transaction(BREWS, "readwrite", s => done(s.delete(id)));

@@ -47,3 +47,4 @@ the rules data from a ZIP file can start without a connection, because this data
 - Without an answer after 4 seconds, the kept version starts.
 - When the worker has a newer version than the one that the user saw last, a start without a connection has the older one. The rules data and the database in the browser belong to it.
 - When the web server has no `sw.js` any more, the worker removes itself.
+- The worker of a new version waits until no page is open. It does not use `skipWaiting`: Chrome then sometimes stops the old worker in the middle of a start, and the page stays empty. Nobody waits for a new version because of this, because each start with a connection takes the page from the web server.
