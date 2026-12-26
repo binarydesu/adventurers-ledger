@@ -53,7 +53,7 @@ class Client {
 				}
 			}
 		})();
-		return {events, close: async () => { await reader.cancel().catch(() => {}); await pump; }};
+		return {events, ended: pump, close: async () => { await reader.cancel().catch(() => {}); await pump; }};
 	}
 }
 
@@ -362,4 +362,28 @@ test("a player who left the party cannot read its notes", async () => {
 	const url = `/api/parties/${party.id}/notes`;
 	assert.equal((await bob.req("POST", `/api/parties/${party.id}/leave`, {body: {characterId: bobChar.id}})).status, 200);
 	assert.equal((await bob.req("GET", url)).status, 404);
+});
+
+test("the live updates of a party end for a player with the last character, by \"Leave\" and by a delete", async () => {
+	for (const [how, end] of [
+		["leave", id => bob.req("POST", `/api/parties/${party.id}/leave`, {body: {characterId: id}})],
+		["delete", id => bob.req("DELETE", `/api/characters/${id}`)],
+	]) {
+		const ids = [];
+		for (const name of ["One", "Two"]) {
+			const {data} = await bob.req("POST", "/api/characters", {body: {data: newCharacter({name})}});
+			ids.push(data.character.id);
+			assert.equal((await bob.req("POST", "/api/parties/join", {body: {code: party.inviteCode, characterId: data.character.id}})).status, 200);
+		}
+		const stream = await bob.stream(party.id);
+		try {
+			const ended = ms => Promise.race([stream.ended.then(() => true), sleep(ms).then(() => false)]);
+			assert.equal((await end(ids[0])).status, 200);
+			assert.equal(await ended(50), false, `${how}: the player still has a character in the party`);
+			assert.equal((await end(ids[1])).status, 200);
+			assert.equal(await ended(2000), true, `${how}: the player is not in the party any more`);
+		} finally {
+			await stream.close();
+		}
+	}
 });

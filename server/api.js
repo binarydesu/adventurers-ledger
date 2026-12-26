@@ -614,6 +614,11 @@ export function registerApi (router, deps) {
 		sendJson(ctx.res, 200, {version: doc.version, state: doc.data.state});
 	});
 
+	/** After a character is no member any more: without another one, its player is not in the party. The DM always is. */
+	const afterMember = (party, userId) => {
+		if (userId !== party.dmId && !party.members.some(m => m.userId === userId)) live.kick(party.id, userId);
+	};
+
 	// The character goes to the trash. `?final=1` deletes it at once, for a new one that the player discards.
 	router.add("DELETE", "/api/characters/:id", async ctx => {
 		const {doc} = getChar(ctx, ctx.params.id, "write");
@@ -623,6 +628,7 @@ export function registerApi (router, deps) {
 		if (party) {
 			party.members = party.members.filter(m => m.characterId !== doc.id);
 			endShares(party, doc.ownerId);
+			afterMember(party, doc.ownerId);
 		}
 		await Promise.all([store.characters.delete(doc.id, {after: kept}), party ? store.parties.put(party) : null]);
 		if (party) live.publish(party.id, "party", {reload: true});
@@ -826,7 +832,7 @@ export function registerApi (router, deps) {
 			await store.characters.put(c);
 		}
 		await store.parties.put(party);
-		if (!party.members.some(m => m.userId === member.userId)) live.kick(party.id, member.userId);
+		afterMember(party, member.userId);
 		live.publish(party.id, "party", {reload: true});
 		sendJson(ctx.res, 200, {ok: true});
 	});
