@@ -55,6 +55,7 @@
 - The Foundry export has an immunity to a homebrew condition, as text.
 - The counters of the first features of a subclass are in the Foundry export, for example Channel Divinity of a paladin of 2014 and Bladesong. An import gives their spent uses back.
 - In the Foundry export, the first feature of a subclass has the text of all features that it names. The PDF of the app shows these features too, each below the one that names it.
+- In version 6 of `dnd5e`, heavy armor without enough Strength lowers the speed of an exported character once, not twice.
 
 ## 0.8.0 (2026-12-26)
 
