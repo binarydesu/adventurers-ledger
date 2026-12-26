@@ -58,12 +58,17 @@ test("a bonus to the armor class counts beside worn armor, except where the text
 		"Your thick hide grants you a +2 bonus to your AC.", "You have a hard shell. You gain a +2 bonus to Armor Class.",
 	]) assert.deepEqual(values(text), [14, 16, 15], text);
 	for (const text of ["While you aren't wearing armor, you gain a +2 bonus to AC.", "You have a +2 bonus to AC when you are not wearing any armor."]) assert.deepEqual(values(text), [14, 16, 13], text);
+	for (const text of ["You gain a +2 bonus to AC when you're not wearing heavy armor.", "While you aren't wearing heavy armor, you gain a +2 bonus to AC."]) {
+		assert.deepEqual(values(text), [14, 16, 15], text);
+		assert.equal(ac(withTrait(text), ["chain mail|tst"]).value, 16, "not with heavy armor");
+	}
+	assert.deepEqual(values("If your lineage grants you an ability that allows a saving throw, the DC equals 8 plus your Strength modifier. Your thick hide gives you a +2 bonus to Armor Class and Resistance to Fire damage."), [14, 16, 15]);
 });
 
 test("a bonus that needs an action, a time or a state does not count", () => {
 	for (const text of [
 		"As an action, you harden your skin. You gain a +2 bonus to AC. This lasts for 1 minute.", "While you are in water, you gain a +2 bonus to AC.",
-		"You gain a +2 bonus to AC against ranged attacks.", "You gain a +2 bonus to AC if you do not move.", "You gain a +2 bonus to AC when you aren't wearing heavy armor.",
+		"You gain a +2 bonus to AC against ranged attacks.", "You gain a +2 bonus to AC if you do not move.", "You gain a +2 bonus to AC when you aren't wearing heavy armor or a shield.",
 	]) assert.equal(ac(withTrait(text)).value, 12, text);
 	const odd = withSpecies({entries: [{type: "entries", name: "Natural Armor", entries: "You gain a +2 bonus to AC."}, {type: "entries", name: "Natural Armor", entries: [null, 5, {type: "list"}]}]});
 	assert.equal(ac(odd).value, 12, "a wrong type gives nothing");

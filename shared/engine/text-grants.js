@@ -147,8 +147,8 @@ const GRANTED_SENSE = new RegExp(`^your [a-z' ]{1,80} grants? you ${RANGE}$`, "i
 const WIDER_SENSE = /^if you already have (darkvision|blindsight|tremorsense|truesight)(?: when you gain this feature|( from your (?:race|species)))?, its range increases by (\d+) feet$/i;
 const RESISTANCE = /^you (?:have|gain) resistance to ([a-z, ]{1,120}) damage$/i;
 const IMMUNITY = /^(?:you (?:are |become )?|(?:your|the) [a-z' ]{1,80} (?:flowing|that flows) through you makes you )(?:immune|(?:have|gain) immunity) to ([a-z, ]{1,160})$/i;
-/** What only some attackers cannot do is no immunity, but it does not bind the rest of the sentence. */
-const PROTECTED = /^you can['’]t be [a-z ]{1,40} by [a-z ]{1,60}$/i;
+/** What only some attackers cannot do is no immunity, and breathing is no value, but both do not bind the rest of the sentence. */
+const PROTECTED = /^you can(?:['’]t be [a-z ]{1,40} by [a-z ]{1,60}| breathe (?:air and water|underwater))$/i;
 const MODE = "(climb|swim|fly|burrow)(?:m?ing)?";
 const SPEEDS = new RegExp(`^you (?:have|gain) an? (?:magical )?${MODE} speed(?: and an? ${MODE} speed)? (?:equal to your (?:current )?(?:walking )?speed|of (\\d+) feet)(?: and can hover)?$`, "i");
 const WALK = /^your (?:walking )?speed increases by (\d+)(?: feet)?$/i;

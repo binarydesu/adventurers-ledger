@@ -1,6 +1,6 @@
 # Two species traits with a choice or a bonus are not on the sheet (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -31,3 +31,11 @@ bonus of 1 to the armor class, and the name of the trait is not in `NATURAL_ARMO
 2026-12-25:
 
 - This finding comes from the work on the tickets 23, 24 and 26 to 28 of `.scratch/evaluate-audit/`.
+
+2026-12-26:
+
+- The engine reads the options from the text of the trait: "At 5th level, choose one of the following options:" and the list after it. No other species of the local copy has this form. A choice for a time gives no Decision.
+- The new ids are `species:option:<trait>:<level>`. An existing simic hybrid has one or two open Decisions more, and all its other values stay.
+- The sheet has no value for gliding. The chosen enhancement stands on the sheet as a trait of its own, with its text.
+- The bonus "when you're not wearing heavy armor" now counts for each trait with natural armor, not only for this species.
+- The enhancement with the acid has no counter for its uses. The counters read no texts of species.
