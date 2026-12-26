@@ -40,6 +40,23 @@ test("the points of a monk and of a sorcerer are at their feature, and come back
 	}
 });
 
+test("the counters of the first features of a subclass have an item, and come back", opts, () => {
+	for (const [cls, ruleset, sub, counter] of [
+		["paladin|phb", "2014", "Devotion", "Channel Divinity"], ["wizard|phb", "2014", "Bladesinging", "Bladesong"],
+		["fighter|phb", "2014", "Battle Master", "Superiority Dice"], ["fighter|xphb", "2024", "Psi Warrior", "Telekinetic Movement"],
+	]) {
+		const c = newCharacter({ruleset, name: "Pat"});
+		const key = [...idx.subclasses].find(([k, s]) => k.startsWith(`${cls}|`) && s.shortName === sub)[0];
+		const plain = {...c, levels: Array.from({length: 5}, () => ({class: cls, hp: null})), subclasses: {[cls]: key}};
+		const all = evaluate(plain, idx).sheet.resources.filter(r => !r.unlimited);
+		assert.ok(all.some(r => r.name === counter), `${sub}: ${all.map(r => r.name)}`);
+		const used = Object.fromEntries(all.map(r => [r.id, 1]));
+		const actor = file(validateCharacter({...plain, state: {...c.state, resourcesUsed: used}}));
+		assert.equal(actor.items.filter(i => i.system.uses).length, all.length, sub);
+		assert.deepEqual(importFoundryActor(actor, idx).char.state.resourcesUsed, used, sub);
+	}
+});
+
 test("every item with charges has them in the file, in a type that has uses in Foundry, and they come back", opts, () => {
 	const keys = [...idx.items.keys()].filter(key => entryCharges({id: "a", qty: 1}, resolveItem(idx, {ref: key})));
 	assert.ok(keys.length > 100, `${keys.length} items with charges`);

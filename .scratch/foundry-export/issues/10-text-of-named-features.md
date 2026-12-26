@@ -1,6 +1,6 @@
 # The export and the PDF leave out the text of features that a subclass feature names (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -34,3 +34,11 @@ is.
 
 - This finding comes from the work on `.scratch/evaluate-audit/issues/22-features-behind-two-references.md`.
 - The part about the PDF comes from reading the code.
+
+2026-12-26:
+
+- Each named feature is in the text once, so a feature that names itself ends there. A text stops after 60 named features, for a chain in homebrew.
+- The features of a "choose one" block are not in the text. The chosen ones have an item already.
+- The limit for the text of a feature is 8000 characters now. With real data, the longest one has 4674, and 3 of 374 have more than 4000. The largest file of 500 random characters has 0.13 MB.
+- PDF of the app: there is room. With each of 367 subclasses at level 20, the file has 2 or 3 pages, and 72 of them get one page more. The limit is 12 pages. Each named feature has its own entry with up to 320 characters, as the others.
+- Official sheet: no change. Its boxes have room for one line for each feature, or only for the names. The print page had the full text already.

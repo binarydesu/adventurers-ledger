@@ -4,6 +4,7 @@ import {getAnyItem} from "./data-index.js";
 import {entKey, DMG_TYPE_CODES, stripTags} from "../util.js";
 import {ITEM_NAME_MAX, cleanWeight} from "./own-items.js";
 import {readFormula} from "./item-formula.js";
+import {fillPlaceholders} from "./item-text.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -62,7 +63,10 @@ export function variantName (base, variant) {
 /** The fields of a magic variant that change a value of the base item. The finished item does not have them. */
 const CHANGES = ["namePrefix", "nameSuffix", "nameRemove", "propertyAdd", "propertyRemove", "weightMult", "weightExpression", "valueMult", "valueExpression"];
 
-/** Apply these fields to an item that has the values of the variant already. A formula comes before a factor. */
+/**
+ * Apply these fields to an item that has the values of the variant already. A formula comes before a factor. The price
+ * of the base item is only for the formula: like 5etools, the finished item has no price when the variant gives none.
+ */
 function applyChanges (item, inh) {
 	const changed = {};
 	for (const field of ["weight", "value"]) {
@@ -72,6 +76,7 @@ function applyChanges (item, inh) {
 		if (Number.isFinite(rounded) && rounded >= 0) changed[field] = rounded;
 	}
 	Object.assign(item, changed);
+	if (inh.value == null && changed.value === undefined) delete item.value;
 	const listOf = v => (Array.isArray(v) ? v : []);
 	const [remove, add] = [listOf(inh.propertyRemove), listOf(inh.propertyAdd)];
 	if (remove.length || add.length) {
@@ -107,7 +112,7 @@ function dataItem (idx, entry) {
 		merged._variantKey = lc(entry.variant);
 		// What the data check found in the variant goes to the sheet, as for an item.
 		if (variant._check) merged._check = [...(base._check || []), ...variant._check];
-		merged.entries = [...(base.entries || []), ...(inh.entries || []).map(e => (typeof e === "string" ? e.replace(/\{=(\w+)\}/g, (m, k) => String(merged[k] ?? m)) : e))];
+		merged.entries = [...(base.entries || []), ...[fillPlaceholders(inh.entries || [], {...merged, baseName: base.name, dmgType: damageTypeName(merged.dmgType)})].flat()];
 		applyChanges(merged, inh);
 		return merged;
 	}
@@ -116,7 +121,10 @@ function dataItem (idx, entry) {
 	// Magic items such as "Flame Tongue Longsword" may reference a base item for weapon stats.
 	if (item.baseItem && !item.dmg1 && !item.ac) {
 		const base = getAnyItem(idx, item.baseItem);
-		if (base) return {...base, ...item, _baseKey: entKey(base.name, base.source)};
+		if (base) {
+			const {value: _, ...stats} = base; // A magic item does not cost what the plain item costs.
+			return {...stats, ...item, _baseKey: entKey(base.name, base.source)};
+		}
 	}
 	return {...item, _baseKey: item.weaponCategory || isArmor(item) || isShield(item) ? entKey(item.name, item.source) : item._baseKey};
 }
@@ -198,7 +206,7 @@ export function masteryWeapons (idx, ruleset) {
 
 /** Tool items by category for proficiency choices: [{name (lower case), item}], sorted by name. */
 export function toolOptionItems (idx, ruleset, category) {
-	const codes = {artisan: ["AT"], instrument: ["INS"], gaming: ["GS"], any: ["AT", "INS", "GS", "T"]}[category] || ["AT", "INS", "GS", "T"];
+	const codes = {__proto__: null, artisan: ["AT"], instrument: ["INS"], gaming: ["GS"], any: ["AT", "INS", "GS", "T"]}[category] || ["AT", "INS", "GS", "T"];
 	const seen = new Set();
 	const out = [];
 	for (const it of [...idx.baseitems.values(), ...idx.items.values()]) {

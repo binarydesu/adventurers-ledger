@@ -69,4 +69,7 @@ Steps for the person, with `dnd5e` 6.1.1 on Foundry v14:
     rules four levels of exhaustion. Export and import both, each into a world with its rules. The first one has its
     speed minus 10 feet and is not grappled. The second one has half its speed and half its hit point maximum. Set the
     exhaustion to 0. Both have their full speed and their full hit point maximum.
-15. If all steps pass, set the status to `done` and correct "Target version" and "Open points" in `docs/FOUNDRY.md`.
+15. Give a character with Strength 10 a Chain Mail and wear it. Export and import it. Foundry shows a walking speed of 20
+    feet, as the sheet does, and not 10. In version 6, the special trait that ignores the speed reduction of armor is on.
+    Do the same with a dwarf of the 2014 rules. Foundry shows the full speed of 25 feet.
+16. If all steps pass, set the status to `done` and correct "Target version" and "Open points" in `docs/FOUNDRY.md`.

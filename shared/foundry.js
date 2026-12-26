@@ -4,6 +4,7 @@
 
 import {SKILLS, stripTags, entKey} from "./util.js";
 import {abilitiesOf} from "./engine/more-abilities.js";
+import {getClassFeature, getSubclassFeature} from "./engine/data-index.js";
 import {resolveItem, itemTypeCode, propertyCodes, isArmor, isShield, itemLabel} from "./engine/items.js";
 import {spentUses} from "./engine/counters.js";
 import {spentPoints} from "./engine/spell-points.js";
@@ -29,10 +30,11 @@ export const LANGUAGE_KEYS = Object.freeze({
 	"aarakocra": "aarakocra", "gith": "gith", "gnoll": "gnoll",
 });
 
-const ARMOR_PROF = Object.freeze({light: "lgt", medium: "med", heavy: "hvy", shield: "shl"});
-const WEAPON_PROP = Object.freeze({A: "amm", AF: "amm", BF: "fir", F: "fin", H: "hvy", L: "lgt", LD: "lod", R: "rch", RLD: "lod", S: "spc", T: "thr", "2H": "two", V: "ver"});
-const SCHOOLS = Object.freeze({A: "abj", C: "con", D: "div", E: "enc", V: "evo", I: "ill", N: "nec", T: "trs"});
-const SIZES = Object.freeze({T: "tiny", S: "sm", M: "med", L: "lg", H: "huge", G: "grg"});
+// The keys of these tables come from the data. `__proto__: null` keeps "constructor" and the like out.
+const ARMOR_PROF = Object.freeze({__proto__: null, light: "lgt", medium: "med", heavy: "hvy", shield: "shl"});
+const WEAPON_PROP = Object.freeze({__proto__: null, A: "amm", AF: "amm", BF: "fir", F: "fin", H: "hvy", L: "lgt", LD: "lod", R: "rch", RLD: "lod", S: "spc", T: "thr", "2H": "two", V: "ver"});
+const SCHOOLS = Object.freeze({__proto__: null, A: "abj", C: "con", D: "div", E: "enc", V: "evo", I: "ill", N: "nec", T: "trs"});
+const SIZES = Object.freeze({__proto__: null, T: "tiny", S: "sm", M: "med", L: "lg", H: "huge", G: "grg"});
 /** The squares that a token of a size takes, as the dnd5e system has them. */
 const TOKEN_SQUARES = Object.freeze({tiny: 0.5, sm: 1, med: 1, lg: 2, huge: 3, grg: 4});
 
@@ -48,15 +50,18 @@ const DAMAGE_TRAITS = new Set(["acid", "bludgeoning", "cold", "fire", "force", "
 const CONDITION_TRAITS = new Set(["blinded", "charmed", "deafened", "diseased", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"]);
 const SENSE_KEYS = new Set(["darkvision", "blindsight", "tremorsense", "truesight"]);
 /** The equipment types of the dnd5e system for items with charges. */
-const CHARGED_TYPES = Object.freeze({WD: "wand", RD: "rod", RG: "ring"});
-const CASTER_PROGRESSION = Object.freeze({"full": "full", "1/2": "half", "1/3": "third", "artificer": "artificer", "pact": "pact"});
+const CHARGED_TYPES = Object.freeze({__proto__: null, WD: "wand", RD: "rod", RG: "ring"});
+const CASTER_PROGRESSION = Object.freeze({__proto__: null, "full": "full", "1/2": "half", "1/3": "third", "artificer": "artificer", "pact": "pact"});
 
 const IMG_ACTOR = "icons/svg/mystery-man.svg";
 const IMG_ITEM = "icons/svg/item-bag.svg";
 const IMG_SPELL = "icons/svg/book.svg";
 const IMG_FEAT = "icons/svg/aura.svg";
 
-export const FOUNDRY_LIMITS = Object.freeze({fileBytes: 8 * 1024 * 1024, items: 800, descriptionChars: 4000, features: 300});
+export const FOUNDRY_LIMITS = Object.freeze({fileBytes: 8 * 1024 * 1024, items: 800, descriptionChars: 4000, featureChars: 8000, features: 300});
+
+/** How many other features the text of one feature can name. A chain in homebrew ends there. */
+const NAMED_FEATURES = 60;
 
 const lc = s => String(s ?? "").toLowerCase();
 export const slug = s => lc(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "item";
@@ -72,8 +77,14 @@ export function textToHtml (text) {
 	return s ? s.split("\n").map(line => `<p>${escapeHtml(line)}</p>`).join("") : "";
 }
 
-/** 5etools entries to simple HTML. Tags become plain text. Tables and images are left out. */
-export function entriesToHtml (entries, max = FOUNDRY_LIMITS.descriptionChars) {
+/**
+ * 5etools entries to simple HTML. Tags become plain text. Tables and images are left out. With `idx`, the text of a class
+ * or subclass feature that the entries name is there too, each one once. A block that lets the player choose has none of
+ * its features: the chosen ones have their own item.
+ */
+export function entriesToHtml (entries, max = FOUNDRY_LIMITS.descriptionChars, idx = null) {
+	const told = new Set(); // The named features that are in the text already.
+	let choosing = 0;
 	let len = 0;
 	const out = [];
 	const push = html => {
@@ -104,10 +115,20 @@ export function entriesToHtml (entries, max = FOUNDRY_LIMITS.descriptionChars) {
 			if (rows.length) push(`<ul>${rows.map(r => `<li>${r}</li>`).join("")}</ul>`);
 			return;
 		}
-		if (["table", "image", "gallery", "refClassFeature", "refSubclassFeature", "refOptionalfeature", "statblock", "statblockInline"].includes(node.type)) return;
+		if (["refClassFeature", "refSubclassFeature"].includes(node.type)) {
+			if (!idx || choosing || told.size >= NAMED_FEATURES) return;
+			const feature = node.type === "refClassFeature" ? getClassFeature(idx, node.classFeature) : getSubclassFeature(idx, node.subclassFeature);
+			if (!feature || feature.entries === entries || told.has(feature)) return;
+			told.add(feature);
+			walk({name: feature.name, entries: feature.entries}, Math.min(depth, 3));
+			return;
+		}
+		if (["table", "image", "gallery", "refOptionalfeature", "statblock", "statblockInline"].includes(node.type)) return;
 		if (node.name && node.type !== "item") push(`<p><strong>${text(node.name)}</strong></p>`);
 		else if (node.name) push(`<p><strong>${text(String(node.name).replace(/[.:]\s*$/, ""))}.</strong> ${typeof node.entry === "string" ? text(node.entry) : ""}</p>`);
+		if (node.type === "options") ++choosing;
 		walk(node.type === "item" && typeof node.entry === "string" ? node.entries : (node.entries ?? node.entry), depth + 1);
+		if (node.type === "options") --choosing;
 	};
 	walk(entries, 0);
 	return out.join("").slice(0, max);
@@ -154,7 +175,7 @@ function spellcastingBlock (progression, ability) {
 function spellActivation (sp) {
 	const t = Array.isArray(sp.time) ? sp.time[0] : null;
 	const unit = lc(t?.unit);
-	const type = {action: "action", bonus: "bonus", reaction: "reaction", minute: "minute", hour: "hour"}[unit] || "special";
+	const type = {__proto__: null, action: "action", bonus: "bonus", reaction: "reaction", minute: "minute", hour: "hour"}[unit] || "special";
 	return {type, value: Number(t?.number) || 1, condition: typeof t?.condition === "string" ? t.condition.slice(0, 200) : ""};
 }
 
@@ -172,7 +193,7 @@ function spellDuration (sp) {
 	if (d?.type === "instant") return {value: "", units: "inst"};
 	if (d?.type === "permanent") return {value: "", units: "perm"};
 	if (d?.type === "timed") {
-		const unit = {round: "round", minute: "minute", hour: "hour", day: "day", turn: "turn"}[lc(d.duration?.type)];
+		const unit = {__proto__: null, round: "round", minute: "minute", hour: "hour", day: "day", turn: "turn"}[lc(d.duration?.type)];
 		if (unit) return {value: String(Number(d.duration?.amount) || 1), units: unit};
 	}
 	return {value: "", units: "spec"};
@@ -282,18 +303,16 @@ export function exportFoundryActor (char, result, idx) {
 
 	// Features and feats. A class feature is a "feat" item of subtype class, species, background or subclass.
 	const seen = new Set();
-	let featureCount = 0;
-	for (const f of result.features) {
-		if (f.hiddenInList || featureCount >= FOUNDRY_LIMITS.features) continue;
+	const addFeature = f => {
 		const type = baseFeatType(f);
 		const sig = `${type}|${lc(f.name)}|${lc(f.source)}`;
-		if (seen.has(sig)) continue;
+		if (seen.has(sig) || seen.size >= FOUNDRY_LIMITS.features) return;
 		seen.add(sig);
-		++featureCount;
 		const cls = f.classKey ? idx.classes.get(f.classKey) : null;
 		const requirements = type === "class" || type === "subclass" ? [cls?.name, f.origin?.level].filter(v => v != null && v !== "").join(" ") : "";
-		add("feat", f.name, {identifier: slug(f.name), description: desc(f.entries), source: sourceBlock(f, ruleset), type: {value: type === "feat" ? "feat" : type, subtype: ""}, requirements}, {kind: type, source: f.source}, IMG_FEAT, `feat|${sig}`);
-	}
+		add("feat", f.name, {identifier: slug(f.name), description: {value: entriesToHtml(f.entries, FOUNDRY_LIMITS.featureChars, idx), chat: ""}, source: sourceBlock(f, ruleset), type: {value: type === "feat" ? "feat" : type, subtype: ""}, requirements}, {kind: type, source: f.source}, IMG_FEAT, `feat|${sig}`);
+	};
+	for (const f of result.features) if (!f.hiddenInList) addFeature(f);
 
 	// Spells
 	for (const [key, info] of collectSpells(result)) {
@@ -308,6 +327,11 @@ export function exportFoundryActor (char, result, idx) {
 			sourceItem: cls ? `class:${slug(cls.name)}` : "",
 		}, {key}, IMG_SPELL);
 	}
+
+	// A feature that only the text of another one names has an item when it has a counter. It comes after the other items,
+	// so a counter goes to it only when no other item fits.
+	const named = result.features.filter(f => f.hiddenInList).map(f => ({type: "feat", name: f.name, system: {type: {value: baseFeatType(f)}}, feature: f}));
+	for (const [, {feature}] of placeCounters(sheet.resources, [...items, ...named])) if (feature) addFeature(feature);
 
 	// The uses of features and free spells
 	for (const [counter, item] of placeCounters(sheet.resources, items)) item.system.uses = usesField(counter, spentUses(char.state, counter));
@@ -385,6 +409,10 @@ export function exportFoundryActor (char, result, idx) {
 		skills[SKILL_KEYS[sk]] = {value: Math.min(2, Math.max(0, Number(own?.prof) || 0)), ...(own && own.ability !== ability ? {ability: own.ability} : {})};
 	}
 
+	// Foundry 6 also takes 10 feet off for worn armor that needs more Strength. The speeds of the sheet have this already,
+	// or a rule of the character says that it does not count, so Foundry must not do it.
+	const heavyArmor = items.some(i => i.type === "equipment" && i.system.equipped && i.system.armor && i.system.type.value !== "shield" && i.system.strength > abilities.str.value);
+
 	// Traits
 	const languages = [];
 	const customLanguages = [];
@@ -456,11 +484,11 @@ export function exportFoundryActor (char, result, idx) {
 				languages: {value: languages, custom: customLanguages.join(";").slice(0, 200)},
 				weaponProf: {value: weaponProf, custom: [...new Set(customWeapons)].join(";").slice(0, 400), mastery: {value: sheet.masteries.map(slug), bonus: []}},
 				armorProf: {value: armorProf, custom: ""},
-				dr: {value: sheet.resist.filter(v => DAMAGE_TRAITS.has(v)), custom: sheet.resist.filter(v => !DAMAGE_TRAITS.has(v)).join(";").slice(0, 200)},
-				di: {value: sheet.immune.filter(v => DAMAGE_TRAITS.has(v)), custom: sheet.immune.filter(v => !DAMAGE_TRAITS.has(v)).join(";").slice(0, 200)},
+				dr: trait(sheet.resist, DAMAGE_TRAITS),
+				di: trait(sheet.immune, DAMAGE_TRAITS),
 				dv: {value: [], custom: ""},
 				// The data calls it "disease", Foundry calls it "diseased".
-				ci: {value: sheet.conditionImmune.map(v => (v === "disease" ? "diseased" : v)).filter(v => CONDITION_TRAITS.has(v)), custom: ""},
+				ci: trait(sheet.conditionImmune.map(v => (v === "disease" ? "diseased" : v)), CONDITION_TRAITS),
 			},
 			currency: {pp: char.currency?.pp || 0, gp: char.currency?.gp || 0, ep: char.currency?.ep || 0, sp: char.currency?.sp || 0, cp: char.currency?.cp || 0},
 			spells: spellSlots,
@@ -471,7 +499,7 @@ export function exportFoundryActor (char, result, idx) {
 		folder: null,
 		sort: 0,
 		ownership: {default: 0},
-		flags: {[FOUNDRY_FLAG]: hint},
+		flags: {[FOUNDRY_FLAG]: hint, ...(heavyArmor ? {dnd5e: {ignoreArmorSpeedReduction: true}} : {})},
 		_stats: {systemId: FOUNDRY_TARGET.system},
 	};
 	return actor;

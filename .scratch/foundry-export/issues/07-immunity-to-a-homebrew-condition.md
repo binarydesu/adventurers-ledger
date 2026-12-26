@@ -1,6 +1,6 @@
 # The Foundry export drops an immunity to a homebrew condition (XS)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -32,3 +32,7 @@ Result: The sheet shows it. `system.traits.ci` is `{value: [], custom: ""}`.
 2026-12-25:
 
 - This finding comes from the work on `.scratch/feature-uses/issues/05-own-resistances.md`.
+
+2026-12-26:
+
+- The names go into `ci.custom` with a semicolon between them and with a limit of 200 characters, as for `dr` and `di`. `ci` has this field in version 6.1.1 and in version 5.3.0 (`simple-trait-field.mjs`).

@@ -113,6 +113,14 @@ test("Foundry: the actor has the traits, and export with import keeps the entrie
 	assert.ok(!("customDefenses" in importFoundryActor(JSON.parse(JSON.stringify(plain)), idx).char));
 });
 
+test("Foundry: a condition that it does not know is a text of the actor", () => {
+	const own = values => values.map((value, i) => ({id: `c${i}`, kind: "conditionImmune", value, note: null}));
+	const traits = values => { const char = validateCharacter(hero(own(values))); return exportFoundryActor(char, evaluate(char, idx), idx).system.traits.ci; };
+	assert.deepEqual(traits(["dazed"]), {value: [], custom: "dazed"});
+	assert.deepEqual(traits(["poisoned", "slowed", "dazed", "disease"]), {value: ["diseased", "poisoned"], custom: "dazed;slowed"});
+	assert.equal(traits(Array.from({length: 9}, (_, i) => `${i}${"a".repeat(50)}`)).custom.length, 200);
+});
+
 test("a copy, a backup and the page of the DM have the entries", async ctx => {
 	const {gm, player, hero: mine} = await table(ctx);
 	await change(player, mine.id, d => ({...d, customDefenses: OWN}));

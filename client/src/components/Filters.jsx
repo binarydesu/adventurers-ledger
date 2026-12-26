@@ -8,7 +8,7 @@ import {portalRoot} from "../lib/page.js";
 import {useT} from "../i18n/index.js";
 import {Modal} from "./ui.jsx";
 import {useApp} from "../lib/app.jsx";
-import {cycleValue, setGroup, setRange, setValues, quickGroups, activePills, removePill, sameFilterState, handlesOf, moveHandle, nearestHandle, rangeLabel, MODES_IN, MODES_OUT} from "../lib/filter-logic.js";
+import {cycleValue, pickedAs, setGroup, setRange, setValues, quickGroups, activePills, removePill, sameFilterState, handlesOf, moveHandle, nearestHandle, rangeLabel, MODES_IN, MODES_OUT} from "../lib/filter-logic.js";
 
 /**
  * The state of the filters of one list. `rows.filter(r => rowMatches(r, f.state, f.modes, f.combine))` gives the entries.
@@ -176,7 +176,7 @@ function FilterDialog ({f: {filters, state, setState, modes, setModes, combine, 
 				{f.id === "source" && !collapsed ? <div className="fgroup__quick">{quickGroups(f.options, v => idx?.sourceById?.get(v.toLowerCase())?.group).map(q =>
 					<button key={q.id} type="button" className="btn btn-xs" title={t("filter.quickHelp")} onClick={e => setState(s => setValues(s, f.id, q.values, "in", e.shiftKey))}>{t(`filter.quick.${q.id}`)}</button>)}</div> : null}
 				{collapsed ? null : range ? <RangeFilter filter={f} state={state} setState={setState} /> : <div className="flist__chips">{options.map(o => {
-					const st = picked[String(o.value)];
+					const st = pickedAs(picked, o.value);
 					return <button key={o.value} type="button" className={`fchip${st === "in" ? " fchip--in" : st === "out" ? " fchip--out" : ""}`}
 						aria-pressed={st === "in" ? "true" : st === "out" ? "mixed" : "false"} title={st === "out" ? t("filter.excluded") : st === "in" ? t("filter.included") : ""}
 						onClick={() => setState(s => cycleValue(s, f.id, o.value))}>{st === "out" ? "− " : ""}{o.label}</button>;

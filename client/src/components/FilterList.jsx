@@ -200,12 +200,13 @@ const Row = memo(function Row ({r, columns, handlers, sources, focused, hasActio
 // Spell and item rows
 
 
-export const SCHOOLS = {A: "Abjuration", C: "Conjuration", D: "Divination", E: "Enchantment", V: "Evocation", I: "Illusion", N: "Necromancy", T: "Transmutation"};
+// The keys of the tables in this file come from the data. `__proto__: null` keeps "constructor" and the like out.
+export const SCHOOLS = {__proto__: null, A: "Abjuration", C: "Conjuration", D: "Divination", E: "Enchantment", V: "Evocation", I: "Illusion", N: "Necromancy", T: "Transmutation"};
 
 export function spellTime (sp) {
 	const t0 = sp?.time?.[0];
 	if (!t0) return "";
-	const unit = {action: "Action", bonus: "Bonus", reaction: "Reaction", minute: "min", hour: "h", round: "rnd", day: "day"}[t0.unit] || t0.unit;
+	const unit = {__proto__: null, action: "Action", bonus: "Bonus", reaction: "Reaction", minute: "min", hour: "h", round: "rnd", day: "day"}[t0.unit] || t0.unit;
 	return `${t0.number || 1} ${unit}`;
 }
 
@@ -214,7 +215,7 @@ function spellTimeSort (sp) {
 	const t0 = sp?.time?.[0];
 	if (!t0) return 1e9;
 	const n = Number(t0.number) || 1;
-	const base = {bonus: 1, reaction: 2, action: 3, round: 6, minute: 60, hour: 3600, day: 86400}[t0.unit] ?? 1e8;
+	const base = {__proto__: null, bonus: 1, reaction: 2, action: 3, round: 6, minute: 60, hour: 3600, day: 86400}[t0.unit] ?? 1e8;
 	return ["round", "minute", "hour", "day"].includes(t0.unit) ? base * n : base;
 }
 
@@ -310,6 +311,7 @@ export function spellColumns (t) {
 }
 
 const ITEM_TYPES = {
+	__proto__: null,
 	M: "Melee weapon", R: "Ranged weapon", A: "Ammunition", LA: "Light armor", MA: "Medium armor", HA: "Heavy armor", S: "Shield",
 	G: "Adventuring gear", AT: "Artisan's tools", T: "Tools", GS: "Gaming set", INS: "Instrument", SCF: "Spellcasting focus",
 	P: "Potion", RG: "Ring", RD: "Rod", WD: "Wand", SC: "Scroll", MNT: "Mount", VEH: "Vehicle", TAH: "Tack and harness",
@@ -401,9 +403,9 @@ export function itemColumns (t) {
 	];
 }
 
-const FEAT_CATEGORY = {G: "General", O: "Origin", FS: "Fighting Style", "FS:P": "Fighting Style", "FS:R": "Fighting Style", EB: "Epic Boon", D: "Dragonmark"};
+const FEAT_CATEGORY = {__proto__: null, G: "General", O: "Origin", FS: "Fighting Style", "FS:P": "Fighting Style", "FS:R": "Fighting Style", EB: "Epic Boon", D: "Dragonmark"};
 
-const ABBR = {str: "Str", dex: "Dex", con: "Con", int: "Int", wis: "Wis", cha: "Cha"};
+const ABBR = {__proto__: null, str: "Str", dex: "Dex", con: "Con", int: "Int", wis: "Wis", cha: "Cha"};
 
 /** Short prerequisite text, as in the 5etools feat list. */
 export function prereqText (ent) {
@@ -462,7 +464,7 @@ export function featColumns (t) {
 	];
 }
 
-const OPT_TYPES = {EI: "Eldritch Invocation", MM: "Metamagic", "MV:B": "Maneuver", "MV:C2-UA": "Maneuver", AS: "Arcane Shot", "AS:V1-UA": "Arcane Shot", "AS:V2-UA": "Arcane Shot", "AI": "Artificer Infusion", ED: "Elemental Discipline", FS: "Fighting Style", "FS:F": "Fighting Style", "FS:B": "Fighting Style", "FS:P": "Fighting Style", "FS:R": "Fighting Style", PB: "Pact Boon", RN: "Rune", OTH: "Other"};
+const OPT_TYPES = {__proto__: null, EI: "Eldritch Invocation", MM: "Metamagic", "MV:B": "Maneuver", "MV:C2-UA": "Maneuver", AS: "Arcane Shot", "AS:V1-UA": "Arcane Shot", "AS:V2-UA": "Arcane Shot", "AI": "Artificer Infusion", ED: "Elemental Discipline", FS: "Fighting Style", "FS:F": "Fighting Style", "FS:B": "Fighting Style", "FS:P": "Fighting Style", "FS:R": "Fighting Style", PB: "Pact Boon", RN: "Rune", OTH: "Other"};
 
 export function optionalFeatureRow (of, key) {
 	const pre = prereqText(of);

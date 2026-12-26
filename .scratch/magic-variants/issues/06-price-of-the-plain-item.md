@@ -1,6 +1,6 @@
 # A magic variant has the price of the plain item (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -36,3 +36,9 @@ each place that uses the value first, for example the treasury and the sale of i
 2026-12-25:
 
 - This finding comes from the work on the tickets of `.scratch/magic-variants/`.
+
+2026-12-26:
+
+- The item has a price only when the variant gives one, by a value, a factor or a formula. 5etools does the same (`js/render.js`). This also counts for a variant that is not magic: adamantine and silvered weapons and barding have a formula. Silvered and adamantine ammunition has no price in the data, and the price of plain ammunition is wrong for it, so it shows none.
+- The same fault was in magic items that name a base item, such as the Horn of Blasting: 27 items had the price of the plain instrument. They are correct now.
+- The shop sells only plain items, and the treasury has no prices, so nothing else uses the value. Foundry has 0 for an item without a price.

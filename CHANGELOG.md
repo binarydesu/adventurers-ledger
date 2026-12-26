@@ -60,6 +60,14 @@
 - The app reports a part of the starting equipment that it does not know. Before, it left this part out without a message.
 - On a very narrow phone, all buttons of the bar at the bottom are in view.
 - In the step "Ability scores", the field for the dice, the button "Roll all six" and the results are on one line.
+- The text of a magic item such as an Arrow of Slaying has the name of the base item, and a Vicious weapon has its damage type as a word.
+- A magic item shows no price when the data has none. Before, it showed the price of the plain item, also in the Foundry export.
+- The treasure tables do not name a magic form of a base item that the admin blocked, such as "+1 Shield" with a blocked shield.
+- The Foundry export has an immunity to a homebrew condition, as text.
+- The counters of the first features of a subclass are in the Foundry export, for example Channel Divinity of a paladin of 2014 and Bladesong. An import gives their spent uses back.
+- In the Foundry export, the first feature of a subclass has the text of all features that it names. The PDF of the app shows these features too, each below the one that names it.
+- In version 6 of `dnd5e`, heavy armor without enough Strength lowers the speed of an exported character once, not twice.
+- Homebrew with an unusual code such as "constructor" shows this code in the lists, the filters, the PDFs and the Foundry export. Before, a spell with such a school stopped its page.
 
 ## 0.8.0 (2026-12-26)
 

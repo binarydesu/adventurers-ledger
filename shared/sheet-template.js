@@ -151,7 +151,7 @@ const signed = v => (isNum(v) || typeof v === "string" ? fmtMod(v) : "");
 const numberText = v => (isNum(v) ? String(v) : "");
 const joinNames = (values, max = 60) => [...new Set(list(values).map(v => cut(displayName(typeof v === "string" ? v : v?.name), max)).filter(Boolean))].join(", ");
 
-const SIZES = {T: "Tiny", S: "Small", M: "Medium", L: "Large", H: "Huge", G: "Gargantuan"};
+const SIZES = {__proto__: null, T: "Tiny", S: "Small", M: "Medium", L: "Large", H: "Huge", G: "Gargantuan"};
 const big = value => ({text: value, maxSize: 18, align: 1});
 const middle = value => ({text: value, maxSize: 11, align: 1});
 const line = value => ({text: value, maxSize: 9});
@@ -196,7 +196,7 @@ function featureBoxes (features, rects, first = []) {
 	return spread([...first, ...features.map(f => cut(f.name))]);
 }
 
-const TIME_UNITS = {action: "Action", bonus: "Bonus", reaction: "Reaction", minute: "min", hour: "h"};
+const TIME_UNITS = {__proto__: null, action: "Action", bonus: "Bonus", reaction: "Reaction", minute: "min", hour: "h"};
 function shortTime (sp) {
 	return list(sp.time).slice(0, 2).map(x => {
 		const unit = TIME_UNITS[x?.unit] || cut(x?.unit, 12);
