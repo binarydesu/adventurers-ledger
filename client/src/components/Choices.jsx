@@ -89,7 +89,7 @@ function EntityChoice ({choice, onSet}) {
 	}
 	const variants = (choice.kind === "race" || choice.kind === "subrace") && choice.options.length <= LIST_THRESHOLD;
 	return <div className="row wrap">
-		{variants ? <div className="chips" role="group" aria-label={t(choice.labelKey, choice.params)}>{choice.options.map(o => <button type="button" key={o.value} className={`chip${o.value === current ? " on" : ""}`} aria-pressed={o.value === current}
+		{variants ? <div className={`chips${current ? " chips--one" : ""}`} role="group" aria-label={t(choice.labelKey, choice.params)}>{choice.options.map(o => <button type="button" key={o.value} className={`chip${o.value === current ? " on" : ""}`} aria-pressed={o.value === current}
 			title={o.source || undefined} onClick={() => onSet(o.value === current && choice.optional ? null : o.value)}>{optLabel(o, t)}</button>)}</div> : <select value={current || ""} onChange={e => onSet(e.target.value || null)} aria-label={t(choice.labelKey, choice.params)}>
 			<option value="">{"—"}</option>
 			{choice.options.map(o => <option key={o.value} value={o.value}>{optLabel(o, t)}{o.source ? ` (${sourceText(idx, o.source)})` : ""}</option>)}
@@ -164,7 +164,7 @@ function PickChoice ({choice, onSet}) {
 	});
 	return groups.map(g => <Fragment key={g.id}>
 		{g.label ? <div className="choice__group" id={`${labels}-${g.id}`}>{g.label} {g.source ? <SourceBadge source={g.source} /> : null}</div> : null}
-		<div className="chips" role={g.label ? "group" : undefined} aria-labelledby={g.label ? `${labels}-${g.id}` : undefined}>{chips(g)}</div>
+		<div className={`chips${count === 1 && value.length ? " chips--one" : ""}`} role={g.label ? "group" : undefined} aria-labelledby={g.label ? `${labels}-${g.id}` : undefined}>{chips(g)}</div>
 	</Fragment>);
 }
 
@@ -286,7 +286,7 @@ function useComparable (choice) {
 /** The options of a decision between a few ways, such as "+2/+1" and "+1/+1/+1". */
 function AltChoice ({choice, onSet}) {
 	const t = useT();
-	return <div className="chips" role="group" aria-label={t(choice.labelKey, choice.params)}>{choice.options.map(o => <button type="button" key={o.value} aria-pressed={choice.value === o.value} title={o.summary || undefined} className={`chip${choice.value === o.value ? " on" : ""}`} onClick={() => onSet(o.value)}>{o.labelKey ? t(o.labelKey, o.params) : o.label || `#${o.value + 1}`}</button>)}</div>;
+	return <div className={`chips${choice.value == null ? "" : " chips--one"}`} role="group" aria-label={t(choice.labelKey, choice.params)}>{choice.options.map(o => <button type="button" key={o.value} aria-pressed={choice.value === o.value} title={o.summary || undefined} className={`chip${choice.value === o.value ? " on" : ""}`} onClick={() => onSet(o.value)}>{o.labelKey ? t(o.labelKey, o.params) : o.label || `#${o.value + 1}`}</button>)}</div>;
 }
 
 /** `way` is the decision that comes before this one, when both show in one box: the way to increase the ability scores. */

@@ -334,3 +334,14 @@ test("the same increase for each ability of the list leaves nothing to choose", 
 	assert.equal(three.sheet.scores.wis, evaluate(fighter5(), idx).sheet.scores.wis + 1);
 	assert.equal(decision(evaluate(fighter5(), idx), "bg:ability").fixed, null, "+2/+1 is a choice");
 });
+
+test("fill: a random language is one that the character does not have", () => {
+	const own = {...idx, races: new Map(idx.races).set("babbler|tst", {name: "Babbler", source: "TST", size: ["M"], speed: 30, languageProficiencies: [{elvish: true, anyStandard: 1}], entries: []})};
+	const char = {...newCharacter({ruleset: "2024", name: "Polyglot"}), species: {key: "babbler|tst"}, background: {key: "sentinel|tst"}};
+	for (let i = 1; i <= 30; i++) {
+		const {char: full, result} = fill(char, own, {rand: seededRand(i)});
+		assert.equal(result.sheet.proficiencies.languages.length, 5, `Common, Elvish and three more: ${result.sheet.proficiencies.languages}`);
+		const again = fill(full, own, {ids: ["origin:languages"], rand: seededRand(i + 100)});
+		assert.equal(again.result.sheet.proficiencies.languages.length, 5, "also when only one choice is made again");
+	}
+});
