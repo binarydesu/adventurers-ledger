@@ -32,6 +32,6 @@ self.onmessage = async ({data: {part, base, login, stored, files, blocklist}}) =
 			self.postMessage({result: {monsterIndex, monsterStats: new Map(monsterStats.map(m => [m.k, m])), monsterList: {json: monsterList.json}, gameTables: {json: gameTables.json}, imageUrls}});
 		}
 	} catch (e) {
-		self.postMessage({error: `${e.message}${/HTTP 401$/.test(e.message) ? ". The address wants a user name and a password, or the ones you entered are wrong." : ""}`});
+		self.postMessage({code: e.code, error: `${e.message}${/HTTP 401$/.test(e.message) ? ". The address wants a user name and a password, or the ones you entered are wrong." : ""}`});
 	}
 };

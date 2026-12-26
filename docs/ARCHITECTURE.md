@@ -111,7 +111,7 @@ This separation makes the engine a candidate for reuse in other tools that read 
 
 - React with a small hash router and a small i18n layer. Vite builds it.
 - The styles follow the 5etools look: compact tables, the 5etools color scheme, a night mode.
-- A service worker makes the app installable. It caches the app shell and up to 400 images, but no other API data.
+- A service worker (`client/public/sw.js`) makes the app installable. It caches the app shell and up to 400 images, but no other API data.
 
 ### Static edition
 
@@ -147,6 +147,8 @@ A party over a direct connection has these parts:
 - `client/src/pages/GameData.jsx` is the first page. The user enters an address or picks a ZIP file. The page also has the homebrew files, the list of a homebrew repository (`HomebrewBrowser.jsx`, which the server edition uses too) and the backup, and it works without rules data. After each change, the page loads again, so no part keeps old data.
 - For an address, `FetchLoader` reads the files from the other host at each start. The host must allow this (CORS).
 - For a ZIP file, `zip.js` reads the list at the end of the file and then only the wanted files. So the size of the ZIP file does not matter for the memory. `data-files.js` keeps these files, still packed, in a second database. The database of the characters stays separate.
+- `client/hosted-sw.js` is the service worker. `scripts/hosted-sw.mjs` writes the list of the files and their hashes into it at the end of the build. Each version has a cache of its own. The names of the caches have the folder of the page in them, because the test page lies in the folder of the real page. A start with a connection asks the web server first. Without one, the version starts that ran last with a connection.
+- The worker loads pictures with CORS and keeps only what it can read. Chrome counts about 7 MB of storage for each picture that it cannot read, also when the picture has only 100 KB.
 - `client/src/lib/edition.js` has three switches. `STATIC` means "no Ledger server". `IN_SITE` means "a page of a 5etools site". `HOSTED` means "a page of its own".
 
 ## Builder flow

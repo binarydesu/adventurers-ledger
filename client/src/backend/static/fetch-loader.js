@@ -4,6 +4,8 @@ import {safeJsonParse} from "../../../../server/data/sanitize.js";
 
 const FILE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.json$/;
 const PARALLEL = 8;
+/** The code of the error when a host gives no answer at all, for example without a connection. */
+export const NO_ANSWER = "no_answer";
 
 // The bestiary and the rule books are more than half of all the data, and only companions, Wild Shape and the pages of a
 // game master need them. So the first build leaves them out.
@@ -42,14 +44,16 @@ export class FetchLoader {
 		let text;
 		try {
 			text = await this.#limited(async () => {
-				const res = await this.fetchFile(new URL(rel, this.base).href, {credentials: "same-origin", headers: this.headers});
+				const res = await this.fetchFile(new URL(rel, this.base).href, {credentials: "same-origin", headers: this.headers}).catch(e => {
+					throw Object.assign(new Error(e.message), {code: NO_ANSWER});
+				});
 				if (res.status === 404 && optional) return null;
 				if (!res.ok) throw new Error(`HTTP ${res.status}`);
 				return res.text();
 			});
 			if (text == null) return null;
 		} catch (e) {
-			throw new Error(`${rel}: ${e.message}`);
+			throw Object.assign(new Error(`${rel}: ${e.message}`), {code: e.code});
 		}
 		try {
 			return safeJsonParse(text, {maxDepth: 80});

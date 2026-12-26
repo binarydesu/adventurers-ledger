@@ -54,6 +54,18 @@ The characters and the parties of the DM are only in your browser. If you clear 
 
 To move to another browser, save the file, open the page there and load the file.
 
+## Without a connection
+
+After one visit with a connection, the page starts without one. You can open, play and change your characters.
+
+- The rules data must be in the browser. Data from a ZIP file is there. The app cannot read an address without a connection.
+- A party needs a connection. Without one, you play on with your character, and the app brings both copies together later.
+- Pictures show only when you saw them before. The browser keeps the last 400. It keeps no picture that needs a login, and none from a host that does not allow requests from other pages (CORS).
+
+With a connection, each start asks the web server for the page, so you always get the newest version. The browser keeps a new version when all its files are there. Until then, it keeps the old one for a start without a connection.
+
+**Delete what the browser keeps.** Delete the data of this page in the settings of the browser. **This also deletes your characters and parties**, so use "Save all to a file" before. In Chrome and Edge, you can delete only the files of the app and the pictures: open the developer tools, select "Application", then "Storage", and clear only "Unregister service workers" and "Cache storage".
+
 ## Homebrew
 
 Add homebrew files in the 5etools format on the page "Game data". The list of your files has a search. You can select several files, or all that the list shows, and delete them together. There are three ways to add files:
@@ -96,7 +108,6 @@ The file has the name, the allowed books, the rule for levels, the treasury, the
 
 ## What this edition cannot do
 
-- Start without a connection. The app has no service worker. When it is open, you can play on.
 - Read an address that needs a sign-in, or whose host does not allow requests from other pages.
 - Import a 5etools blocklist. The DM can still choose the allowed books of a party, and each character without a party has its own choice.
 - Keep characters or parties on a server, or show one character on two devices. Move a character with a file.
@@ -109,6 +120,8 @@ You can put the page on any static web server, also in a folder.
 2. Copy the content of `client/dist-hosted` to the web server.
 
 For GitHub Pages, the workflow `.github/workflows/ci.yml` does this after each push to the branch `main`, when all tests are good. Before the first run, select **Settings > Pages > Source: GitHub Actions** in the repository. The address is then `https://<user>.github.io/<repository>/`.
+
+The start without a connection needs an `https://` address. The web server must send the files without a change. For example, a service that adds a script to the page stops it. The app then works only with a connection.
 
 Never put 5etools data beside the page on a public host.
 

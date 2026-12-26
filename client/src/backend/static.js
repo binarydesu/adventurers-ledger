@@ -2,10 +2,11 @@
 // in this browser. `@source` says where the data is: the 5etools site around the page (site-source.js), or what the user
 // chose in the hosted edition (hosted-source.js). It has the same exports as `server.js`.
 import {IMAGE_PATH_RE} from "../../../server/data/loader.js";
+import {t} from "../i18n/index.js";
 import {ApiError} from "../lib/api-error.js";
 import {LedgerApp} from "./static/app.js";
 import {BrowserDb} from "./static/db.js";
-import {loginHeaders} from "./static/fetch-loader.js";
+import {NO_ANSWER, loginHeaders} from "./static/fetch-loader.js";
 import {createTransport} from "./static/peer.js";
 import {readContent, readSource, sharing} from "@source";
 
@@ -20,9 +21,10 @@ const BREW_MS = 90_000;
 function build (part, {files, blocklist}) {
 	return new Promise((resolve, reject) => {
 		const worker = new Worker(new URL("./static/data-worker.js", import.meta.url), {type: "module"});
-		const fail = message => {
+		const fail = (message, code) => {
 			end();
-			reject(new ApiError(503, "data_unavailable", message));
+			// Without an answer, the name of a file does not help.
+			reject(code === NO_ANSWER && !source.data.stored ? new ApiError(503, NO_ANSWER, t("source.noAnswer")) : new ApiError(503, "data_unavailable", message));
 		};
 		const timer = files.length ? setTimeout(() => fail("The homebrew takes too long"), BREW_MS) : null;
 		const end = () => {
@@ -30,7 +32,7 @@ function build (part, {files, blocklist}) {
 			worker.terminate();
 		};
 		worker.onmessage = ({data}) => {
-			if (data.error) return fail(data.error);
+			if (data.error) return fail(data.error, data.code);
 			end();
 			for (const [path, url] of data.result.imageUrls) brewImages.set(path, url);
 			resolve(data.result);
@@ -64,7 +66,7 @@ async function buildPart (part) {
 	try {
 		return await build(part, withoutBrews ? plain : found);
 	} catch (e) {
-		if (withoutBrews || !found.files.length) throw e;
+		if (withoutBrews || !found.files.length || e.code === NO_ANSWER) throw e;
 		const result = await build(part, plain);
 		withoutBrews = true;
 		found.problems.push(e.message);

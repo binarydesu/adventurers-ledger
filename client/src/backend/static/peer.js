@@ -12,7 +12,7 @@ function loadLibrary (site) {
 	if (globalThis.Peer) return Promise.resolve();
 	library ||= new Promise((resolve, reject) => {
 		const script = document.createElement("script");
-		script.src = new URL("lib/peerjs.js", site).href;
+		script.src = new URL(import.meta.env.PEERJS_FILE, site).href;
 		script.onload = () => (globalThis.Peer ? resolve() : reject(new Error("PeerJS is missing")));
 		script.onerror = () => reject(Object.assign(new Error("This site has no file lib/peerjs.js"), {type: "library"}));
 		document.head.append(script);
