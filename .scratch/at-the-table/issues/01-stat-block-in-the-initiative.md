@@ -1,6 +1,6 @@
 # The DM opens the stat block of a monster in the initiative (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 

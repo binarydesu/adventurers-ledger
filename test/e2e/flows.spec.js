@@ -2304,6 +2304,53 @@ test("party with live dashboard and initiative tracker", async () => {
 	await expect(value("Anna")).toHaveValue("");
 });
 
+test("initiative: the name of a monster opens its stat block for the DM", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const monster = {name: "Moss Lurker", source: "HBMoss", size: ["M"], type: "plant", ac: [12], hp: {average: 9, formula: "2d8"}, dex: 12, cr: "1/2", action: [{name: "Moss Slap", entries: ["A test."]}]};
+	const json = JSON.stringify({_meta: {sources: [{json: "HBMoss", full: "Book of Moss", abbreviation: "MOSS"}], edition: "one"}, monster: [monster]});
+	const {homebrew} = await (await page.request.post("/api/homebrew", {headers, data: {json, name: "Book of Moss"}})).json();
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Moss Walk", ruleset: "2024"}})).json();
+	try {
+		await page.goto(`/#/party/${party.id}/initiative`);
+		await page.getByLabel("Players without a character in the app").fill("Anna");
+		await page.getByRole("button", {name: "Add names"}).click();
+		const own = page.locator(".init-own");
+		await own.getByLabel("Name").fill("Shadow");
+		await own.getByRole("button", {name: "Add"}).click();
+		for (const [search, name] of [["test gob", "Test Goblin"], ["moss", "Moss Lurker"]]) {
+			await page.getByPlaceholder("Search monsters...").fill(search);
+			await page.locator("li", {hasText: name}).getByRole("button", {name: "Add"}).click();
+		}
+		const nameOf = name => page.locator(".init-row__who").getByRole("button", {name, exact: true});
+		const dialog = page.getByRole("dialog");
+		await expect(page.locator(".init-row")).toHaveCount(4);
+		// A player and a monster that the DM typed have no stat block.
+		await expect(page.locator(".init-row__who").getByRole("button")).toHaveCount(2);
+		await nameOf("Test Goblin").click();
+		await expect(dialog.locator(".stats__name")).toContainText("Test Goblin");
+		await page.keyboard.press("Escape");
+		await expect(dialog).toHaveCount(0);
+		await expect(nameOf("Test Goblin")).toBeFocused();
+		// Homebrew works too, and with the keyboard.
+		await nameOf("Moss Lurker").press("Enter");
+		await expect(dialog).toContainText("Moss Slap");
+		await dialog.getByRole("button", {name: "Close"}).click();
+		await expect(nameOf("Moss Lurker")).toBeFocused();
+		// The list keeps a monster that the data does not have any more.
+		await expect.poll(async () => (await (await page.request.get(`/api/parties/${party.id}/initiative`)).json()).initiative.combatants.length).toBe(4);
+		await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers});
+		await expect.poll(async () => (await page.request.get("/api/data/monster?k=moss%20lurker%7Chbmoss")).status()).toBe(404);
+		await page.reload();
+		await nameOf("Moss Lurker").click();
+		await expect(dialog).toContainText("The data has no entry for this monster.");
+		await page.keyboard.press("Escape");
+		await expect(nameOf("Moss Lurker")).toBeFocused();
+	} finally {
+		await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers});
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+	}
+});
+
 test("roster: an existing character can join a party later and leave it again", async () => {
 	await page.goto("/#/");
 	const card = page.locator(".card", {hasText: "Pathfinder"});
@@ -2743,6 +2790,13 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 	await expect(player.locator(".init-row.current")).toContainText("Pim Player");
 	await player.getByRole("button", {name: /Roll in the app/}).click();
 	await expect(player.locator(".init-mine")).toContainText(/Sent: -?\d+/);
+	// Only the DM has the stat block of a monster. The player sees the name as text.
+	await master.getByPlaceholder("Search monsters...").fill("test gob");
+	await master.locator("li", {hasText: "Test Goblin"}).getByRole("button", {name: "Add"}).click();
+	await expect(master.locator(".init-row__who").getByRole("button", {name: "Test Goblin", exact: true})).toBeVisible();
+	await expect(player.locator(".init-row", {hasText: "Test Goblin"})).toBeVisible();
+	await expect(player.locator(".init-row").getByRole("button")).toHaveCount(0);
+	expect(await (await player.request.get(`/api/parties/${partyId}/initiative`)).text()).not.toContain("monsterKey");
 	await masterContext.close();
 	await player.goto(`${theirParty}/treasury`);
 	await expect(theirs).toBeVisible();

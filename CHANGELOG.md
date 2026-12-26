@@ -8,6 +8,7 @@
 - The starting equipment uses the tool that you chose before, and does not ask for it again.
 - You can discard a character that you just make.
 - When you look at a class in the list, the bar at the bottom has the button to select it.
+- The DM opens the stat block of a monster in the initiative.
 
 **Added**
 
@@ -17,6 +18,7 @@
 - The lists of classes, backgrounds and species in the guided steps have filters, for example for the hit die, the size, the speed and the skills.
 - More filters for spells: range, area style, spell attack, ability check, class, creature types, and the group "Components & miscellaneous".
 - More filters for items, feats and class options: damage dice, benefits, and the kind of prerequisite.
+- On the page "Initiative", a click on the name of a monster opens its stat block. Only the DM has this. A monster that you typed by hand has no stat block.
 
 **Changed**
 

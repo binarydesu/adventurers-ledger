@@ -58,7 +58,8 @@ import {SourcesDialog} from "../components/SourcePicker.jsx";
 import {OfficialSheetDialog} from "../components/OfficialSheetDialog.jsx";
 import {HpField} from "../components/HpField.jsx";
 import {MoneyPanel} from "../components/Coins.jsx";
-import {AttackColumns, CompanionsTab, WildShapePanel, FormHpBox, useMonsterStat} from "../components/Companions.jsx";
+import {AttackColumns, CompanionsTab, WildShapePanel, FormHpBox} from "../components/Companions.jsx";
+import {useMonsterStat} from "../components/MonsterStat.jsx";
 
 function withState (char, fn) {
 	const state = structuredClone(char.state || newState());
