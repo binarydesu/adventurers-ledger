@@ -147,6 +147,42 @@ test("the DM reads the stat block of a monster in the initiative, and the player
 	await partyPage(player, "Group").click();
 });
 
+test("the own turn clears the switches of the player, and a clock of the DM shows and moves at the player", async () => {
+	const group = player.url();
+	await player.goto("/ledger.html#/");
+	await player.locator(".card__name").click();
+	const used = player.locator(".actions-used").getByRole("button", {pressed: true});
+	await player.locator(".actions-used").getByRole("button", {name: "Reaction"}).click();
+	await expect(used).toHaveCount(1);
+	// The goblin is in the list already. The character comes in, and the fight starts with its turn.
+	await partyPage(gm, "Initiative").click();
+	await gm.getByRole("button", {name: "Add the party"}).click();
+	const value = name => gm.getByLabel(`Initiative: ${name}`, {exact: true});
+	for (const [name, init] of [["Ser Remote", "20"], ["Test Goblin", "5"]]) {
+		await value(name).fill(init);
+		await value(name).press("Enter");
+	}
+	await gm.getByRole("button", {name: "Start the fight"}).click();
+	await expect(used).toHaveCount(0);
+
+	await player.goto(group);
+	await partyPage(gm, "Notes").click();
+	const clocks = gm.getByRole("region", {name: "Clocks"});
+	await clocks.getByLabel("Name of the clock").fill("The ritual");
+	await clocks.getByRole("button", {name: "Add clock"}).click();
+	await clocks.getByRole("button", {name: "One step more: The ritual"}).click();
+	await expect(clocks).toContainText("1 of 6");
+	const shown = player.getByRole("list", {name: "Clocks"});
+	await expect(shown).toHaveCount(0);
+	await clocks.getByRole("button", {name: "Show to players: The ritual"}).click();
+	await expect(shown).toHaveText("The ritual1 of 6");
+	await clocks.getByRole("button", {name: "One step more: The ritual"}).click();
+	await expect(shown).toHaveText("The ritual2 of 6");
+	await clocks.getByRole("button", {name: "Hide from players: The ritual"}).click();
+	await expect(shown).toHaveCount(0);
+	await partyPage(gm, "Group").click();
+});
+
 test("after a reload the table opens again, and the player comes back", async () => {
 	await gm.reload();
 	await expect(gm.getByTestId("table")).toContainText("The table is open");

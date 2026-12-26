@@ -3,6 +3,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import {newCharacter} from "../../shared/character.js";
+import {HttpError} from "../../server/http.js";
 import {Channel, fingerprintsOf, greetHost, randomCode} from "../../client/src/backend/static/channel.js";
 import {hmac, sha256} from "../../client/src/backend/static/sha256.js";
 import {parseInvite} from "../../client/src/backend/static/tables.js";
@@ -107,6 +108,41 @@ test("rolls and notes: a secret of the game master does not go to the player", a
 	assert.doesNotMatch(JSON.stringify(await player.api("GET", `${base}/notes`)), /ambush/);
 });
 
+test("clocks: a hidden one does not go to the player, and a visible one moves live", async t => {
+	const {gm, player, base} = await table(t);
+	const seen = [];
+	t.after(player.events(base.split("/").pop(), (name, data) => name === "clocks" && seen.push(data), () => {}));
+	const {clock: plot} = await gm.api("POST", `${base}/clocks`, {name: "The coup", steps: 4});
+	await gm.api("POST", `${base}/clocks/${plot.id}/move`, {by: 1});
+	const {clock} = await gm.api("POST", `${base}/clocks`, {name: "The ritual", steps: 6, visible: true});
+	await gm.api("POST", `${base}/clocks/${clock.id}/move`, {by: 1});
+	await until(() => seen.length >= 2, "the live updates");
+	assert.deepEqual(seen.map(e => [e.op, e.clock.name, e.clock.value]), [["upsert", "The ritual", 0], ["upsert", "The ritual", 1]]);
+	assert.deepEqual((await player.api("GET", `${base}/clocks`)).clocks.map(c => [c.name, c.value, c.steps]), [["The ritual", 1, 6]]);
+	assert.doesNotMatch(JSON.stringify([seen, await player.api("GET", base)]), /coup/);
+	await fails(player.api("POST", `${base}/clocks/${clock.id}/move`, {by: 1}), 403);
+	await gm.api("PUT", `${base}/clocks/${clock.id}`, {name: "The ritual", steps: 6, visible: false});
+	await until(() => seen.length >= 3, "the end of the clock");
+	assert.deepEqual(seen[2], {op: "delete", id: clock.id});
+	assert.deepEqual((await player.api("GET", `${base}/clocks`)).clocks, []);
+});
+
+test("a table with an older app, which has no clocks, still connects", async t => {
+	const all = await table(t);
+	const {gm, player, party, base} = all;
+	const {request} = gm.ledger;
+	gm.ledger.request = function (user, method, path, body) {
+		if (path.endsWith("/clocks")) return Promise.reject(new HttpError(404, "not_found", "Not found"));
+		return request.call(this, user, method, path, body);
+	};
+	await gm.api("POST", `/api/local/table/${party.id}`, {open: false});
+	await until(() => player.tables.state(party.id) === "offline", "the end of the connection");
+	await gm.api("POST", `/api/local/table/${party.id}`, {open: true});
+	await until(() => player.tables.state(party.id) === "online", "the connection", 9000);
+	assert.ok((await player.api("GET", `${base}/notes`)).notes);
+	await fails(player.api("GET", `${base}/clocks`), 404);
+});
+
 test("initiative: the key of a monster stays with the game master, also in a live update", async t => {
 	const {gm, player, base} = await table(t);
 	const seen = [];
@@ -128,7 +164,7 @@ test("without the table the player goes on, and both copies meet again later", a
 	assert.equal((await player.api("POST", `${base}/rolls`, {expression: "1d4"})).roll.local, true);
 	const {roll} = await player.api("POST", `${base}/rolls`, {expression: "1d4", label: "Luck", kind: "check", characterId: hero.id});
 	assert.deepEqual([roll.label, roll.kind, roll.characterId], ["Luck", "check", hero.id], "a roll without the table keeps what it was for");
-	for (const [view, key] of [["treasury", "treasury"], ["log", "log"], ["notes", "notes"], ["initiative", "initiative"]]) assert.ok((await player.api("GET", `${base}/${view}`))[key], view);
+	for (const [view, key] of [["treasury", "treasury"], ["log", "log"], ["notes", "notes"], ["clocks", "clocks"], ["initiative", "initiative"]]) assert.ok((await player.api("GET", `${base}/${view}`))[key], view);
 	await fails(player.api("POST", `${base}/treasury/claim`, {characterId: hero.id, coins: {gp: 1}}), 503);
 	await change(player, hero.id, d => ({...d, name: "Frodo offline"}));
 	await change(gm, hero.id, d => ({...d, state: {...d.state, hp: {...d.state.hp, current: 1}}}));
