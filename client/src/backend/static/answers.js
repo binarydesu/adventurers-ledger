@@ -3,7 +3,7 @@
 import {IMAGE_PATH_RE} from "../../../../server/data/loader.js";
 import {isId} from "../../../../server/store.js";
 import {PICTURES, cleanAvatar} from "../../../../shared/avatar.js";
-import {validateCharacter, validateNoteEntry, validateState, validateSummary} from "../../../../shared/character.js";
+import {LIMITS, validateCharacter, validateNoteEntry, validateState, validateSummary} from "../../../../shared/character.js";
 import {withoutPrivate} from "../../../../shared/character-fields.js";
 import {cleanCrest} from "../../../../shared/crest.js";
 import {readVariants} from "../../../../shared/variants.js";
@@ -106,7 +106,7 @@ function readInitiative (init) {
 	return {
 		round: whole(init?.round, 1, 999) ?? 1, started: init?.started === true, currentId: isId(init?.currentId) ? init.currentId : null,
 		combatants: each(init?.combatants, 60, c => (isId(c.id) ? {
-			id: c.id, kind: c.kind === "pc" ? "pc" : "npc", name: text(c.name) || "?", init: number(c.init), conditions: texts(c.conditions, 12, 60), hidden: false,
+			id: c.id, kind: c.kind === "pc" ? "pc" : "npc", name: text(c.name) || "?", init: number(c.init), conditions: texts(c.conditions, LIMITS.conditions, LIMITS.key), hidden: false,
 			...(c.kind === "pc" ? {initBonus: number(c.initBonus) ?? 0, note: text(c.note, 200), ...(isId(c.characterId) ? {characterId: c.characterId} : {})}
 				: {token: typeof c.token === "string" && IMAGE_PATH_RE.test(c.token) ? c.token : null, status: oneOf(c.status, ["down", "bloodied", "healthy"])}),
 			...(isId(c.group) ? {group: c.group} : {}),

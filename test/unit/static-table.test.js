@@ -120,6 +120,18 @@ test("initiative: the key of a monster stays with the game master, also in a liv
 	}
 });
 
+test("initiative: the conditions of a visible monster go to the player at once, those of a hidden one do not", async t => {
+	const {gm, player, base} = await table(t);
+	const seen = [];
+	t.after(player.events(base.split("/").pop(), (name, data) => name === "initiative" && seen.push(data), () => {}));
+	await gm.api("PUT", `${base}/initiative`, {initiative: {combatants: [{kind: "npc", name: "Orc", conditions: ["prone|tst"]}, {kind: "npc", name: "Lurker", hidden: true, conditions: ["unseen|tst"]}]}});
+	await until(() => seen.length, "the live update");
+	for (const view of [seen.at(-1), (await player.api("GET", `${base}/initiative`)).initiative]) {
+		assert.deepEqual(view.combatants.map(c => [c.name, c.conditions]), [["Orc", ["prone|tst"]]]);
+		assert.doesNotMatch(JSON.stringify(view), /unseen|Lurker/);
+	}
+});
+
 test("without the table the player goes on, and both copies meet again later", async t => {
 	const {gm, player, base, party, hero} = await table(t);
 	await gm.api("POST", `/api/local/table/${party.id}`, {open: false});

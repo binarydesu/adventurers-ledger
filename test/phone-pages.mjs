@@ -23,6 +23,7 @@ export const BREW = {
 	race: [{name: `Halfling ${LONG}`, ...src, skillProficiencies: [{"underwater basket weaving": true}], size: ["M"], speed: 30, entries: [{type: "entries", name: `Resourcefulness ${LONG}`, entries}]}],
 	feat: [{name: `Alertness ${LONG}`, ...src, category: "G", entries}],
 	item: [{name: `Staff ${LONG}`, ...src, rarity: "very rare", reqAttune: true, wondrous: true, weight: 4, entries}, {name: `Rope ${LONG}`, ...src, type: "G", rarity: "none", weight: 10, value: 100, entries}],
+	condition: [{name: `Entangled ${LONG}`, ...src, entries}],
 	monster: [{
 		name: `Goblin ${LONG}`, ...src, size: ["S"], type: {type: "humanoid", tags: ["goblinoid"]}, alignment: ["N"], ac: [{ac: 15, from: ["leather armor", `shield ${LONG}`]}], hp: {average: 7, formula: "2d6"},
 		speed: {walk: 30, climb: 20, swim: 20}, str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8, save: {dex: "+4", wis: "+1"}, skill: {stealth: "+6", perception: "+1"},
@@ -159,6 +160,13 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	const row = page.locator(".init-row", {hasText: monster});
 	await row.getByRole("button", {name: `More for ${monster}`}).click();
 	await check("initiative with a monster");
+	await row.getByRole("button", {name: `Conditions: ${monster}`}).click();
+	const marks = page.getByRole("dialog", {name: `Conditions: ${monster}`});
+	await marks.getByRole("button", {name: `Entangled ${LONG}`, exact: true}).click();
+	await marks.getByRole("button", {name: "Test Wobble", exact: true}).click();
+	await check("initiative, conditions");
+	await marks.getByRole("button", {name: "Done"}).click();
+	await check("initiative with conditions");
 	await row.getByRole("button", {name: monster, exact: true}).click();
 	const stat = page.getByRole("dialog", {name: monster});
 	await expect(stat).toContainText("Scimitar");

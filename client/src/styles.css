@@ -620,6 +620,10 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .feature summary .name { font-weight: 700; flex: 1; }
 .feature .body { padding: 4px 0 4px 14px; }
 .cond-chip { background: var(--c-danger); color: #fff; border-radius: 10px; padding: 0 8px; font-size: 12px; }
+.cond-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.cond-list .cond-chip { display: inline-flex; align-items: center; min-height: 24px; border: 1px solid var(--c-danger); background: color-mix(in srgb, var(--c-danger) 14%, transparent); color: var(--c-text); font-family: inherit; }
+button.cond-chip { cursor: pointer; }
+.cond-list button.cond-chip:hover { background: color-mix(in srgb, var(--c-danger) 30%, transparent); }
 
 /* ---------- Party ---------- */
 .party-head { display: flex; align-items: baseline; gap: 6px 14px; margin: 12px 0 8px; }
@@ -749,6 +753,7 @@ details[open] > summary.panel__head::before { content: "▾"; }
 .init-own__fields .init-field--name { flex: 1 1 180px; }
 .init-mine { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding: 10px; margin-bottom: 10px; border: 1px solid var(--c-border); border-radius: 4px; }
 .init-mine > .grow, .init-mine > .small { align-self: center; }
+.init-row > .cond-list { grid-column: 2 / -1; margin-top: -4px; }
 .init-row.current { background: var(--c-select); box-shadow: inset 3px 0 0 var(--c-link); }
 .init-row.hiddenc { opacity: .6; }
 .token { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: var(--c-bg-alt); }
@@ -816,6 +821,7 @@ main:has(~ .dice-panel--last) { padding-bottom: 170px; }
 	.init-row:not(.init-row--view) .init-row__hp:empty { display: none; }
 	.init-row:not(.init-row--view) .init-row__tools { grid-column: 1 / -1; justify-self: end; }
 	.init-row:not([data-open]) .init-row__tools { display: none; }
+	.init-row:not(.init-row--view) > .cond-list { grid-column: 1 / -1; margin-top: 0; }
 	.init-row__val .init-val, .init-die, .init-row__tools .btn { min-height: 40px; }
 	.init-row__tools .btn { min-width: 38px; }
 	.picture--card { width: 120px; }

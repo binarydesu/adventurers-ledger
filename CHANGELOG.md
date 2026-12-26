@@ -9,6 +9,7 @@
 - You can discard a character that you just make.
 - When you look at a class in the list, the bar at the bottom has the button to select it.
 - The DM opens the stat block of a monster in the initiative.
+- The initiative shows the conditions of monsters and players, also for the players.
 
 **Added**
 
@@ -19,6 +20,7 @@
 - More filters for spells: range, area style, spell attack, ability check, class, creature types, and the group "Components & miscellaneous".
 - More filters for items, feats and class options: damage dice, benefits, and the kind of prerequisite.
 - On the page "Initiative", a click on the name of a monster opens its stat block. Only the DM has this. A monster that you typed by hand has no stat block.
+- On the page "Initiative", the button "Conditions" sets the conditions of a monster, or of a player without a character in the app. They are labels in the row, and a click on a label opens the rule. The players see the labels too, but not those of a hidden monster. A character of the app has the conditions of its sheet.
 
 **Changed**
 
@@ -38,6 +40,7 @@
 - The button at the end of the filter window shows how many entries are left.
 - A filter group does not show when all entries of the list have the same value.
 - When two books have an item of the same name, the lists of the starting equipment show the book.
+- The list of conditions on the sheet has the conditions of homebrew too.
 
 **Fixed**
 
