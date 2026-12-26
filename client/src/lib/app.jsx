@@ -6,9 +6,16 @@ import {IN_SITE} from "./edition.js";
 import {createIndex} from "@shared/engine/data-index.js";
 import {rollDice} from "@shared/dice.js";
 import {readRolls, saveRolls} from "./dice-store.js";
+import {withRoll} from "./roll-log.js";
 import {useT} from "../i18n/index.js";
 
 const AppContext = createContext(null);
+/** The parties whose DM rolls in secret in this browser. */
+const SECRET_KEY = "ledger.secretRolls";
+const secretParties = () => {
+	const saved = storage.get(SECRET_KEY, []);
+	return Array.isArray(saved) ? saved : [];
+};
 /** The states of the server data that end by themselves. */
 const BUILDING = new Set(["starting", "loading", "refreshing"]);
 
@@ -28,7 +35,7 @@ export function AppProvider ({children}) {
 	const [diceOpen, setDiceOpen] = useState(false); // false, "last" (the newest roll only) or "all"
 	const [popover, setPopover] = useState(null);
 	const [night, setNight] = useState(() => storage.get("ledger.night", window.matchMedia?.("(prefers-color-scheme: dark)").matches || false));
-	const rollTarget = useRef(null); // {partyId, characterId, partyName}
+	const rollTarget = useRef(null); // {partyId, characterId, partyName, dm}
 
 	useEffect(() => {
 		if (IN_SITE) return; // the 5etools site has its own switch
@@ -87,37 +94,54 @@ export function AppProvider ({children}) {
 		return () => clearTimeout(timer);
 	}, [session, idx, loadData, t]);
 
-	const [rollParty, setRollParty] = useState(null); // {id, name}: the dice panel says who sees the rolls
+	const [rollParty, setRollParty] = useState(null); // {id, name, dm}: the dice panel says who sees the rolls
 	const setRollTarget = useCallback(target => {
 		rollTarget.current = target;
-		const next = target?.partyId ? {id: target.partyId, name: target.partyName || ""} : null;
-		setRollParty(now => (now?.id === next?.id && now?.name === next?.name ? now : next));
+		const next = target?.partyId ? {id: target.partyId, name: target.partyName || "", dm: target.dm === true} : null;
+		setRollParty(now => (now?.id === next?.id && now?.name === next?.name && now?.dm === next?.dm ? now : next));
 	}, []);
 
-	/** Roll dice: shared to the party log when a party target is set, otherwise local only. */
+	// The switch "Secret" of the DM. It counts for all rolls in this party and stays in this browser.
+	const [secretIn, setSecretIn] = useState(secretParties);
+	const allSecret = Boolean(rollParty?.dm) && secretIn.includes(rollParty.id);
+	const setAllSecret = useCallback(on => {
+		const id = rollTarget.current?.partyId;
+		if (!id) return;
+		const next = [...secretParties().filter(x => x !== id), ...(on ? [id] : [])];
+		storage.set(SECRET_KEY, next);
+		setSecretIn(next);
+	}, []);
+
+	/**
+	 * Roll dice: shared to the party log when a party target is set, otherwise local only. With `secret`, only the DM of
+	 * the party sees the roll, also when the switch is off. The server ignores this for a player.
+	 */
 	const roll = useCallback(async ({expression, label, kind = "other", mode = "normal", secret = false}) => {
 		const target = rollTarget.current;
 		try {
 			let entry;
 			if (target?.partyId) {
-				const res = await post(`/api/parties/${target.partyId}/rolls`, {expression, label, kind, mode, characterId: target.characterId || undefined, secret});
-				entry = res.roll;
+				const res = await post(`/api/parties/${target.partyId}/rolls`, {expression, label, kind, mode, characterId: target.characterId || undefined, secret: secret || secretIn.includes(target.partyId)});
+				entry = {...res.roll, partyId: target.partyId};
 			} else {
 				const result = rollDice(expression, {mode});
 				entry = {id: `local-${Date.now()}-${Math.random()}`, at: new Date().toISOString(), label, kind, result, characterName: target?.characterName || null, local: true};
 			}
 			setDiceLog(log => [entry, ...log.filter(e => e.id !== entry.id)].slice(0, 100));
-			// On small screens the log would cover the page: show the result as a short message instead.
-			if (window.matchMedia?.("(max-width: 800px)").matches) {
+			// On small screens the log would cover the page: show the result as a short message instead. A dialog covers the
+			// log, so there the message comes too.
+			const narrow = window.matchMedia?.("(max-width: 800px)").matches;
+			if (narrow || document.querySelector(".modal")) {
 				const total = entry.result?.total;
-				toast(`${label ? `${label}: ` : ""}${total ?? ""}${entry.result?.mode && entry.result.mode !== "normal" ? ` (${entry.result.mode})` : ""}`, "info");
-			} else setDiceOpen(now => now || "last");
+				toast(`${label ? `${label}: ` : ""}${total ?? ""}${entry.result?.mode && entry.result.mode !== "normal" ? ` (${entry.result.mode})` : ""}${entry.secret ? ` (${t("dice.secretRoll")})` : ""}`, "info");
+			}
+			if (!narrow) setDiceOpen(now => now || "last");
 			return entry;
 		} catch (e) {
 			toast(e.message, "error");
 			return null;
 		}
-	}, [toast]);
+	}, [toast, secretIn, t]);
 
 	useEffect(() => {
 		const onRoute = () => {
@@ -127,9 +151,21 @@ export function AppProvider ({children}) {
 		return () => window.removeEventListener("hashchange", onRoute);
 	}, []);
 
-	const pushRoll = useCallback(entry => {
-		setDiceLog(log => (log.some(e => e.id === entry.id) ? log : [entry, ...log].slice(0, 100)));
-	}, []);
+	/** Put a roll of a party into the log: a new one, or one that the DM shows now. */
+	const pushRoll = useCallback((entry, partyId) => setDiceLog(log => withRoll(log, {...entry, partyId}, 100)), []);
+
+	/** Show a secret roll to the players. Returns the roll, or null when it failed. */
+	const showRoll = useCallback(async (id, partyId) => {
+		try {
+			const res = await post(`/api/parties/${encodeURIComponent(partyId)}/rolls/${encodeURIComponent(id)}/show`);
+			pushRoll(res.roll, partyId);
+			toast(t("dice.shown"), "success");
+			return res.roll;
+		} catch (e) {
+			toast(e.message, "error");
+			return null;
+		}
+	}, [pushRoll, toast, t]);
 
 	// The log stays over a reload of this tab, for the same user only.
 	const userId = session?.user?.id ?? null;
@@ -143,9 +179,9 @@ export function AppProvider ({children}) {
 
 	const value = useMemo(() => ({
 		session, setSession, reloadSession, idx, loadData, dataError, setIdx,
-		toast, toasts, roll, pushRoll, diceLog, setDiceLog, diceOpen, setDiceOpen, setRollTarget, rollParty,
+		toast, toasts, roll, pushRoll, showRoll, diceLog, setDiceLog, diceOpen, setDiceOpen, setRollTarget, rollParty, allSecret, setAllSecret,
 		popover, setPopover, night, setNight,
-	}), [session, reloadSession, idx, loadData, dataError, toast, toasts, roll, pushRoll, diceLog, diceOpen, setRollTarget, rollParty, popover, night]);
+	}), [session, reloadSession, idx, loadData, dataError, toast, toasts, roll, pushRoll, showRoll, diceLog, diceOpen, setRollTarget, rollParty, allSecret, setAllSecret, popover, night]);
 
 	return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

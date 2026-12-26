@@ -107,6 +107,20 @@ test("rolls and notes: a secret of the game master does not go to the player", a
 	assert.doesNotMatch(JSON.stringify(await player.api("GET", `${base}/notes`)), /ambush/);
 });
 
+test("rolls: the game master shows a secret roll later, with its real time", async t => {
+	const {gm, player, base} = await table(t);
+	const seen = [];
+	t.after(player.events(base.split("/").pop(), (name, data) => name === "roll" && seen.push(data), () => {}));
+	const {roll} = await gm.api("POST", `${base}/rolls`, {expression: "1d20", secret: true, label: "hidden"});
+	const {roll: later} = await player.api("POST", `${base}/rolls`, {expression: "1d6", label: "open"});
+	await until(() => seen.length, "the own roll");
+	await fails(player.api("POST", `${base}/rolls/${roll.id}/show`), 403);
+	assert.doesNotMatch(JSON.stringify([seen, await player.api("GET", `${base}/log`)]), /hidden/);
+	assert.equal((await gm.api("POST", `${base}/rolls/${roll.id}/show`)).roll.secret, false);
+	await until(() => seen.some(e => e.id === roll.id), "the shown roll");
+	assert.deepEqual((await player.api("GET", `${base}/log`)).log.map(e => [e.label, e.at]), [["hidden", roll.at], ["open", later.at]]);
+});
+
 test("initiative: the key of a monster stays with the game master, also in a live update", async t => {
 	const {gm, player, base} = await table(t);
 	const seen = [];

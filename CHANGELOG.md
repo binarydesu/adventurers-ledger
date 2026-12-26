@@ -9,6 +9,7 @@
 - You can discard a character that you just make.
 - When you look at a class in the list, the bar at the bottom has the button to select it.
 - The DM opens the stat block of a monster in the initiative.
+- The DM rolls in secret, and can show a roll to the players later.
 
 **Added**
 
@@ -19,6 +20,9 @@
 - More filters for spells: range, area style, spell attack, ability check, class, creature types, and the group "Components & miscellaneous".
 - More filters for items, feats and class options: damage dice, benefits, and the kind of prerequisite.
 - On the page "Initiative", a click on the name of a monster opens its stat block. Only the DM has this. A monster that you typed by hand has no stat block.
+- The dice log has the switch "Secret" for the DM of a party. While it is on, only the DM sees the own rolls. The button "Dice log" at the top then has a mark.
+- The rolls from the stat blocks on "Initiative" and "Prepare" are secret, also when the switch is off. The box "Secret rolls" above the stat block changes this for this browser.
+- A secret roll has the button "Show to the players". The roll then stands in the log of the players with the time of the roll.
 
 **Changed**
 
@@ -41,6 +45,7 @@
 
 **Fixed**
 
+- The result of a roll in a dialog shows as a short message, because the dialog covers the dice log.
 - The page does not move when you change the picture of a class, species or background.
 - A paladin of the Noble Genies has the armor class of "Genie's Splendor" without armor: 10 plus Dexterity and Charisma, also with a shield. An immortal mystic has the one of "Immortal Durability".
 - "Randomize" does not choose a skill, tool or language that your character has already.

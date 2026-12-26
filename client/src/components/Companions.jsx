@@ -28,13 +28,13 @@ import {damageType} from "../lib/format.js";
 // --- Monster browser ------------------------------------------------------------------------------------
 
 /** The preview follows the list after a short pause: a held arrow key must not ask for every stat block. */
-function MonsterPreview ({k}) {
+function MonsterPreview ({k, forDm}) {
 	const [settled, setSettled] = useState(k);
 	useEffect(() => {
 		const timer = setTimeout(() => setSettled(k), 120);
 		return () => clearTimeout(timer);
 	}, [k]);
-	return <MonsterEntry k={settled} />;
+	return <MonsterEntry k={settled} forDm={forDm} />;
 }
 
 /** All monsters as short entries. The server sends an ETag, so a second look costs only a short check. */
@@ -58,10 +58,10 @@ export function useMonsterList () {
  * A list like the 5etools bestiary, with the stat block beside the list or in a dialog. `presetFor(entries)` gives
  * the filter state that the list starts with, and `marksFor(entry)` the marks beside a name. Both must keep their
  * identity between renders. `sources` is {policy, inParty}: the allowed sources and whose they are. `favorites` is the
- * kind of the favorites: each monster then has a star, and a button shows only the favorites. All other props go to
- * FilterList.
+ * kind of the favorites: each monster then has a star, and a button shows only the favorites. `forDm` is for the pages of
+ * the DM: the stat blocks then have the control for secret rolls. All other props go to FilterList.
  */
-export function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, sources, favorites, ...listProps}) {
+export function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, sources, favorites, forDm, ...listProps}) {
 	const t = useT();
 	const {entries: all, error, retry} = useMonsterList();
 	// By content: a character without a source policy gets a new, equal object on each render.
@@ -87,7 +87,7 @@ export function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, s
 		</p> : null}
 		<FilterList rows={rows} columns={monsterColumns(t)} filters={filters} preset={preset} className="flist--monsters"
 			header={favorites && stars.length ? <button type="button" className={`btn flist__stars${showStars ? " active" : ""}`} aria-pressed={showStars} onClick={() => setOnlyStars(!showStars)}><Icon name="star" size={15} /> {t("comp.onlyFavorites", {n: stars.length})}</button> : null}
-			searchLabel={t("comp.search")} renderDetail={r => <MonsterPreview k={r.key} />} {...listProps} />
+			searchLabel={t("comp.search")} renderDetail={r => <MonsterPreview k={r.key} forDm={forDm} />} {...listProps} />
 	</>;
 }
 

@@ -1,7 +1,8 @@
 // The stat block of a monster: on the sheet, in the encounter planner and in the initiative of the DM.
 // All text from the data (monster names, entries) is rendered as text, never as HTML.
 import {useEffect, useState} from "react";
-import {get} from "../lib/api.js";
+import {get, storage} from "../lib/api.js";
+import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {Modal, SourceBadge} from "./ui.jsx";
 import {Entries} from "./Entries.jsx";
@@ -39,15 +40,16 @@ export const SIGN = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 // --- Full entry ---------------------------------------------------------------------------------------
 
-function Section ({title, list}) {
+function Section ({title, list, secret}) {
 	if (!list?.length) return null;
 	return <>
 		<h4 className="rd__h rd__h--2">{title}</h4>
-		{list.map((x, i) => <div key={`${x.name}${i}`} className="mon-entry"><b><i>{x.name}.</i></b> <Entries entries={x.entries} ctx={{label: x.name}} /></div>)}
+		{list.map((x, i) => <div key={`${x.name}${i}`} className="mon-entry"><b><i>{x.name}.</i></b> <Entries entries={x.entries} ctx={{label: x.name, secret}} /></div>)}
 	</>;
 }
 
-export function MonsterView ({stat, t}) {
+/** With `secret`, only the DM sees the rolls from this stat block. */
+export function MonsterView ({stat, secret = false, t}) {
 	const meta = [];
 	meta.push([t("comp.ac"), stat.acText || (stat.ac != null ? String(stat.ac) : "—")]);
 	meta.push([t("comp.hp"), `${stat.hp ?? "—"}${stat.hpFormula ? ` (${stat.hpFormula})` : ""}${stat.hpSpecial ? ` ${stat.hpSpecial}` : ""}`]);
@@ -63,25 +65,49 @@ export function MonsterView ({stat, t}) {
 		<div className="stats__sub">{[stat.size, stat.type].filter(Boolean).join(" ")}</div>
 		<dl className="stats__meta">{meta.map(([k, v]) => <div key={k} style={{display: "contents"}}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
 		<div className="ability-grid">{ABILITIES.map((a, i) => <div key={a} className="ability-box"><span className="abbr">{t(`abilityShort.${a}`)}</span><div className="score">{stat.abil[i]}</div><div className="mod">{SIGN(abilityMod(stat.abil[i]))}</div></div>)}</div>
-		<Section title={t("comp.traits")} list={stat.traits} />
-		<Section title={t("comp.actions")} list={stat.actions} />
-		<Section title={t("comp.bonusActions")} list={stat.bonus} />
-		<Section title={t("comp.reactions")} list={stat.reactions} />
-		<Section title={t("comp.legendary")} list={stat.legendary} />
+		<Section title={t("comp.traits")} list={stat.traits} secret={secret} />
+		<Section title={t("comp.actions")} list={stat.actions} secret={secret} />
+		<Section title={t("comp.bonusActions")} list={stat.bonus} secret={secret} />
+		<Section title={t("comp.reactions")} list={stat.reactions} secret={secret} />
+		<Section title={t("comp.legendary")} list={stat.legendary} secret={secret} />
 	</div>;
 }
 
-/** The stat block of the monster with this key: in the preview of the browser and in its own dialog. */
-export function MonsterEntry ({k}) {
+const OPEN_KEY = "ledger.openStatRolls";
+
+/**
+ * The rolls of the DM from the stat blocks of monsters: [secret, line]. They are secret until the DM opens them in this
+ * browser. `line` is the control for it, for the place above the stat block.
+ */
+export function useStatRolls () {
 	const t = useT();
-	const {stat, error} = useMonsterStat(k);
-	return error ? <div className="alert alert-danger">{t("comp.notFound")}</div> : stat ? <MonsterView stat={stat} t={t} /> : <p className="muted">{t("common.loading")}</p>;
+	const {allSecret} = useApp();
+	const [open, setOpen] = useState(() => storage.get(OPEN_KEY, false) === true);
+	const line = <p className="stat-rolls">
+		<label><input type="checkbox" checked={allSecret || !open} disabled={allSecret} onChange={e => {
+			setOpen(!e.target.checked);
+			storage.set(OPEN_KEY, !e.target.checked);
+		}} /> {t("comp.secret")}</label>
+		<span className="small muted">{t(allSecret ? "comp.secret.all" : open ? "comp.secret.off" : "comp.secret.on")}</span>
+	</p>;
+	return [!open, line];
 }
 
-export function MonsterModal ({k, onClose}) {
+/**
+ * The stat block of the monster with this key: in the preview of the browser and in its own dialog. With `forDm`, it has
+ * the control for secret rolls. Without it, the rolls are like all rolls of the user.
+ */
+export function MonsterEntry ({k, forDm = false}) {
+	const t = useT();
+	const [secret, line] = useStatRolls();
+	const {stat, error} = useMonsterStat(k);
+	return error ? <div className="alert alert-danger">{t("comp.notFound")}</div> : stat ? <>{forDm ? line : null}<MonsterView stat={stat} secret={forDm && secret} t={t} /></> : <p className="muted">{t("common.loading")}</p>;
+}
+
+export function MonsterModal ({k, forDm, onClose}) {
 	const t = useT();
 	const {stat} = useMonsterStat(k);
 	return <Modal title={stat?.name || t("comp.fullEntry")} onClose={onClose} wide>
-		<MonsterEntry k={k} />
+		<MonsterEntry k={k} forDm={forDm} />
 	</Modal>;
 }

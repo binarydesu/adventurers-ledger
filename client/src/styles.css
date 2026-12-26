@@ -719,6 +719,8 @@ details[open] > summary.panel__head::before { content: "▾"; }
 .roll-log { max-height: 60vh; overflow-y: auto; }
 .roll-log__row { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--c-border-row); }
 .roll-log__row:last-child { border-bottom: 0; }
+.roll-log__what { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.roll-log__what > div { flex: 1 1 160px; min-width: 0; }
 .roll-log__total { font-size: 20px; text-align: center; }
 .init-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 .init-bar__state { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin-right: 6px; }
@@ -774,6 +776,14 @@ main:has(~ .dice-panel--last) { padding-bottom: 170px; }
 .roll__label { font-size: 12px; color: var(--c-muted); }
 .roll__total { font-size: 20px; font-weight: 700; }
 .roll__detail { font-size: 12px; color: var(--c-muted); }
+.roll__show { margin-left: auto; flex: none; }
+/* Who sees the rolls, and the switch of the DM beside it. */
+.dice-panel__who { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.dice-panel__who label { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--c-text); cursor: pointer; }
+/* The DM chooses above a stat block who sees its rolls. */
+.stat-rolls { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin: 0 0 8px; }
+.stat-rolls label { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; }
+.stat-rolls input { margin: 0; }
 .roll--max .roll__total { color: var(--c-roll-max); }
 .roll--min .roll__total { color: var(--c-roll-min); }
 .modal-back { position: fixed; inset: 0; background: #45454588; z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding: 40px 12px; overflow-y: auto; }

@@ -147,7 +147,7 @@ export function entityFacts (kind, e) {
 	return {sub, facts: meta.filter(m => m[1])};
 }
 
-export function EntityView ({kind, entity, extra}) {
+export function EntityView ({kind, entity, extra, secret}) {
 	if (!entity) return null;
 	const e = entity;
 	const {sub, facts} = entityFacts(kind, e);
@@ -158,15 +158,18 @@ export function EntityView ({kind, entity, extra}) {
 		{facts.length ? <dl className="stats__meta">{facts.map(([k, v]) => [<dt key={`${k}t`}>{k}</dt>, <dd key={`${k}d`}><RenderString str={String(v)} /></dd>])}</dl> : null}
 		{extra}
 		<EntityImage key={`${e.name}|${e.source}`} kind={kind} entity={e} />
-		<Entries entries={entries || []} ctx={{label: e.name}} />
+		<Entries entries={entries || []} ctx={{label: e.name, secret}} />
 	</div>;
 }
 
 export function EntityPopover () {
+	const t = useT();
 	const {popover, setPopover} = useApp();
 	if (!popover) return null;
-	const {kind, entity} = popover;
+	// `secret`: it comes from a stat block with secret rolls, for example a spell of a monster.
+	const {kind, entity, secret} = popover;
 	return <Modal title={entity.name} onClose={() => setPopover(null)}>
-		{kind === "feature" ? <Entries entries={entity.entries} ctx={{label: entity.name}} /> : <EntityView kind={kind} entity={entity} />}
+		{secret ? <p className="small muted">{t("comp.secret.text")}</p> : null}
+		{kind === "feature" ? <Entries entries={entity.entries} ctx={{label: entity.name, secret}} /> : <EntityView kind={kind} entity={entity} secret={secret} />}
 	</Modal>;
 }

@@ -9,6 +9,7 @@ import {VariantFields, variantNames} from "../components/Variants.jsx";
 import {refreshSummary} from "../lib/character.js";
 import {savePartyFiles} from "../lib/character-file.js";
 import {usePartyEvents} from "../lib/live.js";
+import {withRoll} from "../lib/roll-log.js";
 import {ErrorBoundary} from "../components/ErrorBoundary.jsx";
 import {Initiative} from "./Initiative.jsx";
 import {PartyNotes} from "./PartyNotes.jsx";
@@ -144,7 +145,8 @@ const SIGNALS = [["short", "hourglass"], ["long", "moon"], ["level", "levelup"]]
 
 const ROLLS_AT_FIRST = 10;
 
-function RollLog ({log}) {
+/** `onShow(roll)` shows a secret roll to the players. Only the DM has secret rolls in the log. */
+function RollLog ({log, onShow}) {
 	const t = useT();
 	const [all, setAll] = useState(false);
 	return <section className="panel" aria-label={t("party.rolls")}>
@@ -152,8 +154,9 @@ function RollLog ({log}) {
 		<div className="panel__body roll-log">
 			{log.length ? (all ? log : log.slice(0, ROLLS_AT_FIRST)).map(e => <div key={e.id} className="roll-log__row">
 				<b className="roll-log__total">{e.result.total}</b>
-				<div><b>{e.characterName || e.username}</b> <span>{e.label || e.result.expression}</span>
+				<div className="roll-log__what"><div><b>{e.characterName || e.username}</b> <span>{e.label || e.result.expression}</span>
 					<div className="small muted">{e.result.expression}{e.result.mode !== "normal" ? ` · ${e.result.mode}` : ""}{e.secret ? ` · ${t("party.secretRoll")}` : ""}</div></div>
+				{e.secret ? <button type="button" className="btn btn-xs" aria-label={t("dice.showOne", {name: e.label || e.result.expression})} onClick={() => onShow(e)}>{t("dice.show")}</button> : null}</div>
 				<span className="small muted">{new Date(e.at).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}</span>
 			</div>) : <p className="muted">{t("dice.empty")}</p>}
 			{!all && log.length > ROLLS_AT_FIRST ? <button type="button" className="btn btn-sm mt" onClick={() => setAll(true)}>{t("party.rollsAll", {n: log.length})}</button> : null}
@@ -177,7 +180,7 @@ function PartyNav ({id, view, isDm, fight, loot}) {
 /** All pages of a party. The treasury, the preparation and the settings stay while another page is open, so that half filled forms keep their text. */
 export function PartyPage ({id, view}) {
 	const t = useT();
-	const {toast, pushRoll, setRollTarget} = useApp();
+	const {toast, pushRoll, showRoll, setRollTarget} = useApp();
 	const [party, setParty] = useState(null);
 	const [log, setLog] = useState([]);
 	const [kick, setKick] = useState(null);
@@ -210,14 +213,14 @@ export function PartyPage ({id, view}) {
 	}, [load]);
 	useEffect(() => {
 		if (!party) return undefined;
-		setRollTarget({partyId: party.id, partyName: party.name, characterId: party.role === "dm" ? null : party.myCharacters[0] || null});
+		setRollTarget({partyId: party.id, partyName: party.name, dm: party.role === "dm", characterId: party.role === "dm" ? null : party.myCharacters[0] || null});
 		return () => setRollTarget(null);
 	}, [party?.id, party?.role, party?.name, setRollTarget]);
 	const connected = usePartyEvents(id, {
 		character: e => setParty(p => (p ? {...p, members: p.members.map(m => (m.characterId === e.id ? {...m, name: e.name, summary: e.summary, state: e.state, level: e.level ?? m.level, ...e.look} : m))} : p)),
 		roll: e => {
-			setLog(l => [e, ...l.filter(x => x.id !== e.id)].slice(0, 200));
-			pushRoll(e);
+			setLog(l => withRoll(l, e, 200));
+			pushRoll(e, id);
 		},
 		party: e => {
 			if (e.gone) toast(t("table.gone", {party: e.gone}));
@@ -308,7 +311,10 @@ export function PartyPage ({id, view}) {
 					</MoreMenu> : null}
 				</div>
 				{members}
-				<RollLog log={log} />
+				<RollLog log={log} onShow={async e => {
+					const shown = await showRoll(e.id, id);
+					if (shown) setLog(l => withRoll(l, shown, 200));
+				}} />
 			</> : null}
 			{view === "initiative" ? <Initiative party={party} /> : null}
 			{view === "notes" ? <PartyNotes party={party} /> : null}
