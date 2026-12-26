@@ -96,6 +96,9 @@ test("a rule offers one replacement, only for what the character had before", ()
 	assert.equal(rest.length, 0);
 	assert.deepEqual([swap.value.map(o => o.value), swap.options.map(o => o.value)], [["a", "b"], ["c", "d"]]);
 	assert.deepEqual(swapped(result([pool(["a", "b"])]), swap, "a", "d"), ["d", "b"]);
+	const [again] = levelSwaps(result([pool(["a", "a*2"])]), result([pool(["a", "a*2"], 4)]), "bard|x");
+	assert.deepEqual(again.value.map(v => v.value), ["a*2"], "of an option that stands there twice, the last pick can go");
+	assert.deepEqual(swapped(result([pool(["a", "b"])]), swap, "a", "a*2"), ["a", "b"], "one more pick of the same option is no swap");
 	assert.deepEqual(levelSwaps(result([]), result([pool(["a"])]), "bard|x"), []);
 	assert.deepEqual(levelSwaps({...result([pool(["a"])]), ruleset: "2014"}, {...result([pool(["a"])]), ruleset: "2014"}, "bard|x"), []);
 	const style = value => ({id: "L1:fp", kind: "feat", type: "entity", value, origin: {classKey: "fighter|x", feature: "Fighting Style"}, options: ["x", "y"].map(v => ({value: v, label: v}))});

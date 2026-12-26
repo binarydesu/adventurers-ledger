@@ -4,7 +4,7 @@
 
 import {multiclassRequirement, meetsRequirement} from "./multiclass.js";
 import {ABILITIES, abilityMod, profBonus, entKey, parseUid, progressionAt, stripTags, crToPb, displayName, summarizeEntries, slug} from "../util.js";
-import {classKey, subclassKey, getClassFeature, getSubclassFeature, getEntity, flexibleAbility} from "./data-index.js";
+import {classKey, subclassKey, getClassFeature, getSubclassFeature, getEntity, flexibleAbility, getAnyItem} from "./data-index.js";
 import {makeSourceFilter, fitsRuleset, spellFitsRuleset} from "./sources.js";
 import {scrollLevel, scrollInfo} from "./scrolls.js";
 import {AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, CRITICAL_FEATURES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
@@ -13,7 +13,7 @@ import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js
 import {pointPool} from "./spell-points.js";
 import {allowsSlots, grantUsage, parseAttachedSpells, prepareRule, ritualRule, spellBlockLabel} from "./spell-list.js";
 import {classDice} from "./class-dice.js";
-import {settleVariant, speciesTraits, speciesVariants, withoutVariantOptions, variantOfOptions} from "./species.js";
+import {settleVariant, speciesTraits, traitOptions, speciesVariants, withoutVariantOptions, variantOfOptions} from "./species.js";
 import {abilityMaximum, fixedValues, sentences, textGrants} from "./text-grants.js";
 import {actionItems, actionList, rowResources, spellActions, standardActions} from "./actions.js";
 import {buildCounters, chargeId, freeUseCounters} from "./counters.js";
@@ -315,6 +315,19 @@ export class Evaluation {
 	/** Whether the character can take an optional feature one more time. */
 	canTakeOption (key) {
 		return !this.optionPicks.has(key) || this.optionPicks.get(key) < optionTimes(this.idx.optionalfeatures.get(key));
+	}
+
+	/**
+	 * The options of a Pool for one optional feature. `stored` are the values of this Pool. After a pick, the Pool offers
+	 * the feature once more, up to `times`: "key*2" is its second pick in this Pool.
+	 */
+	optionEntries (of, stored, times) {
+		const key = entKey(of.name, of.source);
+		const out = [];
+		for (let n = 1; n === 1 || (n <= times && stored.has(pickId(key, n - 1))); n++) {
+			out.push({value: pickId(key, n), label: pickName(of.name, n), source: of.source, entity: {kind: "optionalfeature", key}});
+		}
+		return out;
 	}
 
 	/** No Pool offers an option that the character has from another one, except where its text allows one more pick. */
@@ -1101,7 +1114,9 @@ export class Evaluation {
 		for (const ent of race.entries || []) {
 			// The list of the usual traits is no trait: the ones that the player chose stand on their own.
 			if (traits && /\{@optfeature |\|optionalfeatures\|/.test(JSON.stringify(ent))) continue;
-			if (ent?.name && !FLUFF_TRAITS.has(lc(ent.name))) this.features.push({name: ent.name, source: race.source, origin, entries: ent.entries || [], speciesTrait: true});
+			if (!ent?.name || FLUFF_TRAITS.has(lc(ent.name))) continue;
+			this.features.push({name: ent.name, source: race.source, origin, entries: ent.entries || [], speciesTrait: true});
+			this.chooseTraitOptions(ent, race, origin);
 		}
 		// A lineage picked as a spell alternative (e.g. 2024 elf "Drow") also has the other effects of the
 		// matching version entity ("Elf; Drow Lineage": darkvision 120, Wood Elf speed 35).
@@ -1113,6 +1128,25 @@ export class Evaluation {
 				if (ver.darkvision) this.senses.set("darkvision", Math.max(this.senses.get("darkvision") || 0, Number(ver.darkvision) || 0));
 				const vs = typeof ver.speed === "number" ? ver.speed : ver.speed?.walk;
 				if (typeof vs === "number") this.speed.walk = Math.max(this.speed.walk, vs);
+			}
+		}
+	}
+
+	/** The options that a trait gives for good at a level. Each one is a trait of its own, with the values in its text. */
+	chooseTraitOptions (trait, race, origin) {
+		const taken = new Set();
+		for (const {level, options} of traitOptions(trait)) {
+			if (Math.max(1, this.totalLevel) < level) continue;
+			const left = new Map(options.map(o => [slug(o.name), o]).filter(([value]) => !taken.has(value)));
+			const picked = this.choose({
+				id: `species:option:${slug(trait.name)}:${level}`, type: "pick", count: 1, params: {count: 1, name: trait.name}, labelKey: "choice.featureOption", origin: {...origin, feature: trait.name},
+				options: [...left].map(([value, o]) => ({value, label: o.name, source: race.source, summary: summarizeEntries(o.entries, 200)})),
+			});
+			for (const value of picked || []) {
+				taken.add(value);
+				const option = {...left.get(value), source: race.source};
+				this.addFeature(option, origin, {speciesTrait: true, traitOption: true});
+				this.applyFixedValues(option);
 			}
 		}
 	}
@@ -1136,12 +1170,8 @@ export class Evaluation {
 		const options = [];
 		for (const of of this.idx.optionalfeatures.values()) {
 			if (!(of.featureType || []).some(x => traits.types.includes(lc(x))) || !this.allowSource(of.source) || !this.fits(of, "optionalfeature")) continue;
-			const key = entKey(of.name, of.source);
-			const entity = {kind: "optionalfeature", key};
-			options.push({value: key, label: of.name, source: of.source, entity});
 			// A trait whose text has an effect for a further pick can stand on the list again.
-			const {times} = textGrants(of);
-			for (let n = 2, prev = key; n <= times && raw.has(prev); prev = `${key}*${n}`, n++) options.push({value: `${key}*${n}`, label: `${of.name} (×${n})`, source: of.source, entity});
+			options.push(...this.optionEntries(of, raw, textGrants(of).times));
 		}
 		options.sort((a, b) => a.label.localeCompare(b.label));
 		const value = this.poolValue(id, options, limit).slice(0, limit);
@@ -1603,6 +1633,7 @@ export class Evaluation {
 	processOptionalFeatures () {
 		while (this.optPoolsRead < this.optPools.length) {
 			const pool = this.optPools[this.optPoolsRead++];
+			const stored = new Set([].concat(this.char.pools?.[pool.id] ?? []).map(String));
 			const options = [];
 			for (const of of this.idx.optionalfeatures.values()) {
 				if (!(of.featureType || []).some(t => pool.types.includes(t))) continue;
@@ -1611,22 +1642,29 @@ export class Evaluation {
 				const key = entKey(of.name, of.source);
 				// A Pool that exists only through an option does not offer this option.
 				if (!this.canTakeOption(key) && comesFromOption(pool.origin, of.name)) {
-					if ([].concat(this.char.pools?.[pool.id] ?? []).includes(key)) this.nextPick(of, key);
+					if (stored.has(key)) this.nextPick(of, key);
 					continue;
 				}
-				options.push({value: key, label: of.name, source: of.source, entity: {kind: "optionalfeature", key}});
+				options.push(...this.optionEntries(of, stored, stored.has(key) ? optionTimes(of) : 1));
 			}
 			options.sort((a, b) => a.label.localeCompare(b.label));
 			const selected = this.poolValue(pool.id, options, pool.limit);
 			this.pools.push({id: pool.id, kind: "optionalfeature", labelKey: "pool.optionalfeature", params: {name: pool.name}, limit: pool.limit, options, value: selected, origin: pool.origin, types: pool.types});
-			selected.forEach(key => {
-				const of = this.idx.optionalfeatures.get(key);
-				const pick = of ? this.nextPick(of, key) : 0;
-				if (!pick) return;
+			for (const {of, key} of this.picksOf(options, selected)) {
+				const pick = this.nextPick(of, key);
+				if (!pick) continue;
 				const origin = {type: "optionalfeature", name: pickName(of.name, pick), pool: pool.name, from: pool.origin};
 				this.gainOption(of, `optf:${slug(pickId(key, pick))}`, origin, {optionalfeature: true}, pick);
-			});
+			}
 		}
+	}
+
+	/** The optional features behind the values of a Pool. The first picks come first, because a further pick can depend on them. */
+	picksOf (options, values) {
+		const byValue = new Map(options.map(o => [o.value, o.entity.key]));
+		return values.map(value => ({value, key: byValue.get(value), of: this.idx.optionalfeatures.get(byValue.get(value))}))
+			.map(p => ({...p, n: p.value === p.key ? 1 : Number(p.value.slice(p.key.length + 1))}))
+			.sort((a, b) => a.n - b.n);
 	}
 
 	/** The feat choices and the Pools that an optional feature opens. A later step reads both. `key` is its `pickId`. */
@@ -1649,23 +1687,25 @@ export class Evaluation {
 			const pool = {id, kind, labelKey, limit: EXTRA_LIMIT, optional: true, value: [], origin: {type: "extra"}, get options () {
 				return (options ||= list(engine, raw));
 			}};
+			let picks = [];
 			if (raw.length) {
 				const known = new Set(pool.options.map(o => o.value));
 				pool.value = raw.filter(v => known.has(v));
+				picks = kind === "optionalfeature" ? this.picksOf(pool.options, pool.value) : pool.value;
 				options = null; // A Pool that comes later can take an option.
 			}
 			this.pools.push(pool);
-			return pool.value;
+			return picks;
 		};
 		const from = {type: "extra"};
 		const options = open("extra:options", "pool.extraOptions", "optionalfeature", (e, stored) => [...e.idx.optionalfeatures.values()]
-			.filter(of => e.allowSource(of.source) && e.fits(of, "optionalfeature") && (stored.includes(entKey(of.name, of.source)) || e.canTakeOption(entKey(of.name, of.source))))
-			.map(of => ({value: entKey(of.name, of.source), label: of.name, source: of.source, entity: {kind: "optionalfeature", key: entKey(of.name, of.source)}}))
+			.filter(of => e.allowSource(of.source) && e.fits(of, "optionalfeature"))
+			.flatMap(of => e.optionEntries(of, new Set(stored), stored.includes(entKey(of.name, of.source)) ? optionTimes(of) : 1))
+			.filter(o => stored.includes(o.value) || e.canTakeOption(o.entity.key))
 			.sort((a, b) => a.label.localeCompare(b.label)));
-		for (const key of options) {
-			const of = this.idx.optionalfeatures.get(key);
+		for (const {of, key, value} of options) {
 			const pick = this.nextPick(of, key);
-			if (pick) this.gainOption(of, `extra:${slug(key)}`, {type: "optionalfeature", name: pickName(of.name, pick), from}, {optionalfeature: true}, pick);
+			if (pick) this.gainOption(of, `extra:${slug(value)}`, {type: "optionalfeature", name: pickName(of.name, pick), from}, {optionalfeature: true}, pick);
 		}
 		for (const key of open("extra:feats", "pool.extraFeats", "feat", e => e.featOptions(null, 20))) this.featQueue.push({key, originId: `extra:${slug(key)}`, origin: from, level: 20});
 	}
@@ -1736,7 +1776,9 @@ export class Evaluation {
 		for (const entry of Array.isArray(this.char.inventory) ? this.char.inventory : []) {
 			const item = resolveItem(this.idx, entry);
 			if (!item) {
-				this.warn("warn.unknownItem", {ref: entry?.ref || entry?.base});
+				// An item from a base item and a magic variant: the base item counts first.
+				const madeOf = entry?.variant && entry.base ? (getAnyItem(this.idx, entry.base) ? entry.variant : entry.base) : null;
+				this.warn("warn.unknownItem", {ref: madeOf || entry?.ref || entry?.base});
 				continue;
 			}
 			this.noteData(item);
@@ -2169,17 +2211,22 @@ export class Evaluation {
 			.filter(i => !(NO_ARMOR_ITEMS.has(lc(i.item.name)) && (armor || shield)))
 			.reduce((a, i) => a + itemBonus(i.item, "bonusAc"), 0);
 		const shieldBonus = shield ? (Number(shield.item.ac) || 2) + (shield.active ? itemBonus(shield.item, "bonusAc") : 0) : 0;
-		const natural = this.named.filter(n => n.origin === "species" && NATURAL_ARMOR_TRAITS.includes(lc(n.name)));
-		const naturalBonus = sumArr(natural.map(n => naturalArmorBonus(n.feature.entries)).filter(b => b && !(armor && b.noArmor)).map(b => b.bonus));
+		const natural = this.named.filter(n => n.origin === "species" && (n.feature.traitOption || NATURAL_ARMOR_TRAITS.includes(lc(n.name))));
+		const heavy = armor && itemTypeCode(armor.item) === "HA";
+		const naturalBonus = sumArr(natural.map(n => naturalArmorBonus(n.feature.entries)).filter(b => b && !(armor && b.noArmor) && !(heavy && b.noHeavy)).map(b => b.bonus));
 		const flatWith = worn => this.effects.reduce((a, e) => a + (e.rule.ac && (!e.rule.requiresArmor || worn) ? e.rule.ac : 0), 0) + sumArr(this.customMods("ac")) + naturalBonus;
 		const flat = flatWith(armor);
+		const shells = natural.map(n => ({name: n.name, ...parseNaturalArmor(n.feature.entries)})).filter(n => n.base);
+		// The text of a shell can leave worn armor without a benefit. Then only the shell counts.
+		const instead = armor ? shells.find(n => n.wornArmor) : null;
+		if (instead?.wornArmor === "forbidden") this.warn("warn.armorForbidden", {name: instead.name, item: armor.item.name});
 		const candidates = [];
 		const medCap = Math.max(2, ...this.effects.filter(e => e.rule.mediumArmorDexCap).map(e => e.rule.mediumArmorDexCap));
 		if (armor) {
 			const t = itemTypeCode(armor.item);
 			const dex = t === "LA" ? this.mod.dex : t === "MA" ? Math.min(this.mod.dex, medCap) : 0;
 			const base = (Number(armor.item.ac) || 10) + (armor.active ? itemBonus(armor.item, "bonusAc") : 0);
-			candidates.push({label: armor.item.name, value: base + dex + shieldBonus + otherBonus + flat});
+			if (!instead) candidates.push({label: armor.item.name, value: base + dex + shieldBonus + otherBonus + flat});
 			if (!this.prof.armor.has({LA: "light", MA: "medium", HA: "heavy"}[t]) && !armor.item.grantsProficiency) this.warn("warn.armorProficiency", {item: armor.item.name});
 		} else {
 			candidates.push({label: "unarmored", value: 10 + this.mod.dex + shieldBonus + otherBonus + flat});
@@ -2197,10 +2244,9 @@ export class Evaluation {
 		}
 		// Some natural armor also counts beside worn armor. An effect that needs armor does not raise it.
 		const naturalFlat = flatWith(null);
-		for (const n of natural) {
-			const parsed = parseNaturalArmor(n.feature.entries);
-			if (!parsed || (armor && !parsed.overArmor)) continue;
-			const v = parsed.base + (parsed.ability ? this.mod[parsed.ability] : 0) + shieldBonus + otherBonus + naturalFlat;
+		for (const n of shells) {
+			if (armor && !n.overArmor && !n.wornArmor) continue;
+			const v = n.base + (n.ability ? this.mod[n.ability] : 0) + shieldBonus + otherBonus + naturalFlat;
 			candidates.push({label: n.name, value: v});
 		}
 		if (!armor) {
@@ -2747,18 +2793,23 @@ export function tableValue (cls, label, level) {
 
 /** The full sentence that lets natural armor count beside worn armor. Another form does not count. */
 const OVER_ARMOR = /(?:"|[.!?]\s+)you can use your natural armor to determine your ac if the armor you wear would leave you with a lower ac\./i;
+/** The full sentences that leave worn armor without a benefit, or that forbid it. A shield can follow, but no other condition. */
+const USELESS_ARMOR = /(?:"|[.!?]\s+)you gain no benefit from wearing armor(?:\.|, but if you are using a shield\b)/i;
+const NO_WORN_ARMOR = /(?:"|[.!?]\s+)you can['’]t wear (?:light, medium, or heavy )?armor(?:\.|, but if you are using a shield\b)/i;
 
+/** The armor class in the text of a natural armor: {base, ability, overArmor, wornArmor}, or null. `wornArmor`: "useless", "forbidden" or null. */
 function parseNaturalArmor (entries) {
 	// The books write "AC" and "Armor Class" for the same thing.
 	const text = stripTags(JSON.stringify(entries || [])).replace(/\barmor class\b/gi, "AC");
 	const overArmor = OVER_ARMOR.test(text);
+	const wornArmor = NO_WORN_ARMOR.test(text) ? "forbidden" : USELESS_ARMOR.test(text) ? "useless" : null;
 	let m = /AC (?:of|(?:is )?equal to|is)?\s*(\d+)\s*\+\s*(?:your )?(\w+) modifier/i.exec(text);
 	if (m) {
 		const ab = ABILITY_WORDS[lc(m[2])];
-		return {base: Number(m[1]), ability: ab || null, overArmor};
+		return {base: Number(m[1]), ability: ab || null, overArmor, wornArmor};
 	}
 	m = /base AC of (\d+)/i.exec(text) || /AC (?:of|is) (\d+)/i.exec(text);
-	if (m) return {base: Number(m[1]), ability: null, overArmor};
+	if (m) return {base: Number(m[1]), ability: null, overArmor, wornArmor};
 	return null;
 }
 
@@ -2776,19 +2827,22 @@ function stateOf (feat, ref) {
 /** True when a feature that the player chose counts only in a state. The choice itself does not bind it. */
 const boundByState = (feat, ref) => ["time", "unarmored"].includes(fixedValues(feat).bound.get(String(ref)));
 
-/** "Your hide grants you a +1 bonus to AC." No condition may stand in the trait, except that the character wears no armor. */
-const AC_BONUS = /\b(?:you (?:gain|have)|(?:grants?|granting|gives?|giving) you) an? \+(\d+) bonus to (?:your )?AC\s*\.?$/i;
-const NO_ARMOR = /(?:^|\s)(?:while|when|as long as) you(?:(?: are|['’]re) not| aren['’]t) wearing (?:any )?armor\b,?/i;
+/** "Your hide grants you a +1 bonus to AC." No condition may stand in the trait, except that the character wears no armor, or no heavy armor. */
+const AC_BONUS = /\b(?:you (?:gain|have)|(?:grants?|granting|gives?|giving) you) an? \+(\d+) bonus to (?:your )?AC(?: and resistance to [a-z]+ damage)?\s*\.?$/i;
+const NO_ARMOR = /(?:^|\s)(?:while|when|as long as) you(?:(?: are|['’]re) not| aren['’]t) wearing (?:any )?(heavy )?armor\b,?/i;
+/** This sentence is about the other options of a lineage. It is no condition for a bonus. */
+const LINEAGE_DC = /^if your lineage grants you an ability that allows a saving throw, the DC equals\b/i;
 const CONDITION = /\b(?:while|when(?:ever)?|if|until|unless|during|once|as long as|(?:re)?actions?|(?:minute|hour|round|turn)s?|only|except|against|choose|one of)\b/i;
 
-/** The bonus to the armor class in the text of a trait: {bonus, noArmor}, or null. */
+/** The bonus to the armor class in the text of a trait: {bonus, noArmor, noHeavy}, or null. */
 function naturalArmorBonus (entries) {
 	if (!Array.isArray(entries) || !entries.every(e => typeof e === "string")) return null;
-	const lines = entries.flatMap(sentences).map(line => line.replace(/\barmor class\b/gi, "AC"));
+	const lines = entries.flatMap(sentences).filter(line => !LINEAGE_DC.test(line)).map(line => line.replace(/\barmor class\b/gi, "AC"));
 	if (lines.some(line => CONDITION.test(line.replace(NO_ARMOR, "")))) return null;
 	for (const line of lines) {
 		const m = AC_BONUS.exec(line.replace(NO_ARMOR, ""));
-		if (m) return {bonus: Number(m[1]), noArmor: NO_ARMOR.test(line)};
+		const worn = NO_ARMOR.exec(line);
+		if (m) return {bonus: Number(m[1]), noArmor: Boolean(worn && !worn[1]), noHeavy: Boolean(worn?.[1])};
 	}
 	return null;
 }

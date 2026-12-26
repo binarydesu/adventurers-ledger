@@ -101,9 +101,32 @@ test("natural armor whose text does not clearly allow worn armor works as before
 		`${SCALES} You can't use your natural armor to determine your AC if the armor you wear would leave you with a lower AC.`,
 		`${SCALES} While you rage, you can use your natural armor to determine your AC if the armor you wear would leave you with a lower AC.`,
 		`${SCALES} You can use your natural armor to determine your AC if the armor you wear would leave you with a lower AC and is made of wood.`,
-		"Your shell gives you a base AC of 17. You can't wear light, medium, or heavy armor.",
+		"Your shell gives you a base AC of 17. While you swim, you gain no benefit from wearing armor.",
+		"Your shell gives you a base AC of 17. You gain no benefit from wearing armor that is made of wood.",
 	]) assert.deepEqual(ac(lizard(["leather armor|tst"]), withTrait([text])).candidates, [{label: "Leather Armor", value: 13}], text);
 	assert.deepEqual(labels(ac(lizard(["leather armor|tst"]), withTrait([SCALES, OVER], "Thick Skin"))), ["Leather Armor"], "a trait with an unknown name");
+});
+
+test("a shell that leaves worn armor without a benefit counts in its place", () => {
+	const useless = withTrait(["Your shell gives you a base AC of 17. You gain no benefit from wearing armor, but if you are using a shield, you can use it."]);
+	const forbidden = withTrait(["Your shell gives you a base AC of 17. You can't wear light, medium, or heavy armor."]);
+	const warned = (worn, index) => evaluate(lizard(worn), index).warnings.filter(w => w.key === "warn.armorForbidden").map(w => w.params);
+	for (const index of [useless, forbidden]) {
+		for (const worn of [[], ["leather armor|tst"], ["chain mail|tst"]]) {
+			assert.equal(ac(lizard(worn), index).value, 17, String(worn));
+			assert.equal(ac(lizard([...worn, "shield|tst"]), index).value, 19, `${worn} and a shield`);
+		}
+		assert.deepEqual(ac(lizard(["chain mail|tst"]), index).candidates, [{label: "Natural Armor", value: 17}]);
+	}
+	assert.deepEqual(warned(["chain mail|tst"], useless), []);
+	assert.deepEqual(warned(["shield|tst"], forbidden), []);
+	assert.deepEqual(warned(["chain mail|tst"], forbidden), [{name: "Natural Armor", item: "Chain Mail"}]);
+});
+
+test("a fighting style for worn armor does not raise a shell that leaves the armor without a benefit", () => {
+	const index = withTrait(["Your shell gives you a base AC of 17. You gain no benefit from wearing armor."]);
+	index.optionalfeatures = new Map(idx.optionalfeatures).set("defense|hb", {name: "Defense", source: "HB", featureType: ["FS:F"], entries: ["Test."]});
+	assert.equal(ac(lizard(["chain mail|tst"], {pools: {"extra:options": ["defense|hb"]}}), index).value, 17);
 });
 
 test("the sentence can stand in its own paragraph and with tags", () => {

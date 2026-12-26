@@ -1,6 +1,6 @@
 # A tortle in armor has the wrong armor class (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -34,3 +34,9 @@ Result: The armor class is 13, then 18. Correct is 17.
 2026-12-25:
 
 - This finding comes from the work on the tickets 23, 24 and 26 to 28 of `.scratch/evaluate-audit/`.
+
+2026-12-26:
+
+- The engine reads the two sentences of the text. Worn armor then gives nothing, so an effect that needs armor, such as the fighting style "Defense", does not count either.
+- The drawbacks of the worn armor stay, for example less speed with too little Strength.
+- A comparison of 4949 characters before and after shows a difference only for tortles in armor. A tortle in plate armor with a shield goes from 20 to 19.
