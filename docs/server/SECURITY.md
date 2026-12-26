@@ -42,6 +42,7 @@ The design assumes these actors:
 - A save of a character names each field. The server accepts only names from a fixed list. The DM of the party can change only fields of the play state, and gets the answer without the journal and the plan.
 - The party treasury changes only through the server. Only the DM edits it. A player claims for their own characters only. The server checks and applies a claim in one step, so two claims for the last item cannot both win. A claim that would break a character limit changes nothing.
 - Prepared loot and encounters are for the DM only. No other route and no live event sends them to a player.
+- A roll table is for the user who made it. The app does not show it to another user or to an admin. The backup and the storage folder have the roll tables, so an admin can read them there.
 - Request bodies have size limits and a nesting limit. The server removes `__proto__`, `constructor` and `prototype` keys and validates every field.
 - `Object.prototype` is frozen at start-up. This stops prototype pollution even if a future bug allows a write.
 - Rate limits apply to the whole API, to sign-in, dice rolls, image requests and uploads.

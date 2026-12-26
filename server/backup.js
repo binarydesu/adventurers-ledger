@@ -1,7 +1,7 @@
 // Backup and restore of the server data (admin only). Pure logic: the routes are in backup-api.js.
 //
 // A backup is one gzip-compressed JSON bundle. The bundle holds accounts, characters, parties,
-// homebrew and the content policy. It never holds sessions, caches, the data source settings,
+// homebrew, the roll tables of the DMs and the content policy. It never holds sessions, caches, the data source settings,
 // the registration code, invite codes or the setup token. Password hashes are optional.
 // See docs/server/SECURITY.md ("Backup and restore") for the reasons.
 //
@@ -17,7 +17,7 @@ import zlib from "node:zlib";
 import {promisify} from "node:util";
 import {HttpError, jsonNestingDepth, sha256} from "./http.js";
 import {isId, newId, atomicWrite} from "./store.js";
-import {bad, date, int, inviteCode, isObj, partyContent, partyRules, str} from "./backup-party.js";
+import {bad, date, dmDocs, int, inviteCode, isObj, partyContent, partyRules, str} from "./backup-party.js";
 import {USERNAME_RE, PASSHASH_RE} from "./auth.js";
 import {DataError} from "./data/sanitize.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
@@ -25,6 +25,7 @@ import {validateCharacter, validateSummary, ValidationError, LIMITS} from "../sh
 import {SOURCE_ID_RE} from "../shared/engine/sources.js";
 import {isRunning, readInit, MAX_REMOVED} from "../shared/initiative.js";
 import {ROLL_TEXT_MAX} from "../shared/roll-table.js";
+import {DM_DOCS} from "../shared/dm-docs.js";
 
 const gzip = promisify(zlib.gzip);
 const gunzip = promisify(zlib.gunzip);
@@ -40,6 +41,7 @@ export const BACKUP_LIMITS = Object.freeze({
 	characters: 10000,
 	parties: 1000,
 	homebrew: 100,
+	dmDocs: 20000, // of each kind
 	characterBytes: 1.5 * 1024 * 1024,
 	partyMembers: 12,
 	partyLog: 200,
@@ -52,7 +54,7 @@ export const BACKUP_LIMITS = Object.freeze({
 
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const TOP_KEYS = new Set(["format", "version", "createdAt", "appVersion", "passwordHashes", "counts", "sha256", "data"]);
-const DATA_KEYS = new Set(["users", "characters", "parties", "homebrew", "settings"]);
+const DATA_KEYS = new Set(["users", "characters", "parties", "homebrew", "settings", ...DM_DOCS.map(kind => kind.key)]);
 const POLICY_KINDS = new Set(["class", "subclass", "race", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "monster"]);
 const ROLL_KINDS = new Set(["attack", "damage", "check", "save", "initiative", "other"]);
 const SHA_RE = /^[0-9a-f]{64}$/;
@@ -129,8 +131,10 @@ export class BackupService {
 			homebrew: this.store.homebrew.all().sort(byId),
 			settings: {contentPolicy: this.store.settings.data.contentPolicy || null},
 		};
+		// Without such documents, the bundle has the form that an older server can read.
+		for (const {key} of DM_DOCS) if (this.store[key].docs.size) data[key] = this.store[key].all().sort(byId);
 		const dataJson = JSON.stringify(data);
-		const counts = {users: data.users.length, characters: data.characters.length, parties: data.parties.length, homebrew: data.homebrew.length};
+		const counts = {users: data.users.length, characters: data.characters.length, parties: data.parties.length, homebrew: data.homebrew.length, ...Object.fromEntries(DM_DOCS.map(({key}) => [key, data[key]?.length || 0]))};
 		const bundle = {
 			format: BACKUP_FORMAT,
 			version: BACKUP_VERSION,
@@ -418,6 +422,19 @@ export class BackupService {
 			}
 		}
 
+		// --- What belongs to a DM and to no party
+		const dm = DM_DOCS.map(kind => {
+			const docs = new Map();
+			const perUser = new Map();
+			for (const {raw: x, what, id, createdAt: made, updatedAt, data} of dmDocs(kind, raw[kind.key], lim.dmDocs)) {
+				const ownerId = mapUser(x.ownerId, what);
+				perUser.set(ownerId, (perUser.get(ownerId) || 0) + 1);
+				if (perUser.get(ownerId) > kind.max) throw bad(`An account has too many ${kind.word}s in the backup (maximum ${kind.max})`);
+				docs.set(id, {id, ownerId, version: int(x.version, 1, 1e9, `${what} version`), createdAt: made, updatedAt, data});
+			}
+			return {kind, docs, diff: null};
+		});
+
 		// --- Settings
 		let contentPolicy;
 		const sraw = raw.settings;
@@ -443,6 +460,7 @@ export class BackupService {
 		const charDiff = diff(chars, store.characters, charSame);
 		const partyDiff = diff(parties, store.parties);
 		const brewDiff = diff(brews, store.homebrew, brewSame);
+		for (const x of dm) x.diff = diff(x.docs, store[x.kind.key]);
 		const nameOf = (id, kind) => (kind === "character" ? chars.get(id)?.data.name : kind === "party" ? parties.get(id)?.name : brews.get(id)?.name) || "?";
 		const list = (diffRes, kind) => diffRes.overwritten.map(id => ({id, name: nameOf(id, kind)}));
 		const policyChanged = contentPolicy !== undefined && !same(contentPolicy, store.settings.data.contentPolicy || null);
@@ -453,6 +471,8 @@ export class BackupService {
 			characters: {...charDiff, overwritten: list(charDiff, "character")},
 			parties: {...partyDiff, overwritten: list(partyDiff, "party")},
 			homebrew: {...brewDiff, overwritten: list(brewDiff, "homebrew")},
+			// The admin sees how many there are. Their names are for the DM only.
+			...Object.fromEntries(dm.map(x => [x.kind.key, {...x.diff, overwritten: x.diff.overwritten.sort().map(id => ({id}))}])),
 			contentPolicy: {changed: policyChanged},
 			repairs,
 			conflicts,
@@ -462,7 +482,7 @@ export class BackupService {
 		for (const k of ["characters", "parties", "homebrew"]) summary[k].overwritten.sort((a, b) => (a.id < b.id ? -1 : 1));
 		// The invite code of a new party is random, so the digest leaves it out. It covers the rest of the plan.
 		const planDigest = sha256(`${digest}|${JSON.stringify(summary)}|${JSON.stringify([...parties.values()].map(p => [p.id, p.members.map(m => m.characterId)]))}`);
-		return {summary, planDigest, plan: {addedUsers: added, chars, parties, brews, contentPolicy: policyChanged ? contentPolicy : undefined}};
+		return {summary, planDigest, plan: {addedUsers: added, chars, parties, brews, dm, contentPolicy: policyChanged ? contentPolicy : undefined}};
 	}
 
 	#policy (p) {
@@ -601,6 +621,7 @@ export class BackupService {
 		addChanges(store.characters, plan.chars, charSame);
 		addChanges(store.parties, plan.parties);
 		addChanges(store.homebrew, plan.brews, brewSame);
+		for (const {kind, docs} of plan.dm) addChanges(store[kind.key], docs);
 		const newUsers = plan.addedUsers.map(u => ({id: u.id, username: u.username, role: u.role, passHash: u.passHash, createdAt: u.createdAt, mustChangePassword: u.passHash ? u.mustChangePassword : true, ...(u.disabled ? {disabled: true} : {})}));
 		const usersChanged = newUsers.length > 0;
 		const policyChanged = plan.contentPolicy !== undefined;

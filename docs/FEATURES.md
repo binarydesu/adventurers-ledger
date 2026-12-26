@@ -71,6 +71,7 @@ All editions have the features on this page. What only one edition has is in its
 - An equipment shop for the DM in the builder.
 - Party notes: the DM writes session recaps and handouts and shows them to the players.
 - Clocks: a circle with 2 to 12 steps shows the progress of a danger or a plan. The DM moves it and decides whether the players see it.
+- Own roll tables for the DM: one result in each line, with or without ranges. A roll is secret until the DM shows it. A table belongs to the DM and is there in each party of the DM.
 - Allowed or blocked sources for each party, also from a 5etools blocklist export.
 
 ## Homebrew

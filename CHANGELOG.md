@@ -18,6 +18,7 @@
 - A deleted character or party stays in the trash for 30 days.
 - You can print the spells of a character as cards.
 - An armorer picks the armor model on the sheet.
+- The DM makes own roll tables, for example for rumors.
 
 **Added**
 
@@ -42,6 +43,7 @@
 - A deleted party goes to the trash too, on the page "Parties". Only its DM sees it there. A restored party has its settings, notes, clocks, encounters, loot and treasury, but no members, no running fight and no dice log. It has a new invite code, and in the static edition and in the hosted edition a new invite link. The old one does not work.
 - The print view has a choice between "Sheet" and "Spell cards". A card has the size of a trading card (63 x 88 mm). Nine of them are on a page of A4 or Letter, with thin lines to cut along. At the start, the prepared spells and the spells that are always ready are chosen. You add spells of the spellbook or take spells away, and the page says how many cards and pages this gives. A long text goes on to more cards, with "1/2" and "2/2" beside the name. The app does not store the choice.
 - The tab "Features" of an armorer has a list with the models of the armor. The sheet has the speed, the counters and the actions of the model in the list, and not those of the other ones. You can change it at any time, and the dialog of a short or a long rest also has the list. The spent uses of a model stay until the rest that gives them back. Without a model, the sheet is as before.
+- The page "Prepare" has the list "Roll tables". The DM types or pastes one result in each line. A line can start with its numbers, such as 1-3. One click rolls in secret and shows the line, and "Show to the players" puts the result into the log of the party. The tables belong to the DM, so each party of the DM has them. No player and no admin sees them in the app. The backup of the server and "Save all to a file" have the roll tables.
 
 **Changed**
 

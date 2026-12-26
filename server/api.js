@@ -19,6 +19,7 @@ import {addCombatants, isRunning, readInit, setInits, EMPTY_INITIATIVE, MAX_COMB
 import {IMAGE_PATH_RE} from "./data/loader.js";
 import {registerNotes} from "./notes.js";
 import {registerClocks} from "./clocks.js";
+import {registerRollTables} from "./roll-tables.js";
 import {registerTreasury} from "./treasury.js";
 import {registerLoot} from "./loot.js";
 import {registerEncounters} from "./encounters.js";
@@ -1184,6 +1185,7 @@ export function registerApi (router, deps) {
 
 	registerNotes(router, {store, live, getParty, limit});
 	registerClocks(router, {store, live, getParty, limit});
+	registerRollTables(router, deps, {requireUser, limit});
 	// Party treasury (server/treasury.js)
 	registerTreasury(router, deps, {requireUser, getParty, limit, publishCharacter, setData});
 	registerLoot(router, deps, {requireUser, getParty, limit});
