@@ -22,6 +22,7 @@
 - The DM makes NPCs from copies of monsters.
 - The hosted edition starts without a connection, and it starts faster with one.
 - The DM makes NPCs from copies of monsters or from an empty form.
+- The DM changes an NPC to another challenge rating, with new values from the averages of the monsters.
 
 **Added**
 
@@ -52,6 +53,7 @@
 - The page "Prepare" has the list "NPCs". "New NPC" copies a monster with all of its values. The DM changes the copy in a form and sees the new stat block beside it. An attack has fields for the bonus, the reach, the range and the damage, and the app writes the sentence in the form of the 2014 or 2024 rules. An NPC belongs to the DM, so each party of the DM has it. No player and no admin sees it in the app. The NPC stays the same when the monster changes or its book is gone. The backup of the server and "Save all to a file" have the NPCs.
 - "New NPC" also offers an empty form. It needs only a name. The app computes the proficiency bonus from the challenge rating, and the saves, the skills, the initiative, passive Perception and the hit points from the scores. The DM chooses the proficiencies. The DM can overwrite each of these values. An overwritten value has the button "↺", which computes it again. A copy of a monster keeps the values of the book, and the form says how many of them do not follow the scores. The DM can change the rules version of an NPC.
 - Each text of an NPC has the button "Add a spell". The search has the spells of the rules version of the NPC first. The spell goes to the place of the cursor. In the stat block, its name is a link that opens the spell.
+- The form of an NPC has the button "Change the challenge rating". The DM chooses a rating and sees the old and the new hit points, armor class, attack bonuses, damage, save DCs and proficiency bonus. "Apply" takes the ones with a check mark. The new values follow the averages of the monsters in the game data, for the rules version of the NPC. With fewer than 5 monsters at a rating, the next ratings count too, and the dialog says so. An empty form gets the averages themselves. The dialog lists the texts with other numbers, which do not change.
 - A stat block shows the initiative.
 
 **Changed**

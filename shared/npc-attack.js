@@ -24,7 +24,8 @@ export function tidyDice (text) {
 	}
 }
 
-const average = dice => Math.max(0, Math.floor(parseDice(dice).reduce((sum, x) => sum + x.sign * (x.type === "dice" ? x.count * (x.faces + 1) / 2 : x.value), 0)));
+/** The average of dice as the books write it. */
+export const average = dice => Math.max(0, Math.floor(parseDice(dice).reduce((sum, x) => sum + x.sign * (x.type === "dice" ? x.count * (x.faces + 1) / 2 : x.value), 0)));
 
 /** The text behind the damage: a new sentence, or the rest of the same one. */
 function joined (sentence, extra) {
