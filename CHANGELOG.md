@@ -9,6 +9,7 @@
 - You can discard a character that you just make.
 - When you look at a class in the list, the bar at the bottom has the button to select it.
 - The DM opens the stat block of a monster in the initiative.
+- A deleted character stays in the trash for 30 days.
 
 **Added**
 
@@ -21,6 +22,7 @@
 - On the page "Initiative", a click on the name of a monster opens its stat block. Only the DM has this. A monster that you typed by hand has no stat block.
 - The box "Actions" on the sheet has a switch for the action, the bonus action and the reaction. It shows what you used in this turn. "New turn" clears all three. In a fight of the party, they clear when your turn starts. The switches stay in the browser tab, so the DM and the other players do not see them.
 - The page "Notes" has a part "Clocks". A clock shows the progress of a danger or a plan, for example 4 of 6 steps. The DM moves it, and shows it to the players or keeps it hidden. The players see the visible clocks on "Notes" and on top of "Group", and they change live. The clocks are in the backup and in the file of "Save all to a file".
+- A deleted character goes to the trash. The line "Deleted characters" at the end of the page "Roster" opens the list, with "Restore" and "Delete for good". The list says when each character goes away. After 30 days, the app deletes it for good. Only the owner sees the trash, and it has the last 50 characters. A restored character is in no party. No backup has the trash. "Discard" in the guided steps deletes at once.
 
 **Changed**
 

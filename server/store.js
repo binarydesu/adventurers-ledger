@@ -68,11 +68,12 @@ class Collection {
 		return doc;
 	}
 
-	async delete (id) {
+	/** `after`: the file stays until this promise ends, for a document that moves to another collection. */
+	async delete (id, {after = null} = {}) {
 		if (!isId(id)) return;
 		this.docs.delete(id);
 		const prev = this.queues.get(id) || Promise.resolve();
-		const next = prev.then(() => fs.rm(path.join(this.dir, `${id}.json`), {force: true}));
+		const next = prev.then(() => after).then(() => fs.rm(path.join(this.dir, `${id}.json`), {force: true}));
 		this.queues.set(id, next);
 		await next;
 	}
@@ -114,6 +115,7 @@ export class Store {
 		this.characters = new Collection(path.join(root, "characters"));
 		this.parties = new Collection(path.join(root, "parties"));
 		this.homebrew = new Collection(path.join(root, "homebrew"));
+		this.trash = new Collection(path.join(root, "trash"));
 		this.users = new SingleFile(path.join(root, "users.json"), {users: []});
 		this.sessions = new SingleFile(path.join(root, "sessions.json"), {sessions: {}});
 		this.settings = new SingleFile(path.join(root, "settings.json"), {});
@@ -124,7 +126,7 @@ export class Store {
 		try {
 			fsSync.chmodSync(this.root, 0o700);
 		} catch { /* best effort (e.g. Windows) */ }
-		await Promise.all([this.characters.load(), this.parties.load(), this.homebrew.load(), this.users.load(), this.sessions.load(), this.settings.load()]);
+		await Promise.all([this.characters.load(), this.parties.load(), this.homebrew.load(), this.trash.load(), this.users.load(), this.sessions.load(), this.settings.load()]);
 	}
 
 	async flush () {

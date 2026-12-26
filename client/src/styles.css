@@ -136,11 +136,18 @@ html.night .field-error { color: #ff8a80; }
 .alert { padding: 8px 12px; border: 1px solid; border-radius: 4px; margin-bottom: 10px; }
 /* What is always true about the storage stands below the characters as plain text. A box is only for a message. */
 .roster-foot { margin-top: 20px; padding-top: 10px; border-top: 1px solid var(--c-border); }
-.local-backup, .site-content { font-size: 13px; color: var(--c-muted); }
+.roster-foot:empty { display: none; }
+.local-backup, .site-content, .trash { font-size: 13px; color: var(--c-muted); }
 .local-backup { gap: 8px; margin-bottom: 8px; }
 .local-backup__text { flex: 1 1 260px; }
 .local-backup__more { padding: 4px 6px; color: var(--c-link); font-size: inherit; }
 .local-backup__details { display: block; margin-top: 4px; max-width: 900px; }
+.trash__toggle { padding: 4px 0; color: var(--c-link); font-size: inherit; }
+.trash__list { list-style: none; margin: 4px 0 0; padding: 0; }
+.trash__row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 0; border-top: 1px solid var(--c-border); }
+.trash__text { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.trash__text b { color: var(--c-text); }
+.trash__until { display: block; }
 @media (max-width: 600px) {
 	.local-backup__text { flex-basis: 100%; }
 	.local-backup .btn { flex: 1 1 auto; justify-content: center; }

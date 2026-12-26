@@ -1,5 +1,5 @@
 // Copies the storage folder (accounts, characters, parties, settings, homebrew) into a dated backup folder.
-// Caches are skipped: they are rebuilt from the data source.
+// Caches are skipped: they are rebuilt from the data source. The trash is skipped too: no backup has it.
 //
 //   node scripts/backup.mjs [--storage ./storage] [--out ./backups] [--keep 10]
 //
@@ -20,7 +20,7 @@ function arg (name, dflt) {
 const storage = path.resolve(arg("storage", process.env.STORAGE_DIR || "./storage"));
 const outRoot = path.resolve(arg("out", "./backups"));
 const keep = Math.max(0, Number(arg("keep", 0)) || 0);
-const SKIP = new Set(["cache"]);
+const SKIP = new Set(["cache", "trash"]);
 
 async function copyTree (src, dst) {
 	await fs.mkdir(dst, {recursive: true, mode: 0o700});

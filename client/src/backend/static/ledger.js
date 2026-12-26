@@ -21,7 +21,7 @@ const MAX_CHARACTER_BYTES = 1.5 * 1024 * 1024;
 const PROFILE = "profile0";
 /** What a backup file has of a party besides its id and its times. */
 const CONTENT = ["notes", "clocks", "treasury", "loot", "encounters", "playersAddItems", "leveling", "variants"];
-const ROUTES_RE = /^\/api\/(data|characters|parties)(\/|$)/;
+const ROUTES_RE = /^\/api\/(data|characters|parties|trash)(\/|$)/;
 /** A list names an uploaded picture by the start of its hash. The pages get the picture itself from `pictures`. */
 export const MARK_LENGTH = 32;
 // Control characters and bidirectional overrides have no place in a name.

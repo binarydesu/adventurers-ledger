@@ -179,6 +179,7 @@ Everything is in `STORAGE_DIR` as plain JSON. You can read it with an editor. St
 | Path | Content |
 |---|---|
 | `characters/<id>.json`, `parties/<id>.json`, `homebrew/<id>.json` | One file for each document |
+| `trash/<id>.json` | Deleted characters. The server deletes each one after 30 days. No backup has them. |
 | `users.json`, `sessions.json`, `settings.json` | Accounts, sessions, and settings with the password of the data source |
 | `cache/` | Data and images from the source. You can delete it while the server is stopped. The server loads it again. |
 | `pre-restore/` | Copies that the server made before a restore |
