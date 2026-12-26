@@ -55,6 +55,7 @@
 - Each text of an NPC has the button "Add a spell". The search has the spells of the rules version of the NPC first. The spell goes to the place of the cursor. In the stat block, its name is a link that opens the spell.
 - An NPC can be a sidekick. "Make it a sidekick" in its form has the sidekick classes of the rules data and suggests the average level of the party. A dialog asks for the choices of each level and shows the old and the new values. The hit points, the proficiency bonus, the saves, the skills, the attacks with fields and the save DCs follow the level, and the stat block has the features of the class. The same dialog gives the next level or takes the last one back. The sidekick keeps its values when the book of its class is gone. Without a sidekick class in the rules data, there is no button.
 - A sidekick with a class that casts spells has a list of its spells in the form. The numbers of cantrips, spells and slots come from the class. The choice has the spells of its role and of a level with slots, and "Show all spells" shows the other ones. The app says when spells are missing or too many. The stat block has the spells with the slots, the save DC and the attack bonus, and each spell opens from there.
+- The page "Prepare" says when a sidekick is behind the average level of the party, and opens the dialog for its next level. The form of the sidekick has a check mark for each party where it travels. The other parties give no hint. The level never changes by itself.
 - A stat block shows the initiative.
 
 **Changed**

@@ -31,6 +31,15 @@ export const isTooStrong = npc => crToNumber(npc.cr) > MAX_CR;
 /** The average level of a party, rounded down. Null without a character. */
 export const averageLevel = members => (members?.length ? Math.floor(members.reduce((sum, m) => sum + (m.level || 1), 0) / members.length) : null);
 
+/**
+ * The average level of a party when the sidekick travels with it and is behind, else null. `sidekick` is the one of a row in
+ * the list of NPCs. Without its class in the data, no new level is possible.
+ */
+export function levelBehind (sidekick, party, idx) {
+	const average = averageLevel(party.members);
+	return sidekick?.parties.includes(party.id) && average > sidekick.level && sidekick.level < MAX_SIDEKICK_LEVEL && sidekickClass(idx, sidekick.key) ? average : null;
+}
+
 // --- What a level gives ----------------------------------------------------------------------------------
 
 /** All texts of an entry in their order, without the ones of an option or a table. */

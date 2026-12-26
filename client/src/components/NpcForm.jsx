@@ -58,6 +58,25 @@ function SpellPicker ({title, ruleset, casting = null, known = null, onPick, onC
 	</Modal>;
 }
 
+/** The parties of the DM with a check mark at the ones where the sidekick travels. `onChange` gets the new list. */
+function SidekickParties ({party, value, onChange}) {
+	const t = useT();
+	const {toast} = useApp();
+	const uid = useId();
+	const [parties, setParties] = useState([party]);
+	useEffect(() => {
+		get("/api/parties").then(r => setParties(r.parties.filter(p => p.role === "dm")), e => toast(e.message, "error"));
+	}, [toast]);
+	return <div className="side-parties" role="group" aria-labelledby={`${uid}t`} aria-describedby={`${uid}h`}>
+		<span className="npc-label" id={`${uid}t`}>{t("side.parties")}</span>
+		<div className="side-parties__list">{parties.map(({id, name}) => {
+			const on = value.some(p => p.id === id);
+			return <label key={id}><input type="checkbox" checked={on} onChange={() => onChange(on ? value.filter(p => p.id !== id) : [...value, {id}])} /> <span>{name}</span></label>;
+		})}</div>
+		<span className="small muted" id={`${uid}h`}>{t("side.partiesHint")}</span>
+	</div>;
+}
+
 /** The spells of a sidekick: what its level allows, what is missing, and the list. `onChange` gets the new list. */
 function SidekickSpells ({npc, onChange, onAdd}) {
 	const t = useT();
@@ -405,6 +424,7 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 				</div>
 				<p className="small muted">{t(wrong ? "side.wrong" : !idx || canStep ? "side.hint" : sidekick.levels.length < MAX_SIDEKICK_LEVEL ? "side.gone" : "side.max", {name: sidekick.class.name})}</p>
 				{casting ? <SidekickSpells npc={data} onAdd={() => setPicking(true)} onChange={spells => setSpells(() => spells)} /> : null}
+				<SidekickParties party={party} value={sidekick.parties} onChange={parties => set(now => ({sidekick: {...now.sidekick, parties}}))} />
 			</Group> : null}
 			<Group title={t("npc.defenseTitle")}>
 				<div className="npc-fields">
