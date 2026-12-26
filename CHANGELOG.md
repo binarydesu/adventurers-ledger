@@ -11,6 +11,7 @@
 - The DM opens the stat block of a monster in the initiative.
 - The DM rolls in secret, and can show a roll to the players later.
 - A click on the die of a table rolls on this table.
+- An armorer picks the armor model on the sheet.
 
 **Added**
 
@@ -27,6 +28,7 @@
 - The rolls from the stat blocks on "Initiative" and "Prepare" are secret, also when the switch is off. The box "Secret rolls" above the stat block changes this for this browser.
 - A table with a die in its head has a roll button there, for example a table of random effects. A click rolls and marks the line with the result. The dice log has the name of the table and the text of the line. A table that the app cannot read has no button.
 - A secret roll has the button "Show to the players". The roll then stands in the log of the players with the time of the roll.
+- The tab "Features" of an armorer has a list with the models of the armor. The sheet has the speed, the counters and the actions of the model in the list, and not those of the other ones. You can change it at any time, and the dialog of a short or a long rest also has the list. The spent uses of a model stay until the rest that gives them back. Without a model, the sheet is as before.
 
 **Changed**
 
@@ -75,6 +77,7 @@
 - The sheet of a Psi Warrior and of a Soulknife with the 2024 rules counts the Psionic Energy Dice. The features that expend a die show this counter too.
 - When the data has the base item of a magic item but not its magic form, the note names the magic form, for example "+1 weapon". Before, it named the base item, which exists.
 - In the guided steps, each choice behind a feat or an option from the DM stands in the part "From your DM", also when another feat gives it. Such a choice behind a feat of a species stands in the step of the species.
+- A long rest also gives back the spent spell points of a party with this variant. Before, the dialog named them, but they stayed spent.
 
 ## 0.8.0 (2026-12-26)
 

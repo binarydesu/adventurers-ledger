@@ -1,6 +1,6 @@
 # The player cannot store the model of the arcane armor (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -42,3 +42,21 @@ choice.
 2026-12-26, decision of the owner:
 
 - The pick is on the sheet, beside the feature, as a part of the play state. This ticket builds it for the armorer only.
+
+2026-12-26, done:
+
+- The field is `state.modes`, for example `{"armor-model:artificer|efa": "guardian"}`. The id has the class key, and the
+  value is the name of the option in the data as a slug. Each Mode is a field of its own for a save, so two browsers do
+  not overwrite each other.
+- `FEATURE_MODES` in `shared/engine/curated.js` is the table. `shared/engine/modes.js` reads the options from the data:
+  named blocks or references. The later feature of the armorer depends on the same pick (`also`).
+- The list is on the tab "Features", in the group of the subclass, and in the dialog of both rests. The DM of the party
+  can change it like the rest of the play state. Other readers see it as text.
+- With a pick, the box "Actions" also shows only the actions of this model.
+- The option in use gives only what its text always gives, as for other class features. It never opens a Decision.
+- Without a pick, all numbers are as before. A counter that the armorer of `TCE` has from level 15 also stays then.
+- A rest gives back the uses of all models, also of those that are not in use.
+- A pick is in backups and goes to the table without an entry of its own, because `validateState` has the field. The
+  Foundry file has the pick in the flag of the app, and the spent uses of the option in use only.
+- Not on the sheet: the special weapons of a model as attacks, and the advantage on Stealth checks. The printed sheet has
+  the right numbers, but it does not name the model.

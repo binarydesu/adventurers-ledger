@@ -17,6 +17,7 @@ import {settleVariant, speciesTraits, traitOptions, speciesVariants, withoutVari
 import {abilityMaximum, fixedValues, sentences, textGrants} from "./text-grants.js";
 import {actionItems, actionList, rowResources, spellActions, standardActions} from "./actions.js";
 import {buildCounters, chargeId, freeUseCounters} from "./counters.js";
+import {modeId, modeOptions, modeParts, modeRule, pickedMode} from "./modes.js";
 import {packParts} from "./packs.js";
 import {healingDice, weaponAmmo} from "./consumables.js";
 import {activeEffects, conditionRules, effectValues, rollMods} from "./roll-mods.js";
@@ -125,6 +126,8 @@ export class Evaluation {
 		this.subclassByClass = new Map();
 		this.textEffects = []; // {name, rules?, armorClass?, unarmed?, classKey?} that a feature has only in its text
 		this.textSpeeds = []; // {mode, feet} from the text of class features. `feet` null: equal to the walking speed.
+		this.modes = new Map(); // id -> {id, name, rule, classKey, options, value, feature}: what the player picks during play, see modes.js
+		this.idle = []; // the features behind the options of a Mode that are not in use
 		this.valuesRead = new Set(); // the class features whose text has given its values
 		this.optPools = []; // {id, label, types, limit, origin}
 		this.optPoolsRead = 0; // how many of them processOptionalFeatures has read
@@ -282,10 +285,49 @@ export class Evaluation {
 		return feature;
 	}
 
+	/**
+	 * What a feature of a class has to do with a Mode: {mode, parts}, or null. `parts` splits its text into its options. The
+	 * feature with the choice comes first and gives the options.
+	 */
+	modeOf (feat, ck) {
+		const rule = feat && ck ? modeRule(feat.name, this.idx.classes.get(ck)?.name) : null;
+		if (!rule) return null;
+		const id = modeId(rule, ck);
+		if (!this.modes.has(id) && lc(feat.name) === lc(rule.feature)) {
+			const options = modeOptions(feat.entries);
+			if (options.length) this.modes.set(id, {id, name: feat.name, rule, classKey: ck, options, value: pickedMode(this.char.state, id, options), feature: feat});
+		}
+		const mode = this.modes.get(id);
+		return mode ? {mode, parts: modeParts(feat, mode.options)} : null;
+	}
+
+	/**
+	 * What binds a feature that the text of another one names, see `stateOf`. `play` is "used" for the picked option of
+	 * a Mode and "idle" for the others.
+	 */
+	boundIn (feat, ref, ck) {
+		const {mode, parts} = this.modeOf(feat, ck) || {};
+		if (!mode) return {state: stateOf(feat, ref), play: null};
+		const own = String(ref);
+		const inside = block => collectRefs(block.entries).some(r => String(r.ref) === own);
+		const values = [...(parts.refs.has(own) ? [parts.refs.get(own)] : []), ...[...parts.blocks].filter(([, block]) => inside(block)).map(([value]) => value)];
+		if (!values.length) return {state: stateOf(mode.value ? parts.common : feat, ref), play: null};
+		if (!mode.value) return {state: stateOf(feat, ref), play: "idle"};
+		if (!values.includes(mode.value)) return {state: "choice", play: "idle"};
+		return {state: parts.refs.has(own) ? null : stateOf(parts.blocks.get(mode.value), ref), play: "used"};
+	}
+
 	/** Resistances, immunities, senses and speeds that stand only in the text of a class feature. A field of the data counts first. */
 	applyFixedValues (ent, ck) {
 		if (this.valuesRead.has(ent)) return;
 		this.valuesRead.add(ent);
+		// With a pick, the text of a Mode counts without its other options.
+		const {mode, parts} = this.modeOf(ent, ck) || {};
+		if (mode?.value) {
+			const block = parts.blocks.get(mode.value);
+			if (block) this.applyFixedValues(block, ck);
+			ent = parts.common;
+		}
 		const {senses, speeds, walk, ...defenses} = fixedValues(ent);
 		for (const field of ["resist", "immune", "conditionImmune"]) if (!ent[field]?.length) for (const type of defenses[field]) this[field].add(type);
 		for (const {sense, feet, more, ofSpecies} of ent.senses?.length || ent.bonusSenses?.length ? [] : senses) {
@@ -1477,28 +1519,43 @@ export class Evaluation {
 			const header = this.introducesSubclass(f, sc);
 			for (const {ref: subRef, feat: sf} of this.featuresIn(f)) {
 				if (again(sf) || !isNew(sf, null)) continue;
+				const {mode} = this.modeOf(f, ck) || {};
+				if (mode?.value && this.boundIn(f, subRef, ck).play === "idle") {
+					later.push({feat: sf, state: "choice", play: "idle"});
+					continue;
+				}
 				give(sf, {hiddenInList: true}, !header && fixedValues(f).bound.has(subRef));
 				options(sf);
-				open.push({feat: sf, state: header ? null : stateOf(f, subRef)});
+				open.push({feat: sf, state: header ? null : this.boundIn(f, subRef, ck).state});
 			}
 		}
 		// What these features name, to the end. A feature with a state is only text: it has no value and no Decision.
-		const reach = (feat, state) => {
+		// The picked option of a Mode gives the values of its text, but no Decision: a pick during play never opens one.
+		const reach = (feat, state, play) => {
 			if (!isNew(feat, state) || given.has(feat)) return;
 			if (Number(feat.level) > cl) {
-				if (!(sc.subclassFeatures || []).some(ref => getSubclassFeature(this.idx, ref) === feat)) later.push({feat, state});
+				if (!(sc.subclassFeatures || []).some(ref => getSubclassFeature(this.idx, ref) === feat)) later.push({feat, state, play});
 				return;
 			}
 			const extra = {hiddenInList: true, nested: true};
-			if (state) given.add(feat);
-			nested.set(feat, {state, feature: state ? this.addFeature(feat, scOrigin, {classKey: ck, subclass: true, ...extra, state}) : give(feat, extra)});
-			if (!state) options(feat);
-			open.push({feat, state});
+			const plain = Boolean(state || play);
+			if (plain) given.add(feat);
+			const feature = plain ? this.addFeature(feat, scOrigin, {classKey: ck, subclass: true, ...extra, ...(state ? {state} : {})}) : give(feat, extra);
+			nested.set(feat, {state, feature});
+			if (play === "idle") this.idle.push(feature);
+			if (!state) {
+				if (play) this.applyFixedValues(feat, ck);
+				else options(feat);
+			}
+			open.push({feat, state, play});
 		};
-		for (const {feat, state} of later.splice(0)) reach(feat, state);
-		for (const {feat, state} of open) {
+		for (const {feat, state, play} of later.splice(0)) reach(feat, state, play);
+		for (const {feat, state, play} of open) {
 			const header = this.introducesSubclass(feat, sc);
-			for (const {ref, feat: sf} of this.featuresIn(feat)) reach(sf, strongerState(state, header ? null : stateOf(feat, ref)));
+			for (const {ref, feat: sf} of this.featuresIn(feat)) {
+				const bound = header ? {state: null, play: null} : this.boundIn(feat, ref, ck);
+				reach(sf, strongerState(state, bound.state), play === "idle" ? play : bound.play || play);
+			}
 		}
 		const numbers = new Map();
 		this.chooseProgressionFeats(sc, `${P}:sub`, scOrigin, n, progression => progressionAt(progression, cl) - progressionAt(progression, cl - 1), numbers);
@@ -1907,7 +1964,9 @@ export class Evaluation {
 			else if (o.type === "background") origin = "background";
 			const ck = f.classKey || o.classKey || null;
 			const cls = ck ? lc(this.idx.classes.get(ck)?.name) : null;
-			this.withUses.push({name: f.name, origin, cls, classKey: ck, entries: f.entries, feature: f});
+			const {mode, parts} = (origin === "class" && this.modeOf(f, ck)) || {};
+			this.withUses.push({name: f.name, origin, cls, classKey: ck, entries: mode?.value ? parts.common.entries : f.entries, feature: f});
+			if (mode?.value && parts.blocks.has(mode.value)) this.withUses.push(this.modeBlock(f, parts.blocks.get(mode.value), cls, ck));
 		}
 		this.named = this.withUses.filter(n => !n.feature.state);
 		for (const rule of FEATURE_PROFICIENCIES) {
@@ -1927,6 +1986,35 @@ export class Evaluation {
 				break;
 			}
 		}
+	}
+
+	/** The part of a feature for one option of a Mode, as an entry of `withUses`. */
+	modeBlock (f, block, cls, ck) {
+		const name = `${f.name}: ${block.name}`;
+		return {name, of: f.name, part: block.name, origin: "class", cls, classKey: ck, entries: block.entries, feature: {...f, name, entries: block.entries}};
+	}
+
+	/** What the options of a Mode that are not in use have, as entries of `withUses`. A rest gives their uses back too. */
+	idleParts () {
+		const out = this.idle.map(f => ({name: f.name, origin: "class", cls: lc(this.idx.classes.get(f.classKey)?.name), classKey: f.classKey, entries: f.entries, feature: f}));
+		for (const f of this.features) {
+			const {mode, parts} = (f.classKey && !f.state && this.modeOf(f, f.classKey)) || {};
+			if (mode) for (const [value, block] of parts.blocks) if (value !== mode.value) out.push(this.modeBlock(f, block, lc(mode.rule.cls), f.classKey));
+		}
+		return out;
+	}
+
+	/** The features and the lookup of references for the action list: with a pick, the other options of a Mode are not in it. */
+	actionSources () {
+		const expand = (ref, parent) => this.referencedFeature(ref, parent);
+		if (![...this.modes.values()].some(m => m.value)) return {features: this.features, expand};
+		const shown = (f, ck) => {
+			const {mode, parts} = (f && ck && this.modeOf(f, ck)) || {};
+			return mode?.value ? {...f, entries: parts.shown(mode.value)} : f;
+		};
+		// The features of a class without a pick keep their rows.
+		const off = new Set(this.idle.filter(f => [...this.modes.values()].some(m => m.value && m.classKey === f.classKey)));
+		return {features: this.features.filter(f => !off.has(f)).map(f => shown(f, f.classKey)), expand: (ref, parent) => shown(expand(ref, parent), parent.classKey)};
 	}
 
 	/** The effects that stand only in the text of a feature work like the ones of curated.js. */
@@ -2103,11 +2191,14 @@ export class Evaluation {
 		const spellcasting = this.computeSpellcasting(ctx, d20Penalty);
 		const scrolls = this.scrollInfos(spellcasting, {jack, itemCheckBonus, d20Penalty, arcana: skills.arcana?.total ?? this.mod.int, arcanaDice: skills.arcana?.dice});
 		const attacks = this.computeAttacks(ctx, d20Penalty);
-		const resources = buildCounters({
+		const ofClasses = {
 			ruleset, mod: this.mod, pb, totalLevel: this.totalLevel,
 			classes: this.classOrder.map(ck => ({key: ck, level: this.classLevels.get(ck), cls: this.idx.classes.get(ck), subclass: this.subclassByClass.get(ck)?.sc})),
-			features: this.withUses, granted: this.spellGrants, inventory: this.inventory, own: this.char.customResources || [],
-		});
+		};
+		const resources = buildCounters({...ofClasses, features: this.withUses, granted: this.spellGrants, inventory: this.inventory, own: this.char.customResources || []});
+		// Only a character with a Mode has these two fields.
+		const modes = [...this.modes.values()].map(({id, name, rule, classKey: ck, options, value, feature}) => ({id, name, value, options, rests: rule.rests, origin: {type: "subclass", name: this.subclassByClass.get(ck)?.sc.name}, feature: {name: feature.name, source: feature.source, entries: feature.entries}}));
+		const idleCounters = modes.length ? buildCounters({...ofClasses, features: [...this.withUses, ...this.idleParts()]}).filter(c => !resources.some(r => r.id === c.id)) : [];
 
 		const classes = this.classOrder.map(ck => {
 			const cls = this.idx.classes.get(ck);
@@ -2142,7 +2233,8 @@ export class Evaluation {
 		const inventory = this.inventory.map(({entry, item, active, bag, container}) => ({id: entry.id, name: itemLabel(item), dataName: item.displayName ? item.name : null, note: entry.custom ? null : entry.notes || null, packSize: (entry.qty ?? 1) > 0 ? packParts(this.idx, item)?.length || 0 : 0, source: item.source, qty: clampInt(entry.qty, 0, 9999, 1), equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), reqAttune: Boolean(item.reqAttune), active, weight: item.weight || 0, type: itemTypeCode(item), entries: item.entries || [], custom: Boolean(item.custom), bag, container, chargeId: resources.some(r => r.id === chargeId(entry.id)) ? chargeId(entry.id) : null, healing: healingDice(item), ...(bag ? bagFields(entry, item) : {}), ...(scrolls.has(entry.id) ? {scroll: scrolls.get(entry.id)} : {})}));
 
 		// The action list: features and items by their texts, spells by their casting time. Each row names its counters.
-		const own = actionList([...this.features, ...actionItems(inventory, ruleset)], this.char.actionList, (ref, parent) => this.referencedFeature(ref, parent), spellActions({sheet: {spellcasting}, pools: this.pools}, this.idx));
+		const byText = this.actionSources();
+		const own = actionList([...byText.features, ...actionItems(inventory, ruleset)], this.char.actionList, byText.expand, spellActions({sheet: {spellcasting}, pools: this.pools}, this.idx));
 		const actions = {rows: own.rows.map(row => ({...row, uses: rowResources(row, resources)})), hidden: own.hidden};
 
 		return {
@@ -2185,6 +2277,7 @@ export class Evaluation {
 			attacksPerAction: extraAttacks,
 			spellcasting,
 			resources,
+			...(modes.length ? {modes, idleCounters} : {}),
 			classDice: classDice(this.classOrder.map(ck => ({key: ck, cls: this.idx.classes.get(ck), level: this.classLevels.get(ck)}))),
 			actions,
 			standardActions: standardActions(this.idx.actions, ruleset),

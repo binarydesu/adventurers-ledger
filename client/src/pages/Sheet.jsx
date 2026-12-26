@@ -49,7 +49,8 @@ import {useNarrow, usePhone} from "../lib/narrow.js";
 import {AbilityCards, HitDice, Inspiration, MoreMenu, SheetTabs, StatStrip} from "../components/SheetTop.jsx";
 import {ConcentrationCheck} from "../components/ConcentrationCheck.jsx";
 import {RestDialog, restTime} from "../components/RestDialog.jsx";
-import {samePlayState} from "@shared/engine/rest.js";
+import {ModeList} from "../components/Modes.jsx";
+import {replaceState, samePlayState} from "@shared/engine/rest.js";
 import {setSpent, spentUses, usesLeft} from "@shared/engine/counters.js";
 import {applyHpOp, currentHp} from "../lib/hp-input.js";
 import {HpBar} from "../components/HpBar.jsx";
@@ -272,18 +273,21 @@ function ConditionsPanel ({char, sheet, setState, t, idx}) {
 	</div>;
 }
 
-function FeaturesTab ({result, t}) {
+/** `setState` is null for a viewer who cannot change the play state. */
+function FeaturesTab ({result, setState, t}) {
 	const wrap = useRef(null);
 	const [query, setQuery] = useState("");
 	const needle = query.trim().toLowerCase();
 	const groups = useMemo(() => {
 		const out = new Map();
-		for (const f of result.features) {
-			if (f.hiddenInList || (needle && !f.name.toLowerCase().includes(needle))) continue;
-			const label = originGroup(f.origin, t);
-			if (!out.has(label)) out.set(label, []);
-			out.get(label).push(f);
-		}
+		const groupOf = origin => {
+			const label = originGroup(origin, t);
+			if (!out.has(label)) out.set(label, {features: [], modes: []});
+			return out.get(label);
+		};
+		const fits = f => !needle || f.name.toLowerCase().includes(needle);
+		for (const f of result.features) if (!f.hiddenInList && fits(f)) groupOf(f.origin).features.push(f);
+		for (const mode of result.sheet.modes || []) if (fits(mode)) groupOf(mode.origin).modes.push(mode);
 		return [...out.entries()];
 	}, [result, t, needle]);
 	// Open or close every feature on the page, or only the ones in one category.
@@ -297,11 +301,11 @@ function FeaturesTab ({result, t}) {
 				<button type="button" className="btn btn-sm" onClick={() => setOpen(false, wrap.current)}>{"▸ "}{t("sheet.collapseAll")}</button>
 			</div>
 			{needle && !groups.length ? <p className="muted" role="status">{t("sheet.featureSearchEmpty", {text: query.trim()})}</p> : null}
-			{groups.map(([label, fs]) => <div key={label} className="panel">
+			{groups.map(([label, {features: fs, modes}]) => <div key={label} className="panel">
 		<div className="panel__head"><h3 className="panel__title">{label}</h3><span className="grow" />
 				<button type="button" className="plain-btn small" aria-label={`${t("sheet.expandCategory")}: ${label}`} onClick={e => setOpen(true, e.currentTarget.closest(".panel"))}>{"▾"}</button>
 				<button type="button" className="plain-btn small" aria-label={`${t("sheet.collapseCategory")}: ${label}`} onClick={e => setOpen(false, e.currentTarget.closest(".panel"))}>{"▸"}</button></div>
-		<div className="panel__body">{fs.map((f, i) => <details key={`${needle ? "found" : ""}${f.name}${i}`} className="feature" open={Boolean(needle)}>
+		<div className="panel__body"><ModeList modes={modes} setState={setState} />{fs.map((f, i) => <details key={`${needle ? "found" : ""}${f.name}${i}`} className="feature" open={Boolean(needle)}>
 			<summary><span className="name">{f.name}</span>{f.origin?.level ? <span className="small muted">{t("common.level")} {f.origin.level}</span> : null}<SourceBadge source={f.source} /></summary>
 			<div className="body"><Entries entries={f.entries} ctx={{label: f.name}} /></div>
 		</details>)}</div>
@@ -774,12 +778,12 @@ export function SheetPage ({id}) {
 		{C.canEditState && restUndo && samePlayState(st, restUndo.after) ? <div className="alert alert-info rest-undo no-print" role="status" data-testid="rest-undo">
 			<span className="grow">{t(`rest.done.${restUndo.kind}`)}</span>
 			<button type="button" className="btn btn-sm" onClick={() => {
-				setState(s => Object.assign(s, structuredClone(restUndo.before)));
+				setState(s => replaceState(s, restUndo.before));
 				setRestUndo(null);
 			}}>{t("rest.undo")}</button>
 		</div> : null}
 		{restKind && C.canEditState ? <RestDialog kind={restKind} rests={rests} char={{...char, state: st}} sheet={sheet} idx={idx} roll={roll} onClose={() => setRestKind(null)} onTake={after => {
-			setState(s => Object.assign(s, structuredClone(after)));
+			setState(s => replaceState(s, after));
 			setRestUndo({kind: restKind, before: st, after});
 			if (partySignal.signal?.kind === restKind) partySignal.dismiss();
 			setRestKind(null);
@@ -825,7 +829,7 @@ export function SheetPage ({id}) {
 					<ConditionsPanel char={char} sheet={sheet} setState={setState} t={t} idx={idx} />
 				</> : null}
 				{tab === "spells" ? <SpellsTab char={char} sheet={sheet} result={result} setState={setState} update={readOnly ? null : update} policy={C.policy} roll={roll} modeOf={modeOf} canCast={C.canEditState} t={t} idx={idx} editHref={readOnly ? null : `#/c/${id}/build/spells`} /> : null}
-				{tab === "features" ? <FeaturesTab result={result} t={t} /> : null}
+				{tab === "features" ? <FeaturesTab result={result} setState={C.canEditState ? setState : null} t={t} /> : null}
 				{tab === "inventory" ? <>
 					<MoneyPanel char={char} update={update} readOnly={readOnly} />
 					<InventoryTab char={char} sheet={sheet} update={update} change={readOnly ? null : change} setState={setState} canEditState={C.canEditState} readOnly={readOnly} canAdd={C.canAddItems} t={t} idx={idx} policy={C.policy} roll={roll} modeOf={modeOf} />
