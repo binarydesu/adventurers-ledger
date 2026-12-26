@@ -15,6 +15,8 @@
 - The DM can take back the last steps in the initiative.
 - The DM can plan monsters that arrive in a later round of a fight.
 - The DM can save the end of a fight as a note.
+- A deleted character or party stays in the trash for 30 days.
+- You can print the spells of a character as cards.
 
 **Added**
 
@@ -35,6 +37,9 @@
 - On the page "Initiative", the button "Undo" takes back the last step of the DM, for example a wrong damage number, a removed monster or "End the fight". The button names the step. It keeps the last 30 steps until you close or reload the browser tab. A value that a player sent in the meantime stays.
 - A monster of an encounter has the field "Arrives in round". "Show to players in initiative" puts such a monster into the part "Later" below the list, and only the DM sees it. At the start of the round, a message offers "Add now". The DM can also add the monster earlier, or give it another round. The difficulty counts all monsters and says how many of them arrive later.
 - "End the fight" asks first and offers "Save as a note". It opens a new hidden note with the number of rounds, the characters, and the monsters as "defeated", "not defeated" or "removed". A monster that was hidden has a mark in the text. The app keeps nothing before the DM saves the note.
+- A deleted character goes to the trash. The line "Deleted characters" at the end of the page "Roster" opens the list, with "Restore" and "Delete for good". The list says when each character goes away. After 30 days, the app deletes it for good. Only the owner sees the trash, and it has the last 50 characters. A restored character is in no party. No backup has the trash. "Discard" in the guided steps deletes at once.
+- A deleted party goes to the trash too, on the page "Parties". Only its DM sees it there. A restored party has its settings, notes, clocks, encounters, loot and treasury, but no members, no running fight and no dice log. It has a new invite code, and in the static edition and in the hosted edition a new invite link. The old one does not work.
+- The print view has a choice between "Sheet" and "Spell cards". A card has the size of a trading card (63 x 88 mm). Nine of them are on a page of A4 or Letter, with thin lines to cut along. At the start, the prepared spells and the spells that are always ready are chosen. You add spells of the spellbook or take spells away, and the page says how many cards and pages this gives. A long text goes on to more cards, with "1/2" and "2/2" beside the name. The app does not store the choice.
 
 **Changed**
 

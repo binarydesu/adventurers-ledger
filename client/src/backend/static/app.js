@@ -1,5 +1,6 @@
 // The requests of the pages. Own characters and own parties go to the API in this browser, and the parties of other
 // game masters go to their table. This file has no browser code, so tests can connect two of these in one process.
+import {sweepTrash} from "../../../../server/trash.js";
 import {ApiError} from "../../lib/api-error.js";
 import {sha256} from "./sha256.js";
 import {Ledger, MARK_LENGTH} from "./ledger.js";
@@ -34,7 +35,7 @@ export class LedgerApp {
 
 	/** Open the own tables and connect to the others. The pages do not wait for it. */
 	async start () {
-		await Promise.all([this.host.refresh(), this.tables.start()]);
+		await Promise.all([this.host.refresh(), this.tables.start(), this.ledger.step(() => sweepTrash(this.store))]);
 	}
 
 	/** The internet is back. */

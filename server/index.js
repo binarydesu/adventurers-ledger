@@ -14,6 +14,7 @@ import {DataService} from "./datasvc.js";
 import {LiveHub} from "./live.js";
 import {ImageCache} from "./images.js";
 import {registerApi, readSetupToken} from "./api.js";
+import {sweepTrash} from "./trash.js";
 
 // Defence in depth: no code path may add properties to Object.prototype (prototype pollution).
 // LEDGER_UNFROZEN=1 turns this off for debugging only.
@@ -28,6 +29,8 @@ const MIME = {
 export async function createServer (cfg = loadConfig(), {log = console.log} = {}) {
 	const store = new Store(cfg.storageDir);
 	await store.init();
+	await sweepTrash(store);
+	setInterval(() => sweepTrash(store).catch(e => log(`[store] trash: ${e.message}`)), 3600e3).unref();
 	const auth = new Auth(store, cfg);
 	const data = new DataService({store, cfg, log});
 	const live = new LiveHub({isSessionValid: key => auth.sessionValid(key)});

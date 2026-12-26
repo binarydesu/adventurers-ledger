@@ -1,6 +1,6 @@
 # A trash for deleted characters (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -36,3 +36,12 @@ there only when the trash has something.
 - The idea comes from a comparison with COMP/CON, the companion app of the game Lancer. Its code has the GPL and this
   repository has the MIT license. Take ideas only, and copy no code, text or picture.
 - The owner decided the open points.
+
+2026-12-26, decisions during the work:
+
+- The trash is a collection of its own (`server/trash.js`), not a flag. So no list, limit, party or backup sees it.
+- It has the last 50 characters of each owner.
+- A restored character keeps its id. When a backup brought the same character back before, it gets a new id and stands
+  beside the other one.
+- A restore needs a free place: with 200 characters, it says that the limit is reached.
+- `scripts/backup.mjs` leaves the folder `trash` out too.

@@ -20,6 +20,7 @@ import {CharacterPicture} from "../components/Portrait.jsx";
 import {PartyAssign} from "../components/PartyAssign.jsx";
 import {LocalBackup, lastSaved, saveIsDue} from "../components/LocalBackup.jsx";
 import {SiteContent, SiteProblems} from "../components/SiteContent.jsx";
+import {Trash} from "../components/Trash.jsx";
 
 /** The picture of a character in a list. `char` is a row of the API. */
 export function CharPortrait ({id, char, size = 64}) {
@@ -162,9 +163,15 @@ export function RosterPage () {
 				</div>
 			</div>;
 		})}</div>
-		{STATIC ? <div className="roster-foot"><LocalBackup canSave={list.length > 0} onRestored={load} onCharacter={importFile} onSaved={setSavedAt} /><SiteContent /></div> : null}
+		<div className="roster-foot">
+			{STATIC ? <><LocalBackup canSave={list.length > 0} onRestored={load} onCharacter={importFile} onSaved={setSavedAt} /><SiteContent /></> : null}
+			<Trash kind="characters" list={list} onRestored={async row => {
+				await load();
+				toast(t("trash.restored", {name: row.name || "Unnamed"}), "success");
+			}} />
+		</div>
 		{assign ? <PartyAssign character={assign} onClose={() => setAssign(null)} onChanged={load} /> : null}
-		{confirm ? <Confirm message={t("common.confirmDelete", {name: confirm.name})} onNo={() => setConfirm(null)} onYes={async () => {
+		{confirm ? <Confirm message={t("roster.deleteConfirm", {name: confirm.name || "Unnamed"})} onNo={() => setConfirm(null)} onYes={async () => {
 			const c = confirm;
 			setConfirm(null);
 			try {

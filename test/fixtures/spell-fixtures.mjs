@@ -58,3 +58,15 @@ export const spellItems = [
 	{name: "Ring of Test Veils", source: "TST", rarity: "legendary", wondrous: true, attachedSpells: {ability: "cha", will: ["holy flicker|tst"], daily: {"1e": ["veil|tst"]}}, entries: ["A test ring."]},
 	{name: "Lamp of Test Light", source: "TST", rarity: "legendary", wondrous: true, charges: 5, recharge: "dawn", rechargeAmount: 2, attachedSpells: ["glimmer|tst"], entries: ["A test lamp."]},
 ];
+
+const numbered = (word, from, n) => Array.from({length: n}, (_, i) => `${word}${from + i}`).join(" ");
+/** A spell that needs several cards on paper: long texts, a list and a table. Every word has its number, so a test sees when one is missing. */
+export const longSpell = {
+	entries: [
+		...Array.from({length: 6}, (_, i) => `${numbered("leap", i * 45, 45)}.`),
+		{type: "entries", name: "Kinds of Leaps", entries: [`You choose {@b one} of these. ${numbered("kind", 0, 20)}`]},
+		{type: "list", items: [{type: "item", name: "High.", entries: [numbered("high", 0, 25)]}, {type: "item", name: "Wide.", entries: [numbered("wide", 0, 25)]}]},
+		{type: "table", caption: "Leap Results", colLabels: ["d20", "Result"], rows: Array.from({length: 20}, (_, i) => [String(i + 1), numbered(`row${i}x`, 0, i === 9 ? 40 : 6)])},
+	],
+	entriesHigherLevel: [{type: "entries", name: "Higher Test", entries: [numbered("more", 0, 25)]}],
+};

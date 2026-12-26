@@ -1,6 +1,6 @@
 # Print spells as cards (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -43,3 +43,12 @@ spells and all spells that are always ready are chosen.
 - The idea comes from a comparison with COMP/CON, the companion app of the game Lancer. Its code has the GPL and this
   repository has the MIT license. Take ideas only, and copy no code, text or picture.
 - The owner decided the open points.
+- The page measures each card before it shows it. Therefore the split fits the font of the device. The split itself is a
+  function without a browser (`client/src/lib/spell-cards.js`), and a test shows that no word gets lost.
+- The text is 7 pt. The four facts and the tables are 6.5 pt.
+- A table that goes on to the next card has its head again. A table row that is higher than a card, and a table that is
+  wider than a card, become text with the names of the columns.
+- "Spellbook" has the same spells as the dialog "Spellbook" on the sheet. For a class without a book, these are the
+  spells of its list that it can prepare.
+- Between two cards there is one common line, so one cut separates them.
+- The cards have no color. The page shows them black on white in the night mode too.

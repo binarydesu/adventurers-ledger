@@ -77,6 +77,7 @@ The design assumes these actors:
 - The file never holds these items:
   - sessions and the device key (a backup would give its holder the signed-in sessions)
   - caches (the server builds them again)
+  - the trash (a character or a party that its owner deleted must not come back with a file)
   - the data source settings, including the data source password (the file would leak a secret in plain text)
   - the registration code, the invite codes of parties and the setup token (each of them opens the server or a party)
   - the access settings (registration mode and homebrew upload mode), so a file cannot open the server
