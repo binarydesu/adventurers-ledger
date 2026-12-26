@@ -13,6 +13,7 @@ import {evaluate} from "../../shared/engine/evaluate.js";
 import {resolveItem} from "../../shared/engine/items.js";
 import {hoardLoot} from "../../shared/engine/loot-generator.js";
 import {newCharacter} from "../../shared/character.js";
+import {exportFoundryActor} from "../../shared/foundry.js";
 
 /** A variant with the source only in `inherits`, as most of them have it. */
 const variant = (name, inherits = {}, more = {}) => ({name, type: "GV|DMG", requires: [{weapon: true}], inherits: {namePrefix: `${name.split(" ")[0]} `, source: "TST", rarity: "rare", entries: ["A test."], ...inherits}, ...more});
@@ -127,15 +128,30 @@ test("a variant can take a part out of the name of the base item", async () => {
 });
 
 test("a variant can change the weight and the value by a factor or by a formula", async () => {
-	assert.deepEqual(await values({}), [60, 1500, []]);
+	assert.deepEqual(await values({}), [60, undefined, []]);
 	assert.deepEqual(await values({weightMult: 2, valueMult: 4}), [120, 6000, []]);
 	assert.deepEqual(await values({weightMult: 2, weightExpression: "[[baseItem.weight]] * 2", valueMult: 4, valueExpression: "[[baseItem.value]] * 4"}), [120, 6000, []]);
 	assert.deepEqual(await values({valueExpression: "[[baseItem.value]] + 50000"}), [60, 51500, []]);
 	assert.deepEqual(await values({weightExpression: "10 + [[weight]] / 4 * 2 - 0.5", valueExpression: "[[item.value]]"}), [39.5, 1500, []]);
 	// A weight of the variant itself comes before a factor.
-	assert.deepEqual(await values({weight: 3, weightMult: 2}), [3, 1500, []]);
+	assert.deepEqual(await values({weight: 3, weightMult: 2, value: 9, valueMult: 2}), [3, 9, []]);
 	// Without a value of the base item, there is nothing to change.
 	assert.deepEqual(await values({valueExpression: "[[baseItem.value]] + 50000", weightMult: 2}, {value: undefined, weight: undefined}), [undefined, undefined, []]);
+});
+
+test("a magic item does not have the price of the plain item", async () => {
+	const horn = {name: "Loud Horn", source: "HB", type: "INS", rarity: "rare", baseItem: "horn|hb"};
+	const more = {baseitem: [{name: "Horn", source: "HB", type: "INS", value: 300, weight: 2, rarity: "none"}, {name: "Priced Mace", source: "HB", type: "M", weapon: true, value: 500, rarity: "none"}], item: [horn, {...horn, name: "Dear Horn", value: 7000}]};
+	const {idx} = await load([variant("+1 Weapon"), variant("Silver Weapon", {rarity: "unknown", valueExpression: "[[baseItem.value]] + 10000"})], [], {more});
+	const char = {...newCharacter({ruleset: "2024", name: "A"}), levels: [{class: "fighter|tst"}], inventory: [
+		{variant: "+1 weapon|tst", base: "priced mace|hb"}, {variant: "silver weapon|tst", base: "priced mace|hb"}, {ref: "priced mace|hb"}, {ref: "loud horn|hb"}, {ref: "dear horn|hb"}, {ref: "horn|hb"},
+	].map((e, i) => ({id: `i${i}`, qty: 1, equipped: false, attuned: false, ...e}))};
+	const items = char.inventory.map(e => resolveItem(idx, e));
+	assert.deepEqual(items.map(i => i.value), [undefined, 10500, 500, undefined, 7000, 300]);
+	assert.equal(items[3].weight, 2, "the other values of the base item stay");
+	// Foundry has 0 for an item without a price.
+	const actor = exportFoundryActor(char, evaluate(char, idx), idx);
+	assert.deepEqual(actor.items.filter(i => i.system.price).map(i => i.system.price.value), [0, 105, 5, 0, 70, 3]);
 });
 
 test("a variant can add and remove properties", async () => {
@@ -152,9 +168,9 @@ test("a variant can add and remove properties", async () => {
 test("a wrong formula changes nothing, gives a note, and never runs", async () => {
 	globalThis.ranFormula = 0;
 	for (const text of ["globalThis.ranFormula = 1", "[[constructor]]", "[[baseItem.name]] * 2", "2 ** 3", "1 +", "* 2", "1 2", "1d6", "", "[[baseItem.value]] / 0", "1+".repeat(200) + "1", "(1)"]) {
-		assert.deepEqual(await values({valueExpression: text}), [60, 1500, [["value", "valueExpression", text.slice(0, 80)]]], text);
+		assert.deepEqual(await values({valueExpression: text}), [60, undefined, [["value", "valueExpression", text.slice(0, 80)]]], text);
 	}
-	assert.deepEqual(await values({weightExpression: "[[baseItem.weight]] - 100"}), [60, 1500, []], "no weight is below 0");
+	assert.deepEqual(await values({weightExpression: "[[baseItem.weight]] - 100"}), [60, undefined, []], "no weight is below 0");
 	assert.equal(globalThis.ranFormula, 0);
 	delete globalThis.ranFormula;
 });

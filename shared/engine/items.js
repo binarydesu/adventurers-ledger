@@ -63,7 +63,10 @@ export function variantName (base, variant) {
 /** The fields of a magic variant that change a value of the base item. The finished item does not have them. */
 const CHANGES = ["namePrefix", "nameSuffix", "nameRemove", "propertyAdd", "propertyRemove", "weightMult", "weightExpression", "valueMult", "valueExpression"];
 
-/** Apply these fields to an item that has the values of the variant already. A formula comes before a factor. */
+/**
+ * Apply these fields to an item that has the values of the variant already. A formula comes before a factor. The price
+ * of the base item is only for the formula: like 5etools, the finished item has no price when the variant gives none.
+ */
 function applyChanges (item, inh) {
 	const changed = {};
 	for (const field of ["weight", "value"]) {
@@ -73,6 +76,7 @@ function applyChanges (item, inh) {
 		if (Number.isFinite(rounded) && rounded >= 0) changed[field] = rounded;
 	}
 	Object.assign(item, changed);
+	if (inh.value == null && changed.value === undefined) delete item.value;
 	const listOf = v => (Array.isArray(v) ? v : []);
 	const [remove, add] = [listOf(inh.propertyRemove), listOf(inh.propertyAdd)];
 	if (remove.length || add.length) {
@@ -117,7 +121,10 @@ function dataItem (idx, entry) {
 	// Magic items such as "Flame Tongue Longsword" may reference a base item for weapon stats.
 	if (item.baseItem && !item.dmg1 && !item.ac) {
 		const base = getAnyItem(idx, item.baseItem);
-		if (base) return {...base, ...item, _baseKey: entKey(base.name, base.source)};
+		if (base) {
+			const {value: _, ...stats} = base; // A magic item does not cost what the plain item costs.
+			return {...stats, ...item, _baseKey: entKey(base.name, base.source)};
+		}
 	}
 	return {...item, _baseKey: item.weaponCategory || isArmor(item) || isShield(item) ? entKey(item.name, item.source) : item._baseKey};
 }
