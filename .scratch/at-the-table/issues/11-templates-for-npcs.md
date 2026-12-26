@@ -1,6 +1,6 @@
 # Templates that change an NPC in one step (M)
 
-**Status:** needs-triage
+**Status:** wontfix
 
 **Category:** enhancement
 
@@ -50,3 +50,7 @@ several values, and the form shows the old and the new value of each one before 
   of the NPC. The app does not use the table.
 - The app uses the ratio of the averages of the two challenge ratings, so a tough monster stays tough. For an NPC from
   an empty form, the app suggests the average.
+
+2026-12-26, replaced:
+
+- The work is in `.scratch/npcs/`, with a spec and eight tickets. Do not use this ticket.

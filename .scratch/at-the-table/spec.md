@@ -6,8 +6,7 @@
 attack of one figure to another one.
 
 **Order:** The tickets 01 to 04 are the fight package, and 01 has the most value for the least work. The tickets 05 to
-09 add single features. The tickets 10 and 11 are the NPCs of the DM. They come after 01, because they use its stat
-block.
+09 add single features. The NPCs of the DM are in `.scratch/npcs/`, and they replace the tickets 10 and 11.
 
 **For each ticket:**
 

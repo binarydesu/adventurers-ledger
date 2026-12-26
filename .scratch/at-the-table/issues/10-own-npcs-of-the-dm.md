@@ -1,6 +1,6 @@
 # The DM builds own NPCs (L)
 
-**Status:** needs-triage
+**Status:** wontfix
 
 **Category:** enhancement
 
@@ -81,3 +81,7 @@ sees), `MonsterView` in `client/src/components/Companions.jsx`, `client/src/lib/
   no upload. This answers open point 3.
 - There is no export of a single NPC in the first version. The fields stay near the 5etools format. This answers open
   point 2.
+
+2026-12-26, replaced:
+
+- The work is in `.scratch/npcs/`, with a spec and eight tickets. Do not use this ticket.
