@@ -593,6 +593,8 @@ export default {
 	"builder.change": "Change",
 	"builder.keep": "Keep {name}",
 	"builder.equipmentNotAdded": "No equipment yet. Choose an option and click \"Add starting equipment\".",
+	"builder.equipmentNone": "Not added yet.",
+	"builder.equipmentPick": "One item is not chosen yet. Click again to add the rest without it.",
 	"builder.warnings": "Notes",
 	"builder.preview": "Preview",
 	"builder.classFeatures": "Class features",

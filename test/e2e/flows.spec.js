@@ -1563,11 +1563,40 @@ test("equipment: an item group (arcane focus) lets the player pick the item", as
 	await page.locator(".steps a", {hasText: "Equipment"}).click();
 	await expect(page.getByText("No equipment yet")).toBeVisible();
 	await page.getByLabel("Arcane Focus").selectOption({label: "Test Wand"});
-	await page.getByRole("button", {name: "Add starting equipment"}).click();
+	// The button has the place of "Next" until the equipment is there. A double click does not go on.
+	const bar = page.locator(".action-bar");
+	await expect(bar.getByRole("button", {name: /Next/})).toHaveCount(0);
+	await bar.getByRole("button", {name: "Add starting equipment"}).dblclick();
 	await expect(page.getByText("No equipment yet")).toHaveCount(0);
+	await expect(page).toHaveURL(/build\/equipment/);
+	await expect(bar.getByRole("button", {name: /Next/})).toBeVisible();
 	await page.goto(page.url().replace(/\/build.*$/, "/sheet"));
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await expect(page.locator("table", {has: page.locator("th", {hasText: "Qty"})})).toContainText("Test Wand");
+});
+
+test("equipment: an item that the player did not name shows its field first", async () => {
+	await page.goto("/#/new");
+	await page.fill("#nc-name", "Unarmed");
+	await page.selectOption("#nc-rules", "2014");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await listRow("Barbarian").click();
+	await selectMarked();
+	await page.locator(".steps a", {hasText: "Equipment"}).click();
+	const bar = page.locator(".action-bar");
+	const add = bar.getByRole("button", {name: "Add starting equipment"});
+	const count = page.getByTestId("equipment-count");
+	await page.locator(".builder__main").getByRole("button", {name: "Option b"}).click();
+	const field = page.locator(".builder__main li select");
+	// Also a double click only shows the field.
+	await add.dblclick();
+	await expect(bar).toContainText("One item is not chosen yet.");
+	await expect(page.locator(".builder__main li.flash select")).toBeVisible();
+	await expect(count).toHaveText("0 items");
+	await field.selectOption({label: "Old Club"});
+	await expect(bar).not.toContainText("One item is not chosen yet.");
+	await add.click();
+	await expect(count).toHaveText("2 items");
 });
 
 test("builder: the starting equipment replaces itself, and the shop follows it", async () => {

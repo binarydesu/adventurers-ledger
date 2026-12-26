@@ -57,6 +57,7 @@ export const barbarian2014 = {
 	startingProficiencies: {skills: [{choose: {from: ["athletics", "intimidation", "nature", "perception", "survival"], count: 2}}], armorProficiencies: [{light: true, medium: true, shield: true}], weaponProficiencies: [{simple: true, martial: true}]},
 	classTableGroups: [{colLabels: ["Rages", "Rage Damage"], rows: Array.from({length: 20}, (_, i) => [String(i < 2 ? 2 : i < 5 ? 3 : 4), {type: "bonus", value: 2}])}],
 	classFeatures: ["Rage|Barbarian|TS1|1", "Unarmored Defense|Barbarian|TS1|1", "Ability Score Improvement|Barbarian|TS1|4", "Extra Attack|Barbarian|TS1|5", "Fast Movement|Barbarian|TS1|5"],
+	startingEquipment: {defaultData: [{a: [{item: "longsword|tst"}], b: [{equipmentType: "weaponSimple"}]}, {_: [{item: "shield|tst"}]}]},
 	multiclassing: {requirements: {str: 13}},
 };
 
@@ -123,6 +124,7 @@ export function fixtureFiles () {
 		baseitem: [
 			{name: "Longsword", source: "TST", edition: "one", type: "M|TST", rarity: "none", weight: 3, value: 1500, weaponCategory: "martial", property: ["V|TST"], mastery: ["Sap|TST"], dmg1: "1d8", dmgType: "S", dmg2: "1d10", weapon: true},
 			{name: "Dagger", source: "TST", edition: "one", type: "M|TST", rarity: "none", weight: 1, value: 200, weaponCategory: "simple", property: ["F|TST", "L|TST", "T|TST"], mastery: ["Nick|TST"], dmg1: "1d4", dmgType: "P", range: "20/60", weapon: true},
+			{name: "Old Club", source: "TS1", edition: "classic", type: "M", rarity: "none", weight: 2, value: 10, weaponCategory: "simple", dmg1: "1d4", dmgType: "B", weapon: true},
 			{name: "Longbow", source: "TST", edition: "one", type: "R|TST", rarity: "none", weight: 2, value: 5000, weaponCategory: "martial", property: ["A|TST", "H|TST", "2H|TST"], mastery: ["Slow|TST"], dmg1: "1d8", dmgType: "P", range: "150/600", weapon: true, ammoType: "test arrow|tst"},
 			{name: "Test Arrow", source: "TST", edition: "one", type: "A|TST", rarity: "none", weight: 0.05, value: 5},
 			{name: "Test Arrows (20)", source: "TST", edition: "one", type: "A|TST", rarity: "none", weight: 1, value: 100, packContents: [{item: "test arrow|tst", quantity: 20}]},

@@ -22,6 +22,7 @@
 
 - With the 2024 rules, a tool that you chose as a proficiency is in the starting equipment of the same class or background. With the 2014 rules, the list starts with this tool. "Quick build" and "Random" do the same.
 - A click in the list of classes, backgrounds or species only shows the entry. The bar at the bottom now says at once that it is not selected yet, and has a button to select it in the place of "Next". The button "Select" beside the text is gone, and "Compare" is in the bar too. When another entry is selected already, "Keep" goes back to it.
+- In the step "Equipment", "Add starting equipment" has the place of "Next" until the equipment is there. When a field for an item is empty, the first click shows this field. Before, the app left this item out without a message.
 - The button "1 open" in the bar is now "1 to do". It goes to the start of the list, not to its middle.
 - "Compare" puts the shown entry beside the selected one.
 - The way to increase the ability scores and the abilities are in one box. When "+1/+1/+1" leaves nothing to choose, the app fills it in.
