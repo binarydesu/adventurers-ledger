@@ -12,6 +12,7 @@
 - The initiative shows the conditions of monsters and players, also for the players.
 - The DM can take back the last steps in the initiative.
 - The DM can plan monsters that arrive in a later round of a fight.
+- The DM can save the end of a fight as a note.
 
 **Added**
 
@@ -25,6 +26,7 @@
 - On the page "Initiative", the button "Conditions" sets the conditions of a monster, or of a player without a character in the app. They are labels in the row, and a click on a label opens the rule. The players see the labels too, but not those of a hidden monster. A character of the app has the conditions of its sheet.
 - On the page "Initiative", the button "Undo" takes back the last step of the DM, for example a wrong damage number, a removed monster or "End the fight". The button names the step. It keeps the last 30 steps until you close or reload the browser tab. A value that a player sent in the meantime stays.
 - A monster of an encounter has the field "Arrives in round". "Show to players in initiative" puts such a monster into the part "Later" below the list, and only the DM sees it. At the start of the round, a message offers "Add now". The DM can also add the monster earlier, or give it another round. The difficulty counts all monsters and says how many of them arrive later.
+- "End the fight" asks first and offers "Save as a note". It opens a new hidden note with the number of rounds, the characters, and the monsters as "defeated", "not defeated" or "removed". A monster that was hidden has a mark in the text. The app keeps nothing before the DM saves the note.
 
 **Changed**
 

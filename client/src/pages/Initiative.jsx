@@ -12,14 +12,17 @@ import {usePartyEvents} from "../lib/live.js";
 import {currentHp} from "../lib/hp-input.js";
 import {memberInitiative} from "../lib/character.js";
 import {InitSync} from "../lib/init-sync.js";
+import {startNote} from "../lib/note-draft.js";
+import {navigate} from "../lib/router.js";
 import {Confirm, DieIcon, Icon, Modal, SavedNumber, Spinner} from "../components/ui.jsx";
 import {HpField} from "../components/HpField.jsx";
 import {MonsterModal} from "../components/MonsterStat.jsx";
 import {ConditionLabels, ConditionsDialog} from "../components/Conditions.jsx";
 import {rollDice, d20Expr} from "@shared/dice.js";
 import {fmtMod} from "@shared/util.js";
+import {LIMITS} from "@shared/character.js";
 import {newItemId} from "@shared/engine/item-id.js";
-import {addCombatants, arrivingNow, endFight, isRunning, joinWaiting, monsterFields, moveCombatant, newMonsters, newPlayer, patchWaiting, readInit, removeCombatant, removeWaiting, setInits, sortInitiative, startFight, stepTurn, toggleCondition, waitingOf, waves, EMPTY_INITIATIVE, MAX_COMBATANTS} from "@shared/initiative.js";
+import {addCombatants, arrivingNow, emptyList, endFight, fightReport, isRunning, joinWaiting, monsterFields, moveCombatant, newMonsters, newPlayer, patchWaiting, readInit, removeCombatant, removeWaiting, setInits, sortInitiative, startFight, stepTurn, toggleCondition, waitingOf, waves, MAX_COMBATANTS} from "@shared/initiative.js";
 
 /** The steps that the DM can take back in this browser tab, for each party. They stay while the DM looks at another page. */
 const STEPS = new Map();
@@ -110,6 +113,15 @@ function CombatantRow ({c, i, init, party, member, change, onRead, onMark, t}) {
 
 /** Monsters of one kind in a text: "3× Goblin", or the name of a single one. */
 const waveName = w => (w.ids.length > 1 ? `${w.ids.length}× ${w.name}` : w.name);
+
+/** The report of a fight as the text of a note. The DM changes it before the players see it. */
+function reportText (init, t) {
+	const {rounds, characters, monsters} = fightReport(init);
+	const states = {defeated: t("init.report.defeated"), removed: t("init.report.removed"), alive: t("init.report.alive")};
+	const line = c => `- ${c.name}${c.state ? `: ${states[c.state]}` : ""}${c.hidden ? ` (${t("init.report.hidden")})` : ""}`;
+	const part = (title, list) => (list.length ? [[title, ...list.map(line)].join("\n")] : []);
+	return [t("init.report.rounds", {n: rounds}), ...part(t("init.report.characters"), characters), ...part(t("init.report.monsters"), monsters)].join("\n\n").slice(0, LIMITS.noteText);
+}
 
 /** The monsters that arrive in a later round. Only the DM sees them. `onJoin(ids, step)` adds them to the fight. */
 function Later ({init, change, onJoin, onRead, t}) {
@@ -226,6 +238,7 @@ function AddPanels ({party, init, change, t}) {
 function DmTracker ({party, init, change, undo, lastStep, net, t}) {
 	const [asking, setAsking] = useState(false);
 	const [starting, setStarting] = useState(false);
+	const [ending, setEnding] = useState(false);
 	const [reading, setReading] = useState(null);
 	const [marking, setMarking] = useState(null); // the id of the combatant whose conditions are open
 	const list = init.combatants;
@@ -264,7 +277,7 @@ function DmTracker ({party, init, change, undo, lastStep, net, t}) {
 			<span className="grow" />
 			<button type="button" className="btn init-undo" disabled={!lastStep} aria-label={lastStep ? t("init.undoStep", {step: lastStep}) : t("init.undo")} title={lastStep ? t("init.undoStep", {step: lastStep}) : t("init.undoNone")} onClick={undo}>{"↶"} {t("init.undo")}{lastStep ? <span className="small muted">{lastStep}</span> : null}</button>
 			{list.length > 1 ? <button type="button" className="btn" onClick={() => change(sortInitiative, t("init.sort"))}>{t("init.sort")}</button> : null}
-			{running ? <button type="button" className="btn" title={t("init.endHint")} onClick={() => change(endFight, t("init.clear"))}>{t("init.clear")}</button>
+			{running ? <button type="button" className="btn" title={t("init.endHint")} onClick={() => setEnding(true)}>{t("init.clear")}</button>
 				: list.length || waitingOf(init).length ? <button type="button" className="btn" onClick={() => setAsking(true)}>{t("init.empty.button")}</button> : null}
 		</div>
 		{net === "offline" ? <p className="alert" role="status">{t("init.offline")}</p> : null}
@@ -295,8 +308,23 @@ function DmTracker ({party, init, change, undo, lastStep, net, t}) {
 		</>}>
 			<p>{t("init.startOpen", {n: open, total: list.length})}</p>
 		</Modal> : null}
+		{ending && running ? <Modal title={t("init.clear")} onClose={() => setEnding(false)} footer={<>
+			<button type="button" className="btn" onClick={() => setEnding(false)}>{t("common.cancel")}</button>
+			<button type="button" className="btn" disabled={net === "offline"} onClick={() => {
+				startNote(party.id, {title: t("init.report.title"), text: reportText(init, t)});
+				change(endFight, t("init.clear"));
+				navigate(`/party/${party.id}/notes`);
+			}}>{t("init.end.note")}</button>
+			<button type="button" className="btn btn-primary" onClick={() => {
+				change(endFight, t("init.clear"));
+				setEnding(false);
+			}}>{t("init.clear")}</button>
+		</>}>
+			<p>{t("init.endHint")}</p>
+			<p>{t("init.end.noteHint")}</p>
+		</Modal> : null}
 		{asking ? <Confirm message={t("init.empty.ask")} onNo={() => setAsking(false)} onYes={() => {
-			change(now => ({...now, ...EMPTY_INITIATIVE, waiting: []}), t("init.empty.button"));
+			change(emptyList, t("init.empty.button"));
 			setAsking(false);
 		}} /> : null}
 	</>;

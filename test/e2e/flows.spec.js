@@ -2295,6 +2295,7 @@ test("party with live dashboard and initiative tracker", async () => {
 	// Without a connection the list goes on, and it is sent later.
 	await page.context().setOffline(true);
 	await page.getByRole("button", {name: "End the fight"}).click();
+	await page.getByRole("dialog").getByRole("button", {name: "End the fight"}).click();
 	await expect(rows).toHaveCount(2);
 	await expect(page.getByText("The server does not answer.")).toBeVisible();
 	await page.context().setOffline(false);
@@ -2399,6 +2400,7 @@ test("initiative: the DM takes steps back, and the value of a player stays", asy
 		await takeBack("Shadow: 7 damage");
 		await expect(hp).toHaveValue("20");
 		await page.getByRole("button", {name: "End the fight"}).click();
+		await page.getByRole("dialog").getByRole("button", {name: "End the fight"}).click();
 		await expect.poll(names).toEqual(["Hasty Hal"]);
 		await takeBack("End the fight");
 		await expect.poll(names).toEqual(["Hasty Hal", "Shadow", "Lurker"]);
@@ -2847,8 +2849,61 @@ test("encounters: monsters that arrive in a later round wait, and the DM adds th
 		await page.locator(".init-undo").click();
 		await expect(later).toContainText("2× Mock Bear");
 		await page.getByRole("button", {name: "End the fight"}).click();
+		await page.getByRole("dialog").getByRole("button", {name: "End the fight"}).click();
 		await expect(later).toHaveCount(0);
 		await expect.poll(names).toEqual(["Anna"]);
+	} finally {
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+	}
+});
+
+test("initiative: the end of a fight becomes a hidden note, and only on a click", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Long Night", ruleset: "2024"}})).json();
+	const row = name => page.locator(".init-row", {hasText: name});
+	const dialog = page.getByRole("dialog", {name: "End the fight"});
+	const notes = async () => (await (await page.request.get(`/api/parties/${party.id}/notes`)).json()).notes;
+	try {
+		await page.goto(`/#/party/${party.id}/initiative`);
+		await page.getByLabel("Players without a character in the app").fill("Anna");
+		await page.getByRole("button", {name: "Add names"}).click();
+		const own = page.locator(".init-own");
+		for (const [name, hp] of [["Brute", "20"], ["Scout", "20"], ["Shade", ""]]) {
+			await own.getByLabel("Name").fill(name);
+			await own.getByLabel("HP").fill(hp);
+			await own.getByRole("button", {name: "Add"}).click();
+			await expect(row(name)).toBeVisible();
+		}
+		await row("Shade").getByRole("button", {name: "Hide from the players: Shade"}).click();
+		await page.getByRole("button", {name: "Start the fight"}).click();
+		await page.getByRole("button", {name: "Start without them"}).click();
+		await row("Brute").getByLabel("Hit points: Brute").fill("0");
+		await page.keyboard.press("Enter");
+		await row("Scout").getByRole("button", {name: "Remove: Scout"}).click();
+		await page.getByRole("button", {name: "End the fight"}).click();
+		await dialog.getByRole("button", {name: "Cancel"}).click();
+		await expect(row("Brute")).toBeVisible();
+		await page.getByRole("button", {name: "End the fight"}).click();
+		await dialog.getByRole("button", {name: "Save as a note"}).click();
+		await expect(page.getByLabel("Text")).toHaveValue("Rounds: 1\n\nCharacters:\n- Anna\n\nMonsters:\n- Brute: defeated\n- Shade: not defeated (hidden from the players)\n- Scout: removed");
+		await expect(page.getByRole("checkbox")).not.toBeChecked();
+		// The app keeps nothing before the DM saves it.
+		expect(await notes()).toEqual([]);
+		await page.getByLabel("Title").fill("The long night");
+		await page.getByRole("button", {name: "Add note"}).click();
+		await expect(page.locator(".party-note")).toContainText("Brute: defeated");
+		expect((await notes()).map(n => [n.title, n.visible])).toEqual([["The long night", false]]);
+		await expect(page.getByLabel("Text")).toBeHidden();
+		// A fight without a note.
+		await partyPage("Initiative").click();
+		await expect(page.locator(".init-row")).toHaveCount(1);
+		await page.getByRole("button", {name: "Start the fight"}).click();
+		await page.getByRole("button", {name: "Start without them"}).click();
+		await page.getByRole("button", {name: "End the fight"}).click();
+		await dialog.getByRole("button", {name: "End the fight"}).click();
+		await partyPage("Notes").click();
+		await expect(page.locator(".party-note")).toHaveCount(1);
+		await expect(page.getByLabel("Text")).toBeHidden();
 	} finally {
 		await page.request.delete(`/api/parties/${party.id}`, {headers});
 	}
