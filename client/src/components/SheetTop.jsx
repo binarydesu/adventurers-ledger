@@ -9,7 +9,7 @@ import {d20Expr} from "@shared/dice.js";
 import {DieIcon, Icon, Pips, Bonus} from "./ui.jsx";
 
 /**
- * A button that opens a list of buttons and links. A click on one of them, a click outside or Escape closes it.
+ * A button that opens a list of buttons and links. A click on one of them, a click outside, Escape or a new page closes it.
  * `label` is the text of the button, and `name` its accessible name where the text alone does not say enough.
  */
 export function MoreMenu ({children, label, name}) {
@@ -24,8 +24,13 @@ export function MoreMenu ({children, label, name}) {
 		const outside = e => {
 			if (!box.current?.contains(e.target)) setOpen(false);
 		};
+		const close = () => setOpen(false); // "Back" leads to another page, and the menu must not cover it
 		document.addEventListener("pointerdown", outside);
-		return () => document.removeEventListener("pointerdown", outside);
+		window.addEventListener("hashchange", close);
+		return () => {
+			document.removeEventListener("pointerdown", outside);
+			window.removeEventListener("hashchange", close);
+		};
 	}, [open]);
 	return <div className="more-menu" ref={box} onKeyDown={e => {
 		if (e.key !== "Escape" || !open) return;

@@ -31,6 +31,9 @@ const cardMenu = async (card, name) => {
 /** A row of a class, species or background list, by its exact name. */
 const listRow = name => page.locator(".ld__row").filter({has: page.locator(".ld__name", {hasText: new RegExp(`^${name}$`)})});
 
+/** The link to a page of the open party. */
+const partyPage = (name, p = page) => p.locator(".party-nav").getByRole("link", {name: new RegExp(`^${name}`)});
+
 test("first run: create the admin account", async () => {
 	await page.goto("/");
 	await expect(page.getByText("Welcome!")).toBeVisible();
@@ -1600,7 +1603,6 @@ test("proficiency dice: the sheet shows the die and rolls it, and the DM sees it
 		const [request] = await Promise.all([page.waitForRequest(r => /\/roll/.test(r.url()) && r.method() === "POST"), save.click()]);
 		expect(request.postDataJSON()).toMatchObject({expression: "1d20+3+1d6", mode: "advantage"});
 		await page.goto(`/#/party/${party.id}`);
-		await page.getByRole("tab", {name: "Rolls"}).click();
 		await expect(page.locator(".roll-log")).toContainText("1d20+3+1d6 · advantage");
 	} finally {
 		await page.request.delete(`/api/characters/${character.id}`, {headers});
@@ -2019,7 +2021,7 @@ test("party with live dashboard and initiative tracker", async () => {
 	await page.goto("/#/parties");
 	await page.getByRole("link", {name: "Friday Group"}).click();
 	await expect(page.getByTestId("invite-code")).toHaveText(/^[A-Z0-9]{8}$/);
-	await page.getByRole("link", {name: "Initiative"}).click();
+	await partyPage("Initiative").click();
 	const rows = page.locator(".init-row");
 	const names = () => rows.locator(".init-row__who b").allTextContents();
 	const value = name => page.getByLabel(`Initiative: ${name}`, {exact: true});
@@ -2122,7 +2124,7 @@ test("journal: add an entry on the sheet and find it again after a reload", asyn
 test("party notes: the DM adds a note, hides it and shows it", async () => {
 	await page.goto("/#/parties");
 	await page.getByRole("link", {name: "Friday Group"}).click();
-	await page.getByRole("link", {name: "Notes", exact: true}).click();
+	await partyPage("Notes").click();
 	await expect(page.getByText("No notes yet.")).toBeVisible();
 	expect(await page.locator("summary", {hasText: "New note"}).evaluate(el => getComputedStyle(el, "::before").content)).toContain("▸");
 	await page.getByText("New note", {exact: true}).click();
@@ -2152,6 +2154,7 @@ test("party treasury: the DM adds coins and loot, and a character claims them", 
 	await expect(page.getByRole("dialog")).toContainText("(TST)"); // the subclass of the quick build is random
 	await page.getByRole("button", {name: "Stay in the party"}).click();
 	const treasury = page.locator(".treasury");
+	await partyPage("Treasury").click();
 	await expect(treasury).toBeVisible();
 	const gold = treasury.locator("[data-testid='treasury-gp']");
 	await expect(gold).toHaveText("0");
@@ -2185,24 +2188,34 @@ test("party page: one row for each character, and tabs that hold the group too o
 	await expect(page.locator(".card", {hasText: "Friday Group"}).locator(".party-faces canvas, .party-faces svg, .party-faces img")).toHaveCount(1);
 	await page.getByRole("link", {name: "Friday Group"}).click();
 	const row = page.getByRole("article", {name: "Ser Test"});
-	const tab = name => page.getByRole("tab", {name});
 	await expect(row.getByTitle("Armor class")).toContainText(/AC\d+/);
-	await expect(tab("Group")).toHaveCount(0);
-	// Half filled fields keep their text while another tab is open.
-	await page.locator(".treasury").getByRole("textbox", {name: "Item", exact: true}).fill("Half a na");
-	await tab("Rolls").click();
-	await expect(page.locator(".treasury")).toBeHidden();
-	await expect(row).toBeVisible();
-	await tab("Treasury").click();
-	await expect(page.locator(".treasury").getByRole("textbox", {name: "Item", exact: true})).toHaveValue("Half a na");
-	const size = page.viewportSize();
-	await page.setViewportSize({width: 390, height: 800});
-	await expect(tab("Treasury")).toHaveAttribute("aria-selected", "true");
+	// Half filled fields keep their text while another page of the party is open. "Back" and an address lead to a page.
+	const item = page.locator(".treasury").getByRole("textbox", {name: "Item", exact: true});
+	await partyPage("Treasury").click();
 	await expect(row).toHaveCount(0);
-	await tab("Group").click();
-	await expect(row).toBeVisible();
-	expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+	await item.fill("Half a na");
+	await partyPage("Notes").click();
+	await expect(partyPage("Notes")).toHaveAttribute("aria-current", "page");
+	await expect(page.locator(".app-nav").getByRole("link", {name: "Parties"})).toHaveClass("active");
+	await expect(page.locator(".treasury")).toBeHidden();
+	await page.goBack();
+	await expect(item).toHaveValue("Half a na");
+	await page.reload();
+	await expect(item).toBeVisible();
+	// A phone shows every page of the party without scrolling.
+	const size = page.viewportSize();
+	for (const width of [320, 390]) {
+		await page.setViewportSize({width, height: 800});
+		await expect(page.locator(".party-nav a")).toHaveText(["Group", "Initiative", "Treasury", "Notes", "Prepare"]);
+		for (const link of await page.locator(".party-nav a").all()) {
+			const {x, width: w} = await link.boundingBox();
+			expect(x).toBeGreaterThanOrEqual(0);
+			expect(x + w).toBeLessThanOrEqual(width);
+		}
+	}
 	await page.setViewportSize(size);
+	await partyPage("Group").click();
+	await expect(row).toBeVisible();
 	// The menu of a row asks before it removes the character. A new code asks too.
 	await row.getByRole("button", {name: "More for Ser Test"}).click();
 	await row.getByRole("button", {name: "Remove from party"}).click();
@@ -2326,7 +2339,7 @@ test("levels: the DM opens a level, the button of the player lights up, and the 
 test("encounters: suggest monsters, read the difficulty, keep loot, and send the fight to the initiative", async () => {
 	await page.goto("/#/parties");
 	await page.getByRole("link", {name: "Friday Group"}).click();
-	await page.getByRole("tab", {name: "Encounters"}).click();
+	await partyPage("Prepare").click();
 	const panel = page.getByRole("region", {name: "Encounters", exact: true});
 	await panel.getByLabel("Name of the new encounter").fill("Bridge fight");
 	await panel.getByRole("button", {name: "New encounter"}).click();
@@ -2393,7 +2406,7 @@ test("encounters: suggest monsters, read the difficulty, keep loot, and send the
 
 	// All of it is still there after a reload.
 	await page.reload();
-	await page.getByRole("tab", {name: "Encounters"}).click();
+	await partyPage("Prepare").click();
 	await expect(goblin.locator(".enc-count b")).toHaveText("3");
 	await expect(card.getByRole("button", {name: "Suggest loot"})).toBeVisible();
 
@@ -2407,7 +2420,7 @@ test("encounters: suggest monsters, read the difficulty, keep loot, and send the
 
 	await page.goto("/#/parties");
 	await page.getByRole("link", {name: "Friday Group"}).click();
-	await page.getByRole("tab", {name: "Encounters"}).click();
+	await partyPage("Prepare").click();
 	await card.getByRole("button", {name: "Delete Bridge fight"}).click();
 	await page.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
 	await expect(card).toHaveCount(0);
@@ -2427,8 +2440,8 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 
 	// The game master prepares a drop: coins, an item and a bag with an item in it.
 	const loot = page.locator(".loot");
-	const openTab = name => page.getByRole("tab", {name}).click();
-	await openTab("Prepared loot");
+	const openTab = name => partyPage(name).click();
+	await openTab("Prepare");
 	await loot.getByLabel("Name of the new loot drop").fill("Goblin ambush");
 	await loot.getByRole("button", {name: "New loot drop"}).click();
 	const drop = loot.getByRole("region", {name: "Goblin ambush"});
@@ -2488,8 +2501,11 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 	await player.locator("form", {has: player.locator("#pj-code")}).getByRole("button", {name: "Join party"}).click();
 	await player.getByRole("button", {name: "Stay in the party"}).click();
 	const theirs = player.locator(".treasury");
-	await expect(theirs).toBeVisible();
+	await expect(player.locator(".party-nav")).toBeVisible();
 	const theirParty = player.url();
+	await expect(partyPage("Prepare", player)).toHaveCount(0);
+	await partyPage("Treasury", player).click();
+	await expect(theirs).toBeVisible();
 
 	// Initiative: the player types the total from the table, and the game master sees it at once.
 	const fight = `/${new URL(theirParty).hash}/initiative`;
@@ -2510,7 +2526,7 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 	await player.getByRole("button", {name: /Roll in the app/}).click();
 	await expect(player.locator(".init-mine")).toContainText(/Sent: -?\d+/);
 	await masterContext.close();
-	await player.goto(theirParty);
+	await player.goto(`${theirParty}/treasury`);
 	await expect(theirs).toBeVisible();
 
 	// Nothing of the prepared drop reaches the player: not on the page, and not from the server.
@@ -2548,7 +2564,7 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 	expect((await edges(mine.locator("table").first())).slice(1)).toEqual(dropEdges.slice(1));
 	const gold = mine.locator("[data-testid='treasury-gp']");
 	const before = Number(await gold.textContent());
-	await openTab("Prepared loot");
+	await openTab("Prepare");
 	await drop.getByRole("button", {name: "Drop all"}).click();
 	await expect(drop).toHaveCount(0);
 	await openTab("Treasury");
@@ -2586,16 +2602,16 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 	await expect(sheetRow("Silver key")).not.toHaveClass("inv-row--inside");
 	// The owner can drag the key. The game master only reads this sheet: no handle and no bag list.
 	await expect(sheetRow("Silver key").locator(".inv-drag")).toHaveCount(1);
-	const partyPage = page.url();
+	const partyAddress = page.url();
 	await page.goto(`/#/c/${charId}/sheet`);
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await expect(page.getByText("Read-only view")).toBeVisible();
 	await expect(page.locator(".inv-table").getByRole("button", {name: "Silver key", exact: true})).toBeVisible();
 	await expect(page.locator(".inv-table").locator(".inv-drag, select")).toHaveCount(0);
-	await page.goto(partyPage);
+	await page.goto(partyAddress);
 
 	// The player puts the key back for the others: it leaves the sheet and shows in the treasury.
-	await player.goto(theirParty);
+	await player.goto(`${theirParty}/treasury`);
 	await theirs.getByRole("button", {name: "Put an item in"}).click();
 	const giveDialog = player.getByRole("dialog", {name: "Put an item into the treasury"});
 	const putKey = giveDialog.getByRole("button", {name: "Put Silver key into the treasury"});
@@ -2609,7 +2625,7 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 	// The game master keeps players from adding items on their sheet. The switch is on by default.
 	const addSwitch = page.getByLabel("Players may add items to their characters themselves");
 	const setSwitch = async on => {
-		await page.goto(`${partyPage}/settings`);
+		await page.goto(`/#/party/${partyId}/settings`);
 		await expect(addSwitch).toBeChecked({checked: !on});
 		await addSwitch.setChecked(on);
 		const saved = page.waitForResponse(r => r.request().method() === "PUT" && r.ok());
@@ -2633,7 +2649,7 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 	await player.reload();
 	await player.getByRole("tab", {name: "Inventory"}).click();
 	await expect(player.getByRole("button", {name: "+ Add item"})).toBeVisible();
-	await page.goto(partyPage);
+	await page.goto(partyAddress);
 	await other.close();
 });
 
@@ -4165,7 +4181,7 @@ test("monster browser: the sources of the party decide which monsters show", asy
 	});
 	await page.goto("/#/parties");
 	await page.getByRole("link", {name: "Friday Group"}).click();
-	await expect(page.locator(".treasury")).toBeVisible();
+	await expect(page.locator(".party-nav")).toBeVisible();
 	const partyId = new URL(page.url()).hash.split("/")[2];
 	const setPolicy = policy => page.evaluate(async ({id, sourcePolicy}) => {
 		const res = await fetch(`/api/parties/${id}`, {method: "PUT", headers: {"Content-Type": "application/json", "X-Requested-With": "ledger"}, body: JSON.stringify({sourcePolicy})});

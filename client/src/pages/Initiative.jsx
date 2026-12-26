@@ -5,13 +5,10 @@ import {DataImage} from "../components/DataImage.jsx";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {get, put, post, storage} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
-import {STATIC} from "../lib/edition.js";
 import {isAway, useTable} from "../lib/table.js";
-import {TableNotice} from "../components/TableBox.jsx";
 import {useT} from "../i18n/index.js";
 import {sourceText} from "../lib/source-text.js";
 import {usePartyEvents} from "../lib/live.js";
-import {navigate} from "../lib/router.js";
 import {currentHp} from "../lib/hp-input.js";
 import {memberInitiative} from "../lib/character.js";
 import {InitSync} from "../lib/init-sync.js";
@@ -292,21 +289,20 @@ function PlayerView ({party, init, t}) {
 	</>;
 }
 
-export function InitiativePage ({id}) {
+export function Initiative ({party}) {
 	const t = useT();
-	const {toast, pushRoll, setRollTarget} = useApp();
-	const [party, setParty] = useState(null);
+	const {toast} = useApp();
+	const {id} = party;
+	const master = party.role === "dm";
 	const [init, setInit] = useState(null);
 	const [net, setNet] = useState("saved");
 	const sync = useRef(null);
-	const master = party?.role === "dm";
 	const load = useCallback(async () => {
-		const [p, i] = await Promise.all([get(`/api/parties/${id}`), get(`/api/parties/${id}/initiative`)]);
-		setParty(p.party);
-		if (p.party.role !== "dm") return setInit(i.initiative);
+		const {initiative} = await get(`/api/parties/${id}/initiative`);
+		if (!master) return setInit(initiative);
 		sync.current ||= new InitSync({send: body => put(`/api/parties/${id}/initiative`, body), onShow: setInit, onState: setNet, onError: e => toast(e.message, "error")});
-		sync.current.receive(i.initiative);
-	}, [id, toast]);
+		sync.current.receive(initiative);
+	}, [id, master, toast]);
 	useEffect(() => {
 		load().catch(e => toast(e.message, "error"));
 		return () => {
@@ -314,34 +310,16 @@ export function InitiativePage ({id}) {
 			sync.current = null;
 		};
 	}, [load, toast]);
-	useEffect(() => {
-		if (!party) return undefined;
-		setRollTarget({partyId: party.id, partyName: party.name, characterId: party.role === "dm" ? null : party.myCharacters[0] || null});
-		return () => setRollTarget(null);
-	}, [party?.id, party?.role, party?.name, setRollTarget]);
-	const connected = usePartyEvents(id, {
-		initiative: data => (sync.current ? sync.current.receive(data) : !master && setInit(data)),
-		roll: e => pushRoll(e),
-		party: e => {
-			if (e.gone) toast(t("table.gone", {party: e.gone}));
-			if (e.deleted) navigate("/parties");
-		},
-		character: e => setParty(p => (p ? {...p, members: p.members.map(m => (m.characterId === e.id ? {...m, name: e.name, summary: e.summary, state: e.state} : m))} : p)),
-	});
+	const connected = usePartyEvents(id, {initiative: data => (sync.current ? sync.current.receive(data) : !master && setInit(data))});
 	// Live events of the time without a connection are gone, so the page asks again when the connection is back.
 	const lost = useRef(false);
 	useEffect(() => {
-		if (!connected) {
-			lost.current = Boolean(party);
-			return;
+		if (!connected) lost.current = Boolean(init);
+		else if (lost.current) {
+			lost.current = false;
+			load().catch(() => {});
 		}
-		if (lost.current) load().catch(() => {});
-		lost.current = false;
 	}, [connected]);
-	if (!party || !init) return <Spinner label={t("common.loading")} />;
-	return <div>
-		<div className="section-title"><span className="grow">{t("init.title")}: {party.name}</span><a className="btn btn-sm" href={`#/party/${id}`}>{t("party.dashboard")}</a></div>
-		{STATIC ? <TableNotice partyId={id} /> : null}
-		{master ? <DmTracker party={party} init={init} change={fn => sync.current?.change(fn)} net={net} t={t} /> : <PlayerView party={party} init={init} t={t} />}
-	</div>;
+	if (!init) return <Spinner label={t("common.loading")} />;
+	return master ? <DmTracker party={party} init={init} change={fn => sync.current?.change(fn)} net={net} t={t} /> : <PlayerView party={party} init={init} t={t} />;
 }

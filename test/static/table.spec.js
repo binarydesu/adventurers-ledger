@@ -35,6 +35,8 @@ const setHp = async (page, value) => {
 	await cur.press("Enter");
 };
 
+const partyPage = (page, name) => page.locator(".party-nav").getByRole("link", {name: new RegExp(`^${name}`)});
+
 test("the game master makes a party and opens the table", async () => {
 	await gm.goto("/ledger.html#/parties");
 	await expect(gm.locator("#player-name")).toHaveValue("");
@@ -45,7 +47,7 @@ test("the game master makes a party and opens the table", async () => {
 	await gm.fill("#player-name", "Mira");
 	await gm.getByRole("button", {name: "Create party"}).click();
 	await expect(gm.locator(".party-head__name")).toHaveText("The Testers");
-	await expect(gm.locator(".party-head")).toContainText("Allowed books: 3");
+	await expect(gm.locator(".party-bar")).toContainText("Allowed books: 3");
 	await expect(gm.locator(".party-head .live-dot")).toHaveText("table closed");
 	await expect(gm.getByText("Invite code")).toHaveCount(0);
 	await gm.getByRole("button", {name: "Open the table"}).click();
@@ -74,7 +76,7 @@ test("the player joins with the link, and makes the character on the way", async
 	await expect(dialog).toContainText("(TST)");
 	await dialog.getByRole("button", {name: "Stay in the party"}).click();
 	await expect(player.locator(".party-head__name")).toHaveText("The Testers");
-	await expect(player.locator(".party-head")).toContainText("DM: Mira");
+	await expect(player.locator(".party-bar")).toContainText("DM: Mira");
 	await expect(player.locator(".party-head .live-dot")).toHaveText("live");
 	await expect(gm.getByTestId("table")).toContainText("Players connected: 1");
 	await expect(gm.getByText("Ser Remote").first()).toBeVisible();
@@ -104,14 +106,14 @@ test("hit points, rolls and coins go both ways", async () => {
 
 	await player.goto("/ledger.html#/parties");
 	await player.locator(".party-cards .card__name a").click();
-	await player.getByRole("tab", {name: "Rolls"}).click();
 	const partyUrl = player.url().split("#")[1];
 	await gm.goto(`/ledger.html#${partyUrl}`);
-	await gm.getByRole("tab", {name: "Treasury"}).click();
+	await partyPage(gm, "Treasury").click();
 	await expect(gm.getByTestId("treasury-gp")).toHaveText("0");
 	await expect(gm.getByText("No rolls yet")).toBeHidden();
 	await expect(gm.getByText("No prepared loot yet")).toBeHidden();
 	await expect(gm.locator(".party-head .live-dot")).toHaveText("table open");
+	await partyPage(gm, "Group").click();
 });
 
 test("after a reload the table opens again, and the player comes back", async () => {
@@ -126,16 +128,18 @@ test("a closed table says so, and the player can leave without it", async () => 
 	await expect(gm.getByTestId("table")).toContainText("The table is closed");
 	await expect(player.getByTestId("table")).toContainText("The table of the DM is not open now");
 	await expect(player.locator(".party-head .live-dot")).toHaveText("table closed");
-	await player.getByRole("tab", {name: "Treasury"}).click();
+	await partyPage(player, "Treasury").click();
 	await expect(player.getByRole("button", {name: "All coins"})).toBeDisabled();
 	await player.getByRole("button", {name: /^Dice/}).first().click();
 	await expect(player.getByText("The table is closed. Only you see your rolls.")).toBeVisible();
-	await player.getByRole("link", {name: "Initiative"}).click();
+	await partyPage(player, "Initiative").click();
 	await expect(player.getByTestId("table")).toContainText("The table of the DM is not open now");
 	await expect(player.getByRole("button", {name: /Roll in the app/})).toBeDisabled();
 	await player.goBack();
 	await player.reload();
 	await expect(player.locator(".party-head__name")).toHaveText("The Testers");
+	await partyPage(player, "Group").click();
+	await player.getByRole("button", {name: "More", exact: true}).click();
 	await player.getByRole("button", {name: "Leave party"}).click();
 	await player.getByRole("dialog").getByRole("button", {name: "Leave party"}).click();
 	await expect(player.getByText("You are in no party yet.")).toBeVisible();
@@ -168,6 +172,7 @@ test("a character that a player makes after the link joins the party right away"
 	const row = gm.locator(".crew-row", {hasText: "Newcomer"});
 	const files = [];
 	gm.on("download", file => files.push(file));
+	await gm.getByRole("button", {name: "More", exact: true}).click();
 	await gm.getByRole("button", {name: "Save all characters"}).click();
 	await expect.poll(() => files.map(f => f.suggestedFilename())).toEqual(["Ser Remote.json", "Newcomer.json"]);
 	const saved = JSON.parse(await readFile(await files[1].path(), "utf8"));

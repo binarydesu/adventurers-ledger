@@ -68,10 +68,18 @@ Use this list to check a change of the user interface, or to review the app. It 
 - R17. Text has a contrast of at least 4.5 to 1, and color is never the only sign.
 - R18. The app does not ask twice for what the user entered before.
 
+### Getting around
+
+- R19. The pages of one thing, for example of a party, have the same row of links in the same place and in the same order. The current page is marked. Each page has an address, so "Back" and a link work.
+- R20. On a phone, this row has at most five links, and all of them show without scrolling. A thing with more pages puts two together or moves a rare one into the menu "More".
+- R21. The things that a user needs in each session are on the page. Rare or final actions, such as "Leave party", are in the menu "More".
+- R22. On a phone, the first field of a form is on the first screen. A choice between ways to do a task is one low row, and only the selected way has its text. An action, such as "Import", is not in that row.
+
 ## Sources
 
 - [Ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/) (R1 to R11, R14)
 - [Cognitive walkthroughs](https://www.nngroup.com/articles/cognitive-walkthroughs/) (the four questions)
 - [Severity ratings](https://www.nngroup.com/articles/how-to-rate-the-severity-of-usability-problems/), [empty states](https://www.nngroup.com/articles/empty-state-interface-design/) (R2), [confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/) (R5, R9)
 - [WCAG 2.2](https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/) (R15 to R18), [GOV.UK error messages](https://design-system.service.gov.uk/components/error-message) (R7)
-- Reports of users of this app (R10, R12, R13)
+- [Apple: segmented controls](https://developer.apple.com/design/human-interface-guidelines/segmented-controls) (R19, R20, R22), [tabs](https://www.nngroup.com/articles/tabs-used-right/) (R19, R20), [hidden navigation](https://www.nngroup.com/articles/find-navigation-mobile-even-hamburger/) (R20), [progressive disclosure](https://www.nngroup.com/videos/progressive-disclosure/) (R21)
+- Reports of users of this app (R10, R12, R13, R22)

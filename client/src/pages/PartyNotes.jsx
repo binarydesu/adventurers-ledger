@@ -3,11 +3,8 @@
 import {useCallback, useEffect, useState} from "react";
 import {get, post, put, del} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
-import {STATIC} from "../lib/edition.js";
-import {TableNotice} from "../components/TableBox.jsx";
 import {useT} from "../i18n/index.js";
 import {usePartyEvents} from "../lib/live.js";
-import {navigate} from "../lib/router.js";
 import {Spinner, Confirm} from "../components/ui.jsx";
 import {todayText} from "../components/Journal.jsx";
 import {LIMITS} from "@shared/character.js";
@@ -63,18 +60,16 @@ function NoteCard ({note, isDm, onSave, onDelete}) {
 	</div>;
 }
 
-export function PartyNotesPage ({id}) {
+export function PartyNotes ({party}) {
 	const t = useT();
 	const {toast} = useApp();
-	const [party, setParty] = useState(null);
+	const {id} = party;
 	const [notes, setNotes] = useState(null);
 	const [confirm, setConfirm] = useState(null);
 	const [formKey, setFormKey] = useState(0);
 	const load = useCallback(async () => {
 		try {
-			const [p, n] = await Promise.all([get(`/api/parties/${id}`), get(`/api/parties/${id}/notes`)]);
-			setParty(p.party);
-			setNotes(n.notes);
+			setNotes((await get(`/api/parties/${id}/notes`)).notes);
 		} catch (e) {
 			toast(e.message, "error");
 		}
@@ -88,12 +83,10 @@ export function PartyNotesPage ({id}) {
 			else if (e.op === "delete") setNotes(list => (list ? list.filter(n => n.id !== e.id) : list));
 		},
 		party: e => {
-			if (e.gone) toast(t("table.gone", {party: e.gone}));
-			if (e.deleted) navigate("/parties");
-			else load();
+			if (!e.deleted) load();
 		},
 	});
-	if (!party || !notes) return <Spinner label={t("common.loading")} />;
+	if (!notes) return <Spinner label={t("common.loading")} />;
 	const isDm = party.role === "dm";
 	const save = async (noteId, fields) => {
 		try {
@@ -106,8 +99,6 @@ export function PartyNotesPage ({id}) {
 		}
 	};
 	return <div>
-		<div className="section-title"><span className="grow">{party.name}: {t("pnotes.title")}</span><a className="btn btn-sm" href={`#/party/${id}`}>{t("common.back")}</a></div>
-		{STATIC ? <TableNotice partyId={id} /> : null}
 		<p className="small muted">{isDm ? t("pnotes.introDm") : t("pnotes.introPlayer")}</p>
 		{isDm ? <details className="panel mb">
 			<summary className="panel__head"><span className="panel__title">{t("pnotes.new")}</span></summary>

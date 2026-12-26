@@ -69,6 +69,9 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await page.goto(`${app}#/new`);
 	await expect(page.locator("button.method").first()).toBeVisible();
 	await check("new character");
+	await page.locator("button.method", {hasText: "Quick build"}).click();
+	await expect(page.locator("#nc-cls")).toBeInViewport(); // the ways to make a character leave room for the fields
+	await check("new character, quick build");
 	await page.getByTestId("own-sources").locator("summary").click();
 	await page.getByRole("combobox", {name: "Allowed sources"}).selectOption("blacklist");
 	await check("new character, sources");
@@ -129,10 +132,14 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await page.getByRole("button", {name: "Create", exact: true}).click();
 	await expect(page).toHaveURL(/\/build\/class$/);
 	await page.goto(party);
-	await expect(page.getByRole("button", {name: "Save all characters"})).toBeVisible();
 	await expect(page.locator(".crew-row")).toHaveCount(1);
 	await check("party with a character");
-	for (const part of ["initiative", "settings", "notes"]) {
+	await page.locator(".party-bar").getByRole("button", {name: "More", exact: true}).click();
+	await expect(page.getByRole("button", {name: "Save all characters"})).toBeVisible();
+	const menu = await page.locator(".party-bar .more-menu__list").boundingBox();
+	expect(menu.x).toBeGreaterThanOrEqual(0);
+	expect(menu.x + menu.width).toBeLessThanOrEqual(page.viewportSize().width);
+	for (const part of ["initiative", "treasury", "notes", "prepare", "settings"]) {
 		await page.goto(`${party}/${part}`);
 		await expect(page.locator("main")).toContainText(/\w/);
 		await page.waitForTimeout(150);
