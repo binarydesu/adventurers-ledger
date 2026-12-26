@@ -2,7 +2,7 @@
 // plain lines: a tag is its text in square brackets, "- " starts an item of a list, and "| a | b |" is a row of a table.
 // `links` keeps the tag behind each text in brackets, so a word that the DM leaves alone keeps its link or its roll.
 import {parseDice} from "./dice.js";
-import {stripTags} from "./util.js";
+import {entKey, parseUid, stripTags} from "./util.js";
 
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 const oneLine = s => s.replace(/\s+/g, " ").trim();
@@ -102,4 +102,34 @@ export function textToEntries (text, links = []) {
 		} else out.push(inline(line));
 	}
 	return out;
+}
+
+/** The tag of a spell, or null for a name that a tag cannot hold. The spell then stays a plain text. */
+export function spellTag ({name, source}) {
+	return !/[{}]/.test(name) && parseUid(`${name}|${source}`).key === entKey(name, source) ? `{@spell ${name}|${source}}` : null;
+}
+
+/**
+ * Puts a spell into the text of a field, in the place of what is between `from` and `to`. A place inside of brackets
+ * counts as the one behind them. Two brackets with the same text take their tags in the order of `links`, so the new tag
+ * goes to its place there.
+ * @returns {{text: string, links: Array, at: number}} `at` is the place behind the spell
+ */
+export function insertSpell ({text, links}, {from, to = from}, spell) {
+	const tag = spellTag(spell);
+	const label = tag ? labelOf(tag) : oneLine(spell.name);
+	const inside = [...text.matchAll(/\[[^[\]]+\]/g)].find(m => from > m.index && from < m.index + m[0].length);
+	if (inside && from === to) from = to = inside.index + inside[0].length;
+	const before = text.slice(0, from);
+	const after = text.slice(to);
+	const put = `${before && !/[\s(/]$/.test(before) ? " " : ""}${tag ? `[${label}]` : label}`;
+	const next = before + put + after.replace(/^(?=[\p{L}\p{N}[(])/u, " ");
+	if (!tag) return {text: next, links, at: (before + put).length};
+	const count = part => part.split(`[${label}]`).length - 1;
+	const known = links.filter(([l]) => l === label);
+	// The tag of each text in brackets as it is now. A text that the DM has removed takes the first tags along, and the last
+	// tag counts for all that follow.
+	const tags = Array.from({length: known.length ? count(text) : 0}, (_, i) => known[Math.min(i, known.length - 1)]);
+	tags.splice(count(before), count(text.slice(from, to)), [label, tag]);
+	return {text: next, links: [...links.filter(([l]) => l !== label), ...tags], at: (before + put).length};
 }
