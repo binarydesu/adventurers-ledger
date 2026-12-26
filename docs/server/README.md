@@ -215,7 +215,7 @@ The portable package reads the same settings from the file `ledger.env` next to 
 ## Backups
 
 All data is in the storage folder (Docker: the volume `ledger-data`, mounted at `/data`).
-The `cache` subfolder is not necessary in a backup.
+The `cache` and `trash` subfolders are not necessary in a backup. The script and the admin page leave them out.
 
 Portable package or installation from source:
 

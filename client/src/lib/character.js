@@ -202,7 +202,7 @@ export function useCharacter (id) {
 		};
 	}, [queue]);
 
-	const discard = useCallback(() => queue.discard(() => del(`/api/characters/${encodeURIComponent(id)}`)), [queue, id]);
+	const discard = useCallback(() => queue.discard(() => del(`/api/characters/${encodeURIComponent(id)}?final=1`)), [queue, id]);
 
 	const clearConflicts = useCallback(() => setConflicts([]), []);
 	/** Values that got lost at the table of another browser (static edition). */

@@ -10,6 +10,7 @@ All editions have the features on this page. What only one edition has is in its
 ## Character builder
 
 - Four ways to start: guided steps, quick build, random character, or import of an exported character. You can discard a character in the guided steps.
+- A trash keeps a deleted character for 30 days.
 - Guided steps: class, background, species, ability scores, equipment, spells and options, details, review.
 - Any start level from 1 to 20, and characters with more than one class.
 - The builder shows each open decision and says what it is for. A live preview shows the result. Feat choices respect level prerequisites.
@@ -60,6 +61,7 @@ All editions have the features on this page. What only one edition has is in its
 - Shared and private notes, and a dice log with secret rolls.
 - A character that a player makes after an invite joins the party right away. The DM can save the characters of the players as files, for a player who has no backup.
 - Treasury with coins and loot. Players claim what they take, and can put own items and bags in for others.
+- A trash keeps a deleted party for 30 days, with its notes, encounters, loot and treasury. Only the DM sees it.
 - A setting for each party keeps players from adding items on their sheet.
 - Loot drops: the DM prepares coins, items and bags, and drops them after a fight. A generator suggests hoards and what monsters carry.
 - Encounter planner for the DM: difficulty by the 2014 or 2024 rules, a second opinion by the Lazy Encounter Benchmark, hints, a monster list with filters and favorites, suggested monsters, monsters that arrive in a later round, notes, loot, and one button that fills the initiative tracker.
@@ -81,6 +83,7 @@ All editions have the features on this page. What only one edition has is in its
 ## Export and import
 
 - Printable sheet and PDF download.
+- Spell cards for paper, in the size of a trading card. You choose the spells. A long text goes on to the next card.
 - Fills the official 2024 character sheet. The player brings their own copy of that PDF.
 - Character export for Foundry VTT (`dnd5e` system) and import of Foundry actors and of character files. The uses of features and the charges of items go with the character in both directions. See [FOUNDRY.md](FOUNDRY.md).
 

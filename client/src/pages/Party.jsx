@@ -25,6 +25,7 @@ import {PlayerName, TableBox, usePlayerName} from "../components/TableBox.jsx";
 import {isAway, useTable, waitingInvite} from "../lib/table.js";
 import {blockedParts} from "@shared/engine/blocked-parts.js";
 import {CharPortrait} from "./Roster.jsx";
+import {Trash} from "../components/Trash.jsx";
 import {Treasury} from "../components/Treasury.jsx";
 import {LootDrops} from "../components/LootDrops.jsx";
 import {Encounters} from "../components/Encounters.jsx";
@@ -45,6 +46,7 @@ export function PartiesPage ({invite = ""}) {
 	const [join, setJoin] = useState({code: invite || waitingInvite.get(), characterId: ""});
 	const [joinError, setJoinError] = useState(null);
 	const [joining, setJoining] = useState(false); // the way to the table of the DM can take some seconds
+	const [restored, setRestored] = useState(null); // the name of a party that came back from the trash
 	const [joined, setJoined] = useState(null); // {party, parts}: joined, but the party does not allow some parts
 	// A player of the party opens the link again, or the party has a new address.
 	useEffect(() => {
@@ -127,6 +129,13 @@ export function PartiesPage ({invite = ""}) {
 					{free.length ? <button className="btn btn-primary" disabled={joining}>{t(joining ? "party.joining" : "party.join")}</button> : null}
 				</div>
 			</form></details>
+		</div>
+		<div className="roster-foot">
+			{restored ? <div className="alert alert-info" role="status">{t(STATIC ? "trash.partyBackTable" : "trash.partyBack", {name: restored})}</div> : null}
+			<Trash kind="parties" list={parties} onRestored={async row => {
+				await load();
+				setRestored(row.name);
+			}} />
 		</div>
 		{joined ? <Modal title={t("blocked.title", {party: joined.party.name})} onClose={() => navigate(`/party/${joined.party.id}`)} footer={<>
 			<button type="button" className="btn" onClick={async () => {
@@ -390,7 +399,7 @@ function PartySettings ({saved, onParty}) {
 				</div>
 			</div>
 		</form>
-		{confirm ? <Confirm message={t("common.confirmDelete", {name: party.name})} onNo={() => setConfirm(false)} onYes={async () => {
+		{confirm ? <Confirm message={t("party.deleteConfirm", {name: saved.name})} onNo={() => setConfirm(false)} onYes={async () => {
 			await del(`/api/parties/${id}`).catch(e => toast(e.message, "error"));
 			navigate("/parties");
 		}} /> : null}
