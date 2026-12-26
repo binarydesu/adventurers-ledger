@@ -130,6 +130,15 @@ export const FEATURE_RESOURCES = [
 	{feature: "Lucky", origin: "feat", ruleset: "2024", uses: (l, c) => c.pb, recharge: "long", label: "Luck Points"},
 ];
 
+/**
+ * Features with a Mode (GLOSSARY.md): the player picks one of the options in their text during play. A feature needs only
+ * a row here. `also`: later features of this class whose text has a part for each option. `rests`: the rests after which
+ * the rules let the player change the pick. The options come from the data, see modes.js.
+ */
+export const FEATURE_MODES = [
+	{feature: "Armor Model", cls: "artificer", also: ["Perfected Armor"], rests: ["short", "long"]},
+];
+
 /** Unarmored AC formulas. `abilities` are added to `base`. */
 export const AC_FORMULAS = [
 	{feature: "Unarmored Defense", cls: "barbarian", base: 10, abilities: ["dex", "con"], shield: true},

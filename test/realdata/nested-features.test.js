@@ -82,3 +82,39 @@ test("a model, a form and an effect that the player picks change nothing", opts,
 		assert.ok(!resources.some(r => picks.some(f => r.origin?.name === f.name)), sub);
 	}
 });
+
+test("the armor model of the armorer gives its speed and its counters, and only those", opts, () => {
+	const INT = {abilities: {method: "manual", base: {str: 10, dex: 10, con: 10, int: 16, wis: 10, cha: 10}, rolled: null}};
+	const at = (cls, sub, level, pick) => result(cls, `${cls}|${sub}`, level, {...INT, state: {...newCharacter({}).state, ...(pick ? {modes: {[`armor-model:${cls}`]: pick}} : {})}});
+	const uses = (cls, sub, level, pick) => {
+		const plain = new Set(["Flash of Genius", "Tinker's Magic"]);
+		const {speed, resources} = at(cls, sub, level, pick).sheet;
+		return [speed.walk, ...resources.filter(r => !plain.has(r.name)).map(r => `${r.name} ${r.max}`)];
+	};
+	for (const [cls, sub, level, pick, expected] of [
+		["artificer|tce", "armorer|tce", 3, "guardian", [30, "Defensive Field 2"]],
+		["artificer|tce", "armorer|tce", 3, "infiltrator", [35]],
+		["artificer|tce", "armorer|tce", 15, "guardian", [30, "Defensive Field 5", "Guardian 5"]],
+		["artificer|tce", "armorer|tce", 15, "infiltrator", [35]],
+		["artificer|efa", "armorer|tce", 15, "infiltrator", [35]],
+		["artificer|efa", "armorer|efa", 3, "dreadnaught", [30, "Dreadnaught: Giant Stature 3"]],
+		["artificer|efa", "armorer|efa", 3, "guardian", [30]],
+		["artificer|efa", "armorer|efa", 3, "infiltrator", [35]],
+		["artificer|efa", "armorer|efa", 15, "dreadnaught", [30, "Dreadnaught: Giant Stature 3"]],
+		["artificer|efa", "armorer|efa", 15, "guardian", [30, "Perfected Armor: Guardian 3"]],
+		["artificer|efa", "armorer|efa", 15, "infiltrator", [35, "Perfected Armor: Infiltrator 3"]],
+	]) assert.deepEqual(uses(cls, sub, level, pick), expected, `${cls} ${sub} ${level} ${pick}`);
+	for (const [cls, sub] of [["artificer|tce", "armorer|tce"], ["artificer|efa", "armorer|efa"]]) for (const level of [3, 15]) {
+		const none = at(cls, sub, level);
+		const [mode] = none.sheet.modes;
+		// What a rest gives back while a model is not in use is what the model has while it is in use.
+		const all = none.sheet.modes[0].options.map(o => at(cls, sub, level, o.value).sheet);
+		const known = new Set([...none.sheet.resources, ...none.sheet.idleCounters].map(r => `${r.id} ${r.max} ${r.recharge}`));
+		for (const s of all) {
+			for (const r of s.resources) assert.ok(known.has(`${r.id} ${r.max} ${r.recharge}`), r.id);
+			assert.deepEqual(new Set([...s.resources, ...s.idleCounters].map(r => r.id)), new Set([...none.sheet.resources, ...none.sheet.idleCounters].map(r => r.id)));
+		}
+		assert.equal(mode.value, null);
+		assert.deepEqual(all.map(s => s.modes[0].value), mode.options.map(o => o.value));
+	}
+});

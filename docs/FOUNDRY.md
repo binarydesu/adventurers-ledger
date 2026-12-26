@@ -178,6 +178,8 @@ The actor has a flag `flags["adventurers-ledger"]`. Foundry ignores it. It holds
 ability score method and base scores, species, background, class levels with hit point rolls, subclass, all
 answers to choices and pools, custom modifiers and resources, custom resistances and immunities,
 and three texts (allies, notes, player).
+If a feature has a Mode, such as the model of an armor, the flag also has its value. The file has the spent uses of the
+option in use only.
 If the party plays with Honor or Sanity, the flag also has these scores, their rolls and their changes during play.
 Each inventory item has a flag with its reference (`ref`, or `variant` and `base`). A spell scroll also has `spell`.
 If the player changed them, the flag also has the own name (`name`), the own weight (`weight`) and the note (`notes`).

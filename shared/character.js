@@ -35,6 +35,7 @@ export const LIMITS = Object.freeze({
 	companions: 12,
 	companionNotes: 2000,
 	conditions: 30,
+	modes: 40,
 	actionHidden: 300,
 	actionAdded: 100,
 	actionId: 300,
@@ -52,6 +53,8 @@ export const LIMITS = Object.freeze({
 const ABILS = ["str", "dex", "con", "int", "wis", "cha"];
 const DETAIL_FIELDS = ["alignment", "age", "height", "weight", "eyes", "skin", "hair", "faith", "appearance", "personality", "ideals", "bonds", "flaws", "backstory", "allies", "notes", "player"];
 const MOD_TARGETS_RE = /^(ac|hp|initiative|speed|attack|damage|spellDc|spellAttack|check|save|passive\.perception|save\.(str|dex|con|int|wis|cha|hon|san)|skill\.[a-z ]{3,20}|ability\.(str|dex|con|int|wis|cha|hon|san))$/;
+/** The value of a Mode: the name of an option as `slug` writes it. */
+const MODE_RE = /^[a-z0-9-]{1,60}$/;
 const NOTE_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 // Titles and dates take no control characters and no bidirectional overrides. Text may also have tabs and line breaks.
 const NOTE_LINE_BAD_RE = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
@@ -528,6 +531,12 @@ export function validateState (s, owner = null) {
 			if (k.length > 200 || isInherited(k)) continue;
 			out.resourcesUsed[k] = int(v, 0, 999, `state.resourcesUsed.${k}`);
 		}
+	}
+	// What the player picked for features such as an armor model (shared/engine/modes.js). Only a character with a pick gets the field.
+	if (isObj(st.modes)) {
+		const modes = Object.entries(st.modes).filter(([k, v]) => k && k.length <= 200 && !isInherited(k) && typeof v === "string" && MODE_RE.test(v));
+		if (modes.length > LIMITS.modes) throw new ValidationError("too many modes", "state.modes");
+		if (modes.length) out.modes = Object.fromEntries(modes);
 	}
 	if (Array.isArray(st.conditions)) {
 		if (st.conditions.length > LIMITS.conditions) throw new ValidationError("too many conditions", "state.conditions");

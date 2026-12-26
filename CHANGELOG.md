@@ -17,6 +17,7 @@
 - The DM can save the end of a fight as a note.
 - A deleted character or party stays in the trash for 30 days.
 - You can print the spells of a character as cards.
+- An armorer picks the armor model on the sheet.
 
 **Added**
 
@@ -40,6 +41,7 @@
 - A deleted character goes to the trash. The line "Deleted characters" at the end of the page "Roster" opens the list, with "Restore" and "Delete for good". The list says when each character goes away. After 30 days, the app deletes it for good. Only the owner sees the trash, and it has the last 50 characters. A restored character is in no party. No backup has the trash. "Discard" in the guided steps deletes at once.
 - A deleted party goes to the trash too, on the page "Parties". Only its DM sees it there. A restored party has its settings, notes, clocks, encounters, loot and treasury, but no members, no running fight and no dice log. It has a new invite code, and in the static edition and in the hosted edition a new invite link. The old one does not work.
 - The print view has a choice between "Sheet" and "Spell cards". A card has the size of a trading card (63 x 88 mm). Nine of them are on a page of A4 or Letter, with thin lines to cut along. At the start, the prepared spells and the spells that are always ready are chosen. You add spells of the spellbook or take spells away, and the page says how many cards and pages this gives. A long text goes on to more cards, with "1/2" and "2/2" beside the name. The app does not store the choice.
+- The tab "Features" of an armorer has a list with the models of the armor. The sheet has the speed, the counters and the actions of the model in the list, and not those of the other ones. You can change it at any time, and the dialog of a short or a long rest also has the list. The spent uses of a model stay until the rest that gives them back. Without a model, the sheet is as before.
 
 **Changed**
 
@@ -90,6 +92,7 @@
 - The sheet of a Psi Warrior and of a Soulknife with the 2024 rules counts the Psionic Energy Dice. The features that expend a die show this counter too.
 - When the data has the base item of a magic item but not its magic form, the note names the magic form, for example "+1 weapon". Before, it named the base item, which exists.
 - In the guided steps, each choice behind a feat or an option from the DM stands in the part "From your DM", also when another feat gives it. Such a choice behind a feat of a species stands in the step of the species.
+- A long rest also gives back the spent spell points of a party with this variant. Before, the dialog named them, but they stayed spent.
 
 ## 0.8.0 (2026-12-26)
 

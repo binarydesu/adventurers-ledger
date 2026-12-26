@@ -16,12 +16,13 @@ function fieldLabel (t, {field, lost, value}, {idx, result}) {
 	if (key === null || group === "choices" || group === "pools") return label;
 	const entry = value || lost;
 	const resource = group === "state.resourcesUsed" ? result?.sheet.resources.find(r => r.id === key) : null;
+	const mode = group === "state.modes" ? result?.sheet.modes?.find(m => m.id === key) : null;
 	const name = group === "details" ? t(`details.${key}`)
 		: group === "state.scoreChange" ? t(`ability.${key}`)
 		: group === "currency" ? key.toUpperCase()
 			: group === "state.slotsUsed" ? t("conflict.slotLevel", {n: Number(key) + 1})
 				: group === "state.conditions" ? idx?.conditions?.get?.(key)?.name || nameOfKey(key)
-					: resource?.name || entry?.custom?.name || entry?.name || entry?.title || (entry?.ref || entry?.variant ? nameOfKey(entry.ref || entry.variant) : null);
+					: resource?.name || mode?.name || entry?.custom?.name || entry?.name || entry?.title || (entry?.ref || entry?.variant ? nameOfKey(entry.ref || entry.variant) : null);
 	return name ? `${label}: ${name}` : label;
 }
 

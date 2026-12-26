@@ -15,7 +15,7 @@ const WHOLE = [
 /** Each key is a field. The spell slots are an array, and each index is a key. */
 const MAPS = [
 	"subclasses", "choices", "pools", "copiedSpells", "details", "currency",
-	"state.hitDiceUsed", "state.slotsUsed", "state.resourcesUsed", "state.companionHp", "state.scoreChange",
+	"state.hitDiceUsed", "state.slotsUsed", "state.resourcesUsed", "state.companionHp", "state.scoreChange", "state.modes",
 ];
 /** Lists of objects with an id. Each entry is a field. */
 const LISTS = ["inventory", "customModifiers", "customDefenses", "customResources", "effects", "companions", "journal", "state.concentrationChecks"];

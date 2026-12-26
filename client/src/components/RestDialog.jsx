@@ -3,9 +3,11 @@
 import {useRef, useState} from "react";
 import {useT} from "../i18n/index.js";
 import {Modal, DieIcon} from "./ui.jsx";
+import {ModeField} from "./Modes.jsx";
 import {spellLevelLabel, fmtMod} from "../lib/format.js";
 import {restState, restChanges, hitDieHeal, newDaysOf} from "@shared/engine/rest.js";
 import {dayAmount, dayRolls, usesLeft} from "@shared/engine/counters.js";
+import {setMode} from "@shared/engine/modes.js";
 
 /** How long a rest takes in a party with a variant for the rests, or null. The standard length needs no text. */
 export const restTime = (t, kind, rests) => (rests ? t(`rest.time.${rests}.${kind}`) : null);
@@ -20,7 +22,9 @@ function changeText (t, change, idx) {
 export function RestDialog ({kind, rests, char, sheet, idx, roll, onTake, onClose}) {
 	const t = useT();
 	const [dice, setDice] = useState([]); // the hit dice rolled in this dialog: {id, die, total}
+	const [picks, setPicks] = useState({}); // the Modes that the player changed in this dialog: id -> value
 	const [busy, setBusy] = useState(false);
+	const modes = (sheet.modes || []).filter(m => m.rests.includes(kind));
 	// A new day comes with most long rests. A standard short rest has none.
 	const newDays = newDaysOf(kind, rests);
 	const [newDay, setNewDay] = useState(Boolean(newDays?.usual));
@@ -47,8 +51,13 @@ export function RestDialog ({kind, rests, char, sheet, idx, roll, onTake, onClos
 		if (entry) setDice(list => [...list, {id: entry.id, die, total: hitDieHeal(entry.result.total, char.ruleset)}]);
 	};
 
+	const finish = next => {
+		for (const [id, value] of Object.entries(picks)) setMode(next, id, value);
+		onTake(next);
+	};
+
 	const take = async () => {
-		if (!rolls.length) return onTake(after);
+		if (!rolls.length) return finish(after);
 		setBusy(true);
 		const regained = {};
 		for (const r of rolls) {
@@ -58,7 +67,7 @@ export function RestDialog ({kind, rests, char, sheet, idx, roll, onTake, onClos
 			regained[r.id] = Math.max(0, entry.result.total);
 		}
 		setBusy(false);
-		return onTake(restState(latest.current, sheet, kind, {...rules, regained}));
+		return finish(restState(latest.current, sheet, kind, {...rules, regained}));
 	};
 
 	return <Modal title={t(`rest.title.${kind}`)} onClose={() => !busy && onClose()} footer={<>
@@ -88,6 +97,10 @@ export function RestDialog ({kind, rests, char, sheet, idx, roll, onTake, onClos
 				{changes.map((c, i) => <li key={i}>{changeText(t, c, idx)}</li>)}
 				{rolls.map(r => <li key={r.id}>{t("rest.change.rolled", {name: r.name, amount: dayAmount(r, days), left: usesLeft(state, r), max: r.max})}</li>)}
 			</ul> : <p className="muted" data-testid="rest-changes">{t("rest.nothing")}</p>}
+			{modes.length ? <>
+				<h4 className="section-title">{t("rest.modes")}</h4>
+				{modes.map(m => <ModeField key={m.id} mode={m} value={Object.hasOwn(picks, m.id) ? picks[m.id] : m.value} onPick={value => setPicks({...picks, [m.id]: value})} />)}
+			</> : null}
 		</div>
 	</Modal>;
 }
