@@ -1705,7 +1705,7 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .npc-skill > .field-error { grid-column: 1 / -1; margin: 2px 0 0; }
 .npc-add-skill { max-width: 220px; }
 .npc-entries { margin: 0 0 8px; }
-.npc-entries > .npc-entry { display: block; padding: 0; border: 1px solid var(--c-border-row); border-radius: 4px; margin-bottom: 4px; }
+.npc-entries > li.npc-entry { display: block; padding: 0; border: 1px solid var(--c-border-row); border-radius: 4px; margin-bottom: 4px; }
 .npc-entry__head { display: block; width: 100%; min-height: 32px; padding: 5px 8px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .npc-entry__head[aria-expanded="true"] { white-space: normal; overflow-wrap: anywhere; }
 .npc-entry__body { padding: 4px 8px 8px; }
