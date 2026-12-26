@@ -360,7 +360,15 @@ function AbilitiesStep ({ctx}) {
 }
 
 /** `own` has the tools that the player chose before (see `toolPicks`). */
-function EquipmentLines ({source, sel, setSel, label, own, step}) {
+/** The options that show, as {grant, key}, where the player must name an item and did not. */
+function emptyPicks (idx, source, sel, own) {
+	return equipmentLines(source).flatMap(line => {
+		const oi = line.options.length === 1 ? 0 : (sel.lines[line.id] ?? 0);
+		return (line.options[oi]?.grants || []).map((grant, gi) => ({grant, key: `${line.id}:${oi}:${gi}`}));
+	}).filter(({grant, key}) => grant.equipmentTypes && !(sel.picks[key] ?? own[key]?.item) && grantChoices(idx, sel.ruleset, grant).length);
+}
+
+function EquipmentLines ({source, sel, setSel, label, own, step, empty}) {
 	const t = useT();
 	const {idx} = useApp();
 	const lines = equipmentLines(source);
@@ -382,10 +390,11 @@ function EquipmentLines ({source, sel, setSel, label, own, step}) {
 					const labels = names.map((name, n) => (names.indexOf(name) === names.lastIndexOf(name) ? name : `${name} (${sourceText(idx, getAnyItem(idx, choices[n]).source)})`));
 					if (g.equipmentTypes) {
 						const type = g.equipmentTypes.map(x => t(`equip.type.${x}`, {fallback: humanizeEquipmentType(x)})).join(t("builder.orItem"));
-						return <li key={gi}>{count}<select aria-label={type} value={sel.picks[k] ?? own[k]?.item ?? ""} onChange={e => setSel({...sel, picks: {...sel.picks, [k]: e.target.value}})}>
+						const isOpen = empty.some(e => e.key === k);
+						return <li key={gi} data-open={isOpen ? "true" : undefined}>{count}<select aria-label={type} value={sel.picks[k] ?? own[k]?.item ?? ""} onChange={e => setSel({...sel, picks: {...sel.picks, [k]: e.target.value}})}>
 							<option value="">{t("builder.pickItem")} ({type}){choices.length ? "" : ` – ${t("builder.noItemOfType")}`}</option>
 							{choices.map((c, n) => <option key={c} value={c}>{labels[n]}</option>)}
-						</select></li>;
+						</select>{isOpen ? <> <span className="tag tag-open">{t("choice.openTag")}</span></> : null}</li>;
 					}
 					if (choices.length) {
 						// An item group such as "Druidic Focus": pick the item (the first one by default).
@@ -417,6 +426,30 @@ function EquipmentStep ({ctx}) {
 	const [selBg, setSelBg] = useState({lines: {}, picks: {}, ruleset: char.ruleset});
 	const ownCls = toolPicks(idx, char.ruleset, cls?.startingEquipment, result.choices, "class");
 	const ownBg = toolPicks(idx, char.ruleset, bg?.startingEquipment, result.choices, "background");
+	const missing = equipmentMissing(char, idx);
+	const emptyCls = missing ? emptyPicks(idx, cls?.startingEquipment, selCls, ownCls) : [];
+	const emptyBg = missing ? emptyPicks(idx, bg?.startingEquipment, selBg, ownBg) : [];
+	const add = () => {
+		// Lines with several options use option A unless the player picked another one.
+		// The tools of the character stand in the fields already, so they count without a click.
+		const itemsOf = (own, all) => Object.fromEntries(Object.entries(own).filter(([, p]) => all || p.fixed).map(([k, p]) => [k, p.item]));
+		const withDefaults = (src, sel, own) => ({picks: {...itemsOf(own, true), ...sel.picks, ...itemsOf(own, false)}, lines: Object.fromEntries(equipmentLines(src).map(l => [l.id, sel.lines[l.id] ?? 0]))});
+		const parts = [[cls, selCls, ownCls], [bg, selBg, ownBg]].filter(([source]) => source?.startingEquipment).map(([source, sel, own]) => [source.startingEquipment, withDefaults(source.startingEquipment, sel, own)]);
+		const out = replaceStartingEquipment(char, idx, parts);
+		if (out.error) return toast(t("builder.equipmentSpent"), "error");
+		update(out.char);
+		toast(t("builder.equipmentApplied"), "success");
+	};
+	// Until the equipment is there, the bar of the page has the button for it.
+	const latest = useRef(null);
+	latest.current = add;
+	const {onMark} = ctx;
+	const isOpen = emptyCls.length + emptyBg.length > 0;
+	useEffect(() => {
+		if (!missing) return undefined;
+		onMark({equipment: true, open: isOpen, select: () => latest.current()});
+		return () => onMark(null);
+	}, [onMark, missing, isOpen]);
 	return <>
 		<p className="small muted">{t("builder.inventoryHint")}</p>
 		{packages.length ? <div className="field" style={{maxWidth: 420}}>
@@ -426,21 +459,11 @@ function EquipmentStep ({ctx}) {
 				{packages.map(b => <option key={entKey(b.name, b.source)} value={entKey(b.name, b.source)}>{b.name} ({sourceText(idx, b.source)})</option>)}
 			</select>
 		</div> : null}
-		{cls?.startingEquipment ? <EquipmentLines source={cls.startingEquipment} sel={selCls} setSel={setSelCls} label={cls.name} own={ownCls} step="class" /> : null}
-		{bg?.startingEquipment ? <EquipmentLines source={bg.startingEquipment} sel={selBg} setSel={setSelBg} label={bg.name} own={ownBg} step="background" /> : null}
-		{equipmentMissing(char, idx) ? <p className="small"><span className="tag tag-open">{t("choice.openTag")}</span> {t("builder.equipmentNotAdded")}</p> : null}
-		<div className="row" data-open={equipmentMissing(char, idx) ? "true" : "false"}>
-			<button className="btn btn-primary" onClick={() => {
-				// Lines with several options use option A unless the player picked another one.
-				// The tools of the character stand in the fields already, so they count without a click.
-				const itemsOf = (own, all) => Object.fromEntries(Object.entries(own).filter(([, p]) => all || p.fixed).map(([k, p]) => [k, p.item]));
-				const withDefaults = (src, sel, own) => ({picks: {...itemsOf(own, true), ...sel.picks, ...itemsOf(own, false)}, lines: Object.fromEntries(equipmentLines(src).map(l => [l.id, sel.lines[l.id] ?? 0]))});
-				const parts = [[cls, selCls, ownCls], [bg, selBg, ownBg]].filter(([source]) => source?.startingEquipment).map(([source, sel, own]) => [source.startingEquipment, withDefaults(source.startingEquipment, sel, own)]);
-				const out = replaceStartingEquipment(char, idx, parts);
-				if (out.error) return toast(t("builder.equipmentSpent"), "error");
-				update(out.char);
-				toast(t("builder.equipmentApplied"), "success");
-			}}>{t(char.startingGear ? "builder.equipmentReplace" : "builder.applyEquipment")}</button>
+		{cls?.startingEquipment ? <EquipmentLines source={cls.startingEquipment} sel={selCls} setSel={setSelCls} label={cls.name} own={ownCls} step="class" empty={emptyCls} /> : null}
+		{bg?.startingEquipment ? <EquipmentLines source={bg.startingEquipment} sel={selBg} setSel={setSelBg} label={bg.name} own={ownBg} step="background" empty={emptyBg} /> : null}
+		{missing ? <p className="small"><span className="tag tag-open">{t("choice.openTag")}</span> {t("builder.equipmentNotAdded")}</p> : null}
+		<div className="row" data-open={missing ? "true" : "false"}>
+			{missing ? null : <button type="button" className="btn" onClick={add}>{t(char.startingGear ? "builder.equipmentReplace" : "builder.applyEquipment")}</button>}
 			<span className="muted small" data-testid="equipment-count">{(char.inventory || []).length} items</span>
 		</div>
 		{ctx.canShop ? <div className="mt"><ShopPanel char={char} update={update} policy={ctx.policy} /></div> : null}
@@ -561,8 +584,9 @@ export function BuilderPage ({id, step: rawStep}) {
 	useEffect(() => setNudged(null), [step]);
 	const [sources, setSources] = useState(false);
 	const [discarding, setDiscarding] = useState(false);
-	const justSelected = useRef(false);
-	// The entry that the player looks at in the list of a step, but did not select, see ListDetail.
+	const acted = useRef(false);
+	// What the bar offers in the place of "Next": to select the entry that the list shows, see ListDetail, or to add
+	// the equipment: {equipment, open, select}.
 	const [marked, setMarked] = useState(null);
 	const opts = useMemo(() => (C.char && idx ? availableOptions(idx, C.char.ruleset, C.policy) : null), [C.char?.ruleset, C.policy, idx]);
 	if (C.error) return <div className="alert alert-danger">{C.error}</div>;
@@ -611,7 +635,7 @@ export function BuilderPage ({id, step: rawStep}) {
 						? <button type="button" className="btn btn-sm btn-open" title={t("builder.openJumpHelp")} onClick={jumpToOpen}>{t("builder.openJump", {n: counts[step]})}</button>
 						: <span>{t("builder.stepOf", {n: ix + 1, total: STEPS.length})}</span>}
 					{/* A click in the list only shows an entry. So the way to select it is always in view, also below a long text. */}
-					{marked ? <span className="action-bar__hint" data-testid="not-selected"><span>{t("builder.notSelected", {name: marked.name})}</span>
+					{marked ? <span className="action-bar__hint" data-testid="not-selected"><span>{marked.equipment ? t(marked.open && nudged === step ? "builder.equipmentPick" : "builder.equipmentNone") : t("builder.notSelected", {name: marked.name})}</span>
 						{marked.compare ? <button type="button" className="btn" aria-haspopup="dialog" onClick={marked.compare}>{t("compare.button")}</button> : null}
 						{marked.keep ? <button type="button" className="btn action-bar__keep" onClick={marked.keep.click}>{t("builder.keep", {name: marked.keep.name})}</button> : null}</span>
 						: nudged === step && counts[step] ? <span className="action-bar__hint">{t("builder.stillOpen")}</span> : null}
@@ -619,11 +643,17 @@ export function BuilderPage ({id, step: rawStep}) {
 				{/* After a change on an earlier step, "Finish" skips the other steps. Open decisions lead to the review step, which lists them. */}
 				{step !== "review" ? <button className="btn" title={t("builder.finishHelp")} onClick={() => navigate(open(C.result).length || counts.equipment ? `/c/${id}/build/review` : `/c/${id}/sheet`)}>{t("builder.finish")}</button> : null}
 				{ix < STEPS.length - 1
-					// While the list shows an entry that is not selected, "Select" has the place of "Next".
+					// While the list shows an entry that is not selected, "Select" has the place of "Next". Before the
+					// equipment is there, its button has this place.
 					? <button type="button" className="btn btn-primary action-bar__next" onClick={e => {
-						// The second click of a double click on "Select" does not go to the next step.
-						if (e.detail > 1 && justSelected.current) return;
-						justSelected.current = Boolean(marked);
+						// The second click of a double click on such a button does nothing more.
+						if (e.detail > 1 && acted.current) return;
+						acted.current = Boolean(marked);
+						// An item that the player did not name would be left out, so the first click shows its field.
+						if (marked?.open && nudged !== step && jumpToOpen()) {
+							setNudged(step);
+							return;
+						}
 						if (marked) {
 							marked.select();
 							setNudged(null);
@@ -634,7 +664,7 @@ export function BuilderPage ({id, step: rawStep}) {
 							return;
 						}
 						navigate(`/c/${id}/build/${STEPS[ix + 1]}`);
-					}}>{marked ? t("builder.selectNow", {name: marked.name}) : <>{t("common.next")} {"→"}</>}</button>
+					}}>{marked ? marked.equipment ? t("builder.applyEquipment") : t("builder.selectNow", {name: marked.name}) : <>{t("common.next")} {"→"}</>}</button>
 					: <button className="btn btn-primary" onClick={() => navigate(`/c/${id}/sheet`)}>{t("builder.toSheet")}</button>}
 			</div>
 		</div>

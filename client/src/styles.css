@@ -936,6 +936,7 @@ input[aria-invalid="true"] { border-color: var(--c-danger); }
 	/* Four buttons fit on one line of a very narrow phone. */
 	.action-bar { flex-wrap: wrap; gap: 6px; }
 	.action-bar .btn { padding: 6px 9px; }
+	.action-bar .action-bar__next { margin-left: auto; }
 }
 @media (max-width: 480px) {
 	.ability-grid { grid-template-columns: repeat(2, 1fr); }
