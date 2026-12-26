@@ -52,6 +52,7 @@
 - A tortle has the armor class of its shell in any armor, and a shield counts. The app says so when the rules do not let the tortle wear the armor.
 - A simic hybrid chooses its animal enhancement at level 1 and at level 5, and the sheet has the speeds and the armor class of the choice. A taunka has its bonus to the armor class.
 - A player can take an option more than once from the same list when its text allows it, for example the invocation "Agonizing Blast" for a second cantrip.
+- The sheet of a Psi Warrior and of a Soulknife with the 2024 rules counts the Psionic Energy Dice. The features that expend a die show this counter too.
 
 ## 0.8.0 (2026-12-26)
 
