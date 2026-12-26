@@ -110,6 +110,8 @@ text, not a formula. `spent` is the number of spent uses, from 0 to the maximum.
 | Never by itself | An empty list |
 
 - The counter of a feature goes to the item of this feature.
+- The first feature of a subclass names other features in its text. Such a feature has an item of its own only when it
+  has a counter that fits no other item. The other ones are only in the text.
 - A counter without an item of its own, such as a class table column or an own counter of the player, goes to the
   feature with the same name. "Rages" goes to "Rage". The origin of the counter must fit the type of the item. An own
   counter fits each type.
@@ -196,8 +198,9 @@ The report lists names without a match, for class, subclass, species, background
 - Spells that only an item gives. The item itself is in the export.
 - Advancement of classes, subclasses and species. Hit points are one number.
 - Tool proficiencies, bastions, favorites, group and vehicle actors, conditions, concentration.
-- Counters that have no feature item in the file, for example those of the first feature of a subclass. An import then
-  starts with no spent uses for them.
+- Counters that fit no item in the file, for example the free use of a spell that the character also casts with slots,
+  when the feature behind it has no item. An import then starts with no spent uses for them.
+- Items for features without a counter that only the text of another feature names.
 - Ability score increases of a file without the flag. Foundry stores the final score.
   The importer keeps it as the base score. The decisions for increases stay open, and the report says so.
 - A bonus to the initiative of a file without the flag. The importer cannot tell whether a feat gave it.

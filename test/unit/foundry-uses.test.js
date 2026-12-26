@@ -7,10 +7,13 @@ import {evaluate} from "../../shared/engine/evaluate.js";
 import {randomCharacter} from "../../shared/engine/random-character.js";
 import {exportFoundryActor, FOUNDRY_FLAG} from "../../shared/foundry.js";
 import {importFoundryActor} from "../../shared/foundry-import.js";
+import {createIndex} from "../../shared/engine/data-index.js";
 
-let idx;
+let idx, bundle;
 before(async () => {
-	({idx} = await fixtureIndex());
+	const fixture = await fixtureIndex();
+	({idx} = fixture);
+	bundle = fixture.res.json;
 });
 
 const SECOND_WIND = "res:fighter|tst:second-wind";
@@ -109,6 +112,41 @@ test("round trip: the free uses of a spell are at the spell, unless the characte
 	// Foundry spends a use of the item at each cast, so a prepared spell gets none.
 	const prepared = exportJson(c, res => res.sheet.spellcasting.classes[0].alwaysPrepared.push("veil|tst"));
 	assert.equal(itemOf(prepared, "Veil", "spell").system.uses, undefined);
+});
+
+/** The file of a level 5 fighter whose subclass "Oak" names the features `parts`, and what the import makes of it. */
+function oakFile (parts, {used = [], more = {}} = {}) {
+	const ref = f => ({type: "refSubclassFeature", subclassFeature: `${f.name}|Fighter|TST|Oak|HB|3`});
+	const sub = {source: "HB", className: "Fighter", classSource: "TST", subclassShortName: "Oak", subclassSource: "HB", level: 3};
+	const all = JSON.parse(bundle);
+	all.subclass.push({name: "Oak", shortName: "Oak", source: "HB", className: "Fighter", classSource: "TST", subclassFeatures: ["Oak|Fighter|TST|Oak|HB|3"]});
+	all.subclassFeature.push({...sub, name: "Oak", entries: ["The start.", ...parts.map(ref)]}, ...parts.map(f => ({...sub, ...f})));
+	const own = createIndex(all);
+	const char = fighter({}, {subclasses: {"fighter|tst": "fighter|tst|oak|hb"}, ...more});
+	const {resources} = evaluate(char, own).sheet;
+	char.state.resourcesUsed = Object.fromEntries(resources.filter(r => used.includes(r.name)).map(r => [r.id, 1]));
+	const actor = JSON.parse(JSON.stringify(exportFoundryActor(char, evaluate(char, own), own)));
+	return {actor, resources, used: char.state.resourcesUsed, back: importFoundryActor(actor, own).char.state.resourcesUsed};
+}
+const ONCE = "Once you use this feature, you can't use it again until you finish a long rest.";
+
+test("round trip: the counter of a feature that only another feature names has an item", () => {
+	const {actor, used, back} = oakFile([{name: "Leaf Storm", entries: [ONCE]}, {name: "Bark", entries: ["No uses."]}], {used: ["Leaf Storm", "Second Wind"]});
+	assert.deepEqual(itemOf(actor, "Leaf Storm").system.uses, {max: "1", spent: 1, recovery: [{period: "lr", type: "recoverAll"}]});
+	assert.deepEqual(itemOf(actor, "Leaf Storm").system.type, {value: "subclass", subtype: ""});
+	assert.equal(Object.keys(used).length, 2);
+	assert.deepEqual(back, used);
+	// A feature without a counter has no item, and no counter is there twice.
+	assert.equal(itemOf(actor, "Bark"), undefined);
+	assert.equal(actor.items.filter(i => i.name === "Leaf Storm").length, 1);
+	assert.deepEqual(withUses(actor), ["Action Surge", "Leaf Storm", "Second Wind"]);
+});
+
+test("export: a counter stays at the feature of the list when a named feature has the same name", () => {
+	const {actor, resources, used, back} = oakFile([{name: "Second Wind", entries: ["More of it."]}], {used: ["Second Wind"]});
+	assert.equal(resources.filter(r => r.name === "Second Wind").length, 1);
+	assert.deepEqual(actor.items.filter(i => i.name === "Second Wind").map(i => [i.system.type.value, i.system.uses.spent]), [["class", 1]]);
+	assert.deepEqual(back, used);
 });
 
 test("round trip: own counters with the name of a feature come back", () => {

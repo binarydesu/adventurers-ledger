@@ -1,6 +1,6 @@
 # Counters of the first features of a subclass have no item in the export (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -38,3 +38,9 @@ counter at the item of the subclass if Foundry reads uses there.
 
 - This finding comes from the work on the tickets of `.scratch/foundry-export/`.
 - Another example: "Telekinetic Movement" of the Psi Warrior.
+
+2026-12-26:
+
+- The export gives the hidden feature an item when it has a counter. Foundry reads no uses at an item of the type `subclass` (`module/data/item/subclass.mjs` has no such field).
+- The hidden features come after all other items, so a counter goes to one of them only when nothing else fits. The import uses the same rule and needed no change.
+- 500 random characters with real data: before, 1354 of 1515 counters had an item. Now all but 2 have one, and each of them comes back. The 2 are free spells of a species that the character also casts with slots.
