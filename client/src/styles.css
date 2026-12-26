@@ -194,6 +194,9 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .picture__open img { display: block; max-width: 100%; border-radius: 4px; }
 .picture--large .picture__open { margin: 0 auto; }
 .picture--large .picture__open img { max-height: min(52vh, 460px); margin: 0 auto; }
+/* With more than one picture, each has the same room. So the page does not move when the picture changes. */
+.picture--many .picture__open { width: 100%; aspect-ratio: 4 / 3; max-height: min(52vh, 460px); }
+.picture--many .picture__open img { width: 100%; height: 100%; max-height: none; object-fit: scale-down; }
 .picture--large figcaption { text-align: center; }
 .picture--small .picture__open img { max-height: 180px; }
 .picture--card { margin: 0; flex: none; width: 220px; }
@@ -217,6 +220,7 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .compare td + td { border-left: 1px solid var(--c-border-row); }
 .compare__label th { padding: 3px 6px; background: var(--c-stripe); text-align: left; font-size: 12px; color: var(--c-muted); }
 .compare .picture__open img { max-height: 300px; }
+.compare .picture--many .picture__open { max-height: 300px; }
 .compare .picture__more button { flex: 0 1 64px; min-width: 0; }
 .compare .picture__more img { width: 100%; height: auto; aspect-ratio: 1; }
 .ld__older { flex-basis: 100%; }
@@ -903,6 +907,8 @@ input[aria-invalid="true"] { border-color: var(--c-danger); }
 .action-bar { position: sticky; bottom: 0; z-index: 15; display: flex; gap: 8px; align-items: center; padding: 8px 10px; margin-top: 12px; background: var(--c-bg); border: 1px solid var(--c-border); border-radius: 4px 4px 0 0; box-shadow: 0 -2px 6px rgb(0 0 0 / 12%); }
 .action-bar .btn { min-height: 40px; padding: 6px 16px; font-size: 14px; }
 .action-bar__status { flex: 1; text-align: center; font-size: 13px; color: var(--c-muted); }
+/* "Select" with a long name becomes shorter before it makes another line. */
+.action-bar .action-bar__next { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- Touch and small screens ---------- */
 @media (pointer: coarse) {
@@ -1048,10 +1054,11 @@ html.night .school--I { color: #5ab0ff; } html.night .school--N { color: #b982ff
 	/* A hint gets its own line above the buttons. */
 	.action-bar:has(.action-bar__hint) { flex-wrap: wrap; justify-content: space-between; }
 	.action-bar__status:has(.action-bar__hint) { order: -1; flex-basis: 100%; }
-	/* The text stands above its two buttons, so a long name does not make a third line. */
+	/* The text and "Compare" are on one line. With "Keep" too, the text stands above the two buttons. */
 	.action-bar__hint:has(.btn) { width: 100%; gap: 4px 8px; }
-	.action-bar__hint:has(.btn) > span { flex-basis: 100%; }
-	.action-bar__hint > .btn-primary { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.action-bar__hint:has(.btn) > span { flex: 1 1 0; min-width: 0; text-align: left; }
+	.action-bar__hint:has(.action-bar__keep) > span { flex-basis: 100%; text-align: center; }
+	.action-bar__hint > .action-bar__keep { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.sheet-head { flex-wrap: wrap; }
 	.ld__list { max-height: 50vh; }
 	.flist__table-wrap, .flist__detail { max-height: 55vh; }

@@ -320,6 +320,14 @@ test("species: one decision for the variant, large pictures, and a comparison", 
 	await list.getByRole("option", {name: /Forkling/}).click();
 	await expect(p.locator(".ld__detail .picture--large .picture__open img")).toBeVisible();
 	await expect(p.locator(".picture__more button")).toHaveCount(2);
+	// Pictures of different shapes have the same room, so a change of the picture does not move the page.
+	const room = p.locator(".ld__detail .picture--large .picture__open");
+	const before = await room.boundingBox();
+	expect(before.height).toBeGreaterThan(150);
+	await p.route("**/Forkling2.png*", route => route.fulfill({contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="120"/>'}));
+	await p.getByRole("button", {name: "Picture 2", exact: true}).click();
+	await expect.poll(() => room.locator("img").evaluate(img => img.getAttribute("src"))).toContain("Forkling2");
+	expect(await room.boundingBox()).toEqual(before);
 	await p.getByRole("button", {name: "Show the picture in full size: Forkling"}).click();
 	await expect(p.getByRole("dialog", {name: "Forkling"}).locator("img")).toBeVisible();
 	await p.keyboard.press("Escape");
@@ -1271,14 +1279,25 @@ test("guided builder shows steps and open decisions", async () => {
 	const next = page.locator(".action-bar").getByRole("button", {name: /Next/});
 	await listRow("Wizard").click();
 	// The bar says at once that a click in the list only shows the class, and it has the button to select it.
-	await expect(page.getByTestId("not-selected")).toHaveText("Wizard is not selected yet.CompareSelect Wizard");
+	await expect(page.getByTestId("not-selected")).toHaveText("Wizard is not selected yet.Compare");
 	await expect(page.locator(".btn-open")).toHaveCount(0);
-	await next.click();
-	await expect(page.getByTestId("not-selected")).toContainText("Click Next again to go on without it.");
-	await expect(page).toHaveURL(/build\/class/);
-	await page.getByRole("button", {name: "Select Wizard"}).click();
+	// "Select" has the place of "Next". A double click selects, and does not go on.
+	const select = page.locator(".action-bar").getByRole("button", {name: "Select Wizard"});
+	await expect(next).toHaveCount(0);
+	await select.dblclick();
 	await expect(page.locator(".builder > .preview")).toContainText("Wizard 1");
 	await expect(page.getByTestId("not-selected")).toHaveCount(0);
+	await expect(next).toBeVisible();
+	await expect(page.locator(".action-bar__hint")).toHaveCount(0);
+	// With a selected class, "Keep" closes the list, and "Next" is there again.
+	await page.getByRole("button", {name: "Change", exact: true}).click();
+	await listRow("Brawler").click();
+	await expect(next).toHaveCount(0);
+	await page.locator(".action-bar").getByRole("button", {name: "Keep Wizard"}).click();
+	await expect(page.locator(".chosen-summary")).toContainText("Wizard");
+	await expect(next).toBeVisible();
+	await expect(page.locator(".builder > .preview")).toContainText("Wizard 1");
+	await expect(page).toHaveURL(/build\/class/);
 	// The skills of the class are still open, so "Next" shows them first.
 	await next.click();
 	await expect(page.locator(".action-bar__hint")).toContainText("Decisions are still open");
@@ -1405,7 +1424,7 @@ test("builder: after a pick the list folds away, and open decisions are easy to 
 	await list.focus();
 	await page.keyboard.press("End");
 	await expect(list.locator("[role=option]").last()).toHaveAttribute("aria-selected", "true");
-	await page.getByRole("button", {name: "Keep Fighter"}).click();
+	await page.getByRole("button", {name: "Keep Fighter"}).first().click();
 	await expect(page.locator(".chosen-summary")).toBeVisible();
 });
 

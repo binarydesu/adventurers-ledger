@@ -585,7 +585,6 @@ export default {
 	"builder.openJumpHelp": "Go to the first open decision of this step",
 	"builder.gearOpen": "the starting equipment is not added",
 	"builder.notSelected": "{name} is not selected yet.",
-	"builder.notSelectedNext": "{name} is not selected yet. Click Next again to go on without it.",
 	"builder.selectNow": "Select {name}",
 	"builder.stillOpen": "Decisions are still open on this step (marked in orange). Click Next again to go on anyway.",
 	"builder.reskinOf": "variant of {name}",

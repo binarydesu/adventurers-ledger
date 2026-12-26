@@ -12,10 +12,11 @@ import {cryptoRandInt} from "@shared/dice.js";
  * renderDetail(item) -> element; chosenKey highlights the chosen item; onChoose(key)
  * entityOf(key) -> {kind, entity} for the window that compares entries side by side.
  * A list with `older` entries hides them behind a check box.
- * `onMark` gets {name, select, compare} while the shown entry is not the chosen one, and null otherwise. The page has the
+ * `onMark` gets {name, select, compare, keep} while the shown entry is not the chosen one, and null otherwise. `keep` is
+ * {name, click} of the entry that is chosen, or null when nothing is chosen: `onKeep` closes the list. The page has the
  * buttons for them in its bar, so that they are in view also below a long text.
  */
-export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, emptyText, listLabel, entityOf, onMark}) {
+export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, emptyText, listLabel, entityOf, onMark, onKeep}) {
 	const t = useT();
 	const uid = useId();
 	const rowsRef = useRef(null);
@@ -38,16 +39,17 @@ export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, 
 		return items.filter(i => (!needle || i.name.toLowerCase().includes(needle)) && rowMatches(i, f.state, f.modes, f.combine) && (withOlder || !i.older || i.key === chosenKey));
 	}, [items, q, f.state, f.modes, f.combine, withOlder, chosenKey]);
 	const current = items.find(i => i.key === sel) || items.find(i => i.key === chosenKey) || null;
-	const latest = useRef(choose);
-	latest.current = choose;
+	const latest = useRef(null);
+	latest.current = {choose, onKeep};
 	const canCompare = items.length > 1;
 	const markedKey = current && !current.disabled && current.key !== chosenKey ? current.key : null;
 	const markedName = markedKey == null ? "" : current.name;
+	const chosenName = items.find(i => i.key === chosenKey)?.name;
 	useEffect(() => {
 		if (markedKey == null) return undefined;
-		onMark({name: markedName, select: () => latest.current(markedKey), compare: canCompare ? () => setComparing(true) : null});
+		onMark({name: markedName, select: () => latest.current.choose(markedKey), compare: canCompare ? () => setComparing(true) : null, keep: chosenName ? {name: chosenName, click: () => latest.current.onKeep()} : null});
 		return () => onMark(null);
-	}, [onMark, markedKey, markedName, canCompare]);
+	}, [onMark, markedKey, markedName, canCompare, chosenName]);
 	return <div className="ld" data-open={!chosenKey ? "true" : undefined}>
 		<div className="ld__list">
 			<div className="ld__filters">
