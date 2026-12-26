@@ -16,7 +16,7 @@ import {PartyNotes} from "./PartyNotes.jsx";
 import {useClocks} from "../lib/clocks.js";
 import {ClockRow} from "../components/Clocks.jsx";
 import {isRunning} from "@shared/initiative.js";
-import {Spinner, Confirm, DieIcon, Icon, Modal} from "../components/ui.jsx";
+import {Banner, Spinner, Confirm, DieIcon, Icon, Modal} from "../components/ui.jsx";
 import {MoreMenu} from "../components/SheetTop.jsx";
 import {PartyMembers} from "../components/PartyMembers.jsx";
 import {InviteInput, inviteLabel} from "../components/InviteInput.jsx";
@@ -133,7 +133,7 @@ export function PartiesPage ({invite = ""}) {
 			</form></details>
 		</div>
 		<div className="roster-foot">
-			{restored ? <div className="alert alert-info" role="status">{t(STATIC ? "trash.partyBackTable" : "trash.partyBack", {name: restored})}</div> : null}
+			{restored ? <Banner onClose={() => setRestored(null)}>{t(STATIC ? "trash.partyBackTable" : "trash.partyBack", {name: restored})}</Banner> : null}
 			<Trash kind="parties" list={parties} onRestored={async row => {
 				await load();
 				setRestored(row.name);

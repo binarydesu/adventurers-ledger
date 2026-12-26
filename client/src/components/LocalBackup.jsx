@@ -6,7 +6,7 @@ import {HOSTED} from "../lib/edition.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {downloadJson} from "../lib/download.js";
-import {Icon} from "./ui.jsx";
+import {Banner, Icon} from "./ui.jsx";
 
 const MAX_BYTES = 100 * 1024 * 1024;
 const SAVED_AT = "ledger.savedAt";
@@ -90,5 +90,5 @@ export function LocalBackup ({canSave, onRestored, onCharacter, onSaved}) {
 			if (f) run(() => restore(f));
 		}} />
 	</div>
-	{rejoin ? <div className="alert alert-info" role="status">{t("local.rejoin")}</div> : null}</>;
+	{rejoin ? <Banner onClose={() => setRejoin(false)}>{t("local.rejoin")}</Banner> : null}</>;
 }

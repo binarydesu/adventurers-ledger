@@ -76,7 +76,7 @@ Use this list to check a change of the user interface, or to review the app. It 
 - R22. On a phone, the first field of a form is on the first screen. A choice between ways to do a task is one low row, and only the selected way has its text. An action, such as "Import", is not in that row.
 - R23. A click that only shows a thing does not look like a selection. The page says at once that the thing is not selected, and the button to select it is in view, also below a long text. There is only one such button for a list. While the shown entry is not selected, it has the place of "Next". The button that adds the starting equipment has this place too.
 - R24. A part that changes its content after a click keeps its height, for example a picture with more than one view. The page does not move below the pointer.
-- R25. A colored box is only for a message about something that happened or that the user must do. What is always true stands as plain text, below the main content.
+- R25. A colored box is only for a message about something that happened or that the user must do. What is always true stands as plain text, below the main content. The user can close a message about something that happened (`Banner` in `components/ui.jsx`). It goes by itself when nobody needs it later. A message about a state that goes on, such as "offline", stays.
 
 ## Sources
 

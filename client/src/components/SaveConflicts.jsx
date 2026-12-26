@@ -55,6 +55,6 @@ export function SaveConflicts ({C}) {
 				return <li key={i}>{t(`conflict.${c.kept ? "kept" : "replaced"}${plain ? ".plain" : ""}`, {field: fieldLabel(t, c, {idx, result: C.result}), lost, value})}</li>;
 			})}</ul>
 		</div>
-		<button type="button" className="btn btn-sm" onClick={C.clearConflicts}>{t("signal.dismiss")}</button>
+		<button type="button" className="btn btn-sm" onClick={C.clearConflicts}>{t("common.dismiss")}</button>
 	</div>;
 }

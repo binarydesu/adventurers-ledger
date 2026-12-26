@@ -4930,6 +4930,36 @@ test("rests: the dialog shows what changes, nothing happens before the confirmat
 	await expect(page.getByTestId("concentration-banner")).toContainText("Smite Ward");
 	await page.getByRole("tab", {name: "Main"}).click();
 
+	// The message goes when the player closes it, and by itself some time after the rest.
+	await longRest.click();
+	await dialog.getByRole("button", {name: "Take long rest"}).click();
+	await undo.getByRole("button", {name: "Dismiss"}).click();
+	await expect(undo).toHaveCount(0);
+	await expect(hp).toHaveValue(full);
+	const wound = async () => {
+		await hp.fill("=5");
+		await hp.press("Enter");
+		await longRest.click();
+		await dialog.getByRole("button", {name: "Take long rest"}).click();
+		await expect(undo).toBeVisible();
+	};
+	/** As if the rest was so many seconds ago. */
+	const age = seconds => page.evaluate(ms => {
+		const key = `rest-undo:${location.hash.split("/")[2]}`;
+		sessionStorage.setItem(key, JSON.stringify({...JSON.parse(sessionStorage.getItem(key)), at: Date.now() - ms}));
+	}, seconds * 1000);
+	await wound();
+	await age(56);
+	await page.reload();
+	await page.mouse.move(1, 1); // The message waits while the pointer is on it.
+	await expect(undo).toBeVisible();
+	await expect(undo).toHaveCount(0, {timeout: 15000});
+	await wound();
+	await age(300);
+	await page.reload();
+	await expect(hp).toHaveValue(full);
+	await expect(undo).toHaveCount(0);
+
 	// A change after the rest takes the undo away, so that it cannot overwrite that change.
 	await longRest.click();
 	await dialog.getByRole("button", {name: "Take long rest"}).click();
