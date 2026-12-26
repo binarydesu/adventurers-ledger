@@ -45,6 +45,7 @@
 
 **Fixed**
 
+- When a stat block does not load, for example without a connection, the app says so and offers "Try again". Before, it said that the data has no such monster. The title of the dialog is the name of the monster.
 - The result of a roll in a dialog shows as a short message, because the dialog covers the dice log.
 - The page does not move when you change the picture of a class, species or background.
 - A paladin of the Noble Genies has the armor class of "Genie's Splendor" without armor: 10 plus Dexterity and Charisma, also with a shield. An immortal mystic has the one of "Immortal Durability".

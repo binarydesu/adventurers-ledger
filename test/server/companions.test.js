@@ -92,6 +92,14 @@ test("the stat block of a monster has the values of the data and no markup that 
 	assert.equal((await req("GET", "/api/data/monster?k=nobody%7Ctst")).status, 404);
 	assert.equal((await req("GET", "/api/data/monster")).status, 404);
 	assert.equal((await req("GET", `/api/data/monster?k=${"x".repeat(5000)}`)).status, 404);
+	// Without data, the server does not say that the monster is missing.
+	const {compendium} = app.data;
+	app.data.compendium = null;
+	try {
+		assert.equal((await req("GET", "/api/data/monster?k=mock%20wolf%7Ctst")).status, 503);
+	} finally {
+		app.data.compendium = compendium;
+	}
 });
 
 test("companions and Wild Shape state are stored with the character and validated", async () => {

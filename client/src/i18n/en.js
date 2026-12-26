@@ -2703,6 +2703,7 @@ export default {
 	"comp.secret.text": "Your rolls from this text are secret.",
 	"comp.secret.all": "The switch \"Secret\" in the dice log is on, so all your rolls are secret.",
 	"comp.notFound": "The data has no entry for this monster. The name and hit points stay.",
+	"comp.notLoaded": "The stat block did not load.",
 	"comp.name": "Name of the companion",
 	"comp.role.familiar": "Familiar",
 	"comp.role.animal": "Animal companion",
