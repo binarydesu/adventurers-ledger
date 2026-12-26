@@ -12,6 +12,7 @@ import {SaveConflicts} from "../components/SaveConflicts.jsx";
 import {Confirm, Icon, Spinner, DiceButton, SourceBadge, DieIcon, IntField} from "../components/ui.jsx";
 import {warningText} from "../components/Findings.jsx";
 import {ListDetail} from "../components/ListDetail.jsx";
+import {originFilterDefs, originValues} from "../lib/origin-filters.js";
 import {EntityImage, EntityView} from "../components/EntityView.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {ChoiceList, PoolCard} from "../components/Choices.jsx";
@@ -127,9 +128,10 @@ function ClassStep ({ctx}) {
 	const {char, update, result, opts} = ctx;
 	const levels = char.levels || [];
 	// A reskinned class (for example the World of Warcraft "Druid") says which class it is based on.
-	const items = useMemo(() => opts.classes.map(c => ({key: classKey(c), name: c.name, source: c.source,
+	const items = useMemo(() => opts.classes.map(c => ({key: classKey(c), name: c.name, source: c.source, values: originValues("class", c),
 		meta: [`d${c.hd?.faces}`, c.reskinOf?.length ? t("builder.reskinOf", {name: String(c.reskinOf[0]).split("|")[0]}) : null].filter(Boolean).join(" · ")}))
 		.sort((a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source)), [opts, t]);
+	const filters = useMemo(() => originFilterDefs("class", items, t), [items, t]);
 	const firstKey = levels[0]?.class || null;
 	const choose = key => {
 		if (key === firstKey && levels.every(l => l.class === firstKey)) return;
@@ -176,7 +178,7 @@ function ClassStep ({ctx}) {
 			{multiclass ? null : <p className="small muted">{t(levels.length > 1 ? "builder.startLevelHp" : "builder.startLevelHint")}</p>}
 		</div></div> : null}
 		{!multiclass ? <PickStep chosenItem={items.find(i => i.key === firstKey) || null} detail={renderDetail}
-			list={after => <ListDetail listLabel={t("builder.step.class")} items={items} entityOf={key => ({kind: "class", entity: idx.classes.get(key)})} chosenKey={firstKey} onMark={ctx.onMark} onChoose={key => {
+			list={after => <ListDetail listLabel={t("builder.step.class")} items={items} filters={filters} entityOf={key => ({kind: "class", entity: idx.classes.get(key)})} chosenKey={firstKey} onMark={ctx.onMark} onChoose={key => {
 				choose(key);
 				after();
 			}} renderDetail={renderDetail} />} /> : null}
@@ -195,12 +197,13 @@ function BackgroundStep ({ctx}) {
 	const {idx} = useApp();
 	const {char, update, result, opts} = ctx;
 	// The custom background (build your own) comes first, so it is easy to find.
-	const items = useMemo(() => opts.backgrounds.map(b => ({key: entKey(b.name, b.source), name: b.name, source: b.source, custom: Boolean(b._custom), meta: b._custom ? t("bg.customMeta") : null}))
+	const items = useMemo(() => opts.backgrounds.map(b => ({key: entKey(b.name, b.source), name: b.name, source: b.source, values: originValues("background", b), custom: Boolean(b._custom), meta: b._custom ? t("bg.customMeta") : null}))
 		.sort((a, b) => (b.custom - a.custom) || a.name.localeCompare(b.name)), [opts, t]);
+	const filters = useMemo(() => originFilterDefs("background", items, t), [items, t]);
 	return <>
 		{items.some(i => i.custom) ? <p className="small muted">{t("bg.customHint")}</p> : null}
 		<PickStep chosenItem={items.find(i => i.key === char.background?.key) || null} detail={item => <EntityView kind="background" entity={idx.backgrounds.get(item.key)} />}
-			list={after => <ListDetail listLabel={t("builder.step.background")} items={items} entityOf={key => ({kind: "background", entity: idx.backgrounds.get(key)})} chosenKey={char.background?.key || null} onMark={ctx.onMark} onChoose={key => {
+			list={after => <ListDetail listLabel={t("builder.step.background")} items={items} filters={filters} entityOf={key => ({kind: "background", entity: idx.backgrounds.get(key)})} chosenKey={char.background?.key || null} onMark={ctx.onMark} onChoose={key => {
 				update(pick(char, idx, "background", key, {sourcePolicy: ctx.policy}).char);
 				after();
 			}} renderDetail={item => <EntityView kind="background" entity={idx.backgrounds.get(item.key)} />} />} />
@@ -219,13 +222,14 @@ function SpeciesStep ({ctx}) {
 	const t = useT();
 	const {idx} = useApp();
 	const {char, update, result, opts} = ctx;
-	const items = useMemo(() => opts.species.map(r => ({key: entKey(r.name, r.source), name: r.name, source: r.source, meta: r._hasSubraces ? "…" : null, older: opts.olderSpecies.has(r)})).sort((a, b) => a.name.localeCompare(b.name)), [opts]);
+	const items = useMemo(() => opts.species.map(r => ({key: entKey(r.name, r.source), name: r.name, source: r.source, values: originValues("species", r), meta: r._hasSubraces ? "…" : null, older: opts.olderSpecies.has(r)})).sort((a, b) => a.name.localeCompare(b.name)), [opts]);
+	const filters = useMemo(() => originFilterDefs("species", items, t), [items, t]);
 	// The picture follows the chosen variant.
 	const variant = result.choices.find(c => c.id === "species:version" || c.id === "species:subrace")?.value;
 	const shown = idx.races.get(variant) || idx.subraces.get(variant) || idx.races.get(char.species?.key);
 	return <>
 		<PickStep chosenItem={items.find(i => i.key === char.species?.key) || null} picture={shown ? <EntityImage key={`${shown.name}|${shown.source}`} kind="race" entity={shown} size="card" /> : null} detail={item => <EntityView kind="race" entity={idx.races.get(item.key)} />}
-			list={after => <ListDetail listLabel={t("builder.step.species")} items={items} entityOf={key => ({kind: "race", entity: idx.races.get(key)})} chosenKey={char.species?.key || null} onMark={ctx.onMark} onChoose={key => {
+			list={after => <ListDetail listLabel={t("builder.step.species")} items={items} filters={filters} entityOf={key => ({kind: "race", entity: idx.races.get(key)})} chosenKey={char.species?.key || null} onMark={ctx.onMark} onChoose={key => {
 				update(pick(char, idx, "species", key, {sourcePolicy: ctx.policy}).char);
 				after();
 			}} renderDetail={item => <EntityView kind="race" entity={idx.races.get(item.key)} />} />} />
@@ -607,6 +611,7 @@ export function BuilderPage ({id, step: rawStep}) {
 						: <span>{t("builder.stepOf", {n: ix + 1, total: STEPS.length})}</span>}
 					{/* A click in the list only shows an entry. So the way to select it is always in view, also below a long text. */}
 					{marked ? <span className="action-bar__hint" data-testid="not-selected"><span className={nudged === step ? "text-warning" : undefined}>{t(nudged === step ? "builder.notSelectedNext" : "builder.notSelected", {name: marked.name})}</span>
+						{marked.compare ? <button type="button" className="btn" aria-haspopup="dialog" onClick={marked.compare}>{t("compare.button")}</button> : null}
 						<button type="button" className="btn btn-primary" onClick={() => {
 							marked.select();
 							setNudged(null);

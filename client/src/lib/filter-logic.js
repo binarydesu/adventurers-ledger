@@ -72,12 +72,64 @@ export function setRange (state, group, side, value) {
 	return {...state, [group]: Object.fromEntries(Object.entries({...state[group], [side]: value}).filter(([, v]) => Number.isFinite(v)))};
 }
 
-/** "2 – 5", "≥ 2" or "≤ 5". `options` can have names for the numbers, such as "1/4". */
-export function rangeText (range, options = []) {
+/** The name of a number of a range group: the label of its option, such as "1/4", or the number with its unit. */
+export function rangeLabel (filter, n) {
+	return filter.options?.find(o => o.value === n)?.label ?? (filter.format ? filter.format(n) : filter.unit ? `${n} ${filter.unit}` : String(n));
+}
+
+/** "2 – 5", "≥ 2" or "≤ 5", with the names of the numbers. */
+export function rangeText (range, filter = {}) {
 	const {from, to} = sides(range);
-	const name = n => options.find(o => o.value === n)?.label ?? String(n);
+	const name = n => rangeLabel(filter, n);
 	if (from == null) return `≤ ${name(to)}`;
 	return to == null ? `≥ ${name(from)}` : from === to ? name(from) : `${name(from)} – ${name(to)}`;
+}
+
+// A slider moves over the numbers that the entries have, in even steps. So "1 cp" and "10,000 gp" fit on one track, and
+// each step changes the list. A handle at its end leaves this side open.
+
+/** The two handles of a slider over `steps` as positions: [low, high]. A number between two steps goes to the one inside the range. */
+export function handlesOf (steps, picked) {
+	const {from, to} = sides(picked || {});
+	const last = steps.length - 1;
+	const low = from == null ? 0 : steps.findIndex(n => n >= from);
+	const high = to == null ? last : steps.findLastIndex(n => n <= to);
+	return [low < 0 ? last : low, Math.max(high, 0)];
+}
+
+/** The state after a handle ("from" or "to") moved to a position. A handle stops at the other one. */
+export function moveHandle (state, group, steps, side, position) {
+	const [low, high] = handlesOf(steps, state[group]);
+	const at = side === "from" ? Math.min(Math.max(position, 0), high) : Math.max(Math.min(position, steps.length - 1), low);
+	const {from, to} = sides(state[group] || {});
+	return {...state, [group]: Object.fromEntries(Object.entries({from, to, [side]: at === (side === "from" ? 0 : steps.length - 1) ? null : steps[at]}).filter(([, v]) => Number.isFinite(v)))};
+}
+
+/** The handle that a touch of the track moves: the nearer one, or null while both stand where the touch is. */
+export function nearestHandle ([low, high], position) {
+	if (low === high) return position < low ? "from" : position > low ? "to" : null;
+	return Math.abs(position - low) < Math.abs(position - high) ? "from" : "to";
+}
+
+/** The distinct values of one group in the rows. */
+const valuesOf = (rows, id) => [...new Set(rows.flatMap(r => [r.values?.[id]].flat()).filter(v => v != null && v !== ""))];
+
+/**
+ * A group with the values of the rows as its options: [filter], or [] when it could not split the list: the rows have no
+ * value, or all have the same one. `order` lists the values
+ * that come first, `names` maps a value to its label, and `more` has other parts of the filter, such as `folded`.
+ */
+export function choiceGroup (rows, id, label, {order = [], names, ...more} = {}) {
+	const rank = v => (order.includes(v) ? order.indexOf(v) : order.length);
+	const options = valuesOf(rows, id).map(String).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, "en", {numeric: true})).map(v => ({value: v, label: names?.get(v) ?? v}));
+	const splits = options.length > 1 || (options.length === 1 && rows.some(r => ![r.values?.[id]].flat().some(v => String(v) === options[0].value)));
+	return splits ? [{id, label, options, ...more}] : [];
+}
+
+/** A group for numbers: [filter], or [] when the rows do not have two different numbers. */
+export function rangeGroup (rows, id, label, more = {}) {
+	const steps = valuesOf(rows, id).filter(Number.isFinite).sort((a, b) => a - b);
+	return steps.length > 1 ? [{id, label, kind: "range", options: [], steps, ...more}] : [];
 }
 
 /** The state without one entry of the summary: a value, or the whole range. */
@@ -114,7 +166,7 @@ export function activePills (filters, state) {
 	const out = [];
 	for (const f of filters) {
 		const picked = state[f.id] || {};
-		if (isRange(picked)) out.push({groupId: f.id, group: f.label, value: "range", label: rangeText(picked, f.options), state: "range"});
+		if (isRange(picked)) out.push({groupId: f.id, group: f.label, value: "range", label: rangeText(picked, f), state: "range"});
 		else for (const o of f.options) {
 			const s = picked[String(o.value)];
 			if (s) out.push({groupId: f.id, group: f.label, value: String(o.value), label: o.label, state: s});

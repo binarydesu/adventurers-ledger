@@ -237,7 +237,6 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .ld__meta { flex: 0 1000 auto; min-width: 0; overflow: hidden; color: var(--c-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .ld__row .src-badge { flex: none; min-width: 42px; text-align: right; }
 .ld__detail { min-width: 0; }
-.btn.ld__choose { min-height: 40px; padding: 8px 24px; font-size: 15px; font-weight: 700; }
 .ld__empty { padding: 12px; color: var(--c-muted); }
 .src-badge { font-size: 11px; color: var(--c-muted); white-space: nowrap; }
 .src-badge--brew { color: var(--c-brew); }
@@ -918,6 +917,11 @@ input[aria-invalid="true"] { border-color: var(--c-danger); }
 	.table:not(.flist__table):not(.inv-table):not(.spell-table) { display: block; overflow-x: auto; }
 	.action-bar { margin-left: -8px; margin-right: -8px; border-radius: 0; }
 }
+@media (max-width: 380px) {
+	/* Four buttons fit on one line of a very narrow phone. */
+	.action-bar { flex-wrap: wrap; gap: 6px; }
+	.action-bar .btn { padding: 6px 9px; }
+}
 @media (max-width: 480px) {
 	.ability-grid { grid-template-columns: repeat(2, 1fr); }
 	.ld__meta { display: none; }
@@ -934,7 +938,7 @@ input[aria-invalid="true"] { border-color: var(--c-danger); }
 .flist__count { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--c-muted); pointer-events: none; }
 .flist__pills { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 6px; }
 .fdlg__top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
-.fdlg__search { flex: 0 1 260px; min-width: 140px; }
+.fdlg__search { flex: 1 1 260px; max-width: 420px; min-width: 140px; }
 .fdlg__spacer { flex: 1; }
 .fdlg__combine { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
 .fdlg__seg { display: inline-flex; }
@@ -949,9 +953,32 @@ input[aria-invalid="true"] { border-color: var(--c-danger); }
 .flist__group-label { font-size: 16px; font-weight: 400; color: var(--c-text); }
 .fmode--in { color: var(--c-link); font-weight: 700; }
 .fmode--out { color: var(--c-danger); font-weight: 700; }
-.frange { display: flex; flex-wrap: wrap; gap: 6px 16px; }
-.frange__side { display: inline-flex; align-items: center; gap: 6px; }
-.frange__side select, .frange__side input { width: 100px; }
+.frange { display: flex; flex: 1; align-items: center; gap: 4px 12px; min-width: 0; }
+.frange__end { flex: none; display: inline-flex; align-items: center; gap: 4px; }
+.frange__end input { width: 78px; }
+select.frange__end { width: 84px; }
+/* The whole height moves a handle. A finger that goes up or down still scrolls the page. */
+.frange__slider { flex: 1 1 140px; min-width: 100px; padding: 0 9px; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.frange__track { position: relative; height: 32px; }
+.frange__track::before, .frange__part { content: ""; position: absolute; top: 14px; height: 4px; border-radius: 2px; }
+.frange__track::before { left: 0; right: 0; background: var(--c-border); }
+.frange__part { background: var(--c-link); }
+.frange__track input[type=range] { position: absolute; left: -9px; width: calc(100% + 18px); height: 100%; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; appearance: none; -webkit-appearance: none; pointer-events: none; }
+.frange__track input[type=range]::-webkit-slider-runnable-track { height: 18px; background: none; }
+.frange__track input[type=range]::-moz-range-track { background: none; }
+.frange__track input[type=range]::-webkit-slider-thumb { width: 18px; height: 18px; border: 2px solid var(--c-link); border-radius: 50%; background: var(--c-bg); -webkit-appearance: none; }
+.frange__track input[type=range]::-moz-range-thumb { box-sizing: border-box; width: 18px; height: 18px; border: 2px solid var(--c-link); border-radius: 50%; background: var(--c-bg); }
+.frange__track input[type=range]:focus { outline: none; }
+.frange__track input[type=range]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--c-link); outline-offset: 2px; }
+.frange__track input[type=range]:focus-visible::-moz-range-thumb { outline: 2px solid var(--c-link); outline-offset: 2px; }
+.flist__range { display: flex; align-items: center; gap: 4px 12px; margin-bottom: 6px; }
+@media (max-width: 600px) {
+	/* The track gets a line of its own, so that a finger can hit a step. */
+	.frange { flex-wrap: wrap; justify-content: space-between; }
+	.frange__slider { order: -1; flex-basis: 100%; }
+	.flist__range { align-items: flex-start; }
+	.flist__range > b { line-height: 32px; }
+}
 .flist__chips { display: flex; gap: 4px; flex-wrap: wrap; }
 .fchip { font: inherit; font-size: 13px; padding: 2px 8px; min-height: 26px; border: 1px solid var(--c-border); border-radius: 3px; background: var(--c-bg); color: var(--c-text); cursor: pointer; }
 .fchip:hover { border-color: var(--c-link); }
@@ -1012,6 +1039,10 @@ html.night .school--I { color: #5ab0ff; } html.night .school--N { color: #b982ff
 	/* A hint gets its own line above the buttons. */
 	.action-bar:has(.action-bar__hint) { flex-wrap: wrap; justify-content: space-between; }
 	.action-bar__status:has(.action-bar__hint) { order: -1; flex-basis: 100%; }
+	/* The text stands above its two buttons, so a long name does not make a third line. */
+	.action-bar__hint:has(.btn) { width: 100%; gap: 4px 8px; }
+	.action-bar__hint:has(.btn) > span { flex-basis: 100%; }
+	.action-bar__hint > .btn-primary { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.sheet-head { flex-wrap: wrap; }
 	.ld__list { max-height: 50vh; }
 	.flist__table-wrap, .flist__detail { max-height: 55vh; }

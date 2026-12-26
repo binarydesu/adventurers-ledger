@@ -4,6 +4,7 @@
 
 **In short**
 
+- The lists have the filters of 5etools. The shop has a bar for the lowest and the highest price.
 - The starting equipment uses the tool that you chose before, and does not ask for it again.
 - You can discard a character that you just make.
 - When you look at a class in the list, the bar at the bottom has the button to select it.
@@ -11,18 +12,27 @@
 **Added**
 
 - The guided steps have the button "Discard". It deletes the new character. The button is there until you open the sheet for the first time.
+- A filter for numbers is a bar with two handles and two fields, as on 5etools. Items have it for the price, the weight, the armor class and the range. Spells have it for the duration. Monsters have it for all their numbers.
+- In the equipment shop, the bar for the price is above the list. The button "Up to my money" shows only what you can pay.
+- The lists of classes, backgrounds and species in the guided steps have filters, for example for the hit die, the size, the speed and the skills.
+- More filters for spells: range, area style, spell attack, ability check, class, creature types, and the group "Components & miscellaneous".
+- More filters for items, feats and class options: damage dice, benefits, and the kind of prerequisite.
 
 **Changed**
 
 - With the 2024 rules, a tool that you chose as a proficiency is in the starting equipment of the same class or background. With the 2014 rules, the list starts with this tool. "Quick build" and "Random" do the same.
-- A click in the list of classes, backgrounds or species only shows the entry. The bar at the bottom now says at once that it is not selected yet, and has a button to select it. The button "Select" beside the text is larger.
+- A click in the list of classes, backgrounds or species only shows the entry. The bar at the bottom now says at once that it is not selected yet, and has a button to select it. The button "Select" beside the text is gone, and "Compare" is in the bar too.
 - The button "1 open" in the bar is now "1 to do". It goes to the start of the list, not to its middle.
+- "Compare" puts the shown entry beside the selected one.
+- The button at the end of the filter window shows how many entries are left.
+- A filter group does not show when all entries of the list have the same value.
 - When two books have an item of the same name, the lists of the starting equipment show the book.
 
 **Fixed**
 
 - The Monk of the 2024 rules did not get the choice of a tool or an instrument in the starting equipment.
 - The app reports a part of the starting equipment that it does not know. Before, it left this part out without a message.
+- On a very narrow phone, all buttons of the bar at the bottom are in view.
 - In the step "Ability scores", the field for the dice, the button "Roll all six" and the results are on one line.
 
 ## 0.8.0 (2026-12-26)

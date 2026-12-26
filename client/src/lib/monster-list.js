@@ -2,6 +2,7 @@
 // the list, and the filters that match the Wild Shape limits. Plain functions without React code, so tests can
 // run them. Monster data is untrusted (homebrew), so every value is checked here again.
 
+import {rangeGroup} from "./filter-logic.js";
 import {entKey, crToNumber} from "../../../shared/util.js";
 import {wildShapeFilters} from "../../../shared/engine/companions.js";
 import {makeSourceFilter} from "../../../shared/engine/sources.js";
@@ -135,9 +136,9 @@ export function monsterFilterDefs (rows, t, preset = null) {
 	};
 	const names = new Map(rows.map(r => [r.entry.crNum, r.entry.cr]).filter(([, cr]) => cr != null));
 	const crs = [...seen.get("cr")].sort((a, b) => a - b).map(n => ({value: n, label: names.get(n) ?? CR_FRACTIONS.get(n) ?? String(n)}));
-	const number = (id, label, folded = false) => (rows.some(r => r.values[id] != null) ? [{id, label, kind: "range", folded, options: []}] : []);
+	const number = (id, label, folded = false) => rangeGroup(rows, id, label, {folded});
 	return [
-		...(crs.length ? [{id: "cr", label: t("comp.cr"), kind: "range", options: crs}] : []),
+		...(crs.length ? [{id: "cr", label: t("comp.cr"), kind: "range", options: crs, steps: crs.map(o => o.value)}] : []),
 		...group("type", t("filter.type")),
 		...["ac", "hp"].flatMap(id => number(id, t(`comp.filter.${id}`))),
 		...TAG_GROUPS.flatMap(([id, folded]) => group(id, t(id === "size" ? "comp.col.size" : id === "move" ? "comp.filter.movement" : `comp.filter.${id}`), folded)),

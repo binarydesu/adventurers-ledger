@@ -17,7 +17,7 @@ All editions have the features on this page. What only one edition has is in its
 - Ability scores: standard array, point buy, manual, or dice with your own formula (for example `4d6kh3`).
 - Custom background by the 2014 or the 2024 rules.
 - Optional class features, for example from Tasha's Cauldron of Everything. The builder says which standard feature they replace.
-- Lists like the 5etools list pages for spells, feats, invocations and items: search, sortable columns, and filters that include or exclude a value.
+- Lists like the 5etools list pages for spells, feats, invocations and items: search, sortable columns, filters that include or exclude a value, and bars for numbers such as the price. The lists of classes, backgrounds and species have filters too.
 - Allowed sources for each character without a party: all, only some, or all except some. The list has a search and filters for the kind of source and the rules version.
 - Starting equipment with item groups, such as your druidic focus, arcane focus or holy symbol.
 - Name generator and backstory generator from the tables of your data.

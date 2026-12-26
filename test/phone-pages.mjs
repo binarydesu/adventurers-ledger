@@ -4,7 +4,7 @@ import {expect} from "@playwright/test";
 import {newCharacter} from "../shared/character.js";
 import {layoutProblems} from "./layout.mjs";
 
-export const WIDTHS = [360, 412];
+export const WIDTHS = [320, 360, 412];
 
 export const LONG = "of the Extraordinarily Long Names";
 const src = {source: "HBLong"};

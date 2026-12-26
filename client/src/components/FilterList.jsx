@@ -1,26 +1,22 @@
 // A filterable, sortable list in the style of the 5etools list pages: a search box with the result count,
 // a Filter button that opens the filter dialog, a summary of the active filters, sortable columns,
 // and one action button per row (select, add, ...).
-// In the dialog, each group has All / Clear / None, a mode for included values (blue) and for excluded
-// values (red), and a Hide button. A click on a value includes it, a second click excludes it, a third resets it.
 import {memo, useDeferredValue, useEffect, useMemo, useRef, useState} from "react";
-import {createPortal} from "react-dom";
-import {portalRoot} from "../lib/page.js";
 import {useT} from "../i18n/index.js";
-import {Icon, Modal, Spinner} from "./ui.jsx";
+import {Icon, Spinner} from "./ui.jsx";
+import {FilterButton, FilterPills, RangeFilter, useFilters} from "./Filters.jsx";
 import {Money} from "./Coins.jsx";
 import {useApp} from "../lib/app.jsx";
 import {hueOf} from "@shared/crest.js";
 import {stripTags} from "@shared/util.js";
-import {spellFilterValues, featFilterValues, itemFilterValues, COST_ORDER} from "../lib/filter-values.js";
-import {rowMatches, cycleValue, setGroup, setRange, setValues, quickGroups, activePills, removePill, sameFilterState, MODES_IN, MODES_OUT} from "../lib/filter-logic.js";
+import {spellFilterValues, featFilterValues, itemFilterValues, prerequisiteValues, ABILITY_ORDER, AREA_ORDER, DURATIONS, NO_PREREQUISITE, RANGE_ORDER, SPELL_MISC_ORDER, TIME_ORDER} from "../lib/filter-values.js";
+import {rowMatches, choiceGroup, rangeGroup} from "../lib/filter-logic.js";
 
 /**
  * rows:    [{key, name, values: {filterId: value | value[]}, cells: {columnId: node}, sort: {columnId: value},
  *            marks?: node beside the name, sub?: text below the name in a narrow list}]
  * columns: [{id, label, className}]  (the first column is the name)
- * filters: [{id, label, options: [{value, label}], folded?: the dialog shows only the head of this group at first,
- *            kind?: "range" for numbers. The dialog asks for the lowest and the highest one: from the options, or typed}]
+ * filters: see `useFilters` in Filters.jsx
  * action:  {label(row), active(row), disabled(row), hidden(row), onClick(row)}. A hidden row has no button.
  * preset:  {state, label, clearLabel}. The list starts with this filter state. One button brings it back, and
  *          one shows everything.
@@ -54,20 +50,17 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 		if (focusName) row?.querySelector(".flist__name")?.focus();
 	});
 	const [q, setQ] = useState("");
-	const [state, setState] = useState(() => preset?.state || {}); // filterId -> {value: "in" | "out"}
-	const [modes, setModes] = useState({}); // filterId -> {in: "or" | "and" | "xor", out: "or" | "and"}
-	const [combine, setCombine] = useState("and"); // how the groups combine
-	const [dialog, setDialog] = useState(false);
+	const f = useFilters(filters, preset?.state);
 	const [showPills, setShowPills] = useState(true);
 	// "-modified" sorts by "modified", newest first.
 	const [sort, setSort] = useState(initialSort.startsWith("-") ? {id: initialSort.slice(1), dir: -1} : {id: initialSort, dir: 1});
-	const pills = useMemo(() => activePills(filters, state), [filters, state]);
-	const activeCount = pills.length;
 	const handlers = useRef(null);
 	handlers.current = {show: r => show(r), act: r => (pickOnShow ? show(r, false) : action?.onClick(r))};
 	const columnKey = columns.map(c => `${c.id}:${c.label}:${c.className || ""}`).join("|");
-	// A long list takes a moment to draw. The search box answers at once, and the list follows.
+	// A long list takes a moment to draw. The search box and the filters answer at once, and the list follows.
 	const search = useDeferredValue(q);
+	const state = useDeferredValue(f.state);
+	const {modes, combine} = f;
 
 	const shown = useMemo(() => {
 		const needle = search.trim().toLowerCase();
@@ -126,20 +119,9 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 		reveal(false);
 	};
 
-	const resetFilters = (to = {}) => {
-		setState(to);
-		setModes({});
-		setCombine("and");
-	};
-	// The filters are exactly those of the preset. With AND between the groups and the usual modes.
-	const atPreset = Boolean(preset) && combine === "and" && sameFilterState(state, preset.state)
-		&& Object.values(modes).every(m => (m.in || "or") === "or" && (m.out || "or") === "or");
-
 	return <div className={`flist${className ? ` ${className}` : ""}`} ref={root} onKeyDown={onKeyDown}>
 		<div className="flist__bar">
-			{filters.length ? <button type="button" className={`btn flist__filterbtn${activeCount ? " active" : ""}`} aria-haspopup="dialog" onClick={() => setDialog(true)}>
-				{t("filter.open")}{activeCount ? ` (${activeCount})` : ""}
-			</button> : null}
+			<FilterButton f={f} shown={shown.length} />
 			{filters.length ? <button type="button" className="btn flist__sumbtn" aria-pressed={showPills} title={t("filter.toggleSummary")} aria-label={t("filter.toggleSummary")} onClick={() => setShowPills(!showPills)}>
 				<Icon name={showPills ? "eye" : "eyeoff"} size={16} />
 			</button> : null}
@@ -151,18 +133,13 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 			{random ? <button type="button" className="btn flist__randombtn" title={t("filter.randomEntry")} aria-label={t("filter.randomEntry")} disabled={!shown.length} onClick={randomEntry}><Icon name="shuffle" size={16} /></button> : null}
 			{renderDetail ? <button type="button" className="btn flist__hidebtn" aria-pressed={hideList} onClick={() => setHideList(!hideList)}>{hideList ? t("filter.showList") : t("filter.hideList")}</button> : null}
 			{preset ? <span className="fdlg__seg flist__preset">
-				<button type="button" className={`btn${atPreset ? " active" : ""}`} aria-pressed={atPreset} onClick={() => resetFilters(preset.state)}>{preset.label}</button>
-				<button type="button" className={`btn${activeCount ? "" : " active"}`} aria-pressed={!activeCount} onClick={() => resetFilters()}>{preset.clearLabel}</button>
-			</span> : activeCount ? <button type="button" className="btn" onClick={() => resetFilters()}>{t("filter.resetShort")}</button> : null}
+				<button type="button" className={`btn${f.atPreset ? " active" : ""}`} aria-pressed={f.atPreset} onClick={() => f.reset(preset.state)}>{preset.label}</button>
+				<button type="button" className={`btn${f.count ? "" : " active"}`} aria-pressed={!f.count} onClick={() => f.reset()}>{preset.clearLabel}</button>
+			</span> : f.count ? <button type="button" className="btn" onClick={() => f.reset()}>{t("filter.resetShort")}</button> : null}
 			{header}
 		</div>
-		{activeCount && showPills ? <div className="flist__pills" role="group" aria-label={t("filter.active")}>
-			{pills.map(p => <button key={`${p.groupId}:${p.value}`} type="button" className={`fchip fchip--${p.state === "out" ? "out" : "in"}`} title={t("filter.removeOne")} onClick={() => setState(s => removePill(s, p))}>
-				{p.state === "out" ? "− " : ""}{p.group}: {p.label} {"✕"}
-			</button>)}
-		</div> : null}
-		{/* A portal, because the list is a size container, and that would anchor the fixed dialog to the list. */}
-		{dialog ? createPortal(<FilterDialog filters={filters} state={state} setState={setState} modes={modes} setModes={setModes} combine={combine} setCombine={setCombine} onReset={() => resetFilters()} onClose={() => setDialog(false)} />, portalRoot()) : null}
+		{filters.filter(x => x.inline).map(x => <div key={x.id} className="flist__range"><b className="small">{x.label}</b><RangeFilter filter={x} state={f.state} setState={f.setState} /></div>)}
+		{showPills ? <FilterPills f={f} /> : null}
 		<div className={`flist__body${renderDetail ? " flist__body--split" : ""}${detailBelow ? " flist__body--below" : ""}${hideList ? " flist__body--solo" : ""}`}>
 		<div className="flist__table-wrap" ref={wrap}>
 			<table className="table flist__table">
@@ -218,92 +195,6 @@ const Row = memo(function Row ({r, columns, handlers, sources, focused, hasActio
 		</td> : null}
 	</tr>;
 }, (a, b) => a.r === b.r && a.sources === b.sources && a.columnKey === b.columnKey && a.focused === b.focused && a.active === b.active && a.disabled === b.disabled && a.label === b.label && a.hidden === b.hidden && a.hasAction === b.hasAction && a.pressable === b.pressable);
-
-const nextOf = (list, cur) => list[(list.indexOf(cur) + 1) % list.length];
-
-/** The lowest and the highest number of a group: two lists when the group has options, otherwise two fields. */
-function RangeFields ({filter, picked, onSet}) {
-	const t = useT();
-	return <div className="frange">{["from", "to"].map(side => {
-		const name = `${filter.label}: ${t(`filter.${side}`)}`;
-		return <label key={side} className="frange__side"><span className="small">{t(`filter.${side}`)}</span>
-			{filter.options.length ? <select aria-label={name} value={picked[side] ?? ""} onChange={e => onSet(side, e.target.value === "" ? null : Number(e.target.value))}>
-				<option value="">{t("filter.any")}</option>
-				{filter.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-			</select> : <input type="number" inputMode="numeric" min={0} max={99999} aria-label={name} placeholder={t("filter.any")} value={picked[side] ?? ""} onChange={e => onSet(side, e.target.value === "" ? null : Number(e.target.value))} />}
-		</label>;
-	})}</div>;
-}
-
-/** The filter dialog: one block per group, with the controls of the 5etools filter window. */
-function FilterDialog ({filters, state, setState, modes, setModes, combine, setCombine, onReset, onClose}) {
-	const t = useT();
-	const {idx} = useApp();
-	const [needle, setNeedle] = useState("");
-	// A folded group with a chosen value opens at once: otherwise the player would search for it.
-	const [hidden, setHidden] = useState(() => new Set(filters.filter(f => f.folded && !Object.keys(state[f.id] || {}).length).map(f => f.id)));
-	const label = mode => t(`filter.mode.${mode}`);
-	const lc = needle.trim().toLowerCase();
-	const setMode = (id, kind, list) => setModes(m => ({...m, [id]: {...m[id], [kind]: nextOf(list, m[id]?.[kind] || list[0])}}));
-	const toggleHidden = id => setHidden(h => {
-		const n = new Set(h);
-		if (n.has(id)) n.delete(id);
-		else n.add(id);
-		return n;
-	});
-	const groups = filters.filter(f => !lc || f.label.toLowerCase().includes(lc) || f.options.some(o => String(o.label).toLowerCase().includes(lc)));
-	return <Modal title={t("filter.filters")} wide onClose={onClose} footer={<button type="button" className="btn btn-primary" onClick={onClose}>{t("filter.done")}</button>}>
-		<div className="fdlg__top">
-			<input type="search" className="fdlg__search" placeholder={t("filter.searchOptions")} aria-label={t("filter.searchOptions")} value={needle} onChange={e => setNeedle(e.target.value)} />
-			<span className="fdlg__spacer" />
-			<span className="fdlg__combine">{t("filter.combineAs")}
-				<button type="button" className="btn btn-sm" title={t("filter.combineHelp")} onClick={() => setCombine(combine === "and" ? "or" : "and")}>{label(combine)}</button>
-			</span>
-			<span className="fdlg__seg">
-				<button type="button" className="btn btn-sm" onClick={() => setHidden(new Set())}>{t("filter.showAll")}</button>
-				<button type="button" className="btn btn-sm" onClick={() => setHidden(new Set(filters.map(f => f.id)))}>{t("filter.hideAll")}</button>
-			</span>
-			<button type="button" className="btn btn-sm" onClick={onReset}>{t("filter.resetShort")}</button>
-		</div>
-		<p className="small muted">{t("filter.help")}</p>
-		{groups.map(f => {
-			// A search for an option opens the group that has it.
-			const collapsed = hidden.has(f.id) && !lc;
-			const picked = state[f.id] || {};
-			const range = f.kind === "range";
-			const count = Object.keys(picked).length;
-			const options = lc && !f.label.toLowerCase().includes(lc) ? f.options.filter(o => String(o.label).toLowerCase().includes(lc)) : f.options;
-			return <div key={f.id} className="flist__group" data-group={f.id}>
-				<div className="fgroup__head">
-					<span className="flist__group-label">{f.label}</span>
-					<span className="fgroup__ctrl">
-						{collapsed && count ? <span className="small">{t("filter.picked", {n: range ? 1 : count})}</span> : null}
-						{range && !collapsed ? <button type="button" className="btn btn-xs" onClick={() => setState(s => ({...s, [f.id]: {}}))}>{t("filter.clear")}</button> : null}
-						{range || collapsed ? null : <><span className="fdlg__seg">
-							<button type="button" className="btn btn-xs" onClick={() => setState(s => setGroup(s, f.id, f.options, "in"))}>{t("filter.all")}</button>
-							<button type="button" className="btn btn-xs" onClick={() => setState(s => setGroup(s, f.id, f.options, null))}>{t("filter.clear")}</button>
-							<button type="button" className="btn btn-xs" onClick={() => setState(s => setGroup(s, f.id, f.options, "out"))}>{t("filter.noneBtn")}</button>
-						</span>
-						<span className="fdlg__seg">
-							<button type="button" className="btn btn-xs fmode fmode--in" title={t("filter.modeIn")} onClick={() => setMode(f.id, "in", MODES_IN)}>{label(modes[f.id]?.in || "or")}</button>
-							<button type="button" className="btn btn-xs fmode fmode--out" title={t("filter.modeOut")} onClick={() => setMode(f.id, "out", MODES_OUT)}>{label(modes[f.id]?.out || "or")}</button>
-						</span></>}
-						<button type="button" className="btn btn-xs" aria-label={`${f.label}: ${t(collapsed ? "filter.show" : "filter.hide")}`} aria-expanded={!collapsed} onClick={() => toggleHidden(f.id)}>{collapsed ? t("filter.show") : t("filter.hide")}</button>
-					</span>
-				</div>
-				{f.id === "source" && !collapsed ? <div className="fgroup__quick">{quickGroups(f.options, v => idx?.sourceById?.get(v.toLowerCase())?.group).map(q =>
-					<button key={q.id} type="button" className="btn btn-xs" title={t("filter.quickHelp")} onClick={e => setState(s => setValues(s, f.id, q.values, "in", e.shiftKey))}>{t(`filter.quick.${q.id}`)}</button>)}</div> : null}
-				{collapsed ? null : range ? <RangeFields filter={f} picked={picked} onSet={(side, n) => setState(s => setRange(s, f.id, side, n))} /> : <div className="flist__chips">{options.map(o => {
-					const st = picked[String(o.value)];
-					return <button key={o.value} type="button" className={`fchip${st === "in" ? " fchip--in" : st === "out" ? " fchip--out" : ""}`}
-						aria-pressed={st === "in" ? "true" : st === "out" ? "mixed" : "false"} title={st === "out" ? t("filter.excluded") : st === "in" ? t("filter.included") : ""}
-						onClick={() => setState(s => cycleValue(s, f.id, o.value))}>{st === "out" ? "− " : ""}{o.label}</button>;
-				})}</div>}
-			</div>;
-		})}
-		{!groups.length ? <p className="muted small">{t("filter.none")}</p> : null}
-	</Modal>;
-}
 
 // ---------------------------------------------------------------------------------------------
 // Spell and item rows
@@ -364,7 +255,7 @@ export function spellRow (sp, key, extra = {}) {
 	return {
 		key,
 		name: sp.name,
-		values: {level: String(sp.level), school: sp.school, source: sp.source, conc: conc ? "yes" : "no", ritual: ritual ? "yes" : "no", ...spellFilterValues(sp), ...extra.values},
+		values: {level: String(sp.level), school: sp.school, source: sp.source, ...spellFilterValues(sp), ...extra.values},
 		cells: {
 			name: sp.name,
 			level: sp.level === 0 ? "Cantrip" : sp.level,
@@ -380,36 +271,30 @@ export function spellRow (sp, key, extra = {}) {
 	};
 }
 
+const sourceGroup = (rows, t) => choiceGroup(rows, "source", t("filter.source"));
+
+/** The groups of the spell page of 5etools. The ones that few spells need start folded. */
 export function spellFilterDefs (rows, t) {
-	const levels = [...new Set(rows.map(r => r.values.level))].sort((a, b) => Number(a) - Number(b));
-	const schools = [...new Set(rows.map(r => r.values.school))].filter(Boolean).sort();
-	const sources = [...new Set(rows.map(r => r.values.source))].sort();
-	const group = (id, label, order) => {
-		const options = valueOptions(rows, id, order);
-		return options.length ? [{id, label, options}] : [];
-	};
+	const group = (id, label, more) => choiceGroup(rows, id, t(label), more);
+	const seen = new Set(rows.map(r => r.values.duration));
+	const durations = DURATIONS.map((label, value) => ({value, label})).filter(o => seen.has(o.value));
 	return [
-		{id: "level", label: t("filter.level"), options: levels.map(l => ({value: l, label: l === "0" ? t("filter.cantrip") : l}))},
-		{id: "school", label: t("filter.school"), options: schools.map(s => ({value: s, label: SCHOOLS[s] || s}))},
-		...group("time", t("filter.castingTime"), ["Action", "Bonus action", "Reaction", "Minute or longer", "Other"]),
-		...group("duration", t("filter.duration"), ["Instantaneous", "Concentration", "Timed", "Permanent", "Special"]),
-		...group("components", t("filter.components"), ["V", "S", "M"]).map(g => ({...g, options: g.options.map(o => ({...o, label: COMPONENT_NAMES.get(o.value) || o.label}))})),
-		{id: "conc", label: t("filter.concentration"), options: [{value: "yes", label: t("common.yes")}, {value: "no", label: t("common.no")}]},
-		{id: "ritual", label: t("filter.ritual"), options: [{value: "yes", label: t("common.yes")}, {value: "no", label: t("common.no")}]},
-		...group("damage", t("filter.damageType")),
-		...group("save", t("filter.savingThrow")),
-		...group("condition", t("filter.conditionInflicted")),
-		{id: "source", label: t("filter.source"), options: sources.map(s => ({value: s, label: s}))},
+		...group("level", "filter.level", {names: new Map([["0", t("filter.cantrip")]])}),
+		...group("school", "filter.school", {names: new Map(Object.entries(SCHOOLS))}),
+		...group("misc", "filter.componentsMisc", {order: SPELL_MISC_ORDER}),
+		...group("time", "filter.castingTime", {order: TIME_ORDER}),
+		...rangeGroup(rows, "duration", t("filter.duration"), {options: durations}),
+		...group("range", "filter.range", {order: RANGE_ORDER}),
+		...group("damage", "filter.damageType"),
+		...group("save", "filter.savingThrow", {order: ABILITY_ORDER}),
+		...group("condition", "filter.conditionInflicted"),
+		...group("cls", "filter.class", {folded: true}),
+		...group("area", "filter.area", {order: AREA_ORDER, folded: true}),
+		...group("attack", "filter.spellAttack", {folded: true}),
+		...group("check", "filter.abilityCheck", {order: ABILITY_ORDER, folded: true}),
+		...group("creature", "filter.affectsCreature", {folded: true}),
+		...sourceGroup(rows, t),
 	];
-}
-
-const COMPONENT_NAMES = new Map([["V", "V (Verbal)"], ["S", "S (Somatic)"], ["M", "M (Material)"]]);
-
-/** The distinct values of one filter group in the rows, as options. `order` lists the values that come first, in that order. */
-function valueOptions (rows, id, order = []) {
-	const seen = new Set(rows.flatMap(r => (Array.isArray(r.values?.[id]) ? r.values[id] : [r.values?.[id]])).filter(Boolean).map(String));
-	const rank = v => (order.includes(v) ? order.indexOf(v) : order.length);
-	return [...seen].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).map(v => ({value: v, label: v}));
 }
 
 export function spellColumns (t) {
@@ -474,34 +359,34 @@ export function itemRow (it, key, idx) {
 
 const RARITY_ORDER = ["mundane", "common", "uncommon", "rare", "very rare", "legendary", "artifact", "varies", "unknown", "unknown (magic)"];
 
+/** A price in gp as text: below one gold piece in silver or copper. */
+export function priceLabel (gp) {
+	const cp = Math.round(gp * 100);
+	return cp >= 100 || !cp ? `${(cp / 100).toLocaleString("en")} gp` : cp % 10 ? `${cp} cp` : `${cp / 10} sp`;
+}
+
+/** The groups of the item page of 5etools. A group shows only when the rows have a value for it. The ones that few items need start folded. */
 export function itemFilterDefs (rows, t) {
-	const types = [...new Set(rows.map(r => r.values.type))].sort();
-	const rarities = [...new Set(rows.map(r => r.values.rarity))].sort((a, b) => RARITY_ORDER.indexOf(a) - RARITY_ORDER.indexOf(b));
-	const sources = [...new Set(rows.map(r => r.values.source))].sort();
-	// A group shows only when the rows have a value for it. The groups that few items need start folded.
-	const group = (id, label, {order, folded = false} = {}) => {
-		const options = valueOptions(rows, id, order);
-		return options.length ? [{id, label, options, folded}] : [];
-	};
+	const group = (id, label, more) => choiceGroup(rows, id, t(label), more);
+	const range = (id, label, more) => rangeGroup(rows, id, t(label), more);
+	const feet = t("filter.unit.feet");
 	return [
-		{id: "type", label: t("filter.type"), options: types.map(x => ({value: x, label: x}))},
-		...group("cost", t("filter.cost"), {order: COST_ORDER}),
-		...group("weapon", t("filter.weapon"), {order: ["Simple", "Martial", "Melee", "Ranged"]}),
-		...group("property", t("filter.property")),
-		...group("mastery", t("filter.mastery")),
-		...group("damage", t("filter.damageType")),
-		{id: "rarity", label: t("filter.rarity"), options: rarities.map(x => ({value: x, label: x}))},
-		{id: "attune", label: t("filter.attunement"), options: [{value: "yes", label: t("common.yes")}, {value: "no", label: t("common.no")}]},
-		...group("trait", t("filter.trait"), {order: ["Magic", "Mundane"]}),
-		...group("bonus", t("filter.bonus"), {folded: true}),
-		...group("guard", t("filter.guard"), {folded: true}),
-		...group("focus", t("filter.focus"), {folded: true}),
-		...group("attuneBy", t("filter.attuneBy"), {folded: true}),
-		...group("recharge", t("filter.recharge"), {folded: true}),
-		...group("tier", t("filter.tier"), {folded: true}),
-		...group("poison", t("filter.poison"), {folded: true}),
-		...group("age", t("filter.age"), {folded: true}),
-		{id: "source", label: t("filter.source"), options: sources.map(s => ({value: s, label: s}))},
+		...group("type", "filter.type"),
+		...range("cost", "filter.cost", {unit: t("filter.unit.gp"), format: priceLabel}),
+		...group("rarity", "filter.rarity", {order: RARITY_ORDER}),
+		...group("attune", "filter.attunement", {names: new Map([["yes", t("common.yes")], ["no", t("common.no")]]), order: ["yes", "no"]}),
+		...group("weapon", "filter.weapon", {order: ["Simple", "Martial", "Melee", "Ranged"]}),
+		...group("property", "filter.property"),
+		...group("mastery", "filter.mastery"),
+		...group("damage", "filter.damageType"),
+		...group("dice", "filter.damageDice"),
+		...range("ac", "filter.ac"),
+		...group("trait", "filter.trait", {order: ["Magic", "Mundane"]}),
+		...range("weight", "filter.weight", {unit: t("filter.unit.pounds")}),
+		...range("rangeNormal", "filter.rangeNormal", {unit: feet, folded: true}),
+		...range("rangeLong", "filter.rangeLong", {unit: feet, folded: true}),
+		...["bonus", "guard", "focus", "attuneBy", "recharge", "tier", "poison", "age"].flatMap(id => group(id, `filter.${id}`, {folded: true})),
+		...sourceGroup(rows, t),
 	];
 }
 
@@ -548,7 +433,7 @@ export function featRow (ft, key) {
 	return {
 		key,
 		name: ft.name,
-		values: {category: cat || "—", source: ft.source, prereq: pre ? "yes" : "no", ...featFilterValues(ft)},
+		values: {category: cat || "—", source: ft.source, ...featFilterValues(ft)},
 		cells: {name: ft.name, category: cat, prereq: pre, source: ft.source},
 		sort: {name: ft.name, category: cat, prereq: pre, source: ft.source},
 		entity: {kind: "feat", entity: ft},
@@ -556,16 +441,15 @@ export function featRow (ft, key) {
 }
 
 export function featFilterDefs (rows, t) {
-	const cats = [...new Set(rows.map(r => r.values.category))].sort();
-	const abilities = valueOptions(rows, "abilityBonus", ["Strength", "Dexterity", "Constitution", "Intelligence", "Wisdom", "Charisma"]);
-	const levels = valueOptions(rows, "prereqLevel").sort((a, b) => Number(a.value.slice(6)) - Number(b.value.slice(6)));
-	const sources = [...new Set(rows.map(r => r.values.source))].sort();
+	const group = (id, label, more) => choiceGroup(rows, id, t(label), more);
 	return [
-		...(cats.length > 1 ? [{id: "category", label: t("filter.category"), options: cats.map(x => ({value: x, label: x}))}] : []),
-		...(abilities.length ? [{id: "abilityBonus", label: t("filter.abilityBonus"), options: abilities}] : []),
-		{id: "prereq", label: t("filter.prerequisite"), options: [{value: "yes", label: t("common.yes")}, {value: "no", label: t("common.no")}]},
-		...(levels.length ? [{id: "prereqLevel", label: t("filter.prereqLevel"), options: levels}] : []),
-		{id: "source", label: t("filter.source"), options: sources.map(s => ({value: s, label: s}))},
+		...group("category", "filter.category"),
+		...group("abilityBonus", "filter.abilityBonus", {order: ABILITY_ORDER}),
+		...group("prereqLevel", "filter.prereqLevel"),
+		...group("prereq", "filter.prerequisite", {order: [NO_PREREQUISITE]}),
+		...group("benefit", "filter.benefit"),
+		...group("guard", "filter.guard", {folded: true}),
+		...sourceGroup(rows, t),
 	];
 }
 
@@ -587,7 +471,7 @@ export function optionalFeatureRow (of, key) {
 	return {
 		key,
 		name: of.name,
-		values: {type, source: of.source, level: lvl != null ? String(lvl) : "—"},
+		values: {type, source: of.source, level: lvl != null ? String(lvl) : "—", prereq: prerequisiteValues(of)},
 		cells: {name: of.name, type, prereq: pre, source: of.source},
 		sort: {name: of.name, type, prereq: lvl ?? 0, source: of.source},
 		entity: {kind: "optionalfeature", entity: of},
@@ -595,13 +479,11 @@ export function optionalFeatureRow (of, key) {
 }
 
 export function optionalFeatureFilterDefs (rows, t) {
-	const types = [...new Set(rows.map(r => r.values.type))].filter(Boolean).sort();
-	const levels = [...new Set(rows.map(r => r.values.level))].sort((a, b) => (Number(a) || 0) - (Number(b) || 0));
-	const sources = [...new Set(rows.map(r => r.values.source))].sort();
 	return [
-		...(types.length > 1 ? [{id: "type", label: t("filter.type"), options: types.map(x => ({value: x, label: x}))}] : []),
-		{id: "level", label: t("filter.levelPrereq"), options: levels.map(x => ({value: x, label: x}))},
-		{id: "source", label: t("filter.source"), options: sources.map(s => ({value: s, label: s}))},
+		...choiceGroup(rows, "type", t("filter.type")),
+		...choiceGroup(rows, "level", t("filter.levelPrereq"), {order: ["—"]}),
+		...choiceGroup(rows, "prereq", t("filter.prerequisite"), {order: [NO_PREREQUISITE]}),
+		...sourceGroup(rows, t),
 	];
 }
 
