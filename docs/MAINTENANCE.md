@@ -230,6 +230,17 @@ The test page is the hosted edition of a branch. It lies in the folder `test/` b
 - The next push to `main` removes the test page. Its data stays in the browser. Start the workflow again to get the page back.
 - The workflow does not run the tests. Run them before you start it.
 
+### Service worker of the hosted edition
+
+`client/hosted-sw.js` keeps the page in the browser of each visitor. A fault there stays with the visitors, so know these points before you change it.
+
+- With a connection, the page always comes from the web server. The kept version is only for a start without an answer, or for an error of the web server. Never change this order.
+- The browser looks for a new `sw.js` at each start. The worker takes the new version only when all files load and their hashes are right. When one file fails, the old version stays, and the next start tries again.
+- The new worker waits until no page is open. Do not call `skipWaiting`: in Chrome, a page that starts at the wrong moment then stays empty. The old worker can start the new version without a connection, because it finds the files of all versions.
+- To take the worker away, build a version without `sw.js` and without the call of `register`. At the next start with a connection, the old worker sees that the script is gone. It then deletes its caches and removes itself.
+- Do not change files after the build when the worker has them in its list: `index.html`, `assets/` and `lib/peerjs.js`. `test-page.yml` changes only the manifest, which is not in the list.
+- `test/hosted/offline.spec.js` tests all of this with two versions of the page.
+
 ## Why it is built this way
 
 Know the reason before you change one of these points.

@@ -31,7 +31,8 @@ For the server edition with hot reload, run `FIVETOOLS_DIR=/path/to/5etools npm 
 | The format of a character | `shared/character.js` and `shared/character-fields.js` |
 | How the app reads 5etools data | `server/data` |
 | The static edition, the hosted edition and the direct connection | `client/src/backend/static` |
-| Where the hosted edition gets its data | `hosted-source.js`, `data-files.js` and `zip.js` in `client/src/backend/static`, page `client/src/pages/GameData.jsx` |
+| Where the hosted edition gets its data | `hosted-source.js`, `data-files.js`, `built-data.js` and `zip.js` in `client/src/backend/static`, page `client/src/pages/GameData.jsx` |
+| The service worker of the hosted edition | `client/hosted-sw.js`, `scripts/hosted-sw.mjs`, tests in `test/hosted/offline.spec.js` |
 
 A change of a page, a rule or a route comes to all editions. Use the switches of `client/src/lib/edition.js` only where the editions must differ.
 

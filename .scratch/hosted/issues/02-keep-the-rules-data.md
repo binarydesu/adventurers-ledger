@@ -1,6 +1,6 @@
 # The hosted edition keeps the rules data (L)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -40,3 +40,8 @@ again".
 2026-12-26:
 
 - This is the second half of ticket 01. The owner decided the open points.
+- The finished data lies in the store of the data files, in rows with names that no data file can have. So a new choice of the source deletes it in the same step, and the database needs no new version. An older version of the app can still open it.
+- The check asks with `HEAD` for each file that the build read, and for `changelog.json`. It compares the ETag, or else the date and the size, as far as the host lets the page read them. When a host says nothing, the app builds the data in the background and compares the result.
+- `raw.githubusercontent.com` lets a page read only the size. A change that keeps the size of each file shows there only together with a new version of 5etools. "Use this data" reads all files again.
+- The data is not stored when a file did not load or when the app had to leave out broken homebrew.
+- A ZIP file also starts from the finished data. It needs no check.

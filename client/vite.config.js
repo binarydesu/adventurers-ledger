@@ -2,6 +2,7 @@ import {defineConfig} from "vite";
 import react from "@vitejs/plugin-react";
 import fs from "node:fs";
 import path from "node:path";
+import {writeServiceWorker} from "../scripts/hosted-sw.mjs";
 
 const here = p => path.resolve(import.meta.dirname, p);
 
@@ -35,6 +36,9 @@ const PEERJS = ["peerjs", "peerjs-js-binarypack", "eventemitter3", "webrtc-adapt
 const packageFile = (name, file) => fs.readFileSync(here(`../node_modules/${name}/${file}`), "utf8");
 const licenseOf = name => `${name} ${JSON.parse(packageFile(name, "package.json")).version}\n\n${packageFile(name, name === "webrtc-adapter" ? "LICENSE.md" : "LICENSE")}`;
 
+/** A new version of PeerJS gets a new address, so the service worker never mixes it with an old page. */
+const PEERJS_FILE = `lib/peerjs.js?v=${JSON.parse(packageFile("peerjs", "package.json")).version}`;
+
 /**
  * The hosted edition is a page of its own, so its page is the "index.html" of the folder. The icons are the ones of the
  * server edition. The licenses come along, because people copy this folder to a web server. PeerJS lies where a 5etools
@@ -54,6 +58,8 @@ const hostedFiles = {
 			for (const f of ["LICENSE", "NOTICE.md"]) this.emitFile({type: "asset", fileName: f, source: fs.readFileSync(here(`../${f}`))});
 		},
 	},
+	// All files are final here.
+	writeBundle: {order: "post", handler: ({dir}) => writeServiceWorker(dir, PEERJS_FILE)},
 };
 
 // `vite build client` builds the server edition. Two modes build an edition without a Ledger server: `--mode static` for a
@@ -67,6 +73,7 @@ export default defineConfig(({mode}) => {
 		base: isStatic ? "./" : "/",
 		publicDir: inSite ? "public-static" : hosted ? "public-hosted" : "public",
 		plugins: [react(), ...(hosted ? [hostedFiles] : [])],
+		define: {"import.meta.env.PEERJS_FILE": JSON.stringify(hosted ? PEERJS_FILE : "lib/peerjs.js")},
 		css: inSite ? {postcss: {plugins: [scopedStyles]}} : {},
 		resolve: {alias: [
 			{find: "@shared", replacement: here("../shared")},
