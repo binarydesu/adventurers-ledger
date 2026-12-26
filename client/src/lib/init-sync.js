@@ -1,10 +1,11 @@
 // Keeps the initiative list of the game master on the screen and on the server in step. The table does not wait for the
 // network: each change shows at once, and without a connection it waits here until the server answers again.
 // This file has no React code, so tests can run it.
-import {mergeInitiative} from "../../../shared/initiative.js";
+import {mergeInitiative, undoStep} from "../../../shared/initiative.js";
 
 const DELAY = 300;
 const RETRY = 4000;
+export const MAX_STEPS = 30;
 
 /** `merged`, or `theirs` when both say the same. Then there is nothing left to send. */
 const settle = (merged, theirs) => (JSON.stringify(merged) === JSON.stringify(theirs) ? theirs : merged);
@@ -13,9 +14,10 @@ export class InitSync {
 	/**
 	 * `send({initiative, version})` gives {initiative, stale?}. `stale` means that the server did not take the list,
 	 * because another writer was faster. `onShow(initiative)` draws the list. `onState("saved" | "saving" | "offline")`.
+	 * `steps` keeps the own steps for the undo: [{name, before, after}]. It belongs to the caller, so it can live longer.
 	 */
-	constructor ({send, onShow, onState = () => {}, onError = () => {}, setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = id => clearTimeout(id)}) {
-		Object.assign(this, {send, onShow, onState, onError, setTimer, clearTimer});
+	constructor ({send, onShow, steps = [], onState = () => {}, onError = () => {}, setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = id => clearTimeout(id)}) {
+		Object.assign(this, {send, onShow, steps, onState, onError, setTimer, clearTimer});
 		this.base = null; // the list of the server that the own changes start from
 		this.mine = null; // the list on the screen
 		this.timer = null;
@@ -40,11 +42,26 @@ export class InitSync {
 		if (!this.closed) this.onShow(this.mine);
 	}
 
-	/** An own change. `fn(list)` returns the new list. */
-	change (fn) {
-		this.mine = fn(this.mine);
+	/** An own change. `fn(list)` returns the new list. A change with a `name` is a step that the user can take back. */
+	change (fn, name = null) {
+		const before = this.mine;
+		this.mine = fn(before);
+		if (name && JSON.stringify(before) !== JSON.stringify(this.mine)) {
+			this.steps.push({name, before, after: this.mine});
+			if (this.steps.length > MAX_STEPS) this.steps.shift();
+		}
 		this.onShow(this.mine);
 		this.#plan(DELAY);
+	}
+
+	/** The name of the step that `undo` takes back, or null. */
+	get lastStep () {
+		return this.steps.at(-1)?.name ?? null;
+	}
+
+	undo () {
+		const step = this.steps.pop();
+		if (step) this.change(now => undoStep(step, now));
 	}
 
 	#plan (ms) {

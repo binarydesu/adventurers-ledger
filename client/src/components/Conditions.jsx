@@ -10,14 +10,14 @@ import {displayName, entKey} from "@shared/util.js";
 /** The name of a condition. The data can lack it, for example the homebrew of the DM in the browser of a player. */
 const nameOf = (idx, key) => idx?.conditions.get(key)?.name || displayName(String(key).split("|")[0]);
 
-/** One chip for each condition of `list`: [{key, name, entity}]. A condition that is on has a button for its rule. */
+/** One chip for each condition of `list`: [{key, name, entity}]. A condition that is on has a button for its rule. `onToggle(key, name, on)` gets what it was. */
 export function ConditionChips ({list, value, onToggle}) {
 	const t = useT();
 	const {setPopover} = useApp();
 	return <div className="chips">{list.map(({key, name, entity}) => {
 		const on = value.includes(key);
 		return <span key={key} className="row" style={{gap: 0}}>
-			<button type="button" className={`chip${on ? " on" : ""}`} aria-pressed={on} disabled={!on && value.length >= LIMITS.conditions} onClick={() => onToggle(key)}>{name}</button>
+			<button type="button" className={`chip${on ? " on" : ""}`} aria-pressed={on} disabled={!on && value.length >= LIMITS.conditions} onClick={() => onToggle(key, name, on)}>{name}</button>
 			{on && entity ? <button type="button" className="plain-btn" aria-label={`${t("common.details")}: ${name}`} onClick={() => setPopover({kind: "condition", entity})}>{"ⓘ"}</button> : null}
 		</span>;
 	})}</div>;

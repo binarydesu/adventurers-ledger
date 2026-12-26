@@ -2286,7 +2286,7 @@ test("party with live dashboard and initiative tracker", async () => {
 	await hp.fill("-3");
 	await hp.press("Enter");
 	await expect(hp).toHaveValue(String(full - 3));
-	for (let i = 0; i < 5; i++) await page.getByRole("button", {name: /Next turn/}).click();
+	for (let i = 0; i < 5; i++) await page.getByRole("button", {name: /^Next turn/}).click();
 	await expect(page.getByText("Round 2")).toBeVisible();
 	await page.waitForTimeout(1000);
 	await page.reload();
@@ -2315,6 +2315,7 @@ test("initiative: the DM sets conditions with the mouse and the keyboard, and a 
 	const labels = name => row(name).locator(".cond-chip");
 	const dialog = name => page.getByRole("dialog", {name: `Conditions: ${name}`});
 	try {
+		await expect.poll(async () => (await (await page.request.get("/api/data/compendium")).text()).includes("Moss Dizzy")).toBe(true);
 		await page.goto(`/#/party/${party.id}/initiative`);
 		await page.reload(); // the data now has the homebrew
 		await page.getByRole("button", {name: "Add the party"}).click();
@@ -2349,6 +2350,63 @@ test("initiative: the DM sets conditions with the mouse and the keyboard, and a 
 		await page.request.delete(`/api/parties/${party.id}`, {headers});
 		await page.request.delete(`/api/characters/${character.id}`, {headers});
 		await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers});
+	}
+});
+
+test("initiative: the DM takes steps back, and the value of a player stays", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Second Thoughts", ruleset: "2024"}})).json();
+	const {character} = await (await page.request.post("/api/characters", {headers, data: {data: newCharacter({ruleset: "2024", name: "Hasty Hal"})}})).json();
+	await page.request.post("/api/parties/join", {headers, data: {partyId: party.id, characterId: character.id}});
+	const names = () => page.locator(".init-row .init-row__who b").allTextContents();
+	const undo = page.locator(".init-undo");
+	const takeBack = async step => {
+		await expect(undo).toHaveAccessibleName(`Undo: ${step}`);
+		await undo.click();
+	};
+	try {
+		await page.goto(`/#/party/${party.id}/initiative`);
+		await expect(undo).toBeDisabled();
+		await page.getByRole("button", {name: "Add the party"}).click();
+		const own = page.locator(".init-own");
+		for (const [name, value] of [["Shadow", "15"], ["Lurker", "8"]]) {
+			await own.getByLabel("Name").fill(name);
+			await own.getByLabel("Initiative").fill(value);
+			await own.getByLabel("HP").fill("20");
+			await own.getByRole("button", {name: "Add"}).click();
+		}
+		await page.getByRole("button", {name: "Start the fight"}).click();
+		await page.getByRole("dialog").getByRole("button", {name: "Start without them"}).click();
+		await expect.poll(names).toEqual(["Shadow", "Lurker", "Hasty Hal"]);
+		const hp = page.getByLabel("Hit points: Shadow");
+		await hp.fill("-7");
+		await hp.press("Enter");
+		await page.getByRole("button", {name: "Remove: Lurker"}).click();
+		await page.getByRole("button", {name: /^Next turn/}).click();
+		await expect(page.locator(".init-row.current")).toContainText("Hasty Hal");
+		await expect(undo).toContainText("Next turn");
+		// The player is faster than the undo. The steps stay while the DM looks at another page.
+		await expect.poll(async () => (await (await page.request.get(`/api/parties/${party.id}/initiative`)).json()).initiative.turn).toBe(1);
+		await page.request.post(`/api/parties/${party.id}/initiative/submit`, {headers, data: {characterId: character.id, value: 18}});
+		await expect.poll(names).toEqual(["Hasty Hal", "Shadow"]);
+		await partyPage("Notes").click();
+		await partyPage("Initiative").click();
+		await takeBack("Next turn");
+		await expect(page.locator(".init-row.current")).toContainText("Shadow");
+		await takeBack("Lurker: removed");
+		await expect.poll(names).toEqual(["Hasty Hal", "Shadow", "Lurker"]);
+		await expect(hp).toHaveValue("13");
+		await takeBack("Shadow: 7 damage");
+		await expect(hp).toHaveValue("20");
+		await page.getByRole("button", {name: "End the fight"}).click();
+		await expect.poll(names).toEqual(["Hasty Hal"]);
+		await takeBack("End the fight");
+		await expect.poll(names).toEqual(["Hasty Hal", "Shadow", "Lurker"]);
+		await expect(page.getByLabel("Initiative: Hasty Hal", {exact: true})).toHaveValue("18");
+		await expect.poll(async () => (await (await page.request.get(`/api/parties/${party.id}/initiative`)).json()).initiative.combatants.map(c => [c.name, c.init, c.hp])).toEqual([["Hasty Hal", 18, undefined], ["Shadow", 15, 20], ["Lurker", 8, 20]]);
+	} finally {
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+		await page.request.delete(`/api/characters/${character.id}`, {headers});
 	}
 });
 
