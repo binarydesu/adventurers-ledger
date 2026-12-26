@@ -1,6 +1,6 @@
 # A Pool offers an option only once, also when its text lets the player take it again (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -34,3 +34,10 @@ Result: The list of invocations does not offer it again.
 2026-12-25:
 
 - This finding comes from the work on the tickets 23, 24 and 26 to 28 of `.scratch/evaluate-audit/`.
+
+2026-12-26:
+
+- After a pick, the Pool offers the option again as `<key>*2`, like the traits of a species. The first pick keeps its key, its ids and its Answers. A later pick has the ids that a second pick in another Pool had before.
+- The Pool "From your DM" offers a further pick too.
+- A second pick needs the first one in the same Pool. So when a new level replaces an option that stands there twice, only the last pick can go.
+- The local copy has five such options: four invocations and one infusion. A comparison of 4949 characters shows only the new entries in the lists.

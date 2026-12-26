@@ -317,6 +317,19 @@ export class Evaluation {
 		return !this.optionPicks.has(key) || this.optionPicks.get(key) < optionTimes(this.idx.optionalfeatures.get(key));
 	}
 
+	/**
+	 * The options of a Pool for one optional feature. `stored` are the values of this Pool. After a pick, the Pool offers
+	 * the feature once more, up to `times`: "key*2" is its second pick in this Pool.
+	 */
+	optionEntries (of, stored, times) {
+		const key = entKey(of.name, of.source);
+		const out = [];
+		for (let n = 1; n === 1 || (n <= times && stored.has(pickId(key, n - 1))); n++) {
+			out.push({value: pickId(key, n), label: pickName(of.name, n), source: of.source, entity: {kind: "optionalfeature", key}});
+		}
+		return out;
+	}
+
 	/** No Pool offers an option that the character has from another one, except where its text allows one more pick. */
 	hideTakenOptions () {
 		for (const p of this.pools) {
@@ -1157,12 +1170,8 @@ export class Evaluation {
 		const options = [];
 		for (const of of this.idx.optionalfeatures.values()) {
 			if (!(of.featureType || []).some(x => traits.types.includes(lc(x))) || !this.allowSource(of.source) || !this.fits(of, "optionalfeature")) continue;
-			const key = entKey(of.name, of.source);
-			const entity = {kind: "optionalfeature", key};
-			options.push({value: key, label: of.name, source: of.source, entity});
 			// A trait whose text has an effect for a further pick can stand on the list again.
-			const {times} = textGrants(of);
-			for (let n = 2, prev = key; n <= times && raw.has(prev); prev = `${key}*${n}`, n++) options.push({value: `${key}*${n}`, label: `${of.name} (×${n})`, source: of.source, entity});
+			options.push(...this.optionEntries(of, raw, textGrants(of).times));
 		}
 		options.sort((a, b) => a.label.localeCompare(b.label));
 		const value = this.poolValue(id, options, limit).slice(0, limit);
@@ -1624,6 +1633,7 @@ export class Evaluation {
 	processOptionalFeatures () {
 		while (this.optPoolsRead < this.optPools.length) {
 			const pool = this.optPools[this.optPoolsRead++];
+			const stored = new Set([].concat(this.char.pools?.[pool.id] ?? []).map(String));
 			const options = [];
 			for (const of of this.idx.optionalfeatures.values()) {
 				if (!(of.featureType || []).some(t => pool.types.includes(t))) continue;
@@ -1632,22 +1642,29 @@ export class Evaluation {
 				const key = entKey(of.name, of.source);
 				// A Pool that exists only through an option does not offer this option.
 				if (!this.canTakeOption(key) && comesFromOption(pool.origin, of.name)) {
-					if ([].concat(this.char.pools?.[pool.id] ?? []).includes(key)) this.nextPick(of, key);
+					if (stored.has(key)) this.nextPick(of, key);
 					continue;
 				}
-				options.push({value: key, label: of.name, source: of.source, entity: {kind: "optionalfeature", key}});
+				options.push(...this.optionEntries(of, stored, stored.has(key) ? optionTimes(of) : 1));
 			}
 			options.sort((a, b) => a.label.localeCompare(b.label));
 			const selected = this.poolValue(pool.id, options, pool.limit);
 			this.pools.push({id: pool.id, kind: "optionalfeature", labelKey: "pool.optionalfeature", params: {name: pool.name}, limit: pool.limit, options, value: selected, origin: pool.origin, types: pool.types});
-			selected.forEach(key => {
-				const of = this.idx.optionalfeatures.get(key);
-				const pick = of ? this.nextPick(of, key) : 0;
-				if (!pick) return;
+			for (const {of, key} of this.picksOf(options, selected)) {
+				const pick = this.nextPick(of, key);
+				if (!pick) continue;
 				const origin = {type: "optionalfeature", name: pickName(of.name, pick), pool: pool.name, from: pool.origin};
 				this.gainOption(of, `optf:${slug(pickId(key, pick))}`, origin, {optionalfeature: true}, pick);
-			});
+			}
 		}
+	}
+
+	/** The optional features behind the values of a Pool. The first picks come first, because a further pick can depend on them. */
+	picksOf (options, values) {
+		const byValue = new Map(options.map(o => [o.value, o.entity.key]));
+		return values.map(value => ({value, key: byValue.get(value), of: this.idx.optionalfeatures.get(byValue.get(value))}))
+			.map(p => ({...p, n: p.value === p.key ? 1 : Number(p.value.slice(p.key.length + 1))}))
+			.sort((a, b) => a.n - b.n);
 	}
 
 	/** The feat choices and the Pools that an optional feature opens. A later step reads both. `key` is its `pickId`. */
@@ -1670,23 +1687,25 @@ export class Evaluation {
 			const pool = {id, kind, labelKey, limit: EXTRA_LIMIT, optional: true, value: [], origin: {type: "extra"}, get options () {
 				return (options ||= list(engine, raw));
 			}};
+			let picks = [];
 			if (raw.length) {
 				const known = new Set(pool.options.map(o => o.value));
 				pool.value = raw.filter(v => known.has(v));
+				picks = kind === "optionalfeature" ? this.picksOf(pool.options, pool.value) : pool.value;
 				options = null; // A Pool that comes later can take an option.
 			}
 			this.pools.push(pool);
-			return pool.value;
+			return picks;
 		};
 		const from = {type: "extra"};
 		const options = open("extra:options", "pool.extraOptions", "optionalfeature", (e, stored) => [...e.idx.optionalfeatures.values()]
-			.filter(of => e.allowSource(of.source) && e.fits(of, "optionalfeature") && (stored.includes(entKey(of.name, of.source)) || e.canTakeOption(entKey(of.name, of.source))))
-			.map(of => ({value: entKey(of.name, of.source), label: of.name, source: of.source, entity: {kind: "optionalfeature", key: entKey(of.name, of.source)}}))
+			.filter(of => e.allowSource(of.source) && e.fits(of, "optionalfeature"))
+			.flatMap(of => e.optionEntries(of, new Set(stored), stored.includes(entKey(of.name, of.source)) ? optionTimes(of) : 1))
+			.filter(o => stored.includes(o.value) || e.canTakeOption(o.entity.key))
 			.sort((a, b) => a.label.localeCompare(b.label)));
-		for (const key of options) {
-			const of = this.idx.optionalfeatures.get(key);
+		for (const {of, key, value} of options) {
 			const pick = this.nextPick(of, key);
-			if (pick) this.gainOption(of, `extra:${slug(key)}`, {type: "optionalfeature", name: pickName(of.name, pick), from}, {optionalfeature: true}, pick);
+			if (pick) this.gainOption(of, `extra:${slug(value)}`, {type: "optionalfeature", name: pickName(of.name, pick), from}, {optionalfeature: true}, pick);
 		}
 		for (const key of open("extra:feats", "pool.extraFeats", "feat", e => e.featOptions(null, 20))) this.featQueue.push({key, originId: `extra:${slug(key)}`, origin: from, level: 20});
 	}

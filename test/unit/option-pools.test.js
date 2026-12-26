@@ -140,3 +140,41 @@ test("a trait that the player takes twice opens its Pool and its feat choice onc
 	assert.deepEqual(res.choices.filter(c => /twin/.test(c.id)).map(c => c.id), ["species:trait:twin-trait-tst:fp:gift:0", "species:trait:twin-trait-tst-2:language:0"]);
 	eachIdOnce(res);
 });
+
+test("the same Pool offers an option again after a pick, as often as its text allows", () => {
+	const [first, second] = ["optf:many-gifts-tst:fp:gift:0", "optf:many-gifts-tst-2:fp:gift:0"];
+	assert.ok(!offers(evaluate(fighter(), idx), TOP).includes("many gifts|tst*2"), "not before the first pick");
+	const one = fighter({[TOP]: ["many gifts|tst"]}, {[first]: "alert|tst"});
+	const before = evaluate(one, idx);
+	assert.deepEqual(find(before, TOP).options.filter(o => o.entity.key === "many gifts|tst").map(o => [o.value, o.label]), [["many gifts|tst", "Many Gifts"], ["many gifts|tst*2", "Many Gifts (×2)"]]);
+	const {char, result} = answer(one, idx, TOP, ["many gifts|tst", "many gifts|tst*2"]);
+	validateCharacter(char);
+	assert.deepEqual(result.choices.filter(c => /:fp:gift:/.test(c.id)).map(c => [c.id, c.value]), [[first, "alert|tst"], [second, null]]);
+	assert.deepEqual([find(result, TOP).missing, notes(result), count(result, "Many Gifts")], [false, [], 1]);
+	assert.deepEqual(result.pools.filter(p => /optf/.test(p.id)).map(p => p.id), ["opt:optf|many gifts|tst:sub", "opt:optf|many gifts|tst*2:sub"]);
+	assert.deepEqual(evaluate({...char, pools: {[TOP]: ["many gifts|tst*2", "many gifts|tst"]}}, idx).choices.map(c => c.id), result.choices.map(c => c.id), "the order in the list does not matter");
+	assert.deepEqual(find(evaluate(fighter({[TOP]: ["many gifts|tst*2"]}), idx), TOP).value, [], "a second pick needs the first one");
+	eachIdOnce(result);
+});
+
+test("an option that its text allows once or twice stands no more often in a Pool", () => {
+	const plain = evaluate(fighter({[TOP]: ["plain|tst"]}), idx);
+	for (const id of [TOP, SIDE, DM]) assert.ok(!offers(plain, id).some(v => v.startsWith("plain|tst*")), id);
+	assert.deepEqual(find(evaluate(fighter({[TOP]: ["plain|tst", "plain|tst*2"]}), idx), TOP).value, ["plain|tst"]);
+	const hp = pools => evaluate(fighter(pools, {}, 5), idx).sheet.hp.max;
+	const twice = evaluate(fighter({[TOP]: ["deep skin|tst", "deep skin|tst*2"]}, {}, 5), idx);
+	assert.equal(twice.sheet.hp.max, hp({}) + 10);
+	assert.ok(!twice.pools.some(p => p.options.some(o => o.value === "deep skin|tst*3")));
+	assert.ok(!offers(twice, SIDE).includes("deep skin|tst"), "two picks are all");
+	const both = evaluate(fighter({[TOP]: ["deep skin|tst"], [SIDE]: ["deep skin|tst"]}, {}, 5), idx);
+	for (const id of [TOP, SIDE]) assert.ok(!offers(both, id).includes("deep skin|tst*2"), id);
+});
+
+test("the Pool of the DM offers an option again too", () => {
+	const res = evaluate(fighter({[DM]: ["old words|tst", "old words|tst*2"]}), idx);
+	assert.deepEqual(find(res, DM).value, ["old words|tst", "old words|tst*2"]);
+	assert.deepEqual(res.choices.filter(c => /old-words/.test(c.id)).map(c => c.id), ["extra:old-words-tst:language:0", "extra:old-words-tst-2:language:0"]);
+	assert.ok(offers(res, DM).includes("old words|tst*3"));
+	assert.ok(!offers(res, DM).includes("plain|tst*2"));
+	eachIdOnce(res);
+});
