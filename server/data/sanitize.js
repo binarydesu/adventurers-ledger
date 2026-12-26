@@ -36,8 +36,3 @@ export function assertMaxDepth (root, maxDepth) {
 		}
 	}
 }
-
-/** True if a string is a plausible, non-dangerous identifier for sources/ids. */
-export function isSafeToken (str, maxLen = 80) {
-	return typeof str === "string" && str.length > 0 && str.length <= maxLen && /^[A-Za-z0-9 _.:'()\-]+$/.test(str);
-}

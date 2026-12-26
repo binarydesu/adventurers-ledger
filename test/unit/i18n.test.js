@@ -18,12 +18,12 @@ async function sourceFiles (dir) {
 	return out;
 }
 
+/** The keys where a translation differs from the English texts: a key too much or too few, or other placeholders. */
+const differences = (dict, base) => [...new Set([...Object.keys(dict), ...Object.keys(base)])].filter(k => !(k in dict) || !(k in base) || String(placeholders(dict[k])) !== String(placeholders(base[k])));
+
 test("every translation has the same keys and placeholders as English", () => {
-	for (const [code, {dict}] of Object.entries(LANGUAGES)) {
-		if (code === "en") continue;
-		assert.deepEqual(Object.keys(dict).sort(), Object.keys(en).sort(), `${code}: keys differ from en.js`);
-		for (const k of Object.keys(en)) assert.deepEqual(placeholders(dict[k]), placeholders(en[k]), `${code}: placeholders of ${k}`);
-	}
+	assert.deepEqual(differences({a: "{n} von {total}", b: "x", d: "{m}"}, {a: "{total}: {n}", c: "x", d: "{n}"}), ["b", "d", "c"], "the comparison finds what is wrong");
+	for (const [code, {dict}] of Object.entries(LANGUAGES)) assert.deepEqual(differences(dict, en), [], code);
 });
 
 test("every literal translation key used in the code exists in en.js", async () => {

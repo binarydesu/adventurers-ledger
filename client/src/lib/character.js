@@ -2,9 +2,8 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {del, get, patch} from "./api.js";
 import {SaveQueue, makeSender} from "./save-queue.js";
+import {computeSummary} from "./summary.js";
 import {evaluate} from "@shared/engine/evaluate.js";
-import {MORE_ABILITIES} from "@shared/engine/more-abilities.js";
-import {spentUses} from "@shared/engine/counters.js";
 import {repairItemRefs} from "@shared/engine/equipment.js";
 import {pruneState} from "@shared/character.js";
 import {diffFields, sameValue} from "@shared/character-fields.js";
@@ -12,36 +11,8 @@ import {levelIsReady, mayReach} from "@shared/leveling.js";
 import {useT} from "../i18n/index.js";
 import {useApp} from "./app.jsx";
 
-export function computeSummary (res, char) {
-	const s = res.sheet;
-	const more = MORE_ABILITIES.filter(ab => Object.hasOwn(s.scores, ab)).map(ab => [ab, clamp(s.scores[ab], -99, 199)]);
-	return {
-		...(more.length ? {more: Object.fromEntries(more)} : {}),
-		level: s.totalLevel,
-		classes: s.classes.map(c => `${c.name} ${c.level}${c.subclass ? ` (${c.subclass.shortName || c.subclass.name})` : ""}`).join(" / ").slice(0, 200),
-		species: s.species?.name?.slice(0, 120) || "",
-		hpMax: Math.max(0, Math.min(9999, s.hp.max)),
-		ac: Math.max(0, Math.min(99, s.ac.value)),
-		passivePerception: clamp(s.passives.perception, 0, 99),
-		passiveInsight: clamp(s.passives.insight, 0, 99),
-		passiveInvestigation: clamp(s.passives.investigation, 0, 99),
-		initiative: clamp(s.initiative, -20, 40),
-		...(s.initiativeDice ? {initiativeDice: s.initiativeDice} : {}),
-		speed: clamp(s.speed.walk || 0, 0, 999),
-		spellDc: s.spellcasting.classes[0]?.dc ?? null,
-		pending: Math.min(9999, res.pending),
-		slots: s.spellcasting.slots.slice(0, 9),
-		pact: s.spellcasting.pact?.count ? {level: clamp(s.spellcasting.pact.level, 0, 9), count: clamp(s.spellcasting.pact.count, 0, 20)} : null,
-		resources: s.resources.filter(r => !r.unlimited).slice(0, 20).map(r => ({name: String(r.name).slice(0, 80), max: Math.min(999, r.max), used: Math.min(999, spentUses(char.state, r))})),
-	};
-}
-
 /** The initiative bonus of a member of a party. With proficiency dice, it is a text such as "+3+1d4". */
 export const memberInitiative = (party, member) => (party.variants?.proficiency === "dice" && member?.summary?.initiativeDice) || member?.summary?.initiative || 0;
-
-function clamp (n, a, b) {
-	return Math.max(a, Math.min(b, Number(n) || 0));
-}
 
 /**
  * What the player needs to know about the next level: the rule of the party (null when the player is free), the

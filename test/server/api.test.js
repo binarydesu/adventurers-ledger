@@ -2,6 +2,7 @@
 import {test, before, after} from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
+import http from "node:http";
 import path from "node:path";
 import {tempDir} from "../helpers.mjs";
 import {writeFixtures} from "../fixtures/make-fixtures.mjs";
@@ -47,6 +48,7 @@ async function waitReady (c) {
 const admin = new Client();
 const alice = new Client();
 const bob = new Client();
+const cara = new Client();
 
 before(async () => {
 	const fx = await writeFixtures(await tempDir("ledger-srv-fx-"));
@@ -111,7 +113,7 @@ test("login errors are generic and rate limited", async () => {
 });
 
 test("accounts created by the admin must change their password first", async () => {
-	for (const [client, name] of [[alice, "alice"], [bob, "bob"]]) {
+	for (const [client, name] of [[alice, "alice"], [bob, "bob"], [cara, "cara"]]) {
 		const created = await admin.req("POST", "/api/admin/users", {body: {username: name}});
 		assert.equal(created.status, 201);
 		const login = await client.req("POST", "/api/login", {body: {username: name, password: created.data.tempPassword}});
@@ -151,14 +153,28 @@ test("character writes validate input and use optimistic versioning", async () =
 	assert.equal(stale.status, 409);
 	const big = await alice.req("POST", "/api/characters", {body: JSON.stringify({data: {name: "x", details: {notes: "y".repeat(3 * 1024 * 1024)}}})});
 	assert.equal(big.status, 413);
+	// A body without a length in its header: the server counts while it reads.
+	const chunked = await new Promise((resolve, reject) => {
+		const req = http.request(`${base}/api/characters`, {method: "POST", agent: false, headers: {"X-Requested-With": "ledger", "Content-Type": "application/json", Cookie: alice.cookie}}, res => {
+			res.resume();
+			resolve(res.statusCode);
+		});
+		req.on("error", reject);
+		req.write(`{"data": {"name": "x", "notes": "${"y".repeat(2.5 * 1024 * 1024)}`);
+		req.end('"}}');
+	});
+	assert.equal(chunked, 413);
 	const broken = await alice.req("POST", "/api/characters", {body: "{not json"});
 	assert.equal(broken.status, 400);
 });
 
-test("party roles: members cannot act as DM; secrets and hidden combatants stay hidden", async () => {
+let party;
+let caraChar;
+
+test("party: a member cannot act as the DM", async () => {
 	const p = await alice.req("POST", "/api/parties", {body: {name: "Table", ruleset: "2024", sourcePolicy: {mode: "whitelist", list: ["TST"]}}});
 	assert.equal(p.status, 201);
-	const party = p.data.party;
+	party = p.data.party;
 	assert.match(party.inviteCode, /^[A-Z0-9]{8}$/);
 	// Bob cannot join with Alice's character, but can with his own.
 	assert.equal((await bob.req("POST", "/api/parties/join", {body: {code: party.inviteCode, characterId: aliceChar.id}})).status, 404);
@@ -171,10 +187,20 @@ test("party roles: members cannot act as DM; secrets and hidden combatants stay 
 	const joined = await bob.req("POST", "/api/parties/join", {body: {code: party.inviteCode, characterId: bobChar.id}});
 	assert.equal(joined.status, 200);
 	assert.equal(joined.data.party.inviteCode, undefined, "players do not see the invite code");
+	caraChar = (await cara.req("POST", "/api/characters", {body: {data: {...newCharacter({name: "Cara's Hero"})}}})).data.character;
+	assert.equal((await cara.req("POST", "/api/parties/join", {body: {code: party.inviteCode, characterId: caraChar.id}})).status, 200);
 	// DM-only actions
 	assert.equal((await bob.req("PUT", `/api/parties/${party.id}`, {body: {name: "Mine now"}})).status, 403);
 	assert.equal((await bob.req("PUT", `/api/parties/${party.id}/initiative`, {body: {initiative: {combatants: []}}})).status, 403);
-	// A variant of the rules
+	// Outsiders see nothing
+	const carol = new Client();
+	const reg = await carol.req("POST", "/api/register", {body: {username: "carol", password: "carol has a passphrase"}});
+	assert.equal(reg.status, 403, "registration closed by default");
+	assert.equal((await new Client().req("GET", `/api/parties/${party.id}`)).status, 401);
+	assert.equal((await admin.req("GET", `/api/parties/${party.id}`)).status, 404, "nor does another account");
+});
+
+test("party: the DM sets the variants of the rules", async () => {
 	const variantsOf = async variants => (await alice.req("PUT", `/api/parties/${party.id}`, {body: {variants}})).data.party?.variants;
 	assert.deepEqual(await variantsOf({skills: "tlotrr"}), {skills: "tlotrr"});
 	assert.equal((await bob.req("GET", `/api/parties/${party.id}`)).data.party.variants.skills, "tlotrr");
@@ -183,7 +209,9 @@ test("party roles: members cannot act as DM; secrets and hidden combatants stay 
 	assert.equal(await variantsOf({skills: ""}), null);
 	await variantsOf({skills: "tlotrr"});
 	assert.equal(await variantsOf(null), null);
-	// DM can see the member's character and change its play state, but not its build
+});
+
+test("party: the DM sees the character of a member and changes its play state, but not its build", async () => {
 	assert.equal((await alice.req("GET", `/api/characters/${bobChar.id}`)).status, 200);
 	assert.equal((await alice.req("PATCH", `/api/characters/${bobChar.id}/state`, {body: {state: {hp: {current: 3, temp: 0}}}})).status, 200);
 	const points = async spellPoints => (await alice.req("PATCH", `/api/characters/${bobChar.id}/state`, {body: {state: {hp: {current: 3, temp: 0}, spellPoints}}}));
@@ -192,7 +220,27 @@ test("party roles: members cannot act as DM; secrets and hidden combatants stay 
 	for (const bad of [{used: -1}, {used: "5"}, {used: 1, high: [10]}]) assert.equal((await points(bad)).status, 400);
 	assert.equal("spellPoints" in (await points(undefined)).data.state, false);
 	assert.equal((await alice.req("PUT", `/api/characters/${bobChar.id}`, {body: {data: newCharacter({name: "x"}), version: 2}})).status, 403);
-	// Initiative redaction
+	assert.equal((await bob.req("GET", `/api/characters/${bobChar.id}/portrait`)).status, 404, "no picture yet");
+	const own = (await bob.req("GET", `/api/characters/${bobChar.id}`)).data.character;
+	assert.equal((await bob.req("PUT", `/api/characters/${bobChar.id}`, {body: {data: {...own.data, portrait: "data:image/png;base64,iVBORw0KGgo="}, version: own.version}})).status, 200);
+	assert.equal((await bob.req("GET", `/api/characters/${bobChar.id}/portrait`)).status, 200);
+	assert.equal((await alice.req("GET", `/api/characters/${bobChar.id}/portrait`)).status, 200, "the DM sees it too");
+	// The party that a character names is not enough: the party must have the character too.
+	const doc = (await alice.req("GET", `/api/characters/${bobChar.id}`)).data.character.data;
+	const own2 = (await bob.req("POST", "/api/characters", {body: {data: {...doc, name: "Elsewhere"}}})).data.character;
+	app.store.characters.get(own2.id).partyId = party.id;
+	assert.equal((await alice.req("GET", `/api/characters/${own2.id}`)).status, 404);
+	assert.equal((await cara.req("GET", `/api/characters/${own2.id}`)).status, 404);
+	app.store.characters.get(own2.id).partyId = null;
+	assert.equal((await bob.req("DELETE", `/api/characters/${own2.id}`)).status, 200);
+});
+
+test("the shop is only for the characters of a DM", async () => {
+	const shop = async (client, id) => (await client.req("GET", `/api/characters/${id}`)).data.character.shop;
+	assert.deepEqual([await shop(alice, aliceChar.id), await shop(bob, bobChar.id), await shop(alice, bobChar.id)], [true, false, false]);
+});
+
+test("party: hidden combatants stay hidden, and a player sends only the initiative of the own character", async () => {
 	const init = {round: 1, turn: 0, combatants: [
 		{kind: "npc", name: "Ambusher", init: 15, hp: 30, hpMax: 30, ac: 15, hidden: true},
 		{kind: "npc", name: "Goblin", init: 12, hp: 4, hpMax: 10, ac: 13},
@@ -209,11 +257,6 @@ test("party roles: members cannot act as DM; secrets and hidden combatants stay 
 	assert.equal(gob.ac, undefined);
 	assert.equal(gob.status, "bloodied");
 	assert.equal(seen.data.initiative.currentId, null, "current hidden combatant is not revealed");
-	assert.equal((await bob.req("GET", `/api/characters/${bobChar.id}/portrait`)).status, 404, "no picture yet");
-	const own = (await bob.req("GET", `/api/characters/${bobChar.id}`)).data.character;
-	assert.equal((await bob.req("PUT", `/api/characters/${bobChar.id}`, {body: {data: {...own.data, portrait: "data:image/png;base64,iVBORw0KGgo="}, version: own.version}})).status, 200);
-	assert.equal((await bob.req("GET", `/api/characters/${bobChar.id}/portrait`)).status, 200);
-	assert.equal((await alice.req("GET", `/api/characters/${bobChar.id}/portrait`)).status, 200, "the DM sees it too");
 	// A list from the table: a player without a character, open values, and a monster without hit points.
 	const put2 = async initiative => alice.req("PUT", `/api/parties/${party.id}/initiative`, {body: {initiative, version: (await alice.req("GET", `/api/parties/${party.id}/initiative`)).data.initiative.version}});
 	const limits = (await put2({round: 5, turn: 0, combatants: [{kind: "npc", name: "x".repeat(80), init: 1, initBonus: 4}, {kind: "npc", name: "High", init: 1, initBonus: 99}, {kind: "npc", name: "Low", init: 1, initBonus: -99}]})).data.initiative;
@@ -229,14 +272,17 @@ test("party roles: members cannot act as DM; secrets and hidden combatants stay 
 	// A player sends the total from the table. A list that the game master started before does not remove it.
 	assert.equal((await bob.req("POST", `/api/parties/${party.id}/initiative/submit`, {body: {characterId: bobChar.id, value: ""}})).status, 400);
 	assert.equal((await bob.req("POST", `/api/parties/${party.id}/initiative/submit`, {body: {characterId: bobChar.id, value: 17}})).status, 200);
+	assert.equal((await bob.req("POST", `/api/parties/${party.id}/initiative/submit`, {body: {characterId: caraChar.id, value: 1}})).status, 403, "the character of another member");
 	const late = (await alice.req("PUT", `/api/parties/${party.id}/initiative`, {body: {initiative: table, version: saved.initiative.version}})).data;
 	assert.equal(late.stale, true);
 	assert.equal(late.initiative.combatants.find(c => c.characterId === bobChar.id).init, 17);
 	const before = (await bob.req("GET", `/api/parties/${party.id}/initiative`)).data.initiative;
 	assert.deepEqual([before.started, before.currentId], [false, null]);
 	assert.equal(before.combatants.find(c => c.name === "Shadow").status, null);
-	// Secret rolls
-	// Only the DM calls the group to a rest or a new level. The members see the last call.
+});
+
+test("party: only the DM calls the group to a rest or a new level", async () => {
+	// The members see the last call.
 	assert.equal((await bob.req("POST", `/api/parties/${party.id}/signal`, {body: {kind: "long"}})).status, 403);
 	assert.equal((await new Client().req("POST", `/api/parties/${party.id}/signal`, {body: {kind: "long"}})).status, 401);
 	assert.equal((await alice.req("POST", `/api/parties/${party.id}/signal`, {body: {kind: "nap"}})).status, 400);
@@ -246,7 +292,9 @@ test("party roles: members cannot act as DM; secrets and hidden combatants stay 
 	const seenSignal = (await bob.req("GET", `/api/parties/${party.id}`)).data.party.signal;
 	assert.deepEqual([seenSignal.kind, seenSignal.id], ["long", signal.data.signal.id]);
 	assert.equal((await bob.req("GET", `/api/characters/${bobChar.id}`)).data.character.version, versionBefore, "the character stays as it is");
+});
 
+test("party: secret rolls stay with the DM, and nobody rolls as the character of another member", async () => {
 	const secret = await alice.req("POST", `/api/parties/${party.id}/rolls`, {body: {expression: "1d20", label: "Stealth check", secret: true}});
 	assert.equal(secret.status, 201);
 	const pub = await bob.req("POST", `/api/parties/${party.id}/rolls`, {body: {expression: "2d6+3", label: "Damage", characterId: bobChar.id}});
@@ -255,13 +303,9 @@ test("party roles: members cannot act as DM; secrets and hidden combatants stay 
 	assert.ok(bobLog.data.log.every(e => !e.secret));
 	assert.equal(bobLog.data.log.length, 1);
 	assert.equal((await alice.req("GET", `/api/parties/${party.id}/log`)).data.log.length, 2);
-	assert.equal((await bob.req("POST", `/api/parties/${party.id}/rolls`, {body: {expression: "1d20", characterId: aliceChar.id}})).status, 403, "cannot roll as someone else's character");
+	assert.equal((await bob.req("POST", `/api/parties/${party.id}/rolls`, {body: {expression: "1d20", characterId: caraChar.id}})).status, 403, "the character of another member");
+	assert.equal((await bob.req("POST", `/api/parties/${party.id}/rolls`, {body: {expression: "1d20", characterId: aliceChar.id}})).status, 403, "a character outside the party");
 	assert.equal((await bob.req("POST", `/api/parties/${party.id}/rolls`, {body: {expression: "999d999999"}})).status, 400);
-	// Outsiders see nothing
-	const carol = new Client();
-	const reg = await carol.req("POST", "/api/register", {body: {username: "carol", password: "carol has a passphrase"}});
-	assert.equal(reg.status, 403, "registration closed by default");
-	assert.equal((await new Client().req("GET", `/api/parties/${party.id}`)).status, 401);
 });
 
 test("homebrew uploads are validated and cannot shadow official sources", async () => {
@@ -596,4 +640,38 @@ test("logout invalidates the session server-side", async () => {
 	const replay = new Client();
 	replay.cookie = stolen;
 	assert.equal((await replay.req("GET", "/api/characters")).status, 401);
+});
+
+test("a session ends after the idle time and after the longest time", async () => {
+	const {server, call} = await isolatedServer();
+	try {
+		const cookie = (await call("POST", "/api/setup", {body: {username: "sleeper", password: "sleeper passphrase"}})).session;
+		const signIn = async () => (await call("POST", "/api/login", {body: {username: "sleeper", password: "sleeper passphrase"}})).session;
+		const age = change => Object.values(server.store.sessions.data.sessions).forEach(change);
+		const status = async c => (await call("GET", "/api/characters", {cookie: c})).status;
+		const {sessionIdleHours, sessionMaxDays} = loadConfig({});
+		age(s => { s.lastSeen -= (sessionIdleHours - 1) * 3600e3; });
+		assert.equal(await status(cookie), 200, "shortly before the end");
+		age(s => { s.lastSeen -= (sessionIdleHours + 1) * 3600e3; });
+		assert.equal(await status(cookie), 401, "idle for too long");
+		const second = await signIn();
+		age(s => { s.createdAt -= (sessionMaxDays + 1) * 86400e3; });
+		assert.equal(await status(second), 401, "in use, but too old");
+	} finally {
+		await server.stop();
+	}
+});
+
+test("one user has at most 8 live streams", async () => {
+	const url = `${base}/api/parties/${party.id}/events`;
+	const open = cookie => fetch(url, {headers: {Cookie: cookie}});
+	const streams = [];
+	try {
+		for (let i = 0; i < 8; i++) streams.push(await open(bob.cookie));
+		assert.deepEqual(streams.map(r => r.status), Array(8).fill(200));
+		streams.push(await open(bob.cookie), await open(cara.cookie));
+		assert.deepEqual(streams.slice(8).map(r => r.status), [429, 200], "another user still gets a stream");
+	} finally {
+		for (const r of streams) await r.body.cancel().catch(() => {});
+	}
 });

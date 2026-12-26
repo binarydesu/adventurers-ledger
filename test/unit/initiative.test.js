@@ -44,6 +44,8 @@ test("turns, rounds, and a combatant that leaves", () => {
 	assert.deepEqual([i.round, turn(i)], [1, "b"]);
 	assert.equal(turn(removeCombatant(i, "a")), "b");
 	assert.equal(turn(removeCombatant(i, "b")), "a");
+	const three = stepTurn(startFight(list(c("a", 9), c("b", 8), c("c", 7))), 1);
+	assert.deepEqual(["a", "b", "c"].map(id => turn(removeCombatant(three, id))), ["b", "c", "b"], "nobody loses a turn");
 });
 
 test("the end of a fight keeps the players without a value", () => {
@@ -149,4 +151,17 @@ test("sync: without a connection the list goes on and is sent later", async () =
 	s.down = false;
 	await s.run();
 	assert.deepEqual([show(s.list), s.list.started, s.states.at(-1)], ["a:12 b:4", true, "saved"]);
+});
+
+test("sync: one save at a time, and the list shows what the server made of it", async () => {
+	const s = setup(list(c("a"), c("b")));
+	s.sync.change(i => setInits(i, {a: 12}));
+	const running = s.sync.flush();
+	s.sync.change(i => setInits(i, {b: 3}));
+	await s.sync.flush();
+	assert.equal(s.sent, 1, "the second save waits for the first one");
+	await running;
+	await s.run();
+	assert.deepEqual([s.sent, show(s.list)], [2, "a:12 b:3"]);
+	assert.equal(s.shown.version, s.list.version, "the page has the version of the server");
 });

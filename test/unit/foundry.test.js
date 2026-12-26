@@ -145,7 +145,10 @@ test("export: game text comes from the data index, and HTML in free text is esca
 	assert.equal(stone.name, "Odd <b>stone</b>");
 	assert.ok(!stone.system.description.value.includes("<b>"));
 	assert.match(actor.system.details.biography.value, /<p>Line &lt;two&gt; &amp; more\.<\/p>/);
-	assert.ok(!JSON.stringify(actor).includes("<script"));
+	const c = fighter5();
+	c.details = {...c.details, backstory: "<script>alert(1)</script>"};
+	assert.match(exportJson(c).system.details.biography.value, /&lt;script&gt;/);
+	assert.ok(!JSON.stringify(exportJson(c)).includes("<script"));
 	// The picture is not part of the actor.
 	const withPortrait = {...fighter5(), portrait: "data:image/png;base64,AAAA"};
 	assert.ok(!JSON.stringify(exportJson(withPortrait)).includes("data:image"));
@@ -307,7 +310,7 @@ test("import: a wrong or hostile app flag is ignored and reported, never trusted
 	flagged.flags[FOUNDRY_FLAG].choices = {"L1:class:skill:0": ["not a skill"], "nonsense:id": ["x"], "species:feat:0": {a: {b: {c: {d: {e: {f: 1}}}}}}};
 	const {char, report} = importFoundryActor(flagged, idx);
 	assert.ok(!("nonsense:id" in char.choices));
-	assert.ok(report.notes.includes("flagIgnored") || report.notes.includes("answersSkipped"));
+	assert.ok(report.notes.includes("flagIgnored"));
 	const huge = structuredClone(base);
 	huge.flags[FOUNDRY_FLAG].choices = Object.fromEntries(Array.from({length: 50000}, (_, i) => [`k${i}`, [1]]));
 	const res = importFoundryActor(huge, idx);

@@ -148,3 +148,10 @@ test("official sheet: no more spent hit dice than the character has", async () =
 	const {values: v, result} = await values({...char, state: {...char.state, hitDiceUsed: {d10: 9}}});
 	assert.equal(textOf(v[FIELDS.hitDiceSpent]), `${result.sheet.hitDice.d10}d10`);
 });
+
+test("official sheet: every speed is in its field", async () => {
+	const result = evaluate(fighter(), idx);
+	result.sheet.speed = {walk: 30, fly: 60, swim: 0, climb: 20};
+	const {values: v} = officialSheetValues({char: fighter(), result, idx, t, form: await readPdfForm(template())});
+	assert.equal(textOf(v[FIELDS.speed]), "30 ft., fly 60, climb 20");
+});

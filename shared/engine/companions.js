@@ -116,12 +116,6 @@ export function monsterAttacks (stat) {
 	return out;
 }
 
-/** Plain text of the Multiattack action (or null). */
-export function multiattackText (stat) {
-	const a = (stat?.actions || []).find(x => /^multiattack/i.test(x.name || ""));
-	return a ? stripTags(entryText(a.entries)).replace(/\s+/g, " ").trim().slice(0, 400) : null;
-}
-
 /** The text of entries without tags, cut to `max` characters. */
 export function plainEntry (entries, max = 160) {
 	const out = stripTags(entryText(entries).replace(/\{@h\}/g, "Hit: ")).replace(/\s+/g, " ").trim();

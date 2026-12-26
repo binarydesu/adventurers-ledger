@@ -128,3 +128,10 @@ test("the worn armor keeps its drawbacks while the natural armor counts", () => 
 	assert.equal(sheet.speed.walk, 20, "too little Strength for the heavy armor");
 	assert.ok(evaluate({...char, levels: [{class: "wizard|tst", hp: null}]}, strong).warnings.some(w => w.key === "warn.armorProficiency"));
 });
+
+test("Dexterity counts in full with light armor, up to 2 with medium armor, and not with heavy armor", () => {
+	const worn = (name, dex) => ac(hero(["fighter|tst"], {dex}, wear(name))).value;
+	assert.deepEqual([18, 14, 8].map(dex => worn("leather armor|tst", dex)), [15, 13, 10]);
+	assert.deepEqual([18, 14, 8].map(dex => worn("scale mail|tst", dex)), [16, 16, 13]);
+	assert.deepEqual([18, 14, 8].map(dex => worn("chain mail|tst", dex)), [16, 16, 16]);
+});

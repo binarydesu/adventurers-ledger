@@ -160,13 +160,6 @@ test("random characters are complete and valid in both rulesets", () => {
 	}
 });
 
-test("reroll changes only the requested decision", () => {
-	const c = fill(fighter5(), idx, {rand: seededRand(9)}).char;
-	const next = fill(c, idx, {ids: ["L1:class:skill:0"], rand: seededRand(99)}).char;
-	assert.deepEqual(next.choices["bg:ability"], c.choices["bg:ability"]);
-	assert.equal(next.choices["L1:class:skill:0"].length, 2);
-});
-
 test("a blank character lists class, species, background and scores as open, and random fill completes it", () => {
 	for (const ruleset of ["2014", "2024"]) {
 		const blank = newCharacter({ruleset});
@@ -350,4 +343,9 @@ test("2014: exhaustion 4 halves the hit point maximum, and the sheet also knows 
 	const hp = exhaustion => evaluate({...newCharacter({ruleset: "2014"}), abilities: {method: "manual", base: {str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10}}, levels: Array.from({length: 4}, () => ({class: "fighter|tst", hp: null})), state: {...newState(), exhaustion}}, idx).sheet.hp;
 	const whole = hp(3).max;
 	assert.deepEqual([hp(3).whole, hp(4).max, hp(4).whole], [whole, Math.floor(whole / 2), whole]);
+});
+
+test("a level gives at least 1 hit point, also with a very low Constitution", () => {
+	const max = con => evaluate({...newCharacter({ruleset: "2024", name: "Frail"}), abilities: {method: "manual", base: {str: 10, dex: 10, con, int: 15, wis: 10, cha: 10}}, levels: [{class: "wizard|tst", hp: null}, {class: "wizard|tst", hp: 2}, {class: "wizard|tst", hp: 6}]}, idx).sheet.hp.max;
+	assert.deepEqual([max(10), max(3)], [6 + 2 + 6, 2 + 1 + 2], "the modifier is -4: the second level would give -2");
 });

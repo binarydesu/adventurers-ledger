@@ -137,3 +137,9 @@ test("a pack with the quantity 0 has nothing to unpack", () => {
 	assert.deepEqual([size(1), size(0)], [4, 0]);
 	assert.equal(unpackEntry(hero([{id: "p", ref: "test pack|tst", qty: 0}]), idx, "p", makeId), null);
 });
+
+test("the size changes what a character can carry", () => {
+	const own = size => ({...idx, races: new Map(idx.races).set("sizeling|hb", {name: "Sizeling", source: "HB", edition: "one", size: [size], speed: 30, entries: []})});
+	const capacity = size => evaluate(hero([], {species: {key: "sizeling|hb"}}), own(size)).sheet.carry.capacity;
+	assert.deepEqual(["T", "S", "M", "L", "H"].map(capacity), [105, 210, 210, 420, 840]);
+});

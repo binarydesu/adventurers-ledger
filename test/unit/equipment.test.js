@@ -25,7 +25,9 @@ test("equipmentType: the ruleset filter applies to items from items.json too", (
 
 test("equipmentType: magic items never fill a placeholder for a plain item", () => {
 	for (const type of ["setGaming", "focusSpellcastingArcane", "weaponMartial", "weaponSimple", "instrumentMusical", "toolArtisan"]) {
-		for (const key of equipmentTypeOptions(idx, "2024", type)) {
+		const keys = equipmentTypeOptions(idx, "2024", type);
+		assert.equal(keys.length > 0, !["instrumentMusical", "toolArtisan"].includes(type), `${type} has options in the test data`);
+		for (const key of keys) {
 			const it = idx.baseitems.get(key) || idx.items.get(key);
 			assert.ok(!it.rarity || it.rarity === "none", `${type}: ${key} has rarity ${it.rarity}`);
 		}
@@ -101,4 +103,11 @@ test("starting equipment: one item of several types", () => {
 	const items = grantChoices(idx, "2024", grants[0]);
 	assert.ok(items.includes("dice set|tst") && items.includes("dagger|tst"), items.join(", "));
 	assert.deepEqual(equipmentLines([{A: [{equipmentTypes: []}, {equipmentTypes: [7, null]}]}])[0].options[0].grants, []);
+});
+
+test("equipmentType: the category and the kind of a weapon both count", () => {
+	const sling = {name: "Test Sling", source: "TST", edition: "one", type: "R|TST", rarity: "none", weaponCategory: "simple", weapon: true};
+	const own = {...idx, baseitems: new Map(idx.baseitems).set("test sling|tst", sling)};
+	const options = type => equipmentTypeOptions(own, "2024", type);
+	assert.deepEqual([options("weaponSimpleRanged"), options("weaponMartialRanged"), options("weaponSimpleMelee"), options("weaponMartialMelee")], [["test sling|tst"], ["longbow|tst"], ["dagger|tst"], ["longsword|tst"]]);
 });

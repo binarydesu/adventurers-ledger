@@ -83,14 +83,6 @@ export function damageType (code) {
 	return DMG_TYPE_CODES[code] || code || "";
 }
 
-export function sourceShort (src) {
-	return String(src || "");
-}
-
-export function plusMinus (n) {
-	return fmtMod(n);
-}
-
 export function coinsText (c) {
 	return ["pp", "gp", "ep", "sp", "cp"].filter(k => c?.[k]).map(k => `${c[k]} ${k}`).join(" ") || "0 gp";
 }

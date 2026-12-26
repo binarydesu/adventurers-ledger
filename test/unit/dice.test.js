@@ -40,7 +40,7 @@ test("keep highest drops the lowest die", () => {
 	const r = rollDice("4d6kh3", {rand: seededRand(3)});
 	const sorted = [...r.parts[0].rolls].sort((a, b) => b - a);
 	assert.equal(r.total, sorted[0] + sorted[1] + sorted[2]);
-	assert.match(describeRoll(r), /=/);
+	assert.equal(describeRoll({parts: [{type: "dice", sign: 1, rolls: [4, 1, 6, 5], kept: [0, 2, 3]}, {type: "const", sign: -1, value: 2}], total: 13}), "[4, ~1~, 6, 5] − 2 = 13");
 });
 
 test("d20Expr formats modifiers", () => {

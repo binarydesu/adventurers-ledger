@@ -11,10 +11,6 @@ export function setLanguage (lang) {
 	if (LANGUAGES[lang]) current = lang;
 }
 
-export function getLanguage () {
-	return current;
-}
-
 /** Translate a key; {name} placeholders are replaced from params. Falls back to English, then the key. */
 export function t (key, params) {
 	const dict = LANGUAGES[current]?.dict || en;
