@@ -801,7 +801,8 @@ details[open] > summary.panel__head::before { content: "▾"; }
 .init-own__fields .init-field { width: 76px; }
 .init-own__fields .init-field--name { flex: 1 1 180px; }
 .init-mine { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding: 10px; margin-bottom: 10px; border: 1px solid var(--c-border); border-radius: 4px; }
-.init-mine > .grow, .init-mine > .small { align-self: center; }
+.init-mine > .grow { flex: 1 1 170px; align-self: center; }
+.init-mine__roll { white-space: nowrap; }
 .init-row > .cond-list { grid-column: 2 / -1; margin-top: -4px; }
 .init-row.current { background: var(--c-select); box-shadow: inset 3px 0 0 var(--c-link); }
 .init-row.hiddenc { opacity: .6; }

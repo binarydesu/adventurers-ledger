@@ -19,7 +19,6 @@
 - You can print the spells of a character as cards.
 - An armorer picks the armor model on the sheet.
 - The DM makes own roll tables, for example for rumors.
-- The DM makes NPCs from copies of monsters.
 - The hosted edition starts without a connection, and it starts faster with one.
 - The DM makes NPCs from copies of monsters or from an empty form.
 - The DM uses NPCs in encounters and in the initiative.

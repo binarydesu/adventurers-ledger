@@ -364,11 +364,10 @@ function OwnValue ({party, name, bonus, who, value, closed, t}) {
 		<label className="init-field"><span>{t("init.total", {bonus: fmtMod(bonus)})}</span>
 			<input type="number" inputMode="numeric" min={-20} max={60} value={text} onChange={e => setText(e.target.value)} /></label>
 		<button className="btn btn-primary" disabled={typed == null || closed}>{t("init.submit")}</button>
-		<span className="small muted">{t("init.or")}</span>
-		<button type="button" className="btn" disabled={closed} onClick={async () => {
+		<span className="init-mine__roll"><span className="small muted">{t("init.or")}</span> <button type="button" className="btn" disabled={closed} onClick={async () => {
 			const e = await roll({expression: d20Expr(bonus), label: `${name}: initiative`, kind: "initiative"});
 			if (e) await send(e.result.total);
-		}}><DieIcon /> {t("init.rollInit")} ({fmtMod(bonus)})</button>
+		}}><DieIcon /> {t("init.rollInit")} ({fmtMod(bonus)})</button></span>
 	</form>;
 }
 
