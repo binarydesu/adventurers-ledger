@@ -49,6 +49,7 @@
 - The app reports a part of the starting equipment that it does not know. Before, it left this part out without a message.
 - On a very narrow phone, all buttons of the bar at the bottom are in view.
 - In the step "Ability scores", the field for the dice, the button "Roll all six" and the results are on one line.
+- A tortle has the armor class of its shell in any armor, and a shield counts. The app says so when the rules do not let the tortle wear the armor.
 
 ## 0.8.0 (2026-12-26)
 
