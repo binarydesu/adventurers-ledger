@@ -82,6 +82,7 @@ function NpcList ({active, party, onChange}) {
 					<td>
 						<button type="button" className="rd__ref" disabled={busy} aria-haspopup="dialog" onClick={() => open(x.id)}>{x.name}</button>
 						<span className="small muted npcs__type">{[x.size, x.type].filter(Boolean).join(" ")}{x.ruleset !== party.ruleset ? <> <span className="pill">{t("party.rules", {ruleset: x.ruleset})}</span></> : null}</span>
+						{x.playersName ? <span className="small muted npcs__type">{t("init.playersSee", {name: x.playersName})}</span> : null}
 					</td>
 					<td>{x.cr ?? "–"}</td><td>{x.ac ?? "–"}</td><td>{x.hp ?? "–"}</td>
 					<td><span className="npcs__buttons">

@@ -50,12 +50,15 @@ export function safeHttpUrl (u) {
 	}
 }
 
+/** A text for the dice log. The rolls of an NPC with a name for the players do not have its real name (npc-names.js). */
+const masked = (ctx, text) => (ctx?.mask ? cutText(ctx.mask(text), 80) : text);
+
 function RollableTag ({text, expression, ctx, kind}) {
 	const {roll} = useApp();
 	if (!expression) return <span>{text}</span>;
 	return <button type="button" className="rd__roller" title={`Roll ${expression}`} onClick={e => {
 		e.stopPropagation();
-		roll({expression, label: ctx?.label || text, kind, secret: ctx?.secret, mode: e.shiftKey ? "advantage" : e.ctrlKey ? "disadvantage" : "normal"});
+		roll({expression, label: masked(ctx, ctx?.label || text), kind, secret: ctx?.secret, mode: e.shiftKey ? "advantage" : e.ctrlKey ? "disadvantage" : "normal"});
 	}}>{text}</button>;
 }
 
@@ -155,7 +158,7 @@ function Cell ({cell, ctx}) {
 /** What the log calls a roll on this table: its caption, or the text that it belongs to and the head of its second column. */
 function tableName (table, ctx, t) {
 	const head = stripTags(table.colLabels?.[1]);
-	return cutText(stripTags(table.caption) || [ctx?.label, head].filter(Boolean).join(": ") || t("dice.rollTable"), 80);
+	return masked(ctx, cutText(stripTags(table.caption) || [ctx?.label, head].filter(Boolean).join(": ") || t("dice.rollTable"), 80));
 }
 
 /** A table. With a die in the head of its first column, a click on the die rolls, and the line of the result gets a mark. */
@@ -173,7 +176,7 @@ function Table ({table, ctx}) {
 	const onRoll = async e => {
 		e.stopPropagation();
 		const {expression, lines} = rollTable;
-		const made = await roll({expression, label: name, kind: "other", secret: ctx?.secret, lines: lines.filter(Boolean)});
+		const made = await roll({expression, label: name, kind: "other", secret: ctx?.secret, lines: lines.filter(Boolean).map(x => (ctx?.mask ? {...x, text: ctx.mask(x.text)} : x))});
 		if (made) setLast({table, id: made.id, total: made.result.total, at: lineAt(lines, made.result.total)});
 	};
 	const head = (label, i) => (rollTable && i === 0
@@ -278,7 +281,7 @@ export function Entry ({entry, depth = 0, ctx}) {
 	}
 }
 
-/** `ctx` is {label, secret}: what a roll in this text is for, and whether only the DM sees it. */
+/** `ctx` is {label, secret, mask}: what a roll in this text is for, whether only the DM sees it, and what changes its texts. */
 export function Entries ({entries, ctx}) {
 	if (!Array.isArray(entries)) return null;
 	return <div className="rd">{entries.map((e, i) => <Entry key={i} entry={e} depth={0} ctx={ctx} />)}</div>;

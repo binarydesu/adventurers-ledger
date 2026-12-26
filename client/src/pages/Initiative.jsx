@@ -100,7 +100,8 @@ function CombatantRow ({c, i, init, party, member, change, onRead, onMark, t}) {
 			<button type="button" className="btn init-die" aria-label={t("init.rollFor", {name: c.name})} title={t("init.rollFor", {name: c.name})} onClick={() => setValue(rollInit(bonus))}><DieIcon /></button>
 		</span>
 		<span className="init-row__who"><Token path={c.token} /><span>{hasStat(c) ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => onRead(c)}><b>{c.name}</b> <span className="small muted" aria-hidden="true">ⓘ</span></button> : <b>{c.name}</b>}{c.kind === "pc" ? <span className="tag tag-optional">{t("init.player")}</span> : null}{c.hidden ? <span className="tag tag-off">{t("init.hidden")}</span> : null}
-			{facts.length ? <span className="small muted init-row__facts">{facts.join(" · ")}</span> : null}</span></span>
+			{facts.length ? <span className="small muted init-row__facts">{facts.join(" · ")}</span> : null}
+			{c.playersName ? <span className="small muted init-row__names">{t(c.revealed ? "init.realShown" : "init.playersSee", {name: c.playersName})} <button type="button" className="rd__ref" aria-label={t(c.revealed ? "init.hideRealOf" : "init.showRealOf", {name: c.name})} onClick={() => patch({revealed: !c.revealed}, step(c.revealed ? "hideReal" : "showReal"))}>{t(c.revealed ? "init.hideReal" : "init.showReal")}</button></span> : null}</span></span>
 		<button type="button" className="btn btn-sm init-row__more" aria-expanded={open} aria-label={t("init.more", {name: c.name})} onClick={() => setOpen(!open)}>{"⋯"}</button>
 		<span className="init-row__hp">{c.kind === "npc" ? <><HpField value={c.hp ?? ""} label={t("init.hpField", {name: c.name})} title={t("init.hpHint")} who={c.name} onApply={hp} />{c.hpMax == null ? null : <span className="small muted">/ {c.hpMax}</span>}</> : null}</span>
 		<span className="init-row__tools">
@@ -135,7 +136,7 @@ function Later ({init, change, onJoin, onRead, t}) {
 		<ul className="list-plain">{list.map(w => {
 			const name = waveName(w);
 			return <li key={w.ids[0]} className="init-later__row">
-				<b className="init-later__who">{hasStat(w) ? <button type="button" className="rd__ref" onClick={() => onRead(w)}>{name}</button> : name}</b>
+				<b className="init-later__who">{hasStat(w) ? <button type="button" className="rd__ref" onClick={() => onRead(w)}>{name}</button> : name}{w.playersName ? <span className="small muted init-row__names">{t("init.playersSee", {name: w.playersName})}</span> : null}</b>
 				<label className="row small">{t("init.arrives")} <SavedNumber min={1} max={999} value={w.arrives} aria-label={t("init.arrivesOf", {name})} onSave={n => change(now => patchWaiting(now, w.ids, {arrives: n, told: false}), t("init.step.arrives", {name, n}))} /></label>
 				<button type="button" className="btn btn-sm" aria-label={t("init.addNowOf", {name})} onClick={() => onJoin(w.ids, name)}>{t("init.addNow")}</button>
 				<button type="button" className="btn btn-sm" aria-label={t("init.removeOne", {name})} title={t("init.removeOne", {name})} onClick={() => change(now => removeWaiting(now, w.ids), t("init.step.remove", {name}))}>{"✕"}</button>
@@ -300,7 +301,7 @@ function DmTracker ({party, init, change, undo, lastStep, net, t}) {
 		{list.length ? <p className="small muted">{t("init.help")}</p> : null}
 		<Later init={init} change={change} onJoin={join} onRead={setReading} t={t} />
 		<AddPanels party={party} init={init} change={change} t={t} />
-		{reading ? <MonsterModal k={reading.monsterKey} npcId={reading.npcId} name={reading.name} forDm onClose={() => setReading(null)} /> : null}
+		{reading ? <MonsterModal k={reading.monsterKey} npcId={reading.npcId} fighter={reading} name={reading.name} forDm onClose={() => setReading(null)} /> : null}
 		{marked ? <ConditionsDialog name={marked.name} value={marked.conditions || []} ruleset={party.ruleset} policy={party.sourcePolicy} hidden={marked.hidden} onToggle={(key, name, on) => change(now => toggleCondition(now, marked.id, key), t(on ? "init.step.unmark" : "init.step.mark", {name: marked.name, condition: name}))} onClose={() => setMarking(null)} /> : null}
 		{starting ? <Modal title={t("init.start")} onClose={() => setStarting(false)} footer={<>
 			<button type="button" className="btn" onClick={() => setStarting(false)}>{t("common.cancel")}</button>

@@ -7,6 +7,7 @@ import {useT} from "../i18n/index.js";
 import {Modal, SourceBadge} from "./ui.jsx";
 import {Entries} from "./Entries.jsx";
 import {npcStat} from "@shared/npc.js";
+import {baseName, maskName} from "@shared/npc-names.js";
 import {ABILITIES, abilityMod, displayName} from "@shared/util.js";
 
 // --- Stat blocks: loaded one by one and kept for the session ----------------------------------------
@@ -27,7 +28,10 @@ function loadStat (k) {
 }
 
 /** The stat block of an NPC of the DM. It comes fresh each time, because the DM can change the NPC during a fight. */
-const loadNpc = async id => npcStat((await get(`/api/npcs/${encodeURIComponent(id)}`)).npc.data);
+async function loadNpc (id) {
+	const {data} = (await get(`/api/npcs/${encodeURIComponent(id)}`)).npc;
+	return {...npcStat(data), playersName: data.playersName};
+}
 
 const LOADING = {k: null, stat: null, error: null};
 
@@ -65,16 +69,25 @@ export const SIGN = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 // --- Full entry ---------------------------------------------------------------------------------------
 
-function Section ({title, list, secret}) {
+function Section ({title, list, secret, mask}) {
 	if (!list?.length) return null;
 	return <>
 		<h4 className="rd__h rd__h--2">{title}</h4>
-		{list.map((x, i) => <div key={`${x.name}${i}`} className="mon-entry"><b><i>{x.name}.</i></b> <Entries entries={x.entries} ctx={{label: x.name, secret}} /></div>)}
+		{list.map((x, i) => <div key={`${x.name}${i}`} className="mon-entry"><b><i>{x.name}.</i></b> <Entries entries={x.entries} ctx={{label: x.name, secret, mask}} /></div>)}
 	</>;
 }
 
-/** With `secret`, only the DM sees the rolls from this stat block. */
-export function MonsterView ({stat, secret = false, t}) {
+/**
+ * What changes the texts of the rolls from the stat block of an NPC, so that the dice log does not have its real name.
+ * `fighter` is the NPC in a fight: {name, playersName, revealed}. There, the DM can show the real name. Undefined: no change.
+ */
+export function rollMask (npc, fighter = npc) {
+	const {name, playersName, revealed} = fighter;
+	return playersName && !revealed ? text => maskName(text, [baseName(name), npc.name], baseName(playersName)) : undefined;
+}
+
+/** With `secret`, only the DM sees the rolls from this stat block. `mask` changes the texts of the rolls (rollMask). */
+export function MonsterView ({stat, secret = false, mask, t}) {
 	const meta = [];
 	meta.push([t("comp.ac"), stat.acText || (stat.ac != null ? String(stat.ac) : "—")]);
 	meta.push([t("comp.hp"), `${stat.hp ?? "—"}${stat.hpFormula ? ` (${stat.hpFormula})` : ""}${stat.hpSpecial ? ` ${stat.hpSpecial}` : ""}`]);
@@ -90,11 +103,11 @@ export function MonsterView ({stat, secret = false, t}) {
 		<div className="stats__sub">{[stat.size, stat.type].filter(Boolean).join(" ")}</div>
 		<dl className="stats__meta">{meta.map(([k, v]) => <div key={k} style={{display: "contents"}}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
 		<div className="ability-grid">{ABILITIES.map((a, i) => <div key={a} className="ability-box"><span className="abbr">{t(`abilityShort.${a}`)}</span><div className="score">{stat.abil[i]}</div><div className="mod">{SIGN(abilityMod(stat.abil[i]))}</div></div>)}</div>
-		<Section title={t("comp.traits")} list={stat.traits} secret={secret} />
-		<Section title={t("comp.actions")} list={stat.actions} secret={secret} />
-		<Section title={t("comp.bonusActions")} list={stat.bonus} secret={secret} />
-		<Section title={t("comp.reactions")} list={stat.reactions} secret={secret} />
-		<Section title={t("comp.legendary")} list={stat.legendary} secret={secret} />
+		<Section title={t("comp.traits")} list={stat.traits} secret={secret} mask={mask} />
+		<Section title={t("comp.actions")} list={stat.actions} secret={secret} mask={mask} />
+		<Section title={t("comp.bonusActions")} list={stat.bonus} secret={secret} mask={mask} />
+		<Section title={t("comp.reactions")} list={stat.reactions} secret={secret} mask={mask} />
+		<Section title={t("comp.legendary")} list={stat.legendary} secret={secret} mask={mask} />
 	</div>;
 }
 
@@ -121,19 +134,20 @@ export function useStatRolls () {
 /**
  * The stat block of the monster with this key, or of an NPC of the DM with `npcId`: in the preview of the browser and in its
  * own dialog. With `forDm`, it has the control for secret rolls. Without it, the rolls are like all rolls of the user.
+ * `fighter` is the NPC in the initiative (rollMask).
  */
-export function MonsterEntry ({k, npcId = null, forDm = false}) {
+export function MonsterEntry ({k, npcId = null, fighter, forDm = false}) {
 	const t = useT();
 	const [secret, line] = useStatRolls();
 	const {stat, error, retry} = useStat(npcId || k, npcId ? loadNpc : loadStat);
-	return error ? <NoStat error={error} retry={retry} npc={Boolean(npcId)} /> : stat ? <>{forDm ? line : null}<MonsterView stat={stat} secret={forDm && secret} t={t} /></> : <p className="muted">{t("common.loading")}</p>;
+	return error ? <NoStat error={error} retry={retry} npc={Boolean(npcId)} /> : stat ? <>{forDm ? line : null}<MonsterView stat={stat} secret={forDm && secret} mask={npcId ? rollMask(stat, fighter) : undefined} t={t} /></> : <p className="muted">{t("common.loading")}</p>;
 }
 
 /** `name` is the name of the monster in the list that the user came from. It is the title. */
-export function MonsterModal ({k, npcId = null, name, forDm, onClose}) {
+export function MonsterModal ({k, npcId = null, fighter, name, forDm, onClose}) {
 	const t = useT();
 	const {stat} = useMonsterStat(npcId ? null : k); // an NPC always comes with its name
 	return <Modal title={name || stat?.name || t("comp.fullEntry")} onClose={onClose} wide>
-		<MonsterEntry k={k} npcId={npcId} forDm={forDm} />
+		<MonsterEntry k={k} npcId={npcId} fighter={fighter} forDm={forDm} />
 	</Modal>;
 }

@@ -7,7 +7,7 @@ import {useNarrow} from "../lib/narrow.js";
 import {holdPage} from "../lib/router.js";
 import {LISTS, crChoices, entryForm, isChanged, npcForm, npcOf, sizeChoices, skillBonus, toAttack, toText} from "../lib/npc-form.js";
 import {Confirm, Modal} from "./ui.jsx";
-import {MonsterView, SIGN} from "./MonsterStat.jsx";
+import {MonsterView, SIGN, rollMask} from "./MonsterStat.jsx";
 import {ATTACK_LISTS, NPC_LIMITS, NPC_LISTS, npcStat} from "@shared/npc.js";
 import {ATTACK_KINDS, MAX_DAMAGE} from "@shared/npc-attack.js";
 import {MOVES} from "@shared/monster-stat.js";
@@ -258,6 +258,7 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 					{choice("cr", t("npc.cr"), crChoices(start.cr).map(x => [x, x]))}
 					{field("kind", t("npc.kind"), {maxLength: 100, cls: "npc-wide", placeholder: t("npc.kindExample")})}
 					{field("tags", t("npc.tags"), {maxLength: 200, cls: "npc-wide", placeholder: t("npc.tagsExample")})}
+					{field("playersName", t("npc.playersName"), {maxLength: NPC_LIMITS.name, cls: "npc-wide", placeholder: t("common.optional"), hint: t("npc.playersNameHint")})}
 				</div>
 				<div className="field">
 					<label htmlFor={`${uid}note`}>{t("npc.note")}</label>
@@ -320,7 +321,7 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 			</Group>
 			{Object.keys(NPC_LISTS).map(entries)}
 		</form>
-		<div className="npc-stat" hidden={narrow && !stat} role="region" aria-label={t("npc.showStat")} tabIndex={0}><MonsterView stat={block} secret t={t} /></div>
+		<div className="npc-stat" hidden={narrow && !stat} role="region" aria-label={t("npc.showStat")} tabIndex={0}><MonsterView stat={block} secret mask={rollMask(data)} t={t} /></div>
 	</Modal>
 	{leaving ? <Confirm action={t("npc.discard")} message={t("npc.discardConfirm", {name: form.name.trim() || t("npc.one")})} onNo={() => setLeaving(null)} onYes={() => {
 		setLeaving(null);

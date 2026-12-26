@@ -151,3 +151,51 @@ test("before an NPC goes, the DM gets its encounters in all parties, and they ke
 	assert.equal((await dm.req("PUT", `${P("/encounters")}/${plan.id}`, {...plan, version: 2, note: "Fog"})).status, 200);
 	assert.equal((await dm.req("GET", `/api/npcs/${made.id}/encounters`)).status, 404);
 });
+
+test("the player gets the real name of an NPC only after the DM shows it, and no longer after the DM takes it back", async () => {
+	const made = await make({name: "Mira the Mole", playersName: "Hooded figure"});
+	const row = await rowOf(made.id);
+	assert.equal(row.playersName, "Hooded figure");
+	const secrets = [made.id, "npcId", "playersName", "revealed", "Mira", "Mole", "murderer"];
+	await seenByBob();
+	const fight = (combatants, more = {}) => save({started: true, combatants, ...more});
+	const [first, second, gone] = add(row, 3).map(c => ({...c, token: "bestiary/tokens/T/Mira.webp"}));
+	const saved = await fight([first, second], {waiting: [{...add(row)[0], arrives: 4}], removed: [{id: gone.id, name: gone.name, hidden: false, defeated: true}]});
+	assert.deepEqual([saved.combatants[0].name, saved.combatants[0].playersName, saved.waiting[0].playersName, "revealed" in saved.combatants[0]], ["Mira the Mole 1", "Hooded figure 1", "Hooded figure", false]);
+	// A roll of the DM for this NPC, first secret and then shown, has the texts of the page of the DM (unit test of maskName).
+	let seen = await seenByBob();
+	assert.ok(seen.includes('"name":"Hooded figure 1"') && seen.includes('"name":"Hooded figure 2"'));
+	for (const secret of secrets) assert.ok(!seen.includes(secret), secret);
+
+	// The click: one of the two shows its name and its picture at once.
+	events = [];
+	await fight([{...first, revealed: true}, second]);
+	assert.deepEqual(events.map(([name, data]) => [name, data.combatants.map(c => [c.name, c.token])]), [["initiative", [["Mira the Mole 1", "bestiary/tokens/T/Mira.webp"], ["Hooded figure 2", null]]]]);
+	seen = await seenByBob();
+	for (const secret of ["playersName", "revealed", "Mira the Mole 2"]) assert.ok(!seen.includes(secret), secret);
+
+	// The DM takes it back.
+	await fight([{...first, revealed: false}, second]);
+	seen = await seenByBob();
+	for (const secret of secrets) assert.ok(!seen.includes(secret), secret);
+
+	// A player who sends a value at that time gets the list with the name for the players, too.
+	const {characterId} = (await bob.req("GET", P(""))).data.party.members[0];
+	assert.equal((await bob.req("POST", P("/initiative/submit"), {characterId, value: 7})).status, 200);
+	assert.ok(events.length > 0);
+	seen = await seenByBob();
+	for (const secret of secrets) assert.ok(!seen.includes(secret), secret);
+
+	// A new name in the list changes nothing in the fight.
+	await dm.req("PUT", `/api/npcs/${made.id}`, {version: 1, data: npc({playersName: "Somebody else"})});
+	assert.equal((await dm.req("GET", P("/initiative"))).data.initiative.combatants.find(c => c.id === first.id).playersName, "Hooded figure 1");
+	await save({combatants: []});
+});
+
+test("the server refuses a wrong name for the players, and drops a click without such a name", async () => {
+	const one = {kind: "npc", name: "Mira"};
+	for (const playersName of [5, {}, "x".repeat(81)]) assert.equal((await dm.req("PUT", P("/initiative"), {initiative: {combatants: [{...one, playersName}]}})).status, 400);
+	const {combatants} = await save({combatants: [{...one, revealed: true}, {...one, playersName: "", revealed: true}, {...one, playersName: "X", revealed: "yes"}]});
+	assert.deepEqual(combatants.map(c => [c.playersName, c.revealed]), [[undefined, undefined], [undefined, undefined], ["X", undefined]]);
+	await save({combatants: []});
+});

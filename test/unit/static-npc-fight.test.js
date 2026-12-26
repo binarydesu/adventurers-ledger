@@ -51,3 +51,25 @@ test("the player at the table gets no id, no stat block and no note of an NPC in
 	assert.ok(text.includes("Mira the Mole 1"), "the test sees what the table sends");
 	for (const secret of [made.id, "npcId", "murderer", "Secret stab", "Reserve", "Gone", "Ambush"]) assert.ok(!text.includes(secret), secret);
 });
+
+test("the player at the table gets the real name only after the click of the DM", async t => {
+	const {row, view, save, sent, made} = await withNpc(t, {playersName: "Hooded figure"});
+	const [a, b] = add(row, 2).map(c => ({...c, token: "bestiary/tokens/T/Mira.webp"}));
+	const names = list => list.combatants.map(c => [c.name, c.token]);
+	const secret = [["Hooded figure 1", null], ["Hooded figure 2", null]];
+	const hidden = () => {
+		const text = sent();
+		assert.ok(text.includes("Hooded figure 1"), "the test sees what the table sends");
+		for (const word of [made.id, "npcId", "playersName", "revealed", "Mira", "Mole", "murderer"]) assert.ok(!text.includes(word), word);
+	};
+	assert.deepEqual(names((await save({started: true, combatants: [a, b]})).live), secret);
+	assert.deepEqual(names((await view()).initiative), secret);
+	hidden();
+	const shown = [["Mira the Mole 1", "bestiary/tokens/T/Mira.webp"], ["Hooded figure 2", null]];
+	assert.deepEqual(names((await save({started: true, combatants: [{...a, revealed: true}, b]})).live), shown);
+	assert.deepEqual(names((await view()).initiative), shown);
+	assert.ok(!/playersName|revealed|Mole 2/.test(sent()));
+	assert.deepEqual(names((await save({started: true, combatants: [a, b]})).live), secret);
+	await view();
+	hidden();
+});
