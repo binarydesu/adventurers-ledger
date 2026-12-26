@@ -26,7 +26,7 @@ import {newItemId} from "@shared/engine/equipment.js";
 import {adjustRoll} from "@shared/engine/roll-mods.js";
 import {applyDeathSave, hitWhileDown, resistedDamage} from "@shared/engine/damage.js";
 import {DEFENSE_KINDS, defenseOptions} from "@shared/engine/own-defenses.js";
-import {ConditionChips, useConditionList} from "../components/Conditions.jsx";
+import {ConditionChips} from "../components/Conditions.jsx";
 import {EffectsPanel, targetLabel, targetsOf} from "../components/EffectsPanel.jsx";
 import {sourceText} from "../lib/source-text.js";
 import {FavoritesPanel, FavoritesProvider, Star} from "../components/FavoritesPanel.jsx";
@@ -242,12 +242,11 @@ function conditionLines (sheet, t) {
 	return [...out].map(([name, texts]) => `${name}: ${texts.join(", ")}.`);
 }
 
-function ConditionsPanel ({char, sheet, setState, t, idx}) {
+function ConditionsPanel ({char, sheet, setState, policy, t, idx}) {
 	const st = char.state || newState();
-	const conds = useConditionList(char.ruleset);
 	return <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.conditions")}</h3></div>
 		<div className="panel__body">
-			<ConditionChips list={conds.filter(c => c.name !== "Exhaustion")} value={st.conditions} onToggle={k => setState(s => {
+			<ConditionChips ruleset={char.ruleset} policy={policy} without="Exhaustion" value={st.conditions} onToggle={k => setState(s => {
 				s.conditions = s.conditions.includes(k) ? s.conditions.filter(x => x !== k) : [...s.conditions, k];
 			})} />
 			<div className="row mt">
@@ -813,7 +812,7 @@ export function SheetPage ({id}) {
 					<ActionsPanel char={{...char, state: st}} sheet={sheet} features={result.features} update={readOnly ? null : update} setState={setState} canEditState={C.canEditState} roll={roll} modeOf={modeOf} idx={idx} />
 					<EffectsPanel char={{...char, state: st}} sheet={sheet} update={readOnly ? null : update} setState={C.canEditState ? setState : null} />
 					<ResourcesPanel char={char} sheet={sheet} setState={setState} t={t} features={result.features} idx={idx} />
-					<ConditionsPanel char={char} sheet={sheet} setState={setState} t={t} idx={idx} />
+					<ConditionsPanel char={char} sheet={sheet} setState={setState} policy={C.policy} t={t} idx={idx} />
 				</> : null}
 				{tab === "spells" ? <SpellsTab char={char} sheet={sheet} result={result} setState={setState} update={readOnly ? null : update} policy={C.policy} roll={roll} modeOf={modeOf} canCast={C.canEditState} t={t} idx={idx} editHref={readOnly ? null : `#/c/${id}/build/spells`} /> : null}
 				{tab === "features" ? <FeaturesTab result={result} t={t} /> : null}

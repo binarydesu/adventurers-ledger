@@ -1,6 +1,6 @@
 # The box for conditions does not offer homebrew conditions (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -29,3 +29,11 @@ condition of an allowed homebrew is not in the list.
 
 - This finding comes from the work on `.scratch/feature-uses/issues/05-own-resistances.md`.
 - Read `docs/UI-CHECKLIST.md` first.
+
+2026-12-26, implementation:
+
+- The sheet and the initiative use `conditionChoices` in `shared/engine/conditions.js`. The sheet has the allowed sources
+  of the character or of its party. The initiative has those of the party.
+- The conditions of PHB or XPHB always show, also when the list of sources does not have the book. The rules need them.
+- A stored condition of the other rules version takes the place of the one with the same name, until the player removes
+  it.

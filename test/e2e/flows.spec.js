@@ -4039,6 +4039,46 @@ const fixDice = n => page.evaluate(value => {
 	crypto.getRandomValues = list => list.fill(value - 1);
 }, n);
 
+test("conditions: the sheet has those of the allowed homebrew, and one whose homebrew is gone can go too", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const compendium = async () => (await page.request.get("/api/data/compendium")).text();
+	const json = JSON.stringify({_meta: {sources: [{json: "HBSway", full: "Book of Sway", abbreviation: "SWA"}], edition: "one"}, condition: [{name: "Moss Sway", source: "HBSway", entries: ["You lean to one side."]}]});
+	const {homebrew} = await (await page.request.post("/api/homebrew", {headers, data: {json, name: "Book of Sway"}})).json();
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Sway Walk", ruleset: "2024"}})).json();
+	await expect.poll(async () => (await compendium()).includes("Moss Sway")).toBe(true);
+	const box = page.locator(".panel", {has: page.getByRole("heading", {name: "Conditions", exact: true})});
+	const chips = box.locator(".chip");
+	try {
+		await page.goto("/#/");
+		await page.reload(); // the data now has the homebrew
+		await importCharacter({...newCharacter({ruleset: "2024", name: "Swaying Sam"}), sourcePolicy: {mode: "blacklist", list: ["HBSway"]}, state: {...newState(), conditions: ["poisoned|tst"]}});
+		const id = page.url().split("/c/")[1].split("/")[0];
+		await page.getByRole("tab", {name: "Main"}).click();
+		await expect(chips).toHaveText(["Poisoned", "Test Wobble"]);
+		// The party allows the homebrew.
+		await page.request.post("/api/parties/join", {headers, data: {partyId: party.id, characterId: id}});
+		await page.reload();
+		await expect(chips).toHaveText(["Moss Sway", "Poisoned", "Test Wobble"]);
+		await chips.filter({hasText: "Moss Sway"}).click();
+		await box.getByRole("button", {name: "Details: Moss Sway"}).click();
+		await expect(page.getByRole("dialog")).toContainText("You lean to one side.");
+		await page.keyboard.press("Escape");
+		await expect.poll(async () => (await (await page.request.get(`/api/parties/${party.id}`)).json()).party.members[0].state.conditions).toEqual(["poisoned|tst", "moss sway|hbsway"]);
+		await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers});
+		await expect.poll(async () => (await compendium()).includes("Moss Sway")).toBe(false);
+		await page.reload();
+		await expect(chips.filter({hasText: "Moss Sway"})).toHaveAttribute("aria-pressed", "true");
+		await page.goto(`/#/party/${party.id}`);
+		await expect(page.locator(".crew-row .cond-chip")).toHaveText([/poisoned/i, /moss sway/i]);
+		await page.goto(`/#/c/${id}/sheet`);
+		await chips.filter({hasText: "Moss Sway"}).click();
+		await expect(chips).toHaveText(["Poisoned", "Test Wobble"]);
+	} finally {
+		await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers});
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+	}
+});
+
 test("effects and conditions: the numbers and rolls follow, a critical hit doubles the dice, and death saves count", async () => {
 	await importCharacter({
 		...newCharacter({ruleset: "2024", name: "Blessed Bron"}), species: {key: "testling|tst"},

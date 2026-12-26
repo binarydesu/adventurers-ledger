@@ -37,8 +37,8 @@ shows the labels too.
 
 2026-12-26, implementation:
 
-- The sheet and the initiative use the same list (`shared/engine/conditions.js`). So the sheet has the conditions of
-  homebrew too.
+- The sheet and the initiative use the same list (`shared/engine/conditions.js`). See also
+  `.scratch/play-state/issues/05-homebrew-conditions.md`.
 - A combatant stores the key of a condition, as the sheet does. The limits are those of the sheet.
 - The server removes conditions from a combatant with a character of the app.
 - "Exhaustion" is a label without a level for a monster. For a character, the label has the level of the sheet.
