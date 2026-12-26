@@ -1,7 +1,7 @@
 // Decisions: the one place that writes Answers into a Character document.
 // A Decision is a Choice or a Pool (see GLOSSARY.md). Every call takes a document and the data index,
 // and returns the next document with a fresh `evaluate` result, so no caller holds a stale result.
-import {evaluate} from "./evaluate.js";
+import {evaluate, gainKey} from "./evaluate.js";
 import {cryptoRandInt} from "../dice.js";
 import {entKey} from "../util.js";
 import {classKey} from "./data-index.js";
@@ -214,7 +214,7 @@ function pickWithin (remaining, need, picked, caps, rand) {
 
 /**
  * Fill open Decisions with random valid Answers. A Decision can unlock another one, so this repeats until none is open.
- * A spell or a language that the character has is not picked again from another list.
+ * A spell, skill, tool or language that the character has is not picked again from another list.
  * With `ids`, only those Decisions change, and each one is cleared first (a re-roll). "abilities" rolls new scores.
  * `opts`: `{ids, rand, sourcePolicy}`. Returns `{char, result}` like `answer`.
  */
@@ -231,7 +231,7 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 		let changed = false;
 		const primary = classAbilityPriority(idx.classes.get(char.levels?.[0]?.class));
 		const taken = spellsOf(res);
-		const languages = new Set(res.sheet.proficiencies.languages);
+		const gained = new Set(); // The skills, tools and languages of this round.
 		const options = new Set(); // The optional features of this round. The next round does not offer them again.
 		for (const c of res.choices) {
 			if (!c.missing || (only && !only.has(c.id))) continue;
@@ -247,14 +247,14 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 				if (c.kind === "spell") {
 					const allowed = new Set(freshOnly(c.options.map(o => o.value), asksFor(c), taken));
 					offered = {...c, options: c.options.filter(o => allowed.has(o.value))};
-				} else if (c.labelKey === "choice.language") {
-					const fresh = c.options.filter(o => !languages.has(o.value));
+				} else if (gainKey(c, "")) {
+					const fresh = c.options.filter(o => !c.known?.some(k => k.value === o.value) && !gained.has(gainKey(c, o.value)));
 					if (fresh.filter(o => !o.more).length >= (c.count || 1)) offered = {...c, options: fresh};
 				}
 				const v = randomChoiceValue(offered, {...res, idx}, primary, rand);
 				if (v === undefined) continue;
 				if (c.kind === "spell") for (const key of [v].flat()) taken.add(key);
-				if (c.labelKey === "choice.language") for (const name of [v].flat()) languages.add(name);
+				if (gainKey(c, "")) for (const value of [v].flat()) gained.add(gainKey(c, value));
 				if (c.storage === "subclasses") char.subclasses[c.id.slice("subclass:".length)] = v;
 				else char.choices[c.id] = v;
 				changed = true;

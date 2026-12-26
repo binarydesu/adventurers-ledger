@@ -1177,7 +1177,8 @@ test("languages: those of a homebrew world have a part of their own", async () =
 		const response = await route.fetch();
 		const bundle = await response.json();
 		bundle.sources.push({id: "MOSSBOOK", name: "Book of Moss", group: "homebrew", edition: "2024"});
-		bundle.language.push({name: "Moss Speech", source: "MOSSBOOK", type: "standard"});
+		bundle.sources.push({id: "SKYBOOK", name: "Book of Sky", group: "core", edition: "2024"});
+		bundle.language.push({name: "Moss Speech", source: "MOSSBOOK", type: "standard"}, {name: "Sky Sign", source: "SKYBOOK", type: "standard"});
 		await route.fulfill({response, json: bundle});
 	});
 	await page.goto("/#/new");
@@ -1187,9 +1188,16 @@ test("languages: those of a homebrew world have a part of their own", async () =
 	await pickFromList("Sentinel");
 	const box = page.locator("[data-choice='origin:languages']");
 	await expect(chip(box.getByRole("group", {name: "Standard languages"}), "Elvish")).toBeVisible();
+	await expect(box.getByRole("button", {name: "Common", exact: false}).first()).toBeDisabled();
+	await expect(box).toContainText("Your character already has: Common (every character)");
 	const homebrew = box.getByRole("group", {name: "Homebrew languages"});
 	await expect(box.locator(".choice__group", {hasText: "Homebrew languages"}).locator(".src-badge")).toHaveAttribute("title", "Book of Moss");
 	await expect(homebrew.getByRole("button")).toHaveText(["Moss Speech"]);
+	// The part names the book of most of its languages, and only the language of another book names its own.
+	const standard = box.getByRole("group", {name: "Standard languages"});
+	await expect(box.locator(".choice__group", {hasText: "Standard languages"}).locator(".src-badge")).toHaveCount(1);
+	await expect(standard.locator(".src-badge")).toHaveCount(1);
+	await expect(chip(standard, "Sky Sign").locator(".src-badge")).toHaveAttribute("title", "Book of Sky");
 	await chip(homebrew, "Moss Speech").click();
 	await expect(chip(box, "Moss Speech")).toHaveAttribute("aria-pressed", "true");
 	await page.unroute("**/api/data/compendium");

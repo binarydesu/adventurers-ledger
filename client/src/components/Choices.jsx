@@ -73,6 +73,7 @@ function originLabel (t, o) {
 		case "feat": return t("origin.feat", {name: o.name});
 		case "species": return `${t("origin.species")}: ${[o.name, o.feature].filter(Boolean).join(" · ")}`;
 		case "background": return `${t("origin.background")}: ${o.name || ""}`;
+		case "rules": return t("origin.rules");
 		default: return o.name || "";
 	}
 }
@@ -116,12 +117,13 @@ const GROUPS = ["skill", "tool", "standard", "exotic", "rare", "other", "homebre
 
 /**
  * The options in their parts, such as standard and rare languages: [{id, label, options, source}]. One part needs no
- * label. `source` is the book when all options of a part with a label come from the same one.
+ * label. `source` is the book of more than half of the options of a part with a label. The others name their own book.
  */
 function optionGroups (options, t) {
 	const groups = GROUPS.map(id => ({id, options: options.filter(o => o.group === id)})).filter(g => g.options.length);
 	if (groups.length < 2) return [{id: "all", label: null, options}];
-	return groups.map(g => ({...g, source: new Set(g.options.map(o => o.source)).size === 1 ? g.options[0].source : null, label: t(g.options.some(o => o.ask) ? "choice.group.ask" : `choice.group.${g.id}`, {group: t(`choice.group.${g.id}`)})}));
+	const mainBook = list => list.map(o => o.source).find(s => list.filter(o => o.source === s).length * 2 > list.length) || null;
+	return groups.map(g => ({...g, source: mainBook(g.options), label: t(g.options.some(o => o.ask) ? "choice.group.ask" : `choice.group.${g.id}`, {group: t(`choice.group.${g.id}`)})}));
 }
 
 function PickChoice ({choice, onSet}) {
@@ -130,6 +132,7 @@ function PickChoice ({choice, onSet}) {
 	const value = choice.value || [];
 	const count = choice.count || 1;
 	const labels = useId();
+	const known = new Set((choice.known || []).map(k => k.value)); // The character has these from somewhere else.
 	const groups = optionGroups(choice.options, t);
 	const homebrew = choice.options.filter(o => o.group === "homebrew").length;
 	if ((choice.kind === "spell" || choice.kind === "feat" || choice.kind === "optionalfeature") && choice.options.length > LIST_THRESHOLD) {
@@ -149,18 +152,19 @@ function PickChoice ({choice, onSet}) {
 		}} aria-label={`${t(choice.labelKey, choice.params)} ${i + 1}`}>
 			<option value="">{"—"}</option>
 			{groups.map(g => {
-				const list = g.options.map(o => <option key={o.value} value={o.value} title={o.summary || undefined} disabled={o.value !== v && slots.includes(o.value)}>{optLabel(o, t)}{o.source ? ` (${sourceText(idx, o.source)})` : ""}</option>);
+				const list = g.options.map(o => <option key={o.value} value={o.value} title={o.summary || undefined} disabled={o.value !== v && (slots.includes(o.value) || known.has(o.value))}>{known.has(o.value) ? "\u2713 " : ""}{optLabel(o, t)}{o.source ? ` (${sourceText(idx, o.source)})` : ""}</option>);
 				return g.label ? <optgroup key={g.id} label={g.label}>{list}</optgroup> : list;
 			})}
 		</select>)}</div>;
 	}
 	const chips = g => g.options.map(o => {
 		const on = value.includes(o.value);
+		if (known.has(o.value)) return <button type="button" key={o.value} className="chip chip--granted" aria-pressed="true" disabled title={t("choice.known", {list: optLabel(o, t)})}>{"\u2713"} {optLabel(o, t)}</button>;
 		return <button type="button" key={o.value} className={`chip${on ? " on" : ""}`} aria-pressed={on} title={o.summary || (o.source ? idx.sourceById.get(o.source.toLowerCase())?.name || o.source : undefined)} disabled={!on && value.length >= count && count > 1} onClick={() => {
 			if (on) onSet(value.filter(v => v !== o.value));
 			else if (count === 1) onSet([o.value]);
 			else onSet([...value, o.value]);
-		}}>{optLabel(o, t)}{o.source && !g.source ? <span aria-hidden="true"> <SourceBadge source={o.source} /></span> : null}</button>;
+		}}>{optLabel(o, t)}{o.source && o.source !== g.source ? <span aria-hidden="true"> <SourceBadge source={o.source} /></span> : null}</button>;
 	});
 	return groups.map(g => <Fragment key={g.id}>
 		{g.label ? <div className="choice__group" id={`${labels}-${g.id}`}>{g.label} {g.source ? <SourceBadge source={g.source} /> : null}</div> : null}
@@ -317,9 +321,23 @@ export function ChoiceCard ({choice, way = null, char, onChange, sourcePolicy}) 
 		<ChoiceHelp help={choice.help} />
 		{way ? <AltChoice choice={way} onSet={v => onChange(answer(char, idx, way.id, v, {sourcePolicy}).char)} /> : null}
 		{body}
+		<KnownElsewhere choice={choice} />
 		<OptionSummaries choice={choice} />
 		{choice.type === "entity" ? <EntitySummary choice={choice} /> : null}
 	</div>;
+}
+
+/** What the character has from somewhere else, and where from. */
+function KnownElsewhere ({choice}) {
+	const t = useT();
+	const line = marks => marks.map(({value, origin}) => {
+		const o = choice.options.find(x => x.value === value);
+		return [optLabel(o, t), origin && `(${originLabel(t, origin)})`].filter(Boolean).join(" ");
+	}).join(", ");
+	return <>
+		{choice.known ? <p className="choice__help muted">{t("choice.known", {list: line(choice.known)})}</p> : null}
+		{choice.twice ? <p className="choice__help text-warning">{t("choice.twice", {list: line(choice.twice)})}</p> : null}
+	</>;
 }
 
 /** One line about the chosen subclass or feat. */

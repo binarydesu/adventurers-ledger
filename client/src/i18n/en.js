@@ -681,6 +681,8 @@ export default {
 	"choice.armor": "Armor (choose {count})",
 	"choice.weapon": "Weapons (choose {count})",
 	"choice.skillToolLanguage": "Skills, tools or languages (choose {count})",
+	"choice.known": "Your character already has: {list}",
+	"choice.twice": "Your character also has this from another place: {list}. Choose something else here.",
 	"choice.group.skill": "Skills",
 	"choice.group.tool": "Tools",
 	"choice.group.standard": "Standard languages",
@@ -740,6 +742,7 @@ export default {
 	"pool.tooMany": "Too many selected",
 	"pool.selectFromBook": "Add spells to the spellbook first.",
 
+	"origin.rules": "every character",
 	"origin.species": "Species",
 	"origin.background": "Background",
 	"origin.class": "{name} {level}",
