@@ -1,0 +1,82 @@
+name: Test page
+
+# Puts the state of a branch on GitHub Pages, in the folder "test" beside the real page. To start it: "Run workflow" on the
+# branch main, with the name of the branch to test. GitHub Pages replaces all files at once, so the real page is built again
+# from the commit of main that it has now. The next push to main removes the test page.
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch to test
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-page
+  cancel-in-progress: false
+
+jobs:
+  # The code of the branch runs here, so this job has no right to publish.
+  build:
+    name: Build both pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      # Only a push to main puts the real page online. A pull request from a fork can have a branch "main" too.
+      - name: Find the commit of the real page
+        id: real
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Start this workflow on the branch main"; exit 1; }
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=1"
+          [ "$(gh api "$runs" --jq '.workflow_runs[0].status')" = completed ] || { echo "::error::The workflow CI runs on main. Start again when it is done"; exit 1; }
+          sha=$(gh api "$runs&status=success" --jq '.workflow_runs[0].head_sha')
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No good run of CI on main"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.real.outputs.sha }}
+          path: real
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/heads/${{ inputs.branch }}
+          path: test
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: real/package-lock.json
+      - name: Build the real page
+        working-directory: real
+        run: npm ci && npm run build:hosted
+      # Without test-page.js, the test page would use the characters of the real page.
+      - name: Build the test page
+        working-directory: test
+        run: |
+          [ -f client/src/lib/test-page.js ] || { echo "::error::This branch has no client/src/lib/test-page.js"; exit 1; }
+          npm ci
+          VITE_TEST_PAGE=$(git rev-parse --short=7 HEAD) npm run build:hosted
+          jq '.name = "Ledger test page" | .short_name = "Ledger test"' client/public-hosted/manifest.webmanifest > client/dist-hosted/manifest.webmanifest
+      - name: Put the test page into the real page
+        run: cp -r test/client/dist-hosted real/client/dist-hosted/test
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: real/client/dist-hosted
+
+  pages:
+    name: GitHub Pages
+    needs: build
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

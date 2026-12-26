@@ -214,6 +214,19 @@ If you use the workflows on GitHub, know these things:
 - `ci.yml` starts on a push to the branch `main` and on each pull request.
 - `release.yml` starts on a tag `v*`, or by hand on the branch `main`. By hand, it takes the version from `package.json` and stops when the tag exists. It builds the portable package, the zip of the static edition and the Docker image. The release on GitHub has both zip files.
 - `pages.yml` puts the hosted edition on GitHub Pages. `ci.yml` calls it after all tests, for the branch `main` only. The page is the build that the tests used. When a test fails, the old page stays online. Before the first run, select **Settings > Pages > Source: GitHub Actions** in the repository. Without this setting, the last step fails.
+- `test-page.yml` puts a branch online for a test, before a release. See "Test page".
+
+### Test page
+
+The test page is the hosted edition of a branch. It lies in the folder `test/` beside the real page, for example `https://<owner>.github.io/adventurers-ledger/test/`. Everybody who knows the address can open it. The header shows "Test page" and the commit.
+
+1. Push the branch.
+2. Start the workflow "Test page" on GitHub: "Actions", "Test page", "Run workflow", branch `main`. Enter the name of the branch that you want to test.
+
+- The test page has its own storage in the browser. It does not read or change the characters of the real page. `client/src/lib/test-page.js` does this. To test with your characters, use "Save all to a file" on the real page and load the file on the test page.
+- The real page stays the same. The workflow builds it again from the last good commit of `main`.
+- The next push to `main` removes the test page. Its data stays in the browser. Start the workflow again to get the page back.
+- The workflow does not run the tests. Run them before you start it.
 
 ## Why it is built this way
 
