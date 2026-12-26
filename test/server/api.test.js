@@ -243,14 +243,16 @@ test("the shop is only for the characters of a DM", async () => {
 test("party: hidden combatants stay hidden, and a player sends only the initiative of the own character", async () => {
 	const init = {round: 1, turn: 0, combatants: [
 		{kind: "npc", name: "Ambusher", init: 15, hp: 30, hpMax: 30, ac: 15, hidden: true},
-		{kind: "npc", name: "Goblin", init: 12, hp: 4, hpMax: 10, ac: 13},
+		{kind: "npc", name: "Goblin", init: 12, hp: 4, hpMax: 10, ac: 13, monsterKey: "test goblin|tst"},
 		{kind: "pc", name: "Bob's Hero", characterId: bobChar.id, init: 10},
 		{kind: "pc", name: "Intruder", characterId: aliceChar.id, init: 30},
 	]};
 	const put = await alice.req("PUT", `/api/parties/${party.id}/initiative`, {body: {initiative: init}});
 	assert.equal(put.status, 200);
 	assert.equal(put.data.initiative.combatants.length, 3, "PCs that are not party members are dropped");
+	assert.deepEqual(put.data.initiative.combatants.map(c => c.monsterKey), [null, "test goblin|tst", undefined], "the DM keeps the key for the stat block");
 	const seen = await bob.req("GET", `/api/parties/${party.id}/initiative`);
+	assert.doesNotMatch(JSON.stringify(seen.data), /monsterKey|test goblin/);
 	assert.deepEqual(seen.data.initiative.combatants.map(c => c.name), ["Goblin", "Bob's Hero"]);
 	const gob = seen.data.initiative.combatants[0];
 	assert.equal(gob.hp, undefined);

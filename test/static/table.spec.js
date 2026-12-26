@@ -132,6 +132,21 @@ test("hit points, rolls and coins go both ways", async () => {
 	await partyPage(gm, "Group").click();
 });
 
+test("the DM reads the stat block of a monster in the initiative, and the player sees only the name", async () => {
+	await partyPage(gm, "Initiative").click();
+	await partyPage(player, "Initiative").click();
+	await gm.getByPlaceholder("Search monsters...").fill("test gob");
+	await gm.locator("li", {hasText: "Test Goblin"}).getByRole("button", {name: "Add"}).click();
+	await gm.locator(".init-row__who").getByRole("button", {name: "Test Goblin", exact: true}).click();
+	await expect(gm.getByRole("dialog").locator(".stats__name")).toContainText("Test Goblin");
+	await gm.keyboard.press("Escape");
+	await expect(gm.getByRole("dialog")).toHaveCount(0);
+	await expect(player.locator(".init-row", {hasText: "Test Goblin"})).toBeVisible();
+	await expect(player.locator(".init-row").getByRole("button")).toHaveCount(0);
+	await partyPage(gm, "Group").click();
+	await partyPage(player, "Group").click();
+});
+
 test("after a reload the table opens again, and the player comes back", async () => {
 	await gm.reload();
 	await expect(gm.getByTestId("table")).toContainText("The table is open");

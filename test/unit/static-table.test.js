@@ -107,6 +107,19 @@ test("rolls and notes: a secret of the game master does not go to the player", a
 	assert.doesNotMatch(JSON.stringify(await player.api("GET", `${base}/notes`)), /ambush/);
 });
 
+test("initiative: the key of a monster stays with the game master, also in a live update", async t => {
+	const {gm, player, base} = await table(t);
+	const seen = [];
+	t.after(player.events(base.split("/").pop(), (name, data) => name === "initiative" && seen.push(data), () => {}));
+	const {initiative} = await gm.api("PUT", `${base}/initiative`, {initiative: {combatants: [{kind: "npc", name: "Orc", init: 12, monsterKey: "orc|tst"}]}});
+	assert.equal(initiative.combatants[0].monsterKey, "orc|tst");
+	await until(() => seen.length, "the live update");
+	for (const view of [seen.at(-1), (await player.api("GET", `${base}/initiative`)).initiative]) {
+		assert.deepEqual(view.combatants.map(c => c.name), ["Orc"]);
+		assert.doesNotMatch(JSON.stringify(view), /monsterKey|orc\|tst/);
+	}
+});
+
 test("without the table the player goes on, and both copies meet again later", async t => {
 	const {gm, player, base, party, hero} = await table(t);
 	await gm.api("POST", `/api/local/table/${party.id}`, {open: false});

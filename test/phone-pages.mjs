@@ -23,6 +23,12 @@ export const BREW = {
 	race: [{name: `Halfling ${LONG}`, ...src, skillProficiencies: [{"underwater basket weaving": true}], size: ["M"], speed: 30, entries: [{type: "entries", name: `Resourcefulness ${LONG}`, entries}]}],
 	feat: [{name: `Alertness ${LONG}`, ...src, category: "G", entries}],
 	item: [{name: `Staff ${LONG}`, ...src, rarity: "very rare", reqAttune: true, wondrous: true, weight: 4, entries}, {name: `Rope ${LONG}`, ...src, type: "G", rarity: "none", weight: 10, value: 100, entries}],
+	monster: [{
+		name: `Goblin ${LONG}`, ...src, size: ["S"], type: {type: "humanoid", tags: ["goblinoid"]}, alignment: ["N"], ac: [{ac: 15, from: ["leather armor", `shield ${LONG}`]}], hp: {average: 7, formula: "2d6"},
+		speed: {walk: 30, climb: 20, swim: 20}, str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8, save: {dex: "+4", wis: "+1"}, skill: {stealth: "+6", perception: "+1"},
+		immune: ["poison", "psychic"], conditionImmune: ["frightened", "poisoned"], senses: ["darkvision 60 ft."], passive: 9, languages: ["Common", "Goblin"], cr: "1/4",
+		trait: [{name: `Nimbleness ${LONG}`, entries}], action: [{name: `Scimitar ${LONG}`, entries: ["{@atk mw} {@hit 4} to hit, reach 5 ft., one target. {@h}5 ({@damage 1d6 + 2}) slashing damage."]}],
+	}],
 };
 const character = {
 	...newCharacter({ruleset: "2024", name: `Maximiliana ${LONG}`}),
@@ -145,4 +151,19 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await page.waitForTimeout(150);
 		await check(`party, ${part}`);
 	}
+	// The stat block of a homebrew monster, from its name in the initiative.
+	const monster = BREW.monster[0].name;
+	await page.goto(`${party}/initiative`);
+	await page.getByPlaceholder("Search monsters...").fill("goblin of");
+	await page.locator("li", {hasText: monster}).getByRole("button", {name: "Add"}).click();
+	const row = page.locator(".init-row", {hasText: monster});
+	await row.getByRole("button", {name: `More for ${monster}`}).click();
+	await check("initiative with a monster");
+	await row.getByRole("button", {name: monster, exact: true}).click();
+	const stat = page.getByRole("dialog", {name: monster});
+	await expect(stat).toContainText("Scimitar");
+	await check("initiative, stat block");
+	await page.keyboard.press("Escape");
+	await expect(stat).toHaveCount(0);
+	await expect(row.getByRole("button", {name: monster, exact: true})).toBeFocused();
 }

@@ -14,6 +14,7 @@ import {memberInitiative} from "../lib/character.js";
 import {InitSync} from "../lib/init-sync.js";
 import {Confirm, DieIcon, Icon, Modal, Spinner} from "../components/ui.jsx";
 import {HpField} from "../components/HpField.jsx";
+import {MonsterModal} from "../components/MonsterStat.jsx";
 import {rollDice, d20Expr} from "@shared/dice.js";
 import {fmtMod} from "@shared/util.js";
 import {newItemId} from "@shared/engine/item-id.js";
@@ -54,7 +55,8 @@ function nextOpenField (from) {
 	next?.focus();
 }
 
-function CombatantRow ({c, i, init, party, member, change, t}) {
+/** `onRead(key)` opens the stat block of a monster. A monster that the DM typed has no key. */
+function CombatantRow ({c, i, init, party, member, change, onRead, t}) {
 	const running = isRunning(init);
 	const [open, setOpen] = useState(false); // a phone shows the tools of a row only on demand
 	const current = running && i === init.turn;
@@ -75,7 +77,7 @@ function CombatantRow ({c, i, init, party, member, change, t}) {
 			<InitInput value={c.init} label={t("init.valueOf", {name: c.name})} onCommit={setValue} onNext={nextOpenField} />
 			<button type="button" className="btn init-die" aria-label={t("init.rollFor", {name: c.name})} title={t("init.rollFor", {name: c.name})} onClick={() => setValue(rollInit(bonus))}><DieIcon /></button>
 		</span>
-		<span className="init-row__who"><Token path={c.token} /><span><b>{c.name}</b>{c.kind === "pc" ? <span className="tag tag-optional">{t("init.player")}</span> : null}{c.hidden ? <span className="tag tag-off">{t("init.hidden")}</span> : null}
+		<span className="init-row__who"><Token path={c.token} /><span>{c.monsterKey ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => onRead(c.monsterKey)}><b>{c.name}</b> <span className="small muted" aria-hidden="true">ⓘ</span></button> : <b>{c.name}</b>}{c.kind === "pc" ? <span className="tag tag-optional">{t("init.player")}</span> : null}{c.hidden ? <span className="tag tag-off">{t("init.hidden")}</span> : null}
 			{facts.length ? <span className="small muted init-row__facts">{facts.join(" · ")}</span> : null}</span></span>
 		<button type="button" className="btn btn-sm init-row__more" aria-expanded={open} aria-label={t("init.more", {name: c.name})} onClick={() => setOpen(!open)}>{"⋯"}</button>
 		<span className="init-row__hp">{c.kind === "npc" ? <><HpField value={c.hp ?? ""} label={t("init.hpField", {name: c.name})} title={t("init.hpHint")} who={c.name} onApply={hp} />{c.hpMax == null ? null : <span className="small muted">/ {c.hpMax}</span>}</> : null}</span>
@@ -182,6 +184,7 @@ function AddPanels ({party, init, change, t}) {
 function DmTracker ({party, init, change, net, t}) {
 	const [asking, setAsking] = useState(false);
 	const [starting, setStarting] = useState(false);
+	const [reading, setReading] = useState(null);
 	const list = init.combatants;
 	const running = isRunning(init);
 	const open = list.filter(c => c.init == null).length;
@@ -215,11 +218,12 @@ function DmTracker ({party, init, change, net, t}) {
 		</div>
 		{net === "offline" ? <p className="alert" role="status">{t("init.offline")}</p> : null}
 		<div className="panel init-list"><div className="panel__body" style={{padding: 0}}>
-			{list.length ? list.map((c, i) => <CombatantRow key={c.id} c={c} i={i} init={init} party={party} member={members.get(c.characterId)} change={change} t={t} />)
+			{list.length ? list.map((c, i) => <CombatantRow key={c.id} c={c} i={i} init={init} party={party} member={members.get(c.characterId)} change={change} onRead={setReading} t={t} />)
 				: <p className="muted" style={{padding: 10}}>{t("init.emptyDm")}</p>}
 		</div></div>
 		{list.length ? <p className="small muted">{t("init.help")}</p> : null}
 		<AddPanels party={party} init={init} change={change} t={t} />
+		{reading ? <MonsterModal k={reading} onClose={() => setReading(null)} /> : null}
 		{starting ? <Modal title={t("init.start")} onClose={() => setStarting(false)} footer={<>
 			<button type="button" className="btn" onClick={() => setStarting(false)}>{t("common.cancel")}</button>
 			<button type="button" className="btn" onClick={() => {
