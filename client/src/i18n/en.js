@@ -703,6 +703,7 @@ export default {
 	"choice.spell": "Spell (choose {count})",
 	"choice.arcanum": "Mystic Arcanum: level {level} spell",
 	"choice.featureOption": "{name} (choose {count})",
+	"choice.featureOptionLevel": "{name}, level {level} (choose {count})",
 	"choice.optionalFeature": "Optional feature: {name}",
 	"choice.optionalFeature.no": "Don't use it",
 	"choice.optionalFeature.yes": "Use it",

@@ -1139,7 +1139,7 @@ export class Evaluation {
 			if (Math.max(1, this.totalLevel) < level) continue;
 			const left = new Map(options.map(o => [slug(o.name), o]).filter(([value]) => !taken.has(value)));
 			const picked = this.choose({
-				id: `species:option:${slug(trait.name)}:${level}`, type: "pick", count: 1, params: {count: 1, name: trait.name}, labelKey: "choice.featureOption", origin: {...origin, feature: trait.name},
+				id: `species:option:${slug(trait.name)}:${level}`, type: "pick", count: 1, params: {count: 1, name: trait.name, level}, labelKey: level > 1 ? "choice.featureOptionLevel" : "choice.featureOption", origin: {...origin, feature: trait.name},
 				options: [...left].map(([value, o]) => ({value, label: o.name, source: race.source, summary: summarizeEntries(o.entries, 200)})),
 			});
 			for (const value of picked || []) {
