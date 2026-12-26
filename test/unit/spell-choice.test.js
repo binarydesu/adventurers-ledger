@@ -65,3 +65,17 @@ test("spells that a class feature gives as known count against the spells known"
 	};
 	assert.deepEqual([limit(), limit([{known: {1: [{choose: "level=1"}, "bolt|tst"]}}])], [[3, 6], [3, 4]]);
 });
+
+test("the options of a choice between groups of spells name the spells when the data gives no name", () => {
+	const labels = blocks => {
+		const e = new Evaluation(validateCharacter(newCharacter({ruleset: "2024", name: "Alt"})), idx);
+		e.applyAdditionalSpells(blocks, "gift", {type: "race", name: "Gift"}, {});
+		const choice = e.choices.find(c => c.id === "gift:spells:alt");
+		assert.deepEqual(choice.options.map(o => o.value), blocks.map((_, i) => i));
+		return choice.options.map(o => o.label);
+	};
+	const known = (...spells) => ({ability: {choose: ["int", "wis"]}, known: {1: spells}});
+	assert.deepEqual(labels([known("kind word|tst#c"), {name: "Frost Legacy", ...known("bolt|tst")}, {innate: {3: {daily: {1: ["mend wounds|tst"]}}}, prepared: {5: ["no such spell"]}}]), ["Kind Word", "Frost Legacy", "No Such Spell, Mend Wounds"]);
+	assert.deepEqual(labels([known({choose: "level=0|class=Wizard"}), known({choose: "level=1|class=cleric;druid", count: 2}), {expanded: {s1: [{all: "level=2"}]}}, known({choose: {from: ["bolt|tst", "kind word|tst"]}})]), ["one Wizard cantrip", "2 level 1 Cleric or Druid spells", "all level 2 spells", "one of Bolt, Kind Word"]);
+	assert.deepEqual(labels([known("a", "b", "c", "d", "e"), known("a", "b", "c", "d", "e", "f"), known("a"), known("a"), {}]), ["A, B, C, D, E", "A, B, C, D and 2 more", "A (3)", "A (4)", "Option 5"]);
+});

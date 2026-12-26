@@ -693,7 +693,7 @@ export default {
 	"choice.resistance": "Resistance",
 	"choice.feat": "Feat",
 	"choice.featCategory": "Feat ({categories})",
-	"choice.spellOption": "Option",
+	"choice.spellOption": "Spell option",
 	"choice.spellAbility": "Spellcasting ability",
 	"choice.forSpells": "for {names}",
 	"choice.spell": "Spell (choose {count})",

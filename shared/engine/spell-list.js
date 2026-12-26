@@ -1,7 +1,7 @@
 // The rules of the Spells tab: casting times, the usage of a granted spell, the spells of items, the level groups
 // of the boxes, and the spells that a character could prepare after a long rest. The results hold ids and
 // numbers. The client turns them into text. The data is untrusted, so every field is checked.
-import {ABILITIES, stripTags} from "../util.js";
+import {ABILITIES, displayName, stripTags} from "../util.js";
 import {canRitual} from "./casting.js";
 import {chargeId} from "./counters.js";
 
@@ -297,4 +297,48 @@ export function sheetSpells (result, idx) {
 		s.book.sort(order);
 	}
 	return [...sections, ...(others.ready.length ? [others] : [])];
+}
+
+/** The parts of an `additionalSpells` block that have spells. */
+const GRANT_PARTS = ["known", "prepared", "innate", "expanded"];
+/** The spells that a label names. The data is untrusted, so a block can have any number of them. */
+const LABEL_SPELLS = 4;
+const LABEL_SEARCH = 60;
+
+/** The words for a spell filter such as "level=0|class=Wizard": "Wizard cantrip". */
+function filterWords (filter, many) {
+	const values = key => new RegExp(`(?:^|\\|)\\s*${key}\\s*=([^|]*)`, "i").exec(filter)?.[1].split(";").map(x => x.trim()).filter(Boolean) || [];
+	const [levels, classes] = [values("level"), values("class")];
+	const cantrip = levels.length === 1 && levels[0] === "0";
+	const words = [
+		!cantrip && levels.length ? `level ${levels.join(" or ")}` : "",
+		classes.map(displayName).join(" or "),
+		cantrip ? "cantrip" : "spell",
+	];
+	return `${words.filter(Boolean).join(" ")}${many ? "s" : ""}`;
+}
+
+/**
+ * What a block of `additionalSpells` without a name gives, as the label of an option: "Dancing Lights" or
+ * "Mage Hand, one Wizard cantrip". `nameOf(ref)` gives the name of a spell. An empty text: the block names nothing.
+ */
+export function spellBlockLabel (block, nameOf) {
+	const names = new Set();
+	const read = node => {
+		if (names.size >= LABEL_SEARCH || !node) return;
+		if (typeof node === "string") names.add(nameOf(node));
+		else if (Array.isArray(node)) node.forEach(read);
+		else if (typeof node !== "object") return;
+		else if (typeof node.all === "string") names.add(`all ${filterWords(node.all, true)}`);
+		else if (node.choose) {
+			const n = Number(node.count) || Number(node.choose.count) || 1;
+			const count = n === 1 ? "one" : String(n);
+			if (typeof node.choose === "string") names.add(`${count} ${filterWords(node.choose, n > 1)}`);
+			else if (Array.isArray(node.choose.from)) names.add(`${count} of ${node.choose.from.slice(0, LABEL_SPELLS).map(x => nameOf(String(x))).join(", ")}${node.choose.from.length > LABEL_SPELLS ? ", \u2026" : ""}`);
+		} else Object.values(node).forEach(read);
+	};
+	for (const part of GRANT_PARTS) read(block?.[part]);
+	const all = [...names].filter(Boolean);
+	const more = all.length - LABEL_SPELLS;
+	return more > 1 ? `${all.slice(0, LABEL_SPELLS).join(", ")} and ${more} more` : all.join(", ");
 }

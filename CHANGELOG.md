@@ -26,6 +26,7 @@
 - "Compare" puts the shown entry beside the selected one.
 - The way to increase the ability scores and the abilities are in one box. When "+1/+1/+1" leaves nothing to choose, the app fills it in.
 - A language choice has a part for each kind of language: standard, exotic (2014) or rare (2024), and homebrew. Each part names its book. When a part has languages of more than one book, each language names its own. Where the rules give only a standard language, the part of the exotic or rare ones says that you must ask the DM first. A random choice leaves these out. It takes a homebrew language only when your character has a class, species or background from the same book.
+- When a species, class or feat gives a choice of spells without a name for each option, the options name the spells. Before, they were "Option 1" and "Option 2".
 - The button at the end of the filter window shows how many entries are left.
 - A filter group does not show when all entries of the list have the same value.
 - When two books have an item of the same name, the lists of the starting equipment show the book.

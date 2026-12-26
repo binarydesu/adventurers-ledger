@@ -11,7 +11,7 @@ import {AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXT
 import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems, meleeOnlyMastery, isRangedWeapon, attunementLimit, itemLabel} from "./items.js";
 import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js";
 import {pointPool} from "./spell-points.js";
-import {allowsSlots, grantUsage, parseAttachedSpells, prepareRule, ritualRule} from "./spell-list.js";
+import {allowsSlots, grantUsage, parseAttachedSpells, prepareRule, ritualRule, spellBlockLabel} from "./spell-list.js";
 import {classDice} from "./class-dice.js";
 import {settleVariant, speciesTraits, speciesVariants, withoutVariantOptions, variantOfOptions} from "./species.js";
 import {abilityMaximum, fixedValues, sentences, textGrants} from "./text-grants.js";
@@ -755,6 +755,13 @@ export class Evaluation {
 		return ABILITIES.includes(ability) ? ability : null;
 	}
 
+	/** The alternatives of `additionalSpells`. One without a name says which spells it gives. */
+	spellBlockOptions (arr) {
+		const labels = arr.map(b => String(b?.name || "") || spellBlockLabel(b, ref => this.findSpell(ref).name));
+		// Two blocks can differ in more than the label says.
+		return labels.map((label, value) => ({value, label: !label ? `Option ${value + 1}` : labels.indexOf(label) !== labels.lastIndexOf(label) ? `${label} (${value + 1})` : label}));
+	}
+
 	/**
 	 * additionalSpells: array of alternative blocks. levelBase: "character" | class level getter
 	 * `entries` is the text of the origin. It can allow spell slots for a spell with a free use.
@@ -764,7 +771,7 @@ export class Evaluation {
 		const withSlots = allowsSlots(entries);
 		let block = arr[0];
 		if (arr.length > 1) {
-			const i = this.choose({id: `${idPrefix}:spells:alt`, type: "alt", labelKey: "choice.spellOption", origin, options: arr.map((b, ix) => ({value: ix, label: b.name || `Option ${ix + 1}`}))});
+			const i = this.choose({id: `${idPrefix}:spells:alt`, type: "alt", labelKey: "choice.spellOption", origin, options: this.spellBlockOptions(arr)});
 			if (i == null) return;
 			block = arr[i];
 		}
