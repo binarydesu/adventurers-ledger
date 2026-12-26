@@ -3823,6 +3823,53 @@ test("sidekicks: the DM shares one on the page of the group, and a player on a p
 	await expect(stat).toContainText("Quiet guide of the long and stony mountain road rolls 1d6");
 	await expect(p.locator("body")).not.toContainText(/Otto|Smuggler|sells the map/);
 	await check("the stat block of a player");
+	await p.keyboard.press("Escape");
+
+	// The planner counts it as a character. In the fight, its hit points are the ones of the card.
+	await call(dm, `/api/parties/${party.id}/encounters`, {name: "Toll", monsters: [{key: "test goblin|tst", name: "Test Goblin", cr: "1/4", count: 2}]});
+	await dm.goto(`/#/party/${party.id}/prepare`);
+	const each = dm.locator(".enc-sum");
+	await expect(dm.locator(".enc-group")).toContainText("A sidekick counts as a character of its level.");
+	await expect(each).toContainText("80 XP · 40 XP for each character");
+	const chip = dm.getByRole("button", {name: "Otto the Smuggler · Sidekick, level 1"});
+	await chip.click();
+	await expect(chip).toHaveAttribute("aria-pressed", "false");
+	await expect(each).toContainText("80 XP · 80 XP for each character");
+	await chip.click();
+	await expect(each).toContainText("80 XP · 40 XP for each character");
+	await dm.getByRole("button", {name: "Show to players in initiative"}).click();
+	await p.goto(`/#/party/${party.id}/initiative`);
+	const seen = p.locator(".init-row", {hasText: "Quiet guide"});
+	await expect(seen).toContainText("HP 14/20");
+	await expect(p.locator(".init-row")).toHaveCount(4);
+	const listed = dm.locator(".init-row", {hasText: "Otto the Smuggler"});
+	const hp = listed.getByRole("textbox");
+	await hp.fill("-5");
+	await hp.press("Enter");
+	await expect(hp).toHaveValue("9");
+	await expect(seen).toContainText("HP 9/20 · bloodied");
+	await dm.locator(".init-undo").click();
+	await expect(hp).toHaveValue("14");
+	await expect(seen).toContainText("HP 14/20");
+	const own = p.locator(".init-mine", {hasText: "Quiet guide"});
+	await own.getByRole("spinbutton").fill("16");
+	await own.getByRole("button", {name: "Send"}).click();
+	await expect(dm.getByLabel("Initiative: Otto the Smuggler", {exact: true})).toHaveValue("16");
+	await check("initiative, a sidekick of the player");
+	await dm.getByRole("button", {name: "Start the fight"}).click();
+	await dm.getByRole("button", {name: "Start without them"}).click();
+	await dm.getByRole("button", {name: "End the fight"}).click();
+	await dm.getByRole("dialog").getByRole("button", {name: "End the fight"}).click();
+	await expect(dm.locator(".init-row")).toHaveCount(2);
+	await expect(hp).toHaveValue("14");
+	await dm.getByRole("button", {name: "Remove: Otto the Smuggler"}).click();
+	await expect(seen).toHaveCount(0);
+	await dm.getByRole("button", {name: "Add the party (1)"}).click();
+	await expect(seen).toContainText("HP 14/20");
+	for (const q of [dm, p]) await q.goto(`/#/party/${party.id}`);
+	await row.getByRole("button", {name: /: stat block$/}).click();
+	await expect(stat).toBeVisible();
+
 	// The end of the sharing takes the card and the open stat block away.
 	await share.selectOption("Nobody");
 	await expect(stat).toHaveCount(0);

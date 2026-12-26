@@ -14,7 +14,7 @@ export class InitSync {
 	/**
 	 * `send({initiative, version})` gives {initiative, stale?}. `stale` means that the server did not take the list,
 	 * because another writer was faster. `onShow(initiative)` draws the list. `onState("saved" | "saving" | "offline")`.
-	 * `steps` keeps the own steps for the undo: [{name, before, after}]. It belongs to the caller, so it can live longer.
+	 * `steps` keeps the own steps for the undo: [{name, before, after}] or [{name, back}]. It belongs to the caller, so it can live longer.
 	 */
 	constructor ({send, onShow, steps = [], onState = () => {}, onError = () => {}, setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = id => clearTimeout(id)}) {
 		Object.assign(this, {send, onShow, steps, onState, onError, setTimer, clearTimer});
@@ -54,14 +54,22 @@ export class InitSync {
 		this.#plan(DELAY);
 	}
 
+	/** A step that happened outside of the list, for example at the card of a sidekick. `back()` takes it back and says if it worked. */
+	addStep (name, back) {
+		this.steps.push({name, back});
+		if (this.steps.length > MAX_STEPS) this.steps.shift();
+	}
+
 	/** The name of the step that `undo` takes back, or null. */
 	get lastStep () {
 		return this.steps.at(-1)?.name ?? null;
 	}
 
-	undo () {
+	async undo () {
 		const step = this.steps.pop();
-		if (step) this.change(now => undoStep(step, now));
+		if (!step) return;
+		if (!step.back) this.change(now => undoStep(step, now));
+		else if (!await step.back()) this.steps.push(step);
 	}
 
 	#plan (ms) {

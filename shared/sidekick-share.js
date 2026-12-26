@@ -42,14 +42,23 @@ export function dmCard (doc, entry) {
 	return {...card(doc, entry, npcStat(data), {name: data.name, token: data.token || null}), playersName: data.playersName || null, sharedWith: entry.sharedWith};
 }
 
+/** The values of a sidekick in the initiative. The list takes them from here each time, so there is one place for them. */
+export function sidekickFields (doc, entry) {
+	const {name, playersName, token, ac, hp, hpMax, init} = dmCard(doc, entry);
+	return {name, token, ac, hp, hpMax, initBonus: init, ...(playersName && playersName !== name ? {playersName} : {})};
+}
+
+/** The name and the picture of a sidekick for a player: {name, token}. */
+export function shownSidekick ({data: {name, playersName, from, token}}) {
+	const shown = shownTo({name, playersName, token: token || null});
+	// The address of the picture can also tell the name of the monster.
+	return playersName && from && shown.token && tellsName(shown.token, from.name, playersName) ? {...shown, token: null} : shown;
+}
+
 /** The card of a player with access. It has the stat block, and nothing says what the DM hides. */
 export function playerCard (doc, entry) {
-	const {name, playersName, from} = doc.data;
 	const stat = playerStat(doc.data);
-	const shown = shownTo({name, playersName, token: doc.data.token || null});
-	// The address of the picture can also tell the name of the monster.
-	const token = playersName && from && shown.token && tellsName(shown.token, from.name, playersName) ? null : shown.token;
-	return {...card(doc, entry, stat, {name: shown.name, token}), stat};
+	return {...card(doc, entry, stat, shownSidekick(doc)), stat};
 }
 
 /** The entries of a party without the shares for one player, for a copy of the party that has no players. */

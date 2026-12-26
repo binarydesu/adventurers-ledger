@@ -13,6 +13,7 @@ import {memberInitiative} from "../lib/character.js";
 import {InitSync} from "../lib/init-sync.js";
 import {startNote} from "../lib/note-draft.js";
 import {navigate} from "../lib/router.js";
+import {changeHp} from "@shared/sidekick-share.js";
 import {Confirm, DieIcon, Icon, Modal, SavedNumber, Spinner} from "../components/ui.jsx";
 import {HpField} from "../components/HpField.jsx";
 import {MonsterModal} from "../components/MonsterStat.jsx";
@@ -22,7 +23,7 @@ import {rollDice, d20Expr} from "@shared/dice.js";
 import {fmtMod} from "@shared/util.js";
 import {LIMITS} from "@shared/character.js";
 import {newItemId} from "@shared/engine/item-id.js";
-import {addCombatants, arrivingNow, emptyList, endFight, fightReport, isRunning, joinWaiting, monsterFields, moveCombatant, newMonsters, newPlayer, npcFields, patchWaiting, readInit, removeCombatant, removeWaiting, setInits, sortInitiative, startFight, stepTurn, toggleCondition, waitingOf, waves, MAX_COMBATANTS} from "@shared/initiative.js";
+import {addCombatants, arrivingNow, emptyList, endFight, fightReport, isRunning, joinWaiting, monsterFields, moveCombatant, newMonsters, newPlayer, newSidekick, npcFields, patchWaiting, readInit, removeCombatant, removeWaiting, setInits, sortInitiative, startFight, stepTurn, toggleCondition, waitingOf, waves, MAX_COMBATANTS} from "@shared/initiative.js";
 
 /** The steps that the DM can take back in this browser tab, for each party. They stay while the DM looks at another page. */
 const STEPS = new Map();
@@ -71,8 +72,8 @@ function nextOpenField (from) {
 /** Whether a combatant or a wave has a stat block: of a monster, or of an NPC of the DM. */
 const hasStat = c => Boolean(c.monsterKey || c.npcId);
 
-/** `onRead(combatant)` opens the stat block of a monster. A monster that the DM typed has no key. `onMark(id)` opens the conditions. */
-function CombatantRow ({c, i, init, party, member, change, onRead, onMark, t}) {
+/** `onRead(combatant)` opens the stat block of a monster. A monster that the DM typed has no key. `onMark(id)` opens the conditions. `sidekickHp(c, op, step)` changes the hit points of a sidekick at its card. */
+function CombatantRow ({c, i, init, party, member, change, sidekickHp, onRead, onMark, t}) {
 	const running = isRunning(init);
 	const [open, setOpen] = useState(false); // a phone shows the tools of a row only on demand
 	const current = running && i === init.turn;
@@ -82,6 +83,7 @@ function CombatantRow ({c, i, init, party, member, change, onRead, onMark, t}) {
 	// One value counts for the whole group.
 	const setValue = value => change(now => setInits(now, Object.fromEntries(now.combatants.filter(x => x.id === c.id || (c.group && x.group === c.group)).map(x => [x.id, value]))), step(value == null ? "noInit" : "init", {n: value}));
 	const hp = op => {
+		if (c.sidekick) return !["damage", "heal", "set"].includes(op.kind) || op.n > 9999 ? false : sidekickHp(c, op, step(op.kind === "set" ? "hp" : op.kind, {n: op.n}));
 		if (op.kind === "set") return patch({hp: op.n, hpMax: c.hpMax == null ? op.n : c.hpMax}, step("hp", {n: op.n}));
 		if (c.hpMax == null || op.kind === "temp") return false;
 		return patch({hp: op.kind === "damage" ? Math.max(0, c.hp - op.n) : Math.min(c.hpMax, c.hp + op.n)}, step(op.kind, {n: op.n}));
@@ -95,11 +97,11 @@ function CombatantRow ({c, i, init, party, member, change, onRead, onMark, t}) {
 			<InitInput value={c.init} label={t("init.valueOf", {name: c.name})} onCommit={setValue} onNext={nextOpenField} />
 			<button type="button" className="btn init-die" aria-label={t("init.rollFor", {name: c.name})} title={t("init.rollFor", {name: c.name})} onClick={() => setValue(rollInit(bonus))}><DieIcon /></button>
 		</span>
-		<span className="init-row__who"><Token path={c.token} /><span>{hasStat(c) ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => onRead(c)}><b>{c.name}</b> <span className="small muted" aria-hidden="true">ⓘ</span></button> : <b>{c.name}</b>}{c.kind === "pc" ? <span className="tag tag-optional">{t("init.player")}</span> : null}{c.hidden ? <span className="tag tag-off">{t("init.hidden")}</span> : null}
+		<span className="init-row__who"><Token path={c.token} /><span>{hasStat(c) ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => onRead(c)}><b>{c.name}</b> <span className="small muted" aria-hidden="true">ⓘ</span></button> : <b>{c.name}</b>}{c.kind === "pc" ? <span className="tag tag-optional">{t("init.player")}</span> : c.sidekick ? <span className="tag tag-optional">{t("side.title")}</span> : null}{c.hidden ? <span className="tag tag-off">{t("init.hidden")}</span> : null}
 			{facts.length ? <span className="small muted init-row__facts">{facts.join(" · ")}</span> : null}
 			{c.playersName ? <span className="small muted init-row__names">{t(c.revealed ? "init.realShown" : "init.playersSee", {name: c.playersName})} <button type="button" className="rd__ref" aria-label={t(c.revealed ? "init.hideRealOf" : "init.showRealOf", {name: c.name})} onClick={() => patch({revealed: !c.revealed}, step(c.revealed ? "hideReal" : "showReal"))}>{t(c.revealed ? "init.hideReal" : "init.showReal")}</button></span> : null}</span></span>
 		<button type="button" className="btn btn-sm init-row__more" aria-expanded={open} aria-label={t("init.more", {name: c.name})} onClick={() => setOpen(!open)}>{"⋯"}</button>
-		<span className="init-row__hp">{c.kind === "npc" ? <><HpField value={c.hp ?? ""} label={t("init.hpField", {name: c.name})} title={t("init.hpHint")} who={c.name} onApply={hp} />{c.hpMax == null ? null : <span className="small muted">/ {c.hpMax}</span>}</> : null}</span>
+		<span className="init-row__hp">{c.kind === "npc" && !(c.sidekick && c.hpMax == null) ? <><HpField value={c.hp ?? ""} label={t("init.hpField", {name: c.name})} title={t("init.hpHint")} who={c.name} onApply={hp} />{c.hpMax == null ? null : <span className="small muted">/ {c.hpMax}</span>}</> : null}</span>
 		<span className="init-row__tools">
 			{c.characterId ? null : <button type="button" className="btn btn-sm" aria-haspopup="dialog" aria-label={t("init.conditionsOf", {name: c.name})} onClick={() => onMark(c.id)}>{t("sheet.conditions")}</button>}
 			<button type="button" className="btn btn-sm" aria-label={t("init.up", {name: c.name})} title={t("init.up", {name: c.name})} disabled={i === 0} onClick={() => change(now => moveCombatant(now, c.id, -1), step("up"))}>{"↑"}</button>
@@ -143,7 +145,7 @@ function Later ({init, change, onJoin, onRead, t}) {
 
 const NO_ENTRY = {name: "", init: "", bonus: "", hp: "", ac: ""};
 
-function AddPanels ({party, init, change, t}) {
+function AddPanels ({party, sidekicks, init, change, t}) {
 	const {toast, idx} = useApp();
 	const [names, setNames] = useState("");
 	const [q, setQ] = useState("");
@@ -169,13 +171,16 @@ function AddPanels ({party, init, change, t}) {
 	const everybody = [...init.combatants, ...waitingOf(init)];
 	const have = new Set(init.combatants.map(c => c.characterId).filter(Boolean));
 	const missing = party.members.filter(m => !have.has(m.characterId));
+	const inList = new Set(init.combatants.filter(c => c.sidekick).map(c => c.npcId));
+	const helpers = sidekicks.filter(x => !inList.has(x.id));
+	const absent = missing.length + helpers.length;
 	/** `step` is the name of the step for the undo. */
 	const add = (list, step) => {
 		if (everybody.length + list.length > MAX_COMBATANTS) return toast(t("init.full", {n: MAX_COMBATANTS}), "error");
 		change(now => addCombatants(now, list), step);
 	};
 	const pc = fields => newPlayer(fields, newItemId);
-	const addParty = () => add(missing.map(m => pc({name: m.name, characterId: m.characterId, initBonus: m.summary?.initiative || 0})), t("init.addPcs"));
+	const addParty = () => add([...missing.map(m => pc({name: m.name, characterId: m.characterId, initBonus: m.summary?.initiative || 0})), ...helpers.map(x => newSidekick(x, newItemId))], t("init.addPcs"));
 	const addNames = e => {
 		e.preventDefault();
 		const list = names.split(/[,;\n]/).map(x => x.trim().slice(0, 80)).filter(Boolean);
@@ -185,6 +190,9 @@ function AddPanels ({party, init, change, t}) {
 	};
 	const addMonsters = (name, fields) => {
 		const n = Math.max(1, Math.min(20, Math.trunc(Number(count)) || 1));
+		// The search finds the sidekick too. A single one is the one of the party, with the hit points of its card.
+		const helper = n === 1 && helpers.find(x => x.id === fields.npcId);
+		if (helper) return add([{...newSidekick(helper, newItemId), init: auto ? rollInit(helper.init) : null}], t("init.step.add", {name}));
 		add(newMonsters(everybody, name, n, fields, {group, roll: bonus => (auto ? rollInit(bonus) : null), newId: newItemId}), t("init.step.add", {name: n > 1 ? `${n}× ${name}` : name}));
 	};
 	const number = text => (String(text).trim() === "" ? null : Math.trunc(Number(text)) || 0);
@@ -204,7 +212,7 @@ function AddPanels ({party, init, change, t}) {
 
 	return <div className="init-add">
 		<div className="panel"><div className="panel__head"><h3 className="panel__title">{t("init.addPlayers")}</h3></div><div className="panel__body">
-			{party.members.length ? <p><button type="button" className="btn" disabled={!missing.length} onClick={addParty}>{t("init.addPcs")}{missing.length ? ` (${missing.length})` : ""}</button></p> : null}
+			{party.members.length || sidekicks.length ? <p><button type="button" className="btn" disabled={!absent} onClick={addParty}>{t("init.addPcs")}{absent ? ` (${absent})` : ""}</button></p> : null}
 			<form onSubmit={addNames}>
 				<label className="init-field"><span>{t("init.names")}</span><input type="text" placeholder={t("init.namesExample")} value={names} onChange={e => setNames(e.target.value)} /></label>
 				<button className="btn mt">{t("init.addNames")}</button>
@@ -239,7 +247,7 @@ function AddPanels ({party, init, change, t}) {
 }
 
 /** `lastStep` is the name of the step that `undo` takes back, or null. */
-function DmTracker ({party, init, change, undo, lastStep, net, t}) {
+function DmTracker ({party, sidekicks, sidekickHp, init, change, undo, lastStep, net, t}) {
 	const [asking, setAsking] = useState(false);
 	const [starting, setStarting] = useState(false);
 	const [ending, setEnding] = useState(false);
@@ -291,12 +299,12 @@ function DmTracker ({party, init, change, undo, lastStep, net, t}) {
 			<button type="button" className="btn btn-sm" onClick={() => change(now => patchWaiting(now, arriving.flatMap(w => w.ids), {told: true}))}>{t("init.notNow")}</button>
 		</div> : null}
 		<div className="panel init-list"><div className="panel__body" style={{padding: 0}}>
-			{list.length ? list.map((c, i) => <CombatantRow key={c.id} c={c} i={i} init={init} party={party} member={members.get(c.characterId)} change={change} onRead={setReading} onMark={setMarking} t={t} />)
+			{list.length ? list.map((c, i) => <CombatantRow key={c.id} c={c} i={i} init={init} party={party} member={members.get(c.characterId)} change={change} sidekickHp={sidekickHp} onRead={setReading} onMark={setMarking} t={t} />)
 				: <p className="muted" style={{padding: 10}}>{t("init.emptyDm")}</p>}
 		</div></div>
 		{list.length ? <p className="small muted">{t("init.help")}</p> : null}
 		<Later init={init} change={change} onJoin={join} onRead={setReading} t={t} />
-		<AddPanels party={party} init={init} change={change} t={t} />
+		<AddPanels party={party} sidekicks={sidekicks} init={init} change={change} t={t} />
 		{reading ? <MonsterModal k={reading.monsterKey} npcId={reading.npcId} fighter={reading} name={reading.name} forDm onClose={() => setReading(null)} /> : null}
 		{marked ? <ConditionsDialog name={marked.name} value={marked.conditions || []} ruleset={party.ruleset} policy={party.sourcePolicy} hidden={marked.hidden} onToggle={(key, name, on) => change(now => toggleCondition(now, marked.id, key), t(on ? "init.step.unmark" : "init.step.mark", {name: marked.name, condition: name}))} onClose={() => setMarking(null)} /> : null}
 		{starting ? <Modal title={t("init.start")} onClose={() => setStarting(false)} footer={<>
@@ -334,16 +342,15 @@ function DmTracker ({party, init, change, undo, lastStep, net, t}) {
 	</>;
 }
 
-/** The own value of a player: typed after a roll at the table, or rolled in the app. */
-function OwnValue ({party, member, value, closed, t}) {
+/** The own value of a player: typed after a roll at the table, or rolled in the app. `who` is the character or the sidekick for the server. */
+function OwnValue ({party, name, bonus, who, value, closed, t}) {
 	const {toast, roll} = useApp();
 	const [text, setText] = useState("");
-	const bonus = memberInitiative(party, member);
 	const send = async n => {
 		try {
-			await post(`/api/parties/${party.id}/initiative/submit`, {characterId: member.characterId, value: n});
+			await post(`/api/parties/${party.id}/initiative/submit`, {...who, value: n});
 			setText("");
-			toast(t("init.sent", {name: member.name, n}), "success");
+			toast(t("init.sent", {name, n}), "success");
 		} catch (e) {
 			toast(e.message, "error");
 		}
@@ -353,38 +360,40 @@ function OwnValue ({party, member, value, closed, t}) {
 		e.preventDefault();
 		if (typed != null) send(typed);
 	}}>
-		<b className="grow">{member.name}{value != null ? <span className="small muted"> {t("init.mine", {n: value})}</span> : null}</b>
+		<b className="grow">{name}{value != null ? <span className="small muted"> {t("init.mine", {n: value})}</span> : null}</b>
 		<label className="init-field"><span>{t("init.total", {bonus: fmtMod(bonus)})}</span>
 			<input type="number" inputMode="numeric" min={-20} max={60} value={text} onChange={e => setText(e.target.value)} /></label>
 		<button className="btn btn-primary" disabled={typed == null || closed}>{t("init.submit")}</button>
 		<span className="small muted">{t("init.or")}</span>
 		<button type="button" className="btn" disabled={closed} onClick={async () => {
-			const e = await roll({expression: d20Expr(bonus), label: `${member.name}: initiative`, kind: "initiative"});
+			const e = await roll({expression: d20Expr(bonus), label: `${name}: initiative`, kind: "initiative"});
 			if (e) await send(e.result.total);
 		}}><DieIcon /> {t("init.rollInit")} ({fmtMod(bonus)})</button>
 	</form>;
 }
 
-function PlayerView ({party, init, t}) {
+function PlayerView ({party, sidekicks, init, t}) {
 	const [table] = useTable(party.id);
 	const mine = party.members.filter(m => party.myCharacters.includes(m.characterId));
 	const running = isRunning(init);
 	const current = init.combatants.find(c => c.id === init.currentId);
 	return <>
 		<div className="init-bar"><span className="init-bar__state"><b>{running ? t("init.round", {n: init.round || 1}) : t("init.before")}</b>{running && current ? <span>{t("init.turnOf", {name: current.name})}</span> : null}</span></div>
-		{mine.map(m => <OwnValue key={m.characterId} party={party} member={m} value={init.combatants.find(c => c.characterId === m.characterId)?.init} closed={isAway(table)} t={t} />)}
+		{mine.map(m => <OwnValue key={m.characterId} party={party} name={m.name} bonus={memberInitiative(party, m)} who={{characterId: m.characterId}} value={init.combatants.find(c => c.characterId === m.characterId)?.init} closed={isAway(table)} t={t} />)}
+		{sidekicks.map(x => <OwnValue key={x.id} party={party} name={x.name} bonus={x.init || 0} who={{sidekickId: x.id}} value={init.combatants.find(c => c.sidekickId === x.id)?.init} closed={isAway(table)} t={t} />)}
 		<div className="panel init-list"><div className="panel__body" style={{padding: 0}}>
 			{init.combatants.length ? init.combatants.map(c => <div key={c.id} className={`init-row init-row--view${c.id === init.currentId ? " current" : ""}`} aria-current={c.id === init.currentId ? "true" : undefined}>
 				<b className="init-row__number">{c.init ?? "–"}</b>
 				<span className="init-row__who"><Token path={c.token} /><b>{c.name}</b></span>
-				<span className="small muted">{c.kind === "pc" ? t("init.player") : c.status ? t(`party.status.${c.status}`) : ""}</span>
+				<span className="small muted">{c.kind === "pc" ? t("init.player") : [c.sidekickId && c.hpMax != null ? t("init.hpOf", {n: `${c.hp}/${c.hpMax}`}) : null, c.status ? t(`party.status.${c.status}`) : null].filter(Boolean).join(" · ")}</span>
 				<Conditions c={c} member={party.members.find(m => m.characterId === c.characterId)} />
 			</div>) : <p className="muted" style={{padding: 10}}>{t("init.empty")}</p>}
 		</div></div>
 	</>;
 }
 
-export function Initiative ({party}) {
+/** `sidekicks` comes from `useSidekicks`. */
+export function Initiative ({party, sidekicks}) {
 	const t = useT();
 	const {toast} = useApp();
 	const {id} = party;
@@ -415,6 +424,16 @@ export function Initiative ({party}) {
 			load().catch(() => {});
 		}
 	}, [connected]);
+	const [, redraw] = useState(0);
 	if (!init) return <Spinner label={t("common.loading")} />;
-	return master ? <DmTracker party={party} init={init} change={(fn, name) => sync.current?.change(fn, name)} undo={() => sync.current?.undo()} lastStep={stepsOf(id).at(-1)?.name ?? null} net={net} t={t} /> : <PlayerView party={party} init={init} t={t} />;
+	const cards = sidekicks.list || [];
+	/** The hit points of a sidekick are at its card, so this is no change of the list. The new list comes from the server. */
+	const sidekickHp = async (c, op, name) => {
+		if (!await sidekicks.changeHp(c.npcId, op)) return;
+		const by = changeHp(c.hp, c.hpMax, op) - c.hp;
+		// A change of a player in the meantime stays.
+		if (by) sync.current?.addStep(name, () => sidekicks.changeHp(c.npcId, {kind: by < 0 ? "heal" : "damage", n: Math.abs(by)}));
+		redraw(n => n + 1);
+	};
+	return master ? <DmTracker party={party} sidekicks={cards} sidekickHp={sidekickHp} init={init} change={(fn, name) => sync.current?.change(fn, name)} undo={() => sync.current?.undo().then(() => redraw(n => n + 1))} lastStep={stepsOf(id).at(-1)?.name ?? null} net={net} t={t} /> : <PlayerView party={party} sidekicks={cards} init={init} t={t} />;
 }

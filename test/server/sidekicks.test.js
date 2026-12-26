@@ -1,4 +1,5 @@
-// A sidekick that the DM shares: who gets it in an answer and in a live event, what stays hidden, and the hit points.
+// A sidekick that the DM shares: who gets it in an answer and in a live event, what stays hidden, and the hit points. Then
+// the same in the initiative.
 import {test, before, after, beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -9,6 +10,7 @@ import {createServer} from "../../server/index.js";
 import {LiveHub} from "../../server/live.js";
 import {Store, newId} from "../../server/store.js";
 import {newCharacter} from "../../shared/character.js";
+import {addCombatants, emptyList, endFight, newMonsters, newSidekick, npcFields, removeCombatant, startFight} from "../../shared/initiative.js";
 
 let app;
 let base;
@@ -416,4 +418,155 @@ test("a backup with a wrong list of sidekicks is refused", async () => {
 	assert.deepEqual(partyContent({sidekicks: [good]}, "x").sidekicks, [good]);
 	assert.equal("sidekicks" in partyContent({}, "x"), false);
 	for (const bad of [{}, "x", [null], [good, good], [{...good, npcId: "../x"}], [{...good, sharedWith: "nobody"}], [{...good, sharedWith: {}}], [{...good, hp: -1}], [{...good, hp: "x"}], [{...good, version: null, hp: {}}]]) assert.throws(() => partyContent({sidekicks: bad}, "x"), {status: 400}, JSON.stringify(bad));
+});
+
+const fight = async client => (await client.req("GET", P("/initiative"))).data.initiative;
+/** The DM changes the list of now, as the page does. */
+const inFight = async fn => {
+	const now = await fight(dm);
+	const res = await dm.req("PUT", P("/initiative"), {initiative: fn(now), version: now.version || 0});
+	assert.deepEqual([res.status, res.data.stale], [200, undefined]);
+	return res.data.initiative;
+};
+const intoFight = async made => {
+	const card = (await list(dm)).find(x => x.id === made.id);
+	const id = newId();
+	await inFight(now => addCombatants(now, [newSidekick(card, () => id)]));
+	quiet();
+	return id;
+};
+const rowOf = async (client, id) => (await fight(client)).combatants.find(c => c.id === id);
+const send = (client, body) => client.req("POST", P("/initiative/submit"), body);
+
+test("in the fight, a player with access sees the hit points of the card, and the others see a monster", async () => {
+	const made = await make();
+	await share(made, bob.id);
+	const row = await intoFight(made);
+	const plain = newId();
+	const listed = (await dm.req("GET", "/api/npcs")).data.npcs[0];
+	await inFight(now => addCombatants(now, newMonsters([], "Mira the Mole", 1, npcFields({...listed, playersName: "Hooded figure"}), {roll: () => null, newId: () => plain})));
+	quiet();
+	assert.equal((await hit(bob, made, "damage", 12)).status, 200);
+	const [mine, theirs] = [bob, carol].map(c => c.news("initiative").at(-1).combatants[0]);
+	const seen = {id: row, kind: "npc", name: "Hooded figure", token: null, init: null, conditions: [], status: "bloodied"};
+	assert.deepEqual(mine, {...seen, sidekickId: made.id, hp: 8, hpMax: 20});
+	assert.deepEqual(theirs, seen);
+	assert.deepEqual([await rowOf(bob, row), await rowOf(carol, row)], [mine, theirs]);
+	assert.deepEqual(Object.keys(await rowOf(carol, plain)), Object.keys(theirs), "a hidden sidekick looks like every other monster");
+	hides(await answersFor(carol), [...SECRETS, made.id, `sidekickId`, `"sidekick"`, `"hp":8`, `"hpMax":20`]);
+	hides(await answersFor(bob));
+	const dmRow = await rowOf(dm, row);
+	assert.deepEqual([dmRow.hp, dmRow.hpMax, dmRow.ac, dmRow.name, dmRow.playersName, dmRow.initBonus, dmRow.sidekick], [8, 20, 15, "Mira the Mole", "Hooded figure", 3, true]);
+	// Without a step for the eyes of carol, she hears nothing.
+	quiet();
+	await hit(bob, made, "damage", 1);
+	assert.deepEqual([carol.events, bob.news("initiative").length], [[], 1]);
+	await share(made, "all");
+	assert.equal(carol.news("initiative").at(-1).combatants[0].hp, 7);
+	await share(made, null);
+	for (const client of [bob, carol]) assert.deepEqual([client.news("initiative").at(-1).combatants[0], (await rowOf(client, row)).sidekickId], [{...seen, status: "bloodied"}, undefined]);
+});
+
+test("the list of the DM never changes the hit points or the values of a sidekick", async () => {
+	const made = await make();
+	await share(made, "all");
+	const row = await intoFight(made);
+	const {version} = await fight(dm);
+	await hit(bob, made, "damage", 5);
+	assert.ok((await fight(dm)).version > version, "an older answer of the server does not count any more");
+	const put = await inFight(now => ({...now, combatants: now.combatants.map(c => ({...c, hp: 99, hpMax: 99, ac: 1, name: "Other", playersName: "", token: null, initBonus: 9, init: 12, conditions: ["prone|tst"]}))}));
+	const [c] = put.combatants;
+	assert.deepEqual([c.hp, c.hpMax, c.ac, c.name, c.playersName, c.initBonus, c.init, c.conditions], [15, 20, 15, "Mira the Mole", "Hooded figure", 3, 12, ["prone|tst"]]);
+	await save(made, {ac: [18], hp: {average: 30}, own: ["hp"]});
+	assert.deepEqual([(await rowOf(dm, row)).ac, (await rowOf(bob, row)).hpMax], [18, 30]);
+	assert.equal(bob.news("initiative").at(-1).combatants[0].hpMax, 30);
+});
+
+test("the end of the fight, an empty list and a removal keep the hit points of the card", async () => {
+	const made = await make();
+	await share(made, "all");
+	await intoFight(made);
+	await inFight(startFight);
+	await hit(bob, made, "damage", 6);
+	const end = await inFight(endFight);
+	assert.deepEqual(end.combatants.map(c => [c.sidekick, c.init, c.hp]), [[true, null, 14]]);
+	assert.equal((await inFight(now => removeCombatant(now, now.combatants[0].id))).combatants.length, 0);
+	// A sidekick that is not in the fight still has its card, and a change tells nobody about the list.
+	quiet();
+	await hit(bob, made, "damage", 1);
+	assert.deepEqual([bob.news("initiative"), (await list(bob))[0].hp], [[], 13]);
+	await intoFight(made);
+	assert.equal((await inFight(emptyList)).combatants.length, 0);
+	assert.equal((await list(dm))[0].hp, 13);
+});
+
+test("a player with access sends the initiative of a sidekick, and others learn nothing", async () => {
+	const made = await make();
+	await share(made, bob.id);
+	const missing = await send(carol, {sidekickId: "doesnotexist0", value: 12});
+	assert.equal(missing.status, 404);
+	assert.deepEqual(await send(carol, {sidekickId: made.id, value: 12}), missing);
+	assert.deepEqual(await send(carol, {sidekickId: made.id, value: "x"}), missing);
+	for (const sidekickId of [{}, [], 5, "__proto__"]) assert.equal((await send(bob, {sidekickId, value: 5})).status, 404);
+	assert.equal((await send(bob, {sidekickId: made.id, value: "x"})).status, 400);
+	assert.equal((await send(bob, {sidekickId: made.id, value: 17})).status, 200);
+	assert.equal((await send(bob, {sidekickId: made.id, value: 9})).status, 200);
+	const {combatants} = await fight(dm);
+	assert.deepEqual(combatants.map(c => [c.name, c.sidekick, c.npcId, c.init, c.hp]), [["Mira the Mole", true, made.id, 9, 20]]);
+	assert.deepEqual((await fight(bob)).combatants.map(c => [c.name, c.sidekickId, c.init]), [["Hooded figure", made.id, 9]]);
+	await share(made, null);
+	assert.deepEqual(await send(bob, {sidekickId: made.id, value: 3}), missing);
+});
+
+test("a sidekick stands in the list once, and only while it travels with the party", async () => {
+	const made = await make();
+	const plain = await make({sidekick: null, name: "Plain"});
+	const [card] = await list(dm);
+	const add = (more = {}) => ({...newSidekick(card, newId), ...more});
+	const saved = await inFight(now => ({...now, combatants: [add(), add(), add({npcId: plain.id, name: "Plain", hp: 3, hpMax: 9}), add({npcId: "doesnotexist0"}), add({npcId: null})], waiting: [add({arrives: 3})]}));
+	assert.deepEqual(saved.combatants.map(c => [c.npcId ?? null, c.sidekick ?? false, c.hp]), [[made.id, true, 20], [plain.id, false, 3], ["doesnotexist0", false, 20], [null, false, 20]]);
+	assert.equal(saved.waiting[0].sidekick, undefined);
+	await inFight(emptyList);
+
+	// It leaves the party in the middle of the fight: it goes on as a monster with its last hit points.
+	for (const end of [made => save(made, {sidekick: null}), made => dm.req("DELETE", `/api/npcs/${made.id}`)]) {
+		await save(made, {sidekick: npc().sidekick});
+		await share(made, "all");
+		const row = await intoFight(made);
+		await hit(bob, made, "damage", 13);
+		quiet();
+		await end(made);
+		const now = await rowOf(dm, row);
+		assert.deepEqual([now.hp, now.hpMax, now.sidekick, now.name], [7, 20, undefined, "Mira the Mole"]);
+		const seen = bob.news("initiative").at(-1).combatants[0];
+		assert.deepEqual([seen.name, seen.status, "hp" in seen, "sidekickId" in seen], ["Hooded figure", "bloodied", false, false]);
+		assert.deepEqual(await rowOf(bob, row), seen);
+		await inFight(emptyList);
+	}
+});
+
+test("in the fight, the real name shows after the click of the DM, and a hidden sidekick is not there", async () => {
+	const made = await make({token: "bestiary/tokens/T/Tunnel Rat.webp"});
+	await share(made, "all");
+	const row = await intoFight(made);
+	const set = more => inFight(now => ({...now, combatants: now.combatants.map(c => ({...c, ...more}))}));
+	assert.deepEqual([(await rowOf(bob, row)).name, (await rowOf(bob, row)).token], ["Hooded figure", null]);
+	await set({revealed: true});
+	assert.deepEqual([(await rowOf(bob, row)).name, (await rowOf(bob, row)).token], ["Mira the Mole", "bestiary/tokens/T/Tunnel Rat.webp"]);
+	await set({revealed: false, hidden: true});
+	quiet();
+	await hit(dm, made, "damage", 3);
+	assert.deepEqual([bob.news("initiative"), (await fight(bob)).combatants], [[], []]);
+});
+
+test("the backup of the server keeps a sidekick in the list", async () => {
+	const made = await make();
+	await share(made, bob.id);
+	await intoFight(made);
+	await hit(bob, made, "damage", 5);
+	const file = Buffer.from(await (await fetch(`${base}/api/admin/backup`, {headers: {Cookie: dm.cookie}})).arrayBuffer());
+	await inFight(emptyList);
+	const {confirm} = (await dm.req("POST", "/api/admin/restore/preview", file)).data;
+	assert.equal((await dm.req("POST", `/api/admin/restore/apply?confirm=${confirm}`, file)).status, 200);
+	assert.deepEqual((await fight(bob)).combatants.map(c => [c.sidekickId, c.hp]), [[made.id, 15]]);
 });
