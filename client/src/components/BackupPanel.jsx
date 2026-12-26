@@ -4,7 +4,7 @@ import {useT} from "../i18n/index.js";
 import {downloadBackup, previewRestore, applyRestore} from "../lib/backup.js";
 import {Modal} from "./ui.jsx";
 
-const KINDS = [["characters", "backup.row.characters"], ["parties", "backup.row.parties"], ["homebrew", "backup.row.homebrew"]];
+const KINDS = [["characters", "backup.row.characters"], ["parties", "backup.row.parties"], ["homebrew", "backup.row.homebrew"], ["npcs", "backup.row.npcs"]];
 
 /** Admin page: download a backup, check a backup file, and restore it after a confirmation. */
 export function BackupPanel ({onRestored}) {
@@ -109,7 +109,7 @@ export function BackupPanel ({onRestored}) {
 				{s.users.mapped.length ? <p className="small muted">{t("backup.mapped", {names: s.users.mapped.map(m => m.local).join(", ")})}</p> : null}
 				{KINDS.some(([k]) => s[k].overwritten.length) ? <details className="small">
 					<summary>{t("backup.replacedList")}</summary>
-					<ul className="list-plain">{KINDS.flatMap(([k, label]) => s[k].overwritten.slice(0, 50).map(o => <li key={`${k}${o.id}`}>{t(label)}: {o.name}</li>))}</ul>
+					<ul className="list-plain">{KINDS.flatMap(([k, label]) => s[k].overwritten.slice(0, 50).map(o => <li key={`${k}${o.id}`}>{t(label)}: {o.name || o.id}</li>))}</ul>
 				</details> : null}
 				{s.contentPolicy.changed ? <p className="small">{t("backup.policyChanges")}</p> : null}
 				{s.repairs ? <p className="small muted">{t("backup.repairs", {n: s.repairs})}</p> : null}
@@ -123,7 +123,7 @@ export function BackupPanel ({onRestored}) {
 			<button className="btn" onClick={() => setAskConfirm(false)}>{t("common.cancel")}</button>
 			<button className="btn btn-danger" onClick={restore}>{t("backup.restoreNow")}</button>
 		</>}>
-			<p>{t("backup.confirmText", {c: s.characters.added + s.characters.overwritten.length, p: s.parties.added + s.parties.overwritten.length, h: s.homebrew.added + s.homebrew.overwritten.length, u: s.users.added.length})}</p>
+			<p>{t("backup.confirmText", {c: s.characters.added + s.characters.overwritten.length, p: s.parties.added + s.parties.overwritten.length, h: s.homebrew.added + s.homebrew.overwritten.length, n: s.npcs.added + s.npcs.overwritten.length, u: s.users.added.length})}</p>
 			{s.newAdmins.length ? <p><b>{t("backup.newAdmins", {n: s.newAdmins.length, names: s.newAdmins.join(", ")})}</b></p> : null}
 		</Modal> : null}
 	</div>;

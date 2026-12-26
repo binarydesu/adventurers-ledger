@@ -156,6 +156,27 @@ function treasury (t, what) {
 	return {coins, items, history, version: Number.isSafeInteger(t.version) && t.version >= 1 ? t.version : 1};
 }
 
+/**
+ * The documents of one kind that belong to a DM (shared/dm-docs.js): [{raw, what, id, createdAt, updatedAt, data}]. `raw` has
+ * what only one of the two backups knows, and `what` is the name for a message. A file from before this kind has no list.
+ */
+export function dmDocs ({word, max, parse}, list, maxAll = max) {
+	if (list === undefined) return [];
+	if (!Array.isArray(list) || list.length > maxAll) throw bad(`The backup has an invalid list of ${word}s`);
+	const seen = new Set();
+	return list.map((raw, i) => {
+		const what = `${word} #${i + 1}`;
+		if (!isObj(raw) || !isId(raw.id) || seen.has(raw.id)) throw bad(`${what} is invalid`);
+		seen.add(raw.id);
+		try {
+			return {raw, what, id: raw.id, createdAt: date(raw.createdAt, `${what} createdAt`), updatedAt: date(raw.updatedAt, `${what} updatedAt`), data: parse(raw.data)};
+		} catch (e) {
+			if (e instanceof ValidationError) throw bad(`${what}: ${e.message}`);
+			throw e;
+		}
+	});
+}
+
 /** The name, the rules version and the allowed sources of a party. */
 export function partyRules (p, what) {
 	const sp = p.sourcePolicy == null ? {mode: "all", list: []} : p.sourcePolicy;

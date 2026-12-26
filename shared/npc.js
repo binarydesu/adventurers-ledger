@@ -1,0 +1,195 @@
+// The NPCs of a DM: figures with a full stat block that belong to the DM and to no party. Pure functions. The fields have
+// the names of the 5etools format, so `npcMonster` gives an entry like one of the bestiary, and the same function that
+// builds the stat block of a monster builds the one of an NPC. The server checks every request and every backup with
+// `parseNpc`. An NPC also has fields of the app: `ruleset`, the private `note`, and `from`, the monster that it is a copy of.
+import {ABILITIES, DAMAGE_TYPES} from "./util.js";
+import {ValidationError} from "./character.js";
+import {MOVES, SIZE_NAMES, STAT_LIMITS, buildMonsterStat, cleanEntries, isObj, text} from "./monster-stat.js";
+
+export const NPC_LIMITS = Object.freeze({
+	npcs: 200, name: 80, note: 3000, entryName: 120, line: 400,
+	// All texts of one NPC. The copy of a monster can end one text above the limit of a stat block.
+	chars: STAT_LIMITS.entryChars + STAT_LIMITS.string,
+	bodyBytes: 256 * 1024,
+});
+
+/** The lists of an NPC, and their names in a stat block. */
+export const NPC_LISTS = Object.freeze({trait: "traits", action: "actions", bonus: "bonus", reaction: "reactions", legendary: "legendary"});
+export const DEFENSES = ["vulnerable", "resist", "immune", "conditionImmune"];
+export const CONDITIONS = ["blinded", "charmed", "deafened", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"];
+
+const CR_RE = /^(\d{1,3}|1\/[248])$/;
+const SKILL_RE = /^[a-z][a-z' -]{0,29}$/;
+const LINE_BAD_RE = /[\u0000-\u001f\u007f]/;
+const NOTE_BAD_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+
+const fail = message => {
+	throw new ValidationError(message);
+};
+
+function line (v, max, what, {required = false} = {}) {
+	if (v == null) v = "";
+	if (typeof v !== "string" || LINE_BAD_RE.test(v)) fail(`${what} is not a text that the app can store`);
+	const out = v.trim();
+	if (out.length > max) fail(`${what} has at most ${max} characters`);
+	if (required && !out) fail(`${what} is missing`);
+	return out;
+}
+
+function whole (v, min, max, what) {
+	if (!Number.isInteger(v) || v < min || v > max) fail(`${what} must be a whole number from ${min} to ${max}`);
+	return v;
+}
+const wholeOrNull = (v, min, max, what) => (v == null ? null : whole(v, min, max, what));
+
+function list (v, max, what) {
+	if (v == null) return [];
+	if (!Array.isArray(v) || v.length > max) fail(`${what} has at most ${max} entries`);
+	return v;
+}
+
+/** {key: text} from an object, for the saves and the skills. */
+function values (v, max, isKey, what) {
+	if (v == null) return {};
+	if (!isObj(v) || Object.keys(v).length > max) fail(`${what} has at most ${max} entries`);
+	return Object.fromEntries(Object.entries(v).map(([k, value]) => {
+		if (!isKey(k) || k in {}) fail(`${what} has an entry that the app does not know`);
+		return [k, line(value, 20, what, {required: true})];
+	}));
+}
+
+function parseArmor (a) {
+	const what = "The armor class";
+	if (typeof a === "number") return whole(a, 0, 99, what);
+	if (!isObj(a)) fail(`${what} is not valid`);
+	if (a.ac == null) return {special: line(a.special, 80, what, {required: true})};
+	const from = list(a.from, 10, what).map(x => line(x, 60, what, {required: true}));
+	const condition = line(a.condition, 60, what);
+	return {ac: whole(a.ac, 0, 99, what), ...(from.length ? {from} : {}), ...(condition ? {condition} : {})};
+}
+
+function parseType (v) {
+	if (!isObj(v)) return line(v, 100, "The type");
+	const tags = list(v.tags, 10, "The type").map(x => line(x, 30, "A tag of the type", {required: true}));
+	const type = line(v.type, 100, "The type");
+	return tags.length ? {type, tags} : type;
+}
+
+/** The number of characters of a text of a stat block. Throws when one part of it is too large. */
+function measure (node, what, depth = 0) {
+	if (typeof node === "string") return node.length > STAT_LIMITS.string ? fail(`A paragraph in ${what} has at most ${STAT_LIMITS.string} characters`) : node.length;
+	if (node === null || typeof node !== "object" || depth > STAT_LIMITS.depth) return 0;
+	const parts = Object.values(node);
+	if (Array.isArray(node) && parts.length > STAT_LIMITS.items) fail(`A text in ${what} has at most ${STAT_LIMITS.items} paragraphs, items or rows`);
+	return parts.reduce((sum, x) => sum + measure(x, what, depth + 1), 0);
+}
+
+function parseEntry (x, what) {
+	if (!isObj(x)) fail(`An entry of ${what} is not valid`);
+	const name = text(line(x.name, NPC_LIMITS.line, `The name of an entry of ${what}`, {required: true}), NPC_LIMITS.entryName);
+	const entries = Array.isArray(x.entries) ? x.entries : [];
+	measure(entries, `"${name}"`);
+	return {name, entries: cleanEntries(entries, {chars: NPC_LIMITS.chars})};
+}
+
+/** The number of characters in all lists of an NPC. */
+const charsOf = npc => Object.keys(NPC_LISTS).reduce((sum, key) => sum + npc[key].reduce((n, x) => n + measure(x.entries, x.name), 0), 0);
+
+/** A whole NPC from a request or a backup. Throws a ValidationError. Unknown fields go away. */
+export function parseNpc (input) {
+	if (!isObj(input)) fail("An NPC must be an object");
+	const note = input.note ?? "";
+	if (typeof note !== "string" || note.length > NPC_LIMITS.note || NOTE_BAD_RE.test(note)) fail(`The note has at most ${NPC_LIMITS.note} characters`);
+	const hp = isObj(input.hp) ? input.hp : {};
+	const formula = line(hp.formula, 40, "The hit dice");
+	const special = line(hp.special, 100, "The text of the hit points");
+	const speed = isObj(input.speed) ? input.speed : {};
+	const size = list(input.size, 6, "The size");
+	if (!size.every(s => typeof s === "string" && Object.hasOwn(SIZE_NAMES, s))) fail("The size is not valid");
+	if (input.cr != null && (typeof input.cr !== "string" || !CR_RE.test(input.cr))) fail("The challenge rating is not valid");
+	const from = isObj(input.from) ? {key: line(input.from.key, 200, "The monster of the copy", {required: true}), name: line(input.from.name, 120, "The monster of the copy", {required: true})} : null;
+	const npc = {
+		name: line(input.name, NPC_LIMITS.name, "The name", {required: true}),
+		ruleset: input.ruleset === "2014" ? "2014" : "2024",
+		note, from,
+		size: [...size],
+		type: parseType(input.type),
+		cr: input.cr ?? null,
+		ac: list(input.ac, 5, "The armor class").map(parseArmor),
+		hp: {average: wholeOrNull(hp.average, 0, 99999, "The hit points"), ...(formula ? {formula} : {}), ...(special ? {special} : {})},
+		speed: {...Object.fromEntries(MOVES.map(k => [k, whole(speed[k] ?? 0, 0, 999, "A speed")])), ...(speed.canHover === true ? {canHover: true} : {})},
+		...Object.fromEntries(ABILITIES.map(a => [a, whole(input[a] ?? 10, 0, 99, "An ability score")])),
+		save: values(input.save, 6, k => ABILITIES.includes(k), "Saving throws"),
+		skill: values(input.skill, 20, k => SKILL_RE.test(k), "Skills"),
+		senses: list(input.senses, 10, "The senses").map(x => line(x, 200, "A sense", {required: true})),
+		passive: wholeOrNull(input.passive, 0, 99, "Passive Perception"),
+		languages: list(input.languages, 15, "The languages").map(x => line(x, 200, "A language", {required: true})),
+		...Object.fromEntries(DEFENSES.map(key => [key, list(input[key], 30, "A list of defenses").map(x => (isObj(x) ? {special: line(x.special, 100, "A defense", {required: true})} : line(x, 60, "A defense", {required: true})))])),
+		...Object.fromEntries(Object.keys(NPC_LISTS).map(key => [key, list(input[key], STAT_LIMITS.sections, `The list of ${NPC_LISTS[key]}`).map(x => parseEntry(x, NPC_LISTS[key]))])),
+	};
+	if (charsOf(npc) > NPC_LIMITS.chars) fail(`The texts of an NPC have at most ${NPC_LIMITS.chars.toLocaleString("en")} characters together`);
+	return npc;
+}
+
+// --- From a stat block, and back ------------------------------------------------------------------------
+
+/** The parts of a line between the commas. A comma in parentheses or in a number such as 1,000 does not count. */
+export const commaParts = line => String(line || "").split(/,(?!\d{3}\b)(?![^(]*\))/).map(x => x.trim()).filter(Boolean);
+
+/** Puts short parts of a line together, so that a long line of senses or languages fits into a short list. */
+function packed (line, max) {
+	const out = [];
+	for (const part of commaParts(line)) {
+		if (out.length && out.at(-1).length + part.length + 2 <= max) out.push(`${out.pop()}, ${part}`);
+		else out.push(part);
+	}
+	return out;
+}
+export const wordList = line => (commaParts(line).length > 10 ? packed(line, 200) : commaParts(line));
+
+/** "fire, slashing from nonmagical attacks" as the list of a defense. */
+export const defenseList = (line, known) => commaParts(line).map(x => (known.includes(x.toLowerCase()) ? x.toLowerCase() : {special: x}));
+
+/** "15 (leather armor, shield), 17 with a spell" as the list of an armor class. */
+export const armorList = line => commaParts(line).map(part => {
+	const m = /^(\d{1,2})(?: \((.*?)\))?(?: (.+))?$/.exec(part);
+	if (!m) return {special: part};
+	return m[2] || m[3] ? {ac: Number(m[1]), ...(m[2] ? {from: commaParts(m[2])} : {}), ...(m[3] ? {condition: m[3]} : {})} : Number(m[1]);
+});
+
+/** A type such as "humanoid (elf, wizard)" as in 5etools. */
+export function typeOf (kind, tags) {
+	return tags.length ? {type: kind, tags} : kind;
+}
+
+/** A full copy of a monster from its compact stat block (buildMonsterStat). It does not need the data of the monster again. */
+export function npcFromStat (stat, {ruleset}) {
+	const [, kind, tags] = /^(.*?)(?: \((.*)\))?$/.exec(stat.type);
+	const codes = new Map(Object.entries(SIZE_NAMES).map(([code, name]) => [name, code]));
+	return parseNpc({
+		name: stat.name.slice(0, NPC_LIMITS.name), ruleset, note: "", from: stat.k ? {key: stat.k, name: stat.name} : null,
+		size: stat.size.split(" or ").map(name => codes.get(name)).filter(Boolean),
+		type: typeOf(kind, commaParts(tags)),
+		cr: CR_RE.test(stat.cr) ? stat.cr : null,
+		// "11 + the level of the spell" is a text without a value.
+		ac: stat.ac == null ? commaParts(stat.acText).map(special => ({special})) : armorList(stat.acText),
+		hp: {average: stat.hp, formula: stat.hpFormula, special: stat.hpSpecial},
+		speed: {...stat.speed, canHover: stat.speed.hover},
+		...Object.fromEntries(ABILITIES.map((a, i) => [a, stat.abil[i]])),
+		save: Object.fromEntries(stat.saves.map(([k, v]) => [k.toLowerCase(), v]).filter(([k, v]) => v && ABILITIES.includes(k))),
+		skill: Object.fromEntries(stat.skills.map(([k, v]) => [k.toLowerCase(), v]).filter(([k, v]) => v && SKILL_RE.test(k) && !(k in {}))),
+		senses: wordList(stat.senses), passive: stat.passive, languages: wordList(stat.languages),
+		...Object.fromEntries(DEFENSES.map(key => [key, defenseList(stat[key], key === "conditionImmune" ? CONDITIONS : DAMAGE_TYPES)])),
+		...Object.fromEntries(Object.entries(NPC_LISTS).map(([key, from]) => [key, stat[from].filter(x => x.name).map(x => ({name: x.name, entries: x.entries}))])),
+	});
+}
+
+/** The NPC as an entry of the bestiary, without the fields of the app. */
+export function npcMonster ({ruleset: _ruleset, note: _note, from: _from, ...monster}) {
+	return {...monster, source: ""};
+}
+
+/** The stat block of an NPC, in the same form as the one of a monster. The private note is not in it. */
+export function npcStat (npc, key = null) {
+	return buildMonsterStat(npcMonster(npc), key, {entryChars: NPC_LIMITS.chars});
+}

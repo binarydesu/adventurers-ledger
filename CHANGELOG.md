@@ -9,6 +9,7 @@
 - You can discard a character that you just make.
 - When you look at a class in the list, the bar at the bottom has the button to select it.
 - The DM opens the stat block of a monster in the initiative.
+- The DM makes NPCs from copies of monsters.
 
 **Added**
 
@@ -19,6 +20,7 @@
 - More filters for spells: range, area style, spell attack, ability check, class, creature types, and the group "Components & miscellaneous".
 - More filters for items, feats and class options: damage dice, benefits, and the kind of prerequisite.
 - On the page "Initiative", a click on the name of a monster opens its stat block. Only the DM has this. A monster that you typed by hand has no stat block.
+- The page "Prepare" has the list "NPCs". "New NPC" copies a monster with all of its values. The DM changes the copy in a form and sees the new stat block beside it. An NPC belongs to the DM, so each party of the DM has it. No player and no admin sees it in the app. The NPC stays the same when the monster changes or its book is gone. The backup of the server and "Save all to a file" have the NPCs.
 
 **Changed**
 
@@ -41,6 +43,7 @@
 
 **Fixed**
 
+- The stat block of a monster shows "(Recharge 5–6)" beside the name of an action. Before, it showed only "5".
 - The page does not move when you change the picture of a class, species or background.
 - A paladin of the Noble Genies has the armor class of "Genie's Splendor" without armor: 10 plus Dexterity and Charisma, also with a shield. An immortal mystic has the one of "Immortal Durability".
 - "Randomize" does not choose a skill, tool or language that your character has already.

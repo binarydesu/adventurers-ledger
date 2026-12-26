@@ -32,8 +32,8 @@ the other layers.
   usual, the bundle has the name in `meta.missing`, and the client shows it above each page. When the engine reads a new
   field, add a check there and a text `data.missing.<name>`.
 - If new 5etools data has less than half of the entries of a list, the server keeps the previous bundle.
-- `monster-stat.js` makes one small stat block for each monster (companion cards, Wild Shape forms). It copies only known fields and cuts every text to a size limit. The server sends one stat block per request (`/api/data/monster`), never all of them. It also makes one short row for each monster. The monster browser gets all rows in one compressed answer (`/api/data/monsters?list=1`) and filters them in the browser.
-- `monsterListAnswer` in `monster-stat.js` makes the list for the monster browser: one short row for each monster, and beside it the numbers and words of the filters. Each word stands in the answer once, and the monsters name its number.
+- `shared/monster-stat.js` makes one small stat block for each monster (companion cards, Wild Shape forms). It copies only known fields and cuts every text to a size limit. It also makes the stat block of an NPC, on the server and in the browser. The server sends one stat block per request (`/api/data/monster`), never all of them. It also makes one short row for each monster. The monster browser gets all rows in one compressed answer (`/api/data/monsters?list=1`) and filters them in the browser.
+- `monsterListAnswer` in `server/data/monster-stat.js` makes the list for the monster browser: one short row for each monster, and beside it the numbers and words of the filters. Each word stands in the answer once, and the monsters name its number.
 - `game-tables.js` reads the tables of the encounter planner and the loot generator from the books and from `loot.json`:
   experience points, encounter budgets, treasure. It finds a table by its caption. The repository has no copy of the
   numbers. A table that is missing is null. The client then shows only the benchmark, or no loot suggestions.
@@ -82,6 +82,9 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   the character and names the ones that are no option any more.
 - `encounter.js` rates a fight and suggests monsters. `loot-generator.js` rolls treasure in the form of a loot drop. Both
   get the tables as an argument. `shared/encounter-plan.js` checks an encounter that the server stores.
+- `shared/npc.js` checks an NPC and copies a monster to one. The fields have the names of the 5etools format, so
+  `npcMonster` gives an entry like one of the bestiary. `shared/npc-text.js` shows the texts of an NPC as plain lines for
+  the form, with the tags in square brackets, and reads them back.
 - Source policies (allow list or block list) and the ruleset (2014 or 2024) filter every option list.
 
 This separation makes the engine a candidate for reuse in other tools that read 5etools data.
@@ -90,6 +93,8 @@ This separation makes the engine a candidate for reuse in other tools that read 
 
 - Node.js built-in modules only. No npm packages at run time.
 - JSON document store with atomic writes. A group-sized installation needs no database.
+- `shared/dm-docs.js` lists the kinds of documents that belong to a DM and to no party. NPCs are the first kind (ADR 0004,
+  `server/npcs.js`). Both stores and both kinds of backup read this list.
 - A save sends only the fields that changed (`PATCH /api/characters/:id`). `shared/character-fields.js` has the list
   of all fields and the merge. It knows no rules, so the server does not run the rules engine. A new part of a
   character needs an entry in that list, or the app never saves it. `test/unit/save-merge.test.js` checks this.
