@@ -30,10 +30,11 @@ export const LANGUAGE_KEYS = Object.freeze({
 	"aarakocra": "aarakocra", "gith": "gith", "gnoll": "gnoll",
 });
 
-const ARMOR_PROF = Object.freeze({light: "lgt", medium: "med", heavy: "hvy", shield: "shl"});
-const WEAPON_PROP = Object.freeze({A: "amm", AF: "amm", BF: "fir", F: "fin", H: "hvy", L: "lgt", LD: "lod", R: "rch", RLD: "lod", S: "spc", T: "thr", "2H": "two", V: "ver"});
-const SCHOOLS = Object.freeze({A: "abj", C: "con", D: "div", E: "enc", V: "evo", I: "ill", N: "nec", T: "trs"});
-const SIZES = Object.freeze({T: "tiny", S: "sm", M: "med", L: "lg", H: "huge", G: "grg"});
+// The keys of these tables come from the data. `__proto__: null` keeps "constructor" and the like out.
+const ARMOR_PROF = Object.freeze({__proto__: null, light: "lgt", medium: "med", heavy: "hvy", shield: "shl"});
+const WEAPON_PROP = Object.freeze({__proto__: null, A: "amm", AF: "amm", BF: "fir", F: "fin", H: "hvy", L: "lgt", LD: "lod", R: "rch", RLD: "lod", S: "spc", T: "thr", "2H": "two", V: "ver"});
+const SCHOOLS = Object.freeze({__proto__: null, A: "abj", C: "con", D: "div", E: "enc", V: "evo", I: "ill", N: "nec", T: "trs"});
+const SIZES = Object.freeze({__proto__: null, T: "tiny", S: "sm", M: "med", L: "lg", H: "huge", G: "grg"});
 /** The squares that a token of a size takes, as the dnd5e system has them. */
 const TOKEN_SQUARES = Object.freeze({tiny: 0.5, sm: 1, med: 1, lg: 2, huge: 3, grg: 4});
 
@@ -49,8 +50,8 @@ const DAMAGE_TRAITS = new Set(["acid", "bludgeoning", "cold", "fire", "force", "
 const CONDITION_TRAITS = new Set(["blinded", "charmed", "deafened", "diseased", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"]);
 const SENSE_KEYS = new Set(["darkvision", "blindsight", "tremorsense", "truesight"]);
 /** The equipment types of the dnd5e system for items with charges. */
-const CHARGED_TYPES = Object.freeze({WD: "wand", RD: "rod", RG: "ring"});
-const CASTER_PROGRESSION = Object.freeze({"full": "full", "1/2": "half", "1/3": "third", "artificer": "artificer", "pact": "pact"});
+const CHARGED_TYPES = Object.freeze({__proto__: null, WD: "wand", RD: "rod", RG: "ring"});
+const CASTER_PROGRESSION = Object.freeze({__proto__: null, "full": "full", "1/2": "half", "1/3": "third", "artificer": "artificer", "pact": "pact"});
 
 const IMG_ACTOR = "icons/svg/mystery-man.svg";
 const IMG_ITEM = "icons/svg/item-bag.svg";
@@ -174,7 +175,7 @@ function spellcastingBlock (progression, ability) {
 function spellActivation (sp) {
 	const t = Array.isArray(sp.time) ? sp.time[0] : null;
 	const unit = lc(t?.unit);
-	const type = {action: "action", bonus: "bonus", reaction: "reaction", minute: "minute", hour: "hour"}[unit] || "special";
+	const type = {__proto__: null, action: "action", bonus: "bonus", reaction: "reaction", minute: "minute", hour: "hour"}[unit] || "special";
 	return {type, value: Number(t?.number) || 1, condition: typeof t?.condition === "string" ? t.condition.slice(0, 200) : ""};
 }
 
@@ -192,7 +193,7 @@ function spellDuration (sp) {
 	if (d?.type === "instant") return {value: "", units: "inst"};
 	if (d?.type === "permanent") return {value: "", units: "perm"};
 	if (d?.type === "timed") {
-		const unit = {round: "round", minute: "minute", hour: "hour", day: "day", turn: "turn"}[lc(d.duration?.type)];
+		const unit = {__proto__: null, round: "round", minute: "minute", hour: "hour", day: "day", turn: "turn"}[lc(d.duration?.type)];
 		if (unit) return {value: String(Number(d.duration?.amount) || 1), units: unit};
 	}
 	return {value: "", units: "spec"};

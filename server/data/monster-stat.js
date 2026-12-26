@@ -4,7 +4,7 @@
 
 import {DAMAGE_TYPES, stripTags, crToNumber, entKey} from "../../shared/util.js";
 
-const SIZE_NAMES = {T: "Tiny", S: "Small", M: "Medium", L: "Large", H: "Huge", G: "Gargantuan"};
+const SIZE_NAMES = {__proto__: null, T: "Tiny", S: "Small", M: "Medium", L: "Large", H: "Huge", G: "Gargantuan"};
 const MOVES = ["walk", "fly", "swim", "climb", "burrow"];
 const ABILS = ["str", "dex", "con", "int", "wis", "cha"];
 const ENTRY_TYPES = new Set(["entries", "list", "table", "item", "itemSub", "inset", "insetReadaloud", "quote", "cell", "section"]);

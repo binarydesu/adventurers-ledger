@@ -20,7 +20,7 @@ const PANEL = [0.96, 0.94, 0.9];
 const RULE = [0.7, 0.66, 0.6];
 
 const ORD = ["Cantrip", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"];
-const SCHOOLS = {A: "Abjuration", C: "Conjuration", D: "Divination", E: "Enchantment", V: "Evocation", I: "Illusion", N: "Necromancy", T: "Transmutation", P: "Psionic"};
+const SCHOOLS = {__proto__: null, A: "Abjuration", C: "Conjuration", D: "Divination", E: "Enchantment", V: "Evocation", I: "Illusion", N: "Necromancy", T: "Transmutation", P: "Psionic"};
 
 const isNum = v => typeof v === "number" && Number.isFinite(v);
 /** A bonus, or its text with proficiency dice such as "+3+1d4". */
