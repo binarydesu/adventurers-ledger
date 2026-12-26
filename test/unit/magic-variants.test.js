@@ -290,8 +290,8 @@ test("the treasure does not name a finished item whose only base item is blocked
 	// Without its source, a base item is not there either. Another base item with the name can still make the item.
 	assert.deepEqual((await build([], ["HB"])).left, [names.filter(n => n !== "+1 Old Sword|DMG"), names.filter(n => !n.includes("Old Sword"))]);
 	assert.deepEqual((await build([base("Old Sword", "HB")], [], {...more, baseitem: [...more.baseitem, {...old({}), source: "HB3"}]})).left, [names, names]);
-	// A block of the pike as an item is a block of another entry, as everywhere.
-	assert.deepEqual((await build([{...base("Pike", "HB2"), kind: "item"}])).left, [names, names]);
+	// As in 5etools, a block of the pike as an item is the same.
+	assert.deepEqual((await build([{...base("Pike", "HB2"), kind: "item"}])).left, pikes.left);
 });
 
 test("a 5etools blocklist blocks a magic variant", async () => {

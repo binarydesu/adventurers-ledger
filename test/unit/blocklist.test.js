@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {BLOCKLIST_LIMITS, BlocklistError, parseBlocklist, parseBlocklistText, mergeIntoContentPolicy, mergeIntoSourcePolicy} from "../../shared/engine/blocklist.js";
-import {POLICY_KINDS} from "../../server/data/compendium.js";
+import {POLICY_KINDS, normaliseContentPolicy} from "../../server/data/compendium.js";
 
 // As in real data, the id of a source differs from its abbreviation. Only the id counts.
 const SOURCES = [
@@ -217,4 +217,11 @@ test("merge into a party: an allow list without any source, or a list over 300, 
 	const long = mergeIntoSourcePolicy(full, PARSED.sources);
 	assert.equal(long.problem, "tooLong");
 	assert.equal(long.policy, full);
+});
+
+test("a base item is blocked by its own kind and, as in 5etools, by the kind \"item\"", () => {
+	const blade = {name: "Test Blade", source: "TST"};
+	for (const kind of ["item", "baseitem"]) assert.equal(normaliseContentPolicy({entities: [{kind, ...blade}]}).blocks("baseitem", blade), true, kind);
+	assert.equal(normaliseContentPolicy({entities: [{kind: "baseitem", ...blade}]}).blocks("item", blade), false);
+	assert.equal(normaliseContentPolicy({entities: [{kind: "spell", ...blade}]}).blocks("baseitem", blade), false);
 });

@@ -728,7 +728,8 @@ export function normaliseContentPolicy (p) {
 		mode, sources, entities,
 		// An empty allow list would hide everything; it means "no policy" until sources are chosen.
 		allowSource: src => (mode === "whitelist" ? !srcSet.size || srcSet.has(lc(src)) : !srcSet.has(lc(src))),
-		blocks: (kind, e) => entSet.has(`${kind}|${lc(e.name)}|${lc(e.source)}`),
+		// Like 5etools, a block of the kind "item" also counts for a base item, such as a longsword.
+		blocks: (kind, e) => [kind, ...(kind === "baseitem" ? ["item"] : [])].some(k => entSet.has(`${k}|${lc(e.name)}|${lc(e.source)}`)),
 		// "Elf (High)" or "Elf; High Elf Lineage" belong to a blocked "Elf".
 		blocksBaseRace: (name, source) => {
 			const base = String(name).split(/ \(|; /)[0];
