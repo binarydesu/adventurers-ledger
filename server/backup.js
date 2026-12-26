@@ -26,6 +26,8 @@ import {SOURCE_ID_RE} from "../shared/engine/sources.js";
 import {isRunning, readInit, MAX_REMOVED} from "../shared/initiative.js";
 import {ROLL_TEXT_MAX} from "../shared/roll-table.js";
 import {DM_DOCS} from "../shared/dm-docs.js";
+import {EVERYBODY} from "../shared/sidekick-share.js";
+import {endShares} from "./sidekicks.js";
 
 const gzip = promisify(zlib.gzip);
 const gunzip = promisify(zlib.gunzip);
@@ -325,6 +327,8 @@ export class BackupService {
 				createdAt: date(p.createdAt, `${what} createdAt`),
 			};
 			Object.assign(party, partyContent(p, what));
+			// A share with one player goes to the account that this user has here.
+			if (party.sidekicks) party.sidekicks = party.sidekicks.map(x => (x.sharedWith && x.sharedWith !== EVERYBODY ? {...x, sharedWith: idMap.get(x.sharedWith) ?? null} : x));
 			if (p.signal != null) {
 				if (!isObj(p.signal) || !isId(p.signal.id) || !["short", "long", "level"].includes(p.signal.kind)) throw bad(`${what} has an invalid signal`);
 				party.signal = {id: p.signal.id, kind: p.signal.kind, at: date(p.signal.at, `${what} signal time`)};
@@ -350,6 +354,7 @@ export class BackupService {
 				keep.push({userId: c.ownerId, characterId: c.id, joinedAt: c.createdAt});
 			}
 			party.members = keep;
+			for (const {sharedWith} of party.sidekicks || []) if (sharedWith && sharedWith !== EVERYBODY) endShares(party, sharedWith);
 			// Player combatants must be members of the party.
 			const init = party.initiative;
 			init.combatants = init.combatants.filter(c => c.kind !== "pc" || c.characterId == null || keep.some(m => m.characterId === c.characterId));
@@ -673,7 +678,10 @@ export class BackupService {
 		await fs.rm(this.marker, {force: true});
 
 		// 4. Follow-up work that cannot fail the restore.
-		if (this.live) for (const ch of changes) if (ch.coll === store.parties) this.live.publish(ch.id, "party", {reload: true});
+		// A sidekick is a part of the NPCs, and the pages of its parties show it.
+		const owners = new Set(changes.filter(ch => ch.coll === store.npcs).map(ch => ch.doc.ownerId));
+		const changed = new Set([...changes.filter(ch => ch.coll === store.parties).map(ch => ch.id), ...store.parties.all().filter(p => owners.has(p.dmId)).map(p => p.id)]);
+		if (this.live) for (const id of changed) this.live.publish(id, "party", {reload: true});
 		if (changes.some(ch => ch.coll === store.homebrew) || policyChanged) this.data.rebuild();
 	}
 

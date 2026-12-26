@@ -198,6 +198,45 @@ test("the DM runs an NPC in the initiative, and the player sees only its name fo
 	for (const p of [gm, player]) await partyPage(p, "Group").click();
 });
 
+test("the DM shares a sidekick, and the player changes its hit points", async () => {
+	const group = gm.url();
+	const partyId = group.split("#/party/")[1];
+	const npc = {
+		name: "Otto the Smuggler", playersName: "Quiet guide", note: "He sells the map", ac: [13], hp: {average: 20}, own: ["hp"], action: [{name: "Smuggler's Knife", entries: ["{@damage 1d6}"]}],
+		sidekick: {class: {key: "guide|x", name: "Guide"}, levels: [{hp: null}], parties: [{id: partyId}]},
+	};
+	const now = new Date().toISOString();
+	await gm.goto("/ledger.html#/");
+	await gm.getByTestId("local-backup").locator("input[type=file]").setInputFiles({name: "npcs.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({app: "adventurers-ledger", kind: "backup", characters: [], parties: [], npcs: [{id: "ottothesmuggler1", createdAt: now, updatedAt: now, data: npc}]}))});
+	await expect(gm.getByText("0 added, 0 updated, 0 kept as they are.").first()).toBeVisible();
+	await gm.goto(group);
+	const cards = p => p.getByRole("region", {name: "Sidekicks"});
+	await expect(cards(gm)).toContainText("Name for players: Quiet guide");
+	await expect(cards(player)).toHaveCount(0);
+	const share = gm.getByLabel("Shared with: Otto the Smuggler");
+	await share.selectOption("All players");
+	await expect(cards(player)).toContainText("Quiet guide");
+	const [mine, theirs] = [player, gm].map(p => cards(p).getByRole("textbox"));
+	await mine.fill("-7");
+	await mine.press("Enter");
+	for (const field of [mine, theirs]) await expect(field).toHaveValue("13");
+	await cards(player).getByRole("button", {name: "Quiet guide: stat block"}).click();
+	await expect(player.getByRole("dialog")).toContainText("Quiet guide's Knife");
+	await expect(player.locator("body")).not.toContainText(/Otto|Smuggler|sells the map/);
+	await share.selectOption("Nobody");
+	await expect(player.getByRole("dialog")).toHaveCount(0);
+	await expect(cards(player)).toHaveCount(0);
+	// The DM deletes the sidekick while it is shared.
+	await share.selectOption("All players");
+	await expect(cards(player)).toHaveCount(1);
+	await partyPage(gm, "Prepare").click();
+	await gm.getByRole("button", {name: "Delete Otto the Smuggler"}).click();
+	await gm.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
+	await expect(cards(player)).toHaveCount(0);
+	await partyPage(gm, "Group").click();
+	await expect(cards(gm)).toHaveCount(0);
+});
+
 test("the own turn clears the switches of the player, and a clock of the DM shows and moves at the player", async () => {
 	const group = player.url();
 	await player.goto("/ledger.html#/");

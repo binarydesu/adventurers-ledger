@@ -10,13 +10,15 @@ import {CLOCK_LIMITS, parseClock} from "../shared/clocks.js";
 import {TREASURY_LIMITS, COINS, TreasuryError, newTreasury, parseEntry, countEntries} from "../shared/treasury.js";
 import {LOOT_LIMITS, parseDrop, countDropEntries} from "../shared/loot.js";
 import {ENCOUNTER_LIMITS, parseEncounter} from "../shared/encounter-plan.js";
+import {EVERYBODY} from "../shared/sidekick-share.js";
+import {NPC_LIMITS} from "../shared/npc.js";
 import {readVariants} from "../shared/variants.js";
 import {LevelingError, parseLeveling} from "../shared/leveling.js";
 
 const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/;
 
 /** What a party has besides its name, its rules, its members and its game: the part that a backup file and the trash keep. */
-export const PARTY_CONTENT = ["notes", "clocks", "treasury", "loot", "encounters", "playersAddItems", "leveling", "variants"];
+export const PARTY_CONTENT = ["notes", "clocks", "treasury", "loot", "encounters", "sidekicks", "playersAddItems", "leveling", "variants"];
 
 export const bad = message => new HttpError(400, "invalid_backup", message);
 export const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -143,6 +145,18 @@ function encounters (list, what) {
 	});
 }
 
+/** Whom the DM shares each sidekick with, and its hit points. The NPC itself is not a part of the party. */
+function sidekicks (list, what) {
+	if (!Array.isArray(list) || list.length > NPC_LIMITS.npcs) throw bad(`${what} has an invalid list of sidekicks`);
+	const seen = new Set();
+	return list.map((x, i) => {
+		const where = `${what} sidekick ${i + 1}`;
+		if (!isObj(x) || !isId(x.npcId) || seen.has(x.npcId) || (x.sharedWith != null && x.sharedWith !== EVERYBODY && !isId(x.sharedWith))) throw bad(`${where} is invalid`);
+		seen.add(x.npcId);
+		return {npcId: x.npcId, sharedWith: x.sharedWith ?? null, hp: x.hp == null ? null : int(x.hp, 0, 99999, `${where} hit points`), version: int(x.version, 0, 1e9, `${where} version`)};
+	});
+}
+
 /** The party treasury: coins, items and history, with the same limits as the treasury API. */
 function treasury (t, what) {
 	if (t == null) return newTreasury();
@@ -221,6 +235,7 @@ export function partyContent (p, what) {
 	if (p.treasury != null) content.treasury = treasury(p.treasury, what);
 	if (p.loot != null) content.loot = loot(p.loot, what);
 	if (p.encounters != null) content.encounters = encounters(p.encounters, what);
+	if (p.sidekicks != null) content.sidekicks = sidekicks(p.sidekicks, what);
 	const variants = readVariants(p.variants);
 	if (variants) content.variants = variants;
 	if (p.playersAddItems === false) content.playersAddItems = false;

@@ -40,7 +40,7 @@ The design assumes these actors:
 **Party**
 
 - Players never receive secret rolls, hidden combatants, or monster hit points and armor class. The table removes them before it sends party data.
-- Prepared loot, encounters, hidden party notes, hidden clocks, NPCs and roll tables are for the DM only. The browser of the DM does not answer a player who asks for an NPC or a roll table.
+- Prepared loot, encounters, hidden party notes, hidden clocks, NPCs and roll tables are for the DM only. The browser of the DM does not answer a player who asks for an NPC or a roll table. A sidekick is different: the players with whom the DM shares it get its name for them, its picture, its values and its texts, and they change its hit points. They do not get the private note. Without a name for the players, they get the real name.
 - The party treasury changes only through the table. A player claims for their own characters only. The table checks and applies a claim in one step, so two claims for the last item cannot both win.
 - With a rule for levels, the table refuses class levels that the DM did not open, and experience points that a player sets.
 
