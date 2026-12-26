@@ -1,5 +1,7 @@
 // The 5etools data has another format than this version of the app knows. Without this notice, a sheet would only be
 // empty or wrong in some places.
+import {useEffect, useState} from "react";
+import {onNewData} from "@backend";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 
@@ -19,4 +21,13 @@ export function DataFormatNotice () {
 			{names.length > SHORT ? <p>{t("data.format.missing", {names: names.join(", ")})}</p> : null}
 		</details>
 	</div>;
+}
+
+/** The hosted edition starts with the stored rules data. This says that the source has newer data, which this page does not use yet. */
+export function NewDataNotice () {
+	const t = useT();
+	const [found, setFound] = useState(false);
+	useEffect(() => onNewData(() => setFound(true)), []);
+	if (!found) return null;
+	return <div className="alert alert-info no-print" role="status" data-testid="new-data">{t("source.newData")} <button type="button" className="btn btn-sm btn-primary" onClick={() => window.location.reload()}>{t("source.newDataLoad")}</button></div>;
 }

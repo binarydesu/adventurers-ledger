@@ -45,5 +45,6 @@ createRoot(document.getElementById("root")).render(
 // On a page of a 5etools site, the service worker of that site is in charge. The hosted edition has a worker of its own
 // (client/hosted-sw.js), and it can lie in any folder.
 if (!IN_SITE && "serviceWorker" in navigator && import.meta.env.PROD && window.isSecureContext) {
-	window.addEventListener("load", () => navigator.serviceWorker.register(STATIC ? "sw.js" : "/sw.js").catch(() => {}));
+	// A browser can wait with its own look for a new worker.
+	window.addEventListener("load", () => navigator.serviceWorker.register(STATIC ? "sw.js" : "/sw.js").then(r => STATIC && r.active && r.update()).catch(() => {}));
 }

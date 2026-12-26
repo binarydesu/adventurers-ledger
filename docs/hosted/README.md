@@ -11,7 +11,7 @@ Open the page and choose the rules data. You do this once in each browser.
 
 | Source | What you need | What to know |
 |---|---|---|
-| Address | A 5etools copy on a web server, with the folder `data/` | The app reads the files from there at each start. |
+| Address | A 5etools copy on a web server, with the folder `data/` | The app reads the files from there at the first start, and again when they have changed. |
 | ZIP file | A ZIP file of a 5etools copy, or of its folder `data` | The app keeps only the rules data, in your browser. You do not need the ZIP file again. |
 
 **Address.** The host of the 5etools copy must allow requests from other pages (CORS). To allow them, let the web server send this header for `data/`:
@@ -37,6 +37,8 @@ location / {
 
 The pictures use the same login when they are on the same host. For homebrew on this host, the app uses it too.
 
+**New data.** The app stores the finished rules data in the browser and uses it at the next start. With a connection, it then asks the address in the background whether the files have changed. If so, a message shows the button "Load again". The page that is open keeps its data until then. When the address does not answer, the app goes on with the stored data. A host that says only the size of a file can hide a small change. To read all files again, select "Use this data" on the page "Game data".
+
 **GitHub.** The link of a public GitHub repository works as the address too, for example `https://github.com/<user>/<repository>`. The app then reads the files from `raw.githubusercontent.com`. A link without a branch means the default branch. If the pictures are in a second repository, enter its link in the field "Address of the pictures".
 
 **ZIP file.** The app reads only the parts of the file that it needs, so a large file is no problem for a phone. The browser needs `DecompressionStream`: Chrome 103, Safari 16.4 or Firefox 113, or a newer version. To get newer data later, pick a new ZIP file on the page "Game data".
@@ -58,7 +60,8 @@ To move to another browser, save the file, open the page there and load the file
 
 After one visit with a connection, the page starts without one. You can open, play and change your characters.
 
-- The rules data must be in the browser. Data from a ZIP file is there. The app cannot read an address without a connection.
+- The rules data must be in the browser. The app stores it at the first start with a connection. The monsters come later: open a page that needs them once, for example "Initiative" or "Companions".
+- After you change the source or the homebrew, start the app once with a connection. This is also necessary after some updates of the app. Data from a ZIP file does not need this.
 - A party needs a connection. Without one, you play on with your character, and the app brings both copies together later.
 - Pictures show only when you saw them before. The browser keeps the last 400. It keeps no picture that needs a login, and none from a host that does not allow requests from other pages (CORS).
 
@@ -72,7 +75,7 @@ Add homebrew files in the 5etools format on the page "Game data". The list of yo
 
 - Choose files on your device.
 - Enter the address of one `.json` file. The link of a file on GitHub works too.
-- Enter the link of a public GitHub repository that has the format of the 5etools homebrew repository. The page shows a list of its files with search and filters. "Load" adds a file and the files it needs. "Load all partner content" adds all partner files of the repository. The app keeps at most 100 files, and with many files each start takes longer. Select "Start again now" when you have all files.
+- Enter the link of a public GitHub repository that has the format of the 5etools homebrew repository. The page shows a list of its files with search and filters. "Load" adds a file and the files it needs. "Load all partner content" adds all partner files of the repository. The app keeps at most 100 files, and with many files the next start takes longer. Select "Start again now" when you have all files.
 
 The app keeps the files in your browser. Everybody at a table needs the same files, because each browser builds its own rules data. A new player can take them over from the DM, see [Parties](#parties).
 

@@ -18,6 +18,9 @@ export const readSource = () => ({data: {base: new URL("data/", site()).href}, i
 /** The invite link leads the players to this site, so they have its data already. */
 export const sharing = null;
 
+/** The files are on the same host, and the service worker of the site keeps them. */
+export const openBuilt = () => null;
+
 /** {files, blocklist, problems} */
 export async function readContent () {
 	await siteScripts();

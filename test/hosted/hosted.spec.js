@@ -184,11 +184,12 @@ test.describe("one browser with an address", () => {
 		await expect(page.getByTestId("local-backup")).toContainText("Last saved to a file: 20");
 	});
 
-	test("when the address is gone, the characters can still be saved, and the source can change", async () => {
+	test("when the address is gone, the app starts with the stored data, and the source can change", async () => {
 		await page.route(`${DATA}**`, route => route.abort());
 		await page.goto(`${PAGE}#/`);
 		await page.reload();
-		await page.getByRole("link", {name: "Choose other data"}).click();
+		await expect(page.locator(".card__name")).toHaveText("Ada Hosted");
+		await nav(page, "Game data").click();
 		await expect(page.getByRole("button", {name: "Save all to a file"})).toBeEnabled();
 		await useAddress(page);
 		await expect(page.getByRole("alert")).toContainText("No answer that the browser may read");

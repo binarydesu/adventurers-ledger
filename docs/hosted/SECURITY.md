@@ -63,10 +63,11 @@ The design assumes these actors:
 
 **What the browser keeps for a start without a connection**
 
-- A service worker keeps the files of the app and at most 400 pictures that the user saw. It keeps nothing else: no rules data, no characters and no answer of a table.
+- A service worker keeps the files of the app and at most 400 pictures that the user saw. It keeps nothing else: no characters and no answer of a table.
 - The worker asks for a picture without cookies and without a login, and keeps only the answer to this request. So a picture that needs a login is never in this store. The address of a picture has no user name and no password.
 - The worker takes a new version only when each file has the hash that the build wrote into the worker. A start with a connection always asks the web server for the page.
 - The names of the stores have the folder of the page in them. The worker changes only the stores of its own folder, and it does not answer for other pages in this folder.
+- The app itself stores the finished rules data in the database of the data files. The user name and the password of the address are not in it. A new choice of the source deletes it. The app reads it with the same limits as the data of the source and checks its form. Data of another form does not count, and the app builds it again.
 - To delete all of it, delete the data of this page in the browser. This also deletes the characters. [README.md](README.md) says how to delete only a part.
 
 **Official character sheet**

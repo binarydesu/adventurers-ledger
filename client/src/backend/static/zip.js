@@ -89,6 +89,13 @@ export async function takeFile (blob, {name, method, size, packed, offset, locke
 	return {method, size, bytes: await bytesOf(blob, offset + 30 + head.getUint16(26, true) + head.getUint16(28, true), packed)};
 }
 
+/** The other way: a text in the form that `unpackText` reads. */
+export async function packText (text) {
+	const plain = new TextEncoder().encode(text);
+	const bytes = new Uint8Array(await new Response(new Blob([plain]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());
+	return {method: DEFLATED, size: plain.length, bytes};
+}
+
 /** The text of a file. It stops when the file is larger than the ZIP says. */
 export async function unpackText ({method, size, bytes}) {
 	if (method === STORED) return new TextDecoder().decode(bytes);

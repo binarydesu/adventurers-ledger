@@ -1,6 +1,7 @@
 // Reads the data files of a 5etools copy in the browser. It has the two methods of DataLoader (server/data/loader.js)
 // that the data build uses. There is no cache here.
 import {safeJsonParse} from "../../../../server/data/sanitize.js";
+import {markOf} from "./built-data.js";
 
 const FILE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.json$/;
 const PARALLEL = 8;
@@ -20,10 +21,22 @@ export const loginHeaders = login => (login ? {Authorization: `Basic ${btoa(Stri
 export class FetchLoader {
 	#free = PARALLEL;
 	#queue = [];
+	/** What the host said about each file: {name: mark}. See built-data.js. */
+	marks = new Map();
+	/** False after a file did not load. The data build goes on without some files, but nobody must keep such data. */
+	whole = true;
 
-	/** `skip` lists folders that count as empty and files that count as missing. `login` is {user, pass} for Basic Auth. */
-	constructor (base, {skip = [], login = null, fetchFile = (...args) => fetch(...args)} = {}) {
-		Object.assign(this, {base, skip: new Set(skip), fetchFile, headers: loginHeaders(login)});
+	/**
+	 * `skip` lists folders that count as empty and files that count as missing. `login` is {user, pass} for Basic Auth.
+	 * With `fresh`, the browser asks the host whether its own copy of a file is still the newest.
+	 */
+	constructor (base, {skip = [], login = null, fresh = false, fetchFile = (...args) => fetch(...args)} = {}) {
+		Object.assign(this, {base, skip: new Set(skip), fetchFile, options: {credentials: "same-origin", headers: loginHeaders(login), ...(fresh ? {cache: "no-cache"} : {})}});
+	}
+
+	/** Ask only for the mark of a file. */
+	async look (rel) {
+		return markOf(await this.fetchFile(new URL(rel, this.base).href, {...this.options, method: "HEAD", cache: "no-cache"}));
 	}
 
 	async #limited (run) {
@@ -44,15 +57,17 @@ export class FetchLoader {
 		let text;
 		try {
 			text = await this.#limited(async () => {
-				const res = await this.fetchFile(new URL(rel, this.base).href, {credentials: "same-origin", headers: this.headers}).catch(e => {
+				const res = await this.fetchFile(new URL(rel, this.base).href, this.options).catch(e => {
 					throw Object.assign(new Error(e.message), {code: NO_ANSWER});
 				});
+				this.marks.set(rel, markOf(res));
 				if (res.status === 404 && optional) return null;
 				if (!res.ok) throw new Error(`HTTP ${res.status}`);
 				return res.text();
 			});
 			if (text == null) return null;
 		} catch (e) {
+			this.whole &&= this.marks.get(rel)?.status === 404;
 			throw Object.assign(new Error(`${rel}: ${e.message}`), {code: e.code});
 		}
 		try {
