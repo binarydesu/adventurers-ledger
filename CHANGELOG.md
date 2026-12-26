@@ -54,6 +54,7 @@
 - A player can take an option more than once from the same list when its text allows it, for example the invocation "Agonizing Blast" for a second cantrip.
 - The sheet of a Psi Warrior and of a Soulknife with the 2024 rules counts the Psionic Energy Dice. The features that expend a die show this counter too.
 - When the data has the base item of a magic item but not its magic form, the note names the magic form, for example "+1 weapon". Before, it named the base item, which exists.
+- In the guided steps, each choice behind a feat or an option from the DM stands in the part "From your DM", also when another feat gives it. Such a choice behind a feat of a species stands in the step of the species.
 
 ## 0.8.0 (2026-12-26)
 
