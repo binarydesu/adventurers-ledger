@@ -2,8 +2,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers.mjs";
-import {crChoices, entryForm, isChanged, nextName, npcForm, npcOf, sizeChoices, skillBonus, toAttack, toText} from "../../client/src/lib/npc-form.js";
-import {npcFromStat, npcStat, parseNpc} from "../../shared/npc.js";
+import {computedTexts, crChoices, entryForm, isChanged, nextName, npcForm, npcOf, overwrite, ownCount, sizeChoices, takeBack, toAttack, toText} from "../../client/src/lib/npc-form.js";
+import {emptyNpc, npcFromStat, npcStat, parseNpc} from "../../shared/npc.js";
 
 const {res} = await fixtureIndex();
 const imp = npcFromStat(res.monsterStats.find(m => m.name === "Mock Imp"), {ruleset: "2014"});
@@ -24,32 +24,35 @@ test("a form that nobody changes gives the same NPC", () => {
 
 test("the fields show what the stat block shows", () => {
 	const form = npcForm(imp);
-	assert.deepEqual([form.kind, form.tags, form.size, form.cr, form.ac, form.hp, form.hpDice, form.walk, form.fly, form.swim, form.hover, form.dex, form.resist],
-		["fiend", "devil", "T", "1", "13", "10", "3d4 + 3", "20", "40", "", true, "17", "cold, fire, from nonmagical attacks"]);
+	assert.deepEqual([form.kind, form.tags, form.size, form.cr, form.ac, form.dice, form.own, form.walk, form.fly, form.swim, form.hover, form.dex, form.resist],
+		["fiend", "devil", "T", "1", "13", "3", {}, "20", "40", "", true, "17", "cold, fire, from nonmagical attacks"]);
 });
 
 test("each field changes its value and nothing else", () => {
 	const {npc, errors} = edit(imp, {
-		name: " Snik ", size: "M,S", kind: "Humanoid", tags: "elf, wizard", cr: "1/2", ac: "15 (leather armor, shield)", hp: "27", hpDice: "6d8", walk: "30", fly: "", hover: false, str: "18",
-		dexSave: "5", wisSave: "+2 plus PB", skills: [{key: "stealth", value: "7"}, {key: "arcana", value: "−1"}],
-		senses: "darkvision 60 ft., blindsight 10 ft.", passive: "", languages: "Common, telepathy 1,000 ft.", resist: "Fire, damage at night",
+		name: " Snik ", size: "M,S", kind: "Humanoid", tags: "elf, wizard", cr: "1/2", ac: "15 (leather armor, shield)", walk: "30", fly: "", hover: false, str: "18",
+		own: {hp: "27", hpDice: "6d8", "save.dex": "5", "save.wis": "+2 plus PB", "skill.stealth": "7", "skill.arcana": "−1", passive: "", initiative: "−2", pb: "3"},
+		skills: [{key: "stealth", level: 2}, {key: "arcana", level: 1}], ruleset: "2024",
+		senses: "darkvision 60 ft., blindsight 10 ft.", languages: "Common, telepathy 1,000 ft.", resist: "Fire, damage at night",
 	});
 	assert.deepEqual(errors, {});
 	assert.deepEqual(npc, parseNpc({
 		...imp, name: "Snik", size: ["M", "S"], type: {type: "Humanoid", tags: ["elf", "wizard"]}, cr: "1/2", ac: [{ac: 15, from: ["leather armor", "shield"]}], hp: {average: 27, formula: "6d8"},
-		speed: {walk: 30, fly: 0, swim: 0, climb: 0, burrow: 0}, str: 18, save: {dex: "+5", wis: "+2 plus PB"}, skill: {stealth: "+7", arcana: "-1"},
+		speed: {walk: 30, fly: 0, swim: 0, climb: 0, burrow: 0}, str: 18, save: {dex: "+5", wis: "+2 plus PB"}, skill: {stealth: "+7", arcana: "-1"}, ruleset: "2024", pb: 3, initiative: -2,
+		prof: {save: {}, skill: {stealth: 2, arcana: 1}, initiative: 0}, own: ["hp", "hpDice", "save.dex", "save.wis", "skill.stealth", "skill.arcana", "passive", "initiative", "pb"],
 		senses: ["darkvision 60 ft.", "blindsight 10 ft."], passive: null, languages: ["Common", "telepathy 1,000 ft."], resist: ["fire", {special: "damage at night"}],
 	}));
-	assert.deepEqual(edit(imp, {hpDice: "as many as its owner"}).npc.hp, {average: 10, special: "as many as its owner"});
+	assert.deepEqual(edit(imp, {own: {hp: "10", hpDice: "as many as its owner"}}).npc.hp, {average: 10, special: "as many as its owner"});
 	assert.deepEqual([edit(imp, {cr: ""}).npc.cr, edit(imp, {ac: ""}).npc.ac], [null, []]);
 });
 
 test("a wrong field has a message, and the preview keeps the stored value", () => {
-	const {npc, errors} = edit(imp, {name: "", str: "abc", dex: "", hp: "-3", fly: "fast", passive: "120", skills: [{key: "stealth", value: ""}], senses: "x".repeat(201), wisSave: "x".repeat(21), dexSave: "4"});
-	assert.deepEqual(Object.keys(errors).sort(), ["dex", "dexSave", "fly", "hp", "name", "passive", "senses", "skills", "str"]);
+	const {npc, errors} = edit(imp, {name: "", str: "abc", dex: "", fly: "fast", dice: "0", skills: [{key: "stealth", level: 1}], senses: "x".repeat(201), own: {hp: "-3", passive: "120", "skill.stealth": "", "save.wis": "x".repeat(21), "save.dex": "4", pb: "x"}});
+	assert.deepEqual(Object.keys(errors).sort(), ["dex", "dice", "fly", "hp", "name", "passive", "pb", "save.wis", "senses", "skill.stealth", "str"]);
 	assert.match(errors.name, /name is missing/);
 	assert.match(errors.str, /whole number from 0 to 99/);
-	assert.deepEqual([npc.name, npc.str, npc.hp.average], [imp.name, 6, 10]);
+	assert.match(errors.dice, /number of hit dice must be/);
+	assert.deepEqual([npc.name, npc.str, npc.hp, npc.save, npc.own], [imp.name, 6, imp.hp, {dex: "+4"}, ["save.dex"]]);
 });
 
 test("entries come, change and go", () => {
@@ -106,14 +109,38 @@ test("an attack becomes free text with the same sentence, and free text becomes 
 	const typed = {...start.action[at], name: "", attack: {...start.action[at].attack, damage: [{dice: "2d6+3", type: "cold"}]}};
 	assert.match(toText(typed, "2014").text, /10 \(\[2d6 \+ 3\]\) cold damage/);
 
-	const other = toAttack("action", {...entryForm(), name: "Shove", text: "The target falls."}, {str: "18", cr: "5"});
+	const other = toAttack("action", {...entryForm(), name: "Shove", text: "The target falls."}, {str: 18, pb: 3});
 	assert.deepEqual([other.attack, other.text], [{kind: "mw", toHit: "+7", reach: "5", range: "", target: "", damage: [{dice: "1d6 + 4", type: "slashing"}]}, "The target falls."], "the text is not lost");
-	assert.equal(toAttack("action", entryForm(), {str: "8", cr: ""}).attack.damage[0].dice, "1d6 - 1");
+	assert.equal(toAttack("action", entryForm(), {str: 8, pb: 2}).attack.damage[0].dice, "1d6 - 1");
 });
 
-test("the choices, the bonus of a new skill, and the name of a duplicate", () => {
+test("a change of a score changes each computed value, and an overwritten one goes back", () => {
+	const base = emptyNpc("2014");
+	const start = npcForm(base);
+	assert.deepEqual(start.own, {});
+	const texts = form => {
+		const {npc, errors} = npcOf(form, base, start);
+		assert.deepEqual(errors, form.name ? {} : {name: "The name is missing"});
+		return computedTexts(npc);
+	};
+	assert.deepEqual([texts(start)["save.str"], texts(start).passive], ["+0", "10"]);
+	let form = {...start, name: "Mira", cr: "5", dex: "8", wis: "14", con: "12", dice: "4", saves: ["dex"], skills: [{key: "perception", level: 2}, {key: "stealth", level: 1}]};
+	const all = {pb: "+3", "save.str": "+0", "save.dex": "+2", "save.con": "+1", "save.int": "+0", "save.wis": "+2", "save.cha": "+0", "skill.perception": "+8", "skill.stealth": "+2", initiative: "−1", passive: "18", hpDice: "4d8 + 4", hp: "22"};
+	assert.deepEqual(texts(form), all);
+	form = {...form, ...overwrite(form, "save.dex", "9")};
+	form = {...form, ...overwrite(form, "hpDice", "6d10")};
+	assert.deepEqual([form.dice, ownCount(form)], ["6", 2]);
+	form = {...form, dex: "20", con: "20"};
+	assert.deepEqual([texts(form)["save.dex"], texts(form)["skill.stealth"], texts(form).hp], ["+9", "+8", "33"]);
+	form = {...form, ...takeBack(form, "save.dex")};
+	form = {...form, ...takeBack(form, "hpDice")};
+	assert.deepEqual([texts(form)["save.dex"], texts(form).hpDice, form.own], ["+8", "6d8 + 30", {}]);
+	const twice = {...form, ...overwrite({...form, ...overwrite(form, "pb", "4")}, "hp", "1")};
+	assert.equal(isChanged(twice, {...form, ...overwrite({...form, ...overwrite(form, "hp", "1")}, "pb", "4")}), false, "the order of the changes does not count");
+});
+
+test("the choices, and the name of a duplicate", () => {
 	assert.deepEqual([sizeChoices("M,S").at(-1), sizeChoices("").length], [["M,S", "Medium / Small"], 6]);
 	assert.deepEqual([crChoices("").length, crChoices("50").at(-1)], [34, "50"]);
-	assert.deepEqual([skillBonus({dex: "17", cr: "5"}, "stealth"), skillBonus({dex: "x", cr: ""}, "stealth")], ["+6", "+2"]);
 	assert.deepEqual([nextName("Mira", ["Mira"], 80), nextName("Mira (2)", ["Mira", "Mira (2)"], 80), nextName("x".repeat(80), [], 80).length], ["Mira (2)", "Mira (3)", 80]);
 });

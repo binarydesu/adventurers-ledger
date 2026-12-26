@@ -110,6 +110,20 @@ test("nobody else gets an NPC: no player, no other DM and no admin", async () =>
 	await clear(dm);
 });
 
+test("an NPC from before the computed values has all fields in the answer, with its own values", async () => {
+	const made = await make(bob, {save: {str: "+9", dex: "+2"}, skill: {arcana: "+4"}, passive: 13});
+	const doc = app.store.npcs.get(made.id);
+	const {pb: _pb, prof: _prof, own: _own, initiative: _initiative, ...old} = doc.data;
+	app.store.npcs.docs.set(made.id, {...doc, data: old});
+	const {data} = (await bob.req("GET", `/api/npcs/${made.id}`)).data.npc;
+	assert.deepEqual(data, doc.data);
+	assert.deepEqual([data.save, data.skill, data.passive, data.hp.average, data.own], [{str: "+9", dex: "+2"}, {arcana: "+4"}, 13, 22, ["save.str", "passive", "hp"]]);
+	const {npc: stronger} = (await bob.req("PUT", `/api/npcs/${made.id}`, {version: 1, data: {...data, cr: "9", str: 20}})).data;
+	assert.deepEqual([stronger.data.pb, stronger.data.save, stronger.data.skill], [4, {str: "+9", dex: "+4"}, {arcana: "+8"}]);
+	assert.equal((await bob.req("POST", "/api/npcs", {data: npc({own: [], pb: "x"})})).status, 400);
+	await clear(bob);
+});
+
 test("a change of an NPC sends no live event to the party", async () => {
 	const events = [];
 	const {publish, publishEach} = LiveHub.prototype;

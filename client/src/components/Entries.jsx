@@ -108,7 +108,7 @@ function Tag ({tag, body, ctx}) {
 					setPopover({kind, entity: ent, secret: ctx?.secret});
 				}}>{text}</button>;
 			}
-			const page = FIVETOOLS_PAGES[tag];
+			const page = kind === "spell" && ctx?.own ? null : FIVETOOLS_PAGES[tag];
 			const base = session?.fivetoolsUrl;
 			if (page && base) {
 				const {name, source} = parseUid(body, DEFAULT_SOURCE[tag] || "PHB");
@@ -278,7 +278,10 @@ export function Entry ({entry, depth = 0, ctx}) {
 	}
 }
 
-/** `ctx` is {label, secret}: what a roll in this text is for, and whether only the DM sees it. */
+/**
+ * `ctx` is {label, secret, own}: what a roll in this text is for, whether only the DM sees it, and whether it is a text of
+ * an NPC. A spell that the data does not have is a plain text there, and not a link to a page of 5etools without it.
+ */
 export function Entries ({entries, ctx}) {
 	if (!Array.isArray(entries)) return null;
 	return <div className="rd">{entries.map((e, i) => <Entry key={i} entry={e} depth={0} ctx={ctx} />)}</div>;

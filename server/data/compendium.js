@@ -6,9 +6,9 @@ import crypto from "node:crypto";
 import zlib from "node:zlib";
 import {resolveCopies, expandVersions} from "./copy.js";
 import {SOURCE_ABBREVIATIONS, SOURCE_NAMES} from "../../shared/source-names.js";
-import {entKey, deepClone, crToNumber, crToPb, abilityMod} from "../../shared/util.js";
+import {entKey, deepClone, crToNumber} from "../../shared/util.js";
 import {BrewImages} from "./brew-images.js";
-import {buildMonsterStat, monsterListAnswer, speedNumbers} from "./monster-stat.js";
+import {buildMonsterStat, initiativeBonus, monsterListAnswer, speedNumbers} from "./monster-stat.js";
 import {buildGameTables, levelXp} from "./game-tables.js";
 import {missingCoreValues} from "../../shared/engine/core-values.js";
 import {checkData, plainName} from "../../shared/engine/data-check.js";
@@ -287,15 +287,6 @@ function acNumber (ac) {
 	return null;
 }
 
-function monsterInitBonus (m) {
-	const dexMod = abilityMod(m.dex ?? 10);
-	const ini = m.initiative;
-	if (typeof ini === "number") return ini;
-	if (ini && typeof ini.initiative === "number") return ini.initiative;
-	if (ini && typeof ini.proficiency === "number") return dexMod + ini.proficiency * crToPb(m.cr);
-	return dexMod;
-}
-
 function toAscii (str) {
 	return String(str).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/Æ/g, "AE").replace(/æ/g, "ae").replace(/"/g, "");
 }
@@ -363,7 +354,7 @@ function buildMonsterIndex (monsters) {
 			hp: m.hp?.average ?? null,
 			hpFormula: m.hp?.formula ?? null,
 			dex: m.dex ?? 10,
-			init: monsterInitBonus(m),
+			init: initiativeBonus(m),
 			speed: compactSpeed(m.speed),
 			abil: ["str", "dex", "con", "int", "wis", "cha"].map(a => (Number.isInteger(m[a]) ? m[a] : 10)),
 			passive: m.passive ?? null,

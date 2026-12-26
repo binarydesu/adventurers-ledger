@@ -3209,6 +3209,7 @@ test("NPCs: the DM copies a monster, changes the copy, and does not lose a chang
 	await expect(npcs).toContainText("you find them in each of your parties");
 	await expect(npcs).toContainText("No NPCs yet");
 	await npcs.getByRole("button", {name: "New NPC"}).click();
+	await npcs.getByRole("button", {name: "From a monster"}).click();
 	const picker = page.getByRole("dialog", {name: "New NPC: choose the monster to copy"});
 	await picker.getByPlaceholder("Search monsters...").fill("mock eagle");
 	await picker.locator("tr", {hasText: "Mock Eagle"}).first().getByRole("button", {name: "Copy"}).click();
@@ -3224,6 +3225,7 @@ test("NPCs: the DM copies a monster, changes the copy, and does not lose a chang
 	await expect(stat).toContainText("Snik the Sly");
 	await expect(stat).toContainText("17 (chain mail)");
 	await expect(stat).toContainText("Arcana -2");
+	await form.getByRole("button", {name: "Remove Arcana"}).click();
 	await expect(stat).not.toContainText("mayor");
 	await form.getByRole("button", {name: "Add a trait"}).click();
 	await expect(form.locator(".npc-entry").getByLabel("Name", {exact: true})).toBeFocused();
@@ -3326,6 +3328,149 @@ test("NPCs: the DM copies a monster, changes the copy, and does not lose a chang
 		const headers = {"X-Requested-With": "ledger"};
 		for (const {id} of (await (await fetch("/api/npcs", {headers})).json()).npcs) await fetch(`/api/npcs/${id}`, {method: "DELETE", headers});
 	});
+});
+
+test("NPCs: an empty form computes its values, and the DM overwrites one and takes it back", async () => {
+	const npcs = page.getByRole("region", {name: "NPCs", exact: true});
+	const form = page.locator(".modal--npc");
+	const stat = form.locator(".npc-stat");
+	await page.goto("/#/parties");
+	await page.getByRole("link", {name: "Friday Group"}).click();
+	await partyPage("Prepare").click();
+	await npcs.getByRole("button", {name: "New NPC"}).click();
+	await npcs.getByRole("button", {name: "Empty", exact: true}).click();
+	await expect(form.getByLabel("Name", {exact: true})).toBeFocused();
+	await expect(form.getByLabel("Rules", {exact: true})).toHaveValue("2024");
+
+	// The values follow the scores before the NPC has a name.
+	await form.getByLabel("DEX", {exact: true}).fill("16");
+	await form.getByLabel("CON", {exact: true}).fill("14");
+	await form.getByLabel("Number of hit dice").fill("5");
+	await form.getByLabel("Challenge rating").selectOption("5");
+	await form.getByLabel("Proficient in saving throws of Dexterity").check();
+	await form.getByLabel("Add a skill").selectOption("stealth");
+	await form.getByLabel("Proficiency in Stealth").selectOption({label: "Expertise"});
+	const save = form.getByLabel("Saving throw of Dexterity", {exact: true});
+	const stealth = form.getByLabel("Stealth", {exact: true});
+	await expect(form.getByLabel("Proficiency bonus", {exact: true})).toHaveValue("+3");
+	await expect(save).toHaveValue("+6");
+	await expect(stealth).toHaveValue("+9");
+	await expect(stat).toContainText("32 (5d8 + 10)");
+	await expect(stat).toContainText("Initiative+3");
+
+	await save.fill("+11");
+	await form.getByLabel("Passive Perception", {exact: true}).fill("15");
+	await expect(form).toContainText("2 values are overwritten");
+	await form.getByLabel("DEX", {exact: true}).fill("20");
+	await expect(stealth).toHaveValue("+11");
+	await expect(save).toHaveValue("+11");
+	await expect(stat).toContainText("DEX +11");
+	await form.getByRole("button", {name: "Saving throw of Dexterity is overwritten. Compute it again"}).click();
+	await expect(save).toHaveValue("+8");
+	await expect(save).toBeFocused();
+	// An empty field goes back too.
+	await form.getByLabel("Passive Perception", {exact: true}).fill("");
+	await page.keyboard.press("Tab");
+	await expect(form.getByLabel("Passive Perception", {exact: true})).toHaveValue("10");
+	await expect(form).toContainText("follow the scores");
+
+	await form.getByRole("button", {name: "Save", exact: true}).click();
+	await expect(form.getByText("The name is missing")).toBeVisible();
+	await form.getByLabel("Name", {exact: true}).fill("Vess");
+	await form.getByLabel("Rules", {exact: true}).selectOption("2014");
+	await expect(form).toContainText("Your party uses the 2024 rules.");
+	await stealth.fill("+1");
+	await form.getByRole("button", {name: "Save", exact: true}).click();
+	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(npcs.locator("tbody tr")).toContainText("2014 rules");
+
+	// The mark is there after a reload.
+	await page.reload();
+	await npcs.getByRole("button", {name: "Vess", exact: true}).click();
+	await expect(stealth).toHaveValue("+1");
+	await form.getByRole("button", {name: "Stealth is overwritten. Compute it again"}).click();
+	await expect(stealth).toHaveValue("+11");
+	await form.getByRole("button", {name: "Save", exact: true}).click();
+	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
+	await page.keyboard.press("Escape");
+	await npcs.getByRole("button", {name: "Delete Vess"}).click();
+	await page.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
+	await expect(npcs).toContainText("No NPCs yet");
+});
+
+test("NPCs: a spell goes into a text at the place of the cursor, and the stat block opens it", async () => {
+	const npcs = page.getByRole("region", {name: "NPCs", exact: true});
+	const form = page.locator(".modal--npc");
+	const stat = form.locator(".npc-stat");
+	await npcs.getByRole("button", {name: "New NPC"}).click();
+	await npcs.getByRole("button", {name: "Empty", exact: true}).click();
+	await form.getByLabel("Name", {exact: true}).fill("Vess");
+	await form.getByRole("button", {name: "Add a trait"}).click();
+	await expect(form.locator(".npc-entry").getByLabel("Name", {exact: true})).toBeFocused();
+	await page.keyboard.type("Magic");
+	const text = form.getByLabel("Text", {exact: true});
+	await text.fill("Casts at will.");
+	await text.press("Home");
+	for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+	await page.keyboard.press("Shift+Tab");
+	await expect(form.getByRole("button", {name: "Add a spell"})).toBeFocused();
+	await page.keyboard.press("Enter");
+
+	// The whole way works with the keyboard. The cursor is behind the spell after it.
+	const picker = page.getByRole("dialog", {name: "Add a spell to Magic"});
+	await expect(picker).toContainText("The spells of the 2024 rules come first");
+	await picker.getByRole("searchbox").focus();
+	await page.keyboard.type("bolt");
+	const row = picker.locator("tbody tr");
+	await expect(row).toHaveCount(1);
+	await row.getByRole("button", {name: "Add", exact: true}).focus();
+	await page.keyboard.press("Enter");
+	await expect(picker).toHaveCount(0);
+	await expect(text).toBeFocused();
+	await expect(text).toHaveValue("Casts [Bolt] at will.");
+	await page.keyboard.type(" and [2d4]");
+	await expect(text).toHaveValue("Casts [Bolt] and [2d4] at will.");
+
+	const spell = page.getByRole("dialog", {name: "Bolt"});
+	await stat.getByRole("button", {name: "Bolt"}).click();
+	await expect(spell).toContainText("Test spell Bolt");
+	await page.keyboard.press("Escape");
+	await expect(spell).toHaveCount(0);
+	await expect(form).toBeVisible();
+	await form.getByRole("button", {name: "Save", exact: true}).click();
+	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
+	await page.keyboard.press("Escape");
+
+	// A spell that the data does not have any more is a plain text in the stat block, and stays readable in the field. It is
+	// no link to a 5etools page either.
+	await page.route("**/api/session", async route => {
+		const res = await route.fetch();
+		await route.fulfill({response: res, json: {...await res.json(), fivetoolsUrl: "http://127.0.0.1:9/"}});
+	});
+	await page.evaluate(async () => {
+		const headers = {"X-Requested-With": "ledger", "Content-Type": "application/json"};
+		const [{id}] = (await (await fetch("/api/npcs", {headers})).json()).npcs;
+		const {npc} = await (await fetch(`/api/npcs/${id}`, {headers})).json();
+		npc.data.trait[0].entries.push("Once a day: {@spell Lost Test Spell|GONE}.");
+		await fetch(`/api/npcs/${id}`, {method: "PUT", headers, body: JSON.stringify({version: npc.version, data: npc.data})});
+	});
+	await page.reload();
+	await npcs.getByRole("button", {name: "Vess", exact: true}).click();
+	await expect(stat.getByRole("button", {name: "Bolt"})).toBeVisible();
+	await expect(stat).toContainText("Once a day: Lost Test Spell.");
+	await expect(stat.locator("a, button", {hasText: "Lost Test Spell"})).toHaveCount(0);
+	await page.unroute("**/api/session");
+	await form.getByRole("button", {name: /^Magic/}).click();
+	await expect(text).toHaveValue("Casts [Bolt] and [2d4] at will.\nOnce a day: [Lost Test Spell].");
+	await text.fill("Casts at will.");
+	await expect(stat.getByRole("button", {name: "Bolt"})).toHaveCount(0);
+	await form.getByRole("button", {name: "Save", exact: true}).click();
+	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
+	await page.keyboard.press("Escape");
+	await npcs.getByRole("button", {name: "Delete Vess"}).click();
+	await page.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
+	await expect(npcs).toContainText("No NPCs yet");
 });
 
 test("loot drops and the shop: a player sees neither, and a dropped bag opens in the treasury", async ({browser}) => {

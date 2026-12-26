@@ -13,6 +13,9 @@ function row ({id, version, updatedAt, data}) {
 	return {id, version, updatedAt, ruleset: data.ruleset, name: stat.name, size: stat.size, type: stat.type, cr: stat.cr, ac: stat.ac, hp: stat.hp};
 }
 
+/** One NPC with all of its fields. An NPC from before a field was there gets it here (`parseNpc`). */
+const whole = ({id, version, data}) => ({id, version, data: parseNpc(data)});
+
 export function registerNpcs (router, {store}, {requireUser, limit}) {
 	const ofUser = user => store.npcs.all().filter(x => x.ownerId === user.id);
 	const find = ({user, params}) => {
@@ -22,7 +25,7 @@ export function registerNpcs (router, {store}, {requireUser, limit}) {
 	};
 	const send = (ctx, status, doc) => sendJson(ctx.res, status, {
 		npcs: ofUser(ctx.user).map(row).sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1)),
-		...(doc ? {npc: {id: doc.id, version: doc.version, data: doc.data}} : {}),
+		...(doc ? {npc: whole(doc)} : {}),
 	});
 	const route = (method, path, handler) => router.add(method, path, async ctx => {
 		limit(`npcs:${requireUser(ctx).id}`, 240, 60e3);
@@ -32,8 +35,7 @@ export function registerNpcs (router, {store}, {requireUser, limit}) {
 	route("GET", "/api/npcs", ctx => send(ctx, 200));
 
 	route("GET", "/api/npcs/:npcId", ctx => {
-		const {id, version, data} = find(ctx);
-		sendJson(ctx.res, 200, {npc: {id, version, data}});
+		sendJson(ctx.res, 200, {npc: whole(find(ctx))});
 	});
 
 	route("POST", "/api/npcs", async ctx => {

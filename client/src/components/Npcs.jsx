@@ -9,8 +9,9 @@ import {nextName} from "../lib/npc-form.js";
 import {Confirm, Icon, Modal, Spinner} from "./ui.jsx";
 import {MonsterBrowser} from "./Companions.jsx";
 import {BrowserFavorites} from "./FavoritesPanel.jsx";
+import {MoreMenu} from "./SheetTop.jsx";
 import {NpcForm} from "./NpcForm.jsx";
-import {NPC_LIMITS, npcFromStat, statRuleset} from "@shared/npc.js";
+import {NPC_LIMITS, emptyNpc, npcFromStat, statRuleset} from "@shared/npc.js";
 
 const LONG = 8; // from this number of NPCs, the list has a search
 
@@ -68,7 +69,10 @@ function NpcList ({active, party}) {
 		<div className="panel__body">
 			<p className="small muted">{t("npc.intro")}</p>
 			<div className="row mb">
-				<button type="button" className="btn btn-sm btn-primary" disabled={!list || busy} onClick={() => setPicking(true)}>{t("npc.new")}</button>
+				<MoreMenu label={t("npc.new")} variant="btn-primary" disabled={!list || busy}>
+					<button type="button" onClick={() => setPicking(true)}>{t("npc.new.monster")}</button>
+					<button type="button" onClick={() => setForm({npc: {id: null, version: 0, data: emptyNpc(party.ruleset)}})}>{t("npc.new.empty")}</button>
+				</MoreMenu>
 				{list?.length > LONG ? <input type="search" className="grow npcs__find" value={find} placeholder={t("npc.find")} aria-label={t("npc.find")} onChange={e => setFind(e.target.value)} /> : null}
 			</div>
 			{!list ? <p><Spinner label={t("common.loading")} /></p> : shown.length ? <table className="table npcs__table">

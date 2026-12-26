@@ -303,6 +303,22 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await page.goto(`${party}/prepare`);
 		const npcs = page.getByRole("region", {name: "NPCs", exact: true});
 		await npcs.getByRole("button", {name: "New NPC"}).click();
+		const menu = await npcs.locator(".more-menu__list").boundingBox(); // it lies on top of the page
+		expect(menu.x).toBeGreaterThanOrEqual(0);
+		expect(menu.x + menu.width).toBeLessThanOrEqual(page.viewportSize().width);
+		await npcs.getByRole("button", {name: "Empty", exact: true}).click();
+		const empty = page.locator(".modal--npc");
+		await expect(empty.getByLabel("Name", {exact: true})).toBeFocused();
+		await empty.getByLabel("Add a skill").selectOption("animal handling");
+		await empty.getByLabel("Animal Handling", {exact: true}).fill("+2 plus PB");
+		await empty.getByLabel("Saving throw of Constitution", {exact: true}).fill("+12");
+		await empty.getByLabel("Passive Perception", {exact: true}).fill("20");
+		await expect(empty).toContainText("3 values are overwritten");
+		await check("NPC, empty form with overwritten values");
+		await empty.getByRole("button", {name: "Close", exact: true}).last().click();
+		await page.getByRole("dialog", {name: "Discard the changes"}).getByRole("button", {name: "Discard the changes"}).click();
+		await npcs.getByRole("button", {name: "New NPC"}).click();
+		await npcs.getByRole("button", {name: "From a monster"}).click();
 		const picker = page.getByRole("dialog", {name: "New NPC: choose the monster to copy"});
 		await picker.getByPlaceholder("Search monsters...").fill("goblin of");
 		await picker.locator("tr", {hasText: monster}).getByRole("button", {name: "Copy"}).click();
@@ -313,6 +329,12 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 			await npc.getByRole("button", {name: new RegExp(`^${entry}`)}).click();
 			await check(`NPC, ${entry}`);
 		}
+		await npc.getByRole("button", {name: "Add a spell"}).click();
+		const spells = page.getByRole("dialog", {name: "Add a spell to Scimitar"});
+		await expect(spells.locator("tbody tr").first()).toBeVisible();
+		await check("NPC, add a spell");
+		await spells.locator("tbody tr").first().getByRole("button", {name: "Add", exact: true}).click();
+		await expect(npc.getByLabel("Extra", {exact: true})).toHaveValue(/\[.+\]$/);
 		await npc.getByLabel("Range (ft.)").fill("far");
 		await npc.getByRole("button", {name: "Add damage"}).click();
 		await npc.getByLabel("Dice of damage 2").fill("2x6");
