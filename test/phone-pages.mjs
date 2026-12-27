@@ -79,6 +79,35 @@ export async function openPhone (browser, width, options = {}) {
 	};
 }
 
+/** The questions of the initiative without a connection. Only the server edition has a server that can be away. */
+export async function walkOffline (page, check) {
+	const headers = {"X-Requested-With": "ledger"};
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: `Away ${LONG}`, ruleset: "2024"}})).json();
+	const url = `/api/parties/${party.id}/initiative`;
+	const figure = (n, hp) => ({id: `figure-0000${n}`, kind: "npc", name: `Goblin ${LONG} ${n}`, init: 20 - n, hp, hpMax: 30});
+	const fight = hp => ({headers, data: {initiative: {started: true, round: 1, turn: 0, combatants: Array.from({length: 8}, (_, i) => figure(i + 1, hp))}}});
+	await page.request.put(url, fight(30));
+	await page.goto(`/#/party/${party.id}/initiative`);
+	await expect(page.locator(".init-row")).toHaveCount(8);
+	await page.context().setOffline(true);
+	for (let i = 1; i <= 8; i++) {
+		await page.getByLabel(`Hit points: Goblin ${LONG} ${i}`).fill("-1");
+		await page.keyboard.press("Enter");
+	}
+	await expect(page.getByText("The server does not answer.")).toBeVisible();
+	await page.locator(".party-nav a", {hasText: "Notes"}).click();
+	const dialog = page.getByRole("dialog", {name: "Leave the page"});
+	await expect(dialog).toBeVisible();
+	await check("initiative, leave the page without a connection");
+	await dialog.getByRole("button", {name: "Cancel"}).click();
+	await page.request.put(url, fight(20));
+	await page.context().setOffline(false);
+	await expect(page.getByRole("button", {name: "Keep my changes"})).toBeVisible({timeout: 15000});
+	await check("initiative, other values on the server");
+	await page.getByRole("button", {name: "Discard my changes"}).click();
+	await page.request.delete(`/api/parties/${party.id}`, {headers});
+}
+
 /** All pages that the editions share. `app` is the address of the app without the part after "#". The data has `BREW`. */
 export async function walkPages (page, check, app, {tools = true} = {}) {
 	await page.goto(`${app}#/new`);

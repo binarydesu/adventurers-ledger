@@ -11,8 +11,9 @@ import {usePartyEvents} from "../lib/live.js";
 import {currentHp} from "../lib/hp-input.js";
 import {memberInitiative} from "../lib/character.js";
 import {InitSync} from "../lib/init-sync.js";
+import {initDraft} from "../lib/init-draft.js";
 import {startNote} from "../lib/note-draft.js";
-import {navigate} from "../lib/router.js";
+import {holdPage, navigate} from "../lib/router.js";
 import {changeHp} from "@shared/sidekick-share.js";
 import {Confirm, DieIcon, Icon, Modal, SavedNumber, Spinner} from "../components/ui.jsx";
 import {HpField} from "../components/HpField.jsx";
@@ -246,8 +247,23 @@ function AddPanels ({party, sidekicks, init, change, t}) {
 	</div>;
 }
 
-/** `lastStep` is the name of the step that `undo` takes back, or null. */
-function DmTracker ({party, sidekicks, sidekickHp, init, change, undo, lastStep, net, t}) {
+const MAX_NAMES = 6;
+
+/** The own changes and those of the server hit the same values while there was no connection. The DM says which ones count. */
+function Clash ({clash: {names, turn, order}, onChoose, t}) {
+	const all = [...names, ...(turn ? [t("init.clash.turn")] : []), ...(order ? [t("init.clash.order")] : [])];
+	const shown = all.length > MAX_NAMES ? [...all.slice(0, MAX_NAMES), t("init.clash.more", {n: all.length - MAX_NAMES})] : all;
+	return <div className="alert alert-warning init-arriving" role="alert">
+		<span className="init-arriving__text">{t("init.clash", {names: shown.join(", ")})}</span>
+		<span className="row wrap">
+			<button type="button" className="btn btn-sm" onClick={() => onChoose(true)}>{t("init.clash.mine")}</button>
+			<button type="button" className="btn btn-sm" onClick={() => onChoose(false)}>{t("init.clash.theirs")}</button>
+		</span>
+	</div>;
+}
+
+/** `lastStep` is the name of the step that `undo` takes back, or null. `clash` is null, or what `InitSync` tells. */
+function DmTracker ({party, sidekicks, sidekickHp, init, change, undo, lastStep, net, clash, onChoose, t}) {
 	const [asking, setAsking] = useState(false);
 	const [starting, setStarting] = useState(false);
 	const [ending, setEnding] = useState(false);
@@ -293,6 +309,7 @@ function DmTracker ({party, sidekicks, sidekickHp, init, change, undo, lastStep,
 				: list.length || waitingOf(init).length ? <button type="button" className="btn" onClick={() => setAsking(true)}>{t("init.empty.button")}</button> : null}
 		</div>
 		{net === "offline" ? <p className="alert" role="status">{t("init.offline")}</p> : null}
+		{clash ? <Clash clash={clash} onChoose={onChoose} t={t} /> : null}
 		{arriving.length ? <div className="alert alert-info init-arriving" role="alert">
 			<span className="init-arriving__text">{t("init.arriving", {n: init.round, names: arriving.map(waveName).join(", ")})}</span>
 			<button type="button" className="btn btn-sm" onClick={() => join(arriving.flatMap(w => w.ids), arriving.map(waveName).join(", "))}>{t("init.addNow")}</button>
@@ -391,30 +408,68 @@ function PlayerView ({party, sidekicks, init, t}) {
 	</>;
 }
 
+/** How long a click on a link waits for the server before the page asks. */
+const LEAVE_WAIT = 1500;
+
+/** Asks before the DM leaves the page with a change that the server does not have. `open` says if there is one. */
+function LeaveGuard ({open, sync, t}) {
+	const [leaving, setLeaving] = useState(null); // how the DM goes on to the other page
+	useEffect(() => {
+		if (!open) return undefined;
+		const onUnload = e => {
+			e.preventDefault();
+			e.returnValue = "";
+		};
+		window.addEventListener("beforeunload", onUnload);
+		// With a connection, the last change is on the server at once, and nothing has to ask.
+		const release = holdPage(async leave => {
+			if (!sync.current || await sync.current.finish(LEAVE_WAIT)) leave();
+			else setLeaving(() => leave);
+		});
+		return () => {
+			window.removeEventListener("beforeunload", onUnload);
+			release();
+		};
+	}, [open, sync]);
+	// The connection is back while the question is open.
+	useEffect(() => {
+		if (leaving && !open) leaving();
+	}, [leaving, open]);
+	return leaving && open ? <Confirm action={t("init.leave")} message={t("init.leaveAsk")} onNo={() => setLeaving(null)} onYes={leaving} /> : null;
+}
+
 /** `sidekicks` comes from `useSidekicks`. */
 export function Initiative ({party, sidekicks}) {
 	const t = useT();
-	const {toast} = useApp();
+	const {toast, session} = useApp();
 	const {id} = party;
+	const userId = session.user.id;
 	const master = party.role === "dm";
 	const [init, setInit] = useState(null);
 	const [net, setNet] = useState("saved");
+	const [clash, setClash] = useState(null);
 	const sync = useRef(null);
 	const heard = useRef(0); // the number of live events, so that a late answer does not replace a newer list
 	const load = useCallback(async () => {
 		const before = heard.current;
 		const {initiative} = await get(`/api/parties/${id}/initiative`);
 		if (!master) return heard.current === before && setInit(initiative);
-		sync.current ||= new InitSync({send: body => put(`/api/parties/${id}/initiative`, body), onShow: setInit, steps: stepsOf(id), onState: setNet, onError: e => toast(e.message, "error")});
-		sync.current.receive(initiative);
-	}, [id, master, toast]);
+		sync.current?.receive(initiative);
+	}, [id, master]);
 	useEffect(() => {
+		if (master) {
+			const kept = initDraft(userId, id);
+			sync.current = new InitSync({send: body => put(`/api/parties/${id}/initiative`, body), onShow: setInit, steps: stepsOf(id), keep: kept.keep, onClash: setClash, onState: setNet, onError: e => toast(e.message, "error")});
+			// The DM left the page before with a change that did not reach the server. It shows at once, also without a connection.
+			const draft = kept.read();
+			if (draft) sync.current.resume(draft);
+		}
 		load().catch(e => toast(e.message, "error"));
 		return () => {
 			sync.current?.close();
 			sync.current = null;
 		};
-	}, [load, toast]);
+	}, [load, toast, master, id, userId]);
 	const connected = usePartyEvents(id, {initiative: data => {
 		heard.current++;
 		if (sync.current) sync.current.receive(data);
@@ -440,5 +495,5 @@ export function Initiative ({party, sidekicks}) {
 		if (by) sync.current?.addStep(name, () => sidekicks.changeHp(c.npcId, {kind: by < 0 ? "heal" : "damage", n: Math.abs(by)}));
 		redraw(n => n + 1);
 	};
-	return master ? <DmTracker party={party} sidekicks={cards} sidekickHp={sidekickHp} init={init} change={(fn, name) => sync.current?.change(fn, name)} undo={() => sync.current?.undo().then(() => redraw(n => n + 1))} lastStep={stepsOf(id).at(-1)?.name ?? null} net={net} t={t} /> : <PlayerView party={party} sidekicks={cards} init={init} t={t} />;
+	return master ? <><LeaveGuard open={Boolean(sync.current?.dirty)} sync={sync} t={t} /><DmTracker party={party} sidekicks={cards} sidekickHp={sidekickHp} init={init} change={(fn, name) => sync.current?.change(fn, name)} undo={() => sync.current?.undo().then(() => redraw(n => n + 1))} lastStep={stepsOf(id).at(-1)?.name ?? null} net={net} clash={clash} onChoose={own => sync.current?.choose(own)} t={t} /></> : <PlayerView party={party} sidekicks={cards} init={init} t={t} />;
 }
