@@ -146,6 +146,7 @@
 - A homebrew class or subclass with a spellcasting ability that does not exist has no spell save DC and no spell attack. The data check names it. Before, the sheet showed a wrong number.
 - A Psi Warrior or Soulknife with an own counter "Psionic Energy Dice" has one counter for the dice. It has the number of dice of the rules, and the spent uses stay.
 - On the page "Initiative", the question before "Empty the list" has a button "Empty the list", and the info sign stays with the name. The short message after a roll on a table has the text of the line.
+- A roll from an action with a long name goes into the dice log, with a shorter label. Before, the roll failed with an error.
 
 ## 0.8.0 (2026-12-26)
 
