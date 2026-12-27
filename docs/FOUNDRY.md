@@ -38,7 +38,8 @@ Foundry reads it with "Import Data" in the context menu of an actor.
 | `system.abilities.<ab>.value` | Final score (base score and all increases) |
 | `system.abilities.<ab>.proficient` | Saving throw proficiency |
 | `system.abilities.hon`, `san` | Honor and Sanity, only if the party plays with them |
-| `system.skills.<key>.value` | 0 none, 1 proficient, 2 expertise |
+| `system.skills.<key>` | `value`: 0 none, 1 proficient, 2 expertise. `ability`: always in the file, because Foundry takes Dexterity without it |
+| `bonuses.check` of a skill, `bonuses.save` of an ability | What the total of the sheet has more than Foundry computes, such as half the proficiency bonus of a bard, an aura or an own modifier. Only when there is something |
 | `system.attributes.hp` | `max` is the computed maximum without exhaustion, `value` and `temp` are the play state. See "Exhaustion and conditions" |
 | `system.attributes.ac` | `calc: "flat"` with the computed armor class |
 | `system.attributes.movement`, `senses` | Speeds and senses in feet, the speeds without exhaustion and without conditions. A speed or a sense of 0 is not in the file, but a walking speed of 0 is |
@@ -56,7 +57,8 @@ Foundry reads it with "Import Data" in the context menu of an actor.
 | Item `feat` | Chosen feats (`type.value: "feat"`) and all class, subclass, species and background features |
 | Item `spell` | Level, school, casting time, range, duration, components, `method`, `prepared` |
 | `system.uses` of an item `feat` or `spell` | The counter of the feature or of the free spell. See "Uses of features" |
-| Items `weapon`, `equipment`, `tool`, `consumable`, `loot` | Inventory with quantity, weight, price, `equipped`, `attuned` |
+| Items `weapon`, `equipment`, `tool`, `consumable`, `loot` | Inventory with quantity, weight, price, `equipped`, `attuned`. A thing that the character wears, or that can be attuned, is `equipment`, because Foundry forgets both for `loot` |
+| `system.proficient` of a weapon | 1 when the character is proficient with this weapon, but not with all simple or all martial weapons. Foundry does not know such a proficiency |
 | `system.uses` of an item of the inventory | The charges of the item. See "Charges of items" |
 | Item `container` | Bags, with capacity and `weightlessContents`. The contents point to it with `system.container` |
 
@@ -92,13 +94,20 @@ export dialog has a script macro for this. The user copies it into Foundry and r
   the flags of Plutonium.
 - These values stay: names, levels, hit dice, uses, prepared spells, quantities, what is worn or attuned, bags with
   their contents, own weights and own notes.
-- The file has totals for the ability scores, the armor class, the hit points, the speeds, the senses and the
-  initiative. The macro takes a change of such a total out of the effects of Plutonium, so nothing counts twice. An
-  effect that has no other change is off. Effects that an activity puts on a target stay as they are.
+- The file has totals for the ability scores, the saves, the skills, the armor class, the hit points, the speeds, the
+  senses and the initiative. The macro takes a change of such a total out of the effects of Plutonium, so nothing counts
+  twice. An effect that has no other change is off. Advantage is no total, so it stays.
+- An effect that lasts for a time, or that an activity starts, is off at first, for example a rage. The player turns it
+  on. Effects that an activity puts on a target stay as they are.
+- Weapons of a monk get the martial arts die and Dexterity from the enchantment of the feature "Martial Arts", as with
+  each character from Plutonium. The player puts it on the weapon.
 - An entry that Plutonium does not know stays as it was. The macro names these entries at the end. Homebrew must be
   loaded in Plutonium.
 - The macro writes all items in one step with `importFromJSON`. When this fails, the actor stays as it was.
-- The macro needs the right to use script macros. It comes from reading version 2.21.0 of Plutonium.
+- The macro needs the right to use script macros. Players have it by default. It needs no right of the DM.
+- A test in Foundry 14.371 with `dnd5e` 6.1.2 and Plutonium 2.21.0 passed on 2026-12-27, with 17 characters of both rules
+  versions. The armor class, the hit points, the speeds, the initiative, all skills and all saves were the ones of the
+  sheet, before and after the macro. The import of these actors into the app gave the same characters.
 
 ### Initiative
 
@@ -258,6 +267,8 @@ The report lists names without a match, for class, subclass, species, background
 - Ability score increases of a file without the flag. Foundry stores the final score.
   The importer keeps it as the base score. The decisions for increases stay open, and the report says so.
 - A bonus to the initiative of a file without the flag. The importer cannot tell whether a feat gave it.
+- The quantity of a bag. Foundry allows only one, so two pouches in one line become one.
+- A bonus to a plain ability check, such as half the proficiency bonus of a bard without a skill.
 - Foundry compendium links. All items are plain copies without a source id. The macro for Plutonium can add links.
 
 ## Sources
@@ -272,8 +283,7 @@ The report lists names without a match, for class, subclass, species, background
 - A test in a running Foundry v13 with `dnd5e` 5.3 is still open. The steps are in
   `.scratch/foundry-export/issues/02-export-the-uses-of-features.md`.
 - The test in Foundry v14 did not check each item type, the slot counts, and the charges that the calendar of `dnd5e` gives back.
-- Nobody ran the macro in a running Foundry with Plutonium yet. The pictures and the links came after the test in
-  Foundry v14. The steps are in `.scratch/foundry-export/issues/12-look-like-the-charactermancer.md`.
+- The macro test ran without homebrew, and without the pictures that Plutonium loads from the internet.
 - Without Plutonium, spells and weapons have no rolls. They need a mapping of the 5etools damage and save data.
 - The importer cannot tell which source gave a skill or a language. It fills decisions with the first fit.
 

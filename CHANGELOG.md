@@ -107,6 +107,10 @@
 
 **Fixed**
 
+- In Foundry VTT, each skill of an exported character uses its own ability. Before, all skills used Dexterity.
+- The skills and saves in Foundry have the same total as the sheet, also with half the proficiency bonus of a bard, an aura or an own modifier.
+- In Foundry, a character is proficient with a weapon also when the class gives only some weapons, for example the Rogue of the 2024 rules with a Shortsword.
+- A worn or attuned thing such as a Cloak of Protection stays worn and attuned in Foundry, and after the way back into the app.
 - The page "Group" and the notes of a party keep a change that arrives while the page loads. Before, the old values could come back until the next load.
 - In the guided steps, a fast double click on "Select" or "Add starting equipment" does not go to another step. Before, the second click could hit "Finish".
 - Each monster of a fight has a number of its own. A new one gets the number above the highest one that this fight had for its name, and nothing gets the number of a removed monster. The names for the players of an NPC follow the same rule. The numbers start again with the next fight.

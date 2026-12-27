@@ -14,10 +14,20 @@ const OWN = {
 	subclass: ["identifier", "classIdentifier"],
 	race: ["movement"],
 	spell: ["method", "prepared", "sourceItem", "ability"],
-	stuff: ["quantity", "equipped", "attuned", "container"],
+	container: ["quantity", "equipped", "attuned", "container", "currency", "capacity", "properties"],
+	stuff: ["quantity", "equipped", "attuned", "container", "proficient"],
 };
-/** The numbers that the file has as totals. An effect that changes one of them would count twice. */
-const TOTALS = /^(?:system\.(?:abilities\.\w+\.value|attributes\.(?:ac|hp|movement|senses|init|attunement)|spells)(?:\.|$)|flags\.dnd5e\.(?:initiative\w*|jackOfAllTrades|remarkableAthlete)$)/;
+/** The numbers that the file has as totals. An effect that changes one of them would count twice. Advantage is no number. */
+const TOTALS = [
+	/^system\.abilities\.\w+\.(?:value|bonuses\.\w+|(?:save|check)\.roll\.bonus)$/,
+	/^system\.skills\.\w+\.(?:value|bonuses\.check|roll\.bonus)$/,
+	/^system\.(?:bonuses\.abilities\.\w+|rolls\.ability\.\w+\.bonus)$/,
+	/^system\.attributes\.(?:ac|hp|movement|senses|attunement|prof)(?:\.|$)/,
+	/^system\.attributes\.init\.(?:bonus|total|roll\.bonus)$/,
+	/^system\.spells\./,
+	/^flags\.dnd5e\.(?:initiativeAlert|initiativeHalfProf|jackOfAllTrades)$/,
+	...(game.settings.get("dnd5e", "rulesVersion") === "legacy" ? [/^flags\.dnd5e\.remarkableAthlete$/] : []),
+];
 
 const escape = text => String(text ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const refOf = item => item.flags?.[LEDGER]?.entity;
@@ -68,14 +78,22 @@ async function fromPlutonium (ref) {
 	return summary?.getPrimaryDocument?.()?.toObject?.() ?? null;
 }
 
+/** Whether an effect is a state for a time, such as a rage. It has a duration, or an activity of the item starts it. */
+function isState (effect, activities) {
+	const {value, seconds, rounds, turns} = effect.duration ?? {};
+	return [value, seconds, rounds, turns].some(n => Number(n) > 0) || Object.values(activities ?? {}).some(a => a.effects?.some(e => e._id === effect._id));
+}
+
 /** The effects of an item without the changes that the numbers of the character have already. */
-function effectsOf (effects) {
+function effectsOf (effects, activities) {
 	return (effects ?? []).map(effect => {
 		if (effect.transfer === false || effect.type === "enchantment") return effect;
+		// The player turns it on.
+		if (isState(effect, activities)) return {...effect, disabled: true};
 		// Foundry 14 has the changes in "system".
 		const holder = Array.isArray(effect.system?.changes) ? effect.system : effect;
 		const all = holder.changes ?? [];
-		const left = all.filter(change => !TOTALS.test(change.key));
+		const left = all.filter(change => !TOTALS.some(total => total.test(change.key)));
 		if (left.length === all.length) return effect;
 		// Without the other changes, the effect stays in the list, turned off.
 		if (!left.length) return {...effect, disabled: true};
@@ -87,7 +105,7 @@ function effectsOf (effects) {
 function combine (mine, theirs) {
 	const stuff = STUFF.includes(mine.type);
 	const out = {
-		...mine, img: theirs.img || mine.img, effects: effectsOf(theirs.effects),
+		...mine, img: theirs.img || mine.img, effects: effectsOf(theirs.effects, theirs.system.activities),
 		flags: {...theirs.flags, ...mine.flags},
 		_stats: {...mine._stats, compendiumSource: theirs._stats?.compendiumSource ?? null},
 	};
@@ -98,6 +116,8 @@ function combine (mine, theirs) {
 		out.system = {...theirs.system};
 		for (const field of OWN[stuff ? "stuff" : mine.type] ?? []) if (mine.system[field] !== undefined) out.system[field] = mine.system[field];
 		if (uses) out.system.uses = uses;
+		// Plutonium wears each thing that it knows as gear, such as a tinderbox.
+		if (stuff && mine.system.equipped === undefined && "equipped" in out.system) out.system.equipped = false;
 	} else {
 		// Such as a bag that Plutonium has as gear: its contents must stay in it.
 		out.system = {...mine.system, description: theirs.system.description, source: theirs.system.source};
