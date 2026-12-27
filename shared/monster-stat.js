@@ -76,19 +76,28 @@ function armorClass (ac) {
 	return {value: value == null ? null : Math.max(0, Math.min(99, value)), text: parts.join(", ").slice(0, 200)};
 }
 
-/** Flatten a 5etools resist / immune / vulnerable list into one line. */
+/** Flatten a 5etools resist / immune / vulnerable list into one line. A note follows its types without a comma. */
 function damageText (list, depth = 0) {
 	if (!Array.isArray(list) || depth > 3) return "";
 	const parts = [];
 	for (const x of list.slice(0, 30)) {
 		if (typeof x === "string") parts.push(text(x, 60));
 		else if (isObj(x)) {
-			for (const key of ["resist", "immune", "vulnerable", "conditionImmune"]) if (Array.isArray(x[key])) parts.push(damageText(x[key], depth + 1));
-			if (typeof x.note === "string") parts.push(text(x.note, 100));
-			if (typeof x.special === "string") parts.push(text(x.special, 100));
+			const own = [];
+			for (const key of ["resist", "immune", "vulnerable", "conditionImmune"]) if (Array.isArray(x[key])) own.push(damageText(x[key], depth + 1));
+			if (typeof x.special === "string") own.push(text(x.special, 100));
+			parts.push([own.filter(Boolean).join(", "), text(x.note, 100)].filter(Boolean).join(" "));
 		}
 	}
 	return parts.filter(Boolean).join(", ").slice(0, 400);
+}
+
+/** The roll of a cell of a table: {exact} or {min, max}, with `pad` for a result such as "07". null for anything else. */
+function cellRoll (roll) {
+	if (!isObj(roll)) return null;
+	const whole = Number.isSafeInteger;
+	const range = whole(roll.exact) ? {exact: roll.exact} : whole(roll.min) && whole(roll.max) ? {min: roll.min, max: roll.max} : null;
+	return range && (roll.pad === true ? {...range, pad: true} : range);
 }
 
 /** Copy entries with a size budget. Unknown entry types and keys are dropped. */
@@ -115,6 +124,8 @@ export function cleanEntries (node, budget, depth = 0) {
 		const c = cleanEntries(node[k], budget, depth + 1);
 		if (c != null) out[k] = c;
 	}
+	const roll = node.type === "cell" ? cellRoll(node.roll) : null;
+	if (roll) out.roll = roll;
 	return out;
 }
 

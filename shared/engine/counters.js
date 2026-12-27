@@ -4,7 +4,7 @@
 // `buildCounters` gets plain values and never changes them. The data and the character are untrusted.
 import {slug, stripTags} from "../util.js";
 import {parseDice} from "../dice.js";
-import {FEATURE_RESOURCES, RESOURCE_COLUMNS, SHARED_BY_CLASSES, matchesRule} from "./curated.js";
+import {FEATURE_RESOURCES, RESOURCE_COLUMNS, SHARED_BY_CLASSES, TAKES_OWN_COUNTER, matchesRule} from "./curated.js";
 import {itemLabel} from "./items.js";
 import {textUses} from "./text-uses.js";
 
@@ -134,11 +134,14 @@ function ownMax (raw) {
  * classKey, entries}, as `matchesRule` reads them. A class feature without a rule can have its uses in the text of
  * `entries`. The part of a feature for one option of a Mode has its own name, and `of` and `part` say where it stands.
  * `granted` are the spells from features, `inventory` has {entry, item}, and
- * `own` are the counters that the player added.
+ * `own` are the counters that the player added. One with a name in TAKES_OWN_COUNTER is no counter of its own: the
+ * counter of the rules has its id.
  */
 export function buildCounters ({ruleset, classes = [], features = [], granted = [], inventory = [], own = [], mod, pb, totalLevel}) {
 	const out = [];
 	const seen = new Set();
+	const mine = own.filter(r => r && r.id && r.name);
+	const taken = new Set(); // the own counters that a counter of the rules stands for
 	// With an `owner` (a class), a name counts once: a feature adds nothing to a column of the class table.
 	const add = (id, name, max, recharge, origin, owner = "") => {
 		const nameKey = `${lc(name)}|${owner}`;
@@ -147,7 +150,9 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 		if (owner) seen.add(nameKey);
 		// Another class can have this counter already. Then the first one keeps its id, and the higher number counts.
 		const shared = owner && SHARED_BY_CLASSES[ruleset]?.includes(lc(name)) ? out.find(r => lc(r.name) === lc(name)) : null;
-		if (!shared) out.push({id, name, max, recharge, origin});
+		const old = TAKES_OWN_COUNTER.has(lc(name)) && mine.find(r => !taken.has(r) && lc(r.name).trim() === lc(name));
+		if (old) taken.add(old);
+		if (!shared) out.push({id: old ? `${OWN}${old.id}` : id, name, max, recharge, origin});
 		else if (!shared.unlimited && max > shared.max) Object.assign(shared, {max, recharge});
 	};
 	// Class table columns
@@ -207,8 +212,8 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 		out.push({id: chargeId(i.entry.id), name, max, recharge, ...(amount ? {amount} : {}), origin: {type: "item", name: i.label, entryId: i.entry.id}});
 	}
 	// Own counters of the player
-	for (const r of own) {
-		if (r && r.id && r.name) add(`${OWN}${r.id}`, String(r.name).slice(0, 60), ownMax(r.max), OWN_RECHARGES.includes(r.recharge) ? r.recharge : "long", {type: "custom"});
+	for (const r of mine) {
+		if (!taken.has(r)) add(`${OWN}${r.id}`, String(r.name).slice(0, 60), ownMax(r.max), OWN_RECHARGES.includes(r.recharge) ? r.recharge : "long", {type: "custom"});
 	}
 	return out;
 }

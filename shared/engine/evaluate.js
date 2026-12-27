@@ -2427,10 +2427,9 @@ export class Evaluation {
 			const src = this.casterOf(ck);
 			if (!src) continue;
 			const progression = src.casterProgression;
-			const ability = src.spellcastingAbility || cls.spellcastingAbility || "int";
-			const abMod = this.mod[ability];
-			const dc = 8 + this.pb + abMod + dcBonus;
-			const attack = this.pb + abMod + atkBonus;
+			// An empty text is an ability that the data check did not know. It gives no numbers.
+			const stats = spellStats(src.spellcastingAbility ?? cls.spellcastingAbility ?? "int");
+			const {ability} = stats;
 			let cantrips = src.cantripProgression ? progressionAt(src.cantripProgression, cl) : 0;
 			cantrips += this.effects.filter(e => e.rule.bonusCantrips && e.named.classKey === ck).reduce((a, e) => a + e.rule.bonusCantrips, 0);
 			let prepared = 0;
@@ -2511,7 +2510,7 @@ export class Evaluation {
 			const prepareChange = prepareRule(src, featureRefs.filter(Boolean));
 			const ritual = ritualRule(this.ruleset, featureRefs.filter(Boolean));
 			const spellbook = book ? [...(bookPool?.value || []), ...copied] : [];
-			blocks.push({classKey: ck, className: cls.name, ability, dc, attack, ...attackDie(attack), cantrips, prepared, known, book, spellbook, maxLevel, progression, alwaysPrepared: [...new Set(always)], alwaysListed, bonusKnown: [...new Set(bonusKnown)], grants, prepareChange, ritual, listKey, pools: pools.map(p => p.id)});
+			blocks.push({classKey: ck, className: cls.name, ...stats, cantrips, prepared, known, book, spellbook, maxLevel, progression, alwaysPrepared: [...new Set(always)], alwaysListed, bonusKnown: [...new Set(bonusKnown)], grants, prepareChange, ritual, listKey, pools: pools.map(p => p.id)});
 		}
 
 		let slots = [0, 0, 0, 0, 0, 0, 0, 0, 0];

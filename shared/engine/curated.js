@@ -115,6 +115,12 @@ export const RESOURCE_COLUMNS = {
 	"psionic energy dice": {recharge: "long"},
 };
 
+/**
+ * Counters that a player could only make by hand before the rules counted them. An own counter with such a name gives
+ * the counter of the rules its id, so the sheet has one counter and the spent uses stay.
+ */
+export const TAKES_OWN_COUNTER = new Set(["psionic energy dice"]);
+
 /** Counters that all classes of a character share. A second class with the feature gives its effects, but no more uses. */
 export const SHARED_BY_CLASSES = {"2014": ["channel divinity"]};
 
