@@ -138,6 +138,10 @@
 - When the data has the base item of a magic item but not its magic form, the note names the magic form, for example "+1 weapon". Before, it named the base item, which exists.
 - In the guided steps, each choice behind a feat or an option from the DM stands in the part "From your DM", also when another feat gives it. Such a choice behind a feat of a species stands in the step of the species.
 - A long rest also gives back the spent spell points of a party with this variant. Before, the dialog named them, but they stayed spent.
+- An attack with "ranged 150/600 ft." in its text shows its range.
+- The stat block of a monster puts no comma before the note of a resistance or immunity, for example "slashing from nonmagical attacks".
+- A table in a stat block keeps the numbers of its die.
+- The tag for your own spell save DC shows as words. Before, the text had a gap at its place.
 
 ## 0.8.0 (2026-12-26)
 

@@ -28,7 +28,7 @@ test("a form that nobody changes gives the same NPC", () => {
 test("the fields show what the stat block shows", () => {
 	const form = npcForm(imp);
 	assert.deepEqual([form.kind, form.tags, form.size, form.cr, form.ac, form.dice, form.own, form.walk, form.fly, form.swim, form.hover, form.dex, form.resist],
-		["fiend", "devil", "T", "1", "13", "3", {}, "20", "40", "", true, "17", "cold, fire, from nonmagical attacks"]);
+		["fiend", "devil", "T", "1", "13", "3", {}, "20", "40", "", true, "17", "cold, fire from nonmagical attacks"]);
 });
 
 test("each field changes its value and nothing else", () => {
