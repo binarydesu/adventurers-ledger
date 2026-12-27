@@ -104,6 +104,7 @@
 
 **Fixed**
 
+- Each monster of a fight has a number of its own. A new one gets the number above the highest one that this fight had for its name, and nothing gets the number of a removed monster. The names for the players of an NPC follow the same rule. The numbers start again with the next fight.
 - The initiative keeps a change that the DM makes without a connection. The app asks before the DM leaves the page with such a change. When the DM comes back to the page in the same browser tab, the change is there and goes to the server. When the server has another new value at the same place, the app asks which one counts.
 - A player who opens the page "Initiative" while the DM changes the list sees the new list. Before, the old one could come back.
 - An item goes into a bag also when text on the page is marked. Before, the browser moved the marked text, and nothing happened to the item.

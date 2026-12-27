@@ -17,7 +17,7 @@ import {BrowserFavorites} from "./FavoritesPanel.jsx";
 import {LootGenerator} from "./LootGenerator.jsx";
 import {assess, carriesTreasure, suggestEncounters, suggestionPool, xpTable, DIFFICULTIES, SHAPES} from "@shared/engine/encounter.js";
 import {ENCOUNTER_LIMITS, fighters, monsterId, moveRow, rowId, splitRow} from "@shared/encounter-plan.js";
-import {addCombatants, addWaiting, monsterFields, newMonsters, newPlayer, newSidekick, npcFields, waitingOf, MAX_COMBATANTS} from "@shared/initiative.js";
+import {addCombatants, addWaiting, monsterFields, newMonsters, newPlayer, newSidekick, npcFields, numbersOf, waitingOf, MAX_COMBATANTS} from "@shared/initiative.js";
 import {newItemId} from "@shared/engine/item-id.js";
 import {rollDice, d20Expr} from "@shared/dice.js";
 import {crToNumber} from "@shared/util.js";
@@ -300,7 +300,7 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop}) {
 				const later = [];
 				const everybody = [...initiative.combatants, ...waitingOf(initiative)];
 				for (const m of monsters) {
-					const made = newMonsters([...everybody, ...added, ...later], m.name, m.count, m.npc ? npcFields(m.npc) : monsterFields(m.entry || {k: m.key}), {group, roll, newId: newItemId, more: kinds.get(monsterId(m)).count > 1});
+					const made = newMonsters([...numbersOf(initiative), ...added, ...later], m.name, m.count, m.npc ? npcFields(m.npc) : monsterFields(m.entry || {k: m.key}), {group, roll, newId: newItemId, more: kinds.get(monsterId(m)).count > 1});
 					if (m.arrives) later.push(...made.map(c => ({...c, arrives: m.arrives})));
 					else added.push(...made);
 				}

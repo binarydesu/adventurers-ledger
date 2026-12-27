@@ -15,7 +15,7 @@ import {HOMEBREW_MAX_FILES} from "./datasvc.js";
 import {crToNumber} from "../shared/util.js";
 import {areVariants, readVariants} from "../shared/variants.js";
 import {SOURCE_ID_RE} from "../shared/engine/sources.js";
-import {addCombatants, isRunning, newSidekick, readInit, setInits, EMPTY_INITIATIVE, MAX_COMBATANTS, MAX_REMOVED} from "../shared/initiative.js";
+import {addCombatants, isRunning, newSidekick, readInit, setInits, EMPTY_INITIATIVE, MAX_COMBATANTS, MAX_REMOVED, MAX_USED_NAMES} from "../shared/initiative.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
 import {registerNotes} from "./notes.js";
 import {registerClocks} from "./clocks.js";
@@ -949,7 +949,7 @@ export function registerApi (router, deps) {
 	// --- Initiative
 	const validateInitiative = (body, party) => {
 		if (!body || typeof body !== "object" || !Array.isArray(body.combatants) || body.combatants.length > MAX_COMBATANTS) throw new HttpError(400, "invalid", "Invalid initiative state");
-		const out = {round: Math.max(1, Math.min(999, Math.trunc(Number(body.round) || 1))), turn: 0, started: isRunning(body), version: (party.initiative?.version || 0) + 1, combatants: [], waiting: [], removed: []};
+		const out = {round: Math.max(1, Math.min(999, Math.trunc(Number(body.round) || 1))), turn: 0, started: isRunning(body), version: (party.initiative?.version || 0) + 1, combatants: [], waiting: [], removed: [], usedNames: []};
 		const number = (value, min, max) => (value == null || value === "" ? null : Math.max(min, Math.min(max, Math.trunc(Number(value) || 0))));
 		const characters = new Set();
 		const read = (c, later = false) => {
@@ -1003,6 +1003,7 @@ export function registerApi (router, deps) {
 		for (const c of out.started && Array.isArray(body.removed) ? body.removed.slice(-MAX_REMOVED) : []) {
 			if (c && typeof c === "object" && isId(c.id) && !present.has(c.id)) out.removed.push({id: c.id, name: strField(c.name, 80, "name", {required: true}), hidden: Boolean(c.hidden), defeated: Boolean(c.defeated)});
 		}
+		if (Array.isArray(body.usedNames)) out.usedNames = [...new Set(body.usedNames.slice(-MAX_USED_NAMES).map(x => strField(x, 80, "name", {required: true})))];
 		out.turn = Math.max(0, Math.min(out.combatants.length - 1, Math.trunc(Number(body.turn) || 0)));
 		return out;
 	};

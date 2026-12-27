@@ -2,7 +2,7 @@
 // are in the session storage: they stay over a reload, end with the tab, and belong to one user and one party. Another
 // script of this origin can write there too, so everything that comes back is built again field by field.
 import {LIMITS} from "../../../shared/character.js";
-import {MAX_COMBATANTS, MAX_REMOVED} from "../../../shared/initiative.js";
+import {MAX_COMBATANTS, MAX_REMOVED, MAX_USED_NAMES} from "../../../shared/initiative.js";
 import {IMAGE_PATH_RE} from "../../../shared/util.js";
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -55,6 +55,10 @@ function readList (init) {
 	need(out.combatants.every(c => c.kind));
 	if (init.waiting !== undefined) out.waiting = figures(init.waiting);
 	if (init.removed !== undefined) out.removed = list(init.removed, MAX_REMOVED).map(c => fields(c, REMOVED));
+	if (init.usedNames !== undefined) out.usedNames = list(init.usedNames, MAX_USED_NAMES).map(x => {
+		need(text(80)(x));
+		return x;
+	});
 	return out;
 }
 
