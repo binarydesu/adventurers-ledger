@@ -1824,6 +1824,7 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .side-parties__list > label > span { min-width: 0; }
 .side-spells { margin-top: 12px; }
 .side-spells > p { margin: 4px 0 6px; }
+.side-spells__more { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .side-spells__row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 3px 0; border-top: 1px solid var(--c-border-row); }
 .side-spells__row > ul { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 0; }
 .side-spells__row > ul > li.side-spell { display: flex; align-items: center; gap: 2px; padding: 0; border: 0; min-width: 0; }

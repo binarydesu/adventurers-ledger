@@ -6,7 +6,7 @@ import {useT} from "../i18n/index.js";
 import {Modal} from "./ui.jsx";
 import {Entries} from "./Entries.jsx";
 import {NpcChanges} from "./NpcChanges.jsx";
-import {averageRoll, MAX_SIDEKICK_LEVEL} from "@shared/sidekick-data.js";
+import {averageRoll, MAX_SIDEKICK_LEVEL, missingSpells} from "@shared/sidekick-data.js";
 import {averageLevel, changedValues, isTooStrong, sidekickClass, sidekickClasses, takeBack, takeSteps} from "@shared/sidekick.js";
 import {textsWithNumbers} from "@shared/npc-numbers.js";
 import {ABILITIES, abilityMod, displayName, fmtMod} from "@shared/util.js";
@@ -31,7 +31,7 @@ function changeRows (t, before, after) {
 		if (id === "slots") return v.map((n, i) => t("side.slots", {n, level: i + 1})).join(", ") || "–";
 		return id.startsWith("attack:") ? attack(v) : String(v).replace(/^-/, "−");
 	};
-	return changedValues(before, after).map(r => ({id: r.id, label: label(r), from: text(r.id, r.from), to: text(r.id, r.to), note: r.own ? t("side.row.own") : ["cantrips", "spells"].includes(r.id) && r.to > r.from ? t("side.row.choose") : undefined}));
+	return changedValues(before, after).map(r => ({id: r.id, label: label(r), from: text(r.id, r.from), to: text(r.id, r.to), note: r.own ? t("side.row.own") : ["cantrips", "spells"].includes(r.id) && r.to > r.from && missingSpells(after)[r.id] > 0 ? t("side.row.choose") : undefined}));
 }
 
 /** The free texts whose numbers can need a change: only when a value that they can come from changes. */
@@ -54,8 +54,8 @@ function AttackScores ({attacks, answers, onChange}) {
 	</div>;
 }
 
-/** One level: its features, the roll for the hit points and the choices. */
-function Level ({step, answers, onChange, hpError}) {
+/** One level: its features, the roll for the hit points and the choices. `spells` are the ones that a new role brings. */
+function Level ({step, spells, answers, onChange, hpError}) {
 	const t = useT();
 	const uid = useId();
 	const nameOf = (d, x) => (["saves", "scores", "ability"].includes(d.kind) ? t(`ability.${x}`) : d.kind === "option" || d.kind === "role" ? x : displayName(x));
@@ -72,7 +72,7 @@ function Level ({step, answers, onChange, hpError}) {
 			</select>)}</div>
 			{d.kind === "scores" && d.count > 1 ? <span className="hint">{t("side.scoresHint")}</span> : null}
 			{d.kind === "ability" ? <span className="hint">{t("side.abilityHint")}</span> : null}
-			{role ? <span className="hint">{t("side.role", {text: role.text})}</span> : null}
+			{role ? <span className="hint">{t("side.role", {text: role.text})}{spells?.length ? ` ${t("side.role.spells", {names: spells.map(s => s.name).join(", ")})}` : ""}</span> : null}
 			{chosen ? <div className="small side-option"><Entries entries={chosen.entries} /></div> : null}
 		</div>;
 	};
@@ -156,7 +156,7 @@ export function SidekickDialog ({npc, party, back = false, busy = false, onApply
 				{twice ? <p className="small">{t("side.twice", {trait: twice.name})}</p> : null}
 				{steps[0]?.notes.length ? <div className="small side-notes"><Entries entries={steps[0].notes} /></div> : null}
 			</>}
-			{steps.map(step => <Level key={step.level} step={step} answers={levels[step.level] || {}} hpError={wrongHp(step)} onChange={x => setLevels(now => ({...now, [step.level]: x}))} />)}
+			{steps.map(step => <Level key={step.level} step={step} spells={result.npc.sidekick?.spells.slice(npc.sidekick?.spells.length || 0)} answers={levels[step.level] || {}} hpError={wrongHp(step)} onChange={x => setLevels(now => ({...now, [step.level]: x}))} />)}
 			<AttackScores attacks={back ? result?.attacks || [] : steps.flatMap(s => s.attacks)} answers={attacks} onChange={setAttacks} />
 		</div>
 		<section className="side-changes" aria-label={t("side.changes")}>

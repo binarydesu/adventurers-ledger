@@ -5,8 +5,9 @@ import assert from "node:assert/strict";
 import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
 import {createIndex} from "../../shared/engine/data-index.js";
+import {missingSpells} from "../../shared/sidekick-data.js";
 import {npcFromStat, npcStat} from "../../shared/npc.js";
-import {levelPlan, sidekickClass, sidekickClasses, takeBack, takeSteps} from "../../shared/sidekick.js";
+import {levelPlan, recommendedSpells, sidekickClass, sidekickClasses, takeBack, takeSteps} from "../../shared/sidekick.js";
 
 const dir = process.env.FIVETOOLS_DIR;
 const opts = {skip: dir ? false : "FIVETOOLS_DIR is not set"};
@@ -49,5 +50,16 @@ test("a weak monster gets twenty levels of each class and gives them back", opts
 			while (now.sidekick) now = takeBack(now).npc;
 			assert.deepEqual(JSON.parse(plain(now)), JSON.parse(plain(npc)), npc.name);
 		}
+	}
+});
+
+test("each role of a class that casts spells brings its recommended spells in both rules versions", opts, () => {
+	const caster = sidekickClasses(idx).map(c => sidekickClass(idx, c.key)).find(c => levelPlan(idx, c, 1).cast);
+	const role = levelPlan(idx, caster, 1).decisions.find(d => d.kind === "role");
+	assert.equal(role.from.length, 3);
+	for (const name of role.from) for (const [ruleset, source] of [["2014", "PHB"], ["2024", "XPHB"]]) {
+		const {npc} = takeSteps({...weak[0], ruleset}, {idx, cls: caster, to: 1, answers: {levels: {1: {[role.id]: [name]}}}});
+		assert.deepEqual([missingSpells(npc), npc.sidekick.spells.map(s => s.source)], [{cantrips: 0, spells: 0}, [source, source, source]], name);
+		assert.deepEqual(recommendedSpells(idx, npc), []);
 	}
 });
