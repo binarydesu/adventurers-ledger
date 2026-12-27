@@ -1,0 +1,20 @@
+// A bonus that rolls, with what the active effects add to it: "+5+1d4" with Bless, or "+5" and a mark for advantage.
+import {useT} from "../i18n/index.js";
+import {Bonus} from "./ui.jsx";
+import {fmtMod} from "@shared/util.js";
+import {shownEffects} from "@shared/engine/roll-mods.js";
+
+/** The bonus as a text, for a label. */
+export function rollBonusText (value, mods, tags) {
+	const {dice} = shownEffects(mods, tags);
+	return `${fmtMod(value)}${fmtMod(dice)}`;
+}
+
+/** `mods` are the rollMods of the sheet, and `tags` says what the roll is, as in adjustRoll. */
+export function RollBonus ({value, mods, tags}) {
+	const t = useT();
+	const {dice, mode, names} = shownEffects(mods, tags);
+	if (!names.length) return <Bonus value={value} />;
+	const title = mode ? `${t(`sheet.rollMode.${mode}`)}: ${names.join(", ")}` : names.join(", ");
+	return <span title={title}><Bonus value={dice ? `${fmtMod(value)}${dice}` : value} />{mode ? <span className={`roll-mark roll-mark--${mode}`} role="img" aria-label={title}>{mode === "advantage" ? "▲" : "▼"}</span> : null}</span>;
+}

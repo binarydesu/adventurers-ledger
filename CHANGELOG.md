@@ -8,6 +8,7 @@
 - The starting equipment uses the tool that you chose before, and does not ask for it again.
 - You can discard a character that you just make.
 - The box "Actions" has the weapons, the spells and the features of a turn in one list.
+- Effects of well-known spells such as Bless and Guidance go on with one click, and the values show them.
 - When you look at a class in the list, the bar at the bottom has the button to select it.
 - The DM opens the stat block of a monster in the initiative.
 - The DM rolls in secret, and can show a roll to the players later.
@@ -32,6 +33,9 @@
 
 **Added**
 
+- "+ Effect" in the box "Actions" offers ready-made effects of well-known spells: Bane, Bless, Crusader's Mantle, Divine Favor, Foresight, Gift of Alacrity, Guidance, Holy Aura, Longstrider, Pass without Trace, Resistance, Shield and Shield of Faith. It shows only spells that your data has, with the numbers of the 2014 or the 2024 rules. Guidance of the 2024 rules asks for the skill.
+- After "Cast", such a spell has the button "Put it on me". This effect ends with your concentration. An effect of another character ends with "✕" or with a rest.
+- To-hit values, spell attacks, saves, skills and the initiative show the die of an active effect, for example "+5+1d4". A small arrow marks advantage or disadvantage from an effect.
 - The guided steps have the button "Discard". It deletes the new character. The button is there until you open the sheet for the first time.
 - A filter for numbers is a bar with two handles and two fields, as on 5etools. Items have it for the price, the weight, the armor class and the range. Spells have it for the duration. Monsters have it for all their numbers.
 - In the equipment shop, the bar for the price is above the list. The button "Up to my money" shows only what you can pay.
@@ -72,6 +76,7 @@
 
 **Changed**
 
+- The box "Effects" is gone. The effects that are on stand in the box "Actions", and "✕" ends one. Your own effects are in the dialog of "+ Effect", where you also make, change and remove them.
 - The box "Attacks" is now a part of the box "Actions". Each group (action, bonus action, reaction) has its weapons, its spells and its features, with the to-hit value or the save, the damage and the range in the same columns. Spells that cost an action are in the list too. The other spells are buttons in one line. A cantrip rolls with one click. A spell with a level opens "Cast".
 - The box "Actions" shows the spell slots, the pact slots or the spell points, as on the tab "Spells". The first standard actions show at once, and the rare ones after a click. "Edit" can also hide weapons and spells. A group with many spells has buttons for the spell levels.
 - A spell of an item shows the save DC or the attack bonus that the text of the item names.

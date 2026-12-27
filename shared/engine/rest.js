@@ -4,6 +4,7 @@ import {newState, validateState} from "../character.js";
 import {setConcentration} from "./concentration.js";
 import {newDayCounters, restCounters, usesLeft} from "./counters.js";
 import {setPoints, spentPoints} from "./spell-points.js";
+import {endEffectsAtRest} from "./spell-effects.js";
 
 /** The new days in a rest of each kind: how many can come, and whether they usually do. `rests` is the variant of the party. */
 const NEW_DAYS = {
@@ -54,6 +55,7 @@ export function restState (char, sheet, kind, {hitDice = [], newDay = false, reg
 	// An effect ends at the rest that its player chose. A long rest also ends what a short rest ends.
 	const ends = new Set((sheet.effects || []).filter(e => e.until === kind || (e.until && kind === "long")).map(e => e.id));
 	s.activeEffects = s.activeEffects.filter(id => !ends.has(id));
+	endEffectsAtRest(s, kind);
 	if (newDay) newDayCounters(s, sheet.resources, regained, Number(newDay));
 	if (kind === "short") {
 		for (const {die, total} of hitDice) {
@@ -116,6 +118,7 @@ export function restChanges (before, after, sheet) {
 	if (a.exhaustion !== b.exhaustion) out.push({kind: "exhaustion", from: a.exhaustion, to: b.exhaustion});
 	if (a.concentration && !b.concentration) out.push({kind: "concentration", spell: a.concentration});
 	for (const e of sheet.effects || []) if (a.activeEffects.includes(e.id) && !b.activeEffects.includes(e.id)) out.push({kind: "effect", name: e.name});
+	for (const e of sheet.spellEffects || []) if (a.spellEffects?.[e.key] && !b.spellEffects?.[e.key]) out.push({kind: "effect", name: e.name});
 	if (a.wildShape && !b.wildShape) out.push({kind: "wildShape", name: a.wildShape.name || ""});
 	if ((a.deathSaves.success || a.deathSaves.fail) && !b.deathSaves.success && !b.deathSaves.fail) out.push({kind: "deathSaves"});
 	return out;

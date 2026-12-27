@@ -4,11 +4,13 @@ import {useState} from "react";
 import {useT} from "../i18n/index.js";
 import {Modal} from "./ui.jsx";
 import {Entries} from "./Entries.jsx";
-import {spellLevelLabel, spellTime, isConcentration, fmtMod} from "../lib/format.js";
+import {spellLevelLabel, spellTime, isConcentration} from "../lib/format.js";
 import {displayName} from "@shared/util.js";
 import {d20Expr} from "@shared/dice.js";
 import {applyCast, castChoices, defaultChoice, spellRolls} from "@shared/engine/casting.js";
 import {newState} from "@shared/character.js";
+import {PutOnMe} from "./Effects.jsx";
+import {RollBonus} from "./RollBonus.jsx";
 
 /**
  * What the "Cast" buttons of a sheet need: `open(row, block)` opens the dialog for a row of the spell list, and
@@ -105,9 +107,10 @@ export function CastDialog ({cast, char, sheet, idx, setState, roll, modeOf, onC
 			</div>
 			{saves && row.dc != null ? <p><b>{t("cast.save", {dc: row.dc, ability: saves})}</b></p> : null}
 			{attack || rolls.length ? <div className="cast-rolls">
-				{attack ? <button type="button" className="btn" onClick={e => make(t("cast.attack"), {expression: d20Expr(row.attackDice ?? row.attack), kind: "attack", tags: ["spellAttack"], mode: modeOf(e)})}>{t("cast.attack")} <b>{fmtMod(row.attackDice ?? row.attack)}</b></button> : null}
+				{attack ? <button type="button" className="btn" onClick={e => make(t("cast.attack"), {expression: d20Expr(row.attackDice ?? row.attack), kind: "attack", tags: ["spellAttack"], mode: modeOf(e)})}>{t("cast.attack")} <b><RollBonus value={row.attackDice ?? row.attack} mods={sheet.rollMods} tags={["spellAttack"]} /></b></button> : null}
 				{rolls.map((r, i) => <button key={i} type="button" className="btn" onClick={() => make(rollName(t, r), {expression: r.expression, kind: r.kind === "damage" ? "damage" : "other"})}>{rollName(t, r)} <b>{r.expression}</b></button>)}
 			</div> : <p className="muted">{t("cast.noDice")}</p>}
+			{done.kind === "dice" ? null : <PutOnMe spellKey={row.key} name={spell.name} sheet={sheet} setState={setState} />}
 			{either ? <p className="small" data-testid="cast-either">{t("cast.either")}</p> : null}
 			{rolls.some(r => r.missingAbility) ? <p className="small">{t("cast.addAbility")}</p> : null}
 			{results.length ? <ul className="cast-results" aria-live="polite">

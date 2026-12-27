@@ -110,6 +110,21 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await dialog.getByRole("button", {name: "Close"}).first().click();
 		await expect(dialog).toHaveCount(0);
 	}
+	// The effects: the dialog, the form for an own one, and the line in the box "Actions".
+	await page.getByRole("tab", {name: "Main"}).click();
+	await page.getByTestId("effects").getByRole("button", {name: "+ Effect"}).click();
+	const effects = page.getByRole("dialog");
+	await expect(effects.getByRole("button", {name: "Add Guidance"})).toBeVisible();
+	await check("effects dialog");
+	await effects.getByRole("button", {name: "Add Bless"}).click();
+	await page.getByTestId("effects").getByRole("button", {name: "+ Effect"}).click();
+	await effects.getByRole("button", {name: "New effect"}).click();
+	await effects.getByLabel("Name").fill(`Blessing ${LONG}`);
+	await effects.getByLabel("Change 1: what").selectOption("passive.perception");
+	await check("new effect dialog");
+	await effects.getByRole("button", {name: "Save"}).click();
+	await expect(page.getByTestId("effects")).toContainText(`Blessing ${LONG}`);
+	await check("sheet with effects");
 	// An item with a roll table, before and after a roll.
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await page.getByRole("button", {name: `Staff ${LONG}`, exact: true}).first().click();

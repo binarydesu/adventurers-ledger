@@ -122,6 +122,8 @@ export function fixtureFiles () {
 		// Enough first-level spells for the filter list (more than 12 options).
 		...Array.from({length: 10}, (_, i) => spell(`Practice Spell ${String.fromCharCode(65 + i)}`, 1, "CDEAVITN"[i % 8], i % 3 === 0 ? {meta: {ritual: true}} : {})),
 		...priestSpells.map(([name, level, school, extra]) => spell(name, level, school, {classes: {fromClassList: [{name: "Priest", source: "TST"}]}, ...extra})),
+		// Names of the ready-made effects (SPELL_EFFECTS in curated.js), with made-up texts. No class has them.
+		...["Bless", "Guidance"].map((name, i) => spell(name, i ? 0 : 1, "A", {source: "XPHB", duration: [{type: "timed", duration: {type: "minute", amount: 1}, concentration: true}], classes: {}})),
 	]};
 	files["items-base.json"] = {
 		baseitem: [

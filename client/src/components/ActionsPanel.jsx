@@ -8,6 +8,7 @@ import {spellLevelLabel} from "../lib/format.js";
 import {ClassDice, FeatureRow, MoreSpells, SpellRow, WeaponRow, originGroup} from "./ActionRows.jsx";
 import {Icon} from "./ui.jsx";
 import {CastDialog, useCast} from "./CastDialog.jsx";
+import {EffectLine} from "./Effects.jsx";
 import {SlotLine} from "./SpellSlots.jsx";
 import {ACTION_TYPES, actionItems, addAction, attackRows, featureId, hideAction, showAction, spellValues, splitStandard} from "@shared/engine/actions.js";
 import {TURN_ACTIONS} from "@shared/used-actions.js";
@@ -136,7 +137,7 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 	const manyClasses = sheet.spellcasting.classes.length > 1;
 	const spellProps = {
 		columns,
-		rowProps: row => ({...state, manyClasses, resources: resourcesOf(row), onCast: cast && (() => cast(row)), roll, modeOf, showEnd, hide: hideButton(row)}),
+		rowProps: row => ({...state, manyClasses, resources: resourcesOf(row), onCast: cast && (() => cast(row)), roll, modeOf, mods: sheet.rollMods, showEnd, hide: hideButton(row)}),
 		moreProps: {state: char.state, manyClasses, resourcesOf, onCast: cast, onHide: edit ? row => update(hideAction(char, row)) : null},
 	};
 	return <div className="panel actions-panel">
@@ -145,6 +146,7 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 		</div>
 		<div className="panel__body">
 			{turn ? <UsedActions turn={turn} /> : null}
+			<EffectLine char={char} sheet={sheet} idx={idx} update={update} setState={state.setState} />
 			<SlotLine casting={sheet.spellcasting} {...state} />
 			{edit ? <p className="small muted actions-panel__note">{t("sheet.actions.note")}</p> : null}
 			{rows.length || weapons.rows.length ? null : <p className="small muted">{t(update ? "sheet.actions.noneEdit" : "sheet.actions.none")}</p>}

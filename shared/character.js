@@ -14,6 +14,7 @@ import {MAX_XP} from "./leveling.js";
 import {EFFECT_DICE_RE, isRollTarget} from "./engine/roll-mods.js";
 import {MORE_ABILITIES} from "./engine/more-abilities.js";
 import {PROFICIENCY_ROLL_RE} from "./engine/proficiency.js";
+import {cleanSpellEffects} from "./engine/spell-effects.js";
 
 export const SCHEMA_VERSION = 1;
 
@@ -562,6 +563,9 @@ export function validateState (s, owner = null) {
 			out.companionHp[k] = {current: v.current == null ? null : int(v.current, 0, 9999, `state.companionHp.${k}.current`), temp: int(v.temp ?? 0, 0, 9999, `state.companionHp.${k}.temp`)};
 		}
 	}
+	// The spells that are on the character, such as Bless (shared/engine/spell-effects.js). Only a character with one gets the field.
+	const spellEffects = cleanSpellEffects(st.spellEffects, out.concentration);
+	if (spellEffects) out.spellEffects = spellEffects;
 	out.wildShape = validateWildShape(st.wildShape);
 	out.concentrationChecks = validateConcentrationChecks(st.concentrationChecks, out.concentration);
 	return out;

@@ -3,6 +3,7 @@
 // one place and the hit points follow. All functions change the play state that they get.
 
 import {damageWildShape} from "./companions.js";
+import {endOwnEffects} from "./spell-effects.js";
 
 /** Open checks that a character keeps. An older one drops out. */
 export const CHECK_LIMIT = 5;
@@ -94,8 +95,9 @@ export function mergeHits (s) {
 	s.concentrationChecks = [{...last, damage, before: open[0].before}];
 }
 
-/** Start or end the concentration. The open saves belonged to the old one. */
+/** Start or end the concentration. The open saves and the own effects belonged to the old one. */
 export function setConcentration (s, spell) {
 	s.concentration = spell;
 	s.concentrationChecks = [];
+	endOwnEffects(s);
 }
