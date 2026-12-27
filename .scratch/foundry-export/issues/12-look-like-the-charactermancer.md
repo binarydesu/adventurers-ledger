@@ -1,6 +1,6 @@
 # An exported character looks bare in Foundry (M)
 
-**Status:** ready-for-human
+**Status:** done
 
 **Category:** enhancement
 
@@ -49,3 +49,15 @@ Steps for the person, with Foundry v14, `dnd5e` 6.1 and Plutonium:
 8. Run the macro again. Nothing changes.
 9. Export the actor from Foundry and load the file in the app. The character is the same.
 10. If all steps pass, set the status to `done` and correct "Open points" in `docs/FOUNDRY.md`.
+
+2026-12-27, test in Foundry 14.371 with `dnd5e` 6.1.2 and Plutonium 2.21.0, one world for each rules version:
+
+- Steps 1 to 9 passed with 17 characters. A script made the import and compared the values. A player without the rights
+  of the DM ran the macro and chose the character in the dialog.
+- The test found these mistakes, and they are corrected:
+  - All skills used Dexterity, because the file did not name the ability of a skill.
+  - Half the proficiency bonus, auras and own modifiers were not in the skills and saves.
+  - Foundry did not know a proficiency with only some weapons.
+  - A worn thing of the type "loot" lost "equipped" and "attuned".
+  - The macro gave a bag, a tinderbox and clothes the state "equipped", and left a rage turned on.
+- Not tested: homebrew, the pictures that Plutonium loads from the internet, and Foundry v13.

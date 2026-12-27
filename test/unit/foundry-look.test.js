@@ -118,7 +118,7 @@ test("export: each item says what it is in the data", () => {
 const clone = v => JSON.parse(JSON.stringify(v));
 
 /** Run the macro in a stand-in for Foundry and Plutonium. `make(ref)` gives the item of Plutonium, or null. */
-async function runMacro (data, make, {module = true, actors = null, choice = null, versions = []} = {}) {
+async function runMacro (data, make, {module = true, actors = null, choice = null, versions = [], rules = "modern"} = {}) {
 	const log = {messages: [], saved: null, asked: null, temp: true};
 	const actorOf = (d, id) => ({
 		id, name: d.name, type: d.type, isOwner: true, items: d.items, toObject: () => clone(d),
@@ -139,7 +139,7 @@ async function runMacro (data, make, {module = true, actors = null, choice = nul
 		}}),
 	};
 	const env = {
-		game: {modules: new Map(module ? [["plutonium", {active: true, api: {importer}}]] : []), actors: list},
+		game: {settings: {get: () => rules}, modules: new Map(module ? [["plutonium", {active: true, api: {importer}}]] : []), actors: list},
 		ui: {notifications: Object.fromEntries(["info", "warn", "error"].map(kind => [kind, text => { log.messages.push([kind, text]); return {update () {}}; }]))},
 		foundry: {applications: {api: {DialogV2: {prompt: async o => { log.asked = o.content; return choice; }}}}},
 		// Like Plutonium, it does not know the versions of an entry by their names.
@@ -185,7 +185,7 @@ test("macro: an effect does not count a total of the file again", async () => {
 	const change = key => ({key, value: "1"});
 	const effect = (keys, more = {}) => ({_id: keys.join(), changes: keys.map(change), transfer: true, disabled: false, ...more});
 	const effects = [
-		effect(["system.attributes.ac.bonus"]), effect(["system.attributes.movement.walk", "flags.dnd5e.reliableTalent"]), effect(["system.bonuses.abilities.save"]),
+		effect(["system.attributes.ac.bonus"]), effect(["system.attributes.movement.walk", "flags.dnd5e.reliableTalent"]), effect(["system.bonuses.mwak.damage"]),
 		effect(["system.attributes.ac.bonus"], {transfer: false}), effect(["system.attributes.hp.max"], {type: "enchantment"}),
 		{_id: "v14", transfer: true, disabled: false, system: {changes: [change("system.abilities.str.value"), change("system.traits.dr.value")]}}, effect([]),
 	];
@@ -195,6 +195,66 @@ test("macro: an effect does not count a total of the file again", async () => {
 	assert.deepEqual(got[1].changes.map(c => c.key), ["flags.dnd5e.reliableTalent"]);
 	assert.deepEqual([got[3], got[4]], [effects[3], effects[4]]);
 	assert.deepEqual(got[5].system.changes.map(c => c.key), ["system.traits.dr.value"]);
+});
+
+test("macro: a state for a time starts turned off, and advantage stays", async () => {
+	const on = async (key, more = {}, rules = "modern") => {
+		const {activities, ...rest} = more;
+		const item = theirs("class", {activities}, {effects: [{_id: "e", transfer: true, disabled: false, changes: key ? [{key, value: "1"}] : [], ...rest}]});
+		return !(await runMacro(file(wizard()), ref => (ref.prop === "class" ? item : null), {rules})).saved.data.items.find(i => i.type === "class").effects[0].disabled;
+	};
+	assert.equal(await on("system.traits.dr.value"), true);
+	assert.equal(await on("system.traits.dr.value", {duration: {value: 10, units: "rounds"}}), false);
+	assert.equal(await on("system.traits.dr.value", {duration: {value: null, units: "seconds"}}), true);
+	assert.equal(await on(null, {statuses: ["dodging"], activities: {a: {effects: [{_id: "e"}]}}}), false);
+	assert.equal(await on("system.traits.dr.value", {activities: {a: {effects: [{_id: "other"}]}}}), true);
+	for (const key of ["system.attributes.init.roll.mode", "flags.dnd5e.initiativeAdv", "system.abilities.dex.save.roll.mode", "system.skills.ath.roll.mode", "system.attributes.concentration.bonuses.save"]) assert.equal(await on(key), true, key);
+	for (const key of ["system.attributes.init.bonus", "system.bonuses.abilities.save", "system.rolls.ability.check.bonus", "system.skills.ath.bonuses.check", "system.abilities.dex.save.roll.bonus", "flags.dnd5e.jackOfAllTrades"]) assert.equal(await on(key), false, key);
+	assert.deepEqual([await on("flags.dnd5e.remarkableAthlete"), await on("flags.dnd5e.remarkableAthlete", {}, "legacy")], [true, false]);
+});
+
+test("macro: a bag of both keeps its values, and nothing that the sheet does not wear is worn", async () => {
+	const data = file(wizard());
+	const sword = data.items.find(i => i.name === "Longsword");
+	const run = async (mine, other) => {
+		const copy = clone(data);
+		Object.assign(copy.items.find(i => i._id === sword._id), mine);
+		return (await runMacro(copy, ref => (ref.prop === "item" ? other : null))).saved.data.items.find(i => i._id === sword._id).system;
+	};
+	const bag = await run({type: "container", system: {...sword.system, equipped: false, quantity: 3, container: "b", capacity: {weight: {value: 30}}}}, theirs("container", {equipped: true, quantity: 1, container: null, capacity: {}}));
+	assert.deepEqual([bag.equipped, bag.quantity, bag.container, bag.capacity.weight.value], [false, 3, "b", 30]);
+	const {equipped, ...loot} = sword.system;
+	assert.equal(equipped, true);
+	assert.equal((await run({type: "loot", system: loot}, theirs("equipment", {equipped: true}))).equipped, false);
+});
+
+test("export: the skills and saves of Foundry have the totals of the sheet", () => {
+	const mods = [{id: "m1", target: "skill.arcana", value: 3, label: "x"}, {id: "m2", target: "save.dex", value: -2, label: "y"}];
+	for (const [customModifiers, exhaustion] of [[[], 0], [mods, 0], [mods, 2]]) {
+		const plain = wizard();
+		const char = validateCharacter({...plain, customModifiers, state: {...plain.state, exhaustion}});
+		const {sheet} = evaluate(char, idx);
+		const {abilities, skills} = file(char).system;
+		const mod = ab => Math.floor((abilities[ab].value - 10) / 2);
+		for (const [key, skill] of Object.entries({arc: "arcana", ath: "athletics", prc: "perception", ste: "stealth"})) {
+			const {value, ability, bonuses} = skills[key];
+			assert.equal(ability, sheet.skills[skill].ability);
+			assert.equal(mod(ability) + value * sheet.pb + Number(bonuses?.check ?? 0) - 2 * exhaustion, sheet.skills[skill].total, `${skill} ${exhaustion}`);
+		}
+		for (const ab of ["str", "dex", "int"]) assert.equal(mod(ab) + abilities[ab].proficient * sheet.pb + Number(abilities[ab].bonuses?.save ?? 0) - 2 * exhaustion, sheet.saves[ab].total, `${ab} ${exhaustion}`);
+	}
+});
+
+test("export: a weapon says that the character is proficient when Foundry cannot know it", async () => {
+	const {idx: own} = await fixtureIndex();
+	const swordOf = proficiencies => {
+		own.classes.get("wizard|tst").startingProficiencies.weaponProficiencies = [proficiencies];
+		const char = wizard();
+		return exportFoundryActor(char, evaluate(char, own), own).items.find(i => i.name === "Longsword").system.proficient;
+	};
+	assert.equal(swordOf({simple: true}), null);
+	assert.equal(swordOf({simple: true, "longsword|tst": true}), 1);
+	assert.equal(swordOf({simple: true, martial: true}), null);
 });
 
 test("macro: a bag stays a bag, and a thing with charges never becomes loot", async () => {
@@ -241,4 +301,14 @@ test("macro: a version of an entry comes from the entry that has it", async () =
 	};
 	assert.equal(await look(["Gift; Blue", "Gift; Red"]), "Gift; Red true");
 	assert.equal(await look([]), "Gift false");
+});
+
+test("export: a thing that the character wears is no loot, because Foundry forgets it there", () => {
+	const typeOf = entry => {
+		const char = validateCharacter({...wizard(), inventory: [{id: "x1", ref: "test pack|tst", qty: 1, equipped: false, attuned: false, notes: null, ...entry}]});
+		const item = file(char).items.find(i => i.flags[FOUNDRY_FLAG].ref === "test pack|tst");
+		return [item.type, item.system.equipped];
+	};
+	assert.deepEqual(typeOf({}), ["loot", false]);
+	assert.deepEqual(typeOf({equipped: true}), ["equipment", true]);
 });

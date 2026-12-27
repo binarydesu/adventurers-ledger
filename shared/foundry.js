@@ -52,7 +52,7 @@ const DAMAGE_TRAITS = new Set(["acid", "bludgeoning", "cold", "fire", "force", "
 const CONDITION_TRAITS = new Set(["blinded", "charmed", "deafened", "diseased", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"]);
 const SENSE_KEYS = new Set(["darkvision", "blindsight", "tremorsense", "truesight"]);
 /** The equipment types of the dnd5e system for items with charges. */
-const CHARGED_TYPES = Object.freeze({__proto__: null, WD: "wand", RD: "rod", RG: "ring"});
+const WORN_TYPES = Object.freeze({__proto__: null, WD: "wand", RD: "rod", RG: "ring"});
 const CASTER_PROGRESSION = Object.freeze({__proto__: null, "full": "full", "1/2": "half", "1/3": "third", "artificer": "artificer", "pact": "pact"});
 
 export const FOUNDRY_LIMITS = Object.freeze({fileBytes: 8 * 1024 * 1024, items: 800, descriptionChars: 8000, featureChars: 12000, features: 300});
@@ -326,7 +326,10 @@ export function exportFoundryActor (char, result, idx, {website = null} = {}) {
 		} else if (item.weapon || ["M", "R"].includes(code)) {
 			const props = propertyCodes(item).map(p => WEAPON_PROP[p]).filter(Boolean);
 			const range = String(item.range || "").split("/").map(Number);
-			add("weapon", label, {...physical, type: {value: `${item.weaponCategory === "martial" ? "martial" : "simple"}${code === "R" ? "R" : "M"}`, baseItem: slug(item._baseKey ? item._baseKey.split("|")[0] : item.name)}, properties: [...new Set([...props, ...magic])], mastery: Array.isArray(item.mastery) && item.mastery[0] ? lc(String(item.mastery[0]).split("|")[0]) : "", range: {value: Number.isFinite(range[0]) && range[0] > 0 ? range[0] : null, long: Number.isFinite(range[1]) && range[1] > 0 ? range[1] : null, units: "ft"}}, flags, img, `item|${entry.id}`);
+			// Foundry knows the proficiency with all simple or all martial weapons, but not one with some of them.
+			const category = item.weaponCategory === "martial" ? "martial" : "simple";
+			const proficient = place?.proficient && !sheet.proficiencies.weapons.includes(category) ? 1 : null;
+			add("weapon", label, {...physical, proficient, type: {value: `${category}${code === "R" ? "R" : "M"}`, baseItem: slug(item._baseKey ? item._baseKey.split("|")[0] : item.name)}, properties: [...new Set([...props, ...magic])], mastery: Array.isArray(item.mastery) && item.mastery[0] ? lc(String(item.mastery[0]).split("|")[0]) : "", range: {value: Number.isFinite(range[0]) && range[0] > 0 ? range[0] : null, long: Number.isFinite(range[1]) && range[1] > 0 ? range[1] : null, units: "ft"}}, flags, img, `item|${entry.id}`);
 		} else if (isArmor(item) || isShield(item)) {
 			const kind = isShield(item) ? "shield" : {LA: "light", MA: "medium", HA: "heavy"}[code];
 			add("equipment", label, {...physical, type: {value: kind, baseItem: slug(item.name)}, armor: {value: Number(item.ac) || 0, dex: kind === "medium" ? 2 : kind === "heavy" ? 0 : null}, strength: Number(item.strength) || null, properties: [...(item.stealth ? ["stealthDisadvantage"] : []), ...magic]}, flags, img, `item|${entry.id}`);
@@ -334,9 +337,9 @@ export function exportFoundryActor (char, result, idx, {website = null} = {}) {
 			add("tool", label, {...physical, type: {value: {GS: "game", AT: "art", INS: "music", T: ""}[code], baseItem: ""}, properties: magic}, flags, img, `item|${entry.id}`);
 		} else if (["P", "SC", "A", "AF"].includes(code)) {
 			add("consumable", label, {...physical, type: {value: {P: "potion", SC: "scroll", A: "ammo", AF: "ammo"}[code], subtype: ""}, properties: magic}, flags, img, `item|${entry.id}`);
-		} else if (charges) {
-			// Foundry has no uses for the type "loot".
-			add("equipment", label, {...physical, type: {value: CHARGED_TYPES[code] || (item.wondrous ? "wondrous" : "trinket"), baseItem: ""}, properties: magic}, flags, img, `item|${entry.id}`);
+		} else if (charges || entry.equipped || entry.attuned || item.reqAttune || item.wondrous) {
+			// Foundry has no uses for the type "loot". It also forgets there whether the character wears the item.
+			add("equipment", label, {...physical, type: {value: WORN_TYPES[code] || (item.wondrous ? "wondrous" : "trinket"), baseItem: ""}, properties: magic}, flags, img, `item|${entry.id}`);
 		} else {
 			add("loot", label, {...physical, type: {value: "gear", subtype: ""}, properties: magic}, flags, img, `item|${entry.id}`);
 		}
@@ -352,12 +355,22 @@ export function exportFoundryActor (char, result, idx, {website = null} = {}) {
 	// Ability scores, skills, saving throws
 	const abilities = {};
 	// Foundry calls Honor and Sanity "hon" and "san" too. A world without its own setting for them leaves them out.
-	for (const ab of abilitiesOf(sheet)) abilities[ab] = {value: sheet.scores[ab], proficient: sheet.saves[ab]?.prof ? 1 : 0};
+	// What the total of the sheet has more than Foundry computes, such as half the proficiency bonus or an aura. Foundry
+	// 6 takes the exhaustion of the 2024 rules off by itself.
+	const tired = ruleset === "2024" ? 2 * sheet.exhaustion : 0;
+	const rest = (total, ability, times) => (Number.isFinite(total) ? total + tired - (sheet.mod[ability] || 0) - times * sheet.pb : 0);
+	for (const ab of abilitiesOf(sheet)) {
+		const save = sheet.saves[ab];
+		const more = rest(save?.total, ab, save?.prof ? 1 : 0);
+		abilities[ab] = {value: sheet.scores[ab], proficient: save?.prof ? 1 : 0, ...(more ? {bonuses: {save: String(more)}} : {})};
+	}
 	const skills = {};
-	// Foundry has no place for the skills of homebrew.
+	// Foundry has no place for the skills of homebrew. It takes Dexterity for a skill without an ability.
 	for (const [sk, ability] of Object.entries(SKILLS)) {
 		const own = sheet.skills[sk];
-		skills[SKILL_KEYS[sk]] = {value: Math.min(2, Math.max(0, Number(own?.prof) || 0)), ...(own && own.ability !== ability ? {ability: own.ability} : {})};
+		const value = Math.min(2, Math.max(0, Number(own?.prof) || 0));
+		const more = rest(own?.total, own?.ability, value);
+		skills[SKILL_KEYS[sk]] = {value, ability: own?.ability || ability, ...(more ? {bonuses: {check: String(more)}} : {})};
 	}
 
 	// Foundry 6 also takes 10 feet off for worn armor that needs more Strength. The speeds of the sheet have this already,
@@ -376,7 +389,7 @@ export function exportFoundryActor (char, result, idx, {website = null} = {}) {
 	const movement = {units: "ft", ...(walk === null ? {} : {walk})};
 	for (const k of ["burrow", "climb", "fly", "swim"]) if (Number(speeds[k]) > 0) movement[k] = Number(speeds[k]);
 	// Foundry adds the Dexterity modifier, and it takes exhaustion of the 2024 rules off. The bonus has all the rest.
-	const initBonus = sheet.initiative - sheet.mod.dex + (ruleset === "2024" ? 2 * sheet.exhaustion : 0);
+	const initBonus = sheet.initiative - sheet.mod.dex + tired;
 	const senses = {units: "ft", special: ""};
 	for (const [k, v] of Object.entries(sheet.senses)) if (SENSE_KEYS.has(k) && Number(v) > 0) senses[k] = Number(v);
 
