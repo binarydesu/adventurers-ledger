@@ -324,6 +324,11 @@ test("party: the monsters that the DM removed are only for the DM, and only duri
 	assert.doesNotMatch(JSON.stringify((await bob.req("GET", url)).data), /Scout|removed/);
 	assert.equal((await save({started: true, combatants: [], removed: [{id: "scout000001", name: "x".repeat(81)}]})).status, 400);
 	assert.deepEqual((await save({started: false, combatants: [goblin], removed})).data.initiative.removed, []);
+	// The names of these monsters, for the numbers of the next ones.
+	assert.deepEqual((await save({started: true, combatants: [goblin], usedNames: ["Scout", "Scout 2", "Scout"]})).data.initiative.usedNames, ["Scout", "Scout 2"]);
+	assert.doesNotMatch(JSON.stringify((await bob.req("GET", url)).data), /Scout|usedNames/);
+	for (const bad of [[5], [""], ["x".repeat(81)]]) assert.equal((await save({started: true, combatants: [], usedNames: bad})).status, 400);
+	assert.deepEqual((await save({started: true, combatants: [goblin], usedNames: "Scout"})).data.initiative.usedNames, []);
 });
 
 test("party: only the DM calls the group to a rest or a new level", async () => {

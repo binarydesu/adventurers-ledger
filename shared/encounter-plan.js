@@ -23,6 +23,36 @@ function list (v, max, what) {
 /** What a monster of an encounter is: its key in the data, or the id of an NPC of the DM. */
 export const monsterId = m => m.npcId || m.key;
 
+/** The round in which a row of monsters is there. */
+const roundOf = m => m.arrives || 1;
+
+/** One row of the planner. The same monster can have a row for each round. */
+export const rowId = m => `${monsterId(m)}|${roundOf(m)}`;
+
+/** The rows after the split of one: half of its monsters arrive in the next round that has no row of this monster yet. */
+export function splitRow (monsters, id) {
+	const row = monsters.find(m => rowId(m) === id);
+	if (!row || row.count < 2 || monsters.length >= ENCOUNTER_LIMITS.monsters) return monsters;
+	const free = Array.from({length: ENCOUNTER_LIMITS.arrives - 1}, (_, i) => i + 2).filter(n => !monsters.some(m => rowId(m) === `${monsterId(row)}|${n}`));
+	const arrives = free.find(n => n > roundOf(row)) ?? free.at(-1);
+	const part = Math.floor(row.count / 2);
+	return monsters.flatMap(m => (m === row ? [{...row, count: row.count - part}, {...row, count: part, arrives}] : [m]));
+}
+
+/**
+ * The rows after one of them gets another round (undefined for the start). Two rows of a monster with the same round
+ * become one. Null when this one would have too many monsters.
+ */
+export function moveRow (monsters, id, arrives) {
+	const row = monsters.find(m => rowId(m) === id);
+	if (!row) return monsters;
+	const {arrives: old, ...rest} = row;
+	const moved = {...rest, ...(arrives ? {arrives} : {})};
+	const other = monsters.find(m => m !== row && rowId(m) === rowId(moved));
+	if (other && other.count + row.count > ENCOUNTER_LIMITS.count) return null;
+	return monsters.filter(m => m !== other).map(m => (m === row ? {...moved, count: row.count + (other?.count || 0)} : m));
+}
+
 /**
  * A monster of an encounter, or an NPC with `npcId` in the place of the key. The name and the rating stay readable when the
  * data loses the monster, or when the DM deletes the NPC.
@@ -44,7 +74,7 @@ function parseMonster (m, isId) {
 export function parseEncounter (input, {id, version, isId}) {
 	if (!isObj(input)) throw new TreasuryError("an encounter must be an object");
 	const monsters = list(input.monsters, ENCOUNTER_LIMITS.monsters, "monsters").map(m => parseMonster(m, isId));
-	if (new Set(monsters.map(monsterId)).size !== monsters.length) throw new TreasuryError("a monster stands in an encounter once, with its number");
+	if (new Set(monsters.map(rowId)).size !== monsters.length) throw new TreasuryError("a monster stands in an encounter once for each round, with its number");
 	const note = input.note ?? "";
 	if (typeof note !== "string" || note.length > ENCOUNTER_LIMITS.note || NOTE_BAD_RE.test(note)) throw new TreasuryError(`a note must have at most ${ENCOUNTER_LIMITS.note} characters`);
 	const absent = [...new Set(list(input.absent, 60, "absent characters"))];
@@ -71,11 +101,11 @@ export function keepNpc (encounters, npcId, {name, cr}) {
 	};
 	let changed = false;
 	const list = encounters.map(x => {
-		const old = x.monsters.find(m => m.npcId === npcId);
-		const now = old && last(old);
-		if (!old || (old.name === now.name && old.cr === cr)) return x;
+		// The NPC can have more than one row.
+		const monsters = x.monsters.map(m => (m.npcId === npcId ? {...m, ...last(m)} : m));
+		if (monsters.every((m, i) => m.name === x.monsters[i].name && m.cr === x.monsters[i].cr)) return x;
 		changed = true;
-		return {...x, version: x.version + 1, monsters: x.monsters.map(m => (m === old ? {...m, ...now} : m))};
+		return {...x, version: x.version + 1, monsters};
 	});
 	return changed ? list : null;
 }

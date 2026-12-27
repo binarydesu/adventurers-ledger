@@ -474,7 +474,7 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 	const waiting = [{id: "w".repeat(8) + "wait", kind: "npc", name: "Reserve", init: null, initBonus: 1, conditions: [], hidden: false, note: null, hpMax: 9, hp: 5, ac: 12, monsterKey: "test goblin|tst", token: null, arrives: 3, told: true},
 		{id: "w".repeat(8) + "npc1", kind: "npc", name: "Mira", init: 4, initBonus: 3, conditions: [], hidden: false, note: null, hpMax: 9, hp: 5, ac: 12, monsterKey: null, npcId: "n".repeat(12), playersName: "Hooded figure", revealed: true, token: null, arrives: 4}];
 	const removed = [{id: "r".repeat(8) + "gone", name: "Scout", hidden: true, defeated: false}];
-	doc.initiative = {round: 2, turn: 0, started: true, combatants: [], waiting, removed};
+	doc.initiative = {round: 2, turn: 0, started: true, combatants: [], waiting, removed, usedNames: ["Scout", "Scout 2"]};
 	doc.playersAddItems = false;
 	const leveling = {mode: "xp", averageHp: true, multiclass: false, steps: Array.from({length: 20}, (_, i) => i * 100)};
 	doc.leveling = leveling;
@@ -503,6 +503,7 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 	assert.deepEqual(back.clocks, clocks, "the clocks are back");
 	assert.deepEqual(back.initiative.waiting, waiting, "the monsters that arrive later are back");
 	assert.deepEqual(back.initiative.removed, removed, "the removed monsters of the fight are back");
+	assert.deepEqual(back.initiative.usedNames, ["Scout", "Scout 2"], "the numbers of the fight are back");
 	assert.equal(back.playersAddItems, false, "the switch is back");
 	assert.deepEqual([back.leveling, back.members[0].level], [leveling, 4], "the rule for the levels is back");
 

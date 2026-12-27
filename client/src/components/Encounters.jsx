@@ -16,8 +16,8 @@ import {useTokens} from "./Token.jsx";
 import {BrowserFavorites} from "./FavoritesPanel.jsx";
 import {LootGenerator} from "./LootGenerator.jsx";
 import {assess, carriesTreasure, suggestEncounters, suggestionPool, xpTable, DIFFICULTIES, SHAPES} from "@shared/engine/encounter.js";
-import {ENCOUNTER_LIMITS, fighters, monsterId} from "@shared/encounter-plan.js";
-import {addCombatants, addWaiting, monsterFields, newMonsters, newPlayer, newSidekick, npcFields, waitingOf, MAX_COMBATANTS} from "@shared/initiative.js";
+import {ENCOUNTER_LIMITS, fighters, monsterId, moveRow, rowId, splitRow} from "@shared/encounter-plan.js";
+import {addCombatants, addWaiting, monsterFields, newMonsters, newPlayer, newSidekick, npcFields, numbersOf, waitingOf, MAX_COMBATANTS} from "@shared/initiative.js";
 import {newItemId} from "@shared/engine/item-id.js";
 import {rollDice, d20Expr} from "@shared/dice.js";
 import {crToNumber} from "@shared/util.js";
@@ -50,7 +50,7 @@ function Scale ({result, ruleset, t}) {
 	</div>;
 }
 
-/** The round in which a monster arrives. An empty field and round 1 mean that it is there from the start. */
+/** The round in which a monster arrives. An empty field and round 1 mean that it is there from the start. `onSave` returns false when it cannot be this round. */
 function ArrivalField ({value, name, onSave, t}) {
 	const [text, setText] = useState(String(value ?? ""));
 	useEffect(() => setText(String(value ?? "")), [value]);
@@ -58,7 +58,7 @@ function ArrivalField ({value, name, onSave, t}) {
 		const n = Math.trunc(Number(text));
 		const next = text.trim() && n > 1 ? Math.min(ENCOUNTER_LIMITS.arrives, n) : undefined;
 		setText(String(next ?? ""));
-		if (next !== value) onSave(next);
+		if (next !== value && onSave(next) === false) setText(String(value ?? ""));
 	};
 	return <input type="number" inputMode="numeric" min={1} max={ENCOUNTER_LIMITS.arrives} placeholder="1" value={text} aria-label={t("enc.arrivesOf", {name})} title={t("enc.arrivesHelp")}
 		onChange={e => setText(e.target.value)} onBlur={save} onKeyDown={e => e.key === "Enter" && save()} />;
@@ -163,14 +163,22 @@ function withFacts (m, byKey, npcs) {
 	return npc ? {...m, npc, name: npc.name, cr: npc.cr, legendary: npc.legendary} : {...m, deleted: Boolean(npcs)};
 }
 
+/** One entry for each kind of monster, with the number of all its rows. */
+function kindsOf (monsters) {
+	const kinds = new Map();
+	for (const m of monsters) kinds.set(monsterId(m), {...m, count: m.count + (kinds.get(monsterId(m))?.count || 0)});
+	return kinds;
+}
+
 /** The dialog with all monsters and the NPCs of the DM. It stays open, so that several kinds can be added one after another. */
 function AddMonsters ({encounter, monsters, npcs, onAdd, onClose, t}) {
+	const kinds = useMemo(() => kindsOf(monsters), [monsters]);
 	const marksFor = useCallback(m => {
-		const have = monsters.find(x => monsterId(x) === m.k);
+		const have = kinds.get(m.k);
 		return have ? <span className="pill pill--ok">{have.count}×</span> : null;
-	}, [monsters]);
+	}, [kinds]);
 	return <Modal title={t("enc.addTitle", {name: encounter.name})} onClose={onClose} variant="picker" footer={<>
-		<div className="picker__chosen small">{monsters.length ? monsters.map(m => `${m.count}× ${m.name}`).join(", ") : <span className="muted">{t("enc.noMonsters")}</span>}</div>
+		<div className="picker__chosen small">{monsters.length ? [...kinds.values()].map(m => `${m.count}× ${m.name}`).join(", ") : <span className="muted">{t("enc.noMonsters")}</span>}</div>
 		<button type="button" className="btn btn-primary" onClick={onClose}>{t("common.done")}</button>
 	</>}>
 		<BrowserFavorites storeKey="ledger.monsterFavorites"><MonsterBrowser favorites="monster" forDm npcs={npcs} marksFor={marksFor} action={{label: () => `+ ${t("common.add")}`, onClick: r => onAdd(r.entry)}} /></BrowserFavorites>
@@ -248,9 +256,26 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop}) {
 	const addMonster = (id, m) => {
 		const now = latest.current.find(x => x.id === id);
 		if (now && !now.monsters.some(x => monsterId(x) === m.k) && now.monsters.length >= ENCOUNTER_LIMITS.monsters) return toast(t("enc.full", {n: ENCOUNTER_LIMITS.monsters}), "error");
-		save(id, x => ({monsters: x.monsters.some(y => monsterId(y) === m.k) ? x.monsters.map(y => (monsterId(y) === m.k ? {...y, count: Math.min(ENCOUNTER_LIMITS.count, y.count + 1)} : y)) : [...x.monsters, asRow(m)]}));
+		save(id, x => {
+			const old = x.monsters.find(y => monsterId(y) === m.k);
+			return {monsters: old ? x.monsters.map(y => (y === old ? {...y, count: Math.min(ENCOUNTER_LIMITS.count, y.count + 1)} : y)) : [...x.monsters, asRow(m)]};
+		});
 	};
-	const setCount = (id, key, by) => save(id, x => ({monsters: x.monsters.map(m => (monsterId(m) === key ? {...m, count: Math.max(1, Math.min(ENCOUNTER_LIMITS.count, m.count + by))} : m))}));
+	const setCount = (id, row, by) => save(id, x => ({monsters: x.monsters.map(m => (rowId(m) === row ? {...m, count: Math.max(1, Math.min(ENCOUNTER_LIMITS.count, m.count + by))} : m))}));
+
+	const split = (encounter, row) => {
+		if (encounter.monsters.length >= ENCOUNTER_LIMITS.monsters) return toast(t("enc.full", {n: ENCOUNTER_LIMITS.monsters}), "error");
+		save(encounter.id, x => ({monsters: splitRow(x.monsters, row)}));
+	};
+	/** Give a row another round. False when the row of this round has no room for its monsters. */
+	const setArrival = (encounter, row, arrives) => {
+		if (!moveRow(encounter.monsters, row, arrives)) {
+			toast(t("enc.roundFull", {n: ENCOUNTER_LIMITS.count}), "error");
+			return false;
+		}
+		save(encounter.id, x => ({monsters: moveRow(x.monsters, row, arrives) || x.monsters}));
+		return true;
+	};
 
 	/** Put the characters and the monsters on the initiative list, next to what is there. */
 	const toInitiative = async encounter => {
@@ -262,7 +287,9 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop}) {
 		try {
 			const found = new Map((await get(`/api/data/monsters?${encounter.monsters.filter(m => m.key).map(m => `k=${encodeURIComponent(m.key)}`).join("&")}`)).results.map(m => [m.k, m]));
 			const own = encounter.monsters.some(m => m.npcId) ? new Map((await get("/api/npcs")).npcs.map(x => [x.id, x])) : null;
-			const monsters = encounter.monsters.map(m => withFacts(m, found, own)).filter(m => !m.deleted);
+			// The monsters of the start get the first numbers, so that the players do not see a gap for those that arrive later.
+			const monsters = encounter.monsters.map(m => withFacts(m, found, own)).filter(m => !m.deleted).sort((a, b) => (a.arrives || 1) - (b.arrives || 1));
+			const kinds = kindsOf(monsters);
 			let {initiative} = await get(url);
 			// A player can send a value at the same moment. Then the server refuses, and the next try starts from its list.
 			for (let tries = 0; tries < 4; tries++) {
@@ -273,7 +300,7 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop}) {
 				const later = [];
 				const everybody = [...initiative.combatants, ...waitingOf(initiative)];
 				for (const m of monsters) {
-					const made = newMonsters([...everybody, ...added, ...later], m.name, m.count, m.npc ? npcFields(m.npc) : monsterFields(m.entry || {k: m.key}), {group, roll, newId: newItemId});
+					const made = newMonsters([...numbersOf(initiative), ...added, ...later], m.name, m.count, m.npc ? npcFields(m.npc) : monsterFields(m.entry || {k: m.key}), {group, roll, newId: newItemId, more: kinds.get(monsterId(m)).count > 1});
 					if (m.arrives) later.push(...made.map(c => ({...c, arrives: m.arrives})));
 					else added.push(...made);
 				}
@@ -309,26 +336,33 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop}) {
 
 	/** The name of a monster. It opens the stat block when there is one. */
 	const monsterName = m => (m.entry || m.npc ? <button type="button" className="rd__ref" onClick={() => setReading({k: m.key, npcId: m.npcId, name: m.name})}>{m.name}</button> : m.name);
-	const monsterTable = (encounter, monsters) => <table className="table loot-cols enc-monsters">
+	const monsterTable = (encounter, monsters) => {
+		const rows = m => monsters.filter(x => monsterId(x) === monsterId(m));
+		return <table className="table loot-cols enc-monsters">
 		<colgroup><col /><col className="enc-monsters__cr" /><col className="enc-monsters__xp" /><col className="enc-monsters__arrives" /><col className="enc-monsters__count" /></colgroup>
 		<thead><tr><th>{t("enc.monster")}</th><th className="enc-monsters__cr">{t("enc.crHead")}</th><th className="enc-monsters__xp">{t("enc.xpHead")}</th><th className="enc-monsters__arrives">{t("enc.arrives")}</th><th className="enc-monsters__count">{t("treasury.itemQty")}</th></tr></thead>
 		<tbody>{monsters.map(m => {
 			const xp = xpTable(tables)(m.cr);
-			const id = monsterId(m);
-			return <tr key={id}>
+			const id = rowId(m);
+			const same = rows(m);
+			const name = same.length > 1 ? t("enc.wave", {name: m.name, n: m.arrives || 1}) : m.name; // the labels of two rows must differ
+			// The key does not have the round, so that a field keeps the focus after a new round.
+			return <tr key={`${monsterId(m)}|${same.indexOf(m)}`}>
 				<td><span className="with-token">{tokenOf(m.npc?.token)}<span>{monsterName(m)} {m.npcId ? <span className="pill">{t("npc.one")}</span> : m.entry ? null : <span className="small muted">{t("enc.gone")}</span>} {m.deleted ? <span className="pill pill--warn">{t("enc.deleted")}</span> : null}</span></span></td>
 				<td className="enc-monsters__cr">{m.cr ?? "–"}</td>
 				<td className="enc-monsters__xp">{xp == null ? "–" : (xp * m.count).toLocaleString()}</td>
-				<td className="enc-monsters__arrives"><ArrivalField value={m.arrives} name={m.name} onSave={arrives => save(encounter.id, x => ({monsters: x.monsters.map(y => (monsterId(y) === id ? {...y, arrives} : y))}))} t={t} /></td>
+				<td className="enc-monsters__arrives"><span className="enc-arrives"><ArrivalField value={m.arrives} name={name} onSave={arrives => setArrival(encounter, id, arrives)} t={t} />
+					<button type="button" className="btn btn-xs" aria-label={t("enc.splitOf", {name})} title={t(m.count < 2 ? "enc.splitOne" : "enc.splitHelp")} disabled={m.count < 2} onClick={() => split(encounter, id)}>{t("enc.split")}</button></span></td>
 				<td className="enc-monsters__count"><span className="enc-count">
-					<button type="button" className="btn btn-xs" aria-label={t("enc.fewer", {name: m.name})} disabled={m.count <= 1} onClick={() => setCount(encounter.id, id, -1)}>−</button>
+					<button type="button" className="btn btn-xs" aria-label={t("enc.fewer", {name})} disabled={m.count <= 1} onClick={() => setCount(encounter.id, id, -1)}>−</button>
 					<b>{m.count}</b>
-					<button type="button" className="btn btn-xs" aria-label={t("enc.more", {name: m.name})} disabled={m.count >= ENCOUNTER_LIMITS.count} onClick={() => setCount(encounter.id, id, 1)}>+</button>
-					<button type="button" className="plain-btn" aria-label={t("enc.remove", {name: m.name})} onClick={() => save(encounter.id, x => ({monsters: x.monsters.filter(y => monsterId(y) !== id)}))}>✕</button>
+					<button type="button" className="btn btn-xs" aria-label={t("enc.more", {name})} disabled={m.count >= ENCOUNTER_LIMITS.count} onClick={() => setCount(encounter.id, id, 1)}>+</button>
+					<button type="button" className="plain-btn" aria-label={t("enc.remove", {name})} onClick={() => save(encounter.id, x => ({monsters: x.monsters.filter(y => rowId(y) !== id)}))}>✕</button>
 				</span></td>
 			</tr>;
 		})}</tbody>
 	</table>;
+	};
 
 	const card = encounter => {
 		const shown = open[encounter.id] ?? list.length === 1;
@@ -353,7 +387,7 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop}) {
 				<Group encounter={encounter} party={party} sidekicks={sidekicks} save={change => save(encounter.id, change)} t={t} />
 				<Difficulty result={result} later={monsters.reduce((n, m) => n + (m.arrives ? m.count : 0), 0)} ruleset={party.ruleset} t={t} />
 				{monsters.length ? monsterTable(encounter, monsters) : null}
-				{gone.length ? <p className="small muted">{t("enc.deletedHint", {names: gone.map(m => m.name).join(", ")})}</p> : null}
+				{gone.length ? <p className="small muted">{t("enc.deletedHint", {names: [...kindsOf(gone).values()].map(m => m.name).join(", ")})}</p> : null}
 				<div className="row wrap enc__buttons">
 					<button type="button" className="btn btn-sm" onClick={() => setAdding(encounter.id)}>+ {t("enc.addMonster")}</button>
 					{canSuggest ? <button type="button" className="btn btn-sm" aria-expanded={suggest} onClick={() => setSuggesting({...suggesting, [encounter.id]: !suggest})}>{t("enc.suggest")}</button> : null}

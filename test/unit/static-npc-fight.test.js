@@ -42,14 +42,14 @@ test("the player at the table gets no id, no stat block and no note of an NPC in
 	const {gm, made, row, raw, view, save, sent, base} = await withNpc(t);
 	await gm.api("POST", `${base}/encounters`, {name: "Ambush", monsters: [{npcId: made.id, name: row.name, cr: null, count: 1}]});
 	const [first, second, third] = add(row, 3);
-	const {saved, live} = await save({started: true, combatants: [first], waiting: [{...second, name: "Reserve", arrives: 5}], removed: [{id: third.id, name: "Gone"}]});
+	const {saved, live} = await save({started: true, combatants: [first], waiting: [{...second, name: "Reserve", arrives: 5}], removed: [{id: third.id, name: "Gone"}], usedNames: ["Mira the Mole 3", "Left early"]});
 	assert.deepEqual([saved.combatants[0].npcId, saved.waiting[0].npcId, saved.combatants[0].hp], [made.id, made.id, 22]);
 	for (const list of [live, (await view()).initiative, (await raw.ask("GET", `${base}/initiative`)).body?.initiative].filter(Boolean)) assert.deepEqual(list.combatants.map(c => [c.name, "npcId" in c, "ac" in c]), [["Mira the Mole 1", false, false]]);
 	for (const path of [`/api/npcs/${made.id}`, `/api/npcs/${made.id}/encounters`, `${base}/encounters`]) assert.ok((await raw.ask("GET", path)).status >= 400, path);
 	for (const part of ["", "/log", "/notes", "/clocks", "/treasury"]) await view(part);
 	const text = sent();
 	assert.ok(text.includes("Mira the Mole 1"), "the test sees what the table sends");
-	for (const secret of [made.id, "npcId", "murderer", "Secret stab", "Reserve", "Gone", "Ambush"]) assert.ok(!text.includes(secret), secret);
+	for (const secret of [made.id, "npcId", "murderer", "Secret stab", "Reserve", "Gone", "Ambush", "usedNames", "Mole 3", "Left early"]) assert.ok(!text.includes(secret), secret);
 });
 
 test("the player at the table gets the real name only after the click of the DM", async t => {

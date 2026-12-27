@@ -63,7 +63,8 @@ test("the undo knows the waiting monsters", () => {
 		return undoStep({before, after}, {...change(after), version: 2});
 	};
 	for (const step of [i => joinWaiting(i, ["x", "y"]), i => removeWaiting(i, ["x"]), i => patchWaiting(i, ["x"], {arrives: 9}), endFight, i => ({...i, combatants: [], waiting: []})]) {
-		assert.deepEqual({...back(step), version: 1}, before);
+		const {usedNames = [], ...rest} = back(step);
+		assert.deepEqual([{...rest, version: 1}, usedNames], [before, []]);
 	}
 	const after = back(i => stepTurn(i, 1), i => patchWaiting(i, ["x"], {told: true}));
 	assert.equal(after.waiting[0].told, true, "what came later stays");

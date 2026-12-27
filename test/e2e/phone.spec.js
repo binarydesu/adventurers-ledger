@@ -1,7 +1,7 @@
 // The pages of the server edition on a phone. See test/phone-pages.mjs. It runs after flows.spec.js on the same server, and
 // it also runs alone.
 import {test, expect} from "@playwright/test";
-import {BREW, LONG, WIDTHS, openPhone, walkPages} from "../phone-pages.mjs";
+import {BREW, LONG, WIDTHS, openPhone, walkOffline, walkPages} from "../phone-pages.mjs";
 
 const headers = {"X-Requested-With": "ledger"};
 const account = {username: "gamemaster", password: "correct horse battery staple"};
@@ -29,6 +29,7 @@ for (const width of WIDTHS) {
 			await check(where);
 		}
 		await walkPages(page, check, "/");
+		await walkOffline(page, check);
 		await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers});
 		await done();
 	});
