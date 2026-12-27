@@ -214,17 +214,26 @@ export function PartyPage ({id, view}) {
 	const [npcsAt, setNpcsAt] = useState(0); // goes up with each change of the NPCs
 	// A live update or a response may arrive late: only a newer version replaces the shown one.
 	const showTreasury = useCallback(next => setTreasury(cur => (cur && next.version < cur.version ? cur : next)), []);
-	const heard = useRef(0); // the number of live events about the fight, so that a late answer does not replace a newer one
+	// Live events that arrive while an answer is on its way go on top of it, because the answer can be older.
+	const loads = useRef(new Set());
+	const live = useCallback(apply => {
+		for (const late of loads.current) late.push(apply);
+		apply();
+	}, []);
 	const load = useCallback(async () => {
-		const before = heard.current;
+		const late = [];
+		loads.current.add(late);
 		try {
 			const [p, l, tr, i] = await Promise.all(["", "/log", "/treasury", "/initiative"].map(part => get(`/api/parties/${id}${part}`)));
 			setParty(p.party);
 			setLog(l.log.slice().reverse());
 			setTreasury(tr.treasury);
-			if (heard.current === before) setFight(isRunning(i.initiative));
+			setFight(isRunning(i.initiative));
+			for (const apply of late) apply();
 		} catch (e) {
 			toast(e.message, "error");
+		} finally {
+			loads.current.delete(late);
 		}
 	}, [id, toast]);
 	useEffect(() => {
@@ -238,9 +247,9 @@ export function PartyPage ({id, view}) {
 	const clocks = useClocks(id);
 	const sidekicks = useSidekicks(id);
 	const connected = usePartyEvents(id, {
-		character: e => setParty(p => (p ? {...p, members: p.members.map(m => (m.characterId === e.id ? {...m, name: e.name, summary: e.summary, state: e.state, level: e.level ?? m.level, ...e.look} : m))} : p)),
+		character: e => live(() => setParty(p => (p ? {...p, members: p.members.map(m => (m.characterId === e.id ? {...m, name: e.name, summary: e.summary, state: e.state, level: e.level ?? m.level, ...e.look} : m))} : p))),
 		roll: e => {
-			setLog(l => withRoll(l, e, 200));
+			live(() => setLog(l => withRoll(l, e, 200)));
 			pushRoll(e, id);
 		},
 		party: e => {
@@ -249,10 +258,7 @@ export function PartyPage ({id, view}) {
 			else load();
 		},
 		treasury: showTreasury,
-		initiative: data => {
-			heard.current++;
-			setFight(isRunning(data));
-		},
+		initiative: data => live(() => setFight(isRunning(data))),
 	});
 	// Live events of the time without a connection are gone, so the page asks again when the connection is back.
 	const lost = useRef(false);

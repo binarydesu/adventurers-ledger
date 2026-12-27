@@ -1884,7 +1884,20 @@ test("proficiency dice: the sheet shows the die and rolls it, and the DM sees it
 		await expect(save).toContainText("+6");
 		await page.goto(`/#/party/${party.id}/settings`);
 		await page.getByLabel("Proficiency bonus", {exact: true}).selectOption({label: "Proficiency dice"});
+		// The page loads the party again. This answer has the old values and comes after the live event with the new ones.
+		const saved = page.waitForResponse(r => r.request().method() === "PATCH" && r.url().endsWith(`/api/characters/${character.id}`));
+		let held = 0;
+		await page.route(`**/api/parties/${party.id}`, async route => {
+			if (route.request().method() !== "GET") return route.continue();
+			const response = await route.fetch();
+			await saved;
+			await new Promise(done => setTimeout(done, 300));
+			await route.fulfill({response});
+			held++;
+		});
 		await page.getByRole("button", {name: "Save", exact: true}).click();
+		await expect.poll(() => held).toBeGreaterThan(0);
+		await page.unroute(`**/api/parties/${party.id}`);
 		// The DM gets the new values without a change of the player.
 		await page.goto(`/#/party/${party.id}`);
 		await expect(page.locator(".crew-stats")).toContainText("+2+1d6");
