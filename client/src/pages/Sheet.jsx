@@ -48,7 +48,7 @@ import {setScrollSpell} from "@shared/engine/scrolls.js";
 import {LIMITS, newState} from "@shared/character.js";
 import {hpSnapshot, noteHit, setConcentration} from "@shared/engine/concentration.js";
 import {useNarrow, usePhone} from "../lib/narrow.js";
-import {AbilityCards, HitDice, Inspiration, MoreMenu, SheetTabs, StatStrip} from "../components/SheetTop.jsx";
+import {AbilityCards, HitDice, Inspiration, MoreMenu, SheetTabs, StatStrip, acOf} from "../components/SheetTop.jsx";
 import {ConcentrationCheck} from "../components/ConcentrationCheck.jsx";
 import {RestDialog, restTime} from "../components/RestDialog.jsx";
 import {ModeList} from "../components/Modes.jsx";
@@ -675,7 +675,7 @@ export function SheetPage ({id}) {
 		<div className="sheet-head">
 			<PortraitPicker id={id} char={char} classes={sheet.classes.map(c => c.name).join(" / ")} species={sheet.species?.name} size={narrow ? 56 : 92} onChange={readOnly ? null : fields => update({...char, ...fields})} />
 			<div className="grow">
-				<div className="sheet-name-row"><div className="sheet-name">{char.name || "Unnamed"}</div>
+				<div className="sheet-name-row"><div className="sheet-name">{char.name || t("common.unnamed")}</div>
 					{C.unsaved ? <span className="small text-danger no-print" role="status">{t("common.notSaved")}</span> : C.saving ? <span className="small muted no-print">{t("common.saving")}</span> : null}</div>
 				<div className="muted">{[sheet.species?.name, sheet.classes.map(c => `${c.name} ${c.level}${c.subclass ? ` (${c.subclass.name})` : ""}`).join(" / "), sheet.background?.name].filter(Boolean).join(" · ")} <span className="pill">{char.ruleset}</span> {C.party ? <a className="pill" href={`#/party/${C.party.id}`}>{t("sheet.party", {name: C.party.name})}</a> : null}</div>
 				{leveling.level && (leveling.byXp || leveling.xp !== null) ? <XpLine leveling={leveling} onSet={!readOnly && leveling.ownXp ? xp => setState(s => {
@@ -759,7 +759,7 @@ export function SheetPage ({id}) {
 		<div className="sheet-grid">
 			{narrow ? cards : <SkillsPanel sheet={sheet} rollSkill={rollSkill} t={t}>{cards}</SkillsPanel>}
 			<div>
-				<SheetTabs tabs={tabs} tab={tab} onTab={setTab} narrow={narrow} vitals={vitals} ac={form?.ac ?? sheet.ac.value}
+				<SheetTabs tabs={tabs} tab={tab} onTab={setTab} narrow={narrow} vitals={vitals} ac={acOf(sheet, form)}
 					hp={formPool ? {cur: st.wildShape.hp, max: st.wildShape.hpMax} : {cur, max: sheet.hp.max, temp: st.hp.temp}} />
 				{tab === "skills" ? <SkillsPanel sheet={sheet} rollSkill={rollSkill} t={t} /> : null}
 				{tab === "main" ? <>

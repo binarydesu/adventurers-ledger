@@ -7,7 +7,7 @@ import {HttpError} from "../../server/http.js";
 import {Channel, fingerprintsOf, greetHost, randomCode} from "../../client/src/backend/static/channel.js";
 import {hmac, sha256} from "../../client/src/backend/static/sha256.js";
 import {parseInvite} from "../../client/src/backend/static/tables.js";
-import {FakeNet, change, create, fails, load, makeApp, table, until} from "../table-pair.mjs";
+import {FakeNet, change, create, fails, load, makeApp, olderTable, table, until} from "../table-pair.mjs";
 
 test("SHA-256 and HMAC agree with Node", () => {
 	for (const text of ["", "abc", "ä€😀", "x".repeat(55), "x".repeat(56), "x".repeat(64), "x".repeat(1000)]) {
@@ -467,4 +467,35 @@ test("two tabs of one browser: one has the table, both save", async t => {
 	assert.equal(first.host.state(party.id).state, "open");
 	await Promise.all(Array.from({length: 20}, (_, i) => (i % 2 ? first : second).api("POST", `/api/parties/${party.id}/rolls`, {expression: "1d6", label: String(i)})));
 	assert.equal((await first.api("GET", `/api/parties/${party.id}/log`)).log.length, 20);
+});
+
+test("the table of a DM with an older version takes everything that it knows, and the rest after its update", async t => {
+	const {gm, player, party, hero, invite} = await table(t);
+	const update = olderTable(gm);
+	const mode = d => ({...d, state: {...d.state, modes: {"armor model": "guardian"}}});
+	const hp = n => d => ({...d, state: {...d.state, hp: {...d.state.hp, current: n}}});
+	const there = async (id, what, check) => until(async () => check((await load(gm, id)).data.state), what);
+	await change(player, hero.id, mode);
+	await change(player, hero.id, hp(5));
+	await there(hero.id, "the hit points beside the new field", s => s.hp.current === 5);
+	assert.equal(player.tables.trouble(party.id), null);
+
+	// A character that has such a field already when it joins, and the DM changes it.
+	const other = await create(player, "Sam");
+	await change(player, other.id, mode);
+	await player.api("POST", "/api/parties/join", {code: invite, characterId: other.id});
+	await change(gm, other.id, hp(3));
+	await until(async () => (await load(player, other.id)).data.state.hp.current === 3, "the change of the DM");
+	assert.deepEqual((await load(player, other.id)).data.state.modes, {"armor model": "guardian"}, "the player keeps it");
+	assert.equal((await load(gm, other.id)).data.state.modes, undefined);
+
+	update();
+	await gm.api("POST", `/api/local/table/${party.id}`, {open: false});
+	await until(() => player.tables.state(party.id) === "offline", "the end of the connection");
+	await gm.api("POST", `/api/local/table/${party.id}`, {open: true});
+	await until(() => player.tables.state(party.id) === "online", "the connection", 9000);
+	for (const [id, n] of [[hero.id, 6], [other.id, 4]]) {
+		await change(player, id, hp(n));
+		await there(id, "the field that the table knows now", s => s.modes?.["armor model"] === "guardian");
+	}
 });

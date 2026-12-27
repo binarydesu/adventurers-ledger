@@ -8,7 +8,7 @@ export const MOVES = ["walk", "fly", "swim", "climb", "burrow"];
 const ENTRY_TYPES = new Set(["entries", "list", "table", "item", "itemSub", "inset", "insetReadaloud", "quote", "cell", "section"]);
 const ENTRY_KEYS = ["type", "name", "entries", "items", "entry", "caption", "colLabels", "rows", "style"];
 
-export const STAT_LIMITS = Object.freeze({entryChars: 20000, string: 3000, items: 60, depth: 6, sections: 30});
+export const STAT_LIMITS = Object.freeze({entryChars: 20000, string: 3000, items: 60, depth: 6, sections: 30, ac: 200, defense: 400});
 
 export const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 export const text = (v, max = 300) => (typeof v === "string" ? stripTags(v).replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -57,7 +57,7 @@ function typeText (type) {
 }
 
 /** Armor class: a number for the first entry, and the text of all entries. */
-function armorClass (ac) {
+export function armorClass (ac) {
 	if (!Array.isArray(ac) || !ac.length) return {value: null, text: ""};
 	let value = null;
 	const parts = [];
@@ -73,14 +73,14 @@ function armorClass (ac) {
 			} else if (typeof a.special === "string") parts.push(text(a.special, 80));
 		}
 	}
-	return {value: value == null ? null : Math.max(0, Math.min(99, value)), text: parts.join(", ").slice(0, 200)};
+	return {value: value == null ? null : Math.max(0, Math.min(99, value)), text: parts.join(", ")};
 }
 
 /**
  * Flatten a 5etools resist / immune / vulnerable list into one line. A note follows its types without a comma. A semicolon
  * stands beside a group with a note, as in the books. It shows for which types the note counts (`defenseList` in npc.js).
  */
-function damageText (list, depth = 0) {
+export function damageText (list, depth = 0) {
 	if (!Array.isArray(list) || depth > 3) return "";
 	const parts = [];
 	for (const x of list.slice(0, 30)) {
@@ -95,7 +95,7 @@ function damageText (list, depth = 0) {
 		}
 	}
 	const shown = parts.filter(([line]) => line);
-	return shown.map(([line, group], i) => (i ? `${group || shown[i - 1][1] ? ";" : ","} ${line}` : line)).join("").slice(0, 400);
+	return shown.map(([line, group], i) => (i ? `${group || shown[i - 1][1] ? ";" : ","} ${line}` : line)).join("");
 }
 
 /** The roll of a cell of a table: {exact} or {min, max}, with `pad` for a result such as "07". null for anything else. */
@@ -218,10 +218,10 @@ export function buildMonsterStat (m, k, {entryChars = STAT_LIMITS.entryChars} = 
 		senses: Array.isArray(m.senses) ? m.senses.filter(s => typeof s === "string").slice(0, 10).map(s => text(s, 200)).join(", ") : "",
 		passive: num(m.passive, 0, 99),
 		languages: Array.isArray(m.languages) ? m.languages.filter(s => typeof s === "string").slice(0, 15).map(s => text(s, 200)).join(", ") : "",
-		resist: damageText(m.resist),
-		immune: damageText(m.immune),
-		vulnerable: damageText(m.vulnerable),
-		conditionImmune: damageText(m.conditionImmune),
+		resist: damageText(m.resist).slice(0, STAT_LIMITS.defense),
+		immune: damageText(m.immune).slice(0, STAT_LIMITS.defense),
+		vulnerable: damageText(m.vulnerable).slice(0, STAT_LIMITS.defense),
+		conditionImmune: damageText(m.conditionImmune).slice(0, STAT_LIMITS.defense),
 		traits,
 		actions: cleanSection(m.action, budget),
 		bonus: cleanSection(m.bonus, budget),

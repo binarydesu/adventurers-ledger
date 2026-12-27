@@ -237,3 +237,14 @@ test("homebrew with special characters in the source id, or with many sources, i
 	}
 	for (const ids of [["Mock|Brew"], ["<b>"], ["Mock\"Brew"], ["Mock/Brew"], ["x".repeat(81)], many(51)]) assert.equal(checkBrews([brew(ids)]).problems.length, 1, ids[0]);
 });
+
+test("each file of the rules data comes with a question for the newest one", async () => {
+	const asked = [];
+	const loader = new FetchLoader("https://data.example/data/", {fetchFile: async (url, {method = "GET", cache}) => {
+		asked.push([url.split("/data/")[1], method, cache]);
+		return new Response("{}");
+	}});
+	await loader.loadJson("races.json");
+	await loader.look("races.json");
+	assert.deepEqual(asked, [["races.json", "GET", "no-cache"], ["races.json", "HEAD", "no-cache"]]);
+});

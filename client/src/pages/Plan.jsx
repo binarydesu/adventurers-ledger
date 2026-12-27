@@ -48,7 +48,7 @@ export function PlanPage ({id}) {
 		setChosen(top + 1);
 	};
 	const head = <>
-		<div className="row wrap"><h2 className="section-title grow">{t("plan.title", {name: char.name || "Unnamed"})}</h2>
+		<div className="row wrap"><h2 className="section-title grow">{t("plan.title", {name: char.name || t("common.unnamed")})}</h2>
 			{C.unsaved ? <span className="small text-danger" role="status">{t("common.notSaved")}</span> : C.saving ? <span className="small muted">{t("common.saving")}</span> : null}
 			<a className="btn btn-sm" href={`#/c/${id}/sheet`}>{t("builder.toSheet")}</a>
 		</div>

@@ -234,8 +234,8 @@ function damageOf (dice, mod, more) {
 }
 
 const SAVE = "(?:[Ss]aving [Tt]hrow|[Ss]ave)";
-const SAVE_DC = new RegExp(`(${SAVE}[^.{}]{0,20}|\\{@actSave \\w+\\},? *|[Ee]scape )\\{@dc (\\d+)\\}|\\{@dc (\\d+)\\}(?= (?:\\{@\\w+ )?(?:[A-Z][a-z]+,? (?:or )?)*${SAVE})`, "g");
-/** The entries with other save DCs. A DC of the rules or of a check stays. */
+const SAVE_DC = new RegExp(`(${SAVE}[^.{}]{0,20}|\\{@actSave \\w+\\},? *|[Ee]scape )\\{@dc (\\d+)\\}(?! plus\\b)|\\{@dc (\\d+)\\}(?= (?:\\{@\\w+ )?(?:[A-Z][a-z]+,? (?:or )?)*${SAVE})`, "g");
+/** The entries with other save DCs. A DC of the rules or of a check stays, and so does one that grows with something else: "DC 5 plus the damage". */
 function moveDc (node, more) {
 	if (typeof node === "string") return node.replace(SAVE_DC, (_, before = "", a, b) => `${before}{@dc ${Math.max(1, Number(a ?? b) + more)}}`);
 	if (Array.isArray(node)) return node.map(x => moveDc(x, more));
@@ -262,8 +262,10 @@ function move (npc, sidekick, level, sign) {
 		delete next.prof[kind][k];
 		next.own = next.own.filter(x => x !== `${kind}.${k}`);
 	};
+	// A value of the DM stays, from before the level or from later.
+	const dropSave = a => (next.own.includes(`save.${a}`) ? delete next.prof.save[a] : drop("save", a));
 	for (const [a, n] of Object.entries(level.scores || {})) next[a] = Math.max(0, npc[a] + sign * n);
-	for (const a of level.saves || []) sign > 0 ? next.prof.save[a] = 1 : drop("save", a);
+	for (const a of level.saves || []) sign > 0 ? next.prof.save[a] = 1 : dropSave(a);
 	for (const k of level.skills || []) {
 		if (sign > 0) [next.skill[k], next.prof.skill[k]] = ["+0", 1];
 		else drop("skill", k);

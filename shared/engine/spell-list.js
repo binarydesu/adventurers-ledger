@@ -97,7 +97,7 @@ export function parseAttachedSpells (attached) {
 	return {ability: ABILITIES.includes(attached.ability) ? attached.ability : null, spells};
 }
 
-const ITEM_SAVE = /\bsav(?:e|ing throws?)(?: DC)?(?: of)? ?\(?\{@dc (\d{1,2})\}/gi;
+const ITEM_SAVE = /\b(?:sav(?:e|ing throws?)(?: DC)?(?: of)? ?\(?|spell )\{@dc (\d{1,2})\}|\bsave DC (\d{1,2})\b/gi;
 const ITEM_ATTACK = /\{@hit (\d{1,2})\} to hit|\battack bonus of \{@hit (\d{1,2})\}/gi;
 const OWN_NUMBERS = /\byour (?:own )?(?:normal )?spell(?:casting ability| save DC| attack)/i;
 
@@ -112,7 +112,7 @@ export function itemSpellNumbers (entries) {
 	const walk = (node, depth) => {
 		if (typeof node === "string") {
 			const text = node.slice(0, 4000);
-			for (const m of text.matchAll(ITEM_SAVE)) found.save.add(Number(m[1]));
+			for (const m of text.matchAll(ITEM_SAVE)) found.save.add(Number(m[1] || m[2]));
 			for (const m of text.matchAll(ITEM_ATTACK)) found.attack.add(Number(m[1] || m[2]));
 			own = own || OWN_NUMBERS.test(text);
 		} else if (node && typeof node === "object" && depth < 8) for (const child of Object.values(node)) walk(child, depth + 1);

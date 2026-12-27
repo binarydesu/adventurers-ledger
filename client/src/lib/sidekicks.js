@@ -8,7 +8,7 @@ import {usePartyEvents} from "./live.js";
 const newer = (list, card) => list.map(x => (x.id === card.id && card.version >= x.version ? card : x));
 const withCard = (list, card) => (list.some(x => x.id === card.id) ? newer(list, card) : [...list, card].sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1)));
 
-/** `list` is null until the first answer. The changes return whether they worked. */
+/** `list` is null until the first answer. The changes return true, false without an answer, or null when the server refuses. */
 export function useSidekicks (partyId) {
 	const {toast} = useApp();
 	const base = `/api/parties/${partyId}/sidekicks`;
@@ -44,7 +44,7 @@ export function useSidekicks (partyId) {
 				return true;
 			} catch (e) {
 				toast(e.message, "error");
-				return false;
+				return !e.status || e.status >= 500 || e.status === 429 ? false : null;
 			}
 		};
 		return {

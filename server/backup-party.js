@@ -15,7 +15,7 @@ import {NPC_LIMITS} from "../shared/npc.js";
 import {readVariants} from "../shared/variants.js";
 import {LevelingError, parseLeveling} from "../shared/leveling.js";
 
-const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/;
+const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 
 /** What a party has besides its name, its rules, its members and its game: the part that a backup file and the trash keep. */
 export const PARTY_CONTENT = ["notes", "clocks", "treasury", "loot", "encounters", "sidekicks", "playersAddItems", "leveling", "variants"];
@@ -28,8 +28,9 @@ export function str (v, max, name, {required = false} = {}) {
 		if (required) throw bad(`${name} is required`);
 		return null;
 	}
-	if (typeof v !== "string" || v.length > max || CONTROL_CHARS_RE.test(v)) throw bad(`${name} is invalid`);
-	return v;
+	if (typeof v !== "string" || v.length > max) throw bad(`${name} is invalid`);
+	// A pasted name can have characters that nobody sees. They go, so that one name does not stop the whole restore.
+	return v.replace(CONTROL_CHARS_RE, c => (/\s/.test(c) ? " " : "")) || (required ? "?" : null);
 }
 
 const HISTORY_KEY_RE = /^[A-Za-z][A-Za-z0-9]{0,23}$/;

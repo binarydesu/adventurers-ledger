@@ -58,6 +58,18 @@ test("a wrong field has a message, and the preview keeps the stored value", () =
 	assert.deepEqual([npc.name, npc.str, npc.hp, npc.save, npc.own], [imp.name, 6, imp.hp, {dex: "+4"}, ["save.dex"]]);
 });
 
+test("a line that the stat block cuts is too long for the form", () => {
+	const line = (part, n) => Array.from({length: n}, (_, i) => `${part} ${i}`).join("; ");
+	const {npc, errors} = edit(imp, {ac: `15 (${Array(9).fill("a long name of an armor").join(", ")})`, resist: line("damage from a very long list of things", 12)});
+	assert.deepEqual(Object.keys(errors).sort(), ["ac", "resist"]);
+	assert.match(errors.ac, /at most 200 characters/);
+	assert.match(errors.resist, /at most 400 characters/);
+	assert.deepEqual([npc.ac, npc.resist], [imp.ac, imp.resist]);
+	const most = edit(imp, {resist: line("damage from a very long list of things", 9)});
+	assert.deepEqual([most.errors, npcForm(most.npc).resist], [{}, npcForm(most.npc).resist]);
+	assert.equal(npcStat(most.npc).resist.length < 400, true);
+});
+
 test("entries come, change and go", () => {
 	const {npc, errors} = edit(imp, f => ({
 		trait: [], action: [f.action[0], {...entryForm(), name: "Bite", text: "Deals [1d4] damage."}], reaction: [{...entryForm(), name: "Duck", text: "Down."}],

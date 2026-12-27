@@ -1,7 +1,7 @@
 // The tables of other game masters where a character of this browser plays. The own document of a character stays the
 // one that the player sees and changes, also without a connection. While the table is open, both copies follow each
 // other: the changes of the player go to the table, and the table sends what the game master or the treasury changed.
-import {KEEP_MS, applyFields, diffFields, isPrivateField, stampChanges, withoutPrivate} from "../../../../shared/character-fields.js";
+import {KEEP_MS, applyFields, diffFields, isNewField, isPrivateField, stampChanges, withoutNewFields, withoutPrivate} from "../../../../shared/character-fields.js";
 import {validateCharacter, validateSummary} from "../../../../shared/character.js";
 import {rollDice} from "../../../../shared/dice.js";
 import {lineText} from "../../../../shared/roll-table.js";
@@ -263,7 +263,8 @@ export class Tables {
 	async #admit (place, partyId, characterId, code) {
 		const doc = await this.#own(characterId);
 		if (doc.partyId && doc.partyId !== partyId) throw new ApiError(400, "invalid", "Character is already in another party");
-		const mine = shared(doc.data);
+		// A table with an older version drops the new fields without a word. A sync finds out what it knows.
+		const mine = withoutNewFields(shared(doc.data));
 		const answer = await this.#ask(place, "POST", "/table/join", {name: this.ledger.name, character: {id: doc.id, data: mine, summary: doc.summary}});
 		const party = this.#checked(() => readParty(answer.party));
 		if (partyId && party.id !== partyId) throw new ApiError(502, "table_failed", "The table answered for another party");
@@ -279,6 +280,7 @@ export class Tables {
 			await this.store.characters.put({...now, partyId: party.id, version: now.version + 1});
 			await this.#noteLeft(party.id, characterId, null);
 		});
+		if (diffFields(mine, shared(doc.data)).length) this.#plan(party.id, characterId);
 		return {...answer, party};
 	}
 
@@ -647,13 +649,21 @@ export class Tables {
 		if (!start.doc.id || !start.known) return;
 		const {doc, known} = start;
 		const now = Date.now();
-		const changes = diffFields(known.mine, doc.data).filter(c => !isPrivateField(c.field)).map(c => ({...c, age: Math.max(0, now - (doc.times?.[c.field]?.[0] ?? now - KEEP_MS - 1))})); // an old change has no time any more
+		const found = diffFields(known.mine, doc.data).filter(c => !isPrivateField(c.field)).map(c => ({...c, age: Math.max(0, now - (doc.times?.[c.field]?.[0] ?? now - KEEP_MS - 1))})); // an old change has no time any more
+		// The next sync tries the fields again that the table does not know.
+		const unknown = place.older ? found.filter(c => isNewField(c.field)) : [];
+		const changes = found.filter(c => !unknown.includes(c));
 		let answer;
 		try {
 			answer = await this.#ask(place, "PATCH", `/api/characters/${characterId}`, {sender: this.#sender, version: known.version, changes, summary: doc.summary});
 		} catch (e) {
 			// The game master removed this character, and another one of this player stays.
 			if (e.status === 404) return this.#forget(partyId, characterId);
+			// The DM has an older version of the app. Everything else of the character still goes there.
+			if (e.status === 400 && !place.older && changes.some(c => isNewField(c.field))) {
+				place.older = true;
+				return this.#sync(partyId, characterId);
+			}
 			throw e;
 		}
 		const notices = readNotices(answer.notices, changes);
@@ -682,7 +692,7 @@ export class Tables {
 			const levels = later.has("levels") ? null : refused;
 			if (levels) news.push({field: "levels", old: levels.value, value: levels.old});
 			// The table never took the refused levels, so the next sync asks for the levels of then again.
-			const mine = applyFields(doc.data, refused ? [...news, {field: "levels", value: refused.old}] : news);
+			const mine = applyFields(doc.data, [...news, ...(refused ? [{field: "levels", value: refused.old}] : []), ...unknown.map(c => ({field: c.field, value: c.old}))]);
 			const next = news.length ? validateCharacter(applyFields(latest.data, news)) : latest.data;
 			if (news.length || notices.length) {
 				const saved = {...latest, data: next, summary: levels ? validateSummary(answer.summary) : latest.summary, times: stampChanges(latest.times, latest.data, next, {now}), version: latest.version + 1, updatedAt: new Date(now).toISOString()};

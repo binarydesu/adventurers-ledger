@@ -37,3 +37,8 @@ test("the undo of another step keeps the hit points that a player changed in the
 	const now = {...after, combatants: after.combatants.map(c => ({...c, hp: 2}))};
 	assert.deepEqual(undoStep({before, after}, now).combatants.map(c => [c.id, c.hp]), [["t", 2], ["wolf", 9]]);
 });
+
+test("the next fight starts with the name for the players again", () => {
+	const shown = startFight(start(tib({revealed: true, init: 5}), wolf));
+	assert.deepEqual(endFight(shown).combatants.map(c => [c.name, "revealed" in c]), [["Tib", false]]);
+});

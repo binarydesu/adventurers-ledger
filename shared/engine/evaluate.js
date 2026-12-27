@@ -2264,6 +2264,8 @@ export class Evaluation {
 			speedZero: this.stillFrom,
 			effects: (Array.isArray(this.char.effects) ? this.char.effects : []).map(e => ({...e, on: this.activeEffects.includes(e)})),
 			spellEffects: this.spellEffects,
+			// The own values have these numbers already. A beast form has its own values, and the effects count there too.
+			effectBonus: Object.fromEntries(["ac", "speed", "attack", "save", "save.con"].map(target => [target, sumArr(effectValues(this.activeEffects, target))])),
 			rollMods: rollMods(this.activeEffects, this.conditionRules),
 			criticalFrom: this.named.reduce((n, f) => Math.min(n, CRITICAL_FEATURES[lc(f.name)] || 20), 20),
 			senses: Object.fromEntries(this.senses),

@@ -139,7 +139,7 @@ export function RosterPage () {
 			return <div className="card card--link" key={c.id}>
 				<CharPortrait id={c.id} char={c} />
 				<div className="card__body">
-					<a className="card__name card__link" href={`#/c/${c.id}/sheet`} title={t("roster.openSheet", {name: c.name || "Unnamed"})}>{c.name || "Unnamed"}</a>
+					<a className="card__name card__link" href={`#/c/${c.id}/sheet`} title={t("roster.openSheet", {name: c.name || t("common.unnamed")})}>{c.name || t("common.unnamed")}</a>
 					<div className="card__sub">{[s.species, s.classes].filter(Boolean).join(" · ") || "—"}</div>
 					<div className="row small" style={{marginTop: 3}}>
 						<span className="pill">{c.ruleset}</span>
@@ -151,7 +151,7 @@ export function RosterPage () {
 						<button type="button" className="btn btn-sm" onClick={() => navigate(`/c/${c.id}/build`)}>{t("roster.build")}</button>
 						<button type="button" className="btn btn-sm" onClick={() => setAssign(c)}>{t("roster.party")}</button>
 						{levelReady(c) ? <button type="button" className="btn btn-sm btn-glow" title={t("roster.levelUpNow")} onClick={() => navigate(`/c/${c.id}/levelup`)}>{t("roster.levelUp")}</button> : null}
-						<MoreMenu name={t("roster.more", {name: c.name || "Unnamed"})}>
+						<MoreMenu name={t("roster.more", {name: c.name || t("common.unnamed")})}>
 							{levelReady(c) ? null : <button type="button" onClick={() => navigate(`/c/${c.id}/levelup`)}><Icon name="levelup" />{t("roster.levelUp")}</button>}
 							<button type="button" onClick={() => navigate(`/c/${c.id}/print`)}><Icon name="print" />{t("roster.print")}</button>
 							<button type="button" onClick={() => clone(c)}><Icon name="clone" />{t("roster.clone")}</button>
@@ -167,11 +167,11 @@ export function RosterPage () {
 			{STATIC ? <><LocalBackup canSave={list.length > 0} onRestored={load} onCharacter={importFile} onSaved={setSavedAt} /><SiteContent /></> : null}
 			<Trash kind="characters" list={list} onRestored={async row => {
 				await load();
-				toast(t("trash.restored", {name: row.name || "Unnamed"}), "success");
+				toast(t("trash.restored", {name: row.name || t("common.unnamed")}), "success");
 			}} />
 		</div>
 		{assign ? <PartyAssign character={assign} onClose={() => setAssign(null)} onChanged={load} /> : null}
-		{confirm ? <Confirm message={t("roster.deleteConfirm", {name: confirm.name || "Unnamed"})} onNo={() => setConfirm(null)} onYes={async () => {
+		{confirm ? <Confirm message={t("roster.deleteConfirm", {name: confirm.name || t("common.unnamed")})} onNo={() => setConfirm(null)} onYes={async () => {
 			const c = confirm;
 			setConfirm(null);
 			try {

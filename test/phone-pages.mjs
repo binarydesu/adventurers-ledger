@@ -220,6 +220,10 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await page.fill("#nc-name", `Maximiliana ${LONG}`);
 	await page.getByRole("button", {name: "Create", exact: true}).click();
 	await expect(page).toHaveURL(/\/build\/class$/);
+	await page.getByRole("button", {name: "Discard", exact: true}).click();
+	await expect(page.getByRole("dialog")).toContainText("The app deletes this new character");
+	await check("builder, discard");
+	await page.getByRole("dialog").getByRole("button", {name: "Cancel"}).click();
 	await page.goto(party);
 	await expect(page.locator(".crew-row")).toHaveCount(1);
 	await check("party with a character");
@@ -255,6 +259,10 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await check("party, notes with a clock");
 	// The name has the width that the two buttons leave, also on a narrow phone.
 	expect((await clocks.locator(".clock__text").boundingBox()).width).toBeGreaterThan(130);
+	await clocks.getByRole("button", {name: /^Delete/}).click();
+	await expect(page.getByRole("dialog")).toBeVisible();
+	await check("delete a clock");
+	await page.getByRole("dialog").getByRole("button", {name: "Cancel"}).click();
 	await clocks.getByRole("button", {name: /^Edit/}).click();
 	await check("party, notes with an open clock");
 	await page.goto(party);
@@ -273,6 +281,11 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await tableForm.getByLabel("Results").fill(`1-3 ${"A long rumor. ".repeat(20)}\n4-6 ${"Another rumor. ".repeat(19)}`);
 	await expect(tableForm).toContainText("rolls a d6");
 	await check("roll table, form");
+	await tableForm.getByRole("button", {name: "Close", exact: true}).last().click();
+	const discard = page.getByRole("dialog", {name: "Discard the changes"});
+	await expect(discard).toBeVisible();
+	await check("roll table, discard the changes");
+	await discard.getByRole("button", {name: "Cancel"}).click();
 	await tableForm.getByRole("button", {name: "Save"}).click();
 	await tables.getByRole("button", {name: /^Roll d6/}).click();
 	await expect(tables.getByRole("button", {name: /^Show to the players/})).toBeVisible();
@@ -282,6 +295,8 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await expect(tables).toContainText("The players see this");
 	await check("roll tables with a shown result");
 	await tables.getByRole("button", {name: /^Delete/}).click(); // the next width starts without a table
+	await expect(page.getByRole("dialog")).toBeVisible();
+	await check("delete a roll table");
 	await page.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
 	await expect(tables).toContainText("No roll tables yet");
 	// The stat block of a homebrew monster, from its name in the initiative.

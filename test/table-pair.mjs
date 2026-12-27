@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import {newCharacter} from "../shared/character.js";
 import {diffFields} from "../shared/character-fields.js";
+import {HttpError} from "../server/http.js";
 import {ApiError} from "../client/src/lib/api-error.js";
 import {Channel, greetHost} from "../client/src/backend/static/channel.js";
 import {LedgerApp} from "../client/src/backend/static/app.js";
@@ -112,6 +113,21 @@ export async function table (t, {sharing = null} = {}) {
 	const hero = await create(player, "Frodo", {currency: {cp: 0, sp: 0, ep: 0, gp: 5, pp: 0}});
 	await player.api("POST", "/api/parties/join", {code: `https://site.example/ledger.html#/join/${invite}`, characterId: hero.id, name: "Elijah"});
 	return {net, open, gm, player, party, invite, hero, base: `/api/parties/${party.id}`};
+}
+
+/** The table of a DM with version 0.8.0: it does not know some fields. Returns a function that brings the DM up to date. */
+export function olderTable (gm) {
+	const {handle} = gm.ledger;
+	const without = character => {
+		const {modes: _m, spellEffects: _s, ...state} = character.data.state;
+		return {...character, data: {...character.data, state}};
+	};
+	gm.ledger.handle = async function (user, method, path, body) {
+		if (body?.changes?.some(c => /^state\.(modes|spellEffects)\//.test(c.field))) throw new HttpError(400, "invalid", "unknown field");
+		if (body?.character?.data) body = {...body, character: without(body.character)};
+		return handle.call(this, user, method, path, body);
+	};
+	return () => delete gm.ledger.handle;
 }
 
 /** The key of a player for the table, from the own database. */

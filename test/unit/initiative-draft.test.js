@@ -119,6 +119,39 @@ test("the server has a newer value: nothing goes out until the DM chooses", asyn
 	}
 });
 
+test("after the DM threw the own changes away, the undo has only the steps from before", async () => {
+	const s = setup(fight());
+	const page = s.open();
+	page.sync.change(hp("b", 8), "b: 12 damage");
+	await page.run();
+	s.down = true;
+	page.sync.change(i => removeCombatant(i, "a"), "remove a");
+	await page.run();
+	s.down = false;
+	s.other(hp("a", 3));
+	page.load();
+	assert.deepEqual(page.clash.names, ["A"]);
+	assert.equal(page.sync.lastStep, "remove a");
+	page.sync.choose(false);
+	assert.equal(page.sync.lastStep, "b: 12 damage");
+	await page.sync.undo();
+	await page.run();
+	assert.equal(show(s.server), "a:3 b:20 d:20");
+});
+
+test("a list that the server refuses takes its steps with it", async () => {
+	const s = setup(fight());
+	const page = s.open();
+	page.sync.change(hp("b", 8), "b: 12 damage");
+	await page.run();
+	page.sync.send = async () => {
+		throw Object.assign(new Error("invalid"), {status: 400});
+	};
+	page.sync.change(hp("a", 1), "a: 19 damage");
+	await page.run();
+	assert.deepEqual([show(page.shown), page.sync.lastStep], ["a:20 b:8 d:20", "b: 12 damage"]);
+});
+
 test("the question comes again after the DM left the page without an answer, and ends when the server has the same value", async () => {
 	const s = setup(fight());
 	const first = s.open();

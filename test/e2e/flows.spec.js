@@ -4622,6 +4622,28 @@ test("Wild Shape: limits from the class table, a separate hit point pool, carry-
 	const bite = actions.locator("tbody tr", {hasText: "Bite"});
 	await expect(bite.locator("button.rollable").first()).toBeVisible();
 	await expect(bite.locator("td").nth(3)).toContainText("ft.");
+	// An effect of the character counts in the form too.
+	const effects = page.getByTestId("effects");
+	await effects.getByRole("button", {name: "+ Effect"}).click();
+	await page.getByRole("dialog", {name: "Add an effect"}).getByRole("button", {name: "New effect"}).click();
+	const effect = page.getByRole("dialog", {name: "New effect"});
+	await effect.getByLabel("Name").fill("Warded");
+	await effect.getByLabel("Change 1: bonus").fill("+1d4");
+	for (const [i, target, value] of [[2, "ac", "2"], [3, "speed", "10"]]) {
+		await effect.getByRole("button", {name: "+ Add a change"}).click();
+		await effect.getByLabel(`Change ${i}: what`).selectOption(target);
+		await effect.getByLabel(`Change ${i}: bonus`).fill(value);
+	}
+	const speed = page.locator(".stat-strip .stat", {hasText: "Speed"}).locator(".value");
+	const slow = Number(await speed.textContent());
+	await effect.getByRole("button", {name: "Save"}).click();
+	await expect(page.locator(".stat", {hasText: "Armor Class"}).locator(".value")).toHaveText("15");
+	await expect(speed).toHaveText(String(slow + 10));
+	await expect(bite.locator("button.rollable").first()).toContainText("+1d4");
+	await bite.locator("button.rollable").first().click();
+	await expect(page.locator(".dice-panel .roll").first()).toContainText("(Warded)");
+	await effects.getByRole("button", {name: "End Warded"}).click();
+	await expect(bite.locator("button.rollable").first()).not.toContainText("1d4");
 	const ownAttacks = page.locator(".actions-panel");
 	await expect(ownAttacks.locator(".action-cols__row", {hasText: "Unarmed Strike"})).toBeVisible();
 	await expect(ownAttacks).not.toContainText("Bite");

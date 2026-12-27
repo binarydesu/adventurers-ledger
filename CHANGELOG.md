@@ -136,7 +136,7 @@
 - A tortle has the armor class of its shell in any armor, and a shield counts. The app says so when the rules do not let the tortle wear the armor.
 - A simic hybrid chooses its animal enhancement at level 1 and at level 5, and the sheet has the speeds and the armor class of the choice. A taunka has its bonus to the armor class.
 - A player can take an option more than once from the same list when its text allows it, for example the invocation "Agonizing Blast" for a second cantrip.
-- The sheet of a Psi Warrior and of a Soulknife with the 2024 rules counts the Psionic Energy Dice. The features that expend a die show this counter too.
+- The sheet of a Psi Warrior and of a Soulknife with the 2024 rules counts the Psionic Energy Dice. The features that expend a die show this counter too. An own counter with this name becomes this one, and its spent uses stay.
 - When the data has the base item of a magic item but not its magic form, the note names the magic form, for example "+1 weapon". Before, it named the base item, which exists.
 - In the guided steps, each choice behind a feat or an option from the DM stands in the part "From your DM", also when another feat gives it. Such a choice behind a feat of a species stands in the step of the species.
 - A long rest also gives back the spent spell points of a party with this variant. Before, the dialog named them, but they stayed spent.
@@ -146,10 +146,15 @@
 - A table in a stat block keeps the numbers of its die.
 - The tags for your own spell save DC and spell attack modifier show as words. Before, the text had a gap at their place.
 - A homebrew class or subclass with a spellcasting ability that does not exist has no spell save DC and no spell attack. The data check names it. Before, the sheet showed a wrong number.
-- A Psi Warrior or Soulknife with an own counter "Psionic Energy Dice" has one counter for the dice. It has the number of dice of the rules, and the spent uses stay.
-- On the page "Initiative", the question before "Empty the list" has a button "Empty the list", and the info sign stays with the name. The short message after a roll on a table has the text of the line.
+- On the page "Initiative", the question before "Empty the list" has a button "Empty the list".
 - A roll from an action with a long name goes into the dice log, with a shorter label. Before, the roll failed with an error.
-- When the encounters, the NPCs, the roll tables or the prepared loot do not load, the panel says so and offers "Try again". Before, it showed a spinner forever.
+- When the encounters or the prepared loot do not load, the panel says so and offers "Try again". Before, it showed a spinner forever.
+- When a character leaves the party during a fight, the turn stays with the same combatant. Before, it could go to the next one.
+- A backup with an invisible character in a name loads again. The app removes such characters.
+- After an admin restores a backup, an open page of the DM shows the initiative and the treasury of the backup. Before, the page could write the old ones back.
+- The effects and conditions of a character count for the attacks, the armor class, the speed and the Constitution saves of a beast form.
+- The app shows the save DC of a spell from an item also when the text of the item names it in another way. Before, five items showed none.
+- After you choose the rules data again in the hosted edition, the app asks for the newest files. Before, it could take old ones that the browser had kept.
 - A copy of a character counts for the limit of 200 characters, like a new one. Before, a copy went above the limit.
 - The full entry of a spell, the spell cards and the PDFs say "1 mile". Before, they said "1 miles".
 - The labels of conditions in the list of the party are easy to read. They look like those in the initiative.

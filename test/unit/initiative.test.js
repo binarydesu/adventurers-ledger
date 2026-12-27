@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {addCombatants, endFight, isRunning, mergeInitiative, moveCombatant, readInit, removeCombatant, setInits, startFight, stepTurn, EMPTY_INITIATIVE} from "../../shared/initiative.js";
+import {addCombatants, endFight, isRunning, mergeInitiative, moveCombatant, readInit, removeCombatant, setInits, startFight, stepTurn, turnWithout, EMPTY_INITIATIVE} from "../../shared/initiative.js";
 import {InitSync} from "../../client/src/lib/init-sync.js";
 
 const c = (id, init = null, extra = {}) => ({id, kind: "npc", name: id, init, initBonus: 0, ...extra});
@@ -164,4 +164,11 @@ test("sync: one save at a time, and the list shows what the server made of it", 
 	await s.run();
 	assert.deepEqual([s.sent, show(s.list)], [2, "a:12 b:3"]);
 	assert.equal(s.shown.version, s.list.version, "the page has the version of the server");
+});
+
+test("the turn after combatants were left out", () => {
+	const [a, b, d] = [c("a"), c("b"), c("d")];
+	const at = (list, index) => list.filter(Boolean)[turnWithout(list, index)]?.id;
+	assert.deepEqual([at([null, b, d], 1), at([null, b, d], 2), at([null, b, d], 0)], ["b", "d", "b"], "one before the turn, or at its turn");
+	assert.deepEqual([at([a, b, null], 2), at([a, null, d], 0), at([a, b, d], 99), at([a, b, d], "x"), at([null], 0)], ["a", "a", "a", "a", undefined]);
 });

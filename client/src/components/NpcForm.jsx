@@ -20,7 +20,7 @@ import {insertSpell} from "@shared/npc-text.js";
 import {spellFitsRuleset} from "@shared/engine/sources.js";
 import {canCompute} from "@shared/npc-values.js";
 import {ATTACK_KINDS, MAX_DAMAGE} from "@shared/npc-attack.js";
-import {MOVES} from "@shared/monster-stat.js";
+import {MOVES, STAT_LIMITS} from "@shared/monster-stat.js";
 import {MAX_SIDEKICK_LEVEL, missingSpells, sidekickCasting} from "@shared/sidekick-data.js";
 import {canChoose, sidekickClass, sidekickClasses, spellEntry} from "@shared/sidekick.js";
 import {ABILITIES, DAMAGE_TYPES, SKILLS, abilityMod, displayName, entKey} from "@shared/util.js";
@@ -437,7 +437,7 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 			</Group> : null}
 			<Group title={t("npc.defenseTitle")}>
 				<div className="npc-fields">
-					{field("ac", t("npc.ac"), {maxLength: 300, cls: "npc-full", placeholder: t("npc.acExample")})}
+					{field("ac", t("npc.ac"), {maxLength: STAT_LIMITS.ac, cls: "npc-full", placeholder: t("npc.acExample")})}
 					<div className="field"><label htmlFor={`${uid}dice`}>{t("npc.dice")}</label><input type="text" autoComplete="off" inputMode="numeric" maxLength={3} {...bind("dice", form.dice, text => set(now => ({...takeBack(now, "hpDice"), dice: text})))} />{problem("dice")}</div>
 					{value("hp", t("npc.hp"), {inputMode: "numeric", maxLength: 5})}
 					{value("hpDice", t("npc.hpDice"), {maxLength: 100, cls: "npc-wide", placeholder: t("npc.hpDiceExample")})}
@@ -487,7 +487,7 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 			</Group>
 			<Group title={t("npc.resistTitle")}>
 				<div className="npc-fields">
-					{[["resist", "comp.resist"], ["immune", "comp.immune"], ["vulnerable", "comp.vulnerable"], ["conditionImmune", "comp.conditionImmune"]].map(([key, label]) => <div key={key} className="npc-wide">{field(key, t(label), {maxLength: 1000, placeholder: t(key === "conditionImmune" ? "npc.conditionExample" : "npc.damageExample")})}</div>)}
+					{[["resist", "comp.resist"], ["immune", "comp.immune"], ["vulnerable", "comp.vulnerable"], ["conditionImmune", "comp.conditionImmune"]].map(([key, label]) => <div key={key} className="npc-wide">{field(key, t(label), {maxLength: STAT_LIMITS.defense, placeholder: t(key === "conditionImmune" ? "npc.conditionExample" : "npc.damageExample")})}</div>)}
 				</div>
 				<p className="small muted">{t("npc.commas")}</p>
 			</Group>

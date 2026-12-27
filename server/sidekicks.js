@@ -5,7 +5,7 @@
 
 import {HttpError, readJson, sendJson} from "./http.js";
 import {initiativeViews} from "./initiative-view.js";
-import {EVERYBODY, changeHp, dmCard, playerCard, sidekickHp} from "../shared/sidekick-share.js";
+import {EVERYBODY, changeHp, dmCard, playerCard, shownSidekick, sidekickHp} from "../shared/sidekick-share.js";
 import {npcStat} from "../shared/npc.js";
 
 const BODY_BYTES = 1024;
@@ -122,15 +122,19 @@ export function registerSidekicks (router, {store}, {getParty, limit, sidekicks}
 	 * that does not travel with a party any more loses its share and its hit points there.
 	 */
 	return ({ownerId, id}) => {
-		const parties = store.parties.all().filter(p => p.dmId === ownerId).map(party => [party, sidekicks.watch(party, id), sidekicks.initiative.current(party)]);
-		return () => Promise.all(parties.map(([party, tell, last]) => {
+		const parties = store.parties.all().filter(p => p.dmId === ownerId).map(party => {
+			const doc = sidekicks.find(party, id);
+			return [party, sidekicks.watch(party, id), sidekicks.initiative.current(party), Boolean(doc) && !shownSidekick(doc).token];
+		});
+		return () => Promise.all(parties.map(([party, tell, last, noPicture]) => {
 			const old = party.initiative;
 			const lost = !sidekicks.find(party, id);
 			const kept = lost && party.sidekicks?.some(x => x.npcId === id);
 			const fights = lost && last.combatants.some(c => c.sidekick && c.npcId === id);
 			if (kept) party.sidekicks = party.sidekicks.filter(x => x.npcId !== id);
-			// In the fight, it goes on as a monster with its last values.
-			if (fights) party.initiative = {...party.initiative, combatants: last.combatants.map(({sidekick, ...c}) => (c.npcId === id || !sidekick ? c : {...c, sidekick}))};
+			// In the fight, it goes on as a monster with its last values. A picture that the players did not get stays away.
+			const asMonster = c => (noPicture && !c.revealed ? {...c, token: null} : c);
+			if (fights) party.initiative = {...party.initiative, combatants: last.combatants.map(({sidekick, ...c}) => (!sidekick ? c : c.npcId === id ? asMonster(c) : {...c, sidekick}))};
 			tell();
 			return kept || party.initiative !== old ? store.parties.put(party) : null;
 		}));

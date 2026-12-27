@@ -461,7 +461,7 @@ function SpellsStep ({ctx}) {
 	const extras = result.pools.filter(p => p.optional);
 	const sc = result.sheet.spellcasting;
 	return <>
-		{sc.classes.map(b => <p key={b.classKey} className="small"><b>{b.className}</b>: {t("sheet.spellDc")} {b.dc}, {t("sheet.spellAttack")} {fmtMod(b.attackDice ?? b.attack)}{b.maxLevel ? `, max level ${b.maxLevel}` : ""}</p>)}
+		{sc.classes.map(b => <p key={b.classKey} className="small"><b>{b.className}</b>: {[b.ability ? `${t("sheet.spellDc")} ${b.dc}, ${t("sheet.spellAttack")} ${fmtMod(b.attackDice ?? b.attack)}` : null, b.maxLevel ? `max level ${b.maxLevel}` : null].filter(Boolean).join(", ")}</p>)}
 		{hasAny ? <ChoiceList result={result} char={char} onChange={update} filter={c => stepOf(c) === "spells" && !isExtra(c)} poolFilter={own} sourcePolicy={ctx.policy} />
 			: <p className="muted">{t("builder.spellsNone")}</p>}
 		<section className="extras" data-testid="extras">
