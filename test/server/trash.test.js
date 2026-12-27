@@ -236,7 +236,10 @@ test("a deleted party is in the trash of its DM, and comes back with its content
 	assert.equal((await bob.ok("GET", `/api/characters/${hero.id}`)).character.partyId, null);
 	for (const other of [bob, admin]) assert.deepEqual((await other.ok("GET", "/api/trash")).parties, []);
 	const kept = JSON.stringify(app.store.trash.all().filter(x => x.kind === "party"));
-	assert.doesNotMatch(kept, new RegExp(`${inviteCode}|${hero.id}|Wolf|1d20`));
+	// The roll with its quotes: a random id of hex digits can have "1d20" in it.
+	const secrets = new RegExp(`${inviteCode}|${hero.id}|Wolf|"1d20"`, "g");
+	assert.equal(new Set(JSON.stringify(old).match(secrets)).size, 4, "the party had all of them");
+	assert.doesNotMatch(kept, new RegExp(secrets.source));
 	assert.doesNotMatch(gunzipSync((await admin.req("GET", "/api/admin/backup")).buf).toString(), /Long Campaign/);
 
 	const [row] = (await alice.ok("GET", "/api/trash")).parties;
