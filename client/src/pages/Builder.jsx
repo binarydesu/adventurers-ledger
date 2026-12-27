@@ -610,7 +610,8 @@ export function BuilderPage ({id, step: rawStep}) {
 				<Preview result={C.result} char={C.char} />
 			</details>
 			<Step ctx={ctx} />
-			<div className="action-bar" role="navigation" aria-label={t("builder.stepNav")}>
+			{/* After "Select" or "Add starting equipment", the buttons move, and "Finish" can be below the mouse. So the second click of a double click does nothing in the whole bar. */}
+			<div className="action-bar" role="navigation" aria-label={t("builder.stepNav")} onClickCapture={e => e.detail > 1 && acted.current && e.stopPropagation()}>
 				<button className="btn" disabled={ix <= 0} onClick={() => navigate(`/c/${id}/build/${STEPS[ix - 1]}`)}>{"←"} {t("common.back")}</button>
 				<span className="action-bar__status" aria-live="polite">
 					{marked ? null : counts[step] && step !== "review"
@@ -627,9 +628,7 @@ export function BuilderPage ({id, step: rawStep}) {
 				{ix < STEPS.length - 1
 					// While the list shows an entry that is not selected, "Select" has the place of "Next". Before the
 					// equipment is there, its button has this place.
-					? <button type="button" className="btn btn-primary action-bar__next" onClick={e => {
-						// The second click of a double click on such a button does nothing more.
-						if (e.detail > 1 && acted.current) return;
+					? <button type="button" className="btn btn-primary action-bar__next" onClick={() => {
 						acted.current = Boolean(marked);
 						// An item that the player did not name would be left out, so the first click shows its field.
 						if (marked?.open && nudged !== step && jumpToOpen()) {
