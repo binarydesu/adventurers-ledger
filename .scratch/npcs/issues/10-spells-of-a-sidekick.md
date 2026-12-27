@@ -44,3 +44,9 @@ with the slots, the save DC and the attack bonus.
 - A copied monster can already have its own spellcasting trait. The dialog says so, and the DM decides. The app does not
   remove it.
 - A spell whose book is gone stays in the list with its name.
+
+2026-12-27:
+
+- A new role brings the spells that the text of the class recommends for it, as many as the level allows. The app reads the
+  links in the list item with the name of the role. The print fits the rules version of the NPC. The form offers the
+  recommended spells again while the list has room for them. The dialog names them before the DM applies the level.

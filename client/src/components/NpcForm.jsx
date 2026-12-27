@@ -22,7 +22,7 @@ import {canCompute} from "@shared/npc-values.js";
 import {ATTACK_KINDS, MAX_DAMAGE} from "@shared/npc-attack.js";
 import {MOVES, STAT_LIMITS} from "@shared/monster-stat.js";
 import {MAX_SIDEKICK_LEVEL, missingSpells, sidekickCasting} from "@shared/sidekick-data.js";
-import {canChoose, sidekickClass, sidekickClasses, spellEntry} from "@shared/sidekick.js";
+import {canChoose, recommendedSpells, sidekickClass, sidekickClasses, spellEntry} from "@shared/sidekick.js";
 import {ABILITIES, DAMAGE_TYPES, SKILLS, abilityMod, displayName, entKey} from "@shared/util.js";
 
 /** The names of the groups are the ones of the stat block. */
@@ -86,12 +86,14 @@ function SidekickSpells ({npc, onChange, onAdd}) {
 	const {role, cantrips, spells} = sidekickCasting(npc);
 	const list = npc.sidekick.spells;
 	const missing = missingSpells(npc);
+	const more = useMemo(() => (idx ? recommendedSpells(idx, npc) : []), [idx, npc]);
 	const count = list.filter(s => !s.level).length;
 	const problems = ["cantrips", "spells"].filter(k => missing[k]).map(k => t(`side.${k}.${missing[k] > 0 ? "missing" : "extra"}`, {n: Math.abs(missing[k])}));
 	const levels = [...new Set(list.map(s => s.level))].sort((a, b) => a - b);
 	return <div className="side-spells">
 		<div className="npc-label-row"><span className="npc-label">{t("side.spells")}</span><button type="button" className="btn btn-sm" disabled={!idx} onClick={onAdd}>+ {t("npc.spell.add")}</button></div>
 		<p className="small muted">{[role.name && t("side.roleOf", {name: role.name, ability: t(`ability.${role.ability}`)}), t("side.known", {c: count, cantrips, s: list.length - count, spells})].filter(Boolean).join(" ")} <span role="status">{problems.length ? <b>{problems.join(" ")}</b> : null}</span></p>
+		{more.length ? <p className="small side-spells__more"><span>{t("side.recommended", {names: more.map(s => s.name).join(", ")})}</span> <button type="button" className="btn btn-sm" onClick={() => onChange([...list, ...more])}>{t("side.recommended.add")}</button></p> : null}
 		{levels.map(level => <div key={level} className="side-spells__row">
 			<span className="small muted">{level ? t("side.spellLevel", {n: level}) : t("side.row.cantrips")}</span>
 			<ul className="list-plain">{list.filter(s => s.level === level).map(s => {

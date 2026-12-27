@@ -33,7 +33,9 @@ export function casterData (source, {more = "", table = true, classes = ["Wizard
 	const f = block(`Moss Speaker${more}`, source);
 	const rows = [[`Dry${more}`, `{@filter ${classes[0]}|spells|class=${classes[0]}}`, "Intelligence"], ["Wet", `{@filter ${classes.join(" and ")}|spells|class=${classes.join(";")}}`, "Wisdom"]];
 	const features = [
-		f("Spellcasting", 1, "The moss whispers. Take one of the paths in the table.", {type: "table", colLabels: ["Path", "Spells of", "Ability"], rows: table ? rows : [["Dry", "of the stones", "Mud"]]}),
+		f("Spellcasting", 1, "The moss whispers. Take one of the paths in the table.", {type: "table", colLabels: ["Path", "Spells of", "Ability"], rows: table ? rows : [["Dry", "of the stones", "Mud"]]}, {type: "entries", name: "First Words", entries: [
+			"The helper can start with these:", {type: "list", items: [{type: "item", name: `Dry${more}:`, entry: "{@spell bolt|tst}, {@spell spark|tst}"}, {type: "item", name: "Wet:", entry: "{@spell mend wounds|tst}, {@spell chill|tst}, {@spell glimmer|tst}, {@spell no such spell}"}, "It learns more later."]},
+		]}),
 		f("Damp Words", 2, "The helper adds its spellcasting ability modifier to the damage of its cantrips."),
 	];
 	const levels = 5;

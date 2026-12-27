@@ -3803,9 +3803,21 @@ test("NPCs: a sidekick that casts spells gets the numbers of its level and spell
 		await form.getByRole("button", {name: "Make it a sidekick"}).click();
 		await dialog.getByLabel("Level", {exact: true}).selectOption("1");
 		await dialog.getByLabel("Spellcasting", {exact: true}).selectOption("Dry");
-		await expect(dialog).toContainText("Spells: Wizard, Intelligence.");
+		await expect(dialog).toContainText("Spells: Wizard, Intelligence. The class recommends Bolt, Spark.");
 		await expect(dialog.locator(".npc-changes tbody tr", {hasText: "Spell save DC"})).toContainText("12");
 		await dialog.getByRole("button", {name: "Apply level 1"}).click();
+		// The recommended spells are there. Without them, the form offers them again.
+		const clear = async () => {
+			for (const name of ["Bolt", "Spark"]) await spells.getByRole("button", {name: `Remove ${name}`}).click();
+		};
+		await expect(spells).toContainText("Cantrips: 1 of 1. Spells: 1 of 1.");
+		await expect(spells.getByRole("status")).toHaveText("");
+		await clear();
+		await expect(spells).toContainText("The class recommends: Bolt, Spark.");
+		await spells.getByRole("button", {name: "Add them"}).click();
+		await expect(spells.locator(".side-spell")).toHaveText([/Spark/, /Bolt/]);
+		await expect(spells.getByRole("button", {name: "Add them"})).toHaveCount(0);
+		await clear();
 		await expect(spells).toContainText("Cantrips: 0 of 1. Spells: 0 of 1.");
 		await expect(spells.getByRole("status")).toHaveText("Cantrips missing: 1. Spells missing: 1.");
 

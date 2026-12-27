@@ -472,6 +472,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await check("sidekick, a role");
 		await levels.getByLabel("Spellcasting", {exact: true}).selectOption("Wet");
 		await levels.getByRole("button", {name: "Apply level 5"}).click();
+		await expect(npc.getByRole("button", {name: "Add them"})).toBeVisible();
 		await npc.getByRole("button", {name: "Add a spell"}).first().click();
 		const own = page.locator(".modal--picker");
 		await expect(own).toContainText("up to level 2");
@@ -481,7 +482,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 			await own.locator("tbody tr").first().getByRole("button", {name: "Add", exact: true}).click();
 		}
 		await page.keyboard.press("Escape");
-		await expect(npc.locator(".side-spell")).toHaveCount(4);
+		await expect(npc.locator(".side-spell")).toHaveCount(6); // two came with the role
 		await check("sidekick, spells");
 		await npc.getByRole("button", {name: "Stat block"}).click();
 		await expect(npc.locator(".stats")).toContainText("Level 2 (2 slots)");

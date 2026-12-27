@@ -5,11 +5,12 @@
 // `takeSteps` gives an NPC its next levels one by one, and `takeBack` takes the last one back. Both change the values of
 // the NPC by the same differences, so a start at level 10 is the same as ten steps, and a value that the DM has changed in
 // the meantime keeps the change. The stored form is in sidekick-data.js.
-import {ABILITIES, SKILLS, abilityMod, crToNumber, entKey, progressionAt, stripTags} from "./util.js";
+import {ABILITIES, SKILLS, abilityMod, crToNumber, entKey, parseUid, progressionAt, stripTags} from "./util.js";
 import {NPC_LISTS, parseNpc} from "./npc.js";
 import {canCompute, computedValue, hitDie, hitDiceCount, valueKeys, valueOf} from "./npc-values.js";
-import {MAX_SIDEKICK_LEVEL, attackBonus, levelHp, sidekickCasting} from "./sidekick-data.js";
+import {MAX_SIDEKICK_LEVEL, attackBonus, levelHp, missingSpells, sidekickCasting} from "./sidekick-data.js";
 import {getClassFeature} from "./engine/data-index.js";
+import {spellFitsRuleset} from "./engine/sources.js";
 import {numberOf, sentences} from "./engine/text-grants.js";
 
 const ABILITY_NAMES = ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"];
@@ -60,9 +61,19 @@ function listsOf (node) {
 /** The tables in an entry. */
 const tablesOf = node => (Array.isArray(node) ? node.flatMap(tablesOf) : !isObj(node) ? [] : node.type === "table" ? [node] : tablesOf(node.entries));
 
+/** The items of all lists in an entry. */
+const itemsOf = node => (Array.isArray(node) ? node.flatMap(itemsOf) : !isObj(node) ? [] : node.type === "list" ? [node.items ?? []].flat() : itemsOf(node.entries));
+
+/** The spells that the text recommends for a role: the links in the list item with its name, such as "Mage: ...". */
+function recommendedFor (entries, role) {
+	const item = itemsOf(entries).find(x => isObj(x) && stripTags(String(x.name)).replace(/[:.]$/, "").trim().toLowerCase() === role.toLowerCase());
+	return textsOf(item?.entry ?? item?.entries ?? []).flatMap(text => [...text.matchAll(/\{@spell ([^{}]+)\}/g)].map(([, uid]) => parseUid(uid).key));
+}
+
 /**
  * The roles of a class that casts spells, from a table with the spell list and the ability of each one:
- * [{name, ability, classes, text}]. The link in the cell names the classes. [] when a row has another form.
+ * [{name, ability, classes, text, spells}]. The link in the cell names the classes. `spells` are the keys of the ones that the
+ * text recommends. [] when a row has another form.
  */
 function rolesOf (entries) {
 	for (const {colLabels, rows} of tablesOf(entries)) {
@@ -72,8 +83,9 @@ function rolesOf (entries) {
 		const roles = rows.filter(Array.isArray).map(row => {
 			const cell = String(row[spells]);
 			const classes = /\{@filter [^{}]*\|class=([^|{}]+)/i.exec(cell)?.[1].split(";") || stripTags(cell).split(/,|\band\b|\bor\b/);
+			const name = stripTags(String(row[0]));
 			return {
-				name: stripTags(String(row[0])), ability: ABILITIES[ABILITY_NAMES.indexOf(stripTags(String(row[score])).trim().toLowerCase())],
+				name, spells: recommendedFor(entries, name), ability: ABILITIES[ABILITY_NAMES.indexOf(stripTags(String(row[score])).trim().toLowerCase())],
 				classes: classes.map(c => c.trim().toLowerCase()).filter(Boolean), text: `${stripTags(cell)}, ${stripTags(String(row[score]))}`,
 			};
 		});
@@ -318,7 +330,8 @@ const movedScores = (npc, level, sign) => Object.keys(level.scores || {}).filter
 
 /**
  * Gives an NPC its next levels up to `to`. An NPC without a class gets `cls`. `answers` is {levels: {4: {hp, "0-0": ["str", "str"]}},
- * attacks: {"action.0": "str"}}. A missing answer changes nothing and stands in `missing`, so a preview always works.
+ * attacks: {"action.0": "str"}}. A new role brings its recommended spells. A missing answer changes nothing and stands in
+ * `missing`, so a preview always works.
  * @returns {{npc: object, steps: object[], missing: number}} a step is {level, notes, features, decisions, attacks, faces}
  */
 export function takeSteps (npc, {idx, cls, to, answers = {}, parties = []}) {
@@ -335,6 +348,7 @@ export function takeSteps (npc, {idx, cls, to, answers = {}, parties = []}) {
 		steps.push({...plan, decisions, attacks, faces: hitDie(now)});
 		const sidekick = now.sidekick || {class: {key: entKey(cls.name, cls.source), name: cls.name}, levels: [], spells: [], parties};
 		now = move(withScores(now, attacks, answers.attacks), {...sidekick, levels: [...sidekick.levels, level]}, level, 1);
+		if (level.role && !sidekick.spells.length) now = {...now, sidekick: {...now.sidekick, spells: recommendedSpells(idx, now)}};
 	}
 	return {npc: now, steps, missing};
 }
@@ -400,4 +414,29 @@ export const spellEntry = spell => ({name: spell.name, source: spell.source, lev
 export function canChoose ({role, maxLevel, cantrips}, spell) {
 	const classes = [...(spell._classes || []), ...(spell._classVariants || [])].map(k => k.split("|")[0]);
 	return (levelOf(spell) ? levelOf(spell) <= maxLevel : cantrips > 0) && (!role.classes.length || role.classes.some(c => classes.includes(c)));
+}
+
+/** The spell in the rules version: a print with the same name, else the spell itself, else any print. Undefined when no book has it. */
+function spellIn (idx, ruleset, key) {
+	const own = idx.spells.get(key);
+	if (own && spellFitsRuleset(idx, own, ruleset)) return own;
+	const prints = [...idx.spells.values()].filter(spell => entKey(spell.name, "") === `${key.split("|")[0]}|`);
+	return prints.find(spell => spellFitsRuleset(idx, spell, ruleset)) || own || prints[0];
+}
+
+/** The spells that the class recommends for the role and that the list does not have: only as many as the level still allows. */
+export function recommendedSpells (idx, npc) {
+	const {role, maxLevel} = sidekickCasting(npc) || {};
+	const cls = role && sidekickClass(idx, npc.sidekick.class.key);
+	if (!cls) return [];
+	const at = npc.sidekick.levels.findLastIndex(x => x.role) + 1;
+	const keys = levelPlan(idx, cls, at).decisions.flatMap(d => d.roles || []).find(r => r.name === role.name)?.spells || [];
+	const have = new Set(npc.sidekick.spells.map(s => entKey(s.name, s.source)));
+	const left = missingSpells(npc);
+	return keys.map(key => spellIn(idx, npc.ruleset, key)).filter(Boolean).map(spellEntry).filter(({name, source, level}) => {
+		const key = entKey(name, source);
+		if (have.has(key) || level > maxLevel || left[level ? "spells" : "cantrips"]-- <= 0) return false;
+		have.add(key);
+		return true;
+	});
 }

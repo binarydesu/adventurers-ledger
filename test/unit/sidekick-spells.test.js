@@ -5,7 +5,7 @@ import {ValidationError} from "../../shared/character.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {emptyNpc, npcMonster, npcStat, parseNpc} from "../../shared/npc.js";
 import {missingSpells, sidekickCasting} from "../../shared/sidekick-data.js";
-import {canChoose, changedValues, levelPlan, spellEntry, takeBack, takeSteps} from "../../shared/sidekick.js";
+import {canChoose, changedValues, levelPlan, recommendedSpells, spellEntry, takeBack, takeSteps} from "../../shared/sidekick.js";
 import {fixtureIndex} from "../helpers.mjs";
 import {casterData, casterKey, sidekickData, sidekickKey} from "../fixtures/sidekick-fixtures.mjs";
 
@@ -19,7 +19,7 @@ const spell = (name, level, source = "TST") => ({name, source, level});
 test("the table of the roles gives the choice, and the class gives the numbers", () => {
 	const [role] = levelPlan(idx, cls, 1).decisions;
 	assert.deepEqual([role.kind, role.from], ["role", ["Dry", "Wet"]]);
-	assert.deepEqual(role.roles[1], {name: "Wet", ability: "wis", classes: ["wizard", "priest"], text: "Wizard and Priest, Wisdom"});
+	assert.deepEqual(role.roles[1], {name: "Wet", ability: "wis", classes: ["wizard", "priest"], text: "Wizard and Priest, Wisdom", spells: ["mend wounds|tst", "chill|tst", "glimmer|tst", "no such spell|phb"]});
 	const one = sidekickCasting(steps(1).npc);
 	assert.deepEqual(one, {role: {name: "Wet", ability: "wis", classes: ["wizard", "priest"], title: "Spellcasting"}, cantrips: 1, spells: 1, slots: [2], dc: 11, toHit: 3, maxLevel: 1});
 	const {cantrips, spells, slots, dc, toHit, maxLevel} = sidekickCasting(steps(5, "Dry").npc);
@@ -93,4 +93,24 @@ test("the check takes no wrong role, numbers or spells", () => {
 	const change = part => parseNpc({...npc, sidekick: {...npc.sidekick, ...part}});
 	assert.deepEqual(change({}), npc);
 	for (const part of [{spells: ["Bolt"]}, {spells: [{name: "Bolt", source: "TST", level: 10}]}, {spells: [{name: "", source: "TST", level: 1}]}, {spells: Array(41).fill(spell("Bolt", 1))}, {levels: [{...level, role: {name: "x", ability: "toString", title: "x"}}]}, {levels: [{...level, cast: {slots: [-1]}}]}, {levels: [{...level, cast: 5}]}]) assert.throws(() => change(part), ValidationError, JSON.stringify(part));
+});
+
+test("a new role brings the spells that the class recommends, as many as the level allows", () => {
+	const book = (source, edition) => ({id: source, edition});
+	const data = (spells, sources = [book("TST", "2014"), book("NEW", "2024")]) => createIndex({...casterData("TSK"), sources, spell: spells});
+	const old = [spell("Mend Wounds", 1), spell("Chill", 0), spell("Glimmer", 0)];
+	const make = (at, to, npc = base) => takeSteps(npc, {idx: at, cls: at.classes.get(casterKey("TSK")), to, answers: {levels: {1: {"0-0": ["Wet"]}}}}).npc;
+	const one = make(data(old), 1);
+	assert.deepEqual(one.sidekick.spells, [spell("Mend Wounds", 1), spell("Chill", 0)], "one cantrip at level 1, and no spell that the data does not have");
+	assert.deepEqual(recommendedSpells(data(old), one), []);
+	assert.deepEqual(make(data(old), 3).sidekick.spells, make(data(old), 3, one).sidekick.spells);
+	assert.deepEqual(recommendedSpells(data(old), make(data(old), 3)), [spell("Glimmer", 0)], "a higher level has room for one more");
+	assert.deepEqual(recommendedSpells(data(old), withSpells(one, [spell("Other", 0)])), [spell("Mend Wounds", 1)], "the choice of the DM stays");
+	// The 2024 rules take the print of a 2024 book, and the old spell when there is none.
+	const both = data([...old, spell("Chill", 0, "NEW")]);
+	const modern = parseNpc({...emptyNpc("2024"), name: "Tib"});
+	assert.deepEqual(make(both, 1, modern).sidekick.spells.map(s => `${s.name} ${s.source}`), ["Mend Wounds TST", "Chill NEW"]);
+	assert.deepEqual(make(both, 1).sidekick.spells, old.slice(0, 2));
+	assert.deepEqual(make(data([spell("Chill", 0, "NEW")]), 1).sidekick.spells, [spell("Chill", 0, "NEW")], "the only print");
+	assert.deepEqual(recommendedSpells(createIndex({}), one), [], "without the class");
 });
