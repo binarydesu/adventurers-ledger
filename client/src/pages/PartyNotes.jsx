@@ -1,6 +1,6 @@
 // Party notes: session recaps and handouts. The DM writes them. Players read the ones marked visible.
 // The text is always shown as plain text, never as HTML.
-import {useCallback, useEffect, useState} from "react";
+import {useCallback, useEffect, useRef, useState} from "react";
 import {get, post, put, del} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
@@ -74,9 +74,13 @@ export function PartyNotes ({party, clocks}) {
 	useEffect(() => {
 		dropNote(id);
 	}, [id]);
+	const heard = useRef(0); // the number of live events, so that a late answer does not replace a newer note
 	const load = useCallback(async () => {
+		const before = heard.current;
 		try {
-			setNotes((await get(`/api/parties/${id}/notes`)).notes);
+			const answer = await get(`/api/parties/${id}/notes`);
+			if (heard.current !== before) return load();
+			setNotes(answer.notes);
 		} catch (e) {
 			toast(e.message, "error");
 		}
@@ -86,6 +90,7 @@ export function PartyNotes ({party, clocks}) {
 	}, [load]);
 	usePartyEvents(id, {
 		notes: e => {
+			heard.current++;
 			if (e.op === "upsert") setNotes(list => (list ? [...list.filter(n => n.id !== e.note.id), e.note] : list));
 			else if (e.op === "delete") setNotes(list => (list ? list.filter(n => n.id !== e.id) : list));
 		},
