@@ -1,6 +1,6 @@
 # A roll from an action with a long name can fail (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -26,3 +26,9 @@ tried it yet.
 2026-12-26:
 
 - This finding comes from the work on the NPCs and on the tools for the table.
+
+2026-12-27:
+
+- A test in `test/e2e/flows.spec.js` showed the error first: the roll from an action with 120 characters did not come
+  into the log.
+- Decision: The cut is at the last full word, with "…", as for the text of a roll table. It also counts for a local roll.

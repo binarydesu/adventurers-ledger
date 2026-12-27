@@ -5,12 +5,14 @@ import {get, post, storage} from "./api.js";
 import {IN_SITE} from "./edition.js";
 import {createIndex} from "@shared/engine/data-index.js";
 import {rollDice} from "@shared/dice.js";
-import {lineText} from "@shared/roll-table.js";
+import {cutText, lineText} from "@shared/roll-table.js";
 import {readRolls, saveRolls} from "./dice-store.js";
 import {withRoll} from "./roll-log.js";
 import {useT} from "../i18n/index.js";
 
 const AppContext = createContext(null);
+/** The longest label of a roll, as the route `/rolls` takes it. */
+const LABEL_MAX = 80;
 /** The parties whose DM rolls in secret in this browser. */
 const SECRET_KEY = "ledger.secretRolls";
 const secretParties = () => {
@@ -118,7 +120,8 @@ export function AppProvider ({children}) {
 	 * the party sees the roll, also when the switch is off. The server ignores this for a player. `lines` are the lines of
 	 * a roll table, [{min, max, text}]: the text of the one with the result is then the `text` of the roll.
 	 */
-	const roll = useCallback(async ({expression, label, kind = "other", mode = "normal", secret = false, lines}) => {
+	const roll = useCallback(async ({expression, label: long, kind = "other", mode = "normal", secret = false, lines}) => {
+		const label = long && cutText(long, LABEL_MAX); // the server refuses a longer one, and the name of an action can be longer
 		const target = rollTarget.current;
 		try {
 			let entry;
@@ -135,7 +138,7 @@ export function AppProvider ({children}) {
 			const narrow = window.matchMedia?.("(max-width: 800px)").matches;
 			if (narrow || document.querySelector(".modal")) {
 				const total = entry.result?.total;
-				toast(`${label ? `${label}: ` : ""}${total ?? ""}${entry.result?.mode && entry.result.mode !== "normal" ? ` (${entry.result.mode})` : ""}${entry.secret ? ` (${t("dice.secretRoll")})` : ""}`, "info");
+				toast(`${label ? `${label}: ` : ""}${total ?? ""}${entry.result?.mode && entry.result.mode !== "normal" ? ` (${entry.result.mode})` : ""}${entry.secret ? ` (${t("dice.secretRoll")})` : ""}${entry.text ? ` · ${entry.text}` : ""}`, "info");
 			}
 			if (!narrow) setDiceOpen(now => now || "last");
 			return entry;

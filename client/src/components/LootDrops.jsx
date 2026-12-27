@@ -5,7 +5,7 @@ import {post, put, del} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useSavedList} from "../lib/saved-list.js";
 import {useT} from "../i18n/index.js";
-import {Confirm, Icon, SavedNumber} from "./ui.jsx";
+import {Confirm, Icon, SavedNumber, NoList} from "./ui.jsx";
 import {CoinName, COIN_ORDER} from "./Coins.jsx";
 import {ItemForm, EntryName, BagToggle, LootColumns} from "./LootEntry.jsx";
 import {LootGenerator} from "./LootGenerator.jsx";
@@ -22,7 +22,7 @@ export function LootDrops ({party, onTreasury, onDrops, opened}) {
 	const [openDrops, setOpenDrops] = useState({});
 	const [openBags, setOpenBags] = useState({});
 	const [confirm, setConfirm] = useState(null);
-	const {list: drops, latest, queue, reload} = useSavedList(base, "drops", res => res.treasury && onTreasury(res.treasury));
+	const {list: drops, failed, latest, queue, reload} = useSavedList(base, "drops", res => res.treasury && onTreasury(res.treasury));
 	useEffect(() => {
 		if (drops) onDrops?.(drops);
 	}, [drops, onDrops]);
@@ -57,6 +57,8 @@ export function LootDrops ({party, onTreasury, onDrops, opened}) {
 		if (name.trim() && await add({name: name.trim()})) setName("");
 	};
 
+	const head = <div className="panel__head"><h3 className="panel__title">{t("loot.title")}</h3><span className="grow" /><span className="pill">{t("loot.private")}</span></div>;
+	if (failed) return <section className="panel loot" aria-label={t("loot.title")}>{head}<div className="panel__body"><NoList retry={reload} /></div></section>;
 	if (!drops) return null;
 
 	const entryRows = drop => drop.entries.map(entry => {
@@ -93,7 +95,7 @@ export function LootDrops ({party, onTreasury, onDrops, opened}) {
 	});
 
 	return <section className="panel loot" aria-label={t("loot.title")}>
-		<div className="panel__head"><h3 className="panel__title">{t("loot.title")}</h3><span className="grow" /><span className="pill">{t("loot.private")}</span></div>
+		{head}
 		<div className="panel__body">
 			<p className="small muted">{t("loot.intro")}</p>
 			<form className="row mb" onSubmit={create}>

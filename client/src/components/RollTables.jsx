@@ -5,7 +5,7 @@ import {del, post, put} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {useSavedList} from "../lib/saved-list.js";
-import {Confirm, DieIcon, Icon, Modal, Spinner} from "./ui.jsx";
+import {Confirm, DieIcon, Icon, Modal, NoList, Spinner} from "./ui.jsx";
 import {DM_TABLE_LIMITS, dieOf, readTableText, tableText} from "@shared/dm-tables.js";
 import {cutText} from "@shared/roll-table.js";
 
@@ -22,7 +22,7 @@ export function RollTables ({active, party}) {
 function TableList ({active, party}) {
 	const t = useT();
 	const {roll} = useApp();
-	const {list, queue, reload} = useSavedList(ROUTE, "rollTables");
+	const {list, failed, queue, reload} = useSavedList(ROUTE, "rollTables");
 	const [results, setResults] = useState({}); // id of a table -> its last roll
 	const [form, setForm] = useState(null); // {id, version, name, text, start}: it stays when the DM looks at another page
 	const [removing, setRemoving] = useState(null);
@@ -45,7 +45,7 @@ function TableList ({active, party}) {
 				<button type="button" className="btn btn-sm btn-primary" disabled={!list || full} aria-haspopup="dialog" onClick={() => open(NEW)}>{t("rtab.new")}</button>
 				{full ? <span className="small muted">{t("rtab.max", {n: DM_TABLE_LIMITS.tables})}</span> : null}
 			</div>
-			{!list ? <p><Spinner label={t("common.loading")} /></p> : list.length ? <ul className="rtab__list">{list.map(table => <TableLine key={table.id} table={table} party={party} result={results[table.id]} onRoll={() => rollOn(table)} onEdit={() => open(table)} onDelete={() => setRemoving(table)} />)}</ul>
+			{failed ? <NoList retry={reload} /> : !list ? <p><Spinner label={t("common.loading")} /></p> : list.length ? <ul className="rtab__list">{list.map(table => <TableLine key={table.id} table={table} party={party} result={results[table.id]} onRoll={() => rollOn(table)} onEdit={() => open(table)} onDelete={() => setRemoving(table)} />)}</ul>
 				: <p className="small muted">{t("rtab.empty")}</p>}
 		</div>
 		{active && form ? <TableForm form={form} onForm={setForm} current={list?.find(x => x.id === form.id)} onClose={() => setForm(null)} onSaved={res => queue(() => res)} onStale={reload} /> : null}

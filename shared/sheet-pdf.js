@@ -45,7 +45,7 @@ export function spellRange (sp) {
 	if (d.type === "sight") return "Sight";
 	if (d.type === "unlimited") return "Unlimited";
 	if (r.type === "special") return "Special";
-	return d.amount != null ? `${d.amount} ${d.type || ""}`.trim() : "";
+	return d.amount != null ? `${d.amount} ${d.type === "miles" && Number(d.amount) === 1 ? "mile" : d.type || ""}`.trim() : "";
 }
 
 export function spellDuration (sp) {

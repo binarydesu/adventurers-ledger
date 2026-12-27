@@ -2628,6 +2628,26 @@ test("initiative: the name of a monster opens its stat block for the DM", async 
 	}
 });
 
+test("a roll from an action with a long name is in the log of the party, with a cut label", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const name = "Very long name of an action ".repeat(5).slice(0, 120).trim();
+	const {npc} = await (await page.request.post("/api/npcs", {headers, data: {data: {name: "Wordy", ruleset: "2024", action: [{name, entries: ["{@hit 5} to hit."]}]}}})).json();
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Long Words", ruleset: "2024"}})).json();
+	try {
+		await page.request.put(`/api/parties/${party.id}/initiative`, {headers, data: {initiative: {round: 1, turn: 0, started: false, combatants: [{id: "wordyaaaaaaa", kind: "npc", name: "Wordy", npcId: npc.id}]}}});
+		await page.goto(`/#/party/${party.id}/initiative`);
+		await page.locator(".init-row__who").getByRole("button", {name: "Wordy", exact: true}).click();
+		await page.getByRole("dialog").getByRole("button", {name: "+5", exact: true}).click();
+		await expect.poll(async () => (await (await page.request.get(`/api/parties/${party.id}/log`)).json()).log.map(e => e.label)).toEqual([expect.stringMatching(/^Very long name of an action .*…$/)]);
+		await page.keyboard.press("Escape");
+		// The next test starts with a closed dice log.
+		await page.locator(".dice-panel").getByRole("button", {name: "Close"}).click();
+	} finally {
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+		await page.request.delete(`/api/npcs/${npc.id}`, {headers});
+	}
+});
+
 test("secret rolls: the switch of the DM, the stat blocks, and the log of the party", async () => {
 	const headers = {"X-Requested-With": "ledger"};
 	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Quiet Dice", ruleset: "2024"}})).json();
@@ -3111,7 +3131,7 @@ test("encounters: suggest monsters, read the difficulty, keep loot, and send the
 	const list = page.locator(".init-list");
 	for (const name of ["Test Goblin 1", "Test Goblin 2", "Test Goblin 3", "Ser Test"]) await expect(list.getByText(name, {exact: true})).toBeVisible();
 	await page.getByRole("button", {name: "Empty the list"}).click();
-	await page.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
+	await page.getByRole("dialog").getByRole("button", {name: "Empty the list"}).click();
 	await expect(list.getByText("Test Goblin 1", {exact: true})).toHaveCount(0);
 
 	await page.goto("/#/parties");
@@ -3275,6 +3295,36 @@ test("initiative: the end of a fight becomes a hidden note, and only on a click"
 	}
 });
 
+test("prepare: a list of the DM that did not load says so, and \"Try again\" loads it", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "No Signal", ruleset: "2024"}})).json();
+	const lists = [/\/api\/npcs$/, /\/api\/roll-tables$/, /\/api\/parties\/[^/]+\/encounters$/, /\/api\/parties\/[^/]+\/loot$/];
+	const off = route => route.abort("internetdisconnected");
+	const panel = name => page.getByRole("region", {name, exact: true});
+	try {
+		for (const url of lists) await page.route(url, off);
+		await page.goto(`/#/party/${party.id}/prepare`);
+		await page.reload();
+		for (const name of ["Encounters", "NPCs", "Roll tables", "Prepared loot"]) await expect(panel(name).getByRole("alert")).toContainText("The list did not load.");
+		for (const url of lists) await page.unroute(url, off);
+		for (const name of ["Encounters", "NPCs", "Roll tables", "Prepared loot"]) {
+			await panel(name).getByRole("button", {name: "Try again"}).click();
+			await expect(panel(name).getByRole("alert")).toHaveCount(0);
+		}
+		await expect(panel("Roll tables").getByRole("button", {name: "New roll table"})).toBeEnabled();
+		// The encounters have the NPCs too, for their rows and for the dialog that adds monsters.
+		await page.route(lists[0], off);
+		await page.reload();
+		await expect(panel("Encounters").getByRole("alert")).toContainText("The list of the NPCs did not load.");
+		await page.unroute(lists[0], off);
+		await panel("Encounters").getByRole("button", {name: "Try again"}).click();
+		await expect(panel("Encounters").getByRole("alert")).toHaveCount(0);
+	} finally {
+		for (const url of lists) await page.unroute(url, off);
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+	}
+});
+
 test("roll tables: the DM pastes a list, rolls in secret and shows the result", async ({browser}) => {
 	const call = (p, url, body, method = "POST") => p.evaluate(async ([u, b, m]) => (await fetch(u, {method: m, headers: {"Content-Type": "application/json", "X-Requested-With": "ledger"}, body: b && JSON.stringify(b)})).json(), [url, body, method]);
 	// The DM is an account of its own, because an account can make only some parties in an hour.
@@ -3336,6 +3386,12 @@ test("roll tables: the DM pastes a list, rolls in secret and shows the result", 
 	await line.getByRole("button", {name: "Show to the players: Rumors"}).click();
 	await expect(line).toContainText("The players see this");
 	await expect(p.locator(".roll-log__row").first()).toContainText("The well");
+	// On a phone, the message after the roll has the text of the line, and not only the number.
+	const wide = dm.viewportSize();
+	await dm.setViewportSize({width: 390, height: 800});
+	await box.getByRole("button", {name: "Roll d8: Rumors"}).click();
+	await expect(dm.locator(".toast").last()).toHaveText(/^Rumors: \d \(secret\) · The well$/);
+	await dm.setViewportSize(wide);
 	await p.goto(`/#/party/${party.id}/prepare`);
 	await expect(p.locator("main")).toContainText("Only the DM");
 	await expect(p.getByRole("region", {name: "Roll tables"})).toHaveCount(0);
@@ -4217,7 +4273,7 @@ test("NPCs in a fight: the DM plans one and runs it, and the player sees only wh
 	await expect(dm.getByRole("dialog")).toContainText("This NPC is deleted");
 	await dm.keyboard.press("Escape");
 	await dm.getByRole("button", {name: "Empty the list"}).click();
-	await dm.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
+	await dm.getByRole("dialog").getByRole("button", {name: "Empty the list"}).click();
 	await expect(dm.locator(".init-row")).toHaveCount(0);
 	await dm.goto(`/#/party/${party.id}/prepare`);
 	await card.getByRole("button", {name: "Show to players in initiative"}).click();

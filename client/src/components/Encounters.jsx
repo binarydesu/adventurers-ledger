@@ -9,7 +9,7 @@ import {AwardDialog} from "./Levels.jsx";
 import {useSavedList} from "../lib/saved-list.js";
 import {useGameTables} from "../lib/game-tables.js";
 import {allowedMonsters, npcType} from "../lib/monster-list.js";
-import {Confirm, DieIcon, Icon, Modal, Spinner} from "./ui.jsx";
+import {Confirm, DieIcon, Icon, Modal, NoList, Spinner} from "./ui.jsx";
 import {MonsterBrowser, useMonsterList} from "./Companions.jsx";
 import {MonsterModal} from "./MonsterStat.jsx";
 import {useTokens} from "./Token.jsx";
@@ -213,8 +213,8 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop}) {
 	const {toast, idx} = useApp();
 	const tokenOf = useTokens();
 	const base = `/api/parties/${party.id}/encounters`;
-	const {list, latest, queue, reload} = useSavedList(base, "encounters");
-	const {list: npcs, reload: reloadNpcs} = useSavedList("/api/npcs", "npcs");
+	const {list, failed, latest, queue, reload} = useSavedList(base, "encounters");
+	const {list: npcs, failed: npcsFailed, reload: reloadNpcs} = useSavedList("/api/npcs", "npcs");
 	const tables = useGameTables();
 	const {entries, error, retry} = useMonsterList();
 	const byKey = useMemo(() => new Map((entries || []).map(m => [m.k, m])), [entries]);
@@ -234,6 +234,13 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop}) {
 	const [sending, setSending] = useState(false);
 	const [award, setAward] = useState(null);
 
+	const head = <div className="panel__head"><h3 className="panel__title">{t("enc.title")}</h3><span className="grow" /><span className="pill">{t("loot.private")}</span></div>;
+	// Without a connection, the list and the monsters both fail. One button loads both again.
+	if (failed) return <section className="panel loot" aria-label={t("enc.title")}>{head}<div className="panel__body"><NoList retry={() => {
+		reload();
+		if (npcsFailed) reloadNpcs();
+		if (error) retry();
+	}} /></div></section>;
 	if (error) return <div className="alert alert-danger" role="alert">{error} <button type="button" className="btn btn-sm" onClick={retry}>{t("common.retry")}</button></div>;
 	if (!list || !tables || !entries) return <p><Spinner label={t("common.loading")} /></p>;
 
@@ -411,9 +418,10 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop}) {
 
 	const editing = list.find(x => x.id === adding);
 	return <section className="panel loot" aria-label={t("enc.title")}>
-		<div className="panel__head"><h3 className="panel__title">{t("enc.title")}</h3><span className="grow" /><span className="pill">{t("loot.private")}</span></div>
+		{head}
 		<div className="panel__body">
 			<p className="small muted">{t("enc.intro")}</p>
+			{npcsFailed ? <NoList retry={reloadNpcs} message={t("enc.npcsNotLoaded")} /> : null}
 			<form className="row mb" onSubmit={create}>
 				<input type="text" maxLength={80} required placeholder={t("loot.newPlaceholder")} aria-label={t("enc.newName")} value={name} onChange={e => setName(e.target.value)} className="grow" />
 				<button className="btn btn-sm btn-primary">{t("enc.create")}</button>
