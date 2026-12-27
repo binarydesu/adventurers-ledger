@@ -356,6 +356,26 @@ const stored = page => page.evaluate(() => new Promise(resolve => {
 	};
 }));
 const keeps = (page, ...parts) => expect.poll(async () => (await stored(page)).parts).toEqual(parts.map(p => `#built/${p}`));
+/** The check for new data comes once a day. This makes it due at the next start. */
+const nextDay = page => page.evaluate(() => new Promise((resolve, reject) => {
+	const open = indexedDB.open("adventurers-ledger-data");
+	open.onsuccess = () => {
+		const tx = open.result.transaction("files", "readwrite");
+		const rows = tx.objectStore("files").openCursor();
+		rows.onsuccess = () => {
+			const cursor = rows.result;
+			if (!cursor) return;
+			if (cursor.value.next) cursor.update({...cursor.value, next: 1});
+			cursor.continue();
+		};
+		tx.oncomplete = () => {
+			open.result.close();
+			resolve();
+		};
+		tx.onerror = () => reject(tx.error);
+	};
+	open.onerror = () => reject(open.error);
+}));
 const dataAsked = web => web.asked.filter(p => p.startsWith("/5etools/data/"));
 const speciesList = async page => {
 	await page.goto(`${page.url().split("#")[0]}#/new`);
@@ -372,6 +392,14 @@ test("with an address, the second start uses the stored data, also without a con
 	await expect(page.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
 	await keeps(page, "bundle", "monsters");
 	await ready(page, web, 1);
+	const looked = [];
+	page.on("request", r => r.method() === "HEAD" && r.url().includes("/5etools/data/") && looked.push(r.url()));
+	await page.reload();
+	await page.getByRole("tab", {name: /Companions/}).click();
+	await expect(page.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
+	await page.waitForTimeout(1500);
+	expect(looked, "the files are new, so the start asks for none").toEqual([]);
+	await nextDay(page);
 	web.asked.length = 0;
 	const look = page.waitForRequest(r => r.method() === "HEAD" && r.url().includes("/bestiary/"));
 	await page.reload();
@@ -395,6 +423,7 @@ test("new data of the source: the page says so, and has it after \"Load again\""
 	const data = JSON.parse(await fs.readFile(file, "utf8"));
 	data.race.push({...data.race.find(r => r.name === "Testling"), name: "Newling"});
 	await fs.writeFile(file, JSON.stringify(data));
+	await nextDay(page);
 	await page.reload();
 	await expect(page.getByTestId("new-data")).toContainText("The address of your rules data has new data.");
 	const fresh = (await speciesList(page)).filter({hasText: "Newling"});

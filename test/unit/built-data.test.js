@@ -2,28 +2,29 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {buildCompendium} from "../../server/data/compendium.js";
-import {BuiltData, VERSIONS_FILE, markOf, pack, sameMark, unpack} from "../../client/src/backend/static/built-data.js";
+import {BuiltData, CHECK_EVERY, TRY_AGAIN, VERSIONS_FILE, markOf, pack, sameMark, unpack} from "../../client/src/backend/static/built-data.js";
 import {BIG, FetchLoader, monsterSources} from "../../client/src/backend/static/fetch-loader.js";
 import {packText} from "../../client/src/backend/static/zip.js";
 import {fixtureFiles} from "../fixtures/make-fixtures.mjs";
 
-/** A source, a store and the data build of the worker. `site.start()` is a new start of the app. */
+/** A source, a store and the data build of the worker. `site.start()` is a new start of the app, one day later. */
 function makeSite ({headers = () => ({}), stamp = "app|source|"} = {}) {
 	const site = {
 		files: Object.fromEntries(Object.entries(fixtureFiles()).map(([name, data]) => [name, JSON.stringify(data)])),
-		stamp, rows: new Map(), asked: [], builds: [], news: 0, full: false, online: true,
+		stamp, rows: new Map(), asked: [], builds: [], news: 0, full: false, online: true, time: Date.now(), busy: false,
 	};
 	const fetchFile = async (url, {method = "GET"} = {}) => {
 		if (!site.online) throw new TypeError("Failed to fetch");
 		const name = new URL(url).pathname.slice(1);
 		site.asked.push(`${method} ${name}`);
+		if (site.busy) return new Response("", {status: 429});
 		const text = site.files[name];
 		if (text === "HTTP 500") return new Response("", {status: 500});
 		return text === undefined ? new Response("", {status: 404}) : new Response(method === "HEAD" ? "" : text, {headers: headers(name, text)});
 	};
-	site.build = async part => {
+	site.build = async (part, fresh = false) => {
 		site.builds.push(part);
-		const loader = new FetchLoader("https://site.example/", {skip: part === "bundle" ? BIG : [], fetchFile});
+		const loader = new FetchLoader("https://site.example/", {skip: part === "bundle" ? BIG : [], fresh, fetchFile});
 		const {bundle, monsterIndex, monsterStats, monsterList, gameTables, imageUrls} = await buildCompendium(loader, [], () => {}, {monsterSources: part === "bundle" ? await monsterSources(loader) : []});
 		const marks = [...loader.marks, [VERSIONS_FILE, await loader.look(VERSIONS_FILE)]];
 		const result = part === "bundle" ? {bundle, imageUrls, content: {files: 0, blocked: 0, problems: []}} : {monsterIndex, monsterStats: new Map(monsterStats.map(m => [m.k, m])), monsterList: {json: monsterList.json}, gameTables: {json: gameTables.json}, imageUrls};
@@ -38,14 +39,15 @@ function makeSite ({headers = () => ({}), stamp = "app|source|"} = {}) {
 		},
 		clear: async () => site.rows.clear(),
 	};
-	site.start = ({look = true} = {}) => {
+	site.start = ({look = true, after = CHECK_EVERY} = {}) => {
+		site.time += after;
 		const loader = new FetchLoader("https://site.example/", {fetchFile});
 		site.asked.length = site.builds.length = 0;
 		return new BuiltData({
 			stamp: async () => site.stamp, db: site.db,
-			build: async part => (await site.build(part)).built,
+			build: async part => (await site.build(part, true)).built || Promise.reject(new Error("A file did not load")),
 			look: look ? name => loader.look(name) : null,
-			onNew: () => site.news++,
+			onNew: () => site.news++, now: () => site.time,
 		});
 	};
 	/** What the app does with a part: read it, or build and keep it. */
@@ -169,6 +171,7 @@ test("a host that says nothing about its files: the app builds in the background
 	await second.check("bundle");
 	assert.deepEqual([site.builds, site.news], [["bundle"], 0]);
 	addFeat(site, "New Feat");
+	site.time += CHECK_EVERY;
 	await second.check("bundle");
 	assert.equal(site.news, 1);
 });
@@ -269,4 +272,56 @@ test("stored data is untrusted: another form counts as no data", async () => {
 	assert.ok(data.bundle);
 	assert.equal(data.evil, undefined);
 	assert.ok(!Object.hasOwn(data, "__proto__"));
+});
+
+test("the check comes once a day, however often the app starts", async () => {
+	const site = makeSite({headers: byLength});
+	const first = site.start();
+	await site.load(first, "bundle");
+	await site.load(first, "monsters");
+	const looks = async after => {
+		const kept = site.start({after});
+		await kept.read("bundle");
+		await kept.read("monsters");
+		await Promise.all([kept.check("bundle"), kept.check("monsters")]);
+		return site.asked.length;
+	};
+	assert.equal(await looks(1000), 0, "the first start has just loaded the files");
+	assert.equal(await looks(CHECK_EVERY - 2000), 0);
+	assert.ok(await looks(1000) > 10);
+	assert.equal(await looks(CHECK_EVERY / 2), 0);
+	assert.ok(await looks(CHECK_EVERY / 2) > 10);
+	assert.ok(await looks(-9 * CHECK_EVERY) > 10, "the clock was wrong before");
+	assert.deepEqual([site.builds, site.news], [[], 0]);
+});
+
+test("a busy host: the check stops, loads no file, and comes again after one hour", async () => {
+	const site = makeSite({headers: byLength});
+	await site.load(site.start(), "bundle");
+	const next = async after => {
+		const kept = site.start({after});
+		await kept.read("bundle");
+		await kept.check("bundle");
+		return site.asked;
+	};
+	site.busy = true;
+	const asked = await next(CHECK_EVERY);
+	assert.ok(asked.length <= 8 && asked.every(a => a.startsWith("HEAD ")), `${asked.length} requests`);
+	assert.deepEqual([site.builds, site.news], [[], 0]);
+	assert.equal((await next(TRY_AGAIN / 2)).length, 0);
+	site.busy = false;
+	addFeat(site, "New Feat");
+	await next(TRY_AGAIN / 2);
+	assert.equal(site.news, 1);
+});
+
+test("a host that gets busy during the build in the background gets no more questions", async () => {
+	const site = makeSite({headers: byLength});
+	await site.load(site.start(), "bundle");
+	for (const name of Object.keys(site.files)) site.files[name] = "HTTP 500";
+	site.asked.length = 0;
+	const {built} = await site.build("bundle", true).catch(() => ({built: null}));
+	assert.equal(built, null);
+	assert.ok(site.asked.filter(a => a.startsWith("GET ")).length < 20, `${site.asked.length} requests`);
+	assert.ok(featNames(await site.start().read("bundle")).length, "the old data stays");
 });

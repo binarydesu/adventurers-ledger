@@ -37,7 +37,7 @@ location / {
 
 The pictures use the same login when they are on the same host. For homebrew on this host, the app uses it too.
 
-**New data.** The app stores the finished rules data in the browser and uses it at the next start. With a connection, it then asks the address in the background whether the files have changed. If so, a message shows the button "Load again". The page that is open keeps its data until then. When the address does not answer, the app goes on with the stored data. A host that says only the size of a file can hide a small change. To read all files again, select "Use this data" on the page "Game data".
+**New data.** The app stores the finished rules data in the browser and uses it at the next start. Once a day, it asks the address in the background whether the files have changed. So new data can come one day later. If so, a message shows the button "Load again". The page that is open keeps its data until then. When the address does not answer or has too many requests, the app goes on with the stored data and tries again after one hour at the earliest. A host that says only the size of a file can hide a small change. To read all files at once, select "Use this data" on the page "Game data".
 
 **GitHub.** The link of a public GitHub repository works as the address too, for example `https://github.com/<user>/<repository>`. The app then reads the files from `raw.githubusercontent.com`. A link without a branch means the default branch. If the pictures are in a second repository, enter its link in the field "Address of the pictures".
 
