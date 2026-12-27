@@ -2615,6 +2615,24 @@ test("initiative: the name of a monster opens its stat block for the DM", async 
 	}
 });
 
+test("a roll from an action with a long name is in the log of the party, with a cut label", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const name = "Very long name of an action ".repeat(5).slice(0, 120).trim();
+	const {npc} = await (await page.request.post("/api/npcs", {headers, data: {data: {name: "Wordy", ruleset: "2024", action: [{name, entries: ["{@hit 5} to hit."]}]}}})).json();
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Long Words", ruleset: "2024"}})).json();
+	try {
+		await page.request.put(`/api/parties/${party.id}/initiative`, {headers, data: {initiative: {round: 1, turn: 0, started: false, combatants: [{id: "wordyaaaaaaa", kind: "npc", name: "Wordy", npcId: npc.id}]}}});
+		await page.goto(`/#/party/${party.id}/initiative`);
+		await page.locator(".init-row__who").getByRole("button", {name: "Wordy", exact: true}).click();
+		await page.getByRole("dialog").getByRole("button", {name: "+5", exact: true}).click();
+		await expect.poll(async () => (await (await page.request.get(`/api/parties/${party.id}/log`)).json()).log.map(e => e.label)).toEqual([expect.stringMatching(/^Very long name of an action .*…$/)]);
+		await page.keyboard.press("Escape");
+	} finally {
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+		await page.request.delete(`/api/npcs/${npc.id}`, {headers});
+	}
+});
+
 test("secret rolls: the switch of the DM, the stat blocks, and the log of the party", async () => {
 	const headers = {"X-Requested-With": "ledger"};
 	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Quiet Dice", ruleset: "2024"}})).json();
