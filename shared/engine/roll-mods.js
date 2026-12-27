@@ -62,6 +62,18 @@ export function rollMods (effects, conditions) {
 const signed = text => (/^[+-]/.test(text) ? text : `+${text}`);
 
 /**
+ * What the active effects show beside a value that rolls: {dice, mode, names}. `dice` is "+1d4" or "". `mode` is
+ * "advantage" or "disadvantage" only when an effect gives it and no condition cancels it. The numbers of an effect are in
+ * the value already.
+ */
+export function shownEffects (mods, tags) {
+	const fit = mods.filter(m => m.source === "effect" && (m.dice || m.mode) && m.targets.some(t => tags.includes(t)));
+	if (!fit.length) return {dice: "", mode: null, names: []};
+	const {mode} = adjustRoll({expression: "1d20", tags}, mods);
+	return {dice: fit.filter(m => m.dice).map(m => signed(m.dice)).join(""), mode: fit.some(m => m.mode === mode) ? mode : null, names: [...new Set(fit.map(m => m.name))]};
+}
+
+/**
  * One roll with everything that changes it. `tags` says what the roll is, for example ["save", "save.con"]. `mode` is
  * the choice of the player. Advantage and disadvantage together give a normal roll, however many there are. A
  * `critical` roll has its dice twice, also those of an effect. `reasons` names what counts: [{name, mode?, fails?}].

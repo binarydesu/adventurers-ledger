@@ -97,7 +97,7 @@ export function Toasts () {
 /** A bonus such as +3. With proficiency dice it is a text such as "+3+1d4", which can break before a die in a narrow cell. */
 export function Bonus ({value}) {
 	if (typeof value !== "string") return fmtMod(value);
-	return <span className="bonus-dice">{fmtMod(value).split(/(?=\+\d+d)/).map((part, i) => <Fragment key={i}>{i ? <wbr /> : null}{part}</Fragment>)}</span>;
+	return <span className="bonus-dice">{fmtMod(value).split(/(?=[+−]\d*d)/).map((part, i) => <Fragment key={i}>{i ? <wbr /> : null}{part}</Fragment>)}</span>;
 }
 
 export function Spinner ({label}) {

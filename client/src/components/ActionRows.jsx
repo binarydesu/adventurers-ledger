@@ -3,7 +3,8 @@
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {damageType, isConcentration, spellLevelLabel, spellRangeShort} from "../lib/format.js";
-import {Bonus} from "./ui.jsx";
+import {ConcentrationMark} from "./ConcentrationMark.jsx";
+import {RollBonus} from "./RollBonus.jsx";
 import {Counter} from "./Counter.jsx";
 import {rollName} from "./CastDialog.jsx";
 import {AmmoField} from "./Consumables.jsx";
@@ -90,7 +91,7 @@ export function WeaponRow ({a, sheet, features, idx, attacks, change, showEnd, h
 		...(a.proficient ? [] : [<span key="prof" className="text-danger">{t("sheet.actions.notProficient")}</span>]),
 	];
 	return <Row name={a.name} onShow={details ? () => setPopover(details) : null} star={<Star kind="attack" id={a.id} name={a.name} />} sub={sub} below={<AmmoField attack={a} change={change} />}
-		hit={<button type="button" className="rollable" title={t("sheet.toHit")} onClick={e => attacks.attack(e, a)}><Bonus value={a.toHitDice ?? a.toHit} /></button>}
+		hit={<button type="button" className="rollable" title={t("sheet.toHit")} onClick={e => attacks.attack(e, a)}><RollBonus value={a.toHitDice ?? a.toHit} mods={sheet.rollMods} tags={["attack"]} /></button>}
 		damage={<WeaponDamage a={a} attacks={attacks} />} range={range} showEnd={showEnd} hide={hide} />;
 }
 
@@ -148,12 +149,6 @@ export function FeatureRow ({row, resources, state, setState, showEnd, hide}) {
 		end={resources.length ? <Uses row={row} resources={resources} state={state} setState={setState} /> : null} wideEnd={isWide(resources)} showEnd={showEnd} hide={hide} />;
 }
 
-/** The mark of a spell that needs concentration. */
-export function ConcentrationMark () {
-	const t = useT();
-	return <span className="conc-mark" role="img" aria-label={t("sheet.chip.concentration")} title={t("sheet.chip.concentration")}>C</span>;
-}
-
 /** What a player must know about a spell in a list: its level, its concentration, where it comes from and when it works. */
 function spellNotes (row, sp, manyClasses, t) {
 	const {fromType, name} = row.origin;
@@ -171,7 +166,7 @@ function spellNotes (row, sp, manyClasses, t) {
  * `values` come from spellValues. A cantrip rolls at once. A spell with a cost opens "Cast" first, so that no spell goes
  * without its slot. `onCast` is null for a viewer who cannot change the play state.
  */
-export function SpellRow ({row, sp, values, manyClasses, resources, state, setState, onCast, roll, modeOf, showEnd, hide}) {
+export function SpellRow ({row, sp, values, manyClasses, resources, state, setState, onCast, roll, modeOf, mods, showEnd, hide}) {
 	const t = useT();
 	const {setPopover} = useApp();
 	const {attack, save, rolls, kinds, cast} = values;
@@ -192,7 +187,7 @@ export function SpellRow ({row, sp, values, manyClasses, resources, state, setSt
 	});
 	return <Row name={sp.name} onShow={() => setPopover({kind: "spell", entity: sp})} star={<Star kind="spell" id={row.spell.key} name={sp.name} />} sub={spellNotes(row, sp, manyClasses, t)}
 		hit={attack != null || save ? <>
-			{attack != null ? <div>{value(<Bonus value={attack} />, t("sheet.spellAttack"), e => roll({expression: d20Expr(attack), label: `${sp.name} (spell attack)`, kind: "attack", tags: ["spellAttack"], mode: modeOf(e)}))}</div> : null}
+			{attack != null ? <div>{value(<RollBonus value={attack} mods={mods} tags={["spellAttack"]} />, t("sheet.spellAttack"), e => roll({expression: d20Expr(attack), label: `${sp.name} (spell attack)`, kind: "attack", tags: ["spellAttack"], mode: modeOf(e)}))}</div> : null}
 			{save ? <div className="action-cols__save" title={`${save.abilities.map(a => t("effects.target.saveOf", {ability: t(`ability.${a}`)})).join(", ")}${save.dc == null ? "" : `, ${t("sheet.dcShort", {dc: save.dc})}`}`}>{save.abilities.map(a => t(`abilityShort.${a}`)).join("/")}{save.dc == null ? "" : ` ${save.dc}`}</div> : null}
 		</> : "—"}
 		damage={rolls.length ? <>

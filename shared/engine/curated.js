@@ -4,6 +4,32 @@
 // A table with a name from the data as its key has `__proto__: null`, so it does not find "constructor" and the like.
 
 /**
+ * What well-known spells change for the character that they affect, by the key of the spell. Only spells whose change is
+ * a die, a number or a roll mode are here. `choice`: the player picks the target, for example one skill. `long`: the
+ * effect lasts longer than a short rest. `harmful`: the caster does not want it on itself. The data has no field for this.
+ */
+const die = (dice, ...targets) => targets.map(target => ({target, dice}));
+const plus = (value, ...targets) => targets.map(target => ({target, value}));
+const up = (...targets) => targets.map(target => ({target, mode: "advantage"}));
+const both = (name, row) => ({[`${name}|phb`]: row, [`${name}|xphb`]: row});
+export const SPELL_EFFECTS = {
+	...both("bane", {changes: die("-1d4", "attack", "spellAttack", "save"), harmful: true}),
+	...both("bless", {changes: die("1d4", "attack", "spellAttack", "save")}),
+	...both("crusader's mantle", {changes: die("1d4", "damage")}),
+	...both("divine favor", {changes: die("1d4", "damage")}),
+	...both("foresight", {changes: up("attack", "spellAttack", "check", "save"), long: true}),
+	"gift of alacrity|egw": {changes: die("1d8", "initiative"), long: true},
+	"guidance|phb": {changes: die("1d4", "check")},
+	"guidance|xphb": {changes: die("1d4", "skill"), choice: "skill"},
+	...both("holy aura", {changes: up("save")}),
+	...both("longstrider", {changes: plus(10, "speed")}),
+	...both("pass without trace", {changes: plus(10, "skill.stealth")}),
+	"resistance|phb": {changes: die("1d4", "save")},
+	...both("shield", {changes: plus(5, "ac")}),
+	...both("shield of faith", {changes: plus(2, "ac")}),
+};
+
+/**
  * What a condition does to the rolls and the speed of the character, by its name. attack, check, save and initiative:
  * the roll mode. saveOf: abilities whose saves have disadvantage. fails: abilities whose saves fail. still: speed 0.
  * A condition without a row changes nothing. What depends on the target or on sight is not in the table.

@@ -140,6 +140,19 @@ test("the Mode of a feature goes to the table and back, and a broken one does no
 	assert.equal("modes" in character.data.state, false);
 });
 
+test("an effect that the DM puts on a character arrives at the player, and a made-up one does not", async t => {
+	const {gm, player, hero} = await table(t);
+	const effects = value => d => ({...d, state: {...d.state, spellEffects: value}});
+	const at = async app => (await load(app, hero.id)).data.state.spellEffects;
+	await change(gm, hero.id, effects({"bless|xphb": {}}));
+	await until(async () => (await at(player))?.["bless|xphb"], "the effect of the DM");
+	await change(player, hero.id, effects(undefined));
+	await until(async () => !await at(gm), "the end of the effect");
+	const doc = await load(gm, hero.id);
+	const character = readCharacter({...doc, data: effects({"bless|xphb": {own: true}, "<b>|x": {}, "guidance|xphb": {choice: "<b>"}, "shield|xphb": {}})(doc.data)}, hero.id, null);
+	assert.deepEqual(character.data.state.spellEffects, {"shield|xphb": {}});
+});
+
 test("a value that got lost comes to the page of the character, once", async t => {
 	const all = await table(t);
 	const {gm, player, hero} = all;

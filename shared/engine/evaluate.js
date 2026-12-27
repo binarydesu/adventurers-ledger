@@ -21,6 +21,7 @@ import {modeId, modeOptions, modeParts, modeRule, pickedMode} from "./modes.js";
 import {packParts} from "./packs.js";
 import {healingDice, weaponAmmo} from "./consumables.js";
 import {activeEffects, conditionRules, effectValues, rollMods} from "./roll-mods.js";
+import {activeSpellEffects} from "./spell-effects.js";
 import {plainName} from "./data-check.js";
 import {skillsOf} from "./skills.js";
 import {ownDefenses} from "./own-defenses.js";
@@ -139,7 +140,9 @@ export class Evaluation {
 		this.itemSpells = [];
 		this.missingSpells = new Map(); // "key|origin" -> row of the sheet
 		this.innateResources = [];
-		this.activeEffects = activeEffects(this.char);
+		const own = activeEffects(this.char);
+		this.spellEffects = activeSpellEffects(this.char.state, idx, own.map(e => e.name));
+		this.activeEffects = [...own, ...this.spellEffects];
 		this.conditionRules = conditionRules(this.char.state, this.ruleset, key => this.idx.conditions?.get(key)?.name || displayName(String(key).split("|")[0]));
 		this.hpLevelRolls = [];
 		this.totalLevel = Math.max(0, (this.char.levels || []).length);
@@ -2260,6 +2263,7 @@ export class Evaluation {
 			speedWhole: this.speedWhole,
 			speedZero: this.stillFrom,
 			effects: (Array.isArray(this.char.effects) ? this.char.effects : []).map(e => ({...e, on: this.activeEffects.includes(e)})),
+			spellEffects: this.spellEffects,
 			rollMods: rollMods(this.activeEffects, this.conditionRules),
 			criticalFrom: this.named.reduce((n, f) => Math.min(n, CRITICAL_FEATURES[lc(f.name)] || 20), 20),
 			senses: Object.fromEntries(this.senses),

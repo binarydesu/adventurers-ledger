@@ -13,7 +13,7 @@ import {usePartyEvents} from "../lib/live.js";
 import {useUsedActions} from "../lib/used-actions.js";
 import {XpLine, isGated} from "../components/Levels.jsx";
 import {countedXp} from "@shared/leveling.js";
-import {Banner, Spinner, SourceBadge, DieIcon, Icon, IntField, Pips, Bonus} from "../components/ui.jsx";
+import {Banner, Spinner, SourceBadge, DieIcon, Icon, IntField, Pips} from "../components/ui.jsx";
 import {SpellsTab} from "../components/SpellsTab.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {EntityView} from "../components/EntityView.jsx";
@@ -28,7 +28,8 @@ import {adjustRoll} from "@shared/engine/roll-mods.js";
 import {applyDeathSave, hitWhileDown, resistedDamage} from "@shared/engine/damage.js";
 import {DEFENSE_KINDS, defenseOptions} from "@shared/engine/own-defenses.js";
 import {ConditionChips} from "../components/Conditions.jsx";
-import {EffectsPanel, targetLabel, targetsOf} from "../components/EffectsPanel.jsx";
+import {targetLabel, targetsOf} from "../components/Effects.jsx";
+import {RollBonus} from "../components/RollBonus.jsx";
 import {sourceText} from "../lib/source-text.js";
 import {FavoritesPanel, FavoritesProvider, Star} from "../components/FavoritesPanel.jsx";
 import {DrinkButton} from "../components/Consumables.jsx";
@@ -121,7 +122,7 @@ function SkillsPanel ({sheet, rollSkill, t, children = null}) {
 		<ul className="list-plain roll-list skill-list">{Object.entries(sheet.skills).map(([sk, v]) => <li key={sk}><Star kind="skill" id={sk} name={t(`skill.${sk}`, {fallback: displayName(sk)})} /><button type="button" className="roll-row" onClick={e => rollSkill(e, sk)}>
 			<span className={`prof-dot${v.prof === 2 ? " exp" : v.prof ? " on" : ""}`} title={v.prof === 2 ? "Expertise" : v.prof ? "Proficient" : ""} />
 			<span className="grow">{t(`skill.${sk}`, {fallback: displayName(sk)})} <span className="small muted">({t(`abilityShort.${v.ability}`)})</span></span>
-			<span className="roll-value"><Bonus value={v.dice ?? v.total} /></span>
+			<span className="roll-value"><RollBonus value={v.dice ?? v.total} mods={sheet.rollMods} tags={["check", `skill.${sk}`]} /></span>
 		</button></li>)}</ul>
 		<h4 className="section-title">{t("sheet.passives")}</h4>
 		<p className="small">{["perception", "investigation", "insight"].map(p => `${t(`sheet.passive.${p}`)} ${sheet.passives[p]}`).join(" · ")}</p>
@@ -765,7 +766,6 @@ export function SheetPage ({id}) {
 					<WildShapePanel char={{...char, state: st}} result={result} setState={setState} roll={opts => roll({tags: [opts.kind], ...opts})} modeOf={modeOf} canEditState={C.canEditState} sources={{policy: C.policy, inParty: Boolean(C.party)}} />
 					<FavoritesPanel char={{...char, state: st}} sheet={sheet} result={result} idx={idx} attacks={attacks} rollSkill={rollSkill} change={readOnly ? null : change} setState={setState} canEditState={C.canEditState} roll={roll} modeOf={modeOf} />
 					<ActionsPanel char={{...char, state: st}} sheet={sheet} features={result.features} attacks={attacks} update={readOnly ? null : update} change={readOnly ? null : change} setState={setState} canEditState={C.canEditState} turn={readOnly ? null : usedActions} roll={roll} modeOf={modeOf} idx={idx} />
-					<EffectsPanel char={{...char, state: st}} sheet={sheet} update={readOnly ? null : update} setState={C.canEditState ? setState : null} />
 					<ResourcesPanel char={char} sheet={sheet} setState={setState} t={t} features={result.features} idx={idx} />
 					<ConditionsPanel char={char} sheet={sheet} setState={setState} policy={C.policy} t={t} idx={idx} />
 				</> : null}

@@ -1,6 +1,6 @@
 # Ready-made effects such as Bless and Guidance (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -49,3 +49,13 @@ one. The box "Effects" goes away.
 
 - The owner asked to track effects such as Guidance and Bless, and agreed to the picture. The decisions are in
   `../spec.md`.
+- Done. The list is `SPELL_EFFECTS` in `shared/engine/curated.js`, the rules are in `shared/engine/spell-effects.js`, and
+  the interface is in `client/src/components/Effects.jsx`. The play state has the new field `spellEffects`.
+- An effect that a player adds with "+ Effect" while the character concentrates on this spell counts as the own one.
+- An own effect with the name of a ready-made one counts instead of it, so the bonus does not count twice.
+- Bane is in the list, but it has no button "Put it on me".
+- A long rest ends each effect. A short rest ends all but Foresight, Gift of Alacrity and an effect of the own concentration.
+- Not in the list, because the effects cannot express the change: Haste, Aid, Mage Armor, Barkskin, Warding Bond, Enhance
+  Ability, Enlarge/Reduce, Magic Weapon, Hex, Hunter's Mark, Slow, Beacon of Hope, and Resistance of the 2024 rules.
+- A spell scroll has its own dialog, which has no button "Put it on me". The effect goes on with "+ Effect".
+- The damage dice of a weapon do not show the die of Divine Favor. The damage roll counts it.

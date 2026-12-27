@@ -5614,12 +5614,14 @@ test("effects and conditions: the numbers and rolls follow, a critical hit doubl
 		state: {...newState(), conditions: ["poisoned|tst"]},
 	});
 	await page.getByRole("tab", {name: "Main"}).click();
-	const panel = page.getByTestId("effects-panel");
+	const panel = page.getByTestId("effects");
 	const lastRoll = page.locator(".dice-panel .roll").first();
 	const ac = page.locator(".stat", {hasText: "Armor Class"}).locator(".value");
 	const before = Number(await ac.textContent());
 
 	await panel.getByRole("button", {name: "+ Effect"}).click();
+	const picker = page.getByRole("dialog", {name: "Add an effect"});
+	await picker.getByRole("button", {name: "New effect"}).click();
 	const dialog = page.getByRole("dialog", {name: "New effect"});
 	await expect(dialog.getByRole("button", {name: "Save"})).toBeDisabled();
 	await dialog.getByLabel("Name").fill("Blessed");
@@ -5632,11 +5634,13 @@ test("effects and conditions: the numbers and rolls follow, a critical hit doubl
 	await dialog.getByLabel("It ends").selectOption("long");
 	await dialog.getByRole("button", {name: "Save"}).click();
 	await expect(ac).toHaveText(String(before + 2));
+	await expect(panel).toContainText("Blessed +1d4 weapon attacks · +2 armor class");
 
 	// The attack has the die and the disadvantage of the condition, and the label names both.
 	await fixDice(20);
 	const row = page.locator(".actions-panel tr", {hasText: "Dagger"}).first();
 	await expect(row).toContainText("Off-hand");
+	await expect(row.locator(".action-cols__hit")).toHaveText("+5+1d4");
 	await row.locator(".rollable").first().click();
 	await expect(lastRoll).toContainText("+1d4");
 	await expect(lastRoll).toContainText("Blessed, Poisoned");
@@ -5650,8 +5654,23 @@ test("effects and conditions: the numbers and rolls follow, a critical hit doubl
 	await row.locator(".rollable").first().click();
 	await expect(lastRoll).not.toContainText("Poisoned");
 	await expect(page.getByRole("button", {name: "Ignore conditions"})).toHaveAttribute("aria-pressed", "false");
-	await panel.getByRole("button", {name: "Blessed", exact: true}).click();
+	await panel.getByRole("button", {name: "End Blessed"}).click();
 	await expect(ac).toHaveText(String(before));
+	// The own effect stays in the dialog, where it goes on again, changes and goes away.
+	await panel.getByRole("button", {name: "+ Effect"}).click();
+	await picker.getByRole("button", {name: "Add Blessed"}).click();
+	await expect(ac).toHaveText(String(before + 2));
+	await panel.getByRole("button", {name: "+ Effect"}).click();
+	await picker.getByRole("button", {name: "Change Blessed"}).click();
+	const change = page.getByRole("dialog", {name: "Change the effect"});
+	await change.getByLabel("Change 2: bonus").fill("3");
+	await change.getByRole("button", {name: "Save"}).click();
+	await expect(ac).toHaveText(String(before + 3));
+	await panel.getByRole("button", {name: "+ Effect"}).click();
+	await picker.getByRole("button", {name: "Remove: Blessed"}).click();
+	await picker.getByRole("button", {name: "Close"}).last().click();
+	await expect(ac).toHaveText(String(before));
+	await expect(panel).not.toContainText("Blessed");
 
 	// Death saves: a success, two failures for a natural 1, and 1 hit point for a natural 20.
 	const hp = page.getByRole("textbox", {name: "Current"});
@@ -5670,6 +5689,90 @@ test("effects and conditions: the numbers and rolls follow, a critical hit doubl
 	await expect(hp).toHaveValue("1");
 	await expect(saves).toHaveCount(0);
 	await page.reload();
+});
+
+test("ready-made effects: a cast puts Bless on the caster, the concentration ends it, and the DM switches an effect of a player", async ({browser}) => {
+	const headers = {"X-Requested-With": "ledger"};
+	const charm = {name: "Charm of Test Blessings", source: "TestCharm", rarity: "rare", wondrous: true, attachedSpells: {will: ["bless|xphb"]}, entries: ["A test charm."]};
+	const json = JSON.stringify({_meta: {sources: [{json: "TestCharm", abbreviation: "CHARM", full: "Test Charm"}], edition: "one"}, item: [charm]});
+	const res = await page.request.post("/api/homebrew", {headers, data: {json, name: "Charm"}});
+	expect(res.status()).toBe(201);
+	const {id} = (await res.json()).homebrew;
+	const context = await browser.newContext();
+	try {
+		await page.goto("/#/");
+		await page.reload();
+		await importCharacter({...priestCharacter("Blessing Priest"), inventory: [{id: "charm", ref: "charm of test blessings|testcharm", qty: 1, equipped: true}]});
+		await page.getByRole("tab", {name: "Main"}).click();
+		const box = page.locator(".actions-panel");
+		const line = page.getByTestId("effects");
+		const dialog = page.getByRole("dialog");
+		const hit = box.locator(".action-cols__row", {hasText: "Unarmed Strike"}).locator(".action-cols__hit");
+		const save = page.locator(".ability-card", {hasText: "Wisdom"}).locator(".ability-save");
+		await expect(hit).toHaveText("+2");
+		await box.getByRole("button", {name: "Cast Bless"}).click();
+		await expect(dialog.getByRole("button", {name: "Put it on me"})).toHaveCount(0);
+		await dialog.getByRole("button", {name: "Cast", exact: true}).click();
+		await dialog.getByRole("button", {name: "Put it on me"}).click();
+		await expect(dialog.getByTestId("on-me")).toHaveText("Bless is on you: +1d4 attacks, saves.");
+		await dialog.locator(".modal__foot").getByRole("button", {name: "Close"}).click();
+		await expect(line).toContainText("Bless +1d4 attacks, saves");
+		await expect(hit).toHaveText("+2+1d4");
+		await expect(save).toContainText("+1d4");
+		await expect(page.locator(".stat", {hasText: "Spell attack"})).toContainText("+1d4");
+		await expect(page.locator(".stat", {hasText: "Initiative"})).not.toContainText("d4");
+
+		// An effect that needs a choice waits for it. It is not from the own concentration, so it stays below.
+		await line.getByRole("button", {name: "+ Effect"}).click();
+		await dialog.getByLabel("Search effects").fill("guid");
+		await expect(dialog.locator(".effect-row")).toHaveCount(1);
+		await expect(dialog.getByRole("button", {name: "Add Guidance"})).toBeDisabled();
+		await dialog.getByLabel("Skill for Guidance").selectOption({label: "Stealth"});
+		await dialog.getByRole("button", {name: "Add Guidance"}).click();
+		await expect(line).toContainText("Guidance +1d4 Stealth");
+		await expect(page.locator(".skill-list li", {hasText: "Stealth"})).toContainText("+1d4");
+		await expect(page.locator(".skill-list li", {hasText: "Arcana"})).not.toContainText("+1d4");
+
+		// Another concentration spell ends the own Bless, and the effect of another character stays.
+		await box.getByRole("button", {name: "Cast Smite Ward"}).click();
+		await dialog.getByRole("button", {name: "Cast", exact: true}).click();
+		await dialog.locator(".modal__foot").getByRole("button", {name: "Close"}).click();
+		await expect(line).not.toContainText("Bless");
+		await expect(line).toContainText("Guidance");
+		await expect(hit).toHaveText("+2");
+		await saved();
+		await page.reload();
+		await expect(line).toContainText("Guidance +1d4 Stealth");
+		await line.getByRole("button", {name: "End Guidance"}).click();
+		await expect(line).not.toContainText("Guidance");
+
+		// The DM puts an effect on the character of a player and takes it off again. The player sees both.
+		const call = (p, url, body, method = "POST") => p.evaluate(async ([u, b, m]) => (await fetch(u, {method: m, headers: {"Content-Type": "application/json", "X-Requested-With": "ledger"}, body: b && JSON.stringify(b)})).json(), [url, body, method]);
+		const {party} = await call(page, "/api/parties", {name: "Blessed ones", ruleset: "2024"});
+		const {tempPassword} = await call(page, "/api/admin/users", {username: "blessedone"});
+		const p = await context.newPage();
+		await p.goto("/#/");
+		await call(p, "/api/login", {username: "blessedone", password: tempPassword});
+		await call(p, "/api/account/password", {current: tempPassword, next: "blessedone has a long passphrase"});
+		const {character} = await call(p, "/api/characters", {data: {...newCharacter({ruleset: "2024", name: "Bea Blessed"}), levels: [{class: "fighter|tst", hp: null}], effects: [{id: "own1", name: "Lucky", until: null, changes: [{target: "ac", value: 1}]}]}});
+		await call(p, "/api/parties/join", {code: party.inviteCode, characterId: character.id});
+		await p.goto(`/#/c/${character.id}/sheet`);
+		await p.reload();
+		await page.goto(`/#/c/${character.id}/sheet`);
+		await expect(page.locator(".sheet-name")).toHaveText("Bea Blessed");
+		await line.getByRole("button", {name: "+ Effect"}).click();
+		await expect(dialog.getByRole("button", {name: "New effect"})).toHaveCount(0);
+		await dialog.getByRole("button", {name: "Add Lucky"}).click();
+		await line.getByRole("button", {name: "+ Effect"}).click();
+		await dialog.getByRole("button", {name: "Add Bless"}).click();
+		await expect(p.getByTestId("effects")).toContainText("Bless +1d4 attacks, saves", {timeout: 15000});
+		await expect(p.getByTestId("effects")).toContainText("Lucky +1 armor class");
+		await line.getByRole("button", {name: "End Bless"}).click();
+		await expect(p.getByTestId("effects")).not.toContainText("Bless", {timeout: 15000});
+	} finally {
+		await context.close();
+		await page.request.delete(`/api/homebrew/${id}`, {headers});
+	}
 });
 
 test("potions, ammunition and favorites: a use changes the quantity, and the favorites box does the same as the lists", async () => {
