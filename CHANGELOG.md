@@ -103,6 +103,7 @@
 
 **Fixed**
 
+- A player who opens the page "Initiative" while the DM changes the list sees the new list. Before, the old one could come back.
 - An item goes into a bag also when text on the page is marked. Before, the browser moved the marked text, and nothing happened to the item.
 - The labels and the buttons of the cards on the roster and on the page "Parties" are on one line in each row.
 - A dialog also closes when you press Escape right after it opens.
