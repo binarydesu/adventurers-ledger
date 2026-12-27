@@ -158,6 +158,7 @@
 - A copy of a character counts for the limit of 200 characters, like a new one. Before, a copy went above the limit.
 - The full entry of a spell, the spell cards and the PDFs say "1 mile". Before, they said "1 miles".
 - The labels of conditions in the list of the party are easy to read. They look like those in the initiative.
+- The Foundry VTT export passed a test in a running Foundry 14 with `dnd5e` 6.1.2: the uses of features, the charges of wands, both rests, the initiative, the speeds and the way back into the app. The export did not change for it.
 
 ## 0.8.0 (2026-12-26)
 

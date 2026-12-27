@@ -1,6 +1,6 @@
 # The Foundry export has no use counters (S)
 
-**Status:** ready-for-human
+**Status:** done
 
 **Category:** enhancement
 
@@ -73,3 +73,12 @@ Steps for the person, with `dnd5e` 6.1.1 on Foundry v14:
     feet, as the sheet does, and not 10. In version 6, the special trait that ignores the speed reduction of armor is on.
     Do the same with a dwarf of the 2014 rules. Foundry shows the full speed of 25 feet.
 16. If all steps pass, set the status to `done` and correct "Target version" and "Open points" in `docs/FOUNDRY.md`.
+
+2026-12-27:
+
+- Steps 1 to 15 passed in Foundry 14.371 with `dnd5e` 6.1.2, one world for each rules version. The import gave no error
+  in the browser console. All measured values are the ones of the steps.
+- A script set the exhaustion to 0, made the roll in the combat, and spent the charges for step 12. The rest was done
+  with the dialogs of Foundry.
+- Not tested: Foundry v13 with `dnd5e` 5.3, and the calendar of `dnd5e`. The export came from the server edition. The
+  other editions use the same code.
