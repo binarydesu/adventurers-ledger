@@ -104,6 +104,7 @@
 
 **Fixed**
 
+- The page "Group" and the notes of a party keep a change that arrives while the page loads. Before, the old values could come back until the next load.
 - In the guided steps, a fast double click on "Select" or "Add starting equipment" does not go to another step. Before, the second click could hit "Finish".
 - Each monster of a fight has a number of its own. A new one gets the number above the highest one that this fight had for its name, and nothing gets the number of a removed monster. The names for the players of an NPC follow the same rule. The numbers start again with the next fight.
 - The initiative keeps a change that the DM makes without a connection. The app asks before the DM leaves the page with such a change. When the DM comes back to the page in the same browser tab, the change is there and goes to the server. When the server has another new value at the same place, the app asks which one counts.
@@ -140,9 +141,10 @@
 - In the guided steps, each choice behind a feat or an option from the DM stands in the part "From your DM", also when another feat gives it. Such a choice behind a feat of a species stands in the step of the species.
 - A long rest also gives back the spent spell points of a party with this variant. Before, the dialog named them, but they stayed spent.
 - An attack with "ranged 150/600 ft." in its text shows its range.
-- The stat block of a monster puts no comma before the note of a resistance or immunity, for example "slashing from nonmagical attacks".
+- The stat block of a monster shows for which types a note counts, for example "cold; piercing, slashing from nonmagical attacks". Before, a comma stood before the note. It also shows words that stand before the types.
+- The hit points of a beast form count a resistance only when it has no condition. Before, two of the three types in "bludgeoning, piercing, slashing from nonmagical attacks" always counted.
 - A table in a stat block keeps the numbers of its die.
-- The tag for your own spell save DC shows as words. Before, the text had a gap at its place.
+- The tags for your own spell save DC and spell attack modifier show as words. Before, the text had a gap at their place.
 - A homebrew class or subclass with a spellcasting ability that does not exist has no spell save DC and no spell attack. The data check names it. Before, the sheet showed a wrong number.
 - A Psi Warrior or Soulknife with an own counter "Psionic Energy Dice" has one counter for the dice. It has the number of dice of the rules, and the spent uses stay.
 

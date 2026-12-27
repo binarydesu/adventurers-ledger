@@ -200,7 +200,7 @@ test("the stat block has the values that a card needs", () => {
 	const imp = stat("Mock Imp");
 	assert.equal(imp.type, "fiend (devil)");
 	assert.equal(imp.speedText, "20 ft., fly 40 ft. (hover)");
-	assert.equal(imp.resist, "cold, fire from nonmagical attacks");
+	assert.equal(imp.resist, "cold; fire from nonmagical attacks");
 	assert.equal(imp.immune, "poison");
 	assert.ok(imp.traits.some(t => t.name === "Innate Spellcasting" && JSON.stringify(t.entries).includes("At will:") && JSON.stringify(t.entries).includes("1/day each")), "spellcasting becomes a trait");
 });

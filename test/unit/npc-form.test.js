@@ -28,7 +28,7 @@ test("a form that nobody changes gives the same NPC", () => {
 test("the fields show what the stat block shows", () => {
 	const form = npcForm(imp);
 	assert.deepEqual([form.kind, form.tags, form.size, form.cr, form.ac, form.dice, form.own, form.walk, form.fly, form.swim, form.hover, form.dex, form.resist],
-		["fiend", "devil", "T", "1", "13", "3", {}, "20", "40", "", true, "17", "cold, fire from nonmagical attacks"]);
+		["fiend", "devil", "T", "1", "13", "3", {}, "20", "40", "", true, "17", "cold; fire from nonmagical attacks"]);
 });
 
 test("each field changes its value and nothing else", () => {
@@ -36,7 +36,7 @@ test("each field changes its value and nothing else", () => {
 		name: " Snik ", size: "M,S", kind: "Humanoid", tags: "elf, wizard", cr: "1/2", ac: "15 (leather armor, shield)", walk: "30", fly: "", hover: false, str: "18",
 		own: {hp: "27", hpDice: "6d8", "save.dex": "5", "save.wis": "+2 plus PB", "skill.stealth": "7", "skill.arcana": "−1", passive: "", initiative: "−2", pb: "3"},
 		skills: [{key: "stealth", level: 2}, {key: "arcana", level: 1}], ruleset: "2024",
-		senses: "darkvision 60 ft., blindsight 10 ft.", languages: "Common, telepathy 1,000 ft.", resist: "Fire, damage at night",
+		senses: "darkvision 60 ft., blindsight 10 ft.", languages: "Common, telepathy 1,000 ft.", resist: "Fire; damage at night",
 	});
 	assert.deepEqual(errors, {});
 	assert.deepEqual(npc, parseNpc({

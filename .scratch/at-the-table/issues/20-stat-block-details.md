@@ -34,3 +34,6 @@ save DC shows nothing.
 - A note follows its types with a space, as the book has it. Two groups still have a comma between them.
 - A cell of a table keeps its roll only as whole numbers, and `pad`.
 - Run over the real data: the range of 39 attacks is new. The lines of defenses lost only commas. Three texts with the tag for the own spell save DC changed. The data has no table with such a cell in a stat block, so only the unit test checks that.
+- A later commit also corrected three related places: the tag for the own spell attack, words before the types
+  of a defense, and a semicolon beside a group with a note. So a resistance with a condition no longer counts always for
+  the hit points of a beast form. Run over the real data: a copy of each monster as an NPC has the same lines.

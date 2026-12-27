@@ -76,20 +76,26 @@ function armorClass (ac) {
 	return {value: value == null ? null : Math.max(0, Math.min(99, value)), text: parts.join(", ").slice(0, 200)};
 }
 
-/** Flatten a 5etools resist / immune / vulnerable list into one line. A note follows its types without a comma. */
+/**
+ * Flatten a 5etools resist / immune / vulnerable list into one line. A note follows its types without a comma. A semicolon
+ * stands beside a group with a note, as in the books. It shows for which types the note counts (`defenseList` in npc.js).
+ */
 function damageText (list, depth = 0) {
 	if (!Array.isArray(list) || depth > 3) return "";
 	const parts = [];
 	for (const x of list.slice(0, 30)) {
-		if (typeof x === "string") parts.push(text(x, 60));
+		if (typeof x === "string") parts.push([text(x, 60)]);
 		else if (isObj(x)) {
 			const own = [];
 			for (const key of ["resist", "immune", "vulnerable", "conditionImmune"]) if (Array.isArray(x[key])) own.push(damageText(x[key], depth + 1));
-			if (typeof x.special === "string") own.push(text(x.special, 100));
-			parts.push([own.filter(Boolean).join(", "), text(x.note, 100)].filter(Boolean).join(" "));
+			if (typeof x.special === "string") own.push(text(x.special, 200));
+			const [before, note] = [text(x.preNote, 100), text(x.note, 100)];
+			const line = [before, own.filter(Boolean).join(", "), note].filter(Boolean).join(" ");
+			parts.push([line, Boolean(before || note || x.special)]);
 		}
 	}
-	return parts.filter(Boolean).join(", ").slice(0, 400);
+	const shown = parts.filter(([line]) => line);
+	return shown.map(([line, group], i) => (i ? `${group || shown[i - 1][1] ? ";" : ","} ${line}` : line)).join("").slice(0, 400);
 }
 
 /** The roll of a cell of a table: {exact} or {min, max}, with `pad` for a result such as "07". null for anything else. */

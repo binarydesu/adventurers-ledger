@@ -2946,7 +2946,7 @@ export default {
 	"npc.passive": "Passive Perception",
 	"npc.languagesExample": "Common, Elvish",
 	"npc.resistTitle": "Resistances and immunities",
-	"npc.damageExample": "cold, fire",
+	"npc.damageExample": "cold, fire; slashing from nonmagical attacks",
 	"npc.conditionExample": "charmed, poisoned",
 	"npc.commas": "Put a comma between the entries.",
 	"npc.add.trait": "Add a trait",
