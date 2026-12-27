@@ -143,6 +143,7 @@
 - A table in a stat block keeps the numbers of its die.
 - The tag for your own spell save DC shows as words. Before, the text had a gap at its place.
 - A homebrew class or subclass with a spellcasting ability that does not exist has no spell save DC and no spell attack. The data check names it. Before, the sheet showed a wrong number.
+- A Psi Warrior or Soulknife with an own counter "Psionic Energy Dice" has one counter for the dice. It has the number of dice of the rules, and the spent uses stay.
 
 ## 0.8.0 (2026-12-26)
 
