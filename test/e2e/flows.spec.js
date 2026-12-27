@@ -3280,6 +3280,36 @@ test("initiative: the end of a fight becomes a hidden note, and only on a click"
 	}
 });
 
+test("prepare: a list of the DM that did not load says so, and \"Try again\" loads it", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "No Signal", ruleset: "2024"}})).json();
+	const lists = [/\/api\/npcs$/, /\/api\/roll-tables$/, /\/api\/parties\/[^/]+\/encounters$/, /\/api\/parties\/[^/]+\/loot$/];
+	const off = route => route.abort("internetdisconnected");
+	const panel = name => page.getByRole("region", {name, exact: true});
+	try {
+		for (const url of lists) await page.route(url, off);
+		await page.goto(`/#/party/${party.id}/prepare`);
+		await page.reload();
+		for (const name of ["Encounters", "NPCs", "Roll tables", "Prepared loot"]) await expect(panel(name).getByRole("alert")).toContainText("The list did not load.");
+		for (const url of lists) await page.unroute(url, off);
+		for (const name of ["Encounters", "NPCs", "Roll tables", "Prepared loot"]) {
+			await panel(name).getByRole("button", {name: "Try again"}).click();
+			await expect(panel(name).getByRole("alert")).toHaveCount(0);
+		}
+		await expect(panel("Roll tables").getByRole("button", {name: "New roll table"})).toBeEnabled();
+		// The encounters have the NPCs too, for their rows and for the dialog that adds monsters.
+		await page.route(lists[0], off);
+		await page.reload();
+		await expect(panel("Encounters").getByRole("alert")).toContainText("The list of the NPCs did not load.");
+		await page.unroute(lists[0], off);
+		await panel("Encounters").getByRole("button", {name: "Try again"}).click();
+		await expect(panel("Encounters").getByRole("alert")).toHaveCount(0);
+	} finally {
+		for (const url of lists) await page.unroute(url, off);
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+	}
+});
+
 test("roll tables: the DM pastes a list, rolls in secret and shows the result", async ({browser}) => {
 	const call = (p, url, body, method = "POST") => p.evaluate(async ([u, b, m]) => (await fetch(u, {method: m, headers: {"Content-Type": "application/json", "X-Requested-With": "ledger"}, body: b && JSON.stringify(b)})).json(), [url, body, method]);
 	// The DM is an account of its own, because an account can make only some parties in an hour.

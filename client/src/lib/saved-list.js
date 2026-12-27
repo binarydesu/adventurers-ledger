@@ -6,12 +6,14 @@ import {useApp} from "./app.jsx";
 /**
  * Loads `url`, whose answers have the list under `key`. Changes run one after another, and each starts from the latest
  * answer of the server. `onAnswer` gets each answer to a change.
- * @returns {{list: object[]|null, latest: {current: object[]}, queue: Function, reload: Function}} `queue(request)`
- *   calls request(latest list). It resolves to the answer of the server, or to null when the server refused.
+ * @returns {{list: object[]|null, failed: boolean, latest: {current: object[]}, queue: Function, reload: Function}}
+ *   `queue(request)` calls request(latest list). It resolves to the answer of the server, or to null when the server
+ *   refused. `failed` is true when there is no list because it did not load. The page then offers `reload` (`NoList`).
  */
 export function useSavedList (url, key, onAnswer) {
 	const {toast} = useApp();
 	const [list, setList] = useState(null);
+	const [failed, setFailed] = useState(false);
 	const latest = useRef([]);
 	const chain = useRef(Promise.resolve());
 	const answer = useRef(onAnswer);
@@ -20,12 +22,15 @@ export function useSavedList (url, key, onAnswer) {
 	const show = useCallback(next => {
 		latest.current = next;
 		setList(next);
+		setFailed(false);
 	}, []);
 	const load = useCallback(async () => {
+		setFailed(false);
 		try {
 			show((await get(url))[key]);
 		} catch (e) {
 			toast(e.message, "error");
+			setFailed(true);
 		}
 	}, [url, key, show, toast]);
 	const enqueue = useCallback(work => {
@@ -51,5 +56,5 @@ export function useSavedList (url, key, onAnswer) {
 			return null;
 		}
 	}), [enqueue, key, load, show, toast]);
-	return {list, latest, queue, reload};
+	return {list, failed: failed && !list, latest, queue, reload};
 }

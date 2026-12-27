@@ -63,6 +63,7 @@ export default {
 	"common.saving": "Saving...",
 	"common.notSaved": "Not saved yet (no connection). Trying again…",
 	"common.retry": "Try again",
+	"common.listNotLoaded": "The list did not load.",
 	"app.unreachable": "The server cannot be reached. Check the connection, then try again.",
 	"common.cancel": "Cancel",
 	"common.close": "Close",
@@ -2734,6 +2735,7 @@ export default {
 
 	// Encounter planner
 	"enc.title": "Encounters",
+	"enc.npcsNotLoaded": "The list of the NPCs did not load.",
 	"enc.intro": "Plan a fight before the session. The app shows how hard it is for your group and can suggest monsters and loot.",
 	"enc.newName": "Name of the new encounter",
 	"enc.create": "New encounter",

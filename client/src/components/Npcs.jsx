@@ -6,7 +6,7 @@ import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {useSavedList} from "../lib/saved-list.js";
 import {nextName} from "../lib/npc-form.js";
-import {Confirm, Icon, Modal, Spinner} from "./ui.jsx";
+import {Confirm, Icon, Modal, NoList, Spinner} from "./ui.jsx";
 import {MonsterBrowser} from "./Companions.jsx";
 import {BrowserFavorites} from "./FavoritesPanel.jsx";
 import {MoreMenu} from "./SheetTop.jsx";
@@ -31,7 +31,7 @@ function NpcList ({active, party, onChange}) {
 	const t = useT();
 	const {toast, idx} = useApp();
 	const tokenOf = useTokens();
-	const {list, latest, queue, reload} = useSavedList("/api/npcs", "npcs", onChange);
+	const {list, failed, latest, queue, reload} = useSavedList("/api/npcs", "npcs", onChange);
 	const [find, setFind] = useState("");
 	const [picking, setPicking] = useState(false);
 	const [form, setForm] = useState(null); // {npc: {id, version, data}}, without an id for a new one
@@ -99,7 +99,7 @@ function NpcList ({active, party, onChange}) {
 				</MoreMenu>
 				{list?.length > LONG ? <input type="search" className="grow npcs__find" value={find} placeholder={t("npc.find")} aria-label={t("npc.find")} onChange={e => setFind(e.target.value)} /> : null}
 			</div>
-			{!list ? <p><Spinner label={t("common.loading")} /></p> : shown.length ? <table className="table npcs__table">
+			{failed ? <NoList retry={reload} /> : !list ? <p><Spinner label={t("common.loading")} /></p> : shown.length ? <table className="table npcs__table">
 				<colgroup><col /><col className="npcs__number" /><col className="npcs__number" /><col className="npcs__number" /><col className="npcs__tools" /></colgroup>
 				<thead><tr><th>{t("npc.one")}</th><th>{t("comp.cr")}</th><th>{t("comp.ac")}</th><th>{t("comp.hp")}</th><th /></tr></thead>
 				<tbody>{shown.map(x => <tr key={x.id}>
