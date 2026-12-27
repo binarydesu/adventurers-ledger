@@ -1632,8 +1632,15 @@ test("equipment: an item group (arcane focus) lets the player pick the item", as
 	// The button has the place of "Next" until the equipment is there. A double click does not go on.
 	const bar = page.locator(".action-bar");
 	await expect(bar.getByRole("button", {name: /Next/})).toHaveCount(0);
-	await bar.getByRole("button", {name: "Add starting equipment"}).dblclick();
+	const box = await bar.getByRole("button", {name: "Add starting equipment"}).boundingBox();
+	const spot = [box.x + 40, box.y + box.height / 2];
+	await page.mouse.click(...spot);
 	await expect(page.getByText("No equipment yet")).toHaveCount(0);
+	// The bar is narrower now, so another button can be at this place.
+	expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest("button")?.textContent, spot)).toBe("Finish");
+	await page.mouse.down({clickCount: 2});
+	await page.mouse.up({clickCount: 2});
+	await page.waitForTimeout(100); // time for a step that must not come
 	await expect(page).toHaveURL(/build\/equipment/);
 	await expect(bar.getByRole("button", {name: /Next/})).toBeVisible();
 	await page.goto(page.url().replace(/\/build.*$/, "/sheet"));
