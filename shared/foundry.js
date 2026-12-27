@@ -442,7 +442,7 @@ export function exportFoundryActor (char, result, idx) {
 	const st = char.state || {};
 	const d = char.details || {};
 	const hpNow = Math.min(st.hp?.current ?? sheet.hp.max, sheet.hp.max);
-	const firstCaster = sheet.spellcasting.classes[0];
+	const firstCaster = sheet.spellcasting.classes.find(b => b.ability);
 	const hint = {
 		format: FOUNDRY_FORMAT, app: "adventurers-ledger", ruleset,
 		abilities: {method: char.abilities?.method, base: char.abilities?.base, ...(Array.isArray(char.abilities?.rolled) ? {rolled: char.abilities.rolled} : {}), ...(char.abilities?.more ? {more: char.abilities.more} : {}), ...(char.abilities?.moreRolled ? {moreRolled: char.abilities.moreRolled} : {})},
