@@ -214,13 +214,15 @@ export function PartyPage ({id, view}) {
 	const [npcsAt, setNpcsAt] = useState(0); // goes up with each change of the NPCs
 	// A live update or a response may arrive late: only a newer version replaces the shown one.
 	const showTreasury = useCallback(next => setTreasury(cur => (cur && next.version < cur.version ? cur : next)), []);
+	const heard = useRef(0); // the number of live events about the fight, so that a late answer does not replace a newer one
 	const load = useCallback(async () => {
+		const before = heard.current;
 		try {
 			const [p, l, tr, i] = await Promise.all(["", "/log", "/treasury", "/initiative"].map(part => get(`/api/parties/${id}${part}`)));
 			setParty(p.party);
 			setLog(l.log.slice().reverse());
 			setTreasury(tr.treasury);
-			setFight(isRunning(i.initiative));
+			if (heard.current === before) setFight(isRunning(i.initiative));
 		} catch (e) {
 			toast(e.message, "error");
 		}
@@ -247,7 +249,10 @@ export function PartyPage ({id, view}) {
 			else load();
 		},
 		treasury: showTreasury,
-		initiative: data => setFight(isRunning(data)),
+		initiative: data => {
+			heard.current++;
+			setFight(isRunning(data));
+		},
 	});
 	// Live events of the time without a connection are gone, so the page asks again when the connection is back.
 	const lost = useRef(false);

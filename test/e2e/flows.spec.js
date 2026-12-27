@@ -3870,10 +3870,25 @@ test("sidekicks: the DM shares one on the page of the group, and a player on a p
 	await expect(each).toContainText("80 XP · 80 XP for each character");
 	await chip.click();
 	await expect(each).toContainText("80 XP · 40 XP for each character");
-	await dm.getByRole("button", {name: "Show to players in initiative"}).click();
+	// The answer with the old, empty list comes late, after the live event with the new one. It must not replace it.
+	let [asked, answer] = [];
+	const [isAsked, mayAnswer] = [new Promise(res => (asked = res)), new Promise(res => (answer = res))];
+	await p.route("**/initiative", async route => {
+		const response = await route.fetch();
+		asked();
+		await mayAnswer;
+		await route.fulfill({response});
+	});
 	await p.goto(`/#/party/${party.id}/initiative`);
+	await isAsked;
+	const late = p.waitForResponse("**/initiative");
+	await dm.getByRole("button", {name: "Show to players in initiative"}).click();
 	const seen = p.locator(".init-row", {hasText: "Quiet guide"});
 	await expect(seen).toContainText("HP 14/20");
+	answer();
+	await (await late).finished();
+	await p.unroute("**/initiative");
+	await p.waitForTimeout(100);
 	await expect(p.locator(".init-row")).toHaveCount(4);
 	const listed = dm.locator(".init-row", {hasText: "Otto the Smuggler"});
 	const hp = listed.getByRole("textbox");

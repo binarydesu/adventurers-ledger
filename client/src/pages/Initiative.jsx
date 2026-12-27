@@ -400,9 +400,11 @@ export function Initiative ({party, sidekicks}) {
 	const [init, setInit] = useState(null);
 	const [net, setNet] = useState("saved");
 	const sync = useRef(null);
+	const heard = useRef(0); // the number of live events, so that a late answer does not replace a newer list
 	const load = useCallback(async () => {
+		const before = heard.current;
 		const {initiative} = await get(`/api/parties/${id}/initiative`);
-		if (!master) return setInit(initiative);
+		if (!master) return heard.current === before && setInit(initiative);
 		sync.current ||= new InitSync({send: body => put(`/api/parties/${id}/initiative`, body), onShow: setInit, steps: stepsOf(id), onState: setNet, onError: e => toast(e.message, "error")});
 		sync.current.receive(initiative);
 	}, [id, master, toast]);
@@ -413,7 +415,11 @@ export function Initiative ({party, sidekicks}) {
 			sync.current = null;
 		};
 	}, [load, toast]);
-	const connected = usePartyEvents(id, {initiative: data => (sync.current ? sync.current.receive(data) : !master && setInit(data))});
+	const connected = usePartyEvents(id, {initiative: data => {
+		heard.current++;
+		if (sync.current) sync.current.receive(data);
+		else if (!master) setInit(data);
+	}});
 	// Live events of the time without a connection are gone, so the page asks again when the connection is back.
 	const lost = useRef(false);
 	useEffect(() => {
