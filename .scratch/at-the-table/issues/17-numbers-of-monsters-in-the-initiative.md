@@ -1,6 +1,6 @@
 # The numbers of monsters can repeat or show a gap (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -32,3 +32,14 @@ the number of a removed monster again. A number never changes, and the players s
 - Decision: The players can see a gap, for example "Bandit 1" and "Bandit 3". A gap also comes from a monster that the
   DM removed, so it does not prove that a monster hides. A number that changes when the DM shows a monster would be
   worse, because the DM and the players would then talk about different monsters.
+
+2026-12-27:
+
+- The initiative has the new field `usedNames`: the names of the monsters that left the list. Only the DM gets it. The end
+  of the fight and "Empty the list" clear it. A backup has it.
+- Decision: The name for the players and the real name have numbers of their own, as before. With one number for both,
+  "Stranger 4" beside three guards would tell the players that the stranger is a guard. The row shows both names.
+- Decision: A monster without a number counts as number 1, also when it is gone. "Undo" brings a removed monster back with
+  its number. A monster that "Undo" takes away keeps its number used, because the players perhaps saw it.
+- Decision: When two pages of the DM add the same name at the same time, the monster that is not on the server yet gets
+  the next number. The players know the other one already.

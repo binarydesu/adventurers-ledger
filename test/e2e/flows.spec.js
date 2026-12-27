@@ -3184,6 +3184,14 @@ test("encounters: the DM splits a row, and the numbers go on over both waves", a
 		await expect(page.getByRole("region", {name: "Later"})).toContainText("2× Test Goblin");
 		const {initiative} = await (await page.request.get(`/api/parties/${party.id}/initiative`)).json();
 		expect(initiative.waiting.map(c => [c.name, c.arrives])).toEqual([["Test Goblin 4", 3], ["Test Goblin 5", 3]]);
+		// Nothing gets the number of a monster that is gone, or of one that waits.
+		const own = page.locator(".init-own");
+		for (const [gone, now] of [["Test Goblin 1", ["Test Goblin 2", "Test Goblin 3", "Test Goblin 6"]], ["Test Goblin 6", ["Test Goblin 2", "Test Goblin 3", "Test Goblin 7"]]]) {
+			await page.getByRole("button", {name: `Remove: ${gone}`}).click();
+			await own.getByLabel("Name").fill("Test Goblin");
+			await own.getByRole("button", {name: "Add"}).click();
+			await expect.poll(() => page.locator(".init-row .init-row__who b").allTextContents()).toEqual(now);
+		}
 		// The same round makes one row again.
 		await partyPage("Prepare").click();
 		await card.getByLabel("Arrives in round: Test Goblin, round 3").fill("");

@@ -24,7 +24,7 @@ import {rollDice, d20Expr} from "@shared/dice.js";
 import {fmtMod} from "@shared/util.js";
 import {LIMITS} from "@shared/character.js";
 import {newItemId} from "@shared/engine/item-id.js";
-import {addCombatants, arrivingNow, emptyList, endFight, fightReport, isRunning, joinWaiting, monsterFields, moveCombatant, newMonsters, newPlayer, newSidekick, npcFields, patchWaiting, readInit, removeCombatant, removeWaiting, setInits, sortInitiative, startFight, stepTurn, toggleCondition, waitingOf, waves, MAX_COMBATANTS} from "@shared/initiative.js";
+import {addCombatants, arrivingNow, emptyList, endFight, fightReport, isRunning, joinWaiting, monsterFields, moveCombatant, newMonsters, newPlayer, newSidekick, npcFields, numbersOf, patchWaiting, readInit, removeCombatant, removeWaiting, setInits, sortInitiative, startFight, stepTurn, toggleCondition, waitingOf, waves, MAX_COMBATANTS} from "@shared/initiative.js";
 
 /** The steps that the DM can take back in this browser tab, for each party. They stay while the DM looks at another page. */
 const STEPS = new Map();
@@ -194,7 +194,7 @@ function AddPanels ({party, sidekicks, init, change, t}) {
 		// The search finds the sidekick too. A single one is the one of the party, with the hit points of its card.
 		const helper = n === 1 && helpers.find(x => x.id === fields.npcId);
 		if (helper) return add([{...newSidekick(helper, newItemId), init: auto ? rollInit(helper.init) : null}], t("init.step.add", {name}));
-		add(newMonsters(everybody, name, n, fields, {group, roll: bonus => (auto ? rollInit(bonus) : null), newId: newItemId}), t("init.step.add", {name: n > 1 ? `${n}× ${name}` : name}));
+		add(newMonsters(numbersOf(init), name, n, fields, {group, roll: bonus => (auto ? rollInit(bonus) : null), newId: newItemId}), t("init.step.add", {name: n > 1 ? `${n}× ${name}` : name}));
 	};
 	const number = text => (String(text).trim() === "" ? null : Math.trunc(Number(text)) || 0);
 	const addEntry = e => {

@@ -5,7 +5,8 @@
 // Before the start, the list keeps the order in which the game master added the combatants.
 // `waiting` has the monsters that arrive in a later round: combatants with `arrives`, the round, and `told`, when the
 // DM saw the message. `removed` has the monsters that the DM removed during the fight: {id, name, hidden, defeated}.
-// Only the DM gets these two lists, and an old list does not have them.
+// `usedNames` has the names of the monsters that left the list since the last fight, so that nothing gets their numbers again.
+// Only the DM gets these three lists, and an old list does not have them.
 // A sidekick that travels with the party is a combatant of the kind "npc" with `sidekick: true` and its `npcId`. The server
 // takes its name, hit points and armor class from its card for each answer, so nobody changes them in this list.
 // An NPC can have `playersName`, the name for the players. They see `name` when it also has `revealed` (npc-names.js).
@@ -15,6 +16,7 @@ import {baseName, shownTo} from "./npc-names.js";
 export const EMPTY_INITIATIVE = {round: 1, turn: 0, started: false, combatants: []};
 export const MAX_COMBATANTS = 60;
 export const MAX_REMOVED = 100;
+export const MAX_USED_NAMES = 300;
 
 const low = -Infinity;
 const valueOf = c => c.init ?? low;
@@ -53,11 +55,11 @@ const onceId = c => c.characterId || (c.sidekick ? c.npcId : null);
 
 /** The fight is over: the monsters go, also those that wait. The players and the sidekicks stay for the next fight without a value. */
 export function endFight (init) {
-	return {...init, started: false, round: 1, turn: 0, combatants: init.combatants.filter(isFriend).map(c => ({...c, init: null, conditions: []})), ...(init.waiting ? {waiting: []} : {}), ...(init.removed ? {removed: []} : {})};
+	return {...init, started: false, round: 1, turn: 0, combatants: init.combatants.filter(isFriend).map(c => ({...c, init: null, conditions: []})), ...(init.waiting ? {waiting: []} : {}), ...(init.removed ? {removed: []} : {}), ...(init.usedNames ? {usedNames: []} : {})};
 }
 
 /** The list without anybody. */
-export const emptyList = init => ({...init, ...EMPTY_INITIATIVE, waiting: [], removed: []});
+export const emptyList = init => ({...init, ...EMPTY_INITIATIVE, waiting: [], removed: [], usedNames: []});
 
 /** The next turn (1) or the turn before (-1). The round goes on at the end of the list. */
 export function stepTurn (init, by) {
@@ -95,11 +97,34 @@ export function addCombatants (init, added) {
 	return withTurn(init, list, init.combatants[init.turn]?.id);
 }
 
-/** `count` entries with one name: "Bandit 1", "Bandit 2". The numbers go on after those in the list, for the DM or for the players. With `more`, also a single one gets a number. */
+const namesOf = c => [c.name, c.playersName].filter(Boolean);
+const MAX_NAME = 80;
+
+/** All names that this fight has or had, for `newMonsters`: [{name, playersName}]. */
+export const numbersOf = init => [...init.combatants, ...waitingOf(init), ...removedOf(init), ...(init.usedNames || []).map(name => ({name}))];
+
+/** The name with a number. A long name gets shorter, so that the number has room. */
+const withNumber = (name, n) => `${name.slice(0, MAX_NAME - 4).trimEnd()} ${n}`.slice(0, MAX_NAME);
+
+/** The highest number that a name has in `names`. A name without a number counts as the first one. */
+function highest (names, name) {
+	const start = withNumber(name, "");
+	return Math.max(0, ...names.map(x => {
+		const n = x.startsWith(start) && /^\d{1,6}$/.test(x.slice(start.length)) ? Number(x.slice(start.length)) : 0;
+		return x === name ? Math.max(1, n) : n;
+	}));
+}
+
+/** `count` entries with one name: "Bandit 1", "Bandit 2". The numbers go on after the highest one, for the DM or for the players. With `more`, also a single one gets a number. */
 function numbered (list, name, count, more) {
-	const has = x => x === name || (x?.startsWith(`${name} `) && /^\d+$/.test(x.slice(name.length + 1)));
-	const taken = list.filter(c => has(c.name) || has(c.playersName)).length;
-	return Array.from({length: count}, (_, i) => (count > 1 || more || taken ? `${name} ${taken + i + 1}` : name).slice(0, 80));
+	const taken = highest(list.flatMap(namesOf), name);
+	return Array.from({length: count}, (_, i) => (count > 1 || more || taken ? withNumber(name, taken + i + 1) : name.slice(0, MAX_NAME)));
+}
+
+/** The list remembers the names of figures that leave it. A player and a sidekick come back with the same name. */
+function withUsedNames (init, gone) {
+	const names = gone.filter(c => !isFriend(c)).flatMap(namesOf);
+	return names.length ? {...init, usedNames: [...new Set([...(init.usedNames || []), ...names])].slice(-MAX_USED_NAMES)} : init;
 }
 
 /** A new combatant for a character. `fields` has the name, and for a character of the app its id and its bonus. */
@@ -115,7 +140,7 @@ export const monsterFields = m => ({initBonus: m.init || 0, hp: m.hp ?? null, hp
 export const npcFields = n => ({initBonus: n.init || 0, hp: n.hp ?? null, hpMax: n.hp ?? null, ac: n.ac ?? null, npcId: n.id, token: n.token || null, ...(n.playersName && n.playersName !== n.name ? {playersName: n.playersName} : {})});
 
 /**
- * New combatants for `count` monsters with one name. With `group`, all of them share one value. `roll` gets the bonus
+ * New combatants for `count` monsters with one name. `list` comes from `numbersOf`. With `group`, all of them share one value. `roll` gets the bonus
  * and gives a value, or null for "roll at the table". A value in `fields.init` counts for all of them. `more` says that
  * others with this name follow at once, so that the first one has a number too.
  */
@@ -140,7 +165,7 @@ export function removeCombatant (init, id) {
 	const turn = at < init.turn ? init.turn - 1 : init.turn;
 	const c = init.combatants[at];
 	const gone = isRunning(init) && !isFriend(c) ? {removed: [...removedOf(init), {id, name: shownTo(c).name, hidden: Boolean(c.hidden), defeated: isDefeated(c)}].slice(-MAX_REMOVED)} : {};
-	return {...init, combatants, turn: turn < combatants.length ? turn : 0, ...gone};
+	return withUsedNames({...init, combatants, turn: turn < combatants.length ? turn : 0, ...gone}, [c]);
 }
 
 /**
@@ -181,12 +206,14 @@ export const addWaiting = (init, added) => (added.length ? {...init, waiting: [.
 /** Change waiting monsters. A new round needs `told: false`, so that the DM gets the message for it. */
 export const patchWaiting = (init, ids, fields) => ({...init, waiting: waitingOf(init).map(c => (ids.includes(c.id) ? {...c, ...fields} : c))});
 
-export const removeWaiting = (init, ids) => ({...init, waiting: waitingOf(init).filter(c => !ids.includes(c.id))});
+const withoutWaiting = (init, ids) => ({...init, waiting: waitingOf(init).filter(c => !ids.includes(c.id))});
+
+export const removeWaiting = (init, ids) => withUsedNames(withoutWaiting(init, ids), waitingOf(init).filter(c => ids.includes(c.id)));
 
 /** Waiting monsters join the list, each at the place of its value. */
 export function joinWaiting (init, ids) {
 	const added = waitingOf(init).filter(c => ids.includes(c.id)).map(({arrives, told, ...c}) => c);
-	return addCombatants(removeWaiting(init, ids), added);
+	return addCombatants(withoutWaiting(init, ids), added);
 }
 
 /** The monsters whose round is there and that the DM did not see a message for yet. */
@@ -235,6 +262,32 @@ function bothSides (base, mine, theirs) {
  * All other values are those of the other writer, for example a roll that a player sent in the meantime.
  */
 export function mergeInitiative (base, mine, theirs) {
+	return ownNumbers(merge(base, mine, theirs), base, theirs);
+}
+
+/**
+ * Both sides can add a monster with the same name and number at the same time. Then the own one gets the next number. The
+ * players know the one of the server already.
+ */
+function ownNumbers (init, base, theirs) {
+	const known = new Set([base, theirs].flatMap(x => [...x.combatants, ...waitingOf(x)]).map(c => c.id));
+	const taken = new Set(numbersOf(theirs).flatMap(namesOf));
+	const all = numbersOf(init).flatMap(namesOf);
+	const next = name => {
+		if (!name || !taken.has(name)) return name;
+		const free = withNumber(baseName(name), highest(all, baseName(name)) + 1);
+		all.push(free);
+		return free;
+	};
+	const fix = c => {
+		if (known.has(c.id) || isFriend(c)) return c;
+		const [name, playersName] = [next(c.name), next(c.playersName)];
+		return name === c.name && playersName === c.playersName ? c : {...c, name, ...(playersName ? {playersName} : {})};
+	};
+	return {...init, combatants: init.combatants.map(fix), ...(init.waiting ? {waiting: init.waiting.map(fix)} : {})};
+}
+
+function merge (base, mine, theirs) {
 	// Both sides can add the same character at the same time: the game master adds the party while a player sends a value.
 	const added = new Map(theirs.combatants.filter(onceId).map(c => [onceId(c), c.id]));
 	const twice = mine.combatants.filter(c => onceId(c) && added.has(onceId(c)) && added.get(onceId(c)) !== c.id);
@@ -244,7 +297,7 @@ export function mergeInitiative (base, mine, theirs) {
 		const onTurn = twice.find(c => c.id === turnId);
 		const list = mine.combatants.filter(c => !twice.includes(c));
 		theirs = {...theirs, combatants: theirs.combatants.map(c => (c.init == null && valueOf.get(c.id) != null ? {...c, init: valueOf.get(c.id)} : c))};
-		const merged = mergeInitiative(base, withTurn(mine, list, turnId), theirs);
+		const merged = merge(base, withTurn(mine, list, turnId), theirs);
 		return onTurn ? withTurn(merged, merged.combatants, added.get(onceId(onTurn))) : merged;
 	}
 	const {old, own, other, keep, one} = bothSides(base.combatants, mine.combatants, theirs.combatants);
@@ -261,9 +314,11 @@ export function mergeInitiative (base, mine, theirs) {
 	const waiting = [...new Set([...later.other.keys(), ...later.own.keys()])].filter(id => later.keep(id) && !ids.includes(id)).map(later.one);
 	const left = bothSides(removedOf(base), removedOf(mine), removedOf(theirs));
 	const removed = running ? [...new Set([...left.other.keys(), ...left.own.keys()])].filter(id => left.keep(id) && !ids.includes(id)).map(left.one).slice(-MAX_REMOVED) : [];
+	const [oldNames, myNames, theirNames] = [base, mine, theirs].map(x => x.usedNames || []);
+	const usedNames = [...new Set([...theirNames, ...myNames])].filter(x => !oldNames.includes(x) || (myNames.includes(x) && theirNames.includes(x))).slice(-MAX_USED_NAMES);
 	const out = {
 		...theirs, round: value("round"), started: running, combatants: ids.map(one),
-		...(waiting.length || theirs.waiting ? {waiting} : {}), ...(removed.length || theirs.removed ? {removed} : {}),
+		...(waiting.length || theirs.waiting ? {waiting} : {}), ...(removed.length || theirs.removed ? {removed} : {}), ...(usedNames.length || theirs.usedNames ? {usedNames} : {}),
 	};
 	const turnId = same(turnOf(mine), turnOf(base)) && same(mine.round, base.round) ? turnOf(theirs) : turnOf(mine);
 	out.turn = Math.max(0, out.combatants.findIndex(c => c.id === turnId));
@@ -293,7 +348,7 @@ export function undoStep ({before, after}, now) {
 			return a && n ? {...c, ...Object.fromEntries(Object.entries(n).filter(([key, value]) => !same(value, a[key])))} : c;
 		});
 	};
-	const merged = mergeInitiative(after, {...before, combatants: back(init => init.combatants), waiting: back(waitingOf)}, now);
+	const merged = merge(after, {...before, combatants: back(init => init.combatants), waiting: back(waitingOf)}, now);
 	const places = waitingOf(before).map(c => c.id);
 	const out = {...merged, ...(merged.waiting ? {waiting: [...merged.waiting].sort((a, b) => (places.indexOf(a.id) + 1 || Infinity) - (places.indexOf(b.id) + 1 || Infinity) || 0)} : {})};
 	const idOf = init => init.combatants[init.turn]?.id;
@@ -308,5 +363,10 @@ export function undoStep ({before, after}, now) {
 		list = [...order(before).filter(id => kept.has(id)).map(id => kept.get(id)), ...late.filter(c => !was.has(c.id))];
 		if (isRunning(out)) for (const c of late) list = placeOne(list, c.id);
 	}
-	return withTurn({...out, round: goneOn ? now.round : out.round}, list, turnId);
+	// The players perhaps saw the monsters that go away again. So their numbers stay used, also those of before the step.
+	const there = [...list, ...waitingOf(out)];
+	const names = new Set(there.flatMap(namesOf));
+	const used = [...new Set([...(before.usedNames || []), ...(now.usedNames || [])])].filter(x => !names.has(x));
+	const gone = [...now.combatants, ...waitingOf(now)].filter(c => !there.some(x => x.id === c.id));
+	return withTurn(withUsedNames({...out, round: goneOn ? now.round : out.round, ...(used.length || out.usedNames ? {usedNames: used} : {})}, gone), list, turnId);
 }

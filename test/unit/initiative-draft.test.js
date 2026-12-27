@@ -170,7 +170,7 @@ test("a save that ends after the page closed leaves the changes of the next visi
 
 test("the kept change belongs to one user and one party, and a damaged one does not count", () => {
 	const storage = memory();
-	const base = {...addWaiting(fight(), [{...c("w"), arrives: 2, told: true}]), removed: [{id: "x", name: "X", hidden: false, defeated: true}]};
+	const base = {...addWaiting(fight(), [{...c("w"), arrives: 2, told: true}]), removed: [{id: "x", name: "X", hidden: false, defeated: true}], usedNames: ["X"]};
 	const mine = hp("a", 13)(base);
 	initDraft("dm", "p1", storage).keep({base, mine});
 	const read = (user = "dm", party = "p1") => initDraft(user, party, storage).read();
@@ -186,7 +186,7 @@ test("the kept change belongs to one user and one party, and a damaged one does 
 	};
 	for (const bad of [
 		m => (m.combatants = {}), m => (m.combatants = Array(61).fill(m.combatants[0])), m => m.combatants.push(null), m => (m.combatants[0].name = {}), m => (m.combatants[0].conditions = [{}]), m => (m.combatants[0].id = "<b>"),
-		m => (m.combatants[0].kind = "x"), m => (m.combatants[0].hp = "13"), m => (m.combatants[0].init = 1e9), m => (m.round = 0), m => (m.turn = -1), m => (m.waiting = 5), m => (m.waiting[0].arrives = "2"), m => (m.removed[0].name = 1), m => (m.version = "1"), (m, all) => delete all.base,
+		m => (m.combatants[0].kind = "x"), m => (m.combatants[0].hp = "13"), m => (m.combatants[0].init = 1e9), m => (m.round = 0), m => (m.turn = -1), m => (m.waiting = 5), m => (m.waiting[0].arrives = "2"), m => (m.removed[0].name = 1), m => (m.version = "1"), m => (m.usedNames = [{}]), m => (m.usedNames = "X"), (m, all) => delete all.base,
 	]) assert.equal(change(bad), null, bad.toString());
 	const odd = change(m => Object.assign(m.combatants[0], {token: "https://bad.example/x.png", extra: {a: 1}}));
 	assert.equal(odd.mine.combatants[0].token, null);
