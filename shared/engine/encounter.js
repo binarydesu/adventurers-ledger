@@ -88,7 +88,8 @@ function hintsFor (levels, monsters, count) {
 	if (count > levels.length * 2) out.push("many");
 	else if (average < 3 && count > levels.length) out.push("fragile");
 	if (count === 1 && levels.length > 2) out.push(monsters.some(m => m.count && m.legendary) ? "aloneLegendary" : "alone");
-	if (monsters.filter(m => m.count).length > 3) out.push("kinds");
+	// The same monster can have a row for each round.
+	if (new Set(monsters.filter(m => m.count).map(m => m.npcId || m.key || m.k)).size > 3) out.push("kinds");
 	if (sum(monsters.filter(m => m.cr === "0").map(m => m.count)) > 2) out.push("tiny");
 	if (Math.max(...levels) - lowest > 2) out.push("spread");
 	return out;

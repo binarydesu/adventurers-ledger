@@ -3160,6 +3160,41 @@ test("encounters: monsters that arrive in a later round wait, and the DM adds th
 	}
 });
 
+test("encounters: the DM splits a row, and the numbers go on over both waves", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Two Waves", ruleset: "2024"}})).json();
+	await page.request.post(`/api/parties/${party.id}/encounters`, {headers, data: {name: "Ford", monsters: [{key: "test goblin|tst", name: "Test Goblin", cr: "1/4", count: 6}], guests: [3]}});
+	try {
+		await page.goto(`/#/party/${party.id}/prepare`);
+		const card = page.getByRole("region", {name: "Ford"});
+		const rows = card.locator(".enc-monsters tbody tr");
+		const numbers = () => rows.locator(".enc-count b").allTextContents();
+		const xp = await card.locator(".enc-sum").textContent();
+		await card.getByRole("button", {name: "Split: Test Goblin"}).click();
+		await expect.poll(numbers).toEqual(["3", "3"]);
+		expect(await card.locator(".enc-sum").textContent()).toBe(xp);
+		await expect(card).toContainText("Monsters: 6");
+		const round = card.getByLabel("Arrives in round: Test Goblin, round 2");
+		await round.fill("3");
+		await round.press("Enter");
+		await card.getByRole("button", {name: "One less: Test Goblin, round 3"}).click();
+		await expect.poll(numbers).toEqual(["3", "2"]);
+		await card.getByRole("button", {name: "Show to players in initiative"}).click();
+		await expect.poll(() => page.locator(".init-row .init-row__who b").allTextContents()).toEqual(["Test Goblin 1", "Test Goblin 2", "Test Goblin 3"]);
+		await expect(page.getByRole("region", {name: "Later"})).toContainText("2× Test Goblin");
+		const {initiative} = await (await page.request.get(`/api/parties/${party.id}/initiative`)).json();
+		expect(initiative.waiting.map(c => [c.name, c.arrives])).toEqual([["Test Goblin 4", 3], ["Test Goblin 5", 3]]);
+		// The same round makes one row again.
+		await partyPage("Prepare").click();
+		await card.getByLabel("Arrives in round: Test Goblin, round 3").fill("");
+		await page.keyboard.press("Enter");
+		await expect.poll(numbers).toEqual(["5"]);
+		await expect(card.getByLabel("Arrives in round: Test Goblin")).toHaveValue("");
+	} finally {
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+	}
+});
+
 test("initiative: the end of a fight becomes a hidden note, and only on a click", async () => {
 	const headers = {"X-Requested-With": "ledger"};
 	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Long Night", ruleset: "2024"}})).json();

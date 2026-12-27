@@ -95,11 +95,11 @@ export function addCombatants (init, added) {
 	return withTurn(init, list, init.combatants[init.turn]?.id);
 }
 
-/** `count` entries with one name: "Bandit 1", "Bandit 2". The numbers go on after those in the list, for the DM or for the players. */
-function numbered (list, name, count) {
+/** `count` entries with one name: "Bandit 1", "Bandit 2". The numbers go on after those in the list, for the DM or for the players. With `more`, also a single one gets a number. */
+function numbered (list, name, count, more) {
 	const has = x => x === name || (x?.startsWith(`${name} `) && /^\d+$/.test(x.slice(name.length + 1)));
 	const taken = list.filter(c => has(c.name) || has(c.playersName)).length;
-	return Array.from({length: count}, (_, i) => (count > 1 || taken ? `${name} ${taken + i + 1}` : name).slice(0, 80));
+	return Array.from({length: count}, (_, i) => (count > 1 || more || taken ? `${name} ${taken + i + 1}` : name).slice(0, 80));
 }
 
 /** A new combatant for a character. `fields` has the name, and for a character of the app its id and its bonus. */
@@ -116,14 +116,15 @@ export const npcFields = n => ({initBonus: n.init || 0, hp: n.hp ?? null, hpMax:
 
 /**
  * New combatants for `count` monsters with one name. With `group`, all of them share one value. `roll` gets the bonus
- * and gives a value, or null for "roll at the table". A value in `fields.init` counts for all of them.
+ * and gives a value, or null for "roll at the table". A value in `fields.init` counts for all of them. `more` says that
+ * others with this name follow at once, so that the first one has a number too.
  */
-export function newMonsters (list, name, count, fields, {group, roll, newId}) {
+export function newMonsters (list, name, count, fields, {group, roll, newId, more = false}) {
 	const id = group && count > 1 ? newId() : null;
 	const value = () => fields.init ?? roll(fields.initBonus);
 	const shared = id ? value() : null;
-	const others = fields.playersName ? numbered(list, fields.playersName, count) : null; // the names for the players have numbers of their own
-	return numbered(list, name, count).map((label, i) => ({id: newId(), kind: "npc", conditions: [], hidden: false, ...fields, name: label, ...(others ? {playersName: others[i]} : {}), init: id ? shared : value(), ...(id ? {group: id} : {})}));
+	const others = fields.playersName ? numbered(list, fields.playersName, count, more) : null; // the names for the players have numbers of their own
+	return numbered(list, name, count, more).map((label, i) => ({id: newId(), kind: "npc", conditions: [], hidden: false, ...fields, name: label, ...(others ? {playersName: others[i]} : {}), init: id ? shared : value(), ...(id ? {group: id} : {})}));
 }
 
 /** The monsters that the DM removed during the fight, with the name that the players saw. The report of the fight names them. */
