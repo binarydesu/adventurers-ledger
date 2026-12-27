@@ -2,6 +2,7 @@
 // database of the browser. So both editions have the same rules, checks and routes. This file has no browser code, so
 // tests can run it with a database in memory.
 import {registerApi} from "../../../../server/api.js";
+import {checkCharacterRoom} from "../../../../server/character-limit.js";
 import {HttpError, RateLimiter, Router} from "../../../../server/http.js";
 import {DataService} from "../../../../server/datasvc.js";
 import {isId} from "../../../../server/store.js";
@@ -17,7 +18,6 @@ import {addCounts} from "./counts.js";
 import {LOCAL_USER} from "./db.js";
 import {sha256} from "./sha256.js";
 
-export const MAX_CHARACTERS = 200;
 export const MAX_PARTIES = 100;
 const MAX_CHARACTER_BYTES = 1.5 * 1024 * 1024;
 const PROFILE = "profile0";
@@ -248,7 +248,6 @@ export class Ledger {
 		return this.step(async () => {
 			const bad = message => new HttpError(400, "invalid", message);
 			if (file?.app !== "adventurers-ledger" || file.kind !== "backup" || !Array.isArray(file.characters)) throw bad("This is not a backup file of this app");
-			const own = this.store.characters.all().filter(c => c.ownerId === LOCAL_USER);
 			const result = {added: 0, updated: 0, kept: 0};
 			for (const c of file.characters) {
 				if (!isId(c?.id) || Number.isNaN(Date.parse(c.updatedAt))) throw bad("The backup file is damaged");
@@ -270,7 +269,7 @@ export class Ledger {
 					if (doc.partyId) this.live.publish(doc.partyId, "character", {id: doc.id, name: doc.data.name, summary: doc.summary, state: doc.data.state, look: {}, version: doc.version});
 				}
 			}
-			if (own.length + result.added > MAX_CHARACTERS) throw new HttpError(400, "too_many", `Character limit reached (${MAX_CHARACTERS})`);
+			checkCharacterRoom(this.store, LOCAL_USER, 0);
 			for (const kind of DM_DOCS) if (file[kind.key] !== undefined && file[kind.key]?.length !== 0) result[kind.key] = await this.#restoreDmDocs(kind, file[kind.key]);
 			// A file from before 0.4.0 has no parties.
 			return file.parties === undefined || file.parties?.length === 0 ? result : {...result, parties: await this.#restoreParties(file.parties, bad)};

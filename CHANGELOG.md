@@ -148,6 +148,7 @@
 - On the page "Initiative", the question before "Empty the list" has a button "Empty the list", and the info sign stays with the name. The short message after a roll on a table has the text of the line.
 - A roll from an action with a long name goes into the dice log, with a shorter label. Before, the roll failed with an error.
 - When the encounters, the NPCs, the roll tables or the prepared loot do not load, the panel says so and offers "Try again". Before, it showed a spinner forever.
+- A copy of a character counts for the limit of 200 characters, like a new one. Before, a copy went above the limit.
 
 ## 0.8.0 (2026-12-26)
 

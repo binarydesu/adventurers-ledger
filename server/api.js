@@ -17,6 +17,7 @@ import {areVariants, readVariants} from "../shared/variants.js";
 import {SOURCE_ID_RE} from "../shared/engine/sources.js";
 import {addCombatants, isRunning, newSidekick, readInit, setInits, EMPTY_INITIATIVE, MAX_COMBATANTS, MAX_REMOVED, MAX_USED_NAMES} from "../shared/initiative.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
+import {checkCharacterRoom} from "./character-limit.js";
 import {registerNotes} from "./notes.js";
 import {registerClocks} from "./clocks.js";
 import {registerRollTables} from "./roll-tables.js";
@@ -490,13 +491,10 @@ export function registerApi (router, deps) {
 		sendJson(ctx.res, 200, {characters: mine.map(charListItem)});
 	});
 
-	const checkCharacterRoom = user => {
-		if (store.characters.all().filter(c => c.ownerId === user.id).length >= 200) throw new HttpError(400, "too_many", "Character limit reached (200)");
-	};
 	const createCharacter = async ctx => {
 		const user = requireUser(ctx);
 		limit(`charwrite:${user.id}`, 60, 60e3);
-		checkCharacterRoom(user);
+		checkCharacterRoom(store, user.id);
 		const body = await readJson(ctx.req, CHAR_MAX_BYTES);
 		const dataDoc = validateCharacter(body.data);
 		const now = new Date().toISOString();
@@ -639,6 +637,7 @@ export function registerApi (router, deps) {
 		const user = requireUser(ctx);
 		const {doc} = getChar(ctx, ctx.params.id, "read");
 		if (doc.ownerId !== user.id) throw new HttpError(403, "forbidden", "You can only clone your own characters");
+		checkCharacterRoom(store, user.id);
 		const now = new Date().toISOString();
 		const copy = {id: newId(), ownerId: user.id, partyId: null, createdAt: now, updatedAt: now, version: 1, data: {...structuredClone(doc.data), name: `${doc.data.name} (copy)`.slice(0, 80)}, summary: doc.summary};
 		await store.characters.put(copy);
@@ -1210,7 +1209,7 @@ export function registerApi (router, deps) {
 			list: "characters",
 			row: ({data, summary}) => ({name: data.name, ruleset: data.ruleset, summary: summary || null}),
 			restore: async (ctx, old, done) => {
-				checkCharacterRoom(ctx.user);
+				checkCharacterRoom(store, ctx.user.id);
 				// A backup can have brought the same character back in the meantime. Then this one is a second one.
 				const doc = {...old, id: store.characters.get(old.id) ? newId() : old.id, version: old.version + 1};
 				await done(store.characters.put(doc));
