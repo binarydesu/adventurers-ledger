@@ -238,7 +238,7 @@ export function SpellsTab ({char, sheet, result, setState, update, policy, roll,
 		{nothing ? <p className="alert alert-info" role="status">{t("sheet.chip.empty")}</p> : null}
 		{shownBoxes.map(({block: b, groups}) => <div key={b.classKey} className="panel spell-box">
 			<div className="panel__head"><h3 className="panel__title">{b.className}</h3>
-				<span className="small">{t("sheet.spellDc")} <b>{b.dc}</b> · {t("sheet.spellAttack")} <button className="rollable" onClick={e => roll({expression: d20Expr(b.attackDice ?? b.attack), label: `${b.className} spell attack`, kind: "attack", tags: ["spellAttack"], mode: modeOf(e)})}><b><RollBonus value={b.attackDice ?? b.attack} mods={sheet.rollMods} tags={["spellAttack"]} /></b></button> · {b.ability.toUpperCase()}</span>
+				{b.ability ? <span className="small">{t("sheet.spellDc")} <b>{b.dc}</b> · {t("sheet.spellAttack")} <button className="rollable" onClick={e => roll({expression: d20Expr(b.attackDice ?? b.attack), label: `${b.className} spell attack`, kind: "attack", tags: ["spellAttack"], mode: modeOf(e)})}><b><RollBonus value={b.attackDice ?? b.attack} mods={sheet.rollMods} tags={["spellAttack"]} /></b></button> · {b.ability.toUpperCase()}</span> : null}
 			</div>
 			<div className="panel__body">
 				<SpellTable groups={groups} block={b} {...table} />

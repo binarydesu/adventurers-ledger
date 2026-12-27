@@ -102,7 +102,7 @@ export function monsterAttacks (stat) {
 			damage.push(part);
 		}
 		// "reach 5 ft. or range 30/120 ft." has both.
-		const ranges = [...new Set([...raw.matchAll(/(?:reach|range)\s+([\d/]+)\s*ft/gi)].map(x => x[1]))];
+		const ranges = [...new Set([...raw.matchAll(/(?:reach|ranged?)\s+([\d/]+)\s*ft/gi)].map(x => x[1]))];
 		out.push({
 			name: String(action.name || "").slice(0, 120),
 			kind: /\{@atkr?\s+([a-z,]+)\}/.exec(raw)?.[1] || null,

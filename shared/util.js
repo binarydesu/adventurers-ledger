@@ -161,6 +161,7 @@ function statBlockText (tag, body) {
 		case "actSaveSuccessOrFail": return "Failure or Success:";
 		case "actTrigger": return "Trigger:";
 		case "actResponse": return "Response:";
+		case "dcYourSpellSave": return body.split("|")[0].trim() || "your spell save DC";
 		case "recharge": return `(Recharge ${/^[1-5]/.test(arg) ? `${arg[0]}–6` : 6})`;
 		default: return null;
 	}

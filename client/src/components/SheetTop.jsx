@@ -55,7 +55,8 @@ function Label ({name}) {
 /** Armor class, initiative, speed, proficiency and the spell values in one strip with equal cells. */
 export function StatStrip ({sheet, form, formName, roll, modeOf}) {
 	const t = useT();
-	const casters = sheet.spellcasting?.classes || [];
+	// A class with an unknown spellcasting ability has no numbers to show.
+	const casters = (sheet.spellcasting?.classes || []).filter(b => b.ability);
 	const cells = 4 + casters.length * 2;
 	const speeds = form ? form.speed : sheet.speed;
 	const others = Object.entries(speeds).filter(([k, v]) => k !== "walk" && k !== "hover" && v).map(([k, v]) => `${k} ${v}`).join(", ");
