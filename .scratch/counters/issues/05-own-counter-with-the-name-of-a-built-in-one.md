@@ -1,6 +1,6 @@
 # A counter can appear twice under the same name (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -25,3 +25,12 @@ this name, the sheet can show both.
 2026-12-26:
 
 - This finding comes from the work on the NPCs and on the tools for the table.
+
+2026-12-27:
+
+- A class table column with this name did not give a second counter, before this change too. The second counter came from the own counter of a player with the name "Psionic Energy Dice".
+- The sheet now has one counter. The counter of the rules takes the id of the own counter, so the spent uses stay in the stored character (ADR 0003). The maximum and the recharge are those of the rules.
+- With the 2014 rules, the rules have no counter for these dice, so the own counter stays as it is.
+- When the player removes the own counter, the counter of the rules gets its own id again and starts full.
+- Run over the real data: each class and subclass, both rules versions, at level 3 and 20. No build has two counters with one name, and no counter changed.
+- Not changed: a fighter and rogue with both psionic subclasses has two counters "Psionic Energy Dice", one for each class.
