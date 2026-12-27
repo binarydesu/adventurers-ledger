@@ -156,7 +156,7 @@ test("a full trash drops its oldest character, and no trash of somebody else", a
 	for (const x of app.store.trash.all()) await app.store.trash.delete(x.id);
 });
 
-test("the trash does not count for the limit of 200, but a restore needs a free place", async () => {
+test("the trash does not count for the limit of 200, but a copy and a restore need a free place", async () => {
 	const {id} = await bob.create("Number 1");
 	const doc = app.store.characters.get(id);
 	await bob.ok("DELETE", `/api/characters/${id}`);
@@ -167,7 +167,10 @@ test("the trash does not count for the limit of 200, but a restore needs a free 
 	assert.deepEqual([full.status, full.data.error], [400, "too_many"]);
 	assert.deepEqual(await bob.names(), ["Number 1"]);
 	app.store.characters.docs.delete(fill[0]);
-	await bob.create("Number 200");
+	const {id: last} = await bob.create("Number 200");
+	// A copy is a new character too.
+	const copy = await bob.req("POST", `/api/characters/${last}/clone`);
+	assert.deepEqual([copy.status, copy.data.error, copy.data.message], [400, "too_many", "Character limit reached (200)"]);
 	for (const c of app.store.characters.all()) if (c.ownerId === doc.ownerId) await app.store.characters.delete(c.id);
 	await bob.ok("DELETE", `/api/trash/${row.id}`);
 });

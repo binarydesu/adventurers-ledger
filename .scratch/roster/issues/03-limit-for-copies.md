@@ -1,6 +1,6 @@
 # A copy of a character ignores the limit of characters (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -25,3 +25,10 @@ import, but not for a copy.
 2026-12-26:
 
 - This finding comes from the work on the NPCs and on the tools for the table.
+
+2026-12-27:
+
+- A test in `test/server/trash.test.js` showed the error first: the copy of character 200 came into the list.
+- Decision: The check is in `server/character-limit.js`. A new character, an import of one character, a copy, the trash
+  and "Load a file" of the static edition and the hosted edition call it. The restore of a backup by the admin brings the
+  data of a server back and has no limit, as before.
