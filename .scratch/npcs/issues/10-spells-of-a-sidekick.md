@@ -50,3 +50,4 @@ with the slots, the save DC and the attack bonus.
 - A new role brings the spells that the text of the class recommends for it, as many as the level allows. The app reads the
   links in the list item with the name of the role. The print fits the rules version of the NPC. The form offers the
   recommended spells again while the list has room for them. The dialog names them before the DM applies the level.
+- The choice stops at the numbers of the level. With "Show all spells and ignore the limits", the DM can add more on purpose.

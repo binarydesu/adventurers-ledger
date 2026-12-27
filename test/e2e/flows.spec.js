@@ -3830,9 +3830,15 @@ test("NPCs: a sidekick that casts spells gets the numbers of its level and spell
 		await find("Spark");
 		await add("Spark");
 		await expect(picker.locator("tbody tr").first().getByRole("button", {name: "Added"})).toBeDisabled();
+		// The numbers of the level are the limit, until the DM ignores them on purpose.
+		await find("Chill");
+		await expect(picker.locator("tbody tr").first().getByRole("button", {name: "Add"})).toBeDisabled();
+		await expect(picker.getByRole("status").filter({hasText: "Cantrips: 1 of 1. Spells: 0 of 1. To add more, remove one"})).toBeVisible();
 		await find("Bolt");
 		await add("Bolt");
-		await picker.getByLabel("Show all spells").check();
+		await find("Leap");
+		await expect(picker.locator("tbody tr").first().getByRole("button", {name: "Add"})).toBeDisabled();
+		await picker.getByLabel("Show all spells and ignore the limits").check();
 		await find("Mend Wounds");
 		await add("Mend Wounds");
 		await page.keyboard.press("Escape");

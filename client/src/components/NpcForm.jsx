@@ -35,14 +35,25 @@ function Group ({title, children}) {
 	return <fieldset className="npc-group"><legend>{title}</legend>{children}</fieldset>;
 }
 
+/** How many cantrips and spells a sidekick has, and how many its level allows. */
+function spellCount (t, npc) {
+	const {cantrips, spells} = sidekickCasting(npc);
+	const c = npc.sidekick.spells.filter(s => !s.level).length;
+	return t("side.known", {c, cantrips, s: npc.sidekick.spells.length - c, spells});
+}
+
 /**
- * All spells of the data. The ones of the rules version of the NPC come first. With `casting`, these are only the spells
- * that this sidekick can choose, until the DM wants all of them. `known` are the keys of the spells that it has.
+ * All spells of the data. The ones of the rules version of the NPC come first. With `caster`, a sidekick that casts spells,
+ * these are only the spells that it can choose, and not more than its level allows, until the DM wants all of them.
  */
-function SpellPicker ({title, ruleset, casting = null, known = null, onPick, onClose}) {
+function SpellPicker ({title, ruleset, caster = null, onPick, onClose}) {
 	const t = useT();
 	const {idx, setPopover} = useApp();
 	const [all, setAll] = useState(false);
+	const casting = useMemo(() => (caster ? sidekickCasting(caster) : null), [caster]);
+	const known = new Set(caster?.sidekick.spells.map(s => entKey(s.name, s.source)));
+	const left = caster && !all ? missingSpells(caster) : null;
+	const isFull = spell => Boolean(left) && left[spell.level ? "spells" : "cantrips"] <= 0;
 	const only = all ? null : casting;
 	const rows = useMemo(() => [...idx.spells].filter(([, spell]) => !only || canChoose(only, spell)).map(([key, spell]) => (spellFitsRuleset(idx, spell, ruleset) ? spellRow(spell, key)
 		: spellRow(spell, key, {row: {last: true, marks: <span className="pill">{t("party.rules", {ruleset: ruleset === "2014" ? "2024" : "2014"})}</span>}}))), [idx, ruleset, only, t]);
@@ -51,12 +62,13 @@ function SpellPicker ({title, ruleset, casting = null, known = null, onPick, onC
 		<div className="picker__limits">
 			{casting ? <>
 				<p>{t(casting.role.classes.length ? "side.pick.hint" : "side.pick.noRole", {classes: casting.role.classes.map(displayName).join(", "), level: casting.maxLevel})} {t("npc.spell.hint", {ruleset})}</p>
+				<p role="status"><b>{spellCount(t, caster)}</b>{left && Math.min(left.cantrips, left.spells) <= 0 ? ` ${t("side.pick.full")}` : ""}</p>
 				<label className="row small"><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} /> {t("side.pick.all")}</label>
 			</> : <p>{t("npc.spell.hint", {ruleset})}</p>}
 		</div>
 		<FilterList rows={rows} columns={spellColumns(t)} filters={filters} onShow={r => setPopover(r.entity)}
 			renderDetail={r => <EntityView kind="spell" entity={r.entity.entity} />}
-			action={{label: r => t(known?.has(r.key) ? "side.pick.known" : "common.add"), disabled: r => Boolean(known?.has(r.key)), onClick: r => onPick(r.entity.entity)}} />
+			action={{label: r => t(known.has(r.key) ? "side.pick.known" : "common.add"), disabled: r => known.has(r.key) || isFull(r.entity.entity), onClick: r => onPick(r.entity.entity)}} />
 	</Modal>;
 }
 
@@ -83,16 +95,15 @@ function SidekickParties ({party, value, onChange}) {
 function SidekickSpells ({npc, onChange, onAdd}) {
 	const t = useT();
 	const {idx, setPopover} = useApp();
-	const {role, cantrips, spells} = sidekickCasting(npc);
+	const {role} = sidekickCasting(npc);
 	const list = npc.sidekick.spells;
 	const missing = missingSpells(npc);
 	const more = useMemo(() => (idx ? recommendedSpells(idx, npc) : []), [idx, npc]);
-	const count = list.filter(s => !s.level).length;
 	const problems = ["cantrips", "spells"].filter(k => missing[k]).map(k => t(`side.${k}.${missing[k] > 0 ? "missing" : "extra"}`, {n: Math.abs(missing[k])}));
 	const levels = [...new Set(list.map(s => s.level))].sort((a, b) => a - b);
 	return <div className="side-spells">
 		<div className="npc-label-row"><span className="npc-label">{t("side.spells")}</span><button type="button" className="btn btn-sm" disabled={!idx} onClick={onAdd}>+ {t("npc.spell.add")}</button></div>
-		<p className="small muted">{[role.name && t("side.roleOf", {name: role.name, ability: t(`ability.${role.ability}`)}), t("side.known", {c: count, cantrips, s: list.length - count, spells})].filter(Boolean).join(" ")} <span role="status">{problems.length ? <b>{problems.join(" ")}</b> : null}</span></p>
+		<p className="small muted">{[role.name && t("side.roleOf", {name: role.name, ability: t(`ability.${role.ability}`)}), spellCount(t, npc)].filter(Boolean).join(" ")} <span role="status">{problems.length ? <b>{problems.join(" ")}</b> : null}</span></p>
 		{more.length ? <p className="small side-spells__more"><span>{t("side.recommended", {names: more.map(s => s.name).join(", ")})}</span> <button type="button" className="btn btn-sm" onClick={() => onChange([...list, ...more])}>{t("side.recommended.add")}</button></p> : null}
 		{levels.map(level => <div key={level} className="side-spells__row">
 			<span className="small muted">{level ? t("side.spellLevel", {n: level}) : t("side.row.cantrips")}</span>
@@ -507,7 +518,7 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 		setRating(false);
 	}} /> : null}
 	{spellFor ? <SpellPicker title={spellFor.entry.name.trim() ? t("npc.spell.title", {name: spellFor.entry.name.trim()}) : t("npc.spell.add")} ruleset={data.ruleset} onPick={addSpell} onClose={() => setSpellFor(null)} /> : null}
-	{choosing && casting ? <SpellPicker title={t("npc.spell.title", {name: data.name || t("npc.one")})} ruleset={data.ruleset} casting={casting} known={new Set(sidekick.spells.map(s => entKey(s.name, s.source)))} onClose={() => setChoosing(false)}
+	{choosing && casting ? <SpellPicker title={t("npc.spell.title", {name: data.name || t("npc.one")})} ruleset={data.ruleset} caster={data} onClose={() => setChoosing(false)}
 		onPick={spell => setSpells(now => [...now, spellEntry(spell)])} /> : null}
 	{leveling ? <SidekickDialog npc={data} party={party} back={leveling === "back"} onClose={() => setLeveling(null)} onApply={next => {
 		set(npcForm(next));
