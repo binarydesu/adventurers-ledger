@@ -2627,6 +2627,8 @@ test("a roll from an action with a long name is in the log of the party, with a 
 		await page.getByRole("dialog").getByRole("button", {name: "+5", exact: true}).click();
 		await expect.poll(async () => (await (await page.request.get(`/api/parties/${party.id}/log`)).json()).log.map(e => e.label)).toEqual([expect.stringMatching(/^Very long name of an action .*…$/)]);
 		await page.keyboard.press("Escape");
+		// The next test starts with a closed dice log.
+		await page.locator(".dice-panel").getByRole("button", {name: "Close"}).click();
 	} finally {
 		await page.request.delete(`/api/parties/${party.id}`, {headers});
 		await page.request.delete(`/api/npcs/${npc.id}`, {headers});
