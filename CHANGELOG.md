@@ -150,6 +150,7 @@
 - When the encounters, the NPCs, the roll tables or the prepared loot do not load, the panel says so and offers "Try again". Before, it showed a spinner forever.
 - A copy of a character counts for the limit of 200 characters, like a new one. Before, a copy went above the limit.
 - The full entry of a spell, the spell cards and the PDFs say "1 mile". Before, they said "1 miles".
+- The labels of conditions in the list of the party are easy to read. They look like those in the initiative.
 
 ## 0.8.0 (2026-12-26)
 
