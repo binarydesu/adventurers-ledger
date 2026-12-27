@@ -1,6 +1,6 @@
 # The label of a condition is hard to read in the party list (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -24,3 +24,9 @@ too low.
 2026-12-26:
 
 - This finding comes from the work on the NPCs and on the tools for the table.
+
+2026-12-27:
+
+- Measured before the change: 3.96 to 1 by day and 8.24 to 1 by night. After it: 9.76 to 1 by day and 7.54 to 1 by
+  night, at 320, 390 and 1280 px.
+- Decision: The labels have the colors of the labels in the initiative, so one label has one look.
