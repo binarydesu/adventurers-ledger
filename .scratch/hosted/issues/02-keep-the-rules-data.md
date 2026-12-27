@@ -45,3 +45,8 @@ again".
 - `raw.githubusercontent.com` lets a page read only the size. A change that keeps the size of each file shows there only together with a new version of 5etools. "Use this data" reads all files again.
 - The data is not stored when a file did not load or when the app had to leave out broken homebrew.
 - A ZIP file also starts from the finished data. It needs no check.
+
+2026-12-27:
+
+- The check comes at most once a day, because each one asks for about 100 files. A host that is busy (429 or 5xx) counts
+  as no answer. The app then waits for one hour and does not read all files again.

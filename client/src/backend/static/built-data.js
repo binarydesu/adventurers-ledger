@@ -2,7 +2,8 @@
 // There are two parts, as in the data build: "bundle", and "monsters" for the pages that need the bestiary.
 //
 // A part counts only with the same stamp: the build of the app, the source and the homebrew files. For a source with an
-// address, a check in the background looks for new data. An open page keeps its data, and the user gets a message.
+// address, a check in the background looks for new data, at most once a day. An open page keeps its data, and the user
+// gets a message.
 // This file has no browser code, so tests can run it.
 import {safeJsonParse} from "../../../../server/data/sanitize.js";
 import {MAX_FILE_BYTES, packText, unpackText} from "./zip.js";
@@ -12,11 +13,20 @@ const MAX_DEPTH = 100;
 /** The list of the versions of 5etools. It changes with each version, also on a host that says little about its files. */
 export const VERSIONS_FILE = "changelog.json";
 
+const HOUR = 3600e3;
+/** From one check of a source to the next, as in the server edition. Each check asks for all files. */
+export const CHECK_EVERY = 24 * HOUR;
+/** After a check that did not work. A host that has too many requests gets no more of them at each start. */
+export const TRY_AGAIN = HOUR;
+
 /** The page needs these lists of the bundle at once. The data build always makes them (NEEDED_LISTS of the server). */
 const LISTS = ["class", "subclass", "classFeature", "subclassFeature", "spell", "race", "subrace", "background", "feat", "optionalfeature", "item", "baseitem"];
 
 /** What a host says about a file. A page can read the ETag of another host only when the host allows it. */
 export const markOf = ({status, headers}) => ({status, tag: headers?.get("ETag")?.replace(/^W\//, "") || null, date: headers?.get("Last-Modified") || null, length: headers?.get("Content-Length") || null});
+
+/** The host is too busy to say anything about its files. Without the method HEAD (501), another question is fine. */
+const isBusy = ({status}) => status === 429 || (status >= 500 && status !== 501);
 
 /** True or false, or null when the two marks have nothing in common. */
 export function sameMark (a, b) {
@@ -64,10 +74,10 @@ export class BuiltData {
 	/**
 	 * `stamp()` gives the text that a part must have. `db` has read(part), save(rows, dropped) and clear().
 	 * `build(part)` builds a part again and gives {packed, marks}. `look(name)` asks the source for the mark of a file.
-	 * It is null for a source that cannot change. `onNew()` says that the next start has other data.
+	 * It is null for a source that cannot change. `onNew()` says that the next start has other data. `now()` is for tests.
 	 */
-	constructor ({stamp, db, build, look, onNew}) {
-		Object.assign(this, {stamp, db, build, look, onNew});
+	constructor ({stamp, db, build, look, onNew, now = Date.now}) {
+		Object.assign(this, {stamp, db, build, look, onNew, now});
 		this.#mine = stamp();
 		this.#mine.catch(() => {}); // each use handles it
 	}
@@ -98,7 +108,7 @@ export class BuiltData {
 	}
 
 	async #newRow (part, {packed, marks}) {
-		return {...packed, part, marks, stamp: await this.#mine, id: `${Date.now()}-${Math.random()}`};
+		return {...packed, part, marks, next: this.now() + CHECK_EVERY, stamp: await this.#mine, id: `${Date.now()}-${Math.random()}`};
 	}
 
 	/** Store what the page has just built. When it does not work, for example in a full storage, the app goes on without it. */
@@ -119,7 +129,12 @@ export class BuiltData {
 		await Promise.all(Array.from({length: 8}, async () => {
 			while (rest.length && !changed) {
 				const [name, mark] = rest.pop();
-				const same = sameMark(mark, await this.look(name));
+				const seen = await this.look(name);
+				if (isBusy(seen)) {
+					rest.length = 0;
+					throw new Error(`${name}: HTTP ${seen.status}`);
+				}
+				const same = sameMark(mark, seen);
 				if (same === false) changed = true;
 				if (same === null) unsure = true;
 			}
@@ -127,7 +142,7 @@ export class BuiltData {
 		return changed || unsure;
 	}
 
-	/** Look for new data in the background, one part after the other. No connection means no check. */
+	/** Look for new data in the background, one part after the other, when it is time. */
 	check (part) {
 		if (this.look) this.#checks = this.#checks.then(() => this.#check(part)).catch(() => {});
 		return this.#checks;
@@ -137,11 +152,17 @@ export class BuiltData {
 		const bundle = await this.#row("bundle");
 		const row = part === "bundle" ? bundle : await this.#row(part);
 		if (!row || bundle?.id !== this.#bundle || (row !== bundle && row.bundle !== bundle.id)) return;
+		// A time that is too far away comes from a wrong clock.
+		if (row.next > this.now() && row.next <= this.now() + CHECK_EVERY) return;
 		// The check of the bundle has looked at its files already.
 		const known = new Set(row === bundle ? [] : bundle.marks.map(([name]) => name));
-		if (!await this.#hasChanged(row.marks.filter(([name]) => !known.has(name)))) return;
-		const built = await this.build(part);
-		if (sameBytes(built.packed.bytes, row.bytes)) return void await this.#save([{...row, marks: built.marks}]);
+		let built;
+		try {
+			built = await this.#hasChanged(row.marks.filter(([name]) => !known.has(name))) ? await this.build(part) : null;
+		} catch {
+			return void await this.#save([{...row, next: this.now() + TRY_AGAIN}]);
+		}
+		if (!built || sameBytes(built.packed.bytes, row.bytes)) return void await this.#save([{...row, marks: built?.marks || row.marks, next: this.now() + CHECK_EVERY}]);
 		const next = await this.#newRow(part, built);
 		const rows = [next];
 		if (row !== bundle) next.bundle = bundle.id;
