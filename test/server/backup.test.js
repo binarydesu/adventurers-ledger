@@ -453,6 +453,37 @@ test("a failed write rolls everything back", async () => {
 	await app.store.users.save();
 });
 
+test("characters that nobody sees in a name do not stop a restore, and the same file changes nothing", async () => {
+	const doc = app.store.parties.get(party.id);
+	const was = structuredClone(doc);
+	const hidden = {...doc.log[0], id: newId(), characterName: "Fro\u200edo", label: "\u202e", text: "a\tb"};
+	const {text: _omit, ...old} = {...doc.log[0], id: newId()};
+	try {
+		await app.store.parties.put({...doc, name: "The\u200e Party\u0007", log: [hidden, old]});
+		assert.equal((await alice.req("PUT", `/api/parties/${party.id}/initiative`, {body: {initiative: {started: true, round: 2, turn: 1, combatants: [
+			{kind: "npc", name: "O\u200frc", init: 9, hp: 3, hpMax: 7}, {kind: "npc", name: "\u200e", init: 5}, {kind: "pc", characterId: bobChar.id, name: "Bob", init: 3},
+		], usedNames: ["Orc\u2069 1"]}}})).status, 200);
+		const file = (await download(admin, true)).buf;
+		const pv = await preview(admin, file);
+		assert.equal(pv.status, 200, JSON.stringify(pv.data));
+		assert.equal((await apply(admin, file, pv.data.confirm)).status, 200);
+		const back = app.store.parties.get(party.id);
+		assert.deepEqual([back.name, back.log.map(e => [e.characterName, e.label, "text" in e]), back.log[0].text], ["The Party", [["Frodo", null, true], [old.characterName, old.label, false]], "a b"]);
+		assert.deepEqual([back.initiative.combatants.map(c => c.name), back.initiative.usedNames, back.initiative.turn], [["Orc", "?", "Bob"], ["Orc 1"], 1]);
+		// An open page takes only a newer list.
+		const {version} = back.initiative;
+		assert.ok(version > unpack(file).data.parties[0].initiative.version);
+		const same = (await download(admin, true)).buf;
+		assert.deepEqual((await preview(admin, same)).data.summary.parties.overwritten, [], "a party with a fight and an old roll");
+		await alice.req("PUT", `/api/parties/${party.id}/initiative`, {body: {initiative: {...back.initiative, round: 7}}});
+		await alice.req("PUT", `/api/parties/${party.id}/initiative`, {body: {initiative: {...back.initiative, round: 8}}});
+		assert.equal((await apply(admin, same, (await preview(admin, same)).data.confirm)).status, 200);
+		assert.deepEqual([app.store.parties.get(party.id).initiative.round, app.store.parties.get(party.id).initiative.version > version + 2], [2, true]);
+	} finally {
+		await app.store.parties.put(was);
+	}
+});
+
 test("party notes and the party treasury survive a restore, and bad ones are refused", async () => {
 	const doc = app.store.parties.get(party.id);
 	const note = {id: "n".repeat(8) + "abcd", date: "2026-11-25", title: "Session 1", text: "The party met a goblin.\nIt waved.", visible: false, createdAt: "2026-11-25T10:00:00.000Z", updatedAt: "2026-11-25T10:00:00.000Z"};

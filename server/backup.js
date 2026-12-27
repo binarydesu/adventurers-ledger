@@ -23,7 +23,7 @@ import {DataError} from "./data/sanitize.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
 import {validateCharacter, validateSummary, ValidationError, LIMITS} from "../shared/character.js";
 import {SOURCE_ID_RE} from "../shared/engine/sources.js";
-import {isRunning, readInit, MAX_REMOVED, MAX_USED_NAMES} from "../shared/initiative.js";
+import {isRunning, readInit, turnWithout, MAX_REMOVED, MAX_USED_NAMES} from "../shared/initiative.js";
 import {ROLL_TEXT_MAX} from "../shared/roll-table.js";
 import {DM_DOCS} from "../shared/dm-docs.js";
 import {EVERYBODY} from "../shared/sidekick-share.js";
@@ -81,6 +81,9 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  */
 const withoutTimes = ({times: _omit, ...doc}) => doc;
 const charSame = (a, b) => same(withoutTimes(a), withoutTimes(b));
+const withoutVersion = ({version: _omit, ...part}) => part;
+/** A part of a party from a file, with a version above the one of here. The same content stays as it is here. */
+const afterLocal = (part, local) => (same(withoutVersion(part), withoutVersion(local)) ? local : {...part, version: Math.max(part.version || 0, local.version || 0) + 1});
 /** Two homebrew documents are the same when only the build flag "verified" and the shape of "disabled" differ. */
 const brewSame = (a, b) => same({...a, verified: false, disabled: Boolean(a.disabled)}, {...b, verified: false, disabled: Boolean(b.disabled)});
 
@@ -315,7 +318,7 @@ export class BackupService {
 						characterId: e.characterId == null || isId(e.characterId) ? e.characterId ?? null : undefined,
 						characterName: str(e.characterName, 80, `${what} log name`),
 						label: str(e.label, 80, `${what} log label`),
-						text: str(e.text, ROLL_TEXT_MAX, `${what} log text`),
+						...(e.text === undefined ? {} : {text: str(e.text, ROLL_TEXT_MAX, `${what} log text`)}), // an entry from before the roll tables has none
 						kind: ROLL_KINDS.has(e.kind) ? e.kind : "other",
 						secret: e.secret === true,
 						result: e.result,
@@ -357,8 +360,12 @@ export class BackupService {
 			for (const {sharedWith} of party.sidekicks || []) if (sharedWith && sharedWith !== EVERYBODY) endShares(party, sharedWith);
 			// Player combatants must be members of the party.
 			const init = party.initiative;
-			init.combatants = init.combatants.filter(c => c.kind !== "pc" || c.characterId == null || keep.some(m => m.characterId === c.characterId));
-			init.turn = clampInt(init.turn, 0, Math.max(0, init.combatants.length - 1));
+			const places = init.combatants.map(c => (c.kind !== "pc" || c.characterId == null || keep.some(m => m.characterId === c.characterId) ? c : null));
+			init.turn = turnWithout(places, init.turn);
+			init.combatants = places.filter(Boolean);
+			// An open page takes only a newer list and a newer treasury.
+			const local = store.parties.get(party.id);
+			for (const key of ["initiative", "treasury"]) if (party[key] && local?.[key]) party[key] = afterLocal(party[key], local[key]);
 			if (!finalUserKnown(party.dmId)) throw bad("A party refers to an unknown Dungeon Master");
 		}
 		const finalParty = id => parties.get(id) || store.parties.get(id);
@@ -548,7 +555,10 @@ export class BackupService {
 			}
 			return item;
 		};
-		out.combatants = init.combatants.map(read).filter(Boolean);
+		const places = init.combatants.map(read);
+		out.combatants = places.filter(Boolean);
+		out.turn = turnWithout(places, init.turn);
+		if (Number.isSafeInteger(init.version) && init.version > 0) out.version = init.version;
 		// The monsters that arrive in a later round. An older list has no such field, and it stays as it is.
 		if (Array.isArray(init.waiting)) out.waiting = [];
 		for (const c of Array.isArray(init.waiting) ? init.waiting.slice(0, this.limits.combatants) : []) {
@@ -558,7 +568,6 @@ export class BackupService {
 		// The monsters that the DM removed during the fight.
 		if (Array.isArray(init.removed)) out.removed = init.removed.slice(0, MAX_REMOVED).filter(c => isObj(c) && isId(c.id)).map(c => ({id: c.id, name: str(c.name, 80, `${what} monster`, {required: true}), hidden: Boolean(c.hidden), defeated: Boolean(c.defeated)}));
 		if (Array.isArray(init.usedNames)) out.usedNames = init.usedNames.slice(-MAX_USED_NAMES).map(x => str(x, 80, `${what} monster`, {required: true}));
-		out.turn = clampInt(init.turn, 0, Math.max(0, out.combatants.length - 1));
 		return out;
 	}
 

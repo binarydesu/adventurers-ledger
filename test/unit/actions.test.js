@@ -203,6 +203,12 @@ test("spells that cost an action, a bonus action or a reaction give their own ro
 	assert.equal(rows[3].spell.when, "which you take when hit");
 	assert.deepEqual(rowResources(rows[0], []), []);
 
+	// Two classes with one spell have two rows, because their numbers differ. The first one keeps the id that a hidden row has.
+	const second = {...block, classKey: "sage|tst", className: "Sage", dc: 15, attack: 7, grants: []};
+	const two = spellActions({sheet: {spellcasting: {classes: [block, second], other: [], itemSpells: []}}, pools: [...result.pools, {id: "spells:sage|tst:prepared", value: ["slow test|tst", "quick test|tst"]}]}, idx);
+	assert.deepEqual(two.filter(r => r.name === "Slow Test").map(r => [r.id, r.origin.name, r.spell.classKey]), [["spell:slow test|tst|||action", "Mage", "mage|tst"], ["spell:slow test|tst|||action|sage|tst", "Sage", "sage|tst"]]);
+	assert.equal(new Set(two.map(r => r.id)).size, two.length);
+
 	// A spell of an item has a row too, beside the row that the text of the item gives.
 	const withRod = spellActions({...result, sheet: {spellcasting: {classes: [block], other: [], itemSpells: [{key: "slow test|tst", origin: {type: "item", name: "Rod Test", entryId: "r"}, usage: {id: "charge", count: 1}}]}}}, idx);
 	const fromRod = list => list.filter(r => r.name === "Slow Test").map(r => [r.type, r.origin.name]);

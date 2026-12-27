@@ -122,3 +122,13 @@ test("sync: a step at the card of a sidekick goes back there, and stays when tha
 	await s.sync.undo();
 	assert.equal(s.shown.combatants[0].hp, 10);
 });
+
+test("sync: a step at the card of a sidekick that is gone does not block the older steps", async () => {
+	const s = page(startFight(list(c("a", 9), c("b", 4))));
+	s.sync.change(hp("a", 3), "a: 7 damage");
+	s.sync.addStep("Tib: 2 damage", async () => null);
+	await s.sync.undo();
+	assert.equal(s.sync.lastStep, "a: 7 damage");
+	await s.sync.undo();
+	assert.equal(s.shown.combatants[0].hp, 10);
+});

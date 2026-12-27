@@ -9,7 +9,7 @@ import {ValidationError} from "./character.js";
 import {ATTACK_KINDS, ATTACK_SCORES, MAX_DAMAGE, RANGE_RE, readAttack, tidyDice, writeAttack} from "./npc-attack.js";
 import {MAX_HIT_DICE, canCompute, readValues, withComputed} from "./npc-values.js";
 import {MAX_SIDEKICK_LEVEL, SIDEKICK_LIMITS, sidekickFeatures, spellcastingOf} from "./sidekick-data.js";
-import {MOVES, SIZE_NAMES, STAT_LIMITS, buildMonsterStat, cleanEntries, isObj, text} from "./monster-stat.js";
+import {MOVES, SIZE_NAMES, STAT_LIMITS, armorClass, buildMonsterStat, cleanEntries, damageText, isObj, text} from "./monster-stat.js";
 
 export const NPC_LIMITS = Object.freeze({
 	npcs: 200, name: 80, note: 3000, entryName: 120, line: 400,
@@ -227,6 +227,9 @@ export function parseNpc (input) {
 		...Object.fromEntries(DEFENSES.map(key => [key, list(input[key], 30, "A list of defenses").map(x => (isObj(x) ? {special: line(x.special, 200, "A defense", {required: true})} : line(x, 60, "A defense", {required: true})))])),
 		...Object.fromEntries(Object.keys(NPC_LISTS).map(key => [key, list(input[key], STAT_LIMITS.sections, `The list of ${NPC_LISTS[key]}`).map(x => parseEntry(x, NPC_LISTS[key], ATTACK_LISTS.includes(key)))])),
 	};
+	// The stat block cuts a longer line, and the form of the DM starts from the stat block.
+	if (armorClass(fields.ac).text.length > STAT_LIMITS.ac) fail(`The armor class has at most ${STAT_LIMITS.ac} characters`);
+	for (const key of DEFENSES) if (damageText(fields[key]).length > STAT_LIMITS.defense) fail(`A list of defenses has at most ${STAT_LIMITS.defense} characters`);
 	const npc = withComputed(Array.isArray(input.own) ? {...fields, prof: parseProf(input.prof, fields), own: input.own} : readValues(fields));
 	if (charsOf(npc) > NPC_LIMITS.chars) fail(`The texts of an NPC have at most ${NPC_LIMITS.chars.toLocaleString("en")} characters together`);
 	if (npc.sidekick && listOf(npc, "trait").length + spellcastingOf(npc).length > STAT_LIMITS.sections) fail(`An NPC has at most ${STAT_LIMITS.sections} traits, together with the features of its sidekick class`);

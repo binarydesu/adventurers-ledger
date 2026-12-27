@@ -67,7 +67,13 @@ After one visit with a connection, the page starts without one. You can open, pl
 
 With a connection, each start asks the web server for the page, so you always get the newest version. The browser keeps a new version when all its files are there. Until then, it keeps the old one for a start without a connection.
 
-**Delete what the browser keeps.** Delete the data of this page in the settings of the browser. **This also deletes your characters and parties**, so use "Save all to a file" before. In Chrome and Edge, you can delete only the files of the app and the pictures: open the developer tools, select "Application", then "Storage", and clear only "Unregister service workers" and "Cache storage".
+**Delete what the browser keeps.** Delete the data of this page in the settings of the browser. **This also deletes your characters and parties**, so use "Save all to a file" before.
+
+In Chrome and Edge, you can delete only the files of the app and the pictures:
+
+1. Open the developer tools.
+2. Select "Application", then "Storage".
+3. Clear only "Unregister service workers" and "Cache storage".
 
 ## Homebrew
 

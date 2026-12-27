@@ -16,7 +16,8 @@ export class InitSync {
 	/**
 	 * `send({initiative, version})` gives {initiative, stale?}. `stale` means that the server did not take the list,
 	 * because another writer was faster. `onShow(initiative)` draws the list. `onState("saved" | "saving" | "offline")`.
-	 * `steps` keeps the own steps for the undo: [{name, before, after}] or [{name, back}]. It belongs to the caller, so it can live longer.
+	 * `steps` keeps the own steps for the undo: [{name, before, after, open}] or [{name, back}]. The caller owns the list, so
+	 * the list can live longer. A step is `open` until the server has it.
 	 * `keep(draft, closed)` stores {base, mine} while a change is not on the server, and gets null when all of it is there.
 	 * `onClash(clash)`: without a connection, the own changes and those of the server hit the same values (initiative-clash.js).
 	 * Nothing goes to the server until `choose`. Null means that the question is over.
@@ -79,10 +80,17 @@ export class InitSync {
 		this.late = false;
 		this.tried = [];
 		this.onClash(null);
-		if (!own) this.mine = this.base;
+		if (!own) this.#discard();
 		this.#adopt(theirs);
 		if (this.dirty) this.#plan(0);
 		else this.onState("saved");
+	}
+
+	/** The own changes that are not on the server do not count. Their steps go too: an undo of them has nothing to take back. */
+	#discard () {
+		this.mine = this.base;
+		const kept = this.steps.filter(step => !step.open);
+		this.steps.splice(0, this.steps.length, ...kept);
 	}
 
 	/** An own change. `fn(list)` returns the new list. A change with a `name` is a step that the user can take back. */
@@ -90,14 +98,17 @@ export class InitSync {
 		const before = this.mine;
 		this.mine = fn(before);
 		if (name && JSON.stringify(before) !== JSON.stringify(this.mine)) {
-			this.steps.push({name, before, after: this.mine});
+			this.steps.push({name, before, after: this.mine, open: true});
 			if (this.steps.length > MAX_STEPS) this.steps.shift();
 		}
 		this.#show();
 		this.#plan(DELAY);
 	}
 
-	/** A step that happened outside of the list, for example at the card of a sidekick. `back()` takes it back and says if it worked. */
+	/**
+	 * A step that happened outside of the list, for example at the card of a sidekick. `back()` takes it back. It gives false
+	 * when that can work later, and null when the server refuses it, for example because the sidekick is gone.
+	 */
 	addStep (name, back) {
 		this.steps.push({name, back});
 		if (this.steps.length > MAX_STEPS) this.steps.shift();
@@ -112,7 +123,7 @@ export class InitSync {
 		const step = this.steps.pop();
 		if (!step) return;
 		if (!step.back) this.change(now => undoStep(step, now));
-		else if (!await step.back()) this.steps.push(step);
+		else if (await step.back() === false) this.steps.push(step);
 	}
 
 	#plan (ms) {
@@ -131,6 +142,7 @@ export class InitSync {
 		this.active = true;
 		this.onState("saving");
 		const sent = this.mine;
+		const steps = this.steps.filter(step => step.open);
 		if (this.tried.at(-1) !== sent) this.tried = [...this.tried, sent].slice(-MAX_TRIED);
 		let again = null;
 		try {
@@ -146,6 +158,7 @@ export class InitSync {
 					this.mine = later ? settle(mergeInitiative(sent, later, res.initiative), res.initiative) : res.initiative;
 					this.base = res.initiative;
 				}
+				for (const step of steps) step.open = false;
 				if (this.theirs) this.onClash(null); // it was the live event of this save
 				this.theirs = null;
 				this.late = false;
@@ -161,7 +174,7 @@ export class InitSync {
 				again = this.closed ? null : RETRY;
 			} else {
 				// The server refuses this list. Show what the server has.
-				this.mine = this.base;
+				this.#discard();
 				this.late = false;
 				this.tried = [];
 				this.#show();

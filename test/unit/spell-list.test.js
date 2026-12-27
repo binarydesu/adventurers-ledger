@@ -528,5 +528,7 @@ test("the text of an item gives the numbers of its spells", () => {
 	// Two numbers: the text does not say which spell has which. A check is no save.
 	assert.deepEqual(itemSpellNumbers(["One (save {@dc 15}).", "Two (save {@dc 17})."]), {});
 	assert.deepEqual(itemSpellNumbers(["Make a {@dc 12} check."]), {});
+	// The books have two more forms.
+	assert.deepEqual([itemSpellNumbers(["You cast it (save DC 16) at will."]), itemSpellNumbers(["You cast the spell {@dc 13} from it."])], [{dc: 16}, {dc: 13}]);
 	for (const bad of [null, 5, {a: {b: null}}]) assert.deepEqual(itemSpellNumbers(bad), {});
 });

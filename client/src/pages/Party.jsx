@@ -227,7 +227,7 @@ export function PartyPage ({id, view}) {
 			const [p, l, tr, i] = await Promise.all(["", "/log", "/treasury", "/initiative"].map(part => get(`/api/parties/${id}${part}`)));
 			setParty(p.party);
 			setLog(l.log.slice().reverse());
-			setTreasury(tr.treasury);
+			showTreasury(tr.treasury);
 			setFight(isRunning(i.initiative));
 			for (const apply of late) apply();
 		} catch (e) {

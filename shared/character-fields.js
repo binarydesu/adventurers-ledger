@@ -56,6 +56,11 @@ export function parseField (field) {
 	return {kind, group, key};
 }
 
+/** The groups of the play state that version 0.8.0 does not know. The table of a DM with it refuses a whole request with one of them. */
+const NEW_STATE = ["modes", "spellEffects"];
+export const isNewField = field => NEW_STATE.some(k => String(field).split("/")[0] === `state.${k}`);
+export const withoutNewFields = data => (isObj(data.state) ? {...data, state: Object.fromEntries(Object.entries(data.state).filter(([k]) => !NEW_STATE.includes(k)))} : data);
+
 /** These belong to the player alone. The game master and the other players never get them. */
 const PRIVATE = ["journal", "plan"];
 export const isPrivateField = field => PRIVATE.includes(String(field).replace(/^order:/, "").split("/")[0]);

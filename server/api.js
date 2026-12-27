@@ -15,7 +15,7 @@ import {HOMEBREW_MAX_FILES} from "./datasvc.js";
 import {crToNumber} from "../shared/util.js";
 import {areVariants, readVariants} from "../shared/variants.js";
 import {SOURCE_ID_RE} from "../shared/engine/sources.js";
-import {addCombatants, isRunning, newSidekick, readInit, setInits, EMPTY_INITIATIVE, MAX_COMBATANTS, MAX_REMOVED, MAX_USED_NAMES} from "../shared/initiative.js";
+import {addCombatants, isRunning, newSidekick, readInit, setInits, turnWithout, EMPTY_INITIATIVE, MAX_COMBATANTS, MAX_REMOVED, MAX_USED_NAMES} from "../shared/initiative.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
 import {checkCharacterRoom} from "./character-limit.js";
 import {registerNotes} from "./notes.js";
@@ -992,7 +992,10 @@ export function registerApi (router, deps) {
 			}
 			return item;
 		};
-		out.combatants = body.combatants.map(c => read(c)).filter(Boolean);
+		// The page of the DM can still have a character that left the party. Its turn is an index of that list.
+		const places = body.combatants.map(c => read(c));
+		out.combatants = places.filter(Boolean);
+		out.turn = turnWithout(places, body.turn);
 		const present = new Set(out.combatants.map(c => c.id));
 		for (const c of Array.isArray(body.waiting) ? body.waiting.slice(0, MAX_COMBATANTS) : []) {
 			const item = c?.kind === "pc" ? null : read(c, true);
@@ -1003,7 +1006,6 @@ export function registerApi (router, deps) {
 			if (c && typeof c === "object" && isId(c.id) && !present.has(c.id)) out.removed.push({id: c.id, name: strField(c.name, 80, "name", {required: true}), hidden: Boolean(c.hidden), defeated: Boolean(c.defeated)});
 		}
 		if (Array.isArray(body.usedNames)) out.usedNames = [...new Set(body.usedNames.slice(-MAX_USED_NAMES).map(x => strField(x, 80, "name", {required: true})))];
-		out.turn = Math.max(0, Math.min(out.combatants.length - 1, Math.trunc(Number(body.turn) || 0)));
 		return out;
 	};
 

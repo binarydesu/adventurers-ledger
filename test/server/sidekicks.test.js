@@ -559,6 +559,30 @@ test("in the fight, the real name shows after the click of the DM, and a hidden 
 	assert.deepEqual([bob.news("initiative"), (await fight(bob)).combatants], [[], []]);
 });
 
+test("a sidekick that leaves the party in the fight gives no hidden picture away", async () => {
+	const token = "bestiary/tokens/T/Tunnel Rat.webp";
+	for (const revealed of [false, true]) {
+		const made = await make({token});
+		await share(made, "all");
+		const row = await intoFight(made);
+		await inFight(now => ({...now, combatants: now.combatants.map(c => (c.id === row ? {...c, revealed} : c))}));
+		quiet();
+		assert.equal((await dm.req("DELETE", `/api/npcs/${made.id}`)).status, 200);
+		assert.deepEqual([(await rowOf(bob, row)).name, (await rowOf(bob, row)).token], revealed ? ["Mira the Mole", token] : ["Hooded figure", null]);
+		if (!revealed) hides(JSON.stringify(bob.news("initiative")), ["Tunnel Rat"]);
+	}
+});
+
+test("a character that leaves during the fight takes nobody the turn", async () => {
+	const pc = client => ({id: `pcof${client.name.padEnd(8, "0")}`, kind: "pc", name: client.name, characterId: client.hero.id, init: 1});
+	const ogre = {id: "ogre00000001", kind: "npc", name: "Ogre", init: 1, hp: 9, hpMax: 9};
+	const names = ({combatants, turn}) => [combatants.map(c => c.name), combatants[turn].name];
+	const before = await inFight(now => ({...now, started: true, turn: 0, combatants: [pc(bob), ogre, pc(carol)]}));
+	assert.deepEqual(names(before), [["bob", "Ogre", "carol"], "bob"]);
+	assert.equal((await bob.req("DELETE", `/api/characters/${bob.hero.id}`)).status, 200);
+	assert.deepEqual(names(await inFight(() => ({...before, turn: 1}))), [["Ogre", "carol"], "Ogre"], "the page of the DM still has the old list");
+});
+
 test("the backup of the server keeps a sidekick in the list", async () => {
 	const made = await make();
 	await share(made, bob.id);

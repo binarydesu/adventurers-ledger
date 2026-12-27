@@ -8,6 +8,7 @@ import {useT} from "../i18n/index.js";
 import {Icon, Modal, SourceBadge, IntField, Spinner} from "./ui.jsx";
 import {HpBar} from "./HpBar.jsx";
 import {HpField} from "./HpField.jsx";
+import {RollBonus} from "./RollBonus.jsx";
 import {FilterList} from "./FilterList.jsx";
 import {MonsterEntry, MonsterModal, NoStat, SIGN, useMonsterStat} from "./MonsterStat.jsx";
 import {Star, useFavorites} from "./FavoritesPanel.jsx";
@@ -128,8 +129,9 @@ export function AttackColumns () {
 	return <colgroup><col className="attack-cols__name" /><col className="attack-cols__hit" /><col /><col className="attack-cols__range" /></colgroup>;
 }
 
-function MonsterActions ({stat, roll, who, modeOf}) {
+function MonsterActions ({stat, roll, who, modeOf, own}) {
 	const t = useT();
+	const toHit = a => a.toHit + (own?.effectBonus.attack || 0);
 	const {setPopover} = useApp();
 	const attacks = useMemo(() => monsterAttacks(stat), [stat]);
 	const extras = useMemo(() => formExtras(stat, attacks), [stat, attacks]);
@@ -143,7 +145,7 @@ function MonsterActions ({stat, roll, who, modeOf}) {
 			<tbody>
 				{attacks.map((a, i) => <tr key={`attack${a.name}${i}`}>
 					<td>{title(a.name, stat.actions.find(x => x.name === a.name)?.entries || [])}</td>
-					<td><button className="rollable" title={t("sheet.toHit")} onClick={e => roll({expression: d20Expr(a.toHit), label: `${who}: ${a.name} attack`, kind: "attack", mode: modeOf?.(e)})}>{SIGN(a.toHit)}</button></td>
+					<td><button className="rollable" title={t("sheet.toHit")} onClick={e => roll({expression: d20Expr(toHit(a)), label: `${who}: ${a.name} attack`, kind: "attack", mode: modeOf?.(e)})}>{own ? <RollBonus value={toHit(a)} mods={own.rollMods} tags={["attack"]} /> : SIGN(a.toHit)}</button></td>
 					<td>
 						<div>{a.damage.some(d => !d.or) ? a.damage.filter(d => !d.or).map((d, j) => <span key={j}>{j ? " + " : ""}{damage(a, d)}</span>) : "—"}</div>
 						{a.damage.filter(d => d.or).map((d, j) => <div key={j} className="mon-actions__or">{t("comp.or")} {damage(a, d)}{d.when ? <div className="small muted">{d.when}</div> : null}</div>)}
@@ -159,8 +161,11 @@ function MonsterActions ({stat, roll, who, modeOf}) {
 	</>;
 }
 
-/** AC, speed, abilities and what a monster can do. `who` is the name used in dice log labels. */
-export function MonsterMini ({stat, roll, who, modeOf, abilities = ABILITIES}) {
+/**
+ * AC, speed, abilities and what a monster can do. `who` is the name used in dice log labels. `own` is the sheet of the
+ * character in a beast form: the effects and conditions of the character count for its rolls.
+ */
+export function MonsterMini ({stat, roll, who, modeOf, own, abilities = ABILITIES}) {
 	const t = useT();
 	return <div className="mon-mini">
 		<div className="mon-mini__row">
@@ -171,11 +176,11 @@ export function MonsterMini ({stat, roll, who, modeOf, abilities = ABILITIES}) {
 		<div className="mon-mini__abil">{abilities.map(a => {
 			const i = ABILITIES.indexOf(a);
 			const mod = abilityMod(stat.abil[i]);
-			return <button key={a} type="button" className="ability-box ability-box--btn" title={t("sheet.rollCheck")} onClick={e => roll({expression: d20Expr(mod), label: `${who}: ${t(`ability.${a}`)} check`, kind: "check", mode: modeOf?.(e)})}>
+			return <button key={a} type="button" className="ability-box ability-box--btn" title={t("sheet.rollCheck")} onClick={e => roll({expression: d20Expr(mod), label: `${who}: ${t(`ability.${a}`)} check`, kind: "check", tags: own && ["check", "ability"], mode: modeOf?.(e)})}>
 				<span className="abbr">{t(`abilityShort.${a}`)}</span><span className="score">{stat.abil[i]}</span><span className="small muted">{SIGN(mod)}</span>
 			</button>;
 		})}</div>
-		<MonsterActions stat={stat} roll={roll} who={who} modeOf={modeOf} />
+		<MonsterActions stat={stat} roll={roll} who={who} modeOf={modeOf} own={own} />
 	</div>;
 }
 
@@ -364,7 +369,7 @@ export function WildShapePanel ({char, result, setState, roll, modeOf, canEditSt
 					<span className="grow">{t("comp.ws.active", {name: ws.name})} <span className="small muted">{t("comp.ws.ownHp", {cur: own, max: result.sheet.hp.max})}</span></span>
 					{canEditState ? <button className="btn btn-sm" data-testid="ws-revert" onClick={revert}>{t("comp.ws.revert")}</button> : null}
 				</div>
-				{stat ? <MonsterMini stat={stat} roll={roll} who={ws.name} modeOf={modeOf} abilities={["str", "dex", "con"]} /> : error ? <NoStat error={error} retry={retry} /> : <p className="small muted">{t("common.loading")}</p>}
+				{stat ? <MonsterMini stat={stat} roll={roll} who={ws.name} modeOf={modeOf} own={result.sheet} abilities={["str", "dex", "con"]} /> : error ? <NoStat error={error} retry={retry} /> : <p className="small muted">{t("common.loading")}</p>}
 				{!ws.pool ? <p className="small muted">{t("comp.ws.noPool")}</p> : null}
 			</> : <>
 				<p className="small muted">{limitText(info, t)}</p>

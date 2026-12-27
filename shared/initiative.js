@@ -36,6 +36,15 @@ export function sortCombatants (list) {
 	return [...list].sort((a, b) => (valueOf(b) === valueOf(a) ? 0 : valueOf(b) - valueOf(a)) || (b.initBonus || 0) - (a.initBonus || 0));
 }
 
+/**
+ * The turn after the server or a restore left combatants out. `list` has null in their places, and `turn` is an index of it.
+ * If it was the turn of one of them, the turn goes to the next one, as in `removeCombatant`.
+ */
+export function turnWithout (list, turn) {
+	const at = list.slice(0, Math.max(0, Math.trunc(Number(turn) || 0))).filter(Boolean).length;
+	return at < list.filter(Boolean).length ? at : 0;
+}
+
 const withTurn = (init, combatants, id) => ({...init, combatants, turn: Math.max(0, combatants.findIndex(c => c.id === id))});
 
 /** Sort the list. A running fight keeps the turn of the same combatant. */
@@ -53,9 +62,12 @@ export const isFriend = c => c.kind === "pc" || c.sidekick === true;
 /** What stands in the list only once: the id of a character, or of the NPC of a sidekick. */
 const onceId = c => c.characterId || (c.sidekick ? c.npcId : null);
 
-/** The fight is over: the monsters go, also those that wait. The players and the sidekicks stay for the next fight without a value. */
+/**
+ * The fight is over: the monsters go, also those that wait. The players and the sidekicks stay for the next fight without a
+ * value. A sidekick has its name for the players again.
+ */
 export function endFight (init) {
-	return {...init, started: false, round: 1, turn: 0, combatants: init.combatants.filter(isFriend).map(c => ({...c, init: null, conditions: []})), ...(init.waiting ? {waiting: []} : {}), ...(init.removed ? {removed: []} : {}), ...(init.usedNames ? {usedNames: []} : {})};
+	return {...init, started: false, round: 1, turn: 0, combatants: init.combatants.filter(isFriend).map(({revealed, ...c}) => ({...c, init: null, conditions: []})), ...(init.waiting ? {waiting: []} : {}), ...(init.removed ? {removed: []} : {}), ...(init.usedNames ? {usedNames: []} : {})};
 }
 
 /** The list without anybody. */

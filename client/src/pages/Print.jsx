@@ -78,7 +78,7 @@ export function PrintPage ({id}) {
 			{points ? <p>{t("points.title")}: {pointsText(t, points)}</p> : null}
 			{hasSlots ? <p>{t("sheet.slots")}: {slots.map((n, i) => (n ? `${spellLevelLabel(i + 1)} ${"☐".repeat(n)}` : null)).filter(Boolean).join("  ")}{s.spellcasting.pact ? `  ${t("sheet.pactSlots", {level: s.spellcasting.pact.level})} ${"☐".repeat(s.spellcasting.pact.count)}` : ""}</p> : null}
 			{spells.map(({block: b, ready, book}) => <div key={b?.classKey || "other"}>
-				<h4 className="rd__h rd__h--1">{b ? `${b.className} (${t("sheet.spellDc")} ${b.dc}, ${t("sheet.spellAttack")} ${fmtMod(b.attackDice ?? b.attack)})` : t("sheet.otherSpells")}</h4>
+				<h4 className="rd__h rd__h--1">{b ? `${b.className}${b.ability ? ` (${t("sheet.spellDc")} ${b.dc}, ${t("sheet.spellAttack")} ${fmtMod(b.attackDice ?? b.attack)})` : ""}` : t("sheet.otherSpells")}</h4>
 				{spellRows(ready)}
 				{book.length ? <><h4 className="rd__h rd__h--2">{t("pdf.spellbook")}</h4>{spellRows(book)}</> : null}
 			</div>)}

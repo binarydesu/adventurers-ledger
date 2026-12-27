@@ -52,6 +52,9 @@ function Label ({name}) {
 	return <span className="label"><span className="label__long">{t(`sheet.${name}`)}</span><span className="label__short" aria-hidden="true">{t(`sheet.short.${name}`)}</span></span>;
 }
 
+/** The armor class now. A form has its own, and the effects of the character count there too. */
+export const acOf = (sheet, form) => (form?.ac != null ? form.ac + sheet.effectBonus.ac : sheet.ac.value);
+
 /** Armor class, initiative, speed, proficiency and the spell values in one strip with equal cells. */
 export function StatStrip ({sheet, form, formName, roll, modeOf}) {
 	const t = useT();
@@ -61,9 +64,9 @@ export function StatStrip ({sheet, form, formName, roll, modeOf}) {
 	const speeds = form ? form.speed : sheet.speed;
 	const others = Object.entries(speeds).filter(([k, v]) => k !== "walk" && k !== "hover" && v).map(([k, v]) => `${k} ${v}`).join(", ");
 	return <div className="stat-strip" style={{"--cells": cells > 6 ? cells / 2 : cells}}>
-		<div className="stat"><Label name="ac" /><div className="value">{form?.ac ?? sheet.ac.value}</div><div className="sub sub--quiet">{form?.ac != null ? formName : sheet.ac.label === "unarmored" ? t("sheet.unarmored") : sheet.ac.label}</div></div>
+		<div className="stat"><Label name="ac" /><div className="value">{acOf(sheet, form)}</div><div className="sub sub--quiet">{form?.ac != null ? formName : sheet.ac.label === "unarmored" ? t("sheet.unarmored") : sheet.ac.label}</div></div>
 		<button type="button" className="stat stat--btn" onClick={e => roll({expression: d20Expr(sheet.initiativeDice ?? sheet.initiative), label: t("sheet.initiative"), kind: "initiative", tags: ["initiative", "check"], mode: modeOf(e)})}><Label name="initiative" /><span className="value"><RollBonus value={sheet.initiativeDice ?? sheet.initiative} mods={sheet.rollMods} tags={["initiative", "check"]} /></span></button>
-		<div className="stat"><Label name="speed" /><div className="value">{form && !sheet.speedZero ? form.speed.walk : sheet.speed.walk}</div>{sheet.speedZero || others ? <div className="sub">{sheet.speedZero || others}</div> : <div className="sub sub--quiet">ft.</div>}</div>
+		<div className="stat"><Label name="speed" /><div className="value">{form && !sheet.speedZero ? Math.max(0, form.speed.walk + sheet.effectBonus.speed) : sheet.speed.walk}</div>{sheet.speedZero || others ? <div className="sub">{sheet.speedZero || others}</div> : <div className="sub sub--quiet">ft.</div>}</div>
 		<div className="stat" title={sheet.pbDie ? t("sheet.pbDieHelp", {bonus: fmtMod(sheet.pb)}) : undefined}><Label name="pb" /><div className="value">{sheet.pbDie || fmtMod(sheet.pb || profBonus(1))}</div>{sheet.pbDie ? <div className="sub">{t("sheet.pbDieSub", {bonus: fmtMod(sheet.pb)})}</div> : null}</div>
 		{casters.map(b => <Fragment key={b.classKey}>
 			<div className="stat" title={`${b.className}: ${t("sheet.spellDc")}`}><Label name="spellDc" /><div className="value">{b.dc}</div><div className="sub">{t(`abilityShort.${b.ability}`)}</div></div>

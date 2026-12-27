@@ -28,16 +28,17 @@ export class FetchLoader {
 
 	/**
 	 * `skip` lists folders that count as empty and files that count as missing. `login` is {user, pass} for Basic Auth.
-	 * With `fresh`, the browser asks the host whether its own copy of a file is still the newest. This is for a build in
-	 * the background. Nobody keeps it when a file is missing, so it stops at the first one that does not load.
+	 * The app keeps what it builds, so the browser asks the host each time whether its own copy of a file is still the
+	 * newest. `fresh` is for a build in the background. Nobody keeps it when a file is missing, so it stops at the first
+	 * one that does not load.
 	 */
 	constructor (base, {skip = [], login = null, fresh = false, fetchFile = (...args) => fetch(...args)} = {}) {
-		Object.assign(this, {base, skip: new Set(skip), fresh, fetchFile, options: {credentials: "same-origin", headers: loginHeaders(login), ...(fresh ? {cache: "no-cache"} : {})}});
+		Object.assign(this, {base, skip: new Set(skip), fresh, fetchFile, options: {credentials: "same-origin", headers: loginHeaders(login), cache: "no-cache"}});
 	}
 
 	/** Ask only for the mark of a file. */
 	async look (rel) {
-		return markOf(await this.fetchFile(new URL(rel, this.base).href, {...this.options, method: "HEAD", cache: "no-cache"}));
+		return markOf(await this.fetchFile(new URL(rel, this.base).href, {...this.options, method: "HEAD"}));
 	}
 
 	async #limited (run) {

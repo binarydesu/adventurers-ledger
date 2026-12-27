@@ -93,6 +93,14 @@ test("the last level goes back, also when the DM has changed the NPC in the mean
 	assert.deepEqual([three.str, three.dex, three.note, three.trait.length], [13, 14, "New", 1]);
 });
 
+test("a level back keeps a saving throw that the DM overwrote", () => {
+	const {npc: one} = steps(base(), 1);
+	const {npc: back} = takeBack({...one, own: ["save.dex"], save: {...one.save, dex: "+9"}});
+	assert.deepEqual([back.save.dex, back.own, back.prof.save], ["+9", ["save.dex"], {}]);
+	const again = steps(back, 1);
+	assert.deepEqual([again.npc.save.dex, again.npc.prof.save], ["+9", {dex: 1}]);
+});
+
 test("the choices leave out what the NPC has, and a score stops at 20", () => {
 	const full = base({dex: 19, wis: 20, prof: {save: {dex: 1}}, skill: {stealth: "+1", nature: "+1"}});
 	const [one, , three, four] = takeSteps(full, {idx, cls, to: 4, answers: {levels: {4: {"0-0": ["dex", "dex"]}}}}).steps;
@@ -133,11 +141,12 @@ test("the damage follows the score only when it is in it", () => {
 
 test("a save DC follows the proficiency bonus, and a DC of the rules does not", () => {
 	const npc = base({
-		trait: [{name: "Stench", entries: ["Make a {@dc 11} Constitution saving throw.", {type: "list", items: ["{@actSave dex} {@dc 12}, then a {@dc 15} Strength check.", "It is grappled (escape {@dc 13})."]}]}],
+		trait: [{name: "Stench", entries: ["Make a {@dc 11} Constitution saving throw.", {type: "list", items: ["{@actSave dex} {@dc 12}, then a {@dc 15} Strength check.", "It is grappled (escape {@dc 13})."]}]}, {name: "Stubborn", entries: ["It makes a Constitution saving throw with a {@dc 5} plus the damage.", "A Wisdom saving throw against {@dc 5} plus the damage."]}],
 		action: [{name: "Bite", attack: attack({extra: [", and a {@dc 12} Strength or Dexterity saving throw"]})}],
 	});
 	const {npc: five} = steps(npc, 5);
 	assert.deepEqual(five.trait[0].entries, ["Make a {@dc 12} Constitution saving throw.", {type: "list", items: ["{@actSave dex} {@dc 13}, then a {@dc 15} Strength check.", "It is grappled (escape {@dc 14})."]}]);
+	assert.deepEqual(five.trait[1].entries, npc.trait[1].entries, "a DC that grows with something else is one of the rules");
 	assert.deepEqual(five.action[0].attack.extra, [", and a {@dc 13} Strength or Dexterity saving throw"]);
 });
 

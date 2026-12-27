@@ -42,11 +42,15 @@ const cacheNames = page => page.evaluate(() => caches.keys());
 /** Waits until the browser has all files of a version, and a worker that answers for the page. The page comes last (hosted-sw.js). */
 async function ready (page, web, number, folder = "") {
 	const id = /"version":"(\w+)"/.exec(await fs.readFile(path.join(web.versions[number], "sw.js"), "utf8"))[1];
-	await expect.poll(() => page.evaluate(async cacheName => {
+	const state = () => page.evaluate(async cacheName => {
 		const {active} = await navigator.serviceWorker.getRegistration() || {};
-		const answers = active?.state === "activated" && active.scriptURL === new URL("sw.js", location.href).href && navigator.serviceWorker.controller === active;
-		return answers && Boolean(await caches.match(location.href.split("#")[0], {cacheName}));
-	}, `ledger /ledger/${folder} | files ${id}`), {timeout: 15_000}).toBe(true);
+		const works = active?.state === "activated" && active.scriptURL === new URL("sw.js", location.href).href && Boolean(await caches.match(location.href.split("#")[0], {cacheName}));
+		return !works || (navigator.serviceWorker.controller && navigator.serviceWorker.controller !== active) ? "waits" : navigator.serviceWorker.controller ? "answers" : "from the next start";
+	}, `ledger /ledger/${folder} | files ${id}`);
+	await expect.poll(state, {timeout: 15_000}).toMatch(/answers|next start/);
+	// A page that loads in the moment when its first worker starts does not get this worker. The next start has it.
+	if (await state() === "from the next start") await page.reload();
+	await expect.poll(state).toBe("answers");
 }
 /** The versions whose scripts and styles the page has. */
 const loaded = page => page.evaluate(() => [...new Set([...document.querySelectorAll("script[src], link[rel=stylesheet]")].map(e => /\/(v\d)-/.exec(e.src || e.href)?.[1]))]);

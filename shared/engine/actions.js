@@ -179,11 +179,14 @@ export function spellActions (result, idx) {
 			const sp = idx.spells.get(spellRow.key);
 			for (const {type} of castingTimes(sp)) {
 				if (!TURN.has(type)) continue;
-				const id = `spell:${spellRow.key}|${lc(spellRow.from?.type)}|${lc(spellRow.from?.name)}|${type}`;
+				let id = `spell:${spellRow.key}|${lc(spellRow.from?.type)}|${lc(spellRow.from?.name)}|${type}`;
+				// Another box has other numbers or free uses for the same spell. The first row keeps its id, because a character stores the ids of its hidden rows.
+				const box = block?.classKey || null;
+				if (rows.has(id) && rows.get(id).spell.classKey !== box) id += `|${box || "other"}`;
 				if (rows.has(id)) continue;
 				const when = sp.time.find(t => t?.unit === type)?.condition;
 				rows.set(id, {id, featureId: `spell:${spellRow.key}`, type, name: sp.name, from: null, source: sp.source, origin: {type: "spell", name: (spellRow.from ? spellRow.from.name : block?.className) || "", fromType: spellRow.from?.type || null}, entries: sp.entries || [], manual: false,
-					spell: {key: spellRow.key, level: sp.level, row: spellRow, classKey: block?.classKey || null, when: when ? stripTags(String(when)).slice(0, 200) : null}});
+					spell: {key: spellRow.key, level: sp.level, row: spellRow, classKey: box, when: when ? stripTags(String(when)).slice(0, 200) : null}});
 			}
 		}
 	}
