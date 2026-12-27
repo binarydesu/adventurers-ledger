@@ -1,7 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from "react";
 import {portraitUrl} from "@backend";
 import {get, post, del} from "../lib/api.js";
-import {downloadJson} from "../lib/download.js";
 import {saveCharacterFile} from "../lib/character-file.js";
 import {STATIC} from "../lib/edition.js";
 import {useApp} from "../lib/app.jsx";
@@ -11,7 +10,7 @@ import {Confirm, Icon, Spinner} from "../components/ui.jsx";
 import {validateCharacter} from "@shared/character.js";
 import {levelIsReady} from "@shared/leveling.js";
 import {evaluate} from "@shared/engine/evaluate.js";
-import {exportFoundryActor, isFoundryActor, foundryFileName, FOUNDRY_LIMITS} from "@shared/foundry.js";
+import {isFoundryActor, FOUNDRY_LIMITS} from "@shared/foundry.js";
 import {importFoundryActor, parseFoundryText} from "@shared/foundry-import.js";
 import {loadEvaluated} from "../lib/character.js";
 import {computeSummary} from "../lib/summary.js";
@@ -21,15 +20,11 @@ import {PartyAssign} from "../components/PartyAssign.jsx";
 import {LocalBackup, lastSaved, saveIsDue} from "../components/LocalBackup.jsx";
 import {SiteContent, SiteProblems} from "../components/SiteContent.jsx";
 import {Trash} from "../components/Trash.jsx";
+import {FoundryDialog} from "../components/FoundryDialog.jsx";
 
 /** The picture of a character in a list. `char` is a row of the API. */
 export function CharPortrait ({id, char, size = 64}) {
 	return <CharacterPicture id={id} char={char} src={portraitUrl(id, char)} name={char.name} classes={char.summary?.classes} species={char.summary?.species} size={size} />;
-}
-
-/** Save the character as a Foundry VTT actor file (dnd5e system), as the sheet shows it. The picture is not part of it. */
-export function downloadFoundryActor (char, result, idx) {
-	downloadJson(foundryFileName(char.name), exportFoundryActor(char, result, idx));
 }
 
 /** One line for a toast: what an import from Foundry could not match. Null for a file of this app. */
@@ -72,6 +67,7 @@ export function RosterPage () {
 	const levelReady = c => c.levelReady ?? levelIsReady({level: c.summary?.level || 0, xp: c.xp, steps: idx?.levelXp?.[c.ruleset]});
 	const [confirm, setConfirm] = useState(null);
 	const [assign, setAssign] = useState(null);
+	const [foundry, setFoundry] = useState(null); // {char, result} of the character in the export dialog.
 	const [savedAt, setSavedAt] = useState(lastSaved);
 	const fileRef = useRef(null);
 	const load = useCallback(async () => {
@@ -114,7 +110,7 @@ export function RosterPage () {
 	const saveFile = c => attempt(() => saveCharacterFile(c.id, c.name));
 	const saveFoundry = c => attempt(async () => {
 		const {char, result} = await loadEvaluated(c.id, idx);
-		downloadFoundryActor(char, result, idx);
+		setFoundry({char, result});
 	});
 
 	if (!list) return <Spinner label={t("common.loading")} />;
@@ -171,6 +167,7 @@ export function RosterPage () {
 			}} />
 		</div>
 		{assign ? <PartyAssign character={assign} onClose={() => setAssign(null)} onChanged={load} /> : null}
+		{foundry ? <FoundryDialog {...foundry} idx={idx} onClose={() => setFoundry(null)} /> : null}
 		{confirm ? <Confirm message={t("roster.deleteConfirm", {name: confirm.name || t("common.unnamed")})} onNo={() => setConfirm(null)} onYes={async () => {
 			const c = confirm;
 			setConfirm(null);

@@ -170,6 +170,11 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await check("sources dialog");
 	await page.getByRole("button", {name: "Cancel", exact: true}).click();
 
+	await page.getByRole("button", {name: "More", exact: true}).click();
+	await page.getByRole("button", {name: "Export for Foundry…"}).click();
+	await check("Foundry dialog");
+	await page.keyboard.press("Escape");
+
 	// The print view: the sheet is for paper, so only the choice of the spell cards is checked.
 	await page.goto(`${home}/print`);
 	await page.getByRole("button", {name: "Spell cards", exact: true}).click();

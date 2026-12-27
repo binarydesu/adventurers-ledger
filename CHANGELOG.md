@@ -22,6 +22,7 @@
 - An armorer picks the armor model on the sheet.
 - The DM makes own roll tables, for example for rumors.
 - The hosted edition starts without a connection, and it starts faster with one.
+- A character for Foundry VTT has pictures and links. A macro completes it with the module Plutonium.
 - The DM makes NPCs from copies of monsters or from an empty form.
 - The DM uses NPCs in encounters and in the initiative.
 - An NPC can have a name for the players, and the DM shows the real name during the fight.
@@ -71,6 +72,8 @@
 - The DM shares a sidekick with one player or with all players on the page "Group". They see its card and its stat block there, and they change its hit points. The private note stays with the DM. A sidekick with a name for the players shows this name in all texts. The hit points and the sharing belong to the party, so a sidekick can travel in two parties.
 - A sidekick is on the side of the group. The encounter planner counts it as a character of its level, and the DM can leave it out. "Show to players in initiative" and "Add the party" add it to the initiative. Its hit points there are the ones of its card, also after the end of the fight. The players with whom the DM shares it see them and send its initiative. The others see what they see of a monster.
 - A stat block shows the initiative.
+- The export for Foundry VTT gives each spell, feature and item a picture. The texts have bold words, tables, and dice that Foundry rolls. When your rules data comes from a 5etools website, the texts link to this website.
+- "Export for Foundry" opens a dialog with the file and a macro. After the import, the macro takes the pictures, texts, links, rolls and effects from the Foundry module Plutonium. Levels, uses, prepared spells, quantities and notes stay.
 - The search for monsters in an encounter and on the page "Initiative" also finds the NPCs of the DM, with the label "NPC". An NPC counts for the difficulty with its challenge rating. In the initiative, it has its hit points, its armor class and its bonus, and a click on its name opens its stat block. A later change of the NPC shows in the stat block, but the values of the fight stay. Before the DM deletes an NPC, the app names the encounters that have it. There, the NPC then has the label "deleted". It still counts for the difficulty and does not go to the initiative. The players see an NPC like a monster, without its stat block and without its note.
 - An NPC has the optional field "Name for players". In the initiative, the DM sees both names, and the players see only this one. "Show the real name" in the row gives the players the real name at once, and "Hide it again" takes it back. The next fight starts with the name for the players again. The dice log, the report of the fight and the address of a picture do not tell the real name before the click.
 - The form of an NPC has the field "Picture". The DM chooses a monster of the data, and the NPC uses its picture. A copy has the picture of its monster from the start. "Remove" takes it away. The picture is in the list of NPCs, in the encounters and in the initiative, also for the players.

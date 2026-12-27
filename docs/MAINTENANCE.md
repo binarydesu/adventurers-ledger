@@ -154,6 +154,7 @@ The app depends on things that others change. These are the usual reasons for a 
 | A linked GitHub repository moves or is gone | "Use GitHub" or the homebrew list fails. `npm run test:links` names the address. | Change the address in `client/src/lib/public-repos.js`. For the mirror, also change `docs/server/README.md`, `docker-compose.yml` and `portable/ledger.env.example`. |
 | D&D Beyond changes the official sheet | "Official sheet" refuses the file. `npm run test:sheet` fails. | Add an edition to `shared/sheet-template.js`. |
 | Foundry VTT or `dnd5e` changes its format | The import into Foundry fails or loses values | `shared/foundry.js`, and the steps in [FOUNDRY.md](FOUNDRY.md) |
+| The Foundry module Plutonium changes its interface | The macro in the export dialog stops with a message | `client/src/foundry/plutonium-macro.js` |
 | Node.js ends the support of a version | Security updates stop | See "Update Node.js and packages" |
 
 ## When something fails

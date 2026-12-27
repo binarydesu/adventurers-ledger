@@ -118,6 +118,12 @@ export function getSubclassFeature (idx, ref) {
 	return idx.subclassFeatures.get(subclassFeatureId(parseSubclassFeatureRef(ref))) || null;
 }
 
+/** What names a class or subclass feature in the 5etools data. Its name alone is not enough. */
+export function featureRef (feat) {
+	const {className, classSource = "PHB", subclassShortName, subclassSource, level} = feat;
+	return {prop: subclassShortName ? "subclassFeature" : "classFeature", className, classSource, ...(subclassShortName ? {subclassShortName, subclassSource} : {}), level};
+}
+
 /** Look up any entity by kind and "name|source" key. */
 export function getEntity (idx, kind, key) {
 	const map = {

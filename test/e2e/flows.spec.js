@@ -226,7 +226,7 @@ test("sheet on a phone: the values fit above the tabs, and the tabs stay in view
 	const more = page.getByRole("button", {name: "More", exact: true});
 	await expect(page.getByRole("button", {name: "Long rest", exact: true})).toHaveCount(0);
 	await more.click();
-	for (const name of ["Short rest", "Long rest", "Level up", "Edit build", "Print", "Export for Foundry"]) await expect(page.getByRole("button", {name, exact: true})).toBeVisible();
+	for (const name of ["Short rest", "Long rest", "Level up", "Edit build", "Print", "Export for Foundry…"]) await expect(page.getByRole("button", {name, exact: true})).toBeVisible();
 	await page.keyboard.press("Escape");
 	await expect(more).toHaveAttribute("aria-expanded", "false");
 	// A wide window has no tab for the skills, because they stand beside the tabs.
@@ -1352,7 +1352,7 @@ test("roster: the whole card opens the sheet, and the rare actions are in a menu
 	const card = page.locator(".card", {hasText: "Ser Test"});
 	for (const name of ["Sheet", "Build", "Party"]) await expect(card.getByRole("button", {name, exact: true})).toBeVisible();
 	await expect(card.getByRole("button", {name: "Delete", exact: true})).toHaveCount(0);
-	for (const name of ["Print", "Clone", "Export (JSON file)", "Export for Foundry VTT (actor file)", "Delete"]) {
+	for (const name of ["Print", "Clone", "Export (JSON file)", "Export for Foundry VTT…", "Delete"]) {
 		const entry = await cardMenu(card, name);
 		await expect(entry).toBeVisible();
 		// The menu lies over the cards after it.
@@ -1389,11 +1389,18 @@ test("roster: the labels and the buttons of the cards in one row are on one line
 test("foundry: export an actor file, import it again as a new character, then delete the copy", async () => {
 	await page.goto("/#/");
 	const card = page.locator(".card", {hasText: "Ser Test"});
-	const [download] = await Promise.all([page.waitForEvent("download"), cardMenu(card, "Export for Foundry VTT (actor file)").then(entry => entry.click())]);
+	await (await cardMenu(card, "Export for Foundry VTT…")).click();
+	const dialog = page.getByRole("dialog", {name: "Export for Foundry VTT"});
+	const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", {name: "Download actor file"}).click()]);
 	expect(download.suggestedFilename()).toBe("Ser Test.foundry-actor.json");
 	const actor = JSON.parse(await fs.readFile(await download.path(), "utf8"));
 	expect(actor.type).toBe("character");
 	expect(actor.items.find(i => i.type === "class").name).toBe("Fighter");
+	expect(actor.items.every(i => i.img.startsWith("icons/"))).toBe(true);
+	await dialog.getByRole("button", {name: "Copy macro"}).click();
+	await expect(page.getByText("The macro is copied.")).toBeVisible();
+	await expect(dialog.getByRole("textbox", {name: "Text of the macro"})).toHaveValue(/^\/\/ Adventurer's Ledger: complete an imported character/);
+	await dialog.getByRole("button", {name: "Close"}).first().click();
 	actor.name = "Foundry Copy";
 	await page.goto("/#/new");
 	await page.locator("input[type=file]").setInputFiles({name: "actor.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(actor))});
@@ -1440,21 +1447,23 @@ test("foundry: the actor file has only what the allowed sources of the party lea
 	const {party} = await call("/api/parties", {name: "Export Party", ruleset: "2024"});
 	const card = page.locator(".card", {hasText: "Export Test"});
 	const spellsIn = async click => {
-		const [download] = await Promise.all([page.waitForEvent("download"), click()]);
+		await click();
+		const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("dialog").getByRole("button", {name: "Download actor file"}).click()]);
+		await page.keyboard.press("Escape");
 		const actor = JSON.parse(await fs.readFile(await download.path(), "utf8"));
 		return actor.items.filter(i => i.type === "spell").length;
 	};
 	const fromRoster = async () => {
 		await page.goto("/#/parties");
 		await page.goto("/#/");
-		return spellsIn(async () => (await cardMenu(card, "Export for Foundry VTT (actor file)")).click());
+		return spellsIn(async () => (await cardMenu(card, "Export for Foundry VTT…")).click());
 	};
 	const fromSheet = async () => {
 		await page.goto(`/#/c/${character.id}/sheet`);
 		await page.reload();
 		await expect(page.locator(".sheet-name")).toHaveText("Export Test");
 		await page.getByRole("button", {name: "More"}).click();
-		return spellsIn(() => page.getByRole("button", {name: "Export for Foundry", exact: true}).click());
+		return spellsIn(() => page.getByRole("button", {name: "Export for Foundry…", exact: true}).click());
 	};
 	try {
 		expect([await fromRoster(), await fromSheet()]).toEqual([3, 3]);
