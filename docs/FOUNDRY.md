@@ -3,6 +3,8 @@
 This note describes how the app maps a character to a Foundry VTT actor of the `dnd5e` game system, and back.
 The code is in `shared/foundry.js` (export) and `shared/foundry-import.js` (import).
 `shared/foundry-uses.js` finds the item of each counter, for both directions.
+`shared/foundry-text.js` makes the texts, and `shared/foundry-pictures.js` chooses the pictures.
+The macro for the module Plutonium is `client/src/foundry/plutonium-macro.js`.
 
 ## Target version
 
@@ -20,10 +22,11 @@ The export builds one JSON object: an actor of type `character` with embedded it
 Foundry reads it with "Import Data" in the context menu of an actor.
 
 - Ids are 16 characters from `A-Za-z0-9`, made from the names. The same character gives the same ids.
-- The actor has no picture. Foundry shows its default icon.
+- The actor has no picture. Foundry shows its default icon. The items have pictures. See "Pictures, texts and links".
 - All game text (descriptions of classes, features, spells and items) comes from the data index at run time.
-  The repository contains none. 5etools tags become plain text. Tables and images are left out.
-  A description has at most 4000 characters, and the one of a feature has at most 8000.
+  The repository contains none. Images are left out.
+  A description has at most 8000 characters of HTML, and the one of a feature has at most 12000. A longer text ends
+  after a whole paragraph.
 - The first feature of a subclass often names other features by reference. Its item has the text of each of them once,
   under their names. The features of a choice are not in this text, because the chosen ones have an item of their own.
 - Free text of the player is escaped before it goes into an HTML field.
@@ -65,6 +68,37 @@ The class item has no advancement. Foundry therefore asks for no choices when it
 The hit point maximum and the armor class are fixed numbers, not formulas.
 The token has a width, a height and a depth. The file names no core version, so Foundry migrates it like old data. One
 migration computes the depth from the width and the height. Without these numbers, Foundry 14 refuses the actor.
+
+### Pictures, texts and links
+
+- Each item has an icon that Foundry itself ships. Rules choose it from the data: the damage type, the area, the
+  school and the tags of a spell, the type and the base item of a piece of equipment, and words in the name of a feature.
+  The code has no list of names of spells or features. `FOUNDRY_DIR=/path/to/foundry node --test
+  test/unit/foundry-look.test.js` checks that an installed Foundry has all icons.
+- Bold and italic text and tables stay. Dice in a text become inline rolls of Foundry, such as `[[/r 8d6]]{8d6}`.
+- When the rules data comes from a 5etools website, the names of spells, items, conditions and other entries in a text
+  are links to this website. The end of a description links to the page of its entry. Homebrew has no links. Without a
+  website, the file has no links.
+- `system.source` has the book and the page.
+
+### The macro for Plutonium
+
+The file alone does not have the rolls and the effects of spells and features. The module Plutonium can add them. The
+export dialog has a script macro for this. The user copies it into Foundry and runs it after the import.
+
+- Each item has a flag `entity` with the kind, the name and the source of its entry. The macro asks Plutonium for this
+  entry with `pImportEntry` and the option `isTemp`, so nothing goes into the world before the last step.
+- These values come from Plutonium: the picture, the text, the links, the activities, the effects, the advancement and
+  the flags of Plutonium.
+- These values stay: names, levels, hit dice, uses, prepared spells, quantities, what is worn or attuned, bags with
+  their contents, own weights and own notes.
+- The file has totals for the ability scores, the armor class, the hit points, the speeds, the senses and the
+  initiative. The macro takes a change of such a total out of the effects of Plutonium, so nothing counts twice. An
+  effect that has no other change is off. Effects that an activity puts on a target stay as they are.
+- An entry that Plutonium does not know stays as it was. The macro names these entries at the end. Homebrew must be
+  loaded in Plutonium.
+- The macro writes all items in one step with `importFromJSON`. When this fails, the actor stays as it was.
+- The macro needs the right to use script macros. It comes from reading version 2.21.0 of Plutonium.
 
 ### Initiative
 
@@ -183,6 +217,7 @@ and three texts (allies, notes, player).
 If a feature has a Mode, such as the model of an armor, the flag also has its value. The file has the spent uses of the
 option in use only.
 If the party plays with Honor or Sanity, the flag also has these scores, their rolls and their changes during play.
+Each item that comes from the data has the flag `entity`. See "The macro for Plutonium".
 Each inventory item has a flag with its reference (`ref`, or `variant` and `base`). A spell scroll also has `spell`.
 If the player changed them, the flag also has the own name (`name`), the own weight (`weight`) and the note (`notes`).
 An own item has only `custom`, because its name, weight and text are in the item itself.
@@ -211,8 +246,9 @@ The report lists names without a match, for class, subclass, species, background
 
 ## Not mapped
 
-- Pictures. The portrait is not exported. The importer ignores the actor picture.
-- Activities (attack, damage and save rolls of items and spells), item damage, and active effects.
+- The portrait. The importer ignores the actor picture.
+- Activities (attack, damage and save rolls of items and spells), item damage, and active effects. The macro for
+  Plutonium adds them.
 - Spells that only an item gives. The item itself is in the export.
 - Advancement of classes, subclasses and species. Hit points are one number.
 - Tool proficiencies, bastions, favorites, group and vehicle actors, conditions, concentration.
@@ -222,7 +258,7 @@ The report lists names without a match, for class, subclass, species, background
 - Ability score increases of a file without the flag. Foundry stores the final score.
   The importer keeps it as the base score. The decisions for increases stay open, and the report says so.
 - A bonus to the initiative of a file without the flag. The importer cannot tell whether a feat gave it.
-- Foundry compendium links. All items are plain copies without a source id.
+- Foundry compendium links. All items are plain copies without a source id. The macro for Plutonium can add links.
 
 ## Sources
 
@@ -236,7 +272,9 @@ The report lists names without a match, for class, subclass, species, background
 - A test in a running Foundry v13 with `dnd5e` 5.3 is still open. The steps are in
   `.scratch/foundry-export/issues/02-export-the-uses-of-features.md`.
 - The test in Foundry v14 did not check each item type, the slot counts, and the charges that the calendar of `dnd5e` gives back.
-- Spell activities and weapon damage would make items rollable in Foundry. They need a mapping of the 5etools damage and save data.
+- Nobody ran the macro in a running Foundry with Plutonium yet. The pictures and the links came after the test in
+  Foundry v14. The steps are in `.scratch/foundry-export/issues/12-look-like-the-charactermancer.md`.
+- Without Plutonium, spells and weapons have no rolls. They need a mapping of the 5etools damage and save data.
 - The importer cannot tell which source gave a skill or a language. It fills decisions with the first fit.
 
 Version notes: first version 0.4.0.

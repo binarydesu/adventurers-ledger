@@ -6,50 +6,12 @@ import {DieIcon} from "./ui.jsx";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {tagDisplayText, entKey, parseUid, stripTags} from "@shared/util.js";
+import {DEFAULT_SOURCE, FIVETOOLS_PAGES, diceExpr, safeHttpUrl, siteLink, tokenize} from "@shared/tags.js";
 import {cellsOf, cutText, lineAt, readRollTable} from "@shared/roll-table.js";
 import {nextTrail} from "../lib/ref-trail.js";
 import {getClassFeature, getSubclassFeature, getEntity} from "@shared/engine/data-index.js";
 
 const ENTITY_TAGS = {__proto__: null, spell: "spell", item: "item", feat: "feat", condition: "condition", status: "condition", race: "race", background: "background", optfeature: "optionalfeature", class: "class"};
-const DEFAULT_SOURCE = {__proto__: null, spell: "PHB", item: "PHB", feat: "PHB", condition: "PHB", status: "PHB", race: "PHB", background: "PHB", optfeature: "PHB", class: "PHB", creature: "MM"};
-export const FIVETOOLS_PAGES = {__proto__: null, spell: "spells.html", item: "items.html", creature: "bestiary.html", condition: "conditionsdiseases.html", status: "conditionsdiseases.html", disease: "conditionsdiseases.html", feat: "feats.html", race: "races.html", background: "backgrounds.html", class: "classes.html", optfeature: "optionalfeatures.html", variantrule: "variantrules.html", action: "actions.html", deity: "deities.html", language: "languages.html", sense: "senses.html", skill: "skills.html", itemMastery: "itemmastery.html"};
-
-/** Split a string into text and tag tokens, handling nested tags. */
-function tokenize (str) {
-	const out = [];
-	let depth = 0;
-	let cur = "";
-	for (let i = 0; i < str.length; ++i) {
-		const ch = str[i];
-		if (ch === "{" && str[i + 1] === "@") {
-			if (depth === 0 && cur) {
-				out.push(cur);
-				cur = "";
-			}
-			depth++;
-			cur += ch;
-		} else if (ch === "}" && depth > 0) {
-			cur += ch;
-			depth--;
-			if (depth === 0) {
-				out.push(cur);
-				cur = "";
-			}
-		} else cur += ch;
-	}
-	if (cur) out.push(cur);
-	return out;
-}
-
-export function safeHttpUrl (u) {
-	try {
-		const url = new URL(u);
-		return ["http:", "https:"].includes(url.protocol) ? url.toString() : null;
-	} catch {
-		return null;
-	}
-}
-
 /** A text for the dice log. The rolls of an NPC with a name for the players do not have its real name (npc-names.js). */
 const masked = (ctx, text) => (ctx?.mask ? cutText(ctx.mask(text), 80) : text);
 
@@ -60,11 +22,6 @@ function RollableTag ({text, expression, ctx, kind}) {
 		e.stopPropagation();
 		roll({expression, label: masked(ctx, ctx?.label || text), kind, secret: ctx?.secret, mode: e.shiftKey ? "advantage" : e.ctrlKey ? "disadvantage" : "normal"});
 	}}>{text}</button>;
-}
-
-function diceExpr (s) {
-	const cleaned = String(s).replace(/\s+/g, "").replace(/−/g, "-").replace(/×/g, "*");
-	return /^[0-9d+\-]+$/.test(cleaned) && /d/.test(cleaned) ? cleaned : null;
 }
 
 function Tag ({tag, body, ctx}) {
@@ -115,7 +72,7 @@ function Tag ({tag, body, ctx}) {
 			const base = session?.fivetoolsUrl;
 			if (page && base) {
 				const {name, source} = parseUid(body, DEFAULT_SOURCE[tag] || "PHB");
-				const href = safeHttpUrl(`${base.replace(/\/?$/, "/")}${page}#${encodeURIComponent(`${name}_${source}`.toLowerCase())}`);
+				const href = siteLink(base, page, name, source);
 				if (href) return <a href={href} target="_blank" rel="noopener noreferrer">{text}</a>;
 			}
 			return <span className={tag === "creature" ? "rd__creature" : undefined}>{text}</span>;

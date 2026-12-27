@@ -2,13 +2,15 @@
 // Pure functions. No server or client code. Game text comes only from the data index at run time.
 // The mapping and its limits are in docs/FOUNDRY.md. The importer is in foundry-import.js.
 
-import {SKILLS, stripTags, entKey} from "./util.js";
+import {SKILLS, entKey} from "./util.js";
 import {abilitiesOf} from "./engine/more-abilities.js";
-import {getClassFeature, getSubclassFeature} from "./engine/data-index.js";
 import {resolveItem, itemTypeCode, propertyCodes, isArmor, isShield, itemLabel} from "./engine/items.js";
 import {spentUses} from "./engine/counters.js";
 import {spentPoints} from "./engine/spell-points.js";
 import {chargesField, entryCharges, placeCounters, usesField} from "./foundry-uses.js";
+import {entriesToHtml, escapeHtml, textToHtml} from "./foundry-text.js";
+import {PICTURES, classPicture, featurePicture, itemPicture, spellPicture} from "./foundry-pictures.js";
+import {FIVETOOLS_PAGES, siteLink} from "./tags.js";
 
 /** The Foundry dnd5e release that the field names follow (Foundry v14). The importer also reads 5.x (Foundry v13) files. */
 export const FOUNDRY_TARGET = Object.freeze({system: "dnd5e", systemVersion: "6.1.1", foundry: "14"});
@@ -53,86 +55,10 @@ const SENSE_KEYS = new Set(["darkvision", "blindsight", "tremorsense", "truesigh
 const CHARGED_TYPES = Object.freeze({__proto__: null, WD: "wand", RD: "rod", RG: "ring"});
 const CASTER_PROGRESSION = Object.freeze({__proto__: null, "full": "full", "1/2": "half", "1/3": "third", "artificer": "artificer", "pact": "pact"});
 
-const IMG_ACTOR = "icons/svg/mystery-man.svg";
-const IMG_ITEM = "icons/svg/item-bag.svg";
-const IMG_SPELL = "icons/svg/book.svg";
-const IMG_FEAT = "icons/svg/aura.svg";
-
-export const FOUNDRY_LIMITS = Object.freeze({fileBytes: 8 * 1024 * 1024, items: 800, descriptionChars: 4000, featureChars: 8000, features: 300});
-
-/** How many other features the text of one feature can name. A chain in homebrew ends there. */
-const NAMED_FEATURES = 60;
+export const FOUNDRY_LIMITS = Object.freeze({fileBytes: 8 * 1024 * 1024, items: 800, descriptionChars: 8000, featureChars: 12000, features: 300});
 
 const lc = s => String(s ?? "").toLowerCase();
 export const slug = s => lc(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "item";
-
-/** Escape text for an HTML field of Foundry. */
-export function escapeHtml (text) {
-	return String(text ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
-}
-
-/** Plain text to HTML: one paragraph per line, so that the importer gets the same lines back. */
-export function textToHtml (text) {
-	const s = String(text ?? "").replace(/\r/g, "");
-	return s ? s.split("\n").map(line => `<p>${escapeHtml(line)}</p>`).join("") : "";
-}
-
-/**
- * 5etools entries to simple HTML. Tags become plain text. Tables and images are left out. With `idx`, the text of a class
- * or subclass feature that the entries name is there too, each one once. A block that lets the player choose has none of
- * its features: the chosen ones have their own item.
- */
-export function entriesToHtml (entries, max = FOUNDRY_LIMITS.descriptionChars, idx = null) {
-	const told = new Set(); // The named features that are in the text already.
-	let choosing = 0;
-	let len = 0;
-	const out = [];
-	const push = html => {
-		if (len >= max) return;
-		out.push(html);
-		len += html.length;
-	};
-	const text = s => escapeHtml(stripTags(String(s)).replace(/\s+/g, " ").trim());
-	const walk = (node, depth) => {
-		if (len >= max || node == null || depth > 6) return;
-		if (typeof node === "string") {
-			const t = text(node);
-			if (t) push(`<p>${t}</p>`);
-			return;
-		}
-		if (Array.isArray(node)) {
-			node.forEach(n => walk(n, depth + 1));
-			return;
-		}
-		if (typeof node !== "object") return;
-		if (node.type === "list") {
-			const rows = (Array.isArray(node.items) ? node.items : []).slice(0, 40).map(it => {
-				if (typeof it === "string") return text(it);
-				const body = [];
-				for (const part of [it?.entry, ...(Array.isArray(it?.entries) ? it.entries : [])]) if (typeof part === "string") body.push(text(part));
-				return `${it?.name ? `<strong>${text(it.name)}</strong> ` : ""}${body.join(" ")}`;
-			}).filter(Boolean);
-			if (rows.length) push(`<ul>${rows.map(r => `<li>${r}</li>`).join("")}</ul>`);
-			return;
-		}
-		if (["refClassFeature", "refSubclassFeature"].includes(node.type)) {
-			if (!idx || choosing || told.size >= NAMED_FEATURES) return;
-			const feature = node.type === "refClassFeature" ? getClassFeature(idx, node.classFeature) : getSubclassFeature(idx, node.subclassFeature);
-			if (!feature || feature.entries === entries || told.has(feature)) return;
-			told.add(feature);
-			walk({name: feature.name, entries: feature.entries}, Math.min(depth, 3));
-			return;
-		}
-		if (["table", "image", "gallery", "refOptionalfeature", "statblock", "statblockInline"].includes(node.type)) return;
-		if (node.name && node.type !== "item") push(`<p><strong>${text(node.name)}</strong></p>`);
-		else if (node.name) push(`<p><strong>${text(String(node.name).replace(/[.:]\s*$/, ""))}.</strong> ${typeof node.entry === "string" ? text(node.entry) : ""}</p>`);
-		if (node.type === "options") ++choosing;
-		walk(node.type === "item" && typeof node.entry === "string" ? node.entries : (node.entries ?? node.entry), depth + 1);
-		if (node.type === "options") --choosing;
-	};
-	walk(entries, 0);
-	return out.join("").slice(0, max);
-}
 
 /** Deterministic 16 character document ids from a text. Foundry wants [A-Za-z0-9]{16}. */
 function makeIds () {
@@ -165,7 +91,7 @@ function makeIds () {
 const gp = cp => Math.round((Number(cp) || 0)) / 100;
 
 function sourceBlock (ent, ruleset) {
-	return {book: String(ent?.source ?? "").slice(0, 80), page: "", custom: "", license: "", rules: ruleset === "2014" ? "2014" : "2024"};
+	return {book: String(ent?.source ?? "").slice(0, 80), page: Number.isInteger(ent?.page) && ent.page > 0 ? String(ent.page) : "", custom: "", license: "", rules: ruleset === "2014" ? "2014" : "2024"};
 }
 
 function spellcastingBlock (progression, ability) {
@@ -250,20 +176,32 @@ const baseFeatType = f => {
  * @param {object} char  A valid character document.
  * @param {object} result  `evaluate(char, idx)` for that document.
  * @param {object} idx  The data index. All game text comes from it.
+ * @param {object} [options]
+ * @param {string|null} [options.website]  The address of the user's own 5etools website, for the links in the texts.
  * @returns {object} A plain JSON object. Foundry reads it with "Import Data" on an actor.
  */
-export function exportFoundryActor (char, result, idx) {
+export function exportFoundryActor (char, result, idx, {website = null} = {}) {
 	const sheet = result.sheet;
 	const ruleset = char.ruleset === "2014" ? "2014" : "2024";
 	const makeId = makeIds();
 	const items = [];
 	let sort = 0;
-	const add = (type, name, system, flags = {}, img = IMG_ITEM, idSeed = `${type}|${name}`) => {
+	const add = (type, name, system, flags = {}, img = PICTURES.item, idSeed = `${type}|${name}`) => {
 		const item = {_id: makeId(idSeed), name: String(name).slice(0, 200), type, img, system, effects: [], folder: null, sort: (sort += 100000), ownership: {default: 0}, flags: {[FOUNDRY_FLAG]: flags}};
 		items.push(item);
 		return item;
 	};
-	const desc = entries => ({value: entriesToHtml(entries), chat: ""});
+	const official = source => Boolean(idx.sourceById.get(lc(source))) && !idx.sourceById.get(lc(source)).homebrew;
+	const site = website ? {base: website, official} : null;
+	/** A line with a link to the page of an entry. `kind`: a tag of 5etools. Empty for homebrew and without a website. */
+	const pageLine = (kind, ent) => {
+		const href = site && ent?.name && official(ent.source) ? siteLink(site.base, FIVETOOLS_PAGES[kind], ent.name, ent.source) : null;
+		return href ? `<p><em><a href="${escapeHtml(href)}">${escapeHtml(ent.name)} (${escapeHtml(ent.source)}${ent.page ? `, p. ${escapeHtml(ent.page)}` : ""})</a></em></p>` : "";
+	};
+	/** The description of an item: the text of the entry and the link to its page. */
+	const desc = (entries, kind = null, ent = null) => ({value: `${entriesToHtml(entries, FOUNDRY_LIMITS.descriptionChars, null, site)}${kind ? pageLine(kind, ent) : ""}`, chat: ""});
+	/** What an entry is in the 5etools data. The macro for Plutonium finds the entry with it (foundry-macro.js). */
+	const entity = (prop, ent, more = {}) => ({entity: {prop, name: ent.name, source: ent.source, ...more}});
 
 	// Foundry lowers the speeds and the hit points for the exhaustion by itself, so the file has them without it.
 	const speeds = sheet.speedWhole;
@@ -274,12 +212,15 @@ export function exportFoundryActor (char, result, idx) {
 	const raceEnt = char.species?.key ? idx.races.get(lc(char.species.key)) : null;
 	let raceItem = null;
 	if (raceEnt && sheet.species) {
-		raceItem = add("race", raceEnt.name, {identifier: slug(raceEnt.name), description: desc(raceEnt.entries), source: sourceBlock(raceEnt, ruleset), type: {value: "humanoid", subtype: ""}, movement: {walk: walk ?? 30, units: "ft"}}, {key: entKey(raceEnt.name, raceEnt.source)}, IMG_FEAT);
+		// The subrace or the version that the player chose has a text and a name of its own.
+		const chosenKey = entKey(sheet.species.name, sheet.species.source);
+		const chosen = idx.subraces.get(chosenKey) || idx.races.get(chosenKey) || raceEnt;
+		raceItem = add("race", raceEnt.name, {identifier: slug(raceEnt.name), description: desc(chosen.entries, "race", chosen), source: sourceBlock(raceEnt, ruleset), type: {value: "humanoid", subtype: ""}, movement: {walk: walk ?? 30, units: "ft"}}, {key: entKey(raceEnt.name, raceEnt.source), ...entity("race", chosen)}, featurePicture({name: raceEnt.name}, "race"));
 	}
 	const bgEnt = char.background?.key ? idx.backgrounds.get(lc(char.background.key)) : null;
 	let bgItem = null;
 	if (bgEnt && sheet.background) {
-		bgItem = add("background", sheet.background.name, {identifier: slug(sheet.background.name), description: desc(bgEnt.entries), source: sourceBlock(bgEnt, ruleset)}, {key: entKey(bgEnt.name, bgEnt.source)}, IMG_FEAT);
+		bgItem = add("background", sheet.background.name, {identifier: slug(sheet.background.name), description: desc(bgEnt.entries, "background", bgEnt), source: sourceBlock(bgEnt, ruleset)}, {key: entKey(bgEnt.name, bgEnt.source), ...(bgEnt._custom ? {} : entity("background", bgEnt))}, featurePicture({name: bgEnt.name}, "background"));
 	}
 	let spentLeft = {...(char.state?.hitDiceUsed || {})};
 	const classItems = [];
@@ -291,18 +232,25 @@ export function exportFoundryActor (char, result, idx) {
 		spentLeft = {...spentLeft, [die]: (Number(spentLeft[die]) || 0) - spent};
 		const block = sheet.spellcasting.classes.find(b => b.classKey === c.key);
 		const ability = block?.ability || cls.spellcastingAbility || "";
-		const item = add("class", c.name, {identifier: slug(c.name), levels: c.level, description: {value: "", chat: ""}, source: sourceBlock(cls, ruleset), hd: {denomination: die, spent, additional: ""}, spellcasting: spellcastingBlock(cls.casterProgression, cls.casterProgression ? ability : ""), primaryAbility: {value: [], all: true}}, {key: c.key});
+		const item = add("class", c.name, {identifier: slug(c.name), levels: c.level, description: {value: pageLine("class", cls), chat: ""}, source: sourceBlock(cls, ruleset), hd: {denomination: die, spent, additional: ""}, spellcasting: spellcastingBlock(cls.casterProgression, cls.casterProgression ? ability : ""), primaryAbility: {value: [], all: true}}, {key: c.key, ...entity("class", cls)}, classPicture(cls));
 		classItems.push(item);
 		if (c.subclass) {
 			const sc = idx.subclasses.get(lc(c.subclass.key));
 			const features = result.features.filter(f => f.subclass && f.classKey === c.key);
 			const scAbility = sc?.casterProgression ? ability : "";
-			add("subclass", c.subclass.name, {identifier: slug(sc?.shortName || c.subclass.name), classIdentifier: slug(c.name), description: {value: entriesToHtml(features.map(f => ({name: f.name, entries: f.entries}))), chat: ""}, source: sourceBlock(sc, ruleset), spellcasting: spellcastingBlock(sc?.casterProgression, scAbility)}, {key: c.subclass.key, classKey: c.key}, IMG_FEAT);
+			add("subclass", c.subclass.name, {identifier: slug(sc?.shortName || c.subclass.name), classIdentifier: slug(c.name), description: desc(features.map(f => ({name: f.name, entries: f.entries}))), source: sourceBlock(sc, ruleset), spellcasting: spellcastingBlock(sc?.casterProgression, scAbility)}, {key: c.subclass.key, classKey: c.key, ...(sc ? entity("subclass", sc, {shortName: sc.shortName, className: sc.className, classSource: sc.classSource}) : {})}, classPicture(sc?.casterProgression ? sc : cls));
 		}
 	}
 
 	// Features and feats. A class feature is a "feat" item of subtype class, species, background or subclass.
 	const seen = new Set();
+	/** What a feature is in the data: [prop, entry]. Empty when it has no entry of its own. */
+	const originalOf = f => {
+		if (f.ref) return [f.ref.prop, f];
+		const key = entKey(f.name, f.source);
+		for (const [prop, map] of [["feat", idx.feats], ["optionalfeature", idx.optionalfeatures]]) if (map.has(key)) return [prop, map.get(key)];
+		return [];
+	};
 	const addFeature = f => {
 		const type = baseFeatType(f);
 		const sig = `${type}|${lc(f.name)}|${lc(f.source)}`;
@@ -310,7 +258,9 @@ export function exportFoundryActor (char, result, idx) {
 		seen.add(sig);
 		const cls = f.classKey ? idx.classes.get(f.classKey) : null;
 		const requirements = type === "class" || type === "subclass" ? [cls?.name, f.origin?.level].filter(v => v != null && v !== "").join(" ") : "";
-		add("feat", f.name, {identifier: slug(f.name), description: {value: entriesToHtml(f.entries, FOUNDRY_LIMITS.featureChars, idx), chat: ""}, source: sourceBlock(f, ruleset), type: {value: type === "feat" ? "feat" : type, subtype: ""}, requirements}, {kind: type, source: f.source}, IMG_FEAT, `feat|${sig}`);
+		const [prop, ent] = originalOf(f);
+		const page = {__proto__: null, feat: "feat", optionalfeature: "optfeature"}[prop];
+		add("feat", f.name, {identifier: slug(f.name), description: {value: `${entriesToHtml(f.entries, FOUNDRY_LIMITS.featureChars, idx, site)}${page ? pageLine(page, ent) : ""}`, chat: ""}, source: sourceBlock(ent || f, ruleset), type: {value: type, subtype: ""}, requirements}, {kind: type, source: f.source, ...(prop ? {entity: {prop, ...f.ref, name: ent.name, source: ent.source}} : {})}, featurePicture(f, type), `feat|${sig}`);
 	};
 	for (const f of result.features) if (!f.hiddenInList) addFeature(f);
 
@@ -320,12 +270,12 @@ export function exportFoundryActor (char, result, idx) {
 		if (!sp) continue;
 		const cls = info.classKey ? idx.classes.get(info.classKey) : null;
 		add("spell", sp.name, {
-			identifier: slug(sp.name), description: {value: entriesToHtml([...(sp.entries || []), ...(sp.entriesHigherLevel || [])]), chat: ""}, source: sourceBlock(sp, ruleset),
+			identifier: slug(sp.name), description: desc([...(sp.entries || []), ...(sp.entriesHigherLevel || [])], "spell", sp), source: sourceBlock(sp, ruleset),
 			level: Number(sp.level) || 0, school: SCHOOLS[sp.school] || "evo", method: info.method, prepared: info.prepared, properties: spellProperties(sp),
 			activation: spellActivation(sp), range: spellRange(sp), duration: spellDuration(sp),
 			materials: {value: typeof sp.components?.m === "string" ? sp.components.m.slice(0, 500) : String(sp.components?.m?.text ?? "").slice(0, 500), consumed: false, cost: 0, supply: 0},
 			sourceItem: cls ? `class:${slug(cls.name)}` : "",
-		}, {key}, IMG_SPELL);
+		}, {key, ...entity("spell", sp)}, spellPicture(sp));
 	}
 
 	// A feature that only the text of another one names has an item when it has a counter. It comes after the other items,
@@ -339,7 +289,7 @@ export function exportFoundryActor (char, result, idx) {
 	// Foundry has no spell points, so the pool of the variant is a feature with uses. The slots stay as they were.
 	if (sheet.spellcasting.points) {
 		const {used, high} = spentPoints(char.state, sheet.spellcasting.slots);
-		add("feat", "Spell Points", {identifier: "spell-points", description: {value: "", chat: ""}, type: {value: "class", subtype: ""}, uses: usesField({max: sheet.spellcasting.points.max, recharge: "long"}, used)}, {kind: "class", spellPoints: high}, IMG_FEAT);
+		add("feat", "Spell Points", {identifier: "spell-points", description: {value: "", chat: ""}, type: {value: "class", subtype: ""}, uses: usesField({max: sheet.spellcasting.points.max, recharge: "long"}, used)}, {kind: "class", spellPoints: high}, featurePicture({name: "Spell Points"}, "class"));
 	}
 
 	// Inventory. A bag becomes a container, and its contents point to it.
@@ -350,44 +300,45 @@ export function exportFoundryActor (char, result, idx) {
 		const item = resolveItem(idx, entry);
 		if (!item) continue;
 		const code = itemTypeCode(item);
+		const place = places.get(entry.id);
 		const weight = Number(item.weight) || 0;
 		const physical = {
-			description: desc(item.entries), source: sourceBlock(item, ruleset), quantity: Math.max(0, Number(entry.qty) || 0), weight: {value: weight, units: "lb"},
+			description: desc(item.entries, "item", item), source: sourceBlock(item, ruleset), quantity: Math.max(0, Number(entry.qty) || 0), weight: {value: weight, units: "lb"},
 			price: {value: gp(item.value), denomination: "gp"}, equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), attunement: item.reqAttune ? (entry.attuned ? "attuned" : "required") : "",
 			identifier: slug(item.name),
 		};
 		const magic = item.rarity && item.rarity !== "none" ? ["mgc"] : [];
 		// What the player changed about an item of the data comes back with an import of this app.
 		const own = {...(entry.name ? {name: entry.name} : {}), ...(entry.weight === undefined ? {} : {weight: entry.weight}), ...(entry.notes ? {notes: entry.notes} : {})};
-		const flags = entry.custom ? {custom: true} : entry.variant ? {variant: entry.variant, base: entry.base, ...own} : {ref: entry.ref, ...(entry.spell ? {spell: entry.spell} : {}), ...own};
+		const flags = entry.custom ? {custom: true} : {...(entry.variant ? {variant: entry.variant, base: entry.base} : {ref: entry.ref, ...(entry.spell ? {spell: entry.spell} : {})}), ...own, ...(entry.spell ? {} : entity("item", item))};
+		const img = entry.custom ? PICTURES.item : itemPicture(item, Boolean(place?.bag));
 		// The note stands above the text of the item, so that Foundry shows it.
 		if (!entry.custom && entry.notes) physical.description = {...physical.description, value: `${textToHtml(entry.notes)}${physical.description.value}`};
 		const label = itemLabel(item);
-		const place = places.get(entry.id);
 		const charges = entryCharges(entry, item);
 		const custom = entry.custom ? {description: {value: textToHtml(entry.custom.description || ""), chat: ""}, source: {book: "", page: "", custom: "", license: "", rules: ruleset}} : {};
 		// A bag that is also a weapon or armor keeps that type. Its contents then stay outside.
 		if (place?.bag && (entry.custom || !(item.weapon || ["M", "R"].includes(code) || isArmor(item) || isShield(item)))) {
 			const total = list => (Array.isArray(list) ? list.reduce((a, n) => a + (Number(n) || 0), 0) : null);
-			containers.set(entry.id, add("container", label, {...physical, ...custom, properties: [...magic, ...(place.weightless ? ["weightlessContents"] : [])], capacity: {weight: {value: total(item.containerCapacity?.weight), units: "lb"}, volume: {value: total(item.containerCapacity?.volume), units: "cubicFoot"}}}, flags, IMG_ITEM, `item|${entry.id}`));
+			containers.set(entry.id, add("container", label, {...physical, ...custom, properties: [...magic, ...(place.weightless ? ["weightlessContents"] : [])], capacity: {weight: {value: total(item.containerCapacity?.weight), units: "lb"}, volume: {value: total(item.containerCapacity?.volume), units: "cubicFoot"}}}, flags, img, `item|${entry.id}`));
 		} else if (entry.custom) {
-			add("loot", label, {...physical, ...custom, type: {value: "gear", subtype: ""}, properties: []}, flags, IMG_ITEM, `item|${entry.id}`);
+			add("loot", label, {...physical, ...custom, type: {value: "gear", subtype: ""}, properties: []}, flags, img, `item|${entry.id}`);
 		} else if (item.weapon || ["M", "R"].includes(code)) {
 			const props = propertyCodes(item).map(p => WEAPON_PROP[p]).filter(Boolean);
 			const range = String(item.range || "").split("/").map(Number);
-			add("weapon", label, {...physical, type: {value: `${item.weaponCategory === "martial" ? "martial" : "simple"}${code === "R" ? "R" : "M"}`, baseItem: slug(item._baseKey ? item._baseKey.split("|")[0] : item.name)}, properties: [...new Set([...props, ...magic])], mastery: Array.isArray(item.mastery) && item.mastery[0] ? lc(String(item.mastery[0]).split("|")[0]) : "", range: {value: Number.isFinite(range[0]) && range[0] > 0 ? range[0] : null, long: Number.isFinite(range[1]) && range[1] > 0 ? range[1] : null, units: "ft"}}, flags, IMG_ITEM, `item|${entry.id}`);
+			add("weapon", label, {...physical, type: {value: `${item.weaponCategory === "martial" ? "martial" : "simple"}${code === "R" ? "R" : "M"}`, baseItem: slug(item._baseKey ? item._baseKey.split("|")[0] : item.name)}, properties: [...new Set([...props, ...magic])], mastery: Array.isArray(item.mastery) && item.mastery[0] ? lc(String(item.mastery[0]).split("|")[0]) : "", range: {value: Number.isFinite(range[0]) && range[0] > 0 ? range[0] : null, long: Number.isFinite(range[1]) && range[1] > 0 ? range[1] : null, units: "ft"}}, flags, img, `item|${entry.id}`);
 		} else if (isArmor(item) || isShield(item)) {
 			const kind = isShield(item) ? "shield" : {LA: "light", MA: "medium", HA: "heavy"}[code];
-			add("equipment", label, {...physical, type: {value: kind, baseItem: slug(item.name)}, armor: {value: Number(item.ac) || 0, dex: kind === "medium" ? 2 : kind === "heavy" ? 0 : null}, strength: Number(item.strength) || null, properties: [...(item.stealth ? ["stealthDisadvantage"] : []), ...magic]}, flags, IMG_ITEM, `item|${entry.id}`);
+			add("equipment", label, {...physical, type: {value: kind, baseItem: slug(item.name)}, armor: {value: Number(item.ac) || 0, dex: kind === "medium" ? 2 : kind === "heavy" ? 0 : null}, strength: Number(item.strength) || null, properties: [...(item.stealth ? ["stealthDisadvantage"] : []), ...magic]}, flags, img, `item|${entry.id}`);
 		} else if (["GS", "AT", "INS", "T"].includes(code)) {
-			add("tool", label, {...physical, type: {value: {GS: "game", AT: "art", INS: "music", T: ""}[code], baseItem: ""}, properties: magic}, flags, IMG_ITEM, `item|${entry.id}`);
+			add("tool", label, {...physical, type: {value: {GS: "game", AT: "art", INS: "music", T: ""}[code], baseItem: ""}, properties: magic}, flags, img, `item|${entry.id}`);
 		} else if (["P", "SC", "A", "AF"].includes(code)) {
-			add("consumable", label, {...physical, type: {value: {P: "potion", SC: "scroll", A: "ammo", AF: "ammo"}[code], subtype: ""}, properties: magic}, flags, IMG_ITEM, `item|${entry.id}`);
+			add("consumable", label, {...physical, type: {value: {P: "potion", SC: "scroll", A: "ammo", AF: "ammo"}[code], subtype: ""}, properties: magic}, flags, img, `item|${entry.id}`);
 		} else if (charges) {
 			// Foundry has no uses for the type "loot".
-			add("equipment", label, {...physical, type: {value: CHARGED_TYPES[code] || (item.wondrous ? "wondrous" : "trinket"), baseItem: ""}, properties: magic}, flags, IMG_ITEM, `item|${entry.id}`);
+			add("equipment", label, {...physical, type: {value: CHARGED_TYPES[code] || (item.wondrous ? "wondrous" : "trinket"), baseItem: ""}, properties: magic}, flags, img, `item|${entry.id}`);
 		} else {
-			add("loot", label, {...physical, type: {value: "gear", subtype: ""}, properties: magic}, flags, IMG_ITEM, `item|${entry.id}`);
+			add("loot", label, {...physical, type: {value: "gear", subtype: ""}, properties: magic}, flags, img, `item|${entry.id}`);
 		}
 		// Each branch added exactly one item.
 		if (charges) items[items.length - 1].system.uses = chargesField(charges, item, char.state);
@@ -458,7 +409,7 @@ export function exportFoundryActor (char, result, idx) {
 		_id: makeId(`actor|${char.name}`),
 		name: String(char.name || "Unnamed").slice(0, 200),
 		type: "character",
-		img: IMG_ACTOR,
+		img: PICTURES.actor,
 		system: {
 			abilities, skills,
 			attributes: {

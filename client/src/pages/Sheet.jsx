@@ -19,7 +19,6 @@ import {Entries} from "../components/Entries.jsx";
 import {EntityView} from "../components/EntityView.jsx";
 import {NotAppliedBanner, NotAppliedPanel} from "../components/Findings.jsx";
 import {DetailsEditor} from "./Builder.jsx";
-import {downloadFoundryActor} from "./Roster.jsx";
 import {JournalTab} from "../components/Journal.jsx";
 import {fmtMod, entKey, displayName} from "@shared/util.js";
 import {d20Expr, cryptoRandInt} from "@shared/dice.js";
@@ -60,6 +59,7 @@ import {Counter} from "../components/Counter.jsx";
 import {downloadSheetPdf} from "../lib/pdf-download.js";
 import {SourcesDialog} from "../components/SourcePicker.jsx";
 import {OfficialSheetDialog} from "../components/OfficialSheetDialog.jsx";
+import {FoundryDialog} from "../components/FoundryDialog.jsx";
 import {HpField} from "../components/HpField.jsx";
 import {MoneyPanel} from "../components/Coins.jsx";
 import {CompanionsTab, WildShapePanel, FormHpBox} from "../components/Companions.jsx";
@@ -587,6 +587,7 @@ export function SheetPage ({id}) {
 	const vitals = useRef(null);
 	const [chosenTab, setTab] = useState("main");
 	const [official, setOfficial] = useState(false);
+	const [foundry, setFoundry] = useState(false);
 	const [sources, setSources] = useState(false);
 	const [restKind, setRestKind] = useState(null); // "short" or "long" while the dialog of a rest is open
 	const [restUndo, setRestUndo] = useRestUndo(id);
@@ -698,9 +699,10 @@ export function SheetPage ({id}) {
 					<button type="button" onClick={() => navigate(`/c/${id}/print`)}><Icon name="print" /> {t("sheet.print")}</button>
 					<button type="button" onClick={() => downloadSheetPdf({char, result, idx, t, toast})}><Icon name="download" /> {t("pdf.download")}</button>
 					<button type="button" onClick={() => setOfficial(true)}><Icon name="sheet" /> {t("pdf.official.button")}</button>
-					<button type="button" onClick={() => downloadFoundryActor(char, result, idx)}><Icon name="vtt" /> {t("sheet.exportFoundry")}</button>
+					<button type="button" onClick={() => setFoundry(true)}><Icon name="vtt" /> {t("sheet.exportFoundry")}</button>
 				</MoreMenu>
 				{sources ? <SourcesDialog char={char} party={C.party} update={update} onClose={() => setSources(false)} /> : null}
+				{foundry ? <FoundryDialog char={char} result={result} idx={idx} onClose={() => setFoundry(false)} /> : null}
 				{official ? <OfficialSheetDialog char={char} result={result} idx={idx} onClose={() => setOfficial(false)} /> : null}
 			</div>
 		</div>

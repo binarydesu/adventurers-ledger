@@ -4,7 +4,7 @@
 
 import {multiclassRequirement, meetsRequirement} from "./multiclass.js";
 import {ABILITIES, abilityMod, profBonus, entKey, parseUid, progressionAt, stripTags, crToPb, displayName, summarizeEntries, slug} from "../util.js";
-import {classKey, subclassKey, getClassFeature, getSubclassFeature, getEntity, flexibleAbility, getAnyItem} from "./data-index.js";
+import {classKey, subclassKey, getClassFeature, getSubclassFeature, featureRef, getEntity, flexibleAbility, getAnyItem} from "./data-index.js";
 import {makeSourceFilter, fitsRuleset, spellFitsRuleset} from "./sources.js";
 import {scrollLevel, scrollInfo} from "./scrolls.js";
 import {AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, CRITICAL_FEATURES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
@@ -268,7 +268,7 @@ export class Evaluation {
 	addFeature (ent, origin, extra = {}) {
 		if (!ent) return null;
 		this.noteData(ent);
-		const feature = {name: ent.name, source: ent.source, origin, entries: ent.entries || [], ...extra};
+		const feature = {name: ent.name, source: ent.source, origin, entries: ent.entries || [], ...(ent.className && ent.level ? {ref: featureRef(ent)} : {}), ...extra};
 		this.features.push(feature);
 		return feature;
 	}
@@ -1160,7 +1160,7 @@ export class Evaluation {
 			// The list of the usual traits is no trait: the ones that the player chose stand on their own.
 			if (traits && /\{@optfeature |\|optionalfeatures\|/.test(JSON.stringify(ent))) continue;
 			if (!ent?.name || FLUFF_TRAITS.has(lc(ent.name))) continue;
-			this.features.push({name: ent.name, source: race.source, origin, entries: ent.entries || [], speciesTrait: true});
+			this.features.push({name: ent.name, source: race.source, origin, entries: ent.entries || [], speciesTrait: true, ref: {prop: "raceFeature", raceName: race.name, raceSource: race.source}});
 			this.chooseTraitOptions(ent, race, origin);
 		}
 		// A lineage picked as a spell alternative (e.g. 2024 elf "Drow") also has the other effects of the

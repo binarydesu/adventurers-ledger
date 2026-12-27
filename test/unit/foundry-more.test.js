@@ -6,7 +6,8 @@ import {newCharacter, validateCharacter} from "../../shared/character.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {classFeatureId, createIndex, parseClassFeatureRef} from "../../shared/engine/data-index.js";
 import {randomCharacter} from "../../shared/engine/random-character.js";
-import {entriesToHtml, exportFoundryActor, FOUNDRY_FLAG, FOUNDRY_LIMITS} from "../../shared/foundry.js";
+import {entriesToHtml} from "../../shared/foundry-text.js";
+import {exportFoundryActor, FOUNDRY_FLAG, FOUNDRY_LIMITS} from "../../shared/foundry.js";
 import {importFoundryActor} from "../../shared/foundry-import.js";
 
 let idx, bundle;
@@ -73,7 +74,8 @@ test("export: the text of a choice does not have the features that the player ca
 test("export: a long text stays below the limit", () => {
 	const parts = Array.from({length: 40}, (_, i) => ({name: `Part ${i}`, entries: ["word ".repeat(200)]}));
 	const text = textOf(oak(["The start.", ...parts.map(p => oakRef(p.name))], parts));
-	assert.equal(text.length, FOUNDRY_LIMITS.featureChars);
+	assert.ok(text.length <= FOUNDRY_LIMITS.featureChars && text.length > FOUNDRY_LIMITS.featureChars * 0.8, `${text.length}`);
+	assert.match(text, /…<\/p>$/);
 	assert.ok(FOUNDRY_LIMITS.features * FOUNDRY_LIMITS.featureChars < FOUNDRY_LIMITS.fileBytes / 2);
 });
 

@@ -1,7 +1,8 @@
 // Statblock-style display of 5etools entities (spell, item, feat, species, background, class, ...).
 import {DataImage} from "./DataImage.jsx";
 import {useMemo, useState} from "react";
-import {Entries, RenderString, FIVETOOLS_PAGES, safeHttpUrl} from "./Entries.jsx";
+import {Entries, RenderString} from "./Entries.jsx";
+import {FIVETOOLS_PAGES, siteLink} from "@shared/tags.js";
 import {useT} from "../i18n/index.js";
 import {Modal, SourceBadge} from "./ui.jsx";
 import {useApp} from "../lib/app.jsx";
@@ -103,7 +104,7 @@ function WebsiteLink ({kind, entity}) {
 	const source = String(entity.source || "").toLowerCase();
 	const official = idx?.bundle?.sources?.some(s => String(s.id).toLowerCase() === source && !s.homebrew);
 	if (!session?.fivetoolsUrl || !page || !official) return null;
-	const href = safeHttpUrl(`${session.fivetoolsUrl.replace(/\/?$/, "/")}${page}#${encodeURIComponent(`${entity.name}_${source}`.toLowerCase())}`);
+	const href = siteLink(session.fivetoolsUrl, page, entity.name, source);
 	return href ? <a className="stats__web" href={href} target="_blank" rel="noopener noreferrer" aria-label={t("website.openEntry", {name: entity.name})} title={t("website.openEntry", {name: entity.name})}>{"5etools \u2197"}</a> : null;
 }
 
