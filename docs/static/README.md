@@ -19,10 +19,15 @@ To update, delete the folders `js/ledger` and `css/ledger`, unpack the new zip a
 
 ## Characters
 
-The characters and the parties of the DM are only in your browser. If you clear its data, they are gone.
+The characters and the parties of the DM are only in your browser. If you clear its data, they are gone. Safari can also delete them when you do not open the page for 7 days.
 
 - "Save all to a file" on the page "Roster" saves all characters and the parties that you run as the DM. Do this from time to time.
 - "Load from a file" reads this file, the file of one character and an actor file of Foundry VTT.
+- "How to keep them safe" shows the ways to make a loss less likely:
+  - The app asks the browser to keep the data, also when the storage of the device is nearly full. The window shows the answer. Chrome and Safari decide on their own, and Firefox asks you.
+  - Chrome and Edge can save your changes automatically to a file in a folder that you choose. If a cloud program copies this folder, you have your characters also when the device breaks. The app writes at most one file a minute, and one more when you leave the page. Each browser has a file of its own in the folder. After a new start, the browser can ask for your permission again. Until you give it, the app does not save to the folder, and the page "Roster" says so.
+
+No browser gives a guarantee. Only a file on another device is safe when you clear the data of the browser or lose the device.
 
 ## Homebrew and blocklist
 

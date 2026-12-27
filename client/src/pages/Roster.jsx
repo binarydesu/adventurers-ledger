@@ -17,7 +17,8 @@ import {computeSummary} from "../lib/summary.js";
 import {MoreMenu} from "../components/SheetTop.jsx";
 import {CharacterPicture} from "../components/Portrait.jsx";
 import {PartyAssign} from "../components/PartyAssign.jsx";
-import {LocalBackup, lastSaved, saveIsDue} from "../components/LocalBackup.jsx";
+import {LocalBackup} from "../components/LocalBackup.jsx";
+import {resumeFolder, saveIsDue, useKeepData} from "../lib/keep-data.js";
 import {SiteContent, SiteProblems} from "../components/SiteContent.jsx";
 import {Trash} from "../components/Trash.jsx";
 import {FoundryDialog} from "../components/FoundryDialog.jsx";
@@ -68,7 +69,7 @@ export function RosterPage () {
 	const [confirm, setConfirm] = useState(null);
 	const [assign, setAssign] = useState(null);
 	const [foundry, setFoundry] = useState(null); // {char, result} of the character in the export dialog.
-	const [savedAt, setSavedAt] = useState(lastSaved);
+	const {savedAt, folder} = useKeepData();
 	const fileRef = useRef(null);
 	const load = useCallback(async () => {
 		try {
@@ -117,7 +118,8 @@ export function RosterPage () {
 	return <div>
 		<div className="section-title roster-title"><span className="grow">{t("roster.title")}</span>
 			{/* The part below the characters can be out of view, so a short text leads to it while a file is due. */}
-			{STATIC && list.length && saveIsDue(savedAt) ? <button type="button" className="btn btn-sm btn-link roster-title__due" onClick={showBackup}>{savedAt ? t("source.savedAt", {day: savedAt}) : t("local.due")}</button> : null}
+			{STATIC && folder?.trouble ? <button type="button" className="btn btn-sm btn-link roster-title__due" onClick={folder.trouble === "permission" ? () => attempt(resumeFolder) : showBackup}>{t(`keep.title.${folder.trouble}`)}</button>
+				: STATIC && list.length && saveIsDue(savedAt) ? <button type="button" className="btn btn-sm btn-link roster-title__due" onClick={showBackup}>{savedAt ? t("source.savedAt", {day: savedAt}) : t("local.due")}</button> : null}
 			<button className="btn btn-primary" onClick={() => navigate("/new")}><Icon name="plus" size={16} /> {t("roster.new")}</button>
 			{/* The static edition has one button for every file, below the characters. */}
 			{STATIC ? null : <button className="btn" title={t("roster.importJsonTip")} onClick={() => fileRef.current?.click()}><Icon name="upload" size={16} /> {t("roster.importJson")}</button>}
@@ -160,7 +162,7 @@ export function RosterPage () {
 			</div>;
 		})}</div>
 		<div className="roster-foot">
-			{STATIC ? <><LocalBackup canSave={list.length > 0} onRestored={load} onCharacter={importFile} onSaved={setSavedAt} /><SiteContent /></> : null}
+			{STATIC ? <><LocalBackup canSave={list.length > 0} onRestored={load} onCharacter={importFile} /><SiteContent /></> : null}
 			<Trash kind="characters" list={list} onRestored={async row => {
 				await load();
 				toast(t("trash.restored", {name: row.name || t("common.unnamed")}), "success");

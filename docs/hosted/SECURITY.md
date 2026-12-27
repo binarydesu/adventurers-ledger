@@ -70,6 +70,11 @@ The design assumes these actors:
 - The app itself stores the finished rules data in the database of the data files. The user name and the password of the address are not in it. A new choice of the source deletes it. The app reads it with the same limits as the data of the source and checks its form. Data of another form does not count, and the app builds it again.
 - To delete all of it, delete the data of this page in the browser. This also deletes the characters. [README.md](README.md) says how to delete only a part.
 
+**File in a folder**
+
+- The app writes to a folder only after you choose it in the window of the browser. It writes one file there, `adventurers-ledger-` with four characters, and reads no other file. You can take the permission back in the settings of the browser.
+- The file has the same content as "Save all to a file". It is not encrypted, so everybody who can open the folder can read it. It has no keys of players and no login for the address of the data.
+
 **Official character sheet**
 
 - A player can choose their own copy of the official sheet as a PDF. The browser reads and fills it. The file never leaves the browser, which keeps it in IndexedDB until the player removes it.

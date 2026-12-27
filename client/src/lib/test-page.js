@@ -20,6 +20,7 @@ export function separateStorage (scope) {
 	};
 	mark("Storage", ["getItem", "setItem", "removeItem"]);
 	mark("IDBFactory", ["open", "deleteDatabase"]);
+	mark("LockManager", ["request"]);
 	const Channel = scope.BroadcastChannel;
 	if (Channel) {
 		scope.BroadcastChannel = class extends Channel {

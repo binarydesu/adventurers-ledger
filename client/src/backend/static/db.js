@@ -68,15 +68,15 @@ export class BrowserDb {
 	}
 
 	/** Save rows on top of the revision `base`. Returns the new revision, or null when another tab was faster. */
-	commit (base, rows) {
-		// Ask the browser not to delete the characters when the disk gets full. The answer changes nothing here.
-		navigator.storage?.persist?.().catch(() => {});
-		return this.#transaction("readwrite", async s => {
+	async commit (base, rows) {
+		const saved = await this.#transaction("readwrite", async s => {
 			if ((await done(s.get(REV))).value !== base) return null;
 			const rev = base + 1;
 			await Promise.all([...rows.map(r => done(s.put({...r, rev}))), done(s.put({key: REV, value: rev}))]);
 			return rev;
 		});
+		if (saved !== null) window.dispatchEvent(new Event("ledger:saved")); // for lib/keep-data.js
+		return saved;
 	}
 }
 

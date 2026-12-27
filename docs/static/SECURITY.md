@@ -48,6 +48,11 @@ The design assumes these actors:
 - `_mod` property paths cannot reach prototypes. Homebrew regular expressions run only without quantifiers and with few alternatives, so their run time stays small. The app matches other patterns as plain text. A replacement in homebrew cannot make a text longer than 50,000 characters.
 - The browser re-encodes a character picture as a small WebP or JPEG file. This removes metadata such as the GPS position of a photo.
 
+**File in a folder**
+
+- The app writes to a folder only after you choose it in the window of the browser. It writes one file there, `adventurers-ledger-` with four characters, and reads no other file. You can take the permission back in the settings of the browser.
+- The file has the same content as "Save all to a file". It is not encrypted, so everybody who can open the folder can read it. It has no keys of players.
+
 **Official character sheet**
 
 - A player can choose their own copy of the official sheet as a PDF. The browser reads and fills it. The file never leaves the browser, which keeps it in IndexedDB until the player removes it.

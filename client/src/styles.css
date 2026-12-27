@@ -141,7 +141,6 @@ html.night .field-error { color: #ff8a80; }
 .local-backup { gap: 8px; margin-bottom: 8px; }
 .local-backup__text { flex: 1 1 260px; }
 .local-backup__more { padding: 4px 6px; color: var(--c-link); font-size: inherit; }
-.local-backup__details { display: block; margin-top: 4px; max-width: 900px; }
 .trash__toggle { padding: 4px 0; color: var(--c-link); font-size: inherit; }
 .trash__list { list-style: none; margin: 4px 0 0; padding: 0; }
 .trash__row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 0; border-top: 1px solid var(--c-border); }
