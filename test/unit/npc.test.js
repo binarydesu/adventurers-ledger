@@ -84,6 +84,6 @@ test("each field has a check with a clear message", () => {
 
 test("lines of the form become lists", () => {
 	assert.deepEqual(commaParts("telepathy 1,000 ft., Common (old, rare),Elvish, "), ["telepathy 1,000 ft.", "Common (old, rare)", "Elvish"]);
-	assert.deepEqual(defenseList("Fire, slashing from nonmagical attacks", ["fire", "slashing"]), ["fire", {special: "slashing from nonmagical attacks"}]);
+	assert.deepEqual(defenseList("Fire; slashing from nonmagical attacks", ["fire", "slashing"]), ["fire", {special: "slashing from nonmagical attacks"}]);
 	assert.deepEqual(armorList("15 (leather armor, shield), 17 with a spell, 12, as its owner"), [{ac: 15, from: ["leather armor", "shield"]}, {ac: 17, condition: "with a spell"}, 12, {special: "as its owner"}]);
 });

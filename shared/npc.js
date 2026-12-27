@@ -224,7 +224,7 @@ export function parseNpc (input) {
 		initiative: wholeOrNull(input.initiative, -20, 99, "The initiative") ?? undefined,
 		passive: input.passive === undefined ? undefined : wholeOrNull(input.passive, 0, 99, "Passive Perception"),
 		languages: list(input.languages, 15, "The languages").map(x => line(x, 200, "A language", {required: true})),
-		...Object.fromEntries(DEFENSES.map(key => [key, list(input[key], 30, "A list of defenses").map(x => (isObj(x) ? {special: line(x.special, 100, "A defense", {required: true})} : line(x, 60, "A defense", {required: true})))])),
+		...Object.fromEntries(DEFENSES.map(key => [key, list(input[key], 30, "A list of defenses").map(x => (isObj(x) ? {special: line(x.special, 200, "A defense", {required: true})} : line(x, 60, "A defense", {required: true})))])),
 		...Object.fromEntries(Object.keys(NPC_LISTS).map(key => [key, list(input[key], STAT_LIMITS.sections, `The list of ${NPC_LISTS[key]}`).map(x => parseEntry(x, NPC_LISTS[key], ATTACK_LISTS.includes(key)))])),
 	};
 	const npc = withComputed(Array.isArray(input.own) ? {...fields, prof: parseProf(input.prof, fields), own: input.own} : readValues(fields));
@@ -249,8 +249,18 @@ function packed (line, max) {
 }
 export const wordList = line => (commaParts(line).length > 10 ? packed(line, 200) : commaParts(line));
 
-/** "fire, slashing from nonmagical attacks" as the list of a defense. */
-export const defenseList = (line, known) => commaParts(line).map(x => (known.includes(x.toLowerCase()) ? x.toLowerCase() : {special: x}));
+/**
+ * "fire, cold; piercing, slashing from nonmagical attacks" as the list of a defense. A group with other words than the known
+ * types stays together, because its note counts for all its types.
+ */
+export function defenseList (line, known) {
+	const isKnown = x => known.includes(x.toLowerCase());
+	const groups = String(line || "").split(/;(?![^(]*\))/).map(x => x.trim()).filter(Boolean);
+	return groups.flatMap(group => {
+		const parts = commaParts(group);
+		return parts.every(isKnown) ? parts.map(x => x.toLowerCase()) : [{special: group}];
+	});
+}
 
 /** "15 (leather armor, shield), 17 with a spell" as the list of an armor class. */
 export const armorList = line => commaParts(line).map(part => {

@@ -19,6 +19,7 @@ import {hpSnapshot, noteHit} from "@shared/engine/concentration.js";
 import {resistedDamage} from "@shared/engine/damage.js";
 import {countersNamed, spendUses, usesLeft} from "@shared/engine/counters.js";
 import {LIMITS} from "@shared/character.js";
+import {defenseList} from "@shared/npc.js";
 import {
 	COMPANION_ROLES, companionHp, changeCompanionHp, monsterAttacks, formExtras, plainEntry, wildShapeInfo, formProblems,
 	startWildShape, endWildShape, damageWildShape, healWildShape,
@@ -380,7 +381,8 @@ export function WildShapePanel ({char, result, setState, roll, modeOf, canEditSt
 
 /** Replaces the hit point box while a form with its own pool is active. */
 /** The plain damage types of a line such as "fire, cold". A part with a condition does not count. */
-const plainTypes = text => String(text || "").split(/[,;]/).map(x => x.trim().toLowerCase()).filter(x => DAMAGE_TYPES.includes(x));
+/** The damage types of a defense line that count always. "cold; piercing, slashing from ..." has one: the note counts for its whole group. */
+const plainTypes = text => defenseList(text || "", DAMAGE_TYPES).filter(x => typeof x === "string");
 
 /** `form` is the stat block of the form, or null. Its resistances count beside those of the character. */
 export function FormHpBox ({char, sheet, form = null, setState, t}) {
