@@ -23,7 +23,7 @@ export function computeSummary (res, char) {
 		initiative: clamp(s.initiative, -20, 40),
 		...(s.initiativeDice ? {initiativeDice: s.initiativeDice} : {}),
 		speed: clamp(s.speed.walk || 0, 0, 999),
-		spellDc: s.spellcasting.classes[0]?.dc ?? null,
+		spellDc: s.spellcasting.classes.find(b => b.dc != null)?.dc ?? null,
 		pending: Math.min(9999, res.pending),
 		slots: s.spellcasting.slots.slice(0, 9),
 		pact: s.spellcasting.pact?.count ? {level: clamp(s.spellcasting.pact.level, 0, 9), count: clamp(s.spellcasting.pact.count, 0, 20)} : null,

@@ -426,6 +426,18 @@ const GRANTS = {
 };
 const COMMON = {entries: list(anything), reprintedAs: list(textOrMap), edition: plain, alias: list(text), traitTags: list(text)};
 
+/**
+ * The ability that a class or subclass casts with. An unknown one gets an empty text: the sheet then has no save DC
+ * and no spell attack. A missing field is something else, so the value does not go away.
+ */
+const castingAbility = (v, note) => {
+	if (v == null) return v;
+	const name = ABILITY_BY_NAME.get(lc(v));
+	if (name) return name;
+	note("value", typeof v === "object" ? JSON.stringify(v) : v);
+	return "";
+};
+
 const CLASS = {
 	hd: map,
 	proficiency: list((v, note) => {
@@ -433,7 +445,7 @@ const CLASS = {
 		if (!name) note("value", String(v));
 		return name;
 	}),
-	spellcastingAbility: plain, casterProgression: plain, preparedSpells: plain,
+	spellcastingAbility: castingAbility, casterProgression: plain, preparedSpells: plain,
 	cantripProgression: progression, preparedSpellsProgression: progression, spellsKnownProgression: progression, spellsKnownProgressionFixed: progression,
 	spellsKnownProgressionFixedByLevel: map, itemMasteriesProgression: progression,
 	additionalSpells: GRANTS.additionalSpells, optionalfeatureProgression: optionList, featProgression: optionList,

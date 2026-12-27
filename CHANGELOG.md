@@ -142,6 +142,7 @@
 - The stat block of a monster puts no comma before the note of a resistance or immunity, for example "slashing from nonmagical attacks".
 - A table in a stat block keeps the numbers of its die.
 - The tag for your own spell save DC shows as words. Before, the text had a gap at its place.
+- A homebrew class or subclass with a spellcasting ability that does not exist has no spell save DC and no spell attack. The data check names it. Before, the sheet showed a wrong number.
 
 ## 0.8.0 (2026-12-26)
 

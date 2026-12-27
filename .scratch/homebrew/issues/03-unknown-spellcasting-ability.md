@@ -1,6 +1,6 @@
 # A homebrew class with an unknown spellcasting ability (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -25,3 +25,10 @@ a number that makes sense. No message tells the reason.
 2026-12-26:
 
 - This finding comes from the work on the NPCs and on the tools for the table.
+
+2026-12-27:
+
+- The data check writes an empty text for an unknown ability and reports it. A missing field stays as before: the class casts with Intelligence.
+- A full name such as "Charisma" now counts as the ability.
+- The sheet and the Spells tab leave out the save DC and the spell attack of such a class. The class keeps its spells and slots.
+- The party and the Foundry export take the numbers of the next class that has them.
