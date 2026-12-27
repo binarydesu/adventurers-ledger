@@ -3163,7 +3163,9 @@ test("encounters: monsters that arrive in a later round wait, and the DM adds th
 	try {
 		await page.goto(`/#/party/${party.id}/prepare`);
 		const card = page.getByRole("region", {name: "Ford"});
-		await expect(card.getByText("arrive later")).toHaveCount(0);
+		// The advice for many monsters shows that the difficulty is there.
+		await expect(card.getByText("Let some of them arrive later.")).toBeVisible();
+		await expect(card.getByText("those that arrive later")).toHaveCount(0);
 		const round = card.getByLabel("Arrives in round: Mock Bear");
 		await round.fill("2");
 		await round.press("Enter");
