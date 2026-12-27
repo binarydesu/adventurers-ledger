@@ -147,6 +147,12 @@
 - The tags for your own spell save DC and spell attack modifier show as words. Before, the text had a gap at their place.
 - A homebrew class or subclass with a spellcasting ability that does not exist has no spell save DC and no spell attack. The data check names it. Before, the sheet showed a wrong number.
 - A Psi Warrior or Soulknife with an own counter "Psionic Energy Dice" has one counter for the dice. It has the number of dice of the rules, and the spent uses stay.
+- On the page "Initiative", the question before "Empty the list" has a button "Empty the list", and the info sign stays with the name. The short message after a roll on a table has the text of the line.
+- A roll from an action with a long name goes into the dice log, with a shorter label. Before, the roll failed with an error.
+- When the encounters, the NPCs, the roll tables or the prepared loot do not load, the panel says so and offers "Try again". Before, it showed a spinner forever.
+- A copy of a character counts for the limit of 200 characters, like a new one. Before, a copy went above the limit.
+- The full entry of a spell, the spell cards and the PDFs say "1 mile". Before, they said "1 miles".
+- The labels of conditions in the list of the party are easy to read. They look like those in the initiative.
 
 ## 0.8.0 (2026-12-26)
 

@@ -133,6 +133,12 @@ export function DiceButton ({onClick, title, label}) {
 	</button>;
 }
 
+/** Why a panel has no list: it did not load. */
+export function NoList ({retry, message}) {
+	const t = useT();
+	return <div className="alert alert-danger" role="alert">{message || t("common.listNotLoaded")} <button type="button" className="btn btn-sm" onClick={retry}>{t("common.retry")}</button></div>;
+}
+
 /** A question before a step that is hard to take back. `action` names the step, "Delete" without it. */
 export function Confirm ({message, onYes, onNo, action}) {
 	const t = useT();

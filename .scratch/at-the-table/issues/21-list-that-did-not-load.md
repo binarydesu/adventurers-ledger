@@ -1,6 +1,6 @@
 # A list of the DM that did not load shows a spinner forever (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -26,3 +26,11 @@ the page shows only the spinner.
 2026-12-26:
 
 - This finding comes from the work on the NPCs and on the tools for the table.
+
+2026-12-27:
+
+- A test in `test/e2e/flows.spec.js` showed the error first: no panel had a message.
+- Decision: The panel "Prepared loot" uses the same list, so it follows the same rule. Before, the whole panel was
+  missing there.
+- Decision: The encounters also use the list of the NPCs. When only this list does not load, the panel says "The list
+  of the NPCs did not load." with its own "Try again", and shows the encounters.

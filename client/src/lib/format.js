@@ -30,8 +30,8 @@ export function spellRange (sp) {
 	if (d.type === "touch") return "Touch";
 	if (d.type === "sight") return "Sight";
 	if (d.type === "unlimited") return "Unlimited";
-	if (["radius", "sphere", "cone", "line", "cube", "emanation", "hemisphere", "cylinder"].includes(r.type)) return `Self (${d.amount}-${d.type === "feet" ? "foot" : d.type} ${r.type})`;
-	return `${d.amount} ${d.type}`;
+	if (["radius", "sphere", "cone", "line", "cube", "emanation", "hemisphere", "cylinder"].includes(r.type)) return `Self (${d.amount}-${d.type === "feet" ? "foot" : d.type === "miles" ? "mile" : d.type} ${r.type})`;
+	return `${d.amount} ${d.type === "miles" && Number(d.amount) === 1 ? "mile" : d.type}`;
 }
 
 /** The range of a spell in the short form of a table: "60 ft." or "Self, 15 ft. cone". */

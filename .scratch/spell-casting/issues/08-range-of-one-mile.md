@@ -1,6 +1,6 @@
 # The range of a spell says "1 miles" (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -23,3 +23,9 @@
 2026-12-26:
 
 - This finding comes from the work on the NPCs and on the tools for the table.
+
+2026-12-27:
+
+- A test in `test/unit/spell-range.test.js` showed the error first. "1 miles" was in the full entry, on the spell card and
+  in the PDFs. The lists of the app wrote "1 mi." already.
+- Decision: The lists keep the short form "1 mi.", as they write "ft." for feet.

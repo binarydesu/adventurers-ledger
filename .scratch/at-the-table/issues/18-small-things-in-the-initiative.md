@@ -1,6 +1,6 @@
 # Small things in the initiative and in the dice messages (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -27,3 +27,10 @@ message has the text of the line.
 2026-12-26:
 
 - This finding comes from the work on the NPCs and on the tools for the table.
+
+2026-12-27:
+
+- Before the change: the button said "Delete", at 320 px the sign of "Sir Reginald Quillfeather Bart" stood alone,
+  and the message on a phone was "Rumors: 2 (secret)".
+- Decision: The message is "label: total · text of the line". A long message now takes the width of the window, and not
+  only half of it.

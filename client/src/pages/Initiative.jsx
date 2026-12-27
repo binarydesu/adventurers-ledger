@@ -98,7 +98,7 @@ function CombatantRow ({c, i, init, party, member, change, sidekickHp, onRead, o
 			<InitInput value={c.init} label={t("init.valueOf", {name: c.name})} onCommit={setValue} onNext={nextOpenField} />
 			<button type="button" className="btn init-die" aria-label={t("init.rollFor", {name: c.name})} title={t("init.rollFor", {name: c.name})} onClick={() => setValue(rollInit(bonus))}><DieIcon /></button>
 		</span>
-		<span className="init-row__who"><Token path={c.token} /><span>{hasStat(c) ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => onRead(c)}><b>{c.name}</b> <span className="small muted" aria-hidden="true">ⓘ</span></button> : <b>{c.name}</b>}{c.kind === "pc" ? <span className="tag tag-optional">{t("init.player")}</span> : c.sidekick ? <span className="tag tag-optional">{t("side.title")}</span> : null}{c.hidden ? <span className="tag tag-off">{t("init.hidden")}</span> : null}
+		<span className="init-row__who"><Token path={c.token} /><span>{hasStat(c) ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => onRead(c)}><b>{c.name}</b>{"\u00a0"}<span className="small muted" aria-hidden="true">ⓘ</span></button> : <b>{c.name}</b>}{c.kind === "pc" ? <span className="tag tag-optional">{t("init.player")}</span> : c.sidekick ? <span className="tag tag-optional">{t("side.title")}</span> : null}{c.hidden ? <span className="tag tag-off">{t("init.hidden")}</span> : null}
 			{facts.length ? <span className="small muted init-row__facts">{facts.join(" · ")}</span> : null}
 			{c.playersName ? <span className="small muted init-row__names">{t(c.revealed ? "init.realShown" : "init.playersSee", {name: c.playersName})} <button type="button" className="rd__ref" aria-label={t(c.revealed ? "init.hideRealOf" : "init.showRealOf", {name: c.name})} onClick={() => patch({revealed: !c.revealed}, step(c.revealed ? "hideReal" : "showReal"))}>{t(c.revealed ? "init.hideReal" : "init.showReal")}</button></span> : null}</span></span>
 		<button type="button" className="btn btn-sm init-row__more" aria-expanded={open} aria-label={t("init.more", {name: c.name})} onClick={() => setOpen(!open)}>{"⋯"}</button>
@@ -352,7 +352,7 @@ function DmTracker ({party, sidekicks, sidekickHp, init, change, undo, lastStep,
 			<p>{t("init.endHint")}</p>
 			<p>{t("init.end.noteHint")}</p>
 		</Modal> : null}
-		{asking ? <Confirm message={t("init.empty.ask")} onNo={() => setAsking(false)} onYes={() => {
+		{asking ? <Confirm message={t("init.empty.ask")} action={t("init.empty.button")} onNo={() => setAsking(false)} onYes={() => {
 			change(emptyList, t("init.empty.button"));
 			setAsking(false);
 		}} /> : null}
