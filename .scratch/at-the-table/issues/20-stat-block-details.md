@@ -1,6 +1,6 @@
 # Details of a stat block that are wrong or missing (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -27,3 +27,10 @@ save DC shows nothing.
 2026-12-26:
 
 - This finding comes from the work on the NPCs and on the tools for the table.
+
+2026-12-27:
+
+- All four errors showed in a test on synthetic data, and all four are corrected.
+- A note follows its types with a space, as the book has it. Two groups still have a comma between them.
+- A cell of a table keeps its roll only as whole numbers, and `pad`.
+- Run over the real data: the range of 39 attacks is new. The lines of defenses lost only commas. Three texts with the tag for the own spell save DC changed. The data has no table with such a cell in a stat block, so only the unit test checks that.
