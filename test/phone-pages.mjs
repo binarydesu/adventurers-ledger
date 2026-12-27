@@ -333,6 +333,10 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await round.press("Enter");
 	await expect(card).toContainText("also those that arrive later: 1.");
 	await check("encounter with a monster that arrives later");
+	await card.getByRole("button", {name: `One more: ${monster}`}).click();
+	await card.getByRole("button", {name: `Split: ${monster}`}).click();
+	await expect(card.locator(".enc-monsters tbody tr")).toHaveCount(2);
+	await check("encounter with one monster in two rows");
 	await card.getByRole("button", {name: "Show to players in initiative"}).click();
 	await expect(page.getByRole("region", {name: "Later"})).toBeVisible();
 	await page.getByRole("button", {name: "Start the fight"}).click();
