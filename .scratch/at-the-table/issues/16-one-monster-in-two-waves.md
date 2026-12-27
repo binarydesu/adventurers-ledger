@@ -1,6 +1,6 @@
 # One kind of monster in two waves (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -27,3 +27,13 @@ same monster is not possible.
 2026-12-26:
 
 - This finding comes from the work on the NPCs and on the tools for the table.
+
+2026-12-27:
+
+- Decision: An encounter stores the same monster once for each round. The server refuses two rows with the same monster
+  and the same round, and the planner makes one row of them. A row has room for 30 monsters as before.
+- Decision: "Split" moves half of the monsters to the next round that has no row of this monster yet. The DM then changes
+  the numbers and the round. The limit of 15 counts rows.
+- Decision: "Show to players in initiative" adds the rows of the start first, so the players do not see a gap for a later
+  wave. A single monster of the start gets the number 1 when more of its kind arrive later.
+- A dialog that adds a monster again raises the number of its first row.

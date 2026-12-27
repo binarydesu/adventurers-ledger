@@ -2478,6 +2478,74 @@ test("initiative: the DM takes steps back, and the value of a player stays", asy
 	}
 });
 
+test("initiative: a change without a connection stays when the DM leaves the page, and a newer one on the server is safe", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Bad Weather", ruleset: "2024"}})).json();
+	const url = `/api/parties/${party.id}/initiative`;
+	const stored = async () => (await (await page.request.get(url)).json()).initiative;
+	const figure = (id, name, init) => ({id, kind: "npc", name, init, hp: 20, hpMax: 20});
+	const hp = name => page.getByLabel(`Hit points: ${name}`);
+	const damage = async (name, n) => {
+		await hp(name).fill(`-${n}`);
+		await hp(name).press("Enter");
+	};
+	const question = page.getByRole("dialog", {name: "Leave the page"});
+	const clash = page.getByRole("alert").filter({hasText: "These values also changed on the server"});
+	const leave = async () => {
+		await partyPage("Notes").click();
+		await question.getByRole("button", {name: "Leave the page"}).click();
+		await expect(page.locator(".init-bar")).toHaveCount(0);
+	};
+	try {
+		await page.request.put(url, {headers, data: {initiative: {started: true, round: 1, turn: 0, combatants: [figure("shadow-0001", "Shadow", 15), figure("lurker-0001", "Lurker", 8)]}}});
+		await page.goto(`/#/party/${party.id}/initiative`);
+		// With a connection, nothing asks, also right after a change.
+		await damage("Shadow", 1);
+		await partyPage("Notes").click();
+		await expect(page.locator(".init-bar")).toHaveCount(0);
+		await expect(question).toHaveCount(0);
+		expect((await stored()).combatants[0].hp).toBe(19);
+		await partyPage("Initiative").click();
+		await expect(hp("Shadow")).toHaveValue("19");
+		// Without one, the page asks. "Cancel" stays here, and the change is still there after the DM left.
+		await page.context().setOffline(true);
+		await damage("Shadow", 7);
+		await partyPage("Notes").click();
+		await expect(question).toContainText("not on the server yet");
+		await question.getByRole("button", {name: "Cancel"}).click();
+		await expect(page).toHaveURL(/\/initiative$/);
+		await leave();
+		await partyPage("Initiative").click();
+		await expect(hp("Shadow")).toHaveValue("12");
+		await leave();
+		await page.context().setOffline(false);
+		await partyPage("Initiative").click();
+		await expect(hp("Shadow")).toHaveValue("12");
+		await expect.poll(async () => (await stored()).combatants.map(c => c.hp)).toEqual([12, 20]);
+		// The same value changes on the server too, for example on the phone of the DM.
+		await page.context().setOffline(true);
+		await damage("Lurker", 5);
+		await expect(page.getByText("The server does not answer.")).toBeVisible();
+		await leave();
+		const now = await stored();
+		await page.request.put(url, {headers, data: {version: now.version, initiative: {...now, combatants: now.combatants.map(c => (c.name === "Lurker" ? {...c, hp: 3} : c))}}});
+		await page.context().setOffline(false);
+		await partyPage("Initiative").click();
+		await expect(clash).toContainText("Lurker");
+		await expect(hp("Lurker")).toHaveValue("15");
+		await page.waitForTimeout(600);
+		expect((await stored()).combatants[1].hp).toBe(3);
+		await clash.getByRole("button", {name: "Discard my changes"}).click();
+		await expect(hp("Lurker")).toHaveValue("3");
+		await expect(clash).toHaveCount(0);
+		await partyPage("Notes").click();
+		await expect(page.locator(".init-bar")).toHaveCount(0);
+	} finally {
+		await page.context().setOffline(false);
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+	}
+});
+
 test("initiative: the name of a monster opens its stat block for the DM", async () => {
 	const headers = {"X-Requested-With": "ledger"};
 	const monster = {name: "Moss Lurker", source: "HBMoss", size: ["M"], type: "plant", ac: [12], hp: {average: 9, formula: "2d8"}, dex: 12, cr: "1/2", action: [{name: "Moss Slap", entries: ["A test."]}]};
@@ -3087,6 +3155,49 @@ test("encounters: monsters that arrive in a later round wait, and the DM adds th
 		await page.getByRole("dialog").getByRole("button", {name: "End the fight"}).click();
 		await expect(later).toHaveCount(0);
 		await expect.poll(names).toEqual(["Anna"]);
+	} finally {
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+	}
+});
+
+test("encounters: the DM splits a row, and the numbers go on over both waves", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Two Waves", ruleset: "2024"}})).json();
+	await page.request.post(`/api/parties/${party.id}/encounters`, {headers, data: {name: "Ford", monsters: [{key: "test goblin|tst", name: "Test Goblin", cr: "1/4", count: 6}], guests: [3]}});
+	try {
+		await page.goto(`/#/party/${party.id}/prepare`);
+		const card = page.getByRole("region", {name: "Ford"});
+		const rows = card.locator(".enc-monsters tbody tr");
+		const numbers = () => rows.locator(".enc-count b").allTextContents();
+		const xp = await card.locator(".enc-sum").textContent();
+		await card.getByRole("button", {name: "Split: Test Goblin"}).click();
+		await expect.poll(numbers).toEqual(["3", "3"]);
+		expect(await card.locator(".enc-sum").textContent()).toBe(xp);
+		await expect(card).toContainText("Monsters: 6");
+		const round = card.getByLabel("Arrives in round: Test Goblin, round 2");
+		await round.fill("3");
+		await round.press("Enter");
+		await card.getByRole("button", {name: "One less: Test Goblin, round 3"}).click();
+		await expect.poll(numbers).toEqual(["3", "2"]);
+		await card.getByRole("button", {name: "Show to players in initiative"}).click();
+		await expect.poll(() => page.locator(".init-row .init-row__who b").allTextContents()).toEqual(["Test Goblin 1", "Test Goblin 2", "Test Goblin 3"]);
+		await expect(page.getByRole("region", {name: "Later"})).toContainText("2× Test Goblin");
+		const {initiative} = await (await page.request.get(`/api/parties/${party.id}/initiative`)).json();
+		expect(initiative.waiting.map(c => [c.name, c.arrives])).toEqual([["Test Goblin 4", 3], ["Test Goblin 5", 3]]);
+		// Nothing gets the number of a monster that is gone, or of one that waits.
+		const own = page.locator(".init-own");
+		for (const [gone, now] of [["Test Goblin 1", ["Test Goblin 2", "Test Goblin 3", "Test Goblin 6"]], ["Test Goblin 6", ["Test Goblin 2", "Test Goblin 3", "Test Goblin 7"]]]) {
+			await page.getByRole("button", {name: `Remove: ${gone}`}).click();
+			await own.getByLabel("Name").fill("Test Goblin");
+			await own.getByRole("button", {name: "Add"}).click();
+			await expect.poll(() => page.locator(".init-row .init-row__who b").allTextContents()).toEqual(now);
+		}
+		// The same round makes one row again.
+		await partyPage("Prepare").click();
+		await card.getByLabel("Arrives in round: Test Goblin, round 3").fill("");
+		await page.keyboard.press("Enter");
+		await expect.poll(numbers).toEqual(["5"]);
+		await expect(card.getByLabel("Arrives in round: Test Goblin")).toHaveValue("");
 	} finally {
 		await page.request.delete(`/api/parties/${party.id}`, {headers});
 	}

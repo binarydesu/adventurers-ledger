@@ -23,7 +23,7 @@ import {DataError} from "./data/sanitize.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
 import {validateCharacter, validateSummary, ValidationError, LIMITS} from "../shared/character.js";
 import {SOURCE_ID_RE} from "../shared/engine/sources.js";
-import {isRunning, readInit, MAX_REMOVED} from "../shared/initiative.js";
+import {isRunning, readInit, MAX_REMOVED, MAX_USED_NAMES} from "../shared/initiative.js";
 import {ROLL_TEXT_MAX} from "../shared/roll-table.js";
 import {DM_DOCS} from "../shared/dm-docs.js";
 import {EVERYBODY} from "../shared/sidekick-share.js";
@@ -557,6 +557,7 @@ export class BackupService {
 		}
 		// The monsters that the DM removed during the fight.
 		if (Array.isArray(init.removed)) out.removed = init.removed.slice(0, MAX_REMOVED).filter(c => isObj(c) && isId(c.id)).map(c => ({id: c.id, name: str(c.name, 80, `${what} monster`, {required: true}), hidden: Boolean(c.hidden), defeated: Boolean(c.defeated)}));
+		if (Array.isArray(init.usedNames)) out.usedNames = init.usedNames.slice(-MAX_USED_NAMES).map(x => str(x, 80, `${what} monster`, {required: true}));
 		out.turn = clampInt(init.turn, 0, Math.max(0, out.combatants.length - 1));
 		return out;
 	}

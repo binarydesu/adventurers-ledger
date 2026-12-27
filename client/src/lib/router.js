@@ -61,7 +61,7 @@ export function navigate (path) {
 	if (`#${path}` !== window.location.hash) window.location.hash = path;
 }
 
-let hold = null; // {hash, ask} while something on the page is not saved
+let hold = null; // {hash, ask, wanted} while something on the page is not saved
 
 /**
  * Keeps the page while something on it is not saved. A link or "Back" then calls `ask(leave)`, and `leave()` goes on to the
@@ -83,9 +83,11 @@ if (typeof window !== "undefined") {
 		const wanted = window.location.hash;
 		if (wanted === hold.hash) return;
 		window.history.pushState(null, "", hold.hash);
-		hold.ask(() => {
-			hold = null;
-			window.location.hash = wanted;
+		const mine = Object.assign(hold, {wanted});
+		mine.ask(() => {
+			if (hold === mine) hold = null;
+			// The answer can take a moment. The last click counts, also one whose event is still on its way.
+			if (window.location.hash === mine.hash) window.location.hash = mine.wanted;
 		});
 	});
 }

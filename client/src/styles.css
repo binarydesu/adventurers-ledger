@@ -1502,9 +1502,10 @@ html.night .clock--full { --clock-on: #eba75a; }
 .enc-monsters__cr { width: 56px; }
 .enc-monsters__xp { width: 84px; }
 .enc-monsters th.enc-monsters__xp, .enc-monsters td.enc-monsters__xp { text-align: right; }
-.enc-monsters__arrives { width: 130px; }
+.enc-monsters__arrives { width: 150px; }
 .enc-monsters th.enc-monsters__arrives, .enc-monsters td.enc-monsters__arrives { padding-left: 18px; }
 .enc-monsters__arrives input { width: 60px; }
+.enc-arrives { display: inline-flex; align-items: center; gap: 6px; }
 .enc-monsters__count { width: 150px; }
 .enc-monsters th:last-child, .enc-monsters td:last-child { padding-left: 18px; }
 .enc-count { display: inline-flex; align-items: center; gap: 6px; }

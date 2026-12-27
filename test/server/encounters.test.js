@@ -88,6 +88,14 @@ test("create, change with the version, and delete", async () => {
 	assert.equal((await dm.req("DELETE", `${E()}/${made.id}`)).status, 404);
 });
 
+test("the same monster can have a row for each round", async () => {
+	const monsters = [wolf(), wolf({count: 2, arrives: 3})];
+	const made = (await dm.req("POST", E(), {name: "Two waves", monsters})).data.encounters.at(-1);
+	assert.deepEqual(made.monsters.map(m => [m.key, m.count, m.arrives]), [["test goblin|tst", 3, undefined], ["test goblin|tst", 2, 3]]);
+	assert.equal((await dm.req("PUT", `${E()}/${made.id}`, {...made, monsters: [wolf(), wolf()]})).status, 400);
+	assert.equal((await dm.req("DELETE", `${E()}/${made.id}`)).status, 200);
+});
+
 test("a party has a limit of encounters", async () => {
 	app.store.parties.get(party.id).encounters = Array.from({length: ENCOUNTER_LIMITS.encounters}, (_, i) => ({id: `e${String(i).padStart(11, "0")}`, version: 1, name: "x", monsters: [], note: "", absent: [], guests: [], lootId: null}));
 	assert.equal((await dm.req("POST", E(), {name: "one more"})).status, 400);
