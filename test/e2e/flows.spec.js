@@ -3098,7 +3098,7 @@ test("encounters: suggest monsters, read the difficulty, keep loot, and send the
 	const list = page.locator(".init-list");
 	for (const name of ["Test Goblin 1", "Test Goblin 2", "Test Goblin 3", "Ser Test"]) await expect(list.getByText(name, {exact: true})).toBeVisible();
 	await page.getByRole("button", {name: "Empty the list"}).click();
-	await page.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
+	await page.getByRole("dialog").getByRole("button", {name: "Empty the list"}).click();
 	await expect(list.getByText("Test Goblin 1", {exact: true})).toHaveCount(0);
 
 	await page.goto("/#/parties");
@@ -3323,6 +3323,12 @@ test("roll tables: the DM pastes a list, rolls in secret and shows the result", 
 	await line.getByRole("button", {name: "Show to the players: Rumors"}).click();
 	await expect(line).toContainText("The players see this");
 	await expect(p.locator(".roll-log__row").first()).toContainText("The well");
+	// On a phone, the message after the roll has the text of the line, and not only the number.
+	const wide = dm.viewportSize();
+	await dm.setViewportSize({width: 390, height: 800});
+	await box.getByRole("button", {name: "Roll d8: Rumors"}).click();
+	await expect(dm.locator(".toast").last()).toHaveText(/^Rumors: \d \(secret\) · The well$/);
+	await dm.setViewportSize(wide);
 	await p.goto(`/#/party/${party.id}/prepare`);
 	await expect(p.locator("main")).toContainText("Only the DM");
 	await expect(p.getByRole("region", {name: "Roll tables"})).toHaveCount(0);
@@ -4204,7 +4210,7 @@ test("NPCs in a fight: the DM plans one and runs it, and the player sees only wh
 	await expect(dm.getByRole("dialog")).toContainText("This NPC is deleted");
 	await dm.keyboard.press("Escape");
 	await dm.getByRole("button", {name: "Empty the list"}).click();
-	await dm.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
+	await dm.getByRole("dialog").getByRole("button", {name: "Empty the list"}).click();
 	await expect(dm.locator(".init-row")).toHaveCount(0);
 	await dm.goto(`/#/party/${party.id}/prepare`);
 	await card.getByRole("button", {name: "Show to players in initiative"}).click();

@@ -135,7 +135,7 @@ export function AppProvider ({children}) {
 			const narrow = window.matchMedia?.("(max-width: 800px)").matches;
 			if (narrow || document.querySelector(".modal")) {
 				const total = entry.result?.total;
-				toast(`${label ? `${label}: ` : ""}${total ?? ""}${entry.result?.mode && entry.result.mode !== "normal" ? ` (${entry.result.mode})` : ""}${entry.secret ? ` (${t("dice.secretRoll")})` : ""}`, "info");
+				toast(`${label ? `${label}: ` : ""}${total ?? ""}${entry.result?.mode && entry.result.mode !== "normal" ? ` (${entry.result.mode})` : ""}${entry.secret ? ` (${t("dice.secretRoll")})` : ""}${entry.text ? ` · ${entry.text}` : ""}`, "info");
 			}
 			if (!narrow) setDiceOpen(now => now || "last");
 			return entry;
