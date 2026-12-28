@@ -1,6 +1,6 @@
 # Files of an older version still load (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -28,3 +28,10 @@ older document does not have. So a change that breaks the files of 0.9.0 can pas
 
 **Start:** `shared/character.js`, `server/backup.js`, `restore` in `client/src/backend/static/ledger.js`,
 `test/fixtures/make-fixtures.mjs`, `test/table-pair.mjs`.
+
+## Comments
+
+- `test/old-files/make.mjs v<version>` takes the code of the tag and writes the folder of this version. The folders of
+  0.9.0 and of 0.10.0 are there. The script stops when a character can have a field that its characters do not use.
+- `test/server/old-files.test.js` loads the folders in all editions. With a renamed field, all of its tests fail.
+- The table `CORRECTED` in the test takes a value of a sheet that changed on purpose.

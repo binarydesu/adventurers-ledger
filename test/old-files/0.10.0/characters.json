@@ -1,0 +1,1085 @@
+[
+	{
+		"data": {
+			"schema": 1,
+			"name": "Old Fig",
+			"ruleset": "2024",
+			"sourcePolicy": {
+				"mode": "blacklist",
+				"list": [
+					"UA2099"
+				]
+			},
+			"abilities": {
+				"method": "roll",
+				"base": {
+					"str": 15,
+					"dex": 12,
+					"con": 14,
+					"int": 16,
+					"wis": 12,
+					"cha": 12
+				},
+				"rolled": [
+					16,
+					15,
+					14,
+					12,
+					12,
+					12
+				],
+				"more": {
+					"hon": 13,
+					"san": 11
+				},
+				"moreRolled": {
+					"hon": 13,
+					"san": 11
+				},
+				"rollFormula": "4d6dl1"
+			},
+			"species": {
+				"key": "testling|tst"
+			},
+			"background": {
+				"key": "sentinel|tst",
+				"customName": "Lamp keeper"
+			},
+			"levels": [
+				{
+					"class": "fighter|tst",
+					"hp": null
+				},
+				{
+					"class": "fighter|tst",
+					"hp": 7
+				},
+				{
+					"class": "fighter|tst",
+					"hp": 6
+				},
+				{
+					"class": "fighter|tst",
+					"hp": 8
+				},
+				{
+					"class": "fighter|tst",
+					"hp": 5
+				},
+				{
+					"class": "wizard|tst",
+					"hp": 4
+				},
+				{
+					"class": "wizard|tst",
+					"hp": null
+				},
+				{
+					"class": "wizard|tst",
+					"hp": 3
+				}
+			],
+			"subclasses": {
+				"fighter|tst": "fighter|tst|champion|tst"
+			},
+			"choices": {
+				"L1:class:skill:0": [
+					"athletics",
+					"survival"
+				],
+				"origin:languages": [
+					"elvish",
+					"dwarvish"
+				],
+				"species:size": [
+					"M"
+				],
+				"species:skill:0": [
+					"insight"
+				]
+			},
+			"pools": {
+				"spells:wizard|tst:cantrips": [
+					"spark|tst"
+				],
+				"spells:wizard|tst:book": [
+					"bolt|tst",
+					"veil|tst"
+				],
+				"spells:wizard|tst:prepared": [
+					"bolt|tst"
+				],
+				"extra:feats": [
+					"tough|tst"
+				]
+			},
+			"plan": {
+				"levels": [
+					{
+						"class": "wizard|tst",
+						"hp": null
+					}
+				],
+				"subclasses": {},
+				"choices": {
+					"L9:class:note": [
+						"later"
+					]
+				},
+				"pools": {
+					"spells:wizard|tst:book": [
+						"leap|tst"
+					]
+				}
+			},
+			"copiedSpells": {
+				"wizard|tst": [
+					"burst|tst"
+				]
+			},
+			"inventory": [
+				{
+					"id": "mail0001",
+					"qty": 1,
+					"equipped": true,
+					"attuned": false,
+					"notes": null,
+					"ref": "chain mail|tst"
+				},
+				{
+					"id": "shield01",
+					"qty": 1,
+					"equipped": true,
+					"attuned": false,
+					"notes": null,
+					"ref": "shield|tst",
+					"name": "Door of the mill",
+					"weight": 5.5
+				},
+				{
+					"id": "bow00001",
+					"qty": 1,
+					"equipped": true,
+					"attuned": false,
+					"notes": null,
+					"ref": "longbow|tst",
+					"ammo": "arrows01"
+				},
+				{
+					"id": "arrows01",
+					"qty": 17,
+					"equipped": false,
+					"attuned": false,
+					"notes": null,
+					"ref": "test arrow|tst"
+				},
+				{
+					"id": "sword001",
+					"qty": 1,
+					"equipped": true,
+					"attuned": false,
+					"notes": null,
+					"variant": "+1 weapon|tst",
+					"base": "longsword|tst"
+				},
+				{
+					"id": "belt0001",
+					"qty": 1,
+					"equipped": false,
+					"attuned": true,
+					"notes": "From the giant",
+					"ref": "belt of test strength|tst"
+				},
+				{
+					"id": "pack0001",
+					"qty": 1,
+					"equipped": true,
+					"attuned": false,
+					"notes": null,
+					"ref": "test backpack|tst"
+				},
+				{
+					"id": "wand0001",
+					"qty": 1,
+					"equipped": false,
+					"attuned": false,
+					"notes": null,
+					"ref": "wand of test sparks|tst",
+					"container": "pack0001"
+				},
+				{
+					"id": "scroll01",
+					"qty": 2,
+					"equipped": false,
+					"attuned": false,
+					"notes": null,
+					"ref": "test scroll (level 1)|tst",
+					"spell": "bolt|tst",
+					"container": "pack0001"
+				},
+				{
+					"id": "own00001",
+					"qty": 1,
+					"equipped": false,
+					"attuned": false,
+					"notes": null,
+					"custom": {
+						"name": "Box of buttons",
+						"description": "Ninety buttons",
+						"weight": 1.25
+					},
+					"bag": true
+				}
+			],
+			"currency": {
+				"cp": 1,
+				"sp": 2,
+				"ep": 3,
+				"gp": 40,
+				"pp": 5
+			},
+			"startingGear": {
+				"ids": [
+					"mail0001",
+					"shield01"
+				],
+				"cp": 500
+			},
+			"customModifiers": [
+				{
+					"id": "mod00001",
+					"target": "save.wis",
+					"value": 1,
+					"note": "A lucky stone"
+				}
+			],
+			"customDefenses": [
+				{
+					"id": "def00001",
+					"kind": "resist",
+					"value": "fire",
+					"note": "The stone again"
+				}
+			],
+			"favorites": [
+				"skill:athletics",
+				"resource:custom:luck0001"
+			],
+			"effects": [
+				{
+					"id": "eff00001",
+					"name": "Warm tea",
+					"until": "short",
+					"changes": [
+						{
+							"target": "speed",
+							"value": 5
+						},
+						{
+							"target": "attack",
+							"dice": "1d4"
+						},
+						{
+							"target": "check",
+							"mode": "advantage"
+						}
+					]
+				}
+			],
+			"customResources": [
+				{
+					"id": "luck0001",
+					"name": "Luck",
+					"max": 3,
+					"recharge": "long"
+				}
+			],
+			"companions": [
+				{
+					"id": "comp0001",
+					"monster": "test goblin|tst",
+					"name": "Gob",
+					"role": "animal",
+					"hpMax": 9,
+					"notes": "Likes cheese"
+				}
+			],
+			"actionList": {
+				"hidden": [
+					"second wind|tst|fighter|tst||bonus"
+				],
+				"added": [
+					{
+						"feature": "weapon mastery|tst|fighter|tst",
+						"type": "action"
+					}
+				]
+			},
+			"details": {
+				"alignment": "The alignment of Fig",
+				"age": "The age of Fig",
+				"height": "The height of Fig",
+				"weight": "The weight of Fig",
+				"eyes": "The eyes of Fig",
+				"skin": "The skin of Fig",
+				"hair": "The hair of Fig",
+				"faith": "The faith of Fig",
+				"appearance": "The appearance of Fig",
+				"personality": "The personality of Fig",
+				"ideals": "The ideals of Fig",
+				"bonds": "The bonds of Fig",
+				"flaws": "The flaws of Fig",
+				"backstory": "The backstory of Fig",
+				"allies": "The allies of Fig",
+				"notes": "The notes of Fig",
+				"player": "The player of Fig"
+			},
+			"journal": [
+				{
+					"id": "note0001",
+					"date": "Day 3",
+					"title": "The mill",
+					"text": "The mill is empty.\nWe go north."
+				}
+			],
+			"portrait": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+			"crest": {
+				"figure": "swords",
+				"figureColor": "blue",
+				"shield": "round",
+				"field": "pale",
+				"color1": "blue",
+				"color2": "blue",
+				"accent": "stars",
+				"rim": "bold",
+				"trim": "silver",
+				"top": "crown",
+				"side": "laurel",
+				"base": "gem"
+			},
+			"avatar": {
+				"head": "square",
+				"skin": "fair",
+				"ears": "pointed",
+				"horns": "small",
+				"eyes": "wide",
+				"eyeColor": "green",
+				"mouth": "smile",
+				"mark": "scar",
+				"hair": "crew",
+				"hairColor": "brown",
+				"beard": "stubble",
+				"hat": "hood",
+				"outfit": "leather",
+				"color1": "wine",
+				"color2": "wine",
+				"neck": "cloak",
+				"gear": "sword",
+				"back": "feathers",
+				"scene": "sunset",
+				"sceneColor": "wine"
+			},
+			"picture": "avatar",
+			"state": {
+				"hp": {
+					"current": 31,
+					"temp": 4
+				},
+				"deathSaves": {
+					"success": 2,
+					"fail": 1
+				},
+				"hitDiceUsed": {
+					"d10": 2,
+					"d6": 1
+				},
+				"slotsUsed": [
+					2,
+					1,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0
+				],
+				"pactUsed": 1,
+				"resourcesUsed": {
+					"res:fighter|tst:second-wind": 1,
+					"custom:luck0001": 2,
+					"item:wand0001": 3
+				},
+				"conditions": [
+					"poisoned|tst"
+				],
+				"exhaustion": 1,
+				"concentration": "bless|xphb",
+				"concentrationChecks": [
+					{
+						"id": "check001",
+						"spell": "bless|xphb",
+						"damage": 12,
+						"before": {
+							"hp": {
+								"current": 43,
+								"temp": 4
+							},
+							"wildShape": null
+						},
+						"after": {
+							"hp": {
+								"current": 31,
+								"temp": 4
+							},
+							"wildShape": null
+						}
+					}
+				],
+				"inspiration": true,
+				"activeEffects": [
+					"eff00001"
+				],
+				"companionHp": {
+					"comp0001": {
+						"current": 4,
+						"temp": 2
+					}
+				},
+				"wildShape": {
+					"form": "test goblin|tst",
+					"name": "Test Goblin",
+					"hp": 5,
+					"hpMax": 7,
+					"pool": true
+				},
+				"spellPoints": {
+					"used": 5,
+					"high": [
+						6
+					]
+				},
+				"modes": {
+					"armor-model:fighter|tst": "bulwark"
+				},
+				"xp": 35000,
+				"scoreChange": {
+					"hon": 1,
+					"san": -2
+				},
+				"spellEffects": {
+					"bless|xphb": {
+						"own": true
+					},
+					"guidance|xphb": {
+						"choice": "skill.athletics"
+					}
+				}
+			}
+		},
+		"variants": {
+			"honor": "on",
+			"sanity": "on",
+			"proficiency": "dice"
+		},
+		"summary": {
+			"more": {
+				"hon": 14,
+				"san": 9
+			},
+			"level": 8,
+			"classes": "Fighter 5 (Champion) / Wizard 3",
+			"species": "Testling",
+			"hpMax": 79,
+			"ac": 18,
+			"passivePerception": 12,
+			"passiveInsight": 12,
+			"passiveInvestigation": 11,
+			"initiative": 2,
+			"initiativeDice": "-1+1d6",
+			"speed": 30,
+			"spellDc": 14,
+			"pending": 9,
+			"slots": [
+				4,
+				2,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0
+			],
+			"pact": null,
+			"resources": [
+				{
+					"name": "Second Wind",
+					"max": 3,
+					"used": 1
+				},
+				{
+					"name": "Action Surge",
+					"max": 1,
+					"used": 0
+				},
+				{
+					"name": "Arcane Recovery",
+					"max": 1,
+					"used": 0
+				},
+				{
+					"name": "Luck",
+					"max": 3,
+					"used": 2
+				}
+			]
+		},
+		"values": {
+			"summary": {
+				"more": {
+					"hon": 14,
+					"san": 9
+				},
+				"level": 8,
+				"classes": "Fighter 5 (Champion) / Wizard 3",
+				"species": "Testling",
+				"hpMax": 79,
+				"ac": 18,
+				"passivePerception": 12,
+				"passiveInsight": 12,
+				"passiveInvestigation": 11,
+				"initiative": 2,
+				"initiativeDice": "-1+1d6",
+				"speed": 30,
+				"spellDc": 14,
+				"pending": 9,
+				"slots": [
+					4,
+					2,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0
+				],
+				"pact": null,
+				"resources": [
+					{
+						"name": "Second Wind",
+						"max": 3,
+						"used": 1
+					},
+					{
+						"name": "Action Surge",
+						"max": 1,
+						"used": 0
+					},
+					{
+						"name": "Arcane Recovery",
+						"max": 1,
+						"used": 0
+					},
+					{
+						"name": "Luck",
+						"max": 3,
+						"used": 2
+					}
+				]
+			},
+			"pending": 9,
+			"scores": {
+				"str": 15,
+				"dex": 12,
+				"con": 14,
+				"int": 16,
+				"wis": 12,
+				"cha": 12,
+				"hon": 14,
+				"san": 9
+			},
+			"saves": {
+				"str": 3,
+				"dex": -1,
+				"con": 3,
+				"int": 1,
+				"wis": 0,
+				"cha": -1,
+				"hon": 0,
+				"san": -3
+			},
+			"skills": {
+				"acrobatics": -1,
+				"animal handling": -1,
+				"arcana": 1,
+				"athletics": 3,
+				"deception": -1,
+				"history": 1,
+				"insight": 2,
+				"intimidation": -1,
+				"investigation": 1,
+				"medicine": -1,
+				"nature": 1,
+				"perception": 2,
+				"performance": -1,
+				"persuasion": -1,
+				"religion": 1,
+				"sleight of hand": -1,
+				"stealth": -1,
+				"survival": 2
+			},
+			"senses": {
+				"darkvision": 60
+			},
+			"speed": {
+				"walk": 30
+			},
+			"hitDice": {
+				"d10": 5,
+				"d6": 3
+			},
+			"proficiencies": {
+				"armor": [
+					"heavy",
+					"light",
+					"medium",
+					"shield"
+				],
+				"weapons": [
+					"martial",
+					"simple"
+				],
+				"weaponNames": [],
+				"tools": [],
+				"languages": [
+					"common",
+					"dwarvish",
+					"elvish"
+				]
+			},
+			"resist": [
+				"fire"
+			],
+			"immune": [],
+			"conditionImmune": [],
+			"attacks": [
+				[
+					"Longbow",
+					2,
+					"1d8+1"
+				],
+				[
+					"+1 Longsword",
+					4,
+					"1d8+3"
+				],
+				[
+					"Unarmed Strike",
+					3,
+					"3"
+				]
+			],
+			"effects": [
+				"Warm tea"
+			],
+			"spellEffects": [
+				"bless|xphb",
+				"guidance|xphb"
+			],
+			"spellcasting": [
+				[
+					"wizard|tst",
+					14,
+					4,
+					3,
+					6,
+					[
+						"bolt|tst",
+						"veil|tst",
+						"burst|tst"
+					]
+				]
+			],
+			"inventory": [
+				[
+					"Chain Mail",
+					1,
+					55
+				],
+				[
+					"Door of the mill",
+					1,
+					5.5
+				],
+				[
+					"Longbow",
+					1,
+					2
+				],
+				[
+					"Test Arrow",
+					17,
+					0.05
+				],
+				[
+					"+1 Longsword",
+					1,
+					3
+				],
+				[
+					"Belt of Test Strength",
+					1,
+					0
+				],
+				[
+					"Test Backpack",
+					1,
+					5
+				],
+				[
+					"Wand of Test Sparks",
+					1,
+					0
+				],
+				[
+					"Test Scroll (Level 1)",
+					2,
+					0
+				],
+				[
+					"Box of buttons",
+					1,
+					1.25
+				]
+			],
+			"carry": {
+				"capacity": 225,
+				"weight": 72.6
+			},
+			"counters": [
+				[
+					"res:fighter|tst:second-wind",
+					3
+				],
+				[
+					"res:action-surge:fighter|tst",
+					1
+				],
+				[
+					"res:arcane-recovery:wizard|tst",
+					1
+				],
+				[
+					"custom:luck0001",
+					3
+				]
+			]
+		}
+	},
+	{
+		"data": {
+			"schema": 1,
+			"name": "Old Barb",
+			"ruleset": "2014",
+			"sourcePolicy": {
+				"mode": "whitelist",
+				"list": [
+					"TS1",
+					"TST"
+				]
+			},
+			"abilities": {
+				"method": "pointbuy",
+				"base": {
+					"str": 15,
+					"dex": 14,
+					"con": 15,
+					"int": 10,
+					"wis": 10,
+					"cha": 10
+				}
+			},
+			"species": {
+				"key": "oldling|ts1"
+			},
+			"background": {
+				"key": "clerk|ts1"
+			},
+			"levels": [
+				{
+					"class": "barbarian|ts1",
+					"hp": 12
+				},
+				{
+					"class": "barbarian|ts1",
+					"hp": 7
+				},
+				{
+					"class": "barbarian|ts1",
+					"hp": 9
+				},
+				{
+					"class": "barbarian|ts1",
+					"hp": 11
+				},
+				{
+					"class": "barbarian|ts1",
+					"hp": 6
+				}
+			],
+			"subclasses": {},
+			"choices": {
+				"L1:class:skill:0": [
+					"athletics",
+					"nature"
+				],
+				"species:subrace": "oldling|ts1|high|ts1"
+			},
+			"pools": {},
+			"inventory": [
+				{
+					"id": "club0001",
+					"qty": 2,
+					"equipped": true,
+					"attuned": false,
+					"notes": null,
+					"ref": "old club|ts1"
+				},
+				{
+					"id": "potion01",
+					"qty": 3,
+					"equipped": false,
+					"attuned": false,
+					"notes": null,
+					"ref": "potion of test healing|tst"
+				}
+			],
+			"currency": {
+				"cp": 0,
+				"sp": 0,
+				"ep": 0,
+				"gp": 12,
+				"pp": 0
+			},
+			"customModifiers": [],
+			"customResources": [],
+			"companions": [],
+			"details": {},
+			"journal": [],
+			"portrait": null,
+			"crest": {
+				"figure": "dagger"
+			},
+			"avatar": null,
+			"picture": "crest",
+			"state": {
+				"hp": {
+					"current": 20,
+					"temp": 0
+				},
+				"deathSaves": {
+					"success": 0,
+					"fail": 0
+				},
+				"hitDiceUsed": {},
+				"slotsUsed": [
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0
+				],
+				"pactUsed": 0,
+				"resourcesUsed": {
+					"res:barbarian|ts1:rages": 2
+				},
+				"conditions": [],
+				"exhaustion": 0,
+				"concentration": null,
+				"concentrationChecks": [],
+				"inspiration": false,
+				"activeEffects": [],
+				"companionHp": {},
+				"wildShape": null
+			}
+		},
+		"variants": {
+			"rests": "gritty"
+		},
+		"summary": {
+			"level": 5,
+			"classes": "Barbarian 5",
+			"species": "Oldling",
+			"hpMax": 60,
+			"ac": 15,
+			"passivePerception": 10,
+			"passiveInsight": 10,
+			"passiveInvestigation": 13,
+			"initiative": 3,
+			"speed": 40,
+			"spellDc": null,
+			"pending": 3,
+			"slots": [
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0
+			],
+			"pact": null,
+			"resources": [
+				{
+					"name": "Rages",
+					"max": 3,
+					"used": 2
+				}
+			]
+		},
+		"values": {
+			"summary": {
+				"level": 5,
+				"classes": "Barbarian 5",
+				"species": "Oldling",
+				"hpMax": 60,
+				"ac": 15,
+				"passivePerception": 10,
+				"passiveInsight": 10,
+				"passiveInvestigation": 13,
+				"initiative": 3,
+				"speed": 40,
+				"spellDc": null,
+				"pending": 3,
+				"slots": [
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0
+				],
+				"pact": null,
+				"resources": [
+					{
+						"name": "Rages",
+						"max": 3,
+						"used": 2
+					}
+				]
+			},
+			"pending": 3,
+			"scores": {
+				"str": 15,
+				"dex": 16,
+				"con": 15,
+				"int": 10,
+				"wis": 10,
+				"cha": 10
+			},
+			"saves": {
+				"str": 5,
+				"dex": 3,
+				"con": 5,
+				"int": 0,
+				"wis": 0,
+				"cha": 0
+			},
+			"skills": {
+				"acrobatics": 3,
+				"animal handling": 0,
+				"arcana": 0,
+				"athletics": 5,
+				"deception": 0,
+				"history": 3,
+				"insight": 0,
+				"intimidation": 0,
+				"investigation": 3,
+				"medicine": 0,
+				"nature": 3,
+				"perception": 0,
+				"performance": 0,
+				"persuasion": 0,
+				"religion": 0,
+				"sleight of hand": 3,
+				"stealth": 3,
+				"survival": 0
+			},
+			"senses": {},
+			"speed": {
+				"walk": 40
+			},
+			"hitDice": {
+				"d12": 5
+			},
+			"proficiencies": {
+				"armor": [
+					"light",
+					"medium",
+					"shield"
+				],
+				"weapons": [
+					"martial",
+					"simple"
+				],
+				"weaponNames": [],
+				"tools": [],
+				"languages": [
+					"common",
+					"elvish"
+				]
+			},
+			"resist": [],
+			"immune": [],
+			"conditionImmune": [],
+			"attacks": [
+				[
+					"Old Club",
+					5,
+					"1d4+2"
+				],
+				[
+					"Unarmed Strike",
+					5,
+					"3"
+				]
+			],
+			"effects": [],
+			"spellEffects": [],
+			"spellcasting": [],
+			"inventory": [
+				[
+					"Old Club",
+					2,
+					2
+				],
+				[
+					"Potion of Test Healing",
+					3,
+					0.5
+				]
+			],
+			"carry": {
+				"capacity": 225,
+				"weight": 5.5
+			},
+			"counters": [
+				[
+					"res:barbarian|ts1:rages",
+					3
+				]
+			]
+		}
+	}
+]
