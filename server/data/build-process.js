@@ -35,6 +35,7 @@ process.once("message", async job => {
 				process.send({type: "phase", phase: p});
 			},
 		});
+		await loader.forgetOtherSites();
 		const counts = Object.fromEntries(Object.entries(c.bundle).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.length]));
 		await send({
 			type: "done",

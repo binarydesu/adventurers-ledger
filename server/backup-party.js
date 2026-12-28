@@ -4,7 +4,7 @@
 import crypto from "node:crypto";
 import {HttpError} from "./http.js";
 import {isId, newId} from "./store.js";
-import {NOTE_LIMITS} from "./notes.js";
+import {NOTE_LIMITS, noteChars} from "./notes.js";
 import {validateNoteEntry, ValidationError} from "../shared/character.js";
 import {CLOCK_LIMITS, parseClock} from "../shared/clocks.js";
 import {TREASURY_LIMITS, COINS, TreasuryError, newTreasury, parseEntry, countEntries} from "../shared/treasury.js";
@@ -76,8 +76,7 @@ function notes (list, what) {
 	if (list == null) return [];
 	if (!Array.isArray(list) || list.length > NOTE_LIMITS.count) throw bad(`${what} has invalid notes`);
 	const seen = new Set();
-	let total = 0;
-	return list.map((n, i) => {
+	const out = list.map((n, i) => {
 		const where = `${what} note ${i + 1}`;
 		if (!isObj(n) || !isId(n.id) || seen.has(n.id) || typeof n.visible !== "boolean") throw bad(`${where} is invalid`);
 		seen.add(n.id);
@@ -88,10 +87,10 @@ function notes (list, what) {
 			if (e instanceof ValidationError) throw bad(`${where}: ${e.message}`);
 			throw e;
 		}
-		total += fields.title.length + fields.text.length;
-		if (total > NOTE_LIMITS.totalChars) throw bad(`${what} has too much note text`);
 		return {id: n.id, ...fields, visible: n.visible, createdAt: date(n.createdAt, `${where} createdAt`), updatedAt: date(n.updatedAt, `${where} updatedAt`)};
 	});
+	if (noteChars(out) > NOTE_LIMITS.totalChars) throw bad(`${what} has too much note text`);
+	return out;
 }
 
 /** The clocks of a party, with the same limits as their API. */

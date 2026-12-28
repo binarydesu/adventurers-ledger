@@ -1,6 +1,6 @@
 # A restore loses data of members that are not in the file (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -19,3 +19,8 @@ character that moved to a newer party after the backup is a member of both parti
 **Accept when:**
 
 - A test for each of the two cases.
+
+## Comments
+
+2026-12-28: Done. A character that is in a party of the server that is not in the file stays in this party, and the
+preview names both.

@@ -253,14 +253,16 @@ export function exportFoundryActor (char, result, idx, {website = null} = {}) {
 	};
 	const addFeature = f => {
 		const type = baseFeatType(f);
-		const sig = `${type}|${lc(f.name)}|${lc(f.source)}`;
+		// Two classes can have a feature with the same name, each with its own text and its own uses.
+		const ofClass = (type === "class" || type === "subclass") && f.classKey ? f.classKey : null;
+		const sig = `${type}|${lc(f.name)}|${lc(f.source)}${ofClass ? `|${ofClass}` : ""}`;
 		if (seen.has(sig) || seen.size >= FOUNDRY_LIMITS.features) return;
 		seen.add(sig);
 		const cls = f.classKey ? idx.classes.get(f.classKey) : null;
 		const requirements = type === "class" || type === "subclass" ? [cls?.name, f.origin?.level].filter(v => v != null && v !== "").join(" ") : "";
 		const [prop, ent] = originalOf(f);
 		const page = {__proto__: null, feat: "feat", optionalfeature: "optfeature"}[prop];
-		add("feat", f.name, {identifier: slug(f.name), description: {value: `${entriesToHtml(f.entries, FOUNDRY_LIMITS.featureChars, idx, site)}${page ? pageLine(page, ent) : ""}`, chat: ""}, source: sourceBlock(ent || f, ruleset), type: {value: type, subtype: ""}, requirements}, {kind: type, source: f.source, ...(prop ? {entity: {prop, ...f.ref, name: ent.name, source: ent.source}} : {})}, featurePicture(f, type), `feat|${sig}`);
+		add("feat", f.name, {identifier: slug(f.name), description: {value: `${entriesToHtml(f.entries, FOUNDRY_LIMITS.featureChars, idx, site)}${page ? pageLine(page, ent) : ""}`, chat: ""}, source: sourceBlock(ent || f, ruleset), type: {value: type, subtype: ""}, requirements}, {kind: type, source: f.source, ...(ofClass ? {classKey: ofClass} : {}), ...(prop ? {entity: {prop, ...f.ref, name: ent.name, source: ent.source}} : {})}, featurePicture(f, type), `feat|${sig}`);
 	};
 	for (const f of result.features) if (!f.hiddenInList) addFeature(f);
 
@@ -413,7 +415,7 @@ export function exportFoundryActor (char, result, idx, {website = null} = {}) {
 		...(char.state?.scoreChange ? {scoreChange: char.state.scoreChange} : {}), ...(char.state?.modes ? {modes: char.state.modes} : {}),
 		species: char.species?.key ?? null, background: char.background?.key ?? null, backgroundCustomName: char.background?.customName ?? null,
 		levels: char.levels, subclasses: char.subclasses, choices: char.choices, pools: char.pools,
-		customModifiers: char.customModifiers, ...(char.customDefenses?.length ? {customDefenses: char.customDefenses} : {}), ...(char.effects?.length ? {effects: char.effects} : {}), customResources: char.customResources, ...(char.copiedSpells ? {copiedSpells: char.copiedSpells} : {}),
+		customModifiers: char.customModifiers, ...(char.customDefenses?.length ? {customDefenses: char.customDefenses} : {}), ...(char.effects?.length ? {effects: char.effects} : {}), ...(st.activeEffects?.length ? {activeEffects: st.activeEffects} : {}), customResources: char.customResources, ...(char.copiedSpells ? {copiedSpells: char.copiedSpells} : {}),
 		details: {allies: d.allies ?? null, notes: d.notes ?? null, player: d.player ?? null},
 	};
 
@@ -441,7 +443,7 @@ export function exportFoundryActor (char, result, idx, {website = null} = {}) {
 				alignment: d.alignment || "", ideal: d.ideals || "", bond: d.bonds || "", flaw: d.flaws || "", trait: d.personality || "", appearance: d.appearance || "",
 				age: d.age || "", height: d.height || "", weight: d.weight || "", eyes: d.eyes || "", skin: d.skin || "", hair: d.hair || "", faith: d.faith || "",
 				race: raceItem?._id ?? null, background: bgItem?._id ?? null, originalClass: classItems[0]?._id ?? "",
-				xp: {value: 0},
+				xp: {value: st.xp || 0},
 			},
 			traits: {
 				size,

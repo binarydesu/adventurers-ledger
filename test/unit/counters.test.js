@@ -15,10 +15,10 @@ test("a character without a source has no counters", () => {
 test("a column of the class table gives the number of the class level", () => {
 	const barbarian = level => classRow("Barbarian", level, ["Features", "{@b Rages}"], [["", 2], ["", "3"], ["", {value: 4}], ["", "Unlimited"], ["", "—"], ["", -1]]);
 	const at = (level, ruleset) => counters({ruleset, classes: [barbarian(level)]});
-	assert.deepEqual(at(1, "2024"), [{id: "res:barbarian|tst:rages", name: "Rages", max: 2, recharge: "short1", origin: {type: "class", name: "Barbarian"}}]);
+	assert.deepEqual(at(1, "2024"), [{id: "res:barbarian|tst:rages", name: "Rages", max: 2, recharge: "short1", origin: {type: "class", name: "Barbarian", classKey: "barbarian|tst"}}]);
 	assert.deepEqual([at(2, "2014")[0].max, at(2, "2014")[0].recharge], [3, "long"], "the 2014 rules give nothing back on a short rest");
 	assert.equal(at(3, "2024")[0].max, 4);
-	assert.deepEqual(at(4, "2024"), [{id: "res:barbarian|tst:rages", name: "Rages", max: 0, unlimited: true, recharge: "short1", origin: {type: "class", name: "Barbarian"}}]);
+	assert.deepEqual(at(4, "2024"), [{id: "res:barbarian|tst:rages", name: "Rages", max: 0, unlimited: true, recharge: "short1", origin: {type: "class", name: "Barbarian", classKey: "barbarian|tst"}}]);
 	assert.deepEqual([at(5, "2024"), at(6, "2024"), at(7, "2024")], [[], [], []], "no number, a negative one, and no row for the level");
 });
 
@@ -32,7 +32,7 @@ test("a column of the subclass table counts for its class", () => {
 
 test("a feature gives the uses of the curated rule at the level of its class", () => {
 	const uses = (level, mod = {cha: 3}) => counters({classes: [{key: "bard|tst", level, cls: {name: "Bard"}}], features: [feature("Bardic Inspiration", "bard"), feature("Unknown", "bard")], mod, totalLevel: 20});
-	assert.deepEqual(uses(4), [{id: "res:bardic-inspiration:bard|tst", name: "Bardic Inspiration", max: 3, recharge: "long", origin: {type: "class", name: "Bardic Inspiration"}}]);
+	assert.deepEqual(uses(4), [{id: "res:bardic-inspiration:bard|tst", name: "Bardic Inspiration", max: 3, recharge: "long", origin: {type: "class", name: "Bardic Inspiration", classKey: "bard|tst"}}]);
 	assert.equal(uses(5)[0].recharge, "short");
 	assert.equal(uses(4, {cha: -1})[0].max, 1, "at least one use");
 });
@@ -40,7 +40,7 @@ test("a feature gives the uses of the curated rule at the level of its class", (
 test("the dice of a psionic subclass follow the level of its class, only with the 2024 rules", () => {
 	const dice = (cls, level, ruleset = "2024") => counters({ruleset, classes: [{key: `${cls}|tst`, level, cls: {name: cls}}], features: [feature("Psionic Power", cls)], pb: 6, totalLevel: 20});
 	for (const cls of ["fighter", "rogue"]) {
-		assert.deepEqual(dice(cls, 3), [{id: `res:psionic-energy-dice:${cls}|tst`, name: "Psionic Energy Dice", max: 4, recharge: "short1", origin: {type: "class", name: "Psionic Power"}}]);
+		assert.deepEqual(dice(cls, 3), [{id: `res:psionic-energy-dice:${cls}|tst`, name: "Psionic Energy Dice", max: 4, recharge: "short1", origin: {type: "class", name: "Psionic Power", classKey: `${cls}|tst`}}]);
 		assert.deepEqual([4, 5, 8, 9, 12, 13, 16, 17, 20].map(level => dice(cls, level)[0].max), [4, 6, 6, 8, 8, 10, 10, 12, 12]);
 		assert.deepEqual(dice(cls, 5, "2014"), []);
 	}

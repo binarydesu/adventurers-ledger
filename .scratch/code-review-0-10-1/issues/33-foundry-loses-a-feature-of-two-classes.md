@@ -1,6 +1,6 @@
 # The Foundry export loses a feature that two classes have (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -21,3 +21,7 @@ and the used uses of the other one are gone after an import, without a note.
 
 - A test with these two classes finds both features and both counters after an import.
 - A character file of an older version still loads.
+
+## Comments
+
+2026-12-28: Done. The counters of the sheet know their class now, and the item in the file has it in its flag.

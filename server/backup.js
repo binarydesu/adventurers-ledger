@@ -20,6 +20,7 @@ import {isId, newId, atomicWrite} from "./store.js";
 import {bad, date, dmDocs, int, inviteCode, isObj, partyContent, partyRules, str} from "./backup-party.js";
 import {USERNAME_RE, PASSHASH_RE} from "./auth.js";
 import {DataError} from "./data/sanitize.js";
+import {OfficialSourceError} from "./datasvc.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
 import {validateCharacter, validateSummary, ValidationError, LIMITS} from "../shared/character.js";
 import {SOURCE_ID_RE} from "../shared/engine/sources.js";
@@ -47,7 +48,7 @@ export const BACKUP_LIMITS = Object.freeze({
 	characterBytes: 1.5 * 1024 * 1024,
 	partyMembers: 12,
 	partyLog: 200,
-	partyLogEntryBytes: 8 * 1024,
+	partyLogEntryBytes: 24 * 1024, // the longest roll of the API has about 9 KB
 	combatants: 60,
 	policySources: 2000,
 	policyEntities: 5000,
@@ -211,6 +212,8 @@ export class BackupService {
 		const {auth, store} = this;
 		const conflicts = [];
 		let repairs = 0;
+		const leftOut = []; // what does not fit any more: {kind, name}
+		const stays = []; // the members of a newer party of this server: {name, party}
 
 		// --- Accounts. Local accounts always win: restore never changes an existing account.
 		const localById = new Map(auth.users.map(u => [u.id, u]));
@@ -323,9 +326,11 @@ export class BackupService {
 						secret: e.secret === true,
 						result: e.result,
 					};
-					if (entry.characterId === undefined || JSON.stringify(entry).length > lim.partyLogEntryBytes) throw bad(`${what} has a log entry that is too large`);
-					return entry;
-				}),
+					if (entry.characterId === undefined) throw bad(`${what} has an invalid log entry`);
+					if (JSON.stringify(entry).length <= lim.partyLogEntryBytes) return entry;
+					leftOut.push({kind: "roll", name: `${p.name}: ${entry.username}`});
+					return null;
+				}).filter(Boolean),
 				initiative: null,
 				createdAt: date(p.createdAt, `${what} createdAt`),
 			};
@@ -340,6 +345,20 @@ export class BackupService {
 			parties.set(party.id, party);
 		});
 
+		// A character is in one party only. When it is in a party of this server that is not in the file, it stays there.
+		const staying = new Set();
+		for (const c of chars.values()) {
+			const home = store.characters.get(c.id)?.partyId;
+			if (!home || parties.has(home)) continue;
+			const party = store.parties.get(home);
+			if (!party?.members.some(m => m.characterId === c.id)) continue;
+			if (c.partyId !== home) {
+				stays.push({name: c.data.name, party: party.name});
+				staying.add(c.id);
+			}
+			c.partyId = home;
+		}
+
 		// --- Make characters and parties agree (a membership counts only if both sides say so).
 		const finalChar = id => chars.get(id) || store.characters.get(id);
 		for (const party of parties.values()) {
@@ -348,13 +367,14 @@ export class BackupService {
 				const c = finalChar(m.characterId);
 				const ok = c && c.partyId === party.id && c.ownerId === m.userId && finalUserKnown(m.userId) && !seen.has(m.characterId);
 				seen.add(m.characterId);
-				if (!ok) repairs++;
+				if (!ok && !staying.has(m.characterId)) repairs++;
 				return ok;
 			});
 			// Local characters that are not in the bundle keep their place in this party.
 			for (const c of store.characters.all()) {
 				if (c.partyId !== party.id || chars.has(c.id) || keep.some(m => m.characterId === c.id) || keep.length >= lim.partyMembers) continue;
-				keep.push({userId: c.ownerId, characterId: c.id, joinedAt: c.createdAt});
+				const here = store.parties.get(party.id)?.members.find(m => m.characterId === c.id);
+				keep.push(here ? {...here} : {userId: c.ownerId, characterId: c.id, joinedAt: c.createdAt});
 			}
 			party.members = keep;
 			for (const {sharedWith} of party.sidekicks || []) if (sharedWith && sharedWith !== EVERYBODY) endShares(party, sharedWith);
@@ -376,12 +396,6 @@ export class BackupService {
 				repairs++;
 				c.partyId = null;
 			}
-			// A character that a local party outside the bundle still lists stays in that party.
-			const local = store.characters.get(c.id);
-			if (!c.partyId && local?.partyId && !parties.has(local.partyId)) {
-				const lp = store.parties.get(local.partyId);
-				if (lp?.members.some(m => m.characterId === c.id)) c.partyId = local.partyId;
-			}
 		}
 		for (const party of parties.values()) for (const m of party.members) if (!finalChar(m.characterId)) throw bad("A party lists a character that does not exist");
 
@@ -396,6 +410,10 @@ export class BackupService {
 			try {
 				v = this.data.validateHomebrew(JSON.stringify(h.data));
 			} catch (e) {
+				if (e instanceof OfficialSourceError) {
+					leftOut.push({kind: "homebrew", name: str(h.name, 120, `${what} name`, {required: true})});
+					return;
+				}
 				if (e instanceof DataError) throw bad(`${what}: ${e.message}`);
 				throw e;
 			}
@@ -487,6 +505,8 @@ export class BackupService {
 			...Object.fromEntries(dm.map(x => [x.kind.key, {...x.diff, overwritten: x.diff.overwritten.sort().map(id => ({id}))}])),
 			contentPolicy: {changed: policyChanged},
 			repairs,
+			leftOut,
+			stays,
 			conflicts,
 		};
 		summary.users.added.sort((a, b) => a.username.localeCompare(b.username));

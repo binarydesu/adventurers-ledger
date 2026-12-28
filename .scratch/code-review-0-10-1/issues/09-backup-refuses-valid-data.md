@@ -1,6 +1,6 @@
 # A backup with valid data cannot be restored (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -25,3 +25,8 @@
 
 - A test makes the largest roll, the largest notes and such a homebrew file, and restores the backup.
 - The preview names what it leaves out.
+
+## Comments
+
+2026-12-28: Done. The restore takes the longest roll and the largest notes of the API. It leaves a too large roll and
+a homebrew file with an official source out, and the preview names them.

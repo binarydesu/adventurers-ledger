@@ -166,7 +166,7 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 				const text = typeof cell === "string" ? cell : typeof cell?.value === "string" ? cell.value : "";
 				const recharge = typeof def.recharge === "object" ? def.recharge[ruleset] : def.recharge;
 				const id = `res:${key}:${slug(name)}`;
-				const origin = {type: "class", name: cls.name};
+				const origin = {type: "class", name: cls.name, classKey: key};
 				if (/unlimited/i.test(text)) {
 					out.push({id, name, max: 0, unlimited: true, recharge, origin});
 					seen.add(`${lc(name)}|${key}`);
@@ -191,17 +191,17 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 			if (!text || seen.has(`${lc(n.name)}s|${n.classKey}`) || free.some(({grants}) => grants.some(g => g.origin?.classKey === n.classKey && text.spells.has(lc(g.name))))) continue;
 			const max = text.count || (text.pb ? pb : Math.max(text.min, mod[text.ability] || 0));
 			const part = text.part || n.part;
-			add(`res:${slug(n.name)}:${n.classKey}`, text.part ? `${n.name}: ${text.part}` : n.name, max, text.recharge, {type: n.origin, name: n.of || n.name, ...(part ? {part} : {})}, n.classKey);
+			add(`res:${slug(n.name)}:${n.classKey}`, text.part ? `${n.name}: ${text.part}` : n.name, max, text.recharge, {type: n.origin, name: n.of || n.name, ...(part ? {part} : {}), classKey: n.classKey}, n.classKey);
 			continue;
 		}
 		const level = n.classKey ? levels.get(n.classKey) || 0 : totalLevel;
 		const name = rule.label || rule.feature;
 		const recharge = typeof rule.recharge === "function" ? rule.recharge(level, {classKey: n.classKey, attuned}) : rule.recharge;
-		add(`res:${slug(name)}:${n.classKey || n.origin}`, name, rule.uses(level, {mod, pb, totalLevel}), recharge, {type: n.origin, name: n.name}, n.classKey || "");
+		add(`res:${slug(name)}:${n.classKey || n.origin}`, name, rule.uses(level, {mod, pb, totalLevel}), recharge, {type: n.origin, name: n.name, ...(n.classKey ? {classKey: n.classKey} : {})}, n.classKey || "");
 	}
 	// Free spells with limited uses
 	for (const {id, name, grants: [g]} of free) {
-		add(id, name, g.uses.count || 1, g.uses.per === "rest" ? "short" : "long", {type: g.origin?.type, name: g.origin?.name, spell: g.key});
+		add(id, name, g.uses.count || 1, g.uses.per === "rest" ? "short" : "long", {type: g.origin?.type, name: g.origin?.name, ...(g.origin?.classKey ? {classKey: g.origin.classKey} : {}), spell: g.key});
 	}
 	// Charges of items. Two items of one name get a number, like two bags.
 	const charged = inventory.map(({entry, item}) => ({entry, label: itemLabel(item), charges: itemCharges(entry, item)})).filter(i => i.charges);

@@ -277,9 +277,8 @@ test("a damaged, forged or foreign file is refused", async () => {
 		"user role invalid": b => (b.data.users[0].role = "root"),
 		"password hash invalid": b => (b.data.users[1].passHash = "scrypt$999999999$8$3$AA$BB"),
 		"party member list too long": b => (b.data.parties[0].members = Array.from({length: 13}, () => ({userId: b.data.users[0].id, characterId: newId(), joinedAt: new Date().toISOString()}))),
-		"homebrew data invalid": b => (b.data.homebrew[0].data = {_meta: {sources: [{json: "TST"}]}, spell: [{name: "x", source: "TST"}]}),
+		"homebrew data invalid": b => (b.data.homebrew[0].data = {_meta: {sources: [{json: "NoEntries"}]}, spell: []}),
 		"homebrew list of left out entries invalid": b => (b.data.homebrew[0].leftOut = {n: "many"}),
-		"homebrew collides with an official source": b => (b.data.homebrew[0].data._meta.sources[0].json = "PHB"),
 		"policy kind unknown": b => (b.data.settings.contentPolicy.entities = [{kind: "banana", name: "x", source: "TST"}]),
 		"duplicate character": b => b.data.characters.push(structuredClone(b.data.characters[0])),
 		"unknown collection": b => (b.data.sessions = []),
@@ -572,6 +571,68 @@ test("party notes and the party treasury survive a restore, and bad ones are ref
 		assert.equal(res.status, 400, label);
 	}
 	assert.equal(({}).x, undefined);
+});
+
+test("what the API accepts comes back: the longest roll and the largest notes", async () => {
+	const before = app.store.parties.get(party.id);
+	const kept = structuredClone(before);
+	const roll = await alice.req("POST", `/api/parties/${party.id}/rolls`, {body: {expression: Array(11).fill("99d999").join("+"), label: "x".repeat(80)}});
+	assert.equal(roll.status, 201, JSON.stringify(roll.data));
+	assert.ok(JSON.stringify(roll.data.roll).length > 8 * 1024, "longer than the old limit");
+	// The titles do not count for the size of all notes, so these are the largest ones.
+	before.notes = [];
+	for (let i = 0; i < 20; ++i) assert.equal((await alice.req("POST", `/api/parties/${party.id}/notes`, {body: {date: "2026-12-01", title: "T".repeat(80), text: "x".repeat(10000), visible: false}})).status, 201);
+	const file = (await download(admin)).buf;
+	const pv = await preview(admin, file);
+	assert.equal(pv.status, 200, JSON.stringify(pv.data));
+	assert.deepEqual(pv.data.summary.leftOut, []);
+	await app.store.parties.put(kept);
+});
+
+test("a homebrew file with a source that is official now stays out, and the rest comes back", async () => {
+	const b = unpack((await download(admin)).buf);
+	b.data.homebrew[0].data._meta.sources[0].json = "PHB";
+	b.data.parties.find(p => p.id === party.id).log[0].result = {parts: "x".repeat(30000)};
+	const pv = await preview(admin, pack(b));
+	assert.equal(pv.status, 200, JSON.stringify(pv.data));
+	assert.deepEqual(pv.data.summary.leftOut.map(x => x.kind).sort(), ["homebrew", "roll"]);
+	assert.equal(pv.data.summary.leftOut.find(x => x.kind === "homebrew").name, "Backup Brew");
+	assert.equal(pv.data.summary.homebrew.inBundle, 0);
+});
+
+test("a member that is not in the file keeps its place and its level", async () => {
+	const b = unpack((await download(admin)).buf);
+	const p = b.data.parties.find(x => x.id === party.id);
+	p.name = "Old name";
+	p.members = p.members.filter(m => m.characterId !== bobChar.id);
+	b.data.characters = b.data.characters.filter(c => c.id !== bobChar.id);
+	const doc = app.store.parties.get(party.id);
+	const mine = doc.members.find(m => m.characterId === bobChar.id);
+	const old = structuredClone(doc);
+	mine.level = 7;
+	const file = pack(b);
+	assert.equal((await apply(admin, file, (await preview(admin, file)).data.confirm)).status, 200);
+	const now = app.store.parties.get(party.id);
+	assert.equal(now.name, "Old name");
+	assert.deepEqual(now.members.find(m => m.characterId === bobChar.id), {...mine, level: 7});
+	await app.store.parties.put(old);
+});
+
+test("a character that moved to a newer party stays there, and in no other party", async () => {
+	const file = (await download(admin)).buf;
+	const newer = (await alice.req("POST", "/api/parties", {body: {name: "The Newer Party", ruleset: "2024"}})).data.party;
+	assert.equal((await bob.req("POST", `/api/parties/${party.id}/leave`, {body: {characterId: bobChar.id}})).status, 200);
+	assert.equal((await bob.req("POST", "/api/parties/join", {body: {code: newer.inviteCode, characterId: bobChar.id}})).status, 200);
+	const pv = await preview(admin, file);
+	assert.deepEqual(pv.data.summary.stays, [{name: "Bob's Rogue", party: "The Newer Party"}]);
+	assert.equal(pv.data.summary.repairs, 0);
+	assert.equal((await apply(admin, file, pv.data.confirm)).status, 200);
+	const homes = app.store.parties.all().filter(p => p.members.some(m => m.characterId === bobChar.id)).map(p => p.name);
+	assert.deepEqual([homes, app.store.characters.get(bobChar.id).partyId], [["The Newer Party"], newer.id]);
+	// Back to the old party for the other tests.
+	assert.equal((await bob.req("POST", `/api/parties/${newer.id}/leave`, {body: {characterId: bobChar.id}})).status, 200);
+	assert.equal((await bob.req("POST", "/api/parties/join", {body: {code: inviteCode, characterId: bobChar.id}})).status, 200);
+	assert.equal((await alice.req("DELETE", `/api/parties/${newer.id}`)).status, 200);
 });
 
 test("the server warns at start-up when an earlier restore did not finish", async () => {

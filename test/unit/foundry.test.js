@@ -202,6 +202,14 @@ test("round trip: play state that Foundry stores comes back", () => {
 	assert.equal(char.state.exhaustion, 1);
 	assert.equal(char.state.inspiration, true);
 	assert.deepEqual(char.state.hitDiceUsed, {d10: 2});
+	assert.equal("xp" in char.state, false, "a group that does not count the XP");
+	// An effect of the player raises the maximum of the hit points, so the current ones can be above the plain maximum.
+	const strong = fighter5();
+	strong.effects = [{id: "effect01", name: "Strong", changes: [{target: "hp", value: 10}]}, {id: "effect02", name: "Off", changes: [{target: "ac", value: 1}]}];
+	strong.state = {...strong.state, xp: 7000, activeEffects: ["effect01"], hp: {current: null, temp: 0}};
+	strong.state.hp.current = evaluate(validateCharacter(strong), idx).sheet.hp.max;
+	const again = importFoundryActor(exportJson(strong), idx);
+	assert.deepEqual([again.char.state.xp, again.char.state.activeEffects, again.char.state.hp.current], [7000, ["effect01"], evaluate(validateCharacter(strong), idx).sheet.hp.max]);
 	const w = wizard3();
 	w.state = {...w.state, slotsUsed: [2, 0, 0, 0, 0, 0, 0, 0, 0]};
 	const back = importFoundryActor(exportJson(w), idx).char;

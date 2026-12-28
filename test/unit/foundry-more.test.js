@@ -256,8 +256,8 @@ test("round trip: the bonus to the initiative counts once, and a number in the f
 // The points of classes
 
 /** An index with one more class. It has a column for its points, and the features {name: level}. */
-function withClass (name, ruleset, column, features) {
-	const copy = {...idx, classes: new Map(idx.classes), classFeatures: new Map(idx.classFeatures)};
+function withClass (name, ruleset, column, features, from = idx) {
+	const copy = {...from, classes: new Map(from.classes), classFeatures: new Map(from.classFeatures)};
 	const base = {...idx.classes.get("fighter|tst"), name, edition: ruleset === "2024" ? "one" : "classic", featProgression: [], itemMasteriesProgression: undefined};
 	const uids = Object.entries(features).map(([feature, level]) => [`${feature}|${name}|TST|${level}`, {name: feature, source: "TST", className: name, classSource: "TST", level, entries: ["Test feature."]}]);
 	for (const [uid, feature] of uids) copy.classFeatures.set(classFeatureId(parseClassFeatureRef(uid)), feature);
@@ -289,6 +289,22 @@ test("round trip: the points of a monk and of a sorcerer are at the feature that
 		delete actor.flags[FOUNDRY_FLAG];
 		assert.deepEqual(importFoundryActor(actor, index).char.state.resourcesUsed, {[id]: 2});
 	}
+});
+
+test("round trip: two classes with a feature of one name have both features and both counters", () => {
+	const index = withClass("Paladin", "2024", "Channel Divinity", {"Channel Divinity": 3}, withClass("Cleric", "2024", "Channel Divinity", {"Channel Divinity": 2}));
+	const spent = {"res:cleric|tst:channel-divinity": 1, "res:paladin|tst:channel-divinity": 3};
+	const actor = exported(pointed("2024", [["cleric", 5], ["paladin", 4]], spent), index);
+	const both = actor.items.filter(i => i.name === "Channel Divinity");
+	assert.deepEqual(both.map(i => [i.system.requirements, i.system.uses.max, i.system.uses.spent]), [["Cleric 2", "5", 1], ["Paladin 3", "4", 3]]);
+	assert.equal(new Set(actor.items.map(i => i._id)).size, actor.items.length);
+	assert.deepEqual(importFoundryActor(actor, index).char.state.resourcesUsed, spent);
+	// The order of the items does not matter.
+	assert.deepEqual(importFoundryActor({...actor, items: [...actor.items].reverse()}, index).char.state.resourcesUsed, spent);
+	// A file of an older version has the feature once and without its class. The first counter takes it, as before.
+	const old = {...actor, items: actor.items.filter(i => i !== both[1])};
+	delete both[0].flags[FOUNDRY_FLAG].classKey;
+	assert.deepEqual(importFoundryActor(old, index).char.state.resourcesUsed, {"res:cleric|tst:channel-divinity": 1});
 });
 
 test("export: without the feature, or for another class, the points have no item", () => {

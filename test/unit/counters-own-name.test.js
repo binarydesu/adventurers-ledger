@@ -30,7 +30,7 @@ test("the sheet has one counter, and the spent uses stay", () => {
 	const char = saved();
 	const [counter, ...more] = dice(char);
 	assert.equal(more.length, 0);
-	assert.deepEqual([counter.id, counter.max, counter.recharge, counter.origin], ["custom:psi", 4, "short1", {type: "class", name: "Psionic Power"}]);
+	assert.deepEqual([counter.id, counter.max, counter.recharge, counter.origin], ["custom:psi", 4, "short1", {type: "class", name: "Psionic Power", classKey: "fighter|hb"}]);
 	assert.equal(spentUses(char.state, counter), 3);
 	assert.deepEqual(validateCharacter(char).state.resourcesUsed, {"custom:psi": 3});
 	restCounters(char.state, [counter], "short");

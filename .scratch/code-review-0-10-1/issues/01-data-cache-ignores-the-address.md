@@ -1,6 +1,6 @@
 # The data cache ignores the address of the source (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -20,3 +20,8 @@ up to 24 hours. A refresh also sends the ETag and the date of the old site to th
 **Accept when:**
 
 - A test changes the address between two servers with different data. The next build has the data of the second one.
+
+## Comments
+
+2026-12-28: Done. Each address has a folder of its own in the cache. A finished build deletes the other folders. The
+first build after the update loads all files again.

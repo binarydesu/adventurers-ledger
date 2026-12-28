@@ -49,6 +49,7 @@ Foundry reads it with "Import Data" in the context menu of an actor.
 | `system.spells.spell1` to `spell9`, `pact` | `override` is the slot count, `value` is what is left |
 | `system.details` | Alignment, age, height, weight, eyes, skin, hair, faith, appearance, personality (`trait`), ideals, bonds, flaws, backstory (`biography.value`) |
 | `system.details.race`, `background`, `originalClass` | Ids of the species, background and first class items |
+| `system.details.xp.value` | Experience points. 0 when the group does not count them, and an import of 0 gives none |
 | `system.traits` | Size, languages, weapon and armor proficiencies, weapon masteries, resistances, immunities. Weapons by name or by property go into `weaponProf.custom`. Damage types and conditions that Foundry does not know go into the field `custom` of `dr`, `di` and `ci` |
 | `system.currency` | Coins |
 | Item `race`, `background` | Species and background, with description. The species also has the walking speed (`movement.walk`), because Foundry takes it when the actor has none (`module/data/actor/templates/attributes.mjs`) |
@@ -168,7 +169,8 @@ text, not a formula. `spent` is the number of spent uses, from 0 to the maximum.
 | On a long rest | `lr` with `recoverAll` |
 | Never by itself | An empty list |
 
-- The counter of a feature goes to the item of this feature.
+- The counter of a feature goes to the item of this feature. Two classes can have a feature with the same name. Then the
+  file has an item for each class, with the class in its flag (`classKey`), and each item has its own counter.
 - The first feature of a subclass names other features in its text. Such a feature has an item of its own only when it
   has a counter that fits no other item. The other ones are only in the text.
 - A counter without an item of its own, such as a class table column or an own counter of the player, goes to the
@@ -222,7 +224,8 @@ of spent charges.
 The actor has a flag `flags["adventurers-ledger"]`. Foundry ignores it. It holds the decisions of the character:
 ability score method and base scores, species, background, class levels with hit point rolls, subclass, all
 answers to choices and pools, custom modifiers and resources, custom resistances and immunities,
-and three texts (allies, notes, player).
+and three texts (allies, notes, player). It also holds the own effects of the player and which of them are on, because they
+can change the maximum of the hit points.
 If a feature has a Mode, such as the model of an armor, the flag also has its value. The file has the spent uses of the
 option in use only.
 If the party plays with Honor or Sanity, the flag also has these scores, their rolls and their changes during play.
@@ -256,7 +259,7 @@ The report lists names without a match, for class, subclass, species, background
 ## Not mapped
 
 - The portrait. The importer ignores the actor picture.
-- Activities (attack, damage and save rolls of items and spells), item damage, and active effects. The macro for
+- Activities (attack, damage and save rolls of items and spells), item damage, and active effects of Foundry. The macro for
   Plutonium adds them.
 - Spells that only an item gives. The item itself is in the export.
 - Advancement of classes, subclasses and species. Hit points are one number.

@@ -1,6 +1,6 @@
 # The Foundry export loses the XP and the active effects (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -23,3 +23,7 @@
 
 - The test for the way out and back compares the XP, the active effects and the hit points.
 - `docs/FOUNDRY.md` is correct.
+
+## Comments
+
+2026-12-28: Done. An actor with 0 XP gives a character that does not count them, because Foundry always has a number.

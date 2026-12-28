@@ -23,6 +23,9 @@ const HOMEBREW_MAX_SOURCES = 50;
 /** A label in a homebrew file is a text or a number, for example a version. */
 const labelOf = v => (["string", "number"].includes(typeof v) ? String(v) : "");
 
+/** The file has a source that is official now. A restore leaves such a file out, like the build of the data. */
+export class OfficialSourceError extends DataError {}
+
 export class DataService {
 	constructor ({store, cfg, log = console.log}) {
 		this.store = store;
@@ -354,7 +357,7 @@ export class DataService {
 		const metaSources = [];
 		for (const s of sources) {
 			if (!s || typeof s.json !== "string" || !SOURCE_ID_RE.test(s.json)) throw new DataError("Invalid source id in _meta.sources");
-			if (this.isOfficialSource(s.json)) throw new DataError(`Source "${s.json}" collides with an official source`);
+			if (this.isOfficialSource(s.json)) throw new OfficialSourceError(`Source "${s.json}" collides with an official source`);
 			ids.add(s.json.toLowerCase());
 			metaSources.push({json: s.json, full: (labelOf(s.full) || s.json).slice(0, 200), abbreviation: (labelOf(s.abbreviation) || s.json).slice(0, 40), authors: Array.isArray(s.authors) ? s.authors.slice(0, 10).map(a => labelOf(a).slice(0, 80)) : [], version: labelOf(s.version).slice(0, 40)});
 		}

@@ -57,6 +57,12 @@ function namesFeature (counter, feature) {
 }
 
 /**
+ * The class of a feature that two classes of a character can have. An item of the export has it in `flags`, and so has
+ * an item of the import, which reads the flags of this app only. A file of another program does not have it.
+ */
+const classOf = ({flags, feature}) => feature?.classKey ?? flags?.classKey ?? flags?.["adventurers-ledger"]?.classKey ?? null;
+
+/**
  * The item of each counter: [counter, item] pairs. An item gets one counter, the first of the sheet. A counter without
  * an item is left out, and so are charges and counters without a limit. `items` have {name, type, system} as Foundry
  * stores them. They can come from any file.
@@ -65,7 +71,7 @@ export function placeCounters (counters, items) {
 	const features = [];
 	const spells = new Map(); // name -> spell item that takes no spell slot
 	for (const item of items) {
-		if (item.type === "feat") features.push({item, name: lc(item.name), subtype: item.system.type?.value});
+		if (item.type === "feat") features.push({item, name: lc(item.name), subtype: item.system.type?.value, cls: classOf(item)});
 		else if (item.type === "spell" && item.system.method === "innate" && !spells.has(lc(item.name))) spells.set(lc(item.name), item);
 	}
 	const taken = new Set();
@@ -76,8 +82,9 @@ export function placeCounters (counters, items) {
 		// Foundry spends a use of a spell item at each cast. A spell that the character also casts with slots gets none.
 		const spell = origin.spell ? spells.get(lc(origin.spell).split("|")[0]) : null;
 		const subtypes = SUBTYPES.get(origin.type);
+		const ofClass = f => !f.cls || !origin.classKey || f.cls === origin.classKey;
 		const item = spell && !taken.has(spell) ? spell
-			: features.find(f => !taken.has(f.item) && (!subtypes || !f.subtype || subtypes.includes(f.subtype)) && namesFeature(counter, f.name))?.item;
+			: features.find(f => !taken.has(f.item) && ofClass(f) && (!subtypes || !f.subtype || subtypes.includes(f.subtype)) && namesFeature(counter, f.name))?.item;
 		if (!item) continue;
 		taken.add(item);
 		out.push([counter, item]);

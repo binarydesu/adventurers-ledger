@@ -11,6 +11,7 @@ import {fitsRuleset, makeSourceFilter} from "./engine/sources.js";
 import {newItemId} from "./engine/equipment.js";
 import {resolveItem} from "./engine/items.js";
 import {isBag, isContainerItem} from "./engine/bags.js";
+import {MAX_XP} from "./leveling.js";
 import {ABILITIES} from "./util.js";
 import {MORE_ABILITIES} from "./engine/more-abilities.js";
 import {FOUNDRY_FLAG, FOUNDRY_FORMAT, FOUNDRY_LIMITS, SKILL_KEYS, LANGUAGE_KEYS, isFoundryActor} from "./foundry.js";
@@ -212,7 +213,7 @@ function readHint (flag, name, notes) {
 		return validateCharacter({
 			...newCharacter({name}), ruleset: flag.ruleset, abilities: flag.abilities, species: {key: flag.species}, background: {key: flag.background, customName: flag.backgroundCustomName},
 			levels: flag.levels, subclasses: flag.subclasses, choices: flag.choices, pools: flag.pools, copiedSpells: flag.copiedSpells, customModifiers: flag.customModifiers, customDefenses: flag.customDefenses, effects: flag.effects, customResources: flag.customResources,
-			state: {scoreChange: flag.scoreChange, modes: flag.modes},
+			state: {scoreChange: flag.scoreChange, modes: flag.modes, activeEffects: flag.activeEffects},
 		});
 	} catch (e) {
 		if (!(e instanceof ValidationError)) throw e;
@@ -428,14 +429,17 @@ export function importFoundryActor (raw, idx, opts = {}) {
 		}
 	}
 
-	// Play state. Exhaustion comes first, because it can lower the maximum of the hit points, and the Modes, because they give counters.
-	const state = {...newState(), exhaustion: int(at(system, "attributes", "exhaustion"), 0, 10, 0), ...(hint?.state.modes ? {modes: hint.state.modes} : {})};
+	// Play state. Exhaustion comes first, because it can lower the maximum of the hit points, the Modes, because they give
+	// counters, and the active effects, because they can change the maximum of the hit points.
+	const state = {...newState(), exhaustion: int(at(system, "attributes", "exhaustion"), 0, 10, 0), ...(hint?.state.modes ? {modes: hint.state.modes} : {}), activeEffects: hint?.state.activeEffects || []};
 	let result = evaluate({...char, state}, idx);
 	const sheet = result.sheet;
 	const hpNow = at(system, "attributes", "hp", "value");
 	if (hpNow != null) state.hp.current = int(hpNow, 0, Math.max(0, sheet.hp.max), null);
 	state.hp.temp = int(at(system, "attributes", "hp", "temp"), 0, 9999, 0);
 	state.deathSaves = {success: int(at(system, "attributes", "death", "success"), 0, 3, 0), fail: int(at(system, "attributes", "death", "failure"), 0, 3, 0)};
+	const xp = int(at(system, "details", "xp", "value"), 0, MAX_XP, 0);
+	if (xp) state.xp = xp; // Foundry has 0 also for a group that does not count them
 	state.inspiration = bool(at(system, "attributes", "inspiration"));
 	state.slotsUsed = sheet.spellcasting.slots.slice(0, 9).map((max, i) => {
 		const left = at(system, "spells", `spell${i + 1}`, "value");

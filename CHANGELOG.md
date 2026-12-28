@@ -6,6 +6,11 @@
 
 - Server edition: when the disk does not take a change, the app says that it is not saved, and a deleted character or party does not get lost.
 - Server edition: a damaged file of the accounts or the settings stops the start with a message. Before, the server started without accounts and replaced the file.
+- Server edition: a backup with a long roll, large notes or a homebrew file whose source is official now can be restored. The preview names what stays out.
+- Server edition: a restore of an older backup keeps the released levels of members that are not in the file, and a character is in one party only.
+- Server edition: after a change of the data source, the server uses the data of the new source at once.
+- Foundry VTT: export and import keep the experience points and the active effects.
+- Foundry VTT: a character with two classes keeps a feature that both classes have, each with its own uses.
 
 **Development**
 

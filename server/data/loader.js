@@ -123,9 +123,22 @@ export class DataLoader {
 		throw new DataError(`No 5etools data found under ${root}`);
 	}
 
+	/** Each address has a folder of its own, so the files and the ETags of another site never count for this one. */
+	_cacheDir () {
+		return path.join(this.cfg.cacheDir, "data", crypto.createHash("sha256").update(this.base.href).digest("hex").slice(0, 16));
+	}
+
 	_cachePaths (rel) {
 		const name = crypto.createHash("sha256").update(rel).digest("hex").slice(0, 40);
-		return {body: path.join(this.cfg.cacheDir, "data", `${name}.json`), meta: path.join(this.cfg.cacheDir, "data", `${name}.meta.json`)};
+		return {body: path.join(this._cacheDir(), `${name}.json`), meta: path.join(this._cacheDir(), `${name}.meta.json`)};
+	}
+
+	/** Delete what other addresses left in the cache, and the files of a version before these folders. */
+	async forgetOtherSites () {
+		if (!this.cfg.cacheDir) return;
+		const root = path.join(this.cfg.cacheDir, "data");
+		const own = this.mode === "url" ? path.basename(this._cacheDir()) : null;
+		for (const name of await fs.readdir(root).catch(() => [])) if (name !== own) await fs.rm(path.join(root, name), {recursive: true, force: true}).catch(() => {});
 	}
 
 	async _fetchWithRetry (url, init, {maxBytes}) {

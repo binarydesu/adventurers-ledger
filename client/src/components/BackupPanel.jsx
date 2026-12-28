@@ -4,6 +4,7 @@ import {useT} from "../i18n/index.js";
 import {downloadBackup, previewRestore, applyRestore} from "../lib/backup.js";
 import {Modal} from "./ui.jsx";
 
+const LEFT_OUT = {homebrew: "backup.leftOut.homebrew", roll: "backup.leftOut.roll"};
 const KINDS = [["characters", "backup.row.characters"], ["parties", "backup.row.parties"], ["homebrew", "backup.row.homebrew"], ["npcs", "backup.row.npcs"], ["rollTables", "backup.row.rollTables"]];
 
 /** Admin page: download a backup, check a backup file, and restore it after a confirmation. */
@@ -112,6 +113,14 @@ export function BackupPanel ({onRestored}) {
 					<ul className="list-plain">{KINDS.flatMap(([k, label]) => s[k].overwritten.slice(0, 50).map(o => <li key={`${k}${o.id}`}>{t(label)}: {o.name || o.id}</li>))}</ul>
 				</details> : null}
 				{s.contentPolicy.changed ? <p className="small">{t("backup.policyChanges")}</p> : null}
+				{s.leftOut.length ? <div className="alert alert-warning">
+					<b>{t("backup.leftOut")}</b>
+					<ul className="list-plain">{s.leftOut.map((x, i) => <li key={i}>{t(LEFT_OUT[x.kind], {name: x.name})}</li>)}</ul>
+				</div> : null}
+				{s.stays.length ? <div className="small">
+					<p>{t("backup.stays")}</p>
+					<ul className="list-plain">{s.stays.map((x, i) => <li key={i}>{t("backup.stays.row", x)}</li>)}</ul>
+				</div> : null}
 				{s.repairs ? <p className="small muted">{t("backup.repairs", {n: s.repairs})}</p> : null}
 				<div className="row mt">
 					<button type="button" className="btn btn-danger" disabled={busy || blocked} onClick={() => setAskConfirm(true)}>{t("backup.restoreNow")}</button>
