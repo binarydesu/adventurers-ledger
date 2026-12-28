@@ -36,7 +36,7 @@ test("host checks: IP literals and names", async () => {
 async function serve (handler) {
 	const seen = [];
 	const server = http.createServer((req, res) => {
-		seen.push({url: req.url, auth: req.headers.authorization || null});
+		seen.push({url: req.url, headers: req.headers, auth: req.headers.authorization || null});
 		handler(req, res);
 	});
 	await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -85,10 +85,12 @@ test("credentials stay with their origin, and redirect loops end", async () => {
 		res.end();
 	});
 	try {
-		const r = await safeFetch(`${first.url}/same`, {headers: {Authorization: "Basic dXNlcjpwYXNz"}});
+		const r = await safeFetch(`${first.url}/same`, {headers: {Authorization: "Basic dXNlcjpwYXNz", "X-Api-Key": "secret", "User-Agent": "test"}});
 		assert.equal(r.status, 200);
 		assert.equal(first.seen.find(x => x.url === "/final").auth, "Basic dXNlcjpwYXNz", "same origin keeps the credentials");
 		assert.equal(other.seen[0].auth, null, "another origin does not get them");
+		assert.deepEqual(["x-api-key", "user-agent"].map(k => other.seen[0].headers[k]), [undefined, "test"]);
+		assert.equal(first.seen.find(x => x.url === "/final").headers["x-api-key"], "secret");
 		await assert.rejects(safeFetch(`${first.url}/loop`), /Too many redirects/);
 	} finally {
 		await first.close();

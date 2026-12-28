@@ -127,6 +127,8 @@ Enter the user name and the password in the admin page. The page never shows the
 For Docker, prefer a secret file: `FIVETOOLS_PASS_FILE=/run/secrets/fivetools_pass`.
 You can also write the credentials into the URL (`https://user:password@host/`). The app then moves them out of the URL.
 For other schemes, put extra request headers into a JSON file and set `FIVETOOLS_HEADERS_FILE`.
+The server sends the credentials and these headers only to the address of the data source. An address for images on
+another host must work without them.
 
 **Own certificates.** If your 5etools server uses a certificate from your own certificate authority,
 set `NODE_EXTRA_CA_CERTS=/path/to/ca.pem`.
@@ -190,7 +192,7 @@ All settings are optional.
 | `HSTS` | `false` | Send Strict-Transport-Security on HTTPS |
 | `TLS_CERT_FILE`, `TLS_KEY_FILE` | | Serve HTTPS directly with this certificate |
 | `REGISTRATION` | `closed` | `closed`, `code` or `open` |
-| `REGISTRATION_CODE` | | Code for `REGISTRATION=code` (at least 8 characters) |
+| `REGISTRATION_CODE` | | Code for `REGISTRATION=code` (at least 8 characters). The server ignores a shorter one |
 | `SESSION_IDLE_HOURS` | `168` | Sign-out after this many hours without activity |
 | `SESSION_MAX_DAYS` | `30` | Maximum age of a session |
 | `FIVETOOLS_DIR` | | Local 5etools folder |

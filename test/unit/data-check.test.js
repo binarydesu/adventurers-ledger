@@ -186,6 +186,18 @@ test("the hit die of a class is a real die", () => {
 	assert.deepEqual(check(undefined, {isSidekick: true}), [undefined, []]);
 });
 
+test("a choice of abilities has a count and an amount that the page can show", () => {
+	const check = choose => {
+		const out = checkEntry("feat", {name: "Odd", source: "HB", ability: [{choose: {from: ["str", "dex"], ...choose}}]});
+		return [out.ability[0].choose.count, out.ability[0].choose.amount, (out._check || []).length];
+	};
+	assert.deepEqual(check({}), [undefined, undefined, 0]);
+	assert.deepEqual(check({count: 2, amount: 1}), [2, 1, 0]);
+	assert.deepEqual(check({count: "2"}), [2, undefined, 0]);
+	for (const count of [-1, 0, 5e7, "many", {}]) assert.deepEqual(check({count}), [1, undefined, 1], String(count));
+	assert.deepEqual(check({count: 1.5, amount: 1e9}), [1, 1, 2]);
+});
+
 test("checkData leaves out an entry without a name or a source", () => {
 	const {lists, report} = checkData({feat: [{name: "Ok", source: "HB"}, {source: "HB"}, null, {name: "No source"}]});
 	assert.deepEqual(lists.feat, [{name: "Ok", source: "HB"}]);

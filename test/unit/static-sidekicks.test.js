@@ -186,3 +186,26 @@ test("the page of a player checks the hit points in a list from a DM whom nobody
 	assert.equal(read({sidekickId: "../x", hp: 1, hpMax: 2}).sidekickId, undefined);
 	assert.deepEqual([read({sidekickId: "aaaaaaaaaaaa", hp: "<b>", hpMax: {}}).hp, read({sidekickId: "aaaaaaaaaaaa"}).hpMax], [null, null]);
 });
+
+test("a file that takes the sidekick from the party ends the share, and the fight keeps the last hit points", async t => {
+	const {gm, player, made, url, list, share, sent, base, events} = await withSidekick(t);
+	await share("all");
+	const [card] = await list(gm);
+	await gm.api("PUT", `${base}/initiative`, {initiative: addCombatants({round: 1, turn: 0, started: false, combatants: []}, [newSidekick(card, () => "combat000001")])});
+	await player.api("POST", `${url}/hp`, {kind: "damage", n: 13});
+	const file = structuredClone(await gm.api("GET", "/api/local/backup"));
+	delete file.parties;
+	file.npcs[0].updatedAt = new Date(Date.now() + 86400e3).toISOString();
+	file.npcs[0].data.sidekick = null;
+	sent();
+	assert.equal((await gm.api("POST", "/api/local/restore", file)).npcs.updated, 1);
+	await until(() => events.player.at(-1).op === "delete", "the end of the share");
+	const [c] = (await gm.api("GET", `${base}/initiative`)).initiative.combatants;
+	assert.deepEqual([c.sidekick, c.hp, c.hpMax, c.token], [undefined, 7, 20, null]);
+	await player.api("GET", `${base}/initiative`);
+	hides(sent());
+	// When it travels again, the players do not have it back.
+	const {npc: now} = await gm.api("GET", `/api/npcs/${made.id}`);
+	await gm.api("PUT", `/api/npcs/${made.id}`, {version: now.version, data: {...now.data, sidekick: made.data.sidekick}});
+	assert.deepEqual(await list(player), []);
+});

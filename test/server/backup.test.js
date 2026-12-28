@@ -9,6 +9,7 @@ import {tempDir} from "../helpers.mjs";
 import {writeFixtures} from "../fixtures/make-fixtures.mjs";
 import {loadConfig} from "../../server/config.js";
 import {createServer} from "../../server/index.js";
+import {addCombatants, newSidekick} from "../../shared/initiative.js";
 import {newCharacter} from "../../shared/character.js";
 import {BackupService} from "../../server/backup.js";
 
@@ -592,7 +593,7 @@ test("what the API accepts comes back: the longest roll and the largest notes", 
 test("a homebrew file with a source that is official now stays out, and the rest comes back", async () => {
 	const b = unpack((await download(admin)).buf);
 	b.data.homebrew[0].data._meta.sources[0].json = "PHB";
-	b.data.parties.find(p => p.id === party.id).log[0].result = {parts: "x".repeat(30000)};
+	b.data.parties.find(p => p.id === party.id).log[0].result = {total: 1, parts: Array(20).fill({type: "dice", rolls: Array(200).fill(1000), kept: Array(200).fill(100)})};
 	const pv = await preview(admin, pack(b));
 	assert.equal(pv.status, 200, JSON.stringify(pv.data));
 	assert.deepEqual(pv.data.summary.leftOut.map(x => x.kind).sort(), ["homebrew", "roll"]);
@@ -633,6 +634,50 @@ test("a character that moved to a newer party stays there, and in no other party
 	assert.equal((await bob.req("POST", `/api/parties/${newer.id}/leave`, {body: {characterId: bobChar.id}})).status, 200);
 	assert.equal((await bob.req("POST", "/api/parties/join", {body: {code: inviteCode, characterId: bobChar.id}})).status, 200);
 	assert.equal((await alice.req("DELETE", `/api/parties/${newer.id}`)).status, 200);
+});
+
+test("a restore ends the streams of a member that it removes, and builds the result of a roll again", async () => {
+	const b = unpack((await download(admin)).buf);
+	const p = b.data.parties.find(x => x.id === party.id);
+	const before = [[app.store.parties, party.id], [app.store.characters, bobChar.id]].map(([coll, id]) => [coll, structuredClone(coll.get(id))]);
+	const [roll] = p.log;
+	const fine = structuredClone(roll.result);
+	Object.assign(roll.result, {extra: "x".repeat(500), parts: [...roll.result.parts, "text", {type: "dice", rolls: "many", more: {deep: true}}]});
+	p.members = p.members.filter(m => m.characterId !== bobChar.id);
+	const stop = new AbortController();
+	const open = client => fetch(`${base}/api/parties/${party.id}/events`, {headers: {Cookie: client.cookie}, signal: stop.signal});
+	const [gone, stays] = [await open(bob), await open(alice)];
+	assert.deepEqual([gone.status, stays.status], [200, 200]);
+	const done = await preview(admin, pack(b));
+	assert.equal((await apply(admin, pack(b), done.data.confirm)).status, 200);
+	assert.ok(!(await gone.text()).includes("event: party"), "the stream ends, and it does not hear of the restore");
+	const heard = stays.body.getReader();
+	let text = "";
+	while (!text.includes("event: party")) text += Buffer.from((await heard.read()).value).toString();
+	stop.abort();
+	const now = app.store.parties.get(party.id);
+	const {result} = now.log.find(e => e.id === roll.id);
+	assert.deepEqual(result, {...fine, parts: [...fine.parts, {type: "dice", sign: 1, count: 0, faces: 0, rolls: [], kept: [], subtotal: 0}]});
+	roll.result = {parts: []};
+	assert.equal((await preview(admin, pack(b))).status, 400, "a roll without a total is none");
+	for (const [coll, doc] of before) await coll.put(doc);
+});
+
+test("a sidekick that a restore takes from the party goes on as a monster with its last hit points", async () => {
+	const npc = (await alice.req("POST", "/api/npcs", {body: {data: {name: "Mira the Mole", playersName: "Hooded figure", token: "bestiary/tokens/T/Mira.webp", dex: 16, ac: [15], hp: {average: 20}, own: ["hp"], sidekick: {class: {key: "lamp|key", name: "Lamp"}, levels: [{hp: 4}], parties: [{id: party.id}]}}}})).data.npc;
+	const url = `/api/parties/${party.id}`;
+	assert.equal((await alice.req("PUT", `${url}/sidekicks/${npc.id}`, {body: {sharedWith: "all"}})).status, 200);
+	const [card] = (await alice.req("GET", `${url}/sidekicks`)).data.sidekicks;
+	const {initiative} = (await alice.req("GET", `${url}/initiative`)).data;
+	await alice.req("PUT", `${url}/initiative`, {body: {initiative: addCombatants({...initiative, combatants: []}, [newSidekick(card, () => "combat000001")])}});
+	await alice.req("POST", `${url}/sidekicks/${npc.id}/hp`, {body: {kind: "damage", n: 13}});
+	const b = unpack((await download(admin)).buf);
+	Object.assign(b.data.npcs.find(x => x.id === npc.id).data, {sidekick: null});
+	const done = await preview(admin, pack(b));
+	assert.equal((await apply(admin, pack(b), done.data.confirm)).status, 200);
+	const [c] = app.store.parties.get(party.id).initiative.combatants;
+	assert.deepEqual([c.sidekick, c.hp, c.hpMax, c.token], [undefined, 7, 20, null]);
+	assert.ok(!app.store.parties.get(party.id).sidekicks.some(x => x.npcId === npc.id), "the share is gone");
 });
 
 test("the server warns at start-up when an earlier restore did not finish", async () => {

@@ -28,7 +28,8 @@ import {isRunning, readInit, turnWithout, MAX_REMOVED, MAX_USED_NAMES} from "../
 import {ROLL_TEXT_MAX} from "../shared/roll-table.js";
 import {DM_DOCS} from "../shared/dm-docs.js";
 import {EVERYBODY} from "../shared/sidekick-share.js";
-import {endShares} from "./sidekicks.js";
+import {readRollResult} from "../shared/dice.js";
+import {endShares, followNpc, sidekicksIn} from "./sidekicks.js";
 
 const gzip = promisify(zlib.gzip);
 const gunzip = promisify(zlib.gunzip);
@@ -312,7 +313,8 @@ export class BackupService {
 					return {userId: mapUser(m.userId, what), characterId: m.characterId, joinedAt: date(m.joinedAt, `${what} joinedAt`), ...(m.level != null ? {level: m.level} : {})};
 				}),
 				log: p.log.map((e, j) => {
-					if (!isObj(e) || !isId(e.id) || !isObj(e.result)) throw bad(`${what} has an invalid log entry`);
+					const result = isObj(e) ? readRollResult(e.result) : null;
+					if (!result || !isId(e.id)) throw bad(`${what} has an invalid log entry`);
 					const entry = {
 						id: e.id,
 						at: date(e.at, `${what} log time`),
@@ -324,7 +326,7 @@ export class BackupService {
 						...(e.text === undefined ? {} : {text: str(e.text, ROLL_TEXT_MAX, `${what} log text`)}), // an entry from before the roll tables has none
 						kind: ROLL_KINDS.has(e.kind) ? e.kind : "other",
 						secret: e.secret === true,
-						result: e.result,
+						result,
 					};
 					if (entry.characterId === undefined) throw bad(`${what} has an invalid log entry`);
 					if (JSON.stringify(entry).length <= lim.partyLogEntryBytes) return entry;
@@ -683,7 +685,12 @@ export class BackupService {
 		}
 
 		// 2. Swap the memory. No await in this block.
-		for (const ch of changes) ch.coll.docs.set(ch.id, ch.doc);
+		// The NPCs come last, so that the new parties know the values of their sidekicks from before.
+		const npcs = changes.filter(ch => ch.coll === store.npcs);
+		for (const ch of changes) if (!npcs.includes(ch)) ch.coll.docs.set(ch.id, ch.doc);
+		const follow = this.live && followNpc(store, sidekicksIn({store, live: this.live}));
+		const tells = follow ? npcs.map(ch => follow({ownerId: ch.doc.ownerId, id: ch.id})) : [];
+		for (const ch of npcs) ch.coll.docs.set(ch.id, ch.doc);
 		if (usersChanged) auth.users.push(...newUsers);
 		if (policyChanged) store.settings.data.contentPolicy = plan.contentPolicy;
 
@@ -709,6 +716,11 @@ export class BackupService {
 		await fs.rm(this.marker, {force: true});
 
 		// 4. Follow-up work that cannot fail the restore.
+		if (this.live) for (const {doc, prev} of changes.filter(ch => ch.coll === store.parties && ch.prev)) {
+			const stays = new Set([doc.dmId, ...doc.members.map(m => m.userId)]);
+			for (const userId of new Set([prev.dmId, ...prev.members.map(m => m.userId)])) if (!stays.has(userId)) this.live.kick(doc.id, userId);
+		}
+		for (const tell of tells) await tell().catch(e => console.error(`[backup] a party did not take the change of a sidekick: ${e.message}`));
 		// A sidekick is a part of the NPCs, and the pages of its parties show it.
 		const owners = new Set(changes.filter(ch => ch.coll === store.npcs).map(ch => ch.doc.ownerId));
 		const changed = new Set([...changes.filter(ch => ch.coll === store.parties).map(ch => ch.id), ...store.parties.all().filter(p => owners.has(p.dmId)).map(p => p.id)]);

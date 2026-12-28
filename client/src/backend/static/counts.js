@@ -33,7 +33,7 @@ function add (group, have, before, value) {
  * Returns {changes, synced, moved}. With `moved`, the table has other values now than the player.
  */
 export function addCounts (data, {version, changes}, synced) {
-	const told = new Map(synced?.base === version ? Object.entries(synced.told) : []);
+	const told = new Map(synced && synced.base !== null && synced.base === version ? Object.entries(synced.told) : []);
 	const list = parseChanges(changes);
 	// Told before, and the player took it back since.
 	for (const [field, t] of told) if (!list.some(c => c.field === field)) list.push({field, old: t.value, value: t.old, age: 0});
@@ -49,5 +49,5 @@ export function addCounts (data, {version, changes}, synced) {
 		moved ||= JSON.stringify(value) !== JSON.stringify(c.value);
 		return {...c, old: have, value, age: 0};
 	});
-	return {changes: out, synced: {base: version, told: Object.fromEntries(told)}, moved};
+	return {changes: out, synced: {base: Number.isSafeInteger(version) ? version : null, told: Object.fromEntries(told)}, moved};
 }

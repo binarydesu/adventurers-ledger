@@ -66,3 +66,20 @@ test("the age of a weapon stays in the data, the age of a species does not", asy
 	assert.equal("age" in bundle.race.find(r => r.name === "Elder Folk"), false);
 });
 
+test("a field with an inherited name does not stop the build", async () => {
+	Object.freeze(Object.prototype); // as the build process does
+	const {dir} = await fixtureIndex();
+	const odd = {toString: "x", valueOf: 5, hasOwnProperty: {toString: 1}};
+	const more = {...odd, entries: ["x", {type: "entries", name: "Part", entries: ["y"], ...odd}]};
+	const data = {
+		_meta: {sources: [{json: "OddBrew", full: "Odd Brew"}]},
+		feat: [{name: "Odd Feat", source: "OddBrew", ability: [{str: 1, ...odd}], ...more}, {name: "Odd Copy", source: "OddBrew", _copy: {name: "Odd Feat", source: "OddBrew", _mod: {entries: {mode: "appendArr", items: "z"}}, ...odd}}],
+		race: [{name: "Odd Folk", source: "OddBrew", size: ["M"], speed: {walk: 30, ...odd}, ...more}],
+		item: [{name: "Odd Thing", source: "OddBrew", type: "G", rarity: "none", ...more}],
+		spell: [{name: "Odd Spell", source: "OddBrew", level: 1, school: "V", time: [{number: 1, unit: "action", ...odd}], range: {type: "point", ...odd}, components: {v: true, ...odd}, duration: [{type: "instant"}], ...more}],
+		monster: [{...monster("Odd Toad", "OddBrew"), ...more}],
+	};
+	const bundle = JSON.parse((await buildCompendium(new DataLoader({dir}), [{id: "b9", name: "Odd Brew", data}], () => {})).json);
+	const names = kind => bundle[kind].filter(x => x.source === "OddBrew").map(x => x.name).sort();
+	assert.deepEqual(["feat", "race", "item", "spell"].map(names), [["Odd Copy", "Odd Feat"], ["Odd Folk"], ["Odd Thing"], ["Odd Spell"]]);
+});

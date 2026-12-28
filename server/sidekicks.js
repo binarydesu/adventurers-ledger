@@ -117,10 +117,15 @@ export function registerSidekicks (router, {store}, {getParty, limit, sidekicks}
 		sidekicks.change(party, npcId, {sharedWith});
 	});
 
-	/**
-	 * Call it before the DM changes or deletes an NPC. The function that it returns tells the parties about it. A sidekick
-	 * that does not travel with a party any more loses its share and its hit points there.
-	 */
+	return followNpc(store, sidekicks);
+}
+
+/**
+ * Call the function that it returns before an NPC changes, for example by the DM or by a restore. That one returns the
+ * function for after the change, which tells the parties about it. A sidekick that does not travel with a party any more
+ * loses its share and its hit points there.
+ */
+export function followNpc (store, sidekicks) {
 	return ({ownerId, id}) => {
 		const parties = store.parties.all().filter(p => p.dmId === ownerId).map(party => {
 			const doc = sidekicks.find(party, id);
@@ -133,8 +138,8 @@ export function registerSidekicks (router, {store}, {getParty, limit, sidekicks}
 			const fights = lost && last.combatants.some(c => c.sidekick && c.npcId === id);
 			if (kept) party.sidekicks = party.sidekicks.filter(x => x.npcId !== id);
 			// In the fight, it goes on as a monster with its last values. A picture that the players did not get stays away.
-			const asMonster = c => (noPicture && !c.revealed ? {...c, token: null} : c);
-			if (fights) party.initiative = {...party.initiative, combatants: last.combatants.map(({sidekick, ...c}) => (!sidekick ? c : c.npcId === id ? asMonster(c) : {...c, sidekick}))};
+			const asMonster = ({sidekick, ...c}) => (noPicture && !c.revealed ? {...c, token: null} : c);
+			if (fights) party.initiative = {...party.initiative, combatants: party.initiative.combatants.map(c => (c.sidekick && c.npcId === id ? asMonster(last.combatants.find(x => x.id === c.id)) : c))};
 			tell();
 			return kept || party.initiative !== old ? store.parties.put(party) : null;
 		}));

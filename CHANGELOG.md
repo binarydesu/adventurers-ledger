@@ -16,6 +16,13 @@
 - Data check: a class without a real hit die gets a note, and its hit points are not wrong any more.
 - Level up with the 2024 rules: a rune knight can replace a rune.
 
+**Security**
+
+- Stricter checks of data that comes from outside, in all editions.
+- Server edition: an address for images on another host than the data source gets no password and no extra request headers. It must work without them.
+- Server edition: a new address of the data source needs its password again.
+- Server edition: the server ignores a `REGISTRATION_CODE` with fewer than 8 characters. Then nobody can register with the code.
+
 **Development**
 
 ## 0.10.1 (2026-12-28)

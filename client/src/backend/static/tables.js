@@ -9,7 +9,7 @@ import {ApiError} from "../../lib/api-error.js";
 import {makeSender} from "../../lib/save-queue.js";
 import {LOCAL_USER} from "./db.js";
 import {newId} from "../../../../server/store.js";
-import {readAnswer, readCharacter, readEvent, readInvitedParty, readParty, readSourceOffer} from "./answers.js";
+import {readAccess, readAnswer, readCharacter, readEvent, readInvitedParty, readParty, readSourceOffer, readVersion} from "./answers.js";
 import {Channel, greetHost} from "./channel.js";
 
 const INVITE_RE = /(?:^|\/)([A-Z2-7]{26})\.([A-Z2-7]{26})$/i;
@@ -267,6 +267,8 @@ export class Tables {
 		const mine = withoutNewFields(shared(doc.data));
 		const answer = await this.#ask(place, "POST", "/table/join", {name: this.ledger.name, character: {id: doc.id, data: mine, summary: doc.summary}});
 		const party = this.#checked(() => readParty(answer.party));
+		const version = this.#checked(() => readVersion(answer));
+		const access = code ? {code, ...this.#checked(() => readAccess(answer))} : {};
 		if (partyId && party.id !== partyId) throw new ApiError(502, "table_failed", "The table answered for another party");
 		await this.ledger.step(async () => {
 			// A party of this browser with the same id would get mixed up with the one of the table.
@@ -276,12 +278,12 @@ export class Tables {
 			const table = this.store.tables.get(party.id) || {id: party.id, characters: {}};
 			// Else the game master of one party could take the place of another one.
 			if (code && table.code && table.code !== code) throw new ApiError(400, "invalid", "This invite names a party that you know from another DM");
-			await this.store.tables.put({...table, ...(code ? {code, user: String(answer.user), key: String(answer.key)} : {}), party, characters: {...table.characters, [characterId]: {version: answer.version, theirs: mine, mine}}});
+			await this.store.tables.put({...table, ...access, party, characters: {...table.characters, [characterId]: {version, theirs: mine, mine}}});
 			await this.store.characters.put({...now, partyId: party.id, version: now.version + 1});
 			await this.#noteLeft(party.id, characterId, null);
 		});
 		if (diffFields(mine, shared(doc.data)).length) this.#plan(party.id, characterId);
-		return {...answer, party};
+		return {party};
 	}
 
 	/** Leave with one character. This always works. A table that does not answer learns it at the next connection. */
@@ -666,6 +668,7 @@ export class Tables {
 			}
 			throw e;
 		}
+		const version = this.#checked(() => readVersion(answer));
 		const notices = readNotices(answer.notices, changes);
 		if (place.trouble) {
 			place.trouble = null;
@@ -699,7 +702,7 @@ export class Tables {
 				await this.store.characters.put(saved);
 				this.live.publish(partyId, "character", {id: characterId, name: next.name, summary: saved.summary, state: next.state, look: {}, version: saved.version});
 			}
-			await this.store.tables.put({...table, characters: {...table.characters, [characterId]: {version: answer.version, theirs, mine: shared(mine), ...(unseen.length ? {unseen} : {}), notices: [...(table.characters[characterId].notices || []), ...notices].slice(-MAX_NOTICES)}}});
+			await this.store.tables.put({...table, characters: {...table.characters, [characterId]: {version, theirs, mine: shared(mine), ...(unseen.length ? {unseen} : {}), notices: [...(table.characters[characterId].notices || []), ...notices].slice(-MAX_NOTICES)}}});
 		});
 	}
 }

@@ -3,7 +3,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {newCharacter} from "../../shared/character.js";
-import {readAnswer, readCharacter, readEvent} from "../../client/src/backend/static/answers.js";
+import {readAccess, readAnswer, readCharacter, readEvent, readVersion} from "../../client/src/backend/static/answers.js";
 import {Budget, Channel} from "../../client/src/backend/static/channel.js";
 import {addCounts} from "../../client/src/backend/static/counts.js";
 import {FakeNet, change, create, fails, keyOf, load, makeApp, rawClient, table, until} from "../table-pair.mjs";
@@ -123,6 +123,11 @@ test("coins and items at the table: the difference counts, also when an answer g
 	assert.deepEqual(values(save(4, [["currency/gp", 44, 43]], first.synced)), [[44, 43]]);
 	assert.equal(save(4, [["currency/gp", 44, "x"]]).changes[0].value, "x", "the API refuses a wrong value");
 	assert.throws(() => save(4, [["nothing", 1, 2]]));
+	for (const version of ["x".repeat(1e6), {}, 1.5, undefined]) {
+		const {synced} = save(version, [["currency/gp", 5, 4]]);
+		assert.equal(synced.base, null);
+		assert.deepEqual(values(save(version, [["currency/gp", 5, 4]], synced)), [[44, 43]], "it is no version, so nothing counts as told");
+	}
 });
 
 test("the Mode of a feature goes to the table and back, and a broken one does not", async t => {
@@ -354,4 +359,12 @@ test("the limit for a stranger is for the whole handshake", async t => {
 	channel.send({t: "proof", proof: "0".repeat(64), pad});
 	await until(() => channel.closed, "the end of the line");
 	assert.deepEqual(got, ["challenge"], "closed without the answer to a wrong proof");
+});
+
+test("the version of a character and the key of a player have a fixed form", () => {
+	const access = {user: "aaaaaaaaaaaaaaaa", key: "0f".repeat(32)};
+	assert.deepEqual(readAccess({...access, more: 1}), access);
+	for (const bad of [null, {}, {...access, user: "../x"}, {...access, user: 5}, {...access, key: "x".repeat(1e6)}, {...access, key: {}}]) assert.throws(() => readAccess(bad));
+	assert.equal(readVersion({version: 7}), 7);
+	for (const version of [undefined, null, "7", -1, 1.5, {}, "x".repeat(1e6)]) assert.throws(() => readVersion({version}));
 });

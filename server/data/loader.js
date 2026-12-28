@@ -103,7 +103,9 @@ export class DataLoader {
 		return {mode: "url", location: this.base.origin + this.base.pathname, auth: this.cfg.user ? "basic" : this.cfg.headers ? "headers" : "none", images: this.imgBase.origin + this.imgBase.pathname};
 	}
 
-	_headers (extra = {}) {
+	/** The headers for an address. The password and the extra headers of the operator go only to the site of the data. */
+	_headers (url, extra = {}) {
+		if (url.origin !== this.base.origin) return {"User-Agent": USER_AGENT, ...extra};
 		const h = {"User-Agent": USER_AGENT, ...(this.cfg.headers || {}), ...extra};
 		if (this.cfg.user) h.Authorization = `Basic ${Buffer.from(`${this.cfg.user}:${this.cfg.pass || ""}`).toString("base64")}`;
 		return h;
@@ -191,7 +193,7 @@ export class DataLoader {
 		if (meta?.etag) extra["If-None-Match"] = meta.etag;
 		if (meta?.lastModified) extra["If-Modified-Since"] = meta.lastModified;
 		try {
-			const res = await this._fetchWithRetry(url, {headers: this._headers(extra)}, {maxBytes: MAX_FILE_BYTES});
+			const res = await this._fetchWithRetry(url, {headers: this._headers(url, extra)}, {maxBytes: MAX_FILE_BYTES});
 			if (res.status === 304 && cache) {
 				this.stats.notModified++;
 				await fs.writeFile(cache.meta, JSON.stringify({...meta, checkedAt: Date.now()}));
@@ -263,7 +265,7 @@ export class DataLoader {
 		}
 		const url = new URL(imgPath.split("/").map(encodeURIComponent).join("/"), this.imgBase);
 		if (url.origin !== this.imgBase.origin || !url.pathname.startsWith(this.imgBase.pathname)) throw new DataError("invalid image path");
-		const res = await this._fetchWithRetry(url, {headers: this._headers({"Accept": "image/webp,image/png,image/jpeg,image/gif"})}, {maxBytes: MAX_IMAGE_BYTES});
+		const res = await this._fetchWithRetry(url, {headers: this._headers(url, {"Accept": "image/webp,image/png,image/jpeg,image/gif"})}, {maxBytes: MAX_IMAGE_BYTES});
 		const ct = String(res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
 		if (!IMAGE_TYPES.has(ct)) throw new DataError("not an image");
 		return {buf: res.buf, type: ct};

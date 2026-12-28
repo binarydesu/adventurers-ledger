@@ -23,6 +23,8 @@ test("the dice log gets the name for the players in the place of the real one", 
 	assert.equal(mask("Captain Strike", ["Guard Captain"], "Guard"), "Guard Strike");
 	assert.equal(mask("Guard Strike", ["Guard Captain"], "Guard"), "Guard Strike", "a word that the players know");
 	assert.equal(mask("Zoë (d6) hits", ["Zoë (d6)"], "$& $1"), "$& $1 hits", "characters with a meaning in a pattern");
+	assert.equal(mask("McDonald's Luck, MCDONALD, Mcdonald", ["Lord McDonald"]), "Hooded figure's Luck, Hooded figure, Hooded figure");
+	assert.equal(mask("MacTavish and deVir hit, a mactavish does not", ["Rory MacTavish", "Matron deVir"]), "Hooded figure and Hooded figure hit, a mactavish does not");
 	assert.equal(mask("Old Name and New Name", ["Old Name", "New Name"], "X"), "X and X");
 	assert.equal(mask("Vorn bites", ["Vorn"], "Vorn the Masked"), "Vorn bites");
 });

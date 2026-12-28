@@ -407,8 +407,12 @@ export function registerApi (router, deps) {
 	// ============================================================================================
 	// Data
 
-	const compiled = () => {
-		if (!data.compendium) throw new HttpError(503, "data_unavailable", data.status.error || "Data is still loading");
+	const compiled = ctx => {
+		if (!data.compendium) {
+			const {error} = data.status;
+			// The text of an error can have a folder or an address of the server.
+			throw new HttpError(503, "data_unavailable", !error ? "Data is still loading" : ctx.user.role === "admin" ? error : "The server could not load the rules data. An admin sees the reason on the admin page.");
+		}
 		return data.compendium;
 	};
 	/** An answer of the data build: compressed once, and the browser asks again with the ETag. */
@@ -425,7 +429,7 @@ export function registerApi (router, deps) {
 
 	router.add("GET", "/api/data/compendium", async ctx => {
 		requireUser(ctx);
-		sendBuilt(ctx, compiled());
+		sendBuilt(ctx, compiled(ctx));
 	});
 
 	router.add("GET", "/api/data/monsters", async ctx => {
@@ -433,7 +437,7 @@ export function registerApi (router, deps) {
 		limit(`monsters:${user.id}`, 120, 60e3);
 		const sp = ctx.url.searchParams;
 		// list=1: the whole served bestiary as short rows. The monster browser filters them itself.
-		if (sp.get("list") === "1") return sendBuilt(ctx, compiled().monsterList);
+		if (sp.get("list") === "1") return sendBuilt(ctx, compiled(ctx).monsterList);
 		// k=...&k=...: the entries of a prepared encounter, for the initiative list.
 		const keys = sp.getAll("k").slice(0, 30).map(k => k.slice(0, 200));
 		if (keys.length) return sendJson(ctx.res, 200, {results: data.monstersByKey(keys)});
@@ -450,7 +454,7 @@ export function registerApi (router, deps) {
 	// Experience points, encounter budgets and treasure tables, for the pages of the game master.
 	router.add("GET", "/api/data/game-tables", async ctx => {
 		requireUser(ctx);
-		sendBuilt(ctx, compiled().gameTables);
+		sendBuilt(ctx, compiled(ctx).gameTables);
 	});
 
 	// Full stat block of one monster, for companion cards and Wild Shape forms.
@@ -458,7 +462,7 @@ export function registerApi (router, deps) {
 		const user = requireUser(ctx);
 		limit(`monster:${user.id}`, 300, 60e3);
 		const k = String(ctx.url.searchParams.get("k") || "").slice(0, 200);
-		compiled(); // without data, nobody knows whether the monster is missing
+		compiled(ctx); // without data, nobody knows whether the monster is missing
 		const stat = k ? data.getMonsterStat(k) : null;
 		if (!stat) throw new HttpError(404, "not_found", "Monster not found");
 		sendJson(ctx.res, 200, {monster: stat});
@@ -628,6 +632,7 @@ export function registerApi (router, deps) {
 	// The character goes to the trash. `?final=1` deletes it at once, for a new one that the player discards.
 	router.add("DELETE", "/api/characters/:id", async ctx => {
 		const {doc} = getChar(ctx, ctx.params.id, "write");
+		limit(`chardelete:${ctx.user.id}`, 120, 60e3);
 		const party = doc.partyId ? store.parties.get(doc.partyId) : null;
 		// No `await` before the character is gone from the list: a second request must not find it.
 		const kept = ctx.url.searchParams.get("final") === "1" ? null : moveToTrash(store, "character", doc.ownerId, {...doc, partyId: null});
@@ -652,6 +657,7 @@ export function registerApi (router, deps) {
 		const user = requireUser(ctx);
 		const {doc} = getChar(ctx, ctx.params.id, "read");
 		if (doc.ownerId !== user.id) throw new HttpError(403, "forbidden", "You can only clone your own characters");
+		limit(`charwrite:${user.id}`, 60, 60e3);
 		checkCharacterRoom(store, user.id);
 		const now = new Date().toISOString();
 		const copy = {id: newId(), ownerId: user.id, partyId: null, createdAt: now, updatedAt: now, version: 1, data: {...structuredClone(doc.data), name: `${doc.data.name} (copy)`.slice(0, 80)}, summary: doc.summary};
@@ -739,6 +745,7 @@ export function registerApi (router, deps) {
 
 	router.add("PUT", "/api/parties/:id", async ctx => {
 		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		limit(`partywrite:${ctx.user.id}`, 120, 60e3);
 		const body = await readJson(ctx.req);
 		if (body.playersAddItems != null && typeof body.playersAddItems !== "boolean") throw new HttpError(400, "invalid", "playersAddItems must be true or false");
 		if (body.variants !== undefined && !areVariants(body.variants)) throw new HttpError(400, "invalid", "Unknown variant of the rules");
@@ -769,6 +776,7 @@ export function registerApi (router, deps) {
 
 	router.add("POST", "/api/parties/:id/invite", async ctx => {
 		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		limit(`partywrite:${ctx.user.id}`, 120, 60e3);
 		party.inviteCode = inviteCode();
 		await store.parties.put(party);
 		sendJson(ctx.res, 200, {inviteCode: party.inviteCode});
@@ -776,6 +784,7 @@ export function registerApi (router, deps) {
 
 	router.add("DELETE", "/api/parties/:id", async ctx => {
 		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		limit(`partywrite:${ctx.user.id}`, 120, 60e3);
 		// No `await` before the party is gone: a second request must not find it.
 		const freed = party.members.map(m => store.characters.get(m.characterId)).filter(Boolean);
 		for (const c of freed) c.partyId = null;
@@ -838,6 +847,7 @@ export function registerApi (router, deps) {
 
 	router.add("POST", "/api/parties/:id/leave", async ctx => {
 		const {party, role} = getParty(ctx, ctx.params.id);
+		limit(`partywrite:${ctx.user.id}`, 120, 60e3);
 		const body = await readJson(ctx.req);
 		const member = party.members.find(m => m.characterId === body.characterId);
 		if (!member) throw new HttpError(404, "not_found", "Character not in party");
@@ -954,6 +964,7 @@ export function registerApi (router, deps) {
 	// A secret roll goes to the players. It keeps its time and its place in the log.
 	router.add("POST", "/api/parties/:id/rolls/:rollId/show", async ctx => {
 		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		limit(`rollshow:${ctx.user.id}`, 60, 60e3);
 		const entry = party.log.find(e => e.id === ctx.params.rollId);
 		if (!entry) throw new HttpError(404, "not_found", "This roll is no longer in the log");
 		if (entry.secret) {
@@ -1048,6 +1059,7 @@ export function registerApi (router, deps) {
 
 	router.add("POST", "/api/parties/:id/initiative/submit", async ctx => {
 		const {party} = getParty(ctx, ctx.params.id);
+		limit(`init:${ctx.user.id}`, 240, 60e3);
 		const body = await readJson(ctx.req, 4096);
 		const value = readInit(body.value);
 		// A player also sends the value of a sidekick that the DM shares.
@@ -1153,7 +1165,8 @@ export function registerApi (router, deps) {
 	});
 
 	router.add("POST", "/api/homebrew/:id/release", async ctx => {
-		requireAdmin(ctx);
+		const admin = requireAdmin(ctx);
+		limit(`brewchange:${admin.id}`, 120, 60e3);
 		const brew = await data.releaseHomebrew(ctx.params.id);
 		if (!brew) throw new HttpError(404, "not_found", "Not found");
 		console.log(`[audit] homebrew ${quoted(brew.name)} released from quarantine by "${ctx.user.username}"`);
@@ -1195,6 +1208,7 @@ export function registerApi (router, deps) {
 	// Switch a file off or on. The uploader and admins may do this, like removing it.
 	router.add("PUT", "/api/homebrew/:id", async ctx => {
 		const user = requireUser(ctx);
+		limit(`brewchange:${user.id}`, 120, 60e3);
 		const brew = store.homebrew.get(ctx.params.id);
 		if (!brew) throw new HttpError(404, "not_found", "Not found");
 		if (!mayManageBrew(user, brew)) throw new HttpError(403, "forbidden", "Only the uploader or an admin can switch this");
@@ -1207,6 +1221,7 @@ export function registerApi (router, deps) {
 
 	router.add("DELETE", "/api/homebrew/:id", async ctx => {
 		const user = requireUser(ctx);
+		limit(`brewchange:${user.id}`, 120, 60e3);
 		const brew = store.homebrew.get(ctx.params.id);
 		if (!brew) throw new HttpError(404, "not_found", "Not found");
 		if (!mayManageBrew(user, brew)) throw new HttpError(403, "forbidden", "Only the uploader or an admin can remove this");

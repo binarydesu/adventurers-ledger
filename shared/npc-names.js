@@ -6,19 +6,22 @@ const SMALL = new Set(["a", "al", "an", "and", "as", "at", "by", "da", "de", "de
 const wordsOf = text => String(text ?? "").match(/\p{L}+/gu) || [];
 const escaped = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** The words of the real name that the name for the players does not have, in lower case. */
+/** The words of the real name that the name for the players does not have. */
 function secretWords (name, shown) {
 	const known = new Set(wordsOf(shown).map(w => w.toLowerCase()));
-	return [...new Set(wordsOf(name).map(w => w.toLowerCase()))].filter(w => w.length > 1 && !SMALL.has(w) && !known.has(w));
+	return [...new Set(wordsOf(name))].filter(w => w.length > 1 && !SMALL.has(w.toLowerCase()) && !known.has(w.toLowerCase()));
 }
+
+/** A pattern for a word that starts with a capital letter. The other letters can be of any kind, as in "McDonald". */
+const capitalized = word => [...word].map((c, i) => (i ? `(?:${c.toLowerCase()}|${c.toUpperCase()})` : c.toUpperCase())).join("");
 
 /** The name without the number of a combatant: "Bandit 2" is "Bandit". */
 export const baseName = name => String(name).replace(/ \d+$/, "");
 
 /**
  * A text for the dice log without the real name: `shown` stands in its place. `names` are the real names, for example the
- * one of the fight and the one of now. The whole name goes in any case, a word of it only with a capital letter, because
- * "guard" in a sentence is not the name "Guard".
+ * one of the fight and the one of now. The whole name goes in any case, a word of it only with a capital letter or as
+ * the name has it ("deVir"), because "guard" in a sentence is not the name "Guard".
  */
 export function maskName (text, names, shown) {
 	let out = String(text);
@@ -28,7 +31,7 @@ export function maskName (text, names, shown) {
 	for (const name of names) {
 		if (name && !shown.toLowerCase().includes(name.toLowerCase())) replace(escaped(name), "giu");
 	}
-	const words = names.flatMap(name => secretWords(name, shown)).flatMap(w => [w[0].toUpperCase() + w.slice(1), w.toUpperCase()]);
+	const words = names.flatMap(name => secretWords(name, shown)).flatMap(w => [capitalized(w), ...(w === w.toLowerCase() ? [] : [w])]);
 	if (words.length) replace(`(?:${words.join("|")})(?:[\\s-]+(?:${words.join("|")}))*`, "gu");
 	return out;
 }

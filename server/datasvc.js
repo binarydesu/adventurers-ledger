@@ -23,6 +23,11 @@ const HOMEBREW_MAX_SOURCES = 50;
 /** A label in a homebrew file is a text or a number, for example a version. */
 const labelOf = v => (["string", "number"].includes(typeof v) ? String(v) : "");
 
+/** An empty field keeps the stored password, but only for the same user at the same site. */
+function keptPassword (prev, url, user) {
+	return user && prev.user === user && prev.url && new URL(prev.url).origin === url.origin ? prev.pass : null;
+}
+
 /** The file has a source that is official now. A restore leaves such a file out, like the build of the data. */
 export class OfficialSourceError extends DataError {}
 
@@ -95,7 +100,7 @@ export class DataService {
 				if (!["http:", "https:"].includes(img.protocol)) throw new DataError("Image URL must start with http:// or https://");
 				await assertAllowedHost(img.hostname);
 			}
-			ds = {mode: "url", url: u.toString(), user: user ? String(user).slice(0, 200) : null, pass: pass ? String(pass).slice(0, 500) : (user && prev.user === user ? prev.pass : null), imgUrl: img ? img.toString() : null};
+			ds = {mode: "url", url: u.toString(), user: user ? String(user).slice(0, 200) : null, pass: pass ? String(pass).slice(0, 500) : keptPassword(prev, u, user), imgUrl: img ? img.toString() : null};
 		} else if (mode === "dir") {
 			if (typeof dir !== "string" || !dir.trim() || dir.length > 1000) throw new DataError("Invalid folder");
 			ds = {mode: "dir", dir: dir.trim()};

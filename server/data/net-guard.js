@@ -134,12 +134,14 @@ function headerGetter (raw) {
 	}};
 }
 
+/** The headers that another origin gets too. Every other one can hold a secret, whatever its name is. */
+const PUBLIC_HEADERS = new Set(["accept", "accept-encoding", "user-agent", "if-none-match", "if-modified-since"]);
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 
 /**
  * GET a URL. Returns {status, headers: {get(name)}, buf?}. The body is read (and decompressed)
  * only for 2xx answers, up to maxBytes. Redirects are followed up to maxRedirects times, each one
- * checked again. The Authorization header is not sent to another origin.
+ * checked again. Another origin gets only the headers of PUBLIC_HEADERS.
  */
 export async function safeFetch (url, {headers = {}, maxBytes = 80 * 1024 * 1024, timeoutMs = 60_000, maxRedirects = 5} = {}) {
 	let current = new URL(url);
@@ -155,7 +157,7 @@ export async function safeFetch (url, {headers = {}, maxBytes = 80 * 1024 * 1024
 			if (hop >= maxRedirects) throw new Error("Too many redirects");
 			const next = new URL(res.location, current);
 			if (next.origin !== current.origin) {
-				for (const k of Object.keys(hdrs)) if (k.toLowerCase() === "authorization") delete hdrs[k];
+				for (const k of Object.keys(hdrs)) if (!PUBLIC_HEADERS.has(k.toLowerCase())) delete hdrs[k];
 			}
 			current = next;
 			continue;

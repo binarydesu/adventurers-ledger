@@ -29,7 +29,7 @@ The design assumes these actors:
 - The server hashes passwords with scrypt (N=2^15, r=8, p=3, 32-byte key, 16-byte random salt). Unknown user names take the same time as wrong passwords.
 - Session tokens have 256 bits of randomness. The server stores only their SHA-256 hash. Sessions expire after inactivity and after a maximum age.
 - The session cookie is `HttpOnly` and `SameSite=Strict`. With HTTPS it is also `Secure` and uses the `__Host-` prefix.
-- A password change or a disabled account ends all sessions of that account. Open live connections (party updates) of these sessions end at the same time.
+- A password change ends all other sessions of that account. A new password from an admin and a disabled account end all of them. Open live connections (party updates) of these sessions end at the same time.
 - Accounts that an admin creates get a one-time password. The user must set a new password before anything else works.
 - The server limits sign-in attempts per address and per account. Failed attempts count per account and address. A browser that signed in to the account before has a signed "device" cookie (only sent to the sign-in address). Its failed attempts count against that cookie only. So strangers who guess passwords, from one address or from many, cannot lock the owner out of the browsers that the owner already uses.
 - To create the first admin account from another computer, you need the setup token from the server log.
@@ -70,7 +70,7 @@ The design assumes these actors:
 - The data build runs in a separate process with a memory limit and time limits. If homebrew breaks the build, the server keeps the previous data, quarantines the homebrew and builds again without it. An admin can release or delete a quarantined file.
 - When several new files arrive together and the build fails, the server tests each file alone. A harmless file is not quarantined together with a bad one.
 - The data source password is write-only in the admin page. Use `FIVETOOLS_PASS_FILE` with a Docker secret to keep it out of environment variables.
-- Data source addresses cannot point to link-local, unspecified, multicast or cloud metadata addresses. The check runs on every connection after the DNS lookup, and again for every redirect. This also stops DNS rebinding. IPv4 addresses written in IPv6 form (for example `::ffff:a9fe:a9fe`) count as IPv4. The check allows private network addresses and the same machine, because a NAS in the home network is the main use case. On a redirect to another site, the server does not send the data source password.
+- Data source addresses cannot point to link-local, unspecified, multicast or cloud metadata addresses. The check runs on every connection after the DNS lookup, and again for every redirect. This also stops DNS rebinding. IPv4 addresses written in IPv6 form (for example `::ffff:a9fe:a9fe`) count as IPv4. The check allows private network addresses and the same machine, because a NAS in the home network is the main use case. The data source password and the extra request headers go only to the address of the data source, not to another address for images and not to the target of a redirect. A new address of the data source needs the password again.
 
 **Backup and restore (admin only)**
 

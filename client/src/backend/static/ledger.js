@@ -1,6 +1,7 @@
 // The Ledger without a server: the API of the server (server/api.js) runs in this browser, with documents in the
 // database of the browser. So both editions have the same rules, checks and routes. This file has no browser code, so
 // tests can run it with a database in memory.
+import {followNpc, sidekicksIn} from "../../../../server/sidekicks.js";
 import {registerApi} from "../../../../server/api.js";
 import {checkCharacterRoom} from "../../../../server/character-limit.js";
 import {HttpError, RateLimiter, Router} from "../../../../server/http.js";
@@ -280,7 +281,10 @@ export class Ledger {
 	async #restoreDmDocs (kind, list) {
 		const docs = this.store[kind.key];
 		const result = {added: 0, updated: 0, kept: 0};
-		for (const {id, data, ...times} of dmDocs(kind, list)) {
+		const found = dmDocs(kind, list);
+		if (docs.all().length + found.filter(x => !docs.get(x.id)).length > kind.max) throw new HttpError(400, "too_many", `${kind.word} limit reached (${kind.max})`);
+		const follow = kind.key === "npcs" ? followNpc(this.store, sidekicksIn({store: this.store, live: this.live})) : null;
+		for (const {id, data, ...times} of found) {
 			const [createdAt, updatedAt] = [times.createdAt, times.updatedAt].map(x => new Date(x).toISOString());
 			const old = docs.get(id);
 			if (old && old.updatedAt >= updatedAt) {
@@ -289,11 +293,12 @@ export class Ledger {
 			}
 			result[old ? "updated" : "added"]++;
 			// The next version, so that an open form does not overwrite it.
+			const tell = follow?.({ownerId: LOCAL_USER, id});
 			await docs.put({id, ownerId: LOCAL_USER, version: (old?.version || 0) + 1, createdAt, updatedAt, data});
+			await tell?.();
 		}
 		// The pages of the parties show the sidekicks, which are NPCs.
 		if (kind.key === "npcs" && result.added + result.updated) for (const p of this.store.parties.all()) this.live.publish(p.id, "party", {reload: true});
-		if (result.added && docs.all().length > kind.max) throw new HttpError(400, "too_many", `${kind.word} limit reached (${kind.max})`);
 		return result;
 	}
 

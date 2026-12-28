@@ -131,3 +131,27 @@ export function describeRoll (result) {
 	});
 	return `${segs.join("")} = ${result.total}`;
 }
+
+const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
+const whole = (v, min, max) => (Number.isSafeInteger(v) && v >= min && v <= max ? v : null);
+const MODES = ["advantage", "disadvantage"];
+
+function readPart (p) {
+	const sign = p.sign < 0 ? -1 : 1;
+	if (p.type === "const") return {type: "const", sign, value: whole(p.value, 0, 1e6) ?? 0};
+	const numbers = list => (Array.isArray(list) ? list : []).filter(n => Number.isSafeInteger(n)).slice(0, 200);
+	return {type: "dice", sign, count: whole(p.count, 0, 200) ?? 0, faces: whole(p.faces, 0, DICE_LIMITS.maxFaces) ?? 0, rolls: numbers(p.rolls), kept: numbers(p.kept), subtotal: whole(p.subtotal, -1e6, 1e6) ?? 0};
+}
+
+/** The result of `rollDice` from a file or from another browser, built again from its known fields. Null when it is none. */
+export function readRollResult (result) {
+	const total = whole(result?.total, -1e9, 1e9);
+	if (!isObj(result) || total === null) return null;
+	return {
+		expression: typeof result.expression === "string" ? result.expression.slice(0, 200) : "",
+		mode: MODES.includes(result.mode) ? result.mode : "normal",
+		total,
+		parts: (Array.isArray(result.parts) ? result.parts : []).filter(isObj).slice(0, 20).map(readPart),
+		natural: whole(result.natural, 1, 20),
+	};
+}

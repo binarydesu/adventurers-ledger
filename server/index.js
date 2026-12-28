@@ -162,6 +162,7 @@ export async function createServer (cfg = loadConfig(), {log = console.log} = {}
 			await new Promise(resolve => server.listen(cfg.port, cfg.host, resolve));
 			const addr = server.address();
 			log(`Adventurer's Ledger listening on ${cfg.tlsCertFile ? "https" : "http"}://${addr.address}:${addr.port}`);
+			for (const text of cfg.warnings || []) log(`[config] ${text}`);
 			data.init().catch(e => log(`[data] ${e.message}`));
 			return addr;
 		},

@@ -178,6 +178,13 @@ const abilityEntry = (obj, note) => {
 		note("shape");
 		return undefined;
 	}
+	/** A number from 1 to 30. Any other one would give a choice that nobody can make, or stop the page. */
+	const small = (v, field) => {
+		if (v[field] == null) return {};
+		const n = count(v[field]);
+		if (n !== Number(v[field])) note("value", v[field]);
+		return {[field]: n};
+	};
 	const abilities = v => (Array.isArray(v) ? v.map(a => ABILITY_BY_NAME.get(lc(a))).filter(Boolean) : []);
 	const out = [];
 	for (const [k, v] of Object.entries(obj)) {
@@ -186,9 +193,9 @@ const abilityEntry = (obj, note) => {
 		else if (k === "choose") {
 			const weighted = isObj(v) && isObj(v.weighted) ? v.weighted : null;
 			const from = abilities(weighted ? weighted.from : isObj(v) ? v.from : null);
-			const weights = weighted && Array.isArray(weighted.weights) ? weighted.weights.filter(n => typeof n === "number") : [];
+			const weights = weighted && Array.isArray(weighted.weights) ? weighted.weights.filter(Number.isFinite).slice(0, 30) : [];
 			if (!from.length || (weighted && !weights.length)) note("shape", "choose");
-			else out.push([k, weighted ? {...v, weighted: {...weighted, from, weights}} : {...v, from}]);
+			else out.push([k, weighted ? {...v, weighted: {...weighted, from, weights}} : {...v, from, ...small(v, "count"), ...small(v, "amount")}]);
 		} else {
 			const name = ABILITY_BY_NAME.get(lc(k));
 			if (!name) note("value", k);

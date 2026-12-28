@@ -9,12 +9,14 @@ import {CLOCK_LIMITS, parseClock} from "../../../../shared/clocks.js";
 import {cleanCrest} from "../../../../shared/crest.js";
 import {readVariants} from "../../../../shared/variants.js";
 import {parseLeveling} from "../../../../shared/leveling.js";
+import {readRollResult} from "../../../../shared/dice.js";
 import {ROLL_TEXT_MAX} from "../../../../shared/roll-table.js";
 import {copyStat} from "../../../../shared/monster-stat.js";
 import {NPC_LIMITS} from "../../../../shared/npc.js";
 import {COINS, emptyCoins, parseEntry} from "../../../../shared/treasury.js";
 
 const MARK_RE = /^[0-9a-f]{32}$/;
+const KEY_RE = /^[0-9a-f]{64}$/;
 const ROLL_KINDS = ["attack", "damage", "check", "save", "initiative", "other"];
 const HISTORY_KINDS = ["coins", "claim.coins", "split", "loot", "item.add", "item.edit", "item.remove", "claim.item", "give.item"];
 
@@ -61,6 +63,19 @@ export function readInvitedParty (p) {
 	return {name: text(p.name), ruleset: p.ruleset, sourcePolicy: readPolicy(p.sourcePolicy), variants: readVariants(p.variants)};
 }
 
+/** The version of a character at the table, or an error. */
+export function readVersion (answer) {
+	const version = whole(answer?.version, 0, Number.MAX_SAFE_INTEGER);
+	if (version === null) throw new Error("no version");
+	return version;
+}
+
+/** What names this browser at the table from now on: {user, key}, or an error. */
+export function readAccess (answer) {
+	if (!isId(answer?.user) || typeof answer.key !== "string" || !KEY_RE.test(answer.key)) throw new Error("no key");
+	return {user: answer.user, key: answer.key};
+}
+
 /** A party, or an error when it is not one. */
 export function readParty (p) {
 	if (!isObj(p) || !isId(p.id) || typeof p.name !== "string" || typeof p.dm !== "string" || !["2014", "2024"].includes(p.ruleset) || !Array.isArray(p.members)) throw new Error("not a party");
@@ -70,20 +85,12 @@ export function readParty (p) {
 	};
 }
 
-function readPart (p) {
-	const sign = p.sign < 0 ? -1 : 1;
-	if (p.type === "const") return {type: "const", sign, value: whole(p.value, 0, 1e6) ?? 0};
-	const numbers = list => (Array.isArray(list) ? list : []).filter(n => Number.isSafeInteger(n)).slice(0, 200);
-	return {type: "dice", sign, count: whole(p.count, 0, 200) ?? 0, faces: whole(p.faces, 0, 1000) ?? 0, rolls: numbers(p.rolls), kept: numbers(p.kept), subtotal: whole(p.subtotal, -1e6, 1e6) ?? 0};
-}
-
 export function readRoll (r) {
-	const total = whole(r?.result?.total, -1e9, 1e9);
-	if (!isObj(r) || !isId(r.id) || total === null) return null;
-	const {result} = r;
+	const result = readRollResult(r?.result);
+	if (!result || !isId(r.id)) return null;
 	return {
 		id: r.id, at: time(r.at), userId: text(r.userId, 64), username: text(r.username) || "?", characterId: isId(r.characterId) ? r.characterId : null, characterName: text(r.characterName), label: text(r.label), text: text(r.text, ROLL_TEXT_MAX), kind: oneOf(r.kind, ROLL_KINDS) || "other", secret: false,
-		result: {expression: text(result.expression, 200) || "", mode: oneOf(result.mode, ["advantage", "disadvantage"]) || "normal", total, parts: each(result.parts, 20, readPart), natural: whole(result.natural, 1, 20)},
+		result,
 	};
 }
 
