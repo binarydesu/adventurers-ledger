@@ -29,7 +29,7 @@ Result: The speed stays 30 feet on foot, without flying.
 1. Does `multiply` count all the time? Such an item often works only after an action. Proposal: leave `multiply` out,
    because the player can use an active effect.
 
-**Start:** `computeSpeed` (shared/engine/evaluate.js, line 1852). The line numbers are for commit `a77d2c8`.
+**Start:** `computeSpeed` (shared/engine/evaluate.js, line 1852). The line numbers are for commit `92d7946`.
 
 ## Comments
 

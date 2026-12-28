@@ -30,7 +30,7 @@ reads the text of a feature to find out what it spends.
 **Start:** `grantedRows` (`shared/engine/spell-list.js`, line 127), `castChoices` (`shared/engine/casting.js`, line 63),
 `spellResources` and `rowResources` (`shared/engine/actions.js`, line 214), and `Companions.jsx` (line 329).
 
-The line numbers are for commit `a77d2c8`.
+The line numbers are for commit `92d7946`.
 
 ## Comments
 

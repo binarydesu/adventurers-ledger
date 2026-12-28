@@ -32,7 +32,7 @@ feats above the level.
 1. Must the random character still take an epic boon at level 19? Proposal: yes.
 
 **Start:** `handleClassFeature` (shared/engine/evaluate.js, line 1137) and `chooseProgressionFeats`. The line numbers
-are for commit `a77d2c8`.
+are for commit `92d7946`.
 
 ## Comments
 

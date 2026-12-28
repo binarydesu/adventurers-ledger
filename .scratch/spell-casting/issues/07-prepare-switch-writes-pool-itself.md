@@ -29,12 +29,12 @@ and Pools. `togglePrepared` writes to `char.pools` itself. A search found no oth
 **Related:** `06-always-prepared-spell-takes-a-place.md` changes the same function.
 
 **Start:** `shared/engine/spell-list.js` (`togglePrepared`, line 234), `shared/engine/decisions.js` (`answer`) and
-`client/src/components/SpellsTab.jsx`. The line numbers are for commit `52891cd`.
+`client/src/components/SpellsTab.jsx`. The line numbers are for commit `4eedcdf`.
 
 ## Comments
 
 2026-12-23:
 
-- This ticket comes from a code review of the commits after `6717de8` up to `52891cd`.
+- This ticket comes from a code review of the commits after `f2416e8` up to `4eedcdf`.
 - The probe is not in the repository.
 - Done. `togglePrepared` is now in `decisions.js` and calls `answer`.

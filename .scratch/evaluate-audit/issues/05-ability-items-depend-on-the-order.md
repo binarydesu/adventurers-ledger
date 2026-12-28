@@ -25,7 +25,7 @@ item, with a fixed sentence form.
 - A bonus stops at the maximum that the text of the item names. It never lowers a score.
 - A bonus without a maximum in the text works as before.
 
-**Start:** `computeAbilities` (shared/engine/evaluate.js, line 1462). The line numbers are for commit `a77d2c8`.
+**Start:** `computeAbilities` (shared/engine/evaluate.js, line 1462). The line numbers are for commit `92d7946`.
 
 ## Comments
 

@@ -35,7 +35,7 @@ The names of counters:
 - The names are as above. A character with one origin for each spell sees no change.
 
 **Start:** `computeResources` (shared/engine/evaluate.js, line 2208), `actions.js` (line 217) and `casting.js` (line
-63) in `shared/engine`. Both files build the same id. The line numbers are for commit `a77d2c8`.
+63) in `shared/engine`. Both files build the same id. The line numbers are for commit `92d7946`.
 
 ## Comments
 

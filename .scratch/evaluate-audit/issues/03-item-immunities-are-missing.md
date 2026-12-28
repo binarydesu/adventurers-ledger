@@ -23,7 +23,7 @@ Result: The sheet has the resistance, but no immunity.
 - An item that is not equipped, or that needs attunement and does not have it, gives nothing.
 - The sheet, the PDF and the Foundry export show the values.
 
-**Start:** `processInventory` (shared/engine/evaluate.js, line 1444). The line numbers are for commit `a77d2c8`.
+**Start:** `processInventory` (shared/engine/evaluate.js, line 1444). The line numbers are for commit `92d7946`.
 
 ## Comments
 

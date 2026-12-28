@@ -26,7 +26,7 @@ Result: 3 slots of level 1. Correct is 4 slots of level 1 and 2 slots of level 2
 - A caster class without a table of slots in the data works as before.
 
 **Start:** `computeSpellcasting` (shared/engine/evaluate.js, line 1981) and `slotLevelOf`. The line numbers are for
-commit `a77d2c8`.
+commit `92d7946`.
 
 ## Comments
 

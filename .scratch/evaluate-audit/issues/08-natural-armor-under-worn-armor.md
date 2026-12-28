@@ -25,7 +25,7 @@ Result: Armor class 13. Without the leather armor, it is 15.
 - An effect that needs armor does not raise the natural armor.
 
 **Start:** `computeAc` (shared/engine/evaluate.js, line 1818), `parseNaturalArmor` and `NATURAL_ARMOR_TRAITS` in
-`shared/engine/curated.js`. The line numbers are for commit `a77d2c8`.
+`shared/engine/curated.js`. The line numbers are for commit `92d7946`.
 
 ## Comments
 

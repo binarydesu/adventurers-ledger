@@ -25,7 +25,7 @@ Result: Two counters with one use each. Correct is one use in total.
 - The 2024 rules work as before.
 
 **Start:** `FEATURE_RESOURCES` in `shared/engine/curated.js` (line 100) and `computeResources` in
-`shared/engine/evaluate.js`. The line numbers are for commit `a77d2c8`.
+`shared/engine/evaluate.js`. The line numbers are for commit `92d7946`.
 
 ## Comments
 

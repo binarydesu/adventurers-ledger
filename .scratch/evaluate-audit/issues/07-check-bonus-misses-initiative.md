@@ -27,7 +27,7 @@ Result: Acrobatics is +3 and initiative is +2. Correct is +3 for both.
 1. A custom modifier for "check" does not count for initiative either, only an active effect does. Is this on purpose?
    Proposal: leave it, because there is a custom modifier for initiative.
 
-**Start:** `computeSheet` (shared/engine/evaluate.js, line 1665). The line numbers are for commit `a77d2c8`.
+**Start:** `computeSheet` (shared/engine/evaluate.js, line 1665). The line numbers are for commit `92d7946`.
 
 ## Comments
 

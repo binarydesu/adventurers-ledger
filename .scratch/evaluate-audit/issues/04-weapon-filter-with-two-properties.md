@@ -31,7 +31,7 @@ fault is only in homebrew, and the ticket can wait until after the release.
 - A test in `test/realdata` checks the 2024 rogue with a rapier and a shortsword, and the 2024 monk with a shortsword.
 
 **Start:** `applyProficiencies` (shared/engine/evaluate.js, line 451), `weaponFilterOptions` and `isProficientWeapon`.
-The line numbers are for commit `a77d2c8`.
+The line numbers are for commit `92d7946`.
 
 ## Comments
 

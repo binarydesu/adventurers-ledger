@@ -25,7 +25,7 @@ main class files. So this slice gives features only a name search.
 
 ## Comments
 
-2026-11-30: The "Actions" box on the Main tab lists spells that cost a bonus action or a reaction (commits `7438741` and `0e06f3d`). It does not add the filter chips of this ticket.
+2026-11-30: The "Actions" box on the Main tab lists spells that cost a bonus action or a reaction (commits `8b06887` and `c42d09a`). It does not add the filter chips of this ticket.
 
 2026-12-23:
 

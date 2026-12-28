@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.10.1 (2026-12-28)
+
+**In short**
+
+- Safari and Firefox: repairs for the pages on a phone. These browsers are part of the automatic tests now.
+- Server edition: a backup for Docker that works, and the steps to restore it and to go back to an older version.
+- The documents say what version 1 promises.
 
 **Fixed**
 

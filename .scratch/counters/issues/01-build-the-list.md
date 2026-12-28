@@ -29,7 +29,7 @@ module gets plain values. `evaluate.js` collects these values and puts the resul
 (`shared/character.js`, line 433). Importers of `charges.js`: `packs.js`, `spell-list.js` and `evaluate.js` in
 `shared/engine`, and `shared/treasury.js`. Check `data-check.js`, `actions.js` and `Sheet.jsx` too.
 
-The line numbers are for commit `a77d2c8`.
+The line numbers are for commit `92d7946`.
 
 ## Comments
 

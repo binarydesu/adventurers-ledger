@@ -27,12 +27,12 @@ Diplomat's Pack (2014 and 2024) and the Monster Hunter's Pack.
    a bag". Proposal: no.
 
 **Start:** `CHANGELOG.md` (line 13) and `shared/engine/packs.js` (`unpackEntry`). The line number is for commit
-`52891cd`.
+`4eedcdf`.
 
 ## Comments
 
 2026-12-23:
 
-- This ticket comes from a code review of the commits after `6717de8` up to `52891cd`.
+- This ticket comes from a code review of the commits after `f2416e8` up to `4eedcdf`.
 - The probe is not in the repository.
 - Done as proposed: the changelog names the second container.

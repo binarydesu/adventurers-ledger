@@ -24,5 +24,5 @@ T3 and T5 are done, so no open ticket has a blocker.
 
 ## Code references
 
-The line numbers in the gap table of the analysis are for commit `7d8a02f`. Check the code references of a
+The line numbers in the gap table of the analysis are for commit `21882be`. Check the code references of a
 ticket before you start it.

@@ -23,7 +23,7 @@ Result: 1d10 in one hand and 1d8 in two hands.
 - A versatile die that is better than the martial arts die stays.
 - A weapon that is no monk weapon works as before.
 
-**Start:** `computeAttacks` (shared/engine/evaluate.js, line 2117). The line numbers are for commit `a77d2c8`.
+**Start:** `computeAttacks` (shared/engine/evaluate.js, line 2117). The line numbers are for commit `92d7946`.
 
 ## Comments
 

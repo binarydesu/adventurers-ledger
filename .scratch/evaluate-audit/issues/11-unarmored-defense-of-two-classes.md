@@ -23,7 +23,7 @@ Result: Armor class 16 from the barbarian. Correct is 15 from the monk.
 - Other formulas, such as natural armor, still count as candidates.
 
 **Start:** `computeAc` (shared/engine/evaluate.js, line 1810) and `AC_FORMULAS` in `shared/engine/curated.js`. The
-line numbers are for commit `a77d2c8`.
+line numbers are for commit `92d7946`.
 
 ## Comments
 

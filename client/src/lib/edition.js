@@ -13,5 +13,5 @@ export const STATIC = IN_SITE || HOSTED;
 /** The name of this edition, as in the forms on GitHub. */
 export const EDITION = HOSTED ? "hosted" : IN_SITE ? "static" : "server";
 
-/** The state of the code, such as "cfdac7e", when this build is the test page beside the real page. See test-page.js. */
+/** The state of the code, such as "837bfc4", when this build is the test page beside the real page. See test-page.js. */
 export const TEST_PAGE = (HOSTED && import.meta.env?.VITE_TEST_PAGE) || "";

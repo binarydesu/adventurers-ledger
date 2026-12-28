@@ -1,6 +1,6 @@
 # Backlog: gaps to the Foundry dnd5e character sheet
 
-State: 2026-11-30. Ledger code: commit `7d8a02f`.
+State: 2026-11-30. Ledger code: commit `21882be`.
 
 ## Summary
 
@@ -67,7 +67,7 @@ Paths in this section are relative to the dnd5e system folder.
 ## Gap table
 
 dnd5e paths are relative to the system folder. Ledger paths are relative to the repository.
-Line numbers are for commit `7d8a02f`.
+Line numbers are for commit `21882be`.
 
 | Feature | dnd5e (source) | Ledger today | Ticket |
 |---|---|---|---|

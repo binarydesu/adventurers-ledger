@@ -29,7 +29,7 @@ Result: Only the feature of level 1 is there, and there is no warning.
    has the subclass. A feature from a level before the choice of the subclass gives a warning.
 
 **Start:** `processLevels` (shared/engine/evaluate.js, line 1082) and `processSubclass`. The line numbers are for
-commit `a77d2c8`.
+commit `92d7946`.
 
 ## Comments
 

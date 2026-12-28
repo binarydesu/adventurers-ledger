@@ -25,7 +25,7 @@ items and without later levels.
 - The random character and the sheet still use one check.
 
 **Start:** `checkPrereqs` (shared/engine/evaluate.js, line 1491), `processFeatQueue` and `prereqMetBySheet`.
-`shared/engine/randomize.js` also calls `prereqMetBySheet`. The line numbers are for commit `a77d2c8`.
+`shared/engine/randomize.js` also calls `prereqMetBySheet`. The line numbers are for commit `92d7946`.
 
 ## Comments
 
