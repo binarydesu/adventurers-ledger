@@ -4,6 +4,7 @@ import {fork} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {DataLoader, fetchBrewImage, loaderConfigFromEnv} from "./data/loader.js";
 import {FLUFF_PROPS, slimFluff} from "./data/brew-images.js";
+import {RequestQueue, lendPlaces} from "./data/request-queue.js";
 import {safeJsonParse, DataError} from "./data/sanitize.js";
 import {oneLine, quoted} from "./http.js";
 import {newId} from "./store.js";
@@ -41,6 +42,8 @@ export class DataService {
 		this.building = null;
 		this.rebuildQueued = false;
 		this.loaderCfg = null;
+		this.queue = new RequestQueue();
+		this.brewQueue = new RequestQueue(); // for the pictures of homebrew, which come from other hosts
 	}
 
 	/** True when the data source is configured through environment variables (then the UI cannot change it). */
@@ -49,11 +52,12 @@ export class DataService {
 	}
 
 	async init () {
+		clearTimeout(this.nextCheck);
 		let lc = null;
 		if (this.envManaged) lc = await loaderConfigFromEnv();
 		else {
 			const ds = this.store.settings.data.dataSource;
-			if (ds?.mode === "url" && ds.url) lc = {url: ds.url, user: ds.user || undefined, pass: ds.pass || undefined, imgUrl: ds.imgUrl || undefined, refreshHours: 24};
+			if (ds?.mode === "url" && ds.url) lc = {url: ds.url, user: ds.user || undefined, pass: ds.pass || undefined, imgUrl: ds.imgUrl || undefined};
 			else if (ds?.mode === "dir" && ds.dir) lc = {dir: ds.dir};
 		}
 		if (!lc) {
@@ -62,11 +66,11 @@ export class DataService {
 			this.status = {state: "unconfigured", error: null, builtAt: null, lastRefresh: null};
 			return;
 		}
-		this.loaderCfg = {...lc, cacheDir: this.cfg.cacheDir};
+		this.loaderCfg = {...lc, cacheDir: this.cfg.cacheDir, refreshHours: this.cfg.dataRefreshHours};
 		// A new data source can have less than the old one.
 		this.lastCounts = null;
 		// The main-thread loader serves images and status; the compendium is built in a worker.
-		this.loader = new DataLoader(this.loaderCfg);
+		this.loader = new DataLoader(this.loaderCfg, this.queue);
 		await this.rebuild();
 	}
 
@@ -106,7 +110,7 @@ export class DataService {
 			ds = {mode: "dir", dir: dir.trim()};
 		} else throw new DataError("Invalid mode");
 		// Validate before saving: the source must answer with 5etools data.
-		const test = new DataLoader({...(ds.mode === "url" ? {url: ds.url, user: ds.user, pass: ds.pass, imgUrl: ds.imgUrl} : {dir: ds.dir})});
+		const test = new DataLoader({...(ds.mode === "url" ? {url: ds.url, user: ds.user, pass: ds.pass, imgUrl: ds.imgUrl} : {dir: ds.dir})}, this.queue);
 		const index = await test.loadJson("class/index.json").catch(e => {
 			throw new DataError(`Could not read 5etools data: ${e.message}.${dataSourceHint(e.message)}`);
 		});
@@ -131,9 +135,11 @@ export class DataService {
 	/**
 	 * (Re)build the compendium. Calls during a running build are merged into one follow-up build,
 	 * so changes made meanwhile (e.g. a new homebrew file) are never lost.
+	 * `revalidate` asks the source about every file. With `onlyIfChanged`, no new build follows when all files are the same.
 	 */
-	rebuild ({revalidate = false} = {}) {
+	rebuild ({revalidate = false, onlyIfChanged = false} = {}) {
 		if (!this.loaderCfg) return Promise.resolve();
+		this.buildQueued = this.buildQueued || !onlyIfChanged;
 		this.revalidateQueued = this.revalidateQueued || revalidate;
 		if (this.building) {
 			this.rebuildQueued = true;
@@ -144,23 +150,43 @@ export class DataService {
 				do {
 					this.rebuildQueued = false;
 					const rv = this.revalidateQueued;
-					this.revalidateQueued = false;
-					await this.buildOnce(rv);
+					const always = this.buildQueued;
+					this.revalidateQueued = this.buildQueued = false;
+					await this.buildOnce(rv, !always);
 				} while (this.rebuildQueued && this.loaderCfg);
 			} finally {
 				this.building = null;
+				this.planCheck();
 			}
 		})();
 		return this.building;
 	}
 
-	async buildOnce (revalidate) {
+	/** The next question to the source. It does not keep the process alive. A folder needs none. */
+	planCheck () {
+		clearTimeout(this.nextCheck);
+		if (this.closed || !this.loaderCfg?.url) return;
+		const due = this.askedAt + (this.loaderCfg.refreshHours || 24) * 3600e3;
+		this.nextCheck = setTimeout(() => this.rebuild({revalidate: true, onlyIfChanged: true}), Math.max(0, due - Date.now()));
+		this.nextCheck.unref();
+	}
+
+	/** The server stops: no new check of the source. */
+	close () {
+		this.closed = true;
+		clearTimeout(this.nextCheck);
+	}
+
+	async buildOnce (revalidate, onlyIfChanged = false) {
+		// After an error, the files on the disk can be newer than the data that the server has.
+		const job = {revalidate, onlyIfChanged: onlyIfChanged && Boolean(this.compendium) && !this.status.error};
+		this.askedAt = Date.now();
 		this.status.state = this.compendium ? "refreshing" : "loading";
 		let brews = this.activeBrews();
 		try {
 			let out;
 			try {
-				out = await this.runWorker(brews, revalidate);
+				out = await this.runWorker(brews, job);
 			} catch (e) {
 				// A failure while processing data, or a broken time/memory budget, is blamed on homebrew
 				// that has not yet been part of a successful build. Quarantine it and build without it.
@@ -173,7 +199,7 @@ export class DataService {
 					guilty = [];
 					for (const b of suspects) {
 						try {
-							await this.runWorker([...trusted, b], revalidate);
+							await this.runWorker([...trusted, b], job);
 						} catch (e2) {
 							if (!(e2.resource || e2.phase === "process")) throw e2;
 							guilty.push(b);
@@ -183,9 +209,14 @@ export class DataService {
 				}
 				await this.quarantine(guilty, e.message);
 				brews = brews.filter(b => !guilty.includes(b));
-				out = await this.runWorker(brews, revalidate);
+				out = await this.runWorker(brews, job);
 			}
+			if (out.askedAt) this.askedAt = out.askedAt;
 			const r = out.result;
+			if (!r) {
+				this.status = {...this.status, state: "ready", lastRefresh: new Date().toISOString()};
+				return;
+			}
 			const lost = lostLists(this.lastCounts, r.officialCounts);
 			if (lost.length) throw new DataError(`The new 5etools data has far fewer entries than before (${lost.join(", ")}). Its format has probably changed. The server keeps the data from before. To use the new data, start the server again.`);
 			this.lastCounts = r.officialCounts;
@@ -207,7 +238,7 @@ export class DataService {
 	}
 
 	/** Run one build in a child process with a time and memory budget. */
-	runWorker (brews, revalidate) {
+	runWorker (brews, {revalidate, onlyIfChanged}) {
 		return new Promise((resolve, reject) => {
 			const child = fork(fileURLToPath(new URL("./data/build-process.js", import.meta.url)), [], {
 				// Explicit flags: never inherit --watch, inspector or test flags from the server process.
@@ -215,6 +246,7 @@ export class DataService {
 				serialization: "advanced",
 				stdio: ["ignore", "inherit", "inherit", "ipc"],
 			});
+			lendPlaces(this.queue, child);
 			let phase = "load";
 			let settled = false;
 			let timer = null;
@@ -245,7 +277,7 @@ export class DataService {
 			});
 			child.on("error", e => finish(fail(`Data build could not run: ${e?.message}`, {resource: true})));
 			child.on("exit", (code, signal) => finish(fail(code === 134 || signal === "SIGABRT" || signal === "SIGTRAP" ? "Data build ran out of memory" : `Data build stopped unexpectedly (${signal || `exit code ${code}`})`, {resource: true})));
-			child.send({loaderCfg: this.loaderCfg, revalidate, contentPolicy: this.store.settings.data.contentPolicy || null, imageHosts: this.cfg.homebrewHosts || [], brews: brews.map(b => ({id: b.id, name: b.name, data: b.data}))});
+			child.send({loaderCfg: this.loaderCfg, revalidate, onlyIfChanged, contentPolicy: this.store.settings.data.contentPolicy || null, imageHosts: this.cfg.homebrewHosts || [], brews: brews.map(b => ({id: b.id, name: b.name, data: b.data}))});
 		});
 	}
 
@@ -331,7 +363,7 @@ export class DataService {
 	/** A picture of the data source, or a picture that a homebrew file names. */
 	loadImage (imgPath) {
 		const url = this.compendium?.imageUrls?.get(imgPath);
-		return url ? fetchBrewImage(url) : this.loader.loadImage(imgPath);
+		return url ? this.brewQueue.run(() => fetchBrewImage(url)) : this.loader.loadImage(imgPath);
 	}
 
 	getMonster (key) {

@@ -1,6 +1,6 @@
 # A late save brings a deleted party back (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -22,3 +22,8 @@ reading. The other route files read the document again after the body.
 - A test deletes the party while the body of the request is on its way. The answer is 404, and the party does not come
   back.
 - The test covers one route of each file.
+
+## Comments
+
+2026-12-28: Done. Every route with a body reads the party or the character again after it. A test deletes the document
+while the body is on its way.

@@ -68,9 +68,10 @@ export function registerNotes (router, {store, live, getParty, limit}) {
 	});
 
 	router.add("POST", "/api/parties/:id/notes", async ctx => {
-		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		getParty(ctx, ctx.params.id, {dm: true}); // reject early
 		limit(`partynotes:${ctx.user.id}`, 240, 60e3);
 		const fields = readFields(await readJson(ctx.req, NOTE_LIMITS.bodyBytes), "note");
+		const {party} = getParty(ctx, ctx.params.id, {dm: true}); // it can be gone while the body arrived
 		checkTotal(party, fields);
 		const now = new Date().toISOString();
 		const note = {id: newId(), ...fields, createdAt: now, updatedAt: now};
@@ -81,10 +82,11 @@ export function registerNotes (router, {store, live, getParty, limit}) {
 	});
 
 	router.add("PUT", "/api/parties/:id/notes/:noteId", async ctx => {
-		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		findNote(getParty(ctx, ctx.params.id, {dm: true}).party, ctx.params.noteId); // reject early
 		limit(`partynotes:${ctx.user.id}`, 240, 60e3);
-		const old = findNote(party, ctx.params.noteId);
 		const fields = readFields(await readJson(ctx.req, NOTE_LIMITS.bodyBytes), "note");
+		const {party} = getParty(ctx, ctx.params.id, {dm: true}); // it can be gone while the body arrived
+		const old = findNote(party, ctx.params.noteId);
 		checkTotal(party, fields, old.id);
 		const note = {id: old.id, ...fields, createdAt: old.createdAt, updatedAt: new Date().toISOString()};
 		party.notes = notesOf(party).map(n => (n.id === old.id ? note : n));

@@ -41,7 +41,7 @@ export function rollAbilityScores (rand = cryptoRandInt) {
 /** Abilities in the order a class wants them. */
 export function classAbilityPriority (cls) {
 	const out = [];
-	if (Array.isArray(cls?.primaryAbility)) for (const alt of cls.primaryAbility.slice(0, 1)) for (const [ab, v] of Object.entries(alt)) if (v === true) out.push(ab);
+	if (Array.isArray(cls?.primaryAbility)) for (const alt of cls.primaryAbility.slice(0, 1)) for (const [ab, v] of Object.entries(alt)) if (v === true && ABILITIES.includes(ab)) out.push(ab);
 	for (const ab of PRIMARY_2014[lc(cls?.name)] || []) if (!out.includes(ab)) out.push(ab);
 	if (cls?.spellcastingAbility && !out.includes(cls.spellcastingAbility)) out.push(cls.spellcastingAbility);
 	for (const ab of ["con", "dex", "wis", "str", "cha", "int"]) if (!out.includes(ab)) out.push(ab);

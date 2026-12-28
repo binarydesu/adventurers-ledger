@@ -114,6 +114,8 @@ export function registerApi (router, deps) {
 		if (party.members.some(m => m.userId === user.id)) return "member";
 		return null;
 	};
+	// A route with a body calls `getParty` or `getChar` twice: to reject early, and again after the body. The document can
+	// have changed or be gone by then, and a save would bring it back.
 	const getParty = (ctx, id, {dm = false} = {}) => {
 		const user = requireUser(ctx);
 		const party = store.parties.get(id);
@@ -584,8 +586,9 @@ export function registerApi (router, deps) {
 	router.add("PUT", "/api/characters/:id", async ctx => {
 		const user = requireUser(ctx);
 		limit(`charwrite:${user.id}`, 60, 60e3);
-		const {doc} = getChar(ctx, ctx.params.id, "write");
+		getChar(ctx, ctx.params.id, "write"); // reject early
 		const body = await readJson(ctx.req, CHAR_MAX_BYTES);
+		const {doc} = getChar(ctx, ctx.params.id, "write");
 		if (body.version !== doc.version) throw new HttpError(409, "conflict", "The character was changed elsewhere - reload to get the latest version");
 		const dataDoc = validateCharacter(body.data);
 		checkRuleset(doc, dataDoc);
@@ -604,8 +607,9 @@ export function registerApi (router, deps) {
 	router.add("PATCH", "/api/characters/:id/state", async ctx => {
 		const user = requireUser(ctx);
 		limit(`charstate:${user.id}`, 240, 60e3);
-		const {doc} = getChar(ctx, ctx.params.id, "state");
+		getChar(ctx, ctx.params.id, "state"); // reject early
 		const body = await readJson(ctx.req, 64 * 1024);
+		const {doc} = getChar(ctx, ctx.params.id, "state");
 		// This old route does not know the experience points.
 		setData(doc, {...doc.data, state: keepXp(validateState(body.state, doc.data), doc)});
 		if (body.summary) doc.summary = validateSummary(body.summary);
@@ -744,9 +748,10 @@ export function registerApi (router, deps) {
 	});
 
 	router.add("PUT", "/api/parties/:id", async ctx => {
-		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		getParty(ctx, ctx.params.id, {dm: true}); // reject early
 		limit(`partywrite:${ctx.user.id}`, 120, 60e3);
 		const body = await readJson(ctx.req);
+		const {party} = getParty(ctx, ctx.params.id, {dm: true});
 		if (body.playersAddItems != null && typeof body.playersAddItems !== "boolean") throw new HttpError(400, "invalid", "playersAddItems must be true or false");
 		if (body.variants !== undefined && !areVariants(body.variants)) throw new HttpError(400, "invalid", "Unknown variant of the rules");
 		if (body.name != null) party.name = strField(body.name, 80, "name", {required: true});
@@ -839,27 +844,25 @@ export function registerApi (router, deps) {
 		if (party.members.length >= 12) throw new HttpError(400, "invalid", "Party is full (12)");
 		if (!party.members.some(m => m.characterId === doc.id)) party.members.push({userId: user.id, characterId: doc.id, joinedAt: new Date().toISOString(), ...(isLocked(party.leveling) ? {level: Math.max(1, doc.data.levels.length)} : {})});
 		doc.partyId = party.id;
-		await store.characters.put(doc);
-		await store.parties.put(party);
+		await Promise.all([store.characters.put(doc), store.parties.put(party)]);
 		live.publish(party.id, "party", {reload: true});
 		sendJson(ctx.res, 200, {party: partyView(party, partyRole(party, user), user)});
 	});
 
 	router.add("POST", "/api/parties/:id/leave", async ctx => {
-		const {party, role} = getParty(ctx, ctx.params.id);
+		getParty(ctx, ctx.params.id); // reject early
 		limit(`partywrite:${ctx.user.id}`, 120, 60e3);
 		const body = await readJson(ctx.req);
+		const {party, role} = getParty(ctx, ctx.params.id);
 		const member = party.members.find(m => m.characterId === body.characterId);
 		if (!member) throw new HttpError(404, "not_found", "Character not in party");
 		if (role !== "dm" && member.userId !== ctx.user.id) throw new HttpError(403, "forbidden", "Not allowed");
 		party.members = party.members.filter(m => m !== member);
 		endShares(party, member.userId);
 		const c = store.characters.get(member.characterId);
-		if (c) {
-			c.partyId = null;
-			await store.characters.put(c);
-		}
-		await store.parties.put(party);
+		if (c) c.partyId = null;
+		// Both at once: a party that somebody deletes during the first save must not come back.
+		await Promise.all([c ? store.characters.put(c) : null, store.parties.put(party)]);
 		afterMember(party, member.userId);
 		live.publish(party.id, "party", {reload: true});
 		sendJson(ctx.res, 200, {ok: true});
@@ -867,9 +870,10 @@ export function registerApi (router, deps) {
 
 	// The DM asks the group for a rest, or says that it levels up. The sheets only show it: each player confirms.
 	router.add("POST", "/api/parties/:id/signal", async ctx => {
-		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		getParty(ctx, ctx.params.id, {dm: true}); // reject early
 		limit(`signal:${ctx.user.id}`, 20, 60e3);
 		const body = await readJson(ctx.req, 1024);
+		const {party} = getParty(ctx, ctx.params.id, {dm: true});
 		if (!["short", "long", "level"].includes(body.kind)) throw new HttpError(400, "invalid", "kind must be short, long or level");
 		party.signal = {id: newId(), kind: body.kind, at: new Date().toISOString()};
 		await store.parties.put(party);
@@ -880,9 +884,10 @@ export function registerApi (router, deps) {
 	// The level that the DM releases for some members. The level that a character has is the lowest, so this also takes
 	// a level back that the player did not use yet.
 	router.add("POST", "/api/parties/:id/levels", async ctx => {
-		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		getParty(ctx, ctx.params.id, {dm: true}); // reject early
 		limit(`levels:${ctx.user.id}`, 60, 60e3);
 		const body = await readJson(ctx.req, 4096);
+		const {party} = getParty(ctx, ctx.params.id, {dm: true});
 		if (!isLocked(party.leveling)) throw new HttpError(400, "invalid", "The players of this party gain levels freely");
 		for (const [member, n] of perMember(party, body.levels, 1, 20)) member.level = Math.max(levelOf(member), n);
 		await store.parties.put(party);
@@ -892,9 +897,10 @@ export function registerApi (router, deps) {
 
 	// Experience points that the DM gives to some members, or takes from them.
 	router.add("POST", "/api/parties/:id/xp", async ctx => {
-		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		getParty(ctx, ctx.params.id, {dm: true}); // reject early
 		limit(`xp:${ctx.user.id}`, 60, 60e3);
 		const body = await readJson(ctx.req, 4096);
+		const {party} = getParty(ctx, ctx.params.id, {dm: true});
 		for (const [member, n] of perMember(party, body.awards, -MAX_XP, MAX_XP)) {
 			const doc = store.characters.get(member.characterId);
 			if (!doc) continue;
@@ -922,9 +928,10 @@ export function registerApi (router, deps) {
 	});
 
 	router.add("POST", "/api/parties/:id/rolls", async ctx => {
-		const {party, role} = getParty(ctx, ctx.params.id);
+		getParty(ctx, ctx.params.id); // reject early
 		limit(`roll:${ctx.user.id}`, 60, 60e3);
 		const body = await readJson(ctx.req, 200 * 1024); // a roll on a table comes with all its lines
+		const {party, role} = getParty(ctx, ctx.params.id);
 		let characterName = null;
 		if (body.characterId) {
 			const m = party.members.find(x => x.characterId === body.characterId && (x.userId === ctx.user.id || role === "dm"));
@@ -1045,9 +1052,10 @@ export function registerApi (router, deps) {
 	});
 
 	router.add("PUT", "/api/parties/:id/initiative", async ctx => {
-		const {party} = getParty(ctx, ctx.params.id, {dm: true});
+		getParty(ctx, ctx.params.id, {dm: true}); // reject early
 		limit(`init:${ctx.user.id}`, 240, 60e3);
 		const body = await readJson(ctx.req, 128 * 1024);
+		const {party} = getParty(ctx, ctx.params.id, {dm: true});
 		// Another writer was faster, for example a player who sent a roll. The client puts its changes on top and sends again.
 		if (body.version !== undefined && body.version !== (party.initiative.version || 0)) return sendJson(ctx.res, 200, {initiative: sidekicks.initiative.current(party), stale: true});
 		party.initiative = validateInitiative(body.initiative, party);
@@ -1058,9 +1066,10 @@ export function registerApi (router, deps) {
 	});
 
 	router.add("POST", "/api/parties/:id/initiative/submit", async ctx => {
-		const {party} = getParty(ctx, ctx.params.id);
+		getParty(ctx, ctx.params.id); // reject early
 		limit(`init:${ctx.user.id}`, 240, 60e3);
 		const body = await readJson(ctx.req, 4096);
+		const {party} = getParty(ctx, ctx.params.id);
 		const value = readInit(body.value);
 		// A player also sends the value of a sidekick that the DM shares.
 		const forSidekick = body.sidekickId != null;

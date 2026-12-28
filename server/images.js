@@ -13,7 +13,6 @@ export class ImageCache {
 		this.loaderRef = loaderRef; // () => DataService
 		this.inflight = new Map();
 		this.missing = new Map(); // path -> timestamp of last failure (negative cache)
-		this.upstreamActive = 0;
 	}
 
 	async init () {
@@ -43,8 +42,6 @@ export class ImageCache {
 	}
 
 	async fetchAndStore (imgPath, file) {
-		if (this.upstreamActive >= 4) await new Promise(r => setTimeout(r, 250));
-		this.upstreamActive++;
 		try {
 			const {buf, type} = await this.loaderRef().loadImage(imgPath);
 			await fs.mkdir(path.dirname(file), {recursive: true, mode: 0o700});
@@ -56,8 +53,6 @@ export class ImageCache {
 			this.missing.set(imgPath, Date.now());
 			if (this.missing.size > 5000) this.missing.clear();
 			return null;
-		} finally {
-			this.upstreamActive--;
 		}
 	}
 

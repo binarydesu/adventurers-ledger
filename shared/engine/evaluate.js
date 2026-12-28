@@ -987,29 +987,26 @@ export class Evaluation {
 	 * "source=EGW;!XGE" or "level=1|components & miscellaneous=ritual". An empty filter matches every spell.
 	 */
 	spellChoiceOptions (filterStr) {
-		const f = {};
-		for (const part of String(filterStr).split("|")) {
-			const ix = part.indexOf("=");
-			if (ix < 1) continue;
-			f[lc(part.slice(0, ix)).trim()] = part.slice(ix + 1).split(";").map(x => lc(x).trim()).filter(Boolean);
-		}
-		const srcYes = (f.source || []).filter(x => !x.startsWith("!"));
-		const srcNo = (f.source || []).filter(x => x.startsWith("!")).map(x => x.slice(1));
-		const misc = f["components & miscellaneous"] || [];
+		const filter = readFilter(filterStr);
+		const [levels, schools, classes] = ["level", "school", "class"].map(k => filter.get(k));
+		const sources = filter.get("source") || [];
+		const srcYes = sources.filter(x => !x.startsWith("!"));
+		const srcNo = sources.filter(x => x.startsWith("!")).map(x => x.slice(1));
+		const misc = filter.get("components & miscellaneous") || [];
 		const out = [];
 		for (const sp of this.idx.spells.values()) {
 			if (!this.allowSource(sp.source)) continue;
 			if (!this.spellFits(sp)) continue;
-			if (f.level && !f.level.includes(String(sp.level))) continue;
-			if (f.school && !f.school.includes(lc(sp.school))) continue;
+			if (levels && !levels.includes(String(sp.level))) continue;
+			if (schools && !schools.includes(lc(sp.school))) continue;
 			if (srcYes.length && !srcYes.includes(lc(sp.source))) continue;
 			if (srcNo.includes(lc(sp.source))) continue;
 			if (misc.includes("ritual") && !sp.meta?.ritual) continue;
 			if (misc.includes("concentration") && !(sp.duration || []).some(d => d?.concentration)) continue;
-			if (f.class) {
+			if (classes) {
 				const keys = (sp._classes || []).concat(sp._classVariants || []);
 				const coreSrc = this.ruleset === "2024" ? "xphb" : "phb";
-				const ok = f.class.some(c => (this.idx.classes.has(`${c}|${coreSrc}`) ? keys.includes(`${c}|${coreSrc}`) : keys.some(k => k.startsWith(`${c}|`))));
+				const ok = classes.some(c => (this.idx.classes.has(`${c}|${coreSrc}`) ? keys.includes(`${c}|${coreSrc}`) : keys.some(k => k.startsWith(`${c}|`))));
 				if (!ok) continue;
 			}
 			out.push({value: entKey(sp.name, sp.source), label: sp.name, source: sp.source, entity: {kind: "spell", key: entKey(sp.name, sp.source)}});
@@ -3010,16 +3007,22 @@ const PROF_WORDS = new Map([
 const WEAPON_PROPERTIES = new Map([["A", "ammunition"], ["AF", "ammunition"], ["BF", "burst fire"], ["F", "finesse"], ["H", "heavy"], ["L", "light"], ["LD", "loading"],
 	["R", "reach"], ["RLD", "reload"], ["S", "special"], ["T", "thrown"], ["2H", "two-handed"], ["V", "versatile"]]);
 
+/** The parts of a 5etools filter such as "level=1|school=E;D": each name with its values, in lower case. */
+function readFilter (text) {
+	const parts = new Map(); // The names come from data.
+	for (const part of (typeof text === "string" ? text : "").split("|")) {
+		const ix = part.indexOf("=");
+		if (ix > 0) parts.set(lc(part.slice(0, ix)).trim(), part.slice(ix + 1).split(";").map(x => lc(x).trim()).filter(Boolean));
+	}
+	return parts;
+}
+
 /**
  * Reads a 5etools weapon filter such as "type=simple weapon;martial weapon|property=finesse;!heavy". `ranges` has "melee"
  * or "ranged", and `without` has the properties with "!" (not).
  */
 function readWeaponFilter (text) {
-	const parts = new Map(); // The keys come from data.
-	for (const part of (typeof text === "string" ? text : "").split("|")) {
-		const [k, v] = part.split("=");
-		if (k && v) parts.set(lc(k).trim(), v.split(";").map(x => lc(x).trim()).filter(Boolean));
-	}
+	const parts = readFilter(text);
 	const types = parts.get("type") || [];
 	const categories = types.map(t => (/martial/.test(t) ? "martial" : /simple/.test(t) ? "simple" : null)).filter(Boolean);
 	const ranges = ["melee", "ranged"].filter(r => types.includes(`${r} weapon`));

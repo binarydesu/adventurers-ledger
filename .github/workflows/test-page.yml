@@ -33,16 +33,21 @@ jobs:
       LEGAL_ADDRESS: ${{ secrets.LEGAL_ADDRESS }}
       LEGAL_EMAIL: ${{ secrets.LEGAL_EMAIL }}
     steps:
-      # Only a push to main puts the real page online. A pull request from a fork can have a branch "main" too.
+      # A push to main puts the real page online, and so does a run by hand on main. A pull request from a fork can have a
+      # branch "main" too, so its runs do not count.
       - name: Find the commit of the real page
         id: real
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Start this workflow on the branch main"; exit 1; }
-          runs="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=1"
-          [ "$(gh api "$runs" --jq '.workflow_runs[0].status')" = completed ] || { echo "::error::The workflow CI runs on main. Start again when it is done"; exit 1; }
-          sha=$(gh api "$runs&status=success" --jq '.workflow_runs[0].head_sha')
+          newest() {
+            for event in push workflow_dispatch; do
+              gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=$event&per_page=1$1" --jq '.workflow_runs[]'
+            done | jq -rs "max_by(.created_at)$2"
+          }
+          [ "$(newest "" .status)" = completed ] || { echo "::error::The workflow CI runs on main. Start again when it is done"; exit 1; }
+          sha=$(newest "&status=success" .head_sha)
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No good run of CI on main"; exit 1; }
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7

@@ -15,6 +15,11 @@
 - A rest gives the right hit points when an effect on the maximum ends with it.
 - Data check: a class without a real hit die gets a note, and its hit points are not wrong any more.
 - Level up with the 2024 rules: a rune knight can replace a rune.
+- Server edition: two registrations at the same time cannot get the same name.
+- Server edition: a late save does not bring a deleted party or character back.
+- A cookie or a homebrew text with a name such as `constructor` stops nothing any more.
+- Server edition: the server sends at most four requests at the same time to the data source, as the README says.
+- Server edition: a running server asks the data source for changes once a day (`DATA_REFRESH_HOURS`), also for a source from the admin page.
 
 **Security**
 
@@ -24,6 +29,8 @@
 - Server edition: the server ignores a `REGISTRATION_CODE` with fewer than 8 characters. Then nobody can register with the code.
 
 **Development**
+
+- The test page never puts an older version of the real page online.
 
 ## 0.10.1 (2026-12-28)
 

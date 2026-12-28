@@ -1,6 +1,6 @@
 # Names such as "constructor" on plain objects (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -26,3 +26,7 @@ frozen. Three places do it:
 **Accept when:**
 
 - A unit test for each place uses the name `constructor` with a frozen prototype.
+
+## Comments
+
+2026-12-28: Done. One parser reads both filter texts.

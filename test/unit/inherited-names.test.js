@@ -4,9 +4,9 @@ import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers.mjs";
 import {buildCounters} from "../../shared/engine/counters.js";
-import {classAbilityPriority} from "../../shared/engine/randomize.js";
+import {assignArray, classAbilityPriority} from "../../shared/engine/randomize.js";
 import {damageTypeName} from "../../shared/engine/items.js";
-import {evaluate} from "../../shared/engine/evaluate.js";
+import {evaluate, Evaluation} from "../../shared/engine/evaluate.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {newCharacter} from "../../shared/character.js";
 
@@ -44,6 +44,10 @@ test("features with an inherited name change no attack", () => {
 test("a class with an inherited name has the usual order of abilities", () => {
 	for (const name of NAMES) assert.deepEqual(classAbilityPriority({name}), classAbilityPriority({name: "Other"}), name);
 	assert.deepEqual(classAbilityPriority({name: "Monk"}).slice(0, 2), ["dex", "wis"]);
+	Object.freeze(Object.prototype); // as the server does
+	const odd = {name: "Monk", primaryAbility: [{constructor: true, luck: true, wis: true}]};
+	assert.deepEqual(classAbilityPriority(odd).slice(0, 2), ["wis", "dex"]);
+	assert.equal(assignArray([15, 14, 13, 12, 10, 8], classAbilityPriority(odd)).wis, 15);
 });
 
 test("a kind of damage with an inherited name is only its name", () => {
@@ -68,4 +72,16 @@ test("the choice of a size with an inherited name has a text", () => {
 	species({size: ["S", "constructor"]})(data);
 	const {choices} = evaluate({...newCharacter({ruleset: "2024", name: "A"}), ...oddling}, createIndex(data));
 	assert.deepEqual(choices.find(c => c.id === "species:size").options.map(o => o.label), ["Small", "constructor"]);
+});
+
+test("a filter for spells with an inherited name reads its other parts", () => {
+	Object.freeze(Object.prototype); // as the server does
+	const spells = choose => {
+		const data = JSON.parse(bundle);
+		data.feat.push({name: "Odd Magic", source: "TST", category: "O", entries: [], additionalSpells: [{known: {_: [{choose}]}}]});
+		const idx = createIndex(data);
+		return new Evaluation({...newCharacter({ruleset: "2024", name: "A"})}, idx).spellChoiceOptions(choose).map(o => o.value);
+	};
+	assert.ok(spells("level=0").length);
+	assert.deepEqual(spells("constructor=1|toString=2|level=0"), spells("level=0"));
 });

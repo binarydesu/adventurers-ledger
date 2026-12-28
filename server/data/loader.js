@@ -7,6 +7,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {safeJsonParse, DataError} from "./sanitize.js";
 import {safeFetch} from "./net-guard.js";
+import {RequestQueue} from "./request-queue.js";
 import {IMAGE_PATH_RE} from "../../shared/util.js";
 
 const FILE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.json$/;
@@ -50,7 +51,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
  * FIVETOOLS_DIR | FIVETOOLS_URL (+ FIVETOOLS_USER, FIVETOOLS_PASS | FIVETOOLS_PASS_FILE, FIVETOOLS_HEADERS_FILE, FIVETOOLS_IMG_URL)
  */
 export async function loaderConfigFromEnv (env = process.env) {
-	const cfg = {refreshHours: Number(env.DATA_REFRESH_HOURS || 24)};
+	const cfg = {};
 	if (env.FIVETOOLS_DIR) cfg.dir = env.FIVETOOLS_DIR;
 	if (env.FIVETOOLS_URL) {
 		const u = new URL(env.FIVETOOLS_URL);
@@ -79,10 +80,16 @@ export async function loaderConfigFromEnv (env = process.env) {
 export class DataLoader {
 	/**
 	 * @param {{dir?: string, url?: string, user?: string, pass?: string, headers?: object, imgUrl?: string, cacheDir?: string, refreshHours?: number}} cfg
+	 * @param {RequestQueue} [queue] what limits the requests to the source, together with other loaders
 	 */
-	constructor (cfg) {
+	constructor (cfg, queue = new RequestQueue()) {
 		this.cfg = cfg;
+		this.queue = queue;
 		this.stats = {network: 0, notModified: 0, cacheHits: 0, errors: 0};
+		/** How many files came with another text than the copy on the disk, or without a copy. */
+		this.changed = 0;
+		/** When the source was asked about the oldest file that came from the cache without a question. */
+		this.askedAt = null;
 		if (cfg.dir) {
 			this.mode = "dir";
 		} else if (cfg.url) {
@@ -143,7 +150,12 @@ export class DataLoader {
 		for (const name of await fs.readdir(root).catch(() => [])) if (name !== own) await fs.rm(path.join(root, name), {recursive: true, force: true}).catch(() => {});
 	}
 
-	async _fetchWithRetry (url, init, {maxBytes}) {
+	/** A request that waits because the source is busy keeps its place in the queue. */
+	_fetchWithRetry (url, init, limits) {
+		return this.queue.run(() => this._fetchNow(url, init, limits));
+	}
+
+	async _fetchNow (url, init, {maxBytes}) {
 		let attempt = 0;
 		for (;;) {
 			// safeFetch checks every connection (and redirect) against link-local and metadata addresses.
@@ -184,6 +196,7 @@ export class DataLoader {
 				try {
 					const text = await fs.readFile(cache.body, "utf8");
 					this.stats.cacheHits++;
+					this.askedAt = Math.min(this.askedAt ?? meta.checkedAt, meta.checkedAt);
 					return text;
 				} catch { meta = null; }
 			}
@@ -201,6 +214,7 @@ export class DataLoader {
 			}
 			this.stats.network++;
 			const text = res.buf.toString("utf8");
+			if (!cache || text !== await fs.readFile(cache.body, "utf8").catch(() => null)) this.changed++;
 			if (cache) {
 				await fs.mkdir(path.dirname(cache.body), {recursive: true});
 				await fs.writeFile(cache.body, text);

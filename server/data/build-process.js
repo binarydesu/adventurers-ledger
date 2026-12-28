@@ -6,6 +6,7 @@
 
 import {DataLoader} from "./loader.js";
 import {buildCompendium} from "./compendium.js";
+import {RemoteQueue} from "./request-queue.js";
 
 // Defence in depth against prototype pollution while processing data.
 Object.freeze(Object.prototype);
@@ -16,21 +17,27 @@ if (typeof process.send !== "function") {
 }
 process.on("disconnect", () => process.exit(1));
 
+/** Stops a build that would give the same data again. */
+class Unchanged extends Error {}
+
+const queue = new RemoteQueue(process);
+
 function send (msg) {
 	return new Promise(resolve => process.send(msg, () => resolve()));
 }
 
 process.once("message", async job => {
-	const {loaderCfg, revalidate, brews, contentPolicy, imageHosts} = job || {};
+	const {loaderCfg, revalidate, onlyIfChanged, brews, contentPolicy, imageHosts} = job || {};
 	let phase = "load";
 	let loader = null;
 	try {
-		loader = new DataLoader(loaderCfg);
+		loader = new DataLoader(loaderCfg, queue);
 		loader.forceRevalidate = Boolean(revalidate);
 		const c = await buildCompendium(loader, Array.isArray(brews) ? brews : [], message => process.send({type: "log", message}), {
 			contentPolicy,
 			imageHosts,
 			onPhase: p => {
+				if (p === "process" && onlyIfChanged && !loader.changed) throw new Unchanged();
 				phase = p;
 				process.send({type: "phase", phase: p});
 			},
@@ -40,10 +47,12 @@ process.once("message", async job => {
 		await send({
 			type: "done",
 			stats: loader.stats,
+			askedAt: loader.askedAt,
 			result: {json: c.json, gzip: c.gzip, etag: c.etag, sources: c.sources, monsterIndex: c.monsterIndex, monsterStats: c.monsterStats, monsterList: c.monsterList, gameTables: c.gameTables, imagePaths: c.imagePaths, imageUrls: c.imageUrls, warnings: c.warnings, report: c.report, officialCounts: c.officialCounts, counts},
 		});
 	} catch (e) {
-		await send({type: "error", phase, message: String(e?.message || e).slice(0, 500), stats: loader?.stats || null});
+		if (e instanceof Unchanged) await send({type: "done", stats: loader.stats, result: null});
+		else await send({type: "error", phase, message: String(e?.message || e).slice(0, 500), stats: loader?.stats || null});
 	}
 	process.disconnect();
 });

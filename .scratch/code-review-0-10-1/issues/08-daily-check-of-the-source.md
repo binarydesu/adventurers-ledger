@@ -1,6 +1,6 @@
 # The server does not ask the source once a day (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -23,3 +23,8 @@ uses 24 hours.
 
 - A test with a short interval sees conditional requests while the server runs, and a new build after a change.
 - Without a change, there is no new build.
+
+## Comments
+
+2026-12-28: Done. A timer asks when the oldest file is due. The build process stops before the build when no file has
+another text.

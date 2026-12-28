@@ -1,6 +1,6 @@
 # Two registrations at the same time get the same name (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -19,3 +19,7 @@ registrations of one name at the same time both get 201.
 
 - A test sends two registrations of one name at the same time. One gets 201 and the other one the error for a used
   name.
+
+## Comments
+
+2026-12-28: Done. The name is checked again after the hash.

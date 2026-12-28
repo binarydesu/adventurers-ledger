@@ -1,6 +1,6 @@
 # The test page can bring back an older main page (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -19,3 +19,7 @@ older real page back.
 **Accept when:**
 
 - The step takes the newest good run of both events. A dry run of the command shows it.
+
+## Comments
+
+2026-12-28: Done. A dry run of the new command found the newest good run of both events.

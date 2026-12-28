@@ -39,6 +39,8 @@ export function loadConfig (env = process.env) {
 		warnings: env.REGISTRATION_CODE && env.REGISTRATION_CODE.length < MIN_CODE ? [`REGISTRATION_CODE is shorter than ${MIN_CODE} characters, so nobody can register with it`] : [],
 		imgCacheMaxMb: num(env.IMG_CACHE_MAX_MB, 1024, 16, 1024 * 64),
 		fivetoolsPublicUrl: env.FIVETOOLS_PUBLIC_URL || null,
+		// A timer takes 24 days at most.
+		dataRefreshHours: num(env.DATA_REFRESH_HOURS || 24, 24, 0.25, 24 * 24),
 		logRequests: bool(env.LOG_REQUESTS, true),
 		maxHomebrewMb: num(env.MAX_HOMEBREW_MB, 8, 1, 64),
 		// Budget of the data build worker (protects the server from hostile or broken homebrew).

@@ -173,6 +173,7 @@ export async function createServer (cfg = loadConfig(), {log = console.log} = {}
 				const closed = new Promise(resolve => server.close(resolve));
 				// The live stream of an open page never ends by itself.
 				live.closeAll();
+				data.close();
 				server.closeIdleConnections?.();
 				// A running request gets some seconds. Then its connection is cut.
 				const cut = setTimeout(() => server.closeAllConnections?.(), grace);

@@ -88,7 +88,10 @@ export class Auth {
 		validateUsername(username);
 		validatePassword(password);
 		if (this.findUserByName(username)) throw new HttpError(409, "username_taken", "Username already taken");
-		const user = {id: newId(), username, role, passHash: await hashPassword(password), createdAt: new Date().toISOString(), mustChangePassword};
+		const passHash = await hashPassword(password);
+		// Somebody else can have taken the name during the work on the hash.
+		if (this.findUserByName(username)) throw new HttpError(409, "username_taken", "Username already taken");
+		const user = {id: newId(), username, role, passHash, createdAt: new Date().toISOString(), mustChangePassword};
 		this.users.push(user);
 		await this.store.users.save();
 		return user;

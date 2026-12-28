@@ -93,7 +93,7 @@ export function assertSameOrigin (req, cfg) {
 // --- Cookies -----------------------------------------------------------------------------------
 
 export function parseCookies (req) {
-	const out = {};
+	const out = Object.create(null); // The names come from the browser.
 	for (const part of String(req.headers.cookie || "").split(";")) {
 		const ix = part.indexOf("=");
 		if (ix < 0) continue;

@@ -1,6 +1,6 @@
 # More than four requests to the source at the same time (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -19,3 +19,8 @@
 **Accept when:**
 
 - A test counts the open requests of a first load and of 40 pictures. There are never more than four.
+
+## Comments
+
+2026-12-28: Done. The server has one queue for the data and the pictures. The build process borrows its places from
+it. Pictures of homebrew come from other hosts and have a queue of their own.
