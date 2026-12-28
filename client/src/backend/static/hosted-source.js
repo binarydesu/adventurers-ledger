@@ -181,7 +181,9 @@ let known = null;
 
 /** The stored homebrew files: [{id, name, size, sources}], with the sources in lower case. */
 export async function listBrews () {
-	known ||= (await storedBrews()).map(({id, name, text, sources}) => ({id, name, size: text.length, sources: sources || checkBrews([{name, text}]).brews.flatMap(sourcesOf)}));
+	const ids = await brewIds();
+	// Another tab can add and delete files.
+	if (known?.length !== ids.length || known.some(b => !ids.includes(b.id))) known = (await storedBrews()).map(({id, name, text, sources}) => ({id, name, size: text.length, sources: sources || checkBrews([{name, text}]).brews.flatMap(sourcesOf)}));
 	return [...known];
 }
 

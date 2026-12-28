@@ -1,6 +1,6 @@
 # A roll for hit points stays after a change of the class (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -18,3 +18,7 @@ says "rolled 10", but `shared/engine/evaluate.js:1316` ignores the value and use
 **Accept when:**
 
 - A test changes the class after the roll. The page asks for a new roll or shows the average.
+
+## Comments
+
+2026-12-28: Done. The chips and the list use one function.

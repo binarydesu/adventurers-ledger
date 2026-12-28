@@ -4,9 +4,10 @@ import {get, post, del} from "../lib/api.js";
 import {saveCharacterFile} from "../lib/character-file.js";
 import {STATIC} from "../lib/edition.js";
 import {useApp} from "../lib/app.jsx";
+import {usePageLoad} from "../lib/page-load.js";
 import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
-import {Confirm, Icon, Spinner} from "../components/ui.jsx";
+import {Confirm, Icon, PageWait} from "../components/ui.jsx";
 import {validateCharacter} from "@shared/character.js";
 import {levelIsReady} from "@shared/leveling.js";
 import {evaluate} from "@shared/engine/evaluate.js";
@@ -71,13 +72,7 @@ export function RosterPage () {
 	const [foundry, setFoundry] = useState(null); // {char, result} of the character in the export dialog.
 	const {savedAt, folder} = useKeepData();
 	const fileRef = useRef(null);
-	const load = useCallback(async () => {
-		try {
-			setList((await get("/api/characters")).characters);
-		} catch (e) {
-			toast(e.message, "error");
-		}
-	}, [toast]);
+	const {load, error} = usePageLoad(useCallback(async () => setList((await get("/api/characters")).characters), []));
 	useEffect(() => {
 		load();
 	}, [load]);
@@ -114,7 +109,7 @@ export function RosterPage () {
 		setFoundry({char, result});
 	});
 
-	if (!list) return <Spinner label={t("common.loading")} />;
+	if (!list) return <PageWait error={error} retry={load} />;
 	return <div>
 		<div className="section-title roster-title"><span className="grow">{t("roster.title")}</span>
 			{/* The part below the characters can be out of view, so a short text leads to it while a file is due. */}

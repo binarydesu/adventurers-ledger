@@ -61,6 +61,8 @@ export function navigate (path) {
 	if (`#${path}` !== window.location.hash) window.location.hash = path;
 }
 
+/** The address of the page that shows. The one of the window can be further already: its event comes later. */
+let shown = typeof window === "undefined" ? "" : window.location.hash;
 let hold = null; // {hash, ask, wanted} while something on the page is not saved
 
 /**
@@ -68,7 +70,7 @@ let hold = null; // {hash, ask, wanted} while something on the page is not saved
  * other page. Returns a function that ends it.
  */
 export function holdPage (ask) {
-	const mine = {hash: window.location.hash, ask};
+	const mine = {hash: shown, ask};
 	hold = mine;
 	return () => {
 		if (hold === mine) hold = null;
@@ -78,7 +80,10 @@ export function holdPage (ask) {
 // The first listener of the window, so it can stop the event before a page hears of it (useRoute).
 if (typeof window !== "undefined") {
 	window.addEventListener("hashchange", e => {
-		if (!hold) return;
+		if (!hold) {
+			shown = window.location.hash;
+			return;
+		}
 		e.stopImmediatePropagation();
 		const wanted = window.location.hash;
 		if (wanted === hold.hash) return;

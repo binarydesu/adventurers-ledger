@@ -1,6 +1,6 @@
 # A roll in the preview of a monster is not secret (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -19,3 +19,7 @@
 **Accept when:**
 
 - A browser test rolls in both previews. The players do not see the roll.
+
+## Comments
+
+2026-12-28: Done.

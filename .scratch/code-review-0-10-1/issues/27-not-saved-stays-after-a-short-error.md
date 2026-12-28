@@ -1,6 +1,6 @@
 # "Not saved" stays after a short error (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -18,3 +18,7 @@ the next try sends nothing. "Not saved" stays until the next change.
 **Accept when:**
 
 - A unit test lets one such request fail. The next try sends the summary.
+
+## Comments
+
+2026-12-28: Done.

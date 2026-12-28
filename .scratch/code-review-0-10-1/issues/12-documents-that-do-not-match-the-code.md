@@ -1,6 +1,6 @@
 # Three places in the documents do not match the code (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -23,3 +23,8 @@
 **Accept when:**
 
 - Each statement has its place in the code.
+
+## Comments
+
+2026-12-28: All three places say what the code does. The list of docs/FOUNDRY.md comes from a comparison of the fields
+of shared/character.js with the export.

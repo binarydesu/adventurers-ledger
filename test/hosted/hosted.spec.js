@@ -532,3 +532,51 @@ test("a character without a party has its own allowed sources", async ({browser}
 	await expect(own).toHaveCount(0);
 	await page.context().close();
 });
+
+test("two tabs: one deletes homebrew, and the browser closes the database of the other", async ({browser}) => {
+	const {page: first} = await open(browser);
+	const context = first.context();
+	await context.addInitScript(() => {
+		window.openBases = [];
+		const {open} = IDBFactory.prototype;
+		IDBFactory.prototype.open = function (...args) {
+			const req = open.apply(this, args);
+			req.addEventListener("success", () => window.openBases.push(req.result));
+			return req;
+		};
+	});
+	await first.goto(PAGE);
+	await useAddress(first);
+	await expect(first.getByText("No characters yet.")).toBeVisible();
+	await first.goto(`${PAGE}#/data`);
+	const brew = {_meta: {sources: [{json: "TwoTabs", full: "Two Tabs"}]}, feat: [{name: "Tab Feat", source: "TwoTabs", entries: ["x"]}]};
+	await first.getByTestId("homebrew").locator("input[type=file]").setInputFiles({name: "two-tabs.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(brew))});
+	const file = page => page.getByRole("button", {name: "Delete two-tabs"});
+	await expect(file(first)).toBeVisible();
+
+	const second = await context.newPage();
+	await second.goto(`${PAGE}#/data`);
+	await expect(file(second)).toBeVisible();
+	await file(first).click();
+	await first.getByRole("dialog").getByRole("button", {name: /^Delete/}).click();
+	await expect(file(first)).toHaveCount(0);
+	await second.getByRole("link", {name: "Roster"}).click();
+	await second.getByRole("link", {name: "Game data"}).click();
+	await expect(second.getByTestId("homebrew")).toBeVisible();
+	await expect(file(second)).toHaveCount(0);
+
+	await second.goto(`${PAGE}#/new`);
+	await quickBuild(second, "Sir Tab");
+	await expect.poll(() => second.evaluate(() => {
+		for (const db of window.openBases) db.close();
+		return window.openBases.length;
+	})).toBeGreaterThan(0);
+	await setHp(second, "5");
+	await first.goto(second.url());
+	// The sheet saves after a short delay.
+	await expect(async () => {
+		await first.reload();
+		await expect(first.getByLabel("Current", {exact: true})).toHaveValue("5", {timeout: 1500});
+	}).toPass({timeout: 15_000});
+	await context.close();
+});

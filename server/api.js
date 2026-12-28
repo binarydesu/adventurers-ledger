@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import crypto from "node:crypto";
 import path from "node:path";
 import {HttpError, oneLine, quoted, readJson, sendJson, timingSafeEqualStr, randomToken} from "./http.js";
-import {validateCharacter, validateState, validateSummary, ValidationError, LIMITS} from "../shared/character.js";
+import {characterEvent, lookOf, validateCharacter, validateState, validateSummary, ValidationError, LIMITS} from "../shared/character.js";
 import {FieldError, isStateField, mergeChanges, parseChanges, sameValue, stampChanges, withoutPrivate} from "../shared/character-fields.js";
 import {rollDice, DiceError} from "../shared/dice.js";
 import {lineText} from "../shared/roll-table.js";
@@ -27,13 +27,11 @@ import {registerEncounters} from "./encounters.js";
 import {registerNpcs} from "./npcs.js";
 import {endShares, registerSidekicks, sidekicksIn} from "./sidekicks.js";
 import {dmCard, withoutPlayers} from "../shared/sidekick-share.js";
+import {isLine} from "../shared/text-rules.js";
 import {moveToTrash, registerTrash} from "./trash.js";
 import {PARTY_CONTENT} from "./backup-party.js";
 import {websiteOfSource, cleanWebsiteUrl} from "./website.js";
 import {registerBackupApi} from "./backup-api.js";
-
-// Control characters and bidirectional overrides have no place in entry names.
-const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
 
 // The actions of the bulk homebrew route, with the words of their audit lines.
 const BREW_ACTIONS = new Map([["delete", "removed"], ["disable", "switched off"], ["enable", "switched on"]]);
@@ -158,8 +156,6 @@ export function registerApi (router, deps) {
 		if (!ok.includes(access)) throw new HttpError(403, "forbidden", "Not allowed");
 		return {doc, access};
 	};
-	/** What the lists need to show the picture. The uploaded picture itself has its own address. */
-	const lookOf = data => ({portrait: Boolean(data.portrait), picture: data.picture || null, avatar: data.avatar || null, crest: data.crest || null});
 	/** The party of a character. In the static edition it can be at the table of another browser (`awayParty`). */
 	const partyOf = doc => (doc.partyId ? store.parties.get(doc.partyId) || deps.awayParty?.(doc.partyId) || null : null);
 	/** Whether the party opens a level for the character now. Null without a rule: then the experience points decide. */
@@ -191,7 +187,7 @@ export function registerApi (router, deps) {
 	};
 	const keepXp = ({xp: _xp, ...state}, doc) => (doc.data.state?.xp == null ? state : {...state, xp: doc.data.state.xp});
 	const publishCharacter = doc => {
-		if (doc.partyId) live.publish(doc.partyId, "character", {id: doc.id, name: doc.data.name, summary: doc.summary, state: doc.data.state, look: lookOf(doc.data), level: doc.data.levels.length, version: doc.version});
+		if (doc.partyId) live.publish(doc.partyId, "character", characterEvent(doc));
 	};
 	const sidekicks = sidekicksIn(deps);
 	const usernameOf = id => auth.findUser(id)?.username || "?";
@@ -1169,7 +1165,7 @@ export function registerApi (router, deps) {
 		const entities = body.entities.map(e => {
 			if (!e || !kinds.has(e.kind)) throw new HttpError(400, "invalid", "unknown entity kind");
 			const name = strField(e.name, 200, "name", {required: true});
-			if (CONTROL_CHARS_RE.test(name)) throw new HttpError(400, "invalid", "Invalid entry name");
+			if (!isLine(name)) throw new HttpError(400, "invalid", "Invalid entry name");
 			return {kind: e.kind, name, source: sourceId(e.source)};
 		});
 		store.settings.data.contentPolicy = {mode, sources, entities};

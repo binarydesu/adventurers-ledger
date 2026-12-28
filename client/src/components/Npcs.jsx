@@ -118,7 +118,7 @@ function NpcList ({active, party, onChange}) {
 			</table> : <p className="small muted">{t(list.length ? "npc.noneFound" : "npc.empty")}</p>}
 		</div>
 		{active && picking ? <Modal title={t("npc.pickTitle")} onClose={() => setPicking(false)} variant="picker">
-			<BrowserFavorites storeKey="ledger.monsterFavorites"><MonsterBrowser favorites="monster" action={{label: () => t("npc.copy"), onClick: r => busy || copy(r.entry.k)}} /></BrowserFavorites>
+			<BrowserFavorites storeKey="ledger.monsterFavorites"><MonsterBrowser favorites="monster" forDm action={{label: () => t("npc.copy"), onClick: r => busy || copy(r.entry.k)}} /></BrowserFavorites>
 		</Modal> : null}
 		{active && form ? <NpcForm npc={form.npc} party={party} onClose={() => setForm(null)} onSaved={res => queue(() => res)} onGone={reload} /> : null}
 		{active && leveling ? <SidekickDialog npc={leveling.data} party={party} busy={busy} onApply={applyLevel} onClose={() => setLeveling(null)} /> : null}

@@ -1,6 +1,6 @@
 # "Undo" changes the order of two equal values (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -18,3 +18,7 @@
 **Accept when:**
 
 - A unit test for this case, and one where the order changed after the step.
+
+## Comments
+
+2026-12-28: Done.

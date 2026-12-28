@@ -1,6 +1,6 @@
 # An effect does not end with the concentration (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -19,3 +19,7 @@ stays on. The other way round has the same fault. `actions-box/02` says that suc
 **Accept when:**
 
 - A unit test for both directions. The effect ends with the concentration.
+
+## Comments
+
+2026-12-28: Done. The names of the spells count.

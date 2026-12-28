@@ -47,6 +47,6 @@ export function PicturePicker ({onChoose, onClose}) {
 		}
 	};
 	return <Modal title={t("npc.pictureTitle")} onClose={onClose} variant="picker">
-		<BrowserFavorites storeKey="ledger.monsterFavorites"><MonsterBrowser favorites="monster" action={{label: () => t("npc.usePicture"), onClick: r => choose(r.entry)}} /></BrowserFavorites>
+		<BrowserFavorites storeKey="ledger.monsterFavorites"><MonsterBrowser favorites="monster" forDm action={{label: () => t("npc.usePicture"), onClick: r => choose(r.entry)}} /></BrowserFavorites>
 	</Modal>;
 }

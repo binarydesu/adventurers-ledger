@@ -5,6 +5,7 @@
 import {multiclassRequirement, meetsRequirement} from "./multiclass.js";
 import {ABILITIES, abilityMod, profBonus, entKey, parseUid, progressionAt, stripTags, crToPb, displayName, summarizeEntries, slug} from "../util.js";
 import {classKey, subclassKey, getClassFeature, getSubclassFeature, featureRef, getEntity, flexibleAbility, getAnyItem} from "./data-index.js";
+import {featCategoryName} from "../prerequisite.js";
 import {makeSourceFilter, fitsRuleset, spellFitsRuleset} from "./sources.js";
 import {scrollLevel, scrollInfo} from "./scrolls.js";
 import {AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, CRITICAL_FEATURES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
@@ -840,7 +841,7 @@ export class Evaluation {
 	}
 
 	chooseFeat ({id, categories, origin, level}) {
-		const names = [...new Set((categories || []).map(c => FEAT_CATEGORY_NAMES.get(c) || c))].join(", ");
+		const names = [...new Set((categories || []).map(featCategoryName))].join(", ");
 		// Species and backgrounds grant their feats at level 1. A class grants them at the level that reaches the feature.
 		const options = this.featOptions(categories, origin?.charLevel ?? 1, this.stored(id));
 		const key = this.choose({id, type: "entity", kind: "feat", labelKey: categories ? "choice.featCategory" : "choice.feat", params: {categories: names}, origin, options, level});
@@ -3081,8 +3082,6 @@ export function evaluate (char, idx, opts) {
 }
 
 export {crToPb};
-
-const FEAT_CATEGORY_NAMES = new Map([["G", "General"], ["O", "Origin"], ["FS", "Fighting Style"], ["FS:P", "Fighting Style"], ["FS:R", "Fighting Style"], ["EB", "Epic Boon"], ["D", "Dragonmark"]]);
 
 /** Whether a class feature is the "Epic Boon" of the 2024 rules: an epic boon or another feat. */
 export const isEpicBoon = name => lc(name) === "epic boon";

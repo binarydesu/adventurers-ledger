@@ -5,6 +5,7 @@
 import {repairContainers} from "./engine/bags.js";
 import {spentCharges, withCharges, withoutCharges} from "./engine/counters.js";
 import {cleanWeight, isChanged} from "./engine/own-items.js";
+import {cleanLine, isLine, isText} from "./text-rules.js";
 
 export const COINS = Object.freeze(["cp", "sp", "ep", "gp", "pp"]);
 
@@ -21,9 +22,6 @@ export const TREASURY_LIMITS = Object.freeze({
 	inventory: 500, // same as LIMITS.inventory in shared/character.js
 });
 
-// Control characters and bidirectional overrides have no place in names. Notes may have line breaks.
-const NAME_BAD_RE = /[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/;
-const NOTE_BAD_RE = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/;
 const KEY_BAD_RE = /[\u0000-\u001f<>]/;
 
 export class TreasuryError extends Error {
@@ -108,14 +106,14 @@ export function parseName (v) {
 	if (typeof v !== "string") throw new TreasuryError("name must be text");
 	const name = v.trim();
 	if (!name || name.length > TREASURY_LIMITS.name) throw new TreasuryError(`name must have 1 to ${TREASURY_LIMITS.name} characters`);
-	if (NAME_BAD_RE.test(name)) throw new TreasuryError("name has invalid characters");
+	if (!isLine(name)) throw new TreasuryError("name has invalid characters");
 	return name;
 }
 
 function parseNote (v) {
 	if (v == null || v === "") return null;
 	if (typeof v !== "string" || v.length > TREASURY_LIMITS.note) throw new TreasuryError(`note must have at most ${TREASURY_LIMITS.note} characters`);
-	if (NOTE_BAD_RE.test(v)) throw new TreasuryError("note has invalid characters");
+	if (!isText(v)) throw new TreasuryError("note has invalid characters");
 	return v;
 }
 
@@ -310,8 +308,7 @@ export function creditEntry (charData, entry, qty, makeId) {
 	return next;
 }
 
-const NAME_BAD_ALL_RE = new RegExp(NAME_BAD_RE.source, "g");
-const cleanName = v => String(v ?? "").replace(NAME_BAD_ALL_RE, " ").trim().slice(0, TREASURY_LIMITS.name).trim() || "Item";
+const cleanName = v => cleanLine(String(v ?? "")).trim().slice(0, TREASURY_LIMITS.name).trim() || "Item";
 
 /**
  * Take an own item out of a character for the treasury: `qty` of an item, or a bag together with everything

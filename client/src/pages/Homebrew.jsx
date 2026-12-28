@@ -1,8 +1,9 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
 import {get, post, storage} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
+import {usePageLoad} from "../lib/page-load.js";
 import {useT} from "../i18n/index.js";
-import {Spinner} from "../components/ui.jsx";
+import {DataBuilding, PageWait} from "../components/ui.jsx";
 import {HomebrewBrowser} from "../components/HomebrewBrowser.jsx";
 import {HomebrewList} from "../components/HomebrewList.jsx";
 import {HOMEBREW_REPO} from "../lib/public-repos.js";
@@ -11,24 +12,24 @@ const MAX_BYTES = 8 * 1024 * 1024;
 
 export function HomebrewPage () {
 	const t = useT();
-	const {toast, loadData, session, idx} = useApp();
+	const {toast, takeNewData, session, idx} = useApp();
 	const isAdmin = session?.user?.role === "admin";
 	const canUpload = isAdmin || session?.homebrewUploads === "users";
 	const [list, setList] = useState(null);
 	const [url, setUrl] = useState(() => String(storage.get("ledger.brewAddress", "")));
 	const [busy, setBusy] = useState(false);
 	const [tab, setTab] = useState("installed");
-	const load = useCallback(async () => setList((await get("/api/homebrew")).homebrew), []);
+	const {load, error} = usePageLoad(useCallback(async () => setList((await get("/api/homebrew")).homebrew), []));
 	useEffect(() => {
-		load().catch(e => toast(e.message, "error"));
-	}, [load, toast, idx]); // new data has new findings for the list
+		load();
+	}, [load, idx]); // new data has new findings for the list
 	// Stores one file; throws on error (the browser shows its own messages).
 	// With `more`, further files follow: the rules data loads once, after the last one.
 	const store = async (text, name, {more = false} = {}) => {
 		if (text.length > MAX_BYTES) throw new Error(t("brew.tooLarge"));
 		const res = await post("/api/homebrew", {json: text, name});
 		await load();
-		if (!more) setTimeout(loadData, 1500);
+		if (!more) takeNewData();
 		return res;
 	};
 	const upload = async (text, name) => {
@@ -43,15 +44,16 @@ export function HomebrewPage () {
 		}
 	};
 	const installedSources = useMemo(() => new Set((list || []).flatMap(b => b.sources.map(s => String(s.json).toLowerCase()))), [list]);
-	if (!list) return <Spinner label={t("common.loading")} />;
+	if (!list) return <PageWait error={error} retry={load} />;
 	return <div>
 		<h2 className="section-title">{t("brew.title")}</h2>
+		<DataBuilding />
 		<p className="small">{t("brew.intro")}</p>
 		{canUpload ? <div className="tabs" role="tablist">
 			<button type="button" role="tab" aria-selected={tab === "installed"} onClick={() => setTab("installed")}>{t("brew.tab.installed", {n: list.length})}</button>
 			<button type="button" role="tab" aria-selected={tab === "browse"} onClick={() => setTab("browse")}>{t("brew.tab.browse")}</button>
 		</div> : null}
-		{tab === "browse" && canUpload ? <HomebrewBrowser repo={HOMEBREW_REPO} texts={{intro: t("brew.repoIntro"), installed: t("brew.installed"), error: message => t("brew.repoError", {message}), confirm: n => t("brew.partners.confirm", {n}), stopped: n => t("brew.partners.stopped", {n})}} installedSources={installedSources} upload={store} finish={() => setTimeout(loadData, 1500)} bulk={isAdmin} /> : <>
+		{tab === "browse" && canUpload ? <HomebrewBrowser repo={HOMEBREW_REPO} texts={{intro: t("brew.repoIntro"), installed: t("brew.installed"), error: message => t("brew.repoError", {message}), confirm: n => t("brew.partners.confirm", {n}), stopped: n => t("brew.partners.stopped", {n})}} installedSources={installedSources} upload={store} finish={() => takeNewData()} bulk={isAdmin} /> : <>
 		{!canUpload ? <p className="alert alert-info">{t("brew.adminsOnly")}</p> : <><div className="row mb">
 			<label className="btn btn-primary">{t("brew.upload")}<input type="file" accept="application/json,.json" className="hidden" onChange={async e => {
 				const f = e.target.files?.[0];

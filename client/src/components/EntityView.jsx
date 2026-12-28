@@ -9,7 +9,7 @@ import {useApp} from "../lib/app.jsx";
 import {spellLevelSchool, spellTime, spellRange, spellComponents, spellDuration, itemTypeLine, damageType} from "../lib/format.js";
 import {speedText} from "../lib/speed.js";
 import {picturesFor} from "../lib/pictures.js";
-import {stripTags} from "@shared/util.js";
+import {featCategoryName, prerequisiteText} from "@shared/prerequisite.js";
 
 /** These entries live from their picture, so it is large. An item, a feat or a spell has a small one. */
 const LARGE = new Set(["race", "subrace", "class", "subclass", "background"]);
@@ -37,28 +37,6 @@ export function EntityImage ({kind, entity, size}) {
 	</figure>;
 }
 
-function prereqText (prereqs) {
-	if (!Array.isArray(prereqs) || !prereqs.length) return null;
-	return prereqs.map(p => {
-		const parts = [];
-		if (p.level) parts.push(`Level ${typeof p.level === "number" ? p.level : p.level.level}${p.level.class ? ` ${p.level.class.name}` : ""}`);
-		if (p.ability) parts.push(p.ability.map(a => Object.entries(a).map(([k, v]) => `${k.toUpperCase()} ${v}+`).join(" and ")).join(" or "));
-		if (p.race) parts.push(p.race.map(r => r.name + (r.subrace ? ` (${r.subrace})` : "")).join(" or "));
-		if (p.spellcasting || p.spellcasting2020) parts.push("Spellcasting feature");
-		if (p.proficiency) parts.push(p.proficiency.map(pr => Object.entries(pr).map(([k, v]) => `${v} ${k} proficiency`).join(", ")).join(" or "));
-		if (p.feat) parts.push(p.feat.map(f => stripTags(`{@feat ${f}}`)).join(", "));
-		if (p.background) parts.push(p.background.map(b => b.name).join(" or "));
-		if (p.other) parts.push(stripTags(p.other));
-		if (p.otherSummary?.entry) parts.push(stripTags(p.otherSummary.entry));
-		if (p.spell) parts.push(p.spell.map(s => (typeof s === "string" ? stripTags(`{@spell ${s.split("#")[0]}}`) : s.entrySummary || s.entry || "spell")).join(", "));
-		if (p.pact) parts.push(`Pact of the ${p.pact}`);
-		if (p.patron) parts.push(`${p.patron} patron`);
-		return parts.join(", ");
-	}).filter(Boolean).join("; or ");
-}
-
-const FEAT_CATEGORY_NAMES = {__proto__: null, O: "Origin", G: "General", FS: "Fighting Style", EB: "Epic Boon", D: "Dragonmark"};
-
 function profList (arr) {
 	if (!Array.isArray(arr)) return null;
 	return arr.map(o => Object.entries(o).map(([k, v]) => {
@@ -68,7 +46,7 @@ function profList (arr) {
 		}
 		// 2024 custom background: {anyFromCategory: {category: ["O"], count: 1}} -> "1 Origin feat of your choice"
 		if (k === "anyFromCategory" && v && typeof v === "object") {
-			const cats = [].concat(v.category || []).map(c => FEAT_CATEGORY_NAMES[c] || c).join(" or ");
+			const cats = [].concat(v.category || []).map(featCategoryName).join(" or ");
 			return `${v.count || 1} ${cats} feat of your choice`;
 		}
 		if (k.startsWith("any")) {
@@ -125,8 +103,8 @@ export function entityFacts (kind, e) {
 		if (e.weight) meta.push(["Weight", `${e.weight} lb.`]);
 		if (e.value) meta.push(["Value", `${e.value >= 100 ? `${e.value / 100} gp` : `${e.value} cp`}`]);
 	} else if (kind === "feat" || kind === "optionalfeature") {
-		const pre = prereqText(e.prerequisite);
-		if (e.category) sub = {__proto__: null, O: "Origin feat", G: "General feat", FS: "Fighting Style feat", EB: "Epic Boon feat"}[e.category] || `${e.category} feat`;
+		const pre = prerequisiteText(e.prerequisite);
+		if (e.category) sub = `${featCategoryName(e.category)} feat`;
 		if (pre) meta.push(["Prerequisite", pre]);
 		if (e.ability) meta.push(["Ability", abilityText(e.ability)]);
 	} else if (kind === "race" || kind === "subrace") {

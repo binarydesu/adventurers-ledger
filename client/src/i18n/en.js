@@ -120,6 +120,7 @@ export default {
 	"auth.passwordChanged": "Password changed. Other sessions were signed out.",
 
 	// Data source
+	"data.building": "The server builds the rules data. This page takes the new data when it is ready.",
 	"data.title": "5etools data source",
 	"data.intro": "The app reads rules data from a 5etools installation. Use the URL of a 5etools site (for example your own on a NAS) or a local folder containing 5etools.",
 	"data.mode.url": "5etools URL",

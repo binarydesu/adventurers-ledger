@@ -1,6 +1,6 @@
 # The planner of encounters misses its tables after an error (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -19,3 +19,8 @@ missing until the DM leaves the page. `at-the-table/21` asks for a button that w
 **Accept when:**
 
 - A browser test opens the page without a connection and selects "Try again" with one. "Suggest" is there.
+
+## Comments
+
+2026-12-28: Done. All users of the tables share one request, so "Try again" also helps the loot generator and the
+rating of an NPC.

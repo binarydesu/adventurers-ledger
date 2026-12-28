@@ -23,7 +23,7 @@ const levelOf = party => {
 export function LootGenerator ({party, monsters = null, cr = null, level = levelOf(party), onKeep}) {
 	const t = useT();
 	const {idx} = useApp();
-	const tables = useGameTables();
+	const {tables} = useGameTables();
 	const [kind, setKind] = useState("hoard");
 	const [band, setBand] = useState(null);
 	const [theme, setTheme] = useState("");

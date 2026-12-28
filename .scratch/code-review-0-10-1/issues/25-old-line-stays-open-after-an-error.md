@@ -1,6 +1,6 @@
 # The old connection to the table stays open after an error (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -18,3 +18,7 @@ new connection, and the old one stays open. After two errors, one event for a re
 **Accept when:**
 
 - A test in `test/table-pair.mjs` lets two requests fail. The event comes once.
+
+## Comments
+
+2026-12-28: Done. The first connection also closes when the greeting fails.

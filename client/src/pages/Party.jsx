@@ -1,14 +1,15 @@
 // Parties: list/create/join, live dashboard (DM view), settings with source white/blacklists.
-import {useCallback, useEffect, useMemo, useRef, useState} from "react";
+import {useCallback, useEffect, useRef, useState} from "react";
 import {get, post, put, del} from "../lib/api.js";
 import {STATIC} from "../lib/edition.js";
 import {useApp} from "../lib/app.jsx";
+import {usePageLoad} from "../lib/page-load.js";
 import {useT} from "../i18n/index.js";
 import {navigate, parseHash} from "../lib/router.js";
 import {VariantFields, variantNames} from "../components/Variants.jsx";
-import {refreshSummary} from "../lib/character.js";
+import {afterJoin, refreshSummary} from "../lib/character.js";
 import {savePartyFiles} from "../lib/character-file.js";
-import {usePartyEvents} from "../lib/live.js";
+import {useMissedEvents, usePartyEvents} from "../lib/live.js";
 import {withRoll} from "../lib/roll-log.js";
 import {ErrorBoundary} from "../components/ErrorBoundary.jsx";
 import {Initiative} from "./Initiative.jsx";
@@ -18,7 +19,7 @@ import {ClockRow} from "../components/Clocks.jsx";
 import {useSidekicks} from "../lib/sidekicks.js";
 import {PartySidekicks} from "../components/PartySidekicks.jsx";
 import {isRunning} from "@shared/initiative.js";
-import {Banner, Spinner, Confirm, DieIcon, Icon, Modal} from "../components/ui.jsx";
+import {Banner, Confirm, DieIcon, Icon, Modal, PageWait} from "../components/ui.jsx";
 import {MoreMenu} from "../components/SheetTop.jsx";
 import {PartyMembers} from "../components/PartyMembers.jsx";
 import {InviteInput, inviteLabel} from "../components/InviteInput.jsx";
@@ -56,15 +57,15 @@ export function PartiesPage ({invite = ""}) {
 	useEffect(() => {
 		if (invite) post("/api/local/invite", {code: invite}).then(r => r.partyId && navigate(`/party/${r.partyId}`), () => {});
 	}, [invite]);
-	const load = useCallback(async () => {
+	const {load, error} = usePageLoad(useCallback(async () => {
 		const [p, c] = await Promise.all([get("/api/parties"), get("/api/characters")]);
 		setParties(p.parties);
 		setChars(c.characters);
-	}, []);
+	}, []));
 	useEffect(() => {
-		load().catch(e => toast(e.message, "error"));
-	}, [load, toast]);
-	if (!parties) return <Spinner label={t("common.loading")} />;
+		load();
+	}, [load]);
+	if (!parties) return <PageWait error={error} retry={load} />;
 	// Without a party, both forms are open. Later they stay folded below the list.
 	const first = !parties.length;
 	const free = chars.filter(c => !c.partyId);
@@ -112,7 +113,8 @@ export function PartiesPage ({invite = ""}) {
 				try {
 					const res = await post("/api/parties/join", {...join, ...(STATIC ? {name: player.name} : {})});
 					waitingInvite.set("");
-					const parts = blockedParts(await refreshSummary(join.characterId, res.party, idx), idx, res.party.sourcePolicy);
+					const char = await afterJoin(join.characterId, res.party, idx);
+					const parts = char ? blockedParts(char, idx, res.party.sourcePolicy) : [];
 					if (parts.length) setJoined({party: res.party, parts});
 					else navigate(`/party/${res.party.id}`);
 				} catch (err) {
@@ -145,7 +147,7 @@ export function PartiesPage ({invite = ""}) {
 			<button type="button" className="btn" onClick={async () => {
 				await post(`/api/parties/${joined.party.id}/leave`, {characterId: join.characterId}).catch(e => toast(e.message, "error"));
 				setJoined(null);
-				load().catch(e => toast(e.message, "error"));
+				load();
 			}}>{t("blocked.leave")}</button>
 			<button type="button" className="btn btn-primary" onClick={() => navigate(`/party/${joined.party.id}`)}>{t("blocked.stay")}</button>
 		</>}>
@@ -220,7 +222,7 @@ export function PartyPage ({id, view}) {
 		for (const late of loads.current) late.push(apply);
 		apply();
 	}, []);
-	const load = useCallback(async () => {
+	const {load, error} = usePageLoad(useCallback(async () => {
 		const late = [];
 		loads.current.add(late);
 		try {
@@ -230,12 +232,10 @@ export function PartyPage ({id, view}) {
 			showTreasury(tr.treasury);
 			setFight(isRunning(i.initiative));
 			for (const apply of late) apply();
-		} catch (e) {
-			toast(e.message, "error");
 		} finally {
 			loads.current.delete(late);
 		}
-	}, [id, toast]);
+	}, [id, showTreasury]));
 	useEffect(() => {
 		load();
 	}, [load]);
@@ -261,16 +261,8 @@ export function PartyPage ({id, view}) {
 		treasury: showTreasury,
 		initiative: data => live(() => setFight(isRunning(data))),
 	});
-	// Live events of the time without a connection are gone, so the page asks again when the connection is back.
-	const lost = useRef(false);
-	useEffect(() => {
-		if (!connected) lost.current = Boolean(party);
-		else if (lost.current) {
-			lost.current = false;
-			load();
-		}
-	}, [connected]);
-	if (!party) return <Spinner label={t("common.loading")} />;
+	useMissedEvents(connected, load);
+	if (!party) return <PageWait error={error} retry={load} />;
 	const isDm = party.role === "dm";
 	if (view === "settings") settingsSeen.current = true;
 	const save = async list => {
@@ -300,8 +292,13 @@ export function PartyPage ({id, view}) {
 	};
 	const leave = async () => {
 		setLeaving(false);
-		for (const cid of party.myCharacters) await post(`/api/parties/${id}/leave`, {characterId: cid}).catch(e => toast(e.message, "error"));
-		navigate("/parties");
+		try {
+			for (const cid of party.myCharacters) await post(`/api/parties/${id}/leave`, {characterId: cid});
+			navigate("/parties");
+		} catch (e) {
+			toast(e.message, "error");
+			load(); // some of the characters can be out already
+		}
 	};
 	const canLeave = !isDm && party.myCharacters.length > 0;
 	const dot = isAway(table) ? [false, t(table.state === "connecting" ? "party.offline" : "table.dot.closed")] : [connected, t(connected ? "party.live" : "party.offline")];
@@ -421,8 +418,13 @@ function PartySettings ({saved, onParty}) {
 			</div>
 		</form>
 		{confirm ? <Confirm message={t("party.deleteConfirm", {name: saved.name})} onNo={() => setConfirm(false)} onYes={async () => {
-			await del(`/api/parties/${id}`).catch(e => toast(e.message, "error"));
-			navigate("/parties");
+			setConfirm(false);
+			try {
+				await del(`/api/parties/${id}`);
+				navigate("/parties");
+			} catch (e) {
+				toast(e.message, "error");
+			}
 		}} /> : null}
 	</div>;
 }

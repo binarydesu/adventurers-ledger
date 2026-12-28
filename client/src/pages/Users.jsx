@@ -2,8 +2,9 @@
 import {useCallback, useEffect, useState} from "react";
 import {get, post, put, patch} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
+import {usePageLoad} from "../lib/page-load.js";
 import {useT} from "../i18n/index.js";
-import {Spinner} from "../components/ui.jsx";
+import {PageWait} from "../components/ui.jsx";
 
 export function UsersPage () {
 	const t = useT();
@@ -13,17 +14,18 @@ export function UsersPage () {
 	// Temporary passwords by username. Each shows only in the row of its user, until the admin hides it.
 	const [temp, setTemp] = useState({});
 	const [reg, setReg] = useState({registration: "closed", registrationCode: "", homebrewUploads: "admins"});
-	const load = useCallback(async () => {
+	const ask = useCallback(async () => {
 		const [status, list] = await Promise.all([get("/api/admin/status"), get("/api/admin/users")]);
 		setUsers(list.users);
 		setReg(r => ({...r, registration: status.registration, homebrewUploads: status.homebrewUploads}));
 	}, []);
+	const {load, error} = usePageLoad(ask);
 	const admin = session?.user?.role === "admin";
 	useEffect(() => {
-		if (admin) load().catch(e => toast(e.message, "error"));
-	}, [admin, load, toast]);
+		if (admin) load();
+	}, [admin, load]);
 	if (!admin) return <p>{t("users.adminOnly")}</p>;
-	if (!users) return <Spinner label={t("common.loading")} />;
+	if (!users) return <PageWait error={error} retry={load} />;
 	const act = async (fn, message) => {
 		try {
 			const res = await fn();

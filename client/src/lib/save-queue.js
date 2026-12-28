@@ -95,6 +95,7 @@ export class SaveQueue {
 	async #run () {
 		do {
 			this.again = false;
+			const summaryDue = this.summaryDue;
 			this.summaryDue = false;
 			this.running = this.waiting;
 			this.waiting = new Map();
@@ -112,6 +113,7 @@ export class SaveQueue {
 				if (!older) this.version = res.version;
 				this.listener.onAnswer?.(older ? {...res, data: undefined} : res);
 			} catch (e) {
+				if (summaryDue && isTemporary(e)) this.summaryDue = true;
 				this.#failed(e);
 				return;
 			}

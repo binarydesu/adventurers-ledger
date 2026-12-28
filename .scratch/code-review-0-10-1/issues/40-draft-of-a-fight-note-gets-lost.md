@@ -1,6 +1,6 @@
 # The report of a fight gets lost (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -20,3 +20,8 @@ the memory of the browser tab until the DM saves the note."
 **Accept when:**
 
 - A browser test changes the tab before the save. The text with the changes is still there.
+
+## Comments
+
+2026-12-28: Done. Each new note keeps its text until the save, not only the report. The test found one more fault: the
+click on "Save as a note" could leave the page where it was. This is fixed too.

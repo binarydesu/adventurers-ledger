@@ -8,6 +8,7 @@ import {createPdf, winAnsi, measure} from "./pdf.js";
 import {fmtMod, displayName, stripTags, summarizeEntries, DMG_TYPE_CODES} from "./util.js";
 import {abilitiesOf} from "./engine/more-abilities.js";
 import {sheetSpells} from "./engine/spell-list.js";
+import {spellDuration, spellRange} from "./spell-text.js";
 import {HIGH_LEVEL, pointCost} from "./engine/spell-points.js";
 
 export const SHEET_LIMITS = {pages: 12, features: 120, spells: 160, inventory: 150, featureChars: 320, detailChars: 2500, nameChars: 80};
@@ -34,35 +35,6 @@ const cut = (v, n) => winAnsi(typeof v === "string" ? stripTags(v) : v, n);
 export function pointsText (t, {max, level}) {
 	const costs = Array.from({length: level}, (_, i) => `${ORD[i + 1]} ${i + 1 < HIGH_LEVEL ? pointCost(i + 1) : t("points.once", {cost: pointCost(i + 1)})}`);
 	return t("points.print", {max, costs: costs.join(", ")});
-}
-
-/** The units of a range, for the number 1. */
-const ONE_UNIT = {__proto__: null, feet: "foot", miles: "mile"};
-
-export function spellRange (sp) {
-	const r = sp?.range;
-	if (!r || typeof r !== "object") return "";
-	const d = r.distance || {};
-	if (d.type === "self") return "Self";
-	if (d.type === "touch") return "Touch";
-	if (d.type === "sight") return "Sight";
-	if (d.type === "unlimited") return "Unlimited";
-	if (r.type === "special") return "Special";
-	return d.amount != null ? `${d.amount} ${(Number(d.amount) === 1 && ONE_UNIT[d.type]) || d.type || ""}`.trim() : "";
-}
-
-export function spellDuration (sp) {
-	return list(sp?.duration).slice(0, 2).map(d => {
-		if (d?.type === "instant") return "Instantaneous";
-		if (d?.type === "permanent") return "Until dispelled";
-		if (d?.type === "special") return "Special";
-		if (d?.type === "timed") {
-			const dd = d.duration || {};
-			const s = `${dd.upTo ? "up to " : ""}${dd.amount ?? ""} ${dd.type ?? ""}${dd.amount > 1 ? "s" : ""}`.trim();
-			return d.concentration ? `Concentration, ${s}` : s;
-		}
-		return "";
-	}).filter(Boolean).join(" or ");
 }
 
 function spellInfo (sp) {

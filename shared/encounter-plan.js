@@ -1,12 +1,12 @@
 // Prepared encounters of the game master: the monsters, who of the group takes part, and a note. Pure functions. The
 // server checks every request and every backup with them, and keeps the encounters away from the players.
+import {isText, lineWithoutMarks, textWithoutMarks} from "./text-rules.js";
 import {TreasuryError, parseName} from "./treasury.js";
 
 export const ENCOUNTER_LIMITS = Object.freeze({encounters: 40, monsters: 15, count: 30, arrives: 99, guests: 10, note: 2000});
 
 const CR_RE = /^(\d{1,3}|1\/[248])$/;
 const KEY_BAD_RE = /[\u0000-\u001f\u007f<>]/;
-const NOTE_BAD_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 
 function whole (v, min, max, what) {
@@ -19,6 +19,9 @@ function list (v, max, what) {
 	if (!Array.isArray(v) || v.length > max) throw new TreasuryError(`${what} must be a list of at most ${max} entries`);
 	return v;
 }
+
+/** The name of an encounter or of an NPC. One of an older version can have characters that nobody sees. */
+const tidyName = v => parseName(typeof v === "string" ? lineWithoutMarks(v) : v);
 
 /** What a monster of an encounter is: its key in the data, or the id of an NPC of the DM. */
 export const monsterId = m => m.npcId || m.key;
@@ -64,7 +67,7 @@ function parseMonster (m, isId) {
 	} else if (typeof m.key !== "string" || !m.key || m.key.length > 200 || KEY_BAD_RE.test(m.key)) throw new TreasuryError("invalid monster key");
 	if (m.cr != null && (typeof m.cr !== "string" || !CR_RE.test(m.cr))) throw new TreasuryError("invalid challenge rating");
 	return {
-		...(m.npcId != null ? {npcId: m.npcId} : {key: m.key.toLowerCase()}), name: parseName(m.name), cr: m.cr ?? null, count: whole(m.count, 1, ENCOUNTER_LIMITS.count, "the number of monsters"),
+		...(m.npcId != null ? {npcId: m.npcId} : {key: m.key.toLowerCase()}), name: tidyName(m.name), cr: m.cr ?? null, count: whole(m.count, 1, ENCOUNTER_LIMITS.count, "the number of monsters"),
 		// Without a round, the monsters are there from the start.
 		...(m.arrives == null ? {} : {arrives: whole(m.arrives, 2, ENCOUNTER_LIMITS.arrives, "the round of the arrival")}),
 	};
@@ -75,12 +78,12 @@ export function parseEncounter (input, {id, version, isId}) {
 	if (!isObj(input)) throw new TreasuryError("an encounter must be an object");
 	const monsters = list(input.monsters, ENCOUNTER_LIMITS.monsters, "monsters").map(m => parseMonster(m, isId));
 	if (new Set(monsters.map(rowId)).size !== monsters.length) throw new TreasuryError("a monster stands in an encounter once for each round, with its number");
-	const note = input.note ?? "";
-	if (typeof note !== "string" || note.length > ENCOUNTER_LIMITS.note || NOTE_BAD_RE.test(note)) throw new TreasuryError(`a note must have at most ${ENCOUNTER_LIMITS.note} characters`);
+	const note = typeof input.note === "string" ? textWithoutMarks(input.note) : input.note ?? "";
+	if (typeof note !== "string" || note.length > ENCOUNTER_LIMITS.note || !isText(note)) throw new TreasuryError(`a note must have at most ${ENCOUNTER_LIMITS.note} characters`);
 	const absent = [...new Set(list(input.absent, 60, "absent characters"))];
 	if (!absent.every(isId) || (input.lootId != null && !isId(input.lootId))) throw new TreasuryError("invalid id");
 	return {
-		id, version, name: parseName(input.name), monsters, note, absent,
+		id, version, name: tidyName(input.name), monsters, note, absent,
 		// Characters that the party in the app does not have, for example of a player with a sheet on paper.
 		guests: list(input.guests, ENCOUNTER_LIMITS.guests, "guests").map(level => whole(level, 1, 20, "a level")),
 		lootId: input.lootId ?? null,
@@ -94,9 +97,9 @@ export function parseEncounter (input, {id, version, isId}) {
 export function keepNpc (encounters, npcId, {name, cr}) {
 	const last = old => {
 		try {
-			return {name: parseName(name), cr};
+			return {name: tidyName(name), cr};
 		} catch {
-			return {name: old.name, cr}; // an NPC can have a character in its name that an encounter does not take
+			return {name: old.name, cr}; // the name of an NPC of an older version can be nothing but characters that do not show
 		}
 	};
 	let changed = false;

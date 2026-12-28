@@ -1,6 +1,6 @@
 # The quick build keeps choices of the other rules (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -22,3 +22,8 @@ Two late answers can do similar things. This is not proved yet: a late answer fo
 **Accept when:**
 
 - A browser test changes the party after a choice. The new character has no option of the other rules.
+
+## Comments
+
+2026-12-28: The choices go away with a change of the party, and a late answer does not count. "Create" waits for the
+rules of the party.

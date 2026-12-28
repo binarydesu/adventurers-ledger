@@ -15,6 +15,7 @@ import {EFFECT_DICE_RE, isRollTarget} from "./engine/roll-mods.js";
 import {MORE_ABILITIES} from "./engine/more-abilities.js";
 import {PROFICIENCY_ROLL_RE} from "./engine/proficiency.js";
 import {cleanSpellEffects} from "./engine/spell-effects.js";
+import {isLine, isText} from "./text-rules.js";
 
 export const SCHEMA_VERSION = 1;
 
@@ -57,9 +58,6 @@ const MOD_TARGETS_RE = /^(ac|hp|initiative|speed|attack|damage|spellDc|spellAtta
 /** The value of a Mode: the name of an option as `slug` writes it. */
 const MODE_RE = /^[a-z0-9-]{1,60}$/;
 const NOTE_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
-// Titles and dates take no control characters and no bidirectional overrides. Text may also have tabs and line breaks.
-const NOTE_LINE_BAD_RE = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
-const NOTE_TEXT_BAD_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/;
 const COMPANION_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const PORTRAIT_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
 
@@ -69,6 +67,12 @@ export class ValidationError extends Error {
 		this.path = path;
 	}
 }
+
+/** What the lists need to show the picture of a character. The uploaded picture itself has its own address. */
+export const lookOf = data => ({portrait: Boolean(data.portrait), picture: data.picture || null, avatar: data.avatar || null, crest: data.crest || null});
+
+/** The live event "character" for a party: what its pages show of a stored character. */
+export const characterEvent = doc => ({id: doc.id, name: doc.data.name, summary: doc.summary, state: doc.data.state, look: lookOf(doc.data), level: doc.data.levels.length, version: doc.version});
 
 export function newCharacter ({name = "", ruleset = "2024", sourcePolicy = null} = {}) {
 	return {
@@ -176,9 +180,9 @@ export function validateNoteEntry (e, path) {
 	const date = str(e.date ?? "", LIMITS.noteDate, `${path}.date`) || "";
 	const title = str(e.title ?? "", LIMITS.noteTitle, `${path}.title`) || "";
 	const text = str(e.text ?? "", LIMITS.noteText, `${path}.text`) || "";
-	if (NOTE_LINE_BAD_RE.test(date)) throw new ValidationError("invalid characters", `${path}.date`);
-	if (NOTE_LINE_BAD_RE.test(title)) throw new ValidationError("invalid characters", `${path}.title`);
-	if (NOTE_TEXT_BAD_RE.test(text)) throw new ValidationError("invalid characters", `${path}.text`);
+	if (!isLine(date)) throw new ValidationError("invalid characters", `${path}.date`);
+	if (!isLine(title)) throw new ValidationError("invalid characters", `${path}.title`);
+	if (!isText(text)) throw new ValidationError("invalid characters", `${path}.text`);
 	return {date, title, text};
 }
 

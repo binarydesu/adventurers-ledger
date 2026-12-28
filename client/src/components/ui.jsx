@@ -133,10 +133,23 @@ export function DiceButton ({onClick, title, label}) {
 	</button>;
 }
 
+/** The server builds the rules data again after a change. The page takes the new data by itself. */
+export function DataBuilding () {
+	const t = useT();
+	const {building} = useApp();
+	return <div role="status">{building ? <p className="alert alert-info" data-testid="data-building">{t("data.building")}</p> : null}</div>;
+}
+
 /** Why a panel has no list: it did not load. */
 export function NoList ({retry, message}) {
 	const t = useT();
 	return <div className="alert alert-danger" role="alert">{message || t("common.listNotLoaded")} <button type="button" className="btn btn-sm" onClick={retry}>{t("common.retry")}</button></div>;
+}
+
+/** In place of a page that has no data yet: it loads, or it says why it did not and tries again. */
+export function PageWait ({error, retry}) {
+	const t = useT();
+	return error ? <NoList message={error} retry={retry} /> : <Spinner label={t("common.loading")} />;
 }
 
 /** A question before a step that is hard to take back. `action` names the step, "Delete" without it. */

@@ -101,3 +101,10 @@ test("the answer of a hostile table has only known fields", async t => {
 	const {open, invite} = await table(t, {sharing: {...sharingOf({brews: [{id: 2, name: "Small", size: 1}]})}});
 	await fails(ask(open(), "homebrew", invite, [2]), 502);
 });
+
+test("a homebrew file that the DM deleted in the meantime does not stop the others", async t => {
+	const text = {2: "two", 4: "four"};
+	const {open, invite} = await table(t, {sharing: {...sharingOf({brews: [2, 3, 4].map(id => ({id, name: `Brew ${id}`, size: text[id]?.length || 5}))}), brew: async id => text[id] ?? null}});
+	const {files} = await ask(open(), "homebrew", invite, [2, 3, 4]);
+	assert.deepEqual(files.map(f => [f.id, f.text]), [[2, "two"], [4, "four"]]);
+});

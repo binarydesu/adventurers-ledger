@@ -1,6 +1,6 @@
 # XP, item spells and areas on the printed sheets (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -26,3 +26,8 @@
 **Accept when:**
 
 - Unit tests compare the texts of the app and of both PDF files for each kind of range in the real data.
+
+## Comments
+
+2026-12-28: Done. The texts are in shared/spell-text.js. The unit tests use synthetic data, and
+test/realdata/spell-text.test.js compares each kind of range and duration.

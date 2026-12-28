@@ -1,8 +1,9 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
 import {get, post, put} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
+import {usePageLoad} from "../lib/page-load.js";
 import {useT} from "../i18n/index.js";
-import {Spinner, Confirm} from "../components/ui.jsx";
+import {Confirm, DataBuilding, PageWait, Spinner} from "../components/ui.jsx";
 import {BackupPanel} from "../components/BackupPanel.jsx";
 import {BlocklistImport, countText} from "../components/BlocklistImport.jsx";
 import {SourceList} from "../components/SourceList.jsx";
@@ -129,15 +130,13 @@ export function WebsiteForm () {
 
 export function AdminPage () {
 	const t = useT();
-	const {session, toast, loadData} = useApp();
+	const {session, toast, takeNewData} = useApp();
 	const [status, setStatus] = useState(null);
 	const [showFindings, setShowFindings] = useState(false);
-	const load = useCallback(async () => {
-		setStatus(await get("/api/admin/status"));
-	}, []);
+	const {load, error} = usePageLoad(useCallback(async () => setStatus(await get("/api/admin/status")), []));
 	useEffect(() => {
-		load().catch(e => toast(e.message, "error"));
-	}, [load, toast]);
+		load();
+	}, [load]);
 	if (session?.user?.role !== "admin") return <p>Admin only.</p>;
 	const act = async (fn, msg) => {
 		try {
@@ -151,6 +150,7 @@ export function AdminPage () {
 	};
 	return <div>
 		<h2 className="section-title">{t("admin.title")}</h2>
+		<DataBuilding />
 		<DataSourceForm onSaved={load} />
 		<WebsiteForm />
 		{status?.data?.state === "ready" ? <ContentPolicyPanel /> : null}
@@ -167,11 +167,11 @@ export function AdminPage () {
 				<p>{t("admin.images", {files: status.images.files, mb: (status.images.bytes / 1e6).toFixed(1)})}</p>
 				{status.data.stats ? <p className="muted">Network: {status.data.stats.network}, not modified: {status.data.stats.notModified}, cache hits: {status.data.stats.cacheHits}, errors: {status.data.stats.errors}</p> : null}
 			</div>
-		</div> : null}
+		</div> : <PageWait error={error} retry={load} />}
 		{showFindings ? <FindingsDialog title={t("finding.title", {name: "5etools"})} url="/api/admin/data/findings" onClose={() => setShowFindings(false)} /> : null}
 		<BackupPanel onRestored={() => {
-			load().catch(e => toast(e.message, "error"));
-			setTimeout(loadData, 2500); // the open page keeps the old data until the new data is here
+			load();
+			takeNewData();
 		}} />
 	</div>;
 }
@@ -181,21 +181,21 @@ const ENTITY_KINDS = [["class", "classes"], ["subclass", "subclasses"], ["race",
 /** Server-wide block list or allow list of sources, plus single blocked entries (like the 5etools block list). */
 export function ContentPolicyPanel () {
 	const t = useT();
-	const {toast, idx, loadData} = useApp();
+	const {toast, idx, takeNewData} = useApp();
 	const [state, setState] = useState(null);
 	const [policy, setPolicy] = useState(null);
 	const [query, setQuery] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [imported, setImported] = useState(false);
-	const load = useCallback(async () => {
+	const {load, error} = usePageLoad(useCallback(async () => {
 		const res = await get("/api/admin/content");
 		setState(res);
 		setPolicy(res.policy);
 		setImported(false);
-	}, []);
+	}, []));
 	useEffect(() => {
-		load().catch(e => toast(e.message, "error"));
-	}, [load, toast]);
+		load();
+	}, [load]);
 	const listed = useMemo(() => new Set((policy?.sources || []).map(x => x.toLowerCase())), [policy]);
 	const matches = useMemo(() => {
 		const q = query.trim().toLowerCase();
@@ -216,7 +216,7 @@ export function ContentPolicyPanel () {
 	// Blocked entries stay in the result list (marked), so the rows do not move under the pointer.
 	const blockedKeys = useMemo(() => new Set((policy?.entities || []).map(e => `${e.kind}|${e.name.toLowerCase()}|${e.source.toLowerCase()}`)), [policy]);
 	const [confirmMode, setConfirmMode] = useState(null);
-	if (!state || !policy) return <Spinner label={t("common.loading")} />;
+	if (!state || !policy) return <PageWait error={error} retry={load} />;
 	const keyOf = e => `${e.kind}|${e.name.toLowerCase()}|${String(e.source).toLowerCase()}`;
 	const openHits = matches.filter(m => !blockedKeys.has(keyOf(m)));
 	const blockedHits = matches.filter(m => blockedKeys.has(keyOf(m)));
@@ -235,7 +235,7 @@ export function ContentPolicyPanel () {
 		try {
 			await put("/api/admin/content", policy);
 			toast(t("content.saved"), "success");
-			setTimeout(loadData, 2500); // the open page keeps the old data until the new data is here
+			takeNewData();
 			await load();
 		} catch (e) {
 			toast(e.message, "error");

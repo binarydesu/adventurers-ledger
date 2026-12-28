@@ -1,6 +1,6 @@
 # The details show other prerequisites than the list (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -19,3 +19,7 @@
 **Accept when:**
 
 - A unit test covers each kind of prerequisite and each category in the real data.
+
+## Comments
+
+2026-12-28: The texts are in shared/prerequisite.js. A real-data test finds a kind or a category without a text.

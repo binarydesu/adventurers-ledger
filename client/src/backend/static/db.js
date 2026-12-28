@@ -48,7 +48,14 @@ export class BrowserDb {
 	}
 
 	async #transaction (mode, run) {
-		const tx = (await this.#open()).transaction(ROWS, mode);
+		let tx;
+		try {
+			tx = (await this.#open()).transaction(ROWS, mode);
+		} catch {
+			// The browser can close a database at any time, for example on a phone in the background. Then open it again.
+			this.#db = null;
+			tx = (await this.#open()).transaction(ROWS, mode);
+		}
 		const end = new Promise((resolve, reject) => {
 			tx.oncomplete = resolve;
 			tx.onabort = () => reject(tx.error || new Error("Storage error"));

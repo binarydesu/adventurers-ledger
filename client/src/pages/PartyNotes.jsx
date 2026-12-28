@@ -3,19 +3,25 @@
 import {useCallback, useEffect, useRef, useState} from "react";
 import {get, post, put, del} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
+import {usePageLoad} from "../lib/page-load.js";
 import {useT} from "../i18n/index.js";
-import {usePartyEvents} from "../lib/live.js";
-import {Spinner, Confirm} from "../components/ui.jsx";
+import {useMissedEvents, usePartyEvents} from "../lib/live.js";
+import {Confirm, PageWait} from "../components/ui.jsx";
 import {Clocks} from "../components/Clocks.jsx";
 import {todayText} from "../components/Journal.jsx";
-import {dropNote, startedNote} from "../lib/note-draft.js";
+import {dropNote, keepNote, keptNote} from "../lib/note-draft.js";
 import {LIMITS} from "@shared/character.js";
 
 const newest = (a, b) => String(b.createdAt).localeCompare(String(a.createdAt));
 
-function NoteForm ({initial, onSave, onCancel, submitLabel}) {
+/** `onDraft` gets the fields after each change. */
+function NoteForm ({initial, onSave, onCancel, onDraft, submitLabel}) {
 	const t = useT();
-	const [draft, setDraft] = useState(initial);
+	const [draft, setFields] = useState(initial);
+	const setDraft = next => {
+		setFields(next);
+		onDraft?.(next);
+	};
 	const [busy, setBusy] = useState(false);
 	const id = `pn-${initial.id || "new"}`;
 	return <form className="panel__body" onSubmit={async e => {
@@ -70,25 +76,19 @@ export function PartyNotes ({party, clocks}) {
 	const [notes, setNotes] = useState(null);
 	const [confirm, setConfirm] = useState(null);
 	const [formKey, setFormKey] = useState(0);
-	const [started, setStarted] = useState(() => startedNote(id));
-	useEffect(() => {
-		dropNote(id);
-	}, [id]);
+	const [started, setStarted] = useState(() => keptNote(id));
 	const heard = useRef(0); // the number of live events, so that a late answer does not replace a newer note
-	const load = useCallback(async () => {
-		const before = heard.current;
-		try {
+	const {load, error} = usePageLoad(useCallback(async () => {
+		for (;;) {
+			const before = heard.current;
 			const answer = await get(`/api/parties/${id}/notes`);
-			if (heard.current !== before) return load();
-			setNotes(answer.notes);
-		} catch (e) {
-			toast(e.message, "error");
+			if (heard.current === before) return setNotes(answer.notes);
 		}
-	}, [id, toast]);
+	}, [id]));
 	useEffect(() => {
 		load();
 	}, [load]);
-	usePartyEvents(id, {
+	const connected = usePartyEvents(id, {
 		notes: e => {
 			heard.current++;
 			if (e.op === "upsert") setNotes(list => (list ? [...list.filter(n => n.id !== e.note.id), e.note] : list));
@@ -98,7 +98,8 @@ export function PartyNotes ({party, clocks}) {
 			if (!e.deleted) load();
 		},
 	});
-	if (!notes) return <Spinner label={t("common.loading")} />;
+	useMissedEvents(connected, load);
+	if (!notes) return <PageWait error={error} retry={load} />;
 	const isDm = party.role === "dm";
 	const save = async (noteId, fields) => {
 		try {
@@ -115,8 +116,9 @@ export function PartyNotes ({party, clocks}) {
 		<p className="small muted">{isDm ? t("pnotes.introDm") : t("pnotes.introPlayer")}</p>
 		{isDm ? <details className="panel mb" open={Boolean(started)}>
 			<summary className="panel__head"><span className="panel__title">{t("pnotes.new")}</span></summary>
-			<NoteForm key={formKey} initial={{id: "", date: todayText(), title: "", text: "", ...started, visible: false}} submitLabel={t("pnotes.create")} onSave={async fields => {
+			<NoteForm key={formKey} initial={{id: "", date: todayText(), title: "", text: "", visible: false, ...started}} submitLabel={t("pnotes.create")} onDraft={note => keepNote(id, note)} onSave={async fields => {
 				if (!await save(null, fields)) return;
+				dropNote(id);
 				setStarted(null);
 				setFormKey(k => k + 1);
 			}} />

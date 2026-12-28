@@ -1,6 +1,6 @@
 # Different checks for names (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -19,3 +19,8 @@
 **Accept when:**
 
 - A unit test sends the same names through each check.
+
+## Comments
+
+2026-12-28: The checks are in shared/text-rules.js. NPCs and encounters lose characters that nobody sees, and refuse
+control characters as before.

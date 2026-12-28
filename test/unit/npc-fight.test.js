@@ -24,7 +24,8 @@ test("a deleted NPC leaves its last name and rating in the encounters", () => {
 	assert.deepEqual(now, [{version: 2, monsters: [{npcId: NPC, name: "New", cr: null, count: 2}]}, list[1]]);
 	assert.equal(now[1], list[1]);
 	assert.equal(keepNpc(now, NPC, {name: "New", cr: null}), null);
-	assert.deepEqual(keepNpc(list, NPC, {name: "bad\u202ename", cr: "2"})[0].monsters[0], {npcId: NPC, name: "Old", cr: "2", count: 2}, "a name that an encounter cannot store");
+	assert.deepEqual(keepNpc(list, NPC, {name: "odd\u202ename", cr: "2"})[0].monsters[0], {npcId: NPC, name: "oddname", cr: "2", count: 2}, "a character that nobody sees goes away");
+	assert.deepEqual(keepNpc(list, NPC, {name: "\u202e", cr: "2"})[0].monsters[0], {npcId: NPC, name: "Old", cr: "2", count: 2}, "a name that an encounter cannot store");
 });
 
 test("an NPC counts for the difficulty like a monster, and without a rating the planner says so", () => {

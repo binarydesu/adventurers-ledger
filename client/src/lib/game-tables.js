@@ -1,22 +1,33 @@
-// The tables of the encounter planner and the loot generator. They are the same for the whole session.
-import {useEffect, useState} from "react";
+// The tables of the encounter planner and the loot generator. They are the same for the whole session, so all users of
+// this hook share one request.
+import {useEffect, useSyncExternalStore} from "react";
 import {get} from "./api.js";
 
-let loading = null;
+let state = {tables: null, failed: false};
+let running = false;
+const listeners = new Set();
+const subscribe = listener => {
+	listeners.add(listener);
+	return () => listeners.delete(listener);
+};
 
-/** null while they load, and {} when the data does not have them. */
+async function load () {
+	if (running || (state.tables && !state.failed)) return;
+	running = true;
+	try {
+		state = {tables: (await get("/api/data/game-tables")).tables || {}, failed: false};
+	} catch {
+		state = {tables: {}, failed: true}; // the next page tries again
+	}
+	running = false;
+	for (const listener of listeners) listener();
+}
+
+/** `tables` is null while they load, and {} when the data does not have them or the request `failed`. */
 export function useGameTables () {
-	const [tables, setTables] = useState(null);
+	const {tables, failed} = useSyncExternalStore(subscribe, () => state);
 	useEffect(() => {
-		let live = true;
-		loading ||= get("/api/data/game-tables").then(r => r.tables || {});
-		loading.then(r => live && setTables(r)).catch(() => {
-			loading = null; // the next page tries again
-			if (live) setTables({});
-		});
-		return () => {
-			live = false;
-		};
+		load();
 	}, []);
-	return tables;
+	return {tables, failed, retry: load};
 }

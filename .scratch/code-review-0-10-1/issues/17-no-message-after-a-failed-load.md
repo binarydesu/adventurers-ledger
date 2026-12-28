@@ -1,6 +1,6 @@
 # A failed load shows no message (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -21,3 +21,7 @@ loading without end: `Party.jsx:67`, `:273`, `Roster.jsx:117`, `PartyNotes.jsx:1
 **Accept when:**
 
 - A browser test lets the first request of each page fail. The page shows the message, and "Try again" works.
+
+## Comments
+
+2026-12-28: All pages of the ticket use usePageLoad and PageWait. The print page shows the error of the character.

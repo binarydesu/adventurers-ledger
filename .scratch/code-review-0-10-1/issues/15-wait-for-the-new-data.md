@@ -1,6 +1,6 @@
 # The pages guess when the new rules data is ready (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -19,3 +19,8 @@ the data again after 1.5 to 3 seconds. When the build takes longer, the old data
 **Accept when:**
 
 - A test with a slow build gets the new data without a reload.
+
+## Comments
+
+2026-12-28: A page that starts a build now waits for it with the check that the app has already. A line says so on the
+pages "Homebrew" and "Admin".

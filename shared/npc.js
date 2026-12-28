@@ -8,6 +8,7 @@ import {ABILITIES, DAMAGE_TYPES, IMAGE_PATH_RE, SKILLS} from "./util.js";
 import {ValidationError} from "./character.js";
 import {ATTACK_KINDS, ATTACK_SCORES, MAX_DAMAGE, RANGE_RE, readAttack, tidyDice, writeAttack} from "./npc-attack.js";
 import {MAX_HIT_DICE, canCompute, readValues, withComputed} from "./npc-values.js";
+import {isLine, isText, lineWithoutMarks, textWithoutMarks} from "./text-rules.js";
 import {MAX_SIDEKICK_LEVEL, SIDEKICK_LIMITS, sidekickFeatures, spellcastingOf} from "./sidekick-data.js";
 import {MOVES, SIZE_NAMES, STAT_LIMITS, armorClass, buildMonsterStat, cleanEntries, damageText, isObj, text} from "./monster-stat.js";
 
@@ -28,8 +29,6 @@ export const CONDITIONS = ["blinded", "charmed", "deafened", "exhaustion", "frig
 const CR_RE = /^(\d{1,3}|1\/[248])$/;
 const SKILL_RE = /^[a-z][a-z' -]{0,29}$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
-const LINE_BAD_RE = /[\u0000-\u001f\u007f]/;
-const NOTE_BAD_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 
 const fail = message => {
 	throw new ValidationError(message);
@@ -37,8 +36,8 @@ const fail = message => {
 
 function line (v, max, what, {required = false} = {}) {
 	if (v == null) v = "";
-	if (typeof v !== "string" || LINE_BAD_RE.test(v)) fail(`${what} is not a text that the app can store`);
-	const out = v.trim();
+	const out = typeof v === "string" ? lineWithoutMarks(v).trim() : null;
+	if (out === null || !isLine(out)) fail(`${what} is not a text that the app can store`);
 	if (out.length > max) fail(`${what} has at most ${max} characters`);
 	if (required && !out) fail(`${what} is missing`);
 	return out;
@@ -193,8 +192,8 @@ function parseProf (prof, npc) {
  */
 export function parseNpc (input) {
 	if (!isObj(input)) fail("An NPC must be an object");
-	const note = input.note ?? "";
-	if (typeof note !== "string" || note.length > NPC_LIMITS.note || NOTE_BAD_RE.test(note)) fail(`The note has at most ${NPC_LIMITS.note} characters`);
+	const note = typeof input.note === "string" ? textWithoutMarks(input.note) : input.note ?? "";
+	if (typeof note !== "string" || note.length > NPC_LIMITS.note || !isText(note)) fail(`The note has at most ${NPC_LIMITS.note} characters`);
 	const hp = isObj(input.hp) ? input.hp : {};
 	const formula = line(hp.formula, 40, "The hit dice");
 	const special = line(hp.special, 100, "The text of the hit points");

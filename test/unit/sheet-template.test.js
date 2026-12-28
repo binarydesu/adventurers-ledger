@@ -155,3 +155,18 @@ test("official sheet: every speed is in its field", async () => {
 	const {values: v} = officialSheetValues({char: fighter(), result, idx, t, form: await readPdfForm(template())});
 	assert.equal(textOf(v[FIELDS.speed]), "30 ft., fly 60, climb 20");
 });
+
+test("official sheet: the experience points, the spell of an item and the area of a spell", async () => {
+	const char = fighter();
+	assert.equal(textOf((await values(char)).values[FIELDS.xp]), "", "a group that does not count them");
+	const items = new Map(idx.items).set("test rod|tst", {name: "Test Rod", source: "TST", type: "RD", attachedSpells: ["veil", "spark"]});
+	const spells = new Map(idx.spells).set("veil|tst", {...idx.spells.get("veil|tst"), range: {type: "cone", distance: {type: "feet", amount: 15}}, duration: [{type: "permanent", ends: ["dispel", "trigger"]}]});
+	const own = {...idx, items, spells};
+	const holder = {...char, inventory: [...char.inventory, {id: "rod", ref: "test rod|tst", qty: 1, equipped: true}], state: {...char.state, xp: 6500}};
+	const result = evaluate(holder, own);
+	const {values: v} = officialSheetValues({char: holder, result, idx: own, t, form: await readPdfForm(template())});
+	assert.equal(textOf(v[FIELDS.xp]), "6500");
+	const row = FIELDS.spellRows.find(r => textOf(v[r.name]) === "Veil");
+	assert.ok(row, "the spell of the item");
+	assert.deepEqual([textOf(v[row.range]), textOf(v[row.notes])], ["Self, 15 ft. cone", "Test Rod, Until dispelled or triggered"]);
+});

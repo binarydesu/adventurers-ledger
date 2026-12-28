@@ -26,7 +26,7 @@ const sourceIds = b => b.sources.map(s => s.json).join(", ");
 
 export function HomebrewList ({list, isAdmin, reload}) {
 	const t = useT();
-	const {toast, loadData} = useApp();
+	const {toast, takeNewData} = useApp();
 	const menuHeight = useMenuHeight();
 	const [askMany, setAskMany] = useState(null);
 	const [askOne, setAskOne] = useState(null);
@@ -57,7 +57,7 @@ export function HomebrewList ({list, isAdmin, reload}) {
 			pick(res.done, false);
 			if (res.done.length) {
 				toast(t(`brew.done.${action}`, {n: res.done.length}), "success");
-				setTimeout(loadData, 1500);
+				takeNewData();
 			}
 		} catch (e) {
 			toast(e.message, "error");
@@ -102,12 +102,12 @@ export function HomebrewList ({list, isAdmin, reload}) {
 						{b.quarantined && isAdmin ? <IconButton icon="unlock" label={t("brew.release")} onClick={async () => {
 							await post(`/api/homebrew/${b.id}/release`).catch(e => toast(e.message, "error"));
 							await refresh();
-							setTimeout(loadData, 3000);
+							takeNewData();
 						}} /> : null}
 						{own && !b.quarantined ? <IconButton icon={b.disabled ? "eye" : "eyeoff"} label={b.disabled ? t("brew.switchOn") : t("brew.switchOff")} onClick={async () => {
 							await put(`/api/homebrew/${b.id}`, {enabled: Boolean(b.disabled)}).catch(e => toast(e.message, "error"));
 							await refresh();
-							setTimeout(loadData, 1500);
+							takeNewData();
 						}} /> : null}
 						{own ? <IconButton icon="trash" variant="danger" label={t("common.delete")} onClick={() => setAskOne(b)} /> : null}
 					</span>
@@ -120,7 +120,7 @@ export function HomebrewList ({list, isAdmin, reload}) {
 			setAskOne(null);
 			await del(`/api/homebrew/${b.id}`).catch(e => toast(e.message, "error"));
 			await refresh();
-			setTimeout(loadData, 1500);
+			takeNewData();
 		}} /> : null}
 		{askMany ? <DeleteBrews files={askMany} idsOf={sourceIds} text={t("brew.delete.confirm")} onNo={() => setAskMany(null)} onYes={() => {
 			const files = askMany;

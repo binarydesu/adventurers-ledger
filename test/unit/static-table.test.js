@@ -499,3 +499,72 @@ test("the table of a DM with an older version takes everything that it knows, an
 		await there(id, "the field that the table knows now", s => s.modes?.["armor model"] === "guardian");
 	}
 });
+
+/** Requests of a table that match `isIt` fail as long as `on.fails` is more than 0. */
+function failsAt (app, isIt) {
+	const on = {fails: 0};
+	const {handle} = app.ledger;
+	app.ledger.handle = function (user, method, path, ...rest) {
+		if (on.fails > 0 && isIt(method, path)) {
+			on.fails--;
+			throw new HttpError(500, "test", "The test says no");
+		}
+		return handle.call(this, user, method, path, ...rest);
+	};
+	return on;
+}
+
+test("after two errors at the start of a connection, an event comes once", async t => {
+	const {net, gm, player, party, base} = await table(t);
+	const events = [];
+	player.events(party.id, (event, data) => event === "roll" && events.push(data), () => {});
+	const on = failsAt(gm, (method, path) => method === "GET" && path === base);
+	const before = net.count;
+	on.fails = 2;
+	for (const line of [...net.lines].slice(-1)) line.close();
+	await until(() => net.count >= before + 3 && player.tables.state(party.id) === "online", "the third connection");
+	await until(() => net.lines.filter(l => !l.closed).length === 1, "one connection in the end");
+	await gm.api("POST", `${base}/rolls`, {expression: "1d6", label: "Once"});
+	await until(() => events.length, "the roll");
+	await new Promise(resolve => setTimeout(resolve, 60));
+	assert.deepEqual(events.map(e => e.label), ["Once"]);
+});
+
+test("a picture whose request fails comes with the next look at the party, and a new one with its event", async t => {
+	const {gm, open, player, party, base, invite, hero} = await table(t);
+	const portraits = ["QUJD", "QUJE"].map(part => `data:image/png;base64,${part.repeat(100)}`);
+	const [first, second] = portraits.map(text => sha256(text).slice(0, 32));
+	await change(player, hero.id, d => ({...d, portrait: portraits[0], picture: "portrait"}));
+	await until(async () => (await gm.api("GET", base)).party.members[0].portrait === first, "the mark");
+	const on = failsAt(gm, (method, path) => path.endsWith("/portrait"));
+	on.fails = 1;
+	const guest = open();
+	const {id} = await create(guest, "Sam");
+	await guest.api("POST", "/api/parties/join", {code: invite, characterId: id});
+	await until(async () => {
+		await guest.api("GET", base);
+		return guest.picture(first);
+	}, "the picture after an error");
+	assert.equal(on.fails, 0);
+
+	// Only the event names the new picture: this page does not load the party again.
+	const stop = guest.events(party.id, () => {}, () => {});
+	await change(player, hero.id, d => ({...d, portrait: portraits[1]}));
+	await until(() => guest.picture(second), "the picture after an event");
+	stop();
+});
+
+test("a backup of the DM with a newer character brings its picture and its level to the players", async t => {
+	const {gm, player, party, base} = await table(t);
+	const npc = await create(gm, "Guide", {levels: [{class: "fighter|tst", hp: null}, {class: "fighter|tst", hp: null}], crest: {figure: "owl"}, picture: "crest"});
+	await gm.api("POST", "/api/parties/join", {partyId: party.id, characterId: npc.id});
+	const file = await gm.api("GET", "/api/local/backup");
+	const events = [];
+	player.events(party.id, (event, data) => event === "character" && data.id === npc.id && events.push(data), () => {});
+	const newer = {...file, characters: file.characters.map(c => ({...c, updatedAt: new Date(Date.now() + 60e3).toISOString(), data: {...c.data, name: `${c.data.name} II`}}))};
+	await gm.api("POST", "/api/local/restore", newer);
+	await until(() => events.length, "the event");
+	const {name, level, look} = events.at(-1);
+	assert.deepEqual([name, level, look.picture, look.crest.figure], ["Guide II", 2, "crest", "owl"]);
+	assert.equal((await player.api("GET", base)).party.members.find(m => m.characterId === npc.id).level, 2);
+});

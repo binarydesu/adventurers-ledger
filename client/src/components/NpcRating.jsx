@@ -12,7 +12,7 @@ import {textsWithNumbers} from "@shared/npc-numbers.js";
 export function NpcRating ({npc, onApply, onClose}) {
 	const t = useT();
 	const uid = useId();
-	const tables = useGameTables();
+	const {tables} = useGameTables();
 	const [cr, setCr] = useState("");
 	const [turned, setTurned] = useState(() => new Set()); // the rows where the DM has changed the check mark
 	const blank = isBlank(npc);

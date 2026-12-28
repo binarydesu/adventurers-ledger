@@ -8,7 +8,8 @@ import {HttpError, RateLimiter, Router} from "../../../../server/http.js";
 import {DataService} from "../../../../server/datasvc.js";
 import {isId} from "../../../../server/store.js";
 import {PARTY_CONTENT, dmDocs, inviteCode, partyContent, partyRules} from "../../../../server/backup-party.js";
-import {validateCharacter, validateSummary} from "../../../../shared/character.js";
+import {characterEvent, validateCharacter, validateSummary} from "../../../../shared/character.js";
+import {cleanLine} from "../../../../shared/text-rules.js";
 import {withoutPrivate} from "../../../../shared/character-fields.js";
 import {EMPTY_INITIATIVE} from "../../../../shared/initiative.js";
 import {newTreasury} from "../../../../shared/treasury.js";
@@ -25,10 +26,8 @@ const PROFILE = "profile0";
 const ROUTES_RE = /^\/api\/(data|characters|parties|trash|npcs|roll-tables)(\/|$)/;
 /** A list names an uploaded picture by the start of its hash. The pages get the picture itself from `pictures`. */
 export const MARK_LENGTH = 32;
-// Control characters and bidirectional overrides have no place in a name.
-const BAD_CHARS_RE = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 
-export const cleanName = (name, dflt) => String(name ?? "").replace(BAD_CHARS_RE, " ").trim().slice(0, 40) || dflt;
+export const cleanName = (name, dflt) => cleanLine(String(name ?? "")).trim().slice(0, 40) || dflt;
 
 /** The data service without its loader. `compendium` comes from the data build in the worker. */
 class BrowserData extends DataService {
@@ -267,7 +266,7 @@ export class Ledger {
 					else result.added++;
 					await this.store.characters.put(doc);
 					// The party gets it like any other save.
-					if (doc.partyId) this.live.publish(doc.partyId, "character", {id: doc.id, name: doc.data.name, summary: doc.summary, state: doc.data.state, look: {}, version: doc.version});
+					if (doc.partyId) this.live.publish(doc.partyId, "character", characterEvent(doc));
 				}
 			}
 			checkCharacterRoom(this.store, LOCAL_USER, 0);

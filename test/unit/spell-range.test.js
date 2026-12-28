@@ -3,7 +3,7 @@ import {test, before, after} from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import {createServer} from "vite";
-import {spellRange as printed} from "../../shared/sheet-pdf.js";
+import {spellDuration, spellRange as printed, spellRangeShort} from "../../shared/spell-text.js";
 
 let vite, format, list;
 before(async () => {
@@ -28,4 +28,11 @@ test("one foot is \"1 foot\", and one mile is \"1 mile\"", () => {
 		assert.equal(list.spellRange(spell(amount)), `${amount} mi.`);
 	}
 	assert.equal(format.spellRange(spell(1, "miles", "radius")), "Self (1-mile radius)");
+	assert.deepEqual([printed(spell(15, "feet", "cone")), spellRangeShort(spell(15, "feet", "cone")), spellRangeShort(spell(1, "miles", "radius"))], ["Self (15-foot cone)", "Self, 15 ft. cone", "Self, 1 mi. radius"]);
+});
+
+test("a broken range or duration gives no words", () => {
+	for (const range of [undefined, null, 5, "x", [], {}, {type: "point"}, {type: "point", distance: null}, {type: "point", distance: {type: "constructor"}}]) assert.equal(printed({range}), "");
+	for (const duration of [undefined, 5, {}, [null, 5, {}]]) assert.equal(spellDuration({duration}), "");
+	assert.equal(spellDuration({duration: [{type: "timed", concentration: true, duration: {type: "minute", amount: 10, upTo: true}}, {type: "permanent", ends: ["trigger"]}]}), "Concentration, up to 10 minutes or Until dispelled or triggered");
 });

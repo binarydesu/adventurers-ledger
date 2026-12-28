@@ -75,6 +75,12 @@ export function LevelUpPage ({id}) {
 	const [cls, setCls] = useState(null);
 	const [hpMode, setHpMode] = useState("avg");
 	const [rolled, setRolled] = useState(null);
+	/** Another class has another hit die, so a roll does not stay. */
+	const pickClass = key => {
+		setCls(key);
+		setHpMode("avg");
+		setRolled(null);
+	};
 	const [done, setDone] = useState(false);
 	const [usePlan, setUsePlan] = useState(true);
 	const [lost, setLost] = useState([]); // planned entries that are not available any more
@@ -186,9 +192,9 @@ export function LevelUpPage ({id}) {
 		</div> : null}
 		<div className="panel"><div className="panel__body">
 			<h3>{t("levelup.class")}</h3>
-			<div className="chips mb">{current.map(k => <button key={k} className={`chip${chosenKey === k ? " on" : ""}`} onClick={() => setCls(k)}>{idx.classes.get(k)?.name} {(result.sheet.classes.find(c => c.key === k)?.level || 0) + 1}</button>)}</div>
+			<div className="chips mb">{current.map(k => <button key={k} className={`chip${chosenKey === k ? " on" : ""}`} onClick={() => chosenKey !== k && pickClass(k)}>{idx.classes.get(k)?.name} {(result.sheet.classes.find(c => c.key === k)?.level || 0) + 1}</button>)}</div>
 			{newClasses.length ? <label className="row small">{t("levelup.newClass")}:
-				<select value={isNew ? chosenKey : ""} onChange={e => setCls(e.target.value || null)}>
+				<select value={isNew ? chosenKey : ""} onChange={e => pickClass(e.target.value || null)}>
 					<option value="">{"—"}</option>
 					{newClasses.map(c => {
 						const text = requirementText(multiclassRequirement(c));

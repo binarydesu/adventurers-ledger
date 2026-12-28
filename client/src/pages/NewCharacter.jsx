@@ -25,6 +25,9 @@ import {newCharacterId} from "../lib/new-character.js";
 /** Stands for the party of a waiting invite in the list of parties. */
 const INVITE = "invite";
 
+/** No fixed class, species and background. */
+const NOTHING = {cls: "", species: "", bg: ""};
+
 export function NewCharacterPage () {
 	const t = useT();
 	const {idx, toast} = useApp();
@@ -35,7 +38,7 @@ export function NewCharacterPage () {
 	const [name, setName] = useState("");
 	const [level, setLevel] = useState(1);
 	const [roll, setRoll] = useState(false);
-	const [lock, setLock] = useState({cls: "", species: "", bg: ""});
+	const [lock, setLock] = useState(NOTHING);
 	const [busy, setBusy] = useState(false);
 	const fileRef = useRef(null);
 
@@ -62,18 +65,28 @@ export function NewCharacterPage () {
 
 	const party = joinsInvite ? invited : parties.find(p => p.id === partyId) || null;
 	const [partyPolicy, setPartyPolicy] = useState(null);
+	const [partyKnown, setPartyKnown] = useState(true); // false until the rules of the party are here
 	useEffect(() => {
-		if (!partyId) return setPartyPolicy(null);
-		if (partyId === INVITE) {
-			setPartyPolicy(effectivePolicy(null, invited));
-			setRuleset(invited.ruleset);
-			return;
-		}
-		get(`/api/parties/${partyId}`).then(r => {
-			setPartyPolicy(effectivePolicy(null, r.party));
-			setRuleset(r.party.ruleset);
-		}).catch(() => setPartyPolicy(null));
-	}, [partyId, invited]);
+		const take = found => {
+			setPartyPolicy(effectivePolicy(null, found));
+			setRuleset(found.ruleset);
+			setLock(NOTHING); // the party can have other options
+			setPartyKnown(true);
+		};
+		setPartyPolicy(null);
+		setPartyKnown(!partyId);
+		if (!partyId) return undefined;
+		if (partyId === INVITE) return void take(invited);
+		let live = true;
+		get(`/api/parties/${partyId}`).then(r => live && take(r.party), e => {
+			if (!live) return;
+			toast(e.message, "error");
+			setPartyId("");
+		});
+		return () => {
+			live = false;
+		};
+	}, [partyId, invited, toast]);
 	const [ownPolicy, setOwnPolicy] = useState({mode: "all", list: []});
 	const policy = partyPolicy || ownPolicy;
 	const problem = partyId ? null : sourcesProblem(t, ownPolicy);
@@ -170,7 +183,7 @@ export function NewCharacterPage () {
 				<div className="field"><label htmlFor="nc-rules">{t("new.ruleset")}</label>
 					<select id="nc-rules" value={ruleset} disabled={Boolean(party)} onChange={e => {
 						setRuleset(e.target.value);
-						setLock({cls: "", species: "", bg: ""});
+						setLock(NOTHING);
 					}}>
 						<option value="2024">{t("new.ruleset.2024")}</option>
 						<option value="2014">{t("new.ruleset.2014")}</option>
@@ -199,11 +212,11 @@ export function NewCharacterPage () {
 				<p className="small muted">{t("sources.newHint")}</p>
 				<SourcePicker policy={ownPolicy} ruleset={ruleset} onChange={next => {
 					setOwnPolicy(next);
-					setLock({cls: "", species: "", bg: ""});
+					setLock(NOTHING);
 				}} />
 				{problem ? <p className="small text-danger" role="status">{problem}</p> : null}
 			</details>}
-			<button className="btn btn-primary" disabled={busy || asking || Boolean(problem) || (method === "quick" && (!lock.cls || !lock.species || !lock.bg))} onClick={create}>{busy ? t("common.saving") : t("new.create")}</button>
+			<button className="btn btn-primary" disabled={busy || asking || !partyKnown || Boolean(problem) || (method === "quick" && (!lock.cls || !lock.species || !lock.bg))} onClick={create}>{busy ? t("common.saving") : t("new.create")}</button>
 		</div></div>
 	</div>;
 }

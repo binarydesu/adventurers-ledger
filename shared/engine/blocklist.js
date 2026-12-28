@@ -3,6 +3,7 @@
 // the file becomes a property name. The server checks the result again when it is saved.
 
 import {SOURCE_ID_RE, addSources} from "./sources.js";
+import {isLine} from "../text-rules.js";
 
 export const BLOCKLIST_LIMITS = Object.freeze({bytes: 2 * 1024 * 1024, entries: 10000});
 
@@ -11,8 +12,6 @@ export const POLICY_LIMITS = Object.freeze({sources: 2000, entities: 5000, party
 
 // The entity kinds of the content policy. A unit test compares them with the list of the server.
 const KINDS = new Set(["class", "subclass", "race", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "monster"]);
-// The same rule as in server/api.js.
-const CONTROL_CHARS_RE = /[\x00-\x1f\x7f-\x9f\u{200e}\u{200f}\u{202a}-\u{202e}\u{2066}-\u{2069}]/u;
 // A block of the kind "item" counts for magic variants too.
 const kindOf = category => (category === "magicvariant" ? "item" : category);
 const CATEGORY_MAX = 60;
@@ -30,7 +29,7 @@ const lc = s => String(s ?? "").toLowerCase();
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 // "constructor", "__proto__" and the like name members of every object. No source, kind or entry has such a name.
 const isProtoName = s => s === "prototype" || s in Object.prototype;
-const isCleanText = (s, max) => s.length <= max && Boolean(s.trim()) && !CONTROL_CHARS_RE.test(s) && !isProtoName(s);
+const isCleanText = (s, max) => s.length <= max && Boolean(s.trim()) && isLine(s) && !isProtoName(s);
 const entityKey = e => `${e.kind}|${lc(e.name)}|${lc(e.source)}`;
 
 /**

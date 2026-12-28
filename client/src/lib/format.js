@@ -3,6 +3,7 @@ import {stripTags, fmtMod} from "@shared/util.js";
 import {DMG_TYPE_CODES} from "@shared/util.js";
 
 export {fmtMod};
+export {spellRange, spellRangeShort, spellDuration} from "@shared/spell-text.js";
 
 const SCHOOLS = {__proto__: null, A: "Abjuration", C: "Conjuration", D: "Divination", E: "Enchantment", V: "Evocation", I: "Illusion", N: "Necromancy", T: "Transmutation", P: "Psionic"};
 const ORD = ["Cantrip", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"];
@@ -21,27 +22,6 @@ export function spellTime (sp) {
 	return (sp.time || []).map(t => `${t.number} ${t.unit === "bonus" ? "bonus action" : t.unit}${t.number > 1 && !["bonus", "reaction", "action"].includes(t.unit) ? "s" : ""}${t.condition ? `, ${stripTags(t.condition)}` : ""}`).join(" or ");
 }
 
-/** The units of a range, for the number 1. */
-const ONE_UNIT = {__proto__: null, feet: "foot", miles: "mile"};
-
-export function spellRange (sp) {
-	const r = sp.range;
-	if (!r) return "";
-	if (r.type === "special") return "Special";
-	const d = r.distance || {};
-	if (d.type === "self") return r.type === "point" ? "Self" : `Self (${d.amount ?? ""}${d.amount ? "-foot " : ""}${r.type})`;
-	if (d.type === "touch") return "Touch";
-	if (d.type === "sight") return "Sight";
-	if (d.type === "unlimited") return "Unlimited";
-	if (["radius", "sphere", "cone", "line", "cube", "emanation", "hemisphere", "cylinder"].includes(r.type)) return `Self (${d.amount}-${d.type === "feet" ? "foot" : d.type === "miles" ? "mile" : d.type} ${r.type})`;
-	return `${d.amount} ${(Number(d.amount) === 1 && ONE_UNIT[d.type]) || d.type}`;
-}
-
-/** The range of a spell in the short form of a table: "60 ft." or "Self, 15 ft. cone". */
-export function spellRangeShort (sp) {
-	return spellRange(sp).replace(/ (feet|foot)$/, " ft.").replace(/ miles?$/, " mi.").replace(/^Self \((\d+)-foot (.*)\)$/, "Self, $1 ft. $2") || "—";
-}
-
 export function spellComponents (sp) {
 	const c = sp.components || {};
 	const parts = [];
@@ -50,20 +30,6 @@ export function spellComponents (sp) {
 	if (c.m) parts.push(`M (${stripTags(typeof c.m === "string" ? c.m : c.m.text || "")})`);
 	if (c.r) parts.push("R");
 	return parts.join(", ");
-}
-
-export function spellDuration (sp) {
-	return (sp.duration || []).map(d => {
-		if (d.type === "instant") return "Instantaneous";
-		if (d.type === "permanent") return `Until dispelled${d.ends?.includes("trigger") ? " or triggered" : ""}`;
-		if (d.type === "special") return "Special";
-		if (d.type === "timed") {
-			const dd = d.duration || {};
-			const s = `${dd.upTo ? "Up to " : ""}${dd.amount} ${dd.type}${dd.amount > 1 ? "s" : ""}`;
-			return d.concentration ? `Concentration, ${s.charAt(0).toLowerCase()}${s.slice(1)}` : s;
-		}
-		return d.type;
-	}).join(" or ");
 }
 
 export function isConcentration (sp) {

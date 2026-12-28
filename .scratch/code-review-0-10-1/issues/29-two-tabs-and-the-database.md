@@ -1,6 +1,6 @@
 # Two tabs and the database of the browser (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -23,3 +23,8 @@
 **Accept when:**
 
 - A test with two tabs for each case.
+
+## Comments
+
+2026-12-28: Both faults were real, and the tests prove it. The app opens the database again when a step finds it
+closed.

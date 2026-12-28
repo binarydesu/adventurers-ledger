@@ -1,10 +1,10 @@
-// A note that another page of a party starts, for example the report of a fight. It is only in the memory of this tab
-// until the DM saves it on the page "Notes".
+// The new note of a party that nobody saved yet, for example the report of a fight that the page "Initiative" starts. It
+// is only in the memory of this tab. The page "Notes" writes each change to it, and drops it after a good save.
 const drafts = new Map();
 
-export const startNote = (partyId, note) => drafts.set(partyId, note);
+export const keepNote = (partyId, note) => drafts.set(partyId, note);
 
-/** The started note of a party, or null. The page "Notes" reads it and then drops it. */
-export const startedNote = partyId => drafts.get(partyId) || null;
+/** The note of a party that nobody saved yet, or null. */
+export const keptNote = partyId => drafts.get(partyId) || null;
 
 export const dropNote = partyId => drafts.delete(partyId);

@@ -9,7 +9,7 @@ import {adjustRoll, isRollTarget, shownEffects} from "../../shared/engine/roll-m
 import {setConcentration} from "../../shared/engine/concentration.js";
 import {applyCast} from "../../shared/engine/casting.js";
 import {restChanges, restState} from "../../shared/engine/rest.js";
-import {activeSpellEffects, endSpellEffect, offeredSpellEffects, putSpellEffect} from "../../shared/engine/spell-effects.js";
+import {activeSpellEffects, cleanSpellEffects, endSpellEffect, offeredSpellEffects, putSpellEffect} from "../../shared/engine/spell-effects.js";
 import {applyFields, diffFields} from "../../shared/character-fields.js";
 import {newCharacter, newState, validateCharacter, validateState} from "../../shared/character.js";
 
@@ -137,5 +137,19 @@ test("every row of the list has changes that the effects can express", () => {
 	for (const [key, row] of Object.entries(SPELL_EFFECTS)) {
 		assert.match(key, /^[a-z' ]+\|[a-z]+$/);
 		for (const c of row.changes) assert.ok(Number.isInteger(c.value) || (row.choice ? c.target === row.choice : isRollTarget(c.target)), `${key}: ${c.target}`);
+	}
+});
+
+test("an effect belongs to the concentration on another version of its spell", () => {
+	for (const [cast, effect] of [["bless|phb", "bless|xphb"], ["bless|xphb", "bless|phb"]]) {
+		const s = {concentration: cast};
+		putSpellEffect(s, effect);
+		assert.deepEqual(s.spellEffects, {[effect]: {own: true}}, effect);
+		assert.deepEqual(cleanSpellEffects(s.spellEffects, cast), s.spellEffects);
+		for (const other of [null, "bane|phb"]) assert.equal(cleanSpellEffects(s.spellEffects, other), null);
+		// An effect of somebody else stays, also when it is the other version.
+		const helped = {concentration: cast, spellEffects: {[cast]: {}}};
+		putSpellEffect(helped, effect);
+		assert.deepEqual(helped.spellEffects, {[effect]: {}});
 	}
 });

@@ -97,6 +97,13 @@ export function AppProvider ({children}) {
 		return () => clearTimeout(timer);
 	}, [session, idx, loadData, t]);
 
+	/** After a change on the server that starts a build: the page takes the new data as soon as they are ready. */
+	const takeNewData = useCallback(() => {
+		oldData.current = true;
+		return reloadSession();
+	}, [reloadSession]);
+	const building = Boolean(idx) && BUILDING.has(session?.data);
+
 	const [rollParty, setRollParty] = useState(null); // {id, name, dm}: the dice panel says who sees the rolls
 	const setRollTarget = useCallback(target => {
 		rollTarget.current = target;
@@ -183,10 +190,10 @@ export function AppProvider ({children}) {
 	}, [userId, diceLog]);
 
 	const value = useMemo(() => ({
-		session, setSession, reloadSession, idx, loadData, dataError, setIdx,
+		session, setSession, reloadSession, idx, loadData, takeNewData, building, dataError, setIdx,
 		toast, toasts, roll, pushRoll, showRoll, diceLog, setDiceLog, diceOpen, setDiceOpen, setRollTarget, rollParty, allSecret, setAllSecret,
 		popover, setPopover, night, setNight,
-	}), [session, reloadSession, idx, loadData, dataError, toast, toasts, roll, pushRoll, showRoll, diceLog, diceOpen, setRollTarget, rollParty, allSecret, setAllSecret, popover, night]);
+	}), [session, reloadSession, idx, loadData, takeNewData, building, dataError, toast, toasts, roll, pushRoll, showRoll, diceLog, diceOpen, setRollTarget, rollParty, allSecret, setAllSecret, popover, night]);
 
 	return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

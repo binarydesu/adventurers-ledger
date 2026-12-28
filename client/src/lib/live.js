@@ -28,6 +28,15 @@ function listen (partyId, listener) {
 	};
 }
 
+/** The events of the time without a connection are gone, so the page asks again with each new connection. */
+export function useMissedEvents (connected, load) {
+	const ref = useRef(load);
+	ref.current = load;
+	useEffect(() => {
+		if (connected) ref.current();
+	}, [connected]);
+}
+
 /** `handlers` has a function for each event name. Returns whether the connection stands. */
 export function usePartyEvents (partyId, handlers) {
 	const ref = useRef(handlers);

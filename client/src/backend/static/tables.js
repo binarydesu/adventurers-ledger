@@ -2,7 +2,7 @@
 // one that the player sees and changes, also without a connection. While the table is open, both copies follow each
 // other: the changes of the player go to the table, and the table sends what the game master or the treasury changed.
 import {KEEP_MS, applyFields, diffFields, isNewField, isPrivateField, stampChanges, withoutNewFields, withoutPrivate} from "../../../../shared/character-fields.js";
-import {validateCharacter, validateSummary} from "../../../../shared/character.js";
+import {characterEvent, validateCharacter, validateSummary} from "../../../../shared/character.js";
 import {rollDice} from "../../../../shared/dice.js";
 import {lineText} from "../../../../shared/roll-table.js";
 import {ApiError} from "../../lib/api-error.js";
@@ -202,7 +202,7 @@ export class Tables {
 
 	/**
 	 * The homebrew files of the DM with these ids: {files: [{id, name, text}]}, in this order. A file that does not fit
-	 * into this connection stays out, so the page asks again for the rest.
+	 * into this connection stays out, so the page asks again for the rest. A file that is not there any more stays out too.
 	 */
 	brewsOf (text, ids) {
 		return this.#askInvite(text, async ask => {
@@ -215,12 +215,19 @@ export class Tables {
 				if (size > left) continue;
 				left -= size;
 				let whole = "";
-				while (whole.length < size) {
-					const part = (await ask("/table/homebrew", {id, at: whole.length}))?.text;
+				while (whole !== null && whole.length < size) {
+					let part;
+					try {
+						part = (await ask("/table/homebrew", {id, at: whole.length}))?.text;
+					} catch (e) {
+						if (e.status !== 404) throw e;
+						whole = null; // the DM deleted the file in the meantime, and the other files still count
+						continue;
+					}
 					if (typeof part !== "string" || !part || whole.length + part.length > size) throw new ApiError(502, "table_failed", "The table sent an answer that this app does not understand: not a file");
 					whole += part;
 				}
-				files.push({id, name, text: whole});
+				if (whole !== null) files.push({id, name, text: whole});
 			}
 			return {files};
 		});
@@ -337,7 +344,7 @@ export class Tables {
 				delete characters[id];
 				const doc = this.store.characters.get(id);
 				if (doc?.partyId === partyId) await this.store.characters.put({...doc, partyId: null, version: doc.version + 1});
-				if (doc) this.live.publish(partyId, "character", {id, name: doc.data.name, summary: doc.summary, state: doc.data.state, look: {}, version: doc.version + 1});
+				if (doc) this.live.publish(partyId, "character", characterEvent({...doc, version: doc.version + 1}));
 			}
 			const count = Object.keys(characters).length;
 			if (count) await this.store.tables.put({...table, characters});
@@ -377,16 +384,18 @@ export class Tables {
 		const place = {channel: null, asked: new Map(), state: old?.failures ? old.state : "connecting", trying: true, failures: old?.failures || 0, timer: null}; // the notice of the last try stays
 		this.#lines.set(partyId, place);
 		this.onState(partyId);
+		let channel = null;
 		try {
 			const table = await this.ledger.step(() => this.store.tables.get(partyId));
 			if (!table) return void this.#lines.delete(partyId);
-			const channel = new Channel(await this.transport.connect(table.code));
+			channel = new Channel(await this.transport.connect(table.code));
 			await greetHost(channel, {mode: "player", user: table.user, key: table.key});
 			if (this.#lines.get(partyId) !== place) return channel.close();
 			await this.#sit(partyId, Object.assign(place, {channel, state: "online", trying: false, failures: 0}));
 		} catch (e) {
 			// Somebody else can answer "refused" too, so the player decides whether to leave.
 			this.#retry(partyId, place, e.refused ? "refused" : "offline");
+			channel?.close(); // the next try has a connection of its own, and events must not come from both
 		}
 	}
 
@@ -700,7 +709,7 @@ export class Tables {
 			if (news.length || notices.length) {
 				const saved = {...latest, data: next, summary: levels ? validateSummary(answer.summary) : latest.summary, times: stampChanges(latest.times, latest.data, next, {now}), version: latest.version + 1, updatedAt: new Date(now).toISOString()};
 				await this.store.characters.put(saved);
-				this.live.publish(partyId, "character", {id: characterId, name: next.name, summary: saved.summary, state: next.state, look: {}, version: saved.version});
+				this.live.publish(partyId, "character", characterEvent(saved));
 			}
 			await this.store.tables.put({...table, characters: {...table.characters, [characterId]: {version, theirs, mine: shared(mine), ...(unseen.length ? {unseen} : {}), notices: [...(table.characters[characterId].notices || []), ...notices].slice(-MAX_NOTICES)}}});
 		});

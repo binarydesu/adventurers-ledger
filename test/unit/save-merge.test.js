@@ -293,3 +293,17 @@ test("queue: an older answer does not replace a newer document", async () => {
 	assert.equal(s.queue.version, 9);
 	assert.equal(s.queue.loaded(8, 0), false, "a load that started before the answer is old");
 });
+
+test("queue: a request with only the summary goes out again after a short error", async () => {
+	const s = setup(hero());
+	s.queue.summary = {level: 3};
+	s.queue.summaryDue = true;
+	const open = s.hold("before");
+	const first = s.queue.flush();
+	open();
+	await first;
+	assert.deepEqual([s.queue.unsaved, s.queue.summaryDue, s.timers.size], [true, true, 1], "the next try is planned");
+	await s.queue.flush();
+	assert.deepEqual([s.queue.unsaved, s.queue.summaryDue], [false, false]);
+	assert.deepEqual([s.server.log.at(-1).summary, s.server.log.at(-1).changes], [{level: 3}, []]);
+});

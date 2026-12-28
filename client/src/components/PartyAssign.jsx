@@ -4,7 +4,7 @@ import {get, post} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {STATIC} from "../lib/edition.js";
-import {refreshSummary} from "../lib/character.js";
+import {afterJoin} from "../lib/character.js";
 import {waitingInvite} from "../lib/table.js";
 import {InviteInput, inviteLabel} from "./InviteInput.jsx";
 import {PlayerName, usePlayerName} from "./TableBox.jsx";
@@ -29,7 +29,7 @@ export function PartyAssign ({character, onClose, onChanged}) {
 	const fitting = (parties || []).filter(p => p.ruleset === character.ruleset);
 	const join = async body => {
 		const {party} = await post("/api/parties/join", {...body, characterId: character.id});
-		await refreshSummary(character.id, party, idx);
+		await afterJoin(character.id, party, idx);
 	};
 	const run = async (fn, message) => {
 		setBusy(true);

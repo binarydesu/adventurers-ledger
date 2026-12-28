@@ -138,7 +138,10 @@ export class LedgerApp {
 		if (!missing.length || this.tables.state(partyId) !== "online") return;
 		for (const m of missing) this.#asked.add(m.portrait);
 		await Promise.all(missing.map(async ({characterId, portrait: mark}) => {
-			const text = await this.tables.picture(partyId, characterId).catch(() => null);
+			const text = await this.tables.picture(partyId, characterId).catch(() => {
+				this.#asked.delete(mark); // the next page or event asks again
+				return null;
+			});
 			// The mark is the hash of the picture, so a table cannot replace the picture of somebody else.
 			if (typeof text === "string" && PICTURE_RE.test(text) && sha256(text).slice(0, MARK_LENGTH) === mark) this.ledger.pictures.set(mark, text);
 		}));
@@ -150,6 +153,7 @@ export class LedgerApp {
 		const tell = () => onState(["off", "online"].includes(this.tables.state(partyId)));
 		const stop = this.live.subscribe(partyId, (event, data) => {
 			if (event === "table") tell();
+			if (event === "character" && data.look) this.#askPictures(partyId, [{characterId: data.id, portrait: data.look.portrait}]);
 			onEvent(event, data);
 		});
 		tell();

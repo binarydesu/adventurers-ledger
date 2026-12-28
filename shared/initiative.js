@@ -368,7 +368,9 @@ export function undoStep ({before, after}, now) {
 	const turnId = goneOn ? idOf(now) : idOf(out);
 	const order = init => init.combatants.map(c => c.id);
 	let list = out.combatants;
-	if (!same(order(before), order(after))) {
+	// `merge` puts a changed value behind the equal ones. When nobody changed the order after the step, the old one is right.
+	const both = init => order(init).filter(id => old.has(id) && current.has(id));
+	if (!same(order(before), order(after)) || same(both(now), both(after))) {
 		// The order from before the step. What is new since then stands at its value, or at the end before the fight.
 		const kept = mapOf(out);
 		const late = list.filter(c => !was.has(c.id) || newer(c.id, "init"));

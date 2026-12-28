@@ -34,10 +34,8 @@ self.addEventListener("fetch", event => {
 			const hit = await cache.match(req);
 			if (hit) return hit;
 			const res = await fetch(req);
-			if (res.ok) {
-				await cache.put(req, res.clone());
-				trimImages();
-			}
+			// With full storage, the picture still shows.
+			if (res.ok) event.waitUntil(cache.put(req, res.clone()).then(trimImages).catch(() => {}));
 			return res;
 		})());
 		return;
@@ -45,7 +43,20 @@ self.addEventListener("fetch", event => {
 	if (url.pathname.startsWith("/api/")) return;
 
 	if (req.mode === "navigate") {
-		event.respondWith(fetch(req).catch(async () => (await caches.match("/")) || Response.error()));
+		event.respondWith((async () => {
+			let res;
+			try {
+				res = await fetch(req);
+			} catch {
+				return (await caches.match("/")) || Response.error();
+			}
+			// A start without a connection takes the page of the last start, and an update changes this page.
+			if (res.ok && url.pathname === "/") {
+				const copy = res.clone();
+				event.waitUntil(caches.open(SHELL).then(c => c.put("/", copy)).catch(() => {}));
+			}
+			return res;
+		})());
 		return;
 	}
 	if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/icons/")) {
@@ -54,7 +65,7 @@ self.addEventListener("fetch", event => {
 			const hit = await cache.match(req);
 			if (hit) return hit;
 			const res = await fetch(req);
-			if (res.ok) cache.put(req, res.clone());
+			if (res.ok) event.waitUntil(cache.put(req, res.clone()).catch(() => {}));
 			return res;
 		})());
 	}

@@ -16,6 +16,7 @@ export class FakeNet {
 		this.count = 0;
 		this.sent = []; // from a player to the DM
 		this.answered = []; // from the DM to a player
+		this.lines = []; // the side of the player of each connection
 	}
 
 	pair (prints = null) {
@@ -35,6 +36,7 @@ export class FakeNet {
 		const b = make(h, p);
 		a.other = b;
 		b.other = a;
+		this.lines.push(a);
 		for (const [side, log] of [[a, this.sent], [b, this.answered]]) {
 			const {send} = side;
 			side.send = text => {

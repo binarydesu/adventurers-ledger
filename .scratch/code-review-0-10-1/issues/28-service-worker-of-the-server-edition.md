@@ -1,6 +1,6 @@
 # Two faults in the service worker of the server edition (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -24,3 +24,7 @@
 
 - A test with full storage shows the picture.
 - A test updates the app and starts it without a connection. The new page opens.
+
+## Comments
+
+2026-12-28: Done. The tests run the worker with stand-ins for the storage and the network.

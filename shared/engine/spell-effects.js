@@ -1,7 +1,7 @@
 // The ready-made effects: well-known spells such as Bless that change the rolls and the numbers of a character. The list
 // with the numbers is SPELL_EFFECTS of curated.js. What is on a character is play state: `state.spellEffects` has the key
 // of the spell and {own?, choice?}. `own` marks a spell that this character concentrates on. The effect counts only as
-// long as this concentration lasts. An effect without the mark comes from another character, or needs no concentration.
+// long as this concentration lasts, also when it is on another version of the spell: the names count. An effect without the mark comes from another character, or needs no concentration.
 import {SPELL_EFFECTS} from "./curated.js";
 
 const lc = s => String(s ?? "").toLowerCase();
@@ -19,7 +19,7 @@ export function cleanSpellEffects (map, concentration) {
 	const out = {};
 	for (const [key, value] of Object.entries(isObj(map) ? map : {})) {
 		const row = spellEffect(key);
-		if (!row || !isObj(value) || !fits(row, value.choice) || (value.own === true && concentration !== key)) continue;
+		if (!row || !isObj(value) || !fits(row, value.choice) || (value.own === true && nameOf(concentration) !== nameOf(key))) continue;
 		out[key] = {...(value.own === true ? {own: true} : {}), ...(row.choice ? {choice: value.choice} : {})};
 	}
 	return Object.keys(out).length ? out : null;
@@ -77,8 +77,8 @@ export function endSpellEffect (s, key) {
 export function putSpellEffect (s, key, choice = null) {
 	const row = spellEffect(key);
 	if (!row || !fits(row, choice)) return;
-	const old = s.spellEffects?.[key];
-	const own = s.concentration === key && !(old && !old.own && (old.choice || null) === choice);
+	const old = Object.entries(s.spellEffects || {}).find(([k]) => nameOf(k) === nameOf(key))?.[1];
+	const own = nameOf(s.concentration) === nameOf(key) && !(old && !old.own && (old.choice || null) === choice);
 	endSpellEffect(s, key);
 	s.spellEffects = {...s.spellEffects, [key]: {...(own ? {own: true} : {}), ...(choice ? {choice} : {})}};
 }

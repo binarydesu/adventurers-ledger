@@ -26,6 +26,7 @@ export function PrintPage ({id}) {
 		document.title = C.char?.name ? `${C.char.name} - ${t("app.name")}` : t("app.name");
 		return () => (document.title = t("app.name"));
 	}, [C.char?.name, t]);
+	if (C.error) return <div className="alert alert-danger" role="alert">{C.error} <a href="#/">{t("nav.roster")}</a></div>;
 	if (!C.char || !C.result) return <Spinner label={t("common.loading")} />;
 	const {char, result} = C;
 	const s = result.sheet;

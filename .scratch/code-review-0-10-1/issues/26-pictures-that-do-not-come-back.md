@@ -1,6 +1,6 @@
 # Pictures at the table are missing until a reload (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -25,3 +25,7 @@
 **Accept when:**
 
 - A test in `test/table-pair.mjs` for each of the three cases.
+
+## Comments
+
+2026-12-28: Done. The event has one function now, characterEvent in shared/character.js.

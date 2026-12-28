@@ -215,7 +215,7 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop}) {
 	const base = `/api/parties/${party.id}/encounters`;
 	const {list, failed, latest, queue, reload} = useSavedList(base, "encounters");
 	const {list: npcs, failed: npcsFailed, reload: reloadNpcs} = useSavedList("/api/npcs", "npcs");
-	const tables = useGameTables();
+	const {tables, failed: tablesFailed, retry: retryTables} = useGameTables();
 	const {entries, error, retry} = useMonsterList();
 	const byKey = useMemo(() => new Map((entries || []).map(m => [m.k, m])), [entries]);
 	const npcById = useMemo(() => npcs && new Map(npcs.map(x => [x.id, x])), [npcs]);
@@ -235,9 +235,10 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop}) {
 	const [award, setAward] = useState(null);
 
 	const head = <div className="panel__head"><h3 className="panel__title">{t("enc.title")}</h3><span className="grow" /><span className="pill">{t("loot.private")}</span></div>;
-	// Without a connection, the list and the monsters both fail. One button loads both again.
-	if (failed) return <section className="panel loot" aria-label={t("enc.title")}>{head}<div className="panel__body"><NoList retry={() => {
-		reload();
+	// Without a connection, the list, the monsters and the tables fail together. One button loads them all again.
+	if (failed || tablesFailed) return <section className="panel loot" aria-label={t("enc.title")}>{head}<div className="panel__body"><NoList retry={() => {
+		if (failed) reload();
+		retryTables();
 		if (npcsFailed) reloadNpcs();
 		if (error) retry();
 	}} /></div></section>;

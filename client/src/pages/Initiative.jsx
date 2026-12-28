@@ -4,18 +4,19 @@
 import {useCallback, useEffect, useRef, useState} from "react";
 import {get, put, post, storage} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
+import {usePageLoad} from "../lib/page-load.js";
 import {isAway, useTable} from "../lib/table.js";
 import {useT} from "../i18n/index.js";
 import {sourceText} from "../lib/source-text.js";
-import {usePartyEvents} from "../lib/live.js";
+import {useMissedEvents, usePartyEvents} from "../lib/live.js";
 import {currentHp} from "../lib/hp-input.js";
 import {memberInitiative} from "../lib/character.js";
 import {InitSync} from "../lib/init-sync.js";
 import {initDraft} from "../lib/init-draft.js";
-import {startNote} from "../lib/note-draft.js";
+import {keepNote} from "../lib/note-draft.js";
 import {holdPage, navigate} from "../lib/router.js";
 import {changeHp} from "@shared/sidekick-share.js";
-import {Confirm, DieIcon, Icon, Modal, SavedNumber, Spinner} from "../components/ui.jsx";
+import {Confirm, DieIcon, Icon, Modal, PageWait, SavedNumber} from "../components/ui.jsx";
 import {HpField} from "../components/HpField.jsx";
 import {MonsterModal} from "../components/MonsterStat.jsx";
 import {Token} from "../components/Token.jsx";
@@ -340,7 +341,7 @@ function DmTracker ({party, sidekicks, sidekickHp, init, change, undo, lastStep,
 		{ending && running ? <Modal title={t("init.clear")} onClose={() => setEnding(false)} footer={<>
 			<button type="button" className="btn" onClick={() => setEnding(false)}>{t("common.cancel")}</button>
 			<button type="button" className="btn" disabled={net === "offline"} onClick={() => {
-				startNote(party.id, {title: t("init.report.title"), text: reportText(init, t)});
+				keepNote(party.id, {title: t("init.report.title"), text: reportText(init, t)});
 				change(endFight, t("init.clear"));
 				navigate(`/party/${party.id}/notes`);
 			}}>{t("init.end.note")}</button>
@@ -456,6 +457,7 @@ export function Initiative ({party, sidekicks}) {
 		if (!master) return heard.current === before && setInit(initiative);
 		sync.current?.receive(initiative);
 	}, [id, master]);
+	const {load: first, error} = usePageLoad(load);
 	useEffect(() => {
 		if (master) {
 			const kept = initDraft(userId, id);
@@ -464,28 +466,20 @@ export function Initiative ({party, sidekicks}) {
 			const draft = kept.read();
 			if (draft) sync.current.resume(draft);
 		}
-		load().catch(e => toast(e.message, "error"));
+		first();
 		return () => {
 			sync.current?.close();
 			sync.current = null;
 		};
-	}, [load, toast, master, id, userId]);
+	}, [first, toast, master, id, userId]);
 	const connected = usePartyEvents(id, {initiative: data => {
 		heard.current++;
 		if (sync.current) sync.current.receive(data);
 		else if (!master) setInit(data);
 	}});
-	// Live events of the time without a connection are gone, so the page asks again when the connection is back.
-	const lost = useRef(false);
-	useEffect(() => {
-		if (!connected) lost.current = Boolean(init);
-		else if (lost.current) {
-			lost.current = false;
-			load().catch(() => {});
-		}
-	}, [connected]);
+	useMissedEvents(connected, () => load().catch(() => {}));
 	const [, redraw] = useState(0);
-	if (!init) return <Spinner label={t("common.loading")} />;
+	if (!init) return <PageWait error={error} retry={first} />;
 	const cards = sidekicks.list || [];
 	/** The hit points of a sidekick are at its card, so this is no change of the list. The new list comes from the server. */
 	const sidekickHp = async (c, op, name) => {

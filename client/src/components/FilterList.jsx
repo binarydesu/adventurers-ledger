@@ -8,7 +8,7 @@ import {FilterButton, FilterPills, RangeFilter, useFilters} from "./Filters.jsx"
 import {Money} from "./Coins.jsx";
 import {useApp} from "../lib/app.jsx";
 import {hueOf} from "@shared/crest.js";
-import {stripTags} from "@shared/util.js";
+import {featCategoryName, prerequisiteText} from "@shared/prerequisite.js";
 import {spellFilterValues, featFilterValues, itemFilterValues, prerequisiteValues, ABILITY_ORDER, AREA_ORDER, DURATIONS, NO_PREREQUISITE, RANGE_ORDER, SPELL_MISC_ORDER, TIME_ORDER} from "../lib/filter-values.js";
 import {rowMatches, choiceGroup, rangeGroup} from "../lib/filter-logic.js";
 
@@ -405,35 +405,9 @@ export function itemColumns (t) {
 	];
 }
 
-const FEAT_CATEGORY = {__proto__: null, G: "General", O: "Origin", FS: "Fighting Style", "FS:P": "Fighting Style", "FS:R": "Fighting Style", EB: "Epic Boon", D: "Dragonmark"};
-
-const ABBR = {__proto__: null, str: "Str", dex: "Dex", con: "Con", int: "Int", wis: "Wis", cha: "Cha"};
-
-/** Short prerequisite text, as in the 5etools feat list. */
-export function prereqText (ent) {
-	const alts = (ent?.prerequisite || []).map(p => {
-		const parts = [];
-		if (p.level != null) parts.push(typeof p.level === "object" ? `${p.level.class?.name || ""} level ${p.level.level}`.trim() : `Level ${p.level}`);
-		for (const a of p.ability || []) parts.push(Object.entries(a).map(([k, v]) => `${ABBR[k] || k} ${v}`).join(" or "));
-		if (p.race || p.species) parts.push((p.race || p.species).map(r => r.displayEntry || [r.name, r.subrace].filter(Boolean).join(" ")).join(" or "));
-		if (p.spellcasting || p.spellcasting2020 || p.spellcastingFeature || p.spellcastingPrepared) parts.push("Spellcasting");
-		for (const pr of p.proficiency || []) parts.push(Object.entries(pr).map(([k, v]) => `${v} ${k}`).join(", "));
-		if (p.feat) parts.push(p.feat.map(f => String(f).split("|")[0]).join(", "));
-		if (p.feature) parts.push(p.feature.join(", "));
-		if (p.background) parts.push(p.background.map(b => b.name).join(" or "));
-		if (p.pact) parts.push(`Pact of the ${p.pact}`);
-		if (p.patron) parts.push(`${p.patron} patron`);
-		if (p.spell) parts.push(p.spell.map(x => String(typeof x === "object" ? x.entry || x.name || "" : x).split("|")[0].split("#")[0]).join(", "));
-		if (p.other) parts.push(stripTags(p.other));
-		if (p.otherSummary?.entry) parts.push(stripTags(p.otherSummary.entry));
-		return parts.filter(Boolean).join(", ");
-	}).filter(Boolean);
-	return alts.join(" or ");
-}
-
 export function featRow (ft, key) {
-	const cat = FEAT_CATEGORY[ft.category] || (ft.category ? ft.category : "");
-	const pre = prereqText(ft);
+	const cat = featCategoryName(ft.category);
+	const pre = prerequisiteText(ft.prerequisite);
 	return {
 		key,
 		name: ft.name,
@@ -469,7 +443,7 @@ export function featColumns (t) {
 const OPT_TYPES = {__proto__: null, EI: "Eldritch Invocation", MM: "Metamagic", "MV:B": "Maneuver", "MV:C2-UA": "Maneuver", AS: "Arcane Shot", "AS:V1-UA": "Arcane Shot", "AS:V2-UA": "Arcane Shot", "AI": "Artificer Infusion", ED: "Elemental Discipline", FS: "Fighting Style", "FS:F": "Fighting Style", "FS:B": "Fighting Style", "FS:P": "Fighting Style", "FS:R": "Fighting Style", PB: "Pact Boon", RN: "Rune", OTH: "Other"};
 
 export function optionalFeatureRow (of, key) {
-	const pre = prereqText(of);
+	const pre = prerequisiteText(of.prerequisite);
 	const type = (of._typeNames || of.featureType || []).map(x => OPT_TYPES[x] || x).filter((x, i, a) => a.indexOf(x) === i).join(", ");
 	const lvl = (of.prerequisite || []).map(p => (typeof p.level === "object" ? p.level.level : p.level)).find(x => x != null);
 	return {

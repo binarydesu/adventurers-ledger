@@ -46,6 +46,9 @@ export async function refreshSummary (id, party, idx) {
 	return data;
 }
 
+/** `refreshSummary` for a character that is in the party now. An error of it does not undo that. Returns the character, or null. */
+export const afterJoin = (id, party, idx) => refreshSummary(id, party, idx).catch(() => null);
+
 /** A stored character and its result as the sheet shows them, with the allowed sources of its party. */
 export async function loadEvaluated (id, idx) {
 	const {character} = await get(`/api/characters/${encodeURIComponent(id)}`);

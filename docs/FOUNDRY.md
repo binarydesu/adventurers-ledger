@@ -235,6 +235,18 @@ If the player changed them, the flag also has the own name (`name`), the own wei
 An own item has only `custom`, because its name, weight and text are in the item itself.
 With these flags, export followed by import gives the same decisions.
 
+### What an export leaves out
+
+These parts of a character are not in the file, not in the flag either. An import cannot bring them back. The JSON export
+of this app has all of them.
+
+- The picture, the crest and the drawn character, and the choice between them.
+- The companions with their hit points, and an active wild shape.
+- The journal, the favorites and the plan for the next levels.
+- The changes of the list of actions: the rows that the player added or hid.
+- The allowed sources of the character, and the list of what the starting equipment added.
+- The conditions, the concentration and its open checks.
+
 ## Import
 
 The importer reads a file of up to 8 MiB with up to 800 items. Anything else is refused.

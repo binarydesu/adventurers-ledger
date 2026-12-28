@@ -21,6 +21,25 @@
 - Server edition: the server sends at most four requests at the same time to the data source, as the README says.
 - Server edition: a running server asks the data source for changes once a day (`DATA_REFRESH_HOURS`), also for a source from the admin page.
 - As a page of a 5etools site: a homebrew file with only an adventure or a book is no message above the characters any more. The line below the characters names these files, and it counts the prerelease content too.
+- Quick build and "Give an item" no longer use the answer of a party or a character that you left already.
+- After a change of homebrew or of the data source, the page takes the new rules data when they are ready, also with a slow build.
+- Level up: another class no longer keeps the roll for the hit points of the class before.
+- A page whose data did not load says so and has the button "Try again".
+- Parties: "Leave" and "Delete" keep the page when the server refuses, a join counts also when the next request fails, and nothing gets lost before the first live connection.
+- Prerequisites and feat categories read the same everywhere, and each kind has a text.
+- A sheet that you can only read no longer has an empty tab "Modifiers".
+- After a short error, the page of a player gets each event of the table once.
+- Pictures at the table come after an error, after a change and after a restored backup, without a reload.
+- "Not saved" goes away after a short error of the connection.
+- The installed app starts with the current page, and shows pictures also with full storage.
+- Hosted edition: homebrew that another tab deleted is gone everywhere, and the app goes on after the browser closed its database.
+- The PDF files have the experience points, the spells of items, and the area of a spell.
+- Names follow the same rules on all pages. An NPC with a hidden character in its name works in an encounter.
+- The report of a fight stays until you save it, and "Save as a note" always opens the notes.
+- A roll in the preview of a monster is secret on all pages of the DM.
+- "Try again" in the encounter planner also loads its tables.
+- "Undo" in the initiative keeps the order of equal values.
+- An effect ends with the concentration, also when it is on another version of the spell.
 
 **Security**
 
@@ -35,6 +54,7 @@
 **Development**
 
 - The test page never puts an older version of the real page online.
+- The documents about the static edition, a new route and the Foundry export name what was missing.
 
 ## 0.10.1 (2026-12-28)
 

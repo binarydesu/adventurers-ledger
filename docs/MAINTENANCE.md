@@ -120,7 +120,7 @@ Increase `SCHEMA_VERSION` and use `migrate` only when an existing field changes 
 1. Add it in `server/api.js` or in the file of its area, such as `server/treasury.js`. Copy the form of a route beside it: check the user, check the access to the object, limit the rate, read the body, validate, save, publish the live event.
 2. Answer "not found" when the user has no access to the object.
 3. Add a server test. Test also what a stranger, a player and the DM of another party get.
-4. The editions without a server serve only paths below `/api/data`, `/api/characters` and `/api/parties` (`ROUTES_RE` in `client/src/backend/static/ledger.js`).
+4. The editions without a server serve only paths below `/api/data`, `/api/characters`, `/api/parties`, `/api/trash`, `/api/npcs` and `/api/roll-tables` (`ROUTES_RE` in `client/src/backend/static/ledger.js`).
 5. If a player at a table gets a new field or a new live event, add it to `client/src/backend/static/answers.js`. Without this step, the server edition works, and the other editions drop the field without a message.
 
 ### A new page or a new text

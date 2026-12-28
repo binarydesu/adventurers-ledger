@@ -1,6 +1,6 @@
 # Small faults of the party page (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -25,3 +25,7 @@
 **Accept when:**
 
 - A test for each of the three cases.
+
+## Comments
+
+2026-12-28: Party, initiative and notes load again with each live connection, also with the first one.

@@ -1,5 +1,5 @@
 // A player puts an item of an own character into the party treasury, for the others to claim.
-import {useCallback, useEffect, useState} from "react";
+import {useCallback, useEffect, useRef, useState} from "react";
 import {get, patch, post} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {effectivePolicy} from "../lib/character.js";
@@ -24,7 +24,9 @@ export function GiveItemDialog ({party, characters, characterId, onCharacter, on
 	const [qtys, setQtys] = useState({});
 	const [busy, setBusy] = useState(false);
 
+	const asked = useRef(null); // the newest load. An answer for the character before does not count.
 	const load = useCallback(async () => {
+		const own = asked.current = {};
 		setState(null);
 		setQtys({});
 		try {
@@ -39,8 +41,9 @@ export function GiveItemDialog ({party, characters, characterId, onCharacter, on
 				version = saved.version;
 				data = saved.data || repaired;
 			}
-			setState({id: characterId, version, items: evaluate(data, idx, policy).sheet.inventory});
+			if (asked.current === own) setState({id: characterId, version, items: evaluate(data, idx, policy).sheet.inventory});
 		} catch (e) {
+			if (asked.current !== own) return;
 			toast(e.message, "error");
 			onClose();
 		}

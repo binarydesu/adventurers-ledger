@@ -132,3 +132,12 @@ test("sync: a step at the card of a sidekick that is gone does not block the old
 	await s.sync.undo();
 	assert.equal(s.shown.combatants[0].hp, 10);
 });
+
+test("two equal values keep their order after an undo, but not over a later move", () => {
+	const fight = startFight(list(c("a", 6), c("b", 6), c("c", 3)));
+	assert.equal(show(undone(fight, i => setInits(i, {a: 11}))), show(fight));
+	assert.equal(show(undone(fight, i => setInits(i, {a: 11}), i => stepTurn(i, 1))), "1 a:6 *b:6 c:3", "the turn of now stays");
+	assert.equal(show(undone(fight, i => setInits(i, {a: 11}), i => moveCombatant(i, "c", -1))).split(" ").filter(x => !/a:/.test(x)).join(" "), "1 c:3 b:6", "the order that the DM made after the step stays");
+	const late = undone(fight, i => setInits(i, {a: 11}), i => addCombatants(i, [c("new", 6)]));
+	assert.deepEqual(late.combatants.map(x => x.id).filter(id => id !== "new"), ["a", "b", "c"]);
+});

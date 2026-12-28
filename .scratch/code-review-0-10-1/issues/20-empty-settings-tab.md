@@ -1,6 +1,6 @@
 # A reader of a sheet gets an empty tab (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -18,3 +18,7 @@ without content.
 **Accept when:**
 
 - A test opens the sheet of another player. The tab is not there.
+
+## Comments
+
+2026-12-28: Done. The tab was "Modifiers".

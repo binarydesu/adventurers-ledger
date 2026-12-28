@@ -37,3 +37,14 @@ test("a click whose event is still on its way is not lost", () => {
 	leaves[0]();
 	assert.deepEqual([location.hash, event()], ["#/new", true]);
 });
+
+test("a page that holds itself while a new address is on its way goes there after the answer", () => {
+	go("#/party/p/initiative");
+	const leaves = [];
+	location.hash = "#/party/p/notes"; // the click also changed the list, so the page holds itself before the event comes
+	const release = holdPage(leave => leaves.push(leave));
+	assert.deepEqual([event(), location.hash], [false, "#/party/p/initiative"]);
+	leaves[0]();
+	assert.deepEqual([location.hash, event()], ["#/party/p/notes", true]);
+	release();
+});

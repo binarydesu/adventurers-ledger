@@ -9,7 +9,9 @@ import {ABILITIES, fmtMod, displayName, stripTags, summarizeEntries, DMG_TYPE_CO
 import {abilitiesOf} from "./engine/more-abilities.js";
 import {readPdfForm, fillPdfForm} from "./pdf-form.js";
 import {winAnsi, wrap} from "./pdf.js";
-import {WEAPON_TEXT, pointsText, spellRange, spellDuration} from "./sheet-pdf.js";
+import {WEAPON_TEXT, pointsText} from "./sheet-pdf.js";
+import {sheetSpells} from "./engine/spell-list.js";
+import {spellDuration, spellRangeShort} from "./spell-text.js";
 
 /** The publisher's own download of the sheet. The app links to it and never loads or ships it. */
 export const OFFICIAL_SHEET_URL = "https://media.dndbeyond.com/compendium-images/free-rules/downloads/2024-character-sheet.pdf";
@@ -204,21 +206,14 @@ function shortTime (sp) {
 	}).join(" / ");
 }
 
-/** The spells of the sheet: cantrips, prepared and known spells, and spells from species, feats and features. */
+/** The spells of the sheet, each with a note: cantrips, prepared and known spells, and spells from species, feats and items. */
 function spellsOf ({result, idx, t}) {
-	const casting = object(result.sheet.spellcasting);
-	const pools = new Map(list(result.pools).map(p => [p.id, p]));
-	const found = new Map(); // Spell key -> note.
-	const add = (key, note) => {
-		if (typeof key === "string" && idx?.spells?.get(key) && !found.has(key)) found.set(key, note);
+	const note = (block, {key, from}) => {
+		if (!block) return cut(from.join(", "), 30);
+		return list(block.alwaysPrepared).includes(key) ? t("pdf.official.alwaysPrepared") : "";
 	};
-	for (const c of list(casting.classes).slice(0, 10)) {
-		for (const kind of ["cantrips", "prepared", "known"]) for (const entry of list(pools.get(`spells:${c.classKey}:${kind}`)?.value)) add(typeof entry === "string" ? entry : entry?.key, "");
-		for (const key of list(c.alwaysPrepared)) add(key, t("pdf.official.alwaysPrepared"));
-		for (const key of list(c.bonusKnown)) add(key, "");
-	}
-	for (const grant of list(casting.other)) add(grant?.key, cut(grant?.origin?.name, 30));
-	return [...found].map(([key, note]) => ({spell: idx.spells.get(key), note}))
+	if (!result.sheet.spellcasting || !result.pools) return [];
+	return sheetSpells(result, idx).flatMap(({block, ready}) => ready.map(row => ({spell: row.spell, note: note(block, row)})))
 		.sort((a, b) => (a.spell.level || 0) - (b.spell.level || 0) || String(a.spell.name).localeCompare(String(b.spell.name)));
 }
 
@@ -244,6 +239,7 @@ export function officialSheetValues ({char, result, idx, t, form}) {
 	values[FIELDS.species] = line(cut(s.species?.name));
 	values[FIELDS.className] = line(classes.length === 1 ? cut(classes[0].name) : classes.map(c => `${cut(c.name, 30)} ${numberText(c.level)}`).join(" / "));
 	values[FIELDS.subclass] = line(classes.map(c => cut(c.subclass?.name, 40)).filter(Boolean).join(" / "));
+	values[FIELDS.xp] = middle(char.state?.xp == null ? "" : numberText(char.state.xp));
 	values[FIELDS.level] = middle(numberText(s.totalLevel));
 	values[FIELDS.ac] = big(numberText(s.ac?.value));
 	values[FIELDS.shield] = Boolean(s.ac?.shield);
@@ -350,11 +346,11 @@ export function officialSheetValues ({char, result, idx, t, form}) {
 		if (!entry) return;
 		const sp = entry.spell;
 		// The "C" box already shows concentration, so the note holds only the time.
-		const duration = spellDuration(sp).replace(/Concentration, (up to )?/g, "").replace("Instantaneous", "");
+		const duration = spellDuration(sp).replace(/Concentration, (up to )?/g, "").replace(/\bUp to /g, "up to ").replace("Instantaneous", "");
 		values[row.level] = middle(numberText(isNum(sp.level) ? sp.level : 0));
 		values[row.name] = line(cut(sp.name, 60));
 		values[row.time] = {text: shortTime(sp), maxSize: 8};
-		values[row.range] = {text: cut(spellRange(sp).replace(/ (feet|foot)$/, " ft."), 20), maxSize: 8};
+		values[row.range] = {text: cut(spellRangeShort(sp), 30), maxSize: 8};
 		values[row.notes] = {text: cut([entry.note, duration].filter(Boolean).join(", "), 60), maxSize: 8};
 		values[row.concentration] = list(sp.duration).some(d => d?.concentration);
 		values[row.ritual] = Boolean(sp.meta?.ritual);
