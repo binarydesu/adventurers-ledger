@@ -172,7 +172,7 @@ The app depends on things that others change. These are the usual reasons for a 
 | An assignment such as `obj.toString = ...` fails | The server freezes `Object.prototype`. Use a `Map` or `Object.create(null)`. `LEDGER_UNFROZEN=1` switches this off, only to find the place. |
 | A browser test fails | The trace in `test-results`. Open it with `npx playwright show-trace <file>`. The tests of a file run in order, so look at the first failure. |
 
-The log marks its lines: `[security]` for sign-ins and accounts, `[audit]` for changes of an admin or an uploader, `[data]` for the data build, `[store]` for files, `[backup]` for backup and restore.
+The log marks its lines: `[security]` for sign-ins and accounts, `[audit]` for changes of an admin or an uploader, `[data]` for the data build, `[store]` for files, `[backup]` for backup and restore, `[homebrew]` for homebrew files, `[setup]` for the first start, `[config]` for a setting that does not count, `[server]` for the start and the end.
 
 ### The files of the server
 

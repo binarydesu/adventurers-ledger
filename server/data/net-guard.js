@@ -141,11 +141,11 @@ const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 /**
  * GET a URL. Returns {status, headers: {get(name)}, buf?}. The body is read (and decompressed)
  * only for 2xx answers, up to maxBytes. Redirects are followed up to maxRedirects times, each one
- * checked again. Another origin gets only the headers of PUBLIC_HEADERS.
+ * checked again. Another origin gets only the headers of PUBLIC_HEADERS, and never `siteHeaders`.
  */
-export async function safeFetch (url, {headers = {}, maxBytes = 80 * 1024 * 1024, timeoutMs = 60_000, maxRedirects = 5} = {}) {
+export async function safeFetch (url, {headers = {}, siteHeaders = {}, maxBytes = 80 * 1024 * 1024, timeoutMs = 60_000, maxRedirects = 5} = {}) {
 	let current = new URL(url);
-	const hdrs = {...headers};
+	let hdrs = {...headers, ...siteHeaders};
 	const deadline = Date.now() + timeoutMs;
 	for (let hop = 0; ; hop++) {
 		if (current.protocol !== "http:" && current.protocol !== "https:") throw new Error("Only http and https addresses are allowed");
@@ -157,7 +157,7 @@ export async function safeFetch (url, {headers = {}, maxBytes = 80 * 1024 * 1024
 			if (hop >= maxRedirects) throw new Error("Too many redirects");
 			const next = new URL(res.location, current);
 			if (next.origin !== current.origin) {
-				for (const k of Object.keys(hdrs)) if (!PUBLIC_HEADERS.has(k.toLowerCase())) delete hdrs[k];
+				hdrs = Object.fromEntries(Object.entries(headers).filter(([k]) => PUBLIC_HEADERS.has(k.toLowerCase())));
 			}
 			current = next;
 			continue;

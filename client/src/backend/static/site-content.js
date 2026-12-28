@@ -1,18 +1,23 @@
 // The homebrew, the prerelease content and the blocklist that the user has set on the pages of the 5etools site. Its
 // own scripts read them from the browser storage. The files are from anybody, so the worker checks them as the server
 // checks an upload (checkBrews).
-import {DataService} from "../../../../server/datasvc.js";
+import {DataService, hasContent} from "../../../../server/datasvc.js";
 import {BLOCKLIST_LIMITS, parseBlocklist} from "../../../../shared/engine/blocklist.js";
 
 const MAX_FILES = 100;
 
-/** Read from the page. A site without these scripts has no such content. */
+/** Read from the page. A site without these scripts has no such content. `other` has the names of the files with adventures and books only. */
 export async function readSiteContent (site = globalThis) {
 	const files = [];
 	const problems = [];
+	const other = [];
 	for (const util of [site.PrereleaseUtil, site.BrewUtil2]) {
 		try {
-			for (const {head, body} of await util?.pGetBrew() || []) files.push({name: String(body?._meta?.sources?.[0]?.full || head?.filename || "Homebrew").slice(0, 120), text: JSON.stringify(body)});
+			for (const {head, body} of await util?.pGetBrew() || []) {
+				const name = String(body?._meta?.sources?.[0]?.full || head?.filename || "Homebrew").slice(0, 120);
+				if (hasContent(body)) files.push({name, text: JSON.stringify(body)});
+				else other.push(name);
+			}
 		} catch (e) {
 			problems.push(`Homebrew: ${e.message}`);
 		}
@@ -24,7 +29,7 @@ export async function readSiteContent (site = globalThis) {
 	} catch (e) {
 		problems.push(`Blocklist: ${e.message}`);
 	}
-	return {files, blocklist, problems};
+	return {files, blocklist, problems, other};
 }
 
 class Checker extends DataService {

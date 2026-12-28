@@ -79,7 +79,7 @@ function mergeSubrace (race, srIn) {
 
 	if (sr.ability) {
 		if (sr.overwrite?.ability || !cpy.ability) cpy.ability = sr.ability.map(() => ({}));
-		if (cpy.ability.length === sr.ability.length) sr.ability.forEach((obj, i) => Object.assign(cpy.ability[i], obj));
+		if (cpy.ability.length === sr.ability.length) cpy.ability = cpy.ability.map((obj, i) => ({...obj, ...sr.ability[i]}));
 		else cpy.ability = sr.ability;
 		delete sr.ability;
 	}
@@ -102,14 +102,12 @@ function mergeSubrace (race, srIn) {
 	}
 	if (sr.skillProficiencies) {
 		if (!cpy.skillProficiencies || sr.overwrite?.skillProficiencies) cpy.skillProficiencies = sr.skillProficiencies;
-		else if (cpy.skillProficiencies.length === 1 && sr.skillProficiencies.length === 1) Object.assign(cpy.skillProficiencies[0], sr.skillProficiencies[0]);
+		else if (cpy.skillProficiencies.length === 1 && sr.skillProficiencies.length === 1) cpy.skillProficiencies = [{...cpy.skillProficiencies[0], ...sr.skillProficiencies[0]}];
 		else cpy.skillProficiencies = sr.skillProficiencies;
 		delete sr.skillProficiencies;
 	}
 	delete sr.overwrite;
-	Object.assign(cpy, sr);
-	for (const [k, v] of Object.entries(cpy)) if (v == null) delete cpy[k];
-	return cpy;
+	return Object.fromEntries(Object.entries({...cpy, ...sr}).filter(([, v]) => v != null));
 }
 
 function applyLegacyLineage (race) {

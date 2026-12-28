@@ -16,7 +16,9 @@ import {assertAllowedHost as guardAllowedHost} from "./data/net-guard.js";
 /** Source ids that are always treated as official, even before any data was loaded. */
 const KNOWN_OFFICIAL = new Set(Object.keys(SOURCE_NAMES).map(s => s.toLowerCase()));
 
+/** The lists of a homebrew file that the app uses. An adventure or a book has none of them. */
 const BREW_PROPS = ["class", "subclass", "classFeature", "subclassFeature", "race", "subrace", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "magicvariant", "monster", "language", "condition", "skill"];
+export const hasContent = file => BREW_PROPS.some(prop => Array.isArray(file?.[prop]) && file[prop].length);
 export const HOMEBREW_MAX_FILES = 100;
 // The largest file of the public homebrew list has 39 sources.
 const HOMEBREW_MAX_SOURCES = 50;
@@ -422,6 +424,7 @@ export class DataService {
 			const list = json[prop].filter(f => f && typeof f === "object" && typeof f.name === "string" && f.name.length <= 200 && typeof f.source === "string" && ids.has(f.source.toLowerCase())).slice(0, 5000).map(slimFluff).filter(Boolean);
 			if (list.length) clean[prop] = list;
 		}
+		if (!count && !hasContent(json)) throw new DataError("The file has nothing for a character sheet or a stat block, for example only an adventure or a book");
 		if (!count) throw new DataError("No usable entities found (entity sources must match _meta.sources)");
 		return {data: clean, count, sources: metaSources, leftOut: leftOut.n ? leftOut : null};
 	}

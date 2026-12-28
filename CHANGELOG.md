@@ -20,12 +20,16 @@
 - A cookie or a homebrew text with a name such as `constructor` stops nothing any more.
 - Server edition: the server sends at most four requests at the same time to the data source, as the README says.
 - Server edition: a running server asks the data source for changes once a day (`DATA_REFRESH_HOURS`), also for a source from the admin page.
+- As a page of a 5etools site: a homebrew file with only an adventure or a book is no message above the characters any more. The line below the characters names these files, and it counts the prerelease content too.
 
 **Security**
 
 - Stricter checks of data that comes from outside, in all editions.
-- Server edition: an address for images on another host than the data source gets no password and no extra request headers. It must work without them.
-- Server edition: a new address of the data source needs its password again.
+- Server edition: an address for images on another host than the data source must work without a password and without extra request headers.
+- Server edition: a data source on another site needs its password again.
+- More routes that write have a limit for the number of requests per minute.
+- A name that the DM hides from the players stays hidden in all texts, also a name such as "McDonald".
+- A restore treats a changed sidekick like a change on the page: its last hit points stay in the fight.
 - Server edition: the server ignores a `REGISTRATION_CODE` with fewer than 8 characters. Then nobody can register with the code.
 
 **Development**

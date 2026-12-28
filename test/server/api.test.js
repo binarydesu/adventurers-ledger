@@ -652,6 +652,31 @@ async function isolatedServer () {
 	return {server, url, call};
 }
 
+test("routes that write have a limit per minute", async () => {
+	const {server, call: send} = await isolatedServer();
+	try {
+		const {session: cookie} = await send("POST", "/api/setup", {body: {username: "keeper", password: "keeper passphrase"}});
+		const call = (method, p, body) => send(method, p, {cookie, ...(body ? {body} : {})});
+		const {data: {party}} = await call("POST", "/api/parties", {name: "Party", ruleset: "2024"});
+		const {data: {character}} = await call("POST", "/api/characters", {data: newCharacter({name: "Hero"})});
+		const base = `/api/parties/${party.id}`;
+		// The answers before the limit do not matter here.
+		for (const [method, p, body, max] of [
+			["PUT", base, {name: "Party"}, 120],
+			["POST", `${base}/rolls/${"a".repeat(32)}/show`, {}, 60],
+			["POST", `${base}/initiative/submit`, {value: "x"}, 240],
+			["POST", `/api/characters/${character.id}/clone`, {}, 60],
+			["DELETE", "/api/homebrew/none", null, 120],
+		]) {
+			const states = [];
+			while (states.length < max + 20 && states.at(-1) !== 429) states.push((await call(method, p, body)).status);
+			assert.equal(states.at(-1), 429, `${method} ${p}: ${states.length} ${states.at(-1)}`);
+		}
+	} finally {
+		await server.stop();
+	}
+});
+
 test("a browser that signed in before keeps its own sign-in budget", async () => {
 	const {server, call} = await isolatedServer();
 	try {

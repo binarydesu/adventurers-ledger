@@ -221,7 +221,7 @@ export default {
 	"data.imgUrlHint": "Empty: the img/ folder of the 5etools site. For the GitHub mirror this is the 5etools-img repository.",
 	"data.user": "Basic Auth user (optional)",
 	"data.pass": "Basic Auth password (optional)",
-	"data.passKeep": "(stored - leave empty to keep)",
+	"data.passKeep": "(stored - leave empty to keep it for the same site)",
 	"data.dir": "Folder path on the server",
 	"data.save": "Connect",
 	"data.envManaged": "The data source is configured with environment variables on the server.",
@@ -365,7 +365,9 @@ export default {
 	"keep.stop": "Stop saving to the folder",
 
 	// Homebrew and blocklist of the 5etools site (static edition)
-	"site.content": "The Ledger uses your content settings of this site. Homebrew files: {files}. Blocklist entries: {blocked}.",
+	"site.content": "The Ledger uses your content settings of this site. Files with homebrew or prerelease content: {files}. Blocklist entries: {blocked}.",
+	"site.other": "Files that the Ledger does not need: {n}",
+	"site.otherHint": "They have nothing for a character sheet or a stat block, for example only an adventure or a book. They stay in use on the other pages.",
 	"site.problems": "Not used: {n}",
 
 	// The user chooses the 5etools data in the app (hosted edition)

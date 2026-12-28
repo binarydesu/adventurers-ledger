@@ -8,9 +8,10 @@ import {useT} from "../i18n/index.js";
 export function SiteContent () {
 	const t = useT();
 	const info = siteContentInfo();
-	if (!info || !(info.files || info.blocked || info.problems.length)) return null;
+	if (!info || !(info.files || info.blocked || info.problems.length || info.other?.length)) return null;
 	return <div className="site-content" data-testid="site-content">
 		{HOSTED ? <>{t("source.brewInUse", {files: info.files})} <a href="#/data">{t("table.booksChange")}</a></> : t("site.content", {files: info.files, blocked: info.blocked})}
+		{info.other?.length ? <details data-testid="site-other"><summary>{t("site.other", {n: info.other.length})}</summary><p>{t("site.otherHint")}</p><ul>{info.other.map((name, i) => <li key={i}>{name}</li>)}</ul></details> : null}
 	</div>;
 }
 

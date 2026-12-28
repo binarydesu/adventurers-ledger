@@ -92,7 +92,7 @@ export function HomebrewList ({list, isAdmin, reload}) {
 					{b.disabled ? <span className="tag tag-off">{t("brew.off")}</span> : null}
 					<div className="small muted">{sourceIds(b)}</div>
 					{b.disabled ? <div className="small muted">{t("brew.offHint")}</div> : null}
-					{b.quarantined ? <div className="small text-danger">{t("brew.quarantined")} <span className="muted">({b.quarantined.reason})</span></div> : null}
+					{b.quarantined ? <div className="small text-danger">{t("brew.quarantined")} {b.quarantined.reason ? <span className="muted">({b.quarantined.reason})</span> : null}</div> : null}
 					{own && b.findings ? <div><button type="button" className="btn btn-sm btn-link brew-findings" onClick={() => setShowFindings(b)}>{b.findings === 1 ? t("finding.one") : t("finding.count", {n: b.findings})}</button></div> : null}
 				</td>
 				<td className="brew-cell-count small">{t("brew.entries", {count: b.count})}</td>

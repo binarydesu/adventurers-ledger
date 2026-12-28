@@ -296,6 +296,7 @@ export function registerApi (router, deps) {
 
 	router.add("POST", "/api/admin/users", async ctx => {
 		const admin = requireAdmin(ctx);
+		limit(`adminwrite:${admin.id}`, 60, 60e3);
 		const body = await readJson(ctx.req);
 		const tempPassword = randomToken(12);
 		const user = await auth.createUser({username: body.username, password: tempPassword, role: body.role === "admin" ? "admin" : "user", mustChangePassword: true});
@@ -305,6 +306,7 @@ export function registerApi (router, deps) {
 
 	router.add("PATCH", "/api/admin/users/:id", async ctx => {
 		const admin = requireAdmin(ctx);
+		limit(`adminwrite:${admin.id}`, 60, 60e3);
 		const user = auth.findUser(ctx.params.id);
 		if (!user) throw new HttpError(404, "not_found", "User not found");
 		const body = await readJson(ctx.req);
@@ -339,7 +341,8 @@ export function registerApi (router, deps) {
 	});
 
 	router.add("PUT", "/api/admin/settings", async ctx => {
-		requireAdmin(ctx);
+		const admin = requireAdmin(ctx);
+		limit(`adminwrite:${admin.id}`, 60, 60e3);
 		const body = await readJson(ctx.req);
 		if (body.registration && ["open", "code", "closed"].includes(body.registration)) store.settings.data.registration = body.registration;
 		if (body.registrationCode !== undefined) {
@@ -401,7 +404,8 @@ export function registerApi (router, deps) {
 	});
 
 	router.add("POST", "/api/admin/images/clear", async ctx => {
-		requireAdmin(ctx);
+		const admin = requireAdmin(ctx);
+		limit(`adminwrite:${admin.id}`, 60, 60e3);
 		await images.clear();
 		sendJson(ctx.res, 200, {ok: true});
 	});
@@ -1098,10 +1102,11 @@ export function registerApi (router, deps) {
 	// Homebrew
 
 	router.add("GET", "/api/homebrew", async ctx => {
-		requireUser(ctx);
+		const user = requireUser(ctx);
+		const mayRead = b => user.role === "admin" || b.uploadedBy === user.id;
 		sendJson(ctx.res, 200, {homebrew: store.homebrew.all().map(b => ({
 			id: b.id, name: b.name, uploadedBy: usernameOf(b.uploadedBy), uploadedAt: b.uploadedAt, count: b.count, sources: b.sources,
-			findings: data.brewFindings(b).total, mine: b.uploadedBy === ctx.user.id, verified: Boolean(b.verified), disabled: Boolean(b.disabled), quarantined: b.quarantined ? {at: b.quarantined.at, reason: b.quarantined.reason} : null,
+			findings: data.brewFindings(b).total, mine: b.uploadedBy === ctx.user.id, verified: Boolean(b.verified), disabled: Boolean(b.disabled), quarantined: b.quarantined ? {at: b.quarantined.at, reason: mayRead(b) ? b.quarantined.reason : ""} : null,
 		}))});
 	});
 
@@ -1147,7 +1152,8 @@ export function registerApi (router, deps) {
 	});
 
 	router.add("PUT", "/api/admin/content", async ctx => {
-		requireAdmin(ctx);
+		const admin = requireAdmin(ctx);
+		limit(`adminwrite:${admin.id}`, 60, 60e3);
 		const body = await readJson(ctx.req, 512 * 1024);
 		const mode = body.mode === "whitelist" ? "whitelist" : body.mode === "blacklist" ? "blacklist" : null;
 		if (!mode) throw new HttpError(400, "invalid", "mode must be blacklist or whitelist");

@@ -113,10 +113,10 @@ async function loadPart (part) {
 	return result;
 }
 
-let readProblems = []; // of the homebrew and the blocklist, when this start has read them
+let read = {problems: []}; // of the homebrew and the blocklist, when this start has read them
 async function buildPart (part) {
 	const found = await siteContent();
-	readProblems = found.problems;
+	read = found;
 	const plain = {...found, files: []};
 	try {
 		return await build(part, withoutBrews ? plain : found);
@@ -131,11 +131,11 @@ async function buildPart (part) {
 
 export async function loadBundle () {
 	const result = await loadPart("bundle");
-	content = {...result.content, problems: [...readProblems, ...result.content.problems]};
+	content = {...result.content, problems: [...read.problems, ...result.content.problems], other: read.other};
 	return result.bundle;
 }
 
-/** What came besides the 5etools data: {files, blocked, problems}. */
+/** What came besides the 5etools data: {files, blocked, problems, other}. */
 export const siteContentInfo = () => content;
 
 const app = new LedgerApp({

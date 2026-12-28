@@ -21,7 +21,7 @@ export const sharing = null;
 /** The files are on the same host, and the service worker of the site keeps them. */
 export const openBuilt = () => null;
 
-/** {files, blocklist, problems} */
+/** {files, blocklist, problems, other} */
 export async function readContent () {
 	await siteScripts();
 	return readSiteContent();

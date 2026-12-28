@@ -31,7 +31,7 @@ async function writeSite (dir) {
 		"css/bootstrap.css": ".row { margin: 0 -15px; display: block; } .row::before { content: \" \"; display: table; } .btn, .panel, .card { padding: 40px; background: red; } input, select { width: 100%; } .hidden { display: none !important; } .small { font-size: 50% !important; }",
 		"css/main.css": "body { margin: 0; } .viewport-wrapper { position: absolute; inset: 0; overflow: auto; } @media screen and (width <= 991px) { .viewport-wrapper { bottom: auto; min-height: 100vh; } } .container { max-width: 1170px; margin: 0 auto; } .page__header { background: rgb(0, 107, 196); color: white; } table, td { border: 9px solid red; } .ve-night-mode body { background: #1c1c1c; }",
 		"css/fontawesome.css": "",
-		"js/utils-brew.js": "const read = key => JSON.parse(localStorage.getItem(key) || \"[]\"); globalThis.BrewUtil2 = {pGetBrew: async () => read(\"test-brew\")}; globalThis.ExcludeUtil = {pInitialise: async () => {}, getList: () => read(\"test-blocklist\")};",
+		"js/utils-brew.js": "const read = key => JSON.parse(localStorage.getItem(key) || \"[]\"); globalThis.BrewUtil2 = {pGetBrew: async () => read(\"test-brew\")}; globalThis.PrereleaseUtil = {pGetBrew: async () => read(\"test-prerelease\")}; globalThis.ExcludeUtil = {pInitialise: async () => {}, getList: () => read(\"test-blocklist\")};",
 		"lib/peerjs.js": await fs.readFile(process.env.PEERJS_FILE || path.join(import.meta.dirname, "fake-peer.js"), "utf8"),
 		"js/navigation.js": "addEventListener(\"DOMContentLoaded\", () => { document.getElementById(\"navbar\").innerHTML = \"<li><a href='index.html'>Home</a></li>\"; });",
 	};

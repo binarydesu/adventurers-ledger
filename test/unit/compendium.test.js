@@ -74,7 +74,8 @@ test("a field with an inherited name does not stop the build", async () => {
 	const data = {
 		_meta: {sources: [{json: "OddBrew", full: "Odd Brew"}]},
 		feat: [{name: "Odd Feat", source: "OddBrew", ability: [{str: 1, ...odd}], ...more}, {name: "Odd Copy", source: "OddBrew", _copy: {name: "Odd Feat", source: "OddBrew", _mod: {entries: {mode: "appendArr", items: "z"}}, ...odd}}],
-		race: [{name: "Odd Folk", source: "OddBrew", size: ["M"], speed: {walk: 30, ...odd}, ...more}],
+		race: [{name: "Odd Folk", source: "OddBrew", size: ["M"], ability: [{str: 1, ...odd}], skillProficiencies: [{arcana: true, ...odd}], speed: {walk: 30, ...odd}, ...more}],
+		subrace: [{name: "Wild", source: "OddBrew", raceName: "Odd Folk", raceSource: "OddBrew", ability: [{dex: 1, ...odd}], skillProficiencies: [{stealth: true, ...odd}], ...more}],
 		item: [{name: "Odd Thing", source: "OddBrew", type: "G", rarity: "none", ...more}],
 		spell: [{name: "Odd Spell", source: "OddBrew", level: 1, school: "V", time: [{number: 1, unit: "action", ...odd}], range: {type: "point", ...odd}, components: {v: true, ...odd}, duration: [{type: "instant"}], ...more}],
 		monster: [{...monster("Odd Toad", "OddBrew"), ...more}],

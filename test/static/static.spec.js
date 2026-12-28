@@ -266,19 +266,23 @@ test("characters of the first version of the database are still there", async ({
 	await context.close();
 });
 
-test("homebrew and the blocklist of the site count, and a broken file says so", async ({browser}) => {
+test("homebrew, prerelease content and the blocklist of the site count, and a broken file says so", async ({browser}) => {
 	const context = await browser.newContext();
 	const own = await context.newPage();
 	const race = {name: "Brewling", source: "HBX", size: ["M"], speed: 30, entries: ["A test."]};
-	await own.addInitScript(([brew, blocklist]) => {
+	await own.addInitScript(([brew, blocklist, prerelease]) => {
+		localStorage.setItem("test-prerelease", JSON.stringify(prerelease));
 		localStorage.setItem("test-brew", JSON.stringify(brew));
 		localStorage.setItem("test-blocklist", JSON.stringify(blocklist));
 	}, [
-		[{head: {filename: "a.json"}, body: {_meta: {sources: [{json: "HBX", full: "Test Brew", abbreviation: "HBX"}]}, race: [race, {...race, name: "Stolen", source: "TST"}]}}, {head: {filename: "b.json"}, body: {_meta: {sources: [{json: "BAD", full: "Broken Brew"}]}}}],
+		[{head: {filename: "a.json"}, body: {_meta: {sources: [{json: "HBX", full: "Test Brew", abbreviation: "HBX"}]}, race: [race, {...race, name: "Stolen", source: "TST"}]}}, {head: {filename: "b.json"}, body: {_meta: {sources: [{json: "BAD", full: "Broken Brew"}]}, race: [{...race, source: "HBY"}]}}, {head: {filename: "c.json"}, body: {_meta: {sources: [{json: "ADV", full: "Long Journey"}]}, adventure: [{name: "Long Journey", id: "ADV", source: "ADV"}]}}],
 		[{displayName: "Testling", hash: "testling_tst", category: "race", source: "TST", isAuto: false}],
+		[{head: {filename: "ua.json"}, body: {_meta: {sources: [{json: "XUAX", full: "Playtest"}]}, race: [{...race, name: "Playtestling", source: "XUAX"}]}}],
 	]);
 	await own.goto("/ledger.html");
-	await expect(own.getByTestId("site-content")).toContainText("Homebrew files: 1. Blocklist entries: 1.");
+	await expect(own.getByTestId("site-content")).toContainText("Files with homebrew or prerelease content: 2. Blocklist entries: 1.");
+	await own.getByText("Files that the Ledger does not need: 1").click();
+	await expect(own.getByTestId("site-other").getByText("Long Journey")).toBeVisible();
 	// Files that do not work are a message above the characters. The number of files is only a line below them.
 	await own.getByText("Not used: 1").click();
 	await expect(own.getByTestId("site-problems")).toContainText("Broken Brew: No usable entities found");
@@ -286,6 +290,7 @@ test("homebrew and the blocklist of the site count, and a broken file says so", 
 	await own.locator("button.method", {hasText: "Quick build"}).click();
 	const species = own.locator("select[aria-label='Species'] option");
 	await expect(species.filter({hasText: "Brewling (HBX)"})).toHaveCount(1);
+	await expect(species.filter({hasText: "Playtestling (XUAX)"})).toHaveCount(1);
 	await expect(species.filter({hasText: "Testling (TST)"})).toHaveCount(0);
 	await expect(species.filter({hasText: "Stolen"})).toHaveCount(0);
 	await context.close();
