@@ -1,6 +1,6 @@
 # A damaged users.json looks like a new installation (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -21,3 +21,8 @@ by hand.
 
 - A test starts the server with a damaged file. The start stops, and the file is the same as before.
 - A start without the file still opens the setup page.
+
+## Comments
+
+2026-12-28: Done for the accounts and the settings. A damaged file of the logins only means a new login. Tests:
+`test/server/write-errors.test.js`.

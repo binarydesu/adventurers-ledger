@@ -562,7 +562,7 @@ export function registerApi (router, deps) {
 			doc.data = dataDoc;
 			doc.times = merged.times;
 		}
-		if (merged.taken.length || !sameValue(summary, doc.summary)) {
+		if (merged.taken.length || !sameValue(summary, doc.summary) || store.characters.unsaved?.has(doc.id)) {
 			doc.summary = summary;
 			doc.version++;
 			doc.updatedAt = new Date().toISOString();
@@ -612,6 +612,14 @@ export function registerApi (router, deps) {
 		sendJson(ctx.res, 200, {version: doc.version, state: doc.data.state});
 	});
 
+	/** Wait for all `saves`. When one of them failed, `repair` brings the other documents back in line with it. */
+	const allSaved = async (saves, repair) => {
+		const failed = (await Promise.allSettled(saves)).find(r => r.status === "rejected");
+		if (!failed) return;
+		await Promise.resolve(repair()).catch(() => {});
+		throw failed.reason;
+	};
+
 	/** After a character is no member any more: without another one, its player is not in the party. The DM always is. */
 	const afterMember = (party, userId) => {
 		if (userId !== party.dmId && !party.members.some(m => m.userId === userId)) live.kick(party.id, userId);
@@ -623,12 +631,19 @@ export function registerApi (router, deps) {
 		const party = doc.partyId ? store.parties.get(doc.partyId) : null;
 		// No `await` before the character is gone from the list: a second request must not find it.
 		const kept = ctx.url.searchParams.get("final") === "1" ? null : moveToTrash(store, "character", doc.ownerId, {...doc, partyId: null});
+		const member = party?.members.find(m => m.characterId === doc.id);
 		if (party) {
-			party.members = party.members.filter(m => m.characterId !== doc.id);
+			party.members = party.members.filter(m => m !== member);
 			endShares(party, doc.ownerId);
 			afterMember(party, doc.ownerId);
 		}
-		await Promise.all([store.characters.delete(doc.id, {after: kept}), party ? store.parties.put(party) : null]);
+		await allSaved([store.characters.delete(doc.id, {after: kept}), party ? store.parties.put(party) : null], () => {
+			// The character is there again, so its party has it again too.
+			const now = member && store.characters.get(doc.id) && store.parties.get(party.id);
+			if (!now || now.members.some(m => m.characterId === doc.id)) return null;
+			now.members.push(member);
+			return store.parties.put(now);
+		});
 		if (party) live.publish(party.id, "party", {reload: true});
 		sendJson(ctx.res, 200, {ok: true});
 	});
@@ -771,7 +786,11 @@ export function registerApi (router, deps) {
 		const doc = Object.fromEntries(["id", "name", "ruleset", "sourcePolicy", "createdAt", ...PARTY_CONTENT].filter(k => party[k] !== undefined).map(k => [k, party[k]]));
 		if (doc.sidekicks) doc.sidekicks = withoutPlayers(doc.sidekicks);
 		const kept = moveToTrash(store, "party", party.dmId, doc);
-		await Promise.all([...freed.map(c => store.characters.put(c)), store.parties.delete(party.id, {after: kept})]);
+		await allSaved([...freed.map(c => store.characters.put(c)), store.parties.delete(party.id, {after: kept})], () => {
+			if (!store.parties.get(party.id)) return null;
+			// The party is there again, so its characters belong to it again.
+			return Promise.all(party.members.map(m => store.characters.get(m.characterId)).filter(c => c && !c.partyId).map(c => store.characters.put(Object.assign(c, {partyId: party.id}))));
+		});
 		sendJson(ctx.res, 200, {ok: true});
 	});
 

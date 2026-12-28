@@ -190,7 +190,7 @@ export class DataService {
 			for (const b of brews) {
 				if (b.verified || !this.isStored(b)) continue;
 				b.verified = true;
-				await this.store.homebrew.put(b);
+				await this.store.homebrew.put(b).catch(() => {}); // the mark only saves time at the next start
 			}
 		} catch (e) {
 			this.status = {...this.status, state: this.compendium ? "ready" : "error", error: e.message};

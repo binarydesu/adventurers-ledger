@@ -1,6 +1,6 @@
 # A write error of the server does not reach the user (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -23,3 +23,9 @@ restart. The save queue of the client tries again on status 500, but never gets 
 - A test with a folder that cannot be written gets status 500 for a new document, for a change and for a delete.
 - The document is still there after a restart.
 - A later write works again when the folder can be written.
+
+## Comments
+
+2026-12-28: Done. After an error, the memory goes back to the state of the disk, so a second try of the client works.
+The file of the logins is an exception, because an admin must get in with a full disk. Tests:
+`test/server/write-errors.test.js`.

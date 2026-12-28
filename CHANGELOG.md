@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+**Fixed**
+
+- Server edition: when the disk does not take a change, the app says that it is not saved, and a deleted character or party does not get lost.
+- Server edition: a damaged file of the accounts or the settings stops the start with a message. Before, the server started without accounts and replaced the file.
+
+**Development**
+
 ## 0.10.1 (2026-12-28)
 
 **In short**
