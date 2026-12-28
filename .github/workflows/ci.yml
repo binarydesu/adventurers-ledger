@@ -76,6 +76,39 @@ jobs:
           path: test-results
           retention-days: 7
 
+  # Safari and all browsers of an iPhone use WebKit. This job does not wait for the others, so the run takes no longer.
+  browsers:
+    name: Browser tests (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, firefox]
+    env:
+      PW_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps "$PW_BROWSER"
+      - run: npm run build:hosted
+      - run: npm run test:hosted -- --trace off
+      - if: success() || failure()
+        run: npm run build:static && npm run test:static -- phone --trace off
+      - if: success() || failure()
+        run: npm run build && npm run test:e2e -- phone --trace off
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-results-${{ matrix.browser }}
+          path: test-results
+          retention-days: 7
+
   docker:
     name: Docker image
     runs-on: ubuntu-latest
@@ -108,7 +141,7 @@ jobs:
   pages:
     name: GitHub Pages
     if: github.ref == 'refs/heads/main'
-    needs: [test, e2e, docker]
+    needs: [test, e2e, browsers, docker]
     permissions:
       contents: read
       pages: write

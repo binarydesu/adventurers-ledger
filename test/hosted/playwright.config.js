@@ -9,6 +9,8 @@ export default defineConfig({
 	outputDir: "../../test-results/hosted",
 	use: {
 		baseURL: `http://127.0.0.1:${port}/adventurers-ledger/`,
+		// PW_BROWSER=webkit or firefox. The CI runs the hosted edition and all phone walks in these too.
+		browserName: process.env.PW_BROWSER || "chromium",
 		channel: process.env.PW_CHANNEL || undefined,
 		screenshot: "only-on-failure",
 		trace: "retain-on-failure",

@@ -64,7 +64,9 @@ export const json = (name, data) => ({name: `${name}.json`, mimeType: "applicati
 
 /** A page of a phone, a check that collects the problems, and the end that expects none. */
 export async function openPhone (browser, width, options = {}) {
-	const context = await browser.newContext({viewport: {width, height: 800}, hasTouch: true, isMobile: true, ...options});
+	// Playwright cannot emulate a phone in Firefox. There, the walk uses a narrow window with a touch screen.
+	const phone = browser.browserType().name() === "firefox" ? {} : {isMobile: true};
+	const context = await browser.newContext({viewport: {width, height: 800}, hasTouch: true, ...phone, ...options});
 	const page = await context.newPage();
 	const found = [];
 	return {
