@@ -6,9 +6,11 @@
 // the character and the value into `CORRECTED`, with the reason.
 import {test, before, after} from "node:test";
 import assert from "node:assert/strict";
+import {execFile} from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
+import {promisify} from "node:util";
 import {fixtureIndex, tempDir} from "../helpers.mjs";
 import {FakeNet, makeApp} from "../table-pair.mjs";
 import {assertKept, sheetValues} from "../old-files/values.mjs";
@@ -18,6 +20,8 @@ import {validateCharacter} from "../../shared/character.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {computeSummary} from "../../client/src/lib/summary.js";
 
+const run = promisify(execFile);
+const SCRIPT = fileURLToPath(new URL("../../scripts/backup.mjs", import.meta.url));
 const DIR = fileURLToPath(new URL("../old-files/", import.meta.url));
 const VERSIONS = (await fs.readdir(DIR, {withFileTypes: true})).filter(e => e.isDirectory()).map(e => e.name).sort();
 const read = async (version, name) => fs.readFile(path.join(DIR, version, name));
@@ -151,6 +155,13 @@ for (const version of VERSIONS) {
 		assert.deepEqual([summary.users.added.length, summary.conflicts], [2, []]);
 		await admin("POST", `/api/admin/restore/apply?confirm=${confirm}`, file);
 		await checkPages(server, await documents(version));
+	});
+
+	test(`${version}: scripts/backup.mjs copies the old storage folder, and an empty installation starts with the copy`, async () => {
+		const out = await tempDir("ledger-old-bk-");
+		await run(process.execPath, [SCRIPT, "--storage", path.join(DIR, version, "server-storage"), "--out", out]);
+		const [folder] = await fs.readdir(out);
+		await checkPages(await serve(path.join(out, folder)), await documents(version));
 	});
 
 	test(`${version}: the editions without a server take the file with everything`, async () => {

@@ -134,6 +134,8 @@ jobs:
           curl -fsS -o /dev/null http://127.0.0.1:8080/
           test "$(docker exec ledger id -u)" != "0"
           if docker exec ledger sh -c 'touch /app/test-write' 2>/dev/null; then echo "The app folder must not be writable"; exit 1; fi
+      - name: Backup and restore as the README says it
+        run: bash test/docker-backup.sh adventurers-ledger:ci
       - name: Container log
         if: always()
         run: docker logs ledger

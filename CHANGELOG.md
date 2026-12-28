@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**Fixed**
+
+- Server edition: the README has a backup for Docker that works, a restore for Docker, and the way back when an update fails.
+
 ## 0.10.0 (2026-12-28)
 
 **In short**

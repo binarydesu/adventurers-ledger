@@ -223,15 +223,27 @@ Portable package or installation from source:
 node scripts/backup.mjs --storage ./storage --out ../ledger-backups --keep 14
 ```
 
-Docker:
+Docker, in the folder with `docker-compose.yml`. Use the name of a folder that does not exist:
 
 ```sh
-docker compose exec ledger node scripts/backup.mjs --storage /data --out /tmp/backup
-docker compose cp ledger:/tmp/backup ./ledger-backups
+docker compose cp ledger:/data ./ledger-backup
 ```
 
-To restore a backup, stop the server. Then replace the contents of the storage folder with the backup and start
-the server again. A backup contains password hashes and the data source password. Keep it private.
+To restore a backup of the portable package, stop the server. Then replace the contents of the storage folder with the
+backup and start the server again.
+
+To restore a backup with Docker, run these commands in a shell of Linux or macOS, or in PowerShell. `ledger-backup` is the folder
+that has `users.json`. The commands replace all data in the volume.
+
+```sh
+docker compose up -d
+docker compose stop
+docker run --rm -u root --volumes-from adventurers-ledger -v "${PWD}/ledger-backup:/backup:ro" adventurers-ledger:latest sh -c "test -f /backup/users.json && rm -rf /data/* && cp -R /backup/. /data && chown -R node:node /data"
+docker compose start
+```
+
+If you use an image from a registry, write its name in place of `adventurers-ledger:latest`.
+A backup contains password hashes and the data source password. Keep it private.
 
 The admin page has a second way: "Backup and restore". It downloads one file. The file has no sessions, no data
 source settings, no registration code and no invite codes. Password hashes are in it only if you switch them on.
@@ -239,8 +251,17 @@ You can restore the file on the same server or on a new one. See [SECURITY.md](S
 
 ## Updates
 
-- Docker: get the new files (`git pull`), then run `docker compose up -d --build`.
-- Portable package: extract the new version into a new folder. Copy the `storage` folder and `ledger.env` from the old folder.
+Make a backup before each update.
+
+- Docker: get the new files (`git pull`), then run `docker compose up -d --build`. The data stays in the volume.
+- Portable package: stop the server. Extract the new version into a new folder. Copy the `storage` folder and `ledger.env` from the old folder. Then start the new version. Keep the old folder until the new version works.
+
+To go back when an update fails:
+
+- Portable package: stop the new version and start the old one from its folder. The old folder does not have what the users changed after the update.
+- Docker: get the old files, for example `git checkout v0.9.0`, and run `docker compose up -d --build`. Then restore the backup from before the update.
+
+An older version is not made for the data of a newer one. It can drop what it does not know.
 
 ## License
 
