@@ -62,6 +62,12 @@ const character = {
 
 export const json = (name, data) => ({name: `${name}.json`, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data))});
 
+/**
+ * Why a test runs in Chromium only, or false: `test.skip(...onlyChromium(browserName, "it uses ..."))`. Use it only for a function that
+ * the other browsers do not have.
+ */
+export const onlyChromium = (browserName, why) => [browserName !== "chromium", `Only Chromium has this: ${why}`];
+
 /** A page of a phone, a check that collects the problems, and the end that expects none. */
 export async function openPhone (browser, width, options = {}) {
 	// Playwright cannot emulate a phone in Firefox. There, the walk uses a narrow window with a touch screen.

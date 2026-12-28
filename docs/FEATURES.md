@@ -97,3 +97,29 @@ All editions have the features on this page. What only one edition has is in its
 
 - Works on phones and tablets, with controls that are large enough for touch (WCAG 2.2 target size).
 - English. You can add other languages, see [TRANSLATING.md](TRANSLATING.md).
+
+## What version 1 promises
+
+These rules apply from version 1.0 on. The numbers before 1.0 have no promise, but the project already works by these rules.
+
+**Your files stay good.** Each version 1.x loads the characters, the parties and the backups that version 0.9.0 or a later one saved. A test does this with real files of these versions (`test/old-files`). An older version does not have to load a file of a newer one.
+
+**Tested versions.** Other versions can work too, but nobody tests them.
+
+| Program | Tested version | Test |
+|---|---|---|
+| Node.js | 22, 24 and 26 | At each change, all unit and server tests |
+| Chrome and Edge | Chromium 161 | At each change, all browser tests of all editions |
+| Firefox | 162 | At each change, the hosted edition, and all pages of all editions in the size of a phone |
+| Safari, and all browsers of an iPhone | WebKit 27.2 | The same tests as Firefox. WebKit on Linux is close to Safari, but it is not Safari. |
+| 5etools | 2.42.1 | A person starts the tests with real data before each release |
+| Foundry VTT | 14.371 with `dnd5e` 6.1.2 | A person imports characters when the export changes, see [FOUNDRY.md](FOUNDRY.md) |
+
+**What can change at any time:**
+
+- The API of the server.
+- The format inside the files. Do not write programs that read them.
+- The result for homebrew that breaks the 5etools format.
+- Texts, pages and the places of buttons.
+
+**Security updates.** Only the newest version gets them. An update inside of 1.x keeps your data, so you can always take the newest version.

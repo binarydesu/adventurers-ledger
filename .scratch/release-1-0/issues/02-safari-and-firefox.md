@@ -1,6 +1,6 @@
 # The browser tests also run in WebKit and Firefox (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -27,3 +27,11 @@ tests it.
 **Start:** `test/hosted/playwright.config.js`, `test/phone-pages.mjs`, `.github/workflows/ci.yml`.
 
 **Note:** WebKit of Playwright on Linux is close to Safari, but it is not Safari. Ticket 05 covers a real iPhone.
+
+## Comments
+
+- WebKit found real faults: the menu "More" of the server edition left the window of a phone, and so did a button of
+  the page "Admin". In Firefox, the message about a wrong ability score of an NPC was not in the window. All repaired.
+- A change of the page in the first moment of the start could get lost. It is repaired too.
+- Four tests are not for WebKit, and two are not for Firefox: the file in a folder, the offer to install, and the
+  memory of pictures. Only Chromium has these functions.

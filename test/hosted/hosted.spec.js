@@ -1,6 +1,7 @@
 // The hosted edition in a real browser: a plain web server with the page in a folder, and the data on another host.
 // Run: npm run build:hosted && npm run test:hosted
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import {test, expect} from "@playwright/test";
 import {writeZip} from "../../scripts/zip.mjs";
@@ -15,6 +16,9 @@ const DATA = `http://127.0.0.1:${DATA_PORT}/5etools/`;
  * browsers is real too. So the tests need no internet and see when a new version of PeerJS works in another way.
  */
 const peers = new Map();
+/** WebKit hides the address of the computer behind a name in the local network. A computer for tests cannot look it up. */
+const HOST = Object.values(os.networkInterfaces()).flat().find(a => a.family === "IPv4" && !a.internal)?.address || "127.0.0.1";
+const withAddress = text => text.replace(/[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}\.local/g, HOST);
 async function useBroker (context) {
 	await context.route("https://0.peerjs.com/**", route => route.fulfill({body: `peer-${Math.random().toString(36).slice(2)}`, headers: {"Access-Control-Allow-Origin": "*"}}));
 	await context.routeWebSocket("wss://0.peerjs.com/**", socket => {
@@ -23,7 +27,7 @@ async function useBroker (context) {
 		peers.set(id, socket);
 		socket.onClose(() => peers.delete(id));
 		socket.onMessage(text => {
-			const message = JSON.parse(text);
+			const message = JSON.parse(context.browser().browserType().name() === "webkit" ? withAddress(text) : text);
 			if (message.dst) peers.get(message.dst)?.send(JSON.stringify({...message, src: id}));
 		});
 		socket.send(JSON.stringify({type: "OPEN"}));
@@ -31,7 +35,9 @@ async function useBroker (context) {
 }
 
 async function open (browser, options = {}) {
-	const context = await browser.newContext(options);
+	const webkit = browser.browserType().name() === "webkit";
+	// In WebKit, Playwright does not see the requests of a page that has a service worker. offline.spec.js tests the worker there.
+	const context = await browser.newContext({...(webkit ? {serviceWorkers: "block"} : {}), ...options});
 	await useBroker(context);
 	const page = await context.newPage();
 	const requests = [];
@@ -40,6 +46,7 @@ async function open (browser, options = {}) {
 	});
 	// The policy of the page must not block a part of the app.
 	page.on("console", m => {
+		if (webkit && m.text().startsWith("Refused to apply a stylesheet")) return; // the style of a screenshot by Playwright
 		if (/Content Security Policy/i.test(m.text())) throw new Error(m.text());
 	});
 	page.on("request", r => requests.push(new URL(r.url())));

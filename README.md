@@ -34,7 +34,7 @@ To run the app on your own server or in your own 5etools site, see [Three editio
 
 ## Features
 
-All editions have these features. [docs/FEATURES.md](docs/FEATURES.md) has the full list with the details.
+All editions have these features. [docs/FEATURES.md](docs/FEATURES.md) has the full list with the details. It also says [what version 1 promises](docs/FEATURES.md#what-version-1-promises) and which versions of browsers, Node.js, 5etools and Foundry VTT are tested.
 
 ### Build a character
 

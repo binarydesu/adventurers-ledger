@@ -180,6 +180,8 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 		setTimeout(() => {
 			const field = formRef.current?.querySelector(`[data-field="${CSS.escape(key)}"]`);
 			field?.scrollIntoView({block: "center"});
+			// The text about an ability score is under all six of them.
+			document.getElementById(field?.getAttribute("aria-describedby"))?.scrollIntoView({block: "nearest"});
 			field?.focus({preventScroll: true});
 		});
 	};

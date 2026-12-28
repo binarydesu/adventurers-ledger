@@ -16,7 +16,11 @@ after(() => vite?.close());
 
 const spell = (amount, type = "miles", shape = "point") => ({range: {type: shape, distance: {type, amount}}});
 
-test("one mile is \"1 mile\", and more are miles", () => {
+test("one foot is \"1 foot\", and one mile is \"1 mile\"", () => {
+	for (const [amount, words] of [[1, "1 foot"], [60, "60 feet"]]) {
+		assert.deepEqual([format.spellRange(spell(amount, "feet")), printed(spell(amount, "feet"))], [words, words]);
+		assert.deepEqual([format.spellRangeShort(spell(amount, "feet")), list.spellRange(spell(amount, "feet"))], [`${amount} ft.`, `${amount} ft.`]);
+	}
 	for (const [amount, words] of [[1, "1 mile"], [5, "5 miles"]]) {
 		assert.equal(format.spellRange(spell(amount)), words);
 		assert.equal(printed(spell(amount)), words);
@@ -24,5 +28,4 @@ test("one mile is \"1 mile\", and more are miles", () => {
 		assert.equal(list.spellRange(spell(amount)), `${amount} mi.`);
 	}
 	assert.equal(format.spellRange(spell(1, "miles", "radius")), "Self (1-mile radius)");
-	assert.equal(printed(spell(60, "feet")), "60 feet");
 });

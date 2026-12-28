@@ -496,7 +496,7 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .variant-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 0 16px; }
 .variant-fields select { width: 100%; }
 /* Spell points: one row for each level of a slot. */
-.spell-pool .panel__head { flex-wrap: wrap; }
+.spell-pool .panel__head, .admin-status .panel__head { flex-wrap: wrap; }
 .spell-pool .panel__title { white-space: nowrap; }
 .spell-points { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr)); gap: 0 24px; }
 .spell-points li:last-child { border-bottom: 1px solid var(--c-border-row); }
@@ -1472,7 +1472,7 @@ html.night .clock--full { --clock-on: #eba75a; }
 .treasury__matches { margin-top: 6px; }
 .loot { margin-bottom: 14px; }
 .loot__drop { border: 1px solid var(--c-border-row); border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; }
-.loot__name { text-align: left; overflow-wrap: anywhere; }
+.loot__name { text-align: left; overflow-wrap: anywhere; line-height: 1.4; }
 .loot__body { margin-top: 8px; }
 .loot__suggest > summary { cursor: pointer; }
 .loot__suggest[open] > summary { margin-bottom: 8px; }
@@ -1781,7 +1781,7 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .npc-entries { margin: 0 0 8px; }
 .npc-entries > li.npc-entry { display: block; padding: 0; border: 1px solid var(--c-border-row); border-radius: 4px; margin-bottom: 4px; }
 .npc-entry__head { display: block; width: 100%; min-height: 32px; padding: 5px 8px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.npc-entry__head[aria-expanded="true"] { white-space: normal; overflow-wrap: anywhere; }
+.npc-entry__head[aria-expanded="true"] { white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
 .npc-entry__body { padding: 4px 8px 8px; }
 .npc-entry > .field-error { padding: 0 8px; }
 .npc-form textarea { field-sizing: content; max-height: 340px; }

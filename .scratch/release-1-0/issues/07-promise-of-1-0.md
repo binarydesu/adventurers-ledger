@@ -1,6 +1,6 @@
 # Say what version 1.0 promises (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -24,3 +24,8 @@
 - Each promise has a test, or the text says that a person tests it before each release.
 
 **Start:** `README.md`, `docs/FEATURES.md`, the security pages of the three editions.
+
+## Comments
+
+- The part is in `docs/FEATURES.md`. The owner reads it again before 1.0. Tickets 05 and 06 can change the table of the
+  tested versions.

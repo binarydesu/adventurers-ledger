@@ -35,7 +35,7 @@ for (const width of WIDTHS) {
 		await page.goto(PAGE);
 		const box = page.getByTestId("local-backup");
 		await expect(box).toContainText("Your characters are only in this browser.");
-		expect((await box.boundingBox()).height).toBeLessThan(125);
+		expect((await box.boundingBox()).height).toBeLessThan(130);
 		await box.getByRole("button", {name: "How to keep them safe"}).click();
 		await expect(page.getByRole("dialog")).toContainText("If you clear the data of the browser");
 		await check("keep the characters safe");

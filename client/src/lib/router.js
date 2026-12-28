@@ -93,14 +93,17 @@ if (typeof window !== "undefined") {
 }
 
 export function useRoute () {
-	const [route, setRoute] = useState(() => parseHash(window.location.hash));
+	const [first] = useState(window.location.hash);
+	const [route, setRoute] = useState(() => parseHash(first));
 	useEffect(() => {
 		const on = () => {
 			setRoute(parseHash(window.location.hash));
 			pageScroller().scrollTo(0, 0);
 		};
 		window.addEventListener("hashchange", on);
+		// The address can change between the first render and this moment.
+		if (window.location.hash !== first) setRoute(parseHash(window.location.hash));
 		return () => window.removeEventListener("hashchange", on);
-	}, []);
+	}, [first]);
 	return route;
 }

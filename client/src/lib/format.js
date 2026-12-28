@@ -21,6 +21,9 @@ export function spellTime (sp) {
 	return (sp.time || []).map(t => `${t.number} ${t.unit === "bonus" ? "bonus action" : t.unit}${t.number > 1 && !["bonus", "reaction", "action"].includes(t.unit) ? "s" : ""}${t.condition ? `, ${stripTags(t.condition)}` : ""}`).join(" or ");
 }
 
+/** The units of a range, for the number 1. */
+const ONE_UNIT = {__proto__: null, feet: "foot", miles: "mile"};
+
 export function spellRange (sp) {
 	const r = sp.range;
 	if (!r) return "";
@@ -31,12 +34,12 @@ export function spellRange (sp) {
 	if (d.type === "sight") return "Sight";
 	if (d.type === "unlimited") return "Unlimited";
 	if (["radius", "sphere", "cone", "line", "cube", "emanation", "hemisphere", "cylinder"].includes(r.type)) return `Self (${d.amount}-${d.type === "feet" ? "foot" : d.type === "miles" ? "mile" : d.type} ${r.type})`;
-	return `${d.amount} ${d.type === "miles" && Number(d.amount) === 1 ? "mile" : d.type}`;
+	return `${d.amount} ${(Number(d.amount) === 1 && ONE_UNIT[d.type]) || d.type}`;
 }
 
 /** The range of a spell in the short form of a table: "60 ft." or "Self, 15 ft. cone". */
 export function spellRangeShort (sp) {
-	return spellRange(sp).replace(/ feet$/, " ft.").replace(/ miles?$/, " mi.").replace(/^Self \((\d+)-foot (.*)\)$/, "Self, $1 ft. $2") || "—";
+	return spellRange(sp).replace(/ (feet|foot)$/, " ft.").replace(/ miles?$/, " mi.").replace(/^Self \((\d+)-foot (.*)\)$/, "Self, $1 ft. $2") || "—";
 }
 
 export function spellComponents (sp) {

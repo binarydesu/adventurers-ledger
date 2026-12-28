@@ -1,7 +1,7 @@
 // The upper part of the character sheet: the menu for rare actions, the values for combat, the ability cards and the
 // tab bar. On a phone all of it is flat, so the attacks start on the first screen.
 import {pageScroller} from "../lib/page.js";
-import {Fragment, useEffect, useRef, useState} from "react";
+import {Fragment, useEffect, useLayoutEffect, useRef, useState} from "react";
 import {useT} from "../i18n/index.js";
 import {ABILITIES, fmtMod, profBonus} from "@shared/util.js";
 import {MAX_SCORE, MIN_SCORE, abilitiesOf} from "@shared/engine/more-abilities.js";
@@ -19,8 +19,12 @@ export function MoreMenu ({children, label, name, variant = "", disabled}) {
 	const box = useRef(null);
 	const list = useRef(null);
 	const [open, setOpen] = useState(false);
-	useEffect(() => {
+	useLayoutEffect(() => {
 		if (!open) return undefined;
+		// The place of the button depends on the width of its text. The list stays in the window on both sides.
+		const {left, right} = list.current.getBoundingClientRect();
+		const shift = Math.max(Math.min(0, document.documentElement.clientWidth - 4 - right), 4 - left);
+		if (shift) list.current.style.translate = `${shift}px`;
 		// At the lower edge of the window, the page scrolls so that all of the list is there.
 		list.current.scrollIntoView({block: "nearest"});
 		const outside = e => {

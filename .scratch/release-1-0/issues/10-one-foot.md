@@ -1,6 +1,6 @@
 # A range of one foot says "1 feet" (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 

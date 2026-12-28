@@ -43,6 +43,8 @@ The pictures use the same login when they are on the same host. For homebrew on 
 
 **ZIP file.** The app reads only the parts of the file that it needs, so a large file is no problem for a phone. The browser needs `DecompressionStream`: Chrome 103, Safari 16.4 or Firefox 113, or a newer version. To get newer data later, pick a new ZIP file on the page "Game data".
 
+**Browsers.** The oldest tested versions are Chromium 161 (Chrome and Edge), Firefox 162 and WebKit 27.2 (Safari, and all browsers of an iPhone). Older versions can work too.
+
 **Pictures.** They come from the folder `img/` of the address, or from the address in the field "Address of the pictures". Without one, data from a ZIP file has no pictures.
 
 You are responsible for the data that you connect.

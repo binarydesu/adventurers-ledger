@@ -3,7 +3,7 @@
 // one of the private folders that a page can have.
 import {test, expect} from "@playwright/test";
 import {newCharacter} from "../../shared/character.js";
-import {json, openPhone} from "../phone-pages.mjs";
+import {json, onlyChromium, openPhone} from "../phone-pages.mjs";
 
 const PAGE = "./";
 const DATA = `http://127.0.0.1:${Number(process.env.E2E_PORT || 8096) + 1}/5etools/`;
@@ -39,7 +39,8 @@ const leave = page => page.evaluate(() => {
 	delete document.visibilityState;
 });
 
-test("a folder gets each change, also after a new start and after a new permission", async ({page}) => {
+test("a folder gets each change, also after a new start and after a new permission", async ({browserName, page}) => {
+	test.skip(browserName === "webkit", "Safari cannot show the window for a folder, and WebKit cannot store a folder.");
 	await page.addInitScript(() => {
 		window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle("Cloud", {create: true});
 		const right = () => localStorage.getItem("test.right") || "granted";
@@ -111,7 +112,8 @@ test("a folder gets each change, also after a new start and after a new permissi
 	expect((await files(page))[name]).toHaveLength(4);
 });
 
-test("a browser without data does not empty the file", async ({page}) => {
+test("a browser without data does not empty the file", async ({browserName, page}) => {
+	test.skip(browserName === "webkit", "Safari cannot show the window for a folder, and WebKit cannot store a folder.");
 	await page.addInitScript(() => {
 		window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle("Cloud", {create: true});
 		FileSystemHandle.prototype.queryPermission = async () => "granted";
@@ -160,7 +162,8 @@ test("the app asks the browser once to keep the data, and shows the answer", asy
 	await expect(dialog.getByRole("status")).toHaveCount(0);
 });
 
-test("Chrome offers to install the app", async ({page}) => {
+test("Chrome offers to install the app", async ({page, browserName}) => {
+	test.skip(...onlyChromium(browserName, "the offer to install a page"));
 	await start(page);
 	const dialog = await openDialog(page);
 	await expect(dialog.getByText("Install the app")).toHaveCount(0);
@@ -181,6 +184,7 @@ test("an iPhone gets the steps for the home screen, and the app with the icon do
 	const {page, check, done} = await openPhone(browser, 320);
 	await page.addInitScript(() => {
 		window.GestureEvent = class extends Event {};
+		Object.defineProperty(navigator, "maxTouchPoints", {value: 5}); // Playwright sets it only in Chromium
 		delete window.showDirectoryPicker;
 		if (localStorage.getItem("test.icon")) Object.defineProperty(navigator, "standalone", {value: true});
 	});

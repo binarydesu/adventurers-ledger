@@ -5,6 +5,15 @@
 **Fixed**
 
 - Server edition: the README has a backup for Docker that works, a restore for Docker, and the way back when an update fails.
+- A spell with a range of one foot says "1 foot".
+- On a phone with Safari, the menu "More" of the server edition stays in the window.
+- On a narrow phone, the button "Clear image cache" stays in the window, and an NPC form with a wrong ability score shows the message.
+- A change of the page in the first moment of the start does not get lost.
+
+**Development**
+
+- The CI tests the hosted edition and all pages in the size of a phone in WebKit and Firefox too.
+- `docs/FEATURES.md` says what version 1 promises, and which versions of other programs are tested.
 
 ## 0.10.0 (2026-12-28)
 

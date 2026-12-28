@@ -354,7 +354,7 @@ export function officialSheetValues ({char, result, idx, t, form}) {
 		values[row.level] = middle(numberText(isNum(sp.level) ? sp.level : 0));
 		values[row.name] = line(cut(sp.name, 60));
 		values[row.time] = {text: shortTime(sp), maxSize: 8};
-		values[row.range] = {text: cut(spellRange(sp).replace(/ feet$/, " ft."), 20), maxSize: 8};
+		values[row.range] = {text: cut(spellRange(sp).replace(/ (feet|foot)$/, " ft."), 20), maxSize: 8};
 		values[row.notes] = {text: cut([entry.note, duration].filter(Boolean).join(", "), 60), maxSize: 8};
 		values[row.concentration] = list(sp.duration).some(d => d?.concentration);
 		values[row.ritual] = Boolean(sp.meta?.ritual);

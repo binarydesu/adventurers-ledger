@@ -36,6 +36,9 @@ export function pointsText (t, {max, level}) {
 	return t("points.print", {max, costs: costs.join(", ")});
 }
 
+/** The units of a range, for the number 1. */
+const ONE_UNIT = {__proto__: null, feet: "foot", miles: "mile"};
+
 export function spellRange (sp) {
 	const r = sp?.range;
 	if (!r || typeof r !== "object") return "";
@@ -45,7 +48,7 @@ export function spellRange (sp) {
 	if (d.type === "sight") return "Sight";
 	if (d.type === "unlimited") return "Unlimited";
 	if (r.type === "special") return "Special";
-	return d.amount != null ? `${d.amount} ${d.type === "miles" && Number(d.amount) === 1 ? "mile" : d.type || ""}`.trim() : "";
+	return d.amount != null ? `${d.amount} ${(Number(d.amount) === 1 && ONE_UNIT[d.type]) || d.type || ""}`.trim() : "";
 }
 
 export function spellDuration (sp) {

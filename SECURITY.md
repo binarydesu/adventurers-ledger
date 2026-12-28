@@ -9,6 +9,10 @@ Each edition has its own threat model, protections and known limits:
 All editions run the same API, the same rules and the same checks of homebrew. Read both files before you change
 `server/api.js`, `server/data` or `shared`.
 
+## Versions with security updates
+
+Only the newest version gets security updates.
+
 ## Report a vulnerability
 
 Do not open a public issue for a security problem. Use the private "Report a vulnerability" function of

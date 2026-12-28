@@ -154,7 +154,7 @@ export function AdminPage () {
 		<DataSourceForm onSaved={load} />
 		<WebsiteForm />
 		{status?.data?.state === "ready" ? <ContentPolicyPanel /> : null}
-		{status ? <div className="panel">
+		{status ? <div className="panel admin-status">
 			<div className="panel__head"><h2 className="panel__title">{t("admin.status")}</h2>
 				<button className="btn btn-sm" onClick={() => act(() => post("/api/admin/data/refresh"), t("data.state.refreshing"))}>{t("data.refresh")}</button>
 				<button className="btn btn-sm" onClick={() => act(() => post("/api/admin/images/clear"), t("common.done"))}>{t("admin.clearImages")}</button>

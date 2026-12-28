@@ -5,6 +5,7 @@ import path from "node:path";
 import {test as base, expect} from "@playwright/test";
 import {writeZip} from "../../scripts/zip.mjs";
 import {fixtureFiles} from "../fixtures/make-fixtures.mjs";
+import {onlyChromium} from "../phone-pages.mjs";
 import {startVersions} from "./versions.mjs";
 
 const test = base.extend({
@@ -233,14 +234,15 @@ test("a later version without a worker takes the old worker and its files away",
 	await expect.poll(() => cacheNames(page)).toEqual([]);
 	await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
 	web.state.down = true;
-	await expect(page.reload()).rejects.toThrow(/ERR_/);
+	await expect(page.reload()).rejects.toThrow(/ERR_|NS_ERROR|terminated/);
 });
 
 test("a network that never answers, and a web server with an error, do not stop the start", async ({page, web}) => {
 	await page.goto(web.page);
 	await ready(page, web, 1);
 	web.state.hang = true;
-	await page.reload();
+	// WebKit also waits for the manifest before the event "load". The app starts without it.
+	await page.reload({waitUntil: "domcontentloaded"});
 	await expectVersion(page, 1);
 	Object.assign(web.state, {hang: false, broken: name => name === "/ledger/"});
 	await page.reload();
@@ -290,7 +292,8 @@ test("the test page and the real page have their own files, and none of them cha
 	await expectVersion(page, 1);
 });
 
-test("pictures: the ones that the user saw are there without a connection, at most 400, and none that the worker cannot read", async ({page, web}) => {
+test("pictures: the ones that the user saw are there without a connection, at most 400, and none that the worker cannot read", async ({page, web, browserName}) => {
+	test.skip(...onlyChromium(browserName, "a switch for the memory of the page (CDP)"));
 	test.slow();
 	await page.goto(web.page);
 	await useAddress(page, web.data);
@@ -327,7 +330,7 @@ test("pictures: the ones that the user saw are there without a connection, at mo
 	expect(await show([seen, many.at(-1), `${web.data}img/races/TST/Forkling.png`])).toBe(2);
 });
 
-test("the page of a party says that the party needs a connection", async ({page, web, context}, info) => {
+test("the page of a party says that the party needs a connection", async ({page, web, context, browserName}, info) => {
 	await page.goto(web.page);
 	await useZip(page, info);
 	await page.goto(`${web.page}#/parties`);
@@ -341,6 +344,8 @@ test("the page of a party says that the party needs a connection", async ({page,
 	await expect(page.getByTestId("table")).toContainText("No internet connection. The table of this party needs one");
 	await expect(page.getByRole("button", {name: "Open the table"})).toBeDisabled();
 	await context.setOffline(false);
+	// In Firefox, Playwright sends no "online" to a page that started without a connection.
+	if (browserName === "firefox") await page.evaluate(() => dispatchEvent(new Event("online")));
 	await expect(page.getByRole("button", {name: "Open the table"})).toBeEnabled();
 });
 

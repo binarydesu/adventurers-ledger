@@ -56,6 +56,8 @@ A change of a page, a rule or a route comes to all editions. Use the switches of
 
 The browser tests need `npx playwright install chromium` once.
 
+The CI also runs the hosted edition and all phone tests in WebKit and Firefox. To do this on your computer, run `npx playwright install --with-deps webkit firefox` once, and then for example `PW_BROWSER=webkit npm run test:hosted`. A test that needs a function of Chromium says so with `onlyChromium` from `test/phone-pages.mjs`.
+
 The computers of GitHub are slower than yours. Run a new browser test many times under load before you push it, for example `npm run test:hosted -- -g "name of the test" --repeat-each 10 --workers 4`. A test that fails one time in ten waits for the wrong thing: wait for what the user sees or for the saved value, not for a time.
 
 ## What does not go into the repository
