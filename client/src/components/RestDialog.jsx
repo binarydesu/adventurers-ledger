@@ -31,7 +31,7 @@ export function RestDialog ({kind, rests, char, sheet, idx, roll, onTake, onClos
 	const days = newDay ? newDays.days : 0;
 	const [fullNight, setFullNight] = useState(false); // Epic Heroism: 8 hours in the place of one
 	const asksNight = rests === "heroic" && kind === "long" && sheet.spellcasting.slots.some(n => n > 0);
-	const rules = {hitDice: dice, newDay: days, halfSlots: asksNight && !fullNight};
+	const rules = {hitDice: dice, newDay: days, halfSlots: asksNight && !fullNight, idx};
 	const hasDaily = sheet.resources.some(r => r.recharge === "day");
 	const state = char.state || {};
 	const after = restState(char, sheet, kind, rules);

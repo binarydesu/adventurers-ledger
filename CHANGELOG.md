@@ -11,6 +11,10 @@
 - Server edition: after a change of the data source, the server uses the data of the new source at once.
 - Foundry VTT: export and import keep the experience points and the active effects.
 - Foundry VTT: a character with two classes keeps a feature that both classes have, each with its own uses.
+- Free uses of a spell that count by the proficiency bonus or an ability have the right number.
+- A rest gives the right hit points when an effect on the maximum ends with it.
+- Data check: a class without a real hit die gets a note, and its hit points are not wrong any more.
+- Level up with the 2024 rules: a rune knight can replace a rune.
 
 **Development**
 

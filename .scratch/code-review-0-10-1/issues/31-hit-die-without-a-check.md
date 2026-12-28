@@ -1,6 +1,6 @@
 # The data check does not see a wrong hit die (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -18,3 +18,8 @@ a fighter of level 1 has 102 hit points and not 12. With other text, there are n
 **Accept when:**
 
 - A unit test for a text, a wrong number and a missing value.
+
+## Comments
+
+2026-12-28: Done. A number as text, such as 10 or d10, is clear, so the check takes it. Everything else gets a note,
+and the class has a d8.

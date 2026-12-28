@@ -267,6 +267,17 @@ test("packs: every pack of the data unpacks, and its parts are items of the data
 	}
 });
 
+test("a fighter replaces a rune at a new level in both rules", opts, () => {
+	for (const [ruleset, cls] of [["2014", "fighter|phb"], ["2024", "fighter|xphb"]]) {
+		const [sub] = [...idx.subclasses].find(([key, sc]) => key.startsWith(`${cls}|`) && sc.shortName === "Rune Knight");
+		const at = (level, pools) => evaluate(validateCharacter({ruleset, abilities: {method: "manual", base: {str: 14, dex: 14, con: 14, int: 10, wis: 10, cha: 10}}, species: {key: null}, background: {key: null}, choices: {}, pools, inventory: [], subclasses: {[cls]: sub}, levels: Array.from({length: level}, () => ({class: cls}))}), idx);
+		const runes = at(6, {}).pools.find(p => p.types?.includes("RN"));
+		const pools = {[runes.id]: runes.options.slice(0, runes.limit).map(o => o.value)};
+		const swap = levelSwaps(at(6, pools), at(7, pools), cls).find(s => s.id === runes.id);
+		assert.ok(swap?.value.length && swap.options.length, ruleset);
+	}
+});
+
 test("each class that replaces a choice at a new level offers it", opts, () => {
 	const abilities = {method: "manual", base: {str: 14, dex: 14, con: 14, int: 16, wis: 16, cha: 16}};
 	const build = (ruleset, cls, level, pools, choices) => validateCharacter({ruleset, abilities, species: {key: null}, background: {key: null}, choices, pools, inventory: [], levels: Array.from({length: level}, () => ({class: cls}))});
@@ -282,8 +293,8 @@ test("each class that replaces a choice at a new level offers it", opts, () => {
 			}
 			const [a, b] = [5, 6].map(level => evaluate(build(ruleset, cls, level, before.pools, before.choices), idx));
 			const swaps = levelSwaps(a, b, cls);
-			// A fighter and a rogue have spells and runes only with a subclass.
-			const expected = rules.filter(r => !["fighter", "rogue"].includes(name) || r === "fighting style");
+			// A fighter, a monk and a rogue have spells and runes only with a subclass.
+			const expected = rules.filter(r => !["fighter", "monk", "rogue"].includes(name) || r === "fighting style");
 			assert.equal(swaps.length, expected.length, `${ruleset} ${name}: ${swaps.map(s => s.id).join(", ")}`);
 			for (const s of swaps) assert.ok(s.value.length && s.options.length, `${ruleset} ${s.id}`);
 		}

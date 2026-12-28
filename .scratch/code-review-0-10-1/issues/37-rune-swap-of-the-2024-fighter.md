@@ -1,6 +1,6 @@
 # The 2024 fighter cannot replace a rune (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -20,3 +20,8 @@ fighter gets it.
 **Accept when:**
 
 - A test with real data covers this subclass in both rules.
+
+## Comments
+
+2026-12-28: Done. The comparison also showed the infusions of an older artificer and the monk with spells in a book of
+the 2024 rules.

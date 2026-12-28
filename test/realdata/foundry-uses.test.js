@@ -24,6 +24,31 @@ test("load data", opts, async () => {
 /** The file of a character, as Foundry gets it. */
 const file = char => JSON.parse(JSON.stringify(exportFoundryActor(char, evaluate(char, idx), idx)));
 
+test("free uses by the proficiency bonus or an ability: the sheet and the file have the same number", opts, () => {
+	const names = new Set();
+	const uses = v => Object.entries(v && typeof v === "object" ? v : {}).forEach(([k, x]) => {
+		if (["daily", "rest", "resource"].includes(k) && !Array.isArray(x)) Object.keys(x).forEach(n => names.add(n.replace(/e$/, "")));
+		else uses(x);
+	});
+	for (const map of [idx.races, idx.subclasses, idx.classes, idx.feats, idx.optionalfeatures, idx.backgrounds]) for (const e of map.values()) uses(e.additionalSpells);
+	assert.deepEqual([...names].filter(n => !/^\d+$/.test(n)).sort(), ["cha", "int", "pb"], "a new name needs a rule in useCount");
+
+	const c = newCharacter({ruleset: "2024", name: "Pat"});
+	const make = (cls, level, more) => validateCharacter({...c, abilities: {method: "manual", base: {str: 10, dex: 10, con: 10, int: 18, wis: 10, cha: 18}}, levels: Array.from({length: level}, () => ({class: cls, hp: null})), ...more});
+	const gnome = [...idx.races].find(([, r]) => /Forest Gnome/.test(r.name) && r.source === "XPHB")?.[0];
+	for (const [char, spell, max] of [
+		[make("fighter|xphb", 9, {species: {key: gnome}}), "speak with animals|xphb", 4],
+		[make("warlock|xphb", 3, {subclasses: {"warlock|xphb": "warlock|xphb|archfey|xphb"}}), "misty step|xphb", 4],
+		[make("artificer|efa", 9, {subclasses: {"artificer|efa": "artificer|efa|alchemist|efa"}}), "lesser restoration|xphb", 4],
+	]) {
+		const counter = evaluate(char, idx).sheet.resources.find(r => r.origin?.spell === spell);
+		assert.equal(counter?.max, max, spell);
+		const name = idx.spells.get(spell).name;
+		const items = file(char).items.filter(i => i.system.uses && (i.name === name || i.name === counter.origin.name));
+		assert.deepEqual(items.map(i => i.system.uses.max), items.map(() => String(max)), spell);
+	}
+});
+
 test("the points of a monk and of a sorcerer are at their feature, and come back", opts, () => {
 	for (const [cls, ruleset, column, feature] of [
 		["monk|phb", "2014", "ki-points", "Ki"], ["monk|xphb", "2024", "focus-points", "Monk's Focus"],

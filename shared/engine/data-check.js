@@ -266,10 +266,14 @@ function spellMember (sp, note, ctx) {
 }
 
 /** The lists below one level: [spells], or {"_": [spells], daily: {"1": [spells]}}. `depth` ends the walk. */
-function spellLists (v, note, ctx, depth = 0) {
+/** What the number of uses in the data is for. Its keys are numbers, the proficiency bonus or an ability. */
+const USE_PERIODS = new Set(["daily", "rest", "resource"]);
+
+function spellLists (v, note, ctx, depth = 0, period = null) {
 	if (Array.isArray(v) || typeof v === "string") return list(spellMember)(v, note, ctx);
 	if (isObj(v) && depth < 3) {
-		const out = Object.entries(v).map(([k, x]) => [k, x == null ? undefined : spellLists(x, note, ctx, depth + 1)]).filter(([, x]) => x !== undefined);
+		if (isObj(v) && USE_PERIODS.has(period)) for (const k of Object.keys(v)) if (!/^(\d+|pb|str|dex|con|int|wis|cha)e?$/i.test(k)) note("value", k);
+		const out = Object.entries(v).map(([k, x]) => [k, x == null ? undefined : spellLists(x, note, ctx, depth + 1, k)]).filter(([, x]) => x !== undefined);
 		return Object.fromEntries(out);
 	}
 	note("shape");
@@ -438,8 +442,19 @@ const castingAbility = (v, note) => {
 	return "";
 };
 
+const DICE = [4, 6, 8, 10, 12, 20];
+/** The hit die of a class. Without a real die, the class has the d8 that the engine takes for a missing one. */
+const hitDie = (v, note) => {
+	const hd = map(v, note);
+	if (!hd) return undefined;
+	const faces = typeof hd.faces === "string" && /^\s*d?\d+\s*$/i.test(hd.faces) ? Number(hd.faces.replace(/d/i, "")) : hd.faces;
+	if (DICE.includes(faces)) return faces === hd.faces ? hd : {...hd, faces};
+	note(...(hd.faces == null ? ["shape"] : ["value", hd.faces]));
+	return undefined;
+};
+
 const CLASS = {
-	hd: map,
+	hd: hitDie,
 	proficiency: list((v, note) => {
 		const name = ABILITY_BY_NAME.get(lc(v));
 		if (!name) note("value", String(v));
@@ -537,6 +552,11 @@ export function checkEntry (kind, ent, ctx = null) {
 		return changed ? Object.fromEntries(out) : obj;
 	};
 	const out = apply(ent, FORMS[kind]);
+	// A sidekick has the hit dice of its monster.
+	if (kind === "class" && ent.hd === undefined && !ent.isSidekick) {
+		field = "hd";
+		note("shape");
+	}
 	return notes.size ? {...out, _check: [...notes.values()]} : out;
 }
 

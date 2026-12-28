@@ -93,6 +93,12 @@ function currentName (options) {
 	return v => names.get(v) ?? v;
 }
 
+/** The number of free uses of a spell in the data: "2" or "2e", or what it comes from: "pb" or an ability, such as "cha". */
+function useCount (text) {
+	const by = lc(text).replace(/e$/, "");
+	return by === "pb" || ABILITIES.includes(by) ? {count: 1, by} : {count: parseInt(text, 10) || 1};
+}
+
 export class Evaluation {
 	constructor (char, idx, opts = {}) {
 		this.char = char || {};
@@ -893,7 +899,7 @@ export class Evaluation {
 			const limited = kind === "innate" && Boolean(uses?.per) && uses.per !== "resource";
 			const slots = withSlots && limited;
 			// "1e" gives one use for each spell. With "1", all spells of the list share the use.
-			const useList = limited && !uses.each ? `${idPrefix}:${lvlKey}:${uses.per}:${uses.count}` : null;
+			const useList = limited && !uses.each ? `${idPrefix}:${lvlKey}:${uses.per}:${uses.by || uses.count}` : null;
 			// A list without class levels: a class has a spell only when its slots reach the level of the spell.
 			const inReach = level => !lvlKey.startsWith("_") || !["known", "prepared"].includes(kind) || slotLevel === null || !(level > slotLevel);
 			(Array.isArray(list) ? list : []).forEach((sp, i) => {
@@ -950,7 +956,7 @@ export class Evaluation {
 					if (freq === "will" || freq === "ritual") handleList(val, "innate", k, {[freq]: true});
 					else if (val && typeof val === "object") {
 						// "resource": the spell costs points of a class resource (ki, focus) instead of daily uses.
-						for (const [n, list] of Object.entries(val)) handleList(list, "innate", k, {per: freq, count: parseInt(n, 10) || 1, each: String(n).endsWith("e"), resourceName: freq === "resource" ? String(block.resourceName || "").slice(0, 40) || null : undefined});
+						for (const [n, list] of Object.entries(val)) handleList(list, "innate", k, {per: freq, ...useCount(n), each: String(n).endsWith("e"), resourceName: freq === "resource" ? String(block.resourceName || "").slice(0, 40) || null : undefined});
 					}
 				}
 			}
@@ -1858,6 +1864,8 @@ export class Evaluation {
 	computeAbilities () {
 		this.scores = this.scoresWith(this.abilityParts);
 		this.mod = Object.fromEntries(this.abilities.map(ab => [ab, abilityMod(this.scores[ab])]));
+		// The grants come before the scores, so their numbers of uses can wait for them.
+		for (const g of this.spellGrants) if (g.uses?.by) g.uses = {...g.uses, count: Math.max(1, (g.uses.by === "pb" ? this.pb : this.mod[g.uses.by]) || 0)};
 	}
 
 	/** The ability scores with these increases. `lasting` leaves out what can end: the items and the active effects. `items` keeps the items. */

@@ -1,6 +1,6 @@
 # Wrong hit points after a long rest with an own effect (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -19,3 +19,8 @@ rest" is still in it. With -10 hit points, the character has 24 of 34 after the 
 **Accept when:**
 
 - Unit tests for an effect on the hit points and for one on Constitution, up and down.
+
+## Comments
+
+2026-12-28: Done. The rest computes the maximum again from the play state after it, so spell effects and exhaustion
+count too. The same is true for a short rest.

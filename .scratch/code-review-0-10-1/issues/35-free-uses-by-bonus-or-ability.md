@@ -1,6 +1,6 @@
 # Free uses by proficiency bonus or ability count as one (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 
@@ -21,3 +21,8 @@ with an ability of 18 have 1 use and not 4.
 
 - A test with real data covers the three examples and finds no other unknown name.
 - The counters on the sheet and the Foundry export have the same number.
+
+## Comments
+
+2026-12-28: Done. The data has the names `pb`, `int` and `cha`. The app reads each ability. A real data test fails
+when another name comes.

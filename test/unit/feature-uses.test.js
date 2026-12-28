@@ -34,7 +34,7 @@ const LONG = "You regain all expended uses when you finish a {@variantrule Long 
 
 test("a feature with one use has a counter with its rest", () => {
 	const [counter] = sheetWith([["Glow", "You shine.", "Once you use this feature, you can't use it again until you finish a long rest."]]).resources;
-	assert.deepEqual(counter, {id: "res:glow:tester|hb", name: "Glow", max: 1, recharge: "long", origin: {type: "class", name: "Glow"}});
+	assert.deepEqual(counter, {id: "res:glow:tester|hb", name: "Glow", max: 1, recharge: "long", origin: {type: "class", name: "Glow", classKey: "tester|hb"}});
 	for (const [text, uses] of [
 		["Once you use this feature, you can't do so again until you finish a Short or Long Rest.", "1/short"],
 		["Once you use this feature, you must finish a short or long rest before you can use it again.", "1/short"],
@@ -108,7 +108,7 @@ test("a feature that spends another resource has no counter of its own", () => {
 test("the limit of one named part gives a counter that names this part", () => {
 	const features = [["Lamps", "You have two lamps.", named("Red Lamp", "As an action, you shine.", "Once you use this benefit, you can't do so again until you finish a long rest."), named("Blue Lamp", "As a bonus action, you glow.")]];
 	const {resources, actions} = sheetWith(features);
-	assert.deepEqual(resources, [{id: "res:lamps:tester|hb", name: "Lamps: Red Lamp", max: 1, recharge: "long", origin: {type: "class", name: "Lamps", part: "Red Lamp"}}]);
+	assert.deepEqual(resources, [{id: "res:lamps:tester|hb", name: "Lamps: Red Lamp", max: 1, recharge: "long", origin: {type: "class", name: "Lamps", part: "Red Lamp", classKey: "tester|hb"}}]);
 	assert.deepEqual(actions.rows.map(r => [r.name, r.uses]), [["Red Lamp", ["res:lamps:tester|hb"]], ["Blue Lamp", []]]);
 	assert.deepEqual(counters([["Lamp", named("Number of Uses", "You can use this feature twice.", LONG)]]), ["Lamp 2/long"]);
 });

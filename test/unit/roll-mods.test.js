@@ -62,6 +62,23 @@ test("old custom modifiers work as before, and effects are checked and kept", ()
 	assert.deepEqual(importFoundryActor(actor, idx).char.effects, [BLESSED]);
 });
 
+test("a long rest gives the hit points of the maximum without the effects that end", () => {
+	const full = evaluate(hero({}), idx).sheet.hp.max;
+	for (const [target, value] of [["hp", 10], ["hp", -5], ["ability.con", 4], ["ability.con", -4]]) {
+		const effects = [{id: "e1", name: "Change", until: "long", changes: [{target, value}]}];
+		const char = hero({effects}, {activeEffects: ["e1"], hp: {current: 1, temp: 0}});
+		const {sheet} = evaluate(char, idx);
+		assert.notEqual(sheet.hp.max, full);
+		assert.equal(restState(char, sheet, "long", {idx}).hp.current, full, `${target} ${value}`);
+		// An effect without an end stays, and so does its maximum.
+		const lasting = {...char, effects: [{...effects[0], until: null}]};
+		assert.equal(restState(lasting, evaluate(lasting, idx).sheet, "long", {idx}).hp.current, sheet.hp.max);
+		// The same at a short rest: the current hit points are never above the maximum.
+		const short = {...char, effects: [{...effects[0], until: "short"}], state: {...char.state, hp: {current: sheet.hp.max, temp: 0}}};
+		assert.equal(restState(short, evaluate(short, idx).sheet, "short", {idx}).hp.current, Math.min(full, sheet.hp.max));
+	}
+});
+
 test("an effect ends at the rest that the player chose", () => {
 	const effects = [BLESSED, {...BLESSED, id: "short", name: "Quick", until: "short"}, {...BLESSED, id: "ever", name: "Ever", until: null}];
 	const char = hero({effects}, {activeEffects: ["bless", "short", "ever"]});

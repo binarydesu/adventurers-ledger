@@ -60,7 +60,7 @@ test("a name of a feat, an item or a class feature with the wrong book means the
 	assert.deepEqual(bg.feats, [{"Alert|TST": true}]);
 	assert.equal(bg.startingEquipment[0].A[0].item.toLowerCase(), "dagger|tst");
 	assert.deepEqual(notes(bg), ["ref feats nobody", "ref startingEquipment moon cheese"]);
-	const cls = checkEntry("class", {name: "Fighter", source: "HB", classFeatures: ["Second Wind|Fighter|WRONG|1", "Nothing|Fighter|TST|1"]}, ctx);
+	const cls = checkEntry("class", {hd: {number: 1, faces: 8}, name: "Fighter", source: "HB", classFeatures: ["Second Wind|Fighter|WRONG|1", "Nothing|Fighter|TST|1"]}, ctx);
 	assert.deepEqual(cls.classFeatures, ["Second Wind|Fighter|TST|1|TST"]);
 	assert.deepEqual(notes(cls), ["ref classFeatures Nothing"]);
 	assert.deepEqual(checkEntry("race", {name: "S", source: "HB", size: "M"}).size, ["M"]);
@@ -169,6 +169,21 @@ test("the spell list of a homebrew class, and of a subclass in the older format,
 	const keys = (idx.spellsByClass.get("sage|hb") || []).map(s => s.name.toLowerCase()).sort();
 	assert.deepEqual(keys, ["bolt", "spark"]);
 	assert.deepEqual(idx.subclasses.get("sage|hb|old|hb").additionalSpells, [{expanded: {_: ["light"]}}]);
+});
+
+test("the hit die of a class is a real die", () => {
+	const check = (hd, more = {}) => {
+		const out = checkEntry("class", {name: "Sage", source: "HB", ...(hd === undefined ? {} : {hd}), ...more});
+		return [out.hd?.faces, (out._check || []).map(n => [n.code, n.field, n.value])];
+	};
+	assert.deepEqual(check({number: 1, faces: 10}), [10, []]);
+	assert.deepEqual(check({number: 1, faces: "10"}), [10, []], "a number as text is clear");
+	assert.deepEqual(check({number: 1, faces: "d12"}), [12, []]);
+	assert.deepEqual(check({number: 1, faces: "ten"}), [undefined, [["value", "hd", "ten"]]]);
+	assert.deepEqual(check({number: 1, faces: 7}), [undefined, [["value", "hd", "7"]]]);
+	assert.deepEqual(check({number: 1}), [undefined, [["shape", "hd", undefined]]]);
+	assert.deepEqual(check(undefined), [undefined, [["shape", "hd", undefined]]]);
+	assert.deepEqual(check(undefined, {isSidekick: true}), [undefined, []]);
 });
 
 test("checkData leaves out an entry without a name or a source", () => {

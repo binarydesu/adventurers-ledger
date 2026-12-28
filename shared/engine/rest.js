@@ -1,5 +1,6 @@
 // Short and long rests: the new play state, what a rest changes, and whether a state is still the one after a
 // rest, so that the sheet can undo it. What a rest does to the counters is in counters.js.
+import {evaluate} from "./evaluate.js";
 import {newState, validateState} from "../character.js";
 import {setConcentration} from "./concentration.js";
 import {newDayCounters, restCounters, usesLeft} from "./counters.js";
@@ -44,8 +45,9 @@ export const hitDieHeal = (total, ruleset) => Math.max(ruleset === "2024" ? 1 : 
  * The play state after a rest. `hitDice` are the dice that the player rolled in a short rest: {die, total}, where
  * `total` has the Constitution modifier. With `newDay` (true, or a number of days), items get charges back. `regained` has the rolled numbers
  * of those that roll them: resource id -> number. `halfSlots` is for a long rest of one hour (Epic Heroism). The state of `char` stays as it is.
+ * With the data index `idx`, the maximum of the hit points is the one after the rest, without the effects that end.
  */
-export function restState (char, sheet, kind, {hitDice = [], newDay = false, regained = {}, halfSlots = false} = {}) {
+export function restState (char, sheet, kind, {hitDice = [], newDay = false, regained = {}, halfSlots = false, idx = null} = {}) {
 	const s = {...newState(), ...structuredClone(char.state || {})};
 	// The state can have more spent than there is, for example when the character lost levels. Only what there is comes back.
 	for (const [die, n] of Object.entries(s.hitDiceUsed)) s.hitDiceUsed[die] = Math.min(sheet.hitDice[die] || 0, n);
@@ -58,10 +60,12 @@ export function restState (char, sheet, kind, {hitDice = [], newDay = false, reg
 	endEffectsAtRest(s, kind);
 	if (newDay) newDayCounters(s, sheet.resources, regained, Number(newDay));
 	if (kind === "short") {
+		const max = idx ? evaluate({...char, state: s}, idx).sheet.hp.max : sheet.hp.max;
+		if (s.hp.current != null) s.hp.current = Math.min(max, s.hp.current);
 		for (const {die, total} of hitDice) {
 			if (!freeDice(s, die, sheet.hitDice[die] || 0)) continue;
 			s.hitDiceUsed[die] = (s.hitDiceUsed[die] || 0) + 1;
-			s.hp.current = Math.min(sheet.hp.max, (s.hp.current ?? sheet.hp.max) + hitDieHeal(total, char.ruleset));
+			s.hp.current = Math.min(max, (s.hp.current ?? max) + hitDieHeal(total, char.ruleset));
 		}
 		if (s.hp.current > 0) s.deathSaves = {success: 0, fail: 0};
 		return s;
@@ -69,8 +73,6 @@ export function restState (char, sheet, kind, {hitDice = [], newDay = false, reg
 	const back = hitDiceRegained(sheet.hitDice, s.hitDiceUsed, char.ruleset);
 	for (const [die, n] of Object.entries(back)) if (n) s.hitDiceUsed[die] = s.hitDiceUsed[die] - n;
 	s.exhaustion = Math.max(0, s.exhaustion - 1);
-	// 2014: exhaustion 4 halves the maximum. The rest fills up to the maximum that applies after it.
-	s.hp.current = char.ruleset === "2014" && s.exhaustion < 4 ? sheet.hp.whole ?? sheet.hp.max : sheet.hp.max;
 	s.hp.temp = 0;
 	const {slots = [], points} = sheet.spellcasting || {};
 	const pool = halfSlots && points ? spentPoints(s, slots) : null;
@@ -80,6 +82,9 @@ export function restState (char, sheet, kind, {hitDice = [], newDay = false, reg
 	s.deathSaves = {success: 0, fail: 0};
 	setConcentration(s, null);
 	s.wildShape = null;
+	// 2014: exhaustion 4 halves the maximum. The rest fills up to the maximum that applies after it.
+	const whole = char.ruleset === "2014" && s.exhaustion < 4 ? sheet.hp.whole ?? sheet.hp.max : sheet.hp.max;
+	s.hp.current = idx ? evaluate({...char, state: s}, idx).sheet.hp.max : whole;
 	return s;
 }
 

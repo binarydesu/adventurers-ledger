@@ -87,10 +87,13 @@ export const LEVEL_SWAPS = {
 		warlock: ["known", "EI"],
 	},
 	"2024": {
+		// Infusions and runes are in books of the 2014 rules that a group with the 2024 rules can use.
+		artificer: ["AI"],
 		bard: ["cantrips", "prepared"],
 		cleric: ["cantrips"],
 		druid: ["cantrips"],
-		fighter: ["cantrips", "prepared", "fighting style"],
+		fighter: ["cantrips", "prepared", "fighting style", "RN"],
+		monk: ["cantrips", "prepared"],
 		rogue: ["cantrips", "prepared"],
 		sorcerer: ["cantrips", "prepared", "MM"],
 		warlock: ["cantrips", "prepared", "EI"],
