@@ -87,6 +87,9 @@ test.describe("one browser with an address", () => {
 		await expect(page.getByRole("contentinfo")).toContainText(`Adventurer's Ledger ${version}`);
 		const form = new URL(await page.getByRole("link", {name: "Report a problem"}).getAttribute("href"));
 		expect(Object.fromEntries(form.searchParams)).toEqual({template: "problem.yml", version, edition: "hosted"});
+		// Only a build with the data of an operator has this page (scripts/legal-page.mjs).
+		const legal = (await page.request.get(new URL("legal.html", page.url()).href)).ok();
+		await expect(page.getByRole("link", {name: /^(Legal notice|Privacy)/})).toHaveCount(legal ? 2 : 0);
 	});
 
 	test("a wrong address says why, and the choice stays open", async () => {

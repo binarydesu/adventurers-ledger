@@ -24,7 +24,7 @@ function lookupEntity (idx, kind, key) {
 }
 
 /** Spells, feats or optional features in a sortable, filterable list (search, filters, details). */
-export function EntityPickList ({options, value, limit, onToggle, kind}) {
+export function EntityPickList ({options, value, limit, onToggle, kind, hideButton}) {
 	const t = useT();
 	const {idx, setPopover} = useApp();
 	const k = options.find(o => o.entity?.kind)?.entity.kind || kind;
@@ -37,7 +37,7 @@ export function EntityPickList ({options, value, limit, onToggle, kind}) {
 	const filters = useMemo(() => (k === "spell" ? spellFilterDefs(rows, t) : k === "feat" ? featFilterDefs(rows, t) : optionalFeatureFilterDefs(rows, t)), [rows, k, t]);
 	const columns = k === "spell" ? spellColumns(t) : k === "feat" ? featColumns(t) : optionalFeatureColumns(t);
 	const full = value.length >= limit;
-	return <FilterList rows={rows} columns={columns} filters={filters}
+	return <FilterList rows={rows} columns={columns} filters={filters} hideButton={hideButton}
 		initialSort={k === "spell" ? "level" : "name"}
 		onShow={r => r.entity && setPopover(r.entity)}
 		renderDetail={r => (r.entity ? <EntityView kind={r.entity.kind} entity={r.entity.entity} /> : null)}
@@ -61,7 +61,7 @@ function ChosenAndList ({options, value, limit, onToggle, kind, startOpen}) {
 			}) : <span className="small muted">{t("filter.nothingChosen")}</span>}</div>
 			<button type="button" className="btn btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t("filter.hideList") : value.length ? t("filter.change") : t("filter.showList")}</button>
 		</div>
-		{open ? <div className="mt"><EntityPickList options={options} value={value} limit={limit} onToggle={onToggle} kind={kind} /></div> : null}
+		{open ? <div className="mt"><EntityPickList options={options} value={value} limit={limit} onToggle={onToggle} kind={kind} hideButton={false} /></div> : null}
 	</div>;
 }
 

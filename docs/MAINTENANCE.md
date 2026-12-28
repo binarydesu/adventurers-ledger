@@ -219,6 +219,18 @@ If you use the workflows on GitHub, know these things:
 - `pages.yml` puts the hosted edition on GitHub Pages. `ci.yml` calls it after all tests, for the branch `main` only. The page is the build that the tests used. When a test fails, the old page stays online. Before the first run, select **Settings > Pages > Source: GitHub Actions** in the repository. Without this setting, the last step fails.
 - `test-page.yml` puts a branch online for a test, before a release. See "Test page".
 
+### Legal notice and privacy notice
+
+The hosted edition can have a page `legal.html` with a legal notice (Impressum) and a privacy notice. The last line of each page then links to it. The text is in `client/legal-page.html`. Name, address and email of the operator are not in the repository. The build takes them from the environment:
+
+1. In the repository, select **Settings > Secrets and variables > Actions > New repository secret**.
+2. Create `LEGAL_NAME`, `LEGAL_ADDRESS` and `LEGAL_EMAIL`. The address can have more than one line.
+3. Start the workflow "CI" on the branch `main`, or push to it.
+
+- Without these values, the page and the links are not in the build. With only a part of them, the build stops.
+- The values are public on the page. They are secrets only so that the log of a run does not show them.
+- The privacy notice describes a page on GitHub Pages with the broker of PeerJS. When you use another web server or another broker, or when the app connects to a new host, change the text.
+
 ### Test page
 
 The test page is the hosted edition of a branch. It lies in the folder `test/` beside the real page, for example `https://<owner>.github.io/adventurers-ledger/test/`. Everybody who knows the address can open it. The header shows "Test page" and the commit.

@@ -4,7 +4,7 @@ import {get, post, put, del} from "../lib/api.js";
 import {STATIC} from "../lib/edition.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
-import {navigate} from "../lib/router.js";
+import {navigate, parseHash} from "../lib/router.js";
 import {VariantFields, variantNames} from "../components/Variants.jsx";
 import {refreshSummary} from "../lib/character.js";
 import {savePartyFiles} from "../lib/character-file.js";
@@ -254,8 +254,9 @@ export function PartyPage ({id, view}) {
 		},
 		party: e => {
 			if (e.gone) toast(t("table.gone", {party: e.gone}));
-			if (e.deleted) navigate("/parties");
-			else load();
+			// The user can be on the way to another page already.
+			if (!e.deleted) load();
+			else if (parseHash(window.location.hash).params.id === id) navigate("/parties");
 		},
 		treasury: showTreasury,
 		initiative: data => live(() => setFight(isRunning(data))),

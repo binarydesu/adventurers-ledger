@@ -313,6 +313,8 @@ export default {
 	"foot.changes": "What is new",
 	"foot.problem": "Report a problem",
 	"foot.idea": "Suggest an idea",
+	"foot.legal": "Legal notice (Impressum)",
+	"foot.privacy": "Privacy",
 
 	// Roster
 	// The static edition: a page of a 5etools site, without a server.

@@ -1645,8 +1645,8 @@ test("equipment: an item group (arcane focus) lets the player pick the item", as
 	const spot = [box.x + 40, box.y + box.height / 2];
 	await page.mouse.click(...spot);
 	await expect(page.getByText("No equipment yet")).toHaveCount(0);
-	// The bar is narrower now, so another button can be at this place.
-	expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest("button")?.textContent, spot)).toBe("Finish");
+	// The bar is narrower now, so another button can be at this place. The bar changes a moment after the page.
+	await expect.poll(() => page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest("button")?.textContent, spot)).toBe("Finish");
 	await page.mouse.down({clickCount: 2});
 	await page.mouse.up({clickCount: 2});
 	await page.waitForTimeout(100); // time for a step that must not come

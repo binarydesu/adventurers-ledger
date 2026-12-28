@@ -8,10 +8,13 @@
 - Static edition and hosted edition: in Chrome and Edge, the app can save your changes automatically to a file in a folder, for example a folder of a cloud program.
 - Hosted edition: a button installs the app in Chrome and Edge. An iPhone, an iPad and a Mac get the steps for their own app, because Safari can delete the data of a page after 7 days.
 - The last line of each page has the version, the list of changes, and links to report a problem or to suggest an idea on GitHub.
+- Hosted edition: the build can add a page with a legal notice and a privacy notice. Without the name, the address and the email of the operator, the page is not there.
 
 **Changed**
 
 - The app asks the browser once for each start to keep the data, and not with each change.
+- A choice with a long list, such as a feat, has one button "Hide list" and not two.
+- When the DM deletes a party while you go to another page, you stay on that page.
 
 ## 0.9.0 (2026-12-27)
 

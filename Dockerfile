@@ -9,8 +9,8 @@ COPY client ./client
 COPY shared ./shared
 # The hosted edition uses modules of the server, and Vite reads them for each edition.
 COPY server ./server
-# The Vite config imports it.
-COPY scripts/hosted-sw.mjs ./scripts/hosted-sw.mjs
+# The Vite config imports them.
+COPY scripts/hosted-sw.mjs scripts/legal-page.mjs ./scripts/
 RUN npm run build
 
 # --- Runtime stage: the server needs no npm packages (Node built-ins only) -----------------------

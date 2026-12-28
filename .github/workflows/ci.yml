@@ -56,7 +56,13 @@ jobs:
       - run: npm run test:e2e
       - run: npm run build:static
       - run: npm run test:static
-      - run: npm run build:hosted
+      - name: Build the hosted edition
+        run: npm run build:hosted
+        # The legal notice and the privacy notice, see docs/MAINTENANCE.md. Secrets, so the log of the run does not show them.
+        env:
+          LEGAL_NAME: ${{ secrets.LEGAL_NAME }}
+          LEGAL_ADDRESS: ${{ secrets.LEGAL_ADDRESS }}
+          LEGAL_EMAIL: ${{ secrets.LEGAL_EMAIL }}
       - run: npm run test:hosted
       - name: Keep the tested page for the deployment
         if: github.ref == 'refs/heads/main'

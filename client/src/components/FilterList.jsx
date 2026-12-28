@@ -28,7 +28,7 @@ import {rowMatches, choiceGroup, rangeGroup} from "../lib/filter-logic.js";
 /** Rows that a list draws at once. A long list draws the rest while the user scrolls toward its end. */
 const CHUNK = 150;
 
-export function FilterList ({rows, columns, filters = [], action, onShow, renderDetail, initialSort = "name", header = null, emptyText, detailBelow = false, preset = null, pickOnShow = false, random = true, searchLabel, className = ""}) {
+export function FilterList ({rows, columns, filters = [], action, onShow, renderDetail, initialSort = "name", header = null, emptyText, detailBelow = false, preset = null, pickOnShow = false, random = true, searchLabel, hideButton = true, className = ""}) {
 	const t = useT();
 	const {idx} = useApp();
 	const pane = useRef(null);
@@ -133,7 +133,7 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 				<span className="flist__count" title={t("filter.count", {n: shown.length, total: rows.length})}>{shown.length}/{rows.length}</span>
 			</div>
 			{random ? <button type="button" className="btn flist__randombtn" title={t("filter.randomEntry")} aria-label={t("filter.randomEntry")} disabled={!shown.length} onClick={randomEntry}><Icon name="shuffle" size={16} /></button> : null}
-			{renderDetail ? <button type="button" className="btn flist__hidebtn" aria-pressed={hideList} onClick={() => setHideList(!hideList)}>{hideList ? t("filter.showList") : t("filter.hideList")}</button> : null}
+			{renderDetail && hideButton ? <button type="button" className="btn flist__hidebtn" aria-pressed={hideList} onClick={() => setHideList(!hideList)}>{hideList ? t("filter.showList") : t("filter.hideList")}</button> : null}
 			{preset ? <span className="fdlg__seg flist__preset">
 				<button type="button" className={`btn${f.atPreset ? " active" : ""}`} aria-pressed={f.atPreset} onClick={() => f.reset(preset.state)}>{preset.label}</button>
 				<button type="button" className={`btn${f.count ? "" : " active"}`} aria-pressed={!f.count} onClick={() => f.reset()}>{preset.clearLabel}</button>

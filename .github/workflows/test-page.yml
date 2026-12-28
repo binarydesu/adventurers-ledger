@@ -27,6 +27,11 @@ jobs:
     permissions:
       contents: read
       actions: read
+    # The legal notice and the privacy notice, see docs/MAINTENANCE.md. Secrets, so the log of the run does not show them.
+    env:
+      LEGAL_NAME: ${{ secrets.LEGAL_NAME }}
+      LEGAL_ADDRESS: ${{ secrets.LEGAL_ADDRESS }}
+      LEGAL_EMAIL: ${{ secrets.LEGAL_EMAIL }}
     steps:
       # Only a push to main puts the real page online. A pull request from a fork can have a branch "main" too.
       - name: Find the commit of the real page
