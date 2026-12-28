@@ -2,7 +2,8 @@
 
 ## Notes
 
-Version 1.0 needs no new large feature. It needs proof that the app works at a real table, and that old files still load.
+Version 1.0 needs no new large feature. It needs proof that the app works at a real table, and that old files still
+load.
 
 ## Decisions so far
 
