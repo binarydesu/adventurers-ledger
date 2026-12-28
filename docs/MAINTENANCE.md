@@ -204,11 +204,12 @@ The Node.js version is in several places: `engines` in `package.json`, `Dockerfi
 1. Set the version in `package.json` and `package-lock.json`.
 2. Rename "Unreleased" in `CHANGELOG.md` to the version and the date. Write the part "In short" below it. It becomes the text of the release on GitHub.
 3. Run all tests: `npm test`, `npm run build && npm run test:e2e`, `npm run build:static && npm run test:static`, `npm run build:hosted && npm run test:hosted`, and with a 5etools copy `npm run test:realdata`.
-4. Build the packages: `node scripts/package-portable.mjs` and `node scripts/package-site.mjs`. They are in `release/`.
-5. Make sure that the packages have the correct README. Start the portable package once from a new folder. Open the static edition once in a 5etools site.
-6. Commit, and push the work branch. Start the workflow "CI" by hand on this branch: "Actions", "CI", "Run workflow". Push to `main` only after it is green.
-7. Wait for the run of "CI" on `main`. Then start the workflow "Release": "Actions", "Release", "Run workflow", branch `main`. It makes the tag `v<version>` and the release. You can also push the tag yourself. The workflow stops when the newest run of "CI" for this commit is not green.
-8. After a new minor version, for example 1.1.0, run `node test/old-files/make.mjs v1.1.0` and commit the new folder. It has the files that this version saves. `test/server/old-files.test.js` loads the files of all versions with the code of today. The script stops when a character can have a field that its characters do not use. Then add the field in the script. Do not change the folder of an older version.
+4. If the pages look different, make new pictures for the README: `npm run build:hosted && node test/screenshots.mjs`. Look at the four files in `docs/screenshots`.
+5. Build the packages: `node scripts/package-portable.mjs` and `node scripts/package-site.mjs`. They are in `release/`.
+6. Make sure that the packages have the correct README. Start the portable package once from a new folder. Open the static edition once in a 5etools site.
+7. Commit, and push the work branch. Start the workflow "CI" by hand on this branch: "Actions", "CI", "Run workflow". Push to `main` only after it is green.
+8. Wait for the run of "CI" on `main`. Then start the workflow "Release": "Actions", "Release", "Run workflow", branch `main`. It makes the tag `v<version>` and the release. You can also push the tag yourself. The workflow stops when the newest run of "CI" for this commit is not green.
+9. After a new minor version, for example 1.1.0, run `node test/old-files/make.mjs v1.1.0` and commit the new folder. It has the files that this version saves. `test/server/old-files.test.js` loads the files of all versions with the code of today. The script stops when a character can have a field that its characters do not use. Then add the field in the script. Do not change the folder of an older version.
 
 ### Automatic checks
 

@@ -30,7 +30,7 @@
 
 - The portable packages of 0.8.0 and 0.9.0 went to 0.10.0 as the README says it. All accounts, characters, parties and
   homebrew files were there. The way back and both kinds of restore also worked.
-- Docker went from 0.9.0 to 0.10.0 and back with the same volume. The README had a backup that cannot work: Docker cannot
-  copy out of `/tmp`, because this folder is in the memory. It has other commands now, and a restore.
+- Docker went from 0.9.0 to 0.10.0 and back with the same volume. The README had a backup that cannot work: Docker
+  cannot copy out of `/tmp`, because this folder is in the memory. It has other commands now, and a restore.
 - `test/server/old-files.test.js` tests the update and both restores. `test/docker-backup.sh` runs the commands of the
   README in the CI.
