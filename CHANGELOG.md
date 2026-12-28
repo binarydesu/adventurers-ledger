@@ -7,6 +7,7 @@
 - Static edition and hosted edition: "How to keep them safe" on the page "Roster" shows whether the browser agreed to keep your characters, and can ask it again.
 - Static edition and hosted edition: in Chrome and Edge, the app can save your changes automatically to a file in a folder, for example a folder of a cloud program.
 - Hosted edition: a button installs the app in Chrome and Edge. An iPhone, an iPad and a Mac get the steps for their own app, because Safari can delete the data of a page after 7 days.
+- The last line of each page has the version, the list of changes, and links to report a problem or to suggest an idea on GitHub.
 
 **Changed**
 

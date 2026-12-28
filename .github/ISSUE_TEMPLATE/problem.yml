@@ -1,0 +1,50 @@
+name: Problem
+description: Something does not work, or a value on the sheet is wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everybody can read this form after you send it. Do not enter private data, and do not copy text from the rulebooks. For a security problem, use [this private form](https://github.com/binarydesu/adventurers-ledger/security/advisories/new).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Say what you did, step by step, and what the app showed.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      description: For a wrong value, name the class, the level and the feature, and the book with the page.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: It is in the last line of each page of the app.
+    validations:
+      required: true
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Edition
+      description: Hosted is the page on GitHub Pages or on another web server. Static is the page inside a 5etools site.
+      options:
+        - hosted
+        - static
+        - server
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: iPhone with Safari, or Windows with Chrome
+  - type: textarea
+    id: file
+    attributes:
+      label: Character file or screenshot
+      description: The file of the character helps most. On the page "Roster", it is in the menu "More". Look first if it has notes or pictures that nobody else should see.

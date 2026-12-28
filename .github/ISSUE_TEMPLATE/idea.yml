@@ -1,0 +1,37 @@
+name: Idea
+description: Something that the app could do, or do better.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everybody can read this form after you send it. Do not enter private data, and do not copy text from the rulebooks. For a security problem, use [this private form](https://github.com/binarydesu/adventurers-ledger/security/advisories/new).
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to do at the table or while you build a character?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could the app help?
+      description: An example from another app or a sketch is welcome.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: It is in the last line of each page of the app.
+    validations:
+      required: false
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Edition
+      description: Hosted is the page on GitHub Pages or on another web server. Static is the page inside a 5etools site.
+      options:
+        - hosted
+        - static
+        - server
+    validations:
+      required: false

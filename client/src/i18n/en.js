@@ -308,6 +308,12 @@ export default {
 	"data.refresh": "Check for updates now",
 	"data.legal": "This app ships no game content. You are responsible for the data you connect.",
 
+	// The last line of each page
+	"foot.version": "Adventurer's Ledger {version}",
+	"foot.changes": "What is new",
+	"foot.problem": "Report a problem",
+	"foot.idea": "Suggest an idea",
+
 	// Roster
 	// The static edition: a page of a 5etools site, without a server.
 	"local.note": "Your characters are only in this browser.",

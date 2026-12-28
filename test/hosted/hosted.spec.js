@@ -83,6 +83,10 @@ test.describe("one browser with an address", () => {
 		const built = path.resolve(import.meta.dirname, "../../client/dist-hosted/assets");
 		for (const f of await fs.readdir(built)) expect(await fs.readFile(path.join(built, f), "utf8"), f).not.toMatch(/5etools-mirror|TheGiddyLimit/);
 		expect(new Set(requests.map(u => u.origin)).size, "no request to another host before the choice").toBe(1);
+		const {version} = JSON.parse(await fs.readFile(path.resolve(import.meta.dirname, "../../package.json"), "utf8"));
+		await expect(page.getByRole("contentinfo")).toContainText(`Adventurer's Ledger ${version}`);
+		const form = new URL(await page.getByRole("link", {name: "Report a problem"}).getAttribute("href"));
+		expect(Object.fromEntries(form.searchParams)).toEqual({template: "problem.yml", version, edition: "hosted"});
 	});
 
 	test("a wrong address says why, and the choice stays open", async () => {

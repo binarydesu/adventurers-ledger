@@ -73,7 +73,7 @@ export default defineConfig(({mode}) => {
 		base: isStatic ? "./" : "/",
 		publicDir: inSite ? "public-static" : hosted ? "public-hosted" : "public",
 		plugins: [react(), ...(hosted ? [hostedFiles] : [])],
-		define: {"import.meta.env.PEERJS_FILE": JSON.stringify(hosted ? PEERJS_FILE : "lib/peerjs.js")},
+		define: {"import.meta.env.APP_VERSION": JSON.stringify(JSON.parse(fs.readFileSync(here("../package.json"), "utf8")).version), "import.meta.env.PEERJS_FILE": JSON.stringify(hosted ? PEERJS_FILE : "lib/peerjs.js")},
 		css: inSite ? {postcss: {plugins: [scopedStyles]}} : {},
 		resolve: {alias: [
 			{find: "@shared", replacement: here("../shared")},
