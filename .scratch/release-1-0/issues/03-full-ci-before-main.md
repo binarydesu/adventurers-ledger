@@ -1,6 +1,6 @@
 # A release needs a green CI run of the same commit (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -23,3 +23,8 @@ the unit tests again, but it does not look at the browser tests and the Docker t
 - A start on a green commit works as before, by hand and with a tag.
 
 **Start:** `.github/workflows/release.yml`, `.github/workflows/ci.yml`.
+
+## Comments
+
+- `scripts/ci-is-green.sh` looks at the newest run of `ci.yml` for the commit. It ran against commits with a successful,
+  a canceled, a failed and a missing run. The next release is the first real use in the workflow.

@@ -18,6 +18,9 @@ jobs:
   version:
     name: Version and tag
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
@@ -42,6 +45,11 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
+      # The browser tests and the test of the Docker image run only in ci.yml. The newest run of this commit counts.
+      - name: Check that the CI of this commit is green
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci-is-green.sh
 
   portable:
     name: Portable package and page for a 5etools site
