@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.10.0 (2026-12-28)
+
+**In short**
+
+- Static edition and hosted edition: a window on the page "Roster" shows how safe your characters are in this browser, and how to keep them for a long time.
+- In Chrome and Edge, these editions can save your changes automatically to a file in a folder that you choose.
+- The hosted edition can be installed as an app.
+- The last line of each page shows the version, and has links to report a problem or to suggest an idea.
 
 **Added**
 
