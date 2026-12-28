@@ -300,7 +300,10 @@ test.describe("one browser with an address", () => {
 		await expect(panel).toContainText("Partner content: 1 of 2 files loaded.");
 		await expect(panel).toContainText("Could not load Broken");
 		await expect(panel.getByRole("button", {name: "Load all partner content (1)"})).toBeVisible();
+		// The page loads again. A change of the address before that would get lost.
+		const again = other.waitForEvent("load");
 		await panel.getByRole("button", {name: "Start again now"}).click();
+		await again;
 		await other.goto(`${PAGE}#/`);
 		await expect(other.getByTestId("site-content")).toContainText("Homebrew files in use: 4.");
 		await other.context().close();
