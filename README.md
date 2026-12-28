@@ -22,7 +22,13 @@ The pictures show synthetic test data.
 2. Choose your rules data: the address or a ZIP file of a 5etools copy. You do this once in each browser.
 3. Create a character, or create a party and invite your players with a link.
 
-Your characters are only in your browser. Use "Save all to a file" from time to time. The [README of the hosted edition](docs/hosted/README.md) explains the sources, the parties and the backup.
+Your characters are only in your browser. "How to keep them safe" on the page "Roster" shows how to keep them for a long time:
+
+- Save all characters to a file from time to time.
+- In Chrome and Edge, let the app save your changes automatically to a file in a folder that you choose.
+- Install the page as an app.
+
+The [README of the hosted edition](docs/hosted/README.md) explains the sources, the parties and the backup.
 
 To run the app on your own server or in your own 5etools site, see [Three editions](#three-editions).
 
