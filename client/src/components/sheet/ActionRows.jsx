@@ -202,16 +202,28 @@ function featureOrigin (row, t) {
 
 const featureDetails = row => ({kind: "feature", entity: {name: row.name, source: row.source, entries: row.entries}});
 
+/** The weapon that a row such as "Riposte" attacks with. `onPick` is null for a viewer who cannot change the character. */
+function WeaponPick ({row, onPick}) {
+	const t = useT();
+	if (!row.attackWith || !onPick) return null;
+	const [first] = row.attackWith;
+	return <select className="weapon-pick no-print" aria-label={t("sheet.actions.weaponFor", {name: row.name})} value={row.attack.with.id}
+		onChange={e => onPick(row, e.target.value === first.id ? null : e.target.value)}>
+		{row.attackWith.map(({id, name}) => <option key={id} value={id}>{name}</option>)}
+	</select>;
+}
+
 /**
- * `potion` is the item of a healing potion that the viewer can drink, or null. A feature that attacks with a natural
- * weapon has the values of this attack.
+ * `potion` is the item of a healing potion that the viewer can drink, or null. A feature that attacks has the
+ * values of this attack, and the player picks its weapon with `onPick`.
  */
-export function FeatureRow ({row, resources, state, setState, potion = null, sheet, attacks, roll, change, showEnd}) {
+export function FeatureRow ({row, resources, state, setState, potion = null, sheet, attacks, roll, change, onPick, showEnd}) {
 	const {setPopover} = useApp();
 	const t = useT();
+	const weapon = row.attack?.with && !(row.attackWith && onPick) ? [row.attack.with.name] : [];
 	const values = row.attack ? attackCells(row.attack, {sheet, attacks, t}) : {values: false};
 	return <Row {...values} name={row.name} onShow={() => setPopover(featureDetails(row))}
-		sub={[...featureOrigin(row, t), ...(potion?.qty > 1 ? [`× ${potion.qty}`] : [])]}
+		below={<WeaponPick row={row} onPick={onPick} />} sub={[...featureOrigin(row, t), ...weapon, ...(potion?.qty > 1 ? [`× ${potion.qty}`] : [])]}
 		end={resources.length || potion ? <>
 			{resources.length ? <Uses row={row} resources={resources} state={state} setState={setState} /> : null}
 			{potion ? <DrinkButton item={potion} sheet={sheet} roll={roll} change={change} /> : null}

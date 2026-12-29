@@ -11,7 +11,7 @@ import {Icon} from "../ui.jsx";
 import {CastDialog, useCast} from "./CastDialog.jsx";
 import {ActionPicker} from "./ActionPicker.jsx";
 import {SlotLine} from "./SpellSlots.jsx";
-import {ACTION_TYPES, attackRows, spellValues, splitStandard, splitTimed} from "@shared/engine/actions.js";
+import {ACTION_TYPES, attackRows, pickWeapon, spellValues, splitStandard, splitTimed} from "@shared/engine/actions.js";
 import {timeText} from "@shared/engine/attack-time.js";
 import {TURN_ACTIONS} from "@shared/used-actions.js";
 
@@ -164,6 +164,7 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 	const columns = 4 + (showEnd ? 1 : 0);
 	const state = {state: char.state, setState: canEditState ? setState : null};
 	const cast = canEditState ? row => casting.open(row.spell.row, sheet.spellcasting.classes.find(b => b.classKey === row.spell.classKey) || null) : null;
+	const pick = update ? (row, id) => update(pickWeapon(char, row, id)) : null;
 	const manyClasses = sheet.spellcasting.classes.length > 1;
 	const spellProps = {
 		columns,
@@ -214,7 +215,7 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 					<Part part="features" name={[...g.features, ...g.moreFeatures].some(row => row.origin?.type === "item") ? "featuresItems" : "features"}
 						icon="medal" columns={columns}
 						rows={g.features.length ? g.features.map(row => <FeatureRow key={row.id} row={row} resources={resourcesOf(row)} {...state}
-							potion={potionOf(row)} sheet={sheet} attacks={attacks} roll={roll} change={change} showEnd={showEnd} />) : null}
+							potion={potionOf(row)} sheet={sheet} attacks={attacks} roll={roll} change={change} onPick={pick} showEnd={showEnd} />) : null}
 						more={g.moreFeatures.length ? <FeatureChips list={g.moreFeatures} resourcesOf={resourcesOf} state={char.state} /> : null} />
 					{g.standard.common.length ? <tr className="action-cols__line"><td colSpan={columns}><StandardActions list={g.standard} /></td></tr> : null}
 				</tbody>)}

@@ -68,3 +68,21 @@ test("the import carries no natural weapon, with and without the flags of the ap
 	bare.items.at(-1).system.type = null;
 	assert.doesNotThrow(() => importFoundryActor(bare, idx));
 });
+
+test("a reaction with a weapon of the inventory has the weapon that the player picked, with its magic bonus", () => {
+	const entries = [trait("Answer", "When a foe misses you, you can use your reaction to make a melee weapon attack against it.")];
+	const races = new Map(idx.races).set("answerer|hb", {name: "Answerer", source: "HB", size: ["M"], speed: 30, entries});
+	const own = {...idx, races, items: new Map(idx.items).set("sharp blade|hb", {...idx.baseitems.get("longsword|tst"), name: "Sharp Blade", source: "HB", bonusWeapon: "+2", rarity: "rare"})};
+	const char = {...hero(), species: {key: "answerer|hb"}, inventory: [{id: "a", ref: "longsword|tst", qty: 1, equipped: true}, {id: "b", ref: "sharp blade|hb", qty: 1, equipped: true}]};
+	const activity = weapons => {
+		const c = {...char, ...(weapons ? {actionList: {hidden: [], added: [], weapons}} : {})};
+		const result = evaluate(c, own);
+		const [found] = activitiesOf(exportFoundryActor(c, result, own).items.find(i => i.name === "Answer"));
+		return {row: result.sheet.actions.rows.find(r => r.name === "Answer"), values: [found[1].activation.type, found[1].attack.bonus, found[1].damage.parts[0].bonus, found[1].damage.parts[0].denomination]};
+	};
+	const first = activity(null);
+	assert.deepEqual(first.values, ["reaction", "", "@mod", 8]);
+	const second = activity({[first.row.id]: "b"});
+	assert.deepEqual([second.row.attack.toHit, second.row.attack.damage], [7, "1d8+5"]);
+	assert.deepEqual(second.values, ["reaction", "2", "@mod + 2", 8]);
+});

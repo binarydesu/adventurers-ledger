@@ -478,9 +478,12 @@ export function setAction (char, line, type) {
 
 /** The character with its own action rows changed. A character without a change has no field for them. */
 function withOwn (char, change) {
-	const {shown, ...own} = change({hidden: char.actionList?.hidden || [], added: char.actionList?.added || [], shown: char.actionList?.shown || []});
+	const {shown, weapons, ...own} = change({hidden: [], added: [], shown: [], weapons: {}, ...char.actionList});
 	const out = {...char};
-	if (own.hidden.length || own.added.length || shown.length) out.actionList = {...own, ...(shown.length ? {shown} : {})};
+	const picks = Object.keys(weapons).length > 0;
+	if (own.hidden.length || own.added.length || shown.length || picks) {
+		out.actionList = {...own, ...(shown.length ? {shown} : {}), ...(picks ? {weapons} : {})};
+	}
 	else delete out.actionList;
 	return out;
 }
@@ -495,6 +498,12 @@ export const hideAction = (char, row) => withOwn(char, own => {
 export const showAction = (char, row) => withOwn(char, own => (row.small
 	? {...own, shown: [...new Set([...own.shown, row.id])]}
 	: {...own, hidden: own.hidden.filter(id => id !== row.id)}));
+
+/** The character with the weapon that a row such as "Riposte" attacks with. `attackId` is null for the first one. */
+export const pickWeapon = (char, row, attackId) => withOwn(char, own => {
+	const {[row.id]: _old, ...others} = own.weapons;
+	return {...own, weapons: attackId ? {...others, [row.id]: attackId} : others};
+});
 
 export const addAction = (char, id, type) => withOwn(char, own => ({
 	...own,

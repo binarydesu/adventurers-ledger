@@ -77,3 +77,19 @@ test("features that take the place of an attack, and features with rare words", 
 	const missing = cases.filter(([type, name, ...hero]) => !sheetOf(...hero).actions.rows.some(r => r.type === type && r.name === name));
 	assert.deepEqual(missing.map(([, name, cls]) => `${name} ${cls}`), []);
 });
+
+test("the attacks of a bonus action and a reaction", opts, () => {
+	const inventory = [["sword", "longsword|phb"], ["staff", "quarterstaff|phb"], ["bow", "shortbow|phb"]].map(([id, ref]) => ({id, ref, qty: 1, equipped: true}));
+	const attackOf = (type, name, ...args) => {
+		const row = sheetOf(...args).actions.rows.find(r => r.type === type && r.name === name);
+		return row?.attack && [row.attack.with?.name, row.attack.damage, row.attackWith?.length || 1];
+	};
+	const withFeat = (...feats) => ({inventory, pools: {"extra:feats": feats}});
+	assert.deepEqual(attackOf("bonus", "Flurry of Blows", "monk|phb", null, 5), ["Unarmed Strike", "1d6+3", 1]);
+	assert.deepEqual(attackOf("bonus", "Bonus Unarmed Strike", "monk|xphb", null, 5), ["Unarmed Strike", "1d8+3", 1]);
+	assert.deepEqual(attackOf("bonus", "Psychic Blades", "rogue|phb", "rogue|phb|soulknife|tce", 5), ["Psychic Blades", "1d4+3", 1]);
+	assert.deepEqual(attackOf("bonus", "Frenzy", "barbarian|phb", "barbarian|phb|berserker|phb", 5, {inventory}), ["Longsword", "1d8", 3]);
+	assert.deepEqual(attackOf("bonus", "Polearm Master", "fighter|phb", null, 5, withFeat("polearm master|phb")), ["Quarterstaff", "1d4", 1]);
+	assert.deepEqual(attackOf("reaction", "Sentinel", "fighter|phb", null, 5, withFeat("sentinel|phb")), ["Longsword", "1d8", 3]);
+	assert.equal(attackOf("bonus", "Dual Wielder", "fighter|xphb", null, 5, withFeat("dual wielder|xphb")), undefined);
+});

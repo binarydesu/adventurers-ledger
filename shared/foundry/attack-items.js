@@ -15,11 +15,12 @@ const ACTIVATIONS = new Map([["action", "action"], ["bonus", "bonus"], ["reactio
  * The damage of an attack: the die, and "@mod", which Foundry replaces with the ability modifier of the attack. "1d6+3" is
  * the die 1d6. Foundry adds the modifier by itself only to some of these attacks, and never twice.
  */
-function damagePart ({damage, damageType}) {
+function damagePart ({damage, damageType, magic}) {
 	const type = DMG_TYPE_CODES[damageType] || damageType;
 	const types = type ? [type] : [];
 	const die = /^(\d+)d(\d+)/.exec(damage || "");
-	if (die) return {number: Number(die[1]), denomination: Number(die[2]), bonus: "@mod", types, custom: {enabled: false, formula: ""}};
+	const bonus = magic?.damage ? `@mod + ${magic.damage}` : "@mod";
+	if (die) return {number: Number(die[1]), denomination: Number(die[2]), bonus, types, custom: {enabled: false, formula: ""}};
 	return {number: null, denomination: null, bonus: "", types, custom: {enabled: true, formula: "1 + @mod"}};
 }
 
@@ -43,7 +44,7 @@ function attackActivity (documents, attack, {seed, activation, damage, usesItem 
 		type: "attack",
 		activation: {type: activation, value: 1, condition: attack.when ? timeWords(attack.when) : "", override: false},
 		attack: {
-			ability: attack.ability, bonus: "", critical: {threshold: null}, flat: false,
+			ability: attack.ability, bonus: attack.magic?.attack ? String(attack.magic.attack) : "", critical: {threshold: null}, flat: false,
 			type: {value: attack.reach ? "melee" : "ranged", classification: classificationOf(attack)},
 		},
 		consumption: {targets: usesItem ? [{type: "itemUses", target: "", value: "1", scaling: {mode: "", formula: ""}}] : []},
@@ -83,14 +84,14 @@ export function addAttacks (documents, {char, sheet}) {
 	const carried = new Set((char.inventory || []).map(entry => entry.id));
 	for (const attack of sheet.attacks) if (!carried.has(attack.id)) addWeapon(documents, attack);
 
-	for (const {type, name, from, source, attack} of [...sheet.actions.rows, ...sheet.actions.more]) {
+	for (const {type, name, from, source, attack, uses} of [...sheet.actions.rows, ...sheet.actions.more]) {
 		if (!attack || !ACTIVATIONS.has(type)) continue;
 		const feature = documents.items.find(item => item.type === "feat" && lc(item.name) === lc(from || name) && documents.flagsOf(item).source === source);
 		if (!feature) continue;
 		// The item of a feature has no damage of its own, so the activity has all of it.
 		const damage = {critical: {bonus: ""}, includeBase: false, parts: [damagePart(attack)]};
 		const activity = attackActivity(documents, attack, {
-			seed: `row|${attack.id}`, activation: ACTIVATIONS.get(type), damage, usesItem: Boolean(feature.system.uses?.max),
+			seed: `row|${attack.id}`, activation: ACTIVATIONS.get(type), damage, usesItem: Boolean(feature.system.uses?.max && uses?.length),
 		});
 		feature.system.activities = {...feature.system.activities, ...activity};
 	}

@@ -90,7 +90,8 @@ test("every item with charges has them in the file, in a type that has uses in F
 		const part = keys.slice(at, at + 100);
 		const inventory = part.map((ref, i) => ({id: `i${i}`, ref, qty: 1, equipped: false, attuned: i % 2 === 0, notes: null}));
 		const actor = file(validateCharacter({...c, inventory, state: {...c.state, resourcesUsed: Object.fromEntries(part.map((_, i) => [`item:i${i}`, 1]))}}));
-		for (const item of actor.items) {
+		// The unarmed strike is a weapon in the file, but nobody carries it.
+		for (const item of actor.items.filter(i => i.system.type?.value !== "natural")) {
 			assert.ok(["weapon", "equipment", "tool", "consumable"].includes(item.type), `${item.name}: ${item.type}`);
 			assert.equal(item.system.uses.spent, 1, item.name);
 			for (const {type, formula} of item.system.uses.recovery) if (type === "formula") parseDice(formula);
