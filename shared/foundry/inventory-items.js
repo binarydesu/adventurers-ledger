@@ -11,7 +11,7 @@ import {DMG_TYPE_CODES, lc} from "../util.js";
 const gp = cp => Math.round((Number(cp) || 0)) / 100;
 
 // The keys of these tables come from the data. `__proto__: null` keeps "constructor" and the like out.
-const WEAPON_PROPERTIES = Object.freeze({
+export const WEAPON_PROPERTIES = Object.freeze({
 	__proto__: null, A: "amm", AF: "amm", BF: "fir", F: "fin", H: "hvy", L: "lgt", LD: "lod", R: "rch", RLD: "lod", S: "spc", T: "thr",
 	"2H": "two", V: "ver",
 });

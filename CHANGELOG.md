@@ -18,6 +18,7 @@
 
 - The box "Actions" and the printed sheets list the natural weapons of a species or a feat, such as a bite, claws, horns or hooves. Before, only the text on the tab "Features" had them. A weapon that lasts only for a time has no row.
 - The box "Actions": a trait that attacks with a natural weapon as a bonus action shows the to-hit value and the damage of this attack, and it has a counter for its uses.
+- The export for Foundry VTT has the natural weapons and the unarmed strike as weapons, and the special attack of a trait as an attack of its feature.
 - The unarmed strike has the die that a fighting style or a feat gives it. Before, it showed 1 + Strength.
 - The box "Actions": a long name leaves no mark alone on a line of its own.
 - Server edition: the same 5etools files always give the same rules data. Before, the order of classes and spells changed with the time that each file took to load.

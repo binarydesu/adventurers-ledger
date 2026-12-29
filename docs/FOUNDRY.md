@@ -60,6 +60,7 @@ Foundry reads it with "Import Data" in the context menu of an actor.
 | Items `weapon`, `equipment`, `tool`, `consumable`, `loot` | Inventory with quantity, weight, price, `equipped`, `attuned`. A thing that the character wears, or that can be attuned, is `equipment`, because Foundry forgets both for `loot` |
 | `system.proficient` of a weapon | 1 when the character is proficient with this weapon, but not with all simple or all martial weapons. Foundry does not know such a proficiency |
 | `system.uses` of an item of the inventory | The charges of the item. See "Charges of items" |
+| Item `weapon` with `type.value: "natural"` | An attack without an item: a natural weapon, and the unarmed strike. See "Attacks without an item" |
 | Item `container` | Bags, with capacity and `weightlessContents`. The contents point to it with `system.container` |
 
 A magic item has a price of 0 when the data gives none. The export does not write the price of the plain item.
@@ -70,6 +71,17 @@ The class item has no advancement. Foundry therefore asks for no choices when it
 The hit point maximum and the armor class are fixed numbers, not formulas.
 The token has a width, a height and a depth. The file names no core version, so Foundry migrates it like old data. One
 migration computes the depth from the width and the height. Without these numbers, Foundry 14 refuses the actor.
+
+### Attacks without an item
+
+- Each attack of the sheet that belongs to no item of the inventory is a weapon of the type "natural": a bite, claws, or the
+  unarmed strike (`shared/foundry/attack-items.js`). It has an activity "attack" with the ability of the sheet. The damage
+  has the die only, because Foundry adds the modifier.
+- A feature that attacks in its own way, such as a bite with a bonus action, has this attack as an activity. It spends a use
+  of the feature when the feature has uses.
+- Custom modifiers for attacks and damage are not in the file. The same is true for the weapons of the inventory.
+- The importer reads no weapon of the type "natural" as a thing that the character carries. The sheet makes these attacks from
+  the features.
 
 ### Pictures, texts and links
 

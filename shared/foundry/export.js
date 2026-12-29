@@ -7,6 +7,7 @@ import {abilitiesOf} from "../engine/more-abilities.js";
 import {spentUses} from "../engine/counters.js";
 import {spentPoints} from "../engine/spell-points.js";
 import {FOUNDRY_FLAG, FOUNDRY_FORMAT, FOUNDRY_TARGET, LANGUAGE_KEYS, SKILL_KEYS} from "./format.js";
+import {addAttacks} from "./attack-items.js";
 import {addInventory} from "./inventory-items.js";
 import {ItemDocuments, slug} from "./item-documents.js";
 import {addBackground, addClasses, addFeatures, addSpecies} from "./origin-items.js";
@@ -78,6 +79,7 @@ function addItems (documents, char, result, idx, walk) {
 	}
 	addSpellPoints(documents, sheet.spellcasting, char.state);
 	addInventory(documents, from);
+	addAttacks(documents, from);
 	return {species, background, classes};
 }
 
