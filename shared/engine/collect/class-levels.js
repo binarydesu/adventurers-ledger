@@ -138,8 +138,9 @@ export class ClassLevels {
 		const {idx, allowsSource} = this.rules;
 		const own = ownSources(cls);
 		const isOwn = feat => own.has(lc(feat.source));
-		// Optional class features (TCE variants, additions from other books) only apply when chosen.
-		const isOptional = feat => feat.isClassFeatureVariant || !isOwn(feat);
+		// Optional class features (TCE variants) only apply when chosen. All others that the table names belong to the class,
+		// also when they come from another class: a homebrew class can take over most of its features.
+		const isOptional = feat => Boolean(feat.isClassFeatureVariant);
 		const idOf = feat => `${idPrefix}:ocf:${slug(feat.name)}`;
 		// An optional feature that the player uses can replace a standard feature of the same level
 		// (Tasha's: Favored Foe replaces Favored Enemy). The standard feature is then left out.
@@ -155,7 +156,7 @@ export class ClassLevels {
 				this.notes.add("warn.missingFeature", {uid});
 				continue;
 			}
-			if (!isOwn(feat) && !allowsSource(feat.source)) continue;
+			if (isOptional(feat) && !isOwn(feat) && !allowsSource(feat.source)) continue;
 			if (!isOptional(feat) && replaced.has(lc(feat.name))) continue;
 			if (isOptional(feat) && !this.#wantsOptional(feat, idOf(feat), isOwn(feat), origin)) continue;
 			add(feat);
