@@ -1,0 +1,106 @@
+// The resistances, immunities, senses and speeds that a character always has, and the effects that only a text gives.
+import {fixedValues} from "../text-grants.js";
+
+const lc = s => String(s ?? "").toLowerCase();
+const DEFENSES = ["resist", "immune", "conditionImmune"];
+const SPEED_KINDS = ["walk", "burrow", "climb", "fly", "swim"];
+
+export class LastingValues {
+	/** `modes` is the ModePicks of the character. */
+	constructor ({modes}) {
+		this.modes = modes;
+		this.resist = new Set();
+		this.immune = new Set();
+		this.conditionImmune = new Set();
+		this.senses = new Map(); // name -> feet
+		this.speciesSenses = new Set(); // the names of the senses that the species gives
+		this.speed = {walk: 30}; // of the species: feet, or "walk" for one as fast as walking
+		this.textSpeeds = []; // {mode, feet} from the text of class features. `feet` null: equal to the walking speed.
+		this.textEffects = []; // {name, rules, armorClass?, unarmed?, classKey?} that a feature has only in its text
+		this.readTexts = new Set(); // the entries whose text has given its values
+	}
+
+	/** `kind` is "resist", "immune" or "conditionImmune". */
+	addDefense (kind, value) {
+		this[kind].add(lc(value));
+	}
+
+	/** A sense that comes several times has its widest range. */
+	addSense (name, feet) {
+		this.senses.set(name, Math.max(this.senses.get(name) || 0, feet));
+	}
+
+	/** The senses in the fields of an entry of the data. */
+	addSensesOf ({darkvision, blindsight, senses, bonusSenses}) {
+		if (darkvision) this.addSense("darkvision", Number(darkvision) || 0);
+		if (blindsight) this.addSense("blindsight", Number(blindsight) || 0);
+		const numbersOf = list => (list || []).flatMap(s => Object.entries(s || {})).filter(([, feet]) => typeof feet === "number");
+		for (const [name, feet] of numbersOf(senses)) this.addSense(lc(name), feet);
+		// "The range of your darkvision increases by 60 feet": a range that the character does not have starts at 0.
+		for (const [name, feet] of numbersOf(bonusSenses)) this.senses.set(lc(name), (this.senses.get(lc(name)) || 0) + feet);
+	}
+
+	/** Keeps which senses are the ones of the species. The text of a feature can ask for it. */
+	closeSpecies () {
+		this.speciesSenses = new Set(this.senses.keys());
+	}
+
+	/** The field `speed` of a species: a number, or an object with feet for each kind. */
+	setSpeeds (speed) {
+		if (typeof speed === "number") this.speed = {walk: speed};
+		else if (speed && typeof speed === "object") {
+			this.speed = {};
+			for (const [kind, value] of Object.entries(speed)) {
+				if (!SPEED_KINDS.includes(kind)) continue; // `canHover` is no speed
+				if (typeof value === "number") this.speed[kind] = value;
+				else if (value === true) this.speed[kind] = "walk";
+				else if (value?.number) this.speed[kind] = value.number;
+			}
+			if (!this.speed.walk) this.speed.walk = 30;
+		}
+	}
+
+	setWalk (feet) {
+		this.speed.walk = feet;
+	}
+
+	/** A speed of a kind that is as fast as walking, unless the species gives a number for it. */
+	addSpeedLikeWalking (kind) {
+		if (typeof this.speed[kind] !== "number") this.speed[kind] = "walk";
+	}
+
+	/** What an optional feature gives only in its text: rules like the ones of curated.js, an armor class, unarmed strikes. */
+	addTextEffect (name, {rules, armorClass, unarmed}) {
+		if (!rules && !armorClass && !unarmed) return;
+		this.textEffects.push({name, rules: rules || [], armorClass: armorClass || null, unarmed: unarmed || null});
+	}
+
+	/** Resistances, immunities, senses and speeds that stand only in the text of an entry. A field of the data counts first. */
+	addFromText (ent, classKey) {
+		if (this.readTexts.has(ent)) return;
+		this.readTexts.add(ent);
+		// With a pick, the text of a Mode counts without its other options.
+		const picked = this.modes.pickedIn(ent, classKey);
+		const option = picked?.parts.blocks.get(picked.mode.value);
+		if (option) this.addFromText(option, classKey);
+		const source = picked ? picked.parts.common : ent;
+
+		const {senses, speeds, walk, ...defenses} = fixedValues(source);
+		for (const kind of DEFENSES.filter(field => !source[field]?.length)) {
+			for (const value of defenses[kind]) this[kind].add(value);
+		}
+		if (!source.senses?.length && !source.bonusSenses?.length) {
+			for (const sense of senses.filter(s => !source[s.sense])) this.#addTextSense(sense);
+		}
+		this.textSpeeds.push(...speeds);
+		if (walk) this.textEffects.push({name: source.name, rules: [{speed: walk}], classKey});
+	}
+
+	/** `more` makes a sense wider that the character has, or that its species gives (`ofSpecies`). Else `feet` counts. */
+	#addTextSense ({sense, feet, more, ofSpecies}) {
+		const has = this.senses.get(sense) || 0;
+		const isWider = more && has && (!ofSpecies || this.speciesSenses.has(sense));
+		if (isWider) this.senses.set(sense, has + more);
+		else this.addSense(sense, feet);
+	}
+}

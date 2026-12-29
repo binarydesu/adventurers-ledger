@@ -17,6 +17,8 @@ export const [MIN_SCORE, MAX_SCORE] = [1, 20];
 
 /** The additional abilities that these variants of a party have. */
 export const moreAbilities = variants => Object.keys(OF_VARIANT).filter(kind => variants?.[kind]).map(kind => OF_VARIANT[kind]);
+/** A list of the data that has all six abilities has the additional ones that a level can raise too. */
+export const withFreeAbilities = (list, free) => (ABILITIES.every(ab => list.includes(ab)) ? [...new Set([...list, ...free])] : list);
 /** The abilities on an evaluated sheet: the six, and the additional ones of the party. */
 export const abilitiesOf = sheet => [...ABILITIES, ...MORE_ABILITIES.filter(ab => Object.hasOwn(sheet?.scores || {}, ab))];
 

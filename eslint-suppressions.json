@@ -250,10 +250,5 @@
     "max-len": {
       "count": 4
     }
-  },
-  "shared/engine/evaluate.js": {
-    "max-len": {
-      "count": 61
-    }
   }
 }

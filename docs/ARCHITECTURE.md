@@ -48,6 +48,14 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   and the answers to choices (`choices`) and option pools (`pools`). Nothing derived is stored.
 - `evaluate(character, index)` computes the complete sheet. It also returns the list of open decisions.
   Each decision has a stable id, a type and its valid options. A note of the data check becomes a warning.
+- `evaluate.js` has only the order of the steps: species, background, class levels, feats and optional features, items,
+  ability scores, proficiencies, sheet. Feats and optional features can give more of each other, so the engine reads them
+  in rounds. The order counts, because a step can offer only what the steps before it have given.
+- `collect/` has the steps and the collectors. A collector owns one part of what the character has, for example
+  `DecisionList`, `Proficiencies`, `Increases`, `GrantedSpells` or `LastingValues`. `collectors.js` makes all of them.
+  `rules.js` has what never changes during an evaluation. `species.js`, `background.js`, `class-levels.js`, `feats.js` and
+  `optional-features.js` read the data and fill the collectors. `grants.js` reads the fields that all kinds of entries share.
+- `sheet/` computes the values. `buildSheet` gets the collected values as `Facts`. It knows the collectors only through them.
 - `decisions.js` is the only module that writes the answers to Choices and Pools: `answer`, `pick`, `fill` and `open`.
   The builder and the random character still set the ability scores and the level list themselves.
   `answer`, `pick` and `fill` run `evaluate` themselves and return the next character with a fresh result. `open` reads a result.
@@ -57,7 +65,8 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   skill". It knows whole sentences with a fixed form. A field of the data always counts before the text. For the features
   of classes and subclasses, it reads only resistances, immunities, senses and speeds that are always on. A value after an
   action, a time, a state or a choice gives nothing.
-- A subclass feature can name other features, and these can name more. `processSubclass` follows the references to the end.
+- A subclass feature can name other features, and these can name more. `collect/subclass-features.js` follows the
+  references to the end.
   Such a feature is `nested`. When the text binds it to a form or a pick, it has a `state` and changes no number.
 - `modes.js` has the Modes of features, for example the model of an armor. A Mode is play state: `state.modes` has the
   value for each id. The options come from the data. The sheet applies only the option in use, and a Mode never opens a

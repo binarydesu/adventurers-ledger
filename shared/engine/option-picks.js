@@ -19,3 +19,14 @@ export function optionTimes (option) {
 /** The first pick of an option has its key as the id, so the ids of Pools and Choices stay the same. */
 export const pickId = (key, pick) => (pick > 1 ? `${key}*${pick}` : key);
 export const pickName = (name, pick) => (pick > 1 ? `${name} (×${pick})` : name);
+
+/**
+ * The picks behind the values of a Pool: [{value, key, pick}]. `key` is the key of the optional feature. The first picks
+ * come first, because a further pick can depend on them.
+ */
+export function picksOf (options, values) {
+	const keys = new Map(options.map(o => [o.value, o.entity.key]));
+	const numberOf = (value, key) => (value === key ? 1 : Number(value.slice(key.length + 1)));
+	const picks = values.map(value => ({value, key: keys.get(value), pick: numberOf(value, keys.get(value))}));
+	return picks.sort((a, b) => a.pick - b.pick);
+}

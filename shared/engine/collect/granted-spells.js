@@ -1,0 +1,229 @@
+// The spells that species, backgrounds, feats, options and classes give, besides the ones that a class learns.
+import {ABILITIES, entKey} from "../../util.js";
+import {slotLevelOf} from "../class-table.js";
+import {allowsSlots, grantUsage, spellBlockLabel} from "../spell-list.js";
+import {spellLists} from "./spell-lists.js";
+import {findSpell, spellsOfFilter, spellsOfList} from "./spell-search.js";
+
+const lc = s => String(s ?? "").toLowerCase();
+/** The spellcasting ability that belongs to the spell list of a class. */
+const LIST_ABILITY = new Map([
+	["wizard", "int"], ["cleric", "wis"], ["druid", "wis"], ["bard", "cha"], ["sorcerer", "cha"], ["warlock", "cha"],
+]);
+
+/** The names of the classes that have a spell on their list. */
+function classesOf (spell) {
+	const keys = [...(spell?._classes || []), ...(spell?._classVariants || [])];
+	return [...new Set(keys.map(key => key.split("|")[0]))];
+}
+
+export class GrantedSpells {
+	/**
+	 * @param {object} collectors
+	 * @param {import("./rules.js").Rules} collectors.rules
+	 * @param {import("./class-progress.js").ClassProgress} collectors.classes
+	 */
+	constructor ({rules, decisions, notes, classes}) {
+		Object.assign(this, {rules, decisions, notes, classes});
+		this.list = []; // {key, name, source, kind, uses, useList, slots, ability, origin, minLevel, alwaysPreparedClass}
+		this.reserved = new Map(); // class key -> how many known spells the features of the class choose
+		this.missing = new Map(); // "key|origin" -> row of the sheet
+		this.fromLists = new Map(); // key of an optional feature -> the spells that the player picked for it
+	}
+
+	/**
+	 * Adds the spells of the field `additionalSpells`: a list of blocks, of which the player picks one.
+	 * `level` is the level that the blocks count by, else the character level. `inherited` is the ability for "inherit".
+	 * `classKey` is the class that has the spells always prepared. With `countsAsKnown`, its known spells count against
+	 * the number that the class can learn. `entries` is the text of the origin. It can allow spell slots for a spell with
+	 * a free use.
+	 */
+	add (blocks, idPrefix, origin, {level = this.rules.totalLevel, inherited, classKey, countsAsKnown = false, entries = null} = {}) {
+		const block = this.#chooseBlock(blocks, idPrefix, origin);
+		if (!block) return;
+		const first = this.list.length;
+		const abilityId = `${idPrefix}:spells:ability`;
+		const ability = this.#abilityOf(block, abilityId, origin, inherited);
+		const slotLevel = classKey ? slotLevelOf(this.classes.of(classKey)) : null;
+		const isReached = (minLevel, kind) => {
+			if (minLevel === "_") return true;
+			if (!/^s\d$/.test(minLevel)) return Number(minLevel) <= level;
+			// "s1".."s9" keys are spell levels: the spells come when the class has slots of this level. `spellOptions`
+			// limits the expanded lists, because a spell scroll needs the whole list.
+			return kind === "expanded" || slotLevel === null || Number(minLevel.slice(1)) <= slotLevel;
+		};
+		const shared = {idPrefix, slotLevel, countsAsKnown, withSlots: allowsSlots(entries), grant: {ability, origin, alwaysPreparedClass: classKey}};
+		for (const list of spellLists(block, isReached)) this.#addList(list, shared);
+		// The question for the ability names the spells that it is for.
+		const asked = this.decisions.find(abilityId);
+		if (asked) asked.spells = [...new Set(this.list.slice(first).filter(g => !g.viaAll).map(g => g.name))];
+	}
+
+	#chooseBlock (blocks, idPrefix, origin) {
+		if (!Array.isArray(blocks) || !blocks.length) return null;
+		if (blocks.length === 1) return blocks[0];
+		const options = this.#blockOptions(blocks);
+		const index = this.decisions.choose({id: `${idPrefix}:spells:alt`, type: "alt", labelKey: "choice.spellOption", origin, options});
+		return index === null ? null : blocks[index];
+	}
+
+	/** The alternatives of `additionalSpells`. One without a name says which spells it gives. */
+	#blockOptions (blocks) {
+		const labels = blocks.map(b => String(b?.name || "") || spellBlockLabel(b, ref => findSpell(this.rules, ref).name));
+		return labels.map((label, value) => {
+			if (!label) return {value, label: `Option ${value + 1}`};
+			// Two blocks can differ in more than the label says.
+			const isTwice = labels.indexOf(label) !== labels.lastIndexOf(label);
+			return {value, label: isTwice ? `${label} (${value + 1})` : label};
+		});
+	}
+
+	#abilityOf (block, id, origin, inherited) {
+		let ability = block.ability === "inherit" ? inherited : block.ability;
+		if (block.ability?.choose) ability = this.#chooseAbility(id, origin, block.ability.choose);
+		if (ABILITIES.includes(ability)) return ability;
+		// Most class and subclass data names no ability (or "inherit"): then the spells use the spellcasting ability of the class.
+		return block.ability == null || block.ability === "inherit" ? this.classes.spellAbility(origin) : null;
+	}
+
+	#chooseAbility (id, origin, abilities, more = {}) {
+		const options = abilities.map(a => ({value: a, label: a.toUpperCase()}));
+		const picked = this.decisions.choose({
+			id, type: "pick", count: 1, params: {count: 1}, labelKey: "choice.spellAbility", ...more, origin, options,
+		});
+		return picked[0] || null;
+	}
+
+	/** One list of a block, see `spellLists`. Its entries are names, Choices, or filters for all spells that match. */
+	#addList ({kind, minLevel, spells, uses}, {idPrefix, slotLevel, countsAsKnown, withSlots, grant: shared}) {
+		const isLimited = kind === "innate" && Boolean(uses.per) && uses.per !== "resource";
+		// "1e" gives one use for each spell. With "1", all spells of the list share the use.
+		const useList = isLimited && !uses.each ? `${idPrefix}:${minLevel}:${uses.per}:${uses.by || uses.count}` : null;
+		const grant = {...shared, kind, minLevel, uses, useList, slots: withSlots && isLimited};
+		// A list without class levels: a class has a spell only when its slots reach the level of the spell.
+		const needsSlots = minLevel.startsWith("_") && ["known", "prepared"].includes(kind) && slotLevel !== null;
+		const isInReach = spell => !(needsSlots && spell?.level > slotLevel);
+		const reserve = count => {
+			const {alwaysPreparedClass: key} = grant;
+			if (countsAsKnown && key && kind === "known") this.reserved.set(key, (this.reserved.get(key) || 0) + count);
+		};
+		spells.forEach((entry, i) => {
+			if (typeof entry === "string") {
+				if (this.#addNamed(entry, grant, isInReach)) reserve(1);
+			} else if (entry?.choose != null) {
+				reserve(this.#addChosen(entry, `${idPrefix}:spells:${kind}:${minLevel}:${i}`, grant, isInReach));
+			} else if (entry?.all != null) this.#addAll(entry.all, grant, isInReach);
+		});
+	}
+
+	/** Returns whether the character gets the spell. */
+	#addNamed (ref, grant, isInReach) {
+		const {ent, key, name, source} = findSpell(this.rules, ref);
+		if (!isInReach(ent)) return false;
+		const {kind, uses, origin} = grant;
+		if (!ent && kind !== "expanded") this.#noteMissing({key, name, source, origin, usage: grantUsage({kind, uses})});
+		this.list.push({...grant, key, name, source, cantrip: ref.includes("#c")});
+		return true;
+	}
+
+	/**
+	 * A Choice is a filter as text, or a fixed list: {from: [names], count}. Any other form offers nothing, because a filter
+	 * that the app cannot read would offer every spell. Returns how many spells the player can pick.
+	 */
+	#addChosen ({choose, count: ownCount}, id, grant, isInReach) {
+		const isFilter = typeof choose === "string";
+		if (!isFilter && !Array.isArray(choose.from)) return 0;
+		const {spells} = this.rules.idx;
+		const found = isFilter ? spellsOfFilter(this.rules, choose) : spellsOfList(this.rules, choose.from);
+		const options = found.filter(o => isInReach(spells.get(o.value)));
+		const count = ownCount || choose.count || 1;
+		const picked = this.decisions.choose({
+			id, type: "pick", kind: "spell", count, params: {count}, labelKey: "choice.spell", origin: grant.origin, options,
+		});
+		// Ritual Caster: the spells can only be cast as rituals, so they have no daily uses.
+		const onlyRitual = isFilter && /components & miscellaneous=[^|]*ritual/i.test(choose);
+		for (const key of picked) {
+			const {name, source} = spells.get(key);
+			this.list.push({...grant, key, name, source, ...(onlyRitual ? {uses: {ritual: true}, slots: false} : {})});
+		}
+		return count;
+	}
+
+	/** Every spell matching the filter (e.g. Divine Soul: all cleric spells join the sorcerer list). */
+	#addAll (filter, grant, isInReach) {
+		const {slots: _, ...rest} = grant;
+		for (const {value: key, label: name, source} of spellsOfFilter(this.rules, String(filter))) {
+			if (isInReach(this.rules.idx.spells.get(key))) this.list.push({...rest, key, name, source, viaAll: true});
+		}
+	}
+
+	/**
+	 * A spell from the list of any class. The list sets the spellcasting ability, so the player decides only for a spell
+	 * that stands on lists with different abilities. `feature` is the key of the entry. A further pick of it takes
+	 * another cantrip, or a level 1 spell from the list of a cantrip that the player already has through it.
+	 */
+	addFromClassList ({levels}, feature, idPrefix, origin) {
+		const {spells} = this.rules.idx;
+		const before = this.fromLists.get(feature) || [];
+		this.fromLists.set(feature, before);
+		const known = new Set(before.filter(spell => spell.level === 0).flatMap(classesOf));
+		const options = spellsOfFilter(this.rules, `level=${levels}`).filter(o => {
+			const spell = spells.get(o.value);
+			return !before.includes(spell) && (spell.level === 0 || classesOf(spell).some(c => known.has(c)));
+		});
+		const [key] = this.decisions.choose({
+			id: `${idPrefix}:spells:known:_:0`, type: "pick", kind: "spell", count: 1, params: {count: 1}, labelKey: "choice.spell", origin, options,
+		});
+		if (!key) return;
+		const spell = spells.get(key);
+		before.push(spell);
+		const classes = classesOf(spell);
+		const ability = this.#abilityOfLists(classes, `${idPrefix}:spells:ability`, origin, spell.name);
+		const grant = {key: entKey(spell.name, spell.source), name: spell.name, source: spell.source, ability, origin, minLevel: "_"};
+		if (spell.level === 0) {
+			this.list.push({...grant, kind: "known", slots: false});
+			return;
+		}
+		// One free use for each long rest. A character of a class with this spell also casts it with spell slots.
+		const slots = this.rules.levels.some(l => classes.includes(String(l.class).split("|")[0]));
+		this.list.push({...grant, kind: "innate", uses: {per: "long", count: 1}, slots});
+	}
+
+	#abilityOfLists (classes, id, origin, spellName) {
+		const all = ["int", "wis", "cha"];
+		const known = all.filter(a => classes.some(c => LIST_ABILITY.get(c) === a));
+		if (known.length === 1) return known[0];
+		return this.#chooseAbility(id, origin, known.length ? known : all, {withSpell: true, spells: [spellName]});
+	}
+
+	/** Spells that the character has by the rules, but that the data does not have. Returns the rows of all of them. */
+	addMissing (spells) {
+		spells.forEach(spell => this.#noteMissing(spell));
+		return [...this.missing.values()];
+	}
+
+	#noteMissing ({key, name, source, origin, usage}) {
+		const from = {type: origin?.type || "", name: origin?.name || ""};
+		const id = `${key}|${from.name}`;
+		const row = this.missing.get(id);
+		if (row) {
+			if (!row.usage.some(u => JSON.stringify(u) === JSON.stringify(usage))) row.usage.push(usage);
+			return;
+		}
+		const book = this.rules.idx.sourceById.get(lc(source));
+		const blocked = Boolean(book?.blocked);
+		const sourceId = book?.id || source;
+		this.missing.set(id, {key, name, source: sourceId, blocked, from, usage: [usage]});
+		this.notes.add(blocked ? "warn.blockedSpell" : "warn.unknownSpell", {spell: name, source: sourceId, from: from.name});
+	}
+
+	/** The spells come before the scores, so a number of uses that comes from a modifier waits for them. */
+	setUses ({pb, mod}) {
+		for (const grant of this.list) {
+			const by = grant.uses?.by;
+			if (!by) continue;
+			const count = by === "pb" ? pb : mod[by];
+			grant.uses = {...grant.uses, count: Math.max(1, count || 0)};
+		}
+	}
+}

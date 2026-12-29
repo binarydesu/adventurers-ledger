@@ -6,7 +6,9 @@ import {fixtureIndex} from "../helpers/helpers.mjs";
 import {buildCounters} from "../../shared/engine/counters.js";
 import {assignArray, classAbilityPriority} from "../../shared/engine/randomize.js";
 import {damageTypeName} from "../../shared/engine/items.js";
-import {evaluate, Evaluation} from "../../shared/engine/evaluate.js";
+import {evaluate} from "../../shared/engine/evaluate.js";
+import {rulesOf} from "../../shared/engine/collect/rules.js";
+import {spellsOfFilter} from "../../shared/engine/collect/spell-search.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {newCharacter} from "../../shared/character.js";
 
@@ -80,7 +82,7 @@ test("a filter for spells with an inherited name reads its other parts", () => {
 		const data = JSON.parse(bundle);
 		data.feat.push({name: "Odd Magic", source: "TST", category: "O", entries: [], additionalSpells: [{known: {_: [{choose}]}}]});
 		const idx = createIndex(data);
-		return new Evaluation({...newCharacter({ruleset: "2024", name: "A"})}, idx).spellChoiceOptions(choose).map(o => o.value);
+		return spellsOfFilter(rulesOf(newCharacter({ruleset: "2024", name: "A"}), idx), choose).map(o => o.value);
 	};
 	assert.ok(spells("level=0").length);
 	assert.deepEqual(spells("constructor=1|toString=2|level=0"), spells("level=0"));
