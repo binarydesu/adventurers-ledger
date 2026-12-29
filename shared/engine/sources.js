@@ -80,7 +80,7 @@ export const has2024Print = (idx, ent, kind) => reprintPasses(ent, uid => {
 
 /**
  * Backgrounds per ruleset. 2014: everything outside 2024 books. 2024: 2024 backgrounds, and older ones
- * that have no 2024 reprint (they get the 2024 ability increases and an Origin feat, see processBackground).
+ * that have no 2024 reprint (they get the 2024 ability increases and an Origin feat, see collect/background.js).
  * Each edition has its own custom background.
  */
 export function backgroundFits (idx, ent, ruleset) {

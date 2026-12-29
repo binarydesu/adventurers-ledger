@@ -7,7 +7,7 @@ import {collectorsFor} from "../helpers/collectors.mjs";
 const option = (name, more = {}) => ({name, source: "HB", featureType: ["X"], entries: ["Nothing."], ...more});
 const opens = (name, featureType) => ({optionalfeatureProgression: [{name, featureType: [featureType], progression: {1: 1, 5: 2}}]});
 const idx = createIndex({
-	source: [{id: "HB", edition: "2014"}],
+	sources: [{id: "HB", edition: "2014"}],
 	class: [{name: "Sage", source: "HB", featProgression: [{name: "Style", category: ["FS:X"], progression: {2: 1}}]}],
 	feat: [
 		{name: "Resilient", source: "HB", ability: [{choose: {from: ["con", "wis"]}}], savingThrowProficiencies: [{str: true}], entries: []},

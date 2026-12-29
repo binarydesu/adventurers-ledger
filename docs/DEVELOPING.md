@@ -229,9 +229,9 @@ The other tables work in the same way:
 | `SPELL_EFFECTS` | Effects such as Bless |
 | `CONDITION_RULES` | What a condition does to rolls |
 
-If a rule is different in 2014 and 2024, set `ruleset`. If the engine must read a new field of the data, look at `run()`
-in `evaluate.js`. This method calls all parts in their order. Use the search of your editor from there, because the file
-is too long to read.
+If a rule is different in 2014 and 2024, set `ruleset`. If the engine must read a new field of the data, look at
+`evaluate` in `evaluate.js`. This function calls all parts in their order. The parts are in `shared/engine/collect`, and
+`grants.js` there reads the fields that all kinds of entries share.
 
 ## 7. Example: a new field of a character
 
