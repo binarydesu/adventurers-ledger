@@ -45,7 +45,8 @@ export function MoreMenu ({children, label, name, variant = "", disabled}) {
 	}} onBlur={e => {
 		if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
 	}}>
-		<button type="button" className={`btn btn-sm${variant ? ` ${variant}` : ""}`} disabled={disabled} aria-expanded={open} aria-label={name} title={name} onClick={() => setOpen(!open)}>{label || t("sheet.more")}{label && name ? null : <span aria-hidden="true"> ▾</span>}</button>
+		<button type="button" className={`btn btn-sm${variant ? ` ${variant}` : ""}`} disabled={disabled} aria-expanded={open} aria-label={name} title={name}
+			onClick={() => setOpen(!open)}>{label || t("sheet.more")}{label && name ? null : <span aria-hidden="true"> ▾</span>}</button>
 		{open ? <div className="more-menu__list" ref={list} onClick={() => setOpen(false)}>{children}</div> : null}
 	</div>;
 }
@@ -53,7 +54,10 @@ export function MoreMenu ({children, label, name, variant = "", disabled}) {
 /** The name of a value. A phone shows the short one. */
 function Label ({name}) {
 	const t = useT();
-	return <span className="label"><span className="label__long">{t(`sheet.${name}`)}</span><span className="label__short" aria-hidden="true">{t(`sheet.short.${name}`)}</span></span>;
+	return <span className="label">
+		<span className="label__long">{t(`sheet.${name}`)}</span>
+		<span className="label__short" aria-hidden="true">{t(`sheet.short.${name}`)}</span>
+	</span>;
 }
 
 /** The armor class now. A form has its own, and the effects of the character count there too. */
@@ -67,14 +71,50 @@ export function StatStrip ({sheet, form, formName, roll, modeOf}) {
 	const cells = 4 + casters.length * 2;
 	const speeds = form ? form.speed : sheet.speed;
 	const others = Object.entries(speeds).filter(([k, v]) => k !== "walk" && k !== "hover" && v).map(([k, v]) => `${k} ${v}`).join(", ");
+	/** What the armor class comes from. */
+	const acSource = () => {
+		if (form?.ac != null) return formName;
+		return sheet.ac.label === "unarmored" ? t("sheet.unarmored") : sheet.ac.label;
+	};
 	return <div className="stat-strip" style={{"--cells": cells > 6 ? cells / 2 : cells}}>
-		<div className="stat"><Label name="ac" /><div className="value">{acOf(sheet, form)}</div><div className="sub sub--quiet">{form?.ac != null ? formName : sheet.ac.label === "unarmored" ? t("sheet.unarmored") : sheet.ac.label}</div></div>
-		<button type="button" className="stat stat--btn" onClick={e => roll({expression: d20Expr(sheet.initiativeDice ?? sheet.initiative), label: t("sheet.initiative"), kind: "initiative", tags: ["initiative", "check"], mode: modeOf(e)})}><Label name="initiative" /><span className="value"><RollBonus value={sheet.initiativeDice ?? sheet.initiative} mods={sheet.rollMods} tags={["initiative", "check"]} /></span></button>
-		<div className="stat"><Label name="speed" /><div className="value">{form && !sheet.speedZero ? Math.max(0, form.speed.walk + sheet.effectBonus.speed) : sheet.speed.walk}</div>{sheet.speedZero || others ? <div className="sub">{sheet.speedZero || others}</div> : <div className="sub sub--quiet">{t("common.ft")}</div>}</div>
-		<div className="stat" title={sheet.pbDie ? t("sheet.pbDieHelp", {bonus: fmtMod(sheet.pb)}) : undefined}><Label name="pb" /><div className="value">{sheet.pbDie || fmtMod(sheet.pb || profBonus(1))}</div>{sheet.pbDie ? <div className="sub">{t("sheet.pbDieSub", {bonus: fmtMod(sheet.pb)})}</div> : null}</div>
+		<div className="stat">
+			<Label name="ac" />
+			<div className="value">{acOf(sheet, form)}</div>
+			<div className="sub sub--quiet">{acSource()}</div>
+		</div>
+		<button type="button" className="stat stat--btn"
+		onClick={e => roll({
+			expression: d20Expr(sheet.initiativeDice ?? sheet.initiative), label: t("sheet.initiative"), kind: "initiative",
+			tags: ["initiative", "check"], mode: modeOf(e)
+		})}>
+		<Label name="initiative" />
+			<span className="value"><RollBonus value={sheet.initiativeDice ?? sheet.initiative} mods={sheet.rollMods} tags={["initiative", "check"]} /></span>
+		</button>
+		<div className="stat">
+			<Label name="speed" />
+			<div className="value">{form && !sheet.speedZero ? Math.max(0, form.speed.walk + sheet.effectBonus.speed) : sheet.speed.walk}</div>
+			{sheet.speedZero || others ? <div className="sub">{sheet.speedZero || others}</div> : <div className="sub sub--quiet">{t("common.ft")}</div>}
+		</div>
+		<div className="stat" title={sheet.pbDie ? t("sheet.pbDieHelp", {bonus: fmtMod(sheet.pb)}) : undefined}>
+			<Label name="pb" />
+			<div className="value">{sheet.pbDie || fmtMod(sheet.pb || profBonus(1))}</div>
+			{sheet.pbDie ? <div className="sub">{t("sheet.pbDieSub", {bonus: fmtMod(sheet.pb)})}</div> : null}
+		</div>
 		{casters.map(b => <Fragment key={b.classKey}>
-			<div className="stat" title={`${b.className}: ${t("sheet.spellDc")}`}><Label name="spellDc" /><div className="value">{b.dc}</div><div className="sub">{t(`abilityShort.${b.ability}`)}</div></div>
-			<button type="button" className="stat stat--btn" title={`${b.className}: ${t("sheet.spellAttack")}`} onClick={e => roll({expression: d20Expr(b.attackDice ?? b.attack), label: `${b.className} spell attack`, kind: "attack", tags: ["spellAttack"], mode: modeOf(e)})}><Label name="spellAttack" /><span className="value"><RollBonus value={b.attackDice ?? b.attack} mods={sheet.rollMods} tags={["spellAttack"]} /></span><span className="sub">{t(`abilityShort.${b.ability}`)}</span></button>
+			<div className="stat" title={`${b.className}: ${t("sheet.spellDc")}`}>
+				<Label name="spellDc" />
+				<div className="value">{b.dc}</div>
+				<div className="sub">{t(`abilityShort.${b.ability}`)}</div>
+			</div>
+			<button type="button" className="stat stat--btn" title={`${b.className}: ${t("sheet.spellAttack")}`}
+				onClick={e => roll({
+					expression: d20Expr(b.attackDice ?? b.attack), label: `${b.className} spell attack`, kind: "attack", tags: ["spellAttack"],
+					mode: modeOf(e)
+				})}>
+				<Label name="spellAttack" />
+				<span className="value"><RollBonus value={b.attackDice ?? b.attack} mods={sheet.rollMods} tags={["spellAttack"]} /></span>
+				<span className="sub">{t(`abilityShort.${b.ability}`)}</span>
+			</button>
 		</Fragment>)}
 	</div>;
 }
@@ -89,7 +129,8 @@ export function HitDice ({sheet, st, setState, canEdit, onRest}) {
 			const many = n > 8;
 			const title = t("sheet.hitDiceLeft", {left, total: n, die});
 			return <div key={die} className="hitdice-group" title={title}>
-				{canEdit && left > 0 ? <button type="button" className="btn btn-xs hitdice-group__die" aria-haspopup="dialog" onClick={onRest} title={t("sheet.rest.openForDie", {die})} aria-label={t("sheet.rest.openForDie", {die})}><DieIcon /> {die}</button>
+				{canEdit && left > 0 ? <button type="button" className="btn btn-xs hitdice-group__die" aria-haspopup="dialog" onClick={onRest}
+					title={t("sheet.rest.openForDie", {die})} aria-label={t("sheet.rest.openForDie", {die})}><DieIcon /> {die}</button>
 					: <b className="hitdice-group__die">{die}</b>}
 				{many ? <span className="pips" role="img" aria-label={title}><span className="pip pip--gem" /></span>
 					: <Pips variant="gem" max={n} used={used} label={t("sheet.hitDice")} onSet={v => setState(s => {
@@ -103,7 +144,8 @@ export function HitDice ({sheet, st, setState, canEdit, onRest}) {
 
 export function Inspiration ({st, setState, canEdit, ruleset}) {
 	const t = useT();
-	return <button type="button" className={`stat stat--btn stat--inspiration${st.inspiration ? " on" : ""}`} aria-pressed={st.inspiration} disabled={!canEdit} title={t("sheet.inspirationHelp")}
+	return <button type="button" className={`stat stat--btn stat--inspiration${st.inspiration ? " on" : ""}`} aria-pressed={st.inspiration} disabled={!canEdit}
+		title={t("sheet.inspirationHelp")}
 		onClick={() => setState(s => {
 			s.inspiration = !s.inspiration;
 		})}>
@@ -119,10 +161,11 @@ export function Inspiration ({st, setState, canEdit, ruleset}) {
 function ScoreChange ({ab, score, change, setState}) {
 	const t = useT();
 	const ability = t(`ability.${ab}`);
-	const step = (by, off, label, sign) => <button type="button" disabled={off} title={t(label, {ability})} aria-label={t(label, {ability})} onClick={() => setState(s => {
-		const {[ab]: now = 0, ...others} = s.scoreChange || {};
-		s.scoreChange = now + by ? {...others, [ab]: now + by} : others;
-	})}>{sign}</button>;
+	const step = (by, off, label, sign) => <button type="button" disabled={off} title={t(label, {ability})} aria-label={t(label, {ability})}
+		onClick={() => setState(s => {
+			const {[ab]: now = 0, ...others} = s.scoreChange || {};
+			s.scoreChange = now + by ? {...others, [ab]: now + by} : others;
+		})}>{sign}</button>;
 	return <div className="ability-change" role="group" aria-label={t("sheet.scoreChange", {ability})}>
 		{step(-1, score <= MIN_SCORE, "sheet.scoreDown", "−")}
 		<span className="small muted" title={t("sheet.scoreChange", {ability})}>{change ? fmtMod(change) : "±0"}</span>
@@ -141,15 +184,22 @@ export function AbilityCards ({sheet, roll, modeOf, scoreChange, setState}) {
 		const save = sheet.saves[ab];
 		const saveBonus = save.dice ?? save.total;
 		const name = t(`ability.${ab}`);
+		const saveName = t(save.prof ? "sheet.saveProficient" : "sheet.saveOf", {ability: name});
 		return <div key={ab} className="ability-card">
-			<button type="button" className="ability-box--btn" title={t("sheet.rollCheck")} onClick={e => roll({expression: d20Expr(sheet.mod[ab]), label: `${name} check`, kind: "check", tags: ["check", "ability"], mode: modeOf(e)})}>
-				<span className="abbr"><span className="label__long">{name}</span><span className="label__short" aria-hidden="true">{t(`abilityShort.${ab}`)}</span></span>
+			<button type="button" className="ability-box--btn" title={t("sheet.rollCheck")}
+				onClick={e => roll({expression: d20Expr(sheet.mod[ab]), label: `${name} check`, kind: "check", tags: ["check", "ability"], mode: modeOf(e)})}>
+				<span className="abbr">
+					<span className="label__long">{name}</span>
+					<span className="label__short" aria-hidden="true">{t(`abilityShort.${ab}`)}</span>
+				</span>
 				<span className="score">{fmtMod(sheet.mod[ab])}</span>
 				<span className="small muted">{sheet.scores[ab]}</span>
 			</button>
-			<button type="button" className="ability-save" title={t(save.prof ? "sheet.saveProficient" : "sheet.saveOf", {ability: name})} aria-label={`${t(save.prof ? "sheet.saveProficient" : "sheet.saveOf", {ability: name})} ${rollBonusText(saveBonus, sheet.rollMods, ["save", `save.${ab}`])}`}
+			<button type="button" className="ability-save" title={saveName}
+			aria-label={`${saveName} ${rollBonusText(saveBonus, sheet.rollMods, ["save", `save.${ab}`])}`}
 				onClick={e => roll({expression: d20Expr(saveBonus), label: `${name} save`, kind: "save", tags: ["save", `save.${ab}`], mode: modeOf(e)})}>
-				<span className="ability-save__name">{save.prof ? <span className="prof-dot on" /> : null}{t("sheet.saveShort")}</span> <b><RollBonus value={saveBonus} mods={sheet.rollMods} tags={["save", `save.${ab}`]} /></b>
+				<span className="ability-save__name">{save.prof ? <span className="prof-dot on" /> : null}{t("sheet.saveShort")}</span>{" "}
+				<b><RollBonus value={saveBonus} mods={sheet.rollMods} tags={["save", `save.${ab}`]} /></b>
 			</button>
 			{setState && !ABILITIES.includes(ab) ? <ScoreChange ab={ab} score={sheet.scores[ab]} change={scoreChange?.[ab] || 0} setState={setState} /> : null}
 		</div>;
@@ -188,10 +238,16 @@ export function SheetTabs ({tabs, tab, onTab, narrow, vitals, hp, ac}) {
 		if (narrow && top < 0) pageScroller().scrollBy(0, top);
 	};
 	return <div className="sheet-tabs no-print" ref={bar}>
-		{narrow && past ? <button type="button" className="mini-vitals" aria-label={t("sheet.miniVitals", {cur: hp.cur, max: hp.max, ac})} onClick={() => window.scrollTo(0, 0)}>
-			<span className={hp.cur * 4 <= hp.max ? "crit" : ""}><Icon name="heart" size={14} /> {hp.cur}{hp.temp ? <span className="mini-vitals__temp">+{hp.temp}</span> : null}</span>
+		{narrow && past ? <button type="button" className="mini-vitals" aria-label={t("sheet.miniVitals", {cur: hp.cur, max: hp.max, ac})}
+			onClick={() => window.scrollTo(0, 0)}>
+			<span className={hp.cur * 4 <= hp.max ? "crit" : ""}>
+				<Icon name="heart" size={14} />{" "}
+				{hp.cur}
+				{hp.temp ? <span className="mini-vitals__temp">+{hp.temp}</span> : null}
+			</span>
 			<span><Icon name="shield" size={14} /> {ac}</span>
 		</button> : null}
-		<div className="tabs" role="tablist">{tabs.map(k => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "active" : ""} onClick={() => choose(k)}>{t(`sheet.tab.${k}`)}</button>)}</div>
+		<div className="tabs" role="tablist">{tabs.map(k => <button key={k} type="button" role="tab" aria-selected={tab === k}
+			className={tab === k ? "active" : ""} onClick={() => choose(k)}>{t(`sheet.tab.${k}`)}</button>)}</div>
 	</div>;
 }

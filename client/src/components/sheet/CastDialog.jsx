@@ -73,15 +73,21 @@ export function CastDialog ({cast, char, sheet, idx, setState, roll, modeOf, onC
 		const noSlot = slotsFit && !choices.some(c => ["slot", "points", "pact"].includes(c.kind));
 		return <Modal title={title} onClose={onClose} footer={<>
 			<button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
-			<button type="button" className="btn btn-primary" disabled={!choice} onClick={confirm}>{t(choice?.kind === "dice" ? "cast.showDice" : "cast.confirm")}</button>
+			<button type="button" className="btn btn-primary" disabled={!choice} onClick={confirm}>{t(choice?.kind === "dice"
+				? "cast.showDice"
+				: "cast.confirm")}</button>
 		</>}>
 			<div className="cast-dialog">
 				<p>{t("cast.time", {time: spellTime(spell)})}</p>
 				{concentration ? replaces
 					? <p className="alert alert-warning" role="alert">{t("cast.replaces", {spell: replaces})}</p>
 					: <p>{t("cast.needsConcentration")}</p> : null}
-				{noSlot ? <p className="alert alert-warning" data-testid="cast-no-slot">{t(sheet.spellcasting.points ? "cast.noPoints" : "cast.noSlot", {level: spell.level})}</p> : null}
-				{cast.spent && choices.every(c => c.kind === "dice") ? <p className="alert alert-warning" data-testid="cast-spent">{t("cast.spent", {name: cast.spent})}</p> : null}
+				{noSlot ? <p className="alert alert-warning" data-testid="cast-no-slot">
+					{t(sheet.spellcasting.points ? "cast.noPoints" : "cast.noSlot", {level: spell.level})}
+				</p> : null}
+				{cast.spent && choices.every(c => c.kind === "dice")
+					? <p className="alert alert-warning" data-testid="cast-spent">{t("cast.spent", {name: cast.spent})}</p>
+					: null}
 				{spell.level || choices[0].kind !== "free" ? <fieldset className="cast-choices"><legend>{t("cast.spend")}</legend>
 					{choices.map(c => <label key={c.id} className="cast-choice">
 						<input type="radio" name="cast-choice" value={c.id} checked={picked === c.id} onChange={() => setPicked(c.id)} />
@@ -92,7 +98,9 @@ export function CastDialog ({cast, char, sheet, idx, setState, roll, modeOf, onC
 		</Modal>;
 	}
 
-	const {rolls, higher, either} = spellRolls(spell, {slotLevel: done.level, characterLevel: sheet.totalLevel, abilityMod: row.ability ? sheet.mod[row.ability] : null});
+	const {
+		rolls, higher, either
+	} = spellRolls(spell, {slotLevel: done.level, characterLevel: sheet.totalLevel, abilityMod: row.ability ? sheet.mod[row.ability] : null});
 	const attack = Boolean(spell.spellAttack?.length) && row.attack != null;
 	const saves = (spell.savingThrow || []).map(s => displayName(String(s))).join(", ");
 	const make = async (name, opts) => {
@@ -107,16 +115,31 @@ export function CastDialog ({cast, char, sheet, idx, setState, roll, modeOf, onC
 			</div>
 			{saves && row.dc != null ? <p><b>{t("cast.save", {dc: row.dc, ability: saves})}</b></p> : null}
 			{attack || rolls.length ? <div className="cast-rolls">
-				{attack ? <button type="button" className="btn" onClick={e => make(t("cast.attack"), {expression: d20Expr(row.attackDice ?? row.attack), kind: "attack", tags: ["spellAttack"], mode: modeOf(e)})}>{t("cast.attack")} <b><RollBonus value={row.attackDice ?? row.attack} mods={sheet.rollMods} tags={["spellAttack"]} /></b></button> : null}
-				{rolls.map((r, i) => <button key={i} type="button" className="btn" onClick={() => make(rollName(t, r), {expression: r.expression, kind: r.kind === "damage" ? "damage" : "other"})}>{rollName(t, r)} <b>{r.expression}</b></button>)}
+				{attack ? <button type="button" className="btn"
+					onClick={e => make(t("cast.attack"), {
+						expression: d20Expr(row.attackDice ?? row.attack), kind: "attack", tags: ["spellAttack"], mode: modeOf(e)
+					})}>{t("cast.attack")} <b>
+						<RollBonus value={row.attackDice ?? row.attack} mods={sheet.rollMods} tags={["spellAttack"]} />
+					</b></button> : null}
+				{rolls.map((r, i) => <button key={i} type="button" className="btn"
+					onClick={() => make(rollName(t, r), {expression: r.expression, kind: r.kind === "damage" ? "damage" : "other"})}>
+					{rollName(t, r)}{" "}
+					<b>{r.expression}</b>
+				</button>)}
 			</div> : <p className="muted">{t("cast.noDice")}</p>}
 			{done.kind === "dice" ? null : <PutOnMe spellKey={row.key} name={spell.name} sheet={sheet} setState={setState} />}
 			{either ? <p className="small" data-testid="cast-either">{t("cast.either")}</p> : null}
 			{rolls.some(r => r.missingAbility) ? <p className="small">{t("cast.addAbility")}</p> : null}
 			{results.length ? <ul className="cast-results" aria-live="polite">
-				{results.map(r => <li key={r.id}>{r.name}: <b>{r.total}</b>{r.natural === 20 ? ` · ${t("dice.nat20")}` : r.natural === 1 ? ` · ${t("dice.nat1")}` : ""}</li>)}
+				{results.map(r => <li key={r.id}>
+					{r.name}
+					: <b>{r.total}</b>
+					{r.natural === 20 ? ` · ${t("dice.nat20")}` : r.natural === 1 ? ` · ${t("dice.nat1")}` : ""}
+				</li>)}
 			</ul> : null}
-			{higher ? <div className="cast-higher" data-testid="cast-higher"><Entries entries={spell.entriesHigherLevel} ctx={{label: spell.name}} /></div> : null}
+			{higher ? <div className="cast-higher" data-testid="cast-higher">
+				<Entries entries={spell.entriesHigherLevel} ctx={{label: spell.name}} />
+			</div> : null}
 		</div>
 	</Modal>;
 }

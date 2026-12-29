@@ -6,7 +6,9 @@ import {useT} from "../../i18n/index.js";
 import {SavedNumber} from "../ui.jsx";
 import {rollBonusText} from "../RollBonus.jsx";
 import {d20Expr} from "@shared/dice.js";
-import {concentrationDc, concentrationSave, pendingChecks, canAdjustHp, correctHit, mergeHits, closeCheck, setConcentration} from "@shared/engine/concentration.js";
+import {
+	concentrationDc, concentrationSave, pendingChecks, canAdjustHp, correctHit, mergeHits, closeCheck, setConcentration
+} from "@shared/engine/concentration.js";
 
 const SAVE_TAGS = ["save", "save.con"];
 
@@ -27,7 +29,9 @@ export function ConcentrationCheck ({char, sheet, features, form, setState, roll
 		let mode = modeOf(e);
 		// War Caster gives advantage. A disadvantage cancels it.
 		if (warCaster) mode = mode === "disadvantage" ? "normal" : "advantage";
-		const entry = await roll({expression: d20Expr(bonus), label: t("conc.rollLabel", {dc: concentrationDc(check.damage, char.ruleset)}), kind: "save", tags: SAVE_TAGS, mode});
+		const entry = await roll({
+			expression: d20Expr(bonus), label: t("conc.rollLabel", {dc: concentrationDc(check.damage, char.ruleset)}), kind: "save", tags: SAVE_TAGS, mode
+		});
 		if (entry) setRolled(r => ({...r, [check.id]: entry.result.total}));
 	};
 
@@ -44,20 +48,29 @@ export function ConcentrationCheck ({char, sheet, features, form, setState, roll
 					})} /></label>
 				<span>{t("conc.save")} <b>{t("common.dc", {dc})}</b></span>
 				{!canEdit ? null : total == null ? <span className="row">
-					<button type="button" className="btn btn-sm btn-primary" onClick={e => rollSave(e, check)}>{t(warCaster ? "conc.rollAdvantage" : "conc.roll", {bonus: rollBonusText(bonus, sheet.rollMods, SAVE_TAGS)})}</button>
+					<button type="button" className="btn btn-sm btn-primary" onClick={e => rollSave(e, check)}>
+						{t(warCaster ? "conc.rollAdvantage" : "conc.roll", {bonus: rollBonusText(bonus, sheet.rollMods, SAVE_TAGS)})}
+					</button>
 					<button type="button" className="btn btn-sm" onClick={() => keep(check.id)}>{t("conc.passed")}</button>
 					<button type="button" className="btn btn-sm" onClick={end}>{t("conc.failed")}</button>
 				</span> : <span className="row">
 					<span role="status">{t(passed ? "conc.rolledPass" : "conc.rolledFail", {total})}</span>
-					<button type="button" className={`btn btn-sm${passed ? " btn-primary" : ""}`} onClick={() => keep(check.id)}>{t(passed ? "conc.keep" : "conc.keepAnyway")}</button>
+					<button type="button" className={`btn btn-sm${passed ? " btn-primary" : ""}`} onClick={() => keep(check.id)}>
+						{t(passed ? "conc.keep" : "conc.keepAnyway")}
+					</button>
 					<button type="button" className={`btn btn-sm${passed ? "" : " btn-primary"}`} onClick={end}>{t("sheet.concentrationEnd")}</button>
 				</span>}
 				{canAdjustHp(st, check.id) ? null : <span className="small muted conc-check__note">{t("conc.hpChanged")}</span>}
 			</li>;
 		})}</ul>
-		{down ? <p className="row"><span>{t("conc.down")}</span>{canEdit ? <button type="button" className="btn btn-sm btn-primary" onClick={end}>{t("sheet.concentrationEnd")}</button> : null}</p> : null}
+		{down ? <p className="row">
+			<span>{t("conc.down")}</span>
+			{canEdit ? <button type="button" className="btn btn-sm btn-primary" onClick={end}>{t("sheet.concentrationEnd")}</button> : null}
+		</p> : null}
 		<div className="row">
-			{canEdit && checks.length > 1 ? <button type="button" className="btn btn-xs" onClick={() => setState(s => mergeHits(s))}>{t("conc.oneHit")}</button> : null}
+			{canEdit && checks.length > 1
+				? <button type="button" className="btn btn-xs" onClick={() => setState(s => mergeHits(s))}>{t("conc.oneHit")}</button>
+				: null}
 			<span className="small muted">{t("conc.hint")}</span>
 		</div>
 	</div>;

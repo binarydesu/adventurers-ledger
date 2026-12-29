@@ -41,15 +41,27 @@ export function ScrollLine ({scroll, itemName, qty, readOnly, onPick, onUse, onC
 	return <div className="small inv-item__info inv-scroll">
 		<div className="inv-scroll__facts">
 			{chosen
-				? <><button type="button" className="rd__ref inv-scroll__spell" onClick={() => setPopover({kind: "spell", entity: spell})}>{scroll.name}</button>
-					<span className={`pill ${STATE_PILLS[scroll.state]}`}>{stateText(t, scroll)}</span></>
+				? <>
+					<button type="button" className="rd__ref inv-scroll__spell" onClick={() => setPopover({
+						kind: "spell", entity: spell
+					})}>{scroll.name}</button>
+					<span className={`pill ${STATE_PILLS[scroll.state]}`}>{stateText(t, scroll)}</span>
+				</>
 				: <span className="muted">{t(`scroll.state.${scroll.state}`)}</span>}
 			{numbers ? <span className="muted">{numbers}</span> : null}
 		</div>
 		{readOnly ? null : <div className="inv-scroll__actions">
-			{usable ? <button type="button" className="btn btn-xs btn-primary" aria-label={t("scroll.useOf", {name: scroll.name})} onClick={onUse}>{t("scroll.use")}</button> : null}
-			{qty > 0 && scroll.copy ? <button type="button" className="btn btn-xs" aria-label={t("scroll.copyOf", {name: scroll.name})} onClick={onCopy}>{t("scroll.copy")}</button> : null}
-			<button type="button" className="btn btn-xs" aria-label={t(chosen ? "scroll.changeOf" : "scroll.pickOf", {name: itemName})} onClick={onPick}>{t(chosen ? "scroll.change" : "scroll.pick")}</button>
+			{usable
+				? <button type="button" className="btn btn-xs btn-primary" aria-label={t("scroll.useOf", {
+					name: scroll.name
+				})} onClick={onUse}>{t("scroll.use")}</button>
+				: null}
+			{qty > 0 && scroll.copy
+				? <button type="button" className="btn btn-xs" aria-label={t("scroll.copyOf", {name: scroll.name})} onClick={onCopy}>{t("scroll.copy")}</button>
+				: null}
+			<button type="button" className="btn btn-xs" aria-label={t(chosen
+				? "scroll.changeOf"
+				: "scroll.pickOf", {name: itemName})} onClick={onPick}>{t(chosen ? "scroll.change" : "scroll.pick")}</button>
 		</div>}
 	</div>;
 }
@@ -98,7 +110,9 @@ export function ScrollDialog ({kind, entryId, scroll, char, update, roll, rollMo
 		let total = null;
 		if (need) {
 			const label = copy ? t("scroll.rollCopy", {spell: scroll.name, dc: need.dc}) : t("scroll.rollUse", {spell: scroll.name, dc: need.dc});
-			const entry = await roll({expression: d20Expr(need.dice ?? need.bonus), label: label.slice(0, 80), kind: "check", tags: ["check"], mode: rollMode(event)});
+			const entry = await roll({
+				expression: d20Expr(need.dice ?? need.bonus), label: label.slice(0, 80), kind: "check", tags: ["check"], mode: rollMode(event)
+			});
 			// The roll did not work, for example without a connection. The scroll stays.
 			if (!entry) return setBusy(false);
 			total = entry.result.total;
@@ -112,7 +126,9 @@ export function ScrollDialog ({kind, entryId, scroll, char, update, roll, rollMo
 		latest.current.update(next);
 		const lines = need ? [t(success ? "scroll.rolledPass" : "scroll.rolledFail", {total, dc: need.dc})] : [];
 		if (copy) {
-			if (success) lines.push(t("scroll.copied", {spell: scroll.name}), t("scroll.copiedPaid", {cost: formatCp(price), hours: copy.hours}), t("scroll.copyDone"));
+			if (success) lines.push(t("scroll.copied", {
+				spell: scroll.name
+			}), t("scroll.copiedPaid", {cost: formatCp(price), hours: copy.hours}), t("scroll.copyDone"));
 			else lines.push(t("scroll.copyFailed"));
 		} else if (success) {
 			lines.push(t("scroll.cast", {spell: scroll.name}));
@@ -128,10 +144,14 @@ export function ScrollDialog ({kind, entryId, scroll, char, update, roll, rollMo
 		? <button type="button" className="btn btn-primary" onClick={onClose}>{t("common.close")}</button>
 		: <>
 			<button type="button" className="btn" disabled={busy} onClick={onClose}>{t("common.cancel")}</button>
-			<button type="button" className="btn btn-primary" disabled={busy || poor} onClick={confirm}>{t(copy ? "scroll.copyConfirm" : check ? "scroll.useRollConfirm" : "scroll.useConfirm")}</button>
+			<button type="button" className="btn btn-primary" disabled={busy || poor} onClick={confirm}>{t(copy ? "scroll.copyConfirm" : check
+				? "scroll.useRollConfirm"
+				: "scroll.useConfirm")}</button>
 		</>}>
 		<div className="scroll-dialog">
-			{result ? <div className={`alert ${result.ok ? "alert-success" : "alert-warning"}`} role="status">{result.lines.map((line, i) => <p key={i}>{line}</p>)}</div> : copy ? <>
+			{result ? <div className={`alert ${result.ok ? "alert-success" : "alert-warning"}`} role="status">
+				{result.lines.map((line, i) => <p key={i}>{line}</p>)}
+			</div> : copy ? <>
 				<p>{t("scroll.copyIntro", {cls: copy.className})}</p>
 				<dl className="scroll-dialog__facts">
 					<dt>{t("scroll.copyTime")}</dt><dd>{t("scroll.hours", {hours: copy.hours})}</dd>

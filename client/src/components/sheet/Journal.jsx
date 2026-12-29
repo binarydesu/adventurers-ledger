@@ -33,7 +33,8 @@ export function JournalTab ({char, update}) {
 				setQuery("");
 				update({...char, journal: [...journal, {id: newNoteId(), date: todayText(), title: "", text: ""}]});
 			}}>{t("journal.new")}</button>
-			<input type="search" className="grow" aria-label={t("journal.search")} placeholder={t("journal.search")} value={query} onChange={e => setQuery(e.target.value)} maxLength={100} />
+			<input type="search" className="grow" aria-label={t("journal.search")} placeholder={t("journal.search")} value={query}
+				onChange={e => setQuery(e.target.value)} maxLength={100} />
 			<span className="small muted">{t("journal.count", {n: journal.length})}</span>
 		</div>
 		{full ? <div className="alert alert-warning">{t("journal.limit")}</div> : null}
@@ -41,11 +42,23 @@ export function JournalTab ({char, update}) {
 		{shown.map(({e, i}) => <div key={e.id} className="panel journal__entry">
 			<div className="panel__body">
 				<div className="row">
-					<div className="field"><label htmlFor={`jd-${e.id}`}>{t("journal.date")}</label><input id={`jd-${e.id}`} type="text" maxLength={LIMITS.noteDate} value={e.date} onChange={ev => setEntry(i, {date: ev.target.value})} style={{width: 150}} /></div>
-					<div className="field grow"><label htmlFor={`jt-${e.id}`}>{t("journal.entryTitle")}</label><input id={`jt-${e.id}`} type="text" maxLength={LIMITS.noteTitle} value={e.title} onChange={ev => setEntry(i, {title: ev.target.value.replace(/[\r\n]+/g, " ")})} /></div>
+					<div className="field">
+						<label htmlFor={`jd-${e.id}`}>{t("journal.date")}</label>
+						<input id={`jd-${e.id}`} type="text" maxLength={LIMITS.noteDate} value={e.date} onChange={ev => setEntry(i, {date: ev.target.value})}
+							style={{width: 150}} />
+					</div>
+					<div className="field grow">
+						<label htmlFor={`jt-${e.id}`}>{t("journal.entryTitle")}</label>
+						<input id={`jt-${e.id}`} type="text" maxLength={LIMITS.noteTitle} value={e.title}
+							onChange={ev => setEntry(i, {title: ev.target.value.replace(/[\r\n]+/g, " ")})} />
+					</div>
 					<button type="button" className="btn btn-xs btn-danger" onClick={() => setDel(e)}>{t("journal.delete")}</button>
 				</div>
-				<div className="field"><label htmlFor={`jx-${e.id}`}>{t("journal.text")}</label><textarea id={`jx-${e.id}`} rows={6} maxLength={Math.min(LIMITS.noteText, LIMITS.journalTotal - (total - e.text.length))} value={e.text} onChange={ev => setEntry(i, {text: ev.target.value})} /></div>
+				<div className="field">
+					<label htmlFor={`jx-${e.id}`}>{t("journal.text")}</label>
+					<textarea id={`jx-${e.id}`} rows={6} maxLength={Math.min(LIMITS.noteText, LIMITS.journalTotal - (total - e.text.length))} value={e.text}
+						onChange={ev => setEntry(i, {text: ev.target.value})} />
+				</div>
 			</div>
 		</div>)}
 		{del ? <Confirm message={t("common.confirmDelete", {name: del.title || t("journal.untitled")})} onNo={() => setDel(null)} onYes={() => {
