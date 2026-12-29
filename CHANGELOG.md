@@ -12,6 +12,11 @@
 **Fixed**
 
 - Server edition: the same 5etools files always give the same rules data. Before, the order of classes and spells changed with the time that each file took to load.
+- A random name fits the gender. Before, a male character of most species got a female name.
+- A random magic item has the name and the book of the same item. Before, it often had no link to its entry.
+- Server edition: a restore keeps an account or a setting that changes while the restore writes its files.
+- Server edition: when you restore the same backup again, no party counts as changed.
+- Server edition: the request log also has the requests that fail at once.
 
 ## 0.11.0 (2026-12-29)
 

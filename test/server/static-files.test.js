@@ -97,4 +97,9 @@ test("the log has a line for each request, but not for assets, live streams and 
 	// The client can have the whole answer before the server writes the line.
 	for (let i = 0; i < 100 && !logs.length; ++i) await sleep(20);
 	assert.deepEqual(logs.map(line => line.replace(/\d+ms$/, "ms")), ["GET /party/1 200 ms"]);
+	// These answers are complete before the code after them runs.
+	logs.length = 0;
+	for (const target of ["/%00", "/..%2fsecret.txt", "/api/nothing"]) await ask(app, target);
+	for (let i = 0; i < 100 && logs.length < 3; ++i) await sleep(20);
+	assert.deepEqual(logs.map(line => line.replace(/\d+ms$/, "ms")), ["GET /%00 400 ms", "GET /..%2fsecret.txt 403 ms", "GET /api/nothing 404 ms"]);
 });

@@ -101,12 +101,12 @@ function requestHandler ({cfg, auth, limiter, log}, router, mapError) {
 		}
 		const url = new URL(req.url, "http://localhost");
 		const {pathname} = url;
+		// Before the answer: a short one is complete at once.
+		if (isLogged(pathname)) res.once("finish", () => log(`${req.method} ${pathname} ${res.statusCode} ${Date.now() - started}ms`));
 		try {
 			await answer(req, res, url, ip);
 		} catch (e) {
 			answerError(req, res, pathname, e, mapError);
-		} finally {
-			if (isLogged(pathname)) res.once("finish", () => log(`${req.method} ${pathname} ${res.statusCode} ${Date.now() - started}ms`));
 		}
 	};
 }
