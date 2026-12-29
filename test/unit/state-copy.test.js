@@ -36,9 +36,7 @@ test("a state file brings the characters to an empty browser, after the question
 	await old.copy.sync();
 	assert.equal(old.stored(), undefined, "no characters, no copy");
 	const {id} = await old.create("Ada", {portrait: PICTURE});
-	await old.api("POST", "/api/parties", {name: "Secret party", ruleset: "2024"});
 	await old.copy.sync();
-	assert.ok(!JSON.stringify(old.stored()).includes("Secret party"));
 
 	const next = makeBrowser();
 	move(old, next);
@@ -147,6 +145,8 @@ test("a site without the storage changes nothing", async () => {
 	assert.deepEqual(copy.state, {offer: null, trouble: null});
 });
 
+const npcData = {name: "Old Ferryman", action: [{name: "Oar", entries: ["{@damage 1d6}"]}]};
+const tableData = {name: "Weather", lines: [{min: 1, max: 3, text: "Rain"}, {min: 4, max: 6, text: "Sun"}]};
 const LATER = "2999-01-01T00:00:00.000Z";
 
 test("after the loss of the database, the offer stays while the user makes new characters", async () => {
@@ -210,4 +210,39 @@ test("a file with more characters than the browser can hold: the newest ones fit
 	await copy.take();
 	assert.equal((await names()).length, 200);
 	assert.equal(copy.state.offer, null);
+});
+
+test("the parties, the NPCs and the roll tables come along, without the keys of the table", async () => {
+	const old = makeBrowser();
+	const {party} = await old.api("POST", "/api/parties", {name: "Harbor", ruleset: "2024"});
+	await old.api("POST", `/api/parties/${party.id}/treasury/coins`, {delta: {gp: 30}});
+	await old.api("POST", "/api/npcs", {data: npcData});
+	await old.api("POST", "/api/roll-tables", tableData);
+	await old.copy.sync();
+	const text = JSON.stringify(old.stored());
+	assert.ok(!text.includes((await old.api("GET", `/api/parties/${party.id}`)).party.inviteCode), "no invite");
+
+	const next = makeBrowser();
+	move(old, next);
+	await next.copy.sync();
+	const {offer} = next.copy.state;
+	assert.deepEqual([offer.characters, offer.parties, offer.npcs, offer.rollTables].map(list => list.map(x => x.name)), [[], ["Harbor"], ["Old Ferryman"], ["Weather"]]);
+	const result = await next.copy.take();
+	assert.deepEqual([result.parties.added, result.npcs.added, result.rollTables.added], [1, 1, 1]);
+	const {treasury} = await next.api("GET", `/api/parties/${party.id}/treasury`);
+	assert.equal(treasury.coins.gp, 30);
+	assert.equal(next.copy.state.offer, null);
+
+	// The same file again has nothing new. A damaged part does not stop the rest, and nothing replaces a newer party.
+	const file = json(old.stored());
+	next.site.rows.set(COPY_KEY, file);
+	await next.copy.sync();
+	assert.equal(next.copy.state.offer, null);
+	next.site.rows.set(COPY_KEY, {...file, mark: "x", rollTables: "no", npcs: [{id: 1}], parties: [{...file.parties[0], name: "Newer", updatedAt: LATER}, {...file.parties[0], name: "Older", updatedAt: "2000-01-01T00:00:00.000Z"}, null]});
+	await next.copy.sync();
+	assert.deepEqual([next.copy.state.offer.parties.map(p => [p.name, Boolean(p.here)]), next.copy.state.offer.damaged], [[["Newer", true]], 3]);
+	assert.equal((await next.api("GET", `/api/parties/${party.id}`)).party.name, "Harbor");
+	await next.copy.drop();
+	assert.equal((await next.api("GET", `/api/parties/${party.id}`)).party.name, "Harbor");
+	assert.equal(next.stored().parties.length, 1);
 });

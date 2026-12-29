@@ -158,7 +158,7 @@ export async function request (path, {method = "GET", body} = {}) {
 
 export const openEvents = (partyId, onEvent, onState) => app.events(partyId, onEvent, onState);
 
-/** The copy of the characters in the storage of the site around this page, or null without a site. */
+/** The copy of the documents in the storage of the site around this page, or null without a site. */
 export const openStateCopy = options => (siteStorage ? new StateCopy({site: siteStorage, request, ...options}) : null);
 
 /** The link that brings a player to the page for joining. */

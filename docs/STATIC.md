@@ -44,7 +44,7 @@ flowchart TB
 ```
 
 The Ledger changes no file of the site and no setting of the user there. It writes to the storage of the site at one
-place: a copy of the characters, below the key `adventurers-ledger` (see part 8).
+place: a copy of the content of the Ledger, below the key `adventurers-ledger` (see part 8).
 
 ## 2. All points of contact with the site
 
@@ -290,9 +290,9 @@ origin. Know these effects:
 
 - The names are different, so nothing overwrites the other. The site has its own database for homebrew and settings.
 - "Clear data of this website" in the browser deletes both.
-- "Save State to File" in the menu of the site also has the characters, because the Ledger keeps a copy of them in the
-  storage of the site. The parties, the NPCs and the roll tables are not in this file. The complete file of the Ledger is
-  "Save all to a file" on the page "Roster".
+- "Save State to File" in the menu of the site also has the characters, the parties of the DM, the NPCs and the roll
+  tables, because the Ledger keeps a copy of them in the storage of the site. The copy has the form of the backup file
+  "Save all to a file".
 - If the site moves to another address, the characters stay at the old one. The user must save them to a file first.
 - Each script on this origin can read the characters. The operator of the site must trust all files there.
 
@@ -306,11 +306,11 @@ file can come from any person. For these reasons:
 
 - Each copy has a random mark. The browser remembers the mark of its last copy. With the same mark, there is nothing to
   ask, and the next copy replaces this one.
-- With another mark, `previewRestore()` in `static/ledger.js` checks each character as in a backup file. If characters
-  are new or newer, the page "Roster" asks the user (`StateOffer.jsx`). Until the answer, the copy stays as it is.
-- The app does not use a damaged character. The page says how many there are.
+- With another mark, `previewRestore()` in `static/ledger.js` checks each entry as in a backup file. If entries are
+  new or newer, the page "Roster" asks the user (`StateOffer.jsx`). Until the answer, the copy stays as it is.
+- The app does not use a damaged entry. The page says how many there are.
 - After an offer, the browser forgets its mark. Thus the offer comes back until the user answers, also after a new start.
-- If another state file came before the answer, its characters are the next offer.
+- If another state file came before the answer, it is the next offer.
 - If the copy does not fit, the app writes it without the pictures and says so.
 
 ### Ways to keep the characters

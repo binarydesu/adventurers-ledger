@@ -270,12 +270,21 @@ test("the file also brings back a party", async ({browser}) => {
 	await other.close();
 });
 
-test("the state file of the site brings the characters to another browser, after a question", async ({browser}) => {
-	const copied = () => page.evaluate(async () => (await StorageUtil.pGetDump())["adventurers-ledger"]?.characters.length ?? 0);
+test("the state file of the site brings the characters and the parties to another browser, after a question", async ({browser}) => {
 	const count = await page.locator(".card--link").count();
 	expect(count).toBeGreaterThan(0);
-	await expect.poll(copied, {timeout: 10_000}).toBe(count);
+	await page.goto("/ledger.html#/parties");
+	await page.getByLabel("Your name at the table").fill("Gandalf");
+	await page.getByLabel("Party name").fill("Night Watch");
+	await page.getByRole("button", {name: "Create party"}).click();
+	await expect(page.getByRole("heading", {name: "Night Watch"})).toBeVisible();
+	const copied = () => page.evaluate(async () => {
+		const copy = (await StorageUtil.pGetDump())["adventurers-ledger"];
+		return [copy?.characters.length, copy?.parties.map(p => p.name)];
+	});
+	await expect.poll(copied, {timeout: 10_000}).toEqual([count, ["Night Watch"]]);
 	const dump = await page.evaluate(() => StorageUtil.pGetDump());
+	await page.goto("/ledger.html#/");
 
 	const next = await (await browser.newContext()).newPage();
 	const load = async state => {
@@ -287,18 +296,23 @@ test("the state file of the site brings the characters to another browser, after
 	await next.goto("/ledger.html");
 	await expect(next.getByText("No characters yet.")).toBeVisible();
 	await load(dump);
-	await expect(offer.getByRole("listitem")).toHaveCount(count);
+	await expect(offer.getByRole("listitem")).toHaveCount(count + 1);
+	await expect(offer).toContainText("Night Watch");
 	await expect(next.getByText("No characters yet.")).toBeVisible();
-	await offer.getByRole("button", {name: "Take these characters"}).click();
+	await offer.getByRole("button", {name: "Take all of these"}).click();
 	await expect(next.locator(".card--link")).toHaveCount(count);
 	await expect(offer).toHaveCount(0);
+	await expect(next.getByText("To play on with a party that was added")).toBeVisible();
+	await next.goto("/ledger.html#/parties");
+	await expect(next.locator(".card__name")).toHaveText("Night Watch");
+	await next.goto("/ledger.html#/");
 
 	// A state file without the key, and a damaged one.
 	await load({});
 	await expect(next.locator(".card--link")).toHaveCount(count);
 	await expect(offer).toHaveCount(0);
 	await load({"adventurers-ledger": {characters: [{id: 5}]}});
-	await expect(offer).toContainText("Damaged characters in the state file: 1.");
+	await expect(offer).toContainText("Damaged entries in the state file: 1.");
 	await expect(next.locator(".card--link")).toHaveCount(count);
 	await offer.getByRole("button", {name: "Dismiss"}).click();
 	await expect(offer).toHaveCount(0);

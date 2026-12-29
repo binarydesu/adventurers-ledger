@@ -67,7 +67,7 @@ export function KeepDataDialog ({onClose}) {
 
 		{IN_SITE ? <>
 			<h4 className="section-title">{t("state.site")}</h4>
-			<p className="small" data-testid="state-copy">{t("state.siteText", {button: t("local.save")})}</p>
+			<p className="small" data-testid="state-copy">{t("state.siteText")}</p>
 			{copyTrouble ? <p className="small" role="status"><b>{t(`state.trouble.${copyTrouble}`)}</b></p> : null}
 		</> : null}
 	</Modal>;

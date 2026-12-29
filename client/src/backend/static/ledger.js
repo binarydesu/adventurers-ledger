@@ -260,29 +260,62 @@ export class Ledger {
 		return {doc, old, state: !old ? "added" : old.updatedAt >= updatedAt ? "kept" : "updated"};
 	}
 
+	/** One party of a backup file, checked, with the same `state`. */
+	#partyOfFile (p, what) {
+		if (!isId(p?.id) || Number.isNaN(Date.parse(p.updatedAt)) || Number.isNaN(Date.parse(p.createdAt))) throw new HttpError(400, "invalid", "The backup file is damaged");
+		const updatedAt = new Date(p.updatedAt).toISOString();
+		const old = this.store.parties.get(p.id);
+		const here = old ? old.updatedAt || old.createdAt : null;
+		// This browser is a player in the party `tables`, so the party of the file cannot also be here.
+		const state = this.store.tables.get(p.id) || here >= updatedAt ? "kept" : old ? "updated" : "added";
+		return {rules: partyRules(p, what), content: partyContent(p, what), createdAt: new Date(p.createdAt).toISOString(), updatedAt, old, here, state};
+	}
+
 	/**
-	 * What `restore` would do with these characters: the ones that are new or newer, each with its place `at` in the list.
-	 * `damaged` and `noRoom` count the ones that a restore cannot take. A list with one character twice gives the newest.
+	 * What `restore` would do with a file: for each list of it, the entries that are new or newer, each with its place `at`
+	 * in the list. `damaged` and `noRoom` count the ones that a restore cannot take. A list with one id twice gives the newest.
 	 */
-	previewRestore (characters) {
+	previewRestore (file) {
 		return this.step(() => {
-			if (!Array.isArray(characters)) throw new HttpError(400, "invalid", "This is not a list of characters");
-			const found = new Map();
-			let damaged = 0;
-			for (const [at, c] of characters.entries()) {
-				// The character of a player at the table. It belongs to the browser of the player.
-				if (isId(c?.id) && (this.store.characters.get(c.id)?.ownerId ?? LOCAL_USER) !== LOCAL_USER) continue;
-				try {
-					const {doc: {id, updatedAt, data}, old, state} = this.#characterOfFile(c);
-					if (state !== "kept" && !(found.get(id)?.updatedAt >= updatedAt)) found.set(id, {id, at, name: data.name, updatedAt, here: old?.updatedAt || null});
-				} catch {
-					damaged++;
+			const {characters, parties} = this.store;
+			const own = characters.all().filter(c => c.ownerId === LOCAL_USER);
+			const kinds = {
+				characters: {max: MAX_CHARACTERS, have: own.length, read: c => {
+					const {doc, old, state} = this.#characterOfFile(c);
+					return {name: doc.data.name, updatedAt: doc.updatedAt, here: old?.updatedAt, state};
+				}},
+				parties: {max: MAX_PARTIES, have: parties.all().length, read: p => {
+					const {rules, updatedAt, here, state} = this.#partyOfFile(p, "Party");
+					return {name: rules.name, updatedAt, here, state};
+				}},
+				...Object.fromEntries(DM_DOCS.map(kind => [kind.key, {max: kind.max, have: this.store[kind.key].all().length, read: raw => {
+					const [doc] = dmDocs(kind, [raw]);
+					const updatedAt = new Date(doc.updatedAt).toISOString();
+					const here = this.store[kind.key].get(doc.id)?.updatedAt;
+					return {name: doc.data.name, updatedAt, here, state: here >= updatedAt ? "kept" : "new"};
+				}}])),
+			};
+			const result = {damaged: 0, noRoom: 0};
+			for (const [key, {max, have, read}] of Object.entries(kinds)) {
+				const list = file?.[key] ?? [];
+				const found = new Map();
+				if (!Array.isArray(list)) result.damaged++;
+				else for (const [at, raw] of list.entries()) {
+					// The character of a player at the table. It belongs to the browser of the player.
+					if (key === "characters" && isId(raw?.id) && (characters.get(raw.id)?.ownerId ?? LOCAL_USER) !== LOCAL_USER) continue;
+					try {
+						const {name, updatedAt, here, state} = read(raw);
+						if (state !== "kept" && !(found.get(raw.id)?.updatedAt >= updatedAt)) found.set(raw.id, {id: raw.id, at, name, updatedAt, here: here || null});
+					} catch {
+						result.damaged++;
+					}
 				}
+				const all = [...found.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+				let room = max - have;
+				result[key] = all.filter(x => x.here || room-- > 0);
+				result.noRoom += all.length - result[key].length;
 			}
-			const all = [...found.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-			let room = MAX_CHARACTERS - this.store.characters.all().filter(c => c.ownerId === LOCAL_USER).length;
-			const fits = all.filter(c => c.here || room-- > 0);
-			return {characters: fits, damaged, noRoom: all.length - fits.length};
+			return result;
 		});
 	}
 
@@ -335,18 +368,12 @@ export class Ledger {
 
 	async #restoreParties (list, bad) {
 		if (!Array.isArray(list) || list.length > MAX_PARTIES) throw bad("The backup file is damaged");
-		const {parties, tables} = this.store;
+		const {parties} = this.store;
 		const result = {added: 0, updated: 0, kept: 0};
 		for (const [i, p] of list.entries()) {
-			if (!isId(p?.id) || Number.isNaN(Date.parse(p.updatedAt)) || Number.isNaN(Date.parse(p.createdAt))) throw bad("The backup file is damaged");
-			const what = `Party #${i + 1}`;
-			const rules = partyRules(p, what);
-			const content = partyContent(p, what);
-			const updatedAt = new Date(p.updatedAt).toISOString();
-			const old = parties.get(p.id);
-			// This browser is a player in the party `tables`, so the party of the file cannot also be here.
-			if (tables.get(p.id) || (old && (old.updatedAt || old.createdAt) >= updatedAt)) result.kept++;
-			else if (old) {
+			const {rules, content, createdAt, updatedAt, old, state} = this.#partyOfFile(p, `Party #${i + 1}`);
+			result[state]++;
+			if (state === "updated") {
 				// The route checks the change and tells the players. The members and their keys stay, and with members also the
 				// rules version.
 				const {name, sourcePolicy, ruleset} = rules;
@@ -359,10 +386,8 @@ export class Ledger {
 				const treasury = content.treasury || newTreasury();
 				old.treasury = {...treasury, version: Math.max(old.treasury?.version || 0, treasury.version) + 1};
 				await parties.put(old, {updatedAt});
-				result.updated++;
-			} else {
-				await parties.put({id: p.id, ...rules, dmId: LOCAL_USER, inviteCode: inviteCode(), members: [], log: [], initiative: {...EMPTY_INITIATIVE, combatants: []}, createdAt: new Date(p.createdAt).toISOString(), ...content}, {updatedAt});
-				result.added++;
+			} else if (state === "added") {
+				await parties.put({id: p.id, ...rules, dmId: LOCAL_USER, inviteCode: inviteCode(), members: [], log: [], initiative: {...EMPTY_INITIATIVE, combatants: []}, createdAt, ...content}, {updatedAt});
 			}
 		}
 		if (result.added && parties.all().length > MAX_PARTIES) throw new HttpError(400, "too_many", `Party limit reached (${MAX_PARTIES})`);

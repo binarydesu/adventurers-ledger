@@ -4,7 +4,7 @@
 
 **As a page of a 5etools site**
 
-- "Save State to File" of the site also has the characters. After "Load State from File", the page "Roster" asks before it takes characters from the file.
+- "Save State to File" of the site also has the characters, the parties of the DM, the NPCs and the roll tables. After "Load State from File", the page "Roster" shows what is new or newer, and it asks before it takes it.
 - The app takes the whole width in the wide mode of the site.
 
 **Packs**

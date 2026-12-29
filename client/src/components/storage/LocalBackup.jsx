@@ -18,6 +18,14 @@ export const countOfDm = async () => {
 	return parties.filter(p => p.role === "dm").length + npcs.length + rollTables.length;
 };
 
+/** What a restore did, one message for each kind. */
+export function tellRestored ({parties, npcs, rollTables, ...characters}, t, toast) {
+	toast(t("local.restored", characters), "success");
+	if (parties) toast(t("local.restoredParties", parties), "success");
+	if (npcs) toast(t("local.restoredNpcs", npcs), "success");
+	if (rollTables) toast(t("local.restoredRollTables", rollTables), "success");
+}
+
 /**
  * `canSave`: there is a character. `onCharacter(file)` loads the file of one character, of this app or of Foundry VTT.
  */
@@ -26,16 +34,17 @@ export function LocalBackup ({canSave, onRestored, onCharacter}) {
 	const {toast} = useApp();
 	const [busy, setBusy] = useState(false);
 	const {savedAt, folder, installed} = useKeepData();
-	const {trouble: copyTrouble} = useStateCopy();
+	const {trouble: copyTrouble, offer} = useStateCopy();
 	const [isDm, setIsDm] = useState(false);
 	const [rejoin, setRejoin] = useState(false); // the file added a party
 	const [open, setOpen] = useState(false);
 	const fileRef = useRef(null);
 	const hasContent = canSave || isDm;
 	const look = () => countOfDm().then(n => setIsDm(n > 0), () => {});
+	// The answer to an offer of the state file can add something too.
 	useEffect(() => {
 		look();
-	}, []);
+	}, [offer]);
 	const save = async () => {
 		downloadJson(`adventurers-ledger-${new Date().toISOString().slice(0, 10)}.json`, await get("/api/local/backup"));
 		markSaved();
@@ -59,12 +68,9 @@ export function LocalBackup ({canSave, onRestored, onCharacter}) {
 			throw new Error(t("local.badFile"));
 		}
 		if (data?.kind !== "backup") return onCharacter(file);
-		const {parties, npcs, rollTables, ...characters} = await post("/api/local/restore", data);
-		toast(t("local.restored", characters), "success");
-		if (parties) toast(t("local.restoredParties", parties), "success");
-		if (npcs) toast(t("local.restoredNpcs", npcs), "success");
-		if (rollTables) toast(t("local.restoredRollTables", rollTables), "success");
-		setRejoin(parties?.added > 0);
+		const result = await post("/api/local/restore", data);
+		tellRestored(result, t, toast);
+		setRejoin(result.parties?.added > 0);
 		look();
 		return onRestored();
 	};

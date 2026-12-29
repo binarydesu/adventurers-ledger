@@ -1,5 +1,6 @@
-// The page of a 5etools site: a copy of the characters goes into the storage of the site after each change. Then "Save
-// State to File" of the site has them too. The work is in backend/static/state-copy.js.
+// The page of a 5etools site: after each change, a copy of the characters, the parties, the NPCs and the roll tables goes
+// into the storage of the site. Then "Save State to File" of the site has them too. The work is in
+// backend/static/state-copy.js.
 import {useSyncExternalStore} from "react";
 import {openStateCopy} from "@backend";
 import {storage} from "./api.js";

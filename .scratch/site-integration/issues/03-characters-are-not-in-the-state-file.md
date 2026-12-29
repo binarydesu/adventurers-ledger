@@ -32,3 +32,9 @@ data". The file has only what the scripts of the site keep (`StorageUtil`). The 
 - A state file without the key of the Ledger changes no character.
 - A changed or damaged copy does not stop the page and does not replace a character without a question.
 - `docs/static/README.md`, `docs/STATIC.md` (points of contact) and `docs/static/SECURITY.md` name the copy.
+
+## Comments
+
+2026-12-29: The owner decided to integrate all of it. The copy also has the parties of the DM, the NPCs and the roll
+tables, in the form of the backup file. Only the keys of the table and the characters of other players stay out. The
+state file is thus as complete as "Save all to a file".

@@ -55,8 +55,8 @@ The design assumes these actors:
 
 **State file of the site**
 
-- The app keeps a copy of your characters in the storage of the 5etools site, so that "Save State to File" has them. The copy has no parties, no NPCs, no roll tables and no keys of players.
-- A state file can come from anybody. The app checks its characters as in a backup file, and it takes none of them without your answer. A damaged part of the file stops nothing.
+- The app keeps a copy of your characters, your parties, your NPCs and your roll tables in the storage of the 5etools site, so that "Save State to File" has them. The copy has the same content as "Save all to a file". It has no invite link and no keys of players.
+- A state file can come from anybody. The app checks each entry as in a backup file, and it takes nothing without your answer. A damaged part of the file stops nothing.
 
 **Official character sheet**
 
@@ -70,4 +70,4 @@ The design assumes these actors:
 - Whoever has the invite link can join. Send it only to your players, and make a new link when it got into other hands.
 - The browsers at a table learn the internet address of each other. The broker of PeerJS learns the addresses and the time, but not the content. PeerJS also uses a server of Google and relay servers of PeerJS to find a way between the browsers. They learn the same, and the content stays encrypted.
 - The file of "Save all to a file" is not encrypted. It holds the journals of your characters, and the hidden notes, the hidden clocks, the encounters and the prepared loot of your parties, your NPCs and your roll tables. Do not give it to your players. It has no invite link and no keys of players.
-- The file of "Save State to File" of the site is not encrypted either. It holds the journals and the level plans of your characters.
+- The file of "Save State to File" of the site has the same content, and it is not encrypted either. Before you give your homebrew or your settings to others with this file, know that they get your characters and the secrets of your parties too.
