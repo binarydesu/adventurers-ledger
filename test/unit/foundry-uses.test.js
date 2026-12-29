@@ -5,7 +5,8 @@ import {fixtureIndex, seededRand} from "../helpers/helpers.mjs";
 import {validateCharacter} from "../../shared/character.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {randomCharacter} from "../../shared/engine/random-character.js";
-import {exportFoundryActor, FOUNDRY_FLAG} from "../../shared/foundry/export.js";
+import {exportFoundryActor} from "../../shared/foundry/export.js";
+import {FOUNDRY_FLAG} from "../../shared/foundry/format.js";
 import {importFoundryActor} from "../../shared/foundry/import.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 

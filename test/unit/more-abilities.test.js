@@ -11,7 +11,8 @@ import {abilitiesOf, moreAbilities} from "../../shared/engine/more-abilities.js"
 import {placeScores} from "../../shared/engine/randomize.js";
 import {randomCharacter} from "../../shared/engine/random-character.js";
 import {restState} from "../../shared/engine/rest.js";
-import {exportFoundryActor, FOUNDRY_FLAG} from "../../shared/foundry/export.js";
+import {exportFoundryActor} from "../../shared/foundry/export.js";
+import {FOUNDRY_FLAG} from "../../shared/foundry/format.js";
 import {importFoundryActor} from "../../shared/foundry/import.js";
 import {readPdfForm} from "../../shared/pdf/pdf-form.js";
 import {FIELDS, officialSheetValues, templateFields} from "../../shared/pdf/sheet-template.js";

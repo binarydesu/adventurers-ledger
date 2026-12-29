@@ -15,7 +15,7 @@ import {isBag, isContainerItem} from "../engine/bags.js";
 import {MAX_XP} from "../leveling.js";
 import {ABILITIES} from "../util.js";
 import {MORE_ABILITIES} from "../engine/more-abilities.js";
-import {FOUNDRY_FLAG, FOUNDRY_FORMAT, FOUNDRY_LIMITS, SKILL_KEYS, LANGUAGE_KEYS, isFoundryActor} from "./export.js";
+import {FOUNDRY_FLAG, FOUNDRY_FORMAT, FOUNDRY_LIMITS, SKILL_KEYS, LANGUAGE_KEYS, isFoundryActor} from "./format.js";
 import {entryCharges, placeCounters} from "./uses.js";
 
 export class FoundryImportError extends Error {

@@ -5,7 +5,8 @@ import {newCharacter, validateCharacter} from "../../shared/character.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {open} from "../../shared/engine/decisions.js";
 import {randomCharacter} from "../../shared/engine/random-character.js";
-import {exportFoundryActor, isFoundryActor, FOUNDRY_FLAG} from "../../shared/foundry/export.js";
+import {exportFoundryActor} from "../../shared/foundry/export.js";
+import {isFoundryActor, FOUNDRY_FLAG} from "../../shared/foundry/format.js";
 import {importFoundryActor, parseFoundryText, FoundryImportError} from "../../shared/foundry/import.js";
 
 let idx;

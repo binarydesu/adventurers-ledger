@@ -7,7 +7,8 @@ import {evaluate} from "../../shared/engine/evaluate.js";
 import {classFeatureId, createIndex, parseClassFeatureRef} from "../../shared/engine/data-index.js";
 import {randomCharacter} from "../../shared/engine/random-character.js";
 import {entriesToHtml} from "../../shared/foundry/text.js";
-import {exportFoundryActor, FOUNDRY_FLAG, FOUNDRY_LIMITS} from "../../shared/foundry/export.js";
+import {exportFoundryActor} from "../../shared/foundry/export.js";
+import {FOUNDRY_FLAG, FOUNDRY_LIMITS} from "../../shared/foundry/format.js";
 import {importFoundryActor} from "../../shared/foundry/import.js";
 
 let idx, bundle;
