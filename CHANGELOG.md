@@ -7,6 +7,11 @@
 - "Save State to File" of the site also has the characters. After "Load State from File", the page "Roster" asks before it takes characters from the file.
 - The app takes the whole width in the wide mode of the site.
 
+**Packs**
+
+- A pack that a player claims from the treasury comes as single items, as with the starting equipment and "Add item". A pack from the equipment shop stays whole and has the button "Unpack".
+- Iron spikes unpack too. A bag of caltrops or ball bearings is one item without the button.
+
 **Fixed**
 
 - Server edition: when the disk does not take a change, the app says that it is not saved, and a deleted character or party does not get lost.

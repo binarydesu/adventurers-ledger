@@ -1,6 +1,7 @@
 // Party treasury: shared coins and loot. The DM edits it. Players claim items and coins for their characters.
 import {Fragment, useState} from "react";
 import {get, post, patch, del} from "../../lib/api.js";
+import {claimUnpacked} from "../../lib/character.js";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {Modal, Confirm, SavedNumber} from "../ui.jsx";
@@ -54,7 +55,7 @@ function HistoryLine ({e, t}) {
 /** `closed`: the table of the game master is not open, so nothing can move. */
 export function Treasury ({party, treasury, closed = false, onChange}) {
 	const t = useT();
-	const {toast} = useApp();
+	const {idx, toast} = useApp();
 	const isDm = party.role === "dm";
 	const base = `/api/parties/${party.id}/treasury`;
 	const mine = party.members.filter(m => party.myCharacters.includes(m.characterId));
@@ -103,7 +104,8 @@ export function Treasury ({party, treasury, closed = false, onChange}) {
 	const claim = (entry, qty, bagId = null) => {
 		const name = mine.find(m => m.characterId === claimChar)?.name;
 		if (!Number.isSafeInteger(qty) || qty < 1 || qty > entry.qty) return toast(t("treasury.badQty", {max: entry.qty}), "error");
-		return run(() => post(`${base}/claim`, {characterId: claimChar, itemId: entry.id, qty, ...(bagId ? {bagId} : {})}), () => t("treasury.claimed", {name}));
+		const send = () => post(`${base}/claim`, {characterId: claimChar, itemId: entry.id, qty, ...(bagId ? {bagId} : {})});
+		return run(() => claimUnpacked(claimChar, party, idx, entry, send), () => t("treasury.claimed", {name}));
 	};
 	const actions = (entry, bagId = null) => <td className="treasury__actions">
 		{!mine.length ? null : entry.contents

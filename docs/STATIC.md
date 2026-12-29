@@ -308,7 +308,9 @@ file can come from any person. For these reasons:
   ask, and the next copy replaces this one.
 - With another mark, `previewRestore()` in `static/ledger.js` checks each character as in a backup file. If characters
   are new or newer, the page "Roster" asks the user (`StateOffer.jsx`). Until the answer, the copy stays as it is.
-- A damaged character is not used. The page says how many there are.
+- The app does not use a damaged character. The page says how many there are.
+- After an offer, the browser forgets its mark. Thus the offer comes back until the user answers, also after a new start.
+- If another state file came before the answer, its characters are the next offer.
 - If the copy does not fit, the app writes it without the pictures and says so.
 
 ### Ways to keep the characters

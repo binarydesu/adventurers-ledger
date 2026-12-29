@@ -52,7 +52,7 @@ export function tagEntry (tag, body) {
 
 /** The address of an entry on a 5etools website, or null. `base`: the address of the website. */
 export function siteLink (base, page, {name, pantheon, source}) {
-	const parts = [name, ...(page === FIVETOOLS_PAGES.deity ? [pantheon] : []), source];
+	const parts = [name, ...(pantheon ? [pantheon] : []), source];
 	return safeHttpUrl(`${String(base).replace(/\/?$/, "/")}${page}#${encodeURIComponent(parts.join("_").toLowerCase()).toLowerCase()}`);
 }
 

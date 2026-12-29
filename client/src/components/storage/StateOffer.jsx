@@ -2,9 +2,8 @@
 import {useState} from "react";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
+import {showTime} from "../../lib/show-time.js";
 import {dropCopy, takeCopy, useStateCopy} from "../../lib/state-copy.js";
-
-const showTime = at => new Date(at).toLocaleString([], {dateStyle: "medium", timeStyle: "short"});
 
 export function StateOffer ({onTaken}) {
 	const t = useT();
@@ -34,7 +33,9 @@ export function StateOffer ({onTaken}) {
 			<ul>{offer.characters.map(c => <li key={c.id}>{t(c.here ? "state.newer" : "state.new", {name: c.name || t("common.unnamed"), time: showTime(c.updatedAt), here: c.here && showTime(c.here)})}</li>)}</ul>
 			{offer.pictures ? null : <p>{t("state.noPictures")}</p>}
 		</> : null}
+		{offer.noRoom ? <p>{t("state.noRoom", {n: offer.noRoom})}</p> : null}
 		{offer.damaged ? <p>{t("state.damaged", {n: offer.damaged})}</p> : null}
+		<p>{t("state.waits")}</p>
 		<div className="row">
 			{some ? <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => run(take)}>{t("state.take")}</button> : null}
 			<button type="button" className="btn btn-sm" disabled={busy} onClick={() => run(dropCopy)}>{t(some ? "state.drop" : "common.dismiss")}</button>

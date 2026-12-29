@@ -34,7 +34,7 @@
    do not get longer than without the wide mode. */
 html.style-switch__wide .ledger-page { max-width: none; }
 html.style-switch__wide .ledger-page #ledger-app main { max-width: none; }
-html.style-switch__wide .ledger-page #ledger-app :is(p, li) { max-width: 1140px; }
+html.style-switch__wide .ledger-page #ledger-app :is(p, .rd__list li) { max-width: 1140px; }
 @media (min-width: 1200px) {
 	html.style-switch__wide .ledger-page { width: calc(100% - 30px); }
 }

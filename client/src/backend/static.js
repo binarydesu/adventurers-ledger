@@ -8,9 +8,8 @@ import {LedgerApp} from "./static/app.js";
 import {BrowserDb} from "./static/db.js";
 import {NO_ANSWER, loginHeaders} from "./static/fetch-loader.js";
 import {createTransport} from "./static/peer.js";
-import {openBuilt, readContent, readSource, sharing} from "@source";
-
-export {siteStorage} from "@source";
+import {StateCopy} from "./static/state-copy.js";
+import {openBuilt, readContent, readSource, sharing, siteStorage} from "@source";
 // The name of this file has a hash of the code of the data build. So finished data of another version never counts.
 import WORKER from "./static/data-worker.js?worker&url";
 
@@ -158,6 +157,9 @@ export async function request (path, {method = "GET", body} = {}) {
 }
 
 export const openEvents = (partyId, onEvent, onState) => app.events(partyId, onEvent, onState);
+
+/** The copy of the characters in the storage of the site around this page, or null without a site. */
+export const openStateCopy = options => (siteStorage ? new StateCopy({site: siteStorage, request, ...options}) : null);
 
 /** The link that brings a player to the page for joining. */
 export const inviteUrl = invite => new URL(`${location.pathname.split("/").pop()}#/join/${invite}`, PAGE).href;

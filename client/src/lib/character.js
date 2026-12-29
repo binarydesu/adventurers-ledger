@@ -5,6 +5,7 @@ import {SaveQueue, makeSender} from "./save-queue.js";
 import {computeSummary} from "./summary.js";
 import {evaluate} from "@shared/engine/evaluate.js";
 import {repairItemRefs} from "@shared/engine/equipment.js";
+import {hasPack, unpackClaimed} from "@shared/engine/packs.js";
 import {pruneState} from "@shared/character.js";
 import {diffFields, sameValue} from "@shared/character-fields.js";
 import {levelIsReady, mayReach} from "@shared/leveling.js";
@@ -39,11 +40,29 @@ export function effectivePolicy (char, party) {
  * After a character joined a party: its books can change the values, so the summary that the others see is saved
  * again. Returns the data of the character.
  */
-export async function refreshSummary (id, party, idx) {
-	const {character: {data, version}} = await get(`/api/characters/${encodeURIComponent(id)}`);
-	const summary = computeSummary(evaluate(data, idx, {sourcePolicy: effectivePolicy(data, party)}), data);
-	await patch(`/api/characters/${encodeURIComponent(id)}`, {sender: makeSender(), version, changes: [], summary});
-	return data;
+export const refreshSummary = (id, party, idx) => changeStored(id, party, idx, data => data);
+
+/** Changes a stored character that no page has open: `change(data)` gives the new data. Returns it. */
+async function changeStored (id, party, idx, change) {
+	const path = `/api/characters/${encodeURIComponent(id)}`;
+	const {character: {data, version}} = await get(path);
+	const next = change(data);
+	const changes = diffFields(data, next).map(c => ({...c, age: 0}));
+	await patch(path, {sender: makeSender(), version, changes, summary: computeSummary(evaluate(next, idx, {sourcePolicy: effectivePolicy(next, party)}), next)});
+	return next;
+}
+
+/**
+ * Runs `claim()`, which takes `entry` out of the treasury for a character. A pack then comes as single items, as all new
+ * equipment. The treasury does not know what a pack holds, so this is a second save. Without it, the pack stays whole, and
+ * the sheet can unpack it.
+ */
+export async function claimUnpacked (id, party, idx, entry, claim) {
+	if (!hasPack(idx, entry)) return claim();
+	const {character: {data: before}} = await get(`/api/characters/${encodeURIComponent(id)}`);
+	const res = await claim();
+	await changeStored(id, party, idx, data => unpackClaimed(before, data, idx)).catch(e => console.warn(e));
+	return res;
 }
 
 /** `refreshSummary` for a character that is in the party now. An error of it does not undo that. Returns the character, or null. */

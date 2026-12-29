@@ -20,7 +20,7 @@ function makeSite (room = Infinity) {
 function makeBrowser (site = makeSite()) {
 	const {api} = makeApp(new FakeNet(), {db: new MemoryDb()});
 	let mark = null;
-	const copy = new StateCopy({site: async () => site, request: (path, {method = "GET", body} = {}) => api(method, path, body), last: {get: () => mark, set: m => (mark = m)}});
+	const copy = new StateCopy({site: async () => site, request: (path, {method = "GET", body} = {}) => api(method, path, body), lastMark: {get: () => mark, set: m => (mark = m)}});
 	return {
 		api, copy, site,
 		create: async (name, more = {}) => (await api("POST", "/api/characters", {data: {...newCharacter({name}), ...more}})).character,
@@ -87,7 +87,7 @@ test("a deleted character is no offer, but it is one again from an older file or
 	assert.deepEqual(stored().characters, []);
 
 	const empty = makeBrowser(makeSite());
-	empty.copy.last.set(older.mark);
+	empty.copy.lastMark.set(older.mark);
 	empty.site.rows.set(COPY_KEY, older);
 	await empty.copy.sync();
 	assert.equal(empty.copy.state.offer.characters.length, 1);
@@ -142,7 +142,72 @@ test("without room for the pictures, the copy has none, and the ones of this bro
 
 test("a site without the storage changes nothing", async () => {
 	const {api} = makeApp(new FakeNet(), {db: new MemoryDb()});
-	const copy = new StateCopy({site: async () => null, request: (path, {method = "GET", body} = {}) => api(method, path, body), last: {get: () => null, set: () => {}}});
+	const copy = new StateCopy({site: async () => null, request: (path, {method = "GET", body} = {}) => api(method, path, body), lastMark: {get: () => null, set: () => {}}});
 	await copy.sync();
 	assert.deepEqual(copy.state, {offer: null, trouble: null});
+});
+
+const LATER = "2999-01-01T00:00:00.000Z";
+
+test("after the loss of the database, the offer stays while the user makes new characters", async () => {
+	const site = makeSite();
+	const old = makeBrowser(site);
+	await old.create("Ada");
+	await old.copy.sync();
+	const next = makeBrowser(site);
+	next.copy.lastMark.set(old.stored().mark);
+	await next.copy.sync();
+	await next.create("Bo");
+	await next.copy.sync();
+	await next.copy.sync();
+	assert.deepEqual(next.copy.state.offer.characters.map(c => c.name), ["Ada"]);
+	await next.copy.take();
+	assert.deepEqual(await next.names(), ["Ada", "Bo"]);
+});
+
+test("a second state file before the answer is the next offer", async () => {
+	const file = async name => {
+		const other = makeBrowser();
+		await other.create(name);
+		await other.copy.sync();
+		return other;
+	};
+	const [one, two] = [await file("One"), await file("Two")];
+	for (const answer of ["take", "drop"]) {
+		const next = makeBrowser();
+		move(one, next);
+		await next.copy.sync();
+		move(two, next);
+		await next.copy[answer]();
+		assert.deepEqual(next.copy.state.offer.characters.map(c => c.name), ["Two"]);
+		await next.copy.take();
+		assert.deepEqual(await next.names(), answer === "take" ? ["One", "Two"] : ["Two"]);
+	}
+});
+
+test("a character twice in the file: the user gets the one that the question names", async () => {
+	const {copy, site, create, names, stored} = makeBrowser();
+	await create("Ada");
+	await copy.sync();
+	const [ada] = stored().characters;
+	const as = (name, updatedAt) => ({...ada, id: "zzzzzzzzzzzz", data: {...ada.data, name}, updatedAt});
+	site.rows.set(COPY_KEY, {...stored(), mark: "other", characters: [as("New", LATER), as("Old", "2998-01-01T00:00:00.000Z"), {...as("Bad", LATER), data: null}]});
+	await copy.sync();
+	assert.deepEqual([copy.state.offer.characters.map(c => c.name), copy.state.offer.damaged], [["New"], 1]);
+	await copy.take();
+	assert.deepEqual(await names(), ["Ada", "New"]);
+});
+
+test("a file with more characters than the browser can hold: the newest ones fit, and the rest is counted", async () => {
+	const {copy, site, create, names, stored} = makeBrowser();
+	await create("Ada");
+	await copy.sync();
+	const [ada] = stored().characters;
+	const many = Array.from({length: 205}, (_, i) => ({...ada, id: `many00000${String(i).padStart(3, "0")}`, data: {...ada.data, name: `C${i}`}, updatedAt: new Date(Date.UTC(2020, 0, 1 + i)).toISOString()}));
+	site.rows.set(COPY_KEY, {...stored(), mark: "other", characters: many});
+	await copy.sync();
+	assert.deepEqual([copy.state.offer.characters.length, copy.state.offer.noRoom, copy.state.offer.characters[0].name], [199, 6, "C204"]);
+	await copy.take();
+	assert.equal((await names()).length, 200);
+	assert.equal(copy.state.offer, null);
 });

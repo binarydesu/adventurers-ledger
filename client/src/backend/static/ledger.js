@@ -3,7 +3,7 @@
 // tests can run it with a database in memory.
 import {followNpc, sidekicksIn} from "../../../../server/sidekicks.js";
 import {registerApi} from "../../../../server/api.js";
-import {checkCharacterRoom} from "../../../../server/character-limit.js";
+import {MAX_CHARACTERS, checkCharacterRoom} from "../../../../server/character-limit.js";
 import {HttpError, RateLimiter, Router} from "../../../../server/http.js";
 import {DataService} from "../../../../server/datasvc.js";
 import {isId} from "../../../../server/store.js";
@@ -260,21 +260,29 @@ export class Ledger {
 		return {doc, old, state: !old ? "added" : old.updatedAt >= updatedAt ? "kept" : "updated"};
 	}
 
-	/** What `restore` would do with these characters: the ones that are new or newer, and the number of the damaged ones. */
+	/**
+	 * What `restore` would do with these characters: the ones that are new or newer, each with its place `at` in the list.
+	 * `damaged` and `noRoom` count the ones that a restore cannot take. A list with one character twice gives the newest.
+	 */
 	previewRestore (characters) {
 		return this.step(() => {
 			if (!Array.isArray(characters)) throw new HttpError(400, "invalid", "This is not a list of characters");
 			const found = new Map();
 			let damaged = 0;
-			for (const c of characters) {
+			for (const [at, c] of characters.entries()) {
+				// The character of a player at the table. It belongs to the browser of the player.
+				if (isId(c?.id) && (this.store.characters.get(c.id)?.ownerId ?? LOCAL_USER) !== LOCAL_USER) continue;
 				try {
-					const {doc, old, state} = this.#characterOfFile(c);
-					if (state !== "kept") found.set(doc.id, {id: doc.id, name: doc.data.name, updatedAt: doc.updatedAt, here: old?.updatedAt || null});
+					const {doc: {id, updatedAt, data}, old, state} = this.#characterOfFile(c);
+					if (state !== "kept" && !(found.get(id)?.updatedAt >= updatedAt)) found.set(id, {id, at, name: data.name, updatedAt, here: old?.updatedAt || null});
 				} catch {
 					damaged++;
 				}
 			}
-			return {characters: [...found.values()], damaged};
+			const all = [...found.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+			let room = MAX_CHARACTERS - this.store.characters.all().filter(c => c.ownerId === LOCAL_USER).length;
+			const fits = all.filter(c => c.here || room-- > 0);
+			return {characters: fits, damaged, noRoom: all.length - fits.length};
 		});
 	}
 

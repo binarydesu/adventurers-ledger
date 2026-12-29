@@ -2885,12 +2885,23 @@ test("party treasury: the DM adds coins and loot, and a character claims them", 
 	await row.getByRole("button", {name: "Claim", exact: true}).click();
 	await expect(row).toHaveCount(0);
 	await expect(treasury.locator(".treasury__line", {hasText: "took 1 x Silver chalice"})).toBeVisible();
+	// A pack from the treasury comes as single items.
+	await treasury.getByRole("textbox", {name: "Item", exact: true}).fill("Test Pack");
+	await treasury.locator(".treasury__matches").getByRole("button", {name: "Test Pack", exact: true}).click();
+	await treasury.getByRole("button", {name: "Add loot"}).click();
+	const pack = treasury.locator("tr", {hasText: "Test Pack"});
+	const unpacked = page.waitForResponse(r => r.request().method() === "PATCH" && r.url().includes("/api/characters/") && r.ok());
+	await pack.getByRole("button", {name: "Claim", exact: true}).click();
+	await unpacked;
+	await expect(pack).toHaveCount(0);
 	await expect(treasury.locator(".treasury__line", {hasText: "took 20 gp"})).toBeVisible();
 	// The claim reached the character document.
 	await page.goto("/#/");
 	await page.locator(".card", {hasText: "Ser Test"}).click();
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await expect(page.locator("tr", {hasText: "Silver chalice"})).toBeVisible();
+	await expect(page.locator("tr", {hasText: "Ten feet of string"})).toBeVisible();
+	await expect(page.getByRole("button", {name: "Unpack Test Pack"})).toHaveCount(0);
 	// A quick build may start with some gold: the 20 gp from the claim are on top of it.
 	const gp = Number(await page.locator("label", {hasText: "GP"}).locator("input").inputValue());
 	expect(gp).toBeGreaterThanOrEqual(20);

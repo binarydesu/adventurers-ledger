@@ -1,11 +1,11 @@
 // Packs and bundles: items that the data says hold other items ("packContents"), such as the Explorer's Pack or
 // Arrows (20). Unpacking replaces one of them with its contents, each as an entry of its own. New equipment comes unpacked.
+// Only a pack from the shop stays whole, as the thing that the player paid for. The sheet has a button that unpacks it.
 // The data is untrusted, so every field is checked.
 import {capital, parseUid} from "../util.js";
 import {getAnyItem} from "./data-index.js";
-import {itemTypeCode, resolveItem} from "./items.js";
+import {resolveItem} from "./items.js";
 import {isContainerItem, removeEntries} from "./bags.js";
-import {AMMO_TYPES} from "./consumables.js";
 import {spentCharges} from "./counters.js";
 import {newItemId} from "./item-id.js";
 
@@ -16,10 +16,11 @@ export const MAX_ENTRIES = 500;
 
 /**
  * What a pack holds: {ref, qty} for an item of the data, {name, qty} for the rest. null for an item that does not
- * unpack. A magic item such as a deck of cards lists what it is made of, but nobody unpacks it.
+ * unpack. A magic item such as a deck of cards lists what it is made of, but nobody unpacks it. The data marks a bag of
+ * 1,000 ball bearings and the like: it is one thing too.
  */
 export function packParts (idx, item) {
-	if (!Array.isArray(item?.packContents) || (item.rarity && item.rarity !== "none")) return null;
+	if (!Array.isArray(item?.packContents) || item.atomicPackContents || (item.rarity && item.rarity !== "none")) return null;
 	const parts = [];
 	for (const raw of item.packContents.slice(0, MAX_PARTS)) {
 		const qty = Number.isInteger(raw?.quantity) && raw.quantity > 0 ? Math.min(raw.quantity, MAX_QTY) : 1;
@@ -82,8 +83,32 @@ export function unpackEntry (char, idx, entryId, makeId = newItemId) {
 	return out;
 }
 
-/** Whether new equipment comes unpacked: a pack with several things, or a bundle of ammunition. A bag of 1,000 ball bearings stays one thing. */
-const comesUnpacked = (item, parts) => parts.length > 1 || AMMO_TYPES.has(itemTypeCode(item));
+/**
+ * The character with up to `count` packs of a new entry unpacked. When there is no room for the contents, the pack stays
+ * whole. The same `char` when nothing unpacks.
+ */
+export function unpackSome (char, idx, entryId, count, {room = MAX_ENTRIES, makeId = newItemId} = {}) {
+	for (let n = Math.min(count, 100); n > 0; n--) {
+		const next = unpackEntry(char, idx, entryId, makeId);
+		if (!next || next.inventory.length > room) break;
+		char = next;
+	}
+	return char;
+}
+
+/**
+ * After a claim from the treasury: `before` and `after` are the character before and after it. The packs that came are
+ * unpacked, and the ones that were there stay. A pack with a name of its own stays whole. The same `after` when no pack came.
+ */
+export function unpackClaimed (before, after, idx) {
+	const had = new Map((before.inventory || []).map(e => [e.id, e.qty ?? 1]));
+	let char = after;
+	for (const e of after.inventory || []) if (e.ref && !e.name) char = unpackSome(char, idx, e.id, (e.qty ?? 1) - (had.get(e.id) || 0));
+	return char;
+}
+
+/** Whether an entry of the treasury is a pack, or a bag with one. */
+export const hasPack = (idx, entry) => [entry, ...(entry.contents || [])].some(e => e.key && packParts(idx, getAnyItem(idx, e.key)));
 
 /**
  * The entries that come new into an inventory, with their packs unpacked. The contents join only each other, never what
@@ -91,15 +116,6 @@ const comesUnpacked = (item, parts) => parts.length > 1 || AMMO_TYPES.has(itemTy
  */
 export function unpackNew (entries, idx, room = MAX_ENTRIES, makeId = newItemId) {
 	let char = {inventory: entries};
-	for (const {id, qty} of entries) {
-		const item = resolveItem(idx, char.inventory.find(e => e.id === id));
-		const parts = packParts(idx, item);
-		if (!parts || !comesUnpacked(item, parts)) continue;
-		for (let n = Math.min(qty ?? 1, 100); n > 0; n--) {
-			const next = unpackEntry(char, idx, id, makeId);
-			if (!next || next.inventory.length > room) break;
-			char = next;
-		}
-	}
+	for (const {id, qty} of entries) char = unpackSome(char, idx, id, qty ?? 1, {room, makeId});
 	return char.inventory;
 }

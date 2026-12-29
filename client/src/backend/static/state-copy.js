@@ -6,19 +6,19 @@ export const COPY_KEY = "adventurers-ledger";
 export class StateCopy {
 	/**
 	 * `site()` gives the storage of the site (`StorageUtil`) or null. `request(path, {method, body})` is the API.
-	 * `last` = {get, set} keeps the mark of the last copy from this browser. `onState(patch)` gets the changes of `state`.
+	 * `lastMark` = {get, set} keeps the mark of the last copy from this browser. `onChange()` runs after each change of `state`.
 	 */
-	constructor ({site, request, last, onState = () => {}}) {
-		Object.assign(this, {site, request, last, onState});
-		// offer: {characters: [{id, name, updatedAt, here}], damaged: number, pictures: boolean}, what the copy has and this browser does not.
+	constructor ({site, request, lastMark, onChange = () => {}}) {
+		Object.assign(this, {site, request, lastMark, onChange});
+		// offer: what the copy has and this browser does not: {characters: [{id, name, updatedAt, here}], damaged, noRoom, pictures}.
 		// trouble: null, "pictures" (the copy has no pictures, because they did not fit) or "write" (no new copy).
 		this.state = {offer: null, trouble: null};
-		this.offered = [];
+		this.offered = null; // {copy, characters}: what the user says yes or no to, also when the copy changes in the meantime
 	}
 
 	#change (patch) {
 		this.state = {...this.state, ...patch};
-		this.onState(this.state);
+		this.onChange();
 	}
 
 	/** Write a new copy. When the old one has something for the user, it stays, and there is an offer. */
@@ -27,25 +27,25 @@ export class StateCopy {
 		if (!site) return;
 		const copy = await site.pGet(COPY_KEY);
 		const offer = copy && !await this.#isOwn(copy) ? await this.#compare(copy) : null;
-		if (offer) this.#change({offer});
-		else await this.#write(site, Boolean(copy));
+		if (!offer) return this.#write(site, Boolean(copy));
+		// Until the answer, this copy is no copy of this browser, whatever the user makes here.
+		this.lastMark.set(null);
+		this.#change({offer});
 	}
 
 	/** The last copy of this browser has nothing new: what is only in it was deleted here. This does not count after the database got lost. */
 	async #isOwn (copy) {
-		if (!copy.mark || copy.mark !== this.last.get()) return false;
+		if (!copy.mark || copy.mark !== this.lastMark.get()) return false;
 		const [{characters}, trash] = await Promise.all([this.request("/api/characters"), this.request("/api/trash")]);
 		return characters.length > 0 || trash.characters.length > 0;
 	}
 
 	async #compare (copy) {
 		const isList = Array.isArray(copy.characters);
-		const {characters, damaged} = isList ? await this.request("/api/local/restore/preview", {method: "POST", body: {characters: copy.characters}}) : {characters: [], damaged: 1};
-		if (!characters.length && !damaged) return null;
-		const ids = new Set(characters.map(c => c.id));
-		// What the user says yes to, also when the copy changes in the meantime.
-		this.offered = isList ? copy.characters.filter(c => ids.has(c?.id)) : [];
-		return {characters, damaged, pictures: copy.pictures !== false};
+		const {characters, damaged, noRoom} = isList ? await this.request("/api/local/restore/preview", {method: "POST", body: {characters: copy.characters}}) : {characters: [], damaged: 1, noRoom: 0};
+		if (!characters.length && !damaged && !noRoom) return null;
+		this.offered = {copy, characters: characters.map(c => copy.characters[c.at])};
+		return {characters, damaged, noRoom, pictures: copy.pictures !== false};
 	}
 
 	async #write (site, replace) {
@@ -59,20 +59,20 @@ export class StateCopy {
 					trouble = "pictures";
 					await save(characters.map(c => ({...c, data: {...c.data, portrait: null}})), false);
 				});
-				this.last.set(mark);
+				this.lastMark.set(mark);
 			} catch (e) {
 				console.warn(e);
 				trouble = "write";
 			}
 			this.#change({trouble});
 		}
-		this.offered = [];
+		this.offered = null;
 		this.#change({offer: null});
 	}
 
 	/** The user takes the offered characters. */
 	async take () {
-		let characters = this.offered;
+		let {characters} = this.offered;
 		if (!this.state.offer.pictures) {
 			// A copy without pictures must not delete the ones that are here.
 			const here = new Map((await this.request("/api/local/backup")).characters.map(c => [c.id, c.data.portrait]));
@@ -83,8 +83,13 @@ export class StateCopy {
 		return result;
 	}
 
-	/** The user keeps only what is here. */
+	/** The user keeps only what is here. When another file came in the meantime, its characters are the next offer. */
 	async drop () {
-		await this.#write(await this.site(), true);
+		const site = await this.site();
+		const same = JSON.stringify(await site.pGet(COPY_KEY)) === JSON.stringify(this.offered?.copy);
+		if (same) return this.#write(site, true);
+		this.offered = null;
+		this.#change({offer: null});
+		await this.sync();
 	}
 }

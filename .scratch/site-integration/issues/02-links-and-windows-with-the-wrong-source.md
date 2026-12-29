@@ -36,3 +36,8 @@ None of them finds its item with "PHB", and 206 find it with "DMG". This is a fa
 - An `item` tag without a source opens the window of the magic item.
 - A test with real data compares the address of each tag with the rules of 5etools for the default source and the hash.
 - The Foundry export has the same addresses.
+
+## Comments
+
+2026-12-29: In 5etools 2.42.1, each item of the starting equipment names its source, so "PHB" stays there
+as the reserve for homebrew. The parts of a pack and the ammunition of a weapon take the source of their item.

@@ -417,10 +417,12 @@ export default {
 	"state.newer": "{name}: newer. Last change: {time}, here: {here}.",
 	"state.noPictures": "The state file has no pictures of the characters. A picture that is here stays.",
 	"state.damaged": "Damaged characters in the state file: {n}. The Ledger does not use them.",
+	"state.noRoom": "Characters without room here: {n}. Delete some characters, and load the state file again.",
+	"state.waits": "Until your answer, the state file of this site does not get your changes.",
 	"state.take": "Take these characters",
 	"state.drop": "Keep only what is here",
 	"state.site": "In the state file of this site",
-	"state.siteText": "\"Save State to File\" in the menu of this site has your characters too, but not your parties, your NPCs and your roll tables. \"{button}\" on the page \"Roster\" has all of them. After \"Load State from File\", the page \"Roster\" asks you before it takes characters from the file.",
+	"state.siteText": "\"Save State to File\" in the menu of this site also has your characters. It has no parties, NPCs and roll tables. \"{button}\" has everything.",
 	"state.trouble.pictures": "The pictures of the characters did not fit into the state file of this site.",
 	"state.trouble.write": "The state file of this site does not have the last changes of your characters, because the browser did not store them.",
 

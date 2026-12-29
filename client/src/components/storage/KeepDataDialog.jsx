@@ -5,9 +5,8 @@ import {useApp} from "../../lib/app.jsx";
 import {HOSTED, IN_SITE} from "../../lib/edition.js";
 import {useT} from "../../i18n/index.js";
 import {askToKeep, canUseFolder, chooseFolder, install, isTouch, isWebKit, resumeFolder, stopFolder, useKeepData} from "../../lib/keep-data.js";
+import {showTime} from "../../lib/show-time.js";
 import {useStateCopy} from "../../lib/state-copy.js";
-
-const showTime = at => new Date(at).toLocaleString([], {dateStyle: "medium", timeStyle: "short"});
 
 export function KeepDataDialog ({onClose}) {
 	const t = useT();

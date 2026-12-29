@@ -3,11 +3,11 @@ import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {packParts, unpackEntry, unpackNew} from "../../shared/engine/packs.js";
+import {hasPack, packParts, unpackClaimed, unpackEntry, unpackNew} from "../../shared/engine/packs.js";
 import {repairItemRefs, replaceStartingEquipment} from "../../shared/engine/equipment.js";
 import {editEntry, ownEntry, parseWeightText} from "../../shared/engine/own-items.js";
 import {buy} from "../../shared/engine/shop.js";
-import {creditItem, takeFromCharacter} from "../../shared/treasury.js";
+import {creditEntry, creditItem, takeFromCharacter} from "../../shared/treasury.js";
 import {exportFoundryActor} from "../../shared/foundry/export.js";
 import {importFoundryActor} from "../../shared/foundry/import.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
@@ -19,6 +19,7 @@ before(async () => {
 	const pack = (name, packContents, extra = {}) => idx.items.set(`${name.toLowerCase()}|tst`, {name, source: "TST", type: "G|TST", rarity: "none", weight: 12, packContents, ...extra});
 	pack("Test Pack", ["test backpack|tst", {item: "dagger|tst", quantity: 3}, {special: "ten feet of string"}, "no such thing|tst"]);
 	pack("Test Bundle", [{item: "dagger|tst", quantity: 20}]);
+	pack("Test Marbles", [{item: "dagger|tst", quantity: 1000}], {atomicPackContents: true});
 	pack("Test Deck", ["dagger|tst"], {rarity: "legendary"});
 	pack("Test Quiver Load", [{item: "dagger|tst", quantity: 20}], {type: "A|TST"});
 });
@@ -51,14 +52,37 @@ test("the contents of a pack come one by one, where the pack was, and its contai
 	assert.deepEqual(places(inside.inventory).map(r => r[2]), ["", "", "b", "b", "b"]);
 });
 
-test("new equipment comes unpacked: packs and ammunition, but no other bundle", () => {
+test("new equipment comes unpacked: packs and bundles, but not a bag that the data marks as one thing", () => {
 	n = 0;
 	const fresh = ref => unpackNew([{id: "p", ref, qty: 1}], idx, 500, makeId).map(e => [e.ref || e.custom.name, e.qty]);
 	assert.deepEqual(fresh("test pack|tst"), [["test backpack|tst", 1], ["dagger|tst", 3], ["Ten feet of string", 1], ["No such thing", 1]]);
 	assert.deepEqual(fresh("test quiver load|tst"), [["dagger|tst", 20]]);
-	assert.deepEqual(fresh("test bundle|tst"), [["test bundle|tst", 1]]);
+	assert.deepEqual(fresh("test bundle|tst"), [["dagger|tst", 20]]);
+	assert.deepEqual(fresh("test marbles|tst"), [["test marbles|tst", 1]]);
+	assert.equal(evaluate(hero([{id: "m", ref: "test marbles|tst", qty: 1}]), idx).sheet.inventory[0].packSize, 0);
 	assert.deepEqual(unpackNew([{id: "p", ref: "test pack|tst", qty: 1}], idx, 3, makeId).map(e => e.id), ["p"], "no room for the contents");
 	assert.deepEqual(unpackNew([{id: "p", ref: "test pack|tst", qty: 2}], idx, 500, makeId).filter(e => e.ref === "dagger|tst").map(e => e.qty), [6]);
+});
+
+test("a claimed pack comes unpacked, and the packs that were there stay whole", () => {
+	const whole = char => char.inventory.filter(e => e.ref === "test pack|tst").map(e => [e.id, e.qty]);
+	const pack = {name: "Test Pack", key: "test pack|tst", qty: 2, note: null};
+	const claim = (before, entry) => unpackClaimed(before, creditEntry(before, entry, entry.qty, makeId), idx);
+	// The claim joins the loose stack. The pack in the bag and the one with a name are not touched.
+	const before = hero([{id: "loose", ref: "test pack|tst", qty: 1}, {id: "bag", ref: "test backpack|tst", qty: 1}, {id: "inside", ref: "test pack|tst", qty: 1, container: "bag"}, {id: "named", ref: "test pack|tst", qty: 1, name: "Mine"}]);
+	const after = claim(before, pack);
+	assert.deepEqual(whole(after), [["loose", 1], ["inside", 1], ["named", 1]]);
+	assert.equal(after.inventory.find(e => e.custom?.name === "Ten feet of string").qty ?? 1, 1);
+	assert.equal(after.inventory.filter(e => e.ref === "dagger|tst").reduce((sum, e) => sum + e.qty, 0), 6);
+	validateCharacter(after);
+	// A pack in a claimed bag.
+	const sack = {name: "Sack", qty: 1, note: null, contents: [{...pack, qty: 1}]};
+	const taken = claim(hero([]), sack);
+	assert.deepEqual(whole(taken), []);
+	assert.ok(taken.inventory.some(e => e.ref === "dagger|tst" && e.container));
+	assert.deepEqual([pack, sack, {name: "Rock", qty: 1}, {name: "Dagger", key: "dagger|tst", qty: 1}].map(e => hasPack(idx, e)), [true, true, false, false]);
+	const same = hero([{id: "a", ref: "test pack|tst", qty: 1}]);
+	assert.equal(unpackClaimed(same, same, idx), same);
 });
 
 test("starting equipment: a pack comes as single items, a free text has a capital letter, and a second time replaces all of it", () => {

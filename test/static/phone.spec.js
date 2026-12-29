@@ -16,6 +16,13 @@ for (const width of WIDTHS) {
 		await expect(page.getByRole("dialog").getByRole("heading", {level: 4})).toHaveText(["In this browser", "Save automatically to a folder", "In the state file of this site"]);
 		await check("keep the characters safe");
 		await page.keyboard.press("Escape");
+		// The question after "Load State from File", with a long name. The answer leaves the page as it was.
+		await page.evaluate(() => StorageUtil.pSet("adventurers-ledger", {pictures: false, characters: [{id: "phone0000001", updatedAt: "2026-02-01", data: {name: "Bartholomew-Maximilian von und zu Hohenstauffenberg-Lichtenfels"}, summary: {}}, 5]}));
+		await page.reload();
+		await expect(page.getByTestId("state-offer")).toBeVisible();
+		await check("characters from the state file");
+		await page.getByRole("button", {name: "Keep only what is here"}).click();
+		await expect(page.getByTestId("state-offer")).toHaveCount(0);
 		await walkPages(page, check, "/ledger.html", {tools: false});
 		await done();
 	});
