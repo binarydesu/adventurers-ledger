@@ -5,16 +5,19 @@
 
 import {featCategoryName} from "../prerequisite.js";
 import {
-	ABILITIES, abilityMod, displayName, entKey, parseUid, plainName, profBonus, progressionAt, slug, stripTags,
+	ABILITIES, abilityMod, displayName, entKey, parseUid, plainName, progressionAt, slug, stripTags,
 	summarizeEntries,
 } from "../util.js";
-import {abilitySpec, describeAbilityAlt, onlyAbilityValue, validateAbilityValue, validateAsiValue} from "./ability-increases.js";
+import {abilitySpec, describeAbilityAlt, onlyAbilityValue} from "./ability-increases.js";
 import {isBag} from "./bags.js";
 import {slotLevelOf, unarmoredMovement} from "./class-table.js";
 import {exhaustionLoss, FEATURE_PROFICIENCIES, FLAT_EFFECTS, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
 import {
-	classKey, featureRef, flexibleAbility, getAnyItem, getClassFeature, getEntity, getSubclassFeature, subclassKey,
+	classKey, featureRef, flexibleAbility, getAnyItem, getClassFeature, getSubclassFeature, subclassKey,
 } from "./data-index.js";
+import {DecisionList} from "./collect/decision-list.js";
+import {Notes} from "./collect/notes.js";
+import {rulesOf} from "./collect/rules.js";
 import {pickExpertise} from "./expertise.js";
 import {boundByState, collectOptionBlocks, collectRefs, stateOf, strongerState} from "./feature-refs.js";
 import {readFilter} from "./filters.js";
@@ -22,9 +25,7 @@ import {gainKey, givesGain} from "./gains.js";
 import {averageHp} from "./hit-points.js";
 import {isWeapon, itemActive, itemLabel, meleeOnlyMastery, resolveItem, toolOptionItems} from "./items.js";
 import {modeId, modeOptions, modeParts, modeRule, pickedMode} from "./modes.js";
-import {
-	baseScore, MAX_SCORE, MIN_SCORE, moreAbilities, openAbilities, pointBudget, pointsSpent, RAISED_BY_LEVELS, scoresFit,
-} from "./more-abilities.js";
+import {baseScore, MAX_SCORE, MIN_SCORE, openAbilities, pointBudget, pointsSpent, scoresFit} from "./more-abilities.js";
 import {meetsRequirement, multiclassRequirement} from "./multiclass.js";
 import {clampInt, dataNumber, sum} from "./numbers.js";
 import {optionTimes, pickId, pickName} from "./option-picks.js";
@@ -34,8 +35,7 @@ import {featLevel, isEpicBoon, prereqMetBySheet} from "./prerequisites.js";
 import {describeProfObject} from "./proficiency-words.js";
 import {activeEffects, conditionRules, effectValues} from "./roll-mods.js";
 import {buildSheet} from "./sheet/sheet.js";
-import {skillsOf} from "./skills.js";
-import {backgroundFits, fitsRuleset, has2024Print, makeSourceFilter, spellFitsRuleset} from "./sources.js";
+import {fitsRuleset, spellFitsRuleset} from "./sources.js";
 import {settleVariant, speciesTraits, speciesVariants, traitOptions, variantOfOptions, withoutVariantOptions} from "./species.js";
 import {activeSpellEffects} from "./spell-effects.js";
 import {allowsSlots, grantUsage, itemSpellNumbers, parseAttachedSpells, spellBlockLabel} from "./spell-list.js";
@@ -95,12 +95,6 @@ const SPEED_KINDS = new Set(["walk", "burrow", "climb", "fly", "swim"]);
 const LIST_ABILITY = new Map([["wizard", "int"], ["cleric", "wis"], ["druid", "wis"], ["bard", "cha"], ["sorcerer", "cha"], ["warlock", "cha"]]);
 const FOR_A_TIME = /\b(while|until|as a reaction|bonus action|for (the next )?(\d+|one|a) (minute|hour|round|turn)s?)\b/i;
 
-/** An option with `was` also takes the answers with its older names. */
-function currentName (options) {
-	const names = new Map((options || []).flatMap(o => (o.was || []).map(w => [String(w), String(o.value)])));
-	return v => names.get(v) ?? v;
-}
-
 /** The number of free uses of a spell in the data: "2" or "2e", or what it comes from: "pb" or an ability, such as "cha". */
 function useCount (text) {
 	const by = lc(text).replace(/e$/, "");
@@ -112,12 +106,12 @@ export class Evaluation {
 		this.char = char || {};
 		this.idx = idx;
 		this.opts = opts;
-		this.ruleset = this.char.ruleset === "2014" ? "2014" : "2024";
-		this.allowSource = makeSourceFilter(opts.sourcePolicy || this.char.sourcePolicy);
-		this.choices = [];
-		this.pools = [];
+		this.rules = rulesOf(this.char, idx, opts);
+		const {ruleset, variants, skills, moreAbilities, abilities, freeAbilities, totalLevel, pb} = this.rules;
+		Object.assign(this, {ruleset, variants, skills, more: moreAbilities, abilities, freeAbilities, totalLevel, pb});
+		this.notes = new Notes();
+		this.decisions = new DecisionList(this.rules, this.notes);
 		this.features = [];
-		this.warnings = [];
 		this.abilityParts = [];
 		this.featQueue = [];
 		this.openFeats = [];
@@ -125,11 +119,6 @@ export class Evaluation {
 		this.listSpells = new Map();
 		this.prof = {skills: new Map(), saves: new Set(), armor: new Set(), weapons: new Set(), weaponNames: new Set(), weaponFilters: [], tools: new Set(), languages: new Set()};
 		this.gained = new Map(); // "language:elvish" -> [{id, origin}], see gain
-		this.variants = opts.sourcePolicy?.variants || {}; // of the party, see shared/variants.js
-		this.skills = skillsOf(this.char, idx?.skills, this.variants.skills);
-		this.more = moreAbilities(this.variants); // Honor and Sanity
-		this.abilities = [...ABILITIES, ...this.more];
-		this.freeAbilities = this.abilities.filter(ab => ABILITIES.includes(ab) || RAISED_BY_LEVELS.includes(ab)); // where "an ability of your choice" can go
 		this.resist = new Set();
 		this.immune = new Set();
 		this.conditionImmune = new Set();
@@ -158,103 +147,10 @@ export class Evaluation {
 		this.activeEffects = [...own, ...this.spellEffects];
 		this.conditionRules = conditionRules(this.char.state, this.ruleset, key => this.idx.conditions?.get(key)?.name || displayName(String(key).split("|")[0]));
 		this.hpLevelRolls = [];
-		this.totalLevel = Math.max(0, (this.char.levels || []).length);
-		this.pb = profBonus(Math.max(1, this.totalLevel));
 	}
 
 	// ---------------------------------------------------------------------------------------------
 	// Choice helpers
-
-	stored (id) {
-		return this.char.choices?.[id];
-	}
-
-	/**
-	 * Register a choice and return its validated value (or null when unset/invalid).
-	 * def: {id, type, labelKey, params?, origin, count?, options?, spec?, fallback?, fixed?}. The fallback counts while nothing
-	 * is stored. `fixed` is the only possible answer: it counts in any case. `given` are options that every character has,
-	 * so they are never an answer.
-	 */
-	choose (def) {
-		const {fallback, ...shown} = def;
-		const raw = def.fixed ?? this.stored(def.id) ?? fallback;
-		let value = null;
-		let missing = true;
-		const optionValues = def.options ? new Set(def.options.map(o => String(o.value))) : null;
-		// Stored values come from documents: only strings and numbers are valid option values.
-		const prim = v => (typeof v === "string" || (typeof v === "number" && Number.isFinite(v)) ? String(v) : null);
-		switch (def.type) {
-			case "pick": {
-				const count = def.count ?? 1;
-				const now = currentName(def.options);
-				const given = def.given || [];
-				const arr = Array.isArray(raw) ? [...new Set(raw.map(prim).map(now))].filter(v => v != null && optionValues.has(v) && !given.includes(v)).slice(0, count) : [];
-				value = arr;
-				missing = arr.length < Math.min(count, def.options.length - given.length);
-				break;
-			}
-			case "alt":
-			case "entity": {
-				const v = prim(raw);
-				if (v != null && optionValues.has(v)) {
-					value = def.type === "alt" ? Number(v) : v;
-					missing = false;
-				}
-				break;
-			}
-			case "ability": {
-				const res = validateAbilityValue(def.spec, raw);
-				value = res.value;
-				missing = !res.complete;
-				break;
-			}
-			case "asi": {
-				const res = validateAsiValue(raw, optionValues, this.freeAbilities);
-				value = res.value;
-				missing = !res.complete;
-				break;
-			}
-			default:
-				break;
-		}
-		if (def.optional) missing = false;
-		// A decision without any valid option can never be completed: report it instead of keeping it open.
-		if (def.options && !def.options.length && ["pick", "alt", "entity"].includes(def.type) && !def.optional) {
-			missing = false;
-			this.warn("warn.noOptions", {id: def.id});
-		}
-		this.choices.push({...shown, value, missing});
-		return value;
-	}
-
-	warn (key, params) {
-		this.warnings.push({key, params});
-	}
-
-	/** What the data check found in an entry that the character has: the app could not read or apply it. */
-	noteData (ent) {
-		for (const {code, field, value} of ent?._check || []) {
-			// A spell without an entry has its own warning, with the feature that gives it.
-			if (code !== "ref" || field !== "additionalSpells") this.dataNote(ent.name, code, field, value);
-		}
-	}
-
-	dataNote (name, code, field, value = "") {
-		const same = w => w.key === "warn.data" && w.params.name === name && w.params.code === code && w.params.field === field && w.params.value === value;
-		if (!this.warnings.some(same)) this.warn("warn.data", {name, code, field, value});
-	}
-
-	/** Ruleset fit per entity kind (explicit `edition`, else the edition of the entity's source). */
-	fits (ent, kind) {
-		if (!ent) return false;
-		if (ent.edition === "one") return this.ruleset === "2024";
-		if (ent.edition === "classic") return this.ruleset === "2014";
-		const srcEd = this.idx.sourceById.get(lc(ent.source))?.edition;
-		if (kind === "feat") return this.ruleset === "2024" ? Boolean(ent.category) || srcEd === "2024" : srcEd !== "2024";
-		if (kind === "background") return backgroundFits(this.idx, ent, this.ruleset);
-		if (kind === "optionalfeature") return this.ruleset === "2024" ? !has2024Print(this.idx, ent, kind) : srcEd !== "2024";
-		return fitsRuleset(ent, this.ruleset, uid => getEntity(this.idx, kind, parseUid(uid).key));
-	}
 
 	/**
 	 * The feature behind a reference inside the text of another feature, where nothing else lists it. Optional class
@@ -266,13 +162,13 @@ export class Evaluation {
 		const found = bySubclass ? getSubclassFeature(this.idx, uid) : getClassFeature(this.idx, uid);
 		if (!found || found.isClassFeatureVariant) return null;
 		if (parent.classKey && Number(uid.split("|")[bySubclass ? 5 : 3]) > (this.classLevels.get(parent.classKey) || 0)) return null;
-		if (lc(found.source) !== lc(parent.source) && !this.allowSource(found.source)) return null;
+		if (lc(found.source) !== lc(parent.source) && !this.rules.allowsSource(found.source)) return null;
 		return this.features.some(f => !f.nested && lc(f.name) === lc(found.name) && lc(f.source) === lc(found.source)) ? null : found;
 	}
 
 	addFeature (ent, origin, extra = {}) {
 		if (!ent) return null;
-		this.noteData(ent);
+		this.notes.addChecked(ent);
 		const feature = {name: ent.name, source: ent.source, origin, entries: ent.entries || [], ...(ent.className && ent.level ? {ref: featureRef(ent)} : {}), ...extra};
 		this.features.push(feature);
 		return feature;
@@ -355,7 +251,7 @@ export class Evaluation {
 	nextPick (of, key) {
 		const pick = (this.optionPicks.get(key) || 0) + 1;
 		if (pick > optionTimes(of)) {
-			this.dataNote(of.name, "twice", "featureType");
+			this.notes.addData(of.name, "twice", "featureType");
 			return 0;
 		}
 		this.optionPicks.set(key, pick);
@@ -382,7 +278,7 @@ export class Evaluation {
 
 	/** No Pool offers an option that the character has from another one, except where its text allows one more pick. */
 	hideTakenOptions () {
-		for (const p of this.pools) {
+		for (const p of this.decisions.pools) {
 			if (p.kind !== "optionalfeature" || p.optional) continue;
 			p.options = p.options.filter(o => p.value.includes(o.value) || this.canTakeOption(o.entity.key));
 			if (p.suggested) p.suggested = p.suggested.filter(v => p.value.includes(v) || this.canTakeOption(v.split("*")[0]));
@@ -422,14 +318,14 @@ export class Evaluation {
 			const sp = this.idx.spells.get(o.value);
 			return !before.includes(sp) && (sp.level === 0 || classesOf(sp).some(c => lists.has(c)));
 		});
-		const picked = this.choose({id: `${idPrefix}:spells:known:_:0`, type: "pick", kind: "spell", count: 1, params: {count: 1}, labelKey: "choice.spell", origin, options});
+		const picked = this.decisions.choose({id: `${idPrefix}:spells:known:_:0`, type: "pick", kind: "spell", count: 1, params: {count: 1}, labelKey: "choice.spell", origin, options});
 		const sp = this.idx.spells.get(picked?.[0]);
 		if (!sp) return;
 		before.push(sp);
 		const classes = classesOf(sp);
 		const known = [...new Set(classes.map(c => LIST_ABILITY.get(c)).filter(Boolean))];
 		const abilities = known.length ? ["int", "wis", "cha"].filter(a => known.includes(a)) : ["int", "wis", "cha"];
-		const ability = abilities.length === 1 ? abilities[0] : this.choose({id: `${idPrefix}:spells:ability`, type: "pick", count: 1, params: {count: 1}, labelKey: "choice.spellAbility", withSpell: true, spells: [sp.name], origin, options: abilities.map(a => ({value: a, label: a.toUpperCase()}))})?.[0] || null;
+		const ability = abilities.length === 1 ? abilities[0] : this.decisions.choose({id: `${idPrefix}:spells:ability`, type: "pick", count: 1, params: {count: 1}, labelKey: "choice.spellAbility", withSpell: true, spells: [sp.name], origin, options: abilities.map(a => ({value: a, label: a.toUpperCase()}))})?.[0] || null;
 		const grant = {key: entKey(sp.name, sp.source), name: sp.name, source: sp.source, ability, origin, minLevel: "_"};
 		if (sp.level === 0) this.spellGrants.push({...grant, kind: "known", slots: false});
 		// One free use for each long rest. A character of a class with this spell also casts it with spell slots.
@@ -442,7 +338,7 @@ export class Evaluation {
 		if (!given.length) return ent;
 		const sentences = stripTags(JSON.stringify(ent.entries || [])).split(/(?<=[.!])\s|","|"\]/);
 		if (sentences.some(s => /\b(resist|immun)/i.test(s) && /\byou\b/i.test(s) && !FOR_A_TIME.test(s))) return ent;
-		for (const f of given) this.dataNote(ent.name, "time", f);
+		for (const f of given) this.notes.addData(ent.name, "time", f);
 		return {...ent, resist: null, immune: null, conditionImmune: null};
 	}
 
@@ -470,7 +366,7 @@ export class Evaluation {
 		if (!Array.isArray(arr) || !arr.length) return;
 		let obj = arr[0];
 		if (arr.length > 1) {
-			const i = this.choose({id: `${idPrefix}:expertise:alt`, type: "alt", labelKey: "choice.expertise.alt", origin, options: arr.map((a, ix) => ({value: ix, label: describeProfObject(a) || "\u2014"}))});
+			const i = this.decisions.choose({id: `${idPrefix}:expertise:alt`, type: "alt", labelKey: "choice.expertise.alt", origin, options: arr.map((a, ix) => ({value: ix, label: describeProfObject(a) || "\u2014"}))});
 			if (i == null) return;
 			obj = arr[i];
 		}
@@ -550,7 +446,7 @@ export class Evaluation {
 		const byName = new Map();
 		for (const l of this.idx.languages.values()) {
 			if (!fitsRuleset(l, this.ruleset)) continue;
-			if (!this.allowSource(l.source)) continue;
+			if (!this.rules.allowsSource(l.source)) continue;
 			const group = this.idx.sourceById?.get(lc(l.source))?.group;
 			if (!explicit && !["core", "homebrew"].includes(group)) continue;
 			const name = lc(l.name);
@@ -587,12 +483,12 @@ export class Evaluation {
 	weaponFilterOptions (filterStr, id) {
 		const filter = readWeaponFilter(filterStr);
 		const cats = filter.categories;
-		const stored = new Set([].concat(this.stored(id) ?? []));
+		const stored = new Set([].concat(this.decisions.stored(id) ?? []));
 		const byName = new Map();
 		for (const w of this.idx.baseitems.values()) {
 			if (!isWeapon(w) || !w.weaponCategory) continue;
 			if (cats.length && !cats.includes(lc(w.weaponCategory))) continue;
-			if (!this.allowSource(w.source)) continue;
+			if (!this.rules.allowsSource(w.source)) continue;
 			const ed = this.idx.sourceById.get(lc(w.source))?.edition;
 			if (this.ruleset === "2014" ? ed === "2024" : false) continue;
 			const name = lc(w.name);
@@ -622,8 +518,8 @@ export class Evaluation {
 	 * Choice with too few other options has no marks, so the player can still answer it.
 	 */
 	markKnown () {
-		const place = new Map(this.choices.map((c, i) => [c.id, i]));
-		this.choices.forEach((c, i) => {
+		const place = new Map(this.decisions.choices.map((c, i) => [c.id, i]));
+		this.decisions.choices.forEach((c, i) => {
 			if (c.type !== "pick" || !givesGain(c)) return;
 			const elsewhere = new Map();
 			for (const {value} of c.options) {
@@ -658,7 +554,7 @@ export class Evaluation {
 		if (!Array.isArray(arr) || !arr.length) return;
 		let obj = arr[0];
 		if (arr.length > 1) {
-			const i = this.choose({id: `${idPrefix}:${kind}:alt`, type: "alt", labelKey: `choice.${kind}.alt`, origin, options: arr.map((a, ix) => ({value: ix, label: describeProfObject(a)}))});
+			const i = this.decisions.choose({id: `${idPrefix}:${kind}:alt`, type: "alt", labelKey: `choice.${kind}.alt`, origin, options: arr.map((a, ix) => ({value: ix, label: describeProfObject(a)}))});
 			if (i == null) return;
 			obj = arr[i];
 		}
@@ -671,7 +567,7 @@ export class Evaluation {
 		let n = 0;
 		const pick = (labelKey, count, options) => {
 			const id = `${idPrefix}:${kind}:${n++}`;
-			const val = this.choose({id, type: "pick", labelKey, params: {count}, count, options, origin});
+			const val = this.decisions.choose({id, type: "pick", labelKey, params: {count}, count, options, origin});
 			(val || []).forEach(v => this.grantProficiency(kind, v, {id, origin}));
 		};
 		for (const [k, v] of Object.entries(obj)) {
@@ -706,12 +602,12 @@ export class Evaluation {
 				// The variant of the party has no such skill. The player chooses among the ones in its place, or any other one.
 				const instead = this.skills.all(k);
 				const id = `${idPrefix}:skill:instead:${slug(k)}`;
-				(this.choose({id, type: "pick", labelKey: "choice.skills", params: {count: 1}, count: 1, options: this.skillOptions(instead.length ? instead : null), origin}) || []).forEach(v => this.grantProficiency(kind, v, {id, origin}));
+				(this.decisions.choose({id, type: "pick", labelKey: "choice.skills", params: {count: 1}, count: 1, options: this.skillOptions(instead.length ? instead : null), origin}) || []).forEach(v => this.grantProficiency(kind, v, {id, origin}));
 			} else if (v === true || typeof v === "number") {
 				const name = lc(k.split("|")[0]);
 				const instead = kind === "tool" ? this.skills.forTool(name) : swaps;
 				const id = `${idPrefix}:${kind}:swap:${slug(name)}`;
-				const [skill] = (instead.length && this.choose({id, type: "pick", labelKey: "choice.skillSwap", params: {name: displayName(name)}, count: 1, options: this.skillOptions(instead), optional: true, origin})) || [];
+				const [skill] = (instead.length && this.decisions.choose({id, type: "pick", labelKey: "choice.skillSwap", params: {name: displayName(name)}, count: 1, options: this.skillOptions(instead), optional: true, origin})) || [];
 				if (skill) this.grantProficiency("skill", skill, {id, origin});
 				else grant(k);
 			}
@@ -748,7 +644,7 @@ export class Evaluation {
 			}
 			const count = ch.count || 1;
 			const id = `${idPrefix}:stl:${i}`;
-			const val = this.choose({id, type: "pick", labelKey: "choice.skillToolLanguage", params: {count}, count, options, origin});
+			const val = this.decisions.choose({id, type: "pick", labelKey: "choice.skillToolLanguage", params: {count}, count, options, origin});
 			for (const v of val || []) {
 				const [kind, name] = v.split(/:(.+)/);
 				this.grantProficiency(kind, name, {id, origin});
@@ -766,7 +662,7 @@ export class Evaluation {
 		if (!Array.isArray(arr) || !arr.length) return;
 		let alt = arr[0];
 		if (arr.length > 1) {
-			const i = this.choose({id: `${idPrefix}:ability:alt`, type: "alt", labelKey: "choice.ability", origin, options: arr.map((a, ix) => ({value: ix, label: describeAbilityAlt(a)}))});
+			const i = this.decisions.choose({id: `${idPrefix}:ability:alt`, type: "alt", labelKey: "choice.ability", origin, options: arr.map((a, ix) => ({value: ix, label: describeAbilityAlt(a)}))});
 			if (i == null) return;
 			alt = arr[i];
 		}
@@ -776,7 +672,7 @@ export class Evaluation {
 		if (alt.choose) {
 			const spec = abilitySpec(alt.choose);
 			spec.from = this.withFree(spec.from);
-			const val = this.choose({id: `${idPrefix}:ability`, type: "ability", labelKey: "choice.ability", origin, spec, fixed: onlyAbilityValue(spec), params: {summary: describeAbilityAlt({choose: alt.choose})}});
+			const val = this.decisions.choose({id: `${idPrefix}:ability`, type: "ability", labelKey: "choice.ability", origin, spec, fixed: onlyAbilityValue(spec), params: {summary: describeAbilityAlt({choose: alt.choose})}});
 			if (val) for (const [ab, amt] of Object.entries(val)) this.abilityParts.push({ability: ab, amount: amt, origin, max: alt.max || alt.choose.max});
 		}
 	}
@@ -786,7 +682,7 @@ export class Evaluation {
 		arr.forEach((r, i) => {
 			if (typeof r === "string") target.add(lc(r));
 			else if (r?.choose?.from) {
-				const val = this.choose({id: `${idPrefix}:resist:${i}`, type: "pick", labelKey: "choice.resistance", count: r.choose.count || 1, params: {count: r.choose.count || 1}, origin, options: r.choose.from.map(x => ({value: lc(x), label: displayName(x)}))});
+				const val = this.decisions.choose({id: `${idPrefix}:resist:${i}`, type: "pick", labelKey: "choice.resistance", count: r.choose.count || 1, params: {count: r.choose.count || 1}, origin, options: r.choose.from.map(x => ({value: lc(x), label: displayName(x)}))});
 				(val || []).forEach(v => target.add(v));
 			}
 		});
@@ -829,9 +725,9 @@ export class Evaluation {
 		const out = [];
 		for (const f of this.idx.feats.values()) {
 			if (entKey(f.name, f.source) !== keep && featLevel(f) > level) continue;
-			if (!this.allowSource(f.source)) continue;
+			if (!this.rules.allowsSource(f.source)) continue;
 			if (f._versionOf) continue;
-			if (!this.fits(f, "feat")) continue;
+			if (!this.rules.fits(f, "feat")) continue;
 			if (categories && !categories.includes(f.category)) continue;
 			out.push({value: entKey(f.name, f.source), label: f.name, source: f.source, entity: {kind: "feat", key: entKey(f.name, f.source)}});
 		}
@@ -841,8 +737,8 @@ export class Evaluation {
 	chooseFeat ({id, categories, origin, level}) {
 		const names = [...new Set((categories || []).map(featCategoryName))].join(", ");
 		// Species and backgrounds grant their feats at level 1. A class grants them at the level that reaches the feature.
-		const options = this.featOptions(categories, origin?.charLevel ?? 1, this.stored(id));
-		const key = this.choose({id, type: "entity", kind: "feat", labelKey: categories ? "choice.featCategory" : "choice.feat", params: {categories: names}, origin, options, level});
+		const options = this.featOptions(categories, origin?.charLevel ?? 1, this.decisions.stored(id));
+		const key = this.decisions.choose({id, type: "entity", kind: "feat", labelKey: categories ? "choice.featCategory" : "choice.feat", params: {categories: names}, origin, options, level});
 		this.featQueue.push({key, originId: id, origin, level});
 		return key;
 	}
@@ -875,7 +771,7 @@ export class Evaluation {
 		const withSlots = allowsSlots(entries);
 		let block = arr[0];
 		if (arr.length > 1) {
-			const i = this.choose({id: `${idPrefix}:spells:alt`, type: "alt", labelKey: "choice.spellOption", origin, options: this.spellBlockOptions(arr)});
+			const i = this.decisions.choose({id: `${idPrefix}:spells:alt`, type: "alt", labelKey: "choice.spellOption", origin, options: this.spellBlockOptions(arr)});
 			if (i == null) return;
 			block = arr[i];
 		}
@@ -885,7 +781,7 @@ export class Evaluation {
 		if (typeof block.ability === "string" && block.ability !== "inherit") ability = block.ability;
 		else if (block.ability === "inherit") ability = inheritAbility || null;
 		else if (block.ability?.choose) {
-			const v = this.choose({id: abilityId, type: "pick", count: 1, params: {count: 1}, labelKey: "choice.spellAbility", origin, options: block.ability.choose.map(a => ({value: a, label: a.toUpperCase()}))});
+			const v = this.decisions.choose({id: abilityId, type: "pick", count: 1, params: {count: 1}, labelKey: "choice.spellAbility", origin, options: block.ability.choose.map(a => ({value: a, label: a.toUpperCase()}))});
 			ability = v?.[0] || null;
 		}
 		if (!ABILITIES.includes(ability)) ability = null;
@@ -918,7 +814,7 @@ export class Evaluation {
 					// Ritual Caster: the spells can only be cast as rituals, so they have no daily uses.
 					const ritualOnly = filter !== null && /components & miscellaneous=[^|]*ritual/i.test(filter);
 					const options = (from ? this.fixedListOptions(from) : this.spellChoiceOptions(filter)).filter(o => inReach(this.idx.spells.get(o.value)?.level));
-					const v = this.choose({id: `${idPrefix}:spells:${kind}:${lvlKey}:${i}`, type: "pick", kind: "spell", count, params: {count}, labelKey: "choice.spell", origin, options});
+					const v = this.decisions.choose({id: `${idPrefix}:spells:${kind}:${lvlKey}:${i}`, type: "pick", kind: "spell", count, params: {count}, labelKey: "choice.spell", origin, options});
 					for (const key of v || []) {
 						const s = this.idx.spells.get(key);
 						if (s) this.spellGrants.push({key, name: s.name, source: s.source, kind, uses: ritualOnly ? {ritual: true} : uses, useList, slots: slots && !ritualOnly, ability, origin, minLevel: lvlKey, alwaysPreparedClass});
@@ -961,7 +857,7 @@ export class Evaluation {
 			}
 		}
 		// The question for the ability names the spells that it is for.
-		const asked = this.choices.find(c => c.id === abilityId);
+		const asked = this.decisions.choices.find(c => c.id === abilityId);
 		if (asked) asked.spells = [...new Set(this.spellGrants.slice(firstGrant).filter(g => !g.viaAll).map(g => g.name))];
 	}
 
@@ -983,7 +879,7 @@ export class Evaluation {
 		const misc = filter.get("components & miscellaneous") || [];
 		const out = [];
 		for (const sp of this.idx.spells.values()) {
-			if (!this.allowSource(sp.source)) continue;
+			if (!this.rules.allowsSource(sp.source)) continue;
 			if (!this.spellFits(sp)) continue;
 			if (levels && !levels.includes(String(sp.level))) continue;
 			if (schools && !schools.includes(lc(sp.school))) continue;
@@ -1014,7 +910,7 @@ export class Evaluation {
 			if (typeof uid !== "string") continue;
 			const {name, key} = parseUid(uid, core);
 			const exact = this.idx.spells.get(key);
-			const sp = exact && this.allowSource(exact.source) ? exact : this.spellByName(name);
+			const sp = exact && this.rules.allowsSource(exact.source) ? exact : this.spellByName(name);
 			if (sp) found.set(entKey(sp.name, sp.source), sp);
 		}
 		return [...found].map(([key, sp]) => ({value: key, label: sp.name, source: sp.source, entity: {kind: "spell", key}})).sort((a, b) => a.label.localeCompare(b.label));
@@ -1042,7 +938,7 @@ export class Evaluation {
 		}
 		const blocked = Boolean(known?.blocked);
 		this.missingSpells.set(`${key}|${from.name}`, {key, name, source: known?.id || source, blocked, from, usage: [usage]});
-		this.warn(blocked ? "warn.blockedSpell" : "warn.unknownSpell", {spell: name, source: known?.id || source, from: from.name});
+		this.notes.add(blocked ? "warn.blockedSpell" : "warn.unknownSpell", {spell: name, source: known?.id || source, from: from.name});
 	}
 
 	/**
@@ -1051,7 +947,7 @@ export class Evaluation {
 	 */
 	spellByName (name) {
 		const wanted = plainName(name);
-		const usable = sp => Boolean(sp) && this.allowSource(sp.source) && this.spellFits(sp);
+		const usable = sp => Boolean(sp) && this.rules.allowsSource(sp.source) && this.spellFits(sp);
 		const named = [...this.idx.spells.values()].filter(sp => plainName(sp.name) === wanted);
 		for (const sp of named) {
 			for (const ref of Array.isArray(sp.reprintedAs) ? sp.reprintedAs : []) {
@@ -1078,7 +974,7 @@ export class Evaluation {
 		const sel = this.char.species || {};
 		const base = sel.key ? this.idx.races.get(lc(sel.key)) : null;
 		if (!base) {
-			this.choices.push({id: "species", type: "species", labelKey: "choice.species", origin: {type: "species"}, missing: true, value: null});
+			this.decisions.addOpen("species");
 			return;
 		}
 		let race = base;
@@ -1086,25 +982,25 @@ export class Evaluation {
 			// The same subrace can be printed in several books (Eladrin: DMG and MTF): offer the newest print.
 			const published = s => this.idx.sourceById.get(lc(s.source))?.published || "";
 			const byName = new Map();
-			for (const s of (this.idx.subracesByBase.get(entKey(base.name, base.source)) || []).filter(x => this.allowSource(x.source))) {
+			for (const s of (this.idx.subracesByBase.get(entKey(base.name, base.source)) || []).filter(x => this.rules.allowsSource(x.source))) {
 				const name = lc(s._subraceName || "standard");
 				const prev = byName.get(name);
 				if (!prev || published(s) > published(prev)) byName.set(name, s);
 			}
-			const storedSub = this.stored("species:subrace");
+			const storedSub = this.decisions.stored("species:subrace");
 			for (const s of this.idx.subracesByBase.get(entKey(base.name, base.source)) || []) {
-				if (entKey(s.name, s.source) === storedSub && this.allowSource(s.source)) byName.set(lc(s._subraceName || "standard"), s);
+				if (entKey(s.name, s.source) === storedSub && this.rules.allowsSource(s.source)) byName.set(lc(s._subraceName || "standard"), s);
 			}
 			const subs = [...byName.values()];
 			const opts = subs.map(s => ({value: entKey(s.name, s.source), label: s._subraceName || "Standard", source: s.source}));
-			const k = this.choose({id: "species:subrace", type: "entity", kind: "subrace", labelKey: "choice.subrace", origin: {type: "species", name: base.name}, options: opts});
+			const k = this.decisions.choose({id: "species:subrace", type: "entity", kind: "subrace", labelKey: "choice.subrace", origin: {type: "species", name: base.name}, options: opts});
 			if (k) race = this.idx.subraces.get(k) || base;
 		}
 		const versions = (this.idx.versionsByBase.get(entKey(base.name, base.source)) || []).map(v => settleVariant(base, v));
 		const variants = speciesVariants(base, versions, v => entKey(v.name, v.source));
-		if (variants && Math.max(1, this.totalLevel) >= variants.level) {
-			const old = variants.required ? variantOfOptions(base, versions, id => this.stored(id)) : null;
-			const k = this.choose({
+		if (variants && this.rules.level >= variants.level) {
+			const old = variants.required ? variantOfOptions(base, versions, id => this.decisions.stored(id)) : null;
+			const k = this.decisions.choose({
 				id: "species:version", type: "entity", kind: "race", labelKey: variants.group ? "choice.speciesGroup" : variants.required ? "choice.speciesKind" : "choice.speciesVariant",
 				params: variants.group ? {name: variants.group} : undefined, origin: {type: "species", name: base.name}, options: variants.options, optional: !variants.required,
 				fallback: old ? entKey(old.name, old.source) : undefined,
@@ -1118,7 +1014,7 @@ export class Evaluation {
 
 		const sizes = (race.size || ["M"]).map(String);
 		if (sizes.length > 1) {
-			const v = this.choose({id: `${P}:size`, type: "pick", count: 1, params: {count: 1}, labelKey: "choice.size", origin, options: sizes.map(s => ({value: s, label: SIZE_NAMES[s] || s, labelKey: `size.${s}`}))});
+			const v = this.decisions.choose({id: `${P}:size`, type: "pick", count: 1, params: {count: 1}, labelKey: "choice.size", origin, options: sizes.map(s => ({value: s, label: SIZE_NAMES[s] || s, labelKey: `size.${s}`}))});
 			this.size = v?.[0] || sizes[sizes.length - 1];
 		} else this.size = sizes[0];
 
@@ -1137,14 +1033,14 @@ export class Evaluation {
 		// 2024: ability increases come from the background. Species from older books lose theirs
 		// (PHB 2024, "Backgrounds and Species from Older Books").
 		if (this.ruleset !== "2024") this.applyAbility(race.ability, P, origin);
-		this.noteData(race);
+		this.notes.addChecked(race);
 		this.applyGrants(race, P, origin);
 		this.applyFeatGrants(race.feats, P, origin, 1);
-		this.applyAdditionalSpells(race.additionalSpells, P, origin, {currentLevel: Math.max(1, this.totalLevel), entries: race.entries});
+		this.applyAdditionalSpells(race.additionalSpells, P, origin, {currentLevel: this.rules.level, entries: race.entries});
 
 		const traits = speciesTraits(race, this.idx);
 		if (traits) this.processSpeciesTraits(race, traits, origin);
-		for (const op of race.optionalfeatureProgression || []) this.registerOptPool(op, "species", Math.max(1, this.totalLevel), origin);
+		for (const op of race.optionalfeatureProgression || []) this.registerOptPool(op, "species", this.rules.level, origin);
 
 		const FLUFF_TRAITS = new Set(["age", "alignment", "size", "languages", "speed", "creature type", "ability score increase", "ability score increases"]);
 		for (const ent of race.entries || []) {
@@ -1156,7 +1052,7 @@ export class Evaluation {
 		}
 		// A lineage picked as a spell alternative (e.g. 2024 elf "Drow") also has the other effects of the
 		// matching version entity ("Elf; Drow Lineage": darkvision 120, Wood Elf speed 35).
-		const altC = this.choices.find(c => c.id === `${P}:spells:alt` && !c.missing);
+		const altC = this.decisions.answered(`${P}:spells:alt`);
 		const altName = altC && Array.isArray(race.additionalSpells) ? race.additionalSpells[altC.value]?.name : null;
 		if (altName && race === base && !variants?.required) {
 			const ver = versions.find(v => lc(v.name).includes(lc(altName)));
@@ -1172,9 +1068,9 @@ export class Evaluation {
 	chooseTraitOptions (trait, race, origin) {
 		const taken = new Set();
 		for (const {level, options} of traitOptions(trait)) {
-			if (Math.max(1, this.totalLevel) < level) continue;
+			if (this.rules.level < level) continue;
 			const left = new Map(options.map(o => [slug(o.name), o]).filter(([value]) => !taken.has(value)));
-			const picked = this.choose({
+			const picked = this.decisions.choose({
 				id: `species:option:${slug(trait.name)}:${level}`, type: "pick", count: 1, params: {count: 1, name: trait.name, level}, labelKey: level > 1 ? "choice.featureOptionLevel" : "choice.featureOption", origin: {...origin, feature: trait.name},
 				options: [...left].map(([value, o]) => ({value, label: o.name, source: race.source, summary: summarizeEntries(o.entries, 200)})),
 			});
@@ -1192,7 +1088,7 @@ export class Evaluation {
 		let limit = traits.count;
 		if (traits.fewer && (!traits.fewer.small || this.size === "S")) {
 			const walk = Number(this.speed.walk) || 30;
-			const v = this.choose({id: "species:slower", type: "alt", labelKey: "choice.slower", origin, optional: true, fallback: 0, options: [
+			const v = this.decisions.choose({id: "species:slower", type: "alt", labelKey: "choice.slower", origin, optional: true, fallback: 0, options: [
 				{value: 0, label: `${walk} ft.`, labelKey: "choice.slower.option", params: {speed: walk, n: limit}},
 				{value: 1, label: `${walk - traits.fewer.feet} ft.`, labelKey: "choice.slower.option", params: {speed: walk - traits.fewer.feet, n: limit + 1}},
 			]});
@@ -1202,18 +1098,18 @@ export class Evaluation {
 			}
 		}
 		const id = "species:traits";
-		const raw = new Set((Array.isArray(this.char.pools?.[id]) ? this.char.pools[id] : []).map(String));
+		const raw = new Set(this.decisions.storedPool(id));
 		const options = [];
 		for (const of of this.idx.optionalfeatures.values()) {
-			if (!(of.featureType || []).some(x => traits.types.includes(lc(x))) || !this.allowSource(of.source) || !this.fits(of, "optionalfeature")) continue;
+			if (!(of.featureType || []).some(x => traits.types.includes(lc(x))) || !this.rules.allowsSource(of.source) || !this.rules.fits(of, "optionalfeature")) continue;
 			// A trait whose text has an effect for a further pick can stand on the list again.
 			options.push(...this.optionEntries(of, raw, textGrants(of).times));
 		}
 		options.sort((a, b) => a.label.localeCompare(b.label));
-		const value = this.poolValue(id, options, limit).slice(0, limit);
+		const value = this.decisions.poolValue(id, options, limit).slice(0, limit);
 		const offered = new Set(options.map(o => o.entity.key));
 		const suggested = traits.suggested.filter(k => offered.has(k.split("*")[0]));
-		this.pools.push({id, kind: "optionalfeature", labelKey: "pool.speciesTraits", params: {name: race.name}, limit, options, value, origin, types: traits.types, suggested});
+		this.decisions.pools.push({id, kind: "optionalfeature", labelKey: "pool.speciesTraits", params: {name: race.name}, limit, options, value, origin, types: traits.types, suggested});
 		// A further pick of a trait can depend on the first one, so the first picks count first.
 		const picks = value.map(v => ({v, key: v.split("*")[0], n: Number(v.split("*")[1]) || 1})).sort((a, b) => a.n - b.n);
 		for (const {v, key, n} of picks) {
@@ -1233,7 +1129,7 @@ export class Evaluation {
 		this.grantProficiency("language", "common", {origin: {type: "rules"}});
 		const [id, origin, options] = ["origin:languages", {type: "background", name: "Languages"}, this.languageOptions("standard")];
 		const given = options.filter(o => o.value === "common").map(o => o.value);
-		const v = this.choose({id, type: "pick", count: 2, params: {count: 2}, labelKey: "choice.language", origin, options, given});
+		const v = this.decisions.choose({id, type: "pick", count: 2, params: {count: 2}, labelKey: "choice.language", origin, options, given});
 		(v || []).forEach(l => this.grantProficiency("language", l, {id, origin}));
 	}
 
@@ -1241,7 +1137,7 @@ export class Evaluation {
 		const key = this.char.background?.key;
 		const bg = key ? this.idx.backgrounds.get(lc(key)) : null;
 		if (!bg) {
-			this.choices.push({id: "background", type: "background", labelKey: "choice.background", origin: {type: "background"}, missing: true, value: null});
+			this.decisions.addOpen("background");
 			return;
 		}
 		this.background = bg;
@@ -1252,25 +1148,25 @@ export class Evaluation {
 		// abilities) and an Origin feat (PHB 2024, "Backgrounds and Species from Older Books").
 		const older2024 = this.ruleset === "2024" && !bg.ability && !bg._custom;
 		this.applyAbility(older2024 ? flexibleAbility(ABILITIES) : bg.ability, P, origin);
-		this.noteData(bg);
+		this.notes.addChecked(bg);
 		// "skillToolLanguageProficiencies" already contains the language and tool options where both exist.
 		this.applyGrants(bg.skillToolLanguageProficiencies ? {...bg, languageProficiencies: null, toolProficiencies: null} : bg, P, origin);
 		if (older2024 && !bg.feats) this.applyFeatGrants([{anyFromCategory: {category: ["O"], count: 1}}], P, origin, 1);
 		else this.applyFeatGrants(bg.feats, P, origin, 1);
-		for (const op of bg.optionalfeatureProgression || []) this.registerOptPool(op, P, Math.max(1, this.totalLevel), origin);
+		for (const op of bg.optionalfeatureProgression || []) this.registerOptPool(op, P, this.rules.level, origin);
 		// 2014 custom background: the feature of any background.
 		if (bg._custom && this.ruleset === "2014") {
 			const options = [...this.idx.backgrounds.values()]
-				.filter(b => !b._custom && this.allowSource(b.source) && this.fits(b, "background") && (b.entries || []).some(e => e?.data?.isFeature || /^feature/i.test(e?.name || "")))
+				.filter(b => !b._custom && this.rules.allowsSource(b.source) && this.rules.fits(b, "background") && (b.entries || []).some(e => e?.data?.isFeature || /^feature/i.test(e?.name || "")))
 				.map(b => ({value: entKey(b.name, b.source), label: b.name, source: b.source, entity: {kind: "background", key: entKey(b.name, b.source)}}))
 				.sort((a, b2) => a.label.localeCompare(b2.label));
-			const pick = this.choose({id: `${P}:featureFrom`, type: "entity", kind: "background", labelKey: "choice.backgroundFeature", origin, options});
+			const pick = this.decisions.choose({id: `${P}:featureFrom`, type: "entity", kind: "background", labelKey: "choice.backgroundFeature", origin, options});
 			const src = pick ? this.idx.backgrounds.get(pick) : null;
 			for (const ent of src?.entries || []) {
 				if (ent?.data?.isFeature || (ent?.name && /^feature/i.test(ent.name))) this.features.push({name: ent.name.replace(/^Feature:\s*/i, ""), source: src.source, origin, entries: ent.entries || []});
 			}
 		}
-		this.applyAdditionalSpells(bg.additionalSpells, P, origin, {currentLevel: Math.max(1, this.totalLevel), entries: bg.entries});
+		this.applyAdditionalSpells(bg.additionalSpells, P, origin, {currentLevel: this.rules.level, entries: bg.entries});
 		if (!bg._custom) {
 			for (const ent of bg.entries || []) {
 				if (ent?.name && /^feature/i.test(ent.name)) this.features.push({name: ent.name.replace(/^Feature:\s*/i, ""), source: bg.source, origin, entries: ent.entries || []});
@@ -1283,13 +1179,13 @@ export class Evaluation {
 
 	processLevels () {
 		const levels = Array.isArray(this.char.levels) ? this.char.levels : [];
-		if (!levels.length) this.choices.push({id: "class", type: "class", labelKey: "choice.class", origin: {type: "class"}, missing: true, value: null});
+		if (!levels.length) this.decisions.addOpen("class");
 		const counters = new Map();
 		levels.forEach((L, i) => {
 			const n = i + 1;
 			const cls = this.idx.classes.get(lc(L?.class));
 			if (!cls) {
-				this.warn("warn.unknownClass", {level: n, key: L?.class});
+				this.notes.add("warn.unknownClass", {level: n, key: L?.class});
 				return;
 			}
 			const ck = classKey(cls);
@@ -1309,7 +1205,7 @@ export class Evaluation {
 			this.hpLevelRolls.push({level: n, classKey: ck, faces, value: hp, rolled: n > 1 && Number.isInteger(L.hp)});
 
 			if (cl === 1) {
-				this.noteData(cls);
+				this.notes.addChecked(cls);
 				if (n === 1) this.applyStartingProficiencies(cls, P, origin);
 				else this.applyMulticlass(cls, P, origin);
 			}
@@ -1325,7 +1221,7 @@ export class Evaluation {
 				if (Number(String(uid).split("|")[3]) !== cl) continue;
 				const f = getClassFeature(this.idx, uid);
 				if (!f || !(f.isClassFeatureVariant || !ownSources.has(lc(f.source)))) continue;
-				if (Number(this.stored(`${P}:ocf:${slug(f.name)}`)) !== 1) continue;
+				if (Number(this.decisions.stored(`${P}:ocf:${slug(f.name)}`)) !== 1) continue;
 				for (const name of replacedFeatures(f)) replacedHere.add(lc(name));
 			}
 			let gainsSubclass = false;
@@ -1336,17 +1232,17 @@ export class Evaluation {
 				if (lvl !== cl) continue;
 				if (typeof ref === "object" && ref.gainSubclassFeature) gainsSubclass = true;
 				if (!feat) {
-					this.warn("warn.missingFeature", {uid});
+					this.notes.add("warn.missingFeature", {uid});
 					continue;
 				}
 				const own = ownSources.has(lc(feat.source));
-				if (!own && !this.allowSource(feat.source)) continue;
+				if (!own && !this.rules.allowsSource(feat.source)) continue;
 				if (own && !feat.isClassFeatureVariant && replacedHere.has(lc(feat.name))) continue;
 				// Optional class features (TCE variants, additions from other books) only apply when chosen.
 				if (feat.isClassFeatureVariant || !own) {
 					const replaces = replacedFeatures(feat);
 					const help = {name: feat.name, text: summarizeEntries(withoutOptionalMarker(feat.entries), 260), source: feat.source, replaces: replaces.length ? replaces : null, adds: !replaces.length && lc(feat.source) === "tce", optional: true};
-					const use = this.choose({id: `${P}:ocf:${slug(feat.name)}`, type: "alt", labelKey: "choice.optionalFeature", params: {name: feat.name}, origin, optional: true, help,
+					const use = this.decisions.choose({id: `${P}:ocf:${slug(feat.name)}`, type: "alt", labelKey: "choice.optionalFeature", params: {name: feat.name}, origin, optional: true, help,
 						options: [{value: 0, label: "no", labelKey: "choice.optionalFeature.no"}, {value: 1, label: "yes", labelKey: "choice.optionalFeature.yes"}]});
 					if (use !== 1) continue;
 				}
@@ -1374,8 +1270,6 @@ export class Evaluation {
 				this.classMasteries.set(ck, {...own, count: progressionAt(cls.itemMasteriesProgression, cl)});
 			}
 		});
-		this.totalLevel = levels.length;
-		this.pb = profBonus(Math.max(1, this.totalLevel));
 	}
 
 	applyStartingProficiencies (cls, P, origin) {
@@ -1417,8 +1311,8 @@ export class Evaluation {
 				// In the 2024 rules, this feature gives any feat that the character qualifies for, not only the one of the same name.
 				this.chooseFeat({id: `${P}:asi`, categories: this.anyFeatCategories(n), origin: {...origin, feature: feat.name}, level: n});
 			} else {
-				const opts = [{value: "asi", label: "asi"}, ...this.featOptions(null, origin.charLevel, this.stored(`${P}:asi`)?.feat)];
-				const v = this.choose({id: `${P}:asi`, type: "asi", labelKey: "choice.asiOrFeat", origin: {...origin, feature: feat.name}, options: opts, level: n, ...(this.more.length ? {from: this.freeAbilities} : {})});
+				const opts = [{value: "asi", label: "asi"}, ...this.featOptions(null, origin.charLevel, this.decisions.stored(`${P}:asi`)?.feat)];
+				const v = this.decisions.choose({id: `${P}:asi`, type: "asi", labelKey: "choice.asiOrFeat", origin: {...origin, feature: feat.name}, options: opts, level: n, ...(this.more.length ? {from: this.freeAbilities} : {})});
 				if (v?.mode === "asi") for (const [ab, amt] of Object.entries(v.bonuses)) this.abilityParts.push({ability: ab, amount: amt, origin});
 				else if (v?.mode === "feat") this.featQueue.push({key: v.feat, originId: `${P}:asi`, origin, level: n});
 				else if (!v) this.featQueue.push({key: null, originId: `${P}:asi`, origin, level: n});
@@ -1434,7 +1328,7 @@ export class Evaluation {
 		const byName = new Map();
 		const classKeys = subclassClassKeys(cls);
 		for (const sc of classKeys.flatMap(k => this.idx.subclassesByClass.get(k) || [])) {
-			if (!this.allowSource(sc.source)) continue;
+			if (!this.rules.allowsSource(sc.source)) continue;
 			const name = lc(sc.name);
 			const ed = this.idx.sourceById.get(lc(sc.source))?.edition;
 			const prev = byName.get(name);
@@ -1448,7 +1342,7 @@ export class Evaluation {
 		const storedKey = this.char.subclasses?.[ck];
 		if (storedKey && !options.some(o => o.value === storedKey)) {
 			const sc = this.idx.subclasses.get(storedKey);
-			if (sc && classKeys.includes(`${lc(sc.className)}|${lc(sc.classSource || "PHB")}`) && this.allowSource(sc.source)) {
+			if (sc && classKeys.includes(`${lc(sc.className)}|${lc(sc.classSource || "PHB")}`) && this.rules.allowsSource(sc.source)) {
 				const opt = {value: storedKey, label: sc.name, source: sc.source, entity: {kind: "subclass", key: storedKey}};
 				const twin = options.findIndex(o => lc(o.label) === lc(sc.name));
 				if (twin >= 0) options[twin] = opt;
@@ -1462,11 +1356,11 @@ export class Evaluation {
 		const firstLevel = cl;
 		const stored = this.char.subclasses?.[ck];
 		const valid = options.some(o => o.value === stored);
-		this.choices.push({id: `subclass:${ck}`, type: "entity", kind: "subclass", labelKey: "choice.subclass", params: {cls: cls.name, title: cls.subclassTitle || "Subclass"}, origin, options, value: valid ? stored : null, missing: !valid, level: n, storage: "subclasses"});
+		this.decisions.choices.push({id: `subclass:${ck}`, type: "entity", kind: "subclass", labelKey: "choice.subclass", params: {cls: cls.name, title: cls.subclassTitle || "Subclass"}, origin, options, value: valid ? stored : null, missing: !valid, level: n, storage: "subclasses"});
 		if (!valid) return;
 		const sc = this.idx.subclasses.get(stored);
 		this.subclassByClass.set(ck, {sc, firstLevel, given: new Set(), nested: new Map(), later: []});
-		this.noteData(sc);
+		this.notes.addChecked(sc);
 	}
 
 	/** What the chosen subclass gives at one level. `expected` tells if the class has a place for subclass features there. */
@@ -1502,7 +1396,7 @@ export class Evaluation {
 			if (lvl !== cl) continue;
 			const f = getSubclassFeature(this.idx, ref);
 			if (!f) {
-				this.warn("warn.missingFeature", {uid: ref});
+				this.notes.add("warn.missingFeature", {uid: ref});
 				continue;
 			}
 			if (again(f)) continue;
@@ -1582,12 +1476,12 @@ export class Evaluation {
 			const options = refs.map(r => {
 				const ref = r.classFeature || r.subclassFeature;
 				const ent = r.type === "refClassFeature" ? getClassFeature(this.idx, ref) : getSubclassFeature(this.idx, ref);
-				return ent && this.allowSource(ent.source) ? {value: String(ref), label: ent.name, source: ent.source, summary: summarizeEntries(ent.entries, 200)} : null;
+				return ent && this.rules.allowsSource(ent.source) ? {value: String(ref), label: ent.name, source: ent.source, summary: summarizeEntries(ent.entries, 200)} : null;
 			}).filter(Boolean);
 			const id = `${idPrefix}:${slug(feat.name)}${bi ? `:${bi}` : ""}`;
 			const count = Math.min(b.count, options.length);
 			const help = {name: feat.name, text: summarizeEntries(feat.entries, 220)};
-			const picked = this.choose({id, type: "pick", count, params: {count, name: feat.name}, labelKey: "choice.featureOption", origin: {...origin, feature: feat.name}, options, help});
+			const picked = this.decisions.choose({id, type: "pick", count, params: {count, name: feat.name}, labelKey: "choice.featureOption", origin: {...origin, feature: feat.name}, options, help});
 			for (const ref of picked || []) onChosen(ref);
 		});
 	}
@@ -1616,7 +1510,7 @@ export class Evaluation {
 			for (const ref of sc.subclassFeatures || []) {
 				const level = Number(String(ref).split("|")[5]);
 				const f = level < firstLevel ? getSubclassFeature(this.idx, ref) : null;
-				if (f && !given.has(f)) this.dataNote(f.name, "early", "subclassFeatures", level);
+				if (f && !given.has(f)) this.notes.addData(f.name, "early", "subclassFeatures", level);
 			}
 			for (const op of sc.optionalfeatureProgression || []) this.registerOptPool(op, `${ck}|sub`, cl, {type: "subclass", name: sc.name, classKey: ck});
 			if (sc.additionalSpells) this.applyAdditionalSpells(sc.additionalSpells, `sub:${slug(sc.shortName)}`, {type: "subclass", name: sc.name, classKey: ck}, {currentLevel: cl, alwaysPreparedClass: ck, inheritAbility: cls?.spellcastingAbility});
@@ -1648,7 +1542,7 @@ export class Evaluation {
 			guard++;
 			const feat = this.idx.feats.get(lc(q.key));
 			if (!feat) {
-				this.warn("warn.unknownFeat", {key: q.key});
+				this.notes.add("warn.unknownFeat", {key: q.key});
 				continue;
 			}
 			const origin = {type: "feat", name: feat.name, from: q.origin, level: q.level};
@@ -1656,15 +1550,15 @@ export class Evaluation {
 			const P = `feat:${q.originId}`;
 			this.applyAbility(feat.ability, P, origin);
 			q.partsAfter = this.abilityParts.length;
-			const abilityChoice = this.choices.find(c => c.id === `${P}:ability` && !c.missing);
+			const abilityChoice = this.decisions.answered(`${P}:ability`);
 			const chosenAbility = abilityChoice ? Object.keys(abilityChoice.value || {}).find(a => this.abilities.includes(a)) || null : null;
 			// Resilient: the saving throw belongs to the ability that increases (one decision, not two).
 			const resilient = lc(feat.name) === "resilient";
 			if (resilient && chosenAbility) this.prof.saves.add(chosenAbility);
 			this.applyGrants(feat, P, origin, {saves: !resilient});
-			this.chooseProgressionFeats(feat, P, origin, q.level, progression => progressionAt(progression, Math.max(1, this.totalLevel)));
+			this.chooseProgressionFeats(feat, P, origin, q.level, progression => progressionAt(progression, this.rules.level));
 			this.applyAdditionalSpells(feat.additionalSpells, P, origin, {inheritAbility: chosenAbility, entries: feat.entries});
-			for (const op of feat.optionalfeatureProgression || []) this.registerOptPool(op, `feat|${slug(q.originId)}`, Math.max(1, this.totalLevel), origin);
+			for (const op of feat.optionalfeatureProgression || []) this.registerOptPool(op, `feat|${slug(q.originId)}`, this.rules.level, origin);
 			if (lc(feat.name) === "weapon master" && this.ruleset === "2024") this.featMasteries += 1;
 			if (feat.prerequisite) this.checkFeatPrereq(feat, q);
 		}
@@ -1682,12 +1576,12 @@ export class Evaluation {
 	processOptionalFeatures () {
 		while (this.optPoolsRead < this.optPools.length) {
 			const pool = this.optPools[this.optPoolsRead++];
-			const stored = new Set([].concat(this.char.pools?.[pool.id] ?? []).map(String));
+			const stored = new Set(this.decisions.storedPool(pool.id));
 			const options = [];
 			for (const of of this.idx.optionalfeatures.values()) {
 				if (!(of.featureType || []).some(t => pool.types.includes(t))) continue;
-				if (!this.allowSource(of.source)) continue;
-				if (!this.fits(of, "optionalfeature")) continue;
+				if (!this.rules.allowsSource(of.source)) continue;
+				if (!this.rules.fits(of, "optionalfeature")) continue;
 				const key = entKey(of.name, of.source);
 				// A Pool that exists only through an option does not offer this option.
 				if (!this.canTakeOption(key) && comesFromOption(pool.origin, of.name)) {
@@ -1697,8 +1591,8 @@ export class Evaluation {
 				options.push(...this.optionEntries(of, stored, stored.has(key) ? optionTimes(of) : 1));
 			}
 			options.sort((a, b) => a.label.localeCompare(b.label));
-			const selected = this.poolValue(pool.id, options, pool.limit);
-			this.pools.push({id: pool.id, kind: "optionalfeature", labelKey: "pool.optionalfeature", params: {name: pool.name}, limit: pool.limit, options, value: selected, origin: pool.origin, types: pool.types});
+			const selected = this.decisions.poolValue(pool.id, options, pool.limit);
+			this.decisions.pools.push({id: pool.id, kind: "optionalfeature", labelKey: "pool.optionalfeature", params: {name: pool.name}, limit: pool.limit, options, value: selected, origin: pool.origin, types: pool.types});
 			for (const {of, key} of this.picksOf(options, selected)) {
 				const pick = this.nextPick(of, key);
 				if (!pick) continue;
@@ -1718,7 +1612,7 @@ export class Evaluation {
 
 	/** The feat choices and the Pools that an optional feature opens. A later step reads both. `key` is its `pickId`. */
 	openFromOption (of, key, idPrefix, origin) {
-		const level = Math.max(1, this.totalLevel);
+		const level = this.rules.level;
 		this.chooseProgressionFeats(of, idPrefix, {...origin, charLevel: level}, this.totalLevel, progression => progressionAt(progression, level));
 		// The id has the key and not the place in the list, so an Answer stays with its feature.
 		for (const op of of.optionalfeatureProgression || []) this.registerOptPool(op, `optf|${key}`, level, origin);
@@ -1730,7 +1624,7 @@ export class Evaluation {
 	 */
 	processExtras () {
 		const open = (id, labelKey, kind, list) => {
-			const raw = Array.isArray(this.char.pools?.[id]) ? [...new Set(this.char.pools[id].map(String))].slice(0, EXTRA_LIMIT) : [];
+			const raw = [...new Set(this.decisions.storedPool(id))].slice(0, EXTRA_LIMIT);
 			let options = null;
 			const engine = this;
 			const pool = {id, kind, labelKey, limit: EXTRA_LIMIT, optional: true, value: [], origin: {type: "extra"}, get options () {
@@ -1743,12 +1637,12 @@ export class Evaluation {
 				picks = kind === "optionalfeature" ? this.picksOf(pool.options, pool.value) : pool.value;
 				options = null; // A Pool that comes later can take an option.
 			}
-			this.pools.push(pool);
+			this.decisions.pools.push(pool);
 			return picks;
 		};
 		const from = {type: "extra"};
 		const options = open("extra:options", "pool.extraOptions", "optionalfeature", (e, stored) => [...e.idx.optionalfeatures.values()]
-			.filter(of => e.allowSource(of.source) && e.fits(of, "optionalfeature"))
+			.filter(of => e.rules.allowsSource(of.source) && e.rules.fits(of, "optionalfeature"))
 			.flatMap(of => e.optionEntries(of, new Set(stored), stored.includes(entKey(of.name, of.source)) ? optionTimes(of) : 1))
 			.filter(o => stored.includes(o.value) || e.canTakeOption(o.entity.key))
 			.sort((a, b) => a.label.localeCompare(b.label)));
@@ -1763,22 +1657,6 @@ export class Evaluation {
 	meleeOnlyClass (cls) {
 		const ref = (cls.classFeatures || []).map(r => String(typeof r === "string" ? r : r?.classFeature)).find(uid => lc(uid.split("|")[0]) === "weapon mastery");
 		return Boolean(ref) && meleeOnlyMastery(getClassFeature(this.idx, ref));
-	}
-
-	/** Registers a Pool and returns the values of the character that count. */
-	addPool (def) {
-		const value = this.poolValue(def.id, def.options, def.limit);
-		this.pools.push({...def, value});
-		return value;
-	}
-
-	/** The stored values of a Pool that are options of it. */
-	poolValue (id, options, limit) {
-		const raw = this.char.pools?.[id];
-		const allowed = new Set(options.map(o => String(o.value)));
-		const arr = Array.isArray(raw) ? [...new Set(raw.map(String).map(currentName(options)))].filter(v => allowed.has(v)) : [];
-		if (arr.length > limit) this.warn("warn.poolOver", {pool: id, limit});
-		return arr;
 	}
 
 	// ---------------------------------------------------------------------------------------------
@@ -1811,19 +1689,15 @@ export class Evaluation {
 		const sheet = this.computeSheet();
 		this.markKnown();
 		this.checkPrereqs(sheet);
-		// A Pool is open when it holds fewer values than its limit allows. Same flag as a Choice.
-		for (const p of this.pools) p.missing = !p.optional && p.value.length < Math.min(p.limit, p.options.length);
-		const pending = this.choices.filter(c => c.missing).length + this.pools.filter(p => p.missing).length;
+		const open = this.decisions.countOpen();
 		return {
 			ruleset: this.ruleset,
 			sheet,
-			choices: this.choices,
-			pools: this.pools,
+			choices: this.decisions.choices,
+			pools: this.decisions.pools,
 			features: this.features,
-			warnings: this.warnings,
-			pendingChoices: this.choices.filter(c => c.missing).length,
-			pendingPools: this.pools.filter(p => p.missing).length,
-			pending,
+			warnings: this.notes.list,
+			...open,
 		};
 	}
 
@@ -1834,12 +1708,12 @@ export class Evaluation {
 			if (!item) {
 				// An item from a base item and a magic variant: the base item counts first.
 				const madeOf = entry?.variant && entry.base ? (getAnyItem(this.idx, entry.base) ? entry.variant : entry.base) : null;
-				this.warn("warn.unknownItem", {ref: madeOf || entry?.ref || entry?.base});
+				this.notes.add("warn.unknownItem", {ref: madeOf || entry?.ref || entry?.base});
 				continue;
 			}
-			this.noteData(item);
+			this.notes.addChecked(item);
 			// An own item whose template is not in the data any more keeps what the form says. The text and the spells are gone.
-			if (item.rules?.base && !getAnyItem(this.idx, item.rules.base)) this.warn("warn.unknownItem", {ref: item.rules.base});
+			if (item.rules?.base && !getAnyItem(this.idx, item.rules.base)) this.notes.add("warn.unknownItem", {ref: item.rules.base});
 			this.inventory.push({entry, item, active: itemActive(entry, item), bag: isBag(entry, item), container: null});
 		}
 		// A reference counts only from something that is no bag to a bag. A bag changes nothing but the weight.
@@ -1908,29 +1782,29 @@ export class Evaluation {
 		if (ab.method === "pointbuy") {
 			const base = this.abilities.map(a => baseScore(ab, a));
 			const [cost, budget] = [pointsSpent(ab, this.more), pointBudget(this.more)];
-			if (cost > budget || base.some(v => v < 8 || v > 15)) this.warn("warn.pointBuy", {cost: Math.min(cost, 999), budget});
+			if (cost > budget || base.some(v => v < 8 || v > 15)) this.notes.add("warn.pointBuy", {cost: Math.min(cost, 999), budget});
 		}
 		if (scoresFit(ab, this.more)) return;
 		// A character from before the variant needs only the additional score. The six stay as they are.
 		const open = openAbilities(ab, this.more);
 		const onlyMore = open.length && scoresFit(ab, this.more.filter(a => !open.includes(a)));
-		this.choices.push({id: "abilities", type: "abilities", labelKey: onlyMore ? "choice.moreAbilities" : "choice.abilities", origin: {type: "abilities"}, missing: true, value: null});
+		this.decisions.addOpen("abilities", onlyMore ? "choice.moreAbilities" : "choice.abilities");
 	}
 
 	checkPrereqs (sheet) {
 		for (const {cls, requirement} of this.multiclassChecks || []) {
-			if (!meetsRequirement(requirement, this.scores)) this.warn("warn.multiclassPrereq", {cls: cls.name});
+			if (!meetsRequirement(requirement, this.scores)) this.notes.add("warn.multiclassPrereq", {cls: cls.name});
 		}
 		for (const {feat, q} of this.featPrereqChecks || []) {
 			const fits = scores => prereqMetBySheet(feat.prerequisite, sheet, q.level || this.totalLevel, scores);
 			if (fits(this.scoresBefore(q))) continue;
 			// With `item`, the warning says why the score of the sheet is not enough.
 			const item = fits(this.scores) && fits(this.scoresBefore(q, {items: true}));
-			this.warn("warn.featPrereq", {feat: feat.name, ...(item ? {item} : {})});
+			this.notes.add("warn.featPrereq", {feat: feat.name, ...(item ? {item} : {})});
 		}
 		// The random character checks the feats of an open Decision with the same scores.
 		for (const q of this.openFeats) {
-			const choice = this.choices.find(c => c.id === q.originId);
+			const choice = this.decisions.choices.find(c => c.id === q.originId);
 			if (choice) choice.scoresBefore = this.scoresBefore(q);
 		}
 	}
@@ -2032,7 +1906,7 @@ export class Evaluation {
 
 	/** Expertise and Weapon Mastery. Their Pools come last, because they offer what the character is proficient in. */
 	openProficiencyPools () {
-		const addPool = def => this.addPool(def);
+		const addPool = def => this.decisions.addPool(def);
 		const expertise = pickExpertise({
 			named: this.named,
 			grants: this.expertiseGrants,
@@ -2047,9 +1921,9 @@ export class Evaluation {
 			prof: this.prof,
 			shares: [...this.classMasteries.values()],
 			more: this.featMasteries,
-			stored: [].concat(this.char.pools?.mastery || []),
-			allowSource: this.allowSource,
-		}, {addPool, warn: (key, params) => this.warn(key, params)});
+			stored: this.decisions.storedPool("mastery"),
+			allowSource: this.rules.allowsSource,
+		}, {addPool, warn: (key, params) => this.notes.add(key, params)});
 	}
 
 	/** What the modules of the sheet read, see `Facts` in sheet/sheet.js. */
@@ -2071,7 +1945,7 @@ export class Evaluation {
 			exhaustion, d20Penalty: 0 - exhaustionLoss(ruleset, exhaustion).d20,
 			conditionRules: this.conditionRules, activeEffects: this.activeEffects, spellEffects: this.spellEffects,
 			modifier: target => sum(this.customMods(target)),
-			isUsableSpell: spell => this.allowSource(spell.source) && this.spellFits(spell),
+			isUsableSpell: spell => this.rules.allowsSource(spell.source) && this.spellFits(spell),
 			findSpell: ref => this.findSpell(ref),
 		};
 	}
@@ -2079,9 +1953,9 @@ export class Evaluation {
 	/** The sheet. The spells of the classes open the last Decisions. */
 	computeSheet () {
 		return buildSheet(this.sheetFacts(), {
-			choose: def => this.choose(def),
-			addPool: def => this.addPool(def),
-			warn: (key, params) => this.warn(key, params),
+			choose: def => this.decisions.choose(def),
+			addPool: def => this.decisions.addPool(def),
+			warn: (key, params) => this.notes.add(key, params),
 			noteMissing: spells => {
 				for (const spell of spells) this.missingSpell(spell);
 				return [...this.missingSpells.values()];

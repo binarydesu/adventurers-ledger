@@ -104,7 +104,7 @@ test("a fixed spell list of the data offers its spells only", opts, () => {
 		const e = new Evaluation(validateCharacter({ruleset: feat.edition === "classic" ? "2014" : "2024", name: "List"}), idx);
 		e.applyAdditionalSpells([block], "x", {type: "feat", name: feat.name}, {currentLevel: 20});
 		const names = from.map(uid => uid.split("|")[0].split("#")[0].toLowerCase()).sort();
-		const choice = e.choices.find(c => c.kind === "spell" && c.options.some(o => o.label.toLowerCase() === names[0]) && c.options.length <= names.length);
+		const choice = e.decisions.choices.find(c => c.kind === "spell" && c.options.some(o => o.label.toLowerCase() === names[0]) && c.options.length <= names.length);
 		assert.deepEqual([choice?.options.map(o => o.label.toLowerCase()).sort(), choice?.count], [names, count || 1], `${feat.name} (${feat.source})`);
 	}
 });

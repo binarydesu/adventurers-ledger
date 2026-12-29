@@ -15,7 +15,7 @@ const CHOICE = "gift:spells:known:_:0";
 function run (spec, {choices = {}, ruleset = "2024"} = {}) {
 	const e = new Evaluation(validateCharacter({...newCharacter({ruleset, name: "List"}), choices}), idx);
 	e.applyAdditionalSpells([{known: {_: [spec]}}], "gift", {type: "feat", name: "Gift"}, {});
-	return {choice: e.choices.find(c => c.id === CHOICE), grants: e.spellGrants.map(g => [g.key, g.kind])};
+	return {choice: e.decisions.choices.find(c => c.id === CHOICE), grants: e.spellGrants.map(g => [g.key, g.kind])};
 }
 
 test("a fixed list offers its spells only, with or without a source, a cantrip mark and any case", () => {
@@ -70,7 +70,7 @@ test("the options of a choice between groups of spells name the spells when the 
 	const labels = blocks => {
 		const e = new Evaluation(validateCharacter(newCharacter({ruleset: "2024", name: "Alt"})), idx);
 		e.applyAdditionalSpells(blocks, "gift", {type: "race", name: "Gift"}, {});
-		const choice = e.choices.find(c => c.id === "gift:spells:alt");
+		const choice = e.decisions.choices.find(c => c.id === "gift:spells:alt");
 		assert.deepEqual(choice.options.map(o => o.value), blocks.map((_, i) => i));
 		return choice.options.map(o => o.label);
 	};
