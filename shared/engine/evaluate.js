@@ -9,23 +9,24 @@ import {
 } from "../util.js";
 import {abilitySpec, describeAbilityAlt, onlyAbilityValue} from "./ability-increases.js";
 import {isBag} from "./bags.js";
-import {unarmoredMovement} from "./class-table.js";
-import {exhaustionLoss, FEATURE_PROFICIENCIES, FLAT_EFFECTS, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
-import {
-	classKey, featureRef, flexibleAbility, getAnyItem, getClassFeature, getSubclassFeature, subclassKey,
-} from "./data-index.js";
+import {exhaustionLoss, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
+import {classKey, flexibleAbility, getAnyItem, getClassFeature, getSubclassFeature, subclassKey} from "./data-index.js";
+import {actionSources} from "./collect/action-sources.js";
 import {ClassProgress} from "./collect/class-progress.js";
+import {rulesOfFeatures, rulesOfSubclass} from "./collect/curated-proficiencies.js";
 import {DecisionList} from "./collect/decision-list.js";
+import {FeatureList} from "./collect/feature-list.js";
 import {GrantedSpells} from "./collect/granted-spells.js";
+import {ModePicks} from "./collect/mode-picks.js";
+import {featureEffects, idleParts, namedFeatures} from "./collect/named-features.js";
 import {Notes} from "./collect/notes.js";
 import {rulesOf} from "./collect/rules.js";
 import {findSpell} from "./collect/spell-search.js";
 import {pickExpertise} from "./expertise.js";
-import {boundByState, collectOptionBlocks, collectRefs, stateOf, strongerState} from "./feature-refs.js";
+import {boundByState, collectOptionBlocks, collectRefs, strongerState} from "./feature-refs.js";
 import {gainKey, givesGain} from "./gains.js";
 import {averageHp} from "./hit-points.js";
 import {isWeapon, itemActive, itemLabel, meleeOnlyMastery, resolveItem, toolOptionItems} from "./items.js";
-import {modeId, modeOptions, modeParts, modeRule, pickedMode} from "./modes.js";
 import {baseScore, MAX_SCORE, MIN_SCORE, openAbilities, pointBudget, pointsSpent, scoresFit} from "./more-abilities.js";
 import {meetsRequirement, multiclassRequirement} from "./multiclass.js";
 import {clampInt, dataNumber, sum} from "./numbers.js";
@@ -102,12 +103,13 @@ export class Evaluation {
 		Object.assign(this, {ruleset, variants, skills, more: moreAbilities, abilities, freeAbilities, totalLevel, pb});
 		this.notes = new Notes();
 		this.decisions = new DecisionList(this.rules, this.notes);
-		this.features = [];
 		this.abilityParts = [];
 		this.featQueue = [];
 		this.openFeats = [];
 		this.classes = new ClassProgress(idx);
 		this.spells = new GrantedSpells(this);
+		this.features = new FeatureList(this);
+		this.modes = new ModePicks(this);
 		this.prof = {skills: new Map(), saves: new Set(), armor: new Set(), weapons: new Set(), weaponNames: new Set(), weaponFilters: [], tools: new Set(), languages: new Set()};
 		this.gained = new Map(); // "language:elvish" -> [{id, origin}], see gain
 		this.resist = new Set();
@@ -119,8 +121,6 @@ export class Evaluation {
 		this.subclassByClass = new Map();
 		this.textEffects = []; // {name, rules?, armorClass?, unarmed?, classKey?} that a feature has only in its text
 		this.textSpeeds = []; // {mode, feet} from the text of class features. `feet` null: equal to the walking speed.
-		this.modes = new Map(); // id -> {id, name, rule, classKey, options, value, feature}: what the player picks during play, see modes.js
-		this.idle = []; // the features behind the options of a Mode that are not in use
 		this.valuesRead = new Set(); // the class features whose text has given its values
 		this.optPools = []; // {id, label, types, limit, origin}
 		this.optPoolsRead = 0; // how many of them processOptionalFeatures has read
@@ -141,35 +141,13 @@ export class Evaluation {
 	// Choice helpers
 
 	/**
-	 * The feature behind a reference inside the text of another feature, where nothing else lists it. Optional class
-	 * features only count when the player chose them, and a later level only when the class has it.
-	 */
-	referencedFeature (ref, parent) {
-		const bySubclass = ref.type === "refSubclassFeature";
-		const uid = String((bySubclass ? ref.subclassFeature : ref.classFeature) || "");
-		const found = bySubclass ? getSubclassFeature(this.idx, uid) : getClassFeature(this.idx, uid);
-		if (!found || found.isClassFeatureVariant) return null;
-		if (parent.classKey && Number(uid.split("|")[bySubclass ? 5 : 3]) > this.classes.levelOf(parent.classKey)) return null;
-		if (lc(found.source) !== lc(parent.source) && !this.rules.allowsSource(found.source)) return null;
-		return this.features.some(f => !f.nested && lc(f.name) === lc(found.name) && lc(f.source) === lc(found.source)) ? null : found;
-	}
-
-	addFeature (ent, origin, extra = {}) {
-		if (!ent) return null;
-		this.notes.addChecked(ent);
-		const feature = {name: ent.name, source: ent.source, origin, entries: ent.entries || [], ...(ent.className && ent.level ? {ref: featureRef(ent)} : {}), ...extra};
-		this.features.push(feature);
-		return feature;
-	}
-
-	/**
 	 * A feature of a class or a subclass. The books give most of its effects as text (see curated.js), but homebrew
 	 * often has them as fields, like a feat. `bound`: another feature gives it only for a time or by a choice, so the
 	 * values in its text do not count.
 	 */
 	gainFeature (ent, origin, extra, idPrefix, bound = false) {
 		if (!ent) return null;
-		const feature = this.addFeature(ent, origin, extra);
+		const feature = this.features.add(ent, origin, extra);
 		const id = `${idPrefix}:gain:${slug(ent.name)}`;
 		this.applyAbility(ent.ability, id, origin);
 		this.applyGrants(this.withLastingDefenses(ent), id, origin);
@@ -177,44 +155,12 @@ export class Evaluation {
 		return feature;
 	}
 
-	/**
-	 * What a feature of a class has to do with a Mode: {mode, parts}, or null. `parts` splits its text into its options. The
-	 * feature with the choice comes first and gives the options.
-	 */
-	modeOf (feat, ck) {
-		const rule = feat && ck ? modeRule(feat.name, this.idx.classes.get(ck)?.name) : null;
-		if (!rule) return null;
-		const id = modeId(rule, ck);
-		if (!this.modes.has(id) && lc(feat.name) === lc(rule.feature)) {
-			const options = modeOptions(feat.entries);
-			if (options.length) this.modes.set(id, {id, name: feat.name, rule, classKey: ck, options, value: pickedMode(this.char.state, id, options), feature: feat});
-		}
-		const mode = this.modes.get(id);
-		return mode ? {mode, parts: modeParts(feat, mode.options)} : null;
-	}
-
-	/**
-	 * What binds a feature that the text of another one names, see `stateOf`. `play` is "used" for the picked option of
-	 * a Mode and "idle" for the others.
-	 */
-	boundIn (feat, ref, ck) {
-		const {mode, parts} = this.modeOf(feat, ck) || {};
-		if (!mode) return {state: stateOf(feat, ref), play: null};
-		const own = String(ref);
-		const inside = block => collectRefs(block.entries).some(r => String(r.ref) === own);
-		const values = [...(parts.refs.has(own) ? [parts.refs.get(own)] : []), ...[...parts.blocks].filter(([, block]) => inside(block)).map(([value]) => value)];
-		if (!values.length) return {state: stateOf(mode.value ? parts.common : feat, ref), play: null};
-		if (!mode.value) return {state: stateOf(feat, ref), play: "idle"};
-		if (!values.includes(mode.value)) return {state: "choice", play: "idle"};
-		return {state: parts.refs.has(own) ? null : stateOf(parts.blocks.get(mode.value), ref), play: "used"};
-	}
-
 	/** Resistances, immunities, senses and speeds that stand only in the text of a class feature. A field of the data counts first. */
 	applyFixedValues (ent, ck) {
 		if (this.valuesRead.has(ent)) return;
 		this.valuesRead.add(ent);
 		// With a pick, the text of a Mode counts without its other options.
-		const {mode, parts} = this.modeOf(ent, ck) || {};
+		const {mode, parts} = this.modes.of(ent, ck) || {};
 		if (mode?.value) {
 			const block = parts.blocks.get(mode.value);
 			if (block) this.applyFixedValues(block, ck);
@@ -282,7 +228,7 @@ export class Evaluation {
 		const own = pick > 1 && text.times > 1; // The text has an effect of its own for a further pick.
 		const grants = own ? text.again : text.first;
 		const ent = own ? grants : {...grants, ...of};
-		if (pick === 1) this.addFeature(of, origin, extra);
+		if (pick === 1) this.features.add(of, origin, extra);
 		this.spells.add(ent.additionalSpells, idPrefix, origin, {entries: of.entries});
 		if (grants.listSpell && !of.additionalSpells) this.spells.addFromClassList(grants.listSpell, entKey(of.name, of.source), idPrefix, origin);
 		if (!own) this.applyAbility(of.ability, idPrefix, origin);
@@ -783,7 +729,8 @@ export class Evaluation {
 			// The list of the usual traits is no trait: the ones that the player chose stand on their own.
 			if (traits && /\{@optfeature |\|optionalfeatures\|/.test(JSON.stringify(ent))) continue;
 			if (!ent?.name || FLUFF_TRAITS.has(lc(ent.name))) continue;
-			this.features.push({name: ent.name, source: race.source, origin, entries: ent.entries || [], speciesTrait: true, ref: {prop: "raceFeature", raceName: race.name, raceSource: race.source}});
+			const ref = {prop: "raceFeature", raceName: race.name, raceSource: race.source};
+			this.features.add({name: ent.name, source: race.source, entries: ent.entries}, origin, {speciesTrait: true, ref});
 			this.chooseTraitOptions(ent, race, origin);
 		}
 		// A lineage picked as a spell alternative (e.g. 2024 elf "Drow") also has the other effects of the
@@ -813,7 +760,7 @@ export class Evaluation {
 			for (const value of picked || []) {
 				taken.add(value);
 				const option = {...left.get(value), source: race.source};
-				this.addFeature(option, origin, {speciesTrait: true, traitOption: true});
+				this.features.add(option, origin, {speciesTrait: true, traitOption: true});
 				this.applyFixedValues(option);
 			}
 		}
@@ -899,13 +846,13 @@ export class Evaluation {
 			const pick = this.decisions.choose({id: `${P}:featureFrom`, type: "entity", kind: "background", labelKey: "choice.backgroundFeature", origin, options});
 			const src = pick ? this.idx.backgrounds.get(pick) : null;
 			for (const ent of src?.entries || []) {
-				if (ent?.data?.isFeature || (ent?.name && /^feature/i.test(ent.name))) this.features.push({name: ent.name.replace(/^Feature:\s*/i, ""), source: src.source, origin, entries: ent.entries || []});
+				if (ent?.data?.isFeature || (ent?.name && /^feature/i.test(ent.name))) this.features.add({name: ent.name.replace(/^Feature:\s*/i, ""), source: src.source, entries: ent.entries}, origin);
 			}
 		}
 		this.spells.add(bg.additionalSpells, P, origin, {level: this.rules.level, entries: bg.entries});
 		if (!bg._custom) {
 			for (const ent of bg.entries || []) {
-				if (ent?.name && /^feature/i.test(ent.name)) this.features.push({name: ent.name.replace(/^Feature:\s*/i, ""), source: bg.source, origin, entries: ent.entries || []});
+				if (ent?.name && /^feature/i.test(ent.name)) this.features.add({name: ent.name.replace(/^Feature:\s*/i, ""), source: bg.source, entries: ent.entries}, origin);
 			}
 		}
 	}
@@ -1119,7 +1066,7 @@ export class Evaluation {
 			const before = nested.get(feat);
 			if (!before) return true;
 			if (state || !before.state) return false;
-			this.features = this.features.filter(f => f !== before.feature);
+			this.features.remove(before.feature);
 			nested.delete(feat);
 			given.delete(feat);
 			return true;
@@ -1138,14 +1085,14 @@ export class Evaluation {
 			const header = this.introducesSubclass(f, sc);
 			for (const {ref: subRef, feat: sf} of this.featuresIn(f)) {
 				if (again(sf) || !isNew(sf, null)) continue;
-				const {mode} = this.modeOf(f, ck) || {};
-				if (mode?.value && this.boundIn(f, subRef, ck).play === "idle") {
+				const {mode} = this.modes.of(f, ck) || {};
+				if (mode?.value && this.modes.boundIn(f, subRef, ck).play === "idle") {
 					later.push({feat: sf, state: "choice", play: "idle"});
 					continue;
 				}
 				give(sf, {hiddenInList: true}, !header && fixedValues(f).bound.has(subRef));
 				options(sf);
-				open.push({feat: sf, state: header ? null : this.boundIn(f, subRef, ck).state});
+				open.push({feat: sf, state: header ? null : this.modes.boundIn(f, subRef, ck).state});
 			}
 		}
 		// What these features name, to the end. A feature with a state is only text: it has no value and no Decision.
@@ -1159,9 +1106,9 @@ export class Evaluation {
 			const extra = {hiddenInList: true, nested: true};
 			const plain = Boolean(state || play);
 			if (plain) given.add(feat);
-			const feature = plain ? this.addFeature(feat, scOrigin, {classKey: ck, subclass: true, ...extra, ...(state ? {state} : {})}) : give(feat, extra);
+			const feature = plain ? this.features.add(feat, scOrigin, {classKey: ck, subclass: true, ...extra, ...(state ? {state} : {})}) : give(feat, extra);
 			nested.set(feat, {state, feature});
-			if (play === "idle") this.idle.push(feature);
+			if (play === "idle") this.modes.idle.push(feature);
 			if (!state) {
 				if (play) this.applyFixedValues(feat, ck);
 				else options(feat);
@@ -1172,7 +1119,7 @@ export class Evaluation {
 		for (const {feat, state, play} of open) {
 			const header = this.introducesSubclass(feat, sc);
 			for (const {ref, feat: sf} of this.featuresIn(feat)) {
-				const bound = header ? {state: null, play: null} : this.boundIn(feat, ref, ck);
+				const bound = header ? {state: null, play: null} : this.modes.boundIn(feat, ref, ck);
 				reach(sf, strongerState(state, bound.state), play === "idle" ? play : bound.play || play);
 			}
 		}
@@ -1228,13 +1175,8 @@ export class Evaluation {
 		}
 		// Proficiencies that subclasses grant only in their text.
 		for (const [ck, {sc}] of this.subclassByClass) {
-			const clsName = lc(this.idx.classes.get(ck)?.name);
-			const cl = this.classes.levelOf(ck);
-			for (const rule of FEATURE_PROFICIENCIES) {
-				if (!rule.subclass || rule.cls !== clsName || (rule.ruleset && rule.ruleset !== this.ruleset) || cl < (rule.level || 1)) continue;
-				if (lc(rule.subclass) !== lc(sc.name) && lc(rule.subclass) !== lc(sc.shortName)) continue;
-				this.grantRuleProficiencies(rule);
-			}
+			const rules = rulesOfSubclass({subclass: sc, cls: this.classes.ruleName(ck), level: this.classes.levelOf(ck)}, this.ruleset);
+			for (const rule of rules) this.grantRuleProficiencies(rule);
 		}
 		for (const [ck, {sc, firstLevel, given}] of this.subclassByClass) {
 			const cl = this.classes.levelOf(ck);
@@ -1279,7 +1221,7 @@ export class Evaluation {
 				continue;
 			}
 			const origin = {type: "feat", name: feat.name, from: q.origin, level: q.level};
-			this.addFeature(feat, origin, {feat: true});
+			this.features.add(feat, origin, {feat: true});
 			const P = `feat:${q.originId}`;
 			this.applyAbility(feat.ability, P, origin);
 			q.partsAfter = this.abilityParts.length;
@@ -1416,8 +1358,11 @@ export class Evaluation {
 		for (const {kind, value} of ownDefenses(this.char)) this[kind].add(value);
 		this.computeAbilities();
 		this.checkBaseScores();
-		this.collectNamedEffects();
-		this.addTextEffects();
+		const {all} = this.features;
+		this.withUses = namedFeatures(all, this.modes, this.classes);
+		this.named = this.withUses.filter(n => !n.feature.state);
+		for (const rule of rulesOfFeatures(this.named, this.ruleset)) this.grantRuleProficiencies(rule);
+		this.effects = featureEffects(this.named, this.textEffects, this.classes, this.ruleset);
 		this.openProficiencyPools();
 		const sheet = this.computeSheet();
 		this.markKnown();
@@ -1428,7 +1373,7 @@ export class Evaluation {
 			sheet,
 			choices: this.decisions.choices,
 			pools: this.decisions.pools,
-			features: this.features,
+			features: this.features.all,
 			warnings: this.notes.list,
 			...open,
 		};
@@ -1556,86 +1501,6 @@ export class Evaluation {
 		for (const sk of rule.expertise || []) this.addSkill(sk, 2);
 	}
 
-	/**
-	 * Collect names of all features (class/subclass/species/feat/optional) for curated effect matching. A nested feature
-	 * that counts only in a state has no lasting effect, but its uses can have a counter: `withUses` has it too. One of
-	 * several features that the player picks at the table is in neither list.
-	 */
-	collectNamedEffects () {
-		this.withUses = [];
-		for (const f of this.features) {
-			if (f.state === "choice") continue;
-			const o = f.origin || {};
-			let origin = "class";
-			if (o.type === "species") origin = "species";
-			else if (o.type === "feat") origin = "feat";
-			else if (o.type === "optionalfeature") origin = "optionalfeature";
-			else if (o.type === "background") origin = "background";
-			const ck = f.classKey || o.classKey || null;
-			const cls = ck ? lc(this.idx.classes.get(ck)?.name) : null;
-			const {mode, parts} = (origin === "class" && this.modeOf(f, ck)) || {};
-			this.withUses.push({name: f.name, origin, cls, classKey: ck, entries: mode?.value ? parts.common.entries : f.entries, feature: f});
-			if (mode?.value && parts.blocks.has(mode.value)) this.withUses.push(this.modeBlock(f, parts.blocks.get(mode.value), cls, ck));
-		}
-		this.named = this.withUses.filter(n => !n.feature.state);
-		for (const rule of FEATURE_PROFICIENCIES) {
-			if (!rule.feature || (rule.ruleset && rule.ruleset !== this.ruleset)) continue;
-			if (this.named.some(n => lc(n.name) === lc(rule.feature) && n.origin === "class" && (!rule.cls || rule.cls === n.cls))) this.grantRuleProficiencies(rule);
-		}
-		this.effects = [];
-		for (const rule of FLAT_EFFECTS) {
-			for (const n of this.named) {
-				const originForMatch = n.origin === "optionalfeature" ? "any-opt" : n.origin;
-				if (rule.feature.toLowerCase() !== lc(n.name)) continue;
-				if (rule.ruleset && rule.ruleset !== this.ruleset) continue;
-				const ro = rule.origin || "class";
-				if (ro !== "any" && ro !== n.origin && !(ro === "feat" && originForMatch === "any-opt")) continue;
-				if (rule.cls && rule.cls !== n.cls) continue;
-				this.effects.push({rule, named: n});
-				break;
-			}
-		}
-	}
-
-	/** The part of a feature for one option of a Mode, as an entry of `withUses`. */
-	modeBlock (f, block, cls, ck) {
-		const name = `${f.name}: ${block.name}`;
-		return {name, of: f.name, part: block.name, origin: "class", cls, classKey: ck, entries: block.entries, feature: {...f, name, entries: block.entries}};
-	}
-
-	/** What the options of a Mode that are not in use have, as entries of `withUses`. A rest gives their uses back too. */
-	idleParts () {
-		const out = this.idle.map(f => ({name: f.name, origin: "class", cls: lc(this.idx.classes.get(f.classKey)?.name), classKey: f.classKey, entries: f.entries, feature: f}));
-		for (const f of this.features) {
-			const {mode, parts} = (f.classKey && !f.state && this.modeOf(f, f.classKey)) || {};
-			if (mode) for (const [value, block] of parts.blocks) if (value !== mode.value) out.push(this.modeBlock(f, block, lc(mode.rule.cls), f.classKey));
-		}
-		return out;
-	}
-
-	/** The features and the lookup of references for the action list: with a pick, the other options of a Mode are not in it. */
-	actionSources () {
-		const expand = (ref, parent) => this.referencedFeature(ref, parent);
-		if (![...this.modes.values()].some(m => m.value)) return {features: this.features, expand};
-		const shown = (f, ck) => {
-			const {mode, parts} = (f && ck && this.modeOf(f, ck)) || {};
-			return mode?.value ? {...f, entries: parts.shown(mode.value)} : f;
-		};
-		// The features of a class without a pick keep their rows.
-		const off = new Set(this.idle.filter(f => [...this.modes.values()].some(m => m.value && m.classKey === f.classKey)));
-		return {features: this.features.filter(f => !off.has(f)).map(f => shown(f, f.classKey)), expand: (ref, parent) => shown(expand(ref, parent), parent.classKey)};
-	}
-
-	/** The effects that stand only in the text of a feature work like the ones of curated.js. */
-	addTextEffects () {
-		const curated = new Set(this.effects.filter(e => e.rule.speed && e.named.origin === "class").map(e => lc(e.named.name)));
-		for (const {name, rules, classKey: ck} of this.textEffects) {
-			// A speed that curated.js or the class table has already does not count again.
-			if (ck && (curated.has(lc(name)) || (/^unarmored movement/i.test(name) && unarmoredMovement(this.idx.classes.get(ck), this.classes.levelOf(ck))))) continue;
-			for (const rule of rules) this.effects.push({rule, named: {name, origin: ck ? "class" : "optionalfeature", cls: null, classKey: ck || null}});
-		}
-	}
-
 	/** Expertise and Weapon Mastery. Their Pools come last, because they offer what the character is proficient in. */
 	openProficiencyPools () {
 		const addPool = def => this.decisions.addPool(def);
@@ -1668,8 +1533,9 @@ export class Evaluation {
 			species: this.species, background: this.background, size: this.size, hpLevelRolls: this.hpLevelRolls,
 			abilities: this.abilities, scores: this.scores, mod: this.mod,
 			skills: this.skills, prof: this.prof, mastery: this.mastery,
-			features: this.features, named: this.named, withUses: this.withUses, idleParts: this.idleParts(),
-			actionSources: this.actionSources(), modes: this.modes, effects: this.effects, textEffects: this.textEffects,
+			features: this.features.all, named: this.named, withUses: this.withUses,
+			idleParts: idleParts(this.features.all, this.modes, this.classes),
+			actionSources: actionSources(this), modes: this.modes.byId, effects: this.effects, textEffects: this.textEffects,
 			baseSpeed: this.speed, textSpeeds: this.textSpeeds,
 			senses: this.senses, resist: this.resist, immune: this.immune, conditionImmune: this.conditionImmune,
 			inventory: this.inventory, attunedCount: this.attunedCount, itemSpells: this.itemSpells,
