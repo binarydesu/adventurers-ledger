@@ -1,6 +1,6 @@
 // The print view, the PDF file and the official sheet.
 import {readPdfForm} from "../../shared/pdf/pdf-form.js";
-import {FIELDS, templateFields} from "../../shared/pdf/sheet-template.js";
+import {FIELDS, templateFields} from "../../shared/pdf/sheet-fields.js";
 import {makeFieldsPdf} from "../fixtures/make-form-pdf.mjs";
 import {longSpell} from "../fixtures/spell-fixtures.mjs";
 import {wordsOfEntries, wordsOfText} from "../helpers/spell-words.mjs";

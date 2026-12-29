@@ -13,7 +13,8 @@ import {applyFields, diffFields, isStateField} from "../../shared/character-fiel
 import {ValidationError, newCharacter, newState, validateState} from "../../shared/character.js";
 import {exportFoundryActor} from "../../shared/foundry/export.js";
 import {importFoundryActor} from "../../shared/foundry/import.js";
-import {FIELDS, officialSheetValues} from "../../shared/pdf/sheet-template.js";
+import {FIELDS} from "../../shared/pdf/sheet-fields.js";
+import {officialSheetValues} from "../../shared/pdf/sheet-template.js";
 import {pointsText} from "../../shared/pdf/sheet-pdf.js";
 import {t} from "../../client/src/i18n/index.js";
 

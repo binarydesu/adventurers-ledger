@@ -10,7 +10,8 @@ import {fighter, wizard} from "../helpers/sheet-characters.mjs";
 import {safeFetch} from "../../server/data/net-guard.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {readPdfForm} from "../../shared/pdf/pdf-form.js";
-import {OFFICIAL_SHEET_URL, sheetProblems, officialSheetValues, fillOfficialSheet} from "../../shared/pdf/sheet-template.js";
+import {sheetProblems} from "../../shared/pdf/sheet-fields.js";
+import {OFFICIAL_SHEET_URL, officialSheetValues, fillOfficialSheet} from "../../shared/pdf/sheet-template.js";
 import {t} from "../../client/src/i18n/index.js";
 
 let idx;

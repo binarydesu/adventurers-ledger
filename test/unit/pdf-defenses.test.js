@@ -6,7 +6,8 @@ import {makeFieldsPdf} from "../fixtures/make-form-pdf.mjs";
 import {fighter} from "../helpers/sheet-characters.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {readPdfForm} from "../../shared/pdf/pdf-form.js";
-import {FIELDS, templateFields, fillOfficialSheet, officialSheetValues} from "../../shared/pdf/sheet-template.js";
+import {FIELDS, templateFields} from "../../shared/pdf/sheet-fields.js";
+import {fillOfficialSheet, officialSheetValues} from "../../shared/pdf/sheet-template.js";
 import {buildSheetPdf} from "../../shared/pdf/sheet-pdf.js";
 import {t} from "../../client/src/i18n/index.js";
 
