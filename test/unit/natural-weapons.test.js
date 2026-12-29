@@ -178,3 +178,41 @@ test("the name comes from the words of the hit first", () => {
 	assert.deepEqual(names("Your barbed maw is a natural weapon, which you can use to make unarmed strikes. If you hit with your nip, you deal piercing damage equal to {@damage 1d6} + your Strength modifier."), ["Nip"]);
 	assert.deepEqual(names("You can use your barbs as a natural weapon to make unarmed strikes. If you hit with them, you deal piercing damage equal to {@damage 1d6} + your Strength modifier."), ["Barbs"]);
 });
+
+test("the longer forms of homebrew name the weapon, the damage and the ability", () => {
+	const make = "You can use your barbs to make unarmed strikes.";
+	const forms = [
+		`${make} If you hit with them, you deal {@damage 1d6} piercing damage.`,
+		"Your barbs are natural weapons, which you can use to make unarmed strikes. If you hit, you deal piercing damage equal to {@damage 1d6} + your Strength modifier.",
+		"Your unarmed strikes with your barbs use a {@dice 1d6} as their damage die, and deal piercing damage.",
+		`${make} When you make an unarmed strike with your barbs, you deal {@damage 1d6} + your Strength modifier piercing damage.`,
+	];
+	for (const form of forms) assert.deepEqual(read(form), strike("1d6", "piercing"), form);
+	const [plain] = read(`${make} If you hit with them, you deal damage equal to {@damage 1d6} + your Strength modifier.`);
+	assert.equal(plain.type, "bludgeoning", "without a type it is the one of an unarmed strike");
+	const [free] = read(`${make} If you hit with them, you deal {@damage 1d6} slashing damage. You can use Strength or Dexterity for the attack and damage rolls.`);
+	assert.deepEqual([free.dex, free.type], [true, "slashing"]);
+	const [tough] = read(`${make} If you hit with them, you deal piercing damage equal to {@damage 1d6} + your Constitution modifier.`);
+	assert.deepEqual([tough.ability, tough.dex], ["con", undefined]);
+	const [melee] = read("Your barbs are natural melee weapons. Your barbs deal {@damage 1d6} piercing damage.");
+	assert.deepEqual([melee.die, melee.unarmed], ["1d6", false]);
+	assert.deepEqual(read(`${make} If you hit with them, you deal {@damage 1d6} poison damage.`), [], "poison comes on top of a hit");
+});
+
+test("the die of a natural weapon grows with the level of the character", () => {
+	const hit = `${OLD} The damage increases to {@dice 1d8} at 5th level and to {@dice 1d10} at 11th level.`;
+	const die = (text, level) => naturalWeapons([{name: "Barbs", origin: "species", entries: [text]}], level)[0]?.die;
+	assert.deepEqual([1, 4, 5, 10, 11, 20].map(level => die(hit, level)), ["1d6", "1d6", "1d8", "1d8", "1d10", "1d10"]);
+	assert.equal(die(`${OLD} The die becomes a {@dice d8} when you grow up.`, 5), undefined, "nobody knows when it grows");
+});
+
+test("texts that improve the unarmed strike without a weapon", () => {
+	const better = text => {
+		const features = [{name: "Fists", origin: "species", entries: [text]}];
+		return [naturalWeapons(features).length, betterStrikes(features, [], {}).map(b => [b.die, b.type])];
+	};
+	assert.deepEqual(better("Your damage for an unarmed strike is {@damage 1d4} piercing damage."), [0, [["1d4", "piercing"]]]);
+	assert.deepEqual(better("The damage die for your unarmed strikes is a {@dice d6}."), [0, [["1d6", null]]]);
+	assert.deepEqual(better("You can use a {@dice d6} in place of the normal damage of your unarmed strikes."), [0, [["1d6", null]]]);
+	assert.deepEqual(better("While you rage, you glow. The damage die for your unarmed strikes is a {@dice d6}."), [0, []]);
+});

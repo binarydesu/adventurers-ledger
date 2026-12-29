@@ -60,7 +60,10 @@ const BETTER_STRIKES = [
 	`^your unarmed strikes? (?:can )?deals? ${STRIKE_TYPE}damage equal to ${STRIKE_DIE} (?:\\+|plus) ${STRIKE_ABILITY}(?: on (?:a )?hit)?(?:\\.|, and )`,
 	`^your unarmed strikes? (?:can )?deals? (?<die>\\d{1,2}d\\d{1,3})(?: (?:\\+|plus) ${STRIKE_ABILITY})? ${TYPE} damage(?: on a hit)?(?:\\.|,? and )`,
 	"^your unarmed strikes? uses? an? (?<die>\\d{0,2}d\\d{1,3}) for damage\\b",
-	`^you can roll (?:an? )?(?:(?<die>\\d{0,2}d\\d{1,3})|your (?<column>[a-z' ]{1,40}?) die) in place of the normal damage (?:of|for) your unarmed strikes?\\b`,
+	`^your damage (?:for|with) (?:an|your) unarmed strikes? is (?<die>\\d{1,2}d\\d{1,3}) ${TYPE} damage\\b`,
+	"^the damage die (?:of|for) your unarmed strikes? (?:is|becomes) an? (?<die>\\d{0,2}d\\d{1,3})(?:\\.|$)",
+	`^you can (?:roll|use) (?:an? )?(?:(?<die>\\d{0,2}d\\d{1,3})|your (?<column>[a-z' ]{1,40}?) die)`
+		+ ` in place of the normal damage (?:of|for) your unarmed strikes?\\b`,
 ].map(form => new RegExp(form, "i"));
 
 /** "If you aren't wielding any weapons or a shield when you make the attack roll, the d6 becomes a d8." */
