@@ -1587,8 +1587,12 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .action-cols__count { font-weight: 400; }
 .action-cols__type > tr:not(.action-cols__group) > :first-child { box-shadow: inset 4px 0 0 var(--type); padding-left: 14px; }
 /* The parts of a group: weapons, spells and features. */
-.action-cols .action-cols__part th { padding-top: 9px; padding-bottom: 1px; border: 0; background: none; color: var(--c-muted); font-size: 11px; font-weight: 400; letter-spacing: .06em; text-align: left; text-transform: uppercase; }
+.action-cols .action-cols__part th { padding-top: 14px; padding-bottom: 3px; border: 0; background: none; text-align: left; }
+.action-cols .action-cols__group + .action-cols__part th { padding-top: 8px; }
+.action-part { display: inline-flex; align-items: center; gap: 6px; color: var(--type); font-size: 13px; font-weight: 700; }
+.action-part svg { flex: none; }
 .action-cols__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.action-cols__head::after { flex: 1; height: 1px; min-width: 20px; background: color-mix(in srgb, var(--type) 45%, transparent); content: ""; }
 .action-cols__levels { display: inline-flex; flex-wrap: wrap; gap: 3px; letter-spacing: 0; text-transform: none; }
 .action-cols__sub { line-height: 1.35; }
 .action-cols__damage, .action-cols__hit { font-size: 14px; }

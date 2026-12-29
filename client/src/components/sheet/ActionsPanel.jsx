@@ -6,7 +6,7 @@ import {useMemo, useState} from "react";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {spellLevelLabel} from "../../lib/format.js";
-import {ClassDice, FeatureRow, MoreSpells, SpellRow, WeaponRow} from "./ActionRows.jsx";
+import {ClassDice, FeatureRow, MoreSpells, PartLabel, SpellRow, WeaponRow} from "./ActionRows.jsx";
 import {Icon} from "../ui.jsx";
 import {CastDialog, useCast} from "./CastDialog.jsx";
 import {ActionPicker} from "./ActionPicker.jsx";
@@ -54,7 +54,7 @@ function SpellPart ({list, columns, rowProps, moreProps}) {
 	const [rows, more] = [shown.filter(x => x.values.row), shown.filter(x => !x.values.row)];
 	const button = (value, label) => <button key={label} type="button" className={`btn btn-xs${(shown === list ? null : level) === value ? " active" : ""}`} aria-pressed={(shown === list ? null : level) === value} onClick={() => setLevel(value)}>{label}</button>;
 	return <>
-		<Part name={t("sheet.actions.spells")} columns={columns}>
+		<Part name={t("sheet.actions.spells")} icon="book" columns={columns}>
 			{long ? <span className="action-cols__levels" role="group" aria-label={t("sheet.actions.levels")}>{button(null, t("common.all"))}{levels.map(n => button(n, n ? spellLevelLabel(n) : t("sheet.cantrips")))}</span> : null}
 		</Part>
 		{rows.map(x => <SpellRow key={x.row.id} {...x} {...rowProps(x.row)} />)}
@@ -76,7 +76,7 @@ function HiddenRows ({list, onShow}) {
 	</div>;
 }
 
-const Part = ({name, columns, children = null}) => <tr className="action-cols__part"><th scope="rowgroup" colSpan={columns}><span className="action-cols__head">{name}{children}</span></th></tr>;
+const Part = ({name, icon, columns, children = null}) => <tr className="action-cols__part"><th scope="rowgroup" colSpan={columns}><span className="action-cols__head"><PartLabel icon={icon}>{name}</PartLabel>{children}</span></th></tr>;
 
 /** The standard actions of a group. The rare ones show after a click. */
 function StandardActions ({list}) {
@@ -85,7 +85,7 @@ function StandardActions ({list}) {
 	const [open, setOpen] = useState(false);
 	const {common, more} = list;
 	return <div className="chips">
-		<span className="small muted">{t("sheet.actions.standard")}</span>
+		<PartLabel icon="list">{t("sheet.actions.standard")}</PartLabel>
 		{[...common, ...(open ? more : [])].map(a => <button key={a.id} type="button" className="chip" onClick={() => setPopover({kind: "feature", entity: {name: a.name, source: a.source, entries: a.entries}})}>{a.name}</button>)}
 		{more.length ? <button type="button" className="chip chip--more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t("sheet.actions.fewer") : t("sheet.actions.more", {n: more.length})}</button> : null}
 	</div>;
@@ -135,11 +135,11 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 				<colgroup><col className="attack-cols__name" /><col className="attack-cols__hit" /><col /><col className="action-cols__reach" />{showEnd ? <col className="action-cols__uses" /> : null}</colgroup>
 				{groups.map(g => <tbody key={g.type} className={`action-cols__type action-cols__type--${g.type}`}>
 					<tr className="action-cols__group"><th scope="rowgroup" colSpan={columns}><span className="action-cols__title"><TypeIcon type={g.type} /> <span className="grow">{t(`sheet.actionType.${g.type}`)}</span>{g.type === "action" ? <span className="small action-cols__count">{t("sheet.attacksPerAction", {n: sheet.attacksPerAction})}</span> : null}</span></th></tr>
-					{g.weapons.length || g.dice ? <Part name={t("sheet.actions.weapons")} columns={columns} /> : null}
+					{g.weapons.length || g.dice ? <Part name={t("sheet.actions.weapons")} icon="sword" columns={columns} /> : null}
 					{g.weapons.map(row => <WeaponRow key={row.id} a={row.attack} sheet={sheet} features={features} idx={idx} attacks={attacks} change={change} showEnd={showEnd} />)}
 					{g.dice ? <tr className="action-cols__standard"><td colSpan={columns}><ClassDice sheet={sheet} roll={roll} /></td></tr> : null}
 					{g.spells.length ? <SpellPart list={g.spells} {...spellProps} /> : null}
-					{g.features.length ? <Part name={t(g.features.some(row => row.origin?.type === "item") ? "sheet.actions.featuresItems" : "sheet.actions.features")} columns={columns} /> : null}
+					{g.features.length ? <Part name={t(g.features.some(row => row.origin?.type === "item") ? "sheet.actions.featuresItems" : "sheet.actions.features")} icon="medal" columns={columns} /> : null}
 					{g.features.map(row => <FeatureRow key={row.id} row={row} resources={resourcesOf(row)} {...state} showEnd={showEnd} />)}
 					{g.standard.common.length ? <tr className="action-cols__standard"><td colSpan={columns}><StandardActions list={g.standard} /></td></tr> : null}
 				</tbody>)}

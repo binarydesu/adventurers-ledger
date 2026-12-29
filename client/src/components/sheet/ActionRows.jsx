@@ -3,6 +3,7 @@
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {damageType, isConcentration, spellLevelLabel, spellRangeShort} from "../../lib/format.js";
+import {Icon} from "../ui.jsx";
 import {ConcentrationMark} from "./ConcentrationMark.jsx";
 import {RollBonus} from "../RollBonus.jsx";
 import {Counter} from "../Counter.jsx";
@@ -23,6 +24,9 @@ export function originGroup (origin, t) {
 	if (o.type === "item") return t("sheet.actions.items");
 	return t("sheet.otherFeatures");
 }
+
+/** The name of a part of a group: "Weapons", "Spells", "Features" or the standard actions. It has the color of the group. */
+export const PartLabel = ({icon, children}) => <span className="action-part"><Icon name={icon} size={15} /> {children}</span>;
 
 /**
  * One row of the table. `onShow` opens the details. Without
@@ -201,15 +205,14 @@ export function SpellRow ({row, sp, values, manyClasses, resources, state, setSt
 }
 
 /**
- * The spells that have no value to show, as small buttons. A click casts the spell. In a read-only view it shows the spell,
- * and while the player edits the list it hides the spell.
+ * The spells that have no value to show, as small buttons. A click casts the spell. In a read-only view it shows the spell.
  */
 export function MoreSpells ({list, manyClasses, resourcesOf, state, onCast}) {
 	const t = useT();
 	const {setPopover} = useApp();
 	const same = sp => list.filter(x => x.sp === sp).length > 1;
 	return <div className="chips">
-		<span className="small muted">{t("sheet.actions.moreSpells")}</span>
+		<PartLabel icon="book">{t("sheet.actions.moreSpells")}</PartLabel>
 		{list.map(({row, sp}) => {
 			const uses = resourcesOf(row).filter(r => !r.unlimited);
 			const label = onCast ? t("cast.title", {spell: sp.name}) : sp.name;
