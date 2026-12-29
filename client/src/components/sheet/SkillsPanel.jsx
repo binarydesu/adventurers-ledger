@@ -1,0 +1,57 @@
+// Skills, passive values, senses and proficiencies: under the ability cards, or in an own tab on a phone.
+import {useT} from "../../i18n/index.js";
+import {displayName} from "@shared/util.js";
+import {RollBonus} from "../RollBonus.jsx";
+import {Star} from "./FavoritesPanel.jsx";
+
+function SkillRow ({skill, value, rollMods, rollSkill}) {
+	const t = useT();
+	const name = t(`skill.${skill}`, {fallback: displayName(skill)});
+	// `prof` is 2 with expertise, else 1 or 0.
+	let dot = "";
+	let proficiency = "";
+	if (value.prof === 2) {
+		dot = " exp";
+		proficiency = t("sheet.expertise");
+	} else if (value.prof) {
+		dot = " on";
+		proficiency = t("sheet.proficient");
+	}
+	return <li>
+		<Star kind="skill" id={skill} name={name} />
+		<button type="button" className="roll-row" onClick={e => rollSkill(e, skill)}>
+			<span className={`prof-dot${dot}`} title={proficiency} />
+			<span className="grow">{name} <span className="small muted">({t(`abilityShort.${value.ability}`)})</span></span>
+			<span className="roll-value"><RollBonus value={value.dice ?? value.total} mods={rollMods} tags={["check", `skill.${skill}`]} /></span>
+		</button>
+	</li>;
+}
+
+const names = list => list.map(displayName).join(", ");
+
+export function SkillsPanel ({sheet, rollSkill, children = null}) {
+	const t = useT();
+	const {proficiencies} = sheet;
+	const passives = ["perception", "investigation", "insight"].map(p => `${t(`sheet.passive.${p}`)} ${sheet.passives[p]}`);
+	const immune = [...sheet.immune, ...sheet.conditionImmune];
+	return <div className="panel skills-panel"><div className="panel__body">
+		{children}
+		<h4 className="section-title">{t("sheet.skills")}</h4>
+		<ul className="list-plain roll-list skill-list">
+			{Object.entries(sheet.skills).map(([skill, value]) => <SkillRow key={skill} skill={skill} value={value} rollMods={sheet.rollMods}
+				rollSkill={rollSkill} />)}
+		</ul>
+		<h4 className="section-title">{t("sheet.passives")}</h4>
+		<p className="small">{passives.join(" · ")}</p>
+		{Object.keys(sheet.senses).length
+			? <p className="small"><b>{t("sheet.senses")}:</b> {Object.entries(sheet.senses).map(([k, v]) => `${displayName(k)} ${v} ft.`).join(", ")}</p>
+			: null}
+		{sheet.resist.length ? <p className="small"><b>{t("sheet.resistances")}:</b> {names(sheet.resist)}</p> : null}
+		{immune.length ? <p className="small"><b>{t("sheet.immunities")}:</b> {names(immune)}</p> : null}
+		<h4 className="section-title">{t("sheet.proficiencies")}</h4>
+		<p className="small"><b>{t("sheet.armor")}:</b> {names(proficiencies.armor) || "—"}<br />
+			<b>{t("sheet.weapons")}:</b> {names([...proficiencies.weapons, ...proficiencies.weaponNames]) || "—"}<br />
+			<b>{t("sheet.tools")}:</b> {names(proficiencies.tools) || "—"}<br />
+			<b>{t("sheet.languages")}:</b> {names(proficiencies.languages) || "—"}</p>
+	</div></div>;
+}
