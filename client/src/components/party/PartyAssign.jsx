@@ -44,12 +44,16 @@ export function PartyAssign ({character, onClose, onChanged}) {
 		}
 	};
 
-	return <Modal title={t("party.assign.title", {name: character.name || t("common.unnamed")})} onClose={onClose} footer={<button type="button" className="btn" onClick={onClose}>{t("common.close")}</button>}>
+	return <Modal title={t("party.assign.title", {name: character.name || t("common.unnamed")})} onClose={onClose}
+		footer={<button type="button" className="btn" onClick={onClose}>{t("common.close")}</button>}>
 		{!parties ? <Spinner label={t("common.loading")} /> : character.partyId ? <>
 			<p>{current ? t("party.assign.current", {party: current.name}) : t("party.assign.currentUnknown")}</p>
 			<div className="row">
 				{current ? <a className="btn" href={`#/party/${current.id}`} onClick={onClose}>{t("party.assign.open")}</a> : null}
-				<button type="button" className="btn btn-danger" disabled={busy} onClick={() => run(() => post(`/api/parties/${character.partyId}/leave`, {characterId: character.id}), t("party.assign.left"))}>{t("party.assign.leave")}</button>
+				<button type="button" className="btn btn-danger" disabled={busy}
+					onClick={() => run(() => post(`/api/parties/${character.partyId}/leave`, {
+						characterId: character.id
+					}), t("party.assign.left"))}>{t("party.assign.leave")}</button>
 			</div>
 		</> : <>
 			<h4 className="section-title">{t("party.assign.pick")}</h4>

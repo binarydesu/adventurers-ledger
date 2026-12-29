@@ -37,7 +37,9 @@ export function GiveItemDialog ({party, characters, characterId, onCharacter, on
 			const repaired = repairItemRefs(data, idx);
 			if (repaired !== data) {
 				const changes = diffFields(data, repaired).map(c => ({...c, age: 0}));
-				const saved = await patch(`/api/characters/${encodeURIComponent(characterId)}`, {sender: makeSender(), version, changes, summary: computeSummary(evaluate(repaired, idx, policy), repaired)});
+				const saved = await patch(`/api/characters/${encodeURIComponent(characterId)}`, {
+					sender: makeSender(), version, changes, summary: computeSummary(evaluate(repaired, idx, policy), repaired)
+				});
 				version = saved.version;
 				data = saved.data || repaired;
 			}
@@ -75,19 +77,37 @@ export function GiveItemDialog ({party, characters, characterId, onCharacter, on
 	const items = state ? inOrder(state.items) : [];
 	return <Modal title={t("give.title")} onClose={onClose} footer={<button type="button" className="btn" onClick={onClose}>{t("common.close")}</button>}>
 		<p className="small">{t("give.intro")}</p>
-		{characters.length > 1 ? <label className="row small">{t("give.from")} <select value={characterId} disabled={busy} onChange={e => onCharacter(e.target.value)}>{characters.map(m => <option key={m.characterId} value={m.characterId}>{m.name}</option>)}</select></label> : null}
-		{!state ? <Spinner label={t("common.loading")} /> : !items.length ? <p className="small muted">{t("give.empty")}</p> : <table className="table give-table">
+		{characters.length > 1 ? <label className="row small">
+			{t("give.from")}{" "}
+			<select value={characterId} disabled={busy} onChange={e => onCharacter(e.target.value)}>{characters.map(m => <option key={m.characterId}
+				value={m.characterId}>{m.name}</option>)}</select>
+		</label> : null}
+		{!state ? <Spinner label={t("common.loading")} /> : null}
+		{state && !items.length ? <p className="small muted">{t("give.empty")}</p> : null}
+		{state && items.length ? <table className="table give-table">
 			<thead><tr><th>{t("treasury.itemName")}</th><th>{t("treasury.itemQty")}</th><th /></tr></thead>
 			<tbody>{items.map(item => {
 				const inside = state.items.filter(x => x.container === item.id && x.qty > 0).length;
 				// A bag with contents goes as a whole, so it has no quantity to choose.
 				const whole = inside > 0 || item.qty === 1;
 				return <tr key={item.id} className={item.container ? "bag__row" : undefined}>
-					<td className={item.container ? "bag__cell" : undefined}>{item.name}{inside ? <span className="small muted"> {t("give.inside", {n: inside})}</span> : null}</td>
-					<td>{whole ? item.qty : <input type="number" inputMode="numeric" min={1} max={item.qty} step={1} value={qtys[item.id] ?? 1} aria-label={t("give.qtyOf", {name: item.name})} style={{width: 64}} onChange={e => setQtys({...qtys, [item.id]: e.target.value})} />}{whole ? null : <span className="small muted"> / {item.qty}</span>}</td>
-					<td className="give-table__act"><button type="button" className="btn btn-xs btn-primary" disabled={busy} aria-label={t("give.putName", {name: item.name})} onClick={() => give(item, inside > 0 ? 1 : whole ? 1 : Number(qtys[item.id] ?? 1))}>{t("give.put")}</button></td>
+					<td className={item.container ? "bag__cell" : undefined}>
+						{item.name}
+						{inside ? <span className="small muted"> {t("give.inside", {n: inside})}</span> : null}
+					</td>
+					<td>
+						{whole ? item.qty : <input type="number" inputMode="numeric" min={1} max={item.qty} step={1} value={qtys[item.id] ?? 1}
+							aria-label={t("give.qtyOf", {
+								name: item.name
+							})} style={{width: 64}} onChange={e => setQtys({...qtys, [item.id]: e.target.value})} />}
+						{whole ? null : <span className="small muted"> / {item.qty}</span>}
+					</td>
+					<td className="give-table__act">
+						<button type="button" className="btn btn-xs btn-primary" disabled={busy} aria-label={t("give.putName", {name: item.name})}
+							onClick={() => give(item, whole ? 1 : Number(qtys[item.id] ?? 1))}>{t("give.put")}</button>
+					</td>
 				</tr>;
 			})}</tbody>
-		</table>}
+		</table> : null}
 	</Modal>;
 }

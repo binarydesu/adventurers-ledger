@@ -54,25 +54,44 @@ function Member ({m, leveling, variants, here, onKick, onSave}) {
 		<CharPortrait id={m.characterId} char={m} size={48} />
 		<div className="crew-who">
 			<a className="crew-who__name" href={`#/c/${m.characterId}/sheet`}>{m.name}</a>
-			<div className="small muted crew-who__sub">{[s.species, s.classes, m.player, leveling?.mode === "xp" ? xpText(t, countedXp(st.xp, m.level, leveling.steps), m.level, leveling.steps) : null].filter(Boolean).join(" · ")}</div>
+			<div className="small muted crew-who__sub">{[
+				s.species, s.classes, m.player, leveling?.mode === "xp" ? xpText(t, countedXp(st.xp, m.level, leveling.steps), m.level, leveling.steps) : null
+			].filter(Boolean).join(" · ")}</div>
 			{here === null ? null : <span className={`small live-dot${here ? "" : " live-dot--off"}`}>{t(here ? "table.here" : "table.away")}</span>}
 			{memberReady(m, leveling) ? <span className="pill pill--ok">{t("party.levelOpen")}</span> : null}
 		</div>
 		<div className="crew-hp">
-			<div className="crew-hp__text"><Icon name="heart" size={14} /> <b>{cur}</b><span className="muted">/{max}</span>{st.hp?.temp ? <span className="crew-hp__temp" title={t("party.tempHp")}>+{st.hp.temp}</span> : null}</div>
+			<div className="crew-hp__text">
+				<Icon name="heart" size={14} />{" "}
+				<b>{cur}</b>
+				<span className="muted">/{max}</span>
+				{st.hp?.temp ? <span className="crew-hp__temp" title={t("party.tempHp")}>+{st.hp.temp}</span> : null}
+			</div>
 			<HpBar cur={cur} max={max} temp={st.hp?.temp} />
 		</div>
-		<dl className="crew-stats" style={stats.length > 6 ? {"--stats": stats.length} : undefined}>{stats.map(([k, v]) => <div key={k} title={t(`party.stat.${k}`)}><dt>{t(`party.short.${k}`)}</dt><dd>{v ?? "–"}</dd></div>)}</dl>
+		<dl className="crew-stats" style={stats.length > 6 ? {"--stats": stats.length} : undefined}>{stats.map(([k, v]) => <div key={k}
+			title={t(`party.stat.${k}`)}><dt>{t(`party.short.${k}`)}</dt><dd>{v ?? "–"}</dd></div>)}</dl>
 		<div className="crew-more small">
 			{status || st.conditions?.length || st.exhaustion || st.concentration ? <div className="crew-tags">
-				{status ? <span className={`crew-status crew-status--${status}`}>{t(`party.status.${status}`)}{status === "down" && (saves.success || saves.fail) ? ` ${t("party.deathSaves", {success: saves.success || 0, fail: saves.fail || 0})}` : ""}</span> : null}
+				{status ? <span className={`crew-status crew-status--${status}`}>
+					{t(`party.status.${status}`)}
+					{status === "down" && (saves.success || saves.fail)
+						? ` ${t("party.deathSaves", {success: saves.success || 0, fail: saves.fail || 0})}`
+						: ""}
+				</span> : null}
 				{(st.conditions || []).map(c => <span key={c} className="cond-chip crew-cap">{nameOf(c)}</span>)}
 				{st.exhaustion ? <span className="cond-chip">{t("sheet.exhaustion")} {st.exhaustion}</span> : null}
-				{st.concentration ? <span className="pill">{t("sheet.concentratingOn")} <span className="crew-cap">{nameOf(st.concentration)}</span></span> : null}
+				{st.concentration ? <span className="pill">
+					{t("sheet.concentratingOn")}{" "}
+					<span className="crew-cap">{nameOf(st.concentration)}</span>
+				</span> : null}
 			</div> : null}
 			{slots.length || s.pact ? <div className="crew-tags">
-				{points ? <span className="crew-points" title={t("points.title")}>{t("points.left", {left: spentPoints(st, s.slots).left, max: points.max})}</span> : slots.map(x => <Slots key={x.level} label={x.level} name={t("party.slotLevel", {level: x.level})} max={x.n} used={x.used} />)}
-				{s.pact ? <Slots label={t("party.pactShort", {level: s.pact.level})} name={t("sheet.pactSlots", {level: s.pact.level})} max={s.pact.count} used={st.pactUsed} /> : null}
+				{points
+					? <span className="crew-points" title={t("points.title")}>{t("points.left", {left: spentPoints(st, s.slots).left, max: points.max})}</span>
+					: slots.map(x => <Slots key={x.level} label={x.level} name={t("party.slotLevel", {level: x.level})} max={x.n} used={x.used} />)}
+				{s.pact ? <Slots label={t("party.pactShort", {level: s.pact.level})} name={t("sheet.pactSlots", {level: s.pact.level})} max={s.pact.count}
+					used={st.pactUsed} /> : null}
 			</div> : null}
 			{resources ? <div className="crew-resources" title={resources}>{resources}</div> : null}
 		</div>
@@ -91,6 +110,7 @@ function Member ({m, leveling, variants, here, onKick, onSave}) {
 export function PartyMembers ({members, leveling, variants, isHere = () => null, onKick, onSave}) {
 	const t = useT();
 	return <section className={`crew${onKick ? " crew--menu" : ""}`} aria-label={t("party.members")}>
-		{members.map(m => <Member key={m.characterId} m={m} leveling={leveling} variants={variants} here={isHere(m)} onKick={onKick ? () => onKick(m) : null} onSave={() => onSave(m)} />)}
+		{members.map(m => <Member key={m.characterId} m={m} leveling={leveling} variants={variants} here={isHere(m)} onKick={onKick ? () => onKick(m) : null}
+			onSave={() => onSave(m)} />)}
 	</section>;
 }

@@ -28,7 +28,10 @@ function ClockFace ({clock}) {
 		</svg>
 		<span className="clock__text">
 			<b className="clock__name">{clock.name}</b>
-			<span className="small clock__value">{t("clocks.value", {value: clock.value, steps: clock.steps})}{full ? <b> · {t("clocks.full")}</b> : null}</span>
+			<span className="small clock__value">
+				{t("clocks.value", {value: clock.value, steps: clock.steps})}
+				{full ? <b> · {t("clocks.full")}</b> : null}
+			</span>
 		</span>
 	</span>;
 }
@@ -52,8 +55,16 @@ function ClockForm ({initial, submitLabel, onSave, onCancel = null}) {
 		if (await onSave({name: draft.name.trim(), steps: draft.steps}) && !onCancel) setDraft(NEW);
 		setBusy(false);
 	}}>
-		<div className="field clock-form__name"><label htmlFor={`${id}-name`}>{t("clocks.name")}</label><input id={`${id}-name`} type="text" autoComplete="off" autoFocus={Boolean(onCancel)} required maxLength={CLOCK_LIMITS.name} placeholder={t("clocks.nameHint")} value={draft.name} onChange={e => setDraft({...draft, name: e.target.value})} /></div>
-		<div className="field"><label htmlFor={`${id}-steps`}>{t("clocks.steps")}</label><select id={`${id}-steps`} value={draft.steps} onChange={e => setDraft({...draft, steps: Number(e.target.value)})}>{STEPS.map(n => <option key={n} value={n}>{n}</option>)}</select></div>
+		<div className="field clock-form__name">
+			<label htmlFor={`${id}-name`}>{t("clocks.name")}</label>
+			<input id={`${id}-name`} type="text" autoComplete="off" autoFocus={Boolean(onCancel)} required maxLength={CLOCK_LIMITS.name}
+				placeholder={t("clocks.nameHint")} value={draft.name} onChange={e => setDraft({...draft, name: e.target.value})} />
+		</div>
+		<div className="field">
+			<label htmlFor={`${id}-steps`}>{t("clocks.steps")}</label>
+			<select id={`${id}-steps`} value={draft.steps} onChange={e => setDraft({...draft, steps: Number(e.target.value)})}>{STEPS.map(n => <option key={n}
+				value={n}>{n}</option>)}</select>
+		</div>
 		<button className="btn btn-sm" disabled={busy || !draft.name.trim()}>{submitLabel}</button>
 		{onCancel ? <button type="button" className="btn btn-sm" onClick={onCancel}>{t("common.cancel")}</button> : null}
 	</form>;
@@ -74,14 +85,21 @@ function ClockLine ({clock, clocks, onDelete}) {
 	return <li className="clock-line">
 		<ClockFace clock={clock} />
 		<span className="btn-group clock-line__move">
-			<button type="button" className="btn" disabled={clock.value <= 0} aria-label={t("clocks.back", {name})} title={t("clocks.back", {name})} onClick={() => clocks.move(clock, -1)}>{"−"}</button>
-			<button type="button" className="btn" disabled={clock.value >= clock.steps} aria-label={t("clocks.forward", {name})} title={t("clocks.forward", {name})} onClick={() => clocks.move(clock, 1)}>+</button>
+			<button type="button" className="btn" disabled={clock.value <= 0} aria-label={t("clocks.back", {name})} title={t("clocks.back", {name})}
+				onClick={() => clocks.move(clock, -1)}>{"−"}</button>
+			<button type="button" className="btn" disabled={clock.value >= clock.steps} aria-label={t("clocks.forward", {name})}
+				title={t("clocks.forward", {name})} onClick={() => clocks.move(clock, 1)}>+</button>
 		</span>
-		<span className="clock-line__state"><span className={`pill${clock.visible ? " pill--ok" : " pill--warn"}`}>{t(clock.visible ? "pnotes.badgeVisible" : "pnotes.badgeHidden")}</span></span>
+		<span className="clock-line__state">
+			<span className={`pill${clock.visible ? " pill--ok" : " pill--warn"}`}>{t(clock.visible ? "pnotes.badgeVisible" : "pnotes.badgeHidden")}</span>
+		</span>
 		<span className="clock-line__tools">
-			<button type="button" className="btn btn-xs" aria-label={t(clock.visible ? "clocks.hideOf" : "clocks.showOf", {name})} onClick={() => clocks.save({...clock, visible: !clock.visible})}>{t(clock.visible ? "pnotes.hide" : "pnotes.show")}</button>
+			<button type="button" className="btn btn-xs" aria-label={t(clock.visible ? "clocks.hideOf" : "clocks.showOf", {name})}
+				onClick={() => clocks.save({...clock, visible: !clock.visible})}>{t(clock.visible ? "pnotes.hide" : "pnotes.show")}</button>
 			<button type="button" className="btn btn-xs" aria-label={t("clocks.editOf", {name})} onClick={() => setEditing(true)}>{t("common.edit")}</button>
-			<button type="button" className="btn btn-xs btn-danger" aria-label={t("clocks.deleteOf", {name})} onClick={() => onDelete(clock)}>{t("common.delete")}</button>
+			<button type="button" className="btn btn-xs btn-danger" aria-label={t("clocks.deleteOf", {
+				name
+			})} onClick={() => onDelete(clock)}>{t("common.delete")}</button>
 		</span>
 	</li>;
 }
@@ -98,7 +116,9 @@ export function Clocks ({clocks, isDm}) {
 		<div className="panel__body">
 			<p className="small muted clocks__intro">{t("clocks.introDm")}</p>
 			{list.length ? <ul className="clock-lines">{list.map(c => <ClockLine key={c.id} clock={c} clocks={clocks} onDelete={setConfirm} />)}</ul> : null}
-			{list.length < CLOCK_LIMITS.count ? <ClockForm initial={NEW} submitLabel={t("clocks.create")} onSave={clocks.add} /> : <p className="small muted">{t("clocks.max", {n: CLOCK_LIMITS.count})}</p>}
+			{list.length < CLOCK_LIMITS.count
+				? <ClockForm initial={NEW} submitLabel={t("clocks.create")} onSave={clocks.add} />
+				: <p className="small muted">{t("clocks.max", {n: CLOCK_LIMITS.count})}</p>}
 		</div>
 		{confirm ? <Confirm message={t("common.confirmDelete", {name: confirm.name})} onNo={() => setConfirm(null)} onYes={() => {
 			setConfirm(null);

@@ -50,7 +50,9 @@ export function LootGenerator ({party, monsters = null, cr = null, level = level
 				setLoot(null);
 			}}><option value="hoard">{t("gen.hoard")}</option><option value="carried">{t("gen.carried")}</option></select></label> : null}
 			{carried ? null : <label className="init-field"><span>{t("gen.band")}</span><select value={at} onChange={e => setBand(Number(e.target.value))}>
-				{bands.map((b, i) => <option key={b.min} value={i}>{i === bands.length - 1 ? t("gen.bandLast", {min: b.min}) : t("gen.bandOf", {min: b.min, max: b.max})}</option>)}
+				{bands.map((b, i) => <option key={b.min} value={i}>{i === bands.length - 1
+					? t("gen.bandLast", {min: b.min})
+					: t("gen.bandOf", {min: b.min, max: b.max})}</option>)}
 			</select></label>}
 			{themed && !carried ? <label className="init-field"><span>{t("gen.theme")}</span><select value={theme} onChange={e => setTheme(e.target.value)}>
 				<option value="">{t("gen.theme.any")}</option>{THEMES.map(x => <option key={x} value={x}>{t(`gen.theme.${x}`)}</option>)}
@@ -58,8 +60,14 @@ export function LootGenerator ({party, monsters = null, cr = null, level = level
 			<button type="button" className="btn btn-dice" onClick={roll}><DieIcon /> {loot ? t("gen.again") : t("gen.roll")}</button>
 		</div>
 		{loot ? <div className="gen__result" role="group" aria-label={t("gen.result")}>
-			{money.length ? <p className="row wrap gen__coins">{money.map(c => <span key={c}><b>{loot.coins[c].toLocaleString()}</b> <CoinName type={c} /></span>)}</p> : null}
-			{loot.entries.length ? <ul className="list-plain gen__list">{loot.entries.map((e, i) => <li key={i}><span className="gen__qty">{e.qty}×</span><div><EntryName entry={e} /></div></li>)}</ul> : null}
+			{money.length ? <p className="row wrap gen__coins">{money.map(c => <span key={c}>
+				<b>{loot.coins[c].toLocaleString()}</b>{" "}
+				<CoinName type={c} />
+			</span>)}</p> : null}
+			{loot.entries.length ? <ul className="list-plain gen__list">{loot.entries.map((e, i) => <li key={i}>
+				<span className="gen__qty">{e.qty}×</span>
+				<div><EntryName entry={e} /></div>
+			</li>)}</ul> : null}
 			{money.length || loot.entries.length ? <button type="button" className="btn btn-primary" disabled={busy} onClick={async () => {
 				setBusy(true);
 				const kept = await onKeep({coins: loot.coins, entries: loot.entries});
@@ -67,6 +75,10 @@ export function LootGenerator ({party, monsters = null, cr = null, level = level
 				if (kept) setLoot(null);
 			}}>{t("gen.keep")}</button> : <p className="muted">{t("gen.nothing")}</p>}
 		</div> : null}
-		{tier && !carried ? <p className="small muted">{t("gen.pace", {from: tier.from, to: tier.to, n: tier.counts.reduce((a, b) => a + b, 0), rare: tier.counts.slice(2).reduce((a, b) => a + b, 0)})}</p> : null}
+		{tier && !carried
+			? <p className="small muted">{t("gen.pace", {
+				from: tier.from, to: tier.to, n: tier.counts.reduce((a, b) => a + b, 0), rare: tier.counts.slice(2).reduce((a, b) => a + b, 0)
+			})}</p>
+			: null}
 	</div>;
 }
