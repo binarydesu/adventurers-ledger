@@ -1,6 +1,6 @@
 # Adventurer's Ledger
 
-I wanted a character builder of my own, one that works without a license (Foundry VTT) and without a subscription (D&D Beyond). It should make it easier to build characters. It should also be a tool for DMs and players at the game evening, and that is why it works together with 5etools.
+I wanted a character builder of my own, one that works without a license (Foundry VTT) and without a subscription (D&D Beyond). It should make it easier to build characters. It should also be a tool for DMs and players at the game evening, and that is why it works together with 5etools. [COMP/CON](https://compcon.app), the character builder for the Lancer RPG, was an inspiration.
 
 D&D 5e character builder, sheet and party tracker for the 2014 and 2024 rules, with data in the 5etools format.
 
