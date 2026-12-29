@@ -146,8 +146,15 @@ function bodyAttack (facts, style, ability) {
 	};
 }
 
+/** An unarmed strike with a natural weapon can use what the character knows about unarmed strikes, but not with an ability of its own. */
+function naturalValues (facts, style, weapon) {
+	const {mod} = facts;
+	if (weapon.unarmed && weapon.ability === "str") return strikeValues(facts, style, {ownDice: [weapon.die], canUseDex: weapon.dex});
+	return {ability: weapon.dex && mod.dex > mod.str ? "dex" : weapon.ability, die: weapon.die};
+}
+
 function naturalAttack (facts, style, weapon) {
-	const {ability, die} = weapon.unarmed ? strikeValues(facts, style, {ownDice: [weapon.die], canUseDex: weapon.dex}) : weapon;
+	const {ability, die} = naturalValues(facts, style, weapon);
 	return {
 		...bodyAttack(facts, style, ability),
 		id: `natural:${lc(weapon.name)}`,
@@ -165,7 +172,7 @@ function bestStrike (facts, style) {
 	const {mod, named, withUses, classes} = facts;
 	const valueOf = ({ability, die}) => (die ? averageOf(die) : 1) + mod[ability];
 	// The text of a natural weapon is about the row of this weapon.
-	const withWeapon = new Set(naturalWeapons(named).map(weapon => weapon.feature));
+	const withWeapon = new Set(naturalWeapons(named, facts.totalLevel).map(weapon => weapon.feature));
 	const texts = withUses.filter(n => !withWeapon.has(n.name));
 	const own = betterStrikes(texts, classes, style).flatMap(({die, abilities, type}) => abilities.map(ability => ({ability, die, type})));
 	return [strikeValues(facts, style), ...own].reduce((best, next) => (valueOf(next) > valueOf(best) ? next : best));
@@ -198,6 +205,7 @@ function specialAttack (facts, style, {special, classKey}) {
 		...rollField(facts, "toHitDice", toHit, {bonus: pb, times: 1}),
 		damage: withMod(column || special.die, mod[ability] + style.damage),
 		damageType: special.type,
+		...(isSpell ? {isSpell} : {}),
 		range: isRanged ? String(feet) : null,
 		reach: isRanged ? null : feet,
 	};
@@ -237,7 +245,7 @@ export function attackRows (facts) {
 	const weapons = facts.inventory.filter(i => isWeapon(i.item));
 	const inHand = weapons.filter(i => i.entry.equipped);
 	const rows = (inHand.length ? inHand : weapons).map(weapon => weaponAttack(facts, style, weapon));
-	const naturals = naturalWeapons(facts.named);
+	const naturals = naturalWeapons(facts.named, facts.totalLevel);
 	const isNatural = ({name, feature}) => naturals.some(n => lc(n.name) === lc(name) || n.feature === feature);
 	const findItem = (name, source) => getAnyItem(facts.idx, entKey(name, source));
 	const created = featureWeapons(facts.named, findItem).filter(weapon => !isNatural(weapon)).map(weapon => createdAttack(facts, style, weapon));

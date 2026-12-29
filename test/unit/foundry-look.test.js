@@ -106,7 +106,7 @@ test("export: each item says what it is in the data", () => {
 	const of = type => items.filter(i => i.type === type).map(entityOf);
 	assert.deepEqual(of("class"), [{prop: "class", name: "Wizard", source: "TST"}]);
 	assert.deepEqual(of("race"), [{prop: "race", name: "Testling", source: "TST"}]);
-	assert.deepEqual(of("weapon"), [{prop: "item", name: "Longsword", source: "TST"}]);
+	assert.deepEqual(of("weapon"), [{prop: "item", name: "Longsword", source: "TST"}, undefined], "the unarmed strike is no entry of the data");
 	assert.ok(of("spell").length && of("spell").every(e => e.prop === "spell" && e.name && e.source));
 	const feature = of("feat").find(e => e?.prop === "classFeature");
 	assert.deepEqual([feature.className, feature.classSource, typeof feature.level], ["Wizard", "TST", "number"]);
