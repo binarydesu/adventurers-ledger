@@ -173,7 +173,7 @@ export const DIALOGS = {
 	"Levels.jsx levels.title": "levels of the party",
 	"MonsterStat.jsx comp.fullEntry": "initiative, stat block",
 	"NpcForm.jsx npc.one": "NPC, form",
-	"NpcForm.jsx title": "NPC, add a spell",
+	"SpellPicker.jsx title": "NPC, add a spell",
 	"NpcPicture.jsx npc.pictureTitle": "NPC, choose a picture",
 	"NpcRating.jsx npc.rating.open": "NPC, challenge rating, before the choice",
 	"Npcs.jsx npc.pickTitle": "NPC, copy a monster",
