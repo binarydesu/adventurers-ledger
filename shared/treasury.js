@@ -272,7 +272,7 @@ export function creditCoins (charData, coins) {
 /**
  * The character with `qty` of a loot item in its inventory. Input is not changed.
  * An item with a key from the item index becomes a normal entry. It joins an entry of the same item with the same note.
- * An item without a key becomes a custom item with the note as its description, and with its rules.
+ * An item without a key becomes an own item with the note as its description, and with its rules.
  * A spell scroll keeps its spell, and joins only a scroll with the same spell.
  * `bag` makes a new entry that is a bag. `container` is the id of the bag that the item goes into.
  * An item joins only an entry in the same place that is no bag.

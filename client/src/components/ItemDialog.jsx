@@ -3,8 +3,10 @@
 import {useState} from "react";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
-import {ItemRules, isWeaponBase} from "./ItemRules.jsx";
+import {ItemRules} from "./ItemRules.jsx";
 import {Modal} from "./ui.jsx";
+import {getAnyItem} from "@shared/engine/data-index.js";
+import {isWeaponBase} from "@shared/engine/items.js";
 import {rulesDraft, rulesOfDraft} from "@shared/engine/item-rules.js";
 import {ITEM_DESCRIPTION_MAX, ITEM_NAME_MAX, ITEM_NOTE_MAX, parseWeightText} from "@shared/engine/own-items.js";
 
@@ -12,7 +14,7 @@ import {ITEM_DESCRIPTION_MAX, ITEM_NAME_MAX, ITEM_NOTE_MAX, parseWeightText} fro
  * `entry` is the inventory entry to change, or null for a new own item. `data` is the item as the data has it,
  * {name, weight}, for an entry that is not an own item. `canBeBag` offers to use the item as a bag.
  * `textMax` is the length of the description of an own item. `onSave(fields)` gets {name, text, weight, qty, bag, rules}. The
- * rules are only for an own item, and null when it does nothing.
+ * rules are only for an own item, and null when it does nothing. While it runs, the button does not take a second click.
  */
 export function ItemDialog ({entry, data, canBeBag = !entry, ruleset, textMax = ITEM_DESCRIPTION_MAX, onSave, onClose}) {
 	const t = useT();
@@ -27,18 +29,22 @@ export function ItemDialog ({entry, data, canBeBag = !entry, ruleset, textMax = 
 	const [draft, setDraft] = useState(() => rulesDraft(entry?.custom?.rules));
 	const {rules, bad} = rulesOfDraft(draft, isWeaponBase(idx, draft.base));
 	// An own item weighs as much as its base item until the player says something else.
-	const baseWeight = (draft.base && (idx.baseitems.get(draft.base) || idx.items.get(draft.base))?.weight) || 0;
+	const baseWeight = (draft.base && getAnyItem(idx, draft.base)?.weight) || 0;
 	const weight = parseWeightText(weightText);
 	const count = /^\d{1,5}$/.test(qty.trim()) ? Number(qty) : 0;
 	const ready = Boolean(weight) && (!own || Boolean(name.trim())) && (Boolean(entry) || count > 0) && !bad.size;
-	const save = e => {
+	const [busy, setBusy] = useState(false);
+	const save = async e => {
 		e.preventDefault();
-		if (ready) onSave({name, text, weight: own ? weight.value ?? baseWeight : weight.value, qty: count, bag, ...(own ? {rules} : {})});
+		if (!ready || busy) return;
+		setBusy(true);
+		await onSave({name, text, weight: own ? weight.value ?? baseWeight : weight.value, qty: count, bag, ...(own ? {rules} : {})});
+		setBusy(false);
 	};
 	const title = entry ? t("item.editTitle", {name: entry.custom?.name || entry.name || data?.name || ""}) : t("item.newTitle");
 	return <Modal title={title} onClose={onClose} footer={<>
 		<button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
-		<button type="submit" form="item-dialog" className="btn btn-primary" disabled={!ready}>{t(entry ? "item.save" : "item.add")}</button>
+		<button type="submit" form="item-dialog" className="btn btn-primary" disabled={!ready || busy}>{t(entry ? "item.save" : "item.add")}</button>
 	</>}>
 		<form id="item-dialog" className="item-dialog" onSubmit={save}>
 			{own ? null : <p className="small muted">{t("item.rulesStay")}</p>}

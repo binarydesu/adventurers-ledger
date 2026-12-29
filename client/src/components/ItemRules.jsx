@@ -1,22 +1,19 @@
-// The part "What it does" of the dialog for an own item: the base item, the bonuses, the extra damage, the ability
+// The part "Magic item or own weapon" of the dialog for an own item: the base item, the bonuses, the extra damage, the ability
 // scores, the resistances and the charges. The rules are in @shared/engine/item-rules.js.
 import {useMemo} from "react";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {sourceText} from "../lib/source-text.js";
-import {isArmor, isShield, isWeapon} from "@shared/engine/items.js";
-import {RECHARGES, RULE_LIMITS} from "@shared/engine/item-rules.js";
+import {baseItemsFor, isArmor, isShield, isWeapon, isWeaponBase} from "@shared/engine/items.js";
+import {BONUS_FIELDS, RECHARGES, RULE_LIMITS} from "@shared/engine/item-rules.js";
 import {ABILITIES, DAMAGE_TYPES, displayName, entKey} from "@shared/util.js";
-
-/** Whether the base item of a form is a weapon. */
-export const isWeaponBase = (idx, key) => Boolean(key) && isWeapon(idx.baseitems.get(key) || idx.items.get(key));
 
 /** `draft` has the texts of the fields, and `bad` the names of those that are not right. */
 export function ItemRules ({draft, bad, ruleset, onChange}) {
 	const t = useT();
 	const {idx} = useApp();
 	const groups = useMemo(() => {
-		const all = [...idx.baseitems.values()].filter(it => !(ruleset === "2024" && it.edition === "classic") && !(ruleset === "2014" && it.edition === "one")).sort((a, b) => a.name.localeCompare(b.name));
+		const all = baseItemsFor(idx, ruleset).sort((a, b) => a.name.localeCompare(b.name));
 		return [["itemRules.weapons", all.filter(isWeapon)], ["itemRules.armor", all.filter(it => isArmor(it) || isShield(it))]];
 	}, [idx, ruleset]);
 	const weapon = isWeaponBase(idx, draft.base);
@@ -25,6 +22,9 @@ export function ItemRules ({draft, bad, ruleset, onChange}) {
 	const free = ABILITIES.filter(ab => !draft.abilities.some(x => x.ability === ab));
 	const bonus = (field, label) => <label className="item-dialog__field"><span>{label}</span>
 		<input type="text" inputMode="numeric" maxLength={3} placeholder="0" value={draft[field]} aria-invalid={bad.has(field)} className={bad.has(field) ? "invalid" : ""} onChange={e => set({[field]: e.target.value})} /></label>;
+	/** What to write into a field, below its group, while a field of the group is not right. */
+	const help = (key, wrong) => (wrong ? <p className="small text-danger item-rules__bad" role="alert">{t(`itemRules.bad.${key}`, {bonus: RULE_LIMITS.bonus, score: RULE_LIMITS.abilityScore, charges: RULE_LIMITS.charges})}</p> : null);
+	const anyBad = start => [...bad].some(x => x.startsWith(start));
 	const replace = (list, i, fields) => list.map((x, n) => (n === i ? {...x, ...fields} : x));
 	const remove = (label, onClick) => <button type="button" className="plain-btn" aria-label={label} title={label} onClick={onClick}>{"✕"}</button>;
 	return <>
@@ -43,12 +43,14 @@ export function ItemRules ({draft, bad, ruleset, onChange}) {
 			{bonus("spellAttack", t("itemRules.spellAttack"))}
 			{bonus("spellDc", t("itemRules.spellDc"))}
 		</div>
+		{help("bonus", BONUS_FIELDS.some(x => bad.has(x)))}
 		{weapon ? <fieldset className="item-rules__list"><legend>{t("itemRules.extra")}</legend>
 			{draft.extra.map((x, i) => <div key={i} className="item-rules__line">
 				<input type="text" maxLength={9} placeholder="1d6" aria-label={t("itemRules.extraDice", {n: i + 1})} value={x.dice} aria-invalid={bad.has(`extra.${i}`)} className={bad.has(`extra.${i}`) ? "invalid" : ""} onChange={e => set({extra: replace(draft.extra, i, {dice: e.target.value})})} />
 				<select aria-label={t("itemRules.extraType", {n: i + 1})} value={x.type} onChange={e => set({extra: replace(draft.extra, i, {type: e.target.value})})}>{DAMAGE_TYPES.map(type => <option key={type} value={type}>{displayName(type)}</option>)}</select>
 				{remove(t("itemRules.extraRemove", {n: i + 1}), () => set({extra: draft.extra.filter((_, n) => n !== i)}))}
 			</div>)}
+			{help("extra", anyBad("extra."))}
 			{draft.extra.length < RULE_LIMITS.extra ? <button type="button" className="btn btn-xs" onClick={() => set({extra: [...draft.extra, {dice: "", type: "fire"}]})}>{t("itemRules.extraAdd")}</button> : null}
 		</fieldset> : null}
 		<fieldset className="item-rules__list"><legend>{t("itemRules.abilities")}</legend>
@@ -61,6 +63,7 @@ export function ItemRules ({draft, bad, ruleset, onChange}) {
 					{remove(t("itemRules.abilityRemove", {name}), () => set({abilities: draft.abilities.filter((_, n) => n !== i)}))}
 				</div>;
 			})}
+			{help("ability", anyBad("ability."))}
 			{free.length ? <button type="button" className="btn btn-xs" onClick={() => set({abilities: [...draft.abilities, {ability: free[0], mode: "add", value: ""}]})}>{t("itemRules.abilityAdd")}</button> : null}
 		</fieldset>
 		<fieldset className="item-rules__list"><legend>{t("itemRules.resist")}</legend>
@@ -74,6 +77,7 @@ export function ItemRules ({draft, bad, ruleset, onChange}) {
 			{draft.charges.trim() && draft.recharge === "dawn" ? <label className="item-dialog__field"><span>{t("itemRules.regain")}</span>
 				<input type="text" maxLength={9} placeholder={t("itemRules.regainAll")} value={draft.regain} aria-invalid={bad.has("regain")} className={bad.has("regain") ? "invalid" : ""} onChange={e => set({regain: e.target.value})} /></label> : null}
 		</div>
-		{bad.size ? <p className="small text-danger" role="alert">{t("itemRules.bad", {max: RULE_LIMITS.bonus})}</p> : null}
+		{help("charges", bad.has("charges"))}
+		{help("regain", bad.has("regain"))}
 	</>;
 }

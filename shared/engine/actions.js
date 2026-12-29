@@ -320,7 +320,7 @@ const isWhole = row => row.featureId && !row.spell && !row.from;
 
 /**
  * Everything that the player can put into the action list or take out of it, for the dialog "Choose actions":
- * [{id, part, row, name, type, on, types}]. `part` is "weapons", "spells", "features" or "others". The last one has the
+ * [{id, featureId, part, row, name, type, on, types}]. `part` is "weapons", "spells", "features" or "others". The last one has the
  * features and items that give no action by their text, and their `row` is null. `types` has the groups that the player
  * can choose for the line. It is empty for a line that has a fixed group.
  */
@@ -340,8 +340,9 @@ export function actionChoices (sheet, sources, own) {
 	const seen = new Set();
 	for (const source of sources || []) {
 		const id = source?.name ? featureId(source) : null;
-		// An item without a text, such as a plain dagger, has nothing to do on a turn. As a weapon it is an attack.
-		if (!id || known.has(id) || seen.has(id) || (source.origin?.type === "item" && !source.entries?.length)) continue;
+		// An item without a text and without charges, such as a plain dagger, has nothing to do on a turn. As a weapon it is
+		// an attack.
+		if (!id || known.has(id) || seen.has(id) || (source.origin?.type === "item" && !source.entries?.length && !source.chargeIds)) continue;
 		seen.add(id);
 		lines.push({id, featureId: id, part: "others", row: null, name: source.label || source.name, origin: source.origin || null, type: "action", on: false, types: [...ACTION_TYPES]});
 	}

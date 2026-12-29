@@ -234,6 +234,7 @@ Each inventory item has a flag with its reference (`ref`, or `variant` and `base
 If the player changed them, the flag also has the own name (`name`), the own weight (`weight`) and the note (`notes`).
 An own item has only `custom`, because its name, weight and text are in the item itself. If it does something by the rules,
 the flag also has `rules`. An own weapon also has its damage, its magic bonus and its extra damage as fields of Foundry.
+An own armor or shield has its armor class and its magic bonus.
 With these flags, export followed by import gives the same decisions.
 
 ### What an export leaves out

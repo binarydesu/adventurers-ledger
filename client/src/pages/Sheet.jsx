@@ -36,7 +36,7 @@ import {shoot} from "@shared/engine/consumables.js";
 import {moveEntry, removeEntries, setBagMark, canMoveEntry} from "@shared/engine/bags.js";
 import {MAX_ENTRIES, unpackEntry, unpackNew} from "@shared/engine/packs.js";
 import {editEntry, ownEntry} from "@shared/engine/own-items.js";
-import {resolveItem, shownItem} from "@shared/engine/items.js";
+import {baseItemsFor, detailsOf, resolveItem} from "@shared/engine/items.js";
 import {formFits} from "@shared/engine/loot-generator.js";
 import {variantKey} from "@shared/engine/data-index.js";
 import {ItemDialog} from "../components/ItemDialog.jsx";
@@ -306,7 +306,7 @@ function InventoryTab ({char, sheet, update, change, setState, canEditState, rea
 				<div className={it.bag || handle ? "inv-item__main inv-item__main--slot" : "inv-item__main"}>
 					{handle ? <span className="inv-drag" data-drag-id={it.id} aria-hidden="true" title={t("sheet.dragItem", {name: it.name})}><Icon name="grip" size={16} /></span> : null}
 					{it.bag ? <button type="button" className="plain-btn inv-item__fold" aria-expanded={open} aria-label={t(open ? "sheet.bagClose" : "sheet.bagOpen", {name})} onClick={() => setBagOpen(it.id, !open)}>{open ? "▾" : "▸"}</button> : null}
-					<button className="rd__ref" onClick={() => setPopover({kind: "item", entity: idx.items.get(entry?.ref) || idx.baseitems.get(entry?.ref) || shownItem(resolveItem(idx, entry)) || {name: it.name, source: it.source, entries: it.entries}})}>{name}</button>{it.custom ? null : <> <SourceBadge source={it.source} /></>}{it.dataName ? <span className="small muted inv-item__data"> {it.dataName}</span> : null}
+					<button className="rd__ref" onClick={() => setPopover({kind: "item", entity: detailsOf(idx, entry)})}>{name}</button>{it.custom ? null : <> <SourceBadge source={it.source} /></>}{it.dataName ? <span className="small muted inv-item__data"> {it.dataName}</span> : null}
 					{!readOnly && it.packSize ? <> <button type="button" className="inv-item__mark" aria-label={t("sheet.unpackOf", {name})} title={t("sheet.unpackHelp", {n: it.packSize})} onClick={() => {
 						const next = unpackEntry(char, idx, it.id);
 						if (next) update(next);
@@ -336,12 +336,7 @@ function InventoryTab ({char, sheet, update, change, setState, canEditState, rea
 		const contents = sheet.inventory.filter(it => it.container === bag.id);
 		return contents.length ? contents.map(itemRowOf) : <tr className="inv-row--inside" data-drop-bag={bag.id}><td /><td /><td className="inv-cell" colSpan={3}><div className={canDrag ? "inv-item inv-item--empty small muted" : "inv-item small muted"}>{t("sheet.bagEmpty")}</div></td></tr>;
 	};
-	const allItems = useMemo(() => {
-		const list = [];
-		for (const it of idx.baseitems.values()) if (!(char.ruleset === "2024" && it.edition === "classic") && !(char.ruleset === "2014" && it.edition === "one")) list.push(it);
-		for (const it of idx.items.values()) list.push(it);
-		return list;
-	}, [idx, char.ruleset]);
+	const allItems = useMemo(() => [...baseItemsFor(idx, char.ruleset), ...idx.items.values()], [idx, char.ruleset]);
 	const itemRows = useMemo(() => allItems.map(it => itemRow(it, entKey(it.name, it.source), idx)), [allItems, idx]);
 	const itemFilters = useMemo(() => itemFilterDefs(itemRows, t), [itemRows, t]);
 	const [added, setAdded] = useState(null);

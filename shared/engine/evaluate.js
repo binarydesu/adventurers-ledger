@@ -10,7 +10,7 @@ import {makeSourceFilter, fitsRuleset, reprintPasses, spellFitsRuleset} from "./
 import {scrollLevel, scrollInfo} from "./scrolls.js";
 import {AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, CRITICAL_FEATURES, exhaustionLoss, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
 import {averageHp} from "./hit-points.js";
-import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems, meleeOnlyMastery, isRangedWeapon, attunementLimit, itemLabel} from "./items.js";
+import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems, meleeOnlyMastery, isRangedWeapon, attunementLimit, itemLabel, ruleNames} from "./items.js";
 import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js";
 import {pointPool} from "./spell-points.js";
 import {allowsSlots, grantUsage, itemSpellNumbers, parseAttachedSpells, prepareRule, ritualRule, spellBlockLabel} from "./spell-list.js";
@@ -2087,9 +2087,7 @@ export class Evaluation {
 	isProficientWeapon (w) {
 		if (!w) return false;
 		if (w.weaponCategory && this.prof.weapons.has(lc(w.weaponCategory))) return true;
-		// A magic form or an own item has its own name, so the name of its base item counts too.
-		const names = [w.name, w._baseKey && this.idx.baseitems.get(w._baseKey)?.name].map(lc);
-		if (names.some(name => name && (this.prof.weaponNames.has(name) || this.prof.weaponNames.has(name.replace(/s$/, ""))))) return true;
+		if (ruleNames(w).some(name => (this.prof.weaponNames.has(name) || this.prof.weaponNames.has(name.replace(/s$/, ""))))) return true;
 		if (w.firearm && this.prof.weapons.has("firearms")) return true;
 		return this.prof.weaponFilters.some(f => fitsWeaponFilter(w, f));
 	}
@@ -2660,7 +2658,7 @@ export class Evaluation {
 			const dmgBonus = this.mod[ab] + magic + (active ? itemBonus(item, "bonusWeaponDamage") : 0) + customDmg + (thrown && ranged ? thrownBonus : 0);
 			// The chosen kind counts for each of its weapons, also for a magic weapon made from one of them.
 			const ofKind = w => Boolean(w) && this.masteries.size > 0 && (this.masteries.has(lc(w.name)) || this.masteries.has(this.weaponKindName(w)));
-			const mastery = ofKind(item) || ofKind(item._baseKey ? this.idx.baseitems.get(item._baseKey) : null) ? (item.mastery || []).map(m => String(m).split("|")[0]) : [];
+			const mastery = (!item.custom && ofKind(item)) || ofKind(item._baseKey ? this.idx.baseitems.get(item._baseKey) : null) ? (item.mastery || []).map(m => String(m).split("|")[0]) : [];
 			out.push({
 				id: entry.id,
 				name: itemLabel(item),
@@ -2685,7 +2683,7 @@ export class Evaluation {
 				// The item key, so the sheet can open the item details.
 				ref: entry.ref || null,
 				// An own item and a magic form have no key, so the item itself.
-				...(entry.ref ? {} : {made: item}),
+				...(entry.ref ? {} : {item}),
 				ammo: weaponAmmo(entry, item, this.inventory),
 			});
 		}
@@ -2710,7 +2708,7 @@ export class Evaluation {
 		const t = itemTypeCode(item);
 		if (t !== "M") return false;
 		if (this.ruleset === "2024") return item.weaponCategory === "simple" || (item.weaponCategory === "martial" && props.includes("L"));
-		return (item.weaponCategory === "simple" && !props.includes("2H") && !props.includes("H")) || [lc(item.name), String(item._baseKey).split("|")[0]].includes("shortsword");
+		return (item.weaponCategory === "simple" && !props.includes("2H") && !props.includes("H")) || ruleNames(item).includes("shortsword");
 	}
 }
 

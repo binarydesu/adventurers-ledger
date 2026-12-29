@@ -576,6 +576,7 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .item-rules__list { min-width: 0; margin: 0 0 12px; padding: 0; border: 0; }
 .item-rules__list > legend { margin: 0 0 3px; padding: 0; border: 0; font-size: inherit; font-weight: 700; }
 .item-rules__line { display: flex; gap: 6px; margin-bottom: 6px; }
+.item-rules__bad { margin: 0 0 10px; }
 .item-rules__attune { margin-bottom: 10px; }
 .item-rules__line > input { flex: 0 1 64px; min-width: 0; }
 .item-rules__line > .plain-btn { flex: none; }
@@ -1619,7 +1620,7 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .action-cols__standard .chips { align-items: center; }
 .action-cols__standard .class-dice { margin-top: 0; }
 .chip--more { border-style: dashed; color: var(--c-link); }
-/* The effects that are on, above the groups. */
+/* The line "On you" below the hit points: effects, conditions and concentration, or small marks for them. */
 .on-you { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 12px; padding: 6px 10px; border: 1px solid var(--c-border); border-radius: 4px; }
 .on-you__pips { display: inline-flex; align-items: center; gap: 4px; }
 .on-you__pip { width: 28px; height: 28px; padding: 0; border: 2px solid var(--c-success); border-radius: 50%; background: color-mix(in srgb, var(--c-success) 14%, var(--c-bg)); color: var(--c-text); font-size: 11.5px; font-weight: 700; line-height: 1; cursor: pointer; }

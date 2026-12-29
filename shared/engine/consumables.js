@@ -2,7 +2,7 @@
 import {parseUid} from "../util.js";
 import {parseDice} from "../dice.js";
 import {applyHeal} from "./damage.js";
-import {itemLabel, itemTypeCode} from "./items.js";
+import {isWeapon, itemLabel, itemTypeCode} from "./items.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 // "You regain {@dice 2d4 + 2} hit points when you drink this potion".
@@ -46,7 +46,8 @@ export function weaponAmmo (entry, weapon, items) {
 	if (!kind) return null;
 	const fits = ({item}) => {
 		const label = lc(item.name);
-		if (item.custom) return label.includes(kind);
+		// An own bow can have "arrow" in its name, and it is still no arrow.
+		if (item.custom) return !isWeapon(item) && label.includes(kind);
 		return AMMO_TYPES.has(itemTypeCode(item)) && !item.packContents && (label.includes(kind) || kind.includes(label));
 	};
 	const options = items.filter(fits).map(({entry: e, item}) => ({id: e.id, name: itemLabel(item), qty: Number.isInteger(e.qty) ? e.qty : 1}));

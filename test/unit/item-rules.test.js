@@ -2,7 +2,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {parseItemRules, readItemRules, rulesDraft, rulesOfDraft} from "../../shared/engine/item-rules.js";
-import {resolveItem} from "../../shared/engine/items.js";
+import {actionChoices, actionItems} from "../../shared/engine/actions.js";
+import {isWeaponBase, resolveItem} from "../../shared/engine/items.js";
 import {editEntry, ownEntry} from "../../shared/engine/own-items.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter, newState, validateCharacter} from "../../shared/character.js";
@@ -115,4 +116,38 @@ test("the search of the DM has the magic forms of the common items", () => {
 	assert.ok(forms.some(f => f.name === "+1 Longsword" && f.base === "longsword|tst"));
 	assert.ok(forms.every(f => resolveItem(idx, f)?.name === f.name));
 	assert.equal(magicForms(idx, "2024"), forms);
+});
+
+test("the free name of an own item gives no proficiency and no ammunition", () => {
+	const named = (name, rules, extra) => own(rules, {...extra, custom: {name, description: "", weight: 1, rules}});
+	// The priest has no training with martial weapons.
+	const priest = item => validateCharacter({...fighter(item), levels: [{class: "priest|tst", hp: null}]});
+	const row = char => sheetOf(char).attacks.find(a => a.id === "e1");
+	const plain = row(priest({id: "e1", ref: "longsword|tst", qty: 1, equipped: true}));
+	for (const name of ["Dagger", "Mace", "Shortsword"]) assert.equal(row(priest(named(name, {base: "longsword|tst"}))).proficient, plain.proficient, name);
+	const bow = named("Test Arrow Storm", {base: "longbow|tst", charges: 3});
+	const arrows = {id: "a", custom: {name: "Test Arrows", description: "", weight: 0}, qty: 20};
+	assert.deepEqual([row(fighter(bow, arrows)).ammo.id, row(fighter(bow, arrows)).ammo.options.length], ["a", 1]);
+});
+
+test("a base item that is gone keeps the rules of a weapon in the form", () => {
+	const rules = {base: "gone|tst", weapon: 1, extra: [{dice: "1d6", type: "fire"}], ac: 1};
+	assert.deepEqual(rulesOfDraft(rulesDraft(rules), isWeaponBase(idx, rules.base)).rules, rules);
+	assert.deepEqual([isWeaponBase(idx, ""), isWeaponBase(idx, "shield|tst"), isWeaponBase(idx, "longsword|tst")], [false, false, true]);
+});
+
+test("Foundry gets a plain own weapon without the mark for magic, and each part of the extra damage with its type", () => {
+	const system = rules => {
+		const char = fighter(own(rules));
+		return exportFoundryActor(char, evaluate(char, idx), idx).items.find(i => i.name === "Emberfang").system;
+	};
+	assert.equal(system({base: "longsword|tst"}).properties.includes("mgc"), false);
+	assert.equal(system(BLADE).properties.includes("mgc"), true);
+	assert.equal(system({base: "longsword|tst", extra: [{dice: "1d6+1", type: "fire"}]}).damage.base.bonus, "1d6[fire] + 1[fire]");
+});
+
+test("an own item with charges and without a text is in the dialog for the actions", () => {
+	const {sheet} = evaluate(fighter(own({charges: 3}, {custom: {name: "Wand", description: "", weight: 1, rules: {charges: 3}}})), idx);
+	const lines = actionChoices(sheet, actionItems(sheet.inventory), undefined);
+	assert.ok(lines.some(l => l.name === "Wand" && l.part === "others"));
 });

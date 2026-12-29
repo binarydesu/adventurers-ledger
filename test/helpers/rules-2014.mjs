@@ -55,6 +55,7 @@ export async function play2014 (page) {
 	await expect.poll(max).toBe(Math.floor(whole / 2));
 	await page.getByRole("dialog").getByRole("button", {name: "Done"}).click();
 	await expect(page.getByTestId("on-you")).toContainText("Exhaustion 4");
+	await expect(page.getByTestId("on-you")).toContainText("saving throws · half speed · half of the hit point maximum");
 
 	// A long rest takes one level away. With it, the whole maximum is back.
 	await page.getByRole("button", {name: "Long rest", exact: true}).click();

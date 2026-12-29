@@ -10,8 +10,9 @@ import {CastDialog, useCast} from "./CastDialog.jsx";
 import {RollBonus} from "../RollBonus.jsx";
 import {DrinkButton} from "./Consumables.jsx";
 import {damageType} from "../../lib/format.js";
-import {ExtraDamage} from "./ActionRows.jsx";
+import {ExtraDamage} from "./ExtraDamage.jsx";
 import {displayName} from "@shared/util.js";
+import {detailsOf} from "@shared/engine/items.js";
 import {FAVORITE_KINDS, FAVORITE_RE, MAX_FAVORITES, favoriteId, favoriteRows, favoritesOf, toggleFavorite} from "@shared/engine/favorites.js";
 import {spellBoxes} from "@shared/engine/spell-list.js";
 import {setSpent, spentUses, usesLeft} from "@shared/engine/counters.js";
@@ -95,7 +96,7 @@ export function FavoritesPanel ({char, sheet, result, idx, attacks, rollSkill, c
 				})} /> : <span className="small">{usesLeft(char.state, r)} / {r.max}</span>))}
 			{rows.item.map(it => {
 				const entry = char.inventory.find(e => e.id === it.id);
-				return line("item", it.id, it.name, <><button type="button" className="rd__ref" onClick={() => setPopover({kind: "item", entity: idx.items.get(entry?.ref) || idx.baseitems.get(entry?.ref) || {name: it.name, source: it.source, entries: it.entries}})}>{it.name}</button>{it.qty === 1 ? null : <span className="small muted"> × {it.qty}</span>}</>,
+				return line("item", it.id, it.name, <><button type="button" className="rd__ref" onClick={() => setPopover({kind: "item", entity: detailsOf(idx, entry)})}>{it.name}</button>{it.qty === 1 ? null : <span className="small muted"> × {it.qty}</span>}</>,
 					<DrinkButton item={it} sheet={sheet} roll={roll} change={change} />);
 			})}
 		</ul></div>

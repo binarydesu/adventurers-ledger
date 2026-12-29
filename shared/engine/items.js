@@ -39,8 +39,29 @@ function parseBonus (v) {
 /** The name that the player sees: the own one, if the item has one. The rules keep using `item.name`. */
 export const itemLabel = item => item?.displayName || item?.name;
 
+/** The name of the base item in lower case: "longsword" for "+1 Longsword" and for an own item that is made from it. */
+export const baseNameOf = item => String(item._baseKey || item.name).split("|")[0].toLowerCase();
+
+/**
+ * The names that a proficiency or a rule can name an item by, in lower case. A magic form has its own name and the one of
+ * its base item. The name of an own item is free text, so only its base item counts.
+ */
+export const ruleNames = item => (item.custom ? [baseNameOf(item)] : [item.name.toLowerCase(), baseNameOf(item)]);
+
+/** The common items of a ruleset. One without an edition belongs to both. */
+export const baseItemsFor = (idx, ruleset) => [...idx.baseitems.values()].filter(it => it.edition !== (ruleset === "2024" ? "classic" : "one"));
+
 /** An item for its details: with the name that the player sees, and without a source when it is an own one. */
 export const shownItem = item => item && {...item, name: itemLabel(item), source: item.custom ? null : item.source};
+
+/** Whether the form for the rules of an own item has the fields of a weapon. A base item that is not in the data any more keeps what it has. */
+export function isWeaponBase (idx, key) {
+	const base = key ? getAnyItem(idx, key) : null;
+	return base ? isWeapon(base) : Boolean(key);
+}
+
+/** What the details of an inventory entry show: the item of the data, or the item that the entry makes. */
+export const detailsOf = (idx, entry) => idx.items.get(entry?.ref) || idx.baseitems.get(entry?.ref) || shownItem(resolveItem(idx, entry));
 
 /**
  * Resolve an inventory entry to a merged item object.

@@ -2880,7 +2880,7 @@ test("own items with rules: a player makes a weapon, and the DM puts one into th
 		await dialog.getByText("Magic item or own weapon").click();
 		await dialog.getByLabel("Made from").selectOption("longsword|tst");
 		await dialog.getByLabel("Attack and damage").fill("one");
-		await expect(dialog.getByRole("alert")).toContainText("Check the marked fields");
+		await expect(dialog.getByRole("alert")).toHaveText("Write a whole number from −10 to +10, or leave the field empty.");
 		await expect(dialog.getByRole("button", {name: "Add item"})).toBeDisabled();
 		await dialog.getByLabel("Attack and damage").fill("1");
 		await dialog.getByRole("button", {name: "+ Add damage"}).click();

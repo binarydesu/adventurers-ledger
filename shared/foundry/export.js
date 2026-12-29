@@ -4,7 +4,7 @@
 
 import {DMG_TYPE_CODES, SKILLS, entKey} from "../util.js";
 import {abilitiesOf} from "../engine/more-abilities.js";
-import {resolveItem, itemTypeCode, propertyCodes, isArmor, isShield, itemLabel} from "../engine/items.js";
+import {resolveItem, itemTypeCode, propertyCodes, isArmor, isShield, itemLabel, baseNameOf} from "../engine/items.js";
 import {spentUses} from "../engine/counters.js";
 import {spentPoints} from "../engine/spell-points.js";
 import {chargesField, entryCharges, placeCounters, usesField} from "./uses.js";
@@ -92,7 +92,7 @@ const gp = cp => Math.round((Number(cp) || 0)) / 100;
 
 /**
  * The damage and the magic bonus of an own weapon. Foundry finds a weapon of a book by its name, but nobody has this one.
- * The extra damage names its type, as Foundry writes it in a formula.
+ * Each part of the extra damage names its type, as Foundry writes it in a formula.
  */
 function ownWeapon (item) {
 	if (!item.rules) return {};
@@ -102,7 +102,7 @@ function ownWeapon (item) {
 	};
 	const types = DMG_TYPE_CODES[item.dmgType] ? [DMG_TYPE_CODES[item.dmgType]] : [];
 	const [base, versatile] = [part(item.dmg1), part(item.dmg2)];
-	const bonus = (item.rules.extra || []).map(x => `${x.dice}[${x.type}]`).join(" + ");
+	const bonus = (item.rules.extra || []).map(x => `${x.dice.replace(/([+-])(\d+)$/, `[${x.type}] $1 $2`)}[${x.type}]`).join(" + ");
 	return {
 		...(item.rules.weapon ? {magicalBonus: item.rules.weapon} : {}),
 		...(base ? {damage: {base: {...base, bonus, types}, ...(versatile ? {versatile: {...versatile, bonus, types}} : {})}} : {}),
@@ -328,7 +328,8 @@ export function exportFoundryActor (char, result, idx, {website = null} = {}) {
 			price: {value: gp(item.value), denomination: "gp"}, equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), attunement: item.reqAttune ? (entry.attuned ? "attuned" : "required") : "",
 			identifier: slug(item.name),
 		};
-		const magic = item.rules || (item.rarity && item.rarity !== "none") ? ["mgc"] : [];
+		// An own weapon with nothing but a base item is a plain weapon.
+		const magic = Object.keys(item.rules || {}).some(field => field !== "base") || (item.rarity && item.rarity !== "none") ? ["mgc"] : [];
 		// What the player changed about an item of the data comes back with an import of this app.
 		const own = {...(entry.name ? {name: entry.name} : {}), ...(entry.weight === undefined ? {} : {weight: entry.weight}), ...(entry.notes ? {notes: entry.notes} : {})};
 		const flags = entry.custom ? {custom: true, ...(item.rules ? {rules: item.rules} : {})} : {...(entry.variant ? {variant: entry.variant, base: entry.base} : {ref: entry.ref, ...(entry.spell ? {spell: entry.spell} : {})}), ...own, ...(entry.spell ? {} : entity("item", item))};
@@ -353,10 +354,10 @@ export function exportFoundryActor (char, result, idx, {website = null} = {}) {
 			// Foundry knows the proficiency with all simple or all martial weapons, but not one with some of them.
 			const category = item.weaponCategory === "martial" ? "martial" : "simple";
 			const proficient = place?.proficient && !sheet.proficiencies.weapons.includes(category) ? 1 : null;
-			add("weapon", label, {...physical, ...ownWeapon(item), proficient, type: {value: `${category}${code === "R" ? "R" : "M"}`, baseItem: slug(item._baseKey ? item._baseKey.split("|")[0] : item.name)}, properties: [...new Set([...props, ...magic])], mastery: Array.isArray(item.mastery) && item.mastery[0] ? lc(String(item.mastery[0]).split("|")[0]) : "", range: {value: Number.isFinite(range[0]) && range[0] > 0 ? range[0] : null, long: Number.isFinite(range[1]) && range[1] > 0 ? range[1] : null, units: "ft"}}, flags, img, `item|${entry.id}`);
+			add("weapon", label, {...physical, ...ownWeapon(item), proficient, type: {value: `${category}${code === "R" ? "R" : "M"}`, baseItem: slug(baseNameOf(item))}, properties: [...new Set([...props, ...magic])], mastery: Array.isArray(item.mastery) && item.mastery[0] ? lc(String(item.mastery[0]).split("|")[0]) : "", range: {value: Number.isFinite(range[0]) && range[0] > 0 ? range[0] : null, long: Number.isFinite(range[1]) && range[1] > 0 ? range[1] : null, units: "ft"}}, flags, img, `item|${entry.id}`);
 		} else if (isArmor(item) || isShield(item)) {
 			const kind = isShield(item) ? "shield" : {LA: "light", MA: "medium", HA: "heavy"}[code];
-			add("equipment", label, {...physical, type: {value: kind, baseItem: slug(item._baseKey ? item._baseKey.split("|")[0] : item.name)}, armor: {value: Number(item.ac) || 0, ...(item.rules?.ac ? {magicalBonus: item.rules.ac} : {}), dex: kind === "medium" ? 2 : kind === "heavy" ? 0 : null}, strength: Number(item.strength) || null, properties: [...(item.stealth ? ["stealthDisadvantage"] : []), ...magic]}, flags, img, `item|${entry.id}`);
+			add("equipment", label, {...physical, type: {value: kind, baseItem: slug(baseNameOf(item))}, armor: {value: Number(item.ac) || 0, ...(item.rules?.ac ? {magicalBonus: item.rules.ac} : {}), dex: kind === "medium" ? 2 : kind === "heavy" ? 0 : null}, strength: Number(item.strength) || null, properties: [...(item.stealth ? ["stealthDisadvantage"] : []), ...magic]}, flags, img, `item|${entry.id}`);
 		} else if (["GS", "AT", "INS", "T"].includes(code)) {
 			add("tool", label, {...physical, type: {value: {GS: "game", AT: "art", INS: "music", T: ""}[code], baseItem: ""}, properties: magic}, flags, img, `item|${entry.id}`);
 		} else if (["P", "SC", "A", "AF"].includes(code)) {

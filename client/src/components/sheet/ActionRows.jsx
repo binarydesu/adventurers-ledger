@@ -9,6 +9,7 @@ import {RollBonus} from "../RollBonus.jsx";
 import {Counter} from "../Counter.jsx";
 import {rollName} from "./CastDialog.jsx";
 import {AmmoField} from "./Consumables.jsx";
+import {ExtraDamage} from "./ExtraDamage.jsx";
 import {Star} from "./FavoritesPanel.jsx";
 import {criticalDice, d20Expr} from "@shared/dice.js";
 import {fmtMod} from "@shared/util.js";
@@ -81,18 +82,12 @@ function WeaponDamage ({a, attacks}) {
 	</>;
 }
 
-/** The extra damage of an own item, such as 1d6 fire. Each kind has its own roll, because it has its own type. */
-export function ExtraDamage ({a, damage}) {
-	const t = useT();
-	return (a.extra || []).map((x, i) => <span key={i}> + <button type="button" className="rollable" title={t("sheet.extraDamage")} aria-label={`${a.name}: ${x.dice} ${x.type}`} onClick={() => damage(a, x.dice, ` (${x.type})`)}>{x.dice}</button> <span className="small muted">{x.type}</span></span>);
-}
-
 /** `attacks` has the rolls of the attacks. `change` is null in a read-only view. */
 export function WeaponRow ({a, sheet, features, idx, attacks, change, showEnd}) {
 	const t = useT();
 	const {setPopover} = useApp();
 	// A weapon opens its item details. The unarmed strike is no item, so it opens how its numbers add up.
-	const item = a.ref ? idx.items.get(a.ref) || idx.baseitems.get(a.ref) : shownItem(a.made);
+	const item = a.ref ? idx.items.get(a.ref) || idx.baseitems.get(a.ref) : shownItem(a.item);
 	const feature = item || a.unarmed ? null : features.find(f => f.name === a.name);
 	const details = item ? {kind: "item", entity: item} : a.unarmed ? {kind: "feature", entity: {name: a.name, entries: unarmedLines(a, sheet, t)}} : feature ? {kind: "feature", entity: feature} : null;
 	const range = a.reach && a.range ? t("sheet.actions.reachOrRange", {reach: a.reach, range: a.range}) : t("sheet.actions.feet", {n: a.range || a.reach || 5});

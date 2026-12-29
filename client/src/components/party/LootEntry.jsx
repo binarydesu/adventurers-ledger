@@ -1,6 +1,6 @@
 // Shared pieces of the party treasury and of the prepared loot: the form for a new item or bag, the name
 // of an entry and the button of a bag.
-import {resolveItem, shownItem} from "@shared/engine/items.js";
+import {baseItemsFor, resolveItem, shownItem} from "@shared/engine/items.js";
 import {magicForms} from "@shared/engine/loot-generator.js";
 import {TREASURY_LIMITS} from "@shared/treasury.js";
 import {useMemo, useState} from "react";
@@ -26,10 +26,7 @@ export function ItemForm ({ruleset, label, addLabel, onAdd, onAddBag, busy}) {
 
 	const allItems = useMemo(() => {
 		if (!idx) return [];
-		const list = [];
-		for (const it of idx.baseitems.values()) if (!(ruleset === "2024" && it.edition === "classic") && !(ruleset === "2014" && it.edition === "one")) list.push(it);
-		for (const it of idx.items.values()) list.push(it);
-		return list;
+		return [...baseItemsFor(idx, ruleset), ...idx.items.values()];
 	}, [idx, ruleset]);
 	const matches = useMemo(() => {
 		const q = item.name.trim().toLowerCase();

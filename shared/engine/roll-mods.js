@@ -21,6 +21,9 @@ export function effectValues (effects, target) {
 	return effects.flatMap(e => (Array.isArray(e.changes) ? e.changes : [])).filter(c => c?.target === target && Number.isInteger(c.value)).map(c => Math.max(-99, Math.min(99, c.value)));
 }
 
+/** The name of an exhaustion level in the rolls. The line "On you" finds the texts of the level by it. */
+export const exhaustionName = level => `Exhaustion ${level}`;
+
 /** The rules of the conditions that are on, each with its name: [{name, rule}]. A condition without a row is left out. */
 export function conditionRules (state, ruleset, nameOf = key => key) {
 	const table = CONDITION_RULES[ruleset] || CONDITION_RULES["2024"];
@@ -30,7 +33,7 @@ export function conditionRules (state, ruleset, nameOf = key => key) {
 		if (Object.hasOwn(table, id)) out.push({name: nameOf(key), rule: table[id]});
 	}
 	const tired = exhaustionRule(ruleset, state?.exhaustion || 0);
-	if (tired) out.push({name: `Exhaustion ${state.exhaustion}`, rule: tired});
+	if (tired) out.push({name: exhaustionName(state.exhaustion), rule: tired});
 	return out;
 }
 

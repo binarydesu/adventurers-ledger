@@ -6,6 +6,7 @@ import {parseDice} from "../dice.js";
 
 /** The numbers that count for the character: field -> field of an item of the data. `weapon` needs a base item. */
 const BONUSES = [["weapon", "bonusWeapon"], ["ac", "bonusAc"], ["save", "bonusSavingThrow"], ["spellAttack", "bonusSpellAttack"], ["spellDc", "bonusSpellSaveDc"]];
+export const BONUS_FIELDS = BONUSES.map(([field]) => field);
 export const RECHARGES = ["dawn", "restShort", "restLong"];
 export const RULE_LIMITS = Object.freeze({bonus: 10, extra: 3, charges: 99, abilityBonus: 10, abilityScore: 30, base: 200});
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);

@@ -12,6 +12,7 @@ import {EffectDialogs, activeEffects, effectText} from "./Effects.jsx";
 import {setConcentration} from "@shared/engine/concentration.js";
 import {conditionName} from "@shared/engine/conditions.js";
 import {exhaustionLoss} from "@shared/engine/curated.js";
+import {exhaustionName} from "@shared/engine/roll-mods.js";
 
 /** What the conditions change now: name -> text, such as "disadvantage on attack rolls, ability checks". */
 function conditionTexts (sheet, t) {
@@ -50,6 +51,9 @@ function ConditionPicker ({char, sheet, policy, setState, onClose}) {
 		{sheet.exhaustion ? <p className="small muted">{exhaustionText(char, sheet, t)}</p> : null}
 	</Modal>;
 }
+
+/** What the exhaustion of 2014 does: the disadvantages of its level, the speed and the hit points. */
+const exhaustionSteps = (level, texts, t) => [texts.get(exhaustionName(level)), level >= 5 ? t("conditionRule.still") : level >= 2 ? t("conditionRule.halfSpeed") : null, level >= 4 ? t("conditionRule.halfHp") : null].filter(Boolean).join(" · ");
 
 const exhaustionText = (char, sheet, t) => t(`sheet.exhaustion.${char.ruleset === "2024" ? "2024" : "2014"}`, exhaustionLoss(char.ruleset, sheet.exhaustion));
 
@@ -118,7 +122,7 @@ export function OnYou ({char, sheet, idx, policy, update, setState}) {
 		}), endLabel: t("effects.endOf", {name})});
 	}
 	if (sheet.exhaustion) {
-		marks.push({key: "exhaustion", bad: true, name: `${t("sheet.exhaustion")} ${sheet.exhaustion}`, short: `E${sheet.exhaustion}`, text: char.ruleset === "2024" ? t("sheet.exhaustion.short", exhaustionLoss(char.ruleset, sheet.exhaustion)) : texts.get(`Exhaustion ${sheet.exhaustion}`), onOpen: openConditions, openLabel: t("sheet.exhaustionChange"), onEnd: change(s => {
+		marks.push({key: "exhaustion", bad: true, name: `${t("sheet.exhaustion")} ${sheet.exhaustion}`, short: `E${sheet.exhaustion}`, text: char.ruleset === "2024" ? t("sheet.exhaustion.short", exhaustionLoss(char.ruleset, sheet.exhaustion)) : exhaustionSteps(sheet.exhaustion, texts, t), onOpen: openConditions, openLabel: t("sheet.exhaustionChange"), onEnd: change(s => {
 			s.exhaustion = 0;
 		}), endLabel: t("effects.endOf", {name: t("sheet.exhaustion")})});
 	}
