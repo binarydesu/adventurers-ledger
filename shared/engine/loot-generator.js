@@ -131,7 +131,9 @@ function generator ({tables, ruleset, idx, allowSource = () => true, rand = cryp
 	const ofRarity = rarity => {
 		const items = [...(idx?.items.values() || [])];
 		const list = items.filter(it => lc(it.rarity || "") === rarity && allowSource(it.source) && itemFits(it, ruleset));
-		return list.length ? entryOf(idx, `${pick(list).name}|${pick(list).source}`) : null;
+		if (!list.length) return null;
+		const item = pick(list);
+		return entryOf(idx, `${item.name}|${item.source}`);
 	};
 	/** A magic form of a common item, for example a "+1 Longsword" for "+1 Weapon". */
 	const variantOf = ref => {

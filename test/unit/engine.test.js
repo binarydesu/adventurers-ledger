@@ -210,6 +210,19 @@ test("generators use the data tables", () => {
 	assert.match(b.text, /test things/);
 });
 
+test("a random name has the gender that was asked for, also when one table name is a part of the other", () => {
+	const only = name => [{min: 1, max: 100, result: name}];
+	const set = (name, given) => ({name, source: "TST", tables: [
+		{option: "Female", table: only(`${given}a`)}, {option: "Male", table: only(`${given}o`)},
+	]});
+	const names = {bundle: {names: [set("Elf", "El"), set("Human", "Hu")]}};
+	assert.equal(randomName(names, {species: "Elf", gender: "male"}), "Elo");
+	assert.equal(randomName(names, {species: "Elf", gender: "female"}), "Ela");
+	// The given numbers also decide which table a half-elf takes.
+	assert.equal(randomName(names, {species: "Half-Elf", gender: "male", rand: () => 1}), "Elo");
+	assert.equal(randomName(names, {species: "Half-Elf", gender: "male", rand: n => Math.min(n, 2)}), "Huo");
+});
+
 test("evaluate never throws on hostile but schema-valid documents", () => {
 	const rand = seededRand(5);
 	const junkValues = [null, 1, -1, "x", ["a"], {a: 1}, true, 999, "", ["fighter|tst", "fighter|tst"]];

@@ -95,6 +95,16 @@ test("without a table for a theme, an item of the rarity and of an allowed book 
 	assert.deepEqual(hoardLoot(base({tables: bare, allowSource: s => s !== "TST"}), {cr: 1, level: 2}).entries, []);
 });
 
+test("an item of a rarity has the name and the book of one item", () => {
+	const bare = {...tables, loot: {2024: {...tables.loot[2024], magic: tables.loot[2024].magic.filter(([id]) => id.startsWith("byLevel"))}}};
+	const two = {...idx, items: mapOf([{name: "Red Lamp", source: "AAA", rarity: "rare"}, {name: "Blue Lamp", source: "BBB", rarity: "rare"}])};
+	let n = 0;
+	const rand = max => (max === 2 ? (n++ % 2) + 1 : 1); // the first lamp, then the second one, and so on
+	const {entries} = hoardLoot(base({tables: bare, idx: two, rand}), {cr: 1, level: 2});
+	assert.ok(entries.length);
+	for (const e of entries) assert.ok(e.key, `${e.name} is an item of the data`);
+});
+
 test("a magic form fits only the items that it names", () => {
 	assert.deepEqual(basesFor(idx, variant, "2024").map(x => x.name), ["Longsword"]);
 	assert.deepEqual(basesFor(idx, {requires: [{type: "M"}, {name: "Rope"}]}, "2024").map(x => x.name), ["Longsword", "Rope"]);

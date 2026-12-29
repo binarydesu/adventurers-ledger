@@ -20,13 +20,16 @@ function pick (arr, rand) {
 }
 
 /** Name tables matching a species name (e.g. "Elf (High)" -> "Elf", "Half-Elf" -> Elf or Human). */
-export function nameTablesFor (idx, speciesName) {
+export function nameTablesFor (idx, speciesName, rand = cryptoRandInt) {
 	const tables = idx.bundle?.names || [];
 	if (!tables.length) return null;
 	const base = lc(String(speciesName || "").replace(/\s*\(.*\)$/, ""));
 	const direct = tables.find(t => lc(t.name) === base);
 	if (direct) return direct;
-	if (base === "half-elf") return pick([tables.find(t => lc(t.name) === "elf"), tables.find(t => lc(t.name) === "human")].filter(Boolean), cryptoRandInt);
+	if (base === "half-elf") {
+		const parents = ["elf", "human"].map(name => tables.find(t => lc(t.name) === name)).filter(Boolean);
+		return parents.length ? pick(parents, rand) : null;
+	}
 	return tables.find(t => base.includes(lc(t.name))) || null;
 }
 
@@ -35,11 +38,12 @@ export function nameTablesFor (idx, speciesName) {
  * Returns e.g. "Vex Brightwood" (given + family/clan name when the table set has one).
  */
 export function randomName (idx, {species, gender = null, rand = cryptoRandInt} = {}) {
-	const set = nameTablesFor(idx, species) || pick(idx.bundle?.names || [], rand);
+	const set = nameTablesFor(idx, species, rand) || pick(idx.bundle?.names || [], rand);
 	if (!set) return null;
 	const g = gender || pick(["female", "male"], rand);
 	const tableOf = fits => set.tables.find(t => fits(lc(t.option)));
-	const given = tableOf(option => option.includes(g) && !option.includes("child")) || tableOf(option => /female|male|adult/.test(option)) || set.tables[0];
+	const isOf = option => option.split(/\W+/).includes(g); // "female" has "male" in it
+	const given = tableOf(option => isOf(option) && !option.includes("child")) || tableOf(option => /female|male|adult/.test(option)) || set.tables[0];
 	const family = tableOf(option => /family|clan|surname|house/.test(option) && !/duergar/.test(option));
 	const first = rollTable(given.table, rand);
 	const last = family ? rollTable(family.table, rand) : null;
