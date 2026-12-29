@@ -2,6 +2,7 @@
 // armor model, claws during a rage, a bolt of light. They stand only in the text. The module reads sentences of a fixed
 // form, like natural-weapons.js, and never the name of a feature. The data is untrusted, so the walk has limits.
 import {cellValue} from "./class-dice.js";
+import {isForATime, timeOf} from "./attack-time.js";
 import {ABILITIES, DAMAGE_TYPES, stripTags, lc} from "../util.js";
 import {sentences} from "./text-grants.js";
 
@@ -78,7 +79,6 @@ const PICK = /\b(?:choose|choice of) (?:one|two|an?)\b|\bone of the following\b/
 const PICK_AGAIN = /\b(?:each|every) time\b|\bwhenever\b/i;
 /** Somebody else attacks. */
 const OF_ANOTHER = /\b(?:your|the) (?:companion|familiar|dragon|beast|pet|construct|servant|turret|creature|homunculus)(?:'s)? (?:is|has|gains?|can|makes?|deals?)\b/i;
-const FOR_A_TIME = /\b(?:while|until|during|rage|raging|transform(?:ed|s)?|minutes?|hours?|rounds?)\b/i;
 
 const plain = text => sentences(text).map(line => line.replace(/’/g, "'")).filter(line => line.length <= MAX_SENTENCE);
 const abilityOf = word => ABILITIES.find(ability => lc(word).startsWith(ability)) || null;
@@ -118,6 +118,15 @@ function blocksOf (name, entries) {
 const readAbility = (lines, exprs = OWN_ABILITY) => {
 	const {ability, can} = find(lines, exprs)?.groups || {};
 	return ability ? {ability: abilityOf(ability), optional: Boolean(can)} : null;
+};
+
+/** The sentences of a block up to the one that has a form of `exprs`, with the sentences above it. */
+const until = ({lines, above}, exprs) => [...above, ...lines.slice(0, lines.findIndex(line => exprs.some(expr => expr.test(line))) + 1)];
+
+/** The sentences that say how the character gets the weapon of a block. */
+const wordsBefore = (block, {special, limbs}) => {
+	if (special) return until(block, [SPECIAL]);
+	return until(block, limbs ? [LIMBS] : DAMAGE);
 };
 
 /** The weapon of a block as an item of the data, with the ability that its text gives, or null. */
@@ -180,7 +189,7 @@ function sharedAbility ({classKey, feature}, named) {
  *   entry of the data
  * - `special`: an attack that is no weapon
  * - `limbs`: unarmed strikes in another form
- * A weapon that exists only for a time counts, because its row is what the player needs then. `findItem(name, source)`
+ * A weapon that exists only for a time counts, and `when` says for which one (attack-time.js). `findItem(name, source)`
  * gives an entry of the data.
  */
 export function featureWeapons (named, findItem) {
@@ -196,7 +205,9 @@ export function featureWeapons (named, findItem) {
 			const name = String((weapon?.item || weapon?.special || weapon?.limbs)?.name || "").slice(0, MAX_NAME);
 			if (!name || seen.has(lc(name)) || found.length >= MAX_WEAPONS) continue;
 			seen.add(lc(name));
-			found.push({...weapon, name, feature: one.of || one.name, classKey: one.classKey});
+			const feature = one.of || one.name;
+			const when = timeOf(wordsBefore(block, weapon), feature);
+			found.push({...weapon, name, feature, classKey: one.classKey, ...(when ? {when} : {})});
 		}
 	}
 	return found;
@@ -226,7 +237,7 @@ export function betterStrikes (named, classes, {isArmored, hasEmptyHands = false
 		if (!Array.isArray(entries) || (state && (state !== "unarmored" || isArmored))) continue;
 		for (const {lines, above} of blocksOf("", entries)) {
 			const at = lines.findIndex(line => BETTER_STRIKES.some(expr => expr.test(line)));
-			if (at < 0 || [...above, ...lines.slice(0, at)].some(line => FOR_A_TIME.test(line) || PICK.test(line))) continue;
+			if (at < 0 || [...above, ...lines.slice(0, at)].some(line => isForATime(line) || PICK.test(line))) continue;
 			const {die, column, ability, both, type} = find([lines[at]], BETTER_STRIKES).groups;
 			const isFree = both || (!column && lines.some(line => WITH_DEXTERITY.test(line)));
 			const larger = hasEmptyHands ? find(lines.slice(at + 1), [EMPTY_HANDS])?.groups.die : null;

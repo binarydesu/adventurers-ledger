@@ -63,9 +63,10 @@ test("the sentences of the older and the newer books count", () => {
 	assert.deepEqual(read({type: "entries", name: "Tail", entries: [OLD]}).map(w => w.name), ["Tail"]);
 });
 
-test("a weapon for a time, an option and a feature of a class give no attack", () => {
-	assert.deepEqual(read("While shifted, you can use your barbs to make an unarmed strike as a bonus action. If you hit with your barbs, you can deal piercing damage equal to {@damage 1d6} + your Strength modifier."), []);
-	assert.deepEqual(read("Barbs grow for 1 minute. You can make unarmed strikes with them. If you hit with them, you deal piercing damage equal to {@damage 1d6} + your Strength modifier."), []);
+test("a weapon for a time says when it is there, and an option and a feature of a class give no attack", () => {
+	const inTime = when => [{...strike("1d6", "piercing")[0], when}];
+	assert.deepEqual(read("While shifted, you can use your barbs to make an unarmed strike as a bonus action. If you hit with your barbs, you can deal piercing damage equal to {@damage 1d6} + your Strength modifier."), inTime({state: "shifted"}));
+	assert.deepEqual(read("Barbs grow for 1 minute. You can make unarmed strikes with them. If you hit with them, you deal piercing damage equal to {@damage 1d6} + your Strength modifier."), inTime({feature: "Barbs"}));
 	assert.deepEqual(read({type: "list", items: [{type: "item", name: "Tail", entry: OLD, entries: [OLD]}]}), []);
 	assert.deepEqual(read("You know much about natural weapons and unarmed strikes."), []);
 	assert.deepEqual(read(null, 5, {type: "list"}, {entries: "x"}), []);
@@ -101,7 +102,7 @@ test("one trait with several weapons has a row for each of them", () => {
 	];
 	assert.deepEqual(read(...several).map(w => [w.name, w.die, w.type, w.feature]), [["Beak", "1d4", "piercing", "Barbs"], ["Tail", "1d6", "bludgeoning", "Barbs"]]);
 	assert.deepEqual(read(...several.slice(1)), [], "nothing says that these are natural weapons");
-	assert.deepEqual(read("While shifted, you can make unarmed strikes with your beak.", several[1]), []);
+	assert.deepEqual(read("While shifted, you can make unarmed strikes with your beak.", several[1])[0].when, {state: "shifted"});
 });
 
 test("a better unarmed strike changes the row of the unarmed strike, and is no weapon of its own", () => {
@@ -141,9 +142,10 @@ test("a trait with a plain name takes the name of the weapon from its text", () 
 
 test("a time or a choice in the text above counts for what stands below it", () => {
 	const list = {type: "list", items: [OLD]};
-	assert.deepEqual(read("As a bonus action, you change your arm until you end it.", list), []);
+	assert.deepEqual(read("As a bonus action, you change your arm until you end it.", list)[0].when, {feature: "Barbs"});
 	assert.deepEqual(read("Choose what you grow:", list), []);
-	assert.deepEqual(read("It lasts for 1 hour.", {type: "entries", name: "Tail", entries: [OLD]}), []);
+	const [tail] = read("It lasts for 1 hour.", {type: "entries", name: "Tail", entries: [OLD]});
+	assert.deepEqual([tail.name, tail.when], ["Tail", {feature: "Barbs"}]);
 });
 
 test("the words of an attack with a natural weapon", () => {

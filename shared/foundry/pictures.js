@@ -266,6 +266,7 @@ const OTHER = Object.freeze({
 	ranged: "weapons/bows/bow-recurve-black", heavy: "weapons/swords/greatsword-crossguard-flanged", weapon: "weapons/swords/sword-broad-worn",
 	shield: "equipment/shield/heater-steel-boss-red", bag: "containers/bags/sack-cloth-brown",
 	wondrous: "commodities/treasure/brooch-eye-silver-teal",
+	fist: "skills/melee/unarmed-punch-fist", bite: "creatures/abilities/bear-roar-bite-brown", claw: "magic/unholy/hand-claw-glow-orange",
 });
 
 const pathOf = name => `icons/${name}.webp`;
@@ -341,6 +342,14 @@ export function itemPicture (item, bag = false) {
 	if (found) return pathOf(found);
 	if (bag) return pathOf(OTHER.bag);
 	return item.wondrous ? pathOf(OTHER.wondrous) : PICTURES.item;
+}
+
+/** The picture of an attack without an item: a strike, a bite, claws, a bolt of light or a blade. */
+export function attackPicture ({name, unarmed, natural, isSpell, damageType}) {
+	if (unarmed) return pathOf(OTHER.fist);
+	if (natural) return pathOf(damageType === "piercing" ? OTHER.bite : OTHER.claw);
+	if (isSpell && DAMAGE[damageType]) return pick(DAMAGE[damageType].one, name);
+	return itemPicture({name, type: "M"});
 }
 
 /** Every path that the rules can give. The check against an installed Foundry reads it. */

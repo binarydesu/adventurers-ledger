@@ -345,6 +345,39 @@ test("actions: a natural weapon is an attack, and a trait that bites with a bonu
 	await page.setViewportSize({width: 1280, height: 720});
 });
 
+test("actions: weapons for a time wait behind one line that says when they are there", async () => {
+	const hit = "it counts as a simple melee weapon for you, and it deals {@damage 1d8} slashing damage on a hit.";
+	const trait = (name, start) => ({type: "entries", name, entries: [`${start}, ${hit}`]});
+	await addHomebrew("Moon Book", {
+		_meta: {sources: [{json: "HBMoon", full: "The Moon Book", abbreviation: "HBMoon"}], edition: "one"},
+		race: [["Moonling", []], ["Duskling", [trait("Dusk Blade", "As a bonus action, you hold a blade for 1 minute")]]].map(([name, more]) => ({
+			name, source: "HBMoon", size: ["M"], speed: 30, entries: [trait("Moon Claw", "While shifted, you have a claw"), trait("Moon Tail", "While shifted, you have a tail"), ...more],
+		})),
+	});
+	const row = name => page.locator(".actions-panel .action-cols__type--action .action-cols__row", {has: page.getByText(name, {exact: true})});
+	for (const [species, title, names] of [["moonling", "While shifted:", ["Moon Claw", "Moon Tail"]], ["duskling", "Situational:", ["Moon Claw", "Moon Tail", "Dusk Blade"]]]) {
+		await importCharacter({
+			...newCharacter({ruleset: "2024", name: `Moon ${species}`}), species: {key: `${species}|hbmoon`},
+			abilities: {method: "manual", base: {str: 14, dex: 12, con: 14, int: 10, wis: 10, cha: 10}}, levels: [{class: "barbarian|ts1", hp: null}],
+		});
+		await page.getByRole("tab", {name: "Main"}).click();
+		const line = page.locator(".action-cols__timed button");
+		await expect(line).toHaveText(`${title} ${names.join(", ")}`);
+		await expect(row("Unarmed Strike")).toBeVisible();
+		await expect(row("Moon Claw")).toHaveCount(0);
+		if (process.env.SHOT_DIR) await page.locator(".actions-panel").screenshot({path: `${process.env.SHOT_DIR}/${species}-closed.png`});
+		await line.click();
+		await expect(line).toHaveAttribute("aria-expanded", "true");
+		for (const name of names) await expect(row(name)).toContainText(name === "Dusk Blade" ? "While Dusk Blade is active" : "While shifted");
+		for (const [size, width] of [["desktop", 1280], ["tablet", 820], ["phone", 390]]) {
+			await page.setViewportSize({width, height: 900});
+			await noSideScrollNow();
+			if (process.env.SHOT_DIR) await page.locator(".actions-panel").screenshot({path: `${process.env.SHOT_DIR}/${species}-${size}.png`});
+		}
+		await page.setViewportSize({width: 1280, height: 720});
+	}
+});
+
 test("actions: a weapon that a trait creates is an attack, and a trait that takes the place of an attack is an action", async () => {
 	await addHomebrew("Frost Book", {
 		_meta: {sources: [{json: "HBFrost", full: "The Frost Book", abbreviation: "HBFrost"}], edition: "one"},

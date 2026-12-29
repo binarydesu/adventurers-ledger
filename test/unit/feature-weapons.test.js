@@ -49,6 +49,16 @@ test("a weapon that a feature creates has a row, with the ability that its text 
 	assert.deepEqual([dart.ability, dart.toHit, dart.damage, dart.range, dart.reach], ["dex", 5, "1d6+3", "40", 5]);
 });
 
+test("a weapon that exists only for a time says for which one", () => {
+	const timeIn = (...entries) => weapons(...entries).map(w => w.when);
+	const claw = "It counts as a simple melee weapon for you, and it deals {@damage 1d6} slashing damage on a hit.";
+	assert.deepEqual(timeIn(`When you enter your rage, you grow a claw until your rage ends. ${claw}`), [{state: "raging"}]);
+	assert.deepEqual(timeIn(`As a bonus action, you grow a claw for 1 minute. ${claw}`), [{feature: "Gift"}]);
+	assert.deepEqual(timeIn(`While transformed, you have a claw. ${claw}`), [{state: "transformed"}]);
+	assert.deepEqual(timeIn(`While you are in your wolf form, you have a claw. ${claw}`), [{state: "in wolf form"}]);
+	assert.deepEqual(timeIn(`While holding a stone, you have a claw. ${claw}`, "Until you rest, you are tired."), [undefined]);
+});
+
 test("the weapon stands beside a weapon in hand and the unarmed strike", () => {
 	assert.deepEqual(sheetWith([LANCE], {equipped: ["longsword|tst"]}).attacks.map(a => a.name), ["Longsword", "Gift", "Unarmed Strike"]);
 });
@@ -69,7 +79,8 @@ test("each form counts when the player chooses again and again, and none when th
 
 test("unarmed strikes in another form have their ability, their reach and their damage type", () => {
 	const text = "For 10 minutes, roots grow. When you make an unarmed strike with the roots on your turn, your reach for it is 5 feet greater than normal. The unarmed strikes you make with the roots can use your Wisdom modifier in place of your Strength or Dexterity modifier for the attack and damage rolls, and their damage type is force.";
-	const [roots, fist] = sheetWith([text]).attacks;
+	const [fist, roots] = sheetWith([text]).attacks;
+	assert.deepEqual(roots.when, {feature: "Gift"}, "the text gives a time");
 	assert.deepEqual([roots.name, roots.ability, roots.damage, roots.damageType, roots.reach], ["Gift", "wis", "3", "force", 10]);
 	assert.deepEqual([fist.damage, fist.reach], ["2", 5]);
 });

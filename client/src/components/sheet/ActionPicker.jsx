@@ -6,6 +6,7 @@ import {spellLevelLabel} from "../../lib/format.js";
 import {Modal} from "../ui.jsx";
 import {originGroup} from "./ActionRows.jsx";
 import {ACTION_TYPES, actionChoices, actionItems, setAction} from "@shared/engine/actions.js";
+import {timeText} from "@shared/engine/attack-time.js";
 
 const PARTS = ["weapons", "spells", "features", "others"];
 const HEADS = {weapons: "sheet.actions.weapons", spells: "sheet.actions.spells", features: "sheet.actions.featuresItems", others: "sheet.actions.others"};
@@ -13,7 +14,10 @@ const HEADS = {weapons: "sheet.actions.weapons", spells: "sheet.actions.spells",
 /** What stands below the name of a line. */
 function lineNote (line, t) {
 	const {row, part} = line;
-	if (part === "weapons") return t(row.attack.reach ? "sheet.actions.melee" : "sheet.actions.ranged");
+	if (part === "weapons") {
+		const {reach, when} = row.attack;
+		return [t(reach ? "sheet.actions.melee" : "sheet.actions.ranged"), ...(when ? [timeText(when, t)] : [])].join(" · ");
+	}
 	if (part === "spells") return [row.spell.level ? spellLevelLabel(row.spell.level) : t("sheet.cantrips"), row.origin.name].filter(Boolean).join(" · ");
 	return [row?.from, originGroup(row ? row.origin : line.origin, t)].filter(Boolean).join(" · ");
 }

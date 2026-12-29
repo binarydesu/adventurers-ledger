@@ -12,6 +12,7 @@ import {sheetSpells} from "../engine/spell-list.js";
 import {spellDuration, spellRange} from "../spell-text.js";
 import {HIGH_LEVEL, pointCost} from "../engine/spell-points.js";
 import {extraDamageText} from "../engine/item-rules.js";
+import {timeText} from "../engine/attack-time.js";
 
 export const SHEET_LIMITS = {pages: 12, features: 120, spells: 160, inventory: 150, featureChars: 320, detailChars: 2500, nameChars: 80};
 
@@ -177,9 +178,10 @@ function drawAttacks (flow, {doc, s, t}) {
 		doc.text(flow.left, flow.y, cut(a.name, 40), {font: "bold", size: 9, color: INK});
 		doc.text(bonusX, flow.y, mod(a.toHitDice ?? a.toHit), {font: "bold", size: 9, color: INK});
 		doc.text(bonusX + 30 + diceRoom(s), flow.y, damage, {size: 9, color: INK});
-		if (list(a.mastery).length) {
+		const notes = [...(a.when ? [cut(timeText(a.when, t), 60)] : []), ...list(a.mastery).map(m => cut(m, 20))];
+		if (notes.length) {
 			flow.y += 9.5;
-			doc.text(flow.left + 6, flow.y, list(a.mastery).map(m => cut(m, 20)).join(", "), {font: "italic", size: 7.5, color: MUTED});
+			doc.text(flow.left + 6, flow.y, notes.join(", "), {font: "italic", size: 7.5, color: MUTED});
 		}
 		flow.y += 2.5;
 	}

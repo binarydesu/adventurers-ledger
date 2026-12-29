@@ -3,6 +3,7 @@
 // actions. For the rest, the rule text is read. The list is a help, not a ruling: the player can hide a row and add
 // one by hand. The data is untrusted, so the walk and the length of every pattern test have limits.
 import {stripTags, lc} from "../util.js";
+import {timeKey} from "./attack-time.js";
 import {countersNamed} from "./counters.js";
 import {PLAIN_PART} from "./text-uses.js";
 import {spellRolls} from "./casting.js";
@@ -314,6 +315,16 @@ export function attackRows (attacks, own) {
 	const hidden = new Set(own?.hidden || []);
 	const all = (attacks || []).map(attackRow);
 	return {rows: all.filter(row => !hidden.has(row.id)), more: all.filter(row => hidden.has(row.id))};
+}
+
+/**
+ * The rows of the attacks: `always` without those that exist only for a time, and `timed` with these: {when, rows}, or
+ * null. `when` is the time that all of them share. It is null when they have different times.
+ */
+export function splitTimed (rows) {
+	const [always, timed] = [rows.filter(row => !row.attack.when), rows.filter(row => row.attack.when)];
+	const isOneTime = new Set(timed.map(row => timeKey(row.attack.when))).size === 1;
+	return {always, timed: timed.length ? {when: isOneTime ? timed[0].attack.when : null, rows: timed} : null};
 }
 
 // -------------------------------------------------------------------------------------------------

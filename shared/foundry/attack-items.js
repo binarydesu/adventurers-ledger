@@ -2,9 +2,10 @@
 // feature creates. Foundry has weapons for them. A feature that attacks in its own way, such as a bite with a bonus
 // action, gets the attack itself.
 
+import {timeWords} from "../engine/attack-time.js";
 import {WEAPON_PROPERTIES} from "./inventory-items.js";
 import {slug} from "./item-documents.js";
-import {itemPicture} from "./pictures.js";
+import {attackPicture} from "./pictures.js";
 import {DMG_TYPE_CODES, lc} from "../util.js";
 
 /** The type of an action in the action list -> the type of an activation in Foundry. */
@@ -40,7 +41,7 @@ function attackActivity (documents, attack, {seed, activation, damage, usesItem 
 	return {[_id]: {
 		_id,
 		type: "attack",
-		activation: {type: activation, value: 1, condition: "", override: false},
+		activation: {type: activation, value: 1, condition: attack.when ? timeWords(attack.when) : "", override: false},
 		attack: {
 			ability: attack.ability, bonus: "", critical: {threshold: null}, flat: false,
 			type: {value: attack.reach ? "melee" : "ranged", classification: classificationOf(attack)},
@@ -56,7 +57,7 @@ function addWeapon (documents, attack) {
 	documents.add({
 		type: "weapon",
 		name: attack.name,
-		img: itemPicture({name: attack.name, type: "M", weapon: true, dmgType: attack.damageType}, false),
+		img: attackPicture(attack),
 		system: {
 			identifier: slug(attack.name),
 			description: {value: "", chat: ""},

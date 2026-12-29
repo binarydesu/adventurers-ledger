@@ -12,6 +12,7 @@ import {AmmoField, DrinkButton} from "./Consumables.jsx";
 import {ExtraDamage} from "./ExtraDamage.jsx";
 import {criticalDice, d20Expr} from "@shared/dice.js";
 import {fmtMod} from "@shared/util.js";
+import {timeText} from "@shared/engine/attack-time.js";
 import {shownItem} from "@shared/engine/items.js";
 import {setSpent, spentUses, usesLeft} from "@shared/engine/counters.js";
 
@@ -135,7 +136,7 @@ export function WeaponRow ({a, sheet, features, idx, attacks, change, showEnd}) 
 	const details = weaponDetails(a, {sheet, features, idx, t});
 	const sub = [
 		...(a.reach ? [t("sheet.actions.melee")] : a.ammo ? [] : [t("sheet.actions.ranged")]),
-		...(a.ofFeature && a.feature !== a.name ? [a.feature] : []),
+		...(a.when ? [timeText(a.when, t)] : a.ofFeature && a.feature !== a.name ? [a.feature] : []),
 		...(a.mastery.length ? [a.mastery.join(", ")] : []),
 		...(a.proficient ? [] : [<span key="prof" className="text-danger">{t("sheet.actions.notProficient")}</span>]),
 	];

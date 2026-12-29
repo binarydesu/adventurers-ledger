@@ -161,6 +161,7 @@ function naturalAttack (facts, style, weapon) {
 		damageType: weapon.type,
 		natural: true,
 		feature: weapon.feature,
+		...(weapon.when ? {when: weapon.when} : {}),
 	};
 }
 
@@ -223,7 +224,10 @@ function limbAttack (facts, style, {limbs}) {
 /** The attack with a weapon that a feature creates. `ofFeature`: the row shows where the weapon comes from. */
 function createdAttack (facts, style, weapon) {
 	const [id, {item, own, proficient, known}] = [`feature:${lc(weapon.name)}`, weapon];
-	const common = {id, name: weapon.name, feature: weapon.feature, ofFeature: true, ...(weapon.special ? {isOption: true} : {})};
+	const common = {
+		id, name: weapon.name, feature: weapon.feature, ofFeature: true,
+		...(weapon.special ? {isOption: true} : {}), ...(weapon.when ? {when: weapon.when} : {}),
+	};
 	if (weapon.special) return {...specialAttack(facts, style, weapon), ...common};
 	if (weapon.limbs) return {...limbAttack(facts, style, weapon), ...common};
 	const entry = {id, ref: known ? entKey(item.name, item.source) : null};
@@ -233,7 +237,10 @@ function createdAttack (facts, style, weapon) {
 	return {...attack, ...(isOwnMastery ? {mastery: masteryNames(item)} : {}), ...common};
 }
 
-/** The rows of all attacks: weapons, weapons of features, natural weapons, unarmed strike. Without a weapon in hand, each weapon of the inventory has a row. */
+/**
+ * The rows of all attacks: weapons, weapons of features, natural weapons, unarmed strike, and last what exists only for a time.
+ * Without a weapon in hand, each weapon of the inventory has a row.
+ */
 export function attackRows (facts) {
 	const style = fightingStyle(facts);
 	const weapons = facts.inventory.filter(i => isWeapon(i.item));
@@ -244,5 +251,6 @@ export function attackRows (facts) {
 	const findItem = (name, source) => getAnyItem(facts.idx, entKey(name, source));
 	const created = featureWeapons(facts.named, findItem).filter(weapon => !isNatural(weapon)).map(weapon => createdAttack(facts, style, weapon));
 	const natural = naturals.map(weapon => naturalAttack(facts, style, weapon));
-	return [...rows, ...created, ...natural, unarmedStrike(facts, style)];
+	const own = [...created, ...natural];
+	return [...rows, ...own.filter(a => !a.when), unarmedStrike(facts, style), ...own.filter(a => a.when)];
 }
