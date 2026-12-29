@@ -1,10 +1,10 @@
-// Each dialog is open once in a test on a phone. A new dialog without a line in `DIALOGS` of test/phone-pages.mjs fails here.
+// Each dialog is open once in a test on a phone. A new dialog without a line in `DIALOGS` of test/helpers/phone-pages.mjs fails here.
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {parseSync} from "vite";
-import {DIALOGS} from "../phone-pages.mjs";
+import {DIALOGS} from "../helpers/phone-pages.mjs";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
@@ -38,7 +38,7 @@ test("a test on a phone opens each dialog", () => {
 	const dialogs = files("client/src").flatMap(dialogsOf);
 	assert.ok(dialogs.length > 40, "the search finds the dialogs");
 	assert.deepEqual(Object.keys(DIALOGS).sort(), dialogs.sort());
-	const tests = ["test/phone-pages.mjs", ...["e2e", "static", "hosted"].map(e => `test/${e}/phone.spec.js`)].map(read).join("\n");
+	const tests = ["test/helpers/phone-pages.mjs", ...["e2e", "static", "hosted"].map(e => `test/${e}/phone.spec.js`)].map(read).join("\n");
 	const missing = Object.entries(DIALOGS).filter(([, where]) => !where.startsWith("—") && !tests.includes(`check("${where}")`) && !tests.includes(`seen("${where}")`));
 	assert.deepEqual(missing, []);
 });

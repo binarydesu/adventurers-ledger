@@ -1,15 +1,15 @@
 // Packs that unpack, own items, and own names, notes and weights of items of the data.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {packParts, unpackEntry, unpackNew} from "../../shared/engine/packs.js";
 import {repairItemRefs, replaceStartingEquipment} from "../../shared/engine/equipment.js";
 import {editEntry, ownEntry, parseWeightText} from "../../shared/engine/own-items.js";
 import {buy} from "../../shared/engine/shop.js";
 import {creditItem, takeFromCharacter} from "../../shared/treasury.js";
-import {exportFoundryActor} from "../../shared/foundry.js";
-import {importFoundryActor} from "../../shared/foundry-import.js";
+import {exportFoundryActor} from "../../shared/foundry/export.js";
+import {importFoundryActor} from "../../shared/foundry/import.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 
 let idx;

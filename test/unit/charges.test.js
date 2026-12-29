@@ -1,7 +1,7 @@
 // Charges of items: the counters of the sheet, a new day, casting from an item and the way through the treasury.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {dayRolls, itemCharges, rechargeAmount} from "../../shared/engine/counters.js";
 import {restState} from "../../shared/engine/rest.js";

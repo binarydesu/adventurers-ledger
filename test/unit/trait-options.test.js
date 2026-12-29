@@ -1,7 +1,7 @@
 // The options that the text of a species trait gives for good: one at level 1, and one more at a later level. All names are invented.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex, seededRand} from "../helpers.mjs";
+import {fixtureIndex, seededRand} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {answer, fill, pick} from "../../shared/engine/decisions.js";
 import {traitOptions} from "../../shared/engine/species.js";

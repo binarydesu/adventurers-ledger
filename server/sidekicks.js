@@ -1,12 +1,12 @@
-// The sidekicks of a party: NPCs of its DM that travel with it (shared/sidekick-share.js). This is the only part of an
+// The sidekicks of a party: NPCs of its DM that travel with it (shared/npc/sidekick-share.js). This is the only part of an
 // NPC that a player can get, and only while the DM shares it. The access is not stored anywhere else: each answer and each
 // live event asks `mayUse` again. A player gets what `playerCard` builds from a list of fields, and never the NPC itself.
 // For a sidekick that a player may not see, the answer is the same as for one that does not exist.
 
 import {HttpError, readJson, sendJson} from "./http.js";
 import {initiativeViews} from "./initiative-view.js";
-import {EVERYBODY, changeHp, dmCard, playerCard, shownSidekick, sidekickHp} from "../shared/sidekick-share.js";
-import {npcStat} from "../shared/npc.js";
+import {EVERYBODY, changeHp, dmCard, playerCard, shownSidekick, sidekickHp} from "../shared/npc/sidekick-share.js";
+import {npcStat} from "../shared/npc/npc.js";
 
 const BODY_BYTES = 1024;
 

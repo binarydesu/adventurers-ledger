@@ -1,7 +1,7 @@
 // The picture of an NPC: the path of a picture of the data, with the same check as the one of a monster.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {npcMonster, npcStat, parseNpc} from "../../shared/npc.js";
+import {npcMonster, npcStat, parseNpc} from "../../shared/npc/npc.js";
 import {newMonsters, npcFields} from "../../shared/initiative.js";
 import {IMAGE_PATH_RE} from "../../shared/util.js";
 import {IMAGE_PATH_RE as ofLoader} from "../../server/data/loader.js";

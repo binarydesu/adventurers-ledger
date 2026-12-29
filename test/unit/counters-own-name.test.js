@@ -1,14 +1,14 @@
 // A player's own counter with the name of a counter of the rules: the sheet shows one counter.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {restCounters, spentUses} from "../../shared/engine/counters.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
-import {exportFoundryActor} from "../../shared/foundry.js";
+import {exportFoundryActor} from "../../shared/foundry/export.js";
 
 const NAME = "Psionic Energy Dice";
 let idx;

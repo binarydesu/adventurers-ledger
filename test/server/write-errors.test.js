@@ -3,7 +3,7 @@ import {test, before, after, beforeEach, afterEach} from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
-import {tempDir} from "../helpers.mjs";
+import {tempDir} from "../helpers/helpers.mjs";
 import {loadConfig} from "../../server/config.js";
 import {createServer} from "../../server/index.js";
 import {newCharacter} from "../../shared/character.js";

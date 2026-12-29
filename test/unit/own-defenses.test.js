@@ -1,17 +1,17 @@
 // The resistances and immunities that the player adds by hand: in the document, on the sheet and in each export.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {LIMITS, ValidationError, newCharacter, validateCharacter} from "../../shared/character.js";
 import {applyFields, diffFields, mergeChanges, withoutPrivate} from "../../shared/character-fields.js";
 import {defenseOptions} from "../../shared/engine/own-defenses.js";
 import {resistedDamage} from "../../shared/engine/damage.js";
-import {buildSheetPdf} from "../../shared/sheet-pdf.js";
-import {exportFoundryActor} from "../../shared/foundry.js";
-import {importFoundryActor} from "../../shared/foundry-import.js";
+import {buildSheetPdf} from "../../shared/pdf/sheet-pdf.js";
+import {exportFoundryActor} from "../../shared/foundry/export.js";
+import {importFoundryActor} from "../../shared/foundry/import.js";
 import {t} from "../../client/src/i18n/index.js";
-import {change, load, makeApp, FakeNet, table, until} from "../table-pair.mjs";
+import {change, load, makeApp, FakeNet, table, until} from "../helpers/table-pair.mjs";
 
 let idx;
 before(async () => {

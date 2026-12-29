@@ -3,7 +3,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {MemoryDb} from "../../client/src/backend/static/db.js";
-import {FakeNet, create, fails, keyOf, load, makeApp, rawClient, table, until} from "../table-pair.mjs";
+import {FakeNet, create, fails, keyOf, load, makeApp, rawClient, table, until} from "../helpers/table-pair.mjs";
 
 const names = async app => (await app.api("GET", "/api/trash")).characters.map(c => c.name);
 

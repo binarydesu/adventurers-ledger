@@ -12,7 +12,7 @@ import {parseLeveling} from "../../../../shared/leveling.js";
 import {readRollResult} from "../../../../shared/dice.js";
 import {ROLL_TEXT_MAX} from "../../../../shared/roll-table.js";
 import {copyStat} from "../../../../shared/monster-stat.js";
-import {NPC_LIMITS} from "../../../../shared/npc.js";
+import {NPC_LIMITS} from "../../../../shared/npc/npc.js";
 import {COINS, emptyCoins, parseEntry} from "../../../../shared/treasury.js";
 
 const MARK_RE = /^[0-9a-f]{32}$/;

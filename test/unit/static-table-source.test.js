@@ -2,7 +2,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readInvitedParty, readSourceOffer} from "../../client/src/backend/static/answers.js";
-import {fails, rawClient, table} from "../table-pair.mjs";
+import {fails, rawClient, table} from "../helpers/table-pair.mjs";
 
 const LONG = `{"_meta": "${"\u{1f409}x".repeat(300_000)}"}`; // more than one part, and a part can end inside a character
 const sharingOf = (over = {}) => {

@@ -3,7 +3,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
-import {fixtureIndex, tempDir} from "../helpers.mjs";
+import {fixtureIndex, tempDir} from "../helpers/helpers.mjs";
 import {writeFixtures} from "../fixtures/make-fixtures.mjs";
 import {checkBrews} from "../../client/src/backend/static/site-content.js";
 import {DataLoader} from "../../server/data/loader.js";

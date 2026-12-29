@@ -1,7 +1,7 @@
 // Spell choices of "additionalSpells": a fixed list of names offers exactly these spells, never the whole data.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {Evaluation} from "../../shared/engine/evaluate.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 

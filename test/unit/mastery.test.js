@@ -1,7 +1,7 @@
 // Weapon Mastery: the kinds of two classes add up, and the share of a melee-only class stays melee.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex, seededRand} from "../helpers.mjs";
+import {fixtureIndex, seededRand} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {fill, fitsCaps} from "../../shared/engine/decisions.js";
 import {meleeOnlyMastery} from "../../shared/engine/items.js";

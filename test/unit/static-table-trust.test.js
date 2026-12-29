@@ -6,7 +6,7 @@ import {newCharacter} from "../../shared/character.js";
 import {readAccess, readAnswer, readCharacter, readEvent, readVersion} from "../../client/src/backend/static/answers.js";
 import {Budget, Channel} from "../../client/src/backend/static/channel.js";
 import {addCounts} from "../../client/src/backend/static/counts.js";
-import {FakeNet, change, create, fails, keyOf, load, makeApp, rawClient, table, until} from "../table-pair.mjs";
+import {FakeNet, change, create, fails, keyOf, load, makeApp, rawClient, table, until} from "../helpers/table-pair.mjs";
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const fake = (id, name) => ({id, data: newCharacter({name}), summary: null});

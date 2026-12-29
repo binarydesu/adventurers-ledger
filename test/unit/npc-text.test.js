@@ -1,7 +1,7 @@
 // The texts of an NPC: entries of a stat block as lines for a text field, and back.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {entriesToText, insertSpell, spellTag, textToEntries} from "../../shared/npc-text.js";
+import {entriesToText, insertSpell, spellTag, textToEntries} from "../../shared/npc/npc-text.js";
 
 const both = entries => {
 	const {text, links} = entriesToText(entries);

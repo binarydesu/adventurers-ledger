@@ -7,8 +7,8 @@ import {usePageLoad} from "../lib/page-load.js";
 import {useT} from "../i18n/index.js";
 import {useMissedEvents, usePartyEvents} from "../lib/live.js";
 import {Confirm, PageWait} from "../components/ui.jsx";
-import {Clocks} from "../components/Clocks.jsx";
-import {todayText} from "../components/Journal.jsx";
+import {Clocks} from "../components/party/Clocks.jsx";
+import {todayText} from "../components/sheet/Journal.jsx";
 import {dropNote, keepNote, keptNote} from "../lib/note-draft.js";
 import {LIMITS} from "@shared/character.js";
 

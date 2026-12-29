@@ -1,7 +1,7 @@
 // The martial arts die in the normal and in the two-handed damage of a monk weapon.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";
 import {createIndex} from "../../shared/engine/data-index.js";

@@ -8,12 +8,12 @@ import {Entries} from "../components/Entries.jsx";
 import {ABILITIES, fmtMod, displayName} from "@shared/util.js";
 import {abilitiesOf} from "@shared/engine/more-abilities.js";
 import {sheetSpells} from "@shared/engine/spell-list.js";
-import {pointsText} from "@shared/sheet-pdf.js";
+import {pointsText} from "@shared/pdf/sheet-pdf.js";
 import {spellLevelLabel, coinsText, damageType} from "../lib/format.js";
 import {sheetSpeedText} from "../lib/speed.js";
 import {downloadSheetPdf} from "../lib/pdf-download.js";
-import {OfficialSheetDialog} from "../components/OfficialSheetDialog.jsx";
-import {SpellCards} from "../components/SpellCards.jsx";
+import {OfficialSheetDialog} from "../components/sheet/OfficialSheetDialog.jsx";
+import {SpellCards} from "../components/sheet/SpellCards.jsx";
 
 export function PrintPage ({id}) {
 	const t = useT();

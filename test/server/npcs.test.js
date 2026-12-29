@@ -5,14 +5,14 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import zlib from "node:zlib";
-import {tempDir} from "../helpers.mjs";
+import {tempDir} from "../helpers/helpers.mjs";
 import {writeFixtures} from "../fixtures/make-fixtures.mjs";
 import {loadConfig} from "../../server/config.js";
 import {createServer} from "../../server/index.js";
 import {LiveHub} from "../../server/live.js";
 import {Store} from "../../server/store.js";
 import {newCharacter} from "../../shared/character.js";
-import {NPC_LIMITS, npcFromStat} from "../../shared/npc.js";
+import {NPC_LIMITS, npcFromStat} from "../../shared/npc/npc.js";
 
 let app;
 let base;

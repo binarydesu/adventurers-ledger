@@ -1,7 +1,7 @@
 // The variant "spell points": the pool, what a cast spends, rests, a switch of the variant in both directions, and the exports.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {applyCast, castChoices, defaultChoice} from "../../shared/engine/casting.js";
@@ -11,10 +11,10 @@ import {levelChanges} from "../../shared/engine/level-changes.js";
 import {spellBoxes} from "../../shared/engine/spell-list.js";
 import {applyFields, diffFields, isStateField} from "../../shared/character-fields.js";
 import {ValidationError, newCharacter, newState, validateState} from "../../shared/character.js";
-import {exportFoundryActor} from "../../shared/foundry.js";
-import {importFoundryActor} from "../../shared/foundry-import.js";
-import {FIELDS, officialSheetValues} from "../../shared/sheet-template.js";
-import {pointsText} from "../../shared/sheet-pdf.js";
+import {exportFoundryActor} from "../../shared/foundry/export.js";
+import {importFoundryActor} from "../../shared/foundry/import.js";
+import {FIELDS, officialSheetValues} from "../../shared/pdf/sheet-template.js";
+import {pointsText} from "../../shared/pdf/sheet-pdf.js";
 import {t} from "../../client/src/i18n/index.js";
 
 const {res} = await fixtureIndex();

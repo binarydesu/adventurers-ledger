@@ -1,12 +1,12 @@
 // What the active items change on the sheet: ability scores, speeds and the initiative.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";
 import {createIndex} from "../../shared/engine/data-index.js";
-import {buildSheetPdf} from "../../shared/sheet-pdf.js";
-import {exportFoundryActor} from "../../shared/foundry.js";
+import {buildSheetPdf} from "../../shared/pdf/sheet-pdf.js";
+import {exportFoundryActor} from "../../shared/foundry/export.js";
 import {t} from "../../client/src/i18n/index.js";
 import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";

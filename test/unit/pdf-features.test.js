@@ -1,10 +1,10 @@
 // The features on the PDF of the app: also those that only the text of another feature names.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
-import {fighter} from "../sheet-characters.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
+import {fighter} from "../helpers/sheet-characters.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {buildSheetPdf, SHEET_LIMITS} from "../../shared/sheet-pdf.js";
+import {buildSheetPdf, SHEET_LIMITS} from "../../shared/pdf/sheet-pdf.js";
 import {t} from "../../client/src/i18n/index.js";
 
 test("a feature that another one names has its own text, to the right of the others", async () => {

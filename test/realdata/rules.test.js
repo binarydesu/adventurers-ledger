@@ -11,7 +11,7 @@ import {classAbilityPriority} from "../../shared/engine/randomize.js";
 import {multiclassRequirement, requirementText} from "../../shared/engine/multiclass.js";
 import {randomCharacter} from "../../shared/engine/random-character.js";
 import {fill} from "../../shared/engine/decisions.js";
-import {seededRand} from "../helpers.mjs";
+import {seededRand} from "../helpers/helpers.mjs";
 import {packParts, unpackEntry} from "../../shared/engine/packs.js";
 import {LEVEL_SWAPS} from "../../shared/engine/curated.js";
 import {levelSwaps} from "../../shared/engine/level-changes.js";

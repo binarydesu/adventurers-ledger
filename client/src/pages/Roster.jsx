@@ -10,18 +10,18 @@ import {Confirm, Icon, PageWait} from "../components/ui.jsx";
 import {validateCharacter} from "@shared/character.js";
 import {levelIsReady} from "@shared/leveling.js";
 import {evaluate} from "@shared/engine/evaluate.js";
-import {isFoundryActor, FOUNDRY_LIMITS} from "@shared/foundry.js";
-import {importFoundryActor, parseFoundryText} from "@shared/foundry-import.js";
+import {isFoundryActor, FOUNDRY_LIMITS} from "@shared/foundry/export.js";
+import {importFoundryActor, parseFoundryText} from "@shared/foundry/import.js";
 import {loadEvaluated} from "../lib/character.js";
 import {computeSummary} from "../lib/summary.js";
-import {MoreMenu} from "../components/SheetTop.jsx";
-import {CharPortrait} from "../components/CharPortrait.jsx";
-import {PartyAssign} from "../components/PartyAssign.jsx";
-import {LocalBackup} from "../components/LocalBackup.jsx";
+import {MoreMenu} from "../components/sheet/SheetTop.jsx";
+import {CharPortrait} from "../components/portrait/CharPortrait.jsx";
+import {PartyAssign} from "../components/party/PartyAssign.jsx";
+import {LocalBackup} from "../components/storage/LocalBackup.jsx";
 import {resumeFolder, saveIsDue, useKeepData} from "../lib/keep-data.js";
-import {SiteContent, SiteProblems} from "../components/SiteContent.jsx";
-import {Trash} from "../components/Trash.jsx";
-import {FoundryDialog} from "../components/FoundryDialog.jsx";
+import {SiteContent, SiteProblems} from "../components/sources/SiteContent.jsx";
+import {Trash} from "../components/storage/Trash.jsx";
+import {FoundryDialog} from "../components/sheet/FoundryDialog.jsx";
 
 /** One line for a toast: what an import from Foundry could not match. Null for a file of this app. */
 export function importReportMessage (t, report) {

@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {parseDice, rollDice, DiceError, d20Expr, describeRoll} from "../../shared/dice.js";
-import {seededRand} from "../helpers.mjs";
+import {seededRand} from "../helpers/helpers.mjs";
 
 test("parses simple expressions", () => {
 	assert.deepEqual(parseDice("1d20+5").map(t => t.type), ["dice", "const"]);

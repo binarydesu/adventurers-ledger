@@ -8,7 +8,7 @@ import {navigate} from "../lib/router.js";
 import {useCharacter} from "../lib/character.js";
 import {PageWait} from "../components/ui.jsx";
 import {Entries} from "../components/Entries.jsx";
-import {ChoiceList} from "../components/Choices.jsx";
+import {ChoiceList} from "../components/builder/Choices.jsx";
 import {SaveConflicts} from "../components/SaveConflicts.jsx";
 import {changeText} from "./LevelUp.jsx";
 import {availableOptions} from "@shared/engine/randomize.js";

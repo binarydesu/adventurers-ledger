@@ -1,7 +1,7 @@
 // The start level of the guided builder: one class, any level from 1 to 20, in one step.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {pick, setLevel, open} from "../../shared/engine/decisions.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";

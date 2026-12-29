@@ -2,7 +2,7 @@
 // the table, and what the page of a player takes from a DM whom nobody can check.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {create, fails, keyOf, rawClient, table, until} from "../table-pair.mjs";
+import {create, fails, keyOf, rawClient, table, until} from "../helpers/table-pair.mjs";
 import {readAnswer, readEvent} from "../../client/src/backend/static/answers.js";
 import {STAT_LIMITS} from "../../shared/monster-stat.js";
 import {addCombatants, newSidekick} from "../../shared/initiative.js";

@@ -1,7 +1,7 @@
 // Feats that a homebrew subclass gives at a level before the player chooses the subclass.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {newCharacter} from "../../shared/character.js";

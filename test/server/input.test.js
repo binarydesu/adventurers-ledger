@@ -1,7 +1,7 @@
 // Requests with a body that no page sends, and texts from outside in the log.
 import {test, before, after} from "node:test";
 import assert from "node:assert/strict";
-import {tempDir} from "../helpers.mjs";
+import {tempDir} from "../helpers/helpers.mjs";
 import {writeFixtures} from "../fixtures/make-fixtures.mjs";
 import {loadConfig} from "../../server/config.js";
 import {createServer} from "../../server/index.js";

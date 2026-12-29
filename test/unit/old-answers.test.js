@@ -1,7 +1,7 @@
 // A new species, background or class deletes the Answers of the old one, also those that are several steps away from it.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {pick, rootOf} from "../../shared/engine/decisions.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {createIndex} from "../../shared/engine/data-index.js";

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {randomCharacter} from "../../shared/engine/random-character.js";
 import {newCharacter} from "../../shared/character.js";
-import {fixtureIndex, seededRand} from "../helpers.mjs";
+import {fixtureIndex, seededRand} from "../helpers/helpers.mjs";
 
 const {idx} = await fixtureIndex();
 

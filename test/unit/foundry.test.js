@@ -1,12 +1,12 @@
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex, seededRand} from "../helpers.mjs";
+import {fixtureIndex, seededRand} from "../helpers/helpers.mjs";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {open} from "../../shared/engine/decisions.js";
 import {randomCharacter} from "../../shared/engine/random-character.js";
-import {exportFoundryActor, isFoundryActor, FOUNDRY_FLAG} from "../../shared/foundry.js";
-import {importFoundryActor, parseFoundryText, FoundryImportError} from "../../shared/foundry-import.js";
+import {exportFoundryActor, isFoundryActor, FOUNDRY_FLAG} from "../../shared/foundry/export.js";
+import {importFoundryActor, parseFoundryText, FoundryImportError} from "../../shared/foundry/import.js";
 
 let idx;
 before(async () => {

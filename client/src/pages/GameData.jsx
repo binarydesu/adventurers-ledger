@@ -9,9 +9,9 @@ import {useApp} from "../lib/app.jsx";
 import {useRoute} from "../lib/router.js";
 import {useT} from "../i18n/index.js";
 import {Icon, IconButton} from "../components/ui.jsx";
-import {BrewBar, BrewSearch, DeleteBrews, useBrewSelection} from "../components/BrewSelection.jsx";
-import {HomebrewBrowser} from "../components/HomebrewBrowser.jsx";
-import {countOfDm, LocalBackup} from "../components/LocalBackup.jsx";
+import {BrewBar, BrewSearch, DeleteBrews, useBrewSelection} from "../components/sources/BrewSelection.jsx";
+import {HomebrewBrowser} from "../components/sources/HomebrewBrowser.jsx";
+import {countOfDm, LocalBackup} from "../components/storage/LocalBackup.jsx";
 
 /** Every part of the app gets the new data, and no part keeps the old ones. */
 const startAgain = () => window.location.reload();

@@ -1,8 +1,8 @@
 // The attacks of an NPC: from the sentence of a stat block to fields, and back to the sentence of 2014 or 2024.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {readAttack, tidyDice, writeAttack} from "../../shared/npc-attack.js";
-import {npcFromStat, npcStat, parseNpc, statRuleset} from "../../shared/npc.js";
+import {readAttack, tidyDice, writeAttack} from "../../shared/npc/npc-attack.js";
+import {npcFromStat, npcStat, parseNpc, statRuleset} from "../../shared/npc/npc.js";
 import {buildMonsterStat} from "../../shared/monster-stat.js";
 import {monsterAttacks} from "../../shared/engine/companions.js";
 

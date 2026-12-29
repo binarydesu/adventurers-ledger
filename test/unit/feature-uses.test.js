@@ -1,7 +1,7 @@
 // Counters of class features whose uses are only in the text. The texts are invented, and only their form counts.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter, newState} from "../../shared/character.js";
 import {createIndex} from "../../shared/engine/data-index.js";

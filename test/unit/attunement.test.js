@@ -1,7 +1,7 @@
 // The attunement limit: 3, or what the text of a feature gives.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {attunementLimit} from "../../shared/engine/items.js";
 import {classFeatureId, parseClassFeatureRef} from "../../shared/engine/data-index.js";

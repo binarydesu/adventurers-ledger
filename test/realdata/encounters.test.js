@@ -11,7 +11,7 @@ import {THEMES, carriedLoot, hoardLoot} from "../../shared/engine/loot-generator
 import {parseDrop} from "../../shared/loot.js";
 import {resolveItem} from "../../shared/engine/items.js";
 import {decodeMonsterList} from "../../client/src/lib/monster-list.js";
-import {seededRand} from "../helpers.mjs";
+import {seededRand} from "../helpers/helpers.mjs";
 
 const dir = process.env.FIVETOOLS_DIR;
 const opts = {skip: dir ? false : "FIVETOOLS_DIR is not set"};

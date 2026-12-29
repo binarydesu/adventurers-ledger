@@ -3,10 +3,10 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {ValidationError} from "../../shared/character.js";
 import {createIndex} from "../../shared/engine/data-index.js";
-import {emptyNpc, npcMonster, npcStat, parseNpc} from "../../shared/npc.js";
-import {missingSpells, sidekickCasting} from "../../shared/sidekick-data.js";
-import {canChoose, changedValues, levelPlan, recommendedSpells, spellEntry, takeBack, takeSteps} from "../../shared/sidekick.js";
-import {fixtureIndex} from "../helpers.mjs";
+import {emptyNpc, npcMonster, npcStat, parseNpc} from "../../shared/npc/npc.js";
+import {missingSpells, sidekickCasting} from "../../shared/npc/sidekick-data.js";
+import {canChoose, changedValues, levelPlan, recommendedSpells, spellEntry, takeBack, takeSteps} from "../../shared/npc/sidekick.js";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {casterData, casterKey, sidekickData, sidekickKey} from "../fixtures/sidekick-fixtures.mjs";
 
 const idx = createIndex(casterData("TSK"));

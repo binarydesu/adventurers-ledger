@@ -1,7 +1,7 @@
 // An optional feature in more than one Pool counts once, except where its text lets the player take it again.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex, seededRand} from "../helpers.mjs";
+import {fixtureIndex, seededRand} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {answer, fill, pick} from "../../shared/engine/decisions.js";

@@ -1,0 +1,131 @@
+// The homebrew files on the server. Each file has its own buttons. Selected files can also be deleted,
+// switched off or switched on in one step.
+import {useEffect, useState} from "react";
+import {post, put, del} from "../../lib/api.js";
+import {useApp} from "../../lib/app.jsx";
+import {useT} from "../../i18n/index.js";
+import {BrewBar, BrewSearch, DeleteBrews, useBrewSelection} from "./BrewSelection.jsx";
+import {Confirm, Icon, IconButton} from "../ui.jsx";
+import {FindingsDialog} from "./Findings.jsx";
+
+/** Height of the page menu, which sticks to the top of the window. It can take two lines. */
+function useMenuHeight () {
+	const [height, setHeight] = useState(0);
+	useEffect(() => {
+		const menu = document.querySelector(".app-nav");
+		if (!menu) return;
+		const watch = new ResizeObserver(() => setHeight(menu.offsetHeight));
+		watch.observe(menu);
+		return () => watch.disconnect();
+	}, []);
+	return height;
+}
+
+const searchText = b => [b.name, b.uploadedBy, ...b.sources.flatMap(s => [s.json, s.abbreviation, s.full])].join("\n");
+const sourceIds = b => b.sources.map(s => s.json).join(", ");
+
+export function HomebrewList ({list, isAdmin, reload}) {
+	const t = useT();
+	const {toast, takeNewData} = useApp();
+	const menuHeight = useMenuHeight();
+	const [askMany, setAskMany] = useState(null);
+	const [askOne, setAskOne] = useState(null);
+	const [showFindings, setShowFindings] = useState(null);
+	const [failed, setFailed] = useState([]);
+	const [busy, setBusy] = useState(false);
+
+	const mayManage = b => b.mine || isAdmin;
+	const selection = useBrewSelection(list, searchText, mayManage);
+	const {shown, selected, selectable, pick} = selection;
+	const canSwitch = off => selected.some(b => !b.quarantined && Boolean(b.disabled) !== off);
+
+	const refresh = () => reload().catch(e => toast(e.message, "error"));
+
+	/** Delete, switch off or switch on several files with one request. */
+	const changeMany = async (action, files) => {
+		// As with the button of a row, a file in quarantine cannot be switched.
+		const quarantined = action === "delete" ? [] : files.filter(b => b.quarantined);
+		const sent = files.filter(b => !quarantined.includes(b));
+		setBusy(true);
+		setFailed([]);
+		try {
+			const res = await post("/api/homebrew/bulk", {action, ids: sent.map(b => b.id)});
+			// The server knows no name for a file that is gone, but this list still has it.
+			const names = new Map(sent.map(b => [b.id, b.name]));
+			setFailed([...res.failed.map(f => ({...f, name: f.name || names.get(f.id)})), ...quarantined.map(b => ({id: b.id, name: b.name, reason: "quarantined"}))]);
+			// Files that are done leave the selection. The others stay selected.
+			pick(res.done, false);
+			if (res.done.length) {
+				toast(t(`brew.done.${action}`, {n: res.done.length}), "success");
+				takeNewData();
+			}
+		} catch (e) {
+			toast(e.message, "error");
+		}
+		await refresh();
+		setBusy(false);
+	};
+
+	// An empty list keeps the rest of the page: a failure of the last action must stay in sight.
+	return <div>
+		{list.length ? <BrewSearch selection={selection} /> : null}
+		{selectable || failed.length ? <div className="brew-sticky" style={{top: menuHeight}}>
+			{selectable ? <BrewBar selection={selection} busy={busy}>
+				<button type="button" className="btn btn-sm" disabled={busy || !canSwitch(false)} onClick={() => changeMany("enable", selected)}><Icon name="eye" size={14} /> {t("brew.switchOn")}</button>
+				<button type="button" className="btn btn-sm" disabled={busy || !canSwitch(true)} onClick={() => changeMany("disable", selected)}><Icon name="eyeoff" size={14} /> {t("brew.switchOff")}</button>
+				<button type="button" className="btn btn-sm btn-danger" disabled={busy || !selected.length} onClick={() => setAskMany(selected)}><Icon name="trash" size={14} /> {t("common.delete")}</button>
+			</BrewBar> : null}
+			{failed.length ? <div className="alert alert-warning brew-failed" role="alert">
+				<div className="brew-failed__head"><b>{t("brew.failed.title")}</b><button type="button" className="plain-btn" aria-label={t("common.close")} onClick={() => setFailed([])}>{"✕"}</button></div>
+				<ul>{failed.map(f => <li key={f.id}>{t("brew.failed.line", {name: f.name || f.id, reason: t(`brew.failed.${f.reason}`)})}</li>)}</ul>
+			</div> : null}
+		</div> : null}
+		{shown.length ? <table className={selectable ? "table brew-table brew-table--select" : "table brew-table"}><tbody>{shown.map(b => {
+			const own = mayManage(b);
+			const boxId = `brew-${b.id}`;
+			return <tr key={b.id} className={[b.disabled ? "row--off" : "", own && selection.has(b) ? "selected" : ""].join(" ").trim() || undefined}>
+				{selectable ? <td className="brew-cell-check">{own ? <label className="brew-check">
+					<input type="checkbox" id={boxId} aria-label={t("brew.selectOne", {name: b.name})} checked={selection.has(b)} disabled={busy} onChange={e => pick([b.id], e.target.checked)} />
+				</label> : null}</td> : null}
+				<td className="brew-cell-main">
+					{own ? <label className="brew-name" htmlFor={boxId}><b>{b.name}</b></label> : <span className="brew-name"><b>{b.name}</b></span>}
+					{b.disabled ? <span className="tag tag-off">{t("brew.off")}</span> : null}
+					<div className="small muted">{sourceIds(b)}</div>
+					{b.disabled ? <div className="small muted">{t("brew.offHint")}</div> : null}
+					{b.quarantined ? <div className="small text-danger">{t("brew.quarantined")} {b.quarantined.reason ? <span className="muted">({b.quarantined.reason})</span> : null}</div> : null}
+					{own && b.findings ? <div><button type="button" className="btn btn-sm btn-link brew-findings" onClick={() => setShowFindings(b)}>{b.findings === 1 ? t("finding.one") : t("finding.count", {n: b.findings})}</button></div> : null}
+				</td>
+				<td className="brew-cell-count small">{t("brew.entries", {count: b.count})}</td>
+				<td className="brew-cell-by small muted">{t("brew.by", {user: b.uploadedBy})}</td>
+				<td className="brew-cell-actions">
+					<span className="icon-row">
+						{b.quarantined && isAdmin ? <IconButton icon="unlock" label={t("brew.release")} onClick={async () => {
+							await post(`/api/homebrew/${b.id}/release`).catch(e => toast(e.message, "error"));
+							await refresh();
+							takeNewData();
+						}} /> : null}
+						{own && !b.quarantined ? <IconButton icon={b.disabled ? "eye" : "eyeoff"} label={b.disabled ? t("brew.switchOn") : t("brew.switchOff")} onClick={async () => {
+							await put(`/api/homebrew/${b.id}`, {enabled: Boolean(b.disabled)}).catch(e => toast(e.message, "error"));
+							await refresh();
+							takeNewData();
+						}} /> : null}
+						{own ? <IconButton icon="trash" variant="danger" label={t("common.delete")} onClick={() => setAskOne(b)} /> : null}
+					</span>
+				</td>
+			</tr>;
+		})}</tbody></table> : <p className="muted mt">{list.length ? t("brew.noMatch") : t("brew.empty")}</p>}
+		{showFindings ? <FindingsDialog title={t("finding.title", {name: showFindings.name})} url={`/api/homebrew/${showFindings.id}/findings`} onClose={() => setShowFindings(null)} /> : null}
+		{askOne ? <Confirm message={t("common.confirmDelete", {name: askOne.name})} onNo={() => setAskOne(null)} onYes={async () => {
+			const b = askOne;
+			setAskOne(null);
+			await del(`/api/homebrew/${b.id}`).catch(e => toast(e.message, "error"));
+			await refresh();
+			takeNewData();
+		}} /> : null}
+		{askMany ? <DeleteBrews files={askMany} idsOf={sourceIds} text={t("brew.delete.confirm")} onNo={() => setAskMany(null)} onYes={() => {
+			const files = askMany;
+			setAskMany(null);
+			changeMany("delete", files);
+		}} /> : null}
+	</div>;
+}

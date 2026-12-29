@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {DataLoader, IMAGE_PATH_RE} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
 import {DataService} from "../../server/datasvc.js";

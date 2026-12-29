@@ -1,10 +1,10 @@
 // The box "Speed" of the PDF: the large number is the walking speed, and the other speeds stand below with their names.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";
-import {buildSheetPdf} from "../../shared/sheet-pdf.js";
+import {buildSheetPdf} from "../../shared/pdf/sheet-pdf.js";
 import {t} from "../../client/src/i18n/index.js";
 
 let idx;

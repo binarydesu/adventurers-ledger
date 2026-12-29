@@ -1,7 +1,7 @@
 // The data check: it repairs what is clearly meant, takes out what the engine cannot read, and reports both.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
 import {lostLists} from "../../server/datasvc.js";

@@ -1,7 +1,7 @@
 // Cases at the edge of a rule or a limit. Each one was a place where a small fault in the code stayed without a red test.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {equipmentTypeOptions, resolveItem} from "../../shared/engine/items.js";
 import {applyCopy, isSafePath} from "../../server/data/copy.js";

@@ -6,8 +6,8 @@ import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {Modal, SourceBadge} from "./ui.jsx";
 import {Entries} from "./Entries.jsx";
-import {npcStat} from "@shared/npc.js";
-import {baseName, maskName} from "@shared/npc-names.js";
+import {npcStat} from "@shared/npc/npc.js";
+import {baseName, maskName} from "@shared/npc/npc-names.js";
 import {ABILITIES, abilityMod, displayName} from "@shared/util.js";
 
 // --- Stat blocks: loaded one by one and kept for the session ----------------------------------------

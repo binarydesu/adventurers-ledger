@@ -7,9 +7,9 @@ import {buildCompendium} from "../../server/data/compendium.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
-import {exportFoundryActor} from "../../shared/foundry.js";
-import {importFoundryActor} from "../../shared/foundry-import.js";
-import {entryCharges} from "../../shared/foundry-uses.js";
+import {exportFoundryActor} from "../../shared/foundry/export.js";
+import {importFoundryActor} from "../../shared/foundry/import.js";
+import {entryCharges} from "../../shared/foundry/uses.js";
 import {resolveItem} from "../../shared/engine/items.js";
 import {parseDice} from "../../shared/dice.js";
 

@@ -9,7 +9,7 @@ import {evaluate} from "../../shared/engine/evaluate.js";
 import {NATURAL_ARMOR_TRAITS} from "../../shared/engine/curated.js";
 import {traitOptions} from "../../shared/engine/species.js";
 import {newCharacter} from "../../shared/character.js";
-import {exportFoundryActor} from "../../shared/foundry.js";
+import {exportFoundryActor} from "../../shared/foundry/export.js";
 import {stripTags} from "../../shared/util.js";
 
 const lc = s => String(s ?? "").toLowerCase();

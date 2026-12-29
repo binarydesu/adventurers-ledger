@@ -1,12 +1,12 @@
 // What the player sees of a weapon filter in the data: the text among the proficiencies, and the weapons of a choice.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";
-import {exportFoundryActor} from "../../shared/foundry.js";
-import {buildSheetPdf} from "../../shared/sheet-pdf.js";
-import {officialSheetValues, FIELDS} from "../../shared/sheet-template.js";
+import {exportFoundryActor} from "../../shared/foundry/export.js";
+import {buildSheetPdf} from "../../shared/pdf/sheet-pdf.js";
+import {officialSheetValues, FIELDS} from "../../shared/pdf/sheet-template.js";
 import {t} from "../../client/src/i18n/index.js";
 
 let idx;

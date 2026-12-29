@@ -1,6 +1,6 @@
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex, seededRand} from "../helpers.mjs";
+import {fixtureIndex, seededRand} from "../helpers/helpers.mjs";
 import {answer, pick, fill, open, openByAge} from "../../shared/engine/decisions.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";

@@ -2,7 +2,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
-import {tempDir} from "../helpers.mjs";
+import {tempDir} from "../helpers/helpers.mjs";
 import {ImageCache} from "../../server/images.js";
 
 async function cache (maxBytes = 1e6) {

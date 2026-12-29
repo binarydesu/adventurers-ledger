@@ -2,7 +2,7 @@
 // Run: npm run build:static && npm run test:static
 import fs from "node:fs/promises";
 import {test, expect} from "@playwright/test";
-import {play2014} from "../rules-2014.mjs";
+import {play2014} from "../helpers/rules-2014.mjs";
 
 test.describe.configure({mode: "serial"});
 

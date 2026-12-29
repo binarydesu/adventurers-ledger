@@ -2,7 +2,7 @@
 // player at the table gets nothing of them until the DM shows a result.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {FakeNet, fails, keyOf, makeApp, rawClient, table, until} from "../table-pair.mjs";
+import {FakeNet, fails, keyOf, makeApp, rawClient, table, until} from "../helpers/table-pair.mjs";
 import {DM_TABLE_LIMITS} from "../../shared/dm-tables.js";
 
 const URL = "/api/roll-tables";

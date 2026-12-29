@@ -1,7 +1,7 @@
 // The free uses of granted spells: one counter for each origin of a spell, and one for a list that shares its uses.
 import {before, test} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {buildCounters, freeUseCounters} from "../../shared/engine/counters.js";
 import {applyCast, castChoices} from "../../shared/engine/casting.js";
 import {evaluate} from "../../shared/engine/evaluate.js";

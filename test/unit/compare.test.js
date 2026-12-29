@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {compareRows, partsOf} from "../../client/src/lib/compare.js";
 import {picturesFor} from "../../client/src/lib/pictures.js";
 

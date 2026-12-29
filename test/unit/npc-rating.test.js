@@ -1,12 +1,12 @@
 // A target challenge rating for an NPC: the averages of the monsters, the new values, and the texts that stay.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
-import {averageAt, applyRating, ratingChanges, scaleDice} from "../../shared/npc-rating.js";
-import {saveDcs, textsWithNumbers} from "../../shared/npc-numbers.js";
-import {emptyNpc, npcFromStat, npcStat, parseNpc} from "../../shared/npc.js";
-import {averageHp} from "../../shared/npc-values.js";
-import {average} from "../../shared/npc-attack.js";
+import {fixtureIndex} from "../helpers/helpers.mjs";
+import {averageAt, applyRating, ratingChanges, scaleDice} from "../../shared/npc/npc-rating.js";
+import {saveDcs, textsWithNumbers} from "../../shared/npc/npc-numbers.js";
+import {emptyNpc, npcFromStat, npcStat, parseNpc} from "../../shared/npc/npc.js";
+import {averageHp} from "../../shared/npc/npc-values.js";
+import {average} from "../../shared/npc/npc-attack.js";
 import {parseDice} from "../../shared/dice.js";
 import {monsterAverages} from "../../server/data/monster-averages.js";
 import {npcForm, npcOf} from "../../client/src/lib/npc-form.js";

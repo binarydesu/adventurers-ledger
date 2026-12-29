@@ -2,7 +2,7 @@
 // the tests have the names of the list, but their texts are made up.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {SPELL_EFFECTS} from "../../shared/engine/curated.js";
 import {adjustRoll, isRollTarget, shownEffects} from "../../shared/engine/roll-mods.js";

@@ -2,15 +2,15 @@
 // saves.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {adjustRoll} from "../../shared/engine/roll-mods.js";
 import {applyDeathSave, hitWhileDown, resistedDamage} from "../../shared/engine/damage.js";
 import {restChanges, restState} from "../../shared/engine/rest.js";
 import {criticalDice, parseDice} from "../../shared/dice.js";
 import {parseHpText} from "../../client/src/lib/hp-input.js";
-import {exportFoundryActor} from "../../shared/foundry.js";
-import {importFoundryActor} from "../../shared/foundry-import.js";
+import {exportFoundryActor} from "../../shared/foundry/export.js";
+import {importFoundryActor} from "../../shared/foundry/import.js";
 import {newCharacter, newState, pruneState, validateCharacter} from "../../shared/character.js";
 
 let idx;

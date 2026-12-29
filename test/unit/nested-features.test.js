@@ -1,7 +1,7 @@
 // Features of a subclass that stand behind more than one reference: a feature names another one, and that names more.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";
 import {createIndex} from "../../shared/engine/data-index.js";

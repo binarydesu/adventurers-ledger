@@ -4,8 +4,8 @@ import {useApp} from "../lib/app.jsx";
 import {usePageLoad} from "../lib/page-load.js";
 import {useT} from "../i18n/index.js";
 import {DataBuilding, PageWait} from "../components/ui.jsx";
-import {HomebrewBrowser} from "../components/HomebrewBrowser.jsx";
-import {HomebrewList} from "../components/HomebrewList.jsx";
+import {HomebrewBrowser} from "../components/sources/HomebrewBrowser.jsx";
+import {HomebrewList} from "../components/sources/HomebrewList.jsx";
 import {HOMEBREW_REPO} from "../lib/public-repos.js";
 
 const MAX_BYTES = 8 * 1024 * 1024;

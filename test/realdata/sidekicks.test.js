@@ -5,9 +5,9 @@ import assert from "node:assert/strict";
 import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
 import {createIndex} from "../../shared/engine/data-index.js";
-import {missingSpells} from "../../shared/sidekick-data.js";
-import {npcFromStat, npcStat} from "../../shared/npc.js";
-import {levelPlan, recommendedSpells, sidekickClass, sidekickClasses, takeBack, takeSteps} from "../../shared/sidekick.js";
+import {missingSpells} from "../../shared/npc/sidekick-data.js";
+import {npcFromStat, npcStat} from "../../shared/npc/npc.js";
+import {levelPlan, recommendedSpells, sidekickClass, sidekickClasses, takeBack, takeSteps} from "../../shared/npc/sidekick.js";
 
 const dir = process.env.FIVETOOLS_DIR;
 const opts = {skip: dir ? false : "FIVETOOLS_DIR is not set"};

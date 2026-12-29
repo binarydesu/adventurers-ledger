@@ -1,7 +1,7 @@
 // The additional abilities of a variant of the rules: Honor and Sanity.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex, seededRand} from "../helpers.mjs";
+import {fixtureIndex, seededRand} from "../helpers/helpers.mjs";
 import {makeFieldsPdf} from "../fixtures/make-form-pdf.mjs";
 import {newCharacter, validateCharacter, validateState, validateSummary} from "../../shared/character.js";
 import {applyFields, diffFields, isStateField} from "../../shared/character-fields.js";
@@ -11,10 +11,10 @@ import {abilitiesOf, moreAbilities} from "../../shared/engine/more-abilities.js"
 import {placeScores} from "../../shared/engine/randomize.js";
 import {randomCharacter} from "../../shared/engine/random-character.js";
 import {restState} from "../../shared/engine/rest.js";
-import {exportFoundryActor, FOUNDRY_FLAG} from "../../shared/foundry.js";
-import {importFoundryActor} from "../../shared/foundry-import.js";
-import {readPdfForm} from "../../shared/pdf-form.js";
-import {FIELDS, officialSheetValues, templateFields} from "../../shared/sheet-template.js";
+import {exportFoundryActor, FOUNDRY_FLAG} from "../../shared/foundry/export.js";
+import {importFoundryActor} from "../../shared/foundry/import.js";
+import {readPdfForm} from "../../shared/pdf/pdf-form.js";
+import {FIELDS, officialSheetValues, templateFields} from "../../shared/pdf/sheet-template.js";
 import {t} from "../../client/src/i18n/index.js";
 
 let idx;

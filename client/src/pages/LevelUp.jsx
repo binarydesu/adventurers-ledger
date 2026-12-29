@@ -8,7 +8,7 @@ import {useCharacter} from "../lib/character.js";
 import {PageWait, DieIcon} from "../components/ui.jsx";
 import {spellLevelLabel} from "../lib/format.js";
 import {Entries} from "../components/Entries.jsx";
-import {ChoiceList} from "../components/Choices.jsx";
+import {ChoiceList} from "../components/builder/Choices.jsx";
 import {availableOptions} from "@shared/engine/randomize.js";
 import {answer, openByAge} from "@shared/engine/decisions.js";
 import {levelChanges, levelSwaps, swapped} from "@shared/engine/level-changes.js";
@@ -18,7 +18,7 @@ import {classKey} from "@shared/engine/data-index.js";
 import {multiclassRequirement, meetsRequirement, requirementText} from "@shared/engine/multiclass.js";
 import {hasPlan, planOf, takePlan, tidyPlan} from "@shared/engine/plan.js";
 import {displayName, fmtMod} from "@shared/util.js";
-import {XpLine} from "../components/Levels.jsx";
+import {XpLine} from "../components/party/Levels.jsx";
 import {cryptoRandInt} from "@shared/dice.js";
 
 /** A decision belongs to a set of decisions if it is in it, or follows from one that is in it. */

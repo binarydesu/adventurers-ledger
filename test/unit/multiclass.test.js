@@ -1,7 +1,7 @@
 // Ability prerequisites for multiclassing: the older data field and the primary ability of 2024 classes.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {multiclassRequirement, meetsRequirement, requirementText} from "../../shared/engine/multiclass.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";

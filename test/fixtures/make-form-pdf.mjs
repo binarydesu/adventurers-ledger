@@ -1,4 +1,4 @@
-// Builds a small synthetic PDF form for the tests of shared/pdf-form.js. It has two pages and these fields:
+// Builds a small synthetic PDF form for the tests of shared/pdf/pdf-form.js. It has two pages and these fields:
 // "name" (one line, centred, at most 20 characters), "notes" (many lines), "Check Box1" (a check box) and
 // "group.child" (a widget below a parent field, on page 2, in an indirect annotation list).
 // With `compressed: true` the objects sit in an object stream and the file has an xref stream with a PNG

@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import {MAX_CHARACTERS} from "../../server/character-limit.js";
 import {MemoryDb} from "../../client/src/backend/static/db.js";
-import {FakeNet, makeApp} from "../table-pair.mjs";
+import {FakeNet, makeApp} from "../helpers/table-pair.mjs";
 import {BIG, FetchLoader, monsterSources} from "../../client/src/backend/static/fetch-loader.js";
 import {ApiError} from "../../client/src/lib/api-error.js";
 import {SaveQueue} from "../../client/src/lib/save-queue.js";

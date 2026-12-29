@@ -1,13 +1,13 @@
 // The resistances and immunities on the official sheet, and long proficiencies in the PDF of the app.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {makeFieldsPdf} from "../fixtures/make-form-pdf.mjs";
-import {fighter} from "../sheet-characters.mjs";
+import {fighter} from "../helpers/sheet-characters.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {readPdfForm} from "../../shared/pdf-form.js";
-import {FIELDS, templateFields, fillOfficialSheet, officialSheetValues} from "../../shared/sheet-template.js";
-import {buildSheetPdf} from "../../shared/sheet-pdf.js";
+import {readPdfForm} from "../../shared/pdf/pdf-form.js";
+import {FIELDS, templateFields, fillOfficialSheet, officialSheetValues} from "../../shared/pdf/sheet-template.js";
+import {buildSheetPdf} from "../../shared/pdf/sheet-pdf.js";
 import {t} from "../../client/src/i18n/index.js";
 
 let idx;

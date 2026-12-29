@@ -13,7 +13,7 @@ import {cleanLine} from "../../../../shared/text-rules.js";
 import {withoutPrivate} from "../../../../shared/character-fields.js";
 import {EMPTY_INITIATIVE} from "../../../../shared/initiative.js";
 import {newTreasury} from "../../../../shared/treasury.js";
-import {withoutPlayers} from "../../../../shared/sidekick-share.js";
+import {withoutPlayers} from "../../../../shared/npc/sidekick-share.js";
 import {DM_DOCS} from "../../../../shared/dm-docs.js";
 import {ApiError} from "../../lib/api-error.js";
 import {addCounts} from "./counts.js";

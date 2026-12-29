@@ -1,7 +1,7 @@
 // A Mode: what the player picks for a feature during play, such as an armor model. See shared/engine/modes.js.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {modeCharacter, modeData, modeOf} from "../fixtures/mode-fixtures.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {modeOptions, setMode} from "../../shared/engine/modes.js";
@@ -9,8 +9,8 @@ import {createIndex} from "../../shared/engine/data-index.js";
 import {replaceState, restState, samePlayState} from "../../shared/engine/rest.js";
 import {newCharacter, newState, pruneState, validateCharacter, validateState} from "../../shared/character.js";
 import {applyFields, diffFields, mergeChanges} from "../../shared/character-fields.js";
-import {exportFoundryActor} from "../../shared/foundry.js";
-import {importFoundryActor} from "../../shared/foundry-import.js";
+import {exportFoundryActor} from "../../shared/foundry/export.js";
+import {importFoundryActor} from "../../shared/foundry/import.js";
 
 const ID = modeOf("HB");
 const FORMS = ["refs", "blocks"];

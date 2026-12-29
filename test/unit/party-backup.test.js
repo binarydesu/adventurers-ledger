@@ -2,7 +2,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {MAX_PARTIES} from "../../client/src/backend/static/ledger.js";
-import {FakeNet, create, fails, keyOf, load, makeApp, table, until} from "../table-pair.mjs";
+import {FakeNet, create, fails, keyOf, load, makeApp, table, until} from "../helpers/table-pair.mjs";
 
 const save = app => app.api("GET", "/api/local/backup");
 const restore = (app, file) => app.api("POST", "/api/local/restore", file);

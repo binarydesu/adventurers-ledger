@@ -25,7 +25,7 @@ import {registerLoot} from "./loot.js";
 import {registerEncounters} from "./encounters.js";
 import {registerNpcs} from "./npcs.js";
 import {endShares, registerSidekicks, sidekicksIn} from "./sidekicks.js";
-import {dmCard, withoutPlayers} from "../shared/sidekick-share.js";
+import {dmCard, withoutPlayers} from "../shared/npc/sidekick-share.js";
 import {MIN_REGISTRATION_CODE, isLine} from "../shared/text-rules.js";
 import {moveToTrash, registerTrash} from "./trash.js";
 import {INVITE_RE, PARTY_CONTENT, inviteCode} from "./backup-party.js";

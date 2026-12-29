@@ -1,6 +1,6 @@
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {walletCp, pay, receive, priceOf, formatCp, buy, giveBack, forSale} from "../../shared/engine/shop.js";
 import {replaceStartingEquipment} from "../../shared/engine/equipment.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";

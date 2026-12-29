@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
 import {createIndex} from "../../shared/engine/data-index.js";
-import {ATTACK_LISTS, NPC_LISTS, npcFromStat, npcStat} from "../../shared/npc.js";
-import {readAttack, writeAttack} from "../../shared/npc-attack.js";
+import {ATTACK_LISTS, NPC_LISTS, npcFromStat, npcStat} from "../../shared/npc/npc.js";
+import {readAttack, writeAttack} from "../../shared/npc/npc-attack.js";
 import {stripTags} from "../../shared/util.js";
 
 const dir = process.env.FIVETOOLS_DIR;

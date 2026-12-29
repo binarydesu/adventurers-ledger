@@ -2,8 +2,8 @@
 // at the table gets nothing of them.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {FakeNet, fails, keyOf, makeApp, rawClient, table} from "../table-pair.mjs";
-import {NPC_LIMITS} from "../../shared/npc.js";
+import {FakeNet, fails, keyOf, makeApp, rawClient, table} from "../helpers/table-pair.mjs";
+import {NPC_LIMITS} from "../../shared/npc/npc.js";
 
 const save = app => app.api("GET", "/api/local/backup");
 const restore = (app, file) => app.api("POST", "/api/local/restore", file);

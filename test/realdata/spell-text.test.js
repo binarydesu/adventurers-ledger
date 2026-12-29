@@ -7,8 +7,8 @@ import {buildCompendium} from "../../server/data/compendium.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";
-import {buildSheetPdf} from "../../shared/sheet-pdf.js";
-import {officialSheetValues} from "../../shared/sheet-template.js";
+import {buildSheetPdf} from "../../shared/pdf/sheet-pdf.js";
+import {officialSheetValues} from "../../shared/pdf/sheet-template.js";
 import {spellDuration, spellRange, spellRangeShort} from "../../shared/spell-text.js";
 
 const dir = process.env.FIVETOOLS_DIR;

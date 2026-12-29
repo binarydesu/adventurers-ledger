@@ -10,7 +10,7 @@ import {buildCompendium} from "../../server/data/compendium.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";
-import {spellsAboveSlots} from "../spell-slots.mjs";
+import {spellsAboveSlots} from "../helpers/spell-slots.mjs";
 
 const dir = process.env.FIVETOOLS_DIR;
 const opts = {skip: dir ? false : "FIVETOOLS_DIR is not set"};

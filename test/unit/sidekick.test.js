@@ -2,10 +2,10 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createIndex} from "../../shared/engine/data-index.js";
-import {emptyNpc, npcStat, parseNpc} from "../../shared/npc.js";
-import {averageLevel, changedValues, isTooStrong, levelBehind, levelPlan, sidekickClass, sidekickClasses, takeBack, takeSteps} from "../../shared/sidekick.js";
+import {emptyNpc, npcStat, parseNpc} from "../../shared/npc/npc.js";
+import {averageLevel, changedValues, isTooStrong, levelBehind, levelPlan, sidekickClass, sidekickClasses, takeBack, takeSteps} from "../../shared/npc/sidekick.js";
 import {ValidationError} from "../../shared/character.js";
-import {textsWithNumbers} from "../../shared/npc-numbers.js";
+import {textsWithNumbers} from "../../shared/npc/npc-numbers.js";
 import {sidekickData, sidekickKey} from "../fixtures/sidekick-fixtures.mjs";
 
 const data = sidekickData("TSK");

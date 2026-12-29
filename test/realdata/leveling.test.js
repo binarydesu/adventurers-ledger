@@ -10,7 +10,7 @@ import {evaluate} from "../../shared/engine/evaluate.js";
 import {atLevel, planAnswers, planClass, takePlan} from "../../shared/engine/plan.js";
 import {areSteps} from "../../shared/leveling.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
-import {seededRand} from "../helpers.mjs";
+import {seededRand} from "../helpers/helpers.mjs";
 
 const dir = process.env.FIVETOOLS_DIR;
 const opts = {skip: dir ? false : "FIVETOOLS_DIR is not set"};

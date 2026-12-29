@@ -3,7 +3,7 @@ import {test, before, after} from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import path from "node:path";
-import {tempDir} from "../helpers.mjs";
+import {tempDir} from "../helpers/helpers.mjs";
 import {writeFixtures} from "../fixtures/make-fixtures.mjs";
 import {loadConfig} from "../../server/config.js";
 import {createServer} from "../../server/index.js";

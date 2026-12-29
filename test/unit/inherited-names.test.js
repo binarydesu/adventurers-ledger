@@ -2,7 +2,7 @@
 // class, a size or a kind of damage. The lookup tables of the rules must not find anything for it.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {buildCounters} from "../../shared/engine/counters.js";
 import {assignArray, classAbilityPriority} from "../../shared/engine/randomize.js";
 import {damageTypeName} from "../../shared/engine/items.js";

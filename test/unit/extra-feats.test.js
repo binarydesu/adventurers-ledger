@@ -1,7 +1,7 @@
 // Feats that come after the optional features: from the DM, and from an optional feature. Their Pools count too.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {newCharacter} from "../../shared/character.js";

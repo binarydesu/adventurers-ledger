@@ -1,11 +1,11 @@
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";
 import {fmtMod} from "../../shared/util.js";
-import {createPdf, winAnsi, measure, wrap, pdfString, LIMITS} from "../../shared/pdf.js";
-import {buildSheetPdf, pdfFileName, SHEET_LIMITS} from "../../shared/sheet-pdf.js";
+import {createPdf, winAnsi, measure, wrap, pdfString, LIMITS} from "../../shared/pdf/pdf.js";
+import {buildSheetPdf, pdfFileName, SHEET_LIMITS} from "../../shared/pdf/sheet-pdf.js";
 import {t} from "../../client/src/i18n/index.js";
 
 let idx;

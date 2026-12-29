@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {validateNoteEntry} from "../../shared/character.js";
 import {parseClockFields} from "../../shared/clocks.js";
 import {parseEncounter} from "../../shared/encounter-plan.js";
-import {parseNpc} from "../../shared/npc.js";
+import {parseNpc} from "../../shared/npc/npc.js";
 import {cleanLine} from "../../shared/text-rules.js";
 import {parseName} from "../../shared/treasury.js";
 

@@ -1,6 +1,6 @@
-// The pages of the hosted edition on a phone. See test/phone-pages.mjs.
+// The pages of the hosted edition on a phone. See test/helpers/phone-pages.mjs.
 import {test, expect} from "@playwright/test";
-import {BREW, LONG, WIDTHS, json, openPhone, walkDialogs, walkPages} from "../phone-pages.mjs";
+import {BREW, LONG, WIDTHS, json, openPhone, walkDialogs, walkPages} from "../helpers/phone-pages.mjs";
 
 const PAGE = "./";
 const DATA = `http://127.0.0.1:${Number(process.env.E2E_PORT || 8096) + 1}/5etools/`;

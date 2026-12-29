@@ -5,7 +5,7 @@ import path from "node:path";
 import {test as base, expect} from "@playwright/test";
 import {writeZip} from "../../scripts/zip.mjs";
 import {fixtureFiles} from "../fixtures/make-fixtures.mjs";
-import {onlyChromium} from "../phone-pages.mjs";
+import {onlyChromium} from "../helpers/phone-pages.mjs";
 import {startVersions} from "./versions.mjs";
 
 const test = base.extend({

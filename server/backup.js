@@ -27,7 +27,7 @@ import {POLICY_KINDS, SOURCE_ID_RE} from "../shared/engine/sources.js";
 import {turnWithout} from "../shared/initiative.js";
 import {ROLL_TEXT_MAX} from "../shared/roll-table.js";
 import {DM_DOCS} from "../shared/dm-docs.js";
-import {EVERYBODY} from "../shared/sidekick-share.js";
+import {EVERYBODY} from "../shared/npc/sidekick-share.js";
 import {readRollResult} from "../shared/dice.js";
 import {endShares, followNpc, sidekicksIn, travels} from "./sidekicks.js";
 

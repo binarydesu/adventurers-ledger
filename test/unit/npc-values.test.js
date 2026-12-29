@@ -2,8 +2,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {buildMonsterStat} from "../../shared/monster-stat.js";
-import {emptyNpc, npcFromStat, npcStat, parseNpc} from "../../shared/npc.js";
-import {averageHp, computedValue, hitDice, hitDiceCount} from "../../shared/npc-values.js";
+import {emptyNpc, npcFromStat, npcStat, parseNpc} from "../../shared/npc/npc.js";
+import {averageHp, computedValue, hitDice, hitDiceCount} from "../../shared/npc/npc-values.js";
 
 const change = (npc, part) => parseNpc({...npc, ...part});
 const guard = change(emptyNpc("2014"), {

@@ -7,7 +7,7 @@ import {HttpError} from "../../server/http.js";
 import {Channel, fingerprintsOf, greetHost, randomCode} from "../../client/src/backend/static/channel.js";
 import {hmac, sha256} from "../../client/src/backend/static/sha256.js";
 import {parseInvite} from "../../client/src/backend/static/tables.js";
-import {FakeNet, change, create, fails, load, makeApp, olderTable, table, until} from "../table-pair.mjs";
+import {FakeNet, change, create, fails, load, makeApp, olderTable, table, until} from "../helpers/table-pair.mjs";
 
 test("SHA-256 and HMAC agree with Node", () => {
 	for (const text of ["", "abc", "ä€😀", "x".repeat(55), "x".repeat(56), "x".repeat(64), "x".repeat(1000)]) {

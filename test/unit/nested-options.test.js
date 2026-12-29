@@ -1,7 +1,7 @@
 // Pools that an optional feature opens. Each one belongs to its feature, not to the place of the feature in a list.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {answer, pick} from "../../shared/engine/decisions.js";

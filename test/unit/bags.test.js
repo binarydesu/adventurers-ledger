@@ -1,14 +1,14 @@
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {moveEntry, removeEntries, setBagMark, isBag, isContainerItem, canMoveEntry, bagWeightLimit} from "../../shared/engine/bags.js";
 import {giveBack} from "../../shared/engine/shop.js";
 import {replaceStartingEquipment} from "../../shared/engine/equipment.js";
 import {creditEntry} from "../../shared/treasury.js";
-import {exportFoundryActor} from "../../shared/foundry.js";
-import {importFoundryActor} from "../../shared/foundry-import.js";
+import {exportFoundryActor} from "../../shared/foundry/export.js";
+import {importFoundryActor} from "../../shared/foundry/import.js";
 
 let idx;
 before(async () => {

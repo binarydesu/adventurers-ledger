@@ -11,7 +11,7 @@
 // takes its name, hit points and armor class from its card for each answer, so nobody changes them in this list.
 // An NPC can have `playersName`, the name for the players. They see `name` when it also has `revealed` (npc-names.js).
 
-import {baseName, shownTo} from "./npc-names.js";
+import {baseName, shownTo} from "./npc/npc-names.js";
 
 export const EMPTY_INITIATIVE = {round: 1, turn: 0, started: false, combatants: []};
 export const MAX_COMBATANTS = 60;

@@ -2,7 +2,7 @@
 // the level groups of the boxes and the spells that a character could prepare after a long rest.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {classFeatureId, parseClassFeatureRef} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {allowsSlots, castingTimes, grantUsage, itemSpellNumbers, parseAttachedSpells, prepareRule, sheetSpells, spellBoxes, preparableSpells} from "../../shared/engine/spell-list.js";

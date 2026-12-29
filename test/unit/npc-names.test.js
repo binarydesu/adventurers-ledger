@@ -1,9 +1,9 @@
 // The name of an NPC for the players: in the dice log, in the address of a picture and in the initiative.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {baseName, maskName, shownTo, tellsName} from "../../shared/npc-names.js";
+import {baseName, maskName, shownTo, tellsName} from "../../shared/npc/npc-names.js";
 import {addCombatants, endFight, fightReport, newMonsters, npcFields, removeCombatant, startFight, waves} from "../../shared/initiative.js";
-import {npcMonster, npcStat, parseNpc} from "../../shared/npc.js";
+import {npcMonster, npcStat, parseNpc} from "../../shared/npc/npc.js";
 import {npcForm, npcOf} from "../../client/src/lib/npc-form.js";
 
 let n = 0;

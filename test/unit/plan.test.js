@@ -1,7 +1,7 @@
 // The plan for later levels: the character always comes first, and planned answers go into it at the level-up.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex, seededRand} from "../helpers.mjs";
+import {fixtureIndex, seededRand} from "../helpers/helpers.mjs";
 import {answer, fill, open} from "../../shared/engine/decisions.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {atLevel, broughtBy, hasPlan, planAnswers, planClass, plannedLevel, takePlan} from "../../shared/engine/plan.js";

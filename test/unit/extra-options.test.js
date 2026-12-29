@@ -1,7 +1,7 @@
 // Optional features from the part "From your DM". They open their own Pool and their feat choice, like the options of a class.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {checkData} from "../../shared/engine/data-check.js";

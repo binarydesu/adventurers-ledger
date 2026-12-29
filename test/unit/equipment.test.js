@@ -1,6 +1,6 @@
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {equipmentTypeOptions} from "../../shared/engine/items.js";
 import {humanizeEquipmentType, applyStartingEquipment, equipmentLines, grantChoices, repairItemRefs, toolPicks} from "../../shared/engine/equipment.js";
 import {evaluate} from "../../shared/engine/evaluate.js";

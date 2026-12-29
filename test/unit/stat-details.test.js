@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {stripTags} from "../../shared/util.js";
 import {monsterAttacks} from "../../shared/engine/companions.js";
 import {buildMonsterStat, copyStat} from "../../shared/monster-stat.js";
-import {defenseList, npcFromStat, npcStat} from "../../shared/npc.js";
+import {defenseList, npcFromStat, npcStat} from "../../shared/npc/npc.js";
 import {readRollTable} from "../../shared/roll-table.js";
 
 const monster = fields => buildMonsterStat({name: "Mock Thing", source: "HB", ...fields}, "mock thing|hb");

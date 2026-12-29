@@ -1,6 +1,6 @@
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {newCharacter, validateCharacter, ValidationError} from "../../shared/character.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {scrollLevel, scrollNumbers, scrollSpells, setScrollSpell, copyCost, readScroll, copyScroll} from "../../shared/engine/scrolls.js";
@@ -8,8 +8,8 @@ import {moveEntry} from "../../shared/engine/bags.js";
 import {buy} from "../../shared/engine/shop.js";
 import {parseNewItem, applyItemPatch, creditEntry, takeEntry, newTreasury} from "../../shared/treasury.js";
 import {parseDrop, releaseFromDrop} from "../../shared/loot.js";
-import {exportFoundryActor} from "../../shared/foundry.js";
-import {importFoundryActor} from "../../shared/foundry-import.js";
+import {exportFoundryActor} from "../../shared/foundry/export.js";
+import {importFoundryActor} from "../../shared/foundry/import.js";
 
 let idx;
 before(async () => {

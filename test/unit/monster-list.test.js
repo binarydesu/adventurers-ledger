@@ -2,7 +2,7 @@
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import zlib from "node:zlib";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {wildShapeInfo, formProblems} from "../../shared/engine/companions.js";
 import {newCharacter} from "../../shared/character.js";

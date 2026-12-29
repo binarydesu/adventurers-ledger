@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {buildCompendium} from "../../server/data/compendium.js";
 import {DataLoader} from "../../server/data/loader.js";
 import {createIndex} from "../../shared/engine/data-index.js";

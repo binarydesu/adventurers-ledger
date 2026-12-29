@@ -1,9 +1,9 @@
 // The NPCs of a DM: a full copy of a monster, and the check of every field.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {buildMonsterStat, STAT_LIMITS} from "../../shared/monster-stat.js";
-import {NPC_LIMITS, armorList, commaParts, defenseList, npcFromStat, npcStat, parseNpc} from "../../shared/npc.js";
+import {NPC_LIMITS, armorList, commaParts, defenseList, npcFromStat, npcStat, parseNpc} from "../../shared/npc/npc.js";
 import {ValidationError} from "../../shared/character.js";
 
 const {res} = await fixtureIndex();

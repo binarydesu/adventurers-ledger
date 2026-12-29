@@ -1,6 +1,6 @@
-// The pages of the static edition on a phone, inside the page of the site. See test/phone-pages.mjs.
+// The pages of the static edition on a phone, inside the page of the site. See test/helpers/phone-pages.mjs.
 import {test, expect} from "@playwright/test";
-import {BREW, WIDTHS, openPhone, walkDialogs, walkPages} from "../phone-pages.mjs";
+import {BREW, WIDTHS, openPhone, walkDialogs, walkPages} from "../helpers/phone-pages.mjs";
 
 for (const width of WIDTHS) {
 	test(`every page on a phone of ${width} px: no text is cut off or on top of other text`, async ({browser}) => {

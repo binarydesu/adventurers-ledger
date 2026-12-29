@@ -4,10 +4,10 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
-import {applyRating, averageAt, ratingChanges} from "../../shared/npc-rating.js";
-import {average} from "../../shared/npc-attack.js";
-import {saveDcs} from "../../shared/npc-numbers.js";
-import {npcFromStat, npcStat, statRuleset} from "../../shared/npc.js";
+import {applyRating, averageAt, ratingChanges} from "../../shared/npc/npc-rating.js";
+import {average} from "../../shared/npc/npc-attack.js";
+import {saveDcs} from "../../shared/npc/npc-numbers.js";
+import {npcFromStat, npcStat, statRuleset} from "../../shared/npc/npc.js";
 import {crToPb} from "../../shared/util.js";
 import {npcForm, npcOf} from "../../client/src/lib/npc-form.js";
 

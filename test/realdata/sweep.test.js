@@ -13,7 +13,7 @@ import {fill} from "../../shared/engine/decisions.js";
 import {newCharacter} from "../../shared/character.js";
 import {entKey} from "../../shared/util.js";
 import {availableOptions} from "../../shared/engine/randomize.js";
-import {seededRand} from "../helpers.mjs";
+import {seededRand} from "../helpers/helpers.mjs";
 import en from "../../client/src/i18n/en.js";
 
 const dir = process.env.FIVETOOLS_DIR;

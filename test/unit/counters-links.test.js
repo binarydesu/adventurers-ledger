@@ -1,7 +1,7 @@
 // How spells and features find their counters: the engine names the counter of a free spell, and one search knows the names.
 import {before, test} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {countersNamed, freeUseCounters} from "../../shared/engine/counters.js";
 import {castChoices} from "../../shared/engine/casting.js";
 import {rowResources} from "../../shared/engine/actions.js";

@@ -1,10 +1,10 @@
 // Values that the engine reads from a species: natural armor from the text of a trait, and the kinds of speed.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";
-import {exportFoundryActor} from "../../shared/foundry.js";
+import {exportFoundryActor} from "../../shared/foundry/export.js";
 
 let idx;
 before(async () => { ({idx} = await fixtureIndex()); });

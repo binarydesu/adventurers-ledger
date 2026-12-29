@@ -1,8 +1,8 @@
 // Homebrew writes the spells of a subclass in many ways. Each way gives a character the same spells at the same level.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
-import {spellsAboveSlots} from "../spell-slots.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
+import {spellsAboveSlots} from "../helpers/spell-slots.mjs";
 import {newCharacter} from "../../shared/character.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 

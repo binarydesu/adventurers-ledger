@@ -1,7 +1,7 @@
 // An NPC in a fight in the editions without a server: what goes over the direct connection to a player at the table.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {keyOf, rawClient, table, until} from "../table-pair.mjs";
+import {keyOf, rawClient, table, until} from "../helpers/table-pair.mjs";
 import {newMonsters, npcFields} from "../../shared/initiative.js";
 
 const npc = {name: "Mira the Mole", note: "She is the murderer", dex: 16, ac: [15], hp: {average: 22}, action: [{name: "Secret stab", entries: ["{@damage 1d6}"]}]};

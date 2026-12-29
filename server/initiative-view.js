@@ -1,8 +1,8 @@
 // The initiative of a party as the DM or a player gets it. What the DM hides stays here. A sidekick in the list has no
 // hit points of its own: the list stores only its NPC and its place, and each answer takes the values of now from the card.
 import {isRunning} from "../shared/initiative.js";
-import {shownTo} from "../shared/npc-names.js";
-import {shownSidekick, sidekickFields} from "../shared/sidekick-share.js";
+import {shownTo} from "../shared/npc/npc-names.js";
+import {shownSidekick, sidekickFields} from "../shared/npc/sidekick-share.js";
 
 /** `sidekicks` comes from `sidekicksIn`. */
 export function initiativeViews (sidekicks) {

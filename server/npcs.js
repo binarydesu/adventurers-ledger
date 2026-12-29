@@ -5,7 +5,7 @@
 
 import {HttpError, readJson, sendJson} from "./http.js";
 import {newId} from "./store.js";
-import {NPC_LIMITS, npcStat, parseNpc} from "../shared/npc.js";
+import {NPC_LIMITS, npcStat, parseNpc} from "../shared/npc/npc.js";
 import {keepNpc} from "../shared/encounter-plan.js";
 
 /** A short row for the lists. The texts come with the single NPC. */

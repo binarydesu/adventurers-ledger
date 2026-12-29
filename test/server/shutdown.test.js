@@ -5,7 +5,7 @@ import path from "node:path";
 import net from "node:net";
 import {spawn} from "node:child_process";
 import {fileURLToPath} from "node:url";
-import {tempDir} from "../helpers.mjs";
+import {tempDir} from "../helpers/helpers.mjs";
 import {writeFixtures} from "../fixtures/make-fixtures.mjs";
 import {loadConfig} from "../../server/config.js";
 import {createServer} from "../../server/index.js";

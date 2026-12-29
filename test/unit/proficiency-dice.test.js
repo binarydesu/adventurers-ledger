@@ -1,7 +1,7 @@
 // Proficiency Dice: a die takes the place of the proficiency bonus in the rolls, and the numbers of the sheet stay.
 import {before, test} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
 import {createIndex} from "../../shared/engine/data-index.js";
@@ -13,8 +13,8 @@ import {spellBoxes} from "../../shared/engine/spell-list.js";
 import {newCharacter, validateSummary} from "../../shared/character.js";
 import {d20Expr, rollDice} from "../../shared/dice.js";
 import {fmtMod, profBonus} from "../../shared/util.js";
-import {officialSheetValues, FIELDS} from "../../shared/sheet-template.js";
-import {buildSheetPdf} from "../../shared/sheet-pdf.js";
+import {officialSheetValues, FIELDS} from "../../shared/pdf/sheet-template.js";
+import {buildSheetPdf} from "../../shared/pdf/sheet-pdf.js";
 import {t} from "../../client/src/i18n/index.js";
 
 const DICE = {sourcePolicy: {mode: "all", list: [], variants: {proficiency: "dice"}}};

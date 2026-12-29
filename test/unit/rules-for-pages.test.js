@@ -9,7 +9,7 @@ import {concentrationSave} from "../../shared/engine/concentration.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {ABILITIES, POINT_COST} from "../../shared/util.js";
 import {newCharacter} from "../../shared/character.js";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 
 test("the hit points of a level without a roll", () => {
 	assert.deepEqual([6, 8, 10, 12].map(averageHp), [4, 5, 6, 7]);

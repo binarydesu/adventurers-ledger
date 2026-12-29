@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
-import {tempDir} from "../helpers.mjs";
+import {tempDir} from "../helpers/helpers.mjs";
 import {DataLoader} from "../../server/data/loader.js";
 
 /** A site with one data file. It answers 304 when the ETag fits, and it notes what it was asked. */

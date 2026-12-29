@@ -1,14 +1,14 @@
 // More of the Foundry VTT export and import: the speeds, the initiative, the points of classes and the charges of items.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex, seededRand} from "../helpers.mjs";
+import {fixtureIndex, seededRand} from "../helpers/helpers.mjs";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {classFeatureId, createIndex, parseClassFeatureRef} from "../../shared/engine/data-index.js";
 import {randomCharacter} from "../../shared/engine/random-character.js";
-import {entriesToHtml} from "../../shared/foundry-text.js";
-import {exportFoundryActor, FOUNDRY_FLAG, FOUNDRY_LIMITS} from "../../shared/foundry.js";
-import {importFoundryActor} from "../../shared/foundry-import.js";
+import {entriesToHtml} from "../../shared/foundry/text.js";
+import {exportFoundryActor, FOUNDRY_FLAG, FOUNDRY_LIMITS} from "../../shared/foundry/export.js";
+import {importFoundryActor} from "../../shared/foundry/import.js";
 
 let idx, bundle;
 before(async () => {

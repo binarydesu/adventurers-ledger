@@ -1,5 +1,5 @@
 // The crest of a character: a coat of arms that stands in for a portrait. This file knows the parts of a crest and
-// picks them. The drawings are in client/src/components/Crest.jsx. All of them are made for this app.
+// picks them. The drawings are in client/src/components/portrait/Crest.jsx. All of them are made for this app.
 //
 // The id of the character picks every part, so two characters look different even with the same name, and a crest
 // stays the same on each device. The class picks the main figure, the species can pick what stands on the shield.

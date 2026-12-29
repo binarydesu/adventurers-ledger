@@ -12,7 +12,7 @@ import {availableOptions} from "../../shared/engine/randomize.js";
 import {randomCharacter} from "../../shared/engine/random-character.js";
 import {open} from "../../shared/engine/decisions.js";
 import {validateCharacter} from "../../shared/character.js";
-import {seededRand} from "../helpers.mjs";
+import {seededRand} from "../helpers/helpers.mjs";
 
 const dir = process.env.FIVETOOLS_DIR;
 const opts = {skip: dir ? false : "FIVETOOLS_DIR is not set"};

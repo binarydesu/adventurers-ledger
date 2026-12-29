@@ -12,7 +12,7 @@ import {EntityPopover} from "./components/EntityView.jsx";
 import {LoginPage, SetupPage, ForcePasswordPage} from "./pages/Auth.jsx";
 import {RosterPage} from "./pages/Roster.jsx";
 import {NewCharacterPage} from "./pages/NewCharacter.jsx";
-import {MoreMenu} from "./components/SheetTop.jsx";
+import {MoreMenu} from "./components/sheet/SheetTop.jsx";
 import {usePhone} from "./lib/narrow.js";
 import {BuilderPage} from "./pages/Builder.jsx";
 import {SheetPage} from "./pages/Sheet.jsx";

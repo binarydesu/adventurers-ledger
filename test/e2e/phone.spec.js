@@ -1,8 +1,8 @@
-// The pages of the server edition on a phone. See test/phone-pages.mjs. It runs after flows.spec.js on the same server, and
+// The pages of the server edition on a phone. See test/helpers/phone-pages.mjs. It runs after flows.spec.js on the same server, and
 // it also runs alone.
 import {test, expect} from "@playwright/test";
 import {newCharacter} from "../../shared/character.js";
-import {BREW, LONG, WIDTHS, openPhone, walkDialogs, walkOffline, walkPages} from "../phone-pages.mjs";
+import {BREW, LONG, WIDTHS, openPhone, walkDialogs, walkOffline, walkPages} from "../helpers/phone-pages.mjs";
 
 const headers = {"X-Requested-With": "ledger"};
 const account = {username: "gamemaster", password: "correct horse battery staple"};

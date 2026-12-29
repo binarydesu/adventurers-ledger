@@ -1,7 +1,7 @@
 // The step of the builder where a Decision stands, also behind a feat or an option of a feat.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {isExtra, stepOf} from "../../client/src/lib/builder-steps.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {createIndex} from "../../shared/engine/data-index.js";

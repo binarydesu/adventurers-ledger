@@ -1,7 +1,7 @@
 // Subclass features at levels where the class has no place for them. Homebrew has them, the official data does not.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {openByAge} from "../../shared/engine/decisions.js";

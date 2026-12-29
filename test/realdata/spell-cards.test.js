@@ -6,7 +6,7 @@ import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {blocksText, spellBlocks, splitCards} from "../../client/src/lib/spell-cards.js";
-import {wordsOfEntries, wordsOfText} from "../spell-words.mjs";
+import {wordsOfEntries, wordsOfText} from "../helpers/spell-words.mjs";
 
 const dir = process.env.FIVETOOLS_DIR;
 

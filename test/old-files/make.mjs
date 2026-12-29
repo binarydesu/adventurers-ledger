@@ -36,8 +36,10 @@ const code = path.join(temp, "code");
 await fs.mkdir(code);
 execFileSync("tar", ["-x", "-C", code], {input: execFileSync("git", ["archive", tag], {cwd: path.join(here, "../.."), maxBuffer: 1 << 28})});
 const load = file => import(pathToFileURL(path.join(code, file)).href);
+/** The helpers of the tests were beside their folder until 0.10.1. */
+const loadHelper = async name => load(await fs.stat(path.join(code, "test/helpers")).catch(() => null) ? `test/helpers/${name}` : `test/${name}`);
 
-const {fixtureIndex} = await load("test/helpers.mjs");
+const {fixtureIndex} = await loadHelper("helpers.mjs");
 const {newCharacter, newState, validateCharacter} = await load("shared/character.js");
 const {evaluate} = await load("shared/engine/evaluate.js");
 const {computeSummary} = await load("client/src/lib/summary.js");
@@ -182,7 +184,7 @@ async function fillParty (api, id, memberOfOthers = null) {
 // The editions without a server
 
 async function allToAFile () {
-	const {FakeNet, makeApp} = await load("test/table-pair.mjs");
+	const {FakeNet, makeApp} = await loadHelper("table-pair.mjs");
 	const app = makeApp(new FakeNet());
 	await app.api("PUT", "/api/local/name", {name: "The old DM"});
 	for (const character of characters) await app.api("POST", "/api/characters", body(character));

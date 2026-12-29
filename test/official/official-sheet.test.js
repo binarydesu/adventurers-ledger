@@ -5,12 +5,12 @@
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
-import {fixtureIndex} from "../helpers.mjs";
-import {fighter, wizard} from "../sheet-characters.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
+import {fighter, wizard} from "../helpers/sheet-characters.mjs";
 import {safeFetch} from "../../server/data/net-guard.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {readPdfForm} from "../../shared/pdf-form.js";
-import {OFFICIAL_SHEET_URL, sheetProblems, officialSheetValues, fillOfficialSheet} from "../../shared/sheet-template.js";
+import {readPdfForm} from "../../shared/pdf/pdf-form.js";
+import {OFFICIAL_SHEET_URL, sheetProblems, officialSheetValues, fillOfficialSheet} from "../../shared/pdf/sheet-template.js";
 import {t} from "../../client/src/i18n/index.js";
 
 let idx;

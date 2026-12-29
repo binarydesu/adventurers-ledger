@@ -1,12 +1,12 @@
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {makeFieldsPdf} from "../fixtures/make-form-pdf.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {fighter, wizard} from "../sheet-characters.mjs";
+import {fighter, wizard} from "../helpers/sheet-characters.mjs";
 import {fmtMod, ABILITIES} from "../../shared/util.js";
-import {readPdfForm} from "../../shared/pdf-form.js";
-import {FIELDS, EDITIONS, templateFields, isOfficialSheet, officialSheetValues, fillOfficialSheet} from "../../shared/sheet-template.js";
+import {readPdfForm} from "../../shared/pdf/pdf-form.js";
+import {FIELDS, EDITIONS, templateFields, isOfficialSheet, officialSheetValues, fillOfficialSheet} from "../../shared/pdf/sheet-template.js";
 import {t} from "../../client/src/i18n/index.js";
 
 let idx;

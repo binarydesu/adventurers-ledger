@@ -2,7 +2,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {blocksText, pagesOf, runsOf, runsText, spellBlocks, splitCards} from "../../client/src/lib/spell-cards.js";
-import {wordsOfEntries, wordsOfText} from "../spell-words.mjs";
+import {wordsOfEntries, wordsOfText} from "../helpers/spell-words.mjs";
 
 const long = n => Array.from({length: n}, (_, i) => `word${i}`).join(" ");
 /** Every kind of entry that a spell can have. Homebrew can have them in any order. */

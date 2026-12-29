@@ -1,16 +1,16 @@
 // End-to-end flows in a real browser against synthetic data. Run: npm run build && npm run test:e2e
 import fs from "node:fs/promises";
 import {test, expect} from "@playwright/test";
-import {play2014} from "../rules-2014.mjs";
+import {play2014} from "../helpers/rules-2014.mjs";
 import {newCharacter, newState} from "../../shared/character.js";
 import {makeFieldsPdf} from "../fixtures/make-form-pdf.mjs";
 import {modeCharacter, modeData} from "../fixtures/mode-fixtures.mjs";
 import {casterData, sidekickData} from "../fixtures/sidekick-fixtures.mjs";
-import {FIELDS, templateFields} from "../../shared/sheet-template.js";
-import {readPdfForm} from "../../shared/pdf-form.js";
+import {FIELDS, templateFields} from "../../shared/pdf/sheet-template.js";
+import {readPdfForm} from "../../shared/pdf/pdf-form.js";
 import {longSpell} from "../fixtures/spell-fixtures.mjs";
-import {wordsOfEntries, wordsOfText} from "../spell-words.mjs";
-import {openPhone} from "../phone-pages.mjs";
+import {wordsOfEntries, wordsOfText} from "../helpers/spell-words.mjs";
+import {openPhone} from "../helpers/phone-pages.mjs";
 
 test.describe.configure({mode: "serial"});
 

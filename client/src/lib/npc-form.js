@@ -1,11 +1,11 @@
 // The form of an NPC: every field is a text, as the DM types it. A field that the DM leaves alone keeps the stored value
 // as it is, so a copy of a monster loses nothing. `npcOf` gives the NPC and the errors at the fields. The messages are the
 // ones of the server, because both use the same check. A value that the app computes is in `own` only when the DM has
-// overwritten it (shared/npc-values.js). `computedTexts` gives the text of the other ones.
+// overwritten it (shared/npc/npc-values.js). `computedTexts` gives the text of the other ones.
 import {MOVES, SIZE_NAMES} from "../../../shared/monster-stat.js";
-import {DEFENSES, NPC_LISTS, armorList, checkHitDice, commaParts, defenseList, entriesOf, npcEntry, npcStat, parseNpc, typeOf, wordList} from "../../../shared/npc.js";
-import {entriesToText, textToEntries} from "../../../shared/npc-text.js";
-import {canCompute, computedValue, hitDiceCount, valueKeys, valueOf} from "../../../shared/npc-values.js";
+import {DEFENSES, NPC_LISTS, armorList, checkHitDice, commaParts, defenseList, entriesOf, npcEntry, npcStat, parseNpc, typeOf, wordList} from "../../../shared/npc/npc.js";
+import {entriesToText, textToEntries} from "../../../shared/npc/npc-text.js";
+import {canCompute, computedValue, hitDiceCount, valueKeys, valueOf} from "../../../shared/npc/npc-values.js";
 import {parseDice} from "../../../shared/dice.js";
 import {ABILITIES, CONDITIONS, DAMAGE_TYPES, abilityMod, fmtMod} from "../../../shared/util.js";
 

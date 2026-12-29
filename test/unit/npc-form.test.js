@@ -1,10 +1,10 @@
 // The form of an NPC: the fields of a copy, a change of one field, and the errors at the fields.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {computedTexts, crChoices, entryForm, isChanged, nextName, npcForm, npcOf, overwrite, ownCount, sizeChoices, takeBack, toAttack, toText} from "../../client/src/lib/npc-form.js";
-import {emptyNpc, npcFromStat, npcStat, parseNpc} from "../../shared/npc.js";
-import {takeSteps} from "../../shared/sidekick.js";
+import {emptyNpc, npcFromStat, npcStat, parseNpc} from "../../shared/npc/npc.js";
+import {takeSteps} from "../../shared/npc/sidekick.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {sidekickData, sidekickKey} from "../fixtures/sidekick-fixtures.mjs";
 

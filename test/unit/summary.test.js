@@ -1,13 +1,13 @@
 // What a party and the list of characters show of a character. The server refuses a summary outside its limits.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {randomCharacter} from "../../shared/engine/random-character.js";
 import {validateSummary} from "../../shared/character.js";
 import {computeSummary} from "../../client/src/lib/summary.js";
-import {fighter, wizard} from "../sheet-characters.mjs";
-import {seededRand} from "../helpers.mjs";
+import {fighter, wizard} from "../helpers/sheet-characters.mjs";
+import {seededRand} from "../helpers/helpers.mjs";
 
 let idx;
 before(async () => {

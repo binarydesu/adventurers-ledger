@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";
 import {t} from "../../client/src/i18n/index.js";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 
 const {idx} = await fixtureIndex();
 const own = {...idx, classes: new Map(idx.classes), feats: new Map(idx.feats), items: new Map(idx.items)};

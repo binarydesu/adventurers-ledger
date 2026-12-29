@@ -3,7 +3,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
-import {tempDir} from "../helpers.mjs";
+import {tempDir} from "../helpers/helpers.mjs";
 import {writeFixtures} from "../fixtures/make-fixtures.mjs";
 import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
@@ -13,7 +13,7 @@ import {evaluate} from "../../shared/engine/evaluate.js";
 import {resolveItem} from "../../shared/engine/items.js";
 import {hoardLoot} from "../../shared/engine/loot-generator.js";
 import {newCharacter} from "../../shared/character.js";
-import {exportFoundryActor} from "../../shared/foundry.js";
+import {exportFoundryActor} from "../../shared/foundry/export.js";
 
 /** A variant with the source only in `inherits`, as most of them have it. */
 const variant = (name, inherits = {}, more = {}) => ({name, type: "GV|DMG", requires: [{weapon: true}], inherits: {namePrefix: `${name.split(" ")[0]} `, source: "TST", rarity: "rare", entries: ["A test."], ...inherits}, ...more});

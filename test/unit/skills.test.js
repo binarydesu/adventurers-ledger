@@ -1,14 +1,14 @@
 // The skills of a character: the standard ones, the ones of a homebrew book, and a book that changes the standard list.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {variantsIn} from "../../shared/engine/skills.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {SKILLS} from "../../shared/util.js";
-import {exportFoundryActor} from "../../shared/foundry.js";
+import {exportFoundryActor} from "../../shared/foundry/export.js";
 import {newCharacter} from "../../shared/character.js";
 
 async function withBrew (data, source) {

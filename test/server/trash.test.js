@@ -6,7 +6,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import {promisify} from "node:util";
 import {gunzipSync} from "node:zlib";
-import {tempDir} from "../helpers.mjs";
+import {tempDir} from "../helpers/helpers.mjs";
 import {writeFixtures} from "../fixtures/make-fixtures.mjs";
 import {loadConfig} from "../../server/config.js";
 import {createServer} from "../../server/index.js";

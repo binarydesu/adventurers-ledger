@@ -3,7 +3,7 @@
 // one of the private folders that a page can have.
 import {test, expect} from "@playwright/test";
 import {newCharacter} from "../../shared/character.js";
-import {json, onlyChromium, openPhone} from "../phone-pages.mjs";
+import {json, onlyChromium, openPhone} from "../helpers/phone-pages.mjs";
 
 const PAGE = "./";
 const DATA = `http://127.0.0.1:${Number(process.env.E2E_PORT || 8096) + 1}/5etools/`;

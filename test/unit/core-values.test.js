@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import en from "../../client/src/i18n/en.js";
 import {NEEDED_LISTS} from "../../server/data/compendium.js";
 import {CORE_VALUES, measureCoreValues, missingCoreValues} from "../../shared/engine/core-values.js";
-import {fixtureIndex} from "../helpers.mjs";
+import {fixtureIndex} from "../helpers/helpers.mjs";
 
 const many = (n, make) => Array.from({length: n}, (_, i) => make(i));
 const caster = i => ({
