@@ -270,3 +270,31 @@ test("an account and a setting that change while a restore writes its files stay
 		assert.equal(settings.data.registration, "code");
 	}
 });
+
+/** Starts a restore of the file, runs `meanwhile` while it writes its files, and returns the world and the promise. */
+async function restoreWith (meanwhile, {fails = false} = {}) {
+	const own = await backupWorld();
+	const {plan} = await new BackupService({...own, data: new DataService(own)}).plan(packBackup(own.bundle()));
+	if (fails) await fs.mkdir(path.join(own.dir, "characters", `${idOf("hero-new")}.json`));
+	const restore = writeRestore(plan, {store: own.store, auth: own.auth, live: null, marker: path.join(own.dir, "restore-pending.json"), preRestore: "x"});
+	meanwhile(own);
+	return {own, restore};
+}
+
+test("a restore that goes back keeps the content rules that came while it wrote its files", async () => {
+	const policy = {mode: "blacklist", sources: ["NEW"], entities: []};
+	const {own, restore} = await restoreWith(({store}) => (store.settings.data.contentPolicy = policy), {fails: true});
+	await assert.rejects(restore, {code: "restore_failed"});
+	assert.deepEqual(own.store.settings.data.contentPolicy, policy);
+	assert.deepEqual(JSON.parse(await fs.readFile(own.store.settings.file, "utf8")).contentPolicy, policy);
+});
+
+test("a restore stops when someone takes the name of a new account while it writes its files", async () => {
+	const zoe = {id: idOf("other-zoe"), username: "Zoe", role: "user", createdAt: DAY, passHash: null};
+	const {own, restore} = await restoreWith(({auth}) => auth.users.push(zoe));
+	await assert.rejects(restore, {status: 409, code: "plan_changed"});
+	assert.deepEqual(own.auth.users.map(u => u.username), ["keeper", "alice", "bob", "Zoe"]);
+	assert.equal(own.store.characters.get(idOf("hero-a")).data.name, "Hero A");
+	assert.deepEqual((await fs.readdir(own.dir)).filter(name => name.endsWith(".tmp") || name === "restore-pending.json"), []);
+	assert.deepEqual(await fs.readdir(path.join(own.dir, "characters")), []);
+});

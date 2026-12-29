@@ -16,7 +16,7 @@ import {HttpError} from "./http.js";
 import {atomicWrite} from "./store.js";
 import {openBackup, packBackup} from "./backup-file.js";
 import {planRestore, withoutTimes} from "./restore-plan.js";
-import {writeRestore} from "./restore-write.js";
+import {planChanged, writeRestore} from "./restore-write.js";
 import {DM_DOCS} from "../shared/dm-docs.js";
 
 export const BACKUP_LIMITS = Object.freeze({
@@ -127,9 +127,7 @@ export class BackupService {
 		this.busy = true;
 		try {
 			const {summary, planDigest, plan} = await this.plan(buffer);
-			if (typeof confirm !== "string" || confirm !== planDigest) {
-				throw new HttpError(409, "plan_changed", "The preview does not match this file or the server data changed. Run the preview again.");
-			}
+			if (typeof confirm !== "string" || confirm !== planDigest) throw planChanged();
 			if (summary.conflicts.length) throw new HttpError(409, "conflicts", "The backup has conflicts. See the preview.");
 			const preRestore = await this.#savePreRestore();
 			const {store, auth, live, marker} = this;

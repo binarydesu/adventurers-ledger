@@ -15,6 +15,7 @@
 - A random name fits the gender. Before, a male character of most species got a female name.
 - A random magic item has the name and the book of the same item. Before, it often had no link to its entry.
 - Server edition: a restore keeps an account or a setting that changes while the restore writes its files.
+- Server edition: a restore stops when someone takes the name of one of its new accounts in the meantime. Before, two accounts could have the same name.
 - Server edition: when you restore the same backup again, no party counts as changed.
 - Server edition: the request log also has the requests that fail at once.
 

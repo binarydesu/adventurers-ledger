@@ -24,6 +24,11 @@ function changesOf (coll, docs, isSame = same) {
 	return changes;
 }
 
+/** The error for a plan that does not fit this server any more. */
+export const planChanged = () => new HttpError(
+	409, "plan_changed", "The preview does not match this file or the server data changed. Run the preview again.",
+);
+
 // ---------------------------------------------------------------------------------------
 // A "part" is one file that the restore writes, with these functions:
 //   text()       what the file gets
@@ -62,13 +67,12 @@ function documentPart ({coll, id, doc, prev}) {
 
 /** The part of the accounts or of the settings. */
 function singlePart (single, {text, put, takeBack}) {
-	const old = JSON.stringify(single.data);
 	return {
 		file: single.file,
 		text,
 		put,
-		takeBack: () => takeBack(JSON.parse(old)),
-		// Not `old`: an account or a setting can be newer than the start of the restore.
+		takeBack,
+		// The memory, and not a copy from before: an account or a setting can be newer than the start of the restore.
 		rewrite: () => atomicWrite(single.file, JSON.stringify(single.data)),
 		late: staged => {
 			const now = JSON.stringify(single.data);
@@ -104,12 +108,18 @@ function accountsPart (addedUsers, {store, auth}) {
 
 function settingsPart (contentPolicy, {store}) {
 	const {settings} = store;
+	let before;
 	return singlePart(settings, {
 		text: () => JSON.stringify({...settings.data, contentPolicy}),
-		put: () => (settings.data.contentPolicy = contentPolicy),
-		takeBack: old => {
-			if (old.contentPolicy === undefined) delete settings.data.contentPolicy;
-			else settings.data.contentPolicy = old.contentPolicy;
+		put: () => {
+			before = settings.data.contentPolicy;
+			settings.data.contentPolicy = contentPolicy;
+		},
+		takeBack: () => {
+			// An admin can have saved other rules in the meantime. They stay.
+			if (settings.data.contentPolicy !== contentPolicy) return;
+			if (before === undefined) delete settings.data.contentPolicy;
+			else settings.data.contentPolicy = before;
 		},
 	});
 }
@@ -125,6 +135,12 @@ async function writeNew (file, text) {
 	} finally {
 		await fh.close();
 	}
+}
+
+/** Whether somebody took the name of an account that the restore adds. */
+function hasNameTaken (addedUsers, {users}) {
+	const names = new Set(users.map(u => u.username.toLowerCase()));
+	return addedUsers.some(u => names.has(u.username.toLowerCase()));
 }
 
 /** Changes the memory. Returns the functions that tell the parties about the sidekicks. No await is possible here. */
@@ -205,6 +221,12 @@ export async function writeRestore (plan, {store, auth, live, marker, preRestore
 		await fs.rm(marker, {force: true}).catch(() => {});
 		console.error(`[backup] restore could not stage its files: ${e.message}`);
 		throw new HttpError(500, "restore_failed", "The restore failed before it changed anything. The data is unchanged.");
+	}
+
+	if (hasNameTaken(plan.addedUsers, auth)) {
+		await unstage();
+		await fs.rm(marker, {force: true}).catch(() => {});
+		throw planChanged();
 	}
 
 	// 2. and 3. No await until all writes are in their queues.
