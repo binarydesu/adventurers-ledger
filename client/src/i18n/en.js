@@ -410,6 +410,20 @@ export default {
 	"keep.choose": "Choose a folder",
 	"keep.stop": "Stop saving to the folder",
 
+	// The state file of the 5etools site (static edition)
+	"state.title": "Characters from the state file of this site",
+	"state.text": "The state file has characters that are not here, or that are newer than the ones here. Take them only from a file that you know.",
+	"state.new": "{name}: not here. Last change: {time}.",
+	"state.newer": "{name}: newer. Last change: {time}, here: {here}.",
+	"state.noPictures": "The state file has no pictures of the characters. A picture that is here stays.",
+	"state.damaged": "Damaged characters in the state file: {n}. The Ledger does not use them.",
+	"state.take": "Take these characters",
+	"state.drop": "Keep only what is here",
+	"state.site": "In the state file of this site",
+	"state.siteText": "\"Save State to File\" in the menu of this site has your characters too, but not your parties, your NPCs and your roll tables. \"{button}\" on the page \"Roster\" has all of them. After \"Load State from File\", the page \"Roster\" asks you before it takes characters from the file.",
+	"state.trouble.pictures": "The pictures of the characters did not fit into the state file of this site.",
+	"state.trouble.write": "The state file of this site does not have the last changes of your characters, because the browser did not store them.",
+
 	// Homebrew and blocklist of the 5etools site (static edition)
 	"site.content": "The Ledger uses your content settings of this site. Files with homebrew or prerelease content: {files}. Blocklist entries: {blocked}.",
 	"site.other": "Files that the Ledger does not need: {n}",

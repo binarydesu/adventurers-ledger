@@ -95,6 +95,7 @@ export class LedgerApp {
 		const {ledger, tables, host} = this;
 		if (method === "GET" && pathname === "/api/local/backup") return ledger.backup();
 		if (method === "POST" && pathname === "/api/local/restore") return ledger.restore(body);
+		if (method === "POST" && pathname === "/api/local/restore/preview") return ledger.previewRestore(body?.characters);
 		if (method === "PUT" && pathname === "/api/local/name") {
 			await ledger.setName(body?.name);
 			tables.rename();

@@ -43,7 +43,8 @@ flowchart TB
     sw -.->|"keeps the files"| ledger
 ```
 
-The Ledger reads from the site and never writes to it. It changes no file of the site and no setting of the user there.
+The Ledger changes no file of the site and no setting of the user there. It writes to the storage of the site at one
+place: a copy of the characters, below the key `adventurers-ledger` (see part 8).
 
 ## 2. All points of contact with the site
 
@@ -60,8 +61,10 @@ This table is the complete list. If 5etools changes one of these points, the sta
 | Homebrew | `BrewUtil2.pGetBrew()` | `static/site-content.js` |
 | Prerelease content | `PrereleaseUtil.pGetBrew()` | `static/site-content.js` |
 | Blocklist | `ExcludeUtil.pInitialise()` and `ExcludeUtil.getList()` | `static/site-content.js` |
+| State file | `StorageUtil.pGet()` and `StorageUtil.pSet()` | `siteStorage` in `static/site-source.js`, `static/state-copy.js` |
+| Wide mode | The class `style-switch__wide` on the element `html` | `client/public-static/css/ledger/site.css` |
 | Direct connection | `lib/peerjs.js`, which gives the object `Peer` | `static/peer.js` |
-| Links to entries | Pages such as `spells.html` and the form of the part after `#` | `shared/tags.js` |
+| Links to entries | Pages such as `spells.html`, the form of the part after `#`, and the source of a tag that names none | `shared/tags.js` |
 | Service worker | It keeps `*.html`, `js/**/*.js`, `lib/**/*.js` and `css/**/*.css` | Names of the files in `client/vite.config.js` |
 | Menu | One line in `js/navigation.js`, which a person adds by hand | [static/README.md](static/README.md) |
 
@@ -171,6 +174,12 @@ The user changes the night mode in the menu of the site. The script `js/styleswi
 on the element `html`. In the source, the styles of the app use `html.night`. The build changes this into
 `html.ve-night-mode #ledger-app`. The app needs no code for it.
 
+### Wide mode
+
+The user can switch on "Wide Mode" in the preferences of the site. `js/styleswitch.js` then sets the class
+`style-switch__wide` on the element `html`, and the menu gets the full width of the window. The last rules of `site.css`
+give the app the same width. Paragraphs and list items keep a maximum width of 1140 pixels.
+
 ### Scrolling
 
 A 5etools page scrolls the box `viewport-wrapper` and not the window. On a screen of at most 991 pixels, it scrolls the
@@ -239,6 +248,8 @@ If a site does not have one of these scripts, the app works without this content
   `raw.githubusercontent.com` are possible.
 - A name in a rules text, such as a spell, opens a window of the app. If the app does not have the entry, `siteLink()`
   in `shared/tags.js` makes a link to the page of the site, for example `spells.html#fireball_phb`.
+- `tagEntry()` in the same file says which entry a tag names. An item without a source is from the DMG, as in 5etools. A
+  skill, a sense and a mastery property have no page in 5etools, so they are only text.
 
 ## 7. The API without a server
 
@@ -279,10 +290,26 @@ origin. Know these effects:
 
 - The names are different, so nothing overwrites the other. The site has its own database for homebrew and settings.
 - "Clear data of this website" in the browser deletes both.
-- "Save State to File" in the menu of the site has only the data of the site. **The characters are not in this file.**
-  The file of the Ledger is "Save all to a file" on the page "Roster".
+- "Save State to File" in the menu of the site also has the characters, because the Ledger keeps a copy of them in the
+  storage of the site. The parties, the NPCs and the roll tables are not in this file. The complete file of the Ledger is
+  "Save all to a file" on the page "Roster".
 - If the site moves to another address, the characters stay at the old one. The user must save them to a file first.
 - Each script on this origin can read the characters. The operator of the site must trust all files there.
+
+### The copy for the state file of the site
+
+`static/state-copy.js` writes the copy with `StorageUtil` of the site, two seconds after a change. `lib/state-copy.js`
+starts it. The database of the Ledger stays the main store.
+
+"Load State from File" replaces everything in `StorageUtil`, and it removes the keys that the file does not have. The
+file can come from any person. For these reasons:
+
+- Each copy has a random mark. The browser remembers the mark of its last copy. With the same mark, there is nothing to
+  ask, and the next copy replaces this one.
+- With another mark, `previewRestore()` in `static/ledger.js` checks each character as in a backup file. If characters
+  are new or newer, the page "Roster" asks the user (`StateOffer.jsx`). Until the answer, the copy stays as it is.
+- A damaged character is not used. The page says how many there are.
+- If the copy does not fit, the app writes it without the pictures and says so.
 
 ### Ways to keep the characters
 
@@ -366,6 +393,8 @@ their hashes and writes it into `sw.js`.
 | Party with two browsers | `test/static/table.spec.js` |
 | All pages and dialogs on a phone, in the frame of the site | `test/static/phone.spec.js` |
 | API and store in the browser | `test/unit/static-edition.test.js` |
+| Copy for the state file of the site | `test/unit/state-copy.test.js`, `test/static/static.spec.js` |
+| Pages and addresses of the links | `test/unit/tags.test.js`, and `test/realdata/tags.test.js` with real data |
 | Direct connection, proofs, limits | `test/unit/static-table.test.js`, `test/unit/static-table-trust.test.js` |
 
 `test/static/site-server.mjs` is a small 5etools site for the tests. It has invented data and invented scripts with the
@@ -380,8 +409,4 @@ The tickets are in `.scratch/site-integration`.
 
 | Limit | Ticket |
 |---|---|
-| Some links lead to pages that a 5etools site does not have | 01 |
-| Some links and windows use the wrong source, for example for magic items without a source | 02 |
-| "Save State to File" of the site does not have the characters, and nothing says so | 03 |
-| The wide mode of the site does not change the width of the Ledger | 04 |
 | The entry in the menu is a change by hand, and an update of 5etools removes it | 05 |

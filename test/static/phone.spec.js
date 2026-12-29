@@ -13,7 +13,7 @@ for (const width of WIDTHS) {
 		await check("empty roster");
 		// A 5etools site is no app of its own, so there is nothing to install.
 		await page.getByRole("button", {name: "How to keep them safe"}).click();
-		await expect(page.getByRole("dialog").getByRole("heading", {level: 4})).toHaveText(["In this browser", "Save automatically to a folder"]);
+		await expect(page.getByRole("dialog").getByRole("heading", {level: 4})).toHaveText(["In this browser", "Save automatically to a folder", "In the state file of this site"]);
 		await check("keep the characters safe");
 		await page.keyboard.press("Escape");
 		await walkPages(page, check, "/ledger.html", {tools: false});

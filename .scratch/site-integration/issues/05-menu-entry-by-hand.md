@@ -1,30 +1,30 @@
 # The entry in the menu of the site needs a change by hand (M)
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 **Category:** enhancement
 
 **Blocked by:** None
 
-**Value:** The Ledger is in the menu of the site without an edit of a 5etools file, also after an update of 5etools.
+**Value:** A person who builds an own image of a 5etools site gets the Ledger in the menu without an edit by hand.
 
 **Problem:** The menu is in `js/navigation.js` of the 5etools site. The README tells the user to add one line there. An
 update of 5etools removes the line again. Without the line, the page is not in the menu, and the menu marks no page as
 open. A 5etools site has no setting for more entries in the menu.
 
-**Decide:**
+**Decision of the owner (2026-12-29):** The zip gets no script. The entry comes by itself only in the build of an own
+image, as `docs/adr/0002-container-of-the-static-edition.md` describes it. For all other sites, the line by hand in
+`docs/static/README.md` stays.
 
-- A: A script in the zip that adds the line. It changes nothing when the line is there, and it stops with an error when
-  it does not find the place. The user runs it after each update of 5etools.
-- B: The Dockerfile for a build at home, as `docs/adr/0002-container-of-the-static-edition.md` describes it. It does not
-  exist yet, and it can use the script of A.
-- C: The page `ledger.html` adds the entry itself. This works only on that page, so the way from the other pages is
-  still missing.
+**What to do:**
 
-The recommendation is A first, and then B with the same script.
+- Write the Dockerfile. It takes the image of a 5etools site that the user names, and adds the files of the zip.
+- The build adds the line below "Stat Generator" (`page: "statgen.html"`) in `js/navigation.js`.
+- The build adds the files of the Ledger to the precache list of the service worker, if the site has one.
+- The project publishes no such image, and no workflow builds one.
 
-**Accept when (A):**
+**Accept when:**
 
-- One command adds the entry below "Stat Generator". A second run changes nothing.
-- A test runs the script on a copy of the menu file with synthetic content, and checks the error for an unknown file.
-- `docs/static/README.md` has the command for the first install and for an update.
+- The build adds the entry. A second run of this step changes nothing.
+- A test runs the step on a menu file with synthetic content. For an unknown file, the step stops with an error.
+- `docs/static/README.md` keeps the line by hand, and names the build of an own image as the other way.

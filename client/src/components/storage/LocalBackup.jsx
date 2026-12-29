@@ -6,6 +6,7 @@ import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {downloadJson} from "../../lib/download.js";
 import {isWebKit, markSaved, useKeepData} from "../../lib/keep-data.js";
+import {useStateCopy} from "../../lib/state-copy.js";
 import {KeepDataDialog} from "./KeepDataDialog.jsx";
 import {Banner, Icon} from "../ui.jsx";
 
@@ -25,6 +26,7 @@ export function LocalBackup ({canSave, onRestored, onCharacter}) {
 	const {toast} = useApp();
 	const [busy, setBusy] = useState(false);
 	const {savedAt, folder, installed} = useKeepData();
+	const {trouble: copyTrouble} = useStateCopy();
 	const [isDm, setIsDm] = useState(false);
 	const [rejoin, setRejoin] = useState(false); // the file added a party
 	const [open, setOpen] = useState(false);
@@ -70,6 +72,7 @@ export function LocalBackup ({canSave, onRestored, onCharacter}) {
 		<span className="local-backup__text">
 			{t("local.note")}{hasContent ? <> <b>{savedAt ? t("source.savedAt", {day: savedAt}) : t("source.savedNever")}</b></> : null}
 			{folder ? <> {folder.trouble ? <b>{t(`keep.trouble.${folder.trouble}`)}</b> : t("keep.on", {folder: folder.name})}</> : isWebKit() && !installed ? <> {t("source.safari")}</> : null}
+			{copyTrouble ? <> <b>{t(`state.trouble.${copyTrouble}`)}</b></> : null}
 			{" "}<button type="button" className="plain-btn local-backup__more" onClick={() => setOpen(true)}>{t("keep.more")}</button>
 		</span>
 		<button type="button" className="btn btn-sm" disabled={busy || !hasContent} onClick={() => run(save)}><Icon name="download" size={16} /> {t("local.save")}</button>

@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from "react";
 import {get, post, del} from "../lib/api.js";
 import {saveCharacterFile} from "../lib/character-file.js";
-import {STATIC} from "../lib/edition.js";
+import {IN_SITE, STATIC} from "../lib/edition.js";
 import {useApp} from "../lib/app.jsx";
 import {usePageLoad} from "../lib/page-load.js";
 import {useT} from "../i18n/index.js";
@@ -20,6 +20,7 @@ import {PartyAssign} from "../components/party/PartyAssign.jsx";
 import {LocalBackup} from "../components/storage/LocalBackup.jsx";
 import {resumeFolder, saveIsDue, useKeepData} from "../lib/keep-data.js";
 import {SiteContent, SiteProblems} from "../components/sources/SiteContent.jsx";
+import {StateOffer} from "../components/storage/StateOffer.jsx";
 import {Trash} from "../components/storage/Trash.jsx";
 import {FoundryDialog} from "../components/sheet/FoundryDialog.jsx";
 
@@ -119,6 +120,7 @@ export function RosterPage () {
 			}} />
 		</div>
 		{STATIC ? <SiteProblems /> : null}
+		{IN_SITE ? <StateOffer onTaken={load} /> : null}
 		{!list.length ? <p className="muted">{t("roster.empty")}</p> : null}
 		<div className="cards">{list.map(c => {
 			const s = c.summary || {};

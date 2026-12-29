@@ -140,6 +140,8 @@ html.night .field-error { color: #ff8a80; }
 .roster-foot { margin-top: 20px; padding-top: 10px; border-top: 1px solid var(--c-border); }
 .roster-foot:empty { display: none; }
 .local-backup, .site-content, .trash { font-size: 13px; color: var(--c-muted); }
+.state-offer ul { max-height: 240px; margin: 6px 0; padding-left: 22px; overflow: auto; overflow-wrap: anywhere; }
+.state-offer p { margin: 6px 0; }
 .local-backup { gap: 8px; margin-bottom: 8px; }
 .local-backup__text { flex: 1 1 260px; }
 .local-backup__more { padding: 4px 6px; color: var(--c-link); font-size: inherit; }

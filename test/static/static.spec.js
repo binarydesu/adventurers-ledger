@@ -50,6 +50,39 @@ test("the header and the menu of the site stay, and its styles do not reach the 
 	await page.evaluate(() => document.documentElement.classList.remove("ve-night-mode"));
 });
 
+test("the wide mode of the site gives the app the width of the menu, and no text gets longer lines", async () => {
+	const size = page.viewportSize();
+	const edges = () => page.evaluate(() => {
+		const box = (el, inner) => {
+			const {left, right} = el.getBoundingClientRect();
+			const {paddingLeft, paddingRight} = getComputedStyle(el);
+			return inner ? [left + parseFloat(paddingLeft), right - parseFloat(paddingRight)].map(Math.round) : [left, right].map(Math.round);
+		};
+		return {menu: box(document.getElementById("navigation"), true), app: box(document.querySelector("#ledger-app main"), true)};
+	});
+	const setWide = wide => page.evaluate(on => {
+		// The same as js/styleswitch.js of 5etools.
+		document.documentElement.classList.toggle("style-switch__wide", on);
+		document.getElementById("wide-test")?.remove();
+		if (on) document.head.insertAdjacentHTML("beforeend", "<style id='wide-test'>@media (min-width: 768px) { .container { width: 100%; } }</style>");
+	}, wide);
+	for (const width of [1100, 1400, 2200]) {
+		await page.setViewportSize({width, height: 800});
+		const before = await edges();
+		await setWide(true);
+		const wide = await edges();
+		expect(wide.menu).toEqual([15, width - 15]);
+		expect(wide.app).toEqual(wide.menu);
+		await page.locator("#ledger-app main").evaluate(el => el.insertAdjacentHTML("beforeend", `<p id="long-test">${"word ".repeat(900)}</p>`));
+		expect((await page.locator("#long-test").boundingBox()).width).toBeLessThanOrEqual(1140);
+		await page.locator("#long-test").evaluate(el => el.remove());
+		await setWide(false);
+		expect(await edges()).toEqual(before);
+		if (width > 1200) expect(before.app[1] - before.app[0]).toBe(1140);
+	}
+	await page.setViewportSize(size);
+});
+
 test("quick build makes a character", async () => {
 	await page.getByRole("button", {name: "New character"}).click();
 	await expect(page.locator("#nc-party")).toHaveCount(0);
@@ -235,6 +268,44 @@ test("the file also brings back a party", async ({browser}) => {
 	await page2.goto("/ledger.html#/parties");
 	await expect(page2.locator(".card__name")).toHaveText("Fellowship");
 	await other.close();
+});
+
+test("the state file of the site brings the characters to another browser, after a question", async ({browser}) => {
+	const copied = () => page.evaluate(async () => (await StorageUtil.pGetDump())["adventurers-ledger"]?.characters.length ?? 0);
+	const count = await page.locator(".card--link").count();
+	expect(count).toBeGreaterThan(0);
+	await expect.poll(copied, {timeout: 10_000}).toBe(count);
+	const dump = await page.evaluate(() => StorageUtil.pGetDump());
+
+	const next = await (await browser.newContext()).newPage();
+	const load = async state => {
+		await next.evaluate(d => StorageUtil.pSetFromDump(d), state);
+		await next.reload();
+		await expect(next.locator(".roster-title")).toBeVisible();
+	};
+	const offer = next.getByTestId("state-offer");
+	await next.goto("/ledger.html");
+	await expect(next.getByText("No characters yet.")).toBeVisible();
+	await load(dump);
+	await expect(offer.getByRole("listitem")).toHaveCount(count);
+	await expect(next.getByText("No characters yet.")).toBeVisible();
+	await offer.getByRole("button", {name: "Take these characters"}).click();
+	await expect(next.locator(".card--link")).toHaveCount(count);
+	await expect(offer).toHaveCount(0);
+
+	// A state file without the key, and a damaged one.
+	await load({});
+	await expect(next.locator(".card--link")).toHaveCount(count);
+	await expect(offer).toHaveCount(0);
+	await load({"adventurers-ledger": {characters: [{id: 5}]}});
+	await expect(offer).toContainText("Damaged characters in the state file: 1.");
+	await expect(next.locator(".card--link")).toHaveCount(count);
+	await offer.getByRole("button", {name: "Dismiss"}).click();
+	await expect(offer).toHaveCount(0);
+	await next.reload();
+	await expect(next.locator(".card--link")).toHaveCount(count);
+	await expect(offer).toHaveCount(0);
+	await next.context().close();
 });
 
 test("a page of the server edition is not there", async () => {

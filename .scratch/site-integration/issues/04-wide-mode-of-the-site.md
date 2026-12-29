@@ -1,6 +1,6 @@
 # The wide mode of the site does not change the Ledger (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 

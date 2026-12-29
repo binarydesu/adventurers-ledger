@@ -1,6 +1,6 @@
 # Links to pages that a 5etools site does not have (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** bug
 

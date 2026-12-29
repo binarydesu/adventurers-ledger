@@ -195,7 +195,7 @@ export function exportFoundryActor (char, result, idx, {website = null} = {}) {
 	const site = website ? {base: website, official} : null;
 	/** A line with a link to the page of an entry. `kind`: a tag of 5etools. Empty for homebrew and without a website. */
 	const pageLine = (kind, ent) => {
-		const href = site && ent?.name && official(ent.source) ? siteLink(site.base, FIVETOOLS_PAGES[kind], ent.name, ent.source) : null;
+		const href = site && ent?.name && official(ent.source) ? siteLink(site.base, FIVETOOLS_PAGES[kind], ent) : null;
 		return href ? `<p><em><a href="${escapeHtml(href)}">${escapeHtml(ent.name)} (${escapeHtml(ent.source)}${ent.page ? `, p. ${escapeHtml(ent.page)}` : ""})</a></em></p>` : "";
 	};
 	/** The description of an item: the text of the entry and the link to its page. */

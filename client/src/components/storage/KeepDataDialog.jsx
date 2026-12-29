@@ -2,9 +2,10 @@
 import {useState} from "react";
 import {Modal} from "../ui.jsx";
 import {useApp} from "../../lib/app.jsx";
-import {HOSTED} from "../../lib/edition.js";
+import {HOSTED, IN_SITE} from "../../lib/edition.js";
 import {useT} from "../../i18n/index.js";
 import {askToKeep, canUseFolder, chooseFolder, install, isTouch, isWebKit, resumeFolder, stopFolder, useKeepData} from "../../lib/keep-data.js";
+import {useStateCopy} from "../../lib/state-copy.js";
 
 const showTime = at => new Date(at).toLocaleString([], {dateStyle: "medium", timeStyle: "short"});
 
@@ -12,6 +13,7 @@ export function KeepDataDialog ({onClose}) {
 	const t = useT();
 	const {toast} = useApp();
 	const {kept, folder, install: canInstall, installed} = useKeepData();
+	const {trouble: copyTrouble} = useStateCopy();
 	const [refused, setRefused] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const run = async job => {
@@ -63,5 +65,11 @@ export function KeepDataDialog ({onClose}) {
 			<p className="small">{t("keep.folderText")}</p>
 			<button type="button" className="btn btn-sm" disabled={busy} onClick={() => run(chooseFolder)}>{t("keep.choose")}</button>
 		</>}
+
+		{IN_SITE ? <>
+			<h4 className="section-title">{t("state.site")}</h4>
+			<p className="small" data-testid="state-copy">{t("state.siteText", {button: t("local.save")})}</p>
+			{copyTrouble ? <p className="small" role="status"><b>{t(`state.trouble.${copyTrouble}`)}</b></p> : null}
+		</> : null}
 	</Modal>;
 }

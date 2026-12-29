@@ -6,7 +6,7 @@ import {DieIcon} from "./ui.jsx";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {tagDisplayText, entKey, parseUid, stripTags} from "@shared/util.js";
-import {DEFAULT_SOURCE, FIVETOOLS_PAGES, diceExpr, safeHttpUrl, siteLink, tokenize} from "@shared/tags.js";
+import {FIVETOOLS_PAGES, diceExpr, safeHttpUrl, siteLink, tagEntry, tokenize} from "@shared/tags.js";
 import {cellsOf, cutText, lineAt, readRollTable} from "@shared/roll-table.js";
 import {nextTrail} from "../lib/ref-trail.js";
 import {getClassFeature, getSubclassFeature, getEntity} from "@shared/engine/data-index.js";
@@ -63,7 +63,7 @@ function Tag ({tag, body, ctx}) {
 		default: {
 			const kind = ENTITY_TAGS[tag];
 			if (kind && idx) {
-				const {key} = parseUid(body, DEFAULT_SOURCE[tag] || "PHB");
+				const {key} = tagEntry(tag, body);
 				const ent = getEntity(idx, kind, key) || (kind === "item" ? idx.baseitems.get(key) : null);
 				if (ent) return <button type="button" className="rd__ref" onClick={e => {
 					e.stopPropagation();
@@ -73,8 +73,7 @@ function Tag ({tag, body, ctx}) {
 			const page = kind === "spell" && ctx?.own ? null : FIVETOOLS_PAGES[tag];
 			const base = session?.fivetoolsUrl;
 			if (page && base) {
-				const {name, source} = parseUid(body, DEFAULT_SOURCE[tag] || "PHB");
-				const href = siteLink(base, page, name, source);
+				const href = siteLink(base, page, tagEntry(tag, body));
 				if (href) return <a href={href} target="_blank" rel="noopener noreferrer">{text}</a>;
 			}
 			return <span className={tag === "creature" ? "rd__creature" : undefined}>{text}</span>;

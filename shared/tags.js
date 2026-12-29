@@ -1,9 +1,10 @@
 // The markup of 5etools text ("{@spell fireball|phb}") and the links to a 5etools website. The app and the Foundry export share it.
+import {parseUid} from "./util.js";
 
-/** The source of a tag that names none. */
-export const DEFAULT_SOURCE = {__proto__: null, spell: "PHB", item: "PHB", feat: "PHB", condition: "PHB", status: "PHB", race: "PHB", background: "PHB", optfeature: "PHB", class: "PHB", creature: "MM"};
-/** The page of a 5etools website for each tag. */
-export const FIVETOOLS_PAGES = {__proto__: null, spell: "spells.html", item: "items.html", creature: "bestiary.html", condition: "conditionsdiseases.html", status: "conditionsdiseases.html", disease: "conditionsdiseases.html", feat: "feats.html", race: "races.html", background: "backgrounds.html", class: "classes.html", optfeature: "optionalfeatures.html", variantrule: "variantrules.html", action: "actions.html", deity: "deities.html", language: "languages.html", sense: "senses.html", skill: "skills.html", itemMastery: "itemmastery.html"};
+/** The source of a tag that names none, as in 5etools. All other tags mean the PHB. */
+const DEFAULT_SOURCE = {__proto__: null, item: "DMG", variantrule: "DMG", disease: "DMG", creature: "MM"};
+/** The page of a 5etools website for each tag. Skills, senses and mastery properties have no page there. */
+export const FIVETOOLS_PAGES = {__proto__: null, spell: "spells.html", item: "items.html", creature: "bestiary.html", condition: "conditionsdiseases.html", status: "conditionsdiseases.html", disease: "conditionsdiseases.html", feat: "feats.html", race: "races.html", background: "backgrounds.html", class: "classes.html", optfeature: "optionalfeatures.html", variantrule: "variantrules.html", action: "actions.html", deity: "deities.html", language: "languages.html"};
 
 /** Split a string into text and tag tokens, handling nested tags. */
 export function tokenize (str) {
@@ -42,9 +43,17 @@ export function safeHttpUrl (u) {
 	}
 }
 
+/** The entry that a tag names: {name, source, key}. A deity has its pantheon too: name, pantheon, source. */
+export function tagEntry (tag, body) {
+	if (tag !== "deity") return parseUid(body, DEFAULT_SOURCE[tag]);
+	const [name, pantheon, ...rest] = String(body).split("|");
+	return {...parseUid([name, ...rest].join("|")), pantheon: pantheon?.trim() || "Forgotten Realms"};
+}
+
 /** The address of an entry on a 5etools website, or null. `base`: the address of the website. */
-export function siteLink (base, page, name, source) {
-	return safeHttpUrl(`${String(base).replace(/\/?$/, "/")}${page}#${encodeURIComponent(`${name}_${source}`.toLowerCase())}`);
+export function siteLink (base, page, {name, pantheon, source}) {
+	const parts = [name, ...(page === FIVETOOLS_PAGES.deity ? [pantheon] : []), source];
+	return safeHttpUrl(`${String(base).replace(/\/?$/, "/")}${page}#${encodeURIComponent(parts.join("_").toLowerCase()).toLowerCase()}`);
 }
 
 /** The dice of a tag without spaces, or null when it is no plain roll. */

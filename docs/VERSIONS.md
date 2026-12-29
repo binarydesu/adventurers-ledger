@@ -80,9 +80,9 @@ Before the release:
 
 The tickets are in `.scratch/site-integration`.
 
-- 01 to 04 are ready: links to pages that do not exist, tags without a source, the characters in the state file of the
+- 01 to 04 are done: links to pages that do not exist, tags without a source, the characters in the state file of the
   site, and the wide mode.
-- 05 needs a decision of the owner: the entry in the menu.
+- 05 is ready: the entry in the menu, as a part of the build of an own image. All other sites add the line by hand.
 
 If the owner wants this work earlier, it can go into 0.11.0.
 

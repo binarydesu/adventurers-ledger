@@ -1,6 +1,6 @@
 # "Save State to File" of the site leaves out the characters (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 

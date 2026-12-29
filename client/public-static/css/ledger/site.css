@@ -29,3 +29,12 @@
 	.ledger-page { width: 1140px; }
 	.ledger-page #ledger-app main, .ledger-page #ledger-app .page__nav { padding-left: 0; padding-right: 0; }
 }
+
+/* The wide mode of the site gives the menu the whole width of the window. The app then has it too. The lines of a text
+   do not get longer than without the wide mode. */
+html.style-switch__wide .ledger-page { max-width: none; }
+html.style-switch__wide .ledger-page #ledger-app main { max-width: none; }
+html.style-switch__wide .ledger-page #ledger-app :is(p, li) { max-width: 1140px; }
+@media (min-width: 1200px) {
+	html.style-switch__wide .ledger-page { width: calc(100% - 30px); }
+}

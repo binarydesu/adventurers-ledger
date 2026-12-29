@@ -9,6 +9,8 @@ import {BrowserDb} from "./static/db.js";
 import {NO_ANSWER, loginHeaders} from "./static/fetch-loader.js";
 import {createTransport} from "./static/peer.js";
 import {openBuilt, readContent, readSource, sharing} from "@source";
+
+export {siteStorage} from "@source";
 // The name of this file has a hash of the code of the data build. So finished data of another version never counts.
 import WORKER from "./static/data-worker.js?worker&url";
 

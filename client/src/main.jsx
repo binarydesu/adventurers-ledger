@@ -5,6 +5,7 @@ import {AppProvider} from "./lib/app.jsx";
 import {I18nContext, t, setLanguage, initialLanguage, saveLanguage} from "./i18n/index.js";
 import {IN_SITE, STATIC} from "./lib/edition.js";
 import {startKeeping} from "./lib/keep-data.js";
+import {startStateCopy} from "./lib/state-copy.js";
 import {App} from "./App.jsx";
 import {ErrorBoundary} from "./components/ErrorBoundary.jsx";
 import "./styles.css";
@@ -37,6 +38,7 @@ function Root () {
 }
 
 if (STATIC) startKeeping();
+if (IN_SITE) startStateCopy();
 
 createRoot(document.getElementById("root")).render(
 	<StrictMode>

@@ -245,6 +245,39 @@ export class Ledger {
 		}));
 	}
 
+	/** One character of a backup file, checked. `state` says what a restore does with it: "added", "updated" or "kept". */
+	#characterOfFile (c) {
+		if (!isId(c?.id) || Number.isNaN(Date.parse(c.updatedAt))) throw new HttpError(400, "invalid", "The backup file is damaged");
+		const updatedAt = new Date(c.updatedAt).toISOString();
+		const old = this.store.characters.get(c.id);
+		// The copy of a character of a player is not an own character, and nobody may replace it with a file.
+		if (old && old.ownerId !== LOCAL_USER) throw new HttpError(400, "invalid", "The backup file has a character that belongs to a player of your party");
+		const doc = {
+			id: c.id, ownerId: LOCAL_USER, partyId: old?.partyId || null, createdAt: Number.isNaN(Date.parse(c.createdAt)) ? updatedAt : new Date(c.createdAt).toISOString(), updatedAt,
+			// An open tab knows the old version. The next number makes it load the document again.
+			version: (old?.version || 0) + 1, data: validateCharacter(c.data), summary: validateSummary(c.summary),
+		};
+		return {doc, old, state: !old ? "added" : old.updatedAt >= updatedAt ? "kept" : "updated"};
+	}
+
+	/** What `restore` would do with these characters: the ones that are new or newer, and the number of the damaged ones. */
+	previewRestore (characters) {
+		return this.step(() => {
+			if (!Array.isArray(characters)) throw new HttpError(400, "invalid", "This is not a list of characters");
+			const found = new Map();
+			let damaged = 0;
+			for (const c of characters) {
+				try {
+					const {doc, old, state} = this.#characterOfFile(c);
+					if (state !== "kept") found.set(doc.id, {id: doc.id, name: doc.data.name, updatedAt: doc.updatedAt, here: old?.updatedAt || null});
+				} catch {
+					damaged++;
+				}
+			}
+			return {characters: [...found.values()], damaged};
+		});
+	}
+
 	/** Load a backup file. What is here already stays, unless the character or the party in the file is newer. */
 	restore (file) {
 		return this.step(async () => {
@@ -252,20 +285,9 @@ export class Ledger {
 			if (file?.app !== "adventurers-ledger" || file.kind !== "backup" || !Array.isArray(file.characters)) throw bad("This is not a backup file of this app");
 			const result = {added: 0, updated: 0, kept: 0};
 			for (const c of file.characters) {
-				if (!isId(c?.id) || Number.isNaN(Date.parse(c.updatedAt))) throw bad("The backup file is damaged");
-				const updatedAt = new Date(c.updatedAt).toISOString();
-				const old = this.store.characters.get(c.id);
-				// The copy of a character of a player is not an own character, and nobody may replace it with a file.
-				if (old && old.ownerId !== LOCAL_USER) throw bad("The backup file has a character that belongs to a player of your party");
-				const doc = {
-					id: c.id, ownerId: LOCAL_USER, partyId: old?.partyId || null, createdAt: Number.isNaN(Date.parse(c.createdAt)) ? updatedAt : new Date(c.createdAt).toISOString(), updatedAt,
-					// An open tab knows the old version. The next number makes it load the document again.
-					version: (old?.version || 0) + 1, data: validateCharacter(c.data), summary: validateSummary(c.summary),
-				};
-				if (old && old.updatedAt >= updatedAt) result.kept++;
-				else {
-					if (old) result.updated++;
-					else result.added++;
+				const {doc, old, state} = this.#characterOfFile(c);
+				result[state]++;
+				if (state !== "kept") {
 					await this.store.characters.put(doc);
 					// The party gets it like any other save.
 					if (doc.partyId) this.live.publish(doc.partyId, "character", characterEvent(doc));

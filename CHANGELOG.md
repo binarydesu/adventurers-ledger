@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**As a page of a 5etools site**
+
+- "Save State to File" of the site also has the characters. After "Load State from File", the page "Roster" asks before it takes characters from the file.
+- The app takes the whole width in the wide mode of the site.
+
 **Fixed**
 
 - Server edition: when the disk does not take a change, the app says that it is not saved, and a deleted character or party does not get lost.
@@ -43,6 +48,8 @@
 - An effect ends with the concentration, also when it is on another version of the spell.
 - On a narrow phone, the dialog for the picture of a character shows all groups.
 - The builder does not load the character again at each step.
+- Links to 5etools: a name without a book leads to the right one, for example a magic item to the Dungeon Master's Guide. The address of a deity has its pantheon.
+- Skills, senses and mastery properties are plain text, because 5etools has no page for them.
 - On a narrow phone, the rows of the inventory fit the screen in Firefox and Safari too.
 
 **Security**

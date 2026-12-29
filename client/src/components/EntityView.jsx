@@ -82,7 +82,7 @@ function WebsiteLink ({kind, entity}) {
 	const source = String(entity.source || "").toLowerCase();
 	const official = idx?.bundle?.sources?.some(s => String(s.id).toLowerCase() === source && !s.homebrew);
 	if (!session?.fivetoolsUrl || !page || !official) return null;
-	const href = siteLink(session.fivetoolsUrl, page, entity.name, source);
+	const href = siteLink(session.fivetoolsUrl, page, entity);
 	return href ? <a className="stats__web" href={href} target="_blank" rel="noopener noreferrer" aria-label={t("website.openEntry", {name: entity.name})} title={t("website.openEntry", {name: entity.name})}>{"5etools \u2197"}</a> : null;
 }
 

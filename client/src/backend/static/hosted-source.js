@@ -279,3 +279,6 @@ export async function readContent () {
 		return {files: [], blocklist: [], problems: [`Homebrew: ${e.message}`]};
 	}
 }
+
+/** There is no site around this page. */
+export const siteStorage = null;

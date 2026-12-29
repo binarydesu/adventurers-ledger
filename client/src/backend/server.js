@@ -56,6 +56,7 @@ export function openEvents (partyId, onEvent, onState) {
 /** Only for the static edition. */
 export const inviteUrl = () => "";
 export const siteContentInfo = () => null;
+export const siteStorage = null;
 
 /** The server gives new data at the next load of the page. */
 export const onNewData = () => {};

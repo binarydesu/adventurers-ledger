@@ -21,6 +21,12 @@ export const sharing = null;
 /** The files are on the same host, and the service worker of the site keeps them. */
 export const openBuilt = () => null;
 
+/** The storage of the site. "Save State to File" in its menu writes what is there. */
+export async function siteStorage () {
+	await siteScripts();
+	return globalThis.StorageUtil || null;
+}
+
 /** {files, blocklist, problems, other} */
 export async function readContent () {
 	await siteScripts();

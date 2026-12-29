@@ -196,6 +196,10 @@ export function tagDisplayText (tag, body) {
 			return parts[5] || parts[0];
 		case "subclassFeature":
 			return parts[7] || parts[0];
+		case "deity": case "card":
+			return parts[3] || parts[0];
+		case "subclass":
+			return parts[4] || parts[0];
 		case "class":
 			return parts[3] || parts[2] || parts[0];
 		case "area": {

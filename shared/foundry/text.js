@@ -1,8 +1,8 @@
 // The text of the Foundry export: 5etools entries as the HTML of an item in Foundry VTT.
 // Every text goes through escapeHtml. Only the tags of this file are in the HTML.
 
-import {stripTags, tagDisplayText, parseUid} from "../util.js";
-import {DEFAULT_SOURCE, FIVETOOLS_PAGES, diceExpr, siteLink, tokenize} from "../tags.js";
+import {stripTags, tagDisplayText} from "../util.js";
+import {FIVETOOLS_PAGES, diceExpr, siteLink, tagEntry, tokenize} from "../tags.js";
 import {cellsOf} from "../roll-table.js";
 import {getClassFeature, getSubclassFeature} from "../engine/data-index.js";
 
@@ -48,8 +48,8 @@ export function richText (str, site = null, depth = 0) {
 		}
 		const page = FIVETOOLS_PAGES[tag];
 		if (!site || !page) return label;
-		const {name, source} = parseUid(body, DEFAULT_SOURCE[tag] || "PHB");
-		const href = site.official(source) ? siteLink(site.base, page, name, source) : null;
+		const entry = tagEntry(tag, body);
+		const href = site.official(entry.source) ? siteLink(site.base, page, entry) : null;
 		return href ? `<a href="${escapeHtml(href)}">${escapeHtml(plain(tagDisplayText(tag, body)))}</a>` : label;
 	}).join("");
 }
