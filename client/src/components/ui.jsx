@@ -8,7 +8,9 @@ const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), selec
 
 /** Round markers. `variant` "orb" (spell slots) and "gem" (class resources) draw a full marker for an unused one and an empty ring for a used one. */
 export function Pips ({max, used, onSet, label, variant = ""}) {
-	return <span className="pips" role="group" aria-label={label}>{Array.from({length: Math.min(max, 40)}, (_, i) => <button key={i} type="button" className={`pip${variant ? ` pip--${variant}` : ""}${i < used ? " used" : ""}`} aria-pressed={i < used} aria-label={`${label} ${i + 1}`} onClick={() => onSet(i < used ? i : i + 1)} />)}</span>;
+	return <span className="pips" role="group" aria-label={label}>{Array.from({length: Math.min(max, 40)}, (_, i) => <button key={i} type="button"
+		className={`pip${variant ? ` pip--${variant}` : ""}${i < used ? " used" : ""}`} aria-pressed={i < used} aria-label={`${label} ${i + 1}`}
+		onClick={() => onSet(i < used ? i : i + 1)} />)}</span>;
 }
 
 export function Modal ({title, onClose, children, footer, wide, variant}) {
@@ -50,8 +52,12 @@ export function Modal ({title, onClose, children, footer, wide, variant}) {
 		};
 	}, []);
 	return <div className={`modal-back${variant ? ` modal-back--${variant}` : ""}`} onMouseDown={e => e.target === e.currentTarget && onClose?.()}>
-		<div className={`modal${variant ? ` modal--${variant}` : ""}`} role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined} ref={ref} style={wide ? {width: "min(1100px, 100%)"} : undefined}>
-			<div className="modal__head"><h3>{title}</h3><button className="plain-btn modal__close" aria-label={t("common.close")} onClick={onClose}>{"✕"}</button></div>
+		<div className={`modal${variant ? ` modal--${variant}` : ""}`} role="dialog" aria-modal="true"
+			aria-label={typeof title === "string" ? title : undefined} ref={ref} style={wide ? {width: "min(1100px, 100%)"} : undefined}>
+			<div className="modal__head">
+				<h3>{title}</h3>
+				<button className="plain-btn modal__close" aria-label={t("common.close")} onClick={onClose}>{"✕"}</button>
+			</div>
 			<div className="modal__body">{children}</div>
 			{footer ? <div className="modal__foot">{footer}</div> : null}
 		</div>
@@ -144,7 +150,10 @@ export function DataBuilding () {
 /** Why a panel has no list: it did not load. */
 export function NoList ({retry, message}) {
 	const t = useT();
-	return <div className="alert alert-danger" role="alert">{message || t("common.listNotLoaded")} <button type="button" className="btn btn-sm" onClick={retry}>{t("common.retry")}</button></div>;
+	return <div className="alert alert-danger" role="alert">
+		{message || t("common.listNotLoaded")}{" "}
+		<button type="button" className="btn btn-sm" onClick={retry}>{t("common.retry")}</button>
+	</div>;
 }
 
 /** In place of a page that has no data yet: it loads, or it says why it did not and tries again. */
@@ -156,7 +165,11 @@ export function PageWait ({error, retry}) {
 /** A question before a step that is hard to take back. `action` names the step, "Delete" without it. */
 export function Confirm ({message, onYes, onNo, action}) {
 	const t = useT();
-	return <Modal title={action || t("common.delete")} onClose={onNo} footer={<><button className="btn" onClick={onNo}>{t("common.cancel")}</button><button className="btn btn-danger" onClick={onYes}>{action || t("common.delete")}</button></>}>
+	return <Modal title={action || t("common.delete")} onClose={onNo}
+		footer={<>
+			<button className="btn" onClick={onNo}>{t("common.cancel")}</button>
+			<button className="btn btn-danger" onClick={onYes}>{action || t("common.delete")}</button>
+		</>}>
 		<p>{message}</p>
 	</Modal>;
 }
@@ -221,7 +234,8 @@ const ICONS = {
 };
 
 export function Icon ({name, size = 18}) {
-	return <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{ICONS[name] || null}</svg>;
+	return <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+		strokeLinejoin="round" aria-hidden="true" focusable="false">{ICONS[name] || null}</svg>;
 }
 
 /**

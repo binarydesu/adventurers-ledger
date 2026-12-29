@@ -22,7 +22,9 @@ function fieldLabel (t, {field, lost, value}, {idx, result}) {
 		: group === "currency" ? key.toUpperCase()
 			: group === "state.slotsUsed" ? t("conflict.slotLevel", {n: Number(key) + 1})
 				: group === "state.conditions" ? idx?.conditions?.get?.(key)?.name || nameOfKey(key)
-					: resource?.name || mode?.name || entry?.custom?.name || entry?.name || entry?.title || (entry?.ref || entry?.variant ? nameOfKey(entry.ref || entry.variant) : null);
+					: resource?.name || mode?.name || entry?.custom?.name || entry?.name || entry?.title || (entry?.ref || entry?.variant
+						? nameOfKey(entry.ref || entry.variant)
+						: null);
 	return name ? `${label}: ${name}` : label;
 }
 
@@ -52,7 +54,9 @@ export function SaveConflicts ({C}) {
 				if (c.rule) return <li key={i}>{t(`conflict.rule.${c.rule}`)}</li>;
 				const [lost, value] = [valueText(t, c.lost), valueText(t, c.value)];
 				const plain = lost === null || value === null || lost === value;
-				return <li key={i}>{t(`conflict.${c.kept ? "kept" : "replaced"}${plain ? ".plain" : ""}`, {field: fieldLabel(t, c, {idx, result: C.result}), lost, value})}</li>;
+				return <li key={i}>{t(`conflict.${c.kept ? "kept" : "replaced"}${plain ? ".plain" : ""}`, {
+					field: fieldLabel(t, c, {idx, result: C.result}), lost, value
+				})}</li>;
 			})}</ul>
 		</div>
 		<button type="button" className="btn btn-sm" onClick={C.clearConflicts}>{t("common.dismiss")}</button>

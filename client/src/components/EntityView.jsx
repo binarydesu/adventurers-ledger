@@ -31,8 +31,13 @@ export function EntityImage ({kind, entity, size}) {
 	const large = !size && LARGE.has(kind);
 	const many = large && paths.length > 1;
 	return <figure className={`picture picture--${size || (large ? "large" : "small")}${many ? " picture--many" : ""}`}>
-		<button type="button" className="plain-btn picture__open" aria-label={label} title={label} onClick={() => setFull(true)}><DataImage loading="lazy" path={path} onError={() => fail(path)} /></button>
-		{many ? <span className="picture__more">{paths.map((p, i) => <button key={p} type="button" className="plain-btn" aria-pressed={p === path} aria-label={t("picture.number", {n: i + 1})} onClick={() => setAt(i)}><DataImage loading="lazy" path={p} onError={() => fail(p)} /></button>)}</span> : null}
+		<button type="button" className="plain-btn picture__open" aria-label={label} title={label} onClick={() => setFull(true)}>
+			<DataImage loading="lazy" path={path} onError={() => fail(path)} />
+		</button>
+		{many ? <span className="picture__more">{paths.map((p, i) => <button key={p} type="button" className="plain-btn" aria-pressed={p === path}
+			aria-label={t("picture.number", {n: i + 1})} onClick={() => setAt(i)}>
+			<DataImage loading="lazy" path={p} onError={() => fail(p)} />
+		</button>)}</span> : null}
 		{large && found.of ? <figcaption className="small muted">{t("picture.of", {name: found.of.name, source: found.of.source})}</figcaption> : null}
 		{full ? <Modal title={entity.name} variant="picture" onClose={() => setFull(false)}><DataImage path={path} /></Modal> : null}
 	</figure>;
@@ -66,8 +71,13 @@ function abilityText (arr) {
 	return arr.map(a => {
 		const parts = [];
 		for (const ab of ["str", "dex", "con", "int", "wis", "cha"]) if (a[ab]) parts.push(`${ab.toUpperCase()} +${a[ab]}`);
-		if (a.choose?.weighted) parts.push(`${a.choose.weighted.weights.map(w => `+${w}`).join("/")} among ${a.choose.weighted.from.map(x => x.toUpperCase()).join(", ")}`);
-		else if (a.choose) parts.push(`+${a.choose.amount || 1} to ${a.choose.count || 1} of ${(a.choose.from || []).map(x => x.toUpperCase()).join(", ")}`);
+		const names = list => list.map(x => x.toUpperCase()).join(", ");
+		if (a.choose?.weighted) {
+			const {weights, from} = a.choose.weighted;
+			parts.push(`${weights.map(w => `+${w}`).join("/")} among ${names(from)}`);
+		} else if (a.choose) {
+			parts.push(`+${a.choose.amount || 1} to ${a.choose.count || 1} of ${names(a.choose.from || [])}`);
+		}
 		return parts.join(", ");
 	}).join("; or ");
 }
@@ -84,7 +94,8 @@ function WebsiteLink ({kind, entity}) {
 	const official = idx?.bundle?.sources?.some(s => String(s.id).toLowerCase() === source && !s.homebrew);
 	if (!session?.fivetoolsUrl || !page || !official) return null;
 	const href = siteLink(session.fivetoolsUrl, page, entity);
-	return href ? <a className="stats__web" href={href} target="_blank" rel="noopener noreferrer" aria-label={t("website.openEntry", {name: entity.name})} title={t("website.openEntry", {name: entity.name})}>{"5etools \u2197"}</a> : null;
+	return href ? <a className="stats__web" href={href} target="_blank" rel="noopener noreferrer" aria-label={t("website.openEntry", {name: entity.name})}
+		title={t("website.openEntry", {name: entity.name})}>{"5etools \u2197"}</a> : null;
 }
 
 /** The short facts of an entry: {sub: line below the name, facts: [[label, text]]}. */
@@ -93,7 +104,9 @@ export function entityFacts (kind, e, t) {
 	let sub = null;
 	if (kind === "spell") {
 		sub = spellLevelSchool(e) + (e.meta?.ritual ? " (ritual)" : "");
-		meta.push([t("fact.castingTime"), spellTime(e)], [t("fact.range"), spellRange(e)], [t("fact.components"), spellComponents(e)], [t("fact.duration"), spellDuration(e)]);
+		meta.push([
+			t("fact.castingTime"), spellTime(e)
+		], [t("fact.range"), spellRange(e)], [t("fact.components"), spellComponents(e)], [t("fact.duration"), spellDuration(e)]);
 	} else if (kind === "item" || kind === "baseitem") {
 		sub = itemTypeLine(e);
 		if (e.dmg1) meta.push([t("fact.damage"), `${e.dmg1}${e.dmg2 ? ` (${e.dmg2} versatile)` : ""} ${damageType(e.dmgType)}`]);
@@ -135,9 +148,14 @@ export function EntityView ({kind, entity, extra, secret}) {
 	const {sub, facts} = entityFacts(kind, e, t);
 	const entries = kind === "spell" && e.entriesHigherLevel ? [...(e.entries || []), ...e.entriesHigherLevel] : e.entries;
 	return <div className="stats">
-		<div className="stats__name"><span>{e.name}</span><span className="src"><SourceBadge source={e.source} /><WebsiteLink kind={kind} entity={e} /></span></div>
+		<div className="stats__name">
+			<span>{e.name}</span>
+			<span className="src"><SourceBadge source={e.source} /><WebsiteLink kind={kind} entity={e} /></span>
+		</div>
 		{sub ? <div className="stats__sub">{sub}</div> : null}
-		{facts.length ? <dl className="stats__meta">{facts.map(([k, v]) => [<dt key={`${k}t`}>{k}</dt>, <dd key={`${k}d`}><RenderString str={String(v)} /></dd>])}</dl> : null}
+		{facts.length ? <dl className="stats__meta">{facts.map(([k, v]) => [<dt key={`${k}t`}>{k}</dt>, <dd key={`${k}d`}>
+			<RenderString str={String(v)} />
+		</dd>])}</dl> : null}
 		{extra}
 		<EntityImage key={`${e.name}|${e.source}`} kind={kind} entity={e} />
 		<Entries entries={entries || []} ctx={{label: e.name, secret}} />
@@ -152,6 +170,7 @@ export function EntityPopover () {
 	const {kind, entity, secret} = popover;
 	return <Modal title={entity.name} onClose={() => setPopover(null)}>
 		{secret ? <p className="small muted">{t("comp.secret.text")}</p> : null}
-		{kind === "feature" ? <Entries entries={entity.entries} ctx={{label: entity.name, secret}} /> : <EntityView kind={kind} entity={entity} secret={secret} />}
+		{kind === "feature" ? <Entries entries={entity.entries} ctx={{label: entity.name, secret}} /> : <EntityView kind={kind} entity={entity}
+			secret={secret} />}
 	</Modal>;
 }
