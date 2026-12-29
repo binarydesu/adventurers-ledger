@@ -7,8 +7,7 @@
 **Value:** A machine finds an unknown name or an unused import before a person does.
 
 **Problem:** The repository has no linter and no fixed format. 41 lines of `client/src/pages/Sheet.jsx` are longer than
-200
-characters. Up to now, a script outside of the repository looks for unknown names.
+200 characters. Up to now, a script outside of the repository looks for unknown names.
 
 ## What
 
@@ -27,5 +26,4 @@ characters. Up to now, a script outside of the repository looks for unknown name
 ## Question for the owner
 
 `CLAUDE.md` says that a new package needs your yes. Are `eslint` and `eslint-plugin-react-hooks` fine as packages for
-the
-development?
+the development?

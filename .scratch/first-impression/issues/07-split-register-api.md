@@ -7,8 +7,7 @@
 **Value:** A reader finds a route and its rules in a file of its own.
 
 **Problem:** `registerApi` in `server/api.js` is one function with 1,181 lines. All routes of accounts, characters,
-parties, homebrew
-and settings share its local helpers.
+parties, homebrew and settings share its local helpers.
 
 ## What
 

@@ -7,8 +7,7 @@
 **Value:** The first contact with a community follows its rules and does not look like advertising from a machine.
 
 **Problem:** Many communities have rules for new projects and for the use of AI. A post that ignores them gets removed,
-and it
-stays in the memory of the readers.
+and it stays in the memory of the readers.
 
 ## What
 

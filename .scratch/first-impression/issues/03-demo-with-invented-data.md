@@ -7,8 +7,7 @@
 **Value:** A visitor sees a sheet and a party in one click, without 5etools data.
 
 **Problem:** "Open the app" in `README.md` leads to the hosted edition. It first asks for the address or the ZIP file of
-a 5etools
-copy. A visitor without one sees nothing of the app.
+a 5etools copy. A visitor without one sees nothing of the app.
 
 ## What
 
@@ -33,5 +32,4 @@ copy. A visitor without one sees nothing of the app.
 
 - The other two editions do not need it. The server edition has an operator, and the static edition has data.
 - The version plan stops new functions if ticket 02 is accepted. This ticket is an exception, because it changes only
-  the
-  first step.
+  the first step.

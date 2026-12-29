@@ -1,7 +1,7 @@
 # What a skeptical stranger sees first
 
-**Goal:** A person who does not know the project, and who distrusts projects made with AI, finds honest answers to
-three questions: who made this, does it work, and will it be there next year.
+**Goal:** A person who does not know the project, and who distrusts projects made with AI, finds honest answers to three
+questions: who made this, does it work, and will it be there next year.
 
 ## Where the tickets come from
 
@@ -41,5 +41,5 @@ day.
 
 ## Order
 
-01 and 03 first, because each visitor sees them. Then 02, because it gives time for the rest. 09 comes before 07 and
-08, because a linter makes these moves safer. 12 is the last one.
+01 and 03 first, because each visitor sees them. Then 02, because it gives time for the rest. 09 comes before 07 and 08,
+because a linter makes these moves safer. 12 is the last one.

@@ -7,8 +7,7 @@
 **Value:** Strangers see what is open, and can answer. The repository gets smaller.
 
 **Problem:** `.scratch` has 230 files with 9,262 lines, and nearly all of them are finished. They read like instructions
-for agents.
-At the same time, the list of issues on GitHub is empty, so the project looks as if nobody uses it.
+for agents. At the same time, the list of issues on GitHub is empty, so the project looks as if nobody uses it.
 
 ## What
 

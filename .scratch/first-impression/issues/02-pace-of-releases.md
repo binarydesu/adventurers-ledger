@@ -7,8 +7,8 @@
 **Value:** A version is something that people used before it came out.
 
 **Problem:** The repository had 121 commits on one day and 10 releases in 5 days, 6 of them on one day. A stranger asks
-who read
-and tried all of this. `docs/VERSIONS.md` says to collect corrections for one to two weeks, but nothing enforces it.
+who read and tried all of this. `docs/VERSIONS.md` says to collect corrections for one to two weeks, but nothing
+enforces it.
 
 ## What
 

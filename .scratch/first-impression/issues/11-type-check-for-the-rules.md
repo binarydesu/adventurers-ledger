@@ -7,8 +7,7 @@
 **Value:** A wrong field name in the rules shows before a test or a player finds it.
 
 **Problem:** The project is JavaScript without types. The rules in `shared/engine` pass large objects between many
-files, and only
-the tests find a wrong name.
+files, and only the tests find a wrong name.
 
 ## What
 

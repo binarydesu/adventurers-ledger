@@ -7,8 +7,7 @@
 **Value:** Each function that stays has a reason, and somebody keeps it working in three editions.
 
 **Problem:** Some functions are far from "build a character and play". Each one needs tests, texts, documents and care
-in all
-editions. A stranger reads the long list as "built because it was possible".
+in all editions. A stranger reads the long list as "built because it was possible".
 
 ## What
 

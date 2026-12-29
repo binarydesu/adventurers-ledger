@@ -7,9 +7,8 @@
 **Value:** A visitor knows after half a minute why this app exists and for whom it is.
 
 **Problem:** `README.md` has 137 lines, and about 40 of them are a list of functions. `docs/FEATURES.md` has the same
-list with more
-details. All documents use the same simplified English. That is right for instructions. In the first text about the
-project, it sounds like the manual of a machine.
+list with more details. All documents use the same simplified English. That is right for instructions. In the first text
+about the project, it sounds like the manual of a machine.
 
 ## What
 

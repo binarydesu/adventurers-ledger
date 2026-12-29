@@ -7,8 +7,7 @@
 **Value:** A failed test stops only its own subject, and one test can run alone.
 
 **Problem:** `test/e2e/flows.spec.js` has 7,091 lines and 137 tests in serial mode. Many of them need the data of the
-tests before
-them. After one failure, all later tests do not run, and nobody can start some of them alone.
+tests before them. After one failure, all later tests do not run, and nobody can start some of them alone.
 
 ## What
 

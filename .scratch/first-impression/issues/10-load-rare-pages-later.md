@@ -7,8 +7,7 @@
 **Value:** The first start on a phone is faster.
 
 **Problem:** The server edition has one JavaScript file with 1,561 KB, or 484 KB compressed. A player who opens the
-sheet also loads
-the pages of the DM, the PDF code, the Foundry export and the pixel avatar.
+sheet also loads the pages of the DM, the PDF code, the Foundry export and the pixel avatar.
 
 ## What
 
