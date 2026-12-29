@@ -80,7 +80,7 @@ function TimedWeapons ({group, columns, children}) {
 		<tr className="action-cols__line action-cols__timed">
 			<td colSpan={columns}>
 				<button type="button" className="chip chip--more" aria-expanded={open} onClick={() => setOpen(!open)}>
-					<b>{when ? timeText(when, t) : t("sheet.actions.situational")}:</b> {rows.map(row => row.name).join(", ")}
+					{open ? "▾" : "▸"} <b>{when ? timeText(when, t) : t("sheet.actions.situational")}:</b> {rows.map(row => row.name).join(", ")}
 				</button>
 			</td>
 		</tr>

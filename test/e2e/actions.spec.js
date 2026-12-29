@@ -362,7 +362,7 @@ test("actions: weapons for a time wait behind one line that says when they are t
 		});
 		await page.getByRole("tab", {name: "Main"}).click();
 		const line = page.locator(".action-cols__timed button");
-		await expect(line).toHaveText(`${title} ${names.join(", ")}`);
+		await expect(line).toHaveText(`▸ ${title} ${names.join(", ")}`);
 		await expect(row("Unarmed Strike")).toBeVisible();
 		await expect(row("Moon Claw")).toHaveCount(0);
 		if (process.env.SHOT_DIR) await page.locator(".actions-panel").screenshot({path: `${process.env.SHOT_DIR}/${species}-closed.png`});
