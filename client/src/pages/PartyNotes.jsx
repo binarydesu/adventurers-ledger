@@ -39,7 +39,11 @@ function NoteForm ({initial, onSave, onCancel, onDraft, submitLabel}) {
 				<input id={`${id}-date`} type="text" maxLength={LIMITS.noteDate} value={draft.date} onChange={e => setDraft({...draft, date: e.target.value})}
 					style={{width: 150}} />
 			</div>
-			<div className="field grow"><label htmlFor={`${id}-title`}>{t("journal.entryTitle")}</label><input id={`${id}-title`} type="text" required maxLength={LIMITS.noteTitle} value={draft.title} onChange={e => setDraft({...draft, title: e.target.value.replace(/[\r\n]+/g, " ")})} /></div>
+			<div className="field grow">
+				<label htmlFor={`${id}-title`}>{t("journal.entryTitle")}</label>
+				<input id={`${id}-title`} type="text" required maxLength={LIMITS.noteTitle} value={draft.title}
+					onChange={e => setDraft({...draft, title: e.target.value.replace(/[\r\n]+/g, " ")})} />
+			</div>
 		</div>
 		<div className="field">
 			<label htmlFor={`${id}-text`}>{t("journal.text")}</label>

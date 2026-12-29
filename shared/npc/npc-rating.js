@@ -92,7 +92,8 @@ function scaleDamage (damage, factor) {
 }
 
 const hpText = ({average, formula, special}) => (formula || special ? `${average ?? "–"} (${formula || special})` : String(average ?? "–"));
-const damageText = damage => damage.map(({dice, type}) => [/^\d+$/.test(dice) ? dice : `${diceAverage(dice)} (${dice})`, type].filter(Boolean).join(" ")).join(" + ");
+const amountText = dice => (/^\d+$/.test(dice) ? dice : `${diceAverage(dice)} (${dice})`);
+const damageText = damage => damage.map(({dice, type}) => [amountText(dice), type].filter(Boolean).join(" ")).join(" + ");
 
 const hasOwnHp = npc => npc.own.includes("hp") || npc.own.includes("hpDice");
 

@@ -63,8 +63,11 @@ const HEAD_RE = /^\{@(atkr?) ([mrws,]+)\} \{@hit \+?(-?\d+)\}(?: to hit)?(?:, re
 const DAMAGE_RE = /^(?:,? (?:plus|and) )?(\d+)(?: \(\{@damage ([^{}|]+)\}\))?(?: ([A-Za-z]+))? damage(?=[^a-z]|$)/;
 
 /** What two ways to write the same sentence have in common. */
-const plain = text => text.replace(/\s+/g, " ").replace(/\{@(damage|hit) ([^{}|]*)\}/g, (m, tag, x) => `{@${tag} ${x.replace(/[\s+]*([+-]) */g, "$1").replace(/^\+/, "")}}`)
-	.replace(/\branged (?=\d)/, "range ").replace(/ ft\./g, " ft").replace(/ ft,? (?:or|and) range /, " ft or range ").replace(/,? (?:plus|and) (?=\d+ (?:\(\{@damage|[A-Za-z]+ damage))/g, " plus ")
+const plain = text => text
+	.replace(/\s+/g, " ")
+	.replace(/\{@(damage|hit) ([^{}|]*)\}/g, (m, tag, x) => `{@${tag} ${x.replace(/[\s+]*([+-]) */g, "$1").replace(/^\+/, "")}}`)
+	.replace(/\branged (?=\d)/, "range ").replace(/ ft\./g, " ft").replace(/ ft,? (?:or|and) range /, " ft or range ")
+	.replace(/,? (?:plus|and) (?=\d+ (?:\(\{@damage|[A-Za-z]+ damage))/g, " plus ")
 	.replace(/^(\{@atkr [^}]+\} \{@hit [^}]+\}) to hit/, "$1").replace(/([.]) *$/, "$1").trim().toLowerCase();
 
 /** The fields of an attack from the entries of a stat block, or null when they do not fit. */

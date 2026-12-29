@@ -59,7 +59,13 @@ export function compareRows (columns) {
 			return {...r, equal};
 		});
 	};
-	const parts = collect(c => c.parts, p => p.key, p => (p.title.name ? {name: p.title.name.replace(columns.length > 1 ? /\s*\([^)]*\)\s*$/ : /$^/, "").replace(/;.*$/, "")} : p.title), p => p.entries);
+	/** The title without what only one column has: the text in parentheses, and what follows a semicolon. */
+	const partTitle = ({title}) => {
+		if (!title.name) return title;
+		const name = columns.length > 1 ? title.name.replace(/\s*\([^)]*\)\s*$/, "") : title.name;
+		return {name: name.replace(/;.*$/, "")};
+	};
+	const parts = collect(c => c.parts, p => p.key, partTitle, p => p.entries);
 	return {
 		facts: collect(c => c.facts, f => f[0], f => ({name: f[0]}), f => f[1]),
 		parts: parts.sort((a, b) => a.order - b.order),

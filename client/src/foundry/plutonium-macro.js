@@ -40,7 +40,10 @@ if (!plutonium?.active || !tools?.pGetImporter || !tools.ImportOpts || typeof Da
 
 // Which character?
 const actors = game.actors.filter(a => a.type === "character" && a.isOwner && a.items.some(refOf));
-if (!actors.length) return ui.notifications.error(`${TITLE}: no character here comes from a new file of the app. Export the character again, and import that file with "Import Data".`);
+if (!actors.length) {
+	return ui.notifications.error(`${TITLE}: no character here comes from a new file of the app. `
+		+ `Export the character again, and import that file with "Import Data".`);
+}
 let chosen = actors.find(a => a === actor) ?? actors[0];
 if (actors.length > 1) {
 	const options = actors.map(a => `<option value="${escape(a.id)}"${a === chosen ? " selected" : ""}>${escape(a.name)}</option>`).join("");
@@ -125,7 +128,10 @@ function combine (mine, theirs) {
 	}
 	const {notes, weight} = mine.flags[LEDGER];
 	if (weight !== undefined) out.system.weight = mine.system.weight;
-	if (notes) out.system.description = {...out.system.description, value: `${String(notes).split("\n").map(line => `<p>${escape(line)}</p>`).join("")}${out.system.description?.value ?? ""}`};
+	if (notes) {
+		const ownText = String(notes).split("\n").map(line => `<p>${escape(line)}</p>`).join("");
+		out.system.description = {...out.system.description, value: `${ownText}${out.system.description?.value ?? ""}`};
+	}
 	return out;
 }
 
@@ -155,5 +161,6 @@ if (!done) return ui.notifications.error(`${TITLE}: Plutonium found none of the 
 await chosen.importFromJSON(JSON.stringify(data));
 if (missing.length) {
 	console.warn(`${TITLE}: not found in Plutonium:`, missing);
-	ui.notifications.warn(`${TITLE}: ${done} entries are complete. These stay as they were: ${escape(missing.slice(0, 10).join(", "))}${missing.length > 10 ? ", ..." : ""}`, {permanent: true});
+	const names = `${escape(missing.slice(0, 10).join(", "))}${missing.length > 10 ? ", ..." : ""}`;
+	ui.notifications.warn(`${TITLE}: ${done} entries are complete. These stay as they were: ${names}`, {permanent: true});
 } else ui.notifications.info(`${TITLE}: all ${done} entries are complete.`);

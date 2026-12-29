@@ -23,7 +23,12 @@ export const TRY_AGAIN = HOUR;
 const LISTS = ["class", "subclass", "classFeature", "subclassFeature", "spell", "race", "subrace", "background", "feat", "optionalfeature", "item", "baseitem"];
 
 /** What a host says about a file. A page can read the ETag of another host only when the host allows it. */
-export const markOf = ({status, headers}) => ({status, tag: headers?.get("ETag")?.replace(/^W\//, "") || null, date: headers?.get("Last-Modified") || null, length: headers?.get("Content-Length") || null});
+export const markOf = ({status, headers}) => ({
+	status,
+	tag: headers?.get("ETag")?.replace(/^W\//, "") || null,
+	date: headers?.get("Last-Modified") || null,
+	length: headers?.get("Content-Length") || null,
+});
 
 /** The host is too busy to say anything about its files. Without the method HEAD (501), another question is fine. */
 const isBusy = ({status}) => status === 429 || (status >= 500 && status !== 501);

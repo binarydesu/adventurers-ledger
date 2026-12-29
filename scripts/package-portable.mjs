@@ -52,7 +52,8 @@ const generated = [];
 if (nodeVersion) {
 	const res = await fetch(`https://nodejs.org/dist/${nodeVersion}/SHASUMS256.txt`);
 	if (!res.ok) throw new Error(`Could not fetch checksums for ${nodeVersion}: HTTP ${res.status}`);
-	const sums = (await res.text()).split("\n").filter(l => /^[0-9a-f]{64} {2}node-v[\d.]+-(win-(x64|arm64)\.zip|(linux|darwin)-(x64|arm64)\.tar\.gz)$/.test(l));
+	const wanted = /^[0-9a-f]{64} {2}node-v[\d.]+-(win-(x64|arm64)\.zip|(linux|darwin)-(x64|arm64)\.tar\.gz)$/;
+	const sums = (await res.text()).split("\n").filter(line => wanted.test(line));
 	if (sums.length < 4) throw new Error("Unexpected SHASUMS256.txt content");
 	generated.push(["runtime-pins/node-version.txt", `${nodeVersion}\n`], ["runtime-pins/SHASUMS256.txt", `${sums.join("\n")}\n`]);
 }

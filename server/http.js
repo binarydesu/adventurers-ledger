@@ -159,7 +159,8 @@ export function assertObject (body) {
 
 /** A text from outside for the log: in quotes, on one line, and without characters that change the display. */
 export function quoted (text) {
-	return JSON.stringify(String(text ?? "")).replace(/[\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+	const escaped = c => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`;
+	return JSON.stringify(String(text ?? "")).replace(/[\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069]/g, escaped);
 }
 
 /** The same for a longer text without quotes, such as the message of an error. */

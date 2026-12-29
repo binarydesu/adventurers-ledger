@@ -61,7 +61,10 @@ export function itemTypeLine (item) {
 	};
 	if (item.wondrous) parts.push("Wondrous item");
 	else if (item.staff && !item.weapon) parts.push("Staff");
-	else if (TYPES[t]) parts.push(`${item.weaponCategory ? `${item.weaponCategory[0].toUpperCase()}${item.weaponCategory.slice(1)} ` : ""}${TYPES[t].toLowerCase()}`.replace(/^\w/, c => c.toUpperCase()));
+	else if (TYPES[t]) {
+		const type = `${item.weaponCategory ? `${item.weaponCategory} ` : ""}${TYPES[t].toLowerCase()}`;
+		parts.push(type.replace(/^\w/, c => c.toUpperCase()));
+	}
 	if (RARITY(item.rarity)) parts.push(item.rarity);
 	if (item.reqAttune) parts.push(`requires attunement${typeof item.reqAttune === "string" ? ` ${stripTags(item.reqAttune)}` : ""}`);
 	return parts.join(", ");

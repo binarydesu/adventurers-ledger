@@ -91,7 +91,8 @@ export function HomebrewPage () {
 					setBusy(false);
 				}
 			}}>
-				<input type="url" className="grow" placeholder="https://..." value={url} onChange={e => setUrl(e.target.value)} aria-label={t("brew.fromUrl")} />
+				<input type="url" className="grow" placeholder="https://..." value={url} onChange={e => setUrl(e.target.value)}
+					aria-label={t("brew.fromUrl")} />
 				<button className="btn" disabled={busy}>{t("brew.fromUrl")}</button>
 			</form>
 		</div>

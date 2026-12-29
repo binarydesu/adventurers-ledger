@@ -115,7 +115,9 @@ export function registerAdmin (router, deps, helpers) {
 		limit(`website:${admin.id}`, 30, 10 * 60e3);
 		const body = await readJson(ctx.req);
 		const url = cleanWebsiteUrl(body?.url);
-		if (url === null || typeof body.links !== "boolean") throw new HttpError(400, "invalid", "The website needs an address that starts with http:// or https://, or an empty one");
+		if (url === null || typeof body.links !== "boolean") {
+			throw new HttpError(400, "invalid", "The website needs an address that starts with http:// or https://, or an empty one");
+		}
 		store.settings.data.websiteUrl = url;
 		store.settings.data.websiteLinks = body.links;
 		await store.settings.save();

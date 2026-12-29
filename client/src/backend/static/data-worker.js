@@ -52,6 +52,7 @@ self.onmessage = async ({data: {part, base, login, stored, files, blocklist, kee
 		const marks = versions ? [...loader.marks, [VERSIONS_FILE, await versions]] : [];
 		self.postMessage({built: loader.whole ? {packed: await pack(result), marks} : null});
 	} catch (e) {
-		self.postMessage({code: e.code, error: `${e.message}${/HTTP 401$/.test(e.message) ? ". The address wants a user name and a password, or the ones you entered are wrong." : ""}`});
+		const hint = /HTTP 401$/.test(e.message) ? ". The address wants a user name and a password, or the ones you entered are wrong." : "";
+		self.postMessage({code: e.code, error: `${e.message}${hint}`});
 	}
 };

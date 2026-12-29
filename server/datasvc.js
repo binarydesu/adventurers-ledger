@@ -541,10 +541,16 @@ export async function assertAllowedHost (hostname) {
 export function dataSourceHint (message) {
 	const m = String(message || "");
 	if (/HTTP 401/.test(m)) return " The site wants a user name and password (Basic Auth), or the ones you entered are wrong.";
-	if (/HTTP 403/.test(m)) return " The site refuses requests from programs. Public 5etools sites do this: use your own copy instead (your self-hosted 5etools address, or a local folder with the 5etools files).";
+	if (/HTTP 403/.test(m)) {
+		return " The site refuses requests from programs. Public 5etools sites do this: use your own copy instead "
+			+ "(your self-hosted 5etools address, or a local folder with the 5etools files).";
+	}
 	if (/HTTP 404/.test(m)) return " Check the address: it must point to the folder that contains index.html and data/.";
 	if (/ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(m)) return " The host name was not found.";
 	if (/abort|timed? ?out|ETIMEDOUT|ECONNREFUSED|ECONNRESET/i.test(m)) return " The site did not answer. Check the address and the port.";
-	if (/certificate|self[- ]signed|UNABLE_TO_VERIFY|CERT_/i.test(m)) return " The site uses a certificate that is not trusted. Set NODE_EXTRA_CA_CERTS to your certificate authority, or use the http:// address in your home network.";
+	if (/certificate|self[- ]signed|UNABLE_TO_VERIFY|CERT_/i.test(m)) {
+		return " The site uses a certificate that is not trusted. "
+			+ "Set NODE_EXTRA_CA_CERTS to your certificate authority, or use the http:// address in your home network.";
+	}
 	return "";
 }

@@ -25,8 +25,12 @@ export function changeHp (hp, max, {kind, n} = {}) {
  */
 export function playerStat (npc) {
 	const {name, playersName, from} = npc;
-	// The name of a tag such as {@hit 5} is no text.
-	const hide = names => text => (playersName ? text.normalize("NFC").split(/(\{@[a-z]+)/).map((part, i) => (i % 2 ? part : maskName(part, names, playersName))).join("") : text);
+	const hide = names => text => {
+		if (!playersName) return text;
+		// Every second part is the name of a tag such as {@hit 5}, and this is no text.
+		const parts = text.normalize("NFC").split(/(\{@[a-z]+)/);
+		return parts.map((part, i) => (i % 2 ? part : maskName(part, names, playersName))).join("");
+	};
 	const real = [name.normalize("NFC")];
 	return copyStat(npcStat(npc), {word: hide(real), inText: hide([...real, ...(from ? [from.name.normalize("NFC")] : [])]), entryChars: NPC_LIMITS.chars});
 }

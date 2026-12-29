@@ -53,7 +53,11 @@ export function ToolsPage () {
 					}}><DieIcon /> {t("tools.generate")}</button>
 				</div>
 				<p style={{whiteSpace: "pre-wrap"}}>{bs.text}</p>
-				{session?.fivetoolsUrl ? <a className="small" href={`${session.fivetoolsUrl.replace(/\/?$/, "/")}lifegen.html`} target="_blank" rel="noopener noreferrer">{t("details.lifegenLink")}</a> : null}
+				{session?.fivetoolsUrl
+					? <a className="small" href={`${session.fivetoolsUrl.replace(/\/?$/, "/")}lifegen.html`} target="_blank" rel="noopener noreferrer">
+						{t("details.lifegenLink")}
+					</a>
+					: null}
 			</div></div>
 		</div>
 		<div className="panel"><div className="panel__head"><h3 className="panel__title">{t("tools.external")}</h3></div><div className="panel__body">

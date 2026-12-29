@@ -21,7 +21,10 @@ export function spellRange (sp) {
 }
 
 /** The same in the short form of a table: "60 ft." or "Self, 15 ft. cone". */
-export const spellRangeShort = sp => spellRange(sp).replace(/ (feet|foot)$/, " ft.").replace(/ miles?$/, " mi.").replace(/^Self \((\d+)-(?:foot|(mile)) (.*)\)$/, (_, n, mile, shape) => `Self, ${n} ${mile ? "mi." : "ft."} ${shape}`);
+export const spellRangeShort = sp => spellRange(sp)
+	.replace(/ (feet|foot)$/, " ft.")
+	.replace(/ miles?$/, " mi.")
+	.replace(/^Self \((\d+)-(?:foot|(mile)) (.*)\)$/, (_, n, mile, shape) => `Self, ${n} ${mile ? "mi." : "ft."} ${shape}`);
 
 function oneDuration (d) {
 	if (!isObj(d)) return "";

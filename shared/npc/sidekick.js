@@ -252,15 +252,18 @@ function levelFrom (npc, plan, decisions, answers) {
 /** The attacks with fields: [key, attack], and the key is "action.0". */
 const attacksOf = npc => Object.keys(NPC_LISTS).flatMap(list => npc[list].map((x, i) => [`${list}.${i}`, x]).filter(([, x]) => x.attack));
 
+/** A spell attack uses a score of the mind, a weapon Strength or Dexterity. */
+const abilitiesOf = kind => (/s/.test(kind) ? ["int", "wis", "cha"] : ["str", "dex"]);
+
 /** The scores that an attack can use: the ones whose modifier gives its bonus. */
 function fitting (npc, {kind, toHit, ability}) {
 	if (ability) return [ability];
-	return (/s/.test(kind) ? ["int", "wis", "cha"] : ["str", "dex"]).filter(a => abilityMod(npc[a]) + npc.pb + attackBonus(npc.sidekick) === toHit);
+	return abilitiesOf(kind).filter(a => abilityMod(npc[a]) + npc.pb + attackBonus(npc.sidekick) === toHit);
 }
 
 /** The attacks that need the answer of the DM: a score that they can use changes its modifier, and it is not clear which one they use. */
 function unclearAttacks (npc, changed) {
-	return attacksOf(npc).map(([key, {name, attack}]) => ({key, name, from: /s/.test(attack.kind) ? ["int", "wis", "cha"] : ["str", "dex"], fits: fitting(npc, attack)}))
+	return attacksOf(npc).map(([key, {name, attack}]) => ({key, name, from: abilitiesOf(attack.kind), fits: fitting(npc, attack)}))
 		.filter(x => x.fits.length !== 1 && x.from.some(a => changed.includes(a)));
 }
 

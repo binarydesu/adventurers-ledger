@@ -21,7 +21,9 @@ export const signed = n => (n < 0 ? `-${-n}` : `+${n}`);
 function terms (formula) {
 	const text = String(formula ?? "").replace(/\s+/g, "").replace(/−/g, "-").toLowerCase();
 	if (!/^\d+(d\d+)?([+-]\d+(d\d+)?)*$/.test(text)) return null;
-	return [...text.matchAll(/([+-]?)(\d+)(?:d(\d+))?/g)].map(([, sign, count, faces]) => ({sign: sign === "-" ? -1 : 1, count: Number(count), faces: faces ? Number(faces) : null}));
+	return [...text.matchAll(/([+-]?)(\d+)(?:d(\d+))?/g)].map(([, sign, count, faces]) => ({
+		sign: sign === "-" ? -1 : 1, count: Number(count), faces: faces ? Number(faces) : null,
+	}));
 }
 
 /** The number of hit dice in the text of the hit dice, or null. */
