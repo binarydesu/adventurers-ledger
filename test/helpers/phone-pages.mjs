@@ -159,7 +159,7 @@ export const DIALOGS = {
 	"Conditions.jsx init.conditionsOf": "initiative, conditions",
 	"Effects.jsx effects.addTitle": "effects dialog",
 	"Effects.jsx effects.editTitle": "new effect dialog",
-	"Encounters.jsx enc.addTitle": "encounter, add monsters",
+	"EncounterMonsters.jsx enc.addTitle": "encounter, add monsters",
 	"EntityView.jsx entity.name": "a picture in full size",
 	"EntityView.jsx entity.name 2": "an entry of the data",
 	"Filters.jsx filter.filters": "filters of a list",
