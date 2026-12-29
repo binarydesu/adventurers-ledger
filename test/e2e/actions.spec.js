@@ -382,3 +382,49 @@ test("actions: a weapon that a trait creates is an attack, and a trait that take
 	if (process.env.SHOT_DIR) await page.locator(".actions-panel").screenshot({path: `${process.env.SHOT_DIR}/phone.png`});
 	await page.setViewportSize({width: 1280, height: 720});
 });
+
+test("actions: a reaction that attacks has the values of a weapon, and the player takes another weapon in the row", async () => {
+	await addHomebrew("Duel Book", {
+		_meta: {sources: [{json: "HBDuel", full: "The Duel Book", abbreviation: "HBDuel"}], edition: "one"},
+		race: [{name: "Duelist", source: "HBDuel", size: ["M"], speed: 30, entries: [
+			{type: "entries", name: "Answer", entries: ["When a creature misses you, you can take a {@variantrule Reaction|XPHB} to make one melee attack against it with a weapon or an Unarmed Strike."]},
+			{type: "entries", name: "Quick Fists", entries: ["You can make two Unarmed Strikes as a Bonus Action."]},
+		]}],
+	});
+	await importCharacter({
+		...newCharacter({ruleset: "2024", name: "Duel Hero"}),
+		species: {key: "duelist|hbduel"},
+		abilities: {method: "manual", base: {str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10}},
+		levels: [{class: "barbarian|ts1", hp: null}],
+		inventory: [{id: "sword", ref: "longsword|tst", qty: 1, equipped: true}],
+	});
+	await page.setViewportSize({width: 1280, height: 900});
+	await page.getByRole("tab", {name: "Main"}).click();
+	const row = (type, name) => page.locator(`.action-cols__type--${type} .action-cols__row`, {has: page.getByText(name, {exact: true})});
+	const answer = row("reaction", "Answer");
+	const pick = answer.getByLabel("Weapon for Answer");
+	await expect(pick.locator("option")).toHaveText(["Longsword", "Unarmed Strike"]);
+	await expect(answer.locator(".action-cols__damage")).toContainText("1d8+3");
+	await expect(row("bonus", "Quick Fists")).toContainText("Unarmed Strike");
+	await expect(row("bonus", "Quick Fists").locator("select")).toHaveCount(0);
+	await expect(row("bonus", "Quick Fists").locator(".action-cols__hit")).toHaveText("+5");
+
+	await pick.selectOption("Unarmed Strike");
+	await expect(answer.locator(".action-cols__damage")).toContainText("4");
+	await expect(answer.locator(".action-cols__damage")).not.toContainText("1d8");
+	await answer.locator(".action-cols__hit button").click();
+	await expect(page.locator(".dice-panel .roll").first()).toContainText("Answer attack");
+	for (const [name, width, height] of [["desktop5", 1280, 900], ["tablet5", 768, 1024], ["phone5", 390, 844]]) {
+		await page.setViewportSize({width, height});
+		await noSideScrollNow();
+		await expect(pick).toBeVisible();
+		const widths = await page.locator(".action-cols, .action-cols > tbody").evaluateAll(list => list.map(el => Math.round(el.getBoundingClientRect().width)));
+		expect(Math.max(...widths) - Math.min(...widths), `the groups fill the box at ${width} px`).toBeLessThanOrEqual(1);
+		if (process.env.SHOT_DIR) await page.locator(".actions-panel").screenshot({path: `${process.env.SHOT_DIR}/${name}.png`});
+	}
+	await page.setViewportSize({width: 1280, height: 720});
+	await expect(async () => {
+		await page.reload();
+		await expect(pick).toHaveValue("unarmed", {timeout: 1000});
+	}).toPass();
+});

@@ -1,0 +1,201 @@
+// The attack that a feature gives with a bonus action or a reaction, such as a riposte. The data has no field for it, so
+// the module reads sentences of a fixed form and takes the values from the rows of the attacks. A text that is not
+// clear gives no values: a missing value is better than a wrong one.
+import {isWeapon} from "./items.js";
+import {averageOf, withMod} from "./sheet/attacks.js";
+import {sentences} from "./text-grants.js";
+import {lc} from "../util.js";
+
+const MAX_DEPTH = 8;
+const MAX_SENTENCE = 600;
+
+const ACTIONS = {bonus: /\bbonus action\b/, reaction: /\breaction\b/};
+const COUNT = "(?:an?|one|two|three|1|2|3)(?: (?:single|additional|extra|special|bonus|more|final))*";
+const KIND = "(?:(?<kind>melee or ranged|ranged or melee|melee|ranged) )?";
+/** What the character does. The sentence goes on after it. */
+const FORMS = [
+	{form: `make ${COUNT} (?<strike>unarmed strikes?)\\b(?! to (?:shove|grapple))`},
+	{form: `make ${COUNT} (?<own>bite|claws?|horns?|gore|hoof|hooves|tail|talons?|slam|sting|tusks?|beak) attacks?\\b`},
+	{form: `make an (?<opportunity>opportunity attack)\\b`},
+	{form: `make ${COUNT} ${KIND}(?:weapon )?attacks?(?: rolls?)?\\b(?! (?:action|or damage))`},
+	{form: "attack (?=with an? )"},
+	{form: "(?<=\\bto )attack (?:that|the) (?:creature|attacker|target)\\b"},
+].map(({form}) => new RegExp(`\\b${form}`, "g"));
+/** Before the attack: the character itself does it, and it is no condition. */
+const YOU_CAN = /^.*\byou (?:can|may) (?!see\b|hear\b)([^;:]*)$/;
+const COMMAND = /^(?:as (?:a|an|your) (?:bonus action|reaction), |(?:bonus action|reaction): )(?:you )?$/;
+const OF_ANOTHER = /\b(?:can|may|must|when|whenever|if|while|until|instead|rather|before|after|allow|let|command|direct|order|cause|force|compel|have|is|are|about|it|they|them)\b/;
+
+/** "with a weapon", up to the words that say when or whom. */
+const PHRASE_END = " (?:as|against|at|on|before|after|immediately|when|if|during|provided|to|for|later|in place) ";
+const WITH = new RegExp(`\\b(?:with|using) ((?:(?!${PHRASE_END})[^.,;:()])+)`, "g");
+/** What follows "with" and says nothing about the weapon. */
+const NO_WEAPON = /^(?:(?:dis)?advantage|proficiency|(?:a|an|your|this|that|the same) (?:bonus action|reaction)|a [+-]?\d+ )/;
+const HELD = "(?: (?:that )?(?:you are|you're) (?:holding|wielding|proficient with))?";
+const PROPERTY = "(?: (?:that has|with) the (?<property>finesse|light|thrown|reach|heavy) property)?";
+const ANY_WEAPON = new RegExp(`^(?:an?|any|one|your|the) (?:(?<kind>melee|ranged) |(?<adjective>finesse|light|heavy|thrown) )?weapon${HELD}${PROPERTY}$`);
+const WEAPON_OR_STRIKE = /^(?:an? (?<monk>monk )?weapon or (?:an )?unarmed strike|(?:an )?unarmed strike or an? (?<monk2>monk )?weapon)$/;
+const SAME_WEAPON = /^(?:the same|that|that same) weapon$|^the opposite (?<end>end) of (?:the|that|your) weapon$/;
+const LONG_WEAPON = /\bthe heavy and reach properties\b/;
+const THIS_ITEM = /^(?:it|(?:this|the) (?:magic )?[a-z' -]{1,40})$/;
+const NAMED = new RegExp(`^(?:the|your|an?) (?:second )?(?<name>[a-z' -]{1,40}?)${HELD}$`);
+const PROPERTY_CODES = {finesse: "F", light: "L", thrown: "T", reach: "R", heavy: "H"};
+
+const DIE = "(?:an? )?(?<die>\\d{0,2}d\\d{1,3})\\b";
+const OWN_DIE = [
+	`\\bdamage die (?:for|of) (?:this|that|the) (?:bonus |extra |additional )?attack (?:is|becomes) ${DIE}`,
+	`\\b(?:this|that|the) (?:bonus |extra |additional )?attack's damage die (?:is|becomes) ${DIE}`,
+].map(form => new RegExp(form));
+/** A strike with fangs that are there for a time: "you can deal piercing damage equal to 1d6 + your Strength modifier". */
+const STRIKE_DIE = new RegExp(`\\byou (?:can )?deals? (?:[a-z]+ )?damage equal to ${DIE} ?(?:\\+|plus) your strength modifier\\b`);
+const OWN_TYPE = /\bdeals? (acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder) damage\b/;
+/** Values that differ from the ones of the weapon in a way that the module does not read. */
+const OTHER_WEAPON = /\b(?:different|other|another) weapon\b|\bother hand\b(?! is free)/;
+const NOT_MORE = "(?!an? (?:extra|additional)|(?:its|the|your) (?:normal|usual|regular)|extra|additional)";
+const OTHER_DAMAGE = new RegExp([
+	"\\b(?:don't|do not|doesn't|does not|without) add(?:ing)?\\b[^.]*\\bmodifier\\b",
+	`\\b(?:(?:attack|strike|weapon|it)s? (?:only )?deals?|you (?:can )?deal) ${NOT_MORE}[^.]*\\bdamage\\b`,
+	"\\binstead of (?:its|the|your) (?:normal|usual) damage\\b",
+	"\\bhalf (?:the |its )?(?:normal )?damage\\b",
+	"\\bno damage\\b",
+].join("|"));
+
+const plain = text => sentences(text).map(line => lc(line).replace(/’/g, "'").replace(/\s+/g, " ")).filter(line => line.length <= MAX_SENTENCE);
+const singular = name => lc(name).replace(/(?<=[a-z]{2})s$/, "");
+const isSame = (a, b) => singular(a) === singular(b) || singular(a).endsWith(` ${singular(b)}`);
+
+/** The texts of a row, each as its sentences. A block with a row of its own is not one of them. */
+function textsOf (entries, others) {
+	const texts = [];
+	const walk = (node, depth) => {
+		if (node == null || depth > MAX_DEPTH) return;
+		if (typeof node === "string") return void texts.push(plain(node));
+		if (Array.isArray(node)) return node.forEach(child => walk(child, depth));
+		if (typeof node !== "object" || (node.name && others.has(lc(node.name).replace(/[.:]\s*$/, "")))) return;
+		walk(node.entries ?? node.items ?? node.entry, depth + 1);
+	};
+	walk(entries, 0);
+	return texts;
+}
+
+/** The words after "with" or "using" that name the weapon, or null when the sentence names none. */
+function weaponWords (rest) {
+	for (const [, words] of rest.matchAll(WITH)) {
+		if (!NO_WEAPON.test(`${words} `)) return words.trim();
+	}
+	return null;
+}
+
+/** The first attack of a sentence that the character makes: {kind, strike, words}, or null. */
+function attackIn (line) {
+	for (const form of FORMS) for (const match of line.matchAll(form)) {
+		const before = line.slice(0, match.index);
+		const way = YOU_CAN.exec(before)?.[1];
+		if (way === undefined ? !COMMAND.test(before) : OF_ANOTHER.test(way)) continue;
+		const {kind, strike, own, opportunity} = match.groups || {};
+		const words = own ? `your ${own}` : weaponWords(line.slice(match.index + match[0].length));
+		return {kind: opportunity ? "melee" : kind || null, strike: Boolean(strike), words};
+	}
+	return null;
+}
+
+const isMelee = a => a.reach != null;
+const isRanged = a => a.range != null;
+const ofKind = kind => a => (kind === "melee" ? isMelee(a) : kind === "ranged" ? isRanged(a) : true);
+
+/**
+ * The attacks that a sentence allows. `known` has the attacks of the sheet, `namesOf(attack)` gives the names of its
+ * weapon, and `isWeaponName` says whether a word is the name of a weapon in the data.
+ */
+function allowed ({kind, strike, words}, line, {known, itemId, texts, namesOf, isWeaponName}) {
+	const usual = known.filter(a => !a.isOption);
+	const weapons = usual.filter(a => !a.unarmed && !a.asStrike);
+	if (strike) return words ? [] : [...usual.filter(a => a.unarmed), ...usual.filter(a => a.asStrike)];
+	const fits = ofKind(kind);
+	if (!words) return usual.filter(fits);
+
+	const both = WEAPON_OR_STRIKE.exec(words);
+	if (both) return usual.filter(fits).filter(a => a.unarmed || a.asStrike || !(both.groups.monk || both.groups.monk2) || a.monk);
+	const any = ANY_WEAPON.exec(words);
+	if (any && !(itemId && words.startsWith("the "))) {
+		const code = PROPERTY_CODES[any.groups.property || any.groups.adjective];
+		return weapons.filter(fits).filter(ofKind(any.groups.kind)).filter(a => !code || a.properties.includes(code));
+	}
+	if (SAME_WEAPON.test(words)) {
+		// "attack with a quarterstaff, a spear, or a weapon that has the heavy and reach properties". A weapon with two ends
+		// is always one of a list, which can stand in another sentence.
+		const {end} = SAME_WEAPON.exec(words).groups;
+		const isListed = text => LONG_WEAPON.test(text) || text.split(/[^a-z']+/).some(word => isWeaponName(word) || isWeaponName(singular(word)));
+		const list = isListed(line) ? line : end ? texts.flat().join(" ") : "";
+		const isMeant = a => namesOf(a).some(name => new RegExp(`\\b${name.replace(/[^a-z' -]/g, ".")}s?\\b`).test(list))
+			|| (LONG_WEAPON.test(list) && ["H", "R"].every(code => a.properties.includes(code)));
+		return weapons.filter(ofKind(kind || "melee")).filter(a => (!list && !end) || isMeant(a));
+	}
+	if (itemId && THIS_ITEM.test(words)) return weapons.filter(a => a.id === itemId).filter(fits);
+	const name = NAMED.exec(words)?.groups.name;
+	return name ? usual.filter(fits).filter(a => [a.name, ...namesOf(a)].some(own => isSame(own, name))) : [];
+}
+
+/** The attack with another die, and with another damage type where the text gives one. */
+function withDie (attack, die, type) {
+	const full = /^d/.test(die) ? `1${die}` : die;
+	// The unarmed strike without a die has only a number.
+	const damage = attack.unarmed ? withMod(full, attack.bonus) : attack.damage?.replace(/^\d+d\d+/, full);
+	return {
+		...attack, damage, damageType: type || attack.damageType,
+		versatile: null, thrownDamage: null,
+	};
+}
+
+/**
+ * The attacks that a row of the action list allows, with the values for this row. Without a clear text it is an empty
+ * list. `others` has the names of the parts of the feature that have rows of their own.
+ */
+export function turnAttacks (row, facts, others = new Set()) {
+	const action = ACTIONS[row.type];
+	if (!action || row.spell || row.manual) return [];
+	const texts = textsOf(row.entries, others);
+	for (const lines of texts) for (const [i, line] of lines.entries()) {
+		// "You take a reaction and teleport. You can then make one melee attack."
+		if (!action.test(line) && !(/^you can then make\b/.test(line) && action.test(lines[i - 1] || ""))) continue;
+		const attack = attackIn(line);
+		if (!attack) continue;
+		const about = lines.slice(i, i + 3);
+		const own = about.map(text => OWN_DIE.map(form => form.exec(text)).find(Boolean)).find(Boolean);
+		const ofBody = attack.strike && !own ? about.map(text => STRIKE_DIE.exec(text)).find(Boolean) : null;
+		if (ofBody) {
+			const {die} = ofBody.groups;
+			const isBetter = a => averageOf(/^\d+d\d+/.exec(a.damage)?.[0] || "1d1") > averageOf(die);
+			return facts.known.filter(a => a.unarmed).map(a => (isBetter(a) ? a : withDie(a, die, OWN_TYPE.exec(ofBody[0])?.[1])));
+		}
+		if (OTHER_WEAPON.test(line) || (!own && about.some(text => OTHER_DAMAGE.test(text)))) return [];
+		const found = allowed(attack, line, {...facts, texts, itemId: row.itemId});
+		return own ? found.map(a => withDie(a, own.groups.die, OWN_TYPE.exec(own.input)?.[1])) : found;
+	}
+	return [];
+}
+
+/** What `turnAttacks` needs to know: the attacks, and the names of their weapons. */
+export function attackFacts (attacks, inventory, idx) {
+	const items = new Map(inventory.map(({entry, item}) => [entry.id, item]));
+	const baseName = item => lc(item.baseItem).split("|")[0];
+	let names = null;
+	return {
+		known: attacks,
+		namesOf: ({id}) => (items.has(id) ? [baseName(items.get(id)), lc(items.get(id).name)].filter(Boolean) : []),
+		isWeaponName: word => (names ||= new Set([...idx.baseitems.values()].filter(isWeapon).map(item => lc(item.name)))).has(word),
+	};
+}
+
+/**
+ * The part of a row that shows its attack: {attack, attackWith}. `attackWith` has the weapons of which the player picks one,
+ * as [{id, name}], and it is there only for more than one. `picked` is the id of the attack that the player took.
+ */
+export function rowAttack (row, options, picked) {
+	const used = options.find(a => a.id === picked) || options[0];
+	if (!used) return {};
+	return {
+		attack: {...used, id: row.id, name: row.name, offhand: null, with: {id: used.id, name: used.name}},
+		...(options.length > 1 ? {attackWith: options.map(({id, name}) => ({id, name}))} : {}),
+	};
+}

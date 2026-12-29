@@ -27,6 +27,7 @@ export const LIMITS = Object.freeze({
 	actionHidden: 300,
 	actionAdded: 100,
 	actionId: 300,
+	actionWeapons: 200,
 	portraitBytes: 350 * 1024,
 	documentBytes: 1024 * 1024,
 	key: 200,

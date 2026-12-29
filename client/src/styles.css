@@ -1101,7 +1101,7 @@ input[aria-invalid="true"], .rtab-form textarea[aria-invalid="true"] { border-co
 	.sheet-name { font-size: 22px; }
 	.cards { grid-template-columns: minmax(0, 1fr); }
 	main, .page__main { padding-left: 8px; padding-right: 8px; }
-	.table:not(.flist__table):not(.inv-table):not(.spell-table) { display: block; overflow-x: auto; }
+	.table:not(.flist__table):not(.inv-table):not(.spell-table):not(.action-cols) { display: block; overflow-x: auto; }
 	.action-bar { margin-left: -8px; margin-right: -8px; border-radius: 0; }
 }
 @media (max-width: 380px) {
@@ -1670,6 +1670,7 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .effect-row__text { display: block; }
 .effect-picker > input[type="search"] { width: 100%; }
 .effect-choice { max-width: 170px; }
+.weapon-pick { display: block; width: fit-content; max-width: 100%; margin-top: 3px; padding-top: 2px; padding-bottom: 2px; }
 .put-on-me { flex-wrap: wrap; align-items: center; margin: 10px 0; }
 /* Advantage or disadvantage that an effect gives, beside the value that rolls. */
 .roll-mark { margin-left: 3px; font-size: 9px; vertical-align: 2px; }
@@ -1702,7 +1703,7 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .action-line > select { flex: none; }
 /* On a phone a row has two lines: the name with the button, and below them the to-hit value, the damage and the range. */
 @media (max-width: 520px) {
-	.action-cols tbody, .action-cols tr:not(.action-cols__row), .action-cols tr:not(.action-cols__row) > :is(th, td) { display: block; }
+	.action-cols, .action-cols tbody, .action-cols tr:not(.action-cols__row), .action-cols tr:not(.action-cols__row) > :is(th, td) { display: block; }
 	.action-cols colgroup { display: none; }
 	.action-cols .action-cols__row { display: grid; grid-template-columns: minmax(56px, auto) minmax(0, 1fr) auto auto; gap: 2px 10px; padding: 6px 4px 6px 14px; border-bottom: 1px solid var(--c-border-row); box-shadow: inset 4px 0 0 var(--type); }
 	.action-cols .action-cols__row:not(:has(+ .action-cols__row)) { border-bottom: 0; }

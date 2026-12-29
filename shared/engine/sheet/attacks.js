@@ -16,12 +16,12 @@ const ARCHERY_BONUS = 2;
 const LONG_LIMBS = 5;
 
 /** "1d8" with the modifier 3 is "1d8+3". */
-function withMod (die, mod) {
+export function withMod (die, mod) {
 	if (!mod) return die;
 	return `${die}${mod > 0 ? "+" : "-"}${Math.abs(mod)}`;
 }
 
-function averageOf (die) {
+export function averageOf (die) {
 	const m = /^(\d*)d(\d+)$/.exec(String(die));
 	return m ? (Number(m[1] || 1) * (Number(m[2]) + 1)) / 2 : 0;
 }
@@ -87,7 +87,8 @@ function weaponAttack (facts, style, {entry, item, active, own = null, isKnown =
 	const properties = propertyCodes(item);
 	const isRanged = itemTypeCode(item) === "R";
 	const isThrown = properties.includes("T");
-	const monkDie = isMonkWeapon(item, properties, ruleset) ? style.martialArts : null;
+	const isMonk = isMonkWeapon(item, properties, ruleset);
+	const monkDie = isMonk ? style.martialArts : null;
 	let ability = isRanged ? "dex" : "str";
 	if (properties.includes("F") || monkDie) ability = mod.dex > mod.str ? "dex" : "str";
 
@@ -111,6 +112,7 @@ function weaponAttack (facts, style, {entry, item, active, own = null, isKnown =
 		range: item.range || null,
 		reach: isRanged ? null : style.reach + (properties.includes("R") ? 5 : 0),
 		properties,
+		...(isMonk && style.martialArts ? {monk: true} : {}),
 		mastery: masteryOf(item, facts),
 		duelingApplies: style.hasDueling && !isRanged && !properties.includes("2H"),
 		// The item key, so the sheet can open the item details.
@@ -153,6 +155,7 @@ function naturalAttack (facts, style, weapon) {
 		damage: withMod(die, facts.mod[ability] + style.damage),
 		damageType: weapon.type,
 		natural: true,
+		...(weapon.unarmed ? {asStrike: true} : {}),
 		feature: weapon.feature,
 	};
 }
@@ -177,6 +180,8 @@ function unarmedStrike (facts, style) {
 		name: "Unarmed Strike",
 		damage: die ? withMod(die, mod[ability] + style.damage) : String(Math.max(1, 1 + mod.str + style.damage)),
 		damageType: type && type !== "bludgeoning" ? type : "B",
+		// What the damage adds to a die, for a feature that gives this strike another die.
+		bonus: mod[ability] + style.damage,
 		unarmed: true,
 	};
 }
@@ -209,6 +214,7 @@ function limbAttack (facts, style, {limbs}) {
 		damage: strike.die ? withMod(strike.die, bonus) : String(Math.max(1, 1 + bonus)),
 		damageType: limbs.type,
 		reach: style.reach + limbs.reach,
+		asStrike: true,
 	};
 }
 

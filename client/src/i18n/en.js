@@ -1063,6 +1063,7 @@ export default {
 	"sheet.actions.ranged": "Ranged",
 	"sheet.actions.feet": "{n} ft.",
 	"sheet.actions.reachOrRange": "{reach} or {range} ft.",
+	"sheet.actions.weaponFor": "Weapon for {name}",
 	"sheet.actions.notProficient": "not proficient",
 	"sheet.actions.healing": "healing",
 	"sheet.actions.used": "Used this turn",
