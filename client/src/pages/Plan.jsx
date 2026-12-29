@@ -10,7 +10,7 @@ import {PageWait} from "../components/ui.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {ChoiceList} from "../components/builder/Choices.jsx";
 import {SaveConflicts} from "../components/SaveConflicts.jsx";
-import {changeText} from "./LevelUp.jsx";
+import {changeText} from "../components/builder/level-up.js";
 import {availableOptions} from "@shared/engine/randomize.js";
 import {levelChanges} from "@shared/engine/level-changes.js";
 import {classKey} from "@shared/engine/data-index.js";
