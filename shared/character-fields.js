@@ -9,9 +9,13 @@
 
 /** One field each, with one value. */
 const WHOLE = [
-	"name", "ruleset", "sourcePolicy", "abilities", "species", "background", "levels", "plan", "startingGear", "actionList", "portrait", "crest", "avatar", "picture",
-	"state.hp.current", "state.hp.temp", "state.deathSaves", "state.pactUsed", "state.exhaustion", "state.concentration", "state.inspiration", "state.wildShape", "state.xp", "state.spellPoints",
+	"name", "ruleset", "sourcePolicy", "abilities", "species", "background", "levels", "plan", "startingGear", "actionList",
+	"portrait", "crest", "avatar", "picture",
+	"state.hp.current", "state.hp.temp", "state.deathSaves", "state.pactUsed", "state.exhaustion", "state.concentration",
+	"state.inspiration", "state.wildShape", "state.xp", "state.spellPoints",
 ];
+/** A document without a value for one of these does not have the field at all. The others have null. */
+const ABSENT_WHEN_EMPTY = ["startingGear", "actionList", "plan", "state.xp", "state.spellPoints"];
 /** Each key is a field. The spell slots are an array, and each index is a key. */
 const MAPS = [
 	"subclasses", "choices", "pools", "copiedSpells", "details", "currency",
@@ -59,7 +63,11 @@ export function parseField (field) {
 /** The groups of the play state that version 0.8.0 does not know. The table of a DM with it refuses a whole request with one of them. */
 const NEW_STATE = ["modes", "spellEffects"];
 export const isNewField = field => NEW_STATE.some(k => String(field).split("/")[0] === `state.${k}`);
-export const withoutNewFields = data => (isObj(data.state) ? {...data, state: Object.fromEntries(Object.entries(data.state).filter(([k]) => !NEW_STATE.includes(k)))} : data);
+export function withoutNewFields (data) {
+	if (!isObj(data.state)) return data;
+	const known = Object.entries(data.state).filter(([group]) => !NEW_STATE.includes(group));
+	return {...data, state: Object.fromEntries(known)};
+}
 
 /** These belong to the player alone. The game master and the other players never get them. */
 const PRIVATE = ["journal", "plan"];
@@ -78,7 +86,7 @@ export function isStateField (field) {
 export function sameValue (a, b, inside = false) {
 	const empty = v => v == null || (inside && v === false);
 	if (a === b || (empty(a) && empty(b))) return true;
-	if (Array.isArray(a) || Array.isArray(b)) return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => sameValue(v, b[i], true));
+	if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => sameValue(v, b[i], true));
 	if (!isObj(a) || !isObj(b)) return false;
 	return [...new Set([...Object.keys(a), ...Object.keys(b)])].every(k => sameValue(own(a, k), own(b, k), true));
 }
@@ -176,6 +184,7 @@ function arrange (list, order) {
 /** A copy of the document with the new values. It takes the changes of `diffFields`. */
 export function applyFields (data, changes) {
 	let out = data;
+	const emptyValue = group => (ABSENT_WHEN_EMPTY.includes(group) ? undefined : null);
 	const orders = [];
 	// The entries of one group change together: a list with 500 items is not copied for each of them.
 	const groups = new Map();
@@ -183,7 +192,7 @@ export function applyFields (data, changes) {
 		const f = parseField(c.field);
 		if (!f) continue;
 		if (f.kind === "order") orders.push([f.group.slice(6), c.value]);
-		else if (f.kind === "whole") out = write(out, f.group, c.value ?? (["startingGear", "actionList", "plan", "state.xp", "state.spellPoints"].includes(f.group) ? undefined : null));
+		else if (f.kind === "whole") out = write(out, f.group, c.value ?? emptyValue(f.group));
 		else groups.set(f.group, [...(groups.get(f.group) || []), {kind: f.kind, key: f.key, value: c.value ?? null}]);
 	}
 	for (const [group, list] of groups) {
@@ -206,6 +215,16 @@ export function applyFields (data, changes) {
 	return out;
 }
 
+/** Throws when a value cannot be the value of its field. null is the value of a field that is not there. */
+function checkValue ({kind, key}, value) {
+	if (kind === "list" && value !== null && (!isObj(value) || value.id !== idOfKey(key))) {
+		throw new FieldError("the entry does not have the id of its field");
+	}
+	if (kind === "set" && value !== null && value !== true) throw new FieldError("invalid value");
+	const isOrder = () => Array.isArray(value) && value.length <= 1000 && value.every(k => typeof k === "string");
+	if (kind === "order" && !isOrder()) throw new FieldError("invalid order");
+}
+
 /** The changes of a request, checked: known fields, a real age, and list entries with the id of their field. */
 export function parseChanges (list) {
 	if (!Array.isArray(list) || list.length > MAX_CHANGES) throw new FieldError("invalid list of changes");
@@ -217,9 +236,7 @@ export function parseChanges (list) {
 		seen.add(c.field);
 		if (typeof c.age !== "number" || !Number.isFinite(c.age) || c.age < 0) throw new FieldError("invalid age");
 		const value = c.value ?? null;
-		if (f.kind === "list" && value !== null && (!isObj(value) || value.id !== idOfKey(f.key))) throw new FieldError("the entry does not have the id of its field");
-		if (f.kind === "set" && value !== null && value !== true) throw new FieldError("invalid value");
-		if (f.kind === "order" && (!Array.isArray(value) || value.length > 1000 || value.some(k => typeof k !== "string"))) throw new FieldError("invalid order");
+		checkValue(f, value);
 		return {field: c.field, old: c.old ?? null, value, age: c.age};
 	});
 }
@@ -259,7 +276,13 @@ export function mergeChanges ({data, times = {}}, changes, {now, sender = null})
 		taken.push(c);
 		nextTimes.set(c.field, [Math.max(at, mine ? last[0] : 0), sender]);
 	}
-	return {data: taken.length ? applyFields(data, taken) : data, times: taken.length ? tidyTimes(nextTimes, now) : times, taken: taken.map(c => c.field), refused, notices};
+	return {
+		data: taken.length ? applyFields(data, taken) : data,
+		times: taken.length ? tidyTimes(nextTimes, now) : times,
+		taken: taken.map(c => c.field),
+		refused,
+		notices,
+	};
 }
 
 /** The times after a change that did not come as a list of fields, such as a claim from the party treasury. */

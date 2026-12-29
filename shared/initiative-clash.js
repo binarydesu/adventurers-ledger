@@ -21,7 +21,9 @@ export function clashOf (base, mine, theirs, sent = []) {
 	for (const [id, t] of other) {
 		const [b, m] = [old.get(id), own.get(id)];
 		if (!b) continue; // new on the server, so it stays
-		const foreign = key => !(t.sidekick && CARD_KEYS.has(key)) && !same(t[key], b[key]) && !tried.some(list => list.has(id) && same(list.get(id)[key], t[key]));
+		const fromCard = key => t.sidekick && CARD_KEYS.has(key);
+		const sentByUs = key => tried.some(list => list.has(id) && same(list.get(id)[key], t[key]));
+		const foreign = key => !fromCard(key) && !same(t[key], b[key]) && !sentByUs(key);
 		const lost = key => foreign(key) && (!m || (!same(m[key], b[key]) && !same(m[key], t[key])));
 		if ([...new Set([...Object.keys(t), ...Object.keys(b)])].some(lost)) names.push(t.name);
 	}

@@ -56,18 +56,23 @@ export function moveRow (monsters, id, arrives) {
 	return monsters.filter(m => m !== other).map(m => (m === row ? {...moved, count: row.count + (other?.count || 0)} : m));
 }
 
+const isMonsterKey = key => typeof key === "string" && key !== "" && key.length <= 200 && !KEY_BAD_RE.test(key);
+
 /**
  * A monster of an encounter, or an NPC with `npcId` in the place of the key. The name and the rating stay readable when the
  * data loses the monster, or when the DM deletes the NPC.
  */
 function parseMonster (m, isId) {
 	if (!isObj(m)) throw new TreasuryError("a monster must be an object");
-	if (m.npcId != null) {
-		if (!isId(m.npcId)) throw new TreasuryError("invalid id of an NPC");
-	} else if (typeof m.key !== "string" || !m.key || m.key.length > 200 || KEY_BAD_RE.test(m.key)) throw new TreasuryError("invalid monster key");
+	const isNpc = m.npcId != null;
+	if (isNpc && !isId(m.npcId)) throw new TreasuryError("invalid id of an NPC");
+	if (!isNpc && !isMonsterKey(m.key)) throw new TreasuryError("invalid monster key");
 	if (m.cr != null && (typeof m.cr !== "string" || !CR_RE.test(m.cr))) throw new TreasuryError("invalid challenge rating");
 	return {
-		...(m.npcId != null ? {npcId: m.npcId} : {key: m.key.toLowerCase()}), name: tidyName(m.name), cr: m.cr ?? null, count: whole(m.count, 1, ENCOUNTER_LIMITS.count, "the number of monsters"),
+		...(isNpc ? {npcId: m.npcId} : {key: m.key.toLowerCase()}),
+		name: tidyName(m.name),
+		cr: m.cr ?? null,
+		count: whole(m.count, 1, ENCOUNTER_LIMITS.count, "the number of monsters"),
 		// Without a round, the monsters are there from the start.
 		...(m.arrives == null ? {} : {arrives: whole(m.arrives, 2, ENCOUNTER_LIMITS.arrives, "the round of the arrival")}),
 	};
@@ -77,9 +82,13 @@ function parseMonster (m, isId) {
 export function parseEncounter (input, {id, version, isId}) {
 	if (!isObj(input)) throw new TreasuryError("an encounter must be an object");
 	const monsters = list(input.monsters, ENCOUNTER_LIMITS.monsters, "monsters").map(m => parseMonster(m, isId));
-	if (new Set(monsters.map(rowId)).size !== monsters.length) throw new TreasuryError("a monster stands in an encounter once for each round, with its number");
+	if (new Set(monsters.map(rowId)).size !== monsters.length) {
+		throw new TreasuryError("a monster stands in an encounter once for each round, with its number");
+	}
 	const note = typeof input.note === "string" ? textWithoutMarks(input.note) : input.note ?? "";
-	if (typeof note !== "string" || note.length > ENCOUNTER_LIMITS.note || !isText(note)) throw new TreasuryError(`a note must have at most ${ENCOUNTER_LIMITS.note} characters`);
+	if (typeof note !== "string" || note.length > ENCOUNTER_LIMITS.note || !isText(note)) {
+		throw new TreasuryError(`a note must have at most ${ENCOUNTER_LIMITS.note} characters`);
+	}
 	const absent = [...new Set(list(input.absent, 60, "absent characters"))];
 	if (!absent.every(isId) || (input.lootId != null && !isId(input.lootId))) throw new TreasuryError("invalid id");
 	return {
@@ -120,5 +129,6 @@ export function keepNpc (encounters, npcId, {name, cr}) {
 export function fighters (encounter, members, sidekicks = []) {
 	const present = members.filter(m => !encounter.absent.includes(m.characterId));
 	const helpers = sidekicks.filter(x => !encounter.absent.includes(x.id));
-	return {present, helpers, levels: [...present.map(m => Math.max(1, Math.min(20, m.summary?.level || 1))), ...helpers.map(x => x.sidekick.level), ...encounter.guests]};
+	const levelOf = member => Math.max(1, Math.min(20, member.summary?.level || 1));
+	return {present, helpers, levels: [...present.map(levelOf), ...helpers.map(x => x.sidekick.level), ...encounter.guests]};
 }

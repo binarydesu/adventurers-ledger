@@ -4,7 +4,13 @@ import {parseUid} from "./util.js";
 /** The source of a tag that names none, as in 5etools. All other tags mean the PHB. */
 const DEFAULT_SOURCE = {__proto__: null, item: "DMG", variantrule: "DMG", disease: "DMG", creature: "MM"};
 /** The page of a 5etools website for each tag. Skills, senses and mastery properties have no page there. */
-export const FIVETOOLS_PAGES = {__proto__: null, spell: "spells.html", item: "items.html", creature: "bestiary.html", condition: "conditionsdiseases.html", status: "conditionsdiseases.html", disease: "conditionsdiseases.html", feat: "feats.html", race: "races.html", background: "backgrounds.html", class: "classes.html", optfeature: "optionalfeatures.html", variantrule: "variantrules.html", action: "actions.html", deity: "deities.html", language: "languages.html"};
+export const FIVETOOLS_PAGES = {
+	__proto__: null,
+	spell: "spells.html", item: "items.html", creature: "bestiary.html",
+	condition: "conditionsdiseases.html", status: "conditionsdiseases.html", disease: "conditionsdiseases.html",
+	feat: "feats.html", race: "races.html", background: "backgrounds.html", class: "classes.html", optfeature: "optionalfeatures.html",
+	variantrule: "variantrules.html", action: "actions.html", deity: "deities.html", language: "languages.html",
+};
 
 /** Split a string into text and tag tokens, handling nested tags. */
 export function tokenize (str) {

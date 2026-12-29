@@ -27,4 +27,8 @@ export function readVariants (input) {
 }
 
 /** True when every part of `input` is a known variant. null and an empty value mean the standard rules. */
-export const areVariants = input => input === null || (isObj(input) && Object.keys(input).every(kind => kind in VARIANTS && (input[kind] == null || input[kind] === "" || fits(kind, input[kind]))));
+export function areVariants (input) {
+	if (input === null) return true;
+	const isKnown = ([kind, value]) => kind in VARIANTS && (value == null || value === "" || fits(kind, value));
+	return isObj(input) && Object.entries(input).every(isKnown);
+}

@@ -50,7 +50,8 @@ const CLASS_FIGURES = new Map([
 // A word in the species name to what can stand on the shield.
 const SPECIES_TOPS = [
 	["tiefling", ["horns", "flame"]], ["dragon", ["dragon", "horns"]], ["elf", ["antlers", "plume", "moon"]], ["dwarf", ["helm", "battlement"]],
-	["human", ["crown", "plume"]], ["orc", ["horns", "skull"]], ["gnome", ["star", "die"]], ["aasimar", ["star", "crown"]], ["goliath", ["battlement", "horns"]],
+	["human", ["crown", "plume"]], ["orc", ["horns", "skull"]], ["gnome", ["star", "die"]], ["aasimar", ["star", "crown"]],
+	["goliath", ["battlement", "horns"]],
 ];
 
 /** FNV-1a, 32 bit. Stable across browsers and runs. */

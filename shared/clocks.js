@@ -13,7 +13,8 @@ export function parseClockFields (raw) {
 	const name = typeof raw.name === "string" ? raw.name.trim() : "";
 	if (!name) throw new ValidationError("a clock needs a name");
 	if (name.length > CLOCK_LIMITS.name || !isLine(name)) throw new ValidationError("the name of the clock is invalid");
-	if (!isWhole(raw.steps, CLOCK_LIMITS.minSteps, CLOCK_LIMITS.maxSteps)) throw new ValidationError(`a clock has ${CLOCK_LIMITS.minSteps} to ${CLOCK_LIMITS.maxSteps} steps`);
+	const {minSteps, maxSteps} = CLOCK_LIMITS;
+	if (!isWhole(raw.steps, minSteps, maxSteps)) throw new ValidationError(`a clock has ${minSteps} to ${maxSteps} steps`);
 	if (raw.visible != null && typeof raw.visible !== "boolean") throw new ValidationError("visible must be true or false");
 	return {name, steps: raw.steps, visible: raw.visible === true};
 }

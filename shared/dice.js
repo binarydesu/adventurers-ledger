@@ -140,7 +140,15 @@ function readPart (p) {
 	const sign = p.sign < 0 ? -1 : 1;
 	if (p.type === "const") return {type: "const", sign, value: whole(p.value, 0, 1e6) ?? 0};
 	const numbers = list => (Array.isArray(list) ? list : []).filter(n => Number.isSafeInteger(n)).slice(0, 200);
-	return {type: "dice", sign, count: whole(p.count, 0, 200) ?? 0, faces: whole(p.faces, 0, DICE_LIMITS.maxFaces) ?? 0, rolls: numbers(p.rolls), kept: numbers(p.kept), subtotal: whole(p.subtotal, -1e6, 1e6) ?? 0};
+	return {
+		type: "dice",
+		sign,
+		count: whole(p.count, 0, 200) ?? 0,
+		faces: whole(p.faces, 0, DICE_LIMITS.maxFaces) ?? 0,
+		rolls: numbers(p.rolls),
+		kept: numbers(p.kept),
+		subtotal: whole(p.subtotal, -1e6, 1e6) ?? 0,
+	};
 }
 
 /** The result of `rollDice` from a file or from another browser, built again from its known fields. Null when it is none. */

@@ -47,10 +47,20 @@ export const SKILLS = {
 };
 
 /** The conditions of the rules. In the data, "disease" stands beside them for an immunity. */
-export const CONDITIONS = ["blinded", "charmed", "deafened", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"];
-export const DAMAGE_TYPES = ["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"];
+export const CONDITIONS = [
+	"blinded", "charmed", "deafened", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified",
+	"poisoned", "prone", "restrained", "stunned", "unconscious",
+];
+export const DAMAGE_TYPES = [
+	"acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing",
+	"thunder",
+];
 
-export const DMG_TYPE_CODES = {__proto__: null, A: "acid", B: "bludgeoning", C: "cold", F: "fire", O: "force", L: "lightning", N: "necrotic", P: "piercing", I: "poison", Y: "psychic", R: "radiant", S: "slashing", T: "thunder"};
+export const DMG_TYPE_CODES = {
+	__proto__: null,
+	A: "acid", B: "bludgeoning", C: "cold", F: "fire", O: "force", L: "lightning", N: "necrotic", P: "piercing", I: "poison",
+	Y: "psychic", R: "radiant", S: "slashing", T: "thunder",
+};
 
 export function abilityMod (score) {
 	return Math.floor((Number(score) - 10) / 2);
@@ -140,7 +150,9 @@ export function stripTags (str) {
 
 const ATTACK_RANGES = new Map([["m", "Melee"], ["r", "Ranged"]]);
 const ATTACK_KINDS = new Map([["w", "Weapon"], ["s", "Spell"]]);
-const SAVE_ABILITIES = new Map([["str", "Strength"], ["dex", "Dexterity"], ["con", "Constitution"], ["int", "Intelligence"], ["wis", "Wisdom"], ["cha", "Charisma"]]);
+const SAVE_ABILITIES = new Map([
+	["str", "Strength"], ["dex", "Dexterity"], ["con", "Constitution"], ["int", "Intelligence"], ["wis", "Wisdom"], ["cha", "Charisma"],
+]);
 const ORDINALS = new Map([["1", "First"], ["2", "Second"], ["3", "Third"], ["4", "Fourth"]]);
 
 /** "{@atkr m,r}" is "Melee or Ranged Attack Roll:", and the 2014 form "{@atk mw}" is "Melee Weapon Attack:". */
@@ -173,14 +185,16 @@ function statBlockText (tag, body) {
 	}
 }
 
+/** The tags that only give their text a style. */
+const STYLE_TAGS = new Set(["b", "bold", "i", "italic", "u", "s", "strike", "sup", "sub", "kbd", "code", "note", "tip"]);
+
 /** Display text for a tag body, following the 5etools convention (third pipe part is display text). */
 export function tagDisplayText (tag, body) {
 	const words = statBlockText(tag, String(body));
 	if (words !== null) return words;
+	if (STYLE_TAGS.has(tag)) return body;
 	const parts = String(body).split("|");
 	switch (tag) {
-		case "b": case "bold": case "i": case "italic": case "u": case "s": case "strike": case "sup": case "sub": case "kbd": case "code": case "note": case "tip":
-			return body;
 		case "dice": case "damage": case "d20": case "hit": case "chance": case "autodice":
 			return parts[1] || parts[0];
 		case "dc":
@@ -215,6 +229,9 @@ export function tagDisplayText (tag, body) {
 	}
 }
 
+/** The kinds of entries that say nothing in a summary. */
+const NOT_IN_SUMMARY = new Set(["table", "image", "gallery", "refClassFeature", "refSubclassFeature", "refOptionalfeature"]);
+
 /**
  * A short plain-text summary of 5etools entries: the first paragraphs, tags as plain text, cut at a
  * sentence end near `max` characters. Used for "what does this do?" hints next to decisions.
@@ -234,7 +251,7 @@ export function summarizeEntries (entries, max = 220) {
 		}
 		if (Array.isArray(node)) return node.forEach(walk);
 		if (typeof node !== "object") return;
-		if (node.type === "table" || node.type === "image" || node.type === "gallery" || node.type === "refClassFeature" || node.type === "refSubclassFeature" || node.type === "refOptionalfeature") return;
+		if (NOT_IN_SUMMARY.has(node.type)) return;
 		if (node.type === "item" && node.name) {
 			const body = [];
 			const before = parts.length;

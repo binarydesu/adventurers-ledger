@@ -73,9 +73,12 @@ export function parseDmTable (raw) {
 	const name = typeof raw.name === "string" ? cutText(raw.name, Infinity) : "";
 	if (!name) throw new ValidationError("a roll table needs a name");
 	if (name.length > DM_TABLE_LIMITS.name) throw new ValidationError(`the name of a roll table has at most ${DM_TABLE_LIMITS.name} characters`);
-	if (!Array.isArray(raw.lines) || raw.lines.length > DM_TABLE_LIMITS.lines) throw new ValidationError(`a roll table has at most ${DM_TABLE_LIMITS.lines} lines`);
+	if (!Array.isArray(raw.lines) || raw.lines.length > DM_TABLE_LIMITS.lines) {
+		throw new ValidationError(`a roll table has at most ${DM_TABLE_LIMITS.lines} lines`);
+	}
 	const lines = raw.lines.map((l, i) => {
-		if (!Number.isInteger(l?.min) || !Number.isInteger(l.max) || typeof l.text !== "string") throw new ValidationError(`line ${i + 1} of the roll table is invalid`);
+		const isLine = Number.isInteger(l?.min) && Number.isInteger(l.max) && typeof l.text === "string";
+		if (!isLine) throw new ValidationError(`line ${i + 1} of the roll table is invalid`);
 		return {min: l.min, max: l.max, text: cutText(l.text, Infinity)};
 	});
 	const problem = findProblem(lines);

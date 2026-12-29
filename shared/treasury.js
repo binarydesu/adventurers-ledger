@@ -269,6 +269,31 @@ export function creditCoins (charData, coins) {
 	return next;
 }
 
+/** The entry of the inventory that a loot item joins, if there is one. The entry has the same content and stands in the same place. */
+function entryToJoin (inventory, item, {state, container}) {
+	const isFull = e => inventory.some(x => x.container === e.id);
+	const isPlain = e => !e.custom && !e.variant && !e.bag && !isChanged(e) && !isFull(e) && !spentCharges(state, e.id);
+	return inventory.find(e => e.ref === item.key
+		&& (e.spell ?? null) === (item.spell ?? null)
+		&& (e.container ?? null) === container
+		&& (e.notes || null) === (item.note || null)
+		&& isPlain(e));
+}
+
+/** What a new entry of the inventory says about its thing: an item of the data, a variant with its base item, or an own item. */
+function thingOf (item) {
+	if (item.key) return {ref: item.key};
+	if (item.variant) return {variant: item.variant, base: item.base};
+	return {
+		custom: {
+			name: item.name,
+			description: item.note,
+			...(item.weight ? {weight: item.weight} : {}),
+			...(item.rules ? {rules: structuredClone(item.rules)} : {}),
+		},
+	};
+}
+
 /**
  * The character with `qty` of a loot item in its inventory. Input is not changed.
  * An item with a key from the item index becomes a normal entry. It joins an entry of the same item with the same note.
@@ -286,7 +311,7 @@ export function creditItem (charData, item, qty, entryId, {bag = false, containe
 	// A note belongs to its own item, so only entries with the same note join.
 	// An item with spent charges keeps its own entry, and so does one that arrives fresh beside such an item.
 	if (item.key && !bag && !item.used && !isChanged(own)) {
-		const same = inv.find(e => e.ref === item.key && (e.spell ?? null) === (item.spell ?? null) && !e.custom && !e.variant && !e.bag && (e.container ?? null) === container && !inv.some(x => x.container === e.id) && !spentCharges(next.state, e.id) && (e.notes || null) === (item.note || null) && !isChanged(e));
+		const same = entryToJoin(inv, item, {state: next.state, container});
 		if (same) {
 			const n = (same.qty ?? 1) + qty;
 			if (n > TREASURY_LIMITS.itemQty) throw new TreasuryError("the character cannot carry that many");
@@ -296,9 +321,14 @@ export function creditItem (charData, item, qty, entryId, {bag = false, containe
 		}
 	}
 	if (inv.length >= TREASURY_LIMITS.inventory) throw new TreasuryError("the inventory of the character is full");
-	if (item.key) inv.push({id: entryId, ref: item.key, qty, equipped: false, attuned: false, notes: item.note, ...(item.spell ? {spell: item.spell} : {}), ...own, ...place});
-	else if (item.variant) inv.push({id: entryId, variant: item.variant, base: item.base, qty, equipped: false, attuned: false, notes: item.note, ...own, ...place});
-	else inv.push({id: entryId, custom: {name: item.name, description: item.note, ...(item.weight ? {weight: item.weight} : {}), ...(item.rules ? {rules: structuredClone(item.rules)} : {})}, qty, equipped: false, attuned: false, notes: null, ...place});
+	// An own item has its name and its note as its description.
+	const isOwnItem = !item.key && !item.variant;
+	inv.push({
+		id: entryId, ...thingOf(item), qty, equipped: false, attuned: false, notes: isOwnItem ? null : item.note,
+		...(item.key && item.spell ? {spell: item.spell} : {}),
+		...(isOwnItem ? {} : own),
+		...place,
+	});
 	next.inventory = inv;
 	if (item.used) next.state = withCharges(next.state, entryId, item.used);
 	return next;
@@ -315,6 +345,15 @@ export function creditEntry (charData, entry, qty, makeId) {
 	let next = creditItem(charData, entry, qty, bagId, {bag: true});
 	for (const inner of entry.contents) next = creditItem(next, inner, inner.qty, makeId(), {container: bagId});
 	return next;
+}
+
+/** What an entry of the treasury says about the thing of an inventory entry. `used` are the spent charges. */
+function lootOf (e, used) {
+	// What the owner changed about the item.
+	const changed = {...(e.name ? {renamed: true} : {}), ...(e.weight === undefined ? {} : {ownWeight: e.weight})};
+	if (e.ref) return {key: e.ref, spell: e.spell, used, ...changed};
+	if (e.variant) return {variant: e.variant, base: e.base, used, ...changed};
+	return {weight: e.custom?.weight || 0, rules: e.custom?.rules, used};
 }
 
 const cleanName = v => cleanLine(String(v ?? "")).trim().slice(0, TREASURY_LIMITS.name).trim() || "Item";
@@ -341,12 +380,12 @@ export function takeFromCharacter (charData, {entryId, qty}, {makeId, nameOf}) {
 		// The description of an own item, or the note at another item. The party reads it in the treasury.
 		const text = e.custom ? e.custom.description : e.notes;
 		const note = text ? String(text).replace(/\r\n?/g, "\n").replace(/\t/g, " ") : null;
-		if (note && note.length > TREASURY_LIMITS.note) throw new TreasuryError(`The description of "${name}" is too long for the treasury (at most ${TREASURY_LIMITS.note} characters)`);
+		if (note && note.length > TREASURY_LIMITS.note) {
+			throw new TreasuryError(`The description of "${name}" is too long for the treasury (at most ${TREASURY_LIMITS.note} characters)`);
+		}
 		// The spent charges go along when the whole stack goes. They stay with the character otherwise.
 		const used = e !== own || qty === have ? spentCharges(charData.state, e.id) : 0;
-		const changed = {...(e.name ? {renamed: true} : {}), ...(e.weight === undefined ? {} : {ownWeight: e.weight})};
-		const what = e.ref ? {key: e.ref, spell: e.spell, used, ...changed} : e.variant ? {variant: e.variant, base: e.base, used, ...changed} : {weight: e.custom?.weight || 0, rules: e.custom?.rules, used};
-		return {name, qty: e.qty ?? 1, note, ...what};
+		return {name, qty: e.qty ?? 1, note, ...lootOf(e, used)};
 	};
 	const isBag = inside.length > 0 || (own.bag === true && have === 1);
 	const entry = parseEntry({...raw(own), qty, ...(isBag ? {contents: inside.map(raw)} : {})}, makeId);
