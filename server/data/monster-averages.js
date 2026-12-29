@@ -20,6 +20,12 @@ function valuesOf (stat) {
 	};
 }
 
+/** {hp: [6, 7, 8]} as {hp: [3, 7]}: the number of values and their average with two decimals. */
+function averageRow (row) {
+	const filled = Object.entries(row).filter(([, all]) => all.length);
+	return Object.fromEntries(filled.map(([key, all]) => [key, [all.length, Math.round(mean(all) * 100) / 100]]));
+}
+
 /**
  * {2014: {"1/2": {hp: [number of monsters, average], ac, hit, damage, dc}}, 2024: ...}. `sources` is the source list of
  * the build. Homebrew does not count, or an upload could change what every DM gets.
@@ -35,6 +41,6 @@ export function monsterAverages (stats, sources) {
 		const row = byCr.get(stat.cr);
 		for (const [key, value] of Object.entries(valuesOf(stat))) if (value !== null) row[key].push(value);
 	}
-	return Object.fromEntries(Object.entries(lists).map(([ruleset, byCr]) => [ruleset, Object.fromEntries([...byCr].map(([cr, row]) => [cr,
-		Object.fromEntries(Object.entries(row).filter(([, all]) => all.length).map(([key, all]) => [key, [all.length, Math.round(mean(all) * 100) / 100]]))]))]));
+	const averages = byCr => Object.fromEntries([...byCr].map(([cr, row]) => [cr, averageRow(row)]));
+	return {2014: averages(lists[2014]), 2024: averages(lists[2024])};
 }

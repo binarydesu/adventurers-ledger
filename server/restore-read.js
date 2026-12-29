@@ -9,7 +9,7 @@ import {readInitiative} from "./initiative-state.js";
 import {bad, date, dmDocs, int, isObj, partyContent, partyRules, str} from "./backup-party.js";
 import {USERNAME_RE, PASSHASH_RE} from "./auth.js";
 import {DataError} from "./data/sanitize.js";
-import {OfficialSourceError} from "./datasvc.js";
+import {OfficialSourceError} from "./homebrew-file.js";
 import {validateCharacter, validateSummary, ValidationError} from "../shared/character.js";
 import {POLICY_KINDS, SOURCE_ID_RE} from "../shared/engine/sources.js";
 import {ROLL_TEXT_MAX} from "../shared/roll-table.js";

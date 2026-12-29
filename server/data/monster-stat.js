@@ -27,8 +27,12 @@ const listWords = v => (Array.isArray(v) ? [...new Set(v.slice(0, 20).map(x => t
 
 // The words of 5etools for the places. Homebrew also writes "hills", "coast" or "planar (fey)" for the same place.
 const PLACES = new Set(["any", "arctic", "coastal", "desert", "forest", "grassland", "hill", "mountain", "swamp", "underdark", "underwater", "urban"]);
-const PLACE_NAMES = new Map(Object.entries({coast: "coastal", "jungle/tropical": "jungle", marsh: "swamp", marshes: "swamp", "outer planes": "planar", plains: "grassland"}));
-const PLANE_NAMES = new Map(Object.entries({fey: "feywild", shadow: "shadowfell", "lower planes": "lower", "lower levels": "lower", "upper planes": "upper"}));
+const PLACE_NAMES = new Map(Object.entries({
+	coast: "coastal", "jungle/tropical": "jungle", marsh: "swamp", marshes: "swamp", "outer planes": "planar", plains: "grassland",
+}));
+const PLANE_NAMES = new Map(Object.entries({
+	fey: "feywild", shadow: "shadowfell", "lower planes": "lower", "lower levels": "lower", "upper planes": "upper",
+}));
 
 /** One place in the words of 5etools. A place that only one book has stays as it is. */
 function placeWord (word) {
@@ -55,7 +59,8 @@ export function monsterListRows (index) {
 		const source = text(m.source, 40);
 		if (!name || !source) continue;
 		const sizes = (typeof m.size === "string" ? m.size.split("/") : []).filter(s => Object.hasOwn(SIZE_NAMES, s));
-		const row = [name, source, listCr(m.cr), sizes.join(""), listType(m.type), num(m.hp, 0, 99999), MOVES.slice(1).filter(k => moveValue(m.speed?.[k])).map(k => k[0]).join("")];
+		const moves = MOVES.slice(1).filter(k => moveValue(m.speed?.[k])).map(k => k[0]);
+		const row = [name, source, listCr(m.cr), sizes.join(""), listType(m.type), num(m.hp, 0, 99999), moves.join("")];
 		const key = entKey(name, source) !== m.k ? String(m.k) : null;
 		const more = [placeWords(m.places), listWords(m.treasure), `${m.named ? "n" : ""}${m.legendary ? "l" : ""}`];
 		if (more.some(v => v.length)) row.push(key, ...more);
@@ -68,19 +73,27 @@ export function monsterListRows (index) {
 // --- The filters of the monster browser ----------------------------------------------------------------
 
 // The short codes of the 5etools data, in words.
-const DAMAGE_CODES = new Map(Object.entries({A: "acid", B: "bludgeoning", C: "cold", F: "fire", O: "force", L: "lightning", N: "necrotic", P: "piercing", I: "poison", Y: "psychic", R: "radiant", S: "slashing", T: "thunder"}));
+const DAMAGE_CODES = new Map(Object.entries({
+	A: "acid", B: "bludgeoning", C: "cold", F: "fire", O: "force", L: "lightning", N: "necrotic", P: "piercing", I: "poison",
+	Y: "psychic", R: "radiant", S: "slashing", T: "thunder",
+}));
 const SENSE_CODES = new Map(Object.entries({B: "blindsight", D: "darkvision", SD: "superior darkvision", T: "tremorsense", U: "truesight"}));
-const ALIGNMENT_CODES = new Map(Object.entries({L: "lawful", N: "neutral", NX: "neutral", NY: "neutral", C: "chaotic", G: "good", E: "evil", U: "unaligned", A: "any"}));
+const ALIGNMENT_CODES = new Map(Object.entries({
+	L: "lawful", N: "neutral", NX: "neutral", NY: "neutral", C: "chaotic", G: "good", E: "evil", U: "unaligned", A: "any",
+}));
 const LANGUAGE_CODES = new Map(Object.entries({
-	AB: "Abyssal", AQ: "Aquan", AU: "Auran", C: "Common", CE: "Celestial", CS: "Cannot speak", CSL: "Common Sign Language", D: "Dwarvish", DR: "Draconic", DS: "Deep Speech", DU: "Druidic", E: "Elvish",
-	G: "Gnomish", GI: "Giant", GO: "Goblin", GTH: "Gith", H: "Halfling", I: "Infernal", IG: "Ignan", LF: "Known in life", O: "Orc", OTH: "Other", P: "Primordial", S: "Sylvan", T: "Terran",
-	TC: "Thieves' Cant", TP: "Telepathy", U: "Undercommon", X: "Any (choose)", XX: "All",
+	AB: "Abyssal", AQ: "Aquan", AU: "Auran", C: "Common", CE: "Celestial", CS: "Cannot speak", CSL: "Common Sign Language",
+	D: "Dwarvish", DR: "Draconic", DS: "Deep Speech", DU: "Druidic", E: "Elvish", G: "Gnomish", GI: "Giant", GO: "Goblin",
+	GTH: "Gith", H: "Halfling", I: "Infernal", IG: "Ignan", LF: "Known in life", O: "Orc", OTH: "Other", P: "Primordial",
+	S: "Sylvan", T: "Terran", TC: "Thieves' Cant", TP: "Telepathy", U: "Undercommon", X: "Any (choose)", XX: "All",
 }));
 const SPELL_CODES = new Map(Object.entries({
-	P: "Psionics", I: "Innate", F: "Form only", S: "Shared", O: "Other", CA: "Artificer", CB: "Bard", CC: "Cleric", CD: "Druid", CP: "Paladin", CR: "Ranger", CS: "Sorcerer", CL: "Warlock", CW: "Wizard",
+	P: "Psionics", I: "Innate", F: "Form only", S: "Shared", O: "Other",
+	CA: "Artificer", CB: "Bard", CC: "Cleric", CD: "Druid", CP: "Paladin", CR: "Ranger", CS: "Sorcerer", CL: "Warlock", CW: "Wizard",
 }));
 const MISC_CODES = new Map(Object.entries({
-	AOE: "Areas of effect", CUR: "Inflicts a curse", DIS: "Inflicts a disease", HPR: "Lowers the hit point maximum", MW: "Melee weapon attacks", RW: "Ranged weapon attacks", MA: "Melee attacks", RA: "Ranged attacks",
+	AOE: "Areas of effect", CUR: "Inflicts a curse", DIS: "Inflicts a disease", HPR: "Lowers the hit point maximum",
+	MW: "Melee weapon attacks", RW: "Ranged weapon attacks", MA: "Melee attacks", RA: "Ranged attacks",
 	MLW: "Melee weapons", RNG: "Ranged weapons", RCH: "Reach attacks", THW: "Thrown weapons",
 }));
 const MAX_WORDS = 40;
@@ -103,11 +116,36 @@ function alignmentWords (list, depth = 0) {
 	return listOf(list).flatMap(a => (isObj(a) ? alignmentWords(a.alignment, depth + 1) : coded(ALIGNMENT_CODES, a)));
 }
 
+const SENSES = ["blindsight", "darkvision", "tremorsense", "truesight"];
+
 /** Homebrew often has no `senseTags`. Then the text of the senses says it. */
-const senseWords = m => (Array.isArray(m.senseTags) ? coded(SENSE_CODES, m.senseTags)
-	: listOf(m.senses).filter(s => typeof s === "string").flatMap(s => ["blindsight", "darkvision", "tremorsense", "truesight"].filter(w => s.slice(0, 200).toLowerCase().includes(w))));
+function senseWords (m) {
+	if (Array.isArray(m.senseTags)) return coded(SENSE_CODES, m.senseTags);
+	const texts = listOf(m.senses).filter(s => typeof s === "string").map(s => s.slice(0, 200).toLowerCase());
+	return texts.flatMap(s => SENSES.filter(w => s.includes(w)));
+}
 
 const has = v => Array.isArray(v) && v.length > 0;
+
+/** What a monster has besides its values. `type` is its type as an object. */
+const miscWords = (m, type) => [
+	has(m.legendary) && "Legendary actions",
+	has(m.mythic) && "Mythic actions",
+	isObj(m.legendaryGroup) && "Lair or regional effects",
+	has(m.bonus) && "Bonus actions",
+	has(m.reaction) && "Reactions",
+	(m.isNpc || m.isNamedCreature) && "Named person",
+	m.familiar === true && "Familiar",
+	type.swarmSize && "Swarm",
+	...coded(MISC_CODES, m.miscTags),
+];
+
+const skillWords = skill => Object.keys(skill).slice(0, 30).filter(k => k !== "other").map(k => text(k, 40).toLowerCase());
+
+/** The abilities of forced saving throws. The data has "dexterity" or "dex". */
+const forcedSaves = m => listOf([m.savingThrowForced, m.savingThrowForcedSpell, m.savingThrowForcedLegendary].flat())
+	.map(v => (typeof v === "string" ? v.slice(0, 3).toLowerCase() : null))
+	.filter(a => ABILITIES.includes(a));
 
 /** What the filters of the monster browser know of one raw monster besides its row: {group: [words]}. */
 export function monsterTags (m) {
@@ -121,19 +159,16 @@ export function monsterTags (m) {
 		conditionImmune: defenseWords(m.conditionImmune, "conditionImmune", CONDITIONS),
 		trait: named(m.traitTags),
 		action: named(m.actionTags),
-		misc: [
-			has(m.legendary) && "Legendary actions", has(m.mythic) && "Mythic actions", isObj(m.legendaryGroup) && "Lair or regional effects", has(m.bonus) && "Bonus actions", has(m.reaction) && "Reactions",
-			(m.isNpc || m.isNamedCreature) && "Named person", m.familiar === true && "Familiar", type.swarmSize && "Swarm", ...coded(MISC_CODES, m.miscTags),
-		],
+		misc: miscWords(m, type),
 		casting: coded(SPELL_CODES, m.spellcastingTags),
 		alignment: alignmentWords(m.alignment),
 		save: isObj(m.save) ? ABILITIES.filter(a => Object.hasOwn(m.save, a)) : [],
-		skill: isObj(m.skill) ? Object.keys(m.skill).slice(0, 30).filter(k => k !== "other").map(k => text(k, 40).toLowerCase()) : [],
+		skill: isObj(m.skill) ? skillWords(m.skill) : [],
 		sense: senseWords(m),
 		language: coded(LANGUAGE_CODES, m.languageTags),
 		damage: coded(DAMAGE_CODES, m.damageTags, m.damageTagsSpell, m.damageTagsLegendary),
 		condition: known(CONDITIONS, m.conditionInflict, m.conditionInflictSpell, m.conditionInflictLegendary),
-		forced: listOf([m.savingThrowForced, m.savingThrowForcedSpell, m.savingThrowForcedLegendary].flat()).map(v => (typeof v === "string" ? v.slice(0, 3).toLowerCase() : null)).filter(a => ABILITIES.includes(a)),
+		forced: forcedSaves(m),
 	};
 }
 

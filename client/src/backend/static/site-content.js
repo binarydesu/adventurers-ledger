@@ -1,7 +1,8 @@
 // The homebrew, the prerelease content and the blocklist that the user has set on the pages of the 5etools site. Its
 // own scripts read them from the browser storage. The files are from anybody, so the worker checks them as the server
 // checks an upload (checkBrews).
-import {DataService, hasContent} from "../../../../server/datasvc.js";
+import {DataService} from "../../../../server/datasvc.js";
+import {hasContent} from "../../../../server/homebrew-file.js";
 import {BLOCKLIST_LIMITS, parseBlocklist} from "../../../../shared/engine/blocklist.js";
 
 const MAX_FILES = 100;

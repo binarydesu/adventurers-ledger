@@ -6,7 +6,10 @@ import crypto from "node:crypto";
 const EXTENSION = /\.(webp|png|jpe?g|gif)$/i;
 const MAX_URL = 1000;
 
-export const FLUFF_PROPS = ["raceFluff", "subraceFluff", "backgroundFluff", "featFluff", "optionalfeatureFluff", "classFluff", "subclassFluff", "itemFluff", "spellFluff"];
+export const FLUFF_PROPS = [
+	"raceFluff", "subraceFluff", "backgroundFluff", "featFluff", "optionalfeatureFluff", "classFluff", "subclassFluff", "itemFluff",
+	"spellFluff",
+];
 
 /** The web address when it is a picture on an allowed host, else null. */
 function allowedImageUrl (value, hosts) {
@@ -56,10 +59,19 @@ export class BrewImages {
 	}
 }
 
+const slimImage = ({href}) => ({type: "image", href: {
+	type: String(href.type),
+	...(typeof href.url === "string" ? {url: href.url.slice(0, MAX_URL)} : {}),
+	...(typeof href.path === "string" ? {path: href.path.slice(0, 300)} : {}),
+}});
+
 /** Only the pictures of a fluff entry: the long texts stay out of the store. */
 export function slimFluff (f) {
-	const images = (Array.isArray(f.images) ? f.images : []).filter(im => im && typeof im === "object" && im.href && typeof im.href === "object").slice(0, 5)
-		.map(im => ({type: "image", href: {type: String(im.href.type), ...(typeof im.href.url === "string" ? {url: im.href.url.slice(0, MAX_URL)} : {}), ...(typeof im.href.path === "string" ? {path: im.href.path.slice(0, 300)} : {})}}));
-	const copy = f._copy && typeof f._copy.name === "string" ? {name: f._copy.name.slice(0, 200), source: String(f._copy.source || "").slice(0, 80)} : null;
-	return images.length || copy ? {name: f.name, source: f.source, ...(images.length ? {images} : {}), ...(copy ? {_copy: copy} : {})} : null;
+	const hasHref = im => im && typeof im === "object" && im.href && typeof im.href === "object";
+	const images = (Array.isArray(f.images) ? f.images : []).filter(hasHref).slice(0, 5).map(slimImage);
+	const copy = f._copy && typeof f._copy.name === "string"
+		? {name: f._copy.name.slice(0, 200), source: String(f._copy.source || "").slice(0, 80)}
+		: null;
+	if (!images.length && !copy) return null;
+	return {name: f.name, source: f.source, ...(images.length ? {images} : {}), ...(copy ? {_copy: copy} : {})};
 }

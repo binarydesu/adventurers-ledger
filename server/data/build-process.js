@@ -44,12 +44,14 @@ process.once("message", async job => {
 		});
 		await loader.forgetOtherSites();
 		const counts = Object.fromEntries(Object.entries(c.bundle).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.length]));
-		await send({
-			type: "done",
-			stats: loader.stats,
-			askedAt: loader.askedAt,
-			result: {json: c.json, gzip: c.gzip, etag: c.etag, sources: c.sources, monsterIndex: c.monsterIndex, monsterStats: c.monsterStats, monsterList: c.monsterList, gameTables: c.gameTables, imagePaths: c.imagePaths, imageUrls: c.imageUrls, warnings: c.warnings, report: c.report, officialCounts: c.officialCounts, counts},
-		});
+		// All but the bundle itself: the server only sends its compressed text.
+		const result = {
+			json: c.json, gzip: c.gzip, etag: c.etag, sources: c.sources,
+			monsterIndex: c.monsterIndex, monsterStats: c.monsterStats, monsterList: c.monsterList, gameTables: c.gameTables,
+			imagePaths: c.imagePaths, imageUrls: c.imageUrls,
+			warnings: c.warnings, report: c.report, officialCounts: c.officialCounts, counts,
+		};
+		await send({type: "done", stats: loader.stats, askedAt: loader.askedAt, result});
 	} catch (e) {
 		if (e instanceof Unchanged) await send({type: "done", stats: loader.stats, result: null});
 		else await send({type: "error", phase, message: String(e?.message || e).slice(0, 500), stats: loader?.stats || null});
