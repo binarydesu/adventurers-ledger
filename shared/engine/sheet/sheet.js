@@ -109,7 +109,9 @@ function actionRows ({char, idx, ruleset, actionSources}, {inventory, spellcasti
 		const attack = specialAttack(row, attacks);
 		return {...row, uses: rowResources(row, resources), ...(attack ? {attack} : {})};
 	});
-	return {rows: complete(rows), more: complete(more)};
+	// The attack of a feature stands among the weapons, so the feature needs no second row in the same group.
+	const isAttack = row => row.type === "action" && !row.manual && attacks.some(a => a.ofFeature && a.feature === row.name && a.isOption);
+	return {rows: complete(rows.filter(row => !isAttack(row))), more: complete(more.filter(row => !isAttack(row)))};
 }
 
 function originFields ({char, species, background, size}) {

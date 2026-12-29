@@ -28,7 +28,7 @@ const STRIKES = [
 	`^your unarmed strikes with your (?<weapon>${WORDS}) deal ${DIE} ${TYPE} damage(?: on a hit)?\\.$`,
 	`^you are proficient with your unarmed strikes, which deal ${DIE} ${TYPE} damage on a hit\\.$`,
 ].map(form => new RegExp(form, "i"));
-/** A better unarmed strike, such as the one of a fighting style, is no weapon of its own. */
+/** A better unarmed strike, such as the one of a fighting style, is no weapon of its own: feature-weapons.js reads it. */
 const BETTER_STRIKE = new RegExp(`^your unarmed strikes? (?:can )?deals? ${DAMAGE[0]}(?: on a hit)?\\.$`, "i");
 const IS_STRIKE = /\bunarmed strikes?\b/i;
 
@@ -129,9 +129,6 @@ export function naturalWeapons (named) {
 	}
 	return [...found.values()];
 }
-
-/** The dice that features give to the unarmed strike itself. */
-export const unarmedDice = named => readFeatures(named).filter(w => w.better).map(w => w.die);
 
 // The words of a feature that uses a natural weapon in its own way: "You can make a special attack with your bite."
 const ONE_ATTACK = "(?:an|one|a)(?: special)?(?: melee)?(?: weapon)? attack";

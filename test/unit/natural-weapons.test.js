@@ -3,7 +3,8 @@ import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {attacksWithNaturalWeapon, naturalWeapons, specialAttack, unarmedDice} from "../../shared/engine/natural-weapons.js";
+import {betterStrikes} from "../../shared/engine/feature-weapons.js";
+import {attacksWithNaturalWeapon, naturalWeapons, specialAttack} from "../../shared/engine/natural-weapons.js";
 import {hideAction} from "../../shared/engine/actions.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 
@@ -109,7 +110,7 @@ test("a better unarmed strike changes the row of the unarmed strike, and is no w
 		"Your unarmed strikes can deal bludgeoning damage equal to {@damage 1d6} + your Strength modifier on a hit.",
 	];
 	const features = texts.map((text, i) => ({name: `Fists ${i}`, origin: "feat", entries: [text]}));
-	assert.deepEqual([naturalWeapons(features), unarmedDice(features)], [[], ["1d4", "1d6"]]);
+	assert.deepEqual([naturalWeapons(features), betterStrikes(features, [], {}).map(b => b.die)], [[], ["1d4", "1d6"]]);
 	const feats = new Map(idx.feats).set("fists|hb", {name: "Fists", source: "HB", category: "O", entries: [texts[1]]});
 	const {attacks: rows} = evaluate(hero("barbling", {pools: {"extra:feats": ["fists|hb"]}}), {...idx, feats}).sheet;
 	assert.deepEqual(rows.map(a => [a.name, a.damage]), [["Barbs", "1d6+3"], ["Unarmed Strike", "1d6+3"]]);

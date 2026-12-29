@@ -6,7 +6,7 @@ import {isProficientWeapon} from "./weapon-proficiency.js";
 const keyOf = weapon => entKey(weapon.name, weapon.source);
 
 /** The names of the mastery properties of a weapon, such as ["Vex"]. */
-export const masteryNames = weapon => (weapon.mastery || []).map(m => String(m).split("|")[0]);
+export const masteryNames = weapon => (weapon.mastery || []).map(m => String(m?.uid || m).split("|")[0]);
 
 const NO_MASTERY = {names: [], has: () => false};
 
