@@ -82,9 +82,10 @@ export function placeCounters (counters, items) {
 		// Foundry spends a use of a spell item at each cast. A spell that the character also casts with slots gets none.
 		const spell = origin.spell ? spells.get(lc(origin.spell).split("|")[0]) : null;
 		const subtypes = SUBTYPES.get(origin.type);
-		const ofClass = f => !f.cls || !origin.classKey || f.cls === origin.classKey;
-		const item = spell && !taken.has(spell) ? spell
-			: features.find(f => !taken.has(f.item) && ofClass(f) && (!subtypes || !f.subtype || subtypes.includes(f.subtype)) && namesFeature(counter, f.name))?.item;
+		const hasClass = f => !f.cls || !origin.classKey || f.cls === origin.classKey;
+		const hasSubtype = f => !subtypes || !f.subtype || subtypes.includes(f.subtype);
+		const feature = () => features.find(f => !taken.has(f.item) && hasClass(f) && hasSubtype(f) && namesFeature(counter, f.name));
+		const item = spell && !taken.has(spell) ? spell : feature()?.item;
 		if (!item) continue;
 		taken.add(item);
 		out.push([counter, item]);
