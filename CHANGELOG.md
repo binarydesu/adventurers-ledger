@@ -9,6 +9,10 @@
 - Hosted edition: a link to the page has a preview with a text and a picture in a chat.
 - Server edition: `docker-compose.yml` takes the finished image of the newest release, so Docker does not need the source code. If you build the image yourself, change the two lines that the file names. The data in the volume stays.
 
+**Fixed**
+
+- Server edition: the same 5etools files always give the same rules data. Before, the order of classes and spells changed with the time that each file took to load.
+
 ## 0.11.0 (2026-12-29)
 
 **In short**

@@ -248,13 +248,14 @@ export class DataLoader {
 	/** Load all files listed in an index.json (e.g. class/index.json). */
 	async loadIndexed (dir, indexName = "index.json") {
 		const index = await this.loadJson(`${dir}/${indexName}`, {optional: indexName !== "index.json"});
-		const files = Object.values(index || {}).filter(f => typeof f === "string" && FILE_NAME_RE.test(f));
+		const files = [...new Set(Object.values(index || {}).filter(f => typeof f === "string" && FILE_NAME_RE.test(f)))];
+		// The order of the index, not of the answers, so the same files always give the same data.
 		const out = [];
-		const queue = [...new Set(files)];
+		let next = 0;
 		const workers = Array.from({length: 4}, async () => {
-			while (queue.length) {
-				const f = queue.shift();
-				out.push(await this.loadJson(`${dir}/${f}`, {optional: true}));
+			while (next < files.length) {
+				const i = next++;
+				out[i] = await this.loadJson(`${dir}/${files[i]}`, {optional: true});
 			}
 		});
 		await Promise.all(workers);
