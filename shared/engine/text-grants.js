@@ -2,13 +2,12 @@
 // leaves them empty and writes "You have proficiency in the Stealth skill", and the books do the same in the features of
 // classes. This module reads a small set of fixed sentences. A sentence with another form gives nothing: a missing bonus
 // is better than a wrong one. `textGrants` reads optional features, `fixedValues` the features of classes and subclasses.
-import {ABILITIES, SKILLS, stripTags} from "../util.js";
+import {ABILITIES, CONDITIONS, DAMAGE_TYPES, SKILLS, stripTags} from "../util.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 const NUMBERS = new Map(["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"].map((w, i) => [w, i + 1]));
-const DAMAGE = new Set(["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"]);
-
-const CONDITIONS = new Set(["blinded", "charmed", "deafened", "disease", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"]);
+const DAMAGE = new Set(DAMAGE_TYPES);
+const IMMUNITIES = new Set([...CONDITIONS, "disease"]);
 
 /** "eight" or "8" as a number. An unknown word gives 0. */
 export const numberOf = word => NUMBERS.get(lc(word)) || (/^\d+$/.test(word || "") ? Number(word) : 0);
@@ -159,7 +158,7 @@ function immunities (text) {
 	for (const part of lc(text).split(/,\s*(?:(?:and|or) )?|\s+(?:and|or)\s+/)) {
 		const word = part.replace(/^(?:the|being) /, "").replace(/ (?:damage|conditions?)$/, "").trim();
 		if (DAMAGE.has(word)) out.immune.push(word);
-		else if (CONDITIONS.has(word)) out.conditionImmune.push(word);
+		else if (IMMUNITIES.has(word)) out.conditionImmune.push(word);
 		else return null;
 		if (word === "poison" && !/\bdamage\b/i.test(text)) out.conditionImmune.push("poisoned");
 	}

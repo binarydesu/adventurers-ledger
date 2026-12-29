@@ -1034,7 +1034,7 @@ input[aria-invalid="true"], .rtab-form textarea[aria-invalid="true"] { border-co
 	.avatar-edit .crest-edit__big { width: 116px; }
 	.avatar-edit .crest-edit__tools { align-items: stretch; }
 	.avatar-edit .crest-edit__ideas, .avatar-edit .crest-edit__help { grid-column: 1 / -1; margin: 0; }
-	.avatar-groups { flex-wrap: nowrap; overflow-x: auto; gap: 4px; }
+	.avatar-groups { gap: 4px; }
 	.avatar-groups .btn { flex: 1 0 auto; justify-content: center; padding: 4px 7px; font-size: 12px; }
 	.avatar-edit .crest-edit__parts { min-height: 0; }
 	.crest-part { grid-template-columns: 84px minmax(0, 1fr) 36px; }

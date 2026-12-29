@@ -4,6 +4,7 @@
 // one by hand. The data is untrusted, so the walk and the length of every pattern test have limits.
 import {stripTags} from "../util.js";
 import {countersNamed} from "./counters.js";
+import {PLAIN_PART} from "./text-uses.js";
 import {spellRolls} from "./casting.js";
 import {castingTimes, spellBoxes} from "./spell-list.js";
 
@@ -53,9 +54,6 @@ const NOT_A_GRANT = [
 /** Blocks whose text describes something else: random effects, sidebars, stat blocks and lists of options. */
 const SKIPPED = new Set(["table", "image", "gallery", "inset", "insetReadaloud", "quote", "statblock", "statblockInline", "refOptionalfeature"]);
 const REFS = new Set(["refClassFeature", "refSubclassFeature"]);
-
-/** Names of blocks that say nothing on their own, such as the "Duration" of Rage. Their rows take the name of the feature. */
-const PLAIN_PART = /^(?:duration|activation|uses?|using .+)$/i;
 
 const lc = text => String(text ?? "").toLowerCase();
 const partName = name => stripTags(String(name)).replace(/\s*[.:]\s*$/, "").trim();
@@ -129,6 +127,7 @@ export function featureActions (features, expand = null) {
 			found = true;
 			if (!rows.has(key)) rows.set(key, rowOf(feature, id, key, type, named, entries, false));
 		};
+		// A block such as the "Duration" of Rage says nothing on its own: its rows take the name of the feature.
 		for (const part of partsOf(feature, once)) {
 			const types = new Set(part.texts.flatMap(typesOfText));
 			// The named blocks of an item belong to the item: nobody looks for the "Spells" of a staff.

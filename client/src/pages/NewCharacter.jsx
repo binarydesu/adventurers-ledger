@@ -128,7 +128,7 @@ export function NewCharacterPage () {
 			} else {
 				// Quick build: user picks class/species/background, the rest is filled with sensible defaults.
 				const cls = idx.classes.get(lock.cls);
-				if (!cls || !lock.species || !lock.bg) throw new Error("Choose class, species and background");
+				if (!cls || !lock.species || !lock.bg) throw new Error(t("new.quickMissing"));
 				data = newCharacter({ruleset, sourcePolicy: policy});
 				data.species = {key: lock.species};
 				data.background = {key: lock.bg};
@@ -160,7 +160,7 @@ export function NewCharacterPage () {
 			e.target.value = "";
 			if (!f || nameMissing()) return;
 			try {
-				const res = await importCharacterFile(f, idx);
+				const res = await importCharacterFile(f, idx, t);
 				const message = importReportMessage(t, res.report);
 				if (message) toast(message, res.report.unmatched.length || res.report.pending ? "error" : "info");
 				if (joinsInvite) await enter(res.character.id);

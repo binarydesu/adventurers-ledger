@@ -1,6 +1,6 @@
 # Rules of the game in pages and components (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -19,3 +19,8 @@
 **Accept when:**
 
 - Unit tests cover the moved functions. The pages show the same values as before.
+
+## Comments
+
+2026-12-28: The rules are in `shared/engine/hit-points.js`, `curated.js`, `randomize.js` and `concentration.js`.
+`test/unit/rules-for-pages.test.js` checks them.

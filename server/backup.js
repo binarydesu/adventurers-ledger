@@ -16,15 +16,15 @@ import crypto from "node:crypto";
 import zlib from "node:zlib";
 import {promisify} from "node:util";
 import {HttpError, jsonNestingDepth, sha256} from "./http.js";
-import {isId, newId, atomicWrite} from "./store.js";
+import {isId, atomicWrite} from "./store.js";
+import {readInitiative} from "./initiative-state.js";
 import {bad, date, dmDocs, int, inviteCode, isObj, partyContent, partyRules, str} from "./backup-party.js";
 import {USERNAME_RE, PASSHASH_RE} from "./auth.js";
 import {DataError} from "./data/sanitize.js";
 import {OfficialSourceError} from "./datasvc.js";
-import {IMAGE_PATH_RE} from "./data/loader.js";
-import {validateCharacter, validateSummary, ValidationError, LIMITS} from "../shared/character.js";
-import {SOURCE_ID_RE} from "../shared/engine/sources.js";
-import {isRunning, readInit, turnWithout, MAX_REMOVED, MAX_USED_NAMES} from "../shared/initiative.js";
+import {validateCharacter, validateSummary, ValidationError} from "../shared/character.js";
+import {POLICY_KINDS, SOURCE_ID_RE} from "../shared/engine/sources.js";
+import {turnWithout} from "../shared/initiative.js";
 import {ROLL_TEXT_MAX} from "../shared/roll-table.js";
 import {DM_DOCS} from "../shared/dm-docs.js";
 import {EVERYBODY} from "../shared/sidekick-share.js";
@@ -59,7 +59,6 @@ export const BACKUP_LIMITS = Object.freeze({
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const TOP_KEYS = new Set(["format", "version", "createdAt", "appVersion", "passwordHashes", "counts", "sha256", "data"]);
 const DATA_KEYS = new Set(["users", "characters", "parties", "homebrew", "settings", ...DM_DOCS.map(kind => kind.key)]);
-const POLICY_KINDS = new Set(["class", "subclass", "race", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "monster"]);
 const ROLL_KINDS = new Set(["attack", "damage", "check", "save", "initiative", "other"]);
 const SHA_RE = /^[0-9a-f]{64}$/;
 
@@ -532,7 +531,7 @@ export class BackupService {
 			mode: p.mode,
 			sources: [...new Set(p.sources.map(sourceId))],
 			entities: p.entities.map(e => {
-				if (!isObj(e) || !POLICY_KINDS.has(e.kind)) throw bad("Unknown entry kind in the content policy");
+				if (!isObj(e) || !POLICY_KINDS.includes(e.kind)) throw bad("Unknown entry kind in the content policy");
 				return {kind: e.kind, name: str(e.name, 200, "policy entry", {required: true}), source: sourceId(e.source)};
 			}),
 		};
@@ -540,56 +539,15 @@ export class BackupService {
 
 	/** Party notes: every note is checked like a note from the API, and the totals keep the party file small. */
 	#initiative (init, party, what) {
-		if (!isObj(init) || !Array.isArray(init.combatants) || init.combatants.length > this.limits.combatants) throw bad(`${what} has an invalid initiative state`);
-		const out = {round: clampInt(init.round || 1, 1, 999), turn: 0, started: isRunning(init), combatants: []};
-		const orNull = (value, min, max) => (value == null ? null : clampInt(value, min, max));
-		const seen = new Set();
-		const read = c => {
-			if (!isObj(c)) return null;
-			const kind = c.kind === "pc" ? "pc" : "npc";
-			const item = {
-				id: isId(c.id) && !seen.has(c.id) ? c.id : newId(),
-				kind,
-				name: str(c.name, 80, `${what} combatant name`, {required: true}),
-				init: readInit(c.init),
-				initBonus: clampInt(c.initBonus, -20, 30),
-				conditions: Array.isArray(c.conditions) && c.characterId == null ? c.conditions.slice(0, LIMITS.conditions).map(x => str(x, LIMITS.key, `${what} condition`, {required: true})) : [],
-				hidden: c.hidden === true,
-				note: str(c.note, 200, `${what} note`),
-			};
-			seen.add(item.id);
-			if (isId(c.group)) item.group = c.group;
-			if (kind === "pc") {
-				if (c.characterId != null) {
-					if (!isId(c.characterId)) return null;
-					item.characterId = c.characterId;
-				}
-			} else {
-				item.hpMax = orNull(c.hpMax, 0, 99999);
-				item.hp = item.hpMax == null ? null : clampInt(c.hp, -999, 99999);
-				item.ac = orNull(c.ac, 0, 99);
-				item.monsterKey = str(c.monsterKey, 200, `${what} monster`);
-				if (isId(c.npcId)) item.npcId = c.npcId;
-				if (item.npcId && c.sidekick === true) item.sidekick = true;
-				if (c.playersName) item.playersName = str(c.playersName, 80, `${what} name for the players`);
-				if (c.playersName && c.revealed === true) item.revealed = true;
-				item.token = typeof c.token === "string" && IMAGE_PATH_RE.test(c.token) ? c.token : null;
-			}
-			return item;
-		};
-		const places = init.combatants.map(read);
-		out.combatants = places.filter(Boolean);
-		out.turn = turnWithout(places, init.turn);
+		const out = readInitiative(init, {
+			fail: message => bad(`${what}: ${message}`),
+			isMember: () => true, // the restore looks at the members later, when it knows them all
+			isSidekick: () => true,
+			max: this.limits.combatants,
+		});
+		// A list from an older version has no such field, and it stays as it is.
+		for (const key of ["waiting", "removed", "usedNames"]) if (!Array.isArray(init[key])) delete out[key];
 		if (Number.isSafeInteger(init.version) && init.version > 0) out.version = init.version;
-		// The monsters that arrive in a later round. An older list has no such field, and it stays as it is.
-		if (Array.isArray(init.waiting)) out.waiting = [];
-		for (const c of Array.isArray(init.waiting) ? init.waiting.slice(0, this.limits.combatants) : []) {
-			const item = c?.kind === "pc" ? null : read(c);
-			if (item) out.waiting.push({...item, arrives: clampInt(c.arrives, 1, 999), ...(c.told === true ? {told: true} : {})});
-		}
-		// The monsters that the DM removed during the fight.
-		if (Array.isArray(init.removed)) out.removed = init.removed.slice(0, MAX_REMOVED).filter(c => isObj(c) && isId(c.id)).map(c => ({id: c.id, name: str(c.name, 80, `${what} monster`, {required: true}), hidden: Boolean(c.hidden), defeated: Boolean(c.defeated)}));
-		if (Array.isArray(init.usedNames)) out.usedNames = init.usedNames.slice(-MAX_USED_NAMES).map(x => str(x, 80, `${what} monster`, {required: true}));
 		return out;
 	}
 

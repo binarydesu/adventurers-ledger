@@ -1,13 +1,15 @@
-/** Offer the data to the user as a JSON file. */
-export function downloadJson (filename, data) {
-	const blob = new Blob([JSON.stringify(data, null, "\t")], {type: "application/json"});
+/** Offer a file to the user. */
+export function downloadFile (name, blob) {
+	const url = URL.createObjectURL(blob);
 	const a = document.createElement("a");
-	a.href = URL.createObjectURL(blob);
-	a.download = filename;
-	document.body.appendChild(a);
+	a.href = url;
+	a.download = name;
+	a.rel = "noopener";
+	document.body.append(a);
 	a.click();
-	setTimeout(() => {
-		URL.revokeObjectURL(a.href);
-		a.remove();
-	}, 0);
+	a.remove();
+	// The browser can start to read the file a moment later.
+	setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
+
+export const downloadJson = (name, data) => downloadFile(name, new Blob([JSON.stringify(data, null, "\t")], {type: "application/json"}));

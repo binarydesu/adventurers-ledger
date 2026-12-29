@@ -1,4 +1,4 @@
-import {Fragment, useId, useRef, useEffect, useLayoutEffect, useState} from "react";
+import {Fragment, useRef, useEffect, useLayoutEffect, useState} from "react";
 import {fmtMod} from "@shared/util.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
@@ -12,6 +12,7 @@ export function Pips ({max, used, onSet, label, variant = ""}) {
 }
 
 export function Modal ({title, onClose, children, footer, wide, variant}) {
+	const t = useT();
 	const ref = useRef(null);
 	const closeRef = useRef(onClose);
 	closeRef.current = onClose;
@@ -50,7 +51,7 @@ export function Modal ({title, onClose, children, footer, wide, variant}) {
 	}, []);
 	return <div className={`modal-back${variant ? ` modal-back--${variant}` : ""}`} onMouseDown={e => e.target === e.currentTarget && onClose?.()}>
 		<div className={`modal${variant ? ` modal--${variant}` : ""}`} role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined} ref={ref} style={wide ? {width: "min(1100px, 100%)"} : undefined}>
-			<div className="modal__head"><h3>{title}</h3><button className="plain-btn modal__close" aria-label="Close" onClick={onClose}>{"✕"}</button></div>
+			<div className="modal__head"><h3>{title}</h3><button className="plain-btn modal__close" aria-label={t("common.close")} onClick={onClose}>{"✕"}</button></div>
 			<div className="modal__body">{children}</div>
 			{footer ? <div className="modal__foot">{footer}</div> : null}
 		</div>

@@ -5,14 +5,12 @@
 // `plan.levels` and the lists in `plan.pools` count from the start of the character. An entry at a place that the
 // character fills by now has no effect. An empty place in a list is null.
 import {evaluate} from "./evaluate.js";
-import {openByAge} from "./decisions.js";
+import {asksFor, isEmpty, openByAge} from "./decisions.js";
 
 const MAX_LEVEL = 20;
 const EMPTY = {levels: [], subclasses: {}, choices: {}, pools: {}};
-const isEmpty = v => v == null || (Array.isArray(v) && !v.length);
 const run = (char, idx, opts) => evaluate(char, idx, opts?.sourcePolicy ? {sourcePolicy: opts.sourcePolicy} : undefined);
 const decisions = result => [...result.choices, ...result.pools];
-const asksFor = d => d.limit ?? d.count ?? 1;
 const storedIn = d => (d.storage === "subclasses" ? "subclasses" : "choices");
 const keyOf = d => (d.storage === "subclasses" ? d.id.slice("subclass:".length) : d.id);
 

@@ -1,6 +1,6 @@
 # Copies of the same code in the client (S)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -24,3 +24,8 @@
 **Accept when:**
 
 - A test adds a field to `PARTY_CONTENT` and finds it after an update from a file.
+
+## Comments
+
+2026-12-28: The download, the list of a party and the fields of a party have one place each. A test needs a value for
+each field of `PARTY_CONTENT`, so a new field without a value fails.

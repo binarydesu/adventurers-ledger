@@ -6,9 +6,10 @@ import {multiclassRequirement, meetsRequirement} from "./multiclass.js";
 import {ABILITIES, abilityMod, profBonus, entKey, parseUid, progressionAt, stripTags, crToPb, displayName, summarizeEntries, slug} from "../util.js";
 import {classKey, subclassKey, getClassFeature, getSubclassFeature, featureRef, getEntity, flexibleAbility, getAnyItem} from "./data-index.js";
 import {featCategoryName} from "../prerequisite.js";
-import {makeSourceFilter, fitsRuleset, spellFitsRuleset} from "./sources.js";
+import {makeSourceFilter, fitsRuleset, reprintPasses, spellFitsRuleset} from "./sources.js";
 import {scrollLevel, scrollInfo} from "./scrolls.js";
-import {AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, CRITICAL_FEATURES, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
+import {AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, CRITICAL_FEATURES, exhaustionLoss, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
+import {averageHp} from "./hit-points.js";
 import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems, meleeOnlyMastery, isRangedWeapon, attunementLimit, itemLabel} from "./items.js";
 import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js";
 import {pointPool} from "./spell-points.js";
@@ -74,8 +75,6 @@ const MAX_LISTED_SPELLS = 60;
 /** The most feats that one level table gives at once. The data check does not limit its numbers. */
 const MAX_FEATS = 20;
 
-/** Choice ids are stable strings; values are stored in character.choices[id]. */
-/** Text of a feature that gives a resistance only for a time. */
 /** How many entries the player can add for what the game master gives. */
 const EXTRA_LIMIT = 40;
 /** How many times the engine reads the Pools that late feats open. */
@@ -146,7 +145,6 @@ export class Evaluation {
 		this.featMasteries = 0;
 		this.itemSpells = [];
 		this.missingSpells = new Map(); // "key|origin" -> row of the sheet
-		this.innateResources = [];
 		const own = activeEffects(this.char);
 		this.spellEffects = activeSpellEffects(this.char.state, idx, own.map(e => e.name));
 		this.activeEffects = [...own, ...this.spellEffects];
@@ -246,16 +244,8 @@ export class Evaluation {
 		const srcEd = this.idx.sourceById.get(lc(ent.source))?.edition;
 		if (kind === "feat") return this.ruleset === "2024" ? Boolean(ent.category) || srcEd === "2024" : srcEd !== "2024";
 		if (kind === "background") return backgroundFits(this.idx, ent, this.ruleset);
-		if (kind === "optionalfeature") return this.ruleset === "2024" ? !this.reprinted(ent, kind) : srcEd !== "2024";
+		if (kind === "optionalfeature") return this.ruleset === "2024" ? !has2024Print(this.idx, ent, kind) : srcEd !== "2024";
 		return fitsRuleset(ent, this.ruleset, uid => getEntity(this.idx, kind, parseUid(uid).key));
-	}
-
-	reprinted (ent, kind) {
-		return (ent.reprintedAs || []).some(r => {
-			const uid = typeof r === "string" ? r : r?.uid;
-			const hit = uid ? getEntity(this.idx, kind, parseUid(uid).key) : null;
-			return Boolean(hit) && (hit.edition === "one" || this.idx.sourceById.get(lc(hit.source))?.edition === "2024");
-		});
 	}
 
 	/**
@@ -1318,7 +1308,7 @@ export class Evaluation {
 			let hp;
 			if (n === 1) hp = faces;
 			else if (Number.isInteger(L.hp) && L.hp >= 1 && L.hp <= faces) hp = L.hp;
-			else hp = Math.floor(faces / 2) + 1;
+			else hp = averageHp(faces);
 			this.hpLevelRolls.push({level: n, classKey: ck, faces, value: hp, rolled: n > 1 && Number.isInteger(L.hp)});
 
 			if (cl === 1) {
@@ -1392,15 +1382,20 @@ export class Evaluation {
 	}
 
 	applyStartingProficiencies (cls, P, origin) {
-		const sp = cls.startingProficiencies || {};
 		for (const ab of cls.proficiency || []) this.prof.saves.add(ab);
-		if (sp.armorProficiencies) this.applyProficiencies("armor", sp.armorProficiencies, `${P}:class`, origin);
-		else for (const a of sp.armor || []) this.grantProficiency("armor", stripTags(typeof a === "string" ? a : a?.proficiency || ""));
-		if (sp.weaponProficiencies) this.applyProficiencies("weapon", sp.weaponProficiencies, `${P}:class`, origin);
-		else for (const w of sp.weapons || []) this.grantProficiency("weapon", stripTags(typeof w === "string" ? w : w?.proficiency || ""));
-		if (sp.toolProficiencies) this.applyProficiencies("tool", sp.toolProficiencies, `${P}:class`, origin);
-		else for (const t of sp.tools || []) this.grantProficiency("tool", stripTags(String(t)), {origin});
-		if (sp.skills) this.applyProficiencies("skill", sp.skills, `${P}:class`, origin);
+		this.applyClassProficiencies(cls.startingProficiencies || {}, `${P}:class`, origin);
+	}
+
+	/** The armor, weapons, tools and skills that a class gives. The data has a field with choices, or a list of texts. */
+	applyClassProficiencies (given, id, origin) {
+		const nameOf = x => stripTags(typeof x === "string" ? x : x?.proficiency || "");
+		if (given.armorProficiencies) this.applyProficiencies("armor", given.armorProficiencies, id, origin);
+		else for (const a of given.armor || []) this.grantProficiency("armor", nameOf(a));
+		if (given.weaponProficiencies) this.applyProficiencies("weapon", given.weaponProficiencies, id, origin);
+		else for (const w of given.weapons || []) this.grantProficiency("weapon", nameOf(w));
+		if (given.toolProficiencies) this.applyProficiencies("tool", given.toolProficiencies, id, origin);
+		else for (const t of given.tools || []) this.grantProficiency("tool", stripTags(String(t)), {origin});
+		if (given.skills) this.applyProficiencies("skill", given.skills, id, origin);
 	}
 
 	applyMulticlass (cls, P, origin) {
@@ -1415,14 +1410,7 @@ export class Evaluation {
 				if (requirement && !this.multiclassChecks.some(x => x.cls === each)) this.multiclassChecks.push({cls: each, requirement});
 			}
 		}
-		const g = mc.proficienciesGained || {};
-		if (g.armorProficiencies) this.applyProficiencies("armor", g.armorProficiencies, `${P}:mc`, origin);
-		else for (const a of g.armor || []) this.grantProficiency("armor", stripTags(typeof a === "string" ? a : a?.proficiency || ""));
-		if (g.weaponProficiencies) this.applyProficiencies("weapon", g.weaponProficiencies, `${P}:mc`, origin);
-		else for (const w of g.weapons || []) this.grantProficiency("weapon", stripTags(typeof w === "string" ? w : w?.proficiency || ""));
-		if (g.toolProficiencies) this.applyProficiencies("tool", g.toolProficiencies, `${P}:mc`, origin);
-		else for (const t of g.tools || []) this.grantProficiency("tool", stripTags(String(t)), {origin});
-		if (g.skills) this.applyProficiencies("skill", g.skills, `${P}:mc`, origin);
+		this.applyClassProficiencies(mc.proficienciesGained || {}, `${P}:mc`, origin);
 	}
 
 	handleClassFeature (feat, cls, cl, n, P, origin) {
@@ -2118,7 +2106,8 @@ export class Evaluation {
 		const ruleset = this.ruleset;
 		const state = this.char.state || {};
 		const exhaustion = clampInt(state.exhaustion, 0, 10, 0);
-		const d20Penalty = ruleset === "2024" ? -2 * exhaustion : 0;
+		const less = exhaustionLoss(ruleset, exhaustion);
+		const d20Penalty = 0 - less.d20;
 		const ctx = {mod: this.mod, pb, totalLevel: this.totalLevel};
 
 		const jack = this.hasEffect(r => r.jackOfAllTrades).length > 0;
@@ -2405,7 +2394,8 @@ export class Evaluation {
 		}
 		// The speeds without exhaustion and without a condition that stops the character.
 		this.speedWhole = {...out};
-		if (this.ruleset === "2024" && exhaustion) for (const k of Object.keys(out)) out[k] = Math.max(0, out[k] - 5 * exhaustion);
+		const less = exhaustionLoss(this.ruleset, exhaustion).speed;
+		if (less) for (const k of Object.keys(out)) out[k] = Math.max(0, out[k] - less);
 		if (this.ruleset === "2014") {
 			if (exhaustion >= 5) for (const k of Object.keys(out)) out[k] = 0;
 			else if (exhaustion >= 2) for (const k of Object.keys(out)) out[k] = Math.floor(out[k] / 2);
@@ -3156,6 +3146,12 @@ export function prereqMetBySheet (prereqs, sheet, level, scores = sheet.scores) 
 	});
 }
 
+/** Whether the data has a version of an entity for the 2024 rules. */
+const has2024Print = (idx, ent, kind) => reprintPasses(ent, uid => {
+	const hit = getEntity(idx, kind, parseUid(uid).key);
+	return Boolean(hit) && (hit.edition === "one" || idx.sourceById.get(lc(hit.source))?.edition === "2024");
+});
+
 /**
  * Backgrounds per ruleset. 2014: everything outside 2024 books. 2024: 2024 backgrounds, and older ones
  * that have no 2024 reprint (they get the 2024 ability increases and an Origin feat, see processBackground).
@@ -3168,9 +3164,5 @@ export function backgroundFits (idx, ent, ruleset) {
 	const srcEd = idx.sourceById.get(lc(ent.source))?.edition;
 	if (ruleset === "2014") return srcEd !== "2024";
 	if (Array.isArray(ent.ability)) return true;
-	return !(ent.reprintedAs || []).some(r => {
-		const uid = typeof r === "string" ? r : r?.uid;
-		const hit = uid ? getEntity(idx, "background", parseUid(uid).key) : null;
-		return Boolean(hit) && (hit.edition === "one" || idx.sourceById.get(lc(hit.source))?.edition === "2024");
-	});
+	return !has2024Print(idx, ent, "background");
 }

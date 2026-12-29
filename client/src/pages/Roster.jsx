@@ -1,5 +1,4 @@
 import {useCallback, useEffect, useRef, useState} from "react";
-import {portraitUrl} from "@backend";
 import {get, post, del} from "../lib/api.js";
 import {saveCharacterFile} from "../lib/character-file.js";
 import {STATIC} from "../lib/edition.js";
@@ -16,18 +15,13 @@ import {importFoundryActor, parseFoundryText} from "@shared/foundry-import.js";
 import {loadEvaluated} from "../lib/character.js";
 import {computeSummary} from "../lib/summary.js";
 import {MoreMenu} from "../components/SheetTop.jsx";
-import {CharacterPicture} from "../components/Portrait.jsx";
+import {CharPortrait} from "../components/CharPortrait.jsx";
 import {PartyAssign} from "../components/PartyAssign.jsx";
 import {LocalBackup} from "../components/LocalBackup.jsx";
 import {resumeFolder, saveIsDue, useKeepData} from "../lib/keep-data.js";
 import {SiteContent, SiteProblems} from "../components/SiteContent.jsx";
 import {Trash} from "../components/Trash.jsx";
 import {FoundryDialog} from "../components/FoundryDialog.jsx";
-
-/** The picture of a character in a list. `char` is a row of the API. */
-export function CharPortrait ({id, char, size = 64}) {
-	return <CharacterPicture id={id} char={char} src={portraitUrl(id, char)} name={char.name} classes={char.summary?.classes} species={char.summary?.species} size={size} />;
-}
 
 /** One line for a toast: what an import from Foundry could not match. Null for a file of this app. */
 export function importReportMessage (t, report) {
@@ -46,17 +40,17 @@ export function importReportMessage (t, report) {
  * Read a character file: JSON of this app or the actor JSON of Foundry VTT. The file is untrusted.
  * Returns the saved character. A Foundry file also gives `report`, the list of what the import could not match.
  */
-export async function importCharacterFile (file, idx) {
-	if (file.size > FOUNDRY_LIMITS.fileBytes) throw new Error("File too large");
+export async function importCharacterFile (file, idx, t) {
+	if (file.size > FOUNDRY_LIMITS.fileBytes) throw new Error(t("common.fileTooLarge"));
 	const raw = parseFoundryText(await file.text());
 	// It would become a character without a name and without content.
-	if (raw?.kind === "backup" || !(raw?.data || raw)?.name) throw new Error("This is not the file of a character");
+	if (raw?.kind === "backup" || !(raw?.data || raw)?.name) throw new Error(t("roster.importNoCharacter"));
 	if (isFoundryActor(raw)) {
 		const {char, result, report} = importFoundryActor(raw, idx);
 		const created = await post("/api/characters", {data: char, summary: computeSummary(result, char)});
 		return {...created, report};
 	}
-	if (file.size > 2 * 1024 * 1024) throw new Error("File too large");
+	if (file.size > 2 * 1024 * 1024) throw new Error(t("common.fileTooLarge"));
 	const data = validateCharacter(raw.data || raw);
 	const summary = computeSummary(evaluate(data, idx), data);
 	return post("/api/characters", {data, summary});
@@ -86,7 +80,7 @@ export function RosterPage () {
 		part.querySelector(".btn").focus({preventScroll: true});
 	};
 	const importFile = async file => {
-		const res = await importCharacterFile(file, idx);
+		const res = await importCharacterFile(file, idx, t);
 		const message = importReportMessage(t, res.report);
 		toast(message || t("roster.imported", {name: res.character.name}), message && (res.report.unmatched.length || res.report.pending) ? "error" : "info");
 		await load();

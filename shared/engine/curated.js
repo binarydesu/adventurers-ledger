@@ -71,6 +71,9 @@ export function exhaustionRule (ruleset, level) {
 	return {check: BAD, ...(level >= 3 ? {attack: BAD, save: BAD} : {})};
 }
 
+/** What 2024 exhaustion takes from each d20 roll and from each speed. 2014 exhaustion has roll modes and other steps. */
+export const exhaustionLoss = (ruleset, level) => (ruleset === "2024" && level >= 1 ? {d20: 2 * level, speed: 5 * level} : {d20: 0, speed: 0});
+
 /**
  * What a new level of a class lets the player replace, one entry of each. "cantrips", "known" and "prepared" are the
  * spell pools of the class. A short code is the type of an option, such as EI for invocations. "fighting style" is the

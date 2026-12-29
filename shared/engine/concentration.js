@@ -2,7 +2,9 @@
 // The check keeps the hit points from before and after the hit, so that a mistyped damage can be corrected in
 // one place and the hit points follow. All functions change the play state that they get.
 
+import {abilityMod} from "../util.js";
 import {damageWildShape} from "./companions.js";
+import {proficiencyRoll} from "./proficiency.js";
 import {endOwnEffects} from "./spell-effects.js";
 
 /** Open checks that a character keeps. An older one drops out. */
@@ -23,6 +25,18 @@ export function hpSnapshot (s) {
 const pool = snapshot => (snapshot.wildShape?.pool ? `${snapshot.wildShape.form}:${snapshot.wildShape.hp}` : "");
 
 const same = (a, b) => a.hp.current === b.hp.current && a.hp.temp === b.hp.temp && pool(a) === pool(b);
+
+/** The Constitution save bonus, or its roll with proficiency dice. In a Wild Shape form, the Constitution of the form counts. */
+export function concentrationSave (sheet, form) {
+	const {con} = sheet.saves;
+	if (!form) return con.dice ?? con.total;
+	const effects = sheet.effectBonus.save + sheet.effectBonus["save.con"];
+	const fromForm = abilityMod(form.abil[2]) + (con.prof ? sheet.pb : 0) + effects;
+	const printed = Number(form.saves.find(([k]) => k === "con")?.[1]) + effects;
+	// The number of the form has no die. It counts when it is better than the own one.
+	if (printed > fromForm) return printed;
+	return con.prof && sheet.pbDie ? proficiencyRoll(sheet.pb, fromForm, [{bonus: sheet.pb, times: 1}]) : fromForm;
+}
 
 /** The open checks for the spell that the character concentrates on now. */
 export function pendingChecks (s) {

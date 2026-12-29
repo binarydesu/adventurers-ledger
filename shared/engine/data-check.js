@@ -12,7 +12,7 @@
 // The report also has {code: "field"} for fields that the app does not know, {code: "list"} for empty lists,
 // {code: "source"} for homebrew entries with the source of another file, and {code: "clash"} for homebrew that is not used.
 
-import {ABILITIES, DAMAGE_TYPES, SKILLS, entKey, parseUid} from "../util.js";
+import {ABILITIES, CONDITIONS, DAMAGE_TYPES, SKILLS, entKey, parseUid} from "../util.js";
 import {classFeatureId, parseClassFeatureRef, parseSubclassFeatureRef, sourceOf, subclassFeatureId} from "./data-index.js";
 import {readFormula} from "./item-formula.js";
 import {addedSkills, skillOf} from "./skills.js";
@@ -32,7 +32,7 @@ export const plainName = s => lc(s).replace(/[\u2018\u2019\u0060\u00b4]/g, "'").
 
 const SKILL_BY_LETTERS = new Map(Object.keys(SKILLS).map(s => [letters(s), s]));
 const ABILITY_BY_NAME = new Map(["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"].flatMap((name, i) => [[name, ABILITIES[i]], [ABILITIES[i], ABILITIES[i]]]));
-const CONDITIONS = new Set(["blinded", "charmed", "deafened", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious", "disease"]);
+const IMMUNITIES = new Set([...CONDITIONS, "disease"]);
 const ARMOR = new Map([["light", "light"], ["medium", "medium"], ["heavy", "heavy"], ["shield", "shield"], ["shields", "shield"]]);
 
 /** The one-word grants ("any two skills") that the engine knows, per kind of proficiency. */
@@ -424,7 +424,7 @@ const GRANTS = {
 	resist: list(defense(new Set(DAMAGE_TYPES))),
 	immune: list(defense(new Set(DAMAGE_TYPES))),
 	vulnerable: list(textOrMap),
-	conditionImmune: list(defense(CONDITIONS)),
+	conditionImmune: list(defense(IMMUNITIES)),
 	senses: list(senseEntry),
 	bonusSenses: list(senseEntry),
 	darkvision: number,

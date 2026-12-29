@@ -12,6 +12,7 @@ import {buildMonsterStat, initiativeBonus, monsterListAnswer, speedNumbers} from
 import {buildGameTables, levelXp} from "./game-tables.js";
 import {monsterAverages} from "./monster-averages.js";
 import {missingCoreValues} from "../../shared/engine/core-values.js";
+import {POLICY_KINDS} from "../../shared/engine/sources.js";
 import {checkData, plainName} from "../../shared/engine/data-check.js";
 import {sourceOf} from "../../shared/engine/data-index.js";
 import {variantName} from "../../shared/engine/items.js";
@@ -709,8 +710,6 @@ function precompressed (json) {
 
 // ---------------------------------------------------------------------------------------------
 // Global content policy (admin): like the 5etools block list.
-
-export const POLICY_KINDS = ["class", "subclass", "race", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "monster"];
 
 export function normaliseContentPolicy (p) {
 	const mode = p?.mode === "whitelist" ? "whitelist" : "blacklist";

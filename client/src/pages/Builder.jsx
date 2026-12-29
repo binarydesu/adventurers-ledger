@@ -18,7 +18,7 @@ import {EntityImage, EntityView} from "../components/EntityView.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {ChoiceList, PoolCard} from "../components/Choices.jsx";
 import {fill, pick, open, setLevel} from "@shared/engine/decisions.js";
-import {availableOptions, assignArray, STANDARD_ARRAY, classAbilityPriority, placeScores} from "@shared/engine/randomize.js";
+import {availableOptions, assignArray, STANDARD_ARRAY, classAbilityPriority, placeScores, pointBuyFor} from "@shared/engine/randomize.js";
 import {MAX_SCORE, MORE_SCORE, abilitiesOf, baseScore, moreAbilities, openAbilities, pointBudget, pointsSpent, rolledScores, scoresFit, standardArray, withScores} from "@shared/engine/more-abilities.js";
 import {equipmentLines, equipmentMissing, grantChoices, replaceStartingEquipment, toolPicks, itemRefName, humanizeEquipmentType} from "@shared/engine/equipment.js";
 import {PortraitPicker} from "../components/Portrait.jsx";
@@ -28,7 +28,7 @@ import {getAnyItem} from "@shared/engine/data-index.js";
 import {randomStartingEquipment} from "@shared/engine/random-character.js";
 import {randomName, generateBackstory} from "@shared/engine/generators.js";
 import {ABILITIES, entKey, fmtMod, abilityMod, POINT_COST} from "@shared/util.js";
-import {cryptoRandInt, parseDice, rollDice} from "@shared/dice.js";
+import {parseDice, rollDice} from "@shared/dice.js";
 
 function useStepCounts (result, char, idx) {
 	return useMemo(() => {
@@ -53,7 +53,7 @@ function Preview ({result, char}) {
 			<dl className="stats__meta">
 				<dt>{t("sheet.ac")}</dt><dd>{s.ac.value}</dd>
 				<dt>{t("sheet.hp")}</dt><dd>{s.hp.max}</dd>
-				<dt>{t("sheet.speed")}</dt><dd>{s.speed.walk} ft.</dd>
+				<dt>{t("sheet.speed")}</dt><dd>{t("common.feet", {n: s.speed.walk})}</dd>
 				<dt>{t("sheet.initiative")}</dt><dd>{fmtMod(s.initiativeDice ?? s.initiative)}</dd>
 				<dt>{t("sheet.pb")}</dt><dd>{s.pbDie || fmtMod(s.pb)}</dd>
 			</dl>
@@ -192,7 +192,7 @@ function BackgroundStep ({ctx}) {
 			}} renderDetail={item => <EntityView kind="background" entity={idx.backgrounds.get(item.key)} />} />} />
 		{idx.backgrounds.get(char.background?.key)?._custom ? <div className="field mt" style={{maxWidth: 420}}>
 			<label htmlFor="bg-name">{t("bg.customName")}</label>
-			<input id="bg-name" type="text" maxLength={80} value={char.background?.customName || ""} placeholder="Smuggler, Monster Hunter, …"
+			<input id="bg-name" type="text" maxLength={80} value={char.background?.customName || ""} placeholder={t("builder.customNameExample")}
 				onChange={e => update({...char, background: {...char.background, customName: e.target.value}})} />
 		</div> : null}
 		<h3 className="section-title">{t("builder.decisions")}</h3>
@@ -222,15 +222,6 @@ function SpeciesStep ({ctx}) {
 }
 
 
-
-/** A legal 27-point buy that favors the class's main abilities: 15, 15, 15, 8, 8, 8. */
-function pointBuyFor (priority) {
-	const out = Object.fromEntries(ABILITIES.map(a => [a, 8]));
-	priority.slice(0, 3).forEach(a => {
-		out[a] = 15;
-	});
-	return out;
-}
 
 function AbilitiesStep ({ctx}) {
 	const t = useT();
@@ -447,7 +438,7 @@ function EquipmentStep ({ctx}) {
 		{missing ? <p className="small"><span className="tag tag-open">{t("choice.openTag")}</span> {t("builder.equipmentNotAdded")}</p> : null}
 		<div className="row" data-open={missing ? "true" : "false"}>
 			{missing ? null : <button type="button" className="btn" onClick={add}>{t(char.startingGear ? "builder.equipmentReplace" : "builder.applyEquipment")}</button>}
-			<span className="muted small" data-testid="equipment-count">{(char.inventory || []).length} items</span>
+			<span className="muted small" data-testid="equipment-count">{t("builder.itemCount", {n: (char.inventory || []).length})}</span>
 		</div>
 		{ctx.canShop ? <div className="mt"><ShopPanel char={char} update={update} policy={ctx.policy} /></div> : null}
 	</>;
@@ -563,9 +554,14 @@ export function BuilderPage ({id, step: rawStep}) {
 	const step = STEPS.includes(rawStep) ? rawStep : "class";
 	// "Next" with open decisions first shows them; a second click goes on.
 	const [nudged, setNudged] = useState(null);
-	useEffect(() => setNudged(null), [step]);
 	const [sources, setSources] = useState(false);
 	const [discarding, setDiscarding] = useState(false);
+	// The steps are one page. "Back" of the browser can also leave a step while a dialog is open.
+	useEffect(() => {
+		setNudged(null);
+		setSources(false);
+		setDiscarding(false);
+	}, [step]);
 	const acted = useRef(false);
 	// What the bar offers in the place of "Next": to select the entry that the list shows, see ListDetail, or to add
 	// the equipment: {equipment, open, select}.
@@ -578,7 +574,7 @@ export function BuilderPage ({id, step: rawStep}) {
 	const Step = {class: ClassStep, background: BackgroundStep, species: SpeciesStep, abilities: AbilitiesStep, equipment: EquipmentStep, spells: SpellsStep, details: DetailsStep, review: ReviewStep}[step] || ClassStep;
 	const ix = STEPS.indexOf(step);
 	return <div className="builder">
-		<nav className="steps" aria-label="Steps">{STEPS.map((s, i) => <a key={s} href={`#/c/${id}/build/${s}`} className={s === step ? "active" : ""}>
+		<nav className="steps" aria-label={t("builder.steps")}>{STEPS.map((s, i) => <a key={s} href={`#/c/${id}/build/${s}`} className={s === step ? "active" : ""}>
 			<span>{i + 1}. {t(`builder.step.${s}`)}</span>
 			{s === "review" ? null : counts[s] ? <span className="badge-open">{counts[s]}</span> : <span className="badge-done">{"✓"}</span>}
 		</a>)}</nav>

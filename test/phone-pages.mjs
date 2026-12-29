@@ -116,6 +116,213 @@ export async function walkOffline (page, check) {
 	await page.request.delete(`/api/parties/${party.id}`, {headers});
 }
 
+const scroll = (id, spell) => ({id, ref: "test scroll (level 1)|tst", qty: 1, ...(spell ? {spell} : {})});
+/** A character with items for the dialogs of the inventory: scrolls with and without a spell, and an own item. */
+const reader = {
+	...newCharacter({ruleset: "2024", name: `Archibald ${LONG}`}),
+	species: {key: "testling|tst"},
+	abilities: {method: "manual", base: {str: 8, dex: 14, con: 14, int: 16, wis: 12, cha: 10}},
+	levels: [1, 2, 3].map(() => ({class: "wizard|tst", hp: null})),
+	pools: {"spells:wizard|tst:book": ["shield wall|tst"], "spells:wizard|tst:prepared": ["shield wall|tst"]},
+	currency: {cp: 0, sp: 0, ep: 0, gp: 60, pp: 0},
+	inventory: [{id: "case", custom: {name: `Case ${LONG}`}, bag: true, qty: 1}, scroll("blank"), scroll("bolt", "bolt|tst"), {id: "knives", ref: "dagger|tst", qty: 40}],
+};
+const druid = {...newCharacter({ruleset: "2014", name: `Dru ${LONG}`}), species: {key: "oldling|ts1"}, abilities: {method: "manual", base: {str: 8, dex: 14, con: 14, int: 10, wis: 16, cha: 10}}, levels: Array.from({length: 5}, () => ({class: "druid|ts1", hp: null}))};
+/** A blocklist of 5etools with a source, an entry, and rules that the app cannot take over. */
+const blocklist = {fileType: "content-blocklist", moduleVersion: "3.15.6-test", blocklist: [["*", "*", "tsw", "*"], ["*", "*", "NOSUCH", "*"], ["spell", "Practice Spell C", "tst", "mock"], ["subrace", "Mock Subrace", "TST", "mock"], ["spell", "*", "TST", "*"]].map(([category, displayName, source, hash]) => ({displayName, hash, category, source, isAuto: false}))};
+
+/**
+ * Where a test of a phone opens each dialog: the file and the title in the code, and the text of its `check`. A unit test
+ * (test/unit/dialogs-on-phones.test.js) fails for a dialog that is not in this list. "—" has the reason why no test opens it.
+ */
+export const DIALOGS = {
+	"BackupPanel.jsx backup.confirmTitle": "admin, restore a backup",
+	"BlocklistImport.jsx content.import": "import a blocklist",
+	"BrewSelection.jsx brew.delete.title": "delete homebrew files",
+	"CastDialog.jsx cast.title": "cast a spell",
+	"CastDialog.jsx cast.title 2": "cast a spell, the rolls",
+	"Companions.jsx comp.ws.choose": "wild shape, choose a form",
+	"Compare.jsx title": "compare two entries",
+	"Conditions.jsx init.conditionsOf": "initiative, conditions",
+	"Effects.jsx effects.addTitle": "effects dialog",
+	"Effects.jsx effects.editTitle": "new effect dialog",
+	"Encounters.jsx enc.addTitle": "encounter, add monsters",
+	"EntityView.jsx entity.name": "a picture in full size",
+	"EntityView.jsx entity.name 2": "an entry of the data",
+	"Filters.jsx filter.filters": "filters of a list",
+	"Findings.jsx title": "findings of a homebrew file",
+	"FoundryDialog.jsx foundry.title": "Foundry dialog",
+	"GiveItem.jsx give.title": "give an item",
+	"HomebrewBrowser.jsx brew.partners.title": "homebrew, load all partner content",
+	"ItemDialog.jsx item.editTitle": "own item",
+	"KeepDataDialog.jsx keep.title": "keep the characters safe",
+	"Levels.jsx levels.award": "give the experience points of an encounter",
+	"Levels.jsx levels.title": "levels of the party",
+	"MonsterStat.jsx comp.fullEntry": "initiative, stat block",
+	"NpcForm.jsx npc.one": "NPC, form",
+	"NpcForm.jsx title": "NPC, add a spell",
+	"NpcPicture.jsx npc.pictureTitle": "NPC, choose a picture",
+	"NpcRating.jsx npc.rating.open": "NPC, challenge rating, before the choice",
+	"Npcs.jsx npc.pickTitle": "NPC, copy a monster",
+	"OfficialSheetDialog.jsx pdf.official.title": "official sheet",
+	"Party.jsx blocked.title": "join a party that blocks a source",
+	"PartyAssign.jsx party.assign.title": "party of a character",
+	"PartySidekicks.jsx shown.name": "—The player of a party with two browsers sees it. It has the stat block of \"initiative, stat block\".",
+	"Portrait.jsx picture.title": "picture of the character",
+	"RestDialog.jsx rest.title": "rest dialog with a Mode",
+	"RollTables.jsx rtab.editTitle": "roll table, form",
+	"SidekickDialog.jsx side.back.title": "sidekick, nine levels",
+	"SourcePicker.jsx party.sources": "sources of a character in a party",
+	"SourcePicker.jsx party.sources 2": "sources dialog",
+	"SpellScroll.jsx scroll.copyTitle": "copy a scroll into the spellbook",
+	"SpellScroll.jsx scroll.pickTitle": "scroll, choose the spell",
+	"SpellsTab.jsx sheet.spellbookTitle": "spellbook",
+	"Treasury.jsx treasury.split": "split the coins",
+	"Initiative.jsx init.clear": "the end of a fight",
+	"Initiative.jsx init.start": "initiative, start the fight",
+	"ui.jsx common.delete": "delete a clock",
+};
+
+/** The dialogs that the walk over the pages does not open. It needs the data with `BREW`, like `walkPages`. */
+export async function walkDialogs (page, check, app) {
+	const dialog = page.getByRole("dialog").last();
+	const seen = async where => {
+		await expect(dialog).toBeVisible();
+		await check(where);
+	};
+	const close = async () => {
+		await page.keyboard.press("Escape");
+		await expect(page.getByRole("dialog")).toHaveCount(0);
+	};
+	const upload = async doc => {
+		await page.goto(`${app}#/new`);
+		await page.locator("input[type=file]").setInputFiles(json("character", doc));
+		await expect(page.locator(".sheet-name")).toHaveText(doc.name);
+		return page.url().replace(/\/sheet.*$/, "");
+	};
+
+	await upload(druid);
+	await page.getByTestId("wild-shape").getByRole("button", {name: "Assume a form..."}).click();
+	await expect(dialog.locator("tbody tr").first()).toBeVisible();
+	await seen("wild shape, choose a form");
+	await close();
+
+	const home = await upload(reader);
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	const items = page.locator(".inv-table");
+	await page.getByRole("button", {name: "+ Own item"}).click();
+	await seen("own item");
+	await close();
+	await items.getByRole("button", {name: "Dagger", exact: true}).click();
+	await seen("an entry of the data");
+	await close();
+	await items.getByRole("button", {name: /^Choose spell/}).click();
+	await expect(dialog.locator("tbody tr").first()).toBeVisible();
+	await seen("scroll, choose the spell");
+	await dialog.getByRole("button", {name: "Filter", exact: true}).click();
+	await expect(page.getByRole("dialog", {name: "Filters"})).toBeVisible();
+	await seen("filters of a list");
+	await dialog.getByRole("button", {name: "Close"}).first().click();
+	await close();
+	await items.getByRole("button", {name: "Use scroll: Bolt"}).click();
+	await seen("use a scroll");
+	await close();
+	await items.getByRole("button", {name: "Copy into spellbook: Bolt"}).click();
+	await seen("copy a scroll into the spellbook");
+	await close();
+	await page.getByRole("tab", {name: "Spells"}).click();
+	await page.getByRole("button", {name: /^Spellbook/}).first().click();
+	await expect(dialog.locator("tbody tr").first()).toBeVisible();
+	await seen("spellbook");
+	await close();
+	await page.getByRole("button", {name: /^Cast/}).first().click();
+	await seen("cast a spell");
+	await dialog.getByRole("button", {name: /^(Cast|Show the dice)/}).click();
+	await expect(dialog.getByRole("status")).toBeVisible();
+	await seen("cast a spell, the rolls");
+	await close();
+	await page.getByRole("button", {name: "More", exact: true}).click();
+	await page.getByRole("button", {name: "Official sheet…"}).click();
+	await expect(dialog.locator("input[type=file]")).toBeVisible();
+	await seen("official sheet");
+	await close();
+
+	await page.goto(`${home}/build/details`);
+	await page.getByRole("button", {name: "Change the picture of the character"}).click();
+	await seen("picture of the character");
+	for (const kind of ["Crest", "Own picture"]) {
+		await dialog.getByRole("group", {name: "Kind of picture"}).getByRole("button", {name: kind, exact: true}).click();
+		await seen(`picture of the character, ${kind}`);
+	}
+	await close();
+	await page.goto(`${home}/build/species`);
+	await page.getByRole("button", {name: "Change", exact: true}).first().click();
+	await page.getByRole("option", {name: /Forkling/}).first().click();
+	await page.getByRole("button", {name: /^Show the picture in full size/}).click();
+	await seen("a picture in full size");
+	await close();
+	await page.locator(".action-bar").getByRole("button", {name: "Compare"}).click();
+	await seen("compare two entries");
+	await close();
+
+	// A party that blocks a source of the character.
+	await page.goto(`${app}#/parties`);
+	const form = page.locator("details", {has: page.locator("#pc-name")});
+	await expect(form).toBeVisible();
+	if (await form.getAttribute("open") === null) await form.locator("summary").click();
+	if (await page.locator("#player-name").isVisible()) await page.fill("#player-name", `Mira ${LONG}`);
+	await page.fill("#pc-name", `Vault ${LONG}`);
+	await page.getByRole("button", {name: "Create party"}).click();
+	await expect(page).toHaveURL(/#\/party\/[^/]+/);
+	const party = page.url().replace(/(#\/party\/[^/]+).*$/, "$1");
+	await page.goto(`${party}/settings`);
+	const chooser = page.waitForEvent("filechooser");
+	await page.getByRole("button", {name: "Import 5etools blocklist"}).click();
+	await (await chooser).setFiles(json("blocklist", blocklist));
+	await seen("import a blocklist");
+	await close();
+
+	await page.goto(`${app}#/`);
+	await page.locator(".card", {has: page.locator(`a[href*="${home.split("#/c/")[1]}"]`)}).getByRole("button", {name: "Party", exact: true}).click();
+	await expect(dialog.getByLabel("Add to one of your parties")).toBeVisible();
+	await seen("party of a character");
+	await dialog.getByLabel("Add to one of your parties").selectOption(party.split("#/party/")[1]);
+	await dialog.getByRole("button", {name: "Add", exact: true}).click();
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+	await page.goto(`${home}/sheet`);
+	await page.getByRole("button", {name: "More", exact: true}).click();
+	await page.getByRole("button", {name: "Allowed sources"}).click();
+	await seen("sources of a character in a party");
+	await close();
+	await page.goto(party);
+	await page.getByRole("button", {name: "Levels", exact: true}).click();
+	await dialog.getByRole("radio", {name: /experience/i}).click();
+	await expect(dialog.getByRole("button", {name: "Give XP"})).toBeVisible();
+	await seen("levels of the party");
+	await close();
+	await page.goto(`${party}/treasury`);
+	await page.getByRole("button", {name: "Put an item in"}).click();
+	await expect(dialog.locator("tbody tr").first()).toBeVisible();
+	await seen("give an item");
+	await close();
+	await page.getByLabel("GP amount").fill("10");
+	await page.getByRole("button", {name: "Add coins"}).click();
+	await page.getByRole("button", {name: "Split coins evenly"}).click();
+	await seen("split the coins");
+	await close();
+
+	await page.goto(`${party}/prepare`);
+	await page.getByLabel("Name of the new encounter").fill(`Ambush ${LONG}`);
+	await page.getByRole("button", {name: "New encounter"}).click();
+	const plan = page.getByRole("region", {name: `Ambush ${LONG}`});
+	await plan.getByRole("button", {name: "+ Add monsters"}).click();
+	await dialog.locator("tbody tr").first().getByRole("button", {name: "+ Add"}).click();
+	await dialog.getByRole("button", {name: "Done"}).click();
+	await plan.getByRole("button", {name: "Give the XP"}).click();
+	await seen("give the experience points of an encounter");
+	await close();
+}
+
 /** All pages that the editions share. `app` is the address of the app without the part after "#". The data has `BREW`. */
 export async function walkPages (page, check, app, {tools = true} = {}) {
 	await page.goto(`${app}#/new`);
@@ -355,6 +562,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await picker.getByPlaceholder("Search monsters...").fill("goblin of");
 	await picker.locator("tr", {hasText: monster}).getByRole("button", {name: "+ Add"}).click();
 	await expect(picker.locator(".picker__chosen")).toContainText(monster);
+	await check("encounter, add monsters");
 	await picker.getByRole("button", {name: "Done"}).click();
 	const round = card.getByLabel(`Arrives in round: ${monster}`);
 	await round.fill("2");
@@ -368,6 +576,8 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await card.getByRole("button", {name: "Show to players in initiative"}).click();
 	await expect(page.getByRole("region", {name: "Later"})).toBeVisible();
 	await page.getByRole("button", {name: "Start the fight"}).click();
+	await expect(page.getByRole("button", {name: "Start without them"})).toBeVisible();
+	await check("initiative, start the fight");
 	await page.getByRole("button", {name: "Start without them"}).click();
 	for (let i = await page.locator(".init-row").count(); i > 0; i--) await page.getByRole("button", {name: /^Next turn/}).click();
 	await expect(page.getByRole("alert")).toContainText("Round 2. These monsters arrive now");
@@ -410,6 +620,8 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await npcs.getByRole("button", {name: "From a monster"}).click();
 		const picker = page.getByRole("dialog", {name: "New NPC: choose the monster to copy"});
 		await picker.getByPlaceholder("Search monsters...").fill("goblin of");
+		await expect(picker.locator("tr", {hasText: monster})).toBeVisible();
+		await check("NPC, copy a monster");
 		await picker.locator("tr", {hasText: monster}).getByRole("button", {name: "Copy"}).click();
 		const npc = page.getByRole("dialog", {name: monster});
 		await expect(npc.getByLabel("Name", {exact: true})).toHaveValue(monster);

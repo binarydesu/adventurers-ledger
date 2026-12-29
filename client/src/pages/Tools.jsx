@@ -32,8 +32,8 @@ export function ToolsPage () {
 			</div></div>
 			<div className="panel grow"><div className="panel__head"><h3 className="panel__title">{t("tools.backstory")}</h3></div><div className="panel__body">
 				<div className="row mb">
-					<select value={bs.cls} onChange={e => setBs({...bs, cls: e.target.value})}><option value="">Class</option>{classes.map(c => <option key={c} value={c}>{c}</option>)}</select>
-					<select value={bs.bg} onChange={e => setBs({...bs, bg: e.target.value})}><option value="">Background</option>{backgrounds.map(b => <option key={entKey(b.name, b.source)} value={entKey(b.name, b.source)}>{b.name} ({b.source})</option>)}</select>
+					<select value={bs.cls} onChange={e => setBs({...bs, cls: e.target.value})}><option value="">{t("tools.class")}</option>{classes.map(c => <option key={c} value={c}>{c}</option>)}</select>
+					<select value={bs.bg} onChange={e => setBs({...bs, bg: e.target.value})}><option value="">{t("tools.background")}</option>{backgrounds.map(b => <option key={entKey(b.name, b.source)} value={entKey(b.name, b.source)}>{b.name} ({b.source})</option>)}</select>
 					<button className="btn btn-primary btn-sm" onClick={() => {
 						const bg = idx.backgrounds.get(bs.bg);
 						const g = generateBackstory(idx, {className: bs.cls || "adventurer", backgroundName: bg?.name || "", bg});

@@ -11,6 +11,7 @@ import {BIG, FetchLoader, monsterSources} from "../../client/src/backend/static/
 import {ApiError} from "../../client/src/lib/api-error.js";
 import {SaveQueue} from "../../client/src/lib/save-queue.js";
 import {buildCompendium} from "../../server/data/compendium.js";
+import {PARTY_CONTENT} from "../../server/backup-party.js";
 import {newCharacter} from "../../shared/character.js";
 import {diffFields} from "../../shared/character-fields.js";
 import {writeFixtures} from "../fixtures/make-fixtures.mjs";
@@ -36,6 +37,34 @@ test("create, read, list, clone and delete a character", async () => {
 	await api("DELETE", `/api/characters/${id}`);
 	await fails(api("GET", `/api/characters/${id}`), 404);
 	await fails(api("DELETE", `/api/characters/${id}`), 404);
+});
+
+test("a file with a newer party brings each part that a backup has", async () => {
+	const {api} = setup();
+	const {party} = await api("POST", "/api/parties", {name: "Old", ruleset: "2024"});
+	const at = "2026-11-25T10:00:00.000Z";
+	const parts = {
+		notes: [{id: "note00000001", date: "2026-11-25", title: "One", text: "Text", visible: false, createdAt: at, updatedAt: at}],
+		clocks: [{id: "clock0000001", name: "Ritual", steps: 6, value: 4, visible: false, version: 5, createdAt: at}],
+		treasury: {coins: {cp: 0, sp: 0, ep: 0, gp: 12, pp: 0}, items: [], history: []},
+		loot: [{id: "loot00000001", version: 1, name: "Cave", coins: {cp: 0, sp: 0, ep: 0, gp: 7, pp: 0}, entries: []}],
+		encounters: [{id: "enco00000001", version: 1, name: "Bridge", monsters: [], note: "", absent: [], guests: [], lootId: null}],
+		sidekicks: [{npcId: "npc000000001", sharedWith: null, hp: 4, version: 1}],
+		playersAddItems: false,
+		leveling: {mode: "milestone", averageHp: true, multiclass: false, steps: null},
+		variants: {honor: "on"},
+	};
+	assert.deepEqual(Object.keys(parts).sort(), [...PARTY_CONTENT].sort(), "this test has a value for each part");
+	const file = await api("GET", "/api/local/backup");
+	const updatedAt = new Date(Date.now() + 1000).toISOString();
+	const {parties} = await api("POST", "/api/local/restore", {...file, parties: [{...file.parties[0], ...parts, updatedAt}]});
+	assert.deepEqual(parties, {added: 0, updated: 1, kept: 0});
+	const [saved] = (await api("GET", "/api/local/backup")).parties;
+	assert.equal(saved.id, party.id);
+	for (const key of PARTY_CONTENT) {
+		const {version, ...rest} = key === "treasury" ? saved.treasury : {};
+		assert.deepEqual(key === "treasury" ? rest : saved[key], parts[key], key);
+	}
 });
 
 test("the save queue of the app works with it, and two tabs do not lose changes", async () => {

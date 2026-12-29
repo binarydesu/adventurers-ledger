@@ -1,7 +1,7 @@
 // Casting a spell from the sheet: what a cast can spend, the dice of a spell at a slot level, and the change of
 // the play state. The results hold ids and numbers. The client turns them into text. The data is untrusted,
 // so every field is checked.
-import {stripTags} from "../util.js";
+import {DAMAGE_TYPES, stripTags} from "../util.js";
 import {parseDice} from "../dice.js";
 import {setConcentration} from "./concentration.js";
 import {countersNamed, spendUses, usesLeft} from "./counters.js";
@@ -118,8 +118,7 @@ export function applyCast (s, choice, {key, concentration, slots}) {
 // -------------------------------------------------------------------------------------------------
 // The dice of a spell
 
-const DAMAGE_TYPES = "acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder";
-const TYPE_AFTER = new RegExp(`^\\s*(?:extra\\s+|additional\\s+)?(${DAMAGE_TYPES})\\b`, "i");
+const TYPE_AFTER = new RegExp(`^\\s*(?:extra\\s+|additional\\s+)?(${DAMAGE_TYPES.join("|")})\\b`, "i");
 const PLUS_ABILITY = /^\s*(?:\+|plus)\s*your spellcasting ability modifier/i;
 const MAX_ROLLS = 8;
 

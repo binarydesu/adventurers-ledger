@@ -23,6 +23,8 @@ import {JournalTab} from "../components/Journal.jsx";
 import {fmtMod, entKey, displayName} from "@shared/util.js";
 import {d20Expr, cryptoRandInt} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
+import {averageHp} from "@shared/engine/hit-points.js";
+import {exhaustionLoss} from "@shared/engine/curated.js";
 import {adjustRoll} from "@shared/engine/roll-mods.js";
 import {applyDeathSave, hitWhileDown, resistedDamage} from "@shared/engine/damage.js";
 import {DEFENSE_KINDS, defenseOptions} from "@shared/engine/own-defenses.js";
@@ -120,7 +122,7 @@ function SkillsPanel ({sheet, rollSkill, t, children = null}) {
 		{children}
 		<h4 className="section-title">{t("sheet.skills")}</h4>
 		<ul className="list-plain roll-list skill-list">{Object.entries(sheet.skills).map(([sk, v]) => <li key={sk}><Star kind="skill" id={sk} name={t(`skill.${sk}`, {fallback: displayName(sk)})} /><button type="button" className="roll-row" onClick={e => rollSkill(e, sk)}>
-			<span className={`prof-dot${v.prof === 2 ? " exp" : v.prof ? " on" : ""}`} title={v.prof === 2 ? "Expertise" : v.prof ? "Proficient" : ""} />
+			<span className={`prof-dot${v.prof === 2 ? " exp" : v.prof ? " on" : ""}`} title={v.prof === 2 ? t("sheet.expertise") : v.prof ? t("sheet.proficient") : ""} />
 			<span className="grow">{t(`skill.${sk}`, {fallback: displayName(sk)})} <span className="small muted">({t(`abilityShort.${v.ability}`)})</span></span>
 			<span className="roll-value"><RollBonus value={v.dice ?? v.total} mods={sheet.rollMods} tags={["check", `skill.${sk}`]} /></span>
 		</button></li>)}</ul>
@@ -209,7 +211,7 @@ function ConditionsPanel ({char, sheet, setState, policy, t, idx}) {
 				})}>{"✕"}</button></span> : null}
 			</div>
 			{sheet.rollMods.some(m => m.source === "condition") || sheet.speedZero ? <ul className="condition-effects small" data-testid="condition-effects">{conditionLines(sheet, t).map(line => <li key={line}>{line}</li>)}</ul> : null}
-			{sheet.exhaustion ? <p className="small muted">{char.ruleset === "2024" ? `−${2 * sheet.exhaustion} to d20 tests, speed −${5 * sheet.exhaustion} ft. (already applied)` : "See the exhaustion table for effects (speed and HP already applied)."}</p> : null}
+			{sheet.exhaustion ? <p className="small muted">{t(`sheet.exhaustion.${char.ruleset === "2024" ? "2024" : "2014"}`, exhaustionLoss(char.ruleset, sheet.exhaustion))}</p> : null}
 		</div>
 	</div>;
 }
@@ -397,8 +399,8 @@ function InventoryTab ({char, sheet, update, change, setState, canEditState, rea
 					<option value="">{t("sheet.magicVariant")}</option>
 					{variants.map(v => <option key={variantKey(v)} value={variantKey(v)}>{v.name}</option>)}
 				</select>
-				<select value={variant.base} onChange={e => setVariant({...variant, base: e.target.value})} aria-label="Base item">
-					<option value="">Base item</option>
+				<select value={variant.base} onChange={e => setVariant({...variant, base: e.target.value})} aria-label={t("sheet.baseItem")}>
+					<option value="">{t("sheet.baseItem")}</option>
 					{allItems.filter(i => idx.baseitems.has(entKey(i.name, i.source)) && (i.weapon || i.armor || i.ac)).map(i => <option key={entKey(i.name, i.source)} value={entKey(i.name, i.source)}>{i.name} ({sourceText(idx, i.source)})</option>)}
 				</select>
 				<button className="btn btn-sm" disabled={!variant.v || !variant.base} onClick={() => {
@@ -415,7 +417,7 @@ function InventoryTab ({char, sheet, update, change, setState, canEditState, rea
 			<table className="table inv-table"><thead><tr>
 				<th><span className="inv-th-text">{t("sheet.equipped")}</span><span className="inv-th-icon"><Icon name="shield" size={15} /></span></th>
 				<th><span className="inv-th-text">{t("sheet.attuned")}</span><span className="inv-th-icon"><Icon name="attune" size={15} /></span></th>
-				<th className="inv-cell">Item</th><th>Qty</th><th /></tr></thead><tbody>
+				<th className="inv-cell">{t("sheet.item")}</th><th>{t("sheet.qty")}</th><th /></tr></thead><tbody>
 				{found ? found.map(itemRowOf) : sheet.inventory.filter(it => !it.container).map(it => <Fragment key={it.id}>{itemRowOf(it)}{it.bag ? bagRowsOf(it) : null}</Fragment>)}
 			</tbody></table>
 			</BagDrag>
@@ -509,7 +511,7 @@ function SettingsTab ({char, sheet, update, t, idx}) {
 					const levels = char.levels.map((x, j) => (j === i ? {...x, hp: e.target.value ? Number(e.target.value) : null} : x));
 					update({...char, levels});
 				}}>
-					<option value="">{t("sheet.average")} ({Math.floor(l.faces / 2) + 1})</option>
+					<option value="">{t("sheet.average")} ({averageHp(l.faces)})</option>
 					{Array.from({length: l.faces}, (_, n) => <option key={n + 1} value={n + 1}>{n + 1}</option>)}
 				</select>}</td>
 				<td>{i > 0 ? <button className="btn btn-xs" onClick={() => {

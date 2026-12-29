@@ -65,9 +65,9 @@ export function HomebrewPage () {
 				let u;
 				try {
 					u = new URL(url);
-					if (u.protocol !== "https:") throw new Error("https only");
+					if (u.protocol !== "https:") throw new Error();
 				} catch {
-					return toast("Invalid URL (https only)", "error");
+					return toast(t("brew.badUrl"), "error");
 				}
 				setBusy(true);
 				try {

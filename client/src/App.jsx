@@ -72,7 +72,13 @@ function ServerPage ({route}) {
 	}
 }
 
-const NotFound = () => <p>Not found. <a href="#/">Back</a></p>;
+function NotFound () {
+	const t = useT();
+	return <p>{t("app.notFound")} <a href="#/">{t("common.back")}</a></p>;
+}
+
+/** What makes another page. The parts of a party and the steps of the builder are one page, which keeps what it loaded. */
+const pageKey = route => (Object.hasOwn(PARTY_VIEWS, route.name) ? `party/${route.params.id}` : route.name === "build" ? `build/${route.params.id}` : JSON.stringify(route));
 
 function Page ({route}) {
 	if (Object.hasOwn(PARTY_VIEWS, route.name)) return <PartyPage key={route.params.id} id={route.params.id} view={PARTY_VIEWS[route.name]} />;
@@ -123,7 +129,7 @@ export function App () {
 		</header>}
 		{session?.user && !session.user.mustChangePassword && !(HOSTED && session.data === "unconfigured") ? <Nav route={route} /> : null}
 		{/* A page that fails must not take the menu with it. Another page starts anew. */}
-		<main>{session?.user ? <><DataFormatNotice /><NewDataNotice /></> : null}<ErrorBoundary key={Object.hasOwn(PARTY_VIEWS, route.name) ? `party/${route.params.id}` : JSON.stringify(route)}>{content}</ErrorBoundary>{session?.user ? <AppFoot /> : null}</main>
+		<main>{session?.user ? <><DataFormatNotice /><NewDataNotice /></> : null}<ErrorBoundary key={pageKey(route)} where={JSON.stringify(route)}>{content}</ErrorBoundary>{session?.user ? <AppFoot /> : null}</main>
 		<DiceLog />
 		<EntityPopover />
 		<Toasts />

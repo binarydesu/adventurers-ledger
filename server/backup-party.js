@@ -22,15 +22,17 @@ export const PARTY_CONTENT = ["notes", "clocks", "treasury", "loot", "encounters
 export const bad = message => new HttpError(400, "invalid_backup", message);
 export const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 
-export function str (v, max, name, {required = false} = {}) {
+/** A reader for short texts. `fail(text)` makes the error for a wrong value. */
+export const lineReader = fail => (v, max, name, {required = false} = {}) => {
 	if (v == null || v === "") {
-		if (required) throw bad(`${name} is required`);
+		if (required) throw fail(`${name} is required`);
 		return null;
 	}
-	if (typeof v !== "string" || v.length > max) throw bad(`${name} is invalid`);
+	if (typeof v !== "string" || v.length > max) throw fail(`${name} is invalid`);
 	// A pasted name can have characters that nobody sees. They go, so that one name does not stop the whole restore.
 	return cleanLine(v) || (required ? "?" : null);
-}
+};
+export const str = lineReader(bad);
 
 const HISTORY_KEY_RE = /^[A-Za-z][A-Za-z0-9]{0,23}$/;
 
@@ -63,6 +65,9 @@ export function int (v, min, max, name) {
 	if (!Number.isInteger(n) || n < min || n > max) throw bad(`${name} is out of range`);
 	return n;
 }
+
+/** The form of the code that a player enters. */
+export const INVITE_RE = /^[A-Z0-9]{8}$/;
 
 export function inviteCode () {
 	const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

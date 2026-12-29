@@ -5,24 +5,10 @@ import {useState} from "react";
 import {useT} from "../i18n/index.js";
 import {SavedNumber} from "./ui.jsx";
 import {rollBonusText} from "./RollBonus.jsx";
-import {abilityMod} from "@shared/util.js";
 import {d20Expr} from "@shared/dice.js";
-import {proficiencyRoll} from "@shared/engine/proficiency.js";
-import {concentrationDc, pendingChecks, canAdjustHp, correctHit, mergeHits, closeCheck, setConcentration} from "@shared/engine/concentration.js";
+import {concentrationDc, concentrationSave, pendingChecks, canAdjustHp, correctHit, mergeHits, closeCheck, setConcentration} from "@shared/engine/concentration.js";
 
 const SAVE_TAGS = ["save", "save.con"];
-
-/** The Constitution save bonus, or its roll with proficiency dice. In a Wild Shape form, the Constitution of the form counts. */
-function saveBonus (sheet, form) {
-	const {con} = sheet.saves;
-	if (!form) return con.dice ?? con.total;
-	const effects = sheet.effectBonus.save + sheet.effectBonus["save.con"];
-	const fromForm = abilityMod(form.abil[2]) + (con.prof ? sheet.pb : 0) + effects;
-	const printed = Number(form.saves.find(([k]) => k === "con")?.[1]) + effects;
-	// The number of the form has no die. It counts when it is better than the own one.
-	if (printed > fromForm) return printed;
-	return con.prof && sheet.pbDie ? proficiencyRoll(sheet.pb, fromForm, [{bonus: sheet.pb, times: 1}]) : fromForm;
-}
 
 export function ConcentrationCheck ({char, sheet, features, form, setState, roll, modeOf, idx, canEdit}) {
 	const t = useT();
@@ -32,7 +18,7 @@ export function ConcentrationCheck ({char, sheet, features, form, setState, roll
 	if (!checks.length) return null;
 	const spell = idx.spells.get(st.concentration)?.name || st.concentration;
 	const warCaster = features.some(f => /^war caster$/i.test(f.name));
-	const bonus = saveBonus(sheet, form);
+	const bonus = concentrationSave(sheet, form);
 	// At 0 hit points the character is unconscious. A form with its own pool still stands.
 	const down = !st.wildShape?.pool && (st.hp.current ?? sheet.hp.max) <= 0;
 	const end = () => setState(s => setConcentration(s, null));
@@ -56,7 +42,7 @@ export function ConcentrationCheck ({char, sheet, features, form, setState, roll
 					onSave={n => setState(s => {
 						correctHit(s, check.id, n, sheet.hp.max);
 					})} /></label>
-				<span>{t("conc.save")} <b>DC {dc}</b></span>
+				<span>{t("conc.save")} <b>{t("common.dc", {dc})}</b></span>
 				{!canEdit ? null : total == null ? <span className="row">
 					<button type="button" className="btn btn-sm btn-primary" onClick={e => rollSave(e, check)}>{t(warCaster ? "conc.rollAdvantage" : "conc.roll", {bonus: rollBonusText(bonus, sheet.rollMods, SAVE_TAGS)})}</button>
 					<button type="button" className="btn btn-sm" onClick={() => keep(check.id)}>{t("conc.passed")}</button>

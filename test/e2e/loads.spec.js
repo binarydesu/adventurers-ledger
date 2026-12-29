@@ -274,3 +274,26 @@ test("the planner of encounters has its tables after \"Try again\"", async () =>
 	await expect(plan.getByRole("button", {name: "Suggest monsters"})).toBeVisible();
 	await api("DELETE", `/api/parties/${party.id}`);
 });
+
+test("a step of the builder does not load the character again, and an open change stays", async () => {
+	const {id} = await newChar("Step Climber");
+	await open(`/c/${id}/build/details`);
+	const name = page.getByLabel("Character name");
+	await expect(name).toHaveValue("Step Climber");
+	const sent = [];
+	const note = req => new URL(req.url()).pathname.startsWith(`/api/characters/${id}`) && sent.push(req.method());
+	page.on("request", note);
+	try {
+		// The step changes before the change is on its way to the server.
+		await name.fill("Step Climber the Second");
+		for (const step of ["review", "equipment", "details"]) {
+			await page.evaluate(hash => (location.hash = hash), `#/c/${id}/build/${step}`);
+			await expect(page.locator(".steps a.active")).toContainText(new RegExp(step, "i"));
+		}
+		await expect(name).toHaveValue("Step Climber the Second");
+		await expect.poll(async () => (await api("GET", `/api/characters/${id}`)).character.name).toBe("Step Climber the Second");
+		expect(sent.filter(method => method === "GET")).toEqual([]);
+	} finally {
+		page.off("request", note);
+	}
+});

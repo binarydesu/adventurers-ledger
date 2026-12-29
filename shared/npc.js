@@ -4,7 +4,7 @@
 // `parseNpc`. An NPC also has fields of the app: `ruleset`, `playersName`, `token`, the path of a picture of the data, the
 // private `note`, `from`, the monster that it is a copy of, `pb`, `prof` and `own` for the values that the app computes
 // (npc-values.js), and `sidekick` (sidekick-data.js).
-import {ABILITIES, DAMAGE_TYPES, IMAGE_PATH_RE, SKILLS} from "./util.js";
+import {ABILITIES, CONDITIONS, DAMAGE_TYPES, IMAGE_PATH_RE, SKILLS} from "./util.js";
 import {ValidationError} from "./character.js";
 import {ATTACK_KINDS, ATTACK_SCORES, MAX_DAMAGE, RANGE_RE, readAttack, tidyDice, writeAttack} from "./npc-attack.js";
 import {MAX_HIT_DICE, canCompute, readValues, withComputed} from "./npc-values.js";
@@ -24,7 +24,6 @@ export const NPC_LISTS = Object.freeze({trait: "traits", action: "actions", bonu
 /** The lists where an entry can be an attack with fields: {name, attack} instead of {name, entries}. */
 export const ATTACK_LISTS = ["action", "bonus", "reaction"];
 export const DEFENSES = ["vulnerable", "resist", "immune", "conditionImmune"];
-export const CONDITIONS = ["blinded", "charmed", "deafened", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"];
 
 const CR_RE = /^(\d{1,3}|1\/[248])$/;
 const SKILL_RE = /^[a-z][a-z' -]{0,29}$/;

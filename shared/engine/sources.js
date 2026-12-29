@@ -4,6 +4,9 @@ const lc = s => String(s ?? "").toLowerCase();
 
 export const RULESETS = ["2014", "2024"];
 
+/** The kinds of entries that the content policy of a server can switch off. */
+export const POLICY_KINDS = ["class", "subclass", "race", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "monster"];
+
 /**
  * A source id as in 5etools and in homebrew ("Brew+", "Herbs&Potions"). The upload of homebrew, the content settings,
  * the backup and the import of a blocklist use this one rule: a source that one of them takes must work in all.
@@ -22,6 +25,12 @@ export function makeSourceFilter (policy) {
 	return () => true;
 }
 
+/** Whether one of the newer prints of an entity passes a test. The test gets the name and the source of each, "name|source". */
+export const reprintPasses = (ent, test) => (Array.isArray(ent.reprintedAs) ? ent.reprintedAs : []).some(r => {
+	const uid = typeof r === "string" ? r : r?.uid;
+	return Boolean(uid) && test(uid);
+});
+
 /**
  * Whether an entity belongs to a ruleset. 5etools marks entities with `edition`:
  * "one" (2024 rules) or "classic" (2014 rules); unmarked entities work with both.
@@ -33,14 +42,7 @@ export function fitsRuleset (ent, ruleset, idxLookup) {
 	if (ruleset === "2024") {
 		if (ed === "one") return true;
 		if (ed === "classic") return false;
-		if (Array.isArray(ent.reprintedAs) && idxLookup) {
-			return !ent.reprintedAs.some(r => {
-				const uid = typeof r === "string" ? r : r?.uid;
-				const hit = uid ? idxLookup(uid) : null;
-				return hit?.edition === "one";
-			});
-		}
-		return true;
+		return !idxLookup || !reprintPasses(ent, uid => idxLookup(uid)?.edition === "one");
 	}
 	if (ruleset === "2014") return ed !== "one";
 	return true;

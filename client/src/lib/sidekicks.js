@@ -1,8 +1,8 @@
 // The sidekicks of a party for its pages. The DM gets all of them, and a player only the ones that the DM shares.
-import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {get, post, put} from "./api.js";
+import {useMemo} from "react";
+import {post, put} from "./api.js";
 import {useApp} from "./app.jsx";
-import {usePartyEvents} from "./live.js";
+import {usePartyList} from "./party-list.js";
 
 /** An answer and a live update can arrive in any order, so only a newer card replaces the shown one. */
 const newer = (list, card) => list.map(x => (x.id === card.id && card.version >= x.version ? card : x));
@@ -11,29 +11,7 @@ const withCard = (list, card) => (list.some(x => x.id === card.id) ? newer(list,
 /** `list` is null until the first answer. The changes return true, false without an answer, or null when the server refuses. */
 export function useSidekicks (partyId) {
 	const {toast} = useApp();
-	const base = `/api/parties/${partyId}/sidekicks`;
-	const [list, setList] = useState(null);
-	const changes = useRef(0);
-	const change = useCallback(fn => {
-		changes.current++;
-		setList(old => fn(old || []));
-	}, []);
-	const load = useCallback(() => {
-		const before = changes.current;
-		// When a sidekick changed in the meantime, the answer can be older than the page.
-		get(base).then(r => (changes.current === before ? setList(r.sidekicks) : load()), () => {
-			// The table of a DM with an older app has no sidekicks. Then the page looks as before.
-			setList(old => old || []);
-		});
-	}, [base]);
-	const connected = usePartyEvents(partyId, {
-		sidekicks: e => change(old => (e.op === "upsert" ? withCard(old, e.sidekick) : old.filter(x => x.id !== e.id))),
-		party: e => {
-			if (!e.deleted) load();
-		},
-	});
-	// Live events of the time without a connection are gone, so this asks again with each new connection.
-	useEffect(load, [load, connected]);
+	const {list, base, change} = usePartyList(partyId, "sidekicks", (old, e) => withCard(old, e.sidekick));
 
 	return useMemo(() => {
 		const send = async request => {

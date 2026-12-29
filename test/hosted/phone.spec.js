@@ -1,6 +1,6 @@
 // The pages of the hosted edition on a phone. See test/phone-pages.mjs.
 import {test, expect} from "@playwright/test";
-import {BREW, LONG, WIDTHS, json, openPhone, walkPages} from "../phone-pages.mjs";
+import {BREW, LONG, WIDTHS, json, openPhone, walkDialogs, walkPages} from "../phone-pages.mjs";
 
 const PAGE = "./";
 const DATA = `http://127.0.0.1:${Number(process.env.E2E_PORT || 8096) + 1}/5etools/`;
@@ -42,6 +42,17 @@ for (const width of WIDTHS) {
 		await page.keyboard.press("Escape");
 
 		await walkPages(page, check, PAGE);
+		await done();
+	});
+
+	test(`every dialog on a phone of ${width} px`, async ({browser}) => {
+		test.setTimeout(60_000);
+		const {page, check, done} = await openPhone(browser, width);
+		await page.goto(PAGE);
+		await page.getByLabel("Address of the 5etools copy").fill(DATA);
+		await page.getByRole("button", {name: "Use this data"}).click();
+		await expect(page.getByText("No characters yet.")).toBeVisible();
+		await walkDialogs(page, check, PAGE);
 		await done();
 	});
 }

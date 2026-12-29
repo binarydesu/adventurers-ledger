@@ -1,6 +1,7 @@
 // Calls for backup and restore. The bundle is binary, so these calls do not use the JSON helpers in api.js.
 
 import {ApiError} from "./api.js";
+import {downloadFile} from "./download.js";
 
 const HEADERS = {"X-Requested-With": "ledger"};
 
@@ -26,14 +27,7 @@ export async function downloadBackup (includePasswords) {
 	const res = await call(`/api/admin/backup${includePasswords ? "?passwords=1" : ""}`);
 	const blob = await res.blob();
 	const name = /filename="([A-Za-z0-9._-]+)"/.exec(res.headers.get("content-disposition") || "")?.[1] || "ledger-backup.json.gz";
-	const url = URL.createObjectURL(blob);
-	const a = document.createElement("a");
-	a.href = url;
-	a.download = name;
-	document.body.append(a);
-	a.click();
-	a.remove();
-	setTimeout(() => URL.revokeObjectURL(url), 10_000);
+	downloadFile(name, blob);
 	return name;
 }
 

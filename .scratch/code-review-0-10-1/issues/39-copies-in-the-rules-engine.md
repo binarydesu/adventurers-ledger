@@ -1,6 +1,6 @@
 # Copies and unused code in the rules engine (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -25,3 +25,7 @@
 **Accept when:**
 
 - All unit tests and the tests with real data give the same results as before.
+
+## Comments
+
+2026-12-28: Each rule has one place now. All 124 tests with real data and all unit tests pass.

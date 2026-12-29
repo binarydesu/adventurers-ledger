@@ -3,11 +3,11 @@
 // ones of the server, because both use the same check. A value that the app computes is in `own` only when the DM has
 // overwritten it (shared/npc-values.js). `computedTexts` gives the text of the other ones.
 import {MOVES, SIZE_NAMES} from "../../../shared/monster-stat.js";
-import {CONDITIONS, DEFENSES, NPC_LISTS, armorList, checkHitDice, commaParts, defenseList, entriesOf, npcEntry, npcStat, parseNpc, typeOf, wordList} from "../../../shared/npc.js";
+import {DEFENSES, NPC_LISTS, armorList, checkHitDice, commaParts, defenseList, entriesOf, npcEntry, npcStat, parseNpc, typeOf, wordList} from "../../../shared/npc.js";
 import {entriesToText, textToEntries} from "../../../shared/npc-text.js";
 import {canCompute, computedValue, hitDiceCount, valueKeys, valueOf} from "../../../shared/npc-values.js";
 import {parseDice} from "../../../shared/dice.js";
-import {ABILITIES, DAMAGE_TYPES, abilityMod, fmtMod} from "../../../shared/util.js";
+import {ABILITIES, CONDITIONS, DAMAGE_TYPES, abilityMod, fmtMod} from "../../../shared/util.js";
 
 export const LISTS = Object.keys(NPC_LISTS);
 /** The sizes and the challenge ratings for a list to choose from. A copy can have two sizes. */

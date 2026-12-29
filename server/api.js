@@ -1,10 +1,9 @@
 // REST API. Every handler checks authentication and object-level authorization explicitly.
 
 import fs from "node:fs/promises";
-import crypto from "node:crypto";
 import path from "node:path";
 import {HttpError, oneLine, quoted, readJson, sendJson, timingSafeEqualStr, randomToken} from "./http.js";
-import {characterEvent, lookOf, validateCharacter, validateState, validateSummary, ValidationError, LIMITS} from "../shared/character.js";
+import {characterEvent, lookOf, validateCharacter, validateState, validateSummary, ValidationError} from "../shared/character.js";
 import {FieldError, isStateField, mergeChanges, parseChanges, sameValue, stampChanges, withoutPrivate} from "../shared/character-fields.js";
 import {rollDice, DiceError} from "../shared/dice.js";
 import {lineText} from "../shared/roll-table.js";
@@ -14,8 +13,8 @@ import {DataError} from "./data/sanitize.js";
 import {HOMEBREW_MAX_FILES} from "./datasvc.js";
 import {crToNumber} from "../shared/util.js";
 import {areVariants, readVariants} from "../shared/variants.js";
-import {SOURCE_ID_RE} from "../shared/engine/sources.js";
-import {addCombatants, isRunning, newSidekick, readInit, setInits, turnWithout, EMPTY_INITIATIVE, MAX_COMBATANTS, MAX_REMOVED, MAX_USED_NAMES} from "../shared/initiative.js";
+import {POLICY_KINDS, SOURCE_ID_RE} from "../shared/engine/sources.js";
+import {addCombatants, isRunning, newSidekick, readInit, setInits, EMPTY_INITIATIVE} from "../shared/initiative.js";
 import {IMAGE_PATH_RE} from "./data/loader.js";
 import {checkCharacterRoom} from "./character-limit.js";
 import {registerNotes} from "./notes.js";
@@ -29,7 +28,8 @@ import {endShares, registerSidekicks, sidekicksIn} from "./sidekicks.js";
 import {dmCard, withoutPlayers} from "../shared/sidekick-share.js";
 import {isLine} from "../shared/text-rules.js";
 import {moveToTrash, registerTrash} from "./trash.js";
-import {PARTY_CONTENT} from "./backup-party.js";
+import {INVITE_RE, PARTY_CONTENT, inviteCode} from "./backup-party.js";
+import {readInitiative} from "./initiative-state.js";
 import {websiteOfSource, cleanWebsiteUrl} from "./website.js";
 import {registerBackupApi} from "./backup-api.js";
 
@@ -41,15 +41,6 @@ const CHAR_MAX_BYTES = 1.5 * 1024 * 1024;
 const SAVE_MAX_BYTES = 2 * CHAR_MAX_BYTES;
 const SENDER_RE = /^[A-Za-z0-9_-]{8,40}$/;
 const LOG_MAX = 200;
-const INVITE_RE = /^[A-Z0-9]{8}$/;
-
-function inviteCode () {
-	const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-	let s = "";
-	for (let i = 0; i < 8; ++i) s += alphabet[crypto.randomInt(alphabet.length)];
-	return s;
-}
-
 /** A field that must be a text. Anything else counts as empty. */
 const textOf = v => (typeof v === "string" ? v : "");
 
@@ -983,68 +974,14 @@ export function registerApi (router, deps) {
 	});
 
 	// --- Initiative
-	const validateInitiative = (body, party) => {
-		if (!body || typeof body !== "object" || !Array.isArray(body.combatants) || body.combatants.length > MAX_COMBATANTS) throw new HttpError(400, "invalid", "Invalid initiative state");
-		const out = {round: Math.max(1, Math.min(999, Math.trunc(Number(body.round) || 1))), turn: 0, started: isRunning(body), version: (party.initiative?.version || 0) + 1, combatants: [], waiting: [], removed: [], usedNames: []};
-		const number = (value, min, max) => (value == null || value === "" ? null : Math.max(min, Math.min(max, Math.trunc(Number(value) || 0))));
-		const characters = new Set();
-		const read = (c, later = false) => {
-			if (!c || typeof c !== "object") return null;
-			const kind = c.kind === "pc" ? "pc" : "npc";
-			const item = {
-				id: isId(c.id) ? c.id : newId(),
-				kind,
-				name: strField(c.name, 80, "name", {required: true}),
-				init: readInit(c.init),
-				initBonus: Math.max(-20, Math.min(30, Math.trunc(Number(c.initBonus) || 0))),
-				// A character of the app has its conditions on the sheet only.
-				conditions: Array.isArray(c.conditions) && c.characterId == null ? [...new Set(c.conditions.slice(0, LIMITS.conditions).map(x => strField(x, LIMITS.key, "condition", {required: true})))] : [],
-				hidden: c.hidden === true,
-				note: strField(c.note, 200, "note"),
-			};
-			// Combatants of one group share one initiative.
-			if (isId(c.group)) item.group = c.group;
-			if (kind === "pc") {
-				// A player without a character in the app has only a name.
-				if (c.characterId != null) {
-					if (characters.has(c.characterId) || !party.members.some(m => m.characterId === c.characterId)) return null;
-					characters.add(c.characterId);
-					item.characterId = c.characterId;
-				}
-			} else {
-				item.hpMax = number(c.hpMax, 0, 99999);
-				item.hp = item.hpMax == null ? null : number(c.hp ?? c.hpMax, -999, 99999);
-				item.ac = number(c.ac, 0, 99);
-				item.monsterKey = strField(c.monsterKey, 200, "monsterKey");
-				if (isId(c.npcId)) item.npcId = c.npcId; // only for the DM, as the key
-				// A sidekick that travels with the party is in the list once. Its values come from its card (initiative-view.js).
-				if (!later && c.sidekick === true && sidekicks.find(party, item.npcId)) {
-					if (characters.has(item.npcId)) return null;
-					characters.add(item.npcId);
-					item.sidekick = true;
-				}
-				if (c.playersName) item.playersName = strField(c.playersName, 80, "playersName");
-				if (c.playersName && c.revealed === true) item.revealed = true;
-				item.token = c.token && IMAGE_PATH_RE.test(String(c.token)) ? String(c.token) : null;
-			}
-			return item;
-		};
-		// The page of the DM can still have a character that left the party. Its turn is an index of that list.
-		const places = body.combatants.map(c => read(c));
-		out.combatants = places.filter(Boolean);
-		out.turn = turnWithout(places, body.turn);
-		const present = new Set(out.combatants.map(c => c.id));
-		for (const c of Array.isArray(body.waiting) ? body.waiting.slice(0, MAX_COMBATANTS) : []) {
-			const item = c?.kind === "pc" ? null : read(c, true);
-			if (item && !present.has(item.id)) out.waiting.push({...item, arrives: number(c.arrives, 1, 999) ?? 1, ...(c.told === true ? {told: true} : {})});
-		}
-		// Only a running fight has removed monsters.
-		for (const c of out.started && Array.isArray(body.removed) ? body.removed.slice(-MAX_REMOVED) : []) {
-			if (c && typeof c === "object" && isId(c.id) && !present.has(c.id)) out.removed.push({id: c.id, name: strField(c.name, 80, "name", {required: true}), hidden: Boolean(c.hidden), defeated: Boolean(c.defeated)});
-		}
-		if (Array.isArray(body.usedNames)) out.usedNames = [...new Set(body.usedNames.slice(-MAX_USED_NAMES).map(x => strField(x, 80, "name", {required: true})))];
-		return out;
-	};
+	const validateInitiative = (body, party) => ({
+		...readInitiative(body, {
+			fail: message => new HttpError(400, "invalid", message),
+			isMember: id => party.members.some(m => m.characterId === id),
+			isSidekick: id => Boolean(sidekicks.find(party, id)),
+		}),
+		version: (party.initiative?.version || 0) + 1,
+	});
 
 	router.add("GET", "/api/parties/:id/initiative", async ctx => {
 		const {party} = getParty(ctx, ctx.params.id);
@@ -1155,7 +1092,7 @@ export function registerApi (router, deps) {
 		if (!mode) throw new HttpError(400, "invalid", "mode must be blacklist or whitelist");
 		if (!Array.isArray(body.sources) || body.sources.length > 2000) throw new HttpError(400, "invalid", "sources must be a list");
 		if (!Array.isArray(body.entities) || body.entities.length > 5000) throw new HttpError(400, "invalid", "entities must be a list");
-		const kinds = new Set(["class", "subclass", "race", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "monster"]);
+		const kinds = new Set(POLICY_KINDS);
 		const sourceId = x => {
 			const v = strField(x, 80, "source", {required: true});
 			if (!SOURCE_ID_RE.test(v)) throw new HttpError(400, "invalid", "Invalid source id");

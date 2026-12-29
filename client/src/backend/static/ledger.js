@@ -23,6 +23,8 @@ import {sha256} from "./sha256.js";
 export const MAX_PARTIES = 100;
 const MAX_CHARACTER_BYTES = 1.5 * 1024 * 1024;
 const PROFILE = "profile0";
+/** The parts of a party that its route changes, because it checks them and tells the players. */
+const BY_ROUTE = new Set(["playersAddItems", "leveling", "variants"]);
 const ROUTES_RE = /^\/api\/(data|characters|parties|trash|npcs|roll-tables)(\/|$)/;
 /** A list names an uploaded picture by the start of its hash. The pages get the picture itself from `pictures`. */
 export const MARK_LENGTH = 32;
@@ -319,7 +321,7 @@ export class Ledger {
 				// rules version.
 				const {name, sourcePolicy, ruleset} = rules;
 				await this.handle(this.me, "PUT", `/api/parties/${p.id}`, {name, sourcePolicy, ...(old.members.length ? {} : {ruleset}), playersAddItems: content.playersAddItems !== false, leveling: content.leveling ?? null, variants: content.variants ?? null});
-				for (const k of ["notes", "clocks", "loot", "encounters", "sidekicks"]) {
+				for (const k of PARTY_CONTENT.filter(k => !BY_ROUTE.has(k) && k !== "treasury")) {
 					if (content[k]) old[k] = content[k];
 					else delete old[k];
 				}

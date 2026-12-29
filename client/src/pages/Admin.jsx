@@ -41,7 +41,7 @@ export function DataSourceForm ({onSaved}) {
 			{st.error ? <div className="alert alert-danger">{st.error}</div> : null}
 			{ds.envManaged ? <>
 				<div className="alert alert-info">{t("data.envManaged")}</div>
-				<p className="small">{ds.location}{ds.auth && ds.auth !== "none" ? ` (auth: ${ds.auth})` : ""}</p>
+				<p className="small">{ds.location}{ds.auth && ds.auth !== "none" ? ` (${t("data.auth", {auth: ds.auth})})` : ""}</p>
 			</> : <form onSubmit={async e => {
 				e.preventDefault();
 				setBusy(true);
@@ -79,7 +79,7 @@ export function DataSourceForm ({onSaved}) {
 				<button className="btn btn-primary" disabled={busy}>{busy ? t("common.saving") : t("data.save")}</button>
 				<p className="small muted mt">{t("data.legal")}</p>
 			</form>}
-			{st.counts ? <p className="small muted">{Object.entries(st.counts).filter(([k]) => ["class", "subclass", "race", "background", "feat", "spell", "item"].includes(k)).map(([k, v]) => `${v} ${k}`).join(", ")}, {st.monsters} monsters. {st.builtAt ? `Built ${new Date(st.builtAt).toLocaleString()}` : ""}</p> : null}
+			{st.counts ? <p className="small muted">{Object.entries(st.counts).filter(([k]) => ["class", "subclass", "race", "background", "feat", "spell", "item"].includes(k)).map(([k, v]) => `${v} ${k}`).join(", ")}, {t("data.monsters", {n: st.monsters})} {st.builtAt ? t("data.built", {when: new Date(st.builtAt).toLocaleString()}) : ""}</p> : null}
 		</div>
 	</div>;
 }
@@ -137,7 +137,7 @@ export function AdminPage () {
 	useEffect(() => {
 		load();
 	}, [load]);
-	if (session?.user?.role !== "admin") return <p>Admin only.</p>;
+	if (session?.user?.role !== "admin") return <p>{t("admin.only")}</p>;
 	const act = async (fn, msg) => {
 		try {
 			const res = await fn();
@@ -165,7 +165,7 @@ export function AdminPage () {
 					? <button className="btn btn-sm btn-link" onClick={() => setShowFindings(true)}>{status.data.findings === 1 ? t("finding.one") : t("finding.count", {n: status.data.findings})}</button>
 					: t("admin.dataCheck.ok")}{status.data.brewFindings ? <>{" "}<a href="#/homebrew">{t("admin.dataCheck.brews", {n: status.data.brewFindings})}</a></> : null}</p> : null}
 				<p>{t("admin.images", {files: status.images.files, mb: (status.images.bytes / 1e6).toFixed(1)})}</p>
-				{status.data.stats ? <p className="muted">Network: {status.data.stats.network}, not modified: {status.data.stats.notModified}, cache hits: {status.data.stats.cacheHits}, errors: {status.data.stats.errors}</p> : null}
+				{status.data.stats ? <p className="muted">{t("admin.requests", status.data.stats)}</p> : null}
 			</div>
 		</div> : <PageWait error={error} retry={load} />}
 		{showFindings ? <FindingsDialog title={t("finding.title", {name: "5etools"})} url="/api/admin/data/findings" onClose={() => setShowFindings(false)} /> : null}

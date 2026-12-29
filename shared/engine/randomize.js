@@ -56,6 +56,9 @@ export function assignArray (values, priority) {
 	return base;
 }
 
+/** A legal 27-point buy that favors the main abilities of a class: 15, 15, 15, 8, 8, 8. */
+export const pointBuyFor = priority => Object.fromEntries(ABILITIES.map(ab => [ab, priority.indexOf(ab) >= 0 && priority.indexOf(ab) < 3 ? 15 : 8]));
+
 /**
  * The scores of the method in the order that a class wants. An additional ability of the party (`more`) takes the value
  * that the rule adds for it, or its own roll. Without a roll, it stays open.

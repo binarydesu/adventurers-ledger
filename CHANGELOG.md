@@ -40,6 +40,8 @@
 - "Try again" in the encounter planner also loads its tables.
 - "Undo" in the initiative keeps the order of equal values.
 - An effect ends with the concentration, also when it is on another version of the spell.
+- On a narrow phone, the dialog for the picture of a character shows all groups.
+- The builder does not load the character again at each step.
 
 **Security**
 
@@ -55,6 +57,11 @@
 
 - The test page never puts an older version of the real page online.
 - The documents about the static edition, a new route and the Foundry export name what was missing.
+- The API and a restore read a fight with the same function.
+- A test finds a text that is not in `en.js`.
+- The rules for average hit points, exhaustion, point buy and the concentration save are in the engine, not in the pages.
+- A test checks that a restore in the browser brings each part of a party.
+- Double code in the rules engine is gone.
 
 ## 0.10.1 (2026-12-28)
 

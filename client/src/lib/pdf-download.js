@@ -1,17 +1,8 @@
 // Builds the PDF of a character sheet in the browser and starts the download. Nothing goes to the server.
+import {downloadFile} from "./download.js";
 import {buildSheetPdf, pdfFileName} from "@shared/sheet-pdf.js";
 
-export function downloadPdfBytes (bytes, fileName) {
-	const url = URL.createObjectURL(new Blob([bytes], {type: "application/pdf"}));
-	const a = document.createElement("a");
-	a.href = url;
-	a.download = fileName;
-	a.rel = "noopener";
-	document.body.append(a);
-	a.click();
-	a.remove();
-	setTimeout(() => URL.revokeObjectURL(url), 10000);
-}
+export const downloadPdfBytes = (bytes, fileName) => downloadFile(fileName, new Blob([bytes], {type: "application/pdf"}));
 
 export function downloadSheetPdf ({char, result, idx, t, toast}) {
 	try {

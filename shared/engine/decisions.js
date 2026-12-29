@@ -8,7 +8,8 @@ import {classKey} from "./data-index.js";
 import {availableOptions, classAbilityPriority, fillScores, pickOne, pickMany, placeScores, randomChoiceValue, rollAbilityScores, rollMore} from "./randomize.js";
 import {moreAbilities} from "./more-abilities.js";
 
-const isEmpty = value => value == null || (Array.isArray(value) && value.length === 0);
+/** A value of a Decision that the player did not choose. */
+export const isEmpty = value => value == null || (Array.isArray(value) && value.length === 0);
 
 /** Run evaluate for a document. `opts` can carry `sourcePolicy`. */
 function run (char, idx, opts) {
@@ -168,7 +169,8 @@ export function open (result) {
 }
 
 /** How many Answers a Decision asks for: a Pool its limit, a Choice its count. */
-const asksFor = d => d.limit ?? d.count ?? 1;
+/** How many entries a Decision asks for. */
+export const asksFor = d => d.limit ?? d.count ?? 1;
 
 /**
  * The open Decisions after a level-up, by their age. `before` and `after` are evaluation results.

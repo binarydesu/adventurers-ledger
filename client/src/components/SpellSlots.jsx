@@ -10,19 +10,21 @@ const Left = ({used, max}) => <span className="small">{max - used} / {max}</span
 
 /** The slots of one level. `setState` is null for a viewer who cannot change the play state. */
 export function SlotCounter ({casting, level, state, setState}) {
+	const t = useT();
 	const max = casting.slots[level - 1];
 	const used = Math.min(max, state.slotsUsed[level - 1] || 0);
 	if (!setState) return <Left used={used} max={max} />;
-	return <Pips variant="orb" max={max} used={used} label={`${spellLevelLabel(level)} slots`} onSet={v => setState(s => {
+	return <Pips variant="orb" max={max} used={used} label={t("slots.ofLevel", {level: spellLevelLabel(level)})} onSet={v => setState(s => {
 		s.slotsUsed[level - 1] = v;
 	})} />;
 }
 
 export function PactCounter ({casting, state, setState}) {
+	const t = useT();
 	const {count} = casting.pact;
 	const used = Math.min(count, state.pactUsed || 0);
 	if (!setState) return <Left used={used} max={count} />;
-	return <Pips variant="orb" max={count} used={used} label="pact" onSet={v => setState(s => {
+	return <Pips variant="orb" max={count} used={used} label={t("slots.pact")} onSet={v => setState(s => {
 		s.pactUsed = v;
 	})} />;
 }

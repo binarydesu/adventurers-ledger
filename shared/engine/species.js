@@ -3,7 +3,7 @@
 // species, such as a list of resistances. The player must decide only once.
 import {parseUid, stripTags} from "../util.js";
 import {numberOf} from "./text-grants.js";
-import {fitsRuleset} from "./sources.js";
+import {fitsRuleset, reprintPasses} from "./sources.js";
 import {getEntity} from "./data-index.js";
 
 const lc = s => String(s ?? "").toLowerCase();
@@ -85,9 +85,8 @@ export function variantOfOptions (base, versions, stored) {
 
 /** True when a newer print of this species is in the list too. */
 export function isOlderPrint (idx, ent, list) {
-	return (ent.reprintedAs || []).some(r => {
-		const uid = typeof r === "string" ? r : r?.uid;
-		const hit = uid ? getEntity(idx, "race", parseUid(uid).key) : null;
+	return reprintPasses(ent, uid => {
+		const hit = getEntity(idx, "race", parseUid(uid).key);
 		return Boolean(hit) && hit !== ent && list.has(hit);
 	});
 }

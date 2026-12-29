@@ -1,7 +1,8 @@
 // The pages of the server edition on a phone. See test/phone-pages.mjs. It runs after flows.spec.js on the same server, and
 // it also runs alone.
 import {test, expect} from "@playwright/test";
-import {BREW, LONG, WIDTHS, openPhone, walkOffline, walkPages} from "../phone-pages.mjs";
+import {newCharacter} from "../../shared/character.js";
+import {BREW, LONG, WIDTHS, openPhone, walkDialogs, walkOffline, walkPages} from "../phone-pages.mjs";
 
 const headers = {"X-Requested-With": "ledger"};
 const account = {username: "gamemaster", password: "correct horse battery staple"};
@@ -31,6 +32,71 @@ for (const width of WIDTHS) {
 		await walkPages(page, check, "/");
 		await walkOffline(page, check);
 		await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers});
+		await done();
+	});
+
+	test(`every dialog on a phone of ${width} px`, async ({browser}) => {
+		test.setTimeout(60_000);
+		const {page, check, done} = await openPhone(browser, width);
+		const setup = (await (await page.request.get("/api/session")).json()).needsSetup;
+		expect((await page.request.post(setup ? "/api/setup" : "/api/login", {headers, data: account})).ok()).toBe(true);
+		await page.goto("/");
+		await expect(page.locator(".app-nav")).toBeVisible();
+		await walkDialogs(page, check, "/");
+		await done();
+	});
+
+	test(`the dialogs of the server on a phone of ${width} px`, async ({browser}) => {
+		const {page, check, done} = await openPhone(browser, width);
+		const setup = (await (await page.request.get("/api/session")).json()).needsSetup;
+		expect((await page.request.post(setup ? "/api/setup" : "/api/login", {headers, data: account})).ok()).toBe(true);
+		const post = async (url, data) => (await page.request.post(url, {headers, data})).json();
+		const {homebrew} = await post("/api/homebrew", {json: JSON.stringify(BREW), name: `The Handbook ${LONG}`});
+		const {character} = await post("/api/characters", {data: {...newCharacter({ruleset: "2024", name: `Blocked ${LONG}`}), species: {key: "testling|tst"}, levels: [{class: "wizard|tst", hp: null}], pools: {"spells:wizard|tst:book": ["bolt|tst"]}}});
+		const {party} = await post("/api/parties", {name: `Closed ${LONG}`, ruleset: "2024", sourcePolicy: {mode: "blacklist", list: ["TST"]}});
+		const dialog = page.getByRole("dialog");
+		const repo = "https://raw.githubusercontent.com/TheGiddyLimit/homebrew/master/";
+		const file = `Tester; Partner ${LONG}.json`;
+		const index = {
+			"_generated/index-meta.json": {[file]: {n: [`Partner ${LONG}`], a: ["PONE:short"], e: 1, p: 1}},
+			"_generated/index-props.json": {spell: {[`spell/${file}`]: "spell"}},
+			"_generated/index-sources.json": {PONE: `spell/${file}`},
+			"_generated/index-timestamps.json": {[`spell/${file}`]: {a: 1700000000, m: 1760000000}},
+		};
+		await page.route(`${repo}**`, route => route.fulfill({json: index[decodeURIComponent(route.request().url().slice(repo.length))] ?? {}, headers: {"Access-Control-Allow-Origin": "*"}}));
+		try {
+			await page.goto("/#/homebrew");
+			await page.locator("tr", {hasText: `The Handbook ${LONG}`}).locator(".brew-findings").click();
+			await expect(dialog.locator("li").first()).toBeVisible();
+			await check("findings of a homebrew file");
+			await page.keyboard.press("Escape");
+			await page.getByRole("tab", {name: /Browse/}).click();
+			await page.getByRole("button", {name: "Load all partner content (1)"}).click();
+			await expect(dialog).toBeVisible();
+			await check("homebrew, load all partner content");
+			await page.keyboard.press("Escape");
+
+			await page.goto("/#/admin");
+			const panel = page.locator(".panel", {has: page.getByRole("heading", {name: "Backup and restore"})});
+			const [download] = await Promise.all([page.waitForEvent("download"), panel.getByRole("button", {name: "Download backup"}).click()]);
+			await panel.locator("#backup-file").setInputFiles(await download.path());
+			await panel.getByRole("button", {name: "Restore now"}).click();
+			await expect(dialog).toBeVisible();
+			await check("admin, restore a backup");
+			await page.keyboard.press("Escape");
+
+			await page.goto("/#/parties");
+			const form = page.locator("details", {has: page.locator("#pj-code")});
+			await expect(form).toBeVisible();
+			if (await form.getAttribute("open") === null) await form.locator("summary").click();
+			await page.fill("#pj-code", party.inviteCode);
+			await page.locator("#pj-char").selectOption(character.id);
+			await form.getByRole("button", {name: "Join party"}).click();
+			await expect(dialog).toContainText("Closed");
+			await check("join a party that blocks a source");
+		} finally {
+			await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers});
+		}
 		await done();
 	});
 }

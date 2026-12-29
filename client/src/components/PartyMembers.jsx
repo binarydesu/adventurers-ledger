@@ -1,7 +1,7 @@
 // The characters of a party, one row each: hit points, the values that the game master asks for, spell slots,
 // resources and conditions. On a phone the same row stands in short lines.
 import {useT} from "../i18n/index.js";
-import {CharPortrait} from "../pages/Roster.jsx";
+import {CharPortrait} from "./CharPortrait.jsx";
 import {navigate} from "../lib/router.js";
 import {MoreMenu} from "./SheetTop.jsx";
 import {Bonus, Icon} from "./ui.jsx";

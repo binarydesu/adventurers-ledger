@@ -13,10 +13,11 @@ import {availableOptions} from "@shared/engine/randomize.js";
 import {answer, openByAge} from "@shared/engine/decisions.js";
 import {levelChanges, levelSwaps, swapped} from "@shared/engine/level-changes.js";
 import {evaluate} from "@shared/engine/evaluate.js";
+import {averageHp} from "@shared/engine/hit-points.js";
 import {classKey} from "@shared/engine/data-index.js";
 import {multiclassRequirement, meetsRequirement, requirementText} from "@shared/engine/multiclass.js";
 import {hasPlan, planOf, takePlan, tidyPlan} from "@shared/engine/plan.js";
-import {displayName} from "@shared/util.js";
+import {displayName, fmtMod} from "@shared/util.js";
 import {XpLine} from "../components/Levels.jsx";
 import {cryptoRandInt} from "@shared/dice.js";
 
@@ -162,7 +163,7 @@ export function LevelUpPage ({id}) {
 	const chosenKey = cls || (canPlan ? plannedKey : current[current.length - 1]);
 	const chosen = idx.classes.get(chosenKey);
 	const faces = chosen?.hd?.faces || 8;
-	const avg = Math.floor(faces / 2) + 1;
+	const avg = averageHp(faces);
 	const scores = result.sheet.scores;
 	const newClasses = rule?.multiclass === false ? [] : opts.classes.filter(c => !current.includes(classKey(c))).sort((a, b) => a.name.localeCompare(b.name));
 	const isNew = !current.includes(chosenKey);
@@ -211,7 +212,7 @@ export function LevelUpPage ({id}) {
 					setRolled(cryptoRandInt(faces));
 				}}><DieIcon /> {t("levelup.roll", {die: `d${faces}`})}</button>}
 				{hpMode === "roll" && rolled ? <span>{t("levelup.rolled", {n: rolled})}</span> : null}
-				<span className="muted small">+ CON {result.sheet.mod.con >= 0 ? "+" : ""}{result.sheet.mod.con}</span>
+				<span className="muted small">{t("levelup.plusCon", {mod: fmtMod(result.sheet.mod.con)})}</span>
 			</div>
 		</div></div>
 		<div className="panel"><div className="panel__head"><h3 className="panel__title">{t("levelup.gains")}</h3></div>

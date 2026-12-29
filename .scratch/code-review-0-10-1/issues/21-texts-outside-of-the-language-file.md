@@ -1,6 +1,6 @@
 # Texts of the app outside of en.js (M)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Category:** enhancement
 
@@ -22,3 +22,8 @@ dialog), `App.jsx:75`, `ErrorBoundary.jsx:21`, `Sheet.jsx:212`, `:400`, `:418`, 
 
 - The check finds no text outside of `en.js`.
 - The app looks the same in English.
+
+## Comments
+
+2026-12-28: All texts are in `en.js`. A test in `test/unit/i18n.test.js` finds a text of its own in a page or a
+component.

@@ -66,7 +66,7 @@ const MAX_PARTS = 60;
 const MAX_SENTENCE = 600;
 
 /** Names of blocks that are no benefit of their own. Their texts are about the complete feature. */
-const PLAIN_PART = /^(?:number of uses|uses?|using .+|activation|duration)$/i;
+export const PLAIN_PART = /^(?:number of uses|uses?|using .+|activation|duration)$/i;
 
 /** The texts of a feature: its own, and those of each named block inside it, as {name, texts}. */
 function partsOf (entries) {

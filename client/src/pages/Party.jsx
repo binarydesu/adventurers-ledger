@@ -27,7 +27,7 @@ import {blockedText} from "../components/BlockedParts.jsx";
 import {PlayerName, TableBox, usePlayerName} from "../components/TableBox.jsx";
 import {isAway, useTable, waitingInvite} from "../lib/table.js";
 import {blockedParts} from "@shared/engine/blocked-parts.js";
-import {CharPortrait} from "./Roster.jsx";
+import {CharPortrait} from "../components/CharPortrait.jsx";
 import {Trash} from "../components/Trash.jsx";
 import {Treasury} from "../components/Treasury.jsx";
 import {LootDrops} from "../components/LootDrops.jsx";

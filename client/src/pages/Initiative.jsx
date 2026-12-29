@@ -229,7 +229,7 @@ function AddPanels ({party, sidekicks, init, change, t}) {
 			<input type="search" className="init-search" placeholder={t("init.searchMonster")} aria-label={t("init.searchMonster")} value={q} onChange={e => setQ(e.target.value)} />
 			<ul className="list-plain">{results.map(m => <li key={m.k || m.id}>
 				<Token path={m.token} />
-				<span className="grow">{m.name} <span className="small muted">CR {m.cr ?? "?"} · AC {m.ac ?? "?"} · HP {m.hp ?? "?"} · Init {fmtMod(m.init)}{m.k ? ` · ${sourceText(idx, m.source)}` : <> <span className="pill">{t("npc.one")}</span></>}</span></span>
+				<span className="grow">{m.name} <span className="small muted">{t("init.monsterLine", {cr: m.cr ?? "?", ac: m.ac ?? "?", hp: m.hp ?? "?", init: fmtMod(m.init)})}{m.k ? ` · ${sourceText(idx, m.source)}` : <> <span className="pill">{t("npc.one")}</span></>}</span></span>
 				<button type="button" className="btn btn-sm" onClick={() => addMonsters(m.name, m.k ? monsterFields(m) : npcFields(m))}>{t("common.add")}</button>
 			</li>)}</ul>
 			<form className="init-own" onSubmit={addEntry}>

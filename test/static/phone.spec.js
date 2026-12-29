@@ -1,6 +1,6 @@
 // The pages of the static edition on a phone, inside the page of the site. See test/phone-pages.mjs.
 import {test, expect} from "@playwright/test";
-import {BREW, WIDTHS, openPhone, walkPages} from "../phone-pages.mjs";
+import {BREW, WIDTHS, openPhone, walkDialogs, walkPages} from "../phone-pages.mjs";
 
 for (const width of WIDTHS) {
 	test(`every page on a phone of ${width} px: no text is cut off or on top of other text`, async ({browser}) => {
@@ -17,6 +17,15 @@ for (const width of WIDTHS) {
 		await check("keep the characters safe");
 		await page.keyboard.press("Escape");
 		await walkPages(page, check, "/ledger.html", {tools: false});
+		await done();
+	});
+
+	test(`every dialog on a phone of ${width} px`, async ({browser}) => {
+		test.setTimeout(60_000);
+		const {page, check, done} = await openPhone(browser, width);
+		await page.goto("/ledger.html");
+		await expect(page.getByText("No characters yet.")).toBeVisible();
+		await walkDialogs(page, check, "/ledger.html");
 		await done();
 	});
 }

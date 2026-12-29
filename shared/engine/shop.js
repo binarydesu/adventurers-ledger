@@ -3,6 +3,7 @@
 import {isChanged} from "./own-items.js";
 import {newItemId} from "./item-id.js";
 import {removeEntries} from "./bags.js";
+import {reprintPasses} from "./sources.js";
 
 export const COIN_VALUES = {cp: 1, sp: 10, ep: 50, gp: 100, pp: 1000};
 const COINS = Object.keys(COIN_VALUES); // From the smallest to the largest.
@@ -59,10 +60,7 @@ export function forSale (item, {ruleset, exists, yearOf}) {
 	if (priceOf(item) == null || LATER_AGES.has(item.age) || String(item.type || "").startsWith("$")) return false;
 	if (ruleset === "2024") {
 		if (item.edition === "classic") return false;
-		return item.edition === "one" || !(item.reprintedAs || []).some(r => {
-			const uid = typeof r === "string" ? r : r?.uid;
-			return uid ? exists(uid) : false;
-		});
+		return item.edition === "one" || !reprintPasses(item, exists);
 	}
 	if (item.edition === "one") return false;
 	return item.edition === "classic" || yearOf(item.source) !== "2024";

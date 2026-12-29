@@ -16,15 +16,17 @@ const ENTITY_TAGS = {__proto__: null, spell: "spell", item: "item", feat: "feat"
 const masked = (ctx, text) => (ctx?.mask ? cutText(ctx.mask(text), 80) : text);
 
 function RollableTag ({text, expression, ctx, kind}) {
+	const t = useT();
 	const {roll} = useApp();
 	if (!expression) return <span>{text}</span>;
-	return <button type="button" className="rd__roller" title={`Roll ${expression}`} onClick={e => {
+	return <button type="button" className="rd__roller" title={t("entries.roll", {dice: expression})} onClick={e => {
 		e.stopPropagation();
 		roll({expression, label: masked(ctx, ctx?.label || text), kind, secret: ctx?.secret, mode: e.shiftKey ? "advantage" : e.ctrlKey ? "disadvantage" : "normal"});
 	}}>{text}</button>;
 }
 
 function Tag ({tag, body, ctx}) {
+	const t = useT();
 	const {idx, setPopover, session} = useApp();
 	const parts = body.split("|");
 	const text = tagDisplayText(tag, body);
@@ -43,12 +45,12 @@ function Tag ({tag, body, ctx}) {
 		}
 		case "hit": case "d20": {
 			const n = Number(String(parts[0]).replace(/\s|\+/g, "").replace(/−/, "-"));
-			const t = parts[1] || (n >= 0 ? `+${n}` : String(n));
-			return <RollableTag text={t} expression={Number.isFinite(n) ? `1d20${n >= 0 ? "+" : ""}${n}` : null} ctx={ctx} kind="attack" />;
+			const shown = parts[1] || (n >= 0 ? `+${n}` : String(n));
+			return <RollableTag text={shown} expression={Number.isFinite(n) ? `1d20${n >= 0 ? "+" : ""}${n}` : null} ctx={ctx} kind="attack" />;
 		}
-		case "dc": return <span>DC {parts[1] || parts[0]}</span>;
-		case "chance": return <span>{parts[1] || `${parts[0]} percent`}</span>;
-		case "recharge": return <span>(Recharge {parts[0] || 6}{parts[0] && parts[0] !== "6" ? "–6" : ""})</span>;
+		case "dc": return <span>{t("common.dc", {dc: parts[1] || parts[0]})}</span>;
+		case "chance": return <span>{parts[1] || t("entries.percent", {n: parts[0]})}</span>;
+		case "recharge": return <span>{t("entries.recharge", {dice: `${parts[0] || 6}${parts[0] && parts[0] !== "6" ? "–6" : ""}`})}</span>;
 		case "link": {
 			const url = safeHttpUrl(parts[1]);
 			return url ? <a href={url} target="_blank" rel="noopener noreferrer">{parts[0]}</a> : <span>{parts[0]}</span>;
@@ -159,6 +161,7 @@ function NamedFeature ({feature, depth, ctx}) {
 }
 
 export function Entry ({entry, depth = 0, ctx}) {
+	const t = useT();
 	const {idx} = useApp();
 	if (entry == null) return null;
 	if (typeof entry === "string") return <p><RenderString str={entry} ctx={ctx} /></p>;
@@ -183,7 +186,7 @@ export function Entry ({entry, depth = 0, ctx}) {
 		}
 		case "inset": case "insetReadaloud": case "variant": case "variantInner":
 			return <div className={`rd__inset${entry.type === "insetReadaloud" ? " rd__inset--readaloud" : ""}`}>
-				{name ? <h5 className="rd__h rd__h--inset">{entry.type === "variant" ? "Variant: " : ""}{name}</h5> : null}
+				{name ? <h5 className="rd__h rd__h--inset">{entry.type === "variant" ? t("entries.variant", {name}) : name}</h5> : null}
 				{(entry.entries || []).map((e, i) => <Entry key={i} entry={e} depth={depth + 1} ctx={ctx} />)}
 			</div>;
 		case "quote":
@@ -212,9 +215,9 @@ export function Entry ({entry, depth = 0, ctx}) {
 			return <NamedFeature feature={f} depth={depth} ctx={ctx} />;
 		}
 		case "abilityDc":
-			return <p className="rd__ability-formula"><b>{name} save DC</b> = 8 + your proficiency bonus + your {(entry.attributes || []).join(" or ")} modifier</p>;
+			return <p className="rd__ability-formula"><b>{t("entries.saveDc", {name})}</b> = {t("entries.saveDc.is", {abilities: (entry.attributes || []).join(t("entries.or"))})}</p>;
 		case "abilityAttackMod":
-			return <p className="rd__ability-formula"><b>{name} attack modifier</b> = your proficiency bonus + your {(entry.attributes || []).join(" or ")} modifier</p>;
+			return <p className="rd__ability-formula"><b>{t("entries.attackMod", {name})}</b> = {t("entries.attackMod.is", {abilities: (entry.attributes || []).join(t("entries.or"))})}</p>;
 		case "abilityGeneric":
 			return <p className="rd__ability-formula">{name ? <b>{name} = </b> : null}<RenderString str={entry.text || ""} ctx={ctx} /></p>;
 		case "inline": case "inlineBlock":
@@ -228,10 +231,10 @@ export function Entry ({entry, depth = 0, ctx}) {
 		case "code":
 			return <pre>{String(entry.preformatted || "")}</pre>;
 		case "bonus": return <span>{entry.value >= 0 ? "+" : ""}{entry.value}</span>;
-		case "bonusSpeed": return <span>+{entry.value} ft.</span>;
+		case "bonusSpeed": return <span>+{t("common.feet", {n: entry.value})}</span>;
 		case "dice": return <span>{(entry.toRoll || []).map(d => `${d.number}d${d.faces}`).join("+")}</span>;
 		case "statblock": case "statblockInline":
-			return <p><i>{entry.name || entry.tag || "Statblock"}</i></p>;
+			return <p><i>{entry.name || entry.tag || t("entries.statblock")}</i></p>;
 		default:
 			if (entry.entries) return <div className="rd__block">{name ? <h5 className="rd__h rd__h--2">{name}</h5> : null}{entry.entries.map((e, i) => <Entry key={i} entry={e} depth={depth + 1} ctx={ctx} />)}</div>;
 			return null;

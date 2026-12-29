@@ -9,7 +9,7 @@ import {tempDir} from "../helpers.mjs";
 import {writeFixtures} from "../fixtures/make-fixtures.mjs";
 import {loadConfig} from "../../server/config.js";
 import {createServer} from "../../server/index.js";
-import {addCombatants, newSidekick} from "../../shared/initiative.js";
+import {addCombatants, newSidekick, MAX_REMOVED} from "../../shared/initiative.js";
 import {newCharacter} from "../../shared/character.js";
 import {BackupService} from "../../server/backup.js";
 
@@ -463,6 +463,11 @@ test("characters that nobody sees in a name do not stop a restore, and the same 
 		assert.equal((await alice.req("PUT", `/api/parties/${party.id}/initiative`, {body: {initiative: {started: true, round: 2, turn: 1, combatants: [
 			{kind: "npc", name: "O\u200frc", init: 9, hp: 3, hpMax: 7}, {kind: "npc", name: "\u200e", init: 5}, {kind: "pc", characterId: bobChar.id, name: "Bob", init: 3},
 		], usedNames: ["Orc\u2069 1"]}}})).status, 200);
+		// An older version of the app stored the names as they came.
+		const stored = app.store.parties.get(party.id);
+		assert.deepEqual(stored.initiative.combatants.map(c => c.name), ["Orc", "?", "Bob"]);
+		["O\u200frc", "\u200e"].forEach((name, i) => (stored.initiative.combatants[i].name = name));
+		await app.store.parties.put(stored);
 		const file = (await download(admin, true)).buf;
 		const pv = await preview(admin, file);
 		assert.equal(pv.status, 200, JSON.stringify(pv.data));
@@ -479,6 +484,41 @@ test("characters that nobody sees in a name do not stop a restore, and the same 
 		await alice.req("PUT", `/api/parties/${party.id}/initiative`, {body: {initiative: {...back.initiative, round: 8}}});
 		assert.equal((await apply(admin, same, (await preview(admin, same)).data.confirm)).status, 200);
 		assert.deepEqual([app.store.parties.get(party.id).initiative.round, app.store.parties.get(party.id).initiative.version > version + 2], [2, true]);
+	} finally {
+		await app.store.parties.put(was);
+	}
+});
+
+test("a fight from the page of the DM and the same fight from a file give the same list", async () => {
+	const was = structuredClone(app.store.parties.get(party.id));
+	const id = n => `fight-00000${n}`;
+	const fight = {
+		started: true, round: 3, turn: 4, version: 0,
+		combatants: [
+			{id: id(1), kind: "npc", name: "Orc", init: 19, initBonus: 99, hpMax: 9, conditions: ["prone", "prone"]},
+			{id: id(1), kind: "npc", name: "Orc with the same id", init: 18, hp: -2000, hpMax: 9, ac: 300, token: "../x.png"},
+			{id: id(2), kind: "pc", name: "Bob", characterId: bobChar.id, init: "12", conditions: ["prone"]},
+			{id: id(3), kind: "pc", name: "Bob again", characterId: bobChar.id, init: 11},
+			{id: id(4), kind: "pc", name: "Anna", init: "", note: "late"},
+		],
+		waiting: [{id: id(1), kind: "npc", name: "It is there already", arrives: 2}, {id: id(5), kind: "npc", name: "Wolf", npcId: "npc-00000001", sidekick: true, arrives: 0}, {id: id(6), kind: "pc", name: "No player waits"}],
+		removed: [{id: id(2), name: "It is back"}, ...Array.from({length: MAX_REMOVED + 5}, (_, i) => ({id: `gone-${100000 + i}`, name: `Rat ${i}`, defeated: true}))],
+		usedNames: ["Orc 1", "Orc 1"],
+	};
+	const list = () => {
+		const {version, combatants, ...rest} = app.store.parties.get(party.id).initiative;
+		return {...rest, combatants: combatants.map(({id: own, ...c}, i) => (i === 1 ? c : {id: own, ...c}))}; // the second one has a new id
+	};
+	try {
+		const url = `/api/parties/${party.id}/initiative`;
+		assert.equal((await alice.req("PUT", url, {body: {initiative: fight}})).status, 200);
+		const fromPage = list();
+		assert.deepEqual([fromPage.turn, fromPage.combatants.map(c => c.name), fromPage.waiting.map(c => [c.name, c.arrives, c.sidekick]), fromPage.removed.length, fromPage.removed.at(-1).name, fromPage.usedNames],
+			[3, ["Orc", "Orc with the same id", "Bob", "Anna"], [["Wolf", 1, undefined]], MAX_REMOVED, `Rat ${MAX_REMOVED + 4}`, ["Orc 1"]]);
+		await app.store.parties.put({...app.store.parties.get(party.id), initiative: fight});
+		const {buf} = await download(admin, true);
+		assert.equal((await apply(admin, buf, (await preview(admin, buf)).data.confirm)).status, 200);
+		assert.deepEqual(list(), fromPage);
 	} finally {
 		await app.store.parties.put(was);
 	}
