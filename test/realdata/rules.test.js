@@ -9,12 +9,13 @@ import assert from "node:assert/strict";
 import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
 import {createIndex} from "../../shared/engine/data-index.js";
-import {evaluate, Evaluation} from "../../shared/engine/evaluate.js";
+import {evaluate} from "../../shared/engine/evaluate.js";
 import {validateCharacter, newCharacter} from "../../shared/character.js";
 import {classAbilityPriority} from "../../shared/engine/randomize.js";
 import {multiclassRequirement, requirementText} from "../../shared/engine/multiclass.js";
 import {randomCharacter} from "../../shared/engine/random-character.js";
 import {fill} from "../../shared/engine/decisions.js";
+import {spellsFor} from "../helpers/collectors.mjs";
 import {seededRand} from "../helpers/helpers.mjs";
 import {packParts, unpackEntry} from "../../shared/engine/packs.js";
 import {LEVEL_SWAPS} from "../../shared/engine/curated.js";
@@ -101,10 +102,10 @@ test("a fixed spell list of the data offers its spells only", opts, () => {
 	}
 	assert.ok(lists.length >= 4, `${lists.length} lists`);
 	for (const {feat, block, from, count} of lists) {
-		const e = new Evaluation(validateCharacter({ruleset: feat.edition === "classic" ? "2014" : "2024", name: "List"}), idx);
-		e.applyAdditionalSpells([block], "x", {type: "feat", name: feat.name}, {currentLevel: 20});
+		const {spells, decisions} = spellsFor(validateCharacter({ruleset: feat.edition === "classic" ? "2014" : "2024", name: "List"}), idx);
+		spells.add([block], "x", {type: "feat", name: feat.name}, {level: 20});
 		const names = from.map(uid => uid.split("|")[0].split("#")[0].toLowerCase()).sort();
-		const choice = e.decisions.choices.find(c => c.kind === "spell" && c.options.some(o => o.label.toLowerCase() === names[0]) && c.options.length <= names.length);
+		const choice = decisions.choices.find(c => c.kind === "spell" && c.options.some(o => o.label.toLowerCase() === names[0]) && c.options.length <= names.length);
 		assert.deepEqual([choice?.options.map(o => o.label.toLowerCase()).sort(), choice?.count], [names, count || 1], `${feat.name} (${feat.source})`);
 	}
 });

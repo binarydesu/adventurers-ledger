@@ -5,22 +5,23 @@
 
 import {featCategoryName} from "../prerequisite.js";
 import {
-	ABILITIES, abilityMod, displayName, entKey, parseUid, plainName, progressionAt, slug, stripTags,
-	summarizeEntries,
+	ABILITIES, abilityMod, displayName, entKey, parseUid, progressionAt, slug, stripTags, summarizeEntries,
 } from "../util.js";
 import {abilitySpec, describeAbilityAlt, onlyAbilityValue} from "./ability-increases.js";
 import {isBag} from "./bags.js";
-import {slotLevelOf, unarmoredMovement} from "./class-table.js";
+import {unarmoredMovement} from "./class-table.js";
 import {exhaustionLoss, FEATURE_PROFICIENCIES, FLAT_EFFECTS, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
 import {
 	classKey, featureRef, flexibleAbility, getAnyItem, getClassFeature, getSubclassFeature, subclassKey,
 } from "./data-index.js";
+import {ClassProgress} from "./collect/class-progress.js";
 import {DecisionList} from "./collect/decision-list.js";
+import {GrantedSpells} from "./collect/granted-spells.js";
 import {Notes} from "./collect/notes.js";
 import {rulesOf} from "./collect/rules.js";
+import {findSpell} from "./collect/spell-search.js";
 import {pickExpertise} from "./expertise.js";
 import {boundByState, collectOptionBlocks, collectRefs, stateOf, strongerState} from "./feature-refs.js";
-import {readFilter} from "./filters.js";
 import {gainKey, givesGain} from "./gains.js";
 import {averageHp} from "./hit-points.js";
 import {isWeapon, itemActive, itemLabel, meleeOnlyMastery, resolveItem, toolOptionItems} from "./items.js";
@@ -35,10 +36,10 @@ import {featLevel, isEpicBoon, prereqMetBySheet} from "./prerequisites.js";
 import {describeProfObject} from "./proficiency-words.js";
 import {activeEffects, conditionRules, effectValues} from "./roll-mods.js";
 import {buildSheet} from "./sheet/sheet.js";
-import {fitsRuleset, spellFitsRuleset} from "./sources.js";
+import {fitsRuleset} from "./sources.js";
 import {settleVariant, speciesTraits, speciesVariants, traitOptions, variantOfOptions, withoutVariantOptions} from "./species.js";
 import {activeSpellEffects} from "./spell-effects.js";
-import {allowsSlots, grantUsage, itemSpellNumbers, parseAttachedSpells, spellBlockLabel} from "./spell-list.js";
+import {itemSpellNumbers, parseAttachedSpells} from "./spell-list.js";
 import {abilityMaximum, fixedValues, textGrants} from "./text-grants.js";
 import {pickMasteries} from "./weapon-mastery.js";
 import {fitsWeaponFilter, readWeaponFilter} from "./weapon-proficiency.js";
@@ -81,8 +82,6 @@ function subclassClassKeys (cls) {
 }
 // The keys come from the data. `__proto__: null` keeps "constructor" and the like out.
 const SIZE_NAMES = {__proto__: null, T: "Tiny", S: "Small", M: "Medium", L: "Large", H: "Huge", G: "Gargantuan"};
-/** The most names of a fixed spell choice list. The data is untrusted, and each unknown name costs a search. */
-const MAX_LISTED_SPELLS = 60;
 /** The most feats that one level table gives at once. The data check does not limit its numbers. */
 const MAX_FEATS = 20;
 
@@ -91,15 +90,7 @@ const EXTRA_LIMIT = 40;
 /** How many times the engine reads the Pools that late feats open. */
 const LATE_ROUNDS = 20;
 const SPEED_KINDS = new Set(["walk", "burrow", "climb", "fly", "swim"]);
-/** The spellcasting ability that belongs to the spell list of a class. */
-const LIST_ABILITY = new Map([["wizard", "int"], ["cleric", "wis"], ["druid", "wis"], ["bard", "cha"], ["sorcerer", "cha"], ["warlock", "cha"]]);
 const FOR_A_TIME = /\b(while|until|as a reaction|bonus action|for (the next )?(\d+|one|a) (minute|hour|round|turn)s?)\b/i;
-
-/** The number of free uses of a spell in the data: "2" or "2e", or what it comes from: "pb" or an ability, such as "cha". */
-function useCount (text) {
-	const by = lc(text).replace(/e$/, "");
-	return by === "pb" || ABILITIES.includes(by) ? {count: 1, by} : {count: parseInt(text, 10) || 1};
-}
 
 export class Evaluation {
 	constructor (char, idx, opts = {}) {
@@ -115,8 +106,8 @@ export class Evaluation {
 		this.abilityParts = [];
 		this.featQueue = [];
 		this.openFeats = [];
-		this.spellGrants = [];
-		this.listSpells = new Map();
+		this.classes = new ClassProgress(idx);
+		this.spells = new GrantedSpells(this);
 		this.prof = {skills: new Map(), saves: new Set(), armor: new Set(), weapons: new Set(), weaponNames: new Set(), weaponFilters: [], tools: new Set(), languages: new Set()};
 		this.gained = new Map(); // "language:elvish" -> [{id, origin}], see gain
 		this.resist = new Set();
@@ -125,8 +116,6 @@ export class Evaluation {
 		this.senses = new Map();
 		this.speed = {walk: 30};
 		this.size = null;
-		this.classLevels = new Map(); // classKey -> level
-		this.classOrder = [];
 		this.subclassByClass = new Map();
 		this.textEffects = []; // {name, rules?, armorClass?, unarmed?, classKey?} that a feature has only in its text
 		this.textSpeeds = []; // {mode, feet} from the text of class features. `feet` null: equal to the walking speed.
@@ -141,7 +130,6 @@ export class Evaluation {
 		this.classMasteries = new Map();
 		this.featMasteries = 0;
 		this.itemSpells = [];
-		this.missingSpells = new Map(); // "key|origin" -> row of the sheet
 		const own = activeEffects(this.char);
 		this.spellEffects = activeSpellEffects(this.char.state, idx, own.map(e => e.name));
 		this.activeEffects = [...own, ...this.spellEffects];
@@ -161,7 +149,7 @@ export class Evaluation {
 		const uid = String((bySubclass ? ref.subclassFeature : ref.classFeature) || "");
 		const found = bySubclass ? getSubclassFeature(this.idx, uid) : getClassFeature(this.idx, uid);
 		if (!found || found.isClassFeatureVariant) return null;
-		if (parent.classKey && Number(uid.split("|")[bySubclass ? 5 : 3]) > (this.classLevels.get(parent.classKey) || 0)) return null;
+		if (parent.classKey && Number(uid.split("|")[bySubclass ? 5 : 3]) > this.classes.levelOf(parent.classKey)) return null;
 		if (lc(found.source) !== lc(parent.source) && !this.rules.allowsSource(found.source)) return null;
 		return this.features.some(f => !f.nested && lc(f.name) === lc(found.name) && lc(f.source) === lc(found.source)) ? null : found;
 	}
@@ -295,41 +283,13 @@ export class Evaluation {
 		const grants = own ? text.again : text.first;
 		const ent = own ? grants : {...grants, ...of};
 		if (pick === 1) this.addFeature(of, origin, extra);
-		this.applyAdditionalSpells(ent.additionalSpells, idPrefix, origin, {entries: of.entries});
-		if (grants.listSpell && !of.additionalSpells) this.chooseListSpell(grants.listSpell, entKey(of.name, of.source), idPrefix, origin);
+		this.spells.add(ent.additionalSpells, idPrefix, origin, {entries: of.entries});
+		if (grants.listSpell && !of.additionalSpells) this.spells.addFromClassList(grants.listSpell, entKey(of.name, of.source), idPrefix, origin);
 		if (!own) this.applyAbility(of.ability, idPrefix, origin);
 		this.applyGrants(ent, idPrefix, origin);
 		for (const mode of grants.speeds || []) if (typeof this.speed[mode] !== "number") this.speed[mode] = "walk";
 		if (grants.rules || grants.armorClass || grants.unarmed) this.textEffects.push({name: of.name, rules: grants.rules || [], armorClass: grants.armorClass || null, unarmed: grants.unarmed || null});
 		if (!own) this.openFromOption(of, pickId(entKey(of.name, of.source), pick), idPrefix, origin);
-	}
-
-	/**
-	 * A spell from the list of any class. The list sets the spellcasting ability, so the player decides only for a spell
-	 * that stands on lists with different abilities. `feature` is the key of the entry. A further pick of it takes
-	 * another cantrip, or a level 1 spell from the list of a cantrip that the player already has through it.
-	 */
-	chooseListSpell ({levels}, feature, idPrefix, origin) {
-		const classesOf = sp => [...new Set([...(sp?._classes || []), ...(sp?._classVariants || [])].map(k => k.split("|")[0]))];
-		const before = this.listSpells.get(feature) || [];
-		this.listSpells.set(feature, before);
-		const lists = new Set(before.filter(sp => sp.level === 0).flatMap(classesOf));
-		const options = this.spellChoiceOptions(`level=${levels}`).filter(o => {
-			const sp = this.idx.spells.get(o.value);
-			return !before.includes(sp) && (sp.level === 0 || classesOf(sp).some(c => lists.has(c)));
-		});
-		const picked = this.decisions.choose({id: `${idPrefix}:spells:known:_:0`, type: "pick", kind: "spell", count: 1, params: {count: 1}, labelKey: "choice.spell", origin, options});
-		const sp = this.idx.spells.get(picked?.[0]);
-		if (!sp) return;
-		before.push(sp);
-		const classes = classesOf(sp);
-		const known = [...new Set(classes.map(c => LIST_ABILITY.get(c)).filter(Boolean))];
-		const abilities = known.length ? ["int", "wis", "cha"].filter(a => known.includes(a)) : ["int", "wis", "cha"];
-		const ability = abilities.length === 1 ? abilities[0] : this.decisions.choose({id: `${idPrefix}:spells:ability`, type: "pick", count: 1, params: {count: 1}, labelKey: "choice.spellAbility", withSpell: true, spells: [sp.name], origin, options: abilities.map(a => ({value: a, label: a.toUpperCase()}))})?.[0] || null;
-		const grant = {key: entKey(sp.name, sp.source), name: sp.name, source: sp.source, ability, origin, minLevel: "_"};
-		if (sp.level === 0) this.spellGrants.push({...grant, kind: "known", slots: false});
-		// One free use for each long rest. A character of a class with this spell also casts it with spell slots.
-		else this.spellGrants.push({...grant, kind: "innate", uses: {per: "long", count: 1}, slots: (this.char.levels || []).some(l => classes.includes(String(l.class).split("|")[0]))});
 	}
 
 	/** A resistance that a feature gives only for a time is not on the sheet all the time. The notes name it. */
@@ -398,10 +358,10 @@ export class Evaluation {
 	 */
 	anyFeatCategories (charLevel) {
 		const categories = [...(charLevel >= 19 ? ["EB"] : []), "G", "O"];
-		for (const ck of this.classOrder) {
+		for (const ck of this.classes.keys) {
 			const cls = this.idx.classes.get(ck);
 			for (const fp of cls?.featProgression || []) {
-				if (progressionAt(fp.progression, this.classLevels.get(ck) || 0) <= 0 || !Array.isArray(fp.category)) continue;
+				if (progressionAt(fp.progression, this.classes.levelOf(ck)) <= 0 || !Array.isArray(fp.category)) continue;
 				for (const cat of fp.category) if (/^FS/.test(cat) && !categories.includes(cat)) categories.push(cat);
 			}
 		}
@@ -743,230 +703,6 @@ export class Evaluation {
 		return key;
 	}
 
-	/**
-	 * The spellcasting ability of the class that gives a spell: through a class, a subclass or one of their
-	 * optional features (such as invocations). null for every other origin.
-	 */
-	classSpellAbility (origin) {
-		const owner = origin?.type === "optionalfeature" ? origin.from : origin;
-		if (owner?.type !== "class" && owner?.type !== "subclass") return null;
-		const cls = this.idx.classes.get(owner.classKey);
-		const ability = cls?.spellcastingAbility || this.subclassByClass.get(owner.classKey)?.sc?.spellcastingAbility;
-		return ABILITIES.includes(ability) ? ability : null;
-	}
-
-	/** The alternatives of `additionalSpells`. One without a name says which spells it gives. */
-	spellBlockOptions (arr) {
-		const labels = arr.map(b => String(b?.name || "") || spellBlockLabel(b, ref => this.findSpell(ref).name));
-		// Two blocks can differ in more than the label says.
-		return labels.map((label, value) => ({value, label: !label ? `Option ${value + 1}` : labels.indexOf(label) !== labels.lastIndexOf(label) ? `${label} (${value + 1})` : label}));
-	}
-
-	/**
-	 * additionalSpells: array of alternative blocks. levelBase: "character" | class level getter
-	 * `entries` is the text of the origin. It can allow spell slots for a spell with a free use.
-	 */
-	applyAdditionalSpells (arr, idPrefix, origin, {currentLevel, inheritAbility, alwaysPreparedClass, countsAgainstKnown = false, entries = null} = {}) {
-		if (!Array.isArray(arr) || !arr.length) return;
-		const withSlots = allowsSlots(entries);
-		let block = arr[0];
-		if (arr.length > 1) {
-			const i = this.decisions.choose({id: `${idPrefix}:spells:alt`, type: "alt", labelKey: "choice.spellOption", origin, options: this.spellBlockOptions(arr)});
-			if (i == null) return;
-			block = arr[i];
-		}
-		let ability = null;
-		const firstGrant = this.spellGrants.length;
-		const abilityId = `${idPrefix}:spells:ability`;
-		if (typeof block.ability === "string" && block.ability !== "inherit") ability = block.ability;
-		else if (block.ability === "inherit") ability = inheritAbility || null;
-		else if (block.ability?.choose) {
-			const v = this.decisions.choose({id: abilityId, type: "pick", count: 1, params: {count: 1}, labelKey: "choice.spellAbility", origin, options: block.ability.choose.map(a => ({value: a, label: a.toUpperCase()}))});
-			ability = v?.[0] || null;
-		}
-		if (!ABILITIES.includes(ability)) ability = null;
-		// Most class and subclass data names no ability (or "inherit"): then the spells use the spellcasting ability of the class.
-		if (!ability && (block.ability == null || block.ability === "inherit")) ability = this.classSpellAbility(origin);
-		const lvl = currentLevel ?? this.totalLevel;
-		const counted = countsAgainstKnown && alwaysPreparedClass;
-		const slotLevel = alwaysPreparedClass ? slotLevelOf(this.classOf(alwaysPreparedClass)) : null;
-		const handleList = (list, kind, lvlKey, uses) => {
-			const limited = kind === "innate" && Boolean(uses?.per) && uses.per !== "resource";
-			const slots = withSlots && limited;
-			// "1e" gives one use for each spell. With "1", all spells of the list share the use.
-			const useList = limited && !uses.each ? `${idPrefix}:${lvlKey}:${uses.per}:${uses.by || uses.count}` : null;
-			// A list without class levels: a class has a spell only when its slots reach the level of the spell.
-			const inReach = level => !lvlKey.startsWith("_") || !["known", "prepared"].includes(kind) || slotLevel === null || !(level > slotLevel);
-			(Array.isArray(list) ? list : []).forEach((sp, i) => {
-				if (typeof sp === "string") {
-					const {ent, key, name, source} = this.findSpell(sp);
-					if (!inReach(ent?.level)) return;
-					if (!ent && kind !== "expanded") this.missingSpell({key, name, source, origin, usage: grantUsage({kind, uses})});
-					this.spellGrants.push({key, name, source, kind, uses, useList, slots, ability, origin, minLevel: lvlKey, alwaysPreparedClass, cantrip: sp.includes("#c")});
-					if (counted && kind === "known") this.reserveKnown(alwaysPreparedClass, 1);
-				} else if (sp?.choose != null) {
-					// A choice is a filter as text, or a fixed list: {from: [names], count}. Any other form offers nothing,
-					// because a filter that the app cannot read would offer every spell.
-					const filter = typeof sp.choose === "string" ? sp.choose : null;
-					const from = Array.isArray(sp.choose.from) ? sp.choose.from : null;
-					if (filter === null && !from) return;
-					const count = sp.count || sp.choose.count || 1;
-					// Ritual Caster: the spells can only be cast as rituals, so they have no daily uses.
-					const ritualOnly = filter !== null && /components & miscellaneous=[^|]*ritual/i.test(filter);
-					const options = (from ? this.fixedListOptions(from) : this.spellChoiceOptions(filter)).filter(o => inReach(this.idx.spells.get(o.value)?.level));
-					const v = this.decisions.choose({id: `${idPrefix}:spells:${kind}:${lvlKey}:${i}`, type: "pick", kind: "spell", count, params: {count}, labelKey: "choice.spell", origin, options});
-					for (const key of v || []) {
-						const s = this.idx.spells.get(key);
-						if (s) this.spellGrants.push({key, name: s.name, source: s.source, kind, uses: ritualOnly ? {ritual: true} : uses, useList, slots: slots && !ritualOnly, ability, origin, minLevel: lvlKey, alwaysPreparedClass});
-					}
-					if (counted && kind === "known") this.reserveKnown(alwaysPreparedClass, count);
-				} else if (sp?.all != null) {
-					// Every spell matching the filter (e.g. Divine Soul: all cleric spells join the sorcerer list).
-					for (const o of this.spellChoiceOptions(String(sp.all))) if (inReach(this.idx.spells.get(o.value)?.level)) this.spellGrants.push({key: o.value, name: o.label, source: o.source, kind, uses, useList, ability, origin, minLevel: lvlKey, alwaysPreparedClass, viaAll: true});
-				}
-			});
-		};
-		// "s1".."s9" keys are spell levels: the spells come when the class has slots of this level. `spellOptions` limits
-		// the expanded lists, because a spell scroll needs the whole list.
-		const levelOk = (k, kind) => k === "_" || (/^s\d$/.test(k) ? kind === "expanded" || slotLevel === null || Number(k.slice(1)) <= slotLevel : Number(k) <= lvl);
-		for (const kind of ["known", "prepared", "expanded"]) {
-			const byLevel = block[kind];
-			if (!byLevel) continue;
-			for (const [k, list] of Object.entries(byLevel)) {
-				if (!levelOk(k, kind)) continue;
-				if (Array.isArray(list)) handleList(list, kind, k);
-				else if (list && typeof list === "object") {
-					for (const [sub, sublist] of Object.entries(list)) handleList(sublist, kind, `${k}${sub === "_" ? "" : `-${sub}`}`);
-				}
-			}
-		}
-		if (block.innate) {
-			for (const [k, byFreq] of Object.entries(block.innate)) {
-				if (!levelOk(k, "innate")) continue;
-				if (Array.isArray(byFreq)) {
-					handleList(byFreq, "innate", k, {will: true});
-					continue;
-				}
-				for (const [freq, val] of Object.entries(byFreq || {})) {
-					if (freq === "will" || freq === "ritual") handleList(val, "innate", k, {[freq]: true});
-					else if (val && typeof val === "object") {
-						// "resource": the spell costs points of a class resource (ki, focus) instead of daily uses.
-						for (const [n, list] of Object.entries(val)) handleList(list, "innate", k, {per: freq, ...useCount(n), each: String(n).endsWith("e"), resourceName: freq === "resource" ? String(block.resourceName || "").slice(0, 40) || null : undefined});
-					}
-				}
-			}
-		}
-		// The question for the ability names the spells that it is for.
-		const asked = this.decisions.choices.find(c => c.id === abilityId);
-		if (asked) asked.spells = [...new Set(this.spellGrants.slice(firstGrant).filter(g => !g.viaAll).map(g => g.name))];
-	}
-
-	/** A class of the character: {key, level, cls, subclass}, with the entries of the data. */
-	classOf (ck) {
-		return {key: ck, level: this.classLevels.get(ck) || 0, cls: this.idx.classes.get(ck), subclass: this.subclassByClass.get(ck)?.sc};
-	}
-
-	/**
-	 * Spells matching a 5etools filter such as "level=0|class=Wizard", "level=1|school=E;D",
-	 * "source=EGW;!XGE" or "level=1|components & miscellaneous=ritual". An empty filter matches every spell.
-	 */
-	spellChoiceOptions (filterStr) {
-		const filter = readFilter(filterStr);
-		const [levels, schools, classes] = ["level", "school", "class"].map(k => filter.get(k));
-		const sources = filter.get("source") || [];
-		const srcYes = sources.filter(x => !x.startsWith("!"));
-		const srcNo = sources.filter(x => x.startsWith("!")).map(x => x.slice(1));
-		const misc = filter.get("components & miscellaneous") || [];
-		const out = [];
-		for (const sp of this.idx.spells.values()) {
-			if (!this.rules.allowsSource(sp.source)) continue;
-			if (!this.spellFits(sp)) continue;
-			if (levels && !levels.includes(String(sp.level))) continue;
-			if (schools && !schools.includes(lc(sp.school))) continue;
-			if (srcYes.length && !srcYes.includes(lc(sp.source))) continue;
-			if (srcNo.includes(lc(sp.source))) continue;
-			if (misc.includes("ritual") && !sp.meta?.ritual) continue;
-			if (misc.includes("concentration") && !(sp.duration || []).some(d => d?.concentration)) continue;
-			if (classes) {
-				const keys = (sp._classes || []).concat(sp._classVariants || []);
-				const coreSrc = this.ruleset === "2024" ? "xphb" : "phb";
-				const ok = classes.some(c => (this.idx.classes.has(`${c}|${coreSrc}`) ? keys.includes(`${c}|${coreSrc}`) : keys.some(k => k.startsWith(`${c}|`))));
-				if (!ok) continue;
-			}
-			out.push({value: entKey(sp.name, sp.source), label: sp.name, source: sp.source, entity: {kind: "spell", key: entKey(sp.name, sp.source)}});
-		}
-		return out.sort((a, b) => a.label.localeCompare(b.label));
-	}
-
-	/**
-	 * The spells of a fixed list, each as "name" or "name|source", with an optional "#c" for a cantrip. A name without
-	 * a source means the core book of the ruleset. Where the data has no spell under that key, as for a homebrew list
-	 * that names a spell of another book without it, the name alone counts.
-	 */
-	fixedListOptions (from) {
-		const core = this.ruleset === "2024" ? "XPHB" : "PHB";
-		const found = new Map();
-		for (const uid of from.slice(0, MAX_LISTED_SPELLS)) {
-			if (typeof uid !== "string") continue;
-			const {name, key} = parseUid(uid, core);
-			const exact = this.idx.spells.get(key);
-			const sp = exact && this.rules.allowsSource(exact.source) ? exact : this.spellByName(name);
-			if (sp) found.set(entKey(sp.name, sp.source), sp);
-		}
-		return [...found].map(([key, sp]) => ({value: key, label: sp.name, source: sp.source, entity: {kind: "spell", key}})).sort((a, b) => a.label.localeCompare(b.label));
-	}
-
-	/**
-	 * The spell that a reference means: "name", "name|source" or with a "#c" for a cantrip. A name without a source
-	 * means the core book of the ruleset. Homebrew often names the wrong book, or a book that this server does not
-	 * have. Then the name alone counts. `ent` is null when the data has no such spell. The name is good to show then.
-	 */
-	findSpell (ref) {
-		const uid = parseUid(ref, this.ruleset === "2024" ? "XPHB" : "PHB");
-		const ent = this.idx.spells.get(uid.key) || this.spellByName(uid.name);
-		return ent ? {ent, key: entKey(ent.name, ent.source), name: ent.name, source: ent.source} : {ent: null, key: uid.key, name: displayName(uid.name), source: uid.source.toUpperCase()};
-	}
-
-	/** A spell that the character has by the rules, but that the data does not have. The sheet and the notes name it. */
-	missingSpell ({key, name, source, origin, usage}) {
-		const known = this.idx.sourceById.get(lc(source));
-		const from = {type: origin?.type || "", name: origin?.name || ""};
-		const row = this.missingSpells.get(`${key}|${from.name}`);
-		if (row) {
-			if (!row.usage.some(u => JSON.stringify(u) === JSON.stringify(usage))) row.usage.push(usage);
-			return;
-		}
-		const blocked = Boolean(known?.blocked);
-		this.missingSpells.set(`${key}|${from.name}`, {key, name, source: known?.id || source, blocked, from, usage: [usage]});
-		this.notes.add(blocked ? "warn.blockedSpell" : "warn.unknownSpell", {spell: name, source: known?.id || source, from: from.name});
-	}
-
-	/**
-	 * The spell that a name means when the data does not have it in the named book, or null. The
-	 * spell that replaced it (`reprintedAs`) comes first, then a spell with the same name.
-	 */
-	spellByName (name) {
-		const wanted = plainName(name);
-		const usable = sp => Boolean(sp) && this.rules.allowsSource(sp.source) && this.spellFits(sp);
-		const named = [...this.idx.spells.values()].filter(sp => plainName(sp.name) === wanted);
-		for (const sp of named) {
-			for (const ref of Array.isArray(sp.reprintedAs) ? sp.reprintedAs : []) {
-				const next = this.idx.spells.get(parseUid(typeof ref === "string" ? ref : ref?.uid || "").key);
-				if (usable(next)) return next;
-			}
-		}
-		return named.find(usable) || null;
-	}
-
-	spellFits (sp) {
-		return spellFitsRuleset(this.idx, sp, this.ruleset);
-	}
-
-	reserveKnown (ck, n) {
-		this.knownReserved = this.knownReserved || new Map();
-		this.knownReserved.set(ck, (this.knownReserved.get(ck) || 0) + n);
-	}
-
 	// ---------------------------------------------------------------------------------------------
 	// Species
 
@@ -1036,7 +772,7 @@ export class Evaluation {
 		this.notes.addChecked(race);
 		this.applyGrants(race, P, origin);
 		this.applyFeatGrants(race.feats, P, origin, 1);
-		this.applyAdditionalSpells(race.additionalSpells, P, origin, {currentLevel: this.rules.level, entries: race.entries});
+		this.spells.add(race.additionalSpells, P, origin, {level: this.rules.level, entries: race.entries});
 
 		const traits = speciesTraits(race, this.idx);
 		if (traits) this.processSpeciesTraits(race, traits, origin);
@@ -1166,7 +902,7 @@ export class Evaluation {
 				if (ent?.data?.isFeature || (ent?.name && /^feature/i.test(ent.name))) this.features.push({name: ent.name.replace(/^Feature:\s*/i, ""), source: src.source, origin, entries: ent.entries || []});
 			}
 		}
-		this.applyAdditionalSpells(bg.additionalSpells, P, origin, {currentLevel: this.rules.level, entries: bg.entries});
+		this.spells.add(bg.additionalSpells, P, origin, {level: this.rules.level, entries: bg.entries});
 		if (!bg._custom) {
 			for (const ent of bg.entries || []) {
 				if (ent?.name && /^feature/i.test(ent.name)) this.features.push({name: ent.name.replace(/^Feature:\s*/i, ""), source: bg.source, origin, entries: ent.entries || []});
@@ -1180,7 +916,6 @@ export class Evaluation {
 	processLevels () {
 		const levels = Array.isArray(this.char.levels) ? this.char.levels : [];
 		if (!levels.length) this.decisions.addOpen("class");
-		const counters = new Map();
 		levels.forEach((L, i) => {
 			const n = i + 1;
 			const cls = this.idx.classes.get(lc(L?.class));
@@ -1189,10 +924,7 @@ export class Evaluation {
 				return;
 			}
 			const ck = classKey(cls);
-			const cl = (counters.get(ck) || 0) + 1;
-			counters.set(ck, cl);
-			this.classLevels.set(ck, cl);
-			if (!this.classOrder.includes(ck)) this.classOrder.push(ck);
+			const cl = this.classes.advance(cls);
 			const origin = {type: "class", name: cls.name, level: cl, charLevel: n, classKey: ck};
 			const P = `L${n}`;
 
@@ -1295,7 +1027,7 @@ export class Evaluation {
 			// Evaluated later once ability scores are known. Both the new class and the class the
 			// character already has must meet their requirements (PHB, multiclassing).
 			this.multiclassChecks = this.multiclassChecks || [];
-			const first = this.idx.classes.get(this.classOrder[0]);
+			const first = this.idx.classes.get(this.classes.keys[0]);
 			for (const each of first && first !== cls ? [first, cls] : [cls]) {
 				const requirement = multiclassRequirement(each);
 				if (requirement && !this.multiclassChecks.some(x => x.cls === each)) this.multiclassChecks.push({cls: each, requirement});
@@ -1359,6 +1091,7 @@ export class Evaluation {
 		this.decisions.choices.push({id: `subclass:${ck}`, type: "entity", kind: "subclass", labelKey: "choice.subclass", params: {cls: cls.name, title: cls.subclassTitle || "Subclass"}, origin, options, value: valid ? stored : null, missing: !valid, level: n, storage: "subclasses"});
 		if (!valid) return;
 		const sc = this.idx.subclasses.get(stored);
+		this.classes.subclasses.set(ck, sc);
 		this.subclassByClass.set(ck, {sc, firstLevel, given: new Set(), nested: new Map(), later: []});
 		this.notes.addChecked(sc);
 	}
@@ -1489,14 +1222,14 @@ export class Evaluation {
 	/** Called after all levels: subclass-wide data that depends on class level. */
 	processSubclassExtras () {
 		// Class-level spell grants (Hunter's Mark, Divine Smite, Magical Secrets, ...).
-		for (const ck of this.classOrder) {
+		for (const ck of this.classes.keys) {
 			const cls = this.idx.classes.get(ck);
-			if (cls?.additionalSpells) this.applyAdditionalSpells(cls.additionalSpells, `cls:${slug(ck)}`, {type: "class", name: cls.name, classKey: ck}, {currentLevel: this.classLevels.get(ck) || 0, alwaysPreparedClass: ck, inheritAbility: cls.spellcastingAbility, countsAgainstKnown: true});
+			if (cls?.additionalSpells) this.spells.add(cls.additionalSpells, `cls:${slug(ck)}`, {type: "class", name: cls.name, classKey: ck}, {level: this.classes.levelOf(ck), classKey: ck, inherited: cls.spellcastingAbility, countsAsKnown: true});
 		}
 		// Proficiencies that subclasses grant only in their text.
 		for (const [ck, {sc}] of this.subclassByClass) {
 			const clsName = lc(this.idx.classes.get(ck)?.name);
-			const cl = this.classLevels.get(ck) || 0;
+			const cl = this.classes.levelOf(ck);
 			for (const rule of FEATURE_PROFICIENCIES) {
 				if (!rule.subclass || rule.cls !== clsName || (rule.ruleset && rule.ruleset !== this.ruleset) || cl < (rule.level || 1)) continue;
 				if (lc(rule.subclass) !== lc(sc.name) && lc(rule.subclass) !== lc(sc.shortName)) continue;
@@ -1504,7 +1237,7 @@ export class Evaluation {
 			}
 		}
 		for (const [ck, {sc, firstLevel, given}] of this.subclassByClass) {
-			const cl = this.classLevels.get(ck) || 0;
+			const cl = this.classes.levelOf(ck);
 			const cls = this.idx.classes.get(ck);
 			// The character had no subclass at these levels, so the player decides what to do with the feature.
 			for (const ref of sc.subclassFeatures || []) {
@@ -1513,7 +1246,7 @@ export class Evaluation {
 				if (f && !given.has(f)) this.notes.addData(f.name, "early", "subclassFeatures", level);
 			}
 			for (const op of sc.optionalfeatureProgression || []) this.registerOptPool(op, `${ck}|sub`, cl, {type: "subclass", name: sc.name, classKey: ck});
-			if (sc.additionalSpells) this.applyAdditionalSpells(sc.additionalSpells, `sub:${slug(sc.shortName)}`, {type: "subclass", name: sc.name, classKey: ck}, {currentLevel: cl, alwaysPreparedClass: ck, inheritAbility: cls?.spellcastingAbility});
+			if (sc.additionalSpells) this.spells.add(sc.additionalSpells, `sub:${slug(sc.shortName)}`, {type: "subclass", name: sc.name, classKey: ck}, {level: cl, classKey: ck, inherited: cls?.spellcastingAbility});
 		}
 	}
 
@@ -1557,7 +1290,7 @@ export class Evaluation {
 			if (resilient && chosenAbility) this.prof.saves.add(chosenAbility);
 			this.applyGrants(feat, P, origin, {saves: !resilient});
 			this.chooseProgressionFeats(feat, P, origin, q.level, progression => progressionAt(progression, this.rules.level));
-			this.applyAdditionalSpells(feat.additionalSpells, P, origin, {inheritAbility: chosenAbility, entries: feat.entries});
+			this.spells.add(feat.additionalSpells, P, origin, {inherited: chosenAbility, entries: feat.entries});
 			for (const op of feat.optionalfeatureProgression || []) this.registerOptPool(op, `feat|${slug(q.originId)}`, this.rules.level, origin);
 			if (lc(feat.name) === "weapon master" && this.ruleset === "2024") this.featMasteries += 1;
 			if (feat.prerequisite) this.checkFeatPrereq(feat, q);
@@ -1730,8 +1463,7 @@ export class Evaluation {
 	computeAbilities () {
 		this.scores = this.scoresWith(this.abilityParts);
 		this.mod = Object.fromEntries(this.abilities.map(ab => [ab, abilityMod(this.scores[ab])]));
-		// The grants come before the scores, so their numbers of uses can wait for them.
-		for (const g of this.spellGrants) if (g.uses?.by) g.uses = {...g.uses, count: Math.max(1, (g.uses.by === "pb" ? this.pb : this.mod[g.uses.by]) || 0)};
+		this.spells.setUses(this);
 	}
 
 	/** The ability scores with these increases. `lasting` leaves out what can end: the items and the active effects. `items` keeps the items. */
@@ -1899,7 +1631,7 @@ export class Evaluation {
 		const curated = new Set(this.effects.filter(e => e.rule.speed && e.named.origin === "class").map(e => lc(e.named.name)));
 		for (const {name, rules, classKey: ck} of this.textEffects) {
 			// A speed that curated.js or the class table has already does not count again.
-			if (ck && (curated.has(lc(name)) || (/^unarmored movement/i.test(name) && unarmoredMovement(this.idx.classes.get(ck), this.classLevels.get(ck))))) continue;
+			if (ck && (curated.has(lc(name)) || (/^unarmored movement/i.test(name) && unarmoredMovement(this.idx.classes.get(ck), this.classes.levelOf(ck))))) continue;
 			for (const rule of rules) this.effects.push({rule, named: {name, origin: ck ? "class" : "optionalfeature", cls: null, classKey: ck || null}});
 		}
 	}
@@ -1932,7 +1664,7 @@ export class Evaluation {
 		const exhaustion = clampInt(char.state?.exhaustion, 0, 10, 0);
 		return {
 			char, idx, ruleset, variants: this.variants,
-			totalLevel: this.totalLevel, pb: this.pb, classes: this.classOrder.map(ck => this.classOf(ck)),
+			totalLevel: this.totalLevel, pb: this.pb, classes: this.classes.keys.map(ck => this.classes.of(ck)),
 			species: this.species, background: this.background, size: this.size, hpLevelRolls: this.hpLevelRolls,
 			abilities: this.abilities, scores: this.scores, mod: this.mod,
 			skills: this.skills, prof: this.prof, mastery: this.mastery,
@@ -1941,12 +1673,12 @@ export class Evaluation {
 			baseSpeed: this.speed, textSpeeds: this.textSpeeds,
 			senses: this.senses, resist: this.resist, immune: this.immune, conditionImmune: this.conditionImmune,
 			inventory: this.inventory, attunedCount: this.attunedCount, itemSpells: this.itemSpells,
-			spellGrants: this.spellGrants, knownReserved: this.knownReserved || new Map(),
+			spellGrants: this.spells.list, knownReserved: this.spells.reserved,
 			exhaustion, d20Penalty: 0 - exhaustionLoss(ruleset, exhaustion).d20,
 			conditionRules: this.conditionRules, activeEffects: this.activeEffects, spellEffects: this.spellEffects,
 			modifier: target => sum(this.customMods(target)),
-			isUsableSpell: spell => this.rules.allowsSource(spell.source) && this.spellFits(spell),
-			findSpell: ref => this.findSpell(ref),
+			isUsableSpell: this.rules.allowsSpell,
+			findSpell: ref => findSpell(this.rules, ref),
 		};
 	}
 
@@ -1956,10 +1688,7 @@ export class Evaluation {
 			choose: def => this.decisions.choose(def),
 			addPool: def => this.decisions.addPool(def),
 			warn: (key, params) => this.notes.add(key, params),
-			noteMissing: spells => {
-				for (const spell of spells) this.missingSpell(spell);
-				return [...this.missingSpells.values()];
-			},
+			noteMissing: spells => this.spells.addMissing(spells),
 		});
 	}
 }

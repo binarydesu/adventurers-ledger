@@ -89,6 +89,10 @@ export class DecisionList {
 		this.choices.push({id, type: id, labelKey, origin: {type: id}, missing: true, value: null});
 	}
 
+	find (id) {
+		return this.choices.find(c => c.id === id) || null;
+	}
+
 	/** A Choice that has its Answer already. null for an open one and for one that does not exist. */
 	answered (id) {
 		return this.choices.find(c => c.id === id && !c.missing) || null;
