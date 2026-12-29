@@ -23,7 +23,7 @@ the other layers.
 - `compendium.js` merges all files into one normalized bundle for the client. It adds source metadata,
   edition markers (2014 or 2024) and a monster index for the initiative tracker.
 - `shared/engine/data-check.js` checks every entry at the end of the build, before the engine reads it. It has one
-  table with the form of each field. A value with a clear meaning is repaired. A value that the engine cannot read
+  table with the form of each field (`data-check/fields.js`). A value with a clear meaning is repaired. A value that the engine cannot read
   is taken out, and the entry keeps a note in `_check`. The build returns a report for the 5etools data and for each
   homebrew file. If 5etools adds a field or changes a form, add it to this table. `npm run test:realdata` fails
   until the table knows it.

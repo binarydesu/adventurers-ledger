@@ -136,7 +136,7 @@ Increase `SCHEMA_VERSION` and use `migrate` only when an existing field changes 
 
 1. For a new file, add it to `STATIC_FILES` in `server/data/loader.js`, and read it in `server/data/compendium.js`.
 2. For a field that the app removes until now, take it out of `STRIP_PROPS` in `compendium.js`.
-3. Add the form of the field to the table in `shared/engine/data-check.js`.
+3. Add the form of the field to the table in `shared/engine/data-check/fields.js`.
 4. Add an example with invented content to the test data.
 
 ## When something outside changes
@@ -145,7 +145,7 @@ The app depends on things that others change. These are the usual reasons for a 
 
 | What changes | What you see | What to do |
 |---|---|---|
-| 5etools adds or changes a field | "Data check of the 5etools data" on the **Admin** page lists it. `npm run test:realdata` names the field. | Add it to `data-check.js`. If it matters for a character, read it in the engine. |
+| 5etools adds or changes a field | "Data check of the 5etools data" on the **Admin** page lists it. `npm run test:realdata` names the field. | Add it to `data-check/fields.js`. If it matters for a character, read it in the engine. |
 | 5etools changes the format of a value | A line above each page names the values that the app does not find, such as spell slots | Read the new format in the engine. `shared/engine/core-values.js` has the list of these values. |
 | 5etools renames a file or a list | "far fewer entries than before", or a failed build. The server keeps the old data. | Change `loader.js` and `compendium.js`. |
 | 5etools renames a feature | A bonus or a counter is missing | Change the name in `curated.js`. |
