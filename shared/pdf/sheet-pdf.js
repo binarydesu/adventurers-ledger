@@ -10,6 +10,7 @@ import {abilitiesOf} from "../engine/more-abilities.js";
 import {sheetSpells} from "../engine/spell-list.js";
 import {spellDuration, spellRange} from "../spell-text.js";
 import {HIGH_LEVEL, pointCost} from "../engine/spell-points.js";
+import {extraDamageText} from "../engine/item-rules.js";
 
 export const SHEET_LIMITS = {pages: 12, features: 120, spells: 160, inventory: 150, featureChars: 320, detailChars: 2500, nameChars: 80};
 
@@ -208,7 +209,7 @@ export function buildSheetPdf ({char, result, idx, t, paper = "a4"}) {
 	heading(right, t("sheet.attacks"));
 	for (const a of list(s.attacks).slice(0, 14)) {
 		if (!ensure(right, 24)) break;
-		const dmg = `${cut(a.damage, 30)} ${cut(DMG_TYPE_CODES[a.damageType] || a.damageType, 20)}${a.versatile ? ` / ${cut(a.versatile, 20)}` : ""}${a.thrownDamage ? ` / ${cut(a.thrownDamage, 20)} ${t("sheet.thrown")}` : ""}`.trim();
+		const dmg = `${cut(a.damage, 30)} ${cut(DMG_TYPE_CODES[a.damageType] || a.damageType, 20)}${a.versatile ? ` / ${cut(a.versatile, 20)}` : ""}${a.thrownDamage ? ` / ${cut(a.thrownDamage, 20)} ${t("sheet.thrown")}` : ""}${extraDamageText(a)}`.trim();
 		right.y += 11;
 		doc.text(right.left, right.y, cut(a.name, 40), {font: "bold", size: 9, color: INK});
 		doc.text(right.left + right.width * 0.42, right.y, mod(a.toHitDice ?? a.toHit), {font: "bold", size: 9, color: INK});

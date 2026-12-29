@@ -10,6 +10,7 @@ import {CastDialog, useCast} from "./CastDialog.jsx";
 import {RollBonus} from "../RollBonus.jsx";
 import {DrinkButton} from "./Consumables.jsx";
 import {damageType} from "../../lib/format.js";
+import {ExtraDamage} from "./ActionRows.jsx";
 import {displayName} from "@shared/util.js";
 import {FAVORITE_KINDS, FAVORITE_RE, MAX_FAVORITES, favoriteId, favoriteRows, favoritesOf, toggleFavorite} from "@shared/engine/favorites.js";
 import {spellBoxes} from "@shared/engine/spell-list.js";
@@ -77,7 +78,7 @@ export function FavoritesPanel ({char, sheet, result, idx, attacks, rollSkill, c
 		<div className="panel__body"><ul className="list-plain">
 			{rows.attack.map(a => line("attack", a.id, a.name, <b>{a.name}</b>, <>
 				<button type="button" className="rollable" title={t("sheet.toHit")} aria-label={`${a.name}: ${t("sheet.toHit")}`} onClick={e => attacks.attack(e, a)}><RollBonus value={a.toHitDice ?? a.toHit} mods={sheet.rollMods} tags={["attack"]} /></button>
-				{a.damage ? <span><button type="button" className="rollable" title={t("sheet.damage")} aria-label={`${a.name}: ${t("sheet.damage")}`} onClick={() => attacks.damage(a, a.damage)}>{a.damage}</button> <span className="small muted">{damageType(a.damageType)}</span></span> : null}
+				{a.damage ? <span><button type="button" className="rollable" title={t("sheet.damage")} aria-label={`${a.name}: ${t("sheet.damage")}`} onClick={() => attacks.damage(a, a.damage)}>{a.damage}</button> <span className="small muted">{damageType(a.damageType)}</span><ExtraDamage a={a} damage={attacks.damage} /></span> : null}
 			</>))}
 			{rows.skill.map(s => {
 				const name = t(`skill.${s.id}`, {fallback: displayName(s.id)});

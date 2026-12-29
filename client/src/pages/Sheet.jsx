@@ -36,9 +36,10 @@ import {shoot} from "@shared/engine/consumables.js";
 import {moveEntry, removeEntries, setBagMark, canMoveEntry} from "@shared/engine/bags.js";
 import {MAX_ENTRIES, unpackEntry, unpackNew} from "@shared/engine/packs.js";
 import {editEntry, ownEntry} from "@shared/engine/own-items.js";
-import {resolveItem} from "@shared/engine/items.js";
+import {resolveItem, shownItem} from "@shared/engine/items.js";
+import {formFits} from "@shared/engine/loot-generator.js";
 import {variantKey} from "@shared/engine/data-index.js";
-import {ItemDialog} from "../components/sheet/ItemDialog.jsx";
+import {ItemDialog} from "../components/ItemDialog.jsx";
 import {BagDrag} from "../components/sheet/BagDrag.jsx";
 import {ActionsPanel} from "../components/sheet/ActionsPanel.jsx";
 import {originGroup} from "../components/sheet/ActionRows.jsx";
@@ -305,7 +306,7 @@ function InventoryTab ({char, sheet, update, change, setState, canEditState, rea
 				<div className={it.bag || handle ? "inv-item__main inv-item__main--slot" : "inv-item__main"}>
 					{handle ? <span className="inv-drag" data-drag-id={it.id} aria-hidden="true" title={t("sheet.dragItem", {name: it.name})}><Icon name="grip" size={16} /></span> : null}
 					{it.bag ? <button type="button" className="plain-btn inv-item__fold" aria-expanded={open} aria-label={t(open ? "sheet.bagClose" : "sheet.bagOpen", {name})} onClick={() => setBagOpen(it.id, !open)}>{open ? "▾" : "▸"}</button> : null}
-					<button className="rd__ref" onClick={() => setPopover({kind: "item", entity: idx.items.get(entry?.ref) || idx.baseitems.get(entry?.ref) || {name: it.name, source: it.custom ? null : it.source, entries: it.entries}})}>{name}</button>{it.custom ? null : <> <SourceBadge source={it.source} /></>}{it.dataName ? <span className="small muted inv-item__data"> {it.dataName}</span> : null}
+					<button className="rd__ref" onClick={() => setPopover({kind: "item", entity: idx.items.get(entry?.ref) || idx.baseitems.get(entry?.ref) || shownItem(resolveItem(idx, entry)) || {name: it.name, source: it.source, entries: it.entries}})}>{name}</button>{it.custom ? null : <> <SourceBadge source={it.source} /></>}{it.dataName ? <span className="small muted inv-item__data"> {it.dataName}</span> : null}
 					{!readOnly && it.packSize ? <> <button type="button" className="inv-item__mark" aria-label={t("sheet.unpackOf", {name})} title={t("sheet.unpackHelp", {n: it.packSize})} onClick={() => {
 						const next = unpackEntry(char, idx, it.id);
 						if (next) update(next);
@@ -344,7 +345,7 @@ function InventoryTab ({char, sheet, update, change, setState, canEditState, rea
 	const itemRows = useMemo(() => allItems.map(it => itemRow(it, entKey(it.name, it.source), idx)), [allItems, idx]);
 	const itemFilters = useMemo(() => itemFilterDefs(itemRows, t), [itemRows, t]);
 	const [added, setAdded] = useState(null);
-	const variants = useMemo(() => [...idx.magicvariants.values()].filter(v => !v.edition || (char.ruleset === "2024" ? v.edition === "one" : v.edition !== "one")).sort((a, b) => a.name.localeCompare(b.name)), [idx, char.ruleset]);
+	const variants = useMemo(() => [...idx.magicvariants.values()].filter(v => formFits(v, char.ruleset)).sort((a, b) => a.name.localeCompare(b.name)), [idx, char.ruleset]);
 	return <>
 		{!readOnly && !canAdd ? <p className="small muted" data-testid="add-item-off">{t("sheet.addItemOff")}</p> : null}
 		{readOnly || !canAdd ? null : <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.addItem")}</h3><span className="grow" /><button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setItemDialog({})}>{`+ ${t("sheet.ownItem")}`}</button><button type="button" className="btn btn-sm" aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? t("common.close") : `+ ${t("sheet.addItem")}`}</button></div>{adding ? <div className="panel__body">
@@ -392,7 +393,7 @@ function InventoryTab ({char, sheet, update, change, setState, canEditState, rea
 			const entry = itemDialog.entryId ? inv.find(e => e.id === itemDialog.entryId) : null;
 			if (itemDialog.entryId && !entry) return null;
 			const data = entry && !entry.custom ? resolveItem(idx, {...entry, name: undefined, weight: undefined}) : null;
-			return <ItemDialog key={itemDialog.entryId || "new"} entry={entry} data={data} canBeBag={!entry || Boolean(entry.custom || entry.bag)} onClose={() => setItemDialog(null)} onSave={fields => {
+			return <ItemDialog key={itemDialog.entryId || "new"} entry={entry} data={data} ruleset={char.ruleset} canBeBag={!entry || Boolean(entry.custom || entry.bag)} onClose={() => setItemDialog(null)} onSave={fields => {
 				const edited = entry && inv.map(e => (e.id === entry.id ? editEntry(e, fields) : e));
 				setInv(edited ? (fields.bag === (entry.bag === true) ? edited : setBagMark(edited, entry.id, fields.bag)) : [...inv, ownEntry(fields, newItemId())]);
 				if (!entry) setAdded(fields.name.trim());

@@ -13,6 +13,13 @@
 - The button "Choose actions" replaces the edit mode of the box "Actions". It opens a list with a search and check marks for all weapons, spells, features and items. A line below the actions names what is hidden.
 - In the box "Actions", the parts "Weapons", "Spells", "Features" and "Standard" of each group have a symbol and the color of the group.
 
+**Own items**
+
+- An own item can do something by the rules: a base weapon or armor, a bonus to attack and damage, extra damage such as 1d6 fire, bonuses to the armor class, saving throws, spell attacks and spell save DC, ability scores, resistances, attunement and charges. It counts while it is equipped, and attuned if it needs that. A weapon shows in the box "Actions".
+- The DM has the same dialog in the treasury and in a loot drop. The player who claims the item has all of its values at once.
+- The search for loot also finds the magic forms of common items, such as "+1 Longsword".
+- A character with the proficiency for one weapon, such as the longsword, also has it for a magic form of this weapon.
+
 **Packs**
 
 - A pack that a player claims from the treasury comes as single items, as with the starting equipment and "Add item". A pack from the equipment shop stays whole and has the button "Unpack".

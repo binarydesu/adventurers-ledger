@@ -1,4 +1,4 @@
-// Own items, which no source has, and own changes to items of the data: a name, a note and a weight. The rule
+// Own items, which no source has, with rules of their own if they do something (item-rules.js), and own changes to items of the data: a name, a note and a weight. The rule
 // values of an item of the data stay as the data has them.
 
 export const ITEM_NAME_MAX = 80;
@@ -26,10 +26,10 @@ export function parseWeightText (text) {
 }
 
 /** A new own item. */
-export function ownEntry ({name, text = "", weight = null, qty = 1, bag = false}, id) {
+export function ownEntry ({name, text = "", weight = null, qty = 1, bag = false, rules = null}, id) {
 	return {
 		id, qty, equipped: false, attuned: false, notes: null,
-		custom: {name: name.trim().slice(0, ITEM_NAME_MAX), description: text.trim() ? text.trim().slice(0, ITEM_DESCRIPTION_MAX) : null, weight: weight ?? 0},
+		custom: {name: name.trim().slice(0, ITEM_NAME_MAX), description: text.trim() ? text.trim().slice(0, ITEM_DESCRIPTION_MAX) : null, weight: weight ?? 0, ...(rules ? {rules} : {})},
 		...(bag ? {bag: true} : {}),
 	};
 }
@@ -39,11 +39,12 @@ export function ownEntry ({name, text = "", weight = null, qty = 1, bag = false}
  * data has, and the text is the note. For an own item, the text is its description and the name stays when it is
  * empty.
  */
-export function editEntry (entry, {name, text, weight}) {
+export function editEntry (entry, {name, text, weight, rules = entry.custom?.rules}) {
 	const label = String(name ?? "").trim().slice(0, ITEM_NAME_MAX);
 	const words = String(text ?? "").trim();
 	if (entry.custom) {
-		return {...entry, custom: {...entry.custom, name: label || entry.custom.name, description: words ? words.slice(0, ITEM_DESCRIPTION_MAX) : null, weight: weight ?? 0}};
+		const {rules: _, ...custom} = entry.custom;
+		return {...entry, custom: {...custom, name: label || entry.custom.name, description: words ? words.slice(0, ITEM_DESCRIPTION_MAX) : null, weight: weight ?? 0, ...(rules ? {rules} : {})}};
 	}
 	const {name: oldName, weight: oldWeight, ...rest} = entry;
 	return {...rest, notes: words ? words.slice(0, ITEM_NOTE_MAX) : null, ...(label ? {name: label} : {}), ...(weight === null || weight === undefined ? {} : {weight})};

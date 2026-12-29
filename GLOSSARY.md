@@ -80,6 +80,10 @@ _Avoid_: room, session, lobby
 The address and the secret that let a player join a **Table**.
 _Avoid_: invite code (the server edition has this for its short codes)
 
+**Own item**:
+An item that a player or the DM makes. It can have rules, and then it changes the values of the character while it is equipped.
+_Avoid_: custom item, homebrew item (homebrew is a file with data)
+
 **Loot drop**:
 Coins, items and bags that the DM prepares. Only the DM sees them until they go into the treasury.
 _Avoid_: reward, hoard

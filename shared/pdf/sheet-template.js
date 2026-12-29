@@ -12,6 +12,7 @@ import {winAnsi, wrap} from "./pdf.js";
 import {WEAPON_TEXT, pointsText} from "./sheet-pdf.js";
 import {sheetSpells} from "../engine/spell-list.js";
 import {spellDuration, spellRangeShort} from "../spell-text.js";
+import {extraDamageText} from "../engine/item-rules.js";
 
 /** The publisher's own download of the sheet. The app links to it and never loads or ships it. */
 export const OFFICIAL_SHEET_URL = "https://media.dndbeyond.com/compendium-images/free-rules/downloads/2024-character-sheet.pdf";
@@ -292,7 +293,7 @@ export function officialSheetValues ({char, result, idx, t, form}) {
 		const a = ordered[i];
 		if (!a) return;
 		const type = cut(DMG_TYPE_CODES[a.damageType] || a.damageType, 14);
-		const damage = [cut(a.damage, 20), type].filter(Boolean).join(" ") + (a.versatile ? ` / ${cut(a.versatile, 20)}` : "");
+		const damage = [cut(a.damage, 20), type].filter(Boolean).join(" ") + (a.versatile ? ` / ${cut(a.versatile, 20)}` : "") + extraDamageText(a);
 		const notes = [
 			a.range ? `${cut(a.range, 20)} ft.` : "",
 			...list(a.mastery).map(m => cut(m, 20)),

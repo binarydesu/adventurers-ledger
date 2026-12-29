@@ -4,6 +4,7 @@
 
 import {repairContainers} from "./engine/bags.js";
 import {spentCharges, withCharges, withoutCharges} from "./engine/counters.js";
+import {parseItemRules} from "./engine/item-rules.js";
 import {cleanWeight, isChanged} from "./engine/own-items.js";
 import {cleanLine, isLine, isText} from "./text-rules.js";
 
@@ -150,14 +151,21 @@ export function parseNewItem (input, id) {
 		item.variant = parseKey(input.variant);
 		item.base = parseKey(input.base);
 		if (!item.variant || !item.base) throw new TreasuryError("a magic variant needs a base item");
-	} else if (input.weight) item.weight = parseWeight(input.weight);
+	} else {
+		if (input.weight) item.weight = parseWeight(input.weight);
+		// What an own item does by the rules.
+		const rules = parseItemRules(input.rules, message => {
+			throw new TreasuryError(message);
+		});
+		if (rules) item.rules = rules;
+	}
 	// A name and a weight that the owner gave an item of the data. `renamed` says that `name` is that name.
 	if (item.key || item.variant) {
 		if (input.renamed === true) item.renamed = true;
 		if (input.ownWeight != null) item.ownWeight = parseWeight(input.ownWeight);
 	}
 	// The spent charges of an item, such as a wand.
-	if ((item.key || item.variant) && input.used) item.used = safeInt(input.used, 1, 999, "spent charges");
+	if ((item.key || item.variant || item.rules?.charges) && input.used) item.used = safeInt(input.used, 1, 999, "spent charges");
 	return item;
 }
 
@@ -221,6 +229,7 @@ export function applyItemPatch (item, input) {
 		delete next.variant;
 		delete next.base;
 		delete next.weight;
+		delete next.rules;
 		delete next.used;
 		delete next.renamed;
 		delete next.ownWeight;
@@ -263,7 +272,7 @@ export function creditCoins (charData, coins) {
 /**
  * The character with `qty` of a loot item in its inventory. Input is not changed.
  * An item with a key from the item index becomes a normal entry. It joins an entry of the same item with the same note.
- * An item without a key becomes a custom item with the note as its description.
+ * An item without a key becomes a custom item with the note as its description, and with its rules.
  * A spell scroll keeps its spell, and joins only a scroll with the same spell.
  * `bag` makes a new entry that is a bag. `container` is the id of the bag that the item goes into.
  * An item joins only an entry in the same place that is no bag.
@@ -289,7 +298,7 @@ export function creditItem (charData, item, qty, entryId, {bag = false, containe
 	if (inv.length >= TREASURY_LIMITS.inventory) throw new TreasuryError("the inventory of the character is full");
 	if (item.key) inv.push({id: entryId, ref: item.key, qty, equipped: false, attuned: false, notes: item.note, ...(item.spell ? {spell: item.spell} : {}), ...own, ...place});
 	else if (item.variant) inv.push({id: entryId, variant: item.variant, base: item.base, qty, equipped: false, attuned: false, notes: item.note, ...own, ...place});
-	else inv.push({id: entryId, custom: {name: item.name, description: item.note, ...(item.weight ? {weight: item.weight} : {})}, qty, equipped: false, attuned: false, notes: null, ...place});
+	else inv.push({id: entryId, custom: {name: item.name, description: item.note, ...(item.weight ? {weight: item.weight} : {}), ...(item.rules ? {rules: structuredClone(item.rules)} : {})}, qty, equipped: false, attuned: false, notes: null, ...place});
 	next.inventory = inv;
 	if (item.used) next.state = withCharges(next.state, entryId, item.used);
 	return next;
@@ -336,7 +345,7 @@ export function takeFromCharacter (charData, {entryId, qty}, {makeId, nameOf}) {
 		// The spent charges go along when the whole stack goes. They stay with the character otherwise.
 		const used = e !== own || qty === have ? spentCharges(charData.state, e.id) : 0;
 		const changed = {...(e.name ? {renamed: true} : {}), ...(e.weight === undefined ? {} : {ownWeight: e.weight})};
-		const what = e.ref ? {key: e.ref, spell: e.spell, used, ...changed} : e.variant ? {variant: e.variant, base: e.base, used, ...changed} : {weight: e.custom?.weight || 0};
+		const what = e.ref ? {key: e.ref, spell: e.spell, used, ...changed} : e.variant ? {variant: e.variant, base: e.base, used, ...changed} : {weight: e.custom?.weight || 0, rules: e.custom?.rules, used};
 		return {name, qty: e.qty ?? 1, note, ...what};
 	};
 	const isBag = inside.length > 0 || (own.bag === true && have === 1);

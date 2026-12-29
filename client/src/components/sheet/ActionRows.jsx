@@ -12,6 +12,7 @@ import {AmmoField} from "./Consumables.jsx";
 import {Star} from "./FavoritesPanel.jsx";
 import {criticalDice, d20Expr} from "@shared/dice.js";
 import {fmtMod} from "@shared/util.js";
+import {shownItem} from "@shared/engine/items.js";
 import {setSpent, spentUses, usesLeft} from "@shared/engine/counters.js";
 
 /** The heading under which the sheet lists a feature: its class, its subclass, "Species: Dwarf" and so on. */
@@ -73,10 +74,17 @@ function WeaponDamage ({a, attacks}) {
 		{a.damage ? <button type="button" className="rollable" title={t("sheet.damage")} onClick={() => damage(a, a.damage)}>{a.damage}</button> : "—"} <span className="small muted">{damageType(a.damageType)}</span>
 		{a.versatile ? <> / <button type="button" className="rollable" title={t("sheet.twoHanded")} onClick={() => damage(a, a.versatile, " (two-handed)")}>{a.versatile}</button></> : null}
 		{a.thrownDamage ? <> / <button type="button" className="rollable" title={t("sheet.thrown")} onClick={() => damage(a, a.thrownDamage, " (thrown)")}>{a.thrownDamage}</button> <span className="small muted">{t("sheet.thrown")}</span></> : null}
+		<ExtraDamage a={a} damage={damage} />
 		{a.offhand ? <div className="small attack-offhand" title={t("sheet.offhandHelp")}><span className="muted">{t(a.mastery.some(m => /^nick$/i.test(m)) ? "sheet.offhandNick" : "sheet.offhand")}</span> <button type="button" className="rollable" aria-label={t("sheet.offhandOf", {name: a.name})} onClick={() => damage(a, a.offhand, " (off-hand)")}>{a.offhand}</button></div> : null}
-		{critical === a.id && hasDice(a.damage) ? <div className="attack-critical" role="status">{[a.damage, a.versatile, a.thrownDamage].filter(hasDice).map((x, i) => <button key={i} type="button" className="btn btn-xs btn-primary" onClick={() => criticalDamage(a, x)}>{t("sheet.critical")} <b>{criticalDice(x)}</b></button>)}</div> : null}
+		{critical === a.id && hasDice(a.damage) ? <div className="attack-critical" role="status">{[a.damage, a.versatile, a.thrownDamage, ...(a.extra || []).map(x => x.dice)].filter(hasDice).map((x, i) => <button key={i} type="button" className="btn btn-xs btn-primary" onClick={() => criticalDamage(a, x)}>{t("sheet.critical")} <b>{criticalDice(x)}</b></button>)}</div> : null}
 		{a.duelingApplies ? <div className="small muted">{t("sheet.dueling")}</div> : null}
 	</>;
+}
+
+/** The extra damage of an own item, such as 1d6 fire. Each kind has its own roll, because it has its own type. */
+export function ExtraDamage ({a, damage}) {
+	const t = useT();
+	return (a.extra || []).map((x, i) => <span key={i}> + <button type="button" className="rollable" title={t("sheet.extraDamage")} aria-label={`${a.name}: ${x.dice} ${x.type}`} onClick={() => damage(a, x.dice, ` (${x.type})`)}>{x.dice}</button> <span className="small muted">{x.type}</span></span>);
 }
 
 /** `attacks` has the rolls of the attacks. `change` is null in a read-only view. */
@@ -84,7 +92,7 @@ export function WeaponRow ({a, sheet, features, idx, attacks, change, showEnd}) 
 	const t = useT();
 	const {setPopover} = useApp();
 	// A weapon opens its item details. The unarmed strike is no item, so it opens how its numbers add up.
-	const item = a.ref ? idx.items.get(a.ref) || idx.baseitems.get(a.ref) : null;
+	const item = a.ref ? idx.items.get(a.ref) || idx.baseitems.get(a.ref) : shownItem(a.made);
 	const feature = item || a.unarmed ? null : features.find(f => f.name === a.name);
 	const details = item ? {kind: "item", entity: item} : a.unarmed ? {kind: "feature", entity: {name: a.name, entries: unarmedLines(a, sheet, t)}} : feature ? {kind: "feature", entity: feature} : null;
 	const range = a.reach && a.range ? t("sheet.actions.reachOrRange", {reach: a.reach, range: a.range}) : t("sheet.actions.feet", {n: a.range || a.reach || 5});

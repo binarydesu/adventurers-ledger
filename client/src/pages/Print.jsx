@@ -14,6 +14,7 @@ import {sheetSpeedText} from "../lib/speed.js";
 import {downloadSheetPdf} from "../lib/pdf-download.js";
 import {OfficialSheetDialog} from "../components/sheet/OfficialSheetDialog.jsx";
 import {SpellCards} from "../components/sheet/SpellCards.jsx";
+import {extraDamageText} from "@shared/engine/item-rules.js";
 
 export function PrintPage ({id}) {
 	const t = useT();
@@ -67,7 +68,7 @@ export function PrintPage ({id}) {
 				{s.resist.length ? <p><b>{t("sheet.resistances")}:</b> {s.resist.join(", ")}</p> : null}
 				{s.immune.length || s.conditionImmune.length ? <p><b>{t("sheet.immunities")}:</b> {[...s.immune, ...s.conditionImmune].join(", ")}</p> : null}
 				<h4 className="rd__h rd__h--1">{t("sheet.attacks")}</h4>
-				<table className="rd__table"><tbody>{s.attacks.map(a => <tr key={a.id}><td>{a.name}</td><td>{fmtMod(a.toHitDice ?? a.toHit)}</td><td>{a.damage} {damageType(a.damageType)}{a.versatile ? ` / ${a.versatile}` : ""}{a.thrownDamage ? ` / ${a.thrownDamage} ${t("sheet.thrown")}` : ""}</td><td>{a.mastery.join(", ")}</td></tr>)}</tbody></table>
+				<table className="rd__table"><tbody>{s.attacks.map(a => <tr key={a.id}><td>{a.name}</td><td>{fmtMod(a.toHitDice ?? a.toHit)}</td><td>{a.damage} {damageType(a.damageType)}{a.versatile ? ` / ${a.versatile}` : ""}{a.thrownDamage ? ` / ${a.thrownDamage} ${t("sheet.thrown")}` : ""}{extraDamageText(a)}</td><td>{a.mastery.join(", ")}</td></tr>)}</tbody></table>
 				{s.resources.length ? <><h4 className="rd__h rd__h--1">{t("sheet.resources")}</h4><p>{s.resources.map(r => (r.unlimited ? `${r.name}: ${t("sheet.unlimited")}` : `${r.name}: ${"☐".repeat(Math.min(r.max, 20))}${r.max > 20 ? ` (${r.max})` : ""} (${t(`sheet.recharge.${r.recharge}`)})`)).join("; ")}</p></> : null}
 				<h4 className="rd__h rd__h--1">{t("sheet.inventory")}</h4>
 				<p>{s.inventory.length ? `${s.inventory.map(i => `${i.name}${i.qty > 1 ? ` ×${i.qty}` : ""}${i.equipped ? " (E)" : ""}${i.attuned ? " (A)" : ""}`).join(", ")}. ` : ""}{coinsText(char.currency)}</p>

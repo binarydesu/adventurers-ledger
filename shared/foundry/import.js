@@ -10,6 +10,7 @@ import {classKey} from "../engine/data-index.js";
 import {fitsRuleset, makeSourceFilter} from "../engine/sources.js";
 import {newItemId} from "../engine/equipment.js";
 import {resolveItem} from "../engine/items.js";
+import {readItemRules} from "../engine/item-rules.js";
 import {isBag, isContainerItem} from "../engine/bags.js";
 import {MAX_XP} from "../leveling.js";
 import {ABILITIES} from "../util.js";
@@ -395,7 +396,8 @@ export function importFoundryActor (raw, idx, opts = {}) {
 		}
 		const weight = Number(at(it.system, "weight", "value"));
 		const description = htmlToText(at(it.system, "description", "value"), 2000);
-		inventory.push({...entry, custom: {name: it.name.slice(0, ITEM_NAME_MAX), description: description || null, weight: Number.isFinite(weight) ? cleanWeight(Math.max(0, Math.min(9999, weight))) : 0}});
+		const rules = f.custom ? readItemRules(f.rules) : null;
+		inventory.push({...entry, custom: {name: it.name.slice(0, ITEM_NAME_MAX), description: description || null, weight: Number.isFinite(weight) ? cleanWeight(Math.max(0, Math.min(9999, weight))) : 0, ...(rules ? {rules} : {})}});
 	}
 	char.inventory = linkBags(inventory, sources, idx);
 

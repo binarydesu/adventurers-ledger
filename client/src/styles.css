@@ -570,6 +570,16 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .item-dialog__field > .small { font-weight: 400; }
 .item-dialog__row { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .item-dialog__row > .item-dialog__field { flex: 1 1 120px; }
+.item-rules { margin-top: 12px; padding: 8px 10px; border: 1px solid var(--c-border); border-radius: 4px; }
+.item-rules > summary { min-height: 24px; font-weight: 700; cursor: pointer; }
+.item-rules__numbers { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0 12px; align-items: end; }
+.item-rules__list { min-width: 0; margin: 0 0 12px; padding: 0; border: 0; }
+.item-rules__list > legend { margin: 0 0 3px; padding: 0; border: 0; font-size: inherit; font-weight: 700; }
+.item-rules__line { display: flex; gap: 6px; margin-bottom: 6px; }
+.item-rules__attune { margin-bottom: 10px; }
+.item-rules__line > input { flex: 0 1 64px; min-width: 0; }
+.item-rules__line > .plain-btn { flex: none; }
+.item-rules__line > select { flex: 1 1 60px; min-width: 0; }
 .item-dialog__check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 .item-dialog__check input { flex: none; margin: 0; }
 .save-conflicts { display: flex; gap: 8px; align-items: flex-start; }

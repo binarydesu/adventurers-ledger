@@ -45,6 +45,7 @@ All editions have the features on this page. What only one edition has is in its
 - A mark names each spell that comes from a species, a feat, a feature, a subclass or an item, and how you use it.
 - A spellbook view lists the spells that a caster could prepare after the next long rest.
 - Inventory with bags and containers, weight, coins and attunement.
+- Own items, also magic ones: a base weapon or armor, bonuses, extra damage, ability scores, resistances, attunement and charges. They count on the sheet like an item of the data.
 - Packs of the starting equipment, from "Add item" and from the treasury come as single items. A pack from the shop stays whole until the player selects "Unpack".
 - Drag and drop moves items into bags and out of them, with a mouse or a finger.
 - Each bag shows its load, and its weight limit if the data has one.
@@ -63,6 +64,7 @@ All editions have the features on this page. What only one edition has is in its
 - Shared and private notes, and a dice log. The DM can roll in secret: a switch in the dice log makes all rolls of the DM secret, and the rolls from the stat blocks of monsters are secret by default. The DM can show a secret roll to the players later.
 - Initiative tracker with typed or rolled values. The DM opens the stat block of a monster with a click on its name. Conditions of monsters are labels that open the rule, and the players see those of a visible monster. "Undo" takes back the last steps. Monsters that arrive in a later round wait where only the DM sees them. The end of a fight can become a hidden note with the rounds, the characters and the monsters.
 - A character that a player makes after an invite joins the party right away. The DM can save the characters of the players as files, for a player who has no backup.
+- Own items with rules for the treasury and the loot drops. The player who claims one has all of its values at once. The search for loot also finds magic forms such as "+1 Longsword".
 - Treasury with coins and loot. Players claim what they take, and can put own items and bags in for others.
 - A trash keeps a deleted party for 30 days, with its notes, encounters, loot and treasury. Only the DM sees it.
 - A setting for each party keeps players from adding items on their sheet.

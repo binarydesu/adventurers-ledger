@@ -1834,6 +1834,8 @@ export class Evaluation {
 				continue;
 			}
 			this.noteData(item);
+			// An own item whose base item is not in the data any more keeps its bonuses, but it is no weapon or armor.
+			if (item.rules?.base && !item._baseKey) this.warn("warn.unknownItem", {ref: item.rules.base});
 			this.inventory.push({entry, item, active: itemActive(entry, item), bag: isBag(entry, item), container: null});
 		}
 		// A reference counts only from something that is no bag to a bag. A bag changes nothing but the weight.
@@ -2085,8 +2087,9 @@ export class Evaluation {
 	isProficientWeapon (w) {
 		if (!w) return false;
 		if (w.weaponCategory && this.prof.weapons.has(lc(w.weaponCategory))) return true;
-		const name = lc(w.name);
-		if (this.prof.weaponNames.has(name) || this.prof.weaponNames.has(name.replace(/s$/, ""))) return true;
+		// A magic form or an own item has its own name, so the name of its base item counts too.
+		const names = [w.name, w._baseKey && this.idx.baseitems.get(w._baseKey)?.name].map(lc);
+		if (names.some(name => name && (this.prof.weaponNames.has(name) || this.prof.weaponNames.has(name.replace(/s$/, ""))))) return true;
 		if (w.firearm && this.prof.weapons.has("firearms")) return true;
 		return this.prof.weaponFilters.some(f => fitsWeaponFilter(w, f));
 	}
@@ -2673,6 +2676,7 @@ export class Evaluation {
 				offhand: die && lightWeapons.some(i => i.entry === entry) && (lightWeapons.length > 1 || clampInt(entry.qty, 0, 9999, 1) > 1)
 					? withMod(die, dmgBonus - (twoWeaponFighting ? 0 : Math.max(0, this.mod[ab]))) : null,
 				damageType: item.dmgType || null,
+				...(active && item.extraDamage ? {extra: item.extraDamage} : {}),
 				range: item.range || null,
 				reach: ranged ? null : (props.includes("R") ? 10 : 5) + longLimbs,
 				properties: props,
@@ -2680,6 +2684,8 @@ export class Evaluation {
 				duelingApplies: dueling && !ranged && !props.includes("2H"),
 				// The item key, so the sheet can open the item details.
 				ref: entry.ref || null,
+				// An own item and a magic form have no key, so the item itself.
+				...(entry.ref ? {} : {made: item}),
 				ammo: weaponAmmo(entry, item, this.inventory),
 			});
 		}
@@ -2704,7 +2710,7 @@ export class Evaluation {
 		const t = itemTypeCode(item);
 		if (t !== "M") return false;
 		if (this.ruleset === "2024") return item.weaponCategory === "simple" || (item.weaponCategory === "martial" && props.includes("L"));
-		return (item.weaponCategory === "simple" && !props.includes("2H") && !props.includes("H")) || lc(item.name) === "shortsword";
+		return (item.weaponCategory === "simple" && !props.includes("2H") && !props.includes("H")) || [lc(item.name), String(item._baseKey).split("|")[0]].includes("shortsword");
 	}
 }
 

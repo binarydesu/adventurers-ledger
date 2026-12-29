@@ -41,6 +41,25 @@ export function basesFor (idx, variant, ruleset) {
 		&& requires.some(r => matches(it, r)) && !excludes.some(([key, value]) => matches(it, {[key]: value})));
 }
 
+/** Whether a magic form belongs to a ruleset. One without an edition belongs to both. */
+export const formFits = (variant, ruleset) => !variant.edition || (ruleset === "2024" ? variant.edition === "one" : variant.edition !== "one");
+
+const allForms = new WeakMap();
+/** Every common item in every magic form that it can have: [{name, variant, base, source}], for the search of the DM. */
+export function magicForms (idx, ruleset) {
+	const have = allForms.get(idx) || new Map();
+	allForms.set(idx, have);
+	if (!have.has(ruleset)) {
+		const forms = [];
+		for (const [key, variant] of idx.magicvariants) {
+			if (!formFits(variant, ruleset)) continue;
+			for (const base of basesFor(idx, variant, ruleset)) forms.push({name: variantName(base, variant), variant: key, base: entKey(base.name, base.source), source: variant.inherits?.source || variant.source});
+		}
+		have.set(ruleset, forms);
+	}
+	return have.get(ruleset);
+}
+
 /** The magic forms of common items by their full name, such as "+1 shield" or "chain mail of fire resistance". */
 const composedNames = new WeakMap();
 function byFullName (idx, ruleset, name) {

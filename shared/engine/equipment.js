@@ -66,7 +66,7 @@ export function repairItemRefs (char, idx) {
 		return {...entry, custom: {...entry.custom, name}};
 	};
 	const inventory = (char?.inventory || []).map(entry => {
-		if (!entry.custom || entry.custom.description || entry.custom.weight) return named(entry);
+		if (!entry.custom || entry.custom.description || entry.custom.weight || entry.custom.rules) return named(entry);
 		const ref = textItemRef(entry.custom.name);
 		if (!ref || !getAnyItem(idx, ref)) return named(entry);
 		changed = true;

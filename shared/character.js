@@ -4,6 +4,7 @@
 import {repairContainers} from "./engine/bags.js";
 import {CHECK_LIMIT} from "./engine/concentration.js";
 import {cleanWeight} from "./engine/own-items.js";
+import {parseItemRules} from "./engine/item-rules.js";
 import {ACTION_TYPES} from "./engine/actions.js";
 import {counterOwner} from "./engine/counters.js";
 import {FAVORITE_RE, MAX_FAVORITES} from "./engine/favorites.js";
@@ -344,6 +345,10 @@ export function validateCharacter (input) {
 		if (e.custom) {
 			if (!isObj(e.custom)) throw new ValidationError("invalid custom item", `inventory[${i}].custom`);
 			item.custom = {name: str(e.custom.name ?? "Item", LIMITS.name, `inventory[${i}].custom.name`, {allowNull: false}), description: str(e.custom.description ?? null, LIMITS.shortText * 4, `inventory[${i}].custom.description`), weight: e.custom.weight == null ? 0 : weightOf(Number(e.custom.weight) || 0, `inventory[${i}].custom.weight`)};
+			const rules = parseItemRules(e.custom.rules, message => {
+				throw new ValidationError(message, `inventory[${i}].custom.rules`);
+			});
+			if (rules) item.custom.rules = rules;
 		} else if (e.variant) {
 			item.variant = key(e.variant, `inventory[${i}].variant`);
 			item.base = key(e.base, `inventory[${i}].base`);

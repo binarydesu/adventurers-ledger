@@ -3,6 +3,7 @@
 import {getAnyItem} from "./data-index.js";
 import {entKey, DMG_TYPE_CODES, stripTags} from "../util.js";
 import {ITEM_NAME_MAX, cleanWeight} from "./own-items.js";
+import {itemFields, readItemRules} from "./item-rules.js";
 import {readFormula} from "./item-formula.js";
 import {fillPlaceholders} from "./item-text.js";
 
@@ -37,6 +38,9 @@ function parseBonus (v) {
 
 /** The name that the player sees: the own one, if the item has one. The rules keep using `item.name`. */
 export const itemLabel = item => item?.displayName || item?.name;
+
+/** An item for its details: with the name that the player sees, and without a source when it is an own one. */
+export const shownItem = item => item && {...item, name: itemLabel(item), source: item.custom ? null : item.source};
 
 /**
  * Resolve an inventory entry to a merged item object.
@@ -92,12 +96,19 @@ function applyChanges (item, inh) {
 function dataItem (idx, entry) {
 	if (!entry) return null;
 	if (entry.custom) {
+		const rules = readItemRules(entry.custom.rules);
+		const base = rules?.base ? getAnyItem(idx, rules.base) : null;
+		// What only belongs to the plain item: where it stands in a book, its price and its rarity.
+		const {value: _value, page: _page, rarity: _rarity, reprintedAs: _reprintedAs, ...stats} = base || {};
 		return {
+			...stats,
+			...(base ? {_baseKey: entKey(base.name, base.source)} : {}),
+			...(rules ? itemFields(rules) : {}),
 			name: String(entry.custom.name || "Item"),
 			source: "Custom",
 			custom: true,
 			weight: Number(entry.custom.weight) || 0,
-			entries: entry.custom.description ? [String(entry.custom.description)] : [],
+			entries: [...(entry.custom.description ? [String(entry.custom.description)] : []), ...(base?.entries || [])],
 		};
 	}
 	if (entry.variant && entry.base) {

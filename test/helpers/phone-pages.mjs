@@ -68,6 +68,18 @@ export const json = (name, data) => ({name: `${name}.json`, mimeType: "applicati
  */
 export const onlyChromium = (browserName, why) => [browserName !== "chromium", `Only Chromium has this: ${why}`];
 
+/**
+ * Waits until the open sheet has nothing left to save. It saves after a short pause, and the walk clicks faster than that.
+ * When the page is about to close, the sheet saves at once and says whether a change waits.
+ */
+async function savedSheet (page) {
+	let quiet = 0;
+	await expect.poll(async () => {
+		quiet = await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", {cancelable: true}))) ? 0 : quiet + 1;
+		return quiet;
+	}, {intervals: [50]}).toBeGreaterThan(2);
+}
+
 /** A page of a phone, a check that collects the problems, and the end that expects none. */
 export async function openPhone (browser, width, options = {}) {
 	// Playwright cannot emulate a phone in Firefox. There, the walk uses a narrow window with a touch screen.
@@ -214,6 +226,13 @@ export async function walkDialogs (page, check, app) {
 	const items = page.locator(".inv-table");
 	await page.getByRole("button", {name: "+ Own item"}).click();
 	await seen("own item");
+	// With all fields of the rules open.
+	await dialog.getByText("Magic item or own weapon").click();
+	await dialog.getByLabel("Made from").selectOption({index: 1});
+	await dialog.getByRole("button", {name: "+ Add damage"}).click();
+	await dialog.getByRole("button", {name: "+ Add an ability"}).click();
+	await dialog.getByLabel("Charges", {exact: true}).fill("x");
+	await seen("own item with rules");
 	await close();
 	await items.getByRole("button", {name: "Dagger", exact: true}).click();
 	await seen("an entry of the data");
@@ -381,6 +400,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	// The line folds to one row of small marks, and stays so after a reload. A click on a mark opens it again.
 	const line = page.getByTestId("on-you");
 	await line.getByRole("button", {name: "Show what is on you in one line"}).click();
+	await savedSheet(page);
 	await page.reload();
 	await expect(line.locator(".on-you__pip").first()).toBeVisible();
 	expect((await line.boundingBox()).height).toBeLessThan(50);

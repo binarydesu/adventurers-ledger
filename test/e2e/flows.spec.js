@@ -2866,6 +2866,97 @@ test("clocks: the DM makes, moves, shows and deletes them, and the player sees t
 	await context.close();
 });
 
+test("own items with rules: a player makes a weapon, and the DM puts one into the treasury that works after the claim", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Forge Guild", ruleset: "2024"}})).json();
+	await importCharacter({
+		...newCharacter({ruleset: "2024", name: "Forger Fay"}), abilities: {method: "manual", base: {str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10}},
+		levels: [{class: "fighter|tst", hp: null}], state: newState(),
+	});
+	const id = page.url().split("/c/")[1].split("/")[0];
+	const dialog = page.getByRole("dialog", {name: "New own item"});
+	const fillRules = async name => {
+		await dialog.getByLabel("Name", {exact: true}).fill(name);
+		await dialog.getByText("Magic item or own weapon").click();
+		await dialog.getByLabel("Made from").selectOption("longsword|tst");
+		await dialog.getByLabel("Attack and damage").fill("one");
+		await expect(dialog.getByRole("alert")).toContainText("Check the marked fields");
+		await expect(dialog.getByRole("button", {name: "Add item"})).toBeDisabled();
+		await dialog.getByLabel("Attack and damage").fill("1");
+		await dialog.getByRole("button", {name: "+ Add damage"}).click();
+		await dialog.getByLabel("Extra damage 1: dice").fill("1d6");
+		await dialog.getByRole("button", {name: "+ Add an ability"}).click();
+		await dialog.getByLabel("Strength: bonus or fixed score").selectOption("set");
+		await dialog.getByLabel("Strength: value").fill("19");
+		await dialog.getByLabel("It needs attunement").check();
+		await dialog.getByLabel("Charges", {exact: true}).fill("3");
+		await dialog.getByRole("button", {name: "Add item"}).click();
+		await expect(dialog).toHaveCount(0);
+	};
+	const strength = page.locator(".ability-card", {hasText: "Strength"});
+	const weapon = name => page.locator(".actions-panel .action-cols__row", {hasText: name});
+	const wear = async name => {
+		await page.getByRole("tab", {name: "Inventory"}).click();
+		const row = page.locator(".inv-table tbody tr", {hasText: name});
+		await row.getByRole("button", {name: "Equipped"}).click();
+		await expect(strength).toContainText("16");
+		await row.getByRole("button", {name: "Attuned"}).click();
+		await expect(strength).toContainText("19");
+		await expect(row.getByRole("group", {name: `Charges of ${name}`}).locator(".pip")).toHaveCount(3);
+		await row.getByRole("button", {name, exact: true}).click();
+		await expect(page.getByRole("dialog")).toContainText("+1 to attack and damage · +1d6 fire damage · Strength at least 19 · 3 charges, back each day");
+		await page.keyboard.press("Escape");
+		await page.getByRole("tab", {name: "Main"}).click();
+		// Strength 19 is +4, the proficiency is +2 and the weapon is +1.
+		await expect(weapon(name).locator(".action-cols__hit")).toHaveText("+7");
+		await expect(weapon(name).locator(".action-cols__damage")).toContainText("1d8+5");
+		await weapon(name).getByRole("button", {name: `${name}: 1d6 fire`}).click();
+		await expect(page.locator(".dice-panel .roll").first()).toContainText("1d6");
+	};
+	try {
+		await page.getByRole("tab", {name: "Inventory"}).click();
+		await page.getByRole("button", {name: "+ Own item"}).click();
+		await fillRules("Emberfang");
+		await wear("Emberfang");
+		await saved();
+		// The dialog has the rules again, and an empty one takes them away.
+		await page.getByRole("tab", {name: "Inventory"}).click();
+		await page.getByRole("button", {name: "Edit Emberfang"}).click();
+		const edit = page.getByRole("dialog", {name: "Edit Emberfang"});
+		await expect(edit.getByLabel("Extra damage 1: dice")).toHaveValue("1d6");
+		await edit.getByRole("button", {name: "Remove Strength"}).click();
+		await edit.getByRole("button", {name: "Save"}).click();
+		await expect(strength).toContainText("16");
+		await page.locator(".inv-table tbody tr", {hasText: "Emberfang"}).getByRole("button", {name: "Remove"}).click();
+		await saved();
+
+		// The DM: the same dialog in the treasury. The search also finds the magic form of a common item.
+		await page.request.post("/api/parties/join", {headers, data: {partyId: party.id, characterId: id}});
+		await page.goto(`/#/party/${party.id}/treasury`);
+		const treasury = page.locator(".treasury");
+		await treasury.getByRole("button", {name: "+ Own item"}).click();
+		await fillRules("Frostfang");
+		const row = treasury.locator("tr", {hasText: "Frostfang"});
+		await row.getByRole("button", {name: "Frostfang", exact: true}).click();
+		await expect(page.getByRole("dialog")).toContainText("+1d6 fire damage");
+		await page.keyboard.press("Escape");
+		await treasury.getByRole("textbox", {name: "Item", exact: true}).fill("longsword +1");
+		await treasury.locator(".treasury__matches").getByRole("button", {name: "+1 Longsword", exact: true}).click();
+		await treasury.getByRole("button", {name: "Add loot"}).click();
+		const plus = treasury.locator("tr", {hasText: "+1 Longsword"});
+		for (const item of [row, plus]) {
+			await item.getByRole("button", {name: /^Claim/}).click();
+			await expect(item).toHaveCount(0);
+		}
+		await page.goto(`/#/c/${id}/sheet`);
+		await wear("Frostfang");
+		await page.getByRole("tab", {name: "Inventory"}).click();
+		await expect(page.locator(".inv-table tbody tr", {hasText: "+1 Longsword"})).toHaveCount(1);
+	} finally {
+		await page.request.delete(`/api/parties/${party.id}`, {headers});
+	}
+});
+
 test("party treasury: the DM adds coins and loot, and a character claims them", async () => {
 	await page.goto("/#/parties");
 	await page.getByRole("link", {name: "Friday Group"}).click();

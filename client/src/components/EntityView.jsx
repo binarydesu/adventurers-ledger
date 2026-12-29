@@ -6,6 +6,7 @@ import {FIVETOOLS_PAGES, siteLink} from "@shared/tags.js";
 import {useT} from "../i18n/index.js";
 import {Modal, SourceBadge} from "./ui.jsx";
 import {useApp} from "../lib/app.jsx";
+import {itemRulesText} from "../lib/item-rules-text.js";
 import {spellLevelSchool, spellTime, spellRange, spellComponents, spellDuration, itemTypeLine, damageType} from "../lib/format.js";
 import {speedText} from "../lib/speed.js";
 import {picturesFor} from "../lib/pictures.js";
@@ -100,6 +101,7 @@ export function entityFacts (kind, e, t) {
 		if (e.property?.length) meta.push([t("fact.properties"), e.property.map(p => String(typeof p === "string" ? p : p.uid).split("|")[0]).join(", ")]);
 		if (e.mastery?.length) meta.push([t("fact.mastery"), e.mastery.map(m => String(m).split("|")[0]).join(", ")]);
 		if (e.range) meta.push([t("fact.range"), e.range]);
+		if (e.rules) meta.push([t("fact.magic"), itemRulesText(e.rules, t).join(" · ")]);
 		if (e.weight) meta.push([t("fact.weight"), `${e.weight} lb.`]);
 		if (e.value) meta.push([t("fact.value"), `${e.value >= 100 ? `${e.value / 100} gp` : `${e.value} cp`}`]);
 	} else if (kind === "feat" || kind === "optionalfeature") {
