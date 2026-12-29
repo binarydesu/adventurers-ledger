@@ -24,11 +24,9 @@ import {fmtMod, entKey, displayName} from "@shared/util.js";
 import {d20Expr, cryptoRandInt} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {averageHp} from "@shared/engine/hit-points.js";
-import {exhaustionLoss} from "@shared/engine/curated.js";
 import {adjustRoll} from "@shared/engine/roll-mods.js";
 import {applyDeathSave, hitWhileDown, resistedDamage} from "@shared/engine/damage.js";
 import {DEFENSE_KINDS, defenseOptions} from "@shared/engine/own-defenses.js";
-import {ConditionChips} from "../components/sheet/Conditions.jsx";
 import {targetLabel, targetsOf} from "../components/sheet/Effects.jsx";
 import {RollBonus} from "../components/RollBonus.jsx";
 import {sourceText} from "../lib/source-text.js";
@@ -47,11 +45,12 @@ import {originGroup} from "../components/sheet/ActionRows.jsx";
 import {ScrollLine, ScrollPicker, ScrollDialog} from "../components/sheet/SpellScroll.jsx";
 import {setScrollSpell} from "@shared/engine/scrolls.js";
 import {LIMITS, newState} from "@shared/character.js";
-import {hpSnapshot, noteHit, setConcentration} from "@shared/engine/concentration.js";
+import {hpSnapshot, noteHit} from "@shared/engine/concentration.js";
 import {useNarrow, usePhone} from "../lib/narrow.js";
 import {AbilityCards, HitDice, Inspiration, MoreMenu, SheetTabs, StatStrip, acOf} from "../components/sheet/SheetTop.jsx";
 import {ConcentrationCheck} from "../components/sheet/ConcentrationCheck.jsx";
 import {RestDialog, restTime} from "../components/sheet/RestDialog.jsx";
+import {OnYou} from "../components/sheet/OnYou.jsx";
 import {ModeList} from "../components/sheet/Modes.jsx";
 import {replaceState, samePlayState} from "@shared/engine/rest.js";
 import {setSpent, spentUses, usesLeft} from "@shared/engine/counters.js";
@@ -179,40 +178,6 @@ function ResourcesPanel ({char, sheet, setState, t, features, idx}) {
 			})} />}
 		</li>;
 		})}</ul></div>
-	</div>;
-}
-
-/** What the conditions change, one line for each condition: "Poisoned: disadvantage on attack rolls, ability checks". */
-function conditionLines (sheet, t) {
-	const out = new Map();
-	const add = (name, text) => out.set(name, [...(out.get(name) || []), text]);
-	for (const m of sheet.rollMods) {
-		if (m.source !== "condition") continue;
-		const targets = m.targets.includes("attack") ? t("conditionRule.attack") : m.targets.map(x => (x.startsWith("save.") ? t("conditionRule.saveOf", {ability: t(`ability.${x.slice(5)}`)}) : t(`conditionRule.${x}`))).join(", ");
-		add(m.name, t(m.fails ? "conditionRule.fails" : `conditionRule.${m.mode}`, {targets}));
-	}
-	if (sheet.speedZero) add(sheet.speedZero, t("conditionRule.still"));
-	return [...out].map(([name, texts]) => `${name}: ${texts.join(", ")}.`);
-}
-
-function ConditionsPanel ({char, sheet, setState, policy, t, idx}) {
-	const st = char.state || newState();
-	return <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.conditions")}</h3></div>
-		<div className="panel__body">
-			<ConditionChips ruleset={char.ruleset} policy={policy} without="Exhaustion" value={st.conditions} onToggle={k => setState(s => {
-				s.conditions = s.conditions.includes(k) ? s.conditions.filter(x => x !== k) : [...s.conditions, k];
-			})} />
-			<div className="row mt">
-				<label className="row small">{t("sheet.exhaustion")} <IntField min={0} max={6} value={st.exhaustion} onCommit={n => setState(s => {
-					s.exhaustion = n;
-				})} /></label>
-				{st.concentration ? <span className="small">{t("sheet.concentration")}: <b>{idx.spells.get(st.concentration)?.name || st.concentration}</b> <button className="btn btn-xs" onClick={() => setState(s => {
-					setConcentration(s, null);
-				})}>{"✕"}</button></span> : null}
-			</div>
-			{sheet.rollMods.some(m => m.source === "condition") || sheet.speedZero ? <ul className="condition-effects small" data-testid="condition-effects">{conditionLines(sheet, t).map(line => <li key={line}>{line}</li>)}</ul> : null}
-			{sheet.exhaustion ? <p className="small muted">{t(`sheet.exhaustion.${char.ruleset === "2024" ? "2024" : "2014"}`, exhaustionLoss(char.ruleset, sheet.exhaustion))}</p> : null}
-		</div>
 	</div>;
 }
 
@@ -758,6 +723,7 @@ export function SheetPage ({id}) {
 				<HitDice sheet={sheet} st={st} setState={setState} canEdit={C.canEditState} onRest={() => setRestKind("short")} />
 			</div>
 		</div>
+		<OnYou char={{...char, state: st}} sheet={sheet} idx={idx} policy={C.policy} update={readOnly ? null : update} setState={C.canEditState ? setState : null} />
 		<ConcentrationCheck char={{...char, state: st}} sheet={sheet} features={result.features} form={form} setState={setState} roll={roll} modeOf={modeOf} idx={idx} canEdit={C.canEditState} />
 		<div className="sheet-grid">
 			{narrow ? cards : <SkillsPanel sheet={sheet} rollSkill={rollSkill} t={t}>{cards}</SkillsPanel>}
@@ -770,7 +736,6 @@ export function SheetPage ({id}) {
 					<FavoritesPanel char={{...char, state: st}} sheet={sheet} result={result} idx={idx} attacks={attacks} rollSkill={rollSkill} change={readOnly ? null : change} setState={setState} canEditState={C.canEditState} roll={roll} modeOf={modeOf} />
 					<ActionsPanel char={{...char, state: st}} sheet={sheet} features={result.features} attacks={attacks} update={readOnly ? null : update} change={readOnly ? null : change} setState={setState} canEditState={C.canEditState} turn={readOnly ? null : usedActions} roll={roll} modeOf={modeOf} idx={idx} />
 					<ResourcesPanel char={char} sheet={sheet} setState={setState} t={t} features={result.features} idx={idx} />
-					<ConditionsPanel char={char} sheet={sheet} setState={setState} policy={C.policy} t={t} idx={idx} />
 				</> : null}
 				{tab === "spells" ? <SpellsTab char={char} sheet={sheet} result={result} setState={setState} update={readOnly ? null : update} policy={C.policy} roll={roll} modeOf={modeOf} canCast={C.canEditState} t={t} idx={idx} editHref={readOnly ? null : `#/c/${id}/build/spells`} /> : null}
 				{tab === "features" ? <FeaturesTab result={result} setState={C.canEditState ? setState : null} t={t} /> : null}

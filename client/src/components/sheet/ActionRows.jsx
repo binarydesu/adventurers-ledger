@@ -25,10 +25,10 @@ export function originGroup (origin, t) {
 }
 
 /**
- * One row of the table. `onShow` opens the details. `hide` is the last cell while the player edits the list. Without
+ * One row of the table. `onShow` opens the details. Without
  * `values`, the uses get the space of the to-hit value, the damage and the range too.
  */
-function Row ({name, onShow, star = null, sub, below = null, values = true, hit, damage, range, end, showEnd, wideEnd = false, hide}) {
+function Row ({name, onShow, star = null, sub, below = null, values = true, hit, damage, range, end, showEnd, wideEnd = false}) {
 	const t = useT();
 	return <tr className="action-cols__row">
 		<td className="action-cols__name">
@@ -43,7 +43,6 @@ function Row ({name, onShow, star = null, sub, below = null, values = true, hit,
 			<td className="action-cols__range small muted">{range}</td>
 		</> : null}
 		{showEnd || !values ? <td colSpan={values ? 1 : showEnd ? 4 : 3} className={`action-cols__use${wideEnd ? " action-cols__use--wide" : ""}`}>{end ? <div className="action-cols__box">{end}</div> : null}</td> : null}
-		{hide}
 	</tr>;
 }
 
@@ -77,7 +76,7 @@ function WeaponDamage ({a, attacks}) {
 }
 
 /** `attacks` has the rolls of the attacks. `change` is null in a read-only view. */
-export function WeaponRow ({a, sheet, features, idx, attacks, change, showEnd, hide}) {
+export function WeaponRow ({a, sheet, features, idx, attacks, change, showEnd}) {
 	const t = useT();
 	const {setPopover} = useApp();
 	// A weapon opens its item details. The unarmed strike is no item, so it opens how its numbers add up.
@@ -92,7 +91,7 @@ export function WeaponRow ({a, sheet, features, idx, attacks, change, showEnd, h
 	];
 	return <Row name={a.name} onShow={details ? () => setPopover(details) : null} star={<Star kind="attack" id={a.id} name={a.name} />} sub={sub} below={<AmmoField attack={a} change={change} />}
 		hit={<button type="button" className="rollable" title={t("sheet.toHit")} onClick={e => attacks.attack(e, a)}><RollBonus value={a.toHitDice ?? a.toHit} mods={sheet.rollMods} tags={["attack"]} /></button>}
-		damage={<WeaponDamage a={a} attacks={attacks} />} range={range} showEnd={showEnd} hide={hide} />;
+		damage={<WeaponDamage a={a} attacks={attacks} />} range={range} showEnd={showEnd} />;
 }
 
 /** The dice of the classes, such as Sneak Attack. */
@@ -142,11 +141,11 @@ function featureOrigin (row, t) {
 	return [row.from, o.type === "class" || o.type === "subclass" ? `${o.name} ${o.level}` : o.type === "feat" ? t("sheet.actions.feat") : o.type === "optionalfeature" ? o.pool || t("sheet.options") : o.type === "item" ? t("sheet.actions.item") : o.name].filter(Boolean);
 }
 
-export function FeatureRow ({row, resources, state, setState, showEnd, hide}) {
+export function FeatureRow ({row, resources, state, setState, showEnd}) {
 	const {setPopover} = useApp();
 	const t = useT();
 	return <Row values={false} name={row.name} onShow={() => setPopover({kind: "feature", entity: {name: row.name, source: row.source, entries: row.entries}})} sub={featureOrigin(row, t)}
-		end={resources.length ? <Uses row={row} resources={resources} state={state} setState={setState} /> : null} wideEnd={isWide(resources)} showEnd={showEnd} hide={hide} />;
+		end={resources.length ? <Uses row={row} resources={resources} state={state} setState={setState} /> : null} wideEnd={isWide(resources)} showEnd={showEnd} />;
 }
 
 /** What a player must know about a spell in a list: its level, its concentration, where it comes from and when it works. */
@@ -166,7 +165,7 @@ function spellNotes (row, sp, manyClasses, t) {
  * `values` come from spellValues. A cantrip rolls at once. A spell with a cost opens "Cast" first, so that no spell goes
  * without its slot. `onCast` is null for a viewer who cannot change the play state.
  */
-export function SpellRow ({row, sp, values, manyClasses, resources, state, setState, onCast, roll, modeOf, mods, showEnd, hide}) {
+export function SpellRow ({row, sp, values, manyClasses, resources, state, setState, onCast, roll, modeOf, mods, showEnd}) {
 	const t = useT();
 	const {setPopover} = useApp();
 	const {attack, save, rolls, kinds, cast} = values;
@@ -194,7 +193,7 @@ export function SpellRow ({row, sp, values, manyClasses, resources, state, setSt
 			{dice.slice(0, 2).map(({roll: r, kinds: names}, i) => <span key={i}>{i ? " / " : ""}{value(r.expression, r.label || rollName(t, r), () => roll({expression: r.expression, label: `${sp.name}: ${rollName(t, r)}`.slice(0, 80), kind: r.kind === "damage" ? "damage" : "other"}))} <span className="small muted">{names.filter(Boolean).join(" / ")}</span></span>)}
 			{dice.length > 2 ? <span className="small muted"> / …</span> : null}
 		</> : kinds.length ? <span className="small muted">{kinds.map(k => (k === "heal" ? t("sheet.actions.healing") : k)).join(", ")}</span> : "—"}
-		range={spellRangeShort(sp) || "—"} wideEnd={isWide(resources, MAX_SPELL_COUNTER)} showEnd={showEnd} hide={hide}
+		range={spellRangeShort(sp) || "—"} wideEnd={isWide(resources, MAX_SPELL_COUNTER)} showEnd={showEnd}
 		end={resources.length || onCast ? <>
 			{resources.length ? <Uses row={row} resources={resources} state={state} setState={setState} /> : null}
 			{onCast ? <button type="button" className="btn btn-xs" aria-haspopup="dialog" aria-label={t("cast.title", {spell: sp.name})} onClick={onCast}>{t("cast.button")}</button> : null}
@@ -205,7 +204,7 @@ export function SpellRow ({row, sp, values, manyClasses, resources, state, setSt
  * The spells that have no value to show, as small buttons. A click casts the spell. In a read-only view it shows the spell,
  * and while the player edits the list it hides the spell.
  */
-export function MoreSpells ({list, manyClasses, resourcesOf, state, onCast, onHide}) {
+export function MoreSpells ({list, manyClasses, resourcesOf, state, onCast}) {
 	const t = useT();
 	const {setPopover} = useApp();
 	const same = sp => list.filter(x => x.sp === sp).length > 1;
@@ -213,12 +212,12 @@ export function MoreSpells ({list, manyClasses, resourcesOf, state, onCast, onHi
 		<span className="small muted">{t("sheet.actions.moreSpells")}</span>
 		{list.map(({row, sp}) => {
 			const uses = resourcesOf(row).filter(r => !r.unlimited);
-			const label = onHide ? t("sheet.actions.hideOf", {name: sp.name}) : onCast ? t("cast.title", {spell: sp.name}) : sp.name;
+			const label = onCast ? t("cast.title", {spell: sp.name}) : sp.name;
 			const from = same(sp) && row.origin.name ? row.origin.name : null;
 			const notes = spellNotes(row, sp, manyClasses, t).map(x => (typeof x === "string" ? x : t("sheet.chip.concentration"))).concat(uses.map(r => `${r.name} ${usesLeft(state, r)}/${r.max}`)).join(" · ");
-			return <button key={row.id} type="button" className="chip" aria-haspopup={onHide ? undefined : "dialog"} aria-label={from ? `${label} (${from})` : label} title={`${label} · ${notes}`}
-				onClick={() => (onHide ? onHide(row) : onCast ? onCast(row) : setPopover({kind: "spell", entity: sp}))}>
-				{sp.name}{from ? <span className="muted"> ({from})</span> : null}{uses.map(r => <span key={r.id} className="muted"> {usesLeft(state, r)}/{r.max}</span>)}{onHide ? " ✕" : ""}
+			return <button key={row.id} type="button" className="chip" aria-haspopup="dialog" aria-label={from ? `${label} (${from})` : label} title={`${label} · ${notes}`}
+				onClick={() => (onCast ? onCast(row) : setPopover({kind: "spell", entity: sp}))}>
+				{sp.name}{from ? <span className="muted"> ({from})</span> : null}{uses.map(r => <span key={r.id} className="muted"> {usesLeft(state, r)}/{r.max}</span>)}
 			</button>;
 		})}
 	</div>;

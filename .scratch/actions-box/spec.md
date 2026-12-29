@@ -19,7 +19,16 @@ on the tab "Spells". An attack is an action too, so two boxes confuse the player
 - The tab "Spells" stays. It is for preparing, reading and the whole list.
 - This replaces the decision of 2026-12-23 in `foundry-sheet-gaps/issues/10` against one list for a turn.
 
+## Decisions (2026-12-29)
+
+- The active effects leave the box "Actions". They change values on every tab, so they stand in the line "On you" below
+  the hit points, together with the conditions, the exhaustion and the concentration. The box "Conditions" goes away.
+- The edit mode of the box goes away. The button "Choose actions" opens a dialog with a search, a filter for the hidden
+  rows and one list with check marks.
+- Below the actions, a line names the hidden rows and has the button "Show".
+
 ## Order
 
 1. `01-one-box-for-attacks-spells-and-actions.md`
 2. `02-ready-made-effects.md`
+3. `03-on-you-and-choose-actions.md`

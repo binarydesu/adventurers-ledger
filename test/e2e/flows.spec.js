@@ -4675,7 +4675,7 @@ test("Wild Shape: limits from the class table, a separate hit point pool, carry-
 	await expect(bite.locator("button.rollable").first()).toBeVisible();
 	await expect(bite.locator("td").nth(3)).toContainText("ft.");
 	// An effect of the character counts in the form too.
-	const effects = page.getByTestId("effects");
+	const effects = page.getByTestId("on-you");
 	await effects.getByRole("button", {name: "+ Effect"}).click();
 	await page.getByRole("dialog", {name: "Add an effect"}).getByRole("button", {name: "New effect"}).click();
 	const effect = page.getByRole("dialog", {name: "New effect"});
@@ -5848,33 +5848,42 @@ test("conditions: the sheet has those of the allowed homebrew, and one whose hom
 	const {homebrew} = await (await page.request.post("/api/homebrew", {headers, data: {json, name: "Book of Sway"}})).json();
 	const {party} = await (await page.request.post("/api/parties", {headers, data: {name: "Sway Walk", ruleset: "2024"}})).json();
 	await expect.poll(async () => (await compendium()).includes("Moss Sway")).toBe(true);
-	const box = page.locator(".panel", {has: page.getByRole("heading", {name: "Conditions", exact: true})});
+	const line = page.getByTestId("on-you");
+	const box = page.getByRole("dialog", {name: "Conditions"});
 	const chips = box.locator(".chip");
+	const open = () => line.getByRole("button", {name: "+ Condition"}).click();
 	try {
 		await page.goto("/#/");
 		await page.reload(); // the data now has the homebrew
 		await importCharacter({...newCharacter({ruleset: "2024", name: "Swaying Sam"}), sourcePolicy: {mode: "blacklist", list: ["HBSway"]}, state: {...newState(), conditions: ["poisoned|tst"]}});
 		const id = page.url().split("/c/")[1].split("/")[0];
-		await page.getByRole("tab", {name: "Main"}).click();
+		await expect(line).toContainText("Poisoned disadvantage on attack rolls, ability checks");
+		await open();
 		await expect(chips).toHaveText(["Poisoned", "Test Wobble"]);
 		// The party allows the homebrew.
 		await page.request.post("/api/parties/join", {headers, data: {partyId: party.id, characterId: id}});
 		await page.reload();
+		await open();
 		await expect(chips).toHaveText(["Moss Sway", "Poisoned", "Test Wobble"]);
 		await chips.filter({hasText: "Moss Sway"}).click();
 		await box.getByRole("button", {name: "Details: Moss Sway"}).click();
-		await expect(page.getByRole("dialog")).toContainText("You lean to one side.");
+		await expect(page.getByRole("dialog").last()).toContainText("You lean to one side.");
 		await page.keyboard.press("Escape");
+		await box.getByRole("button", {name: "Done"}).click();
+		await expect(line).toContainText("Moss Sway");
 		await expect.poll(async () => (await (await page.request.get(`/api/parties/${party.id}`)).json()).party.members[0].state.conditions).toEqual(["poisoned|tst", "moss sway|hbsway"]);
 		await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers});
 		await expect.poll(async () => (await compendium()).includes("Moss Sway")).toBe(false);
 		await page.reload();
+		await open();
 		await expect(chips.filter({hasText: "Moss Sway"})).toHaveAttribute("aria-pressed", "true");
 		await page.goto(`/#/party/${party.id}`);
 		await expect(page.locator(".crew-row .cond-chip")).toHaveText([/poisoned/i, /moss sway/i]);
 		await page.goto(`/#/c/${id}/sheet`);
-		await chips.filter({hasText: "Moss Sway"}).click();
+		await line.getByRole("button", {name: /^End moss sway/i}).click();
+		await open();
 		await expect(chips).toHaveText(["Poisoned", "Test Wobble"]);
+		await box.getByRole("button", {name: "Done"}).click();
 	} finally {
 		await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers});
 		await page.request.delete(`/api/parties/${party.id}`, {headers});
@@ -5890,7 +5899,7 @@ test("effects and conditions: the numbers and rolls follow, a critical hit doubl
 		state: {...newState(), conditions: ["poisoned|tst"]},
 	});
 	await page.getByRole("tab", {name: "Main"}).click();
-	const panel = page.getByTestId("effects");
+	const panel = page.getByTestId("on-you");
 	const lastRoll = page.locator(".dice-panel .roll").first();
 	const ac = page.locator(".stat", {hasText: "Armor Class"}).locator(".value");
 	const before = Number(await ac.textContent());
@@ -5981,7 +5990,7 @@ test("ready-made effects: a cast puts Bless on the caster, the concentration end
 		await importCharacter({...priestCharacter("Blessing Priest"), inventory: [{id: "charm", ref: "charm of test blessings|testcharm", qty: 1, equipped: true}]});
 		await page.getByRole("tab", {name: "Main"}).click();
 		const box = page.locator(".actions-panel");
-		const line = page.getByTestId("effects");
+		const line = page.getByTestId("on-you");
 		const dialog = page.getByRole("dialog");
 		const hit = box.locator(".action-cols__row", {hasText: "Unarmed Strike"}).locator(".action-cols__hit");
 		const save = page.locator(".ability-card", {hasText: "Wisdom"}).locator(".ability-save");
@@ -6041,10 +6050,10 @@ test("ready-made effects: a cast puts Bless on the caster, the concentration end
 		await dialog.getByRole("button", {name: "Add Lucky"}).click();
 		await line.getByRole("button", {name: "+ Effect"}).click();
 		await dialog.getByRole("button", {name: "Add Bless"}).click();
-		await expect(p.getByTestId("effects")).toContainText("Bless +1d4 attacks, saves", {timeout: 15000});
-		await expect(p.getByTestId("effects")).toContainText("Lucky +1 armor class");
+		await expect(p.getByTestId("on-you")).toContainText("Bless +1d4 attacks, saves", {timeout: 15000});
+		await expect(p.getByTestId("on-you")).toContainText("Lucky +1 armor class");
 		await line.getByRole("button", {name: "End Bless"}).click();
-		await expect(p.getByTestId("effects")).not.toContainText("Bless", {timeout: 15000});
+		await expect(p.getByTestId("on-you")).not.toContainText("Bless", {timeout: 15000});
 	} finally {
 		await context.close();
 		await page.request.delete(`/api/homebrew/${id}`, {headers});
@@ -6657,31 +6666,42 @@ test("actions: the main tab lists what the features give, and the player hides r
 	await expect(dialog).toContainText("As a Bonus Action, you catch your breath.");
 	await dialog.locator(".modal__close").click();
 
-	await box.getByRole("button", {name: "Edit"}).click();
-	await box.getByRole("button", {name: "Hide Second Wind"}).click();
+	const picker = page.getByRole("dialog", {name: "Choose actions"});
+	const check = name => picker.getByRole("checkbox", {name: new RegExp(`^${name}`)});
+	const hidden = page.getByTestId("hidden-actions");
+	await expect(hidden).toHaveCount(0);
+	await box.getByRole("button", {name: "Choose actions"}).click();
+	await check("Second Wind").uncheck();
 	await expect(rows).toHaveCount(1);
 	// A weapon can go too.
-	await box.getByRole("button", {name: "Hide Unarmed Strike"}).click();
+	await check("Unarmed Strike").uncheck();
 	await expect(rows).toHaveCount(0);
-	await expect(box).toContainText("Use Edit to add one.");
-	await expect(box.getByRole("button", {name: "Add", exact: true})).toBeDisabled();
-	await box.getByLabel("Feature to add").selectOption({label: "Action Surge"});
-	await box.getByLabel("Group").selectOption({label: "Other"});
-	await box.getByRole("button", {name: "Add", exact: true}).click();
-	await box.getByRole("button", {name: "Done"}).click();
+	await expect(box).toContainText("“Choose actions” adds one.".replace(/[“”]/g, "\""));
+	await expect(hidden).toContainText("2 hidden: Unarmed Strike, Second Wind");
+	// A feature whose text names no action, found with the search.
+	await picker.getByRole("searchbox").fill("surge");
+	await expect(picker.getByRole("checkbox")).toHaveCount(1);
+	await picker.getByLabel("Group for Action Surge").selectOption({label: "Other"});
+	await check("Action Surge").check();
+	await picker.getByRole("button", {name: "Done"}).click();
 	await expect(groups).toHaveText(["Action", "Reaction", "Other"]);
-	await expect(box.getByRole("button", {name: "Hide Action Surge"})).toHaveCount(0);
 
 	// The server keeps both changes.
 	await saved();
 	await page.reload();
 	await expect(groups).toHaveText(["Action", "Reaction", "Other"]);
 	await expect(rows.first()).toContainText("Action Surge");
-	await box.getByRole("button", {name: "Edit"}).click();
-	await box.getByRole("button", {name: "Show Second Wind again"}).click();
+	await hidden.getByRole("button", {name: "Show"}).click();
+	await expect(picker.getByRole("checkbox")).toHaveCount(2);
+	await check("Second Wind").check();
 	await expect(groups).toHaveText(["Action", "Bonus Action", "Reaction", "Other"]);
-	await box.getByRole("button", {name: "Show Unarmed Strike again"}).click();
-	await box.getByRole("button", {name: "Remove Action Surge"}).click();
+	// The line stays in view, so a wrong click can go back.
+	await expect(check("Second Wind")).toBeChecked();
+	await check("Unarmed Strike").check();
+	await expect(hidden).toHaveCount(0);
+	await picker.getByRole("button", {name: "All", exact: true}).click();
+	await check("Action Surge").uncheck();
+	await picker.getByRole("button", {name: "Done"}).click();
 	await expect(groups).toHaveText(["Action", "Bonus Action", "Reaction"]);
 
 	// On a phone, the values stand below the name, and nothing scrolls sideways.
@@ -6856,10 +6876,10 @@ test("actions: a cantrip rolls at once, a spell with a level asks for its slot, 
 	await page.getByRole("tab", {name: "Main"}).click();
 
 	// What the player hides here stays on the tab "Spells".
-	await box.getByRole("button", {name: "Edit"}).click();
-	await box.getByRole("button", {name: "Hide Spark"}).click();
-	await box.getByRole("button", {name: "Hide Bolt"}).click();
-	await box.getByRole("button", {name: "Done"}).click();
+	await box.getByRole("button", {name: "Choose actions"}).click();
+	const picker = page.getByRole("dialog", {name: "Choose actions"});
+	for (const name of ["Spark", "Bolt"]) await picker.getByRole("checkbox", {name: new RegExp(`^${name}`)}).uncheck();
+	await picker.getByRole("button", {name: "Done"}).click();
 	await expect(row("Spark")).toHaveCount(0);
 	await expect(box.getByRole("button", {name: "Cast Bolt"})).toHaveCount(0);
 	await page.getByRole("tab", {name: "Spells"}).click();

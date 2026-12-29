@@ -309,7 +309,54 @@ export function actionList (sources, own, expand = null, spells = []) {
 	}
 	const hidden = new Set(own?.hidden || []);
 	const all = [...byKey.values(), ...spells];
-	return {rows: all.filter(row => !hidden.has(row.id)), hidden: all.filter(row => hidden.has(row.id))};
+	const rows = all.filter(row => !hidden.has(row.id));
+	// A row that the player moved to another group is not a hidden one.
+	const moved = new Set(rows.filter(row => row.manual).map(row => row.featureId));
+	return {rows, hidden: all.filter(row => hidden.has(row.id) && !(isWhole(row) && moved.has(row.featureId)))};
+}
+
+/** Whether a row stands for the whole feature or item, and not for a named part of it. */
+const isWhole = row => row.featureId && !row.spell && !row.from;
+
+/**
+ * Everything that the player can put into the action list or take out of it, for the dialog "Choose actions":
+ * [{id, part, row, name, type, on, types}]. `part` is "weapons", "spells", "features" or "others". The last one has the
+ * features and items that give no action by their text, and their `row` is null. `types` has the groups that the player
+ * can choose for the line. It is empty for a line that has a fixed group.
+ */
+export function actionChoices (sheet, sources, own) {
+	const weapons = attackRows(sheet.attacks, own);
+	const lines = [];
+	const add = (part, row, on, types = []) => lines.push({id: row.id, featureId: row.featureId, part, row, name: row.name, type: row.type, on, types});
+	for (const [list, on] of [[weapons.rows, true], [weapons.hidden, false]]) for (const row of list) add("weapons", row, on);
+	const known = new Map(); // feature id -> the groups of its rows
+	const all = [...sheet.actions.rows, ...sheet.actions.hidden];
+	for (const row of all) known.set(row.featureId, [...(known.get(row.featureId) || []), ...(isWhole(row) ? [row.type] : [])]);
+	const shown = new Set(sheet.actions.rows);
+	for (const row of all) {
+		if (row.spell) add("spells", row, shown.has(row));
+		else add("features", row, shown.has(row), isWhole(row) ? ACTION_TYPES.filter(type => type === row.type || !known.get(row.featureId).includes(type)) : []);
+	}
+	const seen = new Set();
+	for (const source of sources || []) {
+		const id = source?.name ? featureId(source) : null;
+		// An item without a text, such as a plain dagger, has nothing to do on a turn. As a weapon it is an attack.
+		if (!id || known.has(id) || seen.has(id) || (source.origin?.type === "item" && !source.entries?.length)) continue;
+		seen.add(id);
+		lines.push({id, featureId: id, part: "others", row: null, name: source.label || source.name, origin: source.origin || null, type: "action", on: false, types: [...ACTION_TYPES]});
+	}
+	const order = {weapons: 0, spells: 1, features: 2, others: 3};
+	return lines.sort((a, b) => order[a.part] - order[b.part] || (a.part === "spells" ? a.row.spell.level - b.row.spell.level : 0) || a.name.localeCompare(b.name));
+}
+
+/** The character with a line of `actionChoices` in the list, in the group `type`, or without it (`type` null). */
+export function setAction (char, line, type) {
+	if (!type) return line.row ? hideAction(char, line.row) : char;
+	if (line.row && !line.row.manual && type === line.row.type) return showAction(char, line.row.id);
+	// The line leaves its group. A row from the text is hidden, and it comes back with its own group.
+	const without = line.row && (line.on || !line.row.manual) ? hideAction(char, line.row) : char;
+	const key = `${line.featureId}||${type}`;
+	return without.actionList?.hidden.includes(key) ? showAction(without, key) : addAction(without, line.featureId, type);
 }
 
 /** The character with its own action rows changed. A character without a change has no field for them. */

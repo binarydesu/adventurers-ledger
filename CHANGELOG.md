@@ -7,6 +7,11 @@
 - "Save State to File" of the site also has the characters, the parties of the DM, the NPCs and the roll tables. After "Load State from File", the page "Roster" shows what is new or newer, and it asks before it takes it.
 - The app takes the whole width in the wide mode of the site.
 
+**Character sheet**
+
+- The line "On you" below the hit points shows the effects, the conditions, the exhaustion and the concentration on every tab. Each label says what it does and ends with a click. It replaces the box "Conditions" and the line in the box "Actions".
+- The button "Choose actions" replaces the edit mode of the box "Actions". It opens a list with a search and check marks for all weapons, spells, features and items. A line below the actions names what is hidden.
+
 **Packs**
 
 - A pack that a player claims from the treasury comes as single items, as with the starting equipment and "Add item". A pack from the equipment shop stays whole and has the button "Unpack".

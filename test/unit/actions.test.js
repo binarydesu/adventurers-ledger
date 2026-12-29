@@ -1,7 +1,7 @@
 // The action list: which texts give an action, a bonus action or a reaction, and what the player changes by hand.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {actionItems, actionList, addAction, attackRows, featureActions, featureId, hideAction, rowResources, showAction, spellActions, spellValues, splitStandard, standardActions, typesOfText} from "../../shared/engine/actions.js";
+import {actionChoices, actionItems, actionList, addAction, attackRows, featureActions, featureId, hideAction, rowResources, setAction, showAction, spellActions, spellValues, splitStandard, standardActions, typesOfText} from "../../shared/engine/actions.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 
 const feature = (name, entries, extra = {}) => ({name, source: "TST", entries, origin: {type: "feat", name}, ...extra});
@@ -122,6 +122,50 @@ test("the player hides rows, adds features by hand and takes both back", () => {
 	// A feature that the character no longer has gives no row.
 	char = addAction(char, "gone|tst|", "action");
 	assert.equal(list().rows.length, 1);
+});
+
+test("the dialog: one list of everything, and a line goes in, out and to another group", () => {
+	const features = [feature("Aim Test", ["As a bonus action, you aim."]), feature("Surge Test", ["You can act once more."]), feature("Two Test", ["As an action, you dig. As a reaction, you duck."]), feature("Surge Test", ["Again."]), feature("Axe Test", [], {origin: {type: "item", name: "Axe Test"}})];
+	const attacks = [{id: "w1", name: "Axe Test"}];
+	let char = newCharacter({ruleset: "2024", name: "Hand"});
+	const lines = () => {
+		const own = validateCharacter(char).actionList;
+		return actionChoices({attacks, actions: actionList(features, own)}, features, own);
+	};
+	const show = () => lines().map(l => `${l.part} ${l.name} ${l.type}${l.on ? " on" : ""}`);
+	const set = (name, type) => {
+		char = setAction(char, lines().find(l => l.name === name), type);
+	};
+	const start = ["weapons Axe Test action on", "features Aim Test bonus on", "features Two Test action on", "features Two Test reaction on", "others Surge Test action"];
+	assert.deepEqual(show(), start);
+	assert.deepEqual(lines().map(l => l.types.length), [0, 4, 3, 3, 4], "a group that another row has is no choice");
+
+	// Out and in again: the character is as before.
+	for (const name of ["Axe Test", "Aim Test"]) set(name, null);
+	assert.deepEqual(show().slice(0, 2), ["weapons Axe Test action", "features Aim Test bonus"]);
+	set("Axe Test", "action");
+	set("Aim Test", "bonus");
+	assert.deepEqual([show(), "actionList" in char], [start, false]);
+	set("Surge Test", "other");
+	assert.ok(show().includes("features Surge Test other on"));
+	set("Surge Test", "reaction");
+	assert.ok(show().includes("features Surge Test reaction on") && show().length === 5);
+	set("Surge Test", null);
+	assert.deepEqual([show(), "actionList" in char], [start, false]);
+
+	// A row from the text in another group. The one from the text does not count as hidden, and it comes back.
+	set("Aim Test", "action");
+	assert.ok(show().includes("features Aim Test action on") && show().length === 5);
+	assert.deepEqual(actionList(features, char.actionList).hidden, []);
+	set("Aim Test", "bonus");
+	assert.deepEqual([show(), "actionList" in char], [start, false]);
+	set("Aim Test", null);
+	set("Aim Test", "other");
+	assert.ok(show().includes("features Aim Test other on") && show().length === 5);
+	set("Aim Test", null);
+	assert.ok(show().includes("features Aim Test bonus"));
+	// A line that the character has no more changes nothing.
+	assert.equal(setAction(char, lines().at(-1), null), char);
 });
 
 test("the document keeps only well-formed rows of the player", () => {

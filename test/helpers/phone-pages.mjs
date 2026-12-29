@@ -136,6 +136,7 @@ const blocklist = {fileType: "content-blocklist", moduleVersion: "3.15.6-test", 
  * (test/unit/dialogs-on-phones.test.js) fails for a dialog that is not in this list. "—" has the reason why no test opens it.
  */
 export const DIALOGS = {
+	"ActionPicker.jsx sheet.actions.choose": "choose actions",
 	"BackupPanel.jsx backup.confirmTitle": "admin, restore a backup",
 	"BlocklistImport.jsx content.import": "import a blocklist",
 	"BrewSelection.jsx brew.delete.title": "delete homebrew files",
@@ -164,6 +165,7 @@ export const DIALOGS = {
 	"NpcPicture.jsx npc.pictureTitle": "NPC, choose a picture",
 	"NpcRating.jsx npc.rating.open": "NPC, challenge rating, before the choice",
 	"Npcs.jsx npc.pickTitle": "NPC, copy a monster",
+	"OnYou.jsx sheet.conditions": "conditions of a character",
 	"OfficialSheetDialog.jsx pdf.official.title": "official sheet",
 	"Party.jsx blocked.title": "join a party that blocks a source",
 	"PartyAssign.jsx party.assign.title": "party of a character",
@@ -354,21 +356,35 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await dialog.getByRole("button", {name: "Close"}).first().click();
 		await expect(dialog).toHaveCount(0);
 	}
-	// The effects: the dialog, the form for an own one, and the line in the box "Actions".
+	// The effects: the dialog, the form for an own one, and the line "On you".
 	await page.getByRole("tab", {name: "Main"}).click();
-	await page.getByTestId("effects").getByRole("button", {name: "+ Effect"}).click();
+	await page.getByTestId("on-you").getByRole("button", {name: "+ Effect"}).click();
 	const effects = page.getByRole("dialog");
 	await expect(effects.getByRole("button", {name: "Add Guidance"})).toBeVisible();
 	await check("effects dialog");
 	await effects.getByRole("button", {name: "Add Bless"}).click();
-	await page.getByTestId("effects").getByRole("button", {name: "+ Effect"}).click();
+	await page.getByTestId("on-you").getByRole("button", {name: "+ Effect"}).click();
 	await effects.getByRole("button", {name: "New effect"}).click();
 	await effects.getByLabel("Name").fill(`Blessing ${LONG}`);
 	await effects.getByLabel("Change 1: what").selectOption("passive.perception");
 	await check("new effect dialog");
 	await effects.getByRole("button", {name: "Save"}).click();
-	await expect(page.getByTestId("effects")).toContainText(`Blessing ${LONG}`);
+	await expect(page.getByTestId("on-you")).toContainText(`Blessing ${LONG}`);
+	await page.getByTestId("on-you").getByRole("button", {name: "+ Condition"}).click();
+	const conditions = page.getByRole("dialog", {name: "Conditions"});
+	await conditions.locator(".chip").first().click();
+	await conditions.getByLabel("Exhaustion").fill("2");
+	await conditions.getByLabel("Exhaustion").press("Enter");
+	await check("conditions of a character");
+	await conditions.getByRole("button", {name: "Done"}).click();
 	await check("sheet with effects");
+	await page.locator(".actions-panel").getByRole("button", {name: "Choose actions"}).click();
+	const actions = page.getByRole("dialog", {name: "Choose actions"});
+	for (const box of (await actions.getByRole("checkbox", {checked: true}).all()).slice(0, 4).reverse()) await box.uncheck();
+	await check("choose actions");
+	await actions.getByRole("button", {name: "Done"}).click();
+	await expect(page.getByTestId("hidden-actions")).toBeVisible();
+	await check("sheet with hidden actions");
 	// An item with a roll table, before and after a roll.
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await page.getByRole("button", {name: `Staff ${LONG}`, exact: true}).first().click();

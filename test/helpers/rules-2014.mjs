@@ -44,6 +44,7 @@ export async function play2014 (page) {
 	const speed = page.locator(".sheet-vitals .stat", {hasText: "Speed"}).first();
 	const whole = await max();
 	const feet = Number((await speed.textContent()).match(/\d+/)[0]);
+	await page.getByTestId("on-you").getByRole("button", {name: "+ Condition"}).click();
 	const exhaustion = page.getByLabel("Exhaustion", {exact: true});
 	await exhaustion.fill("2");
 	await exhaustion.press("Enter");
@@ -52,6 +53,8 @@ export async function play2014 (page) {
 	await exhaustion.fill("4");
 	await exhaustion.press("Enter");
 	await expect.poll(max).toBe(Math.floor(whole / 2));
+	await page.getByRole("dialog").getByRole("button", {name: "Done"}).click();
+	await expect(page.getByTestId("on-you")).toContainText("Exhaustion 4");
 
 	// A long rest takes one level away. With it, the whole maximum is back.
 	await page.getByRole("button", {name: "Long rest", exact: true}).click();

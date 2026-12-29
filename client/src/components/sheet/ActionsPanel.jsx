@@ -1,47 +1,18 @@
 // The "Actions" box of the Main tab: the weapons, the spells and the features that a character uses with an action, a
 // bonus action or a reaction. The rules are in @shared/engine/actions.js, and the rows are in ActionRows.jsx. The app
-// reads features and items from their texts, so the owner can hide a row and add one by hand.
+// reads features and items from their texts, so the owner can hide a row and add one by hand in the
+// dialog of ActionPicker.jsx.
 import {useMemo, useState} from "react";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {spellLevelLabel} from "../../lib/format.js";
-import {ClassDice, FeatureRow, MoreSpells, SpellRow, WeaponRow, originGroup} from "./ActionRows.jsx";
+import {ClassDice, FeatureRow, MoreSpells, SpellRow, WeaponRow} from "./ActionRows.jsx";
 import {Icon} from "../ui.jsx";
 import {CastDialog, useCast} from "./CastDialog.jsx";
-import {EffectLine} from "./Effects.jsx";
+import {ActionPicker} from "./ActionPicker.jsx";
 import {SlotLine} from "./SpellSlots.jsx";
-import {ACTION_TYPES, actionItems, addAction, attackRows, featureId, hideAction, showAction, spellValues, splitStandard} from "@shared/engine/actions.js";
+import {ACTION_TYPES, attackRows, spellValues, splitStandard} from "@shared/engine/actions.js";
 import {TURN_ACTIONS} from "@shared/used-actions.js";
-
-function AddRow ({sources, onAdd}) {
-	const t = useT();
-	const [picked, setPicked] = useState("");
-	const [type, setType] = useState("bonus");
-	// Each feature and item once, under the same headings as on the Features tab.
-	const groups = new Map();
-	const seen = new Set();
-	for (const f of sources) {
-		const id = featureId(f);
-		if (!f.name || seen.has(id)) continue;
-		seen.add(id);
-		const label = originGroup(f.origin, t);
-		if (!groups.has(label)) groups.set(label, []);
-		groups.get(label).push({id, name: f.label || f.name});
-	}
-	return <div className="row mt actions-add">
-		<select className="actions-add__feature" aria-label={t("sheet.actions.addFeature")} value={picked} onChange={e => setPicked(e.target.value)}>
-			<option value="">{t("sheet.actions.pickFeature")}</option>
-			{[...groups.entries()].map(([label, list]) => <optgroup key={label} label={label}>{list.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</optgroup>)}
-		</select>
-		<select aria-label={t("sheet.actions.addType")} value={type} onChange={e => setType(e.target.value)}>
-			{ACTION_TYPES.map(k => <option key={k} value={k}>{t(`sheet.actionType.${k}`)}</option>)}
-		</select>
-		<button type="button" className="btn btn-sm" disabled={!picked} onClick={() => {
-			onAdd(picked, type);
-			setPicked("");
-		}}>{t("common.add")}</button>
-	</div>;
-}
 
 /** One shape for each type of action, so that the groups differ also without their color. */
 const TYPE_SHAPES = {
@@ -91,6 +62,20 @@ function SpellPart ({list, columns, rowProps, moreProps}) {
 	</>;
 }
 
+/** So many hidden rows have their name below the list. */
+const NAMED = 3;
+
+/** What the player hid. It stands below the list, so that nobody misses a row for a whole evening. */
+function HiddenRows ({list, onShow}) {
+	const t = useT();
+	const names = list.slice(0, NAMED).map(row => row.name).join(", ");
+	const more = list.length - NAMED;
+	return <div className="row small actions-hidden no-print" data-testid="hidden-actions">
+		<span className="muted">{t(more > 0 ? "sheet.actions.hiddenMore" : "sheet.actions.hiddenRows", {n: list.length, names, more})}</span>
+		<button type="button" className="btn btn-xs" aria-haspopup="dialog" onClick={onShow}>{t("sheet.actions.showHidden")}</button>
+	</div>;
+}
+
 const Part = ({name, columns, children = null}) => <tr className="action-cols__part"><th scope="rowgroup" colSpan={columns}><span className="action-cols__head">{name}{children}</span></th></tr>;
 
 /** The standard actions of a group. The rare ones show after a click. */
@@ -113,7 +98,7 @@ function StandardActions ({list}) {
  */
 export function ActionsPanel ({char, sheet, features, attacks, update, change, setState, canEditState, turn = null, roll, modeOf, idx}) {
 	const t = useT();
-	const [editing, setEditing] = useState(false);
+	const [picker, setPicker] = useState(null); // "all" or "hidden" while the dialog is open
 	const casting = useCast({char, sheet, idx, setState});
 	const weapons = useMemo(() => attackRows(sheet.attacks, char.actionList), [sheet.attacks, char.actionList]);
 	const spells = useMemo(() => new Map(sheet.actions.rows.filter(row => row.spell).map(row => {
@@ -122,7 +107,6 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 	})), [sheet, idx]);
 	const {rows} = sheet.actions;
 	const hidden = [...weapons.hidden, ...sheet.actions.hidden];
-	const edit = editing && Boolean(update);
 	const groups = ACTION_TYPES.map(type => {
 		const list = rows.filter(row => row.type === type);
 		const of = {type, weapons: type === "action" ? weapons.rows : [], dice: type === "action" && sheet.classDice.length > 0, spells: list.filter(row => row.spell).map(row => spells.get(row.id)), features: list.filter(row => !row.spell)};
@@ -130,47 +114,39 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 	}).filter(g => g.weapons.length || g.dice || g.spells.length || g.features.length || g.standard.common.length);
 	const resourcesOf = row => (row.uses || []).map(id => sheet.resources.find(r => r.id === id)).filter(Boolean);
 	const showEnd = rows.some(row => (row.spell ? canEditState && spells.get(row.id).values.row : row.uses?.length));
-	const columns = 4 + (showEnd ? 1 : 0) + (edit ? 1 : 0);
-	const hideButton = row => (edit ? <td className="action-cols__hide"><button type="button" className="btn btn-xs" aria-label={t(row.manual ? "sheet.actions.removeOf" : "sheet.actions.hideOf", {name: row.name})} onClick={() => update(hideAction(char, row))}>{t(row.manual ? "common.remove" : "sheet.actions.hide")}</button></td> : null);
+	const columns = 4 + (showEnd ? 1 : 0);
 	const state = {state: char.state, setState: canEditState ? setState : null};
 	const cast = canEditState ? row => casting.open(row.spell.row, sheet.spellcasting.classes.find(b => b.classKey === row.spell.classKey) || null) : null;
 	const manyClasses = sheet.spellcasting.classes.length > 1;
 	const spellProps = {
 		columns,
-		rowProps: row => ({...state, manyClasses, resources: resourcesOf(row), onCast: cast && (() => cast(row)), roll, modeOf, mods: sheet.rollMods, showEnd, hide: hideButton(row)}),
-		moreProps: {state: char.state, manyClasses, resourcesOf, onCast: cast, onHide: edit ? row => update(hideAction(char, row)) : null},
+		rowProps: row => ({...state, manyClasses, resources: resourcesOf(row), onCast: cast && (() => cast(row)), roll, modeOf, mods: sheet.rollMods, showEnd}),
+		moreProps: {state: char.state, manyClasses, resourcesOf, onCast: cast},
 	};
 	return <div className="panel actions-panel">
 		<div className="panel__head"><h3 className="panel__title">{t("sheet.actions")}</h3>
-			{update ? <button type="button" className="btn btn-sm no-print" aria-pressed={editing} title={t("sheet.actions.editHelp")} onClick={() => setEditing(!editing)}>{t(editing ? "common.done" : "common.edit")}</button> : null}
+			{update ? <button type="button" className="btn btn-sm no-print" aria-haspopup="dialog" title={t("sheet.actions.editHelp")} onClick={() => setPicker("all")}>{t("sheet.actions.choose")}</button> : null}
 		</div>
 		<div className="panel__body">
 			{turn ? <UsedActions turn={turn} /> : null}
-			<EffectLine char={char} sheet={sheet} idx={idx} update={update} setState={state.setState} />
 			<SlotLine casting={sheet.spellcasting} {...state} />
-			{edit ? <p className="small muted actions-panel__note">{t("sheet.actions.note")}</p> : null}
 			{rows.length || weapons.rows.length ? null : <p className="small muted">{t(update ? "sheet.actions.noneEdit" : "sheet.actions.none")}</p>}
-			{groups.length ? <table className={`table action-cols${showEnd ? " action-cols--uses" : ""}${edit ? " action-cols--edit" : ""}`}>
-				<colgroup><col className="attack-cols__name" /><col className="attack-cols__hit" /><col /><col className="action-cols__reach" />{showEnd ? <col className="action-cols__uses" /> : null}{edit ? <col className="action-cols__tool" /> : null}</colgroup>
+			{groups.length ? <table className={`table action-cols${showEnd ? " action-cols--uses" : ""}`}>
+				<colgroup><col className="attack-cols__name" /><col className="attack-cols__hit" /><col /><col className="action-cols__reach" />{showEnd ? <col className="action-cols__uses" /> : null}</colgroup>
 				{groups.map(g => <tbody key={g.type} className={`action-cols__type action-cols__type--${g.type}`}>
 					<tr className="action-cols__group"><th scope="rowgroup" colSpan={columns}><span className="action-cols__title"><TypeIcon type={g.type} /> <span className="grow">{t(`sheet.actionType.${g.type}`)}</span>{g.type === "action" ? <span className="small action-cols__count">{t("sheet.attacksPerAction", {n: sheet.attacksPerAction})}</span> : null}</span></th></tr>
 					{g.weapons.length || g.dice ? <Part name={t("sheet.actions.weapons")} columns={columns} /> : null}
-					{g.weapons.map(row => <WeaponRow key={row.id} a={row.attack} sheet={sheet} features={features} idx={idx} attacks={attacks} change={change} showEnd={showEnd} hide={hideButton(row)} />)}
+					{g.weapons.map(row => <WeaponRow key={row.id} a={row.attack} sheet={sheet} features={features} idx={idx} attacks={attacks} change={change} showEnd={showEnd} />)}
 					{g.dice ? <tr className="action-cols__standard"><td colSpan={columns}><ClassDice sheet={sheet} roll={roll} /></td></tr> : null}
 					{g.spells.length ? <SpellPart list={g.spells} {...spellProps} /> : null}
 					{g.features.length ? <Part name={t(g.features.some(row => row.origin?.type === "item") ? "sheet.actions.featuresItems" : "sheet.actions.features")} columns={columns} /> : null}
-					{g.features.map(row => <FeatureRow key={row.id} row={row} resources={resourcesOf(row)} {...state} showEnd={showEnd} hide={hideButton(row)} />)}
+					{g.features.map(row => <FeatureRow key={row.id} row={row} resources={resourcesOf(row)} {...state} showEnd={showEnd} />)}
 					{g.standard.common.length ? <tr className="action-cols__standard"><td colSpan={columns}><StandardActions list={g.standard} /></td></tr> : null}
 				</tbody>)}
 			</table> : null}
-			{edit ? <>
-				<AddRow sources={[...features, ...actionItems(sheet.inventory, char.ruleset)]} onAdd={(id, type) => update(addAction(char, id, type))} />
-				{hidden.length ? <div className="row mt small actions-hidden" role="group" aria-label={t("sheet.actions.hidden")}>
-					<span>{t("sheet.actions.hidden")}:</span>
-					{hidden.map(row => <button key={row.id} type="button" className="chip" aria-label={t("sheet.actions.showOf", {name: row.name})} title={t("sheet.actions.showOf", {name: row.name})} onClick={() => update(showAction(char, row.id))}>{`↺ ${row.name} · ${t(`sheet.actionType.${row.type}`)}`}</button>)}
-				</div> : null}
-			</> : null}
+			{update && hidden.length ? <HiddenRows list={hidden} onShow={() => setPicker("hidden")} /> : null}
 		</div>
+		{picker && update ? <ActionPicker char={char} sheet={sheet} features={features} start={picker} update={update} onClose={() => setPicker(null)} /> : null}
 		{casting.cast ? <CastDialog key={casting.cast.open} cast={casting.cast} char={char} sheet={sheet} idx={idx} setState={setState} roll={roll} modeOf={modeOf} onClose={casting.close} /> : null}
 	</div>;
 }

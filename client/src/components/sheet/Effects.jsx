@@ -1,5 +1,5 @@
-// The effects of a character: the line at the top of the box "Actions" with those that are on, and the dialog of
-// "+ Effect" with the ready-made ones and those that the player makes. The rules are in @shared/engine/roll-mods.js and
+// The effects of a character: the dialog of "+ Effect" with the ready-made ones and those that the player makes. The line
+// "On you" (OnYou.jsx) shows those that are on. The rules are in @shared/engine/roll-mods.js and
 // @shared/engine/spell-effects.js. What is on is play state, so the DM can change it too.
 import {useMemo, useState} from "react";
 import {useT} from "../../i18n/index.js";
@@ -169,39 +169,26 @@ const toggleOwn = (setState, effect) => setState(s => {
 	s.activeEffects = effect.on ? s.activeEffects.filter(id => id !== effect.id) : [...(s.activeEffects || []), effect.id];
 });
 
-/**
- * The effects that are on, at the top of the box "Actions", with "+ Effect". `update` is null in a read-only view, and
- * `setState` is null for a viewer who cannot change the play state.
- */
-export function EffectLine ({char, sheet, idx, update, setState}) {
-	const t = useT();
-	const [dialog, setDialog] = useState(null); // {pick} or {effect}. Without an effect the form makes a new one.
-	const active = [
-		...sheet.effects.filter(e => e.on).map(e => ({id: e.id, name: e.name, changes: e.changes, end: () => toggleOwn(setState, e)})),
-		...sheet.spellEffects.map(e => ({id: e.key, name: e.name, changes: e.changes, own: e.own, end: () => setState(s => endSpellEffect(s, e.key))})),
-	];
-	if (!active.length && !setState) return null;
-	const close = () => setDialog(null);
+/** The effects that are on: [{id, name, changes, own, end}]. `own` is one of the own concentration. */
+export const activeEffects = (sheet, setState) => [
+	...sheet.effects.filter(e => e.on).map(e => ({id: e.id, name: e.name, changes: e.changes, end: () => toggleOwn(setState, e)})),
+	...sheet.spellEffects.map(e => ({id: e.key, name: e.name, changes: e.changes, own: e.own, end: () => setState(s => endSpellEffect(s, e.key))})),
+];
+
+/** The dialog of "+ Effect", and from it the form for an own effect. `update` is null in a read-only view. */
+export function EffectDialogs ({char, sheet, idx, update, setState, onClose}) {
+	const [form, setForm] = useState(null); // {effect}. Without an effect the form makes a new one.
 	const save = fields => {
 		const list = char.effects || [];
-		if (dialog.effect) update({...char, effects: list.map(e => (e.id === dialog.effect.id ? {id: e.id, ...fields} : e))});
+		if (form.effect) update({...char, effects: list.map(e => (e.id === form.effect.id ? {id: e.id, ...fields} : e))});
 		else {
 			const id = newItemId();
 			update({...char, effects: [...list, {id, ...fields}], state: {...char.state, activeEffects: [...(char.state.activeEffects || []), id]}});
 		}
-		close();
+		onClose();
 	};
-	return <div className="effect-line" role="group" aria-label={t("effects.title")} data-testid="effects">
-		<span className="small muted" aria-hidden="true">{t("effects.title")}:</span>
-		{active.map(e => <span key={e.id} className="effect-chip">
-			<span><b>{e.name}</b> <span className="effect-chip__text">{effectText(t, e.changes)}</span></span>
-			{e.own ? <ConcentrationMark /> : null}
-			{setState ? <button type="button" className="plain-btn effect-chip__end no-print" aria-label={t("effects.endOf", {name: e.name})} title={t("effects.endOf", {name: e.name})} onClick={e.end}>{"✕"}</button> : null}
-		</span>)}
-		{setState ? <button type="button" className="btn btn-xs no-print" aria-haspopup="dialog" onClick={() => setDialog({pick: true})}>{`+ ${t("effects.new")}`}</button> : null}
-		{dialog?.pick ? <EffectPicker char={char} sheet={sheet} idx={idx} update={update} setState={setState} onNew={() => setDialog({})} onEdit={effect => setDialog({effect})} onClose={close} />
-			: dialog ? <EffectDialog sheet={sheet} effect={dialog.effect} onSave={save} onClose={close} /> : null}
-	</div>;
+	return form ? <EffectDialog sheet={sheet} effect={form.effect} onSave={save} onClose={onClose} />
+		: <EffectPicker char={char} sheet={sheet} idx={idx} update={update} setState={setState} onNew={() => setForm({})} onEdit={effect => setForm({effect})} onClose={onClose} />;
 }
 
 /** The button "Put it on me" after a cast. It shows only for a spell of the list that helps. */
