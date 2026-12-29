@@ -15,6 +15,7 @@ that hidden rows can come back.
 - [x] The line "On you" is below the hit points on every tab. It has a label for each active effect, condition, the
       exhaustion and the concentration. Each label says what it does and has "✕" to end it.
 - [x] "+ Effect" and "+ Condition" open a dialog. Without anything on the character, only the two buttons show.
+- [x] When the line needs more than one row, a button folds it to small marks in one row. The browser keeps the choice.
 - [x] A viewer who cannot change the play state sees the line only when something is on the character.
 - [x] "Choose actions" opens a dialog with a search at the top, the filter "All" and "Hidden", and check marks for
       weapons, spells, features and items.

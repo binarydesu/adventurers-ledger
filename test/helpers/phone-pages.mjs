@@ -378,6 +378,16 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await check("conditions of a character");
 	await conditions.getByRole("button", {name: "Done"}).click();
 	await check("sheet with effects");
+	// The line folds to one row of small marks, and stays so after a reload. A click on a mark opens it again.
+	const line = page.getByTestId("on-you");
+	await line.getByRole("button", {name: "Show what is on you in one line"}).click();
+	await page.reload();
+	await expect(line.locator(".on-you__pip").first()).toBeVisible();
+	expect((await line.boundingBox()).height).toBeLessThan(50);
+	await check("sheet with the folded line");
+	await line.locator(".on-you__pip").first().click();
+	await expect(line.getByRole("button", {name: "+ Effect"})).toBeVisible();
+	await page.getByRole("tab", {name: "Main"}).click();
 	await page.locator(".actions-panel").getByRole("button", {name: "Choose actions"}).click();
 	const actions = page.getByRole("dialog", {name: "Choose actions"});
 	for (const box of (await actions.getByRole("checkbox", {checked: true}).all()).slice(0, 4).reverse()) await box.uncheck();

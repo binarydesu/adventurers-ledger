@@ -1086,6 +1086,8 @@ export default {
 	"sheet.failures": "Failures",
 	"sheet.hitDice": "Hit dice",
 	"sheet.onYou": "On you",
+	"sheet.onYouFold": "Show what is on you in one line",
+	"sheet.onYouOpen": "Show what is on you with its values",
 	"sheet.condition": "Condition",
 	"sheet.concentrationOn": "Concentration: {spell}",
 	"sheet.exhaustionChange": "Change the exhaustion",

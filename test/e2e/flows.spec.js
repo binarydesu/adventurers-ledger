@@ -5920,6 +5920,21 @@ test("effects and conditions: the numbers and rolls follow, a critical hit doubl
 	await dialog.getByRole("button", {name: "Save"}).click();
 	await expect(ac).toHaveText(String(before + 2));
 	await expect(panel).toContainText("Blessed +1d4 weapon attacks · +2 armor class");
+	// One line needs no small form. A narrow window does, and each mark says what it is.
+	const fold = panel.getByRole("button", {name: "Show what is on you in one line"});
+	await expect(fold).toHaveCount(0);
+	const size = page.viewportSize();
+	await page.setViewportSize({width: 390, height: 844});
+	await fold.click();
+	await expect(panel.getByRole("button", {name: "Blessed: +1d4 weapon attacks · +2 armor class"})).toHaveText("Bl");
+	await expect(panel.getByRole("button", {name: "Poisoned: disadvantage on attack rolls, ability checks"})).toHaveText("Po");
+	await expect(panel.getByRole("button", {name: "+ Effect"})).toHaveCount(0);
+	await page.setViewportSize(size);
+	await expect(panel.getByRole("button", {name: "+ Effect"})).toBeVisible();
+	await page.setViewportSize({width: 390, height: 844});
+	await panel.getByRole("button", {name: "Show what is on you with its values"}).click();
+	await expect(panel).toContainText("Blessed +1d4 weapon attacks");
+	await page.setViewportSize(size);
 
 	// The attack has the die and the disadvantage of the condition, and the label names both.
 	await fixDice(20);
