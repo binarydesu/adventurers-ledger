@@ -47,8 +47,9 @@ test("each trait and feat with a natural weapon that is always there gives an at
 	};
 	for (const [key, race] of [...idx.races, ...idx.subraces]) for (const trait of race.entries || []) if (trait?.name) check(key, trait, "species");
 	for (const [key, feat] of idx.feats) check(key, feat, "feat");
-	console.log(`${found} natural weapons. Without an attack: ${[...new Set(missing)].join("; ") || "none"}`);
-	assert.ok(found >= 10, `only ${found}`);
+	// The weapon of a shifter is there for a time, and the hybrid picks its weapon as an option.
+	assert.deepEqual([...new Set(missing)].filter(x => !/^(?:shifter\b.*: Shifting|simic hybrid\|ggr: )/.test(x)), []);
+	assert.ok(found >= 20, `only ${found}`);
 });
 
 test("a trait with several weapons, and a weapon that the player picks as an option", opts, () => {
@@ -70,4 +71,15 @@ test("a trait of a minotaur or a centaur that attacks as a bonus action has the 
 		assert.deepEqual([row?.type, row?.attack?.damage], ["bonus", attacks.find(a => a.name === name)?.damage], key);
 		assert.ok(row.attack, key);
 	}
+});
+
+test("the weapon in the text of a plain trait or of a feat keeps its name and its damage type", opts, () => {
+	const weapons = (name, entries, origin) => naturalWeapons([{name, origin, entries}]).map(w => [w.name, w.die, w.type]);
+	const horns = key => weapons("Horns", idx.races.get(key).entries.find(e => e.name === "Horns").entries, "species");
+	assert.deepEqual(horns("tauren|wow"), [["Horns", "1d6", "piercing"]]);
+	assert.deepEqual(weapons("Dragon Hide", idx.feats.get("dragon hide|xge").entries, "feat"), [["Dragon Hide", "1d4", "slashing"]]);
+	const minotaur = idx.races.get("minotaur (amonkhet)|psa");
+	assert.ok(minotaur, "the key of the species");
+	const trait = minotaur.entries.find(e => /^natural weapon/i.test(e.name));
+	assert.deepEqual(weapons(trait.name, trait.entries, "species"), [["Horns", "1d6", "piercing"]]);
 });

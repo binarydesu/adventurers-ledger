@@ -158,3 +158,22 @@ test("the words of an attack with a natural weapon", () => {
 	for (const text of ["When you make an attack with your barbs, you shout.", "As a bonus action, you can make an attack with your sword."]) assert.equal(found(text), false, text);
 	assert.equal(attacksWithNaturalWeapon({origin: "class", entries: row("You can make one attack with your barbs.").entries}), false);
 });
+
+test("a hit with an unarmed strike still is a weapon when the text names one", () => {
+	const hit = "When you hit with your Unarmed Strike and deal damage, you can deal Piercing damage equal to {@damage 1d6} plus your Strength modifier.";
+	assert.deepEqual(read(`Your barbs are sharp natural weapons. ${hit}`), strike("1d6", "piercing"));
+	assert.deepEqual(read("If you hit with an unarmed strike using your barbs, you deal piercing damage equal to {@damage 1d6} + your Strength modifier."), strike("1d6", "piercing"));
+	assert.deepEqual(read(hit), []);
+});
+
+test("the points of a list do not depend on each other, and a later level gives no attack", () => {
+	assert.deepEqual(read({type: "list", items: ["While you wear no armor, your skin is hard.", OLD]}), strike("1d6", "piercing"));
+	assert.deepEqual(read(`Beginning at 3rd level, your barbs grow. ${OLD}`), []);
+	assert.deepEqual(read(`${OLD} At 5th level, the damage increases.`), strike("1d6", "piercing"));
+});
+
+test("the name comes from the words of the hit first", () => {
+	const names = text => naturalWeapons([{name: "Natural Weapon", origin: "species", entries: [text]}]).map(w => w.name);
+	assert.deepEqual(names("Your barbed maw is a natural weapon, which you can use to make unarmed strikes. If you hit with your nip, you deal piercing damage equal to {@damage 1d6} + your Strength modifier."), ["Nip"]);
+	assert.deepEqual(names("You can use your barbs as a natural weapon to make unarmed strikes. If you hit with them, you deal piercing damage equal to {@damage 1d6} + your Strength modifier."), ["Barbs"]);
+});

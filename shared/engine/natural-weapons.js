@@ -37,17 +37,17 @@ const IS_WEAPON = /\bis a natural weapon, which counts as a simple melee weapon 
 const OWN_ABILITY = /^you add your (?<ability>[a-z]+) modifier(?:, instead of your strength modifier,)? to the attack and damage rolls\b/i;
 const WEAPON_DAMAGE = new RegExp(`^it deals ${DIE} ${TYPE} damage on a hit\\.$`, "i");
 
-/** A weapon that the character has only for a time gives no attack. */
-const FOR_A_TIME = /\b(?:while|until|during|shifted|rage|raging|transform(?:ed|s)?|minutes?|hours?|rounds?)\b/i;
+/** A weapon that the character has only for a time, or from a later level on, gives no attack. */
+const FOR_A_TIME = /\b(?:(?:beginning|starting) at|at \d+(?:st|nd|rd|th) level|you reach|while|until|during|shifted|rage|raging|transform(?:ed|s)?|minutes?|hours?|rounds?)\b/i;
 /** What stands below such words can be an option that the player did not take. */
 const CHOICE = /\b(?:choose|chosen|choice|one of the following)\b/i;
 
 /** A trait with this name says nothing about its weapon, so the name comes from the text. */
 const PLAIN_NAME = /^natural (?:melee )?(?:weapon|attack|weaponry)s?$/i;
 const NOUN = [
-	new RegExp(`^your (?<weapon>${WORDS}) (?:is|are) (?:an? )?natural (?:melee )?weapons?\\b`, "i"),
+	new RegExp(`\\bhit with (?:an unarmed strike using )?your (?<weapon>${WORDS}), `, "i"),
+	new RegExp(`^your (?<weapon>${WORDS}) (?:is|are) (?:an? )?(?:[a-z]+ )?natural (?:melee )?weapons?\\b`, "i"),
 	new RegExp(`\\buse your (?<weapon>${WORDS}) to make (?:an )?unarmed strikes?\\b`, "i"),
-	new RegExp(`\\bhit with your (?<weapon>${WORDS}), `, "i"),
 ];
 
 const abilityOf = word => ABILITIES.find(ability => lc(word).slice(0, 3) === ability) || "str";
@@ -55,8 +55,8 @@ const isAlways = lines => !lines.some(line => FOR_A_TIME.test(line));
 
 /** "constrict attack" is "Constrict". Null for words that name two weapons. */
 function weaponName (words) {
-	const name = String(words || "").replace(/ attack$/i, "").trim();
-	return name && !/ (?:and|or) /i.test(name) ? name.charAt(0).toUpperCase() + name.slice(1) : null;
+	const name = String(words || "").replace(/ attack$| as (?:an? )?natural (?:melee )?weapons?$/i, "").trim();
+	return name && !IS_STRIKE.test(name) && !/ (?:and|or) /i.test(name) ? name.charAt(0).toUpperCase() + name.slice(1) : null;
 }
 
 /** The name of the weapon in the text, or null. */
@@ -82,7 +82,8 @@ function readParagraph (name, lines, before) {
 		if (better) return {die: better.die, better: true};
 		const strike = STRIKES.map(find).find(Boolean);
 		if (!strike) return null;
-		if (IS_STRIKE.test(strike.weapon)) return {die: strike.die, better: true};
+		// "Your horns are natural weapons. When you hit with your Unarmed Strike, ..." is a weapon all the same.
+		if (IS_STRIKE.test(strike.weapon) && !nounIn(lines)) return {die: strike.die, better: true};
 		const named = /^your /i.test(strike.weapon || "") ? weaponName(strike.weapon.slice(5)) : null;
 		const shown = isOwn ? (PLAIN_NAME.test(name) && nounIn(lines)) || name : named;
 		return shown ? {name: shown, die: strike.die, type: lc(strike.type), ability: "str", unarmed: true, ...(strike.dex ? {dex: true} : {})} : null;
@@ -106,7 +107,8 @@ function readEntries (name, entries, above, depth) {
 		if (["entries", "section", undefined].includes(entry?.type)) return readEntries(entry?.name || name, entry?.entries, before, depth + 1);
 		// A list of named entries can have options that the player did not take.
 		const items = entry.type === "list" && Array.isArray(entry.items) && !before.some(line => CHOICE.test(line)) ? entry.items : [];
-		return readEntries(name, items.filter(item => typeof item === "string"), before, depth + 1);
+		// The points of a list do not depend on each other.
+		return items.filter(item => typeof item === "string").flatMap(item => readEntries(name, [item], before, depth + 1));
 	});
 }
 
