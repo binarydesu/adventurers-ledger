@@ -192,8 +192,8 @@ export const DIALOGS = {
 	"SpellScroll.jsx scroll.pickTitle": "scroll, choose the spell",
 	"SpellsTab.jsx sheet.spellbookTitle": "spellbook",
 	"Treasury.jsx treasury.split": "split the coins",
-	"Initiative.jsx init.clear": "the end of a fight",
-	"Initiative.jsx init.start": "initiative, start the fight",
+	"InitDialogs.jsx init.clear": "the end of a fight",
+	"InitDialogs.jsx init.start": "initiative, start the fight",
 	"parts.jsx common.loading": "a dialog that does not load",
 	"ui.jsx common.delete": "delete a clock",
 };
