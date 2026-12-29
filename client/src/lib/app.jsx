@@ -162,9 +162,10 @@ export function AppProvider ({children}) {
 		}
 	}, [toast, secretIn, t]);
 
+	// On a phone or a tablet, the open log would cover the next page.
 	useEffect(() => {
 		const onRoute = () => {
-			if (window.matchMedia?.("(max-width: 800px)").matches) setDiceOpen(false);
+			if (window.matchMedia?.("(max-width: 1100px), (pointer: coarse)").matches) setDiceOpen(false);
 		};
 		window.addEventListener("hashchange", onRoute);
 		return () => window.removeEventListener("hashchange", onRoute);

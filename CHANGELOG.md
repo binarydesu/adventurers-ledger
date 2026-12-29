@@ -16,6 +16,9 @@
 
 **Fixed**
 
+- On a tablet, the form of an NPC shows all fields. Before, the skills lay on top of each other or were cut off.
+- On a tablet, the hit points of a sidekick no longer lie on top of its armor class.
+- On a tablet, the dice log closes when you go to another page, as on a phone. Before, it covered the buttons of the next page.
 - The box "Actions": a long name leaves no mark alone on a line of its own.
 - Server edition: the same 5etools files always give the same rules data. Before, the order of classes and spells changed with the time that each file took to load.
 - A random name fits the gender. Before, a male character of most species got a female name.
