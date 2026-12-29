@@ -24,14 +24,20 @@ const GRANTS = [
 		/\b(?:use|spend|expend|take) (?:an|your) action (?:to|and)\b/g,
 		/\b(?:use|take) (?:a|the) (?:magic|utilize) action\b/g,
 		/\busing (?:an|your) action\b/g,
+		/\bas your action\b/g,
+		/(?<!\b(?:longer|normally|neither|that|which) )\brequires (?:you to use )?your action\b/g,
+		/\bwhile holding (?:the|this|that) (?:object|item)[^.,]{0,40}, a creature can (?:take|use) (?:an|a|its) (?:magic )?action\b/g,
 	]],
 	["bonus", [
-		/\bas a bonus action\b/g,
+		/\bas (?:a |your )?bonus action\b/g,
+		/\b(?:use|with|using) the bonus action granted by\b/g,
+		/\byou or another creature (?:takes?|uses?|can take|can use) a bonus action\b/g,
 		/\b(?:use|spend|expend|take) (?:a|your) bonus action\b/g,
 		/\b(?:with|using) (?:a|your) bonus action\b/g,
 	]],
 	["reaction", [
-		/\bas a reaction\b/g,
+		/\bas (?:a |your )?reaction\b/g,
+		/\b(?:get|gain|have) a special reaction that you can (?:take|use)\b/g,
 		/\b(?:use|spend|expend|take) (?:a|your) reaction\b/g,
 		/\b(?:with|using) (?:a|your|this) reaction\b/g,
 		/\byou can make an opportunity attack\b/g,
@@ -44,12 +50,35 @@ const NOT_A_GRANT = [
 	// "When you take a bonus action to rage, you can also …" and "Whenever you activate it with a bonus action, …" change
 	// an action that something else gives. The phrase stands in the "when you" clause itself, so no comma comes first.
 	// "When you activate it and as a bonus action on your later turns, …" does give a use, so "and" ends the clause.
-	/\b(?:when|whenever|if|after|each time) you (?:(?!\b(?:and|or)\b)[^,.:;])*$/,
+	// "When you are hit you can use your reaction" lacks a comma: "you can" ends the clause too.
+	/\b(?:when|whenever|if|after|each time) you (?:(?!\b(?:and|or|you can|you may)\b)[^,.:;])*$/,
 	// "You can't take a reaction", "without using an action".
-	/(?:\bcan't|\bcannot|\bcan not|\bunable to|\bnot|\bwithout|\bnever)(?: (?:take|use|spend|expend))? $/,
+	/(?:\bcan't|\bcannot|\bcan not|\bunable to|\bnot|\bwithout|\bnever|\binstead of)(?: (?:take|use|spend|expend))? $/,
 	// "The target can use an action to …": somebody else acts.
 	/\b(?:a|an|another|the|that|this|each|any) (?:other |affected |chosen |willing )?(?:creature|target|ally)\b[^,.:;]*\b(?:can|may|must) (?:then |also |immediately )?$/,
 ];
+
+// "When you take the Attack action, you can replace one of your attacks with …": something takes the place of an attack,
+// or costs a use, a point or a die as part of the action.
+const ATTACK_ACTION = "\\b(?:when|whenever|if|once per turn when) you (?:take|use) the attack action\\b[^.:;]*?,? you (?:can|may) (?:also )?";
+const HOW_MANY = "(?:one|an|a single|any(?: number)?)(?: or (?:all|more))?(?: of)?";
+const ONE_ATTACK = `${HOW_MANY}(?: (?:your|the|those|these|its))?(?: own)?(?: (?:weapon|melee|ranged))? attacks?\\b(?! rolls?)`;
+const REPLACES = [
+	new RegExp(`${ATTACK_ACTION}(?:expend|spend)\\b(?! (?:all |half |some )?(?:of )?your movement)`),
+	new RegExp(`${ATTACK_ACTION}(?:replace|forgo|forego) ${ONE_ATTACK}`),
+	new RegExp(`\\b(?:you can|you may|your turn,) (?:replace|forgo|forego) ${ONE_ATTACK}`),
+	new RegExp(`\\bin place of ${ONE_ATTACK}`),
+	/\battack option (?:that )?you can use (?:with|as part of) the attack action\b/,
+];
+/** Not a row of its own: a spell has its row, another type of action has its group, and "if you replace" is a condition. */
+const NO_REPLACE = [
+	/\b(?:cast|casts|casting|cantrips?|spells?)\b(?! save)/,
+	/\b(?:as|use|take|spend|and|using) (?:a |your )?bonus action\b/,
+	/\b(?:as a|use your|take a|spend your) reaction\b/,
+	/\b(?:when|whenever|if) you (?:replace|forgo|forego)\b/,
+	/\b(?:it|they) (?:can|may) (?:replace|forgo|forego)\b/,
+];
+const replacesAttack = sentence => REPLACES.some(rx => rx.test(sentence)) && !NO_REPLACE.some(rx => rx.test(sentence));
 
 /** Blocks whose text describes something else: random effects, sidebars, stat blocks and lists of options. */
 const SKIPPED = new Set(["table", "image", "gallery", "inset", "insetReadaloud", "quote", "statblock", "statblockInline", "refOptionalfeature"]);
@@ -64,7 +93,9 @@ export function typesOfText (text) {
 		const before = plain.slice(Math.max(0, match.index - LOOK_BACK), match.index);
 		return !NOT_A_GRANT.some(rx => rx.test(before));
 	};
-	return GRANTS.filter(([, patterns]) => patterns.some(rx => [...plain.matchAll(rx)].some(counts))).map(([type]) => type);
+	const isAction = plain.includes("attack") && plain.split(/(?<=[.!?]) /).some(replacesAttack);
+	return GRANTS.filter(([type, patterns]) => (type === "action" && isAction) || patterns.some(rx => [...plain.matchAll(rx)].some(counts)))
+		.map(([type]) => type);
 }
 
 /** The identity of a feature on a sheet. Two classes can have a feature with the same name, such as Channel Divinity. */

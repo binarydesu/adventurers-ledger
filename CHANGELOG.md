@@ -18,7 +18,9 @@
 
 - The box "Actions" and the printed sheets list the natural weapons of a species or a feat, such as a bite, claws, horns or hooves. Before, only the text on the tab "Features" had them. A weapon that lasts only for a time has no row.
 - The box "Actions": a trait that attacks with a natural weapon as a bonus action shows the to-hit value and the damage of this attack, and it has a counter for its uses.
-- The unarmed strike has the die that a fighting style or a feat gives it. Before, it showed 1 + Strength.
+- The box "Actions" and the printed sheets list the weapons that a subclass or another feature creates, such as psychic blades, the weapon of an armor model or the claws of a rage. The attack uses the ability that the text of the feature names. This also works for homebrew.
+- The unarmed strike has the die, the ability and the damage type that a fighting style, a feat or a subclass gives it. Before, it showed 1 + Strength.
+- The box "Actions" lists features that take the place of an attack, such as the breath weapon of the 2024 dragonborn. It also lists features that name their action in rarer words, such as "requires your action" or "you can use the bonus action to".
 - The box "Actions": a long name leaves no mark alone on a line of its own.
 - Server edition: the same 5etools files always give the same rules data. Before, the order of classes and spells changed with the time that each file took to load.
 - A random name fits the gender. Before, a male character of most species got a female name.

@@ -344,3 +344,41 @@ test("actions: a natural weapon is an attack, and a trait that bites with a bonu
 	await noSideScrollNow();
 	await page.setViewportSize({width: 1280, height: 720});
 });
+
+test("actions: a weapon that a trait creates is an attack, and a trait that takes the place of an attack is an action", async () => {
+	await addHomebrew("Frost Book", {
+		_meta: {sources: [{json: "HBFrost", full: "The Frost Book", abbreviation: "HBFrost"}], edition: "one"},
+		race: [{name: "Frostling", source: "HBFrost", size: ["M"], speed: 30, entries: [
+			{type: "entries", name: "Winter Forge", entries: [{type: "entries", name: "Ice Lance", entries: ["The lance counts as a simple melee weapon with the reach property, and it deals {@damage 1d10} cold damage on a hit. When you attack with it, you can add your Intelligence modifier, instead of Strength or Dexterity, to the attack and damage rolls."]}]},
+			{type: "entries", name: "Icy Gust", entries: ["When you take the {@action Attack|XPHB} action on your turn, you can replace one of your attacks with a gust of cold air."]},
+			{type: "entries", name: "Frozen Fists", entries: ["When you hit with your {@variantrule Unarmed Strike|XPHB} and deal damage, you can deal Cold damage equal to {@damage 1d4} plus your Strength modifier instead of the normal damage of an Unarmed Strike."]},
+		]}],
+	});
+	await importCharacter({
+		...newCharacter({ruleset: "2024", name: "Frost Hero"}),
+		species: {key: "frostling|hbfrost"},
+		abilities: {method: "manual", base: {str: 14, dex: 12, con: 14, int: 18, wis: 10, cha: 10}},
+		levels: [{class: "barbarian|ts1", hp: null}],
+	});
+	await page.setViewportSize({width: 1280, height: 900});
+	await page.getByRole("tab", {name: "Main"}).click();
+	const row = name => page.locator(".actions-panel .action-cols__type--action .action-cols__row", {has: page.getByText(name, {exact: true})});
+	const values = async line => [await line.locator(".action-cols__hit").innerText(), await line.locator(".action-cols__damage").innerText()];
+	expect(await values(row("Ice Lance"))).toEqual(["+6", "1d10+4 cold"]);
+	await expect(row("Ice Lance")).toContainText("Winter Forge");
+	expect(await values(row("Unarmed Strike"))).toEqual(["+4", "1d4+2 cold"]);
+	await expect(row("Icy Gust")).toHaveCount(1);
+
+	await row("Ice Lance").locator(".action-cols__damage button").first().click();
+	await expect(page.locator(".dice-panel .roll").first()).toContainText("Ice Lance damage");
+	await row("Ice Lance").locator(".attack-name").click();
+	await expect(page.getByRole("dialog")).toContainText("The lance counts as a simple melee weapon");
+	if (process.env.SHOT_DIR) await page.screenshot({path: `${process.env.SHOT_DIR}/dialog.png`});
+	await page.getByRole("dialog").locator(".modal__close").click();
+	if (process.env.SHOT_DIR) await page.screenshot({path: `${process.env.SHOT_DIR}/desktop.png`});
+
+	await page.setViewportSize({width: 390, height: 844});
+	await noSideScrollNow();
+	if (process.env.SHOT_DIR) await page.locator(".actions-panel").screenshot({path: `${process.env.SHOT_DIR}/phone.png`});
+	await page.setViewportSize({width: 1280, height: 720});
+});

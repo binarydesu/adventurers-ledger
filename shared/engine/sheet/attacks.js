@@ -1,13 +1,16 @@
-// The attacks: one row for each weapon in hand, one for each natural weapon, and the unarmed strike.
+// The attacks: one row for each weapon in hand, for each weapon that a feature creates and for each natural weapon, and
+// the unarmed strike.
 import {martialArtsDie} from "../class-table.js";
 import {weaponAmmo} from "../consumables.js";
+import {getAnyItem} from "../data-index.js";
+import {betterStrikes, columnDie, featureWeapons} from "../feature-weapons.js";
 import {isArmor, isShield, isWeapon, itemBonus, itemLabel, itemTypeCode, propertyCodes, ruleNames} from "../items.js";
-import {naturalWeapons, unarmedDice} from "../natural-weapons.js";
+import {naturalWeapons} from "../natural-weapons.js";
 import {clampInt} from "../numbers.js";
 import {rollField} from "../proficiency.js";
 import {masteryNames} from "../weapon-mastery.js";
 import {isProficientWeapon} from "../weapon-proficiency.js";
-import {lc} from "../../util.js";
+import {entKey, lc} from "../../util.js";
 
 const ARCHERY_BONUS = 2;
 const LONG_LIMBS = 5;
@@ -30,6 +33,8 @@ function fightingStyle ({named, effects, classes, inventory, ruleset, modifier, 
 	const knows = name => named.some(n => lc(n.name) === name);
 	const isLight = item => isWeapon(item) && propertyCodes(item).includes("L") && (ruleset === "2024" || itemTypeCode(item) === "M");
 	return {
+		isArmored,
+		hasEmptyHands: !equipped.some(({item}) => isWeapon(item) || isShield(item)),
 		martialArts: isArmored ? null : classes.map(({cls, level}) => martialArtsDie(cls, level)).find(Boolean) || null,
 		lightWeapons: equipped.filter(({item}) => isLight(item)).map(i => i.entry),
 		hasArchery: effects.some(e => e.rule.rangedAttack),
@@ -76,7 +81,8 @@ function masteryOf (item, {idx, mastery}) {
 	return isChosen ? masteryNames(item) : [];
 }
 
-function weaponAttack (facts, style, {entry, item, active}) {
+/** `own` {ability, optional} is an ability that the weapon uses instead, or that it can use (`optional`). */
+function weaponAttack (facts, style, {entry, item, active, own = null, isKnown = false}) {
 	const {mod, pb, prof, ruleset, inventory} = facts;
 	const properties = propertyCodes(item);
 	const isRanged = itemTypeCode(item) === "R";
@@ -85,7 +91,9 @@ function weaponAttack (facts, style, {entry, item, active}) {
 	let ability = isRanged ? "dex" : "str";
 	if (properties.includes("F") || monkDie) ability = mod.dex > mod.str ? "dex" : "str";
 
-	const proficient = isProficientWeapon(prof, item);
+	if (own && (!own.optional || mod[own.ability] > mod[ability])) ({ability} = own);
+
+	const proficient = isKnown || isProficientWeapon(prof, item);
 	const bonusOf = prop => (active ? itemBonus(item, "bonusWeapon") + itemBonus(item, prop) : 0);
 	const archery = style.hasArchery && isRanged ? ARCHERY_BONUS : 0;
 	const toHit = mod[ability] + (proficient ? pb : 0) + bonusOf("bonusWeaponAttack") + archery + style.toHit;
@@ -114,7 +122,7 @@ function weaponAttack (facts, style, {entry, item, active}) {
 }
 
 /** What an unarmed strike has from features: the ability for its rolls, and the best die, or undefined for no die. */
-function strikeValues ({mod, textEffects}, style, {ownDice, canUseDex = false}) {
+function strikeValues ({mod, textEffects}, style, {ownDice = [], canUseDex = false} = {}) {
 	const fromText = textEffects.find(e => e.unarmed)?.unarmed || null;
 	const ability = (canUseDex || style.martialArts || fromText?.dex) && mod.dex > mod.str ? "dex" : "str";
 	const [die] = [...ownDice, style.martialArts, fromText?.die].filter(Boolean).sort((a, b) => averageOf(b) - averageOf(a));
@@ -149,25 +157,84 @@ function naturalAttack (facts, style, weapon) {
 	};
 }
 
+/** The unarmed strike with the highest damage. A feature can give a die that goes with its own ability only. */
+function bestStrike (facts, style) {
+	const {mod, named, withUses, classes} = facts;
+	const valueOf = ({ability, die}) => (die ? averageOf(die) : 1) + mod[ability];
+	// The text of a natural weapon is about the row of this weapon.
+	const withWeapon = new Set(naturalWeapons(named).map(weapon => weapon.feature));
+	const texts = withUses.filter(n => !withWeapon.has(n.name));
+	const own = betterStrikes(texts, classes, style).flatMap(({die, abilities, type}) => abilities.map(ability => ({ability, die, type})));
+	return [strikeValues(facts, style), ...own].reduce((best, next) => (valueOf(next) > valueOf(best) ? next : best));
+}
+
 function unarmedStrike (facts, style) {
 	const {mod} = facts;
-	const {ability, die} = strikeValues(facts, style, {ownDice: unarmedDice(facts.named)});
+	const {ability, die, type} = bestStrike(facts, style);
 	return {
 		...bodyAttack(facts, style, ability),
 		id: "unarmed",
 		name: "Unarmed Strike",
 		damage: die ? withMod(die, mod[ability] + style.damage) : String(Math.max(1, 1 + mod.str + style.damage)),
-		damageType: "B",
+		damageType: type && type !== "bludgeoning" ? type : "B",
 		unarmed: true,
 	};
 }
 
-/** The rows of all attacks: weapons, natural weapons, unarmed strike. Without a weapon in hand, each weapon of the inventory has a row. */
+/** An attack of a feature that is no weapon. An attack with a spell has the bonuses of spell attacks. */
+function specialAttack (facts, style, {special, classKey}) {
+	const {mod, pb, classes, modifier, d20Penalty} = facts;
+	const {ability, isSpell, isRanged, feet} = special;
+	const toHit = isSpell ? mod[ability] + pb + modifier("spellAttack") + d20Penalty : mod[ability] + pb + style.toHit;
+	const column = special.column && columnDie(classes.filter(c => c.key === classKey), special.column);
+	return {
+		...bodyAttack(facts, style, ability),
+		toHit,
+		...rollField(facts, "toHitDice", toHit, {bonus: pb, times: 1}),
+		damage: withMod(column || special.die, mod[ability] + style.damage),
+		damageType: special.type,
+		range: isRanged ? String(feet) : null,
+		reach: isRanged ? null : feet,
+	};
+}
+
+/** Unarmed strikes in another form, such as the ones with spectral arms. */
+function limbAttack (facts, style, {limbs}) {
+	const {mod} = facts;
+	const strike = bestStrike(facts, style);
+	const ability = mod[limbs.ability] > mod[strike.ability] ? limbs.ability : strike.ability;
+	const bonus = mod[ability] + style.damage;
+	return {
+		...bodyAttack(facts, style, ability),
+		damage: strike.die ? withMod(strike.die, bonus) : String(Math.max(1, 1 + bonus)),
+		damageType: limbs.type,
+		reach: style.reach + limbs.reach,
+	};
+}
+
+/** The attack with a weapon that a feature creates. `ofFeature`: the row shows where the weapon comes from. */
+function createdAttack (facts, style, weapon) {
+	const [id, {item, own, proficient, known}] = [`feature:${lc(weapon.name)}`, weapon];
+	const common = {id, name: weapon.name, feature: weapon.feature, ofFeature: true, ...(weapon.special ? {isOption: true} : {})};
+	if (weapon.special) return {...specialAttack(facts, style, weapon), ...common};
+	if (weapon.limbs) return {...limbAttack(facts, style, weapon), ...common};
+	const entry = {id, ref: known ? entKey(item.name, item.source) : null};
+	const {item: _built, ...attack} = weaponAttack(facts, style, {entry, item, active: true, own, isKnown: proficient});
+	// The text of such an entry gives its mastery property to every owner.
+	const isOwnMastery = known && (item.mastery || []).some(m => m?.note);
+	return {...attack, ...(isOwnMastery ? {mastery: masteryNames(item)} : {}), ...common};
+}
+
+/** The rows of all attacks: weapons, weapons of features, natural weapons, unarmed strike. Without a weapon in hand, each weapon of the inventory has a row. */
 export function attackRows (facts) {
 	const style = fightingStyle(facts);
 	const weapons = facts.inventory.filter(i => isWeapon(i.item));
 	const inHand = weapons.filter(i => i.entry.equipped);
 	const rows = (inHand.length ? inHand : weapons).map(weapon => weaponAttack(facts, style, weapon));
-	const natural = naturalWeapons(facts.named).map(weapon => naturalAttack(facts, style, weapon));
-	return [...rows, ...natural, unarmedStrike(facts, style)];
+	const naturals = naturalWeapons(facts.named);
+	const isNatural = ({name, feature}) => naturals.some(n => lc(n.name) === lc(name) || n.feature === feature);
+	const findItem = (name, source) => getAnyItem(facts.idx, entKey(name, source));
+	const created = featureWeapons(facts.named, findItem).filter(weapon => !isNatural(weapon)).map(weapon => createdAttack(facts, style, weapon));
+	const natural = naturals.map(weapon => naturalAttack(facts, style, weapon));
+	return [...rows, ...created, ...natural, unarmedStrike(facts, style)];
 }

@@ -135,6 +135,7 @@ export function WeaponRow ({a, sheet, features, idx, attacks, change, showEnd}) 
 	const details = weaponDetails(a, {sheet, features, idx, t});
 	const sub = [
 		...(a.reach ? [t("sheet.actions.melee")] : a.ammo ? [] : [t("sheet.actions.ranged")]),
+		...(a.ofFeature && a.feature !== a.name ? [a.feature] : []),
 		...(a.mastery.length ? [a.mastery.join(", ")] : []),
 		...(a.proficient ? [] : [<span key="prof" className="text-danger">{t("sheet.actions.notProficient")}</span>]),
 	];
