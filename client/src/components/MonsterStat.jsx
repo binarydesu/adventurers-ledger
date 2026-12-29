@@ -62,7 +62,10 @@ function useStat (k, load) {
 export function NoStat ({error, retry, npc = false}) {
 	const t = useT();
 	if (error === "missing") return <div className="alert alert-danger" role="alert">{t(npc ? "npc.noStat" : "comp.notFound")}</div>;
-	return <div className="alert alert-danger" role="alert">{t("comp.notLoaded")} <button type="button" className="btn btn-sm" onClick={retry}>{t("common.retry")}</button></div>;
+	return <div className="alert alert-danger" role="alert">
+		{t("comp.notLoaded")}{" "}
+		<button type="button" className="btn btn-sm" onClick={retry}>{t("common.retry")}</button>
+	</div>;
 }
 
 export const SIGN = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
@@ -73,7 +76,10 @@ function Section ({title, list, secret, own, mask}) {
 	if (!list?.length) return null;
 	return <>
 		<h4 className="rd__h rd__h--2">{title}</h4>
-		{list.map((x, i) => <div key={`${x.name}${i}`} className="mon-entry"><b><i>{x.name}.</i></b> <Entries entries={x.entries} ctx={{label: x.name, secret, own, mask}} /></div>)}
+		{list.map((x, i) => <div key={`${x.name}${i}`} className="mon-entry">
+			<b><i>{x.name}.</i></b>{" "}
+			<Entries entries={x.entries} ctx={{label: x.name, secret, own, mask}} />
+		</div>)}
 	</>;
 }
 
@@ -98,7 +104,9 @@ export function MonsterView ({stat, secret = false, mask, t}) {
 	meta.push([t("comp.speed"), stat.speedText]);
 	if (stat.saves.length) meta.push([t("comp.saves"), stat.saves.map(([k, v]) => `${k.toUpperCase()} ${v}`).join(", ")]);
 	if (stat.skills.length) meta.push([t("comp.skills"), stat.skills.map(([k, v]) => `${displayName(k)} ${v}`).join(", ")]);
-	for (const [key, label] of [["vulnerable", "comp.vulnerable"], ["resist", "comp.resist"], ["immune", "comp.immune"], ["conditionImmune", "comp.conditionImmune"]]) if (stat[key]) meta.push([t(label), stat[key]]);
+	for (const [key, label] of [
+		["vulnerable", "comp.vulnerable"], ["resist", "comp.resist"], ["immune", "comp.immune"], ["conditionImmune", "comp.conditionImmune"]
+	]) if (stat[key]) meta.push([t(label), stat[key]]);
 	meta.push([t("comp.senses"), [stat.senses, stat.passive != null ? `passive Perception ${stat.passive}` : ""].filter(Boolean).join(", ") || "—"]);
 	if (stat.languages) meta.push([t("comp.languages"), stat.languages]);
 	meta.push([t("comp.cr"), stat.cr ?? "—"]);
@@ -107,7 +115,11 @@ export function MonsterView ({stat, secret = false, mask, t}) {
 		<div className="stats__name"><span>{stat.name}</span><span className="src"><SourceBadge source={stat.source} /></span></div>
 		<div className="stats__sub">{[stat.size, stat.type].filter(Boolean).join(" ")}</div>
 		<dl className="stats__meta">{meta.map(([k, v]) => <div key={k} style={{display: "contents"}}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-		<div className="ability-grid">{ABILITIES.map((a, i) => <div key={a} className="ability-box"><span className="abbr">{t(`abilityShort.${a}`)}</span><div className="score">{stat.abil[i]}</div><div className="mod">{SIGN(abilityMod(stat.abil[i]))}</div></div>)}</div>
+		<div className="ability-grid">{ABILITIES.map((a, i) => <div key={a} className="ability-box">
+			<span className="abbr">{t(`abilityShort.${a}`)}</span>
+			<div className="score">{stat.abil[i]}</div>
+			<div className="mod">{SIGN(abilityMod(stat.abil[i]))}</div>
+		</div>)}</div>
 		<Section title={t("comp.traits")} list={stat.traits} secret={secret} own={!stat.source} mask={mask} />
 		<Section title={t("comp.actions")} list={stat.actions} secret={secret} own={!stat.source} mask={mask} />
 		<Section title={t("comp.bonusActions")} list={stat.bonus} secret={secret} own={!stat.source} mask={mask} />
@@ -145,7 +157,12 @@ export function MonsterEntry ({k, npcId = null, fighter, forDm = false}) {
 	const t = useT();
 	const [secret, line] = useStatRolls();
 	const {stat, error, retry} = useStat(npcId || k, npcId ? loadNpc : loadStat);
-	return error ? <NoStat error={error} retry={retry} npc={Boolean(npcId)} /> : stat ? <>{forDm ? line : null}<MonsterView stat={stat} secret={forDm && secret} mask={npcId ? rollMask(stat, fighter) : undefined} t={t} /></> : <p className="muted">{t("common.loading")}</p>;
+	if (error) return <NoStat error={error} retry={retry} npc={Boolean(npcId)} />;
+	if (!stat) return <p className="muted">{t("common.loading")}</p>;
+	return <>
+	{forDm ? line : null}
+	<MonsterView stat={stat} secret={forDm && secret} mask={npcId ? rollMask(stat, fighter) : undefined} t={t} />
+	</>;
 }
 
 /** `name` is the name of the monster in the list that the user came from. It is the title. */

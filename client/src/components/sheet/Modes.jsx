@@ -10,7 +10,11 @@ export function ModeField ({mode, value = mode.value, onPick, details = false}) 
 	const {setPopover} = useApp();
 	const none = t("sheet.modeNone");
 	return <div className="mode-field" data-testid="mode">
-		{details ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={() => setPopover({kind: "feature", entity: mode.feature})}><b>{mode.name}</b> <span className="small muted">ⓘ</span></button> : <b>{mode.name}</b>}
+		{details ? <button type="button" className="plain-btn attack-name" title={t("common.details")}
+			onClick={() => setPopover({kind: "feature", entity: mode.feature})}>
+			<b>{mode.name}</b>{" "}
+			<span className="small muted">ⓘ</span>
+		</button> : <b>{mode.name}</b>}
 		{onPick ? <select aria-label={mode.name} value={value || ""} onChange={e => onPick(e.target.value || null)}>
 			<option value="">{none}</option>
 			{mode.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}

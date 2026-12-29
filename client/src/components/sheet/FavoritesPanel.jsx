@@ -53,7 +53,8 @@ export function Star ({kind, id, name}) {
 	const on = list.includes(key);
 	const full = !on && list.length >= MAX_FAVORITES;
 	const label = full ? t("favorites.full", {max: MAX_FAVORITES}) : t(on ? "favorites.remove" : "favorites.add", {name});
-	return <button type="button" className={`fav-star no-print${on ? " on" : ""}`} aria-pressed={on} aria-label={label} title={label} disabled={full} onClick={() => toggle(key)}><Icon name="star" size={15} /></button>;
+	return <button type="button" className={`fav-star no-print${on ? " on" : ""}`} aria-pressed={on} aria-label={label} title={label} disabled={full}
+		onClick={() => toggle(key)}><Icon name="star" size={15} /></button>;
 }
 
 /** `attacks` and `rollSkill` are the functions that the Attacks box and the skill list use. */
@@ -73,22 +74,36 @@ export function FavoritesPanel ({char, sheet, result, idx, attacks, rollSkill, c
 	}, [result, idx, wanted]);
 	const rows = favoriteRows(char, sheet, spells);
 	if (!FAVORITE_KINDS.some(kind => rows[kind].length)) return null;
-	const line = (kind, id, name, main, more) => <li key={`${kind}:${id}`} data-favorite={kind}><Star kind={kind} id={id} name={name} /><span className="grow">{main}</span>{more}</li>;
+	const line = (kind, id, name, main, more) => <li key={`${kind}:${id}`} data-favorite={kind}>
+		<Star kind={kind} id={id} name={name} />
+		<span className="grow">{main}</span>
+		{more}
+	</li>;
 	return <div className="panel favorites-panel" data-testid="favorites">
 		<div className="panel__head"><h3 className="panel__title">{t("favorites.title")}</h3></div>
 		<div className="panel__body"><ul className="list-plain">
 			{rows.attack.map(a => line("attack", a.id, a.name, <b>{a.name}</b>, <>
-				<button type="button" className="rollable" title={t("sheet.toHit")} aria-label={`${a.name}: ${t("sheet.toHit")}`} onClick={e => attacks.attack(e, a)}><RollBonus value={a.toHitDice ?? a.toHit} mods={sheet.rollMods} tags={["attack"]} /></button>
-				{a.damage ? <span><button type="button" className="rollable" title={t("sheet.damage")} aria-label={`${a.name}: ${t("sheet.damage")}`} onClick={() => attacks.damage(a, a.damage)}>{a.damage}</button> <span className="small muted">{damageType(a.damageType)}</span><ExtraDamage a={a} damage={attacks.damage} /></span> : null}
+				<button type="button" className="rollable" title={t("sheet.toHit")} aria-label={`${a.name}: ${t("sheet.toHit")}`}
+					onClick={e => attacks.attack(e, a)}><RollBonus value={a.toHitDice ?? a.toHit} mods={sheet.rollMods} tags={["attack"]} /></button>
+				{a.damage ? <span>
+					<button type="button" className="rollable" title={t("sheet.damage")} aria-label={`${a.name}: ${t("sheet.damage")}`}
+						onClick={() => attacks.damage(a, a.damage)}>{a.damage}</button>{" "}
+					<span className="small muted">{damageType(a.damageType)}</span>
+					<ExtraDamage a={a} damage={attacks.damage} />
+				</span> : null}
 			</>))}
 			{rows.skill.map(s => {
 				const name = t(`skill.${s.id}`, {fallback: displayName(s.id)});
-				return line("skill", s.id, name, <b>{name}</b>, <button type="button" className="rollable" aria-label={`${name}: ${t("common.roll")}`} onClick={e => rollSkill(e, s.id)}><RollBonus value={s.dice ?? s.total} mods={sheet.rollMods} tags={["check", `skill.${s.id}`]} /></button>);
+				return line("skill", s.id, name, <b>{name}</b>, <button type="button" className="rollable" aria-label={`${name}: ${t("common.roll")}`}
+					onClick={e => rollSkill(e, s.id)}><RollBonus value={s.dice ?? s.total} mods={sheet.rollMods} tags={["check", `skill.${s.id}`]} /></button>);
 			})}
 			{rows.spell.map(({row, block}) => {
 				const sp = idx.spells.get(row.key);
-				return line("spell", row.key, sp.name, <button type="button" className="rd__ref" onClick={() => setPopover({kind: "spell", entity: sp})}>{sp.name}</button>,
-					canEditState ? <button type="button" className="btn btn-xs" aria-haspopup="dialog" aria-label={t("cast.title", {spell: sp.name})} onClick={() => casting.open(row, block)}>{t("cast.button")}</button> : null);
+				return line("spell", row.key, sp.name, <button type="button" className="rd__ref" onClick={() => setPopover({
+					kind: "spell", entity: sp
+				})}>{sp.name}</button>,
+					canEditState ? <button type="button" className="btn btn-xs" aria-haspopup="dialog" aria-label={t("cast.title", {spell: sp.name})}
+						onClick={() => casting.open(row, block)}>{t("cast.button")}</button> : null);
 			})}
 			{rows.resource.map(r => line("resource", r.id, r.name, <b>{r.name}</b>, r.unlimited ? <span className="small">{t("sheet.unlimited")}</span>
 				: canEditState ? <Counter max={r.max} used={spentUses(char.state, r)} label={r.name} onSet={n => setState(s => {
@@ -96,10 +111,14 @@ export function FavoritesPanel ({char, sheet, result, idx, attacks, rollSkill, c
 				})} /> : <span className="small">{usesLeft(char.state, r)} / {r.max}</span>))}
 			{rows.item.map(it => {
 				const entry = char.inventory.find(e => e.id === it.id);
-				return line("item", it.id, it.name, <><button type="button" className="rd__ref" onClick={() => setPopover({kind: "item", entity: detailsOf(idx, entry)})}>{it.name}</button>{it.qty === 1 ? null : <span className="small muted"> × {it.qty}</span>}</>,
+				return line("item", it.id, it.name, <>
+					<button type="button" className="rd__ref" onClick={() => setPopover({kind: "item", entity: detailsOf(idx, entry)})}>{it.name}</button>
+					{it.qty === 1 ? null : <span className="small muted"> × {it.qty}</span>}
+				</>,
 					<DrinkButton item={it} sheet={sheet} roll={roll} change={change} />);
 			})}
 		</ul></div>
-		{casting.cast ? <CastDialog key={casting.cast.open} cast={casting.cast} char={char} sheet={sheet} idx={idx} setState={setState} roll={roll} modeOf={modeOf} onClose={casting.close} /> : null}
+		{casting.cast ? <CastDialog key={casting.cast.open} cast={casting.cast} char={char} sheet={sheet} idx={idx} setState={setState} roll={roll}
+			modeOf={modeOf} onClose={casting.close} /> : null}
 	</div>;
 }

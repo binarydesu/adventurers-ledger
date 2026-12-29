@@ -41,7 +41,8 @@ export function ItemDialog ({entry, data, canBeBag = !entry, ruleset, textMax = 
 		setDraft(next);
 		if (next.kind !== draft.kind) setName(ownName);
 		// The part "Magic" opens for a ring, a wand and the like, and for a magic template.
-		if ((next.kind !== draft.kind && kindGroup(next.kind) === "magic") || (next.base && next.base !== draft.base && isMagic(rulesOfDraft(next).rules))) setMagicOpen(true);
+		if ((next.kind !== draft.kind && kindGroup(next.kind) === "magic")
+			|| (next.base && next.base !== draft.base && isMagic(rulesOfDraft(next).rules))) setMagicOpen(true);
 	};
 	// An own item weighs as much as its template until the player says something else.
 	const baseWeight = (draft.base && getAnyItem(idx, draft.base)?.weight) || 0;
@@ -80,7 +81,8 @@ export function ItemDialog ({entry, data, canBeBag = !entry, ruleset, textMax = 
 			</label>
 			<div className="item-dialog__row">
 				<label className="item-dialog__field"><span>{t("item.weight")}</span>
-					<input type="text" inputMode="decimal" maxLength={8} value={weightText} placeholder={own ? String(baseWeight) : String(data?.weight || 0)} aria-invalid={!weight} className={weight ? "" : "invalid"} onChange={e => setWeightText(e.target.value)} />
+					<input type="text" inputMode="decimal" maxLength={8} value={weightText} placeholder={own ? String(baseWeight) : String(data?.weight || 0)}
+						aria-invalid={!weight} className={weight ? "" : "invalid"} onChange={e => setWeightText(e.target.value)} />
 				</label>
 				{entry ? null : <label className="item-dialog__field"><span>{t("item.qty")}</span>
 					<input type="text" inputMode="numeric" maxLength={5} value={qty} onChange={e => setQty(e.target.value)} />
@@ -88,7 +90,10 @@ export function ItemDialog ({entry, data, canBeBag = !entry, ruleset, textMax = 
 			</div>
 			{!weight ? <p className="small text-danger" role="alert">{t("item.weightBad")}</p>
 				: own ? null : <p className="small muted">{t("item.weightDataHint", {weight: data?.weight || 0})}</p>}
-			{!canBeBag ? null : <label className="item-dialog__check"><input type="checkbox" checked={bag} onChange={e => setBag(e.target.checked)} /> <span>{t("item.bag")}</span></label>}
+			{!canBeBag ? null : <label className="item-dialog__check">
+				<input type="checkbox" checked={bag} onChange={e => setBag(e.target.checked)} />{" "}
+				<span>{t("item.bag")}</span>
+			</label>}
 			{own ? <details className="item-rules" open={magicOpen} onToggle={e => setMagicOpen(e.currentTarget.open)}><summary>{t("itemRules.magic")}</summary>
 				<p className="small muted">{t("itemRules.help")}</p>
 				<ItemMagic draft={draft} bad={bad} onChange={changeDraft} />

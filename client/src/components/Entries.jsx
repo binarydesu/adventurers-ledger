@@ -11,9 +11,18 @@ import {cellsOf, cutText, lineAt, readRollTable} from "@shared/roll-table.js";
 import {nextTrail} from "../lib/ref-trail.js";
 import {getClassFeature, getSubclassFeature, getEntity} from "@shared/engine/data-index.js";
 
-const ENTITY_TAGS = {__proto__: null, spell: "spell", item: "item", feat: "feat", condition: "condition", status: "condition", race: "race", background: "background", optfeature: "optionalfeature", class: "class"};
+const ENTITY_TAGS = {
+	__proto__: null, spell: "spell", item: "item", feat: "feat", condition: "condition", status: "condition", race: "race", background: "background",
+	optfeature: "optionalfeature", class: "class"
+};
 /** A text for the dice log. The rolls of an NPC with a name for the players do not have its real name (npc-names.js). */
 const masked = (ctx, text) => (ctx?.mask ? cutText(ctx.mask(text), 80) : text);
+
+/** Shift rolls with advantage, Ctrl with disadvantage. */
+function modeOfKeys (e) {
+	if (e.shiftKey) return "advantage";
+	return e.ctrlKey ? "disadvantage" : "normal";
+}
 
 function RollableTag ({text, expression, ctx, kind}) {
 	const t = useT();
@@ -21,7 +30,10 @@ function RollableTag ({text, expression, ctx, kind}) {
 	if (!expression) return <span>{text}</span>;
 	return <button type="button" className="rd__roller" title={t("entries.roll", {dice: expression})} onClick={e => {
 		e.stopPropagation();
-		roll({expression, label: masked(ctx, ctx?.label || text), kind, secret: ctx?.secret, mode: e.shiftKey ? "advantage" : e.ctrlKey ? "disadvantage" : "normal"});
+		roll({
+			expression, label: masked(ctx, ctx?.label || text), kind, secret: ctx?.secret,
+			mode: modeOfKeys(e)
+		});
 	}}>{text}</button>;
 }
 
@@ -58,7 +70,9 @@ function Tag ({tag, body, ctx}) {
 		case "filter": return <span>{parts[0]}</span>;
 		case "classFeature": case "subclassFeature": {
 			const f = tag === "classFeature" ? getClassFeature(idx, body) : getSubclassFeature(idx, body);
-			return f ? <button type="button" className="rd__ref" onClick={() => setPopover({kind: "feature", entity: f, secret: ctx?.secret})}>{text}</button> : <span>{text}</span>;
+			return f
+				? <button type="button" className="rd__ref" onClick={() => setPopover({kind: "feature", entity: f, secret: ctx?.secret})}>{text}</button>
+				: <span>{text}</span>;
 		}
 		default: {
 			const kind = ENTITY_TAGS[tag];
@@ -95,7 +109,10 @@ export function RenderString ({str, ctx}) {
 function ImageEntry ({entry}) {
 	const href = entry.href;
 	if (href?.type === "internal" && typeof href.path === "string") {
-		return <figure className="rd__image"><DataImage loading="lazy" path={href.path} alt={entry.title || ""} />{entry.title ? <figcaption>{entry.title}</figcaption> : null}</figure>;
+		return <figure className="rd__image">
+			<DataImage loading="lazy" path={href.path} alt={entry.title || ""} />
+			{entry.title ? <figcaption>{entry.title}</figcaption> : null}
+		</figure>;
 	}
 	return null;
 }
@@ -134,19 +151,27 @@ function Table ({table, ctx}) {
 	const onRoll = async e => {
 		e.stopPropagation();
 		const {expression, lines} = rollTable;
-		const made = await roll({expression, label: name, kind: "other", secret: ctx?.secret, lines: lines.filter(Boolean).map(x => (ctx?.mask ? {...x, text: ctx.mask(x.text)} : x))});
+		const made = await roll({
+			expression, label: name, kind: "other", secret: ctx?.secret,
+			lines: lines.filter(Boolean).map(x => (ctx?.mask ? {...x, text: ctx.mask(x.text)} : x))
+		});
 		if (made) setLast({table, id: made.id, total: made.result.total, at: lineAt(lines, made.result.total)});
 	};
 	const head = (label, i) => (rollTable && i === 0
-		? <button type="button" className="btn btn-xs rd__table-die" aria-label={t("dice.rollOn", {name, die: rollTable.die})} title={t("dice.rollOn", {name, die: rollTable.die})} onClick={onRoll}><DieIcon size={14} /> {rollTable.die}</button>
+		? <button type="button" className="btn btn-xs rd__table-die" aria-label={t("dice.rollOn", {name, die: rollTable.die})}
+			title={t("dice.rollOn", {name, die: rollTable.die})} onClick={onRoll}><DieIcon size={14} /> {rollTable.die}</button>
 		: <RenderString str={String(label)} ctx={ctx} />);
 	return <>
 		<table className="rd__table">
 			{table.caption ? <caption><RenderString str={table.caption} ctx={ctx} /></caption> : null}
 			{table.colLabels ? <thead><tr>{table.colLabels.map((l, i) => <th key={i}>{head(l, i)}</th>)}</tr></thead> : null}
-			<tbody>{(table.rows || []).map((row, i) => <tr key={i} {...(hit?.at === i ? {ref: line, className: "rd__hit", "aria-current": "true"} : {})}>{cellsOf(row).map((c, j) => <td key={j}><Cell cell={c} ctx={ctx} /></td>)}</tr>)}</tbody>
+			<tbody>{(table.rows || []).map((row, i) => <tr key={i} {...(hit?.at === i ? {ref: line, className: "rd__hit", "aria-current": "true"} : {})}>
+				{cellsOf(row).map((c, j) => <td key={j}><Cell cell={c} ctx={ctx} /></td>)}
+			</tr>)}</tbody>
 		</table>
-		{rollTable ? <p className="only-heard" role="status">{hit ? <span key={hit.id}>{t("dice.result", {total: hit.total, text: rollTable.lines[hit.at]?.text || ""})}</span> : null}</p> : null}
+		{rollTable ? <p className="only-heard" role="status">{hit
+			? <span key={hit.id}>{t("dice.result", {total: hit.total, text: rollTable.lines[hit.at]?.text || ""})}</span>
+			: null}</p> : null}
 	</>;
 }
 
@@ -156,7 +181,9 @@ const Trail = createContext([]);
 function NamedFeature ({feature, depth, ctx}) {
 	const trail = nextTrail(useContext(Trail), feature);
 	if (!trail) return <p>{feature.name}</p>;
-	return <Trail.Provider value={trail}><Entry entry={{type: "entries", name: feature.name, entries: feature.entries}} depth={Math.max(1, depth)} ctx={ctx} /></Trail.Provider>;
+	return <Trail.Provider value={trail}>
+		<Entry entry={{type: "entries", name: feature.name, entries: feature.entries}} depth={Math.max(1, depth)} ctx={ctx} />
+	</Trail.Provider>;
 }
 
 export function Entry ({entry, depth = 0, ctx}) {
@@ -167,10 +194,14 @@ export function Entry ({entry, depth = 0, ctx}) {
 	if (typeof entry === "number") return <p>{entry}</p>;
 	const name = entry.name ? <RenderString str={entry.name} ctx={ctx} /> : null;
 	switch (entry.type) {
-		case "entries": case "section": case "variantSub": case "item": case "itemSub": case "itemSpell": case "homebrew": case "wrapper": case "flowBlock": case "flowchart": case "options": {
+		case "entries": case "section": case "variantSub": case "item": case "itemSub": case "itemSpell":
+		case "homebrew": case "wrapper": case "flowBlock": case "flowchart": case "options": {
 			const children = entry.entries || entry.items || [];
 			if (entry.type === "item" && entry.entry) {
-				return <p>{name ? <b className="rd__inline-title">{name}{String(entry.name).endsWith(".") ? " " : ". "}</b> : null}<RenderString str={entry.entry} ctx={ctx} /></p>;
+				return <p>
+					{name ? <b className="rd__inline-title">{name}{String(entry.name).endsWith(".") ? " " : ". "}</b> : null}
+					<RenderString str={entry.entry} ctx={ctx} />
+				</p>;
 			}
 			if (name && depth >= 1 && children.length && typeof children[0] === "string") {
 				return <div className="rd__block">
@@ -189,10 +220,14 @@ export function Entry ({entry, depth = 0, ctx}) {
 				{(entry.entries || []).map((e, i) => <Entry key={i} entry={e} depth={depth + 1} ctx={ctx} />)}
 			</div>;
 		case "quote":
-			return <blockquote className="rd__quote">{(entry.entries || []).map((e, i) => <Entry key={i} entry={e} ctx={ctx} />)}{entry.by ? <footer>{"— "}{entry.by}{entry.from ? `, ${entry.from}` : ""}</footer> : null}</blockquote>;
+			return <blockquote className="rd__quote">
+				{(entry.entries || []).map((e, i) => <Entry key={i} entry={e} ctx={ctx} />)}
+				{entry.by ? <footer>{"— "}{entry.by}{entry.from ? `, ${entry.from}` : ""}</footer> : null}
+			</blockquote>;
 		case "list": {
 			const cls = `rd__list${String(entry.style || "").includes("no-bullets") || String(entry.style || "").includes("hang") ? " rd__list--plain" : ""}`;
-			return <ul className={cls}>{(entry.items || []).map((it, i) => <li key={i}>{typeof it === "string" ? <RenderString str={it} ctx={ctx} /> : <Entry entry={it} depth={depth + 1} ctx={ctx} />}</li>)}</ul>;
+			const item = it => (typeof it === "string" ? <RenderString str={it} ctx={ctx} /> : <Entry entry={it} depth={depth + 1} ctx={ctx} />);
+			return <ul className={cls}>{(entry.items || []).map((it, i) => <li key={i}>{item(it)}</li>)}</ul>;
 		}
 		case "table":
 			return <Table table={entry} ctx={ctx} />;
@@ -214,13 +249,18 @@ export function Entry ({entry, depth = 0, ctx}) {
 			return <NamedFeature feature={f} depth={depth} ctx={ctx} />;
 		}
 		case "abilityDc":
-			return <p className="rd__ability-formula"><b>{t("entries.saveDc", {name})}</b> = {t("entries.saveDc.is", {abilities: (entry.attributes || []).join(t("entries.or"))})}</p>;
+			return <p className="rd__ability-formula">
+				<b>{t("entries.saveDc", {name})}</b> = {t("entries.saveDc.is", {abilities: (entry.attributes || []).join(t("entries.or"))})}
+			</p>;
 		case "abilityAttackMod":
-			return <p className="rd__ability-formula"><b>{t("entries.attackMod", {name})}</b> = {t("entries.attackMod.is", {abilities: (entry.attributes || []).join(t("entries.or"))})}</p>;
+			return <p className="rd__ability-formula">
+				<b>{t("entries.attackMod", {name})}</b> = {t("entries.attackMod.is", {abilities: (entry.attributes || []).join(t("entries.or"))})}
+			</p>;
 		case "abilityGeneric":
 			return <p className="rd__ability-formula">{name ? <b>{name} = </b> : null}<RenderString str={entry.text || ""} ctx={ctx} /></p>;
 		case "inline": case "inlineBlock":
-			return <span>{(entry.entries || []).map((e, i) => (typeof e === "string" ? <RenderString key={i} str={e} ctx={ctx} /> : <Entry key={i} entry={e} depth={depth} ctx={ctx} />))}</span>;
+			return <span>{(entry.entries || []).map((e, i) => (typeof e === "string" ? <RenderString key={i} str={e} ctx={ctx} /> : <Entry key={i} entry={e}
+				depth={depth} ctx={ctx} />))}</span>;
 		case "link": {
 			const url = entry.href?.type === "external" ? safeHttpUrl(entry.href.url) : null;
 			return url ? <a href={url} target="_blank" rel="noopener noreferrer">{entry.text}</a> : <span>{entry.text}</span>;
@@ -235,7 +275,10 @@ export function Entry ({entry, depth = 0, ctx}) {
 		case "statblock": case "statblockInline":
 			return <p><i>{entry.name || entry.tag || t("entries.statblock")}</i></p>;
 		default:
-			if (entry.entries) return <div className="rd__block">{name ? <h5 className="rd__h rd__h--2">{name}</h5> : null}{entry.entries.map((e, i) => <Entry key={i} entry={e} depth={depth + 1} ctx={ctx} />)}</div>;
+			if (entry.entries) return <div className="rd__block">
+				{name ? <h5 className="rd__h rd__h--2">{name}</h5> : null}
+				{entry.entries.map((e, i) => <Entry key={i} entry={e} depth={depth + 1} ctx={ctx} />)}
+			</div>;
 			return null;
 	}
 }

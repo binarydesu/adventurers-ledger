@@ -36,7 +36,8 @@ export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, 
 	const comparable = useMemo(() => items.map(i => ({key: i.key, label: i.name, source: i.source})), [items]);
 	const shown = useMemo(() => {
 		const needle = q.trim().toLowerCase();
-		return items.filter(i => (!needle || i.name.toLowerCase().includes(needle)) && rowMatches(i, f.state, f.modes, f.combine) && (withOlder || !i.older || i.key === chosenKey));
+		return items.filter(i => (!needle || i.name.toLowerCase().includes(needle)) && rowMatches(i, f.state, f.modes, f.combine)
+			&& (withOlder || !i.older || i.key === chosenKey));
 	}, [items, q, f.state, f.modes, f.combine, withOlder, chosenKey]);
 	const current = items.find(i => i.key === sel) || items.find(i => i.key === chosenKey) || null;
 	const latest = useRef(null);
@@ -47,7 +48,10 @@ export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, 
 	const chosenName = items.find(i => i.key === chosenKey)?.name;
 	useEffect(() => {
 		if (markedKey == null) return undefined;
-		onMark({name: markedName, select: () => latest.current.choose(markedKey), compare: canCompare ? () => setComparing(true) : null, keep: chosenName ? {name: chosenName, click: () => latest.current.onKeep()} : null});
+		onMark({
+			name: markedName, select: () => latest.current.choose(markedKey), compare: canCompare ? () => setComparing(true) : null,
+			keep: chosenName ? {name: chosenName, click: () => latest.current.onKeep()} : null
+		});
 		return () => onMark(null);
 	}, [onMark, markedKey, markedName, canCompare, chosenName]);
 	return <div className="ld" data-open={!chosenKey ? "true" : undefined}>
@@ -64,7 +68,10 @@ export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, 
 				}} />
 				{f.count ? <button type="button" className="btn btn-sm" onClick={() => f.reset()}>{t("filter.resetShort")}</button> : null}
 				<FilterPills f={f} />
-				{older ? <label className="row small ld__older"><input type="checkbox" checked={withOlder} onChange={e => setWithOlder(e.target.checked)} /> {t("builder.olderPrints", {n: older})}</label> : null}
+				{older ? <label className="row small ld__older">
+					<input type="checkbox" checked={withOlder} onChange={e => setWithOlder(e.target.checked)} />{" "}
+					{t("builder.olderPrints", {n: older})}
+				</label> : null}
 			</div>
 			<div className="ld__rows" role="listbox" ref={rowsRef} tabIndex={0} aria-label={listLabel || t("common.list")}
 				aria-activedescendant={shown.some(i => i.key === sel) ? rowId(sel) : undefined}
@@ -86,7 +93,9 @@ export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, 
 					setSel(next.key);
 					document.getElementById(rowId(next.key))?.scrollIntoView({block: "nearest"});
 				}}>
-				{shown.length ? shown.map(i => <div key={i.key} id={rowId(i.key)} role="option" aria-selected={i.key === sel} className={`ld__row${i.key === sel ? " selected" : ""}${i.key === chosenKey ? " chosen" : ""}`} onClick={() => setSel(i.key)} onDoubleClick={() => choose(i.key)}>
+				{shown.length ? shown.map(i => <div key={i.key} id={rowId(i.key)} role="option" aria-selected={i.key === sel}
+					className={`ld__row${i.key === sel ? " selected" : ""}${i.key === chosenKey ? " chosen" : ""}`} onClick={() => setSel(i.key)}
+					onDoubleClick={() => choose(i.key)}>
 					<span className="ld__name">{i.name}</span>
 					{i.meta ? <span className="ld__meta" title={i.meta}>{i.meta}</span> : null}
 					<SourceBadge source={i.source} />
@@ -96,6 +105,8 @@ export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, 
 		<div className="ld__detail">
 			{current ? renderDetail(current) : <div className="ld__empty">{emptyText || t("filter.pickToRead")}</div>}
 		</div>
-		{comparing && current ? <CompareDialog title={`${t("compare.button")}: ${listLabel}`} options={comparable} start={startColumns(comparable, current.key, chosenKey)} chosen={chosenKey ? [chosenKey] : []} entityOf={entityOf} onChoose={choose} onClose={() => setComparing(false)} /> : null}
+		{comparing && current ? <CompareDialog title={`${t("compare.button")}: ${listLabel}`} options={comparable}
+			start={startColumns(comparable, current.key, chosenKey)} chosen={chosenKey ? [chosenKey] : []} entityOf={entityOf} onChoose={choose}
+			onClose={() => setComparing(false)} /> : null}
 	</div>;
 }

@@ -19,7 +19,11 @@ const MATCHES = 8;
 /** What to write into a field, below it, while the field is not right. */
 function BadHelp ({name, wrong}) {
 	const t = useT();
-	return wrong ? <p className="small text-danger item-rules__bad" role="alert">{t(`itemRules.bad.${name}`, {bonus: RULE_LIMITS.bonus, score: RULE_LIMITS.abilityScore, charges: RULE_LIMITS.charges, ac: RULE_LIMITS.armorClass})}</p> : null;
+	return wrong
+		? <p className="small text-danger item-rules__bad" role="alert">
+			{t(`itemRules.bad.${name}`, {bonus: RULE_LIMITS.bonus, score: RULE_LIMITS.abilityScore, charges: RULE_LIMITS.charges, ac: RULE_LIMITS.armorClass})}
+		</p>
+		: null;
 }
 
 /** The kind of an own item. It comes first, because it says which fields the item has. */
@@ -28,7 +32,9 @@ export function ItemKind ({draft, onChange}) {
 	return <label className="item-dialog__field"><span>{t("itemRules.kind")}</span>
 		<select value={draft.kind} onChange={e => onChange(draftOfKind(draft, e.target.value))}>
 			{GROUPS.map(group => {
-				const kinds = [...ITEM_KINDS.keys()].filter(kind => kindGroup(kind) === group).map(kind => <option key={kind} value={kind}>{t(`itemRules.kind.${kind}`)}</option>);
+				const kinds = [
+					...ITEM_KINDS.keys()
+				].filter(kind => kindGroup(kind) === group).map(kind => <option key={kind} value={kind}>{t(`itemRules.kind.${kind}`)}</option>);
 				return group === "other" ? kinds : <optgroup key={group} label={t(`itemRules.kinds.${group}`)}>{kinds}</optgroup>;
 			})}
 		</select>
@@ -43,7 +49,9 @@ export function ItemTemplate ({draft, ruleset, onChange, onPick}) {
 	const t = useT();
 	const {idx} = useApp();
 	const [query, setQuery] = useState("");
-	const items = useMemo(() => [...baseItemsFor(idx, ruleset), ...idx.items.values()].filter(it => draft.kind === "other" || fitsKind(it, draft.kind)), [idx, ruleset, draft.kind]);
+	const items = useMemo(() => [
+		...baseItemsFor(idx, ruleset), ...idx.items.values()
+	].filter(it => draft.kind === "other" || fitsKind(it, draft.kind)), [idx, ruleset, draft.kind]);
 	const matches = useMemo(() => {
 		const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
 		if (!words.length) return [];
@@ -86,9 +94,12 @@ export function ItemValues ({draft, bad, onChange}) {
 	const {kind} = draft;
 	const set = fields => onChange({...draft, ...fields});
 	const text = (field, placeholder, more = {}) => <label className="item-dialog__field"><span>{t(`itemRules.${field}`)}</span>
-		<input type="text" maxLength={9} placeholder={placeholder} value={draft[field]} aria-invalid={bad.has(field)} className={bad.has(field) ? "invalid" : ""} onChange={e => set({[field]: e.target.value})} {...more} /></label>;
+		<input type="text" maxLength={9} placeholder={placeholder} value={draft[field]} aria-invalid={bad.has(field)}
+			className={bad.has(field) ? "invalid" : ""} onChange={e => set({[field]: e.target.value})} {...more} /></label>;
 	const choice = (field, options) => <label className="item-dialog__field"><span>{t(`itemRules.${field}`)}</span>
-		<select value={draft[field]} onChange={e => set({[field]: e.target.value})}>{options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>;
+		<select value={draft[field]} onChange={e => set({
+			[field]: e.target.value
+		})}>{options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>;
 	const help = (name, field = name) => <BadHelp name={name} wrong={bad.has(field)} />;
 	const names = (field, list) => list.map(x => [x, t(`itemRules.${field}.${x}`)]);
 	if (kindGroup(kind) === "weapon") {
@@ -105,7 +116,11 @@ export function ItemValues ({draft, bad, onChange}) {
 			<BadHelp name="damage" wrong={bad.has("damage") || bad.has("twoHands")} />
 			{help("range")}
 			<fieldset className="item-rules__list"><legend>{t("itemRules.properties")}</legend>
-				<div className="chips">{WEAPON_PROPERTIES[kind].map(x => <button key={x} type="button" className={`chip${draft.properties.includes(x) ? " on" : ""}`} aria-pressed={draft.properties.includes(x)} onClick={() => set({properties: draft.properties.includes(x) ? draft.properties.filter(y => y !== x) : [...draft.properties, x]})}>{t(`itemRules.property.${x}`)}</button>)}</div>
+				<div className="chips">{WEAPON_PROPERTIES[kind].map(x => <button key={x} type="button"
+					className={`chip${draft.properties.includes(x) ? " on" : ""}`} aria-pressed={draft.properties.includes(x)}
+					onClick={() => set({
+						properties: draft.properties.includes(x) ? draft.properties.filter(y => y !== x) : [...draft.properties, x]
+					})}>{t(`itemRules.property.${x}`)}</button>)}</div>
 			</fieldset>
 		</>;
 	}
@@ -118,7 +133,10 @@ export function ItemValues ({draft, bad, onChange}) {
 			</div>
 			{help("armorClass")}
 			{help("strength")}
-			{kind === "armor" ? <label className="item-dialog__check item-rules__attune"><input type="checkbox" checked={draft.stealth} onChange={e => set({stealth: e.target.checked})} /> <span>{t("itemRules.stealth")}</span></label> : null}
+			{kind === "armor" ? <label className="item-dialog__check item-rules__attune">
+				<input type="checkbox" checked={draft.stealth} onChange={e => set({stealth: e.target.checked})} />{" "}
+				<span>{t("itemRules.stealth")}</span>
+			</label> : null}
 		</>;
 	}
 	return kind === "potion" ? <>{text("heal", "2d4+2")}{help("heal")}</> : null;
@@ -131,7 +149,8 @@ export function ItemMagic ({draft, bad, onChange}) {
 	const set = fields => onChange({...draft, ...fields});
 	const free = ABILITIES.filter(ab => !draft.abilities.some(x => x.ability === ab));
 	const bonus = (field, label) => <label className="item-dialog__field"><span>{label}</span>
-		<input type="text" inputMode="numeric" maxLength={3} placeholder="0" value={draft[field]} aria-invalid={bad.has(field)} className={bad.has(field) ? "invalid" : ""} onChange={e => set({[field]: e.target.value})} /></label>;
+		<input type="text" inputMode="numeric" maxLength={3} placeholder="0" value={draft[field]} aria-invalid={bad.has(field)}
+			className={bad.has(field) ? "invalid" : ""} onChange={e => set({[field]: e.target.value})} /></label>;
 	const help = (name, wrong) => <BadHelp name={name} wrong={wrong} />;
 	const anyBad = start => [...bad].some(x => x.startsWith(start));
 	const replace = (list, i, fields) => list.map((x, n) => (n === i ? {...x, ...fields} : x));
@@ -147,36 +166,64 @@ export function ItemMagic ({draft, bad, onChange}) {
 		{help("bonus", BONUS_FIELDS.some(x => bad.has(x)))}
 		{weapon ? <fieldset className="item-rules__list"><legend>{t("itemRules.extra")}</legend>
 			{draft.extra.map((x, i) => <div key={i} className="item-rules__line">
-				<input type="text" maxLength={9} placeholder="1d6" aria-label={t("itemRules.extraDice", {n: i + 1})} value={x.dice} aria-invalid={bad.has(`extra.${i}`)} className={bad.has(`extra.${i}`) ? "invalid" : ""} onChange={e => set({extra: replace(draft.extra, i, {dice: e.target.value})})} />
-				<select aria-label={t("itemRules.extraType", {n: i + 1})} value={x.type} onChange={e => set({extra: replace(draft.extra, i, {type: e.target.value})})}>{DAMAGE_TYPES.map(type => <option key={type} value={type}>{displayName(type)}</option>)}</select>
+				<input type="text" maxLength={9} placeholder="1d6" aria-label={t("itemRules.extraDice", {n: i + 1})} value={x.dice}
+					aria-invalid={bad.has(`extra.${i}`)} className={bad.has(`extra.${i}`) ? "invalid" : ""}
+					onChange={e => set({extra: replace(draft.extra, i, {dice: e.target.value})})} />
+				<select aria-label={t("itemRules.extraType", {n: i + 1})} value={x.type}
+					onChange={e => set({
+						extra: replace(draft.extra, i, {type: e.target.value})
+					})}>{DAMAGE_TYPES.map(type => <option key={type} value={type}>{displayName(type)}</option>)}</select>
 				{remove(t("itemRules.extraRemove", {n: i + 1}), () => set({extra: draft.extra.filter((_, n) => n !== i)}))}
 			</div>)}
 			{help("extra", anyBad("extra."))}
-			{draft.extra.length < RULE_LIMITS.extra ? <button type="button" className="btn btn-xs" onClick={() => set({extra: [...draft.extra, {dice: "", type: "fire"}]})}>{t("itemRules.extraAdd")}</button> : null}
+			{draft.extra.length < RULE_LIMITS.extra ? <button type="button" className="btn btn-xs"
+				onClick={() => set({extra: [...draft.extra, {dice: "", type: "fire"}]})}>{t("itemRules.extraAdd")}</button> : null}
 		</fieldset> : null}
 		<fieldset className="item-rules__list"><legend>{t("itemRules.abilities")}</legend>
 			{draft.abilities.map((x, i) => {
 				const name = t(`ability.${x.ability}`);
 				return <div key={x.ability} className="item-rules__line">
-					<select aria-label={t("itemRules.ability", {n: i + 1})} value={x.ability} onChange={e => set({abilities: replace(draft.abilities, i, {ability: e.target.value})})}>{ABILITIES.filter(ab => ab === x.ability || free.includes(ab)).map(ab => <option key={ab} value={ab}>{t(`ability.${ab}`)}</option>)}</select>
-					<select aria-label={t("itemRules.mode", {name})} value={x.mode} onChange={e => set({abilities: replace(draft.abilities, i, {mode: e.target.value})})}><option value="add">{t("itemRules.add")}</option><option value="set">{t("itemRules.set")}</option></select>
-					<input type="text" inputMode="numeric" maxLength={3} placeholder={x.mode === "set" ? "19" : "+2"} aria-label={t("itemRules.value", {name})} value={x.value} aria-invalid={bad.has(`ability.${i}`)} className={bad.has(`ability.${i}`) ? "invalid" : ""} onChange={e => set({abilities: replace(draft.abilities, i, {value: e.target.value})})} />
+					<select aria-label={t("itemRules.ability", {n: i + 1})} value={x.ability}
+						onChange={e => set({
+							abilities: replace(draft.abilities, i, {ability: e.target.value})
+						})}>{ABILITIES.filter(ab => ab === x.ability || free.includes(ab)).map(ab => <option
+							key={ab} value={ab}>{t(`ability.${ab}`)}</option>)}</select>
+					<select aria-label={t("itemRules.mode", {name})} value={x.mode}
+						onChange={e => set({abilities: replace(draft.abilities, i, {mode: e.target.value})})}>
+						<option value="add">{t("itemRules.add")}</option>
+						<option value="set">{t("itemRules.set")}</option>
+					</select>
+					<input type="text" inputMode="numeric" maxLength={3} placeholder={x.mode === "set" ? "19" : "+2"} aria-label={t("itemRules.value", {name})}
+						value={x.value} aria-invalid={bad.has(`ability.${i}`)} className={bad.has(`ability.${i}`) ? "invalid" : ""}
+						onChange={e => set({abilities: replace(draft.abilities, i, {value: e.target.value})})} />
 					{remove(t("itemRules.abilityRemove", {name}), () => set({abilities: draft.abilities.filter((_, n) => n !== i)}))}
 				</div>;
 			})}
 			{help("ability", anyBad("ability."))}
-			{free.length ? <button type="button" className="btn btn-xs" onClick={() => set({abilities: [...draft.abilities, {ability: free[0], mode: "add", value: ""}]})}>{t("itemRules.abilityAdd")}</button> : null}
+			{free.length ? <button type="button" className="btn btn-xs"
+				onClick={() => set({abilities: [...draft.abilities, {ability: free[0], mode: "add", value: ""}]})}>{t("itemRules.abilityAdd")}</button> : null}
 		</fieldset>
 		<fieldset className="item-rules__list"><legend>{t("itemRules.resist")}</legend>
-			<div className="chips">{DAMAGE_TYPES.map(type => <button key={type} type="button" className={`chip${draft.resist.includes(type) ? " on" : ""}`} aria-pressed={draft.resist.includes(type)} onClick={() => set({resist: draft.resist.includes(type) ? draft.resist.filter(x => x !== type) : [...draft.resist, type]})}>{displayName(type)}</button>)}</div>
+			<div className="chips">{DAMAGE_TYPES.map(type => <button key={type} type="button" className={`chip${draft.resist.includes(type) ? " on" : ""}`}
+				aria-pressed={draft.resist.includes(type)}
+				onClick={() => set({
+					resist: draft.resist.includes(type) ? draft.resist.filter(x => x !== type) : [...draft.resist, type]
+				})}>{displayName(type)}</button>)}</div>
 		</fieldset>
-		<label className="item-dialog__check item-rules__attune"><input type="checkbox" checked={draft.attune} onChange={e => set({attune: e.target.checked})} /> <span>{t("itemRules.attune")}</span></label>
+		<label className="item-dialog__check item-rules__attune">
+			<input type="checkbox" checked={draft.attune} onChange={e => set({attune: e.target.checked})} />{" "}
+			<span>{t("itemRules.attune")}</span>
+		</label>
 		<div className="item-rules__numbers">
 			{bonus("charges", t("itemRules.charges"))}
 			{draft.charges.trim() ? <label className="item-dialog__field"><span>{t("itemRules.recharge")}</span>
-				<select value={draft.recharge} onChange={e => set({recharge: e.target.value})}>{RECHARGES.map(x => <option key={x} value={x}>{t(`itemRules.recharge.${x}`)}</option>)}<option value="">{t("itemRules.recharge.none")}</option></select></label> : null}
+				<select value={draft.recharge} onChange={e => set({recharge: e.target.value})}>
+					{RECHARGES.map(x => <option key={x} value={x}>{t(`itemRules.recharge.${x}`)}</option>)}
+					<option value="">{t("itemRules.recharge.none")}</option>
+				</select></label> : null}
 			{draft.charges.trim() && draft.recharge === "dawn" ? <label className="item-dialog__field"><span>{t("itemRules.regain")}</span>
-				<input type="text" maxLength={9} placeholder={t("itemRules.regainAll")} value={draft.regain} aria-invalid={bad.has("regain")} className={bad.has("regain") ? "invalid" : ""} onChange={e => set({regain: e.target.value})} /></label> : null}
+				<input type="text" maxLength={9} placeholder={t("itemRules.regainAll")} value={draft.regain} aria-invalid={bad.has("regain")}
+					className={bad.has("regain") ? "invalid" : ""} onChange={e => set({regain: e.target.value})} /></label> : null}
 		</div>
 		{help("charges", bad.has("charges"))}
 		{help("regain", bad.has("regain"))}

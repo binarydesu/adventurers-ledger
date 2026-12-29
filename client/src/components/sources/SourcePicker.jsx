@@ -47,10 +47,18 @@ export function SourcePicker ({policy, onChange, ruleset, forParty = false}) {
 				<option value="blacklist">{t("party.sources.blacklist")}</option>
 			</select>
 			<span className="small muted">{t("party.sources.preset")}:</span>
-			<button type="button" className="btn btn-xs" onClick={() => onChange({mode: "whitelist", list: defaultCoreSources(ruleset)})}>{t("party.sources.core")}</button>
-			<button type="button" className="btn btn-xs" onClick={() => onChange({mode: "blacklist", list: sources.filter(s => s.homebrew || s.group === "ua").map(s => s.id)})}>{t("party.sources.official")}</button>
+			<button type="button" className="btn btn-xs" onClick={() => onChange({
+				mode: "whitelist", list: defaultCoreSources(ruleset)
+			})}>{t("party.sources.core")}</button>
+			<button type="button" className="btn btn-xs"
+				onClick={() => onChange({
+					mode: "blacklist", list: sources.filter(s => s.homebrew || s.group === "ua").map(s => s.id)
+				})}>{t("party.sources.official")}</button>
 			{/* These two add to the checked sources, so that both together give all of 2014 and 2024. With "all sources" they start an allow list. */}
-			{["2014", "2024"].map(year => <button key={year} type="button" className="btn btn-xs" onClick={() => onChange(policy.mode === "all" ? {mode: "whitelist", list: sourcesOfEdition(sources, year)} : {...policy, list: addSources(policy.list, sourcesOfEdition(sources, year))})}>{t("party.sources.year", {year})}</button>)}
+			{["2014", "2024"].map(year => <button key={year} type="button" className="btn btn-xs"
+				onClick={() => onChange(policy.mode === "all"
+					? {mode: "whitelist", list: sourcesOfEdition(sources, year)}
+					: {...policy, list: addSources(policy.list, sourcesOfEdition(sources, year))})}>{t("party.sources.year", {year})}</button>)}
 			<button type="button" className="btn btn-xs" onClick={() => onChange({...policy, list: []})}>{t("party.sources.none")}</button>
 			<span className="small muted">{t("party.sources.count", {n: policy.list.length})}</span>
 			<span className="grow" />
@@ -78,7 +86,10 @@ export function SourcesDialog ({char, party, update, onClose}) {
 	const t = useT();
 	const [policy, setPolicy] = useState(char.sourcePolicy || ALL);
 	const problem = sourcesProblem(t, policy);
-	if (party) return <Modal title={t("party.sources")} onClose={onClose} footer={<button type="button" className="btn" onClick={onClose}>{t("common.close")}</button>}><p>{t("sources.byParty", {party: party.name})}</p></Modal>;
+	if (party) return <Modal title={t("party.sources")} onClose={onClose}
+		footer={<button type="button" className="btn" onClick={onClose}>{t("common.close")}</button>}>
+		<p>{t("sources.byParty", {party: party.name})}</p>
+	</Modal>;
 	return <Modal wide title={t("party.sources")} onClose={onClose} footer={<>
 		{problem ? <span className="small text-danger grow" role="status">{problem}</span> : null}
 		<button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>

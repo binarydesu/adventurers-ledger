@@ -23,16 +23,22 @@ const notApplied = warnings => warnings.filter(w => w.key === "warn.data" && w.p
 /** The rows by the name of their entry, at most `max` names. */
 function NotAppliedList ({rows, max = Infinity, t}) {
 	const names = [...new Set(rows.map(w => w.params.name))].slice(0, max);
-	return <ul className="findings">{names.map(name => <li key={name}><b>{name}</b>{rows.filter(w => w.params.name === name).map((w, i) => <span key={i} className="small">{findingText(t, w.params)}</span>)}</li>)}</ul>;
+	return <ul className="findings">{names.map(name => <li key={name}>
+		<b>{name}</b>
+		{rows.filter(w => w.params.name === name).map((w, i) => <span key={i} className="small">{findingText(t, w.params)}</span>)}
+	</li>)}</ul>;
 }
 
 export function NotAppliedPanel ({warnings, t}) {
 	const rows = notApplied(warnings);
 	if (!rows.length) return null;
-	return <div className="panel" data-testid="not-applied"><div className="panel__head"><h3 className="panel__title">{t("finding.sheet.title")}</h3></div><div className="panel__body">
-		<p className="small muted">{t("finding.sheet.hint")}</p>
-		<NotAppliedList rows={rows} t={t} />
-	</div></div>;
+	return <div className="panel" data-testid="not-applied">
+		<div className="panel__head"><h3 className="panel__title">{t("finding.sheet.title")}</h3></div>
+		<div className="panel__body">
+			<p className="small muted">{t("finding.sheet.hint")}</p>
+			<NotAppliedList rows={rows} t={t} />
+		</div>
+	</div>;
 }
 
 const BANNER_NAMES = 5;
@@ -72,7 +78,11 @@ export function FindingsDialog ({title, url, onClose}) {
 			<p className="small">{t("finding.intro")}</p>
 			<ul className="findings" data-testid="findings">{found.rows.map((r, i) => <li key={i}>
 				<b>{findingText(t, r)}</b>
-				{r.names.length ? <span className="small muted">{r.kind ? `${t(`brew.prop.${r.kind}`, {fallback: r.kind})}: ` : ""}{r.names.join(", ")}{r.n > r.names.length ? ` ${t("finding.more", {n: r.n - r.names.length})}` : ""}</span> : null}
+				{r.names.length ? <span className="small muted">
+					{r.kind ? `${t(`brew.prop.${r.kind}`, {fallback: r.kind})}: ` : ""}
+					{r.names.join(", ")}
+					{r.n > r.names.length ? ` ${t("finding.more", {n: r.n - r.names.length})}` : ""}
+				</span> : null}
 			</li>)}</ul>
 			{found.total > found.rows.length ? <p className="small muted">{t("finding.moreRows", {n: found.total - found.rows.length})}</p> : null}
 		</>}

@@ -75,12 +75,19 @@ export function RestDialog ({kind, rests, char, sheet, idx, policy, roll, onTake
 		<button type="button" className="btn btn-primary" disabled={busy} onClick={take}>{t(`rest.confirm.${kind}`)}</button>
 	</>}>
 		<div className="rest-dialog">
-			{rests ? <p className="small muted" data-testid="rest-time">{t(`rest.takes.${kind}`, {variant: t(`variant.rests.${rests}`), time: restTime(t, kind, rests)})}</p> : null}
+			{rests
+				? <p className="small muted" data-testid="rest-time">
+					{t(`rest.takes.${kind}`, {variant: t(`variant.rests.${rests}`), time: restTime(t, kind, rests)})}
+				</p>
+				: null}
 			{kind === "short" ? <>
 				<h4 className="section-title">{t("sheet.hitDice")}</h4>
 				<ul className="list-plain rest-dice">{Object.entries(sheet.hitDice).map(([die, total]) => <li key={die}>
 					<span className="grow">{t("rest.hitDiceFree", {die, free: free(die, total), total})}</span>
-					<button type="button" className="btn btn-sm" disabled={busy || !free(die, total)} onClick={() => rollDie(die)}><DieIcon /> {t("rest.rollDie", {die, mod: con ? fmtMod(con) : ""})}</button>
+					<button type="button" className="btn btn-sm" disabled={busy || !free(die, total)} onClick={() => rollDie(die)}>
+						<DieIcon />{" "}
+						{t("rest.rollDie", {die, mod: con ? fmtMod(con) : ""})}
+					</button>
 				</li>)}</ul>
 				{dice.length ? <>
 					<ul className="rest-rolled" aria-live="polite">{dice.map(d => <li key={d.id}>{t("rest.rolled", {die: d.die, total: d.total})}</li>)}</ul>
@@ -91,15 +98,21 @@ export function RestDialog ({kind, rests, char, sheet, idx, policy, roll, onTake
 				setFullNight(e.target.checked);
 				setNewDay(e.target.checked);
 			}} /> <span>{t(sheet.spellcasting.points ? "rest.fullNightPoints" : "rest.fullNight")}</span></label> : null}
-			{newDays && hasDaily ? <label className="rest-newday"><input type="checkbox" checked={newDay} disabled={busy} onChange={e => setNewDay(e.target.checked)} /> <span>{newDays.days > 1 ? t("rest.newDays", {n: newDays.days}) : t("rest.newDay")}</span></label> : null}
+			{newDays && hasDaily ? <label className="rest-newday">
+				<input type="checkbox" checked={newDay} disabled={busy} onChange={e => setNewDay(e.target.checked)} />{" "}
+				<span>{newDays.days > 1 ? t("rest.newDays", {n: newDays.days}) : t("rest.newDay")}</span>
+			</label> : null}
 			<h4 className="section-title">{t("rest.changes")}</h4>
 			{changes.length || rolls.length ? <ul className="rest-changes" data-testid="rest-changes">
 				{changes.map((c, i) => <li key={i}>{changeText(t, c, idx)}</li>)}
-				{rolls.map(r => <li key={r.id}>{t("rest.change.rolled", {name: r.name, amount: dayAmount(r, days), left: usesLeft(state, r), max: r.max})}</li>)}
+				{rolls.map(r => <li key={r.id}>{t("rest.change.rolled", {
+					name: r.name, amount: dayAmount(r, days), left: usesLeft(state, r), max: r.max
+				})}</li>)}
 			</ul> : <p className="muted" data-testid="rest-changes">{t("rest.nothing")}</p>}
 			{modes.length ? <>
 				<h4 className="section-title">{t("rest.modes")}</h4>
-				{modes.map(m => <ModeField key={m.id} mode={m} value={Object.hasOwn(picks, m.id) ? picks[m.id] : m.value} onPick={value => setPicks({...picks, [m.id]: value})} />)}
+				{modes.map(m => <ModeField key={m.id} mode={m} value={Object.hasOwn(picks, m.id) ? picks[m.id] : m.value}
+					onPick={value => setPicks({...picks, [m.id]: value})} />)}
 			</> : null}
 		</div>
 	</Modal>;

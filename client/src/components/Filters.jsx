@@ -8,7 +8,10 @@ import {portalRoot} from "../lib/page.js";
 import {useT} from "../i18n/index.js";
 import {Modal} from "./ui.jsx";
 import {useApp} from "../lib/app.jsx";
-import {cycleValue, pickedAs, setGroup, setRange, setValues, quickGroups, activePills, removePill, sameFilterState, handlesOf, moveHandle, nearestHandle, rangeLabel, MODES_IN, MODES_OUT} from "../lib/filter-logic.js";
+import {
+	cycleValue, pickedAs, setGroup, setRange, setValues, quickGroups, activePills, removePill, sameFilterState,
+	handlesOf, moveHandle, nearestHandle, rangeLabel, MODES_IN, MODES_OUT
+} from "../lib/filter-logic.js";
 
 /**
  * The state of the filters of one list. `rows.filter(r => rowMatches(r, f.state, f.modes, f.combine))` gives the entries.
@@ -39,7 +42,10 @@ export function FilterButton ({f, shown}) {
 	const [open, setOpen] = useState(false);
 	if (!f.filters.length) return null;
 	return <>
-		<button type="button" className={`btn flist__filterbtn${f.count ? " active" : ""}`} aria-haspopup="dialog" onClick={() => setOpen(true)}>{t("filter.open")}{f.count ? ` (${f.count})` : ""}</button>
+		<button type="button" className={`btn flist__filterbtn${f.count ? " active" : ""}`} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+			{t("filter.open")}
+			{f.count ? ` (${f.count})` : ""}
+		</button>
 		{/* A portal, because a list is a size container, and that would anchor the fixed dialog to the list. */}
 		{open ? createPortal(<FilterDialog f={f} shown={shown} onClose={() => setOpen(false)} />, portalRoot()) : null}
 	</>;
@@ -52,7 +58,8 @@ export function FilterPills ({f}) {
 	const pills = f.pills.filter(p => !inline.has(p.groupId));
 	if (!pills.length) return null;
 	return <div className="flist__pills" role="group" aria-label={t("filter.active")}>
-		{pills.map(p => <button key={`${p.groupId}:${p.value}`} type="button" className={`fchip fchip--${p.state === "out" ? "out" : "in"}`} title={t("filter.removeOne")} onClick={() => f.setState(s => removePill(s, p))}>
+		{pills.map(p => <button key={`${p.groupId}:${p.value}`} type="button" className={`fchip fchip--${p.state === "out" ? "out" : "in"}`}
+			title={t("filter.removeOne")} onClick={() => f.setState(s => removePill(s, p))}>
 			{p.state === "out" ? "− " : ""}{p.group}: {p.label} {"✕"}
 		</button>)}
 	</div>;
@@ -66,13 +73,18 @@ function RangeEnd ({filter, side, picked, onSet}) {
 	const name = `${filter.label}: ${t(`filter.${side}`)}`;
 	const end = side === "from" ? filter.steps[0] : filter.steps[filter.steps.length - 1];
 	if (filter.options.length) {
-		return <select className="frange__end" aria-label={name} value={picked[side] ?? end} onChange={e => onSet(Number(e.target.value) === end ? null : Number(e.target.value))}>
+		return <select className="frange__end" aria-label={name} value={picked[side] ?? end}
+			onChange={e => onSet(Number(e.target.value) === end ? null : Number(e.target.value))}>
 			{filter.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
 		</select>;
 	}
 	// A half-typed number such as "0." has no value yet. The list waits for the rest.
 	const type = ({target}) => target.validity.badInput || onSet(target.value === "" ? null : Number(target.value));
-	return <label className="frange__end"><input type="number" inputMode="decimal" step="any" min={0} max={1e7} aria-label={name} placeholder={String(end)} value={picked[side] ?? ""} onChange={type} />{filter.unit ? <span className="small">{filter.unit}</span> : null}</label>;
+	return <label className="frange__end">
+		<input type="number" inputMode="decimal" step="any" min={0} max={1e7} aria-label={name} placeholder={String(end)} value={picked[side] ?? ""}
+			onChange={type} />
+		{filter.unit ? <span className="small">{filter.unit}</span> : null}
+	</label>;
 }
 
 /**
@@ -104,20 +116,31 @@ export function RangeFilter ({filter, state, setState}) {
 			drag.current = null;
 			before.current = picked;
 			follow(e);
-		}} onPointerCancel={() => setState(s => ({...s, [filter.id]: before.current})) /* The finger scrolls the page. */} onPointerMove={e => e.currentTarget.hasPointerCapture(e.pointerId) && follow(e)}>
+		}} onPointerCancel={() => setState(s => ({...s, [filter.id]: before.current})) /* The finger scrolls the page. */}
+			onPointerMove={e => e.currentTarget.hasPointerCapture(e.pointerId) && follow(e)}>
 			<div className="frange__track" ref={track}>
 				<span className="frange__part" style={{left: `${percent(handles[0])}%`, right: `${100 - percent(handles[1])}%`}} />
 				{/* The keyboard and screen readers use real sliders. A finger or the mouse uses the whole height of the track. */}
-				{["from", "to"].map((side, i) => <input key={side} type="range" min={0} max={Math.max(last, 1)} step={1} value={handles[i]} aria-label={`${filter.label}: ${t(`filter.${side}`)}`} aria-valuetext={rangeLabel(filter, steps[handles[i]])}
+				{["from", "to"].map((side, i) => <input key={side} type="range" min={0} max={Math.max(last, 1)} step={1} value={handles[i]}
+					aria-label={`${filter.label}: ${t(`filter.${side}`)}`} aria-valuetext={rangeLabel(filter, steps[handles[i]])}
 					onChange={e => move(side, Number(e.target.value))} />)}
 			</div>
 		</div>
 		<RangeEnd filter={filter} side="to" picked={picked} onSet={n => setState(s => setRange(s, filter.id, "to", n))} />
-		{(filter.quick || []).map(q => <button key={q.label} type="button" className="btn btn-sm" onClick={() => setState(s => ({...s, [filter.id]: q.range}))}>{q.label}</button>)}
+		{(filter.quick || []).map(q => <button key={q.label} type="button" className="btn btn-sm" onClick={() => setState(s => ({
+			...s, [filter.id]: q.range
+		}))}>{q.label}</button>)}
 	</div>;
 }
 
 /** The filter dialog: one block per group, with the controls of the 5etools filter window. */
+/** How a chip looks: its option is not chosen, included or excluded. */
+const CHIP_STATES = {
+	off: {cls: "", pressed: "false", title: null},
+	in: {cls: " fchip--in", pressed: "true", title: "filter.included"},
+	out: {cls: " fchip--out", pressed: "mixed", title: "filter.excluded"}
+};
+
 function FilterDialog ({f: {filters, state, setState, modes, setModes, combine, setCombine, reset}, shown, onClose}) {
 	const t = useT();
 	const {idx} = useApp();
@@ -134,12 +157,16 @@ function FilterDialog ({f: {filters, state, setState, modes, setModes, combine, 
 		return n;
 	});
 	const groups = filters.filter(f => !lc || f.label.toLowerCase().includes(lc) || f.options.some(o => String(o.label).toLowerCase().includes(lc)));
-	return <Modal title={t("filter.filters")} wide onClose={onClose} footer={<button type="button" className="btn btn-primary" onClick={onClose}>{t("filter.done", {n: shown})}</button>}>
+	return <Modal title={t("filter.filters")} wide onClose={onClose}
+		footer={<button type="button" className="btn btn-primary" onClick={onClose}>{t("filter.done", {n: shown})}</button>}>
 		<div className="fdlg__top">
-			<input type="search" className="fdlg__search" placeholder={t("filter.searchOptions")} aria-label={t("filter.searchOptions")} value={needle} onChange={e => setNeedle(e.target.value)} />
+			<input type="search" className="fdlg__search" placeholder={t("filter.searchOptions")} aria-label={t("filter.searchOptions")} value={needle}
+				onChange={e => setNeedle(e.target.value)} />
 			<span className="fdlg__spacer" />
 			<span className="fdlg__combine">{t("filter.combineAs")}
-				<button type="button" className="btn btn-sm" title={t("filter.combineHelp")} onClick={() => setCombine(combine === "and" ? "or" : "and")}>{label(combine)}</button>
+				<button type="button" className="btn btn-sm" title={t("filter.combineHelp")} onClick={() => setCombine(combine === "and"
+					? "or"
+					: "and")}>{label(combine)}</button>
 			</span>
 			<span className="fdlg__seg">
 				<button type="button" className="btn btn-sm" onClick={() => setHidden(new Set())}>{t("filter.showAll")}</button>
@@ -160,25 +187,39 @@ function FilterDialog ({f: {filters, state, setState, modes, setModes, combine, 
 					<span className="flist__group-label">{f.label}</span>
 					<span className="fgroup__ctrl">
 						{collapsed && count ? <span className="small">{t("filter.picked", {n: range ? 1 : count})}</span> : null}
-						{range && !collapsed ? <button type="button" className="btn btn-xs" onClick={() => setState(s => ({...s, [f.id]: {}}))}>{t("filter.clear")}</button> : null}
+						{range && !collapsed
+							? <button type="button" className="btn btn-xs" onClick={() => setState(s => ({...s, [f.id]: {}}))}>{t("filter.clear")}</button>
+							: null}
 						{range || collapsed ? null : <><span className="fdlg__seg">
-							<button type="button" className="btn btn-xs" onClick={() => setState(s => setGroup(s, f.id, f.options, "in"))}>{t("filter.all")}</button>
-							<button type="button" className="btn btn-xs" onClick={() => setState(s => setGroup(s, f.id, f.options, null))}>{t("filter.clear")}</button>
-							<button type="button" className="btn btn-xs" onClick={() => setState(s => setGroup(s, f.id, f.options, "out"))}>{t("filter.noneBtn")}</button>
+							<button type="button" className="btn btn-xs" onClick={() => setState(s => setGroup(
+								s, f.id, f.options, "in"
+							))}>{t("filter.all")}</button>
+							<button type="button" className="btn btn-xs" onClick={() => setState(s => setGroup(
+								s, f.id, f.options, null
+							))}>{t("filter.clear")}</button>
+							<button type="button" className="btn btn-xs" onClick={() => setState(s => setGroup(
+								s, f.id, f.options, "out"
+							))}>{t("filter.noneBtn")}</button>
 						</span>
 						<span className="fdlg__seg">
-							<button type="button" className="btn btn-xs fmode fmode--in" title={t("filter.modeIn")} onClick={() => setMode(f.id, "in", MODES_IN)}>{label(modes[f.id]?.in || "or")}</button>
-							<button type="button" className="btn btn-xs fmode fmode--out" title={t("filter.modeOut")} onClick={() => setMode(f.id, "out", MODES_OUT)}>{label(modes[f.id]?.out || "or")}</button>
+							<button type="button" className="btn btn-xs fmode fmode--in" title={t("filter.modeIn")}
+								onClick={() => setMode(f.id, "in", MODES_IN)}>{label(modes[f.id]?.in || "or")}</button>
+							<button type="button" className="btn btn-xs fmode fmode--out" title={t("filter.modeOut")}
+								onClick={() => setMode(f.id, "out", MODES_OUT)}>{label(modes[f.id]?.out || "or")}</button>
 						</span></>}
-						<button type="button" className="btn btn-xs" aria-label={`${f.label}: ${t(collapsed ? "filter.show" : "filter.hide")}`} aria-expanded={!collapsed} onClick={() => toggleHidden(f.id)}>{collapsed ? t("filter.show") : t("filter.hide")}</button>
+						<button type="button" className="btn btn-xs" aria-label={`${f.label}: ${t(collapsed ? "filter.show" : "filter.hide")}`}
+							aria-expanded={!collapsed} onClick={() => toggleHidden(f.id)}>{collapsed ? t("filter.show") : t("filter.hide")}</button>
 					</span>
 				</div>
-				{f.id === "source" && !collapsed ? <div className="fgroup__quick">{quickGroups(f.options, v => idx?.sourceById?.get(v.toLowerCase())?.group).map(q =>
-					<button key={q.id} type="button" className="btn btn-xs" title={t("filter.quickHelp")} onClick={e => setState(s => setValues(s, f.id, q.values, "in", e.shiftKey))}>{t(`filter.quick.${q.id}`)}</button>)}</div> : null}
+				{f.id === "source" && !collapsed
+					? <div className="fgroup__quick">{quickGroups(f.options, v => idx?.sourceById?.get(v.toLowerCase())?.group).map(q =>
+						<button key={q.id} type="button" className="btn btn-xs" title={t("filter.quickHelp")}
+							onClick={e => setState(s => setValues(s, f.id, q.values, "in", e.shiftKey))}>{t(`filter.quick.${q.id}`)}</button>)}</div>
+					: null}
 				{collapsed ? null : range ? <RangeFilter filter={f} state={state} setState={setState} /> : <div className="flist__chips">{options.map(o => {
 					const st = pickedAs(picked, o.value);
-					return <button key={o.value} type="button" className={`fchip${st === "in" ? " fchip--in" : st === "out" ? " fchip--out" : ""}`}
-						aria-pressed={st === "in" ? "true" : st === "out" ? "mixed" : "false"} title={st === "out" ? t("filter.excluded") : st === "in" ? t("filter.included") : ""}
+					const {cls, pressed, title} = CHIP_STATES[st] || CHIP_STATES.off;
+					return <button key={o.value} type="button" className={`fchip${cls}`} aria-pressed={pressed} title={title ? t(title) : ""}
 						onClick={() => setState(s => cycleValue(s, f.id, o.value))}>{st === "out" ? "− " : ""}{o.label}</button>;
 				})}</div>}
 			</div>;

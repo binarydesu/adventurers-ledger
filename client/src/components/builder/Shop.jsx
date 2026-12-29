@@ -51,7 +51,9 @@ function Shop ({char, update, policy}) {
 	}, [idx, char.ruleset, policy]);
 	const rows = useMemo(() => goods.filter(([, item]) => magic || !isMagic(item)).map(([key, item]) => itemRow(item, key, idx)), [goods, magic, idx]);
 	// The price is the filter that a buyer needs most, so it stands above the list.
-	const filters = useMemo(() => itemFilterDefs(rows, t).map(f => (f.id === "cost" ? {...f, inline: true, quick: wallet ? [{label: t("shop.affordable"), range: {to: wallet / 100}}] : []} : f)), [rows, wallet, t]);
+	const filters = useMemo(() => itemFilterDefs(rows, t).map(f => (f.id === "cost" ? {
+		...f, inline: true, quick: wallet ? [{label: t("shop.affordable"), range: {to: wallet / 100}}] : []
+	} : f)), [rows, wallet, t]);
 	const priceOfRow = r => priceOf(r.entity.entity);
 
 	const purchase = r => {
@@ -77,16 +79,24 @@ function Shop ({char, update, policy}) {
 		<div className="row mb shop__money">
 			<span>{t("shop.money")} <b data-testid="shop-money"><Money cp={wallet} /></b></span>
 			{COIN_ORDER.map(coin => <label key={coin} className="row small"><CoinName type={coin} />
-				<IntField min={0} max={1e9} value={char.currency?.[coin] || 0} aria-label={t("shop.coin", {coin: coin.toUpperCase()})} onCommit={n => update({...char, currency: {cp: 0, sp: 0, ep: 0, gp: 0, pp: 0, ...char.currency, [coin]: n}})} />
+				<IntField min={0} max={1e9} value={char.currency?.[coin] || 0} aria-label={t("shop.coin", {coin: coin.toUpperCase()})}
+					onCommit={n => update({...char, currency: {cp: 0, sp: 0, ep: 0, gp: 0, pp: 0, ...char.currency, [coin]: n}})} />
 			</label>)}
 		</div>
 		{!wallet ? <p className="small"><span className="tag tag-optional">{t("shop.noMoneyTag")}</span> {t("shop.noMoney")}</p> : null}
 		{bought.length ? <div className="shop__bought mb">
 			<h4 className="rd__h">{t("shop.bought")}</h4>
-			<table className="table"><thead><tr><th>{t("filter.col.name")}</th><th>{t("shop.qty")}</th><th>{t("shop.each")}</th><th>{t("shop.sum")}</th><th /></tr></thead><tbody>
-				{bought.map(b => <tr key={b.entryId}><td>{b.name}</td><td>{b.qty}</td><td><Money cp={b.price} /></td><td><Money cp={b.price * b.qty} /></td>
-					<td className="right"><button type="button" className="btn btn-xs" aria-label={t("shop.returnOne", {name: b.name})} onClick={() => takeBack(b)}>{t("shop.return")}</button></td></tr>)}
-			</tbody></table>
+			<table className="table">
+				<thead><tr><th>{t("filter.col.name")}</th><th>{t("shop.qty")}</th><th>{t("shop.each")}</th><th>{t("shop.sum")}</th><th /></tr></thead>
+				<tbody>
+					{bought.map(b => <tr key={b.entryId}><td>{b.name}</td><td>{b.qty}</td><td><Money cp={b.price} /></td><td><Money cp={b.price * b.qty} /></td>
+						<td className="right">
+							<button type="button" className="btn btn-xs" aria-label={t("shop.returnOne", {
+								name: b.name
+							})} onClick={() => takeBack(b)}>{t("shop.return")}</button>
+						</td></tr>)}
+				</tbody>
+			</table>
 			<p className="small">{t("shop.spent")} <Money cp={spent} /> <span className="muted">{t("shop.returnHint")}</span></p>
 		</div> : null}
 		<label className="row small mb"><input type="checkbox" checked={magic} onChange={e => setMagic(e.target.checked)} /> {t("shop.magic")}</label>

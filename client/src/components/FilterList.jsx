@@ -9,7 +9,10 @@ import {Money} from "./Coins.jsx";
 import {useApp} from "../lib/app.jsx";
 import {hueOf} from "@shared/crest.js";
 import {featCategoryName, prerequisiteText} from "@shared/prerequisite.js";
-import {spellFilterValues, featFilterValues, itemFilterValues, prerequisiteValues, ABILITY_ORDER, AREA_ORDER, DURATIONS, NO_PREREQUISITE, RANGE_ORDER, SPELL_MISC_ORDER, TIME_ORDER} from "../lib/filter-values.js";
+import {
+	spellFilterValues, featFilterValues, itemFilterValues, prerequisiteValues,
+	ABILITY_ORDER, AREA_ORDER, DURATIONS, NO_PREREQUISITE, RANGE_ORDER, SPELL_MISC_ORDER, TIME_ORDER
+} from "../lib/filter-values.js";
 import {rowMatches, choiceGroup, rangeGroup} from "../lib/filter-logic.js";
 
 /**
@@ -28,7 +31,25 @@ import {rowMatches, choiceGroup, rangeGroup} from "../lib/filter-logic.js";
 /** Rows that a list draws at once. A long list draws the rest while the user scrolls toward its end. */
 const CHUNK = 150;
 
-export function FilterList ({rows, columns, filters = [], action, onShow, renderDetail, initialSort = "name", header = null, emptyText, detailBelow = false, preset = null, pickOnShow = false, random = true, searchLabel, hideButton = true, className = ""}) {
+/** The rows that the search and the filters let through, in the chosen order. A row with `last` comes after the others. */
+function shownRows (rows, {search, state, modes, combine, sort}) {
+	const needle = search.trim().toLowerCase();
+	const out = rows.filter(r => (!needle || r.name.toLowerCase().includes(needle)) && rowMatches(r, state, modes, combine));
+	const key = r => r.sort?.[sort.id] ?? (sort.id === "name" ? r.name : "");
+	out.sort((a, b) => {
+		if (Boolean(a.last) !== Boolean(b.last)) return a.last ? 1 : -1;
+		const x = key(a);
+		const y = key(b);
+		const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
+		return (c || a.name.localeCompare(b.name)) * sort.dir;
+	});
+	return out;
+}
+
+export function FilterList ({
+	rows, columns, filters = [], action, onShow, renderDetail, initialSort = "name", header = null, emptyText, detailBelow = false, preset = null,
+	pickOnShow = false, random = true, searchLabel, hideButton = true, className = ""
+}) {
 	const t = useT();
 	const {idx} = useApp();
 	const pane = useRef(null);
@@ -63,19 +84,7 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 	const state = useDeferredValue(f.state);
 	const {modes, combine} = f;
 
-	const shown = useMemo(() => {
-		const needle = search.trim().toLowerCase();
-		const out = rows.filter(r => (!needle || r.name.toLowerCase().includes(needle)) && rowMatches(r, state, modes, combine));
-		const key = r => r.sort?.[sort.id] ?? (sort.id === "name" ? r.name : "");
-		out.sort((a, b) => {
-			if (Boolean(a.last) !== Boolean(b.last)) return a.last ? 1 : -1;
-			const x = key(a);
-			const y = key(b);
-			const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
-			return (c || a.name.localeCompare(b.name)) * sort.dir;
-		});
-		return out;
-	}, [rows, search, state, modes, combine, sort]);
+	const shown = useMemo(() => shownRows(rows, {search, state, modes, combine, sort}), [rows, search, state, modes, combine, sort]);
 
 	// Thousands of rows take seconds to lay out, and a box shows about twenty. So the list draws a first part and
 	// adds to it near the end. A new search, filter or order starts again with the first part.
@@ -123,28 +132,45 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 		reveal(false);
 	};
 
+	const bodyClass = [
+		"flist__body", renderDetail ? "flist__body--split" : "", detailBelow ? "flist__body--below" : "", hideList ? "flist__body--solo" : ""
+	].filter(Boolean).join(" ");
+
 	return <div className={`flist${className ? ` ${className}` : ""}`} ref={root} onKeyDown={onKeyDown}>
 		<div className="flist__bar">
 			<FilterButton f={f} shown={shown.length} />
-			{filters.length ? <button type="button" className="btn flist__sumbtn" aria-pressed={showPills} title={t("filter.toggleSummary")} aria-label={t("filter.toggleSummary")} onClick={() => setShowPills(!showPills)}>
+			{filters.length ? <button type="button" className="btn flist__sumbtn" aria-pressed={showPills} title={t("filter.toggleSummary")}
+				aria-label={t("filter.toggleSummary")} onClick={() => setShowPills(!showPills)}>
 				<Icon name={showPills ? "eye" : "eyeoff"} size={16} />
 			</button> : null}
 			<div className="flist__search">
 				<span className="flist__search-icon"><Icon name="search" size={15} /></span>
-				<input type="search" placeholder={searchLabel || t("common.search")} value={q} onChange={e => setQ(e.target.value)} aria-label={searchLabel || t("common.search")} />
+				<input type="search" placeholder={searchLabel || t("common.search")} value={q} onChange={e => setQ(e.target.value)}
+					aria-label={searchLabel || t("common.search")} />
 				<span className="flist__count" title={t("filter.count", {n: shown.length, total: rows.length})}>{shown.length}/{rows.length}</span>
 			</div>
-			{random ? <button type="button" className="btn flist__randombtn" title={t("filter.randomEntry")} aria-label={t("filter.randomEntry")} disabled={!shown.length} onClick={randomEntry}><Icon name="shuffle" size={16} /></button> : null}
-			{renderDetail && hideButton ? <button type="button" className="btn flist__hidebtn" aria-pressed={hideList} onClick={() => setHideList(!hideList)}>{hideList ? t("filter.showList") : t("filter.hideList")}</button> : null}
+			{random ? <button type="button" className="btn flist__randombtn" title={t("filter.randomEntry")} aria-label={t("filter.randomEntry")}
+				disabled={!shown.length} onClick={randomEntry}><Icon name="shuffle" size={16} /></button> : null}
+			{renderDetail
+				&& hideButton ? <button type="button" className="btn flist__hidebtn" aria-pressed={hideList} onClick={() => setHideList(!hideList)}>{hideList
+					? t("filter.showList")
+					: t("filter.hideList")}</button> : null}
 			{preset ? <span className="fdlg__seg flist__preset">
-				<button type="button" className={`btn${f.atPreset ? " active" : ""}`} aria-pressed={f.atPreset} onClick={() => f.reset(preset.state)}>{preset.label}</button>
-				<button type="button" className={`btn${f.count ? "" : " active"}`} aria-pressed={!f.count} onClick={() => f.reset()}>{preset.clearLabel}</button>
+				<button type="button" className={`btn${f.atPreset ? " active" : ""}`} aria-pressed={f.atPreset} onClick={() => f.reset(preset.state)}>
+					{preset.label}
+				</button>
+				<button type="button" className={`btn${f.count ? "" : " active"}`} aria-pressed={!f.count} onClick={() => f.reset()}>
+					{preset.clearLabel}
+				</button>
 			</span> : f.count ? <button type="button" className="btn" onClick={() => f.reset()}>{t("filter.resetShort")}</button> : null}
 			{header}
 		</div>
-		{filters.filter(x => x.inline).map(x => <div key={x.id} className="flist__range"><b className="small">{x.label}</b><RangeFilter filter={x} state={f.state} setState={f.setState} /></div>)}
+		{filters.filter(x => x.inline).map(x => <div key={x.id} className="flist__range">
+			<b className="small">{x.label}</b>
+			<RangeFilter filter={x} state={f.state} setState={f.setState} />
+		</div>)}
 		{showPills ? <FilterPills f={f} /> : null}
-		<div className={`flist__body${renderDetail ? " flist__body--split" : ""}${detailBelow ? " flist__body--below" : ""}${hideList ? " flist__body--solo" : ""}`}>
+		<div className={bodyClass}>
 		<div className="flist__table-wrap" ref={wrap}>
 			<table className="table flist__table">
 				<thead><tr>
@@ -155,7 +181,8 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 					</th>)}
 					{action ? <th className="flist__action" /> : null}
 				</tr></thead>
-				<tbody>{shown.slice(0, limit).map(r => <Row key={r.key} r={r} columns={columns} columnKey={columnKey} handlers={handlers} sources={idx?.sourceById}
+				<tbody>{shown.slice(0, limit).map(r => <Row key={r.key} r={r} columns={columns} columnKey={columnKey} handlers={handlers}
+					sources={idx?.sourceById}
 					focused={r.key === focus} hasAction={Boolean(action)} pressable={Boolean(action?.active)} hidden={Boolean(action?.hidden?.(r))}
 					active={Boolean(action?.active?.(r))} disabled={Boolean(action?.disabled?.(r))} label={action ? action.label(r) : null} />)}</tbody>
 			</table>
@@ -165,7 +192,8 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 		{renderDetail ? <div className="flist__detail" ref={pane}>
 			{focused ? <>
 				{action && !pickOnShow && !action.hidden?.(focused) ? <div className="row mb">
-					<button type="button" className={`btn btn-sm${action.active?.(focused) ? " btn-primary" : ""}`} disabled={action.disabled?.(focused)} onClick={() => action.onClick(focused)}>{action.label(focused)}</button>
+					<button type="button" className={`btn btn-sm${action.active?.(focused) ? " btn-primary" : ""}`} disabled={action.disabled?.(focused)}
+						onClick={() => action.onClick(focused)}>{action.label(focused)}</button>
 				</div> : null}
 				{renderDetail(focused)}
 			</> : <p className="muted small">{t("filter.pickToRead")}</p>}
@@ -176,7 +204,9 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 
 /** The source of a row: the short name of a homebrew source, cut with "…" when it is long. The title has the full name. */
 function SourceText ({id, info}) {
-	return <span className="src-text" style={{"--h": hueOf(id)}} title={info?.name && info.name !== id ? `${info.name} (${id})` : id}>{info?.abbreviation || id}</span>;
+	return <span className="src-text" style={{
+		"--h": hueOf(id)
+	}} title={info?.name && info.name !== id ? `${info.name} (${id})` : id}>{info?.abbreviation || id}</span>;
 }
 
 /**
@@ -185,32 +215,50 @@ function SourceText ({id, info}) {
  */
 const Row = memo(function Row ({r, columns, handlers, sources, focused, hasAction, pressable, active, disabled, hidden, label}) {
 	// A click anywhere in the row shows the entry, except on the action button. The name is a button for the keyboard.
-	return <tr className={`${active ? "flist__row--on" : ""}${focused ? " flist__row--focus" : ""}`} onClick={e => !e.target.closest(".flist__action, .fav-star") && handlers.current.show(r)}>
+	return <tr className={`${active ? "flist__row--on" : ""}${focused ? " flist__row--focus" : ""}`}
+		onClick={e => !e.target.closest(".flist__action, .fav-star") && handlers.current.show(r)}>
 		{columns.map((c, i) => <td key={c.id} className={`${c.className || ""} col-${c.id}`}>
 			{i === 0 ? <>
 				<button type="button" className="rd__ref flist__name">{r.cells?.[c.id] ?? r.name}</button>
 				{r.marks}
 				{r.sub ? <span className="flist__sub-inline small muted">{r.sub}</span> : null}
-				{r.values?.source ? <span className="flist__src-inline src-badge" title={String(r.values.source)}>{sources?.get(String(r.values.source).toLowerCase())?.abbreviation || r.values.source}</span> : null}
-			</> : c.id === "source" && r.cells?.[c.id] ? <SourceText id={r.cells[c.id]} info={sources?.get(String(r.cells[c.id]).toLowerCase())} /> : r.cells?.[c.id]}
+				{r.values?.source
+					? <span className="flist__src-inline src-badge" title={String(r.values.source)}>
+						{sources?.get(String(r.values.source).toLowerCase())?.abbreviation
+							|| r.values.source}
+					</span>
+					: null}
+			</> : c.id === "source" && r.cells?.[c.id]
+				? <SourceText id={r.cells[c.id]} info={sources?.get(String(r.cells[c.id]).toLowerCase())} />
+				: r.cells?.[c.id]}
 		</td>)}
 		{hasAction ? <td className="flist__action">
-			{hidden ? null : <button type="button" className={`btn btn-sm${active ? " btn-primary" : ""}`} disabled={disabled} aria-pressed={pressable ? active : undefined} onClick={() => handlers.current.act(r)}>{label}</button>}
+			{hidden ? null : <button type="button" className={`btn btn-sm${active ? " btn-primary" : ""}`} disabled={disabled}
+				aria-pressed={pressable ? active : undefined} onClick={() => handlers.current.act(r)}>{label}</button>}
 		</td> : null}
 	</tr>;
-}, (a, b) => a.r === b.r && a.sources === b.sources && a.columnKey === b.columnKey && a.focused === b.focused && a.active === b.active && a.disabled === b.disabled && a.label === b.label && a.hidden === b.hidden && a.hasAction === b.hasAction && a.pressable === b.pressable);
+}, (a, b) => a.r === b.r && a.sources === b.sources && a.columnKey === b.columnKey && a.focused === b.focused && a.active === b.active
+	&& a.disabled === b.disabled
+	&& a.label === b.label
+	&& a.hidden === b.hidden
+	&& a.hasAction === b.hasAction
+	&& a.pressable === b.pressable);
 
 // ---------------------------------------------------------------------------------------------
 // Spell and item rows
 
 
 // The keys of the tables in this file come from the data. `__proto__: null` keeps "constructor" and the like out.
-export const SCHOOLS = {__proto__: null, A: "Abjuration", C: "Conjuration", D: "Divination", E: "Enchantment", V: "Evocation", I: "Illusion", N: "Necromancy", T: "Transmutation"};
+export const SCHOOLS = {
+	__proto__: null, A: "Abjuration", C: "Conjuration", D: "Divination", E: "Enchantment", V: "Evocation", I: "Illusion", N: "Necromancy", T: "Transmutation"
+};
 
 export function spellTime (sp) {
 	const t0 = sp?.time?.[0];
 	if (!t0) return "";
-	const unit = {__proto__: null, action: "Action", bonus: "Bonus", reaction: "Reaction", minute: "min", hour: "h", round: "rnd", day: "day"}[t0.unit] || t0.unit;
+	const unit = {
+		__proto__: null, action: "Action", bonus: "Bonus", reaction: "Reaction", minute: "min", hour: "h", round: "rnd", day: "day"
+	}[t0.unit] || t0.unit;
 	return `${t0.number || 1} ${unit}`;
 }
 
@@ -270,7 +318,10 @@ export function spellRow (sp, key, extra = {}) {
 			tags: [conc ? "C" : "", ritual ? "R" : ""].filter(Boolean).join(" "),
 			source: sp.source,
 		},
-		sort: {name: sp.name, level: sp.level, school: SCHOOLS[sp.school] || sp.school, time: spellTimeSort(sp), range: spellRangeSort(sp), tags: (conc ? 1 : 0) + (ritual ? 2 : 0), source: sp.source},
+		sort: {
+			name: sp.name, level: sp.level, school: SCHOOLS[sp.school] || sp.school, time: spellTimeSort(sp), range: spellRangeSort(sp),
+			tags: (conc ? 1 : 0) + (ritual ? 2 : 0), source: sp.source
+		},
 		entity: {kind: "spell", entity: sp},
 		...extra.row,
 	};
@@ -357,7 +408,10 @@ export function itemRow (it, key, idx) {
 		key,
 		name: it.name,
 		values: {type, rarity, attune, source: it.source, ...itemFilterValues(it, itemNames(idx))},
-		cells: {name: it.name, type, rarity: rarity === "mundane" ? "" : rarity, cost: gp == null ? "" : <Money cp={Math.round(gp * 100)} />, weight: it.weight ? `${it.weight} lb.` : "", source: it.source},
+		cells: {
+			name: it.name, type, rarity: rarity === "mundane" ? "" : rarity, cost: gp == null ? "" : <Money cp={Math.round(gp * 100)} />,
+			weight: it.weight ? `${it.weight} lb.` : "", source: it.source
+		},
 		sort: {name: it.name, type, rarity: RARITY_ORDER.indexOf(rarity), cost: gp ?? -1, weight: Number(it.weight) || 0, source: it.source},
 		entity: {kind: "item", entity: it},
 	};
@@ -442,7 +496,11 @@ export function featColumns (t) {
 	];
 }
 
-const OPT_TYPES = {__proto__: null, EI: "Eldritch Invocation", MM: "Metamagic", "MV:B": "Maneuver", "MV:C2-UA": "Maneuver", AS: "Arcane Shot", "AS:V1-UA": "Arcane Shot", "AS:V2-UA": "Arcane Shot", "AI": "Artificer Infusion", ED: "Elemental Discipline", FS: "Fighting Style", "FS:F": "Fighting Style", "FS:B": "Fighting Style", "FS:P": "Fighting Style", "FS:R": "Fighting Style", PB: "Pact Boon", RN: "Rune", OTH: "Other"};
+const OPT_TYPES = {
+	__proto__: null, EI: "Eldritch Invocation", MM: "Metamagic", "MV:B": "Maneuver", "MV:C2-UA": "Maneuver", AS: "Arcane Shot", "AS:V1-UA": "Arcane Shot",
+	"AS:V2-UA": "Arcane Shot", "AI": "Artificer Infusion", ED: "Elemental Discipline", FS: "Fighting Style", "FS:F": "Fighting Style",
+	"FS:B": "Fighting Style", "FS:P": "Fighting Style", "FS:R": "Fighting Style", PB: "Pact Boon", RN: "Rune", OTH: "Other"
+};
 
 export function optionalFeatureRow (of, key) {
 	const pre = prerequisiteText(of.prerequisite);

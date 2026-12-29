@@ -22,7 +22,10 @@ function changeRows (t, before, after) {
 		if (ABILITIES.includes(id)) return t(`ability.${id}`);
 		if (kind === "save") return t("npc.saveOf", {ability: t(`ability.${k}`)});
 		if (kind === "skill") return displayName(k);
-		return t({hp: "comp.hp", ac: "comp.ac", pb: "npc.pb", initiative: "comp.initiative", passive: "npc.passive", dc: "side.row.spellDc", toHit: "side.row.spellHit", cantrips: "side.row.cantrips", spells: "side.row.spells", slots: "side.row.slots"}[id]);
+		return t({
+			hp: "comp.hp", ac: "comp.ac", pb: "npc.pb", initiative: "comp.initiative", passive: "npc.passive", dc: "side.row.spellDc",
+			toHit: "side.row.spellHit", cantrips: "side.row.cantrips", spells: "side.row.spells", slots: "side.row.slots"
+		}[id]);
 	};
 	const text = (id, v) => {
 		if (v == null) return "–";
@@ -32,11 +35,18 @@ function changeRows (t, before, after) {
 		if (id === "slots") return v.map((n, i) => t("side.slots", {n, level: i + 1})).join(", ") || "–";
 		return id.startsWith("attack:") ? attack(v) : String(v).replace(/^-/, "−");
 	};
-	return changedValues(before, after).map(r => ({id: r.id, label: label(r), from: text(r.id, r.from), to: text(r.id, r.to), note: r.own ? t("side.row.own") : ["cantrips", "spells"].includes(r.id) && r.to > r.from && missingSpells(after)[r.id] > 0 ? t("side.row.choose") : undefined}));
+	return changedValues(before, after).map(r => ({
+		id: r.id, label: label(r), from: text(r.id, r.from), to: text(r.id, r.to),
+		note: r.own ? t("side.row.own") : ["cantrips", "spells"].includes(r.id) && r.to > r.from && missingSpells(after)[r.id] > 0
+			? t("side.row.choose")
+			: undefined
+	}));
 }
 
 /** The free texts whose numbers can need a change: only when a value that they can come from changes. */
-const textsToCheck = (before, after) => (before.pb !== after.pb || ABILITIES.some(a => abilityMod(before[a]) !== abilityMod(after[a])) ? textsWithNumbers(after) : []);
+const textsToCheck = (before, after) => (before.pb !== after.pb || ABILITIES.some(a => abilityMod(before[a]) !== abilityMod(after[a]))
+	? textsWithNumbers(after)
+	: []);
 
 /** Which score each unclear attack uses. */
 function AttackScores ({attacks, answers, onChange}) {
@@ -59,7 +69,10 @@ function AttackScores ({attacks, answers, onChange}) {
 function Level ({step, spells, answers, onChange, hpError}) {
 	const t = useT();
 	const uid = useId();
-	const nameOf = (d, x) => (["saves", "scores", "ability"].includes(d.kind) ? t(`ability.${x}`) : d.kind === "option" || d.kind === "role" ? x : displayName(x));
+	const nameOf = (d, x) => {
+		if (["saves", "scores", "ability"].includes(d.kind)) return t(`ability.${x}`);
+		return d.kind === "option" || d.kind === "role" ? x : displayName(x);
+	};
 	const choice = d => {
 		const picks = Array.from({length: d.count}, (_, i) => answers[d.id]?.[i] || "");
 		const label = d.kind === "option" || d.kind === "role" ? step.features[d.feature].name : t(`side.${d.kind}`);
@@ -67,23 +80,34 @@ function Level ({step, spells, answers, onChange, hpError}) {
 		const role = d.roles?.find(r => r.name === picks[0]);
 		return <div key={d.id} className="field" {...(d.count > 1 ? {role: "group", "aria-labelledby": `${uid}${d.id}`} : {})}>
 			<span className="npc-label" id={`${uid}${d.id}`}>{label}</span>
-			<div className="side-selects">{picks.map((pick, i) => <select key={i} aria-label={d.count > 1 ? `${label} ${i + 1}` : label} value={pick} onChange={e => onChange({...answers, [d.id]: picks.map((x, j) => (j === i ? e.target.value : x))})}>
+			<div className="side-selects">{picks.map((pick, i) => <select key={i} aria-label={d.count > 1 ? `${label} ${i + 1}` : label} value={pick}
+				onChange={e => onChange({...answers, [d.id]: picks.map((x, j) => (j === i ? e.target.value : x))})}>
 				<option value="">{t("side.choose")}</option>
-				{d.from.filter(x => picks.filter((p, j) => j !== i && p === x).length < (d.room ? d.room[x] : 1)).map(x => <option key={x} value={x}>{nameOf(d, x)}</option>)}
+				{d.from.filter(x => picks.filter((p, j) => j !== i && p === x).length < (d.room
+					? d.room[x]
+					: 1)).map(x => <option key={x} value={x}>{nameOf(d, x)}</option>)}
 			</select>)}</div>
 			{d.kind === "scores" && d.count > 1 ? <span className="hint">{t("side.scoresHint")}</span> : null}
 			{d.kind === "ability" ? <span className="hint">{t("side.abilityHint")}</span> : null}
-			{role ? <span className="hint">{t("side.role", {text: role.text})}{spells?.length ? ` ${t("side.role.spells", {names: spells.map(s => s.name).join(", ")})}` : ""}</span> : null}
+			{role ? <span className="hint">
+				{t("side.role", {text: role.text})}
+				{spells?.length ? ` ${t("side.role.spells", {names: spells.map(s => s.name).join(", ")})}` : ""}
+			</span> : null}
 			{chosen ? <div className="small side-option"><Entries entries={chosen.entries} /></div> : null}
 		</div>;
 	};
 	return <fieldset className="npc-group">
 		<legend>{t("side.level", {n: step.level})}</legend>
-		{step.features.length ? <div className="side-features">{step.features.map((f, i) => <details key={i}><summary>{f.name}</summary><div className="small"><Entries entries={f.entries} /></div></details>)}</div> : null}
+		{step.features.length ? <div className="side-features">{step.features.map((f, i) => <details key={i}>
+			<summary>{f.name}</summary>
+			<div className="small"><Entries entries={f.entries} /></div>
+		</details>)}</div> : null}
 		<div className="side-choices">
 			<div className="field">
 				<label htmlFor={`${uid}hp`}>{t("side.hp", {die: `d${step.faces}`})}</label>
-				<input id={`${uid}hp`} type="text" inputMode="numeric" autoComplete="off" maxLength={2} value={answers.hp || ""} placeholder={t("side.average", {n: averageHp(step.faces)})} aria-invalid={hpError} aria-describedby={hpError ? `${uid}hp-error` : undefined} onChange={e => onChange({...answers, hp: e.target.value})} />
+				<input id={`${uid}hp`} type="text" inputMode="numeric" autoComplete="off" maxLength={2} value={answers.hp || ""}
+					placeholder={t("side.average", {n: averageHp(step.faces)})} aria-invalid={hpError}
+					aria-describedby={hpError ? `${uid}hp-error` : undefined} onChange={e => onChange({...answers, hp: e.target.value})} />
 				{hpError ? <p className="field-error small" id={`${uid}hp-error`}>{t("side.hpWrong", {max: step.faces})}</p> : null}
 			</div>
 			{step.decisions.map(choice)}
@@ -130,11 +154,15 @@ export function SidekickDialog ({npc, party, back = false, busy = false, onApply
 	const title = back ? t("side.back.title", {name, n: old}) : old ? t("side.next.title", {name}) : t("side.make.title", {name});
 	const missing = result?.missing || 0;
 	// The spells of the class have the name of their feature. A copy of a monster can have such a trait already.
-	const twice = !back && npc.trait.find(x => steps.some(s => s.decisions.some(d => (d.kind === "role" || d.kind === "ability") && x.name.toLowerCase().startsWith(s.features[d.feature].name.toLowerCase()))));
+	const twice = !back
+		&& npc.trait.find(x => steps.some(s => s.decisions.some(d => (d.kind === "role" || d.kind === "ability")
+			&& x.name.toLowerCase().startsWith(s.features[d.feature].name.toLowerCase()))));
 	return <Modal title={title} onClose={onClose} variant="side" footer={<>
 		<span className="small muted npc-state" role="status">{missing ? t(missing === 1 ? "side.missing.one" : "side.missing", {n: missing}) : ""}</span>
 		<button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
-		<button type="button" className="btn btn-primary" disabled={!result || wrong || busy} onClick={() => onApply(result.npc)}>{back ? t("side.back", {n: old}) : t("side.apply", {n: to})}</button>
+		<button type="button" className="btn btn-primary" disabled={!result || wrong || busy} onClick={() => onApply(result.npc)}>{back
+			? t("side.back", {n: old})
+			: t("side.apply", {n: to})}</button>
 	</>}>
 		<div className="side-levels">
 			{failed ? <div className="alert alert-danger" role="alert">{failed}</div> : null}
@@ -151,14 +179,17 @@ export function SidekickDialog ({npc, party, back = false, busy = false, onApply
 					</div>}
 					<div className="field">
 						<label htmlFor={`${uid}to`}>{t(old ? "side.toLevel" : "side.startLevel")}</label>
-						<select id={`${uid}to`} value={to} onChange={e => setTo(Number(e.target.value))}>{Array.from({length: MAX_SIDEKICK_LEVEL - old}, (_, i) => old + 1 + i).map(n => <option key={n} value={n}>{n}</option>)}</select>
+						<select id={`${uid}to`} value={to} onChange={e => setTo(Number(e.target.value))}>
+						{Array.from({length: MAX_SIDEKICK_LEVEL - old}, (_, i) => old + 1 + i).map(n => <option key={n} value={n}>{n}</option>)}
+						</select>
 						{average ? <span className="hint">{t("side.partyLevel", {n: average})}</span> : null}
 					</div>
 				</div>
 				{twice ? <p className="small">{t("side.twice", {trait: twice.name})}</p> : null}
 				{steps[0]?.notes.length ? <div className="small side-notes"><Entries entries={steps[0].notes} /></div> : null}
 			</>}
-			{steps.map(step => <Level key={step.level} step={step} spells={result.npc.sidekick?.spells.slice(npc.sidekick?.spells.length || 0)} answers={levels[step.level] || {}} hpError={wrongHp(step)} onChange={x => setLevels(now => ({...now, [step.level]: x}))} />)}
+			{steps.map(step => <Level key={step.level} step={step} spells={result.npc.sidekick?.spells.slice(npc.sidekick?.spells.length || 0)}
+				answers={levels[step.level] || {}} hpError={wrongHp(step)} onChange={x => setLevels(now => ({...now, [step.level]: x}))} />)}
 			<AttackScores attacks={back ? result?.attacks || [] : steps.flatMap(s => s.attacks)} answers={attacks} onChange={setAttacks} />
 		</div>
 		<section className="side-changes" aria-label={t("side.changes")}>

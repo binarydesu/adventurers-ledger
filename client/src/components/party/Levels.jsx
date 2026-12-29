@@ -39,15 +39,22 @@ function AwardXp ({party, start, onParty, onDone}) {
 	}}>
 		<div className="row wrap">
 			<label className="row">{t("levels.xp")} <IntField value={amount} min={-MAX_XP} max={MAX_XP} onCommit={setAmount} className="award__xp" /></label>
-			<span className="btn-group" role="group" aria-label={t("levels.xp")}>{[false, true].map(v => <button key={String(v)} type="button" className={`btn btn-sm${share === v ? " active" : ""}`} aria-pressed={share === v} onClick={() => setShare(v)}>{t(v ? "levels.shared" : "levels.each")}</button>)}</span>
+			<span className="btn-group" role="group" aria-label={t("levels.xp")}>{[false, true].map(v => <button key={String(v)} type="button"
+				className={`btn btn-sm${share === v ? " active" : ""}`} aria-pressed={share === v} onClick={() => setShare(v)}>
+					{t(v ? "levels.shared" : "levels.each")}
+				</button>)}</span>
 		</div>
 		<div className="chips mt" role="group" aria-label={t("levels.who")}>{party.members.map(m => {
 			const on = !away.includes(m.characterId);
-			return <button key={m.characterId} type="button" className={`chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => setAway(on ? [...away, m.characterId] : away.filter(x => x !== m.characterId))}>{m.name}</button>;
+			return <button key={m.characterId} type="button" className={`chip${on ? " on" : ""}`} aria-pressed={on}
+				onClick={() => setAway(on ? [...away, m.characterId] : away.filter(x => x !== m.characterId))}>{m.name}</button>;
 		})}</div>
 		<div className="row mt">
 			<button className="btn btn-primary btn-sm" disabled={!each || !present.length || sending}>{t("levels.give")}</button>
-			<span className="small muted">{each && present.length ? t("levels.eachGets", {xp: each.toLocaleString()}) : ""}{share && start?.guests ? ` ${t("levels.withGuests", {n: start.guests})}` : ""}</span>
+			<span className="small muted">
+				{each && present.length ? t("levels.eachGets", {xp: each.toLocaleString()}) : ""}
+				{share && start?.guests ? ` ${t("levels.withGuests", {n: start.guests})}` : ""}
+			</span>
 		</div>
 	</form>;
 }
@@ -82,31 +89,49 @@ export function LevelsDialog ({party, onParty, onClose}) {
 	const gated = isGated(party.leveling);
 	const openLevel = m => mayReach({leveling: party.leveling, granted: m.granted, level: m.level, xp: m.state?.xp});
 	const waiting = party.members.filter(m => openLevel(m) <= m.level && m.level < 20);
-	return <Modal wide title={t("levels.title")} onClose={onClose} footer={<button type="button" className="btn" onClick={onClose}>{t("common.close")}</button>}>
+	return <Modal wide title={t("levels.title")} onClose={onClose}
+		footer={<button type="button" className="btn" onClick={onClose}>{t("common.close")}</button>}>
 		<fieldset className="levels-modes" disabled={busy}>
 			<legend>{t("levels.how")}</legend>
 			{LEVELING_MODES.map(mode => <label key={mode} className={`levels-mode${rule.mode === mode ? " on" : ""}`}>
 				<input type="radio" name="leveling" checked={rule.mode === mode} disabled={mode === "xp" && !steps} onChange={() => setRule({mode})} />
-				<span><b>{t(`levels.mode.${mode}`)}</b><span className="small muted">{t(mode === "xp" && !steps ? "levels.noSteps" : `levels.mode.${mode}.help`)}</span></span>
+				<span>
+					<b>{t(`levels.mode.${mode}`)}</b>
+					<span className="small muted">{t(mode === "xp" && !steps ? "levels.noSteps" : `levels.mode.${mode}.help`)}</span>
+				</span>
 			</label>)}
 		</fieldset>
 		<div className="row wrap levels-more">
-			<label className="row small"><input type="checkbox" disabled={busy} checked={rule.averageHp} onChange={e => setRule({averageHp: e.target.checked})} /> {t("levels.averageHp")}</label>
-			<label className="row small"><input type="checkbox" disabled={busy} checked={rule.multiclass} onChange={e => setRule({multiclass: e.target.checked})} /> {t("levels.multiclass")}</label>
+			<label className="row small">
+				<input type="checkbox" disabled={busy} checked={rule.averageHp} onChange={e => setRule({averageHp: e.target.checked})} />{" "}
+				{t("levels.averageHp")}
+			</label>
+			<label className="row small">
+				<input type="checkbox" disabled={busy} checked={rule.multiclass} onChange={e => setRule({multiclass: e.target.checked})} />{" "}
+				{t("levels.multiclass")}
+			</label>
 		</div>
 		{gated && party.members.length ? <>
 			<div className="row wrap levels-head">
 				<h3 className="section-title grow">{t("levels.release")}</h3>
-				<button type="button" className="btn btn-sm btn-primary" disabled={busy || !waiting.length} onClick={() => release(Object.fromEntries(waiting.map(m => [m.characterId, m.level + 1])))}>{t("levels.releaseAll")}</button>
+				<button type="button" className="btn btn-sm btn-primary" disabled={busy || !waiting.length}
+					onClick={() => release(Object.fromEntries(waiting.map(m => [m.characterId, m.level + 1])))}>{t("levels.releaseAll")}</button>
 			</div>
 			<ul className="levels-list">{party.members.map(m => {
 				const max = openLevel(m);
 				const xp = rule.mode === "xp" ? countedXp(m.state?.xp, m.level, steps) : null;
 				return <li key={m.characterId}>
-					<span className="levels-list__who"><b>{m.name}</b> <span className="small muted">{t("enc.level", {n: m.level})}{xp !== null ? ` · ${xpText(t, xp, m.level, steps)}` : ""}</span></span>
+					<span className="levels-list__who">
+						<b>{m.name}</b>{" "}
+						<span className="small muted">{t("enc.level", {n: m.level})}{xp !== null ? ` · ${xpText(t, xp, m.level, steps)}` : ""}</span>
+					</span>
 					{max > m.level ? <span className="pill pill--ok">{t("levels.open", {n: max})}</span> : null}
-					<select aria-label={t("levels.upTo", {name: m.name})} title={t("levels.upTo", {name: m.name})} disabled={busy || m.level >= 20} value={max} onChange={e => release({[m.characterId]: Number(e.target.value)})}>
-						{Array.from({length: 21 - Math.max(1, m.level)}, (_, i) => i + Math.max(1, m.level)).map(n => <option key={n} value={n} disabled={n < mayReach({leveling: party.leveling, granted: 0, level: m.level, xp: m.state?.xp})}>{n === m.level ? t("levels.none") : t("levels.to", {n})}</option>)}
+					<select aria-label={t("levels.upTo", {name: m.name})} title={t("levels.upTo", {name: m.name})} disabled={busy || m.level >= 20} value={max}
+						onChange={e => release({[m.characterId]: Number(e.target.value)})}>
+						{Array.from({length: 21 - Math.max(1, m.level)}, (_, i) => i + Math.max(1, m.level)).map(n => <option key={n} value={n}
+							disabled={n < mayReach({
+								leveling: party.leveling, granted: 0, level: m.level, xp: m.state?.xp
+							})}>{n === m.level ? t("levels.none") : t("levels.to", {n})}</option>)}
 					</select>
 				</li>;
 			})}</ul>
@@ -139,13 +164,18 @@ export function XpLine ({leveling, onSet, onStop}) {
 		if (m) onSet(Math.max(0, Math.min(MAX_XP, m[1] ? xp + (m[1] === "+" ? 1 : -1) * Number(m[2]) : Number(m[2]))));
 	};
 	return <div className="xp-line" data-testid="xp-line">
-		{onSet ? <input type="text" inputMode="tel" autoComplete="off" className="xp-line__field" aria-label={t("levels.xpField")} title={t("levels.xpHelp")} value={text ?? String(xp)}
+		{onSet ? <input type="text" inputMode="tel" autoComplete="off" className="xp-line__field" aria-label={t("levels.xpField")} title={t("levels.xpHelp")}
+			value={text ?? String(xp)}
 			onFocus={e => e.currentTarget.select()} onChange={e => setText(e.target.value)} onBlur={() => text !== null && apply()} onKeyDown={e => {
 				if (e.key === "Enter") e.currentTarget.blur();
 				if (e.key === "Escape") setText(null);
 			}} /> : <b>{xp.toLocaleString()}</b>}
 		<span className="small muted">{next ? t("levels.xpNext", {next: next.toLocaleString(), n: level + 1}) : t("levels.xp")}</span>
-		{next ? <span className="hp-bar xp-line__bar" aria-hidden="true"><span style={{width: `${Math.max(0, Math.min(100, ((xp - from) / (next - from)) * 100))}%`}} /></span> : null}
-		{onStop ? <button type="button" className="plain-btn small" aria-label={t("levels.xpStop")} title={t("levels.xpStop")} onClick={onStop}>✕</button> : null}
+		{next ? <span className="hp-bar xp-line__bar" aria-hidden="true">
+			<span style={{width: `${Math.max(0, Math.min(100, ((xp - from) / (next - from)) * 100))}%`}} />
+		</span> : null}
+		{onStop
+			? <button type="button" className="plain-btn small" aria-label={t("levels.xpStop")} title={t("levels.xpStop")} onClick={onStop}>✕</button>
+			: null}
 	</div>;
 }

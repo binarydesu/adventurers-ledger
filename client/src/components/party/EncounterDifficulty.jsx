@@ -1,0 +1,63 @@
+// How hard a fight of the planner is: the word, the scale of experience points and the hints.
+
+const TONE = {trivial: "ok", low: "ok", easy: "ok", moderate: "warn", medium: "ok", high: "bad", hard: "warn", deadly: "bad", over: "bad"};
+const short = n => String(Math.round(n * 100) / 100);
+
+/** The difficulty in one word. Without the tables of the books, the benchmark decides. */
+export function Rating ({result, t}) {
+	if (!result.count) return null;
+	const benchmark = () => (result.benchmark.deadly ? "benchDeadly" : "benchFine");
+	const key = result.rating || (result.benchmark ? benchmark() : null);
+	if (!key) return null;
+	const tone = TONE[result.rating] || (result.benchmark.deadly ? "bad" : "ok");
+	return <span className={`pill pill--${tone}`}>{t(`enc.rating.${key}`)}</span>;
+}
+
+/** The experience points on a scale with the difficulties of the group. */
+function Scale ({result, ruleset, t}) {
+	const {budgets, adjusted} = result;
+	const top = Math.max(budgets.at(-1).xp * 1.25, adjusted * 1.05);
+	// 2024: a difficulty ends at its budget. 2014: it starts there.
+	const marks = ruleset === "2024" ? [0, ...budgets.map(b => b.xp)] : budgets.map(b => b.xp);
+	const share = xp => `${Math.min(100, (xp / top) * 100)}%`;
+	return <div className="enc-scale">
+		<div className="enc-scale__track" aria-hidden="true">
+			{marks.map((from, i) => <span key={from} className={`enc-scale__zone enc-scale__zone--${ruleset === "2024" ? i + 1 : i}`}
+				style={{left: share(from), right: `calc(100% - ${share(marks[i + 1] ?? top)})`}} />)}
+			{adjusted ? <span className="enc-scale__at" style={{left: share(adjusted)}} /> : null}
+		</div>
+		<div className="small muted row wrap">{budgets.map(b => <span key={b.id} className={result.rating === b.id ? "enc-scale__now" : ""}>
+			{t(ruleset === "2024" ? "enc.upTo" : "enc.from", {name: t(`enc.rating.${b.id}`), xp: b.xp.toLocaleString()})}
+		</span>)}</div>
+	</div>;
+}
+
+/** The experience points of the fight: all, for each character, and the adjusted ones of the 2014 rules. */
+function Sum ({result, t}) {
+	const adjusted = result.factor !== 1 ? ` · ${t("enc.adjusted", {factor: result.factor, xp: result.adjusted.toLocaleString()})}` : "";
+	return <><b>{t("enc.xp", {xp: result.xp.toLocaleString()})}</b> · {t("enc.xpEach", {xp: result.each.toLocaleString()})}{adjusted}</>;
+}
+
+/** What the benchmark of the challenge ratings says about the fight. */
+function benchmarkText (b, t) {
+	const single = () => (b.deadly ? "enc.bench.single" : "enc.bench.fine");
+	const key = b.total > b.limit ? "enc.bench.over" : single();
+	return t(key, {total: short(b.total), limit: short(b.limit), top: short(b.top), single: short(b.single)});
+}
+
+export function Difficulty ({result, later, ruleset, t}) {
+	const b = result.benchmark;
+	if (!b) return <p className="small muted">{t("enc.noFighters")}</p>;
+	return <>
+		{result.budgets ? <Scale result={result} ruleset={ruleset} t={t} /> : null}
+		{result.count ? <>
+			<p className="enc-sum">{result.budgets ? <Sum result={result} t={t} /> : null}</p>
+			<ul className="enc-hints small">
+				{later ? <li>{t("enc.later", {n: later})}</li> : null}
+				<li className={b.deadly ? "enc-hints__hot" : ""}>{benchmarkText(b, t)}</li>
+				{result.hints.map(h => <li key={h}>{t(`enc.hint.${h}`)}</li>)}
+				{result.unknown ? <li>{t("enc.hint.unknown", {n: result.unknown})}</li> : null}
+			</ul>
+		</> : null}
+	</>;
+}

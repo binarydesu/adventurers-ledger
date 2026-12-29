@@ -19,7 +19,11 @@ const Runs = ({runs}) => (runs || []).map((r, i) => [...r.style].reduce((inner, 
 }, r.style ? r.text : <span key={i}>{r.text}</span>));
 
 function Block ({block: b}) {
-	const cls = `spell-card__${b.type}${b.fact ? " spell-card__fact" : ""}${b.last ? " spell-card__fact--last" : ""}${b.bullet ? " spell-card__text--bullet" : ""}${b.boxed ? " spell-card__boxed" : ""} spell-card__in${b.indent}`;
+	const marks = [
+		b.fact ? " spell-card__fact" : "", b.last ? " spell-card__fact--last" : "",
+		b.bullet ? " spell-card__text--bullet" : "", b.boxed ? " spell-card__boxed" : ""
+	];
+	const cls = `spell-card__${b.type}${marks.join("")} spell-card__in${b.indent}`;
 	if (b.type === "table") return <table className={cls}>
 		{b.head.length ? <thead><tr>{b.head.map((runs, i) => <th key={i}><Runs runs={runs} /></th>)}</tr></thead> : null}
 		<tbody>{b.rows.map((row, i) => <tr key={i}>{row.map((runs, j) => <td key={j}><Runs runs={runs} /></td>)}</tr>)}</tbody>
@@ -121,7 +125,10 @@ function sectionsOf (result, idx, spells, t) {
 		// A class without a book has all spells of its list that it could prepare. The sheet calls this "Spellbook" too.
 		for (const {key} of (block && preparableSpells(result, idx, block.classKey))?.rows || []) if (!seen.has(key)) more.set(key, idx.spells.get(key));
 		const list = [...more].map(([key, spell]) => ({key, spell})).sort((a, b) => a.spell.level - b.spell.level || a.spell.name.localeCompare(b.spell.name));
-		return {id: block?.classKey || "other", title: block ? block.className : t("sheet.otherSpells"), bookTitle: block ? t("sheet.spellbookTitle", {cls: block.className}) : "", ready, book: list};
+		return {
+			id: block?.classKey || "other", title: block ? block.className : t("sheet.otherSpells"),
+			bookTitle: block ? t("sheet.spellbookTitle", {cls: block.className}) : "", ready, book: list
+		};
 	});
 }
 
@@ -140,12 +147,18 @@ export function SpellCards ({result, idx, spells}) {
 	const pages = pagesOf(cards || []);
 	const group = (title, rows) => <div>
 		<h4><ManyBox list={rows.map(r => ({id: r.key}))} isPicked={r => chosen.has(r.id)} onPick={pick}>{title}</ManyBox></h4>
-		{rows.map(({key, spell}) => <label key={key}><input type="checkbox" checked={chosen.has(key)} onChange={e => pick([key], e.target.checked)} /> <span>{spell.name} <span className="muted small">{spellLevelLabel(spell.level)}</span></span></label>)}
+		{rows.map(({key, spell}) => <label key={key}>
+			<input type="checkbox" checked={chosen.has(key)} onChange={e => pick([key], e.target.checked)} />{" "}
+			<span>{spell.name} <span className="muted small">{spellLevelLabel(spell.level)}</span></span>
+		</label>)}
 	</div>;
 	return <>
 		<div className="no-print spell-cards-choice">
 			<div className="row mb">
-				<button type="button" className="btn btn-primary" disabled={!cards?.length} onClick={() => window.print()}><Icon name="print" size={16} /> {t("cards.print")}</button>
+				<button type="button" className="btn btn-primary" disabled={!cards?.length} onClick={() => window.print()}>
+					<Icon name="print" size={16} />{" "}
+					{t("cards.print")}
+				</button>
 				<b role="status">{cards ? t(list.length ? "cards.count" : "cards.none", {cards: cards.length, pages: pages.length}) : t("cards.busy")}</b>
 			</div>
 			<p className="small muted">{t("cards.hint")}</p>
@@ -154,6 +167,10 @@ export function SpellCards ({result, idx, spells}) {
 				{s.book.length ? <details><summary>{s.bookTitle} ({s.book.length})</summary>{group(t("cards.all"), s.book)}</details> : null}
 			</div>)}</div>
 		</div>
-		<div className="spell-cards" data-testid="spell-cards">{pages.map((page, i) => <section key={i} className="spell-cards__page">{page.map(c => <Card key={c.id} name={c.name} blocks={c.blocks} part={c.part} />)}</section>)}</div>
+		<div className="spell-cards" data-testid="spell-cards">
+			{pages.map((page, i) => <section key={i} className="spell-cards__page">
+				{page.map(c => <Card key={c.id} name={c.name} blocks={c.blocks} part={c.part} />)}
+			</section>)}
+		</div>
 	</>;
 }

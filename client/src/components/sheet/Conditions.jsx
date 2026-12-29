@@ -17,8 +17,10 @@ export function ConditionChips ({ruleset, policy, value, without, onToggle}) {
 	return <div className="chips">{list.map(({key, name, entity}) => {
 		const on = value.includes(key);
 		return <span key={key} className="row" style={{gap: 0}}>
-			<button type="button" className={`chip${on ? " on" : ""}`} aria-pressed={on} disabled={!on && value.length >= LIMITS.conditions} onClick={() => onToggle(key, name, on)}>{name}</button>
-			{on && entity ? <button type="button" className="plain-btn" aria-label={`${t("common.details")}: ${name}`} onClick={() => setPopover({kind: "condition", entity})}>{"ⓘ"}</button> : null}
+			<button type="button" className={`chip${on ? " on" : ""}`} aria-pressed={on} disabled={!on && value.length >= LIMITS.conditions}
+				onClick={() => onToggle(key, name, on)}>{name}</button>
+			{on && entity ? <button type="button" className="plain-btn" aria-label={`${t("common.details")}: ${name}`}
+				onClick={() => setPopover({kind: "condition", entity})}>{"ⓘ"}</button> : null}
 		</span>;
 	})}</div>;
 }
@@ -31,7 +33,9 @@ export function ConditionLabels ({value, exhaustion = 0, who}) {
 	return <span className="cond-list" role="group" aria-label={t("init.conditionsOf", {name: who})}>
 		{(value || []).map(key => {
 			const entity = idx?.conditions.get(key);
-			return entity ? <button key={key} type="button" className="cond-chip" title={t("common.details")} onClick={() => setPopover({kind: "condition", entity})}>{entity.name}</button> : <span key={key} className="cond-chip">{conditionName(idx, key)}</span>;
+			return entity ? <button key={key} type="button" className="cond-chip" title={t("common.details")}
+				onClick={() => setPopover({kind: "condition", entity})}>{entity.name}</button>
+				: <span key={key} className="cond-chip">{conditionName(idx, key)}</span>;
 		})}
 		{exhaustion ? <span className="cond-chip">{t("sheet.exhaustion")} {exhaustion}</span> : null}
 	</span>;
@@ -40,7 +44,8 @@ export function ConditionLabels ({value, exhaustion = 0, who}) {
 /** Set the conditions of one figure of the initiative list. */
 export function ConditionsDialog ({name, value, ruleset, policy, hidden, onToggle, onClose}) {
 	const t = useT();
-	return <Modal title={t("init.conditionsOf", {name})} onClose={onClose} footer={<button type="button" className="btn btn-primary" onClick={onClose}>{t("common.done")}</button>}>
+	return <Modal title={t("init.conditionsOf", {name})} onClose={onClose}
+		footer={<button type="button" className="btn btn-primary" onClick={onClose}>{t("common.done")}</button>}>
 		<ConditionChips ruleset={ruleset} policy={policy} value={value} onToggle={onToggle} />
 		<p className="small muted mt">{t(hidden ? "init.conditionsHidden" : "init.conditionsHint")}</p>
 	</Modal>;

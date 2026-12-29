@@ -24,10 +24,12 @@ export function CharacterPicture ({id, char, src, name, classes, species, size})
 export function PortraitPicker ({id, char, classes, species, size = 84, onChange}) {
 	const t = useT();
 	const [open, setOpen] = useState(false);
-	const face = <CharacterPicture key={char.portrait ? "own" : "drawn"} id={id} char={char} src={char.portrait} name={char.name} classes={classes} species={species} size={size} />;
+	const face = <CharacterPicture key={char.portrait ? "own" : "drawn"} id={id} char={char} src={char.portrait} name={char.name} classes={classes}
+		species={species} size={size} />;
 	if (!onChange) return face;
 	return <div className="portrait-picker" style={{width: size}}>
-		<button type="button" className="portrait-picker__btn" aria-haspopup="dialog" onClick={() => setOpen(true)} title={t("details.portraitEdit")} aria-label={t("details.portraitEdit")}>
+		<button type="button" className="portrait-picker__btn" aria-haspopup="dialog" onClick={() => setOpen(true)} title={t("details.portraitEdit")}
+			aria-label={t("details.portraitEdit")}>
 			{face}
 			<span className="portrait-picker__hint">{t("details.portraitChange")}</span>
 		</button>

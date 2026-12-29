@@ -31,7 +31,11 @@ function UsedActions ({turn}) {
 			<span className="small muted" aria-hidden="true">{t("sheet.actions.used")}:</span>
 			<span className="actions-used__switches">{TURN_ACTIONS.map(type => {
 				const used = turn.used.includes(type);
-				return <button key={type} type="button" className={`btn btn-sm actions-used__one actions-used__one--${type}${used ? " active" : ""}`} aria-pressed={used} onClick={() => turn.toggle(type)}>{used ? <Icon name="check" size={14} /> : <TypeIcon type={type} />} {t(`sheet.actionType.${type}`)}</button>;
+				return <button key={type} type="button" className={`btn btn-sm actions-used__one actions-used__one--${type}${used ? " active" : ""}`}
+					aria-pressed={used} onClick={() => turn.toggle(type)}>
+					{used ? <Icon name="check" size={14} /> : <TypeIcon type={type} />}{" "}
+					{t(`sheet.actionType.${type}`)}
+				</button>;
 			})}</span>
 		</span>
 		<button type="button" className="btn btn-sm" title={t("sheet.actions.newTurnHelp")} onClick={turn.clear}>{t("sheet.actions.newTurn")}</button>
@@ -49,9 +53,20 @@ function Part ({part, name = part, icon, columns, head = null, rows, more}) {
 	const t = useT();
 	if (!rows && !more) return null;
 	return <>
-		{rows ? <tr className="action-cols__part"><th scope="rowgroup" colSpan={columns}><span className="action-cols__head"><PartLabel icon={icon}>{t(`sheet.actions.${name}`)}</PartLabel>{head}</span></th></tr> : null}
+		{rows ? <tr className="action-cols__part">
+			<th scope="rowgroup" colSpan={columns}>
+				<span className="action-cols__head"><PartLabel icon={icon}>{t(`sheet.actions.${name}`)}</PartLabel>{head}</span>
+			</th>
+		</tr> : null}
 		{rows}
-		{more ? <tr className="action-cols__line"><td colSpan={columns}><div className="chips" data-more={part}><PartLabel icon={icon}>{rows ? t(`sheet.actions.more.${part}`) : `${t(`sheet.actions.${name}`)}:`}</PartLabel>{more}</div></td></tr> : null}
+		{more ? <tr className="action-cols__line">
+			<td colSpan={columns}>
+				<div className="chips" data-more={part}>
+					<PartLabel icon={icon}>{rows ? t(`sheet.actions.more.${part}`) : `${t(`sheet.actions.${name}`)}:`}</PartLabel>
+					{more}
+				</div>
+			</td>
+		</tr> : null}
 	</>;
 }
 
@@ -63,8 +78,12 @@ function SpellPart ({list, more, columns, rowProps, moreProps}) {
 	const long = levels.length > 1 && list.length >= LONG_LIST;
 	const only = long && levels.includes(level) ? level : null;
 	const [rows, chips] = [list, more].map(spells => (only === null ? spells : spells.filter(x => x.sp.level === only)));
-	const button = (value, label) => <button key={label} type="button" className={`btn btn-xs${only === value ? " active" : ""}`} aria-pressed={only === value} onClick={() => setLevel(value)}>{label}</button>;
-	const buttons = long ? <span className="action-cols__levels" role="group" aria-label={t("sheet.actions.levels")}>{button(null, t("common.all"))}{levels.map(n => button(n, n ? spellLevelLabel(n) : t("sheet.cantrips")))}</span> : null;
+	const button = (value, label) => <button key={label} type="button" className={`btn btn-xs${only === value ? " active" : ""}`} aria-pressed={only === value}
+		onClick={() => setLevel(value)}>{label}</button>;
+	const buttons = long ? <span className="action-cols__levels" role="group" aria-label={t("sheet.actions.levels")}>
+		{button(null, t("common.all"))}
+		{levels.map(n => button(n, n ? spellLevelLabel(n) : t("sheet.cantrips")))}
+	</span> : null;
 	return <Part part="spells" icon="book" columns={columns} head={buttons}
 		rows={rows.length || long ? rows.map(x => <SpellRow key={x.row.id} {...x} {...rowProps(x.row)} />) : null}
 		more={chips.length ? <SpellChips list={chips} {...moreProps} /> : null} />;
@@ -78,8 +97,11 @@ function StandardActions ({list}) {
 	const {common, more} = list;
 	return <div className="chips">
 		<PartLabel icon="list">{t("sheet.actions.standard")}</PartLabel>
-		{[...common, ...(open ? more : [])].map(a => <button key={a.id} type="button" className="chip" onClick={() => setPopover({kind: "feature", entity: {name: a.name, source: a.source, entries: a.entries}})}>{a.name}</button>)}
-		{more.length ? <button type="button" className="chip chip--more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t("sheet.actions.fewer") : t("sheet.actions.more", {n: more.length})}</button> : null}
+		{[...common, ...(open ? more : [])].map(a => <button key={a.id} type="button" className="chip"
+			onClick={() => setPopover({kind: "feature", entity: {name: a.name, source: a.source, entries: a.entries}})}>{a.name}</button>)}
+		{more.length ? <button type="button" className="chip chip--more" aria-expanded={open} onClick={() => setOpen(!open)}>{open
+			? t("sheet.actions.fewer")
+			: t("sheet.actions.more", {n: more.length})}</button> : null}
 	</div>;
 }
 
@@ -107,7 +129,12 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 			type, dice: action && sheet.classDice.length > 0, weapons: action ? weapons.rows : [], moreWeapons: action ? weapons.more : [],
 			spells: spellsOf(list), moreSpells: spellsOf(small), features: featuresOf(list), moreFeatures: featuresOf(small),
 		};
-		return {...of, standard: splitStandard(sheet.standardActions.filter(a => a.type === type), {weapons: of.weapons.length + of.moreWeapons.length > 0, spells: of.spells.length + of.moreSpells.length > 0})};
+		return {
+			...of,
+			standard: splitStandard(sheet.standardActions.filter(a => a.type === type), {
+				weapons: of.weapons.length + of.moreWeapons.length > 0, spells: of.spells.length + of.moreSpells.length > 0
+			})
+		};
 	}).filter(g => g.dice || g.standard.common.length || [g.weapons, g.moreWeapons, g.spells, g.moreSpells, g.features, g.moreFeatures].some(x => x.length));
 	const resourcesOf = row => (row.uses || []).map(id => sheet.resources.find(r => r.id === id)).filter(Boolean);
 	const showEnd = rows.some(row => (row.spell ? canEditState : row.uses?.length));
@@ -122,30 +149,54 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 	};
 	return <div className="panel actions-panel">
 		<div className="panel__head"><h3 className="panel__title">{t("sheet.actions")}</h3>
-			{update ? <button type="button" className="btn btn-sm no-print" aria-haspopup="dialog" title={t("sheet.actions.editHelp")} onClick={() => setPicker(true)}>{t("sheet.actions.choose")}</button> : null}
+			{update ? <button type="button" className="btn btn-sm no-print" aria-haspopup="dialog" title={t("sheet.actions.editHelp")}
+				onClick={() => setPicker(true)}>{t("sheet.actions.choose")}</button> : null}
 		</div>
 		<div className="panel__body">
 			{turn ? <UsedActions turn={turn} /> : null}
 			<SlotLine casting={sheet.spellcasting} {...state} />
-			{rows.length || more.length || weapons.rows.length || weapons.more.length ? null : <p className="small muted">{t(update ? "sheet.actions.noneEdit" : "sheet.actions.none")}</p>}
+			{rows.length || more.length || weapons.rows.length || weapons.more.length ? null : <p className="small muted">
+				{t(update ? "sheet.actions.noneEdit" : "sheet.actions.none")}
+			</p>}
 			{groups.length ? <table className={`table action-cols${showEnd ? " action-cols--uses" : ""}`}>
-				<colgroup><col className="attack-cols__name" /><col className="attack-cols__hit" /><col /><col className="action-cols__reach" />{showEnd ? <col className="action-cols__uses" /> : null}</colgroup>
+				<colgroup>
+					<col className="attack-cols__name" />
+					<col className="attack-cols__hit" />
+					<col />
+					<col className="action-cols__reach" />
+					{showEnd ? <col className="action-cols__uses" /> : null}
+				</colgroup>
 				{groups.map(g => <tbody key={g.type} className={`action-cols__type action-cols__type--${g.type}`}>
-					<tr className="action-cols__group"><th scope="rowgroup" colSpan={columns}><span className="action-cols__title"><TypeIcon type={g.type} /> <span className="grow">{t(`sheet.actionType.${g.type}`)}</span>{g.type === "action" ? <span className="small action-cols__count">{t("sheet.attacksPerAction", {n: sheet.attacksPerAction})}</span> : null}</span></th></tr>
-					<Part part="weapons" icon="sword" columns={columns} more={g.moreWeapons.length ? <WeaponChips list={g.moreWeapons} sheet={sheet} features={features} idx={idx} /> : null}
+					<tr className="action-cols__group">
+						<th scope="rowgroup" colSpan={columns}>
+							<span className="action-cols__title">
+								<TypeIcon type={g.type} />{" "}
+								<span className="grow">{t(`sheet.actionType.${g.type}`)}</span>
+								{g.type === "action"
+									? <span className="small action-cols__count">{t("sheet.attacksPerAction", {n: sheet.attacksPerAction})}</span>
+									: null}
+							</span>
+						</th>
+					</tr>
+					<Part part="weapons" icon="sword" columns={columns}
+						more={g.moreWeapons.length ? <WeaponChips list={g.moreWeapons} sheet={sheet} features={features} idx={idx} /> : null}
 						rows={g.weapons.length || g.dice ? <>
-							{g.weapons.map(row => <WeaponRow key={row.id} a={row.attack} sheet={sheet} features={features} idx={idx} attacks={attacks} change={change} showEnd={showEnd} />)}
+							{g.weapons.map(row => <WeaponRow key={row.id} a={row.attack} sheet={sheet} features={features} idx={idx} attacks={attacks}
+								change={change} showEnd={showEnd} />)}
 							{g.dice ? <tr className="action-cols__line"><td colSpan={columns}><ClassDice sheet={sheet} roll={roll} /></td></tr> : null}
 						</> : null} />
 					<SpellPart list={g.spells} more={g.moreSpells} {...spellProps} />
-					<Part part="features" name={[...g.features, ...g.moreFeatures].some(row => row.origin?.type === "item") ? "featuresItems" : "features"} icon="medal" columns={columns}
-						rows={g.features.length ? g.features.map(row => <FeatureRow key={row.id} row={row} resources={resourcesOf(row)} {...state} showEnd={showEnd} />) : null}
+					<Part part="features" name={[...g.features, ...g.moreFeatures].some(row => row.origin?.type === "item") ? "featuresItems" : "features"}
+						icon="medal" columns={columns}
+						rows={g.features.length ? g.features.map(row => <FeatureRow key={row.id} row={row} resources={resourcesOf(row)} {...state}
+							showEnd={showEnd} />) : null}
 						more={g.moreFeatures.length ? <FeatureChips list={g.moreFeatures} resourcesOf={resourcesOf} state={char.state} /> : null} />
 					{g.standard.common.length ? <tr className="action-cols__line"><td colSpan={columns}><StandardActions list={g.standard} /></td></tr> : null}
 				</tbody>)}
 			</table> : null}
 		</div>
 		{picker && update ? <ActionPicker char={char} sheet={sheet} features={features} update={update} onClose={() => setPicker(false)} /> : null}
-		{casting.cast ? <CastDialog key={casting.cast.open} cast={casting.cast} char={char} sheet={sheet} idx={idx} setState={setState} roll={roll} modeOf={modeOf} onClose={casting.close} /> : null}
+		{casting.cast ? <CastDialog key={casting.cast.open} cast={casting.cast} char={char} sheet={sheet} idx={idx} setState={setState} roll={roll}
+			modeOf={modeOf} onClose={casting.close} /> : null}
 	</div>;
 }

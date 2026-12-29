@@ -61,15 +61,21 @@ export function MasteryPicker ({pool, onToggle, full}) {
 	}, [rows, t]);
 	const preset = useMemo(() => {
 		const late = LATE_AGES.filter(age => rows.some(r => r.values.age.includes(age)));
-		return late.length ? {state: {age: Object.fromEntries(late.map(age => [age, "out"]))}, label: t("pool.mastery.usual"), clearLabel: t("pool.mastery.all")} : null;
+		return late.length
+			? {state: {age: Object.fromEntries(late.map(age => [age, "out"]))}, label: t("pool.mastery.usual"), clearLabel: t("pool.mastery.all")}
+			: null;
 	}, [rows, t]);
 	// Every property that the list offers, with its rule.
-	const rules = useMemo(() => [...new Map(rows.flatMap(r => r.masteries).map(m => [m.name, m])).values()].sort((a, b) => a.name.localeCompare(b.name)), [rows]);
+	const rules = useMemo(() => [
+		...new Map(rows.flatMap(r => r.masteries).map(m => [m.name, m])).values()
+	].sort((a, b) => a.name.localeCompare(b.name)), [rows]);
 	const chosen = r => pool.value.includes(r.key);
 
 	return <>
 		<p className="small muted">{t("pool.mastery.help")}</p>
-		{pool.meleeOnly ? <p className="small muted">{t("pool.mastery.meleeOnly")}</p> : pool.caps?.length ? <p className="small muted">{t("pool.mastery.capRanged", {n: pool.caps[0].limit})}</p> : null}
+		{pool.meleeOnly ? <p className="small muted">{t("pool.mastery.meleeOnly")}</p> : pool.caps?.length
+			? <p className="small muted">{t("pool.mastery.capRanged", {n: pool.caps[0].limit})}</p>
+			: null}
 		<details className="mastery-rules mb">
 			<summary>{t("pool.mastery.rules")}</summary>
 			<dl>{rules.map(m => <div key={m.name}><dt>{m.name}</dt><dd><Entries entries={m.entries} /></dd></div>)}</dl>
@@ -87,6 +93,9 @@ export function MasteryPicker ({pool, onToggle, full}) {
 				{r.masteries.map(m => <div key={m.name}><h4 className="rd__h">{m.name}</h4><Entries entries={m.entries} /></div>)}
 				<EntityView kind="item" entity={r.weapon} />
 			</>}
-			action={{label: r => (chosen(r) ? t("pool.mastery.chosen") : t("common.select")), active: chosen, disabled: r => !chosen(r) && (full || !fitsCaps(pool.value, r.key, pool.caps)), onClick: r => onToggle(r.key)}} />
+			action={{
+				label: r => (chosen(r) ? t("pool.mastery.chosen") : t("common.select")), active: chosen,
+				disabled: r => !chosen(r) && (full || !fitsCaps(pool.value, r.key, pool.caps)), onClick: r => onToggle(r.key)
+			}} />
 	</>;
 }

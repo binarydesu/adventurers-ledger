@@ -36,9 +36,15 @@ export const PartLabel = ({icon, children}) => <span className="action-part"><Ic
  */
 function Row ({name, onShow, star = null, sub, below = null, values = true, hit, damage, range, end, showEnd, wideEnd = false}) {
 	const t = useT();
+	// A row without the values of an attack gives their columns to the last cell.
+	let endSpan = 1;
+	if (!values) endSpan = showEnd ? 4 : 3;
 	return <tr className="action-cols__row">
 		<td className="action-cols__name">
-			{onShow ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={onShow}><b>{name}</b> <span className="small muted">ⓘ</span></button> : <b>{name}</b>}
+			{onShow ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={onShow}>
+				<b>{name}</b>{" "}
+				<span className="small muted">ⓘ</span>
+			</button> : <b>{name}</b>}
 			{star}
 			{sub?.length ? <div className="small muted action-cols__sub">{sub.map((part, i) => <span key={i}>{i ? " · " : ""}{part}</span>)}</div> : null}
 			{below}
@@ -48,7 +54,9 @@ function Row ({name, onShow, star = null, sub, below = null, values = true, hit,
 			<td className="action-cols__damage">{damage}</td>
 			<td className="action-cols__range small muted">{range}</td>
 		</> : null}
-		{showEnd || !values ? <td colSpan={values ? 1 : showEnd ? 4 : 3} className={`action-cols__use${wideEnd ? " action-cols__use--wide" : ""}`}>{end ? <div className="action-cols__box">{end}</div> : null}</td> : null}
+		{showEnd || !values ? <td colSpan={endSpan} className={`action-cols__use${wideEnd ? " action-cols__use--wide" : ""}`}>
+			{end ? <div className="action-cols__box">{end}</div> : null}
+		</td> : null}
 	</tr>;
 }
 
@@ -61,7 +69,9 @@ function unarmedLines (a, sheet, t) {
 	const other = a.toHit - sheet.mod[a.ability] - sheet.pb;
 	const die = /^\d+d\d+/.exec(a.damage)?.[0];
 	return [
-		t("sheet.unarmed.toHit", {total: fmtMod(a.toHitDice ?? a.toHit), ability, mod, pb: sheet.pbDie || fmtMod(sheet.pb)}) + (other ? ` ${t("sheet.unarmed.other", {bonus: fmtMod(other)})}` : ""),
+		t("sheet.unarmed.toHit", {
+			total: fmtMod(a.toHitDice ?? a.toHit), ability, mod, pb: sheet.pbDie || fmtMod(sheet.pb)
+		}) + (other ? ` ${t("sheet.unarmed.other", {bonus: fmtMod(other)})}` : ""),
 		t("sheet.unarmed.damage", {damage: a.damage, base: die || "1", ability, mod}),
 	];
 }
@@ -71,13 +81,30 @@ const hasDice = expression => /d/.test(expression || "");
 function WeaponDamage ({a, attacks}) {
 	const t = useT();
 	const {critical, damage, criticalDamage} = attacks;
+	/** Another damage of the weapon: with two hands or thrown. */
+	const other = (dice, suffix, title) => <button type="button" className="rollable" title={t(title)} onClick={() => damage(a, dice, suffix)}>
+		{dice}
+	</button>;
+	const rolled = [a.damage, a.versatile, a.thrownDamage, ...(a.extra || []).map(x => x.dice)].filter(hasDice);
 	return <>
-		{a.damage ? <button type="button" className="rollable" title={t("sheet.damage")} onClick={() => damage(a, a.damage)}>{a.damage}</button> : "—"} <span className="small muted">{damageType(a.damageType)}</span>
-		{a.versatile ? <> / <button type="button" className="rollable" title={t("sheet.twoHanded")} onClick={() => damage(a, a.versatile, " (two-handed)")}>{a.versatile}</button></> : null}
-		{a.thrownDamage ? <> / <button type="button" className="rollable" title={t("sheet.thrown")} onClick={() => damage(a, a.thrownDamage, " (thrown)")}>{a.thrownDamage}</button> <span className="small muted">{t("sheet.thrown")}</span></> : null}
+		{a.damage ? <button type="button" className="rollable" title={t("sheet.damage")} onClick={() => damage(a, a.damage)}>{a.damage}</button> : "—"}{" "}
+		<span className="small muted">{damageType(a.damageType)}</span>
+		{a.versatile ? <> / {other(a.versatile, " (two-handed)", "sheet.twoHanded")}</> : null}
+		{a.thrownDamage ? <> / {other(a.thrownDamage, " (thrown)", "sheet.thrown")} <span className="small muted">{t("sheet.thrown")}</span></> : null}
 		<ExtraDamage a={a} damage={damage} />
-		{a.offhand ? <div className="small attack-offhand" title={t("sheet.offhandHelp")}><span className="muted">{t(a.mastery.some(m => /^nick$/i.test(m)) ? "sheet.offhandNick" : "sheet.offhand")}</span> <button type="button" className="rollable" aria-label={t("sheet.offhandOf", {name: a.name})} onClick={() => damage(a, a.offhand, " (off-hand)")}>{a.offhand}</button></div> : null}
-		{critical === a.id && hasDice(a.damage) ? <div className="attack-critical" role="status">{[a.damage, a.versatile, a.thrownDamage, ...(a.extra || []).map(x => x.dice)].filter(hasDice).map((x, i) => <button key={i} type="button" className="btn btn-xs btn-primary" onClick={() => criticalDamage(a, x)}>{t("sheet.critical")} <b>{criticalDice(x)}</b></button>)}</div> : null}
+		{a.offhand ? <div className="small attack-offhand" title={t("sheet.offhandHelp")}>
+			<span className="muted">{t(a.mastery.some(m => /^nick$/i.test(m)) ? "sheet.offhandNick" : "sheet.offhand")}</span>{" "}
+			<button type="button" className="rollable" aria-label={t("sheet.offhandOf", {name: a.name})}
+				onClick={() => damage(a, a.offhand, " (off-hand)")}>{a.offhand}</button>
+		</div> : null}
+		{critical === a.id && hasDice(a.damage)
+			? <div className="attack-critical" role="status">
+				{rolled.map((x, i) => <button key={i} type="button" className="btn btn-xs btn-primary" onClick={() => criticalDamage(a, x)}>
+				{t("sheet.critical")}{" "}
+				<b>{criticalDice(x)}</b>
+			</button>)}
+			</div>
+			: null}
 		{a.duelingApplies ? <div className="small muted">{t("sheet.dueling")}</div> : null}
 	</>;
 }
@@ -96,14 +123,19 @@ export function WeaponRow ({a, sheet, features, idx, attacks, change, showEnd}) 
 	const t = useT();
 	const {setPopover} = useApp();
 	const details = weaponDetails(a, {sheet, features, idx, t});
-	const range = a.reach && a.range ? t("sheet.actions.reachOrRange", {reach: a.reach, range: a.range}) : t("sheet.actions.feet", {n: a.range || a.reach || 5});
+	const range = a.reach && a.range
+		? t("sheet.actions.reachOrRange", {reach: a.reach, range: a.range})
+		: t("sheet.actions.feet", {n: a.range || a.reach || 5});
 	const sub = [
 		...(a.reach ? [t("sheet.actions.melee")] : a.ammo ? [] : [t("sheet.actions.ranged")]),
 		...(a.mastery.length ? [a.mastery.join(", ")] : []),
 		...(a.proficient ? [] : [<span key="prof" className="text-danger">{t("sheet.actions.notProficient")}</span>]),
 	];
-	return <Row name={a.name} onShow={details ? () => setPopover(details) : null} star={<Star kind="attack" id={a.id} name={a.name} />} sub={sub} below={<AmmoField attack={a} change={change} />}
-		hit={<button type="button" className="rollable" title={t("sheet.toHit")} onClick={e => attacks.attack(e, a)}><RollBonus value={a.toHitDice ?? a.toHit} mods={sheet.rollMods} tags={["attack"]} /></button>}
+	return <Row name={a.name} onShow={details ? () => setPopover(details) : null} star={<Star kind="attack" id={a.id} name={a.name} />} sub={sub}
+		below={<AmmoField attack={a} change={change} />}
+		hit={<button type="button" className="rollable" title={t("sheet.toHit")} onClick={e => attacks.attack(e, a)}>
+			<RollBonus value={a.toHitDice ?? a.toHit} mods={sheet.rollMods} tags={["attack"]} />
+		</button>}
 		damage={<WeaponDamage a={a} attacks={attacks} />} range={range} showEnd={showEnd} />;
 }
 
@@ -114,7 +146,8 @@ export function ClassDice ({sheet, roll}) {
 		{sheet.classDice.map(d => {
 			const title = t("sheet.classDiceOf", {name: d.name, cls: d.className});
 			return d.dice
-				? <button key={d.id} type="button" className="btn btn-sm class-dice__die" title={title} onClick={() => roll({expression: d.value, label: d.name, kind: d.damage ? "damage" : "other"})}>{d.name} <b>{d.value}</b></button>
+				? <button key={d.id} type="button" className="btn btn-sm class-dice__die" title={title}
+					onClick={() => roll({expression: d.value, label: d.name, kind: d.damage ? "damage" : "other"})}>{d.name} <b>{d.value}</b></button>
 				: <span key={d.id} className="class-dice__bonus small" title={title}>{d.name} <b>{d.value}</b></span>;
 		})}
 	</div>;
@@ -138,9 +171,11 @@ function Uses ({row, resources, state, setState}) {
 	return resources.map(r => <span key={r.id} className="action-use">
 		{named(r.name) ? <span className="small muted">{r.name}</span> : null}
 		{r.unlimited ? <span className="small">{t("sheet.unlimited")}</span>
-			: setState && !(row.spell && r.max > MAX_SPELL_COUNTER) ? <Counter max={r.max} used={spentUses(state, r)} label={sameName(r.name) ? t("sheet.actions.usesOwn", {name: row.name}) : t("sheet.actions.usesOf", {pool: r.name, name: row.name})} onSet={n => setState(s => {
-				setSpent(s, r, n);
-			})} />
+			: setState && !(row.spell && r.max > MAX_SPELL_COUNTER) ? <Counter max={r.max} used={spentUses(state, r)}
+				label={sameName(r.name) ? t("sheet.actions.usesOwn", {name: row.name}) : t("sheet.actions.usesOf", {pool: r.name, name: row.name})}
+				onSet={n => setState(s => {
+					setSpent(s, r, n);
+				})} />
 				: <span className="small action-use__left">{usesLeft(state, r)} / {r.max}</span>}
 	</span>);
 }
@@ -151,7 +186,13 @@ const isWide = (resources, most = Infinity) => resources.length > 1 || resources
 /** Where a feature comes from, short: "Monk's Focus · Monk 2" for a named part, or "Item". */
 function featureOrigin (row, t) {
 	const o = row.origin || {};
-	return [row.from, o.type === "class" || o.type === "subclass" ? `${o.name} ${o.level}` : o.type === "feat" ? t("sheet.actions.feat") : o.type === "optionalfeature" ? o.pool || t("sheet.options") : o.type === "item" ? t("sheet.actions.item") : o.name].filter(Boolean);
+	const kind = () => {
+		if (o.type === "class" || o.type === "subclass") return `${o.name} ${o.level}`;
+		if (o.type === "feat") return t("sheet.actions.feat");
+		if (o.type === "optionalfeature") return o.pool || t("sheet.options");
+		return o.type === "item" ? t("sheet.actions.item") : o.name;
+	};
+	return [row.from, kind()].filter(Boolean);
 }
 
 const featureDetails = row => ({kind: "feature", entity: {name: row.name, source: row.source, entries: row.entries}});
@@ -160,7 +201,8 @@ export function FeatureRow ({row, resources, state, setState, showEnd}) {
 	const {setPopover} = useApp();
 	const t = useT();
 	return <Row values={false} name={row.name} onShow={() => setPopover(featureDetails(row))} sub={featureOrigin(row, t)}
-		end={resources.length ? <Uses row={row} resources={resources} state={state} setState={setState} /> : null} wideEnd={isWide(resources)} showEnd={showEnd} />;
+		end={resources.length ? <Uses row={row} resources={resources} state={state} setState={setState} /> : null} wideEnd={isWide(resources)}
+		showEnd={showEnd} />;
 }
 
 /** What a player must know about a spell in a list: its level, its concentration, where it comes from and when it works. */
@@ -185,7 +227,8 @@ export function SpellRow ({row, sp, values, manyClasses, resources, state, setSt
 	const {setPopover} = useApp();
 	const {attack, save, rolls, kinds, cast} = values;
 	const value = (content, title, onRoll) => (!cast ? <button type="button" className="rollable" title={title} onClick={onRoll}>{content}</button>
-		: onCast ? <button type="button" className="rollable" title={t("cast.title", {spell: sp.name})} aria-haspopup="dialog" onClick={onCast}>{content}</button>
+		: onCast
+			? <button type="button" className="rollable" title={t("cast.title", {spell: sp.name})} aria-haspopup="dialog" onClick={onCast}>{content}</button>
 			: <b>{content}</b>);
 	const kindText = r => (r.kind === "heal" ? t("sheet.actions.healing") : r.type || "");
 	// "3d8 radiant / necrotic" for two types with the same dice, and "2d8 / 2d12 necrotic" for two dice of one type. The
@@ -199,19 +242,42 @@ export function SpellRow ({row, sp, values, manyClasses, resources, state, setSt
 	dice.forEach((d, i) => {
 		if (i < Math.min(dice.length, 2) - 1 && d.kinds.join() === dice[i + 1].kinds.join()) d.kinds = [];
 	});
-	return <Row name={sp.name} onShow={() => setPopover({kind: "spell", entity: sp})} star={<Star kind="spell" id={row.spell.key} name={sp.name} />} sub={spellNotes(row, sp, manyClasses, t)}
+	const rollAttack = e => roll({
+		expression: d20Expr(attack), label: `${sp.name} (spell attack)`, kind: "attack", tags: ["spellAttack"], mode: modeOf(e)
+	});
+	/** The abilities of the saving throw in full, with the DC. */
+	const saveTitle = () => {
+		const names = save.abilities.map(a => t("effects.target.saveOf", {ability: t(`ability.${a}`)})).join(", ");
+		return save.dc == null ? names : `${names}, ${t("sheet.dcShort", {dc: save.dc})}`;
+	};
+	return <Row name={sp.name} onShow={() => setPopover({kind: "spell", entity: sp})} star={<Star kind="spell" id={row.spell.key} name={sp.name} />}
+		sub={spellNotes(row, sp, manyClasses, t)}
 		hit={attack != null || save ? <>
-			{attack != null ? <div>{value(<RollBonus value={attack} mods={mods} tags={["spellAttack"]} />, t("sheet.spellAttack"), e => roll({expression: d20Expr(attack), label: `${sp.name} (spell attack)`, kind: "attack", tags: ["spellAttack"], mode: modeOf(e)}))}</div> : null}
-			{save ? <div className="action-cols__save" title={`${save.abilities.map(a => t("effects.target.saveOf", {ability: t(`ability.${a}`)})).join(", ")}${save.dc == null ? "" : `, ${t("sheet.dcShort", {dc: save.dc})}`}`}>{save.abilities.map(a => t(`abilityShort.${a}`)).join("/")}{save.dc == null ? "" : ` ${save.dc}`}</div> : null}
+			{attack != null
+				? <div>{value(<RollBonus value={attack} mods={mods} tags={["spellAttack"]} />, t("sheet.spellAttack"), rollAttack)}</div>
+				: null}
+			{save ? <div className="action-cols__save" title={saveTitle()}>
+				{save.abilities.map(a => t(`abilityShort.${a}`)).join("/")}{save.dc == null ? "" : ` ${save.dc}`}
+			</div> : null}
 		</> : "—"}
 		damage={rolls.length ? <>
-			{dice.slice(0, 2).map(({roll: r, kinds: names}, i) => <span key={i}>{i ? " / " : ""}{value(r.expression, r.label || rollName(t, r), () => roll({expression: r.expression, label: `${sp.name}: ${rollName(t, r)}`.slice(0, 80), kind: r.kind === "damage" ? "damage" : "other"}))} <span className="small muted">{names.filter(Boolean).join(" / ")}</span></span>)}
+			{dice.slice(0, 2).map(({roll: r, kinds: names}, i) => <span key={i}>
+				{i ? " / " : ""}
+				{value(r.expression, r.label || rollName(t, r), () => roll({
+					expression: r.expression, label: `${sp.name}: ${rollName(t, r)}`.slice(0, 80), kind: r.kind === "damage" ? "damage" : "other"
+				}))}{" "}
+				<span className="small muted">{names.filter(Boolean).join(" / ")}</span>
+			</span>)}
 			{dice.length > 2 ? <span className="small muted"> / …</span> : null}
 		</> : kinds.length ? <span className="small muted">{kinds.map(k => (k === "heal" ? t("sheet.actions.healing") : k)).join(", ")}</span> : "—"}
 		range={spellRangeShort(sp) || "—"} wideEnd={isWide(resources, MAX_SPELL_COUNTER)} showEnd={showEnd}
 		end={resources.length || onCast ? <>
 			{resources.length ? <Uses row={row} resources={resources} state={state} setState={setState} /> : null}
-			{onCast ? <button type="button" className="btn btn-xs" aria-haspopup="dialog" aria-label={t("cast.title", {spell: sp.name})} onClick={onCast}>{t("cast.button")}</button> : null}
+			{onCast
+				? <button type="button" className="btn btn-xs" aria-haspopup="dialog" aria-label={t("cast.title", {
+					spell: sp.name
+				})} onClick={onCast}>{t("cast.button")}</button>
+				: null}
 		</> : null} />;
 }
 
@@ -227,10 +293,15 @@ export function SpellChips ({list, manyClasses, resourcesOf, state, onCast}) {
 		const uses = resourcesOf(row).filter(r => !r.unlimited);
 		const label = onCast ? t("cast.title", {spell: sp.name}) : sp.name;
 		const from = same(sp) && row.origin.name ? row.origin.name : null;
-		const notes = spellNotes(row, sp, manyClasses, t).map(x => (typeof x === "string" ? x : t("sheet.chip.concentration"))).concat(uses.map(r => `${r.name} ${usesLeft(state, r)}/${r.max}`)).join(" · ");
-		return <button key={row.id} type="button" className="chip" aria-haspopup="dialog" aria-label={from ? `${label} (${from})` : label} title={`${label} · ${notes}`}
+		const notes = spellNotes(row, sp, manyClasses, t).map(x => (typeof x === "string"
+			? x
+			: t("sheet.chip.concentration"))).concat(uses.map(r => `${r.name} ${usesLeft(state, r)}/${r.max}`)).join(" · ");
+		return <button key={row.id} type="button" className="chip" aria-haspopup="dialog" aria-label={from ? `${label} (${from})` : label}
+			title={`${label} · ${notes}`}
 			onClick={() => (onCast ? onCast(row) : setPopover({kind: "spell", entity: sp}))}>
-			{sp.name}{from ? <span className="muted"> ({from})</span> : null}{uses.map(r => <span key={r.id} className="muted"> {usesLeft(state, r)}/{r.max}</span>)}
+			{sp.name}
+			{from ? <span className="muted"> ({from})</span> : null}
+			{uses.map(r => <span key={r.id} className="muted"> {usesLeft(state, r)}/{r.max}</span>)}
 		</button>;
 	});
 }
@@ -239,7 +310,8 @@ export function SpellChips ({list, manyClasses, resourcesOf, state, onCast}) {
 export function WeaponChips ({list, sheet, features, idx}) {
 	const t = useT();
 	const {setPopover} = useApp();
-	return list.map(({id, attack: a}) => <button key={id} type="button" className="chip" aria-haspopup="dialog" title={`${a.name} · ${t("sheet.toHit")} ${fmtMod(a.toHitDice ?? a.toHit)}${a.damage ? ` · ${a.damage} ${damageType(a.damageType)}` : ""}`}
+	return list.map(({id, attack: a}) => <button key={id} type="button" className="chip" aria-haspopup="dialog"
+		title={`${a.name} · ${t("sheet.toHit")} ${fmtMod(a.toHitDice ?? a.toHit)}${a.damage ? ` · ${a.damage} ${damageType(a.damageType)}` : ""}`}
 		onClick={() => setPopover(weaponDetails(a, {sheet, features, idx, t}) || {kind: "feature", entity: {name: a.name, entries: []}})}>{a.name}</button>);
 }
 
@@ -247,7 +319,8 @@ export function WeaponChips ({list, sheet, features, idx}) {
 export function FeatureChips ({list, resourcesOf, state}) {
 	const {setPopover} = useApp();
 	const t = useT();
-	return list.map(row => <button key={row.id} type="button" className="chip" aria-haspopup="dialog" title={[row.name, ...featureOrigin(row, t)].join(" · ")} onClick={() => setPopover(featureDetails(row))}>
+	return list.map(row => <button key={row.id} type="button" className="chip" aria-haspopup="dialog" title={[row.name, ...featureOrigin(row, t)].join(" · ")}
+		onClick={() => setPopover(featureDetails(row))}>
 		{row.name}{resourcesOf(row).filter(r => !r.unlimited).map(r => <span key={r.id} className="muted"> {usesLeft(state, r)}/{r.max}</span>)}
 	</button>);
 }

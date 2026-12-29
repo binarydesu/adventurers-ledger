@@ -18,5 +18,9 @@ export function BlockedParts ({char, party}) {
 	const {idx} = useApp();
 	const parts = useMemo(() => (idx ? blockedParts(char, idx, effectivePolicy(char, party)) : []), [char, idx, party]);
 	if (!parts.length) return null;
-	return <div className="alert alert-warning no-print" role="status" data-testid="blocked-parts"><b>{party ? t("blocked.title", {party: party.name}) : t("blocked.ownTitle")}:</b> {blockedText(t, parts, idx)}. {t(party ? "blocked.hint" : "blocked.ownHint")}</div>;
+	return <div className="alert alert-warning no-print" role="status" data-testid="blocked-parts">
+		<b>{party ? t("blocked.title", {party: party.name}) : t("blocked.ownTitle")}:</b>{" "}
+		{blockedText(t, parts, idx)}
+		. {t(party ? "blocked.hint" : "blocked.ownHint")}
+	</div>;
 }

@@ -36,19 +36,31 @@ function TableList ({active, party}) {
 		if (made) setResults(now => ({...now, [table.id]: made}));
 	};
 	const full = list?.length >= DM_TABLE_LIMITS.tables;
+	const tables = () => {
+		if (failed) return <NoList retry={reload} />;
+		if (!list) return <p><Spinner label={t("common.loading")} /></p>;
+		if (!list.length) return <p className="small muted">{t("rtab.empty")}</p>;
+		return <ul className="rtab__list">{list.map(table => <TableLine key={table.id} table={table} party={party} result={results[table.id]}
+		onRoll={() => rollOn(table)} onEdit={() => open(table)} onDelete={() => setRemoving(table)} />)}</ul>;
+	};
 
 	return <section className="panel rtab" aria-label={t("rtab.title")}>
-		<div className="panel__head"><h3 className="panel__title">{t("rtab.title")}</h3><span className="grow" /><span className="pill">{t("loot.private")}</span></div>
+		<div className="panel__head">
+			<h3 className="panel__title">{t("rtab.title")}</h3>
+			<span className="grow" />
+			<span className="pill">{t("loot.private")}</span>
+		</div>
 		<div className="panel__body">
 			<p className="small muted">{t("rtab.intro")}</p>
 			<div className="row mb">
-				<button type="button" className="btn btn-sm btn-primary" disabled={!list || full} aria-haspopup="dialog" onClick={() => open(NEW)}>{t("rtab.new")}</button>
+				<button type="button" className="btn btn-sm btn-primary" disabled={!list
+					|| full} aria-haspopup="dialog" onClick={() => open(NEW)}>{t("rtab.new")}</button>
 				{full ? <span className="small muted">{t("rtab.max", {n: DM_TABLE_LIMITS.tables})}</span> : null}
 			</div>
-			{failed ? <NoList retry={reload} /> : !list ? <p><Spinner label={t("common.loading")} /></p> : list.length ? <ul className="rtab__list">{list.map(table => <TableLine key={table.id} table={table} party={party} result={results[table.id]} onRoll={() => rollOn(table)} onEdit={() => open(table)} onDelete={() => setRemoving(table)} />)}</ul>
-				: <p className="small muted">{t("rtab.empty")}</p>}
+			{tables()}
 		</div>
-		{active && form ? <TableForm form={form} onForm={setForm} current={list?.find(x => x.id === form.id)} onClose={() => setForm(null)} onSaved={res => queue(() => res)} onStale={reload} /> : null}
+		{active && form ? <TableForm form={form} onForm={setForm} current={list?.find(x => x.id === form.id)} onClose={() => setForm(null)}
+			onSaved={res => queue(() => res)} onStale={reload} /> : null}
 		{removing ? <Confirm message={t("rtab.deleteConfirm", {name: removing.name})} onNo={() => setRemoving(null)} onYes={() => {
 			queue(() => del(`${ROUTE}/${removing.id}`));
 			setRemoving(null);
@@ -66,13 +78,25 @@ function TableLine ({table, party, result, onRoll, onEdit, onDelete}) {
 	return <li className="rtab__line">
 		<span className="rtab__what"><b className="rtab__name">{name}</b> <span className="small muted">{t("rtab.lines", {n: lines.length})}</span></span>
 		<span className="rtab__tools">
-			<button type="button" className="btn btn-sm btn-dice" aria-label={t("dice.rollOn", {name, die})} title={t("rtab.rollHelp")} onClick={onRoll}><DieIcon size={15} /> {t("common.roll")} {die}</button>
-			<button type="button" className="btn btn-sm" aria-haspopup="dialog" aria-label={t("rtab.editOf", {name})} onClick={onEdit}>{t("common.edit")}</button>
-			<button type="button" className="btn btn-sm" aria-label={t("loot.deleteName", {name})} title={t("loot.deleteName", {name})} onClick={onDelete}><Icon name="trash" size={15} /></button>
+			<button type="button" className="btn btn-sm btn-dice" aria-label={t("dice.rollOn", {name, die})} title={t("rtab.rollHelp")} onClick={onRoll}>
+				<DieIcon size={15} />{" "}
+				{t("common.roll")}{" "}
+				{die}
+			</button>
+			<button type="button" className="btn btn-sm" aria-haspopup="dialog" aria-label={t("rtab.editOf", {name})} onClick={onEdit}>
+				{t("common.edit")}
+			</button>
+			<button type="button" className="btn btn-sm" aria-label={t("loot.deleteName", {name})} title={t("loot.deleteName", {name})} onClick={onDelete}>
+				<Icon name="trash" size={15} />
+			</button>
 		</span>
 		<div className="rtab__result" role="status">{last ? <>
 			<span key={last.id} className="rtab__text"><b className="rtab__total">{last.result.total}</b> {last.text}</span>
-			{last.secret ? <button type="button" className="btn btn-xs" aria-label={t("dice.showOne", {name})} onClick={() => showRoll(last.id, party.id)}>{t("dice.show")}</button> : <span className="pill pill--ok">{t("rtab.shown")}</span>}
+			{last.secret
+			? <button type="button" className="btn btn-xs" aria-label={t("dice.showOne", {name})} onClick={() => showRoll(last.id, party.id)}>
+			{t("dice.show")}
+			</button>
+			: <span className="pill pill--ok">{t("rtab.shown")}</span>}
 		</> : null}</div>
 	</li>;
 }
@@ -90,6 +114,12 @@ function TableForm ({form, onForm, current, onClose, onSaved, onStale}) {
 	const {lines, numbered, ...read} = readTableText(text);
 	const problem = lines.length ? read.problem : null; // an empty form is not wrong
 	const first = problem?.line ? cutText(lines[problem.line - 1].text, 40) : "";
+	/** What the form reads from the text. */
+	const reading = () => {
+		if (!lines.length) return "";
+		if (problem) return t(`rtab.wrong.${problem.why}`, {...problem, first});
+		return t(numbered ? "rtab.readNumbers" : "rtab.readPlain", {n: lines.length, die: dieOf(lines)});
+	};
 	useEffect(() => {
 		document.getElementById(`${id}-name`)?.focus();
 	}, [id]);
@@ -123,12 +153,19 @@ function TableForm ({form, onForm, current, onClose, onSaved, onStale}) {
 		<button form={id} className="btn btn-primary" disabled={busy || Boolean(problem) || !name.trim() || !lines.length}>{t("common.save")}</button>
 	</>}>
 		<form id={id} className="rtab-form" onSubmit={save}>
-			<div className="field"><label htmlFor={`${id}-name`}>{t("rtab.name")}</label><input id={`${id}-name`} type="text" autoComplete="off" required maxLength={DM_TABLE_LIMITS.name} placeholder={t("rtab.nameHint")} value={name} onChange={e => change({name: e.target.value})} /></div>
+			<div className="field">
+				<label htmlFor={`${id}-name`}>{t("rtab.name")}</label>
+				<input id={`${id}-name`} type="text" autoComplete="off" required maxLength={DM_TABLE_LIMITS.name} placeholder={t("rtab.nameHint")} value={name}
+					onChange={e => change({name: e.target.value})} />
+			</div>
 			<div className="field">
 				<label htmlFor={`${id}-lines`}>{t("rtab.results")}</label>
 				<p className="small muted" id={`${id}-help`}>{t("rtab.resultsHelp")}</p>
-				<textarea id={`${id}-lines`} rows={10} required aria-invalid={Boolean(problem)} aria-describedby={`${id}-help ${id}-read`} placeholder={t("rtab.example")} value={text} onChange={e => change({text: e.target.value})} />
-				<p className={`small rtab-form__read${problem ? " text-danger" : ""}`} id={`${id}-read`} role="status">{!lines.length ? "" : problem ? t(`rtab.wrong.${problem.why}`, {...problem, first}) : t(numbered ? "rtab.readNumbers" : "rtab.readPlain", {n: lines.length, die: dieOf(lines)})}</p>
+				<textarea id={`${id}-lines`} rows={10} required aria-invalid={Boolean(problem)} aria-describedby={`${id}-help ${id}-read`}
+					placeholder={t("rtab.example")} value={text} onChange={e => change({text: e.target.value})} />
+				<p className={`small rtab-form__read${problem ? " text-danger" : ""}`} id={`${id}-read`} role="status">
+					{reading()}
+				</p>
 			</div>
 			{error ? <div className="alert alert-danger" role="alert">{error.message}</div> : null}
 		</form>

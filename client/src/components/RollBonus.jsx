@@ -16,5 +16,8 @@ export function RollBonus ({value, mods, tags}) {
 	const {dice, mode, names} = shownEffects(mods, tags);
 	if (!names.length) return <Bonus value={value} />;
 	const title = mode ? `${t(`sheet.rollMode.${mode}`)}: ${names.join(", ")}` : names.join(", ");
-	return <span title={title}><Bonus value={dice ? `${fmtMod(value)}${dice}` : value} />{mode ? <span className={`roll-mark roll-mark--${mode}`} role="img" aria-label={title}>{mode === "advantage" ? "▲" : "▼"}</span> : null}</span>;
+	return <span title={title}>
+		<Bonus value={dice ? `${fmtMod(value)}${dice}` : value} />
+		{mode ? <span className={`roll-mark roll-mark--${mode}`} role="img" aria-label={title}>{mode === "advantage" ? "▲" : "▼"}</span> : null}
+	</span>;
 }

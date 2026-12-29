@@ -39,7 +39,12 @@ export function Coin ({type, size = 16}) {
 export function Coins ({amounts, zero = "gp"}) {
 	const parts = [...COIN_ORDER].reverse().filter(coin => amounts?.[coin]);
 	const shown = parts.length ? parts : [zero];
-	return <span className="money">{shown.map((coin, i) => <span key={coin} className="money__part">{i ? " " : ""}<Coin type={coin} />{amounts?.[coin] || 0} {coin}</span>)}</span>;
+	return <span className="money">{shown.map((coin, i) => <span key={coin} className="money__part">
+		{i ? " " : ""}
+		<Coin type={coin} />
+		{amounts?.[coin] || 0}{" "}
+		{coin}
+	</span>)}</span>;
 }
 
 /** An amount in copper pieces, shown in gold, silver and copper pieces. */
@@ -68,11 +73,16 @@ function PayForm ({currency, onPay}) {
 		setText("");
 		setNote({ok: true, text: t("sheet.payDone", {sum: `${n} ${coin}`})});
 	}}>
-		<label className="row small">{t("sheet.payLabel")} <input type="text" inputMode="numeric" className="coin-pay__sum" maxLength={7} value={text} aria-label={t("sheet.paySum")} onChange={e => {
-			setText(e.target.value);
-			setNote(null);
-		}} /></label>
-		<select value={coin} aria-label={t("sheet.payCoin")} onChange={e => setCoin(e.target.value)}>{COIN_ORDER.map(c => <option key={c} value={c}>{c.toUpperCase()}</option>)}</select>
+		<label className="row small">
+			{t("sheet.payLabel")}{" "}
+			<input type="text" inputMode="numeric" className="coin-pay__sum" maxLength={7} value={text} aria-label={t("sheet.paySum")} onChange={e => {
+				setText(e.target.value);
+				setNote(null);
+			}} />
+		</label>
+		<select value={coin} aria-label={t("sheet.payCoin")} onChange={e => setCoin(e.target.value)}>
+			{COIN_ORDER.map(c => <option key={c} value={c}>{c.toUpperCase()}</option>)}
+		</select>
 		<button className="btn btn-sm" disabled={!n}>{t("sheet.pay")}</button>
 		{note ? <span className={`small ${note.ok ? "text-success" : "text-danger"}`} role={note.ok ? "status" : "alert"}>{note.text}</span> : null}
 	</form>;
@@ -87,7 +97,8 @@ export function MoneyPanel ({char, update, readOnly}) {
 		<div className="panel__body coin-fields">
 			{COIN_ORDER.map(coin => <label key={coin} className="coin-field">
 				<CoinName type={coin} />
-				<IntField min={0} max={1e9} disabled={readOnly} value={currency[coin] || 0} onCommit={n => update({...char, currency: {...currency, [coin]: n}})} />
+				<IntField min={0} max={1e9} disabled={readOnly} value={currency[coin] || 0}
+					onCommit={n => update({...char, currency: {...currency, [coin]: n}})} />
 			</label>)}
 			{readOnly ? null : <PayForm currency={currency} onPay={next => update({...char, currency: next})} />}
 		</div>

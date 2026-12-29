@@ -33,9 +33,18 @@ export function ItemForm ({ruleset, label, addLabel, onAdd, onAddBag, busy}) {
 		if (!idx || item.link || q.length < 2) return [];
 		const words = q.split(/\s+/);
 		const place = name => (name === q ? 0 : name.startsWith(q) ? 1 : 2);
-		return [...allItems, ...magicForms(idx, ruleset)].map(it => ({it, name: String(it.name).toLowerCase()})).filter(({name}) => words.every(w => name.includes(w)))
-			.map(x => ({...x, at: place(x.name)})).sort((a, b) => a.at - b.at || a.name.length - b.name.length || a.name.localeCompare(b.name)).slice(0, MATCHES)
-			.map(({it}) => ({name: String(it.name).slice(0, 80), source: it.source, link: it.variant ? {variant: it.variant, base: it.base} : {key: entKey(it.name, it.source)}}));
+		return [
+			...allItems, ...magicForms(idx, ruleset)
+		].map(it => ({it, name: String(it.name).toLowerCase()})).filter(({name}) => words.every(w => name.includes(w)))
+			.map(x => ({
+				...x, at: place(x.name)
+			})).sort((a, b) => a.at - b.at || a.name.length - b.name.length || a.name.localeCompare(b.name)).slice(0, MATCHES)
+			.map(({
+				it
+			}) => ({
+				name: String(it.name).slice(0, 80), source: it.source,
+				link: it.variant ? {variant: it.variant, base: it.base} : {key: entKey(it.name, it.source)}
+			}));
 	}, [allItems, idx, ruleset, item.link, item.name]);
 
 	const submit = async bag => {
@@ -53,30 +62,52 @@ export function ItemForm ({ruleset, label, addLabel, onAdd, onAddBag, busy}) {
 		submit(false);
 	}}>
 		<div className="loot-form">
-			<input type="text" className="loot-form__name" maxLength={80} required placeholder={t("treasury.itemName")} aria-label={t("treasury.itemName")} value={item.name} onChange={e => setItem({...item, name: e.target.value, link: null})} />
-			<input type="number" min={1} max={99999} step={1} aria-label={t("treasury.itemQty")} value={item.qty} onChange={e => setItem({...item, qty: e.target.value})} className="loot-form__qty" />
-			<input type="text" maxLength={500} placeholder={t("treasury.itemNote")} aria-label={t("treasury.itemNote")} value={item.note} onChange={e => setItem({...item, note: e.target.value})} className="loot-form__note" />
+			<input type="text" className="loot-form__name" maxLength={80} required placeholder={t("treasury.itemName")} aria-label={t("treasury.itemName")}
+				value={item.name} onChange={e => setItem({...item, name: e.target.value, link: null})} />
+			<input type="number" min={1} max={99999} step={1} aria-label={t("treasury.itemQty")} value={item.qty}
+				onChange={e => setItem({...item, qty: e.target.value})} className="loot-form__qty" />
+			<input type="text" maxLength={500} placeholder={t("treasury.itemNote")} aria-label={t("treasury.itemNote")} value={item.note}
+				onChange={e => setItem({...item, note: e.target.value})} className="loot-form__note" />
 			<span className="loot-form__send"><button className="btn btn-sm btn-primary" disabled={busy}>{addLabel}</button>
 			{onAddBag ? <button type="button" className="btn btn-sm" disabled={busy} onClick={() => submit(true)}>{t("loot.addBag")}</button> : null}
-			<button type="button" className="btn btn-sm" aria-haspopup="dialog" disabled={busy || !idx} onClick={() => setOwn(true)}>{`+ ${t("sheet.ownItem")}`}</button></span>
+			<button type="button" className="btn btn-sm" aria-haspopup="dialog" disabled={busy
+				|| !idx} onClick={() => setOwn(true)}>{`+ ${t("sheet.ownItem")}`}</button></span>
 		</div>
-		{item.link ? <div className="small mt">{t("treasury.itemLinked", {name: item.name})} <button type="button" className="btn btn-xs" onClick={() => setItem({...item, link: null})}>{t("treasury.unlink")}</button></div> : null}
-		{matches.length ? <ul className="list-plain treasury__matches">{matches.map(({name, source, link}) => <li key={link.key || `${link.variant} ${link.base}`}>
-			<button type="button" className="rd__ref" onClick={() => setItem({...item, name, link})}>{name}</button> <span className="small muted">{source}</span>
-		</li>)}</ul> : null}
+		{item.link ? <div className="small mt">
+			{t("treasury.itemLinked", {name: item.name})}{" "}
+			<button type="button" className="btn btn-xs" onClick={() => setItem({...item, link: null})}>{t("treasury.unlink")}</button>
+		</div> : null}
+		{matches.length ? <ul className="list-plain treasury__matches">{matches.map(({name, source, link}) =>
+			<li key={link.key || `${link.variant} ${link.base}`}>
+				<button type="button" className="rd__ref" onClick={() => setItem({...item, name, link})}>{name}</button>{" "}
+				<span className="small muted">{source}</span>
+			</li>)}</ul> : null}
 	</form>
-	{own ? <ItemDialog canBeBag={false} ruleset={ruleset} textMax={TREASURY_LIMITS.note} onClose={() => setOwn(false)} onSave={async ({name, text, weight, qty, rules}) => {
-		if (await onAdd({name: name.trim(), qty, note: text.trim() || null, key: null, weight, rules})) setOwn(false);
-	}} /> : null}</>;
+	{own ? <ItemDialog canBeBag={false} ruleset={ruleset} textMax={TREASURY_LIMITS.note} onClose={() => setOwn(false)}
+		onSave={async ({name, text, weight, qty, rules}) => {
+			if (await onAdd({name: name.trim(), qty, note: text.trim() || null, key: null, weight, rules})) setOwn(false);
+		}} /> : null}</>;
+}
+
+/**
+ * The item of a loot entry, or null. A magic variant has no key of its own: its text comes from the variant and its
+ * base item. An own item has its rules.
+ */
+function entityOf (entry, idx) {
+	if (entry.key) return (idx?.items.get(entry.key) || idx?.baseitems.get(entry.key)) ?? null;
+	if (idx && entry.variant) return resolveItem(idx, {variant: entry.variant, base: entry.base});
+	if (!idx || !entry.rules) return null;
+	return shownItem(resolveItem(idx, {custom: {name: entry.name, description: entry.note, weight: entry.weight, rules: entry.rules}}));
 }
 
 /** The name of a loot entry: a link to the item when it is linked to the item list, with the note below. */
 export function EntryName ({entry}) {
 	const {idx, setPopover} = useApp();
-	// A magic variant has no key of its own: its text comes from the variant and its base item. An own item has its rules.
-	const entity = entry.key ? (idx?.items.get(entry.key) || idx?.baseitems.get(entry.key)) ?? null : idx && entry.variant ? resolveItem(idx, {variant: entry.variant, base: entry.base}) : idx && entry.rules ? shownItem(resolveItem(idx, {custom: {name: entry.name, description: entry.note, weight: entry.weight, rules: entry.rules}})) : null;
+	const entity = entityOf(entry, idx);
 	return <>
-		{entity ? <button type="button" className="rd__ref" onClick={() => setPopover({kind: "item", entity})}>{entry.name}</button> : <span>{entry.name}</span>}
+		{entity
+			? <button type="button" className="rd__ref" onClick={() => setPopover({kind: "item", entity})}>{entry.name}</button>
+			: <span>{entry.name}</span>}
 		{entry.note ? <div className="small muted treasury__note">{entry.note}</div> : null}
 	</>;
 }
@@ -89,7 +120,8 @@ export function LootColumns () {
 /** The button that opens a bag and closes it again. */
 export function BagToggle ({bag, open, onToggle}) {
 	const t = useT();
-	return <button type="button" className="btn btn-xs bag__toggle" aria-expanded={open} aria-label={t(open ? "loot.closeBag" : "loot.openBag", {name: bag.name})} onClick={onToggle}>
+	return <button type="button" className="btn btn-xs bag__toggle" aria-expanded={open}
+		aria-label={t(open ? "loot.closeBag" : "loot.openBag", {name: bag.name})} onClick={onToggle}>
 		<span aria-hidden="true">{open ? "▾" : "▸"}</span> {t("loot.bagCount", {n: bag.contents.length})}
 	</button>;
 }

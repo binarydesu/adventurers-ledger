@@ -25,7 +25,8 @@ function SpellProps ({sp, concentrating, onConcentrate, t}) {
 	const empty = <span className="spell-prop spell-prop--none" aria-hidden="true" />;
 	return <span className="spell-props">
 		{isConcentration(sp)
-			? <button type="button" className={`spell-prop spell-prop--c${concentrating ? " on" : ""}`} aria-pressed={concentrating} aria-label={t("sheet.concentrateOn", {name: sp.name})}
+			? <button type="button" className={`spell-prop spell-prop--c${concentrating ? " on" : ""}`} aria-pressed={concentrating}
+				aria-label={t("sheet.concentrateOn", {name: sp.name})}
 				title={t(concentrating ? "sheet.concentrationStop" : "sheet.concentrationStart")} onClick={onConcentrate}>C</button>
 			: empty}
 		{isRitual(sp) ? <span className="spell-prop spell-prop--r" title={t("sheet.ritual")}>R</span> : empty}
@@ -70,7 +71,10 @@ function SpellNumbers ({sp, row, roll, modeOf, mods, t}) {
 	const save = Boolean(sp.savingThrow?.length) && row.differs && row.dc != null;
 	if (!attack && !save) return null;
 	return <span className={`spell-nums${row.differs ? " spell-nums--differs" : ""}`}>
-		{attack ? <button type="button" className="btn btn-xs" aria-label={t("sheet.spellAttackRoll", {name: sp.name})} onClick={e => roll({expression: d20Expr(row.attackDice ?? row.attack), label: `${sp.name} (spell attack)`, kind: "attack", tags: ["spellAttack"], mode: modeOf(e)})}><RollBonus value={row.attackDice ?? row.attack} mods={mods} tags={["spellAttack"]} /></button> : null}
+		{attack ? <button type="button" className="btn btn-xs" aria-label={t("sheet.spellAttackRoll", {name: sp.name})}
+			onClick={e => roll({
+				expression: d20Expr(row.attackDice ?? row.attack), label: `${sp.name} (spell attack)`, kind: "attack", tags: ["spellAttack"], mode: modeOf(e)
+			})}><RollBonus value={row.attackDice ?? row.attack} mods={mods} tags={["spellAttack"]} /></button> : null}
 		{save ? <span className="spell-nums__dc">{t("sheet.dcShort", {dc: row.dc})}</span> : null}
 		{row.differs ? <span className="spell-nums__ability">{row.ability.toUpperCase()}</span> : null}
 	</span>;
@@ -95,14 +99,24 @@ function SpellTable ({groups, block = null, show, concentration, onShow, onConce
 		<colgroup>{columns.map(c => <col key={c.id} className={`spell-col-${c.id}`} />)}</colgroup>
 		<thead><tr>{columns.map(c => <th key={c.id} className={`col-${c.id}`}>{c.label}</th>)}</tr></thead>
 		{groups.map(g => <tbody key={g.level}>
-			<tr className="spell-table__group"><th colSpan={columns.length} scope="rowgroup">{g.level ? spellLevelLabel(g.level) : t("sheet.cantrips")}</th></tr>
+			<tr className="spell-table__group">
+				<th colSpan={columns.length} scope="rowgroup">{g.level ? spellLevelLabel(g.level) : t("sheet.cantrips")}</th>
+			</tr>
 			{g.rows.map(row => {
 				const sp = idx.spells.get(row.key);
 				return <tr key={row.id} data-spell={row.key} className={`spell-table__row${concentration === row.key ? " spell-table__on" : ""}`}>
-					{show.cast ? <td className="col-cast"><button type="button" className="btn btn-xs spell-cast" aria-haspopup="dialog" aria-label={t("cast.title", {spell: sp.name})} onClick={() => onCast(row, block)}>{t("cast.button")}</button></td> : null}
-					<td className="col-name spell-table__name"><div className="spell-cell"><button type="button" className="rd__ref" onClick={() => onShow(sp)}>{sp.name}</button></div><Star kind="spell" id={row.key} name={sp.name} /></td>
+					{show.cast ? <td className="col-cast">
+						<button type="button" className="btn btn-xs spell-cast" aria-haspopup="dialog" aria-label={t("cast.title", {spell: sp.name})}
+							onClick={() => onCast(row, block)}>{t("cast.button")}</button>
+					</td> : null}
+					<td className="col-name spell-table__name">
+						<div className="spell-cell"><button type="button" className="rd__ref" onClick={() => onShow(sp)}>{sp.name}</button></div>
+						<Star kind="spell" id={row.key} name={sp.name} />
+					</td>
 					<td className="col-time"><CastingTime sp={sp} t={t} /></td>
-					<td className="col-props"><SpellProps sp={sp} concentrating={concentration === row.key} onConcentrate={() => onConcentrate(row.key)} t={t} /></td>
+					<td className="col-props">
+						<SpellProps sp={sp} concentrating={concentration === row.key} onConcentrate={() => onConcentrate(row.key)} t={t} />
+					</td>
 					{show.roll ? <td className="col-roll"><SpellNumbers sp={sp} row={row} roll={roll} modeOf={modeOf} mods={mods} t={t} /></td> : null}
 					{show.from ? <td className="col-from">{row.from ? <SpellOrigin row={row} t={t} /> : null}</td> : null}
 					<td className="col-source"><SourceBadge source={sp.source} /></td>
@@ -116,10 +130,19 @@ function SpellTable ({groups, block = null, show, concentration, onShow, onConce
 function MissingSpells ({spells, t}) {
 	if (!spells.length) return null;
 	const blocked = [...new Set(spells.filter(s => s.blocked).map(s => s.source))];
-	return <div className="panel spell-box" data-testid="missing-spells"><div className="panel__head"><h3 className="panel__title">{t("sheet.missingSpells")}</h3></div><div className="panel__body">
-		<p className="small muted">{t("sheet.missingSpellsHint")}{blocked.length ? ` ${t("sheet.missingSpellsBlocked", {sources: blocked.join(", ")})}` : ""}</p>
-		<ul className="list-plain">{spells.map(s => <li key={`${s.key}|${s.from.name}`}><span className="grow"><b>{s.name}</b> <span className="small"><SpellOrigin row={s} t={t} /></span></span><SourceBadge source={s.source} /></li>)}</ul>
-	</div></div>;
+	return <div className="panel spell-box" data-testid="missing-spells">
+		<div className="panel__head"><h3 className="panel__title">{t("sheet.missingSpells")}</h3></div>
+		<div className="panel__body">
+			<p className="small muted">
+				{t("sheet.missingSpellsHint")}
+				{blocked.length ? ` ${t("sheet.missingSpellsBlocked", {sources: blocked.join(", ")})}` : ""}
+			</p>
+			<ul className="list-plain">{spells.map(s => <li key={`${s.key}|${s.from.name}`}>
+				<span className="grow"><b>{s.name}</b> <span className="small"><SpellOrigin row={s} t={t} /></span></span>
+				<SourceBadge source={s.source} />
+			</li>)}</ul>
+		</div>
+	</div>;
 }
 
 /**
@@ -152,8 +175,15 @@ function SpellbookDialog ({book, editHref, onToggle, onClose, t, idx}) {
 		<div className="picker__limits spellbook__head">
 			<p>{t(editable ? "sheet.spellbookSwitches" : "sheet.spellbookHint")}{editHref ? <> <a href={editHref}>{t("sheet.spellbookEdit")}</a></> : null}</p>
 			{book.rule === "one" ? <p className="spellbook__one">{t("sheet.spellbookOne")}</p> : null}
-			{editable && book.rule === "one" && replaced > 1 ? <p className="alert alert-warning spellbook__replaced" role="alert">{t("sheet.spellbookReplaced", {n: replaced})}</p> : null}
-			<p className="small muted"><b className="spellbook__count" role="status">{t("sheet.spellbookCount", {count: book.count, limit: book.limit})}</b>{editable && full ? ` · ${t("sheet.spellbookFull")}` : ""} · {book.fromBook ? t("sheet.spellbookFromBook") : t("sheet.spellbookUpTo", {level: spellLevelLabel(book.maxLevel)})}</p>
+			{editable && book.rule === "one" && replaced > 1
+				? <p className="alert alert-warning spellbook__replaced" role="alert">{t("sheet.spellbookReplaced", {n: replaced})}</p>
+				: null}
+			<p className="small muted">
+				<b className="spellbook__count" role="status">{t("sheet.spellbookCount", {count: book.count, limit: book.limit})}</b>
+				{editable && full
+					? ` · ${t("sheet.spellbookFull")}`
+					: ""} · {book.fromBook ? t("sheet.spellbookFromBook") : t("sheet.spellbookUpTo", {level: spellLevelLabel(book.maxLevel)})}
+			</p>
 		</div>
 		<FilterList rows={rows} columns={spellColumns(t)} filters={filters} initialSort="level" emptyText={rows.length ? undefined : t("sheet.spellbookEmpty")}
 			onShow={r => setPopover(r.entity)}
@@ -202,7 +232,9 @@ export function SpellsTab ({char, sheet, result, setState, update, policy, roll,
 		const passes = rows.filter(r => passesChips(idx.spells.get(r.key), new Set([c]))).length;
 		return chips.has(c) || (passes > 0 && passes < rows.length);
 	});
-	const narrow = groups => (chips.size ? groups.map(g => ({...g, rows: g.rows.filter(r => passesChips(idx.spells.get(r.key), chips))})).filter(g => g.rows.length) : groups);
+	const narrow = groups => (chips.size
+		? groups.map(g => ({...g, rows: g.rows.filter(r => passesChips(idx.spells.get(r.key), chips))})).filter(g => g.rows.length)
+		: groups);
 	const shownBoxes = boxes.map(b => ({...b, groups: narrow(b.groups)}));
 	const shownOther = other ? narrow(other.groups) : [];
 	const nothing = chips.size > 0 && !shownOther.length && !shownBoxes.some(b => b.groups.length);
@@ -215,39 +247,66 @@ export function SpellsTab ({char, sheet, result, setState, update, policy, roll,
 			})}>{t("sheet.concentrationEnd")}</button>
 		</div> : null}
 		{books.length ? <div className="row wrap spellbook-bar">
-			{books.map(b => <button key={b.classKey} type="button" className="btn" aria-haspopup="dialog" title={t("sheet.spellbookHelp")} onClick={() => setOpenBook(b.classKey)}>{t("sheet.spellbookTitle", {cls: b.className})}</button>)}
+			{books.map(b => <button key={b.classKey} type="button" className="btn" aria-haspopup="dialog" title={t("sheet.spellbookHelp")}
+				onClick={() => setOpenBook(b.classKey)}>{t("sheet.spellbookTitle", {cls: b.className})}</button>)}
 		</div> : null}
-		{casting.cast ? <CastDialog key={casting.cast.open} cast={casting.cast} char={char} sheet={sheet} idx={idx} setState={setState} roll={roll} modeOf={modeOf} onClose={casting.close} /> : null}
+		{casting.cast ? <CastDialog key={casting.cast.open} cast={casting.cast} char={char} sheet={sheet} idx={idx} setState={setState} roll={roll}
+			modeOf={modeOf} onClose={casting.close} /> : null}
 		{book ? <SpellbookDialog key={book.classKey} book={book} editHref={editHref} onToggle={update ? key => {
 			const next = togglePrepared(char, idx, book, key, {sourcePolicy: policy});
 			if (next) update(next.char);
 		} : null} onClose={() => setOpenBook(null)} t={t} idx={idx} /> : null}
 		<p className="small muted">{t("sheet.spellLegend")}{table.show.from ? ` ${t("sheet.spellLegendFrom")}` : ""}</p>
-		{sc.points ? <SpellPoints casting={sc} state={st} setState={setState} /> : slotLevels(sc).length ? <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.slots")}</h3></div><div className="panel__body"><ul className="list-plain">
-			{slotLevels(sc).map(level => <li key={level}><span className="grow">{spellLevelLabel(level)}</span><SlotCounter casting={sc} level={level} state={st} setState={setState} /></li>)}
-		</ul></div></div> : null}
-		{sc.pact ? <div className="panel"><div className="panel__body row"><span className="grow">{t("sheet.pactSlots", {level: sc.pact.level})}</span><PactCounter casting={sc} state={st} setState={setState} /></div></div> : null}
+		{sc.points ? <SpellPoints casting={sc} state={st} setState={setState} /> : slotLevels(sc).length ? <div className="panel">
+			<div className="panel__head"><h3 className="panel__title">{t("sheet.slots")}</h3></div>
+			<div className="panel__body"><ul className="list-plain">
+				{slotLevels(sc).map(level => <li key={level}>
+					<span className="grow">{spellLevelLabel(level)}</span>
+					<SlotCounter casting={sc} level={level} state={st} setState={setState} />
+				</li>)}
+			</ul></div>
+		</div> : null}
+		{sc.pact ? <div className="panel">
+			<div className="panel__body row">
+				<span className="grow">{t("sheet.pactSlots", {level: sc.pact.level})}</span>
+				<PactCounter casting={sc} state={st} setState={setState} />
+			</div>
+		</div> : null}
 		{offered.length ? <div className="chips spell-chips" role="group" aria-label={t("sheet.spellChips")}>
-			{offered.map(c => <button key={c} type="button" className={`chip${chips.has(c) ? " on" : ""}`} aria-pressed={chips.has(c)} onClick={() => setChips(before => {
-				const next = new Set(before);
-				if (!next.delete(c)) next.add(c);
-				return next;
-			})}>{t(`sheet.chip.${c}`)}</button>)}
+			{offered.map(c => <button key={c} type="button" className={`chip${chips.has(c) ? " on" : ""}`} aria-pressed={chips.has(c)}
+				onClick={() => setChips(before => {
+					const next = new Set(before);
+					if (!next.delete(c)) next.add(c);
+					return next;
+				})}>{t(`sheet.chip.${c}`)}</button>)}
 			{chips.size ? <button type="button" className="btn btn-xs" onClick={() => setChips(new Set())}>{t("sheet.chip.clear")}</button> : null}
 		</div> : null}
 		{nothing ? <p className="alert alert-info" role="status">{t("sheet.chip.empty")}</p> : null}
 		{shownBoxes.map(({block: b, groups}) => <div key={b.classKey} className="panel spell-box">
 			<div className="panel__head"><h3 className="panel__title">{b.className}</h3>
-				{b.ability ? <span className="small">{t("sheet.spellDc")} <b>{b.dc}</b> · {t("sheet.spellAttack")} <button className="rollable" onClick={e => roll({expression: d20Expr(b.attackDice ?? b.attack), label: `${b.className} spell attack`, kind: "attack", tags: ["spellAttack"], mode: modeOf(e)})}><b><RollBonus value={b.attackDice ?? b.attack} mods={sheet.rollMods} tags={["spellAttack"]} /></b></button> · {b.ability.toUpperCase()}</span> : null}
+				{b.ability ? <span className="small">
+					{t("sheet.spellDc")}{" "}
+					<b>{b.dc}</b> · {t("sheet.spellAttack")}{" "}
+					<button className="rollable"
+						onClick={e => roll({
+							expression: d20Expr(b.attackDice ?? b.attack), label: `${b.className} spell attack`, kind: "attack", tags: ["spellAttack"],
+							mode: modeOf(e)
+						})}><b>
+							<RollBonus value={b.attackDice ?? b.attack} mods={sheet.rollMods} tags={["spellAttack"]} />
+						</b></button> · {b.ability.toUpperCase()}
+				</span> : null}
 			</div>
 			<div className="panel__body">
 				<SpellTable groups={groups} block={b} {...table} />
 				{b.spellbook.length ? <p className="small muted">{t("pool.spellbook", {cls: b.className})}: {b.spellbook.length}</p> : null}
 			</div>
 		</div>)}
-		{shownOther.length ? <div className="panel spell-box"><div className="panel__head"><h3 className="panel__title">{t("sheet.otherSpells")}</h3></div><div className="panel__body">
-			<SpellTable groups={shownOther} {...table} />
-		</div></div> : null}
+		{shownOther.length ? <div className="panel spell-box">
+			<div className="panel__head"><h3 className="panel__title">{t("sheet.otherSpells")}</h3></div>
+			<div className="panel__body">
+				<SpellTable groups={shownOther} {...table} />
+			</div>
+		</div> : null}
 		<MissingSpells spells={sc.missing} t={t} />
 	</div>;
 }

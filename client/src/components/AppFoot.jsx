@@ -7,7 +7,10 @@ const PROJECT = "https://github.com/binarydesu/adventurers-ledger";
 const VERSION = import.meta.env.APP_VERSION;
 const LEGAL = import.meta.env.LEGAL_PAGE;
 /** The names are the ids of the fields in `.github/ISSUE_TEMPLATE`. The user sees them in the form before sending. */
-const form = template => `${PROJECT}/issues/new?${new URLSearchParams({template, version: TEST_PAGE ? `${VERSION}, test page ${TEST_PAGE}` : VERSION, edition: EDITION})}`;
+const form = template => {
+	const version = TEST_PAGE ? `${VERSION}, test page ${TEST_PAGE}` : VERSION;
+	return `${PROJECT}/issues/new?${new URLSearchParams({template, version, edition: EDITION})}`;
+};
 
 export function AppFoot () {
 	const t = useT();

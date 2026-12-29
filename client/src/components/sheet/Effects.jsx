@@ -43,7 +43,9 @@ function EffectDialog ({sheet, effect, onSave, onClose}) {
 	const t = useT();
 	const [name, setName] = useState(effect?.name || "");
 	const [until, setUntil] = useState(effect?.until || "");
-	const [rows, setRows] = useState(() => (effect?.changes || [{target: "attack", value: 1}]).map(c => ({target: c.target, how: c.mode || "bonus", text: c.mode ? "" : c.dice || fmtMod(c.value)})));
+	const [rows, setRows] = useState(() => (effect?.changes || [
+		{target: "attack", value: 1}
+	]).map(c => ({target: c.target, how: c.mode || "bonus", text: c.mode ? "" : c.dice || fmtMod(c.value)})));
 	const setRow = (i, patch) => setRows(rows.map((r, j) => (j === i ? {...r, ...patch} : r)));
 	const canMode = target => isRollTarget(target) && target !== "damage";
 	const changes = rows.map(r => (r.how === "bonus" || !canMode(r.target) ? parseAmount(r.target, r.text) : {target: r.target, mode: r.how}));
@@ -56,26 +58,41 @@ function EffectDialog ({sheet, effect, onSave, onClose}) {
 			e.preventDefault();
 			if (ready) onSave({name: name.trim(), until: until || null, changes});
 		}}>
-			<label className="item-dialog__field"><span>{t("effects.name")}</span><input type="text" maxLength={LIMITS.name} value={name} onChange={e => setName(e.target.value)} /></label>
+			<label className="item-dialog__field">
+				<span>{t("effects.name")}</span>
+				<input type="text" maxLength={LIMITS.name} value={name} onChange={e => setName(e.target.value)} />
+			</label>
 			<fieldset className="effect-dialog__changes"><legend>{t("effects.changes")}</legend>
 				{rows.map((r, i) => <div key={i} className="effect-dialog__row">
-					<select aria-label={t("effects.what", {n: i + 1})} value={r.target} onChange={e => setRow(i, {target: e.target.value, how: canMode(e.target.value) ? r.how : "bonus"})}>
+					<select aria-label={t("effects.what", {n: i + 1})} value={r.target}
+						onChange={e => setRow(i, {target: e.target.value, how: canMode(e.target.value) ? r.how : "bonus"})}>
 						{targetsOf(sheet).some(([, list]) => list.includes(r.target)) ? null : <option value={r.target}>{targetLabel(t, r.target)}</option>}
-						{targetsOf(sheet).map(([label, list]) => <optgroup key={label} label={t(label)}>{list.map(x => <option key={x} value={x}>{targetLabel(t, x)}</option>)}</optgroup>)}
+						{targetsOf(sheet).map(([label, list]) => <optgroup key={label} label={t(label)}>{list.map(x => <option key={x} value={x}>{targetLabel(
+							t, x
+						)}</option>)}</optgroup>)}
 					</select>
-					<select aria-label={t("effects.how", {n: i + 1})} value={r.how} disabled={!canMode(r.target)} onChange={e => setRow(i, {how: e.target.value})}>
+					<select aria-label={t("effects.how", {n: i + 1})} value={r.how} disabled={!canMode(r.target)}
+						onChange={e => setRow(i, {how: e.target.value})}>
 						<option value="bonus">{t("effects.bonus")}</option>
 						<option value="advantage">{t("sheet.rollMode.advantage")}</option>
 						<option value="disadvantage">{t("sheet.rollMode.disadvantage")}</option>
 					</select>
-					{r.how === "bonus" ? <input type="text" maxLength={8} aria-label={t("effects.amount", {n: i + 1})} placeholder={isRollTarget(r.target) ? "+1d4" : "+2"} value={r.text} aria-invalid={!changes[i]} className={r.text && !changes[i] ? "invalid" : ""} onChange={e => setRow(i, {text: e.target.value})} /> : <span />}
-					<button type="button" className="plain-btn" disabled={rows.length < 2} aria-label={t("effects.removeChange", {n: i + 1})} onClick={() => setRows(rows.filter((_, j) => j !== i))}>{"✕"}</button>
+					{r.how === "bonus" ? <input type="text" maxLength={8} aria-label={t("effects.amount", {n: i + 1})}
+						placeholder={isRollTarget(r.target) ? "+1d4" : "+2"} value={r.text} aria-invalid={!changes[i]}
+						className={r.text && !changes[i] ? "invalid" : ""} onChange={e => setRow(i, {text: e.target.value})} /> : <span />}
+					<button type="button" className="plain-btn" disabled={rows.length < 2} aria-label={t("effects.removeChange", {n: i + 1})}
+						onClick={() => setRows(rows.filter((_, j) => j !== i))}>{"✕"}</button>
 				</div>)}
-				<button type="button" className="btn btn-sm" disabled={rows.length >= LIMITS.effectChanges} onClick={() => setRows([...rows, {target: "save", how: "bonus", text: rows[rows.length - 1].text}])}>{`+ ${t("effects.addChange")}`}</button>
+				<button type="button" className="btn btn-sm" disabled={rows.length >= LIMITS.effectChanges}
+					onClick={() => setRows([
+						...rows, {target: "save", how: "bonus", text: rows[rows.length - 1].text}
+					])}>{`+ ${t("effects.addChange")}`}</button>
 				<p className="small muted">{t("effects.amountHelp")}</p>
 			</fieldset>
 			<label className="item-dialog__field"><span>{t("effects.until")}</span>
-				<select value={until} onChange={e => setUntil(e.target.value)}>{["", "short", "long"].map(x => <option key={x} value={x}>{t(`effects.until.${x || "none"}`)}</option>)}</select>
+				<select value={until} onChange={e => setUntil(e.target.value)}>{[
+					"", "short", "long"
+				].map(x => <option key={x} value={x}>{t(`effects.until.${x || "none"}`)}</option>)}</select>
 			</label>
 		</form>
 	</Modal>;
@@ -118,13 +135,19 @@ function ReadyRow ({effect, sheet, active, setState, onDone}) {
 	const [choice, setChoice] = useState(active?.choice || "");
 	const text = effect.choice ? t("effects.oneSkill", {amount: amount(t, effect.changes[0])}) : effectText(t, effect.changes);
 	return <li className="effect-row">
-		<span className="grow"><b>{effect.name}</b> {effect.concentration ? <ConcentrationMark /> : null}<span className="small muted effect-row__text">{text}{effect.long ? ` · ${t("effects.ends.long")}` : ""}</span></span>
+		<span className="grow">
+			<b>{effect.name}</b>{" "}
+			{effect.concentration ? <ConcentrationMark /> : null}
+			<span className="small muted effect-row__text">{text}{effect.long ? ` · ${t("effects.ends.long")}` : ""}</span>
+		</span>
 		{effect.choice && !active ? <EffectChoice sheet={sheet} value={choice} onChange={setChoice} name={effect.name} /> : null}
-		{active ? <button type="button" className="btn btn-sm" aria-label={t("effects.endOf", {name: effect.name})} onClick={() => setState(s => endSpellEffect(s, active.key))}>{t("effects.end")}</button>
-			: <button type="button" className="btn btn-sm" disabled={Boolean(effect.choice) && !choice} aria-label={t("effects.addOf", {name: effect.name})} onClick={() => {
-				setState(s => putSpellEffect(s, effect.key, choice || null));
-				onDone();
-			}}>{t("common.add")}</button>}
+		{active ? <button type="button" className="btn btn-sm" aria-label={t("effects.endOf", {name: effect.name})}
+			onClick={() => setState(s => endSpellEffect(s, active.key))}>{t("effects.end")}</button>
+			: <button type="button" className="btn btn-sm" disabled={Boolean(effect.choice) && !choice} aria-label={t("effects.addOf", {name: effect.name})}
+				onClick={() => {
+					setState(s => putSpellEffect(s, effect.key, choice || null));
+					onDone();
+				}}>{t("common.add")}</button>}
 	</li>;
 }
 
@@ -137,17 +160,26 @@ function EffectPicker ({char, sheet, idx, update, setState, onNew, onEdit, onClo
 	const own = sheet.effects.filter(fits);
 	const ready = offered.filter(e => fits(e) && !ownIsOn(sheet, e.name));
 	return <Modal title={t("effects.addTitle")} onClose={onClose} footer={<>
-		{update ? <button type="button" className="btn" disabled={sheet.effects.length >= LIMITS.effects} onClick={onNew}>{t("effects.newTitle")}</button> : null}
+		{update
+			? <button type="button" className="btn" disabled={sheet.effects.length >= LIMITS.effects} onClick={onNew}>{t("effects.newTitle")}</button>
+			: null}
 		<button type="button" className="btn btn-primary" onClick={onClose}>{t("common.close")}</button>
 	</>}>
 		<div className="effect-picker">
 			<input type="search" placeholder={t("common.search")} aria-label={t("effects.search")} value={q} onChange={e => setQ(e.target.value)} />
 			{own.length ? <><h4 className="section-title">{t("effects.own")}</h4>
 				<ul className="list-plain">{own.map(e => <li key={e.id} className="effect-row">
-					<span className="grow"><b>{e.name}</b><span className="small muted effect-row__text">{[effectText(t, e.changes), ...(e.until ? [t(`effects.ends.${e.until}`)] : [])].join(" · ")}</span></span>
+					<span className="grow">
+						<b>{e.name}</b>
+						<span className="small muted effect-row__text">{[
+							effectText(t, e.changes), ...(e.until ? [t(`effects.ends.${e.until}`)] : [])
+						].join(" · ")}</span>
+					</span>
 					{update ? <>
-						<button type="button" className="plain-btn" aria-haspopup="dialog" aria-label={t("effects.edit", {name: e.name})} title={t("effects.edit", {name: e.name})} onClick={() => onEdit(e)}><Icon name="build" size={15} /></button>
-						<button type="button" className="plain-btn" aria-label={`${t("common.remove")}: ${e.name}`} title={t("common.remove")} onClick={() => update({...char, effects: char.effects.filter(x => x.id !== e.id)})}><Icon name="trash" size={15} /></button>
+						<button type="button" className="plain-btn" aria-haspopup="dialog" aria-label={t("effects.edit", {name: e.name})}
+							title={t("effects.edit", {name: e.name})} onClick={() => onEdit(e)}><Icon name="build" size={15} /></button>
+						<button type="button" className="plain-btn" aria-label={`${t("common.remove")}: ${e.name}`} title={t("common.remove")}
+							onClick={() => update({...char, effects: char.effects.filter(x => x.id !== e.id)})}><Icon name="trash" size={15} /></button>
 					</> : null}
 					<button type="button" className="btn btn-sm" aria-label={t(e.on ? "effects.endOf" : "effects.addOf", {name: e.name})} onClick={() => {
 						toggleOwn(setState, e);
@@ -156,7 +188,8 @@ function EffectPicker ({char, sheet, idx, update, setState, onNew, onEdit, onClo
 				</li>)}</ul></> : null}
 			{ready.length ? <><h4 className="section-title">{t("effects.spells")}</h4>
 				<p className="small muted">{t("effects.spellsHelp")}</p>
-				<ul className="list-plain">{ready.map(e => <ReadyRow key={e.key} effect={e} sheet={sheet} active={sheet.spellEffects.find(x => x.name === e.name)} setState={setState} onDone={onClose} />)}</ul></> : null}
+				<ul className="list-plain">{ready.map(e => <ReadyRow key={e.key} effect={e} sheet={sheet}
+					active={sheet.spellEffects.find(x => x.name === e.name)} setState={setState} onDone={onClose} />)}</ul></> : null}
 			{own.length || ready.length ? null : <p className="small muted">{t(q ? "effects.noMatch" : "effects.none")}</p>}
 		</div>
 	</Modal>;
@@ -188,7 +221,8 @@ export function EffectDialogs ({char, sheet, idx, update, setState, onClose}) {
 		onClose();
 	};
 	return form ? <EffectDialog sheet={sheet} effect={form.effect} onSave={save} onClose={onClose} />
-		: <EffectPicker char={char} sheet={sheet} idx={idx} update={update} setState={setState} onNew={() => setForm({})} onEdit={effect => setForm({effect})} onClose={onClose} />;
+		: <EffectPicker char={char} sheet={sheet} idx={idx} update={update} setState={setState} onNew={() => setForm({})} onEdit={effect => setForm({effect})}
+			onClose={onClose} />;
 }
 
 /** The button "Put it on me" after a cast. It shows only for a spell of the list that helps. */
@@ -197,10 +231,13 @@ export function PutOnMe ({spellKey, name, sheet, setState}) {
 	const [choice, setChoice] = useState("");
 	const row = spellEffect(spellKey);
 	if (!row || row.harmful || ownIsOn(sheet, name)) return null;
-	if (sheet.spellEffects.some(e => e.name === name)) return <p role="status" data-testid="on-me">{t("effects.onMe", {name, change: effectText(t, sheet.spellEffects.find(e => e.name === name).changes)})}</p>;
+	if (sheet.spellEffects.some(e => e.name === name)) return <p role="status" data-testid="on-me">{t("effects.onMe", {
+		name, change: effectText(t, sheet.spellEffects.find(e => e.name === name).changes)
+	})}</p>;
 	return <div className="row put-on-me">
 		{row.choice ? <EffectChoice sheet={sheet} value={choice} onChange={setChoice} name={name} /> : null}
-		<button type="button" className="btn" disabled={Boolean(row.choice) && !choice} onClick={() => setState(s => putSpellEffect(s, spellKey, choice || null))}>{t("effects.putOnMe")}</button>
+		<button type="button" className="btn" disabled={Boolean(row.choice) && !choice}
+			onClick={() => setState(s => putSpellEffect(s, spellKey, choice || null))}>{t("effects.putOnMe")}</button>
 		<span className="small muted">{row.choice ? t("effects.oneSkill", {amount: amount(t, row.changes[0])}) : effectText(t, row.changes)}</span>
 	</div>;
 }

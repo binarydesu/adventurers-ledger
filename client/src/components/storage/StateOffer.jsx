@@ -42,7 +42,11 @@ export function StateOffer ({onTaken}) {
 			<p>{t("state.text")}</p>
 			<div className="state-offer__lists">{lists.map(key => <div key={key}>
 				<b>{t(`state.list.${key}`)}</b>
-				<ul>{offer[key].map(x => <li key={x.id}>{t(x.here ? "state.newer" : "state.new", {name: x.name || t("common.unnamed"), time: showTime(x.updatedAt), here: x.here && showTime(x.here)})}</li>)}</ul>
+				<ul>{offer[key].map(x => <li key={x.id}>
+					{t(x.here ? "state.newer" : "state.new", {
+						name: x.name || t("common.unnamed"), time: showTime(x.updatedAt), here: x.here && showTime(x.here)
+					})}
+				</li>)}</ul>
 			</div>)}</div>
 			{offer.pictures || !offer.characters.length ? null : <p>{t("state.noPictures")}</p>}
 		</> : null}

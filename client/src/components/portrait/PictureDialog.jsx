@@ -50,8 +50,12 @@ export function PictureDialog ({id, char, classes, species, onChange, onClose}) 
 	const [kind, setKind] = useState(() => pictureKind(char));
 	const [portrait, setPortrait] = useState(char.portrait || null);
 	const who = {id, name: char.name, classes, species};
-	const avatar = useParts(char.avatar, chosen => avatarFor({...who, avatar: chosen}), (parts, locked, seed) => shuffleAvatar(parts, locked, {seed, classes, species}));
-	const crest = useParts(char.crest, chosen => crestFor({...who, crest: chosen}), (parts, locked, seed) => shuffleCrest(parts, locked, {seed, classes, species}));
+	const avatar = useParts(char.avatar, chosen => avatarFor({
+		...who, avatar: chosen
+	}), (parts, locked, seed) => shuffleAvatar(parts, locked, {seed, classes, species}));
+	const crest = useParts(char.crest, chosen => crestFor({
+		...who, crest: chosen
+	}), (parts, locked, seed) => shuffleCrest(parts, locked, {seed, classes, species}));
 	const save = () => {
 		const next = {picture: kind, avatar: avatar.chosen, crest: crest.chosen, portrait};
 		onChange(Object.fromEntries(Object.entries(next).filter(([field, value]) => value !== (char[field] ?? null))));
@@ -62,9 +66,12 @@ export function PictureDialog ({id, char, classes, species, onChange, onClose}) 
 		<button type="button" className="btn btn-primary" disabled={kind === "portrait" && !portrait} onClick={save}>{t("picture.save")}</button>
 	</>}>
 		<div className="picture-kinds" role="group" aria-label={t("picture.kinds")}>
-			{PICTURES.map(k => <button key={k} type="button" className={`btn${kind === k ? " active" : ""}`} aria-pressed={kind === k} onClick={() => setKind(k)}>{t(`picture.kind.${k}`)}</button>)}
+			{PICTURES.map(k => <button key={k} type="button" className={`btn${kind === k ? " active" : ""}`} aria-pressed={kind === k}
+				onClick={() => setKind(k)}>{t(`picture.kind.${k}`)}</button>)}
 		</div>
-		{kind === "avatar" ? <AvatarEditor edit={avatar} /> : kind === "crest" ? <CrestEditor edit={crest} /> : <UploadEditor portrait={portrait} onChange={setPortrait} />}
+		{kind === "avatar" ? <AvatarEditor edit={avatar} /> : null}
+		{kind === "crest" ? <CrestEditor edit={crest} /> : null}
+		{kind !== "avatar" && kind !== "crest" ? <UploadEditor portrait={portrait} onChange={setPortrait} /> : null}
 	</Modal>;
 }
 
@@ -78,7 +85,8 @@ function EditorView ({edit, big, small, rollLabel}) {
 			{edit.chosen ? <button type="button" className="btn btn-sm" onClick={edit.reset}>{t("picture.automatic")}</button> : null}
 		</div>
 		{edit.ideas.length ? <div className="crest-edit__ideas" role="group" aria-label={t("crest.ideas")}>
-			{edit.ideas.map((idea, i) => <button key={i} type="button" className="plain-btn" aria-label={t("crest.idea", {n: i + 1})} onClick={() => edit.setChosen(idea)}>{small(idea)}</button>)}
+			{edit.ideas.map((idea, i) => <button key={i} type="button" className="plain-btn" aria-label={t("crest.idea", {n: i + 1})}
+				onClick={() => edit.setChosen(idea)}>{small(idea)}</button>)}
 		</div> : <p className="small muted crest-edit__help">{t("crest.help")}</p>}
 	</div>;
 }
@@ -86,12 +94,14 @@ function EditorView ({edit, big, small, rollLabel}) {
 function LockButton ({edit, part, name}) {
 	const t = useT();
 	const on = edit.locked.has(part);
-	return <button type="button" className={`btn btn-sm crest-part__lock${on ? " active" : ""}`} aria-pressed={on} aria-label={t("crest.keep", {part: name})} title={t("crest.keep", {part: name})} onClick={() => edit.toggleLock(part)}><Icon name={on ? "lock" : "unlock"} size={15} /></button>;
+	return <button type="button" className={`btn btn-sm crest-part__lock${on ? " active" : ""}`} aria-pressed={on} aria-label={t("crest.keep", {part: name})}
+		title={t("crest.keep", {part: name})} onClick={() => edit.toggleLock(part)}><Icon name={on ? "lock" : "unlock"} size={15} /></button>;
 }
 
 function Swatches ({edit, part, name, colors, labelOf}) {
 	return <span className="crest-part__colors" role="group" aria-label={name}>
-		{Object.entries(colors).map(([v, color]) => <button key={v} type="button" className="crest-swatch" style={{background: color}} aria-pressed={edit.parts[part] === v} aria-label={labelOf(v)} title={labelOf(v)} onClick={() => edit.change(part, v)} />)}
+		{Object.entries(colors).map(([v, color]) => <button key={v} type="button" className="crest-swatch" style={{background: color}}
+			aria-pressed={edit.parts[part] === v} aria-label={labelOf(v)} title={labelOf(v)} onClick={() => edit.change(part, v)} />)}
 	</span>;
 }
 
@@ -103,10 +113,12 @@ function AvatarEditor ({edit}) {
 	const shown = useDeferredValue(edit.parts);
 	const hidden = hiddenParts(edit.parts);
 	return <div className="crest-edit avatar-edit">
-		<EditorView edit={edit} rollLabel={t("avatar.shuffle")} big={<AvatarPicture parts={edit.parts} className="crest-edit__big" label={t("avatar.label")} />} small={idea => <AvatarPicture parts={idea} />} />
+		<EditorView edit={edit} rollLabel={t("avatar.shuffle")}
+			big={<AvatarPicture parts={edit.parts} className="crest-edit__big" label={t("avatar.label")} />} small={idea => <AvatarPicture parts={idea} />} />
 		<div className="crest-edit__parts">
 			<div className="avatar-groups" role="group" aria-label={t("avatar.groups")}>
-				{Object.keys(AVATAR_GROUPS).map(g => <button key={g} type="button" className={`btn btn-sm${g === group ? " active" : ""}`} aria-pressed={g === group} onClick={() => setGroup(g)}>{t(`avatar.group.${g}`)}</button>)}
+				{Object.keys(AVATAR_GROUPS).map(g => <button key={g} type="button" className={`btn btn-sm${g === group ? " active" : ""}`}
+					aria-pressed={g === group} onClick={() => setGroup(g)}>{t(`avatar.group.${g}`)}</button>)}
 			</div>
 			{AVATAR_GROUPS[group].filter(part => !hidden.has(part)).map(part => {
 				const name = t(`avatar.part.${part}`);
@@ -114,7 +126,11 @@ function AvatarEditor ({edit}) {
 				return <div key={part} className="avatar-part" data-part={part}>
 					<div className="avatar-part__head"><span className="crest-part__name">{name}</span><LockButton edit={edit} part={part} name={name} /></div>
 					{isColor ? <Swatches edit={edit} part={part} name={name} colors={AVATAR_PALETTE[part]} labelOf={v => t(`avatar.color.${v}`)} />
-						: <div className={`avatar-tiles avatar-tiles--${part}`} role="group" aria-label={name}>{AVATAR_PARTS[part].map(v => <button key={v} type="button" className="avatar-tile" aria-pressed={edit.parts[part] === v} onClick={() => edit.change(part, v)}><AvatarPart parts={{...shown, [part]: v}} part={part} /><span className="avatar-tile__name">{t(`avatar.${part}.${v}`)}</span></button>)}</div>}
+						: <div className={`avatar-tiles avatar-tiles--${part}`} role="group" aria-label={name}>{AVATAR_PARTS[part].map(v => <button key={v}
+							type="button" className="avatar-tile" aria-pressed={edit.parts[part] === v} onClick={() => edit.change(part, v)}>
+							<AvatarPart parts={{...shown, [part]: v}} part={part} />
+							<span className="avatar-tile__name">{t(`avatar.${part}.${v}`)}</span>
+						</button>)}</div>}
 				</div>;
 			})}
 		</div>
@@ -130,16 +146,23 @@ function CrestEditor ({edit}) {
 		edit.change(part, list[(list.indexOf(parts[part]) + by + list.length) % list.length]);
 	};
 	return <div className="crest-edit">
-		<EditorView edit={edit} rollLabel={t("crest.shuffle")} big={<CrestPicture parts={parts} className="crest-edit__big" label={t("crest.label", {field: value("field", parts.field), figure: value("figure", parts.figure)})} />} small={idea => <CrestPicture parts={{...idea, letter: parts.letter}} />} />
+		<EditorView edit={edit} rollLabel={t("crest.shuffle")}
+			big={<CrestPicture parts={parts} className="crest-edit__big"
+				label={t("crest.label", {field: value("field", parts.field), figure: value("figure", parts.figure)})} />}
+			small={idea => <CrestPicture parts={{...idea, letter: parts.letter}} />} />
 		<div className="crest-edit__parts">
 			{PART_NAMES.map(part => {
 				const name = t(`crest.part.${part}`);
 				return <div key={part} className="crest-part" data-part={part}>
 					<span className="crest-part__name">{name}</span>
-					{CREST_COLORS.has(part) ? <Swatches edit={edit} part={part} name={name} colors={Object.fromEntries(CREST_PARTS[part].map(v => [v, TINCTURES[v]]))} labelOf={v => value(part, v)} />
+					{CREST_COLORS.has(part) ? <Swatches edit={edit} part={part} name={name}
+						colors={Object.fromEntries(CREST_PARTS[part].map(v => [v, TINCTURES[v]]))} labelOf={v => value(part, v)} />
 						: <span className="crest-part__steps">
-							<button type="button" className="btn btn-sm" aria-label={t("crest.previous", {part: name})} onClick={() => step(part, -1)}>{"‹"}</button>
-							<select value={parts[part]} aria-label={name} onChange={e => edit.change(part, e.target.value)}>{CREST_PARTS[part].map(v => <option key={v} value={v}>{value(part, v)}</option>)}</select>
+							<button type="button" className="btn btn-sm" aria-label={t("crest.previous", {part: name})}
+								onClick={() => step(part, -1)}>{"‹"}</button>
+							<select value={parts[part]} aria-label={name} onChange={e => edit.change(part, e.target.value)}>
+							{CREST_PARTS[part].map(v => <option key={v} value={v}>{value(part, v)}</option>)}
+							</select>
 							<button type="button" className="btn btn-sm" aria-label={t("crest.next", {part: name})} onClick={() => step(part, 1)}>{"›"}</button>
 						</span>}
 					<LockButton edit={edit} part={part} name={name} />
@@ -169,9 +192,14 @@ function UploadEditor ({portrait, onChange}) {
 		setBusy(false);
 	};
 	return <div className="picture-upload">
-		{portrait ? <img className="picture-upload__view" src={portrait} alt={t("picture.kind.portrait")} /> : <p className="muted">{t("picture.uploadHint")}</p>}
+		{portrait
+			? <img className="picture-upload__view" src={portrait} alt={t("picture.kind.portrait")} />
+			: <p className="muted">{t("picture.uploadHint")}</p>}
 		<div className="row">
-			<button type="button" className={`btn${portrait ? "" : " btn-primary"}`} disabled={busy} onClick={() => input.current?.click()}><Icon name="upload" size={16} /> {busy ? "…" : t(portrait ? "details.portraitReplace" : "details.portraitUpload")}</button>
+			<button type="button" className={`btn${portrait ? "" : " btn-primary"}`} disabled={busy} onClick={() => input.current?.click()}>
+				<Icon name="upload" size={16} />{" "}
+				{busy ? "…" : t(portrait ? "details.portraitReplace" : "details.portraitUpload")}
+			</button>
 			{portrait ? <button type="button" className="btn" onClick={() => onChange(null)}>{t("details.portraitRemove")}</button> : null}
 		</div>
 		<input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={upload} />

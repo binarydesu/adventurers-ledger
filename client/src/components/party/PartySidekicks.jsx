@@ -11,7 +11,9 @@ import {Bonus, Icon, Modal} from "../ui.jsx";
 /** The players of a party: [{id, name}]. One with two characters is one player. The DM can have a character and is none. */
 function playersOf ({members, dmId}) {
 	const names = new Map();
-	for (const m of members) if (m.userId !== dmId) names.set(m.userId, {id: m.userId, name: m.player, characters: [...(names.get(m.userId)?.characters || []), m.name]});
+	for (const m of members) if (m.userId !== dmId) names.set(m.userId, {
+		id: m.userId, name: m.player, characters: [...(names.get(m.userId)?.characters || []), m.name]
+	});
 	return [...names.values()].map(p => ({id: p.id, name: `${p.name} (${p.characters.join(", ")})`}));
 }
 
@@ -27,11 +29,14 @@ function Row ({card, isDm, players, closed, sidekicks, onOpen}) {
 		</div>
 		<div className="crew-hp">
 			{hpMax == null ? <span className="small muted">{t("side.noHp")}</span> : <>
-				<span className="crew-hp__field"><HpField value={hp} who={name} label={t("init.hpField", {name})} title={t("init.hpHint")} disabled={closed} onApply={op => {
-					if (!["damage", "heal", "set"].includes(op.kind) || op.n > 9999) return false;
-					sidekicks.changeHp(id, op);
-					return true;
-				}} /> <span className="small muted">/ {hpMax}</span></span>
+				<span className="crew-hp__field">
+					<HpField value={hp} who={name} label={t("init.hpField", {name})} title={t("init.hpHint")} disabled={closed} onApply={op => {
+						if (!["damage", "heal", "set"].includes(op.kind) || op.n > 9999) return false;
+						sidekicks.changeHp(id, op);
+						return true;
+					}} />{" "}
+					<span className="small muted">/ {hpMax}</span>
+				</span>
 				<HpBar cur={hp} max={hpMax} />
 			</>}
 		</div>
@@ -39,11 +44,14 @@ function Row ({card, isDm, players, closed, sidekicks, onOpen}) {
 			<div title={t("party.stat.ac")}><dt>{t("party.short.ac")}</dt><dd>{card.ac ?? "–"}</dd></div>
 			<div title={t("party.stat.initiative")}><dt>{t("party.short.initiative")}</dt><dd><Bonus value={card.init} /></dd></div>
 		</dl>
-		<div className="crew-more small">{isDm ? <label className="crew-share">{t("side.sharedWith")} <select aria-label={t("side.sharedWithOf", {name})} value={card.sharedWith || ""} onChange={e => sidekicks.share(id, e.target.value || null)}>
-			<option value="">{t("side.nobody")}</option>
-			<option value={EVERYBODY}>{t("side.allPlayers")}</option>
-			{players.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-		</select></label> : null}</div>
+		<div className="crew-more small">{isDm ? <label className="crew-share">
+			{t("side.sharedWith")}{" "}
+			<select aria-label={t("side.sharedWithOf", {name})} value={card.sharedWith || ""} onChange={e => sidekicks.share(id, e.target.value || null)}>
+				<option value="">{t("side.nobody")}</option>
+				<option value={EVERYBODY}>{t("side.allPlayers")}</option>
+				{players.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+			</select>
+		</label> : null}</div>
 	</article>;
 }
 
@@ -59,7 +67,8 @@ export function PartySidekicks ({party, sidekicks, closed = false}) {
 	const shown = list.find(x => x.id === open);
 	return <section aria-label={t("side.list")}>
 		<h3 className="section-title">{t("side.list")}</h3>
-		<div className="crew crew--sidekicks">{list.map(card => <Row key={card.id} card={card} isDm={isDm} players={players} closed={closed} sidekicks={sidekicks} onOpen={() => setOpen(card.id)} />)}</div>
+		<div className="crew crew--sidekicks">{list.map(card => <Row key={card.id} card={card} isDm={isDm} players={players} closed={closed}
+			sidekicks={sidekicks} onOpen={() => setOpen(card.id)} />)}</div>
 		{isDm ? <p className="small muted">{t("side.shareHint")}</p> : null}
 		{shown && isDm ? <MonsterModal npcId={shown.id} name={shown.name} forDm onClose={() => setOpen(null)} /> : null}
 		{shown && !isDm ? <Modal title={shown.name} onClose={() => setOpen(null)} wide><MonsterView stat={shown.stat} t={t} /></Modal> : null}
