@@ -41,7 +41,11 @@ export function registerBackupApi (router, deps) {
 		const includePasswords = ctx.url.searchParams.get("passwords") === "1";
 		const {buffer, counts} = await backup.create({includePasswords});
 		const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*$/, "").replace("T", "-");
-		console.log(`[audit] backup downloaded by "${admin.username}" (${counts.users} users, ${counts.characters} characters, ${counts.parties} parties, ${counts.homebrew} homebrew, ${counts.npcs} NPCs, ${counts.rollTables} roll tables, password hashes ${includePasswords ? "included" : "excluded"})`);
+		const content = [
+			`${counts.users} users`, `${counts.characters} characters`, `${counts.parties} parties`, `${counts.homebrew} homebrew`,
+			`${counts.npcs} NPCs`, `${counts.rollTables} roll tables`, `password hashes ${includePasswords ? "included" : "excluded"}`,
+		];
+		console.log(`[audit] backup downloaded by "${admin.username}" (${content.join(", ")})`);
 		ctx.res.writeHead(200, {
 			"Content-Type": "application/gzip",
 			"Content-Disposition": `attachment; filename="ledger-backup-${stamp}.json.gz"`,
@@ -57,7 +61,9 @@ export function registerBackupApi (router, deps) {
 		const buffer = await readBinary(ctx.req, backup.limits.uploadBytes);
 		try {
 			const {summary, planDigest} = await backup.plan(buffer);
-			console.log(`[audit] restore previewed by "${admin.username}" (${summary.characters.inBundle} characters, ${summary.users.added.length} new accounts, ${summary.conflicts.length} conflicts)`);
+			const {characters, users, conflicts} = summary;
+			console.log(`[audit] restore previewed by "${admin.username}" (${characters.inBundle} characters, `
+				+ `${users.added.length} new accounts, ${conflicts.length} conflicts)`);
 			sendJson(ctx.res, 200, {summary, confirm: planDigest});
 		} catch (e) {
 			if (e instanceof HttpError) console.log(`[audit] restore preview refused for "${admin.username}": ${e.code}`);
@@ -73,7 +79,10 @@ export function registerBackupApi (router, deps) {
 		const buffer = await readBinary(ctx.req, backup.limits.uploadBytes);
 		try {
 			const {summary, preRestore} = await backup.apply(buffer, confirm);
-			console.log(`[audit] restore applied by "${admin.username}" (${summary.characters.added} characters added, ${summary.characters.overwritten.length} replaced, ${summary.users.added.length} accounts added, ${summary.newAdmins.length} of them admins, pre-restore backup ${preRestore})`);
+			const {characters, users, newAdmins} = summary;
+			console.log(`[audit] restore applied by "${admin.username}" (${characters.added} characters added, `
+				+ `${characters.overwritten.length} replaced, ${users.added.length} accounts added, ${newAdmins.length} of them admins, `
+				+ `pre-restore backup ${preRestore})`);
 			sendJson(ctx.res, 200, {ok: true, summary, preRestore});
 		} catch (e) {
 			if (e instanceof HttpError) console.log(`[audit] restore refused for "${admin.username}": ${e.code}`);

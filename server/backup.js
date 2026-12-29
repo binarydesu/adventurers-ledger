@@ -1,41 +1,23 @@
 // Backup and restore of the server data (admin only). Pure logic: the routes are in backup-api.js.
 //
-// A backup is one gzip-compressed JSON bundle. The bundle holds accounts, characters, parties,
-// homebrew, the NPCs and the roll tables of the DMs and the content policy. It never holds sessions, caches, the data source settings,
-// the registration code, invite codes or the setup token. Password hashes are optional.
+// A backup is one gzip-compressed JSON bundle (backup-file.js). The bundle holds accounts, characters, parties, homebrew,
+// the NPCs and the roll tables of the DMs and the content policy. It never holds sessions, caches, the data source
+// settings, the registration code, invite codes or the setup token. Password hashes are optional.
 // See docs/server/SECURITY.md ("Backup and restore") for the reasons.
 //
-// A restore has two steps. `plan` validates the bundle and describes what would change. It writes
+// A restore has two steps. `plan` validates the bundle and describes what would change (restore-plan.js). It writes
 // nothing. `apply` runs the same plan again, checks that the admin confirmed exactly this plan,
-// saves a pre-restore backup, and then writes all changes or none.
+// saves a pre-restore backup, and then writes all changes or none (restore-write.js).
 
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import path from "node:path";
-import crypto from "node:crypto";
-import zlib from "node:zlib";
-import {promisify} from "node:util";
-import {HttpError, jsonNestingDepth, sha256} from "./http.js";
-import {isId, atomicWrite} from "./store.js";
-import {readInitiative} from "./initiative-state.js";
-import {bad, date, dmDocs, int, inviteCode, isObj, partyContent, partyRules, str} from "./backup-party.js";
-import {USERNAME_RE, PASSHASH_RE} from "./auth.js";
-import {DataError} from "./data/sanitize.js";
-import {OfficialSourceError} from "./datasvc.js";
-import {validateCharacter, validateSummary, ValidationError} from "../shared/character.js";
-import {POLICY_KINDS, SOURCE_ID_RE} from "../shared/engine/sources.js";
-import {turnWithout} from "../shared/initiative.js";
-import {ROLL_TEXT_MAX} from "../shared/roll-table.js";
+import {HttpError} from "./http.js";
+import {atomicWrite} from "./store.js";
+import {openBackup, packBackup} from "./backup-file.js";
+import {planRestore, withoutTimes} from "./restore-plan.js";
+import {writeRestore} from "./restore-write.js";
 import {DM_DOCS} from "../shared/dm-docs.js";
-import {EVERYBODY} from "../shared/npc/sidekick-share.js";
-import {readRollResult} from "../shared/dice.js";
-import {endShares, followNpc, sidekicksIn, travels} from "./sidekicks.js";
-
-const gzip = promisify(zlib.gzip);
-const gunzip = promisify(zlib.gunzip);
-
-export const BACKUP_FORMAT = "adventurers-ledger-backup";
-export const BACKUP_VERSION = 1;
 
 export const BACKUP_LIMITS = Object.freeze({
 	uploadBytes: 64 * 1024 * 1024,
@@ -55,33 +37,29 @@ export const BACKUP_LIMITS = Object.freeze({
 	keepPreRestore: 10,
 });
 
-const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
-const TOP_KEYS = new Set(["format", "version", "createdAt", "appVersion", "passwordHashes", "counts", "sha256", "data"]);
-const DATA_KEYS = new Set(["users", "characters", "parties", "homebrew", "settings", ...DM_DOCS.map(kind => kind.key)]);
-const ROLL_KINDS = new Set(["attack", "damage", "check", "save", "initiative", "other"]);
-const SHA_RE = /^[0-9a-f]{64}$/;
-
-
 function appVersion () {
 	try {
-		return String(JSON.parse(fsSync.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version || "unknown").slice(0, 40);
+		const {version} = JSON.parse(fsSync.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+		return String(version || "unknown").slice(0, 40);
 	} catch {
 		return "unknown";
 	}
 }
 
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-/**
- * A character without the times of its last changes (shared/character-fields.js). A bundle does not have them: a
- * restored value is not a change that a player made.
- */
-const withoutTimes = ({times: _omit, ...doc}) => doc;
-const charSame = (a, b) => same(withoutTimes(a), withoutTimes(b));
-const withoutVersion = ({version: _omit, ...part}) => part;
-/** A part of a party from a file, with a version above the one of here. The same content stays as it is here. */
-const afterLocal = (part, local) => (same(withoutVersion(part), withoutVersion(local)) ? local : {...part, version: Math.max(part.version || 0, local.version || 0) + 1});
-/** Two homebrew documents are the same when only the build flag "verified" and the shape of "disabled" differ. */
-const brewSame = (a, b) => same({...a, verified: false, disabled: Boolean(a.disabled)}, {...b, verified: false, disabled: Boolean(b.disabled)});
+const byId = (a, b) => Number(a.id > b.id) - Number(a.id < b.id);
+
+/** An account as the file has it. */
+function userOf (u, includePasswords) {
+	const user = {
+		id: u.id,
+		username: u.username,
+		role: u.role === "admin" ? "admin" : "user",
+		createdAt: u.createdAt,
+		disabled: Boolean(u.disabled),
+		mustChangePassword: Boolean(u.mustChangePassword),
+	};
+	return includePasswords && u.passHash ? {...user, passHash: u.passHash} : user;
+}
 
 export class BackupService {
 	constructor ({cfg, store, auth, data, live = null, log = console.log}) {
@@ -105,96 +83,26 @@ export class BackupService {
 	/** Log a warning at start-up when an earlier restore did not finish. */
 	async checkInterrupted () {
 		try {
-			const m = JSON.parse(await fs.readFile(this.marker, "utf8"));
-			this.log(`[backup] WARNING: a restore from ${m.startedAt} did not finish. The server data can be incomplete. The pre-restore backup is pre-restore/${m.preRestore}. Restore it in the admin page, then delete ${path.basename(this.marker)}.`);
+			const {startedAt, preRestore} = JSON.parse(await fs.readFile(this.marker, "utf8"));
+			this.log(`[backup] WARNING: a restore from ${startedAt} did not finish. The server data can be incomplete. `
+				+ `The pre-restore backup is pre-restore/${preRestore}. Restore it in the admin page, then delete ${path.basename(this.marker)}.`);
 		} catch { /* no marker: nothing to report */ }
 	}
 
-	// ---------------------------------------------------------------------------------------
-	// Create
-
 	/** Build the bundle. Returns {buffer, counts}. */
 	async create ({includePasswords = false} = {}) {
-		const users = this.auth.users.map(u => {
-			const o = {id: u.id, username: u.username, role: u.role === "admin" ? "admin" : "user", createdAt: u.createdAt, disabled: Boolean(u.disabled), mustChangePassword: Boolean(u.mustChangePassword)};
-			if (includePasswords && u.passHash) o.passHash = u.passHash;
-			return o;
-		});
-		const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+		const {store} = this;
 		const data = {
-			users: users.sort(byId),
-			characters: this.store.characters.all().map(withoutTimes).sort(byId),
+			users: this.auth.users.map(u => userOf(u, includePasswords)).sort(byId),
+			characters: store.characters.all().map(withoutTimes).sort(byId),
 			// Invite codes stay out: whoever holds the file could join the parties.
-			parties: this.store.parties.all().map(p => {
-				const {inviteCode: _omit, ...rest} = p;
-				return rest;
-			}).sort(byId),
-			homebrew: this.store.homebrew.all().sort(byId),
-			settings: {contentPolicy: this.store.settings.data.contentPolicy || null},
+			parties: store.parties.all().map(({inviteCode: _omit, ...party}) => party).sort(byId),
+			homebrew: store.homebrew.all().sort(byId),
+			settings: {contentPolicy: store.settings.data.contentPolicy || null},
 		};
 		// Without such documents, the bundle has the form that an older server can read.
-		for (const {key} of DM_DOCS) if (this.store[key].docs.size) data[key] = this.store[key].all().sort(byId);
-		const dataJson = JSON.stringify(data);
-		const counts = {users: data.users.length, characters: data.characters.length, parties: data.parties.length, homebrew: data.homebrew.length, ...Object.fromEntries(DM_DOCS.map(({key}) => [key, data[key]?.length || 0]))};
-		const bundle = {
-			format: BACKUP_FORMAT,
-			version: BACKUP_VERSION,
-			createdAt: new Date().toISOString(),
-			appVersion: this.version,
-			passwordHashes: Boolean(includePasswords),
-			counts,
-			sha256: sha256(dataJson),
-			data: null,
-		};
-		// Build the text by hand: the data text is already serialized, and the checksum covers exactly it.
-		const head = JSON.stringify(bundle).replace(/"data":null\}$/, "");
-		const buffer = await gzip(Buffer.from(`${head}"data":${dataJson}}`, "utf8"), {level: 6});
-		return {buffer, counts};
-	}
-
-	// ---------------------------------------------------------------------------------------
-	// Read and validate
-
-	async open (buffer) {
-		const lim = this.limits;
-		if (!Buffer.isBuffer(buffer) || buffer.length < 20 || buffer[0] !== 0x1f || buffer[1] !== 0x8b) throw bad("The file is not a backup (gzip expected)");
-		let raw;
-		try {
-			raw = await gunzip(buffer, {maxOutputLength: lim.unpackedBytes});
-		} catch (e) {
-			if (e?.code === "ERR_BUFFER_TOO_LARGE") throw new HttpError(413, "too_large", "The backup is too large after unpacking");
-			throw bad("The file is damaged (gzip failed)");
-		}
-		const text = raw.toString("utf8");
-		if (jsonNestingDepth(text) > lim.nesting) throw bad("The backup is nested too deeply");
-		let forbidden = false;
-		let b;
-		try {
-			b = JSON.parse(text, (k, v) => {
-				if (FORBIDDEN_KEYS.has(k)) forbidden = true;
-				return v;
-			});
-		} catch {
-			throw bad("The file is damaged (JSON failed)");
-		}
-		if (forbidden) throw bad("The backup contains forbidden keys");
-		if (!isObj(b) || b.format !== BACKUP_FORMAT) throw bad("The file is not an Adventurer's Ledger backup");
-		if (b.version !== BACKUP_VERSION) throw bad(`Unsupported backup version ${typeof b.version === "number" ? b.version : "?"}. This server reads version ${BACKUP_VERSION}.`);
-		for (const k of Object.keys(b)) if (!TOP_KEYS.has(k)) throw bad(`Unknown field "${k}" in the backup`);
-		if (!isObj(b.data)) throw bad("The backup has no data");
-		for (const k of Object.keys(b.data)) if (!DATA_KEYS.has(k)) throw bad(`Unknown collection "${k}" in the backup`);
-		for (const [k, max] of [["users", lim.users], ["characters", lim.characters], ["parties", lim.parties], ["homebrew", lim.homebrew]]) {
-			if (!Array.isArray(b.data[k])) throw bad(`The backup has no list of ${k}`);
-			if (b.data[k].length > max) throw bad(`Too many ${k} in the backup (maximum ${max})`);
-		}
-		if (typeof b.sha256 !== "string" || !SHA_RE.test(b.sha256) || b.sha256 !== sha256(JSON.stringify(b.data))) throw bad("The checksum does not match: the backup is damaged or was changed");
-		return {
-			createdAt: date(b.createdAt, "createdAt"),
-			appVersion: str(b.appVersion, 40, "appVersion") || "unknown",
-			passwordHashes: b.passwordHashes === true,
-			digest: b.sha256,
-			data: b.data,
-		};
+		for (const {key} of DM_DOCS) if (store[key].docs.size) data[key] = store[key].all().sort(byId);
+		return packBackup(data, {appVersion: this.version, passwordHashes: Boolean(includePasswords)});
 	}
 
 	/**
@@ -202,355 +110,13 @@ export class BackupService {
 	 * `plan` holds the final documents. The summary holds only counts, names and conflicts.
 	 */
 	async plan (buffer) {
-		const {createdAt, appVersion: appV, passwordHashes, digest, data: raw} = await this.open(buffer);
-		const lim = this.limits;
-		const {auth, store} = this;
-		const conflicts = [];
-		let repairs = 0;
-		const leftOut = []; // what does not fit any more: {kind, name}
-		const elsewhere = []; // the members of a newer party of this server: {name, party}
-
-		// --- Accounts. Local accounts always win: restore never changes an existing account.
-		const localById = new Map(auth.users.map(u => [u.id, u]));
-		const localByName = new Map(auth.users.map(u => [u.username.toLowerCase(), u]));
-		const idMap = new Map();
-		const seenIds = new Set();
-		const seenNames = new Set();
-		const added = [];
-		const mapped = [];
-		let unchanged = 0;
-		raw.users.forEach((u, i) => {
-			if (!isObj(u)) throw bad(`User #${i + 1} is not an object`);
-			if (!isId(u.id)) throw bad(`User #${i + 1} has an invalid id`);
-			if (typeof u.username !== "string" || !USERNAME_RE.test(u.username)) throw bad(`User #${i + 1} has an invalid name`);
-			if (!["admin", "user"].includes(u.role)) throw bad(`User #${i + 1} has an invalid role`);
-			if (u.passHash != null && (typeof u.passHash !== "string" || !PASSHASH_RE.test(u.passHash))) throw bad(`User #${i + 1} has an invalid password hash`);
-			const lname = u.username.toLowerCase();
-			if (seenIds.has(u.id) || seenNames.has(lname)) throw bad(`User #${i + 1} is a duplicate`);
-			seenIds.add(u.id);
-			seenNames.add(lname);
-			const user = {id: u.id, username: u.username, role: u.role, createdAt: date(u.createdAt, `User #${i + 1} createdAt`), disabled: u.disabled === true, mustChangePassword: u.mustChangePassword === true, passHash: u.passHash || null};
-			const sameId = localById.get(u.id);
-			if (sameId) {
-				if (sameId.username.toLowerCase() !== lname) conflicts.push({kind: "user-id", message: `The account id of "${u.username}" belongs to the local account "${sameId.username}"`});
-				idMap.set(u.id, u.id);
-				unchanged++;
-				return;
-			}
-			const sameName = localByName.get(lname);
-			if (sameName) {
-				idMap.set(u.id, sameName.id);
-				mapped.push({username: u.username, local: sameName.username});
-				return;
-			}
-			idMap.set(u.id, u.id);
-			added.push(user);
+		return planRestore(await openBackup(buffer, this.limits), {
+			store: this.store,
+			users: this.auth.users,
+			validateHomebrew: text => this.data.validateHomebrew(text),
+			limits: this.limits,
 		});
-		const addedIds = new Set(added.map(u => u.id));
-		const finalUserKnown = id => localById.has(id) || addedIds.has(id);
-		const mapUser = (id, what) => {
-			const m = typeof id === "string" ? idMap.get(id) : undefined;
-			if (!m) throw bad(`${what} refers to an unknown account`);
-			return m;
-		};
-
-		// --- Characters
-		const chars = new Map();
-		raw.characters.forEach((c, i) => {
-			const what = `Character #${i + 1}`;
-			if (!isObj(c)) throw bad(`${what} is not an object`);
-			if (!isId(c.id)) throw bad(`${what} has an invalid id`);
-			if (chars.has(c.id)) throw bad(`${what} is a duplicate`);
-			if (c.partyId != null && !isId(c.partyId)) throw bad(`${what} has an invalid party`);
-			let data;
-			try {
-				data = validateCharacter(c.data);
-			} catch (e) {
-				if (e instanceof ValidationError) throw bad(`${what}: ${e.message}`);
-				throw e;
-			}
-			if (JSON.stringify(data).length > lim.characterBytes) throw bad(`${what} is too large`);
-			let summary;
-			try {
-				summary = validateSummary(c.summary);
-			} catch (e) {
-				if (e instanceof ValidationError) throw bad(`${what}: ${e.message}`);
-				throw e;
-			}
-			chars.set(c.id, {id: c.id, ownerId: mapUser(c.ownerId, what), partyId: c.partyId || null, createdAt: date(c.createdAt, `${what} createdAt`), updatedAt: date(c.updatedAt, `${what} updatedAt`), version: int(c.version, 1, 1e9, `${what} version`), data, summary});
-		});
-
-		// --- Parties
-		const localInvite = new Map(store.parties.all().map(p => [p.id, p.inviteCode]));
-		const usedInvites = new Set(store.parties.all().map(p => p.inviteCode));
-		const parties = new Map();
-		raw.parties.forEach((p, i) => {
-			const what = `Party #${i + 1}`;
-			if (!isObj(p)) throw bad(`${what} is not an object`);
-			if (!isId(p.id)) throw bad(`${what} has an invalid id`);
-			if (parties.has(p.id)) throw bad(`${what} is a duplicate`);
-			if (!Array.isArray(p.members) || p.members.length > lim.partyMembers) throw bad(`${what} has an invalid member list`);
-			if (!Array.isArray(p.log) || p.log.length > lim.partyLog) throw bad(`${what} has an invalid log`);
-			let code = localInvite.get(p.id);
-			if (!code) {
-				do code = inviteCode(); while (usedInvites.has(code));
-				usedInvites.add(code);
-			}
-			const party = {
-				id: p.id,
-				...partyRules(p, what),
-				dmId: mapUser(p.dmId, what),
-				inviteCode: code,
-				members: p.members.map(m => {
-					if (!isObj(m) || !isId(m.characterId)) throw bad(`${what} has an invalid member`);
-					if (m.level != null && (!Number.isInteger(m.level) || m.level < 1 || m.level > 20)) throw bad(`${what} has a member with an invalid level`);
-					return {userId: mapUser(m.userId, what), characterId: m.characterId, joinedAt: date(m.joinedAt, `${what} joinedAt`), ...(m.level != null ? {level: m.level} : {})};
-				}),
-				log: p.log.map((e, j) => {
-					const result = isObj(e) ? readRollResult(e.result) : null;
-					if (!result || !isId(e.id)) throw bad(`${what} has an invalid log entry`);
-					const entry = {
-						id: e.id,
-						at: date(e.at, `${what} log time`),
-						userId: mapUser(e.userId, `${what} log entry ${j + 1}`),
-						username: str(e.username, 64, `${what} log user`, {required: true}),
-						characterId: e.characterId == null || isId(e.characterId) ? e.characterId ?? null : undefined,
-						characterName: str(e.characterName, 80, `${what} log name`),
-						label: str(e.label, 80, `${what} log label`),
-						...(e.text === undefined ? {} : {text: str(e.text, ROLL_TEXT_MAX, `${what} log text`)}), // an entry from before the roll tables has none
-						kind: ROLL_KINDS.has(e.kind) ? e.kind : "other",
-						secret: e.secret === true,
-						result,
-					};
-					if (entry.characterId === undefined) throw bad(`${what} has an invalid log entry`);
-					if (JSON.stringify(entry).length <= lim.partyLogEntryBytes) return entry;
-					leftOut.push({kind: "roll", name: `${p.name}: ${entry.username}`});
-					return null;
-				}).filter(Boolean),
-				initiative: null,
-				createdAt: date(p.createdAt, `${what} createdAt`),
-			};
-			Object.assign(party, partyContent(p, what));
-			// A share with one player goes to the account that this user has here.
-			if (party.sidekicks) party.sidekicks = party.sidekicks.map(x => (x.sharedWith && x.sharedWith !== EVERYBODY ? {...x, sharedWith: idMap.get(x.sharedWith) ?? null} : x));
-			if (p.signal != null) {
-				if (!isObj(p.signal) || !isId(p.signal.id) || !["short", "long", "level"].includes(p.signal.kind)) throw bad(`${what} has an invalid signal`);
-				party.signal = {id: p.signal.id, kind: p.signal.kind, at: date(p.signal.at, `${what} signal time`)};
-			}
-			party.initiative = this.#initiative(p.initiative, party, what);
-			parties.set(party.id, party);
-		});
-
-		// A character is in one party only. When it is in a party of this server that is not in the file, it stays there.
-		const staying = new Set();
-		for (const c of chars.values()) {
-			const home = store.characters.get(c.id)?.partyId;
-			if (!home || parties.has(home)) continue;
-			const party = store.parties.get(home);
-			if (!party?.members.some(m => m.characterId === c.id)) continue;
-			if (c.partyId !== home) {
-				elsewhere.push({name: c.data.name, party: party.name});
-				staying.add(c.id);
-			}
-			c.partyId = home;
-		}
-
-		// --- Make characters and parties agree (a membership counts only if both sides say so).
-		const finalChar = id => chars.get(id) || store.characters.get(id);
-		for (const party of parties.values()) {
-			const seen = new Set();
-			const keep = party.members.filter(m => {
-				const c = finalChar(m.characterId);
-				const ok = c && c.partyId === party.id && c.ownerId === m.userId && finalUserKnown(m.userId) && !seen.has(m.characterId);
-				seen.add(m.characterId);
-				if (!ok && !staying.has(m.characterId)) repairs++;
-				return ok;
-			});
-			// Local characters that are not in the bundle keep their place in this party.
-			for (const c of store.characters.all()) {
-				if (c.partyId !== party.id || chars.has(c.id) || keep.some(m => m.characterId === c.id) || keep.length >= lim.partyMembers) continue;
-				const here = store.parties.get(party.id)?.members.find(m => m.characterId === c.id);
-				keep.push(here ? {...here} : {userId: c.ownerId, characterId: c.id, joinedAt: c.createdAt});
-			}
-			party.members = keep;
-			for (const {sharedWith} of party.sidekicks || []) if (sharedWith && sharedWith !== EVERYBODY) endShares(party, sharedWith);
-			// Player combatants must be members of the party.
-			const init = party.initiative;
-			const places = init.combatants.map(c => (c.kind !== "pc" || c.characterId == null || keep.some(m => m.characterId === c.characterId) ? c : null));
-			init.turn = turnWithout(places, init.turn);
-			init.combatants = places.filter(Boolean);
-			// An open page takes only a newer list and a newer treasury.
-			const local = store.parties.get(party.id);
-			for (const key of ["initiative", "treasury"]) if (party[key] && local?.[key]) party[key] = afterLocal(party[key], local[key]);
-			if (!finalUserKnown(party.dmId)) throw bad("A party refers to an unknown Dungeon Master");
-		}
-		const finalParty = id => parties.get(id) || store.parties.get(id);
-		for (const c of chars.values()) {
-			if (!finalUserKnown(c.ownerId)) throw bad("A character refers to an unknown account");
-			const p = c.partyId ? finalParty(c.partyId) : null;
-			if (c.partyId && !(p && p.members.some(m => m.characterId === c.id))) {
-				repairs++;
-				c.partyId = null;
-			}
-		}
-		for (const party of parties.values()) for (const m of party.members) if (!finalChar(m.characterId)) throw bad("A party lists a character that does not exist");
-
-		// --- Homebrew
-		const brews = new Map();
-		raw.homebrew.forEach((h, i) => {
-			const what = `Homebrew #${i + 1}`;
-			if (!isObj(h)) throw bad(`${what} is not an object`);
-			if (!isId(h.id)) throw bad(`${what} has an invalid id`);
-			if (brews.has(h.id)) throw bad(`${what} is a duplicate`);
-			let v;
-			try {
-				v = this.data.validateHomebrew(JSON.stringify(h.data));
-			} catch (e) {
-				if (e instanceof OfficialSourceError) {
-					leftOut.push({kind: "homebrew", name: str(h.name, 120, `${what} name`, {required: true})});
-					return;
-				}
-				if (e instanceof DataError) throw bad(`${what}: ${e.message}`);
-				throw e;
-			}
-			let quarantined = null;
-			if (h.quarantined != null) {
-				if (!isObj(h.quarantined)) throw bad(`${what} has an invalid quarantine`);
-				quarantined = {at: date(h.quarantined.at, `${what} quarantine time`), reason: str(h.quarantined.reason, 500, `${what} quarantine reason`) || ""};
-			}
-			let uploadedBy = null;
-			if (typeof h.uploadedBy === "string" && idMap.has(h.uploadedBy)) uploadedBy = idMap.get(h.uploadedBy);
-			else repairs++;
-			const doc = {id: h.id, name: str(h.name, 120, `${what} name`, {required: true}), uploadedBy, uploadedAt: date(h.uploadedAt, `${what} uploadedAt`), count: v.count, sources: v.sources, data: v.data, verified: false, quarantined};
-			// The entries that the first upload left out: their names stay for the data check.
-			if (h.leftOut != null) {
-				if (!isObj(h.leftOut) || !Number.isInteger(h.leftOut.n) || h.leftOut.n < 1 || !Array.isArray(h.leftOut.names)) throw bad(`${what} has an invalid list of left out entries`);
-				doc.leftOut = {n: h.leftOut.n, names: h.leftOut.names.slice(0, 5).map(n => str(n, 120, `${what} entry name`) || "")};
-			}
-			const local = store.homebrew.get(h.id);
-			// The bundle never sets "verified". A file that is the same as the local one keeps the local flag and shape.
-			if (local && brewSame(local, {...doc, disabled: h.disabled === true})) {
-				brews.set(doc.id, local);
-				return;
-			}
-			if (h.disabled === true) doc.disabled = true;
-			brews.set(doc.id, doc);
-		});
-		const finalBrews = new Map(store.homebrew.all().map(b => [b.id, b]));
-		for (const [id, b] of brews) finalBrews.set(id, b);
-		if (finalBrews.size > 100) conflicts.push({kind: "homebrew-limit", message: `The restore would give ${finalBrews.size} homebrew files (maximum 100)`});
-		const owner = new Map();
-		for (const b of finalBrews.values()) {
-			for (const s of b.sources || []) {
-				const key = String(s.json).toLowerCase();
-				if (owner.has(key) && owner.get(key) !== b.id) conflicts.push({kind: "homebrew-source", message: `The source "${s.json}" is in two homebrew files`});
-				owner.set(key, b.id);
-			}
-		}
-
-		// --- What belongs to a DM and to no party
-		const dm = DM_DOCS.map(kind => {
-			const docs = new Map();
-			const perUser = new Map();
-			for (const {raw: x, what, id, createdAt: made, updatedAt, data} of dmDocs(kind, raw[kind.key], lim.dmDocs)) {
-				const ownerId = mapUser(x.ownerId, what);
-				perUser.set(ownerId, (perUser.get(ownerId) || 0) + 1);
-				if (perUser.get(ownerId) > kind.max) throw bad(`An account has too many ${kind.word}s in the backup (maximum ${kind.max})`);
-				docs.set(id, {id, ownerId, version: int(x.version, 1, 1e9, `${what} version`), createdAt: made, updatedAt, data});
-			}
-			return {kind, docs, diff: null};
-		});
-		const npcs = dm.find(x => x.kind.key === "npcs").docs;
-		// A sidekick that only this server has goes on as a monster when the restore takes it from the party (followNpc).
-		for (const party of parties.values()) for (const c of party.initiative.combatants) if (c.sidekick && ![npcs, store.npcs].some(docs => travels(party, docs.get(c.npcId)))) delete c.sidekick;
-
-		// --- Settings
-		let contentPolicy;
-		const sraw = raw.settings;
-		if (sraw !== undefined) {
-			if (!isObj(sraw)) throw bad("Invalid settings");
-			for (const k of Object.keys(sraw)) if (k !== "contentPolicy") throw bad(`Unknown setting "${k}"`);
-			if (sraw.contentPolicy != null) contentPolicy = this.#policy(sraw.contentPolicy);
-		}
-
-		// --- Summary
-		const diff = (map, local, eq = same) => {
-			let identical = 0;
-			let add = 0;
-			const overwritten = [];
-			for (const [id, doc] of map) {
-				const l = local.get(id);
-				if (!l) add++;
-				else if (eq(l, doc)) identical++;
-				else overwritten.push(id);
-			}
-			return {inBundle: map.size, added: add, identical, overwritten};
-		};
-		const charDiff = diff(chars, store.characters, charSame);
-		const partyDiff = diff(parties, store.parties);
-		const brewDiff = diff(brews, store.homebrew, brewSame);
-		for (const x of dm) x.diff = diff(x.docs, store[x.kind.key]);
-		const nameOf = (id, kind) => (kind === "character" ? chars.get(id)?.data.name : kind === "party" ? parties.get(id)?.name : brews.get(id)?.name) || "?";
-		const list = (diffRes, kind) => diffRes.overwritten.map(id => ({id, name: nameOf(id, kind)}));
-		const policyChanged = contentPolicy !== undefined && !same(contentPolicy, store.settings.data.contentPolicy || null);
-		const summary = {
-			bundle: {createdAt, appVersion: appV, passwordHashes},
-			users: {inBundle: raw.users.length, unchanged, mapped, added: added.map(u => ({username: u.username, role: u.role, hasPassword: Boolean(u.passHash)}))},
-			newAdmins: added.filter(u => u.role === "admin").map(u => u.username).sort(),
-			characters: {...charDiff, overwritten: list(charDiff, "character")},
-			parties: {...partyDiff, overwritten: list(partyDiff, "party")},
-			homebrew: {...brewDiff, overwritten: list(brewDiff, "homebrew")},
-			// The admin sees how many there are. Their names are for the DM only.
-			...Object.fromEntries(dm.map(x => [x.kind.key, {...x.diff, overwritten: x.diff.overwritten.sort().map(id => ({id}))}])),
-			contentPolicy: {changed: policyChanged},
-			repairs,
-			leftOut,
-			stays: elsewhere,
-			conflicts,
-		};
-		summary.users.added.sort((a, b) => a.username.localeCompare(b.username));
-		summary.users.mapped.sort((a, b) => a.username.localeCompare(b.username));
-		for (const k of ["characters", "parties", "homebrew"]) summary[k].overwritten.sort((a, b) => (a.id < b.id ? -1 : 1));
-		// The invite code of a new party is random, so the digest leaves it out. It covers the rest of the plan.
-		const planDigest = sha256(`${digest}|${JSON.stringify(summary)}|${JSON.stringify([...parties.values()].map(p => [p.id, p.members.map(m => m.characterId)]))}`);
-		return {summary, planDigest, plan: {addedUsers: added, chars, parties, brews, dm, contentPolicy: policyChanged ? contentPolicy : undefined}};
 	}
-
-	#policy (p) {
-		if (!isObj(p) || !["whitelist", "blacklist"].includes(p.mode)) throw bad("Invalid content policy");
-		if (!Array.isArray(p.sources) || p.sources.length > this.limits.policySources) throw bad("Invalid content policy sources");
-		if (!Array.isArray(p.entities) || p.entities.length > this.limits.policyEntities) throw bad("Invalid content policy entries");
-		const sourceId = x => {
-			const v = str(x, 80, "policy source", {required: true});
-			if (!SOURCE_ID_RE.test(v)) throw bad("Invalid source id in the content policy");
-			return v;
-		};
-		return {
-			mode: p.mode,
-			sources: [...new Set(p.sources.map(sourceId))],
-			entities: p.entities.map(e => {
-				if (!isObj(e) || !POLICY_KINDS.includes(e.kind)) throw bad("Unknown entry kind in the content policy");
-				return {kind: e.kind, name: str(e.name, 200, "policy entry", {required: true}), source: sourceId(e.source)};
-			}),
-		};
-	}
-
-	/** The fight of a party, with the same checks as one from the API. The version stays. */
-	#initiative (init, party, what) {
-		const out = readInitiative(init, {
-			fail: message => bad(`${what}: ${message}`),
-			isMember: () => true, // the restore looks at the members later, when it knows them all
-			isSidekick: () => true, // the same
-		});
-		// A list from an older version has no such field, and it stays as it is.
-		for (const key of ["waiting", "removed", "usedNames"]) if (!Array.isArray(init[key])) delete out[key];
-		if (Number.isSafeInteger(init.version) && init.version > 0) out.version = init.version;
-		return out;
-	}
-
-	// ---------------------------------------------------------------------------------------
-	// Apply
-
 
 	/**
 	 * Apply the restore. `confirm` is the planDigest that the admin saw. Everything is written or nothing is.
@@ -561,10 +127,13 @@ export class BackupService {
 		this.busy = true;
 		try {
 			const {summary, planDigest, plan} = await this.plan(buffer);
-			if (typeof confirm !== "string" || confirm !== planDigest) throw new HttpError(409, "plan_changed", "The preview does not match this file or the server data changed. Run the preview again.");
+			if (typeof confirm !== "string" || confirm !== planDigest) {
+				throw new HttpError(409, "plan_changed", "The preview does not match this file or the server data changed. Run the preview again.");
+			}
 			if (summary.conflicts.length) throw new HttpError(409, "conflicts", "The backup has conflicts. See the preview.");
 			const preRestore = await this.#savePreRestore();
-			await this.#commit(plan, preRestore);
+			const {store, auth, live, marker} = this;
+			if (await writeRestore(plan, {store, auth, live, marker, preRestore})) this.data.rebuild();
 			return {summary, preRestore};
 		} finally {
 			this.busy = false;
@@ -577,147 +146,8 @@ export class BackupService {
 		const name = `pre-restore-${new Date().toISOString().replace(/[:.]/g, "-")}.json.gz`;
 		await atomicWrite(path.join(this.dir, name), buffer);
 		const files = (await fs.readdir(this.dir)).filter(f => /^pre-restore-.*\.json\.gz$/.test(f)).sort();
-		for (const f of files.slice(0, Math.max(0, files.length - this.limits.keepPreRestore))) await fs.rm(path.join(this.dir, f), {force: true});
+		const tooMany = files.slice(0, Math.max(0, files.length - this.limits.keepPreRestore));
+		for (const f of tooMany) await fs.rm(path.join(this.dir, f), {force: true});
 		return name;
-	}
-
-	/**
-	 * Write all changes or none. Step 1 stages every new file next to its final place, so a full disk or a
-	 * missing folder stops the restore before anything changes. Step 3 swaps the memory in one synchronous
-	 * block and renames the staged files in the write queue of each document. If a rename fails, the
-	 * old documents come back. A crash between the first and the last rename leaves the marker file.
-	 */
-	async #commit (plan, preRestore) {
-		const {store, auth} = this;
-		const rid = crypto.randomBytes(4).toString("hex");
-		const staged = [];
-		const unstage = () => Promise.all(staged.map(tmp => fs.rm(tmp, {force: true}))).catch(() => {});
-		const stage = async (file, text) => {
-			const tmp = `${file}.restore-${rid}.tmp`;
-			staged.push(tmp);
-			const fh = await fs.open(tmp, "w", 0o600);
-			try {
-				await fh.writeFile(text);
-				await fh.sync();
-			} finally {
-				await fh.close();
-			}
-			return tmp;
-		};
-
-		// A document that is already the same is skipped.
-		const changes = [];
-		const addChanges = (coll, map, eq = same) => {
-			for (const [id, doc] of map) {
-				const prev = coll.get(id);
-				if (prev && eq(prev, doc)) continue;
-				changes.push({coll, id, doc, prev: prev || null, file: path.join(coll.dir, `${id}.json`), tmp: null});
-			}
-		};
-		addChanges(store.characters, plan.chars, charSame);
-		addChanges(store.parties, plan.parties);
-		addChanges(store.homebrew, plan.brews, brewSame);
-		for (const {kind, docs} of plan.dm) addChanges(store[kind.key], docs);
-		const newUsers = plan.addedUsers.map(u => ({id: u.id, username: u.username, role: u.role, passHash: u.passHash, createdAt: u.createdAt, mustChangePassword: u.passHash ? u.mustChangePassword : true, ...(u.disabled ? {disabled: true} : {})}));
-		const usersChanged = newUsers.length > 0;
-		const policyChanged = plan.contentPolicy !== undefined;
-		const prevUsersJson = JSON.stringify(store.users.data);
-		const prevSettingsJson = JSON.stringify(store.settings.data);
-		let usersTmp = null;
-		let settingsTmp = null;
-
-		// 1. Stage. A failure here changes nothing.
-		try {
-			for (const ch of changes) ch.tmp = await stage(ch.file, JSON.stringify(ch.doc));
-			if (usersChanged) usersTmp = await stage(store.users.file, JSON.stringify({...store.users.data, users: [...auth.users, ...newUsers]}));
-			if (policyChanged) settingsTmp = await stage(store.settings.file, JSON.stringify({...store.settings.data, contentPolicy: plan.contentPolicy}));
-			await atomicWrite(this.marker, JSON.stringify({id: rid, startedAt: new Date().toISOString(), preRestore}));
-		} catch (e) {
-			await unstage();
-			await fs.rm(this.marker, {force: true}).catch(() => {});
-			console.error(`[backup] restore could not stage its files: ${e.message}`);
-			throw new HttpError(500, "restore_failed", "The restore failed before it changed anything. The data is unchanged.");
-		}
-
-		// 2. Swap the memory. No await in this block.
-		// The NPCs come last, so that the new parties know the values of their sidekicks from before.
-		const npcs = changes.filter(ch => ch.coll === store.npcs);
-		for (const ch of changes) if (!npcs.includes(ch)) ch.coll.docs.set(ch.id, ch.doc);
-		const follow = this.live && followNpc(store, sidekicksIn({store, live: this.live}));
-		const tells = follow ? npcs.map(ch => follow({ownerId: ch.doc.ownerId, id: ch.id})) : [];
-		for (const ch of npcs) ch.coll.docs.set(ch.id, ch.doc);
-		if (usersChanged) auth.users.push(...newUsers);
-		if (policyChanged) store.settings.data.contentPolicy = plan.contentPolicy;
-
-		// 3. Rename the staged files behind the writes that are already queued.
-		const renames = [];
-		const queued = (prev, tmp, file) => {
-			const run = (prev || Promise.resolve()).then(() => fs.rename(tmp, file));
-			renames.push(run);
-			return run.catch(() => {});
-		};
-		for (const ch of changes) ch.coll.queues.set(ch.id, queued(ch.coll.queues.get(ch.id), ch.tmp, ch.file));
-		if (usersChanged) store.users.queue = queued(store.users.queue, usersTmp, store.users.file);
-		if (policyChanged) store.settings.queue = queued(store.settings.queue, settingsTmp, store.settings.file);
-		try {
-			await Promise.all(renames);
-		} catch (e) {
-			console.error(`[backup] restore failed while it wrote the files, rolling back: ${e.message}`);
-			await Promise.allSettled(renames);
-			await unstage();
-			await this.#rollback({changes, usersChanged, newUsers, policyChanged, prevUsersJson, prevSettingsJson});
-			throw new HttpError(500, "restore_failed", "The restore failed while it wrote the files. The server went back to the earlier data.");
-		}
-		await fs.rm(this.marker, {force: true});
-
-		// 4. Follow-up work that cannot fail the restore.
-		if (this.live) for (const {doc, prev} of changes.filter(ch => ch.coll === store.parties && ch.prev)) {
-			const people = new Set([doc.dmId, ...doc.members.map(m => m.userId)]);
-			for (const userId of new Set([prev.dmId, ...prev.members.map(m => m.userId)])) if (!people.has(userId)) this.live.kick(doc.id, userId);
-		}
-		for (const tell of tells) await tell().catch(e => console.error(`[backup] a party did not take the change of a sidekick: ${e.message}`));
-		// A sidekick is a part of the NPCs, and the pages of its parties show it.
-		const owners = new Set(changes.filter(ch => ch.coll === store.npcs).map(ch => ch.doc.ownerId));
-		const changed = new Set([...changes.filter(ch => ch.coll === store.parties).map(ch => ch.id), ...store.parties.all().filter(p => owners.has(p.dmId)).map(p => p.id)]);
-		if (this.live) for (const id of changed) this.live.publish(id, "party", {reload: true});
-		if (changes.some(ch => ch.coll === store.homebrew) || policyChanged) this.data.rebuild();
-	}
-
-	async #rollback ({changes, usersChanged, newUsers, policyChanged, prevUsersJson, prevSettingsJson}) {
-		const {store, auth} = this;
-		let failed = 0;
-		const attempt = async fn => {
-			try {
-				await fn();
-			} catch (e) {
-				failed++;
-				console.error(`[backup] rollback step failed: ${e.message}`);
-			}
-		};
-		for (const ch of changes) {
-			if (ch.prev) {
-				ch.coll.docs.set(ch.id, ch.prev);
-				await attempt(() => atomicWrite(ch.file, JSON.stringify(ch.prev)));
-			} else {
-				ch.coll.docs.delete(ch.id);
-				// Remove only a file. Something else at this path is not ours.
-				await attempt(async () => {
-					if ((await fs.stat(ch.file).catch(() => null))?.isFile()) await fs.rm(ch.file, {force: true});
-				});
-			}
-		}
-		if (usersChanged) {
-			const drop = new Set(newUsers.map(u => u.id));
-			for (let i = auth.users.length - 1; i >= 0; i--) if (drop.has(auth.users[i].id)) auth.users.splice(i, 1);
-			await attempt(() => atomicWrite(store.users.file, prevUsersJson));
-		}
-		if (policyChanged) {
-			const prev = JSON.parse(prevSettingsJson);
-			if (prev.contentPolicy === undefined) delete store.settings.data.contentPolicy;
-			else store.settings.data.contentPolicy = prev.contentPolicy;
-			await attempt(() => atomicWrite(store.settings.file, prevSettingsJson));
-		}
-		if (failed) console.error(`[backup] ROLLBACK INCOMPLETE (${failed} steps). Restore the newest file in the pre-restore folder.`);
-		else await fs.rm(this.marker, {force: true});
 	}
 }

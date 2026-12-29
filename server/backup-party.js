@@ -91,7 +91,13 @@ function notes (list, what) {
 			if (e instanceof ValidationError) throw bad(`${where}: ${e.message}`);
 			throw e;
 		}
-		return {id: n.id, ...fields, visible: n.visible, createdAt: date(n.createdAt, `${where} createdAt`), updatedAt: date(n.updatedAt, `${where} updatedAt`)};
+		return {
+			id: n.id,
+			...fields,
+			visible: n.visible,
+			createdAt: date(n.createdAt, `${where} createdAt`),
+			updatedAt: date(n.updatedAt, `${where} updatedAt`),
+		};
 	});
 	if (noteChars(out) > NOTE_LIMITS.totalChars) throw bad(`${what} has too much note text`);
 	return out;
@@ -149,22 +155,31 @@ function encounters (list, what) {
 	});
 }
 
+const isShare = v => v == null || v === EVERYBODY || isId(v);
+
 /** Whom the DM shares each sidekick with, and its hit points. The NPC itself is not a part of the party. */
 function sidekicks (list, what) {
 	if (!Array.isArray(list) || list.length > NPC_LIMITS.npcs) throw bad(`${what} has an invalid list of sidekicks`);
 	const seen = new Set();
 	return list.map((x, i) => {
 		const where = `${what} sidekick ${i + 1}`;
-		if (!isObj(x) || !isId(x.npcId) || seen.has(x.npcId) || (x.sharedWith != null && x.sharedWith !== EVERYBODY && !isId(x.sharedWith))) throw bad(`${where} is invalid`);
+		if (!isObj(x) || !isId(x.npcId) || seen.has(x.npcId) || !isShare(x.sharedWith)) throw bad(`${where} is invalid`);
 		seen.add(x.npcId);
-		return {npcId: x.npcId, sharedWith: x.sharedWith ?? null, hp: x.hp == null ? null : int(x.hp, 0, 99999, `${where} hit points`), version: int(x.version, 0, 1e9, `${where} version`)};
+		return {
+			npcId: x.npcId,
+			sharedWith: x.sharedWith ?? null,
+			hp: x.hp == null ? null : int(x.hp, 0, 99999, `${where} hit points`),
+			version: int(x.version, 0, 1e9, `${where} version`),
+		};
 	});
 }
 
 /** The party treasury: coins, items and history, with the same limits as the treasury API. */
 function treasury (t, what) {
 	if (t == null) return newTreasury();
-	if (!isObj(t) || !isObj(t.coins) || !Array.isArray(t.items) || t.items.length > TREASURY_LIMITS.items || !Array.isArray(t.history) || t.history.length > TREASURY_LIMITS.history) throw bad(`${what} has an invalid treasury`);
+	const isList = (list, max) => Array.isArray(list) && list.length <= max;
+	const isValid = isObj(t) && isObj(t.coins) && isList(t.items, TREASURY_LIMITS.items) && isList(t.history, TREASURY_LIMITS.history);
+	if (!isValid) throw bad(`${what} has an invalid treasury`);
 	for (const k of Object.keys(t.coins)) if (!COINS.includes(k)) throw bad(`${what} treasury has an unknown coin`);
 	const coins = {};
 	for (const k of COINS) {
@@ -209,7 +224,14 @@ export function dmDocs ({word, max, parse}, list, maxAll = max) {
 		if (!isObj(raw) || !isId(raw.id) || seen.has(raw.id)) throw bad(`${what} is invalid`);
 		seen.add(raw.id);
 		try {
-			return {raw, what, id: raw.id, createdAt: date(raw.createdAt, `${what} createdAt`), updatedAt: date(raw.updatedAt, `${what} updatedAt`), data: parse(raw.data)};
+			return {
+				raw,
+				what,
+				id: raw.id,
+				createdAt: date(raw.createdAt, `${what} createdAt`),
+				updatedAt: date(raw.updatedAt, `${what} updatedAt`),
+				data: parse(raw.data),
+			};
 		} catch (e) {
 			if (e instanceof ValidationError) throw bad(`${what}: ${e.message}`);
 			throw e;
@@ -220,7 +242,8 @@ export function dmDocs ({word, max, parse}, list, maxAll = max) {
 /** The name, the rules version and the allowed sources of a party. */
 export function partyRules (p, what) {
 	const sp = p.sourcePolicy == null ? {mode: "all", list: []} : p.sourcePolicy;
-	if (!isObj(sp) || !["all", "whitelist", "blacklist"].includes(sp.mode) || !Array.isArray(sp.list) || sp.list.length > 300) throw bad(`${what} has an invalid source policy`);
+	const isValid = isObj(sp) && ["all", "whitelist", "blacklist"].includes(sp.mode) && Array.isArray(sp.list) && sp.list.length <= 300;
+	if (!isValid) throw bad(`${what} has an invalid source policy`);
 	return {
 		name: str(p.name, 80, `${what} name`, {required: true}),
 		ruleset: p.ruleset === "2014" ? "2014" : "2024",
