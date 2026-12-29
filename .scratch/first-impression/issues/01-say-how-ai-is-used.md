@@ -23,6 +23,22 @@
 - [ ] The section has only facts that the owner confirmed.
 - [ ] `README.md`, `CONTRIBUTING.md` and the three README files of the editions say the same.
 
+## Draft
+
+The owner changes or confirms each sentence. The parts in brackets are open.
+
+> ## How this project uses AI
+>
+> Claude, an AI model from Anthropic, writes most of the code, the tests and the documents. The commits name it. The
+> owner says what the app does, decides on the design and on each release, and [what the owner checks].
+> [Whether a group plays with the app.]
+>
+> The icon, the pixel avatars and the crests are code in this repository. No image generator made them.
+
+For `CONTRIBUTING.md`:
+
+> You can use AI for a contribution. Say so, understand each line, and test it.
+
 ## Questions for the owner
 
 1. Which parts do you check yourself: the app by hand, the rules, the code?

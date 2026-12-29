@@ -1,7 +1,7 @@
 # Adventurer's Ledger
 
 Self-hosted D&D 5e character builder and party tracker for the 2014 and 2024 rules. It reads the 5etools data format.
-Three editions come from the same code: the server edition, a static edition that is a page of a 5etools site, and a hosted edition that is a page of its own on any web server. First steps, a map of the code and the tests to run: `CONTRIBUTING.md`. A list of all documents: `docs/README.md`. How the editions work: `docs/EDITIONS.md`, with the details in `docs/STATIC.md` and `docs/HOSTED.md`. Version plan: `docs/VERSIONS.md`. Recipes for the usual changes, outside dependencies and releases: `docs/MAINTENANCE.md`. Layers and the builder flow: `docs/ARCHITECTURE.md`. Threats and defenses: `SECURITY.md`. Changes per version: `CHANGELOG.md`.
+Three editions come from the same code: the server edition, a static edition that is a page of a 5etools site, and a hosted edition that is a page of its own on any web server. First steps, a map of the code and the tests to run: `CONTRIBUTING.md`. A list of all documents: `docs/README.md`. Which edition to take and how they work: `docs/EDITIONS.md`, with the details in `docs/STATIC.md` and `docs/HOSTED.md`. Version plan: `docs/VERSIONS.md`. Recipes for the usual changes, outside dependencies and releases: `docs/MAINTENANCE.md`. Layers and the builder flow: `docs/ARCHITECTURE.md`. Threats and defenses: `SECURITY.md`. Changes per version: `CHANGELOG.md`.
 
 ## Hard rules
 
@@ -23,7 +23,7 @@ Three editions come from the same code: the server edition, a static edition tha
 - Code that only one edition has: `client/src/backend/server.js` and `client/src/backend/static.js` stand behind the name `@backend`. `site-source.js` and `hosted-source.js` in `client/src/backend/static` stand behind the name `@source`. The pages use the switches of `client/src/lib/edition.js`: `STATIC` (no server), `IN_SITE` (page of a 5etools site) and `HOSTED` (page of its own).
 - The hosted edition has no button, preset or link for a copy of the 5etools data of others. `test/hosted` checks this. The owner decides about a change.
 - `docs/server`, `docs/static` and `docs/hosted` have the README and the security page of one edition. The packages ship them, so they name only what this edition has, and they link only to each other. `docs/FEATURES.md` has what all editions share.
-- Docs are English in ASD-STE100 style: short sentences, active voice, no semicolons, one name for one thing.
+- Docs are English in ASD-STE100 style: short sentences, active voice, no semicolons, one name for one thing. The introduction in `README.md` is from the owner, in the words of the owner. The style does not count for it.
 - A release changes the version in `package.json` and `package-lock.json` and adds a `CHANGELOG.md` section.
 
 ## Commands that need setup

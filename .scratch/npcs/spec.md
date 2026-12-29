@@ -1,6 +1,6 @@
 # NPCs of the DM
 
-**Status:** ready-for-agent
+**Status:** done
 
 The words **NPC**, **DM**, **Encounter** and **Edition** have the meaning of `GLOSSARY.md`. The reasons for the store
 of its own and for the full copy are in `docs/adr/0004-npcs-are-not-homebrew.md`.

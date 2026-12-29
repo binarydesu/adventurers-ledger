@@ -62,18 +62,30 @@ All editions have the features on this page. What only one edition has is in its
 - Each party uses the 2014 or the 2024 rules. Live updates show changes at once. Each character has one row with hit points, armor class, initiative, passive values, save DC, spell slots, resources and conditions.
 - The pages of a party are Group, Initiative, Treasury, Notes and, for the DM, Prepare. The same row of links is on each of them.
 - Shared and private notes, and a dice log. The DM can roll in secret: a switch in the dice log makes all rolls of the DM secret, and the rolls from the stat blocks of monsters are secret by default. The DM can show a secret roll to the players later.
-- Initiative tracker with typed or rolled values. The DM opens the stat block of a monster with a click on its name. Conditions of monsters are labels that open the rule, and the players see those of a visible monster. "Undo" takes back the last steps. Monsters that arrive in a later round wait where only the DM sees them. The end of a fight can become a hidden note with the rounds, the characters and the monsters.
+- Initiative tracker with typed or rolled values. "Undo" takes back the last steps.
+- The DM opens the stat block of a monster in the initiative with a click on its name. Conditions of monsters are labels that open the rule, and the players see those of a visible monster.
+- Monsters that arrive in a later round wait where only the DM sees them. The end of a fight can become a hidden note with the rounds, the characters and the monsters.
 - A character that a player makes after an invite joins the party right away. The DM can save the characters of the players as files, for a player who has no backup.
 - Own items with rules for the treasury and the loot drops. The player who claims one has all of its values at once. The search for loot also finds magic forms such as "+1 Longsword".
 - Treasury with coins and loot. Players claim what they take, and can put own items and bags in for others.
 - A trash keeps a deleted party for 30 days, with its notes, encounters, loot and treasury. Only the DM sees it.
 - A setting for each party keeps players from adding items on their sheet.
 - Loot drops: the DM prepares coins, items and bags, and drops them after a fight. A generator suggests hoards and what monsters carry.
-- Encounter planner for the DM: difficulty by the 2014 or 2024 rules, with hints and a second opinion by the Lazy Encounter Benchmark. The list of monsters has filters and favorites, and the app suggests monsters. Monsters can arrive in a later round, also in more than one wave. An encounter has notes and loot, and one button fills the initiative tracker.
-- NPCs for the DM: a full copy of a monster or an empty form, with a field for each value, a live stat block and a private note. The app computes the proficiency bonus, saves, skills, initiative, passive Perception and hit points. The DM can overwrite each of them and take it back. A new challenge rating suggests new hit points, armor class, attacks, save DCs and proficiency bonus from the averages of the monsters in the data, and the DM takes the ones that fit. A search puts a spell into a text, and its name opens it in the stat block. An attack has fields, and the app writes its sentence in the form of the 2014 or 2024 rules. An NPC belongs to the DM and is there in each party of the DM. It goes into an encounter and into the initiative like a monster. The players see there what they see of a monster, and nothing else of it. It can have a name for the players until the DM shows the real one, and the picture of a monster.
-- Sidekicks: an NPC with a sidekick class of the rules data and a level. A dialog goes through the levels, asks for the choices and shows the old and the new values. The last level can go back. A sidekick that casts spells has a list of its spells. It starts with the ones that its class recommends for its role. The app counts them, offers the ones of its role, and writes the slots, the save DC and the attack bonus into the stat block. The page "Prepare" says when a sidekick is behind the average level of a party where it travels.
-- The DM shares a sidekick with one player or with all players on the page "Group". They see its card and its stat block there, and they change its hit points. The private note stays with the DM. A sidekick with a name for the players shows this name in all texts. The hit points and the sharing belong to the party, so a sidekick can travel in two parties.
-- A sidekick is on the side of the group. The encounter planner counts it as a character of its level, and the DM can leave it out. "Show to players in initiative" and "Add the party" add it to the initiative. Its hit points there are the ones of its card, also after the end of the fight. The players with whom the DM shares it see them and send its initiative. The others see what they see of a monster.
+- Encounter planner for the DM: difficulty by the 2014 or 2024 rules, with hints and a second opinion by the Lazy Encounter Benchmark.
+- The list of monsters in the planner has filters and favorites, and the app suggests monsters. They can arrive in a later round, also in more than one wave.
+- An encounter has notes and loot, and one button fills the initiative tracker.
+- NPCs for the DM: a full copy of a monster or an empty form, with a field for each value, a live stat block and a private note. An NPC belongs to the DM and is there in each party of the DM.
+- The app computes the proficiency bonus, saves, skills, initiative, passive Perception and hit points of an NPC. The DM can overwrite each of them and take it back.
+- A new challenge rating suggests new hit points, armor class, attacks, save DCs and proficiency bonus. They come from the averages of the monsters in the data, and the DM takes the ones that fit.
+- A search puts a spell into a text of an NPC, and its name opens it in the stat block. An attack has fields, and the app writes its sentence in the form of the 2014 or 2024 rules.
+- An NPC goes into an encounter and into the initiative like a monster. The players see there what they see of a monster, and nothing else of it. It can have a name for the players until the DM shows the real one, and the picture of a monster.
+- Sidekicks: an NPC with a sidekick class of the rules data and a level. A dialog goes through the levels, asks for the choices and shows the old and the new values. The last level can go back.
+- A sidekick that casts spells starts with the ones that its class recommends for its role. The app counts them, offers the ones of its role, and writes the slots, the save DC and the attack bonus into the stat block.
+- The page "Prepare" says when a sidekick is behind the average level of a party where it travels.
+- The DM shares a sidekick with one player or with all players on the page "Group". They see its card and its stat block there, and they change its hit points. The private note stays with the DM.
+- A sidekick with a name for the players shows this name in all texts. The hit points and the sharing belong to the party, so a sidekick can travel in two parties.
+- A sidekick is on the side of the group. The encounter planner counts it as a character of its level, and the DM can leave it out.
+- "Show to players in initiative" and "Add the party" add a sidekick to the initiative. Its hit points there are the ones of its card, also after the end of the fight. The players with whom the DM shares it see them and send its initiative. The others see what they see of a monster.
 - Levels: free, by milestone or by experience points. The DM releases levels, gives points, and can ask for average hit points and one class.
 - A private plan for later levels. At the level-up, the player takes over what it has for this level.
 - An equipment shop for the DM in the builder.
@@ -85,7 +97,13 @@ All editions have the features on this page. What only one edition has is in its
 ## Homebrew
 
 - Skills of homebrew books work like the standard ones.
-- The DM can choose variants of the rules for a party. A party can have several of them. With The Lord of the Rings Roleplaying, all characters of the party have the skills of that book, for example Old Lore in the place of History. The skills of the Crystalpunk Campaign Guide, Dark Matter, Neon Odyssey, Obojima and Arcadia Issue 11 work in the same way. The data must have the book. With spell points, each caster has one pool of points in the place of spell slots. With Honor or Sanity, each character has an additional ability score with checks and saving throws, and the DM changes it during play. With Epic Heroism or Gritty Realism, the rests take less or more time, and the dialog of a rest follows this. With proficiency dice, the sheet shows and rolls a die in the place of the proficiency bonus.
+- The DM can choose variants of the rules for a party. A party can have several of them.
+  - Skills of a book: with The Lord of the Rings Roleplaying, all characters of the party have the skills of that book, for example Old Lore in the place of History.
+  - The same works with the Crystalpunk Campaign Guide, Dark Matter, Neon Odyssey, Obojima and Arcadia Issue 11. The data must have the book.
+  - Spell points: each caster has one pool of points in the place of spell slots.
+  - Honor or Sanity: each character has an additional ability score with checks and saving throws, and the DM changes it during play.
+  - Epic Heroism or Gritty Realism: the rests take less or more time, and the dialog of a rest follows this.
+  - Proficiency dice: the sheet shows and rolls a die in the place of the proficiency bonus.
 - A banner above the sheet names the parts of a character that the app does not apply.
 - The app reads files in the 5etools homebrew format. A homebrew file can add only entries of its own sources.
 - A data check finds what the app cannot read or apply. The sheet names the part that belongs to the character.
@@ -95,7 +113,8 @@ All editions have the features on this page. What only one edition has is in its
 - Printable sheet and PDF download.
 - Spell cards for paper, in the size of a trading card. You choose the spells. A long text goes on to the next card.
 - Fills the official 2024 character sheet. The player brings their own copy of that PDF.
-- Character export for Foundry VTT (`dnd5e` system) and import of Foundry actors and of character files. The uses of features and the charges of items go with the character in both directions. The items have pictures, inline rolls and links to your own 5etools website. A macro for the module Plutonium adds its pictures, texts, rolls and effects. See [FOUNDRY.md](FOUNDRY.md).
+- Character export for Foundry VTT (`dnd5e` system) and import of Foundry actors and of character files. The uses of features and the charges of items go with the character in both directions. See [FOUNDRY.md](FOUNDRY.md).
+- The items in the export have pictures, inline rolls and links to your own 5etools website. A macro for the module Plutonium adds its pictures, texts, rolls and effects.
 
 ## Interface
 

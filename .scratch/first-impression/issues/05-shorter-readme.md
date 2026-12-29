@@ -2,7 +2,7 @@
 
 **Status:** needs-info
 **Category:** enhancement
-**Blocked by:** 01, 03
+**Blocked by:** 01
 
 **Value:** A visitor knows after half a minute why this app exists and for whom it is.
 
@@ -21,9 +21,14 @@ about the project, it sounds like the manual of a machine.
 
 ## Acceptance criteria
 
-- [ ] `README.md` has at most 80 lines.
+- [x] `README.md` has at most 80 lines.
 - [ ] The introduction is from the owner.
-- [ ] No information is lost. What left `README.md` is in another document.
+- [x] No information is lost. What left `README.md` is in another document.
+
+## State
+
+`README.md` has 61 lines, and the comparison is in `docs/EDITIONS.md`. The long entries of `docs/FEATURES.md` are short
+ones now. `CLAUDE.md` has the new rule. Only the introduction from the owner is missing.
 
 ## Questions for the owner
 

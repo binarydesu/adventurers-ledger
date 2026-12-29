@@ -1,8 +1,29 @@
-# How the three editions work
+# The three editions
 
-This page is for a person who reads or changes the code. It shows what the editions share, and what each one does in its
-own way. To install or to use an edition, read [server/README.md](server/README.md),
-[static/README.md](static/README.md) or [hosted/README.md](hosted/README.md).
+One repository builds all editions from the same code. A new feature of the rules, the sheet or the party page comes to
+all of them. The first part of this page helps you to choose an edition. The other parts are for a person who reads or
+changes the code: they show what the editions share, and what each one does in its own way.
+
+## Which edition to take
+
+- Take the **hosted edition** if you want to start at once, or if you want one page for everybody.
+- Take the **server edition** if your group wants accounts and one place for all characters.
+- Take the **static edition** if you have a 5etools site and do not want to run a Ledger server.
+
+| | Hosted edition (prototype) | Server edition | Static edition (prototype) |
+|---|---|---|---|
+| What it is | A page of its own on any web server, for example GitHub Pages | An own server with accounts | A page of a 5etools site, without a Ledger server |
+| Characters | In the browser of each person | On the server | In the browser of each person |
+| Parties | Over a direct connection between the browsers | Over the server | Over a direct connection between the browsers |
+| Homebrew and blocklist | Each person adds homebrew files. There is no blocklist. | Upload and content list of the server | The ones that you set on the 5etools site |
+| Install and use | [hosted/README.md](hosted/README.md) | [server/README.md](server/README.md) | [static/README.md](static/README.md) |
+| Security | [hosted/SECURITY.md](hosted/SECURITY.md) | [server/SECURITY.md](server/SECURITY.md) | [static/SECURITY.md](static/SECURITY.md) |
+| Build | `npm run build:hosted` | `npm run build` | `npm run build:static` |
+| Package | The folder `client/dist-hosted` | `node scripts/package-portable.mjs` | `node scripts/package-site.mjs` |
+
+![All editions share the pages, the rules engine, the API and the data build. The server edition has a server with files. The other two run in the browser and connect the browsers of a party directly.](overview.svg)
+
+[STATIC.md](STATIC.md) and [HOSTED.md](HOSTED.md) have the details of the two editions without a server.
 
 ## What they share
 
