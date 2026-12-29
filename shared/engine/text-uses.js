@@ -22,6 +22,8 @@ const complete = list => list.map(([text, read]) => [new RegExp(`^${text}\\.$`),
 const RULES = complete([
 	// "Once you use this feature, you can't use it again until you finish a long rest."
 	[`(?:(?:once|after|when) you ${DO}, )?${AGAIN}${PAY}`, m => ({times: "once", rest: m[1] || m[2]})],
+	// "If the attack hits, it deals its normal damage, and you can't use this trait again until you finish a long rest."
+	[`if the attack hits, [^.]{1,240},? and ${AGAIN}`, m => ({times: "once", rest: m[1] || m[2]})],
 	// "You can use this feature twice, and you regain all expended uses when you finish a long rest."
 	[`(?:you can use ${THIS} only once per turn, )?you can ${DO} ${TIMES}, and you ${ALL_BACK} when you finish ${REST}`, m => ({times: m[1], rest: m[2]})],
 	[`you have (one|two|three|four) uses? of ${THIS}, and you ${ALL_BACK} when you finish ${REST}`, m => ({times: `${m[1]} times`, rest: m[2]})],
@@ -175,7 +177,7 @@ function readUses (entries) {
 }
 
 /**
- * The uses of class features from their texts, as a Map from the feature to {count} or {pb} or {ability, min}, with
+ * The uses of features from their texts, as a Map from the feature to {count} or {pb} or {ability, min}, with
  * `recharge`, `spells` and maybe `part`. `features` are {name, classKey, entries} in the order in which the character gets
  * them.
  */

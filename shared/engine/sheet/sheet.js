@@ -11,6 +11,7 @@ import {proficiencyDie} from "../proficiency.js";
 import {effectValues, rollMods} from "../roll-mods.js";
 import {describeWeaponFilter} from "../weapon-proficiency.js";
 import {armorClass} from "./armor-class.js";
+import {specialAttack} from "../natural-weapons.js";
 import {attackRows} from "./attacks.js";
 import {initiativeRoll, passiveValues, savingThrows, skillChecks} from "./checks.js";
 import {heldScrolls} from "./held-scrolls.js";
@@ -96,13 +97,19 @@ function countersAndModes (facts, grants) {
 	return {resources, modes, idleCounters: all.filter(c => !resources.some(r => r.id === c.id))};
 }
 
-/** The action list: features and items by their texts, spells by their casting time. Each row names its counters. */
-function actionRows ({char, idx, ruleset, actionSources}, {inventory, spellcasting, pools, resources}) {
+/**
+ * The action list: features and items by their texts, spells by their casting time. Each row names its counters. A row
+ * that attacks with a natural weapon has this attack.
+ */
+function actionRows ({char, idx, ruleset, actionSources}, {inventory, spellcasting, pools, resources, attacks}) {
 	const {features, expand} = actionSources;
 	const spells = spellActions({sheet: {spellcasting}, pools}, idx);
 	const {rows, more} = actionList([...features, ...actionItems(inventory, ruleset)], char.actionList, expand, spells);
-	const withUses = list => list.map(row => ({...row, uses: rowResources(row, resources)}));
-	return {rows: withUses(rows), more: withUses(more)};
+	const complete = list => list.map(row => {
+		const attack = specialAttack(row, attacks);
+		return {...row, uses: rowResources(row, resources), ...(attack ? {attack} : {})};
+	});
+	return {rows: complete(rows), more: complete(more)};
 }
 
 function originFields ({char, species, background, size}) {
@@ -176,6 +183,7 @@ export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
 	if (attuned.count > attuned.max) warn("warn.attunement", {...attuned});
 	const inventory = inventoryRows(facts, {counters: resources, scrolls});
 
+	const attacks = attackRows(facts);
 	return {
 		name: facts.char.name || "",
 		ruleset,
@@ -201,12 +209,12 @@ export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
 		immune: [...facts.immune].sort(),
 		conditionImmune: [...facts.conditionImmune].sort(),
 		proficiencies: proficiencyLists(facts),
-		attacks: attackRows(facts),
+		attacks,
 		attacksPerAction: Math.max(1, ...valuesOf(EXTRA_ATTACK_FEATURES, named)),
 		spellcasting,
 		...counters,
 		classDice: classDice(classes),
-		actions: actionRows(facts, {inventory, spellcasting, pools: spells.pools, resources}),
+		actions: actionRows(facts, {inventory, spellcasting, pools: spells.pools, resources, attacks}),
 		standardActions: standardActions(facts.idx.actions, ruleset),
 		inventory,
 		attunement: attuned,

@@ -187,7 +187,7 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 					<Part part="features" name={[...g.features, ...g.moreFeatures].some(row => row.origin?.type === "item") ? "featuresItems" : "features"}
 						icon="medal" columns={columns}
 						rows={g.features.length ? g.features.map(row => <FeatureRow key={row.id} row={row} resources={resourcesOf(row)} {...state}
-							potion={potionOf(row)} sheet={sheet} roll={roll} change={change} showEnd={showEnd} />) : null}
+							potion={potionOf(row)} sheet={sheet} attacks={attacks} roll={roll} change={change} showEnd={showEnd} />) : null}
 						more={g.moreFeatures.length ? <FeatureChips list={g.moreFeatures} resourcesOf={resourcesOf} state={char.state} /> : null} />
 					{g.standard.common.length ? <tr className="action-cols__line"><td colSpan={columns}><StandardActions list={g.standard} /></td></tr> : null}
 				</tbody>)}

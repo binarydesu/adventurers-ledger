@@ -1,7 +1,8 @@
-// The attacks: one row for each weapon in hand, and the unarmed strike.
+// The attacks: one row for each weapon in hand, one for each natural weapon, and the unarmed strike.
 import {martialArtsDie} from "../class-table.js";
 import {weaponAmmo} from "../consumables.js";
 import {isArmor, isShield, isWeapon, itemBonus, itemLabel, itemTypeCode, propertyCodes, ruleNames} from "../items.js";
+import {naturalWeapons} from "../natural-weapons.js";
 import {clampInt} from "../numbers.js";
 import {rollField} from "../proficiency.js";
 import {masteryNames} from "../weapon-mastery.js";
@@ -10,8 +11,6 @@ import {lc} from "../../util.js";
 
 const ARCHERY_BONUS = 2;
 const LONG_LIMBS = 5;
-
-const facesOf = die => Number(String(die).split("d")[1]) || 0;
 
 /** "1d8" with the modifier 3 is "1d8+3". */
 function withMod (die, mod) {
@@ -114,33 +113,60 @@ function weaponAttack (facts, style, {entry, item, active}) {
 	};
 }
 
-function unarmedStrike (facts, style) {
-	const {mod, pb, textEffects} = facts;
+/** What an unarmed strike has from features: the ability for its rolls, and the best die, or undefined for no die. */
+function strikeValues ({mod, textEffects}, style, ownDie = null) {
 	const fromText = textEffects.find(e => e.unarmed)?.unarmed || null;
 	const ability = (style.martialArts || fromText?.dex) && mod.dex > mod.str ? "dex" : "str";
-	const [die] = [style.martialArts, fromText?.die].filter(Boolean).sort((a, b) => facesOf(b) - facesOf(a));
+	const [die] = [ownDie, style.martialArts, fromText?.die].filter(Boolean).sort((a, b) => averageOf(b) - averageOf(a));
+	return {ability, die};
+}
+
+/** What the rows of the unarmed strike and of a natural weapon have in common. The character is always proficient. */
+function bodyAttack (facts, style, ability) {
+	const {mod, pb} = facts;
 	const toHit = mod[ability] + pb + style.toHit;
 	return {
-		id: "unarmed",
-		name: "Unarmed Strike",
 		ability,
 		proficient: true,
 		toHit,
 		...rollField(facts, "toHitDice", toHit, {bonus: pb, times: 1}),
-		damage: die ? withMod(die, mod[ability] + style.damage) : String(Math.max(1, 1 + mod.str + style.damage)),
-		damageType: "B",
 		reach: style.reach,
 		properties: [],
 		mastery: [],
+	};
+}
+
+function naturalAttack (facts, style, weapon) {
+	const {ability, die} = weapon.unarmed ? strikeValues(facts, style, weapon.die) : weapon;
+	return {
+		...bodyAttack(facts, style, ability),
+		id: `natural:${lc(weapon.name)}`,
+		name: weapon.name,
+		damage: withMod(die, facts.mod[ability] + style.damage),
+		damageType: weapon.type,
+		natural: true,
+	};
+}
+
+function unarmedStrike (facts, style) {
+	const {mod} = facts;
+	const {ability, die} = strikeValues(facts, style);
+	return {
+		...bodyAttack(facts, style, ability),
+		id: "unarmed",
+		name: "Unarmed Strike",
+		damage: die ? withMod(die, mod[ability] + style.damage) : String(Math.max(1, 1 + mod.str + style.damage)),
+		damageType: "B",
 		unarmed: true,
 	};
 }
 
-/** The rows of all attacks. Without a weapon in hand, each weapon of the inventory has a row. */
+/** The rows of all attacks: weapons, natural weapons, unarmed strike. Without a weapon in hand, each weapon of the inventory has a row. */
 export function attackRows (facts) {
 	const style = fightingStyle(facts);
 	const weapons = facts.inventory.filter(i => isWeapon(i.item));
 	const inHand = weapons.filter(i => i.entry.equipped);
 	const rows = (inHand.length ? inHand : weapons).map(weapon => weaponAttack(facts, style, weapon));
-	return [...rows, unarmedStrike(facts, style)];
+	const natural = naturalWeapons(facts.named).map(weapon => naturalAttack(facts, style, weapon));
+	return [...rows, ...natural, unarmedStrike(facts, style)];
 }

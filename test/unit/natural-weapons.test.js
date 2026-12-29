@@ -1,0 +1,93 @@
+// The natural weapons in the text of a trait or a feat are attacks. All names are invented.
+import {test, before} from "node:test";
+import assert from "node:assert/strict";
+import {fixtureIndex} from "../helpers/helpers.mjs";
+import {evaluate} from "../../shared/engine/evaluate.js";
+import {naturalWeapons} from "../../shared/engine/natural-weapons.js";
+import {hideAction} from "../../shared/engine/actions.js";
+import {newCharacter, validateCharacter} from "../../shared/character.js";
+
+const OLD = "Your barbed tail is a natural weapon, which you can use to make unarmed strikes. If you hit with it, you deal piercing damage equal to {@damage 1d6} + your Strength modifier, instead of the bludgeoning damage normal for an unarmed strike.";
+const NEW = "You have barbs that you can use to make unarmed strikes. When you hit with them, the strike deals {@damage 1d6} + your Strength modifier slashing damage, instead of the bludgeoning damage normal for an unarmed strike.";
+const FANG = "Your cold fang is a natural weapon, which counts as a simple melee weapon with which you are proficient. You add your Constitution modifier, instead of your Strength modifier, to the attack and damage rolls when you attack with this fang. It deals {@damage 1d4} piercing damage on a hit. While you are hurt, you have advantage on attack rolls you make with this fang.";
+
+const read = (...entries) => naturalWeapons([{name: "Barbs", origin: "species", entries}]);
+const strike = (die, type) => [{name: "Barbs", die, type, ability: "str", unarmed: true}];
+
+let idx;
+before(async () => {
+	const base = (await fixtureIndex()).idx;
+	const species = (name, trait, text, ...more) => [`${name.toLowerCase()}|hb`, {name, source: "HB", size: ["M"], speed: 30, entries: [{type: "entries", name: trait, entries: [text]}, ...more]}];
+	const FRENZY = {type: "entries", name: "Barb Frenzy", entries: ["As a bonus action, you can make a special attack with your {@b barbs}. If the attack hits, it deals its normal damage, and you gain temporary hit points equal to your proficiency bonus. You can use this trait a number of times equal to your proficiency bonus, and you regain all expended uses when you finish a long rest."]};
+	const SNAP = {type: "entries", name: "Barb Snap", entries: ["As a bonus action, you can make a special attack with your barbs. If the attack hits, it deals its normal damage, and you gain temporary hit points (minimum of 1) equal to your Constitution modifier, and you can't use this trait again until you finish a short or long rest."]};
+	const TAP = {type: "entries", name: "Tail Tap", entries: ["As a bonus action, you can make a special attack with your tail."]};
+	idx = {...base, races: new Map([...base.races, species("Barbling", "Barbs", OLD, FRENZY, SNAP, TAP), species("Newling", "Barbs", NEW), species("Fangling", "Cold Fang", FANG)])};
+});
+const hero = (species, extra = {}) => ({
+	...newCharacter({ruleset: "2014", name: "Barb"}), abilities: {method: "manual", base: {str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10}},
+	species: {key: `${species}|hb`}, levels: [{class: "fighter|tst", hp: null}], ...extra,
+});
+const attacks = (...args) => evaluate(hero(...args), idx).sheet.attacks;
+
+test("a natural weapon has a row between the weapons and the unarmed strike", () => {
+	for (const ruleset of ["2014", "2024"]) {
+		const rows = attacks("barbling", {ruleset, inventory: [{id: "w", ref: "longsword|tst", qty: 1, equipped: true}]});
+		assert.deepEqual(rows.map(a => a.name), ["Longsword", "Barbs", "Unarmed Strike"]);
+		const {toHit, damage, damageType, reach, proficient, unarmed} = rows[1];
+		assert.deepEqual([toHit, damage, damageType, reach, proficient, unarmed], [5, "1d6+3", "piercing", 5, true, undefined]);
+		assert.deepEqual([rows[2].damage, rows[2].damageType], ["4", "B"], "the unarmed strike stays");
+	}
+	assert.deepEqual(attacks("newling").map(a => [a.name, a.damage, a.damageType])[0], ["Barbs", "1d6+3", "slashing"]);
+});
+
+test("a natural weapon with its own ability uses it for both rolls", () => {
+	const [fang] = attacks("fangling");
+	assert.deepEqual([fang.ability, fang.toHit, fang.damage], ["con", 4, "1d4+2"]);
+});
+
+test("modifiers count, and the player can hide the row", () => {
+	const customModifiers = [{id: "m1", target: "attack", value: 1, label: "x"}, {id: "m2", target: "damage", value: 2, label: "y"}];
+	const [barbs] = attacks("barbling", {customModifiers});
+	assert.deepEqual([barbs.toHit, barbs.damage], [6, "1d6+5"]);
+	const char = hideAction(hero("barbling"), {id: `attack:${barbs.id}`});
+	assert.deepEqual(validateCharacter(char).actionList.hidden, ["attack:natural:barbs"]);
+});
+
+test("the sentences of the older and the newer books count", () => {
+	assert.deepEqual(read(OLD), strike("1d6", "piercing"));
+	assert.deepEqual(read(NEW), strike("1d6", "slashing"));
+	assert.deepEqual(read("Each barb is also a natural weapon, which you can use to make an unarmed strike. If you hit with it, the target takes bludgeoning damage equal to {@damage 1d6} + your Strength modifier."), strike("1d6", "bludgeoning"));
+	assert.deepEqual(read("You are proficient with your unarmed strikes, which deal {@damage 1d4} slashing damage on a hit."), strike("1d4", "slashing"));
+	assert.deepEqual(read({type: "list", items: ["Your skin is hard.", OLD]}), strike("1d6", "piercing"));
+	assert.deepEqual(read({type: "entries", name: "Tail", entries: [OLD]}).map(w => w.name), ["Tail"]);
+});
+
+test("a weapon for a time, an option and a feature of a class give no attack", () => {
+	assert.deepEqual(read("While shifted, you can use your barbs to make an unarmed strike as a bonus action. If you hit with your barbs, you can deal piercing damage equal to {@damage 1d6} + your Strength modifier."), []);
+	assert.deepEqual(read("Barbs grow for 1 minute. You can make unarmed strikes with them. If you hit with them, you deal piercing damage equal to {@damage 1d6} + your Strength modifier."), []);
+	assert.deepEqual(read({type: "list", items: [{type: "item", name: "Tail", entry: OLD, entries: [OLD]}]}), []);
+	assert.deepEqual(read("You know much about natural weapons and unarmed strikes."), []);
+	assert.deepEqual(read(null, 5, {type: "list"}, {entries: "x"}), []);
+	assert.deepEqual(naturalWeapons([{name: "Barbs", origin: "class", entries: [OLD]}, {name: "x", origin: "feat"}]), []);
+});
+
+test("a trait that attacks with a natural weapon as a bonus action has the values of the attack", () => {
+	for (const ruleset of ["2014", "2024"]) {
+		const {sheet} = evaluate(hero("barbling", {ruleset}), idx);
+		const row = name => sheet.actions.rows.find(r => r.name === name);
+		const {id, type, attack, uses} = row("Barb Frenzy");
+		assert.deepEqual([type, attack.id, attack.name, attack.toHit, attack.damage, attack.damageType], ["bonus", id, "Barb Frenzy", 5, "1d6+3", "piercing"]);
+		assert.deepEqual([uses.length, sheet.resources.find(r => r.id === uses[0]).max], [1, 2]);
+		const snap = sheet.resources.find(r => r.name === "Barb Snap");
+		assert.deepEqual([snap.max, snap.recharge, row("Barb Snap").uses, row("Barb Snap").attack.damage], [1, "short", [snap.id], "1d6+3"]);
+		assert.equal(row("Tail Tap").attack, undefined, "the character has no such weapon");
+	}
+});
+
+test("a monk uses the martial arts for strikes with a natural weapon", () => {
+	const monk = {...idx.classes.get("fighter|tst"), name: "Monk", source: "HB", classTableGroups: [{colLabels: ["Martial Arts"], rows: [[{type: "dice", toRoll: [{number: 1, faces: 8}]}]]}]};
+	const more = {...idx, classes: new Map([...idx.classes, ["monk|hb", monk]])};
+	const base = {str: 10, dex: 16, con: 14, int: 10, wis: 10, cha: 10};
+	const [first] = evaluate(hero("barbling", {levels: [{class: "monk|hb", hp: null}], abilities: {method: "manual", base}}), more).sheet.attacks;
+	assert.deepEqual([first.name, first.ability, first.damage, first.damageType], ["Barbs", "dex", "1d8+3", "piercing"]);
+});

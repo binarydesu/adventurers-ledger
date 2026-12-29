@@ -1,7 +1,7 @@
 // The box "Actions" of the sheet.
 import {newCharacter} from "../../shared/character.js";
 import {expect, test} from "@playwright/test";
-import {flow, importCharacter, noSideScrollNow, page, priestCharacter, saved, spellRows} from "../helpers/flows.mjs";
+import {addHomebrew, flow, importCharacter, noSideScrollNow, page, priestCharacter, saved, spellRows} from "../helpers/flows.mjs";
 
 flow();
 
@@ -304,4 +304,43 @@ test("actions: the own uses of a row have their name beside a shared pool", asyn
 	} finally {
 		await page.request.delete(`/api/homebrew/${id}`, {headers});
 	}
+});
+
+test("actions: a natural weapon is an attack, and a trait that bites with a bonus action has its values and its uses", async () => {
+	await addHomebrew("Marsh Book", {
+		_meta: {sources: [{json: "HBMarsh", full: "The Marsh Book", abbreviation: "HBMarsh"}], edition: "classic"},
+		race: [{name: "Marshling", source: "HBMarsh", size: ["M"], speed: 30, entries: [
+			{type: "entries", name: "Nip", entries: ["Your toothy maw is a natural weapon, which you can use to make unarmed strikes. If you hit with it, you deal piercing damage equal to {@damage 1d6} + your Strength modifier."]},
+			{type: "entries", name: "Marsh Hunger", entries: ["As a bonus action, you can make a special attack with your nip. If the attack hits, it deals its normal damage, and you can't use this trait again until you finish a short or long rest."]},
+		]}],
+	});
+	await importCharacter({
+		...newCharacter({ruleset: "2014", name: "Marsh Hero"}),
+		species: {key: "marshling|hbmarsh"},
+		abilities: {method: "manual", base: {str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10}},
+		levels: [{class: "barbarian|ts1", hp: null}],
+	});
+	await page.setViewportSize({width: 1280, height: 900});
+	await page.getByRole("tab", {name: "Main"}).click();
+	const box = page.locator(".actions-panel");
+	const group = type => box.locator(`.action-cols__type--${type}`);
+	const row = (type, name) => group(type).locator(".action-cols__row", {has: page.getByText(name, {exact: true})});
+	const values = async line => [await line.locator(".action-cols__hit").innerText(), await line.locator(".action-cols__damage").innerText()];
+	expect(await values(row("action", "Nip"))).toEqual(["+5", "1d6+3 piercing"]);
+	expect(await values(row("bonus", "Marsh Hunger"))).toEqual(["+5", "1d6+3 piercing"]);
+	await expect(row("bonus", "Marsh Hunger").locator(".pip")).toHaveCount(1);
+	await expect(row("action", "Unarmed Strike")).toHaveCount(1);
+
+	const lastRoll = page.locator(".dice-panel .roll").first();
+	await row("bonus", "Marsh Hunger").locator(".action-cols__hit button").click();
+	await expect(lastRoll).toContainText("Marsh Hunger attack");
+	await row("bonus", "Marsh Hunger").locator(".action-cols__damage button").first().click();
+	await expect(lastRoll).toContainText("Marsh Hunger damage");
+	await row("action", "Nip").locator(".attack-name").click();
+	await expect(page.getByRole("dialog")).toContainText("Your toothy maw");
+	await page.getByRole("dialog").locator(".modal__close").click();
+
+	await page.setViewportSize({width: 390, height: 844});
+	await noSideScrollNow();
+	await page.setViewportSize({width: 1280, height: 720});
 });

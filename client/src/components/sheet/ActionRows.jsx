@@ -115,25 +115,31 @@ function weaponDetails (a, {sheet, features, idx, t}) {
 	return feature ? {kind: "feature", entity: feature} : null;
 }
 
+/** The cells of an attack: the to-hit value, the damage and the range. */
+function attackCells (a, {sheet, attacks, t}) {
+	return {
+		hit: <button type="button" className="rollable" title={t("sheet.toHit")} onClick={e => attacks.attack(e, a)}>
+			<RollBonus value={a.toHitDice ?? a.toHit} mods={sheet.rollMods} tags={["attack"]} />
+		</button>,
+		damage: <WeaponDamage a={a} attacks={attacks} />,
+		range: a.reach && a.range
+			? t("sheet.actions.reachOrRange", {reach: a.reach, range: a.range})
+			: t("sheet.actions.feet", {n: a.range || a.reach || 5}),
+	};
+}
+
 /** `attacks` has the rolls of the attacks. `change` is null in a read-only view. */
 export function WeaponRow ({a, sheet, features, idx, attacks, change, showEnd}) {
 	const t = useT();
 	const {setPopover} = useApp();
 	const details = weaponDetails(a, {sheet, features, idx, t});
-	const range = a.reach && a.range
-		? t("sheet.actions.reachOrRange", {reach: a.reach, range: a.range})
-		: t("sheet.actions.feet", {n: a.range || a.reach || 5});
 	const sub = [
 		...(a.reach ? [t("sheet.actions.melee")] : a.ammo ? [] : [t("sheet.actions.ranged")]),
 		...(a.mastery.length ? [a.mastery.join(", ")] : []),
 		...(a.proficient ? [] : [<span key="prof" className="text-danger">{t("sheet.actions.notProficient")}</span>]),
 	];
 	return <Row name={a.name} onShow={details ? () => setPopover(details) : null} sub={sub}
-		below={<AmmoField attack={a} change={change} />}
-		hit={<button type="button" className="rollable" title={t("sheet.toHit")} onClick={e => attacks.attack(e, a)}>
-			<RollBonus value={a.toHitDice ?? a.toHit} mods={sheet.rollMods} tags={["attack"]} />
-		</button>}
-		damage={<WeaponDamage a={a} attacks={attacks} />} range={range} showEnd={showEnd} />;
+		below={<AmmoField attack={a} change={change} />} {...attackCells(a, {sheet, attacks, t})} showEnd={showEnd} />;
 }
 
 /** The dice of the classes, such as Sneak Attack. */
@@ -194,11 +200,15 @@ function featureOrigin (row, t) {
 
 const featureDetails = row => ({kind: "feature", entity: {name: row.name, source: row.source, entries: row.entries}});
 
-/** `potion` is the item of a healing potion that the viewer can drink, or null. */
-export function FeatureRow ({row, resources, state, setState, potion = null, sheet, roll, change, showEnd}) {
+/**
+ * `potion` is the item of a healing potion that the viewer can drink, or null. A feature that attacks with a natural
+ * weapon has the values of this attack.
+ */
+export function FeatureRow ({row, resources, state, setState, potion = null, sheet, attacks, roll, change, showEnd}) {
 	const {setPopover} = useApp();
 	const t = useT();
-	return <Row values={false} name={row.name} onShow={() => setPopover(featureDetails(row))}
+	const values = row.attack ? attackCells(row.attack, {sheet, attacks, t}) : {values: false};
+	return <Row {...values} name={row.name} onShow={() => setPopover(featureDetails(row))}
 		sub={[...featureOrigin(row, t), ...(potion?.qty > 1 ? [`× ${potion.qty}`] : [])]}
 		end={resources.length || potion ? <>
 			{resources.length ? <Uses row={row} resources={resources} state={state} setState={setState} /> : null}
