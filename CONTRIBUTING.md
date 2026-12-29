@@ -1,6 +1,8 @@
 # Contributing
 
-This page gets you from a fresh clone to a tested change. `CLAUDE.md` has the hard rules in short form, for people and for coding agents. `docs/MAINTENANCE.md` explains how the parts work together and has recipes for the usual changes. `docs/ARCHITECTURE.md` has the details of the design.
+This page gets you from a fresh clone to a tested change. [CLAUDE.md](CLAUDE.md) has the hard rules in short form, for people and for coding agents.
+
+To learn the code step by step, read [docs/DEVELOPING.md](docs/DEVELOPING.md). [docs/README.md](docs/README.md) lists all other documents.
 
 ## Start without your own data
 
@@ -20,7 +22,7 @@ For the server edition with hot reload, run `FIVETOOLS_DIR=/path/to/5etools npm 
 
 ## Find the right place
 
-![The parts of the server edition and the static edition](docs/overview.svg)
+![The parts of the three editions](docs/overview.svg)
 
 | You want to change | Look here |
 |---|---|
@@ -53,10 +55,12 @@ A change of a page, a rule or a route comes to all editions. Use the switches of
 | A page, the API or the static backend | `npm run build:static && npm run test:static`, and `npm run build:hosted && npm run test:hosted` |
 | A field that the app saves | `node --test test/server/old-files.test.js`. It loads the files of older versions from `test/old-files`. |
 | The rules or the data build, and you have a 5etools copy | `FIVETOOLS_DIR=/path/to/5etools npm run test:realdata`. `HOMEBREW_DIR=/path/to/files` adds your homebrew files to the check of the spell slots. |
+| Links to GitHub repositories in the app | `npm run test:links`. It needs the network. |
+| The official character sheet | `npm run test:sheet`. It loads the sheet from D&D Beyond into memory and fills it. |
 
 The browser tests need `npx playwright install chromium` once.
 
-The CI also runs the hosted edition and all phone tests in WebKit and Firefox. To do this on your computer, run `npx playwright install --with-deps webkit firefox` once, and then for example `PW_BROWSER=webkit npm run test:hosted`. A test that needs a function of Chromium says so with `onlyChromium` from `test/phone-pages.mjs`.
+The CI also runs the hosted edition and all phone tests in WebKit and Firefox. To do this on your computer, run `npx playwright install --with-deps webkit firefox` once, and then for example `PW_BROWSER=webkit npm run test:hosted`. A test that needs a function of Chromium says so with `onlyChromium` from `test/helpers/phone-pages.mjs`.
 
 The computers of GitHub are slower than yours. Run a new browser test many times under load before you push it, for example `npm run test:hosted -- -g "name of the test" --repeat-each 10 --workers 4`. A test that fails one time in ten waits for the wrong thing: wait for what the user sees or for the saved value, not for a time.
 

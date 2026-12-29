@@ -88,34 +88,34 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   get the tables as an argument. `shared/encounter-plan.js` checks an encounter that the server stores.
 - `shared/roll-table.js` reads the die and the lines of a table. A roll with `lines` gets the text of the line with the
   result as `text`. The server rolls, so it also picks the line.
-- `shared/npc.js` checks an NPC and copies a monster to one. The fields have the names of the 5etools format, so
-  `npcMonster` gives an entry like one of the bestiary. `shared/npc-text.js` shows the texts of an NPC as plain lines for
+- `shared/npc/npc.js` checks an NPC and copies a monster to one. The fields have the names of the 5etools format, so
+  `npcMonster` gives an entry like one of the bestiary. `shared/npc/npc-text.js` shows the texts of an NPC as plain lines for
   the form, with the tags in square brackets, and reads them back. It also puts a spell into such a text.
-  `shared/npc-attack.js` reads the sentence of an attack into fields, only when it can write the same sentence again. It
+  `shared/npc/npc-attack.js` reads the sentence of an attack into fields, only when it can write the same sentence again. It
   writes the sentence in the 2014 or the 2024 form.
-- `shared/npc-values.js` computes the values of an NPC that follow its scores, its challenge rating and its hit dice. An NPC
+- `shared/npc/npc-values.js` computes the values of an NPC that follow its scores, its challenge rating and its hit dice. An NPC
   stores the values, the proficiencies (`prof`) and the keys of the values that the DM has overwritten (`own`). `parseNpc`
   computes all other values again, so a change of a score needs no other change. An NPC without `own` is from before these
   fields. It keeps its values, and the ones that differ from the computed ones count as overwritten.
 - An encounter and a combatant name an NPC with `npcId`, in the place of the key of a monster. Name, challenge rating, hit
   points, armor class and bonus are copies. `server/initiative-view.js` builds a combatant without a player field
   by field for the players, so the id stays with the DM.
-- `shared/npc-names.js` has the name for the players (`playersName`). `shownTo` gives the name and the picture that the
+- `shared/npc/npc-names.js` has the name for the players (`playersName`). `shownTo` gives the name and the picture that the
   players get before and after the DM shows the real name (`revealed`). `maskName` takes the real name out of the texts of a
   roll. The page of the DM does this before it sends the roll, because the server does not know which NPC rolls.
 - The picture of an NPC (`token`) is the path of a picture of the data. `parseNpc` checks it with `IMAGE_PATH_RE` of
   `shared/util.js`, as every other picture.
-- `shared/npc-rating.js` gives the old and the new values of an NPC for another challenge rating. The averages are the
+- `shared/npc/npc-rating.js` gives the old and the new values of an NPC for another challenge rating. The averages are the
   part `monsterAverages` of `/api/data/game-tables`. `server/data/monster-averages.js` computes them once for each build,
-  from all official monsters. `shared/npc-numbers.js` finds the save DCs and the other numbers in the texts.
-- `shared/sidekick.js` gives an NPC the levels of a sidekick class and takes the last one back. It reads what a level gives
+  from all official monsters. `shared/npc/npc-numbers.js` finds the save DCs and the other numbers in the texts.
+- `shared/npc/sidekick.js` gives an NPC the levels of a sidekick class and takes the last one back. It reads what a level gives
   from the sentences of the features, because the data has no fields for it. Both ways change the values of the NPC by the
   same differences, so a start at level 10 is the same as ten steps, and a value that the DM changed keeps the change. The
-  NPC stores the class, what each level has changed and the texts of its features (`shared/sidekick-data.js`), so it works
+  NPC stores the class, what each level has changed and the texts of its features (`shared/npc/sidekick-data.js`), so it works
   without the class in the data. For a class that casts spells, a level also stores the numbers of cantrips, spells and slots,
   and the role with its ability and its spell lists. The list of the spells belongs to the sidekick and not to a level.
-  `shared/npc-numbers.js` finds the texts with numbers that no such change touches.
-- `shared/sidekick-share.js` has what a party stores of a sidekick: whom the DM shares it with, and the hit points. Both
+  `shared/npc/npc-numbers.js` finds the texts with numbers that no such change touches.
+- `shared/npc/sidekick-share.js` has what a party stores of a sidekick: whom the DM shares it with, and the hit points. Both
   belong to the party, so a change of a player gives the NPC no new version. `playerCard` builds what a player gets, field
   by field with `copyStat` of `shared/monster-stat.js`. The static edition reads the card with the same function again.
   `server/sidekicks.js` asks for each answer and each live event who has access, and it stores the access nowhere else. A
@@ -160,46 +160,11 @@ This separation makes the engine a candidate for reuse in other tools that read 
 - The styles follow the 5etools look: compact tables, the 5etools color scheme, a night mode.
 - A service worker (`client/public/sw.js`) makes the app installable. It caches the app shell and up to 400 images, but no other API data.
 
-### Static edition
+## The editions without a server
 
-`vite build client --mode static` builds the client without a server. The name `@backend` then means `client/src/backend/static.js` and not `client/src/backend/server.js`. Both files have the same exports.
-
-- A worker runs `buildCompendium` of the server in the browser. `FetchLoader` reads the files from `data/` of the site.
-- The first build leaves out the bestiary. A second build reads it when a page asks for monsters.
-- The API of the server (`server/api.js`) runs in the browser, so both editions have the same routes, rules and checks. `client/vite.config.js` replaces the modules of Node and `server/http.js` with the small files in `client/src/backend/static`. `ledger.js` gives the API its store, its data and its user.
-- The documents are in IndexedDB (`db.js`, `store.js`). One request is one step. When another tab saved in between, the step runs again.
-- `ledger.js` also makes the file of "Save all to a file" and loads it. A party in the file has no keys and no members. `server/backup-party.js` checks the parts of a party, for this file and for the backup of the server.
-- `client/src/lib/keep-data.js` knows how safe the data is in the browser, and `KeepDataDialog.jsx` shows it. `db.js` sends the event `ledger:saved` after each change. Then the module asks the browser once for persistent storage, and writes the file in the folder of the user. The handle of the folder is in a small database (`file-store.js`). The module never writes a file without content.
-- `site-source.js` says where the data of the site is. `site-content.js` reads homebrew and the blocklist through the scripts of the 5etools site. The worker checks them like an upload. When homebrew breaks the build, the build runs again without it.
-- `client/ledger.html` has the frame of a 5etools page and loads its scripts and styles. `client/public-static/css/ledger/site.css` takes these styles back inside `#ledger-app`. The ID makes its rules stronger than the classes of the site.
-- The build puts `#ledger-app` before each selector of the app, so the styles of the app do not reach the site. Open dialogs with `portalRoot()`, because they get no styles outside `#ledger-app`.
-- `client/src/lib/edition.js` has the switches of the editions. The build leaves out the pages of the other editions.
-- The files lie in `js/ledger` and `css/ledger`, because the service worker of 5etools keeps these folders for use without a connection. Their names have no hash, so the page generator of 5etools can name them and an update replaces them.
-
-A party over a direct connection has these parts:
-
-- `peer.js` connects two browsers with the PeerJS library of the 5etools site. `channel.js` proves on both sides that they know the same secret, and sends JSON messages.
-- `table-host.js` runs in the browser of the DM. It gives the requests of a player to the API, with the player as a normal user.
-- In the hosted edition, `table-host.js` also tells a new player where the rules data of the DM is, and sends the homebrew files (`sharing` in `hosted-source.js`). The page asks through `/api/local/invite/source` and `/api/local/invite/homebrew`. One answer has at most 8 MB of homebrew, so the page asks again until it has all files.
-- `/api/parties/look` gives the name, the rules version and the allowed books of the party behind an invite. The page "New character" uses it in all editions.
-- `tables.js` runs in the browser of a player. The own document of the character stays the one that counts. The table gets a copy without the journal, and can change only the play state, the inventory and the coins. `counts.js` adds up coins and quantities that changed on both sides. `answers.js` builds what comes from the table again, field by field.
-- `live.js` sends the live events to the pages, to the other tabs and to the players.
-- `test/table-pair.mjs` connects several of these apps in one process for tests.
-
-### Hosted edition
-
-`vite build client --mode hosted` builds the parts of the static edition as a page of its own. The page works in any folder of a web server and has no 5etools site around it. These points are different:
-
-- `client/hosted.html` is the page. The header and the night mode are the ones of the server edition. A policy in the page takes the place of the security headers, because a static web server does not send them.
-- The name `@source` says where the data is. It means `site-source.js` in the static edition and `hosted-source.js` in the hosted edition. Both files have the same exports.
-- `client/src/pages/GameData.jsx` is the first page. The user enters an address or picks a ZIP file. The page also has the homebrew files, the list of a homebrew repository (`HomebrewBrowser.jsx`, which the server edition uses too) and the backup, and it works without rules data. After each change, the page loads again, so no part keeps old data.
-- For an address, `FetchLoader` reads the files from the other host. The host must allow this (CORS).
-- `built-data.js` keeps the finished rules data for the next start, packed, beside the data files. It counts only with the same build of the data worker, the same source and the same homebrew files. The name of the worker file has a hash, and this hash names the build. The part with the monsters belongs to one bundle.
-- For an address, a check runs in the background after the start, at most once a day (`CHECK_EVERY`). After a check that did not work, the next one comes after one hour at the earliest. It asks with `HEAD` for the state of each file and of `changelog.json`, which has the versions of 5etools. When something is different, the worker builds the data again. The user gets a message only when the result is different too.
-- For a ZIP file, `zip.js` reads the list at the end of the file and then only the wanted files. So the size of the ZIP file does not matter for the memory. `data-files.js` keeps these files, still packed, in a second database. The database of the characters stays separate.
-- `client/hosted-sw.js` is the service worker. `scripts/hosted-sw.mjs` writes the list of the files and their hashes into it at the end of the build. Each version has a cache of its own. The names of the caches have the folder of the page in them, because the test page lies in the folder of the real page. A start with a connection asks the web server first. Without one, the version starts that ran last with a connection.
-- The worker loads pictures with CORS and keeps only what it can read. Chrome counts about 7 MB of storage for each picture that it cannot read, also when the picture has only 100 KB.
-- `client/src/lib/edition.js` has three switches. `STATIC` means "no Ledger server". `IN_SITE` means "a page of a 5etools site". `HOSTED` means "a page of its own".
+In the static edition and in the hosted edition, the browser also does the work of layer 1 and layer 3.
+[EDITIONS.md](EDITIONS.md) shows how the three editions work and how the build separates them.
+[STATIC.md](STATIC.md) and [HOSTED.md](HOSTED.md) explain the store in the browser, the direct connection of a party, the 5etools site around the page and the service worker.
 
 ## Builder flow
 

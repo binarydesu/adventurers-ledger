@@ -1,6 +1,6 @@
 # Spec: gaps to the Foundry dnd5e character sheet
 
-The analysis is in `docs/backlog/foundry-sheet-gaps.md`. It compares the two sheets. It also has the done
+The analysis is in `analysis.md` in this folder. It compares the two sheets. It also has the done
 tickets T1 to T5 and the list of items that are out of scope.
 
 The tickets T6 to T15 are the files 06 to 15 in `issues/`. The numbers 01 to 05 stay unused.

@@ -1,0 +1,37 @@
+# Documents
+
+## Use the app
+
+| Document | Content |
+|---|---|
+| [hosted/README.md](hosted/README.md) | Hosted edition: first start, parties, backup, own copy |
+| [server/README.md](server/README.md) | Server edition: installation, settings, backup, updates |
+| [static/README.md](static/README.md) | Static edition: installation in a 5etools site |
+| [FEATURES.md](FEATURES.md) | All features, tested versions and the promises of version 1 |
+| [FOUNDRY.md](FOUNDRY.md) | Export to Foundry VTT and import from it |
+| Security: [hosted](hosted/SECURITY.md), [server](server/SECURITY.md), [static](static/SECURITY.md) | Threats, protections and limits of each edition |
+
+The folders `hosted`, `server` and `static` are also in the packages. A file there names only its own edition.
+
+## Change the code
+
+| Document | Content |
+|---|---|
+| [CONTRIBUTING.md](../CONTRIBUTING.md) | From a fresh clone to a tested change |
+| [DEVELOPING.md](DEVELOPING.md) | Learn the code by hand, with the static edition as the example |
+| [EDITIONS.md](EDITIONS.md) | How the three editions work, and what is different in the code |
+| [STATIC.md](STATIC.md) | Each part of the static edition, and how it works together with the 5etools site |
+| [HOSTED.md](HOSTED.md) | Each part of the hosted edition |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | The layers and the details of the modules |
+| [UI-CHECKLIST.md](UI-CHECKLIST.md) | Questions for each new page and dialog |
+| [TRANSLATING.md](TRANSLATING.md) | A new language |
+| [GLOSSARY.md](../GLOSSARY.md) | The terms of the project |
+
+## Take care of the project
+
+| Document | Content |
+|---|---|
+| [VERSIONS.md](VERSIONS.md) | Version numbers, 5etools versions and what comes next |
+| [MAINTENANCE.md](MAINTENANCE.md) | Changes from outside, faults, releases and weak points |
+| [adr](adr) | Decisions and their reasons |
+| [agents](agents) | How coding agents use the tickets and the glossary |

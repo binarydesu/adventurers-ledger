@@ -5,8 +5,9 @@ This page is for a person who takes over the code. It says how the parts work to
 Read in this order:
 
 1. [CONTRIBUTING.md](../CONTRIBUTING.md): start the app and run the tests.
-2. This page.
-3. [ARCHITECTURE.md](ARCHITECTURE.md): the details of each layer. [GLOSSARY.md](../GLOSSARY.md) has the terms, such as Decision, Choice and Pool.
+2. [DEVELOPING.md](DEVELOPING.md): the first changes by hand, with the static edition as the example.
+3. This page.
+4. [EDITIONS.md](EDITIONS.md) and [ARCHITECTURE.md](ARCHITECTURE.md): the three editions and the details of each layer. [GLOSSARY.md](../GLOSSARY.md) has the terms, such as Decision, Choice and Pool.
 
 Most source files start with a comment that says what the file does and why. Read that comment first.
 
@@ -78,7 +79,7 @@ Write the test first, and see it fail. All tests use the synthetic data of `test
 
 ### A feature gives a wrong number
 
-1. Reproduce it in a unit test. `test/unit/engine.test.js` has examples. `fixtureIndex()` in `test/helpers.mjs` gives the test data.
+1. Reproduce it in a unit test. `test/unit/engine.test.js` has examples. `fixtureIndex()` in `test/helpers/helpers.mjs` gives the test data.
 2. Find out which of the three places above must know the rule.
 3. For a feature that the data has only as text, add one row to a table in `curated.js`. `SPELL_EFFECTS` has the ready-made effects of spells, `FLAT_EFFECTS` has fixed bonuses, `FEATURE_RESOURCES` has counters, and `AC_FORMULAS` has armor class. `SHARED_BY_CLASSES` has the counters that several classes share. Only `shared/engine/counters.js` reads `FEATURE_RESOURCES`, `RESOURCE_COLUMNS` and `SHARED_BY_CLASSES`. Its tests are in `test/unit/counters.test.js`, and they need no index. `text-uses.js` reads the uses of a class feature from its text. A row in `FEATURE_RESOURCES` wins over the text, so use a row to correct a counter. Set `ruleset` if the rule differs between 2014 and 2024. `FEATURE_MODES` has the features with a Mode: what the player changes during play, such as the model of an armor. One row gives the feature a list on the sheet, and `modes.js` reads the options from the data.
 4. If you have a 5etools copy, run `npm run test:realdata`.
@@ -86,7 +87,7 @@ Write the test first, and see it fail. All tests use the synthetic data of `test
 To see the result of the engine without the app, save this as `try.mjs` in the main folder and run `node try.mjs`. Do not commit the file.
 
 ```js
-import {fixtureIndex} from "./test/helpers.mjs";
+import {fixtureIndex} from "./test/helpers/helpers.mjs";
 import {evaluate} from "./shared/engine/evaluate.js";
 import {newCharacter} from "./shared/character.js";
 
@@ -104,7 +105,7 @@ console.log(result.choices.filter(c => c.missing).map(c => c.id));
 3. If only the owner may see it, add it to `PRIVATE` in the same file.
 4. Add the text `conflict.field.<name>` to `client/src/i18n/en.js`.
 5. Run `npm run test:unit`. `save-merge.test.js` fails when step 2 or 4 is missing.
-6. If the field must survive an export to Foundry VTT, add it to the flag in `shared/foundry.js` and `shared/foundry-import.js`.
+6. If the field must survive an export to Foundry VTT, add it to the flag in `shared/foundry/export.js` and `shared/foundry/import.js`.
 
 Increase `SCHEMA_VERSION` and use `migrate` only when an existing field changes its meaning.
 
@@ -152,8 +153,8 @@ The app depends on things that others change. These are the usual reasons for a 
 | 5etools changes or removes `lib/peerjs.js`, a new PeerJS version works in another way, or the PeerJS broker is down | No table opens. Characters still work. | `client/src/backend/static/peer.js` |
 | GitHub changes GitHub Pages or its actions | The last job of the workflow `ci.yml` fails. The old page stays online. | `.github/workflows/pages.yml` |
 | A linked GitHub repository moves or is gone | "Use GitHub" or the homebrew list fails. `npm run test:links` names the address. | Change the address in `client/src/lib/public-repos.js`. For the mirror, also change `docs/server/README.md`, `docker-compose.yml` and `portable/ledger.env.example`. |
-| D&D Beyond changes the official sheet | "Official sheet" refuses the file. `npm run test:sheet` fails. | Add an edition to `shared/sheet-template.js`. |
-| Foundry VTT or `dnd5e` changes its format | The import into Foundry fails or loses values | `shared/foundry.js`, and the steps in [FOUNDRY.md](FOUNDRY.md) |
+| D&D Beyond changes the official sheet | "Official sheet" refuses the file. `npm run test:sheet` fails. | Add an edition to `shared/pdf/sheet-template.js`. |
+| Foundry VTT or `dnd5e` changes its format | The import into Foundry fails or loses values | `shared/foundry/export.js`, and the steps in [FOUNDRY.md](FOUNDRY.md) |
 | The Foundry module Plutonium changes its interface | The macro in the export dialog stops with a message | `client/src/foundry/plutonium-macro.js` |
 | Node.js ends the support of a version | Security updates stop | See "Update Node.js and packages" |
 
@@ -200,6 +201,8 @@ At run time, the server needs only Node.js, and the client needs only `react` an
 The Node.js version is in several places: `engines` in `package.json`, `Dockerfile`, `portable/start.sh`, `portable/start.ps1`, and the workflows in `.github/workflows`. Change them together.
 
 ### Make a release
+
+[VERSIONS.md](VERSIONS.md) says when a release is due and which number it gets.
 
 1. Set the version in `package.json` and `package-lock.json`.
 2. Rename "Unreleased" in `CHANGELOG.md` to the version and the date. Write the part "In short" below it. It becomes the text of the release on GitHub.
@@ -273,7 +276,8 @@ Know the reason before you change one of these points.
 
 ## Weak points
 
-- `evaluate.js` has more than 2500 lines, and `test/e2e/flows.spec.js` has more than 3800. Take out one part at a time, with the tests as a net.
+- `evaluate.js` has about 3200 lines. Take out one part at a time, with the tests as a net.
+- `test/e2e/flows.spec.js` has about 6900 lines, and its tests build on each other. Put a new browser test into a file of its own when it does not need the story.
 - The curated rules depend on English feature names. Data in another language gets no curated rules.
 - There is no type check and no linter. The style is: tabs, double quotes, a space before the parentheses of a function definition, comments in short English sentences.
 - The Foundry export has no automatic test inside Foundry. The open points are in [FOUNDRY.md](FOUNDRY.md).

@@ -1,9 +1,9 @@
 # Foundry VTT export and import
 
 This note describes how the app maps a character to a Foundry VTT actor of the `dnd5e` game system, and back.
-The code is in `shared/foundry.js` (export) and `shared/foundry-import.js` (import).
-`shared/foundry-uses.js` finds the item of each counter, for both directions.
-`shared/foundry-text.js` makes the texts, and `shared/foundry-pictures.js` chooses the pictures.
+The code is in `shared/foundry/export.js` (export) and `shared/foundry/import.js` (import).
+`shared/foundry/uses.js` finds the item of each counter, for both directions.
+`shared/foundry/text.js` makes the texts, and `shared/foundry/pictures.js` chooses the pictures.
 The macro for the module Plutonium is `client/src/foundry/plutonium-macro.js`.
 
 ## Target version

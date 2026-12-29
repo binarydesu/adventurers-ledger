@@ -93,20 +93,20 @@ Line numbers are for commit `21882be`.
 ## Tickets
 
 The open tickets T6 to T15 are in the issue tracker. Each ticket file has its status. The file
-[spec.md](../../.scratch/foundry-sheet-gaps/spec.md) has the order and the rules for all tickets.
+[spec.md](spec.md) has the order and the rules for all tickets.
 
 | Ticket | Title | File |
 |---|---|---|
-| T6 | Effects that you switch on and off (L) | [06-switchable-effects.md](../../.scratch/foundry-sheet-gaps/issues/06-switchable-effects.md) |
-| T7 | Conditions change rolls (M) | [07-conditions-change-rolls.md](../../.scratch/foundry-sheet-gaps/issues/07-conditions-change-rolls.md) |
-| T8 | Hit point box for death saves and damage types (S) | [08-death-saves-and-damage-types.md](../../.scratch/foundry-sheet-gaps/issues/08-death-saves-and-damage-types.md) |
-| T9 | Critical hits and off-hand attack (S) | [09-critical-hits-and-off-hand.md](../../.scratch/foundry-sheet-gaps/issues/09-critical-hits-and-off-hand.md) |
-| T10 | Spell filters and feature search (S) | [10-spell-filters-and-feature-search.md](../../.scratch/foundry-sheet-gaps/issues/10-spell-filters-and-feature-search.md) |
-| T11 | Level-up: changed values and replaced choices (M) | [11-level-up-values-and-replacements.md](../../.scratch/foundry-sheet-gaps/issues/11-level-up-values-and-replacements.md) |
-| T12 | Use potions and ammunition (M) | [12-use-potions-and-ammunition.md](../../.scratch/foundry-sheet-gaps/issues/12-use-potions-and-ammunition.md) |
-| T13 | Game master: group rest and level progress (M) | [13-group-rest-and-level-progress.md](../../.scratch/foundry-sheet-gaps/issues/13-group-rest-and-level-progress.md) |
-| T14 | Favorites (M) | [14-favorites.md](../../.scratch/foundry-sheet-gaps/issues/14-favorites.md) |
-| T15 | Inventory comfort and attunement limit (M) | [15-inventory-comfort.md](../../.scratch/foundry-sheet-gaps/issues/15-inventory-comfort.md) |
+| T6 | Effects that you switch on and off (L) | [06-switchable-effects.md](issues/06-switchable-effects.md) |
+| T7 | Conditions change rolls (M) | [07-conditions-change-rolls.md](issues/07-conditions-change-rolls.md) |
+| T8 | Hit point box for death saves and damage types (S) | [08-death-saves-and-damage-types.md](issues/08-death-saves-and-damage-types.md) |
+| T9 | Critical hits and off-hand attack (S) | [09-critical-hits-and-off-hand.md](issues/09-critical-hits-and-off-hand.md) |
+| T10 | Spell filters and feature search (S) | [10-spell-filters-and-feature-search.md](issues/10-spell-filters-and-feature-search.md) |
+| T11 | Level-up: changed values and replaced choices (M) | [11-level-up-values-and-replacements.md](issues/11-level-up-values-and-replacements.md) |
+| T12 | Use potions and ammunition (M) | [12-use-potions-and-ammunition.md](issues/12-use-potions-and-ammunition.md) |
+| T13 | Game master: group rest and level progress (M) | [13-group-rest-and-level-progress.md](issues/13-group-rest-and-level-progress.md) |
+| T14 | Favorites (M) | [14-favorites.md](issues/14-favorites.md) |
+| T15 | Inventory comfort and attunement limit (M) | [15-inventory-comfort.md](issues/15-inventory-comfort.md) |
 
 The tickets T1 to T5 are done. Their text follows.
 

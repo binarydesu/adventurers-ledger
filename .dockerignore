@@ -1,13 +1,24 @@
+# The image needs only client, server, shared, some scripts and the package files.
 .git
 .github
+.claude
+.scratch
 node_modules
 client/dist
+client/dist-static
+client/dist-hosted
+deploy
+docs
+portable
+test
 storage
 storage-*
 backups
 release
+runtime
 test-results
 playwright-report
 *.log
 .env
+ledger.env
 secrets

@@ -1,0 +1,387 @@
+# Parts of the static edition
+
+This page explains each part of the static edition: what it does, where its code is, how the parts work together, and
+where they touch the 5etools site. It is for a person who reads or changes the code. To install the page in a site, read
+[static/README.md](static/README.md). To change the code, read [DEVELOPING.md](DEVELOPING.md).
+
+The static edition is one more page in a 5etools site, `ledger.html`. It has the header and the menu of the site. There
+is no Ledger server. The web server of the site delivers files, and the browser does all other work.
+
+The statements about 5etools are from the source code of version 2.42.1. In this page, `static/` stands for the folder
+`client/src/backend/static/`.
+
+## 1. The big picture
+
+```mermaid
+flowchart TB
+    subgraph site["5etools site"]
+        frame["Header, menu, search, night mode"]
+        brew["Homebrew, prerelease content, blocklist"]
+        files["data/ and img/"]
+        sw["Service worker"]
+        peerlib["lib/peerjs.js"]
+    end
+    subgraph ledger["Adventurer's Ledger in ledger.html"]
+        pages["Pages<br/>client/src/pages"]
+        engine["Rules engine<br/>shared/engine"]
+        backend["Backend<br/>backend/static.js"]
+        worker["Data build in a worker<br/>static/data-worker.js"]
+        api["API of the server<br/>static/ledger.js + server/api.js"]
+        db["IndexedDB<br/>static/db.js"]
+        party["Party connection<br/>static/table-host.js, tables.js"]
+    end
+    frame --- pages
+    pages --> engine
+    pages --> backend
+    backend --> worker
+    backend --> api
+    backend --> party
+    api --> db
+    files --> worker
+    brew -->|"static/site-content.js"| worker
+    peerlib --> party
+    sw -.->|"keeps the files"| ledger
+```
+
+The Ledger reads from the site and never writes to it. It changes no file of the site and no setting of the user there.
+
+## 2. All points of contact with the site
+
+This table is the complete list. If 5etools changes one of these points, the static edition can break.
+
+| Point of contact | What the Ledger uses | Where in the Ledger |
+|---|---|---|
+| Address of the page | `ledger.html` is in the main folder, beside `data/`, `img/`, `js/`, `css/` and `lib/` | `static/site-source.js` |
+| Frame of the page | The elements `#navigation` and `#navbar`, the classes `page__header`, `viewport-wrapper`, `container` | `client/ledger.html` |
+| Styles | `css/bootstrap.css`, `css/main.css`, the layer `vetools` | `client/public-static/css/ledger/site.css` |
+| Night mode | The class `ve-night-mode` on the element `html` | `client/vite.config.js` |
+| Data | `data/**/*.json` | `static/fetch-loader.js` |
+| Pictures | `img/` | `imageUrl` in `backend/static.js` |
+| Homebrew | `BrewUtil2.pGetBrew()` | `static/site-content.js` |
+| Prerelease content | `PrereleaseUtil.pGetBrew()` | `static/site-content.js` |
+| Blocklist | `ExcludeUtil.pInitialise()` and `ExcludeUtil.getList()` | `static/site-content.js` |
+| Direct connection | `lib/peerjs.js`, which gives the object `Peer` | `static/peer.js` |
+| Links to entries | Pages such as `spells.html` and the form of the part after `#` | `shared/tags.js` |
+| Service worker | It keeps `*.html`, `js/**/*.js`, `lib/**/*.js` and `css/**/*.css` | Names of the files in `client/vite.config.js` |
+| Menu | One line in `js/navigation.js`, which a person adds by hand | [static/README.md](static/README.md) |
+
+## 3. The files of the edition
+
+`npm run build:static` writes the folder `client/dist-static`:
+
+| File | Content | Source |
+|---|---|---|
+| `ledger.html` | The page | `client/ledger.html` |
+| `js/ledger/ledger.js` | The app | `client/src/main.jsx` and all that it imports |
+| `js/ledger/data-worker.js` | The data build | `static/data-worker.js` |
+| `js/ledger/image.js` | The work on uploaded pictures. It loads only when a page needs it. | `client/src/lib/image.js` |
+| `css/ledger/ledger.css` | The styles of the app | `client/src/styles.css` |
+| `css/ledger/site.css` | The border between the styles of the site and of the app | `client/public-static` |
+
+`node scripts/package-site.mjs` makes the ZIP file for the release. It adds the license, the README and the security
+page to `js/ledger`. The script stops if a file is outside of `ledger.html`, `js/ledger` and `css/ledger`. Thus the ZIP
+file cannot replace a file of the site.
+
+The names have no hash, unlike the names in the other editions. The reasons:
+
+- An update replaces the old files. Files with a hash would collect in the folder.
+- The page generator of 5etools can name them.
+
+### What the build replaces
+
+`client/vite.config.js` builds the edition with `--mode static`. It replaces these names in the code:
+
+| Name | File | Why |
+|---|---|---|
+| `@backend` | `client/src/backend/static.js` | There is no server for the requests |
+| `@source` | `static/site-source.js` | The data comes from the site |
+| `node:…` | `static/node-shims.js` | A browser has no modules of Node.js |
+| `./http.js` | `static/http.js` | A request in the browser has no stream |
+| `./backup-api.js` | `static/no-backup.js` | The backup is a file that the app writes itself |
+
+In `client/src/lib/edition.js`, the switches `IN_SITE` and `STATIC` are true, and `HOSTED` is false. The build removes
+code behind a false switch.
+
+## 4. The start, step by step
+
+```mermaid
+sequenceDiagram
+    participant S as Site
+    participant L as Ledger page
+    participant W as Worker
+    participant D as IndexedDB
+    S->>L: ledger.html, styles of the site, styles of the Ledger
+    S->>L: Menu and night mode start
+    L->>D: Open the own characters and parties
+    L->>L: Wait until the scripts of the site have run
+    L->>S: Homebrew, prerelease content, blocklist
+    L->>W: Start with these files and the address of data/
+    W->>S: Load the data files
+    W->>L: Rules data
+    L->>L: Show the page "Roster"
+```
+
+1. The browser loads `ledger.html`. The page has the scripts of the site that the menu, the search and the homebrew
+   need.
+2. The build puts the script of the Ledger into the head of the page. Thus it starts before some scripts of the site are
+   ready.
+3. `client/src/main.jsx` draws the app into `#root`, which is in `#ledger-app`.
+4. `backend/static.js` opens the database and starts `LedgerApp` (`static/app.js`).
+5. `readContent()` in `static/site-source.js` waits for the event `DOMContentLoaded` or `load`. After it, `BrewUtil2`,
+   `PrereleaseUtil` and `ExcludeUtil` exist.
+6. A worker builds the rules data (see part 6).
+7. `lib/app.jsx` makes the index for the rules engine, and the page shows.
+
+The app does not register a service worker, because the one of the site is in charge of the whole folder.
+
+## 5. The page inside of the site
+
+### The frame
+
+`client/ledger.html` copies the frame of a normal 5etools page: the header, the menu and the box `viewport-wrapper`.
+`js/navigation.js` of the site fills the menu. The app itself leaves out what the site already has:
+
+| The site has | So the Ledger leaves out | Where |
+|---|---|---|
+| Header with the title | Its own header | `App.jsx` |
+| Switch for the night mode | Its own switch | `App.jsx`, `lib/app.jsx` |
+| Lists of spells, items and monsters | The page "Tools" | `App.jsx` |
+| Pages for homebrew and blocklist | The page "Homebrew" | `App.jsx` |
+| "Add as App" in its menu | The button to install the app | `KeepDataDialog.jsx`. The page has no own manifest. |
+
+### Styles
+
+Two applications share one page, so their styles must not mix. Three rules do this:
+
+1. **Styles of the Ledger do not reach the site.** The build puts `#ledger-app` before each selector of the app.
+   `scopedStyles` in `client/vite.config.js` does this. For example, `.btn` becomes `#ledger-app .btn`.
+2. **Styles of the site do not reach the Ledger.** `site.css` sets `all: revert` for all elements in `#ledger-app`.
+   Pictures and drawings are not included, because they would lose their size.
+3. **Rules with `!important` need an own answer.** The site marks some classes, such as `.small`, with `!important` in
+   the layer `vetools`. `site.css` corrects them in the same layer.
+
+The order of the files is important: styles of the site, then `site.css`, then `ledger.css`.
+
+A dialog can leave its place in the page, for example to lie above all other parts. It must stay inside of
+`#ledger-app`, or it has no styles. `portalRoot()` in `client/src/lib/page.js` gives the correct element.
+
+### Night mode
+
+The user changes the night mode in the menu of the site. The script `js/styleswitch.js` sets the class `ve-night-mode`
+on the element `html`. In the source, the styles of the app use `html.night`. The build changes this into
+`html.ve-night-mode #ledger-app`. The app needs no code for it.
+
+### Scrolling
+
+A 5etools page scrolls the box `viewport-wrapper` and not the window. On a screen of at most 991 pixels, it scrolls the
+window. `pageScroller()` in `client/src/lib/page.js` finds the correct element. Use this function for each change of the
+scroll position. `site.css` sets `overflow: visible` on small screens, so the bars of the app stay in view.
+
+### Address
+
+The router (`client/src/lib/router.js`) uses the part after `#`, for example `ledger.html#/c/<id>/sheet`. The other
+pages of 5etools also use this part, but each one only for itself.
+
+## 6. The rules data
+
+### Which files the build reads
+
+`static/fetch-loader.js` reads the files from `data/`, at most eight at the same time. The browser asks the web server
+each time if its copy is still current (`cache: "no-cache"`).
+
+There are two builds:
+
+| Part | Content | When |
+|---|---|---|
+| `bundle` | Classes, species, backgrounds, feats, spells, items | At each start |
+| `monsters` | Bestiary, tables for encounters and loot | When a page needs them, for example for a companion or the initiative |
+
+`BIG` in `fetch-loader.js` lists the files of the second part. With 5etools 2.42.1, the first part reads about 100
+files.
+
+The edition does not store the finished rules data, because the files are near and the service worker of the site can
+keep them. `openBuilt()` in `site-source.js` returns null for this reason. The hosted edition is different in this
+point.
+
+### What the build does
+
+`static/data-worker.js` calls `buildCompendium` in `server/data/compendium.js`. This is the code of the server edition.
+It resolves copies between entries, checks each field, and makes one object, the *bundle*.
+
+The worker runs beside the page, so the page can react during the build.
+
+### Homebrew, prerelease content and blocklist
+
+The user adds these on the pages of the site: `managebrew.html`, `manageprerelease.html` and `blocklist.html`. The
+Ledger has no page for them.
+
+1. `readSiteContent()` in `static/site-content.js` asks the scripts of the site.
+   - `pGetBrew()` also gives the files that the operator of the site put into the folders `homebrew/` and `prerelease/`.
+   - The function does not read the storage of the site directly, because 5etools can change its form.
+2. A file with only adventures or books has nothing for a character. The app lists it, but does not use it.
+3. In the worker, `checkBrews()` checks each file with the code that checks an upload in the server edition. The limit
+   is 100 files with 50 MB each.
+4. `blocklistPolicy()` changes the blocklist into the content settings of the data build. A blocked entry is then in no
+   list.
+5. If the homebrew breaks the build, or if the build takes more than 90 seconds, the build runs again without homebrew.
+   The characters stay available.
+
+`SiteContent.jsx` shows the numbers and the problems on the page "Roster".
+
+The app reads all this once at the start. If the user changes the homebrew in another tab, they must load `ledger.html`
+again.
+
+If a site does not have one of these scripts, the app works without this content.
+
+### Pictures and links
+
+- `imageUrl()` makes the address of a picture from `img/` of the site. For homebrew, only pictures from
+  `raw.githubusercontent.com` are possible.
+- A name in a rules text, such as a spell, opens a window of the app. If the app does not have the entry, `siteLink()`
+  in `shared/tags.js` makes a link to the page of the site, for example `spells.html#fireball_phb`.
+
+## 7. The API without a server
+
+The pages send requests such as `GET /api/characters`. No request leaves the browser:
+
+| Request | Who answers |
+|---|---|
+| `/api/session` | `static/app.js`. The user is always signed in. |
+| `/api/local/…` | `static/app.js`: backup, name of the player, state of the tables |
+| A party of another DM | `static/tables.js`, over the direct connection |
+| All other requests | `static/ledger.js`, which runs `server/api.js` |
+
+`static/ledger.js` gives the API a store, the rules data and one user with the id `localuser`. `ROUTES_RE` lists the
+paths that exist here: `/api/data`, `/api/characters`, `/api/parties`, `/api/trash`, `/api/npcs` and `/api/roll-tables`.
+
+Because it is the same API, all checks and limits of the server edition also count here.
+
+## 8. The characters in the browser
+
+### The database
+
+`static/db.js` uses the database `adventurers-ledger` in IndexedDB. Each document is one row with a key, for example
+`characters/<id>`, and a revision number.
+
+`static/store.js` runs one step at a time:
+
+1. Read the rows that are newer than the known revision.
+2. Let the API change the documents in memory.
+3. Write all changes in one transaction, if the revision is still the same.
+4. If another tab was faster, forget the changes and run the step again.
+
+`static/live.js` then tells the pages, the other tabs (through a `BroadcastChannel`) and the players about the change.
+
+### Shared storage with the site
+
+A browser stores data for each origin, for example `https://5e.example.org`. The site and the Ledger have the same
+origin. Know these effects:
+
+- The names are different, so nothing overwrites the other. The site has its own database for homebrew and settings.
+- "Clear data of this website" in the browser deletes both.
+- "Save State to File" in the menu of the site has only the data of the site. **The characters are not in this file.**
+  The file of the Ledger is "Save all to a file" on the page "Roster".
+- If the site moves to another address, the characters stay at the old one. The user must save them to a file first.
+- Each script on this origin can read the characters. The operator of the site must trust all files there.
+
+### Ways to keep the characters
+
+`client/src/lib/keep-data.js` does this:
+
+- It asks the browser once to keep the data (`navigator.storage.persist()`).
+- In Chrome and Edge on a computer, it can write all data to a file in a folder of the user after each change.
+- The page "Roster" shows a reminder when the last file is older than 30 days.
+
+`backup()` and `restore()` in `static/ledger.js` write and read the file.
+
+## 9. Parties
+
+The browser of the DM is the server of the party. The party is open while the DM has `ledger.html` open. The code calls
+this a *table*.
+
+### The parts
+
+| File | Task |
+|---|---|
+| `static/peer.js` | Loads `lib/peerjs.js` of the site and opens a connection between two browsers |
+| `static/channel.js` | Proves that both sides know the secret of the invite. Then it sends messages and counts their size. |
+| `static/table-host.js` | At the DM: gives the requests of a player to the API, as a normal user |
+| `static/tables.js` | At the player: holds the connection and keeps both copies of the character the same |
+| `static/answers.js` | At the player: builds each answer of the DM again, field by field |
+| `static/counts.js` | Adds coins and quantities that changed on both sides |
+
+### What the site gives
+
+5etools has `lib/peerjs.js` for its own initiative tracker. The Ledger loads this file only when somebody opens or joins
+a table. If the file is missing, the app says so. The two browsers find each other through the public broker of PeerJS.
+
+The invite link is `ledger.html#/join/<code>.<secret>` on the same site. The players open the same site as the DM, so
+they have the same data files. For this reason, the table does not send rules data, and `sharing` in `site-source.js` is
+null.
+
+The homebrew is different: each player has the homebrew of their own browser. If the DM uses a homebrew file, each
+player must load it on the site too. The best way for a group is the folder `homebrew/` of the site.
+
+### The way of one change
+
+```mermaid
+sequenceDiagram
+    participant P as Page of the player
+    participant T as tables.js (player)
+    participant H as table-host.js (DM)
+    participant A as API (DM)
+    participant G as Page of the DM
+    P->>T: New hit points
+    T->>T: Save in the own database
+    T->>H: Changed fields
+    H->>A: PATCH, as the user of the player
+    A->>G: Live event
+    A->>H: Live event for the other players
+```
+
+The document in the browser of the player stays the original. The table can change only the play state, the inventory
+and the coins. The private journal never goes to the table. Without a connection, the player continues, and the next
+connection brings both copies together.
+
+**If you add a field to an answer of the party API, add it to `answers.js` too.** Without this entry, the players do not
+get the field.
+
+## 10. The service worker of the site
+
+5etools can keep its files for use without a connection. `npm run build:sw` of 5etools makes a list of all files with
+their hashes and writes it into `sw.js`.
+
+- `ledger.html`, `js/ledger` and `css/ledger` match the patterns of this list. If the operator builds the service worker
+  after the installation, the Ledger also works without a connection.
+- After each update of the Ledger, the operator must build the service worker again. Until then, the browsers can get
+  the old files from the cache.
+- A file in the list can have at most 5 MB. `ledger.js` has about 1.7 MB.
+- A site without a service worker works too, but only with a connection.
+
+## 11. The parts and their tests
+
+| Part | Test |
+|---|---|
+| Start, frame, styles, night mode, homebrew, backup, two tabs | `test/static/static.spec.js` |
+| Party with two browsers | `test/static/table.spec.js` |
+| All pages and dialogs on a phone, in the frame of the site | `test/static/phone.spec.js` |
+| API and store in the browser | `test/unit/static-edition.test.js` |
+| Direct connection, proofs, limits | `test/unit/static-table.test.js`, `test/unit/static-table-trust.test.js` |
+
+`test/static/site-server.mjs` is a small 5etools site for the tests. It has invented data and invented scripts with the
+same names as in 5etools. It also has styles that would damage the app if they reached it.
+
+The tests do not see a change in the real 5etools. After each new version of 5etools, look at the points of part 2 in a
+real site. [DEVELOPING.md](DEVELOPING.md) shows how.
+
+## 12. Known limits
+
+The tickets are in `.scratch/site-integration`.
+
+| Limit | Ticket |
+|---|---|
+| Some links lead to pages that a 5etools site does not have | 01 |
+| Some links and windows use the wrong source, for example for magic items without a source | 02 |
+| "Save State to File" of the site does not have the characters, and nothing says so | 03 |
+| The wide mode of the site does not change the width of the Ledger | 04 |
+| The entry in the menu is a change by hand, and an update of 5etools removes it | 05 |

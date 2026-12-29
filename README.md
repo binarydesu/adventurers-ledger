@@ -1,14 +1,15 @@
 # Adventurer's Ledger
 
-A character builder, character sheet and party tracker for Dungeons & Dragons 5th edition, for the 2014 rules and the 2024 rules.
-It runs in the browser, on a computer, a tablet or a phone.
+D&D 5e character builder, sheet and party tracker for the 2014 and 2024 rules, with data in the 5etools format.
+
+The app runs in the browser, on a computer, a tablet or a phone.
 
 - **Players** build a character step by step and play with the sheet.
 - **The Dungeon Master (DM)** sees the party live, prepares encounters and runs the initiative.
 
 The app contains no game content. It reads all game data from a 5etools copy that you choose.
 
-**[Open the app](https://binarydesu.github.io/adventurers-ledger/)** · [Download](https://github.com/binarydesu/adventurers-ledger/releases/latest) · [Features](#features) · [Editions](#three-editions) · [Changes](CHANGELOG.md)
+**[Open the app](https://binarydesu.github.io/adventurers-ledger/)** · [Download](https://github.com/binarydesu/adventurers-ledger/releases/latest) · [Features](#features) · [Editions](#three-editions) · [Documents](docs/README.md) · [Changes](CHANGELOG.md)
 
 | Builder | Party |
 |---|---|
@@ -104,39 +105,30 @@ One repository builds all editions from the same code. A new feature of the rule
 | Build | `npm run build:hosted` | `npm run build` | `npm run build:static` |
 | Package | The folder `client/dist-hosted` | `node scripts/package-portable.mjs` | `node scripts/package-site.mjs` |
 
-![The server edition and the static edition share the pages, the rules engine, the API and the data build. They differ in the backend, the storage, the parties and the source of the data.](docs/overview.svg)
+![All editions share the pages, the rules engine, the API and the data build. The server edition has a server with files. The other two run in the browser and connect the browsers of a party directly.](docs/overview.svg)
 
-The picture does not show the hosted edition. It has the parts of the static edition, but each person chooses the source of the data.
+[docs/EDITIONS.md](docs/EDITIONS.md) explains how each edition works. [docs/STATIC.md](docs/STATIC.md) and [docs/HOSTED.md](docs/HOSTED.md) have the details of the two editions without a server.
+
+## Help and feedback
+
+- **Questions about the use:** read the README of your edition. The table above has the links.
+- **Problems and ideas:** open an [issue](https://github.com/binarydesu/adventurers-ledger/issues/new/choose). Say which edition and which version you use. The version is at the bottom of each page.
+- **Security problems:** report them in private, as [SECURITY.md](SECURITY.md) says.
+
+[binarydesu](https://github.com/binarydesu) maintains the project in their free time. [docs/VERSIONS.md](docs/VERSIONS.md) shows what comes next.
 
 ## Development
 
-You need Node.js 22 or newer.
+You need Node.js 22 or newer. The tests use invented data, so you do not need a 5etools copy.
 
 ```sh
 npm ci
-npm run dev                  # API on :8080, client with hot reload on :5173
-npm test                     # unit and server tests with synthetic data
-npx playwright install chromium
-npm run test:e2e             # browser tests
-npm run build:static && npm run test:static   # the static edition
-npm run build:hosted && npm run test:hosted   # the hosted edition
-FIVETOOLS_DIR=/path/to/5etools npm run test:realdata   # checks against your own 5etools copy
-npm run test:sheet                                     # loads the official character sheet and fills it
-npm run test:links                                     # checks that the linked GitHub repositories are still there
+npm test
 ```
 
-The tests use synthetic data. The repository never contains 5etools data.
-
-| Folder | Content |
-|---|---|
-| `shared/engine` | Rules engine without framework: data index, character evaluation, randomizer, generators |
-| `shared` | Character format, validation, dice |
-| `server` | HTTP server, accounts, storage, live updates, data loader and build |
-| `client` | React web app |
-| `test` | Unit, server, browser and real-data tests |
-| `portable`, `scripts` | Start scripts, packaging, backup |
-
-[CONTRIBUTING.md](CONTRIBUTING.md) helps you with the first change. [docs/MAINTENANCE.md](docs/MAINTENANCE.md) is for a person who takes care of the code: how the parts work together, recipes for usual changes, and help when something fails. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the design.
+- [CONTRIBUTING.md](CONTRIBUTING.md): start the app, make a change and run the tests
+- [docs/DEVELOPING.md](docs/DEVELOPING.md): learn the code by hand, with examples
+- [docs/README.md](docs/README.md): all documents
 
 ## License
 

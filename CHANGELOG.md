@@ -5,6 +5,7 @@
 **Fixed**
 
 - Server edition: when the disk does not take a change, the app says that it is not saved, and a deleted character or party does not get lost.
+- "Join" and "Leave" of a party work at the second try after such an error.
 - Server edition: a damaged file of the accounts or the settings stops the start with a message. Before, the server started without accounts and replaced the file.
 - Server edition: a backup with a long roll, large notes or a homebrew file whose source is official now can be restored. The preview names what stays out.
 - Server edition: a restore of an older backup keeps the released levels of members that are not in the file, and a character is in one party only.
@@ -12,7 +13,7 @@
 - Foundry VTT: export and import keep the experience points and the active effects.
 - Foundry VTT: a character with two classes keeps a feature that both classes have, each with its own uses.
 - Free uses of a spell that count by the proficiency bonus or an ability have the right number.
-- A rest gives the right hit points when an effect on the maximum ends with it.
+- A rest gives the right hit points when an effect on the maximum ends with it, also with the allowed sources and variants of a party.
 - Data check: a class without a real hit die gets a note, and its hit points are not wrong any more.
 - Level up with the 2024 rules: a rune knight can replace a rune.
 - Server edition: two registrations at the same time cannot get the same name.
@@ -37,11 +38,12 @@
 - Names follow the same rules on all pages. An NPC with a hidden character in its name works in an encounter.
 - The report of a fight stays until you save it, and "Save as a note" always opens the notes.
 - A roll in the preview of a monster is secret on all pages of the DM.
-- "Try again" in the encounter planner also loads its tables.
+- "Try again" in the encounter planner also loads its tables. Without the tables alone, the encounters stay on the page.
 - "Undo" in the initiative keeps the order of equal values.
 - An effect ends with the concentration, also when it is on another version of the spell.
 - On a narrow phone, the dialog for the picture of a character shows all groups.
 - The builder does not load the character again at each step.
+- On a narrow phone, the rows of the inventory fit the screen in Firefox and Safari too.
 
 **Security**
 
@@ -62,6 +64,9 @@
 - The rules for average hit points, exhaustion, point buy and the concentration save are in the engine, not in the pages.
 - A test checks that a restore in the browser brings each part of a party.
 - Double code in the rules engine is gone.
+- New documents: the parts of the static edition and of the hosted edition, how the three editions work, how to change the code by hand, a version plan, and a list of all documents.
+- The README is shorter and says where to get help.
+- The components, the shared modules and the helpers of the tests are in folders by subject.
 
 ## 0.10.1 (2026-12-28)
 
