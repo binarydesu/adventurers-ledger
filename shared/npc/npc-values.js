@@ -57,7 +57,9 @@ function hitPoints ({hp, con, size, sidekick}) {
 }
 
 /** The keys of all values of an NPC. A value comes after the ones that it depends on. */
-export const valueKeys = npc => ["pb", ...ABILITIES.map(a => `save.${a}`), ...Object.keys(npc.skill).map(k => `skill.${k}`), "initiative", "passive", "hpDice", "hp"];
+export const valueKeys = npc => [
+	"pb", ...ABILITIES.map(a => `save.${a}`), ...Object.keys(npc.skill).map(k => `skill.${k}`), "initiative", "passive", "hpDice", "hp",
+];
 
 /** False for a skill that the rules do not have. Its value is always the one of the DM or of the copy. */
 export const canCompute = key => !key.startsWith("skill.") || key.slice(6) in SKILLS;
@@ -116,17 +118,24 @@ export function readValues (npc) {
 	return out;
 }
 
+/** Whether a value stays as it is: the DM has overwritten it, it comes from the copy, or the app cannot compute it. */
+function isKept (npc, key, value) {
+	if (!canCompute(key)) return true;
+	// A text without hit dice is always the one of the DM or of the copy.
+	if (key === "hpDice" && value && !hitDiceCount(npc.hp.formula)) return true;
+	if (!npc.own.includes(key)) return false;
+	// The hit points and passive Perception can be empty. All other values need one, or they count as computed.
+	return key === "hp" || key === "passive" ? value !== undefined : value != null && value !== "";
+}
+
 /** The NPC with all values that the DM has not overwritten computed again. */
 export function withComputed (npc) {
-	const own = new Set(npc.own);
 	const {average: _average, formula, special, ...hp} = npc.hp;
 	const out = {...npc, save: {}, skill: {}, own: [], hp: {average: null, ...hp, ...(formula ? {formula} : {}), ...(special ? {special} : {})}};
 	for (const key of valueKeys(npc)) {
 		const [kind, name] = key.split(".");
 		const old = valueOf(npc, key);
-		// The hit points and passive Perception can be empty. All other values need one, or they count as computed. A text
-		// without hit dice is always the one of the DM or of the copy.
-		const kept = !canCompute(key) || (kind === "hpDice" && old && !hitDiceCount(npc.hp.formula)) || (own.has(key) && (kind === "hp" || kind === "passive" ? old !== undefined : old != null && old !== ""));
+		const kept = isKept(npc, key, old);
 		if (kept) out.own.push(key);
 		const value = kept ? old : computedValue(out, key);
 		if (name) {

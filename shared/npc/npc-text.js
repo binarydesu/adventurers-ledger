@@ -38,18 +38,35 @@ function lineOf (str, links) {
 	}).join(""));
 }
 
+/** The lines of one item of a list: its own text in the first line, and then the items inside of it. */
+function itemLines (item, links) {
+	const lines = linesOf(item, links);
+	const isItem = line => line.startsWith("- ");
+	const own = `- ${lines.filter(line => !isItem(line)).join(" ")}`;
+	return lines.map((line, i) => {
+		if (isItem(line)) return line;
+		return i ? null : own;
+	});
+}
+
+/** The lines of a table: its title, the names of the columns, and the rows. */
+function tableLines ({caption, colLabels, rows}, links) {
+	const cellText = cell => linesOf(cell, links).join(" ").replace(/\|/g, "/");
+	const row = cells => `| ${(Array.isArray(cells) ? cells : []).map(cellText).join(" | ")} |`;
+	return [
+		...(caption ? linesOf(`{@b ${caption}}`, links) : []),
+		...(colLabels ? [row(colLabels)] : []),
+		...(rows || []).map(row),
+	];
+}
+
 /** The lines of one entry. */
 function linesOf (node, links) {
 	if (typeof node === "string" || typeof node === "number") return [lineOf(node, links)];
 	if (Array.isArray(node)) return node.flatMap(x => linesOf(x, links));
 	if (!isObj(node)) return [];
-	if (node.type === "list") {
-		return (node.items || []).flatMap(item => linesOf(item, links).map((line, i, all) => (line.startsWith("- ") ? line : i ? null : `- ${all.filter(x => !x.startsWith("- ")).join(" ")}`))).filter(Boolean);
-	}
-	if (node.type === "table") {
-		const row = cells => `| ${(Array.isArray(cells) ? cells : []).map(c => linesOf(c, links).join(" ").replace(/\|/g, "/")).join(" | ")} |`;
-		return [...(node.caption ? linesOf(`{@b ${node.caption}}`, links) : []), ...(node.colLabels ? [row(node.colLabels)] : []), ...(node.rows || []).map(row)];
-	}
+	if (node.type === "list") return (node.items || []).flatMap(item => itemLines(item, links)).filter(Boolean);
+	if (node.type === "table") return tableLines(node, links);
 	const lines = linesOf([node.entries, node.items, node.entry].filter(x => x != null), links);
 	if (!node.name) return lines;
 	const name = lineOf(`{@b ${/[.:!?]$/.test(node.name) ? node.name : `${node.name}.`}}`, links);

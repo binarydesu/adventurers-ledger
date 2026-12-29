@@ -11,7 +11,18 @@ import {keepNpc} from "../shared/encounter-plan.js";
 /** A short row for the lists. The texts come with the single NPC. */
 function row ({id, version, updatedAt, data}) {
 	const stat = npcStat({...data, trait: [], action: [], bonus: [], reaction: [], legendary: []});
-	return {id, version, updatedAt, ruleset: data.ruleset, name: stat.name, ...(data.playersName ? {playersName: data.playersName} : {}), size: stat.size, type: stat.type, cr: stat.cr, ac: stat.ac, hp: stat.hp, ...(data.token ? {token: data.token} : {}), init: stat.initiative, legendary: data.legendary.length > 0, ...(stat.sidekick ? {sidekick: {...stat.sidekick, key: data.sidekick.class.key, parties: data.sidekick.parties.map(p => p.id)}} : {})};
+	const sidekick = stat.sidekick && {...stat.sidekick, key: data.sidekick.class.key, parties: data.sidekick.parties.map(p => p.id)};
+	return {
+		id, version, updatedAt,
+		ruleset: data.ruleset,
+		name: stat.name,
+		...(data.playersName ? {playersName: data.playersName} : {}),
+		size: stat.size, type: stat.type, cr: stat.cr, ac: stat.ac, hp: stat.hp,
+		...(data.token ? {token: data.token} : {}),
+		init: stat.initiative,
+		legendary: data.legendary.length > 0,
+		...(sidekick ? {sidekick} : {}),
+	};
 }
 
 /** One NPC with all of its fields. An NPC from before a field was there gets it here (`parseNpc`). */
@@ -44,12 +55,16 @@ export function registerNpcs (router, {store}, {requireUser, limit, follow}) {
 	// The encounters that have this NPC, for the question before the DM deletes it.
 	route("GET", "/api/npcs/:npcId/encounters", ctx => {
 		const {id} = find(ctx);
-		sendJson(ctx.res, 200, {encounters: partiesOf(ctx.user).flatMap(p => p.encounters.filter(x => x.monsters.some(m => m.npcId === id)).map(x => ({name: x.name, party: p.name})))});
+		const hasNpc = encounter => encounter.monsters.some(m => m.npcId === id);
+		const encounters = partiesOf(ctx.user).flatMap(p => p.encounters.filter(hasNpc).map(x => ({name: x.name, party: p.name})));
+		sendJson(ctx.res, 200, {encounters});
 	});
 
 	route("POST", "/api/npcs", async ctx => {
 		const body = await readJson(ctx.req, NPC_LIMITS.bodyBytes);
-		if (ofUser(ctx.user).length >= NPC_LIMITS.npcs) throw new HttpError(400, "too_many", `You can have at most ${NPC_LIMITS.npcs} NPCs. Delete one that you do not need any more.`);
+		if (ofUser(ctx.user).length >= NPC_LIMITS.npcs) {
+			throw new HttpError(400, "too_many", `You can have at most ${NPC_LIMITS.npcs} NPCs. Delete one that you do not need any more.`);
+		}
 		const now = new Date().toISOString();
 		const doc = {id: newId(), ownerId: ctx.user.id, version: 1, createdAt: now, updatedAt: now, data: parseNpc(body?.data)};
 		const tell = follow(doc);

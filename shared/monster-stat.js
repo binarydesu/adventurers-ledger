@@ -146,24 +146,37 @@ function cleanSection (list, budget) {
 	return out;
 }
 
+const strings = list => (Array.isArray(list) ? list : []).filter(s => typeof s === "string");
+const entriesOfObject = (v, max) => (isObj(v) ? Object.entries(v).slice(0, max) : []);
+
+/** The lines of one spellcasting block: its header, and the spells by day and by level. */
+function spellLines (casting) {
+	const names = list => strings(list).slice(0, 40).join(", ");
+	const header = Array.isArray(casting.headerEntries) ? casting.headerEntries.slice(0, 5) : [];
+	const lines = strings(header).map(line => line.slice(0, 1000));
+	if (names(casting.will)) lines.push(`At will: ${names(casting.will)}`);
+	// "2e" are two uses of each spell in a day.
+	for (const [uses, list] of entriesOfObject(casting.daily, 10)) {
+		if (names(list)) lines.push(`${text(uses, 6).replace(/e$/, "")}/day${uses.endsWith("e") ? " each" : ""}: ${names(list)}`);
+	}
+	for (const [level, value] of entriesOfObject(casting.spells, 10)) {
+		const spells = names(value?.spells);
+		// A level with slots and without spells is still good for a spell of a lower level.
+		if (!spells && !(value?.slots > 0)) continue;
+		const title = level === "0" ? "Cantrips" : `Level ${text(level, 3)}`;
+		const slots = typeof value.slots === "number" ? ` (${value.slots} slots)` : "";
+		lines.push(`${title}${slots}${spells ? `: ${spells}` : ""}`);
+	}
+	return lines;
+}
+
 /** Spellcasting blocks of a monster become trait entries (header text and spell lines). */
 function spellcastingTraits (list, budget) {
 	if (!Array.isArray(list)) return [];
 	const out = [];
 	for (const sc of list.slice(0, 5)) {
 		if (!isObj(sc)) continue;
-		const lines = [];
-		const names = arr => (Array.isArray(arr) ? arr.filter(s => typeof s === "string").slice(0, 40).join(", ") : "");
-		if (Array.isArray(sc.headerEntries)) for (const h of sc.headerEntries.slice(0, 5)) if (typeof h === "string") lines.push(h.slice(0, 1000));
-		if (names(sc.will)) lines.push(`At will: ${names(sc.will)}`);
-		if (isObj(sc.daily)) for (const [k, v] of Object.entries(sc.daily).slice(0, 10)) if (names(v)) lines.push(`${text(k, 6).replace(/e$/, "")}/day${k.endsWith("e") ? " each" : ""}: ${names(v)}`);
-		if (isObj(sc.spells)) {
-			for (const [lvl, v] of Object.entries(sc.spells).slice(0, 10)) {
-				const list2 = names(v?.spells);
-				// A level with slots and without spells is still good for a spell of a lower level.
-				if (list2 || v?.slots > 0) lines.push(`${lvl === "0" ? "Cantrips" : `Level ${text(lvl, 3)}`}${typeof v.slots === "number" ? ` (${v.slots} slots)` : ""}${list2 ? `: ${list2}` : ""}`);
-			}
-		}
+		const lines = spellLines(sc);
 		if (!lines.length) continue;
 		const entries = cleanEntries(lines, budget);
 		out.push({name: text(sc.name || "Spellcasting", 120), entries: Array.isArray(entries) ? entries : []});
@@ -181,7 +194,10 @@ export function initiativeBonus (m) {
 	return dexMod;
 }
 
-const pairs = (obj, max = 20) => (isObj(obj) ? Object.entries(obj).slice(0, max).filter(([, v]) => typeof v === "string").map(([k, v]) => [text(k, 30), text(v, 20)]) : []);
+/** [name, bonus] of the saving throws or the skills. */
+const pairs = obj => entriesOfObject(obj, 20).filter(([, v]) => typeof v === "string").map(([k, v]) => [text(k, 30), text(v, 20)]);
+/** At most `max` texts in one line. */
+const oneLine = (list, max) => strings(list).slice(0, max).map(s => text(s, 200)).join(", ");
 
 /**
  * Stat block of one raw 5etools monster (already resolved for _copy). Returns null for unusable input. An NPC has a check
@@ -215,9 +231,9 @@ export function buildMonsterStat (m, k, {entryChars = STAT_LIMITS.entryChars} = 
 		abil,
 		saves: pairs(m.save),
 		skills: pairs(m.skill),
-		senses: Array.isArray(m.senses) ? m.senses.filter(s => typeof s === "string").slice(0, 10).map(s => text(s, 200)).join(", ") : "",
+		senses: oneLine(m.senses, 10),
 		passive: num(m.passive, 0, 99),
-		languages: Array.isArray(m.languages) ? m.languages.filter(s => typeof s === "string").slice(0, 15).map(s => text(s, 200)).join(", ") : "",
+		languages: oneLine(m.languages, 15),
 		resist: damageText(m.resist).slice(0, STAT_LIMITS.defense),
 		immune: damageText(m.immune).slice(0, STAT_LIMITS.defense),
 		vulnerable: damageText(m.vulnerable).slice(0, STAT_LIMITS.defense),
@@ -235,7 +251,9 @@ function wordEntries (node, word) {
 	if (typeof node === "string") return word(node);
 	if (Array.isArray(node)) return node.map(x => wordEntries(x, word));
 	if (!isObj(node)) return node;
-	return Object.fromEntries(Object.entries(node).filter(([key, v]) => key !== "style" || /^list-[a-z-]{1,40}$/.test(v)).map(([key, v]) => [key, key === "type" || key === "style" ? v : wordEntries(v, word)]));
+	const isKept = ([key, v]) => key !== "style" || /^list-[a-z-]{1,40}$/.test(v);
+	const isCode = key => key === "type" || key === "style";
+	return Object.fromEntries(Object.entries(node).filter(isKept).map(([key, v]) => [key, isCode(key) ? v : wordEntries(v, word)]));
 }
 
 /**
@@ -248,13 +266,18 @@ export function copyStat (stat, {word = x => x, inText = word, entryChars = STAT
 	const budget = {chars: entryChars};
 	const line = (key, max) => word(text(stat[key], max));
 	const orNull = (key, max) => (typeof stat[key] === "string" ? line(key, max) : null);
-	const rows = list => (Array.isArray(list) ? list : []).slice(0, 20).filter(x => Array.isArray(x) && typeof x[0] === "string" && typeof x[1] === "string").map(([k, v]) => [word(text(k, 30)), word(text(v, 20))]);
+	const isRow = x => Array.isArray(x) && typeof x[0] === "string" && typeof x[1] === "string";
+	const rows = list => (Array.isArray(list) ? list : []).slice(0, 20).filter(isRow).map(([k, v]) => [word(text(k, 30)), word(text(v, 20))]);
 	const section = key => cleanSection(stat[key], budget).map(x => ({name: inText(x.name), entries: wordEntries(x.entries, inText)}));
 	const {sidekick} = stat;
 	return {
-		k: null, name: line("name", 120), source: "", size: line("size", 60), type: line("type", 100), cr: orNull("cr", 8), crNum: crToNumber(text(stat.cr, 8)),
-		ac: num(stat.ac, 0, 99), acText: line("acText", 200), hp: num(stat.hp, 0, 99999), hpFormula: orNull("hpFormula", 40), hpSpecial: orNull("hpSpecial", 100), initiative: num(stat.initiative, -20, 99),
-		speed: {...Object.fromEntries(MOVES.map(k => [k, moveValue(stat.speed?.[k])])), hover: stat.speed?.hover === true}, speedText: line("speedText", 200),
+		k: null, name: line("name", 120), source: "", size: line("size", 60), type: line("type", 100),
+		cr: orNull("cr", 8), crNum: crToNumber(text(stat.cr, 8)),
+		ac: num(stat.ac, 0, 99), acText: line("acText", 200),
+		hp: num(stat.hp, 0, 99999), hpFormula: orNull("hpFormula", 40), hpSpecial: orNull("hpSpecial", 100),
+		initiative: num(stat.initiative, -20, 99),
+		speed: {...Object.fromEntries(MOVES.map(k => [k, moveValue(stat.speed?.[k])])), hover: stat.speed?.hover === true},
+		speedText: line("speedText", 200),
 		abil: ABILITIES.map((_, i) => num(stat.abil?.[i], 0, 99) ?? 10), saves: rows(stat.saves), skills: rows(stat.skills),
 		senses: line("senses", 2100), passive: num(stat.passive, 0, 99), languages: line("languages", 3100),
 		resist: line("resist", 400), immune: line("immune", 400), vulnerable: line("vulnerable", 400), conditionImmune: line("conditionImmune", 400),

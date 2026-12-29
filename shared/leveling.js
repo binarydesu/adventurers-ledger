@@ -13,7 +13,8 @@ const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 
 /** Whether `steps` has the XP of the levels 1 to 20: it starts with 0 and always grows. */
 export function areSteps (steps) {
-	return Array.isArray(steps) && steps.length === MAX_LEVEL && steps[0] === 0 && steps.every((n, i) => Number.isInteger(n) && n <= MAX_XP && (!i || n > steps[i - 1]));
+	if (!Array.isArray(steps) || steps.length !== MAX_LEVEL || steps[0] !== 0) return false;
+	return steps.every((n, i) => Number.isInteger(n) && n <= MAX_XP && (!i || n > steps[i - 1]));
 }
 
 /** The checked rule of a party, or null for the usual one: each player gains levels freely. */
@@ -21,8 +22,10 @@ export function parseLeveling (input) {
 	if (input == null) return null;
 	if (!isObj(input) || !LEVELING_MODES.includes(input.mode)) throw new LevelingError("unknown way to gain levels");
 	if (input.mode === "xp" && !areSteps(input.steps)) throw new LevelingError("the experience points of the levels are missing");
-	const rule = {mode: input.mode, averageHp: input.averageHp === true, multiclass: input.multiclass !== false, steps: areSteps(input.steps) ? [...input.steps] : null};
-	return rule.mode === "free" && !rule.averageHp && rule.multiclass ? null : rule;
+	const averageHp = input.averageHp === true;
+	const multiclass = input.multiclass !== false;
+	if (input.mode === "free" && !averageHp && multiclass) return null;
+	return {mode: input.mode, averageHp, multiclass, steps: areSteps(input.steps) ? [...input.steps] : null};
 }
 
 /** The highest level that this number of XP reaches. */

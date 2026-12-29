@@ -60,7 +60,10 @@ export function hiddenParts (parts) {
 
 /** A word in the species name, and the values that fit it. The first match counts. */
 const SPECIES = [
-	["dragonborn", {head: ["dragon"], skin: ["red", "blue", "green", "black", "white", "bronze", "gold", "silver"], hair: ["none"], horns: ["none", "small", "straight"]}],
+	["dragonborn", {
+		head: ["dragon"], skin: ["red", "blue", "green", "black", "white", "bronze", "gold", "silver"], hair: ["none"],
+		horns: ["none", "small", "straight"],
+	}],
 	["kobold", {head: ["dragon"], skin: ["red", "orange", "green", "blue"], hair: ["none"], horns: ["small"]}],
 	["lizard", {head: ["dragon"], skin: ["green", "moss", "teal", "slate"], hair: ["none"], horns: ["none"]}],
 	["tortle", {head: ["dragon"], skin: ["moss", "olive", "teal"], hair: ["none"], horns: ["none"]}],
@@ -70,9 +73,18 @@ const SPECIES = [
 	["aarakocra", {head: ["bird"], skin: ["blue", "red", "white", "brown", "gold"], hair: ["none"], horns: ["none"], back: ["feathers"]}],
 	["owlin", {head: ["bird"], skin: ["brown", "white", "ash"], hair: ["none"], horns: ["none"], back: ["feathers"]}],
 	["kenku", {head: ["bird"], skin: ["black", "slate"], hair: ["none"], horns: ["none"]}],
-	["warforged", {head: ["metal"], skin: ["bronze", "silver", "slate", "gold"], hair: ["none"], horns: ["none"], eyes: ["glow"], eyeColor: ["gold", "blue", "red", "green"]}],
-	["autognome", {head: ["metal"], skin: ["bronze", "gold", "silver"], hair: ["none"], horns: ["none"], eyes: ["glow"], eyeColor: ["gold", "blue", "green"]}],
-	["tiefling", {head: FACES, skin: ["red", "violet", "blue", "ash", "slate"], horns: ["small", "curved", "ram", "straight"], ears: ["pointed"], eyeColor: ["gold", "red", "white", "violet"]}],
+	["warforged", {
+		head: ["metal"], skin: ["bronze", "silver", "slate", "gold"], hair: ["none"], horns: ["none"], eyes: ["glow"],
+		eyeColor: ["gold", "blue", "red", "green"],
+	}],
+	["autognome", {
+		head: ["metal"], skin: ["bronze", "gold", "silver"], hair: ["none"], horns: ["none"], eyes: ["glow"],
+		eyeColor: ["gold", "blue", "green"],
+	}],
+	["tiefling", {
+		head: FACES, skin: ["red", "violet", "blue", "ash", "slate"], horns: ["small", "curved", "ram", "straight"],
+		ears: ["pointed"], eyeColor: ["gold", "red", "white", "violet"],
+	}],
 	["satyr", {head: FACES, horns: ["small", "ram", "curved"], ears: ["pointed"]}],
 	["minotaur", {head: ["square"], skin: ["brown", "umber", "tan"], horns: ["curved"], ears: ["long"]}],
 	["firbolg", {head: ["square", "round"], skin: ["ash", "slate", "tan", "blue"], ears: ["long"]}],
@@ -87,7 +99,10 @@ const SPECIES = [
 	["gnome", {head: ["round"], ears: ["pointed", "round"], beard: ["none", "none", "moustache", "goatee", "full"]}],
 	["halfling", {head: ["round", "oval"], ears: ["pointed", "round"], hair: ["curly", "short", "bun", "bob", "wild"], beard: ["none"]}],
 	["aasimar", {eyes: ["glow", "calm"], eyeColor: ["gold", "white", "blue"], back: ["none", "none", "feathers"]}],
-	["goliath", {head: ["square"], skin: ["ash", "slate", "silver"], hair: ["none", "none", "ponytail", "crew"], mark: ["paint", "rune", "scar"]}],
+	["goliath", {
+		head: ["square"], skin: ["ash", "slate", "silver"], hair: ["none", "none", "ponytail", "crew"],
+		mark: ["paint", "rune", "scar"],
+	}],
 	["genasi", {skin: ["blue", "teal", "red", "orange", "slate"], hairColor: ["red", "white", "blue", "green"], eyes: ["glow", "calm"]}],
 	["triton", {skin: ["blue", "teal"], ears: ["fins"], hairColor: ["blue", "green", "white"]}],
 	["merfolk", {skin: ["blue", "teal"], ears: ["fins"], hairColor: ["blue", "green", "red"]}],
@@ -99,19 +114,46 @@ const SPECIES = [
 ];
 /** The first word of the class line, and the values that fit it. */
 const CLASSES = new Map([
-	["fighter", {outfit: ["chain", "plate", "leather"], hat: ["none", "none", "helm", "bandana"], gear: ["sword", "axe", "spear", "hammer"], neck: ["pauldrons", "cloak", "none"]}],
-	["paladin", {outfit: ["plate", "chain"], hat: ["none", "none", "helm", "circlet"], gear: ["sword", "hammer"], neck: ["cloak", "pauldrons", "amulet"]}],
-	["barbarian", {outfit: ["fur", "wrap"], hat: ["none", "none", "horned"], gear: ["axe", "hammer"], neck: ["none", "beads", "pauldrons"], hair: ["wild", "mohawk", "braids", "long", "undercut"]}],
+	["fighter", {
+		outfit: ["chain", "plate", "leather"], hat: ["none", "none", "helm", "bandana"],
+		gear: ["sword", "axe", "spear", "hammer"], neck: ["pauldrons", "cloak", "none"],
+	}],
+	["paladin", {
+		outfit: ["plate", "chain"], hat: ["none", "none", "helm", "circlet"], gear: ["sword", "hammer"],
+		neck: ["cloak", "pauldrons", "amulet"],
+	}],
+	["barbarian", {
+		outfit: ["fur", "wrap"], hat: ["none", "none", "horned"], gear: ["axe", "hammer"], neck: ["none", "beads", "pauldrons"],
+		hair: ["wild", "mohawk", "braids", "long", "undercut"],
+	}],
 	["ranger", {outfit: ["leather", "coat"], hat: ["hood", "none", "feather"], gear: ["bow", "swords", "spear"], neck: ["cloak", "scarf"]}],
 	["rogue", {outfit: ["leather", "coat", "vest"], hat: ["hood", "none", "bandana"], gear: ["swords", "none"], neck: ["scarf", "cloak"]}],
-	["monk", {outfit: ["wrap"], hat: ["none", "none", "circlet"], gear: ["staff", "none"], neck: ["beads", "none"], hair: ["none", "bun", "crew", "ponytail"]}],
-	["cleric", {outfit: ["robe", "chain", "vest"], hat: ["none", "none", "circlet", "hood"], gear: ["hammer", "book", "staff"], neck: ["amulet"]}],
-	["druid", {outfit: ["fur", "robe", "leather"], hat: ["wreath", "none", "hood"], gear: ["staff", "none"], neck: ["beads", "none", "cloak"]}],
+	["monk", {
+		outfit: ["wrap"], hat: ["none", "none", "circlet"], gear: ["staff", "none"], neck: ["beads", "none"],
+		hair: ["none", "bun", "crew", "ponytail"],
+	}],
+	["cleric", {
+		outfit: ["robe", "chain", "vest"], hat: ["none", "none", "circlet", "hood"], gear: ["hammer", "book", "staff"],
+		neck: ["amulet"],
+	}],
+	["druid", {
+		outfit: ["fur", "robe", "leather"], hat: ["wreath", "none", "hood"], gear: ["staff", "none"],
+		neck: ["beads", "none", "cloak"],
+	}],
 	["bard", {outfit: ["vest", "coat", "tunic"], hat: ["feather", "none"], gear: ["lute"], neck: ["scarf", "none", "amulet"]}],
 	["wizard", {outfit: ["robe"], hat: ["wizard", "none", "hood"], gear: ["staff", "book"], neck: ["none", "amulet", "cloak"]}],
-	["sorcerer", {outfit: ["robe", "coat"], hat: ["none", "none", "circlet"], gear: ["none", "staff"], neck: ["amulet", "cloak", "none"], scene: ["flames", "arcane", "rays", "night"]}],
-	["warlock", {outfit: ["robe", "coat"], hat: ["hood", "none"], gear: ["book", "staff", "none"], neck: ["amulet", "cloak"], scene: ["night", "arcane", "cave", "flames"]}],
-	["artificer", {outfit: ["vest", "leather", "coat"], hat: ["none", "bandana"], gear: ["hammer", "book"], neck: ["scarf", "none"], mark: ["glasses", "glasses", "none"]}],
+	["sorcerer", {
+		outfit: ["robe", "coat"], hat: ["none", "none", "circlet"], gear: ["none", "staff"], neck: ["amulet", "cloak", "none"],
+		scene: ["flames", "arcane", "rays", "night"],
+	}],
+	["warlock", {
+		outfit: ["robe", "coat"], hat: ["hood", "none"], gear: ["book", "staff", "none"], neck: ["amulet", "cloak"],
+		scene: ["night", "arcane", "cave", "flames"],
+	}],
+	["artificer", {
+		outfit: ["vest", "leather", "coat"], hat: ["none", "bandana"], gear: ["hammer", "book"], neck: ["scarf", "none"],
+		mark: ["glasses", "glasses", "none"],
+	}],
 ]);
 
 /** Only the parts and values that this version knows. null when nothing is left. */

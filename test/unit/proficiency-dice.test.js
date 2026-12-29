@@ -13,7 +13,8 @@ import {spellBoxes} from "../../shared/engine/spell-list.js";
 import {newCharacter, validateSummary} from "../../shared/character.js";
 import {d20Expr, rollDice} from "../../shared/dice.js";
 import {fmtMod, profBonus} from "../../shared/util.js";
-import {officialSheetValues, FIELDS} from "../../shared/pdf/sheet-template.js";
+import {FIELDS} from "../../shared/pdf/sheet-fields.js";
+import {officialSheetValues} from "../../shared/pdf/sheet-template.js";
 import {buildSheetPdf} from "../../shared/pdf/sheet-pdf.js";
 import {t} from "../../client/src/i18n/index.js";
 

@@ -21,7 +21,10 @@ const MAX_CR = 0.5;
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 
 /** The sidekick classes of the data: [{key, name, source}]. */
-export const sidekickClasses = idx => [...(idx?.classes || [])].filter(([, c]) => c.isSidekick === true && Array.isArray(c.classFeatures)).map(([key, c]) => ({key, name: c.name, source: c.source})).sort((a, b) => a.name.localeCompare(b.name));
+export function sidekickClasses (idx) {
+	const classes = [...(idx?.classes || [])].filter(([, c]) => c.isSidekick === true && Array.isArray(c.classFeatures));
+	return classes.map(([key, {name, source}]) => ({key, name, source})).sort((a, b) => a.name.localeCompare(b.name));
+}
 
 /** The class of a sidekick in the data, or null when its source is gone. */
 export const sidekickClass = (idx, key) => (sidekickClasses(idx).some(c => c.key === key) ? idx.classes.get(key) : null);
@@ -38,7 +41,9 @@ export const averageLevel = members => (members?.length ? Math.floor(members.red
  */
 export function levelBehind (sidekick, party, idx) {
 	const average = averageLevel(party.members);
-	return sidekick?.parties.includes(party.id) && average > sidekick.level && sidekick.level < MAX_SIDEKICK_LEVEL && sidekickClass(idx, sidekick.key) ? average : null;
+	if (!sidekick?.parties.includes(party.id)) return null;
+	const isBehind = average > sidekick.level && sidekick.level < MAX_SIDEKICK_LEVEL;
+	return isBehind && sidekickClass(idx, sidekick.key) ? average : null;
 }
 
 // --- What a level gives ----------------------------------------------------------------------------------
@@ -58,15 +63,20 @@ function listsOf (node) {
 	return Array.isArray(node.items) && node.items.length > 1 && node.items.every(x => isObj(x) && typeof x.name === "string") ? [node.items] : [];
 }
 
-/** The tables in an entry. */
-const tablesOf = node => (Array.isArray(node) ? node.flatMap(tablesOf) : !isObj(node) ? [] : node.type === "table" ? [node] : tablesOf(node.entries));
+/** The entries of one type inside of an entry. It does not look inside of a found one. */
+function entriesOfType (node, type) {
+	if (Array.isArray(node)) return node.flatMap(x => entriesOfType(x, type));
+	if (!isObj(node)) return [];
+	return node.type === type ? [node] : entriesOfType(node.entries, type);
+}
 
 /** The items of all lists in an entry. */
-const itemsOf = node => (Array.isArray(node) ? node.flatMap(itemsOf) : !isObj(node) ? [] : node.type === "list" ? [node.items ?? []].flat() : itemsOf(node.entries));
+const itemsOf = node => entriesOfType(node, "list").flatMap(found => found.items ?? []);
 
 /** The spells that the text recommends for a role: the links in the list item with its name, such as "Mage: ...". */
 function recommendedFor (entries, role) {
-	const item = itemsOf(entries).find(x => isObj(x) && stripTags(String(x.name)).replace(/[:.]$/, "").trim().toLowerCase() === role.toLowerCase());
+	const titleOf = x => stripTags(String(x.name)).replace(/[:.]$/, "").trim().toLowerCase();
+	const item = itemsOf(entries).find(x => isObj(x) && titleOf(x) === role.toLowerCase());
 	return textsOf(item?.entry ?? item?.entries ?? []).flatMap(text => [...text.matchAll(/\{@spell ([^{}]+)\}/g)].map(([, uid]) => parseUid(uid).key));
 }
 
@@ -76,7 +86,7 @@ function recommendedFor (entries, role) {
  * text recommends. [] when a row has another form.
  */
 function rolesOf (entries) {
-	for (const {colLabels, rows} of tablesOf(entries)) {
+	for (const {colLabels, rows} of entriesOfType(entries, "table")) {
 		const labels = (Array.isArray(colLabels) ? colLabels : []).map(l => stripTags(String(l)).toLowerCase());
 		const [spells, score] = [labels.findIndex(l => l.includes("spell")), labels.findIndex(l => l.includes("ability"))];
 		if (spells < 0 || score < 0 || !Array.isArray(rows)) continue;
@@ -94,14 +104,23 @@ function rolesOf (entries) {
 	return [];
 }
 
+/** The row of a level in a table of the class that has the spell slots, or nothing for another table. */
+function slotRow (group, level) {
+	if (Array.isArray(group?.rowsSpellProgression)) return group.rowsSpellProgression[level - 1];
+	const labels = Array.isArray(group?.colLabels) ? group.colLabels.map(l => stripTags(String(l)).trim()) : [];
+	const isSlotTable = labels.length > 0 && labels.every(l => /^\d(?:st|nd|rd|th)$/.test(l));
+	return isSlotTable ? group.rows?.[level - 1] : null;
+}
+
 /** How many cantrips and spells a level of the class knows, and its slots. Null for a class that casts no spells. */
 function castOf (cls, level) {
-	const slots = (cls.classTableGroups || []).map(g => {
-		if (Array.isArray(g?.rowsSpellProgression)) return g.rowsSpellProgression[level - 1];
-		const labels = Array.isArray(g?.colLabels) ? g.colLabels.map(l => stripTags(String(l)).trim()) : [];
-		return labels.length && labels.every(l => /^\d(?:st|nd|rd|th)$/.test(l)) ? g.rows?.[level - 1] : null;
-	}).find(Array.isArray)?.map(n => Number(n) || 0) || [];
-	const cast = {cantrips: progressionAt(cls.cantripProgression, level), spells: progressionAt(cls.spellsKnownProgression ?? cls.preparedSpellsProgression, level), slots: slots.slice(0, slots.findLastIndex(n => n > 0) + 1)};
+	const row = (cls.classTableGroups || []).map(group => slotRow(group, level)).find(Array.isArray) || [];
+	const slots = row.map(n => Number(n) || 0);
+	const cast = {
+		cantrips: progressionAt(cls.cantripProgression, level),
+		spells: progressionAt(cls.spellsKnownProgression ?? cls.preparedSpellsProgression, level),
+		slots: slots.slice(0, slots.findLastIndex(n => n > 0) + 1),
+	};
 	return cast.cantrips || cast.spells || cast.slots.length ? cast : null;
 }
 
@@ -129,11 +148,18 @@ const CHOICES = [
 ];
 
 /** Bonuses that always count. A sentence with a condition has another form. */
-const attackOf = text => sentences(text).reduce((sum, s) => sum + Number(/^the \w+ gains a \+(\d) bonus to (?:all )?(?:its )?attack rolls\.$/i.exec(s)?.[1] || 0), 0);
-const acOf = text => sentences(text).reduce((sum, s) => sum + Number(/^the \w+['’]s armor class increases by (\d)\.$/i.exec(s)?.[1] || 0), 0);
+const bonusOf = (text, re) => sentences(text).reduce((sum, sentence) => sum + Number(re.exec(sentence)?.[1] || 0), 0);
+const attackOf = text => bonusOf(text, /^the \w+ gains a \+(\d) bonus to (?:all )?(?:its )?attack rolls\.$/i);
+const acOf = text => bonusOf(text, /^the \w+['’]s armor class increases by (\d)\.$/i);
 
 /** The entries of a feature without the line that only names its level and class. */
 const bodyOf = entries => (typeof entries[0] === "string" && /^\{@i [^{}]*\}$/.test(entries[0].trim()) ? entries.slice(1) : entries);
+
+/** The decision between named items of a list. `options` has the texts to choose from. */
+function optionDecision (items) {
+	const options = items.map(item => ({name: stripTags(item.name), entries: [item.entry ?? item.entries ?? []].flat()}));
+	return {kind: "option", count: 1, from: options.map(option => option.name), options};
+}
 
 /**
  * What a level of a class gives: {level, notes, features, decisions, cast}. `notes` are texts about the class itself, such as what
@@ -155,7 +181,7 @@ export function levelPlan (idx, cls, level) {
 		const all = textsOf(entries).flatMap(sentences).filter(s => countsAt(s, level));
 		for (const s of all) for (const [re, read] of CHOICES) if (re.test(s)) add(read(re.exec(s)));
 		const [options] = listsOf(entries);
-		if (options && all.some(s => /^choose one of the following\b/i.test(s))) add({kind: "option", count: 1, from: options.map(o => stripTags(o.name)), options: options.map(o => ({name: stripTags(o.name), entries: [o.entry ?? o.entries ?? []].flat()}))});
+		if (options && all.some(s => /^choose one of the following\b/i.test(s))) add(optionDecision(options));
 		const roles = plan.cast ? rolesOf(entries) : [];
 		if (roles.length) add({kind: "role", count: 1, from: roles.map(r => r.name), roles});
 		else if (plan.cast && /^spellcasting\b/i.test(f.name)) add({kind: "ability", count: 1, from: ["int", "wis", "cha"]});
@@ -168,12 +194,14 @@ export function levelPlan (idx, cls, level) {
 /** The decisions of a level for this NPC: only what it does not have yet, and not more than there is. */
 function decisionsFor (npc, plan, answers) {
 	const chosen = kind => plan.decisions.filter(d => d.kind === kind).flatMap(d => answers[d.id] || []);
+	const isNewSkill = k => !(k in npc.skill) && chosen("skills").includes(k);
+	const roomOf = a => Math.max(0, 20 - npc[a]);
 	return plan.decisions.map(d => {
 		switch (d.kind) {
 			case "saves": return {...d, from: d.from.filter(a => !npc.prof.save[a])};
 			case "skills": return {...d, from: d.from.filter(k => !(k in npc.skill))};
-			case "expertise": return {...d, from: Object.keys(SKILLS).filter(k => npc.prof.skill[k] === 1 || (!(k in npc.skill) && chosen("skills").includes(k)))};
-			case "scores": return {...d, room: Object.fromEntries(ABILITIES.map(a => [a, Math.max(0, 20 - npc[a])])), from: ABILITIES.filter(a => npc[a] < 20)};
+			case "expertise": return {...d, from: Object.keys(SKILLS).filter(k => npc.prof.skill[k] === 1 || isNewSkill(k))};
+			case "scores": return {...d, room: Object.fromEntries(ABILITIES.map(a => [a, roomOf(a)])), from: ABILITIES.filter(a => roomOf(a) > 0)};
 			case "ability": return sidekickCasting(npc) ? {...d, from: []} : d; // a later text about the same spells
 			default: return d;
 		}
@@ -246,12 +274,22 @@ function damageOf (dice, mod, more) {
 }
 
 const SAVE = "(?:[Ss]aving [Tt]hrow|[Ss]ave)";
-const SAVE_DC = new RegExp(`(${SAVE}[^.{}]{0,20}|\\{@actSave \\w+\\},? *|[Ee]scape )\\{@dc (\\d+)\\}(?! plus\\b)|\\{@dc (\\d+)\\}(?= (?:\\{@\\w+ )?(?:[A-Z][a-z]+,? (?:or )?)*${SAVE})`, "g");
-/** The entries with other save DCs. A DC of the rules or of a check stays, and so does one that grows with something else: "DC 5 plus the damage". */
+const DC = "\\{@dc (\\d+)\\}";
+/** What stands before the DC of a save or of an escape, and what stands after the DC of a save. */
+const BEFORE_DC = `${SAVE}[^.{}]{0,20}|\\{@actSave \\w+\\},? *|[Ee]scape `;
+const AFTER_DC = ` (?:\\{@\\w+ )?(?:[A-Z][a-z]+,? (?:or )?)*${SAVE}`;
+const SAVE_DC = new RegExp(`(${BEFORE_DC})${DC}(?! plus\\b)|${DC}(?=${AFTER_DC})`, "g");
+/**
+ * The entries with other save DCs. A DC of the rules or of a check stays, and so does one that grows with something else:
+ * "DC 5 plus the damage".
+ */
 function moveDc (node, more) {
 	if (typeof node === "string") return node.replace(SAVE_DC, (_, before = "", a, b) => `${before}{@dc ${Math.max(1, Number(a ?? b) + more)}}`);
 	if (Array.isArray(node)) return node.map(x => moveDc(x, more));
-	return isObj(node) ? Object.fromEntries(Object.entries(node).map(([k, v]) => [k, typeof v === "string" && !["entry", "name"].includes(k) ? v : moveDc(v, more)])) : node;
+	if (!isObj(node)) return node;
+	// Other fields with a text, such as `type`, have a code.
+	const isCode = (k, v) => typeof v === "string" && k !== "entry" && k !== "name";
+	return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, isCode(k, v) ? v : moveDc(v, more)]));
 }
 /** An attack in free text does not change at all, because the app does not know its parts. */
 const isFreeAttack = x => !x.attack && /\{@(?:atkr?|hit) /.test(JSON.stringify(x.entries));
@@ -268,7 +306,7 @@ function moveDice (formula, n, more) {
 
 /** The NPC with `sidekick` in the place of its old one. `level` is the difference, and `sign` is 1 or -1. */
 function move (npc, sidekick, level, sign) {
-	const next = {...npc, sidekick, prof: {...npc.prof, save: {...npc.prof.save}, skill: {...npc.prof.skill}}, save: {...npc.save}, skill: {...npc.skill}, own: [...npc.own], hp: {...npc.hp}};
+	const next = {...structuredClone(npc), sidekick};
 	const drop = (kind, k) => {
 		delete next[kind][k];
 		delete next.prof[kind][k];
@@ -378,6 +416,7 @@ export function changedValues (before, after) {
 	const rows = [];
 	const add = (id, from, to, more) => JSON.stringify(from) !== JSON.stringify(to) && rows.push({id, from, to, ...more});
 	const text = x => [x.hp.average ?? x.hp.special ?? null, x.hp.formula ?? null];
+	const wouldFollow = key => after.own.includes(key) && canCompute(key) && computedValue(before, key) !== computedValue(after, key);
 	add("hp", text(before), text(after));
 	add("ac", before.ac, after.ac);
 	for (const a of ABILITIES) add(a, before[a], after[a]);
@@ -388,7 +427,7 @@ export function changedValues (before, after) {
 		const value = npc => valueOf(npc, key) ?? computedValue({...npc, prof: {save: {}, skill: {}, initiative: 0}, pb: 0}, key);
 		const [from, to] = [value(before), value(after)];
 		if (from !== to) add(key, from, to);
-		else if (after.own.includes(key) && canCompute(key) && computedValue(before, key) !== computedValue(after, key)) rows.push({id: key, from, to, own: true});
+		else if (wouldFollow(key)) rows.push({id: key, from, to, own: true});
 	}
 	for (const list of Object.keys(NPC_LISTS)) {
 		after[list].forEach((x, i) => {

@@ -455,3 +455,73 @@ test("party switch: only the DM turns off that players add items, and the sheet 
 	assert.equal((await dm.req("PUT", `/api/parties/${party.id}`, {body: {playersAddItems: true}})).status, 200);
 	assert.equal(await may(bob, bobChar.id), true);
 });
+
+test("the DM removes a single item from a bag, and an unknown item or bag changes nothing", async () => {
+	const treasury = app.store.parties.get(party.id).treasury;
+	const {items} = treasury;
+	const item = (id, more = {}) => ({id, name: `Name ${id}`, qty: 1, note: null, key: null, ...more});
+	treasury.items = [item("bagbagbagbag", {contents: [item("firstinside1", {qty: 3}), item("secondinside")]}), item("besideabag12")];
+	const {version} = treasury;
+	const remove = (client, path) => client.req("DELETE", `${T()}/items/${path}`);
+	assert.equal((await remove(bob, "bagbagbagbag/contents/firstinside1")).status, 403);
+	for (const path of ["bagbagbagbag/contents/nothingthere", "bagbagbagbag/contents/x", "x/contents/firstinside1", "besideabag12/contents/firstinside1", "bagbagbagbag/contents/besideabag12", "firstinside1", "x"]) {
+		const res = await remove(dm, path);
+		assert.deepEqual([res.status, res.data.error, res.data.message], [404, "not_found", "Item not found"], path);
+	}
+	assert.equal(treasury.version, version);
+
+	const res = await remove(dm, "bagbagbagbag/contents/firstinside1");
+	assert.equal(res.status, 200, JSON.stringify(res.data));
+	assert.deepEqual(res.data.treasury.items.map(i => [i.id, i.contents?.map(c => c.id)]), [["bagbagbagbag", ["secondinside"]], ["besideabag12", undefined]]);
+	assert.equal(res.data.treasury.version, version + 1);
+	const line = res.data.treasury.history.at(-1);
+	assert.deepEqual([line.kind, line.by, line.item], ["item.remove", "dmuser", {name: "Name firstinside1", qty: 3}], "the whole stack goes");
+	app.store.parties.get(party.id).treasury.items = items;
+});
+
+test("the first problem of a treasury request decides the answer, and nothing changes", async () => {
+	const treasury = app.store.parties.get(party.id).treasury;
+	const {items} = treasury;
+	const {version} = await charOf(bob, bobChar.id);
+	const said = async (client, route, body) => {
+		const before = JSON.stringify([app.store.parties.get(party.id), app.store.characters.get(bobChar.id)]);
+		const res = await client.req("POST", `${T()}/${route}`, {body});
+		assert.equal(JSON.stringify([app.store.parties.get(party.id), app.store.characters.get(bobChar.id)]), before, route);
+		return `${res.status} ${res.data.error}: ${res.data.message}`;
+	};
+	const other = {characterId: carolChar.id, version: 0};
+	const own = {characterId: bobChar.id, version};
+	assert.equal(await said(dm, "coins", []), "400 bad_json: Expected a JSON object");
+	assert.equal(await said(bob, "coins", []), "403 forbidden: Only the DM can do that");
+	assert.equal(await said(bob, "claim", other), "400 invalid: claim either an item or coins");
+	assert.equal(await said(bob, "claim", {...other, itemId: "x", coins: {}}), "400 invalid: claim either an item or coins");
+	assert.equal(await said(bob, "claim", {...other, itemId: "x"}), "403 forbidden: Not your character");
+	assert.equal(await said(bob, "claim", {...own, itemId: "x"}), "409 conflict: This item is no longer in the treasury");
+	assert.equal(await said(bob, "claim", {...own, coins: {xp: 1}}), "400 invalid: unknown coin type");
+	assert.equal(await said(bob, "claim", {...own, coins: {gp: 1e6}}), "409 conflict: not enough gp");
+	assert.equal(await said(bob, "give", other), "403 forbidden: Not your character");
+	assert.equal(await said(bob, "give", {characterId: 7}), "403 forbidden: Not your character");
+	assert.equal(await said(bob, "give", {characterId: bobChar.id, entryId: "gone"}), "409 conflict: The character has changed in the meantime. Try again.");
+	assert.equal(await said(bob, "give", {...own, entryId: "gone", names: []}), "409 conflict: The character does not have this item any more");
+
+	// The contents of bags count for the second limit, also where the list itself has room.
+	const inner = Array.from({length: 49}, (_, i) => ({id: `inner${i}`.padEnd(12, "0"), name: "In", qty: 1, note: null, key: null}));
+	treasury.items = Array.from({length: 8}, (_, i) => ({id: `fullbag${i}`.padEnd(12, "0"), name: "Bag", qty: 1, note: null, key: null, contents: inner}));
+	const entryId = (await charOf(bob, bobChar.id)).data.inventory[0].id;
+	assert.equal(await said(dm, "items", {name: "One more"}), "400 invalid: the treasury holds at most 400 items with the contents of bags");
+	assert.equal(await said(dm, "items", {name: ""}), "400 invalid: name must have 1 to 80 characters");
+	assert.equal(await said(bob, "give", {...own, entryId, qty: 1}), "400 invalid: the treasury is full");
+	treasury.items = items;
+});
+
+test("a split needs a character in the party and enough coins", async () => {
+	const empty = (await dm.req("POST", "/api/parties", {body: {name: "Nobody", ruleset: "2024"}})).data.party;
+	const none = await dm.req("POST", `/api/parties/${empty.id}/treasury/split`, {body: {}});
+	assert.deepEqual([none.status, none.data.error, none.data.message], [400, "invalid", "The party has no characters"]);
+	const treasury = app.store.parties.get(party.id).treasury;
+	const {coins} = treasury;
+	treasury.coins = {cp: 0, sp: 0, ep: 0, gp: 1, pp: 0};
+	const few = await dm.req("POST", `${T()}/split`, {body: {}});
+	assert.deepEqual([few.status, few.data.error, few.data.message], [400, "invalid", "There are not enough coins to give each character one"]);
+	treasury.coins = coins;
+});

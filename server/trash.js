@@ -49,7 +49,8 @@ export function registerTrash (router, {store}, {requireUser, limit, kinds}) {
 		const user = requireUser(ctx);
 		await sweepTrash(store);
 		const mine = store.trash.all().filter(item => item.ownerId === user.id).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
-		sendJson(ctx.res, 200, Object.fromEntries([...kinds].map(([kind, {list, row}]) => [list, mine.filter(item => item.kind === kind).map(item => ({id: item.id, until: until(item), ...row(item.doc)}))])));
+		const rowsOf = (kind, row) => mine.filter(item => item.kind === kind).map(item => ({id: item.id, until: until(item), ...row(item.doc)}));
+		sendJson(ctx.res, 200, Object.fromEntries([...kinds].map(([kind, {list, row}]) => [list, rowsOf(kind, row)])));
 	});
 
 	router.add("POST", "/api/trash/:id/restore", async ctx => {

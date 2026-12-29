@@ -41,7 +41,9 @@ export async function verifyPassword (password, stored) {
 	const [alg, N, r, p, saltB64, keyB64] = String(stored || "").split("$");
 	if (alg !== "scrypt") return false;
 	const expected = Buffer.from(keyB64 || "", "base64");
-	const key = await withHashSlot(() => scrypt(password.normalize("NFKC"), Buffer.from(saltB64 || "", "base64"), expected.length || 32, {N: Number(N), r: Number(r), p: Number(p), maxmem: 64 * 1024 * 1024}));
+	const salt = Buffer.from(saltB64 || "", "base64");
+	const cost = {N: Number(N), r: Number(r), p: Number(p), maxmem: 64 * 1024 * 1024};
+	const key = await withHashSlot(() => scrypt(password.normalize("NFKC"), salt, expected.length || 32, cost));
 	return expected.length === key.length && crypto.timingSafeEqual(expected, key);
 }
 
@@ -81,7 +83,15 @@ export class Auth {
 	}
 
 	publicUser (u) {
-		return u ? {id: u.id, username: u.username, role: u.role, createdAt: u.createdAt, disabled: Boolean(u.disabled), mustChangePassword: Boolean(u.mustChangePassword)} : null;
+		if (!u) return null;
+		return {
+			id: u.id,
+			username: u.username,
+			role: u.role,
+			createdAt: u.createdAt,
+			disabled: Boolean(u.disabled),
+			mustChangePassword: Boolean(u.mustChangePassword),
+		};
 	}
 
 	async createUser ({username, password, role = "user", mustChangePassword = false}) {
@@ -214,14 +224,18 @@ export class Auth {
 	}
 
 	async destroyUserSessions (userId, exceptKey = null) {
-		for (const [k, s] of Object.entries(this.store.sessions.data.sessions)) if (s.userId === userId && k !== exceptKey) delete this.store.sessions.data.sessions[k];
+		const {sessions} = this.store.sessions.data;
+		for (const [k, s] of Object.entries(sessions)) if (s.userId === userId && k !== exceptKey) delete sessions[k];
 		await this.store.sessions.save();
 	}
 
 	pruneSessions () {
 		const now = Date.now();
-		for (const [k, s] of Object.entries(this.store.sessions.data.sessions)) {
-			if (now - s.lastSeen > this.cfg.sessionIdleHours * 3600e3 || now - s.createdAt > this.cfg.sessionMaxDays * 86400e3) delete this.store.sessions.data.sessions[k];
+		const {sessions} = this.store.sessions.data;
+		for (const [k, s] of Object.entries(sessions)) {
+			const isIdle = now - s.lastSeen > this.cfg.sessionIdleHours * 3600e3;
+			const isOld = now - s.createdAt > this.cfg.sessionMaxDays * 86400e3;
+			if (isIdle || isOld) delete sessions[k];
 		}
 	}
 }

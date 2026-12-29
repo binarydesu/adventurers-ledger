@@ -13,6 +13,12 @@ const CHAR_MAX_BYTES = 1.5 * 1024 * 1024;
 const SAVE_MAX_BYTES = 2 * CHAR_MAX_BYTES;
 const SENDER_RE = /^[A-Za-z0-9_-]{8,40}$/;
 
+/** A new character of a user, in no party. */
+function newDocument (user, data, summary) {
+	const now = new Date().toISOString();
+	return {id: newId(), ownerId: user.id, partyId: null, createdAt: now, updatedAt: now, version: 1, data, summary};
+}
+
 /** List, create, read, copy and delete. */
 export function registerCharacters (router, deps, helpers) {
 	const {store, live} = deps;
@@ -30,8 +36,7 @@ export function registerCharacters (router, deps, helpers) {
 		checkCharacterRoom(store, user.id);
 		const body = await readJson(ctx.req, CHAR_MAX_BYTES);
 		const dataDoc = validateCharacter(body.data);
-		const now = new Date().toISOString();
-		const doc = {id: newId(), ownerId: user.id, partyId: null, createdAt: now, updatedAt: now, version: 1, data: dataDoc, summary: validateSummary(body.summary)};
+		const doc = newDocument(user, dataDoc, validateSummary(body.summary));
 		await store.characters.put(doc);
 		sendJson(ctx.res, 201, {character: {...charListItem(doc), data: doc.data}});
 	};
@@ -39,7 +44,14 @@ export function registerCharacters (router, deps, helpers) {
 
 	router.add("GET", "/api/characters/:id", async ctx => {
 		const {doc, access} = getChar(ctx, ctx.params.id, "read");
-		sendJson(ctx.res, 200, {character: {...charListItem(doc), data: visibleData(doc, access), access, shop: mayShop(ctx.user, doc), addItems: mayAddItems(ctx.user, doc), owner: usernameOf(doc.ownerId)}});
+		sendJson(ctx.res, 200, {character: {
+			...charListItem(doc),
+			data: visibleData(doc, access),
+			access,
+			shop: mayShop(ctx.user, doc),
+			addItems: mayAddItems(ctx.user, doc),
+			owner: usernameOf(doc.ownerId),
+		}});
 	});
 
 	router.add("GET", "/api/characters/:id/portrait", async ctx => {
@@ -81,8 +93,8 @@ export function registerCharacters (router, deps, helpers) {
 		if (doc.ownerId !== user.id) throw new HttpError(403, "forbidden", "You can only clone your own characters");
 		limit(`charwrite:${user.id}`, 60, 60e3);
 		checkCharacterRoom(store, user.id);
-		const now = new Date().toISOString();
-		const copy = {id: newId(), ownerId: user.id, partyId: null, createdAt: now, updatedAt: now, version: 1, data: {...structuredClone(doc.data), name: `${doc.data.name} (copy)`.slice(0, 80)}, summary: doc.summary};
+		const name = `${doc.data.name} (copy)`.slice(0, 80);
+		const copy = newDocument(user, {...structuredClone(doc.data), name}, doc.summary);
 		await store.characters.put(copy);
 		sendJson(ctx.res, 201, {character: charListItem(copy)});
 	});
@@ -121,7 +133,8 @@ export function registerSaves (router, deps, helpers) {
 		const held = [];
 		changes = changes.filter(c => {
 			const reason = heldBy(rule, doc, c.field, c.value);
-			if (reason) held.push({field: c.field, kept: true, rule: reason, lost: c.value, value: c.field === "levels" ? doc.data.levels : doc.data.state?.xp ?? null});
+			const value = c.field === "levels" ? doc.data.levels : doc.data.state?.xp ?? null;
+			if (reason) held.push({field: c.field, kept: true, rule: reason, lost: c.value, value});
 			return !reason;
 		});
 		if (access !== "owner" && !stateOnly) throw new HttpError(403, "forbidden", "Only the owner can change this");

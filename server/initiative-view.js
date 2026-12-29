@@ -14,7 +14,9 @@ export function initiativeViews (sidekicks) {
 			if (!c.sidekick) return c;
 			const doc = sidekicks.find(party, c.npcId);
 			const {sidekick, playersName, ...rest} = c;
-			return doc ? {...rest, sidekick, ...sidekickFields(doc, sidekicks.entryOf(party, c.npcId))} : {...rest, ...(playersName ? {playersName} : {}), ...(playersName && !rest.revealed ? {token: null} : {})};
+			if (doc) return {...rest, sidekick, ...sidekickFields(doc, sidekicks.entryOf(party, c.npcId))};
+			// Without its card, it is a monster. The players do not know its name yet, so they do not get its picture either.
+			return {...rest, ...(playersName ? {playersName} : {}), ...(playersName && !rest.revealed ? {token: null} : {})};
 		})};
 	};
 	const forPlayer = (party, userId) => {

@@ -60,9 +60,8 @@ export function spellcastingOf (npc) {
 		...(level && slots[level - 1] ? {slots: slots[level - 1]} : {}),
 		spells: npc.sidekick.spells.filter(s => s.level === level).map(s => spellTag(s) ?? s.name),
 	}]));
-	return [{
-		name: role.title, type: "spellcasting", ability: role.ability,
-		headerEntries: [`${role.name ? `${role.name}. ` : ""}The spellcasting ability is ${ABILITY_NAMES[role.ability]} (spell save {@dc ${dc}}, {@hit ${toHit}} to hit with spell attacks).`],
-		spells,
-	}];
+	const title = role.name ? `${role.name}. ` : "";
+	const values = `(spell save {@dc ${dc}}, {@hit ${toHit}} to hit with spell attacks)`;
+	const header = `${title}The spellcasting ability is ${ABILITY_NAMES[role.ability]} ${values}.`;
+	return [{name: role.title, type: "spellcasting", ability: role.ability, headerEntries: [header], spells}];
 }

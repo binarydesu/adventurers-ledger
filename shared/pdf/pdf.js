@@ -9,6 +9,7 @@
 // writes each string as a PDF literal in which every byte outside the plain ASCII letters is an octal escape,
 // and the characters ( ) and \ are octal escapes too. A text can therefore never end a string, open an
 // object or change the content stream. The whole file contains only ASCII characters.
+import {fromLatin1} from "./pdf-syntax.js";
 
 export const PAPER = {a4: [595.28, 841.89], letter: [612, 792]};
 
@@ -89,9 +90,24 @@ export function winAnsi (value, max = LIMITS.maxStringLength, keepNewlines = fal
 	return out;
 }
 
-// Advance widths in 1/1000 em for the codes 32 to 126 (Adobe font metrics). Helvetica-Oblique has the widths of Helvetica.
-const W_REGULAR = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
-const W_BOLD = [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584];
+// Advance widths in 1/1000 em for the codes 32 to 126 (Adobe font metrics), 16 in a row.
+// Helvetica-Oblique has the widths of Helvetica.
+const W_REGULAR = [
+	278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
+	556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+	1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778,
+	667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+	333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
+	556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
+];
+const W_BOLD = [
+	278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278,
+	556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611,
+	975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778,
+	667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556,
+	333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611,
+	611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584,
+];
 
 const FONTS = {
 	regular: {key: "F1", base: "Helvetica", widths: W_REGULAR, wide: 556},
@@ -161,15 +177,74 @@ const num = v => {
 const clamp01 = v => Math.min(1, Math.max(0, Number.isFinite(Number(v)) ? Number(v) : 0));
 const color = c => (Array.isArray(c) ? c.slice(0, 3) : [0, 0, 0]).map(clamp01).map(num).join(" ");
 
+/** The characters that a PDF string can have as they are. */
+const PLAIN_IN_STRING = /[0-9A-Za-z .,:;!?\-+*=_'"#&@|~^`$]/;
+
 /** A PDF literal string from a `winAnsi` string: pure ASCII. Parentheses, backslash, control and high characters are octal escapes. */
 export function pdfString (text) {
 	let out = "(";
 	for (let i = 0; i < text.length; ++i) {
 		const c = byteOf(text.charCodeAt(i));
-		const plain = (c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A) || " .,:;!?-+*=_'\"#&@|~^`$".includes(String.fromCharCode(c));
-		out += plain ? String.fromCharCode(c) : `\\${c.toString(8).padStart(3, "0")}`;
+		const ch = String.fromCharCode(c);
+		out += PLAIN_IN_STRING.test(ch) ? ch : `\\${c.toString(8).padStart(3, "0")}`;
 	}
 	return `${out})`;
+}
+
+/** The commands that set the colors of a shape. */
+function shapeColors ({fill, stroke, lineWidth}) {
+	const out = [];
+	if (fill) out.push(`${color(fill)} rg`);
+	if (stroke) out.push(`${color(stroke)} RG ${num(lineWidth)} w`);
+	return out;
+}
+
+/** The command that draws the path of a shape: fill and line, fill, line, or nothing. */
+function shapeEnd ({fill, stroke}) {
+	if (fill) return stroke ? "B" : "f";
+	return stroke ? "S" : "n";
+}
+
+/** The path of a circle, as four curves. The center (x, y) counts from the bottom of the page. */
+function circlePath (x, y, r) {
+	const k = 0.5523 * r;
+	const curve = (...points) => `${points.map(num).join(" ")} c`;
+	return [
+		`${num(x + r)} ${num(y)} m`,
+		curve(x + r, y + k, x + k, y + r, x, y + r),
+		curve(x - k, y + r, x - r, y + k, x - r, y),
+		curve(x - r, y - k, x - k, y - r, x, y - r),
+		curve(x + k, y - r, x + r, y - k, x + r, y),
+		"h",
+	].join(" ");
+}
+
+/** The place of a page in the list of the objects. Its content comes directly after it. */
+const pageNumber = i => 7 + i * 2;
+
+/** The source of a file: the parts that all files have, then a page and a content stream for each entry in `pages`. */
+function fileSource ({title, width, height, pages}) {
+	const bodies = [
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		`<< /Type /Pages /Kids [${pages.map((_, i) => `${pageNumber(i)} 0 R`).join(" ")}] /Count ${pages.length} >>`,
+		...Object.values(FONTS).map(f => `<< /Type /Font /Subtype /Type1 /BaseFont /${f.base} /Encoding /WinAnsiEncoding >>`),
+		`<< /Title ${pdfString(winAnsi(title, 200))} /Producer ${pdfString("Adventurer's Ledger")} >>`,
+	];
+	const fonts = Object.values(FONTS).map((f, i) => `/${f.key} ${3 + i} 0 R`).join(" ");
+	pages.forEach((commands, i) => {
+		const box = `/MediaBox [0 0 ${num(width)} ${num(height)}]`;
+		bodies.push(`<< /Type /Page /Parent 2 0 R ${box} /Resources << /Font << ${fonts} >> >> /Contents ${pageNumber(i) + 1} 0 R >>`);
+		const content = `${commands.join("\n")}\n`;
+		bodies.push(`<< /Length ${content.length} >>\nstream\n${content}endstream`);
+	});
+	const total = bodies.length + 1;
+	let out = "%PDF-1.4\n";
+	let table = `xref\n0 ${total}\n0000000000 65535 f \n`;
+	bodies.forEach((body, i) => {
+		table += `${String(out.length).padStart(10, "0")} 00000 n \n`;
+		out += `${i + 1} 0 obj\n${body}\nendobj\n`;
+	});
+	return `${out}${table}trailer\n<< /Size ${total} /Root 1 0 R /Info 6 0 R >>\nstartxref\n${out.length}\n%%EOF\n`;
 }
 
 /**
@@ -229,58 +304,20 @@ export function createPdf ({title = "", paper = "a4", maxPages = LIMITS.maxPages
 		},
 		/** A rectangle. `y` is the top edge. */
 		rect (x, y, w, h, {fill = null, stroke = [0, 0, 0], lineWidth = 0.5} = {}) {
-			const parts = [];
-			if (fill) parts.push(`${color(fill)} rg`);
-			if (stroke) parts.push(`${color(stroke)} RG ${num(lineWidth)} w`);
-			parts.push(`${num(x)} ${num(y0(y + h))} ${num(w)} ${num(h)} re ${fill && stroke ? "B" : fill ? "f" : stroke ? "S" : "n"}`);
-			emit(parts.join(" "));
+			const colors = shapeColors({fill, stroke, lineWidth});
+			emit([...colors, `${num(x)} ${num(y0(y + h))} ${num(w)} ${num(h)} re ${shapeEnd({fill, stroke})}`].join(" "));
 		},
 		/** A circle around the center (cx, cy). */
 		circle (cx, cy, r, {fill = null, stroke = [0, 0, 0], lineWidth = 0.5} = {}) {
-			const k = 0.5523 * r;
-			const X = Number(cx);
-			const Y = y0(Number(cy));
-			const p = [`${num(X + r)} ${num(Y)} m`, `${num(X + r)} ${num(Y + k)} ${num(X + k)} ${num(Y + r)} ${num(X)} ${num(Y + r)} c`, `${num(X - k)} ${num(Y + r)} ${num(X - r)} ${num(Y + k)} ${num(X - r)} ${num(Y)} c`, `${num(X - r)} ${num(Y - k)} ${num(X - k)} ${num(Y - r)} ${num(X)} ${num(Y - r)} c`, `${num(X + k)} ${num(Y - r)} ${num(X + r)} ${num(Y - k)} ${num(X + r)} ${num(Y)} c`];
-			const pre = [];
-			if (fill) pre.push(`${color(fill)} rg`);
-			if (stroke) pre.push(`${color(stroke)} RG ${num(lineWidth)} w`);
-			emit(`${pre.join(" ")} ${p.join(" ")} h ${fill && stroke ? "B" : fill ? "f" : stroke ? "S" : "n"}`);
+			const colors = shapeColors({fill, stroke, lineWidth}).join(" ");
+			emit(`${colors} ${circlePath(Number(cx), y0(Number(cy)), r)} ${shapeEnd({fill, stroke})}`);
 		},
 		/** Build the file. Call it once. */
 		finish () {
 			if (finished) throw new Error("PDF is finished");
 			finished = true;
 			if (!pages.length) pages.push([]);
-			// Object numbers: 1 catalog, 2 page tree, 3 to 5 fonts, 6 info, then a page and a content stream per page.
-			const objects = [];
-			const kids = pages.map((_, i) => `${7 + i * 2} 0 R`);
-			objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
-			objects[2] = `<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${pages.length} >>`;
-			for (const f of Object.values(FONTS)) objects[2 + Number(f.key.slice(1))] = `<< /Type /Font /Subtype /Type1 /BaseFont /${f.base} /Encoding /WinAnsiEncoding >>`;
-			objects[6] = `<< /Title ${pdfString(winAnsi(title, 200))} /Producer ${pdfString("Adventurer's Ledger")} >>`;
-			const streams = new Map();
-			pages.forEach((p, i) => {
-				const pageNo = 7 + i * 2;
-				objects[pageNo] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(width)} ${num(height)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents ${pageNo + 1} 0 R >>`;
-				streams.set(pageNo + 1, `${p.join("\n")}\n`);
-			});
-			const total = 7 + pages.length * 2;
-			let out = "%PDF-1.4\n";
-			const offsets = [];
-			for (let n = 1; n < total; ++n) {
-				offsets[n] = out.length;
-				if (streams.has(n)) {
-					const body = streams.get(n);
-					out += `${n} 0 obj\n<< /Length ${body.length} >>\nstream\n${body}endstream\nendobj\n`;
-				} else out += `${n} 0 obj\n${objects[n]}\nendobj\n`;
-			}
-			const xrefAt = out.length;
-			out += `xref\n0 ${total}\n0000000000 65535 f \n`;
-			for (let n = 1; n < total; ++n) out += `${String(offsets[n]).padStart(10, "0")} 00000 n \n`;
-			out += `trailer\n<< /Size ${total} /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xrefAt}\n%%EOF\n`;
-			const bytes = new Uint8Array(out.length);
-			for (let i = 0; i < out.length; ++i) bytes[i] = out.charCodeAt(i) & 255;
-			return bytes;
+			return fromLatin1(fileSource({title, width, height, pages}));
 		},
 	};
 	return doc;

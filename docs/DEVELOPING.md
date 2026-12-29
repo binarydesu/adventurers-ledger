@@ -241,7 +241,7 @@ is too long to read.
    optional:
 
    ```js
-   if (c.motto) out.motto = str(c.motto, 80, "motto");
+   ...optional("motto", c.motto ? str(c.motto, 80, "motto") : null),
    ```
 
    Without this line, the server removes the field.

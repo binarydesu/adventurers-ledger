@@ -15,7 +15,9 @@ const isPlayer = (party, userId) => userId !== party.dmId && party.members.some(
 
 /** The end of a membership ends the share with this player, so that it does not come back when the player joins again. */
 export function endShares (party, userId) {
-	if (!isPlayer(party, userId) && party.sidekicks?.some(x => x.sharedWith === userId)) party.sidekicks = party.sidekicks.map(x => (x.sharedWith === userId ? {...x, sharedWith: null, version: x.version + 1} : x));
+	if (isPlayer(party, userId) || !party.sidekicks?.some(x => x.sharedWith === userId)) return;
+	const withoutShare = x => (x.sharedWith === userId ? {...x, sharedWith: null, version: x.version + 1} : x);
+	party.sidekicks = party.sidekicks.map(withoutShare);
 }
 
 /** Whether an NPC is a sidekick that travels with the party. */
@@ -101,7 +103,8 @@ export function registerSidekicks (router, {store}, {getParty, limit, sidekicks}
 
 	router.add("GET", "/api/parties/:id/sidekicks", async ctx => {
 		const {party} = getParty(ctx, ctx.params.id);
-		sendJson(ctx.res, 200, {sidekicks: store.npcs.all().map(x => sidekicks.view(party, x.id, ctx.user.id)).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1))});
+		const shown = store.npcs.all().map(x => sidekicks.view(party, x.id, ctx.user.id)).filter(Boolean);
+		sendJson(ctx.res, 200, {sidekicks: shown.sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1))});
 	});
 
 	// "5 damage" and not the new value: two players who change it at the same time both count.
@@ -109,13 +112,18 @@ export function registerSidekicks (router, {store}, {getParty, limit, sidekicks}
 		const max = npcStat(sidekicks.find(party, npcId).data).hp;
 		if (max == null) throw new HttpError(400, "invalid", "This sidekick has no hit points as a number");
 		const hp = changeHp(sidekickHp(sidekicks.entryOf(party, npcId).hp, max), max, body || {});
-		if (hp === null) throw new HttpError(400, "invalid", "A change of the hit points is damage, healing or a new value, with a whole number from 0 to 9999");
+		if (hp === null) {
+			throw new HttpError(400, "invalid", "A change of the hit points is damage, healing or a new value, with a whole number from 0 to 9999");
+		}
 		sidekicks.setHp(party, npcId, hp);
 	});
 
 	route("PUT", "/api/parties/:id/sidekicks/:npcId", {dm: true}, (party, npcId, body) => {
 		const sharedWith = body?.sharedWith;
-		if (sharedWith !== null && sharedWith !== EVERYBODY && !(typeof sharedWith === "string" && isPlayer(party, sharedWith))) throw new HttpError(400, "invalid", "Share a sidekick with nobody, with all players or with one player of the party");
+		const isOnePlayer = typeof sharedWith === "string" && isPlayer(party, sharedWith);
+		if (sharedWith !== null && sharedWith !== EVERYBODY && !isOnePlayer) {
+			throw new HttpError(400, "invalid", "Share a sidekick with nobody, with all players or with one player of the party");
+		}
 		sidekicks.change(party, npcId, {sharedWith});
 	});
 
@@ -137,11 +145,15 @@ export function followNpc (store, sidekicks) {
 			const old = party.initiative;
 			const lost = !sidekicks.find(party, id);
 			const kept = lost && party.sidekicks?.some(x => x.npcId === id);
-			const fights = lost && last.combatants.some(c => c.sidekick && c.npcId === id);
+			const isIt = c => c.sidekick && c.npcId === id;
+			const fights = lost && last.combatants.some(isIt);
 			if (kept) party.sidekicks = party.sidekicks.filter(x => x.npcId !== id);
 			// In the fight, it goes on as a monster with its last values. A picture that the players did not get stays away.
 			const asMonster = ({sidekick, ...c}) => (noPicture && !c.revealed ? {...c, token: null} : c);
-			if (fights) party.initiative = {...party.initiative, combatants: party.initiative.combatants.map(c => (c.sidekick && c.npcId === id ? asMonster(last.combatants.find(x => x.id === c.id)) : c))};
+			if (fights) {
+				const combatants = old.combatants.map(c => (isIt(c) ? asMonster(last.combatants.find(x => x.id === c.id)) : c));
+				party.initiative = {...old, combatants};
+			}
 			tell();
 			return kept || party.initiative !== old ? store.parties.put(party) : null;
 		}));

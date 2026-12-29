@@ -133,6 +133,16 @@ function itemRef (text) {
 
 const refs = v => list(v).map(itemRef).filter(Boolean).slice(0, 200);
 
+/** The items of a small table inside a row. A range of numbers counts as often as it is long, at most 20 times. */
+function smallTable (rows) {
+	return rows.slice(0, 50).flatMap(r => {
+		const ref = isObj(r) ? itemRef(r.item) : null;
+		if (!ref) return [];
+		const [from, to] = range(r);
+		return Array(Math.max(1, Math.min(20, to - from + 1))).fill(ref);
+	});
+}
+
 /** What one row of a magic item table gives: one of `items`, a magic form of a common item (`variants`), or any item of a `rarity`. */
 function pickOf (row, membersOf) {
 	const choose = isObj(row.choose) ? row.choose : {};
@@ -141,8 +151,7 @@ function pickOf (row, membersOf) {
 	if (Array.isArray(choose.fromGeneric)) return {variants: refs(choose.fromGeneric)};
 	if (Array.isArray(choose.fromItems)) return {items: refs(choose.fromItems)};
 	if (Array.isArray(choose.fromGroup)) return {items: refs(choose.fromGroup).flatMap(membersOf)};
-	// A row with an own small table: a range of numbers counts as often as it is long.
-	if (Array.isArray(row.table)) return {items: row.table.slice(0, 50).flatMap(r => (isObj(r) && itemRef(r.item) ? Array(Math.max(1, Math.min(20, range(r)[1] - range(r)[0] + 1))).fill(itemRef(r.item)) : []))};
+	if (Array.isArray(row.table)) return {items: smallTable(row.table)};
 	const ref = itemRef(row.item);
 	const members = ref ? membersOf(ref) : [];
 	return {items: members.length ? members : ref ? [ref] : []};
@@ -153,9 +162,17 @@ function treasure (loot, {membersOf, allows}) {
 	const editionOf = t => (isObj(t) && Array.isArray(t.table) && allows.source(t.source) ? EDITIONS.get(lc(t.source)) : null);
 	const part = edition => (out[edition] ||= {individual: [], hoard: [], gems: [], art: [], magic: []});
 	const pile = v => (isObj(v) && number(v.type) != null && amount(v.amount) ? [number(v.type), amount(v.amount)] : null);
-	const magic = v => list(v).filter(m => isObj(m) && typeof m.type === "string" && amount(m.amount)).map(m => [m.type.slice(0, 40), amount(m.amount)]);
+	const magic = v => list(v)
+		.filter(m => isObj(m) && typeof m.type === "string" && amount(m.amount))
+		.map(m => [m.type.slice(0, 40), amount(m.amount)]);
 
-	for (const t of list(loot?.individual)) if (editionOf(t)) part(editionOf(t)).individual.push({min: number(t.crMin) ?? 0, max: number(t.crMax) ?? 30, rows: t.table.filter(isObj).map(r => [...range(r), coins(r.coins)])});
+	for (const t of list(loot?.individual)) {
+		if (!editionOf(t)) continue;
+		part(editionOf(t)).individual.push({
+			min: number(t.crMin) ?? 0, max: number(t.crMax) ?? 30,
+			rows: t.table.filter(isObj).map(r => [...range(r), coins(r.coins)]),
+		});
+	}
 	for (const t of list(loot?.hoard)) {
 		if (!editionOf(t)) continue;
 		part(editionOf(t)).hoard.push({
@@ -164,7 +181,10 @@ function treasure (loot, {membersOf, allows}) {
 		});
 	}
 	for (const [key, raw] of [["gems", loot?.gems], ["art", loot?.artObjects]]) {
-		for (const t of list(raw)) if (editionOf(t) && number(t.type) > 0) part(editionOf(t))[key].push([number(t.type), refs(t.table).filter(allows.itemOf(t.source))]);
+		for (const t of list(raw)) {
+			if (!editionOf(t) || !(number(t.type) > 0)) continue;
+			part(editionOf(t))[key].push([number(t.type), refs(t.table).filter(allows.itemOf(t.source))]);
+		}
 	}
 	for (const t of list(loot?.magicItems)) {
 		if (!editionOf(t) || typeof t.type !== "string") continue;

@@ -5,6 +5,7 @@
 // string to WinAnsi and escapes it. This module also cuts the lengths and the counts, so that a hostile
 // character cannot make a huge file.
 import {createPdf, winAnsi, measure} from "./pdf.js";
+import {ACCENT, INK, MUTED, Pages, RULE} from "./page-flow.js";
 import {fmtMod, displayName, stripTags, summarizeEntries, DMG_TYPE_CODES} from "../util.js";
 import {abilitiesOf} from "../engine/more-abilities.js";
 import {sheetSpells} from "../engine/spell-list.js";
@@ -15,16 +16,19 @@ import {extraDamageText} from "../engine/item-rules.js";
 export const SHEET_LIMITS = {pages: 12, features: 120, spells: 160, inventory: 150, featureChars: 320, detailChars: 2500, nameChars: 80};
 
 const M = 36; // Page margin in points.
-const INK = [0.1, 0.1, 0.12];
-const MUTED = [0.42, 0.42, 0.46];
-const ACCENT = [0.5, 0.1, 0.1];
+const GAP = 6; // Between two boxes of a row.
 const PANEL = [0.96, 0.94, 0.9];
-const RULE = [0.7, 0.66, 0.6];
 
 const ORD = ["Cantrip", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"];
-const SCHOOLS = {__proto__: null, A: "Abjuration", C: "Conjuration", D: "Divination", E: "Enchantment", V: "Evocation", I: "Illusion", N: "Necromancy", T: "Transmutation", P: "Psionic"};
+const SCHOOLS = {
+	__proto__: null, A: "Abjuration", C: "Conjuration", D: "Divination", E: "Enchantment", V: "Evocation", I: "Illusion",
+	N: "Necromancy", T: "Transmutation", P: "Psionic",
+};
 
 const isNum = v => typeof v === "number" && Number.isFinite(v);
+const isObj = v => Boolean(v) && typeof v === "object";
+/** A number, or a dash without one. */
+const num = v => (isNum(v) ? String(v) : "-");
 /** A bonus, or its text with proficiency dice such as "+3+1d4". */
 const mod = v => (isNum(v) || typeof v === "string" ? fmtMod(v) : "-");
 const list = v => (Array.isArray(v) ? v : []);
@@ -34,13 +38,19 @@ const cut = (v, n) => winAnsi(typeof v === "string" ? stripTags(v) : v, n);
 
 /** The pool of the variant "spell points" for paper: "27 for each long rest. Cost of a slot: 1st 2, 2nd 3, 3rd 5". */
 export function pointsText (t, {max, level}) {
-	const costs = Array.from({length: level}, (_, i) => `${ORD[i + 1]} ${i + 1 < HIGH_LEVEL ? pointCost(i + 1) : t("points.once", {cost: pointCost(i + 1)})}`);
+	const costOf = n => (n < HIGH_LEVEL ? pointCost(n) : t("points.once", {cost: pointCost(n)}));
+	const costs = Array.from({length: level}, (_, i) => `${ORD[i + 1]} ${costOf(i + 1)}`);
 	return t("points.print", {max, costs: costs.join(", ")});
+}
+
+function castingTime (time) {
+	const {number, unit} = time ?? {};
+	return `${number ?? ""} ${unit === "bonus" ? "bonus action" : unit ?? ""}`.trim();
 }
 
 function spellInfo (sp) {
 	const level = Number.isInteger(sp.level) && sp.level >= 0 && sp.level <= 9 ? sp.level : 0;
-	const time = list(sp.time).slice(0, 2).map(x => `${x?.number ?? ""} ${x?.unit === "bonus" ? "bonus action" : x?.unit ?? ""}`.trim()).join(" or ");
+	const time = list(sp.time).slice(0, 2).map(castingTime).join(" or ");
 	const c = sp.components || {};
 	const comps = [c.v ? "V" : "", c.s ? "S" : "", c.m ? "M" : ""].filter(Boolean).join(", ");
 	const school = SCHOOLS[sp.school] || (typeof sp.school === "string" ? sp.school : "");
@@ -57,6 +67,318 @@ function plainText (entries, max) {
 	}
 }
 
+// --- The top of the first page: each part starts at `y` and returns where it ends ----------------------
+
+function drawHeader (doc, {char, s, name, t}, y) {
+	const width = doc.width - M * 2;
+	let size = 22;
+	while (size > 12 && measure(name, "bold", size) > width - 90) size -= 1;
+	doc.text(M, y + size, name, {font: "bold", size, color: INK});
+	doc.text(M, y + size, `${winAnsi(char.ruleset || s.ruleset, 8)}`, {font: "bold", size: 10, color: ACCENT, align: "right", width});
+	y += size + 6;
+	const details = isObj(char.details) ? char.details : {};
+	const classText = c => `${cut(c.name, 40)} ${isNum(c.level) ? c.level : ""}${c.subclass ? ` (${cut(c.subclass.name, 40)})` : ""}`;
+	const classLine = list(s.classes).map(classText).join(" / ");
+	const subtitle = [s.species?.name, classLine, s.background?.name, details.alignment].map(v => cut(v, 120)).filter(Boolean).join("  |  ");
+	for (const line of doc.wrap(subtitle, "regular", 10, width).slice(0, 2)) {
+		doc.text(M, y + 10, line, {size: 10, color: MUTED});
+		y += 12;
+	}
+	if (details.player) {
+		doc.text(M, y + 10, `${t("pdf.player")}: ${cut(details.player, 80)}`, {size: 9, color: MUTED});
+		y += 12;
+	}
+	y += 2;
+	doc.line(M, y, M + width, y, {width: 1.4, color: ACCENT});
+	return y + 8;
+}
+
+/** A row of boxes over the full width. `draw(value, x, width)` draws one. */
+function drawRow (doc, values, draw) {
+	const width = (doc.width - M * 2 - GAP * (values.length - 1)) / values.length;
+	values.forEach((value, i) => draw(value, M + i * (width + GAP), width));
+}
+
+function drawCombatValues (doc, {s, t}, y) {
+	const otherSpeeds = Object.entries(s.speed || {}).filter(([k, v]) => k !== "walk" && isNum(v) && v).map(([k, v]) => `${cut(k, 12)} ${v}`);
+	const hitDice = Object.entries(s.hitDice || {}).map(([k, v]) => `${v}${cut(k, 6)}`).join(" + ");
+	const boxes = [
+		[t("sheet.ac"), num(s.ac?.value), cut(s.ac?.label, 24)],
+		[t("sheet.hp"), num(s.hp?.max), hitDice],
+		[t("sheet.initiative"), mod(s.initiativeDice ?? s.initiative), ""],
+		[t("sheet.speed"), num(s.speed?.walk), otherSpeeds.join(", ") || "ft."],
+		[t("sheet.pb"), s.pbDie || mod(s.pb), s.pbDie ? t("sheet.pbDieSub", {bonus: mod(s.pb)}) : ""],
+		[`${t("sheet.passives")} ${t("sheet.passive.perception")}`, num(s.passives?.perception), ""],
+	];
+	drawRow(doc, boxes, ([label, value, sub], x, width) => {
+		const centered = {align: "center", width};
+		doc.rect(x, y, width, 46, {fill: PANEL, stroke: RULE});
+		doc.text(x, y + 10, label.toUpperCase(), {font: "bold", size: 6.5, color: MUTED, ...centered});
+		doc.text(x, y + 30, value, {font: "bold", size: value.length > 8 ? 11 : 17, color: INK, ...centered});
+		if (sub) doc.text(x, y + 41, sub, {size: 7, color: MUTED, ...centered});
+	});
+	return y + 46 + 8;
+}
+
+function drawAbilities (doc, {s, t}, y) {
+	drawRow(doc, abilitiesOf(s), (ability, x, width) => {
+		const save = s.saves?.[ability] || {};
+		const centered = {align: "center", width};
+		doc.rect(x, y, width, 62, {fill: null, stroke: RULE, lineWidth: 0.8});
+		doc.text(x, y + 11, t(`abilityShort.${ability}`), {font: "bold", size: 8, color: ACCENT, ...centered});
+		doc.text(x, y + 32, mod(s.mod?.[ability]), {font: "bold", size: 18, color: INK, ...centered});
+		doc.text(x, y + 43, num(s.scores?.[ability]), {size: 8, color: MUTED, ...centered});
+		doc.line(x + 6, y + 47, x + width - 6, y + 47, {width: 0.4, color: RULE});
+		doc.circle(x + 12, y + 55, 2.6, {fill: save.prof ? INK : null, stroke: INK, lineWidth: 0.6});
+		doc.text(x + 18, y + 58, `${t("pdf.save")} ${mod(save.dice ?? save.total)}`, {size: 7.5, color: INK});
+	});
+	return y + 62 + 10;
+}
+
+// --- The left column ----------------------------------------------------------------------------------
+
+/** More room for a bonus with proficiency dice. */
+const diceRoom = s => (s.pbDie ? 22 : 0);
+
+function drawSkills (flow, {doc, s, t}) {
+	const wide = diceRoom(s);
+	flow.heading(t("sheet.skills"));
+	for (const [key, v] of Object.entries(s.skills || {}).slice(0, 30)) {
+		if (!flow.ensure(12)) break;
+		flow.y += 11.5;
+		const {left, y} = flow;
+		doc.circle(left + 4, y - 3, 2.6, {fill: v.prof ? INK : null, stroke: INK, lineWidth: 0.6});
+		if (v.prof === 2) doc.circle(left + 4, y - 3, 4.3, {fill: null, stroke: INK, lineWidth: 0.5});
+		doc.text(left + 10, y, mod(v.dice ?? v.total), {font: "bold", size: 8.5, color: INK, align: "right", width: 20 + wide});
+		const label = `${t(`skill.${key}`, {fallback: displayName(key)})} (${t(`abilityShort.${v.ability}`, {fallback: ""})})`;
+		doc.text(left + 36 + wide, y, label, {size: 8.5, color: INK});
+	}
+	flow.y += 4;
+	const passives = ["perception", "investigation", "insight"].map(p => `${t(`sheet.passive.${p}`)} ${num((s.passives || {})[p])}`);
+	flow.para(`${t("sheet.passives")}: ${passives.join(", ")}`, {size: 7.5, color: MUTED});
+}
+
+// --- The right column ---------------------------------------------------------------------------------
+
+function damageText (a, t) {
+	const type = cut(DMG_TYPE_CODES[a.damageType] || a.damageType, 20);
+	const versatile = a.versatile ? ` / ${cut(a.versatile, 20)}` : "";
+	const thrown = a.thrownDamage ? ` / ${cut(a.thrownDamage, 20)} ${t("sheet.thrown")}` : "";
+	return `${cut(a.damage, 30)} ${type}${versatile}${thrown}${extraDamageText(a)}`.trim();
+}
+
+function drawAttacks (flow, {doc, s, t}) {
+	flow.heading(t("sheet.attacks"));
+	for (const a of list(s.attacks).slice(0, 14)) {
+		if (!flow.ensure(24)) break;
+		const damage = damageText(a, t);
+		flow.y += 11;
+		const bonusX = flow.left + flow.width * 0.42;
+		doc.text(flow.left, flow.y, cut(a.name, 40), {font: "bold", size: 9, color: INK});
+		doc.text(bonusX, flow.y, mod(a.toHitDice ?? a.toHit), {font: "bold", size: 9, color: INK});
+		doc.text(bonusX + 30 + diceRoom(s), flow.y, damage, {size: 9, color: INK});
+		if (list(a.mastery).length) {
+			flow.y += 9.5;
+			doc.text(flow.left + 6, flow.y, list(a.mastery).map(m => cut(m, 20)).join(", "), {font: "italic", size: 7.5, color: MUTED});
+		}
+		flow.y += 2.5;
+	}
+	if (isNum(s.attacksPerAction) && s.attacksPerAction > 1) flow.para(t("sheet.attacksPerAction", {n: s.attacksPerAction}), {size: 8, color: MUTED});
+}
+
+/** Empty boxes to mark on paper, `step` points apart. Returns where the next thing can start. */
+function drawCheckBoxes (doc, {x, y, count, step}) {
+	for (let i = 0; i < count; ++i) {
+		doc.rect(x, y - 7, 7, 7, {stroke: INK, lineWidth: 0.6});
+		x += step;
+	}
+	return x;
+}
+
+function drawResources (flow, {doc, s, t}) {
+	const resources = list(s.resources).slice(0, 30);
+	if (!resources.length) return;
+	flow.heading(t("sheet.resources"));
+	for (const r of resources) {
+		if (!flow.ensure(14)) break;
+		flow.y += 11;
+		const {y} = flow;
+		let x = flow.left + doc.text(flow.left, y, cut(r.name, 50), {size: 9, color: INK}) + 6;
+		if (r.unlimited) doc.text(x, y, t("sheet.unlimited"), {font: "italic", size: 8, color: MUTED});
+		else {
+			const max = isNum(r.max) ? r.max : 0;
+			x = drawCheckBoxes(doc, {x, y, count: Math.min(max, 12), step: 10});
+			if (max > 12) x += doc.text(x, y, `(${max})`, {size: 8, color: MUTED}) + 4;
+			doc.text(x + 2, y, t(`sheet.recharge.${r.recharge}`, {fallback: ""}), {font: "italic", size: 7.5, color: MUTED});
+		}
+		flow.y += 2;
+	}
+}
+
+function drawProficiencies (flow, {s, t}) {
+	const prof = s.proficiencies || {};
+	const names = (values, max = 40) => list(values).map(displayName).map(v => cut(v, max)).filter(Boolean).join(", ");
+	const defenses = values => values.map(v => cut(typeof v === "string" ? v : v?.name, 30)).filter(Boolean).join(", ");
+	const senses = Object.entries(s.senses || {}).map(([k, v]) => `${displayName(cut(k, 24))} ${isNum(v) ? v : ""} ft.`);
+	flow.heading(t("sheet.proficiencies"));
+	flow.labeled(t("sheet.armor"), names(prof.armor));
+	flow.labeled(t("sheet.weapons"), names([...list(prof.weapons), ...list(prof.weaponNames)], WEAPON_TEXT));
+	flow.labeled(t("sheet.tools"), names(prof.tools));
+	flow.labeled(t("sheet.languages"), names(prof.languages));
+	flow.labeled(t("sheet.senses"), senses.join(", "));
+	flow.labeled(t("sheet.resistances"), defenses(list(s.resist)));
+	flow.labeled(t("sheet.immunities"), defenses([...list(s.immune), ...list(s.conditionImmune)]));
+}
+
+function itemText (item) {
+	const quantity = isNum(item.qty) && item.qty > 1 ? ` x${item.qty}` : "";
+	return `${cut(item.name, 60)}${quantity}${item.equipped ? " (E)" : ""}${item.attuned ? " (A)" : ""}`;
+}
+
+function drawInventory (flow, {char, s, t}) {
+	flow.heading(t("sheet.inventory"));
+	const items = list(s.inventory).slice(0, SHEET_LIMITS.inventory).map(itemText);
+	if (items.length) flow.para(items.join(", "), {size: 8.5, gap: 3});
+	const currency = isObj(char.currency) ? char.currency : {};
+	const coins = ["pp", "gp", "ep", "sp", "cp"].filter(k => isNum(currency[k]) && currency[k]).map(k => `${currency[k]} ${k}`);
+	flow.labeled(t("sheet.currency"), coins.join("  ") || "0 gp");
+	const {weight, capacity} = s.carry || {};
+	if (isNum(weight) && isNum(capacity)) flow.para(t("sheet.carry", {weight, capacity}), {size: 8, color: MUTED});
+}
+
+// --- The full width below the columns -----------------------------------------------------------------
+
+/** The spells of the character, grouped as on the sheet. The result of a hostile character can have anything in its lists. */
+function spellSections (sc, pools, spells) {
+	if (!sc.classes) return [];
+	const spellcasting = {
+		...sc,
+		classes: list(sc.classes).slice(0, 10).map(block => ({...block, grants: list(block.grants)})),
+		other: list(sc.other),
+		itemSpells: list(sc.itemSpells),
+	};
+	return sheetSpells({sheet: {spellcasting}, pools: list(pools)}, {spells: spells || new Map()});
+}
+
+function drawSlots (flow, {doc, t}, slots, pact) {
+	if (!slots.some(n => n > 0) && !pact) return;
+	if (!flow.ensure(18)) return;
+	flow.y += 12;
+	const {y} = flow;
+	let x = flow.left;
+	doc.text(x, y, `${t("sheet.slots")}:`, {font: "bold", size: 9, color: INK});
+	x += 70;
+	slots.forEach((n, i) => {
+		if (!(n > 0)) return;
+		x += doc.text(x, y, ORD[i + 1], {size: 8, color: MUTED}) + 3;
+		x = drawCheckBoxes(doc, {x, y, count: Math.min(n, 8), step: 9}) + 8;
+	});
+	if (pact && isNum(pact.count)) {
+		x += doc.text(x, y, t("sheet.pactSlots", {level: pact.level}), {size: 8, color: MUTED}) + 3;
+		drawCheckBoxes(doc, {x, y, count: Math.min(pact.count, 6), step: 9});
+	}
+	flow.y += 6;
+}
+
+/** Spells in the order of their level, with a line above each level. `from` names what gives the spell. */
+function drawSpells (flow, doc, spells) {
+	let lastLevel = -1;
+	for (const {spell, from} of spells) {
+		const {level, text} = spellInfo(spell);
+		if (level !== lastLevel) {
+			lastLevel = level;
+			flow.para(level ? `${ORD[level]} level` : `${ORD[0]}s`, {font: "bold", size: 8.5, color: ACCENT, gap: 1});
+		}
+		if (!flow.ensure(22)) break;
+		flow.y += 10;
+		const nameWidth = doc.text(flow.left + 6, flow.y, cut(spell.name, 60), {font: "bold", size: 8.5, color: INK});
+		const about = [...from.map(n => cut(n, 40)), text].filter(Boolean).join(", ");
+		const [line = ""] = doc.wrap(about, "regular", 7.5, flow.width - 12 - nameWidth - 6);
+		doc.text(flow.left + 6 + nameWidth + 6, flow.y, line, {size: 7.5, color: MUTED});
+		flow.y += 2;
+	}
+}
+
+function drawSpellcasting (flow, {doc, s, t}, pools, idx) {
+	const sc = s.spellcasting || {};
+	const sections = spellSections(sc, pools, idx?.spells);
+	const missing = list(sc.missing).slice(0, 30);
+	if (!sections.length && !missing.length) return;
+	flow.heading(t("sheet.spellcasting"), 12);
+	if (sc.points) flow.labeled(t("points.title"), pointsText(t, sc.points));
+	drawSlots(flow, {doc, t}, sc.points ? [] : list(sc.slots).slice(0, 9), sc.pact);
+	const titleOf = b => `${cut(b.className, 40)}: ${t("sheet.spellDc")} ${num(b.dc)}, ${t("sheet.spellAttack")} ${mod(b.attackDice ?? b.attack)}`;
+	let room = SHEET_LIMITS.spells;
+	const draw = spells => {
+		drawSpells(flow, doc, spells.slice(0, room));
+		room = Math.max(0, room - spells.length);
+	};
+	for (const {block, ready, book} of sections) {
+		flow.para(block ? titleOf(block) : t("sheet.otherSpells"), {font: "bold", size: 10});
+		draw(ready);
+		if (book.length) flow.para(t("pdf.spellbook"), {font: "italic", color: MUTED, gap: 1});
+		draw(book);
+		flow.y += 4;
+	}
+	if (!missing.length) return;
+	const spells = missing.map(m => `${cut(m?.name, 60)} (${cut(m?.source, 20)}, ${cut(m?.from?.name, 40)})`).join(", ");
+	flow.para(t("sheet.missingSpellsLine", {spells}), {size: 8, color: MUTED});
+}
+
+function originText (origin) {
+	if (!isObj(origin)) return "";
+	return [cut(origin.name, 40), isNum(origin.level) ? origin.level : ""].filter(v => v !== "").join(" ");
+}
+
+function drawFeatures (flow, {doc, t}, features) {
+	if (!features.length) return;
+	flow.heading(t("sheet.features"), 12);
+	for (const f of features) {
+		if (!flow.ensure(24)) break;
+		const origin = originText(f.origin);
+		// A feature that only the text of another one names comes after it, a little to the right.
+		const indent = f.hiddenInList ? 8 : 0;
+		const left = flow.left + indent;
+		flow.y += 10.5;
+		const nameWidth = doc.text(left, flow.y, cut(f.name, 80), {font: "bold", size: 9, color: INK});
+		if (origin) doc.text(left + nameWidth + 6, flow.y, `(${origin})`, {font: "italic", size: 7.5, color: MUTED});
+		flow.y += 1;
+		const text = plainText(f.entries, SHEET_LIMITS.featureChars);
+		if (text) flow.para(text, {size: 8.5, gap: 3, indent: indent + 6});
+		else flow.y += 2;
+	}
+}
+
+const DETAIL_FACTS = ["age", "height", "weight", "eyes", "skin", "hair", "faith"];
+const DETAIL_TEXTS = ["appearance", "personality", "ideals", "bonds", "flaws", "allies", "backstory", "notes"];
+
+function drawDetails (flow, {char, t}) {
+	const details = isObj(char.details) ? char.details : {};
+	const facts = DETAIL_FACTS.filter(k => details[k]).map(k => `${t(`details.${k}`)}: ${cut(details[k], 60)}`).join("   ");
+	const texts = DETAIL_TEXTS.filter(k => details[k]);
+	if (!facts && !texts.length) return;
+	const max = SHEET_LIMITS.detailChars;
+	flow.heading(t("sheet.details"), 12);
+	if (facts) flow.para(facts, {size: 8.5, gap: 4});
+	for (const k of texts) {
+		if (!flow.ensure(30)) break;
+		flow.para(t(`details.${k}`), {font: "bold", gap: 0});
+		flow.para(winAnsi(details[k], max, true), {size: 8.5, gap: 4, indent: 6, max});
+	}
+}
+
+function drawFooters ({doc, width, truncated}, {name, t}) {
+	const total = doc.pageCount;
+	const top = doc.height - M;
+	for (let i = 0; i < total; ++i) {
+		doc.selectPage(i);
+		doc.line(M, top + 2, M + width, top + 2, {width: 0.4, color: RULE});
+		doc.text(M, top + 12, `${name} - ${t("app.name")}`, {size: 7.5, color: MUTED});
+		doc.text(M, top + 12, t("pdf.page", {n: i + 1, total}), {size: 7.5, color: MUTED, align: "right", width});
+		if (truncated && i === total - 1) doc.text(M, top - 4, t("pdf.truncated"), {font: "italic", size: 8, color: ACCENT});
+	}
+}
+
 /**
  * Build the sheet.
  * @param {{char: object, result: object, idx?: object, t: Function, paper?: string}} args
@@ -68,306 +390,25 @@ export function buildSheetPdf ({char, result, idx, t, paper = "a4"}) {
 	const name = cut(char.name, SHEET_LIMITS.nameChars) || "Unnamed";
 	const doc = createPdf({title: name, paper, maxPages: SHEET_LIMITS.pages});
 	doc.addPage();
-	const W = doc.width - M * 2;
-	const BOTTOM = doc.height - M - 8;
-	let truncated = false;
+	const pages = new Pages(doc, M);
+	const sheet = {doc, char, s, name, t};
 
-	// A flow is a column that fills from top to bottom. On overflow it moves to a new page with the full width.
-	const newFlow = (left, width, y) => ({left, width, y, page: doc.pageCount - 1});
-	const ensure = (f, h) => {
-		if (truncated) return false;
-		if (f.page === doc.pageCount - 1 && f.y + h <= BOTTOM) return true;
-		if (f.page !== doc.pageCount - 1) return false; // Another flow already moved on. Stay safe and stop.
-		if (!doc.addPage()) {
-			truncated = true;
-			return false;
-		}
-		f.page = doc.pageCount - 1;
-		f.left = M;
-		f.width = W;
-		f.y = M;
-		return true;
-	};
-	const heading = (f, text, size = 11) => {
-		if (!ensure(f, size + 22)) return;
-		f.y += size;
-		doc.text(f.left, f.y, text, {font: "bold", size, color: ACCENT});
-		f.y += 3;
-		doc.line(f.left, f.y, f.left + f.width, f.y, {width: 0.6, color: RULE});
-		f.y += 5;
-	};
-	// Wrapped paragraph. `parts` is a list of {text, font, color}: the lines carry the style of the first part.
-	const para = (f, text, {font = "regular", size = 9, color = INK, indent = 0, gap = 2, max = 2000} = {}) => {
-		const lines = doc.wrap(winAnsi(text, max, true), font, size, f.width - indent);
-		const lh = size * 1.25;
-		for (const line of lines) {
-			if (!ensure(f, lh)) return;
-			f.y += lh;
-			if (line) doc.text(f.left + indent, f.y - size * 0.25, line, {font, size, color});
-		}
-		f.y += gap;
-	};
-	// A bold label followed by text on the same line (first line), the rest wraps below.
-	const labeled = (f, label, text, {size = 9, gap = 2} = {}) => {
-		const body = winAnsi(text, 1500);
-		if (!body) return;
-		const lab = `${winAnsi(label, 60)}: `;
-		const lw = measure(lab, "bold", size);
-		const lh = size * 1.25;
-		const first = doc.wrap(body, "regular", size, f.width - lw);
-		// The first line sits beside the label. The rest wraps at full width.
-		const head = first[0] || "";
-		const rest = first.slice(1).join(" ");
-		if (!ensure(f, lh)) return;
-		f.y += lh;
-		doc.text(f.left, f.y - size * 0.25, lab, {font: "bold", size, color: INK});
-		doc.text(f.left + lw, f.y - size * 0.25, head, {size, color: INK});
-		if (rest) para(f, rest, {size, gap: 0});
-		f.y += gap;
-	};
-
-	// ----- Header -----
-	let y = M;
-	let nameSize = 22;
-	while (nameSize > 12 && measure(name, "bold", nameSize) > W - 90) nameSize -= 1;
-	doc.text(M, y + nameSize, name, {font: "bold", size: nameSize, color: INK});
-	doc.text(M, y + nameSize, `${winAnsi(char.ruleset || s.ruleset, 8)}`, {font: "bold", size: 10, color: ACCENT, align: "right", width: W});
-	y += nameSize + 6;
-	const d = char.details && typeof char.details === "object" ? char.details : {};
-	const classLine = list(s.classes).map(c => `${cut(c.name, 40)} ${isNum(c.level) ? c.level : ""}${c.subclass ? ` (${cut(c.subclass.name, 40)})` : ""}`).join(" / ");
-	const subtitle = [s.species?.name, classLine, s.background?.name, d.alignment].map(v => cut(v, 120)).filter(Boolean).join("  |  ");
-	for (const line of doc.wrap(subtitle, "regular", 10, W).slice(0, 2)) {
-		doc.text(M, y + 10, line, {size: 10, color: MUTED});
-		y += 12;
-	}
-	if (d.player) {
-		doc.text(M, y + 10, `${t("pdf.player")}: ${cut(d.player, 80)}`, {size: 9, color: MUTED});
-		y += 12;
-	}
-	y += 2;
-	doc.line(M, y, M + W, y, {width: 1.4, color: ACCENT});
-	y += 8;
-
-	// ----- Combat values -----
-	const otherSpeeds = Object.entries(s.speed || {}).filter(([k, v]) => k !== "walk" && isNum(v) && v).map(([k, v]) => `${cut(k, 12)} ${v}`);
-	const hitDice = Object.entries(s.hitDice || {}).map(([k, v]) => `${v}${cut(k, 6)}`).join(" + ");
-	const boxes = [
-		[t("sheet.ac"), isNum(s.ac?.value) ? String(s.ac.value) : "-", cut(s.ac?.label, 24)],
-		[t("sheet.hp"), isNum(s.hp?.max) ? String(s.hp.max) : "-", hitDice],
-		[t("sheet.initiative"), mod(s.initiativeDice ?? s.initiative), ""],
-		[t("sheet.speed"), isNum(s.speed?.walk) ? String(s.speed.walk) : "-", otherSpeeds.join(", ") || "ft."],
-		[t("sheet.pb"), s.pbDie || mod(s.pb), s.pbDie ? t("sheet.pbDieSub", {bonus: mod(s.pb)}) : ""],
-		[`${t("sheet.passives")} ${t("sheet.passive.perception")}`, isNum(s.passives?.perception) ? String(s.passives.perception) : "-", ""],
-	];
-	const gap = 6;
-	const bw = (W - gap * (boxes.length - 1)) / boxes.length;
-	boxes.forEach(([label, value, sub], i) => {
-		const x = M + i * (bw + gap);
-		doc.rect(x, y, bw, 46, {fill: PANEL, stroke: RULE});
-		doc.text(x, y + 10, label.toUpperCase(), {font: "bold", size: 6.5, color: MUTED, align: "center", width: bw});
-		doc.text(x, y + 30, value, {font: "bold", size: value.length > 8 ? 11 : 17, color: INK, align: "center", width: bw});
-		if (sub) doc.text(x, y + 41, sub, {size: 7, color: MUTED, align: "center", width: bw});
-	});
-	y += 46 + 8;
-
-	// ----- Ability scores and saves -----
-	const abilities = abilitiesOf(s);
-	const aw = (W - gap * (abilities.length - 1)) / abilities.length;
-	abilities.forEach((a, i) => {
-		const x = M + i * (aw + gap);
-		const save = s.saves?.[a] || {};
-		doc.rect(x, y, aw, 62, {fill: null, stroke: RULE, lineWidth: 0.8});
-		doc.text(x, y + 11, t(`abilityShort.${a}`), {font: "bold", size: 8, color: ACCENT, align: "center", width: aw});
-		doc.text(x, y + 32, mod(s.mod?.[a]), {font: "bold", size: 18, color: INK, align: "center", width: aw});
-		doc.text(x, y + 43, isNum(s.scores?.[a]) ? String(s.scores[a]) : "-", {size: 8, color: MUTED, align: "center", width: aw});
-		doc.line(x + 6, y + 47, x + aw - 6, y + 47, {width: 0.4, color: RULE});
-		doc.circle(x + 12, y + 55, 2.6, {fill: save.prof ? INK : null, stroke: INK, lineWidth: 0.6});
-		doc.text(x + 18, y + 58, `${t("pdf.save")} ${mod(save.dice ?? save.total)}`, {size: 7.5, color: INK});
-	});
-	y += 62 + 10;
-
-	// ----- Skills (left) and everything else (right) -----
-	const colGap = 14;
-	const leftW = 168;
-	const left = newFlow(M, leftW, y);
-	heading(left, t("sheet.skills"));
-	const wide = s.pbDie ? 22 : 0; // proficiency dice need more room
-	for (const [key, v] of Object.entries(s.skills || {}).slice(0, 30)) {
-		if (!ensure(left, 12)) break;
-		left.y += 11.5;
-		const rowY = left.y;
-		doc.circle(left.left + 4, rowY - 3, 2.6, {fill: v.prof ? INK : null, stroke: INK, lineWidth: 0.6});
-		if (v.prof === 2) doc.circle(left.left + 4, rowY - 3, 4.3, {fill: null, stroke: INK, lineWidth: 0.5});
-		doc.text(left.left + 10, rowY, mod(v.dice ?? v.total), {font: "bold", size: 8.5, color: INK, align: "right", width: 20 + wide});
-		doc.text(left.left + 36 + wide, rowY, `${t(`skill.${key}`, {fallback: displayName(key)})} (${t(`abilityShort.${v.ability}`, {fallback: ""})})`, {size: 8.5, color: INK});
-	}
-	left.y += 4;
-	const pp = s.passives || {};
-	para(left, `${t("sheet.passives")}: ${["perception", "investigation", "insight"].map(p => `${t(`sheet.passive.${p}`)} ${isNum(pp[p]) ? pp[p] : "-"}`).join(", ")}`, {size: 7.5, color: MUTED});
-
-	const right = newFlow(M + leftW + colGap, W - leftW - colGap, y);
-	heading(right, t("sheet.attacks"));
-	for (const a of list(s.attacks).slice(0, 14)) {
-		if (!ensure(right, 24)) break;
-		const dmg = `${cut(a.damage, 30)} ${cut(DMG_TYPE_CODES[a.damageType] || a.damageType, 20)}${a.versatile ? ` / ${cut(a.versatile, 20)}` : ""}${a.thrownDamage ? ` / ${cut(a.thrownDamage, 20)} ${t("sheet.thrown")}` : ""}${extraDamageText(a)}`.trim();
-		right.y += 11;
-		doc.text(right.left, right.y, cut(a.name, 40), {font: "bold", size: 9, color: INK});
-		doc.text(right.left + right.width * 0.42, right.y, mod(a.toHitDice ?? a.toHit), {font: "bold", size: 9, color: INK});
-		doc.text(right.left + right.width * 0.42 + 30 + wide, right.y, dmg, {size: 9, color: INK});
-		if (list(a.mastery).length) {
-			right.y += 9.5;
-			doc.text(right.left + 6, right.y, list(a.mastery).map(m => cut(m, 20)).join(", "), {font: "italic", size: 7.5, color: MUTED});
-		}
-		right.y += 2.5;
-	}
-	if (isNum(s.attacksPerAction) && s.attacksPerAction > 1) para(right, t("sheet.attacksPerAction", {n: s.attacksPerAction}), {size: 8, color: MUTED});
-	if (list(s.resources).length) {
-		heading(right, t("sheet.resources"));
-		for (const r of list(s.resources).slice(0, 30)) {
-			if (!ensure(right, 14)) break;
-			right.y += 11;
-			const label = cut(r.name, 50);
-			const lw = doc.text(right.left, right.y, label, {size: 9, color: INK});
-			let bx = right.left + lw + 6;
-			if (r.unlimited) doc.text(bx, right.y, t("sheet.unlimited"), {font: "italic", size: 8, color: MUTED});
-			else {
-				const n = isNum(r.max) ? Math.max(0, Math.min(r.max, 12)) : 0;
-				for (let i = 0; i < n; ++i) {
-					doc.rect(bx, right.y - 7, 7, 7, {fill: null, stroke: INK, lineWidth: 0.6});
-					bx += 10;
-				}
-				if (isNum(r.max) && r.max > 12) bx += doc.text(bx, right.y, `(${r.max})`, {size: 8, color: MUTED}) + 4;
-				doc.text(bx + 2, right.y, t(`sheet.recharge.${r.recharge}`, {fallback: ""}), {font: "italic", size: 7.5, color: MUTED});
-			}
-			right.y += 2;
-		}
-	}
-	const prof = s.proficiencies || {};
-	heading(right, t("sheet.proficiencies"));
-	const names = (arr, max = 40) => list(arr).map(displayName).map(v => cut(v, max)).filter(Boolean).join(", ");
-	labeled(right, t("sheet.armor"), names(prof.armor));
-	labeled(right, t("sheet.weapons"), names([...list(prof.weapons), ...list(prof.weaponNames)], WEAPON_TEXT));
-	labeled(right, t("sheet.tools"), names(prof.tools));
-	labeled(right, t("sheet.languages"), names(prof.languages));
-	labeled(right, t("sheet.senses"), Object.entries(s.senses || {}).map(([k, v]) => `${displayName(cut(k, 24))} ${isNum(v) ? v : ""} ft.`).join(", "));
-	labeled(right, t("sheet.resistances"), list(s.resist).map(v => cut(typeof v === "string" ? v : v?.name, 30)).filter(Boolean).join(", "));
-	labeled(right, t("sheet.immunities"), [...list(s.immune), ...list(s.conditionImmune)].map(v => cut(typeof v === "string" ? v : v?.name, 30)).filter(Boolean).join(", "));
-
-	heading(right, t("sheet.inventory"));
-	const items = list(s.inventory).slice(0, SHEET_LIMITS.inventory).map(i => `${cut(i.name, 60)}${isNum(i.qty) && i.qty > 1 ? ` x${i.qty}` : ""}${i.equipped ? " (E)" : ""}${i.attuned ? " (A)" : ""}`);
-	if (items.length) para(right, items.join(", "), {size: 8.5, gap: 3});
-	const cur = char.currency && typeof char.currency === "object" ? ["pp", "gp", "ep", "sp", "cp"].filter(k => isNum(char.currency[k]) && char.currency[k]).map(k => `${char.currency[k]} ${k}`).join("  ") : "";
-	labeled(right, t("sheet.currency"), cur || "0 gp");
-	if (isNum(s.carry?.weight) && isNum(s.carry?.capacity)) para(right, t("sheet.carry", {weight: s.carry.weight, capacity: s.carry.capacity}), {size: 8, color: MUTED});
+	const top = drawAbilities(doc, sheet, drawCombatValues(doc, sheet, drawHeader(doc, sheet, M)));
+	const skills = pages.flow(M, 168, top);
+	drawSkills(skills, sheet);
+	const rightX = 168 + 14;
+	const right = pages.flow(M + rightX, pages.width - rightX, top);
+	drawAttacks(right, sheet);
+	drawResources(right, sheet);
+	drawProficiencies(right, sheet);
+	drawInventory(right, sheet);
 
 	// The main flow continues below the taller column, or on the last page when the right column ran over.
-	const main = newFlow(M, W, 0);
-	main.page = doc.pageCount - 1;
-	main.y = right.page === 0 ? Math.max(left.y, right.y) + 6 : right.y + 6;
-	if (right.page !== 0) main.page = right.page;
-
-	// ----- Spellcasting -----
-	const sc = s.spellcasting || {};
-	const sections = sc.classes ? sheetSpells({sheet: {spellcasting: {...sc, classes: list(sc.classes).slice(0, 10).map(b => ({...b, grants: list(b.grants)})), other: list(sc.other), itemSpells: list(sc.itemSpells)}}, pools: list(result.pools)}, {spells: idx?.spells || new Map()}) : [];
-	const missing = list(sc.missing).slice(0, 30);
-	if (sections.length || missing.length) {
-		heading(main, t("sheet.spellcasting"), 12);
-		if (sc.points) labeled(main, t("points.title"), pointsText(t, sc.points));
-		const slots = sc.points ? [] : list(sc.slots).slice(0, 9);
-		if (slots.some(n => n > 0) || sc.pact) {
-			if (ensure(main, 18)) {
-				main.y += 12;
-				let x = main.left;
-				doc.text(x, main.y, `${t("sheet.slots")}:`, {font: "bold", size: 9, color: INK});
-				x += 70;
-				slots.forEach((n, i) => {
-					if (!(n > 0)) return;
-					const label = ORD[i + 1];
-					x += doc.text(x, main.y, label, {size: 8, color: MUTED}) + 3;
-					for (let k = 0; k < Math.min(n, 8); ++k) {
-						doc.rect(x, main.y - 7, 7, 7, {stroke: INK, lineWidth: 0.6});
-						x += 9;
-					}
-					x += 8;
-				});
-				if (sc.pact && isNum(sc.pact.count)) {
-					x += doc.text(x, main.y, t("sheet.pactSlots", {level: sc.pact.level}), {size: 8, color: MUTED}) + 3;
-					for (let k = 0; k < Math.min(sc.pact.count, 6); ++k) {
-						doc.rect(x, main.y - 7, 7, 7, {stroke: INK, lineWidth: 0.6});
-						x += 9;
-					}
-				}
-				main.y += 6;
-			}
-		}
-		let spellCount = 0;
-		for (const {block: b, ready, book} of sections) {
-			para(main, b ? `${cut(b.className, 40)}: ${t("sheet.spellDc")} ${isNum(b.dc) ? b.dc : "-"}, ${t("sheet.spellAttack")} ${mod(b.attackDice ?? b.attack)}` : t("sheet.otherSpells"), {font: "bold", size: 10, color: INK, gap: 2});
-			for (const [label, spells] of [[null, ready], [t("pdf.spellbook"), book]]) {
-				if (label && spells.length) para(main, label, {font: "italic", size: 9, color: MUTED, gap: 1});
-				let lastLevel = -1;
-				for (const {spell: sp, from} of spells) {
-					if (++spellCount > SHEET_LIMITS.spells) break;
-					const info = spellInfo(sp);
-					if (info.level !== lastLevel) {
-						lastLevel = info.level;
-						para(main, info.level ? `${ORD[info.level]} level` : ORD[0] + "s", {font: "bold", size: 8.5, color: ACCENT, gap: 1});
-					}
-					if (!ensure(main, 22)) break;
-					main.y += 10;
-					const nw = doc.text(main.left + 6, main.y, cut(sp.name, 60), {font: "bold", size: 8.5, color: INK});
-					const lines = doc.wrap([...from.map(n => cut(n, 40)), info.text].filter(Boolean).join(", "), "regular", 7.5, main.width - 12 - nw - 6);
-					doc.text(main.left + 6 + nw + 6, main.y, lines[0] || "", {size: 7.5, color: MUTED});
-					main.y += 2;
-				}
-			}
-			main.y += 4;
-		}
-		if (missing.length) para(main, t("sheet.missingSpellsLine", {spells: missing.map(m => `${cut(m?.name, 60)} (${cut(m?.source, 20)}, ${cut(m?.from?.name, 40)})`).join(", ")}), {size: 8, color: MUTED, gap: 2});
-	}
-
-	// ----- Features -----
-	// A feature that only the text of another one names comes after it, a little to the right.
-	const features = list(result?.features).filter(Boolean).slice(0, SHEET_LIMITS.features);
-	if (features.length) {
-		heading(main, t("sheet.features"), 12);
-		for (const f of features) {
-			if (!ensure(main, 24)) break;
-			const origin = f.origin && typeof f.origin === "object" ? [cut(f.origin.name, 40), isNum(f.origin.level) ? f.origin.level : ""].filter(v => v !== "").join(" ") : "";
-			const left = main.left + (f.hiddenInList ? 8 : 0);
-			main.y += 10.5;
-			const nw = doc.text(left, main.y, cut(f.name, 80), {font: "bold", size: 9, color: INK});
-			if (origin) doc.text(left + nw + 6, main.y, `(${origin})`, {font: "italic", size: 7.5, color: MUTED});
-			main.y += 1;
-			const text = plainText(f.entries, SHEET_LIMITS.featureChars);
-			if (text) para(main, text, {size: 8.5, color: INK, gap: 3, indent: left - main.left + 6});
-			else main.y += 2;
-		}
-	}
-
-	// ----- Details -----
-	const DETAILS = ["appearance", "personality", "ideals", "bonds", "flaws", "allies", "backstory", "notes"];
-	const facts = ["age", "height", "weight", "eyes", "skin", "hair", "faith"].filter(k => d[k]).map(k => `${t(`details.${k}`)}: ${cut(d[k], 60)}`).join("   ");
-	if (facts || DETAILS.some(k => d[k])) {
-		heading(main, t("sheet.details"), 12);
-		if (facts) para(main, facts, {size: 8.5, gap: 4});
-		for (const k of DETAILS) {
-			if (!d[k]) continue;
-			if (!ensure(main, 30)) break;
-			para(main, t(`details.${k}`), {font: "bold", size: 9, gap: 0});
-			para(main, winAnsi(d[k], SHEET_LIMITS.detailChars, true), {size: 8.5, gap: 4, indent: 6, max: SHEET_LIMITS.detailChars});
-		}
-	}
-
-	// ----- Footer on every page -----
-	const total = doc.pageCount;
-	for (let i = 0; i < total; ++i) {
-		doc.selectPage(i);
-		doc.line(M, doc.height - M + 2, M + W, doc.height - M + 2, {width: 0.4, color: RULE});
-		doc.text(M, doc.height - M + 12, `${name} - ${t("app.name")}`, {size: 7.5, color: MUTED});
-		doc.text(M, doc.height - M + 12, t("pdf.page", {n: i + 1, total}), {size: 7.5, color: MUTED, align: "right", width: W});
-		if (truncated && i === total - 1) doc.text(M, doc.height - M - 4, t("pdf.truncated"), {font: "italic", size: 8, color: ACCENT});
-	}
+	const main = pages.flow(M, pages.width, (right.page === 0 ? Math.max(skills.y, right.y) : right.y) + 6);
+	drawSpellcasting(main, sheet, result.pools, idx);
+	drawFeatures(main, sheet, list(result.features).filter(Boolean).slice(0, SHEET_LIMITS.features));
+	drawDetails(main, sheet);
+	drawFooters(pages, sheet);
 	return doc.finish();
 }
 

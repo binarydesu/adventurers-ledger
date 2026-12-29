@@ -2,12 +2,18 @@
 // details and the decisions of the builder all take them from here.
 import {displayName, stripTags} from "./util.js";
 
-const CATEGORIES = new Map([["G", "General"], ["O", "Origin"], ["FS", "Fighting Style"], ["FS:P", "Fighting Style"], ["FS:R", "Fighting Style"], ["EB", "Epic Boon"], ["D", "Dragonmark"], ["DG", "Dark Gift"]]);
+const CATEGORIES = new Map([
+	["G", "General"], ["O", "Origin"], ["FS", "Fighting Style"], ["FS:P", "Fighting Style"], ["FS:R", "Fighting Style"],
+	["EB", "Epic Boon"], ["D", "Dragonmark"], ["DG", "Dark Gift"],
+]);
 /** "O" gives "Origin". Homebrew has categories of its own, and their code is a name already. */
 export const featCategoryName = code => CATEGORIES.get(code) || (code ? String(code) : "");
 
 const ABILITY = new Map([["str", "Str"], ["dex", "Dex"], ["con", "Con"], ["int", "Int"], ["wis", "Wis"], ["cha", "Cha"]]);
-const ALIGNMENT = new Map([["L", "lawful"], ["N", "neutral"], ["NX", "neutral"], ["C", "chaotic"], ["G", "good"], ["NY", "neutral"], ["E", "evil"], ["U", "unaligned"], ["A", "any"]]);
+const ALIGNMENT = new Map([
+	["L", "lawful"], ["N", "neutral"], ["NX", "neutral"], ["C", "chaotic"], ["G", "good"], ["NY", "neutral"], ["E", "evil"],
+	["U", "unaligned"], ["A", "any"],
+]);
 const capital = s => s.charAt(0).toUpperCase() + s.slice(1);
 const listOf = v => (Array.isArray(v) ? v : [v]);
 const or = (v, text) => listOf(v).map(text).filter(Boolean).join(" or ");
@@ -18,7 +24,16 @@ const nameOf = uid => {
 };
 /** A category alone, or with a number: {category: "O", count: 2}. */
 const categoryOf = x => (typeof x === "object" && x ? `${x.count} ${featCategoryName(x.category)}` : featCategoryName(x));
-const named = x => (typeof x === "object" && x ? stripTags(x.displayEntry || x.entrySummary || x.entry || nameOf([x.name, x.subrace].filter(Boolean).join(" "))) : nameOf(x));
+/** The text of a species, a background or a feat: a name, or an object with a text or a name. */
+function named (x) {
+	if (typeof x !== "object" || !x) return nameOf(x);
+	return stripTags(x.displayEntry || x.entrySummary || x.entry || nameOf([x.name, x.subrace].filter(Boolean).join(" ")));
+}
+/** One entry of {armor: "medium"} or {weaponGroup: ["simple", "martial"]}: "Medium or ... proficiency". */
+function proficiencyText ([kind, value]) {
+	const names = listOf(value).filter(name => typeof name === "string").map(name => nameOf(name).toLowerCase());
+	return `${names.join(" or ")} ${kind === "weaponGroup" ? "weapon" : kind} proficiency`.trim();
+}
 const isSpellcaster = () => "Spellcasting";
 const isPlain = v => stripTags(String(v));
 
@@ -38,7 +53,7 @@ const KINDS = {
 	species: v => or(v, named),
 	background: v => or(v, named),
 	ability: v => or(v, a => Object.entries(a).map(([k, n]) => `${ABILITY.get(k) || k} ${n}`).join(" and ")),
-	proficiency: v => or(v, p => Object.entries(p).map(([k, x]) => `${listOf(x).filter(y => typeof y === "string").map(y => nameOf(y).toLowerCase()).join(" or ")} ${k === "weaponGroup" ? "weapon" : k} proficiency`.trim()).join(" and ")),
+	proficiency: v => or(v, p => Object.entries(p).map(proficiencyText).join(" and ")),
 	spellcasting: isSpellcaster,
 	spellcasting2020: isSpellcaster,
 	spellcastingFeature: isSpellcaster,

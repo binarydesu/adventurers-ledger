@@ -156,13 +156,17 @@ class SingleFile {
 	async load () {
 		try {
 			const data = JSON.parse(await fs.readFile(this.file, "utf8"));
-			for (const [key, value] of Object.entries(this.data)) if (typeof data?.[key] !== "object" || Array.isArray(data[key]) !== Array.isArray(value)) throw new Error(`"${key}" is missing`);
+			for (const [key, value] of Object.entries(this.data)) {
+				const isSameKind = typeof data?.[key] === "object" && Array.isArray(data[key]) === Array.isArray(value);
+				if (!isSameKind) throw new Error(`"${key}" is missing`);
+			}
 			this.data = data;
 			this.onDisk = true;
 		} catch (e) {
 			if (e.code === "ENOENT" || this.memoryFirst) return; // a new installation, or the users only log in again
 			// The next save would replace the file, and with it all accounts or settings.
-			throw new Error(`The file ${this.file} is damaged or not readable (${e.message}). Repair it, or restore it from a backup. The server did not change it.`, {cause: e});
+			const advice = "Repair it, or restore it from a backup. The server did not change it.";
+			throw new Error(`The file ${this.file} is damaged or not readable (${e.message}). ${advice}`, {cause: e});
 		}
 	}
 
@@ -207,7 +211,8 @@ export class Store {
 		try {
 			fsSync.chmodSync(this.root, 0o700);
 		} catch { /* best effort (e.g. Windows) */ }
-		await Promise.all([this.characters.load(), this.parties.load(), this.homebrew.load(), this.trash.load(), ...DM_DOCS.map(({key}) => this[key].load()), this.users.load(), this.sessions.load(), this.settings.load()]);
+		const folders = [this.characters, this.parties, this.homebrew, this.trash, ...DM_DOCS.map(({key}) => this[key])];
+		await Promise.all([...folders, this.users, this.sessions, this.settings].map(part => part.load()));
 	}
 
 	async flush () {

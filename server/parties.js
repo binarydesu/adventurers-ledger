@@ -25,9 +25,27 @@ export function registerParties (router, deps, helpers) {
 		}
 	};
 
+	const charactersOf = members => members.map(m => store.characters.get(m.characterId)).filter(Boolean);
+
+	/** A character in the row of its party: the name and the picture. */
+	const faceOf = c => ({
+		characterId: c.id,
+		name: c.data.name,
+		summary: {classes: c.summary?.classes, species: c.summary?.species},
+		...lookOf(c.data),
+	});
+
 	router.add("GET", "/api/parties", async ctx => {
 		const user = requireUser(ctx);
-		const list = store.parties.all().filter(p => partyRole(p, user)).map(p => ({id: p.id, name: p.name, ruleset: p.ruleset, role: partyRole(p, user), dm: usernameOf(p.dmId), members: p.members.length, faces: p.members.slice(0, 8).map(m => store.characters.get(m.characterId)).filter(Boolean).map(c => ({characterId: c.id, name: c.data.name, summary: {classes: c.summary?.classes, species: c.summary?.species}, ...lookOf(c.data)}))}));
+		const list = store.parties.all().filter(p => partyRole(p, user)).map(p => ({
+			id: p.id,
+			name: p.name,
+			ruleset: p.ruleset,
+			role: partyRole(p, user),
+			dm: usernameOf(p.dmId),
+			members: p.members.length,
+			faces: charactersOf(p.members.slice(0, 8)).map(faceOf),
+		}));
 		sendJson(ctx.res, 200, {parties: list});
 	});
 
@@ -56,7 +74,9 @@ export function registerParties (router, deps, helpers) {
 		limit(`partywrite:${ctx.user.id}`, 120, 60e3);
 		const body = await readJson(ctx.req);
 		const {party} = getParty(ctx, ctx.params.id, {dm: true});
-		if (body.playersAddItems != null && typeof body.playersAddItems !== "boolean") throw new HttpError(400, "invalid", "playersAddItems must be true or false");
+		if (body.playersAddItems != null && typeof body.playersAddItems !== "boolean") {
+			throw new HttpError(400, "invalid", "playersAddItems must be true or false");
+		}
 		if (body.variants !== undefined && !areVariants(body.variants)) throw new HttpError(400, "invalid", "Unknown variant of the rules");
 		if (body.name != null) party.name = strField(body.name, 80, "name", {required: true});
 		if (body.variants !== undefined) {
@@ -95,19 +115,21 @@ export function registerParties (router, deps, helpers) {
 		const {party} = getParty(ctx, ctx.params.id, {dm: true});
 		limit(`partywrite:${ctx.user.id}`, 120, 60e3);
 		// No `await` before the party is gone: a second request must not find it.
-		const freed = party.members.map(m => store.characters.get(m.characterId)).filter(Boolean);
+		const freed = charactersOf(party.members);
 		for (const c of freed) c.partyId = null;
 		live.publish(party.id, "party", {deleted: true});
 		// A restored party has the same id. An open stream of a former member must not hear of it.
 		for (const userId of new Set(party.members.map(m => m.userId))) live.kick(party.id, userId);
 		// The invite, the keys of the players, the fight and the dice log do not go to the trash.
-		const doc = Object.fromEntries(["id", "name", "ruleset", "sourcePolicy", "createdAt", ...PARTY_CONTENT].filter(k => party[k] !== undefined).map(k => [k, party[k]]));
+		const keys = ["id", "name", "ruleset", "sourcePolicy", "createdAt", ...PARTY_CONTENT].filter(k => party[k] !== undefined);
+		const doc = Object.fromEntries(keys.map(k => [k, party[k]]));
 		if (doc.sidekicks) doc.sidekicks = withoutPlayers(doc.sidekicks);
 		const kept = moveToTrash(store, "party", party.dmId, doc);
 		await allSaved([...freed.map(c => store.characters.put(c)), store.parties.delete(party.id, {after: kept})], () => {
 			if (!store.parties.get(party.id)) return null;
 			// The party is there again, so its characters belong to it again.
-			return Promise.all(party.members.map(m => store.characters.get(m.characterId)).filter(c => c && !c.partyId).map(c => store.characters.put(Object.assign(c, {partyId: party.id}))));
+			const free = charactersOf(party.members).filter(c => !c.partyId);
+			return Promise.all(free.map(c => store.characters.put(Object.assign(c, {partyId: party.id}))));
 		});
 		sendJson(ctx.res, 200, {ok: true});
 	});
@@ -158,7 +180,10 @@ export function registerMembers (router, deps, helpers) {
 		if (doc.data.ruleset !== party.ruleset) throw new HttpError(400, "ruleset_mismatch", `This party uses the ${party.ruleset} rules`);
 		if (party.members.length >= 12) throw new HttpError(400, "invalid", "Party is full (12)");
 		const before = party.members.find(m => m.characterId === doc.id) || null;
-		if (!before) party.members.push({userId: user.id, characterId: doc.id, joinedAt: new Date().toISOString(), ...(isLocked(party.leveling) ? {level: Math.max(1, doc.data.levels.length)} : {})});
+		if (!before) {
+			const level = isLocked(party.leveling) ? {level: Math.max(1, doc.data.levels.length)} : {};
+			party.members.push({userId: user.id, characterId: doc.id, joinedAt: new Date().toISOString(), ...level});
+		}
 		doc.partyId = party.id;
 		await allSaved([store.characters.put(doc), store.parties.put(party)], () => undoMember(party.id, doc.id, before));
 		live.publish(party.id, "party", {reload: true});

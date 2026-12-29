@@ -1,7 +1,5 @@
 // Fills the official D&D character sheet (2024, English, two pages) with a character. The app does not ship
-// that sheet: the player chooses their own copy. This module only knows its field names and where a few of
-// them sit. The fields have generic names ("Text14", "Check Box3"), so the table below maps them. Two editions of
-// the file exist. They differ in the names of the spell table and in the place of the first field.
+// that sheet: the player chooses their own copy. sheet-fields.js knows the fields of the sheet.
 //
 // Everything that comes from the character or from the data is untrusted text. `fillPdfForm` converts and
 // escapes it. This module cuts the lengths and the counts.
@@ -9,6 +7,7 @@ import {ABILITIES, fmtMod, displayName, stripTags, summarizeEntries, DMG_TYPE_CO
 import {abilitiesOf} from "../engine/more-abilities.js";
 import {readPdfForm, fillPdfForm} from "./pdf-form.js";
 import {winAnsi, wrap} from "./pdf.js";
+import {EDITIONS, FIELDS, editionOf, isOfficialSheet} from "./sheet-fields.js";
 import {WEAPON_TEXT, pointsText} from "./sheet-pdf.js";
 import {sheetSpells} from "../engine/spell-list.js";
 import {spellDuration, spellRangeShort} from "../spell-text.js";
@@ -17,134 +16,6 @@ import {extraDamageText} from "../engine/item-rules.js";
 /** The publisher's own download of the sheet. The app links to it and never loads or ships it. */
 export const OFFICIAL_SHEET_URL = "https://media.dndbeyond.com/compendium-images/free-rules/downloads/2024-character-sheet.pdf";
 
-const text = n => `Text${n}`;
-const box = n => `Check Box${n}`;
-const pair = (value, mark) => [text(value), box(mark)];
-const range = (prefix, from, to) => Array.from({length: to - from + 1}, (_, i) => `${prefix}.${from + i}`);
-
-// The spell table has 30 rows. The "notes" column does not count up in order.
-const SPELL_NOTES = [108, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 227, 228, 229, 230, 244, 231, 232, 233, 234, 235, 236];
-const CONCENTRATION = [...range("252", 0, 6), ...range("255", 0, 12), ...range("258", 0, 9)];
-const RITUAL = [...range("253", 0, 6), ...range("256", 0, 12), ...range("259", 0, 9)];
-const MATERIAL = [...range("254.0", 0, 6), ...range("257", 0, 12), ...range("260", 0, 9)];
-
-export const FIELDS = {
-	name: text(1), background: text(6), className: text(7), species: text(8), subclass: text(9), level: text(11), xp: text(12),
-	ac: text(13), shield: box(3),
-	hpCurrent: text(14), hpTemp: text(15), hpMax: text(16), hitDiceMax: text(17), hitDiceSpent: text(18),
-	deathSuccess: [box(5), box(6), box(7)], deathFail: [box(8), box(9), box(10)],
-	pb: text(19), initiative: text(26), speed: text(27), size: text(28), passivePerception: text(29),
-	inspiration: box(11),
-	mod: {int: text(20), str: text(21), dex: text(22), wis: text(23), con: text(24), cha: text(25)},
-	score: {int: text(63), str: text(64), wis: text(65), dex: text(66), con: text(67), cha: text(68)},
-	save: {str: pair(91, 37), dex: pair(87, 33), con: pair(86, 32), int: pair(69, 4), wis: pair(75, 21), cha: pair(81, 26)},
-	skill: {
-		athletics: pair(92, 38),
-		acrobatics: pair(88, 34), "sleight of hand": pair(89, 35), stealth: pair(90, 36),
-		arcana: pair(70, 16), history: pair(71, 17), investigation: pair(72, 19), nature: pair(73, 20), religion: pair(74, 18),
-		"animal handling": pair(76, 22), insight: pair(77, 23), medicine: pair(78, 25), perception: pair(79, 31), survival: pair(80, 24),
-		deception: pair(82, 27), intimidation: pair(83, 28), performance: pair(84, 30), persuasion: pair(85, 29),
-	},
-	armorTraining: {light: box(13), medium: box(14), heavy: box(15), shield: box(12)},
-	weaponProficiencies: text(59), toolProficiencies: text(60),
-	weapons: Array.from({length: 6}, (_, row) => [0, 1, 2, 3].map(col => text(30 + row * 4 + col))),
-	classFeatures: [text(54), text(55)], speciesTraits: text(57), feats: text(58),
-
-	spellAbility: text(111), spellModifier: text(93), spellDc: text(94), spellAttack: text(95),
-	// Spell slots by level 1 to 9. The fields of levels 4 and 6 are not in number order.
-	slotTotal: [112, 113, 114, 117, 116, 115, 118, 119, 120].map(text),
-	slotUsed: [[227, 228, 229, 230], [231, 232, 233], [234, 235, 236], [237, 238, 239], [240, 241, 242], [243, 244], [245, 246], [247], [248]].map(row => row.map(box)),
-	spellRows: SPELL_NOTES.map((notes, i) => ({level: `Text105.${i}`, name: `Text106.${i}`, time: `Text107.${i}`, range: `Text109.${i}`, notes: text(notes), concentration: `Check Box${CONCENTRATION[i]}`, ritual: `Check Box${RITUAL[i]}`, material: `Check Box${MATERIAL[i]}`})),
-	appearance: text(96), backstory: text(97), languages: text(98), equipment: text(99), alignment: text(100),
-	attunement: [{name: text(101), mark: box(249)}, {name: text(102), mark: box(250)}, {name: text(103), mark: box(251)}],
-	coins: {cp: text(226), sp: text(267), ep: text(268), gp: text(269), pp: text(270)},
-};
-
-// The other edition, which the download gives since October 2024. Its columns do not count up in order either.
-const numbers = (...runs) => runs.flatMap(([from, to]) => Array.from({length: to - from + 1}, (_, i) => from + i));
-const SPELL_COLUMNS = {
-	level: numbers([105, 105], [121, 149]),
-	name: numbers([106, 106], [150, 178]),
-	time: numbers([107, 107], [188, 188], [179, 187], [189, 207]),
-	range: numbers([109, 109], [237, 243], [245, 256], [266, 266], [257, 265]),
-};
-const FIELDS_2 = {
-	...FIELDS,
-	spellRows: FIELDS.spellRows.map((row, i) => ({...row, ...Object.fromEntries(Object.entries(SPELL_COLUMNS).map(([col, list]) => [col, text(list[i])]))})),
-};
-
-const PAGE_TWO = ["spellAbility", "spellModifier", "spellDc", "spellAttack", "slotTotal", "slotUsed", "spellRows", "appearance", "backstory", "languages", "equipment", "alignment", "attunement", "coins"];
-
-// A few boxes with their size and place (in points). They tell this sheet from other forms with the same names.
-const ANCHORS = {
-	[FIELDS.name]: [26, 759, 248, 774],
-	[FIELDS.shield]: [340, 708, 348, 716],
-	[FIELDS.hpCurrent]: [384, 716, 432, 742],
-	[FIELDS.classFeatures[0]]: [232, 229, 408, 432],
-	[FIELDS.equipment]: [420, 195, 595, 371],
-	"Text106.0": [44, 592, 153, 609],
-	[FIELDS.coins.cp]: [419, 55, 451, 75],
-};
-const ANCHORS_2 = {...ANCHORS, [FIELDS.name]: [26, 743, 244, 759], Text106: [42, 581, 151, 597]};
-delete ANCHORS_2["Text106.0"];
-
-/** The known editions of the sheet, each with its field names and its anchor boxes. */
-export const EDITIONS = [{fields: FIELDS, anchors: ANCHORS}, {fields: FIELDS_2, anchors: ANCHORS_2}];
-
-// Boxes that hold lists of text. Their size decides how much text the export puts into them.
-const LARGE = {
-	[FIELDS.classFeatures[1]]: [418, 229, 593, 431], [FIELDS.speciesTraits]: [232, 22, 396, 186], [FIELDS.feats]: [419, 22, 595, 187],
-	[FIELDS.weaponProficiencies]: [14, 78, 210, 138], [FIELDS.toolProficiencies]: [14, 20, 210, 66],
-	[FIELDS.appearance]: [420, 683, 595, 755], [FIELDS.backstory]: [420, 520, 595, 645], [FIELDS.languages]: [420, 484, 595, 513],
-};
-
-const names = value => {
-	if (typeof value === "string") return [value];
-	if (Array.isArray(value)) return value.flatMap(names);
-	return Object.values(value).flatMap(names);
-};
-
-/** Every field that the export writes into an edition of the sheet, with its type, page and a box for test templates. */
-export function templateFields ({fields, anchors} = EDITIONS[0]) {
-	return Object.entries(fields).flatMap(([key, value]) => names(value).map((name, i) => {
-		const check = name.startsWith("Check Box");
-		const left = 20 + (i % 12) * 48;
-		const bottom = 20 + (i % 50) * 14;
-		return {name, type: check ? "check" : "text", page: PAGE_TWO.includes(key) ? 1 : 0, rect: anchors[name] || LARGE[name] || [left, bottom, left + (check ? 9 : 40), bottom + (check ? 9 : 14)], multiline: Boolean(LARGE[name]) || name === FIELDS.classFeatures[0] || name === FIELDS.equipment};
-	}));
-}
-
-/** What is different between a form (from `readPdfForm`) and an edition of the sheet, as one line for each problem. */
-function problemsOf (form, edition) {
-	const out = [];
-	if (form?.pageCount !== 2) out.push(`${form?.pageCount ?? 0} pages in place of 2`);
-	const found = new Map((form?.fields || []).map(f => [f.name, f]));
-	for (const want of templateFields(edition)) {
-		const have = found.get(want.name);
-		if (!have) {
-			out.push(`the field "${want.name}" is missing`);
-			continue;
-		}
-		if (have.type !== want.type) out.push(`the field "${want.name}" has the type ${have.type} in place of ${want.type}`);
-		if (have.page !== want.page) out.push(`the field "${want.name}" is on page ${have.page + 1} in place of ${want.page + 1}`);
-		const anchor = edition.anchors[want.name];
-		if (anchor?.some((v, i) => Math.abs(have.rect[i] - v) > 15)) out.push(`the field "${want.name}" is at ${have.rect.map(Math.round).join(", ")} in place of ${anchor.join(", ")}`);
-	}
-	return out;
-}
-
-/** The edition of the sheet that this form (from `readPdfForm`) is, or null for another form. */
-const editionOf = form => EDITIONS.find(edition => !problemsOf(form, edition).length) || null;
-
-export const isOfficialSheet = form => Boolean(editionOf(form));
-
-/** Why a form is no known sheet: the problems against the edition that comes closest. Empty when it is one. */
-export function sheetProblems (form) {
-	return EDITIONS.map(edition => problemsOf(form, edition)).sort((a, b) => a.length - b.length)[0];
-}
-
-// ----- Values -----
-
 const isNum = v => typeof v === "number" && Number.isFinite(v);
 const list = v => (Array.isArray(v) ? v : []);
 const object = v => (v && typeof v === "object" ? v : {});
@@ -152,7 +23,12 @@ const cut = (v, n = 80) => winAnsi(typeof v === "string" ? stripTags(v) : v, n).
 /** A bonus, or its text with proficiency dice such as "+3+1d4". */
 const signed = v => (isNum(v) || typeof v === "string" ? fmtMod(v) : "");
 const numberText = v => (isNum(v) ? String(v) : "");
-const joinNames = (values, max = 60) => [...new Set(list(values).map(v => cut(displayName(typeof v === "string" ? v : v?.name), max)).filter(Boolean))].join(", ");
+const filled = parts => parts.filter(Boolean);
+/** The names in a list of names or of things with a name, each one time. */
+function joinNames (values, max = 60) {
+	const found = list(values).map(v => cut(displayName(typeof v === "string" ? v : v?.name), max));
+	return [...new Set(filled(found))].join(", ");
+}
 
 const SIZES = {__proto__: null, T: "Tiny", S: "Small", M: "Medium", L: "Large", H: "Huge", G: "Gargantuan"};
 const big = value => ({text: value, maxSize: 18, align: 1});
@@ -209,13 +85,259 @@ function shortTime (sp) {
 
 /** The spells of the sheet, each with a note: cantrips, prepared and known spells, and spells from species, feats and items. */
 function spellsOf ({result, idx, t}) {
-	const note = (block, {key, from}) => {
-		if (!block) return cut(from.join(", "), 30);
-		return list(block.alwaysPrepared).includes(key) ? t("pdf.official.alwaysPrepared") : "";
+	const noteOf = (caster, {key, from}) => {
+		if (!caster) return cut(from.join(", "), 30);
+		return list(caster.alwaysPrepared).includes(key) ? t("pdf.official.alwaysPrepared") : "";
 	};
 	if (!result.sheet.spellcasting || !result.pools) return [];
-	return sheetSpells(result, idx).flatMap(({block, ready}) => ready.map(row => ({spell: row.spell, note: note(block, row)})))
+	return sheetSpells(result, idx)
+		.flatMap(({block: caster, ready}) => ready.map(row => ({spell: row.spell, note: noteOf(caster, row)})))
 		.sort((a, b) => (a.spell.level || 0) - (b.spell.level || 0) || String(a.spell.name).localeCompare(String(b.spell.name)));
+}
+
+// ----- The parts of the sheet. Each function returns the values of its fields. -----
+
+const total = roll => signed(roll?.dice ?? roll?.total);
+/** One value for each name in a row of check boxes: the first `count` have a mark. */
+const marks = (fields, count) => Object.fromEntries(fields.map((name, i) => [name, i < count]));
+
+function headerValues (char, s) {
+	const classes = list(s.classes);
+	const className = classes.length === 1
+		? cut(classes[0].name)
+		: classes.map(c => `${cut(c.name, 30)} ${numberText(c.level)}`).join(" / ");
+	return {
+		[FIELDS.name]: {text: cut(char.name), maxSize: 12},
+		[FIELDS.background]: line(cut(s.background?.name)),
+		[FIELDS.species]: line(cut(s.species?.name)),
+		[FIELDS.className]: line(className),
+		[FIELDS.subclass]: line(filled(classes.map(c => cut(c.subclass?.name, 40))).join(" / ")),
+		[FIELDS.xp]: middle(char.state?.xp == null ? "" : numberText(char.state.xp)),
+		[FIELDS.level]: middle(numberText(s.totalLevel)),
+		[FIELDS.size]: {text: SIZES[s.species?.size] || cut(s.species?.size, 10), maxSize: 12, align: 1},
+	};
+}
+
+function hitPointValues (s, state) {
+	const max = s.hp?.max;
+	const dice = Object.entries(object(s.hitDice)).slice(0, 6);
+	const spent = dice.map(([die, n]) => [die, Math.min(n, state.hitDiceUsed?.[die] || 0)]).filter(([, n]) => n);
+	const diceText = pairs => pairs.map(([die, n]) => `${n}${cut(die, 5)}`).join(" + ");
+	return {
+		[FIELDS.hpMax]: middle(numberText(max)),
+		[FIELDS.hpCurrent]: big(numberText(isNum(state.hp?.current) ? state.hp.current : max)),
+		[FIELDS.hpTemp]: middle(state.hp?.temp ? numberText(state.hp.temp) : ""),
+		[FIELDS.hitDiceMax]: middle(diceText(dice)),
+		[FIELDS.hitDiceSpent]: middle(diceText(spent) || "0"),
+		...marks(FIELDS.deathSuccess, state.deathSaves?.success || 0),
+		...marks(FIELDS.deathFail, state.deathSaves?.fail || 0),
+	};
+}
+
+function speedText (speed) {
+	const others = Object.entries(speed).filter(([kind, feet]) => kind !== "walk" && isNum(feet) && feet);
+	const walk = isNum(speed.walk) ? `${speed.walk} ft.` : "";
+	return filled([walk, ...others.map(([kind, feet]) => `${cut(kind, 8)} ${feet}`)]).join(", ");
+}
+
+function combatValues (s, state) {
+	return {
+		[FIELDS.ac]: big(numberText(s.ac?.value)),
+		[FIELDS.shield]: Boolean(s.ac?.shield),
+		[FIELDS.pb]: big(s.pbDie || signed(s.pb)),
+		[FIELDS.initiative]: big(signed(s.initiativeDice ?? s.initiative)),
+		[FIELDS.speed]: {text: speedText(object(s.speed)), maxSize: 14, align: 1},
+		[FIELDS.passivePerception]: big(numberText(s.passives?.perception)),
+		[FIELDS.inspiration]: Boolean(state.inspiration),
+	};
+}
+
+function abilityValues (s) {
+	const values = {};
+	for (const ability of ABILITIES) {
+		values[FIELDS.mod[ability]] = big(signed(s.mod?.[ability]));
+		values[FIELDS.score[ability]] = middle(numberText(s.scores?.[ability]));
+	}
+	for (const [fields, rolls] of [[FIELDS.save, s.saves], [FIELDS.skill, s.skills]]) {
+		for (const [key, [value, mark]] of Object.entries(fields)) {
+			values[value] = middle(total(rolls?.[key]));
+			values[mark] = Boolean(rolls?.[key]?.prof);
+		}
+	}
+	return values;
+}
+
+function proficiencyValues (s, t) {
+	const {armor, weapons, weaponNames, tools, languages} = object(s.proficiencies);
+	const training = Object.entries(FIELDS.armorTraining).map(([kind, name]) => [name, list(armor).includes(kind)]);
+	const masteries = joinNames(s.masteries);
+	const weaponLines = [
+		joinNames([...list(weapons), ...list(weaponNames)], WEAPON_TEXT),
+		masteries ? `${t("pdf.official.mastery")}: ${masteries}` : "",
+	];
+	// The form has only the standard skills. The others stand with the tools.
+	const more = Object.entries(s.skills || {}).filter(([skill, roll]) => !Object.hasOwn(FIELDS.skill, skill) && roll?.prof);
+	const moreText = more.map(([skill, roll]) => `${displayName(skill)} ${total(roll)}`).join(", ");
+	return {
+		...Object.fromEntries(training),
+		[FIELDS.weaponProficiencies]: block(filled(weaponLines).join("\n")),
+		[FIELDS.toolProficiencies]: block(filled([joinNames(tools), more.length ? `${t("sheet.skills")}: ${moreText}` : ""]).join("\n")),
+		[FIELDS.languages]: block(joinNames(languages), 8),
+	};
+}
+
+function damageText (attack) {
+	const type = cut(DMG_TYPE_CODES[attack.damageType] || attack.damageType, 14);
+	const versatile = attack.versatile ? ` / ${cut(attack.versatile, 20)}` : "";
+	return filled([cut(attack.damage, 20), type]).join(" ") + versatile + extraDamageText(attack);
+}
+
+function attackNotes (attack, t) {
+	return filled([
+		attack.range ? `${cut(attack.range, 20)} ft.` : "",
+		...list(attack.mastery).map(m => cut(m, 20)),
+		attack.thrownDamage ? `${t("sheet.thrown")} ${cut(attack.thrownDamage, 20)}` : "",
+		attack.proficient === false ? t("pdf.official.notProficient") : "",
+	]).join(", ");
+}
+
+/** The table of the weapons, and the names of the attacks that have no row. */
+function weaponValues (s, t) {
+	const attacks = list(s.attacks);
+	const ordered = [...attacks.filter(a => !a.unarmed), ...attacks.filter(a => a.unarmed)];
+	const values = {};
+	FIELDS.weapons.forEach(([name, toHit, damage, notes], i) => {
+		const attack = ordered[i];
+		if (!attack) return;
+		values[name] = {text: cut(attack.name, 40), maxSize: 9, align: 0};
+		values[toHit] = {text: signed(attack.toHitDice ?? attack.toHit), maxSize: 9, align: 1};
+		values[damage] = {text: damageText(attack), maxSize: 9, align: 0};
+		values[notes] = {text: attackNotes(attack, t), maxSize: 9, align: 0};
+	});
+	return {values, left: ordered.slice(FIELDS.weapons.length).map(a => cut(a.name, 40))};
+}
+
+/** What the sheet has no field for, so it stands above the species traits: Honor and Sanity, resistances and immunities. */
+function linesAboveTraits (s, t) {
+	const scores = abilitiesOf(s).slice(ABILITIES.length).map(ability => {
+		const score = `${numberText(s.scores[ability])} (${signed(s.mod?.[ability])})`;
+		return `${t(`ability.${ability}`)}: ${score}, ${t("pdf.save")} ${total(s.saves?.[ability])}`;
+	});
+	const defenses = [["sheet.resistances", s.resist], ["sheet.immunities", [...list(s.immune), ...list(s.conditionImmune)]]]
+		.map(([label, kinds]) => [t(label), joinNames(kinds)])
+		.filter(([, kinds]) => kinds)
+		.map(([label, kinds]) => `${label}: ${kinds}`);
+	return [...scores, ...defenses];
+}
+
+/** The boxes of the features. `isCut` says that a box holds not all names. `rects` has the size of each box. */
+function featureValues ({result, t, rects}) {
+	const s = result.sheet;
+	const {points} = object(s.spellcasting);
+	const shown = list(result.features).filter(f => f && !f.hiddenInList).slice(0, 120);
+	const isFrom = (...types) => f => types.includes(f.origin?.type);
+	const ofClass = f => !isFrom("species", "feat", "background")(f);
+	const groups = [
+		// The sheet has no field for spell points either. They stand above the class features.
+		[FIELDS.classFeatures, shown.filter(ofClass), points ? [`${t("points.title")}: ${pointsText(t, points)}`] : []],
+		[[FIELDS.speciesTraits], shown.filter(isFrom("species")), linesAboveTraits(s, t)],
+		[[FIELDS.feats], shown.filter(isFrom("feat", "background")), []],
+	];
+	const values = {};
+	let isCut = false;
+	for (const [fields, features, first] of groups) {
+		const {texts, ok} = featureBoxes(features, fields.map(name => rects.get(name)), first);
+		fields.forEach((name, i) => { values[name] = block(texts[i], 7); });
+		if (!ok) isCut = true;
+	}
+	return {values, isCut};
+}
+
+function castingValues (s, t) {
+	const casting = object(s.spellcasting);
+	const casters = list(casting.classes);
+	const sources = casters.length ? casters : list(casting.other).slice(0, 1);
+	const unique = pick => [...new Set(filled(sources.map(pick)))].join(" / ");
+	return {
+		[FIELDS.spellAbility]: line(unique(c => (c.ability ? t(`ability.${c.ability}`, {fallback: cut(c.ability, 3)}) : ""))),
+		[FIELDS.spellModifier]: middle(unique(c => signed(s.mod?.[c.ability]))),
+		[FIELDS.spellDc]: middle(unique(c => numberText(c.dc))),
+		[FIELDS.spellAttack]: middle(unique(c => signed(c.attackDice ?? c.attack))),
+	};
+}
+
+/** The spell slots of each level. The slots of Pact Magic count at their level. */
+function slotValues (casting, state) {
+	const slots = casting.points ? [] : list(casting.slots);
+	const pact = casting.pact && isNum(casting.pact.count) ? casting.pact : null;
+	const values = {};
+	FIELDS.slotTotal.forEach((name, i) => {
+		const normal = slots[i] > 0 ? slots[i] : 0;
+		const extra = pact && pact.level === i + 1 ? pact.count : 0;
+		values[name] = middle(normal && extra ? `${normal}+${extra}` : numberText(normal || extra || null));
+		const used = Math.min(normal, state.slotsUsed?.[i] || 0) + Math.min(extra, extra ? state.pactUsed || 0 : 0);
+		Object.assign(values, marks(FIELDS.slotUsed[i], used));
+	});
+	return values;
+}
+
+function spellRowValues (row, {spell, note}) {
+	// The "C" box already shows concentration, so the note holds only the time.
+	const duration = spellDuration(spell)
+		.replace(/Concentration, (up to )?/g, "")
+		.replace(/\bUp to /g, "up to ")
+		.replace("Instantaneous", "");
+	return {
+		[row.level]: middle(numberText(isNum(spell.level) ? spell.level : 0)),
+		[row.name]: line(cut(spell.name, 60)),
+		[row.time]: {text: shortTime(spell), maxSize: 8},
+		[row.range]: {text: cut(spellRangeShort(spell), 30), maxSize: 8},
+		[row.notes]: {text: cut(filled([note, duration]).join(", "), 60), maxSize: 8},
+		[row.concentration]: list(spell.duration).some(d => d?.concentration),
+		[row.ritual]: Boolean(spell.meta?.ritual),
+		[row.material]: Boolean(spell.components?.m),
+	};
+}
+
+/** The table of the spells, and the names of the spells that have no row. `rows` are the rows of this edition of the sheet. */
+function spellValues (rows, {result, idx, t}) {
+	const spells = spellsOf({result, idx, t});
+	const values = Object.assign({}, ...rows.slice(0, spells.length).map((row, i) => spellRowValues(row, spells[i])));
+	return {values, left: spells.slice(rows.length).map(entry => cut(entry.spell.name, 60))};
+}
+
+function detailValues (details, t) {
+	const longText = value => winAnsi(typeof value === "string" ? value : "", 3000, true).trim();
+	const labeled = (keys, textOf) => keys.filter(k => details[k]).map(k => `${t(`details.${k}`)}: ${textOf(details[k])}`);
+	const facts = labeled(["age", "height", "weight", "eyes", "skin", "hair"], value => cut(value, 60)).join(", ");
+	const story = labeled(["personality", "ideals", "bonds", "flaws"], longText);
+	return {
+		[FIELDS.alignment]: line(cut(details.alignment, 60)),
+		[FIELDS.appearance]: block(filled([facts, longText(details.appearance)]).join("\n")),
+		[FIELDS.backstory]: block(filled([longText(details.backstory), ...story]).join("\n")),
+	};
+}
+
+/** The equipment and the attuned items, and the names of the attuned items that have no field. */
+function inventoryValues (s, t, rects) {
+	const inventory = list(s.inventory).slice(0, 150);
+	const items = inventory.map(item => {
+		const count = isNum(item.qty) && item.qty > 1 ? ` ×${item.qty}` : "";
+		return `${cut(item.name, 60)}${count}${item.equipped ? ` (${t("pdf.official.equipped")})` : ""}`;
+	});
+	const oneEach = items.join("\n");
+	const hasRoom = fits(oneEach, rects.get(FIELDS.equipment), 8);
+	const attuned = inventory.filter(item => item.attuned).map(item => cut(item.name, 60));
+	const values = {[FIELDS.equipment]: block(hasRoom ? oneEach : items.join(", "), 8)};
+	FIELDS.attunement.forEach((slot, i) => {
+		values[slot.name] = line(attuned[i] || "");
+		values[slot.mark] = Boolean(attuned[i]);
+	});
+	return {values, left: attuned.slice(FIELDS.attunement.length)};
+}
+
+function coinValues (coins) {
+	return Object.fromEntries(Object.entries(FIELDS.coins).map(([coin, name]) => [name, middle(coins[coin] ? numberText(coins[coin]) : "")]));
 }
 
 /**
@@ -226,161 +348,29 @@ export function officialSheetValues ({char, result, idx, t, form}) {
 	const s = result?.sheet;
 	if (!char || !s) throw new TypeError("officialSheetValues needs a character and its evaluated sheet");
 	const rects = new Map(list(form?.fields).map(f => [f.name, f.rect]));
-	const values = {};
-	const left = {attacks: [], spells: [], attuned: [], features: false};
 	const state = object(char.state);
-	const details = object(char.details);
-	const proficiencies = object(s.proficiencies);
-	const casting = object(s.spellcasting);
-
-	// ----- Header and combat values -----
-	const classes = list(s.classes);
-	values[FIELDS.name] = {text: cut(char.name), maxSize: 12};
-	values[FIELDS.background] = line(cut(s.background?.name));
-	values[FIELDS.species] = line(cut(s.species?.name));
-	values[FIELDS.className] = line(classes.length === 1 ? cut(classes[0].name) : classes.map(c => `${cut(c.name, 30)} ${numberText(c.level)}`).join(" / "));
-	values[FIELDS.subclass] = line(classes.map(c => cut(c.subclass?.name, 40)).filter(Boolean).join(" / "));
-	values[FIELDS.xp] = middle(char.state?.xp == null ? "" : numberText(char.state.xp));
-	values[FIELDS.level] = middle(numberText(s.totalLevel));
-	values[FIELDS.ac] = big(numberText(s.ac?.value));
-	values[FIELDS.shield] = Boolean(s.ac?.shield);
-	const max = s.hp?.max;
-	values[FIELDS.hpMax] = middle(numberText(max));
-	values[FIELDS.hpCurrent] = big(numberText(isNum(state.hp?.current) ? state.hp.current : max));
-	values[FIELDS.hpTemp] = middle(state.hp?.temp ? numberText(state.hp.temp) : "");
-	const dice = Object.entries(object(s.hitDice)).slice(0, 6);
-	values[FIELDS.hitDiceMax] = middle(dice.map(([die, n]) => `${n}${cut(die, 5)}`).join(" + "));
-	const spent = dice.map(([die, n]) => [die, Math.min(n, state.hitDiceUsed?.[die] || 0)]).filter(([, n]) => n);
-	values[FIELDS.hitDiceSpent] = middle(spent.map(([die, n]) => `${n}${cut(die, 5)}`).join(" + ") || "0");
-	FIELDS.deathSuccess.forEach((name, i) => { values[name] = i < (state.deathSaves?.success || 0); });
-	FIELDS.deathFail.forEach((name, i) => { values[name] = i < (state.deathSaves?.fail || 0); });
-	values[FIELDS.pb] = big(s.pbDie || signed(s.pb));
-	values[FIELDS.initiative] = big(signed(s.initiativeDice ?? s.initiative));
-	const speed = object(s.speed);
-	const otherSpeeds = Object.entries(speed).filter(([k, v]) => k !== "walk" && isNum(v) && v).map(([k, v]) => `${cut(k, 8)} ${v}`);
-	values[FIELDS.speed] = {text: [isNum(speed.walk) ? `${speed.walk} ft.` : "", ...otherSpeeds].filter(Boolean).join(", "), maxSize: 14, align: 1};
-	values[FIELDS.size] = {text: SIZES[s.species?.size] || cut(s.species?.size, 10), maxSize: 12, align: 1};
-	values[FIELDS.passivePerception] = big(numberText(s.passives?.perception));
-	values[FIELDS.inspiration] = Boolean(state.inspiration);
-
-	// ----- Abilities, saves, skills -----
-	for (const a of ABILITIES) {
-		values[FIELDS.mod[a]] = big(signed(s.mod?.[a]));
-		values[FIELDS.score[a]] = middle(numberText(s.scores?.[a]));
-		const [value, mark] = FIELDS.save[a];
-		values[value] = middle(signed(s.saves?.[a]?.dice ?? s.saves?.[a]?.total));
-		values[mark] = Boolean(s.saves?.[a]?.prof);
-	}
-	for (const [skill, [value, mark]] of Object.entries(FIELDS.skill)) {
-		values[value] = middle(signed(s.skills?.[skill]?.dice ?? s.skills?.[skill]?.total));
-		values[mark] = Boolean(s.skills?.[skill]?.prof);
-	}
-
-	// ----- Proficiencies -----
-	const armor = list(proficiencies.armor);
-	for (const [kind, name] of Object.entries(FIELDS.armorTraining)) values[name] = armor.includes(kind);
-	const masteries = joinNames(s.masteries);
-	values[FIELDS.weaponProficiencies] = block([joinNames([...list(proficiencies.weapons), ...list(proficiencies.weaponNames)], WEAPON_TEXT), masteries ? `${t("pdf.official.mastery")}: ${masteries}` : ""].filter(Boolean).join("\n"));
-	// The form has only the standard skills. The others stand with the tools.
-	const more = Object.entries(s.skills || {}).filter(([sk, v]) => !Object.hasOwn(FIELDS.skill, sk) && v?.prof).map(([sk, v]) => `${displayName(sk)} ${signed(v.dice ?? v.total)}`);
-	values[FIELDS.toolProficiencies] = block([joinNames(proficiencies.tools), more.length ? `${t("sheet.skills")}: ${more.join(", ")}` : ""].filter(Boolean).join("\n"));
-	values[FIELDS.languages] = block(joinNames(proficiencies.languages), 8);
-
-	// ----- Weapons -----
-	const attacks = list(s.attacks);
-	const ordered = [...attacks.filter(a => !a.unarmed), ...attacks.filter(a => a.unarmed)];
-	FIELDS.weapons.forEach((row, i) => {
-		const a = ordered[i];
-		if (!a) return;
-		const type = cut(DMG_TYPE_CODES[a.damageType] || a.damageType, 14);
-		const damage = [cut(a.damage, 20), type].filter(Boolean).join(" ") + (a.versatile ? ` / ${cut(a.versatile, 20)}` : "") + extraDamageText(a);
-		const notes = [
-			a.range ? `${cut(a.range, 20)} ft.` : "",
-			...list(a.mastery).map(m => cut(m, 20)),
-			a.thrownDamage ? `${t("sheet.thrown")} ${cut(a.thrownDamage, 20)}` : "",
-			a.proficient === false ? t("pdf.official.notProficient") : "",
-		].filter(Boolean).join(", ");
-		[cut(a.name, 40), signed(a.toHitDice ?? a.toHit), damage, notes].forEach((value, col) => { values[row[col]] = {text: value, maxSize: 9, align: col === 1 ? 1 : 0}; });
-	});
-	left.attacks = ordered.slice(FIELDS.weapons.length).map(a => cut(a.name, 40));
-
-	// ----- Features -----
-	const shown = list(result.features).filter(f => f && !f.hiddenInList).slice(0, 120);
-	const typeOf = f => f.origin?.type;
-	// The sheet has no field for resistances and immunities, so they stand above the species traits. Honor and Sanity too.
-	const extraScores = abilitiesOf(s).slice(ABILITIES.length).map(a => `${t(`ability.${a}`)}: ${numberText(s.scores[a])} (${signed(s.mod?.[a])}), ${t("pdf.save")} ${signed(s.saves?.[a]?.dice ?? s.saves?.[a]?.total)}`);
-	const defenses = [["sheet.resistances", s.resist], ["sheet.immunities", [...list(s.immune), ...list(s.conditionImmune)]]]
-		.map(([label, values]) => [t(label), joinNames(values)]).filter(([, names]) => names).map(parts => parts.join(": "));
-	const groups = [
-		// The sheet has no field for spell points either. They stand above the class features.
-		[FIELDS.classFeatures, shown.filter(f => !["species", "feat", "background"].includes(typeOf(f))), casting.points ? [`${t("points.title")}: ${pointsText(t, casting.points)}`] : []],
-		[[FIELDS.speciesTraits], shown.filter(f => typeOf(f) === "species"), [...extraScores, ...defenses]],
-		[[FIELDS.feats], shown.filter(f => typeOf(f) === "feat" || typeOf(f) === "background")],
-	];
-	for (const [fields, features, first] of groups) {
-		const {texts, ok} = featureBoxes(features, fields.map(name => rects.get(name)), first);
-		fields.forEach((name, i) => { values[name] = block(texts[i], 7); });
-		if (!ok) left.features = true;
-	}
-
-	// ----- Spellcasting -----
-	const casters = list(casting.classes);
-	const sources = casters.length ? casters : list(casting.other).slice(0, 1);
-	const unique = pick => [...new Set(sources.map(pick).filter(Boolean))].join(" / ");
-	values[FIELDS.spellAbility] = line(unique(c => (c.ability ? t(`ability.${c.ability}`, {fallback: cut(c.ability, 3)}) : "")));
-	values[FIELDS.spellModifier] = middle(unique(c => signed(s.mod?.[c.ability])));
-	values[FIELDS.spellDc] = middle(unique(c => numberText(c.dc)));
-	values[FIELDS.spellAttack] = middle(unique(c => signed(c.attackDice ?? c.attack)));
-	const slots = casting.points ? [] : list(casting.slots);
-	const pact = casting.pact && isNum(casting.pact.count) ? casting.pact : null;
-	FIELDS.slotTotal.forEach((name, i) => {
-		const normal = slots[i] > 0 ? slots[i] : 0;
-		const extra = pact && pact.level === i + 1 ? pact.count : 0;
-		values[name] = middle(normal && extra ? `${normal}+${extra}` : numberText(normal || extra || null));
-		const used = Math.min(normal, state.slotsUsed?.[i] || 0) + Math.min(extra, extra ? state.pactUsed || 0 : 0);
-		FIELDS.slotUsed[i].forEach((mark, k) => { values[mark] = k < used; });
-	});
-	const spells = spellsOf({result, idx, t});
-	const spellRows = (editionOf(form) || EDITIONS[0]).fields.spellRows;
-	spellRows.forEach((row, i) => {
-		const entry = spells[i];
-		if (!entry) return;
-		const sp = entry.spell;
-		// The "C" box already shows concentration, so the note holds only the time.
-		const duration = spellDuration(sp).replace(/Concentration, (up to )?/g, "").replace(/\bUp to /g, "up to ").replace("Instantaneous", "");
-		values[row.level] = middle(numberText(isNum(sp.level) ? sp.level : 0));
-		values[row.name] = line(cut(sp.name, 60));
-		values[row.time] = {text: shortTime(sp), maxSize: 8};
-		values[row.range] = {text: cut(spellRangeShort(sp), 30), maxSize: 8};
-		values[row.notes] = {text: cut([entry.note, duration].filter(Boolean).join(", "), 60), maxSize: 8};
-		values[row.concentration] = list(sp.duration).some(d => d?.concentration);
-		values[row.ritual] = Boolean(sp.meta?.ritual);
-		values[row.material] = Boolean(sp.components?.m);
-	});
-	left.spells = spells.slice(spellRows.length).map(e => cut(e.spell.name, 60));
-
-	// ----- Details, equipment, coins -----
-	values[FIELDS.alignment] = line(cut(details.alignment, 60));
-	const facts = ["age", "height", "weight", "eyes", "skin", "hair"].filter(k => details[k]).map(k => `${t(`details.${k}`)}: ${cut(details[k], 60)}`).join(", ");
-	const longText = value => winAnsi(typeof value === "string" ? value : "", 3000, true).trim();
-	values[FIELDS.appearance] = block([facts, longText(details.appearance)].filter(Boolean).join("\n"));
-	const story = ["personality", "ideals", "bonds", "flaws"].filter(k => details[k]).map(k => `${t(`details.${k}`)}: ${longText(details[k])}`);
-	values[FIELDS.backstory] = block([longText(details.backstory), ...story].filter(Boolean).join("\n"));
-
-	const inventory = list(s.inventory).slice(0, 150);
-	const items = inventory.map(i => `${cut(i.name, 60)}${isNum(i.qty) && i.qty > 1 ? ` ×${i.qty}` : ""}${i.equipped ? ` (${t("pdf.official.equipped")})` : ""}`);
-	const oneEach = items.join("\n");
-	values[FIELDS.equipment] = block(fits(oneEach, rects.get(FIELDS.equipment), 8) ? oneEach : items.join(", "), 8);
-	const attuned = inventory.filter(i => i.attuned).map(i => cut(i.name, 60));
-	FIELDS.attunement.forEach((slot, i) => {
-		values[slot.name] = line(attuned[i] || "");
-		values[slot.mark] = Boolean(attuned[i]);
-	});
-	left.attuned = attuned.slice(FIELDS.attunement.length);
-	const coins = object(char.currency);
-	for (const [coin, name] of Object.entries(FIELDS.coins)) values[name] = middle(coins[coin] ? numberText(coins[coin]) : "");
-
-	return {values, left};
+	const weapons = weaponValues(s, t);
+	const features = featureValues({result, t, rects});
+	const spells = spellValues((editionOf(form) || EDITIONS[0]).fields.spellRows, {result, idx, t});
+	const inventory = inventoryValues(s, t, rects);
+	return {
+		values: {
+			...headerValues(char, s),
+			...hitPointValues(s, state),
+			...combatValues(s, state),
+			...abilityValues(s),
+			...proficiencyValues(s, t),
+			...weapons.values,
+			...features.values,
+			...castingValues(s, t),
+			...slotValues(object(s.spellcasting), state),
+			...spells.values,
+			...detailValues(object(char.details), t),
+			...inventory.values,
+			...coinValues(object(char.currency)),
+		},
+		left: {attacks: weapons.left, spells: spells.left, attuned: inventory.left, features: features.isCut},
+	};
 }
 
 /**

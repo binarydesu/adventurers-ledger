@@ -29,7 +29,8 @@ const STATIC_FILES = new Set([
 const INDEXED_DIRS = new Set(["class", "spells", "bestiary"]);
 /** Fetch a picture of homebrew. The address comes from the build, on a host that the operator allows. A redirect is refused. */
 export async function fetchBrewImage (url) {
-	const res = await safeFetch(url, {headers: {"User-Agent": USER_AGENT, "Accept": "image/webp,image/png,image/jpeg,image/gif"}, maxBytes: MAX_IMAGE_BYTES, timeoutMs: FETCH_TIMEOUT_MS, maxRedirects: 0});
+	const headers = {"User-Agent": USER_AGENT, "Accept": "image/webp,image/png,image/jpeg,image/gif"};
+	const res = await safeFetch(url, {headers, maxBytes: MAX_IMAGE_BYTES, timeoutMs: FETCH_TIMEOUT_MS, maxRedirects: 0});
 	const type = String(res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
 	if (res.status !== 200 || !IMAGE_TYPES.has(type)) throw new DataError("not an image");
 	return {buf: res.buf, type};
@@ -107,7 +108,11 @@ export class DataLoader {
 	/** Description safe for display (never includes credentials). */
 	describe () {
 		if (this.mode === "dir") return {mode: "dir", location: path.resolve(this.cfg.dir)};
-		return {mode: "url", location: this.base.origin + this.base.pathname, auth: this.cfg.user ? "basic" : this.cfg.headers ? "headers" : "none", images: this.imgBase.origin + this.imgBase.pathname};
+		let auth = "none";
+		if (this.cfg.user) auth = "basic";
+		else if (this.cfg.headers) auth = "headers";
+		const addressOf = base => base.origin + base.pathname;
+		return {mode: "url", location: addressOf(this.base), auth, images: addressOf(this.imgBase)};
 	}
 
 	/** The headers for an address. The password and the extra headers of the operator go only to the site of the data. */
@@ -148,7 +153,10 @@ export class DataLoader {
 		if (!this.cfg.cacheDir) return;
 		const root = path.join(this.cfg.cacheDir, "data");
 		const own = this.mode === "url" ? path.basename(this._cacheDir()) : null;
-		for (const name of await fs.readdir(root).catch(() => [])) if (name !== own) await fs.rm(path.join(root, name), {recursive: true, force: true}).catch(() => {});
+		for (const name of await fs.readdir(root).catch(() => [])) {
+			if (name === own) continue;
+			await fs.rm(path.join(root, name), {recursive: true, force: true}).catch(() => {});
+		}
 	}
 
 	/** A request that waits because the source is busy keeps its place in the queue. */
@@ -219,7 +227,8 @@ export class DataLoader {
 			if (cache) {
 				await fs.mkdir(path.dirname(cache.body), {recursive: true});
 				await fs.writeFile(cache.body, text);
-				await fs.writeFile(cache.meta, JSON.stringify({rel, etag: res.headers.get("etag"), lastModified: res.headers.get("last-modified"), checkedAt: Date.now()}));
+				const meta = {rel, etag: res.headers.get("etag"), lastModified: res.headers.get("last-modified"), checkedAt: Date.now()};
+				await fs.writeFile(cache.meta, JSON.stringify(meta));
 			}
 			return text;
 		} catch (e) {

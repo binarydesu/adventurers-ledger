@@ -6,7 +6,8 @@ import {evaluate} from "../../shared/engine/evaluate.js";
 import {fighter, wizard} from "../helpers/sheet-characters.mjs";
 import {fmtMod, ABILITIES} from "../../shared/util.js";
 import {readPdfForm} from "../../shared/pdf/pdf-form.js";
-import {FIELDS, EDITIONS, templateFields, isOfficialSheet, officialSheetValues, fillOfficialSheet} from "../../shared/pdf/sheet-template.js";
+import {FIELDS, EDITIONS, templateFields, isOfficialSheet} from "../../shared/pdf/sheet-fields.js";
+import {officialSheetValues, fillOfficialSheet} from "../../shared/pdf/sheet-template.js";
 import {t} from "../../client/src/i18n/index.js";
 
 let idx;

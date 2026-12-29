@@ -18,8 +18,11 @@ const BEFORE_RE = /(?:\{@actSave [^{}]*\}|\bsave(?: DC)?(?: is| of)?)\s*$/i;
 const AFTER_RE = /^\s*(?:[A-Z][a-z]+(?:,? or |, | ))*(?:saving throw|save)/i;
 
 /** A text with each save DC changed by `change`. The DC of a check or of an escape is no save DC. */
-export const mapSaveDcs = (str, change) => str.replace(/\{@dc (\d{1,2})((?:\|[^{}]*)?)\}/g, (tag, dc, rest, at) => (
-	BEFORE_RE.test(str.slice(Math.max(0, at - 40), at)) || AFTER_RE.test(str.slice(at + tag.length, at + tag.length + 90)) ? `{@dc ${change(Number(dc))}${rest}}` : tag));
+export const mapSaveDcs = (str, change) => str.replace(/\{@dc (\d{1,2})((?:\|[^{}]*)?)\}/g, (tag, dc, rest, at) => {
+	const end = at + tag.length;
+	const isSave = BEFORE_RE.test(str.slice(Math.max(0, at - 40), at)) || AFTER_RE.test(str.slice(end, end + 90));
+	return isSave ? `{@dc ${change(Number(dc))}${rest}}` : tag;
+});
 
 /** The save DCs in entries of a stat block, each one once. */
 export function saveDcs (entries) {

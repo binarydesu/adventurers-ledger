@@ -15,7 +15,9 @@ export function registerRollTables (router, {store}, {requireUser, limit}) {
 		return doc;
 	};
 	const send = (ctx, status) => sendJson(ctx.res, status, {
-		rollTables: ofUser(ctx.user).map(({id, version, data}) => ({id, version, ...data})).sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1)),
+		rollTables: ofUser(ctx.user)
+			.map(({id, version, data}) => ({id, version, ...data}))
+			.sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1)),
 	});
 	const route = (method, path, handler) => router.add(method, path, async ctx => {
 		limit(`rollTables:${requireUser(ctx).id}`, 240, 60e3);
@@ -26,7 +28,10 @@ export function registerRollTables (router, {store}, {requireUser, limit}) {
 
 	route("POST", "/api/roll-tables", async ctx => {
 		const data = parseDmTable(await readJson(ctx.req, DM_TABLE_LIMITS.bodyBytes));
-		if (ofUser(ctx.user).length >= DM_TABLE_LIMITS.tables) throw new HttpError(400, "too_many", `You can have at most ${DM_TABLE_LIMITS.tables} roll tables. Delete one that you do not need any more.`);
+		if (ofUser(ctx.user).length >= DM_TABLE_LIMITS.tables) {
+			const {tables} = DM_TABLE_LIMITS;
+			throw new HttpError(400, "too_many", `You can have at most ${tables} roll tables. Delete one that you do not need any more.`);
+		}
 		const now = new Date().toISOString();
 		await store.rollTables.put({id: newId(), ownerId: ctx.user.id, version: 1, createdAt: now, updatedAt: now, data});
 		send(ctx, 201);

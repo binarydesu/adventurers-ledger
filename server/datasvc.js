@@ -3,36 +3,89 @@
 import {fork} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {DataLoader, fetchBrewImage, loaderConfigFromEnv} from "./data/loader.js";
-import {FLUFF_PROPS, slimFluff} from "./data/brew-images.js";
 import {RequestQueue, lendPlaces} from "./data/request-queue.js";
-import {safeJsonParse, DataError} from "./data/sanitize.js";
+import {DataError} from "./data/sanitize.js";
+import {readHomebrewFile} from "./homebrew-file.js";
 import {oneLine, quoted} from "./http.js";
 import {newId} from "./store.js";
 import {SOURCE_NAMES} from "../shared/source-names.js";
-import {SOURCE_ID_RE} from "../shared/engine/sources.js";
-import {sourceOf} from "../shared/engine/data-index.js";
 import {assertAllowedHost as guardAllowedHost} from "./data/net-guard.js";
 
 /** Source ids that are always treated as official, even before any data was loaded. */
 const KNOWN_OFFICIAL = new Set(Object.keys(SOURCE_NAMES).map(s => s.toLowerCase()));
 
-/** The lists of a homebrew file that the app uses. An adventure or a book has none of them. */
-const BREW_PROPS = ["class", "subclass", "classFeature", "subclassFeature", "race", "subrace", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "magicvariant", "monster", "language", "condition", "skill"];
-export const hasContent = file => BREW_PROPS.some(prop => Array.isArray(file?.[prop]) && file[prop].length);
 export const HOMEBREW_MAX_FILES = 100;
-// The largest file of the public homebrew list has 39 sources.
-const HOMEBREW_MAX_SOURCES = 50;
-
-/** A label in a homebrew file is a text or a number, for example a version. */
-const labelOf = v => (["string", "number"].includes(typeof v) ? String(v) : "");
 
 /** An empty field keeps the stored password, but only for the same user at the same site. */
 function keptPassword (prev, url, user) {
 	return user && prev.user === user && prev.url && new URL(prev.url).origin === url.origin ? prev.pass : null;
 }
 
-/** The file has a source that is official now. A restore leaves such a file out, like the build of the data. */
-export class OfficialSourceError extends DataError {}
+/** An address that the admin wrote. It must be a website on an allowed host. */
+async function checkedAddress (text, {invalid, scheme}) {
+	let u;
+	try {
+		u = new URL(text);
+	} catch {
+		throw new DataError(invalid);
+	}
+	if (!["http:", "https:"].includes(u.protocol)) throw new DataError(scheme);
+	await assertAllowedHost(u.hostname);
+	return u;
+}
+
+/** The data source of a website, as the settings store it. A name and a password in the address count too. */
+async function urlSource ({url, user, pass, imgUrl}, prev) {
+	const u = await checkedAddress(String(url || ""), {invalid: "Invalid URL", scheme: "URL must start with http:// or https://"});
+	if (u.username || u.password) {
+		user = decodeURIComponent(u.username);
+		pass = decodeURIComponent(u.password);
+		u.username = "";
+		u.password = "";
+	}
+	const img = imgUrl
+		? await checkedAddress(String(imgUrl), {invalid: "Invalid image URL", scheme: "Image URL must start with http:// or https://"})
+		: null;
+	return {
+		mode: "url",
+		url: u.toString(),
+		user: user ? String(user).slice(0, 200) : null,
+		pass: pass ? String(pass).slice(0, 500) : keptPassword(prev, u, user),
+		imgUrl: img ? img.toString() : null,
+	};
+}
+
+/** The configuration of the loader for a stored data source, or null. */
+function loaderConfigOf (ds) {
+	if (ds?.mode === "url" && ds.url) {
+		return {url: ds.url, user: ds.user || undefined, pass: ds.pass || undefined, imgUrl: ds.imgUrl || undefined};
+	}
+	return ds?.mode === "dir" && ds.dir ? {dir: ds.dir} : null;
+}
+
+/** An answer of the build process as the server keeps it. The compressed answers arrive as plain byte arrays. */
+function compendiumFrom (r) {
+	const asBuffer = b => Buffer.from(b.buffer, b.byteOffset, b.byteLength);
+	const zipped = answer => ({...answer, gzip: asBuffer(answer.gzip)});
+	return {
+		...zipped(r),
+		monsterList: zipped(r.monsterList),
+		gameTables: zipped(r.gameTables),
+		imagePaths: new Set(r.imagePaths || []),
+		imageUrls: new Map(r.imageUrls || []),
+		monsterStats: new Map((r.monsterStats || []).map(s => [s.k, s])),
+	};
+}
+
+/** Why the build process ended without an answer. */
+function exitReason (code, signal) {
+	const outOfMemory = code === 134 || signal === "SIGABRT" || signal === "SIGTRAP";
+	if (outOfMemory) return "Data build ran out of memory";
+	return `Data build stopped unexpectedly (${signal || `exit code ${code}`})`;
+}
+
+/** Whether a failed build can be the fault of a homebrew file: it failed at the data, or at its time or memory. */
+const canBeHomebrew = e => e.resource || e.phase === "process";
 
 export class DataService {
 	constructor ({store, cfg, log = console.log}) {
@@ -55,13 +108,7 @@ export class DataService {
 
 	async init () {
 		clearTimeout(this.nextCheck);
-		let lc = null;
-		if (this.envManaged) lc = await loaderConfigFromEnv();
-		else {
-			const ds = this.store.settings.data.dataSource;
-			if (ds?.mode === "url" && ds.url) lc = {url: ds.url, user: ds.user || undefined, pass: ds.pass || undefined, imgUrl: ds.imgUrl || undefined};
-			else if (ds?.mode === "dir" && ds.dir) lc = {dir: ds.dir};
-		}
+		const lc = this.envManaged ? await loaderConfigFromEnv() : loaderConfigOf(this.store.settings.data.dataSource);
 		if (!lc) {
 			this.loader = null;
 			this.loaderCfg = null;
@@ -82,37 +129,13 @@ export class DataService {
 		const prev = this.store.settings.data.dataSource || {};
 		let ds;
 		if (mode === "url") {
-			let u;
-			try {
-				u = new URL(String(url || ""));
-			} catch {
-				throw new DataError("Invalid URL");
-			}
-			if (!["http:", "https:"].includes(u.protocol)) throw new DataError("URL must start with http:// or https://");
-			await assertAllowedHost(u.hostname);
-			if (u.username || u.password) {
-				user = decodeURIComponent(u.username);
-				pass = decodeURIComponent(u.password);
-				u.username = "";
-				u.password = "";
-			}
-			let img = null;
-			if (imgUrl) {
-				try {
-					img = new URL(String(imgUrl));
-				} catch {
-					throw new DataError("Invalid image URL");
-				}
-				if (!["http:", "https:"].includes(img.protocol)) throw new DataError("Image URL must start with http:// or https://");
-				await assertAllowedHost(img.hostname);
-			}
-			ds = {mode: "url", url: u.toString(), user: user ? String(user).slice(0, 200) : null, pass: pass ? String(pass).slice(0, 500) : keptPassword(prev, u, user), imgUrl: img ? img.toString() : null};
+			ds = await urlSource({url, user, pass, imgUrl}, prev);
 		} else if (mode === "dir") {
 			if (typeof dir !== "string" || !dir.trim() || dir.length > 1000) throw new DataError("Invalid folder");
 			ds = {mode: "dir", dir: dir.trim()};
 		} else throw new DataError("Invalid mode");
 		// Validate before saving: the source must answer with 5etools data.
-		const test = new DataLoader({...(ds.mode === "url" ? {url: ds.url, user: ds.user, pass: ds.pass, imgUrl: ds.imgUrl} : {dir: ds.dir})}, this.queue);
+		const test = new DataLoader(loaderConfigOf(ds), this.queue);
 		const index = await test.loadJson("class/index.json").catch(e => {
 			throw new DataError(`Could not read 5etools data: ${e.message}.${dataSourceHint(e.message)}`);
 		});
@@ -126,7 +149,16 @@ export class DataService {
 		if (this.envManaged) return {envManaged: true, ...(this.loader?.describe() || {})};
 		const ds = this.store.settings.data.dataSource;
 		if (!ds) return {envManaged: false, configured: false};
-		return {envManaged: false, configured: true, mode: ds.mode, url: ds.url || null, user: ds.user || null, passwordSet: Boolean(ds.pass), dir: ds.dir || null, imgUrl: ds.imgUrl || null};
+		return {
+			envManaged: false,
+			configured: true,
+			mode: ds.mode,
+			url: ds.url || null,
+			user: ds.user || null,
+			passwordSet: Boolean(ds.pass),
+			dir: ds.dir || null,
+			imgUrl: ds.imgUrl || null,
+		};
 	}
 
 	/** Homebrew that takes part in builds (quarantined and switched off files are skipped). */
@@ -184,35 +216,8 @@ export class DataService {
 		const job = {revalidate, onlyIfChanged: onlyIfChanged && Boolean(this.compendium) && !this.status.error};
 		this.askedAt = Date.now();
 		this.status.state = this.compendium ? "refreshing" : "loading";
-		let brews = this.activeBrews();
 		try {
-			let out;
-			try {
-				out = await this.runWorker(brews, job);
-			} catch (e) {
-				// A failure while processing data, or a broken time/memory budget, is blamed on homebrew
-				// that has not yet been part of a successful build. Quarantine it and build without it.
-				const suspects = brews.filter(b => !b.verified);
-				if (!(e.resource || e.phase === "process") || !suspects.length) throw e;
-				const trusted = brews.filter(b => b.verified);
-				let guilty = suspects;
-				if (suspects.length > 1 && suspects.length <= 10) {
-					// Test each new file alone, so that one bad upload cannot take other uploads down with it.
-					guilty = [];
-					for (const b of suspects) {
-						try {
-							await this.runWorker([...trusted, b], job);
-						} catch (e2) {
-							if (!(e2.resource || e2.phase === "process")) throw e2;
-							guilty.push(b);
-						}
-					}
-					if (!guilty.length) guilty = suspects; // they only fail together
-				}
-				await this.quarantine(guilty, e.message);
-				brews = brews.filter(b => !guilty.includes(b));
-				out = await this.runWorker(brews, job);
-			}
+			const {out, brews} = await this.runWithoutBroken(this.activeBrews(), job);
 			if (out.askedAt) this.askedAt = out.askedAt;
 			const r = out.result;
 			if (!r) {
@@ -220,13 +225,15 @@ export class DataService {
 				return;
 			}
 			const lost = lostLists(this.lastCounts, r.officialCounts);
-			if (lost.length) throw new DataError(`The new 5etools data has far fewer entries than before (${lost.join(", ")}). Its format has probably changed. The server keeps the data from before. To use the new data, start the server again.`);
+			if (lost.length) {
+				throw new DataError(`The new 5etools data has far fewer entries than before (${lost.join(", ")}). Its format has probably changed. `
+					+ "The server keeps the data from before. To use the new data, start the server again.");
+			}
 			this.lastCounts = r.officialCounts;
-			// The compressed answers arrive from the build process as plain byte arrays.
-			const asBuffer = b => Buffer.from(b.buffer, b.byteOffset, b.byteLength);
-			this.compendium = {...r, gzip: asBuffer(r.gzip), monsterList: {...r.monsterList, gzip: asBuffer(r.monsterList.gzip)}, gameTables: {...r.gameTables, gzip: asBuffer(r.gameTables.gzip)}, imagePaths: new Set(r.imagePaths || []), imageUrls: new Map(r.imageUrls || []), monsterStats: new Map((r.monsterStats || []).map(s => [s.k, s]))};
+			this.compendium = compendiumFrom(r);
 			this.officialSources = new Set(r.sources.filter(src => !src.homebrew).map(src => src.id.toLowerCase()));
-			this.status = {state: "ready", error: null, builtAt: new Date().toISOString(), lastRefresh: new Date().toISOString(), warnings: r.warnings.length};
+			const now = new Date().toISOString();
+			this.status = {state: "ready", error: null, builtAt: now, lastRefresh: now, warnings: r.warnings.length};
 			this.report = r.report;
 			for (const b of brews) {
 				if (b.verified || !this.isStored(b)) continue;
@@ -237,6 +244,38 @@ export class DataService {
 			this.status = {...this.status, state: this.compendium ? "ready" : "error", error: e.message};
 			this.log(`[data] build failed: ${oneLine(e.message)}`);
 		}
+	}
+
+	/**
+	 * One build with these homebrew files. When it fails because of a file that was not yet part of a good build, that file
+	 * goes into quarantine, and the build runs again without it. Returns {out, brews} with the files of the good build.
+	 */
+	async runWithoutBroken (brews, job) {
+		try {
+			return {out: await this.runWorker(brews, job), brews};
+		} catch (e) {
+			const suspects = brews.filter(b => !b.verified);
+			if (!canBeHomebrew(e) || !suspects.length) throw e;
+			const guilty = await this.findGuilty(suspects, brews.filter(b => b.verified), job);
+			await this.quarantine(guilty, e.message);
+			const rest = brews.filter(b => !guilty.includes(b));
+			return {out: await this.runWorker(rest, job), brews: rest};
+		}
+	}
+
+	/** Tests each new file alone, so that one bad upload cannot take other uploads down with it. */
+	async findGuilty (suspects, trusted, job) {
+		if (suspects.length === 1 || suspects.length > 10) return suspects;
+		const guilty = [];
+		for (const b of suspects) {
+			try {
+				await this.runWorker([...trusted, b], job);
+			} catch (e) {
+				if (!canBeHomebrew(e)) throw e;
+				guilty.push(b);
+			}
+		}
+		return guilty.length ? guilty : suspects; // they only fail together
 	}
 
 	/** Run one build in a child process with a time and memory budget. */
@@ -263,7 +302,8 @@ export class DataService {
 			};
 			const arm = ms => {
 				clearTimeout(timer);
-				timer = setTimeout(() => finish(fail(`Data build took too long (${phase === "load" ? "loading" : "processing"})`, {resource: true})), ms);
+				const tooLong = () => fail(`Data build took too long (${phase === "load" ? "loading" : "processing"})`, {resource: true});
+				timer = setTimeout(() => finish(tooLong()), ms);
 			};
 			arm(this.cfg.buildLoadTimeoutMs);
 			child.on("message", msg => {
@@ -272,15 +312,28 @@ export class DataService {
 					phase = msg.phase;
 					arm(this.cfg.buildProcessTimeoutMs);
 				} else if (msg?.type === "done" || msg?.type === "error") {
-					if (msg.stats && this.loader) for (const k of Object.keys(this.loader.stats)) this.loader.stats[k] += Number(msg.stats[k]) || 0;
+					this.addStats(msg.stats);
 					if (msg.type === "done") finish(null, msg);
 					else finish(fail(msg.message, {phase: msg.phase}));
 				}
 			});
 			child.on("error", e => finish(fail(`Data build could not run: ${e?.message}`, {resource: true})));
-			child.on("exit", (code, signal) => finish(fail(code === 134 || signal === "SIGABRT" || signal === "SIGTRAP" ? "Data build ran out of memory" : `Data build stopped unexpectedly (${signal || `exit code ${code}`})`, {resource: true})));
-			child.send({loaderCfg: this.loaderCfg, revalidate, onlyIfChanged, contentPolicy: this.store.settings.data.contentPolicy || null, imageHosts: this.cfg.homebrewHosts || [], brews: brews.map(b => ({id: b.id, name: b.name, data: b.data}))});
+			child.on("exit", (code, signal) => finish(fail(exitReason(code, signal), {resource: true})));
+			child.send({
+				loaderCfg: this.loaderCfg,
+				revalidate,
+				onlyIfChanged,
+				contentPolicy: this.store.settings.data.contentPolicy || null,
+				imageHosts: this.cfg.homebrewHosts || [],
+				brews: brews.map(b => ({id: b.id, name: b.name, data: b.data})),
+			});
 		});
+	}
+
+	/** Adds what the build process has loaded to the numbers of the loader. */
+	addStats (stats) {
+		if (!stats || !this.loader) return;
+		for (const k of Object.keys(this.loader.stats)) this.loader.stats[k] += Number(stats[k]) || 0;
 	}
 
 	/** False when the file was deleted or replaced during a build. Saving it then would bring it back. */
@@ -323,16 +376,16 @@ export class DataService {
 		};
 	}
 
-	/**
-	 * Search the monster index by name. `filters` narrows the list for Wild Shape forms:
-	 * {type, maxCr, noFly, noSwim}. With filters and an empty search text the result is the filtered list by CR and name.
-	 */
 	/** The short entries of the monsters with these keys, in the order of the bestiary. */
 	monstersByKey (keys) {
 		const want = new Set(keys);
 		return (this.compendium?.monsterIndex || []).filter(m => want.has(m.k));
 	}
 
+	/**
+	 * Search the monster index by name. `filters` narrows the list for Wild Shape forms:
+	 * {type, maxCr, noFly, noSwim}. With filters and an empty search text the result is the filtered list by CR and name.
+	 */
 	searchMonsters (q, limit = 25, filters = null) {
 		let idx = this.compendium?.monsterIndex || [];
 		const needle = String(q || "").toLowerCase().trim();
@@ -344,7 +397,8 @@ export class DataService {
 				&& (f.maxCr == null || (m.crNum ?? 0) <= f.maxCr)
 				&& !(f.noFly && m.speed?.fly)
 				&& !(f.noSwim && m.speed?.swim));
-			if (!needle) return idx.slice().sort((a, b) => (a.crNum ?? 0) - (b.crNum ?? 0) || a.name.localeCompare(b.name)).slice(0, limit);
+			const byCr = (a, b) => (a.crNum ?? 0) - (b.crNum ?? 0) || a.name.localeCompare(b.name);
+			if (!needle) return idx.slice().sort(byCr).slice(0, limit);
 		}
 		const starts = [];
 		const contains = [];
@@ -382,51 +436,12 @@ export class DataService {
 		return KNOWN_OFFICIAL.has(key) || Boolean(this.officialSources?.has(key));
 	}
 
-	/**
-	 * Validate an uploaded 5etools homebrew file. Entities must belong to the file's own declared sources,
-	 * which may not shadow official sources. Unknown top-level properties are dropped.
-	 */
+	/** Checks the text of a homebrew file (homebrew-file.js). */
 	validateHomebrew (text) {
-		const maxBytes = this.cfg.maxHomebrewMb * 1024 * 1024;
-		const json = safeJsonParse(text, {maxDepth: 40, maxBytes});
-		if (!json || typeof json !== "object" || Array.isArray(json)) throw new DataError("Homebrew must be a JSON object");
-		const sources = json._meta?.sources;
-		if (!Array.isArray(sources) || !sources.length || sources.length > HOMEBREW_MAX_SOURCES) throw new DataError(`Homebrew needs _meta.sources (1-${HOMEBREW_MAX_SOURCES} entries)`);
-		const ids = new Set();
-		const metaSources = [];
-		for (const s of sources) {
-			if (!s || typeof s.json !== "string" || !SOURCE_ID_RE.test(s.json)) throw new DataError("Invalid source id in _meta.sources");
-			if (this.isOfficialSource(s.json)) throw new OfficialSourceError(`Source "${s.json}" collides with an official source`);
-			ids.add(s.json.toLowerCase());
-			metaSources.push({json: s.json, full: (labelOf(s.full) || s.json).slice(0, 200), abbreviation: (labelOf(s.abbreviation) || s.json).slice(0, 40), authors: Array.isArray(s.authors) ? s.authors.slice(0, 10).map(a => labelOf(a).slice(0, 80)) : [], version: labelOf(s.version).slice(0, 40)});
-		}
-		// Many files name their rules year only here. Only the two known values stay.
-		const edition = json._meta.edition === "one" || json._meta.edition === "classic" ? json._meta.edition : null;
-		// The names of own option types ("HT" is "Heritage Trait"): without them, the lists show only the codes.
-		const typeNames = Object.entries(json._meta.optionalFeatureTypes && typeof json._meta.optionalFeatureTypes === "object" ? json._meta.optionalFeatureTypes : {})
-			.filter(([code, label]) => code.length <= 40 && typeof label === "string" && label).slice(0, 200).map(([code, label]) => [code, label.slice(0, 80)]);
-		const clean = {_meta: {sources: metaSources, ...(edition ? {edition} : {}), ...(typeNames.length ? {optionalFeatureTypes: Object.fromEntries(typeNames)} : {})}};
-		let count = 0;
-		// Entries without a usable name, or with a source that `_meta.sources` does not have.
-		const leftOut = {n: 0, names: []};
-		const isOwn = source => typeof source === "string" && ids.has(source.toLowerCase());
-		for (const prop of BREW_PROPS) {
-			if (!Array.isArray(json[prop])) continue;
-			const list = json[prop].filter(e => e && typeof e === "object" && !Array.isArray(e) && typeof e.name === "string" && e.name.length <= 200 && isOwn(sourceOf(prop, e)));
-			if (list.length) clean[prop] = list.slice(0, 5000);
-			count += list.length;
-			leftOut.n += json[prop].length - list.length;
-			for (const e of json[prop]) if (leftOut.names.length < 5 && typeof e?.name === "string" && !list.includes(e)) leftOut.names.push(e.name.slice(0, 120));
-		}
-		// The pictures stand in lists of their own. They are no entries, so they do not count.
-		for (const prop of FLUFF_PROPS) {
-			if (!Array.isArray(json[prop])) continue;
-			const list = json[prop].filter(f => f && typeof f === "object" && typeof f.name === "string" && f.name.length <= 200 && typeof f.source === "string" && ids.has(f.source.toLowerCase())).slice(0, 5000).map(slimFluff).filter(Boolean);
-			if (list.length) clean[prop] = list;
-		}
-		if (!count && !hasContent(json)) throw new DataError("The file has nothing for a character sheet or a stat block, for example only an adventure or a book");
-		if (!count) throw new DataError("No usable entities found (entity sources must match _meta.sources)");
-		return {data: clean, count, sources: metaSources, leftOut: leftOut.n ? leftOut : null};
+		return readHomebrewFile(text, {
+			maxBytes: this.cfg.maxHomebrewMb * 1024 * 1024,
+			isOfficial: id => this.isOfficialSource(id),
+		});
 	}
 
 	async addHomebrew ({text, name, userId}) {
@@ -437,7 +452,16 @@ export class DataService {
 			const clash = sources.find(s => taken.has(s.json.toLowerCase()));
 			if (clash) throw new DataError(`Source "${clash.json}" is already provided by "${b.name}"`);
 		}
-		const doc = {id: newId(), name: String(name || sources[0].full).slice(0, 120), uploadedBy: userId, uploadedAt: new Date().toISOString(), count, sources, data, ...(leftOut ? {leftOut} : {}), verified: false, quarantined: null};
+		const doc = {
+			id: newId(),
+			name: String(name || sources[0].full).slice(0, 120),
+			uploadedBy: userId,
+			uploadedAt: new Date().toISOString(),
+			count, sources, data,
+			...(leftOut ? {leftOut} : {}),
+			verified: false,
+			quarantined: null,
+		};
 		await this.store.homebrew.put(doc);
 		this.rebuild();
 		return doc;
@@ -446,7 +470,8 @@ export class DataService {
 	/** What the server could not use of a homebrew file: entries left out at the upload, and the rows of the data check. */
 	brewFindings (brew) {
 		const found = brew.disabled || brew.quarantined ? null : this.report?.brews[brew.id];
-		const rows = [...(brew.leftOut ? [{code: "source", kind: "", field: "source", n: brew.leftOut.n, names: brew.leftOut.names}] : []), ...(found?.rows || [])];
+		const rows = [...(found?.rows || [])];
+		if (brew.leftOut) rows.unshift({code: "source", kind: "", field: "source", n: brew.leftOut.n, names: brew.leftOut.names});
 		return {total: (found?.total || 0) + (brew.leftOut ? 1 : 0), rows};
 	}
 
@@ -493,7 +518,10 @@ export class DataService {
 
 /** The lists that lost more than half of their entries: "race: 12 instead of 150". */
 export function lostLists (before, now) {
-	return Object.entries(before || {}).filter(([kind, n]) => n > 0 && (now?.[kind] || 0) < n / 2).map(([kind, n]) => `${kind}: ${now?.[kind] || 0} instead of ${n}`);
+	const countNow = kind => now?.[kind] || 0;
+	return Object.entries(before || {})
+		.filter(([kind, n]) => n > 0 && countNow(kind) < n / 2)
+		.map(([kind, n]) => `${kind}: ${countNow(kind)} instead of ${n}`);
 }
 
 /**

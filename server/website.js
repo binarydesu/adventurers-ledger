@@ -18,8 +18,9 @@ export function websiteOfSource (described) {
 		return null;
 	}
 	const host = u.hostname.toLowerCase();
-	const own = host === "localhost" || host.endsWith(".localhost") || host.startsWith("127.") || host === "[::1]" || (!host.includes(".") && !host.startsWith("["));
-	if (own || FILE_HOSTS.has(host)) return null;
+	const isThisMachine = host === "localhost" || host.endsWith(".localhost") || host.startsWith("127.") || host === "[::1]";
+	const isLocalName = !host.includes(".") && !host.startsWith("[");
+	if (isThisMachine || isLocalName || FILE_HOSTS.has(host)) return null;
 	return `${u.origin}${u.pathname}`;
 }
 

@@ -53,7 +53,9 @@ export function registerNotes (router, {store, live, getParty, limit}) {
 	const checkTotal = (party, fields, ignoreId = null) => {
 		const others = notesOf(party).filter(n => n.id !== ignoreId);
 		if (!ignoreId && others.length >= NOTE_LIMITS.count) throw new HttpError(400, "too_many", `A party can have ${NOTE_LIMITS.count} notes at most`);
-		if (noteChars([...others, fields]) > NOTE_LIMITS.totalChars) throw new HttpError(400, "too_large", `The notes of a party can have ${NOTE_LIMITS.totalChars} characters at most`);
+		if (noteChars([...others, fields]) > NOTE_LIMITS.totalChars) {
+			throw new HttpError(400, "too_large", `The notes of a party can have ${NOTE_LIMITS.totalChars} characters at most`);
+		}
 	};
 
 	const findNote = (party, id) => {

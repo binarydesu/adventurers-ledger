@@ -101,7 +101,7 @@ console.log(result.choices.filter(c => c.missing).map(c => c.id));
 
 ### A new field of a character
 
-1. Add the default to `newCharacter` or `newState` in `shared/character.js`, and the check to `validateCharacter` or `validateState`. An old document without the field must still load.
+1. Add the default to `newCharacter` and the check to `validateCharacter` in `shared/character.js`. For the play state, these are `newState` and `validateState` in `shared/character-state.js`. An old document without the field must still load.
 2. Add the name to a list in `shared/character-fields.js`. Without this step, the app never saves the field. The comments there explain the four kinds of lists.
 3. If only the owner may see it, add it to `PRIVATE` in the same file.
 4. Add the text `conflict.field.<name>` to `client/src/i18n/en.js`.
@@ -135,7 +135,7 @@ Increase `SCHEMA_VERSION` and use `migrate` only when an existing field changes 
 ### A new data file or a new data field
 
 1. For a new file, add it to `STATIC_FILES` in `server/data/loader.js`, and read it in `server/data/compendium.js`.
-2. For a field that the app removes until now, take it out of `STRIP_PROPS` in `compendium.js`.
+2. For a field that the app removes until now, take it out of `STRIP_PROPS` in `server/data/entries.js`.
 3. Add the form of the field to the table in `shared/engine/data-check/fields.js`.
 4. Add an example with invented content to the test data.
 
@@ -154,7 +154,7 @@ The app depends on things that others change. These are the usual reasons for a 
 | 5etools changes or removes `lib/peerjs.js`, a new PeerJS version works in another way, or the PeerJS broker is down | No table opens. Characters still work. | `client/src/backend/static/peer.js` |
 | GitHub changes GitHub Pages or its actions | The last job of the workflow `ci.yml` fails. The old page stays online. | `.github/workflows/pages.yml` |
 | A linked GitHub repository moves or is gone | "Use GitHub" or the homebrew list fails. `npm run test:links` names the address. | Change the address in `client/src/lib/public-repos.js`. For the mirror, also change `docs/server/README.md`, `docker-compose.yml` and `portable/ledger.env.example`. |
-| D&D Beyond changes the official sheet | "Official sheet" refuses the file. `npm run test:sheet` fails. | Add an edition to `shared/pdf/sheet-template.js`. |
+| D&D Beyond changes the official sheet | "Official sheet" refuses the file. `npm run test:sheet` fails. | Add an edition to `shared/pdf/sheet-fields.js`. |
 | Foundry VTT or `dnd5e` changes its format | The import into Foundry fails or loses values | `shared/foundry/export.js`, and the steps in [FOUNDRY.md](FOUNDRY.md) |
 | The Foundry module Plutonium changes its interface | The macro in the export dialog stops with a message | `client/src/foundry/plutonium-macro.js` |
 | Node.js ends the support of a version | Security updates stop | See "Update Node.js and packages" |

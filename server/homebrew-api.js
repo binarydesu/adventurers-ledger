@@ -17,7 +17,11 @@ export function registerHomebrew (router, deps, helpers) {
 		const mayRead = b => user.role === "admin" || b.uploadedBy === user.id;
 		sendJson(ctx.res, 200, {homebrew: store.homebrew.all().map(b => ({
 			id: b.id, name: b.name, uploadedBy: usernameOf(b.uploadedBy), uploadedAt: b.uploadedAt, count: b.count, sources: b.sources,
-			findings: data.brewFindings(b).total, mine: b.uploadedBy === ctx.user.id, verified: Boolean(b.verified), disabled: Boolean(b.disabled), quarantined: b.quarantined ? {at: b.quarantined.at, reason: mayRead(b) ? b.quarantined.reason : ""} : null,
+			findings: data.brewFindings(b).total,
+			mine: b.uploadedBy === ctx.user.id,
+			verified: Boolean(b.verified),
+			disabled: Boolean(b.disabled),
+			quarantined: b.quarantined ? {at: b.quarantined.at, reason: mayRead(b) ? b.quarantined.reason : ""} : null,
 		}))});
 	});
 
@@ -32,7 +36,9 @@ export function registerHomebrew (router, deps, helpers) {
 
 	router.add("POST", "/api/homebrew", async ctx => {
 		const user = requireUser(ctx);
-		if (settings().homebrewUploads !== "users" && user.role !== "admin") throw new HttpError(403, "forbidden", "Only admins can upload homebrew on this server");
+		if (settings().homebrewUploads !== "users" && user.role !== "admin") {
+			throw new HttpError(403, "forbidden", "Only admins can upload homebrew on this server");
+		}
 		// The homebrew browser loads a file together with the files it needs, and an admin can load all partner
 		// content at once. Admins get room for as many uploads as the server keeps files.
 		limit(`brew:${user.id}`, user.role === "admin" ? 120 : 10, 60 * 60e3);
@@ -71,7 +77,9 @@ export function registerHomebrew (router, deps, helpers) {
 		limit(`brewbulk:${user.id}`, 30, 60e3);
 		const body = await readJson(ctx.req, 16 * 1024);
 		if (!BREW_ACTIONS.has(body?.action)) throw new HttpError(400, "invalid", "action must be delete, disable or enable");
-		if (!Array.isArray(body.ids) || !body.ids.length || body.ids.length > HOMEBREW_MAX_FILES) throw new HttpError(400, "invalid", `ids must be a list of 1 to ${HOMEBREW_MAX_FILES} files`);
+		if (!Array.isArray(body.ids) || !body.ids.length || body.ids.length > HOMEBREW_MAX_FILES) {
+			throw new HttpError(400, "invalid", `ids must be a list of 1 to ${HOMEBREW_MAX_FILES} files`);
+		}
 		if (!body.ids.every(isId)) throw new HttpError(400, "invalid", "Invalid file id");
 		// No `await` between this check and the change: the store changes its memory first.
 		const allowed = [];
