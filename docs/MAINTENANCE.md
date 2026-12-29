@@ -38,28 +38,27 @@ In the static edition and in the hosted edition, step 6 runs in the same tab, st
 
 ## The rules engine from the inside
 
-`shared/engine/evaluate.js` is the largest and most important file. Do not read it from top to bottom. Start with the method `run()`. It calls the parts in a fixed order, and each part can use the results of the parts before it:
+Start with the function `evaluate` in `shared/engine/evaluate.js`. It has only the order of the steps, and this order counts: a step can use only what the steps before it have found.
 
-| Part | What it does |
+| Part | Where |
 |---|---|
-| `processSpecies`, `processBackground`, `processCreationLanguages` | Collect what the origin gives |
-| `processLevels`, `processSubclassExtras` | Go through the class levels and their features |
-| `processFeatQueue`, `processOptionalFeatures`, `processExtras` | Feats, invocations and similar options, and what the DM gives |
-| `processInventory` | Find the items and the ones that are active |
-| `computeAbilities`, `checkBaseScores`, `checkPrereqs` | Final ability scores and the warnings about them |
-| `collectNamedEffects`, `addTextEffects` | Match features with the curated rules |
-| `openProficiencyPools` | Expertise and Weapon Mastery |
-| `sheetFacts`, `computeSheet` | Hand what the parts before have collected to `buildSheet` in `shared/engine/sheet/sheet.js`. Each module of that folder computes one part: armor class, attacks, spells and so on. `shared/engine/counters.js` builds the list of the resources. |
+| 1. What never changes during one evaluation: the character, the data, the level, the variants | `collect/rules.js` |
+| 2. The collectors. Each one owns one part of what a character has: Decisions, features, proficiencies, spells and so on. | `collect/collectors.js` |
+| 3. Species, background, class levels, feats and optional features fill the collectors. | the modules of `collect` with these names |
+| 4. The items, and the ability scores with everything that raises them | `collect/inventory.js`, `collect/ability-scores.js` |
+| 5. Features that have a curated rule | `collect/named-features.js`, `curated.js` |
+| 6. Expertise and Weapon Mastery | `expertise.js`, `weapon-mastery.js` |
+| 7. The values of the sheet. Each module computes one part: armor class, attacks, spells and so on. | `sheet/sheet.js` |
 
-Three methods occur everywhere:
+Three methods occur in many modules:
 
-- `choose(...)` registers a Choice and returns the stored answer, or null while it is open.
-- `applyGrants(...)` reads the usual fields of an entry, such as proficiencies, resistances and spells.
-- `warn(...)` adds a note that the player sees.
+- `decisions.choose(...)` registers a Choice and returns the stored answer, or null while it is open.
+- `grants.add(...)` reads the usual fields of an entry, such as proficiencies, languages and resistances.
+- `notes.add(...)` adds a note that the player sees.
 
 A rule can come from three places. Look in this order:
 
-1. **A field of the data**, such as `skillProficiencies`. `evaluate.js` reads it.
+1. **A field of the data**, such as `skillProficiencies`. The modules of `shared/engine/collect` read it, most fields in `grants.js`.
 2. **A curated table** in `shared/engine/curated.js`. It has what 5etools says only in prose, such as "Tough gives 2 hit points for each level". The key is the English name of the feature.
 3. **The text of an entry.** `text-grants.js`, `text-uses.js` and `actions.js` read a few fixed sentence forms. For class features, `fixedValues` in `text-grants.js` reads resistances, immunities, senses and speeds that are always on. If one is missing, look at the sentence there first.
 
@@ -277,7 +276,6 @@ Know the reason before you change one of these points.
 
 ## Weak points
 
-- `evaluate.js` has about 2100 lines. Take out one part at a time, with the tests as a net.
 - The tests in one file of `test/static` build on each other. After one failure, the later tests of the file do not run.
 - The curated rules depend on English feature names. Data in another language gets no curated rules.
 - There is no type check. The linter finds errors, but it does not check the style. The style is: tabs, double quotes, a space before the parentheses of a function definition, comments in short English sentences.
