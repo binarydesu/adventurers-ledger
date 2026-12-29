@@ -32,6 +32,12 @@ export default [
 		rules: {"max-lines-per-function": ["error", {max: 150, skipBlankLines: true, skipComments: true}]},
 	},
 	{
+		// The same list has the lines that were longer before. A file of texts or drawings has no limit.
+		files: ["client/src/**", "server/**", "shared/**", "scripts/**"],
+		ignores: ["client/src/i18n/*.js", "client/src/lib/{avatar,crest}-art.js"],
+		rules: {"max-len": ["error", {code: 160, tabWidth: 4, ignoreUrls: true, ignoreRegExpLiterals: true}]},
+	},
+	{
 		// A global of the 5etools site.
 		files: ["test/static/**"],
 		languageOptions: {globals: {StorageUtil: "readonly"}},

@@ -7,15 +7,40 @@ owner decides on each release and its number.
 
 ## The number of a version
 
-A version has the form `major.minor.patch`, as [Semantic Versioning](https://semver.org) defines it.
+A version has the form `major.minor.patch`, as [Semantic Versioning](https://semver.org) defines it. An app has no
+interface for other programs, so this project counts what an update means for a user or an operator.
 
-| Part | Before 1.0 | From 1.0 on |
+Ask these questions in this order. The first "yes" gives the number:
+
+| Question | Before 1.0 | From 1.0 on |
 |---|---|---|
-| Patch, `0.10.1` | Corrections only | Corrections only |
-| Minor, `0.11.0` | New functions. An operator can have to change something. | New functions. Files and settings stay valid. |
-| Major, `1.0.0` | Starts the promises in [FEATURES.md](FEATURES.md#what-version-1-promises) | A promise changes, for example old files do not load any more |
+| 1. Does the update break a promise in [FEATURES.md](FEATURES.md#what-version-1-promises)? For example: an old file does not load, or a character loses data. | Minor, with a warning in the changelog | **Major** |
+| 2. Must an operator change something by hand, for example a setting or the Docker file? | Minor | **Major** |
+| 3. Can a user do something new? Or does a page work in a different way? | Minor | **Minor** |
+| 4. None of these: corrections, clearer texts, faster or cleaner code | Patch | **Patch** |
 
-All three editions have the same number, because they come from the same code.
+These rules make the questions clear:
+
+- The size of the work does not count. A large rewrite of the code without a change for the user is a patch.
+- A corrected rule can change a number on a sheet. That is a patch, because the old number was wrong.
+- A new 5etools version alone gives no version. The table [below](#how-the-versions-follow-5etools) says when it does.
+- One release has one number. The change with the highest part decides.
+- All three editions have the same number, because they come from the same code.
+
+## Why the project stays at 0.x for now
+
+A 0 at the start says: "This can change, and it is not proven yet." This is true until a group has played with the app.
+Version 1.0 is not a reward for many functions. It starts the promises. The conditions are [below](#100-the-promises-start).
+
+There is no version 0.99 and no "beta" name. After 0.11 comes 0.12, and 1.0 comes when its conditions are true.
+
+## Other methods
+
+| Method | Example | Why not |
+|---|---|---|
+| The date as the number | `2027.1` | It says how old a version is. It does not say if an update is safe, and that is the question of an operator. |
+| One number that counts up | `12` | It does not separate a correction from a change. |
+| The number of 5etools | `2.42.1` | See the next section. |
 
 ## Why the number does not copy 5etools
 

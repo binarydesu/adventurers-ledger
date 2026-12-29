@@ -1,76 +1,1231 @@
 {
+  "client/src/App.jsx": {
+    "max-len": {
+      "count": 11
+    }
+  },
+  "client/src/backend/static.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "client/src/backend/static/answers.js": {
+    "max-len": {
+      "count": 15
+    }
+  },
+  "client/src/backend/static/app.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "client/src/backend/static/built-data.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "client/src/backend/static/data-worker.js": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "client/src/backend/static/fetch-loader.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "client/src/backend/static/hosted-source.js": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "client/src/backend/static/ledger.js": {
+    "max-len": {
+      "count": 17
+    }
+  },
+  "client/src/backend/static/peer.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "client/src/backend/static/state-copy.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "client/src/backend/static/store.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "client/src/backend/static/table-host.js": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "client/src/backend/static/tables.js": {
+    "max-len": {
+      "count": 18
+    }
+  },
+  "client/src/components/AppFoot.jsx": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "client/src/components/Coins.jsx": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "client/src/components/Compare.jsx": {
+    "max-len": {
+      "count": 7
+    }
+  },
+  "client/src/components/Counter.jsx": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "client/src/components/DataFormatNotice.jsx": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "client/src/components/DetailsEditor.jsx": {
+    "max-len": {
+      "count": 6
+    }
+  },
+  "client/src/components/DiceLog.jsx": {
+    "max-len": {
+      "count": 6
+    }
+  },
+  "client/src/components/EntityView.jsx": {
+    "max-len": {
+      "count": 8
+    }
+  },
+  "client/src/components/Entries.jsx": {
+    "max-len": {
+      "count": 17
+    }
+  },
+  "client/src/components/FilterList.jsx": {
+    "max-len": {
+      "count": 23
+    }
+  },
+  "client/src/components/Filters.jsx": {
+    "max-len": {
+      "count": 21
+    }
+  },
+  "client/src/components/HpField.jsx": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "client/src/components/ItemDialog.jsx": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "client/src/components/ItemRules.jsx": {
+    "max-len": {
+      "count": 20
+    }
+  },
+  "client/src/components/ListDetail.jsx": {
+    "max-len": {
+      "count": 5
+    }
+  },
+  "client/src/components/MonsterStat.jsx": {
+    "max-len": {
+      "count": 5
+    }
+  },
+  "client/src/components/RollBonus.jsx": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "client/src/components/SaveConflicts.jsx": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "client/src/components/builder/Choices.jsx": {
+    "max-len": {
+      "count": 32
+    }
+  },
+  "client/src/components/builder/MasteryPicker.jsx": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "client/src/components/builder/Shop.jsx": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "client/src/components/npc/NpcChanges.jsx": {
+    "max-len": {
+      "count": 3
+    }
+  },
   "client/src/components/npc/NpcForm.jsx": {
+    "max-len": {
+      "count": 46
+    },
     "max-lines-per-function": {
       "count": 1
+    }
+  },
+  "client/src/components/npc/NpcPicture.jsx": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "client/src/components/npc/NpcRating.jsx": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "client/src/components/npc/Npcs.jsx": {
+    "max-len": {
+      "count": 10
+    }
+  },
+  "client/src/components/npc/SidekickDialog.jsx": {
+    "max-len": {
+      "count": 13
+    }
+  },
+  "client/src/components/party/Clocks.jsx": {
+    "max-len": {
+      "count": 9
     }
   },
   "client/src/components/party/Encounters.jsx": {
+    "max-len": {
+      "count": 48
+    },
     "max-lines-per-function": {
       "count": 1
+    }
+  },
+  "client/src/components/party/GiveItem.jsx": {
+    "max-len": {
+      "count": 6
+    }
+  },
+  "client/src/components/party/InviteInput.jsx": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "client/src/components/party/Levels.jsx": {
+    "max-len": {
+      "count": 14
+    }
+  },
+  "client/src/components/party/LootDrops.jsx": {
+    "max-len": {
+      "count": 14
+    }
+  },
+  "client/src/components/party/LootEntry.jsx": {
+    "max-len": {
+      "count": 14
+    }
+  },
+  "client/src/components/party/LootGenerator.jsx": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "client/src/components/party/PartyAssign.jsx": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "client/src/components/party/PartyMembers.jsx": {
+    "max-len": {
+      "count": 8
+    }
+  },
+  "client/src/components/party/PartySidekicks.jsx": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "client/src/components/party/RollTables.jsx": {
+    "max-len": {
+      "count": 11
+    }
+  },
+  "client/src/components/party/TableBox.jsx": {
+    "max-len": {
+      "count": 9
+    }
+  },
+  "client/src/components/party/Treasury.jsx": {
+    "max-len": {
+      "count": 15
+    }
+  },
+  "client/src/components/portrait/Avatar.jsx": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "client/src/components/portrait/CharPortrait.jsx": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "client/src/components/portrait/Crest.jsx": {
+    "max-len": {
+      "count": 12
+    }
+  },
+  "client/src/components/portrait/PictureDialog.jsx": {
+    "max-len": {
+      "count": 16
+    }
+  },
+  "client/src/components/portrait/Portrait.jsx": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "client/src/components/sheet/ActionPicker.jsx": {
+    "max-len": {
+      "count": 7
+    }
+  },
+  "client/src/components/sheet/ActionRows.jsx": {
+    "max-len": {
+      "count": 25
+    }
+  },
+  "client/src/components/sheet/ActionsPanel.jsx": {
+    "max-len": {
+      "count": 17
     }
   },
   "client/src/components/sheet/BagDrag.jsx": {
+    "max-len": {
+      "count": 1
+    },
     "max-lines-per-function": {
       "count": 1
+    }
+  },
+  "client/src/components/sheet/CastDialog.jsx": {
+    "max-len": {
+      "count": 8
+    }
+  },
+  "client/src/components/sheet/Companions.jsx": {
+    "max-len": {
+      "count": 34
+    }
+  },
+  "client/src/components/sheet/ConcentrationCheck.jsx": {
+    "max-len": {
+      "count": 6
+    }
+  },
+  "client/src/components/sheet/Conditions.jsx": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "client/src/components/sheet/Consumables.jsx": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "client/src/components/sheet/Effects.jsx": {
+    "max-len": {
+      "count": 20
+    }
+  },
+  "client/src/components/sheet/ExtraDamage.jsx": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "client/src/components/sheet/FavoritesPanel.jsx": {
+    "max-len": {
+      "count": 9
+    }
+  },
+  "client/src/components/sheet/Journal.jsx": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "client/src/components/sheet/Modes.jsx": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "client/src/components/sheet/OnYou.jsx": {
+    "max-len": {
+      "count": 14
+    }
+  },
+  "client/src/components/sheet/RestDialog.jsx": {
+    "max-len": {
+      "count": 5
+    }
+  },
+  "client/src/components/sheet/SheetTop.jsx": {
+    "max-len": {
+      "count": 18
+    }
+  },
+  "client/src/components/sheet/SpellCards.jsx": {
+    "max-len": {
+      "count": 5
+    }
+  },
+  "client/src/components/sheet/SpellPoints.jsx": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "client/src/components/sheet/SpellScroll.jsx": {
+    "max-len": {
+      "count": 8
+    }
+  },
+  "client/src/components/sheet/SpellsTab.jsx": {
+    "max-len": {
+      "count": 20
+    }
+  },
+  "client/src/components/sources/BlockedParts.jsx": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "client/src/components/sources/BlocklistImport.jsx": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "client/src/components/sources/BrewSelection.jsx": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "client/src/components/sources/Findings.jsx": {
+    "max-len": {
+      "count": 3
     }
   },
   "client/src/components/sources/HomebrewBrowser.jsx": {
+    "max-len": {
+      "count": 8
+    },
     "max-lines-per-function": {
       "count": 1
     }
   },
+  "client/src/components/sources/HomebrewList.jsx": {
+    "max-len": {
+      "count": 10
+    }
+  },
+  "client/src/components/sources/SiteContent.jsx": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "client/src/components/sources/SourceList.jsx": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "client/src/components/sources/SourcePicker.jsx": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "client/src/components/storage/BackupPanel.jsx": {
+    "max-len": {
+      "count": 11
+    }
+  },
+  "client/src/components/storage/KeepDataDialog.jsx": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "client/src/components/storage/LocalBackup.jsx": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "client/src/components/storage/StateOffer.jsx": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "client/src/components/storage/Trash.jsx": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "client/src/components/ui.jsx": {
+    "max-len": {
+      "count": 6
+    }
+  },
+  "client/src/lib/app.jsx": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "client/src/lib/character.js": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "client/src/lib/compare.js": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "client/src/lib/filter-logic.js": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "client/src/lib/filter-values.js": {
+    "max-len": {
+      "count": 18
+    }
+  },
+  "client/src/lib/format.js": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "client/src/lib/init-draft.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "client/src/lib/init-sync.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "client/src/lib/item-rules-text.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "client/src/lib/monster-list.js": {
+    "max-len": {
+      "count": 6
+    }
+  },
+  "client/src/lib/npc-form.js": {
+    "max-len": {
+      "count": 9
+    }
+  },
+  "client/src/lib/origin-filters.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "client/src/lib/router.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "client/src/lib/sidekicks.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "client/src/lib/spell-cards.js": {
+    "max-len": {
+      "count": 5
+    }
+  },
+  "client/src/lib/summary.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "client/src/main.jsx": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "client/src/pages/Account.jsx": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "client/src/pages/Admin.jsx": {
+    "max-len": {
+      "count": 30
+    }
+  },
+  "client/src/pages/Auth.jsx": {
+    "max-len": {
+      "count": 10
+    }
+  },
+  "client/src/pages/Builder.jsx": {
+    "max-len": {
+      "count": 62
+    }
+  },
+  "client/src/pages/GameData.jsx": {
+    "max-len": {
+      "count": 15
+    }
+  },
+  "client/src/pages/Homebrew.jsx": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "client/src/pages/Initiative.jsx": {
+    "max-len": {
+      "count": 55
+    }
+  },
   "client/src/pages/LevelUp.jsx": {
+    "max-len": {
+      "count": 14
+    },
     "max-lines-per-function": {
       "count": 1
     }
   },
   "client/src/pages/NewCharacter.jsx": {
+    "max-len": {
+      "count": 14
+    },
     "max-lines-per-function": {
       "count": 1
     }
   },
   "client/src/pages/Party.jsx": {
+    "max-len": {
+      "count": 30
+    },
     "max-lines-per-function": {
       "count": 1
     }
   },
+  "client/src/pages/PartyNotes.jsx": {
+    "max-len": {
+      "count": 7
+    }
+  },
+  "client/src/pages/Plan.jsx": {
+    "max-len": {
+      "count": 9
+    }
+  },
+  "client/src/pages/Print.jsx": {
+    "max-len": {
+      "count": 14
+    }
+  },
+  "client/src/pages/Roster.jsx": {
+    "max-len": {
+      "count": 8
+    }
+  },
   "client/src/pages/Sheet.jsx": {
+    "max-len": {
+      "count": 80
+    },
     "max-lines-per-function": {
       "count": 2
     }
   },
+  "client/src/pages/Tools.jsx": {
+    "max-len": {
+      "count": 6
+    }
+  },
+  "client/src/pages/Users.jsx": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "scripts/compare-results.mjs": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "server/accounts.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "server/admin.js": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "server/api-fields.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "server/api-helpers.js": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "server/auth.js": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "server/backup-api.js": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "server/backup-party.js": {
+    "max-len": {
+      "count": 6
+    }
+  },
   "server/backup.js": {
+    "max-len": {
+      "count": 24
+    },
     "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "server/character-limit.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "server/characters.js": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "server/config.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "server/data/brew-images.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "server/data/build-process.js": {
+    "max-len": {
       "count": 1
     }
   },
   "server/data/compendium.js": {
+    "max-len": {
+      "count": 24
+    },
     "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "server/data/game-tables.js": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "server/data/loader.js": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "server/data/monster-averages.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "server/data/monster-stat.js": {
+    "max-len": {
+      "count": 11
+    }
+  },
+  "server/datasvc.js": {
+    "max-len": {
+      "count": 19
+    }
+  },
+  "server/homebrew-api.js": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "server/index.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "server/initiative-api.js": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "server/initiative-state.js": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "server/initiative-view.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "server/notes.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "server/npcs.js": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "server/parties.js": {
+    "max-len": {
+      "count": 5
+    }
+  },
+  "server/roll-tables.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "server/rules-data.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "server/sidekicks.js": {
+    "max-len": {
+      "count": 5
+    }
+  },
+  "server/store.js": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "server/trash.js": {
+    "max-len": {
       "count": 1
     }
   },
   "server/treasury.js": {
+    "max-len": {
+      "count": 3
+    },
     "max-lines-per-function": {
       "count": 1
+    }
+  },
+  "server/website.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "shared/avatar.js": {
+    "max-len": {
+      "count": 8
+    }
+  },
+  "shared/character-fields.js": {
+    "max-len": {
+      "count": 8
+    }
+  },
+  "shared/character.js": {
+    "max-len": {
+      "count": 19
+    }
+  },
+  "shared/clocks.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "shared/crest.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "shared/dice.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "shared/dm-tables.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "shared/encounter-plan.js": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "shared/engine/actions.js": {
+    "max-len": {
+      "count": 11
+    }
+  },
+  "shared/engine/blocked-parts.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "shared/engine/blocklist.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "shared/engine/casting.js": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "shared/engine/class-dice.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "shared/engine/consumables.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "shared/engine/core-values.js": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "shared/engine/counters.js": {
+    "max-len": {
+      "count": 7
+    }
+  },
+  "shared/engine/curated.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "shared/engine/data-check.js": {
+    "max-len": {
+      "count": 18
+    }
+  },
+  "shared/engine/data-index.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "shared/engine/decisions.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "shared/engine/encounter.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "shared/engine/equipment.js": {
+    "max-len": {
+      "count": 4
     }
   },
   "shared/engine/evaluate.js": {
+    "max-len": {
+      "count": 105
+    },
     "max-lines-per-function": {
       "count": 1
     }
   },
+  "shared/engine/generators.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "shared/engine/item-rules.js": {
+    "max-len": {
+      "count": 25
+    }
+  },
+  "shared/engine/items.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "shared/engine/level-changes.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "shared/engine/loot-generator.js": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "shared/engine/modes.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "shared/engine/multiclass.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "shared/engine/own-defenses.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "shared/engine/own-items.js": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "shared/engine/packs.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "shared/engine/plan.js": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "shared/engine/randomize.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "shared/engine/rest.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "shared/engine/roll-mods.js": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "shared/engine/scrolls.js": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "shared/engine/skills.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "shared/engine/species.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "shared/engine/spell-effects.js": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "shared/engine/spell-list.js": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "shared/engine/text-grants.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "shared/engine/text-uses.js": {
+    "max-len": {
+      "count": 3
+    }
+  },
   "shared/foundry/export.js": {
+    "max-len": {
+      "count": 35
+    },
     "max-lines-per-function": {
       "count": 1
     }
   },
   "shared/foundry/import.js": {
+    "max-len": {
+      "count": 16
+    },
     "max-lines-per-function": {
       "count": 1
     }
   },
+  "shared/foundry/pictures.js": {
+    "max-len": {
+      "count": 22
+    }
+  },
+  "shared/foundry/text.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "shared/foundry/uses.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "shared/initiative-clash.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "shared/initiative.js": {
+    "max-len": {
+      "count": 13
+    }
+  },
+  "shared/leveling.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "shared/monster-stat.js": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "shared/npc/npc-attack.js": {
+    "max-len": {
+      "count": 3
+    }
+  },
+  "shared/npc/npc-names.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "shared/npc/npc-numbers.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "shared/npc/npc-rating.js": {
+    "max-len": {
+      "count": 8
+    }
+  },
+  "shared/npc/npc-text.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "shared/npc/npc-values.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "shared/npc/npc.js": {
+    "max-len": {
+      "count": 15
+    }
+  },
+  "shared/npc/sidekick-data.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "shared/npc/sidekick-share.js": {
+    "max-len": {
+      "count": 2
+    }
+  },
+  "shared/npc/sidekick.js": {
+    "max-len": {
+      "count": 9
+    }
+  },
+  "shared/pdf/pdf-form.js": {
+    "max-len": {
+      "count": 6
+    }
+  },
+  "shared/pdf/pdf.js": {
+    "max-len": {
+      "count": 6
+    }
+  },
   "shared/pdf/sheet-pdf.js": {
+    "max-len": {
+      "count": 13
+    },
     "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "shared/pdf/sheet-template.js": {
+    "max-len": {
+      "count": 15
+    }
+  },
+  "shared/prerequisite.js": {
+    "max-len": {
+      "count": 4
+    }
+  },
+  "shared/tags.js": {
+    "max-len": {
+      "count": 1
+    }
+  },
+  "shared/treasury.js": {
+    "max-len": {
+      "count": 6
+    }
+  },
+  "shared/util.js": {
+    "max-len": {
+      "count": 6
+    }
+  },
+  "shared/variants.js": {
+    "max-len": {
       "count": 1
     }
   }
