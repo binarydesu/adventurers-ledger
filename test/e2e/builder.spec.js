@@ -1,0 +1,503 @@
+// The builder: decisions, equipment and level-up.
+import {expect, test} from "@playwright/test";
+import {chip, flow, importCharacter, listRow, page, pickFromList, saved, selectMarked, startBuilder} from "../helpers/flows.mjs";
+
+flow();
+
+test("level-up decisions stay visible after they are made", async () => {
+	await page.goto("/#/");
+	await page.getByRole("button", {name: "New character"}).click();
+	await page.locator("button.method", {hasText: "Quick build"}).click();
+	await page.selectOption("select[aria-label='Class']", {label: "Fighter (TST)"});
+	await page.selectOption("select[aria-label='Species']", {label: "Testling (TST)"});
+	await page.selectOption("select[aria-label='Background']", {label: "Sentinel (TST)"});
+	await page.fill("#nc-name", "Leveler");
+	await page.fill("#nc-level", "3");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await expect(page.locator(".sheet-name")).toHaveText("Leveler");
+	await page.getByRole("button", {name: "Level up"}).click();
+	await expect(page.getByText("Level up to 4")).toBeVisible();
+	await expect(page.getByTestId("level-changes")).toContainText(/Hit points: \d+ → \d+/);
+	// The fighter can replace the fighting style. A replacement that is only begun holds the level back.
+	const swap = page.getByTestId("level-swap");
+	await expect(swap).toHaveCount(1);
+	await swap.getByRole("combobox").first().selectOption({index: 1});
+	await expect(page.locator(".btn-primary", {hasText: "Level up"})).toBeDisabled();
+	const style = await swap.getByRole("combobox").nth(1).locator("option").nth(1).textContent();
+	await swap.getByRole("combobox").nth(1).selectOption({index: 1});
+	// A new class names what it needs, also before it is chosen.
+	await expect(page.locator("select option", {hasText: "Wizard (TST) — INT 13"})).toHaveCount(1);
+	await page.locator(".btn-primary", {hasText: "Level up"}).click();
+	const box = page.locator(".choice").first();
+	await expect(box).toBeVisible();
+	const before = await page.locator(".choice").count();
+	await box.locator("select").first().selectOption({label: "Ability Score Improvement (TST)"});
+	// The box stays (it is no longer marked as open), and the feat's own decision is added.
+	await expect(page.locator(".choice").first()).toBeVisible();
+	await expect(page.locator(".choice").first().locator("select").first()).toHaveValue(/ability score improvement/i);
+	expect(await page.locator(".choice").count()).toBeGreaterThanOrEqual(before);
+	await page.getByRole("button", {name: "Done"}).click();
+	await page.getByRole("tab", {name: "Features"}).click();
+	await expect(page.locator("details.feature .name", {hasText: style.replace(/ \(.*/, "")}).first()).toBeVisible();
+});
+
+test("level-up: the decisions of the new level stand apart from the older open ones", async () => {
+	await page.goto("/#/");
+	// A fighter of level 3 with nothing chosen, so that several decisions are open already.
+	const id = await page.evaluate(async () => {
+		const data = {name: "Late Chooser", ruleset: "2024", abilities: {method: "manual", base: {str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10}}, levels: [1, 2, 3].map(() => ({class: "fighter|tst", hp: null}))};
+		const res = await fetch("/api/characters", {method: "POST", headers: {"Content-Type": "application/json", "X-Requested-With": "ledger"}, body: JSON.stringify({data, summary: {}})});
+		return (await res.json()).character.id;
+	});
+	await page.goto(`/#/c/${id}/levelup`);
+	await page.locator(".btn-primary", {hasText: "Level up"}).click();
+	const fresh = page.getByTestId("levelup-new");
+	const older = page.getByTestId("levelup-older");
+	// Level 4 brings the Ability Score Improvement. The older decisions wait in a closed part below it.
+	await expect(fresh.locator(".choice").first().locator("select").first()).toBeVisible();
+	const newCount = await fresh.locator(".choice").count();
+	await expect(older.locator("summary")).toContainText(/^Still open from before \(\d+\)$/);
+	await expect(older).not.toHaveAttribute("open", /.*/);
+	await expect(older.locator(".choice").first()).toBeHidden();
+	await older.locator("summary").click();
+	await expect(older.locator(".choice").first()).toBeVisible();
+	await expect(older).toContainText("Skills");
+	await expect(fresh).not.toContainText("Fighter 1");
+	// A choice made here brings its own decision into the same part, and a reload keeps the two parts.
+	await fresh.locator(".choice").first().locator("select").first().selectOption({label: "Ability Score Improvement (TST)"});
+	await expect.poll(() => fresh.locator(".choice").count()).toBeGreaterThanOrEqual(newCount);
+	await saved();
+	await page.reload();
+	await expect(fresh.locator(".choice").first()).toBeVisible();
+	await expect(older.locator("summary")).toBeVisible();
+	await page.screenshot({path: "test-results/levelup-split.png", fullPage: true});
+	await page.getByRole("button", {name: "Done"}).click();
+	await page.evaluate(async c => fetch(`/api/characters/${c}`, {method: "DELETE", headers: {"X-Requested-With": "ledger"}}), id);
+	await page.goto("/#/");
+});
+
+test("abilities: own roll formula, and the class suggestion closes the step", async () => {
+	await page.goto("/#/new");
+	await page.fill("#nc-name", "Roller");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await listRow("Fighter").click();
+	await selectMarked();
+	await page.locator(".steps a", {hasText: "Ability Scores"}).click();
+	await page.getByRole("button", {name: "Roll dice"}).click();
+	await expect(page.locator(".steps a", {hasText: "Ability Scores"}).locator(".badge-open")).toBeVisible();
+	await page.getByLabel("Dice per score").fill("2d6+6");
+	// The field and its button are on one line.
+	const middle = async locator => {
+		const box = await locator.boundingBox();
+		return box.y + box.height / 2;
+	};
+	expect(Math.abs(await middle(page.getByLabel("Dice per score")) - await middle(page.getByRole("button", {name: "Roll all six"})))).toBeLessThan(1);
+	await page.getByRole("button", {name: "Suggested for Fighter"}).click();
+	await expect(page.locator(".steps a", {hasText: "Ability Scores"}).locator(".badge-done")).toBeVisible();
+	for (const v of await page.locator(".ability-grid select").evaluateAll(els => els.map(e => Number(e.value)))) {
+		expect(v).toBeGreaterThanOrEqual(8);
+		expect(v).toBeLessThanOrEqual(18);
+	}
+	// The navigation bar stays at the bottom of the window.
+	await expect(page.locator(".action-bar")).toBeInViewport();
+	await expect(page.locator(".action-bar")).toContainText("Step");
+});
+
+test("background: the custom background comes first", async () => {
+	await startBuilder("Backgrounds");
+	await page.locator(".steps a", {hasText: "Background"}).click();
+	await expect(page.locator(".ld__row").first()).toContainText("Custom Background");
+	await page.locator(".ld__row").first().click();
+	await selectMarked();
+	await expect(page.getByLabel("Name of your background")).toBeVisible();
+	await page.getByLabel("Name of your background").fill("Monster Hunter");
+	await expect(page.locator(".builder > .preview")).toContainText("Monster Hunter");
+});
+
+test("builder: a chosen tool shows what it does, with a button for the full entry", async () => {
+	await startBuilder("Tooler");
+	await pickFromList("Fighter");
+	await page.locator(".steps a", {hasText: "Background"}).click();
+	await pickFromList("Sentinel");
+	// The way to increase the ability scores and the abilities share one box.
+	const box = page.locator("[data-choice^='bg:ability']");
+	await expect(box).toHaveCount(1);
+	await chip(box, "+2/+1").click();
+	await expect(box).toHaveCount(1);
+	await expect(box.locator("select")).toHaveCount(2);
+	await chip(box, "+1/+1/+1").click();
+	await expect(box).toContainText("+1 Strength, +1 Constitution, +1 Wisdom");
+	await expect(box.locator("select")).toHaveCount(0);
+	await expect(box.getByText("Open", {exact: true})).toHaveCount(0);
+	const tool = page.locator(".choice[data-choice='bg:tool:0']");
+	await expect(tool).toBeVisible();
+	await chip(tool, "Test Dice Set").click();
+	await expect(tool.locator(".choice__options")).toContainText("dice for games of chance");
+	await tool.getByRole("button", {name: "Details: Test Dice Set"}).click();
+	await expect(page.getByRole("dialog")).toContainText("dice for games of chance");
+	await page.keyboard.press("Escape");
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("languages: those of a homebrew world have a part of their own", async () => {
+	await page.route("**/api/data/compendium", async route => {
+		const response = await route.fetch();
+		const bundle = await response.json();
+		bundle.sources.push({id: "MOSSBOOK", name: "Book of Moss", group: "homebrew", edition: "2024"});
+		bundle.sources.push({id: "SKYBOOK", name: "Book of Sky", group: "core", edition: "2024"});
+		bundle.language.push({name: "Moss Speech", source: "MOSSBOOK", type: "standard"}, {name: "Sky Sign", source: "SKYBOOK", type: "standard"});
+		await route.fulfill({response, json: bundle});
+	});
+	await page.goto("/#/new");
+	await page.reload();
+	await startBuilder("Linguist");
+	await page.locator(".steps a", {hasText: "Background"}).click();
+	await pickFromList("Sentinel");
+	const box = page.locator("[data-choice='origin:languages']");
+	await expect(chip(box.getByRole("group", {name: "Standard languages"}), "Elvish")).toBeVisible();
+	await expect(box.getByRole("button", {name: "Common", exact: false}).first()).toBeDisabled();
+	await expect(box).toContainText("Your character already has: Common (every character)");
+	const homebrew = box.getByRole("group", {name: "Homebrew languages"});
+	await expect(box.locator(".choice__group", {hasText: "Homebrew languages"}).locator(".src-badge")).toHaveAttribute("title", "Book of Moss");
+	await expect(homebrew.getByRole("button")).toHaveText(["Moss Speech"]);
+	// The part names the book of most of its languages, and only the language of another book names its own.
+	const standard = box.getByRole("group", {name: "Standard languages"});
+	await expect(box.locator(".choice__group", {hasText: "Standard languages"}).locator(".src-badge")).toHaveCount(1);
+	await expect(standard.locator(".src-badge")).toHaveCount(1);
+	await expect(chip(standard, "Sky Sign").locator(".src-badge")).toHaveAttribute("title", "Book of Sky");
+	await chip(homebrew, "Moss Speech").click();
+	await expect(chip(box, "Moss Speech")).toHaveAttribute("aria-pressed", "true");
+	await page.unroute("**/api/data/compendium");
+	await page.reload();
+});
+
+test("builder details: the name field keeps the focus while the player types", async () => {
+	await page.goto("/#/new");
+	await page.fill("#nc-name", "Typist");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await listRow("Wizard").click();
+	await selectMarked();
+	await page.locator(".steps a", {hasText: "Details"}).click();
+	const name = page.locator("#d-name");
+	await name.fill("");
+	const text = "Aethelstan Ironwood the Third";
+	await name.pressSequentially(text, {delay: 0});
+	await expect(name).toHaveValue(text);
+	await expect(name).toBeFocused();
+	// The same holds for the other text fields of the step.
+	const age = page.locator("#d-age");
+	await age.pressSequentially("1234567890", {delay: 0});
+	await expect(age).toHaveValue("1234567890");
+	await expect(age).toBeFocused();
+});
+
+test("guided builder shows steps and open decisions", async () => {
+	await page.goto("/#/new");
+	await page.fill("#nc-name", "Guided");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await expect(page.locator(".steps")).toBeVisible();
+	// "Next" does not drop a class that is only highlighted.
+	const next = page.locator(".action-bar").getByRole("button", {name: /Next/});
+	await listRow("Wizard").click();
+	// The bar says at once that a click in the list only shows the class, and it has the button to select it.
+	await expect(page.getByTestId("not-selected")).toHaveText("Wizard is not selected yet.Compare");
+	await expect(page.locator(".btn-open")).toHaveCount(0);
+	// "Select" has the place of "Next". A double click selects, and does not go on.
+	const select = page.locator(".action-bar").getByRole("button", {name: "Select Wizard"});
+	await expect(next).toHaveCount(0);
+	await select.dblclick();
+	await expect(page.locator(".builder > .preview")).toContainText("Wizard 1");
+	await expect(page.getByTestId("not-selected")).toHaveCount(0);
+	await expect(next).toBeVisible();
+	await expect(page.locator(".action-bar__hint")).toHaveCount(0);
+	// With a selected class, "Keep" closes the list, and "Next" is there again.
+	await page.getByRole("button", {name: "Change", exact: true}).click();
+	await listRow("Brawler").click();
+	await expect(next).toHaveCount(0);
+	await page.locator(".action-bar").getByRole("button", {name: "Keep Wizard"}).click();
+	await expect(page.locator(".chosen-summary")).toContainText("Wizard");
+	await expect(next).toBeVisible();
+	await expect(page.locator(".builder > .preview")).toContainText("Wizard 1");
+	await expect(page).toHaveURL(/build\/class/);
+	// The skills of the class are still open, so "Next" shows them first.
+	await next.click();
+	await expect(page.locator(".action-bar__hint")).toContainText("Decisions are still open");
+	await page.locator(".steps a", {hasText: "Review"}).click();
+	await expect(page.getByText(/decisions are still open/)).toBeVisible();
+	await expect(page.locator(".checklist")).toContainText("Equipment: the starting equipment is not added");
+	await expect(page.getByRole("button", {name: "Open character sheet"})).toHaveCount(1);
+	await page.getByRole("button", {name: /Fill all open decisions randomly/}).click();
+	await expect(page.getByText("Everything is decided")).toBeVisible({timeout: 10_000});
+	await expect(page.locator(".steps .badge-open")).toHaveCount(0);
+	// The random equipment is starting equipment: the step offers to replace it, not to add more.
+	await page.locator(".steps a", {hasText: "Equipment"}).click();
+	await expect(page.getByTestId("equipment-count")).not.toHaveText("0 items");
+	await expect(page.getByRole("button", {name: "Replace starting equipment"})).toBeVisible();
+	// After a change on an earlier step, "Finish" opens the sheet without a walk through the other steps.
+	await page.locator(".steps a", {hasText: "Class"}).click();
+	await page.locator(".action-bar").getByRole("button", {name: "Finish", exact: true}).click();
+	await expect(page).toHaveURL(/\/sheet$/);
+});
+
+test("builder: \"Finish\" shows the open decisions on the review step", async () => {
+	await page.goto("/#/new");
+	await page.fill("#nc-name", "Finisher");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await page.locator(".action-bar").getByRole("button", {name: "Finish", exact: true}).click();
+	await expect(page).toHaveURL(/build\/review$/);
+	await expect(page.getByText(/decisions are still open/)).toBeVisible();
+	await expect(page.locator(".action-bar").getByRole("button", {name: "Finish", exact: true})).toHaveCount(0);
+});
+
+test("builder: after a pick the list folds away, and open decisions are easy to find", async () => {
+	await page.goto("/#/new");
+	await page.fill("#nc-name", "Pathfinder");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await listRow("Fighter").click();
+	await selectMarked();
+	await expect(page.locator(".chosen-summary")).toContainText("Fighter");
+	await expect(page.locator(".ld")).toHaveCount(0);
+	await expect(page.locator(".choice.missing").first()).toContainText("Open");
+	// The bottom bar shows the open decisions; "Next" shows them first, a second click goes on.
+	await expect(page.locator(".action-bar .btn-open")).toContainText("to do");
+	await page.locator(".action-bar").getByRole("button", {name: /Next/}).click();
+	await expect(page.locator(".action-bar__hint")).toBeVisible();
+	await expect(page).toHaveURL(/build\/class/);
+	await page.locator(".action-bar").getByRole("button", {name: /Next/}).click();
+	await expect(page).toHaveURL(/build\/background/);
+	// "Change" opens the list again, with keyboard support; "Keep" folds it away.
+	await page.locator(".steps a", {hasText: "Class"}).click();
+	await page.getByRole("button", {name: "Change"}).click();
+	const list = page.getByRole("listbox", {name: "Class"});
+	await list.focus();
+	await page.keyboard.press("End");
+	await expect(list.locator("[role=option]").last()).toHaveAttribute("aria-selected", "true");
+	await page.getByRole("button", {name: "Keep Fighter"}).first().click();
+	await expect(page.locator(".chosen-summary")).toBeVisible();
+});
+
+test("builder: the start level adds all levels at once, and their decisions open", async () => {
+	await startBuilder("High Start");
+	await pickFromList("Fighter");
+	const level = page.getByLabel("Level of the character");
+	await expect(level).toHaveValue("1");
+	await expect(page.locator(".choice[data-choice='L4:asi']")).toHaveCount(0);
+	await level.selectOption("5");
+	await expect(page.locator(".builder__levels")).toContainText("Fighter 5");
+	await expect(page.locator(".choice[data-choice='L4:asi']")).toBeVisible();
+	await expect(page.getByRole("button", {name: "Remove last level"})).toHaveCount(0);
+	await level.selectOption("3");
+	await expect(page.locator(".choice[data-choice='L4:asi']")).toHaveCount(0);
+	// The level is saved with the character.
+	await saved();
+	await page.reload();
+	await expect(page.getByLabel("Level of the character")).toHaveValue("3");
+});
+
+const skillChoice = () => page.locator(".choice[data-choice='L1:class:skill:0']");
+
+test("builder: a class change deletes the answers of the old class", async () => {
+	await startBuilder("Switcher");
+	await pickFromList("Fighter");
+	// Both class skill lists offer History and Insight, so an old Answer would match the new list by accident.
+	for (const skill of ["History", "Insight"]) await chip(skillChoice(), skill).click();
+	await expect(chip(skillChoice(), "History")).toHaveAttribute("aria-pressed", "true");
+	await expect(chip(skillChoice(), "Insight")).toHaveAttribute("aria-pressed", "true");
+	await expect(skillChoice()).not.toHaveClass(/missing/);
+	await pickFromList("Wizard", {change: true});
+	await expect(page.locator(".builder > .preview")).toContainText("Wizard 1");
+	await expect(skillChoice()).toHaveClass(/missing/);
+	for (const skill of ["History", "Insight"]) await expect(chip(skillChoice(), skill)).toHaveAttribute("aria-pressed", "false");
+	// The old Answers do not come back when the player returns to the first class.
+	await pickFromList("Fighter", {change: true});
+	await expect(skillChoice()).toHaveClass(/missing/);
+	await expect(chip(skillChoice(), "History")).toHaveAttribute("aria-pressed", "false");
+});
+
+test("builder: the dice button fills one decision and rolls it again", async () => {
+	await startBuilder("Dicer");
+	await pickFromList("Wizard");
+	const dice = () => skillChoice().getByRole("button", {name: /Random/});
+	await expect(skillChoice()).toHaveClass(/missing/);
+	await dice().click();
+	await expect(skillChoice()).not.toHaveClass(/missing/);
+	const pressed = () => skillChoice().locator("button.chip[aria-pressed=true]");
+	await expect(pressed()).toHaveCount(2);
+	// Each roll replaces the Answer and keeps the Decision complete.
+	const seen = new Set();
+	for (let i = 0; i < 6; ++i) {
+		await dice().click();
+		await expect(pressed()).toHaveCount(2);
+		seen.add((await pressed().allTextContents()).sort().join("+"));
+	}
+	expect(seen.size).toBeGreaterThan(1);
+	await expect(skillChoice()).not.toHaveClass(/missing/);
+});
+
+test("builder: a pool fills with the dice button, loses a pick on a click, and is empty after a class round trip", async () => {
+	await startBuilder("Pooler");
+	await pickFromList("Fighter");
+	await page.locator(".steps a", {hasText: "Spells"}).click();
+	const mastery = () => page.locator(".choice", {has: page.locator(".choice__label", {hasText: "Weapon Mastery"})});
+	const count = async () => {
+		const [n, limit] = (await mastery().locator(".pill").textContent()).split("/").map(s => Number(s.trim()));
+		return {n, limit};
+	};
+	await expect(mastery()).toHaveClass(/missing/);
+	await mastery().getByRole("button", {name: /Random/}).click();
+	await expect(mastery()).not.toHaveClass(/missing/);
+	const full = await count();
+	expect(full.limit).toBeGreaterThan(0);
+	expect(full.n).toBe(full.limit);
+	// A click on a chosen weapon removes it, and the pool is open again.
+	await mastery().locator(".chips--reserved .chip.on").first().click();
+	await expect(mastery()).toHaveClass(/missing/);
+	expect((await count()).n).toBe(full.limit - 1);
+	await mastery().getByRole("button", {name: /Random/}).click();
+	await expect(mastery()).not.toHaveClass(/missing/);
+	// The Wizard has no weapon mastery. Back to the Fighter, the pool starts empty.
+	await page.locator(".steps a", {hasText: "Class"}).click();
+	await pickFromList("Wizard", {change: true});
+	await page.locator(".steps a", {hasText: "Spells"}).click();
+	await expect(mastery()).toHaveCount(0);
+	await page.locator(".steps a", {hasText: "Class"}).click();
+	await pickFromList("Fighter", {change: true});
+	await page.locator(".steps a", {hasText: "Spells"}).click();
+	await expect(mastery()).toHaveClass(/missing/);
+	expect((await count()).n).toBe(0);
+});
+
+test("builder: a background change deletes the answers of the old background", async () => {
+	await startBuilder("Backgrounder");
+	await pickFromList("Fighter");
+	await page.locator(".steps a", {hasText: "Background"}).click();
+	await pickFromList("Sentinel");
+	await expect(page.locator(".choice.missing").first()).toBeVisible();
+	// Decide everything at once, then come back to the background step.
+	await page.locator(".steps a", {hasText: "Review"}).click();
+	await page.getByRole("button", {name: /Fill all open decisions randomly/}).click();
+	await expect(page.getByText("Everything is decided")).toBeVisible({timeout: 10_000});
+	await page.locator(".steps a", {hasText: "Background"}).click();
+	await expect(page.locator(".choice").first()).toBeVisible();
+	await expect(page.locator(".choice.missing")).toHaveCount(0);
+	await pickFromList("Custom Background", {change: true});
+	await pickFromList("Sentinel", {change: true});
+	await expect(page.locator(".choice.missing").first()).toBeVisible();
+});
+
+test("equipment: an item group (arcane focus) lets the player pick the item", async () => {
+	await page.goto("/#/new");
+	await page.fill("#nc-name", "Focus Test");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await listRow("Wizard").click();
+	await selectMarked();
+	await page.locator(".steps a", {hasText: "Equipment"}).click();
+	await expect(page.getByText("No equipment yet")).toBeVisible();
+	await page.getByLabel("Arcane Focus").selectOption({label: "Test Wand"});
+	// The button has the place of "Next" until the equipment is there. A double click does not go on.
+	const bar = page.locator(".action-bar");
+	await expect(bar.getByRole("button", {name: /Next/})).toHaveCount(0);
+	const box = await bar.getByRole("button", {name: "Add starting equipment"}).boundingBox();
+	const spot = [box.x + 40, box.y + box.height / 2];
+	await page.mouse.click(...spot);
+	await expect(page.getByText("No equipment yet")).toHaveCount(0);
+	// The bar is narrower now, so another button can be at this place. The bar changes a moment after the page.
+	await expect.poll(() => page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest("button")?.textContent, spot)).toBe("Finish");
+	await page.mouse.down({clickCount: 2});
+	await page.mouse.up({clickCount: 2});
+	await page.waitForTimeout(100); // time for a step that must not come
+	await expect(page).toHaveURL(/build\/equipment/);
+	await expect(bar.getByRole("button", {name: /Next/})).toBeVisible();
+	await page.goto(page.url().replace(/\/build.*$/, "/sheet"));
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	await expect(page.locator("table", {has: page.locator("th", {hasText: "Qty"})})).toContainText("Test Wand");
+});
+
+test("equipment: an item that the player did not name shows its field first", async () => {
+	await page.goto("/#/new");
+	await page.fill("#nc-name", "Unarmed");
+	await page.selectOption("#nc-rules", "2014");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await listRow("Barbarian").click();
+	await selectMarked();
+	await page.locator(".steps a", {hasText: "Equipment"}).click();
+	const bar = page.locator(".action-bar");
+	const add = bar.getByRole("button", {name: "Add starting equipment"});
+	const count = page.getByTestId("equipment-count");
+	await page.locator(".builder__main").getByRole("button", {name: "Option b"}).click();
+	const field = page.locator(".builder__main li select");
+	// Also a double click only shows the field.
+	await add.dblclick();
+	await expect(bar).toContainText("One item is not chosen yet.");
+	await expect(page.locator(".builder__main li.flash select")).toBeVisible();
+	await expect(count).toHaveText("0 items");
+	await field.selectOption({label: "Old Club"});
+	await expect(bar).not.toContainText("One item is not chosen yet.");
+	await add.click();
+	await expect(count).toHaveText("2 items");
+});
+
+test("builder: the starting equipment replaces itself, and the shop follows it", async () => {
+	await startBuilder("Gearhead");
+	await pickFromList("Fighter");
+	await page.locator(".steps a", {hasText: "Equipment"}).click();
+	await page.getByRole("button", {name: "Add starting equipment"}).click();
+	const count = page.getByTestId("equipment-count");
+	await expect(count).not.toHaveText("0 items");
+	const first = await count.textContent();
+	await page.getByRole("button", {name: "Replace starting equipment"}).click();
+	await expect(count).toHaveText(first);
+	await page.getByRole("button", {name: "Open the shop"}).click();
+	await expect(page.locator(".shop .flist__table tbody tr").first()).toBeVisible();
+	// The builder has no money panel, so the shop brings its own coin fields.
+	await expect(page.locator(".shop").getByLabel("Coins: GP")).toBeVisible();
+});
+
+test("builder: a species from a list of traits, and options from the game master", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const trait = (name, text) => ({name, source: "KinBook", featureType: ["KIN"], entries: [text]});
+	const optionalfeature = [
+		trait("Quiet Feet", "You have proficiency in the Stealth skill."), trait("Stone Hide", "When you are not wearing armor, your AC is equal to 15 + your Dexterity modifier."), trait("Far Step", "Your Speed increases by 10 feet."),
+		{name: "Ash Crown", source: "KinBook", featureType: ["ASH"], entries: ["You have resistance to fire damage."]},
+	];
+	const race = [{name: "Mirefolk", source: "KinBook", edition: "one", size: ["M"], speed: 30, entries: [
+		{type: "inset", name: "Usual Mirefolk Traits", entries: [{type: "list", items: ["{@optfeature Quiet Feet|KinBook}", "{@optfeature Far Step|KinBook}"]}]},
+		{type: "entries", name: "Trait Selection", entries: ["You can swap them for {@filter any of the traits|optionalfeatures|source=KinBook|feature type=KIN}, building your character around any two traits."]},
+	]}];
+	const json = JSON.stringify({_meta: {sources: [{json: "KinBook", abbreviation: "KIN", full: "Kin Book"}], edition: "one", optionalFeatureTypes: {KIN: "Kin Trait", ASH: "Ash Boon"}}, race, optionalfeature});
+	const res = await page.request.post("/api/homebrew", {headers, data: {json, name: "Kin Book"}});
+	expect(res.status()).toBe(201);
+	const {id} = (await res.json()).homebrew;
+	try {
+		await expect.poll(async () => (await page.request.get(`/api/homebrew/${id}/findings`)).status()).toBe(200);
+		await page.goto("/#/");
+		await page.reload();
+		await importCharacter({schema: 1, name: "Moss Kin", ruleset: "2024", species: {key: "mirefolk|kinbook"}, background: {key: "sentinel|tst"}, levels: [{class: "fighter|tst", hp: 10}]});
+		const sheet = page.url();
+		await page.goto(sheet.replace(/\/sheet.*$/, "/build/species"));
+		const traits = page.locator(".choice[data-choice='species:traits']");
+		await expect(traits).toContainText("0 / 2");
+		await traits.getByRole("button", {name: "Take the usual traits"}).click();
+		await expect(traits).toContainText("2 / 2");
+		await expect(page.locator(".builder")).toContainText("40 ft.");
+		await chip(traits, "Far Step ✕").click();
+		await expect(traits.getByRole("button", {name: "Take the usual traits"})).toBeVisible();
+		await chip(traits, "Stone Hide").click();
+		await expect(traits).toContainText("2 / 2");
+
+		await page.goto(sheet.replace(/\/sheet.*$/, "/build/spells"));
+		const extras = page.getByTestId("extras");
+		await extras.getByRole("button", {name: "Add: Boons, transformations and other options"}).click();
+		await chip(extras, "Ash Crown").click();
+		await expect(chip(extras, "Ash Crown ✕")).toBeVisible();
+		await saved();
+
+		await page.goto(sheet);
+		await page.reload();
+		await page.getByRole("tab", {name: "Features"}).click();
+		for (const name of ["Quiet Feet", "Stone Hide", "Ash Crown"]) await expect(page.getByText(name, {exact: true}).first()).toBeVisible();
+		await expect(page.getByText("Usual Mirefolk Traits")).toHaveCount(0);
+	} finally {
+		await page.request.delete(`/api/homebrew/${id}`, {headers});
+	}
+});

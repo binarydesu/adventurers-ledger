@@ -288,7 +288,7 @@ The clocks of a party are the smallest complete example. Copy their form:
 | Direct connection | `client/src/backend/static/answers.js` | Without an entry, the field never gets to a player at a table |
 | Page | `client/src/components/party/Clocks.jsx` | Form, list and buttons |
 | Texts | `client/src/i18n/en.js` | `clocks.…` |
-| Tests | `test/server/notes.test.js`, `test/unit/static-table.test.js`, `test/e2e/flows.spec.js` | The API, the direct connection, the page |
+| Tests | `test/server/notes.test.js`, `test/unit/static-table.test.js`, `test/e2e/party.spec.js` | The API, the direct connection, the page |
 
 Two rules for each route:
 
@@ -371,10 +371,23 @@ function is not possible in all editions, use the switches in `client/src/lib/ed
 | A route | `node --test test/server/*.test.js` |
 | A page | `npm run build:static && npm run test:static`, and `npm run build && npm run test:e2e` |
 | Something in `client/src/backend/static` | `npm run build:static && npm run test:static`, and `npm run build:hosted && npm run test:hosted` |
+| One subject of the server edition | `npm run build && npm run test:e2e -- inventory` |
 | One browser test of a party | `npm run test:static -- table.spec.js` |
 | The engine or the data build, with a 5etools copy | `FIVETOOLS_DIR=/path/to/5etools npm run test:realdata` |
 
 The browser tests use the finished build. If you forget the build, you test the old code.
+
+`test/e2e` has one file for each subject, for example `inventory.spec.js` or `npcs.spec.js`. Each file starts a server of
+its own with empty storage, so three files run at the same time. Run one file, or one test by a part of its name:
+
+```sh
+npm run test:e2e -- inventory
+npm run test:e2e -- -g "a pointer drag"
+```
+
+`flow()` at the top of a file makes what its tests need: the account, the character "Ser Test" and the party "Friday
+Group". Its description and the helpers are in `test/helpers/flows.mjs`. A new test must also pass when it runs alone. If
+tests build on each other, put them into one `test.describe` with the mode "serial", and run the whole group.
 
 The tests in one file of `test/static` build on each other: each test uses what the tests before it made. Run the whole
 file:

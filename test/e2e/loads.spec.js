@@ -1,16 +1,16 @@
-// What the pages do when an answer of the server is late, is missing or is an error. It runs after flows.spec.js on the
-// same server, and it also runs alone.
+// What the pages do when an answer of the server is late, is missing or is an error.
 import {test, expect} from "@playwright/test";
 import {newCharacter} from "../../shared/character.js";
+import {ACCOUNT, HEADERS, useServer} from "../helpers/server.mjs";
 
-const headers = {"X-Requested-With": "ledger"};
-const account = {username: "gamemaster", password: "correct horse battery staple"};
+useServer();
+
 const levels = n => Array.from({length: n}, () => ({class: "fighter|tst", hp: null}));
 
 let page;
 /** A request to the API, as the user of the page `p`. */
 const api = async (method, url, data, p = page) => {
-	const res = await p.request.fetch(url, {method, headers, data});
+	const res = await p.request.fetch(url, {method, headers: HEADERS, data});
 	expect(res.ok(), `${method} ${url}: ${res.status()}`).toBe(true);
 	return res.json();
 };
@@ -32,7 +32,7 @@ const failing = async (...paths) => {
 test.beforeAll(async ({browser}) => {
 	page = await browser.newPage();
 	const {needsSetup} = await (await page.request.get("/api/session")).json();
-	expect((await page.request.post(needsSetup ? "/api/setup" : "/api/login", {headers, data: account})).ok()).toBe(true);
+	expect((await page.request.post(needsSetup ? "/api/setup" : "/api/login", {headers: HEADERS, data: ACCOUNT})).ok()).toBe(true);
 	await expect.poll(async () => (await api("GET", "/api/session")).data).toBe("ready");
 });
 
@@ -197,7 +197,7 @@ test("the page takes the new rules data when a slow build is ready", async () =>
 test("a person who only reads a sheet has no tab without content", async ({browser}) => {
 	const {tempPassword} = await api("POST", "/api/admin/users", {username: "reader"});
 	const other = await browser.newPage();
-	for (const [url, data] of [["/api/login", {username: "reader", password: tempPassword}], ["/api/account/password", {current: tempPassword, next: "reader has a password"}]]) expect((await other.request.post(url, {headers, data})).ok()).toBe(true);
+	for (const [url, data] of [["/api/login", {username: "reader", password: tempPassword}], ["/api/account/password", {current: tempPassword, next: "reader has a password"}]]) expect((await other.request.post(url, {headers: HEADERS, data})).ok()).toBe(true);
 	const party = await newParty("Reading Party");
 	const char = await newChar("Not Mine");
 	await api("POST", "/api/parties/join", {code: party.inviteCode, characterId: char.id});

@@ -1,0 +1,296 @@
+// The box "Actions" of the sheet.
+import {newCharacter} from "../../shared/character.js";
+import {expect, test} from "@playwright/test";
+import {chip, flow, importCharacter, noSideScrollNow, page, priestCharacter, saved, spellRows} from "../helpers/flows.mjs";
+
+flow();
+
+test("actions: the main tab lists what the features give, and the player hides rows and adds them by hand", async () => {
+	await importCharacter({
+		...newCharacter({ruleset: "2024", name: "Quick Hands"}),
+		abilities: {method: "manual", base: {str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10}},
+		levels: [{class: "fighter|tst", hp: null}, {class: "fighter|tst", hp: null}],
+	});
+	await page.setViewportSize({width: 1280, height: 900});
+	await page.getByRole("tab", {name: "Main"}).click();
+	const box = page.locator(".actions-panel");
+	const groups = box.locator(".action-cols__group .grow");
+	const rows = box.locator(".action-cols__row");
+	const parts = box.locator(".action-cols__part");
+	// Standard actions give the groups "Action" and "Reaction", also without a row of a feature.
+	await expect(groups).toHaveText(["Action", "Bonus Action", "Reaction"]);
+	await expect(rows).toHaveCount(2);
+	const wind = rows.filter({hasText: "Second Wind"});
+	await expect(wind).toContainText("Fighter 1");
+
+	// The weapons stand in the same box. A character without spells has no part for them, and no spell slots.
+	await expect(parts).toHaveText(["Weapons", "Features"]);
+	await expect(rows.first()).toContainText("Unarmed Strike");
+	await expect(rows.first().locator(".action-cols__hit")).toHaveText("+5");
+	await expect(rows.first().locator(".action-cols__range")).toHaveText("5 ft.");
+	await expect(box.locator(".action-cols__group").first()).toContainText("Attacks per Attack action: 1");
+	await expect(box.getByTestId("slot-line")).toHaveCount(0);
+	await expect(page.getByRole("heading", {name: "Attacks", exact: true})).toHaveCount(0);
+
+	// The row has the counter of its own uses.
+	await expect(wind.getByRole("group", {name: "Uses of Second Wind"}).locator(".pip")).toHaveCount(2);
+
+	await wind.locator(".attack-name").click();
+	const dialog = page.getByRole("dialog");
+	await expect(dialog).toContainText("As a Bonus Action, you catch your breath.");
+	await dialog.locator(".modal__close").click();
+
+	const picker = page.getByRole("dialog", {name: "Choose actions"});
+	const check = name => picker.getByRole("checkbox", {name: new RegExp(`^${name}`)});
+	const more = part => box.locator(`[data-more="${part}"]`);
+	await expect(more("features")).toHaveCount(0);
+	await box.getByRole("button", {name: "Choose actions"}).click();
+	await check("Second Wind").uncheck();
+	await expect(rows).toHaveCount(1);
+	// A weapon can go too.
+	await check("Unarmed Strike").uncheck();
+	await expect(rows).toHaveCount(0);
+	// Both are small buttons now, each in its group. A part without a row has its name and its buttons in one line.
+	await expect(more("weapons")).toHaveText(/^\s*Weapons:\s*Unarmed Strike$/);
+	await expect(more("features")).toHaveText(/^\s*Features:\s*Second Wind 2\/2$/);
+	await expect(box.locator(".action-cols__type--bonus")).toContainText("Second Wind");
+	// A feature whose text names no action, found with the search.
+	await picker.getByRole("searchbox").fill("surge");
+	await expect(picker.getByRole("checkbox")).toHaveCount(1);
+	await picker.getByLabel("Group for Action Surge").selectOption({label: "Other"});
+	await check("Action Surge").check();
+	await picker.getByRole("button", {name: "Done"}).click();
+	await expect(groups).toHaveText(["Action", "Bonus Action", "Reaction", "Other"]);
+
+	// The server keeps both changes.
+	await saved();
+	await page.reload();
+	await expect(groups).toHaveText(["Action", "Bonus Action", "Reaction", "Other"]);
+	await expect(rows.first()).toContainText("Action Surge");
+	await expect(more("features")).toHaveText(/Second Wind/);
+	await box.getByRole("button", {name: "Choose actions"}).click();
+	await picker.getByRole("button", {name: "Under \"More\" (2)"}).click();
+	await expect(picker.getByRole("checkbox")).toHaveCount(2);
+	await check("Second Wind").check();
+	await expect(more("features")).toHaveCount(0);
+	// The line stays in view, so a wrong click can go back.
+	await expect(check("Second Wind")).toBeChecked();
+	await check("Unarmed Strike").check();
+	await expect(more("weapons")).toHaveCount(0);
+	await picker.getByRole("button", {name: "All", exact: true}).click();
+	await check("Action Surge").uncheck();
+	await picker.getByRole("button", {name: "Done"}).click();
+	await expect(groups).toHaveText(["Action", "Bonus Action", "Reaction"]);
+
+	// On a phone, the values stand below the name, and nothing scrolls sideways.
+	for (const width of [390, 320]) {
+		await page.setViewportSize({width, height: 844});
+		await noSideScrollNow();
+	}
+	const top = locator => locator.evaluate(el => el.getBoundingClientRect().top);
+	expect(await top(rows.first().locator("td").nth(1))).toBeGreaterThan(await top(rows.first().locator("td").nth(0)) + 5);
+	await page.setViewportSize({width: 1280, height: 720});
+});
+
+test("actions: the switches for this turn clear with the button and with the own turn of a fight", async ({browser}) => {
+	const call = (p, url, body, method = "POST") => p.evaluate(async ([u, b, m]) => (await fetch(u, {method: m, headers: {"Content-Type": "application/json", "X-Requested-With": "ledger"}, body: b && JSON.stringify(b)})).json(), [url, body, method]);
+	const {party} = await call(page, "/api/parties", {name: "Turn takers", ruleset: "2024"});
+	const {tempPassword} = await call(page, "/api/admin/users", {username: "turntaker"});
+	const context = await browser.newContext();
+	const p = await context.newPage();
+	await p.goto("/#/");
+	await call(p, "/api/login", {username: "turntaker", password: tempPassword});
+	await call(p, "/api/account/password", {current: tempPassword, next: "turntaker has a long passphrase"});
+	const {character} = await call(p, "/api/characters", {data: {...newCharacter({ruleset: "2024", name: "Tess Turn"}), species: {key: "forkling; ember legacy|tst"}, levels: [1, 2].map(() => ({class: "fighter|tst", hp: null}))}});
+	await p.goto(`/#/c/${character.id}/sheet`);
+	await p.reload();
+
+	// Without a party: the mouse and the keyboard set them, they stay after a reload, and only the button clears them.
+	const box = p.locator(".actions-panel");
+	const set = box.getByRole("group", {name: "Used this turn"});
+	const used = async () => (await set.getByRole("button", {pressed: true}).allTextContents()).map(text => text.trim());
+	await expect(set.getByRole("button")).toHaveText(["Action", "Bonus Action", "Reaction"]);
+	await set.getByRole("button", {name: "Action", exact: true}).click();
+	await set.getByRole("button", {name: "Reaction"}).focus();
+	await p.keyboard.press("Space");
+	await expect.poll(used).toEqual(["Action", "Reaction"]);
+	await p.reload();
+	await expect.poll(used).toEqual(["Action", "Reaction"]);
+	// A used action does not lock its rows, and the character itself does not change.
+	await expect(box.locator(".action-cols button:disabled")).toHaveCount(0);
+	expect((await call(p, `/api/characters/${character.id}`, undefined, "GET")).character.version).toBe(character.version);
+	await box.getByRole("button", {name: "New turn"}).click();
+	await expect.poll(used).toEqual([]);
+
+	// With a fight: the turn of somebody else changes nothing, the own turn clears them at once.
+	await call(p, "/api/parties/join", {code: party.inviteCode, characterId: character.id});
+	const hero = {id: "aaaaaaaaaaaaaaaa", kind: "pc", name: "Tess Turn", characterId: character.id, init: 10};
+	const wolf = {id: "bbbbbbbbbbbbbbbb", kind: "npc", name: "Grey", init: 20};
+	const fight = (round, turn, ...combatants) => call(page, `/api/parties/${party.id}/initiative`, {initiative: {started: true, round, turn, combatants}}, "PUT");
+	await p.reload();
+	await expect(p.getByRole("link", {name: "Party: Turn takers"})).toBeVisible();
+	await set.getByRole("button", {name: "Reaction"}).click();
+	await fight(1, 0, wolf, hero);
+	await p.waitForTimeout(500);
+	expect(await used()).toEqual(["Reaction"]);
+	await fight(1, 1, wolf, hero);
+	await expect.poll(used).toEqual([]);
+	await set.getByRole("button", {name: "Bonus Action"}).click();
+	await fight(2, 0, wolf, hero);
+	await p.waitForTimeout(500);
+	expect(await used()).toEqual(["Bonus Action"]);
+	// The own turn begins while the sheet is closed.
+	await p.goto("/#/");
+	await expect(p.locator(".card", {hasText: "Tess Turn"})).toBeVisible();
+	await fight(2, 1, wolf, hero);
+	await p.goto(`/#/c/${character.id}/sheet`);
+	await expect(set).toBeVisible();
+	await expect.poll(used).toEqual([]);
+	// The last one in the fight: each round is a new turn.
+	await fight(2, 0, hero);
+	await p.waitForTimeout(500);
+	await set.getByRole("button", {name: "Action", exact: true}).click();
+	await expect.poll(used).toEqual(["Action"]);
+	await fight(3, 0, hero);
+	await expect.poll(used).toEqual([]);
+
+	// On a phone, the switches are large enough and nothing scrolls sideways.
+	await p.setViewportSize({width: 390, height: 844});
+	for (const button of await box.locator(".actions-used button").all()) expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(24);
+	expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+	// The DM only reads this sheet.
+	await page.goto(`/#/c/${character.id}/sheet`);
+	await expect(page.locator(".sheet-name")).toHaveText("Tess Turn");
+	await expect(page.locator(".actions-panel")).toBeVisible();
+	await expect(page.locator(".actions-used")).toHaveCount(0);
+	await context.close();
+});
+
+test("actions: standard actions, quick spells with their cast button, spells of items and shared counters", async () => {
+	await importCharacter(priestCharacter("Action Priest"));
+	await page.getByRole("tab", {name: "Main"}).click();
+	const box = page.locator(".actions-panel");
+	const row = name => box.locator(".action-cols__row").filter({has: page.locator(".attack-name b", {hasText: new RegExp(`^${name}$`)})});
+	// These spells have no to-hit value, save or dice, so they are buttons in the line of their group.
+	const chip = name => box.getByRole("button", {name: `Cast ${name}`, exact: true});
+	await expect(chip("Quick Word")).toHaveAttribute("title", "Cast Quick Word · 1st level");
+	await expect(chip("Parry Ward")).toHaveAttribute("title", "Cast Parry Ward · 1st level · Dawn · when a test fails");
+	await expect(chip("Grow Test")).toBeVisible();
+	await expect(row("Spark")).toContainText("Wand of Test Sparks");
+
+	// The standard actions of the core book of this ruleset, and only those.
+	const standard = box.locator(".action-cols__line", {hasText: "Standard:"});
+	await expect(standard.getByRole("button")).toHaveText(["Test Sprint", "Test Swat"]);
+	await standard.getByRole("button", {name: "Test Sprint"}).click();
+	const dialog = page.getByRole("dialog");
+	await expect(dialog).toContainText("A test action that everybody has.");
+	await dialog.locator(".modal__close").click();
+
+	// "Cast" in the box is the "Cast" of the Spells tab.
+	await chip("Quick Word").click();
+	await dialog.getByRole("button", {name: "Cast", exact: true}).click();
+	await expect(dialog).toContainText("Cast with a 1st-level spell slot.");
+	await dialog.locator(".modal__close").click();
+
+	// The charges of the wand are one counter: in each row of its spells and in the resources.
+	const pressed = locator => locator.locator('.pip[aria-pressed="true"]');
+	await expect(pressed(row("Spark"))).toHaveCount(0);
+	await row("Spark").getByRole("button", {name: "Wand of Test Sparks for Spark 1", exact: true}).click();
+	await expect(pressed(row("Spark"))).toHaveCount(1);
+	await expect(box.getByRole("button", {name: "Cast Fireflies"})).toHaveText("Fireflies 6/7");
+	await expect(pressed(page.locator(".panel", {has: page.getByRole("heading", {name: "Resources"})}).locator("li", {hasText: "Wand of Test Sparks"}))).toHaveCount(1);
+
+	await page.setViewportSize({width: 390, height: 844});
+	await noSideScrollNow();
+	await page.setViewportSize({width: 1280, height: 720});
+});
+
+test("actions: a cantrip rolls at once, a spell with a level asks for its slot, and the slots are those of the tab Spells", async () => {
+	const wizard = "wizard|tst";
+	await importCharacter({
+		...newCharacter({ruleset: "2024", name: "One List"}),
+		abilities: {method: "manual", base: {str: 10, dex: 14, con: 14, int: 16, wis: 10, cha: 10}},
+		levels: [1, 2, 3].map(() => ({class: wizard, hp: null})),
+		pools: {[`spells:${wizard}:cantrips`]: ["spark|tst", "glimmer|tst"], [`spells:${wizard}:book`]: ["burst|tst", "bolt|tst", "veil|tst"], [`spells:${wizard}:prepared`]: ["burst|tst", "bolt|tst"]},
+	});
+	await page.getByRole("tab", {name: "Main"}).click();
+	const box = page.locator(".actions-panel");
+	const row = name => box.locator(".action-cols__row", {has: page.getByText(name, {exact: true})});
+	const slots = box.getByTestId("slot-line");
+	const used = scope => scope.locator('.pip[aria-pressed="true"]');
+	const lastRoll = page.locator(".dice-panel .roll").first();
+	const dialog = page.getByRole("dialog");
+	await expect(box.locator(".action-cols__part")).toHaveText(["Weapons", "Spells"]);
+	await expect(row("Spark")).toContainText("Cantrip");
+	await expect(row("Burst").locator(".action-cols__hit")).toHaveText("DEX 13");
+	await expect(row("Burst").locator(".action-cols__range")).toHaveText("60 ft.");
+	// A spell without a value is a button, and an unprepared spell of the book is not here.
+	await expect(box.getByRole("button", {name: "Cast Bolt"})).toHaveClass(/chip/);
+	await expect(box).not.toContainText("Veil");
+
+	await row("Spark").locator(".action-cols__hit .rollable").click();
+	await expect(lastRoll).toContainText("Spark (spell attack)");
+	await row("Spark").locator(".action-cols__damage .rollable").click();
+	await expect(lastRoll).toContainText("2d10");
+	await row("Burst").locator(".action-cols__damage .rollable").click();
+	await expect(dialog).toContainText("What the cast spends");
+	await expect(used(slots)).toHaveCount(0);
+	await dialog.getByRole("button", {name: "Cancel"}).click();
+	await expect(used(slots)).toHaveCount(0);
+	await box.getByRole("button", {name: "Cast Bolt"}).click();
+	await dialog.getByRole("button", {name: "Cast", exact: true}).click();
+	await dialog.locator(".modal__foot").getByRole("button", {name: "Close"}).click();
+	await expect(used(slots)).toHaveCount(1);
+	await page.getByRole("tab", {name: "Spells"}).click();
+	const tab = page.locator(".spells-tab");
+	await expect(used(tab)).toHaveCount(1);
+	await tab.locator('.pip[aria-pressed="false"]').last().click();
+	await page.getByRole("tab", {name: "Main"}).click();
+	const both = await used(slots).count();
+	expect(both).toBeGreaterThan(1);
+	await page.getByRole("tab", {name: "Spells"}).click();
+	await expect(used(tab)).toHaveCount(both);
+	await page.getByRole("tab", {name: "Main"}).click();
+
+	// The player chooses which spells have a row. The others are buttons in the same group. All stay on the tab "Spells".
+	await box.getByRole("button", {name: "Choose actions"}).click();
+	const picker = page.getByRole("dialog", {name: "Choose actions"});
+	await picker.getByRole("checkbox", {name: /^Spark/}).uncheck();
+	await picker.getByRole("checkbox", {name: /^Bolt/}).check();
+	await picker.getByRole("button", {name: "Done"}).click();
+	await expect(row("Spark")).toHaveCount(0);
+	await expect(box.locator("[data-more=spells]").getByRole("button", {name: "Cast Spark"})).toHaveClass(/chip/);
+	await expect(row("Bolt").getByRole("button", {name: "Cast Bolt"})).toHaveText("Cast");
+	await page.getByRole("tab", {name: "Spells"}).click();
+	await expect(spellRows(tab, "Spark")).toHaveCount(1);
+	await page.getByRole("tab", {name: "Main"}).click();
+	for (const width of [390, 320]) {
+		await page.setViewportSize({width, height: 844});
+		await noSideScrollNow();
+	}
+	await page.setViewportSize({width: 1280, height: 720});
+});
+
+test("actions: the own uses of a row have their name beside a shared pool", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const option = {name: "Mind Shove", source: "TwoUse", featureType: ["OTH"], entries: ["As an action, you shove with your mind. Without a use, you can expend a Psionic Energy Die."]};
+	const json = JSON.stringify({_meta: {sources: [{json: "TwoUse", abbreviation: "TWU", full: "Two Uses"}], edition: "one"}, optionalfeature: [option]});
+	const res = await page.request.post("/api/homebrew", {headers, data: {json, name: "Two Uses"}});
+	expect(res.status()).toBe(201);
+	const {id} = (await res.json()).homebrew;
+	try {
+		await page.goto("/#/");
+		await page.reload();
+		const own = (id, name, max) => ({id, name, max, recharge: "long"});
+		await importCharacter({...newCharacter({ruleset: "2024", name: "Mind Shover"}), levels: [{class: "fighter|tst", hp: 10}], pools: {"extra:options": ["mind shove|twouse"]}, customResources: [own("psi", "Psionic Energy Dice", 4), own("own", "Mind Shove", 1)]});
+		await page.getByRole("tab", {name: "Main"}).click();
+		const names = name => page.locator(".actions-panel .action-cols__row", {hasText: name}).locator(".action-use > .muted");
+		await expect(names("Mind Shove")).toHaveText(["Psionic Energy Dice", "Mind Shove"]);
+		// The only counter of a row needs no name.
+		await expect(page.locator(".actions-panel .action-cols__row", {hasText: "Second Wind"}).locator(".action-use")).toHaveCount(1);
+		await expect(names("Second Wind")).toHaveCount(0);
+	} finally {
+		await page.request.delete(`/api/homebrew/${id}`, {headers});
+	}
+});

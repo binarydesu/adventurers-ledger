@@ -1,11 +1,12 @@
-// The pages of the server edition on a phone. See test/helpers/phone-pages.mjs. It runs after flows.spec.js on the same server, and
-// it also runs alone.
+// The pages of the server edition on a phone. See test/helpers/phone-pages.mjs.
 import {test, expect} from "@playwright/test";
 import {newCharacter} from "../../shared/character.js";
 import {BREW, LONG, WIDTHS, openPhone, walkDialogs, walkOffline, walkPages} from "../helpers/phone-pages.mjs";
+import {ACCOUNT, HEADERS, useServer} from "../helpers/server.mjs";
 
-const headers = {"X-Requested-With": "ledger"};
-const account = {username: "gamemaster", password: "correct horse battery staple"};
+// Each test makes its own data, so the tests run at the same time. This file takes the longest.
+test.describe.configure({mode: "parallel"});
+useServer();
 
 for (const width of WIDTHS) {
 	test(`every page on a phone of ${width} px: no text is cut off or on top of other text`, async ({browser}) => {
@@ -15,9 +16,9 @@ for (const width of WIDTHS) {
 		await expect(first.or(page.getByRole("button", {name: "Sign in"}))).toBeVisible();
 		await check("sign in");
 		const setup = await first.isVisible();
-		const res = await page.request.post(setup ? "/api/setup" : "/api/login", {headers, data: account});
+		const res = await page.request.post(setup ? "/api/setup" : "/api/login", {headers: HEADERS, data: ACCOUNT});
 		expect(res.ok()).toBe(true);
-		const {homebrew} = await (await page.request.post("/api/homebrew", {headers, data: {json: JSON.stringify(BREW), name: `The Handbook ${LONG}`}})).json();
+		const {homebrew} = await (await page.request.post("/api/homebrew", {headers: HEADERS, data: {json: JSON.stringify(BREW), name: `The Handbook ${LONG}`}})).json();
 		await page.reload();
 		await expect(page.locator(".app-nav")).toBeVisible();
 
@@ -31,7 +32,7 @@ for (const width of WIDTHS) {
 		}
 		await walkPages(page, check, "/");
 		await walkOffline(page, check);
-		await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers});
+		await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers: HEADERS});
 		await done();
 	});
 
@@ -39,7 +40,7 @@ for (const width of WIDTHS) {
 		test.setTimeout(60_000);
 		const {page, check, done} = await openPhone(browser, width);
 		const setup = (await (await page.request.get("/api/session")).json()).needsSetup;
-		expect((await page.request.post(setup ? "/api/setup" : "/api/login", {headers, data: account})).ok()).toBe(true);
+		expect((await page.request.post(setup ? "/api/setup" : "/api/login", {headers: HEADERS, data: ACCOUNT})).ok()).toBe(true);
 		await page.goto("/");
 		await expect(page.locator(".app-nav")).toBeVisible();
 		await walkDialogs(page, check, "/");
@@ -50,14 +51,14 @@ for (const width of WIDTHS) {
 		// In WebKit, a page with a service worker sends its requests past the answers of `page.route`.
 		const {page, check, done} = await openPhone(browser, width, {serviceWorkers: "block"});
 		const setup = (await (await page.request.get("/api/session")).json()).needsSetup;
-		expect((await page.request.post(setup ? "/api/setup" : "/api/login", {headers, data: account})).ok()).toBe(true);
-		const post = async (url, data) => (await page.request.post(url, {headers, data})).json();
+		expect((await page.request.post(setup ? "/api/setup" : "/api/login", {headers: HEADERS, data: ACCOUNT})).ok()).toBe(true);
+		const post = async (url, data) => (await page.request.post(url, {headers: HEADERS, data})).json();
 		const {homebrew} = await post("/api/homebrew", {json: JSON.stringify(BREW), name: `The Handbook ${LONG}`});
 		const {character} = await post("/api/characters", {data: {...newCharacter({ruleset: "2024", name: `Blocked ${LONG}`}), species: {key: "testling|tst"}, levels: [{class: "wizard|tst", hp: null}], pools: {"spells:wizard|tst:book": ["bolt|tst"]}}});
 		const {party} = await post("/api/parties", {name: `Closed ${LONG}`, ruleset: "2024", sourcePolicy: {mode: "blacklist", list: ["TST"]}});
 		const dialog = page.getByRole("dialog");
 		const repo = "https://raw.githubusercontent.com/TheGiddyLimit/homebrew/master/";
-		// A source of its own: flows.spec.js loads other files from this repository into the same server.
+		// A source of its own, because the server already has the other one.
 		const file = `Tester; Partner ${LONG}.json`;
 		const index = {
 			"_generated/index-meta.json": {[file]: {n: [`Partner ${LONG}`], a: ["PHONELONG:short"], e: 1, p: 1}},
@@ -97,7 +98,7 @@ for (const width of WIDTHS) {
 			await expect(dialog).toContainText("Closed");
 			await check("join a party that blocks a source");
 		} finally {
-			await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers});
+			await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers: HEADERS});
 		}
 		await done();
 	});

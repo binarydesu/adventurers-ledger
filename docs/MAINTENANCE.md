@@ -277,7 +277,7 @@ Know the reason before you change one of these points.
 ## Weak points
 
 - `evaluate.js` has about 3200 lines. Take out one part at a time, with the tests as a net.
-- `test/e2e/flows.spec.js` has about 6900 lines, and its tests build on each other. Put a new browser test into a file of its own when it does not need the story.
+- The tests in one file of `test/static` build on each other. After one failure, the later tests of the file do not run.
 - The curated rules depend on English feature names. Data in another language gets no curated rules.
 - There is no type check and no linter. The style is: tabs, double quotes, a space before the parentheses of a function definition, comments in short English sentences.
 - The Foundry export has no automatic test inside Foundry. The open points are in [FOUNDRY.md](FOUNDRY.md).
