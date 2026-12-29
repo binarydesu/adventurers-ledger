@@ -1,7 +1,8 @@
 // Decisions: the one place that writes Answers into a Character document.
 // A Decision is a Choice or a Pool (see GLOSSARY.md). Every call takes a document and the data index,
 // and returns the next document with a fresh `evaluate` result, so no caller holds a stale result.
-import {evaluate, gainKey} from "./evaluate.js";
+import {evaluate} from "./evaluate.js";
+import {gainKey} from "./gains.js";
 import {cryptoRandInt} from "../dice.js";
 import {entKey} from "../util.js";
 import {classKey} from "./data-index.js";

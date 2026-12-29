@@ -1,4 +1,6 @@
 // Source (book) filtering and ruleset (2014 vs 2024) fitting.
+import {parseUid} from "../util.js";
+import {getEntity} from "./data-index.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -68,6 +70,25 @@ export function spellFitsRuleset (idx, sp, ruleset) {
 	if (ruleset === "2014") return ed !== "2024";
 	if (ed === "2024") return true;
 	return !spellNames2024(idx).has(lc(sp.name));
+}
+
+/** Whether the data has a version of an entity for the 2024 rules. */
+export const has2024Print = (idx, ent, kind) => reprintPasses(ent, uid => {
+	const hit = getEntity(idx, kind, parseUid(uid).key);
+	return Boolean(hit) && (hit.edition === "one" || idx.sourceById.get(lc(hit.source))?.edition === "2024");
+});
+
+/**
+ * Backgrounds per ruleset. 2014: everything outside 2024 books. 2024: 2024 backgrounds, and older ones
+ * that have no 2024 reprint (they get the 2024 ability increases and an Origin feat, see processBackground).
+ * Each edition has its own custom background.
+ */
+export function backgroundFits (idx, ent, ruleset) {
+	if (ent.edition === "one") return ruleset === "2024";
+	if (ent.edition === "classic") return ruleset === "2014";
+	if (ent._custom) return ruleset === "2014";
+	if (ruleset === "2014") return idx.sourceById.get(lc(ent.source))?.edition !== "2024";
+	return Array.isArray(ent.ability) || !has2024Print(idx, ent, "background");
 }
 
 /**

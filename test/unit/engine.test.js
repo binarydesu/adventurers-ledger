@@ -1,7 +1,9 @@
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex, seededRand} from "../helpers/helpers.mjs";
-import {evaluate, evalPreparedFormula, prereqMetBySheet} from "../../shared/engine/evaluate.js";
+import {evaluate} from "../../shared/engine/evaluate.js";
+import {evalPreparedFormula} from "../../shared/engine/prepared-formula.js";
+import {prereqMetBySheet} from "../../shared/engine/prerequisites.js";
 import {randomCharacter} from "../../shared/engine/random-character.js";
 import {fill} from "../../shared/engine/decisions.js";
 import {applyStartingEquipment} from "../../shared/engine/equipment.js";

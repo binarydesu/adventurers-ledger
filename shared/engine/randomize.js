@@ -3,8 +3,8 @@
 
 import {ABILITIES, STANDARD_ARRAY} from "../util.js";
 import {cryptoRandInt} from "../dice.js";
-import {prereqMetBySheet, backgroundFits, isEpicBoon} from "./evaluate.js";
-import {makeSourceFilter, fitsRuleset} from "./sources.js";
+import {isEpicBoon, prereqMetBySheet} from "./prerequisites.js";
+import {backgroundFits, fitsRuleset, makeSourceFilter} from "./sources.js";
 import {isOlderPrint, speciesFits} from "./species.js";
 import {MORE_SCORE, openAbilities, scoresFit, withScores} from "./more-abilities.js";
 

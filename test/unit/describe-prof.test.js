@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {describeProfObject} from "../../shared/engine/evaluate.js";
+import {describeProfObject} from "../../shared/engine/proficiency-words.js";
 
 test("proficiency options read as words, not as 5etools keys", () => {
 	assert.equal(describeProfObject({anyArtisansTool: 1}), "one artisan's tool");
