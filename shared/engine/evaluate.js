@@ -3,18 +3,19 @@
 // Pure function of (character, data, options) - no I/O, no framework.
 // This file collects what species, background, class levels, feats and items give. `sheet/sheet.js` computes the values.
 
-import {ABILITIES, abilityMod, displayName, entKey, progressionAt, slug, stripTags, summarizeEntries} from "../util.js";
+import {abilityMod, displayName, progressionAt, slug, stripTags, summarizeEntries} from "../util.js";
 import {exhaustionLoss, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
-import {classKey, flexibleAbility, getClassFeature, getSubclassFeature, subclassKey} from "./data-index.js";
+import {classKey, getClassFeature, getSubclassFeature, subclassKey} from "./data-index.js";
 import {AbilityScores, checkBaseScores, customModifiers} from "./collect/ability-scores.js";
 import {actionSources} from "./collect/action-sources.js";
+import {addBackground, addCreationLanguages} from "./collect/background.js";
 import {createCollectors} from "./collect/collectors.js";
 import {rulesOfFeatures, rulesOfSubclass} from "./collect/curated-proficiencies.js";
 import {readInventory} from "./collect/inventory.js";
-import {languageOptions} from "./collect/language-options.js";
 import {featureEffects, idleParts, namedFeatures} from "./collect/named-features.js";
 import {skillOption} from "./collect/proficiency-options.js";
 import {rulesOf} from "./collect/rules.js";
+import {addSpecies} from "./collect/species.js";
 import {findSpell} from "./collect/spell-search.js";
 import {pickExpertise} from "./expertise.js";
 import {boundByState, collectOptionBlocks, collectRefs, strongerState} from "./feature-refs.js";
@@ -22,11 +23,9 @@ import {averageHp} from "./hit-points.js";
 import {meleeOnlyMastery} from "./items.js";
 import {meetsRequirement, multiclassRequirement} from "./multiclass.js";
 import {clampInt, sum} from "./numbers.js";
-import {picksOf} from "./option-picks.js";
 import {ownDefenses} from "./own-defenses.js";
 import {activeEffects, conditionRules, effectValues} from "./roll-mods.js";
 import {buildSheet} from "./sheet/sheet.js";
-import {settleVariant, speciesTraits, speciesVariants, traitOptions, variantOfOptions, withoutVariantOptions} from "./species.js";
 import {activeSpellEffects} from "./spell-effects.js";
 import {fixedValues} from "./text-grants.js";
 import {pickMasteries} from "./weapon-mastery.js";
@@ -67,8 +66,6 @@ function subclassClassKeys (cls) {
 	}
 	return [...new Set(keys)];
 }
-// The keys come from the data. `__proto__: null` keeps "constructor" and the like out.
-const SIZE_NAMES = {__proto__: null, T: "Tiny", S: "Small", M: "Medium", L: "Large", H: "Huge", G: "Gargantuan"};
 
 /** How many times the engine reads the Pools that late feats open. */
 const LATE_ROUNDS = 20;
@@ -83,7 +80,6 @@ export class Evaluation {
 		const {ruleset, variants, skills, moreAbilities, abilities, freeAbilities, totalLevel, pb} = this.rules;
 		Object.assign(this, {ruleset, variants, skills, more: moreAbilities, abilities, freeAbilities, totalLevel, pb});
 		Object.assign(this, createCollectors(this.rules));
-		this.size = null;
 		this.subclassByClass = new Map();
 		// Weapon Mastery: the kinds of each class, by class key, and those that a feat adds. They add up.
 		this.classMasteries = new Map();
@@ -124,190 +120,6 @@ export class Evaluation {
 
 	// ---------------------------------------------------------------------------------------------
 	// Grant parsing (5etools proficiency / ability / spell structures)
-
-	// ---------------------------------------------------------------------------------------------
-	// Species
-
-	processSpecies () {
-		const sel = this.char.species || {};
-		const base = sel.key ? this.idx.races.get(lc(sel.key)) : null;
-		if (!base) {
-			this.decisions.addOpen("species");
-			return;
-		}
-		let race = base;
-		if (base._hasSubraces) {
-			// The same subrace can be printed in several books (Eladrin: DMG and MTF): offer the newest print.
-			const published = s => this.idx.sourceById.get(lc(s.source))?.published || "";
-			const byName = new Map();
-			for (const s of (this.idx.subracesByBase.get(entKey(base.name, base.source)) || []).filter(x => this.rules.allowsSource(x.source))) {
-				const name = lc(s._subraceName || "standard");
-				const prev = byName.get(name);
-				if (!prev || published(s) > published(prev)) byName.set(name, s);
-			}
-			const storedSub = this.decisions.stored("species:subrace");
-			for (const s of this.idx.subracesByBase.get(entKey(base.name, base.source)) || []) {
-				if (entKey(s.name, s.source) === storedSub && this.rules.allowsSource(s.source)) byName.set(lc(s._subraceName || "standard"), s);
-			}
-			const subs = [...byName.values()];
-			const opts = subs.map(s => ({value: entKey(s.name, s.source), label: s._subraceName || "Standard", source: s.source}));
-			const k = this.decisions.choose({id: "species:subrace", type: "entity", kind: "subrace", labelKey: "choice.subrace", origin: {type: "species", name: base.name}, options: opts});
-			if (k) race = this.idx.subraces.get(k) || base;
-		}
-		const versions = (this.idx.versionsByBase.get(entKey(base.name, base.source)) || []).map(v => settleVariant(base, v));
-		const variants = speciesVariants(base, versions, v => entKey(v.name, v.source));
-		if (variants && this.rules.level >= variants.level) {
-			const old = variants.required ? variantOfOptions(base, versions, id => this.decisions.stored(id)) : null;
-			const k = this.decisions.choose({
-				id: "species:version", type: "entity", kind: "race", labelKey: variants.group ? "choice.speciesGroup" : variants.required ? "choice.speciesKind" : "choice.speciesVariant",
-				params: variants.group ? {name: variants.group} : undefined, origin: {type: "species", name: base.name}, options: variants.options, optional: !variants.required,
-				fallback: old ? entKey(old.name, old.source) : undefined,
-			});
-			if (k) race = versions.find(v => entKey(v.name, v.source) === k) || race;
-		}
-		if (variants?.required && race === base) race = withoutVariantOptions(base, versions);
-		this.species = race;
-		const origin = {type: "species", name: race.name};
-		const P = "species";
-
-		const sizes = (race.size || ["M"]).map(String);
-		if (sizes.length > 1) {
-			const v = this.decisions.choose({id: `${P}:size`, type: "pick", count: 1, params: {count: 1}, labelKey: "choice.size", origin, options: sizes.map(s => ({value: s, label: SIZE_NAMES[s] || s, labelKey: `size.${s}`}))});
-			this.size = v?.[0] || sizes[sizes.length - 1];
-		} else this.size = sizes[0];
-
-		this.values.setSpeeds(race.speed);
-
-		// 2024: ability increases come from the background. Species from older books lose theirs
-		// (PHB 2024, "Backgrounds and Species from Older Books").
-		if (this.ruleset !== "2024") this.increases.add(race.ability, P, origin);
-		this.notes.addChecked(race);
-		this.grants.add(race, P, origin);
-		this.featQueue.addGranted(race.feats, P, origin, 1);
-		this.spells.add(race.additionalSpells, P, origin, {level: this.rules.level, entries: race.entries});
-
-		const traits = speciesTraits(race, this.idx);
-		if (traits) this.processSpeciesTraits(race, traits, origin);
-		this.optionPools.open(race, "species", this.rules.level, origin);
-
-		const FLUFF_TRAITS = new Set(["age", "alignment", "size", "languages", "speed", "creature type", "ability score increase", "ability score increases"]);
-		for (const ent of race.entries || []) {
-			// The list of the usual traits is no trait: the ones that the player chose stand on their own.
-			if (traits && /\{@optfeature |\|optionalfeatures\|/.test(JSON.stringify(ent))) continue;
-			if (!ent?.name || FLUFF_TRAITS.has(lc(ent.name))) continue;
-			const ref = {prop: "raceFeature", raceName: race.name, raceSource: race.source};
-			this.features.add({name: ent.name, source: race.source, entries: ent.entries}, origin, {speciesTrait: true, ref});
-			this.chooseTraitOptions(ent, race, origin);
-		}
-		// A lineage picked as a spell alternative (e.g. 2024 elf "Drow") also has the other effects of the
-		// matching version entity ("Elf; Drow Lineage": darkvision 120, Wood Elf speed 35).
-		const altC = this.decisions.answered(`${P}:spells:alt`);
-		const altName = altC && Array.isArray(race.additionalSpells) ? race.additionalSpells[altC.value]?.name : null;
-		if (altName && race === base && !variants?.required) {
-			const ver = versions.find(v => lc(v.name).includes(lc(altName)));
-			if (ver) {
-				if (ver.darkvision) this.values.addSense("darkvision", Number(ver.darkvision) || 0);
-				const vs = typeof ver.speed === "number" ? ver.speed : ver.speed?.walk;
-				if (typeof vs === "number") this.values.setWalk(Math.max(this.values.speed.walk, vs));
-			}
-		}
-	}
-
-	/** The options that a trait gives for good at a level. Each one is a trait of its own, with the values in its text. */
-	chooseTraitOptions (trait, race, origin) {
-		const taken = new Set();
-		for (const {level, options} of traitOptions(trait)) {
-			if (this.rules.level < level) continue;
-			const left = new Map(options.map(o => [slug(o.name), o]).filter(([value]) => !taken.has(value)));
-			const picked = this.decisions.choose({
-				id: `species:option:${slug(trait.name)}:${level}`, type: "pick", count: 1, params: {count: 1, name: trait.name, level}, labelKey: level > 1 ? "choice.featureOptionLevel" : "choice.featureOption", origin: {...origin, feature: trait.name},
-				options: [...left].map(([value, o]) => ({value, label: o.name, source: race.source, summary: summarizeEntries(o.entries, 200)})),
-			});
-			for (const value of picked || []) {
-				taken.add(value);
-				const option = {...left.get(value), source: race.source};
-				this.features.add(option, origin, {speciesTrait: true, traitOption: true});
-				this.values.addFromText(option);
-			}
-		}
-	}
-
-	/** A species that the player builds from a list of traits. The usual traits are only a suggestion (see species.js). */
-	processSpeciesTraits (race, traits, origin) {
-		let limit = traits.count;
-		if (traits.fewer && (!traits.fewer.small || this.size === "S")) {
-			const walk = Number(this.values.speed.walk) || 30;
-			const v = this.decisions.choose({id: "species:slower", type: "alt", labelKey: "choice.slower", origin, optional: true, fallback: 0, options: [
-				{value: 0, label: `${walk} ft.`, labelKey: "choice.slower.option", params: {speed: walk, n: limit}},
-				{value: 1, label: `${walk - traits.fewer.feet} ft.`, labelKey: "choice.slower.option", params: {speed: walk - traits.fewer.feet, n: limit + 1}},
-			]});
-			if (v === 1) {
-				this.values.setWalk(walk - traits.fewer.feet);
-				limit++;
-			}
-		}
-		const id = "species:traits";
-		const options = this.options.traitOptions(traits.types, this.decisions.storedPool(id));
-		const value = this.decisions.poolValue(id, options, limit).slice(0, limit);
-		const offered = new Set(options.map(o => o.entity.key));
-		const suggested = traits.suggested.filter(k => offered.has(k.split("*")[0]));
-		this.decisions.pools.push({id, kind: "optionalfeature", labelKey: "pool.speciesTraits", params: {name: race.name}, limit, options, value, origin, types: traits.types, suggested});
-		for (const pick of picksOf(options, value)) this.options.addTrait(pick, `species:trait:${slug(pick.value)}`, origin);
-	}
-
-	// ---------------------------------------------------------------------------------------------
-	// Background
-
-	/** 2024 rules: every character knows Common plus two standard languages (PHB 2024, step 2). */
-	processCreationLanguages () {
-		if (this.ruleset !== "2024") return;
-		this.proficiencies.grant("language", "common", {origin: {type: "rules"}});
-		const [id, origin, options] = ["origin:languages", {type: "background", name: "Languages"}, languageOptions(this.rules, "standard")];
-		const given = options.filter(o => o.value === "common").map(o => o.value);
-		const v = this.decisions.choose({id, type: "pick", count: 2, params: {count: 2}, labelKey: "choice.language", origin, options, given});
-		(v || []).forEach(l => this.proficiencies.grant("language", l, {id, origin}));
-	}
-
-	processBackground () {
-		const key = this.char.background?.key;
-		const bg = key ? this.idx.backgrounds.get(lc(key)) : null;
-		if (!bg) {
-			this.decisions.addOpen("background");
-			return;
-		}
-		this.background = bg;
-		const customName = this.char.background?.customName ? String(this.char.background.customName).slice(0, 80) : null;
-		const origin = {type: "background", name: customName || bg.name};
-		const P = "bg";
-		// 2024 rules with a background from an older book: it gives the 2024 ability increases (any three
-		// abilities) and an Origin feat (PHB 2024, "Backgrounds and Species from Older Books").
-		const older2024 = this.ruleset === "2024" && !bg.ability && !bg._custom;
-		this.increases.add(older2024 ? flexibleAbility(ABILITIES) : bg.ability, P, origin);
-		this.notes.addChecked(bg);
-		// "skillToolLanguageProficiencies" already contains the language and tool options where both exist.
-		this.grants.add(bg.skillToolLanguageProficiencies ? {...bg, languageProficiencies: null, toolProficiencies: null} : bg, P, origin);
-		if (older2024 && !bg.feats) this.featQueue.addGranted([{anyFromCategory: {category: ["O"], count: 1}}], P, origin, 1);
-		else this.featQueue.addGranted(bg.feats, P, origin, 1);
-		this.optionPools.open(bg, P, this.rules.level, origin);
-		// 2014 custom background: the feature of any background.
-		if (bg._custom && this.ruleset === "2014") {
-			const options = [...this.idx.backgrounds.values()]
-				.filter(b => !b._custom && this.rules.allowsSource(b.source) && this.rules.fits(b, "background") && (b.entries || []).some(e => e?.data?.isFeature || /^feature/i.test(e?.name || "")))
-				.map(b => ({value: entKey(b.name, b.source), label: b.name, source: b.source, entity: {kind: "background", key: entKey(b.name, b.source)}}))
-				.sort((a, b2) => a.label.localeCompare(b2.label));
-			const pick = this.decisions.choose({id: `${P}:featureFrom`, type: "entity", kind: "background", labelKey: "choice.backgroundFeature", origin, options});
-			const src = pick ? this.idx.backgrounds.get(pick) : null;
-			for (const ent of src?.entries || []) {
-				if (ent?.data?.isFeature || (ent?.name && /^feature/i.test(ent.name))) this.features.add({name: ent.name.replace(/^Feature:\s*/i, ""), source: src.source, entries: ent.entries}, origin);
-			}
-		}
-		this.spells.add(bg.additionalSpells, P, origin, {level: this.rules.level, entries: bg.entries});
-		if (!bg._custom) {
-			for (const ent of bg.entries || []) {
-				if (ent?.name && /^feature/i.test(ent.name)) this.features.add({name: ent.name.replace(/^Feature:\s*/i, ""), source: bg.source, entries: ent.entries}, origin);
-			}
-		}
-	}
 
 	// ---------------------------------------------------------------------------------------------
 	// Classes and levels
@@ -660,10 +472,10 @@ export class Evaluation {
 	// Derived values
 
 	run () {
-		this.processSpecies();
+		const {species, size} = addSpecies(this);
 		this.values.closeSpecies();
-		this.processBackground();
-		this.processCreationLanguages();
+		const background = addBackground(this);
+		addCreationLanguages(this);
 		this.processLevels();
 		this.processSubclassExtras();
 		this.feats.readQueue();
@@ -690,7 +502,7 @@ export class Evaluation {
 		for (const rule of rulesOfFeatures(this.named, this.ruleset)) this.proficiencies.grantRule(rule);
 		this.effects = featureEffects(this.named, this.values.textEffects, this.classes, this.ruleset);
 		this.openProficiencyPools();
-		const sheet = this.computeSheet();
+		const sheet = this.computeSheet({species, size, background});
 		this.proficiencies.markKnown(this.decisions.choices);
 		this.checkPrereqs(sheet);
 		const open = this.decisions.countOpen();
@@ -741,7 +553,7 @@ export class Evaluation {
 		return {
 			char, idx, ruleset, variants: this.variants,
 			totalLevel: this.totalLevel, pb: this.pb, classes: this.classes.keys.map(ck => this.classes.of(ck)),
-			species: this.species, background: this.background, size: this.size, hpLevelRolls: this.hpLevelRolls,
+			hpLevelRolls: this.hpLevelRolls,
 			abilities: this.abilities, scores: this.scores.current, mod: this.mod,
 			skills: this.skills, prof: this.proficiencies, mastery: this.mastery,
 			features: this.features.all, named: this.named, withUses: this.withUses,
@@ -760,8 +572,8 @@ export class Evaluation {
 	}
 
 	/** The sheet. The spells of the classes open the last Decisions. */
-	computeSheet () {
-		return buildSheet(this.sheetFacts(), {
+	computeSheet (origins) {
+		return buildSheet({...origins, ...this.sheetFacts()}, {
 			choose: def => this.decisions.choose(def),
 			addPool: def => this.decisions.addPool(def),
 			warn: (key, params) => this.notes.add(key, params),
