@@ -48,7 +48,10 @@ export const baseNameOf = item => String(item._baseKey || item.name).split("|")[
  * The names that a proficiency or a rule can name an item by, in lower case. A magic form has its own name and the one of
  * its base item. The name of an own item is free text, so only its template counts.
  */
-export const ruleNames = item => (item.custom ? (item._baseKey ? [baseNameOf(item)] : []) : [item.name.toLowerCase(), baseNameOf(item)]);
+export function ruleNames (item) {
+	if (!item.custom) return [item.name.toLowerCase(), baseNameOf(item)];
+	return item._baseKey ? [baseNameOf(item)] : [];
+}
 
 /** The common items of a ruleset. One without an edition belongs to both. */
 export const baseItemsFor = (idx, ruleset) => [...idx.baseitems.values()].filter(it => it.edition !== (ruleset === "2024" ? "classic" : "one"));

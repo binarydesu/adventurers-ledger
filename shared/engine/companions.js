@@ -52,13 +52,17 @@ export function changeCompanionHp (state, companion, kind, amount) {
 	const max = companion.hpMax;
 	const pool = {current: state.companionHp?.[companion.id]?.current ?? null, temp: state.companionHp?.[companion.id]?.temp || 0};
 	const value = Math.max(0, Math.min(9999, Math.trunc(Number(amount) || 0)));
-	const next = kind === "damage" ? damagePool(pool, amount, max)
-		: kind === "heal" ? healPool(pool, amount, max)
-			: kind === "set" ? {...pool, current: Math.min(max, value)}
-				: kind === "setTemp" ? {...pool, temp: value}
-					: tempPool(pool, amount, max);
+	const change = () => {
+		switch (kind) {
+			case "damage": return damagePool(pool, amount, max);
+			case "heal": return healPool(pool, amount, max);
+			case "set": return {...pool, current: Math.min(max, value)};
+			case "setTemp": return {...pool, temp: value};
+			default: return tempPool(pool, amount, max);
+		}
+	};
 	const out = structuredClone(state);
-	out.companionHp = {...(out.companionHp || {}), [companion.id]: next};
+	out.companionHp = {...(out.companionHp || {}), [companion.id]: change()};
 	return out;
 }
 

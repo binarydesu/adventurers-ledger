@@ -187,6 +187,12 @@ function scaleRules (spell) {
 	return out;
 }
 
+/** What dice of the text are for. `tag` is their tag in the data, and `before` is the text in front of them. */
+function rollKind (tag, before) {
+	if (tag === "damage") return "damage";
+	return /regains?\b[^.]*$/i.test(before) ? "heal" : "other";
+}
+
 /** The dice that the text of a spell names, with what they are for. */
 function textRolls (spell) {
 	const out = [];
@@ -197,9 +203,7 @@ function textRolls (spell) {
 			const after = stripTags(text.slice(m.index + m[0].length, m.index + m[0].length + 90));
 			const before = stripTags(text.slice(Math.max(0, m.index - 160), m.index));
 			const type = TYPE_AFTER.exec(after)?.[1].toLowerCase() || null;
-			const heals = m[1] === "dice" && /regains?\b[^.]*$/i.test(before);
-			const kind = m[1] === "damage" ? "damage" : heals ? "heal" : "other";
-			out.push({kind, expression, type, plusAbility: PLUS_ABILITY.test(after)});
+			out.push({kind: rollKind(m[1], before), expression, type, plusAbility: PLUS_ABILITY.test(after)});
 		}
 	}
 	return out;

@@ -18,9 +18,13 @@ export function activeEffects (char) {
 
 /** Whether an effect is "good" or "bad" for the character, or "neutral" when it is both. */
 export function effectTone (changes) {
-	const less = c => (c.mode ? c.mode === "disadvantage" : c.dice ? c.dice.startsWith("-") : c.value < 0);
-	const bad = changes.filter(less).length;
-	return !bad ? "good" : bad === changes.length ? "bad" : "neutral";
+	const isBad = ({mode, dice, value}) => {
+		if (mode) return mode === "disadvantage";
+		return dice ? dice.startsWith("-") : value < 0;
+	};
+	const bad = changes.filter(isBad).length;
+	if (!bad) return "good";
+	return bad === changes.length ? "bad" : "neutral";
 }
 
 /** The numbers that the active effects add to a target. */

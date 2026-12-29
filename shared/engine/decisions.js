@@ -272,7 +272,8 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 			if (need <= 0 || !remaining.length) continue;
 			// A species with usual traits gets these. Random traits would make no typical member of the species.
 			const usual = (p.suggested || []).filter(v => !p.value.includes(v)).slice(0, need);
-			const added = usual.length === need ? usual : p.caps?.length ? pickWithin(remaining, need, p.value, p.caps, rand) : pickMany(remaining, need, rand);
+			const atRandom = () => (p.caps?.length ? pickWithin(remaining, need, p.value, p.caps, rand) : pickMany(remaining, need, rand));
+			const added = usual.length === need ? usual : atRandom();
 			if (!added.length) continue;
 			char.pools[p.id] = [...p.value, ...added];
 			if (p.kind === "spell") for (const key of added) taken.add(key);

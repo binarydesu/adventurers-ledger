@@ -35,6 +35,9 @@ export function budgets (tables, ruleset, levels) {
 	return DIFFICULTIES[ruleset].map((id, i) => ({id, xp: sum(levels.map(level => table[Math.max(1, Math.min(20, level)) - 1][i]))}));
 }
 
+/** [average level of the group, share of the character levels], the highest level first. Below them, a quarter counts. */
+const BENCHMARK_SHARES = [[17, 1], [11, 0.75], [5, 0.5]];
+
 /**
  * The benchmark of Michael E. Shea (Sly Flourish, "The Lazy Encounter Benchmark"): a fight can be deadly when the
  * challenge ratings together are above a share of all character levels, or when one monster is far above the group.
@@ -42,7 +45,7 @@ export function budgets (tables, ruleset, levels) {
 export function benchmark (levels, monsters) {
 	if (!levels.length) return null;
 	const average = sum(levels) / levels.length;
-	const share = average >= 17 ? 1 : average >= 11 ? 0.75 : average >= 5 ? 0.5 : 0.25;
+	const [, share] = BENCHMARK_SHARES.find(([level]) => average >= level) || [0, 0.25];
 	const limit = sum(levels) * share;
 	const single = average >= 5 ? average * 1.5 : average;
 	const total = sum(monsters.map(m => crToNumber(m.cr) * m.count));

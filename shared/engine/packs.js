@@ -24,7 +24,7 @@ export function packParts (idx, item) {
 	const parts = [];
 	for (const raw of item.packContents.slice(0, MAX_PARTS)) {
 		const qty = Number.isInteger(raw?.quantity) && raw.quantity > 0 ? Math.min(raw.quantity, MAX_QTY) : 1;
-		const uid = typeof raw === "string" ? raw : typeof raw?.item === "string" ? raw.item : null;
+		const uid = [raw, raw?.item].find(x => typeof x === "string");
 		if (uid) {
 			const {name, key} = parseUid(uid, item.source || "PHB");
 			if (!name) continue;

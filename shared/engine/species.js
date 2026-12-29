@@ -60,10 +60,14 @@ export function speciesVariants (base, versions, keyOf) {
 	// All parts end with one word, such as "Lineage": it is the name of the decision.
 	const last = required ? parts.map(p => /^(.+) (\S+)$/.exec(p)) : [];
 	const group = required && last.every(m => m && m[2] === last[0][2]) ? last[0][2] : null;
+	const labelOf = (version, i) => {
+		if (group) return last[i][1];
+		return required ? parts[i] : version.name;
+	};
 	return {
 		required, group,
 		level: required ? Math.min(...versions.map(v => decisionLevel(base, v))) : 1,
-		options: versions.map((v, i) => ({value: keyOf(v), label: group ? last[i][1] : required ? parts[i] : v.name, source: v.source})),
+		options: versions.map((v, i) => ({value: keyOf(v), label: labelOf(v, i), source: v.source})),
 	};
 }
 
