@@ -47,7 +47,8 @@ for (const width of WIDTHS) {
 	});
 
 	test(`the dialogs of the server on a phone of ${width} px`, async ({browser}) => {
-		const {page, check, done} = await openPhone(browser, width);
+		// In WebKit, a page with a service worker sends its requests past the answers of `page.route`.
+		const {page, check, done} = await openPhone(browser, width, {serviceWorkers: "block"});
 		const setup = (await (await page.request.get("/api/session")).json()).needsSetup;
 		expect((await page.request.post(setup ? "/api/setup" : "/api/login", {headers, data: account})).ok()).toBe(true);
 		const post = async (url, data) => (await page.request.post(url, {headers, data})).json();
@@ -56,11 +57,12 @@ for (const width of WIDTHS) {
 		const {party} = await post("/api/parties", {name: `Closed ${LONG}`, ruleset: "2024", sourcePolicy: {mode: "blacklist", list: ["TST"]}});
 		const dialog = page.getByRole("dialog");
 		const repo = "https://raw.githubusercontent.com/TheGiddyLimit/homebrew/master/";
+		// A source of its own: flows.spec.js loads other files from this repository into the same server.
 		const file = `Tester; Partner ${LONG}.json`;
 		const index = {
-			"_generated/index-meta.json": {[file]: {n: [`Partner ${LONG}`], a: ["PONE:short"], e: 1, p: 1}},
+			"_generated/index-meta.json": {[file]: {n: [`Partner ${LONG}`], a: ["PHONELONG:short"], e: 1, p: 1}},
 			"_generated/index-props.json": {spell: {[`spell/${file}`]: "spell"}},
-			"_generated/index-sources.json": {PONE: `spell/${file}`},
+			"_generated/index-sources.json": {PHONELONG: `spell/${file}`},
 			"_generated/index-timestamps.json": {[`spell/${file}`]: {a: 1700000000, m: 1760000000}},
 		};
 		await page.route(`${repo}**`, route => route.fulfill({json: index[decodeURIComponent(route.request().url().slice(repo.length))] ?? {}, headers: {"Access-Control-Allow-Origin": "*"}}));

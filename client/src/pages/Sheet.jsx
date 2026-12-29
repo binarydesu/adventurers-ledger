@@ -13,7 +13,7 @@ import {usePartyEvents} from "../lib/live.js";
 import {useUsedActions} from "../lib/used-actions.js";
 import {XpLine, isGated} from "../components/Levels.jsx";
 import {countedXp} from "@shared/leveling.js";
-import {Banner, Spinner, SourceBadge, DieIcon, Icon, IntField, Pips} from "../components/ui.jsx";
+import {Banner, PageWait, SourceBadge, DieIcon, Icon, IntField, Pips} from "../components/ui.jsx";
 import {SpellsTab} from "../components/SpellsTab.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {EntityView} from "../components/EntityView.jsx";
@@ -630,8 +630,7 @@ export function SheetPage ({id}) {
 		},
 	});
 
-	if (C.error) return <div className="alert alert-danger">{C.error}</div>;
-	if (!C.char || !C.result) return <Spinner label={t("common.loading")} />;
+	if (C.error || !C.char || !C.result) return <PageWait error={C.error} retry={C.reload} />;
 	const {char, result} = C;
 	const sheet = result.sheet;
 	const readOnly = C.readOnly;
@@ -729,7 +728,7 @@ export function SheetPage ({id}) {
 				setRestUndo(null);
 			}}>{t("rest.undo")}</button>
 		</Banner> : null}
-		{restKind && C.canEditState ? <RestDialog kind={restKind} rests={rests} char={{...char, state: st}} sheet={sheet} idx={idx} roll={roll} onClose={() => setRestKind(null)} onTake={after => {
+		{restKind && C.canEditState ? <RestDialog kind={restKind} rests={rests} char={{...char, state: st}} sheet={sheet} idx={idx} policy={C.policy} roll={roll} onClose={() => setRestKind(null)} onTake={after => {
 			setState(s => replaceState(s, after));
 			setRestUndo({kind: restKind, before: st, after, at: Date.now()});
 			if (partySignal.signal?.kind === restKind) partySignal.dismiss();

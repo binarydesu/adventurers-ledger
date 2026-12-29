@@ -272,10 +272,10 @@ function spellMember (sp, note, ctx) {
 	return undefined;
 }
 
-/** The lists below one level: [spells], or {"_": [spells], daily: {"1": [spells]}}. `depth` ends the walk. */
 /** What the number of uses in the data is for. Its keys are numbers, the proficiency bonus or an ability. */
 const USE_PERIODS = new Set(["daily", "rest", "resource"]);
 
+/** The lists below one level: [spells], or {"_": [spells], daily: {"1": [spells]}}. `depth` ends the walk. */
 function spellLists (v, note, ctx, depth = 0, period = null) {
 	if (Array.isArray(v) || typeof v === "string") return list(spellMember)(v, note, ctx);
 	if (isObj(v) && depth < 3) {

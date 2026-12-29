@@ -17,3 +17,6 @@ export const cleanLine = text => text.replace(LINE_RE, c => (/\s/.test(c) ? " " 
 /** Without the characters that nobody sees. NPCs and encounters of an older version can have them, and still load. */
 export const lineWithoutMarks = text => text.replace(LINE_MARKS_RE, "");
 export const textWithoutMarks = text => text.replace(TEXT_MARKS_RE, "");
+
+/** The shortest code that lets a person register. */
+export const MIN_REGISTRATION_CODE = 8;

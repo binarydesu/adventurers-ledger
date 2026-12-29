@@ -3,7 +3,7 @@ import {useEffect, useMemo, useState} from "react";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {useCharacter} from "../lib/character.js";
-import {Spinner} from "../components/ui.jsx";
+import {PageWait} from "../components/ui.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {ABILITIES, fmtMod, displayName} from "@shared/util.js";
 import {abilitiesOf} from "@shared/engine/more-abilities.js";
@@ -26,8 +26,7 @@ export function PrintPage ({id}) {
 		document.title = C.char?.name ? `${C.char.name} - ${t("app.name")}` : t("app.name");
 		return () => (document.title = t("app.name"));
 	}, [C.char?.name, t]);
-	if (C.error) return <div className="alert alert-danger" role="alert">{C.error} <a href="#/">{t("nav.roster")}</a></div>;
-	if (!C.char || !C.result) return <Spinner label={t("common.loading")} />;
+	if (C.error || !C.char || !C.result) return <PageWait error={C.error} retry={C.reload} />;
 	const {char, result} = C;
 	const s = result.sheet;
 	const missing = s.spellcasting.missing;

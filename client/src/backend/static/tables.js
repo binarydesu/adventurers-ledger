@@ -214,20 +214,17 @@ export class Tables {
 				const {id, name, size} = offered.find(b => b.id === wanted) || {size: Infinity};
 				if (size > left) continue;
 				left -= size;
-				let whole = "";
-				while (whole !== null && whole.length < size) {
-					let part;
-					try {
-						part = (await ask("/table/homebrew", {id, at: whole.length}))?.text;
-					} catch (e) {
-						if (e.status !== 404) throw e;
-						whole = null; // the DM deleted the file in the meantime, and the other files still count
-						continue;
+				try {
+					let text = "";
+					while (text.length < size) {
+						const part = (await ask("/table/homebrew", {id, at: text.length}))?.text;
+						if (typeof part !== "string" || !part || text.length + part.length > size) throw new ApiError(502, "table_failed", "The table sent an answer that this app does not understand: not a file");
+						text += part;
 					}
-					if (typeof part !== "string" || !part || whole.length + part.length > size) throw new ApiError(502, "table_failed", "The table sent an answer that this app does not understand: not a file");
-					whole += part;
+					files.push({id, name, text});
+				} catch (e) {
+					if (e.status !== 404) throw e; // the DM deleted the file in the meantime, and the other files still count
 				}
-				if (whole !== null) files.push({id, name, text: whole});
 			}
 			return {files};
 		});

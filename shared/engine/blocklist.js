@@ -2,7 +2,7 @@
 // server or into the sources of a party. The file comes from outside: every field is checked, and no text of
 // the file becomes a property name. The server checks the result again when it is saved.
 
-import {SOURCE_ID_RE, addSources} from "./sources.js";
+import {POLICY_KINDS, SOURCE_ID_RE, addSources} from "./sources.js";
 import {isLine} from "../text-rules.js";
 
 export const BLOCKLIST_LIMITS = Object.freeze({bytes: 2 * 1024 * 1024, entries: 10000});
@@ -10,8 +10,6 @@ export const BLOCKLIST_LIMITS = Object.freeze({bytes: 2 * 1024 * 1024, entries: 
 // The limits of PUT /api/admin/content and of the source policy of a party (server/api.js).
 export const POLICY_LIMITS = Object.freeze({sources: 2000, entities: 5000, partySources: 300});
 
-// The entity kinds of the content policy. A unit test compares them with the list of the server.
-const KINDS = new Set(["class", "subclass", "race", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "monster"]);
 // A block of the kind "item" counts for magic variants too.
 const kindOf = category => (category === "magicvariant" ? "item" : category);
 const CATEGORY_MAX = 60;
@@ -44,7 +42,7 @@ function readEntry (raw) {
 	if (source !== "*" && (!SOURCE_ID_RE.test(source) || isProtoName(source))) return {reason: "invalid"};
 	// Category "*" with hash "*" blocks a whole source.
 	if (category === "*") return hash === "*" && source !== "*" ? {source} : {reason: "wildcard"};
-	if (!KINDS.has(kindOf(category))) return {reason: "category", category};
+	if (!POLICY_KINDS.includes(kindOf(category))) return {reason: "category", category};
 	// For example "all spells of a source": the content policy has no such rule.
 	if (hash === "*" || name === "*" || source === "*") return {reason: "wildcard"};
 	if (!isCleanText(name, NAME_MAX)) return {reason: "invalid"};

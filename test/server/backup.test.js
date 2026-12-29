@@ -500,6 +500,7 @@ test("a fight from the page of the DM and the same fight from a file give the sa
 			{id: id(2), kind: "pc", name: "Bob", characterId: bobChar.id, init: "12", conditions: ["prone"]},
 			{id: id(3), kind: "pc", name: "Bob again", characterId: bobChar.id, init: 11},
 			{id: id(4), kind: "pc", name: "Anna", init: "", note: "late"},
+			{id: id(7), kind: "npc", name: "No sidekick here", npcId: "npc-00000002", sidekick: true, init: 1},
 		],
 		waiting: [{id: id(1), kind: "npc", name: "It is there already", arrives: 2}, {id: id(5), kind: "npc", name: "Wolf", npcId: "npc-00000001", sidekick: true, arrives: 0}, {id: id(6), kind: "pc", name: "No player waits"}],
 		removed: [{id: id(2), name: "It is back"}, ...Array.from({length: MAX_REMOVED + 5}, (_, i) => ({id: `gone-${100000 + i}`, name: `Rat ${i}`, defeated: true}))],
@@ -513,8 +514,8 @@ test("a fight from the page of the DM and the same fight from a file give the sa
 		const url = `/api/parties/${party.id}/initiative`;
 		assert.equal((await alice.req("PUT", url, {body: {initiative: fight}})).status, 200);
 		const fromPage = list();
-		assert.deepEqual([fromPage.turn, fromPage.combatants.map(c => c.name), fromPage.waiting.map(c => [c.name, c.arrives, c.sidekick]), fromPage.removed.length, fromPage.removed.at(-1).name, fromPage.usedNames],
-			[3, ["Orc", "Orc with the same id", "Bob", "Anna"], [["Wolf", 1, undefined]], MAX_REMOVED, `Rat ${MAX_REMOVED + 4}`, ["Orc 1"]]);
+		assert.deepEqual([fromPage.turn, fromPage.combatants.map(c => c.name), fromPage.combatants.at(-1).sidekick, fromPage.waiting.map(c => [c.name, c.arrives, c.sidekick]), fromPage.removed.length, fromPage.removed.at(-1).name, fromPage.usedNames],
+			[3, ["Orc", "Orc with the same id", "Bob", "Anna", "No sidekick here"], undefined, [["Wolf", 1, undefined]], MAX_REMOVED, `Rat ${MAX_REMOVED + 4}`, ["Orc 1"]]);
 		await app.store.parties.put({...app.store.parties.get(party.id), initiative: fight});
 		const {buf} = await download(admin, true);
 		assert.equal((await apply(admin, buf, (await preview(admin, buf)).data.confirm)).status, 200);

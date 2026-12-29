@@ -6,7 +6,8 @@ import {useT} from "../i18n/index.js";
 import {Modal} from "./ui.jsx";
 import {Entries} from "./Entries.jsx";
 import {NpcChanges} from "./NpcChanges.jsx";
-import {averageRoll, MAX_SIDEKICK_LEVEL, missingSpells} from "@shared/sidekick-data.js";
+import {averageHp} from "@shared/engine/hit-points.js";
+import {MAX_SIDEKICK_LEVEL, missingSpells} from "@shared/sidekick-data.js";
 import {averageLevel, changedValues, isTooStrong, sidekickClass, sidekickClasses, takeBack, takeSteps} from "@shared/sidekick.js";
 import {textsWithNumbers} from "@shared/npc-numbers.js";
 import {ABILITIES, abilityMod, displayName, fmtMod} from "@shared/util.js";
@@ -82,7 +83,7 @@ function Level ({step, spells, answers, onChange, hpError}) {
 		<div className="side-choices">
 			<div className="field">
 				<label htmlFor={`${uid}hp`}>{t("side.hp", {die: `d${step.faces}`})}</label>
-				<input id={`${uid}hp`} type="text" inputMode="numeric" autoComplete="off" maxLength={2} value={answers.hp || ""} placeholder={t("side.average", {n: averageRoll(step.faces)})} aria-invalid={hpError} aria-describedby={hpError ? `${uid}hp-error` : undefined} onChange={e => onChange({...answers, hp: e.target.value})} />
+				<input id={`${uid}hp`} type="text" inputMode="numeric" autoComplete="off" maxLength={2} value={answers.hp || ""} placeholder={t("side.average", {n: averageHp(step.faces)})} aria-invalid={hpError} aria-describedby={hpError ? `${uid}hp-error` : undefined} onChange={e => onChange({...answers, hp: e.target.value})} />
 				{hpError ? <p className="field-error small" id={`${uid}hp-error`}>{t("side.hpWrong", {max: step.faces})}</p> : null}
 			</div>
 			{step.decisions.map(choice)}

@@ -30,3 +30,6 @@
 2026-12-28: `server/initiative-state.js` reads the initiative for the API and for a backup. A waiting monster is never
 a sidekick, and the list of removed monsters keeps its newest entries. Two figures with one id get two ids. The invite
 code, the readers of a line of text and the kinds of a content policy also have one place each.
+
+2026-12-29: The final review found two rests. The block list had its own list of the kinds. A restored fight kept the
+mark of a sidekick that does not travel with the party. Both are fixed.

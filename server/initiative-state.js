@@ -11,10 +11,10 @@ const numberOrNull = (value, min, max) => (value == null || value === "" ? null 
 
 /**
  * Builds the list again field by field, without its version. `fail(text)` makes the error for a wrong value.
- * `isMember(characterId)` and `isSidekick(npcId)` say who belongs to the party. `max` is the number of combatants.
+ * `isMember(characterId)` and `isSidekick(npcId)` say who belongs to the party.
  */
-export function readInitiative (value, {fail, isMember, isSidekick, max = MAX_COMBATANTS}) {
-	if (!isObj(value) || !Array.isArray(value.combatants) || value.combatants.length > max) throw fail("Invalid initiative state");
+export function readInitiative (value, {fail, isMember, isSidekick}) {
+	if (!isObj(value) || !Array.isArray(value.combatants) || value.combatants.length > MAX_COMBATANTS) throw fail("Invalid initiative state");
 	const line = lineReader(fail);
 	const list = key => (Array.isArray(value[key]) ? value[key] : []);
 	const ids = new Set();
@@ -73,7 +73,7 @@ export function readInitiative (value, {fail, isMember, isSidekick, max = MAX_CO
 		started,
 		combatants: places.filter(Boolean),
 		// The monsters that arrive in a later round. One that is in the list already has arrived.
-		waiting: list("waiting").slice(0, max).filter(c => isObj(c) && c.kind !== "pc" && isNew(c)).map(c => ({...read(c, true), arrives: clamp(c.arrives, 1, 999), ...(c.told === true ? {told: true} : {})})),
+		waiting: list("waiting").slice(0, MAX_COMBATANTS).filter(c => isObj(c) && c.kind !== "pc" && isNew(c)).map(c => ({...read(c, true), arrives: clamp(c.arrives, 1, 999), ...(c.told === true ? {told: true} : {})})),
 		// Only a running fight has removed monsters. The newest ones count.
 		removed: (started ? list("removed").slice(-MAX_REMOVED) : []).filter(c => isObj(c) && isId(c.id) && isNew(c)).map(c => ({id: c.id, name: line(c.name, 80, "name", {required: true}), hidden: Boolean(c.hidden), defeated: Boolean(c.defeated)})),
 		usedNames: [...new Set(list("usedNames").slice(-MAX_USED_NAMES).map(x => line(x, 80, "name", {required: true})))],

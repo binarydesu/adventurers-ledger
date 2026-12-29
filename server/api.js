@@ -26,7 +26,7 @@ import {registerEncounters} from "./encounters.js";
 import {registerNpcs} from "./npcs.js";
 import {endShares, registerSidekicks, sidekicksIn} from "./sidekicks.js";
 import {dmCard, withoutPlayers} from "../shared/sidekick-share.js";
-import {isLine} from "../shared/text-rules.js";
+import {MIN_REGISTRATION_CODE, isLine} from "../shared/text-rules.js";
 import {moveToTrash, registerTrash} from "./trash.js";
 import {INVITE_RE, PARTY_CONTENT, inviteCode} from "./backup-party.js";
 import {readInitiative} from "./initiative-state.js";
@@ -334,7 +334,7 @@ export function registerApi (router, deps) {
 		if (body.registration && ["open", "code", "closed"].includes(body.registration)) store.settings.data.registration = body.registration;
 		if (body.registrationCode !== undefined) {
 			const code = body.registrationCode == null ? null : strField(body.registrationCode, 100, "registrationCode");
-			if (code && code.length < 8) throw new HttpError(400, "invalid", "Registration code must have at least 8 characters");
+			if (code && code.length < MIN_REGISTRATION_CODE) throw new HttpError(400, "invalid", `Registration code must have at least ${MIN_REGISTRATION_CODE} characters`);
 			store.settings.data.registrationCode = code;
 		}
 		if (body.homebrewUploads !== undefined) {
@@ -619,6 +619,26 @@ export function registerApi (router, deps) {
 		throw failed.reason;
 	};
 
+	/**
+	 * After one of the two saves of a join or a leave failed: the other document also goes back, so the same request
+	 * works again. `member` is the row that the party had before, or null.
+	 */
+	const undoMember = (partyId, characterId, member) => {
+		const party = store.parties.get(partyId);
+		const doc = store.characters.get(characterId);
+		if (!party || !doc || (doc.partyId && doc.partyId !== partyId)) return null;
+		const saves = [];
+		if (party.members.some(m => m.characterId === characterId) !== Boolean(member)) {
+			party.members = member ? [...party.members, member] : party.members.filter(m => m.characterId !== characterId);
+			saves.push(store.parties.put(party));
+		}
+		if (Boolean(doc.partyId) !== Boolean(member)) {
+			doc.partyId = member ? partyId : null;
+			saves.push(store.characters.put(doc));
+		}
+		return Promise.all(saves);
+	};
+
 	/** After a character is no member any more: without another one, its player is not in the party. The DM always is. */
 	const afterMember = (party, userId) => {
 		if (userId !== party.dmId && !party.members.some(m => m.userId === userId)) live.kick(party.id, userId);
@@ -833,9 +853,10 @@ export function registerApi (router, deps) {
 		if (doc.partyId && doc.partyId !== party.id) throw new HttpError(400, "invalid", "Character is already in another party");
 		if (doc.data.ruleset !== party.ruleset) throw new HttpError(400, "ruleset_mismatch", `This party uses the ${party.ruleset} rules`);
 		if (party.members.length >= 12) throw new HttpError(400, "invalid", "Party is full (12)");
-		if (!party.members.some(m => m.characterId === doc.id)) party.members.push({userId: user.id, characterId: doc.id, joinedAt: new Date().toISOString(), ...(isLocked(party.leveling) ? {level: Math.max(1, doc.data.levels.length)} : {})});
+		const before = party.members.find(m => m.characterId === doc.id) || null;
+		if (!before) party.members.push({userId: user.id, characterId: doc.id, joinedAt: new Date().toISOString(), ...(isLocked(party.leveling) ? {level: Math.max(1, doc.data.levels.length)} : {})});
 		doc.partyId = party.id;
-		await Promise.all([store.characters.put(doc), store.parties.put(party)]);
+		await allSaved([store.characters.put(doc), store.parties.put(party)], () => undoMember(party.id, doc.id, before));
 		live.publish(party.id, "party", {reload: true});
 		sendJson(ctx.res, 200, {party: partyView(party, partyRole(party, user), user)});
 	});
@@ -853,7 +874,7 @@ export function registerApi (router, deps) {
 		const c = store.characters.get(member.characterId);
 		if (c) c.partyId = null;
 		// Both at once: a party that somebody deletes during the first save must not come back.
-		await Promise.all([c ? store.characters.put(c) : null, store.parties.put(party)]);
+		await allSaved([c ? store.characters.put(c) : null, store.parties.put(party)], () => undoMember(party.id, member.characterId, member));
 		afterMember(party, member.userId);
 		live.publish(party.id, "party", {reload: true});
 		sendJson(ctx.res, 200, {ok: true});

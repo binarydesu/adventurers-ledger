@@ -29,3 +29,6 @@ restart. The save queue of the client tries again on status 500, but never gets 
 2026-12-28: Done. After an error, the memory goes back to the state of the disk, so a second try of the client works.
 The file of the logins is an exception, because an admin must get in with a full disk. Tests:
 `test/server/write-errors.test.js`.
+
+2026-12-29: The final review found the same fault in "Join" and "Leave". Both now undo the save that worked, so a
+second try works.

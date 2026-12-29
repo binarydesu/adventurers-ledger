@@ -633,6 +633,8 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 	.inv-table th:nth-child(-n+2), .inv-table td:nth-child(-n+2) { text-align: center; }
 	.inv-table input.inv-qty { width: 52px; padding-left: 4px; padding-right: 4px; }
 	.inv-row--inside .inv-item { margin-left: 8px; padding-left: 20px; }
+	/* The longest text without a break sets the width of the column. */
+	.inv-scroll .btn, .inv-scroll .pill { white-space: normal; }
 	.inv-row--inside .inv-item--drag { padding-left: 4px; }
 	.inv-row--inside .inv-item--empty { padding-left: calc(4px + var(--fold)); }
 }

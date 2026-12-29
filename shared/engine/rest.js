@@ -46,9 +46,11 @@ export const hitDieHeal = (total, ruleset) => Math.max(ruleset === "2024" ? 1 : 
  * `total` has the Constitution modifier. With `newDay` (true, or a number of days), items get charges back. `regained` has the rolled numbers
  * of those that roll them: resource id -> number. `halfSlots` is for a long rest of one hour (Epic Heroism). The state of `char` stays as it is.
  * With the data index `idx`, the maximum of the hit points is the one after the rest, without the effects that end.
+ * `sourcePolicy` has the allowed sources and the variants of the rules, as for the sheet.
  */
-export function restState (char, sheet, kind, {hitDice = [], newDay = false, regained = {}, halfSlots = false, idx = null} = {}) {
+export function restState (char, sheet, kind, {hitDice = [], newDay = false, regained = {}, halfSlots = false, idx = null, sourcePolicy} = {}) {
 	const s = {...newState(), ...structuredClone(char.state || {})};
+	const maxAfter = () => evaluate({...char, state: s}, idx, {sourcePolicy}).sheet.hp.max;
 	// The state can have more spent than there is, for example when the character lost levels. Only what there is comes back.
 	for (const [die, n] of Object.entries(s.hitDiceUsed)) s.hitDiceUsed[die] = Math.min(sheet.hitDice[die] || 0, n);
 	// The options of a Mode that are not in use also get their uses back.
@@ -60,7 +62,7 @@ export function restState (char, sheet, kind, {hitDice = [], newDay = false, reg
 	endEffectsAtRest(s, kind);
 	if (newDay) newDayCounters(s, sheet.resources, regained, Number(newDay));
 	if (kind === "short") {
-		const max = idx ? evaluate({...char, state: s}, idx).sheet.hp.max : sheet.hp.max;
+		const max = idx ? maxAfter() : sheet.hp.max;
 		if (s.hp.current != null) s.hp.current = Math.min(max, s.hp.current);
 		for (const {die, total} of hitDice) {
 			if (!freeDice(s, die, sheet.hitDice[die] || 0)) continue;
@@ -84,7 +86,7 @@ export function restState (char, sheet, kind, {hitDice = [], newDay = false, reg
 	s.wildShape = null;
 	// 2014: exhaustion 4 halves the maximum. The rest fills up to the maximum that applies after it.
 	const whole = char.ruleset === "2014" && s.exhaustion < 4 ? sheet.hp.whole ?? sheet.hp.max : sheet.hp.max;
-	s.hp.current = idx ? evaluate({...char, state: s}, idx).sheet.hp.max : whole;
+	s.hp.current = idx ? maxAfter() : whole;
 	return s;
 }
 

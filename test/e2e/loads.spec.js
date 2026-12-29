@@ -168,7 +168,9 @@ test("the page takes the new rules data when a slow build is ready", async () =>
 	await expect(row).toBeVisible();
 	let slow = true;
 	const isSession = url => url.pathname === "/api/session";
+	let asked = 0;
 	await page.route(isSession, async route => {
+		asked++;
 		const res = await route.fetch();
 		await route.fulfill({response: res, json: {...await res.json(), ...(slow ? {data: "refreshing"} : {})}});
 	});
@@ -177,7 +179,7 @@ test("the page takes the new rules data when a slow build is ready", async () =>
 	await row.getByRole("button", {name: "Switch off"}).click();
 	const note = page.getByTestId("data-building");
 	await expect(note).toBeVisible();
-	await page.waitForTimeout(3500); // longer than a page guessed before
+	await expect.poll(() => asked, {timeout: 10_000}).toBeGreaterThan(3); // the page asks again and again, and does not guess
 	await expect(note).toBeVisible();
 	expect(loads).toBe(0);
 	slow = false;
@@ -272,6 +274,14 @@ test("the planner of encounters has its tables after \"Try again\"", async () =>
 	await end();
 	await plan.getByRole("button", {name: "Try again"}).click();
 	await expect(plan.getByRole("button", {name: "Suggest monsters"})).toBeVisible();
+	// Without the tables alone, the encounters stay.
+	const endTables = await failing("/api/data/game-tables");
+	await page.reload();
+	await expect(plan.getByRole("alert")).toContainText("The tables of the books did not load");
+	await expect(plan.getByRole("region", {name: "Bridge"})).toBeVisible();
+	await endTables();
+	await plan.getByRole("button", {name: "Try again"}).click();
+	await expect(plan.getByRole("alert")).toHaveCount(0);
 	await api("DELETE", `/api/parties/${party.id}`);
 });
 

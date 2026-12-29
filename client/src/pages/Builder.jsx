@@ -9,7 +9,7 @@ import {sourceText} from "../lib/source-text.js";
 import {SourcesDialog, sourcesText} from "../components/SourcePicker.jsx";
 import {BlockedParts} from "../components/BlockedParts.jsx";
 import {SaveConflicts} from "../components/SaveConflicts.jsx";
-import {Confirm, Icon, Spinner, DiceButton, SourceBadge, DieIcon, IntField} from "../components/ui.jsx";
+import {Confirm, Icon, PageWait, DiceButton, SourceBadge, DieIcon, IntField} from "../components/ui.jsx";
 import {warningText} from "../components/Findings.jsx";
 import {ListDetail} from "../components/ListDetail.jsx";
 import {originFilterDefs, originValues} from "../lib/origin-filters.js";
@@ -567,8 +567,7 @@ export function BuilderPage ({id, step: rawStep}) {
 	// the equipment: {equipment, open, select}.
 	const [marked, setMarked] = useState(null);
 	const opts = useMemo(() => (C.char && idx ? availableOptions(idx, C.char.ruleset, C.policy) : null), [C.char?.ruleset, C.policy, idx]);
-	if (C.error) return <div className="alert alert-danger">{C.error}</div>;
-	if (!C.char || !C.result || !opts) return <Spinner label={t("common.loading")} />;
+	if (C.error || !C.char || !C.result || !opts) return <PageWait error={C.error} retry={C.reload} />;
 	if (C.readOnly) return <div className="alert alert-warning">{t("sheet.readOnly")}</div>;
 	const ctx = {id, char: C.char, update: C.update, result: C.result, opts, policy: C.policy, canShop: C.canShop, leveling: C.leveling, onMark: setMarked};
 	const Step = {class: ClassStep, background: BackgroundStep, species: SpeciesStep, abilities: AbilitiesStep, equipment: EquipmentStep, spells: SpellsStep, details: DetailsStep, review: ReviewStep}[step] || ClassStep;

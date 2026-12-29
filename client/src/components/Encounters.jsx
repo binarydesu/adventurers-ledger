@@ -236,9 +236,9 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop}) {
 
 	const head = <div className="panel__head"><h3 className="panel__title">{t("enc.title")}</h3><span className="grow" /><span className="pill">{t("loot.private")}</span></div>;
 	// Without a connection, the list, the monsters and the tables fail together. One button loads them all again.
-	if (failed || tablesFailed) return <section className="panel loot" aria-label={t("enc.title")}>{head}<div className="panel__body"><NoList retry={() => {
-		if (failed) reload();
-		retryTables();
+	if (failed) return <section className="panel loot" aria-label={t("enc.title")}>{head}<div className="panel__body"><NoList retry={() => {
+		reload();
+		if (tablesFailed) retryTables();
 		if (npcsFailed) reloadNpcs();
 		if (error) retry();
 	}} /></div></section>;
@@ -422,6 +422,7 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop}) {
 		{head}
 		<div className="panel__body">
 			<p className="small muted">{t("enc.intro")}</p>
+			{tablesFailed ? <NoList retry={retryTables} message={t("enc.tablesNotLoaded")} /> : null}
 			{npcsFailed ? <NoList retry={reloadNpcs} message={t("enc.npcsNotLoaded")} /> : null}
 			<form className="row mb" onSubmit={create}>
 				<input type="text" maxLength={80} required placeholder={t("loot.newPlaceholder")} aria-label={t("enc.newName")} value={name} onChange={e => setName(e.target.value)} className="grow" />

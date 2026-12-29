@@ -19,7 +19,7 @@ function changeText (t, change, idx) {
 	return t(`rest.change.${change.kind}`, change);
 }
 
-export function RestDialog ({kind, rests, char, sheet, idx, roll, onTake, onClose}) {
+export function RestDialog ({kind, rests, char, sheet, idx, policy, roll, onTake, onClose}) {
 	const t = useT();
 	const [dice, setDice] = useState([]); // the hit dice rolled in this dialog: {id, die, total}
 	const [picks, setPicks] = useState({}); // the Modes that the player changed in this dialog: id -> value
@@ -31,7 +31,7 @@ export function RestDialog ({kind, rests, char, sheet, idx, roll, onTake, onClos
 	const days = newDay ? newDays.days : 0;
 	const [fullNight, setFullNight] = useState(false); // Epic Heroism: 8 hours in the place of one
 	const asksNight = rests === "heroic" && kind === "long" && sheet.spellcasting.slots.some(n => n > 0);
-	const rules = {hitDice: dice, newDay: days, halfSlots: asksNight && !fullNight, idx};
+	const rules = {hitDice: dice, newDay: days, halfSlots: asksNight && !fullNight, idx, sourcePolicy: policy};
 	const hasDaily = sheet.resources.some(r => r.recharge === "day");
 	const state = char.state || {};
 	const after = restState(char, sheet, kind, rules);

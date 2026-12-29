@@ -1,7 +1,7 @@
 // The data layer keeps one stat block per monster of the (policy-filtered) bestiary (shared/monster-stat.js), and the
 // short list of all monsters for the monster browser. Monster data is untrusted (homebrew).
 
-import {ABILITIES, DAMAGE_TYPES, entKey} from "../../shared/util.js";
+import {ABILITIES, CONDITIONS, DAMAGE_TYPES, entKey} from "../../shared/util.js";
 import {MOVES, SIZE_NAMES, isObj, moveValue, num, text} from "../../shared/monster-stat.js";
 
 export {STAT_LIMITS, buildMonsterStat, initiativeBonus, speedLine, speedNumbers} from "../../shared/monster-stat.js";
@@ -83,7 +83,6 @@ const MISC_CODES = new Map(Object.entries({
 	AOE: "Areas of effect", CUR: "Inflicts a curse", DIS: "Inflicts a disease", HPR: "Lowers the hit point maximum", MW: "Melee weapon attacks", RW: "Ranged weapon attacks", MA: "Melee attacks", RA: "Ranged attacks",
 	MLW: "Melee weapons", RNG: "Ranged weapons", RCH: "Reach attacks", THW: "Thrown weapons",
 }));
-const CONDITIONS = ["blinded", "charmed", "deafened", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"];
 const MAX_WORDS = 40;
 /** A file with more different words than this gets no further ones, because each of them is a button. */
 const MAX_TAGS = 4000;

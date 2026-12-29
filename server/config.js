@@ -1,6 +1,7 @@
 // Server configuration from environment variables (with safe defaults).
 
 import path from "node:path";
+import {MIN_REGISTRATION_CODE} from "../shared/text-rules.js";
 
 function bool (v, dflt) {
 	if (v == null || v === "") return dflt;
@@ -12,9 +13,6 @@ function num (v, dflt, min, max) {
 	if (!Number.isFinite(n)) return dflt;
 	return Math.max(min, Math.min(max, n));
 }
-
-/** The admin page asks for this length too. */
-const MIN_CODE = 8;
 
 export function loadConfig (env = process.env) {
 	const storageDir = path.resolve(env.STORAGE_DIR || "./storage");
@@ -34,9 +32,9 @@ export function loadConfig (env = process.env) {
 		sessionIdleHours: num(env.SESSION_IDLE_HOURS, 24 * 7, 1, 24 * 90),
 		sessionMaxDays: num(env.SESSION_MAX_DAYS, 30, 1, 365),
 		registration: ["open", "code", "closed"].includes(env.REGISTRATION) ? env.REGISTRATION : "closed",
-		registrationCode: env.REGISTRATION_CODE?.length >= MIN_CODE ? env.REGISTRATION_CODE : null,
+		registrationCode: env.REGISTRATION_CODE?.length >= MIN_REGISTRATION_CODE ? env.REGISTRATION_CODE : null,
 		// The start of the server writes them into the log.
-		warnings: env.REGISTRATION_CODE && env.REGISTRATION_CODE.length < MIN_CODE ? [`REGISTRATION_CODE is shorter than ${MIN_CODE} characters, so nobody can register with it`] : [],
+		warnings: env.REGISTRATION_CODE && env.REGISTRATION_CODE.length < MIN_REGISTRATION_CODE ? [`REGISTRATION_CODE is shorter than ${MIN_REGISTRATION_CODE} characters, so nobody can register with it`] : [],
 		imgCacheMaxMb: num(env.IMG_CACHE_MAX_MB, 1024, 16, 1024 * 64),
 		fivetoolsPublicUrl: env.FIVETOOLS_PUBLIC_URL || null,
 		// A timer takes 24 days at most.

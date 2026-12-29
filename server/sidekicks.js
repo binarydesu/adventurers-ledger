@@ -18,9 +18,11 @@ export function endShares (party, userId) {
 	if (!isPlayer(party, userId) && party.sidekicks?.some(x => x.sharedWith === userId)) party.sidekicks = party.sidekicks.map(x => (x.sharedWith === userId ? {...x, sharedWith: null, version: x.version + 1} : x));
 }
 
+/** Whether an NPC is a sidekick that travels with the party. */
+export const travels = (party, doc) => Boolean(doc) && doc.ownerId === party.dmId && Boolean(doc.data.sidekick?.parties.some(p => p.id === party.id));
+
 /** What the routes of a party ask about its sidekicks and its initiative list. */
 export function sidekicksIn ({store, live}) {
-	const travels = (party, doc) => Boolean(doc) && doc.ownerId === party.dmId && Boolean(doc.data.sidekick?.parties.some(p => p.id === party.id));
 	const entryOf = (party, npcId) => party.sidekicks?.find(x => x.npcId === npcId) || {npcId, sharedWith: null, hp: null, version: 0};
 	const change = (party, npcId, fields) => {
 		const old = entryOf(party, npcId);

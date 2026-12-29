@@ -5,7 +5,7 @@ import {useT} from "../i18n/index.js";
 import {sourceText} from "../lib/source-text.js";
 import {navigate} from "../lib/router.js";
 import {useCharacter} from "../lib/character.js";
-import {Spinner, DieIcon} from "../components/ui.jsx";
+import {PageWait, DieIcon} from "../components/ui.jsx";
 import {spellLevelLabel} from "../lib/format.js";
 import {Entries} from "../components/Entries.jsx";
 import {ChoiceList} from "../components/Choices.jsx";
@@ -110,8 +110,7 @@ export function LevelUpPage ({id}) {
 		navigate(`/c/${id}/sheet`);
 	};
 	const opts = useMemo(() => (C.char && idx ? availableOptions(idx, C.char.ruleset, C.policy) : null), [C.char?.ruleset, C.policy, idx]);
-	if (C.error) return <div className="alert alert-danger">{C.error}</div>;
-	if (!C.char || !C.result || !opts || !C.partyKnown) return <Spinner label={t("common.loading")} />;
+	if (C.error || !C.char || !C.result || !opts || !C.partyKnown) return <PageWait error={C.error} retry={C.reload} />;
 	if (C.readOnly) return <div className="alert alert-warning">{t("sheet.readOnly")}</div>;
 	const {char, result} = C;
 	const levels = char.levels || [];

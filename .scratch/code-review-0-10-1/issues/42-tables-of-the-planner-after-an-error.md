@@ -24,3 +24,5 @@ missing until the DM leaves the page. `at-the-table/21` asks for a button that w
 
 2026-12-28: Done. All users of the tables share one request, so "Try again" also helps the loot generator and the
 rating of an NPC.
+
+2026-12-29: When only the tables fail, the encounters stay on the page. A message with "Try again" stands above them.

@@ -24,3 +24,6 @@ rest" is still in it. With -10 hit points, the character has 24 of 34 after the 
 
 2026-12-28: Done. The rest computes the maximum again from the play state after it, so spell effects and exhaustion
 count too. The same is true for a short rest.
+
+2026-12-29: The final review found that a rest did not count the allowed sources and the variants of the party. It does
+now.

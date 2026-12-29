@@ -79,6 +79,19 @@ test("a long rest gives the hit points of the maximum without the effects that e
 	}
 });
 
+test("a rest counts the sources that the party allows", () => {
+	const char = hero({ruleset: "2024", choices: {"L4:asi": "tough|tst"}, levels: Array(4).fill({class: "fighter|tst", hp: 10})}, {hp: {current: 1, temp: 0}});
+	const without = {mode: "blacklist", list: ["TST"]};
+	const all = {mode: "all", list: []};
+	const max = (c, sourcePolicy) => evaluate(c, idx, {sourcePolicy}).sheet.hp.max;
+	assert.notEqual(max(char, all), max(char, without));
+	for (const [own, sourcePolicy] of [[all, without], [without, all]]) {
+		const c = {...char, sourcePolicy: own};
+		const {sheet} = evaluate(c, idx, {sourcePolicy});
+		assert.equal(restState(c, sheet, "long", {idx, sourcePolicy}).hp.current, sheet.hp.max);
+	}
+});
+
 test("an effect ends at the rest that the player chose", () => {
 	const effects = [BLESSED, {...BLESSED, id: "short", name: "Quick", until: "short"}, {...BLESSED, id: "ever", name: "Ever", until: null}];
 	const char = hero({effects}, {activeEffects: ["bless", "short", "ever"]});

@@ -6,7 +6,7 @@ import {useT} from "../i18n/index.js";
 import {sourceText} from "../lib/source-text.js";
 import {navigate} from "../lib/router.js";
 import {useCharacter} from "../lib/character.js";
-import {Spinner} from "../components/ui.jsx";
+import {PageWait} from "../components/ui.jsx";
 import {Entries} from "../components/Entries.jsx";
 import {ChoiceList} from "../components/Choices.jsx";
 import {SaveConflicts} from "../components/SaveConflicts.jsx";
@@ -33,8 +33,7 @@ export function PlanPage ({id}) {
 		const at = n => (n === has ? {char, result} : atLevel(char, idx, n, result, {sourcePolicy: C.policy}));
 		return {old: at(level - 1), now: at(level)};
 	}, [char, result, idx, level, planned, has, C.policy]);
-	if (C.error) return <div className="alert alert-danger">{C.error}</div>;
-	if (!char || !result || !opts) return <Spinner label={t("common.loading")} />;
+	if (C.error || !char || !result || !opts) return <PageWait error={C.error} retry={C.reload} />;
 	if (C.readOnly) return <div className="alert alert-warning">{t("sheet.readOnly")}</div>;
 	if (!has) {
 		navigate(`/c/${id}/build/class`);

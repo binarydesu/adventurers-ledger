@@ -103,7 +103,7 @@ test("the lists and the details show the code itself", async () => {
 		assert.deepEqual([list.itemTypeLabel(item), list.featRow(feat, "a").cells.category, list.optionalFeatureRow(option, "a").cells.type], [code, code, code]);
 		assert.equal(format.spellLevelSchool(spell), `1st-level ${code.toLowerCase()}`);
 		const background = {feats: [{anyFromCategory: {category: [code], count: 1}}]};
-		for (const [kind, entity] of [["spell", spell], ["item", item], ["feat", feat], ["background", background]]) assert.doesNotMatch(JSON.stringify(view.entityFacts(kind, entity)), NO_WORD, `${code}: ${kind}`);
+		for (const [kind, entity] of [["spell", spell], ["item", item], ["feat", feat], ["background", background]]) assert.doesNotMatch(JSON.stringify(view.entityFacts(kind, entity, key => key)), NO_WORD, `${code}: ${kind}`);
 	}
 });
 

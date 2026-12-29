@@ -41,7 +41,7 @@ function factBlocks (spell, t) {
 	const line = (title, runs) => ({type: "text", indent: 0, title, runs, bullet: false, boxed: false, fact: true});
 	const facts = [
 		line(null, runsOf(spellLevelSchool(spell), "i").concat(marks.length ? runsOf(` · ${marks.join(" · ")}`, "b") : [])),
-		...entityFacts("spell", spell).facts.map(([label, value]) => line(runsOf(`${label}:`), runsOf(value))),
+		...entityFacts("spell", spell, t).facts.map(([label, value]) => line(runsOf(`${label}:`), runsOf(value))),
 	];
 	return [...facts.slice(0, -1), {...facts.at(-1), last: true}];
 }

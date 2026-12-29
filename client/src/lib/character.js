@@ -210,5 +210,5 @@ export function useCharacter (id) {
 	const clearConflicts = useCallback(() => setConflicts([]), []);
 	/** Values that got lost at the table of another browser (static edition). */
 	const addConflicts = useCallback(list => setConflicts(now => [...now, ...list].slice(-20)), []);
-	return {doc, addConflicts, char: data || null, party, partyKnown, reloadParty, leveling: levelingOf(id, data, party, idx), result, error, saving, unsaved, conflicts, clearConflicts, update, discard, changedTo, policy, readOnly: doc ? doc.access !== "owner" : true, canShop: Boolean(doc?.shop), canAddItems: doc ? doc.addItems !== false : true, canEditState: doc ? ["owner", "dm"].includes(doc.access) : false};
+	return {doc, addConflicts, char: data || null, party, partyKnown, reloadParty, leveling: levelingOf(id, data, party, idx), result, error, reload: load, saving, unsaved, conflicts, clearConflicts, update, discard, changedTo, policy, readOnly: doc ? doc.access !== "owner" : true, canShop: Boolean(doc?.shop), canAddItems: doc ? doc.addItems !== false : true, canEditState: doc ? ["owner", "dm"].includes(doc.access) : false};
 }

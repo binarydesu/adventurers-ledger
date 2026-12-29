@@ -9,6 +9,7 @@
 // can choose: class names, or none for all spells. Its `title` is the name of the feature. The chosen spells are not a part
 // of a level: `spells` of the sidekick is [{name, source, level}]. `parties` are the parties where the sidekick travels.
 // sidekick.js adds a level and takes one back.
+import {averageHp} from "./engine/hit-points.js";
 import {abilityMod} from "./util.js";
 import {spellTag} from "./npc-text.js";
 
@@ -17,10 +18,8 @@ export const SIDEKICK_LIMITS = Object.freeze({parties: 50, features: 12, spells:
 
 const ABILITY_NAMES = {__proto__: null, str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma"};
 
-export const averageRoll = faces => Math.floor(faces / 2) + 1;
-
 /** The hit points that the levels add: the roll and the Constitution modifier for each one, but at least 1. */
-export const levelHp = (levels, faces, mod) => levels.reduce((sum, {hp}) => sum + Math.max(1, (hp ?? averageRoll(faces)) + mod), 0);
+export const levelHp = (levels, faces, mod) => levels.reduce((sum, {hp}) => sum + Math.max(1, (hp ?? averageHp(faces)) + mod), 0);
 
 /** The features of the class for the stat block. When a later level has a feature with the same name, its text counts. */
 export function sidekickFeatures (sidekick) {

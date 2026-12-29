@@ -27,3 +27,5 @@
 ## Comments
 
 2026-12-28: Done. An actor with 0 XP gives a character that does not count them, because Foundry always has a number.
+
+2026-12-29: The list "What an export leaves out" now names the effects of spells.

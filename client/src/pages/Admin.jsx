@@ -3,7 +3,7 @@ import {get, post, put} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {usePageLoad} from "../lib/page-load.js";
 import {useT} from "../i18n/index.js";
-import {Confirm, DataBuilding, PageWait, Spinner} from "../components/ui.jsx";
+import {Confirm, DataBuilding, PageWait} from "../components/ui.jsx";
 import {BackupPanel} from "../components/BackupPanel.jsx";
 import {BlocklistImport, countText} from "../components/BlocklistImport.jsx";
 import {SourceList} from "../components/SourceList.jsx";
@@ -24,15 +24,17 @@ export function DataSourceForm ({onSaved}) {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState(null);
 	const load = useCallback(async () => {
+		setError(null);
 		const res = await get("/api/admin/datasource");
 		setInfo(res);
 		const ds = res.dataSource;
 		if (ds && !ds.envManaged && ds.configured) setF({mode: ds.mode, url: ds.url || "", user: ds.user || "", pass: "", dir: ds.dir || "", imgUrl: ds.imgUrl || ""});
 	}, []);
+	const start = useCallback(() => load().catch(e => setError(e.message)), [load]);
 	useEffect(() => {
-		load().catch(e => setError(e.message));
-	}, [load]);
-	if (!info) return <Spinner label={t("common.loading")} />;
+		start();
+	}, [start]);
+	if (!info) return <PageWait error={error} retry={start} />;
 	const ds = info.dataSource;
 	const st = info.status;
 	return <div className="panel">

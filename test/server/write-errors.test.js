@@ -99,6 +99,26 @@ test("a deleted character stays when the trash does not get it", async () => {
 	assert.deepEqual((await req("GET", "/api/trash")).data.characters.map(c => c.name), ["Hero"]);
 });
 
+test("a second try works after a join or a leave that only one of the two documents got", async () => {
+	const {id} = await create("Guest");
+	const party = (await req("POST", "/api/parties", {name: "Table", ruleset: "2024"})).data.party;
+	const state = async () => [(await req("GET", `/api/parties/${party.id}`)).data.party.members.map(m => m.name), (await req("GET", `/api/characters/${id}`)).data.character.partyId];
+	const both = async (url, body, before, after) => {
+		for (const file of [id, party.id]) {
+			blocked = file;
+			notSaved(await req("POST", url, body));
+			blocked = null;
+			assert.deepEqual(await state(), before, `${url} without ${file === id ? "the character" : "the party"}`);
+		}
+		assert.equal((await req("POST", url, body)).status, 200);
+		assert.deepEqual(await state(), after);
+		await restart();
+		assert.deepEqual(await state(), after);
+	};
+	await both("/api/parties/join", {partyId: party.id, characterId: id}, [[], null], [["Guest"], party.id]);
+	await both(`/api/parties/${party.id}/leave`, {characterId: id}, [["Guest"], party.id], [[], null]);
+});
+
 test("a password that is not on the disk is not the new one, and a login works with a full disk", async () => {
 	blocked = "users.json";
 	notSaved(await req("POST", "/api/account/password", {current: "correct horse battery", next: "another long password"}));

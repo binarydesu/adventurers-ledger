@@ -29,7 +29,7 @@ import {ROLL_TEXT_MAX} from "../shared/roll-table.js";
 import {DM_DOCS} from "../shared/dm-docs.js";
 import {EVERYBODY} from "../shared/sidekick-share.js";
 import {readRollResult} from "../shared/dice.js";
-import {endShares, followNpc, sidekicksIn} from "./sidekicks.js";
+import {endShares, followNpc, sidekicksIn, travels} from "./sidekicks.js";
 
 const gzip = promisify(zlib.gzip);
 const gunzip = promisify(zlib.gunzip);
@@ -50,7 +50,6 @@ export const BACKUP_LIMITS = Object.freeze({
 	partyMembers: 12,
 	partyLog: 200,
 	partyLogEntryBytes: 24 * 1024, // the longest roll of the API has about 9 KB
-	combatants: 60,
 	policySources: 2000,
 	policyEntities: 5000,
 	keepPreRestore: 10,
@@ -69,10 +68,6 @@ function appVersion () {
 	} catch {
 		return "unknown";
 	}
-}
-
-function clampInt (v, min, max) {
-	return Math.max(min, Math.min(max, Math.trunc(Number(v) || 0)));
 }
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -213,7 +208,7 @@ export class BackupService {
 		const conflicts = [];
 		let repairs = 0;
 		const leftOut = []; // what does not fit any more: {kind, name}
-		const stays = []; // the members of a newer party of this server: {name, party}
+		const elsewhere = []; // the members of a newer party of this server: {name, party}
 
 		// --- Accounts. Local accounts always win: restore never changes an existing account.
 		const localById = new Map(auth.users.map(u => [u.id, u]));
@@ -354,7 +349,7 @@ export class BackupService {
 			const party = store.parties.get(home);
 			if (!party?.members.some(m => m.characterId === c.id)) continue;
 			if (c.partyId !== home) {
-				stays.push({name: c.data.name, party: party.name});
+				elsewhere.push({name: c.data.name, party: party.name});
 				staying.add(c.id);
 			}
 			c.partyId = home;
@@ -465,6 +460,9 @@ export class BackupService {
 			}
 			return {kind, docs, diff: null};
 		});
+		const npcs = dm.find(x => x.kind.key === "npcs").docs;
+		// A sidekick that only this server has goes on as a monster when the restore takes it from the party (followNpc).
+		for (const party of parties.values()) for (const c of party.initiative.combatants) if (c.sidekick && ![npcs, store.npcs].some(docs => travels(party, docs.get(c.npcId)))) delete c.sidekick;
 
 		// --- Settings
 		let contentPolicy;
@@ -507,7 +505,7 @@ export class BackupService {
 			contentPolicy: {changed: policyChanged},
 			repairs,
 			leftOut,
-			stays,
+			stays: elsewhere,
 			conflicts,
 		};
 		summary.users.added.sort((a, b) => a.username.localeCompare(b.username));
@@ -537,13 +535,12 @@ export class BackupService {
 		};
 	}
 
-	/** Party notes: every note is checked like a note from the API, and the totals keep the party file small. */
+	/** The fight of a party, with the same checks as one from the API. The version stays. */
 	#initiative (init, party, what) {
 		const out = readInitiative(init, {
 			fail: message => bad(`${what}: ${message}`),
 			isMember: () => true, // the restore looks at the members later, when it knows them all
-			isSidekick: () => true,
-			max: this.limits.combatants,
+			isSidekick: () => true, // the same
 		});
 		// A list from an older version has no such field, and it stays as it is.
 		for (const key of ["waiting", "removed", "usedNames"]) if (!Array.isArray(init[key])) delete out[key];
@@ -675,8 +672,8 @@ export class BackupService {
 
 		// 4. Follow-up work that cannot fail the restore.
 		if (this.live) for (const {doc, prev} of changes.filter(ch => ch.coll === store.parties && ch.prev)) {
-			const stays = new Set([doc.dmId, ...doc.members.map(m => m.userId)]);
-			for (const userId of new Set([prev.dmId, ...prev.members.map(m => m.userId)])) if (!stays.has(userId)) this.live.kick(doc.id, userId);
+			const people = new Set([doc.dmId, ...doc.members.map(m => m.userId)]);
+			for (const userId of new Set([prev.dmId, ...prev.members.map(m => m.userId)])) if (!people.has(userId)) this.live.kick(doc.id, userId);
 		}
 		for (const tell of tells) await tell().catch(e => console.error(`[backup] a party did not take the change of a sidekick: ${e.message}`));
 		// A sidekick is a part of the NPCs, and the pages of its parties show it.

@@ -169,7 +169,6 @@ export function open (result) {
 }
 
 /** How many Answers a Decision asks for: a Pool its limit, a Choice its count. */
-/** How many entries a Decision asks for. */
 export const asksFor = d => d.limit ?? d.count ?? 1;
 
 /**

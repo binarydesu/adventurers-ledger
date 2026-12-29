@@ -87,49 +87,50 @@ function WebsiteLink ({kind, entity}) {
 }
 
 /** The short facts of an entry: {sub: line below the name, facts: [[label, text]]}. */
-export function entityFacts (kind, e) {
+export function entityFacts (kind, e, t) {
 	const meta = [];
 	let sub = null;
 	if (kind === "spell") {
 		sub = spellLevelSchool(e) + (e.meta?.ritual ? " (ritual)" : "");
-		meta.push(["Casting Time", spellTime(e)], ["Range", spellRange(e)], ["Components", spellComponents(e)], ["Duration", spellDuration(e)]);
+		meta.push([t("fact.castingTime"), spellTime(e)], [t("fact.range"), spellRange(e)], [t("fact.components"), spellComponents(e)], [t("fact.duration"), spellDuration(e)]);
 	} else if (kind === "item" || kind === "baseitem") {
 		sub = itemTypeLine(e);
-		if (e.dmg1) meta.push(["Damage", `${e.dmg1}${e.dmg2 ? ` (${e.dmg2} versatile)` : ""} ${damageType(e.dmgType)}`]);
-		if (e.ac) meta.push(["Armor Class", String(e.ac) + (e.bonusAc ? ` (${e.bonusAc})` : "")]);
-		if (e.property?.length) meta.push(["Properties", e.property.map(p => String(typeof p === "string" ? p : p.uid).split("|")[0]).join(", ")]);
-		if (e.mastery?.length) meta.push(["Mastery", e.mastery.map(m => String(m).split("|")[0]).join(", ")]);
-		if (e.range) meta.push(["Range", e.range]);
-		if (e.weight) meta.push(["Weight", `${e.weight} lb.`]);
-		if (e.value) meta.push(["Value", `${e.value >= 100 ? `${e.value / 100} gp` : `${e.value} cp`}`]);
+		if (e.dmg1) meta.push([t("fact.damage"), `${e.dmg1}${e.dmg2 ? ` (${e.dmg2} versatile)` : ""} ${damageType(e.dmgType)}`]);
+		if (e.ac) meta.push([t("fact.ac"), String(e.ac) + (e.bonusAc ? ` (${e.bonusAc})` : "")]);
+		if (e.property?.length) meta.push([t("fact.properties"), e.property.map(p => String(typeof p === "string" ? p : p.uid).split("|")[0]).join(", ")]);
+		if (e.mastery?.length) meta.push([t("fact.mastery"), e.mastery.map(m => String(m).split("|")[0]).join(", ")]);
+		if (e.range) meta.push([t("fact.range"), e.range]);
+		if (e.weight) meta.push([t("fact.weight"), `${e.weight} lb.`]);
+		if (e.value) meta.push([t("fact.value"), `${e.value >= 100 ? `${e.value / 100} gp` : `${e.value} cp`}`]);
 	} else if (kind === "feat" || kind === "optionalfeature") {
 		const pre = prerequisiteText(e.prerequisite);
 		if (e.category) sub = `${featCategoryName(e.category)} feat`;
-		if (pre) meta.push(["Prerequisite", pre]);
-		if (e.ability) meta.push(["Ability", abilityText(e.ability)]);
+		if (pre) meta.push([t("fact.prerequisite"), pre]);
+		if (e.ability) meta.push([t("fact.ability"), abilityText(e.ability)]);
 	} else if (kind === "race" || kind === "subrace") {
-		meta.push(["Size", (e.size || []).join(" or ")], ["Speed", speedText(e.speed)]);
-		if (e.darkvision) meta.push(["Darkvision", `${e.darkvision} ft.`]);
-		if (e.ability) meta.push(["Ability Scores", abilityText(e.ability)]);
-		if (e.skillProficiencies) meta.push(["Skills", profList(e.skillProficiencies)]);
-		if (e.languageProficiencies) meta.push(["Languages", profList(e.languageProficiencies)]);
+		meta.push([t("fact.size"), (e.size || []).join(" or ")], [t("fact.speed"), speedText(e.speed)]);
+		if (e.darkvision) meta.push([t("fact.darkvision"), `${e.darkvision} ft.`]);
+		if (e.ability) meta.push([t("fact.abilityScores"), abilityText(e.ability)]);
+		if (e.skillProficiencies) meta.push([t("fact.skills"), profList(e.skillProficiencies)]);
+		if (e.languageProficiencies) meta.push([t("fact.languages"), profList(e.languageProficiencies)]);
 	} else if (kind === "background") {
-		if (e.ability) meta.push(["Ability Scores", abilityText(e.ability)]);
-		if (e.feats) meta.push(["Feat", profList(e.feats)]);
-		if (e.skillProficiencies) meta.push(["Skills", profList(e.skillProficiencies)]);
-		if (e.toolProficiencies) meta.push(["Tools", profList(e.toolProficiencies)]);
-		if (e.languageProficiencies) meta.push(["Languages", profList(e.languageProficiencies)]);
+		if (e.ability) meta.push([t("fact.abilityScores"), abilityText(e.ability)]);
+		if (e.feats) meta.push([t("fact.feat"), profList(e.feats)]);
+		if (e.skillProficiencies) meta.push([t("fact.skills"), profList(e.skillProficiencies)]);
+		if (e.toolProficiencies) meta.push([t("fact.tools"), profList(e.toolProficiencies)]);
+		if (e.languageProficiencies) meta.push([t("fact.languages"), profList(e.languageProficiencies)]);
 	} else if (kind === "class") {
-		meta.push(["Hit Die", `d${e.hd?.faces || 8}`], ["Saving Throws", (e.proficiency || []).map(x => x.toUpperCase()).join(", ")]);
-		if (e.spellcastingAbility) meta.push(["Spellcasting", e.spellcastingAbility.toUpperCase()]);
+		meta.push([t("fact.hitDie"), `d${e.hd?.faces || 8}`], [t("fact.savingThrows"), (e.proficiency || []).map(x => x.toUpperCase()).join(", ")]);
+		if (e.spellcastingAbility) meta.push([t("fact.spellcasting"), e.spellcastingAbility.toUpperCase()]);
 	}
 	return {sub, facts: meta.filter(m => m[1])};
 }
 
 export function EntityView ({kind, entity, extra, secret}) {
+	const t = useT();
 	if (!entity) return null;
 	const e = entity;
-	const {sub, facts} = entityFacts(kind, e);
+	const {sub, facts} = entityFacts(kind, e, t);
 	const entries = kind === "spell" && e.entriesHigherLevel ? [...(e.entries || []), ...e.entriesHigherLevel] : e.entries;
 	return <div className="stats">
 		<div className="stats__name"><span>{e.name}</span><span className="src"><SourceBadge source={e.source} /><WebsiteLink kind={kind} entity={e} /></span></div>

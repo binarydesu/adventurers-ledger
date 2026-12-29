@@ -246,6 +246,7 @@ of this app has all of them.
 - The changes of the list of actions: the rows that the player added or hid.
 - The allowed sources of the character, and the list of what the starting equipment added.
 - The conditions, the concentration and its open checks.
+- The effects of spells that the player tracks, such as *Bless*.
 
 ## Import
 
