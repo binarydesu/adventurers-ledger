@@ -110,7 +110,7 @@ test("other texts and broken data give no weapon", () => {
 test("a better unarmed strike changes the die and maybe the ability", () => {
 	const own = "When you deal damage with an {@variantrule Unarmed Strike|XPHB}, you can deal Bludgeoning damage equal to a roll of your Song Inspiration die plus your Dexterity modifier, instead of the strike's normal damage.";
 	const fist = (text, options) => {
-		const {ability, toHit, damage, damageType} = sheetWith([text], options).attacks.at(-1);
+		const {ability, toHit, damage, damageType} = sheetWith([text], options).attacks.find(a => a.unarmed);
 		return [ability, toHit, damage, damageType];
 	};
 	assert.deepEqual(fist(own, {cls: "sage|hb"}), ["dex", 5, "1d8+3", "B"]);

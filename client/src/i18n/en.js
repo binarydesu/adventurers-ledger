@@ -1061,6 +1061,7 @@ export default {
 	"sheet.actions.fewer": "Fewer",
 	"sheet.actions.whileState": "While {state}",
 	"sheet.actions.whileFeature": "While {name} is active",
+	"sheet.actions.limitedUses": "Limited uses",
 	"sheet.actions.situational": "Situational",
 	"sheet.actions.melee": "Melee",
 	"sheet.actions.ranged": "Ranged",

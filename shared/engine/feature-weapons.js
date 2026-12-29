@@ -53,11 +53,13 @@ const LONGER_REACH = /\byour reach for it is (\d{1,2}) feet greater than normal\
 const STRIKE_DIE = "(?:(?<die>\\d{1,2}d\\d{1,3})|(?:a roll of |one roll of )?your (?<column>[a-z' ]{1,40}?) die)";
 const STRIKE_ABILITY = "your (?<ability>strength|dexterity)(?<both> or dexterity)? modifier";
 const STRIKE_TYPE = `(?:${TYPE} )?`;
-const WITH_STRIKE = "^when(?:ever)? you (?:deal damage|hit) with (?:an|your) unarmed strikes?(?: and deal damage)?, you (?:can )?deal ";
-const NORMAL = "(?:the )?(?:strike's |bludgeoning )?normal damage";
+const WITH_STRIKE = "^(?:if|when(?:ever)?) you (?:deal damage|hit) (?:(?:a|the) (?:target|creature) )?with (?:an|your) unarmed strikes?(?: and deal damage)?,"
+	+ " you (?:can )?deal ";
+/** "…, instead of the normal damage", or the end of the sentence. */
+const NOT_NORMAL = "(?:,? instead of (?:the )?(?:strike's |bludgeoning )?normal damage\\b|(?=\\.))";
 const BETTER_STRIKES = [
-	`${WITH_STRIKE}${STRIKE_TYPE}damage equal to ${STRIKE_DIE} (?:\\+|plus) ${STRIKE_ABILITY},? instead of ${NORMAL}\\b`,
-	`${WITH_STRIKE}${STRIKE_DIE} (?:\\+|plus) ${STRIKE_ABILITY} ${STRIKE_TYPE}damage,? instead of ${NORMAL}\\b`,
+	`${WITH_STRIKE}${STRIKE_TYPE}damage equal to ${STRIKE_DIE} (?:\\+|plus) ${STRIKE_ABILITY}${NOT_NORMAL}`,
+	`${WITH_STRIKE}${STRIKE_DIE} (?:\\+|plus) ${STRIKE_ABILITY} ${STRIKE_TYPE}damage${NOT_NORMAL}`,
 	`^your unarmed strikes? (?:can )?deals? ${STRIKE_TYPE}damage equal to ${STRIKE_DIE} (?:\\+|plus) ${STRIKE_ABILITY}(?: on (?:a )?hit)?(?:\\.|, and )`,
 	`^your unarmed strikes? (?:can )?deals? (?<die>\\d{1,2}d\\d{1,3})(?: (?:\\+|plus) ${STRIKE_ABILITY})? ${TYPE} damage(?: on a hit)?(?:\\.|,? and )`,
 	"^your unarmed strikes? uses? an? (?<die>\\d{0,2}d\\d{1,3}) for damage\\b",
@@ -206,7 +208,8 @@ export function featureWeapons (named, findItem) {
 			if (!name || seen.has(lc(name)) || found.length >= MAX_WEAPONS) continue;
 			seen.add(lc(name));
 			const feature = one.of || one.name;
-			const when = timeOf(wordsBefore(block, weapon), feature);
+			const before = wordsBefore(block, weapon);
+			const when = timeOf(before, block.lines.filter(line => !before.includes(line)), feature);
 			found.push({...weapon, name, feature, classKey: one.classKey, ...(when ? {when} : {})});
 		}
 	}

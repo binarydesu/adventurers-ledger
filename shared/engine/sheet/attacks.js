@@ -148,6 +148,9 @@ function bodyAttack (facts, style, ability) {
 	};
 }
 
+/** A strike without a die deals 1 and the bonus, and never less than 1. */
+const strikeDamage = (die, bonus) => (die ? withMod(die, bonus) : String(Math.max(1, 1 + bonus)));
+
 /** An unarmed strike with a natural weapon can use what the character knows about unarmed strikes, but not with an ability of its own. */
 function naturalValues (facts, style, weapon) {
 	const {mod} = facts;
@@ -161,8 +164,10 @@ function naturalAttack (facts, style, weapon) {
 		...bodyAttack(facts, style, ability),
 		id: `natural:${lc(weapon.name)}`,
 		name: weapon.name,
-		damage: withMod(die, facts.mod[ability] + style.damage),
+		damage: strikeDamage(die, facts.mod[ability] + style.damage),
 		damageType: weapon.type,
+		...(weapon.reach ? {reach: Math.max(weapon.reach, style.reach)} : {}),
+		...(weapon.extra ? {extra: weapon.extra} : {}),
 		natural: true,
 		...(weapon.unarmed ? {asStrike: true} : {}),
 		feature: weapon.feature,
@@ -222,7 +227,7 @@ function limbAttack (facts, style, {limbs}) {
 	const bonus = mod[ability] + style.damage;
 	return {
 		...bodyAttack(facts, style, ability),
-		damage: strike.die ? withMod(strike.die, bonus) : String(Math.max(1, 1 + bonus)),
+		damage: strikeDamage(strike.die, bonus),
 		damageType: limbs.type,
 		reach: style.reach + limbs.reach,
 		asStrike: true,

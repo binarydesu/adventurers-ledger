@@ -3,7 +3,8 @@
 import {stripTags, lc} from "../util.js";
 import {timeOf} from "./attack-time.js";
 import {
-	IS_STRIKE, IS_WEAPON, OWN_ABILITY, PLAIN_NAME, STRIKES, WEAPON_DAMAGE, WORDS, abilitiesOf, abilityOf, isBareStrike, laterDice, nounIn, weaponName,
+	IS_STRIKE, IS_WEAPON, OWN_ABILITY, PLAIN_NAME, STRIKES, WEAPON_DAMAGE, WORDS,
+	abilitiesOf, abilityOf, fullDie, isBareStrike, laterDice, nounIn, typeBeside, weaponName,
 } from "./natural-weapon-forms.js";
 import {sentences} from "./text-grants.js";
 
@@ -12,85 +13,152 @@ const MAX_NAME = 80;
 /** A longer sentence has no known form. */
 const MAX_SENTENCE = 400;
 
-/** A weapon from a later level on gives no attack. */
-const LATER = /\b(?:(?:beginning|starting) at|at \d+(?:st|nd|rd|th) level|you reach)\b/i;
-/** What stands below such words can be an option that the player did not take. */
+/** "At 3rd level, your claws grow": the character has the weapon from this level on. */
+const LATER = /\b(?:(?:beginning|starting) at|at) (?:(\d{1,2})(?:st|nd|rd|th) level|level (\d{1,2}))\b|\byou reach\b/i;
+/** What stands below such words are options, and the player did not take all of them. */
+const OPTIONS = /\b(?:one|two|three|any) of the (?:following|options)\b|\bfollowing options\b|\boptions? of your choice\b/i;
+/** What stands in a list below such words can be an option. */
 const CHOICE = /\b(?:choose|chosen|choice|one of the following)\b/i;
+/** "While raging, your claws deal": the damage has the known form behind the comma. */
+const TIME_FIRST = /^(?:while|during|for|in) [^,.]{1,80}, /i;
+/** A sentence about the damage of the weapon in a later paragraph, and what shows that a paragraph is about another thing. */
+const OF_THE_DAMAGE = /\b(?:this|the|your) (?:damage|die|d\d{1,3})\b|\bdamage die\b/i;
+const OF_ANOTHER_THING = /\b(?:saving throws?|breath|extra|additional)\b/i;
+/** The books forget the period here: "to make unarmed strikes When you hit with it, ..." */
+const NO_PERIOD = /(?<=[a-z]) (?=(?:When|If) you hit\b)/g;
 
-const isThere = lines => !lines.some(line => LATER.test(line));
+const linesOf = text => sentences(String(text).replace(NO_PERIOD, ". "));
+
+/** Whether a character of this level has what the sentences describe. */
+const isThere = (lines, level) => lines.every(line => {
+	const later = LATER.exec(line);
+	return !later || Number(later[1] || later[2]) <= level;
+});
 
 /**
- * The natural weapon in the sentences of one paragraph, or null. `before` are the sentences of the paragraphs before it:
- * the first one can say that the character has several weapons for unarmed strikes, and each of the others names one.
+ * What a hit deals in the sentences of a paragraph: [{at, weapon, die, type, …}], where `at` is the place of the
+ * sentence. A second hit counts only when it names another weapon: "On a hit with your tail, you deal ..."
  */
-function readParagraph ({name, feature}, lines, before) {
-	if (lines.some(line => line.length > MAX_SENTENCE) || !isThere(before)) return null;
-	/** The first form that a sentence has: {groups, at}. */
-	const find = exprs => {
-		for (const expr of exprs) {
-			const at = lines.findIndex(line => expr.test(line));
-			if (at >= 0 && isThere(lines.slice(0, at + 1))) return {groups: expr.exec(lines[at]).groups, at};
-		}
-		return null;
-	};
-	const isStrike = line => IS_STRIKE.test(line);
-	const isOwn = lines.some(isStrike) || lines.some(line => IS_WEAPON.test(line));
-	const unarmed = lines.some(isStrike) || before.some(isStrike);
-	const hit = (unarmed && find(STRIKES)) || (lines.some(line => IS_WEAPON.test(line)) && find(WEAPON_DAMAGE));
-	if (!hit) return null;
-	const {groups: {weapon = "", die, type = "bludgeoning", ...words}, at} = hit;
-	const noun = nounIn(lines);
-	const later = laterDice(lines.slice(at));
-	if (!later) return null;
-	if (isBareStrike({weapon, line: lines[at], lines, noun})) return {die, better: true};
-	const named = weaponName(/^your /i.test(weapon) && !IS_STRIKE.test(weapon) ? weapon.slice(5) : "");
-	const shown = isOwn ? (PLAIN_NAME.test(name) && noun) || name : named;
-	if (!shown) return null;
-	const when = timeOf([...before, ...lines.slice(0, at + 1)], feature);
-	const own = unarmed ? null : find([OWN_ABILITY])?.groups.ability;
-	return {
-		name: shown, die, type: lc(type), unarmed, ...(when ? {when} : {}),
-		...(own ? {ability: abilityOf(own)} : abilitiesOf(words, lines)), ...(later.length ? {later} : {}),
-	};
+function hitsIn (lines, forms) {
+	const hits = [];
+	for (const [at, line] of lines.entries()) {
+		const words = line.replace(TIME_FIRST, "");
+		const form = forms.find(expr => expr.test(words));
+		if (form) hits.push({at, ...form.exec(words).groups});
+	}
+	const names = hits.map(({weapon}) => weaponName(String(weapon || "").replace(/^your /i, "")));
+	const isOwn = (name, i) => i === 0 || (names[0] && name && names.indexOf(name) === i);
+	return hits.filter((_, i) => isOwn(names[i], i));
+}
+
+/** The name for a hit: the trait, or the words of the text when the trait has several weapons or a name without a meaning. */
+function nameOf ({weapon = ""}, {name, noun, isOwn, isOneOfMany}) {
+	const inText = IS_STRIKE.test(weapon) ? null : weaponName(weapon.replace(/^your /i, ""));
+	const isNamed = isOneOfMany || !isOwn;
+	if (isNamed) return isOneOfMany || /^your /i.test(weapon) ? inText : null;
+	return (PLAIN_NAME.test(name) && noun) || name;
+}
+
+/**
+ * The natural weapons in the sentences of one paragraph. `before` are the sentences of the paragraphs before it: the
+ * first one can say that the character has several weapons for unarmed strikes, and each of the others names one.
+ * `after` are the ones that follow.
+ */
+function readParagraph ({name, feature, level}, lines, {before, after}) {
+	if (lines.some(line => line.length > MAX_SENTENCE)) return [];
+	const [isStrike, isWeapon] = [line => IS_STRIKE.test(line), line => IS_WEAPON.test(line)];
+	const unarmed = [...before, ...lines].some(isStrike);
+	const strikes = unarmed ? hitsIn(lines, STRIKES) : [];
+	const hits = strikes.length || ![...before, ...lines].some(isWeapon) ? strikes : hitsIn(lines, WEAPON_DAMAGE);
+	const context = {name, noun: nounIn(lines), isOwn: lines.some(isStrike) || lines.some(isWeapon), isOneOfMany: hits.length > 1};
+	const found = [];
+	for (const [i, hit] of hits.entries()) {
+		const known = [...before, ...lines.slice(0, hit.at + 1)];
+		if (!isThere(known, level) || known.some(line => OPTIONS.test(line))) continue;
+		const next = hits[i + 1]?.at ?? lines.length;
+		const later = laterDice(lines.slice(hit.at, next));
+		if (!later) continue;
+		const rest = [...lines.slice(next), ...after];
+		const when = timeOf(known, [...lines.slice(hit.at + 1), ...after], feature);
+		const isBare = isBareStrike({weapon: hit.weapon || "", line: lines[hit.at], lines, noun: context.noun});
+		// A better unarmed strike is no weapon of its own, unless it is there only for a time.
+		if (isBare && !when) continue;
+		const shown = isBare ? name : nameOf(hit, context);
+		if (!shown) continue;
+		const own = unarmed ? null : lines.map(line => OWN_ABILITY.exec(line)?.groups.ability).find(Boolean);
+		found.push({
+			name: shown,
+			die: hit.die ? fullDie(hit.die) : null,
+			type: lc(hit.type || typeBeside([...lines, ...before])),
+			unarmed,
+			...(own ? {ability: abilityOf(own)} : abilitiesOf(hit, lines)),
+			...(when ? {when} : {}),
+			...(hit.reach ? {reach: Number(hit.reach)} : {}),
+			...(hit.extraDie ? {extra: [{dice: hit.extraDie, type: lc(hit.extraType)}]} : {}),
+			later: [...later, ...(hits.length === 1 ? laterParagraphs(rest) : [])],
+		});
+	}
+	return found;
+}
+
+/** The dice of later levels in the paragraphs behind the weapon, up to the first one that is about another thing. */
+function laterParagraphs (lines) {
+	const end = lines.findIndex(line => OF_ANOTHER_THING.test(line));
+	const about = end < 0 ? lines : lines.slice(0, end);
+	return laterDice(about.filter(line => OF_THE_DAMAGE.test(line))) || [];
+}
+
+/** The entries of a list that count. `before` are the sentences above the list. */
+function listItems (list, named, before) {
+	if (!Array.isArray(list.items) || before.some(line => CHOICE.test(line))) return [];
+	// A list of named entries can have options that the player did not take. Below a form it has what the form gives.
+	const isForm = timeOf(before, [], named.feature) !== null;
+	return list.items.filter(item => typeof item === "string" || (isForm && item?.name));
 }
 
 /** `above` are the sentences that stand before this block. */
 function readEntries (named, entries, above, depth) {
 	if (!Array.isArray(entries) || depth > MAX_DEPTH) return [];
 	const before = [...above];
-	return entries.flatMap(entry => {
+	return entries.flatMap((entry, i) => {
 		if (typeof entry === "string") {
-			const lines = sentences(entry);
-			const weapon = readParagraph(named, lines, before);
+			const lines = linesOf(entry);
+			const after = entries.slice(i + 1).filter(next => typeof next === "string").flatMap(linesOf);
+			const weapons = readParagraph(named, lines, {before, after});
 			before.push(...lines);
-			return weapon || [];
+			return weapons;
 		}
-		if (["entries", "section", undefined].includes(entry?.type)) {
-			return readEntries({...named, name: entry?.name || named.name}, entry?.entries, before, depth + 1);
+		const inner = {...named, name: entry?.name || named.name};
+		if (["entries", "section", "item", undefined].includes(entry?.type)) {
+			return readEntries(inner, entry?.entries || (entry?.entry ? [entry.entry] : null), before, depth + 1);
 		}
-		// A list of named entries can have options that the player did not take.
-		const items = entry.type === "list" && Array.isArray(entry.items) && !before.some(line => CHOICE.test(line)) ? entry.items : [];
 		// The points of a list do not depend on each other.
-		return items.filter(item => typeof item === "string").flatMap(item => readEntries(named, [item], before, depth + 1));
+		return entry.type === "list" ? listItems(entry, named, before).flatMap(item => readEntries(named, [item], before, depth + 1)) : [];
 	});
 }
 
-/** The features of classes do not count, because their weapons belong to a state such as Rage. */
-const readFeatures = named => named.filter(n => n.origin !== "class")
-	.flatMap(({name, entries}) => readEntries({name, feature: name}, entries, [], 0).map(weapon => ({...weapon, feature: name})));
+/** The weapon with the die that it has at a level. */
+function atLevel ({later, ...weapon}, level) {
+	const [reached] = later.filter(l => l.level <= level).sort((a, b) => b.level - a.level);
+	return reached ? {...weapon, die: reached.die} : weapon;
+}
 
 /**
- * The natural weapons of the named features at a character level: [{name, die, type, ability, unarmed, dex?, when?, feature}].
- * `unarmed`: the character makes unarmed strikes with it, and `dex`: with Dexterity when it is better. `feature` is the
- * name of the feature with the text, and `when` the time for which the weapon exists (attack-time.js).
+ * The natural weapons of the named features at a character level:
+ * [{name, die, type, ability, unarmed, dex?, when?, reach?, extra?, feature}].
+ * - `unarmed`: the character makes unarmed strikes with it.
+ * - `dex`: it can use Dexterity instead of `ability`.
+ * - `when`: the time for which it exists (attack-time.js). Without it, the weapon is always there.
+ * - `die`: null when it deals the damage of an unarmed strike, with `extra` on top.
+ * - `feature`: the name of the feature with the text.
  */
 export function naturalWeapons (named, level = 1) {
+	const all = named.flatMap(({name, entries}) => readEntries({name, feature: name, level}, entries, [], 0)
+		.map(weapon => ({...atLevel(weapon, level), name: String(weapon.name).slice(0, MAX_NAME), feature: name})));
 	const found = new Map();
-	for (const {later = [], ...weapon} of readFeatures(named).filter(w => !w.better)) {
-		const reached = later.filter(l => l.level <= level).sort((a, b) => b.level - a.level)[0];
-		if (reached) weapon.die = reached.die;
-		const name = String(weapon.name).slice(0, MAX_NAME);
-		if (!found.has(lc(name))) found.set(lc(name), {...weapon, name});
+	// When two features give the same weapon, the one that is always there counts.
+	for (const weapon of [...all.filter(w => !w.when), ...all.filter(w => w.when)]) {
+		if (!found.has(lc(weapon.name))) found.set(lc(weapon.name), weapon);
 	}
 	return [...found.values()];
 }

@@ -63,14 +63,14 @@ test("the sentences of the older and the newer books count", () => {
 	assert.deepEqual(read({type: "entries", name: "Tail", entries: [OLD]}).map(w => w.name), ["Tail"]);
 });
 
-test("a weapon for a time says when it is there, and an option and a feature of a class give no attack", () => {
+test("a weapon for a time says when it is there, and an option gives no attack", () => {
 	const inTime = when => [{...strike("1d6", "piercing")[0], when}];
 	assert.deepEqual(read("While shifted, you can use your barbs to make an unarmed strike as a bonus action. If you hit with your barbs, you can deal piercing damage equal to {@damage 1d6} + your Strength modifier."), inTime({state: "shifted"}));
 	assert.deepEqual(read("Barbs grow for 1 minute. You can make unarmed strikes with them. If you hit with them, you deal piercing damage equal to {@damage 1d6} + your Strength modifier."), inTime({feature: "Barbs"}));
 	assert.deepEqual(read({type: "list", items: [{type: "item", name: "Tail", entry: OLD, entries: [OLD]}]}), []);
 	assert.deepEqual(read("You know much about natural weapons and unarmed strikes."), []);
 	assert.deepEqual(read(null, 5, {type: "list"}, {entries: "x"}), []);
-	assert.deepEqual(naturalWeapons([{name: "Barbs", origin: "class", entries: [OLD]}, {name: "x", origin: "feat"}]), []);
+	assert.deepEqual(naturalWeapons([{name: "Barbs", origin: "class", entries: [OLD]}, {name: "x", origin: "feat"}]), strike("1d6", "piercing"), "a class can give one too");
 });
 
 test("a trait that attacks with a natural weapon as a bonus action has the values of the attack", () => {
@@ -217,4 +217,45 @@ test("texts that improve the unarmed strike without a weapon", () => {
 	assert.deepEqual(better("The damage die for your unarmed strikes is a {@dice d6}."), [0, [["1d6", null]]]);
 	assert.deepEqual(better("You can use a {@dice d6} in place of the normal damage of your unarmed strikes."), [0, [["1d6", null]]]);
 	assert.deepEqual(better("While you rage, you glow. The damage die for your unarmed strikes is a {@dice d6}."), [0, []]);
+});
+
+test("rare forms of homebrew and partnered books", () => {
+	const make = "You can use your barbs to make unarmed strikes.";
+	const forms = [
+		"When you use your barb attack to make an unarmed strike, you deal piercing damage equal to {@damage 1d6} + your Strength modifier.",
+		"You can use your unarmed strike to poke, dealing {@damage 1d6} + your Strength Modifier piercing damage on a hit.",
+		"You can choose to poke as an unarmed strike that deals {@damage 1d6} points of piercing damage.",
+		"Your barbs are natural weapons that you can use to make unarmed strikes When you hit with them, the strike deals {@damage 1d6} + your Strength modifier piercing damage.",
+		`${make} When you do, you deal piercing damage equal to {@damage 1d6} + your Strength modifier. If your heart is dark, the die increases to a {@dice 1d8}.`,
+	];
+	for (const form of forms) assert.deepEqual(read(form), strike("1d6", "piercing"), form);
+	const [both] = read(`${make} If you hit with them, you deal 1 piercing damage plus {@damage 1d4} psychic damage.`);
+	assert.deepEqual([both.die, both.type, both.extra], [null, "piercing", [{dice: "1d4", type: "psychic"}]]);
+	assert.equal(read(`${make} If you hit with them, you deal damage equal to {@damage 1d6} + your Strength modifier. This damage can be piercing or slashing damage.`)[0].type, "piercing");
+	assert.deepEqual(read(`${make} If you hit with them, you deal {@damage 1d6} piercing damage + your chosen modifier.`), [], "nobody knows the ability");
+});
+
+test("a paragraph with several hits has a weapon for each of them", () => {
+	const claws = "Your beak and tail are natural weapons with which you can make unarmed strikes. On a hit with your beak, you deal {@damage 1d6} + your Strength modifier as piercing damage. On a hit with your tail, you deal {@damage 1d8} + your Strength modifier as bludgeoning damage.";
+	assert.deepEqual(read(claws).map(w => [w.name, w.die, w.type]), [["Beak", "1d6", "piercing"], ["Tail", "1d8", "bludgeoning"]]);
+	const dragon = "These natural weapons count as melee weapons for you. Your maw deals {@damage 1d12} piercing damage on a hit. Your tail has a reach of 10 feet and deals {@damage 1d10} bludgeoning damage.";
+	assert.deepEqual(read(dragon).map(w => [w.name, w.die, w.reach]), [["Maw", "1d12", undefined], ["Tail", "1d10", 10]]);
+});
+
+test("the growth of the die can stand in a later paragraph", () => {
+	const die = (level, ...more) => naturalWeapons([{name: "Barbs", entries: [OLD, ...more]}], level)[0].die;
+	const text = "When you reach 8th level the d6 becomes a {@dice d8}, and when you reach 14th level it becomes a {@dice d10}.";
+	assert.deepEqual([7, 8, 14].map(level => die(level, text)), ["1d6", "1d8", "1d10"]);
+	assert.equal(die(8, "You breathe fire. A creature makes a saving throw.", text), "1d6", "the damage of another thing");
+});
+
+test("a weapon from a feature of a class is there while its form lasts", () => {
+	const inForm = (...entries) => naturalWeapons([{name: "Moon Form", origin: "class", entries}], 5).map(w => [w.name, w.die, w.when]);
+	const strikes = "your unarmed strikes deal {@damage 1d8} slashing damage.";
+	assert.deepEqual(inForm(`While raging, ${strikes}`), [["Moon Form", "1d8", {state: "raging"}]]);
+	assert.deepEqual(inForm("As a bonus action, you change for 1 minute. While transformed, you gain the following benefits:", {type: "list", items: [{type: "item", name: "Moon Claws", entry: `Y${strikes.slice(1)}`}, "You are fast."]}), [["Moon Claws", "1d8", {state: "transformed"}]]);
+	assert.deepEqual(inForm("While in this form, you glow.", `Y${strikes.slice(1)}`), [["Moon Form", "1d8", {feature: "Moon Form"}]]);
+	assert.deepEqual(inForm(`${OLD} The transformation lasts for 1 minute.`)[0][2], {feature: "Moon Form"});
+	assert.equal(inForm(`${OLD} The target is poisoned for 1 minute.`)[0][2], undefined, "this time is about the target");
+	assert.deepEqual(inForm("In place of an unarmed strike, you can nip a creature. On a hit, you deal {@damage 1d6} piercing damage.", "You can use this trait a number of times equal to your proficiency bonus.")[0][2], {limited: true});
 });

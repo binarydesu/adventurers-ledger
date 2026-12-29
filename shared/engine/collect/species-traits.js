@@ -1,31 +1,6 @@
-// The traits of a species that the player chooses: from a Pool of traits, or from a list in the text of one trait.
-import {slug, summarizeEntries} from "../../util.js";
+// The traits of a species that the player builds from a Pool of traits.
+import {slug} from "../../util.js";
 import {picksOf} from "../option-picks.js";
-import {traitOptions} from "../species.js";
-
-/** The options that a trait gives for good at a level. Each one is a trait of its own, with the values in its text. */
-export function chooseTraitOptions (trait, source, origin, {rules, decisions, features, values}) {
-	const taken = new Set();
-	for (const {level, options} of traitOptions(trait)) {
-		if (rules.level < level) continue;
-		const left = new Map(options.map(o => [slug(o.name), o]).filter(([value]) => !taken.has(value)));
-		const picked = decisions.choose({
-			id: `species:option:${slug(trait.name)}:${level}`,
-			type: "pick",
-			count: 1,
-			params: {count: 1, name: trait.name, level},
-			labelKey: level > 1 ? "choice.featureOptionLevel" : "choice.featureOption",
-			origin: {...origin, feature: trait.name},
-			options: [...left].map(([value, o]) => ({value, label: o.name, source, summary: summarizeEntries(o.entries, 200)})),
-		});
-		for (const value of picked) {
-			taken.add(value);
-			const option = {...left.get(value), source};
-			features.add(option, origin, {speciesTrait: true, traitOption: true});
-			values.addFromText(option);
-		}
-	}
-}
 
 /** The player can give up some speed for one more trait. Returns how many traits the character has. */
 function chooseCount ({count, fewer}, size, origin, {decisions, values}) {
