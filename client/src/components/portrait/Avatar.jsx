@@ -40,7 +40,8 @@ export function AvatarPicture ({parts, size, className = "", label}) {
 	const ref = useRef(null);
 	const px = pixelsOf(parts);
 	useLayoutEffect(() => paint(ref.current, px, WHOLE), [px]);
-	return <canvas ref={ref} width={SIZE * SCALE} height={SIZE * SCALE} className={`avatar${className ? ` ${className}` : ""}`} style={size ? {width: size, height: size} : undefined} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : "true"} />;
+	return <canvas ref={ref} width={SIZE * SCALE} height={SIZE * SCALE} className={`avatar${className ? ` ${className}` : ""}`}
+		style={size ? {width: size, height: size} : undefined} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : "true"} />;
 }
 
 /** One part of the drawing alone and larger, for a button of the editor. */
