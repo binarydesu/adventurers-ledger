@@ -67,7 +67,9 @@ function NpcList ({active, party, onChange}) {
 	const copy = k => run(async () => {
 		const [{monster}, token] = await Promise.all([get(`/api/data/monster?k=${encodeURIComponent(k)}`), monsterPicture(k)]);
 		const versions = [statRuleset(monster), idx?.sourceById.get(monster.source.toLowerCase())?.edition, party.ruleset];
-		setForm({npc: {id: null, version: 0, data: {...npcFromStat(monster, {ruleset: versions.find(x => ["2014", "2024"].includes(x))}), ...(token ? {token} : {})}}});
+		setForm({
+			npc: {id: null, version: 0, data: {...npcFromStat(monster, {ruleset: versions.find(x => ["2014", "2024"].includes(x))}), ...(token ? {token} : {})}}
+		});
 		setPicking(false);
 	});
 	const duplicate = id => run(async () => {
@@ -85,11 +87,17 @@ function NpcList ({active, party, onChange}) {
 		const average = levelBehind(x.sidekick, party, idx);
 		return average ? <span className="small npcs__hint">
 			<span>{t("side.behind", {party: party.name, n: average})}</span>
-			<button type="button" className="btn btn-sm" disabled={busy} aria-haspopup="dialog" onClick={() => openLevel(x.id)}>{t("side.behind.step", {name: x.name, n: x.sidekick.level + 1})}</button>
+			<button type="button" className="btn btn-sm" disabled={busy} aria-haspopup="dialog" onClick={() => openLevel(x.id)}>{t("side.behind.step", {
+				name: x.name, n: x.sidekick.level + 1
+			})}</button>
 		</span> : null;
 	};
 	return <section className="panel npcs" aria-label={t("npc.title")}>
-		<div className="panel__head"><h3 className="panel__title">{t("npc.title")}</h3><span className="grow" /><span className="pill">{t("loot.private")}</span></div>
+		<div className="panel__head">
+			<h3 className="panel__title">{t("npc.title")}</h3>
+			<span className="grow" />
+			<span className="pill">{t("loot.private")}</span>
+		</div>
 		<div className="panel__body">
 			<p className="small muted">{t("npc.intro")}</p>
 			<div className="row mb">
@@ -97,32 +105,53 @@ function NpcList ({active, party, onChange}) {
 					<button type="button" onClick={() => setPicking(true)}>{t("npc.new.monster")}</button>
 					<button type="button" onClick={() => setForm({npc: {id: null, version: 0, data: emptyNpc(party.ruleset)}})}>{t("npc.new.empty")}</button>
 				</MoreMenu>
-				{list?.length > LONG ? <input type="search" className="grow npcs__find" value={find} placeholder={t("npc.find")} aria-label={t("npc.find")} onChange={e => setFind(e.target.value)} /> : null}
+				{list?.length > LONG ? <input type="search" className="grow npcs__find" value={find} placeholder={t("npc.find")} aria-label={t("npc.find")}
+					onChange={e => setFind(e.target.value)} /> : null}
 			</div>
 			{failed ? <NoList retry={reload} /> : !list ? <p><Spinner label={t("common.loading")} /></p> : shown.length ? <table className="table npcs__table">
-				<colgroup><col /><col className="npcs__number" /><col className="npcs__number" /><col className="npcs__number" /><col className="npcs__tools" /></colgroup>
+				<colgroup>
+					<col />
+					<col className="npcs__number" />
+					<col className="npcs__number" />
+					<col className="npcs__number" />
+					<col className="npcs__tools" />
+				</colgroup>
 				<thead><tr><th>{t("npc.one")}</th><th>{t("comp.cr")}</th><th>{t("comp.ac")}</th><th>{t("comp.hp")}</th><th /></tr></thead>
 				<tbody>{shown.map(x => <tr key={x.id}>
 					<td><span className="with-token">{tokenOf(x.token)}<span>
 						<button type="button" className="rd__ref" disabled={busy} aria-haspopup="dialog" onClick={() => open(x.id)}>{x.name}</button>
-						<span className="small muted npcs__type">{[[x.size, x.type].filter(Boolean).join(" "), x.sidekick && t("side.classLevel", {name: x.sidekick.name, n: x.sidekick.level})].filter(Boolean).join(" · ")}{x.ruleset !== party.ruleset ? <> <span className="pill">{t("party.rules", {ruleset: x.ruleset})}</span></> : null}</span>
+						<span className="small muted npcs__type">
+							{[
+								[x.size, x.type].filter(Boolean).join(" "), x.sidekick && t("side.classLevel", {name: x.sidekick.name, n: x.sidekick.level})
+							].filter(Boolean).join(" · ")}
+							{x.ruleset !== party.ruleset ? <> <span className="pill">{t("party.rules", {ruleset: x.ruleset})}</span></> : null}
+						</span>
 						{x.playersName ? <span className="small muted npcs__type">{t("init.playersSee", {name: x.playersName})}</span> : null}
 						{hint(x)}
 					</span></span></td>
 					<td>{x.cr ?? "–"}</td><td>{x.ac ?? "–"}</td><td>{x.hp ?? "–"}</td>
 					<td><span className="npcs__buttons">
-						<button type="button" className="btn btn-sm" disabled={busy} aria-label={t("npc.duplicate", {name: x.name})} title={t("npc.duplicate", {name: x.name})} onClick={() => duplicate(x.id)}><Icon name="clone" size={15} /></button>
-						<button type="button" className="btn btn-sm" disabled={busy} aria-label={t("loot.deleteName", {name: x.name})} title={t("loot.deleteName", {name: x.name})} onClick={() => askRemove(x)}><Icon name="trash" size={15} /></button>
+						<button type="button" className="btn btn-sm" disabled={busy} aria-label={t("npc.duplicate", {name: x.name})}
+							title={t("npc.duplicate", {name: x.name})} onClick={() => duplicate(x.id)}><Icon name="clone" size={15} /></button>
+						<button type="button" className="btn btn-sm" disabled={busy} aria-label={t("loot.deleteName", {name: x.name})}
+							title={t("loot.deleteName", {name: x.name})} onClick={() => askRemove(x)}><Icon name="trash" size={15} /></button>
 					</span></td>
 				</tr>)}</tbody>
 			</table> : <p className="small muted">{t(list.length ? "npc.noneFound" : "npc.empty")}</p>}
 		</div>
 		{active && picking ? <Modal title={t("npc.pickTitle")} onClose={() => setPicking(false)} variant="picker">
-			<BrowserFavorites storeKey="ledger.monsterFavorites"><MonsterBrowser favorites="monster" forDm action={{label: () => t("npc.copy"), onClick: r => busy || copy(r.entry.k)}} /></BrowserFavorites>
+			<BrowserFavorites storeKey="ledger.monsterFavorites">
+				<MonsterBrowser favorites="monster" forDm action={{label: () => t("npc.copy"), onClick: r => busy || copy(r.entry.k)}} />
+			</BrowserFavorites>
 		</Modal> : null}
 		{active && form ? <NpcForm npc={form.npc} party={party} onClose={() => setForm(null)} onSaved={res => queue(() => res)} onGone={reload} /> : null}
 		{active && leveling ? <SidekickDialog npc={leveling.data} party={party} busy={busy} onApply={applyLevel} onClose={() => setLeveling(null)} /> : null}
-		{removing ? <Confirm message={[t("npc.deleteConfirm", {name: removing.name}), ...(removing.encounters.length ? [t("npc.deleteIn", {names: removing.encounters.map(x => t("npc.inParty", x)).join(", ")})] : [])].join(" ")} onNo={() => setRemoving(null)} onYes={() => {
+		{removing ? <Confirm
+			message={[
+				t("npc.deleteConfirm", {name: removing.name}),
+				...(removing.encounters.length ? [t("npc.deleteIn", {names: removing.encounters.map(x => t("npc.inParty", x)).join(", ")})] : [])
+			].join(" ")}
+			onNo={() => setRemoving(null)} onYes={() => {
 			queue(() => del(`/api/npcs/${removing.id}`));
 			setRemoving(null);
 		}} /> : null}

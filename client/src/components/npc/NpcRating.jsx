@@ -34,7 +34,8 @@ export function NpcRating ({npc, onApply, onClose}) {
 	const listed = shown.map(row => ({
 		id: row.id, from: row.from, to: row.to, checked: row.checked, label: t((row.hint ? usual : labels)[row.kind], {name: row.name}),
 		note: [
-			row.hint ? t("npc.rating.usual") : "", row.own ? t("npc.rating.own") : "", row.kind === "dc" && row.name ? t("npc.rating.dcIn", {names: row.name}) : "",
+			row.hint ? t("npc.rating.usual") : "", row.own ? t("npc.rating.own") : "",
+			row.kind === "dc" && row.name ? t("npc.rating.dcIn", {names: row.name}) : "",
 			...row.ratings.map(x => t("npc.rating.thinRow", {cr: x.cr, ratings: x.ratings.join(", ")})),
 		].filter(Boolean).join(" · "),
 	}));
@@ -47,10 +48,17 @@ export function NpcRating ({npc, onApply, onClose}) {
 			<select id={`${uid}cr`} value={cr} onChange={e => {
 				setCr(e.target.value);
 				setTurned(new Set());
-			}}><option value="" disabled>{t("npc.rating.choose")}</option>{crChoices(null).filter(x => blank || x !== npc.cr).map(x => <option key={x} value={x}>{x}</option>)}</select>
+			}}>
+				<option value="" disabled>{t("npc.rating.choose")}</option>
+				{crChoices(null).filter(x => blank || x !== npc.cr).map(x => <option key={x} value={x}>{x}</option>)}
+			</select>
 		</div>
-		{!cr ? <p>{t("npc.rating.hint")}</p> : !tables ? <p><Spinner label={t("common.loading")} /></p> : !rows.length ? <p role="status">{t("npc.rating.none", {ruleset: npc.ruleset})}</p> : <>
-			<p>{[t(blank ? "npc.rating.blank" : "npc.rating.ratio", {ruleset: npc.ruleset, cr: npc.cr}), ...thin.map(x => t("npc.rating.thin", {cr: x.cr, ratings: x.ratings.join(", ")}))].join(" ")}</p>
+		{!cr ? <p>{t("npc.rating.hint")}</p> : !tables ? <p><Spinner label={t("common.loading")} /></p>
+		: !rows.length ? <p role="status">{t("npc.rating.none", {ruleset: npc.ruleset})}</p> : <>
+			<p>{[
+				t(blank ? "npc.rating.blank" : "npc.rating.ratio", {ruleset: npc.ruleset, cr: npc.cr}),
+				...thin.map(x => t("npc.rating.thin", {cr: x.cr, ratings: x.ratings.join(", ")}))
+			].join(" ")}</p>
 			<NpcChanges rows={listed} texts={texts} onToggle={id => setTurned(now => new Set(now.has(id) ? [...now].filter(x => x !== id) : [...now, id]))} />
 			<p className="small muted">{t("npc.rating.follow")}</p>
 			{error ? <div className="alert alert-danger" role="alert">{error}</div> : null}
