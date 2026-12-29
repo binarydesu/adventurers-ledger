@@ -80,7 +80,7 @@ export function assess ({levels, monsters, ruleset, tables}) {
 	};
 }
 
-/** What experienced game masters and the books warn about, as ids. The texts are in the client. */
+/** What experienced DMs and the books warn about, as ids. The texts are in the client. */
 function hintsFor (levels, monsters, count) {
 	if (!levels.length || !count) return [];
 	const out = [];

@@ -40,7 +40,7 @@ export function Suggestions ({entries, levels, party, tables, hasMonsters, onUse
 	const [place, setPlace] = useState("");
 	const [books, setBooks] = useState("core");
 	const [found, setFound] = useState(null);
-	// The sources of the party are for the players, so the game master can use all monsters, as on the initiative list.
+	// The sources of the party are for the players, so the DM can use all monsters, as on the initiative list.
 	// Most suggestions come from the core books: the adventures have many monsters that fit only one place.
 	const policy = JSON.stringify(party.sourcePolicy || null);
 	const byBooks = useMemo(() => new Map([

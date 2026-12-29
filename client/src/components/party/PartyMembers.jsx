@@ -1,4 +1,4 @@
-// The characters of a party, one row each: hit points, the values that the game master asks for, spell slots,
+// The characters of a party, one row each: hit points, the values that the DM asks for, spell slots,
 // resources and conditions. On a phone the same row stands in short lines.
 import {useT} from "../../i18n/index.js";
 import {CharPortrait} from "../portrait/CharPortrait.jsx";

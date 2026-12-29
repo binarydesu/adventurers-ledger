@@ -1,4 +1,4 @@
-// Coins and quantities of a character that has two copies. The newest value cannot win here: when the game master gives
+// Coins and quantities of a character that has two copies. The newest value cannot win here: when the DM gives
 // 10 gp while the player spends 1 gp, both changes count. So the table adds what the player changed to its own number.
 import {parseChanges, parseField} from "../../../../shared/character-fields.js";
 

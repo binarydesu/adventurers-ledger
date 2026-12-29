@@ -1,4 +1,4 @@
-// Loot drops: the game master prepares loot (coins, items, bags) and later drops all of it, or single
+// Loot drops: the DM prepares loot (coins, items, bags) and later drops all of it, or single
 // entries, into the party treasury. Pure functions. The server keeps prepared drops away from the players.
 
 import {TreasuryError, TREASURY_LIMITS, COINS, parseName, parseCoins, parseEntry, emptyCoins, addCoins, hasCoins, copyEntry, countEntries} from "./treasury.js";

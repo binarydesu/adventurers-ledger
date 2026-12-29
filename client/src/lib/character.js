@@ -19,7 +19,7 @@ export function memberInitiative (party, member) {
 
 /**
  * What the player needs to know about the next level: the rule of the party (null when the player is free), the
- * highest level that is open, and whether the level-up button lights up. The game master is free with own characters.
+ * highest level that is open, and whether the level-up button lights up. The DM is free with own characters.
  */
 function levelingOf (id, char, party, idx) {
 	const rule = party && party.role !== "dm" ? party.leveling || null : null;
@@ -135,7 +135,7 @@ export function useCharacter (id) {
 	const data = useMemo(() => (doc && idx ? repairItemRefs(doc.data, idx) : doc?.data), [doc, idx]);
 	const result = useMemo(() => (data && idx ? evaluate(data, idx, {sourcePolicy: policy}) : null), [data, idx, policy]);
 
-	/** The game master changed the party, for example the levels that are open. */
+	/** The DM changed the party, for example the levels that are open. */
 	const {partyId} = doc || {};
 	const reloadParty = useCallback(async () => {
 		if (partyId) await get(`/api/parties/${partyId}`).then(p => setParty(p.party)).catch(() => {});

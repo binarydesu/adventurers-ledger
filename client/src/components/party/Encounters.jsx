@@ -1,5 +1,5 @@
-// The encounter planner of the game master: monsters against the group, how hard the fight is, suggestions, a note and
-// loot. Only the game master sees it. The rules are in shared/engine/encounter.js.
+// The encounter planner of the DM: monsters against the group, how hard the fight is, suggestions, a note and
+// loot. Only the DM sees it. The rules are in shared/engine/encounter.js.
 import {useState} from "react";
 import {post} from "../../lib/api.js";
 import {useApp} from "../../lib/app.jsx";
@@ -17,7 +17,7 @@ import {useEncounters} from "./useEncounters.js";
 import {MAX_COMBATANTS} from "@shared/initiative.js";
 
 export function Encounters ({active, ...props}) {
-	// The monsters and the tables load when the game master opens the tab for the first time.
+	// The monsters and the tables load when the DM opens the tab for the first time.
 	const [seen, setSeen] = useState(active);
 	if (active && !seen) setSeen(true);
 	return seen || active ? <Planner {...props} /> : null;

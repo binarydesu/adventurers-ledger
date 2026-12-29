@@ -1,4 +1,4 @@
-// Prepared loot of the game master. Only the game master sees this panel, and the server sends the drops to
+// Prepared loot of the DM. Only the DM sees this panel, and the server sends the drops to
 // nobody else. "Drop" moves loot into the party treasury, where the players see it and claim it.
 import {Fragment, useEffect, useState} from "react";
 import {post, put, del} from "../../lib/api.js";

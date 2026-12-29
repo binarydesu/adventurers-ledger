@@ -69,7 +69,7 @@ export function withoutNewFields (data) {
 	return {...data, state: Object.fromEntries(known)};
 }
 
-/** These belong to the player alone. The game master and the other players never get them. */
+/** These belong to the player alone. The DM and the other players never get them. */
 const PRIVATE = ["journal", "plan"];
 export const isPrivateField = field => PRIVATE.includes(String(field).replace(/^order:/, "").split("/")[0]);
 /** The document as others may see it. */
@@ -77,7 +77,7 @@ export function withoutPrivate (data) {
 	return Object.fromEntries(Object.entries(data).filter(([group]) => !PRIVATE.includes(group)));
 }
 
-/** Whether a field belongs to the play state, which the game master may change too. */
+/** Whether a field belongs to the play state, which the DM may change too. */
 export function isStateField (field) {
 	return typeof field === "string" && field.startsWith("state.");
 }

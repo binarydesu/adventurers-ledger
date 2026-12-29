@@ -1,4 +1,4 @@
-// Prepared encounters of the game master (party.encounters). As with the loot drops, every route is for the game
+// Prepared encounters of the DM (party.encounters). As with the loot drops, every route is for the game
 // master only, and no other answer and no live event carries party.encounters. The version of an encounter stops a
 // second tab with an old list.
 

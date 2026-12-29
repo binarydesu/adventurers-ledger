@@ -2,7 +2,7 @@
 //
 // {round, turn, started, version, combatants: [{id, kind, name, init, ...}]}
 // `init` is null until somebody enters or rolls it. `turn` is the index of the combatant whose turn it is.
-// Before the start, the list keeps the order in which the game master added the combatants.
+// Before the start, the list keeps the order in which the DM added the combatants.
 // `waiting` has the monsters that arrive in a later round: combatants with `arrives`, the round, and `told`, when the
 // DM saw the message. `removed` has the monsters that the DM removed during the fight: {id, name, hidden, defeated}.
 // `usedNames` has the names of the monsters that left the list since the last fight, so that nothing gets their numbers again.
@@ -89,7 +89,7 @@ export function stepTurn (init, by) {
 	return {...init, turn};
 }
 
-/** Put one combatant where its value belongs. All others keep their order, also one that the game master chose. */
+/** Put one combatant where its value belongs. All others keep their order, also one that the DM chose. */
 function placeOne (list, id) {
 	const own = list.find(c => c.id === id);
 	const rest = list.filter(c => c !== own);
@@ -347,7 +347,7 @@ function mergeNames (old, mine, theirs) {
 }
 
 function merge (base, mine, theirs) {
-	// Both sides can add the same character at the same time: the game master adds the party while a player sends a value.
+	// Both sides can add the same character at the same time: the DM adds the party while a player sends a value.
 	const added = new Map(theirs.combatants.filter(onceId).map(c => [onceId(c), c.id]));
 	const twice = mine.combatants.filter(c => onceId(c) && added.has(onceId(c)) && added.get(onceId(c)) !== c.id);
 	if (twice.length) {

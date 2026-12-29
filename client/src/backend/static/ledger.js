@@ -185,7 +185,7 @@ export class Ledger {
 		}
 	}
 
-	/** Every user of a party: the game master and the players. */
+	/** Every user of a party: the DM and the players. */
 	usersOf (partyId) {
 		const party = this.store.parties.get(partyId);
 		// A party of somebody else is not in this store. Its pages here still get the events.
@@ -201,7 +201,7 @@ export class Ledger {
 
 	/**
 	 * Take a character of a player into a party. `player` is {id, key, name}. The character stays the property of the
-	 * player: this copy is what the game master and the others see. The journal and the plan are private and never come here.
+	 * player: this copy is what the DM and the others see. The journal and the plan are private and never come here.
 	 */
 	async admit (party, player, character) {
 		const {id, data, summary} = character || {};

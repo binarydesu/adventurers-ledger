@@ -1,4 +1,4 @@
-// Prepared encounters of the game master: the monsters, who of the group takes part, and a note. Pure functions. The
+// Prepared encounters of the DM: the monsters, who of the group takes part, and a note. Pure functions. The
 // server checks every request and every backup with them, and keeps the encounters away from the players.
 import {isText, lineWithoutMarks, textWithoutMarks} from "./text-rules.js";
 import {TreasuryError, parseName} from "./treasury.js";

@@ -1,6 +1,6 @@
-// The tables of other game masters where a character of this browser plays. The own document of a character stays the
+// The tables of other DMs where a character of this browser plays. The own document of a character stays the
 // one that the player sees and changes, also without a connection. While the table is open, both copies follow each
-// other: the changes of the player go to the table, and the table sends what the game master or the treasury changed.
+// other: the changes of the player go to the table, and the table sends what the DM or the treasury changed.
 import {KEEP_MS, applyFields, diffFields, isNewField, isPrivateField, stampChanges, withoutNewFields,
 	withoutPrivate} from "../../../../shared/character-fields.js";
 import {characterEvent, validateCharacter, validateSummary} from "../../../../shared/character.js";
@@ -245,7 +245,7 @@ export class Tables {
 	}
 
 	/**
-	 * The party of this player that an invite leads to, or null. The game master can have moved the table to a new
+	 * The party of this player that an invite leads to, or null. The DM can have moved the table to a new
 	 * address. Then the host behind the new link proves that it has the key of this player.
 	 */
 	async findParty (code) {
@@ -294,7 +294,7 @@ export class Tables {
 			const now = this.store.characters.get(characterId);
 			if (!now) throw new ApiError(404, "not_found", "Character not found");
 			const table = this.store.tables.get(party.id) || {id: party.id, characters: {}};
-			// Else the game master of one party could take the place of another one.
+			// Else the DM of one party could take the place of another one.
 			if (code && table.code && table.code !== code) throw new ApiError(400, "invalid", "This invite names a party that you know from another DM");
 			await this.store.tables.put({...table, ...access, party, characters: {...table.characters, [characterId]: {version, theirs: mine, mine}}});
 			await this.store.characters.put({...now, partyId: party.id, version: now.version + 1});
@@ -337,7 +337,7 @@ export class Tables {
 			}
 			await this.#ask(place || this.#place(channel), "POST", `/api/parties/${note.id}/leave`, {characterId: note.characterId}, LEAVE_MS);
 		} catch (e) {
-			// Refused or not found: the game master removed the character already.
+			// Refused or not found: the DM removed the character already.
 			if (!e.refused && ![403, 404].includes(e.status)) throw e;
 		} finally {
 			channel?.close();
@@ -573,7 +573,7 @@ export class Tables {
 			if (table && JSON.stringify(table.party) !== JSON.stringify(party)) await this.store.tables.put({...table, party});
 			return Object.keys(table?.characters || {}).filter(id => !party.myCharacters.includes(id));
 		});
-		// The game master removed one of several characters. The sync asks the table and frees the character.
+		// The DM removed one of several characters. The sync asks the table and frees the character.
 		for (const id of missing) this.#plan(partyId, id);
 		return party;
 	}
@@ -696,7 +696,7 @@ export class Tables {
 			const patch = {sender: this.#sender, version: known.version, changes, summary: doc.summary};
 			answer = await this.#ask(place, "PATCH", `/api/characters/${characterId}`, patch);
 		} catch (e) {
-			// The game master removed this character, and another one of this player stays.
+			// The DM removed this character, and another one of this player stays.
 			if (e.status === 404) return this.#forget(partyId, characterId);
 			// The DM has an older version of the app. Everything else of the character still goes there.
 			if (e.status === 400 && !place.older && changes.some(c => isNewField(c.field))) {

@@ -1,5 +1,5 @@
-// The table of the game master: it waits for players and answers their requests with the API of this browser. The API
-// knows each player as a normal user, so its checks for members and game masters also count here. A party is open for
+// The table of the DM: it waits for players and answers their requests with the API of this browser. The API
+// knows each player as a normal user, so its checks for members and DMs also count here. A party is open for
 // players while `party.table.open` is set and a page of the Ledger runs in this browser.
 import {HttpError} from "../../../../server/http.js";
 import {newId} from "../../../../server/store.js";
@@ -251,7 +251,7 @@ export class TableHost {
 			const res = await this.ledger.step(() => {
 				const party = this.#party(partyId);
 				if (guest.gone) throw new HttpError(403, "forbidden", "You are no longer in this party");
-				// The players can have changed since the handshake: the game master removed one.
+				// The players can have changed since the handshake: the DM removed one.
 				if (guest.known) player();
 				else checkInvite(party);
 				return this.ledger.admit(party, {id: guest.player.id, key: guest.player.key, name}, body?.character);

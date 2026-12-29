@@ -1,5 +1,5 @@
 // Initiative tracker for a table with real dice, for an online game, and for both at once. Every value can be typed.
-// A die button rolls a value in the app instead. The game master runs the list. The players see a redacted live view
+// A die button rolls a value in the app instead. The DM runs the list. The players see a redacted live view
 // and can send their own value.
 import {useCallback, useEffect, useRef, useState} from "react";
 import {get, put} from "../lib/api.js";

@@ -1,10 +1,10 @@
-// The talk between the browser of a player and the browser of the game master, over a direct connection.
+// The talk between the browser of a player and the browser of the DM, over a direct connection.
 //
 // WebRTC encrypts the connection, but the two browsers find each other through a public broker, and whoever controls
 // the broker could sit in between. So both sides prove that they know a common secret, and the proof covers the
 // fingerprints of the encryption: a third party in between has other fingerprints, and the proof fails. The secret
 // itself never goes over the line. For a new player it is the one of the invite link. Later it is the own key of the
-// player, which only the game master and this player have.
+// player, which only the DM and this player have.
 import {parseJson} from "./http.js";
 import {hmac, sameText} from "./sha256.js";
 
@@ -194,7 +194,7 @@ export async function greetHost (channel, {mode, user = "", key}) {
 	await channel.next("ready");
 }
 
-/** The side of the game master. `keyFor(mode, user)` gives the secret, or null. Returns {mode, user} of a player with a proof. */
+/** The side of the DM. `keyFor(mode, user)` gives the secret, or null. Returns {mode, user} of a player with a proof. */
 export async function greetClient (channel, keyFor) {
 	const refuse = () => {
 		channel.send({t: "refused"});

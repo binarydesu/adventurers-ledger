@@ -1,5 +1,5 @@
 // The requests of the pages. Own characters and own parties go to the API in this browser, and the parties of other
-// game masters go to their table. This file has no browser code, so tests can connect two of these in one process.
+// DMs go to their table. This file has no browser code, so tests can connect two of these in one process.
 import {sweepTrash} from "../../../../server/trash.js";
 import {ApiError} from "../../lib/api-error.js";
 import {sha256} from "./sha256.js";
@@ -87,7 +87,7 @@ export class LedgerApp {
 		if (method === "GET" && pathname === "/api/parties") return {parties: [...answer.parties, ...await tables.rows()]};
 		if (method === "GET" && characterId) {
 			const party = await tables.party(answer.character.partyId);
-			// The same rule as `mayAddItems` of the server, for the party of another game master.
+			// The same rule as `mayAddItems` of the server, for the party of another DM.
 			if (party) answer.character.addItems = party.playersAddItems !== false;
 		}
 		if (method !== "GET" && partyId) await this.host.refresh();

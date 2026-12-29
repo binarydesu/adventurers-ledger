@@ -135,7 +135,7 @@ export function SheetPage ({id}) {
 	const {rests} = C.policy.variants || {};
 	const {leveling} = C;
 	const {signal} = partySignal;
-	// A signal of the game master lights the button up as well, as long as the player did not answer it.
+	// A signal of the DM lights the button up as well, as long as the player did not answer it.
 	const levelUp = !readOnly && (leveling.ready || (signal?.kind === "level" && !isGated(leveling.rule)));
 	const cards = <AbilityCards sheet={sheet} roll={roll} modeOf={modeOf} scoreChange={st.scoreChange} setState={C.canEditState ? setState : null} />;
 	const ownTabs = readOnly ? [] : ["journal", "settings"];

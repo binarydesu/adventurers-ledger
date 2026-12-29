@@ -1,4 +1,4 @@
-// A list on the server that one page changes: the prepared loot and the prepared encounters of the game master.
+// A list on the server that one page changes: the prepared loot and the prepared encounters of the DM.
 import {useCallback, useEffect, useRef, useState} from "react";
 import {get} from "./api.js";
 import {useApp} from "./app.jsx";

@@ -1,4 +1,4 @@
-// Keeps the initiative list of the game master on the screen and on the server in step. The table does not wait for the
+// Keeps the initiative list of the DM on the screen and on the server in step. The table does not wait for the
 // network: each change shows at once, and without a connection it waits here until the server answers again.
 // This file has no React code, so tests can run it.
 import {mergeInitiative, undoStep} from "../../../shared/initiative.js";

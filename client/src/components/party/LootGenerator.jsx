@@ -1,5 +1,5 @@
 // Suggests loot from the treasure tables of the game data. The rules are in shared/engine/loot-generator.js. Nothing is
-// stored before the game master keeps the result, and a kept result is a normal loot drop that can be changed.
+// stored before the DM keeps the result, and a kept result is a normal loot drop that can be changed.
 import {useState} from "react";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";

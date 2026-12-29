@@ -76,7 +76,7 @@ function accessHelpers (deps) {
 		}
 		return null;
 	};
-	// The equipment shop belongs to the game master, who uses it for the own characters. A player sees no shop:
+	// The equipment shop belongs to the DM, who uses it for the own characters. A player sees no shop:
 	// not for a character in somebody else's party, and not for one outside every party.
 	const mayShop = (user, doc) => {
 		if (doc.ownerId !== user.id) return false;
@@ -134,7 +134,7 @@ function characterHelpers (deps) {
 	const visibleData = (doc, access) => {
 		return access === "owner" ? doc.data : withoutPrivate(doc.data);
 	};
-	/** The rule of the party for the levels of a character, or null. The game master is free with the own characters. */
+	/** The rule of the party for the levels of a character, or null. The DM is free with the own characters. */
 	const levelRule = (doc, user) => {
 		const party = partyOf(doc);
 		if (!party?.leveling || party.dmId === user.id) return null;

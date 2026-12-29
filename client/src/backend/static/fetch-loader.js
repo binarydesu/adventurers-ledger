@@ -9,7 +9,7 @@ const PARALLEL = 8;
 export const NO_ANSWER = "no_answer";
 
 // The bestiary and the rule books are more than half of all the data, and only companions, Wild Shape and the pages of a
-// game master need them. So the first build leaves them out.
+// DM need them. So the first build leaves them out.
 export const BIG = ["bestiary", "loot.json", "book/book-xdmg.json", "book/book-dmg.json", "book/book-xmm.json"];
 
 /** The books of the bestiary, from its small index. The source list names them, also when the monsters are not loaded. */

@@ -28,7 +28,7 @@ export function initiativeViews (sidekicks) {
 			currentId: isRunning(init) && turn && !turn.hidden ? turn.id : null,
 			combatants: init.combatants.filter(c => !c.hidden).map(c => {
 				if (c.kind === "pc") return c;
-				// The game master can leave the hit points out and count them on paper. Then there is no status.
+				// The DM can leave the hit points out and count them on paper. Then there is no status.
 				const status = c.hpMax == null ? null : c.hp <= 0 ? "down" : c.hpMax && c.hp / c.hpMax <= 0.5 ? "bloodied" : "healthy";
 				const shown = c.sidekick && !c.revealed ? shownSidekick(sidekicks.find(party, c.npcId)) : shownTo(c);
 				return {

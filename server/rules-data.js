@@ -51,7 +51,7 @@ export function registerRulesData (router, deps, helpers) {
 		sendJson(ctx.res, 200, {results: data.searchMonsters(q, max, filters)});
 	});
 
-	// Experience points, encounter budgets and treasure tables, for the pages of the game master.
+	// Experience points, encounter budgets and treasure tables, for the pages of the DM.
 	router.add("GET", "/api/data/game-tables", async ctx => {
 		requireUser(ctx);
 		sendBuilt(ctx, compiled(ctx).gameTables);

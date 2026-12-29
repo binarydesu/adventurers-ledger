@@ -1,5 +1,5 @@
 // Suggestions for treasure from the tables of the books (server/data/game-tables.js): what single monsters carry, and
-// hoards with gems, art objects and magic items. The result has the form of a prepared loot drop, so the game master
+// hoards with gems, art objects and magic items. The result has the form of a prepared loot drop, so the DM
 // can change all of it.
 import {entKey, lc} from "../util.js";
 import {cryptoRandInt, rollDice} from "../dice.js";

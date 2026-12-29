@@ -1,4 +1,4 @@
-// When a character may gain a level. The game master of a party chooses the way: free, by milestone or by experience
+// When a character may gain a level. The DM of a party chooses the way: free, by milestone or by experience
 // points (XP). The server checks each new level with these functions, and the pages use them to show what is open.
 // The XP that each level needs come from the game data. A party stores them with its rule, so that the server and a
 // player without a connection need no game data for the check.
@@ -39,7 +39,7 @@ export function countedXp (xp, level, steps) {
 }
 
 /**
- * The level that a character may reach now. `granted` is the level that the game master released. The level that the
+ * The level that a character may reach now. `granted` is the level that the DM released. The level that the
  * character has always counts.
  */
 export function mayReach ({leveling, granted = null, level, xp = null}) {
@@ -49,7 +49,7 @@ export function mayReach ({leveling, granted = null, level, xp = null}) {
 }
 
 /**
- * Whether the level-up button lights up: the game master released a level, or the XP are enough. `steps` are the ones
+ * Whether the level-up button lights up: the DM released a level, or the XP are enough. `steps` are the ones
  * of the game data, for a character without a rule of a party.
  */
 export function levelIsReady ({leveling, granted, level, xp, steps = null}) {

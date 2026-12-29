@@ -28,7 +28,7 @@ function SignalMenu ({party}) {
 			toast(e.message, "error");
 		}
 	};
-	// With a rule for the levels, the game master releases them. A signal would only promise one.
+	// With a rule for the levels, the DM releases them. A signal would only promise one.
 	const kinds = SIGNALS.filter(([kind]) => kind !== "level" || !isGated(party.leveling));
 	const restNote = kind => (party.variants?.rests && kind !== "level" ? ` (${restTime(t, kind, party.variants.rests)})` : null);
 	return <MoreMenu label={t("signal.group")}>

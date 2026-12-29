@@ -90,7 +90,7 @@ function useTreasuryRequests ({base, closed, onChange}) {
 	return {busy, run};
 }
 
-/** `closed`: the table of the game master is not open, so nothing can move. */
+/** `closed`: the table of the DM is not open, so nothing can move. */
 export function Treasury ({party, treasury, closed = false, onChange}) {
 	const t = useT();
 	const {idx, toast} = useApp();

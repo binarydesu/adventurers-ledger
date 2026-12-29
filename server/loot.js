@@ -1,5 +1,5 @@
-// Loot drops: prepared loot of the game master (party.loot) and its release into the party treasury.
-// Players must not learn of a prepared drop: every route here is for the game master only, and no other
+// Loot drops: prepared loot of the DM (party.loot) and its release into the party treasury.
+// Players must not learn of a prepared drop: every route here is for the DM only, and no other
 // answer and no live event carries party.loot.
 //
 // Concurrency: as in treasury.js, a handler reads the body first and then checks and changes the data
@@ -100,7 +100,7 @@ export function registerLoot (router, {store, live}, {requireUser, getParty, lim
 			? party.loot.map((d, i) => (i === at ? {...out.drop, version: drop.version + 1} : d))
 			: party.loot.filter((_, i) => i !== at);
 		treasury.version++;
-		// The history tells the party what appeared. It leaves out the name that the game master gave the drop.
+		// The history tells the party what appeared. It leaves out the name that the DM gave the drop.
 		const entry = {id: newId(), at: new Date().toISOString(), by: ctx.user.username, kind: "loot"};
 		if (out.released.entries.length) entry.what = describeEntries(out.released.entries);
 		if (hasCoins(out.released.coins)) entry.coins = out.released.coins;

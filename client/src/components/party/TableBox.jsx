@@ -1,4 +1,4 @@
-// The parts of a party that only the static edition has: the table that the game master opens for the browsers of the
+// The parts of a party that only the static edition has: the table that the DM opens for the browsers of the
 // players, and the name that the others see.
 import {useEffect, useState} from "react";
 import {inviteUrl} from "@backend";
@@ -22,7 +22,7 @@ function useOnline () {
 	return online;
 }
 
-/** One line that says whether the table is open. The game master also opens it there, and gets the link for the players. */
+/** One line that says whether the table is open. The DM also opens it there, and gets the link for the players. */
 export function TableBox ({partyId, table, onTable}) {
 	const t = useT();
 	const {toast} = useApp();

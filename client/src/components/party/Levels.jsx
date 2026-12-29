@@ -1,4 +1,4 @@
-// Levels in a party. The game master chooses how the characters gain levels, releases levels and gives experience
+// Levels in a party. The DM chooses how the characters gain levels, releases levels and gives experience
 // points (XP). The sheet shows the points of a character. The rules are in shared/leveling.js.
 import {useEffect, useState} from "react";
 import {post, put} from "../../lib/api.js";
