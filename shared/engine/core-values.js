@@ -7,18 +7,33 @@
 // test/realdata/core-values.test.js compares the shares with real data.
 
 const isObj = v => Boolean(v) && typeof v === "object" && !Array.isArray(v);
-const some = v => (Array.isArray(v) ? v.length > 0 : isObj(v) ? Object.keys(v).length > 0 : v != null && v !== false && v !== "");
 const number = v => typeof v === "number" && Number.isFinite(v);
 const list = v => (Array.isArray(v) ? v : []);
 
+/** Whether there is something in a value of any kind. */
+function some (v) {
+	if (Array.isArray(v)) return v.length > 0;
+	return isObj(v) ? Object.keys(v).length > 0 : v != null && v !== false && v !== "";
+}
+
 /** Whether one of the grants names something, as in [{history: true}] or [{choose: {from: ["history"], count: 1}}]. */
-const grants = v => list(v).some(g => typeof g === "string" || (isObj(g) && Object.entries(g).some(([k, x]) => (k === "choose" ? some(x?.from) || some(x?.weighted?.from) : some(x)))));
-/** Whether a list "choose any two" says how many. Every class gives two or more, and the data check writes 1 for a missing number. */
+function grants (v) {
+	const names = ([kind, x]) => (kind === "choose" ? some(x?.from) || some(x?.weighted?.from) : some(x));
+	return list(v).some(g => typeof g === "string" || (isObj(g) && Object.entries(g).some(names)));
+}
+
+/**
+ * Whether a list "choose any two" says how many. Every class gives two or more, and the data check writes 1 for a missing
+ * number.
+ */
 const counted = v => list(v).some(g => g?.choose?.count > 1 || g?.any > 1);
 /** The spells of an entry: [{prepared: {3: [...]}}]. */
 const givesSpells = (...groups) => e => list(e.additionalSpells).some(g => isObj(g) && groups.some(k => some(g[k])));
 /** Spells with a number of uses: {innate: {_: {daily: {1: [...]}}}}. */
-const dailySpells = e => list(e.additionalSpells).some(g => [g?.innate, g?.known].some(levels => isObj(levels) && Object.values(levels).some(x => some(x?.daily))));
+function dailySpells (e) {
+	const hasDaily = levels => isObj(levels) && Object.values(levels).some(x => some(x?.daily));
+	return list(e.additionalSpells).some(g => hasDaily(g?.innate) || hasDaily(g?.known));
+}
 const byLevel = v => Array.isArray(v) && v.some(n => number(n) && n > 0);
 const tables = e => [...list(e.classTableGroups), ...list(e.subclassTableGroups)];
 const isWeapon = e => some(e.weaponCategory) || some(e.dmg1) || some(e.dmgType);
@@ -109,13 +124,16 @@ export function measureCoreValues (lists, sources = []) {
 	const years = new Map(sources.map(s => [lc(s.id), s.edition]));
 	const yearOf = e => YEAR[e.edition] || years.get(lc(e.source)) || null;
 	const of = kind => list(lists[kind]).filter(isObj);
-	if (of("class").length < MIN_CLASSES) return [];
-	const out = [{what: "edition", kind: "class", rules: null, n: of("class").length, share: 0.5, found: of("class").filter(e => e.edition === "one" || e.edition === "classic").length / of("class").length}];
+	const shareOf = (entries, has) => entries.filter(e => has(e)).length / entries.length;
+	const classes = of("class");
+	if (classes.length < MIN_CLASSES) return [];
+	const withEdition = shareOf(classes, e => e.edition === "one" || e.edition === "classic");
+	const out = [{what: "edition", kind: "class", rules: null, n: classes.length, share: 0.5, found: withEdition}];
 	for (const {what, kind, share, has, rules, counts} of CHECKS) {
 		const all = of(kind).filter(e => !counts || counts(e));
 		for (const year of rules) {
 			const group = all.filter(e => yearOf(e) === year);
-			if (group.length >= MIN_ENTRIES) out.push({what, kind, rules: year, n: group.length, share, found: group.filter(e => has(e)).length / group.length});
+			if (group.length >= MIN_ENTRIES) out.push({what, kind, rules: year, n: group.length, share, found: shareOf(group, has)});
 		}
 	}
 	return out;

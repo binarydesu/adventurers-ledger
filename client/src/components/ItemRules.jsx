@@ -6,7 +6,11 @@ import {useT} from "../i18n/index.js";
 import {sourceText} from "../lib/source-text.js";
 import {getAnyItem} from "@shared/engine/data-index.js";
 import {baseItemsFor, templateRules} from "@shared/engine/items.js";
-import {AMMUNITION, ARMOR_WEIGHTS, BONUS_FIELDS, ITEM_KINDS, RECHARGES, RULE_LIMITS, WEAPON_CATEGORIES, WEAPON_PROPERTIES, draftOfKind, fitsKind, kindGroup, rulesDraft} from "@shared/engine/item-rules.js";
+import {draftOfKind, rulesDraft} from "@shared/engine/item-form.js";
+import {
+	AMMUNITION, ARMOR_WEIGHTS, BONUS_FIELDS, ITEM_KINDS, RECHARGES, RULE_LIMITS, WEAPON_CATEGORIES, WEAPON_PROPERTIES, kindGroup,
+} from "@shared/engine/item-rules.js";
+import {fitsKind} from "@shared/engine/item-template.js";
 import {ABILITIES, DAMAGE_TYPES, displayName, entKey} from "@shared/util.js";
 
 const GROUPS = ["other", "weapon", "armor", "magic", "used"];

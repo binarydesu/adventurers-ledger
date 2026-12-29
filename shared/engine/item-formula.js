@@ -5,6 +5,13 @@ const MAX_LENGTH = 200;
 const FIELD = /^\[\[(?:baseItem\.|item\.)?(weight|value)\]\]$/;
 const PART = /\[\[[\w.]*\]\]|\d+(?:\.\d+)?|\S/g;
 
+/** The number of a part: a number itself, or a field of the item. Anything else is no number. */
+function numberOf (part, item) {
+	const field = FIELD.exec(part)?.[1];
+	if (field) return item[field];
+	return /^\d/.test(part) ? Number(part) : null;
+}
+
 /**
  * The result of numbers and the fields `weight` and `value` with + - * / between them, or null when the text has anything
  * else or a field has no number. `item` has the values of the fields.
@@ -17,8 +24,7 @@ export function readFormula (text, item) {
 	let sign = 1;
 	let product = null;
 	for (let i = 0; i < parts.length; i += 2) {
-		const field = FIELD.exec(parts[i])?.[1];
-		const n = field ? item[field] : /^\d/.test(parts[i]) ? Number(parts[i]) : null;
+		const n = numberOf(parts[i], item);
 		if (typeof n !== "number") return null;
 		const operator = i ? parts[i - 1] : "+";
 		if (operator === "*") product *= n;

@@ -23,10 +23,10 @@ the other layers.
 - `compendium.js` merges all files into one normalized bundle for the client. It adds source metadata,
   edition markers (2014 or 2024) and a monster index for the initiative tracker.
 - `shared/engine/data-check.js` checks every entry at the end of the build, before the engine reads it. It has one
-  table with the form of each field. A value with a clear meaning is repaired. A value that the engine cannot read
-  is taken out, and the entry keeps a note in `_check`. The build returns a report for the 5etools data and for each
-  homebrew file. If 5etools adds a field or changes a form, add it to this table. `npm run test:realdata` fails
-  until the table knows it.
+  table with the form of each field (`data-check/fields.js`). A value with a clear meaning is repaired. A value that
+  the engine cannot read is taken out, and the entry keeps a note in `_check`. The build returns a report for the
+  5etools data and for each homebrew file. If 5etools adds a field or changes a form, add it to this table.
+  `npm run test:realdata` fails until the table knows it.
 - `shared/engine/core-values.js` asks whether the engine still finds the values that a sheet needs, such as spell slots.
   It counts how many official entries of a kind have the value, for each rules version. When there are much fewer than
   usual, the bundle has the name in `meta.missing`, and the client shows it above each page. When the engine reads a new

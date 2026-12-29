@@ -27,7 +27,7 @@ test("the compendium builds from real data", opts, async () => {
 	const c = await buildCompendium(new DataLoader({dir}), []);
 	idx = createIndex(JSON.parse(c.json));
 	assert.ok(c.warnings.length < 25, c.warnings.slice(0, 10).join("\n"));
-	// A finding here means that 5etools has something new, or that its format has changed: teach it to data-check.js.
+	// A finding here means that 5etools has something new, or that its format has changed: teach it to data-check/fields.js.
 	assert.deepEqual(c.report.official.rows.map(r => `${r.code} ${r.kind} ${r.field} ${r.value || ""} (${r.names.join(", ")})`), []);
 	assert.ok(idx.classes.size >= 13 && idx.spells.size > 300 && c.monsterIndex.length > 500);
 });

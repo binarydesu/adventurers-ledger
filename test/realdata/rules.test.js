@@ -1,6 +1,8 @@
 // Rules regression checks against a real 5etools copy (findings of the engine review).
 //   FIVETOOLS_DIR=/path/to/5etools npm run test:realdata
-import {ITEM_KINDS, fitsKind, readItemRules, rulesDraft, rulesOfDraft} from "../../shared/engine/item-rules.js";
+import {rulesDraft, rulesOfDraft} from "../../shared/engine/item-form.js";
+import {ITEM_KINDS, readItemRules} from "../../shared/engine/item-rules.js";
+import {fitsKind} from "../../shared/engine/item-template.js";
 import {templateRules} from "../../shared/engine/items.js";
 import {test} from "node:test";
 import assert from "node:assert/strict";

@@ -127,6 +127,128 @@ function ownMax (raw) {
 	return Number.isFinite(n) ? Math.max(1, Math.min(999, n)) : 1;
 }
 
+const isUnlimited = cell => /unlimited/i.test([cell, cell?.value].find(v => typeof v === "string") || "");
+
+/** The number in a cell of the class table. NaN or undefined for a cell without one. */
+function cellNumber (cell) {
+	if (typeof cell === "number") return cell;
+	return typeof cell === "string" ? parseInt(cell, 10) : cell?.value;
+}
+
+/** The columns of the class table that are counters, such as "Rages": [{id, name, max, unlimited, recharge, origin, owner}]. */
+function tableCounters ({ruleset, classes}) {
+	const out = [];
+	for (const {key, level, cls, subclass} of classes) {
+		for (const group of [...(cls.classTableGroups || []), ...(subclass?.subclassTableGroups || [])]) {
+			const row = (group.rows || group.rowsSpellProgression || [])[level - 1];
+			(group.colLabels || []).forEach((label, column) => {
+				const name = stripTags(label);
+				const rule = RESOURCE_COLUMNS[lc(name)];
+				if (!rule) return;
+				const unlimited = isUnlimited(row?.[column]);
+				const max = unlimited ? 0 : cellNumber(row?.[column]);
+				if (!unlimited && !(Number.isFinite(max) && max > 0)) return;
+				const recharge = typeof rule.recharge === "object" ? rule.recharge[ruleset] : rule.recharge;
+				const origin = {type: "class", name: cls.name, classKey: key};
+				out.push({id: `res:${key}:${slug(name)}`, name, max, unlimited, recharge, origin, owner: key});
+			});
+		}
+	}
+	return out;
+}
+
+/** The counter of a feature with a rule in curated.js. */
+function ruleCounter (feature, rule, {classes, inventory, mod, pb, totalLevel}) {
+	const {classKey} = feature;
+	const level = classKey ? classes.find(c => c.key === classKey)?.level || 0 : totalLevel;
+	const attuned = inventory.some(({entry, item}) => entry?.attuned && item?.reqAttune);
+	const name = rule.label || rule.feature;
+	return {
+		id: `res:${slug(name)}:${classKey || feature.origin}`,
+		name,
+		max: rule.uses(level, {mod, pb, totalLevel}),
+		recharge: typeof rule.recharge === "function" ? rule.recharge(level, {classKey, attuned}) : rule.recharge,
+		origin: {type: feature.origin, name: feature.name, ...(classKey ? {classKey} : {})},
+		owner: classKey || "",
+	};
+}
+
+/** The counter of a class feature with its uses in the text (`uses`, from text-uses.js). */
+function textCounter (feature, uses, {mod, pb}) {
+	const {name, classKey} = feature;
+	const part = uses.part || feature.part;
+	return {
+		id: `res:${slug(name)}:${classKey}`,
+		name: uses.part ? `${name}: ${uses.part}` : name,
+		max: uses.count || (uses.pb ? pb : Math.max(uses.min, mod[uses.ability] || 0)),
+		recharge: uses.recharge,
+		origin: {type: feature.origin, name: feature.of || name, ...(part ? {part} : {}), classKey},
+		owner: classKey,
+	};
+}
+
+/** The counter for the free uses of a granted spell, or of a list of spells. */
+function spellCounter ({id, name, grants: [{uses, origin, key}]}) {
+	const ofClass = origin?.classKey ? {classKey: origin.classKey} : {};
+	return {
+		id,
+		name,
+		max: uses.count || 1,
+		recharge: uses.per === "rest" ? "short" : "long",
+		origin: {type: origin?.type, name: origin?.name, ...ofClass, spell: key},
+	};
+}
+
+/** The charges of items. Two items of one name get a number, like two bags. */
+function chargeCounters (inventory) {
+	const charged = inventory.map(({entry, item}) => ({id: entry.id, label: itemLabel(item), charges: itemCharges(entry, item)})).filter(i => i.charges);
+	return charged.map(item => {
+		const {id, label, charges: {max, recharge, amount}} = item;
+		const same = charged.filter(other => other.label === label);
+		const name = same.length > 1 ? `${label} (${same.indexOf(item) + 1})` : label;
+		return {id: chargeId(id), name, max, recharge, ...(amount ? {amount} : {}), origin: {type: "item", name: label, entryId: id}};
+	});
+}
+
+/** A counter that the player added. */
+const ownCounter = ({id, name, max, recharge}) => ({
+	id: `${OWN}${id}`,
+	name: String(name).slice(0, 60),
+	max: ownMax(max),
+	recharge: OWN_RECHARGES.includes(recharge) ? recharge : "long",
+	origin: {type: "custom"},
+});
+
+/**
+ * The list that the counters go into. `add` leaves out a counter without uses and one that is there already.
+ * `own` are the counters of the player, and `isTaken` says that a counter of the rules stands for one of them.
+ */
+function counterList (ruleset, own) {
+	const counters = [];
+	const ids = new Set();
+	const names = new Set(); // "name|class"
+	const taken = new Set();
+	const hasName = (name, owner) => names.has(`${lc(name)}|${owner}`);
+	/** With an `owner` (a class), a name counts once: a feature adds nothing to a column of the class table. */
+	const add = ({id, name, max, recharge, origin, owner = ""}) => {
+		if (!max || ids.has(id) || (owner && hasName(name, owner))) return;
+		ids.add(id);
+		if (owner) names.add(`${lc(name)}|${owner}`);
+		const mine = TAKES_OWN_COUNTER.has(lc(name)) && own.find(c => !taken.has(c) && lc(c.name).trim() === lc(name));
+		if (mine) taken.add(mine);
+		// Another class can have this counter already. Then the first one keeps its id, and the higher number counts.
+		const isShared = owner && SHARED_BY_CLASSES[ruleset]?.includes(lc(name));
+		const first = isShared ? counters.find(c => lc(c.name) === lc(name)) : null;
+		if (!first) counters.push({id: mine ? `${OWN}${mine.id}` : id, name, max, recharge, origin});
+		else if (!first.unlimited && max > first.max) Object.assign(first, {max, recharge});
+	};
+	const addUnlimited = ({id, name, recharge, origin, owner}) => {
+		counters.push({id, name, max: 0, unlimited: true, recharge, origin});
+		names.add(`${lc(name)}|${owner}`);
+	};
+	return {counters, add, addUnlimited, hasName, isTaken: counter => taken.has(counter)};
+}
+
 /**
  * The counters of a character, in the order of the sheet: {id, name, max, recharge, origin}. A counter without a limit
  * has `unlimited` and the maximum 0. Charges can have `amount`, what a new day gives back.
@@ -138,84 +260,28 @@ function ownMax (raw) {
  * counter of the rules has its id.
  */
 export function buildCounters ({ruleset, classes = [], features = [], granted = [], inventory = [], own = [], mod, pb, totalLevel}) {
-	const out = [];
-	const seen = new Set();
 	const mine = own.filter(r => r && r.id && r.name);
-	const taken = new Set(); // the own counters that a counter of the rules stands for
-	// With an `owner` (a class), a name counts once: a feature adds nothing to a column of the class table.
-	const add = (id, name, max, recharge, origin, owner = "") => {
-		const nameKey = `${lc(name)}|${owner}`;
-		if (!max || seen.has(id) || (owner && seen.has(nameKey))) return;
-		seen.add(id);
-		if (owner) seen.add(nameKey);
-		// Another class can have this counter already. Then the first one keeps its id, and the higher number counts.
-		const shared = owner && SHARED_BY_CLASSES[ruleset]?.includes(lc(name)) ? out.find(r => lc(r.name) === lc(name)) : null;
-		const old = TAKES_OWN_COUNTER.has(lc(name)) && mine.find(r => !taken.has(r) && lc(r.name).trim() === lc(name));
-		if (old) taken.add(old);
-		if (!shared) out.push({id: old ? `${OWN}${old.id}` : id, name, max, recharge, origin});
-		else if (!shared.unlimited && max > shared.max) Object.assign(shared, {max, recharge});
-	};
-	// Class table columns
-	for (const {key, level, cls, subclass} of classes) {
-		for (const g of [...(cls.classTableGroups || []), ...(subclass?.subclassTableGroups || [])]) {
-			(g.colLabels || []).forEach((label, ci) => {
-				const name = stripTags(label);
-				const def = RESOURCE_COLUMNS[lc(name)];
-				if (!def) return;
-				const cell = (g.rows || g.rowsSpellProgression || [])[level - 1]?.[ci];
-				const text = typeof cell === "string" ? cell : typeof cell?.value === "string" ? cell.value : "";
-				const recharge = typeof def.recharge === "object" ? def.recharge[ruleset] : def.recharge;
-				const id = `res:${key}:${slug(name)}`;
-				const origin = {type: "class", name: cls.name, classKey: key};
-				if (/unlimited/i.test(text)) {
-					out.push({id, name, max: 0, unlimited: true, recharge, origin});
-					seen.add(`${lc(name)}|${key}`);
-					return;
-				}
-				const n = typeof cell === "number" ? cell : typeof cell === "string" ? parseInt(cell, 10) : cell?.value;
-				if (!Number.isFinite(n) || n <= 0) return;
-				add(id, name, n, recharge, origin, key);
-			});
-		}
+	const list = counterList(ruleset, mine);
+	for (const counter of tableCounters({ruleset, classes})) {
+		if (counter.unlimited) list.addUnlimited(counter);
+		else list.add(counter);
 	}
+
 	const free = freeUseGroups(granted);
-	const attuned = inventory.some(({entry, item}) => entry?.attuned && item?.reqAttune);
-	// Features
-	const levels = new Map(classes.map(c => [c.key, c.level]));
-	const texts = textUses(features.filter(n => n.origin === "class" && n.classKey));
-	for (const n of features) {
-		const rule = FEATURE_RESOURCES.find(r => matchesRule(r, {name: n.name, cls: n.cls, ruleset, origin: n.origin}));
-		if (!rule) {
-			const text = texts.get(n);
-			// "Rages" of the class table is the counter of Rage. A free spell with uses in the data has a counter below.
-			if (!text || seen.has(`${lc(n.name)}s|${n.classKey}`) || free.some(({grants}) => grants.some(g => g.origin?.classKey === n.classKey && text.spells.has(lc(g.name))))) continue;
-			const max = text.count || (text.pb ? pb : Math.max(text.min, mod[text.ability] || 0));
-			const part = text.part || n.part;
-			add(`res:${slug(n.name)}:${n.classKey}`, text.part ? `${n.name}: ${text.part}` : n.name, max, text.recharge, {type: n.origin, name: n.of || n.name, ...(part ? {part} : {}), classKey: n.classKey}, n.classKey);
-			continue;
-		}
-		const level = n.classKey ? levels.get(n.classKey) || 0 : totalLevel;
-		const name = rule.label || rule.feature;
-		const recharge = typeof rule.recharge === "function" ? rule.recharge(level, {classKey: n.classKey, attuned}) : rule.recharge;
-		add(`res:${slug(name)}:${n.classKey || n.origin}`, name, rule.uses(level, {mod, pb, totalLevel}), recharge, {type: n.origin, name: n.name, ...(n.classKey ? {classKey: n.classKey} : {})}, n.classKey || "");
+	const isFreeSpell = ({classKey}, spells) => free.some(({grants}) => grants.some(g => g.origin?.classKey === classKey && spells.has(lc(g.name))));
+	const texts = textUses(features.filter(f => f.origin === "class" && f.classKey));
+	for (const feature of features) {
+		const {name, cls, origin, classKey} = feature;
+		const rule = FEATURE_RESOURCES.find(r => matchesRule(r, {name, cls, ruleset, origin}));
+		const uses = texts.get(feature);
+		if (rule) list.add(ruleCounter(feature, rule, {classes, inventory, mod, pb, totalLevel}));
+		// "Rages" of the class table is the counter of Rage. A free spell with uses in the data has a counter below.
+		else if (uses && !list.hasName(`${name}s`, classKey) && !isFreeSpell(feature, uses.spells)) list.add(textCounter(feature, uses, {mod, pb}));
 	}
-	// Free spells with limited uses
-	for (const {id, name, grants: [g]} of free) {
-		add(id, name, g.uses.count || 1, g.uses.per === "rest" ? "short" : "long", {type: g.origin?.type, name: g.origin?.name, ...(g.origin?.classKey ? {classKey: g.origin.classKey} : {}), spell: g.key});
-	}
-	// Charges of items. Two items of one name get a number, like two bags.
-	const charged = inventory.map(({entry, item}) => ({entry, label: itemLabel(item), charges: itemCharges(entry, item)})).filter(i => i.charges);
-	for (const i of charged) {
-		const same = charged.filter(x => x.label === i.label);
-		const name = same.length > 1 ? `${i.label} (${same.indexOf(i) + 1})` : i.label;
-		const {max, recharge, amount} = i.charges;
-		out.push({id: chargeId(i.entry.id), name, max, recharge, ...(amount ? {amount} : {}), origin: {type: "item", name: i.label, entryId: i.entry.id}});
-	}
-	// Own counters of the player
-	for (const r of mine) {
-		if (!taken.has(r)) add(`${OWN}${r.id}`, String(r.name).slice(0, 60), ownMax(r.max), OWN_RECHARGES.includes(r.recharge) ? r.recharge : "long", {type: "custom"});
-	}
-	return out;
+	for (const group of free) list.add(spellCounter(group));
+	list.counters.push(...chargeCounters(inventory));
+	for (const counter of mine) if (!list.isTaken(counter)) list.add(ownCounter(counter));
+	return list.counters;
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -224,7 +290,8 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 /**
  * The counters that a name of the rules means, in the order of the sheet. "Rage" means "Rages", and "Lay on Hands" means
  * "Lay on Hands (pool)". The name of the feature that a counter comes from counts too, but a counter for one part of
- * a feature has only the name of this part. The charges of an item never match. With `part`, a part of the name is enough when no counter fits: the spells say "Ki" for "Ki Points".
+ * a feature has only the name of this part. The charges of an item never match. With `part`, a part of the name is
+ * enough when no counter fits: the spells say "Ki" for "Ki Points".
  */
 export function countersNamed (counters, name, {part = false} = {}) {
 	const wanted = lc(name);
@@ -273,7 +340,9 @@ export function restCounters (state, counters, kind) {
 }
 
 /** The charges of several new days as one amount: "1d6+1" gives "7d6+7" for seven days. */
-const ofDays = (amount, days) => amount.replace(/(\d*)(d\d+)|\d+/g, (number, count, die) => (die ? `${(count || 1) * days}${die}` : `${number * days}`));
+function ofDays (amount, days) {
+	return amount.replace(/(\d*)(d\d+)|\d+/g, (number, count, die) => (die ? `${(count || 1) * days}${die}` : `${number * days}`));
+}
 
 /** The counters that get a rolled number of charges back with a new day. Only those with spent charges are in the list. */
 export const dayRolls = (state, counters) => counters.filter(c => c.recharge === "day" && /d/.test(c.amount || "") && spentUses(state, c) > 0);
@@ -281,13 +350,20 @@ export const dayRolls = (state, counters) => counters.filter(c => c.recharge ===
 /** What the player rolls for the charges of such a counter after this number of new days. */
 export const dayAmount = (counter, days = 1) => (days > 1 ? ofDays(counter.amount, days) : counter.amount);
 
-/** A new day gives back all charges, a fixed number of them, or the number that was rolled: `regained`, counter id -> number. `days` is the number of new days. */
+/** How many charges a counter gets back. The amount of the data is a fixed number for each day or dice, or all charges. */
+function backAfterDays ({id, amount}, spent, regained, days) {
+	if (!amount) return spent;
+	return /^\d+$/.test(amount) ? Number(amount) * days : Math.max(0, regained[id] || 0);
+}
+
+/**
+ * A new day gives back all charges, a fixed number of them, or the number that was rolled: `regained`, counter id ->
+ * number. `days` is the number of new days.
+ */
 export function newDayCounters (state, counters, regained = {}, days = 1) {
 	for (const c of counters) {
 		const spent = spentUses(state, c);
-		if (c.recharge !== "day" || !spent) continue;
-		const back = !c.amount ? spent : /^\d+$/.test(c.amount) ? Number(c.amount) * days : Math.max(0, regained[c.id] || 0);
-		setSpent(state, c, spent - back);
+		if (c.recharge === "day" && spent) setSpent(state, c, spent - backAfterDays(c, spent, regained, days));
 	}
 }
 

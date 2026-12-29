@@ -1,0 +1,217 @@
+// The sheet: the values of a character, from what `evaluate.js` has collected from species, class levels, feats and items.
+// Each module of this folder computes one part from the facts.
+import {actionItems, actionList, rowResources, spellActions, standardActions} from "../actions.js";
+import {classDice} from "../class-dice.js";
+import {buildCounters} from "../counters.js";
+import {CRITICAL_FEATURES, EXTRA_ATTACK_FEATURES} from "../curated.js";
+import {subclassKey} from "../data-index.js";
+import {hitDice, hitPoints} from "../hit-points.js";
+import {sum} from "../numbers.js";
+import {proficiencyDie} from "../proficiency.js";
+import {effectValues, rollMods} from "../roll-mods.js";
+import {describeWeaponFilter} from "../weapon-proficiency.js";
+import {armorClass} from "./armor-class.js";
+import {attackRows} from "./attacks.js";
+import {initiativeRoll, passiveValues, savingThrows, skillChecks} from "./checks.js";
+import {heldScrolls} from "./held-scrolls.js";
+import {attunement, carriedWeight, inventoryRows} from "./inventory.js";
+import {speeds} from "./speed.js";
+import {characterSpells} from "./spellcasting.js";
+
+/**
+ * The facts. No module changes them.
+ * @typedef {object} Facts
+ * @property {object} char the character document
+ * @property {object} idx the index of the rules data
+ * @property {"2014"|"2024"} ruleset
+ * @property {object} variants the variants of the rules that the party plays, see shared/variants.js
+ *
+ * @property {number} totalLevel
+ * @property {number} pb the proficiency bonus
+ * @property {{key: string, level: number, cls: object, subclass?: object}[]} classes in the order of the levels
+ * @property {object} [species] the entry of the data
+ * @property {object} [background] the entry of the data
+ * @property {string} size "M" and so on, or null
+ * @property {{value: number, faces: number}[]} hpLevelRolls one for each level
+ *
+ * @property {string[]} abilities the six abilities, and Honor and Sanity with their variant
+ * @property {object} scores the score of each ability
+ * @property {object} mod the modifier of each ability
+ * @property {object} skills what `skillsOf` gives
+ * @property {object} prof the proficiencies: `skills` is a Map to 1 or 2 (Expertise). `saves`, `armor`, `weapons`,
+ *   `weaponNames`, `tools` and `languages` are Sets. `weaponFilters` comes from `readWeaponFilter`.
+ * @property {{names: string[], has: function(object): boolean}} mastery the weapons with Weapon Mastery
+ *
+ * @property {object[]} features all features, as the result of `evaluate` has them
+ * @property {{name: string, origin: string, cls: string, classKey: string, entries: Array, feature: object}[]} named the
+ *   features with a lasting effect
+ * @property {object[]} withUses the same, with the features that count only in a state
+ * @property {object[]} idleParts the same form, for the options of a Mode that are not in use
+ * @property {{features: object[], expand: function}} actionSources what the action list reads
+ * @property {Map<string, object>} modes the Modes by their id, see modes.js
+ * @property {{rule: object, named: object}[]} effects the rules of FLAT_EFFECTS and of texts that apply
+ * @property {object[]} textEffects {name, armorClass?, unarmed?} that a feature has only in its text
+ *
+ * @property {object} baseSpeed the speeds of the species: feet, or "walk" for one as fast as walking
+ * @property {{mode: string, feet: number|null}[]} textSpeeds from the text of features. null: as fast as walking
+ * @property {Map<string, number>} senses
+ * @property {Set<string>} resist
+ * @property {Set<string>} immune
+ * @property {Set<string>} conditionImmune
+ *
+ * @property {{entry: object, item: object, active: boolean, bag: boolean, container: string|null}[]} inventory
+ * @property {number} attunedCount
+ * @property {object[]} itemSpells the spells of active items: {item, entryId, spells, ability, numbers}
+ * @property {object[]} spellGrants the spells that features give
+ * @property {Map<string, number>} knownReserved class key -> how many known spells the features of the class choose
+ *
+ * @property {number} exhaustion the level
+ * @property {number} d20Penalty what exhaustion takes from each d20 roll, 0 or less
+ * @property {object[]} conditionRules what the conditions do, see roll-mods.js
+ * @property {object[]} activeEffects the effects that are on, with the ones of spells
+ * @property {object[]} spellEffects the ones of spells
+ *
+ * @property {function(string): number} modifier the custom modifiers and the active effects for a target such as "ac"
+ * @property {function(object): boolean} isUsableSpell whether the sources and the rules year of the character allow a spell
+ * @property {function(string): object} findSpell the spell that a reference of the data means
+ */
+
+/** Counters, and the Modes with the counters of the options that are not in use. */
+function countersAndModes (facts, grants) {
+	const {char, ruleset, mod, pb, totalLevel, classes, withUses, idleParts, inventory} = facts;
+	const ofClasses = {ruleset, mod, pb, totalLevel, classes};
+	const resources = buildCounters({...ofClasses, features: withUses, granted: grants, inventory, own: char.customResources || []});
+	// Only a character with a Mode has the other two fields.
+	if (!facts.modes.size) return {resources};
+	const modes = [...facts.modes.values()].map(({id, name, rule, classKey, options, value, feature}) => ({
+		id,
+		name,
+		value,
+		options,
+		rests: rule.rests,
+		origin: {type: "subclass", name: classes.find(c => c.key === classKey)?.subclass?.name},
+		feature: {name: feature.name, source: feature.source, entries: feature.entries},
+	}));
+	const all = buildCounters({...ofClasses, features: [...withUses, ...idleParts]});
+	return {resources, modes, idleCounters: all.filter(c => !resources.some(r => r.id === c.id))};
+}
+
+/** The action list: features and items by their texts, spells by their casting time. Each row names its counters. */
+function actionRows ({char, idx, ruleset, actionSources}, {inventory, spellcasting, pools, resources}) {
+	const {features, expand} = actionSources;
+	const spells = spellActions({sheet: {spellcasting}, pools}, idx);
+	const {rows, more} = actionList([...features, ...actionItems(inventory, ruleset)], char.actionList, expand, spells);
+	const withUses = list => list.map(row => ({...row, uses: rowResources(row, resources)}));
+	return {rows: withUses(rows), more: withUses(more)};
+}
+
+function originFields ({char, species, background, size}) {
+	const customName = char.background?.customName && String(char.background.customName).slice(0, 80);
+	const kinds = [species?.creatureTypeTags].flat().filter(x => typeof x === "string");
+	return {
+		species: species ? {name: species.name, source: species.source, size, countsAs: kinds} : null,
+		background: background ? {name: customName || background.name, source: background.source, custom: Boolean(background._custom)} : null,
+	};
+}
+
+const classRow = ({key, level, cls, subclass}) => ({
+	key,
+	name: cls?.name,
+	source: cls?.source,
+	level,
+	subclass: subclass ? {key: subclassKey(subclass), name: subclass.name, shortName: subclass.shortName} : null,
+	hitDie: cls?.hd?.faces || 8,
+});
+
+function proficiencyLists ({prof}) {
+	const sorted = set => [...set].sort();
+	return {
+		armor: sorted(prof.armor),
+		weapons: sorted(prof.weapons),
+		weaponNames: [...new Set([...sorted(prof.weaponNames), ...prof.weaponFilters.map(describeWeaponFilter)])],
+		tools: sorted(prof.tools),
+		languages: sorted(prof.languages),
+	};
+}
+
+/** The targets of an effect whose numbers a beast form needs, because it has values of its own. */
+const FORM_TARGETS = ["ac", "speed", "attack", "save", "save.con"];
+
+function effectFields ({char, activeEffects, spellEffects, conditionRules}) {
+	const own = Array.isArray(char.effects) ? char.effects : [];
+	return {
+		effects: own.map(e => ({...e, on: activeEffects.includes(e)})),
+		spellEffects,
+		// The own values have these numbers already.
+		effectBonus: Object.fromEntries(FORM_TARGETS.map(target => [target, sum(effectValues(activeEffects, target))])),
+		rollMods: rollMods(activeEffects, conditionRules),
+	};
+}
+
+const valuesOf = (table, named) => named.map(n => table[String(n.name ?? "").toLowerCase()]).filter(Boolean);
+
+/**
+ * The sheet of a character. The spells of the classes open the last Decisions, and a value can need a note for the
+ * player. So the caller gives these functions:
+ * - `choose(def)`: registers a Choice and returns the value that counts
+ * - `addPool(def)`: registers a Pool and returns the values that count
+ * - `warn(key, params)`: adds a note
+ * - `noteMissing(spells)`: adds a note for each spell that the data does not have, and returns the rows of all of them
+ * @param {Facts} facts
+ */
+export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
+	const {ruleset, variants, pb, classes, named} = facts;
+	const skills = skillChecks(facts);
+	const {ac, warnings} = armorClass(facts);
+	for (const {key, params} of warnings) warn(key, params);
+
+	const spells = characterSpells(facts, {choose, addPool});
+	const spellcasting = {...spells.spellcasting, missing: noteMissing(spells.missing)};
+	const {total, dice} = skills.arcana || {total: facts.mod.int};
+	const scrolls = heldScrolls(facts, spellcasting.classes, {bonus: total, ...(dice ? {dice} : {})});
+
+	const counters = countersAndModes(facts, spells.grants);
+	const {resources} = counters;
+	const attuned = attunement(facts);
+	if (attuned.count > attuned.max) warn("warn.attunement", {...attuned});
+	const inventory = inventoryRows(facts, {counters: resources, scrolls});
+
+	return {
+		name: facts.char.name || "",
+		ruleset,
+		totalLevel: facts.totalLevel,
+		pb,
+		...(variants.proficiency === "dice" ? {pbDie: proficiencyDie(pb)} : {}),
+		...originFields(facts),
+		classes: classes.map(classRow),
+		scores: facts.scores,
+		mod: facts.mod,
+		saves: savingThrows(facts),
+		skills,
+		passives: passiveValues(facts, skills),
+		ac,
+		...initiativeRoll(facts),
+		hp: hitPoints(facts),
+		hitDice: hitDice(facts.hpLevelRolls),
+		...speeds(facts),
+		...effectFields(facts),
+		criticalFrom: Math.min(20, ...valuesOf(CRITICAL_FEATURES, named)),
+		senses: Object.fromEntries(facts.senses),
+		resist: [...facts.resist].sort(),
+		immune: [...facts.immune].sort(),
+		conditionImmune: [...facts.conditionImmune].sort(),
+		proficiencies: proficiencyLists(facts),
+		attacks: attackRows(facts),
+		attacksPerAction: Math.max(1, ...valuesOf(EXTRA_ATTACK_FEATURES, named)),
+		spellcasting,
+		...counters,
+		classDice: classDice(classes),
+		actions: actionRows(facts, {inventory, spellcasting, pools: spells.pools, resources}),
+		standardActions: standardActions(facts.idx.actions, ruleset),
+		inventory,
+		attunement: attuned,
+		carry: carriedWeight(facts),
+		exhaustion: facts.exhaustion,
+		masteries: facts.mastery.names,
+	};
+}

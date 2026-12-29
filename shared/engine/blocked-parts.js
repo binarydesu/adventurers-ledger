@@ -2,6 +2,9 @@
 // outside the party. The species, the class and the background stay on in every party.
 import {makeSourceFilter} from "./sources.js";
 
+/** The kinds that a value of a Choice or a Pool can name. */
+const ANSWER_KINDS = ["subclasses", "feats", "optionalfeatures", "spells", "subraces"];
+
 /** [{name, source}] without doubles, in the order of the character. */
 export function blockedParts (char, idx, policy) {
 	const isAllowed = makeSourceFilter(policy);
@@ -12,6 +15,7 @@ export function blockedParts (char, idx, policy) {
 	};
 	const played = new Set((char.levels || []).map(l => l.class));
 	for (const [cls, key] of Object.entries(char.subclasses || {})) if (played.has(cls)) look(["subclasses"], key);
-	for (const value of [...Object.values(char.choices || {}), ...Object.values(char.pools || {})]) for (const key of [value].flat()) look(["subclasses", "feats", "optionalfeatures", "spells", "subraces"], key);
+	const answers = [...Object.values(char.choices || {}), ...Object.values(char.pools || {})];
+	for (const key of answers.flatMap(value => value)) look(ANSWER_KINDS, key);
 	return [...out.values()];
 }

@@ -38,8 +38,9 @@ export function randomName (idx, {species, gender = null, rand = cryptoRandInt} 
 	const set = nameTablesFor(idx, species) || pick(idx.bundle?.names || [], rand);
 	if (!set) return null;
 	const g = gender || pick(["female", "male"], rand);
-	const given = set.tables.find(t => lc(t.option).includes(g) && !lc(t.option).includes("child")) || set.tables.find(t => /female|male|adult/i.test(t.option)) || set.tables[0];
-	const family = set.tables.find(t => /family|clan|surname|house/i.test(t.option) && !/duergar/i.test(t.option));
+	const tableOf = fits => set.tables.find(t => fits(lc(t.option)));
+	const given = tableOf(option => option.includes(g) && !option.includes("child")) || tableOf(option => /female|male|adult/.test(option)) || set.tables[0];
+	const family = tableOf(option => /family|clan|surname|house/.test(option) && !/duergar/.test(option));
 	const first = rollTable(given.table, rand);
 	const last = family ? rollTable(family.table, rand) : null;
 	return [first, last].filter(Boolean).join(" ") || null;
@@ -79,15 +80,18 @@ const MOTIVATIONS = [
 	"wants their name to be remembered", "follows a dream they cannot explain",
 ];
 
+/** A word in the head of a table -> the field for its rows. */
+const CHARACTERISTICS = [["personality", "personality"], ["ideal", "ideals"], ["bond", "bonds"], ["flaw", "flaws"]];
+
+/** The "Suggested Characteristics" tables of a 2014 background: {personality, ideals, bonds, flaws}. */
 function bgCharacteristics (bg) {
-	// 2014 backgrounds carry "Suggested Characteristics" tables (personality traits, ideals, bonds, flaws).
 	const out = {};
 	const walk = node => {
 		if (Array.isArray(node)) return node.forEach(walk);
 		if (!node || typeof node !== "object") return;
 		if (node.type === "table" && Array.isArray(node.colLabels) && Array.isArray(node.rows)) {
 			const label = lc(stripTags(node.colLabels[node.colLabels.length - 1]));
-			const key = label.includes("personality") ? "personality" : label.includes("ideal") ? "ideals" : label.includes("bond") ? "bonds" : label.includes("flaw") ? "flaws" : null;
+			const [, key] = CHARACTERISTICS.find(([word]) => label.includes(word)) || [];
 			if (key) out[key] = node.rows.map(r => stripTags(String(Array.isArray(r) ? r[r.length - 1] : "")).trim()).filter(Boolean);
 		}
 		if (node.entries) walk(node.entries);

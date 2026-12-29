@@ -52,7 +52,8 @@ export function removeEntries (inventory, ids) {
 
 /** Put an entry into the bag `bagId`, or take it out (`bagId` empty). A move that cannot work leaves it out of all bags. */
 export function moveEntry (inventory, id, bagId) {
-	return repairContainers(inventory.map(e => (e.id !== id ? e : bagId ? {...e, container: bagId} : unpacked(e))));
+	const moved = entry => (bagId ? {...entry, container: bagId} : unpacked(entry));
+	return repairContainers(inventory.map(e => (e.id === id ? moved(e) : e)));
 }
 
 /**

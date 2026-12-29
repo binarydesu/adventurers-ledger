@@ -31,14 +31,23 @@ function rowOf (rows, rand) {
 	return rows.find(([min, max]) => roll >= min && roll <= max)?.[2] ?? null;
 }
 
-const matches = (item, needs) => Object.entries(needs).every(([key, want]) => [item[key]].flat().some(have => [want].flat().some(w => w === have || (typeof w === "string" && lc(w) === lc(String(have ?? ""))))));
+/** Whether an item has a value that `want` names: one value or a list, a text in any case. */
+function hasValue (item, key, want) {
+	const isSame = (have, w) => w === have || (typeof w === "string" && lc(w) === lc(String(have ?? "")));
+	return [item[key]].flat().some(have => [want].flat().some(w => isSame(have, w)));
+}
+
+const matches = (item, needs) => Object.entries(needs).every(([key, want]) => hasValue(item, key, want));
+
+/** Whether an item of the data can be in the loot of a ruleset. One without an edition belongs to both. */
+const itemFits = (item, ruleset) => (ruleset === "2024" ? item.edition !== "classic" : item.edition !== "one");
 
 /** Common items that a magic form such as "+1 Weapon" can have. */
 export function basesFor (idx, variant, ruleset) {
 	const requires = (variant.requires || []).filter(r => r && typeof r === "object");
 	const excludes = variant.excludes && typeof variant.excludes === "object" ? Object.entries(variant.excludes) : [];
-	return [...idx.baseitems.values()].filter(it => (ruleset === "2024" ? it.edition !== "classic" : it.edition !== "one")
-		&& requires.some(r => matches(it, r)) && !excludes.some(([key, value]) => matches(it, {[key]: value})));
+	const isBase = item => requires.some(r => matches(item, r)) && !excludes.some(([key, value]) => hasValue(item, key, value));
+	return [...idx.baseitems.values()].filter(item => itemFits(item, ruleset) && isBase(item));
 }
 
 /** Whether a magic form belongs to a ruleset. One without an edition belongs to both. */
@@ -53,7 +62,10 @@ export function magicForms (idx, ruleset) {
 		const forms = [];
 		for (const [key, variant] of idx.magicvariants) {
 			if (!formFits(variant, ruleset)) continue;
-			for (const base of basesFor(idx, variant, ruleset)) forms.push({name: variantName(base, variant), variant: key, base: entKey(base.name, base.source), source: variant.inherits?.source || variant.source});
+			const source = variant.inherits?.source || variant.source;
+			for (const base of basesFor(idx, variant, ruleset)) {
+				forms.push({name: variantName(base, variant), variant: key, base: entKey(base.name, base.source), source});
+			}
 		}
 		have.set(ruleset, forms);
 	}
@@ -117,7 +129,8 @@ function generator ({tables, ruleset, idx, allowSource = () => true, rand = cryp
 		return true;
 	};
 	const ofRarity = rarity => {
-		const list = [...(idx?.items.values() || [])].filter(it => lc(it.rarity || "") === rarity && allowSource(it.source) && (ruleset === "2024" ? it.edition !== "classic" : it.edition !== "one"));
+		const items = [...(idx?.items.values() || [])];
+		const list = items.filter(it => lc(it.rarity || "") === rarity && allowSource(it.source) && itemFits(it, ruleset));
 		return list.length ? entryOf(idx, `${pick(list).name}|${pick(list).source}`) : null;
 	};
 	/** A magic form of a common item, for example a "+1 Longsword" for "+1 Weapon". */

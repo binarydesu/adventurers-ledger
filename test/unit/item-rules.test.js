@@ -1,7 +1,8 @@
 // Own items with rules: what the form gives, what the server accepts, and what counts on the sheet.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {draftOfKind, isMagic, parseItemRules, readItemRules, rulesDraft, rulesOfDraft} from "../../shared/engine/item-rules.js";
+import {draftOfKind, rulesDraft, rulesOfDraft} from "../../shared/engine/item-form.js";
+import {isMagic, parseItemRules, readItemRules} from "../../shared/engine/item-rules.js";
 import {actionChoices, actionItems} from "../../shared/engine/actions.js";
 import {resolveItem, templateRules} from "../../shared/engine/items.js";
 import {editEntry, ownEntry} from "../../shared/engine/own-items.js";

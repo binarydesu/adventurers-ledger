@@ -7,7 +7,8 @@ import {ItemKind, ItemMagic, ItemTemplate, ItemValues} from "./ItemRules.jsx";
 import {Modal} from "./ui.jsx";
 import {getAnyItem} from "@shared/engine/data-index.js";
 import {templateRules} from "@shared/engine/items.js";
-import {isMagic, kindGroup, rulesDraft, rulesOfDraft} from "@shared/engine/item-rules.js";
+import {rulesDraft, rulesOfDraft} from "@shared/engine/item-form.js";
+import {isMagic, kindGroup} from "@shared/engine/item-rules.js";
 import {ITEM_DESCRIPTION_MAX, ITEM_NAME_MAX, ITEM_NOTE_MAX, parseWeightText} from "@shared/engine/own-items.js";
 
 /**

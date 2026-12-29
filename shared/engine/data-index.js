@@ -27,8 +27,9 @@ export function parseSubclassFeatureRef (ref) {
 	return {name, className, classSource: cs, subclassShortName, subclassSource: ss, level: Number(level), source: source || ss};
 }
 
-export const classFeatureId = f => `${lc(f.name)}|${lc(f.className)}|${lc(f.classSource)}|${f.level}|${lc(f.source)}`;
-export const subclassFeatureId = f => `${lc(f.name)}|${lc(f.className)}|${lc(f.classSource)}|${lc(f.subclassShortName)}|${lc(f.subclassSource)}|${f.level}|${lc(f.source)}`;
+const idOf = parts => parts.map(lc).join("|");
+export const classFeatureId = f => idOf([f.name, f.className, f.classSource, String(f.level), f.source]);
+export const subclassFeatureId = f => idOf([f.name, f.className, f.classSource, f.subclassShortName, f.subclassSource, String(f.level), f.source]);
 
 /** The source that an entry belongs to. Most magic variants name it only in `inherits`. */
 export function sourceOf (kind, ent) {
@@ -121,7 +122,8 @@ export function getSubclassFeature (idx, ref) {
 /** What names a class or subclass feature in the 5etools data. Its name alone is not enough. */
 export function featureRef (feat) {
 	const {className, classSource = "PHB", subclassShortName, subclassSource, level} = feat;
-	return {prop: subclassShortName ? "subclassFeature" : "classFeature", className, classSource, ...(subclassShortName ? {subclassShortName, subclassSource} : {}), level};
+	if (!subclassShortName) return {prop: "classFeature", className, classSource, level};
+	return {prop: "subclassFeature", className, classSource, subclassShortName, subclassSource, level};
 }
 
 /** Look up any entity by kind and "name|source" key. */

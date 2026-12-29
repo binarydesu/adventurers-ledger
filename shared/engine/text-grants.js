@@ -5,7 +5,8 @@
 import {ABILITIES, CONDITIONS, DAMAGE_TYPES, SKILLS, stripTags} from "../util.js";
 
 const lc = s => String(s ?? "").toLowerCase();
-const NUMBERS = new Map(["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"].map((w, i) => [w, i + 1]));
+const NUMBER_WORDS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+const NUMBERS = new Map(NUMBER_WORDS.map((w, i) => [w, i + 1]));
 const DAMAGE = new Set(DAMAGE_TYPES);
 const IMMUNITIES = new Set([...CONDITIONS, "disease"]);
 
@@ -23,21 +24,27 @@ const RULES = [
 	[/^you (?:have|gain) proficiency (?:in|with) the ([a-z ]+?) skill\.$/i, (m, out) => {
 		if (SKILLS[lc(m[1])]) add(out, "skillProficiencies", {[lc(m[1])]: true});
 	}],
-	[new RegExp(`^you (?:have|gain) proficiency with ${TOOL}(?:\\.|, and you )`, "i"), (m, out) => add(out, "toolProficiencies", {[lc(m[1]).replace("’", "'")]: true})],
+	[new RegExp(`^you (?:have|gain) proficiency with ${TOOL}(?:\\.|, and you )`, "i"), (m, out) => {
+		add(out, "toolProficiencies", {[lc(m[1]).replace("’", "'")]: true});
+	}],
 	[/^choose an? artisan's tools?\.$/i, (m, out) => {
 		out.artisan = true;
 	}],
 	[/^you (?:have|gain) proficiency with that tool\.$/i, (m, out) => {
 		if (out.artisan) add(out, "toolProficiencies", {anyArtisansTool: 1});
 	}],
-	[/^you (?:have|gain) proficiency with (?:(\w+) )?(?:new )?(?:musical )?instruments?(?: of your choice| each time)\.$/i, (m, out) => add(out, "toolProficiencies", {anyMusicalInstrument: numberOf(m[1]) || 1})],
+	[/^you (?:have|gain) proficiency with (?:(\w+) )?(?:new )?(?:musical )?instruments?(?: of your choice| each time)\.$/i, (m, out) => {
+		add(out, "toolProficiencies", {anyMusicalInstrument: numberOf(m[1]) || 1});
+	}],
 	[/^you (?:have|gain) proficiency with (\w+) (?:new )?weapons(?: of your choice| each time)\.$/i, (m, out) => {
 		if (numberOf(m[1])) add(out, "weaponProficiencies", {choose: {fromFilter: "type=simple weapon;martial weapon", count: numberOf(m[1])}});
 	}],
 	[/^you learn (\w+) (?:new )?languages?(?: of your choice| each time)\.$/i, (m, out) => {
 		if (numberOf(m[1])) add(out, "languageProficiencies", {any: numberOf(m[1])});
 	}],
-	[/^you (?:have|gain) (?:training|proficiency) with (light|medium|heavy) armor(?: and (?:with )?(shields))?\.$/i, (m, out) => add(out, "armorProficiencies", {[lc(m[1])]: true, ...(m[2] ? {shield: true} : {})})],
+	[/^you (?:have|gain) (?:training|proficiency) with (light|medium|heavy) armor(?: and (?:with )?(shields))?\.$/i, (m, out) => {
+		add(out, "armorProficiencies", {[lc(m[1])]: true, ...(m[2] ? {shield: true} : {})});
+	}],
 	[/^you have resistance to ([a-z]+) damage\.$/i, (m, out) => {
 		if (DAMAGE.has(lc(m[1]))) (out.resist ||= []).push(lc(m[1]));
 	}],
@@ -81,9 +88,11 @@ const rule = (out, r) => (out.rules ||= []).push(r);
 
 function read (lines) {
 	const out = {};
-	for (const line of lines) for (const [expr, apply] of RULES) {
-		const m = expr.exec(line);
-		if (m) apply(m, out);
+	for (const line of lines) {
+		for (const [expr, apply] of RULES) {
+			const m = expr.exec(line);
+			if (m) apply(m, out);
+		}
 	}
 	delete out.artisan;
 	return out;
@@ -149,7 +158,8 @@ const IMMUNITY = /^(?:you (?:are |become )?|(?:your|the) [a-z' ]{1,80} (?:flowin
 /** What only some attackers cannot do is no immunity, and breathing is no value, but both do not bind the rest of the sentence. */
 const PROTECTED = /^you can(?:['’]t be [a-z ]{1,40} by [a-z ]{1,60}| breathe (?:air and water|underwater))$/i;
 const MODE = "(climb|swim|fly|burrow)(?:m?ing)?";
-const SPEEDS = new RegExp(`^you (?:have|gain) an? (?:magical )?${MODE} speed(?: and an? ${MODE} speed)? (?:equal to your (?:current )?(?:walking )?speed|of (\\d+) feet)(?: and can hover)?$`, "i");
+const HOW_FAST = "(?:equal to your (?:current )?(?:walking )?speed|of (\\d+) feet)";
+const SPEEDS = new RegExp(`^you (?:have|gain) an? (?:magical )?${MODE} speed(?: and an? ${MODE} speed)? ${HOW_FAST}(?: and can hover)?$`, "i");
 const WALK = /^your (?:walking )?speed increases by (\d+)(?: feet)?$/i;
 
 /** "disease, poison damage, and the poisoned condition" as {immune, conditionImmune}, or null. "Poison" alone is both. */
@@ -165,62 +175,111 @@ function immunities (text) {
 	return out;
 }
 
+/** [form of a clause, (match, out, clause) => false when the clause gives nothing after all]. The first form that fits counts. */
+const VALUES = [
+	[RESISTANCE, (m, out) => {
+		const types = lc(m[1]).split(/,\s*(?:and )?|\s+and\s+/).map(x => x.replace(/ damage$/, "").trim());
+		if (!types.every(x => DAMAGE.has(x))) return false;
+		out.resist.push(...types);
+		return true;
+	}],
+	[IMMUNITY, (m, out) => {
+		const found = immunities(m[1]);
+		if (!found) return false;
+		out.immune.push(...found.immune);
+		out.conditionImmune.push(...found.conditionImmune);
+		return true;
+	}],
+	[SENSES, readSenses],
+	[GRANTED_SENSE, readSenses],
+	[WIDER_SENSE, (m, out) => {
+		const same = out.senses.find(s => s.sense === lc(m[1]));
+		if (!same) return false;
+		same.more = Number(m[3]);
+		same.ofSpecies = Boolean(m[2]);
+		return true;
+	}],
+	[SPEEDS, (m, out) => {
+		for (const mode of [m[1], m[2]].filter(Boolean)) out.speeds.push({mode: lc(mode), feet: Number(m[3]) || null});
+		return true;
+	}],
+	[WALK, (m, out) => {
+		out.walk += Number(m[1]);
+		return true;
+	}],
+];
+
+/** The senses of a match: a name and a range, one or two times. */
+function readSenses (m, out, clause) {
+	if (/\b(?:while|when|if)\b/i.test(clause)) return false;
+	for (let i = 1; i < m.length; i += 2) if (m[i]) out.senses.push({sense: lc(m[i]), feet: Number(m[i + 1])});
+	return true;
+}
+
 /** Reads "you have ..., and you gain ...". True when the sentence gives a value. */
 function readValue (text, out) {
 	const cut = text.search(/, and (?:you|your|when|whenever)\b/i);
 	const head = (cut < 0 ? text : text.slice(0, cut)).replace(/^you (?:also|now) /i, "you ");
 	const tail = cut < 0 ? "" : text.slice(cut + 6);
-	const own = /^your?\b/i.test(tail);
-	if (own && LIMITED_CLAUSE.test(tail)) return false;
-	let m;
-	if ((m = RESISTANCE.exec(head))) {
-		const types = lc(m[1]).split(/,\s*(?:and )?|\s+and\s+/).map(x => x.replace(/ damage$/, "").trim());
-		if (!types.every(x => DAMAGE.has(x))) return false;
-		out.resist.push(...types);
-	} else if ((m = IMMUNITY.exec(head))) {
-		const found = immunities(m[1]);
-		if (!found) return false;
-		out.immune.push(...found.immune);
-		out.conditionImmune.push(...found.conditionImmune);
-	} else if ((m = SENSES.exec(head) || GRANTED_SENSE.exec(head))) {
-		if (/\b(?:while|when|if)\b/i.test(head)) return false;
-		for (let i = 1; i < m.length; i += 2) if (m[i]) out.senses.push({sense: lc(m[i]), feet: Number(m[i + 1])});
-	} else if ((m = WIDER_SENSE.exec(head))) {
-		const same = out.senses.find(s => s.sense === lc(m[1]));
-		if (!same) return false;
-		same.more = Number(m[3]);
-		same.ofSpecies = Boolean(m[2]);
-	} else if ((m = SPEEDS.exec(head))) for (const mode of [m[1], m[2]]) mode && out.speeds.push({mode: lc(mode), feet: Number(m[3]) || null});
-	else if ((m = WALK.exec(head))) out.walk += Number(m[1]);
-	else if (!own || !PROTECTED.test(head)) return false;
-	if (own) readValue(tail, out);
-	return true;
+	const hasOwnTail = /^your?\b/i.test(tail);
+	if (hasOwnTail && LIMITED_CLAUSE.test(tail)) return false;
+	const [form, read] = VALUES.find(([expr]) => expr.test(head)) || [];
+	const isValue = form ? read(form.exec(head), out, head) : hasOwnTail && PROTECTED.test(head);
+	if (isValue && hasOwnTail) readValue(tail, out);
+	return isValue;
 }
 
-/** `state` tells what the text before this entry started: `time` for an action or a state, `choice` for a choice, `unarmored`. */
+/** A sentence without the words before its value, such as "At 6th level, in addition, ". */
+function bodyOf (line, isOnlyEntry) {
+	const at = AT_LEVEL.exec(line);
+	const body = line.slice(at?.[0].length || 0).replace(JOINED, "").replace(isOnlyEntry ? /[.,]$/ : /\.$/, "");
+	return {body, fromLevel: at ? Number(at[1]) : 0};
+}
+
+/** What a sentence without a value starts. It changes `state`, which counts for all that comes after it. */
+function readState (line, body, state) {
+	const rest = line.slice(0, MAX_SENTENCE).replace(HARMLESS, "");
+	if (PICK.test(rest)) state.pick = true;
+	if (UNARMORED.test(body)) {
+		state.unarmored = true;
+		return;
+	}
+	if (STARTS.test(rest)) state.time = true;
+	if (CHOICE.test(rest)) state.choice = true;
+}
+
+/** What a value or a feature depends on, or null: an action or a state, a choice, or no armor. */
+function limitOf ({time, choice, unarmored}) {
+	if (time) return "time";
+	if (choice) return "choice";
+	return unarmored ? "unarmored" : null;
+}
+
+/** The feature that a reference names, or null for another entry. */
+function refOf (entry) {
+	if (entry.type === "refClassFeature") return entry.classFeature;
+	return entry.type === "refSubclassFeature" ? entry.subclassFeature : null;
+}
+
+/**
+ * `state` tells what the text before this entry started: `time` for an action or a state, `choice` for a choice,
+ * `unarmored`, and `pick` when the player takes only some of the features.
+ */
 function readEntries (entries, state, out, level, depth) {
 	const now = {...state};
-	const texts = entries.map(e => (typeof e === "string" ? sentences(e) : null));
+	const texts = entries.map(e => (typeof e === "string" ? sentences(e) : []));
 	// A very long sentence has no known form, and it can say anything.
-	if (texts.some(lines => lines?.some(line => line.length > MAX_SENTENCE || LIMITS.test(line)))) now.time = true;
+	if (texts.flat().some(line => line.length > MAX_SENTENCE || LIMITS.test(line))) now.time = true;
 	entries.forEach((e, i) => {
-		for (const line of texts[i] || []) {
-			const at = AT_LEVEL.exec(line);
-			const body = line.slice(at?.[0].length || 0).replace(JOINED, "").replace(entries.length === 1 ? /[.,]$/ : /\.$/, "");
-			if (!now.time && !now.choice && !now.unarmored && (!at || Number(at[1]) <= level) && readValue(body, out)) continue;
-			const rest = line.slice(0, MAX_SENTENCE).replace(HARMLESS, "");
-			if (PICK.test(rest)) now.pick = true;
-			if (UNARMORED.test(body)) {
-				now.unarmored = true;
-				continue;
-			}
-			if (STARTS.test(rest)) now.time = true;
-			if (CHOICE.test(rest)) now.choice = true;
+		for (const line of texts[i]) {
+			const {body, fromLevel} = bodyOf(line, entries.length === 1);
+			const isValue = !limitOf(now) && fromLevel <= level && readValue(body, out);
+			if (!isValue) readState(line, body, now);
 		}
 		if (!e || typeof e !== "object" || depth > 6) return;
-		const ref = e.type === "refClassFeature" ? e.classFeature : e.type === "refSubclassFeature" ? e.subclassFeature : null;
+		const ref = refOf(e);
 		if (ref) {
-			if (now.time || now.choice || now.unarmored) out.bound.set(String(ref), now.time ? "time" : now.choice ? "choice" : "unarmored");
+			if (limitOf(now)) out.bound.set(String(ref), limitOf(now));
 			if (now.pick) out.picks.add(String(ref));
 			return;
 		}
@@ -235,11 +294,12 @@ function readEntries (entries, state, out, level, depth) {
 
 const fixedCache = new WeakMap();
 /**
- * What a feature of a class or a subclass always gives: {resist, immune, conditionImmune, senses: [{sense, feet, more?, ofSpecies?}], speeds:
- * [{mode, feet}], walk, bound, picks}. `more` counts instead of `feet` for a character that has the sense already. `feet` null
- * is a speed equal to the walking speed. `walk` is added to it. A value that depends on an action, a time, a state or a
- * choice gives nothing. `bound` has the features that the text names after such words, with "time", "choice" or
- * "unarmored" (no armor is the only condition). `picks` has the ones of which the player takes only some.
+ * What a feature of a class or a subclass always gives: {resist, immune, conditionImmune, senses: [{sense, feet, more?,
+ * ofSpecies?}], speeds: [{mode, feet}], walk, bound, picks}. `more` counts instead of `feet` for a character that has the
+ * sense already. `feet` null is a speed equal to the walking speed. `walk` is added to it. A value that depends on an
+ * action, a time, a state or a choice gives nothing. `bound` has the features that the text names after such words, with
+ * "time", "choice" or "unarmored" (no armor is the only condition). `picks` has the ones of which the player takes only
+ * some.
  */
 export function fixedValues (ent) {
 	let hit = fixedCache.get(ent);
@@ -257,13 +317,13 @@ const ABILITY_BONUS = /^(?:(?:while|when) [^,]{1,100}, )?your (strength|dexterit
  */
 export function abilityMaximum (entries, ability, amount) {
 	const found = [];
+	const readLine = line => {
+		const [, name, bonus, maximum] = ABILITY_BONUS.exec(line) || [];
+		if (name && ABILITIES.find(ab => lc(name).startsWith(ab)) === ability && numberOf(bonus) === amount) found.push(Number(maximum));
+	};
 	const walk = (node, depth) => {
-		if (typeof node === "string") {
-			for (const line of sentences(node)) {
-				const m = ABILITY_BONUS.exec(line);
-				if (m && ABILITIES.find(ab => lc(m[1]).startsWith(ab)) === ability && numberOf(m[2]) === amount) found.push(Number(m[3]));
-			}
-		} else if (node && typeof node === "object" && depth < 8) for (const child of Object.values(node)) walk(child, depth + 1);
+		if (typeof node === "string") sentences(node).forEach(readLine);
+		else if (node && typeof node === "object" && depth < 8) for (const child of Object.values(node)) walk(child, depth + 1);
 	};
 	walk(entries, 0);
 	return found.length ? Math.max(...found) : Infinity;

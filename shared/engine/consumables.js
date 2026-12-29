@@ -24,7 +24,10 @@ export function healingDice (item) {
 }
 
 /** The inventory with one less of an entry. The last one of a potion goes. */
-const takeOne = (inventory, id, keep) => inventory.map(e => (e.id === id ? {...e, qty: Math.max(0, (e.qty ?? 1) - 1)} : e)).filter(e => keep || e.id !== id || e.qty > 0);
+function takeOne (inventory, id, keep) {
+	const less = inventory.map(e => (e.id === id ? {...e, qty: Math.max(0, (e.qty ?? 1) - 1)} : e));
+	return less.filter(e => keep || e.id !== id || e.qty > 0);
+}
 
 /** The character after a potion: the hit points go up, and the quantity goes down. null when the potion is gone. */
 export function drinkPotion (char, entryId, amount, hpMax) {

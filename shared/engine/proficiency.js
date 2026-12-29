@@ -23,5 +23,11 @@ export function proficiencyRoll (pb, total, parts) {
 	return `${flat ? `${flat > 0 ? "+" : ""}${flat}` : ""}${[...dice].map(([faces, count]) => `+${count}d${faces}`).join("")}`;
 }
 
+/** The field `key` with this roll, for a row of the sheet: {[key]: "+3+1d4"}. Without Proficiency Dice there is no field. */
+export function rollField ({pb, variants}, key, total, ...parts) {
+	const text = variants.proficiency === "dice" ? proficiencyRoll(pb, total, parts) : null;
+	return text ? {[key]: text} : {};
+}
+
 /** What `proficiencyRoll` gives, for data that comes from somewhere else. */
 export const PROFICIENCY_ROLL_RE = /^(?:[+-]\d{1,3})?(?:\+\d{1,2}d\d{1,2}){1,3}$/;

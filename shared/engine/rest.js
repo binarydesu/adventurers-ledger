@@ -15,11 +15,14 @@ const NEW_DAYS = {
 };
 export const newDaysOf = (kind, rests) => (NEW_DAYS[rests] || NEW_DAYS.standard)[kind];
 
-/** With Epic Heroism, a long rest without a full night gives back half of the slots of a level, and none above level 5. With spell points, half of the pool comes back. */
-const slotsAfterBreak = (used, max, i) => {
+/**
+ * The spent slots of a level after a long rest without a full night. With Epic Heroism, it gives back half of the slots of
+ * a level, and none above level 5. With spell points, half of the pool comes back.
+ */
+function slotsAfterBreak (used, max, i) {
 	const spent = Math.min(max, used || 0);
 	return i < 5 ? Math.max(0, spent - Math.floor(max / 2)) : spent;
-};
+}
 
 const freeDice = (state, die, total) => Math.max(0, total - Math.min(total, state.hitDiceUsed?.[die] || 0));
 
@@ -43,8 +46,9 @@ export const hitDieHeal = (total, ruleset) => Math.max(ruleset === "2024" ? 1 : 
 
 /**
  * The play state after a rest. `hitDice` are the dice that the player rolled in a short rest: {die, total}, where
- * `total` has the Constitution modifier. With `newDay` (true, or a number of days), items get charges back. `regained` has the rolled numbers
- * of those that roll them: resource id -> number. `halfSlots` is for a long rest of one hour (Epic Heroism). The state of `char` stays as it is.
+ * `total` has the Constitution modifier. With `newDay` (true, or a number of days), items get charges back. `regained`
+ * has the rolled numbers of those that roll them: resource id -> number. `halfSlots` is for a long rest of one hour (Epic
+ * Heroism). The state of `char` stays as it is.
  * With the data index `idx`, the maximum of the hit points is the one after the rest, without the effects that end.
  * `sourcePolicy` has the allowed sources and the variants of the rules, as for the sheet.
  */

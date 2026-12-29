@@ -132,7 +132,9 @@ export function mergeIntoContentPolicy (policy, parsed) {
 	const have = new Set(policy.entities.map(entityKey));
 	const added = parsed.entities.filter(e => !have.has(entityKey(e)));
 	const entities = [...policy.entities, ...added];
-	if (src.next.length > POLICY_LIMITS.sources || entities.length > POLICY_LIMITS.entities) return {policy, sources: NOTHING, entities: NOTHING, problem: "tooLong"};
+	if (src.next.length > POLICY_LIMITS.sources || entities.length > POLICY_LIMITS.entities) {
+		return {policy, sources: NOTHING, entities: NOTHING, problem: "tooLong"};
+	}
 	return {
 		policy: {...policy, sources: src.next, entities},
 		sources: src.count,

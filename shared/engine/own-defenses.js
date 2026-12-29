@@ -21,5 +21,6 @@ export function ownDefenses (char) {
 export function defenseOptions (idx, kind) {
 	if (kind !== "conditionImmune") return DAMAGE_TYPES;
 	const conditions = Array.isArray(idx?.bundle?.condition) ? idx.bundle.condition : [];
-	return uniq([...conditions.map(c => (typeof c?.name === "string" ? c.name.toLowerCase().trim() : "")), "disease"]).filter(name => isDefense(kind, name)).sort();
+	const names = conditions.map(c => (typeof c?.name === "string" ? c.name.toLowerCase().trim() : ""));
+	return uniq([...names, "disease"]).filter(name => isDefense(kind, name)).sort();
 }

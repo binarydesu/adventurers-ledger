@@ -1,33 +1,47 @@
 // The rules engine: evaluates a character (a list of decisions) against compendium data
 // and returns every derived value plus the choices and selection pools the character still owes.
 // Pure function of (character, data, options) - no I/O, no framework.
+// This file collects what species, background, class levels, feats and items give. `sheet/sheet.js` computes the values.
 
-import {multiclassRequirement, meetsRequirement} from "./multiclass.js";
-import {ABILITIES, abilityMod, profBonus, entKey, parseUid, progressionAt, stripTags, crToPb, displayName, plainName, summarizeEntries, slug} from "../util.js";
-import {classKey, subclassKey, getClassFeature, getSubclassFeature, featureRef, getEntity, flexibleAbility, getAnyItem} from "./data-index.js";
 import {featCategoryName} from "../prerequisite.js";
-import {makeSourceFilter, fitsRuleset, reprintPasses, spellFitsRuleset} from "./sources.js";
-import {scrollLevel, scrollInfo} from "./scrolls.js";
-import {AC_FORMULAS, NATURAL_ARMOR_TRAITS, FLAT_EFFECTS, EXPERTISE_FEATURES, EXTRA_ATTACK_FEATURES, NO_ARMOR_ITEMS, MULTICLASS_SLOTS, FEATURE_PROFICIENCIES, CRITICAL_FEATURES, exhaustionLoss, matchesRule, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
+import {
+	ABILITIES, abilityMod, displayName, entKey, parseUid, plainName, profBonus, progressionAt, slug, stripTags,
+	summarizeEntries,
+} from "../util.js";
+import {abilitySpec, describeAbilityAlt, onlyAbilityValue, validateAbilityValue, validateAsiValue} from "./ability-increases.js";
+import {isBag} from "./bags.js";
+import {slotLevelOf, unarmoredMovement} from "./class-table.js";
+import {exhaustionLoss, FEATURE_PROFICIENCIES, FLAT_EFFECTS, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
+import {
+	classKey, featureRef, flexibleAbility, getAnyItem, getClassFeature, getEntity, getSubclassFeature, subclassKey,
+} from "./data-index.js";
+import {pickExpertise} from "./expertise.js";
+import {boundByState, collectOptionBlocks, collectRefs, stateOf, strongerState} from "./feature-refs.js";
+import {readFilter} from "./filters.js";
+import {gainKey, givesGain} from "./gains.js";
 import {averageHp} from "./hit-points.js";
-import {resolveItem, isArmor, isShield, isWeapon, itemTypeCode, propertyCodes, itemBonus, itemActive, masteryWeapons, weaponKinds, toolOptionItems, meleeOnlyMastery, isRangedWeapon, attunementLimit, itemLabel, ruleNames} from "./items.js";
-import {isBag, isContainerItem, isWeightlessBag, bagWeightLimit} from "./bags.js";
-import {pointPool} from "./spell-points.js";
-import {allowsSlots, grantUsage, itemSpellNumbers, parseAttachedSpells, prepareRule, ritualRule, spellBlockLabel} from "./spell-list.js";
-import {classDice} from "./class-dice.js";
-import {settleVariant, speciesTraits, traitOptions, speciesVariants, withoutVariantOptions, variantOfOptions} from "./species.js";
-import {abilityMaximum, fixedValues, sentences, textGrants} from "./text-grants.js";
-import {actionItems, actionList, rowResources, spellActions, standardActions} from "./actions.js";
-import {buildCounters, chargeId, freeUseCounters} from "./counters.js";
+import {isWeapon, itemActive, itemLabel, meleeOnlyMastery, resolveItem, toolOptionItems} from "./items.js";
 import {modeId, modeOptions, modeParts, modeRule, pickedMode} from "./modes.js";
-import {packParts} from "./packs.js";
-import {healingDice, weaponAmmo} from "./consumables.js";
-import {activeEffects, conditionRules, effectValues, rollMods} from "./roll-mods.js";
-import {activeSpellEffects} from "./spell-effects.js";
-import {skillsOf} from "./skills.js";
+import {
+	baseScore, MAX_SCORE, MIN_SCORE, moreAbilities, openAbilities, pointBudget, pointsSpent, RAISED_BY_LEVELS, scoresFit,
+} from "./more-abilities.js";
+import {meetsRequirement, multiclassRequirement} from "./multiclass.js";
+import {clampInt, dataNumber, sum} from "./numbers.js";
+import {optionTimes, pickId, pickName} from "./option-picks.js";
+import {comesFromOption, fromExtra, originLevel} from "./origins.js";
 import {ownDefenses} from "./own-defenses.js";
-import {MAX_SCORE, MIN_SCORE, RAISED_BY_LEVELS, baseScore, moreAbilities, openAbilities, pointBudget, pointsSpent, scoresFit} from "./more-abilities.js";
-import {proficiencyDie, proficiencyRoll} from "./proficiency.js";
+import {featLevel, isEpicBoon, prereqMetBySheet} from "./prerequisites.js";
+import {describeProfObject} from "./proficiency-words.js";
+import {activeEffects, conditionRules, effectValues} from "./roll-mods.js";
+import {buildSheet} from "./sheet/sheet.js";
+import {skillsOf} from "./skills.js";
+import {backgroundFits, fitsRuleset, has2024Print, makeSourceFilter, spellFitsRuleset} from "./sources.js";
+import {settleVariant, speciesTraits, speciesVariants, traitOptions, variantOfOptions, withoutVariantOptions} from "./species.js";
+import {activeSpellEffects} from "./spell-effects.js";
+import {allowsSlots, grantUsage, itemSpellNumbers, parseAttachedSpells, spellBlockLabel} from "./spell-list.js";
+import {abilityMaximum, fixedValues, textGrants} from "./text-grants.js";
+import {pickMasteries} from "./weapon-mastery.js";
+import {fitsWeaponFilter, readWeaponFilter} from "./weapon-proficiency.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -67,8 +81,6 @@ function subclassClassKeys (cls) {
 }
 // The keys come from the data. `__proto__: null` keeps "constructor" and the like out.
 const SIZE_NAMES = {__proto__: null, T: "Tiny", S: "Small", M: "Medium", L: "Large", H: "Huge", G: "Gargantuan"};
-const SIZE_LOADS = {__proto__: null, T: 0.5, S: 1, M: 1, L: 2, H: 4, G: 8};
-const ABILITY_WORDS = {__proto__: null, strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha"};
 /** The most names of a fixed spell choice list. The data is untrusted, and each unknown name costs a search. */
 const MAX_LISTED_SPELLS = 60;
 /** The most feats that one level table gives at once. The data check does not limit its numbers. */
@@ -81,9 +93,6 @@ const LATE_ROUNDS = 20;
 const SPEED_KINDS = new Set(["walk", "burrow", "climb", "fly", "swim"]);
 /** The spellcasting ability that belongs to the spell list of a class. */
 const LIST_ABILITY = new Map([["wizard", "int"], ["cleric", "wis"], ["druid", "wis"], ["bard", "cha"], ["sorcerer", "cha"], ["warlock", "cha"]]);
-/** A number of the data, also as text such as "+10". Everything else counts as 0. */
-const dataNumber = v => (["number", "string"].includes(typeof v) && Number.isFinite(Number(v)) ? Number(v) : 0);
-const dieFaces = die => Number(String(die).split("d")[1]) || 0;
 const FOR_A_TIME = /\b(while|until|as a reaction|bonus action|for (the next )?(\d+|one|a) (minute|hour|round|turn)s?)\b/i;
 
 /** An option with `was` also takes the answers with its older names. */
@@ -615,7 +624,7 @@ export class Evaluation {
 	markKnown () {
 		const place = new Map(this.choices.map((c, i) => [c.id, i]));
 		this.choices.forEach((c, i) => {
-			if (c.type !== "pick" || !GAIN_KINDS.has(c.labelKey)) return;
+			if (c.type !== "pick" || !givesGain(c)) return;
 			const elsewhere = new Map();
 			for (const {value} of c.options) {
 				const from = (this.gained.get(gainKey(c, value)) || []).filter(g => g.id !== c.id);
@@ -765,7 +774,7 @@ export class Evaluation {
 			if (typeof alt[ab] === "number") this.abilityParts.push({ability: ab, amount: alt[ab], origin, max: alt.max});
 		}
 		if (alt.choose) {
-			const spec = normaliseAbilitySpec(alt.choose);
+			const spec = abilitySpec(alt.choose);
 			spec.from = this.withFree(spec.from);
 			const val = this.choose({id: `${idPrefix}:ability`, type: "ability", labelKey: "choice.ability", origin, spec, fixed: onlyAbilityValue(spec), params: {summary: describeAbilityAlt({choose: alt.choose})}});
 			if (val) for (const [ab, amt] of Object.entries(val)) this.abilityParts.push({ability: ab, amount: amt, origin, max: alt.max || alt.choose.max});
@@ -884,7 +893,7 @@ export class Evaluation {
 		if (!ability && (block.ability == null || block.ability === "inherit")) ability = this.classSpellAbility(origin);
 		const lvl = currentLevel ?? this.totalLevel;
 		const counted = countsAgainstKnown && alwaysPreparedClass;
-		const slotLevel = alwaysPreparedClass ? this.slotLevelOf(alwaysPreparedClass) : null;
+		const slotLevel = alwaysPreparedClass ? slotLevelOf(this.classOf(alwaysPreparedClass)) : null;
 		const handleList = (list, kind, lvlKey, uses) => {
 			const limited = kind === "innate" && Boolean(uses?.per) && uses.per !== "resource";
 			const slots = withSlots && limited;
@@ -921,7 +930,7 @@ export class Evaluation {
 				}
 			});
 		};
-		// "s1".."s9" keys are spell levels: the spells come when the class has slots of this level. `spellListOptions` limits
+		// "s1".."s9" keys are spell levels: the spells come when the class has slots of this level. `spellOptions` limits
 		// the expanded lists, because a spell scroll needs the whole list.
 		const levelOk = (k, kind) => k === "_" || (/^s\d$/.test(k) ? kind === "expanded" || slotLevel === null || Number(k.slice(1)) <= slotLevel : Number(k) <= lvl);
 		for (const kind of ["known", "prepared", "expanded"]) {
@@ -956,20 +965,9 @@ export class Evaluation {
 		if (asked) asked.spells = [...new Set(this.spellGrants.slice(firstGrant).filter(g => !g.viaAll).map(g => g.name))];
 	}
 
-	/** The class or its subclass, whichever has the spellcasting, or null. */
-	casterOf (ck) {
-		const cls = this.idx.classes.get(ck);
-		const sc = this.subclassByClass.get(ck)?.sc;
-		return cls?.casterProgression ? cls : sc?.casterProgression ? sc : null;
-	}
-
-	/** The highest level of the spell slots that a class has at its level. 0: no slots yet. null: no spellcasting, or no table of slots. */
-	slotLevelOf (ck) {
-		const src = this.casterOf(ck);
-		if (!src) return null;
-		const cl = this.classLevels.get(ck) || 0;
-		if (src.casterProgression === "pact") return pactSlotsAt(this.idx.classes.get(ck), cl)?.level ?? null;
-		return slotRowAt(src, cl)?.reduce((max, n, i) => (n > 0 ? i + 1 : max), 0) ?? null;
+	/** A class of the character: {key, level, cls, subclass}, with the entries of the data. */
+	classOf (ck) {
+		return {key: ck, level: this.classLevels.get(ck) || 0, cls: this.idx.classes.get(ck), subclass: this.subclassByClass.get(ck)?.sc};
 	}
 
 	/**
@@ -1761,13 +1759,20 @@ export class Evaluation {
 		for (const key of open("extra:feats", "pool.extraFeats", "feat", e => e.featOptions(null, 20))) this.featQueue.push({key, originId: `extra:${slug(key)}`, origin: from, level: 20});
 	}
 
-	/** Validated pool selection from character.pools[id]. */
 	/** Whether the "Weapon Mastery" feature of a class allows melee weapons only. */
 	meleeOnlyClass (cls) {
 		const ref = (cls.classFeatures || []).map(r => String(typeof r === "string" ? r : r?.classFeature)).find(uid => lc(uid.split("|")[0]) === "weapon mastery");
 		return Boolean(ref) && meleeOnlyMastery(getClassFeature(this.idx, ref));
 	}
 
+	/** Registers a Pool and returns the values of the character that count. */
+	addPool (def) {
+		const value = this.poolValue(def.id, def.options, def.limit);
+		this.pools.push({...def, value});
+		return value;
+	}
+
+	/** The stored values of a Pool that are options of it. */
 	poolValue (id, options, limit) {
 		const raw = this.char.pools?.[id];
 		const allowed = new Set(options.map(o => String(o.value)));
@@ -1802,7 +1807,7 @@ export class Evaluation {
 		this.checkBaseScores();
 		this.collectNamedEffects();
 		this.addTextEffects();
-		this.computeProficiencyPools();
+		this.openProficiencyPools();
 		const sheet = this.computeSheet();
 		this.markKnown();
 		this.checkPrereqs(sheet);
@@ -2020,1152 +2025,72 @@ export class Evaluation {
 		const curated = new Set(this.effects.filter(e => e.rule.speed && e.named.origin === "class").map(e => lc(e.named.name)));
 		for (const {name, rules, classKey: ck} of this.textEffects) {
 			// A speed that curated.js or the class table has already does not count again.
-			if (ck && (curated.has(lc(name)) || (/^unarmored movement/i.test(name) && this.unarmoredMovement(ck)))) continue;
+			if (ck && (curated.has(lc(name)) || (/^unarmored movement/i.test(name) && unarmoredMovement(this.idx.classes.get(ck), this.classLevels.get(ck))))) continue;
 			for (const rule of rules) this.effects.push({rule, named: {name, origin: ck ? "class" : "optionalfeature", cls: null, classKey: ck || null}});
 		}
 	}
 
-	/** The bonus to the speed in the class table, such as that of the Monk. */
-	unarmoredMovement (ck) {
-		const v = tableValue(this.idx.classes.get(ck), "unarmored movement", this.classLevels.get(ck));
-		return v?.type === "bonusSpeed" ? Number(v.value) || 0 : 0;
+	/** Expertise and Weapon Mastery. Their Pools come last, because they offer what the character is proficient in. */
+	openProficiencyPools () {
+		const addPool = def => this.addPool(def);
+		const expertise = pickExpertise({
+			named: this.named,
+			grants: this.expertiseGrants,
+			proficient: [...this.prof.skills.keys()],
+			ruleset: this.ruleset,
+			optionOf: skill => this.skillOption(skill),
+		}, addPool);
+		for (const skill of expertise) this.addSkill(skill, 2);
+		this.mastery = pickMasteries({
+			idx: this.idx,
+			ruleset: this.ruleset,
+			prof: this.prof,
+			shares: [...this.classMasteries.values()],
+			more: this.featMasteries,
+			stored: [].concat(this.char.pools?.mastery || []),
+			allowSource: this.allowSource,
+		}, {addPool, warn: (key, params) => this.warn(key, params)});
 	}
 
-	computeProficiencyPools () {
-		// Expertise
-		let expertiseCount = 0;
-		const restricted = [];
-		for (const n of this.named) {
-			for (const rule of EXPERTISE_FEATURES) {
-				if (rule.feature.toLowerCase() !== lc(n.name) || n.origin !== "class") continue;
-				if (rule.ruleset && rule.ruleset !== this.ruleset) continue;
-				if (rule.cls && rule.cls !== n.cls) continue;
-				if (rule.from) restricted.push(rule);
-				else expertiseCount += rule.count;
-				break;
-			}
-		}
-		for (const g of this.expertiseGrants) expertiseCount += g.count;
-		const proficientSkills = [...this.prof.skills.keys()];
-		const makePool = (id, limit, from, anySkill = false) => {
-			const opts = (anySkill && from ? from : proficientSkills.filter(s => !from || from.includes(s))).map(s => this.skillOption(s));
-			const value = this.poolValue(id, opts, limit);
-			this.pools.push({id, kind: "expertise", labelKey: "pool.expertise", limit, options: opts, value});
-			value.forEach(s => this.addSkill(s, 2));
+	/** What the modules of the sheet read, see `Facts` in sheet/sheet.js. */
+	sheetFacts () {
+		const {char, idx, ruleset} = this;
+		const exhaustion = clampInt(char.state?.exhaustion, 0, 10, 0);
+		return {
+			char, idx, ruleset, variants: this.variants,
+			totalLevel: this.totalLevel, pb: this.pb, classes: this.classOrder.map(ck => this.classOf(ck)),
+			species: this.species, background: this.background, size: this.size, hpLevelRolls: this.hpLevelRolls,
+			abilities: this.abilities, scores: this.scores, mod: this.mod,
+			skills: this.skills, prof: this.prof, mastery: this.mastery,
+			features: this.features, named: this.named, withUses: this.withUses, idleParts: this.idleParts(),
+			actionSources: this.actionSources(), modes: this.modes, effects: this.effects, textEffects: this.textEffects,
+			baseSpeed: this.speed, textSpeeds: this.textSpeeds,
+			senses: this.senses, resist: this.resist, immune: this.immune, conditionImmune: this.conditionImmune,
+			inventory: this.inventory, attunedCount: this.attunedCount, itemSpells: this.itemSpells,
+			spellGrants: this.spellGrants, knownReserved: this.knownReserved || new Map(),
+			exhaustion, d20Penalty: 0 - exhaustionLoss(ruleset, exhaustion).d20,
+			conditionRules: this.conditionRules, activeEffects: this.activeEffects, spellEffects: this.spellEffects,
+			modifier: target => sum(this.customMods(target)),
+			isUsableSpell: spell => this.allowSource(spell.source) && this.spellFits(spell),
+			findSpell: ref => this.findSpell(ref),
 		};
-		if (expertiseCount) makePool("expertise", expertiseCount, null);
-		restricted.forEach((r, i) => makePool(`expertise:${slug(r.feature)}:${i}`, r.count, r.from, r.grantsProficiency));
-
-		// Weapon mastery
-		const shares = [...this.classMasteries.values()];
-		const limit = shares.reduce((sum, s) => sum + s.count, 0) + this.featMasteries;
-		// The share of a class that allows melee weapons only cannot go to a ranged weapon.
-		const rangedMost = limit - shares.reduce((sum, s) => sum + (s.meleeOnly ? s.count : 0), 0);
-		if (limit > 0) {
-			const weapons = masteryWeapons(this.idx, this.ruleset);
-			// Mastery goes to a kind of weapon: a silvered copy is no choice of its own. An answer from before stays.
-			const stored = new Set([].concat(this.char.pools?.mastery || []));
-			const copies = weaponKinds(weapons.filter(w => this.allowSource(w.source)));
-			const opts = weapons
-				.filter(w => stored.has(entKey(w.name, w.source)) || (this.allowSource(w.source) && !copies.has(entKey(w.name, w.source))))
-				.filter(w => this.isProficientWeapon(w))
-				.filter(w => rangedMost > 0 || !isRangedWeapon(w) || stored.has(entKey(w.name, w.source)))
-				.map(w => ({value: entKey(w.name, w.source), label: w.name, source: w.source, hint: (w.mastery || []).map(m => String(m).split("|")[0]).join(", ")}));
-			const value = this.poolValue("mastery", opts, limit);
-			const ranged = new Set(weapons.filter(isRangedWeapon).map(w => entKey(w.name, w.source)));
-			if (value.filter(v => ranged.has(v)).length > rangedMost) this.warn("warn.masteryRanged", {limit: rangedMost});
-			// A cap holds a group of options to a smaller number than the limit of the Pool.
-			const caps = rangedMost > 0 && rangedMost < limit ? [{values: opts.map(o => o.value).filter(v => ranged.has(v)), limit: rangedMost}] : [];
-			this.pools.push({id: "mastery", kind: "mastery", labelKey: "pool.mastery", limit, options: opts, value, caps, meleeOnly: rangedMost === 0});
-			const kinds = weaponKinds(weapons);
-			this.weaponKindName = w => lc((kinds.get(entKey(w.name, w.source)) || w).name);
-			this.masteries = new Set(value.map(v => this.idx.baseitems.get(v)).filter(Boolean).flatMap(w => [lc(w.name), this.weaponKindName(w)]));
-		} else this.masteries = new Set();
 	}
 
-	isProficientWeapon (w) {
-		if (!w) return false;
-		if (w.weaponCategory && this.prof.weapons.has(lc(w.weaponCategory))) return true;
-		if (ruleNames(w).some(name => (this.prof.weaponNames.has(name) || this.prof.weaponNames.has(name.replace(/s$/, ""))))) return true;
-		if (w.firearm && this.prof.weapons.has("firearms")) return true;
-		return this.prof.weaponFilters.some(f => fitsWeaponFilter(w, f));
-	}
-
-	hasEffect (pred) {
-		return this.effects.filter(e => pred(e.rule));
-	}
-
-	/** With proficiency dice, the roll for a number that has these parts of the bonus in it: {[key]: "+3+1d4"}. */
-	withDie (key, total, ...parts) {
-		const text = this.variants.proficiency === "dice" ? proficiencyRoll(this.pb, total, parts) : null;
-		return text ? {[key]: text} : {};
-	}
-
+	/** The sheet. The spells of the classes open the last Decisions. */
 	computeSheet () {
-		const pb = this.pb;
-		const ruleset = this.ruleset;
-		const state = this.char.state || {};
-		const exhaustion = clampInt(state.exhaustion, 0, 10, 0);
-		const less = exhaustionLoss(ruleset, exhaustion);
-		const d20Penalty = 0 - less.d20;
-		const ctx = {mod: this.mod, pb, totalLevel: this.totalLevel};
-
-		const jack = this.hasEffect(r => r.jackOfAllTrades).length > 0;
-		const remarkable = this.hasEffect(r => r.remarkableAthlete).length > 0;
-		const itemCheckBonus = this.sumActiveItems("bonusAbilityCheck");
-
-		// Saving throws
-		const saveBonusFlat = this.sumActiveItems("bonusSavingThrow") + this.hasEffect(r => r.saveBonus).reduce((a, e) => a + e.rule.saveBonus(ctx), 0);
-		const saves = {};
-		for (const ab of this.abilities) {
-			const prof = this.prof.saves.has(ab);
-			const total = this.mod[ab] + (prof ? pb : 0) + saveBonusFlat + sumArr(this.customMods(`save.${ab}`)) + sumArr(this.customMods("save")) + d20Penalty;
-			saves[ab] = {prof, total, ...this.withDie("dice", total, {bonus: prof ? pb : 0, times: 1})};
-		}
-
-		// Skills
-		const skills = {};
-		// Another skill shows only with a proficiency, or with a custom modifier or an effect.
-		const changed = [...(this.char.customModifiers || []), ...(this.char.effects || []).flatMap(e => e?.changes || [])]
-			.map(c => (String(c?.target).startsWith("skill.") ? this.skills.find(c.target.slice(6)) : null)).filter(Boolean);
-		const more = [...new Set([...this.prof.skills.keys(), ...changed])].filter(sk => !this.skills.list.includes(sk));
-		for (const sk of more.length ? [...this.skills.list, ...more].sort() : this.skills.list) {
-			const ab = this.skills.abilityOf(sk);
-			const level = this.prof.skills.get(sk) || 0;
-			let bonus = level === 2 ? 2 * pb : level === 1 ? pb : 0;
-			if (!level) {
-				if (remarkable && ["str", "dex", "con"].includes(ab)) bonus = Math.ceil(pb / 2);
-				else if (jack) bonus = Math.floor(pb / 2);
-			}
-			const total = this.mod[ab] + bonus + itemCheckBonus + sumArr([sk, ...this.skills.was(sk)].flatMap(name => this.customMods(`skill.${name}`))) + sumArr(this.customMods("check")) + d20Penalty;
-			skills[sk] = {ability: ab, prof: level, total, ...this.withDie("dice", total, {bonus, times: level || 0.5})};
-		}
-		const passiveBonus = this.hasEffect(r => r.passive).reduce((a, e) => a + e.rule.passive, 0);
-		const passives = {
-			perception: 10 + skills.perception.total + passiveBonus + sumArr(this.customMods("passive.perception")),
-			investigation: 10 + skills.investigation.total + passiveBonus,
-			insight: 10 + skills.insight.total,
-		};
-
-		// Armor class
-		const ac = this.computeAc();
-
-		// Initiative
-		const initiativeOf = c => this.hasEffect(r => r.initiative).reduce((a, e) => a + e.rule.initiative(c), 0);
-		const fromFeatures = initiativeOf(ctx);
-		let initiative = this.mod.dex + fromFeatures + sumArr(this.customMods("initiative")) + d20Penalty;
-		// Initiative is a Dexterity check, so an effect and an item bonus on checks count too.
-		initiative += sumArr(effectValues(this.activeEffects, "check")) + itemCheckBonus;
-		// 2024 Jack of All Trades only applies to checks that use a skill, so not to initiative.
-		const halfBonus = remarkable ? Math.ceil(pb / 2) : jack && ruleset === "2014" ? Math.floor(pb / 2) : 0;
-		initiative += halfBonus;
-		// What the features add less without a proficiency bonus is the bonus that they give, for example with Alert.
-		const fromProficiency = fromFeatures - initiativeOf({...ctx, pb: 0});
-		const initiativeRoll = this.withDie("initiativeDice", initiative, {bonus: fromProficiency, times: fromProficiency / pb}, {bonus: halfBonus, times: 0.5});
-
-		// Hit points
-		const conMod = this.mod.con;
-		let hpMax = 0;
-		for (const r of this.hpLevelRolls) hpMax += Math.max(1, r.value + conMod);
-		for (const e of this.effects) {
-			if (e.rule.hpPerLevel) hpMax += e.rule.hpPerLevel * this.totalLevel;
-			if (e.rule.hpPerClassLevel && e.named.classKey) hpMax += e.rule.hpPerClassLevel * (this.classLevels.get(e.named.classKey) || 0);
-			if (e.rule.hpFlat) hpMax += e.rule.hpFlat;
-		}
-		hpMax += sumArr(this.customMods("hp"));
-		// `hpWhole` is the maximum without exhaustion, which a long rest can lower.
-		const atLeastOne = n => Math.max(this.totalLevel ? 1 : 0, n);
-		const hpWhole = atLeastOne(hpMax);
-		hpMax = atLeastOne(ruleset === "2014" && exhaustion >= 4 ? Math.floor(hpMax / 2) : hpMax);
-
-		// Speed
-		this.stillFrom = this.conditionRules.find(c => c.rule.still)?.name || null;
-		const speed = this.computeSpeed(ac, exhaustion);
-
-		// Hit dice
-		const hitDice = {};
-		for (const r of this.hpLevelRolls) hitDice[`d${r.faces}`] = (hitDice[`d${r.faces}`] || 0) + 1;
-
-		const spellcasting = this.computeSpellcasting(ctx, d20Penalty);
-		const scrolls = this.scrollInfos(spellcasting, {jack, itemCheckBonus, d20Penalty, arcana: skills.arcana?.total ?? this.mod.int, arcanaDice: skills.arcana?.dice});
-		const attacks = this.computeAttacks(ctx, d20Penalty);
-		const ofClasses = {
-			ruleset, mod: this.mod, pb, totalLevel: this.totalLevel,
-			classes: this.classOrder.map(ck => ({key: ck, level: this.classLevels.get(ck), cls: this.idx.classes.get(ck), subclass: this.subclassByClass.get(ck)?.sc})),
-		};
-		const resources = buildCounters({...ofClasses, features: this.withUses, granted: this.spellGrants, inventory: this.inventory, own: this.char.customResources || []});
-		// Only a character with a Mode has these two fields.
-		const modes = [...this.modes.values()].map(({id, name, rule, classKey: ck, options, value, feature}) => ({id, name, value, options, rests: rule.rests, origin: {type: "subclass", name: this.subclassByClass.get(ck)?.sc.name}, feature: {name: feature.name, source: feature.source, entries: feature.entries}}));
-		const idleCounters = modes.length ? buildCounters({...ofClasses, features: [...this.withUses, ...this.idleParts()]}).filter(c => !resources.some(r => r.id === c.id)) : [];
-
-		const classes = this.classOrder.map(ck => {
-			const cls = this.idx.classes.get(ck);
-			const sub = this.subclassByClass.get(ck)?.sc;
-			return {key: ck, name: cls?.name, source: cls?.source, level: this.classLevels.get(ck), subclass: sub ? {key: subclassKey(sub), name: sub.name, shortName: sub.shortName} : null, hitDie: cls?.hd?.faces || 8};
+		return buildSheet(this.sheetFacts(), {
+			choose: def => this.choose(def),
+			addPool: def => this.addPool(def),
+			warn: (key, params) => this.warn(key, params),
+			noteMissing: spells => {
+				for (const spell of spells) this.missingSpell(spell);
+				return [...this.missingSpells.values()];
+			},
 		});
-
-		const round = n => Math.round(n * 100) / 100;
-		const weightOf = ({entry, item}) => (Number(item.weight) || 0) * clampInt(entry.qty, 0, 9999, 1);
-		const inBags = new Map(); // bag id -> weight of its contents
-		for (const i of this.inventory) if (i.container) inBags.set(i.container, (inBags.get(i.container) || 0) + weightOf(i));
-		// The contents of a Bag of Holding and the like add nothing. A bag with quantity 0 is not there.
-		const weightless = new Set(this.inventory.filter(i => i.bag && isWeightlessBag(i.item) && clampInt(i.entry.qty, 0, 9999, 1) > 0).map(i => i.entry.id));
-		const carry = (() => {
-			const sizeMult = SIZE_LOADS[this.size || "M"] || 1;
-			const weight = this.inventory.reduce((a, i) => a + (weightless.has(i.container) ? 0 : weightOf(i)), 0);
-			return {capacity: this.scores.str * 15 * sizeMult, weight: round(weight)};
-		})();
-
-		// A bag has its load and the limit that the data names. Over the limit is a mark only.
-		const bagFields = (entry, item) => {
-			const contentWeight = round(inBags.get(entry.id) || 0);
-			const weightLimit = bagWeightLimit(item, clampInt(entry.qty, 0, 9999, 1));
-			return {contentWeight, weightLimit, overLimit: weightLimit !== null && contentWeight > weightLimit, weightless: isWeightlessBag(item), dataBag: isContainerItem(item)};
-		};
-
-		const extraAttacks = this.named.reduce((m, n) => Math.max(m, EXTRA_ATTACK_FEATURES[lc(n.name)] || 1), 1);
-
-		const attunementMax = attunementLimit(this.named.map(n => n.feature));
-		if (this.attunedCount > attunementMax) this.warn("warn.attunement", {count: this.attunedCount, max: attunementMax});
-
-		const inventory = this.inventory.map(({entry, item, active, bag, container}) => ({id: entry.id, name: itemLabel(item), dataName: item.displayName ? item.name : null, note: entry.custom ? null : entry.notes || null, packSize: (entry.qty ?? 1) > 0 ? packParts(this.idx, item)?.length || 0 : 0, source: item.source, qty: clampInt(entry.qty, 0, 9999, 1), equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), reqAttune: Boolean(item.reqAttune), active, weight: item.weight || 0, type: itemTypeCode(item), entries: item.entries || [], custom: Boolean(item.custom), bag, container, chargeId: resources.some(r => r.id === chargeId(entry.id)) ? chargeId(entry.id) : null, healing: healingDice(item), ...(isWeapon(item) ? {proficient: this.isProficientWeapon(item)} : {}), ...(bag ? bagFields(entry, item) : {}), ...(scrolls.has(entry.id) ? {scroll: scrolls.get(entry.id)} : {})}));
-
-		// The action list: features and items by their texts, spells by their casting time. Each row names its counters.
-		const byText = this.actionSources();
-		const own = actionList([...byText.features, ...actionItems(inventory, ruleset)], this.char.actionList, byText.expand, spellActions({sheet: {spellcasting}, pools: this.pools}, this.idx));
-		const actions = {rows: own.rows.map(row => ({...row, uses: rowResources(row, resources)})), more: own.more.map(row => ({...row, uses: rowResources(row, resources)}))};
-
-		return {
-			name: this.char.name || "",
-			ruleset,
-			totalLevel: this.totalLevel,
-			pb,
-			...(this.variants.proficiency === "dice" ? {pbDie: proficiencyDie(pb)} : {}),
-			species: this.species ? {name: this.species.name, source: this.species.source, size: this.size, countsAs: [this.species.creatureTypeTags].flat().filter(x => typeof x === "string")} : null,
-			background: this.background ? {name: (this.char.background?.customName && String(this.char.background.customName).slice(0, 80)) || this.background.name, source: this.background.source, custom: Boolean(this.background._custom)} : null,
-			classes,
-			scores: this.scores,
-			mod: this.mod,
-			saves,
-			skills,
-			passives,
-			ac,
-			initiative,
-			...initiativeRoll,
-			hp: {max: hpMax, whole: hpWhole, levels: this.hpLevelRolls},
-			hitDice,
-			speed,
-			speedWhole: this.speedWhole,
-			speedZero: this.stillFrom,
-			effects: (Array.isArray(this.char.effects) ? this.char.effects : []).map(e => ({...e, on: this.activeEffects.includes(e)})),
-			spellEffects: this.spellEffects,
-			// The own values have these numbers already. A beast form has its own values, and the effects count there too.
-			effectBonus: Object.fromEntries(["ac", "speed", "attack", "save", "save.con"].map(target => [target, sumArr(effectValues(this.activeEffects, target))])),
-			rollMods: rollMods(this.activeEffects, this.conditionRules),
-			criticalFrom: this.named.reduce((n, f) => Math.min(n, CRITICAL_FEATURES[lc(f.name)] || 20), 20),
-			senses: Object.fromEntries(this.senses),
-			resist: [...this.resist].sort(),
-			immune: [...this.immune].sort(),
-			conditionImmune: [...this.conditionImmune].sort(),
-			proficiencies: {
-				armor: [...this.prof.armor].sort(),
-				weapons: [...this.prof.weapons].sort(),
-				weaponNames: [...new Set([...[...this.prof.weaponNames].sort(), ...this.prof.weaponFilters.map(describeWeaponFilter)])],
-				tools: [...this.prof.tools].sort(),
-				languages: [...this.prof.languages].sort(),
-			},
-			attacks,
-			attacksPerAction: extraAttacks,
-			spellcasting,
-			resources,
-			...(modes.length ? {modes, idleCounters} : {}),
-			classDice: classDice(this.classOrder.map(ck => ({key: ck, cls: this.idx.classes.get(ck), level: this.classLevels.get(ck)}))),
-			actions,
-			standardActions: standardActions(this.idx.actions, ruleset),
-			inventory,
-			attunement: {count: this.attunedCount, max: attunementMax},
-			carry,
-			exhaustion,
-			masteries: [...(this.masteries || [])],
-		};
-	}
-
-	sumActiveItems (prop) {
-		let total = 0;
-		for (const {item, active} of this.inventory) if (active) total += itemBonus(item, prop);
-		return total;
-	}
-
-	computeAc () {
-		const equipped = this.inventory.filter(i => i.entry.equipped);
-		const armor = equipped.find(i => isArmor(i.item));
-		const shield = equipped.find(i => isShield(i.item));
-		const otherBonus = equipped
-			.filter(i => i !== armor && i !== shield && i.active && itemBonus(i.item, "bonusAc"))
-			.filter(i => !(NO_ARMOR_ITEMS.has(lc(i.item.name)) && (armor || shield)))
-			.reduce((a, i) => a + itemBonus(i.item, "bonusAc"), 0);
-		const shieldBonus = shield ? (Number(shield.item.ac) || 2) + (shield.active ? itemBonus(shield.item, "bonusAc") : 0) : 0;
-		const natural = this.named.filter(n => n.origin === "species" && (n.feature.traitOption || NATURAL_ARMOR_TRAITS.includes(lc(n.name))));
-		const heavy = armor && itemTypeCode(armor.item) === "HA";
-		const naturalBonus = sumArr(natural.map(n => naturalArmorBonus(n.feature.entries)).filter(b => b && !(armor && b.noArmor) && !(heavy && b.noHeavy)).map(b => b.bonus));
-		const flatWith = worn => this.effects.reduce((a, e) => a + (e.rule.ac && (!e.rule.requiresArmor || worn) ? e.rule.ac : 0), 0) + sumArr(this.customMods("ac")) + naturalBonus;
-		const flat = flatWith(armor);
-		const shells = natural.map(n => ({name: n.name, ...parseNaturalArmor(n.feature.entries)})).filter(n => n.base);
-		// The text of a shell can leave worn armor without a benefit. Then only the shell counts.
-		const instead = armor ? shells.find(n => n.wornArmor) : null;
-		if (instead?.wornArmor === "forbidden") this.warn("warn.armorForbidden", {name: instead.name, item: armor.item.name});
-		const candidates = [];
-		const medCap = Math.max(2, ...this.effects.filter(e => e.rule.mediumArmorDexCap).map(e => e.rule.mediumArmorDexCap));
-		if (armor) {
-			const t = itemTypeCode(armor.item);
-			const dex = t === "LA" ? this.mod.dex : t === "MA" ? Math.min(this.mod.dex, medCap) : 0;
-			const base = (Number(armor.item.ac) || 10) + (armor.active ? itemBonus(armor.item, "bonusAc") : 0);
-			if (!instead) candidates.push({label: armor.item.name, value: base + dex + shieldBonus + otherBonus + flat});
-			if (!this.prof.armor.has({LA: "light", MA: "medium", HA: "heavy"}[t]) && !armor.item.grantsProficiency) this.warn("warn.armorProficiency", {item: armor.item.name});
-		} else {
-			candidates.push({label: "unarmored", value: 10 + this.mod.dex + shieldBonus + otherBonus + flat});
-			// Nobody gets "Unarmored Defense" again from another class. The features stand in the order of the levels.
-			const isDefense = n => lc(n.name) === "unarmored defense";
-			const named = this.withUses.filter(n => !n.feature.state || n.feature.state === "unarmored");
-			const firstDefense = named.find(n => n.origin === "class" && isDefense(n));
-			for (const rule of AC_FORMULAS) {
-				const hit = named.find(n => matchesRule(rule, {name: n.name, cls: n.cls, ruleset: this.ruleset, origin: n.origin}));
-				if (!hit || (isDefense(hit) && hit !== firstDefense)) continue;
-				if (!rule.shield && shield) continue;
-				const v = rule.base + rule.abilities.reduce((a, ab) => a + this.mod[ab], 0) + (rule.shield ? shieldBonus : 0) + otherBonus + flat;
-				candidates.push({label: rule.feature, value: v});
-			}
-		}
-		// Some natural armor also counts beside worn armor. An effect that needs armor does not raise it.
-		const naturalFlat = flatWith(null);
-		for (const n of shells) {
-			if (armor && !n.overArmor && !n.wornArmor) continue;
-			const v = n.base + (n.ability ? this.mod[n.ability] : 0) + shieldBonus + otherBonus + naturalFlat;
-			candidates.push({label: n.name, value: v});
-		}
-		if (!armor) {
-			for (const {name, armorClass} of this.textEffects) {
-				if (armorClass) candidates.push({label: name, value: armorClass.base + this.mod[armorClass.ability] + shieldBonus + otherBonus + flat});
-			}
-		}
-		if (shield && !this.prof.armor.has("shield")) this.warn("warn.shieldProficiency", {});
-		candidates.sort((a, b) => b.value - a.value);
-		return {value: candidates[0].value, label: candidates[0].label, candidates, armor: armor?.item.name || null, shield: Boolean(shield)};
-	}
-
-	computeSpeed (ac, exhaustion) {
-		const out = {};
-		const heavy = this.inventory.find(i => i.entry.equipped && itemTypeCode(i.item) === "HA");
-		const anyArmor = this.inventory.find(i => i.entry.equipped && isArmor(i.item));
-		const shield = this.inventory.find(i => i.entry.equipped && isShield(i.item));
-		let bonus = 0;
-		for (const e of this.effects) {
-			if (!e.rule.speed) continue;
-			if (e.rule.noHeavyArmor && heavy) continue;
-			bonus += e.rule.speed;
-		}
-		// Monk-style unarmored movement from class table columns
-		for (const ck of this.classOrder) {
-			if (!anyArmor && !shield) bonus += this.unarmoredMovement(ck);
-		}
-		// The speeds that items change: `static` sets one, `equal` gives one as fast as walking, and `bonus` adds to one or
-		// to all ("*"). `multiply` stays out: such an item often works only after an action, and the player has effects.
-		const byItems = this.inventory.filter(i => i.active && i.item.modifySpeed).map(i => i.item.modifySpeed);
-		const itemPlus = kind => sumArr(byItems.map(m => dataNumber(m.bonus?.[kind])));
-		const itemFixed = kind => Math.max(0, ...byItems.map(m => dataNumber(m.static?.[kind])));
-		bonus += itemPlus("*") + itemPlus("walk");
-		let penalty = 0;
-		const dwarfExempt = this.ruleset === "2014" && lc(this.species?.name).includes("dwarf");
-		if (heavy && Number(heavy.item.strength) > (this.scores.str || 0) && !dwarfExempt) penalty = 10;
-		let walk = (Number(this.speed.walk) || 30) + bonus - penalty;
-		if (itemFixed("walk")) walk = Math.max(walk, itemFixed("walk"));
-		walk = Math.max(0, walk + sumArr(this.customMods("speed")));
-		for (const [k, v] of Object.entries(this.speed)) out[k] = v === "walk" ? walk : k === "walk" ? walk : v;
-		out.walk = walk;
-		// The text of a class feature: the higher speed counts.
-		for (const {mode, feet} of this.textSpeeds) out[mode] = Math.max(dataNumber(out[mode]), feet ?? walk);
-		if (byItems.length) {
-			for (const k of ["burrow", "climb", "fly", "swim"]) {
-				const own = Math.max(dataNumber(this.speed[k]), itemFixed(k), ...this.textSpeeds.map(s => (s.mode === k ? s.feet || 0 : 0)));
-				const asWalk = this.speed[k] === "walk" || this.textSpeeds.some(s => s.mode === k && s.feet == null) || byItems.some(m => m.equal?.[k] === "walk");
-				// `walk` has the bonus on all speeds already.
-				if (own || asWalk) out[k] = Math.max(0, Math.max(own && own + itemPlus("*"), asWalk ? walk : 0) + itemPlus(k));
-			}
-		}
-		// The speeds without exhaustion and without a condition that stops the character.
-		this.speedWhole = {...out};
-		const less = exhaustionLoss(this.ruleset, exhaustion).speed;
-		if (less) for (const k of Object.keys(out)) out[k] = Math.max(0, out[k] - less);
-		if (this.ruleset === "2014") {
-			if (exhaustion >= 5) for (const k of Object.keys(out)) out[k] = 0;
-			else if (exhaustion >= 2) for (const k of Object.keys(out)) out[k] = Math.floor(out[k] / 2);
-		}
-		if (this.stillFrom) for (const k of Object.keys(out)) if (typeof out[k] === "number") out[k] = 0;
-		return out;
-	}
-
-	computeSpellcasting (ctx, d20Penalty) {
-		const blocks = [];
-		const casters = [];
-		let pact = null;
-		const itemDc = this.sumActiveItems("bonusSpellSaveDc");
-		const itemAtk = this.sumActiveItems("bonusSpellAttack");
-		const dcBonus = itemDc + sumArr(this.customMods("spellDc"));
-		const atkBonus = itemAtk + sumArr(this.customMods("spellAttack")) + d20Penalty;
-		const attackDie = attack => this.withDie("attackDice", attack, {bonus: this.pb, times: 1});
-		/** Save DC and spell attack with an ability. No numbers when the ability is not known. */
-		const spellStats = ab => (ABILITIES.includes(ab)
-			? {ability: ab, dc: 8 + this.pb + this.mod[ab] + dcBonus, attack: this.pb + this.mod[ab] + atkBonus, ...attackDie(this.pb + this.mod[ab] + atkBonus)}
-			: {ability: null, dc: null, attack: null});
-
-		for (const ck of this.classOrder) {
-			const cls = this.idx.classes.get(ck);
-			const cl = this.classLevels.get(ck);
-			const sc = this.subclassByClass.get(ck)?.sc;
-			const src = this.casterOf(ck);
-			if (!src) continue;
-			const progression = src.casterProgression;
-			// An empty text is an ability that the data check did not know. It gives no numbers.
-			const stats = spellStats(src.spellcastingAbility ?? cls.spellcastingAbility ?? "int");
-			const {ability} = stats;
-			let cantrips = src.cantripProgression ? progressionAt(src.cantripProgression, cl) : 0;
-			cantrips += this.effects.filter(e => e.rule.bonusCantrips && e.named.classKey === ck).reduce((a, e) => a + e.rule.bonusCantrips, 0);
-			let prepared = 0;
-			let known = 0;
-			if (src.preparedSpellsProgression) prepared = progressionAt(src.preparedSpellsProgression, cl);
-			else if (src.preparedSpells) prepared = Math.max(1, evalPreparedFormula(src.preparedSpells, cl, this.mod));
-			if (src.spellsKnownProgression) known = progressionAt(src.spellsKnownProgression, cl);
-			// Spells chosen through class features such as 2014 Magical Secrets count against spells known.
-			known = Math.max(0, known - (this.knownReserved?.get(ck) || 0));
-			let book = 0;
-			if (Array.isArray(src.spellsKnownProgressionFixed)) book = src.spellsKnownProgressionFixed.slice(0, cl).reduce((a, b) => a + (Number(b) || 0), 0);
-
-			const ownSlots = slotRowAt(src, cl);
-			const slotLevel = this.slotLevelOf(ck);
-			const maxLevel = slotLevel || 0;
-			if (progression === "pact") pact = pactSlotsAt(cls, cl) || pact;
-			else casters.push({ck, progression, cl, ownSlots, slotLevel});
-			// No spellcasting yet at this class level (2014 paladin and ranger at level 1).
-			if (!maxLevel && !cantrips) continue;
-			if (!maxLevel) {
-				prepared = 0;
-				known = 0;
-				book = 0;
-			}
-
-			const listKey = src === sc ? subclassKey(sc) : ck;
-			const listOptions = this.spellListOptions(src === sc ? null : ck, src === sc ? subclassKey(sc) : null, maxLevel, ck);
-			const cantripOptions = listOptions.filter(o => o.level === 0);
-			const spellOptions = listOptions.filter(o => o.level > 0);
-
-			const pools = [];
-			let alwaysListed = []; // the always prepared spells that are also on the list of the class
-			const mk = (suffix, limit, options, labelKey) => {
-				if (!limit) return null;
-				const id = `spells:${ck}:${suffix}`;
-				const value = this.poolValue(id, options, limit);
-				const pool = {id, kind: "spell", labelKey, params: {cls: cls.name}, limit, options, value, classKey: ck};
-				this.pools.push(pool);
-				pools.push(pool);
-				return pool;
-			};
-			mk("cantrips", cantrips, cantripOptions, "pool.cantrips");
-			// A spell that was copied into the book, for example from a scroll, uses no pick of the book.
-			const copied = book ? this.copiedSpells(ck, () => this.spellListOptions(src === sc ? null : ck, src === sc ? subclassKey(sc) : null, 9, ck)) : [];
-			let bookPool = null;
-			if (book) bookPool = mk("book", book, spellOptions.filter(o => !copied.includes(o.value)), "pool.spellbook");
-			if (known) mk("known", known, spellOptions, "pool.spellsKnown");
-			if (prepared) {
-				const prepOptions = bookPool ? spellOptions.filter(o => bookPool.value.includes(o.value) || copied.includes(o.value)) : spellOptions;
-				// An always prepared spell takes no place. An old Answer with it stays stored, and it counts again without the grant.
-				// A grant of another class is a spell of that class only.
-				const granted = new Set(this.spellGrants.filter(g => g.kind === "prepared" && (!g.alwaysPreparedClass || g.alwaysPreparedClass === ck)).map(g => g.key));
-				alwaysListed = prepOptions.map(o => o.value).filter(key => granted.has(key));
-				mk("prepared", prepared, prepOptions.filter(o => !granted.has(o.value)), "pool.spellsPrepared");
-			}
-
-			// Mystic Arcanum: one spell of each high level, cast once per long rest without a slot.
-			for (const [lvlKey, bySpellLevel] of Object.entries(src.spellsKnownProgressionFixedByLevel || {})) {
-				if (Number(lvlKey) > cl) continue;
-				for (const [spellLevel, count] of Object.entries(bySpellLevel || {})) {
-					const n = Number(count) || 0;
-					if (!n) continue;
-					const fullList = this.spellListOptions(src === sc ? null : ck, src === sc ? subclassKey(sc) : null, 9, ck).filter(o => o.level === Number(spellLevel));
-					const picked = this.choose({id: `spells:${ck}:arcanum:${spellLevel}`, type: "pick", kind: "spell", count: n, params: {count: n, level: spellLevel}, labelKey: "choice.arcanum", origin: {type: "class", name: cls.name, classKey: ck}, options: fullList});
-					for (const key of picked || []) {
-						const spEnt = this.idx.spells.get(key);
-						if (spEnt) this.spellGrants.push({key, name: spEnt.name, source: spEnt.source, kind: "innate", uses: {per: "long", count: 1}, ability, origin: {type: "class", name: cls.name, classKey: ck}, minLevel: lvlKey});
-					}
-				}
-			}
-
-			const own = this.spellGrants.filter(g => g.alwaysPreparedClass === ck && (g.kind === "prepared" || g.kind === "known"));
-			const always = own.filter(g => g.kind === "prepared").map(g => g.key);
-			const bonusKnown = own.filter(g => g.kind === "known").map(g => g.key);
-			// These spells count as spells of the class. A grant can still name another ability.
-			const grants = dedupeBy(own, g => `${g.key}|${g.kind}|${g.origin?.name}`).map(g => ({key: g.key, kind: g.kind, uses: g.uses || null, origin: g.origin, ...spellStats(g.ability || ability)}));
-			const featureRefs = src === sc ? (sc.subclassFeatures || []).map(ref => getSubclassFeature(this.idx, String(ref))) : (cls.classFeatures || []).map(ref => getClassFeature(this.idx, String(ref?.classFeature || ref)));
-			const prepareChange = prepareRule(src, featureRefs.filter(Boolean));
-			const ritual = ritualRule(this.ruleset, featureRefs.filter(Boolean));
-			const spellbook = book ? [...(bookPool?.value || []), ...copied] : [];
-			blocks.push({classKey: ck, className: cls.name, ...stats, cantrips, prepared, known, book, spellbook, maxLevel, progression, alwaysPrepared: [...new Set(always)], alwaysListed, bonusKnown: [...new Set(bonusKnown)], grants, prepareChange, ritual, listKey, pools: pools.map(p => p.id)});
-		}
-
-		let slots = [0, 0, 0, 0, 0, 0, 0, 0, 0];
-		// Only classes with slots at their level count. Without a table in the data (null), a class counts too.
-		const counted = casters.filter(c => c.slotLevel !== 0);
-		if (counted.length === 1 && (counted[0].ownSlots || casters.length === 1)) slots = (counted[0].ownSlots || slots).slice(0, 9);
-		else if (counted.length) {
-			let lvl = 0;
-			for (const c of counted) {
-				const isArtificer = lc(this.idx.classes.get(c.ck)?.name) === "artificer" || c.progression === "artificer";
-				if (c.progression === "full") lvl += c.cl;
-				else if (c.progression === "1/2") lvl += isArtificer || this.ruleset === "2024" ? Math.ceil(c.cl / 2) : Math.floor(c.cl / 2);
-				else if (c.progression === "artificer") lvl += Math.ceil(c.cl / 2);
-				else if (c.progression === "1/3") lvl += Math.floor(c.cl / 3);
-			}
-			if (lvl > 0) slots = MULTICLASS_SLOTS[Math.min(20, lvl) - 1].slice();
-		}
-		while (slots.length < 9) slots.push(0);
-
-		// Every granted spell that no class box has. This includes the spells that a class without spellcasting gets.
-		const boxed = new Set(blocks.map(b => b.classKey));
-		const hasSlots = Boolean(pact) || slots.some(n => n > 0);
-		const counterIds = freeUseCounters(this.spellGrants);
-		const other = this.spellGrants.filter(g => g.kind !== "expanded" && !(boxed.has(g.alwaysPreparedClass) && (g.kind === "prepared" || g.kind === "known")))
-			.map(g => ({key: g.key, name: g.name, source: g.source, kind: g.kind, uses: g.uses || null, origin: g.origin, minLevel: g.minLevel, ...(g.slots && hasSlots ? {slots: true} : {}), ...(counterIds.has(g) ? {counterId: counterIds.get(g)} : {}), ...spellStats(g.ability)}));
-		// An item can use the numbers of its caster. With two caster classes, the text does not say which one.
-		const statsOf = ({ability, numbers: {own, ...fixed}}) => ({...spellStats(ability || (own && blocks.length === 1 ? blocks[0].ability : null)), ...(ability ? {} : fixed)});
-		const itemSpells = this.itemSpells.flatMap(({item, entryId, spells, ...by}) => spells.map(spell => {
-			const {ent, key, name, source} = this.findSpell(spell.uid);
-			if (!ent) this.missingSpell({key, name, source, origin: {type: "item", name: item}, usage: spell.usage});
-			return ent ? {key, name, source, usage: spell.usage, castLevel: spell.castLevel, origin: {type: "item", name: item, entryId}, ...statsOf(by)} : null;
-		}).filter(Boolean));
-		return {
-			classes: blocks, slots, pact,
-			// The pool of the variant "spell points". `slots` stays, because it has the levels that the caster reaches.
-			...(this.variants.spells === "points" && pointPool(slots) ? {points: pointPool(slots)} : {}),
-			other: dedupeBy(other, g => `${g.key}|${g.kind}|${g.origin?.name}`),
-			itemSpells: dedupeBy(itemSpells, g => `${g.key}|${g.origin.name}|${g.origin.entryId}|${JSON.stringify(g.usage)}|${g.castLevel}`),
-			missing: [...this.missingSpells.values()],
-		};
-	}
-
-	/** The copied spells of a class that are on its list. A spell above the level of the class stays in the book. */
-	copiedSpells (ck, listOf) {
-		const stored = this.char.copiedSpells && Object.hasOwn(this.char.copiedSpells, ck) ? this.char.copiedSpells[ck] : null;
-		if (!Array.isArray(stored) || !stored.length) return [];
-		const listed = new Set(listOf().filter(o => o.level > 0).map(o => o.value));
-		return [...new Set(stored.map(String))].filter(key => listed.has(key));
-	}
-
-	rawSpellList (classKeyForList, subclassKeyForList) {
-		const list = classKeyForList ? (this.idx.spellsByClass.get(classKeyForList) || []) : (this.idx.spellsBySubclass.get(subclassKeyForList) || []);
-		// Subclass casters (Eldritch Knight, Arcane Trickster) without their own list use the wizard list of the ruleset.
-		if (!list.length && !classKeyForList) return this.idx.spellsByClass.get(this.ruleset === "2024" ? "wizard|xphb" : "wizard|phb") || [];
-		return list;
-	}
-
-	/**
-	 * The classes with a spell list, for spell scrolls: the whole list at every level, with the spells that count as
-	 * spells of the class. A class without spellcasting at its level (2014 paladin 1) has its list too.
-	 */
-	scrollCasters (spellcasting) {
-		const out = [];
-		for (const ck of this.classOrder) {
-			const cls = this.idx.classes.get(ck);
-			const block = spellcasting.classes.find(b => b.classKey === ck);
-			const ability = block?.ability || cls?.spellcastingAbility;
-			if (!ability) continue;
-			const own = block && block.listKey !== ck ? this.rawSpellList(null, block.listKey) : this.rawSpellList(ck, null);
-			const spells = new Set(own.map(sp => entKey(sp.name, sp.source)));
-			for (const g of this.spellGrants) if (g.alwaysPreparedClass === ck && ["expanded", "prepared", "known"].includes(g.kind)) spells.add(g.key);
-			out.push({classKey: ck, className: cls.name, ability, maxLevel: block?.maxLevel || 0, spells, book: block?.book ? new Set(block.spellbook) : null});
-		}
-		return out;
-	}
-
-	/** What the sheet shows for each spell scroll: inventory id -> info. */
-	scrollInfos (spellcasting, {jack, itemCheckBonus, d20Penalty, arcana, arcanaDice}) {
-		const held = this.inventory.filter(i => scrollLevel(i.item) !== null);
-		if (!held.length) return new Map();
-		// A check with the spellcasting ability uses no skill, so only the 2014 Jack of All Trades adds to it.
-		const half = jack && this.ruleset === "2014" ? Math.floor(this.pb / 2) : 0;
-		const flat = half + itemCheckBonus + sumArr(this.customMods("check")) + d20Penalty;
-		const context = {
-			casters: this.scrollCasters(spellcasting), ruleset: this.ruleset, features: this.features, arcana: {bonus: arcana, ...(arcanaDice ? {dice: arcanaDice} : {})},
-			checkBonus: ab => {
-				const bonus = (this.mod[ab] || 0) + flat;
-				return {bonus, ...this.withDie("dice", bonus, {bonus: half, times: 0.5})};
-			},
-			usable: sp => this.allowSource(sp.source) && this.spellFits(sp),
-		};
-		return new Map(held.map(({entry, item}) => [entry.id, scrollInfo(this.idx, {...context, entry, item})]));
-	}
-
-	spellListOptions (classKeyForList, subclassKeyForList, maxLevel, ownerClassKey) {
-		const list = this.rawSpellList(classKeyForList, subclassKeyForList);
-		const seen = new Set();
-		const out = [];
-		const push = sp => {
-			if (!sp) return;
-			const k = entKey(sp.name, sp.source);
-			if (seen.has(k)) return;
-			if (!this.allowSource(sp.source)) return;
-			if (!this.spellFits(sp)) return;
-			if (sp.level > maxLevel && sp.level !== 0) return;
-			seen.add(k);
-			out.push({value: k, label: sp.name, level: sp.level, source: sp.source, entity: {kind: "spell", key: k}});
-		};
-		list.forEach(push);
-		// Expanded spell lists (warlock patrons, Divine Soul, 2024 Magical Secrets) of this class.
-		for (const g of this.spellGrants) {
-			if (g.kind !== "expanded" || g.alwaysPreparedClass !== ownerClassKey) continue;
-			push(this.idx.spells.get(g.key));
-		}
-		return out.sort((a, b) => a.level - b.level || a.label.localeCompare(b.label));
-	}
-
-	computeAttacks (ctx, d20Penalty) {
-		const out = [];
-		const archery = this.effects.some(e => e.rule.rangedAttack);
-		const thrownBonus = this.effects.reduce((a, e) => a + (e.rule.thrownDamage || 0), 0);
-		const armored = this.inventory.some(i => i.entry.equipped && (isArmor(i.item) || isShield(i.item)));
-		const dueling = this.effects.some(e => e.rule.note === "dueling");
-		const martialArts = armored ? null : this.martialArtsDie();
-		const customAtk = sumArr(this.customMods("attack")) + d20Penalty;
-		const customDmg = sumArr(this.customMods("damage"));
-		const lightWeapons = this.inventory.filter(i => i.entry.equipped && isWeapon(i.item) && propertyCodes(i.item).includes("L") && (this.ruleset === "2024" || itemTypeCode(i.item) === "M"));
-		const twoWeaponFighting = this.named.some(n => lc(n.name) === "two-weapon fighting");
-		const longLimbs = this.named.some(n => lc(n.name) === "long-limbed") ? 5 : 0;
-		const weapons = this.inventory.filter(i => isWeapon(i.item) && (i.entry.equipped || !this.inventory.some(x => x.entry.equipped && isWeapon(x.item))));
-		for (const {entry, item, active} of weapons) {
-			const props = propertyCodes(item);
-			const ranged = itemTypeCode(item) === "R";
-			const finesse = props.includes("F");
-			const isMonkWeapon = martialArts && this.isMonkWeapon(item, props);
-			let ab = ranged ? "dex" : "str";
-			if (finesse || isMonkWeapon) ab = this.mod.dex > this.mod.str ? "dex" : "str";
-			const prof = this.isProficientWeapon(item);
-			const magic = active ? itemBonus(item, "bonusWeapon") : 0;
-			const toHit = this.mod[ab] + (prof ? this.pb : 0) + magic + (active ? itemBonus(item, "bonusWeaponAttack") : 0) + (archery && ranged ? 2 : 0) + customAtk;
-			// A monk weapon uses the martial arts die when it is better, in one hand and in two hands.
-			const betterDie = d => (isMonkWeapon && d && dieAverage(martialArts) > dieAverage(d) ? martialArts : d || null);
-			const die = betterDie(item.dmg1);
-			const twoHanded = betterDie(item.dmg2);
-			const thrown = props.includes("T");
-			const dmgBonus = this.mod[ab] + magic + (active ? itemBonus(item, "bonusWeaponDamage") : 0) + customDmg + (thrown && ranged ? thrownBonus : 0);
-			// The chosen kind counts for each of its weapons, also for a magic weapon made from one of them.
-			const ofKind = w => Boolean(w) && this.masteries.size > 0 && (this.masteries.has(lc(w.name)) || this.masteries.has(this.weaponKindName(w)));
-			const mastery = (!item.custom && ofKind(item)) || ofKind(item._baseKey ? this.idx.baseitems.get(item._baseKey) : null) ? (item.mastery || []).map(m => String(m).split("|")[0]) : [];
-			out.push({
-				id: entry.id,
-				name: itemLabel(item),
-				ability: ab,
-				proficient: prof,
-				toHit,
-				...this.withDie("toHitDice", toHit, {bonus: prof ? this.pb : 0, times: 1}),
-				damage: die ? withMod(die, dmgBonus) : null,
-				versatile: twoHanded ? withMod(twoHanded, dmgBonus) : null,
-				// A melee weapon with the Thrown property gets Thrown Weapon Fighting only when thrown.
-				thrownDamage: die && thrown && !ranged && thrownBonus ? withMod(die, dmgBonus + thrownBonus) : null,
-				// A second light weapon in the other hand: its damage gets no ability bonus without the fighting style.
-				offhand: die && lightWeapons.some(i => i.entry === entry) && (lightWeapons.length > 1 || clampInt(entry.qty, 0, 9999, 1) > 1)
-					? withMod(die, dmgBonus - (twoWeaponFighting ? 0 : Math.max(0, this.mod[ab]))) : null,
-				damageType: item.dmgType || null,
-				...(active && item.extraDamage ? {extra: item.extraDamage} : {}),
-				range: item.range || null,
-				reach: ranged ? null : (props.includes("R") ? 10 : 5) + longLimbs,
-				properties: props,
-				mastery,
-				duelingApplies: dueling && !ranged && !props.includes("2H"),
-				// The item key, so the sheet can open the item details.
-				ref: entry.ref || null,
-				// An own item and a magic form have no key, so the item itself.
-				...(entry.ref ? {} : {item}),
-				ammo: weaponAmmo(entry, item, this.inventory),
-			});
-		}
-		// Unarmed strike
-		const natural = this.textEffects.find(e => e.unarmed)?.unarmed || null;
-		const uab = (martialArts || natural?.dex) && this.mod.dex > this.mod.str ? "dex" : "str";
-		const udie = [martialArts, natural?.die].filter(Boolean).sort((a, b) => dieFaces(b) - dieFaces(a))[0] || null;
-		const unarmedHit = this.mod[uab] + this.pb + customAtk;
-		out.push({id: "unarmed", name: "Unarmed Strike", ability: uab, proficient: true, toHit: unarmedHit, ...this.withDie("toHitDice", unarmedHit, {bonus: this.pb, times: 1}), damage: udie ? withMod(udie, this.mod[uab] + customDmg) : String(Math.max(1, 1 + this.mod.str + customDmg)), damageType: "B", reach: 5 + longLimbs, properties: [], mastery: [], unarmed: true});
-		return out;
-	}
-
-	martialArtsDie () {
-		for (const ck of this.classOrder) {
-			const v = tableValue(this.idx.classes.get(ck), "martial arts", this.classLevels.get(ck));
-			if (v?.type === "dice" && v.toRoll?.[0]) return `${v.toRoll[0].number || 1}d${v.toRoll[0].faces}`;
-		}
-		return null;
-	}
-
-	isMonkWeapon (item, props) {
-		const t = itemTypeCode(item);
-		if (t !== "M") return false;
-		if (this.ruleset === "2024") return item.weaponCategory === "simple" || (item.weaponCategory === "martial" && props.includes("L"));
-		return (item.weaponCategory === "simple" && !props.includes("2H") && !props.includes("H")) || ruleNames(item).includes("shortsword");
 	}
 }
 
-// -------------------------------------------------------------------------------------------------
-// Helpers
-
-/** "You can gain this invocation more than once. Each time ..." A further pick then gives the same as the first. */
-const TAKE_AGAIN = /\byou (?:can|may) (?:gain|learn|take|choose|select|pick) this (?:[a-z]+ ){1,3}(?:(twice)|more than once|multiple times)\b/i;
-
-/** How often a character can take an optional feature. */
-function optionTimes (of) {
-	const {times} = textGrants(of);
-	const m = times > 1 ? null : TAKE_AGAIN.exec(stripTags(JSON.stringify(of.entries || [])));
-	return m ? (m[1] ? 2 : 8) : times;
-}
-
-/** The first pick of an option has its key as the id, so the ids of Pools and Choices stay the same. */
-const pickId = (key, pick) => (pick > 1 ? `${key}*${pick}` : key);
-const pickName = (name, pick) => (pick > 1 ? `${name} (×${pick})` : name);
-
-function clampInt (v, min, max, dflt) {
-	const n = Math.trunc(Number(v));
-	if (!Number.isFinite(n)) return dflt;
-	return Math.max(min, Math.min(max, n));
-}
-
-function sumArr (a) {
-	return a.reduce((x, y) => x + y, 0);
-}
-
-function dedupeBy (arr, fn) {
-	const seen = new Set();
-	return arr.filter(x => {
-		const k = fn(x);
-		if (seen.has(k)) return false;
-		seen.add(k);
-		return true;
-	});
-}
-
-function withMod (die, mod) {
-	if (!mod) return die;
-	return `${die}${mod > 0 ? "+" : "-"}${Math.abs(mod)}`;
-}
-
-function dieAverage (d) {
-	const m = /^(\d*)d(\d+)$/.exec(String(d));
-	if (!m) return 0;
-	return (Number(m[1] || 1) * (Number(m[2]) + 1)) / 2;
-}
-
-export function normaliseAbilitySpec (choose) {
-	if (choose.weighted) return {kind: "weighted", from: choose.weighted.from || ABILITIES, weights: choose.weighted.weights || [1]};
-	return {kind: "choose", from: choose.from || ABILITIES, count: choose.count || 1, amount: choose.amount || 1};
-}
-
-/** The increases when each ability of the list gets the same one, as with "+1/+1/+1" on three abilities. Otherwise null. */
-function onlyAbilityValue ({kind, from, weights, count, amount}) {
-	const each = kind === "weighted" ? weights : Array(count).fill(amount);
-	return from.length === each.length && each.every(w => w === each[0]) ? Object.fromEntries(from.map(ab => [ab, each[0]])) : null;
-}
-
-export function validateAbilityValue (spec, raw) {
-	if (!spec || !raw || typeof raw !== "object") return {value: null, complete: false};
-	const entries = Object.entries(raw).filter(([ab, v]) => spec.from.includes(ab) && Number.isInteger(v) && v > 0);
-	if (spec.kind === "weighted") {
-		const remaining = [...spec.weights].sort((a, b) => b - a);
-		const value = {};
-		for (const [ab, v] of entries) {
-			const ix = remaining.indexOf(v);
-			if (ix < 0) continue;
-			remaining.splice(ix, 1);
-			value[ab] = v;
-		}
-		return {value: Object.keys(value).length ? value : null, complete: remaining.length === 0};
-	}
-	const value = {};
-	for (const [ab, v] of entries.slice(0, spec.count)) if (v === spec.amount) value[ab] = v;
-	return {value: Object.keys(value).length ? value : null, complete: Object.keys(value).length === spec.count};
-}
-
-/** 2014 ASI: {mode: "asi", bonuses: {str: 2}} | {mode: "asi", bonuses: {str: 1, dex: 1}} | {mode: "feat", feat: key} */
-export function validateAsiValue (raw, optionValues, abilities = ABILITIES) {
-	if (!raw || typeof raw !== "object") return {value: null, complete: false};
-	if (raw.mode === "feat") {
-		if (typeof raw.feat === "string" && optionValues.has(raw.feat)) return {value: {mode: "feat", feat: raw.feat}, complete: true};
-		return {value: {mode: "feat", feat: null}, complete: false};
-	}
-	if (raw.mode === "asi") {
-		const bonuses = {};
-		let total = 0;
-		for (const [ab, v] of Object.entries(raw.bonuses || {})) {
-			if (!abilities.includes(ab) || !Number.isInteger(v) || v < 1 || v > 2) continue;
-			if (total + v > 2) continue;
-			bonuses[ab] = v;
-			total += v;
-		}
-		return {value: {mode: "asi", bonuses}, complete: total === 2};
-	}
-	return {value: null, complete: false};
-}
-
-/** Evaluate 5etools preparedSpells formulas such as "<$level$> + <$wis_mod$>" or "<$level$> / 2 + <$cha_mod$>". */
-export function evalPreparedFormula (formula, level, mod) {
-	const expr = String(formula).replace(/<\$([a-z_]+)\$>/g, (m, v) => {
-		if (v === "level") return String(level);
-		const ab = v.replace(/_mod$/, "");
-		return ABILITIES.includes(ab) ? `(${mod[ab]})` : "0";
-	});
-	if (!/^[0-9+\-*/() ]+$/.test(expr)) return 0;
-	return Math.floor(safeArith(expr));
-}
-
-/** Tiny arithmetic evaluator (no eval): + - * / with parentheses; division floors like 5e rounding. */
-function safeArith (expr) {
-	const tokens = expr.match(/\d+|[+\-*/()]/g) || [];
-	let i = 0;
-	const parseExpr = () => {
-		let v = parseTerm();
-		while (tokens[i] === "+" || tokens[i] === "-") {
-			const op = tokens[i++];
-			const r = parseTerm();
-			v = op === "+" ? v + r : v - r;
-		}
-		return v;
-	};
-	const parseTerm = () => {
-		let v = parseFactor();
-		while (tokens[i] === "*" || tokens[i] === "/") {
-			const op = tokens[i++];
-			const r = parseFactor();
-			v = op === "*" ? v * r : (r ? Math.floor(v / r) : 0);
-		}
-		return v;
-	};
-	const parseFactor = () => {
-		const t = tokens[i++];
-		if (t === "(") {
-			const v = parseExpr();
-			i++;
-			return v;
-		}
-		if (t === "-") return -parseFactor();
-		return Number(t) || 0;
-	};
-	try {
-		return parseExpr();
-	} catch {
-		return 0;
-	}
-}
-
-function slotRowAt (src, level) {
-	const groups = [...(src.classTableGroups || []), ...(src.subclassTableGroups || [])];
-	for (const g of groups) if (Array.isArray(g.rowsSpellProgression)) return (g.rowsSpellProgression[level - 1] || []).map(n => Number(n) || 0);
-	return null;
-}
-
-function pactSlotsAt (cls, level) {
-	for (const g of cls.classTableGroups || []) {
-		const labels = (g.colLabels || []).map(l => lc(stripTags(l)));
-		const ixSlots = labels.indexOf("spell slots");
-		const ixLevel = labels.indexOf("slot level");
-		if (ixSlots < 0 || ixLevel < 0) continue;
-		const row = g.rows?.[level - 1];
-		if (!row) return null;
-		const count = Number(row[ixSlots]) || 0;
-		const lvlCell = row[ixLevel];
-		const lvl = typeof lvlCell === "number" ? lvlCell : parseInt(stripTags(String(lvlCell)), 10) || 0;
-		return {count, level: lvl};
-	}
-	return null;
-}
-
-export function tableValue (cls, label, level) {
-	if (!cls) return null;
-	for (const g of cls.classTableGroups || []) {
-		const ix = (g.colLabels || []).findIndex(l => lc(stripTags(l)) === label);
-		if (ix < 0) continue;
-		return g.rows?.[level - 1]?.[ix] ?? null;
-	}
-	return null;
-}
-
-/** The full sentence that lets natural armor count beside worn armor. Another form does not count. */
-const OVER_ARMOR = /(?:"|[.!?]\s+)you can use your natural armor to determine your ac if the armor you wear would leave you with a lower ac\./i;
-/** The full sentences that leave worn armor without a benefit, or that forbid it. A shield can follow, but no other condition. */
-const USELESS_ARMOR = /(?:"|[.!?]\s+)you gain no benefit from wearing armor(?:\.|, but if you are using a shield\b)/i;
-const NO_WORN_ARMOR = /(?:"|[.!?]\s+)you can['’]t wear (?:light, medium, or heavy )?armor(?:\.|, but if you are using a shield\b)/i;
-
-/** The armor class in the text of a natural armor: {base, ability, overArmor, wornArmor}, or null. `wornArmor`: "useless", "forbidden" or null. */
-function parseNaturalArmor (entries) {
-	// The books write "AC" and "Armor Class" for the same thing.
-	const text = stripTags(JSON.stringify(entries || [])).replace(/\barmor class\b/gi, "AC");
-	const overArmor = OVER_ARMOR.test(text);
-	const wornArmor = NO_WORN_ARMOR.test(text) ? "forbidden" : USELESS_ARMOR.test(text) ? "useless" : null;
-	let m = /AC (?:of|(?:is )?equal to|is)?\s*(\d+)\s*\+\s*(?:your )?(\w+) modifier/i.exec(text);
-	if (m) {
-		const ab = ABILITY_WORDS[lc(m[2])];
-		return {base: Number(m[1]), ability: ab || null, overArmor, wornArmor};
-	}
-	m = /base AC of (\d+)/i.exec(text) || /AC (?:of|is) (\d+)/i.exec(text);
-	if (m) return {base: Number(m[1]), ability: null, overArmor, wornArmor};
-	return null;
-}
-
-/** What binds a feature behind a reference, from weak to strong: see `fixedValues`. "choice" says that the player picks only some. */
-const STATES = [null, "unarmored", "time", "choice"];
-const strongerState = (a, b) => STATES[Math.max(STATES.indexOf(a), STATES.indexOf(b))];
-
-function stateOf (feat, ref) {
-	const {bound, picks} = fixedValues(feat);
-	if (picks.has(String(ref))) return "choice";
-	const state = bound.get(String(ref));
-	return state === "unarmored" ? state : state ? "time" : null;
-}
-
-/** True when a feature that the player chose counts only in a state. The choice itself does not bind it. */
-const boundByState = (feat, ref) => ["time", "unarmored"].includes(fixedValues(feat).bound.get(String(ref)));
-
-/** "Your hide grants you a +1 bonus to AC." No condition may stand in the trait, except that the character wears no armor, or no heavy armor. */
-const AC_BONUS = /\b(?:you (?:gain|have)|(?:grants?|granting|gives?|giving) you) an? \+(\d+) bonus to (?:your )?AC(?: and resistance to [a-z]+ damage)?\s*\.?$/i;
-const NO_ARMOR = /(?:^|\s)(?:while|when|as long as) you(?:(?: are|['’]re) not| aren['’]t) wearing (?:any )?(heavy )?armor\b,?/i;
-/** This sentence is about the other options of a lineage. It is no condition for a bonus. */
-const LINEAGE_DC = /^if your lineage grants you an ability that allows a saving throw, the DC equals\b/i;
-const CONDITION = /\b(?:while|when(?:ever)?|if|until|unless|during|once|as long as|(?:re)?actions?|(?:minute|hour|round|turn)s?|only|except|against|choose|one of)\b/i;
-
-/** The bonus to the armor class in the text of a trait: {bonus, noArmor, noHeavy}, or null. */
-function naturalArmorBonus (entries) {
-	if (!Array.isArray(entries) || !entries.every(e => typeof e === "string")) return null;
-	const lines = entries.flatMap(sentences).filter(line => !LINEAGE_DC.test(line)).map(line => line.replace(/\barmor class\b/gi, "AC"));
-	if (lines.some(line => CONDITION.test(line.replace(NO_ARMOR, "")))) return null;
-	for (const line of lines) {
-		const m = AC_BONUS.exec(line.replace(NO_ARMOR, ""));
-		const worn = NO_ARMOR.exec(line);
-		if (m) return {bonus: Number(m[1]), noArmor: Boolean(worn && !worn[1]), noHeavy: Boolean(worn?.[1])};
-	}
-	return null;
-}
-
-/** Feature references in entries. With skipOptions, "choose N of these" blocks are left out (they are decisions). */
-function collectRefs (entries, {skipOptions = false} = {}, out = []) {
-	if (Array.isArray(entries)) entries.forEach(e => collectRefs(e, {skipOptions}, out));
-	else if (entries && typeof entries === "object") {
-		if (skipOptions && isChoiceBlock(entries)) return out;
-		if (entries.type === "refSubclassFeature" && entries.subclassFeature) out.push({type: entries.type, ref: entries.subclassFeature});
-		else if (entries.type === "refClassFeature" && entries.classFeature) out.push({type: entries.type, ref: entries.classFeature});
-		if (entries.entries) collectRefs(entries.entries, {skipOptions}, out);
-		if (entries.items) collectRefs(entries.items, {skipOptions}, out);
-	}
-	return out;
-}
-
-/** An `options` block that asks for a choice between referenced class or subclass features. */
-function isChoiceBlock (e) {
-	return e?.type === "options" && Number(e.count) >= 1 && Array.isArray(e.entries) && e.entries.length > 0
-		&& e.entries.every(x => x?.type === "refClassFeature" || x?.type === "refSubclassFeature");
-}
-
-function collectOptionBlocks (entries, out) {
-	if (Array.isArray(entries)) entries.forEach(e => collectOptionBlocks(e, out));
-	else if (entries && typeof entries === "object") {
-		if (isChoiceBlock(entries)) out.push({count: Number(entries.count), entries: entries.entries});
-		else if (entries.entries) collectOptionBlocks(entries.entries, out);
-	}
-	return out;
-}
-
-function describeAbilityAlt (a) {
-	const parts = [];
-	for (const ab of ABILITIES) if (typeof a?.[ab] === "number") parts.push(`${ab.toUpperCase()} +${a[ab]}`);
-	if (a?.choose?.weighted) parts.push(a.choose.weighted.weights.map(w => `+${w}`).join("/"));
-	else if (a?.choose) parts.push(`${a.choose.count || 1}× +${a.choose.amount || 1}`);
-	return parts.join(", ");
-}
-
-// The 5etools keys of "any ..." proficiency options and their words (singular, plural). A Map, because the keys come from data.
-const PROF_WORDS = new Map([
-	["anyArtisansTool", ["artisan's tool", "artisan's tools"]],
-	["anyMusicalInstrument", ["musical instrument", "musical instruments"]],
-	["anyGamingSet", ["gaming set", "gaming sets"]],
-	["anyStandard", ["standard language", "standard languages"]],
-	["anyExotic", ["exotic language", "exotic languages"]],
-	["anyRare", ["rare language", "rare languages"]],
-	["anyLanguage", ["language", "languages"]],
-	["any", ["skill", "skills"]],
-	["anyProficientSkill", ["skill that you are proficient in", "skills that you are proficient in"]],
-]);
-
-// The names of the weapon properties in a filter, by the code that a weapon has.
-const WEAPON_PROPERTIES = new Map([["A", "ammunition"], ["AF", "ammunition"], ["BF", "burst fire"], ["F", "finesse"], ["H", "heavy"], ["L", "light"], ["LD", "loading"],
-	["R", "reach"], ["RLD", "reload"], ["S", "special"], ["T", "thrown"], ["2H", "two-handed"], ["V", "versatile"]]);
-
-/** The parts of a 5etools filter such as "level=1|school=E;D": each name with its values, in lower case. */
-function readFilter (text) {
-	const parts = new Map(); // The names come from data.
-	for (const part of (typeof text === "string" ? text : "").split("|")) {
-		const ix = part.indexOf("=");
-		if (ix > 0) parts.set(lc(part.slice(0, ix)).trim(), part.slice(ix + 1).split(";").map(x => lc(x).trim()).filter(Boolean));
-	}
-	return parts;
-}
-
-/**
- * Reads a 5etools weapon filter such as "type=simple weapon;martial weapon|property=finesse;!heavy". `ranges` has "melee"
- * or "ranged", and `without` has the properties with "!" (not).
- */
-function readWeaponFilter (text) {
-	const parts = readFilter(text);
-	const types = parts.get("type") || [];
-	const categories = types.map(t => (/martial/.test(t) ? "martial" : /simple/.test(t) ? "simple" : null)).filter(Boolean);
-	const ranges = ["melee", "ranged"].filter(r => types.includes(`${r} weapon`));
-	const properties = parts.get("property") || [];
-	return {types, categories, ranges, properties: properties.filter(p => !p.startsWith("!")), without: properties.filter(p => p.startsWith("!")).map(p => p.slice(1).trim())};
-}
-
-/** Whether a weapon is in a filter: its category, melee or ranged, one of the properties, and none of those with "!". */
-function fitsWeaponFilter (w, {categories, ranges, properties, without}) {
-	const props = propertyCodes(w).flatMap(code => [lc(code), WEAPON_PROPERTIES.get(code)]);
-	return (!categories.length || categories.includes(lc(w.weaponCategory)))
-		&& (!ranges.length || ranges.includes(isRangedWeapon(w) ? "ranged" : "melee"))
-		&& (!properties.length || properties.some(p => props.includes(p)))
-		&& !without.some(p => props.includes(p));
-}
-
-/** The weapons of a filter in words, such as "Martial weapons (Finesse or Light, not Heavy)". */
-function describeWeaponFilter ({categories, ranges, properties, without}) {
-	const kinds = [["simple", "martial"].filter(c => categories.includes(c)).join(" and "), ranges.length === 1 ? ranges[0] : "", "weapons"].filter(Boolean).join(" ");
-	const names = list => [...new Set(list)].sort().map(displayName).join(" or ");
-	const limits = [names(properties), without.length ? `not ${names(without)}` : ""].filter(Boolean).join(", ");
-	return `${kinds[0].toUpperCase()}${kinds.slice(1)}${limits ? ` (${limits})` : ""}`;
-}
-
-/** A short text for one option of an either-or proficiency grant, such as {anyArtisansTool: 1}. */
-export function describeProfObject (o) {
-	return Object.entries(o && typeof o === "object" ? o : {}).map(([k, v]) => {
-		const words = PROF_WORDS.get(k);
-		if (words) {
-			const n = Number(v) || 1;
-			return n === 1 ? `one ${words[0]}` : `${n} ${words[1]}`;
-		}
-		if (k === "choose" && v && typeof v === "object") {
-			const from = (Array.isArray(v.from) ? v.from : []).map(x => displayName(String(x)));
-			const n = Number(v.count) || 1;
-			return from.length ? `${n} of: ${from.join(", ")}` : `${n} of your choice`;
-		}
-		if (k === "all" && v?.fromFilter) return describeWeaponFilter(readWeaponFilter(v.fromFilter));
-		return displayName(k);
-	}).join(", ");
-}
-
-/** The Choices that give a skill, a tool or a language, and which of them. null: each value names its kind. */
-const GAIN_KINDS = new Map([["choice.skills", "skill"], ["choice.skillSwap", "skill"], ["choice.tool", "tool"], ["choice.language", "language"], ["choice.skillToolLanguage", null]]);
-
-/** What a value of such a Choice gives, such as "language:elvish". null for another Choice. */
-export function gainKey (choice, value) {
-	if (!GAIN_KINDS.has(choice.labelKey)) return null;
-	const kind = GAIN_KINDS.get(choice.labelKey);
-	return kind ? `${kind}:${value}` : String(value);
-}
-
-/** Convenience wrapper. */
+/** The whole result for a character: the sheet, the Decisions, the features and the notes. */
 export function evaluate (char, idx, opts) {
 	return new Evaluation(char, idx, opts).run();
-}
-
-export {crToPb};
-
-/** Whether a class feature is the "Epic Boon" of the 2024 rules: an epic boon or another feat. */
-export const isEpicBoon = name => lc(name) === "epic boon";
-
-/**
- * The lowest character level at which a feat can be taken: the lowest level among its alternative
- * prerequisites. An Epic Boon without a level in the data needs level 19.
- */
-export function featLevel (feat) {
-	const alternatives = Array.isArray(feat.prerequisite) && feat.prerequisite.length ? feat.prerequisite : [{}];
-	const needs = alternatives.map(p => (typeof p.level === "number" ? p.level : p.level?.level) || (feat.category === "EB" ? 19 : 1));
-	return Math.min(...needs);
-}
-
-/**
- * Whether a species is of the kind that a prerequisite names. "Elf (High)" and "Sea Elf" are elves, a "Half-Elf" is not.
- * `countsAs` has the kinds that stand only in the data. "small race" means the size.
- */
-function speciesIs (species, wanted) {
-	const name = lc(wanted).trim();
-	if (!name) return true;
-	if (name === "small race") return species.size === "S";
-	const words = text => ` ${lc(text).split(/[^\p{L}\p{N}'’-]+/u).join(" ")} `;
-	return [species.name, ...species.countsAs].some(n => words(n).includes(words(name)));
-}
-
-/**
- * The character level at which something was gained, or null when the character does not tell it: an optional feature
- * can come at any level of its Pool, and so can what it gives. A feat has the level of what gave the feat.
- */
-function originLevel (origin) {
-	let o = origin;
-	while (o?.type === "feat") o = o.from;
-	if (o?.type === "species" || o?.type === "background") return 1;
-	return o?.type === "class" || o?.type === "subclass" ? o.charLevel ?? null : null;
-}
-
-/** Whether something comes from an optional feature with this name, also through a feat or another option. */
-function comesFromOption (origin, name) {
-	let o = origin;
-	while (o && !(o.type === "optionalfeature" && o.name === name)) o = o.from;
-	return Boolean(o);
-}
-
-/** Whether the DM gave a feat, or the feat that gave it. */
-function fromExtra (origin) {
-	let o = origin;
-	while (o?.from) o = o.from;
-	return o?.type === "extra";
-}
-
-/**
- * Check 5etools feat/optional-feature prerequisites against a computed sheet. Unknown prerequisite types pass.
- * `scores` are the ability scores that count: those before the feat (see `scoresBefore`), or those of the sheet.
- */
-export function prereqMetBySheet (prereqs, sheet, level, scores = sheet.scores) {
-	if (!Array.isArray(prereqs) || !prereqs.length) return true;
-	return prereqs.some(p => {
-		if (p.level) {
-			const need = typeof p.level === "number" ? p.level : p.level.level;
-			if (need && (level ?? sheet.totalLevel) < need) return false;
-		}
-		if (p.ability && !p.ability.some(a => Object.entries(a).every(([ab, v]) => (scores?.[ab] ?? 0) >= v))) return false;
-		if (p.spellcasting || p.spellcasting2020 || p.spellcastingFeature) {
-			// 2014 "the ability to cast at least one spell" is also met by species or feat spells.
-			const anySpell = p.spellcasting && sheet.ruleset === "2014" && sheet.spellcasting?.other?.length > 0;
-			if (!sheet.spellcasting?.classes?.length && !anySpell) return false;
-		}
-		if (p.proficiency && !p.proficiency.some(pr => Object.entries(pr).every(([k, v]) => (k === "armor" ? sheet.proficiencies?.armor?.includes(String(v).toLowerCase()) : k === "weapon" ? sheet.proficiencies?.weapons?.includes(String(v).toLowerCase()) : true)))) return false;
-		if (p.race && sheet.species && !p.race.some(r => speciesIs(sheet.species, r.name))) return false;
-		return true;
-	});
-}
-
-/** Whether the data has a version of an entity for the 2024 rules. */
-const has2024Print = (idx, ent, kind) => reprintPasses(ent, uid => {
-	const hit = getEntity(idx, kind, parseUid(uid).key);
-	return Boolean(hit) && (hit.edition === "one" || idx.sourceById.get(lc(hit.source))?.edition === "2024");
-});
-
-/**
- * Backgrounds per ruleset. 2014: everything outside 2024 books. 2024: 2024 backgrounds, and older ones
- * that have no 2024 reprint (they get the 2024 ability increases and an Origin feat, see processBackground).
- * Each edition has its own custom background.
- */
-export function backgroundFits (idx, ent, ruleset) {
-	if (ent.edition === "one") return ruleset === "2024";
-	if (ent.edition === "classic") return ruleset === "2014";
-	if (ent._custom) return ruleset === "2014";
-	const srcEd = idx.sourceById.get(lc(ent.source))?.edition;
-	if (ruleset === "2014") return srcEd !== "2024";
-	if (Array.isArray(ent.ability)) return true;
-	return !has2024Print(idx, ent, "background");
 }

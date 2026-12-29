@@ -102,7 +102,29 @@ function partsOf (feature, expand) {
 }
 
 /** A row of a feature, or of an item. An item can have a name of its own, which the row shows. */
-const rowOf = (feature, id, key, type, named, entries, manual) => ({id: key, featureId: id, type, name: named || feature.label || feature.name, from: named ? feature.name : null, source: feature.source, origin: feature.origin || null, entries, manual, ...(feature.chargeIds ? {chargeIds: feature.chargeIds} : {})});
+function rowOf (feature, {id, type, named = null, entries, manual}) {
+	return {
+		id,
+		featureId: featureId(feature),
+		type,
+		name: named || feature.label || feature.name,
+		from: named ? feature.name : null,
+		source: feature.source,
+		origin: feature.origin || null,
+		entries,
+		manual,
+		...(feature.chargeIds ? {chargeIds: feature.chargeIds} : {}),
+	};
+}
+
+/**
+ * The name of a part that its rows show, or null. The named blocks of an item belong to the item: nobody looks for the
+ * "Spells" of a staff.
+ */
+function shownPart ({name}, feature) {
+	const isOwn = name && !feature.whole && lc(name) !== lc(feature.name) && !PLAIN_PART.test(name);
+	return isOwn ? name : null;
+}
 
 /** The rows that the texts of the features give, in the order of the features. */
 export function featureActions (features, expand = null) {
@@ -125,13 +147,12 @@ export function featureActions (features, expand = null) {
 		const add = (type, named, entries) => {
 			const key = `${id}|${lc(named)}|${type}`;
 			found = true;
-			if (!rows.has(key)) rows.set(key, rowOf(feature, id, key, type, named, entries, false));
+			if (!rows.has(key)) rows.set(key, rowOf(feature, {id: key, type, named, entries, manual: false}));
 		};
 		// A block such as the "Duration" of Rage says nothing on its own: its rows take the name of the feature.
 		for (const part of partsOf(feature, once)) {
 			const types = new Set(part.texts.flatMap(typesOfText));
-			// The named blocks of an item belong to the item: nobody looks for the "Spells" of a staff.
-			const named = !feature.whole && part.name && lc(part.name) !== lc(feature.name) && !PLAIN_PART.test(part.name) ? part.name : null;
+			const named = shownPart(part, feature);
 			for (const type of types) add(type, named, named ? part.entries : feature.entries);
 		}
 		// A rule of the book that the text of the entry does not repeat.
@@ -151,8 +172,18 @@ export function featureActions (features, expand = null) {
 export function actionItems (inventory, ruleset = "2024") {
 	const items = (inventory || []).filter(it => it.qty > 0 && (it.active || it.type === "P")).map(it => {
 		const name = it.dataName || it.name;
-		const drink = it.type === "P" && !/^oil\b/i.test(name);
-		return {name, label: it.name, source: it.source, classKey: "item", whole: true, entries: it.entries || [], origin: {type: "item", name: it.name}, ...(it.chargeId ? {chargeIds: [it.chargeId]} : {}), ...(drink ? {otherwise: ruleset === "2014" ? "action" : "bonus"} : {})};
+		const isDrink = it.type === "P" && !/^oil\b/i.test(name);
+		return {
+			name,
+			label: it.name,
+			source: it.source,
+			classKey: "item",
+			whole: true,
+			entries: it.entries || [],
+			origin: {type: "item", name: it.name},
+			...(it.chargeId ? {chargeIds: [it.chargeId]} : {}),
+			...(isDrink ? {otherwise: ruleset === "2014" ? "action" : "bonus"} : {}),
+		};
 	});
 	const charges = new Map();
 	for (const it of items) charges.set(featureId(it), [...(charges.get(featureId(it)) || []), ...(it.chargeIds || [])]);
@@ -164,6 +195,25 @@ export function actionItems (inventory, ruleset = "2024") {
 
 const TURN = new Set(["action", "bonus", "reaction"]);
 
+/** A spell as a row. `listRow` is its row on the Spells tab, in the box of the class `classKey`, or null for no class. */
+function spellRow (spell, listRow, {id, type, classKey, className}) {
+	const {from} = listRow;
+	const condition = spell.time.find(t => t?.unit === type)?.condition;
+	return {
+		id,
+		featureId: `spell:${listRow.key}`,
+		type,
+		name: spell.name,
+		from: null,
+		source: spell.source,
+		origin: {type: "spell", name: (from ? from.name : className) || "", fromType: from?.type || null},
+		entries: spell.entries || [],
+		manual: false,
+		small: !spellValues(spell, listRow).row,
+		spell: {key: listRow.key, level: spell.level, row: listRow, classKey, when: condition ? stripTags(String(condition)).slice(0, 200) : null},
+	};
+}
+
 /**
  * The spells of the Spells tab that cost an action, a bonus action or a reaction: cantrips first, then by level and
  * by name. `result` needs the spellcasting of the sheet and the pools. `small` is true for a spell without a value to
@@ -172,28 +222,27 @@ const TURN = new Set(["action", "bonus", "reaction"]);
 export function spellActions (result, idx) {
 	const {boxes, other} = spellBoxes(result, idx);
 	const rows = new Map();
+	const add = (listRow, type, block) => {
+		const [classKey, className] = [block?.classKey || null, block?.className];
+		let id = `spell:${listRow.key}|${lc(listRow.from?.type)}|${lc(listRow.from?.name)}|${type}`;
+		// Another box has other numbers or free uses for the same spell. The first row keeps its id, because a character
+		// stores the ids of its hidden rows.
+		if (rows.has(id) && rows.get(id).spell.classKey !== classKey) id += `|${classKey || "other"}`;
+		if (!rows.has(id)) rows.set(id, spellRow(idx.spells.get(listRow.key), listRow, {id, type, classKey, className}));
+	};
 	for (const {block, groups} of [...boxes, ...(other ? [{block: null, groups: other.groups}] : [])]) {
-		for (const spellRow of groups.flatMap(g => g.rows)) {
+		for (const listRow of groups.flatMap(g => g.rows)) {
 			// A wizard casts an unprepared book spell only as a ritual, which takes ten minutes more.
-			if (spellRow.from?.type === "spellbook") continue;
-			const sp = idx.spells.get(spellRow.key);
-			for (const {type} of castingTimes(sp)) {
-				if (!TURN.has(type)) continue;
-				let id = `spell:${spellRow.key}|${lc(spellRow.from?.type)}|${lc(spellRow.from?.name)}|${type}`;
-				// Another box has other numbers or free uses for the same spell. The first row keeps its id, because a character stores the ids of its hidden rows.
-				const box = block?.classKey || null;
-				if (rows.has(id) && rows.get(id).spell.classKey !== box) id += `|${box || "other"}`;
-				if (rows.has(id)) continue;
-				const when = sp.time.find(t => t?.unit === type)?.condition;
-				rows.set(id, {id, featureId: `spell:${spellRow.key}`, type, name: sp.name, from: null, source: sp.source, origin: {type: "spell", name: (spellRow.from ? spellRow.from.name : block?.className) || "", fromType: spellRow.from?.type || null}, entries: sp.entries || [], manual: false, small: !spellValues(sp, spellRow).row,
-					spell: {key: spellRow.key, level: sp.level, row: spellRow, classKey: box, when: when ? stripTags(String(when)).slice(0, 200) : null}});
-			}
+			if (listRow.from?.type === "spellbook") continue;
+			for (const {type} of castingTimes(idx.spells.get(listRow.key))) if (TURN.has(type)) add(listRow, type, block);
 		}
 	}
 	return [...rows.values()].sort((a, b) => a.spell.level - b.spell.level || a.name.localeCompare(b.name));
 }
 
-const SHORT_ABILITY = new Map([["strength", "str"], ["dexterity", "dex"], ["constitution", "con"], ["intelligence", "int"], ["wisdom", "wis"], ["charisma", "cha"]]);
+const SHORT_ABILITY = new Map([
+	["strength", "str"], ["dexterity", "dex"], ["constitution", "con"], ["intelligence", "int"], ["wisdom", "wis"], ["charisma", "cha"],
+]);
 const texts = list => (Array.isArray(list) ? list : []).filter(x => typeof x === "string").map(lc);
 
 /**
@@ -204,12 +253,21 @@ const texts = list => (Array.isArray(list) ? list : []).filter(x => typeof x ===
 export function spellValues (spell, listRow, {characterLevel = 1, mod = {}} = {}) {
 	const attack = Boolean(spell.spellAttack?.length) && listRow.attack != null ? listRow.attackDice ?? listRow.attack : null;
 	const abilities = [...new Set(texts(spell.savingThrow).map(a => SHORT_ABILITY.get(a)).filter(Boolean))];
-	const slotLevel = listRow.castLevel || spell.level;
 	const types = texts(spell.damageInflict);
-	const rolls = spellRolls(spell, {slotLevel, characterLevel, abilityMod: listRow.ability ? mod[listRow.ability] : null}).rolls.filter(r => r.kind !== "other")
-		.map(r => (r.kind === "damage" && !r.type && types.length === 1 ? {...r, type: types[0]} : r));
+	const abilityMod = listRow.ability ? mod[listRow.ability] : null;
+	const onlyType = types.length === 1 ? types[0] : null;
+	const rolls = spellRolls(spell, {slotLevel: listRow.castLevel || spell.level, characterLevel, abilityMod}).rolls
+		.filter(r => r.kind !== "other")
+		.map(r => (onlyType && r.kind === "damage" && !r.type ? {...r, type: onlyType} : r));
 	const kinds = rolls.length ? [] : [...types, ...(spell.miscTags?.includes?.("HL") ? ["heal"] : [])];
-	return {attack, save: abilities.length ? {abilities, dc: listRow.dc ?? null} : null, rolls, kinds, cast: Boolean(spell.level || listRow.charges?.length), row: attack != null || abilities.length > 0 || rolls.length > 0 || kinds.length > 0};
+	return {
+		attack,
+		save: abilities.length ? {abilities, dc: listRow.dc ?? null} : null,
+		rolls,
+		kinds,
+		cast: Boolean(spell.level || listRow.charges?.length),
+		row: attack != null || abilities.length > 0 || rolls.length > 0 || kinds.length > 0,
+	};
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -251,7 +309,8 @@ export function standardActions (actions, ruleset) {
 	for (const action of actions || []) {
 		if (!action?.name || lc(action.source) !== book) continue;
 		const units = new Set((Array.isArray(action.time) ? action.time : []).map(t => lc(t?.unit)));
-		for (const type of ["action", "bonus", "reaction"]) if (units.has(type)) rows.push({id: `standard:${lc(action.name)}|${type}`, type, name: action.name, source: action.source, entries: action.entries || []});
+		const {name, source, entries} = action;
+		for (const type of TURN) if (units.has(type)) rows.push({id: `standard:${lc(name)}|${type}`, type, name, source, entries: entries || []});
 	}
 	return rows.sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -306,7 +365,7 @@ export function actionList (sources, own, expand = null, spells = []) {
 		const source = bySource.get(id);
 		const key = `${id}||${type}`;
 		if (!source || byKey.has(key)) continue;
-		byKey.set(key, rowOf(source, id, key, type, null, source.entries, true));
+		byKey.set(key, rowOf(source, {id: key, type, entries: source.entries, manual: true}));
 	}
 	const [hidden, shown] = [new Set(own?.hidden || []), new Set(own?.shown || [])];
 	const all = [...byKey.values(), ...spells];
@@ -320,36 +379,47 @@ export function actionList (sources, own, expand = null, spells = []) {
 /** Whether a row stands for the whole feature or item, and not for a named part of it. */
 const isWhole = row => row.featureId && !row.spell && !row.from;
 
+/** The places of the parts in the dialog "Choose actions". */
+const PART_ORDER = {weapons: 0, spells: 1, features: 2, others: 3};
+
 /**
  * Everything that the player can put into the main list or take out of it, for the dialog "Choose actions":
- * [{id, featureId, part, row, name, type, on, types}]. `part` is "weapons", "spells", "features" or "others". The last one has the
- * features and items that give no action by their text, and their `row` is null. `types` has the groups that the player
- * can choose for the line. It is empty for a line that has a fixed group.
+ * [{id, featureId, part, row, name, type, on, types}]. `part` is "weapons", "spells", "features" or "others". The last
+ * one has the features and items that give no action by their text, and their `row` is null. `types` has the groups that
+ * the player can choose for the line. It is empty for a line that has a fixed group.
  */
 export function actionChoices (sheet, sources, own) {
-	const weapons = attackRows(sheet.attacks, own);
 	const lines = [];
-	const add = (part, row, on, types = []) => lines.push({id: row.id, featureId: row.featureId, part, row, name: row.name, type: row.type, on, types});
-	for (const [list, on] of [[weapons.rows, true], [weapons.more, false]]) for (const row of list) add("weapons", row, on);
-	const known = new Map(); // feature id -> the groups of its rows
+	const add = (part, row, on, types = []) => {
+		lines.push({id: row.id, featureId: row.featureId, part, row, name: row.name, type: row.type, on, types});
+	};
+	const weapons = attackRows(sheet.attacks, own);
+	for (const row of weapons.rows) add("weapons", row, true);
+	for (const row of weapons.more) add("weapons", row, false);
+
 	const all = [...sheet.actions.rows, ...sheet.actions.more];
-	for (const row of all) known.set(row.featureId, [...(known.get(row.featureId) || []), ...(isWhole(row) ? [row.type] : [])]);
-	const shown = new Set(sheet.actions.rows);
+	const groups = new Map(); // feature id -> the groups of its rows
+	for (const row of all) groups.set(row.featureId, [...(groups.get(row.featureId) || []), ...(isWhole(row) ? [row.type] : [])]);
+	const inMain = new Set(sheet.actions.rows);
 	for (const row of all) {
-		if (row.spell) add("spells", row, shown.has(row));
-		else add("features", row, shown.has(row), isWhole(row) ? ACTION_TYPES.filter(type => type === row.type || !known.get(row.featureId).includes(type)) : []);
+		const isFree = type => type === row.type || !groups.get(row.featureId).includes(type);
+		if (row.spell) add("spells", row, inMain.has(row));
+		else add("features", row, inMain.has(row), isWhole(row) ? ACTION_TYPES.filter(isFree) : []);
 	}
-	const seen = new Set();
+
+	const seen = new Set(groups.keys());
 	for (const source of sources || []) {
 		const id = source?.name ? featureId(source) : null;
+		if (!id || seen.has(id)) continue;
 		// An item without a text and without charges, such as a plain dagger, has nothing to do on a turn. As a weapon it is
 		// an attack.
-		if (!id || known.has(id) || seen.has(id) || (source.origin?.type === "item" && !source.entries?.length && !source.chargeIds)) continue;
+		if (source.origin?.type === "item" && !source.entries?.length && !source.chargeIds) continue;
 		seen.add(id);
-		lines.push({id, featureId: id, part: "others", row: null, name: source.label || source.name, origin: source.origin || null, type: "action", on: false, types: [...ACTION_TYPES]});
+		const [name, origin] = [source.label || source.name, source.origin || null];
+		lines.push({id, featureId: id, part: "others", row: null, name, origin, type: "action", on: false, types: [...ACTION_TYPES]});
 	}
-	const order = {weapons: 0, spells: 1, features: 2, others: 3};
-	return lines.sort((a, b) => order[a.part] - order[b.part] || (a.part === "spells" ? a.row.spell.level - b.row.spell.level : 0) || a.name.localeCompare(b.name));
+	const spellLevel = line => (line.part === "spells" ? line.row.spell.level : 0);
+	return lines.sort((a, b) => PART_ORDER[a.part] - PART_ORDER[b.part] || spellLevel(a) - spellLevel(b) || a.name.localeCompare(b.name));
 }
 
 /** The character with a line of `actionChoices` in the main list, in the group `type`, or out of it (`type` null). */

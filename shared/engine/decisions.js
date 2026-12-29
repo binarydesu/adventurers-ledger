@@ -1,11 +1,14 @@
 // Decisions: the one place that writes Answers into a Character document.
 // A Decision is a Choice or a Pool (see GLOSSARY.md). Every call takes a document and the data index,
 // and returns the next document with a fresh `evaluate` result, so no caller holds a stale result.
-import {evaluate, gainKey} from "./evaluate.js";
+import {evaluate} from "./evaluate.js";
+import {gainKey} from "./gains.js";
 import {cryptoRandInt} from "../dice.js";
 import {entKey} from "../util.js";
 import {classKey} from "./data-index.js";
-import {availableOptions, classAbilityPriority, fillScores, pickOne, pickMany, placeScores, randomChoiceValue, rollAbilityScores, rollMore} from "./randomize.js";
+import {
+	availableOptions, classAbilityPriority, fillScores, pickMany, pickOne, placeScores, randomChoiceValue, rollAbilityScores, rollMore,
+} from "./randomize.js";
 import {moreAbilities} from "./more-abilities.js";
 
 /** A value of a Decision that the player did not choose. */
@@ -269,7 +272,8 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 			if (need <= 0 || !remaining.length) continue;
 			// A species with usual traits gets these. Random traits would make no typical member of the species.
 			const usual = (p.suggested || []).filter(v => !p.value.includes(v)).slice(0, need);
-			const added = usual.length === need ? usual : p.caps?.length ? pickWithin(remaining, need, p.value, p.caps, rand) : pickMany(remaining, need, rand);
+			const atRandom = () => (p.caps?.length ? pickWithin(remaining, need, p.value, p.caps, rand) : pickMany(remaining, need, rand));
+			const added = usual.length === need ? usual : atRandom();
 			if (!added.length) continue;
 			char.pools[p.id] = [...p.value, ...added];
 			if (p.kind === "spell") for (const key of added) taken.add(key);

@@ -140,7 +140,10 @@ export const FEATURE_RESOURCES = [
 	{feature: "Indomitable", cls: "fighter", uses: l => (l >= 17 ? 3 : l >= 13 ? 2 : 1), recharge: "long"},
 	{feature: "Second Wind", cls: "fighter", ruleset: "2014", uses: () => 1, recharge: "short"},
 	{feature: "Combat Superiority", cls: "fighter", label: "Superiority Dice", uses: l => (l >= 15 ? 6 : l >= 7 ? 5 : 4), recharge: "short"},
-	...["fighter", "rogue"].map(cls => ({feature: "Psionic Power", cls, ruleset: "2024", label: "Psionic Energy Dice", uses: l => (l >= 17 ? 12 : l >= 13 ? 10 : l >= 9 ? 8 : l >= 5 ? 6 : 4), recharge: "short1"})),
+	...["fighter", "rogue"].map(cls => ({
+		feature: "Psionic Power", cls, ruleset: "2024", label: "Psionic Energy Dice", recharge: "short1",
+		uses: l => (l >= 17 ? 12 : l >= 13 ? 10 : l >= 9 ? 8 : l >= 5 ? 6 : 4),
+	})),
 	{feature: "Bardic Inspiration", cls: "bard", uses: (l, c) => Math.max(1, c.mod.cha), recharge: l => (l >= 5 ? "short" : "long")},
 	{feature: "Channel Divinity", cls: "cleric", ruleset: "2014", uses: l => (l >= 18 ? 3 : l >= 6 ? 2 : 1), recharge: "short"},
 	{feature: "Channel Divinity", cls: "paladin", ruleset: "2014", uses: () => 1, recharge: "short"},
@@ -151,7 +154,10 @@ export const FEATURE_RESOURCES = [
 	{feature: "Innate Sorcery", cls: "sorcerer", ruleset: "2024", uses: () => 2, recharge: "long"},
 	{feature: "Magical Cunning", cls: "warlock", ruleset: "2024", uses: () => 1, recharge: "long"},
 	// Only the artificer of the 2024 rules gets uses back on a short rest, at level 20 all of them with an attuned item.
-	{feature: "Flash of Genius", cls: "artificer", uses: (l, c) => Math.max(1, c.mod.int), recharge: (l, c) => (l < 14 || c.classKey !== "artificer|efa" ? "long" : l >= 20 && c.attuned ? "short" : "short1")},
+	{
+		feature: "Flash of Genius", cls: "artificer", uses: (l, c) => Math.max(1, c.mod.int),
+		recharge: (l, c) => (l < 14 || c.classKey !== "artificer|efa" ? "long" : l >= 20 && c.attuned ? "short" : "short1"),
+	},
 	{feature: "Stroke of Luck", cls: "rogue", uses: () => 1, recharge: "short"},
 	{feature: "Tireless", cls: "ranger", ruleset: "2024", uses: (l, c) => Math.max(1, c.mod.wis), recharge: "long"},
 	{feature: "Breath Weapon", origin: "species", ruleset: "2014", uses: () => 1, recharge: "short"},

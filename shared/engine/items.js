@@ -3,7 +3,9 @@
 import {getAnyItem} from "./data-index.js";
 import {entKey, DMG_TYPE_CODES, stripTags} from "../util.js";
 import {ITEM_NAME_MAX, cleanWeight} from "./own-items.js";
-import {readItemRules, ruledItem, rulesOfItem} from "./item-rules.js";
+import {readItemRules} from "./item-rules.js";
+import {rulesOfItem} from "./item-template.js";
+import {ruledItem} from "./ruled-item.js";
 import {readFormula} from "./item-formula.js";
 import {fillPlaceholders} from "./item-text.js";
 
@@ -46,7 +48,10 @@ export const baseNameOf = item => String(item._baseKey || item.name).split("|")[
  * The names that a proficiency or a rule can name an item by, in lower case. A magic form has its own name and the one of
  * its base item. The name of an own item is free text, so only its template counts.
  */
-export const ruleNames = item => (item.custom ? (item._baseKey ? [baseNameOf(item)] : []) : [item.name.toLowerCase(), baseNameOf(item)]);
+export function ruleNames (item) {
+	if (!item.custom) return [item.name.toLowerCase(), baseNameOf(item)];
+	return item._baseKey ? [baseNameOf(item)] : [];
+}
 
 /** The common items of a ruleset. One without an edition belongs to both. */
 export const baseItemsFor = (idx, ruleset) => [...idx.baseitems.values()].filter(it => it.edition !== (ruleset === "2024" ? "classic" : "one"));
@@ -86,7 +91,19 @@ export function variantName (base, variant) {
 }
 
 /** The fields of a magic variant that change a value of the base item. The finished item does not have them. */
-const CHANGES = ["namePrefix", "nameSuffix", "nameRemove", "propertyAdd", "propertyRemove", "weightMult", "weightExpression", "valueMult", "valueExpression"];
+const CHANGES = [
+	"namePrefix", "nameSuffix", "nameRemove", "propertyAdd", "propertyRemove",
+	"weightMult", "weightExpression", "valueMult", "valueExpression",
+];
+
+/** The new weight or value of an item with the values of the variant, or null when the variant does not change it. */
+function changedNumber (item, inh, field) {
+	const byFormula = readFormula(inh[`${field}Expression`], item);
+	if (byFormula !== null) return byFormula;
+	const factor = inh[`${field}Mult`];
+	const hasBoth = typeof factor === "number" && typeof item[field] === "number";
+	return inh[field] == null && hasBoth ? item[field] * factor : null;
+}
 
 /**
  * Apply these fields to an item that has the values of the variant already. A formula comes before a factor. The price
@@ -95,8 +112,7 @@ const CHANGES = ["namePrefix", "nameSuffix", "nameRemove", "propertyAdd", "prope
 function applyChanges (item, inh) {
 	const changed = {};
 	for (const field of ["weight", "value"]) {
-		const factor = inh[`${field}Mult`];
-		const result = readFormula(inh[`${field}Expression`], item) ?? (inh[field] == null && typeof factor === "number" && typeof item[field] === "number" ? item[field] * factor : null);
+		const result = changedNumber(item, inh, field);
 		const rounded = result === null ? NaN : Math.round(result * 100) / 100;
 		if (Number.isFinite(rounded) && rounded >= 0) changed[field] = rounded;
 	}
@@ -113,55 +129,64 @@ function applyChanges (item, inh) {
 	for (const field of CHANGES) delete item[field];
 }
 
+/** An own item, with the values of its template. */
+function ownItem (idx, {name, description, weight, rules: stored}) {
+	const rules = readItemRules(stored);
+	const base = rules?.base ? dataItem(idx, {ref: rules.base}) : null;
+	// What only belongs to the plain item: where it stands in a book, its price and its rarity.
+	const {value: _value, page: _page, rarity: _rarity, reprintedAs: _reprintedAs, ...stats} = base || {};
+	return {
+		...(rules ? {...ruledItem(rules, stats), rules} : {}),
+		name: String(name || "Item"),
+		source: "Custom",
+		custom: true,
+		weight: Number(weight) || 0,
+		entries: [...(description ? [String(description)] : []), ...(base?.entries || [])],
+	};
+}
+
+/** A base item in a magic form, such as a "+1 Longsword", or null when the data does not have both. */
+function magicItem (idx, baseKey, variantKey) {
+	const base = getAnyItem(idx, baseKey);
+	const variant = idx.magicvariants.get(lc(variantKey));
+	if (!base || !variant) return null;
+	const inh = variant.inherits || {};
+	const merged = {...base, ...inh};
+	merged.name = variantName(base, variant);
+	merged.source = inh.source || variant.source || base.source;
+	merged._baseKey = entKey(base.name, base.source);
+	merged._variantKey = lc(variantKey);
+	// What the data check found in the variant goes to the sheet, as for an item.
+	if (variant._check) merged._check = [...(base._check || []), ...variant._check];
+	const values = {...merged, baseName: base.name, dmgType: damageTypeName(merged.dmgType)};
+	merged.entries = [...(base.entries || []), ...[fillPlaceholders(inh.entries || [], values)].flat()];
+	applyChanges(merged, inh);
+	return merged;
+}
+
 /** The item as the data has it, or the own item of an entry. */
 function dataItem (idx, entry) {
 	if (!entry) return null;
-	if (entry.custom) {
-		const rules = readItemRules(entry.custom.rules);
-		const base = rules?.base ? dataItem(idx, {ref: rules.base}) : null;
-		// What only belongs to the plain item: where it stands in a book, its price and its rarity.
-		const {value: _value, page: _page, rarity: _rarity, reprintedAs: _reprintedAs, ...stats} = base || {};
-		return {
-			...(rules ? {...ruledItem(rules, stats), rules} : {}),
-			name: String(entry.custom.name || "Item"),
-			source: "Custom",
-			custom: true,
-			weight: Number(entry.custom.weight) || 0,
-			entries: [...(entry.custom.description ? [String(entry.custom.description)] : []), ...(base?.entries || [])],
-		};
-	}
-	if (entry.variant && entry.base) {
-		const base = getAnyItem(idx, entry.base);
-		const variant = idx.magicvariants.get(lc(entry.variant));
-		if (!base || !variant) return null;
-		const inh = variant.inherits || {};
-		const merged = {...base, ...inh};
-		merged.name = variantName(base, variant);
-		merged.source = inh.source || variant.source || base.source;
-		merged._baseKey = entKey(base.name, base.source);
-		merged._variantKey = lc(entry.variant);
-		// What the data check found in the variant goes to the sheet, as for an item.
-		if (variant._check) merged._check = [...(base._check || []), ...variant._check];
-		merged.entries = [...(base.entries || []), ...[fillPlaceholders(inh.entries || [], {...merged, baseName: base.name, dmgType: damageTypeName(merged.dmgType)})].flat()];
-		applyChanges(merged, inh);
-		return merged;
-	}
+	if (entry.custom) return ownItem(idx, entry.custom);
+	if (entry.variant && entry.base) return magicItem(idx, entry.base, entry.variant);
 	const item = getAnyItem(idx, entry.ref);
 	if (!item) return null;
 	// Magic items such as "Flame Tongue Longsword" may reference a base item for weapon stats.
-	if (item.baseItem && !item.dmg1 && !item.ac) {
-		const base = getAnyItem(idx, item.baseItem);
-		if (base) {
-			const {value: _, ...stats} = base; // A magic item does not cost what the plain item costs.
-			return {...stats, ...item, _baseKey: entKey(base.name, base.source)};
-		}
+	const base = item.baseItem && !item.dmg1 && !item.ac ? getAnyItem(idx, item.baseItem) : null;
+	if (base) {
+		const {value: _, ...stats} = base; // A magic item does not cost what the plain item costs.
+		return {...stats, ...item, _baseKey: entKey(base.name, base.source)};
 	}
-	return {...item, _baseKey: item.weaponCategory || isArmor(item) || isShield(item) ? entKey(item.name, item.source) : item._baseKey};
+	const isBase = item.weaponCategory || isArmor(item) || isShield(item);
+	return {...item, _baseKey: isBase ? entKey(item.name, item.source) : item._baseKey};
 }
 
 export function itemBonus (item, prop) {
 	return parseBonus(item?.[prop]);
 }
+
+/** What the active items of an inventory add to a value, such as "bonusSavingThrow". */
+export const activeItemBonus = (inventory, prop) => inventory.reduce((n, {item, active}) => n + (active ? itemBonus(item, prop) : 0), 0);
 
 /** Whether an item's magical bonuses currently apply (equipped and, if required, attuned). */
 export function itemActive (entry, item) {
@@ -184,6 +209,7 @@ export function meleeOnlyMastery (feature) {
 	return ofWeapons.length > 0 && ofWeapons.every(f => /melee weapon=/i.test(f));
 }
 
+const ATTUNE_TEXT = /\battune to up to (four|five|six|[4-6]) magic items\b/gi;
 const ATTUNE_NUMBERS = new Map([["four", 4], ["five", 5], ["six", 6], ["4", 4], ["5", 5], ["6", 6]]);
 
 /**
@@ -194,7 +220,7 @@ export function attunementLimit (features) {
 	let max = 3;
 	const read = (node, depth) => {
 		if (typeof node === "string") {
-			for (const m of stripTags(node).matchAll(/\battune to up to (four|five|six|[4-6]) magic items\b/gi)) max = Math.max(max, ATTUNE_NUMBERS.get(m[1].toLowerCase()));
+			for (const [, number] of stripTags(node).matchAll(ATTUNE_TEXT)) max = Math.max(max, ATTUNE_NUMBERS.get(number.toLowerCase()));
 		} else if (node && typeof node === "object" && depth < 8) for (const child of Object.values(node)) read(child, depth + 1);
 	};
 	for (const feature of features) read(feature?.entries, 0);

@@ -24,7 +24,7 @@ export function packParts (idx, item) {
 	const parts = [];
 	for (const raw of item.packContents.slice(0, MAX_PARTS)) {
 		const qty = Number.isInteger(raw?.quantity) && raw.quantity > 0 ? Math.min(raw.quantity, MAX_QTY) : 1;
-		const uid = typeof raw === "string" ? raw : typeof raw?.item === "string" ? raw.item : null;
+		const uid = [raw, raw?.item].find(x => typeof x === "string");
 		if (uid) {
 			const {name, key} = parseUid(uid, item.source || "PHB");
 			if (!name) continue;
@@ -37,10 +37,12 @@ export function packParts (idx, item) {
 	return parts.length ? parts : null;
 }
 
+const OWN_FIELDS = ["custom", "variant", "bag", "spell", "name", "notes"];
 /** Whether an unpacked item can join this stack: the same item, in the same place, with nothing of its own. */
 function joins (entry, part, place, inventory, state) {
-	return entry.ref === part.ref && (entry.container ?? null) === place && !entry.custom && !entry.variant && !entry.bag && !entry.spell && !entry.name && entry.weight === undefined && !entry.notes
-		&& !inventory.some(x => x.container === entry.id) && !spentCharges(state, entry.id);
+	if (entry.ref !== part.ref || (entry.container ?? null) !== place) return false;
+	if (OWN_FIELDS.some(field => entry[field]) || entry.weight !== undefined) return false;
+	return !inventory.some(x => x.container === entry.id) && !spentCharges(state, entry.id);
 }
 
 /**
@@ -71,7 +73,9 @@ export function unpackEntry (char, idx, entryId, makeId = newItemId) {
 			next[i] = {...next[i], qty: (next[i].qty ?? 1) + part.qty};
 			continue;
 		}
-		created.push({id: makeId(), ...(part.ref ? {ref: part.ref} : {custom: {name: part.name}}), qty: part.qty, equipped: false, attuned: false, notes: isBag ? note : null, ...(place ? {container: place} : {})});
+		const what = part.ref ? {ref: part.ref} : {custom: {name: part.name}};
+		const where = place ? {container: place} : {};
+		created.push({id: makeId(), ...what, qty: part.qty, equipped: false, attuned: false, notes: isBag ? note : null, ...where});
 		if (isBag) note = null;
 	}
 	// The contents stand where the pack stood, or right after the packs that are left.
@@ -79,7 +83,8 @@ export function unpackEntry (char, idx, entryId, makeId = newItemId) {
 	if (next.length > MAX_ENTRIES) return null;
 	const out = {...char, inventory: next};
 	// The builder replaces the starting equipment by these ids, so the contents of a starting pack count too.
-	if (out.startingGear?.ids.includes(entryId)) out.startingGear = {...out.startingGear, ids: [...out.startingGear.ids, ...created.map(e => e.id)]};
+	const gear = out.startingGear;
+	if (gear?.ids.includes(entryId)) out.startingGear = {...gear, ids: [...gear.ids, ...created.map(e => e.id)]};
 	return out;
 }
 

@@ -47,8 +47,9 @@ In the static edition and in the hosted edition, step 6 runs in the same tab, st
 | `processFeatQueue`, `processOptionalFeatures`, `processExtras` | Feats, invocations and similar options, and what the DM gives |
 | `processInventory` | Find the items and the ones that are active |
 | `computeAbilities`, `checkBaseScores`, `checkPrereqs` | Final ability scores and the warnings about them |
-| `collectNamedEffects`, `addTextEffects`, `computeProficiencyPools` | Match features with the curated rules |
-| `computeSheet` | Armor class, attacks, spells, resources and all other numbers. `shared/engine/counters.js` builds the list of the resources. |
+| `collectNamedEffects`, `addTextEffects` | Match features with the curated rules |
+| `openProficiencyPools` | Expertise and Weapon Mastery |
+| `sheetFacts`, `computeSheet` | Hand what the parts before have collected to `buildSheet` in `shared/engine/sheet/sheet.js`. Each module of that folder computes one part: armor class, attacks, spells and so on. `shared/engine/counters.js` builds the list of the resources. |
 
 Three methods occur everywhere:
 
@@ -135,7 +136,7 @@ Increase `SCHEMA_VERSION` and use `migrate` only when an existing field changes 
 
 1. For a new file, add it to `STATIC_FILES` in `server/data/loader.js`, and read it in `server/data/compendium.js`.
 2. For a field that the app removes until now, take it out of `STRIP_PROPS` in `compendium.js`.
-3. Add the form of the field to the table in `shared/engine/data-check.js`.
+3. Add the form of the field to the table in `shared/engine/data-check/fields.js`.
 4. Add an example with invented content to the test data.
 
 ## When something outside changes
@@ -144,7 +145,7 @@ The app depends on things that others change. These are the usual reasons for a 
 
 | What changes | What you see | What to do |
 |---|---|---|
-| 5etools adds or changes a field | "Data check of the 5etools data" on the **Admin** page lists it. `npm run test:realdata` names the field. | Add it to `data-check.js`. If it matters for a character, read it in the engine. |
+| 5etools adds or changes a field | "Data check of the 5etools data" on the **Admin** page lists it. `npm run test:realdata` names the field. | Add it to `data-check/fields.js`. If it matters for a character, read it in the engine. |
 | 5etools changes the format of a value | A line above each page names the values that the app does not find, such as spell slots | Read the new format in the engine. `shared/engine/core-values.js` has the list of these values. |
 | 5etools renames a file or a list | "far fewer entries than before", or a failed build. The server keeps the old data. | Change `loader.js` and `compendium.js`. |
 | 5etools renames a feature | A bonus or a counter is missing | Change the name in `curated.js`. |
@@ -276,7 +277,7 @@ Know the reason before you change one of these points.
 
 ## Weak points
 
-- `evaluate.js` has about 3200 lines. Take out one part at a time, with the tests as a net.
+- `evaluate.js` has about 2100 lines. Take out one part at a time, with the tests as a net.
 - The tests in one file of `test/static` build on each other. After one failure, the later tests of the file do not run.
 - The curated rules depend on English feature names. Data in another language gets no curated rules.
 - There is no type check. The linter finds errors, but it does not check the style. The style is: tabs, double quotes, a space before the parentheses of a function definition, comments in short English sentences.

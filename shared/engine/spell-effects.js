@@ -1,7 +1,8 @@
 // The ready-made effects: well-known spells such as Bless that change the rolls and the numbers of a character. The list
 // with the numbers is SPELL_EFFECTS of curated.js. What is on a character is play state: `state.spellEffects` has the key
 // of the spell and {own?, choice?}. `own` marks a spell that this character concentrates on. The effect counts only as
-// long as this concentration lasts, also when it is on another version of the spell: the names count. An effect without the mark comes from another character, or needs no concentration.
+// long as this concentration lasts, also when it is on another version of the spell: the names count. An effect without
+// the mark comes from another character, or needs no concentration.
 import {SPELL_EFFECTS} from "./curated.js";
 
 const lc = s => String(s ?? "").toLowerCase();
@@ -42,7 +43,14 @@ export function activeSpellEffects (state, idx, names = []) {
 		if (!spell || seen.has(lc(spell.name))) continue;
 		seen.add(lc(spell.name));
 		const row = spellEffect(key);
-		out.push({key, name: spell.name, changes: changesOf(row, value.choice), own: Boolean(value.own), long: Boolean(row.long), choice: value.choice || null});
+		out.push({
+			key,
+			name: spell.name,
+			changes: changesOf(row, value.choice),
+			own: Boolean(value.own),
+			long: Boolean(row.long),
+			choice: value.choice || null,
+		});
 	}
 	return out;
 }
@@ -57,7 +65,15 @@ export function offeredSpellEffects (idx, ruleset) {
 	for (const [key, row] of Object.entries(SPELL_EFFECTS)) {
 		const spell = idx.spells.get(key);
 		if (!spell || (!key.endsWith(`|${first}`) && idx.spells.get(`${nameOf(key)}|${first}`))) continue;
-		byName.set(nameOf(key), {key, name: spell.name, source: spell.source, concentration: needsConcentration(spell), changes: row.changes, choice: row.choice || null, long: Boolean(row.long)});
+		byName.set(nameOf(key), {
+			key,
+			name: spell.name,
+			source: spell.source,
+			concentration: needsConcentration(spell),
+			changes: row.changes,
+			choice: row.choice || null,
+			long: Boolean(row.long),
+		});
 	}
 	return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
 }

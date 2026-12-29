@@ -109,17 +109,23 @@ export function grantChoices (idx, ruleset, grant) {
 /**
  * The items that the character chose before as a tool proficiency, for the starting equipment of the same class or
  * background. The 2024 rules say "same as above", so the choice is `fixed`. In the 2014 rules it is only the first
- * proposal. `choices` and `type` ("class" or "background") are from `evaluate`. Returns {"lineId:optionIndex:grantIndex": {item, fixed}}.
+ * proposal. `choices` and `type` ("class" or "background") are from `evaluate`. Returns
+ * {"lineId:optionIndex:grantIndex": {item, fixed}}.
  */
 export function toolPicks (idx, ruleset, source, choices, type) {
-	const tools = new Map(choices.filter(c => c.labelKey === "choice.tool" && c.origin?.type === type && !c.id.includes(":mc:"))
-		.flatMap(c => (c.value || []).map(name => [name, c.options?.find(o => o.value === name)?.itemKey])));
+	const toolChoices = choices.filter(c => c.labelKey === "choice.tool" && c.origin?.type === type && !c.id.includes(":mc:"));
+	// name of the tool -> key of the item
+	const tools = new Map(toolChoices.flatMap(c => (c.value || []).map(name => [name, c.options?.find(o => o.value === name)?.itemKey])));
 	const out = {};
 	if (!tools.size) return out;
+	const toolName = key => lc(getAnyItem(idx, key)?.name);
 	for (const line of equipmentLines(source)) {
 		line.options.forEach((option, oi) => option.grants.forEach((grant, gi) => {
-			const own = grantChoices(idx, ruleset, grant).filter(key => tools.has(lc(getAnyItem(idx, key)?.name)));
-			if (own.length) out[`${line.id}:${oi}:${gi}`] = {item: own.find(key => key === tools.get(lc(getAnyItem(idx, key).name))) || own[0], fixed: ruleset === "2024" && new Set(own.map(key => lc(getAnyItem(idx, key).name))).size === 1};
+			const own = grantChoices(idx, ruleset, grant).filter(key => tools.has(toolName(key)));
+			if (!own.length) return;
+			const isOneTool = new Set(own.map(toolName)).size === 1;
+			const item = own.find(key => key === tools.get(toolName(key))) || own[0];
+			out[`${line.id}:${oi}:${gi}`] = {item, fixed: ruleset === "2024" && isOneTool};
 		}));
 	}
 	return out;
@@ -154,60 +160,54 @@ export function replaceStartingEquipment (char, idx, parts, options) {
 	return {char: {...next, startingGear: {ids: fresh.map(e => e.id), cp: walletCp(next.currency) - walletCp(base.currency)}}};
 }
 
+const SPECIAL_NAME_MAX = 80;
+/** A thing that the data has only as a text. A long text is cut for the name and stays complete in the description. */
+function specialItem (text) {
+	if (text.length <= SPECIAL_NAME_MAX) return {name: text, description: null};
+	return {name: `${text.slice(0, SPECIAL_NAME_MAX - 3).trim()}...`, description: text.slice(0, 1900)};
+}
+
+/** What a grant puts into the inventory: {ref} for an item of the data, {custom} for another thing, or null for nothing. */
+function grantedItem (idx, grant, pick) {
+	if (grant.special) return {custom: specialItem(grant.special)};
+	const ref = grant.equipmentTypes ? pick || null : grant.ref;
+	if (!ref) return null;
+	if (getAnyItem(idx, ref)) return {ref: lc(ref)};
+	// An item group: the chosen item, or the first one of the group.
+	const members = itemGroupChoices(idx, ref);
+	if (members?.length) return {ref: lc(members.includes(pick) ? pick : members[0])};
+	if (members) return {custom: {name: idx.itemGroups.get(lc(grant.ref)).name, description: null}};
+	// A reference from a text field that finds no item stays as an own item with a readable name.
+	return grant.text ? {custom: {name: itemRefName(idx, grant.ref), description: null}} : null;
+}
+
 /**
  * Apply chosen options to a character (returns a new character).
  * selection: {lines: {[lineId]: optionIndex}, picks: {"lineId:optionIndex:grantIndex": itemKey}}
  */
 export function applyStartingEquipment (char, idx, startingEquipment, selection, {autoEquip = true} = {}) {
-	const lines = equipmentLines(startingEquipment);
-	const next = {...char, inventory: [...(char.inventory || [])], currency: {cp: 0, sp: 0, ep: 0, gp: 0, pp: 0, ...(char.currency || {})}};
-	let goldCp = 0;
-	lines.forEach(line => {
+	const inventory = [...(char.inventory || [])];
+	const currency = {cp: 0, sp: 0, ep: 0, gp: 0, pp: 0, ...(char.currency || {})};
+	let coins = 0; // in copper pieces
+	for (const line of equipmentLines(startingEquipment)) {
 		const oi = line.options.length === 1 ? 0 : selection?.lines?.[line.id];
-		const opt = line.options[oi];
-		if (!opt) return;
-		opt.grants.forEach((g, gi) => {
-			if (g.gold) {
-				goldCp += g.gold;
+		(line.options[oi]?.grants || []).forEach((grant, gi) => {
+			if (grant.gold) {
+				coins += grant.gold;
 				return;
 			}
-			let ref = g.ref;
-			const pick = selection?.picks?.[`${line.id}:${oi}:${gi}`];
-			if (g.equipmentTypes) ref = pick || null;
-			if (g.special) {
-				const name = g.special.length > 80 ? `${g.special.slice(0, 77).trim()}...` : g.special;
-				next.inventory.push({id: newItemId(), custom: {name, description: g.special.length > 80 ? g.special.slice(0, 1900) : null}, qty: g.qty || 1, equipped: false, attuned: false});
-				return;
-			}
-			if (!ref) return;
-			let item = getAnyItem(idx, ref);
-			if (!item) {
-				// An item group: the chosen item, or the first one of the group.
-				const members = itemGroupChoices(idx, ref);
-				if (members?.length) {
-					ref = members.includes(pick) ? pick : members[0];
-					item = getAnyItem(idx, ref);
-				} else if (members) {
-					next.inventory.push({id: newItemId(), custom: {name: idx.itemGroups.get(lc(g.ref)).name, description: null}, qty: g.qty || 1, equipped: false, attuned: false});
-					return;
-				}
-			}
-			if (!item) {
-				// A reference from a text field that finds no item stays as an own item with a readable name.
-				if (g.text) next.inventory.push({id: newItemId(), custom: {name: itemRefName(idx, g.ref), description: null}, qty: g.qty || 1, equipped: false, attuned: false});
-				return;
-			}
-			next.inventory.push({id: newItemId(), ref: lc(ref), qty: g.qty || 1, equipped: false, attuned: false});
-			if (g.containsValue) goldCp += Number(g.containsValue) || 0;
+			const what = grantedItem(idx, grant, selection?.picks?.[`${line.id}:${oi}:${gi}`]);
+			if (!what) return;
+			inventory.push({id: newItemId(), ...what, qty: grant.qty || 1, equipped: false, attuned: false});
+			if (what.ref && grant.containsValue) coins += Number(grant.containsValue) || 0;
 		});
-	});
-	if (goldCp) {
-		next.currency.gp += Math.floor(goldCp / 100);
-		next.currency.sp += Math.floor((goldCp % 100) / 10);
-		next.currency.cp += goldCp % 10;
 	}
-	if (autoEquip) next.inventory = autoEquipItems(next.inventory, idx);
-	return next;
+	if (coins) {
+		currency.gp += Math.floor(coins / 100);
+		currency.sp += Math.floor((coins % 100) / 10);
+		currency.cp += coins % 10;
+	}
+	return {...char, inventory: autoEquip ? autoEquipItems(inventory, idx) : inventory, currency};
 }
 
 /** Equip the best armor, a shield (if any) and weapons, if nothing of that kind is equipped yet. */
