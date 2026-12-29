@@ -1,0 +1,159 @@
+// The builder step "Equipment": the starting equipment of class and background, and the shop.
+import {useEffect, useMemo, useRef, useState} from "react";
+import {useApp} from "../../lib/app.jsx";
+import {useT} from "../../i18n/index.js";
+import {sourceText} from "../../lib/source-text.js";
+import {equipmentLines, equipmentMissing, grantChoices, replaceStartingEquipment, toolPicks, itemRefName,
+	humanizeEquipmentType} from "@shared/engine/equipment.js";
+import {getAnyItem} from "@shared/engine/data-index.js";
+import {entKey} from "@shared/util.js";
+import {ShopPanel} from "./Shop.jsx";
+
+/**
+ * The options that show, as {grant, key}, where the player must name an item and did not. `own` has the tools that the
+ * player chose before (see `toolPicks`).
+ */
+function emptyPicks (idx, source, sel, own) {
+	return equipmentLines(source).flatMap(line => {
+		const oi = line.options.length === 1 ? 0 : (sel.lines[line.id] ?? 0);
+		return (line.options[oi]?.grants || []).map((grant, gi) => ({grant, key: `${line.id}:${oi}:${gi}`}));
+	}).filter(({grant, key}) => grant.equipmentTypes && !(sel.picks[key] ?? own[key]?.item) && grantChoices(idx, sel.ruleset, grant).length);
+}
+
+/** One thing that an option gives. Where the data allows several items, the player picks one. */
+function GrantRow ({grant: g, itemKey: k, sel, setSel, own, step, empty}) {
+	const t = useT();
+	const {idx} = useApp();
+	if (g.gold) return <li>{t("builder.goldOnly", {gp: g.gold / 100})}</li>;
+	if (g.special) return <li>{g.special}</li>;
+	const count = g.qty > 1 ? `${g.qty}× ` : "";
+	if (own[k]?.fixed) {
+		return <li>{count}{itemRefName(idx, own[k].item)} <span className="small muted">({t("builder.ownTool", {step: t(`builder.step.${step}`)})})</span></li>;
+	}
+	const choices = grantChoices(idx, sel.ruleset, g);
+	// Two books can have an item of the same name. Then the list says the book.
+	const names = choices.map(c => getAnyItem(idx, c)?.name || c);
+	const bookOf = n => sourceText(idx, getAnyItem(idx, choices[n]).source);
+	const labels = names.map((name, n) => (names.indexOf(name) === names.lastIndexOf(name) ? name : `${name} (${bookOf(n)})`));
+	const options = choices.map((c, n) => <option key={c} value={c}>{labels[n]}</option>);
+	const choose = e => setSel({...sel, picks: {...sel.picks, [k]: e.target.value}});
+	if (g.equipmentTypes) {
+		const type = g.equipmentTypes.map(x => t(`equip.type.${x}`, {fallback: humanizeEquipmentType(x)})).join(t("builder.orItem"));
+		const isOpen = empty.some(e => e.key === k);
+		return <li data-open={isOpen ? "true" : undefined}>
+			{count}
+			<select aria-label={type} value={sel.picks[k] ?? own[k]?.item ?? ""} onChange={choose}>
+				<option value="">{t("builder.pickItem")} ({type}){choices.length ? "" : ` – ${t("builder.noItemOfType")}`}</option>
+				{options}
+			</select>
+			{isOpen ? <> <span className="tag tag-open">{t("choice.openTag")}</span></> : null}
+		</li>;
+	}
+	if (choices.length) {
+		// An item group such as "Druidic Focus": pick the item (the first one by default).
+		return <li>
+			{count}{itemRefName(idx, g.ref)}:{" "}
+			<select aria-label={itemRefName(idx, g.ref)} value={sel.picks[k] || own[k]?.item || choices[0]} onChange={choose}>{options}</select>
+		</li>;
+	}
+	return <li>{count}{itemRefName(idx, g.ref)}</li>;
+}
+
+function EquipmentLines ({source, sel, setSel, label, own, step, empty}) {
+	const t = useT();
+	const lines = equipmentLines(source);
+	if (!lines.length) return null;
+	const chooseOption = (line, i) => setSel({...sel, lines: {...sel.lines, [line.id]: i}});
+	return <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("builder.equipmentFrom", {name: label})}</h3></div>
+		<div className="panel__body">{lines.map(line => {
+			const oi = line.options.length === 1 ? 0 : (sel.lines[line.id] ?? 0);
+			return <div key={line.id} className="mb">
+				{line.options.length > 1 ? <div className="chips mb">
+					{line.options.map((o, i) => <button key={i} type="button" className={`chip${oi === i ? " on" : ""}`} onClick={() => chooseOption(line, i)}>
+						{t("builder.option", {label: o.label || i + 1})}
+					</button>)}
+				</div> : null}
+				{line.options.map((o, i) => (oi === i ? <ul key={i} className="rd__list">
+					{o.grants.map((g, gi) => <GrantRow key={gi} grant={g} itemKey={`${line.id}:${i}:${gi}`} sel={sel} setSel={setSel} own={own} step={step}
+						empty={empty} />)}
+				</ul> : null))}
+			</div>;
+		})}</div>
+	</div>;
+}
+
+/** The picks and lines of one source for `replaceStartingEquipment`. */
+function withDefaults (source, sel, own) {
+	// The tools of the character stand in the fields already, so they count without a click.
+	const itemsOf = all => Object.fromEntries(Object.entries(own).filter(([, p]) => all || p.fixed).map(([k, p]) => [k, p.item]));
+	// Lines with several options use option A unless the player picked another one.
+	const lines = Object.fromEntries(equipmentLines(source).map(l => [l.id, sel.lines[l.id] ?? 0]));
+	return {picks: {...itemsOf(true), ...sel.picks, ...itemsOf(false)}, lines};
+}
+
+/** 2014 custom background: "the equipment package from any background". The list is empty for the others. */
+function packagesFor (chosenBg, idx, allowed) {
+	if (!chosenBg?._custom || chosenBg.startingEquipment) return [];
+	const found = [...idx.backgrounds.values()].filter(b => b.startingEquipment && !b._custom && allowed.includes(b));
+	return found.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function EquipmentStep ({ctx}) {
+	const t = useT();
+	const {idx, toast} = useApp();
+	const {char, update, result} = ctx;
+	const cls = idx.classes.get(char.levels?.[0]?.class);
+	const chosenBg = idx.backgrounds.get(char.background?.key);
+	const [pkgFrom, setPkgFrom] = useState("");
+	const packages = useMemo(() => packagesFor(chosenBg, idx, ctx.opts.backgrounds), [chosenBg, idx, ctx.opts]);
+	const bg = packages.length ? idx.backgrounds.get(pkgFrom) : chosenBg;
+	const [selCls, setSelCls] = useState({lines: {}, picks: {}, ruleset: char.ruleset});
+	const [selBg, setSelBg] = useState({lines: {}, picks: {}, ruleset: char.ruleset});
+	const ownCls = toolPicks(idx, char.ruleset, cls?.startingEquipment, result.choices, "class");
+	const ownBg = toolPicks(idx, char.ruleset, bg?.startingEquipment, result.choices, "background");
+	const missing = equipmentMissing(char, idx);
+	const emptyCls = missing ? emptyPicks(idx, cls?.startingEquipment, selCls, ownCls) : [];
+	const emptyBg = missing ? emptyPicks(idx, bg?.startingEquipment, selBg, ownBg) : [];
+	const add = () => {
+		const parts = [[cls, selCls, ownCls], [bg, selBg, ownBg]].filter(([source]) => source?.startingEquipment)
+			.map(([source, sel, own]) => [source.startingEquipment, withDefaults(source.startingEquipment, sel, own)]);
+		const out = replaceStartingEquipment(char, idx, parts);
+		if (out.error) return toast(t("builder.equipmentSpent"), "error");
+		update(out.char);
+		toast(t("builder.equipmentApplied"), "success");
+	};
+	// Until the equipment is there, the bar of the page has the button for it.
+	const latest = useRef(null);
+	latest.current = add;
+	const {onMark} = ctx;
+	const isOpen = emptyCls.length + emptyBg.length > 0;
+	useEffect(() => {
+		if (!missing) return undefined;
+		onMark({equipment: true, open: isOpen, select: () => latest.current()});
+		return () => onMark(null);
+	}, [onMark, missing, isOpen]);
+	return <>
+		<p className="small muted">{t("builder.inventoryHint")}</p>
+		{packages.length ? <div className="field" style={{maxWidth: 420}}>
+			<label htmlFor="eq-pkg">{t("choice.backgroundEquipment")}</label>
+			<select id="eq-pkg" value={pkgFrom} onChange={e => setPkgFrom(e.target.value)}>
+				<option value="">{"—"}</option>
+				{packages.map(b => <option key={entKey(b.name, b.source)} value={entKey(b.name, b.source)}>{b.name} ({sourceText(idx, b.source)})</option>)}
+			</select>
+		</div> : null}
+		{cls?.startingEquipment
+			? <EquipmentLines source={cls.startingEquipment} sel={selCls} setSel={setSelCls} label={cls.name} own={ownCls} step="class" empty={emptyCls} />
+			: null}
+		{bg?.startingEquipment
+			? <EquipmentLines source={bg.startingEquipment} sel={selBg} setSel={setSelBg} label={bg.name} own={ownBg} step="background" empty={emptyBg} />
+			: null}
+		{missing ? <p className="small"><span className="tag tag-open">{t("choice.openTag")}</span> {t("builder.equipmentNotAdded")}</p> : null}
+		<div className="row" data-open={missing ? "true" : "false"}>
+			{missing
+				? null
+				: <button type="button" className="btn" onClick={add}>{t(char.startingGear ? "builder.equipmentReplace" : "builder.applyEquipment")}</button>}
+			<span className="muted small" data-testid="equipment-count">{t("builder.itemCount", {n: (char.inventory || []).length})}</span>
+		</div>
+		{ctx.canShop ? <div className="mt"><ShopPanel char={char} update={update} policy={ctx.policy} /></div> : null}
+	</>;
+}
