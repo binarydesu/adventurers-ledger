@@ -47,14 +47,17 @@ export function UsersPage () {
 			<div className="panel__head"><h3 className="panel__title">{t("admin.registration")}</h3></div>
 			<form className="panel__body row" onSubmit={e => {
 				e.preventDefault();
-				act(() => put("/api/admin/settings", {registration: reg.registration, registrationCode: reg.registration === "code" ? reg.registrationCode : undefined, homebrewUploads: reg.homebrewUploads}), t("common.saved"));
+				const code = reg.registration === "code" ? reg.registrationCode : undefined;
+				const settings = {registration: reg.registration, registrationCode: code, homebrewUploads: reg.homebrewUploads};
+				act(() => put("/api/admin/settings", settings), t("common.saved"));
 			}}>
 				<label className="row small">{t("admin.registration")}
 					<select value={reg.registration} onChange={e => setReg({...reg, registration: e.target.value})}>
 						{["closed", "code", "open"].map(r => <option key={r} value={r}>{t(`admin.registration.${r}`)}</option>)}
 					</select>
 				</label>
-				{reg.registration === "code" ? <input type="text" placeholder={t("admin.registrationCode")} value={reg.registrationCode} onChange={e => setReg({...reg, registrationCode: e.target.value})} minLength={8} /> : null}
+				{reg.registration === "code" ? <input type="text" placeholder={t("admin.registrationCode")} value={reg.registrationCode}
+					onChange={e => setReg({...reg, registrationCode: e.target.value})} minLength={8} /> : null}
 				<label className="row small">{t("admin.homebrewUploads")}
 					<select value={reg.homebrewUploads} onChange={e => setReg({...reg, homebrewUploads: e.target.value})}>
 						{["admins", "users"].map(r => <option key={r} value={r}>{t(`admin.homebrewUploads.${r}`)}</option>)}
@@ -87,8 +90,13 @@ export function UsersPage () {
 					<td className="muted">{u.role}</td>
 					<td className="right">
 						{u.id !== session.user.id ? <>
-							<button className="btn btn-xs" onClick={() => act(() => patch(`/api/admin/users/${u.id}`, {role: u.role === "admin" ? "user" : "admin"}))}>{u.role === "admin" ? t("admin.makeUser") : t("admin.makeAdmin")}</button>{" "}
-							<button className="btn btn-xs" onClick={() => act(() => patch(`/api/admin/users/${u.id}`, {disabled: !u.disabled}))}>{u.disabled ? t("admin.enable") : t("admin.disable")}</button>{" "}
+							<button className="btn btn-xs"
+								onClick={() => act(() => patch(`/api/admin/users/${u.id}`, {role: u.role === "admin" ? "user" : "admin"}))}>
+								{u.role === "admin" ? t("admin.makeUser") : t("admin.makeAdmin")}
+							</button>{" "}
+							<button className="btn btn-xs" onClick={() => act(() => patch(`/api/admin/users/${u.id}`, {disabled: !u.disabled}))}>
+								{u.disabled ? t("admin.enable") : t("admin.disable")}
+							</button>{" "}
 							<button className="btn btn-xs" onClick={async () => {
 								const res = await act(() => patch(`/api/admin/users/${u.id}`, {resetPassword: true}));
 								if (res?.tempPassword) setTemp(current => ({...current, [u.username]: res.tempPassword}));

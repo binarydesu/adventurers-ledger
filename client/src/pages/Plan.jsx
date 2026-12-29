@@ -47,9 +47,12 @@ export function PlanPage ({id}) {
 		C.update(planClass(char, top + 1, classAt(top)));
 		setChosen(top + 1);
 	};
+	let saved = null;
+	if (C.unsaved) saved = <span className="small text-danger" role="status">{t("common.notSaved")}</span>;
+	else if (C.saving) saved = <span className="small muted">{t("common.saving")}</span>;
 	const head = <>
 		<div className="row wrap"><h2 className="section-title grow">{t("plan.title", {name: char.name || t("common.unnamed")})}</h2>
-			{C.unsaved ? <span className="small text-danger" role="status">{t("common.notSaved")}</span> : C.saving ? <span className="small muted">{t("common.saving")}</span> : null}
+			{saved}
 			<a className="btn btn-sm" href={`#/c/${id}/sheet`}>{t("builder.toSheet")}</a>
 		</div>
 		<SaveConflicts C={C} />
@@ -62,7 +65,8 @@ export function PlanPage ({id}) {
 	const cls = classAt(level);
 	const before = [...new Set(old.char.levels.map(l => l.class))];
 	const others = multiclass ? opts.classes.filter(c => !before.includes(classKey(c))).sort((a, b) => a.name.localeCompare(b.name)) : [];
-	const needed = before.includes(cls) ? [] : [cls, ...before].map(k => idx.classes.get(k)).filter(Boolean).map(c => ({name: c.name, requirement: multiclassRequirement(c)}));
+	const classesNeeded = before.includes(cls) ? [] : [cls, ...before].map(k => idx.classes.get(k)).filter(Boolean);
+	const needed = classesNeeded.map(c => ({name: c.name, requirement: multiclassRequirement(c)}));
 	const unmet = needed.filter(n => !meetsRequirement(n.requirement, old.result.sheet.scores));
 	const ids = broughtBy(old.result, now.result);
 	const changes = levelChanges(old.result, now.result);
@@ -76,11 +80,17 @@ export function PlanPage ({id}) {
 	return <div>
 		{head}
 		<div className="plan-levels" role="group" aria-label={t("plan.levels")}>
-			{Array.from({length: top - has}, (_, i) => has + 1 + i).map(n => <button key={n} type="button" className={`btn plan-level${n === level ? " btn-primary" : ""}`} aria-pressed={n === level} onClick={() => setChosen(n)}><b>{t("enc.level", {n})}</b><span className="small">{nameOf(classAt(n))}</span></button>)}
+			{Array.from({length: top - has}, (_, i) => has + 1 + i).map(n => <button key={n} type="button"
+				className={`btn plan-level${n === level ? " btn-primary" : ""}`} aria-pressed={n === level} onClick={() => setChosen(n)}>
+				<b>{t("enc.level", {n})}</b><span className="small">{nameOf(classAt(n))}</span>
+			</button>)}
 			{top < 20 ? <button type="button" className="btn plan-level plan-level--add" onClick={add}>+ {t("enc.level", {n: top + 1})}</button> : null}
 		</div>
-		<section className="panel" aria-label={t("enc.level", {n: level})}><div className="panel__head"><h3 className="panel__title">{t("enc.level", {n: level})}</h3><span className="grow" />
-			<button type="button" className="btn btn-xs" onClick={() => C.update(planClass(char, level, null))}>{t(level === top ? "plan.remove" : "plan.removeAll", {n: level})}</button></div>
+		<section className="panel" aria-label={t("enc.level", {n: level})}><div className="panel__head">
+			<h3 className="panel__title">{t("enc.level", {n: level})}</h3><span className="grow" />
+			<button type="button" className="btn btn-xs" onClick={() => C.update(planClass(char, level, null))}>
+				{t(level === top ? "plan.remove" : "plan.removeAll", {n: level})}
+			</button></div>
 			<div className="panel__body">
 				<label className="row wrap mb">{t("levelup.class")}
 					<select value={cls} onChange={e => C.update(planClass(char, level, e.target.value))}>
@@ -92,12 +102,20 @@ export function PlanPage ({id}) {
 						})}</optgroup> : null}
 					</select>
 				</label>
-				{unmet.map(n => <div key={n.name} className="alert alert-warning">{t("warn.multiclassPrereq", {cls: n.name})} ({requirementText(n.requirement)})</div>)}
-				{changes.length ? <div className="mb"><b>{t("levelup.changes")}</b><ul className="level-changes">{changes.map((c, i) => <li key={i}>{changeText(t, c)}</li>)}</ul></div> : null}
-				{gained.map((f, i) => <details key={i} className="feature"><summary><span className="name">{f.name}</span></summary><div className="body"><Entries entries={f.entries} ctx={{label: f.name}} /></div></details>)}
+				{unmet.map(n => <div key={n.name} className="alert alert-warning">
+					{t("warn.multiclassPrereq", {cls: n.name})} ({requirementText(n.requirement)})
+				</div>)}
+				{changes.length ? <div className="mb">
+					<b>{t("levelup.changes")}</b><ul className="level-changes">{changes.map((c, i) => <li key={i}>{changeText(t, c)}</li>)}</ul>
+				</div> : null}
+				{gained.map((f, i) => <details key={i} className="feature">
+					<summary><span className="name">{f.name}</span></summary>
+					<div className="body"><Entries entries={f.entries} ctx={{label: f.name}} /></div>
+				</details>)}
 			</div>
 		</section>
 		<h3 className="section-title">{t("builder.decisions")}</h3>
-		<ChoiceList key={level} result={now.result} char={now.char} onChange={change} filter={c => ids.has(c.id)} poolFilter={p => ids.has(p.id)} sourcePolicy={C.policy} emptyText={t("plan.noDecisions")} />
+		<ChoiceList key={level} result={now.result} char={now.char} onChange={change} filter={c => ids.has(c.id)} poolFilter={p => ids.has(p.id)}
+			sourcePolicy={C.policy} emptyText={t("plan.noDecisions")} />
 	</div>;
 }

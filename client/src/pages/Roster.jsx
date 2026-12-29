@@ -28,7 +28,8 @@ export function importReportMessage (t, report) {
 	if (!report) return null;
 	const parts = [t("roster.importFoundry")];
 	if (report.unmatched.length) {
-		const names = report.unmatched.slice(0, 5).map(u => `${u.name} (${t(`roster.importFoundryKind.${u.kind}`)})`).join(", ") + (report.unmatched.length > 5 ? ", ..." : "");
+		const listed = report.unmatched.slice(0, 5).map(u => `${u.name} (${t(`roster.importFoundryKind.${u.kind}`)})`).join(", ");
+		const names = listed + (report.unmatched.length > 5 ? ", ..." : "");
 		parts.push(t("roster.importFoundryUnmatched", {n: report.unmatched.length, names}));
 	}
 	if (report.pending) parts.push(t("roster.importFoundryOpen", {n: report.pending}));
@@ -107,14 +108,26 @@ export function RosterPage () {
 	});
 
 	if (!list) return <PageWait error={error} retry={load} />;
+	// What is due: a folder that no longer takes the copies, or a save of the characters of this browser.
+	let due = null;
+	if (STATIC && !DEMO && folder?.trouble) {
+		const fix = folder.trouble === "permission" ? () => attempt(resumeFolder) : showBackup;
+		due = <button type="button" className="btn btn-sm btn-link roster-title__due" onClick={fix}>{t(`keep.title.${folder.trouble}`)}</button>;
+	} else if (STATIC && !DEMO && list.length && saveIsDue(savedAt)) {
+		due = <button type="button" className="btn btn-sm btn-link roster-title__due" onClick={showBackup}>
+			{savedAt ? t("source.savedAt", {day: savedAt}) : t("local.due")}
+		</button>;
+	}
 	return <div>
 		<div className="section-title roster-title"><span className="grow">{t("roster.title")}</span>
 			{/* The part below the characters can be out of view, so a short text leads to it while a file is due. */}
-			{STATIC && !DEMO && folder?.trouble ? <button type="button" className="btn btn-sm btn-link roster-title__due" onClick={folder.trouble === "permission" ? () => attempt(resumeFolder) : showBackup}>{t(`keep.title.${folder.trouble}`)}</button>
-				: STATIC && !DEMO && list.length && saveIsDue(savedAt) ? <button type="button" className="btn btn-sm btn-link roster-title__due" onClick={showBackup}>{savedAt ? t("source.savedAt", {day: savedAt}) : t("local.due")}</button> : null}
+			{due}
+
 			<button className="btn btn-primary" onClick={() => navigate("/new")}><Icon name="plus" size={16} /> {t("roster.new")}</button>
 			{/* The static edition has one button for every file, below the characters. */}
-			{STATIC ? null : <button className="btn" title={t("roster.importJsonTip")} onClick={() => fileRef.current?.click()}><Icon name="upload" size={16} /> {t("roster.importJson")}</button>}
+			{STATIC ? null : <button className="btn" title={t("roster.importJsonTip")} onClick={() => fileRef.current?.click()}>
+				<Icon name="upload" size={16} /> {t("roster.importJson")}
+			</button>}
 			<input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={async e => {
 				const f = e.target.files?.[0];
 				e.target.value = "";
@@ -130,20 +143,29 @@ export function RosterPage () {
 			return <div className="card card--link" key={c.id}>
 				<CharPortrait id={c.id} char={c} />
 				<div className="card__body">
-					<a className="card__name card__link" href={`#/c/${c.id}/sheet`} title={t("roster.openSheet", {name: c.name || t("common.unnamed")})}>{c.name || t("common.unnamed")}</a>
+					<a className="card__name card__link" href={`#/c/${c.id}/sheet`} title={t("roster.openSheet", {name: c.name || t("common.unnamed")})}>
+						{c.name || t("common.unnamed")}
+					</a>
 					<div className="card__sub">{[s.species, s.classes].filter(Boolean).join(" · ") || "—"}</div>
 					<div className="row small" style={{marginTop: 3}}>
 						<span className="pill">{c.ruleset}</span>
-						{s.pending ? <span className="pill pill--warn">{t("roster.pending", {n: s.pending})}</span> : <span className="pill pill--ok">{t("roster.ready")}</span>}
+						{s.pending
+							? <span className="pill pill--warn">{t("roster.pending", {n: s.pending})}</span>
+							: <span className="pill pill--ok">{t("roster.ready")}</span>}
 						{c.partyId ? <span className="pill">{t("roster.inParty")}</span> : null}
 					</div>
 					<div className="card__actions">
 						<button type="button" className="btn btn-sm btn-primary" onClick={() => navigate(`/c/${c.id}/sheet`)}>{t("roster.sheet")}</button>
 						<button type="button" className="btn btn-sm" onClick={() => navigate(`/c/${c.id}/build`)}>{t("roster.build")}</button>
 						<button type="button" className="btn btn-sm" onClick={() => setAssign(c)}>{t("roster.party")}</button>
-						{levelReady(c) ? <button type="button" className="btn btn-sm btn-glow" title={t("roster.levelUpNow")} onClick={() => navigate(`/c/${c.id}/levelup`)}>{t("roster.levelUp")}</button> : null}
+						{levelReady(c) ? <button type="button" className="btn btn-sm btn-glow" title={t("roster.levelUpNow")}
+							onClick={() => navigate(`/c/${c.id}/levelup`)}>
+							{t("roster.levelUp")}
+						</button> : null}
 						<MoreMenu name={t("roster.more", {name: c.name || t("common.unnamed")})}>
-							{levelReady(c) ? null : <button type="button" onClick={() => navigate(`/c/${c.id}/levelup`)}><Icon name="levelup" />{t("roster.levelUp")}</button>}
+							{levelReady(c) ? null : <button type="button" onClick={() => navigate(`/c/${c.id}/levelup`)}>
+								<Icon name="levelup" />{t("roster.levelUp")}
+							</button>}
 							<button type="button" onClick={() => navigate(`/c/${c.id}/print`)}><Icon name="print" />{t("roster.print")}</button>
 							<button type="button" onClick={() => clone(c)}><Icon name="clone" />{t("roster.clone")}</button>
 							<button type="button" onClick={() => saveFile(c)}><Icon name="download" />{t("roster.exportJson")}</button>
