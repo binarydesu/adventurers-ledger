@@ -100,7 +100,7 @@ console.log(result.choices.filter(c => c.missing).map(c => c.id));
 
 ### A new field of a character
 
-1. Add the default to `newCharacter` or `newState` in `shared/character.js`, and the check to `validateCharacter` or `validateState`. An old document without the field must still load.
+1. Add the default to `newCharacter` and the check to `validateCharacter` in `shared/character.js`. For the play state, these are `newState` and `validateState` in `shared/character-state.js`. An old document without the field must still load.
 2. Add the name to a list in `shared/character-fields.js`. Without this step, the app never saves the field. The comments there explain the four kinds of lists.
 3. If only the owner may see it, add it to `PRIVATE` in the same file.
 4. Add the text `conflict.field.<name>` to `client/src/i18n/en.js`.
