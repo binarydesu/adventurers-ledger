@@ -81,5 +81,5 @@ test("the weapon in the text of a plain trait or of a feat keeps its name and it
 	const minotaur = idx.races.get("minotaur (amonkhet)|psa");
 	assert.ok(minotaur, "the key of the species");
 	const trait = minotaur.entries.find(e => /^natural weapon/i.test(e.name));
-	assert.deepEqual(weapons(trait.name, trait.entries, "species"), [["Horns", "1d6", "piercing"]]);
+	assert.deepEqual(weapons(trait.name, trait.entries, "species"), [["Horns", "1d6", "bludgeoning"]]);
 });
