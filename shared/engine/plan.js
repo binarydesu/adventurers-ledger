@@ -20,7 +20,10 @@ export const plannedLevel = char => Math.max(char.levels.length, planOf(char).le
 export const hasPlan = char => plannedLevel(char) > char.levels.length;
 
 /** The character with an own list of answers in `own` and the plan behind it. Each store can have names of any kind. */
-const behind = (own, planned) => Object.fromEntries([...Object.entries(planned || {}), ...Object.entries(own || {}).filter(([, v]) => !isEmpty(v))]);
+function behind (own, planned) {
+	const answered = Object.entries(own || {}).filter(([, v]) => !isEmpty(v));
+	return Object.fromEntries([...Object.entries(planned || {}), ...answered]);
+}
 
 /**
  * The list of a pool: what the character has, then the planned entries up to `limit`. `own` has only the entries that
@@ -33,21 +36,26 @@ function filled (own, planned, limit) {
 }
 
 /**
+ * The Answers of the character that come before the plan. `now` is the evaluation of the character of today: an Answer
+ * that it does not list comes from a level that the character lost, so the plan is more important there.
+ */
+function currentAnswers (char, store, now, plan) {
+	const listed = new Set(now.choices.map(keyOf));
+	return Object.fromEntries(Object.entries(char[store] || {}).filter(([id]) => listed.has(id) || !Object.hasOwn(plan[store], id)));
+}
+
+/**
  * The character at a planned level, without the plan itself. Returns {char, result, own}: `own` has, for each list, the
- * entries that the character itself has. `now` is the evaluation of the
- * character of today: an answer that it does not list comes from a level that the character lost, so the plan is
- * more important there.
+ * entries that the character itself has. `now` is the evaluation of the character of today.
  */
 export function atLevel (char, idx, level, now, opts) {
 	const {plan: _plan, ...own} = char;
 	const plan = planOf(char);
-	const listed = new Set(now.choices.map(c => keyOf(c)));
-	const current = store => Object.fromEntries(Object.entries(own[store] || {}).filter(([id]) => listed.has(id) || !Object.hasOwn(plan[store], id)));
 	const next = {
 		...own,
 		levels: [...own.levels, ...plan.levels.slice(own.levels.length)].slice(0, level).map((l, i) => (own.levels[i] ? l : {...l, hp: null})),
-		subclasses: behind(current("subclasses"), plan.subclasses),
-		choices: behind(current("choices"), plan.choices),
+		subclasses: behind(currentAnswers(own, "subclasses", now, plan), plan.subclasses),
+		choices: behind(currentAnswers(own, "choices", now, plan), plan.choices),
 	};
 	let result = run(next, idx, opts);
 	const mine = new Map(result.pools.map(p => [p.id, p.value]));
@@ -70,12 +78,13 @@ export function broughtBy (before, after) {
 	return new Set(decisions(after).filter(d => !asked.has(d.id) || asksFor(d) > asked.get(d.id)).map(d => d.id));
 }
 
-const clean = plan => (plan.levels.length || Object.keys(plan.choices).length || Object.keys(plan.subclasses).length || Object.keys(plan.pools).length ? plan : undefined);
-const withPlan = (char, plan) => {
+const hasContent = plan => plan.levels.length > 0 || ["choices", "subclasses", "pools"].some(store => Object.keys(plan[store]).length > 0);
+
+/** The character with this plan. An empty plan leaves no field. */
+function withPlan (char, plan) {
 	const {plan: _plan, ...own} = char;
-	const next = clean(plan);
-	return next ? {...own, plan: next} : own;
-};
+	return hasContent(plan) ? {...own, plan} : own;
+}
 
 /** Plan the class of a level. The levels between get the same class. `null` removes this level and all after it. */
 export function planClass (char, level, classKey) {
@@ -86,8 +95,42 @@ export function planClass (char, level, classKey) {
 		return withPlan(char, levels.length > char.levels.length ? {...plan, levels} : EMPTY);
 	}
 	const last = char.levels.at(-1)?.class || classKey;
-	const levels = Array.from({length: Math.max(plan.levels.length, level)}, (_, i) => ({class: (i === level - 1 ? classKey : (char.levels[i] || plan.levels[i])?.class) || last, hp: null}));
+	const classAt = i => (i === level - 1 ? classKey : (char.levels[i] || plan.levels[i])?.class);
+	const levels = Array.from({length: Math.max(plan.levels.length, level)}, (_, i) => ({class: classAt(i) || last, hp: null}));
 	return withPlan(char, {...plan, levels});
+}
+
+const isEqual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/** The planned Answers of a store with what the player changed. An answer that the player removed leaves the plan. */
+function plannedStore (planned, before, after) {
+	const next = new Map(Object.entries(planned));
+	for (const id of new Set([...Object.keys(before), ...Object.keys(after)])) {
+		if (isEqual(before[id], after[id])) continue;
+		if (isEmpty(after[id])) next.delete(id);
+		else next.set(id, after[id]);
+	}
+	return Object.fromEntries(next);
+}
+
+/**
+ * The planned list of a Pool with what the player chose (`after`). Each entry of the plan has the place of the level that
+ * gives it, and null is an empty place. `own` is what the character has. The Pool of the shown level ends at `limit`. The
+ * places behind it belong to later levels.
+ */
+function plannedPlaces (planned, {own, after, limit}) {
+	const places = Array.from({length: Math.max(limit, planned.length)}, (_, i) => planned[i] ?? null);
+	for (let i = own.length; i < limit; i++) if (places[i] && !after.includes(places[i])) places[i] = null;
+	const isFree = (key, i) => i >= own.length && i < limit && (!key || own.includes(key));
+	for (const key of after) {
+		if (own.includes(key) || places.slice(own.length, limit).includes(key)) continue;
+		const later = places.indexOf(key);
+		if (later >= limit) places[later] = null;
+		const at = places.findIndex(isFree);
+		if (at >= 0) places[at] = key;
+	}
+	while (places.length && !places.at(-1)) places.pop();
+	return places;
 }
 
 /**
@@ -97,40 +140,26 @@ export function planClass (char, level, classKey) {
 export function planAnswers (char, shown, changed) {
 	const plan = structuredClone(planOf(char));
 	for (const store of ["choices", "subclasses"]) {
-		const next = new Map(Object.entries(plan[store]));
-		const [before, after] = [shown.char[store] || {}, changed[store] || {}];
-		for (const id of new Set([...Object.keys(before), ...Object.keys(after)])) {
-			if (JSON.stringify(before[id]) === JSON.stringify(after[id])) continue;
-			if (isEmpty(after[id])) next.delete(id);
-			else next.set(id, after[id]);
-		}
-		plan[store] = Object.fromEntries(next);
+		plan[store] = plannedStore(plan[store], shown.char[store] || {}, changed[store] || {});
 	}
 	const pools = new Map(Object.entries(plan.pools));
-	for (const p of shown.result.pools) {
-		const own = shown.own(p.id);
-		const [before, after] = [shown.char.pools?.[p.id] || [], changed.pools?.[p.id] || []];
-		if (JSON.stringify(before) === JSON.stringify(after)) continue;
-		const places = Array.from({length: Math.max(p.limit, pools.get(p.id)?.length || 0)}, (_, i) => pools.get(p.id)?.[i] ?? null);
-		const free = i => i >= own.length && i < p.limit && (!places[i] || own.includes(places[i]));
-		for (let i = own.length; i < p.limit; i++) if (places[i] && !after.includes(places[i])) places[i] = null;
-		for (const key of after) {
-			if (own.includes(key) || places.slice(own.length, p.limit).includes(key)) continue;
-			const later = places.indexOf(key);
-			if (later >= p.limit) places[later] = null;
-			const at = places.findIndex((_, i) => free(i));
-			if (at >= 0) places[at] = key;
-		}
-		while (places.length && !places.at(-1)) places.pop();
-		if (places.some((key, i) => key && i >= own.length)) pools.set(p.id, places);
-		else pools.delete(p.id);
+	for (const {id, limit} of shown.result.pools) {
+		const after = changed.pools?.[id] || [];
+		if (isEqual(shown.char.pools?.[id] || [], after)) continue;
+		const own = shown.own(id);
+		const places = plannedPlaces(pools.get(id) || [], {own, after, limit});
+		if (places.some((key, i) => key && i >= own.length)) pools.set(id, places);
+		else pools.delete(id);
 	}
 	plan.pools = Object.fromEntries(pools);
 	return withPlan(char, plan);
 }
 
-/** Whether the plan has something for a decision that is still open. */
-const plannedFor = (plan, d) => (d.limit === undefined ? plan[storedIn(d)][keyOf(d)] : (plan.pools[d.id] || []).slice(d.value.length, d.limit).filter(Boolean));
+/** What the plan has for a decision that is still open: the Answer of a Choice, or the entries for the free places of a Pool. */
+function plannedFor (plan, d) {
+	if (d.limit === undefined) return plan[storedIn(d)][keyOf(d)];
+	return (plan.pools[d.id] || []).slice(d.value.length, d.limit).filter(Boolean);
+}
 
 /**
  * Give a character that just gained a level the planned answers. `before` is the evaluation of the old level.
@@ -140,9 +169,7 @@ const plannedFor = (plan, d) => (d.limit === undefined ? plan[storedIn(d)][keyOf
 export function takePlan (charIn, idx, before, opts) {
 	const plan = planOf(charIn);
 	let char = structuredClone(charIn);
-	// An answer from a level that the character lost gives way to the plan.
-	const listed = new Set(before.choices.map(keyOf));
-	for (const store of ["choices", "subclasses"]) char[store] = Object.fromEntries(Object.entries(char[store] || {}).filter(([id]) => listed.has(id) || !Object.hasOwn(plan[store], id)));
+	for (const store of ["choices", "subclasses"]) char[store] = currentAnswers(char, store, before, plan);
 	let result = run(char, idx, opts);
 	const [taken, lost] = [new Map(), new Map()];
 	// An answer can open the next decision, for example a feat with a choice of its own.

@@ -50,7 +50,10 @@ export function levelSwaps (before, after, classKey) {
 		// Only what the character had before this level can go. A choice of the new level is still open. Of an option that the
 		// character has more than once, the last pick can go.
 		const mine = old.filter(v => value.includes(v) && !value.includes(furtherPick(v)));
-		if (mine.length && options.length) out.push({id: d.id, choice, labelKey: d.labelKey, params: d.params, value: mine.map(v => ({value: v, label: d.options.find(o => o.value === v)?.label || v})), options});
+		if (!mine.length || !options.length) return;
+		const {id, labelKey, params} = d;
+		const labelOf = v => d.options.find(o => o.value === v)?.label || v;
+		out.push({id, choice, labelKey, params, value: mine.map(v => ({value: v, label: labelOf(v)})), options});
 	};
 	for (const rule of rules) {
 		for (const pool of after.pools) {

@@ -104,10 +104,12 @@ const TRAIT_OPTIONS = new RegExp(`^at ${NTH}, .*\\bchoose one of (the options yo
 export function traitOptions (trait) {
 	const out = [];
 	const entries = Array.isArray(trait?.entries) ? trait.entries : [];
+	const textsOf = option => (Array.isArray(option.entries) ? option.entries : [option.entry].filter(x => typeof x === "string"));
 	entries.forEach((e, i) => {
 		const m = typeof e === "string" ? TRAIT_OPTIONS.exec(stripTags(e)) : null;
-		const items = m && entries[i + 1]?.type === "list" && Array.isArray(entries[i + 1].items) ? entries[i + 1].items : [];
-		const own = items.filter(o => typeof o?.name === "string" && o.name).map(o => ({name: o.name, entries: Array.isArray(o.entries) ? o.entries : [o.entry].filter(x => typeof x === "string")}));
+		const list = entries[i + 1];
+		const items = m && list?.type === "list" && Array.isArray(list.items) ? list.items : [];
+		const own = items.filter(o => typeof o?.name === "string" && o.name).map(o => ({name: o.name, entries: textsOf(o)}));
 		if (own.length > 1 && own.length === items.length) out.push({level: Number(m[1]), options: [...own, ...(m[2] ? out.flatMap(l => l.options) : [])]});
 	});
 	return out;
@@ -123,10 +125,15 @@ const TRAIT_COUNT = /\b(?:any|choose|select|pick)\s+(\w+)\s+(?:\w+\s+)?traits\b/
 export function speciesTraits (race, idx) {
 	if (race.optionalfeatureProgression) return null;
 	const text = JSON.stringify(race.entries || []);
-	const keys = [...text.matchAll(/\{@optfeature ([^|}]+)\|([^|}]+)/g)].map(m => `${lc(m[1])}|${lc(m[2])}`).filter(k => idx.optionalfeatures.has(k));
+	const links = [...text.matchAll(/\{@optfeature ([^|}]+)\|([^|}]+)/g)];
+	const keys = links.map(([, name, source]) => `${lc(name)}|${lc(source)}`).filter(k => idx.optionalfeatures.has(k));
 	const filter = /\{@filter [^}]*\|optionalfeatures\|([^}]*)\}/.exec(text)?.[1];
 	let types = (/feature type=([^|]+)/i.exec(filter || "")?.[1] || "").split(";").map(x => lc(x.trim())).filter(Boolean);
-	if (!types.length && keys.length) types = keys.map(k => (idx.optionalfeatures.get(k).featureType || []).map(lc)).reduce((a, b) => a.filter(x => b.includes(x)));
+	if (!types.length && keys.length) {
+		// Without a filter link, the types that all named traits have in common count.
+		const typesOf = k => (idx.optionalfeatures.get(k).featureType || []).map(lc);
+		types = keys.map(typesOf).reduce((a, b) => a.filter(x => b.includes(x)));
+	}
 	const count = numberOf(TRAIT_COUNT.exec(stripTags(text))?.[1]) || keys.length;
 	if (!types.length || count < 2) return null;
 	const seen = new Map();

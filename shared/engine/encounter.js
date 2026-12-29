@@ -114,6 +114,18 @@ export function suggestionPool (entries, {ruleset, yearOf, xpOf}) {
 	return [...best.values()].sort((a, b) => a.xp - b.xp);
 }
 
+/** Two groups that share the experience points almost equally, or one group of all. */
+function squadGroups (size, rand) {
+	if (size > 2 && rand(2) === 1) return [{count: Math.ceil(size / 2), share: 0.55}, {count: Math.floor(size / 2), share: 0.45}];
+	return [{count: Math.max(2, size), share: 1}];
+}
+
+/** Whether two monsters fit together: they share a type or a place. */
+function fitTogether (a, b) {
+	const places = (a.places || []).filter(p => p !== "any");
+	return typesOf(b).some(type => typesOf(a).includes(type)) || places.some(p => (b.places || []).includes(p));
+}
+
 /** The groups of a shape: a number of monsters and their share of the experience points. */
 function groupsOf (shape, size, rand) {
 	const between = (a, b) => a + rand(Math.max(1, b - a + 1)) - 1;
@@ -121,7 +133,7 @@ function groupsOf (shape, size, rand) {
 		case "boss": return [{count: 1, share: 1}];
 		case "minions": return [{count: 1, share: 0.6}, {count: between(size, size + 2), share: 0.4}];
 		case "pair": return [{count: 1, share: 0.55}, {count: 1, share: 0.45}];
-		case "squad": return size > 2 && rand(2) === 1 ? [{count: Math.ceil(size / 2), share: 0.55}, {count: Math.floor(size / 2), share: 0.45}] : [{count: Math.max(2, size), share: 1}];
+		case "squad": return squadGroups(size, rand);
 		default: return [{count: 1, share: 0.25}, {count: between(size * 2 - 1, size * 2 + 2), share: 0.75}];
 	}
 }
@@ -160,7 +172,7 @@ export function suggestEncounters ({pool, levels, tables, ruleset, difficulty, s
 		const monsters = [];
 		for (const g of groups) {
 			const lead = monsters[0];
-			const others = lead ? fits.filter(m => m.k !== lead.k && (typesOf(m).some(x => typesOf(lead).includes(x)) || (lead.places || []).some(p => p !== "any" && (m.places || []).includes(p)))) : fits;
+			const others = lead ? fits.filter(m => m.k !== lead.k && fitTogether(lead, m)) : fits;
 			const found = near(others, (span.aim * g.share) / factor / g.count);
 			if (!found) break;
 			monsters.push({...found, count: g.count});

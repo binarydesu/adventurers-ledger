@@ -79,15 +79,18 @@ const MOTIVATIONS = [
 	"wants their name to be remembered", "follows a dream they cannot explain",
 ];
 
+/** A word in the head of a table -> the field for its rows. */
+const CHARACTERISTICS = [["personality", "personality"], ["ideal", "ideals"], ["bond", "bonds"], ["flaw", "flaws"]];
+
+/** The "Suggested Characteristics" tables of a 2014 background: {personality, ideals, bonds, flaws}. */
 function bgCharacteristics (bg) {
-	// 2014 backgrounds carry "Suggested Characteristics" tables (personality traits, ideals, bonds, flaws).
 	const out = {};
 	const walk = node => {
 		if (Array.isArray(node)) return node.forEach(walk);
 		if (!node || typeof node !== "object") return;
 		if (node.type === "table" && Array.isArray(node.colLabels) && Array.isArray(node.rows)) {
 			const label = lc(stripTags(node.colLabels[node.colLabels.length - 1]));
-			const key = label.includes("personality") ? "personality" : label.includes("ideal") ? "ideals" : label.includes("bond") ? "bonds" : label.includes("flaw") ? "flaws" : null;
+			const [, key] = CHARACTERISTICS.find(([word]) => label.includes(word)) || [];
 			if (key) out[key] = node.rows.map(r => stripTags(String(Array.isArray(r) ? r[r.length - 1] : "")).trim()).filter(Boolean);
 		}
 		if (node.entries) walk(node.entries);

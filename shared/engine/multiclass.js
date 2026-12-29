@@ -5,7 +5,14 @@ const ABILITIES = ["str", "dex", "con", "int", "wis", "cha"];
 const PRIMARY_MINIMUM = 13;
 
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
-const wanted = (obj, valueOf) => (isObj(obj) ? Object.keys(obj).filter(k => ABILITIES.includes(k) && Number(valueOf(obj[k])) > 0).map(k => [k, Number(valueOf(obj[k]))]) : []);
+const listOf = v => (Array.isArray(v) ? v : []);
+
+/** The abilities of an object with the score that each needs: [[ability, score]]. `scoreOf` reads a value of the object. */
+function wanted (obj, scoreOf) {
+	if (!isObj(obj)) return [];
+	const pairs = Object.keys(obj).filter(k => ABILITIES.includes(k)).map(k => [k, Number(scoreOf(obj[k]))]);
+	return pairs.filter(([, score]) => score > 0);
+}
 
 /**
  * The requirement of a class as {all: [[ability, score]], any: [[[ability, score]]]}, or null for none.
@@ -19,10 +26,11 @@ export function multiclassRequirement (cls) {
 	const req = cls?.multiclassing?.requirements;
 	if (isObj(req)) {
 		const all = wanted(req, v => v);
-		const any = (Array.isArray(req.or) ? req.or : []).flatMap(group => wanted(group, v => v).map(pair => [pair]));
+		const any = listOf(req.or).flatMap(group => wanted(group, v => v).map(pair => [pair]));
 		return all.length || any.length ? {all, any} : null;
 	}
-	const choices = (Array.isArray(cls?.primaryAbility) ? cls.primaryAbility : []).map(choice => wanted(choice, v => (v === true ? PRIMARY_MINIMUM : 0))).filter(pairs => pairs.length);
+	const primary = choice => wanted(choice, v => (v === true ? PRIMARY_MINIMUM : 0));
+	const choices = listOf(cls?.primaryAbility).map(primary).filter(pairs => pairs.length);
 	if (!choices.length) return null;
 	return choices.length === 1 ? {all: choices[0], any: []} : {all: [], any: choices};
 }

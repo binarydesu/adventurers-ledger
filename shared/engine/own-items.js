@@ -1,5 +1,5 @@
-// Own items, which no source has, with rules of their own if they do something (item-rules.js), and own changes to items of the data: a name, a note and a weight. The rule
-// values of an item of the data stay as the data has them.
+// Own items, which no source has, with rules of their own if they do something (item-rules.js), and own changes to items
+// of the data: a name, a note and a weight. The rule values of an item of the data stay as the data has them.
 
 export const ITEM_NAME_MAX = 80;
 /** The lengths that shared/character.js accepts: the description of an own item, and the note at another item. */
@@ -25,13 +25,18 @@ export function parseWeightText (text) {
 	return value === null ? null : {value};
 }
 
+/** A trimmed text up to a length, or null for an empty one. */
+const textOf = (text, max) => text.trim().slice(0, max) || null;
+
 /** A new own item. */
 export function ownEntry ({name, text = "", weight = null, qty = 1, bag = false, rules = null}, id) {
-	return {
-		id, qty, equipped: false, attuned: false, notes: null,
-		custom: {name: name.trim().slice(0, ITEM_NAME_MAX), description: text.trim() ? text.trim().slice(0, ITEM_DESCRIPTION_MAX) : null, weight: weight ?? 0, ...(rules ? {rules} : {})},
-		...(bag ? {bag: true} : {}),
+	const custom = {
+		name: name.trim().slice(0, ITEM_NAME_MAX),
+		description: textOf(text, ITEM_DESCRIPTION_MAX),
+		weight: weight ?? 0,
+		...(rules ? {rules} : {}),
 	};
+	return {id, qty, equipped: false, attuned: false, notes: null, custom, ...(bag ? {bag: true} : {})};
 }
 
 /**
@@ -41,13 +46,21 @@ export function ownEntry ({name, text = "", weight = null, qty = 1, bag = false,
  */
 export function editEntry (entry, {name, text, weight, rules = entry.custom?.rules}) {
 	const label = String(name ?? "").trim().slice(0, ITEM_NAME_MAX);
-	const words = String(text ?? "").trim();
+	const words = String(text ?? "");
 	if (entry.custom) {
-		const {rules: _, ...custom} = entry.custom;
-		return {...entry, custom: {...custom, name: label || entry.custom.name, description: words ? words.slice(0, ITEM_DESCRIPTION_MAX) : null, weight: weight ?? 0, ...(rules ? {rules} : {})}};
+		const {rules: _, ...rest} = entry.custom;
+		const custom = {
+			...rest,
+			name: label || entry.custom.name,
+			description: textOf(words, ITEM_DESCRIPTION_MAX),
+			weight: weight ?? 0,
+			...(rules ? {rules} : {}),
+		};
+		return {...entry, custom};
 	}
 	const {name: oldName, weight: oldWeight, ...rest} = entry;
-	return {...rest, notes: words ? words.slice(0, ITEM_NOTE_MAX) : null, ...(label ? {name: label} : {}), ...(weight === null || weight === undefined ? {} : {weight})};
+	const own = {...(label ? {name: label} : {}), ...(weight == null ? {} : {weight})};
+	return {...rest, notes: textOf(words, ITEM_NOTE_MAX), ...own};
 }
 
 /** Whether an entry has a name or a weight of its own, so that no other item can join it. */

@@ -25,7 +25,9 @@ export function effectTone (changes) {
 
 /** The numbers that the active effects add to a target. */
 export function effectValues (effects, target) {
-	return effects.flatMap(e => (Array.isArray(e.changes) ? e.changes : [])).filter(c => c?.target === target && Number.isInteger(c.value)).map(c => Math.max(-99, Math.min(99, c.value)));
+	const changes = effects.flatMap(e => (Array.isArray(e.changes) ? e.changes : []));
+	const numbers = changes.filter(c => c?.target === target && Number.isInteger(c.value)).map(c => c.value);
+	return numbers.map(n => Math.max(-99, Math.min(99, n)));
 }
 
 /** The name of an exhaustion level in the rolls. The line "On you" finds the texts of the level by it. */
@@ -80,7 +82,11 @@ export function shownEffects (mods, tags) {
 	const fit = mods.filter(m => m.source === "effect" && (m.dice || m.mode) && m.targets.some(t => tags.includes(t)));
 	if (!fit.length) return {dice: "", mode: null, names: []};
 	const {mode} = adjustRoll({expression: "1d20", tags}, mods);
-	return {dice: fit.filter(m => m.dice).map(m => signed(m.dice)).join(""), mode: fit.some(m => m.mode === mode) ? mode : null, names: [...new Set(fit.map(m => m.name))]};
+	return {
+		dice: fit.filter(m => m.dice).map(m => signed(m.dice)).join(""),
+		mode: fit.some(m => m.mode === mode) ? mode : null,
+		names: [...new Set(fit.map(m => m.name))],
+	};
 }
 
 /**
@@ -90,6 +96,10 @@ export function shownEffects (mods, tags) {
  */
 export function adjustRoll ({expression, mode = "normal", tags = [], critical = false}, mods = [], {ignoreConditions = false} = {}) {
 	const reasons = [];
+	const addReason = ({name, mode: change, fails}) => {
+		if (reasons.some(r => r.name === name && Boolean(r.fails) === Boolean(fails))) return;
+		reasons.push({name, ...(change ? {mode: change} : {}), ...(fails ? {fails: true} : {})});
+	};
 	const fit = mods.filter(m => m.targets.some(t => tags.includes(t)) && !(ignoreConditions && m.source === "condition"));
 	const modes = new Set([mode]);
 	let text = expression;
@@ -102,8 +112,9 @@ export function adjustRoll ({expression, mode = "normal", tags = [], critical = 
 			text = next;
 		}
 		if (m.mode) modes.add(m.mode);
-		if (!reasons.some(r => r.name === m.name && Boolean(r.fails) === Boolean(m.fails))) reasons.push({name: m.name, ...(m.mode ? {mode: m.mode} : {}), ...(m.fails ? {fails: true} : {})});
+		addReason(m);
 	}
 	const [up, down] = [modes.has("advantage"), modes.has("disadvantage")];
-	return {expression: critical ? criticalDice(text) : text, mode: up === down ? "normal" : up ? "advantage" : "disadvantage", reasons};
+	const single = up ? "advantage" : "disadvantage";
+	return {expression: critical ? criticalDice(text) : text, mode: up === down ? "normal" : single, reasons};
 }

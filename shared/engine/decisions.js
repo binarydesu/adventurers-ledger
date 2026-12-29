@@ -6,7 +6,9 @@ import {gainKey} from "./gains.js";
 import {cryptoRandInt} from "../dice.js";
 import {entKey} from "../util.js";
 import {classKey} from "./data-index.js";
-import {availableOptions, classAbilityPriority, fillScores, pickOne, pickMany, placeScores, randomChoiceValue, rollAbilityScores, rollMore} from "./randomize.js";
+import {
+	availableOptions, classAbilityPriority, fillScores, pickMany, pickOne, placeScores, randomChoiceValue, rollAbilityScores, rollMore,
+} from "./randomize.js";
 import {moreAbilities} from "./more-abilities.js";
 
 /** A value of a Decision that the player did not choose. */

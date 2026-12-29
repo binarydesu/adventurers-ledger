@@ -168,11 +168,25 @@ function grantedRows (grants, box, points) {
 			row = {id, key: g.key, from, usage: [], charges: [], freeUses: [], castLevel, ...numbersOf(g), differs};
 			rows.set(id, row);
 		}
-		for (const note of g.slots ? [usage, {id: points ? "spellPoints" : "slots"}] : [usage]) if (!row.usage.some(u => JSON.stringify(u) === JSON.stringify(note))) row.usage.push(note);
+		addNote(row.usage, usage);
+		if (g.slots) addNote(row.usage, {id: points ? "spellPoints" : "slots"});
 		if (g.origin?.entryId && CHARGES.has(usage.id)) row.charges.push({id: chargeId(g.origin.entryId), count: usage.count || 1});
 		if (g.counterId && !row.freeUses.some(u => u.id === g.counterId)) row.freeUses.push({id: g.counterId, count: 1});
 	}
 	return [...rows.values()];
+}
+
+/** Add a usage note that is not in the list yet. */
+function addNote (notes, note) {
+	if (!notes.some(n => JSON.stringify(n) === JSON.stringify(note))) notes.push(note);
+}
+
+/** The spells of the spellbook that a class can cast as rituals only: `asRitual` has those with a row as a ritual already. */
+function bookRituals (block, idx, asRitual) {
+	const keys = block.ritual === "book" ? block.spellbook || [] : [];
+	return keys.filter(key => !asRitual.has(key) && idx.spells.get(key)?.meta?.ritual).map(key => ({
+		id: `book|${key}`, key, from: {type: "spellbook", name: ""}, usage: [{id: "ritual"}], castLevel: null, ...numbersOf(block), differs: false,
+	}));
 }
 
 /**
@@ -192,11 +206,9 @@ export function spellBoxes (result, idx) {
 		}));
 		const granted = grantedRows([...block.grants, ...(single ? outside : [])], block, sc.points);
 		// A row that is no ritual, such as the spell of an item, does not replace the ritual of the book.
-		const asRitual = new Set([...chosen, ...granted].filter(r => canRitual(idx.spells.get(r.key), r, {ruleset: result.ruleset, block})).map(r => r.key));
-		const rituals = (block.ritual === "book" ? block.spellbook || [] : []).filter(key => !asRitual.has(key) && idx.spells.get(key)?.meta?.ritual).map(key => ({
-			id: `book|${key}`, key, from: {type: "spellbook", name: ""}, usage: [{id: "ritual"}], castLevel: null, ...numbersOf(block), differs: false,
-		}));
-		return {block, groups: groupByLevel([...chosen, ...granted, ...rituals], idx)};
+		const isRitual = row => canRitual(idx.spells.get(row.key), row, {ruleset: result.ruleset, block});
+		const asRitual = new Set([...chosen, ...granted].filter(isRitual).map(row => row.key));
+		return {block, groups: groupByLevel([...chosen, ...granted, ...bookRituals(block, idx, asRitual)], idx)};
 	});
 	const groups = single ? [] : groupByLevel(grantedRows(outside, null, sc.points), idx);
 	return {boxes, other: groups.length ? {groups} : null};
@@ -276,12 +288,26 @@ export function preparableSpells (result, idx, classKey) {
 	const always = new Map();
 	for (const g of block.grants) if (g.kind === "prepared") always.set(g.key, g.origin?.name || block.className);
 	// A species or feat can also keep a spell prepared. That counts for a spell of this list.
-	for (const g of sc.other) if (g.kind === "prepared" && block.alwaysListed.includes(g.key) && !always.has(g.key)) always.set(g.key, g.origin?.name || "");
+	for (const g of sc.other) {
+		if (g.kind === "prepared" && block.alwaysListed.includes(g.key) && !always.has(g.key)) always.set(g.key, g.origin?.name || "");
+	}
 	const rows = [...new Set([...listed, ...always.keys()])].map(key => {
 		const sp = idx.spells.get(key);
-		return sp?.level > 0 ? {key, level: sp.level, name: sp.name, prepared: prepared.has(key), always: always.has(key) ? always.get(key) : null} : null;
+		if (!(sp?.level > 0)) return null;
+		return {key, level: sp.level, name: sp.name, prepared: prepared.has(key), always: always.has(key) ? always.get(key) : null};
 	}).filter(Boolean).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
-	return {classKey, className: block.className, rule: block.prepareChange, maxLevel: block.maxLevel, limit: pool.limit, count: pool.value.length, fromBook: Boolean(block.book), rows, poolId: pool.id, value: pool.value};
+	return {
+		classKey,
+		className: block.className,
+		rule: block.prepareChange,
+		maxLevel: block.maxLevel,
+		limit: pool.limit,
+		count: pool.value.length,
+		fromBook: Boolean(block.book),
+		rows,
+		poolId: pool.id,
+		value: pool.value,
+	};
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -350,18 +376,24 @@ function filterWords (filter, many) {
  */
 export function spellBlockLabel (block, nameOf) {
 	const names = new Set();
+	/** A choice: "one Wizard cantrip", or "2 of" and the first names of a list. */
+	const readChoice = ({choose, count}) => {
+		const n = Number(count) || Number(choose.count) || 1;
+		const number = n === 1 ? "one" : String(n);
+		if (typeof choose === "string") names.add(`${number} ${filterWords(choose, n > 1)}`);
+		else if (Array.isArray(choose.from)) {
+			const shown = choose.from.slice(0, LABEL_SPELLS).map(x => nameOf(String(x))).join(", ");
+			names.add(`${number} of ${shown}${choose.from.length > LABEL_SPELLS ? ", \u2026" : ""}`);
+		}
+	};
 	const read = node => {
 		if (names.size >= LABEL_SEARCH || !node) return;
 		if (typeof node === "string") names.add(nameOf(node));
 		else if (Array.isArray(node)) node.forEach(read);
 		else if (typeof node !== "object") return;
 		else if (typeof node.all === "string") names.add(`all ${filterWords(node.all, true)}`);
-		else if (node.choose) {
-			const n = Number(node.count) || Number(node.choose.count) || 1;
-			const count = n === 1 ? "one" : String(n);
-			if (typeof node.choose === "string") names.add(`${count} ${filterWords(node.choose, n > 1)}`);
-			else if (Array.isArray(node.choose.from)) names.add(`${count} of ${node.choose.from.slice(0, LABEL_SPELLS).map(x => nameOf(String(x))).join(", ")}${node.choose.from.length > LABEL_SPELLS ? ", \u2026" : ""}`);
-		} else Object.values(node).forEach(read);
+		else if (node.choose) readChoice(node);
+		else Object.values(node).forEach(read);
 	};
 	for (const part of GRANT_PARTS) read(block?.[part]);
 	const all = [...names].filter(Boolean);

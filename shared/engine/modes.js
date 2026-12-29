@@ -14,15 +14,25 @@ const BLOCKS = [undefined, "entries", "section", "item"];
 export const modeId = (rule, classKey) => `${slug(rule.feature)}:${classKey}`;
 
 /** The rule for a feature that has a Mode, or whose text also depends on it (`also`). `cls` is the name of the class. */
-export const modeRule = (name, cls) => FEATURE_MODES.find(r => lc(r.cls) === lc(cls) && [r.feature, ...(r.also || [])].some(f => lc(f) === lc(name))) || null;
+export function modeRule (name, cls) {
+	const names = rule => [rule.feature, ...(rule.also || [])].map(lc);
+	return FEATURE_MODES.find(rule => lc(rule.cls) === lc(cls) && names(rule).includes(lc(name))) || null;
+}
 
-const refOf = node => (node?.type === "refSubclassFeature" ? node.subclassFeature : node?.type === "refClassFeature" ? node.classFeature : null);
+/** The feature that a reference names, or null for another node. */
+function refOf (node) {
+	if (node?.type === "refSubclassFeature") return node.subclassFeature;
+	return node?.type === "refClassFeature" ? node.classFeature : null;
+}
+
+const isNamedBlock = node => BLOCKS.includes(node.type) && typeof node.name === "string" && Array.isArray(node.entries);
 
 /** An option in the text: a reference to a feature, or a block with a name. {value, label}, or null. */
 function optionOf (node) {
 	if (!node || typeof node !== "object" || Array.isArray(node)) return null;
 	const ref = refOf(node);
-	const name = typeof ref === "string" ? ref.split("|")[0] : BLOCKS.includes(node.type) && typeof node.name === "string" && Array.isArray(node.entries) ? node.name : "";
+	const ownName = isNamedBlock(node) ? node.name : "";
+	const name = typeof ref === "string" ? ref.split("|")[0] : ownName;
 	const label = stripTags(name).replace(/[.:]\s*$/, "").trim().slice(0, 60);
 	return slug(label) ? {value: slug(label), label} : null;
 }

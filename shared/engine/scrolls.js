@@ -78,7 +78,10 @@ export function scrollNumbers (idx, ruleset, item) {
 /** The 2014 and the 2024 wizard text ask the same for each level of a spell that the wizard copies. */
 export const COPY_PER_LEVEL = Object.freeze({hours: 2, gp: 50});
 
-const SCHOOL_CODES = new Map([["abjuration", "A"], ["conjuration", "C"], ["divination", "D"], ["enchantment", "E"], ["evocation", "V"], ["illusion", "I"], ["necromancy", "N"], ["transmutation", "T"]]);
+const SCHOOL_CODES = new Map([
+	["abjuration", "A"], ["conjuration", "C"], ["divination", "D"], ["enchantment", "E"],
+	["evocation", "V"], ["illusion", "I"], ["necromancy", "N"], ["transmutation", "T"],
+]);
 
 // The 2014 savant features of the schools halve gold and time. The 2024 ones give free spells instead.
 const HALVED = /\bcopy an? (\w+) spell\b[^.]{0,80}?\bhalved\b/i;
@@ -108,14 +111,18 @@ export function copyCost (spell, features, classKey) {
 export function scrollInfo (idx, {entry, item, casters, ruleset, features, checkBonus, arcana, usable}) {
 	const level = scrollLevel(item);
 	const numbers = scrollNumbers(idx, ruleset, item);
-	const out = {level, spell: null, name: null, source: null, state: "none", check: null, copy: null, concentration: false, saveDc: numbers.saveDc, attack: numbers.attack};
+	const out = {
+		level, spell: null, name: null, source: null, state: "none", check: null, copy: null, concentration: false,
+		saveDc: numbers.saveDc, attack: numbers.attack,
+	};
 	const key = typeof entry.spell === "string" ? entry.spell : null;
 	if (!key) return out;
 	const sp = idx.spells.get(key);
 	if (!sp) return {...out, spell: key, state: "missing"};
 	// A scroll holds a spell of its own level only.
 	if (sp.level !== level) return out;
-	Object.assign(out, {spell: key, name: sp.name, source: sp.source, concentration: Array.isArray(sp.duration) && sp.duration.some(d => Boolean(d?.concentration))});
+	const concentration = Array.isArray(sp.duration) && sp.duration.some(d => Boolean(d?.concentration));
+	Object.assign(out, {spell: key, name: sp.name, source: sp.source, concentration});
 	const lists = casters.filter(c => c.spells.has(key));
 	if (!lists.length) return {...out, state: "unreadable"};
 	if (lists.some(c => level <= c.maxLevel)) out.state = "ready";
@@ -127,7 +134,8 @@ export function scrollInfo (idx, {entry, item, casters, ruleset, features, check
 	}
 	const wizard = lists.find(c => c.book && level >= 1 && level <= c.maxLevel && !c.book.has(key));
 	if (wizard && numbers.copyDc !== null && usable(sp)) {
-		out.copy = {classKey: wizard.classKey, className: wizard.className, dc: numbers.copyDc, ...arcana, ...copyCost(sp, features, wizard.classKey)};
+		const {classKey, className} = wizard;
+		out.copy = {classKey, className, dc: numbers.copyDc, ...arcana, ...copyCost(sp, features, classKey)};
 	}
 	return out;
 }

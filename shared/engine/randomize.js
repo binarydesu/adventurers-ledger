@@ -1,7 +1,7 @@
 // Randomizer: decides what to pick at random for a Decision. It never writes an Answer into a document.
 // `fill` in decisions.js does that. `random-character.js` builds whole random characters.
 
-import {ABILITIES, STANDARD_ARRAY} from "../util.js";
+import {ABILITIES, STANDARD_ARRAY, uniq} from "../util.js";
 import {cryptoRandInt} from "../dice.js";
 import {isEpicBoon, prereqMetBySheet} from "./prerequisites.js";
 import {backgroundFits, fitsRuleset, makeSourceFilter} from "./sources.js";
@@ -40,12 +40,13 @@ export function rollAbilityScores (rand = cryptoRandInt) {
 
 /** Abilities in the order a class wants them. */
 export function classAbilityPriority (cls) {
-	const out = [];
-	if (Array.isArray(cls?.primaryAbility)) for (const alt of cls.primaryAbility.slice(0, 1)) for (const [ab, v] of Object.entries(alt)) if (v === true && ABILITIES.includes(ab)) out.push(ab);
-	for (const ab of PRIMARY_2014[lc(cls?.name)] || []) if (!out.includes(ab)) out.push(ab);
-	if (cls?.spellcastingAbility && !out.includes(cls.spellcastingAbility)) out.push(cls.spellcastingAbility);
-	for (const ab of ["con", "dex", "wis", "str", "cha", "int"]) if (!out.includes(ab)) out.push(ab);
-	return out;
+	const [primary] = Array.isArray(cls?.primaryAbility) ? cls.primaryAbility : [];
+	return uniq([
+		...Object.entries(primary ?? {}).filter(([ab, v]) => v === true && ABILITIES.includes(ab)).map(([ab]) => ab),
+		...(PRIMARY_2014[lc(cls?.name)] || []),
+		...(cls?.spellcastingAbility ? [cls.spellcastingAbility] : []),
+		"con", "dex", "wis", "str", "cha", "int",
+	]);
 }
 
 export function assignArray (values, priority) {
