@@ -1,7 +1,8 @@
 // The tables of other game masters where a character of this browser plays. The own document of a character stays the
 // one that the player sees and changes, also without a connection. While the table is open, both copies follow each
 // other: the changes of the player go to the table, and the table sends what the game master or the treasury changed.
-import {KEEP_MS, applyFields, diffFields, isNewField, isPrivateField, stampChanges, withoutNewFields, withoutPrivate} from "../../../../shared/character-fields.js";
+import {KEEP_MS, applyFields, diffFields, isNewField, isPrivateField, stampChanges, withoutNewFields,
+	withoutPrivate} from "../../../../shared/character-fields.js";
 import {characterEvent, validateCharacter, validateSummary} from "../../../../shared/character.js";
 import {rollDice} from "../../../../shared/dice.js";
 import {lineText} from "../../../../shared/roll-table.js";
@@ -44,9 +45,16 @@ const shared = data => ({...withoutPrivate(data), journal: []});
 
 /** What the table says about the changes of this player: {field, kept, rule, lost, value}. Only plain values are for the page. */
 function readNotices (list, changes) {
-	const plain = v => (["number", "boolean"].includes(typeof v) ? v : typeof v === "string" ? v.slice(0, 100) : Number.isSafeInteger(v?.qty) ? {qty: v.qty} : null);
+	const plain = v => {
+		if (["number", "boolean"].includes(typeof v)) return v;
+		if (typeof v === "string") return v.slice(0, 100);
+		return Number.isSafeInteger(v?.qty) ? {qty: v.qty} : null;
+	};
 	return (Array.isArray(list) ? list : []).slice(0, MAX_NOTICES).filter(n => changes.some(c => c.field === n?.field))
-		.map(n => ({field: n.field, kept: n.kept === true, lost: plain(n.lost), value: plain(n.value), ...(["locked", "multiclass", "hp", "xp"].includes(n.rule) ? {rule: n.rule} : {})}));
+		.map(n => ({
+			field: n.field, kept: n.kept === true, lost: plain(n.lost), value: plain(n.value),
+			...(["locked", "multiclass", "hp", "xp"].includes(n.rule) ? {rule: n.rule} : {}),
+		}));
 }
 
 export class Tables {
@@ -114,7 +122,10 @@ export class Tables {
 	async rows () {
 		return (await this.ledger.step(() => this.store.tables.all())).map(({id, party}) => ({
 			id, name: party.name, ruleset: party.ruleset, role: "member", dm: party.dm, members: party.members.length,
-			faces: party.members.slice(0, 8).map(m => ({characterId: m.characterId, name: m.name, summary: {classes: m.summary?.classes, species: m.summary?.species}, portrait: m.portrait, picture: m.picture, avatar: m.avatar, crest: m.crest, version: m.version})),
+			faces: party.members.slice(0, 8).map(m => ({
+				characterId: m.characterId, name: m.name, summary: {classes: m.summary?.classes, species: m.summary?.species},
+				portrait: m.portrait, picture: m.picture, avatar: m.avatar, crest: m.crest, version: m.version,
+			})),
 		}));
 	}
 
@@ -161,7 +172,8 @@ export class Tables {
 		try {
 			await greetHost(channel, {mode: "invite", key: invite.secret});
 		} catch (e) {
-			throw e.refused ? new ApiError(404, "not_found", "This invite is not valid any more. Ask your DM for a new link.") : new ApiError(502, "table_failed", "The connection to the table of the DM ended too early. Try again.");
+			if (e.refused) throw new ApiError(404, "not_found", "This invite is not valid any more. Ask your DM for a new link.");
+			throw new ApiError(502, "table_failed", "The connection to the table of the DM ended too early. Try again.");
 		}
 		return channel;
 	}
@@ -218,7 +230,9 @@ export class Tables {
 					let text = "";
 					while (text.length < size) {
 						const part = (await ask("/table/homebrew", {id, at: text.length}))?.text;
-						if (typeof part !== "string" || !part || text.length + part.length > size) throw new ApiError(502, "table_failed", "The table sent an answer that this app does not understand: not a file");
+						if (typeof part !== "string" || !part || text.length + part.length > size) {
+							throw new ApiError(502, "table_failed", "The table sent an answer that this app does not understand: not a file");
+						}
 						text += part;
 					}
 					files.push({id, name, text});
@@ -293,7 +307,8 @@ export class Tables {
 	/** Leave with one character. This always works. A table that does not answer learns it at the next connection. */
 	async leave (partyId, characterId) {
 		const place = this.#lines.get(partyId);
-		const told = place?.state === "online" && await this.#ask(place, "POST", `/api/parties/${partyId}/leave`, {characterId}, LEAVE_MS).then(() => true, e => e.status === 404);
+		const told = place?.state === "online"
+			&& await this.#ask(place, "POST", `/api/parties/${partyId}/leave`, {characterId}, LEAVE_MS).then(() => true, e => e.status === 404);
 		await this.#forget(partyId, characterId, {told});
 		return {ok: true};
 	}
@@ -378,7 +393,10 @@ export class Tables {
 
 	async #connect (partyId) {
 		const old = this.#lines.get(partyId);
-		const place = {channel: null, asked: new Map(), state: old?.failures ? old.state : "connecting", trying: true, failures: old?.failures || 0, timer: null}; // the notice of the last try stays
+		// the notice of the last try stays
+		const place = {
+			channel: null, asked: new Map(), state: old?.failures ? old.state : "connecting", trying: true, failures: old?.failures || 0, timer: null,
+		};
 		this.#lines.set(partyId, place);
 		this.onState(partyId);
 		let channel = null;
@@ -486,7 +504,8 @@ export class Tables {
 			sent = await this.ledger.step(() => {
 				const known = this.store.tables.get(partyId).characters[characterId];
 				// The page names the version of this browser. The table has its own count.
-				return body.version === undefined ? body : {...body, version: body.version === this.store.characters.get(characterId)?.version ? known.version : -1};
+				if (body.version === undefined) return body;
+				return {...body, version: body.version === this.store.characters.get(characterId)?.version ? known.version : -1};
 			});
 		}
 		const raw = await this.#ask(place, method, path, sent);
@@ -525,7 +544,10 @@ export class Tables {
 		} catch (e) {
 			throw new ApiError(400, "bad_dice", e.message);
 		}
-		return {id: newId(), at: new Date().toISOString(), label: body.label || null, text: lineText(body.lines, result.total), kind: body.kind || "other", characterId: body.characterId || null, characterName: null, result, local: true};
+		return {
+			id: newId(), at: new Date().toISOString(), label: body.label || null, text: lineText(body.lines, result.total), kind: body.kind || "other",
+			characterId: body.characterId || null, characterName: null, result, local: true,
+		};
 	}
 
 	/** The pages read an answer without a check, so a wrong one ends here. */
@@ -571,7 +593,9 @@ export class Tables {
 	#keepView (partyId, view, answer) {
 		return this.ledger.step(async () => {
 			const table = this.store.tables.get(partyId);
-			if (table && JSON.stringify(table.views?.[view]) !== JSON.stringify(answer)) await this.store.tables.put({...table, views: {...table.views, [view]: answer}});
+			if (table && JSON.stringify(table.views?.[view]) !== JSON.stringify(answer)) {
+				await this.store.tables.put({...table, views: {...table.views, [view]: answer}});
+			}
 		});
 	}
 
@@ -616,7 +640,9 @@ export class Tables {
 
 	/** The name of the player changed. */
 	async rename () {
-		for (const place of this.#lines.values()) if (place.state === "online") this.#ask(place, "POST", "/table/name", {name: this.ledger.name}).catch(() => {});
+		for (const place of this.#lines.values()) {
+			if (place.state === "online") this.#ask(place, "POST", "/table/name", {name: this.ledger.name}).catch(() => {});
+		}
 	}
 
 	#plan (partyId, characterId, ms = SYNC_MS) {
@@ -653,17 +679,22 @@ export class Tables {
 
 	async #sync (partyId, characterId) {
 		const place = this.#open(partyId);
-		const start = await this.ledger.step(() => ({doc: {...this.store.characters.get(characterId)}, known: this.store.tables.get(partyId)?.characters[characterId]}));
+		const start = await this.ledger.step(() => ({
+			doc: {...this.store.characters.get(characterId)}, known: this.store.tables.get(partyId)?.characters[characterId],
+		}));
 		if (!start.doc.id || !start.known) return;
 		const {doc, known} = start;
 		const now = Date.now();
-		const found = diffFields(known.mine, doc.data).filter(c => !isPrivateField(c.field)).map(c => ({...c, age: Math.max(0, now - (doc.times?.[c.field]?.[0] ?? now - KEEP_MS - 1))})); // an old change has no time any more
+		// A change without a time counts as older than the history.
+		const ageOf = c => Math.max(0, now - (doc.times?.[c.field]?.[0] ?? now - KEEP_MS - 1));
+		const found = diffFields(known.mine, doc.data).filter(c => !isPrivateField(c.field)).map(c => ({...c, age: ageOf(c)}));
 		// The next sync tries the fields again that the table does not know.
 		const unknown = place.older ? found.filter(c => isNewField(c.field)) : [];
 		const changes = found.filter(c => !unknown.includes(c));
 		let answer;
 		try {
-			answer = await this.#ask(place, "PATCH", `/api/characters/${characterId}`, {sender: this.#sender, version: known.version, changes, summary: doc.summary});
+			const patch = {sender: this.#sender, version: known.version, changes, summary: doc.summary};
+			answer = await this.#ask(place, "PATCH", `/api/characters/${characterId}`, patch);
 		} catch (e) {
 			// The game master removed this character, and another one of this player stays.
 			if (e.status === 404) return this.#forget(partyId, characterId);
@@ -701,14 +732,20 @@ export class Tables {
 			const levels = later.has("levels") ? null : refused;
 			if (levels) news.push({field: "levels", old: levels.value, value: levels.old});
 			// The table never took the refused levels, so the next sync asks for the levels of then again.
-			const mine = applyFields(doc.data, [...news, ...(refused ? [{field: "levels", value: refused.old}] : []), ...unknown.map(c => ({field: c.field, value: c.old}))]);
+			const back = refused ? [{field: "levels", value: refused.old}] : [];
+			const mine = applyFields(doc.data, [...news, ...back, ...unknown.map(c => ({field: c.field, value: c.old}))]);
 			const next = news.length ? validateCharacter(applyFields(latest.data, news)) : latest.data;
 			if (news.length || notices.length) {
-				const saved = {...latest, data: next, summary: levels ? validateSummary(answer.summary) : latest.summary, times: stampChanges(latest.times, latest.data, next, {now}), version: latest.version + 1, updatedAt: new Date(now).toISOString()};
+				const saved = {
+					...latest, data: next, summary: levels ? validateSummary(answer.summary) : latest.summary,
+					times: stampChanges(latest.times, latest.data, next, {now}), version: latest.version + 1, updatedAt: new Date(now).toISOString(),
+				};
 				await this.store.characters.put(saved);
 				this.live.publish(partyId, "character", characterEvent(saved));
 			}
-			await this.store.tables.put({...table, characters: {...table.characters, [characterId]: {version, theirs, mine: shared(mine), ...(unseen.length ? {unseen} : {}), notices: [...(table.characters[characterId].notices || []), ...notices].slice(-MAX_NOTICES)}}});
+			const notes = [...(table.characters[characterId].notices || []), ...notices].slice(-MAX_NOTICES);
+			const entry = {version, theirs, mine: shared(mine), ...(unseen.length ? {unseen} : {}), notices: notes};
+			await this.store.tables.put({...table, characters: {...table.characters, [characterId]: entry}});
 		});
 	}
 }

@@ -4,7 +4,8 @@ import {websiteOfSource} from "../../../../server/website.js";
 import {DEMO} from "../../lib/edition.js";
 import {FetchLoader, loginHeaders} from "./fetch-loader.js";
 import {BuiltData} from "./built-data.js";
-import {STORED_BASE, brewIds, builtRows, clearFiles, dataOfZip, deleteBrew as removeBrew, listBrews as storedBrews, readBrew, saveBrew, saveFiles} from "./data-files.js";
+import {STORED_BASE, brewIds, builtRows, clearFiles, dataOfZip, deleteBrew as removeBrew, listBrews as storedBrews, readBrew, saveBrew,
+	saveFiles} from "./data-files.js";
 import {checkBrews} from "./site-content.js";
 import {unpackText} from "./zip.js";
 
@@ -184,7 +185,11 @@ let known = null;
 export async function listBrews () {
 	const ids = await brewIds();
 	// Another tab can add and delete files.
-	if (known?.length !== ids.length || known.some(b => !ids.includes(b.id))) known = (await storedBrews()).map(({id, name, text, sources}) => ({id, name, size: text.length, sources: sources || checkBrews([{name, text}]).brews.flatMap(sourcesOf)}));
+	if (known?.length !== ids.length || known.some(b => !ids.includes(b.id))) {
+		known = (await storedBrews()).map(({id, name, text, sources}) => ({
+			id, name, size: text.length, sources: sources || checkBrews([{name, text}]).brews.flatMap(sourcesOf),
+		}));
+	}
 	return [...known];
 }
 
@@ -253,7 +258,10 @@ export function readSource () {
 	if (choice.kind === "zip") return {data: {base: STORED_BASE, stored: true}, images: choice.images, website: null};
 	const {login} = choice;
 	const images = choice.images || `${choice.url}img/`;
-	return {data: {base: `${choice.url}data/`, ...(login ? {login} : {})}, images, ...(loginFor(images, choice) ? {imageLogin: login} : {}), website: websiteOfSource({mode: "url", location: choice.url})};
+	return {
+		data: {base: `${choice.url}data/`, ...(login ? {login} : {})}, images, ...(loginFor(images, choice) ? {imageLogin: login} : {}),
+		website: websiteOfSource({mode: "url", location: choice.url}),
+	};
 }
 
 /**

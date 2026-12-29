@@ -16,7 +16,11 @@ export const BIG = ["bestiary", "loot.json", "book/book-xdmg.json", "book/book-d
 export const monsterSources = async loader => Object.keys(await loader.loadJson("bestiary/index.json", {optional: true}) || {});
 
 /** The header for an address with Basic Auth. `login` is {user, pass} or null. */
-export const loginHeaders = login => (login ? {Authorization: `Basic ${btoa(String.fromCharCode(...new TextEncoder().encode(`${login.user}:${login.pass}`)))}`} : {});
+export function loginHeaders (login) {
+	if (!login) return {};
+	const bytes = new TextEncoder().encode(`${login.user}:${login.pass}`);
+	return {Authorization: `Basic ${btoa(String.fromCharCode(...bytes))}`};
+}
 
 export class FetchLoader {
 	#free = PARALLEL;
@@ -33,7 +37,8 @@ export class FetchLoader {
 	 * one that does not load.
 	 */
 	constructor (base, {skip = [], login = null, fresh = false, fetchFile = (...args) => fetch(...args)} = {}) {
-		Object.assign(this, {base, skip: new Set(skip), fresh, fetchFile, options: {credentials: "same-origin", headers: loginHeaders(login), cache: "no-cache"}});
+		const options = {credentials: "same-origin", headers: loginHeaders(login), cache: "no-cache"};
+		Object.assign(this, {base, skip: new Set(skip), fresh, fetchFile, options});
 	}
 
 	/** Ask only for the mark of a file. */

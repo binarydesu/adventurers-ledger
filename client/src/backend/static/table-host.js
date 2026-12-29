@@ -137,7 +137,9 @@ export class TableHost {
 		};
 		const start = async () => {
 			try {
-				const stop = await this.transport.listen(code, {onLine: line => this.#greet(partyId, place, line), onOpen: () => this.#set(partyId, "open"), onEnd: again});
+				const stop = await this.transport.listen(code, {
+					onLine: line => this.#greet(partyId, place, line), onOpen: () => this.#set(partyId, "open"), onEnd: again,
+				});
 				if (this.#places.get(partyId) === place) place.stop = stop;
 				else stop();
 			} catch (e) {
@@ -177,7 +179,10 @@ export class TableHost {
 		}
 		const known = who.mode === "player";
 		// `known`: a player of the party. `gone`: the player left or was removed, and this line is of no use any more.
-		const guest = {channel, waiting: 0, heard: Date.now(), requests: new Budget(120, 5), known, gone: false, secret: known ? null : who.key, player: known ? {id: who.user, key: who.key} : {id: newId(), key: randomHex(32)}};
+		const guest = {
+			channel, waiting: 0, heard: Date.now(), requests: new Budget(120, 5), known, gone: false, secret: known ? null : who.key,
+			player: known ? {id: who.user, key: who.key} : {id: newId(), key: randomHex(32)},
+		};
 		const alike = [...place.lines].filter(l => (known ? l.player.id === who.user : !l.known));
 		if (alike.length >= (known ? MAX_LINES_OF_PLAYER : MAX_NEW)) alike[0].channel.close();
 		place.lines.add(guest);
@@ -218,7 +223,8 @@ export class TableHost {
 	}
 
 	async #run (partyId, guest, {method, path, body}) {
-		if (typeof method !== "string" || typeof path !== "string" || path.length > 500 || !path.startsWith("/")) throw new HttpError(400, "invalid", "Invalid request");
+		const valid = typeof method === "string" && typeof path === "string" && path.length <= 500 && path.startsWith("/");
+		if (!valid) throw new HttpError(400, "invalid", "Invalid request");
 		if (guest.gone) throw new HttpError(403, "forbidden", "You are no longer in this party");
 		/** The invite can have changed since the handshake. */
 		const checkInvite = party => {
@@ -281,7 +287,9 @@ export class TableHost {
 		const {pathname, search} = new URL(path, "http://local.invalid");
 		if (!guest.known || !isAllowed(partyId, method, pathname)) throw new HttpError(404, "not_found", "Not found");
 		const user = () => ({id: player().id, username: player().name, role: "user"});
-		if (method === "PATCH" && pathname.startsWith("/api/characters/")) return this.ledger.step(() => this.ledger.saveCopy(user(), pathname.split("/").pop(), body));
+		if (method === "PATCH" && pathname.startsWith("/api/characters/")) {
+			return this.ledger.step(() => this.ledger.saveCopy(user(), pathname.split("/").pop(), body));
+		}
 		return this.ledger.request(user, method, pathname + search, body);
 	}
 

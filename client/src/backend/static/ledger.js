@@ -49,13 +49,18 @@ export class Ledger {
 		this.data = new BrowserData(store.forApi());
 		const auth = {users: [], findUser: id => this.#findUser(id), publicUser: u => u};
 		this.router = new Router();
-		this.api = registerApi(this.router, {cfg: {registration: "closed", fivetoolsPublicUrl: siteUrl, storageDir: ""}, store: store.forApi(), auth, data: this.data, live, images: null, limiter: new RateLimiter(), awayParty: id => this.#awayParty(id)});
+		this.api = registerApi(this.router, {
+			cfg: {registration: "closed", fivetoolsPublicUrl: siteUrl, storageDir: ""}, store: store.forApi(), auth, data: this.data, live, images: null,
+			limiter: new RateLimiter(), awayParty: id => this.#awayParty(id),
+		});
 	}
 
 	/** The rules of a party at the table of somebody else, so that a character here also follows them without the table. */
 	#awayParty (id) {
 		const party = this.store.tables.get(id)?.party;
-		return party ? {ruleset: party.ruleset, leveling: party.leveling, dmId: null, members: party.members.map(m => ({characterId: m.characterId, level: m.granted ?? undefined}))} : null;
+		if (!party) return null;
+		const members = party.members.map(m => ({characterId: m.characterId, level: m.granted ?? undefined}));
+		return {ruleset: party.ruleset, leveling: party.leveling, dmId: null, members};
 	}
 
 	/** The user of this browser is the only one who can make parties, so the shop is open as for an admin. */
@@ -117,7 +122,8 @@ export class Ledger {
 		const url = new URL(path, "http://local.invalid");
 		const match = this.router.match(method, url.pathname);
 		// Accounts, settings and uploads need the server, and live events do not come over a stream here (live.js).
-		if (!match || match.methodNotAllowed || !ROUTES_RE.test(url.pathname) || url.pathname.endsWith("/events")) throw new HttpError(404, "not_found", "Not found");
+		const known = match && !match.methodNotAllowed && ROUTES_RE.test(url.pathname) && !url.pathname.endsWith("/events");
+		if (!known) throw new HttpError(404, "not_found", "Not found");
 		const picture = method === "GET" && /^\/api\/characters\/([^/]+)\/portrait$/.exec(url.pathname);
 		if (picture) {
 			await this.handle(user, "GET", `/api/characters/${picture[1]}`); // the access check
@@ -174,7 +180,9 @@ export class Ledger {
 			const stay = (party.players || []).filter(p => party.members.some(m => m.userId === p.id));
 			if (stay.length < (party.players || []).length) await this.store.parties.put(Object.assign(party, {players: stay}));
 		}
-		for (const doc of this.store.characters.all()) if (doc.ownerId !== LOCAL_USER && !this.store.parties.get(doc.partyId)) await this.store.characters.delete(doc.id);
+		for (const doc of this.store.characters.all()) {
+			if (doc.ownerId !== LOCAL_USER && !this.store.parties.get(doc.partyId)) await this.store.characters.delete(doc.id);
+		}
 	}
 
 	/** Every user of a party: the game master and the players. */
@@ -199,15 +207,22 @@ export class Ledger {
 		const {id, data, summary} = character || {};
 		if (!isId(id)) throw new HttpError(400, "invalid", "Invalid character");
 		const have = this.store.characters.get(id);
-		if (have && have.ownerId !== player.id) throw new HttpError(409, "conflict", "This character is already in a party of this DM, from another browser or an earlier visit. The DM has to remove it there first.");
+		if (have && have.ownerId !== player.id) {
+			throw new HttpError(409, "conflict",
+				"This character is already in a party of this DM, from another browser or an earlier visit. The DM has to remove it there first.");
+		}
 		const checked = {...withoutPrivate(validateCharacter(withoutPrivate(data || {}))), journal: []};
 		if (JSON.stringify(checked).length > MAX_CHARACTER_BYTES) throw new HttpError(413, "too_large", "The character is too large");
 		const at = new Date(this.now()).toISOString();
-		await this.store.characters.put({id, ownerId: player.id, partyId: have?.partyId || null, createdAt: have?.createdAt || at, updatedAt: at, version: (have?.version || 0) + 1, data: checked, summary: validateSummary(summary)});
+		await this.store.characters.put({
+			id, ownerId: player.id, partyId: have?.partyId || null, createdAt: have?.createdAt || at, updatedAt: at, version: (have?.version || 0) + 1,
+			data: checked, summary: validateSummary(summary),
+		});
 		// The name can be new.
 		party.players = [...(party.players || []).filter(p => p.id !== player.id), player];
 		// The route of the server checks the rules version and the number of characters.
-		const res = await this.handle({id: player.id, username: player.name, role: "user"}, "POST", "/api/parties/join", {code: party.inviteCode, characterId: id});
+		const user = {id: player.id, username: player.name, role: "user"};
+		const res = await this.handle(user, "POST", "/api/parties/join", {code: party.inviteCode, characterId: id});
 		return {party: res.party, version: this.store.characters.get(id).version};
 	}
 
@@ -229,6 +244,12 @@ export class Ledger {
 	// ----------------------------------------------------------------------------------------------
 	// Backup
 
+	/** The own documents of one kind for a backup. */
+	#ownDocs (key) {
+		return this.store[key].all().filter(x => x.ownerId === LOCAL_USER)
+			.map(({id, createdAt, updatedAt, data}) => ({id, createdAt, updatedAt, data}));
+	}
+
 	/**
 	 * The own characters, the parties of this DM, and what belongs to the DM and to no party. The keys of the players, the secret of the invite link and the
 	 * characters of the players stay out: whoever has the file could else take the place of a player.
@@ -236,12 +257,13 @@ export class Ledger {
 	backup () {
 		return this.step(() => ({
 			app: "adventurers-ledger", kind: "backup",
-			characters: this.store.characters.all().filter(c => c.ownerId === LOCAL_USER).map(({id, createdAt, updatedAt, data, summary}) => ({id, createdAt, updatedAt, data, summary})),
+			characters: this.store.characters.all().filter(c => c.ownerId === LOCAL_USER)
+				.map(({id, createdAt, updatedAt, data, summary}) => ({id, createdAt, updatedAt, data, summary})),
 			parties: this.store.parties.all().map(p => ({
 				id: p.id, createdAt: p.createdAt, updatedAt: p.updatedAt || p.createdAt, name: p.name, ruleset: p.ruleset, sourcePolicy: p.sourcePolicy,
 				...Object.fromEntries(PARTY_CONTENT.filter(k => p[k] !== undefined).map(k => [k, k === "sidekicks" ? withoutPlayers(p[k]) : p[k]])),
 			})),
-			...Object.fromEntries(DM_DOCS.map(({key}) => [key, this.store[key].all().filter(x => x.ownerId === LOCAL_USER).map(({id, createdAt, updatedAt, data}) => ({id, createdAt, updatedAt, data}))])),
+			...Object.fromEntries(DM_DOCS.map(({key}) => [key, this.#ownDocs(key)])),
 		}));
 	}
 
@@ -253,7 +275,8 @@ export class Ledger {
 		// The copy of a character of a player is not an own character, and nobody may replace it with a file.
 		if (old && old.ownerId !== LOCAL_USER) throw new HttpError(400, "invalid", "The backup file has a character that belongs to a player of your party");
 		const doc = {
-			id: c.id, ownerId: LOCAL_USER, partyId: old?.partyId || null, createdAt: Number.isNaN(Date.parse(c.createdAt)) ? updatedAt : new Date(c.createdAt).toISOString(), updatedAt,
+			id: c.id, ownerId: LOCAL_USER, partyId: old?.partyId || null,
+			createdAt: Number.isNaN(Date.parse(c.createdAt)) ? updatedAt : new Date(c.createdAt).toISOString(), updatedAt,
 			// An open tab knows the old version. The next number makes it load the document again.
 			version: (old?.version || 0) + 1, data: validateCharacter(c.data), summary: validateSummary(c.summary),
 		};
@@ -262,7 +285,9 @@ export class Ledger {
 
 	/** One party of a backup file, checked, with the same `state`. */
 	#partyOfFile (p, what) {
-		if (!isId(p?.id) || Number.isNaN(Date.parse(p.updatedAt)) || Number.isNaN(Date.parse(p.createdAt))) throw new HttpError(400, "invalid", "The backup file is damaged");
+		if (!isId(p?.id) || Number.isNaN(Date.parse(p.updatedAt)) || Number.isNaN(Date.parse(p.createdAt))) {
+			throw new HttpError(400, "invalid", "The backup file is damaged");
+		}
 		const updatedAt = new Date(p.updatedAt).toISOString();
 		const old = this.store.parties.get(p.id);
 		const here = old ? old.updatedAt || old.createdAt : null;
@@ -305,7 +330,9 @@ export class Ledger {
 					if (key === "characters" && isId(raw?.id) && (characters.get(raw.id)?.ownerId ?? LOCAL_USER) !== LOCAL_USER) continue;
 					try {
 						const {name, updatedAt, here, state} = read(raw);
-						if (state !== "kept" && !(found.get(raw.id)?.updatedAt >= updatedAt)) found.set(raw.id, {id: raw.id, at, name, updatedAt, here: here || null});
+						if (state !== "kept" && !(found.get(raw.id)?.updatedAt >= updatedAt)) {
+							found.set(raw.id, {id: raw.id, at, name, updatedAt, here: here || null});
+						}
 					} catch {
 						result.damaged++;
 					}
@@ -323,7 +350,8 @@ export class Ledger {
 	restore (file) {
 		return this.step(async () => {
 			const bad = message => new HttpError(400, "invalid", message);
-			if (file?.app !== "adventurers-ledger" || file.kind !== "backup" || !Array.isArray(file.characters)) throw bad("This is not a backup file of this app");
+			const backup = file?.app === "adventurers-ledger" && file.kind === "backup" && Array.isArray(file.characters);
+			if (!backup) throw bad("This is not a backup file of this app");
 			const result = {added: 0, updated: 0, kept: 0};
 			for (const c of file.characters) {
 				const {doc, state} = this.#characterOfFile(c);
@@ -335,7 +363,9 @@ export class Ledger {
 				}
 			}
 			checkCharacterRoom(this.store, LOCAL_USER, 0);
-			for (const kind of DM_DOCS) if (file[kind.key] !== undefined && file[kind.key]?.length !== 0) result[kind.key] = await this.#restoreDmDocs(kind, file[kind.key]);
+			for (const kind of DM_DOCS) {
+				if (file[kind.key] !== undefined && file[kind.key]?.length !== 0) result[kind.key] = await this.#restoreDmDocs(kind, file[kind.key]);
+			}
 			// A file from before 0.4.0 has no parties.
 			return file.parties === undefined || file.parties?.length === 0 ? result : {...result, parties: await this.#restoreParties(file.parties, bad)};
 		});
@@ -346,7 +376,8 @@ export class Ledger {
 		const docs = this.store[kind.key];
 		const result = {added: 0, updated: 0, kept: 0};
 		const found = dmDocs(kind, list);
-		if (docs.all().length + found.filter(x => !docs.get(x.id)).length > kind.max) throw new HttpError(400, "too_many", `${kind.word} limit reached (${kind.max})`);
+		const added = found.filter(x => !docs.get(x.id)).length;
+		if (docs.all().length + added > kind.max) throw new HttpError(400, "too_many", `${kind.word} limit reached (${kind.max})`);
 		const follow = kind.key === "npcs" ? followNpc(this.store, sidekicksIn({store: this.store, live: this.live})) : null;
 		for (const {id, data, ...times} of found) {
 			const [createdAt, updatedAt] = [times.createdAt, times.updatedAt].map(x => new Date(x).toISOString());
@@ -377,7 +408,10 @@ export class Ledger {
 				// The route checks the change and tells the players. The members and their keys stay, and with members also the
 				// rules version.
 				const {name, sourcePolicy, ruleset} = rules;
-				await this.handle(this.me, "PUT", `/api/parties/${p.id}`, {name, sourcePolicy, ...(old.members.length ? {} : {ruleset}), playersAddItems: content.playersAddItems !== false, leveling: content.leveling ?? null, variants: content.variants ?? null});
+				await this.handle(this.me, "PUT", `/api/parties/${p.id}`, {
+					name, sourcePolicy, ...(old.members.length ? {} : {ruleset}), playersAddItems: content.playersAddItems !== false,
+					leveling: content.leveling ?? null, variants: content.variants ?? null,
+				});
 				for (const k of PARTY_CONTENT.filter(k => !BY_ROUTE.has(k) && k !== "treasury")) {
 					if (content[k]) old[k] = content[k];
 					else delete old[k];
@@ -387,7 +421,10 @@ export class Ledger {
 				old.treasury = {...treasury, version: Math.max(old.treasury?.version || 0, treasury.version) + 1};
 				await parties.put(old, {updatedAt});
 			} else if (state === "added") {
-				await parties.put({id: p.id, ...rules, dmId: LOCAL_USER, inviteCode: inviteCode(), members: [], log: [], initiative: {...EMPTY_INITIATIVE, combatants: []}, createdAt, ...content}, {updatedAt});
+				await parties.put({
+					id: p.id, ...rules, dmId: LOCAL_USER, inviteCode: inviteCode(), members: [], log: [],
+					initiative: {...EMPTY_INITIATIVE, combatants: []}, createdAt, ...content,
+				}, {updatedAt});
 			}
 		}
 		if (result.added && parties.all().length > MAX_PARTIES) throw new HttpError(400, "too_many", `Party limit reached (${MAX_PARTIES})`);

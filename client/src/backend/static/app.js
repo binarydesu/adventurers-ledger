@@ -58,7 +58,10 @@ export class LedgerApp {
 		const {pathname} = new URL(path, "http://local.invalid");
 		if (pathname === "/api/session") {
 			await ledger.step(() => {}); // the name is in the database
-			return {user: {id: ledger.me.id, username: ledger.name, named: ledger.hasName, role: "user"}, needsSetup: false, homebrewUploads: "admins", data: this.dataState, fivetoolsUrl: ledger.siteUrl};
+			return {
+				user: {id: ledger.me.id, username: ledger.name, named: ledger.hasName, role: "user"}, needsSetup: false, homebrewUploads: "admins",
+				data: this.dataState, fivetoolsUrl: ledger.siteUrl,
+			};
 		}
 		if (pathname.startsWith("/api/local/")) return this.#own(method, pathname, body);
 		if (pathname === "/api/parties/join" && method === "POST") return this.#join(body);

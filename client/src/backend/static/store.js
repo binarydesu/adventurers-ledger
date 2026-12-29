@@ -50,7 +50,10 @@ export class TabStore {
 
 	/** The view of this store for the API of the server, which has its own meaning of `settings`. */
 	forApi () {
-		return {characters: this.characters, parties: this.parties, trash: this.trash, homebrew: this.homebrew, settings: this.serverSettings, ...Object.fromEntries(DM_KINDS.map(key => [key, this[key]]))};
+		return {
+			characters: this.characters, parties: this.parties, trash: this.trash, homebrew: this.homebrew, settings: this.serverSettings,
+			...Object.fromEntries(DM_KINDS.map(key => [key, this[key]])),
+		};
 	}
 
 	/** Runs `fn` as one step. When another tab saved in between, `fn` runs again with the new documents. */
@@ -95,7 +98,9 @@ export class TabStore {
 	/** False when another tab was faster. */
 	async #save () {
 		const rows = [];
-		for (const kind of KINDS) for (const id of this[kind].changed) rows.push({key: `${kind}/${id}`, ...(this[kind].docs.has(id) ? {doc: this[kind].docs.get(id)} : {})});
+		for (const kind of KINDS) {
+			for (const id of this[kind].changed) rows.push({key: `${kind}/${id}`, ...(this[kind].docs.has(id) ? {doc: this[kind].docs.get(id)} : {})});
+		}
 		if (!rows.length) return true;
 		const rev = await this.db.commit(this.#rev, rows);
 		if (rev === null) return false;
