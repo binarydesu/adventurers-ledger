@@ -179,7 +179,7 @@ export const DIALOGS = {
 	"Npcs.jsx npc.pickTitle": "NPC, copy a monster",
 	"OnYou.jsx sheet.conditions": "conditions of a character",
 	"OfficialSheetDialog.jsx pdf.official.title": "official sheet",
-	"Party.jsx blocked.title": "join a party that blocks a source",
+	"BlockedJoinDialog.jsx blocked.title": "join a party that blocks a source",
 	"PartyAssign.jsx party.assign.title": "party of a character",
 	"PartySidekicks.jsx shown.name": "—The player of a party with two browsers sees it. It has the stat block of \"initiative, stat block\".",
 	"PictureDialog.jsx picture.title": "picture of the character",
