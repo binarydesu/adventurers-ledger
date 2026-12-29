@@ -111,7 +111,7 @@ function weaponDetails (a, {sheet, features, idx, t}) {
 	const item = a.ref ? idx.items.get(a.ref) || idx.baseitems.get(a.ref) : shownItem(a.item);
 	if (item) return {kind: "item", entity: item};
 	if (a.unarmed) return {kind: "feature", entity: {name: a.name, entries: unarmedLines(a, sheet, t)}};
-	const feature = features.find(f => f.name === a.name);
+	const feature = features.find(f => f.name === (a.feature || a.name));
 	return feature ? {kind: "feature", entity: feature} : null;
 }
 

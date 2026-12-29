@@ -18,9 +18,9 @@ test("load data", opts, async () => {
 	idx = createIndex(JSON.parse((await buildCompendium(new DataLoader({dir}), [])).json));
 });
 
-const sheetOf = key => evaluate({
+const sheetOf = (key, choices = {}) => evaluate({
 	...newCharacter({ruleset: "2014", name: "Fang"}), abilities: {method: "manual", base: {str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10}},
-	species: {key}, levels: [{class: "fighter|phb", hp: null}],
+	species: {key}, choices, levels: [{class: "fighter|phb", hp: null}],
 }, idx).sheet;
 
 test("the lizardfolk of each book bites, with an action and with a bonus action", opts, () => {
@@ -49,4 +49,16 @@ test("each trait and feat with a natural weapon that is always there gives an at
 	for (const [key, feat] of idx.feats) check(key, feat, "feat");
 	console.log(`${found} natural weapons. Without an attack: ${[...new Set(missing)].join("; ") || "none"}`);
 	assert.ok(found >= 10, `only ${found}`);
+});
+
+test("a trait with several weapons, and a weapon that the player picks as an option", opts, () => {
+	const rows = (...args) => sheetOf(...args).attacks.filter(a => a.natural).map(a => [a.name, a.damage, a.damageType]);
+	assert.deepEqual(rows("naga|psa"), [["Bite", "1d4+3", "piercing"], ["Constrict", "1d6+3", "bludgeoning"]]);
+	const base = {str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10};
+	const hybrid = {...newCharacter({ruleset: "2014", name: "Fang"}), abilities: {method: "manual", base}, species: {key: "simic hybrid|ggr"}, levels: Array.from({length: 5}, () => ({class: "fighter|phb", hp: null}))};
+	const choice = evaluate(hybrid, idx).choices.find(c => c.id.startsWith("species:option:") && c.options.some(o => /grappling/i.test(o.label)));
+	const option = choice.options.find(o => /grappling/i.test(o.label)).value;
+	const {attacks} = evaluate({...hybrid, choices: {[choice.id]: [option]}}, idx).sheet;
+	assert.deepEqual(attacks.filter(a => a.natural).map(a => [a.damage, a.damageType]), [["1d6+3", "bludgeoning"]]);
+	assert.equal(evaluate(hybrid, idx).sheet.attacks.some(a => a.natural), false, "without the option");
 });

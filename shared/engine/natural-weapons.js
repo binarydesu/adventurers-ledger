@@ -11,7 +11,7 @@ const MAX_SENTENCE = 400;
 const DIE = "(?<die>\\d{1,2}d\\d{1,3})";
 const TYPE = `(?<type>${DAMAGE_TYPES.join("|")})`;
 const STRENGTH = "(?:\\+|plus) your strength modifier";
-const HIT = "^(?:if|when|whenever) you hit with [a-z' ]{1,60}, ";
+const HIT = "^(?:if|when|whenever) you hit with (?<weapon>[a-z' ]{1,60}), ";
 
 /** What a hit with an unarmed strike deals, in the forms of the older and the newer books. */
 const STRIKES = [
@@ -32,16 +32,35 @@ const FOR_A_TIME = /\b(?:while|until|during|shifted|rage|raging|transform(?:ed|s
 const abilityOf = word => ABILITIES.find(ability => lc(word).slice(0, 3) === ability) || "str";
 const isAlways = lines => !lines.some(line => FOR_A_TIME.test(line));
 
-/** The natural weapon in the sentences of one paragraph, or null. */
-function readParagraph (lines) {
+/** "your constrict attack" is "Constrict". Null for "it" and "them", which name nothing. */
+function nameIn (words) {
+	const [, name] = /^your (.+?)(?: attack)?$/i.exec(words || "") || [];
+	return name ? name.charAt(0).toUpperCase() + name.slice(1) : null;
+}
+
+/**
+ * The natural weapon in the sentences of one paragraph, or null. `before` are the sentences of the paragraphs before it:
+ * the first one can say that the character has several weapons for unarmed strikes, and each of the others names one.
+ */
+function readParagraph (lines, before) {
 	if (lines.some(line => line.length > MAX_SENTENCE)) return null;
 	const find = expr => {
 		const at = lines.findIndex(line => expr.test(line));
 		return at >= 0 && isAlways(lines.slice(0, at + 1)) ? expr.exec(lines[at]).groups : null;
 	};
-	if (lines.some(line => IS_STRIKE.test(line))) {
+	const readStrike = () => {
 		const strike = STRIKES.map(find).find(Boolean);
-		return strike ? {die: strike.die, type: lc(strike.type), ability: "str", unarmed: true} : null;
+		return strike ? {die: strike.die, type: lc(strike.type), ability: "str", unarmed: true, weapon: strike.weapon} : null;
+	};
+	const isStrike = line => IS_STRIKE.test(line);
+	if (lines.some(isStrike)) {
+		const {weapon: _, ...strike} = readStrike() || {};
+		return strike;
+	}
+	if (before.some(isStrike)) {
+		const {weapon, ...strike} = (isAlways(before) && readStrike()) || {};
+		const name = nameIn(weapon);
+		return name ? {...strike, name} : null;
 	}
 	if (!lines.some(line => IS_WEAPON.test(line))) return null;
 	const weapon = find(WEAPON_DAMAGE);
@@ -50,24 +69,32 @@ function readParagraph (lines) {
 
 function readEntries (name, entries, depth) {
 	if (!Array.isArray(entries) || depth > MAX_DEPTH) return [];
+	const before = [];
 	return entries.flatMap(entry => {
-		if (typeof entry === "string") return {name, ...readParagraph(sentences(entry))};
+		if (typeof entry === "string") {
+			const lines = sentences(entry);
+			const weapon = {name, ...readParagraph(lines, before)};
+			before.push(...lines);
+			return weapon;
+		}
 		if (["entries", "section", undefined].includes(entry?.type)) return readEntries(entry?.name || name, entry?.entries, depth + 1);
 		// A list of named entries can have options that the player did not take.
-		return entry.type === "list" ? readEntries(name, (entry.items || []).filter(item => typeof item === "string"), depth + 1) : [];
+		const items = entry.type === "list" && Array.isArray(entry.items) ? entry.items : [];
+		return readEntries(name, items.filter(item => typeof item === "string"), depth + 1);
 	}).filter(weapon => weapon.die);
 }
 
 /**
- * The natural weapons of the named features: [{name, die, type, ability, unarmed}]. `unarmed`: the character makes
- * unarmed strikes with it. The features of classes do not count, because their weapons belong to a state such as Rage.
+ * The natural weapons of the named features: [{name, die, type, ability, unarmed, feature}]. `unarmed`: the character
+ * makes unarmed strikes with it. `feature` is the name of the feature with the text.
+ * The features of classes do not count, because their weapons belong to a state such as Rage.
  */
 export function naturalWeapons (named) {
 	const found = new Map();
 	for (const feature of named.filter(n => n.origin !== "class")) {
 		for (const weapon of readEntries(feature.name, feature.entries, 0)) {
 			const name = String(weapon.name).slice(0, MAX_NAME);
-			if (!found.has(lc(name))) found.set(lc(name), {...weapon, name});
+			if (!found.has(lc(name))) found.set(lc(name), {...weapon, name, feature: feature.name});
 		}
 	}
 	return [...found.values()];

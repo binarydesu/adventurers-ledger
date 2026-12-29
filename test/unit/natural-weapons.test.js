@@ -12,7 +12,7 @@ const NEW = "You have barbs that you can use to make unarmed strikes. When you h
 const FANG = "Your cold fang is a natural weapon, which counts as a simple melee weapon with which you are proficient. You add your Constitution modifier, instead of your Strength modifier, to the attack and damage rolls when you attack with this fang. It deals {@damage 1d4} piercing damage on a hit. While you are hurt, you have advantage on attack rolls you make with this fang.";
 
 const read = (...entries) => naturalWeapons([{name: "Barbs", origin: "species", entries}]);
-const strike = (die, type) => [{name: "Barbs", die, type, ability: "str", unarmed: true}];
+const strike = (die, type) => [{name: "Barbs", die, type, ability: "str", unarmed: true, feature: "Barbs"}];
 
 let idx;
 before(async () => {
@@ -90,4 +90,15 @@ test("a monk uses the martial arts for strikes with a natural weapon", () => {
 	const base = {str: 10, dex: 16, con: 14, int: 10, wis: 10, cha: 10};
 	const [first] = evaluate(hero("barbling", {levels: [{class: "monk|hb", hp: null}], abilities: {method: "manual", base}}), more).sheet.attacks;
 	assert.deepEqual([first.name, first.ability, first.damage, first.damageType], ["Barbs", "dex", "1d8+3", "piercing"]);
+});
+
+test("one trait with several weapons has a row for each of them", () => {
+	const several = [
+		"Your beak and your heavy tail are natural weapons, which you can use to make unarmed strikes.",
+		"If you hit with your beak, you deal piercing damage equal to {@damage 1d4} + your Strength modifier, and your target must make a Constitution saving throw.",
+		"If you hit with your tail attack, you deal bludgeoning damage equal to {@damage 1d6} + your Strength modifier.",
+	];
+	assert.deepEqual(read(...several).map(w => [w.name, w.die, w.type, w.feature]), [["Beak", "1d4", "piercing", "Barbs"], ["Tail", "1d6", "bludgeoning", "Barbs"]]);
+	assert.deepEqual(read(...several.slice(1)), [], "nothing says that these are natural weapons");
+	assert.deepEqual(read("While shifted, you can make unarmed strikes with your beak.", several[1]), []);
 });

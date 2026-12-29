@@ -145,6 +145,7 @@ function naturalAttack (facts, style, weapon) {
 		damage: withMod(die, facts.mod[ability] + style.damage),
 		damageType: weapon.type,
 		natural: true,
+		feature: weapon.feature,
 	};
 }
 
