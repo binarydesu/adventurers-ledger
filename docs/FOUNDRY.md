@@ -75,8 +75,9 @@ migration computes the depth from the width and the height. Without these number
 ### Attacks without an item
 
 - Each attack of the sheet that belongs to no item of the inventory is a weapon of the type "natural": a bite, claws, or the
-  unarmed strike (`shared/foundry/attack-items.js`). It has an activity "attack" with the ability of the sheet. The damage
-  has the die only, because Foundry adds the modifier.
+  unarmed strike (`shared/foundry/attack-items.js`). It has an activity "attack" with the ability of the sheet. "Import
+  Data" is an update, so Foundry makes no activity by itself (`_preCreate` of `WeaponData` in `dnd5e` 6.1.2). The damage is
+  the die and `@mod`.
 - A feature that attacks in its own way, such as a bite with a bonus action, has this attack as an activity. It spends a use
   of the feature when the feature has uses.
 - Custom modifiers for attacks and damage are not in the file. The same is true for the weapons of the inventory.

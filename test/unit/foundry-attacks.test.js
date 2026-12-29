@@ -35,9 +35,9 @@ test("each attack without an item is a natural weapon with an attack", () => {
 		return [base.number, base.denomination, base.bonus, base.custom.formula, base.types[0], attack.ability, attack.type.classification, damage.includeBase, activation.type];
 	});
 	assert.deepEqual(summary, [
-		[1, 6, "", "", "piercing", "str", "weapon", true, "action"],
-		[1, 4, "", "", "piercing", "con", "weapon", true, "action"],
-		[null, null, "", "1", "bludgeoning", "str", "unarmed", true, "action"],
+		[1, 6, "@mod", "", "piercing", "str", "weapon", true, "action"],
+		[1, 4, "@mod", "", "piercing", "con", "weapon", true, "action"],
+		[null, null, "", "1 + @mod", "bludgeoning", "str", "unarmed", true, "action"],
 	]);
 	const ids = [actor._id, ...actor.items.flatMap(i => [i._id, ...activitiesOf(i).map(([id]) => id)])];
 	assert.ok(ids.every(id => /^[A-Za-z0-9]{16}$/.test(id)) && new Set(ids).size === ids.length);

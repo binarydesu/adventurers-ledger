@@ -151,7 +151,7 @@ test("a magic item does not have the price of the plain item", async () => {
 	assert.equal(items[3].weight, 2, "the other values of the base item stay");
 	// Foundry has 0 for an item without a price.
 	const actor = exportFoundryActor(char, evaluate(char, idx), idx);
-	assert.deepEqual(actor.items.filter(i => i.system.price).map(i => i.system.price.value), [0, 105, 5, 0, 70, 3]);
+	assert.deepEqual(actor.items.filter(i => i.system.price).map(i => i.system.price.value), [0, 105, 5, 0, 70, 3, 0], "the last one is the unarmed strike");
 });
 
 test("a variant can add and remove properties", async () => {

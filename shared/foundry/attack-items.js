@@ -11,15 +11,15 @@ import {DMG_TYPE_CODES, lc} from "../util.js";
 const ACTIVATIONS = new Map([["action", "action"], ["bonus", "bonus"], ["reaction", "reaction"]]);
 
 /**
- * The damage of an attack without the ability modifier, which Foundry adds. "1d6+3" is the die 1d6. An attack without a
- * die has a formula of its own.
+ * The damage of an attack: the die, and "@mod", which Foundry replaces with the ability modifier of the attack. "1d6+3" is
+ * the die 1d6. Foundry adds the modifier by itself only to some of these attacks, and never twice.
  */
-function damagePart (attack, bonus = "") {
-	const type = DMG_TYPE_CODES[attack.damageType] || attack.damageType;
+function damagePart ({damage, damageType}) {
+	const type = DMG_TYPE_CODES[damageType] || damageType;
 	const types = type ? [type] : [];
-	const die = /^(\d+)d(\d+)/.exec(attack.damage || "");
-	if (die) return {number: Number(die[1]), denomination: Number(die[2]), bonus, types, custom: {enabled: false, formula: ""}};
-	return {number: null, denomination: null, bonus: "", types, custom: {enabled: true, formula: bonus ? `1 + ${bonus}` : "1"}};
+	const die = /^(\d+)d(\d+)/.exec(damage || "");
+	if (die) return {number: Number(die[1]), denomination: Number(die[2]), bonus: "@mod", types, custom: {enabled: false, formula: ""}};
+	return {number: null, denomination: null, bonus: "", types, custom: {enabled: true, formula: "1 + @mod"}};
 }
 
 /** The range of an attack: {reach, value, long}, each null when it does not apply. "20/60" has a long range. */
@@ -87,7 +87,7 @@ export function addAttacks (documents, {char, sheet}) {
 		const feature = documents.items.find(item => item.type === "feat" && lc(item.name) === lc(from || name) && documents.flagsOf(item).source === source);
 		if (!feature) continue;
 		// The item of a feature has no damage of its own, so the activity has all of it.
-		const damage = {critical: {bonus: ""}, includeBase: false, parts: [damagePart(attack, "@mod")]};
+		const damage = {critical: {bonus: ""}, includeBase: false, parts: [damagePart(attack)]};
 		const activity = attackActivity(documents, attack, {
 			seed: `row|${attack.id}`, activation: ACTIVATIONS.get(type), damage, usesItem: Boolean(feature.system.uses?.max),
 		});
