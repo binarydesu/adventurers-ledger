@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Demo**
+
+- The first page of the hosted edition has the button "Try the demo". It shows two characters and a party with a fight, without 5etools data. All data of the demo is invented. The demo does not touch your own characters, and it keeps nothing that you change.
+
 **As a page of a 5etools site**
 
 - "Save State to File" of the site also has the characters, the parties of the DM, the NPCs and the roll tables. After "Load State from File", the page "Roster" shows what is new or newer, and it asks before it takes it.

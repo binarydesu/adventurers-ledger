@@ -87,7 +87,7 @@ export class BrowserDb {
 	}
 }
 
-/** The same without a browser, for the tests. */
+/** The same in memory, for the demo and for the tests. */
 export class MemoryDb {
 	constructor () {
 		this.rows = new Map();
@@ -103,5 +103,26 @@ export class MemoryDb {
 		this.rev++;
 		for (const r of structuredClone(rows)) this.rows.set(r.key, {...r, rev: this.rev});
 		return this.rev;
+	}
+}
+
+/** The documents of the demo. `load()` gives the rows of its start. They are gone with the page. */
+export class DemoDb extends MemoryDb {
+	#ready;
+
+	constructor (load) {
+		super();
+		this.#ready = load().then(rows => super.commit(this.rev, rows));
+		this.#ready.catch(() => {}); // the first request gets the error
+	}
+
+	async changes (since) {
+		await this.#ready;
+		return super.changes(since);
+	}
+
+	async commit (base, rows) {
+		await this.#ready;
+		return super.commit(base, rows);
 	}
 }

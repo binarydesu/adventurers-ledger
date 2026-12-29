@@ -5,6 +5,14 @@ It supports the 2014 rules and the 2024 rules. It needs no Ledger server and has
 
 The page contains no game content. Each person chooses the source of the rules data in the app.
 
+## Demo
+
+To look at the app without your own data, select "Try the demo" on the first page. The demo has two characters, a party
+with a fight, and some classes, spells and monsters. All of its data is invented for this app.
+
+The demo keeps nothing that you change, and it starts again after a reload. It does not touch your own characters. Nobody
+else can join its party. The button "End the demo" at the top brings you back. The demo needs a connection.
+
 ## First start
 
 Open the page and choose the rules data. You do this once in each browser.

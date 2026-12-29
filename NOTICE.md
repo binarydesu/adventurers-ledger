@@ -4,7 +4,8 @@
 
 Adventurer's Ledger contains no Dungeons & Dragons rules text, spells, monsters, images or other game
 content. It reads that data at run time from a 5etools source. The person who runs the app selects that
-source and is responsible for using data they are allowed to use.
+source and is responsible for using data they are allowed to use. The demo of the hosted edition has a small
+set of invented data (`client/demo`).
 
 Adventurer's Ledger is unofficial fan software. It is not affiliated with, endorsed or sponsored by
 Wizards of the Coast or the 5etools project. Dungeons & Dragons and D&D are trademarks of Wizards of

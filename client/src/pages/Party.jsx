@@ -1,7 +1,7 @@
 // Parties: list/create/join, live dashboard (DM view), settings with source white/blacklists.
 import {useCallback, useEffect, useRef, useState} from "react";
 import {get, post, put, del} from "../lib/api.js";
-import {STATIC} from "../lib/edition.js";
+import {DEMO, STATIC} from "../lib/edition.js";
 import {useApp} from "../lib/app.jsx";
 import {usePageLoad} from "../lib/page-load.js";
 import {useT} from "../i18n/index.js";
@@ -92,7 +92,7 @@ export function PartiesPage ({invite = ""}) {
 				if (STATIC && !player.check()) return;
 				try {
 					if (STATIC) await player.save();
-					const res = await post("/api/parties", {name: create.name, ruleset: create.ruleset, sourcePolicy: {mode: "whitelist", list: defaultCoreSources(create.ruleset)}});
+					const res = await post("/api/parties", {name: create.name, ruleset: create.ruleset, sourcePolicy: DEMO ? {mode: "all", list: []} : {mode: "whitelist", list: defaultCoreSources(create.ruleset)}});
 					navigate(`/party/${res.party.id}${STATIC ? "" : "/settings"}`);
 				} catch (err) {
 					toast(err.message, "error");
@@ -104,7 +104,7 @@ export function PartiesPage ({invite = ""}) {
 					<button className="btn btn-primary">{t("party.create")}</button>
 				</div>
 			</form></details>
-			<details className="panel" open={first || hasInvite}><summary className="panel__head"><span className="panel__title">{t("party.join")}</span></summary>
+			{DEMO ? null : <details className="panel" open={first || hasInvite}><summary className="panel__head"><span className="panel__title">{t("party.join")}</span></summary>
 			<form onSubmit={async e => {
 				e.preventDefault();
 				if (joining || (STATIC && !player.check())) return;
@@ -134,7 +134,7 @@ export function PartiesPage ({invite = ""}) {
 					{joinError ? <div className="field-error" role="alert">{joinError}</div> : null}
 					{free.length ? <button className="btn btn-primary" disabled={joining}>{t(joining ? "party.joining" : "party.join")}</button> : null}
 				</div>
-			</form></details>
+			</form></details>}
 		</div>
 		<div className="roster-foot">
 			{restored ? <Banner onClose={() => setRestored(null)}>{t(STATIC ? "trash.partyBackTable" : "trash.partyBack", {name: restored})}</Banner> : null}
@@ -309,7 +309,7 @@ export function PartyPage ({id, view}) {
 			{/* The line of the table says the same to the DM. */}
 			{table?.role === "dm" ? null : <span className={`small muted live-dot${dot[0] ? "" : " live-dot--off"}`}>{dot[1]}</span>}
 		</header>
-		{STATIC ? <TableBox partyId={id} table={table} onTable={setTable} /> : null}
+		{DEMO ? <p className="small muted">{t("demo.table")}</p> : STATIC ? <TableBox partyId={id} table={table} onTable={setTable} /> : null}
 		<div className="small muted party-facts">
 			<span>{isDm ? t("party.youAreDm") : t("party.dm", {name: party.dm})}</span>
 			<span>{t("party.rules", {ruleset: party.ruleset})}</span>

@@ -1,6 +1,6 @@
 # A demo with invented data (M)
 
-**Status:** ready-for-agent
+**Status:** done
 **Category:** enhancement
 **Blocked by:** None
 
@@ -21,12 +21,12 @@ a 5etools copy. A visitor without one sees nothing of the app.
 
 ## Acceptance criteria
 
-- [ ] One click leads from the start page to a sheet with values.
-- [ ] The set contains no content of a rulebook, and no link or preset for a 5etools copy. The checks in `test/hosted`
+- [x] One click leads from the start page to a sheet with values.
+- [x] The set contains no content of a rulebook, and no link or preset for a 5etools copy. The checks in `test/hosted`
       stay as they are.
-- [ ] Own characters and the chosen rules data are the same before and after a demo. A test proves it.
-- [ ] The demo works on a phone, and `test/helpers/phone-pages.mjs` has its new parts.
-- [ ] `README.md`, `docs/hosted/README.md` and `docs/HOSTED.md` name the demo.
+- [x] Own characters and the chosen rules data are the same before and after a demo. A test proves it.
+- [x] The demo works on a phone, and `test/helpers/phone-pages.mjs` has its new parts.
+- [x] `README.md`, `docs/hosted/README.md` and `docs/HOSTED.md` name the demo.
 
 ## Notes
 

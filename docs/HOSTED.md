@@ -37,6 +37,7 @@ In this page, `static/` stands for the folder `client/src/backend/static/`.
 | `assets/hosted-<hash>.js`, `.css` | The app and its styles | `client/src/main.jsx` and all that it imports |
 | `assets/data-worker-<hash>.js` | The data build | `static/data-worker.js` |
 | `assets/image-<hash>.js` | The work on uploaded pictures, which loads only when a page needs it | `client/src/lib/image.js` |
+| `demo/` | The invented rules data and the start of the demo (see part 5) | `client/demo/rules.mjs`, `client/demo/start.mjs` |
 | `sw.js` | The service worker | `client/hosted-sw.js`, completed by `scripts/hosted-sw.mjs` |
 | `lib/peerjs.js` | The library for direct connections | The package `peerjs` |
 | `lib/LICENSES.txt`, `LICENSE`, `NOTICE.md` | Licenses of the shipped code | `client/vite.config.js` collects them |
@@ -144,6 +145,19 @@ For an address, the app looks for new files at most once in 24 hours. After a lo
 asks for the state of each file with `HEAD`, and compares `ETag`, `Last-Modified` and the length. If a file is
 different, the worker builds the data again. If the result is different, the user gets a message. The open page keeps
 its data until the next start.
+
+### The demo
+
+The demo is the same page with `?demo` in its address. The button "Try the demo" on the first page leads to it.
+
+- `client/demo/rules.mjs` has the rules data, in the format of 5etools. All of it is invented. Do not put content of a
+  rulebook there.
+- `client/demo/start.mjs` makes the two characters and the party with the code of the app. It runs during the build.
+- `DEMO` in `lib/edition.js` is true in the demo. `static/hosted-source.js` then reads the folder `demo/data/`, and
+  `DemoDb` in `static/db.js` holds the documents in memory. A reload starts the demo again.
+- `lib/test-page.js` puts `demo:` before each name in the storage. Thus the demo never changes the data of the user.
+  `endDemo()` in `lib/demo.js` removes these names.
+- The browser loads the folder `demo/` only in the demo. It is not in the list of the service worker.
 
 ## 6. The API without a server
 
@@ -310,7 +324,8 @@ The pages are the same files as in the other editions. These are the ones with p
 
 | File | What is different |
 |---|---|
-| `pages/GameData.jsx` | Only in this edition: data source, homebrew and backup |
+| `pages/GameData.jsx` | Only in this edition: data source, homebrew, backup, and the button of the demo |
+| `components/DemoLine.jsx` | The line at the top of the demo |
 | `pages/Roster.jsx` | Reminder for the backup, and "How to keep them safe" |
 | `pages/Party.jsx` | Name of the player, invite link, and the state of the table (`components/party/TableBox.jsx`) |
 | `components/AppFoot.jsx` | Links to the version, the forms on GitHub and the legal notice |
@@ -336,6 +351,7 @@ The test page and the real page have the same origin, so they would share one st
 | File | What it tests |
 |---|---|
 | `test/hosted/hosted.spec.js` | Data source, homebrew, pages, parties between two browsers |
+| `test/hosted/demo.spec.js` | The demo, and that it leaves the data of the user alone |
 | `test/hosted/keep.spec.js` | The ways to keep the characters |
 | `test/hosted/offline.spec.js` | The service worker, with two versions of the page |
 | `test/hosted/phone.spec.js` | All pages and dialogs in the size of a phone |

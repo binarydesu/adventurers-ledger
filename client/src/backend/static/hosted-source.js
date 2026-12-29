@@ -1,6 +1,7 @@
 // Where the hosted edition gets its rules data from. The page has no data of its own. The user names the address of a
 // 5etools copy or picks a ZIP file with one. The choice is in localStorage, and the files are in data-files.js.
 import {websiteOfSource} from "../../../../server/website.js";
+import {DEMO} from "../../lib/edition.js";
 import {FetchLoader, loginHeaders} from "./fetch-loader.js";
 import {BuiltData} from "./built-data.js";
 import {STORED_BASE, brewIds, builtRows, clearFiles, dataOfZip, deleteBrew as removeBrew, listBrews as storedBrews, readBrew, saveBrew, saveFiles} from "./data-files.js";
@@ -246,6 +247,7 @@ export const sharing = {
 
 /** The same as in `site-source.js`, or null when the user has not chosen yet. */
 export function readSource () {
+	if (DEMO) return {data: {base: new URL("demo/data/", document.baseURI).href}, images: null, website: null};
 	const choice = currentChoice();
 	if (!choice) return null;
 	if (choice.kind === "zip") return {data: {base: STORED_BASE, stored: true}, images: choice.images, website: null};
@@ -259,6 +261,7 @@ export function readSource () {
  * address of the choice never has a login in it (chooseAddress).
  */
 export function openBuilt ({app, build, onNew}) {
+	if (DEMO) return null;
 	const source = readSource();
 	if (!source) return null;
 	const loader = source.data.stored ? null : new FetchLoader(source.data.base, {login: source.data.login});
@@ -273,6 +276,7 @@ export function openBuilt ({app, build, onNew}) {
 }
 
 export async function readContent () {
+	if (DEMO) return {files: [], blocklist: [], problems: []};
 	try {
 		return {files: await storedBrews(), blocklist: [], problems: []};
 	} catch (e) {

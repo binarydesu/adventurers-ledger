@@ -438,6 +438,13 @@ export default {
 	"site.problems": "Not used: {n}",
 
 	// The user chooses the 5etools data in the app (hosted edition)
+	"demo.name": "Demo",
+	"demo.title": "Just looking?",
+	"demo.intro": "The demo has two characters and a party with a fight. Its classes, spells and monsters are invented. It needs no 5etools data and does not touch your own characters.",
+	"demo.start": "Try the demo",
+	"demo.line": "This is a demo with invented data. It keeps nothing that you change.",
+	"demo.end": "End the demo",
+	"demo.table": "In the demo, nobody else can join. With your own data, a link brings your players here.",
 	"source.welcome": "Welcome to the Adventurer's Ledger",
 	"source.intro": "This page builds characters for the 5e rules. It has no game content. Choose where your rules data comes from: the address of a 5etools copy, or a ZIP file of one. You do this once in each browser.",
 	"source.invite": "You opened an invite link. The app needs rules data first. The page of the party opens after that.",

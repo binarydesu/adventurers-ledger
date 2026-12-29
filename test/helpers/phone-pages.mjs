@@ -855,3 +855,23 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await check("delete a character for good");
 	await page.getByRole("dialog").getByRole("button", {name: "Cancel"}).click();
 }
+
+/** The demo of the hosted edition, from its button on the first page to its end. */
+export async function walkDemo (page, check) {
+	await page.getByRole("link", {name: "Try the demo"}).click();
+	await expect(page.locator(".sheet-name")).toHaveText("Mara Tidewell");
+	await expect(page.getByRole("region", {name: "Demo"})).toBeVisible();
+	await check("demo, sheet");
+	for (const [link, text] of [["Roster", "Wick Halfcandle"], ["Parties", "The Lowbridge Crossing"]]) {
+		await page.locator(".app-nav").getByRole("link", {name: link}).click();
+		await expect(page.locator("main").getByText(text, {exact: true})).toBeVisible();
+		await check(`demo, ${link}`);
+	}
+	for (const view of ["", "/initiative", "/treasury", "/notes", "/prepare"]) {
+		await page.goto(`./?demo#/party/demo-party${view}`);
+		await expect(page.locator(".party-nav")).toBeVisible();
+		await check(`demo, party${view}`);
+	}
+	await page.getByRole("button", {name: "End the demo"}).click();
+	await expect(page.getByRole("link", {name: "Try the demo"})).toBeVisible();
+}

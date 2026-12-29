@@ -4,8 +4,9 @@
 import {IMAGE_PATH_RE} from "../../../server/data/loader.js";
 import {t} from "../i18n/index.js";
 import {ApiError} from "../lib/api-error.js";
+import {DEMO} from "../lib/edition.js";
 import {LedgerApp} from "./static/app.js";
-import {BrowserDb} from "./static/db.js";
+import {BrowserDb, DemoDb} from "./static/db.js";
 import {NO_ANSWER, loginHeaders} from "./static/fetch-loader.js";
 import {createTransport} from "./static/peer.js";
 import {StateCopy} from "./static/state-copy.js";
@@ -139,14 +140,21 @@ export async function loadBundle () {
 /** What came besides the 5etools data: {files, blocked, problems, other}. */
 export const siteContentInfo = () => content;
 
+/** The characters and the party that the demo starts with. */
+async function demoStart () {
+	const res = await fetch(new URL("demo/start.json", PAGE));
+	if (!res.ok) throw new ApiError(503, "data_unavailable", `demo/start.json: HTTP ${res.status}`);
+	return res.json();
+}
+
 const app = new LedgerApp({
-	db: new BrowserDb(),
+	db: DEMO ? new DemoDb(demoStart) : new BrowserDb(),
 	transport: createTransport(PAGE),
 	compendium: once(() => loadPart("monsters")),
 	siteUrl: source?.website || null,
 	sharing,
 	dataState: source ? "ready" : "unconfigured",
-	channel: "BroadcastChannel" in globalThis ? new BroadcastChannel("adventurers-ledger") : null,
+	channel: !DEMO && "BroadcastChannel" in globalThis ? new BroadcastChannel("adventurers-ledger") : null,
 });
 app.start().catch(console.error);
 addEventListener("online", () => app.retry());

@@ -3,7 +3,7 @@ import {StrictMode, useMemo, useState} from "react";
 import {createRoot} from "react-dom/client";
 import {AppProvider} from "./lib/app.jsx";
 import {I18nContext, t, setLanguage, initialLanguage, saveLanguage} from "./i18n/index.js";
-import {IN_SITE, STATIC} from "./lib/edition.js";
+import {DEMO, IN_SITE, STATIC} from "./lib/edition.js";
 import {startKeeping} from "./lib/keep-data.js";
 import {startStateCopy} from "./lib/state-copy.js";
 import {App} from "./App.jsx";
@@ -37,7 +37,7 @@ function Root () {
 	</I18nContext.Provider>;
 }
 
-if (STATIC) startKeeping();
+if (STATIC && !DEMO) startKeeping();
 if (IN_SITE) startStateCopy();
 
 createRoot(document.getElementById("root")).render(

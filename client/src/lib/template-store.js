@@ -2,7 +2,8 @@
 // server. Storage can be missing (private window, blocked site data): every call then fails quietly.
 import {fileStore} from "./file-store.js";
 
-const template = fileStore("ledger-sheet-template", "official");
+export const TEMPLATE_DATABASE = "ledger-sheet-template";
+const template = fileStore(TEMPLATE_DATABASE, "official");
 
 /** The saved file as {name, bytes}, or null. */
 export async function loadTemplate () {

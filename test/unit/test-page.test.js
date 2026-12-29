@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import {separateStorage} from "../../client/src/lib/test-page.js";
+import {STORAGE_MARK, separateStorage} from "../../client/src/lib/test-page.js";
 
 const src = path.resolve(import.meta.dirname, "../../client/src");
 const read = file => fs.readFileSync(path.join(src, file), "utf8");
@@ -18,7 +18,7 @@ test("test page: all names in the browser storage get a mark", () => {
 	class BroadcastChannel { constructor (name) { this.name = log(name); } }
 	class LockManager { request (name) { log(name); } }
 	const scope = {Storage, IDBFactory, BroadcastChannel, LockManager};
-	separateStorage(scope);
+	separateStorage(scope, "test-page:");
 	const store = new Storage();
 	store.getItem("a");
 	store.setItem("b", "1");
@@ -28,7 +28,15 @@ test("test page: all names in the browser storage get a mark", () => {
 	assert.ok(new scope.BroadcastChannel("f") instanceof BroadcastChannel);
 	new LockManager().request("g", () => {});
 	assert.deepEqual(names, ["test-page:a", "test-page:b=1", "test-page:c", "test-page:d@2", "test-page:e", "test-page:f", "test-page:g"]);
-	assert.doesNotThrow(() => separateStorage({}), "a worker has no Storage");
+	assert.doesNotThrow(() => separateStorage({}, "test-page:"), "a worker has no Storage");
+});
+
+test("the real page has no mark, and the demo has one of its own", async () => {
+	assert.equal(STORAGE_MARK, "");
+	assert.equal((await import("../../client/src/lib/edition.js")).DEMO, false);
+	// Without the build, the module cannot know its edition. So this reads the text.
+	assert.match(read("lib/edition.js"), /export const DEMO = HOSTED && /);
+	assert.match(read("lib/test-page.js"), /STORAGE_MARK = `\$\{TEST_PAGE \? "test-page:" : ""\}\$\{DEMO \? "demo:" : ""\}`/);
 });
 
 test("test page: nothing gets past the marks", () => {

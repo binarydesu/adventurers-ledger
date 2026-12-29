@@ -11,6 +11,7 @@ import {useT} from "../i18n/index.js";
 import {Icon, IconButton} from "../components/ui.jsx";
 import {BrewBar, BrewSearch, DeleteBrews, useBrewSelection} from "../components/sources/BrewSelection.jsx";
 import {HomebrewBrowser} from "../components/sources/HomebrewBrowser.jsx";
+import {DEMO_ADDRESS} from "../lib/demo.js";
 import {countOfDm, LocalBackup} from "../components/storage/LocalBackup.jsx";
 
 /** Every part of the app gets the new data, and no part keeps the old ones. */
@@ -283,7 +284,10 @@ export function GameDataPage () {
 		{choice ? null : <>
 			<h2 className="section-title">{t("source.welcome")}</h2>
 			<p>{t("source.intro")}</p>
-			{route.name === "join" ? <><div className="alert alert-info">{t("source.invite")}</div><DataOfDm invite={route.params.invite} /></> : null}
+			{route.name === "join" ? <><div className="alert alert-info">{t("source.invite")}</div><DataOfDm invite={route.params.invite} /></> : <div className="panel" data-testid="demo">
+				<div className="panel__head"><h2 className="panel__title">{t("demo.title")}</h2></div>
+				<div className="panel__body"><p>{t("demo.intro")}</p><a className="btn" href={DEMO_ADDRESS}>{t("demo.start")}</a></div>
+			</div>}
 		</>}
 		<div className="panel" data-testid="source">
 			<div className="panel__head"><h2 className="panel__title">{t(!choice && route.name === "join" ? "source.own" : "source.title")}</h2></div>

@@ -19,6 +19,8 @@ The pictures show synthetic test data.
 
 ## Start
 
+To look around first, open [the demo](https://binarydesu.github.io/adventurers-ledger/?demo#/c/demo-mara/sheet). It has two characters and a party with invented data. It needs no 5etools copy.
+
 1. Open [the app](https://binarydesu.github.io/adventurers-ledger/). This is the hosted edition. It needs no account and no installation.
 2. Choose your rules data: the address or a ZIP file of a 5etools copy. You do this once in each browser.
 3. Create a character, or create a party and invite your players with a link.

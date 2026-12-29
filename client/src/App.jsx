@@ -1,11 +1,12 @@
 import {useApp} from "./lib/app.jsx";
 import {PARTY_VIEWS, useRoute, navigate} from "./lib/router.js";
 import {post} from "./lib/api.js";
-import {HOSTED, IN_SITE, STATIC, TEST_PAGE} from "./lib/edition.js";
+import {DEMO, HOSTED, IN_SITE, STATIC, TEST_PAGE} from "./lib/edition.js";
 import {useT} from "./i18n/index.js";
 import {Toasts, Spinner, DieIcon, Icon} from "./components/ui.jsx";
 import {ErrorBoundary} from "./components/ErrorBoundary.jsx";
 import {DataFormatNotice, NewDataNotice} from "./components/DataFormatNotice.jsx";
+import {DemoLine} from "./components/DemoLine.jsx";
 import {AppFoot} from "./components/AppFoot.jsx";
 import {DiceLog} from "./components/DiceLog.jsx";
 import {EntityPopover} from "./components/EntityView.jsx";
@@ -53,7 +54,7 @@ function Nav ({route}) {
 		{link("/parties", "parties", t("nav.parties"))}
 		{IN_SITE ? null : link("/tools", "tools", t("nav.tools"))}
 		{STATIC ? null : link("/homebrew", "homebrew", t("nav.homebrew"))}
-		{HOSTED ? link("/data", "data", t("nav.data")) : null}
+		{HOSTED && !DEMO ? link("/data", "data", t("nav.data")) : null}
 		{inMenu ? null : admin}
 		<span className="spacer" />
 		<button className="nav-btn" aria-expanded={diceOpen === "all"} onClick={() => setDiceOpen(diceOpen === "all" ? false : "all")}><DieIcon /> {t("nav.dice")}{allSecret ? <span role="img" aria-label={t("dice.secretOn")} title={t("dice.secretOn")}><Icon name="eyeoff" size={15} /></span> : null}</button>
@@ -101,7 +102,7 @@ function Page ({route}) {
 
 function DataError ({message, onRetry}) {
 	const t = useT();
-	return <div className="alert alert-danger">{message} <button className="btn btn-sm" onClick={onRetry}>{t("common.retry")}</button>{HOSTED ? <> <a className="btn btn-sm" href="#/data">{t("source.other")}</a></> : null}</div>;
+	return <div className="alert alert-danger">{message} <button className="btn btn-sm" onClick={onRetry}>{t("common.retry")}</button>{HOSTED && !DEMO ? <> <a className="btn btn-sm" href="#/data">{t("source.other")}</a></> : null}</div>;
 }
 
 export function App () {
@@ -112,7 +113,7 @@ export function App () {
 	let content;
 	if (!session) content = <Spinner label={t("common.loading")} />;
 	// This page needs no data: the user can change a source that is gone, and still save the characters.
-	else if (HOSTED && (session.data === "unconfigured" || route.name === "data")) content = <GameDataPage />;
+	else if (HOSTED && !DEMO && (session.data === "unconfigured" || route.name === "data")) content = <GameDataPage />;
 	else if (STATIC) content = idx ? <Page route={route} /> : dataError ? <DataError message={dataError} onRetry={loadData} /> : <Spinner label={t("data.loading")} />;
 	else if (!session.user && session.unreachable) content = <div className="alert alert-warning" role="alert">{t("app.unreachable")} <button className="btn btn-sm" onClick={reloadSession}>{t("common.retry")}</button></div>;
 	else if (!session.user && session.needsSetup) content = <SetupPage />;
@@ -127,6 +128,7 @@ export function App () {
 			<h1 className="page__title" onClick={() => navigate("/")}>{t("app.name")}</h1>
 			{TEST_PAGE ? <span className="page__test">{t("app.testPage", {state: TEST_PAGE})}</span> : <span className="page__subtitle">{t("app.tagline")}</span>}
 		</header>}
+		{DEMO ? <DemoLine /> : null}
 		{session?.user && !session.user.mustChangePassword && !(HOSTED && session.data === "unconfigured") ? <Nav route={route} /> : null}
 		{/* A page that fails must not take the menu with it. Another page starts anew. */}
 		<main>{session?.user ? <><DataFormatNotice /><NewDataNotice /></> : null}<ErrorBoundary key={pageKey(route)} where={JSON.stringify(route)}>{content}</ErrorBoundary>{session?.user ? <AppFoot /> : null}</main>

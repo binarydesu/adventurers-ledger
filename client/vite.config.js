@@ -2,6 +2,7 @@ import {defineConfig} from "vite";
 import react from "@vitejs/plugin-react";
 import fs from "node:fs";
 import path from "node:path";
+import {demoFiles} from "./demo/start.mjs";
 import {writeServiceWorker} from "../scripts/hosted-sw.mjs";
 import {legalPage} from "../scripts/legal-page.mjs";
 
@@ -53,11 +54,13 @@ const hostedFiles = {
 	transformIndexHtml: html => (process.env.VITE_TEST_PAGE ? html.replace("<title>", "<meta name=\"robots\" content=\"noindex\">\n\t<title>Test: ") : html),
 	generateBundle: {
 		order: "post",
-		handler (_, bundle) {
+		async handler (_, bundle) {
 			bundle["hosted.html"].fileName = "index.html";
 			for (const f of ["icon-192.png", "icon-512.png", "icon-maskable-512.png"]) this.emitFile({type: "asset", fileName: `icons/${f}`, source: fs.readFileSync(here(`public/icons/${f}`))});
 			this.emitFile({type: "asset", fileName: "lib/peerjs.js", source: packageFile("peerjs", "dist/peerjs.min.js").replace(/\n\/\/# sourceMappingURL=.*\s*$/, "\n")});
 			this.emitFile({type: "asset", fileName: "lib/LICENSES.txt", source: ["react", "react-dom", "scheduler", ...PEERJS].map(licenseOf).join("\n\n----------\n\n")});
+			// The browser loads the demo only after the click on its button, so the service worker does not have these files.
+			for (const [fileName, source] of Object.entries(await demoFiles())) this.emitFile({type: "asset", fileName, source});
 			if (LEGAL_PAGE) this.emitFile({type: "asset", fileName: "legal.html", source: LEGAL_PAGE});
 			for (const f of ["LICENSE", "NOTICE.md"]) this.emitFile({type: "asset", fileName: f, source: fs.readFileSync(here(`../${f}`))});
 		},

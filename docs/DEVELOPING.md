@@ -74,6 +74,7 @@ shared/          code for the server and the browser
   pdf/           PDF files and the official sheet
 server/          the API, the storage, the accounts
   data/          reads 5etools files and builds the rules data
+client/demo/     the invented data of the demo in the hosted edition
 client/src/      the React app
   pages/         one file for each page
   components/    parts of pages, in folders by area
