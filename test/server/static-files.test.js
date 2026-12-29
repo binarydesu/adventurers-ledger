@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
+import {setTimeout as sleep} from "node:timers/promises";
 import {tempDir} from "../helpers/helpers.mjs";
 import {loadConfig} from "../../server/config.js";
 import {createServer} from "../../server/index.js";
@@ -93,5 +94,7 @@ test("an address without a route and a wrong method have an error of the API", a
 test("the log has a line for each request, but not for assets, live streams and the health check", async () => {
 	logs.length = 0;
 	for (const target of ["/assets/a.js", "/api/health", "/api/parties/1/events", "/party/1"]) await ask(app, target);
+	// The client can have the whole answer before the server writes the line.
+	for (let i = 0; i < 100 && !logs.length; ++i) await sleep(20);
 	assert.deepEqual(logs.map(line => line.replace(/\d+ms$/, "ms")), ["GET /party/1 200 ms"]);
 });
