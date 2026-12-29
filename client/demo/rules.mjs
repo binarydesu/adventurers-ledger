@@ -51,7 +51,7 @@ const CLASSES = {
 			[1, "Second Breath", `You breathe in and go on. As a Bonus Action, you regain {@dice 1d10 + 2} hit points. ${twice}`],
 			[1, "Wall of One", "While you hold a shield, an enemy that starts its turn beside you cannot move past you without a fight."],
 			[2, "Take the Blow", `When an attack hits an ally within 5 feet of you, you can use your Reaction to take the damage in their place. ${onceShort}`],
-			[5, "Extra Attack", "You can attack twice when you take the Attack action on your turn."],
+			[5, "Extra Attack", "You strike two times where others strike once."],
 			[6, "Loud Voice", `As an Action, you shout one short order. Each ally who hears it can move up to 10 feet at once. ${once}`],
 			[9, "Stubborn", `When you fail a saving throw, you can roll it again. ${once}`],
 			[11, "Heavy Hand", "The first hit of each of your turns deals {@damage 1d8} additional damage."],
