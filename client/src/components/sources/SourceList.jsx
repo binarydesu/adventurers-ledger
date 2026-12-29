@@ -52,9 +52,10 @@ export function SourceList ({sources, picked, onPick}) {
 	return <div role="group" aria-label={t("sources.list")}>
 		<div className="sources-filter">
 			{/* The list can stand in a form. Enter in the search does not send it. */}
-			<input type="search" placeholder={t("sources.search")} aria-label={t("sources.search")} value={search} onChange={e => setSearch(e.target.value)} onKeyDown={e => {
-				if (e.key === "Enter") e.preventDefault();
-			}} />
+			<input type="search" placeholder={t("sources.search")} aria-label={t("sources.search")} value={search} onChange={e => setSearch(e.target.value)}
+				onKeyDown={e => {
+					if (e.key === "Enter") e.preventDefault();
+				}} />
 			<select aria-label={t("sources.group")} value={group} onChange={e => setGroup(e.target.value)}>
 				<option value="">{t("sources.group.all")}</option>
 				{groups.map(([g]) => <option key={g} value={g}>{t(`content.group.${g}`)}</option>)}
@@ -63,7 +64,10 @@ export function SourceList ({sources, picked, onPick}) {
 				<option value="">{t("sources.year.all")}</option>
 				{RULESETS.map(y => <option key={y} value={y}>{t(`sources.year.${y}`)}</option>)}
 			</select>
-			<label className="sources-all"><input type="checkbox" checked={onlyPicked} onChange={e => setOnlyPicked(e.target.checked)} /><span>{t("sources.onlySelected")}</span></label>
+			<label className="sources-all">
+				<input type="checkbox" checked={onlyPicked} onChange={e => setOnlyPicked(e.target.checked)} />
+				<span>{t("sources.onlySelected")}</span>
+			</label>
 		</div>
 		<div className="sources-bar">
 			<ManyBox list={shown} isPicked={isPicked} onPick={onPick}>{t(filtered ? "brew.selectShown" : "brew.selectAll", {n: shown.length})}</ManyBox>
@@ -71,8 +75,19 @@ export function SourceList ({sources, picked, onPick}) {
 		</div>
 		<div className="sources-list">
 			{shownGroups.map(([g, list]) => <div key={g}>
-				<div className="sources-group"><ManyBox list={list} isPicked={isPicked} onPick={onPick}>{t(`content.group.${g}`)} <span className="small muted">{list.filter(isPicked).length}/{list.length}</span></ManyBox></div>
-				{list.map(s => <label key={s.id} title={s.id}><input type="checkbox" checked={isPicked(s)} onChange={() => onPick([s.id], !isPicked(s))} /><span>{s.name} <span className="small muted">{[s.abbreviation || s.id, s.edition, s.count].filter(x => x != null && x !== "").join(" · ")}</span></span></label>)}
+				<div className="sources-group">
+					<ManyBox list={list} isPicked={isPicked} onPick={onPick}>
+						{t(`content.group.${g}`)}{" "}
+						<span className="small muted">{list.filter(isPicked).length}/{list.length}</span>
+					</ManyBox>
+				</div>
+				{list.map(s => <label key={s.id} title={s.id}>
+					<input type="checkbox" checked={isPicked(s)} onChange={() => onPick([s.id], !isPicked(s))} />
+					<span>
+						{s.name}{" "}
+						<span className="small muted">{[s.abbreviation || s.id, s.edition, s.count].filter(x => x != null && x !== "").join(" · ")}</span>
+					</span>
+				</label>)}
 			</div>)}
 			{shown.length ? null : <p className="muted">{t("sources.noMatch")}</p>}
 		</div>

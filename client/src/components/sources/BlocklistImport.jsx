@@ -37,10 +37,16 @@ function Summary ({parsed, result}) {
 		<p><b>{result.headline}</b></p>
 		{result.warning ? <div className="alert alert-warning">{result.warning}</div> : null}
 		{result.notes.map(note => <p key={note}>{note}</p>)}
-		{unknownSources.length ? <p>{t("content.import.unknown", {sources: countText(t, "sources", unknownSources.length), list: shortList(t, unknownSources)})}</p> : null}
+		{unknownSources.length
+			? <p>{t("content.import.unknown", {sources: countText(t, "sources", unknownSources.length), list: shortList(t, unknownSources)})}</p>
+			: null}
 		{skipped.length ? <>
 			<p>{t("content.import.skipped", {n: skipped.length})}</p>
-			<ul>{reasons.map(({reason, list}) => <li key={reason}>{t(`content.import.skip.${reason}`, {n: list.length, categories: shortList(t, [...new Set(list.map(s => s.category))])})}</li>)}</ul>
+			<ul>{reasons.map(({
+				reason, list
+			}) => <li key={reason}>
+				{t(`content.import.skip.${reason}`, {n: list.length, categories: shortList(t, [...new Set(list.map(s => s.category))])})}
+			</li>)}</ul>
 		</> : null}
 	</>;
 }
@@ -77,7 +83,8 @@ export function BlocklistImport ({knownIds, plan, className = "btn btn-xs"}) {
 		</> : <button type="button" className="btn" onClick={close}>{t("common.close")}</button>}>
 			<div className="import-summary">
 				<p className="small muted">{file.name}</p>
-				{file.error ? <div className="alert alert-danger" role="alert">{t(`content.import.error.${file.error}`)}</div> : <Summary parsed={file.parsed} result={result} />}
+				{file.error ? <div className="alert alert-danger" role="alert">{t(`content.import.error.${file.error}`)}</div> : <Summary parsed={file.parsed}
+					result={result} />}
 			</div>
 		</Modal>, portalRoot()) : null}
 	</>;

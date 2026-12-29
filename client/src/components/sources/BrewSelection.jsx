@@ -36,7 +36,8 @@ export function useBrewSelection (list, textOf, mayPick = () => true) {
 
 export function BrewSearch ({selection}) {
 	const t = useT();
-	return <input type="search" className="brew-search" placeholder={t("brew.search")} aria-label={t("brew.search")} value={selection.search} onChange={e => selection.setSearch(e.target.value)} />;
+	return <input type="search" className="brew-search" placeholder={t("brew.search")} aria-label={t("brew.search")} value={selection.search}
+		onChange={e => selection.setSearch(e.target.value)} />;
 }
 
 /** The box for all shown files, the count, and the buttons for the selected files (`children`). */

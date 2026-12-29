@@ -52,7 +52,9 @@ export function HomebrewList ({list, isAdmin, reload}) {
 			const res = await post("/api/homebrew/bulk", {action, ids: sent.map(b => b.id)});
 			// The server knows no name for a file that is gone, but this list still has it.
 			const names = new Map(sent.map(b => [b.id, b.name]));
-			setFailed([...res.failed.map(f => ({...f, name: f.name || names.get(f.id)})), ...quarantined.map(b => ({id: b.id, name: b.name, reason: "quarantined"}))]);
+			setFailed([
+				...res.failed.map(f => ({...f, name: f.name || names.get(f.id)})), ...quarantined.map(b => ({id: b.id, name: b.name, reason: "quarantined"}))
+			]);
 			// Files that are done leave the selection. The others stay selected.
 			pick(res.done, false);
 			if (res.done.length) {
@@ -71,12 +73,24 @@ export function HomebrewList ({list, isAdmin, reload}) {
 		{list.length ? <BrewSearch selection={selection} /> : null}
 		{selectable || failed.length ? <div className="brew-sticky" style={{top: menuHeight}}>
 			{selectable ? <BrewBar selection={selection} busy={busy}>
-				<button type="button" className="btn btn-sm" disabled={busy || !canSwitch(false)} onClick={() => changeMany("enable", selected)}><Icon name="eye" size={14} /> {t("brew.switchOn")}</button>
-				<button type="button" className="btn btn-sm" disabled={busy || !canSwitch(true)} onClick={() => changeMany("disable", selected)}><Icon name="eyeoff" size={14} /> {t("brew.switchOff")}</button>
-				<button type="button" className="btn btn-sm btn-danger" disabled={busy || !selected.length} onClick={() => setAskMany(selected)}><Icon name="trash" size={14} /> {t("common.delete")}</button>
+				<button type="button" className="btn btn-sm" disabled={busy || !canSwitch(false)} onClick={() => changeMany("enable", selected)}>
+					<Icon name="eye" size={14} />{" "}
+					{t("brew.switchOn")}
+				</button>
+				<button type="button" className="btn btn-sm" disabled={busy || !canSwitch(true)} onClick={() => changeMany("disable", selected)}>
+					<Icon name="eyeoff" size={14} />{" "}
+					{t("brew.switchOff")}
+				</button>
+				<button type="button" className="btn btn-sm btn-danger" disabled={busy || !selected.length} onClick={() => setAskMany(selected)}>
+					<Icon name="trash" size={14} />{" "}
+					{t("common.delete")}
+				</button>
 			</BrewBar> : null}
 			{failed.length ? <div className="alert alert-warning brew-failed" role="alert">
-				<div className="brew-failed__head"><b>{t("brew.failed.title")}</b><button type="button" className="plain-btn" aria-label={t("common.close")} onClick={() => setFailed([])}>{"✕"}</button></div>
+				<div className="brew-failed__head">
+					<b>{t("brew.failed.title")}</b>
+					<button type="button" className="plain-btn" aria-label={t("common.close")} onClick={() => setFailed([])}>{"✕"}</button>
+				</div>
 				<ul>{failed.map(f => <li key={f.id}>{t("brew.failed.line", {name: f.name || f.id, reason: t(`brew.failed.${f.reason}`)})}</li>)}</ul>
 			</div> : null}
 		</div> : null}
@@ -85,15 +99,23 @@ export function HomebrewList ({list, isAdmin, reload}) {
 			const boxId = `brew-${b.id}`;
 			return <tr key={b.id} className={[b.disabled ? "row--off" : "", own && selection.has(b) ? "selected" : ""].join(" ").trim() || undefined}>
 				{selectable ? <td className="brew-cell-check">{own ? <label className="brew-check">
-					<input type="checkbox" id={boxId} aria-label={t("brew.selectOne", {name: b.name})} checked={selection.has(b)} disabled={busy} onChange={e => pick([b.id], e.target.checked)} />
+					<input type="checkbox" id={boxId} aria-label={t("brew.selectOne", {name: b.name})} checked={selection.has(b)} disabled={busy}
+						onChange={e => pick([b.id], e.target.checked)} />
 				</label> : null}</td> : null}
 				<td className="brew-cell-main">
 					{own ? <label className="brew-name" htmlFor={boxId}><b>{b.name}</b></label> : <span className="brew-name"><b>{b.name}</b></span>}
 					{b.disabled ? <span className="tag tag-off">{t("brew.off")}</span> : null}
 					<div className="small muted">{sourceIds(b)}</div>
 					{b.disabled ? <div className="small muted">{t("brew.offHint")}</div> : null}
-					{b.quarantined ? <div className="small text-danger">{t("brew.quarantined")} {b.quarantined.reason ? <span className="muted">({b.quarantined.reason})</span> : null}</div> : null}
-					{own && b.findings ? <div><button type="button" className="btn btn-sm btn-link brew-findings" onClick={() => setShowFindings(b)}>{b.findings === 1 ? t("finding.one") : t("finding.count", {n: b.findings})}</button></div> : null}
+					{b.quarantined ? <div className="small text-danger">
+						{t("brew.quarantined")}{" "}
+						{b.quarantined.reason ? <span className="muted">({b.quarantined.reason})</span> : null}
+					</div> : null}
+					{own && b.findings ? <div>
+						<button type="button" className="btn btn-sm btn-link brew-findings" onClick={() => setShowFindings(b)}>{b.findings === 1
+							? t("finding.one")
+							: t("finding.count", {n: b.findings})}</button>
+					</div> : null}
 				</td>
 				<td className="brew-cell-count small">{t("brew.entries", {count: b.count})}</td>
 				<td className="brew-cell-by small muted">{t("brew.by", {user: b.uploadedBy})}</td>
@@ -104,17 +126,19 @@ export function HomebrewList ({list, isAdmin, reload}) {
 							await refresh();
 							takeNewData();
 						}} /> : null}
-						{own && !b.quarantined ? <IconButton icon={b.disabled ? "eye" : "eyeoff"} label={b.disabled ? t("brew.switchOn") : t("brew.switchOff")} onClick={async () => {
-							await put(`/api/homebrew/${b.id}`, {enabled: Boolean(b.disabled)}).catch(e => toast(e.message, "error"));
-							await refresh();
-							takeNewData();
-						}} /> : null}
+						{own && !b.quarantined ? <IconButton icon={b.disabled ? "eye" : "eyeoff"} label={b.disabled ? t("brew.switchOn") : t("brew.switchOff")}
+							onClick={async () => {
+								await put(`/api/homebrew/${b.id}`, {enabled: Boolean(b.disabled)}).catch(e => toast(e.message, "error"));
+								await refresh();
+								takeNewData();
+							}} /> : null}
 						{own ? <IconButton icon="trash" variant="danger" label={t("common.delete")} onClick={() => setAskOne(b)} /> : null}
 					</span>
 				</td>
 			</tr>;
 		})}</tbody></table> : <p className="muted mt">{list.length ? t("brew.noMatch") : t("brew.empty")}</p>}
-		{showFindings ? <FindingsDialog title={t("finding.title", {name: showFindings.name})} url={`/api/homebrew/${showFindings.id}/findings`} onClose={() => setShowFindings(null)} /> : null}
+		{showFindings ? <FindingsDialog title={t("finding.title", {name: showFindings.name})} url={`/api/homebrew/${showFindings.id}/findings`}
+			onClose={() => setShowFindings(null)} /> : null}
 		{askOne ? <Confirm message={t("common.confirmDelete", {name: askOne.name})} onNo={() => setAskOne(null)} onYes={async () => {
 			const b = askOne;
 			setAskOne(null);
