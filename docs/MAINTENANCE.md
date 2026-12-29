@@ -47,8 +47,9 @@ In the static edition and in the hosted edition, step 6 runs in the same tab, st
 | `processFeatQueue`, `processOptionalFeatures`, `processExtras` | Feats, invocations and similar options, and what the DM gives |
 | `processInventory` | Find the items and the ones that are active |
 | `computeAbilities`, `checkBaseScores`, `checkPrereqs` | Final ability scores and the warnings about them |
-| `collectNamedEffects`, `addTextEffects`, `computeProficiencyPools` | Match features with the curated rules |
-| `computeSheet` | Armor class, attacks, spells, resources and all other numbers. `shared/engine/counters.js` builds the list of the resources. |
+| `collectNamedEffects`, `addTextEffects` | Match features with the curated rules |
+| `openProficiencyPools` | Expertise and Weapon Mastery |
+| `sheetFacts`, `computeSheet` | Hand what the parts before have collected to `buildSheet` in `shared/engine/sheet/sheet.js`. Each module of that folder computes one part: armor class, attacks, spells and so on. `shared/engine/counters.js` builds the list of the resources. |
 
 Three methods occur everywhere:
 
@@ -276,7 +277,7 @@ Know the reason before you change one of these points.
 
 ## Weak points
 
-- `evaluate.js` has about 3200 lines. Take out one part at a time, with the tests as a net.
+- `evaluate.js` has about 2100 lines. Take out one part at a time, with the tests as a net.
 - The tests in one file of `test/static` build on each other. After one failure, the later tests of the file do not run.
 - The curated rules depend on English feature names. Data in another language gets no curated rules.
 - There is no type check. The linter finds errors, but it does not check the style. The style is: tabs, double quotes, a space before the parentheses of a function definition, comments in short English sentences.

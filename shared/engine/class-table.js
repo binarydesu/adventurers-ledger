@@ -49,3 +49,18 @@ export function martialArtsDie (cls, level) {
 	const die = cell?.type === "dice" ? cell.toRoll?.[0] : null;
 	return die ? `${die.number || 1}d${die.faces}` : null;
 }
+
+/** The entry that has the spellcasting: the class, or its subclass, or null for a class without spells. */
+export function casterOf ({cls, subclass}) {
+	if (cls?.casterProgression) return cls;
+	return subclass?.casterProgression ? subclass : null;
+}
+
+/** The highest level of the spell slots that a class has at its level. 0: no slots yet. null: no spellcasting, or no table of slots. */
+export function slotLevelOf ({cls, subclass, level}) {
+	const caster = casterOf({cls, subclass});
+	if (!caster) return null;
+	if (caster.casterProgression === "pact") return pactSlotsAt(cls, level)?.level ?? null;
+	const slots = slotRowAt(caster, level);
+	return slots ? slots.findLastIndex(n => n > 0) + 1 : null;
+}

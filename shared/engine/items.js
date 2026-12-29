@@ -163,6 +163,9 @@ export function itemBonus (item, prop) {
 	return parseBonus(item?.[prop]);
 }
 
+/** What the active items of an inventory add to a value, such as "bonusSavingThrow". */
+export const activeItemBonus = (inventory, prop) => inventory.reduce((n, {item, active}) => n + (active ? itemBonus(item, prop) : 0), 0);
+
 /** Whether an item's magical bonuses currently apply (equipped and, if required, attuned). */
 export function itemActive (entry, item) {
 	if (!entry?.equipped) return false;

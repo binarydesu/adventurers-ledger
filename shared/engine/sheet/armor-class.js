@@ -1,0 +1,100 @@
+// The armor class: worn armor, the features that replace it, natural armor, and what adds to each of them. The highest
+// way counts, and the sheet shows the others too.
+import {AC_FORMULAS, NATURAL_ARMOR_TRAITS, NO_ARMOR_ITEMS, matchesRule} from "../curated.js";
+import {isArmor, isShield, itemBonus, itemTypeCode} from "../items.js";
+import {naturalArmorBonus, parseNaturalArmor} from "../natural-armor.js";
+import {sum} from "../numbers.js";
+
+const lc = s => String(s ?? "").toLowerCase();
+const ARMOR_KINDS = {__proto__: null, LA: "light", MA: "medium", HA: "heavy"};
+/** The most that Dexterity adds to medium armor. */
+const MEDIUM_DEX = 2;
+
+/** The worn armor and the shield, and what the shield and the other items add. */
+function wornGear (inventory) {
+	const equipped = inventory.filter(i => i.entry.equipped);
+	const armor = equipped.find(i => isArmor(i.item));
+	const shield = equipped.find(i => isShield(i.item));
+	const others = equipped.filter(i => i !== armor && i !== shield && i.active)
+		.filter(i => !(NO_ARMOR_ITEMS.has(lc(i.item.name)) && (armor || shield)));
+	const shieldBonus = shield ? (Number(shield.item.ac) || 2) + (shield.active ? itemBonus(shield.item, "bonusAc") : 0) : 0;
+	return {armor, shield, bonus: shieldBonus + sum(others.map(i => itemBonus(i.item, "bonusAc")))};
+}
+
+/**
+ * What the traits of the species say: `shells` are own ways to compute the armor class, and `bonus` adds to every way.
+ */
+function naturalArmor (named, armor) {
+	const traits = named.filter(n => n.origin === "species" && (n.feature.traitOption || NATURAL_ARMOR_TRAITS.includes(lc(n.name))));
+	const heavy = armor && itemTypeCode(armor.item) === "HA";
+	const counts = b => b && !(armor && b.noArmor) && !(heavy && b.noHeavy);
+	return {
+		shells: traits.map(n => ({name: n.name, ...parseNaturalArmor(n.feature.entries)})).filter(shell => shell.base),
+		bonus: sum(traits.map(n => naturalArmorBonus(n.feature.entries)).filter(counts).map(b => b.bonus)),
+	};
+}
+
+function wornArmorValue ({item, active}, {mod, effects}) {
+	const caps = effects.map(e => e.rule.mediumArmorDexCap).filter(Boolean);
+	const type = itemTypeCode(item);
+	let dex = 0;
+	if (type === "LA") dex = mod.dex;
+	if (type === "MA") dex = Math.min(mod.dex, Math.max(MEDIUM_DEX, ...caps));
+	return (Number(item.ac) || 10) + (active ? itemBonus(item, "bonusAc") : 0) + dex;
+}
+
+/** The ways of the rules without armor: [{label, value}], with the value before shield and bonuses. */
+function unarmoredWays ({mod, withUses, ruleset}, shield) {
+	const ways = [{label: "unarmored", value: 10 + mod.dex}];
+	// Nobody gets "Unarmored Defense" again from another class. The features stand in the order of the levels.
+	const isDefense = n => lc(n.name) === "unarmored defense";
+	const named = withUses.filter(n => !n.feature.state || n.feature.state === "unarmored");
+	const firstDefense = named.find(n => n.origin === "class" && isDefense(n));
+	for (const rule of AC_FORMULAS) {
+		const feature = named.find(n => matchesRule(rule, {name: n.name, cls: n.cls, ruleset, origin: n.origin}));
+		if (!feature || (isDefense(feature) && feature !== firstDefense)) continue;
+		if (shield && !rule.shield) continue;
+		ways.push({label: rule.feature, value: rule.base + sum(rule.abilities.map(ab => mod[ab]))});
+	}
+	return ways;
+}
+
+function armorWarnings ({armor, shield}, forbiddenBy, prof) {
+	const warnings = [];
+	if (forbiddenBy) warnings.push({key: "warn.armorForbidden", params: {name: forbiddenBy.name, item: armor.item.name}});
+	if (armor && !armor.item.grantsProficiency && !prof.armor.has(ARMOR_KINDS[itemTypeCode(armor.item)])) {
+		warnings.push({key: "warn.armorProficiency", params: {item: armor.item.name}});
+	}
+	if (shield && !prof.armor.has("shield")) warnings.push({key: "warn.shieldProficiency", params: {}});
+	return warnings;
+}
+
+/** The armor class for the sheet, and the notes for the player: {ac: {value, label, candidates, armor, shield}, warnings}. */
+export function armorClass (facts) {
+	const {inventory, mod, prof, named, effects, textEffects, modifier} = facts;
+	const gear = wornGear(inventory);
+	const {armor, shield} = gear;
+	const natural = naturalArmor(named, armor);
+	// The text of a shell can leave worn armor without a benefit. Then only the shell counts.
+	const instead = armor ? natural.shells.find(shell => shell.wornArmor) : null;
+
+	const always = gear.bonus + natural.bonus + modifier("ac");
+	const fromEffects = inArmor => sum(effects.filter(e => e.rule.ac && (inArmor || !e.rule.requiresArmor)).map(e => e.rule.ac));
+	const withBonuses = (ways, inArmor) => ways.map(({label, value}) => ({label, value: value + always + fromEffects(inArmor)}));
+
+	let ways = armor ? [{label: armor.item.name, value: wornArmorValue(armor, facts)}] : unarmoredWays(facts, shield);
+	if (instead) ways = [];
+	// Some natural armor also counts beside worn armor. An effect that needs armor does not raise it.
+	const shells = natural.shells.filter(shell => !armor || shell.overArmor || shell.wornArmor)
+		.map(shell => ({label: shell.name, value: shell.base + (shell.ability ? mod[shell.ability] : 0)}));
+	const fromTexts = armor ? [] : textEffects.filter(e => e.armorClass)
+		.map(({name, armorClass: {base, ability}}) => ({label: name, value: base + mod[ability]}));
+
+	const candidates = [...withBonuses(ways, Boolean(armor)), ...withBonuses(shells, false), ...withBonuses(fromTexts, false)];
+	candidates.sort((a, b) => b.value - a.value);
+	const [{value, label}] = candidates;
+	return {
+		ac: {value, label, candidates, armor: armor?.item.name || null, shield: Boolean(shield)},
+		warnings: armorWarnings(gear, instead?.wornArmor === "forbidden" ? instead : null, prof),
+	};
+}
