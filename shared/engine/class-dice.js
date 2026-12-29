@@ -43,6 +43,7 @@ export function cellValue (cell) {
 export function classDice (classes) {
 	const out = [];
 	for (const {key, cls, level} of classes) {
+		const className = cls?.name;
 		const shown = new Set();
 		for (const group of cls?.classTableGroups || []) {
 			(group.colLabels || []).forEach((raw, i) => {
@@ -51,11 +52,13 @@ export function classDice (classes) {
 				const found = column && !shown.has(name.toLowerCase()) ? cellValue(group.rows?.[level - 1]?.[i]) : null;
 				if (!found) return;
 				shown.add(name.toLowerCase());
-				out.push({id: `${key}:${slug(name)}`, name, className: cls.name, ...found, damage: column.damage});
+				out.push({id: `${key}:${slug(name)}`, name, className, ...found, damage: column.damage});
 			});
 		}
-		if (!shown.has("bardic die") && String(cls?.name).toLowerCase() === "bard" && cls?.source === "PHB" && level > 0) {
-			out.push({id: `${key}:bardic-die`, name: "Bardic Die", className: cls.name, value: BARD_2014.find(([from]) => level >= from)[1], dice: true, damage: false});
+		const isBard2014 = String(className).toLowerCase() === "bard" && cls?.source === "PHB";
+		if (isBard2014 && level > 0 && !shown.has("bardic die")) {
+			const [, value] = BARD_2014.find(([from]) => level >= from);
+			out.push({id: `${key}:bardic-die`, name: "Bardic Die", className, value, dice: true, damage: false});
 		}
 	}
 	return out;

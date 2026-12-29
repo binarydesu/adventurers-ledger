@@ -32,6 +32,44 @@ export function canRitual (spell, row, {ruleset, block}) {
 const left = (max, used) => Math.max(0, max - Math.max(0, used || 0));
 
 /**
+ * What a row costs besides spell slots: `costs` are {resource, count} with a resource of the sheet. `isUnknown` says that
+ * the row has a limit that the sheet does not count.
+ */
+function costsOf ({usage = [], charges = [], freeUses = [], from}, resources) {
+	const byId = ({id, count}) => ({resource: resources.find(r => r.id === id), count});
+	const costs = [...charges, ...freeUses].map(byId);
+	const isItem = from?.type === "item";
+	let isUnknown = false;
+	for (const {id, resource, count} of usage) {
+		if (isItem && (id === "charge" || id === "charges")) isUnknown ||= !charges.length;
+		else if (LIMITED.has(id)) isUnknown ||= !freeUses.length;
+		else if (id === "resource") costs.push({resource: countersNamed(resources, resource, {part: true})[0], count: count || 1});
+		else if (isItem && !FREE.has(id) && id !== "ritual") isUnknown = true;
+	}
+	return {costs: costs.filter(c => c.resource), isUnknown: isUnknown || costs.some(c => !c.resource)};
+}
+
+/** The slots that are free for a spell of this level, and with the variant "spell points" the slots that points can make. */
+function slotChoices (spell, {slots = [], pact, points}, state) {
+	const out = [];
+	const pactLeft = pact && pact.level >= spell.level ? left(pact.count, state.pactUsed) : 0;
+	if (pactLeft) out.push({id: "pact", kind: "pact", level: pact.level, left: pactLeft, max: pact.count});
+	if (points) {
+		const pool = {left: spentPoints(state, slots).left, max: points.max};
+		for (let level = Math.max(1, spell.level); level <= points.level; ++level) {
+			if (canMakeSlot(state, slots, level)) out.push({id: `points:${level}`, kind: "points", level, count: pointCost(level), ...pool});
+		}
+	} else {
+		slots.forEach((max, i) => {
+			const [level, free] = [i + 1, left(max, state.slotsUsed?.[i])];
+			if (level >= spell.level && free) out.push({id: `slot:${level}`, kind: "slot", level, left: free, max});
+		});
+	}
+	// The lowest level first. At the same level the pact slot comes first: a short rest gives it back.
+	return out.sort((a, b) => a.level - b.level || (a.kind === "pact" ? -1 : 1));
+}
+
+/**
  * The ways to cast the spell of a row. `kind` is "slot", "points" (a slot that spell points make), "pact", "use" (a
  * resource of the sheet), "free", "ritual" or "dice" (no cost, for a use that Ledger does not know). A slot or use that
  * is spent is not listed.
@@ -40,63 +78,28 @@ const left = (max, used) => Math.max(0, max - Math.max(0, used || 0));
  */
 export function castChoices ({spell, row, sheet, state, ruleset, block = null}) {
 	if (!spell) return {choices: [], slotsFit: false, spent: null};
-	// A cantrip costs nothing, except one that an item gives for charges.
-	if (!spell.level && !row.charges?.length) return {choices: [{id: "free", kind: "free", level: 0}], slotsFit: false, spent: null};
 	const usage = row.usage || [];
-	const choices = [];
-	const limited = sheet.resources.filter(r => !r.unlimited);
-	const resource = id => limited.find(r => r.id === id);
-	let spent = null;
-	const addUse = (res, count) => {
-		if (!res) return false;
-		const free = usesLeft(state, res);
-		if (free < count) spent = res.name;
-		else choices.push({id: `use:${res.id}`, kind: "use", level: row.castLevel || spell.level, resourceId: res.id, name: res.name, count, left: free, max: res.max});
-		return true;
-	};
-
-	let unknownCost = false;
-	// The charges of each item that gives the spell. Equal items share a row, so no single one of them is "spent".
 	const charges = row.charges || [];
-	for (const {id, count} of charges) if (!addUse(resource(id), count)) unknownCost = true;
-	if (spent && charges.length > 1) spent = row.from.name;
-	const freeUses = row.freeUses || [];
-	for (const {id, count} of freeUses) if (!addUse(resource(id), count)) unknownCost = true;
-	for (const u of usage) {
-		if (row.from?.type === "item" && (u.id === "charge" || u.id === "charges")) {
-			if (!charges.length) unknownCost = true;
-		} else if (LIMITED.has(u.id)) {
-			if (!freeUses.length) unknownCost = true;
-		} else if (u.id === "resource") {
-			if (!addUse(countersNamed(limited, u.resource, {part: true})[0], u.count || 1)) unknownCost = true;
-		} else if (row.from?.type === "item" && !FREE.has(u.id) && u.id !== "ritual") {
-			unknownCost = true;
-		}
+	// A cantrip costs nothing, except one that an item gives for charges.
+	if (!spell.level && !charges.length) return {choices: [{id: "free", kind: "free", level: 0}], slotsFit: false, spent: null};
+	const level = row.castLevel || spell.level;
+	const choices = [];
+	let spent = null;
+	const {costs, isUnknown} = costsOf(row, sheet.resources.filter(r => !r.unlimited));
+	for (const {resource, count} of costs) {
+		const {id, name, max} = resource;
+		const free = usesLeft(state, resource);
+		if (free >= count) choices.push({id: `use:${id}`, kind: "use", level, resourceId: id, name, count, left: free, max});
+		// The charges of each item that gives the spell. Equal items share a row, so no single one of them is "spent".
+		else spent = charges.length > 1 && charges.some(c => c.id === id) ? row.from.name : name;
 	}
-	if (usage.some(u => FREE.has(u.id))) choices.push({id: "free", kind: "free", level: row.castLevel || spell.level});
+	if (usage.some(u => FREE.has(u.id))) choices.push({id: "free", kind: "free", level});
 
 	const slotsFit = !row.from || usage.some(u => WITH_SLOTS.has(u.id));
-	if (slotsFit) {
-		const slots = [];
-		const {slots: max = [], pact, points} = sheet.spellcasting;
-		if (pact && pact.level >= spell.level) {
-			const free = left(pact.count, state.pactUsed);
-			if (free) slots.push({id: "pact", kind: "pact", level: pact.level, left: free, max: pact.count});
-		}
-		max.forEach((n, i) => {
-			const free = points ? 0 : left(n, state.slotsUsed?.[i]);
-			if (i + 1 >= spell.level && free) slots.push({id: `slot:${i + 1}`, kind: "slot", level: i + 1, left: free, max: n});
-		});
-		for (let level = Math.max(1, spell.level); points && level <= points.level; ++level) {
-			if (canMakeSlot(state, max, level)) slots.push({id: `points:${level}`, kind: "points", level, count: pointCost(level), left: spentPoints(state, max).left, max: points.max});
-		}
-		// The lowest level first. At the same level the pact slot comes first: a short rest gives it back.
-		choices.push(...slots.sort((a, b) => a.level - b.level || (a.kind === "pact" ? -1 : 1)));
-	}
-
+	if (slotsFit) choices.push(...slotChoices(spell, sheet.spellcasting, state));
 	if (canRitual(spell, row, {ruleset, block})) choices.push({id: "ritual", kind: "ritual", level: spell.level});
 	// The dice alone stay possible where nothing can pay for the cast.
-	if (unknownCost || slotsFit || !choices.length) choices.push({id: "dice", kind: "dice", level: row.castLevel || spell.level});
+	if (isUnknown || slotsFit || !choices.length) choices.push({id: "dice", kind: "dice", level});
 	return {choices, slotsFit, spent};
 }
 
@@ -105,7 +108,10 @@ export function defaultChoice (choices) {
 	return choices.find(c => c.kind !== "dice" && c.kind !== "ritual") || null;
 }
 
-/** Spend what a cast costs, and start the concentration. "dice only" is no cast and changes nothing. Spell points need the `slots` of the sheet. */
+/**
+ * Spend what a cast costs, and start the concentration. "dice only" is no cast and changes nothing. Spell points need the
+ * `slots` of the sheet.
+ */
 export function applyCast (s, choice, {key, concentration, slots}) {
 	if (!choice || choice.kind === "dice") return;
 	if (choice.kind === "slot") s.slotsUsed[choice.level - 1] = (s.slotsUsed[choice.level - 1] || 0) + 1;
@@ -174,8 +180,8 @@ function scaleRules (spell) {
 			const [base, levels, more] = m[1].split("|");
 			// "The Cold or Acid damage (your choice) increases by ...": only one of the damage types grows.
 			const sentence = text.slice(text.lastIndexOf(". ", m.index) + 1, m.index);
-			const rule = {base: String(base || "").split(";").map(cleanDice), levels: scaleLevels(String(levels || "")), more: cleanDice(more), either: ONE_OF_TWO.test(sentence)};
-			if (rule.levels && rule.more) out.push(rule);
+			const rule = {levels: scaleLevels(String(levels || "")), more: cleanDice(more), either: ONE_OF_TWO.test(sentence)};
+			if (rule.levels && rule.more) out.push({...rule, base: String(base || "").split(";").map(cleanDice)});
 		}
 	}
 	return out;
@@ -210,6 +216,50 @@ function cantripTables (spell, characterLevel) {
 	}).filter(Boolean);
 }
 
+/** The rolls of a cantrip with the dice of its tables. The text lists the dice of its later levels too, so only the tables count. */
+function rollsFromTables (rolls, tables) {
+	const used = new Set();
+	return tables.map(({first, expression, label}) => {
+		const match = rolls.find(r => r.expression === first && !used.has(r));
+		if (match) used.add(match);
+		return {
+			kind: match?.kind || (/damage/i.test(label) ? "damage" : "other"),
+			expression,
+			type: match?.type || null,
+			plusAbility: Boolean(match?.plusAbility),
+			label: tables.length > 1 ? label : null,
+		};
+	});
+}
+
+/** The rolls with the higher dice of a slot level: {rolls, either}. `either` says that only one of the damage types grows. */
+function scaledRolls (spell, slotLevel) {
+	let rolls = textRolls(spell);
+	let either = false;
+	for (const rule of scaleRules(spell)) {
+		const times = rule.levels.filter(l => l > spell.level && l <= slotLevel).length;
+		const grows = r => rule.base.includes(r.expression) && !r.scaled;
+		const isChoice = rule.either && times > 0 && new Set(rolls.filter(grows).map(r => r.type)).size > 1;
+		const unchanged = isChoice ? rolls.filter(grows).map(r => ({...r, scaled: true})) : [];
+		const higher = r => ({...r, expression: addDice(r.expression, rule.more, times), scaled: true});
+		rolls = [...rolls.map(r => (grows(r) ? higher(r) : r)), ...unchanged];
+		either ||= isChoice;
+	}
+	return {rolls, either};
+}
+
+/** The rolls for the client: with the ability modifier, each one once, and never more than MAX_ROLLS. */
+function shownRolls (rolls, abilityMod) {
+	const hasAbility = Number.isInteger(abilityMod);
+	const out = new Map();
+	for (const {kind, expression: dice, type, label = null, plusAbility} of rolls) {
+		const expression = plusAbility && hasAbility && abilityMod ? `${dice}${abilityMod > 0 ? "+" : "-"}${Math.abs(abilityMod)}` : dice;
+		const id = `${kind}|${expression}|${type}|${label}`;
+		if (!out.has(id)) out.set(id, {kind, expression, type, label: label || null, missingAbility: plusAbility && !hasAbility});
+	}
+	return [...out.values()].slice(0, MAX_ROLLS);
+}
+
 /**
  * The rolls of a spell that is cast at `slotLevel` by a character of `characterLevel`. `higher` tells whether the
  * client shows the "higher levels" text: after a cast above the level of the spell, and for a cantrip whose dice
@@ -218,42 +268,13 @@ function cantripTables (spell, characterLevel) {
  */
 export function spellRolls (spell, {slotLevel = spell?.level || 0, characterLevel = 1, abilityMod = null} = {}) {
 	if (!spell) return {rolls: [], higher: false, either: false};
-	let rolls = textRolls(spell);
-	let either = false;
-	let tables = [];
-	if (!spell.level) {
-		tables = cantripTables(spell, characterLevel);
-		if (tables.length) {
-			const used = new Set();
-			const fromTables = tables.map(table => {
-				const match = rolls.find((r, i) => r.expression === table.first && !used.has(i));
-				if (match) used.add(rolls.indexOf(match));
-				const damage = /damage/i.test(table.label);
-				return {kind: match?.kind || (damage ? "damage" : "other"), expression: table.expression, type: match?.type || null, plusAbility: Boolean(match?.plusAbility), label: tables.length > 1 ? table.label : null};
-			});
-			// The text of such a cantrip also lists the dice of its later levels. The table already has them.
-			rolls = fromTables;
-		}
-	} else if (slotLevel > spell.level) {
-		for (const rule of scaleRules(spell)) {
-			const times = rule.levels.filter(l => l > spell.level && l <= slotLevel).length;
-			const grows = r => rule.base.includes(r.expression) && !r.scaled;
-			const choice = rule.either && times > 0 && new Set(rolls.filter(grows).map(r => r.type)).size > 1;
-			const base = choice ? rolls.filter(grows).map(r => ({...r, scaled: true})) : [];
-			rolls = [...rolls.map(r => (grows(r) ? {...r, expression: addDice(r.expression, rule.more, times), scaled: true} : r)), ...base];
-			either = either || choice;
-		}
-	}
-	const seen = new Set();
-	const out = [];
-	for (const r of rolls) {
-		let {expression} = r;
-		if (r.plusAbility && Number.isInteger(abilityMod) && abilityMod) expression = `${expression}${abilityMod > 0 ? "+" : "-"}${Math.abs(abilityMod)}`;
-		const roll = {kind: r.kind, expression, type: r.type, label: r.label || null, missingAbility: r.plusAbility && !Number.isInteger(abilityMod)};
-		const id = `${roll.kind}|${roll.expression}|${roll.type}|${roll.label}`;
-		if (!seen.has(id) && out.length < MAX_ROLLS) out.push(roll);
-		seen.add(id);
-	}
 	const hasText = strings(spell.entriesHigherLevel).length > 0;
-	return {rolls: out, higher: hasText && (spell.level ? slotLevel > spell.level : !tables.length), either};
+	if (!spell.level) {
+		const tables = cantripTables(spell, characterLevel);
+		const rolls = tables.length ? rollsFromTables(textRolls(spell), tables) : textRolls(spell);
+		return {rolls: shownRolls(rolls, abilityMod), higher: hasText && !tables.length, either: false};
+	}
+	const isHigher = slotLevel > spell.level;
+	const {rolls, either} = isHigher ? scaledRolls(spell, slotLevel) : {rolls: textRolls(spell), either: false};
+	return {rolls: shownRolls(rolls, abilityMod), higher: hasText && isHigher, either};
 }
