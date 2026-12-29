@@ -2876,9 +2876,22 @@ test("own items with rules: a player makes a weapon, and the DM puts one into th
 	const id = page.url().split("/c/")[1].split("/")[0];
 	const dialog = page.getByRole("dialog", {name: "New own item"});
 	const fillRules = async name => {
+		// The kind comes first. The template is optional, and it fills the fields of the weapon.
+		await dialog.getByLabel("What is it?").selectOption({label: "Melee weapon"});
+		await dialog.getByLabel("Template (optional)").fill("longsw");
+		await dialog.getByRole("button", {name: "Longsword", exact: true}).click();
+		await expect(dialog).toContainText("Template: Longsword");
+		await expect(dialog.getByLabel("Name", {exact: true})).toHaveValue("Longsword");
+		await expect(dialog.getByLabel("With two hands")).toHaveValue("1d10");
+		// Another kind takes the template and its name away.
+		await dialog.getByLabel("What is it?").selectOption({label: "Shield"});
+		await expect(dialog.getByLabel("Name", {exact: true})).toHaveValue("");
+		await expect(dialog.getByLabel("Base armor class")).toHaveValue("2");
+		await dialog.getByLabel("What is it?").selectOption({label: "Melee weapon"});
+		await dialog.getByLabel("Template (optional)").fill("longsw");
+		await dialog.getByRole("button", {name: "Longsword", exact: true}).click();
 		await dialog.getByLabel("Name", {exact: true}).fill(name);
-		await dialog.getByText("Magic item or own weapon").click();
-		await dialog.getByLabel("Made from").selectOption("longsword|tst");
+		await dialog.locator("summary", {hasText: "Magic"}).click();
 		await dialog.getByLabel("Attack and damage").fill("one");
 		await expect(dialog.getByRole("alert")).toHaveText("Write a whole number from −10 to +10, or leave the field empty.");
 		await expect(dialog.getByRole("button", {name: "Add item"})).toBeDisabled();

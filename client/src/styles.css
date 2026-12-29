@@ -570,6 +570,12 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .item-dialog__field > .small { font-weight: 400; }
 .item-dialog__row { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .item-dialog__row > .item-dialog__field { flex: 1 1 120px; }
+.item-template { margin-bottom: 10px; }
+.item-template > .item-dialog__field { margin-bottom: 4px; }
+.item-template--set { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 6px 10px; border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-bg-alt); }
+.item-template--set > .small { flex-basis: 100%; }
+.item-template__matches { margin: 0; padding: 4px 10px; border: 1px solid var(--c-border); border-radius: 4px; }
+.item-template__matches > li { padding: 2px 0; }
 .item-rules { margin-top: 12px; padding: 8px 10px; border: 1px solid var(--c-border); border-radius: 4px; }
 .item-rules > summary { min-height: 24px; font-weight: 700; cursor: pointer; }
 .item-rules__numbers { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0 12px; align-items: end; }

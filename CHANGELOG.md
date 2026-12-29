@@ -15,7 +15,8 @@
 
 **Own items**
 
-- An own item can do something by the rules: a base weapon or armor, a bonus to attack and damage, extra damage such as 1d6 fire, bonuses to the armor class, saving throws, spell attacks and spell save DC, ability scores, resistances, attunement and charges. It counts while it is equipped, and attuned if it needs that. A weapon shows in the box "Actions".
+- The dialog for an own item asks first what it is: a weapon for melee or range, an armor, a shield, a ring, a wand, a rod, a staff, a wondrous item, a potion, a scroll or ammunition. It then has the fields of this kind, such as the damage, the properties and the range of a weapon. A template from your data is optional. It fills the fields, and you can change all of them.
+- An own item can have magic too: a bonus to attack and damage, extra damage such as 1d6 fire, bonuses to the armor class, saving throws, spell attacks and spell save DC, ability scores, resistances, attunement and charges. It counts while it is equipped, and attuned if it needs that. A weapon shows in the box "Actions".
 - The DM has the same dialog in the treasury and in a loot drop. The player who claims the item has all of its values at once.
 - The search for loot also finds the magic forms of common items, such as "+1 Longsword".
 - A character with the proficiency for one weapon, such as the longsword, also has it for a magic form of this weapon.

@@ -1,5 +1,7 @@
 // Rules regression checks against a real 5etools copy (findings of the engine review).
 //   FIVETOOLS_DIR=/path/to/5etools npm run test:realdata
+import {ITEM_KINDS, fitsKind, readItemRules, rulesDraft, rulesOfDraft} from "../../shared/engine/item-rules.js";
+import {templateRules} from "../../shared/engine/items.js";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {DataLoader} from "../../server/data/loader.js";
@@ -301,4 +303,20 @@ test("each class that replaces a choice at a new level offers it", opts, () => {
 			for (const s of swaps) assert.ok(s.value.length && s.options.length, `${ruleset} ${s.id}`);
 		}
 	}
+});
+
+test("every item of the data can be the template of an own item", opts, () => {
+	const kinds = new Set();
+	for (const key of [...idx.items.keys(), ...idx.baseitems.keys()]) {
+		const rules = templateRules(idx, key);
+		assert.deepEqual(readItemRules(rules), rules, key);
+		assert.deepEqual(rulesOfDraft(rulesDraft(rules)).rules, rules, key);
+		for (const kind of ITEM_KINDS.keys()) if (fitsKind(idx.items.get(key) || idx.baseitems.get(key), kind)) kinds.add(kind);
+	}
+	// Each kind of the form has templates.
+	assert.deepEqual([...ITEM_KINDS.keys()].filter(kind => !kinds.has(kind)), []);
+	const sword = templateRules(idx, "longsword|xphb");
+	assert.deepEqual([sword.kind, sword.category, sword.damage, sword.twoHands, sword.damageType], ["melee", "martial", "1d8", "1d10", "slashing"]);
+	const wand = templateRules(idx, "wand of magic missiles|xdmg");
+	assert.deepEqual([wand.kind, wand.charges, wand.recharge, wand.regain], ["wand", 7, "dawn", "1d6+1"]);
 });

@@ -1834,8 +1834,8 @@ export class Evaluation {
 				continue;
 			}
 			this.noteData(item);
-			// An own item whose base item is not in the data any more keeps its bonuses, but it is no weapon or armor.
-			if (item.rules?.base && !item._baseKey) this.warn("warn.unknownItem", {ref: item.rules.base});
+			// An own item whose template is not in the data any more keeps what the form says. The text and the spells are gone.
+			if (item.rules?.base && !getAnyItem(this.idx, item.rules.base)) this.warn("warn.unknownItem", {ref: item.rules.base});
 			this.inventory.push({entry, item, active: itemActive(entry, item), bag: isBag(entry, item), container: null});
 		}
 		// A reference counts only from something that is no bag to a bag. A bag changes nothing but the weight.

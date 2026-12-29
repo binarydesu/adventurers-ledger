@@ -232,8 +232,9 @@ If the party plays with Honor or Sanity, the flag also has these scores, their r
 Each item that comes from the data has the flag `entity`. See "The macro for Plutonium".
 Each inventory item has a flag with its reference (`ref`, or `variant` and `base`). A spell scroll also has `spell`.
 If the player changed them, the flag also has the own name (`name`), the own weight (`weight`) and the note (`notes`).
-An own item has only `custom`, because its name, weight and text are in the item itself. If it does something by the rules,
-the flag also has `rules`. An own weapon also has its damage, its magic bonus and its extra damage as fields of Foundry.
+An own item has `custom` and `description`, its own text. Its name and weight are in the item itself. The description of the
+item in Foundry also has the text of its template. If the item has a kind or does something by the rules, the flag also has
+`rules`. An own weapon also has its damage, its magic bonus and its extra damage as fields of Foundry.
 An own armor or shield has its armor class and its magic bonus.
 With these flags, export followed by import gives the same decisions.
 

@@ -45,7 +45,7 @@ All editions have the features on this page. What only one edition has is in its
 - A mark names each spell that comes from a species, a feat, a feature, a subclass or an item, and how you use it.
 - A spellbook view lists the spells that a caster could prepare after the next long rest.
 - Inventory with bags and containers, weight, coins and attunement.
-- Own items, also magic ones: a base weapon or armor, bonuses, extra damage, ability scores, resistances, attunement and charges. They count on the sheet like an item of the data.
+- Own items: weapons, armor, shields, potions and magic items such as a ring or a wand, with or without an item of the data as a template. They can have bonuses, extra damage, ability scores, resistances, attunement and charges. They count on the sheet like an item of the data.
 - Packs of the starting equipment, from "Add item" and from the treasury come as single items. A pack from the shop stays whole until the player selects "Unpack".
 - Drag and drop moves items into bags and out of them, with a mouse or a finger.
 - Each bag shows its load, and its weight limit if the data has one.

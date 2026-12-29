@@ -11,9 +11,10 @@ export const AMMO_TYPES = new Set(["A", "AF"]);
 /** The answer "do not count my ammunition" of a weapon. */
 export const NO_AMMO_COUNT = "off";
 
-/** The dice that a potion heals, such as "2d4+2", or null. */
+/** The dice that a potion heals, such as "2d4+2", or null. An own potion has them in its rules. */
 export function healingDice (item) {
 	if (itemTypeCode(item) !== "P") return null;
+	if (item.rules?.heal) return item.rules.heal;
 	const dice = REGAIN.exec(JSON.stringify(item.entries || []))?.[1].replace(/\s+/g, "");
 	try {
 		return dice && parseDice(dice) ? dice : null;

@@ -3,11 +3,11 @@
 import {useState} from "react";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
-import {ItemRules} from "./ItemRules.jsx";
+import {ItemKind, ItemMagic, ItemTemplate, ItemValues} from "./ItemRules.jsx";
 import {Modal} from "./ui.jsx";
 import {getAnyItem} from "@shared/engine/data-index.js";
-import {isWeaponBase} from "@shared/engine/items.js";
-import {rulesDraft, rulesOfDraft} from "@shared/engine/item-rules.js";
+import {templateRules} from "@shared/engine/items.js";
+import {isMagic, kindGroup, rulesDraft, rulesOfDraft} from "@shared/engine/item-rules.js";
 import {ITEM_DESCRIPTION_MAX, ITEM_NAME_MAX, ITEM_NOTE_MAX, parseWeightText} from "@shared/engine/own-items.js";
 
 /**
@@ -26,9 +26,23 @@ export function ItemDialog ({entry, data, canBeBag = !entry, ruleset, textMax = 
 	const [weightText, setWeightText] = useState(String(startWeight));
 	const [qty, setQty] = useState("1");
 	const [bag, setBag] = useState(entry?.bag === true);
-	const [draft, setDraft] = useState(() => rulesDraft(entry?.custom?.rules));
-	const {rules, bad} = rulesOfDraft(draft, isWeaponBase(idx, draft.base));
-	// An own item weighs as much as its base item until the player says something else.
+	const [draft, setDraft] = useState(() => {
+		const rules = entry?.custom?.rules;
+		// Rules from before the kinds have only the template.
+		return rulesDraft(rules?.base && !rules.kind ? {...templateRules(idx, rules.base), ...rules} : rules);
+	});
+	const {rules, bad} = rulesOfDraft(draft);
+	const [magicOpen, setMagicOpen] = useState(() => isMagic(rules));
+	// The name that a template gave goes with it when the user picks another kind or another template.
+	const [givenName, setGivenName] = useState("");
+	const ownName = name === givenName ? "" : name;
+	const changeDraft = next => {
+		setDraft(next);
+		if (next.kind !== draft.kind) setName(ownName);
+		// The part "Magic" opens for a ring, a wand and the like, and for a magic template.
+		if ((next.kind !== draft.kind && kindGroup(next.kind) === "magic") || (next.base && next.base !== draft.base && isMagic(rulesOfDraft(next).rules))) setMagicOpen(true);
+	};
+	// An own item weighs as much as its template until the player says something else.
 	const baseWeight = (draft.base && getAnyItem(idx, draft.base)?.weight) || 0;
 	const weight = parseWeightText(weightText);
 	const count = /^\d{1,5}$/.test(qty.trim()) ? Number(qty) : 0;
@@ -47,11 +61,19 @@ export function ItemDialog ({entry, data, canBeBag = !entry, ruleset, textMax = 
 		<button type="submit" form="item-dialog" className="btn btn-primary" disabled={!ready || busy}>{t(entry ? "item.save" : "item.add")}</button>
 	</>}>
 		<form id="item-dialog" className="item-dialog" onSubmit={save}>
-			{own ? null : <p className="small muted">{t("item.rulesStay")}</p>}
+			{own ? <>
+				<ItemKind draft={draft} onChange={changeDraft} />
+				<ItemTemplate draft={draft} ruleset={ruleset} onChange={changeDraft} onPick={item => {
+					const given = item.name.slice(0, ITEM_NAME_MAX);
+					setGivenName(given);
+					setName(ownName.trim() ? name : given);
+				}} />
+			</> : <p className="small muted">{t("item.rulesStay")}</p>}
 			<label className="item-dialog__field"><span>{t("item.name")}</span>
 				<input type="text" maxLength={ITEM_NAME_MAX} value={name} placeholder={own ? "" : data?.name} onChange={e => setName(e.target.value)} />
 				{own ? null : <span className="small muted">{t("item.nameDataHint", {name: data?.name})}</span>}
 			</label>
+			{own ? <ItemValues draft={draft} bad={bad} onChange={changeDraft} /> : null}
 			<label className="item-dialog__field"><span>{t(own ? "item.description" : "item.note")}</span>
 				<textarea rows={4} maxLength={own ? textMax : ITEM_NOTE_MAX} value={text} onChange={e => setText(e.target.value)} />
 			</label>
@@ -66,9 +88,9 @@ export function ItemDialog ({entry, data, canBeBag = !entry, ruleset, textMax = 
 			{!weight ? <p className="small text-danger" role="alert">{t("item.weightBad")}</p>
 				: own ? null : <p className="small muted">{t("item.weightDataHint", {weight: data?.weight || 0})}</p>}
 			{!canBeBag ? null : <label className="item-dialog__check"><input type="checkbox" checked={bag} onChange={e => setBag(e.target.checked)} /> <span>{t("item.bag")}</span></label>}
-			{own ? <details className="item-rules" open={Boolean(entry?.custom.rules) || undefined}><summary>{t("itemRules.title")}</summary>
+			{own ? <details className="item-rules" open={magicOpen} onToggle={e => setMagicOpen(e.currentTarget.open)}><summary>{t("itemRules.magic")}</summary>
 				<p className="small muted">{t("itemRules.help")}</p>
-				<ItemRules draft={draft} bad={bad} ruleset={ruleset} onChange={setDraft} />
+				<ItemMagic draft={draft} bad={bad} onChange={changeDraft} />
 			</details> : null}
 		</form>
 	</Modal>;

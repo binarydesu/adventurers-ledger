@@ -3,7 +3,7 @@
 import {getAnyItem} from "./data-index.js";
 import {entKey, DMG_TYPE_CODES, stripTags} from "../util.js";
 import {ITEM_NAME_MAX, cleanWeight} from "./own-items.js";
-import {itemFields, readItemRules} from "./item-rules.js";
+import {readItemRules, ruledItem, rulesOfItem} from "./item-rules.js";
 import {readFormula} from "./item-formula.js";
 import {fillPlaceholders} from "./item-text.js";
 
@@ -44,9 +44,9 @@ export const baseNameOf = item => String(item._baseKey || item.name).split("|")[
 
 /**
  * The names that a proficiency or a rule can name an item by, in lower case. A magic form has its own name and the one of
- * its base item. The name of an own item is free text, so only its base item counts.
+ * its base item. The name of an own item is free text, so only its template counts.
  */
-export const ruleNames = item => (item.custom ? [baseNameOf(item)] : [item.name.toLowerCase(), baseNameOf(item)]);
+export const ruleNames = item => (item.custom ? (item._baseKey ? [baseNameOf(item)] : []) : [item.name.toLowerCase(), baseNameOf(item)]);
 
 /** The common items of a ruleset. One without an edition belongs to both. */
 export const baseItemsFor = (idx, ruleset) => [...idx.baseitems.values()].filter(it => it.edition !== (ruleset === "2024" ? "classic" : "one"));
@@ -54,10 +54,10 @@ export const baseItemsFor = (idx, ruleset) => [...idx.baseitems.values()].filter
 /** An item for its details: with the name that the player sees, and without a source when it is an own one. */
 export const shownItem = item => item && {...item, name: itemLabel(item), source: item.custom ? null : item.source};
 
-/** Whether the form for the rules of an own item has the fields of a weapon. A base item that is not in the data any more keeps what it has. */
-export function isWeaponBase (idx, key) {
-	const base = key ? getAnyItem(idx, key) : null;
-	return base ? isWeapon(base) : Boolean(key);
+/** The rules that an item of the data gives as the template of an own item, or null when the data does not have it. */
+export function templateRules (idx, key) {
+	const item = dataItem(idx, {ref: key});
+	return item && rulesOfItem(item, key);
 }
 
 /** What the details of an inventory entry show: the item of the data, or the item that the entry makes. */
@@ -118,13 +118,11 @@ function dataItem (idx, entry) {
 	if (!entry) return null;
 	if (entry.custom) {
 		const rules = readItemRules(entry.custom.rules);
-		const base = rules?.base ? getAnyItem(idx, rules.base) : null;
+		const base = rules?.base ? dataItem(idx, {ref: rules.base}) : null;
 		// What only belongs to the plain item: where it stands in a book, its price and its rarity.
 		const {value: _value, page: _page, rarity: _rarity, reprintedAs: _reprintedAs, ...stats} = base || {};
 		return {
-			...stats,
-			...(base ? {_baseKey: entKey(base.name, base.source)} : {}),
-			...(rules ? itemFields(rules) : {}),
+			...(rules ? {...ruledItem(rules, stats), rules} : {}),
 			name: String(entry.custom.name || "Item"),
 			source: "Custom",
 			custom: true,

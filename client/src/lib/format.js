@@ -47,6 +47,7 @@ export function itemTypeLine (item) {
 	const t = String(item.type || "").split("|")[0];
 	const TYPES = {__proto__: null, LA: "Light armor", MA: "Medium armor", HA: "Heavy armor", S: "Shield", M: "Melee weapon", R: "Ranged weapon", A: "Ammunition", AT: "Artisan's tools", INS: "Instrument", GS: "Gaming set", T: "Tool", SCF: "Spellcasting focus", G: "Adventuring gear", P: "Potion", RG: "Ring", RD: "Rod", WD: "Wand", SC: "Scroll", ST: "Staff", W: "Wondrous item", TAH: "Tack and harness", FD: "Food and drink", TG: "Trade good", MNT: "Mount", VEH: "Vehicle", SHP: "Ship", AF: "Ammunition", EXP: "Explosive", OTH: "Other"};
 	if (item.wondrous) parts.push("Wondrous item");
+	else if (item.staff && !item.weapon) parts.push("Staff");
 	else if (TYPES[t]) parts.push(`${item.weaponCategory ? `${item.weaponCategory[0].toUpperCase()}${item.weaponCategory.slice(1)} ` : ""}${TYPES[t].toLowerCase()}`.replace(/^\w/, c => c.toUpperCase()));
 	if (RARITY(item.rarity)) parts.push(item.rarity);
 	if (item.reqAttune) parts.push(`requires attunement${typeof item.reqAttune === "string" ? ` ${stripTags(item.reqAttune)}` : ""}`);

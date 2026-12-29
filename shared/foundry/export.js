@@ -4,7 +4,8 @@
 
 import {DMG_TYPE_CODES, SKILLS, entKey} from "../util.js";
 import {abilitiesOf} from "../engine/more-abilities.js";
-import {resolveItem, itemTypeCode, propertyCodes, isArmor, isShield, itemLabel, baseNameOf} from "../engine/items.js";
+import {isMagic} from "../engine/item-rules.js";
+import {resolveItem, itemTypeCode, propertyCodes, isArmor, isShield, itemLabel, baseNameOf, ruleNames} from "../engine/items.js";
 import {spentUses} from "../engine/counters.js";
 import {spentPoints} from "../engine/spell-points.js";
 import {chargesField, entryCharges, placeCounters, usesField} from "./uses.js";
@@ -328,19 +329,18 @@ export function exportFoundryActor (char, result, idx, {website = null} = {}) {
 			price: {value: gp(item.value), denomination: "gp"}, equipped: Boolean(entry.equipped), attuned: Boolean(entry.attuned), attunement: item.reqAttune ? (entry.attuned ? "attuned" : "required") : "",
 			identifier: slug(item.name),
 		};
-		// An own weapon with nothing but a base item is a plain weapon.
-		const magic = Object.keys(item.rules || {}).some(field => field !== "base") || (item.rarity && item.rarity !== "none") ? ["mgc"] : [];
+		const magic = isMagic(item.rules) || (item.rarity && item.rarity !== "none") ? ["mgc"] : [];
 		// What the player changed about an item of the data comes back with an import of this app.
 		const own = {...(entry.name ? {name: entry.name} : {}), ...(entry.weight === undefined ? {} : {weight: entry.weight}), ...(entry.notes ? {notes: entry.notes} : {})};
-		const flags = entry.custom ? {custom: true, ...(item.rules ? {rules: item.rules} : {})} : {...(entry.variant ? {variant: entry.variant, base: entry.base} : {ref: entry.ref, ...(entry.spell ? {spell: entry.spell} : {})}), ...own, ...(entry.spell ? {} : entity("item", item))};
-		// An own item without a base item and without rules is only a thing to carry.
+		const flags = entry.custom ? {custom: true, description: entry.custom.description || "", ...(item.rules ? {rules: item.rules} : {})} : {...(entry.variant ? {variant: entry.variant, base: entry.base} : {ref: entry.ref, ...(entry.spell ? {spell: entry.spell} : {})}), ...own, ...(entry.spell ? {} : entity("item", item))};
+		// An own item without rules is only a thing to carry.
 		const plain = entry.custom && !item.rules;
 		const img = plain ? PICTURES.item : itemPicture(item, Boolean(place?.bag));
 		// The note stands above the text of the item, so that Foundry shows it.
 		if (!entry.custom && entry.notes) physical.description = {...physical.description, value: `${textToHtml(entry.notes)}${physical.description.value}`};
 		const label = itemLabel(item);
 		const charges = entryCharges(entry, item);
-		const custom = entry.custom ? {description: {value: textToHtml(entry.custom.description || ""), chat: ""}, source: {book: "", page: "", custom: "", license: "", rules: ruleset}} : {};
+		const custom = entry.custom ? {description: {value: `${textToHtml(entry.custom.description || "")}${entriesToHtml(item.entries.slice(entry.custom.description ? 1 : 0), FOUNDRY_LIMITS.descriptionChars, idx, site)}`, chat: ""}, source: {book: "", page: "", custom: "", license: "", rules: ruleset}} : {};
 		Object.assign(physical, custom);
 		// A bag that is also a weapon or armor keeps that type. Its contents then stay outside.
 		if (place?.bag && (entry.custom || !(item.weapon || ["M", "R"].includes(code) || isArmor(item) || isShield(item)))) {
@@ -354,10 +354,10 @@ export function exportFoundryActor (char, result, idx, {website = null} = {}) {
 			// Foundry knows the proficiency with all simple or all martial weapons, but not one with some of them.
 			const category = item.weaponCategory === "martial" ? "martial" : "simple";
 			const proficient = place?.proficient && !sheet.proficiencies.weapons.includes(category) ? 1 : null;
-			add("weapon", label, {...physical, ...ownWeapon(item), proficient, type: {value: `${category}${code === "R" ? "R" : "M"}`, baseItem: slug(baseNameOf(item))}, properties: [...new Set([...props, ...magic])], mastery: Array.isArray(item.mastery) && item.mastery[0] ? lc(String(item.mastery[0]).split("|")[0]) : "", range: {value: Number.isFinite(range[0]) && range[0] > 0 ? range[0] : null, long: Number.isFinite(range[1]) && range[1] > 0 ? range[1] : null, units: "ft"}}, flags, img, `item|${entry.id}`);
+			add("weapon", label, {...physical, ...ownWeapon(item), proficient, type: {value: `${category}${code === "R" ? "R" : "M"}`, baseItem: ruleNames(item).length ? slug(baseNameOf(item)) : ""}, properties: [...new Set([...props, ...magic])], mastery: Array.isArray(item.mastery) && item.mastery[0] ? lc(String(item.mastery[0]).split("|")[0]) : "", range: {value: Number.isFinite(range[0]) && range[0] > 0 ? range[0] : null, long: Number.isFinite(range[1]) && range[1] > 0 ? range[1] : null, units: "ft"}}, flags, img, `item|${entry.id}`);
 		} else if (isArmor(item) || isShield(item)) {
 			const kind = isShield(item) ? "shield" : {LA: "light", MA: "medium", HA: "heavy"}[code];
-			add("equipment", label, {...physical, type: {value: kind, baseItem: slug(baseNameOf(item))}, armor: {value: Number(item.ac) || 0, ...(item.rules?.ac ? {magicalBonus: item.rules.ac} : {}), dex: kind === "medium" ? 2 : kind === "heavy" ? 0 : null}, strength: Number(item.strength) || null, properties: [...(item.stealth ? ["stealthDisadvantage"] : []), ...magic]}, flags, img, `item|${entry.id}`);
+			add("equipment", label, {...physical, type: {value: kind, baseItem: ruleNames(item).length ? slug(baseNameOf(item)) : ""}, armor: {value: Number(item.ac) || 0, ...(item.rules?.ac ? {magicalBonus: item.rules.ac} : {}), dex: kind === "medium" ? 2 : kind === "heavy" ? 0 : null}, strength: Number(item.strength) || null, properties: [...(item.stealth ? ["stealthDisadvantage"] : []), ...magic]}, flags, img, `item|${entry.id}`);
 		} else if (["GS", "AT", "INS", "T"].includes(code)) {
 			add("tool", label, {...physical, type: {value: {GS: "game", AT: "art", INS: "music", T: ""}[code], baseItem: ""}, properties: magic}, flags, img, `item|${entry.id}`);
 		} else if (["P", "SC", "A", "AF"].includes(code)) {

@@ -2,7 +2,7 @@
 // The file is untrusted. Every field is read by name, checked for its type and cut to a limit.
 // Answers reach the document only through decisions.js (pick and answer). See docs/FOUNDRY.md.
 
-import {ITEM_NAME_MAX, ITEM_NOTE_MAX, cleanWeight} from "../engine/own-items.js";
+import {ITEM_DESCRIPTION_MAX, ITEM_NAME_MAX, ITEM_NOTE_MAX, cleanWeight} from "../engine/own-items.js";
 import {newCharacter, newState, validateCharacter, validateState, ValidationError} from "../character.js";
 import {evaluate} from "../engine/evaluate.js";
 import {answer, pick} from "../engine/decisions.js";
@@ -395,7 +395,8 @@ export function importFoundryActor (raw, idx, opts = {}) {
 			miss("item", it.name);
 		}
 		const weight = Number(at(it.system, "weight", "value"));
-		const description = htmlToText(at(it.system, "description", "value"), 2000);
+		// An export of this app has the own text apart, because the item also shows the text of its template.
+		const description = f.custom && typeof f.description === "string" ? f.description.slice(0, ITEM_DESCRIPTION_MAX) : htmlToText(at(it.system, "description", "value"), ITEM_DESCRIPTION_MAX);
 		const rules = f.custom ? readItemRules(f.rules) : null;
 		inventory.push({...entry, custom: {name: it.name.slice(0, ITEM_NAME_MAX), description: description || null, weight: Number.isFinite(weight) ? cleanWeight(Math.max(0, Math.min(9999, weight))) : 0, ...(rules ? {rules} : {})}});
 	}

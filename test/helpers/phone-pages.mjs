@@ -227,8 +227,12 @@ export async function walkDialogs (page, check, app) {
 	await page.getByRole("button", {name: "+ Own item"}).click();
 	await seen("own item");
 	// With all fields of the rules open.
-	await dialog.getByText("Magic item or own weapon").click();
-	await dialog.getByLabel("Made from").selectOption({index: 1});
+	await dialog.getByLabel("What is it?").selectOption("melee");
+	await dialog.getByLabel("Template (optional)").fill("d");
+	await expect(dialog.getByRole("list", {name: "Items for the template"}).getByRole("button").first()).toBeVisible();
+	await seen("own item, search a template");
+	await dialog.getByRole("list", {name: "Items for the template"}).getByRole("button").first().click();
+	await dialog.locator("summary", {hasText: "Magic"}).click();
 	await dialog.getByRole("button", {name: "+ Add damage"}).click();
 	await dialog.getByRole("button", {name: "+ Add an ability"}).click();
 	await dialog.getByLabel("Charges", {exact: true}).fill("x");

@@ -8,9 +8,12 @@ on the tab "Modifiers".
 
 ## Decisions (2026-12-29)
 
-- The dialog for an own item has the part "Magic item or own weapon". It is closed until the user opens it.
-- The base is a weapon, an armor or a shield of the data. The item gets the damage, the armor class, the properties and
-  the range from it, and the proficiency counts for it.
+- The dialog for an own item has the part "Magic". It is closed until the user opens it.
+- The first question is what the item is: a melee weapon, a ranged weapon, an armor, a shield, a ring, a wand, a rod, a
+  staff, a wondrous item, a potion, a scroll, ammunition, or another item. The dialog then has the fields of this kind.
+- A template is optional. It is an item of the data. It fills the form, and the form has the last word. The item keeps
+  from it only what the form does not have: the text, the spells, the mastery and the proficiency by name. This replaces
+  the field "Made from" of the first version.
 - The rules of an item: bonus to attack and damage, extra damage, armor class, saving throws, spell attacks, spell save
   DC, ability scores as a bonus or as a fixed score, resistances, attunement, charges and when they come back.
 - The rules count while the item is equipped, and attuned if it needs attunement.
@@ -23,3 +26,4 @@ on the tab "Modifiers".
 
 1. `01-own-items-with-rules.md`
 2. `02-own-items-of-the-dm.md`
+3. `03-kind-first-and-optional-template.md`
