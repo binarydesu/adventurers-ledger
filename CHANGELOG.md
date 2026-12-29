@@ -9,8 +9,8 @@
 
 **Character sheet**
 
-- The line "On you" below the hit points shows the effects, the conditions, the exhaustion and the concentration on every tab. Each label says what it does and ends with a click. It replaces the box "Conditions" and the line in the box "Actions". When it needs more than one row, a button folds it to small marks.
-- The button "Choose actions" replaces the edit mode of the box "Actions". It opens a list with a search and check marks for all weapons, spells, features and items. A line below the actions names what is hidden.
+- The line "On you" below the hit points shows the effects, the conditions, the exhaustion and the concentration on every tab. Each label says what it does and ends with a click. It replaces the box "Conditions" and the line in the box "Actions". What is bad for the character is red, what is good is green, and a state such as Bloodied is orange. The buttons "+ Effect" and "+ Condition" are always at the right end. When it needs more than one row, a button folds it to small marks.
+- The button "Choose actions" replaces the edit mode of the box "Actions". It opens a list with a search and check marks for all weapons, spells, features and items. A line with a check mark has a row in the main list. The others are small buttons below the rows of their group, under "More weapons", "More spells" and "More features". So a spell without an attack can have a row too.
 - In the box "Actions", the parts "Weapons", "Spells", "Features" and "Standard" of each group have a symbol and the color of the group.
 
 **Own items**

@@ -10,9 +10,9 @@ import {ConcentrationMark} from "./ConcentrationMark.jsx";
 import {ConditionChips} from "./Conditions.jsx";
 import {EffectDialogs, activeEffects, effectText} from "./Effects.jsx";
 import {setConcentration} from "@shared/engine/concentration.js";
-import {conditionName} from "@shared/engine/conditions.js";
+import {conditionName, conditionTone} from "@shared/engine/conditions.js";
 import {exhaustionLoss} from "@shared/engine/curated.js";
-import {exhaustionName} from "@shared/engine/roll-mods.js";
+import {effectTone, exhaustionName} from "@shared/engine/roll-mods.js";
 
 /** What the conditions change now: name -> text, such as "disadvantage on attack rolls, ability checks". */
 function conditionTexts (sheet, t) {
@@ -29,9 +29,12 @@ function conditionTexts (sheet, t) {
 	return new Map([...out].map(([name, texts]) => [name, texts.join(" · ")]));
 }
 
-/** One label. A click on the name opens what it is, and "✕" ends it. */
-function Mark ({name, text, bad = false, mark = null, onOpen, openLabel, onEnd, endLabel}) {
-	return <span className={`effect-chip${bad ? " effect-chip--bad" : ""}`}>
+/**
+ * One label. A click on the name opens what it is, and "✕" ends it. `tone` is "good" (green), "bad" (red) or "neutral"
+ * (orange) for the character.
+ */
+function Mark ({name, text, tone = "good", mark = null, onOpen, openLabel, onEnd, endLabel}) {
+	return <span className={`effect-chip effect-chip--${tone}`}>
 		<span>{onOpen ? <button type="button" className="plain-btn effect-chip__name" aria-label={openLabel} title={openLabel} onClick={onOpen}><b>{name}</b></button> : <b>{name}</b>}{text ? <> <span className="effect-chip__text">{text}</span></> : null}</span>
 		{mark}
 		{onEnd ? <button type="button" className="plain-btn effect-chip__end no-print" aria-label={endLabel} title={endLabel} onClick={onEnd}>{"✕"}</button> : null}
@@ -57,21 +60,23 @@ const exhaustionSteps = (level, texts, t) => [texts.get(exhaustionName(level)), 
 
 const exhaustionText = (char, sheet, t) => t(`sheet.exhaustion.${char.ruleset === "2024" ? "2024" : "2014"}`, exhaustionLoss(char.ruleset, sheet.exhaustion));
 
-/** The small form of a label: two letters in the color of the label. A condition has corners, so the color is not the only sign. */
-function Pip ({name, short, text, bad = false, onOpen}) {
+/** The small form of a label: two letters in its color. A bad one is a square, so the color is not the only sign. */
+function Pip ({name, short, text, tone = "good", onOpen}) {
 	const label = text ? `${name}: ${text}` : name;
-	return <button type="button" className={`on-you__pip${bad ? " on-you__pip--bad" : ""}`} aria-label={label} title={label} onClick={onOpen}>{short || [...name].slice(0, 2).join("")}</button>;
+	return <button type="button" className={`on-you__pip on-you__pip--${tone}`} aria-label={label} title={label} onClick={onOpen}>{short || [...name].slice(0, 2).join("")}</button>;
 }
 
 const FOLDED = "ledger.onYouFolded";
-/** The width of the line without the pips, and of one pip with its gap, in px. */
-const [LINE_REST, PIP_WIDTH] = [150, 32];
+/** In px: the line without the pips and without the two buttons, the two buttons, and one pip with its gap. */
+const [LINE_REST, BUTTONS, PIP_WIDTH] = [150, 170, 32];
+/** Below this width of the line, in px, the folded line has no room for the two buttons. */
+const NARROW = 480;
 
 /**
- * Whether the labels of `box` need more than one line. `labels` is a text that changes with them. The full labels are
+ * Whether the labels in `list` need more than one line of `box`. `labels` is a text that changes with them. The full labels are
  * on the page for the measuring, before the browser draws, so nothing flickers.
  */
-function useWrap (box, labels) {
+function useWrap (box, list, labels) {
 	const [width, setWidth] = useState(0);
 	const [found, setFound] = useState({key: "", wraps: false});
 	const key = `${width}|${labels}`;
@@ -86,9 +91,11 @@ function useWrap (box, labels) {
 		return () => watch.disconnect();
 	}, [box, labels === null]);
 	useLayoutEffect(() => {
-		if (known || !box.current) return;
-		const parts = [...box.current.children].filter(el => el.offsetParent !== null && !el.classList.contains("modal-back"));
-		setFound({key, wraps: parts.length > 1 && parts.at(-1).offsetTop >= parts[0].offsetTop + parts[0].offsetHeight});
+		if (known || !list.current) return;
+		// On a phone, the buttons go below the labels. That is a second line too.
+		const parts = [...list.current.children, ...(list.current.nextElementSibling?.classList.contains("on-you__end") ? [list.current.nextElementSibling] : [])];
+		const end = parts[0].offsetTop + parts[0].offsetHeight;
+		setFound({key, wraps: parts.some(el => el.offsetTop >= end)});
 	});
 	return {width, wraps: found.wraps, known};
 }
@@ -100,7 +107,7 @@ function useWrap (box, labels) {
 export function OnYou ({char, sheet, idx, policy, update, setState}) {
 	const t = useT();
 	const {setPopover} = useApp();
-	const box = useRef(null);
+	const [box, list] = [useRef(null), useRef(null)];
 	const [dialog, setDialog] = useState(null); // "effect" or "condition"
 	const [folded, setFolded] = useState(() => storage.get(FOLDED, false) === true);
 	const st = char.state;
@@ -113,38 +120,44 @@ export function OnYou ({char, sheet, idx, policy, update, setState}) {
 		const name = spell?.name || st.concentration;
 		marks.push({key: "concentration", name: t("sheet.concentrationOn", {spell: name}), short: "C", onOpen: spell ? () => setPopover({kind: "spell", entity: spell}) : null, openLabel: `${t("common.details")}: ${name}`, onEnd: change(s => setConcentration(s, null)), endLabel: t("sheet.concentrationEnd")});
 	}
-	for (const e of activeEffects(sheet, setState)) marks.push({key: `effect ${e.id}`, name: e.name, text: effectText(t, e.changes), mark: e.own ? <ConcentrationMark /> : null, onEnd: setState && e.end, endLabel: t("effects.endOf", {name: e.name})});
+	for (const e of activeEffects(sheet, setState)) marks.push({key: `effect ${e.id}`, tone: effectTone(e.changes), name: e.name, text: effectText(t, e.changes), mark: e.own ? <ConcentrationMark /> : null, onEnd: setState && e.end, endLabel: t("effects.endOf", {name: e.name})});
 	for (const key of st.conditions || []) {
 		const entity = idx.conditions.get(key);
 		const name = conditionName(idx, key);
-		marks.push({key: `condition ${key}`, bad: true, name, text: texts.get(name), onOpen: entity ? () => setPopover({kind: "condition", entity}) : null, openLabel: `${t("common.details")}: ${name}`, onEnd: change(s => {
+		marks.push({key: `condition ${key}`, tone: conditionTone(key, char.ruleset), name, text: texts.get(name), onOpen: entity ? () => setPopover({kind: "condition", entity}) : null, openLabel: `${t("common.details")}: ${name}`, onEnd: change(s => {
 			s.conditions = s.conditions.filter(x => x !== key);
 		}), endLabel: t("effects.endOf", {name})});
 	}
 	if (sheet.exhaustion) {
-		marks.push({key: "exhaustion", bad: true, name: `${t("sheet.exhaustion")} ${sheet.exhaustion}`, short: `E${sheet.exhaustion}`, text: char.ruleset === "2024" ? t("sheet.exhaustion.short", exhaustionLoss(char.ruleset, sheet.exhaustion)) : exhaustionSteps(sheet.exhaustion, texts, t), onOpen: openConditions, openLabel: t("sheet.exhaustionChange"), onEnd: change(s => {
+		marks.push({key: "exhaustion", tone: "bad", name: `${t("sheet.exhaustion")} ${sheet.exhaustion}`, short: `E${sheet.exhaustion}`, text: char.ruleset === "2024" ? t("sheet.exhaustion.short", exhaustionLoss(char.ruleset, sheet.exhaustion)) : exhaustionSteps(sheet.exhaustion, texts, t), onOpen: openConditions, openLabel: t("sheet.exhaustionChange"), onEnd: change(s => {
 			s.exhaustion = 0;
 		}), endLabel: t("effects.endOf", {name: t("sheet.exhaustion")})});
 	}
 	const empty = !setState && !marks.length;
-	const {width, wraps, known} = useWrap(box, empty ? null : marks.map(m => `${m.name} ${m.text || ""}`).join("|"));
+	const {width, wraps, known} = useWrap(box, list, empty ? null : marks.map(m => `${m.name} ${m.text || ""}`).join("|"));
 	if (empty) return null;
 	const small = folded && known && wraps;
 	const fold = value => {
 		storage.set(FOLDED, value);
 		setFolded(value);
 	};
-	const room = Math.max(1, Math.floor((width - LINE_REST) / PIP_WIDTH));
+	const foldable = marks.length > 0 && known && wraps;
+	const narrow = width < NARROW;
+	const room = Math.max(1, Math.floor((width - LINE_REST - (setState && !narrow ? BUTTONS : 0)) / PIP_WIDTH));
 	const left = marks.length - room;
 	return <div className="on-you" role="group" aria-label={t("sheet.onYou")} data-testid="on-you" ref={box}>
-		<span className="small muted" aria-hidden="true">{t("sheet.onYou")}:</span>
-		{small ? <span className="on-you__pips">{marks.slice(0, room).map(({key, name, short, text, bad}) => <Pip key={key} name={name} short={short} text={text} bad={bad} onOpen={() => fold(false)} />)}{left > 0 ? <span className="small muted">+{left}</span> : null}</span>
-			: marks.map(({key, ...mark}) => <Mark key={key} {...mark} />)}
-		{setState && !small ? <span className="on-you__add no-print">
-			<button type="button" className="btn btn-xs" aria-haspopup="dialog" onClick={() => setDialog("effect")}>{`+ ${t("effects.new")}`}</button>
-			<button type="button" className="btn btn-xs" aria-haspopup="dialog" onClick={openConditions}>{`+ ${t("sheet.condition")}`}</button>
-		</span> : null}
-		{marks.length && known && wraps ? <button type="button" className="btn btn-xs on-you__fold no-print" aria-expanded={!small} aria-label={t(small ? "sheet.onYouOpen" : "sheet.onYouFold")} title={t(small ? "sheet.onYouOpen" : "sheet.onYouFold")} onClick={() => fold(!small)}>{small ? "▾" : "▴"}</button> : null}
+		<div className="on-you__marks" ref={list}>
+			<span className="small muted" aria-hidden="true">{t("sheet.onYou")}:</span>
+			{small ? <span className="on-you__pips">{marks.slice(0, room).map(({key, name, short, text, tone}) => <Pip key={key} name={name} short={short} text={text} tone={tone} onOpen={() => fold(false)} />)}{left > 0 ? <span className="small muted">+{left}</span> : null}</span>
+				: marks.map(({key, ...mark}) => <Mark key={key} {...mark} />)}
+		</div>
+		{setState || foldable ? <div className="on-you__end no-print">
+			{setState && !(small && narrow) ? <>
+				<button type="button" className="btn btn-xs" aria-haspopup="dialog" onClick={() => setDialog("effect")}>{`+ ${t("effects.new")}`}</button>
+				<button type="button" className="btn btn-xs" aria-haspopup="dialog" onClick={openConditions}>{`+ ${t("sheet.condition")}`}</button>
+			</> : null}
+			{foldable ? <button type="button" className="btn btn-xs on-you__fold" aria-expanded={!small} aria-label={t(small ? "sheet.onYouOpen" : "sheet.onYouFold")} title={t(small ? "sheet.onYouOpen" : "sheet.onYouFold")} onClick={() => fold(!small)}>{small ? "▾" : "▴"}</button> : null}
+		</div> : null}
 		{dialog === "effect" ? <EffectDialogs char={char} sheet={sheet} idx={idx} update={update} setState={setState} onClose={() => setDialog(null)} /> : null}
 		{dialog === "condition" ? <ConditionPicker char={char} sheet={sheet} policy={policy} setState={setState} onClose={() => setDialog(null)} /> : null}
 	</div>;

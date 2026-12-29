@@ -106,7 +106,7 @@ test("two equal items share one spell row, and each of them can pay", () => {
 	// A wand that is not equipped gives no spell, so it does not pay.
 	assert.deepEqual(fireflies([wand({id: "a", equipped: false}), wand({id: "b"})]).choices.map(c => c.id), ["use:item:b"]);
 	// The rows of the action list count the charges of both.
-	assert.deepEqual(full.sheet.actions.rows.find(r => r.spell?.key === "fireflies|tst").uses, ["item:a", "item:b"]);
+	assert.deepEqual([...full.sheet.actions.rows, ...full.sheet.actions.more].find(r => r.spell?.key === "fireflies|tst").uses, ["item:a", "item:b"]);
 });
 
 test("the spent charges go into the treasury and come back with the item", () => {

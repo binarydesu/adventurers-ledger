@@ -20,5 +20,5 @@ that hidden rows can come back.
 - [x] "Choose actions" opens a dialog with a search at the top, the filter "All" and "Hidden", and check marks for
       weapons, spells, features and items.
 - [x] A feature whose text names no action is in the same list, with a choice of the group.
-- [x] A line below the actions names the hidden rows and opens the dialog with only these rows.
+- [x] A line below the actions names the hidden rows and opens the dialog with only these rows. Ticket 04 replaces it.
 - [x] The dialogs are in the walk on a phone.

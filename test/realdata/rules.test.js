@@ -63,7 +63,9 @@ test("the action list has the standard actions, quick spells, items, potions and
 
 	const cleric = sheetOf({levels: lv("cleric|xphb", 5), pools: {"spells:cleric|xphb:prepared": ["healing word|xphb", "bless|xphb"]}, inventory: held("wand of magic missiles|xdmg")});
 	// The spells come by level and name.
-	assert.deepEqual(cleric.actions.rows.filter(r => r.spell).map(r => [r.type, r.name, r.origin.name]), [["action", "Bless", "Cleric"], ["bonus", "Healing Word", "Cleric"], ["action", "Magic Missile", "Wand of Magic Missiles"]]);
+	assert.deepEqual(cleric.actions.rows.filter(r => r.spell).map(r => [r.type, r.name, r.origin.name]), [["bonus", "Healing Word", "Cleric"], ["action", "Magic Missile", "Wand of Magic Missiles"]]);
+	// Bless has no attack, save or damage to show, so it is a small button until the player gives it a row.
+	assert.deepEqual(cleric.actions.more.map(r => [r.type, r.name]), [["action", "Bless"]]);
 	assert.deepEqual([counters(cleric, "Magic Missile"), counters(cleric, "Turn Undead")], [["Wand of Magic Missiles"], ["Channel Divinity"]]);
 	// The 2014 wand says "you can use an action", so it has a row of its own beside the one of its spell.
 	const old = sheetOf({ruleset: "2014", levels: lv("rogue|phb", 3), inventory: held("wand of magic missiles|dmg")});

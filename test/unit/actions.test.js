@@ -3,6 +3,8 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {actionChoices, actionItems, actionList, addAction, attackRows, featureActions, featureId, hideAction, rowResources, setAction, showAction, spellActions, spellValues, splitStandard, standardActions, typesOfText} from "../../shared/engine/actions.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
+import {conditionTone} from "../../shared/engine/conditions.js";
+import {effectTone} from "../../shared/engine/roll-mods.js";
 
 const feature = (name, entries, extra = {}) => ({name, source: "TST", entries, origin: {type: "feat", name}, ...extra});
 const brief = rows => rows.map(r => [r.type, r.name, r.from]);
@@ -105,8 +107,8 @@ test("the player hides rows, adds features by hand and takes both back", () => {
 	assert.deepEqual(brief(list().rows), [["bonus", "Aim Test", null]]);
 
 	char = hideAction(char, list().rows[0]);
-	assert.deepEqual([list().rows, brief(list().hidden)], [[], [["bonus", "Aim Test", null]]]);
-	char = showAction(char, list().hidden[0].id);
+	assert.deepEqual([list().rows, brief(list().more)], [[], [["bonus", "Aim Test", null]]]);
+	char = showAction(char, list().more[0]);
 	assert.equal(list().rows.length, 1);
 	assert.equal("actionList" in char, false, "no change, no field");
 
@@ -156,7 +158,7 @@ test("the dialog: one list of everything, and a line goes in, out and to another
 	// A row from the text in another group. The one from the text does not count as hidden, and it comes back.
 	set("Aim Test", "action");
 	assert.ok(show().includes("features Aim Test action on") && show().length === 5);
-	assert.deepEqual(actionList(features, char.actionList).hidden, []);
+	assert.deepEqual(actionList(features, char.actionList).more, []);
 	set("Aim Test", "bonus");
 	assert.deepEqual([show(), "actionList" in char], [start, false]);
 	set("Aim Test", null);
@@ -238,7 +240,7 @@ test("a row shows the counter of its own uses, or of the pool that it spends fro
 });
 
 test("spells that cost an action, a bonus action or a reaction give their own rows", () => {
-	const spell = (name, level, unit, extra = {}) => [`${name.toLowerCase()}|tst`, {name, source: "TST", level, time: [{number: 1, unit, ...extra}], entries: ["Test."]}];
+	const spell = (name, level, unit, extra = {}) => [`${name.toLowerCase()}|tst`, {name, source: "TST", level, time: [{number: 1, unit, ...extra}], miscTags: ["HL"], entries: ["Test."]}];
 	const idx = {spells: new Map([spell("Quick Test", 1, "bonus"), spell("Slow Test", 1, "action"), spell("Shield Test", 1, "reaction", {condition: "which you take when {@i hit}"}), spell("Blink Test", 0, "bonus")])};
 	const block = {classKey: "mage|tst", className: "Mage", ability: "int", dc: 12, attack: 4, grants: [{key: "quick test|tst", kind: "innate", origin: {type: "species", name: "Elf Test"}, uses: {per: "daily"}, counterId: "res:spell:quick-test-tst"}]};
 	const result = {sheet: {spellcasting: {classes: [block], other: [], itemSpells: []}}, pools: [{id: "spells:mage|tst:cantrips", value: ["blink test|tst"]}, {id: "spells:mage|tst:prepared", value: ["quick test|tst", "slow test|tst", "shield test|tst"]}]};
@@ -263,9 +265,9 @@ test("spells that cost an action, a bonus action or a reaction give their own ro
 	assert.deepEqual(withRod.filter(r => r.name === "Quick Test").map(r => rowResources(r, counters)), [[], ["res:spell:quick-test-tst"]]);
 	const rod = text => actionItems([{name: "Rod Test", source: "TST", type: "RD", qty: 1, active: true, entries: [text]}]);
 	assert.deepEqual(fromRod(actionList(rod("As an action, you wave it."), null, null, withRod).rows), [["action", "Mage"], ["action", "Rod Test"]]);
-	// A hidden spell stays hidden.
+	// A spell that the player took out stays out.
 	const list = actionList([], {hidden: [rows[1].id]}, null, rows);
-	assert.deepEqual([list.rows.length, list.hidden.map(r => r.name)], [4, ["Quick Test"]]);
+	assert.deepEqual([list.rows.length, list.more.map(r => r.name)], [4, ["Quick Test"]]);
 });
 
 test("a spell row has the attack or the save, and the dice at the lowest level", () => {
@@ -294,8 +296,8 @@ test("the player hides a weapon in the list only, and gets it back", () => {
 	const char = hideAction(newCharacter({name: "Hider"}), row);
 	assert.deepEqual(validateCharacter(char).actionList, {hidden: ["attack:w1"], added: []});
 	const list = attackRows(attacks, char.actionList);
-	assert.deepEqual([list.rows.map(r => r.name), list.hidden.map(r => [r.name, r.type])], [["Unarmed Strike"], [["Axe Test", "action"]]]);
-	assert.equal(attackRows(attacks, showAction(char, row.id).actionList).rows.length, 2);
+	assert.deepEqual([list.rows.map(r => r.name), list.more.map(r => [r.name, r.type])], [["Unarmed Strike"], [["Axe Test", "action"]]]);
+	assert.equal(attackRows(attacks, showAction(char, row).actionList).rows.length, 2);
 });
 
 test("the common standard actions show, and the others wait behind a button", () => {
@@ -309,4 +311,33 @@ test("the common standard actions show, and the others wait behind a button", ()
 	assert.deepEqual(split(all, {weapons: true, spells: true}), [["Dash", "Dodge"], ["Influence", "Study", "Utilize"]]);
 	assert.deepEqual(split(["Dash", "Study", "Utilize"]), [["Dash", "Study", "Utilize"], []], "a button for two is no help");
 	assert.deepEqual(split(["Swat Test", "A", "B", "C"]), [["Swat Test", "A", "B", "C"], []], "without a common one, all show");
+});
+
+test("a small spell stands below the list until the player puts it into the main list", () => {
+	const small = {id: "spell:sense|tst|||action", featureId: "spell:sense|tst", type: "action", name: "Sense Test", spell: {level: 1}, small: true};
+	const big = {...small, id: "spell:burn|tst|||action", featureId: "spell:burn|tst", name: "Burn Test", small: false};
+	let char = newCharacter({ruleset: "2024", name: "Hand"});
+	const list = () => {
+		const {rows, more} = actionList([], validateCharacter(char).actionList, null, [small, big]);
+		return [rows.map(r => r.name), more.map(r => r.name)];
+	};
+	assert.deepEqual(list(), [["Burn Test"], ["Sense Test"]]);
+	char = showAction(char, small);
+	assert.deepEqual(validateCharacter(char).actionList, {hidden: [], added: [], shown: [small.id]});
+	assert.deepEqual(list(), [["Sense Test", "Burn Test"], []]);
+	char = hideAction(char, big);
+	assert.deepEqual(list(), [["Sense Test"], ["Burn Test"]]);
+	// Adding a feature by hand keeps it.
+	assert.deepEqual(addAction(char, "x|tst|", "other").actionList.shown, [small.id]);
+	char = showAction(hideAction(char, small), big);
+	assert.deepEqual([list(), "actionList" in char], [[["Burn Test"], ["Sense Test"]], false]);
+	assert.throws(() => validateCharacter({...char, actionList: {shown: [7]}}), /shown/);
+});
+
+test("an effect and a condition are good, bad or neither for the character", () => {
+	assert.equal(effectTone([{target: "attack", dice: "1d4"}, {target: "ac", value: 2}]), "good");
+	assert.equal(effectTone([{target: "attack", dice: "-1d4"}, {target: "save", mode: "disadvantage"}]), "bad");
+	assert.equal(effectTone([{target: "ac", value: 2}, {target: "speed", value: -10}]), "neutral");
+	const tones = keys => keys.map(key => conditionTone(key, "2024"));
+	assert.deepEqual(tones(["blinded|xphb", "charmed|xphb", "grappled|xphb", "invisible|xphb", "bloodied|xphb", "moss sway|hb", "constructor|x"]), ["bad", "bad", "bad", "good", "neutral", "neutral", "neutral"]);
 });

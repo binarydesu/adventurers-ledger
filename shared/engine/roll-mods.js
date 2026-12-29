@@ -16,6 +16,13 @@ export function activeEffects (char) {
 	return (Array.isArray(char?.effects) ? char.effects : []).filter(e => e && on.has(e.id));
 }
 
+/** Whether an effect is "good" or "bad" for the character, or "neutral" when it is both. */
+export function effectTone (changes) {
+	const less = c => (c.mode ? c.mode === "disadvantage" : c.dice ? c.dice.startsWith("-") : c.value < 0);
+	const bad = changes.filter(less).length;
+	return !bad ? "good" : bad === changes.length ? "bad" : "neutral";
+}
+
 /** The numbers that the active effects add to a target. */
 export function effectValues (effects, target) {
 	return effects.flatMap(e => (Array.isArray(e.changes) ? e.changes : [])).filter(c => c?.target === target && Number.isInteger(c.value)).map(c => Math.max(-99, Math.min(99, c.value)));

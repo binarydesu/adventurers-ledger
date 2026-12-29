@@ -82,14 +82,20 @@ function WeaponDamage ({a, attacks}) {
 	</>;
 }
 
+/** A weapon opens its item details. The unarmed strike is no item, so it opens how its numbers add up. */
+function weaponDetails (a, {sheet, features, idx, t}) {
+	const item = a.ref ? idx.items.get(a.ref) || idx.baseitems.get(a.ref) : shownItem(a.item);
+	if (item) return {kind: "item", entity: item};
+	if (a.unarmed) return {kind: "feature", entity: {name: a.name, entries: unarmedLines(a, sheet, t)}};
+	const feature = features.find(f => f.name === a.name);
+	return feature ? {kind: "feature", entity: feature} : null;
+}
+
 /** `attacks` has the rolls of the attacks. `change` is null in a read-only view. */
 export function WeaponRow ({a, sheet, features, idx, attacks, change, showEnd}) {
 	const t = useT();
 	const {setPopover} = useApp();
-	// A weapon opens its item details. The unarmed strike is no item, so it opens how its numbers add up.
-	const item = a.ref ? idx.items.get(a.ref) || idx.baseitems.get(a.ref) : shownItem(a.item);
-	const feature = item || a.unarmed ? null : features.find(f => f.name === a.name);
-	const details = item ? {kind: "item", entity: item} : a.unarmed ? {kind: "feature", entity: {name: a.name, entries: unarmedLines(a, sheet, t)}} : feature ? {kind: "feature", entity: feature} : null;
+	const details = weaponDetails(a, {sheet, features, idx, t});
 	const range = a.reach && a.range ? t("sheet.actions.reachOrRange", {reach: a.reach, range: a.range}) : t("sheet.actions.feet", {n: a.range || a.reach || 5});
 	const sub = [
 		...(a.reach ? [t("sheet.actions.melee")] : a.ammo ? [] : [t("sheet.actions.ranged")]),
@@ -148,10 +154,12 @@ function featureOrigin (row, t) {
 	return [row.from, o.type === "class" || o.type === "subclass" ? `${o.name} ${o.level}` : o.type === "feat" ? t("sheet.actions.feat") : o.type === "optionalfeature" ? o.pool || t("sheet.options") : o.type === "item" ? t("sheet.actions.item") : o.name].filter(Boolean);
 }
 
+const featureDetails = row => ({kind: "feature", entity: {name: row.name, source: row.source, entries: row.entries}});
+
 export function FeatureRow ({row, resources, state, setState, showEnd}) {
 	const {setPopover} = useApp();
 	const t = useT();
-	return <Row values={false} name={row.name} onShow={() => setPopover({kind: "feature", entity: {name: row.name, source: row.source, entries: row.entries}})} sub={featureOrigin(row, t)}
+	return <Row values={false} name={row.name} onShow={() => setPopover(featureDetails(row))} sub={featureOrigin(row, t)}
 		end={resources.length ? <Uses row={row} resources={resources} state={state} setState={setState} /> : null} wideEnd={isWide(resources)} showEnd={showEnd} />;
 }
 
@@ -208,23 +216,38 @@ export function SpellRow ({row, sp, values, manyClasses, resources, state, setSt
 }
 
 /**
- * The spells that have no value to show, as small buttons. A click casts the spell. In a read-only view it shows the spell.
+ * The small spells and those that the player took out of the main list. A click casts the spell. In a read-only view it
+ * shows the spell.
  */
-export function MoreSpells ({list, manyClasses, resourcesOf, state, onCast}) {
+export function SpellChips ({list, manyClasses, resourcesOf, state, onCast}) {
 	const t = useT();
 	const {setPopover} = useApp();
 	const same = sp => list.filter(x => x.sp === sp).length > 1;
-	return <div className="chips">
-		<PartLabel icon="book">{t("sheet.actions.moreSpells")}</PartLabel>
-		{list.map(({row, sp}) => {
-			const uses = resourcesOf(row).filter(r => !r.unlimited);
-			const label = onCast ? t("cast.title", {spell: sp.name}) : sp.name;
-			const from = same(sp) && row.origin.name ? row.origin.name : null;
-			const notes = spellNotes(row, sp, manyClasses, t).map(x => (typeof x === "string" ? x : t("sheet.chip.concentration"))).concat(uses.map(r => `${r.name} ${usesLeft(state, r)}/${r.max}`)).join(" · ");
-			return <button key={row.id} type="button" className="chip" aria-haspopup="dialog" aria-label={from ? `${label} (${from})` : label} title={`${label} · ${notes}`}
-				onClick={() => (onCast ? onCast(row) : setPopover({kind: "spell", entity: sp}))}>
-				{sp.name}{from ? <span className="muted"> ({from})</span> : null}{uses.map(r => <span key={r.id} className="muted"> {usesLeft(state, r)}/{r.max}</span>)}
-			</button>;
-		})}
-	</div>;
+	return list.map(({row, sp}) => {
+		const uses = resourcesOf(row).filter(r => !r.unlimited);
+		const label = onCast ? t("cast.title", {spell: sp.name}) : sp.name;
+		const from = same(sp) && row.origin.name ? row.origin.name : null;
+		const notes = spellNotes(row, sp, manyClasses, t).map(x => (typeof x === "string" ? x : t("sheet.chip.concentration"))).concat(uses.map(r => `${r.name} ${usesLeft(state, r)}/${r.max}`)).join(" · ");
+		return <button key={row.id} type="button" className="chip" aria-haspopup="dialog" aria-label={from ? `${label} (${from})` : label} title={`${label} · ${notes}`}
+			onClick={() => (onCast ? onCast(row) : setPopover({kind: "spell", entity: sp}))}>
+			{sp.name}{from ? <span className="muted"> ({from})</span> : null}{uses.map(r => <span key={r.id} className="muted"> {usesLeft(state, r)}/{r.max}</span>)}
+		</button>;
+	});
+}
+
+/** The weapons that the player took out of the main list. A click opens the details. */
+export function WeaponChips ({list, sheet, features, idx}) {
+	const t = useT();
+	const {setPopover} = useApp();
+	return list.map(({id, attack: a}) => <button key={id} type="button" className="chip" aria-haspopup="dialog" title={`${a.name} · ${t("sheet.toHit")} ${fmtMod(a.toHitDice ?? a.toHit)}${a.damage ? ` · ${a.damage} ${damageType(a.damageType)}` : ""}`}
+		onClick={() => setPopover(weaponDetails(a, {sheet, features, idx, t}) || {kind: "feature", entity: {name: a.name, entries: []}})}>{a.name}</button>);
+}
+
+/** The features and items that the player took out of the main list. A click opens the text. */
+export function FeatureChips ({list, resourcesOf, state}) {
+	const {setPopover} = useApp();
+	const t = useT();
+	return list.map(row => <button key={row.id} type="button" className="chip" aria-haspopup="dialog" title={[row.name, ...featureOrigin(row, t)].join(" · ")} onClick={() => setPopover(featureDetails(row))}>
+		{row.name}{resourcesOf(row).filter(r => !r.unlimited).map(r => <span key={r.id} className="muted"> {usesLeft(state, r)}/{r.max}</span>)}
+	</button>);
 }

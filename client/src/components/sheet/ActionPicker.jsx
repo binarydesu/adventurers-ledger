@@ -1,5 +1,5 @@
-// The dialog "Choose actions": one list with all weapons, spells, features and items of a character. A check mark puts a
-// line into the box "Actions" or takes it out. The rules are in @shared/engine/actions.js.
+// The dialog "Choose actions": one list with all weapons, spells, features and items of a character. A line with
+// a check mark stands in the main list of the box "Actions". The others are small buttons below it. The rules are in @shared/engine/actions.js.
 import {useMemo, useState} from "react";
 import {useT} from "../../i18n/index.js";
 import {spellLevelLabel} from "../../lib/format.js";
@@ -20,7 +20,7 @@ function lineNote (line, t) {
 
 function Line ({line, onSet}) {
 	const t = useT();
-	const [picked, setPicked] = useState(null); // the group for a line that is not in the list yet
+	const [picked, setPicked] = useState(null); // the group for a line that is not in the main list
 	const type = line.on ? line.type : picked || line.type;
 	return <li className="effect-row action-line">
 		<label className="action-line__name"><input type="checkbox" checked={line.on} onChange={() => onSet(line.on ? null : type)} />
@@ -31,24 +31,23 @@ function Line ({line, onSet}) {
 	</li>;
 }
 
-/** `start` is "all" or "hidden": the lines that show first. */
-export function ActionPicker ({char, sheet, features, start, update, onClose}) {
+export function ActionPicker ({char, sheet, features, update, onClose}) {
 	const t = useT();
 	const [q, setQ] = useState("");
 	const lines = useMemo(() => actionChoices(sheet, [...features, ...actionItems(sheet.inventory, char.ruleset)], char.actionList), [sheet, features, char.ruleset, char.actionList]);
-	const isHidden = line => !line.on && line.part !== "others";
-	const hiddenIds = () => new Set(lines.filter(isHidden).map(line => line.id));
-	// A line that the player shows again stays in view until the next click on a button above the list.
-	const [only, setOnly] = useState(() => (start === "hidden" ? hiddenIds() : null));
+	const isSmall = line => !line.on && line.part !== "others";
+	// A line that the player puts into the main list stays in view until the next click on a button above the list.
+	const [only, setOnly] = useState(null);
 	const needle = q.trim().toLowerCase();
 	const shown = lines.filter(line => (!only || only.has(line.id)) && (!needle || `${line.name} ${line.row?.from || ""}`.toLowerCase().includes(needle)));
-	const count = lines.filter(isHidden).length;
+	const count = lines.filter(isSmall).length;
 	const button = (active, label, onClick) => <button type="button" className={`btn btn-sm${active ? " active" : ""}`} aria-pressed={active} onClick={onClick}>{label}</button>;
 	return <Modal title={t("sheet.actions.choose")} onClose={onClose} footer={<button type="button" className="btn btn-primary" onClick={onClose}>{t("common.done")}</button>}>
 		<div className="effect-picker action-picker">
+			<p className="small muted">{t("sheet.actions.chooseHelp")}</p>
 			<input type="search" placeholder={t("sheet.actions.search")} aria-label={t("sheet.actions.search")} value={q} onChange={e => setQ(e.target.value)} />
-			<div className="row action-picker__filter">{button(!only, t("common.all"), () => setOnly(null))}{button(Boolean(only), t("sheet.actions.hiddenOnly", {n: count}), () => setOnly(hiddenIds()))}</div>
-			{shown.length ? null : <p className="small muted" role="status">{t(needle ? "sheet.actions.noMatch" : "sheet.actions.noneHidden")}</p>}
+			<div className="row action-picker__filter">{button(!only, t("common.all"), () => setOnly(null))}{button(Boolean(only), t("sheet.actions.smallOnly", {n: count}), () => setOnly(new Set(lines.filter(isSmall).map(line => line.id))))}</div>
+			{shown.length ? null : <p className="small muted" role="status">{t(needle ? "sheet.actions.noMatch" : "sheet.actions.noneSmall")}</p>}
 			{PARTS.map(part => [part, shown.filter(line => line.part === part)]).filter(([, list]) => list.length).map(([part, list]) => <section key={part} aria-label={t(HEADS[part])}>
 				<h4 className="section-title">{t(HEADS[part])}</h4>
 				{part === "others" ? <p className="small muted">{t("sheet.actions.othersHelp")}</p> : null}

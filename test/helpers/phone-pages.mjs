@@ -413,8 +413,8 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	for (const box of (await actions.getByRole("checkbox", {checked: true}).all()).slice(0, 4).reverse()) await box.uncheck();
 	await check("choose actions");
 	await actions.getByRole("button", {name: "Done"}).click();
-	await expect(page.getByTestId("hidden-actions")).toBeVisible();
-	await check("sheet with hidden actions");
+	await expect(page.locator("[data-more]").first()).toBeVisible();
+	await check("sheet with small actions");
 	// An item with a roll table, before and after a roll.
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await page.getByRole("button", {name: `Staff ${LONG}`, exact: true}).first().click();

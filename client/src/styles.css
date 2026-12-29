@@ -1615,20 +1615,28 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .action-cols__box { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; justify-content: flex-end; text-align: right; }
 .action-use { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; justify-content: flex-end; }
 /* The standard actions are the same for everybody, so they are short marks below the rows of their group. */
-.action-cols .action-cols__standard td { padding-top: 6px; padding-bottom: 6px; }
-.action-cols .action-cols__standard:hover td { background: none; }
-.action-cols__standard .chips { align-items: center; }
-.action-cols__standard .class-dice { margin-top: 0; }
+.action-cols .action-cols__line td { padding-top: 6px; padding-bottom: 6px; border-bottom: 0; }
+.action-cols .action-cols__line:hover td { background: none; }
+.action-cols__line .chips { align-items: center; }
+.action-cols__line .class-dice { margin-top: 0; }
+/* A gray line only between two rows. The heading of the next part has a line of its own. */
+.action-cols .action-cols__row:not(:has(+ .action-cols__row)) td { border-bottom: 0; }
 .chip--more { border-style: dashed; color: var(--c-link); }
 /* The line "On you" below the hit points: effects, conditions and concentration, or small marks for them. */
-.on-you { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 12px; padding: 6px 10px; border: 1px solid var(--c-border); border-radius: 4px; }
+.on-you { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 12px; margin-bottom: 12px; padding: 6px 10px; border: 1px solid var(--c-border); border-radius: 4px; }
+.on-you__marks { display: flex; flex: 1 1 200px; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; min-height: 28px; }
+/* The buttons keep their place at the right end, also when the labels need more lines. */
+.on-you__end { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 28px; margin-left: auto; }
+.on-you__fold { min-width: 28px; }
 .on-you__pips { display: inline-flex; align-items: center; gap: 4px; }
-.on-you__pip { width: 28px; height: 28px; padding: 0; border: 2px solid var(--c-success); border-radius: 50%; background: color-mix(in srgb, var(--c-success) 14%, var(--c-bg)); color: var(--c-text); font-size: 11.5px; font-weight: 700; line-height: 1; cursor: pointer; }
-.on-you__pip--bad { border-color: var(--c-warning); border-radius: 5px; background: color-mix(in srgb, var(--c-warning) 16%, var(--c-bg)); }
-.on-you__fold { min-width: 28px; margin-left: auto; }
-.on-you__add { display: inline-flex; gap: 6px; }
-.effect-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 26px; padding: 2px 4px 2px 10px; border: 1px solid var(--c-success); border-radius: 14px; background: color-mix(in srgb, var(--c-success) 14%, var(--c-bg)); color: var(--c-text); font-size: 12.5px; line-height: 1.35; }
-.effect-chip--bad { border-color: var(--c-warning); background: color-mix(in srgb, var(--c-warning) 16%, var(--c-bg)); }
+/* The color says what a mark means for the character: green is good, red is bad, orange is neither. */
+.effect-chip, .on-you__pip { --tone: var(--c-success); }
+.effect-chip--bad, .on-you__pip--bad { --tone: #d9534f; }
+.effect-chip--neutral, .on-you__pip--neutral { --tone: var(--c-warning); }
+.on-you__pip { width: 28px; height: 28px; padding: 0; border: 2px solid var(--tone); border-radius: 50%; background: color-mix(in srgb, var(--tone) 16%, var(--c-bg)); color: var(--c-text); font-size: 11.5px; font-weight: 700; line-height: 1; cursor: pointer; }
+.on-you__pip--bad { border-radius: 3px; }
+.on-you__pip--neutral { border-radius: 9px; }
+.effect-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 26px; padding: 2px 4px 2px 10px; border: 1px solid var(--tone); border-radius: 14px; background: color-mix(in srgb, var(--tone) 15%, var(--c-bg)); color: var(--c-text); font-size: 12.5px; line-height: 1.35; }
 .effect-chip__name { min-height: 24px; padding: 0; font: inherit; color: inherit; text-align: left; }
 .effect-chip > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .effect-chip:not(:has(.effect-chip__end)) { padding-right: 10px; }
@@ -1662,8 +1670,6 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 	.actions-used__switches { grid-column: 1 / span 2; }
 	.actions-used__switches .btn { flex: 1 1 auto; justify-content: center; min-height: 34px; padding: 3px 6px; }
 }
-.actions-hidden { margin-top: 10px; }
-.actions-hidden > span { min-width: 0; overflow-wrap: anywhere; }
 .action-picker__filter { margin: 8px 0; }
 .action-line { flex-wrap: nowrap; justify-content: space-between; }
 .action-line__name { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; min-height: 30px; cursor: pointer; }
@@ -1675,6 +1681,7 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 	.action-cols tbody, .action-cols tr:not(.action-cols__row), .action-cols tr:not(.action-cols__row) > :is(th, td) { display: block; }
 	.action-cols colgroup { display: none; }
 	.action-cols .action-cols__row { display: grid; grid-template-columns: minmax(56px, auto) minmax(0, 1fr) auto auto; gap: 2px 10px; padding: 6px 4px 6px 14px; border-bottom: 1px solid var(--c-border-row); box-shadow: inset 4px 0 0 var(--type); }
+	.action-cols .action-cols__row:not(:has(+ .action-cols__row)) { border-bottom: 0; }
 	.action-cols__type > .action-cols__row:not(.action-cols__group) > td { align-self: center; padding: 0; border: 0; box-shadow: none; }
 	.action-cols .action-cols__row > td:empty { display: none; }
 	.action-cols .action-cols__row > .action-cols__name { grid-area: 1 / 1 / 2 / 4; }

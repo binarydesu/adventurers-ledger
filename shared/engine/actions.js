@@ -166,7 +166,8 @@ const TURN = new Set(["action", "bonus", "reaction"]);
 
 /**
  * The spells of the Spells tab that cost an action, a bonus action or a reaction: cantrips first, then by level and
- * by name. `result` needs the spellcasting of the sheet and the pools.
+ * by name. `result` needs the spellcasting of the sheet and the pools. `small` is true for a spell without a value to
+ * show: it stands below "More spells" until the player puts it into the main list.
  */
 export function spellActions (result, idx) {
 	const {boxes, other} = spellBoxes(result, idx);
@@ -184,7 +185,7 @@ export function spellActions (result, idx) {
 				if (rows.has(id) && rows.get(id).spell.classKey !== box) id += `|${box || "other"}`;
 				if (rows.has(id)) continue;
 				const when = sp.time.find(t => t?.unit === type)?.condition;
-				rows.set(id, {id, featureId: `spell:${spellRow.key}`, type, name: sp.name, from: null, source: sp.source, origin: {type: "spell", name: (spellRow.from ? spellRow.from.name : block?.className) || "", fromType: spellRow.from?.type || null}, entries: sp.entries || [], manual: false,
+				rows.set(id, {id, featureId: `spell:${spellRow.key}`, type, name: sp.name, from: null, source: sp.source, origin: {type: "spell", name: (spellRow.from ? spellRow.from.name : block?.className) || "", fromType: spellRow.from?.type || null}, entries: sp.entries || [], manual: false, small: !spellValues(sp, spellRow).row,
 					spell: {key: spellRow.key, level: sp.level, row: spellRow, classKey: box, when: when ? stripTags(String(when)).slice(0, 200) : null}});
 			}
 		}
@@ -214,14 +215,14 @@ export function spellValues (spell, listRow, {characterLevel = 1, mod = {}} = {}
 // -------------------------------------------------------------------------------------------------
 // Weapons
 
-/** An attack as a row of the action list. The player hides it like a feature. */
+/** An attack as a row of the action list. The player puts it below "More weapons" like any other row. */
 const attackRow = attack => ({id: `attack:${attack.id}`, type: "action", name: attack.name, attack});
 
-/** The attacks of a sheet as rows: {rows, hidden}. A hidden attack is hidden in the action list only. */
+/** The attacks of a sheet as rows: {rows, more}. `more` has those that the player took out of the main list. */
 export function attackRows (attacks, own) {
 	const hidden = new Set(own?.hidden || []);
 	const all = (attacks || []).map(attackRow);
-	return {rows: all.filter(row => !hidden.has(row.id)), hidden: all.filter(row => hidden.has(row.id))};
+	return {rows: all.filter(row => !hidden.has(row.id)), more: all.filter(row => hidden.has(row.id))};
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -294,8 +295,8 @@ export function rowResources (row, resources) {
 
 /**
  * The action list of a sheet: the rows of the texts of features and items, the rows that the player added and the
- * spells, without the hidden ones. `hidden` holds the rows that the player can show again. `sources` are the
- * features and the items.
+ * spells. `rows` is the main list. `more` has the rows that stand as small buttons below it: those that the player took
+ * out, and the small spells. `sources` are the features and the items.
  */
 export function actionList (sources, own, expand = null, spells = []) {
 	const byKey = new Map(featureActions(sources, expand).map(row => [row.id, row]));
@@ -307,19 +308,20 @@ export function actionList (sources, own, expand = null, spells = []) {
 		if (!source || byKey.has(key)) continue;
 		byKey.set(key, rowOf(source, id, key, type, null, source.entries, true));
 	}
-	const hidden = new Set(own?.hidden || []);
+	const [hidden, shown] = [new Set(own?.hidden || []), new Set(own?.shown || [])];
 	const all = [...byKey.values(), ...spells];
-	const rows = all.filter(row => !hidden.has(row.id));
-	// A row that the player moved to another group is not a hidden one.
+	const inMain = row => (row.small ? shown.has(row.id) : !hidden.has(row.id));
+	const rows = all.filter(inMain);
+	// A row that the player moved to another group is only there.
 	const moved = new Set(rows.filter(row => row.manual).map(row => row.featureId));
-	return {rows, hidden: all.filter(row => hidden.has(row.id) && !(isWhole(row) && moved.has(row.featureId)))};
+	return {rows, more: all.filter(row => !inMain(row) && !(isWhole(row) && moved.has(row.featureId)))};
 }
 
 /** Whether a row stands for the whole feature or item, and not for a named part of it. */
 const isWhole = row => row.featureId && !row.spell && !row.from;
 
 /**
- * Everything that the player can put into the action list or take out of it, for the dialog "Choose actions":
+ * Everything that the player can put into the main list or take out of it, for the dialog "Choose actions":
  * [{id, featureId, part, row, name, type, on, types}]. `part` is "weapons", "spells", "features" or "others". The last one has the
  * features and items that give no action by their text, and their `row` is null. `types` has the groups that the player
  * can choose for the line. It is empty for a line that has a fixed group.
@@ -328,9 +330,9 @@ export function actionChoices (sheet, sources, own) {
 	const weapons = attackRows(sheet.attacks, own);
 	const lines = [];
 	const add = (part, row, on, types = []) => lines.push({id: row.id, featureId: row.featureId, part, row, name: row.name, type: row.type, on, types});
-	for (const [list, on] of [[weapons.rows, true], [weapons.hidden, false]]) for (const row of list) add("weapons", row, on);
+	for (const [list, on] of [[weapons.rows, true], [weapons.more, false]]) for (const row of list) add("weapons", row, on);
 	const known = new Map(); // feature id -> the groups of its rows
-	const all = [...sheet.actions.rows, ...sheet.actions.hidden];
+	const all = [...sheet.actions.rows, ...sheet.actions.more];
 	for (const row of all) known.set(row.featureId, [...(known.get(row.featureId) || []), ...(isWhole(row) ? [row.type] : [])]);
 	const shown = new Set(sheet.actions.rows);
 	for (const row of all) {
@@ -350,33 +352,38 @@ export function actionChoices (sheet, sources, own) {
 	return lines.sort((a, b) => order[a.part] - order[b.part] || (a.part === "spells" ? a.row.spell.level - b.row.spell.level : 0) || a.name.localeCompare(b.name));
 }
 
-/** The character with a line of `actionChoices` in the list, in the group `type`, or without it (`type` null). */
+/** The character with a line of `actionChoices` in the main list, in the group `type`, or out of it (`type` null). */
 export function setAction (char, line, type) {
 	if (!type) return line.row ? hideAction(char, line.row) : char;
-	if (line.row && !line.row.manual && type === line.row.type) return showAction(char, line.row.id);
+	if (line.row && !line.row.manual && type === line.row.type) return showAction(char, line.row);
 	// The line leaves its group. A row from the text is hidden, and it comes back with its own group.
 	const without = line.row && (line.on || !line.row.manual) ? hideAction(char, line.row) : char;
 	const key = `${line.featureId}||${type}`;
-	return without.actionList?.hidden.includes(key) ? showAction(without, key) : addAction(without, line.featureId, type);
+	return without.actionList?.hidden.includes(key) ? showAction(without, {id: key}) : addAction(without, line.featureId, type);
 }
 
 /** The character with its own action rows changed. A character without a change has no field for them. */
 function withOwn (char, change) {
-	const own = change({hidden: char.actionList?.hidden || [], added: char.actionList?.added || []});
+	const {shown, ...own} = change({hidden: char.actionList?.hidden || [], added: char.actionList?.added || [], shown: char.actionList?.shown || []});
 	const out = {...char};
-	if (own.hidden.length || own.added.length) out.actionList = own;
+	if (own.hidden.length || own.added.length || shown.length) out.actionList = {...own, ...(shown.length ? {shown} : {})};
 	else delete out.actionList;
 	return out;
 }
 
-export const hideAction = (char, row) => withOwn(char, own => (row.manual
-	// A row that the player added is simply removed again.
-	? {...own, added: own.added.filter(a => `${a.feature}||${a.type}` !== row.id)}
-	: {...own, hidden: [...new Set([...own.hidden, row.id])]}));
+export const hideAction = (char, row) => withOwn(char, own => {
+	// A row that the player added, and a small spell, only go back to where they were.
+	if (row.manual) return {...own, added: own.added.filter(a => `${a.feature}||${a.type}` !== row.id)};
+	if (row.small) return {...own, shown: own.shown.filter(id => id !== row.id)};
+	return {...own, hidden: [...new Set([...own.hidden, row.id])]};
+});
 
-export const showAction = (char, rowId) => withOwn(char, own => ({...own, hidden: own.hidden.filter(id => id !== rowId)}));
+export const showAction = (char, row) => withOwn(char, own => (row.small
+	? {...own, shown: [...new Set([...own.shown, row.id])]}
+	: {...own, hidden: own.hidden.filter(id => id !== row.id)}));
 
 export const addAction = (char, id, type) => withOwn(char, own => ({
+	...own,
 	// Adding a row that the player hid before shows it again.
 	hidden: own.hidden.filter(key => key !== `${id}||${type}`),
 	added: [...own.added.filter(a => a.feature !== id || a.type !== type), {feature: id, type}],

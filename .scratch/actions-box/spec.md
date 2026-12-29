@@ -25,10 +25,15 @@ on the tab "Spells". An attack is an action too, so two boxes confuse the player
   the hit points, together with the conditions, the exhaustion and the concentration. The box "Conditions" goes away.
 - The edit mode of the box goes away. The button "Choose actions" opens a dialog with a search, a filter for the hidden
   rows and one list with check marks.
-- Below the actions, a line names the hidden rows and has the button "Show".
+- Nothing is hidden. A line without a check mark in the dialog is a small button below the rows of its group, under "More
+  weapons", "More spells" or "More features". This replaces the line with the hidden rows, and it replaces the decision
+  of 2026-12-26 that only the values of a spell say whether it has a row.
+- A part without a row has its name and its small buttons in one line.
+- The colors in the line "On you": red is bad for the character, green is good, orange is neither.
 
 ## Order
 
 1. `01-one-box-for-attacks-spells-and-actions.md`
 2. `02-ready-made-effects.md`
 3. `03-on-you-and-choose-actions.md`
+4. `04-main-list-and-more.md`

@@ -214,13 +214,14 @@ function validateActionList (a) {
 		if (v.length > max) throw new ValidationError("too many entries", path);
 		return v;
 	};
-	const hidden = [...new Set(list(a.hidden ?? [], LIMITS.actionHidden, "actionList.hidden").map((x, i) => str(x, LIMITS.actionId, `actionList.hidden[${i}]`, {allowNull: false})))];
+	const ids = field => [...new Set(list(a[field] ?? [], LIMITS.actionHidden, `actionList.${field}`).map((x, i) => str(x, LIMITS.actionId, `actionList.${field}[${i}]`, {allowNull: false})))];
+	const [hidden, shown] = [ids("hidden"), ids("shown")];
 	const added = list(a.added ?? [], LIMITS.actionAdded, "actionList.added").map((x, i) => {
 		const path = `actionList.added[${i}]`;
 		if (!isObj(x) || !ACTION_TYPES.includes(x.type)) throw new ValidationError("invalid action", path);
 		return {feature: str(x.feature, LIMITS.actionId, `${path}.feature`, {allowNull: false}), type: x.type};
 	});
-	return hidden.length || added.length ? {hidden, added} : null;
+	return hidden.length || added.length || shown.length ? {hidden, added, ...(shown.length ? {shown} : {})} : null;
 }
 
 /** A value for each additional ability that has one, or null: only a character of a party with this variant gets the field. */

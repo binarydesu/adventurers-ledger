@@ -2234,7 +2234,7 @@ export class Evaluation {
 		// The action list: features and items by their texts, spells by their casting time. Each row names its counters.
 		const byText = this.actionSources();
 		const own = actionList([...byText.features, ...actionItems(inventory, ruleset)], this.char.actionList, byText.expand, spellActions({sheet: {spellcasting}, pools: this.pools}, this.idx));
-		const actions = {rows: own.rows.map(row => ({...row, uses: rowResources(row, resources)})), hidden: own.hidden};
+		const actions = {rows: own.rows.map(row => ({...row, uses: rowResources(row, resources)})), more: own.more.map(row => ({...row, uses: rowResources(row, resources)}))};
 
 		return {
 			name: this.char.name || "",

@@ -6774,37 +6774,41 @@ test("actions: the main tab lists what the features give, and the player hides r
 
 	const picker = page.getByRole("dialog", {name: "Choose actions"});
 	const check = name => picker.getByRole("checkbox", {name: new RegExp(`^${name}`)});
-	const hidden = page.getByTestId("hidden-actions");
-	await expect(hidden).toHaveCount(0);
+	const more = part => box.locator(`[data-more="${part}"]`);
+	await expect(more("features")).toHaveCount(0);
 	await box.getByRole("button", {name: "Choose actions"}).click();
 	await check("Second Wind").uncheck();
 	await expect(rows).toHaveCount(1);
 	// A weapon can go too.
 	await check("Unarmed Strike").uncheck();
 	await expect(rows).toHaveCount(0);
-	await expect(box).toContainText("“Choose actions” adds one.".replace(/[“”]/g, "\""));
-	await expect(hidden).toContainText("2 hidden: Unarmed Strike, Second Wind");
+	// Both are small buttons now, each in its group. A part without a row has its name and its buttons in one line.
+	await expect(more("weapons")).toHaveText(/^\s*Weapons:\s*Unarmed Strike$/);
+	await expect(more("features")).toHaveText(/^\s*Features:\s*Second Wind 2\/2$/);
+	await expect(box.locator(".action-cols__type--bonus")).toContainText("Second Wind");
 	// A feature whose text names no action, found with the search.
 	await picker.getByRole("searchbox").fill("surge");
 	await expect(picker.getByRole("checkbox")).toHaveCount(1);
 	await picker.getByLabel("Group for Action Surge").selectOption({label: "Other"});
 	await check("Action Surge").check();
 	await picker.getByRole("button", {name: "Done"}).click();
-	await expect(groups).toHaveText(["Action", "Reaction", "Other"]);
+	await expect(groups).toHaveText(["Action", "Bonus Action", "Reaction", "Other"]);
 
 	// The server keeps both changes.
 	await saved();
 	await page.reload();
-	await expect(groups).toHaveText(["Action", "Reaction", "Other"]);
+	await expect(groups).toHaveText(["Action", "Bonus Action", "Reaction", "Other"]);
 	await expect(rows.first()).toContainText("Action Surge");
-	await hidden.getByRole("button", {name: "Show"}).click();
+	await expect(more("features")).toHaveText(/Second Wind/);
+	await box.getByRole("button", {name: "Choose actions"}).click();
+	await picker.getByRole("button", {name: "Under \"More\" (2)"}).click();
 	await expect(picker.getByRole("checkbox")).toHaveCount(2);
 	await check("Second Wind").check();
-	await expect(groups).toHaveText(["Action", "Bonus Action", "Reaction", "Other"]);
+	await expect(more("features")).toHaveCount(0);
 	// The line stays in view, so a wrong click can go back.
 	await expect(check("Second Wind")).toBeChecked();
 	await check("Unarmed Strike").check();
-	await expect(hidden).toHaveCount(0);
+	await expect(more("weapons")).toHaveCount(0);
 	await picker.getByRole("button", {name: "All", exact: true}).click();
 	await check("Action Surge").uncheck();
 	await picker.getByRole("button", {name: "Done"}).click();
@@ -6908,7 +6912,7 @@ test("actions: standard actions, quick spells with their cast button, spells of 
 	await expect(row("Spark")).toContainText("Wand of Test Sparks");
 
 	// The standard actions of the core book of this ruleset, and only those.
-	const standard = box.locator(".action-cols__standard", {hasText: "Standard:"});
+	const standard = box.locator(".action-cols__line", {hasText: "Standard:"});
 	await expect(standard.getByRole("button")).toHaveText(["Test Sprint", "Test Swat"]);
 	await standard.getByRole("button", {name: "Test Sprint"}).click();
 	const dialog = page.getByRole("dialog");
@@ -6981,13 +6985,15 @@ test("actions: a cantrip rolls at once, a spell with a level asks for its slot, 
 	await expect(used(tab)).toHaveCount(both);
 	await page.getByRole("tab", {name: "Main"}).click();
 
-	// What the player hides here stays on the tab "Spells".
+	// The player chooses which spells have a row. The others are buttons in the same group. All stay on the tab "Spells".
 	await box.getByRole("button", {name: "Choose actions"}).click();
 	const picker = page.getByRole("dialog", {name: "Choose actions"});
-	for (const name of ["Spark", "Bolt"]) await picker.getByRole("checkbox", {name: new RegExp(`^${name}`)}).uncheck();
+	await picker.getByRole("checkbox", {name: /^Spark/}).uncheck();
+	await picker.getByRole("checkbox", {name: /^Bolt/}).check();
 	await picker.getByRole("button", {name: "Done"}).click();
 	await expect(row("Spark")).toHaveCount(0);
-	await expect(box.getByRole("button", {name: "Cast Bolt"})).toHaveCount(0);
+	await expect(box.locator("[data-more=spells]").getByRole("button", {name: "Cast Spark"})).toHaveClass(/chip/);
+	await expect(row("Bolt").getByRole("button", {name: "Cast Bolt"})).toHaveText("Cast");
 	await page.getByRole("tab", {name: "Spells"}).click();
 	await expect(spellRows(tab, "Spark")).toHaveCount(1);
 	await page.getByRole("tab", {name: "Main"}).click();

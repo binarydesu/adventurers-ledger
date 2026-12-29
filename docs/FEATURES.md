@@ -37,7 +37,7 @@ All editions have the features on this page. What only one edition has is in its
 - One list for the turn: weapons, spells and features by action, bonus action and reaction, with the to-hit value or the save, the damage and the range. The spell slots are above it.
 - Effects of well-known spells, such as Bless and Guidance, and own effects. The values show an active effect, and the rolls count it. An own spell effect ends with the concentration.
 - The line "On you" shows the effects, the conditions, the exhaustion and the concentration on every tab, with what each of them does.
-- "Choose actions" shows or hides each weapon, spell, feature and item of the list for the turn.
+- "Choose actions" says which weapons, spells, features and items have a row in the list for the turn. The others are small buttons in the same group.
 - Resources and a dice roller. Click an ability, save, skill or initiative box to roll.
 - Roll on a table of the books with a click on the die in its head. The line with the result has a mark, and the dice log has its text.
 - Spells in tables by level, with concentration, ritual and material marks. The columns of all boxes line up.
