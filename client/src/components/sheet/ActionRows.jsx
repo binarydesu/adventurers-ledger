@@ -3,7 +3,8 @@
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {damageType, isConcentration, spellLevelLabel, spellRangeShort} from "../../lib/format.js";
-import {Icon} from "../ui.jsx";
+import {Icon, Modal} from "../ui.jsx";
+import {EntityView} from "../EntityView.jsx";
 import {ConcentrationMark} from "./ConcentrationMark.jsx";
 import {RollBonus} from "../RollBonus.jsx";
 import {Counter} from "../Counter.jsx";
@@ -286,30 +287,33 @@ export function SpellRow ({row, sp, values, manyClasses, resources, state, setSt
 		</> : null} />;
 }
 
-/**
- * The small spells and those that the player took out of the main list. A click casts the spell. In a read-only view it
- * shows the spell.
- */
-export function SpellChips ({list, manyClasses, resourcesOf, state, onCast}) {
+/** The small spells and those that the player took out of the main list. A click shows the spell. */
+export function SpellChips ({list, manyClasses, resourcesOf, state, onShow}) {
 	const t = useT();
-	const {setPopover} = useApp();
 	const same = sp => list.filter(x => x.sp === sp).length > 1;
 	return list.map(({row, sp}) => {
 		const uses = resourcesOf(row).filter(r => !r.unlimited);
-		const label = onCast ? t("cast.title", {spell: sp.name}) : sp.name;
 		const from = same(sp) && row.origin.name ? row.origin.name : null;
 		const notes = spellNotes(row, sp, manyClasses, t).map(x => (typeof x === "string"
 			? x
 			: t("sheet.chip.concentration"))).concat(uses.map(r => `${r.name} ${usesLeft(state, r)}/${r.max}`)).join(" · ");
-		return <button key={row.id} type="button" className="chip" aria-haspopup="dialog" aria-label={from ? `${label} (${from})` : label}
-			title={`${label} · ${notes}`}
-			onClick={() => (onCast ? onCast(row) : setPopover({kind: "spell", entity: sp}))}>
+		return <button key={row.id} type="button" className="chip" aria-haspopup="dialog" title={`${sp.name} · ${notes}`} onClick={() => onShow({row, sp})}>
 			{sp.name}
 			{from ? <span className="muted"> ({from})</span> : null}
 			<span className="muted chip__level"> {levelText(sp, t)}</span>
 			{uses.map(r => <span key={r.id} className="muted"> · {usesLeft(state, r)}/{r.max}</span>)}
 		</button>;
 	});
+}
+
+/** The text of a spell from a small button. `onCast` opens the dialog "Cast". It is null for a viewer who cannot cast. */
+export function SpellPreview ({sp, onCast, onClose}) {
+	const t = useT();
+	return <Modal title={sp.name} onClose={onClose} footer={onCast
+		? <button type="button" className="btn btn-primary" aria-haspopup="dialog" onClick={onCast}>{t("cast.button")}</button>
+		: null}>
+		<EntityView kind="spell" entity={sp} />
+	</Modal>;
 }
 
 /** The weapons that the player took out of the main list. A click opens the details. */

@@ -551,7 +551,8 @@ test("ready-made effects: a cast puts Bless on the caster, the concentration end
 		const hit = box.locator(".action-cols__row", {hasText: "Unarmed Strike"}).locator(".action-cols__hit");
 		const save = page.locator(".ability-card", {hasText: "Wisdom"}).locator(".ability-save");
 		await expect(hit).toHaveText("+2");
-		await box.getByRole("button", {name: "Cast Bless"}).click();
+		await box.getByRole("button", {name: /^Bless /}).click();
+		await dialog.getByRole("button", {name: "Cast", exact: true}).click();
 		await expect(dialog.getByRole("button", {name: "Put it on me"})).toHaveCount(0);
 		await dialog.getByRole("button", {name: "Cast", exact: true}).click();
 		await dialog.getByRole("button", {name: "Put it on me"}).click();
@@ -575,7 +576,8 @@ test("ready-made effects: a cast puts Bless on the caster, the concentration end
 		await expect(page.locator(".skill-list li", {hasText: "Arcana"})).not.toContainText("+1d4");
 
 		// Another concentration spell ends the own Bless, and the effect of another character stays.
-		await box.getByRole("button", {name: "Cast Smite Ward"}).click();
+		await box.getByRole("button", {name: /^Smite Ward /}).click();
+		await dialog.getByRole("button", {name: "Cast", exact: true}).click();
 		await dialog.getByRole("button", {name: "Cast", exact: true}).click();
 		await dialog.locator(".modal__foot").getByRole("button", {name: "Close"}).click();
 		await expect(line).not.toContainText("Bless");

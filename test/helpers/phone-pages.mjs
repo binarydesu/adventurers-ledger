@@ -149,6 +149,7 @@ const blocklist = {fileType: "content-blocklist", moduleVersion: "3.15.6-test", 
  */
 export const DIALOGS = {
 	"ActionPicker.jsx sheet.actions.choose": "choose actions",
+	"ActionRows.jsx sp.name": "a spell from a small button",
 	"BackupPanel.jsx backup.confirmTitle": "admin, restore a backup",
 	"BlocklistImport.jsx content.import": "import a blocklist",
 	"BrewSelection.jsx brew.delete.title": "delete homebrew files",
@@ -420,6 +421,11 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await actions.getByRole("button", {name: "Done"}).click();
 	await expect(page.locator("[data-more]").first()).toBeVisible();
 	await check("sheet with small actions");
+	// The button "Cast" is in view, also below a long text.
+	await page.locator("[data-more=spells] .chip").first().click();
+	await expect(page.getByRole("dialog").getByRole("button", {name: "Cast", exact: true})).toBeInViewport({ratio: 1});
+	await check("a spell from a small button");
+	await page.getByRole("dialog").locator(".modal__close").click();
 	// An item with a roll table, before and after a roll.
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await page.getByRole("button", {name: `Staff ${LONG}`, exact: true}).first().click();
