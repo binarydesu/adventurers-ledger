@@ -1,6 +1,6 @@
 # Split `flows.spec.js` into independent files (L)
 
-**Status:** ready-for-agent
+**Status:** done
 **Category:** enhancement
 **Blocked by:** None
 
@@ -18,7 +18,23 @@ tests before them. After one failure, all later tests do not run, and nobody can
 
 ## Acceptance criteria
 
-- [ ] Each file passes alone and in any order.
-- [ ] All 137 tests are still there. No test is weaker, skipped or without its checks.
-- [ ] The run in the CI does not take longer than before. The ticket has both times.
-- [ ] `docs/DEVELOPING.md` and `CONTRIBUTING.md` explain how to run one subject.
+- [x] Each file passes alone and in any order.
+- [x] All 137 tests are still there. No test is weaker, skipped or without its checks.
+- [x] The run in the CI does not take longer than before. The ticket has both times.
+- [x] `docs/DEVELOPING.md` and `CONTRIBUTING.md` explain how to run one subject.
+
+## Result
+
+- 17 files, one for each subject. `test/helpers/server.mjs` starts a server with empty storage for each file.
+- 117 of the 137 tests run alone too. The other 20 are in eight small serial groups.
+- A comparison with the old file shows: no line of a test is gone. 15 tests got lines that make their own data.
+- A test that fails on purpose stops only itself. Before, it stopped all tests after it.
+- `phone.spec.js` and `loads.spec.js` have servers of their own too.
+
+| All browser tests of the server edition | Before | After |
+|---|---|---|
+| In the CI | 5:02 min | 2:12 min |
+
+In the first run in the CI, WebKit did not react to a click on "Save" in the dialog "New effect". 54 tries in Chromium
+with a slow processor showed no error, so the cause is not known. In WebKit and Firefox, the tests on a phone run one
+after the other again. If the click gets lost once more, make a ticket for it.

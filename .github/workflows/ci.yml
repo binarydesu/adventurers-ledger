@@ -101,7 +101,8 @@ jobs:
       - if: success() || failure()
         run: npm run build:static && npm run test:static -- phone --trace off
       - if: success() || failure()
-        run: npm run build && npm run test:e2e -- phone --trace off
+        # One at a time: with three workers, WebKit once lost a click.
+        run: npm run build && npm run test:e2e -- phone --workers 1 --trace off
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

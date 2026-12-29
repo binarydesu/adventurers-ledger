@@ -30,7 +30,7 @@ A player types "-5" into the hit point field on the sheet. This happens:
 | 3. `update` shows the new document at once and finds the changed fields. | `client/src/lib/character.js`, `diffFields` in `shared/character-fields.js` |
 | 4. `evaluate` runs again, and React draws the new values. | `shared/engine/evaluate.js` |
 | 5. The queue waits a moment, then sends only the changed fields. It tries again when the network fails. | `client/src/lib/save-queue.js` |
-| 6. The API checks the rights, merges the fields and validates the result. | `PATCH /api/characters/:id` in `server/api.js` |
+| 6. The API checks the rights, merges the fields and validates the result. | `PATCH /api/characters/:id` in `server/characters.js` |
 | 7. The store writes one JSON file. | `server/store.js` |
 | 8. A live event tells the party page. | `server/live.js`, `client/src/lib/live.js` |
 
@@ -111,14 +111,14 @@ Increase `SCHEMA_VERSION` and use `migrate` only when an existing field changes 
 
 ### A new field of a party
 
-1. Set it in a route of `server/api.js`, and add it to `partyView` when a page needs it.
+1. Set it in a route of `server/parties.js`, and add it to `partyView` in `server/api-helpers.js` when a page needs it.
 2. Decide if a backup has it. If yes, add it to `partyContent` and to `PARTY_CONTENT` in `server/backup-party.js`. The trash also reads `PARTY_CONTENT`. A key or a secret never goes into a backup.
 3. Test it in `test/server/backup.test.js` and `test/unit/party-backup.test.js`.
 4. A new kind of document that belongs to a DM and to no party needs a line in `shared/dm-docs.js`. Then both backups have it. It also needs its routes, as in `server/roll-tables.js`, and a name in `BackupPanel.jsx` and `LocalBackup.jsx`.
 
 ### A new route of the API
 
-1. Add it in `server/api.js` or in the file of its area, such as `server/treasury.js`. Copy the form of a route beside it: check the user, check the access to the object, limit the rate, read the body, validate, save, publish the live event.
+1. Add it in the file of its subject, such as `server/parties.js` or `server/treasury.js`. For a new subject, make a file and register it in `server/api.js`. Copy the form of a route beside it: check the user, check the access to the object, limit the rate, read the body, validate, save, publish the live event.
 2. Answer "not found" when the user has no access to the object.
 3. Add a server test. Test also what a stranger, a player and the DM of another party get.
 4. The editions without a server serve only paths below `/api/data`, `/api/characters`, `/api/parties`, `/api/trash`, `/api/npcs` and `/api/roll-tables` (`ROUTES_RE` in `client/src/backend/static/ledger.js`).

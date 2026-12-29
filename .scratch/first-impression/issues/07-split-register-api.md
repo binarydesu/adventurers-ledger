@@ -1,8 +1,8 @@
 # Split `registerApi` by subject (M)
 
-**Status:** ready-for-agent
+**Status:** done
 **Category:** enhancement
-**Blocked by:** 09
+**Blocked by:** None
 
 **Value:** A reader finds a route and its rules in a file of its own.
 
@@ -20,9 +20,17 @@ parties, homebrew and settings share its local helpers.
 
 ## Acceptance criteria
 
-- [ ] No function in the new files is longer than 150 lines.
-- [ ] The addresses, the checks of the rights and the answers are the same. The tests in `test/server` pass without a
+- [x] No function in the new files is longer than 150 lines.
+- [x] The addresses, the checks of the rights and the answers are the same. The tests in `test/server` pass without a
       change.
-- [ ] The static edition and the hosted edition build and pass their tests. The new files use only the Node functions of
+- [x] The static edition and the hosted edition build and pass their tests. The new files use only the Node functions of
       `node-shims.js`.
-- [ ] `docs/ARCHITECTURE.md` and `CONTRIBUTING.md` name the new files.
+- [x] `docs/ARCHITECTURE.md` and `CONTRIBUTING.md` name the new files.
+
+## Result
+
+- `registerApi` has 60 lines. Eight new files have the routes, and `server/api-helpers.js` has the shared helpers.
+- The longest new function has 125 lines. A comparison of the lines shows: only the frame around the code is new.
+- It did not need the linter of ticket 09. A script looked for unknown names.
+- All tests pass without a change: 1,696 in Node, 158 for the server edition, 35 for the static edition and 55 for the
+  hosted edition.

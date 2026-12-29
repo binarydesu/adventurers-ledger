@@ -81,7 +81,7 @@ One Node.js process does all the work, without packages from npm.
 
 1. The page calls `get` or `post`. `client/src/backend/server.js` sends the request with `fetch`.
 2. `server/index.js` limits the rate, checks the origin and finds the session.
-3. The route in `server/api.js` checks the access and the input.
+3. The route in the file of its subject, such as `server/characters.js`, checks the access and the input.
 4. `server/store.js` writes a new file and then renames it. The answer goes out after that.
 5. `server/live.js` sends an event to all open pages of the party.
 
@@ -150,7 +150,7 @@ things:
 |---|---|---|
 | New rule in `shared/engine` | Nothing more | Nothing more |
 | New page or text | Nothing more | Nothing more. Hide it with a switch if it needs a server. |
-| New route in `server/api.js` | Nothing more | The path must match `ROUTES_RE` in `static/ledger.js` |
+| New route in a file that `server/api.js` registers | Nothing more | The path must match `ROUTES_RE` in `static/ledger.js` |
 | New field in an answer about a party | Nothing more | An entry in `static/answers.js`, or the players do not get it |
 | New kind of event | An entry in `EVENTS` in `client/src/backend/server.js` | An entry in `static/answers.js` |
 | New function of Node.js in `server/api.js` or its imports | Nothing more | An entry in `static/node-shims.js` |

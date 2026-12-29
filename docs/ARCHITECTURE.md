@@ -133,6 +133,9 @@ This separation makes the engine a candidate for reuse in other tools that read 
 
 - Node.js built-in modules only. No npm packages at run time.
 - JSON document store with atomic writes. A group-sized installation needs no database.
+- `server/api.js` registers the routes. Each subject has a file, for example `accounts.js`, `characters.js`, `parties.js`
+  and `dice-log.js`. `server/api-helpers.js` makes one object with what they share: the user of the request, the rights,
+  the limits, and the form of a character and a party for the client.
 - `shared/dm-docs.js` lists the kinds of documents that belong to a DM and to no party: the NPCs (ADR 0004,
   `server/npcs.js`) and the roll tables (`server/roll-tables.js`, `shared/dm-tables.js`). Both stores and both kinds of
   backup read this list.

@@ -9,6 +9,7 @@
 **Development**
 
 - The browser tests of the server edition have one file for each subject, and each file starts a server of its own. One subject or one test runs alone, for example with `npm run test:e2e -- inventory`. All of them need less than half the time.
+- The routes of the API are in one file for each subject, for example `server/characters.js` and `server/parties.js`. `server/api.js` registers them.
 
 ## 0.11.0 (2026-12-29)
 

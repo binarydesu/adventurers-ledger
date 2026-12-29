@@ -29,7 +29,8 @@ For the server edition with hot reload, run `FIVETOOLS_DIR=/path/to/5etools npm 
 | A rule or a number on the sheet | `shared/engine`, entry point `evaluate.js` |
 | A page | `client/src/pages` and `client/src/components` |
 | A text | `client/src/i18n/en.js` |
-| A route, a right or a party rule | `server/api.js` and the files that it imports |
+| A route | The file of its subject in `server`, for example `characters.js`, `parties.js` or `accounts.js`. `server/api.js` registers all of them. |
+| A right, or what a party or a character looks like for the client | `server/api-helpers.js` |
 | The format of a character | `shared/character.js` and `shared/character-fields.js` |
 | How the app reads 5etools data | `server/data` |
 | The static edition, the hosted edition and the direct connection | `client/src/backend/static` |
