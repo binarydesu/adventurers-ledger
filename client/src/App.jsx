@@ -45,8 +45,13 @@ function Nav ({route}) {
 	const inside = Object.hasOwn(PARTY_VIEWS, route.name) ? "parties" : null; // a party is a part of "Parties"
 	const link = (href, name, label) => <a href={`#${href}`} className={[route.name, inside].includes(name) ? "active" : ""} aria-current={route.name === name ? "page" : inside === name ? "true" : undefined}><Icon name={NAV_ICONS[name]} size={16} /> {label}</a>;
 	const admin = session?.user?.role === "admin" ? <>{link("/users", "users", t("nav.users"))}{link("/admin", "admin", t("nav.admin"))}</> : null;
+	const nightLabel = night ? t("nav.day") : t("nav.night");
+	const data = HOSTED && !DEMO ? link("/data", "data", t("nav.data")) : null;
+	// A phone has no room for all entries, so the rare ones stand in a menu there. The demo has only one of them.
+	const inMenu = phone && !IN_SITE && !DEMO;
+	const onlyIcon = phone && DEMO;
 	const rest = <>
-		{IN_SITE ? null : <button className="nav-btn" onClick={() => setNight(!night)}>{night ? t("nav.day") : t("nav.night")}</button>}
+		{IN_SITE ? null : <button className="nav-btn" aria-label={nightLabel} title={onlyIcon ? nightLabel : undefined} onClick={() => setNight(!night)}>{onlyIcon ? <Icon name={night ? "sun" : "moon"} size={18} /> : nightLabel}</button>}
 		{STATIC ? null : <><a href="#/account" className={route.name === "account" ? "active" : ""}>{session?.user?.username}</a>
 		<button className="nav-btn" onClick={async () => {
 			await post("/api/logout").catch(() => {});
@@ -55,18 +60,15 @@ function Nav ({route}) {
 			navigate("/");
 		}}>{t("nav.logout")}</button></>}
 	</>;
-	// The server edition has too many entries for a phone, so the rare ones stand in a menu there.
-	const inMenu = phone && !STATIC;
 	return <nav className="page__nav app-nav no-print">
 		{link("/", "roster", t("nav.roster"))}
 		{link("/parties", "parties", t("nav.parties"))}
 		{IN_SITE ? null : link("/tools", "tools", t("nav.tools"))}
 		{STATIC ? null : link("/homebrew", "homebrew", t("nav.homebrew"))}
-		{HOSTED && !DEMO ? link("/data", "data", t("nav.data")) : null}
-		{inMenu ? null : admin}
+		{inMenu ? null : <>{data}{admin}</>}
 		<span className="spacer" />
 		<button className="nav-btn" aria-expanded={diceOpen === "all"} onClick={() => setDiceOpen(diceOpen === "all" ? false : "all")}><DieIcon /> {t("nav.dice")}{allSecret ? <span role="img" aria-label={t("dice.secretOn")} title={t("dice.secretOn")}><Icon name="eyeoff" size={15} /></span> : null}</button>
-		{inMenu ? <MoreMenu name={t("nav.more")}>{admin}{rest}</MoreMenu> : rest}
+		{inMenu ? <MoreMenu name={t("nav.more")}>{data}{admin}{rest}</MoreMenu> : rest}
 	</nav>;
 }
 

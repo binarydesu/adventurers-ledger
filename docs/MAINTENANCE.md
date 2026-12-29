@@ -207,7 +207,7 @@ The Node.js version is in several places: `engines` in `package.json`, `Dockerfi
 1. Set the version in `package.json` and `package-lock.json`.
 2. Rename "Unreleased" in `CHANGELOG.md` to the version and the date. Write the part "In short" below it. It becomes the text of the release on GitHub.
 3. Run all tests: `npm run lint`, `npm test`, `npm run build && npm run test:e2e`, `npm run build:static && npm run test:static`, `npm run build:hosted && npm run test:hosted`, and with a 5etools copy `npm run test:realdata`.
-4. If the pages look different, make new pictures for the README: `npm run build:hosted && node test/screenshots.mjs`. Look at the four files in `docs/screenshots`.
+4. If the pages look different, make new pictures for the README: `npm run build:hosted && node test/screenshots.mjs`. Look at the four files in `docs/screenshots` and at `client/preview.png`, the picture in the preview of a link.
 5. Build the packages: `node scripts/package-portable.mjs` and `node scripts/package-site.mjs`. They are in `release/`.
 6. Make sure that the packages have the correct README. Start the portable package once from a new folder. Open the static edition once in a 5etools site.
 7. Commit, and push the work branch. Start the workflow "CI" by hand on this branch: "Actions", "CI", "Run workflow". Push to `main` only after it is green. The owner tries the version on the test page before that. See "Test page".

@@ -1105,6 +1105,10 @@ input[aria-invalid="true"], .rtab-form textarea[aria-invalid="true"] { border-co
 	.action-bar { margin-left: -8px; margin-right: -8px; border-radius: 0; }
 }
 @media (max-width: 380px) {
+	/* The menu at the top is one row on a phone of 360 px. */
+	.app-nav { gap: 4px; }
+	.app-nav > a, .app-nav > button.nav-btn { padding: 5px 8px; }
+	.app-nav > button.nav-btn > .die-icon { display: none; }
 	/* Four buttons fit on one line of a very narrow phone. */
 	.action-bar { flex-wrap: wrap; gap: 6px; }
 	.action-bar .btn { padding: 6px 9px; }

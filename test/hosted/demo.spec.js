@@ -29,6 +29,7 @@ test("one click leads from the first page to a sheet with values", async ({page}
 	await page.goto("./");
 	const start = page.getByRole("link", {name: "Try the demo"});
 	await expect(start).toBeVisible();
+	await expect(page.locator('meta[property="og:description"]'), "the preview of a link").toHaveAttribute("content", /demo/);
 	await page.evaluate(() => navigator.serviceWorker?.ready);
 	expect(demo, "nothing of the demo before the click").toEqual([]);
 	await start.click();

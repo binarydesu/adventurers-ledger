@@ -14,10 +14,18 @@ for (const width of WIDTHS) {
 		await page.goto(PAGE);
 		await expect(page.getByLabel("Address of the 5etools copy")).toBeVisible();
 		await check("first page");
-		await walkDemo(page, check);
+		await walkDemo(page, check, async () => {
+			// The menu is one row, also with the switch of the night mode. A phone of 320 px has no room for that.
+			if (width >= 360) expect((await page.locator(".app-nav").boundingBox()).height).toBeLessThan(60);
+		});
 		await page.getByLabel("Address of the 5etools copy").fill(DATA);
 		await page.getByRole("button", {name: "Use this data"}).click();
 		await expect(page.getByText("No characters yet.")).toBeVisible();
+		if (width >= 360) expect((await page.locator(".app-nav").boundingBox()).height).toBeLessThan(60);
+		await page.getByRole("button", {name: "More pages"}).click();
+		await expect(page.locator(".app-nav").getByRole("link", {name: "Game data"})).toBeVisible();
+		await check("empty roster, menu");
+		await page.keyboard.press("Escape");
 		await check("empty roster");
 
 		await page.goto(`${PAGE}#/data`);

@@ -146,6 +146,8 @@ You can put the page on any static web server, also in a folder.
 
 For GitHub Pages, the workflow `.github/workflows/ci.yml` does this after each push to the branch `main`, when all tests are good. Before the first run, select **Settings > Pages > Source: GitHub Actions** in the repository. The address is then `https://<user>.github.io/<repository>/`.
 
+To show a picture in the preview of a link in a chat, set `PAGE_ADDRESS` in the environment of the build, for example `https://example.org/ledger/`. The workflow sets it for GitHub Pages.
+
 If the law in your country asks for a legal notice, set `LEGAL_NAME`, `LEGAL_ADDRESS` and `LEGAL_EMAIL` in the environment of the build. The build then adds the page `legal.html` with a legal notice and a privacy notice. Read `client/legal-page.html` first: the text describes a page on GitHub Pages.
 
 The start without a connection needs an `https://` address. The web server must send the files without a change. For example, a service that adds a script to the page stops it. The app then works only with a connection.

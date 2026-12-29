@@ -861,10 +861,11 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 export const LATER_PARTS = /\/assets\/(?!hosted-|data-worker-)[^/]+\.js$/;
 
 /** The demo of the hosted edition, from its button on the first page to its end. */
-export async function walkDemo (page, check) {
+export async function walkDemo (page, check, first) {
 	await page.getByRole("link", {name: "Try the demo"}).click();
 	await expect(page.locator(".sheet-name")).toHaveText("Mara Tidewell");
 	await expect(page.getByRole("region", {name: "Demo"})).toBeVisible();
+	await first?.();
 	await check("demo, sheet");
 	for (const [link, text] of [["Roster", "Wick Halfcandle"], ["Parties", "The Lowbridge Crossing"]]) {
 		await page.locator(".app-nav").getByRole("link", {name: link}).click();

@@ -12,8 +12,7 @@ repository.
 - The hosted edition and the static edition are a prototype until one real game evening without lost data.
 - There is at most one release in two weeks, and no new function before 1.0. Lost data and security problems are the
   exception. See [VERSIONS.md](VERSIONS.md).
-- There is no large rewrite of `shared/engine/evaluate.js` before 1.0. A larger change of a rule takes out the part that
-  it touches.
+- Long parts and parts that are hard to read get a rewrite, also before 1.0. The owner agrees to the plan first.
 - `npm run test:realdata` must pass before each release. It never runs on GitHub, because it needs a 5etools copy.
 - The export to Foundry VTT supports version 14 only.
 - The zip of the static edition has no script that changes the 5etools site. The project publishes no image of a 5etools

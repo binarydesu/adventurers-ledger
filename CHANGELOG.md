@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+**Changed**
+
+- Hosted edition, on a phone: the menu at the top is one row. "Game data" and "Night mode" stand in the menu "More pages", as in the server edition.
+- Hosted edition: "Try the demo" on the first page has the color of a main action.
+- Hosted edition: a link to the page has a preview with a text and a picture in a chat.
+- Server edition: `docker-compose.yml` takes the finished image of the newest release, so Docker does not need the source code. If you build the image yourself, change the two lines that the file names. The data in the volume stays.
+
 ## 0.11.0 (2026-12-29)
 
 **In short**

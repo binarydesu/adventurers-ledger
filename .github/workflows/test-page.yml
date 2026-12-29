@@ -67,6 +67,8 @@ jobs:
           cache-dependency-path: real/package-lock.json
       - name: Build the real page
         working-directory: real
+        env:
+          PAGE_ADDRESS: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
         run: npm ci && npm run build:hosted
       # Without test-page.js, the test page would use the characters of the real page.
       - name: Build the test page

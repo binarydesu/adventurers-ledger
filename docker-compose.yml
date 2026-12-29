@@ -8,8 +8,11 @@
 
 services:
   ledger:
-    build: .
-    image: adventurers-ledger:latest
+    # The image of the newest release, for amd64 and arm64. To stay on one version, write its number, for example ":0.11.0".
+    image: ghcr.io/binarydesu/adventurers-ledger:latest
+    # To build the image from the source code, take these two lines in the place of the line above:
+    # build: .
+    # image: adventurers-ledger:latest
     container_name: adventurers-ledger
     restart: unless-stopped
     ports:

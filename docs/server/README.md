@@ -66,8 +66,10 @@ To prevent the warning, right-click the zip file before you extract it, select *
 
 ### Docker
 
-1. Get the files of this repository, for example with `git clone`.
-2. Start the container:
+Each release has a finished image for amd64 and arm64: `ghcr.io/binarydesu/adventurers-ledger`.
+
+1. Save the file [docker-compose.yml](https://raw.githubusercontent.com/binarydesu/adventurers-ledger/main/docker-compose.yml) in a new folder.
+2. Start the container in this folder:
 
    ```sh
    docker compose up -d
@@ -76,15 +78,17 @@ To prevent the warning, right-click the zip file before you extract it, select *
 3. Open `http://<address-of-the-server>:8080`.
 
 The image runs as an unprivileged user with a read-only file system. The data is in the volume `ledger-data`.
-The file `docker-compose.yml` of the repository shows the options for HTTPS, a fixed data source and
+The file `docker-compose.yml` shows the options for HTTPS, a fixed data source and
 a local 5etools folder.
 
-To build without Compose:
+To start it without Compose:
 
 ```sh
-docker build -t adventurers-ledger .
-docker run -d --name ledger -p 8080:8080 -v ledger-data:/data adventurers-ledger
+docker run -d --name ledger -p 8080:8080 -v ledger-data:/data ghcr.io/binarydesu/adventurers-ledger:latest
 ```
+
+To build the image yourself, get the files of the repository with `git clone`. Then change the two lines in
+`docker-compose.yml` that its comment names, and run `docker compose up -d --build`.
 
 If you create the admin account from a different computer than the server, the app asks for a setup token.
 Get it from the log:
@@ -240,11 +244,11 @@ that has `users.json`. The commands replace all data in the volume.
 ```sh
 docker compose up -d
 docker compose stop
-docker run --rm -u root --volumes-from adventurers-ledger -v "${PWD}/ledger-backup:/backup:ro" adventurers-ledger:latest sh -c "test -f /backup/users.json && rm -rf /data/* && cp -R /backup/. /data && chown -R node:node /data"
+docker run --rm -u root --volumes-from adventurers-ledger -v "${PWD}/ledger-backup:/backup:ro" ghcr.io/binarydesu/adventurers-ledger:latest sh -c "test -f /backup/users.json && rm -rf /data/* && cp -R /backup/. /data && chown -R node:node /data"
 docker compose start
 ```
 
-If you use an image from a registry, write its name in place of `adventurers-ledger:latest`.
+If you built the image yourself, write `adventurers-ledger:latest` in the place of `ghcr.io/binarydesu/adventurers-ledger:latest`.
 A backup contains password hashes and the data source password. Keep it private.
 
 The admin page has a second way: "Backup and restore". It downloads one file. The file has no sessions, no data
@@ -255,13 +259,13 @@ You can restore the file on the same server or on a new one. See [SECURITY.md](S
 
 Make a backup before each update.
 
-- Docker: get the new files (`git pull`), then run `docker compose up -d --build`. The data stays in the volume.
+- Docker: run `docker compose pull`, then `docker compose up -d`. The data stays in the volume. If you build the image yourself, run `git pull` and `docker compose up -d --build`.
 - Portable package: stop the server. Extract the new version into a new folder. Copy the `storage` folder and `ledger.env` from the old folder. Then start the new version. Keep the old folder until the new version works.
 
 To go back when an update fails:
 
 - Portable package: stop the new version and start the old one from its folder. The old folder does not have what the users changed after the update.
-- Docker: get the old files, for example `git checkout v0.9.0`, and run `docker compose up -d --build`. Then restore the backup from before the update.
+- Docker: write the old version in `docker-compose.yml`, for example `ghcr.io/binarydesu/adventurers-ledger:0.10.1`, and run `docker compose up -d`. Then restore the backup from before the update.
 
 An older version is not made for the data of a newer one. It can drop what it does not know.
 

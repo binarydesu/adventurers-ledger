@@ -89,7 +89,14 @@ try {
 	if (await invite.getAttribute("aria-expanded") === "true") await invite.click();
 	await shot(dm, "3-party-table.png", {clip: {x: 0, y: 0, width: 1280, height: 550}});
 
+	// The picture in the preview of a link to the hosted edition: the demo, because its data is invented.
+	const demo = await (await browser.newContext({viewport: {width: 1200, height: 630}})).newPage();
+	await demo.goto(`${PAGE}?demo#/c/demo-mara/sheet`);
+	await demo.locator(".sheet-name").waitFor();
+	await shot(demo, "../../client/preview.png");
+
 	const phone = await open(PHONE);
+	await phone.getByRole("button", {name: "More pages"}).click();
 	await phone.getByRole("button", {name: "Night mode"}).click();
 	await build(phone, "Ser Example", "Fighter (TST)", "Sentinel (TST)", 5);
 	await shot(phone, "4-phone-night.png");

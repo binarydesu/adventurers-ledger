@@ -46,6 +46,17 @@ const PEERJS_FILE = `lib/peerjs.js?v=${JSON.parse(packageFile("peerjs", "package
 const LEGAL_PAGE = legalPage(process.env);
 
 /**
+ * The picture in the preview of a link needs a complete address. The build knows it only from PAGE_ADDRESS, for example
+ * "https://example.org/ledger/". Without it, the preview has only text.
+ */
+const PAGE_ADDRESS = process.env.PAGE_ADDRESS ? new URL(process.env.PAGE_ADDRESS).href : null;
+const PREVIEW = "preview.png";
+const previewTags = PAGE_ADDRESS ? [
+	["property", "og:url", PAGE_ADDRESS], ["property", "og:image", new URL(PREVIEW, PAGE_ADDRESS).href],
+	["property", "og:image:width", "1200"], ["property", "og:image:height", "630"], ["name", "twitter:card", "summary_large_image"],
+].map(([key, name, content]) => ({tag: "meta", attrs: {[key]: name, content}, injectTo: "head"})) : [];
+
+/**
  * The hosted edition is a page of its own, so its page is the "index.html" of the folder. The icons are the ones of the
  * server edition. The licenses come along, because people copy this folder to a web server. PeerJS lies where a 5etools
  * site has it, and the app loads it only for a table.
@@ -53,7 +64,7 @@ const LEGAL_PAGE = legalPage(process.env);
 const hostedFiles = {
 	name: "ledger-hosted-files",
 	// The test page beside the real page, see src/lib/test-page.js. Search engines leave it out.
-	transformIndexHtml: html => (process.env.VITE_TEST_PAGE ? html.replace("<title>", "<meta name=\"robots\" content=\"noindex\">\n\t<title>Test: ") : html),
+	transformIndexHtml: html => (process.env.VITE_TEST_PAGE ? html.replace("<title>", "<meta name=\"robots\" content=\"noindex\">\n\t<title>Test: ") : {html, tags: previewTags}),
 	generateBundle: {
 		order: "post",
 		async handler (_, bundle) {
@@ -63,6 +74,7 @@ const hostedFiles = {
 			this.emitFile({type: "asset", fileName: "lib/LICENSES.txt", source: ["react", "react-dom", "scheduler", ...PEERJS].map(licenseOf).join("\n\n----------\n\n")});
 			// The browser loads the demo only after the click on its button, so the service worker does not have these files.
 			for (const [fileName, source] of Object.entries(await demoFiles())) this.emitFile({type: "asset", fileName, source});
+			if (PAGE_ADDRESS) this.emitFile({type: "asset", fileName: PREVIEW, source: fs.readFileSync(here(PREVIEW))});
 			if (LEGAL_PAGE) this.emitFile({type: "asset", fileName: "legal.html", source: LEGAL_PAGE});
 			for (const f of ["LICENSE", "NOTICE.md"]) this.emitFile({type: "asset", fileName: f, source: fs.readFileSync(here(`../${f}`))});
 		},
