@@ -52,7 +52,7 @@ A change of a page, a rule or a route comes to all editions. Use the switches of
 
 | You changed | Run |
 |---|---|
-| Anything | `npm test` |
+| Anything | `npm run lint` and `npm test` |
 | A page of the server edition | `npm run build && npm run test:e2e`. For one subject, add the name of its file: `npm run test:e2e -- inventory`. |
 | A page, the API or the static backend | `npm run build:static && npm run test:static`, and `npm run build:hosted && npm run test:hosted` |
 | A field that the app saves | `node --test test/server/old-files.test.js`. It loads the files of older versions from `test/old-files`. |
@@ -60,11 +60,17 @@ A change of a page, a rule or a route comes to all editions. Use the switches of
 | Links to GitHub repositories in the app | `npm run test:links`. It needs the network. |
 | The official character sheet | `npm run test:sheet`. It loads the sheet from D&D Beyond into memory and fills it. |
 
+The linter finds errors such as an unknown name, an unused import or a wrong hook. `eslint.config.mjs` has its rules. If a rule is wrong at one place, write a comment with the reason there. A new function has at most 150 lines. `eslint-suppressions.json` lists the older ones that are longer. This list only gets shorter: after you split such a function, run `npx eslint . --prune-suppressions`.
+
 The browser tests need `npx playwright install chromium` once.
 
 The CI also runs the hosted edition and all phone tests in WebKit and Firefox. To do this on your computer, run `npx playwright install --with-deps webkit firefox` once, and then for example `PW_BROWSER=webkit npm run test:hosted`. A test that needs a function of Chromium says so with `onlyChromium` from `test/helpers/phone-pages.mjs`.
 
 The computers of GitHub are slower than yours. Run a new browser test many times under load before you push it, for example `npm run test:hosted -- -g "name of the test" --repeat-each 10 --workers 4`. A test that fails one time in ten waits for the wrong thing: wait for what the user sees or for the saved value, not for a time.
+
+## Use of AI
+
+[README.md](README.md#how-this-project-uses-ai) says how this project uses AI. You can use AI for a contribution too. Say so in the pull request, understand each line, and test it.
 
 ## What does not go into the repository
 

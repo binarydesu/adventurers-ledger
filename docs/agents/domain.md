@@ -13,6 +13,8 @@ Each entry has the term in bold, a definition and an `_Avoid_` line.
 
 Architecture decision records (ADRs) go into `docs/adr/`. Create the folder for the first ADR.
 
+Smaller decisions of the owner are in `docs/DECISIONS.md`, one line for each.
+
 ## Before you explore the code
 
 1. Read `GLOSSARY.md`.

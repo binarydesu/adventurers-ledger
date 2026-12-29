@@ -109,7 +109,8 @@ export function LevelUpPage ({id}) {
 		} catch { /* storage not available */ }
 		navigate(`/c/${id}/sheet`);
 	};
-	const opts = useMemo(() => (C.char && idx ? availableOptions(idx, C.char.ruleset, C.policy) : null), [C.char?.ruleset, C.policy, idx]);
+	const ruleset = C.char?.ruleset;
+	const opts = useMemo(() => (ruleset && idx ? availableOptions(idx, ruleset, C.policy) : null), [ruleset, C.policy, idx]);
 	if (C.error || !C.char || !C.result || !opts || !C.partyKnown) return <PageWait error={C.error} retry={C.reload} />;
 	if (C.readOnly) return <div className="alert alert-warning">{t("sheet.readOnly")}</div>;
 	const {char, result} = C;

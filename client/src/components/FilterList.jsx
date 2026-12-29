@@ -79,6 +79,7 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 
 	// Thousands of rows take seconds to lay out, and a box shows about twenty. So the list draws a first part and
 	// adds to it near the end. A new search, filter or order starts again with the first part.
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- a new object is the sign that one of them changed
 	const view = useMemo(() => ({}), [search, state, modes, combine, sort]);
 	const [grown, setGrown] = useState({view: null, limit: CHUNK});
 	const limit = grown.view === view ? grown.limit : CHUNK;
@@ -95,6 +96,7 @@ export function FilterList ({rows, columns, filters = [], action, onShow, render
 		}, {root: wrap.current, rootMargin: "0px 0px 600px 0px"});
 		watch.observe(end.current);
 		return () => watch.disconnect();
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- "drawUpTo" uses only "view" and "limit"
 	}, [view, limit, shown.length]);
 
 	// j and the down arrow go to the next entry, k and the up arrow to the previous one (as on 5etools).

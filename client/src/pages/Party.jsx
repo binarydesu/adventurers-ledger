@@ -239,11 +239,13 @@ export function PartyPage ({id, view}) {
 	useEffect(() => {
 		load();
 	}, [load]);
+	const firstOwn = party?.myCharacters[0] || null;
 	useEffect(() => {
 		if (!party) return undefined;
-		setRollTarget({partyId: party.id, partyName: party.name, dm: party.role === "dm", characterId: party.role === "dm" ? null : party.myCharacters[0] || null});
+		setRollTarget({partyId: party.id, partyName: party.name, dm: party.role === "dm", characterId: party.role === "dm" ? null : firstOwn});
 		return () => setRollTarget(null);
-	}, [party?.id, party?.role, party?.name, party?.myCharacters[0], setRollTarget]);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- each answer of the server is a new object
+	}, [party?.id, party?.role, party?.name, firstOwn, setRollTarget]);
 	const clocks = useClocks(id);
 	const sidekicks = useSidekicks(id);
 	const connected = usePartyEvents(id, {

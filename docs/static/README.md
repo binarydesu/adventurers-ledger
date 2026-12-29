@@ -56,6 +56,10 @@ The file has the name, the allowed books, the rule for levels, the treasury, the
 3. Each player selects "More" and then "Leave party" on the page of the party. The character stays.
 4. Each player opens the new link and joins again.
 
+## Use of AI
+
+Everything in this project is made with AI. Claude, a model from Anthropic, writes the code, the tests and the documents, and it made the icon. The owner decides what the app does and when a version comes out. The owner checks by hand that the pages are easy to use and that the functions work as planned. No group has played with the app yet.
+
 ## License
 
 MIT, see the file `LICENSE`. The file `NOTICE.md` lists third-party code.

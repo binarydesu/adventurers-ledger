@@ -40,12 +40,12 @@ Three editions come from the same code: the server edition, a static edition tha
 
 ### Issue tracker
 
-Tickets are Markdown files in `.scratch/`. Git tracks them. Do not describe a security vulnerability in a ticket. See `docs/agents/issue-tracker.md`.
+Tickets are GitHub Issues of this repository. They are public at once: create one only when the owner agreed. Do not describe a security vulnerability in a ticket. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-The tracker uses the five default roles as values of the `Status:` line. See `docs/agents/triage-labels.md`.
+The tracker uses the five default roles as labels. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
-This repository has one context. `GLOSSARY.md` is the glossary. Where a skill says `CONTEXT.md`, use `GLOSSARY.md`. Do not create `CONTEXT.md`. ADRs go into `docs/adr/`. See `docs/agents/domain.md`.
+This repository has one context. `GLOSSARY.md` is the glossary. Where a skill says `CONTEXT.md`, use `GLOSSARY.md`. Do not create `CONTEXT.md`. ADRs go into `docs/adr/`. Smaller decisions of the owner are in `docs/DECISIONS.md`. See `docs/agents/domain.md`.

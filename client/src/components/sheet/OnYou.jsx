@@ -81,6 +81,7 @@ function useWrap (box, list, labels) {
 	const [found, setFound] = useState({key: "", wraps: false});
 	const key = `${width}|${labels}`;
 	const known = found.key === key;
+	const empty = labels === null;
 	useLayoutEffect(() => {
 		const el = box.current;
 		if (!el) return undefined;
@@ -89,7 +90,8 @@ function useWrap (box, list, labels) {
 		const watch = new ResizeObserver(read);
 		watch.observe(el);
 		return () => watch.disconnect();
-	}, [box, labels === null]);
+	}, [box, empty]);
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- it measures until "known" is true, and that depends on what is on the page
 	useLayoutEffect(() => {
 		if (known || !list.current) return;
 		// On a phone, the buttons go below the labels. That is a second line too.

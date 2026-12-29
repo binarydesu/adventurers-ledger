@@ -33,5 +33,6 @@ The folders `hosted`, `server` and `static` are also in the packages. A file the
 |---|---|
 | [VERSIONS.md](VERSIONS.md) | Version numbers, 5etools versions and what comes next |
 | [MAINTENANCE.md](MAINTENANCE.md) | Changes from outside, faults, releases and weak points |
-| [adr](adr) | Decisions and their reasons |
-| [agents](agents) | How coding agents use the tickets and the glossary |
+| [DECISIONS.md](DECISIONS.md) | Small decisions that still count |
+| [adr](adr) | Large decisions and their reasons |
+| [agents](agents) | How coding agents use the issues and the glossary |

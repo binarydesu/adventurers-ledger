@@ -1,5 +1,7 @@
 # Adventurer's Ledger
 
+I wanted a character builder of my own, one that works without a license (Foundry VTT) and without a subscription (D&D Beyond). It should make it easier to build characters. It should also be a tool for DMs and players at the game evening, and that is why it works together with 5etools.
+
 D&D 5e character builder, sheet and party tracker for the 2014 and 2024 rules, with data in the 5etools format.
 
 - **Players** build a character step by step and play with the sheet.
@@ -33,7 +35,7 @@ Your characters are only in your browser, so save them to a file from time to ti
 - Plans encounters, NPCs, sidekicks and loot for the DM
 - Changes the rules for a party, for example spell points or longer rests
 - Reads homebrew in the 5etools format, and names what it cannot apply
-- Fills your own copy of the official 2024 character sheet, and exports to [Foundry VTT](docs/FOUNDRY.md)
+- Fills your own copy of the official 2024 character sheet, and exports to [Foundry VTT 14](docs/FOUNDRY.md)
 
 [docs/FEATURES.md](docs/FEATURES.md) has the full list, the tested versions and [what version 1 promises](docs/FEATURES.md#what-version-1-promises).
 
@@ -51,6 +53,12 @@ Your characters are only in your browser, so save them to a file from time to ti
 - **Security problems:** report them in private, as [SECURITY.md](SECURITY.md) says.
 
 [binarydesu](https://github.com/binarydesu) maintains the project in their free time. [docs/VERSIONS.md](docs/VERSIONS.md) shows what comes next.
+
+## How this project uses AI
+
+Everything in this repository is made with AI: Claude, a model from Anthropic, writes the code, the tests and the documents, and it made the icon too. I decide what the app does, how it should feel and when a version comes out.
+
+I mostly check the UI: if it is easy to build a character, and if all functions work the way I imagined them. So far, I went through all of this alone. No group has played with the app yet, and there is no feedback from other DMs or players. If you try it, [tell me how it went](https://github.com/binarydesu/adventurers-ledger/issues/new/choose).
 
 ## Development
 

@@ -206,11 +206,11 @@ The Node.js version is in several places: `engines` in `package.json`, `Dockerfi
 
 1. Set the version in `package.json` and `package-lock.json`.
 2. Rename "Unreleased" in `CHANGELOG.md` to the version and the date. Write the part "In short" below it. It becomes the text of the release on GitHub.
-3. Run all tests: `npm test`, `npm run build && npm run test:e2e`, `npm run build:static && npm run test:static`, `npm run build:hosted && npm run test:hosted`, and with a 5etools copy `npm run test:realdata`.
+3. Run all tests: `npm run lint`, `npm test`, `npm run build && npm run test:e2e`, `npm run build:static && npm run test:static`, `npm run build:hosted && npm run test:hosted`, and with a 5etools copy `npm run test:realdata`.
 4. If the pages look different, make new pictures for the README: `npm run build:hosted && node test/screenshots.mjs`. Look at the four files in `docs/screenshots`.
 5. Build the packages: `node scripts/package-portable.mjs` and `node scripts/package-site.mjs`. They are in `release/`.
 6. Make sure that the packages have the correct README. Start the portable package once from a new folder. Open the static edition once in a 5etools site.
-7. Commit, and push the work branch. Start the workflow "CI" by hand on this branch: "Actions", "CI", "Run workflow". Push to `main` only after it is green.
+7. Commit, and push the work branch. Start the workflow "CI" by hand on this branch: "Actions", "CI", "Run workflow". Push to `main` only after it is green. The owner tries the version on the test page before that. See "Test page".
 8. Wait for the run of "CI" on `main`. Then start the workflow "Release": "Actions", "Release", "Run workflow", branch `main`. It makes the tag `v<version>` and the release. You can also push the tag yourself. The workflow stops when the newest run of "CI" for this commit is not green.
 9. After a new minor version, for example 1.1.0, run `node test/old-files/make.mjs v1.1.0` and commit the new folder. It has the files that this version saves. `test/server/old-files.test.js` loads the files of all versions with the code of today. The script stops when a character can have a field that its characters do not use. Then add the field in the script. Do not change the folder of an older version.
 
@@ -279,9 +279,9 @@ Know the reason before you change one of these points.
 - `evaluate.js` has about 3200 lines. Take out one part at a time, with the tests as a net.
 - The tests in one file of `test/static` build on each other. After one failure, the later tests of the file do not run.
 - The curated rules depend on English feature names. Data in another language gets no curated rules.
-- There is no type check and no linter. The style is: tabs, double quotes, a space before the parentheses of a function definition, comments in short English sentences.
+- There is no type check. The linter finds errors, but it does not check the style. The style is: tabs, double quotes, a space before the parentheses of a function definition, comments in short English sentences.
 - The Foundry export has no automatic test inside Foundry. The open points are in [FOUNDRY.md](FOUNDRY.md).
 - `npm run test:links` and `npm run test:sheet` need the network, so no automatic check runs them. Run them before each release.
 - `npm run test:realdata` needs a 5etools copy, so no automatic check runs it. Run it after each change of the engine or the data build.
 
-Open work is in `.scratch/`, one Markdown file for each ticket. `CLAUDE.md` and `docs/agents` are instructions for coding agents. The hard rules in `CLAUDE.md` count for people too.
+Open work is in [GitHub Issues](https://github.com/binarydesu/adventurers-ledger/issues). `CLAUDE.md` and `docs/agents` are instructions for coding agents. The hard rules in `CLAUDE.md` count for people too.

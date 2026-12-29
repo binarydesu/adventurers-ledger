@@ -406,8 +406,6 @@ real site. [DEVELOPING.md](DEVELOPING.md) shows how.
 
 ## 12. Known limits
 
-The tickets are in `.scratch/site-integration`.
-
-| Limit | Ticket |
+| Limit | Issue |
 |---|---|
-| The entry in the menu is a change by hand, and an update of 5etools removes it | 05 |
+| The entry in the menu is a change by hand, and an update of 5etools removes it | [#12](https://github.com/binarydesu/adventurers-ledger/issues/12) |

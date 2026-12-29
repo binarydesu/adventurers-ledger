@@ -110,15 +110,16 @@ export function SidekickDialog ({npc, party, back = false, busy = false, onApply
 	const [attacks, setAttacks] = useState({}); // the scores of the unclear attacks
 	const cls = useMemo(() => sidekickClass(idx, key), [idx, key]);
 	const name = npc.name || t("npc.one");
+	const partyId = party?.id;
 	const {result, failed} = useMemo(() => {
 		try {
 			if (back) return {result: takeBack(npc, {attacks})};
 			const answers = Object.fromEntries(Object.entries(levels).map(([n, x]) => [n, {...x, hp: rollOf(x.hp) || null}]));
-			return {result: takeSteps(npc, {idx, cls, to, answers: {levels: answers, attacks}, parties: party ? [{id: party.id}] : []})};
+			return {result: takeSteps(npc, {idx, cls, to, answers: {levels: answers, attacks}, parties: partyId ? [{id: partyId}] : []})};
 		} catch (e) {
 			return {failed: e.message}; // the NPC would have too many or too long texts
 		}
-	}, [npc, back, idx, cls, to, levels, attacks, party?.id]);
+	}, [npc, back, idx, cls, to, levels, attacks, partyId]);
 	const steps = result?.steps || [];
 	const wrongHp = step => {
 		const roll = rollOf(levels[step.level]?.hp);

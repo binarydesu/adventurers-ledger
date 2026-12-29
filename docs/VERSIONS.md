@@ -58,46 +58,40 @@ the Ledger. A patch version of 5etools alone needs no check.
 | Reason | When |
 |---|---|
 | Lost data, a security problem, or a 5etools version that breaks characters | As soon as the correction is tested |
-| Other corrections | Collect them for one to two weeks |
-| New functions | When a group of functions is complete |
+| Other corrections | Collect them. There is at most one release in two weeks. |
+| New functions | After 1.0. Until then, there are only corrections and the work for 1.0. |
 
 The steps of a release are in [MAINTENANCE.md](MAINTENANCE.md#make-a-release).
 
 ## What comes next
 
-### 0.12.0: the first impression and the menu entry
+### 0.11.x: the evening and the devices
 
-- The tickets in `.scratch/first-impression`: what a visitor sees first, and tools that help other people to work on the
-  code. The demo (03) is done. The owner decides on 01, 02, 04, 05, 06, 09 and 11.
-- Ticket 05 in `.scratch/site-integration`: the entry in the menu of a 5etools site, as a part of the build of an own
-  image. All other sites add the line by hand.
+These two issues need people and real devices:
 
-### 0.12.x: the evening and the devices
+- [#9](https://github.com/binarydesu/adventurers-ledger/issues/9): test the ways to keep the data on an iPhone, an Android phone and a computer
+- [#10](https://github.com/binarydesu/adventurers-ledger/issues/10): play a game evening in the hosted edition
 
-These two tickets in `.scratch/release-1-0` need people and real devices:
-
-- 05: test the ways to keep the data on an iPhone, an Android phone and a computer
-- 06: play a game evening in the hosted edition
-
-The corrections from these tests become patch versions.
+The corrections from these tests become patch versions. After the evening, the owner decides about the functions far
+from the core ([#13](https://github.com/binarydesu/adventurers-ledger/issues/13)).
 
 ### 1.0.0: the promises start
 
 Conditions:
 
-- Tickets 05 and 06 are done, and there is no open fault that loses data.
+- The issues [#9](https://github.com/binarydesu/adventurers-ledger/issues/9) and [#10](https://github.com/binarydesu/adventurers-ledger/issues/10) are done, and there is no open fault that loses data.
 - No version of the last two weeks had to correct lost data.
 - The owner has read the promises in `docs/FEATURES.md` again.
 - All tests are green with the newest 5etools version.
 
-The test with Foundry VTT 13 (ticket 08) and more ready-made effects (ticket 09) are no conditions.
+Version 1.0 supports Foundry VTT 14 only.
 
 ### After 1.0
 
 | Version | Subject |
 |---|---|
 | 1.0.x | Corrections |
-| 1.x | New books and new rules in the 5etools data, and wishes of the players |
+| 1.x | New functions, for example more ready-made effects ([#11](https://github.com/binarydesu/adventurers-ledger/issues/11)) and the menu entry in an own image of a 5etools site ([#12](https://github.com/binarydesu/adventurers-ledger/issues/12)). New books and new rules in the 5etools data, and wishes of the players |
 | 2.0 | Only if a promise must change. No work is planned for it. |
 
 Only the newest version gets corrections and security updates. There are no branches for old versions.
@@ -105,4 +99,4 @@ Only the newest version gets corrections and security updates. There are no bran
 ## Keep this plan up to date
 
 - After each release, change the state at the top, and remove the finished part from "What comes next".
-- Put the work itself into tickets in `.scratch/`. This page names only the order.
+- Put the work itself into [GitHub Issues](https://github.com/binarydesu/adventurers-ledger/issues). This page names only the order.

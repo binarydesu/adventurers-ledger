@@ -2,7 +2,6 @@
 .git
 .github
 .claude
-.scratch
 node_modules
 client/dist
 client/dist-static

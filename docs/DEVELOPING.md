@@ -467,7 +467,7 @@ There is no formatter and no linter. Write as the code around your change:
 7. Commit. The first line says what is different after the change.
 8. Push the branch and open a pull request. The workflow "CI" runs all tests in all browsers.
 
-Open work is in `.scratch/`. Each ticket is a Markdown file, so an editor is enough to read and to write tickets.
+Open work is in [GitHub Issues](https://github.com/binarydesu/adventurers-ledger/issues).
 `CLAUDE.md` and `docs/agents` are written for coding agents, but the hard rules in `CLAUDE.md` are also rules for
 people.
 

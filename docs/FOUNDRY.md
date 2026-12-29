@@ -9,12 +9,11 @@ The macro for the module Plutonium is `client/src/foundry/plutonium-macro.js`.
 ## Target version
 
 - Game system: `dnd5e` 6.1.1 (released 2026-11-16). It needs Foundry VTT v14.
-- The system 5.3.x line (Foundry v13) reads the same file. The export uses the field forms that both lines accept.
-  The 6.x data models migrate the older forms (`movement.walk`, `senses.darkvision`, `ac.calc: "flat"`, `init.bonus`) when they load an actor.
+- Only Foundry VTT 14 is supported. The owner decided on 2026-12-29 that there is no support for older versions.
+  Notes on version 5.3 in this document explain where the form of a field comes from.
 - The field names come from the system source at tag `release-6.1.1` (see Sources).
 - A test in Foundry 14.371 with `dnd5e` 6.1.2 passed on 2026-12-27. It covered the import, the uses of features and free
   spells, the charges of wands, both rests, the initiative, the speeds, exhaustion, and the way back into the app.
-  Nobody tested version 5.3 in a running Foundry yet. See "Open points".
 
 ## Export
 
@@ -299,8 +298,6 @@ The report lists names without a match, for class, subclass, species, background
 
 ## Open points
 
-- A test in a running Foundry v13 with `dnd5e` 5.3 is still open. The steps are in
-  `.scratch/foundry-export/issues/02-export-the-uses-of-features.md`.
 - The test in Foundry v14 did not check each item type, the slot counts, and the charges that the calendar of `dnd5e` gives back.
 - The macro test ran without homebrew, and without the pictures that Plutonium loads from the internet.
 - Without Plutonium, spells and weapons have no rolls. They need a mapping of the 5etools damage and save data.

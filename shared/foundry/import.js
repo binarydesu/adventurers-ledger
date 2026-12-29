@@ -30,7 +30,6 @@ const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 /** Read an own property. Inherited names such as `constructor` never count. */
 const own = (o, k) => (isObj(o) && Object.hasOwn(o, k) ? o[k] : undefined);
 const at = (o, ...path) => path.reduce((cur, k) => own(cur, k), o);
-/* eslint-disable-next-line no-control-regex */
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g;
 const text = (v, max) => (typeof v === "string" ? v.replace(CONTROL, "").slice(0, max) : "");
 const bool = v => v === true;

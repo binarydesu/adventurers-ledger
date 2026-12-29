@@ -23,7 +23,8 @@ export function PlanPage ({id}) {
 	const C = useCharacter(id);
 	const [chosen, setChosen] = useState(null);
 	const {char, result} = C;
-	const opts = useMemo(() => (char && idx ? availableOptions(idx, char.ruleset, C.policy) : null), [char?.ruleset, C.policy, idx]);
+	const ruleset = char?.ruleset;
+	const opts = useMemo(() => (ruleset && idx ? availableOptions(idx, ruleset, C.policy) : null), [ruleset, C.policy, idx]);
 	const has = char?.levels?.length || 0;
 	const top = char ? plannedLevel(char) : 0;
 	const level = Math.max(has + 1, Math.min(top, chosen ?? has + 1));

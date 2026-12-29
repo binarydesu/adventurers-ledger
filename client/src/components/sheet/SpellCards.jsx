@@ -105,6 +105,7 @@ function useCards (spells) {
 			if (!stopped) setDone(n => n + 1);
 		})();
 		return () => (stopped = true);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- "waiting" is a text with what "missing" has
 	}, [waiting]);
 	return missing.length ? null : spells.flatMap(({key, spell}) => {
 		const cards = known.current.get(key);

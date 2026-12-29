@@ -265,6 +265,10 @@ To go back when an update fails:
 
 An older version is not made for the data of a newer one. It can drop what it does not know.
 
+## Use of AI
+
+Everything in this project is made with AI. Claude, a model from Anthropic, writes the code, the tests and the documents, and it made the icon. The owner decides what the app does and when a version comes out. The owner checks by hand that the pages are easy to use and that the functions work as planned. No group has played with the app yet.
+
 ## License
 
 MIT, see the file `LICENSE`. The file `NOTICE.md` lists third-party code.

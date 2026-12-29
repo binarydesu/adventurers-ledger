@@ -1,20 +1,5 @@
 # Changelog
 
-## Unreleased
-
-**Changed**
-
-- Server edition and hosted edition: the app starts faster on a slow connection. The browser loads the pages for the builder, the parties and the administration after the first page, and the first file is about 30 percent smaller.
-
-**Corrected**
-
-- Page of a party: a player with two characters can roll dice again after the first one leaves the party.
-
-**Development**
-
-- The browser tests of the server edition have one file for each subject, and each file starts a server of its own. One subject or one test runs alone, for example with `npm run test:e2e -- inventory`. All of them need less than half the time.
-- The routes of the API are in one file for each subject, for example `server/characters.js` and `server/parties.js`. `server/api.js` registers them.
-
 ## 0.11.0 (2026-12-29)
 
 **In short**
@@ -25,6 +10,7 @@
 - You choose what is in the main list of the box "Actions".
 - Each bag has a box of its own in the inventory.
 - As a page of a 5etools site: the state file of the site has your characters too.
+- The app starts faster on a slow connection.
 - Many corrections from a review of the whole code.
 
 **Before you update the server edition**
@@ -64,8 +50,13 @@
 - A pack that a player claims from the treasury comes as single items, as with the starting equipment and "Add item". A pack from the equipment shop stays whole and has the button "Unpack".
 - Iron spikes unpack too. A bag of caltrops or ball bearings is one item without the button.
 
+**Faster start**
+
+- Server edition and hosted edition: the browser loads the pages for the builder, the parties and the administration after the first page. The first file is about 30 percent smaller.
+
 **Fixed**
 
+- Page of a party: a player with two characters can roll dice again after the first one leaves the party.
 - On the page "Roster", the four buttons of a character stay on one line, also when many cards are next to each other.
 - Server edition: when the disk does not take a change, the app says that it is not saved, and a deleted character or party does not get lost.
 - "Join" and "Leave" of a party work at the second try after such an error.
@@ -122,6 +113,12 @@
 
 **Development**
 
+- The README is shorter. It says why the project exists, how it uses AI and where to get help. `docs/EDITIONS.md` compares the editions.
+- The export to Foundry VTT supports version 14 only.
+- Open work is in GitHub Issues now, in the place of the folder `.scratch`. `docs/DECISIONS.md` has the decisions that still count.
+- `npm run lint` finds errors such as unknown names and wrong hooks. The CI runs it.
+- The browser tests of the server edition have one file for each subject, and each file starts a server of its own. One subject or one test runs alone, for example with `npm run test:e2e -- inventory`. All of them need less than half the time.
+- The routes of the API are in one file for each subject, for example `server/characters.js` and `server/parties.js`. `server/api.js` registers them.
 - The test page never puts an older version of the real page online.
 - The documents about the static edition, a new route and the Foundry export name what was missing.
 - The API and a restore read a fight with the same function.
@@ -130,7 +127,6 @@
 - A test checks that a restore in the browser brings each part of a party.
 - Double code in the rules engine is gone.
 - New documents: the parts of the static edition and of the hosted edition, how the three editions work, how to change the code by hand, a version plan, and a list of all documents.
-- The README is shorter and says where to get help.
 - The components, the shared modules and the helpers of the tests are in folders by subject.
 
 ## 0.10.1 (2026-12-28)

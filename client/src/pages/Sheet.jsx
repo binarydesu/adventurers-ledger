@@ -504,6 +504,7 @@ function useRestUndo (id) {
 		}
 	};
 	const [value, setValue] = useState(read);
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- "read" uses only "key"
 	useEffect(() => setValue(read()), [key]);
 	const set = next => {
 		setValue(next);
@@ -581,6 +582,7 @@ export function SheetPage ({id}) {
 		if (!C.doc) return undefined;
 		setRollTarget({partyId: C.doc.partyId || null, partyName: C.party?.name, dm: C.party?.role === "dm", characterId: C.doc.access === "owner" ? C.doc.id : null, characterName: C.doc.data.name});
 		return () => setRollTarget(null);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- the document is a new object after each change
 	}, [C.doc?.id, C.doc?.partyId, C.party?.name, C.party?.role, C.doc?.data?.name, setRollTarget]);
 
 	const usedActions = useUsedActions(id, C.readOnly ? null : C.doc?.partyId);

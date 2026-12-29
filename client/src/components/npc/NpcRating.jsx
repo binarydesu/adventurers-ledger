@@ -25,6 +25,7 @@ export function NpcRating ({npc, onApply, onClose}) {
 		} catch (e) {
 			return {error: e.message}; // the texts of an NPC have a limit
 		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- "shown" comes from "rows" and "turned"
 	}, [npc, cr, rows, turned]);
 	const texts = useMemo(() => (next ? textsWithNumbers(next, {skipSaveDcs: rows.some(x => x.kind === "dc" && !x.hint)}) : []), [next, rows]);
 

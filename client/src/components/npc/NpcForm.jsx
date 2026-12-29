@@ -170,6 +170,7 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 	// An empty form starts at the name.
 	useEffect(() => {
 		if (!npc.id && !npc.data.name) formRef.current?.querySelector('[data-field="name"]')?.focus();
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- only when the form opens
 	}, []);
 
 	/** Show the field with this key, also when it is in a closed entry or behind the stat block. */

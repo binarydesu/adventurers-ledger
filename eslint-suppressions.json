@@ -1,0 +1,77 @@
+{
+  "client/src/components/npc/NpcForm.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "client/src/components/party/Encounters.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "client/src/components/sheet/BagDrag.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "client/src/components/sources/HomebrewBrowser.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "client/src/pages/LevelUp.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "client/src/pages/NewCharacter.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "client/src/pages/Party.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "client/src/pages/Sheet.jsx": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "server/backup.js": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "server/data/compendium.js": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "server/treasury.js": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "shared/engine/evaluate.js": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "shared/foundry/export.js": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "shared/foundry/import.js": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "shared/pdf/sheet-pdf.js": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  }
+}

@@ -1,0 +1,73 @@
+# Decisions of the owner
+
+This page has the small decisions that still count, one line for each. A decision that is hard to change has its own
+document with the reasons in [adr](adr). Ask the owner before you change something that contradicts this page.
+
+Up to version 0.10.1, the reasons were in the tickets in the folder `.scratch`. They are in the history of the
+repository.
+
+## Project
+
+- The project says openly how it uses AI. The history of the commits stays as it is.
+- The hosted edition and the static edition are a prototype until one real game evening without lost data.
+- There is at most one release in two weeks, and no new function before 1.0. Lost data and security problems are the
+  exception. See [VERSIONS.md](VERSIONS.md).
+- There is no large rewrite of `shared/engine/evaluate.js` before 1.0. A larger change of a rule takes out the part that
+  it touches.
+- `npm run test:realdata` must pass before each release. It never runs on GitHub, because it needs a 5etools copy.
+- The export to Foundry VTT supports version 14 only.
+- The zip of the static edition has no script that changes the 5etools site. The project publishes no image of a 5etools
+  site.
+
+## Rules engine
+
+- When a new version changes the id of a decision, the engine does not move old answers. The player answers again. An
+  old answer stays stored and has no effect.
+- A character gets a feature of a subclass at its own level, if it has the subclass by then. A feature from before the
+  choice gives a warning.
+- The spells of items do not count for the prerequisite of a feat. A warning tells the player what to do.
+- The player adds resistances and immunities by hand if no rule of the data gives them always.
+- The values of counters come from the text of the rules, not from the files for Foundry VTT.
+- A counter with more spent uses than its maximum has 0 uses left. The stored value stays until somebody changes the
+  counter or rests.
+- The app never gives ammunition back after a fight.
+- Damage at 0 hit points marks one failed death save. The player marks the second one after a critical hit.
+
+## Character sheet
+
+- There is one box "Actions" for a turn, with the groups action, bonus action, reaction and other. The tab "Spells" is
+  for preparing and reading.
+- The box "Actions" hides nothing. A line without a check mark in "Choose actions" is a small button below its group.
+- Effects and conditions stand in the line "On you", because they change values on every tab. Red is bad for the
+  character, green is good, and orange is neither.
+- The name is "effect" in every text. "Buff" is not a second name for it.
+- "Ignore conditions" counts for one roll.
+- The pick of an armor model is a part of the play state. It is no open decision.
+- The inventory has no groups for equipped and other items, because a click on the shield would move its row away.
+
+## Own items
+
+- The dialog first asks what the item is. A template from the data is optional, and the form has the last word.
+- The rules of an item count while it is equipped, and attuned if it needs that.
+- The engine turns these rules into the fields that an item of the data has. So all calculations have one way.
+
+## Party and initiative
+
+- The DM cannot apply a rest or a new level without the player.
+- An NPC belongs to a DM and is there in each party of this DM. No other user can read it, also not an admin in the app.
+- The app converts no NPC between the rules versions. A label shows when the versions differ.
+- There are no templates with roles for NPCs. The DM selects a target challenge rating and takes the values that fit.
+- The hit points, the armor class and the initiative of a figure in a fight are a copy. A later change of the NPC does
+  not change them.
+- The players can see a gap in the numbers of monsters. A number never changes, because the DM and the players would
+  then talk about different monsters.
+- The name for the players and the real name have numbers of their own. One number for both would tell the players what
+  the stranger is.
+- A value that changed here without a connection and also on the server waits. The DM selects which one counts.
+- The size of the group does not change the number of monsters by itself.
+
+## Pages without a server
+
+- With a connection, the page always comes from the web server first. A fault in the service worker then cannot keep an
+  old version.
+- The app does not store the finished rules data when a file did not load or when broken homebrew stayed out.

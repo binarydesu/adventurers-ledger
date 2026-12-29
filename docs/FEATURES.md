@@ -113,7 +113,7 @@ All editions have the features on this page. What only one edition has is in its
 - Printable sheet and PDF download.
 - Spell cards for paper, in the size of a trading card. You choose the spells. A long text goes on to the next card.
 - Fills the official 2024 character sheet. The player brings their own copy of that PDF.
-- Character export for Foundry VTT (`dnd5e` system) and import of Foundry actors and of character files. The uses of features and the charges of items go with the character in both directions. See [FOUNDRY.md](FOUNDRY.md).
+- Character export for Foundry VTT 14 (`dnd5e` system) and import of Foundry actors and of character files. The uses of features and the charges of items go with the character in both directions. See [FOUNDRY.md](FOUNDRY.md).
 - The items in the export have pictures, inline rolls and links to your own 5etools website. A macro for the module Plutonium adds its pictures, texts, rolls and effects.
 
 ## Interface

@@ -1,6 +1,6 @@
 // Character journal: dated entries with a title and a text. The owner edits them on the sheet.
 // The text is always shown as plain text, never as HTML.
-import {useMemo, useState} from "react";
+import {useState} from "react";
 import {useT} from "../../i18n/index.js";
 import {Confirm} from "../ui.jsx";
 import {LIMITS} from "@shared/character.js";
@@ -20,7 +20,7 @@ export function JournalTab ({char, update}) {
 	const journal = char.journal || [];
 	const [query, setQuery] = useState("");
 	const [del, setDel] = useState(null);
-	const total = useMemo(() => journal.reduce((sum, e) => sum + e.text.length, 0), [journal]);
+	const total = journal.reduce((sum, e) => sum + e.text.length, 0);
 	const q = query.trim().toLowerCase();
 	// Newest entry first. The array keeps the order of creation.
 	const shown = journal.map((e, i) => ({e, i})).reverse().filter(({e}) => !q || `${e.title}\n${e.date}\n${e.text}`.toLowerCase().includes(q));
