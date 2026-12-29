@@ -1,6 +1,6 @@
 # Version plan
 
-State: 2026-12-29. The current version is 0.10.1. The tested 5etools version is 2.42.1.
+State: 2026-12-29. The current version is 0.11.0. The tested 5etools version is 2.42.1.
 
 This page says how the versions get their numbers, how they follow the versions of 5etools, and what comes next. The
 owner decides on each release and its number.
@@ -65,26 +65,12 @@ The steps of a release are in [MAINTENANCE.md](MAINTENANCE.md#make-a-release).
 
 ## What comes next
 
-### 0.11.0: corrections of the code review
+### 0.12.0: the first impression and the menu entry
 
-The work is done and is in the section "Unreleased" of the [changelog](../CHANGELOG.md). It is a minor version, because
-operators must know some changes of the server.
-
-Before the release:
-
-- A green CI run
-- The tests with real data
-- A look at the test page by the owner
-
-### 0.12.0: the page in a 5etools site
-
-The tickets are in `.scratch/site-integration`.
-
-- 01 to 04 are done: links to pages that do not exist, tags without a source, the state file of the site, and the
-  wide mode.
-- 05 is ready: the entry in the menu, as a part of the build of an own image. All other sites add the line by hand.
-
-If the owner wants this work earlier, it can go into 0.11.0.
+- The tickets in `.scratch/first-impression`: what a visitor sees first, and tools that help other people to work on the
+  code. The demo (03) is done. The owner decides on 01, 02, 04, 05, 06, 09 and 11.
+- Ticket 05 in `.scratch/site-integration`: the entry in the menu of a 5etools site, as a part of the build of an own
+  image. All other sites add the line by hand.
 
 ### 0.12.x: the evening and the devices
 

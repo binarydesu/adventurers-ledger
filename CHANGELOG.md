@@ -1,6 +1,23 @@
 # Changelog
 
-## Unreleased
+## 0.11.0 (2026-12-29)
+
+**In short**
+
+- The hosted edition has a demo with invented data. It needs no 5etools copy.
+- Own items can be magic weapons, armor and other items with rules. The DM can give them to the players.
+- The line "On you" shows all effects and conditions on every tab of the sheet.
+- You choose what is in the main list of the box "Actions".
+- Each bag has a box of its own in the inventory.
+- As a page of a 5etools site: the state file of the site has your characters too.
+- Many corrections from a review of the whole code.
+
+**Before you update the server edition**
+
+- A `REGISTRATION_CODE` with fewer than 8 characters does not work any more. Set a longer one.
+- The server asks the data source for changes once a day. `DATA_REFRESH_HOURS` changes this.
+- If the pictures are on another host than the data source, this host must work without a password.
+- If you change the address of the data source to another site, enter its password again.
 
 **Demo**
 
