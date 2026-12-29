@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
-import {spellsFor} from "../helpers/collectors.mjs";
+import {collectorsFor} from "../helpers/collectors.mjs";
 
 let idx;
 before(async () => {
@@ -14,7 +14,7 @@ before(async () => {
 const CHOICE = "gift:spells:known:_:0";
 
 function run (spec, {choices = {}, ruleset = "2024"} = {}) {
-	const {spells, decisions} = spellsFor(validateCharacter({...newCharacter({ruleset, name: "List"}), choices}), idx);
+	const {spells, decisions} = collectorsFor(validateCharacter({...newCharacter({ruleset, name: "List"}), choices}), idx);
 	spells.add([{known: {_: [spec]}}], "gift", {type: "feat", name: "Gift"});
 	return {choice: decisions.choices.find(c => c.id === CHOICE), grants: spells.list.map(g => [g.key, g.kind])};
 }
@@ -69,7 +69,7 @@ test("spells that a class feature gives as known count against the spells known"
 
 test("the options of a choice between groups of spells name the spells when the data gives no name", () => {
 	const labels = blocks => {
-		const {spells, decisions} = spellsFor(validateCharacter(newCharacter({ruleset: "2024", name: "Alt"})), idx);
+		const {spells, decisions} = collectorsFor(validateCharacter(newCharacter({ruleset: "2024", name: "Alt"})), idx);
 		spells.add(blocks, "gift", {type: "race", name: "Gift"});
 		const choice = decisions.choices.find(c => c.id === "gift:spells:alt");
 		assert.deepEqual(choice.options.map(o => o.value), blocks.map((_, i) => i));
@@ -83,7 +83,7 @@ test("the options of a choice between groups of spells name the spells when the 
 
 test("the player learns which ability and which level a spell of a block needs", () => {
 	const block = {ability: {choose: ["int", "wis"]}, known: {1: ["kind word|tst"], 3: ["bolt|tst"]}, innate: {1: {daily: {"1e": ["quick word|tst"], pb: ["mend wounds|tst"]}}}};
-	const {spells, decisions, notes} = spellsFor({choices: {"gift:spells:ability": ["wis"]}}, idx);
+	const {spells, decisions, notes} = collectorsFor({choices: {"gift:spells:ability": ["wis"]}}, idx);
 	spells.add([block], "gift", {type: "feat", name: "Gift"}, {level: 2});
 	assert.deepEqual(spells.list.map(g => [g.name, g.kind, g.ability, g.useList]), [
 		["Kind Word", "known", "wis", null], ["Quick Word", "innate", "wis", null], ["Mend Wounds", "innate", "wis", "gift:1:daily:pb"],
@@ -95,7 +95,7 @@ test("the player learns which ability and which level a spell of a block needs",
 });
 
 test("a spell that the data does not have is one note for each origin, with all its uses", () => {
-	const {spells, notes} = spellsFor({}, idx);
+	const {spells, notes} = collectorsFor({}, idx);
 	const block = {known: {_: ["lost word|tst"]}, innate: {_: {daily: {1: ["lost word|tst"]}}}, expanded: {_: ["other word|tst"]}};
 	spells.add([block], "gift", {type: "feat", name: "Gift"});
 	assert.deepEqual(notes.list.map(n => [n.key, n.params.spell, n.params.from]), [["warn.unknownSpell", "Lost Word", "Gift"]]);

@@ -69,6 +69,12 @@ export class LastingValues {
 		if (typeof this.speed[kind] !== "number") this.speed[kind] = "walk";
 	}
 
+	/** What an optional feature gives only in its text: rules like the ones of curated.js, an armor class, unarmed strikes. */
+	addTextEffect (name, {rules, armorClass, unarmed}) {
+		if (!rules && !armorClass && !unarmed) return;
+		this.textEffects.push({name, rules: rules || [], armorClass: armorClass || null, unarmed: unarmed || null});
+	}
+
 	/** Resistances, immunities, senses and speeds that stand only in the text of an entry. A field of the data counts first. */
 	addFromText (ent, classKey) {
 		if (this.readTexts.has(ent)) return;

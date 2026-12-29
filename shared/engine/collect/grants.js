@@ -22,11 +22,9 @@ export class Grants {
 		Object.assign(this, {rules, decisions, proficiencies, values});
 	}
 
-	/** Adds all that the entry gives. `idPrefix` starts the ids of its Decisions. Without `saves`, its saving throws do not count. */
-	add (ent, idPrefix, origin, {saves = true} = {}) {
-		for (const [kind, field] of PROFICIENCIES) {
-			if (kind !== "save" || saves) this.addProficiencies(kind, ent[field], idPrefix, origin);
-		}
+	/** Adds all that the entry gives. `idPrefix` starts the ids of its Decisions. */
+	add (ent, idPrefix, origin) {
+		for (const [kind, field] of PROFICIENCIES) this.addProficiencies(kind, ent[field], idPrefix, origin);
 		this.#addMixed(ent.skillToolLanguageProficiencies, idPrefix, origin);
 		this.#addExpertise(ent.expertise, idPrefix, origin);
 		for (const [kind, idPart] of DEFENSES) this.#addDefenses(kind, ent[kind], `${idPrefix}${idPart}`, origin);

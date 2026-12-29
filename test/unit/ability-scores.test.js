@@ -2,10 +2,9 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {AbilityScores} from "../../shared/engine/collect/ability-scores.js";
-import {Increases} from "../../shared/engine/collect/increases.js";
 import {readInventory} from "../../shared/engine/collect/inventory.js";
 import {createIndex} from "../../shared/engine/data-index.js";
-import {baseCollectors} from "../helpers/collectors.mjs";
+import {collectorsFor} from "../helpers/collectors.mjs";
 
 const idx = createIndex({item: [
 	{name: "Belt", source: "HB", ability: {static: {str: 19}}, attachedSpells: ["spark|hb"], resist: ["Fire", {odd: 1}]},
@@ -15,7 +14,7 @@ const base = {str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8};
 
 function scoresOf (increases, more = {}) {
 	const char = {abilities: {method: "manual", base}, ...more};
-	const {rules} = baseCollectors(char, idx);
+	const {rules} = collectorsFor(char, idx);
 	return new AbilityScores({rules, increases, items: more.items || [], effects: more.effects || []});
 }
 
@@ -41,10 +40,9 @@ test("the scores before a feat have only the increases that came first, and no e
 
 test("increases of the data are fixed numbers or a Choice, and a Choice with one result needs no Answer", () => {
 	const collect = (ability, choices = {}) => {
-		const collectors = baseCollectors({choices}, idx);
-		const increases = new Increases(collectors);
+		const {increases, decisions} = collectorsFor({choices}, idx);
 		increases.add(ability, "gift", {type: "feat"});
-		return [increases.all.map(p => [p.ability, p.amount, p.max]), collectors.decisions.choices.map(c => [c.id, c.missing])];
+		return [increases.all.map(p => [p.ability, p.amount, p.max]), decisions.choices.map(c => [c.id, c.missing])];
 	};
 	assert.deepEqual(collect([{str: 2, con: 1}]), [[["str", 2, undefined], ["con", 1, undefined]], []]);
 	assert.deepEqual(collect([{choose: {from: ["int", "wis"]}, max: 30}], {"gift:ability": {wis: 1}}), [[["wis", 1, 30]], [["gift:ability", false]]]);
@@ -55,7 +53,7 @@ test("increases of the data are fixed numbers or a Choice, and a Choice with one
 
 test("the inventory gives the spells and the defenses of active items, and a note for an item that is not there", () => {
 	const inventory = [{id: "a", ref: "belt|hb", equipped: true}, {id: "b", ref: "manual|hb", attuned: true}, {id: "c", ref: "lost|hb"}];
-	const {rules, notes} = baseCollectors({inventory}, idx);
+	const {rules, notes} = collectorsFor({inventory}, idx);
 	const {rows, active, attunedCount, spells, defenses} = readInventory(rules, notes);
 	assert.deepEqual([rows.map(r => r.item.name), active.length, attunedCount], [["Belt", "Manual"], rows.filter(r => r.active).length, 1]);
 	assert.deepEqual([spells.map(s => [s.item, s.entryId, s.spells.length]), defenses], [[["Belt", "a", 1]], [{kind: "resist", value: "Fire"}]]);

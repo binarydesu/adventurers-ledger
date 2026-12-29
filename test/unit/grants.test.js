@@ -2,7 +2,7 @@
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers/helpers.mjs";
-import {grantsFor} from "../helpers/collectors.mjs";
+import {collectorsFor} from "../helpers/collectors.mjs";
 
 let idx;
 before(async () => {
@@ -10,9 +10,9 @@ before(async () => {
 });
 
 const origin = {type: "feat", name: "Gift"};
-const collected = (ent, {choices = {}, options} = {}) => {
-	const all = grantsFor({ruleset: "2014", choices}, idx);
-	all.grants.add(ent, "gift", origin, options);
+const collected = (ent, {choices = {}} = {}) => {
+	const all = collectorsFor({ruleset: "2014", choices}, idx);
+	all.grants.add(ent, "gift", origin);
 	return all;
 };
 
@@ -33,11 +33,10 @@ test("of several alternatives, only the chosen one counts", () => {
 	assert.deepEqual(second.decisions.choices.map(c => [c.id, c.labelKey]), [["gift:tool:alt", "choice.tool.alt"], ["gift:tool:0", "choice.tool"]]);
 });
 
-test("keys that name no proficiency give nothing, and saving throws can stay out", () => {
+test("keys that name no proficiency give nothing", () => {
 	const ent = {weaponProficiencies: [{any: true, other: true, martial: true, longbows: true}], savingThrowProficiencies: [{dex: true, luck: true}]};
 	const {proficiencies} = collected(ent);
 	assert.deepEqual([[...proficiencies.weapons], [...proficiencies.weaponNames], [...proficiencies.saves]], [["martial"], ["longbow"], ["dex"]]);
-	assert.deepEqual([...collected(ent, {options: {saves: false}}).proficiencies.saves], []);
 });
 
 test("a weapon filter with only categories gives the categories, and one that says nothing gives nothing", () => {

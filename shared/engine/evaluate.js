@@ -3,28 +3,16 @@
 // Pure function of (character, data, options) - no I/O, no framework.
 // This file collects what species, background, class levels, feats and items give. `sheet/sheet.js` computes the values.
 
-import {featCategoryName} from "../prerequisite.js";
-import {
-	ABILITIES, abilityMod, displayName, entKey, parseUid, progressionAt, slug, stripTags, summarizeEntries,
-} from "../util.js";
+import {ABILITIES, abilityMod, displayName, entKey, progressionAt, slug, stripTags, summarizeEntries} from "../util.js";
 import {exhaustionLoss, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
 import {classKey, flexibleAbility, getClassFeature, getSubclassFeature, subclassKey} from "./data-index.js";
 import {AbilityScores, checkBaseScores, customModifiers} from "./collect/ability-scores.js";
 import {actionSources} from "./collect/action-sources.js";
-import {ClassProgress} from "./collect/class-progress.js";
+import {createCollectors} from "./collect/collectors.js";
 import {rulesOfFeatures, rulesOfSubclass} from "./collect/curated-proficiencies.js";
-import {DecisionList} from "./collect/decision-list.js";
-import {FeatureList} from "./collect/feature-list.js";
-import {GrantedSpells} from "./collect/granted-spells.js";
-import {Grants} from "./collect/grants.js";
-import {Increases} from "./collect/increases.js";
 import {readInventory} from "./collect/inventory.js";
 import {languageOptions} from "./collect/language-options.js";
-import {LastingValues} from "./collect/lasting-values.js";
-import {ModePicks} from "./collect/mode-picks.js";
 import {featureEffects, idleParts, namedFeatures} from "./collect/named-features.js";
-import {Notes} from "./collect/notes.js";
-import {Proficiencies} from "./collect/proficiencies.js";
 import {skillOption} from "./collect/proficiency-options.js";
 import {rulesOf} from "./collect/rules.js";
 import {findSpell} from "./collect/spell-search.js";
@@ -34,15 +22,13 @@ import {averageHp} from "./hit-points.js";
 import {meleeOnlyMastery} from "./items.js";
 import {meetsRequirement, multiclassRequirement} from "./multiclass.js";
 import {clampInt, sum} from "./numbers.js";
-import {optionTimes, pickId, pickName} from "./option-picks.js";
-import {comesFromOption} from "./origins.js";
+import {picksOf} from "./option-picks.js";
 import {ownDefenses} from "./own-defenses.js";
-import {featLevel, isEpicBoon, prereqMetBySheet} from "./prerequisites.js";
 import {activeEffects, conditionRules, effectValues} from "./roll-mods.js";
 import {buildSheet} from "./sheet/sheet.js";
 import {settleVariant, speciesTraits, speciesVariants, traitOptions, variantOfOptions, withoutVariantOptions} from "./species.js";
 import {activeSpellEffects} from "./spell-effects.js";
-import {fixedValues, textGrants} from "./text-grants.js";
+import {fixedValues} from "./text-grants.js";
 import {pickMasteries} from "./weapon-mastery.js";
 
 const lc = s => String(s ?? "").toLowerCase();
@@ -83,11 +69,7 @@ function subclassClassKeys (cls) {
 }
 // The keys come from the data. `__proto__: null` keeps "constructor" and the like out.
 const SIZE_NAMES = {__proto__: null, T: "Tiny", S: "Small", M: "Medium", L: "Large", H: "Huge", G: "Gargantuan"};
-/** The most feats that one level table gives at once. The data check does not limit its numbers. */
-const MAX_FEATS = 20;
 
-/** How many entries the player can add for what the game master gives. */
-const EXTRA_LIMIT = 40;
 /** How many times the engine reads the Pools that late feats open. */
 const LATE_ROUNDS = 20;
 const FOR_A_TIME = /\b(while|until|as a reaction|bonus action|for (the next )?(\d+|one|a) (minute|hour|round|turn)s?)\b/i;
@@ -100,26 +82,11 @@ export class Evaluation {
 		this.rules = rulesOf(this.char, idx, opts);
 		const {ruleset, variants, skills, moreAbilities, abilities, freeAbilities, totalLevel, pb} = this.rules;
 		Object.assign(this, {ruleset, variants, skills, more: moreAbilities, abilities, freeAbilities, totalLevel, pb});
-		this.notes = new Notes();
-		this.decisions = new DecisionList(this.rules, this.notes);
-		this.featQueue = [];
-		this.openFeats = [];
-		this.classes = new ClassProgress(idx);
-		this.spells = new GrantedSpells(this);
-		this.features = new FeatureList(this);
-		this.modes = new ModePicks(this);
-		this.values = new LastingValues(this);
-		this.proficiencies = new Proficiencies(this);
-		this.grants = new Grants(this);
-		this.increases = new Increases(this);
+		Object.assign(this, createCollectors(this.rules));
 		this.size = null;
 		this.subclassByClass = new Map();
-		this.optPools = []; // {id, label, types, limit, origin}
-		this.optPoolsRead = 0; // how many of them processOptionalFeatures has read
-		this.optionPicks = new Map(); // key of an optional feature -> how often the character has it
 		// Weapon Mastery: the kinds of each class, by class key, and those that a feat adds. They add up.
 		this.classMasteries = new Map();
-		this.featMasteries = 0;
 		const own = activeEffects(this.char);
 		this.spellEffects = activeSpellEffects(this.char.state, idx, own.map(e => e.name));
 		this.activeEffects = [...own, ...this.spellEffects];
@@ -145,66 +112,6 @@ export class Evaluation {
 		return feature;
 	}
 
-	/**
-	 * Counts one more pick of an optional feature: 1 for the first, and more where the text lets the player take it
-	 * again. 0 when the character has it already. Then it counts once, and a note names it.
-	 */
-	nextPick (of, key) {
-		const pick = (this.optionPicks.get(key) || 0) + 1;
-		if (pick > optionTimes(of)) {
-			this.notes.addData(of.name, "twice", "featureType");
-			return 0;
-		}
-		this.optionPicks.set(key, pick);
-		return pick;
-	}
-
-	/** Whether the character can take an optional feature one more time. */
-	canTakeOption (key) {
-		return !this.optionPicks.has(key) || this.optionPicks.get(key) < optionTimes(this.idx.optionalfeatures.get(key));
-	}
-
-	/**
-	 * The options of a Pool for one optional feature. `stored` are the values of this Pool. After a pick, the Pool offers
-	 * the feature once more, up to `times`: "key*2" is its second pick in this Pool.
-	 */
-	optionEntries (of, stored, times) {
-		const key = entKey(of.name, of.source);
-		const out = [];
-		for (let n = 1; n === 1 || (n <= times && stored.has(pickId(key, n - 1))); n++) {
-			out.push({value: pickId(key, n), label: pickName(of.name, n), source: of.source, entity: {kind: "optionalfeature", key}});
-		}
-		return out;
-	}
-
-	/** No Pool offers an option that the character has from another one, except where its text allows one more pick. */
-	hideTakenOptions () {
-		for (const p of this.decisions.pools) {
-			if (p.kind !== "optionalfeature" || p.optional) continue;
-			p.options = p.options.filter(o => p.value.includes(o.value) || this.canTakeOption(o.entity.key));
-			if (p.suggested) p.suggested = p.suggested.filter(v => p.value.includes(v) || this.canTakeOption(v.split("*")[0]));
-		}
-	}
-
-	/**
-	 * An optional feature with all that it gives. `pick` is 1 for the first time, and more for a feature that the player
-	 * takes again. The fields of the data count first. The text counts for the fields that the data leaves empty.
-	 */
-	gainOption (of, idPrefix, origin, extra, pick = 1) {
-		const text = textGrants(of);
-		const own = pick > 1 && text.times > 1; // The text has an effect of its own for a further pick.
-		const grants = own ? text.again : text.first;
-		const ent = own ? grants : {...grants, ...of};
-		if (pick === 1) this.features.add(of, origin, extra);
-		this.spells.add(ent.additionalSpells, idPrefix, origin, {entries: of.entries});
-		if (grants.listSpell && !of.additionalSpells) this.spells.addFromClassList(grants.listSpell, entKey(of.name, of.source), idPrefix, origin);
-		if (!own) this.increases.add(of.ability, idPrefix, origin);
-		this.grants.add(ent, idPrefix, origin);
-		for (const kind of grants.speeds || []) this.values.addSpeedLikeWalking(kind);
-		if (grants.rules || grants.armorClass || grants.unarmed) this.values.textEffects.push({name: of.name, rules: grants.rules || [], armorClass: grants.armorClass || null, unarmed: grants.unarmed || null});
-		if (!own) this.openFromOption(of, pickId(entKey(of.name, of.source), pick), idPrefix, origin);
-	}
-
 	/** A resistance that a feature gives only for a time is not on the sheet all the time. The notes name it. */
 	withLastingDefenses (ent) {
 		const given = ["resist", "immune", "conditionImmune"].filter(f => ent[f]?.length);
@@ -215,83 +122,8 @@ export class Evaluation {
 		return {...ent, resist: null, immune: null, conditionImmune: null};
 	}
 
-	/**
-	 * Feats that an entry gives by level, such as the second Fighting Style of the Champion. `at` tells how many are due.
-	 * `numbers` counts the ids of each name, for two calls with one `idPrefix`.
-	 */
-	chooseProgressionFeats (ent, idPrefix, origin, level, at, numbers = new Map()) {
-		for (const fp of ent.featProgression || []) {
-			const name = slug(fp.name);
-			for (let left = Math.min(at(fp.progression), MAX_FEATS); left > 0; --left) {
-				const j = numbers.get(name) || 0;
-				numbers.set(name, j + 1);
-				// In the 2024 rules, the "Epic Boon" feature of a class also lets the player take another feat.
-				const any = this.ruleset === "2024" && origin.type === "class" && isEpicBoon(fp.name);
-				const categories = any ? [...new Set([...(Array.isArray(fp.category) ? fp.category : []), ...this.anyFeatCategories(origin.charLevel)])] : fp.category;
-				this.chooseFeat({id: `${idPrefix}:fp:${name}:${j}`, categories, origin: {...origin, feature: fp.name}, level});
-			}
-		}
-	}
-
-	/**
-	 * The categories of "any feat for which you qualify" in the 2024 rules: epic boons from character level 19, and the
-	 * fighting styles that a class of the character gives.
-	 */
-	anyFeatCategories (charLevel) {
-		const categories = [...(charLevel >= 19 ? ["EB"] : []), "G", "O"];
-		for (const ck of this.classes.keys) {
-			const cls = this.idx.classes.get(ck);
-			for (const fp of cls?.featProgression || []) {
-				if (progressionAt(fp.progression, this.classes.levelOf(ck)) <= 0 || !Array.isArray(fp.category)) continue;
-				for (const cat of fp.category) if (/^FS/.test(cat) && !categories.includes(cat)) categories.push(cat);
-			}
-		}
-		return categories;
-	}
-
 	// ---------------------------------------------------------------------------------------------
 	// Grant parsing (5etools proficiency / ability / spell structures)
-
-	/** Feats granted by species/backgrounds (`feats` arrays). */
-	applyFeatGrants (arr, idPrefix, origin, level) {
-		if (!Array.isArray(arr) || !arr.length) return;
-		const obj = arr[0];
-		let n = 0;
-		for (const [k, v] of Object.entries(obj)) {
-			if (k === "anyFromCategory") {
-				const count = v.count || 1;
-				for (let i = 0; i < count; ++i) this.chooseFeat({id: `${idPrefix}:feat:${n++}`, categories: v.category, origin, level});
-			} else if (k === "any") {
-				for (let i = 0; i < (Number(v) || 1); ++i) this.chooseFeat({id: `${idPrefix}:feat:${n++}`, categories: null, origin, level});
-			} else if (v === true) {
-				const {key} = parseUid(k, "PHB");
-				this.featQueue.push({key, originId: `${idPrefix}:feat:${n++}`, origin, level});
-			}
-		}
-	}
-
-	/** The feats a decision offers. `level` is the character level of the decision, `keep` the stored answer. */
-	featOptions (categories, level, keep = null) {
-		const out = [];
-		for (const f of this.idx.feats.values()) {
-			if (entKey(f.name, f.source) !== keep && featLevel(f) > level) continue;
-			if (!this.rules.allowsSource(f.source)) continue;
-			if (f._versionOf) continue;
-			if (!this.rules.fits(f, "feat")) continue;
-			if (categories && !categories.includes(f.category)) continue;
-			out.push({value: entKey(f.name, f.source), label: f.name, source: f.source, entity: {kind: "feat", key: entKey(f.name, f.source)}});
-		}
-		return out.sort((a, b) => a.label.localeCompare(b.label));
-	}
-
-	chooseFeat ({id, categories, origin, level}) {
-		const names = [...new Set((categories || []).map(featCategoryName))].join(", ");
-		// Species and backgrounds grant their feats at level 1. A class grants them at the level that reaches the feature.
-		const options = this.featOptions(categories, origin?.charLevel ?? 1, this.decisions.stored(id));
-		const key = this.decisions.choose({id, type: "entity", kind: "feat", labelKey: categories ? "choice.featCategory" : "choice.feat", params: {categories: names}, origin, options, level});
-		this.featQueue.push({key, originId: id, origin, level});
-		return key;
-	}
 
 	// ---------------------------------------------------------------------------------------------
 	// Species
@@ -351,12 +183,12 @@ export class Evaluation {
 		if (this.ruleset !== "2024") this.increases.add(race.ability, P, origin);
 		this.notes.addChecked(race);
 		this.grants.add(race, P, origin);
-		this.applyFeatGrants(race.feats, P, origin, 1);
+		this.featQueue.addGranted(race.feats, P, origin, 1);
 		this.spells.add(race.additionalSpells, P, origin, {level: this.rules.level, entries: race.entries});
 
 		const traits = speciesTraits(race, this.idx);
 		if (traits) this.processSpeciesTraits(race, traits, origin);
-		for (const op of race.optionalfeatureProgression || []) this.registerOptPool(op, "species", this.rules.level, origin);
+		this.optionPools.open(race, "species", this.rules.level, origin);
 
 		const FLUFF_TRAITS = new Set(["age", "alignment", "size", "languages", "speed", "creature type", "ability score increase", "ability score increases"]);
 		for (const ent of race.entries || []) {
@@ -415,26 +247,12 @@ export class Evaluation {
 			}
 		}
 		const id = "species:traits";
-		const raw = new Set(this.decisions.storedPool(id));
-		const options = [];
-		for (const of of this.idx.optionalfeatures.values()) {
-			if (!(of.featureType || []).some(x => traits.types.includes(lc(x))) || !this.rules.allowsSource(of.source) || !this.rules.fits(of, "optionalfeature")) continue;
-			// A trait whose text has an effect for a further pick can stand on the list again.
-			options.push(...this.optionEntries(of, raw, textGrants(of).times));
-		}
-		options.sort((a, b) => a.label.localeCompare(b.label));
+		const options = this.options.traitOptions(traits.types, this.decisions.storedPool(id));
 		const value = this.decisions.poolValue(id, options, limit).slice(0, limit);
 		const offered = new Set(options.map(o => o.entity.key));
 		const suggested = traits.suggested.filter(k => offered.has(k.split("*")[0]));
 		this.decisions.pools.push({id, kind: "optionalfeature", labelKey: "pool.speciesTraits", params: {name: race.name}, limit, options, value, origin, types: traits.types, suggested});
-		// A further pick of a trait can depend on the first one, so the first picks count first.
-		const picks = value.map(v => ({v, key: v.split("*")[0], n: Number(v.split("*")[1]) || 1})).sort((a, b) => a.n - b.n);
-		for (const {v, key, n} of picks) {
-			const of = this.idx.optionalfeatures.get(key);
-			this.optionPicks.set(key, n);
-			// The decisions of a trait name the trait, not only the species.
-			this.gainOption(of, `species:trait:${slug(v)}`, {...origin, feature: n > 1 ? `${of.name} (×${n})` : of.name}, {optionalfeature: true, speciesTrait: true}, n);
-		}
+		for (const pick of picksOf(options, value)) this.options.addTrait(pick, `species:trait:${slug(pick.value)}`, origin);
 	}
 
 	// ---------------------------------------------------------------------------------------------
@@ -468,9 +286,9 @@ export class Evaluation {
 		this.notes.addChecked(bg);
 		// "skillToolLanguageProficiencies" already contains the language and tool options where both exist.
 		this.grants.add(bg.skillToolLanguageProficiencies ? {...bg, languageProficiencies: null, toolProficiencies: null} : bg, P, origin);
-		if (older2024 && !bg.feats) this.applyFeatGrants([{anyFromCategory: {category: ["O"], count: 1}}], P, origin, 1);
-		else this.applyFeatGrants(bg.feats, P, origin, 1);
-		for (const op of bg.optionalfeatureProgression || []) this.registerOptPool(op, P, this.rules.level, origin);
+		if (older2024 && !bg.feats) this.featQueue.addGranted([{anyFromCategory: {category: ["O"], count: 1}}], P, origin, 1);
+		else this.featQueue.addGranted(bg.feats, P, origin, 1);
+		this.optionPools.open(bg, P, this.rules.level, origin);
 		// 2014 custom background: the feature of any background.
 		if (bg._custom && this.ruleset === "2014") {
 			const options = [...this.idx.backgrounds.values()]
@@ -574,9 +392,9 @@ export class Evaluation {
 			if (this.subclassByClass.has(ck)) this.processSubclass(cls, cl, n, P, gainsSubclass);
 
 			// Feat progression (2024: Fighting Style, Epic Boon, ...)
-			this.chooseProgressionFeats(cls, P, origin, n, progression => progressionAt(progression, cl) - progressionAt(progression, cl - 1));
+			this.featQueue.chooseByLevel(cls, P, origin, n, progression => progressionAt(progression, cl) - progressionAt(progression, cl - 1));
 			// Optional feature pools (invocations, metamagic, maneuvers, ...)
-			for (const op of cls.optionalfeatureProgression || []) this.registerOptPool(op, `${ck}`, cl, {type: "class", name: cls.name, classKey: ck});
+			this.optionPools.open(cls, `${ck}`, cl, {type: "class", name: cls.name, classKey: ck});
 			// Weapon mastery: the number of this class at this class level replaces the number at the level before.
 			if (cls.itemMasteriesProgression) {
 				const own = this.classMasteries.get(ck) || {meleeOnly: this.meleeOnlyClass(cls)};
@@ -622,13 +440,13 @@ export class Evaluation {
 		if (name === "ability score improvement") {
 			if (this.ruleset === "2024") {
 				// In the 2024 rules, this feature gives any feat that the character qualifies for, not only the one of the same name.
-				this.chooseFeat({id: `${P}:asi`, categories: this.anyFeatCategories(n), origin: {...origin, feature: feat.name}, level: n});
+				this.featQueue.choose({id: `${P}:asi`, categories: this.featQueue.anyCategories(n), origin: {...origin, feature: feat.name}, level: n});
 			} else {
-				const opts = [{value: "asi", label: "asi"}, ...this.featOptions(null, origin.charLevel, this.decisions.stored(`${P}:asi`)?.feat)];
+				const opts = [{value: "asi", label: "asi"}, ...this.featQueue.optionsFor(null, origin.charLevel, this.decisions.stored(`${P}:asi`)?.feat)];
 				const v = this.decisions.choose({id: `${P}:asi`, type: "asi", labelKey: "choice.asiOrFeat", origin: {...origin, feature: feat.name}, options: opts, level: n, ...(this.more.length ? {from: this.freeAbilities} : {})});
 				if (v?.mode === "asi") this.increases.addEach(v.bonuses, origin);
-				else if (v?.mode === "feat") this.featQueue.push({key: v.feat, originId: `${P}:asi`, origin, level: n});
-				else if (!v) this.featQueue.push({key: null, originId: `${P}:asi`, origin, level: n});
+				else if (v?.mode === "feat") this.featQueue.add({key: v.feat, originId: `${P}:asi`, origin, level: n});
+				else if (!v) this.featQueue.add({key: null, originId: `${P}:asi`, origin, level: n});
 			}
 		}
 	}
@@ -758,9 +576,9 @@ export class Evaluation {
 			}
 		}
 		const numbers = new Map();
-		this.chooseProgressionFeats(sc, `${P}:sub`, scOrigin, n, progression => progressionAt(progression, cl) - progressionAt(progression, cl - 1), numbers);
+		this.featQueue.chooseByLevel(sc, `${P}:sub`, scOrigin, n, progression => progressionAt(progression, cl) - progressionAt(progression, cl - 1), numbers);
 		// The feats of the levels before the choice of the subclass. They come last, so the ids of the others stay.
-		if (cl === firstLevel) this.chooseProgressionFeats(sc, `${P}:sub`, scOrigin, n, progression => progressionAt(progression, cl - 1), numbers);
+		if (cl === firstLevel) this.featQueue.chooseByLevel(sc, `${P}:sub`, scOrigin, n, progression => progressionAt(progression, cl - 1), numbers);
 	}
 
 	/** The features that the text of a feature names, as {ref, feat}, without those of a "choose one" block. */
@@ -821,146 +639,16 @@ export class Evaluation {
 				const f = level < firstLevel ? getSubclassFeature(this.idx, ref) : null;
 				if (f && !given.has(f)) this.notes.addData(f.name, "early", "subclassFeatures", level);
 			}
-			for (const op of sc.optionalfeatureProgression || []) this.registerOptPool(op, `${ck}|sub`, cl, {type: "subclass", name: sc.name, classKey: ck});
+			this.optionPools.open(sc, `${ck}|sub`, cl, {type: "subclass", name: sc.name, classKey: ck});
 			if (sc.additionalSpells) this.spells.add(sc.additionalSpells, `sub:${slug(sc.shortName)}`, {type: "subclass", name: sc.name, classKey: ck}, {level: cl, classKey: ck, inherited: cls?.spellcastingAbility});
 		}
-	}
-
-	registerOptPool (op, ownerKey, level, origin) {
-		const limit = progressionAt(op.progression, level);
-		if (!limit) return;
-		const id = `opt:${ownerKey}:${slug(op.name)}`;
-		const existing = this.optPools.find(p => p.id === id);
-		if (existing) existing.limit = Math.max(existing.limit, limit);
-		else this.optPools.push({id, name: op.name, types: op.featureType || [], limit, origin});
 	}
 
 	// ---------------------------------------------------------------------------------------------
 	// Feats
 
-	/** The queue also has the open Decisions about a feat. They only keep their place among the increases. */
-	processFeatQueue () {
-		let guard = 0;
-		while (this.featQueue.length && guard < 100) {
-			const q = this.featQueue.shift();
-			q.partsBefore = q.partsAfter = this.increases.all.length;
-			if (q.key == null) {
-				this.openFeats.push(q);
-				continue;
-			}
-			guard++;
-			const feat = this.idx.feats.get(lc(q.key));
-			if (!feat) {
-				this.notes.add("warn.unknownFeat", {key: q.key});
-				continue;
-			}
-			const origin = {type: "feat", name: feat.name, from: q.origin, level: q.level};
-			this.features.add(feat, origin, {feat: true});
-			const P = `feat:${q.originId}`;
-			this.increases.add(feat.ability, P, origin);
-			q.partsAfter = this.increases.all.length;
-			const abilityChoice = this.decisions.answered(`${P}:ability`);
-			const chosenAbility = abilityChoice ? Object.keys(abilityChoice.value || {}).find(a => this.abilities.includes(a)) || null : null;
-			// Resilient: the saving throw belongs to the ability that increases (one decision, not two).
-			const resilient = lc(feat.name) === "resilient";
-			if (resilient && chosenAbility) this.proficiencies.saves.add(chosenAbility);
-			this.grants.add(feat, P, origin, {saves: !resilient});
-			this.chooseProgressionFeats(feat, P, origin, q.level, progression => progressionAt(progression, this.rules.level));
-			this.spells.add(feat.additionalSpells, P, origin, {inherited: chosenAbility, entries: feat.entries});
-			for (const op of feat.optionalfeatureProgression || []) this.registerOptPool(op, `feat|${slug(q.originId)}`, this.rules.level, origin);
-			if (lc(feat.name) === "weapon master" && this.ruleset === "2024") this.featMasteries += 1;
-			if (feat.prerequisite) this.checkFeatPrereq(feat, q);
-		}
-	}
-
-	checkFeatPrereq (feat, q) {
-		this.featPrereqChecks = this.featPrereqChecks || [];
-		this.featPrereqChecks.push({feat, q});
-	}
-
 	// ---------------------------------------------------------------------------------------------
 	// Optional features (pools)
-
-	/** Reads each Pool once. An option that the character has from another Pool stays an Answer, but it counts once. */
-	processOptionalFeatures () {
-		while (this.optPoolsRead < this.optPools.length) {
-			const pool = this.optPools[this.optPoolsRead++];
-			const stored = new Set(this.decisions.storedPool(pool.id));
-			const options = [];
-			for (const of of this.idx.optionalfeatures.values()) {
-				if (!(of.featureType || []).some(t => pool.types.includes(t))) continue;
-				if (!this.rules.allowsSource(of.source)) continue;
-				if (!this.rules.fits(of, "optionalfeature")) continue;
-				const key = entKey(of.name, of.source);
-				// A Pool that exists only through an option does not offer this option.
-				if (!this.canTakeOption(key) && comesFromOption(pool.origin, of.name)) {
-					if (stored.has(key)) this.nextPick(of, key);
-					continue;
-				}
-				options.push(...this.optionEntries(of, stored, stored.has(key) ? optionTimes(of) : 1));
-			}
-			options.sort((a, b) => a.label.localeCompare(b.label));
-			const selected = this.decisions.poolValue(pool.id, options, pool.limit);
-			this.decisions.pools.push({id: pool.id, kind: "optionalfeature", labelKey: "pool.optionalfeature", params: {name: pool.name}, limit: pool.limit, options, value: selected, origin: pool.origin, types: pool.types});
-			for (const {of, key} of this.picksOf(options, selected)) {
-				const pick = this.nextPick(of, key);
-				if (!pick) continue;
-				const origin = {type: "optionalfeature", name: pickName(of.name, pick), pool: pool.name, from: pool.origin};
-				this.gainOption(of, `optf:${slug(pickId(key, pick))}`, origin, {optionalfeature: true}, pick);
-			}
-		}
-	}
-
-	/** The optional features behind the values of a Pool. The first picks come first, because a further pick can depend on them. */
-	picksOf (options, values) {
-		const byValue = new Map(options.map(o => [o.value, o.entity.key]));
-		return values.map(value => ({value, key: byValue.get(value), of: this.idx.optionalfeatures.get(byValue.get(value))}))
-			.map(p => ({...p, n: p.value === p.key ? 1 : Number(p.value.slice(p.key.length + 1))}))
-			.sort((a, b) => a.n - b.n);
-	}
-
-	/** The feat choices and the Pools that an optional feature opens. A later step reads both. `key` is its `pickId`. */
-	openFromOption (of, key, idPrefix, origin) {
-		const level = this.rules.level;
-		this.chooseProgressionFeats(of, idPrefix, {...origin, charLevel: level}, this.totalLevel, progression => progressionAt(progression, level));
-		// The id has the key and not the place in the list, so an Answer stays with its feature.
-		for (const op of of.optionalfeatureProgression || []) this.registerOptPool(op, `optf|${key}`, level, origin);
-	}
-
-	/**
-	 * What the game master gives outside of the rules for a level: a boon, a transformation, a milestone, a feat. Many
-	 * books have option lists that no class opens. The player adds the entry here, and it works like every other one.
-	 */
-	processExtras () {
-		const open = (id, labelKey, kind, list) => {
-			const raw = [...new Set(this.decisions.storedPool(id))].slice(0, EXTRA_LIMIT);
-			let options = null;
-			const engine = this;
-			const pool = {id, kind, labelKey, limit: EXTRA_LIMIT, optional: true, value: [], origin: {type: "extra"}, get options () {
-				return (options ||= list(engine, raw));
-			}};
-			let picks = [];
-			if (raw.length) {
-				const known = new Set(pool.options.map(o => o.value));
-				pool.value = raw.filter(v => known.has(v));
-				picks = kind === "optionalfeature" ? this.picksOf(pool.options, pool.value) : pool.value;
-				options = null; // A Pool that comes later can take an option.
-			}
-			this.decisions.pools.push(pool);
-			return picks;
-		};
-		const from = {type: "extra"};
-		const options = open("extra:options", "pool.extraOptions", "optionalfeature", (e, stored) => [...e.idx.optionalfeatures.values()]
-			.filter(of => e.rules.allowsSource(of.source) && e.rules.fits(of, "optionalfeature"))
-			.flatMap(of => e.optionEntries(of, new Set(stored), stored.includes(entKey(of.name, of.source)) ? optionTimes(of) : 1))
-			.filter(o => stored.includes(o.value) || e.canTakeOption(o.entity.key))
-			.sort((a, b) => a.label.localeCompare(b.label)));
-		for (const {of, key, value} of options) {
-			const pick = this.nextPick(of, key);
-			if (pick) this.gainOption(of, `extra:${slug(value)}`, {type: "optionalfeature", name: pickName(of.name, pick), from}, {optionalfeature: true}, pick);
-		}
-		for (const key of open("extra:feats", "pool.extraFeats", "feat", e => e.featOptions(null, 20))) this.featQueue.push({key, originId: `extra:${slug(key)}`, origin: from, level: 20});
-	}
 
 	/** Whether the "Weapon Mastery" feature of a class allows melee weapons only. */
 	meleeOnlyClass (cls) {
@@ -978,16 +666,16 @@ export class Evaluation {
 		this.processCreationLanguages();
 		this.processLevels();
 		this.processSubclassExtras();
-		this.processFeatQueue();
-		this.processOptionalFeatures();
-		this.processExtras();
-		this.processFeatQueue();
+		this.feats.readQueue();
+		this.options.readPools();
+		this.options.readExtras();
+		this.feats.readQueue();
 		// The feats of the last two steps can open Pools, and an option of such a Pool can give a feat again.
-		for (let round = 0; round < LATE_ROUNDS && this.optPoolsRead < this.optPools.length; ++round) {
-			this.processOptionalFeatures();
-			this.processFeatQueue();
+		for (let round = 0; round < LATE_ROUNDS && this.optionPools.hasUnread; ++round) {
+			this.options.readPools();
+			this.feats.readQueue();
 		}
-		this.hideTakenOptions();
+		this.options.hideTaken();
 		this.inventory = readInventory(this.rules, this.notes);
 		for (const {kind, value} of [...this.inventory.defenses, ...ownDefenses(this.char)]) this.values.addDefense(kind, value);
 		this.scores = new AbilityScores({
@@ -1021,18 +709,7 @@ export class Evaluation {
 		for (const {cls, requirement} of this.multiclassChecks || []) {
 			if (!meetsRequirement(requirement, this.scores.current)) this.notes.add("warn.multiclassPrereq", {cls: cls.name});
 		}
-		for (const {feat, q} of this.featPrereqChecks || []) {
-			const fits = scores => prereqMetBySheet(feat.prerequisite, sheet, q.level || this.totalLevel, scores);
-			if (fits(this.scores.before(q))) continue;
-			// With `item`, the warning says why the score of the sheet is not enough.
-			const item = fits(this.scores.current) && fits(this.scores.before(q, {items: true}));
-			this.notes.add("warn.featPrereq", {feat: feat.name, ...(item ? {item} : {})});
-		}
-		// The random character checks the feats of an open Decision with the same scores.
-		for (const q of this.openFeats) {
-			const choice = this.decisions.choices.find(c => c.id === q.originId);
-			if (choice) choice.scoresBefore = this.scores.before(q);
-		}
+		this.feats.checkPrerequisites(sheet, this.scores);
 	}
 
 	/** Expertise and Weapon Mastery. Their Pools come last, because they offer what the character is proficient in. */
@@ -1051,7 +728,7 @@ export class Evaluation {
 			ruleset: this.ruleset,
 			prof: this.proficiencies,
 			shares: [...this.classMasteries.values()],
-			more: this.featMasteries,
+			more: this.feats.masteries,
 			stored: this.decisions.storedPool("mastery"),
 			allowSource: this.rules.allowsSource,
 		}, {addPool, warn: (key, params) => this.notes.add(key, params)});

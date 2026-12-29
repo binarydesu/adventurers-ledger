@@ -2,11 +2,9 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {actionSources} from "../../shared/engine/collect/action-sources.js";
-import {FeatureList} from "../../shared/engine/collect/feature-list.js";
-import {ModePicks} from "../../shared/engine/collect/mode-picks.js";
 import {featureEffects, idleParts, namedFeatures} from "../../shared/engine/collect/named-features.js";
 import {createIndex} from "../../shared/engine/data-index.js";
-import {baseCollectors} from "../helpers/collectors.mjs";
+import {collectorsFor} from "../helpers/collectors.mjs";
 
 const MAKER = "artificer|hb";
 const block = (name, ...entries) => ({type: "entries", name, entries});
@@ -19,9 +17,8 @@ const hidden = {name: "Hidden", source: "HB", className: "Artificer", classSourc
 function collectors (pick) {
 	const maker = {name: "Artificer", source: "HB"};
 	const idx = createIndex({class: [maker], classFeature: [armor, hidden]});
-	const base = baseCollectors({state: pick ? {modes: {[`armor-model:${MAKER}`]: pick}} : {}}, idx);
-	for (let level = 0; level < 3; level++) base.classes.advance(maker);
-	const own = {...base, features: new FeatureList(base), modes: new ModePicks(base)};
+	const own = collectorsFor({state: pick ? {modes: {[`armor-model:${MAKER}`]: pick}} : {}}, idx);
+	for (let level = 0; level < 3; level++) own.classes.advance(maker);
 	own.feature = own.features.add(armor, {type: "class", classKey: MAKER}, {classKey: MAKER});
 	own.modes.of(armor, MAKER); // The engine reads each feature of a class, and the first read opens the Mode.
 	return own;
