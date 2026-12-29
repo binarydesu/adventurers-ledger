@@ -1,7 +1,7 @@
 // The box "Actions" of the sheet.
 import {newCharacter} from "../../shared/character.js";
 import {expect, test} from "@playwright/test";
-import {chip, flow, importCharacter, noSideScrollNow, page, priestCharacter, saved, spellRows} from "../helpers/flows.mjs";
+import {flow, importCharacter, noSideScrollNow, page, priestCharacter, saved, spellRows} from "../helpers/flows.mjs";
 
 flow();
 

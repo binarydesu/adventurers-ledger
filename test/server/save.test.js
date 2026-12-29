@@ -38,7 +38,6 @@ const carol = new Client();
 const dave = new Client(); // not in the party
 let party;
 let bobChar;
-let carolChar;
 
 before(async () => {
 	const fx = await writeFixtures(await tempDir("ledger-sv-fx-"));
@@ -59,7 +58,6 @@ before(async () => {
 		const ch = (await client.req("POST", "/api/characters", {body: {data: newCharacter({name})}})).data.character;
 		assert.equal((await client.req("POST", "/api/parties/join", {body: {code: party.inviteCode, characterId: ch.id}})).status, 200);
 		if (client === bob) bobChar = ch;
-		else carolChar = ch;
 	}
 });
 

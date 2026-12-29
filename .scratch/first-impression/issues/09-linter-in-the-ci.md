@@ -23,6 +23,19 @@
 - [ ] The app and the packages of the three editions ship none of the new packages.
 - [ ] No behavior of the app changes.
 
+## Prepared
+
+A trial outside of the repository, with `eslint` 10 and its recommended rules, had 60 messages:
+
+- One was a real error: on the page of a party, the dice stayed with a character that had left. It is corrected.
+- The unused names, one double key and some useless assignments are gone.
+- The rest needs only settings: `return` in the macro for Foundry VTT, `StorageUtil` in the tests of the static edition,
+  control characters in six patterns, and functions with the name `use…` that are no hooks.
+- 14 messages of `exhaustive-deps` are no errors. Each list of dependencies leaves something out on purpose. So this
+  rule needs a comment at each place, or it stays a warning.
+
+After the yes of the owner, this ticket is a small change.
+
 ## Question for the owner
 
 `CLAUDE.md` says that a new package needs your yes. Are `eslint` and `eslint-plugin-react-hooks` fine as packages for

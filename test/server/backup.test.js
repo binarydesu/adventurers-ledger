@@ -91,7 +91,6 @@ let aliceChar;
 let bobChar;
 let party;
 let inviteCode;
-let brewId;
 const pw = {alice: "alice has a long passphrase", bob: "bob has a long passphrase"};
 
 before(async () => {
@@ -119,7 +118,7 @@ before(async () => {
 	assert.equal((await alice.req("POST", "/api/parties/join", {body: {code: inviteCode, characterId: aliceChar.id}})).status, 200);
 	assert.equal((await alice.req("POST", `/api/parties/${party.id}/rolls`, {body: {expression: "1d20", characterId: aliceChar.id, lines: [{min: 1, max: 20, text: "A line of a table"}]}})).status, 201);
 	const brew = {_meta: {sources: [{json: "BkBrew", full: "Backup Brew"}]}, feat: [{name: "Backup Feat", source: "BkBrew", entries: ["x"]}]};
-	brewId = (await admin.req("POST", "/api/homebrew", {body: {json: JSON.stringify(brew), name: "Backup Brew"}})).data.homebrew.id;
+	assert.equal((await admin.req("POST", "/api/homebrew", {body: {json: JSON.stringify(brew), name: "Backup Brew"}})).status, 201);
 	assert.equal((await admin.req("PUT", "/api/admin/content", {body: {mode: "blacklist", sources: ["UA2099"], entities: []}})).status, 202);
 	// Secrets that must stay out of every bundle.
 	assert.equal((await admin.req("PUT", "/api/admin/settings", {body: {registration: "code", registrationCode: REG_CODE}})).status, 200);

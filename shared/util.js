@@ -13,7 +13,7 @@ export function displayName (value) {
 	return String(value ?? "").split(/(\s+)/).map((w, i) => {
 		if (!w.trim()) return w;
 		if (i > 0 && SMALL_WORDS.has(w.toLowerCase())) return w.toLowerCase();
-		return w.replace(/^([("'\[]*)(\p{L})/u, (m, pre, c) => pre + c.toUpperCase());
+		return w.replace(/^([("'[]*)(\p{L})/u, (m, pre, c) => pre + c.toUpperCase());
 	}).join("");
 }
 

@@ -63,7 +63,6 @@ const decisionsOf = c => ({
 	name: c.name, ruleset: c.ruleset, species: c.species, background: c.background, levels: c.levels, subclasses: c.subclasses,
 	choices: c.choices, pools: c.pools, abilities: c.abilities.base,
 });
-const items = actor => actor.items.filter(i => i.type !== "spell");
 
 /** What a file from another source looks like: no flags of this app, and no item that only the flags can name. */
 function foreign (actor) {

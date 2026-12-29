@@ -141,7 +141,7 @@ for (const version of VERSIONS) {
 		const {dm, player, base, party} = await checkPages(await serve(storage), docs);
 		assertKept({round: party.initiative.round, turn: party.initiative.turn, combatants: party.initiative.combatants, waiting: party.initiative.waiting, removed: party.initiative.removed}, (await dm("GET", `${base}/initiative`)).initiative, "the fight");
 		assertKept(party.log.map(({id, label, result}) => ({id, label, result})).sort((a, b) => (a.id < b.id ? -1 : 1)), (await dm("GET", `${base}/log`)).log.sort((a, b) => (a.id < b.id ? -1 : 1)), "the log");
-		for (const {id, kind, doc} of docs.trash) await (kind === "party" ? dm : player)("POST", `/api/trash/${id}/restore`);
+		for (const {id, kind} of docs.trash) await (kind === "party" ? dm : player)("POST", `/api/trash/${id}/restore`);
 		const names = [...(await player("GET", "/api/characters")).characters, ...(await dm("GET", "/api/parties")).parties].map(x => x.name);
 		for (const {doc} of docs.trash) assert.ok(names.includes(doc.data?.name ?? doc.name), "back from the trash");
 	});

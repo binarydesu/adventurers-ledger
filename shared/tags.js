@@ -59,5 +59,5 @@ export function siteLink (base, page, {name, pantheon, source}) {
 /** The dice of a tag without spaces, or null when it is no plain roll. */
 export function diceExpr (s) {
 	const cleaned = String(s).replace(/\s+/g, "").replace(/−/g, "-").replace(/×/g, "*");
-	return /^[0-9d+\-]+$/.test(cleaned) && /d/.test(cleaned) ? cleaned : null;
+	return /^[0-9d+-]+$/.test(cleaned) && /d/.test(cleaned) ? cleaned : null;
 }

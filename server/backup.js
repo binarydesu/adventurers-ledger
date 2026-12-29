@@ -270,7 +270,7 @@ export class BackupService {
 				throw e;
 			}
 			if (JSON.stringify(data).length > lim.characterBytes) throw bad(`${what} is too large`);
-			let summary = null;
+			let summary;
 			try {
 				summary = validateSummary(c.summary);
 			} catch (e) {

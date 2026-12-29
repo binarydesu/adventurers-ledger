@@ -39,7 +39,7 @@ export function flow ({account = true, hero = false, party = false} = {}) {
 }
 
 /** A request to the API, as the user of `page`. */
-async function send (method, url, data) {
+export async function send (method, url, data) {
 	const res = await page.request[method](url, {headers: HEADERS, data});
 	expect(res.ok(), `${method} ${url}: ${res.status()}`).toBe(true);
 	return res.json();

@@ -77,7 +77,7 @@ export class FetchLoader {
 			return safeJsonParse(text, {maxDepth: 80});
 		} catch (e) {
 			if (optional) return null;
-			throw new Error(`${rel}: ${e.message}`);
+			throw new Error(`${rel}: ${e.message}`, {cause: e});
 		}
 	}
 

@@ -92,7 +92,6 @@ after(async () => {
 const entry = (over = {}) => ({id: "j1", date: "Day 3", title: "The bridge", text: "Secret: the baron is a vampire.", ...over});
 
 let party;
-let aliceChar; // Alice's own character, she is also the DM
 let bobChar;
 let carolChar;
 
@@ -115,8 +114,8 @@ test("the journal is stored with the character and stays private to its owner", 
 	assert.equal(dup.status, 400);
 	assert.equal((await dave.req("GET", `/api/characters/${bobChar.id}`)).status, 404, "an outsider sees nothing");
 
-	const a = await alice.req("POST", "/api/characters", {body: {data: newCharacter({name: "Alice's Hero"})}});
-	aliceChar = a.data.character;
+	// Alice is the DM, and she has a character of her own.
+	await alice.req("POST", "/api/characters", {body: {data: newCharacter({name: "Alice's Hero"})}});
 	const p = await alice.req("POST", "/api/parties", {body: {name: "Table", ruleset: "2024", sourcePolicy: {mode: "all", list: []}}});
 	party = p.data.party;
 	assert.equal((await bob.req("POST", "/api/parties/join", {body: {code: party.inviteCode, characterId: bobChar.id}})).status, 200);

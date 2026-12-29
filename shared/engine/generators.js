@@ -37,7 +37,6 @@ export function nameTablesFor (idx, speciesName) {
 export function randomName (idx, {species, gender = null, rand = cryptoRandInt} = {}) {
 	const set = nameTablesFor(idx, species) || pick(idx.bundle?.names || [], rand);
 	if (!set) return null;
-	const options = set.tables.map(t => t.option);
 	const g = gender || pick(["female", "male"], rand);
 	const given = set.tables.find(t => lc(t.option).includes(g) && !lc(t.option).includes("child")) || set.tables.find(t => /female|male|adult/i.test(t.option)) || set.tables[0];
 	const family = set.tables.find(t => /family|clan|surname|house/i.test(t.option) && !/duergar/i.test(t.option));

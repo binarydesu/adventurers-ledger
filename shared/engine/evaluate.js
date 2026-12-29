@@ -2148,7 +2148,7 @@ export class Evaluation {
 		};
 
 		// Armor class
-		const ac = this.computeAc(ctx);
+		const ac = this.computeAc();
 
 		// Initiative
 		const initiativeOf = c => this.hasEffect(r => r.initiative).reduce((a, e) => a + e.rule.initiative(c), 0);
@@ -2296,7 +2296,7 @@ export class Evaluation {
 		return total;
 	}
 
-	computeAc (ctx) {
+	computeAc () {
 		const equipped = this.inventory.filter(i => i.entry.equipped);
 		const armor = equipped.find(i => isArmor(i.item));
 		const shield = equipped.find(i => isShield(i.item));

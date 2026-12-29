@@ -302,7 +302,7 @@ export function ChoiceCard ({choice, way = null, char, onChange, sourcePolicy}) 
 	const chosen = [].concat(choice.value ?? []).map(String);
 	const count = choice.count || 1;
 	const fromCompare = key => onSet(choice.type === "entity" ? key : count === 1 ? [key] : [...chosen, key]);
-	let body = null;
+	let body;
 	if (choice.type === "pick") body = <PickChoice choice={choice} onSet={onSet} />;
 	else if (choice.type === "alt") body = <AltChoice choice={choice} onSet={onSet} />;
 	else if (choice.type === "entity") body = <EntityChoice choice={choice} onSet={onSet} />;
@@ -352,7 +352,7 @@ function EntitySummary ({choice}) {
 	return text ? <p className="choice__help muted">{text}</p> : null;
 }
 
-export function PoolCard ({pool, char, onChange, sourcePolicy, compact}) {
+export function PoolCard ({pool, char, onChange, sourcePolicy}) {
 	const t = useT();
 	const {idx, setPopover} = useApp();
 	const [q, setQ] = useState("");

@@ -1,7 +1,8 @@
 // The page of a party: group, treasury, notes, clocks, signals and levels.
 import {newCharacter, newState} from "../../shared/character.js";
 import {expect, test} from "@playwright/test";
-import {flow, heroJoins, importCharacter, page, partyPage, saved} from "../helpers/flows.mjs";
+import {flow, heroJoins, importCharacter, page, partyPage, saved, send} from "../helpers/flows.mjs";
+import {HEADERS} from "../helpers/server.mjs";
 
 flow({hero: true, party: true});
 
@@ -663,6 +664,33 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 	await expect(player.getByRole("button", {name: "+ Add item"})).toBeVisible();
 	await page.goto(partyAddress);
 	await other.close();
+});
+
+test("dice on the page of a party: after a character leaves, the rolls are from the other one of the player", async ({browser}) => {
+	const {party} = await send("post", "/api/parties", {name: "Two heroes", ruleset: "2024"});
+	const {tempPassword} = await send("post", "/api/admin/users", {username: "swapper"});
+	const context = await browser.newContext();
+	const player = await context.newPage();
+	const call = async (url, data) => (await player.request.post(url, {headers: HEADERS, data})).json();
+	await call("/api/login", {username: "swapper", password: tempPassword});
+	await call("/api/account/password", {current: tempPassword, next: "swapper has a long passphrase"});
+	const ids = [];
+	for (const name of ["First Hero", "Second Hero"]) {
+		const {character} = await call("/api/characters", {data: newCharacter({ruleset: "2024", name})});
+		await call("/api/parties/join", {code: party.inviteCode, characterId: character.id});
+		ids.push(character.id);
+	}
+	await player.goto(`/#/party/${party.id}`);
+	await expect(player.locator(".crew-row")).toHaveCount(2);
+	await send("post", `/api/parties/${party.id}/leave`, {characterId: ids[0]});
+	await expect(player.locator(".crew-row")).toHaveCount(1);
+	await player.getByRole("button", {name: "Dice log"}).click();
+	const panel = player.locator(".dice-panel");
+	const field = panel.getByRole("textbox", {name: "e.g. 2d6+3"});
+	await field.fill("1d20");
+	await field.press("Enter");
+	await expect(panel.locator(".roll").first()).toContainText("Second Hero");
+	await context.close();
 });
 
 test("two windows: each field keeps its newest value, and the player reads which value got lost", async ({browser}) => {

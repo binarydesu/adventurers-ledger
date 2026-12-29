@@ -324,7 +324,7 @@ test("rests: the dialog shows what changes, nothing happens before the confirmat
 	await page.setViewportSize({width: 1280, height: 720});
 });
 
-test("a Mode: the sheet has the values of the picked armor model only, and a rest names the choice", async ({browser}) => {
+test("a Mode: the sheet has the values of the picked armor model only, and a rest names the choice", async () => {
 	const headers = {"X-Requested-With": "ledger"};
 	const res = await page.request.post("/api/homebrew", {headers, data: {name: "Plate Book", json: JSON.stringify({_meta: {sources: [{json: "PlateBook", abbreviation: "PLA", full: "Plate Book"}], edition: "one"}, ...modeData("PlateBook")})}});
 	expect(res.status()).toBe(201);

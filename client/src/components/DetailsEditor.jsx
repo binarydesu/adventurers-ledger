@@ -7,7 +7,7 @@ import {randomName, generateBackstory} from "@shared/engine/generators.js";
 
 export function DetailsEditor ({id, char, update, result}) {
 	const t = useT();
-	const {idx, session, toast} = useApp();
+	const {idx, session} = useApp();
 	const d = char.details || {};
 	const setD = (k, v) => update({...char, details: {...d, [k]: v}});
 	const textFields = ["alignment", "age", "height", "weight", "eyes", "skin", "hair", "faith"];

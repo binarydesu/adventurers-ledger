@@ -243,7 +243,7 @@ export function PartyPage ({id, view}) {
 		if (!party) return undefined;
 		setRollTarget({partyId: party.id, partyName: party.name, dm: party.role === "dm", characterId: party.role === "dm" ? null : party.myCharacters[0] || null});
 		return () => setRollTarget(null);
-	}, [party?.id, party?.role, party?.name, setRollTarget]);
+	}, [party?.id, party?.role, party?.name, party?.myCharacters[0], setRollTarget]);
 	const clocks = useClocks(id);
 	const sidekicks = useSidekicks(id);
 	const connected = usePartyEvents(id, {

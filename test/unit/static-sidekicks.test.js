@@ -86,7 +86,7 @@ test("at the table, a player gets a sidekick only while the DM shares it, and wi
 });
 
 test("at the table, the access ends at once, and the browser of the player keeps no copy", async t => {
-	const {gm, player, second, made, url, events, list, share, base, party, hero} = await withSidekick(t);
+	const {gm, player, made, url, events, list, share, base, party, hero} = await withSidekick(t);
 	const save = async more => {
 		const {npc: now} = await gm.api("GET", `/api/npcs/${made.id}`);
 		return gm.api("PUT", `/api/npcs/${made.id}`, {version: now.version, data: {...now.data, ...more}});

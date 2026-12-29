@@ -408,7 +408,7 @@ const OUTFITS = {
 	},
 	leather (pic, a, b) {
 		pic.paint(without(BODY, OPENING), LEATHER);
-		pic.paint(cut(BODY, (x, y) => Math.abs(x - 23.5) > 13), a);
+		pic.paint(cut(BODY, x => Math.abs(x - 23.5) > 13), a);
 		pic.paint(stroke([[13, 37], [32, 49]], 2.6), mix(LEATHER, "#120f22", 0.35), {depth: 1});
 		pic.dots([[22, 42], [23, 43]], BRASS);
 		pic.paint(both(stroke([[23, 41], [18.6, 35.6]], 1.8)), b, {line: false, depth: 1});

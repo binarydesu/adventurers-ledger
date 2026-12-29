@@ -97,7 +97,6 @@ export function availableOptions (idx, ruleset, sourcePolicy) {
 	const fitsKind = (ent, kind) => {
 		if (ent.edition === "one") return ruleset === "2024";
 		if (ent.edition === "classic") return ruleset === "2014";
-		const srcEd = idx.sourceById.get(lc(ent.source))?.edition;
 		if (kind === "background") return backgroundFits(idx, ent, ruleset);
 		if (kind === "race") return speciesFits(idx, ent, ruleset);
 		return fitsRuleset(ent, ruleset);

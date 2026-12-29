@@ -1,6 +1,6 @@
 // The variants of the rules that a party can choose.
 import {expect, test} from "@playwright/test";
-import {flow, page, priestCharacter, saved} from "../helpers/flows.mjs";
+import {flow, page, priestCharacter} from "../helpers/flows.mjs";
 
 flow();
 

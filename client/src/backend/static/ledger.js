@@ -326,7 +326,7 @@ export class Ledger {
 			if (file?.app !== "adventurers-ledger" || file.kind !== "backup" || !Array.isArray(file.characters)) throw bad("This is not a backup file of this app");
 			const result = {added: 0, updated: 0, kept: 0};
 			for (const c of file.characters) {
-				const {doc, old, state} = this.#characterOfFile(c);
+				const {doc, state} = this.#characterOfFile(c);
 				result[state]++;
 				if (state !== "kept") {
 					await this.store.characters.put(doc);

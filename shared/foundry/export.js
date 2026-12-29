@@ -161,7 +161,7 @@ function collectSpells (result) {
 	const sc = result.sheet.spellcasting;
 	const set = (key, patch) => {
 		const prev = spells.get(key);
-		spells.set(key, {method: "spell", prepared: 0, classKey: null, ...prev, ...patch, prepared: Math.max(prev?.prepared ?? 0, patch.prepared ?? 0)});
+		spells.set(key, {method: "spell", classKey: null, ...prev, ...patch, prepared: Math.max(prev?.prepared ?? 0, patch.prepared ?? 0)});
 	};
 	for (const block of sc.classes) {
 		const method = block.progression === "pact" ? "pact" : "spell";

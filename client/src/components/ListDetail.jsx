@@ -71,7 +71,7 @@ export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, 
 				onKeyDown={e => {
 					// Arrow keys move through the list, Enter chooses the highlighted entry.
 					const ix = shown.findIndex(i => i.key === sel);
-					let next = null;
+					let next;
 					if (e.key === "ArrowDown") next = shown[Math.min(shown.length - 1, ix + 1)];
 					else if (e.key === "ArrowUp") next = shown[Math.max(0, ix - 1)];
 					else if (e.key === "Home") next = shown[0];

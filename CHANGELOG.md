@@ -6,6 +6,10 @@
 
 - Server edition and hosted edition: the app starts faster on a slow connection. The browser loads the pages for the builder, the parties and the administration after the first page, and the first file is about 30 percent smaller.
 
+**Corrected**
+
+- Page of a party: a player with two characters can roll dice again after the first one leaves the party.
+
 **Development**
 
 - The browser tests of the server edition have one file for each subject, and each file starts a server of its own. One subject or one test runs alone, for example with `npm run test:e2e -- inventory`. All of them need less than half the time.

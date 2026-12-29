@@ -121,7 +121,7 @@ export function HomebrewBrowser ({repo, texts, installedSources, upload, finish,
 		if (seen.has(brew.path)) return;
 		seen.add(brew.path);
 		const text = await fetchRepo(repo, brew.path, {as: "text", headers});
-		let deps = [];
+		let deps;
 		try {
 			const meta = JSON.parse(text)?._meta;
 			deps = Object.values(meta?.dependencies || {}).flat().filter(s => typeof s === "string");

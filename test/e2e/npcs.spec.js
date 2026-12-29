@@ -3,7 +3,7 @@ import {newCharacter} from "../../shared/character.js";
 import {casterData, sidekickData} from "../fixtures/sidekick-fixtures.mjs";
 import {openPhone} from "../helpers/phone-pages.mjs";
 import {expect, test} from "@playwright/test";
-import {chip, flow, openPrepare, page, partyPage} from "../helpers/flows.mjs";
+import {flow, openPrepare, page, partyPage} from "../helpers/flows.mjs";
 
 flow({hero: true, party: true});
 
