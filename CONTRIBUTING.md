@@ -61,7 +61,7 @@ A change of a page, a rule or a route comes to all editions. Use the switches of
 | Links to GitHub repositories in the app | `npm run test:links`. It needs the network. |
 | The official character sheet | `npm run test:sheet`. It loads the sheet from D&D Beyond into memory and fills it. |
 
-The linter finds errors such as an unknown name, an unused import or a wrong hook. `eslint.config.mjs` has its rules. If a rule is wrong at one place, write a comment with the reason there. A new function has at most 150 lines. `eslint-suppressions.json` lists the older ones that are longer. This list only gets shorter: after you split such a function, run `npx eslint . --prune-suppressions`.
+The linter finds errors such as an unknown name, an unused import or a wrong hook. `eslint.config.mjs` has its rules. If a rule is wrong at one place, write a comment with the reason there. A function has at most 150 lines, and a line of code at most 160 characters. When the linter names a function, split it.
 
 The browser tests need `npx playwright install chromium` once.
 
