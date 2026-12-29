@@ -451,7 +451,7 @@ test("inventory: the money comes first, with a coin picture for each currency", 
 const bagOfRow = row => row.evaluate(tr => {
 	const bag = tr.getAttribute("data-drop-bag");
 	if (!bag) return "Not in a bag";
-	return `In: ${tr.closest("table").querySelector(`tr[data-bag-head][data-drop-bag="${bag}"] .rd__ref`)?.textContent}`;
+	return `In: ${tr.closest(".inventory").querySelector(`tr[data-bag-head][data-drop-bag="${bag}"] .rd__ref`)?.textContent}`;
 });
 
 /** Create an own item with a name only, through the dialog. */
@@ -483,7 +483,7 @@ async function dragItem (row, to = null) {
 
 test("inventory: items go into bags, with the right weight, and stay when a bag goes", async () => {
 	await page.getByRole("tab", {name: "Inventory"}).click();
-	const table = page.locator(".inv-table");
+	const table = page.locator(".inventory");
 	// A row by the name of its item. The bag lists in other rows have the bag names too, so text is not enough.
 	const row = name => table.locator("tbody tr", {has: page.getByRole("button", {name, exact: true})});
 	const names = () => table.locator("tbody tr .rd__ref").allTextContents();
@@ -582,7 +582,7 @@ test("inventory: items go into bags, with the right weight, and stay when a bag 
 
 test("inventory: a pointer drag moves items into a bag and out again, and a bag shows load and limit", async () => {
 	await page.getByRole("tab", {name: "Inventory"}).click();
-	const table = page.locator(".inv-table");
+	const table = page.locator(".inventory");
 	const row = name => table.locator("tbody tr", {has: page.getByRole("button", {name, exact: true})});
 	const names = () => table.locator("tbody tr .rd__ref").allTextContents();
 	await expect(table.locator("tbody tr").first()).toBeVisible();
@@ -4643,8 +4643,8 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 	await page.goto(`/#/c/${charId}/sheet`);
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await expect(page.getByText("Read-only view")).toBeVisible();
-	await expect(page.locator(".inv-table").getByRole("button", {name: "Silver key", exact: true})).toBeVisible();
-	await expect(page.locator(".inv-table").locator(".inv-drag, select")).toHaveCount(0);
+	await expect(page.locator(".inventory").getByRole("button", {name: "Silver key", exact: true})).toBeVisible();
+	await expect(page.locator(".inventory").locator(".inv-drag, select")).toHaveCount(0);
 	await page.goto(partyAddress);
 
 	// The player puts the key back for the others: it leaves the sheet and shows in the treasury.
@@ -5678,7 +5678,7 @@ test("inventory: packs unpack, items get own names, and own items have text and 
 		{id: "sword", ref: "longsword|tst", qty: 1, equipped: true},
 	]});
 	await page.getByRole("tab", {name: "Inventory"}).click();
-	const table = page.locator(".inv-table");
+	const table = page.locator(".inventory");
 	const row = name => table.locator("tbody tr").filter({has: page.locator(".rd__ref", {hasText: new RegExp(`^${name}$`)})});
 	await row("Test Pack").getByRole("button", {name: "Unpack Test Pack"}).click();
 	await expect(row("Test Pack")).toHaveCount(0);
@@ -5814,12 +5814,12 @@ function scrollReader () {
 
 const scrollRow = text => page.locator(".inv-table tbody tr").filter({hasText: text});
 
-/** The x positions of the cells of all rows, and of the names and of the lines of the scrolls below them. */
+/** The x positions of the cells of all rows for each table (the loose items, and each bag), and of the names and of the lines of the scrolls below them. */
 const measureScrollRows = () => page.evaluate(() => {
 	const x = el => Math.round(el.getBoundingClientRect().x * 10) / 10;
-	const rows = [...document.querySelectorAll(".inv-table tbody tr")];
+	const tables = [...document.querySelectorAll(".inv-table")];
 	return {
-		cells: rows.map(row => [...row.cells].map(x).join()),
+		tables: tables.map(table => [...table.tBodies[0].rows].filter(row => row.cells.length === 5).map(row => [...row.cells].map(x).join())),
 		lines: [...document.querySelectorAll(".inv-scroll")].map(line => {
 			const main = line.parentElement;
 			return x(line) - x(main.querySelector(":scope > .rd__ref"));
@@ -5862,8 +5862,8 @@ test("spell scrolls: choose the spell of a scroll, and see whether the character
 	for (const width of [1280, 390]) {
 		await page.setViewportSize({width, height: 844});
 		const measured = await measureScrollRows();
-		const full = measured.cells.filter(c => c.split(",").length === 5);
-		expect(new Set(full).size, `columns at ${width}`).toBe(1);
+		expect(measured.tables).toHaveLength(2);
+		for (const rows of measured.tables) expect(new Set(rows).size, `columns at ${width}`).toBe(1);
 		expect(measured.lines).toHaveLength(4);
 		expect(measured.lines.every(d => Math.abs(d) <= 0.5), `lines at ${width}: ${measured.lines}`).toBe(true);
 		await noSideScrollNow();

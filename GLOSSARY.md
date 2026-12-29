@@ -84,6 +84,10 @@ _Avoid_: invite code (the server edition has this for its short codes)
 An item that a player or the DM makes. It can have rules, and then it changes the values of the character while it is equipped.
 _Avoid_: custom item, homebrew item (homebrew is a file with data)
 
+**Template**:
+The item of the data that fills the form of an **Own item**. The user can do without one.
+_Avoid_: base item (that is the common item of a magic form), "made from"
+
 **Loot drop**:
 Coins, items and bags that the DM prepares. Only the DM sees them until they go into the treasury.
 _Avoid_: reward, hoard

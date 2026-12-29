@@ -91,6 +91,7 @@ test("the form gives the rules back, and names the fields that are not right", (
 	assert.deepEqual([...rulesOfDraft({...draft, regain: "?"}).bad], ["regain"]);
 	const bad = (kind, fields) => [...rulesOfDraft({...draftOfKind(rulesDraft(null), kind), ...fields}).bad];
 	assert.deepEqual([bad("melee", {damage: "x", twoHands: "y", range: "far"}), bad("armor", {armorClass: "", strength: "x"}), bad("potion", {heal: "all"})], [["damage", "twoHands", "range"], ["armorClass", "strength"], ["heal"]]);
+	assert.deepEqual(bad("melee", {damage: " ", range: " "}), []);
 	for (const kind of ["melee", "ranged", "armor", "shield", "ring", "potion", "ammunition"]) assert.deepEqual(bad(kind, {}), [], kind);
 });
 

@@ -1,5 +1,5 @@
 // Character sheet with play mode (HP, slots, resources, conditions, rests) and dice rolling.
-import {Fragment, useCallback, useEffect, useMemo, useRef, useState} from "react";
+import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {useApp} from "../lib/app.jsx";
 import {PortraitPicker} from "../components/portrait/Portrait.jsx";
 import {FilterList, itemColumns, itemFilterDefs, itemRow} from "../components/FilterList.jsx";
@@ -315,7 +315,7 @@ function InventoryTab ({char, sheet, update, change, setState, canEditState, rea
 					<Star kind="item" id={it.id} name={name} /> <DrinkButton item={it} sheet={sheet} roll={roll} change={change} />
 					{found && it.container ? <div className="small muted inv-item__info">{t("sheet.inBag", {name: bagNames.get(it.container)})}</div> : null}
 					{it.note ? <div className="small muted inv-item__info inv-item__note" title={it.note}>{it.note}</div> : null}
-					{it.bag ? <div className="small muted inv-item__info">{bagInfo(it)}</div> : null}
+					{it.bag ? <div className="small muted inv-item__info">{bagInfo(it)}{it.weightLimit ? <span className="inv-load" aria-hidden="true"><span style={{width: `${Math.min(100, Math.round(100 * it.contentWeight / it.weightLimit))}%`}} /></span> : null}</div> : null}
 					{it.chargeId ? chargeLine(it, name) : null}
 					{it.scroll ? <ScrollLine scroll={it.scroll} itemName={name} qty={it.qty} readOnly={readOnly}
 						onPick={() => setScrollDialog({kind: "pick", entryId: it.id, itemName: name, scroll: it.scroll})}
@@ -330,7 +330,13 @@ function InventoryTab ({char, sheet, update, change, setState, canEditState, rea
 			</>}</td>
 		</tr>;
 	};
-	// A bag shows its contents below it while it is open.
+	/** The table of the loose items, of one bag or of a search. The table of a bag has its headings only for a screen reader. */
+	const tableOf = (rows, more = "") => <table className={`table inv-table${more}`}><thead><tr>
+		<th><span className="inv-th-text">{t("sheet.equipped")}</span><span className="inv-th-icon"><Icon name="shield" size={15} /></span></th>
+		<th><span className="inv-th-text">{t("sheet.attuned")}</span><span className="inv-th-icon"><Icon name="attune" size={15} /></span></th>
+		<th className="inv-cell">{t("sheet.item")}</th><th>{t("sheet.qty")}</th><th /></tr></thead><tbody>{rows}</tbody></table>;
+	// Each bag has a box of its own below the loose items, with its contents while it is open.
+	const loose = sheet.inventory.filter(it => !it.container && !it.bag);
 	const bagRowsOf = bag => {
 		if (closedBags.has(bag.id)) return null;
 		const contents = sheet.inventory.filter(it => it.container === bag.id);
@@ -371,18 +377,22 @@ function InventoryTab ({char, sheet, update, change, setState, canEditState, rea
 			</div>
 		</div> : null}</div>}
 		<div className="panel"><div className="panel__body">
-			{sheet.inventory.length ? <input type="search" className="inv-search" value={query} placeholder={t("sheet.inventorySearch")} aria-label={t("sheet.inventorySearch")} onChange={e => setQuery(e.target.value)} /> : null}
+			<div className="inv-top">
+				{sheet.inventory.length ? <input type="search" className="inv-search" value={query} placeholder={t("sheet.inventorySearch")} aria-label={t("sheet.inventorySearch")} onChange={e => setQuery(e.target.value)} /> : null}
+				<p className="small muted">{t("sheet.carry", {weight: sheet.carry.weight, capacity: sheet.carry.capacity})} · {t("sheet.attuned")}: {sheet.attunement.count}/{sheet.attunement.max}</p>
+			</div>
 			{found && !found.length ? <p className="muted" role="status">{t("sheet.inventorySearchEmpty", {text: query.trim()})}</p> : null}
 			<BagDrag disabled={!canDrag} canDrop={(id, bagId) => canMoveEntry(inv, bagIds, id, bagId)} onDrop={putIn}
 				nameOf={dragName} placeLabel={bagId => (bagId ? t("sheet.inBag", {name: bagNames.get(bagId)}) : t("sheet.noBag"))} outLabel={t("sheet.dropNoBag")}>
-			<table className="table inv-table"><thead><tr>
-				<th><span className="inv-th-text">{t("sheet.equipped")}</span><span className="inv-th-icon"><Icon name="shield" size={15} /></span></th>
-				<th><span className="inv-th-text">{t("sheet.attuned")}</span><span className="inv-th-icon"><Icon name="attune" size={15} /></span></th>
-				<th className="inv-cell">{t("sheet.item")}</th><th>{t("sheet.qty")}</th><th /></tr></thead><tbody>
-				{found ? found.map(itemRowOf) : sheet.inventory.filter(it => !it.container).map(it => <Fragment key={it.id}>{itemRowOf(it)}{it.bag ? bagRowsOf(it) : null}</Fragment>)}
-			</tbody></table>
+				<div className="inventory">
+					{found ? tableOf(found.map(itemRowOf)) : <>
+						{loose.length || !bags.length ? tableOf(loose.map(itemRowOf)) : <p className="small muted">{t("sheet.allInBags")}</p>}
+						{bags.length ? <div className="inv-bags">{bags.map(bag => <section key={bag.id} className={`inv-bag${bag.overLimit ? " inv-bag--over" : ""}`} aria-label={bagNames.get(bag.id)} data-drop-bag={bag.id}>
+							{tableOf(<>{itemRowOf(bag)}{bagRowsOf(bag)}</>, " inv-table--bag")}
+						</section>)}</div> : null}
+					</>}
+				</div>
 			</BagDrag>
-			<p className="small muted">{t("sheet.carry", {weight: sheet.carry.weight, capacity: sheet.carry.capacity})} · {t("sheet.attuned")}: {sheet.attunement.count}/{sheet.attunement.max}</p>
 		</div></div>
 		{itemDialog ? (() => {
 			const entry = itemDialog.entryId ? inv.find(e => e.id === itemDialog.entryId) : null;

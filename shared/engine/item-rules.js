@@ -302,7 +302,7 @@ export function rulesOfDraft (draft) {
 	if (isWeapon) {
 		const {category, damageType, properties, ammunition} = draft;
 		parts.push({category, damageType, properties, ammunition});
-		check("damage", {kind, damageType, damage: draft.damage});
+		check("damage", {kind, damageType, damage: draft.damage.trim()});
 		if (draft.twoHands.trim()) check("twoHands", {kind, damageType, damage: "1d4", twoHands: draft.twoHands});
 		check("range", {kind, range: draft.range.trim()});
 		parts.push({damage: draft.damage.trim(), twoHands: draft.twoHands.trim(), range: draft.range.trim()});

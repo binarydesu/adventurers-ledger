@@ -555,8 +555,22 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .inv-item__fold { font-size: 16px; width: calc(var(--fold) - 4px); margin-right: 4px; padding: 0; }
 .inv-item__mark { display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; min-height: 22px; padding: 0 7px; font: inherit; font-size: 11px; color: var(--c-muted); background: none; border: 1px solid var(--c-border); border-radius: 11px; cursor: pointer; }
 .inv-item__mark .icon { fill: none; }
+/* Each bag is a box of its own below the loose items. Two boxes stand beside each other where there is room. */
+.inv-bags { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; gap: 12px; margin-top: 14px; }
+.inv-bag { min-width: 0; overflow: hidden; border: 1px solid var(--c-border); border-top: 3px solid var(--c-statblock); border-radius: 4px; }
+.inv-bag--over { border-top-color: var(--c-danger); }
+.inv-table--bag { margin: 0; }
+.inv-table--bag thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.inv-table--bag tr:last-child > td { border-bottom: 0; }
 .inv-table .inv-row--bag td { background: var(--c-bg-alt); }
-.inv-row--inside .inv-item { margin-left: 11px; padding-left: 24px; border-left: 2px solid var(--c-border); }
+.inv-row--bag .inv-item__main > .rd__ref { font-weight: 700; }
+.inv-load { display: block; width: 100%; max-width: 220px; height: 5px; margin-top: 4px; overflow: hidden; border-radius: 3px; background: var(--c-border); }
+.inv-load > span { display: block; height: 100%; background: var(--c-success); }
+.inv-bag--over .inv-load > span { background: var(--c-danger); }
+.inv-bag[data-drop="over"] { border-color: var(--c-link); }
+.inv-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin-bottom: 8px; }
+.inv-top > p { margin: 0; }
+.inv-top > .inv-search { flex: 0 1 340px; margin-bottom: 0; }
 .inv-table input.inv-qty { width: 64px; }
 .inv-th-icon { display: none; }
 .inv-item__over { color: var(--c-text); white-space: nowrap; }
@@ -620,8 +634,7 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .inv-table tr[data-drag-row] input { cursor: text; }
 .inv-drag { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; width: calc(var(--fold) - 4px); height: 24px; margin-right: 4px; border-radius: 4px; color: var(--c-muted); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .inv-drag:hover { color: var(--c-link); background: var(--c-bg-alt); }
-.inv-row--inside .inv-item--drag { padding-left: 8px; }
-.inv-row--inside .inv-item--empty { padding-left: calc(8px + var(--fold)); }
+.inv-item--empty { padding-left: var(--fold); }
 /* During a drag: a frame on each bag that takes the item, and a colour on the one under the pointer. */
 .inv-table tr[data-drop="valid"] > td { box-shadow: inset 0 2px 0 var(--c-link), inset 0 -2px 0 var(--c-link); }
 .inv-table tr[data-drop="valid"] > td:first-child { box-shadow: inset 2px 0 0 var(--c-link), inset 0 2px 0 var(--c-link), inset 0 -2px 0 var(--c-link); }
@@ -652,11 +665,8 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 	.inv-th-icon { display: block; width: fit-content; margin: 0 auto; line-height: 0; }
 	.inv-table th:nth-child(-n+2), .inv-table td:nth-child(-n+2) { text-align: center; }
 	.inv-table input.inv-qty { width: 52px; padding-left: 4px; padding-right: 4px; }
-	.inv-row--inside .inv-item { margin-left: 8px; padding-left: 20px; }
 	/* The longest text without a break sets the width of the column. */
 	.inv-scroll .btn, .inv-scroll .pill { white-space: normal; }
-	.inv-row--inside .inv-item--drag { padding-left: 4px; }
-	.inv-row--inside .inv-item--empty { padding-left: calc(4px + var(--fold)); }
 }
 .feature summary .name { font-weight: 700; flex: 1; }
 .feature .body { padding: 4px 0 4px 14px; }

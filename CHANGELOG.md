@@ -21,8 +21,10 @@
 - The search for loot also finds the magic forms of common items, such as "+1 Longsword".
 - A character with the proficiency for one weapon, such as the longsword, also has it for a magic form of this weapon.
 
-**Packs**
+**Inventory**
 
+- Each bag has a box of its own below the other items, with its contents and a bar for its load. The boxes stand beside each other where there is room. Before, a bag stood in the middle of the list.
+- The weight and the attuned items stand at the top, beside the search.
 - A pack that a player claims from the treasury comes as single items, as with the starting equipment and "Add item". A pack from the equipment shop stays whole and has the button "Unpack".
 - Iron spikes unpack too. A bag of caltrops or ball bearings is one item without the button.
 

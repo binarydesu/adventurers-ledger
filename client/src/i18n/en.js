@@ -1472,6 +1472,7 @@ export default {
 	"sheet.bagOver": "Over the limit",
 	"sheet.dragItem": "Drag {name} into a bag or out of it",
 	"sheet.dropNoBag": "Drop here: not in a bag",
+	"sheet.allInBags": "All items are in bags.",
 	"sheet.bagEmpty": "The bag is empty.",
 	"sheet.removeBag": "Remove the bag. Its contents stay in the inventory.",
 	"scroll.state.none": "No spell chosen",

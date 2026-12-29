@@ -223,7 +223,7 @@ export async function walkDialogs (page, check, app) {
 
 	const home = await upload(reader);
 	await page.getByRole("tab", {name: "Inventory"}).click();
-	const items = page.locator(".inv-table");
+	const items = page.locator(".inventory");
 	await page.getByRole("button", {name: "+ Own item"}).click();
 	await seen("own item");
 	// With all fields of the rules open.
