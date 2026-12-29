@@ -26,7 +26,7 @@ A player types "-5" into the hit point field on the sheet. This happens:
 | Step | File |
 |---|---|
 | 1. The field reads the text as damage. | `client/src/lib/hp-input.js`, `client/src/components/HpField.jsx` |
-| 2. The sheet makes a new character document and calls `update`. | `client/src/pages/Sheet.jsx` |
+| 2. The sheet makes a new character document and calls `update`. | `client/src/components/sheet/HitPoints.jsx`, `client/src/pages/Sheet.jsx` |
 | 3. `update` shows the new document at once and finds the changed fields. | `client/src/lib/character.js`, `diffFields` in `shared/character-fields.js` |
 | 4. `evaluate` runs again, and React draws the new values. | `shared/engine/evaluate.js` |
 | 5. The queue waits a moment, then sends only the changed fields. It tries again when the network fails. | `client/src/lib/save-queue.js` |

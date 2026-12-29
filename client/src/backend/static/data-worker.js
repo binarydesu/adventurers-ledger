@@ -28,15 +28,24 @@ self.onmessage = async ({data: {part, base, login, stored, files, blocklist, kee
 		}
 		const loader = new FetchLoader(base, {skip: part === "bundle" ? BIG : [], login, fresh, ...(stored ? {fetchFile: storedFile} : {})});
 		const versions = keep && !stored ? loader.look(VERSIONS_FILE).catch(() => markOf({status: 0})) : null;
-		const built = await buildCompendium(loader, brews, () => {}, {contentPolicy, imageHosts: IMAGE_HOSTS, monsterSources: part === "bundle" ? await monsterSources(loader) : []});
+		const built = await buildCompendium(loader, brews, () => {}, {
+			contentPolicy, imageHosts: IMAGE_HOSTS, monsterSources: part === "bundle" ? await monsterSources(loader) : [],
+		});
 		let result;
 		if (part === "bundle") {
-			for (const [id, {rows}] of Object.entries(built.report.brews)) if (rows.some(r => r.code === "clash")) problems.push(`${brews.find(b => b.id === id)?.name}: the 5etools data has this source already`);
+			for (const [id, {rows}] of Object.entries(built.report.brews)) {
+				if (!rows.some(r => r.code === "clash")) continue;
+				problems.push(`${brews.find(b => b.id === id)?.name}: the 5etools data has this source already`);
+			}
 			const {contentPolicy: policy} = built.bundle.meta;
-			result = {bundle: built.bundle, imageUrls: built.imageUrls, content: {files: built.bundle.meta.brews.length, blocked: policy.sources + policy.entities, problems}};
+			const content = {files: built.bundle.meta.brews.length, blocked: policy.sources + policy.entities, problems};
+			result = {bundle: built.bundle, imageUrls: built.imageUrls, content};
 		} else {
 			const {monsterIndex, monsterStats, monsterList, gameTables, imageUrls} = built;
-			result = {monsterIndex, monsterStats: new Map(monsterStats.map(m => [m.k, m])), monsterList: {json: monsterList.json}, gameTables: {json: gameTables.json}, imageUrls};
+			result = {
+				monsterIndex, monsterStats: new Map(monsterStats.map(m => [m.k, m])), monsterList: {json: monsterList.json},
+				gameTables: {json: gameTables.json}, imageUrls,
+			};
 		}
 		if (!fresh) self.postMessage({result});
 		if (!keep) return;

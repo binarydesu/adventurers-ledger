@@ -43,7 +43,14 @@ function Nav ({route}) {
 	const {session, reloadSession, night, setNight, setDiceOpen, diceOpen, setIdx, allSecret} = useApp();
 	const phone = usePhone();
 	const inside = Object.hasOwn(PARTY_VIEWS, route.name) ? "parties" : null; // a party is a part of "Parties"
-	const link = (href, name, label) => <a href={`#${href}`} className={[route.name, inside].includes(name) ? "active" : ""} aria-current={route.name === name ? "page" : inside === name ? "true" : undefined}><Icon name={NAV_ICONS[name]} size={16} /> {label}</a>;
+	const link = (href, name, label) => {
+		let current;
+		if (route.name === name) current = "page";
+		else if (inside === name) current = "true";
+		return <a href={`#${href}`} className={[route.name, inside].includes(name) ? "active" : ""} aria-current={current}>
+			<Icon name={NAV_ICONS[name]} size={16} /> {label}
+		</a>;
+	};
 	const admin = session?.user?.role === "admin" ? <>{link("/users", "users", t("nav.users"))}{link("/admin", "admin", t("nav.admin"))}</> : null;
 	const nightLabel = night ? t("nav.day") : t("nav.night");
 	const data = HOSTED && !DEMO ? link("/data", "data", t("nav.data")) : null;
@@ -51,7 +58,9 @@ function Nav ({route}) {
 	const inMenu = phone && !IN_SITE && !DEMO;
 	const onlyIcon = phone && DEMO;
 	const rest = <>
-		{IN_SITE ? null : <button className="nav-btn" aria-label={nightLabel} title={onlyIcon ? nightLabel : undefined} onClick={() => setNight(!night)}>{onlyIcon ? <Icon name={night ? "sun" : "moon"} size={18} /> : nightLabel}</button>}
+		{IN_SITE ? null : <button className="nav-btn" aria-label={nightLabel} title={onlyIcon ? nightLabel : undefined} onClick={() => setNight(!night)}>
+			{onlyIcon ? <Icon name={night ? "sun" : "moon"} size={18} /> : nightLabel}
+		</button>}
 		{STATIC ? null : <><a href="#/account" className={route.name === "account" ? "active" : ""}>{session?.user?.username}</a>
 		<button className="nav-btn" onClick={async () => {
 			await post("/api/logout").catch(() => {});
@@ -67,7 +76,10 @@ function Nav ({route}) {
 		{STATIC ? null : link("/homebrew", "homebrew", t("nav.homebrew"))}
 		{inMenu ? null : <>{data}{admin}</>}
 		<span className="spacer" />
-		<button className="nav-btn" aria-expanded={diceOpen === "all"} onClick={() => setDiceOpen(diceOpen === "all" ? false : "all")}><DieIcon /> {t("nav.dice")}{allSecret ? <span role="img" aria-label={t("dice.secretOn")} title={t("dice.secretOn")}><Icon name="eyeoff" size={15} /></span> : null}</button>
+		<button className="nav-btn" aria-expanded={diceOpen === "all"} onClick={() => setDiceOpen(diceOpen === "all" ? false : "all")}>
+			<DieIcon /> {t("nav.dice")}
+			{allSecret ? <span role="img" aria-label={t("dice.secretOn")} title={t("dice.secretOn")}><Icon name="eyeoff" size={15} /></span> : null}
+		</button>
 		{inMenu ? <MoreMenu name={t("nav.more")}>{data}{admin}{rest}</MoreMenu> : rest}
 	</nav>;
 }
@@ -89,7 +101,10 @@ function NotFound () {
 }
 
 /** What makes another page. The parts of a party and the steps of the builder are one page, which keeps what it loaded. */
-const pageKey = route => (Object.hasOwn(PARTY_VIEWS, route.name) ? `party/${route.params.id}` : route.name === "build" ? `build/${route.params.id}` : JSON.stringify(route));
+function pageKey (route) {
+	if (Object.hasOwn(PARTY_VIEWS, route.name)) return `party/${route.params.id}`;
+	return route.name === "build" ? `build/${route.params.id}` : JSON.stringify(route);
+}
 
 function Page ({route}) {
 	if (Object.hasOwn(PARTY_VIEWS, route.name)) return <PartyPage key={route.params.id} id={route.params.id} view={PARTY_VIEWS[route.name]} />;
@@ -112,7 +127,10 @@ function Page ({route}) {
 
 function DataError ({message, onRetry}) {
 	const t = useT();
-	return <div className="alert alert-danger">{message} <button className="btn btn-sm" onClick={onRetry}>{t("common.retry")}</button>{HOSTED && !DEMO ? <> <a className="btn btn-sm" href="#/data">{t("source.other")}</a></> : null}</div>;
+	return <div className="alert alert-danger">
+		{message} <button className="btn btn-sm" onClick={onRetry}>{t("common.retry")}</button>
+		{HOSTED && !DEMO ? <> <a className="btn btn-sm" href="#/data">{t("source.other")}</a></> : null}
+	</div>;
 }
 
 export function App () {
@@ -124,24 +142,44 @@ export function App () {
 	if (!session) content = <Spinner label={t("common.loading")} />;
 	// This page needs no data: the user can change a source that is gone, and still save the characters.
 	else if (HOSTED && !DEMO && (session.data === "unconfigured" || route.name === "data")) content = <GameDataPage />;
-	else if (STATIC) content = idx ? <Page route={route} /> : dataError ? <DataError message={dataError} onRetry={loadData} /> : <Spinner label={t("data.loading")} />;
-	else if (!session.user && session.unreachable) content = <div className="alert alert-warning" role="alert">{t("app.unreachable")} <button className="btn btn-sm" onClick={reloadSession}>{t("common.retry")}</button></div>;
+	else if (STATIC) {
+		const waiting = dataError ? <DataError message={dataError} onRetry={loadData} /> : <Spinner label={t("data.loading")} />;
+		content = idx ? <Page route={route} /> : waiting;
+	}
+	else if (!session.user && session.unreachable) {
+		content = <div className="alert alert-warning" role="alert">
+			{t("app.unreachable")} <button className="btn btn-sm" onClick={reloadSession}>{t("common.retry")}</button>
+		</div>;
+	}
 	else if (!session.user && session.needsSetup) content = <SetupPage />;
 	else if (!session.user) content = <LoginPage />;
 	else if (session.user.mustChangePassword) content = <ForcePasswordPage />;
-	else if (session.data === "unconfigured") content = session.user.role === "admin" ? <div className="login-box"><DataSourceForm /></div> : <div className="alert alert-warning">{t("data.unconfigured")}</div>;
-	else if (!["admin", "users", "account"].includes(route.name) && !idx) content = dataError ? <DataError message={dataError} onRetry={session.data === "error" ? reloadSession : loadData} /> : <Spinner label={t("data.loading")} />;
+	else if (session.data === "unconfigured") {
+		content = session.user.role === "admin"
+			? <div className="login-box"><DataSourceForm /></div>
+			: <div className="alert alert-warning">{t("data.unconfigured")}</div>;
+	}
+	else if (!["admin", "users", "account"].includes(route.name) && !idx) {
+		const retry = session.data === "error" ? reloadSession : loadData;
+		content = dataError ? <DataError message={dataError} onRetry={retry} /> : <Spinner label={t("data.loading")} />;
+	}
 	else content = <Page route={route} />;
 
 	return <>
 		{IN_SITE ? null : <header className="page__header no-print">
 			<h1 className="page__title" onClick={() => navigate("/")}>{t("app.name")}</h1>
-			{TEST_PAGE ? <span className="page__test">{t("app.testPage", {state: TEST_PAGE})}</span> : <span className="page__subtitle">{t("app.tagline")}</span>}
+			{TEST_PAGE
+				? <span className="page__test">{t("app.testPage", {state: TEST_PAGE})}</span>
+				: <span className="page__subtitle">{t("app.tagline")}</span>}
 		</header>}
 		{DEMO ? <DemoLine /> : null}
 		{session?.user && !session.user.mustChangePassword && !(HOSTED && session.data === "unconfigured") ? <Nav route={route} /> : null}
 		{/* A page that fails must not take the menu with it. Another page starts anew. */}
-		<main>{session?.user ? <><DataFormatNotice /><NewDataNotice /></> : null}<ErrorBoundary key={pageKey(route)} where={JSON.stringify(route)}>{content}</ErrorBoundary>{session?.user ? <AppFoot /> : null}</main>
+		<main>
+			{session?.user ? <><DataFormatNotice /><NewDataNotice /></> : null}
+			<ErrorBoundary key={pageKey(route)} where={JSON.stringify(route)}>{content}</ErrorBoundary>
+			{session?.user ? <AppFoot /> : null}
+		</main>
 		<DiceLog />
 		<EntityPopover />
 		<Toasts />

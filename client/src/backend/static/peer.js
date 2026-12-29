@@ -29,7 +29,9 @@ function lineOf (conn) {
 		onText: null, onClose: null,
 		send: text => conn.send(text),
 		close: () => conn.close(),
-		fingerprints: () => ({local: fingerprintsOf(conn.peerConnection?.localDescription?.sdp), remote: fingerprintsOf(conn.peerConnection?.remoteDescription?.sdp)}),
+		fingerprints: () => ({
+			local: fingerprintsOf(conn.peerConnection?.localDescription?.sdp), remote: fingerprintsOf(conn.peerConnection?.remoteDescription?.sdp),
+		}),
 	};
 	conn.on("data", data => line.onText?.(data));
 	conn.on("close", () => line.onClose?.());

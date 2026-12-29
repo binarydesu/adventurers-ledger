@@ -1,7 +1,8 @@
 // The hosted edition has no data of its own. On this page, the user chooses the source of the rules data and adds
 // homebrew. It is also the first page of a new user, and it works without rules data.
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {addBrew, addBrewFrom, brewAddress, chooseAddress, chooseZip, currentChoice, deleteBrews, keepBrewAddress, lastBrewAddress, listBrews, loginFor, takeBrews} from "../backend/static/hosted-source.js";
+import {addBrew, addBrewFrom, brewAddress, chooseAddress, chooseZip, currentChoice, deleteBrews, keepBrewAddress, lastBrewAddress, listBrews,
+	loginFor, takeBrews} from "../backend/static/hosted-source.js";
 import {MAX_BREWS_SIZE} from "../backend/static/tables.js";
 import {loginHeaders} from "../backend/static/fetch-loader.js";
 import {get, post} from "../lib/api.js";
@@ -23,7 +24,9 @@ const errorText = (t, e) => (typeof e.code === "string" ? t(`source.error.${e.co
 function FileButton ({label, accept, multiple = false, disabled, primary = false, onFiles}) {
 	const ref = useRef(null);
 	return <>
-		<button type="button" className={`btn${primary ? " btn-primary" : ""}`} disabled={disabled} onClick={() => ref.current?.click()}><Icon name="upload" size={16} /> {label}</button>
+		<button type="button" className={`btn${primary ? " btn-primary" : ""}`} disabled={disabled} onClick={() => ref.current?.click()}>
+			<Icon name="upload" size={16} /> {label}
+		</button>
 		<input ref={ref} type="file" accept={accept} multiple={multiple} className="hidden" aria-label={label} onChange={e => {
 			const files = [...e.target.files];
 			e.target.value = "";
@@ -39,7 +42,9 @@ function LoginFields ({value, onChange, required = false}) {
 	const t = useT();
 	return <div className="row">{["user", "pass"].map(key => <div key={key} className="field grow">
 		<label htmlFor={`source-${key}`}>{t(`source.${key}${required ? "" : ".optional"}`)}</label>
-		<input id={`source-${key}`} type={key === "pass" ? "password" : "text"} autoComplete={key === "pass" ? "new-password" : "off"} autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={200} value={value[key]} onChange={e => onChange({...value, [key]: e.target.value})} />
+		<input id={`source-${key}`} type={key === "pass" ? "password" : "text"} autoComplete={key === "pass" ? "new-password" : "off"}
+			autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={200} value={value[key]}
+			onChange={e => onChange({...value, [key]: e.target.value})} />
 	</div>)}</div>;
 }
 
@@ -92,10 +97,23 @@ function DataOfDm ({invite}) {
 			}
 		} catch (e) {
 			setCount(0);
-			setError([errorText(t, e), taken.current.size ? t("source.dm.goOn", {n: taken.current.size, total: source.brews.length}) : ""].filter(Boolean).join(" "));
+			const goOn = taken.current.size ? t("source.dm.goOn", {n: taken.current.size, total: source.brews.length}) : "";
+			setError([errorText(t, e), goOn].filter(Boolean).join(" "));
 			setBusy(false);
 		}
 	};
+	let action = null;
+	if (done) action = <p role="status">{t("source.dm.done")}</p>;
+	else if (source && (readable || source.brews.length)) {
+		const noLogin = source.kind === "login" && !login.user && !login.pass;
+		action = <button type="button" className="btn btn-primary" disabled={busy || noLogin} onClick={take}>
+			{t(readable ? "source.dm.use" : "source.dm.useBrews")}
+		</button>;
+	}
+	let progress = "";
+	if (count) progress = t("source.dm.loading", {n: count, total: source.brews.length});
+	else if (busy) progress = t("source.checking");
+	else if (readable) progress = t("source.dm.hint");
 	return <div className="panel" data-testid="dm-data">
 		<div className="panel__head"><h2 className="panel__title">{t("source.dm.title")}</h2></div>
 		<div className="panel__body">
@@ -109,8 +127,8 @@ function DataOfDm ({invite}) {
 				{source.brews.length ? <p>{t("source.dm.brews", {n: source.brews.length, files: source.brews.map(b => b.name).join(", ")})}</p> : null}
 				{source.kind === "login" ? <><p>{t("source.dm.loginNeeded")}</p><LoginFields value={login} onChange={setLogin} required /></> : null}
 				{error ? <div className="alert alert-danger" role="alert">{error}</div> : null}
-				{done ? <p role="status">{t("source.dm.done")}</p> : readable || source.brews.length ? <button type="button" className="btn btn-primary" disabled={busy || (source.kind === "login" && !login.user && !login.pass)} onClick={take}>{t(readable ? "source.dm.use" : "source.dm.useBrews")}</button> : null}
-				<p className="small muted mt" role="status">{count ? t("source.dm.loading", {n: count, total: source.brews.length}) : busy ? t("source.checking") : readable ? t("source.dm.hint") : ""}</p>
+				{action}
+				<p className="small muted mt" role="status">{progress}</p>
 			</>}
 		</div>
 	</div>;
@@ -145,22 +163,26 @@ function SourceForm ({choice}) {
 		if (kind === "url") use(() => chooseAddress(url, images, {login}));
 	}}>
 		<div className="btn-group mb" role="group" aria-label={t("source.kind")}>
-			{["url", "zip"].map(k => <button key={k} type="button" className={`btn${kind === k ? " active" : ""}`} aria-pressed={kind === k} disabled={busy} onClick={() => {
+			{["url", "zip"].map(k => <button key={k} type="button" className={`btn${kind === k ? " active" : ""}`} aria-pressed={kind === k}
+				disabled={busy} onClick={() => {
 				setKind(k);
 				setError(null);
 			}}>{t(`source.kind.${k}`)}</button>)}
 		</div>
 		{error ? <div className="alert alert-danger" role="alert">{error}</div> : null}
 		{kind === "url" ? <div className="field"><label htmlFor="source-url">{t("source.url")}</label>
-			<input id="source-url" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} required placeholder="https://" value={url} onChange={e => typeUrl(e.target.value)} />
+			<input id="source-url" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} required
+				placeholder="https://" value={url} onChange={e => typeUrl(e.target.value)} />
 			<span className="hint">{t("source.urlHint")}</span></div> : null}
 		{kind === "url" ? <><LoginFields value={login} onChange={setLogin} /><p className="small muted">{t("source.loginHint")}</p></> : null}
 		<div className="field"><label htmlFor="source-images">{t("source.images")}</label>
-			<input id="source-images" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="https://" value={images} onChange={e => setImages(e.target.value)} />
+			<input id="source-images" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="https://"
+				value={images} onChange={e => setImages(e.target.value)} />
 			<span className="hint">{t(`source.imagesHint.${kind}`)}</span></div>
 		{kind === "url" ? <button className="btn btn-primary" disabled={busy}>{t("source.use")}</button> : <>
 			<p className="small muted">{t("source.zipHint")}</p>
-			<FileButton label={t("source.zip")} accept=".zip,application/zip" primary disabled={busy} onFiles={([file]) => use(() => chooseZip(file, images))} />
+			<FileButton label={t("source.zip")} accept=".zip,application/zip" primary disabled={busy}
+				onFiles={([file]) => use(() => chooseZip(file, images))} />
 		</>}
 		<p className="small muted mt" role="status">{busy ? t("source.checking") : t("data.legal")}</p>
 	</form>;
@@ -175,11 +197,16 @@ function BrewFiles ({list, busy, onDelete}) {
 	return <div className="own-brews mb">
 		<BrewSearch selection={selection} />
 		<BrewBar selection={selection} busy={busy}>
-			<button type="button" className="btn btn-sm btn-danger" disabled={busy || !selected.length} onClick={() => onDelete(selected)}><Icon name="trash" size={14} /> {t("common.delete")}</button>
+			<button type="button" className="btn btn-sm btn-danger" disabled={busy || !selected.length} onClick={() => onDelete(selected)}>
+				<Icon name="trash" size={14} /> {t("common.delete")}
+			</button>
 		</BrewBar>
 		{shown.length ? <ul className="own-brews__list">{shown.map(b => <li key={b.id} className={has(b) ? "selected" : undefined}>
-			<label className="brew-check"><input type="checkbox" checked={has(b)} disabled={busy} onChange={e => pick([b.id], e.target.checked)} /><span>{b.name}</span></label>
-			<IconButton icon="trash" variant="danger" label={t("common.delete")} aria-label={t("source.brewDelete", {name: b.name})} disabled={busy} onClick={() => onDelete([b])} />
+			<label className="brew-check">
+				<input type="checkbox" checked={has(b)} disabled={busy} onChange={e => pick([b.id], e.target.checked)} /><span>{b.name}</span>
+			</label>
+			<IconButton icon="trash" variant="danger" label={t("common.delete")} aria-label={t("source.brewDelete", {name: b.name})} disabled={busy}
+				onClick={() => onDelete([b])} />
 		</li>)}</ul> : <p className="muted">{t("brew.noMatch")}</p>}
 	</div>;
 }
@@ -233,6 +260,15 @@ function Homebrew () {
 		await load();
 		if (!more) setAdded(true);
 	};
+	const deleteAsked = () => {
+		setBusy(true);
+		deleteBrews(asked.map(b => b.id)).then(startAgain, e => {
+			toast(e.message, "error");
+			setAsked(null);
+			setBusy(false);
+			load();
+		});
+	};
 	return <div className="panel" data-testid="homebrew">
 		<div className="panel__head"><h2 className="panel__title">{t("source.brewTitle")}</h2></div>
 		<div className="panel__body">
@@ -244,29 +280,30 @@ function Homebrew () {
 				addFrom();
 			}}>
 				<div className="field"><label htmlFor="brew-address">{t("source.brewAddress")}</label>
-					<input id="brew-address" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} required placeholder="https://" value={address} onChange={e => setAddress(e.target.value)} />
+					<input id="brew-address" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} required
+						placeholder="https://" value={address} onChange={e => setAddress(e.target.value)} />
 					<span className="hint">{t("source.brewAddressHint")}</span></div>
 				{error ? <div className="alert alert-danger" role="alert">{error}</div> : null}
 				<button className="btn" disabled={busy || !list}>{t("source.brewOpen")}</button>
 			</form>
-			{added ? <div className="alert alert-info mt" role="status">{t("source.brewAdded")} <button type="button" className="btn btn-sm btn-primary" onClick={startAgain}>{t("source.brewApply")}</button></div> : null}
-			{repo ? <div className="mt"><HomebrewBrowser key={repo} repo={repo} installedSources={installed} headers={headers} upload={addFromList} finish={() => setAdded(fresh.current > 0)} bulk texts={{
-				intro: t("source.brewRepoIntro", {address: repo}),
-				installed: t("source.brewInstalled"),
-				error: message => t("source.brewRepoError", {message}),
-				confirm: n => t("source.brewPartners", {n}),
-				stopped: n => t("source.brewPartnersStopped", {n}),
-			}} /></div> : null}
+			{added ? <div className="alert alert-info mt" role="status">
+				{t("source.brewAdded")} <button type="button" className="btn btn-sm btn-primary" onClick={startAgain}>{t("source.brewApply")}</button>
+			</div> : null}
+			{repo ? <div className="mt">
+				<HomebrewBrowser key={repo} repo={repo} installedSources={installed} headers={headers} upload={addFromList}
+					finish={() => setAdded(fresh.current > 0)} bulk texts={{
+						intro: t("source.brewRepoIntro", {address: repo}),
+						installed: t("source.brewInstalled"),
+						error: message => t("source.brewRepoError", {message}),
+						confirm: n => t("source.brewPartners", {n}),
+						stopped: n => t("source.brewPartnersStopped", {n}),
+					}} />
+			</div> : null}
 		</div>
-		{asked ? <DeleteBrews files={asked} idsOf={b => b.sources.join(", ")} text={t("source.brewDeleteConfirm")} onNo={() => setAsked(null)} onYes={() => {
-			setBusy(true);
-			deleteBrews(asked.map(b => b.id)).then(startAgain, e => {
-				toast(e.message, "error");
-				setAsked(null);
-				setBusy(false);
-				load();
-			});
-		}} /> : null}
+		{asked
+			? <DeleteBrews files={asked} idsOf={b => b.sources.join(", ")} text={t("source.brewDeleteConfirm")} onNo={() => setAsked(null)}
+				onYes={deleteAsked} />
+			: null}
 	</div>;
 }
 
@@ -276,7 +313,8 @@ export function GameDataPage () {
 	const {toast} = useApp();
 	const choice = currentChoice();
 	const [count, setCount] = useState(null);
-	const load = useCallback(() => Promise.all([get("/api/characters"), countOfDm()]).then(([r, ofDm]) => setCount({characters: r.characters.length, ofDm}), e => toast(e.message, "error")), [toast]);
+	const load = useCallback(() => Promise.all([get("/api/characters"), countOfDm()])
+		.then(([r, ofDm]) => setCount({characters: r.characters.length, ofDm}), e => toast(e.message, "error")), [toast]);
 	useEffect(() => {
 		load();
 	}, [load]);
@@ -284,7 +322,10 @@ export function GameDataPage () {
 		{choice ? null : <>
 			<h2 className="section-title">{t("source.welcome")}</h2>
 			<p>{t("source.intro")}</p>
-			{route.name === "join" ? <><div className="alert alert-info">{t("source.invite")}</div><DataOfDm invite={route.params.invite} /></> : <div className="panel" data-testid="demo">
+			{route.name === "join" ? <>
+				<div className="alert alert-info">{t("source.invite")}</div>
+				<DataOfDm invite={route.params.invite} />
+			</> : <div className="panel" data-testid="demo">
 				<div className="panel__head"><h2 className="panel__title">{t("demo.title")}</h2></div>
 				<div className="panel__body"><p>{t("demo.intro")}</p><a className="btn btn-primary" href={DEMO_ADDRESS}>{t("demo.start")}</a></div>
 			</div>}

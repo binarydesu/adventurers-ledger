@@ -106,7 +106,9 @@ export function moveHandle (state, group, steps, side, position) {
 	const [low, high] = handlesOf(steps, state[group]);
 	const at = side === "from" ? Math.min(Math.max(position, 0), high) : Math.max(Math.min(position, steps.length - 1), low);
 	const {from, to} = sides(state[group] || {});
-	return {...state, [group]: Object.fromEntries(Object.entries({from, to, [side]: at === (side === "from" ? 0 : steps.length - 1) ? null : steps[at]}).filter(([, v]) => Number.isFinite(v)))};
+	const atEnd = at === (side === "from" ? 0 : steps.length - 1);
+	const range = {from, to, [side]: atEnd ? null : steps[at]};
+	return {...state, [group]: Object.fromEntries(Object.entries(range).filter(([, v]) => Number.isFinite(v)))};
 }
 
 /** The handle that a touch of the track moves: the nearer one, or null while both stand where the touch is. */
@@ -125,7 +127,9 @@ const valuesOf = (rows, id) => [...new Set(rows.flatMap(r => [r.values?.[id]].fl
  */
 export function choiceGroup (rows, id, label, {order = [], names, ...more} = {}) {
 	const rank = v => (order.includes(v) ? order.indexOf(v) : order.length);
-	const options = valuesOf(rows, id).map(String).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, "en", {numeric: true})).map(v => ({value: v, label: names?.get(v) ?? v}));
+	const options = valuesOf(rows, id).map(String)
+		.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, "en", {numeric: true}))
+		.map(v => ({value: v, label: names?.get(v) ?? v}));
 	const splits = options.length > 1 || (options.length === 1 && rows.some(r => ![r.values?.[id]].flat().some(v => String(v) === options[0].value)));
 	return splits ? [{id, label, options, ...more}] : [];
 }
@@ -161,7 +165,9 @@ export function quickGroups (options, groupOf) {
 
 /** True when two filter states pick the same values. Groups without a picked value do not count. */
 export function sameFilterState (a, b) {
-	const flat = state => Object.entries(state || {}).flatMap(([group, picked]) => Object.entries(picked || {}).map(([value, s]) => `${group}\n${value}\n${s}`)).sort().join("\n\n");
+	const flat = state => Object.entries(state || {})
+		.flatMap(([group, picked]) => Object.entries(picked || {}).map(([value, s]) => `${group}\n${value}\n${s}`))
+		.sort().join("\n\n");
 	return flat(a) === flat(b);
 }
 

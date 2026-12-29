@@ -28,8 +28,17 @@ export function AccountPage () {
 			}
 		}}>
 			<h3>{t("auth.changePassword")}</h3>
-			<div className="field"><label htmlFor="ac-cur">{t("auth.passwordCurrent")}</label><input id="ac-cur" type="password" autoComplete="current-password" value={f.current} onChange={e => setF({...f, current: e.target.value})} required /></div>
-			<div className="field"><label htmlFor="ac-new">{t("auth.passwordNew")}</label><input id="ac-new" type="password" autoComplete="new-password" value={f.next} onChange={e => setF({...f, next: e.target.value})} required minLength={10} maxLength={200} /><span className="hint">{t("auth.passwordHint")}</span></div>
+			<div className="field">
+				<label htmlFor="ac-cur">{t("auth.passwordCurrent")}</label>
+				<input id="ac-cur" type="password" autoComplete="current-password" value={f.current}
+					onChange={e => setF({...f, current: e.target.value})} required />
+			</div>
+			<div className="field">
+				<label htmlFor="ac-new">{t("auth.passwordNew")}</label>
+				<input id="ac-new" type="password" autoComplete="new-password" value={f.next} onChange={e => setF({...f, next: e.target.value})} required
+					minLength={10} maxLength={200} />
+				<span className="hint">{t("auth.passwordHint")}</span>
+			</div>
 			<button className="btn btn-primary">{t("common.save")}</button>
 		</form>
 	</div>;

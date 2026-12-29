@@ -13,7 +13,9 @@ import {useT} from "../i18n/index.js";
 import {useApp} from "./app.jsx";
 
 /** The initiative bonus of a member of a party. With proficiency dice, it is a text such as "+3+1d4". */
-export const memberInitiative = (party, member) => (party.variants?.proficiency === "dice" && member?.summary?.initiativeDice) || member?.summary?.initiative || 0;
+export function memberInitiative (party, member) {
+	return (party.variants?.proficiency === "dice" && member?.summary?.initiativeDice) || member?.summary?.initiative || 0;
+}
 
 /**
  * What the player needs to know about the next level: the rule of the party (null when the player is free), the
@@ -22,7 +24,8 @@ export const memberInitiative = (party, member) => (party.variants?.proficiency 
 function levelingOf (id, char, party, idx) {
 	const rule = party && party.role !== "dm" ? party.leveling || null : null;
 	const steps = party?.leveling?.steps || idx?.levelXp?.[char?.ruleset] || null;
-	const now = {leveling: rule, granted: party?.members.find(m => m.characterId === id)?.granted ?? null, level: char?.levels?.length || 0, xp: char?.state?.xp ?? null};
+	const granted = party?.members.find(m => m.characterId === id)?.granted ?? null;
+	const now = {leveling: rule, granted, level: char?.levels?.length || 0, xp: char?.state?.xp ?? null};
 	const byXp = party?.leveling?.mode === "xp";
 	return {rule, steps, byXp, level: now.level, xp: now.xp, max: mayReach(now), ready: levelIsReady({...now, steps}), ownXp: !(byXp && rule)};
 }
@@ -48,7 +51,8 @@ async function changeStored (id, party, idx, change) {
 	const {character: {data, version}} = await get(path);
 	const next = change(data);
 	const changes = diffFields(data, next).map(c => ({...c, age: 0}));
-	await patch(path, {sender: makeSender(), version, changes, summary: computeSummary(evaluate(next, idx, {sourcePolicy: effectivePolicy(next, party)}), next)});
+	const summary = computeSummary(evaluate(next, idx, {sourcePolicy: effectivePolicy(next, party)}), next);
+	await patch(path, {sender: makeSender(), version, changes, summary});
 	return next;
 }
 
@@ -229,5 +233,12 @@ export function useCharacter (id) {
 	const clearConflicts = useCallback(() => setConflicts([]), []);
 	/** Values that got lost at the table of another browser (static edition). */
 	const addConflicts = useCallback(list => setConflicts(now => [...now, ...list].slice(-20)), []);
-	return {doc, addConflicts, char: data || null, party, partyKnown, reloadParty, leveling: levelingOf(id, data, party, idx), result, error, reload: load, saving, unsaved, conflicts, clearConflicts, update, discard, changedTo, policy, readOnly: doc ? doc.access !== "owner" : true, canShop: Boolean(doc?.shop), canAddItems: doc ? doc.addItems !== false : true, canEditState: doc ? ["owner", "dm"].includes(doc.access) : false};
+	return {
+		doc, addConflicts, char: data || null, party, partyKnown, reloadParty, leveling: levelingOf(id, data, party, idx), result, error, reload: load,
+		saving, unsaved, conflicts, clearConflicts, update, discard, changedTo, policy,
+		readOnly: doc ? doc.access !== "owner" : true,
+		canShop: Boolean(doc?.shop),
+		canAddItems: doc ? doc.addItems !== false : true,
+		canEditState: doc ? ["owner", "dm"].includes(doc.access) : false,
+	};
 }

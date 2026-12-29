@@ -87,7 +87,8 @@ export class StateCopy {
 			const here = new Map((await this.request("/api/local/backup")).characters.map(c => [c.id, c.data.portrait]));
 			characters = characters.map(c => ({...c, data: {...c.data, portrait: here.get(c.id) || null}}));
 		}
-		const result = await this.request("/api/local/restore", {method: "POST", body: {app: "adventurers-ledger", kind: "backup", ...this.offered.lists, characters}});
+		const body = {app: "adventurers-ledger", kind: "backup", ...this.offered.lists, characters};
+		const result = await this.request("/api/local/restore", {method: "POST", body});
 		await this.drop();
 		return result;
 	}

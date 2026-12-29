@@ -45,15 +45,25 @@ export function HomebrewPage () {
 	};
 	const installedSources = useMemo(() => new Set((list || []).flatMap(b => b.sources.map(s => String(s.json).toLowerCase()))), [list]);
 	if (!list) return <PageWait error={error} retry={load} />;
+	const repoTexts = {
+		intro: t("brew.repoIntro"),
+		installed: t("brew.installed"),
+		error: message => t("brew.repoError", {message}),
+		confirm: n => t("brew.partners.confirm", {n}),
+		stopped: n => t("brew.partners.stopped", {n}),
+	};
 	return <div>
 		<h2 className="section-title">{t("brew.title")}</h2>
 		<DataBuilding />
 		<p className="small">{t("brew.intro")}</p>
 		{canUpload ? <div className="tabs" role="tablist">
-			<button type="button" role="tab" aria-selected={tab === "installed"} onClick={() => setTab("installed")}>{t("brew.tab.installed", {n: list.length})}</button>
+			<button type="button" role="tab" aria-selected={tab === "installed"} onClick={() => setTab("installed")}>
+				{t("brew.tab.installed", {n: list.length})}
+			</button>
 			<button type="button" role="tab" aria-selected={tab === "browse"} onClick={() => setTab("browse")}>{t("brew.tab.browse")}</button>
 		</div> : null}
-		{tab === "browse" && canUpload ? <HomebrewBrowser repo={HOMEBREW_REPO} texts={{intro: t("brew.repoIntro"), installed: t("brew.installed"), error: message => t("brew.repoError", {message}), confirm: n => t("brew.partners.confirm", {n}), stopped: n => t("brew.partners.stopped", {n})}} installedSources={installedSources} upload={store} finish={() => takeNewData()} bulk={isAdmin} /> : <>
+		{tab === "browse" && canUpload ? <HomebrewBrowser repo={HOMEBREW_REPO} texts={repoTexts} installedSources={installedSources} upload={store}
+			finish={() => takeNewData()} bulk={isAdmin} /> : <>
 		{!canUpload ? <p className="alert alert-info">{t("brew.adminsOnly")}</p> : <><div className="row mb">
 			<label className="btn btn-primary">{t("brew.upload")}<input type="file" accept="application/json,.json" className="hidden" onChange={async e => {
 				const f = e.target.files?.[0];

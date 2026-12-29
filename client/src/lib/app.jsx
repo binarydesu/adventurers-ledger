@@ -133,11 +133,16 @@ export function AppProvider ({children}) {
 		try {
 			let entry;
 			if (target?.partyId) {
-				const res = await post(`/api/parties/${target.partyId}/rolls`, {expression, label, kind, mode, characterId: target.characterId || undefined, secret: secret || secretIn.includes(target.partyId), lines});
+				const res = await post(`/api/parties/${target.partyId}/rolls`, {
+					expression, label, kind, mode, characterId: target.characterId || undefined, secret: secret || secretIn.includes(target.partyId), lines,
+				});
 				entry = {...res.roll, partyId: target.partyId};
 			} else {
 				const result = rollDice(expression, {mode});
-				entry = {id: `local-${Date.now()}-${Math.random()}`, at: new Date().toISOString(), label, text: lineText(lines, result.total), kind, result, characterName: target?.characterName || null, local: true};
+				entry = {
+					id: `local-${Date.now()}-${Math.random()}`, at: new Date().toISOString(), label, text: lineText(lines, result.total), kind, result,
+					characterName: target?.characterName || null, local: true,
+				};
 			}
 			setDiceLog(log => [entry, ...log.filter(e => e.id !== entry.id)].slice(0, 100));
 			// On small screens the log would cover the page: show the result as a short message instead. A dialog covers the
@@ -145,7 +150,9 @@ export function AppProvider ({children}) {
 			const narrow = window.matchMedia?.("(max-width: 800px)").matches;
 			if (narrow || document.querySelector(".modal")) {
 				const total = entry.result?.total;
-				toast(`${label ? `${label}: ` : ""}${total ?? ""}${entry.result?.mode && entry.result.mode !== "normal" ? ` (${entry.result.mode})` : ""}${entry.secret ? ` (${t("dice.secretRoll")})` : ""}${entry.text ? ` · ${entry.text}` : ""}`, "info");
+				const modeText = entry.result?.mode && entry.result.mode !== "normal" ? ` (${entry.result.mode})` : "";
+				const hidden = entry.secret ? ` (${t("dice.secretRoll")})` : "";
+				toast(`${label ? `${label}: ` : ""}${total ?? ""}${modeText}${hidden}${entry.text ? ` · ${entry.text}` : ""}`, "info");
 			}
 			if (!narrow) setDiceOpen(now => now || "last");
 			return entry;
@@ -193,7 +200,8 @@ export function AppProvider ({children}) {
 		session, setSession, reloadSession, idx, loadData, takeNewData, building, dataError, setIdx,
 		toast, toasts, roll, pushRoll, showRoll, diceLog, setDiceLog, diceOpen, setDiceOpen, setRollTarget, rollParty, allSecret, setAllSecret,
 		popover, setPopover, night, setNight,
-	}), [session, reloadSession, idx, loadData, takeNewData, building, dataError, toast, toasts, roll, pushRoll, showRoll, diceLog, diceOpen, setRollTarget, rollParty, allSecret, setAllSecret, popover, night]);
+	}), [session, reloadSession, idx, loadData, takeNewData, building, dataError, toast, toasts, roll, pushRoll, showRoll, diceLog, diceOpen,
+		setRollTarget, rollParty, allSecret, setAllSecret, popover, night]);
 
 	return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

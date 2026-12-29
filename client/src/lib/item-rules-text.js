@@ -9,7 +9,10 @@ export function itemRulesText (rules, t) {
 	const out = [];
 	for (const field of BONUS_FIELDS) if (rules[field]) out.push(t(`itemRule.${field}`, {bonus: signed(rules[field])}));
 	for (const x of rules.extra || []) out.push(t("itemRule.extra", {dice: x.dice, type: x.type}));
-	for (const [ab, x] of Object.entries(rules.abilities || {})) out.push(x.set ? t("itemRule.abilitySet", {ability: t(`ability.${ab}`), score: x.set}) : t("itemRule.abilityAdd", {ability: t(`ability.${ab}`), bonus: signed(x.add)}));
+	for (const [ab, x] of Object.entries(rules.abilities || {})) {
+		const ability = t(`ability.${ab}`);
+		out.push(x.set ? t("itemRule.abilitySet", {ability, score: x.set}) : t("itemRule.abilityAdd", {ability, bonus: signed(x.add)}));
+	}
 	if (rules.resist) out.push(t("itemRule.resist", {types: rules.resist.map(displayName).join(", ")}));
 	if (rules.charges) {
 		const back = rules.recharge ? t(`itemRule.recharge.${rules.recharge}`) + (rules.regain ? ` (${rules.regain})` : "") : null;

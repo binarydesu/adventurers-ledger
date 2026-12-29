@@ -34,11 +34,20 @@ function NoteForm ({initial, onSave, onCancel, onDraft, submitLabel}) {
 		}
 	}}>
 		<div className="row">
-			<div className="field"><label htmlFor={`${id}-date`}>{t("journal.date")}</label><input id={`${id}-date`} type="text" maxLength={LIMITS.noteDate} value={draft.date} onChange={e => setDraft({...draft, date: e.target.value})} style={{width: 150}} /></div>
+			<div className="field">
+				<label htmlFor={`${id}-date`}>{t("journal.date")}</label>
+				<input id={`${id}-date`} type="text" maxLength={LIMITS.noteDate} value={draft.date} onChange={e => setDraft({...draft, date: e.target.value})}
+					style={{width: 150}} />
+			</div>
 			<div className="field grow"><label htmlFor={`${id}-title`}>{t("journal.entryTitle")}</label><input id={`${id}-title`} type="text" required maxLength={LIMITS.noteTitle} value={draft.title} onChange={e => setDraft({...draft, title: e.target.value.replace(/[\r\n]+/g, " ")})} /></div>
 		</div>
-		<div className="field"><label htmlFor={`${id}-text`}>{t("journal.text")}</label><textarea id={`${id}-text`} rows={8} maxLength={LIMITS.noteText} value={draft.text} onChange={e => setDraft({...draft, text: e.target.value})} /></div>
-		<label className="row"><input type="checkbox" checked={draft.visible} onChange={e => setDraft({...draft, visible: e.target.checked})} /> {t("pnotes.visible")}</label>
+		<div className="field">
+			<label htmlFor={`${id}-text`}>{t("journal.text")}</label>
+			<textarea id={`${id}-text`} rows={8} maxLength={LIMITS.noteText} value={draft.text} onChange={e => setDraft({...draft, text: e.target.value})} />
+		</div>
+		<label className="row">
+			<input type="checkbox" checked={draft.visible} onChange={e => setDraft({...draft, visible: e.target.checked})} /> {t("pnotes.visible")}
+		</label>
 		<div className="row mt">
 			<button className="btn btn-primary btn-sm" disabled={busy || !draft.title.trim()}>{submitLabel}</button>
 			{onCancel ? <button type="button" className="btn btn-sm" onClick={onCancel}>{t("common.cancel")}</button> : null}
@@ -53,7 +62,11 @@ function NoteCard ({note, isDm, onSave, onDelete}) {
 		<div className="panel__head">
 			<h3 className="panel__title grow">{note.title}</h3>
 			{note.date ? <span className="small muted">{note.date}</span> : null}
-			{isDm ? <span className={`pill${note.visible ? " pill--ok" : " pill--warn"}`}>{note.visible ? t("pnotes.badgeVisible") : t("pnotes.badgeHidden")}</span> : null}
+			{isDm
+				? <span className={`pill${note.visible ? " pill--ok" : " pill--warn"}`}>
+					{note.visible ? t("pnotes.badgeVisible") : t("pnotes.badgeHidden")}
+				</span>
+				: null}
 		</div>
 		{editing ? <NoteForm initial={note} submitLabel={t("common.save")} onCancel={() => setEditing(false)} onSave={async fields => {
 			if (await onSave(note.id, fields)) setEditing(false);
@@ -61,7 +74,9 @@ function NoteCard ({note, isDm, onSave, onDelete}) {
 			<div className="note-text">{note.text}</div>
 			{isDm ? <div className="row mt">
 				<button className="btn btn-xs" onClick={() => setEditing(true)}>{t("common.edit")}</button>
-				<button className="btn btn-xs" onClick={() => onSave(note.id, {date: note.date, title: note.title, text: note.text, visible: !note.visible})}>{note.visible ? t("pnotes.hide") : t("pnotes.show")}</button>
+				<button className="btn btn-xs" onClick={() => onSave(note.id, {date: note.date, title: note.title, text: note.text, visible: !note.visible})}>
+					{note.visible ? t("pnotes.hide") : t("pnotes.show")}
+				</button>
 				<button className="btn btn-xs btn-danger" onClick={() => onDelete(note)}>{t("common.delete")}</button>
 			</div> : null}
 		</div>}
@@ -116,14 +131,17 @@ export function PartyNotes ({party, clocks}) {
 		<p className="small muted">{isDm ? t("pnotes.introDm") : t("pnotes.introPlayer")}</p>
 		{isDm ? <details className="panel mb" open={Boolean(started)}>
 			<summary className="panel__head"><span className="panel__title">{t("pnotes.new")}</span></summary>
-			<NoteForm key={formKey} initial={{id: "", date: todayText(), title: "", text: "", visible: false, ...started}} submitLabel={t("pnotes.create")} onDraft={note => keepNote(id, note)} onSave={async fields => {
+			<NoteForm key={formKey} initial={{id: "", date: todayText(), title: "", text: "", visible: false, ...started}} submitLabel={t("pnotes.create")}
+				onDraft={note => keepNote(id, note)} onSave={async fields => {
 				if (!await save(null, fields)) return;
 				dropNote(id);
 				setStarted(null);
 				setFormKey(k => k + 1);
 			}} />
 		</details> : null}
-		{notes.length ? notes.slice().sort(newest).map(n => <NoteCard key={n.id} note={n} isDm={isDm} onSave={save} onDelete={setConfirm} />) : <p className="muted">{isDm ? t("pnotes.empty") : t("pnotes.emptyPlayer")}</p>}
+		{notes.length
+			? notes.slice().sort(newest).map(n => <NoteCard key={n.id} note={n} isDm={isDm} onSave={save} onDelete={setConfirm} />)
+			: <p className="muted">{isDm ? t("pnotes.empty") : t("pnotes.emptyPlayer")}</p>}
 		{confirm ? <Confirm message={t("common.confirmDelete", {name: confirm.title})} onNo={() => setConfirm(null)} onYes={async () => {
 			const n = confirm;
 			setConfirm(null);

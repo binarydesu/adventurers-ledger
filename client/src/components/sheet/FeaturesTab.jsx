@@ -1,0 +1,66 @@
+// The features of the sheet, grouped by where they come from, with a search.
+import {useMemo, useRef, useState} from "react";
+import {useT} from "../../i18n/index.js";
+import {SourceBadge} from "../ui.jsx";
+import {Entries} from "../Entries.jsx";
+import {NotAppliedPanel} from "../sources/Findings.jsx";
+import {originGroup} from "./ActionRows.jsx";
+import {ModeList} from "./Modes.jsx";
+
+/** [[label of the origin, {features, modes}]] of all that fits the search. */
+function featureGroups (result, t, needle) {
+	const out = new Map();
+	const groupOf = origin => {
+		const label = originGroup(origin, t);
+		if (!out.has(label)) out.set(label, {features: [], modes: []});
+		return out.get(label);
+	};
+	const fits = f => !needle || f.name.toLowerCase().includes(needle);
+	for (const f of result.features) if (!f.hiddenInList && fits(f)) groupOf(f.origin).features.push(f);
+	for (const mode of result.sheet.modes || []) if (fits(mode)) groupOf(mode.origin).modes.push(mode);
+	return [...out.entries()];
+}
+
+/** Opens or closes every feature below `root`. */
+function setOpen (open, root) {
+	root?.querySelectorAll("details.feature").forEach(d => {
+		d.open = open;
+	});
+}
+
+/** `setState` is null for a viewer who cannot change the play state. */
+export function FeaturesTab ({result, setState}) {
+	const t = useT();
+	const wrap = useRef(null);
+	const [query, setQuery] = useState("");
+	const needle = query.trim().toLowerCase();
+	const groups = useMemo(() => featureGroups(result, t, needle), [result, t, needle]);
+	const categoryButton = (name, symbol, open, label) => <button type="button" className="plain-btn small" aria-label={`${name}: ${label}`}
+		onClick={e => setOpen(open, e.currentTarget.closest(".panel"))}>{symbol}</button>;
+	return <div ref={wrap}>
+		<div className="row small feature-tools" role="group" aria-label={t("sheet.features")}>
+			<input type="search" className="feature-tools__search" value={query} placeholder={t("sheet.featureSearch")} aria-label={t("sheet.featureSearch")}
+				onChange={e => setQuery(e.target.value)} />
+			<button type="button" className="btn btn-sm" onClick={() => setOpen(true, wrap.current)}>{"▾ "}{t("sheet.expandAll")}</button>
+			<button type="button" className="btn btn-sm" onClick={() => setOpen(false, wrap.current)}>{"▸ "}{t("sheet.collapseAll")}</button>
+		</div>
+		{needle && !groups.length ? <p className="muted" role="status">{t("sheet.featureSearchEmpty", {text: query.trim()})}</p> : null}
+		{groups.map(([label, {features, modes}]) => <div key={label} className="panel">
+			<div className="panel__head"><h3 className="panel__title">{label}</h3><span className="grow" />
+				{categoryButton(t("sheet.expandCategory"), "▾", true, label)}
+				{categoryButton(t("sheet.collapseCategory"), "▸", false, label)}</div>
+			<div className="panel__body">
+				<ModeList modes={modes} setState={setState} />
+				{features.map((f, i) => <details key={`${needle ? "found" : ""}${f.name}${i}`} className="feature" open={Boolean(needle)}>
+					<summary>
+						<span className="name">{f.name}</span>
+						{f.origin?.level ? <span className="small muted">{t("common.level")} {f.origin.level}</span> : null}
+						<SourceBadge source={f.source} />
+					</summary>
+					<div className="body"><Entries entries={f.entries} ctx={{label: f.name}} /></div>
+				</details>)}
+			</div>
+		</div>)}
+		{needle ? null : <NotAppliedPanel warnings={result.warnings} t={t} />}
+	</div>;
+}

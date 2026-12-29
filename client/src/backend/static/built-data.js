@@ -58,8 +58,10 @@ export async function unpack (part, row) {
 	const urls = Array.isArray(data?.imageUrls) && data.imageUrls.every(x => Array.isArray(x) && isText(x[0]) && isText(x[1]));
 	const {bundle, content, monsterIndex, monsterStats, monsterList, gameTables} = data || {};
 	const good = part === "bundle"
-		? isObject(bundle?.meta) && Array.isArray(bundle.sources) && LISTS.every(k => Array.isArray(bundle[k])) && Array.isArray(content?.problems)
-		: Array.isArray(monsterIndex) && Array.isArray(monsterStats) && monsterStats.every(m => isText(m?.k)) && isText(monsterList?.json) && isText(gameTables?.json);
+		? isObject(bundle?.meta) && Array.isArray(bundle.sources) && LISTS.every(k => Array.isArray(bundle[k]))
+			&& Array.isArray(content?.problems)
+		: Array.isArray(monsterIndex) && Array.isArray(monsterStats) && monsterStats.every(m => isText(m?.k))
+			&& isText(monsterList?.json) && isText(gameTables?.json);
 	if (!urls || !good) throw new Error("Not the finished data");
 	return part === "bundle" ? data : {...data, monsterStats: new Map(monsterStats.map(m => [m.k, m]))};
 }
@@ -162,7 +164,9 @@ export class BuiltData {
 		} catch {
 			return void await this.#save([{...row, next: this.now() + TRY_AGAIN}]);
 		}
-		if (!built || sameBytes(built.packed.bytes, row.bytes)) return void await this.#save([{...row, marks: built?.marks || row.marks, next: this.now() + CHECK_EVERY}]);
+		if (!built || sameBytes(built.packed.bytes, row.bytes)) {
+			return void await this.#save([{...row, marks: built?.marks || row.marks, next: this.now() + CHECK_EVERY}]);
+		}
 		const next = await this.#newRow(part, built);
 		const rows = [next];
 		if (row !== bundle) next.bundle = bundle.id;

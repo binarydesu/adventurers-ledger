@@ -37,7 +37,8 @@ function build (part, {files, blocklist}, {fresh = false} = {}) {
 		const fail = (message, code) => {
 			end();
 			// Without an answer, the name of a file does not help.
-			reject(code === NO_ANSWER && !source.data.stored ? new ApiError(503, NO_ANSWER, t("source.noAnswer")) : new ApiError(503, "data_unavailable", message));
+			const silent = code === NO_ANSWER && !source.data.stored;
+			reject(silent ? new ApiError(503, NO_ANSWER, t("source.noAnswer")) : new ApiError(503, "data_unavailable", message));
 		};
 		const timer = files.length ? setTimeout(() => fail("The homebrew takes too long"), BREW_MS) : null;
 		const end = () => {
