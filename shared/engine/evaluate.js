@@ -17,33 +17,34 @@ import {rulesOfFeatures, rulesOfSubclass} from "./collect/curated-proficiencies.
 import {DecisionList} from "./collect/decision-list.js";
 import {FeatureList} from "./collect/feature-list.js";
 import {GrantedSpells} from "./collect/granted-spells.js";
+import {Grants} from "./collect/grants.js";
+import {languageOptions} from "./collect/language-options.js";
+import {LastingValues} from "./collect/lasting-values.js";
 import {ModePicks} from "./collect/mode-picks.js";
 import {featureEffects, idleParts, namedFeatures} from "./collect/named-features.js";
 import {Notes} from "./collect/notes.js";
+import {Proficiencies} from "./collect/proficiencies.js";
+import {skillOption} from "./collect/proficiency-options.js";
 import {rulesOf} from "./collect/rules.js";
 import {findSpell} from "./collect/spell-search.js";
 import {pickExpertise} from "./expertise.js";
 import {boundByState, collectOptionBlocks, collectRefs, strongerState} from "./feature-refs.js";
-import {gainKey, givesGain} from "./gains.js";
 import {averageHp} from "./hit-points.js";
-import {isWeapon, itemActive, itemLabel, meleeOnlyMastery, resolveItem, toolOptionItems} from "./items.js";
-import {baseScore, MAX_SCORE, MIN_SCORE, openAbilities, pointBudget, pointsSpent, scoresFit} from "./more-abilities.js";
+import {itemActive, itemLabel, meleeOnlyMastery, resolveItem} from "./items.js";
+import {baseScore, MAX_SCORE, MIN_SCORE, openAbilities, pointBudget, pointsSpent, scoresFit, withFreeAbilities} from "./more-abilities.js";
 import {meetsRequirement, multiclassRequirement} from "./multiclass.js";
 import {clampInt, dataNumber, sum} from "./numbers.js";
 import {optionTimes, pickId, pickName} from "./option-picks.js";
 import {comesFromOption, fromExtra, originLevel} from "./origins.js";
 import {ownDefenses} from "./own-defenses.js";
 import {featLevel, isEpicBoon, prereqMetBySheet} from "./prerequisites.js";
-import {describeProfObject} from "./proficiency-words.js";
 import {activeEffects, conditionRules, effectValues} from "./roll-mods.js";
 import {buildSheet} from "./sheet/sheet.js";
-import {fitsRuleset} from "./sources.js";
 import {settleVariant, speciesTraits, speciesVariants, traitOptions, variantOfOptions, withoutVariantOptions} from "./species.js";
 import {activeSpellEffects} from "./spell-effects.js";
 import {itemSpellNumbers, parseAttachedSpells} from "./spell-list.js";
 import {abilityMaximum, fixedValues, textGrants} from "./text-grants.js";
 import {pickMasteries} from "./weapon-mastery.js";
-import {fitsWeaponFilter, readWeaponFilter} from "./weapon-proficiency.js";
 
 const lc = s => String(s ?? "").toLowerCase();
 
@@ -90,7 +91,6 @@ const MAX_FEATS = 20;
 const EXTRA_LIMIT = 40;
 /** How many times the engine reads the Pools that late feats open. */
 const LATE_ROUNDS = 20;
-const SPEED_KINDS = new Set(["walk", "burrow", "climb", "fly", "swim"]);
 const FOR_A_TIME = /\b(while|until|as a reaction|bonus action|for (the next )?(\d+|one|a) (minute|hour|round|turn)s?)\b/i;
 
 export class Evaluation {
@@ -110,22 +110,14 @@ export class Evaluation {
 		this.spells = new GrantedSpells(this);
 		this.features = new FeatureList(this);
 		this.modes = new ModePicks(this);
-		this.prof = {skills: new Map(), saves: new Set(), armor: new Set(), weapons: new Set(), weaponNames: new Set(), weaponFilters: [], tools: new Set(), languages: new Set()};
-		this.gained = new Map(); // "language:elvish" -> [{id, origin}], see gain
-		this.resist = new Set();
-		this.immune = new Set();
-		this.conditionImmune = new Set();
-		this.senses = new Map();
-		this.speed = {walk: 30};
+		this.values = new LastingValues(this);
+		this.proficiencies = new Proficiencies(this);
+		this.grants = new Grants(this);
 		this.size = null;
 		this.subclassByClass = new Map();
-		this.textEffects = []; // {name, rules?, armorClass?, unarmed?, classKey?} that a feature has only in its text
-		this.textSpeeds = []; // {mode, feet} from the text of class features. `feet` null: equal to the walking speed.
-		this.valuesRead = new Set(); // the class features whose text has given its values
 		this.optPools = []; // {id, label, types, limit, origin}
 		this.optPoolsRead = 0; // how many of them processOptionalFeatures has read
 		this.optionPicks = new Map(); // key of an optional feature -> how often the character has it
-		this.expertiseGrants = []; // {count, from?, origin}
 		// Weapon Mastery: the kinds of each class, by class key, and those that a feat adds. They add up.
 		this.classMasteries = new Map();
 		this.featMasteries = 0;
@@ -150,32 +142,9 @@ export class Evaluation {
 		const feature = this.features.add(ent, origin, extra);
 		const id = `${idPrefix}:gain:${slug(ent.name)}`;
 		this.applyAbility(ent.ability, id, origin);
-		this.applyGrants(this.withLastingDefenses(ent), id, origin);
-		if (!bound) this.applyFixedValues(ent, extra.classKey);
+		this.grants.add(this.withLastingDefenses(ent), id, origin);
+		if (!bound) this.values.addFromText(ent, extra.classKey);
 		return feature;
-	}
-
-	/** Resistances, immunities, senses and speeds that stand only in the text of a class feature. A field of the data counts first. */
-	applyFixedValues (ent, ck) {
-		if (this.valuesRead.has(ent)) return;
-		this.valuesRead.add(ent);
-		// With a pick, the text of a Mode counts without its other options.
-		const {mode, parts} = this.modes.of(ent, ck) || {};
-		if (mode?.value) {
-			const block = parts.blocks.get(mode.value);
-			if (block) this.applyFixedValues(block, ck);
-			ent = parts.common;
-		}
-		const {senses, speeds, walk, ...defenses} = fixedValues(ent);
-		for (const field of ["resist", "immune", "conditionImmune"]) if (!ent[field]?.length) for (const type of defenses[field]) this[field].add(type);
-		for (const {sense, feet, more, ofSpecies} of ent.senses?.length || ent.bonusSenses?.length ? [] : senses) {
-			if (ent[sense]) continue;
-			const has = this.senses.get(sense) || 0;
-			const wider = more && has && (!ofSpecies || this.speciesSenses.has(sense));
-			this.senses.set(sense, wider ? has + more : Math.max(has, feet));
-		}
-		this.textSpeeds.push(...speeds);
-		if (walk) this.textEffects.push({name: ent.name, rules: [{speed: walk}], classKey: ck});
 	}
 
 	/**
@@ -232,9 +201,9 @@ export class Evaluation {
 		this.spells.add(ent.additionalSpells, idPrefix, origin, {entries: of.entries});
 		if (grants.listSpell && !of.additionalSpells) this.spells.addFromClassList(grants.listSpell, entKey(of.name, of.source), idPrefix, origin);
 		if (!own) this.applyAbility(of.ability, idPrefix, origin);
-		this.applyGrants(ent, idPrefix, origin);
-		for (const mode of grants.speeds || []) if (typeof this.speed[mode] !== "number") this.speed[mode] = "walk";
-		if (grants.rules || grants.armorClass || grants.unarmed) this.textEffects.push({name: of.name, rules: grants.rules || [], armorClass: grants.armorClass || null, unarmed: grants.unarmed || null});
+		this.grants.add(ent, idPrefix, origin);
+		for (const kind of grants.speeds || []) this.values.addSpeedLikeWalking(kind);
+		if (grants.rules || grants.armorClass || grants.unarmed) this.values.textEffects.push({name: of.name, rules: grants.rules || [], armorClass: grants.armorClass || null, unarmed: grants.unarmed || null});
 		if (!own) this.openFromOption(of, pickId(entKey(of.name, of.source), pick), idPrefix, origin);
 	}
 
@@ -246,38 +215,6 @@ export class Evaluation {
 		if (sentences.some(s => /\b(resist|immun)/i.test(s) && /\byou\b/i.test(s) && !FOR_A_TIME.test(s))) return ent;
 		for (const f of given) this.notes.addData(ent.name, "time", f);
 		return {...ent, resist: null, immune: null, conditionImmune: null};
-	}
-
-	/**
-	 * Apply what an entry gives: proficiencies, expertise, resistances and senses. The same fields stand on species,
-	 * backgrounds, feats, optional features and class features.
-	 */
-	applyGrants (ent, idPrefix, origin, {saves = true} = {}) {
-		this.applyProficiencies("skill", ent.skillProficiencies, idPrefix, origin);
-		this.applyProficiencies("language", ent.languageProficiencies, idPrefix, origin);
-		this.applyProficiencies("tool", ent.toolProficiencies, idPrefix, origin);
-		this.applyProficiencies("weapon", ent.weaponProficiencies, idPrefix, origin);
-		this.applyProficiencies("armor", ent.armorProficiencies, idPrefix, origin);
-		if (saves) this.applyProficiencies("save", ent.savingThrowProficiencies, idPrefix, origin);
-		this.applySkillToolLanguage(ent.skillToolLanguageProficiencies, idPrefix, origin);
-		this.applyExpertise(ent.expertise, idPrefix, origin);
-		this.applyResistances(ent.resist, idPrefix, origin);
-		this.applyResistances(ent.immune, `${idPrefix}:imm`, origin, this.immune);
-		this.applyResistances(ent.conditionImmune, `${idPrefix}:cimm`, origin, this.conditionImmune);
-		this.applySenses(ent);
-	}
-
-	/** Expertise: a named skill, or a number of skills that the player chooses among the proficient ones. */
-	applyExpertise (arr, idPrefix, origin) {
-		if (!Array.isArray(arr) || !arr.length) return;
-		let obj = arr[0];
-		if (arr.length > 1) {
-			const i = this.decisions.choose({id: `${idPrefix}:expertise:alt`, type: "alt", labelKey: "choice.expertise.alt", origin, options: arr.map((a, ix) => ({value: ix, label: describeProfObject(a) || "\u2014"}))});
-			if (i == null) return;
-			obj = arr[i];
-		}
-		if (obj.anyProficientSkill) this.expertiseGrants.push({count: Number(obj.anyProficientSkill) || 1, origin});
-		for (const [k, v] of Object.entries(obj)) if (v === true && this.skills.find(k)) this.addSkill(k, 2);
 	}
 
 	/**
@@ -317,252 +254,6 @@ export class Evaluation {
 	// ---------------------------------------------------------------------------------------------
 	// Grant parsing (5etools proficiency / ability / spell structures)
 
-	skillOption (s) {
-		const was = this.skills.was(s);
-		return {value: s, label: displayName(s), labelKey: `skill.${s}`, ...(was.length ? {was} : {})};
-	}
-
-	skillOptions (from) {
-		const list = from ? [...new Set(from.flatMap(s => this.skills.all(s)))] : this.skills.list;
-		return list.map(s => this.skillOption(s));
-	}
-
-	/** The sources that a character belongs to: its class, species and background, and the skill list of the party. */
-	ownSources () {
-		const keys = [this.char.species?.key, this.char.background?.key, ...(this.char.levels || []).map(l => l?.class)];
-		return new Set([...keys.map(k => lc(String(k ?? "").split("|")[1] ?? "")), lc(this.variants.skills || "")].filter(Boolean));
-	}
-
-	/**
-	 * The languages of a free choice. `group` is the part of the page where a language stands: the tables of the rules
-	 * ("standard", and "exotic" in 2014 or "rare" in 2024), "other" without a table, and "homebrew". `ask` marks the
-	 * ones that the rules give only with the permission of the DM. A random choice leaves out the ones with `more`:
-	 * those with `ask`, and those of a homebrew world that the character has nothing from.
-	 */
-	languageOptions (kind) {
-		// Several books define the same language with different types (Sylvan is standard in GGR, rare in
-		// XPHB). The core book of the ruleset decides; otherwise the first definition counts.
-		const core = this.ruleset === "2024" ? "xphb" : "phb";
-		// Setting books (Forgotten Realms, Dragonlance, ...) add dozens of languages. Without an allow list,
-		// only the core books and homebrew count. A party that allows a book on purpose gets its languages.
-		const explicit = (this.opts.sourcePolicy || this.char.sourcePolicy)?.mode === "whitelist";
-		const chosen = new Set(Object.values(this.char.choices || {}).flat());
-		const own = this.ownSources();
-		const near = new Set();
-		const byName = new Map();
-		for (const l of this.idx.languages.values()) {
-			if (!fitsRuleset(l, this.ruleset)) continue;
-			if (!this.rules.allowsSource(l.source)) continue;
-			const group = this.idx.sourceById?.get(lc(l.source))?.group;
-			if (!explicit && !["core", "homebrew"].includes(group)) continue;
-			const name = lc(l.name);
-			// A core language without a type is the tongue of one kind of monster (Blink Dog, Otyugh). The language
-			// tables of the rules do not have it. A character that chose one before keeps it.
-			if (!l.type && group === "core" && !chosen.has(name) && !chosen.has(`language:${name}`)) continue;
-			if (explicit || group === "core" || own.has(lc(l.source))) near.add(name);
-			const prev = byName.get(name);
-			if (!prev || (lc(l.source) === core && lc(prev.source) !== core)) byName.set(name, l);
-		}
-		const groupOf = l => {
-			if (this.idx.sourceById?.get(lc(l.source))?.group === "homebrew") return "homebrew";
-			if (l.type === "standard") return "standard";
-			return ["exotic", "rare"].includes(l.type) ? (this.ruleset === "2024" ? "rare" : "exotic") : "other";
-		};
-		const out = [];
-		for (const [name, l] of byName) {
-			if (l.type === "secret" || name === "druidic" || name === "thieves' cant") continue;
-			const group = groupOf(l);
-			const special = ["exotic", "rare"].includes(l.type);
-			if (kind === "standard" && group === "other") continue;
-			if (kind === "exotic" && !special) continue;
-			const ask = group === "exotic" ? kind !== "exotic" : group === "rare" && kind === "standard";
-			const more = ask || !near.has(name) || (kind === "standard" && l.type !== "standard");
-			out.push({value: name, label: l.name || displayName(name), group, ...(ask ? {ask} : {}), ...(more ? {more} : {}), source: l.source});
-		}
-		return out.sort((a, b) => (a.value < b.value ? -1 : 1));
-	}
-
-	/**
-	 * Base weapons matching a 5etools filter such as "type=martial weapon;mundane weapon|miscellaneous=mundane".
-	 * `id` is the id of the Choice: a weapon that the player chose there before the app read the properties stays.
-	 */
-	weaponFilterOptions (filterStr, id) {
-		const filter = readWeaponFilter(filterStr);
-		const cats = filter.categories;
-		const stored = new Set([].concat(this.decisions.stored(id) ?? []));
-		const byName = new Map();
-		for (const w of this.idx.baseitems.values()) {
-			if (!isWeapon(w) || !w.weaponCategory) continue;
-			if (cats.length && !cats.includes(lc(w.weaponCategory))) continue;
-			if (!this.rules.allowsSource(w.source)) continue;
-			const ed = this.idx.sourceById.get(lc(w.source))?.edition;
-			if (this.ruleset === "2014" ? ed === "2024" : false) continue;
-			const name = lc(w.name);
-			if (!byName.has(name) || (this.ruleset === "2024" && ed === "2024")) byName.set(name, w);
-		}
-		return [...byName.keys()].filter(n => stored.has(n) || fitsWeaponFilter(byName.get(n), filter)).sort().map(n => ({value: n, label: byName.get(n)?.name || displayName(n)}));
-	}
-
-	toolOptionList (category) {
-		// Each tool carries a short text of what it does and the key of its item, so the builder can open the full entry.
-		return toolOptionItems(this.idx, this.ruleset, category).map(({name, item}) => {
-			const summary = summarizeEntries(item.entries, 320);
-			return {value: name, label: displayName(name), ...(summary ? {summary} : {}), itemKey: entKey(item.name, item.source)};
-		});
-	}
-
-	/** Note where a skill, a tool or a language comes from. `from`: {id, origin}, with the id of the Choice, if one gives it. */
-	gain (kind, name, from = {}) {
-		const key = `${kind}:${name}`;
-		if (!this.gained.has(key)) this.gained.set(key, []);
-		this.gained.get(key).push(from);
-	}
-
-	/**
-	 * Mark in each Choice of skills, tools and languages what the character has from somewhere else. `known` has the
-	 * options that would give nothing new. `twice` has those that are an answer already. Both: [{value, origin}]. A
-	 * Choice with too few other options has no marks, so the player can still answer it.
-	 */
-	markKnown () {
-		const place = new Map(this.decisions.choices.map((c, i) => [c.id, i]));
-		this.decisions.choices.forEach((c, i) => {
-			if (c.type !== "pick" || !givesGain(c)) return;
-			const elsewhere = new Map();
-			for (const {value} of c.options) {
-				const from = (this.gained.get(gainKey(c, value)) || []).filter(g => g.id !== c.id);
-				if (from.length) elsewhere.set(value, from);
-			}
-			const enough = c.options.length - elsewhere.size >= (c.count || 1);
-			const marks = [...elsewhere].filter(([value]) => enough || c.given?.includes(value));
-			const known = marks.filter(([value]) => !c.value.includes(value)).map(([value, from]) => ({value, origin: from[0].origin || null}));
-			// Of two Choices with the same answer, the later one is the one to change.
-			const twice = marks.filter(([value]) => c.value.includes(value)).flatMap(([value, from]) => {
-				const first = from.find(g => !g.id || place.get(g.id) < i);
-				return first ? [{value, origin: first.origin || null}] : [];
-			});
-			if (known.length) c.known = known;
-			if (twice.length) c.twice = twice;
-		});
-	}
-
-	addSkill (name, level = 1) {
-		const skill = this.skills.find(name);
-		if (!skill) return;
-		const cur = this.prof.skills.get(skill) || 0;
-		this.prof.skills.set(skill, Math.max(cur, level));
-	}
-
-	/**
-	 * Apply a 5etools proficiency array (alternatives) of one kind.
-	 * kind: skill | language | tool | weapon | armor | save
-	 */
-	applyProficiencies (kind, arr, idPrefix, origin) {
-		if (!Array.isArray(arr) || !arr.length) return;
-		let obj = arr[0];
-		if (arr.length > 1) {
-			const i = this.decisions.choose({id: `${idPrefix}:${kind}:alt`, type: "alt", labelKey: `choice.${kind}.alt`, origin, options: arr.map((a, ix) => ({value: ix, label: describeProfObject(a)}))});
-			if (i == null) return;
-			obj = arr[i];
-		}
-		if (!obj || typeof obj !== "object") return;
-		const grant = v => this.grantProficiency(kind, v, {origin});
-		// What the variant of the party adds for a new character: skills of its class, and skills in the place of others.
-		const ofClass = kind === "skill" && idPrefix.endsWith(":class");
-		const swaps = ofClass || (kind === "skill" && origin?.type === "background") ? this.skills.swaps : [];
-		const added = ofClass ? [...swaps, ...this.skills.ofClass(origin.name)] : swaps;
-		let n = 0;
-		const pick = (labelKey, count, options) => {
-			const id = `${idPrefix}:${kind}:${n++}`;
-			const val = this.decisions.choose({id, type: "pick", labelKey, params: {count}, count, options, origin});
-			(val || []).forEach(v => this.grantProficiency(kind, v, {id, origin}));
-		};
-		for (const [k, v] of Object.entries(obj)) {
-			if (k === "choose") {
-				const from = (v.from || []).map(x => lc(String(x).split("|")[0]));
-				const count = v.count || 1;
-				if (kind === "skill") pick("choice.skills", count, this.skillOptions(from.includes("anyskill") ? null : [...from, ...added]));
-				else if (kind === "weapon" && v.fromFilter) pick("choice.weapon", count, this.weaponFilterOptions(v.fromFilter, `${idPrefix}:${kind}:${n}`));
-				else pick(`choice.${kind}`, count, (kind === "save" ? this.withFree(from) : from).map(x => ({value: x, label: displayName(x)})));
-			} else if (k === "any" || k === "anySkill") {
-				const count = Number(v) || 1;
-				if (kind === "skill") pick("choice.skills", count, this.skillOptions());
-				else if (kind === "language") pick("choice.language", count, this.languageOptions());
-				else if (kind === "tool") pick("choice.tool", count, this.toolOptionList("any"));
-				else if (kind === "save") pick("choice.save", count, this.freeAbilities.map(a => ({value: a, label: a})));
-			} else if (k === "all" && kind === "weapon" && v?.fromFilter) {
-				const filter = readWeaponFilter(v.fromFilter);
-				// A filter without a known category or property fits every weapon, so it gives nothing.
-				const {categories, ranges, properties, without} = filter;
-				if (!categories.length && !ranges.length && (filter.types.length || !properties.length)) continue;
-				if (!ranges.length && !properties.length && !without.length) categories.forEach(grant); // the same as the categories by name
-				else this.prof.weaponFilters.push(filter);
-			} else if (k === "anyStandard") pick("choice.language", Number(v) || 1, this.languageOptions("standard"));
-			else if (k === "anyExotic" || k === "anyRare") pick("choice.language", Number(v) || 1, this.languageOptions("exotic"));
-			else if (k === "anyArtisansTool") pick("choice.tool", Number(v) || 1, this.toolOptionList("artisan"));
-			else if (k === "anyMusicalInstrument") pick("choice.tool", Number(v) || 1, this.toolOptionList("instrument"));
-			else if (k === "anyGamingSet") pick("choice.tool", Number(v) || 1, this.toolOptionList("gaming"));
-			else if (k === "anyTool") pick("choice.tool", Number(v) || 1, this.toolOptionList("any"));
-			else if (k === "other" || k === "anyLanguage") {
-				if (k === "anyLanguage") pick("choice.language", Number(v) || 1, this.languageOptions());
-			} else if ((v === true || typeof v === "number") && kind === "skill" && this.skills.all(k).length !== 1 && this.skills.replaces(k)) {
-				// The variant of the party has no such skill. The player chooses among the ones in its place, or any other one.
-				const instead = this.skills.all(k);
-				const id = `${idPrefix}:skill:instead:${slug(k)}`;
-				(this.decisions.choose({id, type: "pick", labelKey: "choice.skills", params: {count: 1}, count: 1, options: this.skillOptions(instead.length ? instead : null), origin}) || []).forEach(v => this.grantProficiency(kind, v, {id, origin}));
-			} else if (v === true || typeof v === "number") {
-				const name = lc(k.split("|")[0]);
-				const instead = kind === "tool" ? this.skills.forTool(name) : swaps;
-				const id = `${idPrefix}:${kind}:swap:${slug(name)}`;
-				const [skill] = (instead.length && this.decisions.choose({id, type: "pick", labelKey: "choice.skillSwap", params: {name: displayName(name)}, count: 1, options: this.skillOptions(instead), optional: true, origin})) || [];
-				if (skill) this.grantProficiency("skill", skill, {id, origin});
-				else grant(k);
-			}
-		}
-	}
-
-	grantProficiency (kind, value, from) {
-		const v = lc(String(value).split("|")[0]);
-		if (["skill", "tool", "language"].includes(kind)) this.gain(kind, (kind === "skill" && this.skills.find(v)) || v, from);
-		switch (kind) {
-			case "skill": this.addSkill(v); break;
-			case "language": this.prof.languages.add(v); break;
-			case "tool": this.prof.tools.add(v); break;
-			case "armor": this.prof.armor.add(v === "shields" ? "shield" : v); break;
-			case "save": if (this.abilities.includes(v)) this.prof.saves.add(v); break;
-			case "weapon":
-				if (["simple", "martial", "firearms"].includes(v)) this.prof.weapons.add(v);
-				else this.prof.weaponNames.add(v.replace(/s$/, ""));
-				break;
-			default: break;
-		}
-	}
-
-	/** Combined skill/tool/language picks (e.g. the Skilled feat). */
-	applySkillToolLanguage (arr, idPrefix, origin) {
-		if (!Array.isArray(arr) || !arr.length) return;
-		const obj = arr[0];
-		(obj.choose || []).forEach((ch, i) => {
-			const options = [];
-			for (const f of ch.from || []) {
-				if (f === "anySkill") options.push(...this.skillOptions().map(o => ({...o, group: "skill", value: `skill:${o.value}`, ...(o.was ? {was: o.was.map(w => `skill:${w}`)} : {})})));
-				else if (f === "anyTool") options.push(...this.toolOptionList("any").map(o => ({value: `tool:${o.value}`, label: o.label, group: "tool"})));
-				else if (f === "anyLanguage") options.push(...this.languageOptions().map(o => ({...o, value: `language:${o.value}`})));
-			}
-			const count = ch.count || 1;
-			const id = `${idPrefix}:stl:${i}`;
-			const val = this.decisions.choose({id, type: "pick", labelKey: "choice.skillToolLanguage", params: {count}, count, options, origin});
-			for (const v of val || []) {
-				const [kind, name] = v.split(/:(.+)/);
-				this.grantProficiency(kind, name, {id, origin});
-			}
-		});
-	}
-
-	/** A list that has all six abilities has Sanity too. */
-	withFree (from) {
-		return ABILITIES.every(ab => from.includes(ab)) ? [...new Set([...from, ...this.freeAbilities])] : from;
-	}
-
 	/** Ability score increases: `ability` is an array of alternatives. */
 	applyAbility (arr, idPrefix, origin) {
 		if (!Array.isArray(arr) || !arr.length) return;
@@ -577,34 +268,9 @@ export class Evaluation {
 		}
 		if (alt.choose) {
 			const spec = abilitySpec(alt.choose);
-			spec.from = this.withFree(spec.from);
+			spec.from = withFreeAbilities(spec.from, this.freeAbilities);
 			const val = this.decisions.choose({id: `${idPrefix}:ability`, type: "ability", labelKey: "choice.ability", origin, spec, fixed: onlyAbilityValue(spec), params: {summary: describeAbilityAlt({choose: alt.choose})}});
 			if (val) for (const [ab, amt] of Object.entries(val)) this.abilityParts.push({ability: ab, amount: amt, origin, max: alt.max || alt.choose.max});
-		}
-	}
-
-	applyResistances (arr, idPrefix, origin, target = this.resist) {
-		if (!Array.isArray(arr)) return;
-		arr.forEach((r, i) => {
-			if (typeof r === "string") target.add(lc(r));
-			else if (r?.choose?.from) {
-				const val = this.decisions.choose({id: `${idPrefix}:resist:${i}`, type: "pick", labelKey: "choice.resistance", count: r.choose.count || 1, params: {count: r.choose.count || 1}, origin, options: r.choose.from.map(x => ({value: lc(x), label: displayName(x)}))});
-				(val || []).forEach(v => target.add(v));
-			}
-		});
-	}
-
-	applySenses (ent) {
-		if (ent?.darkvision) this.senses.set("darkvision", Math.max(this.senses.get("darkvision") || 0, Number(ent.darkvision) || 0));
-		if (ent?.blindsight) this.senses.set("blindsight", Math.max(this.senses.get("blindsight") || 0, Number(ent.blindsight) || 0));
-		for (const s of ent?.senses || []) {
-			for (const [k, v] of Object.entries(s || {})) {
-				if (typeof v === "number") this.senses.set(lc(k), Math.max(this.senses.get(lc(k)) || 0, v));
-			}
-		}
-		// "The range of your darkvision increases by 60 feet": a range that the character does not have starts at 0.
-		for (const s of ent?.bonusSenses || []) {
-			for (const [k, v] of Object.entries(s || {})) if (typeof v === "number") this.senses.set(lc(k), (this.senses.get(lc(k)) || 0) + v);
 		}
 	}
 
@@ -700,23 +366,13 @@ export class Evaluation {
 			this.size = v?.[0] || sizes[sizes.length - 1];
 		} else this.size = sizes[0];
 
-		if (typeof race.speed === "number") this.speed = {walk: race.speed};
-		else if (race.speed && typeof race.speed === "object") {
-			this.speed = {};
-			for (const [k, v] of Object.entries(race.speed)) {
-				if (!SPEED_KINDS.has(k)) continue; // `canHover` is no speed
-				if (typeof v === "number") this.speed[k] = v;
-				else if (v === true) this.speed[k] = "walk";
-				else if (v?.number) this.speed[k] = v.number;
-			}
-			if (!this.speed.walk) this.speed.walk = 30;
-		}
+		this.values.setSpeeds(race.speed);
 
 		// 2024: ability increases come from the background. Species from older books lose theirs
 		// (PHB 2024, "Backgrounds and Species from Older Books").
 		if (this.ruleset !== "2024") this.applyAbility(race.ability, P, origin);
 		this.notes.addChecked(race);
-		this.applyGrants(race, P, origin);
+		this.grants.add(race, P, origin);
 		this.applyFeatGrants(race.feats, P, origin, 1);
 		this.spells.add(race.additionalSpells, P, origin, {level: this.rules.level, entries: race.entries});
 
@@ -740,9 +396,9 @@ export class Evaluation {
 		if (altName && race === base && !variants?.required) {
 			const ver = versions.find(v => lc(v.name).includes(lc(altName)));
 			if (ver) {
-				if (ver.darkvision) this.senses.set("darkvision", Math.max(this.senses.get("darkvision") || 0, Number(ver.darkvision) || 0));
+				if (ver.darkvision) this.values.addSense("darkvision", Number(ver.darkvision) || 0);
 				const vs = typeof ver.speed === "number" ? ver.speed : ver.speed?.walk;
-				if (typeof vs === "number") this.speed.walk = Math.max(this.speed.walk, vs);
+				if (typeof vs === "number") this.values.setWalk(Math.max(this.values.speed.walk, vs));
 			}
 		}
 	}
@@ -761,7 +417,7 @@ export class Evaluation {
 				taken.add(value);
 				const option = {...left.get(value), source: race.source};
 				this.features.add(option, origin, {speciesTrait: true, traitOption: true});
-				this.applyFixedValues(option);
+				this.values.addFromText(option);
 			}
 		}
 	}
@@ -770,13 +426,13 @@ export class Evaluation {
 	processSpeciesTraits (race, traits, origin) {
 		let limit = traits.count;
 		if (traits.fewer && (!traits.fewer.small || this.size === "S")) {
-			const walk = Number(this.speed.walk) || 30;
+			const walk = Number(this.values.speed.walk) || 30;
 			const v = this.decisions.choose({id: "species:slower", type: "alt", labelKey: "choice.slower", origin, optional: true, fallback: 0, options: [
 				{value: 0, label: `${walk} ft.`, labelKey: "choice.slower.option", params: {speed: walk, n: limit}},
 				{value: 1, label: `${walk - traits.fewer.feet} ft.`, labelKey: "choice.slower.option", params: {speed: walk - traits.fewer.feet, n: limit + 1}},
 			]});
 			if (v === 1) {
-				this.speed.walk = walk - traits.fewer.feet;
+				this.values.setWalk(walk - traits.fewer.feet);
 				limit++;
 			}
 		}
@@ -809,11 +465,11 @@ export class Evaluation {
 	/** 2024 rules: every character knows Common plus two standard languages (PHB 2024, step 2). */
 	processCreationLanguages () {
 		if (this.ruleset !== "2024") return;
-		this.grantProficiency("language", "common", {origin: {type: "rules"}});
-		const [id, origin, options] = ["origin:languages", {type: "background", name: "Languages"}, this.languageOptions("standard")];
+		this.proficiencies.grant("language", "common", {origin: {type: "rules"}});
+		const [id, origin, options] = ["origin:languages", {type: "background", name: "Languages"}, languageOptions(this.rules, "standard")];
 		const given = options.filter(o => o.value === "common").map(o => o.value);
 		const v = this.decisions.choose({id, type: "pick", count: 2, params: {count: 2}, labelKey: "choice.language", origin, options, given});
-		(v || []).forEach(l => this.grantProficiency("language", l, {id, origin}));
+		(v || []).forEach(l => this.proficiencies.grant("language", l, {id, origin}));
 	}
 
 	processBackground () {
@@ -833,7 +489,7 @@ export class Evaluation {
 		this.applyAbility(older2024 ? flexibleAbility(ABILITIES) : bg.ability, P, origin);
 		this.notes.addChecked(bg);
 		// "skillToolLanguageProficiencies" already contains the language and tool options where both exist.
-		this.applyGrants(bg.skillToolLanguageProficiencies ? {...bg, languageProficiencies: null, toolProficiencies: null} : bg, P, origin);
+		this.grants.add(bg.skillToolLanguageProficiencies ? {...bg, languageProficiencies: null, toolProficiencies: null} : bg, P, origin);
 		if (older2024 && !bg.feats) this.applyFeatGrants([{anyFromCategory: {category: ["O"], count: 1}}], P, origin, 1);
 		else this.applyFeatGrants(bg.feats, P, origin, 1);
 		for (const op of bg.optionalfeatureProgression || []) this.registerOptPool(op, P, this.rules.level, origin);
@@ -952,20 +608,20 @@ export class Evaluation {
 	}
 
 	applyStartingProficiencies (cls, P, origin) {
-		for (const ab of cls.proficiency || []) this.prof.saves.add(ab);
-		this.applyClassProficiencies(cls.startingProficiencies || {}, `${P}:class`, origin);
+		for (const ab of cls.proficiency || []) this.proficiencies.saves.add(ab);
+		this.applyClassProficiencies(cls.startingProficiencies || {}, `${P}:class`, origin, true);
 	}
 
 	/** The armor, weapons, tools and skills that a class gives. The data has a field with choices, or a list of texts. */
-	applyClassProficiencies (given, id, origin) {
+	applyClassProficiencies (given, id, origin, isFirstClass = false) {
 		const nameOf = x => stripTags(typeof x === "string" ? x : x?.proficiency || "");
-		if (given.armorProficiencies) this.applyProficiencies("armor", given.armorProficiencies, id, origin);
-		else for (const a of given.armor || []) this.grantProficiency("armor", nameOf(a));
-		if (given.weaponProficiencies) this.applyProficiencies("weapon", given.weaponProficiencies, id, origin);
-		else for (const w of given.weapons || []) this.grantProficiency("weapon", nameOf(w));
-		if (given.toolProficiencies) this.applyProficiencies("tool", given.toolProficiencies, id, origin);
-		else for (const t of given.tools || []) this.grantProficiency("tool", stripTags(String(t)), {origin});
-		if (given.skills) this.applyProficiencies("skill", given.skills, id, origin);
+		if (given.armorProficiencies) this.grants.addProficiencies("armor", given.armorProficiencies, id, origin);
+		else for (const a of given.armor || []) this.proficiencies.grant("armor", nameOf(a));
+		if (given.weaponProficiencies) this.grants.addProficiencies("weapon", given.weaponProficiencies, id, origin);
+		else for (const w of given.weapons || []) this.proficiencies.grant("weapon", nameOf(w));
+		if (given.toolProficiencies) this.grants.addProficiencies("tool", given.toolProficiencies, id, origin);
+		else for (const t of given.tools || []) this.proficiencies.grant("tool", stripTags(String(t)), {origin});
+		if (given.skills) this.grants.addProficiencies("skill", given.skills, id, origin, {isFirstClass});
 	}
 
 	applyMulticlass (cls, P, origin) {
@@ -1110,7 +766,7 @@ export class Evaluation {
 			nested.set(feat, {state, feature});
 			if (play === "idle") this.modes.idle.push(feature);
 			if (!state) {
-				if (play) this.applyFixedValues(feat, ck);
+				if (play) this.values.addFromText(feat, ck);
 				else options(feat);
 			}
 			open.push({feat, state, play});
@@ -1176,7 +832,7 @@ export class Evaluation {
 		// Proficiencies that subclasses grant only in their text.
 		for (const [ck, {sc}] of this.subclassByClass) {
 			const rules = rulesOfSubclass({subclass: sc, cls: this.classes.ruleName(ck), level: this.classes.levelOf(ck)}, this.ruleset);
-			for (const rule of rules) this.grantRuleProficiencies(rule);
+			for (const rule of rules) this.proficiencies.grantRule(rule);
 		}
 		for (const [ck, {sc, firstLevel, given}] of this.subclassByClass) {
 			const cl = this.classes.levelOf(ck);
@@ -1229,8 +885,8 @@ export class Evaluation {
 			const chosenAbility = abilityChoice ? Object.keys(abilityChoice.value || {}).find(a => this.abilities.includes(a)) || null : null;
 			// Resilient: the saving throw belongs to the ability that increases (one decision, not two).
 			const resilient = lc(feat.name) === "resilient";
-			if (resilient && chosenAbility) this.prof.saves.add(chosenAbility);
-			this.applyGrants(feat, P, origin, {saves: !resilient});
+			if (resilient && chosenAbility) this.proficiencies.saves.add(chosenAbility);
+			this.grants.add(feat, P, origin, {saves: !resilient});
 			this.chooseProgressionFeats(feat, P, origin, q.level, progression => progressionAt(progression, this.rules.level));
 			this.spells.add(feat.additionalSpells, P, origin, {inherited: chosenAbility, entries: feat.entries});
 			for (const op of feat.optionalfeatureProgression || []) this.registerOptPool(op, `feat|${slug(q.originId)}`, this.rules.level, origin);
@@ -1339,7 +995,7 @@ export class Evaluation {
 
 	run () {
 		this.processSpecies();
-		this.speciesSenses = new Set(this.senses.keys());
+		this.values.closeSpecies();
 		this.processBackground();
 		this.processCreationLanguages();
 		this.processLevels();
@@ -1355,17 +1011,17 @@ export class Evaluation {
 		}
 		this.hideTakenOptions();
 		this.processInventory();
-		for (const {kind, value} of ownDefenses(this.char)) this[kind].add(value);
+		for (const {kind, value} of ownDefenses(this.char)) this.values.addDefense(kind, value);
 		this.computeAbilities();
 		this.checkBaseScores();
 		const {all} = this.features;
 		this.withUses = namedFeatures(all, this.modes, this.classes);
 		this.named = this.withUses.filter(n => !n.feature.state);
-		for (const rule of rulesOfFeatures(this.named, this.ruleset)) this.grantRuleProficiencies(rule);
-		this.effects = featureEffects(this.named, this.textEffects, this.classes, this.ruleset);
+		for (const rule of rulesOfFeatures(this.named, this.ruleset)) this.proficiencies.grantRule(rule);
+		this.effects = featureEffects(this.named, this.values.textEffects, this.classes, this.ruleset);
 		this.openProficiencyPools();
 		const sheet = this.computeSheet();
-		this.markKnown();
+		this.proficiencies.markKnown(this.decisions.choices);
 		this.checkPrereqs(sheet);
 		const open = this.decisions.countOpen();
 		return {
@@ -1400,7 +1056,7 @@ export class Evaluation {
 		this.attunedCount = this.inventory.filter(i => i.entry.attuned && i.item.reqAttune).length;
 		for (const {entry, item, active} of this.inventory) {
 			if (!active) continue;
-			for (const f of ["resist", "immune", "conditionImmune"]) if (Array.isArray(item[f])) item[f].forEach(v => typeof v === "string" && this[f].add(lc(v)));
+			for (const f of ["resist", "immune", "conditionImmune"]) if (Array.isArray(item[f])) item[f].forEach(v => typeof v === "string" && this.values.addDefense(f, v));
 			if (item.attachedSpells) this.itemSpells.push({item: itemLabel(item), entryId: entry.id, numbers: itemSpellNumbers(item.entries), ...parseAttachedSpells(item.attachedSpells)});
 		}
 	}
@@ -1492,30 +1148,21 @@ export class Evaluation {
 		return lasting ? fixed : [...fixed, ...effectValues(this.activeEffects, target)];
 	}
 
-	grantRuleProficiencies (rule) {
-		for (const a of rule.armor || []) this.grantProficiency("armor", a);
-		for (const w of rule.weapons || []) this.grantProficiency("weapon", w);
-		for (const w of rule.weaponNames || []) this.prof.weaponNames.add(lc(w));
-		for (const t of rule.tools || []) this.grantProficiency("tool", t);
-		for (const sk of rule.skills || []) this.grantProficiency("skill", sk);
-		for (const sk of rule.expertise || []) this.addSkill(sk, 2);
-	}
-
 	/** Expertise and Weapon Mastery. Their Pools come last, because they offer what the character is proficient in. */
 	openProficiencyPools () {
 		const addPool = def => this.decisions.addPool(def);
 		const expertise = pickExpertise({
 			named: this.named,
-			grants: this.expertiseGrants,
-			proficient: [...this.prof.skills.keys()],
+			grants: this.proficiencies.expertise,
+			proficient: [...this.proficiencies.skills.keys()],
 			ruleset: this.ruleset,
-			optionOf: skill => this.skillOption(skill),
+			optionOf: skill => skillOption(this.rules, skill),
 		}, addPool);
-		for (const skill of expertise) this.addSkill(skill, 2);
+		for (const skill of expertise) this.proficiencies.addSkill(skill, 2);
 		this.mastery = pickMasteries({
 			idx: this.idx,
 			ruleset: this.ruleset,
-			prof: this.prof,
+			prof: this.proficiencies,
 			shares: [...this.classMasteries.values()],
 			more: this.featMasteries,
 			stored: this.decisions.storedPool("mastery"),
@@ -1532,12 +1179,12 @@ export class Evaluation {
 			totalLevel: this.totalLevel, pb: this.pb, classes: this.classes.keys.map(ck => this.classes.of(ck)),
 			species: this.species, background: this.background, size: this.size, hpLevelRolls: this.hpLevelRolls,
 			abilities: this.abilities, scores: this.scores, mod: this.mod,
-			skills: this.skills, prof: this.prof, mastery: this.mastery,
+			skills: this.skills, prof: this.proficiencies, mastery: this.mastery,
 			features: this.features.all, named: this.named, withUses: this.withUses,
 			idleParts: idleParts(this.features.all, this.modes, this.classes),
-			actionSources: actionSources(this), modes: this.modes.byId, effects: this.effects, textEffects: this.textEffects,
-			baseSpeed: this.speed, textSpeeds: this.textSpeeds,
-			senses: this.senses, resist: this.resist, immune: this.immune, conditionImmune: this.conditionImmune,
+			actionSources: actionSources(this), modes: this.modes.byId, effects: this.effects, textEffects: this.values.textEffects,
+			baseSpeed: this.values.speed, textSpeeds: this.values.textSpeeds,
+			senses: this.values.senses, resist: this.values.resist, immune: this.values.immune, conditionImmune: this.values.conditionImmune,
 			inventory: this.inventory, attunedCount: this.attunedCount, itemSpells: this.itemSpells,
 			spellGrants: this.spells.list, knownReserved: this.spells.reserved,
 			exhaustion, d20Penalty: 0 - exhaustionLoss(ruleset, exhaustion).d20,
