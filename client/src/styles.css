@@ -1628,10 +1628,6 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .action-cols__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .action-cols__head::after { flex: 1; height: 1px; min-width: 20px; background: color-mix(in srgb, var(--type) 45%, transparent); content: ""; }
 .action-cols__levels { display: inline-flex; flex-wrap: wrap; gap: 3px; letter-spacing: 0; text-transform: none; }
-/* The star stays beside the name. A long name takes more lines, and the star does not go below it. */
-.action-cols__top { display: flex; align-items: center; }
-.action-cols__top > :first-child { min-width: 0; }
-.action-cols__top > .fav-star { flex: none; }
 .action-cols__sub { line-height: 1.35; }
 .action-cols__damage, .action-cols__hit { font-size: 14px; }
 .action-cols__save { color: var(--c-text); }
@@ -1940,13 +1936,6 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 input[type=search].inv-search { width: 100%; max-width: 340px; margin-bottom: 8px; }
 .feature-tools input.feature-tools__search { flex: 1 1 200px; max-width: 340px; }
 .fav-star { background: none; border: 0; padding: 3px; cursor: pointer; color: var(--c-muted); line-height: 0; opacity: .55; vertical-align: middle; }
-/* The star has its own place at the right edge, so that the names and the other columns stay on one line. */
-.spell-table td.spell-table__name { position: relative; padding-right: 24px; }
-.spell-table__name .fav-star { position: absolute; right: 1px; top: 50%; transform: translateY(-50%); }
-/* In the skill list the star stands before the number, so that the dots line up with the saving throws. */
-.roll-list li { position: relative; }
-.roll-list .fav-star { position: absolute; right: 40px; top: 50%; transform: translateY(-50%); }
-.roll-list:has(.bonus-dice) .fav-star { right: 74px; }
 .roll-value .bonus-dice { white-space: nowrap; }
 .fav-star:hover, .fav-star:focus-visible { opacity: 1; }
 .fav-star .icon { fill: none; }
@@ -1959,7 +1948,6 @@ input[type=search].inv-search { width: 100%; max-width: 340px; margin-bottom: 8p
 .attack-ammo { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; margin-top: 2px; }
 .attack-ammo select { max-width: 100%; font-size: 12px; padding: 1px 26px 1px 4px; }
 .attack-ammo__empty { color: var(--c-danger); }
-.favorites-panel li { flex-wrap: wrap; }
 .level-changes { margin: 0; padding-left: 18px; }
 .level-swap { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
 .level-swap__label { flex-basis: 100%; font-weight: 600; }

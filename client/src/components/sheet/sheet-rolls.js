@@ -31,7 +31,7 @@ export function sheetRolls ({sheet, t, rollDice, rollMode, ignoreConditions, onR
 	return {roll, modeOf, rollSkill};
 }
 
-/** The rolls of the attacks, for the Actions box and for the favorites. `change` is null in a read-only view. */
+/** The rolls of the attacks, for the box "Actions". `change` is null in a read-only view. */
 export function attackRolls ({sheet, roll, modeOf, change, critical, setCritical, t}) {
 	return {
 		critical,

@@ -2,7 +2,6 @@
 import {useT} from "../../i18n/index.js";
 import {displayName} from "@shared/util.js";
 import {RollBonus} from "../RollBonus.jsx";
-import {Star} from "./FavoritesPanel.jsx";
 
 function SkillRow ({skill, value, rollMods, rollSkill}) {
 	const t = useT();
@@ -18,7 +17,6 @@ function SkillRow ({skill, value, rollMods, rollSkill}) {
 		proficiency = t("sheet.proficient");
 	}
 	return <li>
-		<Star kind="skill" id={skill} name={name} />
 		<button type="button" className="roll-row" onClick={e => rollSkill(e, skill)}>
 			<span className={`prof-dot${dot}`} title={proficiency} />
 			<span className="grow">{name} <span className="small muted">({t(`abilityShort.${value.ability}`)})</span></span>

@@ -7,6 +7,8 @@
 - Hosted edition, on a phone: the menu at the top is one row. "Game data" and "Night mode" stand in the menu "More pages", as in the server edition.
 - The box "Actions": the small buttons for spells show "Cantrip" or the level of the spell.
 - The box "Actions": the buttons for the spell levels always show when a list has spells of more than one level. Before, it needed 11 spells.
+- The box "Actions": a healing potion has the button "Use", which rolls, heals and takes one potion.
+- The box "Favorites" is gone, and the stars of attacks, skills, spells, resources and items too. The box "Actions" has the same rows, and "Choose actions" sorts them. Forms, companions and the monsters of the DM keep their star.
 - The tab "Spells": the mark R for rituals has a color. The mark M names the material when you point at it, and a click opens the spell.
 - Hosted edition: "Try the demo" on the first page has the color of a main action.
 - Hosted edition: a link to the page has a preview with a text and a picture in a chat.
@@ -14,7 +16,7 @@
 
 **Fixed**
 
-- The box "Actions": the star stays beside a long name. Before, it stood alone on a line of its own.
+- The box "Actions": a long name leaves no mark alone on a line of its own.
 - Server edition: the same 5etools files always give the same rules data. Before, the order of classes and spells changed with the time that each file took to load.
 - A random name fits the gender. Before, a male character of most species got a female name.
 - A random magic item has the name and the book of the same item. Before, it often had no link to its entry.

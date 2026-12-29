@@ -113,6 +113,7 @@ function rowOf (feature, {id, type, named = null, entries, manual}) {
 		entries,
 		manual,
 		...(feature.chargeIds ? {chargeIds: feature.chargeIds} : {}),
+		...(feature.itemId ? {itemId: feature.itemId} : {}),
 	};
 }
 
@@ -166,7 +167,8 @@ export function featureActions (features, expand = null) {
 /**
  * The items whose texts count: the ones in use, and every potion, which is never "equipped". The Dungeon Master's
  * Guide of each ruleset says what drinking a potion costs, and most potions do not repeat it. An oil can take longer.
- * Equal items share a row, so each of them has the charges of all of them.
+ * Equal items share a row, so each of them has the charges of all of them. Only a healing potion has an `itemId`: its row
+ * has the button "Use".
  */
 export function actionItems (inventory, ruleset = "2024") {
 	const items = (inventory || []).filter(it => it.qty > 0 && (it.active || it.type === "P")).map(it => {
@@ -181,6 +183,7 @@ export function actionItems (inventory, ruleset = "2024") {
 			entries: it.entries || [],
 			origin: {type: "item", name: it.name},
 			...(it.chargeId ? {chargeIds: [it.chargeId]} : {}),
+			...(it.healing ? {itemId: it.id} : {}),
 			...(isDrink ? {otherwise: ruleset === "2014" ? "action" : "bonus"} : {}),
 		};
 	});

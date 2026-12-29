@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {chooseAmmo, drinkPotion, healingDice, shoot} from "../../shared/engine/consumables.js";
-import {favoriteRows, favoritesOf, toggleFavorite} from "../../shared/engine/favorites.js";
+import {MAX_FAVORITES, favoritesOf, isFull, toggleFavorite} from "../../shared/engine/favorites.js";
 import {levelChanges, levelSwaps, swapped} from "../../shared/engine/level-changes.js";
 import {passesChips} from "../../shared/engine/spell-list.js";
 import {newCharacter, newState, validateCharacter} from "../../shared/character.js";
@@ -47,24 +47,32 @@ test("a bow counts its ammunition", () => {
 	assert.equal(validateCharacter(archer([{...bow, ammo: "<b>"}])).inventory[0].ammo, undefined);
 });
 
-test("favorite forms and companions stay with the character, but not in the box of the favorites", () => {
-	const char = validateCharacter({...newCharacter({name: "Dru"}), favorites: ["form:mock wolf|tst", "companion:mock raven|tst", "item:p"]});
+test("favorite forms and companions stay with the character", () => {
+	const list = ["form:mock wolf|tst", "companion:mock raven|tst"];
+	const char = validateCharacter({...newCharacter({name: "Dru"}), favorites: [...list, "bad", 5, "other:x"]});
+	assert.deepEqual(char.favorites, list);
 	assert.deepEqual(favoritesOf(char.favorites, "form"), ["mock wolf|tst"]);
 	assert.deepEqual(favoritesOf(char.favorites, "companion"), ["mock raven|tst"]);
-	assert.equal(Object.values(favoriteRows(char, evaluate(char, idx).sheet, new Map())).flat().length, 0);
 	assert.deepEqual(favoritesOf(undefined, "form"), []);
+	assert.deepEqual(toggleFavorite(char, list[0]).favorites, [list[1]]);
+	assert.equal(validateCharacter(newCharacter({name: "Dru"})).favorites, undefined);
 });
 
-test("favorites show what the character still has", () => {
-	let char = archer([bow, {id: "p", ref: "potion of test healing|tst", qty: 1}]);
-	assert.equal(validateCharacter(char).favorites, undefined);
-	for (const id of ["attack:bow", "item:p", "skill:stealth", "skill:constructor", "resource:gone", "spell:x|y"]) char = toggleFavorite(char, id);
-	char = validateCharacter({...char, favorites: [...char.favorites, "bad", 5, "other:x"]});
-	assert.equal(char.favorites.length, 6);
-	const rows = c => Object.fromEntries(Object.entries(favoriteRows(c, evaluate(c, idx).sheet, new Map())).map(([k, v]) => [k, v.map(x => x.id)]));
-	assert.deepEqual(rows(char), {attack: ["bow"], skill: ["stealth"], spell: [], resource: [], item: ["p"]});
-	assert.deepEqual(rows({...char, inventory: []}).item, []);
-	assert.deepEqual(toggleFavorite(char, "item:p").favorites.includes("item:p"), false);
+test("the favorites of the old box stay stored, but they take no place away from a form", () => {
+	const old = Array.from({length: MAX_FAVORITES - 1}, (_, i) => `item:${i}`);
+	const one = toggleFavorite(validateCharacter({...newCharacter({name: "Dru"}), favorites: old}), "form:a|tst");
+	assert.deepEqual(one.favorites, [...old, "form:a|tst"]);
+	assert.equal(isFull(one.favorites), false);
+	const two = validateCharacter(toggleFavorite(one, "form:b|tst"));
+	assert.deepEqual(two.favorites, ["form:a|tst", "form:b|tst"]);
+	assert.equal(isFull(Array.from({length: MAX_FAVORITES}, (_, i) => `form:${i}`)), true);
+});
+
+test("the row of a healing potion in the box \"Actions\" knows its item", () => {
+	const rows = inventory => evaluate(archer(inventory), idx).sheet.actions.rows.filter(r => r.origin?.type === "item").map(r => [r.name, r.itemId]);
+	const potion = (id, qty = 1) => ({id, ref: "potion of test healing|tst", qty});
+	assert.deepEqual(rows([potion("p"), potion("q")]), [["Potion of Test Healing", "p"]]);
+	assert.deepEqual(rows([potion("p", 0), potion("q")]), [["Potion of Test Healing", "q"]], "an empty one gives its place to the next");
 });
 
 test("spell filters: one time is enough, concentration and ritual must both fit", () => {

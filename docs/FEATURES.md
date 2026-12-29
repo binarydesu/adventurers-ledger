@@ -54,7 +54,8 @@ All editions have the features on this page. What only one edition has is in its
 - A list for the armor model of an armorer. The sheet has the speed, the counters and the actions of this model only. The dialog of a rest also has the list.
 - Custom modifiers, counters, resistances and immunities for what the app does not know.
 - Companions and Wild Shape with a monster browser. It has the filters of the 5etools bestiary, for example ranges for CR, armor class and hit points.
-- A star marks favorites: attacks, skills, spells, resources, items, forms and companions. One click assumes a favorite form.
+- A star marks favorite forms and companions. One click assumes a favorite form.
+- The box "Actions" has a button "Use" for each healing potion. It rolls the dice, adds the hit points and takes one potion.
 - A private journal.
 
 ## Party

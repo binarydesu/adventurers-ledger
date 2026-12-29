@@ -1209,7 +1209,6 @@ export default {
 	"signal.got.long": "Your DM calls for a long rest.",
 	"signal.got.level": "Your DM says that you reach a new level.",
 	"signal.open": "Open the rest",
-	"favorites.title": "Favorites",
 	"favorites.add": "Add {name} to the favorites",
 	"favorites.remove": "Remove {name} from the favorites",
 	"favorites.full": "You can have up to {max} favorites. Remove one first.",

@@ -1,7 +1,6 @@
 // One row of the inventory table: an item, or the head of a bag.
 import {useT} from "../../i18n/index.js";
 import {Icon, IntField, SourceBadge} from "../ui.jsx";
-import {Star} from "./FavoritesPanel.jsx";
 import {DrinkButton} from "./Consumables.jsx";
 import {ScrollLine} from "./SpellScroll.jsx";
 import {Counter} from "../Counter.jsx";
@@ -79,7 +78,7 @@ export function InventoryRow ({
 					<button type="button" className="inv-item__mark" aria-label={t("sheet.unpackOf", {name})} title={t("sheet.unpackHelp", {n: it.packSize})}
 						onClick={onUnpack}><Icon name="bag" size={13} />{t("sheet.unpack")}</button>
 				</> : null}
-				<Star kind="item" id={it.id} name={name} />{" "}
+				{" "}
 				<DrinkButton item={it} sheet={sheet} roll={roll} change={change} />
 				{foundInBag ? <div className="small muted inv-item__info">{t("sheet.inBag", {name: bagName})}</div> : null}
 				{it.note ? <div className="small muted inv-item__info inv-item__note" title={it.note}>{it.note}</div> : null}

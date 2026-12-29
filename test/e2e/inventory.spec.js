@@ -820,7 +820,7 @@ test.describe("spell scrolls", () => {
 	});
 });
 
-test("potions, ammunition and favorites: a use changes the quantity, and the favorites box does the same as the lists", async () => {
+test("potions and ammunition: a use changes the quantity, in the inventory and in the box \"Actions\"", async () => {
 	await importCharacter({
 		...newCharacter({ruleset: "2024", name: "Thirsty Archer"}), species: {key: "testling|tst"},
 		abilities: {method: "manual", base: {str: 10, dex: 16, con: 14, int: 10, wis: 10, cha: 10}},
@@ -842,7 +842,6 @@ test("potions, ammunition and favorites: a use changes the quantity, and the fav
 	await search.fill("potion");
 	await expect(page.locator(".inv-table tbody tr")).toHaveCount(1);
 	await expect(potion).toContainText("Test Backpack");
-	await potion.getByRole("button", {name: "Add Potion of Test Healing to the favorites"}).click();
 	await potion.getByRole("button", {name: "Use Potion of Test Healing"}).click();
 	const hp = page.getByLabel("Current", {exact: true});
 	await expect(hp).toHaveValue("13");
@@ -865,26 +864,29 @@ test("potions, ammunition and favorites: a use changes the quantity, and the fav
 	await expect(money.getByRole("alert")).toContainText("You have 5 sp in all");
 
 	await page.getByRole("tab", {name: "Main"}).click();
-	const box = page.getByTestId("favorites");
-	const bow = page.locator(".actions-panel tr", {hasText: "Longbow"}).first();
-	await bow.getByRole("button", {name: "Add Longbow to the favorites"}).click();
-	await page.getByRole("button", {name: "Add Stealth to the favorites"}).click();
-	await expect(box.locator("li")).toHaveCount(3);
-	// One arrow is left. The favorite shoots it, and then the row warns but still rolls.
+	const box = page.locator(".actions-panel");
+	const bow = box.locator("tr", {hasText: "Longbow"}).first();
+	const shoot = bow.locator(".action-cols__hit .rollable");
+	// One arrow is left. The bow shoots it, and then the row warns but still rolls.
 	await expect(bow.getByLabel("Ammunition for Longbow")).toHaveValue("arrows");
-	await box.getByRole("button", {name: "Longbow: To hit"}).click();
+	await shoot.click();
 	await expect(bow).toContainText("No ammunition left");
-	await box.getByRole("button", {name: "Longbow: To hit"}).click();
+	await shoot.click();
 	await expect(page.locator(".dice-panel .roll").first()).toContainText("Longbow attack");
 	await bow.getByLabel("Ammunition for Longbow").selectOption("off");
 	await expect(bow).not.toContainText("No ammunition left");
-	await box.getByRole("button", {name: "Stealth: Roll"}).click();
-	await expect(page.locator(".dice-panel .roll").first()).toContainText("Stealth");
 	// The last potion goes, and so does its row in the box.
-	await box.getByRole("button", {name: "Use Potion of Test Healing"}).click();
+	const drink = box.getByRole("button", {name: "Use Potion of Test Healing"});
+	await drink.click();
 	await expect(hp).toHaveValue("21");
-	await expect(box.locator("li")).toHaveCount(2);
+	await expect(drink).toHaveCount(0);
+	await expect(box).not.toContainText("Potion of Test Healing");
+	// Only forms, companions and the monsters of the DM have a star.
+	for (const tab of ["Main", "Inventory"]) {
+		await page.getByRole("tab", {name: tab}).click();
+		await expect(page.locator(".fav-star")).toHaveCount(0);
+	}
 	await saved();
 	await page.reload();
-	await expect(page.getByTestId("favorites").locator("li")).toHaveCount(2);
+	await expect(bow.getByLabel("Ammunition for Longbow")).toHaveValue("off");
 });

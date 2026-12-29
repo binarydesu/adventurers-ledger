@@ -4,7 +4,7 @@ import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {Modal} from "../ui.jsx";
 import {MonsterBrowser} from "../sheet/Companions.jsx";
-import {BrowserFavorites} from "../sheet/FavoritesPanel.jsx";
+import {BrowserFavorites} from "../sheet/Favorites.jsx";
 import {Token} from "../Token.jsx";
 import {tellsName} from "@shared/npc/npc-names.js";
 import {IMAGE_PATH_RE} from "@shared/util.js";

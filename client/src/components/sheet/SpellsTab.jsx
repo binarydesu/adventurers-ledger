@@ -10,7 +10,6 @@ import {CastDialog, useCast} from "./CastDialog.jsx";
 import {RollBonus} from "../RollBonus.jsx";
 import {SpellPoints} from "./SpellPoints.jsx";
 import {PactCounter, SlotCounter, slotLevels} from "./SpellSlots.jsx";
-import {Star} from "./FavoritesPanel.jsx";
 import {d20Expr} from "@shared/dice.js";
 import {newState} from "@shared/character.js";
 import {setConcentration} from "@shared/engine/concentration.js";
@@ -115,7 +114,6 @@ function SpellTable ({groups, block = null, show, concentration, onShow, onConce
 					</td> : null}
 					<td className="col-name spell-table__name">
 						<div className="spell-cell"><button type="button" className="rd__ref" onClick={() => onShow(sp)}>{sp.name}</button></div>
-						<Star kind="spell" id={row.key} name={sp.name} />
 					</td>
 					<td className="col-time"><CastingTime sp={sp} t={t} /></td>
 					<td className="col-props">

@@ -2,7 +2,7 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
 import {Modal} from "../ui.jsx";
 import {MonsterBrowser} from "../sheet/Companions.jsx";
-import {BrowserFavorites} from "../sheet/FavoritesPanel.jsx";
+import {BrowserFavorites} from "../sheet/Favorites.jsx";
 import {kindsOf} from "./encounter-monsters.js";
 import {xpTable} from "@shared/engine/encounter.js";
 import {ENCOUNTER_LIMITS, monsterId, rowId} from "@shared/encounter-plan.js";

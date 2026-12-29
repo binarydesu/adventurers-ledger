@@ -5,7 +5,7 @@ import {fixtureIndex} from "../helpers/helpers.mjs";
 import {buildCounters, freeUseCounters} from "../../shared/engine/counters.js";
 import {applyCast, castChoices} from "../../shared/engine/casting.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {favoriteId, favoriteRows, FAVORITE_RE} from "../../shared/engine/favorites.js";
+import {favoriteId, FAVORITE_RE} from "../../shared/engine/favorites.js";
 import {levelChanges} from "../../shared/engine/level-changes.js";
 import {restState} from "../../shared/engine/rest.js";
 import {spellBoxes} from "../../shared/engine/spell-list.js";
@@ -87,7 +87,7 @@ test("the spent uses and the favorites stay valid, and the next origin takes ove
 	const favorites = [FIRST, SECOND].map(id => favoriteId("resource", id));
 	assert.equal(favorites.every(f => FAVORITE_RE.test(f)), true);
 	const {sheet} = evaluate(hero(["gift|tst"], state), data);
-	assert.deepEqual(favoriteRows({favorites}, sheet, new Map()).resource.map(r => r.name), ["Bolt / Veil (Testling)", "Bolt (Gift)"]);
+	assert.deepEqual([FIRST, SECOND].map(id => sheet.resources.find(r => r.id === id).name), ["Bolt / Veil (Testling)", "Bolt (Gift)"]);
 	assert.deepEqual(freeUses(evaluate(hero(["gift|tst"]), withSpells({gift: EXAMPLE.gift}))), [[FIRST, "Bolt", 1, "Gift"]]);
 });
 

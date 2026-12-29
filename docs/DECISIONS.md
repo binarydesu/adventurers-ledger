@@ -39,6 +39,8 @@ repository.
 - The box "Actions" hides nothing. A line without a check mark in "Choose actions" is a small button below its group.
 - Effects and conditions stand in the line "On you", because they change values on every tab. Red is bad for the
   character, green is good, and orange is neither.
+- There is no box "Favorites", because the box "Actions" has the same rows. Only forms, companions and the monsters of
+  the DM have a star.
 - The name is "effect" in every text. "Buff" is not a second name for it.
 - "Ignore conditions" counts for one roll.
 - The pick of an armor model is a part of the play state. It is no open decision.

@@ -8,9 +8,8 @@ import {ConcentrationMark} from "./ConcentrationMark.jsx";
 import {RollBonus} from "../RollBonus.jsx";
 import {Counter} from "../Counter.jsx";
 import {rollName} from "./CastDialog.jsx";
-import {AmmoField} from "./Consumables.jsx";
+import {AmmoField, DrinkButton} from "./Consumables.jsx";
 import {ExtraDamage} from "./ExtraDamage.jsx";
-import {Star} from "./FavoritesPanel.jsx";
 import {criticalDice, d20Expr} from "@shared/dice.js";
 import {fmtMod} from "@shared/util.js";
 import {shownItem} from "@shared/engine/items.js";
@@ -34,19 +33,16 @@ export const PartLabel = ({icon, children}) => <span className="action-part"><Ic
  * One row of the table. `onShow` opens the details. Without
  * `values`, the uses get the space of the to-hit value, the damage and the range too.
  */
-function Row ({name, onShow, star = null, sub, below = null, values = true, hit, damage, range, end, showEnd, wideEnd = false}) {
+function Row ({name, onShow, sub, below = null, values = true, hit, damage, range, end, showEnd, wideEnd = false}) {
 	const t = useT();
 	// A row without the values of an attack gives their columns to the last cell.
 	let endSpan = 1;
 	if (!values) endSpan = showEnd ? 4 : 3;
 	return <tr className="action-cols__row">
 		<td className="action-cols__name">
-			<div className="action-cols__top">
-				{onShow ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={onShow}>
-					<b>{name}</b>{"\u00a0"}<span className="small muted">ⓘ</span>
-				</button> : <b>{name}</b>}
-				{star}
-			</div>
+			{onShow ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={onShow}>
+				<b>{name}</b>{"\u00a0"}<span className="small muted">ⓘ</span>
+			</button> : <b>{name}</b>}
 			{sub?.length ? <div className="small muted action-cols__sub">{sub.map((part, i) => <span key={i}>{i ? " · " : ""}{part}</span>)}</div> : null}
 			{below}
 		</td>
@@ -132,7 +128,7 @@ export function WeaponRow ({a, sheet, features, idx, attacks, change, showEnd}) 
 		...(a.mastery.length ? [a.mastery.join(", ")] : []),
 		...(a.proficient ? [] : [<span key="prof" className="text-danger">{t("sheet.actions.notProficient")}</span>]),
 	];
-	return <Row name={a.name} onShow={details ? () => setPopover(details) : null} star={<Star kind="attack" id={a.id} name={a.name} />} sub={sub}
+	return <Row name={a.name} onShow={details ? () => setPopover(details) : null} sub={sub}
 		below={<AmmoField attack={a} change={change} />}
 		hit={<button type="button" className="rollable" title={t("sheet.toHit")} onClick={e => attacks.attack(e, a)}>
 			<RollBonus value={a.toHitDice ?? a.toHit} mods={sheet.rollMods} tags={["attack"]} />
@@ -198,11 +194,16 @@ function featureOrigin (row, t) {
 
 const featureDetails = row => ({kind: "feature", entity: {name: row.name, source: row.source, entries: row.entries}});
 
-export function FeatureRow ({row, resources, state, setState, showEnd}) {
+/** `potion` is the item of a healing potion that the viewer can drink, or null. */
+export function FeatureRow ({row, resources, state, setState, potion = null, sheet, roll, change, showEnd}) {
 	const {setPopover} = useApp();
 	const t = useT();
-	return <Row values={false} name={row.name} onShow={() => setPopover(featureDetails(row))} sub={featureOrigin(row, t)}
-		end={resources.length ? <Uses row={row} resources={resources} state={state} setState={setState} /> : null} wideEnd={isWide(resources)}
+	return <Row values={false} name={row.name} onShow={() => setPopover(featureDetails(row))}
+		sub={[...featureOrigin(row, t), ...(potion?.qty > 1 ? [`× ${potion.qty}`] : [])]}
+		end={resources.length || potion ? <>
+			{resources.length ? <Uses row={row} resources={resources} state={state} setState={setState} /> : null}
+			{potion ? <DrinkButton item={potion} sheet={sheet} roll={roll} change={change} /> : null}
+		</> : null} wideEnd={isWide(resources)}
 		showEnd={showEnd} />;
 }
 
@@ -254,7 +255,7 @@ export function SpellRow ({row, sp, values, manyClasses, resources, state, setSt
 		const names = save.abilities.map(a => t("effects.target.saveOf", {ability: t(`ability.${a}`)})).join(", ");
 		return save.dc == null ? names : `${names}, ${t("sheet.dcShort", {dc: save.dc})}`;
 	};
-	return <Row name={sp.name} onShow={() => setPopover({kind: "spell", entity: sp})} star={<Star kind="spell" id={row.spell.key} name={sp.name} />}
+	return <Row name={sp.name} onShow={() => setPopover({kind: "spell", entity: sp})}
 		sub={spellNotes(row, sp, manyClasses, t)}
 		hit={attack != null || save ? <>
 			{attack != null

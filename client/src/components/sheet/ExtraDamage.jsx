@@ -1,4 +1,4 @@
-// The rolls for the extra damage of a weapon, in the box "Actions" and in the favorites.
+// The rolls for the extra damage of a weapon, in the box "Actions".
 import {useT} from "../../i18n/index.js";
 
 /** The extra damage of an own item, such as 1d6 fire. Each kind has its own roll, because it has its own type. */

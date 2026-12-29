@@ -8,7 +8,7 @@ import {useSavedList} from "../../lib/saved-list.js";
 import {nextName} from "../../lib/npc-form.js";
 import {Confirm, Icon, Modal, NoList, Spinner} from "../ui.jsx";
 import {MonsterBrowser} from "../sheet/Companions.jsx";
-import {BrowserFavorites} from "../sheet/FavoritesPanel.jsx";
+import {BrowserFavorites} from "../sheet/Favorites.jsx";
 import {MoreMenu} from "../sheet/SheetTop.jsx";
 import {NpcForm} from "./NpcForm.jsx";
 import {monsterPicture} from "./NpcPicture.jsx";

@@ -14,7 +14,7 @@ import {SpellsTab} from "../components/sheet/SpellsTab.jsx";
 import {NotAppliedBanner} from "../components/sources/Findings.jsx";
 import {DetailsEditor} from "../components/DetailsEditor.jsx";
 import {JournalTab} from "../components/sheet/Journal.jsx";
-import {FavoritesPanel, FavoritesProvider} from "../components/sheet/FavoritesPanel.jsx";
+import {FavoritesProvider} from "../components/sheet/Favorites.jsx";
 import {ActionsPanel} from "../components/sheet/ActionsPanel.jsx";
 import {newState} from "@shared/character.js";
 import {useNarrow} from "../lib/narrow.js";
@@ -160,8 +160,6 @@ export function SheetPage ({id}) {
 	const mainTab = () => <>
 		<WildShapePanel char={playChar} result={result} setState={setState} roll={opts => roll({tags: [opts.kind], ...opts})} modeOf={modeOf}
 			canEditState={C.canEditState} sources={sources} />
-		<FavoritesPanel char={playChar} sheet={sheet} result={result} idx={idx} attacks={attacks} rollSkill={rollSkill} change={ownChange}
-			setState={setState} canEditState={C.canEditState} roll={roll} modeOf={modeOf} />
 		<ActionsPanel char={playChar} sheet={sheet} features={result.features} attacks={attacks} update={ownUpdate} change={ownChange} setState={setState}
 			canEditState={C.canEditState} turn={readOnly ? null : usedActions} roll={roll} modeOf={modeOf} idx={idx} />
 		<ResourcesPanel char={char} sheet={sheet} setState={setState} features={result.features} idx={idx} />

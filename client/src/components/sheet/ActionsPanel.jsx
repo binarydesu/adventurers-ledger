@@ -105,7 +105,7 @@ function StandardActions ({list}) {
 /**
  * `update` and `change` are null in a read-only view. `canEditState` allows counters and casts, as for the owner and the
  * DM. `turn` is what the player used in this turn (useUsedActions). Without it, the switches do not show. `attacks` has
- * the rolls of the attacks, which the favorites use too.
+ * the rolls of the attacks.
  */
 export function ActionsPanel ({char, sheet, features, attacks, update, change, setState, canEditState, turn = null, roll, modeOf, idx}) {
 	const t = useT();
@@ -134,7 +134,8 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 		};
 	}).filter(g => g.dice || g.standard.common.length || [g.weapons, g.moreWeapons, g.spells, g.moreSpells, g.features, g.moreFeatures].some(x => x.length));
 	const resourcesOf = row => (row.uses || []).map(id => sheet.resources.find(r => r.id === id)).filter(Boolean);
-	const showEnd = rows.some(row => (row.spell ? canEditState : row.uses?.length));
+	const potionOf = row => (change && row.itemId && sheet.inventory.find(it => it.id === row.itemId)) || null;
+	const showEnd = rows.some(row => (row.spell ? canEditState : row.uses?.length || potionOf(row)));
 	const columns = 4 + (showEnd ? 1 : 0);
 	const state = {state: char.state, setState: canEditState ? setState : null};
 	const cast = canEditState ? row => casting.open(row.spell.row, sheet.spellcasting.classes.find(b => b.classKey === row.spell.classKey) || null) : null;
@@ -186,7 +187,7 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 					<Part part="features" name={[...g.features, ...g.moreFeatures].some(row => row.origin?.type === "item") ? "featuresItems" : "features"}
 						icon="medal" columns={columns}
 						rows={g.features.length ? g.features.map(row => <FeatureRow key={row.id} row={row} resources={resourcesOf(row)} {...state}
-							showEnd={showEnd} />) : null}
+							potion={potionOf(row)} sheet={sheet} roll={roll} change={change} showEnd={showEnd} />) : null}
 						more={g.moreFeatures.length ? <FeatureChips list={g.moreFeatures} resourcesOf={resourcesOf} state={char.state} /> : null} />
 					{g.standard.common.length ? <tr className="action-cols__line"><td colSpan={columns}><StandardActions list={g.standard} /></td></tr> : null}
 				</tbody>)}

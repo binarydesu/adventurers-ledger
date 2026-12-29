@@ -11,7 +11,7 @@ import {HpField} from "../HpField.jsx";
 import {RollBonus} from "../RollBonus.jsx";
 import {FilterList} from "../FilterList.jsx";
 import {MonsterEntry, MonsterModal, NoStat, SIGN, useMonsterStat} from "../MonsterStat.jsx";
-import {Star, useFavorites} from "./FavoritesPanel.jsx";
+import {Star, useFavorites} from "./Favorites.jsx";
 import {decodeMonsterList, allowedMonsters, monsterRow, npcListEntry, monsterColumns, monsterFilterDefs, wildShapePreset} from "../../lib/monster-list.js";
 import {ABILITIES, DAMAGE_TYPES, abilityMod, displayName} from "@shared/util.js";
 import {d20Expr} from "@shared/dice.js";

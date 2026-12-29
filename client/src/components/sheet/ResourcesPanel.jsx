@@ -3,7 +3,6 @@ import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {setSpent, spentUses} from "@shared/engine/counters.js";
 import {Counter} from "../Counter.jsx";
-import {Star} from "./FavoritesPanel.jsx";
 
 /** "New day: +1d6+1" for the charges of an item, "Long rest" and so on for the other resources. */
 function rechargeText (t, r) {
@@ -43,7 +42,6 @@ export function ResourcesPanel ({char, sheet, setState, features, idx}) {
 			<span className="grow">
 				{nameOf(r)}{" "}
 				<span className="small muted">({r.origin?.spell ? `${t("sheet.resourceSpell")}, ` : ""}{rechargeText(t, r)})</span>
-				<Star kind="resource" id={r.id} name={r.name} />
 			</span>
 			{r.unlimited
 				? <span className="small">{t("sheet.unlimited")}</span>
